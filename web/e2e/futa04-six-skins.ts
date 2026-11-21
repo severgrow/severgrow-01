@@ -47,6 +47,8 @@ const fullBoard = (): State => {
 };
 
 const SKINS = ['console', 'voxel', 'brushed', 'carrara', 'nero', 'hypnosis'] as const;
+/** The owner's contrast pairs (ui/skin-contrast.ts, pinned by web/tests/skin-contrast.test.ts). */
+const CONTRAST_PARTNER: Record<string, string> = { console: 'hypnosis', hypnosis: 'console', voxel: 'brushed', brushed: 'voxel', carrara: 'nero', nero: 'carrara' };
 const GROUNDS: Record<string, number> = { console: 9, voxel: 14, brushed: 7, carrara: 6, nero: 7, hypnosis: 7 };
 
 const openBoard = async (page: Page, choice: { mineGame?: string | null; theirsGame?: string | null } | null) => {
@@ -85,6 +87,23 @@ const painted = async (page: Page) => page.evaluate(() => {
     homeDefs: [...new Set(homes.map((u) => (u.getAttribute('href') ?? '').replace('#', '')))],
     images: images.map((i) => i.getAttribute('href') ?? ''),
     sketched: uses.map((u) => u.getAttribute('class') ?? ''),
+    // Per side: my tiles are `.tile.you`, theirs `.tile.bot`; my home is the tree landmark.
+    mine: [...new Set(uses.filter((u) => u.closest('.tile')?.classList.contains('you')).map((u) => (u.getAttribute('href') ?? '').replace('#', '')))],
+    theirs: [...new Set(uses.filter((u) => u.closest('.tile')?.classList.contains('bot')).map((u) => (u.getAttribute('href') ?? '').replace('#', '')))],
+    myHome: homes.filter((u) => /\blm-tree\b/.test(u.closest('.landmark')?.getAttribute('class') ?? '')).map((u) => (u.getAttribute('href') ?? '').replace('#', '')),
+    theirHome: homes.filter((u) => /\blm-volcano\b/.test(u.closest('.landmark')?.getAttribute('class') ?? '')).map((u) => (u.getAttribute('href') ?? '').replace('#', '')),
+    // THE ART SITS ON ITS OWN HEXAGON (2026-11-21). The board's `.tile *` rule turns every tile
+    // child's transform origin to its own centre (for the tile pops); a skin's placement transform,
+    // written for the default origin, then landed a whole row low and the next row's base covered
+    // it: flat colour hexes, texture only on the bottom edge. Worst centre offset, in CSS px.
+    offset: Math.max(0, ...tiles.map((t) => {
+      const use = t.querySelector('use.tileskin');
+      const base = t.querySelector('path.fa-tile-base');
+      if (!use || !base) return 0;
+      const a = use.getBoundingClientRect();
+      const b = base.getBoundingClientRect();
+      return Math.hypot(a.x + a.width / 2 - (b.x + b.width / 2), a.y + a.height / 2 - (b.y + b.height / 2));
+    })),
   };
 });
 
@@ -119,13 +138,20 @@ try {
         await openBoard(page, { mineGame: skin, theirsGame: skin });
         const art = await painted(page);
         check(art.uses >= 33, `${skin} ${w}x${h}: every ground is skinned (${art.uses} of ${art.cells})`);
+        check(art.offset <= 2, `${skin} ${w}x${h}: every tile's art sits on its own hexagon (worst ${art.offset.toFixed(1)} px off)`);
         // Both homes wear the family's mark. One <def> serves both sides when they share a family.
         check(art.homes === 2, `${skin} ${w}x${h}: both homes are the family's (${art.homes})`);
-        check(art.homeDefs.every((id) => id.startsWith(`tileskin-${skin}-home-`)), `${skin} ${w}x${h}: the homes are this family's`);
+        // OWNER RULE (2026-11-20, kept 2026-11-21): both sides chose the same skin, so in MY view the
+        // opponent wears its fixed contrast partner (ui/skin-contrast.ts). This check pinned one
+        // family on both sides before that rule; it now proves each side paints its own family.
+        const partner = CONTRAST_PARTNER[skin];
+        check(art.myHome.length === 1 && art.myHome[0]!.startsWith(`tileskin-${skin}-home-`), `${skin} ${w}x${h}: my home is ${skin}'s (${art.myHome})`);
+        check(art.theirHome.length === 1 && art.theirHome[0]!.startsWith(`tileskin-${partner}-home-`), `${skin} ${w}x${h}: their home is the partner ${partner}'s (${art.theirHome})`);
         check(art.images.length === 0, `${skin} ${w}x${h}: no sprite picture is left on a skinned board (${art.images.length})`);
-        check(art.defs.every((id) => id.startsWith(`tileskin-${skin}-`)), `${skin} ${w}x${h}: the defs are this family's`);
+        check(art.mine.length > 0 && art.mine.every((id) => id.startsWith(`tileskin-${skin}-`)), `${skin} ${w}x${h}: every one of my tiles is ${skin}`);
+        check(art.theirs.length > 0 && art.theirs.every((id) => id.startsWith(`tileskin-${partner}-`)), `${skin} ${w}x${h}: every one of their tiles is the partner ${partner}`);
         // The variation family really varies: a board fuller than the family shows every ground.
-        const used = art.defs.filter((id) => !id.includes('-home-'));
+        const used = art.mine.filter((id) => !id.includes('-home-'));
         check(used.length >= Math.min(GROUNDS[skin]!, 6),
           `${skin} ${w}x${h}: ${used.length} different grounds on the board (family has ${GROUNDS[skin]})`);
         if (skin === 'voxel') {
@@ -159,12 +185,13 @@ try {
             for (const c of cells) {
               for (const [dq, dr] of [[1, 0], [0, 1]] as const) {
                 const n = at.get(`${c.q + dq},${c.r + dr}`);
-                if (n && n.owner === c.owner) out.push({ x: (c.x + n.x) / 2, y: (c.y + n.y) / 2, w: c.w });
+                // Only MY side wears Nero: the opponent wears its contrast partner (Carrara).
+                if (n && n.owner === c.owner && c.owner === 0) out.push({ x: (c.x + n.x) / 2, y: (c.y + n.y) / 2, w: c.w });
               }
             }
             return out;
           });
-          check(seams.length >= 20, `nero ${w}x${h}: ${seams.length} shared edges to check`);
+          check(seams.length >= 12, `nero ${w}x${h}: ${seams.length} shared edges to check`);
           const png = await page.screenshot({ timeout: 120_000, animations: 'disabled' });
           const { decodePng } = await import('./helpers/png.js');
           const bmp = decodePng(png);

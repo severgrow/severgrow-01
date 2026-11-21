@@ -1261,6 +1261,15 @@ svg.usable .hex-cell {
   transform-box: fill-box;
   transform-origin: center;
 }
+/* A SKIN'S ART IS PLACED BY ITS OWN TRANSFORM (ui/tileSkinArt.ts tileSkinPlacement), written for the
+   SVG default origin. The rule above turns every tile child's origin to its own centre (for the tile
+   pops), which moved each skinned picture a row down, under the next row's base: flat colour hexes
+   with texture only on the bottom edge (2026-11-21). The skins' <use> keeps the default origin. */
+.tile use.tileskin,
+.l-homes use.tileskin {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
 .tile .body {
   fill: var(--c-you);
 }
