@@ -3187,7 +3187,18 @@ const params = new URLSearchParams(location.search);
   document.documentElement.classList.toggle('align-overlay', store.get(KEY) === '1');
 }
 const urlSeed = Number(params.get('seed'));
-if (params.get('lab') === '1') {
+// The poker duel (docs/POKER.md): test copy only, from the menu's Experimental button or ?poker=1.
+const openPoker = () => {
+  for (const id of ['menu', 'levels', 'game']) $(id).hidden = true;
+  const fixed = Number(params.get('pokerSeed'));
+  void import('./poker/screen.js').then((m) => m.showPoker(() => showScreen('menu'), Number.isSafeInteger(fixed) && fixed > 0 ? fixed : undefined));
+};
+if (IS_TEST) {
+  $('menu-experimental').hidden = false;
+  bind('menu-experimental', openPoker);
+}
+if (IS_TEST && params.get('poker') === '1') openPoker();
+else if (params.get('lab') === '1') {
   // the dev-only material lab: every material in every palette (?lab=1, add &detail=low for Low)
   for (const id of ['menu', 'levels', 'game']) $(id).hidden = true;
   void import('./lab.js').then((m) => m.showLab(params.get('detail') === 'low' ? 'low' : 'normal', settings.reduceMotion));
