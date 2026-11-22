@@ -439,8 +439,11 @@ try {
   await openMenuEntry(d1.page, 'menu-online');
   check('first Play online shows the welcome (Google or guest)', await waitFor(() => d1.page.locator('#acct-welcome').isVisible()));
   check('the hub is NOT opened behind it (nothing forced)', !(await d1.page.locator('#online-hub').isVisible()));
-  const wFits = (await d1.page.evaluate(`(() => { const r = document.getElementById('acct-welcome').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && [...document.querySelectorAll('#acct-welcome button')].every(b => b.getBoundingClientRect().height >= 44); })()`)) as boolean;
-  check('the welcome fits a phone, every button at least 44px', wFits);
+  // The touch target is the button's LAYOUT size (offsetHeight). The sheet is still finishing its
+  // entrance scale when this runs, so a transformed box measured 43.99px for a 44px button (2026-11-22).
+  // Hidden buttons (Email or Google when that sign-in is not configured) are not targets at all.
+  const welcomeBox = (await d1.page.evaluate(`(() => { const r = document.getElementById('acct-welcome').getBoundingClientRect(); return { fits: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, box: [Math.round(r.left), Math.round(r.right), Math.round(r.bottom), innerWidth, innerHeight], small: [...document.querySelectorAll('#acct-welcome button')].filter(b => !b.hidden && b.getClientRects().length > 0 && b.offsetHeight < 44).map(b => (b.id || b.className) + ':' + b.offsetHeight) }; })()`)) as { fits: boolean; box: number[]; small: string[] };
+  check('the welcome fits a phone, every button at least 44px', welcomeBox.fits && welcomeBox.small.length === 0, `box ${welcomeBox.box.join(',')} · under 44px: ${welcomeBox.small.join(' ') || 'none'}`);
   await shot(d1.page, 'welcome-390x844');
   await d1.page.click('[data-acct="welcome-guest"]');
   check('"Play as guest" opens the online hub', await hubOpen(d1.page));
@@ -455,8 +458,11 @@ try {
   await d1.page.click('#online-back');
   await openMenuEntry(d1.page, 'menu-online');
   check('the welcome is shown only once', await hubOpen(d1.page) && !(await d1.page.locator('#acct-welcome').isVisible()));
-  const friendShown = `${friend.player.displayName} #${playerTag(friend.player.id)}`;
-  check('the match list shows the opponent with a name tag', await waitFor(async () => (await listText(d1.page)).includes(friendShown)), friendShown);
+  // YOUR MATCHES IS A GRID (owner, 2026-11-11): the name cell holds the opponent's NAME only, so it
+  // never wraps or cuts; the #TAG lives on their profile. This used to require "Name #TAG" here.
+  const friendShown = friend.player.displayName ?? "(no name)";
+  const shownList = await waitFor(async () => (await listText(d1.page)).includes(friendShown));
+  check('the match list shows the opponent by name', shownList, shownList ? friendShown : `${friendShown} not in: ${(await listText(d1.page)).replace(/\s+/g, ' ').slice(0, 200)}`);
   await shot(d1.page, 'hub-guest-390x844');
 
   // ---- 2. the guest signs in: same player, same matches ----
@@ -467,10 +473,19 @@ try {
   // The sign-in that FORMS an account asks once for a nickname (aeb0064, 2026-10-15). This suite
   // predates that step and stalled behind its sheet; it now proves the step appears, then skips it
   // like a player would, keeping the generated name the checks below expect.
-  check('the first sign-in asks for a nickname, once', await waitFor(() => d1.page.locator('[data-acct="nickname-skip"]').isVisible(), 10_000));
-  await d1.page.locator('[data-acct="nickname-skip"]').click();
-  check('skipping closes the nickname step', await waitFor(async () => !(await d1.page.locator('[data-acct="nickname-skip"]').isVisible()), 5_000));
+  // REQUIRED SINCE 2026-11-13 (accounts/mount.ts openNickname(true)): the account-forming sign-in
+  // asks for a name the player types, with no Skip, and never offers the generated guest name.
+  // This used to skip the step; it now types a name and saves it, as a new player must.
+  const nickSave = d1.page.locator('[data-acct="nickname-save"]');
+  check('the first sign-in asks for a nickname, once', await waitFor(() => nickSave.isVisible(), 10_000));
+  check('a new account cannot skip naming itself', !(await d1.page.locator('[data-acct="nickname-skip"]').isVisible()));
+  const nickInput = d1.page.locator('#acct-nickname input.acct-input');
+  check('the name box starts empty (the guest name is not offered)', (await nickInput.inputValue()) === '');
+  await nickInput.fill('Alice');
+  await nickSave.click();
+  check('saving closes the nickname step', await waitFor(async () => !(await nickSave.isVisible()), 10_000));
   const acct1 = (await identity(d1.page))!;
+  check('the account carries the chosen name', acct1.displayName === 'Alice', acct1.displayName);
   check('SAME player id after signing in (upgraded in place)', acct1.playerId === guest1.playerId && acct1.kind === 'account');
   check('the match is still there', await waitFor(async () => (await listText(d1.page)).includes(friendShown)));
   check('the guest line is gone for a signed-in player', !(await d1.page.locator('#acct-hub').isVisible()));
@@ -527,7 +542,9 @@ try {
   const guest4 = (await identity(d4.page))!;
   fake.nextUser = 'cancel';
   await d4.page.click('[data-acct="hub-google"]');
-  check('cancelled: an honest "did not finish" message', await waitFor(async () => (await d4.page.locator('.acct-toast').innerText().catch(() => '')).includes('did not finish'), 25_000));
+  // Since 2026-11-20 the message is on the Google sign-in sheet (accounts/mount.ts showRecovery),
+  // with its own Try again, not in a toast that disappears.
+  check('cancelled: an honest "did not finish" message', await waitFor(async () => (await d4.page.locator('#acct-google-return').innerText().catch(() => '')).includes('did not finish'), 25_000));
   check('cancelled: still the same guest, no error left in the address', (await identity(d4.page))?.playerId === guest4.playerId && !((await d4.page.evaluate('location.search')) as string).includes('error'));
   await shot(d4.page, 'cancelled-390x844');
 
