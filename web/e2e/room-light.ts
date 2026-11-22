@@ -62,9 +62,14 @@ const check = (ok: boolean, label: string, note = '') => {
   console.log(`PASS  ${label}${note ? `  (${note})` : ''}`);
 };
 
-/** The fixture: the standard seed 7 position, with `player` to act (nobody has moved). */
+/**
+ * The fixture: a fresh seed-5 position, with `player` to act (nobody has moved). Seed 5 because its
+ * opponent opens with a legal BLOOM (see pickGrow); seed 7, used before, deals the opponent only
+ * Sprouts, so the suite could never reach its first measurement.
+ */
+const SEED = 5;
 const turnFor = (player: 0 | 1): State => {
-  const base = newGame(7);
+  const base = newGame(SEED);
   return { ...base, phase: 'ACT', turnPlayer: player, actor: player, sproutsThisTurn: 0 };
 };
 
@@ -78,7 +83,9 @@ const turnFor = (player: 0 | 1): State => {
  * board, not a hand made up here).
  */
 const pickGrow = (state: State, label: string): Action => {
-  const legal = legalActions(viewFor(state, 1));
+  // The resting page has ME to act (nothing may move there), so the opponent's options are read
+  // from the same position with the opponent to act: the beat page's own turn marker.
+  const legal = legalActions(viewFor({ ...state, turnPlayer: 1, actor: 1 }, 1));
   const grow = legal.find((a) => a.t === 'Bloom') ?? legal.find((a) => a.t === 'Sprout');
   assert(grow, 'the opponent has a grow to play');
   check(grow.t === 'Bloom', `${label}: the opponent's grow is a Bloom, the strongest grow cue`);
@@ -296,8 +303,8 @@ const settleFrame = (page: Page) => page.evaluate(() => new Promise((r) => reque
 
 try {
   for (const [label, width, height, mobile] of [['desktop', 1440, 900, false], ['iphone-15-pro', 393, 852, true]] as const) {
-    const beatSave = encodeSave({ seed: 7, actions: [], coach: null, level: 7, base: turnFor(1) });
-    const restSave = encodeSave({ seed: 7, actions: [], coach: null, level: 7, base: turnFor(0) });
+    const beatSave = encodeSave({ seed: SEED, actions: [], coach: null, level: 7, base: turnFor(1) });
+    const restSave = encodeSave({ seed: SEED, actions: [], coach: null, level: 7, base: turnFor(0) });
 
     /* THE RESTING ROOM — its own load of the SAME position (the same seed and board; only the turn
        marker differs, so nothing on the page can move: the computer is not to act here). The beat's
