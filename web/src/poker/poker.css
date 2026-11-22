@@ -1,0 +1,147 @@
+/* The poker duel screen (docs/POKER.md), test copy only. Theme tokens only (--c-*). */
+.poker {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom));
+  background: var(--c-bg);
+  color: var(--c-text);
+  overflow-y: auto;
+  max-width: 560px;
+  margin: 0 auto;
+  /* five shared cards fit between the 16px side margins */
+  --cw: min(62px, calc((100vw - 32px - 24px) / 5));
+}
+.pk-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.pk-round {
+  flex: 1;
+  text-align: center;
+  color: var(--c-muted);
+}
+.pk-score {
+  white-space: nowrap;
+}
+.pk-you {
+  color: var(--c-you);
+}
+.pk-them {
+  color: var(--c-bot);
+}
+.pk-picker {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.pk-picker h1 {
+  margin: 0;
+}
+.pk-levels {
+  display: flex;
+  gap: 8px;
+}
+.pk-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--ch);
+}
+.pk-row .card {
+  cursor: default;
+}
+.pk-slot {
+  opacity: 0.25;
+  background: transparent;
+  border-style: dashed;
+}
+.pk-board {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 240px;
+  max-height: 46vh;
+  touch-action: manipulation;
+}
+.pk-cell {
+  fill: var(--c-hexFill);
+  stroke: var(--c-line);
+  stroke-width: 1.5;
+}
+.pk-hex.mine .pk-cell {
+  fill: var(--c-you);
+  stroke: var(--c-you);
+}
+.pk-hex.theirs .pk-cell {
+  fill: var(--c-bot);
+  stroke: var(--c-bot);
+}
+.pk-num {
+  font-family: var(--font);
+  font-weight: var(--w-num);
+  font-size: 19px;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  fill: var(--c-muted);
+  pointer-events: none;
+}
+.pk-hex.mine .pk-num {
+  fill: var(--c-youInk);
+}
+.pk-hex.theirs .pk-num {
+  fill: var(--c-botInk);
+}
+/* staked: at risk until the round ends */
+.pk-hex.at-risk .pk-cell {
+  stroke: var(--c-text);
+  stroke-width: 3;
+  stroke-dasharray: 5 4;
+  fill-opacity: 0.55;
+}
+.pk-hex.can {
+  cursor: pointer;
+}
+.pk-hex.can .pk-cell {
+  stroke: var(--c-accent);
+  stroke-width: 3;
+}
+.pk-hex.empty.can .pk-cell {
+  fill: color-mix(in srgb, var(--c-accent) 22%, var(--c-hexFill));
+}
+.pk-hex.empty.can .pk-num {
+  fill: var(--c-text);
+}
+.pk-hex.picked .pk-cell {
+  stroke: var(--c-text);
+  stroke-width: 4;
+  fill-opacity: 0.6;
+}
+.pk-hex:focus-visible {
+  outline: none;
+}
+.pk-hex:focus-visible .pk-cell {
+  stroke: var(--c-text);
+  stroke-width: 4;
+}
+.pk-dock {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-height: 92px;
+  text-align: center;
+}
+.pk-line {
+  margin: 0;
+}
+.pk-buttons {
+  display: flex;
+  gap: 8px;
+}

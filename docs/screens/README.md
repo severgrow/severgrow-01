@@ -13,3 +13,13 @@ from real game positions (needs `npm run web:build` first).
 | `mid-cut.jpg` | a frame in the middle of a big cut ("Cut off 5!") |
 | `levels.jpg` | the level screen: numbers, nature icons, names, win counts |
 | `menu.jpg` | the main menu |
+
+## Poker duel (test copy only, docs/POKER.md)
+
+Made by `npx tsx web/e2e/poker.ts --shots=docs/screens/poker` (needs `CHANNEL=test npm run web:build`).
+
+| File | What it shows |
+| --- | --- |
+| `poker/grow.png` | a Grow on the flop: your tiles glow to be staked, or check |
+| `poker/claim.png` | after a showdown win: matching hexes next to your tiles glow to be claimed |
+| `poker/round-end.png` | a round's result, both hands shown, with Continue |

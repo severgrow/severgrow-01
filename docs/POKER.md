@@ -9,7 +9,9 @@ for the poker mode; `docs/SPEC.md` (the main game) is unchanged by it.
 - A separate engine in `src/poker/` (pure and deterministic, like `src/engine/`) and bots in
   `src/poker/bots.ts`. Nothing in the main engine imports it, so it can be removed in one go.
 - Shown only in the test copy (`CHANNEL=test`): an "Experimental" button on the menu, or
-  `?poker=1`. The live game never shows or loads it.
+  `?poker=1`. The screen is `web/src/poker/` (loaded on demand). The live game never shows or
+  loads it.
+- Browser test: `npm run e2e:poker` (builds the test copy, then plays whole duels by tapping).
 - You vs one bot. No online play, no visible seeds, no rewards, no stats, no money.
 - The page picks a hidden random seed per duel; the engine shuffles from it (spec section 2).
 
