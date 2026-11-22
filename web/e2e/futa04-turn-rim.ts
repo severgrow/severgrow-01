@@ -19,8 +19,9 @@ import { endTurnViaPage, openDuel, openSeat, sleep, startLocalDuel, statePhase, 
 
 const SHOTS = '/tmp/turnrim';
 mkdirSync(SHOTS, { recursive: true });
-const CHROME = process.env.PW_CHROMIUM
-  ?? '/Users/patryk/Library/Caches/ms-playwright/chromium-1248/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+// PW_CHROMIUM when set (a local Chrome); otherwise Playwright's own installed browser, as every other
+// suite does. A hard-coded path to one laptop's Chrome failed on CI's Linux runners (2026-11-22).
+const CHROME = process.env.PW_CHROMIUM;
 
 let checks = 0;
 const check = (ok: unknown, name: string): void => {
@@ -141,7 +142,7 @@ const phaseOf = (page: Page): Promise<string> =>
 const tapPile = (page: Page, id: 'deck' | 'discard'): Promise<void> =>
   page.evaluate((pile) => (document.getElementById(pile) as HTMLButtonElement | null)?.click(), id);
 
-const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] });
+const browser = await chromium.launch({ ...(CHROME ? { executablePath: CHROME } : {}), args: ['--no-sandbox'] });
 const cleanup: (() => Promise<unknown>)[] = [];
 try {
   // =============================================================================================
