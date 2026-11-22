@@ -217,7 +217,7 @@ jobs:
       github.ref == 'refs/heads/futa0.5-online' ||
       github.base_ref == 'futa0.5-online' ||
       github.event_name == 'workflow_dispatch'
-    needs: [build-futa04, build-futa05-challenges]
+    needs: [build-futa04, build-futa05-challenges, build-futa05-sphere]
     strategy:
       fail-fast: false
       matrix:
@@ -230,6 +230,21 @@ jobs:
           - { suite: living-territory, artifact: futa04 }
           - { suite: living-territory-ios, artifact: futa04 }
           - { suite: territory-final-polish, artifact: futa04 }
+          # Wired 2026-11-22 (owner OK, Part B): suites that existed but no workflow ran. Each passed
+          # by hand against the same build this job restores. Kept out until reliable: room-light
+          # (an intermittent seam check) and bomb-card-whole (a frame check that fails under load).
+          - { suite: undo-nudge, artifact: futa04 }
+          - { suite: futa04-turn-rim, artifact: futa04 }
+          - { suite: card-tip, artifact: futa04 }
+          - { suite: cockpit-wait, artifact: futa04 }
+          - { suite: cockpit-wait-ios, artifact: futa04 }
+          - { suite: tab-icon, artifact: futa04 }
+          - { suite: futa04-pile-back, artifact: futa04 }
+          - { suite: profile-card, artifact: futa05-sphere }
+          - { suite: finish-altview, artifact: futa05-sphere }
+          - { suite: pile-spacing, artifact: futa05-sphere }
+          - { suite: achievements-collect, artifact: futa05-sphere }
+          - { suite: pwa-launch, artifact: futa05-sphere }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

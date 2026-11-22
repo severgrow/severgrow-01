@@ -157,16 +157,20 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
     planet-matte, planet-login(-ios), cold-start-slow, cold-start-slow-ios.
   - **`browser-release` (`futa0.5-online` push, PRs into it, or workflow_dispatch):** also
     futa04-tutorial-intel, futa04-tutorial-lock, futa04-lesson-9-free, cut-severe,
-    territory-challenges, living-territory, living-territory-ios, territory-final-polish.
+    territory-challenges, living-territory, living-territory-ios, territory-final-polish, and
+    (wired 2026-11-22, owner OK) undo-nudge, futa04-turn-rim, card-tip, cockpit-wait,
+    cockpit-wait-ios, tab-icon, futa04-pile-back, profile-card, finish-altview, pile-spacing,
+    achievements-collect, pwa-launch.
   The `-ios` suites use WebKit (the Safari engine), not physical-device automation. Promote still
   waits for CI on the `futa0.5-online` commit, which runs the **full** browser set.
 - `extra-regressions.yml`: admin-dashboard, online-stale-token-recovery, online-soak-teardown,
   settings-visual, accounts-email, pwa-viewport-layout.
 
-**Suites that exist but no workflow runs (2026-11-20).** `web/e2e/card-tip.ts`,
-`room-light.ts` (+ `room-light-ios.ts`), `tab-icon.ts`, and `cockpit-wait.ts` (+ `cockpit-wait-ios.ts`)
-were added with this pass and are referenced by no workflow, so CI never runs them. They are hand-run
-only until they are wired into `ci.yml` after the demo (workflows are frozen until then).
+**Suites that exist but no workflow runs (updated 2026-11-22).** card-tip, tab-icon and cockpit-wait
+(+ `-ios`) are now in the release gate (above). Still hand-run only: `room-light.ts` (+ `-ios`), whose
+phone "no seam along the bottom strip" check is intermittent (a step of 6-9 against a limit of 5 on
+some runs), and `bomb-card-whole.ts`, whose frame-size check fails when the machine is under load.
+Wire them once those are reliable; never by loosening the checks.
 
 ## Cold start on the real /test (2026-11-18)
 
