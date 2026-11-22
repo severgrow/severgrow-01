@@ -349,7 +349,14 @@ try {
       const tick = () => {
         const state = hook?.state?.();
         if (state && state.phase === 'ACT' && state.actor === 1) {
-          for (const action of actions) if (hook.playFor(action, 1) === true) { resolve(true); return; }
+          // THE GROW IS CHOSEN FROM THE LIVE POSITION (2026-11-22). The planned action was read from the
+          // resting page; on a fast run the computer has already drawn here (8 cards, not 7), so that
+          // action no longer fits and `playFor` refused it (~1 run in 3 on Chromium). The page's own
+          // legal list is this exact position: a Bloom from it is the same real opponent grow.
+          const live = (hook.legal?.() ?? []) as Array<{ t: string }>;
+          const pick = [...live.filter((a) => a.t === 'Bloom'), ...live.filter((a) => a.t === 'Sprout'), ...actions];
+          for (const action of pick) if (hook.playFor(action, 1) === true) { (window as any).__roomLightPlayed = action.t; resolve(true); return; }
+          (window as any).__roomLightRefused = { at: Math.round(performance.now() - started), state: { phase: state.phase, actor: state.actor, sprouts: state.sproutsThisTurn, hand1: state.hands?.[1]?.length }, tried: pick.length };
           resolve(false);
           return;
         }
@@ -358,7 +365,9 @@ try {
       };
       tick();
     }), growCandidates.map((action) => JSON.parse(JSON.stringify(action)) as Action));
-    check(played === true, `${label}: the opponent's grow was played`);
+    check(played === true, `${label}: the opponent's grow was played`, played === true ? '' : JSON.stringify(await page.evaluate(() => (window as any).__roomLightRefused ?? null)));
+    const playedKind = await page.evaluate(() => (window as any).__roomLightPlayed ?? null) as string | null;
+    check(playedKind === 'Bloom', `${label}: the grow played is a Bloom, the strongest grow cue`, String(playedKind));
     await page.waitForFunction(() => {
       const el = document.getElementById('futa04-outcome-light');
       return !!el && el.dataset.tone === 'bad' && el.getAnimations().length > 0;
