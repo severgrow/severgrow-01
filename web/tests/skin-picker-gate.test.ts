@@ -41,6 +41,33 @@ const load = async () => {
 
 beforeEach(() => { vi.resetModules(); data.clear(); signOut(); });
 
+describe('the skins picker is built when its pane opens, not at start-up', () => {
+  // PART B (2026-11-22): mounted at start-up, the picker built all its tiles at once: ~1,130
+  // elements (the Planet screen was 1,225 of /test's 2,402 on the menu; live had none of it). Inside
+  // the Planet panel it now waits for its own pane, SKINS, and builds the first time that opens.
+  it('builds nothing while the Planet panel shows another pane, and everything once SKINS opens', async () => {
+    signInAs('Cedar');
+    const { switchModule } = await load();
+    const panel = document.createElement('section') as unknown as ReturnType<typeof pane>;
+    panel.id = 'online-world-panel';
+    panel.setAttribute('data-pane', 'ranking');
+    const box = pane();
+    panel.appendChild(box);
+    switchModule.mountSkinSwitch(box as unknown as HTMLElement);
+    expect(box.querySelector('#world-skin-switch'), 'nothing is built at start-up').toBeNull();
+    switchModule.refreshSkinPickerVisibility(); // a sign-in or a focus while another pane is up
+    expect(box.querySelector('#world-skin-switch'), 'still nothing: SKINS is not open').toBeNull();
+    panel.setAttribute('data-pane', 'colour'); // the SKINS key (its pane id is "colour")
+    switchModule.refreshSkinPickerVisibility(); // what the panel's observer does when the pane changes
+    const section = box.querySelector('#world-skin-switch');
+    expect(section, 'built the first time SKINS opens').not.toBeNull();
+    expect(section!.querySelector('[data-group="planet"]')!.querySelectorAll('.world-skin-tile')).toHaveLength(11);
+    panel.setAttribute('data-pane', 'ranking');
+    switchModule.refreshSkinPickerVisibility();
+    expect(box.querySelector('#world-skin-switch'), 'once built, it stays').not.toBeNull();
+  });
+});
+
 describe('the skins picker belongs to signed-in accounts', () => {
   it('gives a guest the Colour tile only: no real skins, no match row, no request', async () => {
     data.set(STORED, JSON.stringify({ mine: 'water', theirs: 'toxic', background: 'cocoa' }));

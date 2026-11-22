@@ -439,7 +439,13 @@ const build = (): void => {
  */
 export const refreshSkinPickerVisibility = (): void => {
   if (!paneEl) return;
-  if (!section) build();
+  if (!section) {
+    // BUILT WHEN THE PANE FIRST OPENS (Part B, 2026-11-22): built at start-up, the tiles were ~1,130
+    // elements on every page load, for a pane most visits never open. Inside the Planet panel the
+    // picker waits for its own pane; anywhere else (no panel to watch) it builds at once.
+    if (!paneOpen()) return;
+    build();
+  }
   if (!section) return;
   const unlocked = skinPickerVisible();
   section.hidden = false;
@@ -456,10 +462,30 @@ export const refreshSkinPickerVisibility = (): void => {
   if (step) step.hidden = !unlocked || !awaitingGame;
 };
 
+/** The Planet panel this pane lives in, or null when it is mounted on its own. */
+const panelOf = (pane: HTMLElement | null): HTMLElement | null =>
+  (pane?.closest?.('#online-world-panel') as HTMLElement | null | undefined) ?? null;
+
+/** True when the picker may be built now: its pane (SKINS, id "colour") is the panel's open one. */
+const paneOpen = (): boolean => {
+  const panel = panelOf(paneEl);
+  return !panel || panel.getAttribute('data-pane') === 'colour';
+};
+
 export function mountSkinSwitch(pane: HTMLElement | null): void {
   if (!SKIN_SWITCH || !pane) return;
   paneEl = pane;
   refreshSkinPickerVisibility();
+  // Until it is built, the panel's pane switch is what builds it (one attribute, observed only
+  // until then: no polling, nothing per frame).
+  const panel = panelOf(pane);
+  if (!section && panel && typeof MutationObserver !== 'undefined') {
+    const watch = new MutationObserver(() => {
+      if (section) { watch.disconnect(); return; }
+      if (paneOpen()) { refreshSkinPickerVisibility(); if (section) watch.disconnect(); }
+    });
+    watch.observe(panel, { attributes: true, attributeFilter: ['data-pane'] });
+  }
   // A sign-in can happen in another tab; a focus check is free and reveals the pane then too.
   if (typeof window !== 'undefined') {
     window.addEventListener('focus', refreshSkinPickerVisibility);
