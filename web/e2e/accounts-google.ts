@@ -190,6 +190,9 @@ try {
     });
     await d.page.route('**/auth/v1/token?**', async route => { await tokenGate; await route.continue(); });
     await openMenuEntry(d.page, 'menu-online');
+    // Wait for the welcome itself: measured the instant the menu key was tapped, it had not opened yet
+    // on one CI run (both keys absent, no colours read), which failed the check below by a race.
+    await d.page.locator('[data-acct="welcome-guest"]').waitFor({ state: 'visible', timeout: 15_000 });
     // THE FIRST WELCOME'S ONE EMPHASIS (owner, 2026-11-20): Play as guest is the primary key.
     const welcomeKeys = await d.page.evaluate(`(() => {
       const guest = document.querySelector('[data-acct="welcome-guest"]');
