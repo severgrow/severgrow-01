@@ -669,3 +669,26 @@ one atlas request. A menu with no skinned claims keeps the plain path.
 Profile shares the menu's pending wallet read. Its achievements and Blitz requests only start
 when Profile opens. The browser fixture exercises a transient public Profile failure and a
 failed map and combined record response while all the individual Profile fields populate.
+
+## Part B re-measure (2026-11-22)
+
+Live `e60c525a` against the branch (`3f7ad2e1`, then `e4fa878e` for the start-up count). Same machine,
+serial runs, futa05 builds, 4x CPU.
+
+| Measure | live e60c525a | branch |
+| --- | --- | --- |
+| performance-lifecycle board idle, 390 (task ms over 4 s, 3 windows) | 20.5 / 6.8 / 15.1 ms, recalcs 0.75 / 0 / 0 | 21.0 / 6.9 / 8.4 ms, recalcs 0.75 / 0 / 0 |
+| performance-lifecycle menu asleep, 390 | 4.9 ms, 0 recalcs | 4.9 ms, 0 recalcs |
+| performance-lifecycle 10 navigations, 390 (task ms, `/v1/` requests) | 277 ms, 110 | 288 ms, 111 |
+| performance-lifecycle hidden-synthetic (requests, rAF) | 2, 1 scheduled / 0 run | 2, 1 scheduled / 0 run |
+| performance-offline-soak heap after game 3 / 6 (MB) | 13.13 / 14.03 | 13.38 / 14.23 |
+| Elements on the menu at start-up | 1,252 | 2,402 before `e4fa878e`, **1,266** after |
+| Cold start to a ready menu, 390, 5 fresh loads (min / median / max) | 1.42 / 1.53 / 1.64 s | 1.18 / 1.59 / 1.69 s |
+
+Level with live. The one difference found was structural, not a leak: the SKINS picker built all its
+chips at start-up (1,134 elements, every load) for a pane most visits never open. It is now built the
+first time that pane opens (`online/skin-switch.ts`, test in `skin-picker-gate.test.ts`), which brings
+the start-up count back to live's. The heap stays flat across six games on both builds; no animation
+or timer outlives a finished game; nothing runs while hidden beyond the same synthetic-pageshow reads
+recorded above. Console errors in the cold-start runs: the same two on both builds, both the local
+build's API port being closed (no server in the harness).
