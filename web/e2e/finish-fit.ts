@@ -843,12 +843,23 @@ if (MODES.includes('online')) {
   try {
     for (const vp of VIEWPORTS) {
       const match = await duel.newMatch();
-      const a = await openSeat(duel, match, 0, { viewport: { width: vp.width, height: vp.height }, hasTouch: true, isMobile: true, reduceMotion: true, speed: 'skip' });
+      // The seat that STARTS, so it can make the match's first move (below).
+      const a = await openSeat(duel, match, match.starterSeat, { viewport: { width: vp.width, height: vp.height }, hasTouch: true, isMobile: true, reduceMotion: true, speed: 'skip' });
       const errors: string[] = [];
       a.page.on('pageerror', (e) => errors.push(e.message));
       // The lobby list resumes the running match; the board (and the duel HUD) come up from there.
       await openDuel(a, match.matchId);
       await a.page.waitForFunction('(() => { const h = window.__severgrow; return !!h && !!h.state() && !h.busy(); })()', undefined, { timeout: 40_000 });
+      // ONE REAL MOVE FIRST (2026-11-22). The online card offers Watch replay only when the match has
+      // something to watch (main.ts setReplayAvailable: the server's revision > 0). Resigning before
+      // anyone moved left nothing to replay, so the card rightly showed three keys and every check of
+      // the four-key layout failed. A duel's turn opens in DRAW: one deck tap is the first move.
+      for (let i = 0; i < 6 && (await a.page.evaluate('(() => window.__severgrow?.state?.()?.phase)()')) === 'DRAW'; i++) {
+        await a.page.locator('#deck').click({ timeout: 10_000 }).catch(() => undefined);
+        await a.page.waitForTimeout(500);
+      }
+      check(`online ${vp.key}: the match has a first move to replay`, (await a.page.evaluate('(() => window.__severgrow?.state?.()?.phase)()')) !== 'DRAW');
+      await a.page.waitForFunction('(() => { const h = window.__severgrow; return !!h && !h.busy(); })()', undefined, { timeout: 20_000 });
       // Keep the confirm() out of the way, then resign: a real end to a real duel.
       await a.page.evaluate('(() => { window.confirm = () => true; })()');
       await a.page.evaluate(`(() => { const x = document.getElementById('gm-resign'); if (x) x.click(); })()`);
