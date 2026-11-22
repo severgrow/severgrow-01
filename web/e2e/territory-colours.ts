@@ -238,8 +238,11 @@ try {
       .filter((el) => el.disabled).length,
     total: document.querySelectorAll('#world-colour-grid .world-colour-swatch').length,
   }));
+  // NO NOTE AT REST (copy pass, 2026-11-13, world-view.ts paintColourPane): the note line is the
+  // saving state while a save is in flight and empty otherwise; the old hint sentence was dropped.
+  // The rule this guards is the countdown: none, ever. (Before 11-13 this also required the hint.)
   check('the picker shows no countdown line',
-    afterFirst.note.length > 0 && !/Changes again/i.test(afterFirst.note), afterFirst.note);
+    !/Changes again|\d+\s*h|\d+\s*m\b/i.test(afterFirst.note), afterFirst.note || '(empty)');
   check('...and every swatch stays live', afterFirst.total === 20 && afterFirst.disabled === 0,
     `${afterFirst.disabled}/${afterFirst.total} disabled`);
   check('the server agrees there is no wait', savedServer.colour.canChange === true && savedServer.colour.remainingMs === 0,
@@ -272,7 +275,7 @@ try {
   check('after a reload the picker still marks it', marked.length === 1 && marked[0] === target.id, marked.join(','));
   const reloadNote = (await page.textContent('#world-colour-note'))?.trim() ?? '';
   check('after a reload the picker still shows no countdown (the limit is off)',
-    reloadNote.length > 0 && !/Changes again/i.test(reloadNote), reloadNote);
+    !/Changes again|\d+\s*h|\d+\s*m\b/i.test(reloadNote), reloadNote || '(empty)');
 
   // ---- 7. a DEVICE THAT WAS NEVER HERE still opens on the choice ----
   const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
