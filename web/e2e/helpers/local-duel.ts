@@ -24,10 +24,12 @@ import { createLiveRuntime } from '../../../server/src/live/runtime.js';
 import type { FetchLike } from '../../../server/src/client.js';
 import { openMenuEntry } from './menu-nav.js';
 
-/** The Chromium the other e2e suites use; override with PW_CHROMIUM. */
-export const CHROME =
-  process.env.PW_CHROMIUM ??
-  '/Users/patryk/Library/Caches/ms-playwright/chromium-1248/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+/**
+ * The Chromium the e2e suites use: PW_CHROMIUM when set, otherwise Playwright's own installed
+ * browser. (Until 2026-11-22 the fallback was one laptop's macOS Chrome path, which made every suite
+ * using this helper fail to launch on CI's Linux runners unless the job exported PW_CHROMIUM.)
+ */
+export const CHROME = process.env.PW_CHROMIUM ?? chromium.executablePath();
 
 /** The channel prefix `web/src/channel.ts` adds for the futa05 build. */
 export const PREFIX = 'futa05:';
