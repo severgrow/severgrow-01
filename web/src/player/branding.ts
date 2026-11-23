@@ -240,7 +240,13 @@ export function mountBranding() {
   document.documentElement.classList.remove('brand-mark');
   document.title = 'Futasaku';
   const title = document.querySelector('#menu .title');
-  if (title) title.textContent = 'Futasaku';
+  // The menu wordmark is the address (owner, 2026-11-23: "FUTASAKU.COM in style on main menu").
+  if (title) {
+    const site = document.createElement('span');
+    site.className = 'title-site';
+    site.textContent = 'Futasaku.com';
+    title.replaceChildren(site);
+  }
   const style = document.createElement('style');
   style.id = 'futa04-branding-style';
   style.textContent = BRANDING_CSS;

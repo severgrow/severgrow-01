@@ -104,11 +104,24 @@ describe('six discoverability extras (owner, 2026-11-13)', () => {
   });
 });
 
+describe('the share line and the address (owner, 2026-11-23: "more exciting, even if a bit enigmatic" and FUTASAKU.COM in style)', () => {
+  it('the link preview says the new line; the app description keeps what the game is', () => {
+    expect(meta('og:description')).toBe('Grow wild. Sever their lifeline.');
+    expect(meta('twitter:description')).toBe(meta('og:description'));
+    const manifest = JSON.parse(read('../public/manifest.webmanifest')) as { description: string };
+    expect(manifest.description).toBe('A strategy card game for two. Grow wild. Sever their lifeline.');
+    expect(meta('og:image:alt')).toContain('FUTASAKU.COM');
+  });
+  it('the main menu wordmark is the address', () => {
+    expect(html).toContain('<h1 class="title"><span class="title-site">FUTASAKU.COM</span></h1>');
+  });
+});
+
 describe('ten easy wins (owner, 2026-11-13)', () => {
   const pub = (p: string) => read(`../public/${p}`);
 
   it('the approved card ships under a new cache key, with alt text that describes it', () => {
-    expect(meta('og:image')).toBe('https://www.futasaku.com/og.jpg?v=8');
+    expect(meta('og:image')).toBe('https://www.futasaku.com/og.jpg?v=9');
     expect(meta('og:image:secure_url')).toBe(meta('og:image'));
     expect(meta('og:image:alt')).toMatch(/phone.*hand of cards/);
     expect(meta('twitter:image:alt')).toBe(meta('og:image:alt'));
@@ -129,7 +142,7 @@ describe('ten easy wins (owner, 2026-11-13)', () => {
     expect(page).toContain('<link rel="icon" href="/favicon.ico" sizes="any" />');
     expect(page).toContain('<meta name="theme-color" content="#0e0f10" />');
     expect(page).toContain('<meta property="og:url" content="https://www.futasaku.com/terms/" />');
-    expect(page).toContain('og.jpg?v=8');
+    expect(page).toContain('og.jpg?v=9');
   });
 
   it('the manifest has an id, a language and store categories', () => {

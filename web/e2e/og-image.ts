@@ -221,6 +221,7 @@ const boardW = Math.round((BOARD_H * boardBox.width) / boardBox.height);
 const cardHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8" />
 <title>${TITLE}</title>
 <style>
+  @font-face { font-family:'Besley'; src:url(${dataUri(readFileSync(distAsset(/besley-wght.*\.woff2$/)), 'font/woff2')}) format('woff2'); font-weight:600 800; font-display:block; }
   @font-face { font-family:'Fragment Mono'; src:url(${dataUri(readFileSync(distAsset(/fragment-mono.*\.woff2$/)), 'font/woff2')}) format('woff2'); font-weight:400; font-display:block; }
   html, body { margin:0; width:${CARD_W}px; height:${CARD_H}px; overflow:hidden; background:${PAPER}; }
   .board { position:absolute; left:${Math.round(320 - boardW / 2)}px; top:${Math.round((CARD_H - BOARD_H) / 2)}px; width:${boardW}px; height:${BOARD_H}px;
@@ -229,10 +230,15 @@ const cardHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8" />
   .side img { display:block; width:100%; height:auto; }
   .tag { margin:0; text-align:center; font-family:'Fragment Mono', ui-monospace, monospace; font-size:21px; line-height:1.6; letter-spacing:.005em; color:rgba(239,229,203,.74); }
   .tag span { display:block; }
+  /* THE ADDRESS (owner, 2026-11-23: "FUTASAKU.COM in style … on the sharing preview"): Besley, the
+     replay poster's sign-off lockup (web/src/replay/poster.ts): wide tracking, cream, a low carved edge. */
+  .site { margin:-12px 0 0; font-family:'Besley', Georgia, serif; font-weight:800; font-size:30px; letter-spacing:.1em; padding-left:.1em;
+    color:rgb(239,229,203); text-shadow:0 1px 0 rgba(92,78,56,.95), 0 2px 6px rgba(0,0,0,.55); }
 </style></head><body>
   <div class="board"></div>
   <div class="side"><img src="${dataUri(readFileSync(asset('brand/plain-wordmark.svg')), 'image/svg+xml')}" alt="${TITLE}" />
-  <p class="tag">${TAGLINE.map((line) => `<span>${line}</span>`).join('')}</p></div>
+  <p class="tag">${TAGLINE.map((line) => `<span>${line}</span>`).join('')}</p>
+  <p class="site">FUTASAKU.COM</p></div>
 </body></html>`;
 
 const renderCard = async (b: Browser): Promise<Buffer> => {
