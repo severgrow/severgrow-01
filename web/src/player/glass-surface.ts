@@ -470,7 +470,11 @@ html.futa04-lesson .sheet { z-index: 51; }
   overflow: hidden;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  transition: transform 160ms ease, opacity 180ms ease;
+  /* NO SLIDE (owner, 2026-11-23: "windows with lessons should appear smoother, right now some are
+     jumping showing on top first"). The box used to slide 160 ms from wherever it last was, or from
+     the top-left corner, to its new gap. It is now placed at once and fades in there; a later
+     correction fades in again at the new spot (main.ts placeLessonPlate). */
+  transition: opacity 180ms ease;
 }
 #lesson-plate[hidden] { display: none !important; }
 /* START AGAIN, only while a lesson cannot finish: the box's one button takes taps itself. */

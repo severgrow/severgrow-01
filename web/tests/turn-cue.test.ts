@@ -34,6 +34,8 @@ describe('the display names the held move', () => {
     // …and never in another step: the held move answers "what will the next board tap do", which is
     // only true in Grow (the Throw step's picked card is about to be thrown).
     expect(cockpit).toMatch(/export const heldMoveHint = \(step: string, held\?: \(\) => string \| null\): string =>\n  step === 'grow' \? held\?\.\(\) \?\? 'CANCEL' : '';/);
-    expect(main).toMatch(/heldMove: \(\) => session \? heldMoveWord\(session\.sel,/);
+    // 2026-11-23: main asks through the GAME's phase too (heldMoveSign), so a card tapped while the
+    // step flag still says grow (the half second after a Grow) cannot put GROW 1 on the throw.
+    expect(main).toMatch(/heldMove: \(\) => session \? heldMoveSign\(session\.view\.phase, session\.sel,/);
   });
 });

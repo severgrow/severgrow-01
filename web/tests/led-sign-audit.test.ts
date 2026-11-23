@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { GLYPH_CHARS, ledCompactMessage, ledFitScale, ledLayout, ledMessageWidth, ledStaticMessage, ledToken } from '../src/player/led-cells.js';
 import { FLAVOUR_POOLS, RIVAL_POOLS } from '../src/player/led-flavour.js';
 import { heldMoveHint, signPhaseWord } from '../src/player/smart-cockpit.js';
+import { EMPTY_SEL, heldMoveSign } from '../src/logic/interaction.js';
 
 /** The glass the product measures (2 keys + the gap, minus the bezel padding). */
 const GLASS_PX = 80;
@@ -97,6 +98,21 @@ describe('the sign says what the step is, and never the wrong step word', () => 
     expect(heldMoveHint('draw', () => 'GROW 1')).toBe('');
     expect(heldMoveHint('opp', () => 'GROW 1')).toBe('');
     expect(heldMoveHint('grow', () => null)).toBe('CANCEL'); // nothing held: the old fallback
+  });
+
+  // Owner, 2026-11-23 on /test (iPhone), lesson 1: "I just had display tell me 'grow 1' during throw
+  // turn -- should never happen". The step flag above (data-step) is written by the render after the
+  // Grow animation, so a card tapped in that half second still read as the Grow step. The held word is
+  // now decided by the GAME's own phase: only ACT (the Grow step) can name a held move, and in any
+  // other phase it says nothing at all, not even CANCEL.
+  it('never names a held move unless the game itself is in its Grow phase', () => {
+    const held = { ...EMPTY_SEL, card: 5 };
+    expect(heldMoveSign('ACT', held, false)).toBe('GROW 1');
+    expect(heldMoveSign('DISCARD', held, false)).toBe('');
+    expect(heldMoveSign('DRAW', held, false)).toBe('');
+    // the race: the step flag still says grow, the game has moved on to the throw
+    expect(heldMoveHint('grow', () => heldMoveSign('DISCARD', held, false))).toBe('');
+    expect(heldMoveHint('grow', () => heldMoveSign('ACT', { ...EMPTY_SEL, kind: 'bloom-3' }, false))).toBe('BLOOM 3');
   });
 
   it('reads the step from the dataset: PASS only for a Grow step with nothing to play', () => {

@@ -568,6 +568,20 @@ try {
     const warm = await page.evaluate(() => (window as any).__severgrow.warm());
     check(!!warm && warm.cold === true && warm.waitedMs >= 0 && warm.waitedMs <= 1200,
       `the cold first board waits for its art, bounded (${warm?.waitedMs} ms, cap 800)`);
+    // THE SIGN NEVER SAYS GROW WHILE YOU THROW (owner, 2026-11-23, on /test: "I just had display tell
+    // me 'grow 1' during throw turn in 1st lesson -- should never happen"; first reported 2026-11-20).
+    // Every word the display shows in level 1 is recorded with the game's phase at that moment.
+    await page.evaluate(`(() => {
+      window.__ledLog = [];
+      const rec = () => {
+        const text = document.querySelector('#smart-led-text')?.textContent?.trim() ?? '';
+        const phase = window.__severgrow?.state?.()?.phase ?? '';
+        const last = window.__ledLog[window.__ledLog.length - 1];
+        if (!last || last.text !== text || last.phase !== phase) window.__ledLog.push({ text, phase });
+      };
+      new MutationObserver(rec).observe(document.body, { subtree: true, childList: true, characterData: true });
+      setInterval(rec, 50);
+    })()`);
     for (let level = 1; level <= 10; level++) {
       if (level > 1) {
         await page.waitForSelector('#gameover:not([hidden])', { timeout: 30000 });
@@ -598,6 +612,9 @@ try {
       await checkDealAudit(page, level, level !== 10);
       check(r.winner === 0, `L${level} won by ${r.reason} in ${r.turns} turns, ${r.taps} taps, ${r.wrong} wrong, ${(r.ms / 1000).toFixed(0)}s`);
       if (level === 1) {
+        const led = await page.evaluate('window.__ledLog') as { text: string; phase: string }[];
+        const lies = led.filter((f) => f.phase === 'DISCARD' && /\b(GROW|BLOOM|BOMB)\b/.test(f.text));
+        check(lies.length === 0, `L1: the display never says Grow/Bloom/Bomb while you throw (${lies.map((f) => f.text).join(', ') || 'none'}; ${led.length} display frames)`);
         check(r.wrong === 0, 'L1: zero wrong taps');
         check(r.ms < 180000, 'L1: under 3 minutes');
       }

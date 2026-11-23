@@ -352,6 +352,15 @@ export const tapKind = (sel: Sel, kind: string): Sel => (sel.kind === kind ? { .
  * BOMB instead of CANCEL"): what the next board tap will do, and how many tiles it takes.
  * null when nothing is held.
  */
+/**
+ * The display's word for a held move, decided by the GAME's phase (owner, 2026-11-23: "grow 1"
+ * during the throw in lesson 1). Only the Grow phase (ACT) can name a held move; any other phase
+ * says nothing at all ('' — not even CANCEL). The page's step flag lags the Grow animation by about
+ * half a second, so it cannot be the judge.
+ */
+export const heldMoveSign = (phase: string, sel: Sel, cardIsBomb: boolean): string | null =>
+  phase === 'ACT' ? heldMoveWord(sel, cardIsBomb) : '';
+
 export const heldMoveWord = (sel: Sel, cardIsBomb: boolean): string | null => {
   const kind = sel.kind;
   if (kind?.startsWith('bloom-mega-')) return 'BLAST';

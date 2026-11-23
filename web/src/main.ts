@@ -63,7 +63,7 @@ import { harvestFigure, harvestSvg } from './logic/harvest.js';
 import { FINISH_DECIDE_MS, FINISH_FADE_MS, FINISH_INSTANT_MS, FINISH_PLANET_RUN_KEY, SEED_BALANCE_KEY, decideFinishWindow, decidePlanetRunAfter, finishChoice, finishWindowPlan, parseBalance, planetRunOf, withPlanetRun } from './logic/finish-window.js';
 import type { FinishWindow } from './logic/finish-window.js';
 import type { HarvestFigure } from './logic/harvest.js';
-import { EMPTY_SEL, futa04OneTap, growControls, heldMoveWord, isBoardAction, kindCards, kindOf, moveButtons, onlyChoice, playNow, playNowBlast, shortKindLabel, sproutKind, targetHexes, targetKinds, usableCards } from './logic/interaction.js';
+import { EMPTY_SEL, futa04OneTap, growControls, heldMoveSign, isBoardAction, kindCards, kindOf, moveButtons, onlyChoice, playNow, playNowBlast, shortKindLabel, sproutKind, targetHexes, targetKinds, usableCards } from './logic/interaction.js';
 import type { Sel } from './logic/interaction.js';
 import { fruitCardState, fruitOffer, hexTapIntent } from './logic/fruitcard.js';
 import { ONBOARDING_LEVELS, guideKey, onboardGuide, revealTierFor } from './logic/onboarding.js';
@@ -2247,7 +2247,7 @@ async function mountPlayerEnhancements() {
       changed: () => { if (session) render(); },
     });
     smartCockpit = cockpit.mountSmartCockpit({
-      heldMove: () => session ? heldMoveWord(session.sel, session.view.hand.find((c) => c.id === session!.sel.card)?.suit === null) : null,
+      heldMove: () => session ? heldMoveSign(session.view.phase, session.sel, session.view.hand.find((c) => c.id === session!.sel.card)?.suit === null) : null,
       guide: { available: () => !!turnGuide?.available(), on: () => !!turnGuide?.on(), toggle: () => turnGuide?.toggle(), label: turnGuideModule.TURN_GUIDE_LABEL },
     });
     lessonBreath = breath.mountLessonBreath();
@@ -6532,7 +6532,12 @@ function placeLessonPlate() {
   })();
   const x = best?.x ?? clamp(centre, PLATE_MARGIN, xMax);
   const y = best?.y ?? fallbackY;
+  // A box already on screen that must move (the camera settled, the window was resized) does not
+  // jump or slide there: it appears again, faded in, at its new place (owner, 2026-11-23).
+  const prev = plate._lessonBox;
+  const moved = !!prev && (Math.abs(prev.left - Math.round(x)) > 6 || Math.abs(prev.top - Math.round(y)) > 6);
   plate.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+  if (moved) enterSurface(plate, { travel: INTERFACE_MOTION.travel, scale: 1 });
   plate._lessonBox = { left: Math.round(x), top: Math.round(y), right: Math.round(x) + width, bottom: Math.round(y) + h, width, height: h };
   fitLessonExample();
 }
