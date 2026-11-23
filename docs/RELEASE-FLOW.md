@@ -248,3 +248,18 @@ workflow (it re-checked and re-built the same commit and nobody used its artifac
 commit). Stale browser suites written for removed UI were deleted (territory-growth,
 territory-resilience, territory-challenge-tap, world-pan); timing probes that are too noisy to gate a
 deploy stay as hand-run tools (territory-fog, territory-keys, territory-prep, territory-smooth).
+
+## Launch checks against the real site (2026-11-23, by hand)
+
+- **`web/e2e/first-two-minutes.ts`**: a stranger's first two minutes on a fresh private phone
+  browser (Chromium as a Pixel 7, WebKit as an iPhone 13): no blank screen, the first tap answers within
+  2 s, LEVEL 1 is offered within 10 s, no sign-in wall or popup, the lesson says what to do, rotating and
+  backgrounding keep the lesson, a reload offers it again, and no console errors.
+  `FIRST_URL=https://futasaku.com/ node --import tsx web/e2e/first-two-minutes.ts` for live.
+- **`server/scripts/wave-test.ts`**: N fresh visitors at a steady rate from one network against the
+  REAL server (guest, presence, challenges, map, chat), with latency and every failure by status.
+  Every guest it creates is test traffic and its ids are written to the result file for deleting.
+- Both, and `real-test-smoke.ts`, print or record every guest they create. **WebKit in a cloud
+  sandbox does not route requests, so its guest cannot be marked as test traffic from the browser:**
+  mark the printed ids afterwards (`update players set is_test = true where id in (...)`).
+

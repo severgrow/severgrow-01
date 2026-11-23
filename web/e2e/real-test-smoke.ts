@@ -79,10 +79,28 @@ const smoke = async (page: Page) => {
 let failures = 0;
 const sec = (v: number | null) => (v === null ? 'NOT SHOWN' : `${(v / 1000).toFixed(1)} s`);
 for (const engine of ENGINES) {
-  const browser = await (engine === 'webkit' ? webkit : chromium).launch(engine === 'chromium' && process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+  const browser = await (engine === 'webkit' ? webkit : chromium).launch({
+    ...(engine === 'chromium' && process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
+    // Behind an HTTPS proxy (a cloud sandbox), the test's own guest request must use it too.
+    ...(process.env.HTTPS_PROXY ?? process.env.https_proxy ? { proxy: { server: (process.env.HTTPS_PROXY ?? process.env.https_proxy)! } } : {}),
+  });
   for (let run = 1; run <= RUNS; run++) {
     const context = await browser.newContext(engine === 'webkit' ? { ...devices['iPhone 13'] } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-    await context.route(API, (route) => route.continue({ headers: { ...route.request().headers(), 'x-futasaku-traffic': 'test' } }));
+    // Mark the one guest this visit creates as test traffic. The request is made from here with the
+  // header and its answer handed to the page: WebKit drops headers added by route.continue (found
+  // 2026-11-23: every WebKit guest of this script was stored as a real player).
+  await context.route(/\/v1\/guests(\?|$)/, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch({ headers: { ...route.request().headers(), 'x-futasaku-traffic': 'test' } });
+    await route.fulfill({ response });
+  });
+  // WebKit in some sandboxes does not route this request at all, so the guest may still be stored as
+  // a real player: every guest this run created is printed, to be marked as test traffic afterwards.
+  context.on('response', (r) => {
+    if (r.request().method() === 'POST' && /\/v1\/guests(\?|$)/.test(r.url()) && r.status() === 201) {
+      void r.json().then((b: { player?: { playerId?: string; id?: string } }) => console.log(`guest created: ${b.player?.playerId ?? b.player?.id ?? '?'}`)).catch(() => undefined);
+    }
+  });
     try {
       const r = await smoke(await context.newPage());
       const ok = r.done.planet !== null && r.done.chat !== null && r.done.achievements !== null && r.errors.length === 0;
