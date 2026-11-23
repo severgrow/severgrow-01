@@ -40,6 +40,32 @@ describe('chat filter', () => {
     }
   });
 
+  // Launch readiness (2026-11-23): nasty messages a stranger tried in testing that got through.
+  it('masks telling someone to hurt themselves, as a phrase', () => {
+    expect(maskChat('just kys')).toBe('just k••');
+    expect(maskChat('KYS lol')).toBe('K•• lol');
+    expect(maskChat('go kill yourself')).toBe('go k••• ••••••••');
+    expect(maskChat('kill urself noob')).toBe('k••• •••••• noob');
+    expect(maskChat('neck yourself')).toBe('n••• ••••••••');
+    // innocent uses stay
+    for (const line of ['I will kill your Grow', 'kill it', 'yourself first', 'keys please']) expect(maskChat(line), line).toBe(line);
+  });
+
+  it('masks a few more words in chat only (word by word, so grape and therapist are fine)', () => {
+    expect(maskChat('asshole')).toBe('a••••••');
+    expect(maskChat('a$$hole')).toBe('a••••••');
+    expect(maskChat('rape')).toBe('r•••');
+    expect(maskChat('rapist')).toBe('r•••••');
+    expect(maskChat('porn')).toBe('p•••');
+    for (const line of ['grape juice', 'my therapist', 'scrape', 'popcorn']) expect(maskChat(line), line).toBe(line);
+  });
+
+  it('masks a blocked word spelled out in single letters', () => {
+    expect(maskChat('f u c k you')).toBe('f • • • you');
+    expect(maskChat('s.h.i.t')).toBe('s.•.•.•');
+    expect(maskChat('a b c d')).toBe('a b c d');
+  });
+
   it('keeps everything that is not a word exactly as typed', () => {
     expect(maskChat('gg 🌱 ... fuck!!')).toBe('gg 🌱 ... f•••!!');
   });

@@ -119,10 +119,21 @@ export const filterForm = (raw: string): string => {
 
 export const BLOCKED_FORMS: readonly string[] = BLOCKED_WORDS.map(filterForm).filter((w) => w.length > 0);
 
-/** True when the filtered form contains any blocked word. */
+/**
+ * Names that ARE an abusive word (digits around them ignored), matched whole so that names merely
+ * containing the letters stay allowed: "kys" is refused, "Kyson" is not; "rapist" is, "Therapist"
+ * is not (launch readiness, 2026-11-23).
+ */
+const WHOLE_NAME_BLOCKED = ['kys', 'rape', 'rapist', 'asshole', 'porn', 'penis'].map(filterForm);
+/** "Kill yourself" squeezed into eight characters ("KillUrSf", "KillYrSlf"). */
+const HARM_NAME = /^kil(?:your|ur|yr)/;
+
+/** True when the filtered form contains any blocked word, or is one of the whole-name words. */
 export const isBlockedName = (raw: string): boolean => {
   const form = filterForm(raw);
-  return BLOCKED_FORMS.some((word) => form.includes(word));
+  // Trailing or leading digits are a decoration here ("kys123"), not leetspeak.
+  const bare = filterForm(raw.replace(/^[0-9]+|[0-9]+$/g, ''));
+  return BLOCKED_FORMS.some((word) => form.includes(word)) || WHOLE_NAME_BLOCKED.includes(bare) || HARM_NAME.test(bare);
 };
 
 /** Why a name was refused. The API answers INVALID_REQUEST; the message names the actual problem. */

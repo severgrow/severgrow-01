@@ -8,6 +8,7 @@ import type { PgPool } from '../src/storage/postgres.js';
 import { postgresStorage } from '../src/storage/postgres.js';
 import { postgresAdminStore } from '../src/admin/postgres.js';
 import { shapeToday } from '../src/admin/today.js';
+import { postgresTerritoryChatStore } from '../src/chat/territory.js';
 
 const url = process.env.DATABASE_URL;
 const enabled = process.env.REQUIRE_DATABASE === '1' && !!url;
@@ -59,5 +60,28 @@ describe.skipIf(!enabled)('Today on real Postgres', () => {
     await pool.query(`delete from alert_log where kind = $1`, [kind]);
     await pool.query(`delete from feedback_reports where player_id = any($1::uuid[])`, [[real, bot]]);
     await pool.query(`delete from players where id = any($1::uuid[])`, [[real, bot]]);
+  });
+
+  it('a player\'s chat report is on Problems at once (no delay, no cache), and can be marked handled', async () => {
+    const now = Date.now();
+    const admin = postgresAdminStore(pool);
+    const chat = postgresTerritoryChatStore(pool);
+    const sender = randomUUID();
+    const reporter = randomUUID();
+    await pool.query(`insert into players (id, kind, created_at, is_test, display_name) values ($1, 'guest', $3, false, 'Nasty'), ($2, 'guest', $3, false, 'Maple')`, [sender, reporter, now - 1000]);
+    await chat.send(sender, 'you are trash', randomUUID(), now);
+    const msg = (await chat.history(reporter, now)).messages.find((m) => m.text === 'you are trash')!;
+    await chat.report(reporter, msg.id, 'abuse', now);
+    const open = (await admin.chatReports(now)).find((r) => r.messageId === msg.id);
+    expect(open).toMatchObject({ kind: 'planet', text: 'you are trash', reason: 'abuse', senderName: 'Nasty', reporters: ['Maple'], handledAt: null });
+    const facts = await admin.alertFacts({ now: now + 1, chatSince: now - 60_000, feedbackSince: now - 60_000 });
+    expect(facts.chatReports.some((r) => r.text === 'you are trash')).toBe(true);
+    expect(facts.feedback.some((r) => r.message.startsWith('Territory chat'))).toBe(false);
+    expect(await admin.handleChatReport({ kind: 'planet', messageId: msg.id, actorId: reporter, now })).toBe(true);
+    expect((await admin.chatReports(now)).find((r) => r.messageId === msg.id)?.handledAt).toBe(now);
+    await pool.query(`delete from territory_chat_reports where message_id = $1`, [msg.id]);
+    await pool.query(`delete from territory_messages where sender_id = $1`, [sender]);
+    await pool.query(`delete from feedback_reports where player_id = any($1::uuid[])`, [[sender, reporter]]);
+    await pool.query(`delete from players where id = any($1::uuid[])`, [[sender, reporter]]);
   });
 });

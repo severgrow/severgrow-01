@@ -133,3 +133,12 @@ describe('the blocklist', () => {
     expect(isBlockedName('f u c k 3 r')).toBe(true);
   });
 });
+
+import { checkDisplayName as checkName } from '../src/display-name.js';
+describe('nicknames a stranger tried in testing (launch readiness, 2026-11-23)', () => {
+  it('refuses a name that is only an abusive word, without refusing names that contain its letters', () => {
+    for (const name of ['kys', 'KYS', 'rapist', 'r4pist', 'rape', 'asshole', 'porn', 'KillUrSf', 'kys123']) expect(checkName(name).ok, name).toBe(false);
+    for (const name of ['GrapeJam', 'Kyson', 'Therapy', 'Popcorn', 'Assassin']) expect(checkName(name).ok, name).toBe(true);
+  });
+});
+
