@@ -1,9 +1,8 @@
-// THE SKINS GATE ON THE LIVE ROOT (owner, 2026-11-20: unlock to signed-in accounts). The live root
-// and /test/ are built from the same source, so the route cannot decide — the ACCOUNT must. This
-// pins both halves on the live path ('/' on futasaku.com):
-//   - a guest gets no section and the product defaults;
-//   - any signed-in account keeps the picker on the live root (including the old admin account,
-//     which is no longer special).
+// THE SKINS GATE ON THE LIVE ROOT. OWNER RULE CHANGED 2026-11-23: "leave skins disabled on live and
+// keep them in /test only ... so this and skins don't get promoted at all". The live root and /test/
+// are built from the same source, so the ROUTE decides: on the live path ('/' on futasaku.com) the
+// picker never offers a skin, to a guest or to any signed-in account, and every board wears the
+// product look. (2026-11-20 to 11-23 this pinned the opposite: accounts got the picker on live.)
 // `SKIN_SWITCH` is read when the modules load, so each case imports a fresh copy (vi.resetModules).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installFakeDom } from './helpers/fake-dom.js';
@@ -41,29 +40,32 @@ describe('the skins picker on the live root', () => {
     expect(skinChoice()).toMatchObject({ mine: DEFAULT_SKIN.mine, theirs: DEFAULT_SKIN.theirs, mineGame: 'forest', theirsGame: 'ash' });
   });
 
-  it('is any signed-in account\'s, with the two appearances and the board row', async () => {
+  it('offers no skin to a signed-in account either: the Colour tile only, the product board', async () => {
     data.clear();
     signInAs('Cedar');
+    data.set('severgrow.board-skin.v1', JSON.stringify({ mine: 'carrara', theirs: 'nero', mineGame: 'carrara', theirsGame: 'nero', background: 'slate' }));
     const { mountSkinSwitch } = await import('../src/online/skin-switch.js');
-    const { skinPickerVisible } = await import('../src/ui/skinChoice.js');
+    const { skinPickerVisible, skinChoice } = await import('../src/ui/skinChoice.js');
+    const { tileSkinFor } = await import('../src/ui/tileSkins.js');
     const box = document.createElement('div');
     mountSkinSwitch(box as unknown as HTMLElement);
-    expect(skinPickerVisible(), 'the live root is open to accounts now').toBe(true);
+    expect(skinPickerVisible(), 'skins are /test only').toBe(false);
     const section = box.querySelector('#world-skin-switch');
-    expect(section).not.toBeNull();
-    expect(section!.querySelector('[data-group="planet"]')!.querySelectorAll('.world-skin-tile')).toHaveLength(11);
-    expect(section!.querySelector('[data-group="game"]')!.querySelectorAll('.world-skin-tile')).toHaveLength(10);
-    expect(section!.querySelector('[data-group="board"]')!.querySelectorAll('.world-skin-tile')).toHaveLength(6);
+    expect(section, 'the Colour tile is still reachable').not.toBeNull();
+    expect([...(section!.querySelector('[data-group="planet"]')!.querySelectorAll<HTMLButtonElement>('.world-skin-tile'))].filter((t) => !t.hidden), 'only Colour').toHaveLength(1);
+    expect((section!.querySelector('[data-group="game"]') as HTMLElement).hidden, 'no match skins').toBe(true);
+    expect(skinChoice(), 'a stored /test choice never paints on live').toMatchObject({ mineGame: 'forest', theirsGame: 'ash' });
+    expect(tileSkinFor(0)).toBeNull();
+    expect(tileSkinFor(1)).toBeNull();
   });
 
-  it('the old admin account still has it, and is no longer the only one', async () => {
+  it('the old admin account gets no skins on live either', async () => {
     data.clear();
     signInAs('RYK');
     const { mountSkinSwitch } = await import('../src/online/skin-switch.js');
     const { skinPickerVisible } = await import('../src/ui/skinChoice.js');
     const box = document.createElement('div');
     mountSkinSwitch(box as unknown as HTMLElement);
-    expect(skinPickerVisible()).toBe(true);
-    expect(box.querySelector('#world-skin-switch')).not.toBeNull();
+    expect(skinPickerVisible()).toBe(false);
   });
 });

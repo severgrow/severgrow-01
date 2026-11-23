@@ -21,6 +21,7 @@
 // (`skinPickerVisible`) so it can be narrowed again in one line.
 //
 // THIS MODULE IS A COSMETIC CHOICE, NOT A RULE. src/engine/ is untouched by it.
+import { onTestRoute } from '../test-route.js';
 import { browserStorage } from '../../../server/src/client.js';
 import { signedInNickname } from '../accounts/menu-key.js';
 import { STORAGE_PREFIX } from '../channel.js';
@@ -51,7 +52,9 @@ export const isSkinPickerAdmin = (): boolean =>
  * The gate the picker's section and its server sync stand behind: a SIGNED-IN ACCOUNT, not a guest.
  * To narrow it back to the owner, replace the body with `signedInNickname() === SKIN_PICKER_ADMIN`.
  */
-export const skinPickerVisible = (): boolean => signedInNickname() !== null;
+// SKINS ARE /TEST ONLY (owner, 2026-11-23): on the live root nobody gets the picker or a skin, so
+// every board wears the product look and a promote cannot bring them to futasaku.com.
+export const skinPickerVisible = (): boolean => onTestRoute() && signedInNickname() !== null;
 
 // The switch's PLUMBING (storage read, server sync, mount) exists everywhere the product UI does.
 // Seeing and using the pane is the ACCOUNT question above; a guest gets the Colour tile and a

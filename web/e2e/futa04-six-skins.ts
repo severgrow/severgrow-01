@@ -24,7 +24,9 @@ import type { Player, State, Tile } from '../../src/engine/index.js';
 const DIR = process.env.SKIN_SHOTS ?? '/tmp/wire';
 mkdirSync(DIR, { recursive: true });
 const served = process.env.FUTA04_URL ? null : await servePreview(0, { build: { outDir: process.env.FUTA04_DIST ?? 'dist' }, logLevel: 'silent' });
-const BASE = process.env.FUTA04_URL ?? served!.url;
+// Skins are /test only (owner, 2026-11-23): the families are opened at /test/; the default-board
+// check below opens /test/ too and still proves an unchosen board is untouched.
+const BASE = process.env.FUTA04_URL ?? `${served!.url}test/`;
 const browser = await chromium.launch({
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
   args: ['--no-sandbox'],

@@ -1,7 +1,8 @@
 // EXPERIMENTAL MODES browser suite (docs/POKER.md, docs/SPORES.md).
 //   CHANNEL=futa04 npm run web:build && node --import tsx web/e2e/experimental.ts [--shots=dir]
-// 1. Hidden: the PLAY submenu has no Experimental key on an ordinary address.
-// 2. With ?experimental, the key opens a list with Poker duel and Spores.
+// 1. Hidden on live: the PLAY submenu has no Experimental key on the root address, with or without
+//    ?experimental (owner, 2026-11-23: /test only, so a promote never shows them).
+// 2. On /test/, the key opens a list with Poker duel and Spores.
 // 3. Whole poker duels (every level) and whole Spores runs, played by tapping the real board and
 //    cards; the Spores score on screen is checked against the engine. No page errors.
 import { mkdirSync } from 'node:fs';
@@ -21,7 +22,22 @@ const check = (name: string, ok: boolean, note?: string) => {
 };
 const PORT = 4791;
 const BASE = `http://127.0.0.1:${PORT}/`;
-const server = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' });
+// The same build serves live (/) and /test/ in production; locally, /test/... is rewritten to the
+// build's root so the page runs at a /test/ address exactly as it does on futasaku.com/test/.
+const server = await preview({
+  configFile: 'web/vite.config.ts',
+  preview: { host: '127.0.0.1', port: PORT, strictPort: true },
+  logLevel: 'error',
+  plugins: [{
+    name: 'serve-test-route',
+    configurePreviewServer(srv) {
+      srv.middlewares.use((req, _res, next) => {
+        if (req.url && /^\/test(\/|$)/.test(req.url)) req.url = req.url.replace(/^\/test/, '') || '/';
+        next();
+      });
+    },
+  }],
+});
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 
 const open = async (query: string) => {
@@ -49,11 +65,15 @@ const tapHex = async (page: Page, key: string) => {
 {
   const { page, errors } = await open('');
   await page.waitForTimeout(2500);
-  check('an ordinary address has no Experimental key', (await page.locator('#menu-experimental').count()) === 0);
+  check('the live address has no Experimental key', (await page.locator('#menu-experimental').count()) === 0);
   await page.close();
-  const second = await open('?experimental');
+  const forced = await open('?experimental');
+  await forced.page.waitForTimeout(2500);
+  check('?experimental on the live address still has no key', (await forced.page.locator('#menu-experimental').count()) === 0);
+  await forced.page.close();
+  const second = await open('test/');
   await second.page.locator('#menu-experimental').waitFor({ state: 'attached', timeout: 15000 });
-  check('?experimental adds the key to the PLAY submenu', (await second.page.locator('#play-actions #menu-experimental').count()) === 1);
+  check('/test/ adds the key to the PLAY submenu', (await second.page.locator('#play-actions #menu-experimental').count()) === 1);
   await second.page.evaluate(() => (document.getElementById('menu-experimental') as HTMLButtonElement).click());
   await second.page.locator('#experimental [data-mode="spores"]').waitFor({ timeout: 5000 });
   check('the list shows Poker duel and Spores', (await second.page.locator('#experimental [data-mode]').count()) === 2);
@@ -67,7 +87,7 @@ let claims = 0;
 /** fixed duels, so the run is repeatable (chosen so that at least one reaches a claim) */
 const POKER_SEEDS = (process.env.POKER_SEEDS ?? '21,22,23').split(',').map(Number);
 for (const [i, level] of (['easy', 'medium', 'hard'] as const).entries()) {
-  const { page, errors } = await open(`?experimental=poker&pokerSeed=${POKER_SEEDS[i]}`);
+  const { page, errors } = await open(`test/?experimental=poker&pokerSeed=${POKER_SEEDS[i]}`);
   await page.locator('#experimental .xp-start').waitFor({ timeout: 15000 });
   await page.locator(`#experimental [data-level="${level}"]`).click();
   await page.locator('#experimental .xp-start').click();
@@ -127,7 +147,7 @@ if (process.env.POKER_ONLY) process.exit(failed ? 1 : 0);
 // 3b: Spores runs
 const sporesState = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('severgrow.spores.v1') ?? 'null') as unknown) as Promise<RunState | null>;
 for (const seed of [3, 8]) {
-  const { page, errors } = await open(`?experimental=spores&sporesSeed=${seed}`);
+  const { page, errors } = await open(`test/?experimental=spores&sporesSeed=${seed}`);
   await page.locator('#experimental .xp-board').waitFor({ timeout: 15000 });
   let plays = 0;
   let scoreOk = true;

@@ -126,6 +126,9 @@ jobs:
       matrix:
         include:
           - { suite: futa04-critical, artifact: futa04 }
+          # Nothing /test-only on the live address (owner, 2026-11-23): fails CI if the experimental
+          # modes or the six skins leak to futasaku.com.
+          - { suite: live-leak, artifact: futa04 }
           - { suite: futa04-information, artifact: futa04 }
           - { suite: futa04-motion, artifact: futa04 }
           - { suite: turn-guide, artifact: futa04 }

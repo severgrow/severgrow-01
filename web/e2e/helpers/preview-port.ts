@@ -82,6 +82,17 @@ export const servePreview = async (legacyPort: number, options: ServePreviewOpti
       strictPort: explicit !== 0,
     },
     logLevel: options.logLevel ?? 'error',
+    // /test/... is the same build at another address on futasaku.com; serve it here too, so a suite
+    // can open the /test-only features (skins, experimental modes: owner, 2026-11-23) at /test/.
+    plugins: [{
+      name: 'serve-test-route',
+      configurePreviewServer(srv) {
+        srv.middlewares.use((req, _res, next) => {
+          if (req.url && /^\/test(\/|$)/.test(req.url)) req.url = req.url.replace(/^\/test/, '') || '/';
+          next();
+        });
+      },
+    }],
   });
   const port = boundPort(server.httpServer);
   const origin = `http://${options.host ?? '127.0.0.1'}:${port}`;

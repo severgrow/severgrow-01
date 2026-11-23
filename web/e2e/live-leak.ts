@@ -1,0 +1,89 @@
+// NOTHING /TEST-ONLY ON LIVE (owner, 2026-11-23: experimental modes and the skins stay on /test, "so
+// this and skins don't get promoted at all - we're building only for the live version").
+//
+// Live (futasaku.com/) and /test/ are the SAME build at two addresses, so a promote moves code, not a
+// switch: the route is the only gate (web/src/test-route.ts). This proves it on the built product:
+//   * the live address has no Experimental key, even with ?experimental;
+//   * a signed-in player whose stored choice names two of the six skins gets the product board on
+//     live: no skinned tile, only Forest/Ash pictures;
+//   * the same storage on /test/ DOES paint the skins, so the live check can see a leak if one ships.
+// Fails CI if any of it leaks. Run: CHANNEL=futa04 npm run web:build && node --import tsx web/e2e/live-leak.ts
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import type { Page } from 'playwright-core';
+import { servePreview, closePreview } from './helpers/preview-port.js';
+import { positionSave } from './position.js';
+import { resumeSavedGame } from './helpers/menu-nav.js';
+import { allCoords, coordKey, newGame } from '../../src/engine/index.js';
+import type { Player, State, Tile } from '../../src/engine/index.js';
+
+const served = await servePreview(0, { logLevel: 'silent' });
+const browser = await chromium.launch({
+  ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
+  args: ['--no-sandbox'],
+});
+let checks = 0;
+const check = (ok: unknown, name: string, note = '') => {
+  assert(ok, `${name}${note ? ` (${note})` : ''}`);
+  checks++;
+  console.log(`PASS  ${name}${note ? `  (${note})` : ''}`);
+};
+
+/** A full board, so every family would paint many tiles if it leaked. */
+const fullBoard = (): State => {
+  const base = newGame(4242);
+  const board: Record<string, Tile | null> = { ...base.board };
+  for (const c of allCoords(3)) {
+    const key = coordKey(c);
+    if (board[key]?.root) continue;
+    board[key] = { owner: (c.q < 0 ? 0 : 1) as Player, strength: 1 };
+  }
+  return { ...base, phase: 'ACT', actor: 0, turnPlayer: 0, board };
+};
+
+const openWithSkins = async (path: string): Promise<{ page: Page; skinned: number; pictures: number }> => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.addInitScript((save) => {
+    (window as unknown as { __name: unknown }).__name = (f: unknown) => f;
+    for (const p of ['main2:', 'futa04:']) {
+      localStorage.setItem(`${p}severgrow.save.v7`, save);
+      localStorage.setItem(`${p}severgrow.settings.v1`, JSON.stringify({ coach: false, sound: false, music: false, reduceMotion: true, speed: 'skip' }));
+      localStorage.setItem(`${p}severgrow.duel.identity.v1`, JSON.stringify({ token: 'e2e', playerId: '11111111-1111-4111-8111-111111111111', displayName: 'Cedar', kind: 'account' }));
+      localStorage.setItem(`${p}severgrow.board-skin.v1`, JSON.stringify({ mine: 'carrara', theirs: 'nero', mineGame: 'carrara', theirsGame: 'nero', background: 'slate' }));
+    }
+  }, positionSave({ state: fullBoard() }));
+  await page.goto(`${served.url}${path}`, { waitUntil: 'domcontentloaded' });
+  await resumeSavedGame(page);
+  await page.waitForFunction(() => document.querySelectorAll('#board .hex-cell').length >= 30, undefined, { timeout: 60_000 });
+  await page.waitForTimeout(600);
+  const counts = await page.evaluate(() => ({
+    skinned: document.querySelectorAll('#board use.tileskin').length,
+    pictures: document.querySelectorAll('#board .l-tiles image.default-art-sprite').length,
+  }));
+  return { page, ...counts };
+};
+
+try {
+  for (const query of ['', '?experimental', '?experimental=poker']) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`${served.url}${query}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!(window as unknown as { __severgrow?: { ready?: () => boolean } }).__severgrow?.ready?.(), undefined, { timeout: 60_000 });
+    await page.waitForTimeout(1200);
+    check((await page.locator('#menu-experimental, #experimental [data-mode]').count()) === 0, `live${query ? ` ${query}` : ''}: no Experimental key or mode`);
+    await page.close();
+  }
+
+  const live = await openWithSkins('');
+  check(live.skinned === 0, 'live: a stored skin choice paints no skinned tile', `${live.skinned} skinned`);
+  check(live.pictures >= 30, 'live: every tile is the product Forest/Ash picture', `${live.pictures} pictures`);
+  await live.page.close();
+
+  const test = await openWithSkins('test/');
+  check(test.skinned >= 30, '/test/: the same storage does paint the skins (the live check can see a leak)', `${test.skinned} skinned`);
+  await test.page.close();
+
+  console.log(`${checks} live-leak checks passed`);
+} finally {
+  await browser.close();
+  await closePreview(served.server);
+}

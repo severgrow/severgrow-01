@@ -1,9 +1,10 @@
 // EXPERIMENTAL MODES (owner, 2026-11-23): the poker duel (docs/POKER.md) and Spores (docs/SPORES.md),
 // side by side behind one EXPERIMENTAL key in the PLAY submenu. Hidden from normal players: the key
-// exists only on the /test/ route (or with ?experimental), so a promote never shows it at the root.
+// exists only on the /test/ route, so a promote never shows it at the root.
 // The screen is built from the menu's own components (`.levels-inner`, `.levels-head`,
 // `.menu-buttons`), and both modes draw on the match's own board and cards (board-host.ts).
 // Everything lives in this folder; removing it and the few wiring lines in main.ts removes the modes.
+import { onTestRoute } from '../test-route.js';
 import { EXPERIMENTAL_CSS } from './experimental-css.js';
 import { fillIcons } from '../ui/icons.js';
 import type { ExperimentalDeps } from './types.js';
@@ -12,7 +13,9 @@ export type { ExperimentalDeps } from './types.js';
 export type ExperimentalHandle = { open: () => void; close: () => void; isOpen: () => boolean };
 
 /** Only the staging copy shows the modes (or a test link that asks for them). */
-export const experimentalVisible = (path: string, search: string): boolean => /^\/test(\/|$)/.test(path) || /[?&]experimental(?:[=&]|$)/.test(search);
+// /test only (owner, 2026-11-23). The `?experimental` address flag used to open them anywhere,
+// including on live; it is gone, so a promote can never show them.
+export const experimentalVisible = (path: string, _search?: string): boolean => onTestRoute(path);
 
 export const mountExperimental = (deps: ExperimentalDeps): ExperimentalHandle => {
   if (!document.getElementById('xp-style')) {
