@@ -24,6 +24,8 @@ const row = (id: string, over: Partial<AdminPlayersRow> = {}): AdminPlayersRow =
   seeds: 0,
   tiles: 0,
   reports: 0,
+  source: 'Direct',
+  furthest: 'Not recorded',
   ...over,
 });
 

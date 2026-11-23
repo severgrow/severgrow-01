@@ -832,6 +832,17 @@ export const memoryAdminStore = (sources: MemoryAdminSources): AdminStore => {
           reports: { count: reports.length, lastAt: maxOf(reports.map((r) => r.createdAt)) },
           tiles: { count: claims.length, lastAt: maxOf(claims.map((c) => c.claimedAt)) },
           seeds: walletOf(player.id).balance,
+          visit: (() => {
+            const src = sources.storage.activitySources.get(player.id);
+            const days = [...(sources.storage.activityDays.get(player.id) ?? [])].sort();
+            const last = days[days.length - 1];
+            return {
+              source: src?.source ?? null,
+              referrer: src?.referrer ?? null,
+              milestones: [...(sources.storage.activityMilestones.get(player.id)?.keys() ?? [])],
+              lastDayAt: last ? Date.parse(`${last}T00:00:00Z`) : null,
+            };
+          })(),
         });
       }
       return shapePlayers(facts, now, PLAYERS_LIMIT);

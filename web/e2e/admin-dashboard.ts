@@ -674,6 +674,46 @@ const textOf = (page: Page): Promise<string> => page.evaluate(() => document.bod
   await context.close();
 }
 
+// ---------------------------------------------------------------------------- (b2) the four pages, on a phone
+// Launch readiness (2026-11-23): Today / Players / Problems / More, phone first. Each opens at 390x844,
+// keeps every tap target at least 44px tall, and is screenshotted (SHOTS, outside the repo).
+{
+  const { context, page } = await openAs(seeded.adminToken, seeded.playerId, 'RYK');
+  await page.setViewportSize({ width: 390, height: 844 });
+  // A lesson-only visitor reports a visit, so Today has a source and a funnel to show.
+  await fetch(`${seeded.base}/v1/players/me/activity`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${seeded.playerToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ milestones: [{ name: 'opened', at: Date.now() }, { name: 'lesson1_done', at: Date.now() }], source: 'playmygame' }),
+  });
+  const pages: [string, string, RegExp][] = [
+    ['/today', 'today', /new players[\s\S]*players today[\s\S]*online games[\s\S]*came back from yesterday/i],
+    ['/players', 'players', /Came from[\s\S]*How far they got/],
+    ['/problems', 'problems', /Player reports[\s\S]*Problem reports[\s\S]*Errors[\s\S]*Server health/],
+    ['/more', 'more', /Bots and test accounts[\s\S]*Seeds and world[\s\S]*Health and ops/],
+  ];
+  for (const [hash, name, expected] of pages) {
+    const started = Date.now();
+    await goto(page, hash);
+    const ok = await page.waitForFunction((re) => new RegExp(re.source, re.flags).test(document.body.innerText), { source: expected.source, flags: expected.flags }, { timeout: 15_000 }).then(() => true, () => false);
+    const ms = Date.now() - started;
+    check(`${name}: opens on a phone and says what it should`, ok, `${ms} ms`);
+    const tabs = await page.locator('#nav a').count();
+    check(`${name}: four tabs, nothing else, in the menu`, tabs === 4, `${tabs}`);
+    const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#nav a, #view button, .more-link')]
+      .filter((el) => el.offsetParent !== null && el.getBoundingClientRect().height < 44)
+      .map((el) => `${el.textContent?.trim().slice(0, 20)}:${Math.round(el.getBoundingClientRect().height)}`));
+    check(`${name}: every tab, button and link is at least 44px tall`, small.length === 0, small.join(', '));
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(`${name}: nothing is wider than the phone`, wide <= 1, `${wide}px`);
+    await page.screenshot({ path: `${OUT}phone-${name}.png`, fullPage: true });
+  }
+  await goto(page, '/today');
+  await page.waitForFunction(() => /playmygame/.test(document.body.innerText), undefined, { timeout: 10_000 }).catch(() => undefined);
+  check('Today counts the lesson-only visitor under their source', /playmygame/.test(await textOf(page)));
+  await context.close();
+}
+
 // ---------------------------------------------------------------------------- (c) the migration guard
 
 // A screen whose query cannot run must not present as an empty table. When migration 0012 is not

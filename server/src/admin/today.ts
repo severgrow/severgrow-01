@@ -196,7 +196,7 @@ export const shapeToday = (f: TodayFacts, now: number): AdminToday => {
       playersToday: { today: hereOn(today).size, yesterday: hereOn(yesterday).size },
       onlineGames: { today: gamesOn(today), yesterday: gamesOn(yesterday) },
       cameBack: { today: back.came, yesterday: cameBackOn(yesterday).came },
-      cameBackLine: `${back.came} of ${back.of} players from yesterday came back today (${pct(back.came, back.of)})`,
+      cameBackLine: back.of === 0 ? 'Nobody was here yesterday to come back.' : `${back.came} of ${back.of} players from yesterday came back today (${pct(back.came, back.of)})`,
     },
     sources: { today: bySource(joinedOn(today).map((p) => p.id), sources), week: bySource(recent, sources) },
     funnel: { steps, biggestDrop, leftFast, window: 'New players of the last 7 days' },

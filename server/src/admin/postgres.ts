@@ -1334,8 +1334,28 @@ export const postgresAdminStore = (pool: PgPool): AdminStore => {
           order by p.created_at desc
           limit ${PLAYERS_LIMIT * 5}`,
       );
+      // First-visit source, milestones and the newest "here today" (migration 0032), read apart so a
+      // server without those tables still lists every player.
+      const ids = rows.map((row) => str(row.id));
+      const visits = new Map<string, { source: string | null; referrer: string | null; milestones: string[]; lastDayAt: number | null }>();
+      if (ids.length) {
+        const [src, ms, days] = await Promise.all([
+          pool.query(`select player_id, source, referrer from player_sources where player_id = any($1::uuid[])`, [ids]),
+          pool.query(`select player_id, array_agg(milestone) as ms from player_milestones where player_id = any($1::uuid[]) group by player_id`, [ids]),
+          pool.query(`select player_id, (extract(epoch from max(day)) * 1000)::bigint as last_day from player_days where player_id = any($1::uuid[]) group by player_id`, [ids]),
+        ]).catch(() => [null, null, null] as const);
+        const get = (id: string) => {
+          const v = visits.get(id) ?? { source: null, referrer: null, milestones: [], lastDayAt: null };
+          visits.set(id, v);
+          return v;
+        };
+        for (const r of src?.rows ?? []) Object.assign(get(str(r.player_id)), { source: nstr(r.source), referrer: nstr(r.referrer) });
+        for (const r of ms?.rows ?? []) get(str(r.player_id)).milestones = Array.isArray(r.ms) ? (r.ms as unknown[]).map((x) => str(x)) : [];
+        for (const r of days?.rows ?? []) get(str(r.player_id)).lastDayAt = nnum(r.last_day);
+      }
       return shapePlayers(
         rows.map((row) => ({
+          ...(visits.has(str(row.id)) ? { visit: visits.get(str(row.id))! } : {}),
           id: str(row.id),
           displayName: nstr(row.display_name),
           kind: str(row.kind) === 'account' ? ('account' as const) : ('guest' as const),

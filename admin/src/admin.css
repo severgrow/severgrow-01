@@ -346,3 +346,49 @@ td.wrap { white-space: pre-wrap; word-break: break-word; max-width: 44ch; }
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
+
+/* ------------------------------------------------------------------ four pages (launch, 2026-11-23)
+   Today / Players / Problems / More, phone first, in the game's own tokens only (the dashboard's
+   standing rule: no new colour, radius or shadow; admin/tests/format.test.ts). Every tap target is
+   44px on a phone. */
+.nav a { min-height: 44px; font-weight: 600; }
+
+.today-health { font-family: var(--font-display); font-weight: 800; font-size: 1.35rem; margin: 0 0 var(--pad); }
+.today-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin-bottom: calc(var(--pad) * 1.25); }
+.today-num {
+  display: flex; flex-direction: column; gap: 2px; padding: var(--pad);
+  border: 1px solid var(--c-line); border-radius: var(--radius);
+  background: var(--c-surface);
+}
+.today-num-value { font-family: var(--font-display); font-weight: 800; font-size: 2.2rem; line-height: 1.05; color: var(--c-accent); }
+.today-num-label { font-weight: 600; }
+.today-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pad); }
+.today-sub { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-muted); margin: 0 0 6px; }
+.today-list, .today-lines, .today-returns, .problem-list, .more-list { list-style: none; margin: 0; padding: 0; }
+.today-list li { display: flex; justify-content: space-between; gap: var(--gap); min-height: 32px; align-items: center; border-bottom: 1px solid var(--c-line); }
+.today-lines li, .today-returns li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--c-line); }
+.today-lines a { color: var(--c-text); text-decoration: none; min-height: 28px; display: inline-flex; align-items: center; }
+.today-funnel { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; height: 150px; }
+.today-step { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; text-align: center; }
+.today-step-bar { width: 100%; max-width: 46px; border-radius: var(--radius); background: var(--c-accent); }
+.today-drop { font-weight: 700; color: var(--c-gold); }
+.problem { padding: 10px 0; border-bottom: 1px solid var(--c-line); }
+.problem > p { margin: 0 0 4px; }
+.problem-quote { font-weight: 600; overflow-wrap: anywhere; }
+.problem-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mono { font-family: ui-monospace, monospace; font-size: 0.85rem; }
+.more-link { display: flex; flex-direction: column; gap: 2px; min-height: 44px; justify-content: center; padding: 8px 0; color: var(--c-text); text-decoration: none; border-bottom: 1px solid var(--c-line); }
+
+@media (max-width: 760px) {
+  .admin { padding: 12px 16px; }
+  .shell { grid-template-columns: 1fr; gap: var(--pad); margin-top: var(--pad); }
+  .nav { position: sticky; top: 0; z-index: 5; flex-direction: row; gap: 4px; padding: 6px 0; background: var(--c-bg); }
+  .nav a { flex: 1 1 0; justify-content: center; min-height: 44px; padding: 0 4px; font-size: 0.92rem; }
+  .today-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .today-num-value { font-size: 2rem; }
+  .today-two { grid-template-columns: 1fr; }
+  .today-funnel { height: 130px; gap: 4px; }
+  .today-step .small { font-size: 0.68rem; }
+  .btn, .btn.small { min-height: 44px; height: auto; }
+  .foot { display: none; }
+}

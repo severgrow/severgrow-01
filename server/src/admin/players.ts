@@ -33,7 +33,19 @@ export type PlayerFacts = {
   reports: { count: number; lastAt: number | null };
   tiles: { count: number; lastAt: number | null };
   seeds: number;
+  /** Launch readiness (2026-11-23, migration 0032): the first visit's source, the furthest first-session
+   *  milestone reached, and the newest "here today" day (UTC midnight, ms). Absent before 0032. */
+  visit?: { source: string | null; referrer: string | null; milestones: string[]; lastDayAt: number | null };
 };
+
+/** The furthest first-session step, in plain words (most advanced first). */
+const FURTHEST: [string, string][] = [
+  ['signed_in', 'Signed in'], ['online_done', 'Played online'], ['practice_done', 'Played Practice'],
+  ['lesson10_done', 'Finished lesson 10'], ['lesson3_done', 'Finished lesson 3'], ['lesson1_done', 'Finished lesson 1'],
+  ['lesson1_started', 'Started lesson 1'], ['stayed_60s', 'Stayed a minute'], ['opened', 'Opened the game'],
+];
+export const furthestStep = (milestones: readonly string[]): string =>
+  FURTHEST.find(([m]) => milestones.includes(m))?.[1] ?? 'Not recorded';
 
 export type PlayerActivity =
   | 'joined'
@@ -78,6 +90,10 @@ export type AdminPlayersRow = {
   seeds: number;
   tiles: number;
   reports: number;
+  /** Where their first visit came from ("Direct" when neither a link tag nor a referring site). */
+  source: string;
+  /** How far they got, in words ("Finished lesson 3", "Played online"). */
+  furthest: string;
 };
 
 export type AdminPlayersSummary = {
@@ -193,7 +209,11 @@ export const classificationOf = (f: {
 
 export const shapePlayers = (facts: readonly PlayerFacts[], now: number, limit = PLAYERS_LIMIT): AdminPlayers => {
   const rows: AdminPlayersRow[] = facts.map((f) => {
-    const last = activityOf(f, now);
+    const recorded = activityOf(f, now);
+    // A "here today" day is activity too: a player who only plays offline is seen on the days they come.
+    const last = f.visit?.lastDayAt && f.visit.lastDayAt > recorded.at
+      ? { at: f.visit.lastDayAt, activity: 'joined' as PlayerActivity, text: 'Opened the game' }
+      : recorded;
     const judged = classificationOf(f);
     return {
       id: f.id,
@@ -215,6 +235,8 @@ export const shapePlayers = (facts: readonly PlayerFacts[], now: number, limit =
       seeds: f.seeds,
       tiles: f.tiles.count,
       reports: f.reports.count,
+      source: f.visit?.source || f.visit?.referrer || 'Direct',
+      furthest: f.visit ? furthestStep(f.visit.milestones) : 'Not recorded',
     };
   });
   rows.sort((a, b) => b.lastSeenAt - a.lastSeenAt || b.createdAt - a.createdAt || a.id.localeCompare(b.id));

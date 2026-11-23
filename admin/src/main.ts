@@ -25,22 +25,27 @@ import { renderCampaign } from './screens/campaign.js';
 import { renderOps } from './screens/ops.js';
 import { renderStatus } from './screens/status.js';
 import { renderAnalytics } from './screens/analytics.js';
+import { renderToday } from './screens/today.js';
+import { renderProblems } from './screens/problems.js';
+import { renderMore } from './screens/more.js';
 import { formatDateTime, parseHash } from './format.js';
 
-/** The sections, grouped the way the owner asks questions: who plays, what they play, what broke. */
-const ROUTES: readonly { group: string; route: string; label: string }[] = [
-  { group: 'Today', route: 'status', label: 'Status' },
-  { group: 'Today', route: 'overview', label: 'Overview' },
-  { group: 'Today', route: 'analytics', label: 'Players & retention' },
-  { group: 'Players', route: 'players', label: 'All players' },
-  { group: 'Players', route: 'bots', label: 'Bots (test accounts)' },
-  { group: 'Players', route: 'player', label: 'Look up a player' },
-  { group: 'Players', route: 'campaign', label: 'Campaign progress' },
-  { group: 'Play', route: 'matches', label: 'Online matches' },
-  { group: 'Play', route: 'seeds', label: 'Seeds & world' },
-  { group: 'Support', route: 'reports', label: 'Reports' },
-  { group: 'Support', route: 'ops', label: 'Health & ops' },
+/**
+ * FOUR PAGES (launch readiness, 2026-11-23: "only what's useful, readable on a phone"). Today is the
+ * home page; every older screen keeps its address and is reached from More (or from Players and
+ * Problems where it belongs), so nothing the owner uses was removed.
+ */
+const ROUTES: readonly { route: string; label: string }[] = [
+  { route: 'today', label: 'Today' },
+  { route: 'players', label: 'Players' },
+  { route: 'problems', label: 'Problems' },
+  { route: 'more', label: 'More' },
 ];
+/** Which of the four tabs an older screen belongs under, for the highlight. */
+const TAB_OF: Record<string, string> = {
+  today: 'today', players: 'players', player: 'players', problems: 'problems', reports: 'problems', status: 'problems',
+  more: 'more', bots: 'more', campaign: 'more', matches: 'more', match: 'more', seeds: 'more', ops: 'more', overview: 'more', analytics: 'more',
+};
 
 const need = <T extends HTMLElement>(id: string): T => {
   const node = document.getElementById(id);
@@ -87,23 +92,13 @@ const render = (session: AdminSession, api: AdminApi, source: TokenSource): void
     denied: showDenied,
   };
 
-  // Navigation.
-  const groups = [...new Set(ROUTES.map((entry) => entry.group))];
+  // Navigation: four tabs. A phone shows them as one row at the top (admin.css).
   nav.replaceChildren(
-    ...groups.map((group) =>
-      el(
-        'div',
-        { class: 'nav-group' },
-        el('p', { class: 'nav-label', text: group }),
-        ...ROUTES.filter((entry) => entry.group === group).map((entry) =>
-          el('a', { href: `#/${entry.route}`, text: entry.label, dataset: { route: entry.route } }),
-        ),
-      ),
-    ),
+    ...ROUTES.map((entry) => el('a', { href: `#/${entry.route}`, text: entry.label, dataset: { route: entry.route } })),
   );
 
   const highlight = (route: string): void => {
-    const active = route === 'match' ? 'matches' : route;
+    const active = TAB_OF[route] ?? 'more';
     for (const link of nav.querySelectorAll('a')) {
       const isActive = link.dataset.route === active;
       if (isActive) link.setAttribute('aria-current', 'page');
@@ -118,6 +113,15 @@ const render = (session: AdminSession, api: AdminApi, source: TokenSource): void
     view.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
     switch (name) {
+      case 'today':
+        await renderToday(view, ctxIn);
+        return;
+      case 'problems':
+        await renderProblems(view, ctxIn);
+        return;
+      case 'more':
+        renderMore(view, ctxIn);
+        return;
       case 'overview':
         await renderOverview(view, ctxIn);
         return;
@@ -155,7 +159,7 @@ const render = (session: AdminSession, api: AdminApi, source: TokenSource): void
         await renderOps(view, ctxIn);
         return;
       default:
-        ctxIn.navigate('#/overview');
+        ctxIn.navigate('#/today');
     }
   };
 
