@@ -1406,6 +1406,8 @@ export const SETTINGS = Object.freeze({
   motionHeading: 'Motion and comfort',
   reduceMotion: 'Reduce motion',
   largeText: 'Large text',
+  /** Launch readiness (2026-11-23; owner chose a notice plus an opt-out): the visitor counting. */
+  shareStats: 'Share anonymous usage stats',
   /** The in-game guide's switch (owner, 2026-11-09). */
   eyeCandy: 'Decorative effects',
   speed: 'Speed',
@@ -1569,15 +1571,24 @@ export const PROFILE = Object.freeze({
  */
 export const PRIVACY = Object.freeze({
   title: 'Privacy',
-  updated: 'Last updated 18 November 2026',
+  updated: 'Last updated 23 November 2026',
   intro:
-    'FUTASAKU is a small independent game. We collect as little as we can, we never sell data, and there are no ads or tracking.',
+    'FUTASAKU is a small independent game. We collect as little as we can, we never sell data, and there are no ads and no third-party tracking.',
   sections: Object.freeze([
     Object.freeze({
       heading: 'Playing against the computer',
       lines: Object.freeze([
         'Your settings and saved game are kept in your browser.',
         'If this device has a player (a guest or an account), the result of each Practice game (win, loss or draw, and which Practice key) is kept with that player, so your Practice streaks show on every device you sign in on.',
+      ]),
+    }),
+    Object.freeze({
+      heading: 'Counting visits',
+      lines: Object.freeze([
+        'So we can see how many people play and where new players come from, the game tells our own server, for the player on this device (its random player id): which days the game was opened, and a few first steps, each once (opened the game, stayed a minute, started and finished the first lessons, finished a Practice or online game, signed in).',
+        'On your first visit only, it also sends the tag in the link you followed (like ?from=playmygame) and the name of the website that sent you (like reddit.com, never the page itself). The tag is then removed from the address bar.',
+        'This uses no cookies and no outside tools, is never shared or sold, and is deleted with your player.',
+        'You can switch it off at any time: Settings → Share anonymous usage stats. Nothing more is sent from that device, and anything waiting to be sent is dropped.',
       ]),
     }),
     Object.freeze({

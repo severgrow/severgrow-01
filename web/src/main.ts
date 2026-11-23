@@ -314,6 +314,7 @@ import type { Beats } from './logic/emptyturn.js';
 // The product menu shows the world map only when this build really has an online endpoint to read
 // it from (the same predicate the lobby uses), so the entry can never open a dead screen.
 import { onlineBuildEnabled } from './online/config.js';
+import type { ActivityName } from './logic/activity-queue.js';
 import { accountsConfiguredInThisBuild, paintEarlyAccountKey, signedInNickname } from './accounts/menu-key.js';
 import { paintBetaLine } from './feedback/beta-line.js';
 import { paintBuildTag } from './feedback/build-tag.js';
@@ -378,6 +379,11 @@ const store = {
     try { localStorage.removeItem(key); } catch { /* the in-memory Lab still works */ }
   },
 };
+// First-session milestones (online/activity-sync.ts, mounted further down). Declared up here so no game
+// path can reach it before it exists; milestones noted before the module loads wait in the array.
+let activity: { note: (name: ActivityName) => void } | null = null;
+const activityEarly: ActivityName[] = [];
+const noteActivity = (name: ActivityName): void => { if (activity) activity.note(name); else activityEarly.push(name); };
 const systemReduce = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -2678,6 +2684,7 @@ function startCampaignLevel(level: CampaignLevel) {
   const deal = campaignDealFor(level);
   if (deal === null) return;
   gameOverDismissed = true;
+  if (level.number === 1) noteActivity('lesson1_started');
   void startGame(deal, level.botLevel, null, level);
 }
 
@@ -3449,6 +3456,13 @@ function afterPlay(p: Played, by: Player, advice: Advice | null) {
       // removes nothing. Its own record — the classic stats above are never reshaped by it.
       // A TUTORIAL replay returns the SAME record (progressAfterMatch), so a replay can never
       // mark a level, unlock anything, or rewrite the record on its way through.
+      // First-session milestones (online/activity-sync.ts): lessons 1, 3 and 10 won, a Practice game.
+      if (campaignLevel && !tutorialReplay && p.after.result.winner === HUMAN) {
+        if (campaignLevel.number === 1) noteActivity('lesson1_done');
+        else if (campaignLevel.number === 3) noteActivity('lesson3_done');
+        else if (campaignLevel.number === 10) noteActivity('lesson10_done');
+      }
+      if (gameDifficulty) noteActivity('practice_done');
       /** This game cleared its campaign level for the first time on this device (the Seeds forecast). */
       let firstClear = false;
       if (campaignLevel) {
@@ -9590,6 +9604,7 @@ function renderGameOver() {
     // number the client worked out for itself would be a guess. See `duelSeedsMessage`.
     clearGoSeeds();
     const snapshot = os.driver.snapshot();
+    noteActivity('online_done');
     seedRewardMessage = duelSeedsMessage(snapshot.seeds ?? null, snapshot.serverNow);
     // A paid duel counts toward today's ceiling in the Seeds forecast (logic/seed-forecast.ts).
     if (snapshot.seeds) noteSeedsPaid(store, `duel:${snapshot.matchId}`, 'queue', snapshot.seeds.awarded);
@@ -12623,6 +12638,20 @@ if (onlineBuildEnabled()) {
       settings = parseSettings(store.get(SETTINGS_KEY), systemReduce(), IS_FUTA04);
       finishLabChange();
     });
+  }).catch(() => undefined);
+}
+// COUNTING EVERY NEW PLAYER (launch readiness, 2026-11-23; online/activity-sync.ts): "here today", the
+// first-session milestones and the first visit's source, for the player this device already is. Off
+// with Settings > "Share anonymous usage stats". Milestones noted before the module loads are kept.
+{
+  const row = document.getElementById('share-stats-row');
+  if (row) row.hidden = !onlineBuildEnabled();
+}
+if (onlineBuildEnabled()) {
+  void import('./online/activity-sync.js').then((a) => {
+    activity = a.mountActivity({ kv: () => store });
+    for (const name of activityEarly.splice(0)) activity.note(name);
+    a.bindShareStatsSwitch(document.getElementById('share-stats') as HTMLInputElement | null, () => store);
   }).catch(() => undefined);
 }
 // Accounts: "Continue with Google" (docs/ACCOUNTS.md); shows nothing until Google is on in Supabase.

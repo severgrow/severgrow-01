@@ -798,6 +798,9 @@
         <h3 data-copy="motionHeading"></h3>
         <label class="row"><span data-copy="reduceMotion"></span><input type="checkbox" data-setting="reduceMotion" /></label>
         <label class="row"><span data-copy="largeText"></span><input type="checkbox" data-setting="largeText" /></label>
+        <!-- ANONYMOUS USAGE STATS (launch readiness, 2026-11-23): on by default, off stops all counting on
+             this device (web/src/online/activity-sync.ts). Not a game setting: its own key, its own row. -->
+        <label class="row" id="share-stats-row"><span data-copy="shareStats"></span><input type="checkbox" id="share-stats" /></label>
         <!-- THE TUTORIAL (owner, 2026-10-24): the first nine campaign levels, replayable from
              Settings. It is an ENTRY POINT to the same level objects the campaign plays, not a
              second copy: main.ts builds the tiles from `tutorialLevels()` and starts them through

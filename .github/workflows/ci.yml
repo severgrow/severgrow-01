@@ -248,6 +248,7 @@ jobs:
           - { suite: pile-spacing, artifact: futa05-sphere }
           - { suite: achievements-collect, artifact: futa05-sphere }
           - { suite: pwa-launch, artifact: futa05-sphere }
+          - { suite: activity-count, artifact: futa05-sphere }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
