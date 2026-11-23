@@ -11,7 +11,9 @@
 //   * the only writes are report triage, the admin's own "last looked" cursor, adding Seeds to a
 //     player (owner, 2026-10-24: amount 1-1000, a reason, idempotent by request id), the owner's two
 //     test edits (Seeds and tiles, docs/ADMIN.md §3a), and the audit row that records each of them.
+import { ALERT_GAP_MS, decideAlerts, type AlertFacts, type AlertKind, type SendEmail } from './alerts.js';
 import { shapeToday } from './today.js';
+import type { ServerFlags } from '../flags.js';
 import { ApiError } from '../errors.js';
 import { newId } from '../ids.js';
 import type { ServerConfig } from '../config.js';
@@ -138,6 +140,10 @@ export type AdminRouterDeps = {
   readsPerHour?: number;
   /** The Seeds/world store, for the owner's edits. Absent → those two routes answer 404. */
   economy?: WorldEconomyStore | null;
+  /** Sends one owner alert email; absent -> the alert check logs what it would have sent. */
+  sendEmail?: SendEmail | null;
+  /** Owner switches (flags.ts); absent -> the global-chat switch answers 404. */
+  flags?: ServerFlags | null;
 };
 
 /** True when `playerId` is on the allow-list. Compared case-insensitively as a uuid. */
@@ -181,7 +187,53 @@ export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
     });
   };
 
+  // ALERTS (launch readiness): called every 5 minutes by the database's own job (migration 0034),
+  // with no secret, like the sweep. Harmless to call: it only reads a few counts and emails the
+  // OWNER at most once per kind per hour. Rate-limited globally so it can never become a flood.
+  const alertCheck = async (): Promise<{ status: number; body: unknown }> => {
+    const now = deps.now();
+    if (deps.storage) {
+      const hit = await deps.storage.hitRateLimit('alerts:check', Math.floor(now / 3_600_000) * 3_600_000, 60);
+      if (!hit.ok) throw new ApiError('RATE_LIMITED', 'Too many alert checks.');
+    }
+    let dbMs: number | null = 0;
+    if (deps.pingDb) {
+      const started = Date.now();
+      try { await deps.pingDb(); dbMs = Date.now() - started; } catch { dbMs = null; }
+    }
+    // With the database down, the facts cannot be read either: only the db_down alert can go out,
+    // and its hourly gate falls back to this instance's memory.
+    const last = dbMs === null ? {} : await deps.store.alertLastSent().catch(() => ({}) as Partial<Record<AlertKind, number>>);
+    const since = (kind: AlertKind) => Math.max(last[kind] ?? 0, now - 3_600_000);
+    const facts: AlertFacts = dbMs === null
+      ? { dbMs, crashesLastHour: 0, crashesLastWeek: 0, topCrash: null, chatReports: [], feedback: [] }
+      : { dbMs, ...(await deps.store.alertFacts({ now, chatSince: since('player_report'), feedbackSince: since('feedback') })) };
+    const sent: AlertKind[] = [];
+    const held: AlertKind[] = [];
+    for (const alert of decideAlerts(facts)) {
+      const claimed = dbMs === null
+        ? (dbDownSentAt === null || dbDownSentAt <= now - ALERT_GAP_MS)
+        : await deps.store.claimAlert(alert.kind, now, ALERT_GAP_MS, alert.subject).catch(() => false);
+      if (!claimed) { held.push(alert.kind); continue; }
+      if (dbMs === null) dbDownSentAt = now;
+      const to = deps.config.alertEmail?.to;
+      if (deps.sendEmail && to) {
+        try {
+          await deps.sendEmail({ to, from: deps.config.alertEmail?.from ?? 'FUTASAKU alerts <onboarding@resend.dev>', subject: alert.subject, text: alert.text });
+          sent.push(alert.kind);
+        } catch (error) {
+          log(`ALERT_EMAIL_FAILED ${alert.kind} ${error instanceof Error ? error.message : 'error'}`);
+        }
+      } else {
+        log(`ALERT ${alert.kind} (no email configured): ${alert.subject}`);
+      }
+    }
+    return { status: 200, body: { ok: true, sent, held } };
+  };
+  let dbDownSentAt: number | null = null;
+
   return async (req, path) => {
+    if (req.method === 'POST' && path === '/v1/alerts/check') return alertCheck();
     if (!path.startsWith('/v1/admin')) return null;
     const url = new URL(req.url, 'http://admin.local');
     const player = await authorized(req, path);
@@ -293,6 +345,20 @@ export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
         .sort((a, b) => b.lastAt - a.lastAt)
         .map((g) => ({ id: g.id, line: g.line, count: g.count, firstAt: g.firstAt, lastAt: g.lastAt, builds: [...g.builds].slice(0, 4) }));
       return { status: 200, body: { ok: true, serverNow: now, chatReports, errors } };
+    }
+
+    // GLOBAL CHAT OFF (launch readiness): one switch for the whole Planet chat. Audited.
+    if (path === '/v1/admin/flags') {
+      if (!deps.flags) throw new ApiError('NOT_FOUND', 'Switches are not available on this server.');
+      if (req.method === 'GET') return { status: 200, body: { ok: true, globalChatOff: await deps.flags.globalChatOff(now) } };
+      if (req.method === 'POST') {
+        const body = asRecord(await req.json().catch(() => ({})));
+        if (typeof body.globalChatOff !== 'boolean') throw new ApiError('INVALID_REQUEST', 'Say on or off.');
+        await deps.flags.setGlobalChatOff(body.globalChatOff, player.id, now);
+        await audit({ actorId: player.id, action: body.globalChatOff ? 'global_chat.off' : 'global_chat.on', targetType: 'flag', targetId: 'global_chat_off', detail: {}, now });
+        log(`ADMIN global chat ${body.globalChatOff ? 'OFF' : 'ON'} by ${player.id}`);
+        return { status: 200, body: { ok: true, globalChatOff: body.globalChatOff } };
+      }
     }
 
     if (req.method === 'POST' && path === '/v1/admin/chat-reports/handle') {

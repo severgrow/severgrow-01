@@ -22,6 +22,8 @@ import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { createAdminRouter } from '../../server/src/admin/router.js';
 import { memoryAdminStore } from '../../server/src/admin/memory.js';
+import { memoryServerFlags } from '../../server/src/flags.js';
+import { createTerritoryChatRouter, memoryTerritoryChatStore } from '../../server/src/chat/territory.js';
 import { WorldEconomyService } from '../../server/src/seeds/service.js';
 import { MemoryWorldEconomyStore } from '../../server/src/seeds/memory.js';
 import { hashToken, newId, newToken } from '../../server/src/ids.js';
@@ -166,6 +168,7 @@ const startApi = async (): Promise<Seeded> => {
   check('the seeded wallet funded both tiles', wallet.balance >= 0 && wallet.lifetimeSpent === 200, `balance ${wallet.balance}, spent ${wallet.lifetimeSpent}`);
 
   const logs: string[] = [];
+  const flags = memoryServerFlags();
   const admin = createAdminRouter({
     store: memoryAdminStore({ storage, feedback, economy: economyStore, links }),
     economy: economyStore,
@@ -176,12 +179,14 @@ const startApi = async (): Promise<Seeded> => {
     storage,
     pingDb: () => storage.ping(),
     log: (line) => logs.push(line),
+    flags,
   });
   const app = createFetchApp({
     service,
     config,
     live: chainRouters(
       createFeedbackRouter({ store: feedback, storage, authenticate: (t) => service.authenticate(t), now: () => Date.now() }),
+      createTerritoryChatRouter({ store: memoryTerritoryChatStore(storage), service, storage, flags }),
       admin,
     ),
   });
@@ -711,6 +716,19 @@ const textOf = (page: Page): Promise<string> => page.evaluate(() => document.bod
   await goto(page, '/today');
   await page.waitForFunction(() => /playmygame/.test(document.body.innerText), undefined, { timeout: 10_000 }).catch(() => undefined);
   check('Today counts the lesson-only visitor under their source', /playmygame/.test(await textOf(page)));
+
+  // The one switch: Problems -> "Turn global chat off" closes the Planet chat for players, and back.
+  const chatOf = async () => (await (await fetch(`${seeded.base}/v1/territory/chat`, { headers: { authorization: `Bearer ${seeded.playerToken}` } })).json()) as { paused?: boolean };
+  await goto(page, '/problems');
+  await page.waitForSelector('#global-chat-switch', { timeout: 10_000 });
+  check('Problems: the global chat switch starts on', /Global chat: on/.test(await textOf(page)) && (await chatOf()).paused !== true);
+  await page.click('#global-chat-switch');
+  const offShown = await page.waitForFunction(() => /Global chat: OFF/.test(document.body.innerText), undefined, { timeout: 10_000 }).then(() => true, () => false);
+  check('one tap turns global chat off for players', offShown && (await chatOf()).paused === true);
+  await page.screenshot({ path: `${OUT}phone-chat-off.png`, fullPage: false });
+  await page.click('#global-chat-switch');
+  const onShown = await page.waitForFunction(() => /Global chat: on/.test(document.body.innerText), undefined, { timeout: 10_000 }).then(() => true, () => false);
+  check('and one tap turns it back on', onShown && (await chatOf()).paused !== true);
   await context.close();
 }
 

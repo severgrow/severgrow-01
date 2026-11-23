@@ -3,6 +3,8 @@
 //
 // Auth is our own bearer tokens — Supabase JWT verification must stay OFF on this function.
 /// <reference path="./edge-deno.d.ts" />
+import { resendSender } from './admin/alerts.js';
+import { postgresServerFlags } from './flags.js';
 import postgres from 'postgres';
 import { chatNotifier } from './chat/notifier.js';
 import { createChatRouter } from './chat/router.js';
@@ -144,6 +146,7 @@ const buildRuntime = async (): Promise<EdgeRuntime> => {
     stallMs: queryStallMs((name) => Deno.env.get(name)),
     onRecycle: (reason) => log(`EDGE_DB_STALL_RECYCLE ${reason}`),
   }));
+  const serverFlags = postgresServerFlags(pool);
   const live = wireLiveEdge({ storage: postgresStorage(pool), pool, server: edgeConfig, env: (n) => Deno.env.get(n), ...(broadcaster ? { broadcaster } : {}) });
   const economyStore = postgresWorldEconomyStore(pool);
   // Sliced proof checks sign their resume tokens with a server secret: SEED_PROOF_SECRET when set,
@@ -182,7 +185,7 @@ const buildRuntime = async (): Promise<EdgeRuntime> => {
     achievementsOf,
     onlineBlitzBest: async (id) => (await streakStore.onlineBlitz(id, service.serverNow())).best,
   }, live: chainRouters(live.router(service), createChatRouter({ store: postgresChatStore(pool), service, storage: live.storage,
-    ...(supaUrl && supaKey ? { notifier: chatNotifier(supaUrl, supaKey)! } : {}) }), createTerritoryChatRouter({ store: postgresTerritoryChatStore(pool), service, storage: live.storage }), createWorldEconomyRouter({ economy, authenticate: (t) => service.authenticate(t), worldReadsPerIpPerHour: edgeConfig.rateLimits.worldPerIpPerHour }), createStreakRouter({ store: streakStore, authenticate: (t) => service.authenticate(t), now: () => service.serverNow(), achievementsOf }), createFeedbackRouter({ store: postgresFeedbackStore(pool), storage: live.storage, authenticate: (t) => service.authenticate(t), now: () => service.serverNow() }), accounts, createAdminRouter({ store: postgresAdminStore(pool), economy: economyStore, authenticate: (t) => service.authenticate(t), config: edgeConfig, now: () => service.serverNow(), rulesVersion: service.rulesVersion, storage: live.storage, pingDb: () => service.pingStorage(), log })) });
+    ...(supaUrl && supaKey ? { notifier: chatNotifier(supaUrl, supaKey)! } : {}) }), createTerritoryChatRouter({ store: postgresTerritoryChatStore(pool), service, storage: live.storage, flags: serverFlags }), createWorldEconomyRouter({ economy, authenticate: (t) => service.authenticate(t), worldReadsPerIpPerHour: edgeConfig.rateLimits.worldPerIpPerHour }), createStreakRouter({ store: streakStore, authenticate: (t) => service.authenticate(t), now: () => service.serverNow(), achievementsOf }), createFeedbackRouter({ store: postgresFeedbackStore(pool), storage: live.storage, authenticate: (t) => service.authenticate(t), now: () => service.serverNow() }), accounts, createAdminRouter({ store: postgresAdminStore(pool), economy: economyStore, authenticate: (t) => service.authenticate(t), config: edgeConfig, now: () => service.serverNow(), rulesVersion: service.rulesVersion, storage: live.storage, pingDb: () => service.pingStorage(), log, sendEmail: edgeConfig.alertEmail?.key ? resendSender(edgeConfig.alertEmail.key) : null, flags: serverFlags })) });
   return { app, service, dbInfo: classifyDatabaseUrl(databaseUrl) };
 };
 

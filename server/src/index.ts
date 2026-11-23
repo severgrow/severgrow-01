@@ -90,7 +90,7 @@ export const startServer = async (options: { port?: number } = {}): Promise<{ po
       createChatRouter({ service, storage: live.storage, ...(chatNotifications ? { notifier: chatNotifications } : {}), store: isMemory
         ? memoryChatStore(storage as MemoryStorage, memoryFeedback!)
         : postgresChatStore(poolFromUrl(databaseUrlFromEnv()!)) }),
-      createTerritoryChatRouter({ service, storage: live.storage, store: isMemory
+      createTerritoryChatRouter({ service, storage: live.storage, flags: admin.flags, store: isMemory
         ? memoryTerritoryChatStore(storage)
         : postgresTerritoryChatStore(poolFromUrl(databaseUrlFromEnv()!)) }),
       createWorldEconomyRouter({ economy, authenticate: (t) => service.authenticate(t), worldReadsPerIpPerHour: config.rateLimits.worldPerIpPerHour }),

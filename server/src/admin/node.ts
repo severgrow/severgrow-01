@@ -10,8 +10,9 @@ import { createAdminRouter } from './router.js';
 import type { AdminRouter } from './router.js';
 import type { AdminStore } from './types.js';
 import type { WorldEconomyStore } from '../seeds/types.js';
+import { memoryServerFlags, postgresServerFlags, type ServerFlags } from '../flags.js';
 
-export type AdminWiring = { router: AdminRouter; store: AdminStore; kind: 'postgres' | 'memory' };
+export type AdminWiring = { router: AdminRouter; store: AdminStore; kind: 'postgres' | 'memory'; flags: ServerFlags };
 
 export const adminRouterNode = async (
   deps: {
@@ -31,6 +32,7 @@ export const adminRouterNode = async (
   const { MemoryFeedbackStore } = await import('../feedback/feedback.js');
 
   let store: AdminStore;
+  let flags: ServerFlags = memoryServerFlags();
   let kind: 'postgres' | 'memory' = 'memory';
   if (deps.storage instanceof MemoryStorage && deps.databaseUrl) {
     // A real database with in-memory storage is a misconfiguration the rest of the server does not
@@ -40,7 +42,9 @@ export const adminRouterNode = async (
   if (!(deps.storage instanceof MemoryStorage) && deps.databaseUrl) {
     const { poolFromUrl } = await import('../storage/pg-pool.js');
     const { postgresAdminStore } = await import('./postgres.js');
-    store = postgresAdminStore(poolFromUrl(deps.databaseUrl));
+    const pool = poolFromUrl(deps.databaseUrl);
+    store = postgresAdminStore(pool);
+    flags = postgresServerFlags(pool);
     kind = 'postgres';
   } else {
     store = memoryAdminStore({
@@ -61,6 +65,7 @@ export const adminRouterNode = async (
     storage: deps.storage,
     pingDb: () => deps.service.pingStorage(),
     log: (line) => console.log(line),
+    flags,
   });
-  return { router, store, kind };
+  return { router, store, kind, flags };
 };

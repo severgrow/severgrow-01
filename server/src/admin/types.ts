@@ -6,6 +6,7 @@
 // and `memory.ts` (dev servers and tests). Nothing here can read `matches.state`, `player_tokens`,
 // invite codes or hidden hands — the field lists below are the whole contract, and the router
 // returns exactly these.
+import type { AlertFacts, AlertKind } from './alerts.js';
 import type { TodayFacts } from './today.js';
 import type { FeedbackKind } from '../feedback/feedback.js';
 import type { AdminAnalytics } from './analytics.js';
@@ -334,6 +335,15 @@ export interface AdminStore {
    * 2026-11-23 these reports reached no admin screen.)
    */
   chatReports(now: number): Promise<AdminChatReport[]>;
+  /** When each alert kind was last emailed (alert_log); empty when nothing was sent or no table. */
+  alertLastSent(): Promise<Partial<Record<AlertKind, number>>>;
+  /** The cheap facts the 5-minute alert check needs (admin/alerts.ts); test accounts left out. */
+  alertFacts(input: { now: number; chatSince: number; feedbackSince: number }): Promise<Omit<AlertFacts, 'dbMs'>>;
+  /**
+   * Claim the right to email `kind` now: true (and recorded) only when it was not sent in the last
+   * `gapMs`. Atomic, so two overlapping checks never both send.
+   */
+  claimAlert(kind: AlertKind, now: number, gapMs: number, detail: string): Promise<boolean>;
   /** Mark every report of one message handled. False when there was nothing open to mark. */
   handleChatReport(input: { kind: 'planet' | 'duel'; messageId: string; actorId: string; now: number }): Promise<boolean>;
   reports(filter: AdminReportFilter): Promise<AdminPage<AdminReportRow>>;

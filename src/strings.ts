@@ -145,6 +145,7 @@ export const ONLINE = Object.freeze({
   worldChatFailed: 'Could not send. Try again.',
   worldChatSlow: 'Slow down a little.',
   worldChatOffline: 'Chat is not reachable right now.',
+  worldChatPaused: 'Global chat is paused for now.',
   /** Your standing, at the top of the ranking (owner, 2026-10-28: "addictive, satisfying"). */
   worldPlace: (rank: number, players: number) => `#${rank} of ${players}`,
   worldToPass: (gap: number, name: string) => `${gap} ${gap === 1 ? 'tile' : 'tiles'} to pass ${name}`,

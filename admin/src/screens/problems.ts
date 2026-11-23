@@ -3,6 +3,7 @@
 //   2. Problem reports from "Report a problem", newest first, "Mark as handled" (= triage resolved).
 //   3. Errors, grouped by type with counts, newest first.
 //   4. Server health (the same checks as before, in plain words).
+// At the top: the one switch that turns the Planet's global chat off for everyone (and back on).
 // The full report explorer with filters and CSV, and the full status panel, are still on MORE.
 import type { AdminChatReport, AdminReportRow } from '../../../server/src/admin/types.js';
 import type { StatusCheck } from '../../../server/src/admin/status.js';
@@ -12,6 +13,7 @@ import { button, card, el, errorBox, loading, type Ctx } from '../ui.js';
 type ProblemsResponse = { ok: true; serverNow: number; chatReports: AdminChatReport[]; errors: { id: string; line: string; count: number; firstAt: number; lastAt: number; builds: string[] }[] };
 type ReportsResponse = { ok: true; rows: AdminReportRow[] };
 type StatusResponse = { ok: true; checks: StatusCheck[] };
+type FlagsResponse = { ok: true; globalChatOff: boolean };
 
 const WHERE: Record<AdminChatReport['kind'], string> = { planet: 'Planet chat', duel: 'Duel chat' };
 const REASON: Record<string, string> = { abuse: 'abuse', spam: 'spam', other: 'other', reported: 'reported' };
@@ -19,10 +21,11 @@ const LEVEL: Record<string, string> = { ok: 'OK', warn: 'Check', bad: 'Problem',
 
 export const renderProblems = async (host: HTMLElement, ctx: Ctx): Promise<void> => {
   host.replaceChildren(loading('problems'));
-  const [problems, reports, status] = await Promise.all([
+  const [problems, reports, status, flags] = await Promise.all([
     ctx.api.get<ProblemsResponse>('/v1/admin/problems'),
     ctx.api.get<ReportsResponse>('/v1/admin/reports', { kind: 'report', limit: '25' }),
     ctx.api.get<StatusResponse>('/v1/admin/status'),
+    ctx.api.get<FlagsResponse>('/v1/admin/flags'),
   ]);
   for (const r of [problems, reports, status]) if (!r.ok && (r.status === 401 || r.status === 403)) return ctx.denied();
   if (!problems.ok) {
@@ -74,10 +77,31 @@ export const renderProblems = async (host: HTMLElement, ctx: Ctx): Promise<void>
     );
   };
 
+  const chatSwitch = (): HTMLElement => {
+    if (!flags.ok) return card('Global chat', [el('p', { class: 'muted small', text: `The switch is not available: ${flags.message}` })]);
+    const off = flags.data.globalChatOff;
+    const toggle = button(off ? 'Turn global chat back on' : 'Turn global chat off', () => {
+      void (async () => {
+        toggle.disabled = true;
+        const res = await ctx.api.post<FlagsResponse>('/v1/admin/flags', { globalChatOff: !off });
+        if (res.ok) void renderProblems(host, ctx);
+        else { toggle.disabled = false; toggle.textContent = `Could not save: ${res.message}`; }
+      })();
+    }, { primary: !off });
+    toggle.id = 'global-chat-switch';
+    return card(off ? 'Global chat: OFF' : 'Global chat: on', [
+      el('p', { class: 'muted small', text: off
+        ? 'Players see "Global chat is paused for now." and cannot send. Duel chat is not affected.'
+        : 'One tap closes the Planet\'s global chat for everyone within 15 seconds. Duel chat is not affected.' }),
+      el('p', {}, toggle),
+    ]);
+  };
+
   const checks = status.ok ? status.data.checks : [];
   const worst = checks.some((c) => c.level === 'bad') ? 'bad' : checks.some((c) => c.level === 'warn') ? 'warn' : 'ok';
 
   host.replaceChildren(
+    chatSwitch(),
     card(open.length ? `Player reports: ${open.length} to look at` : 'Player reports: nothing waiting', [
       open.length ? el('ul', { class: 'problem-list' }, ...open.map(chatRow)) : el('p', { class: 'muted small', text: 'No reported chat message is waiting. Reports land here within a minute of a player pressing Report.' }),
       handled.length ? el('details', {}, el('summary', { class: 'muted small', text: `Handled (${handled.length}, last 30 days)` }), el('ul', { class: 'problem-list' }, ...handled.map(chatRow))) : el('span', {}),

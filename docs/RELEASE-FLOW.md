@@ -26,6 +26,48 @@ pages' bot versions, so the live site keeps working while /test/ runs ahead of i
 it the job warns and skips; run `npm run server:migrate` by hand. Server code must stay safe before its
 migration lands (0025 is: a missing `chat_silenced_until` column reads as "chat open").
 
+## HOTFIX: something is broken on the live site (2026-11-23)
+
+Do these in order. Each step is safe to do from a phone.
+
+1. **Is it the page or the server?** Open the admin page **Today** (futasaku.com/admin/). The top line
+   says "Everything OK" or exactly what is wrong. **Problems** lists the errors grouped by type, newest
+   first, with the build (`index-XXXX.js`) each came from.
+2. **The page broke after a promote → roll back first, fix second.** `npm run promote -- --status`
+   shows what is live. `npm run promote -- <previous sha>` puts the last good commit back live in
+   about 20 minutes (or GitHub → Actions → "Publish futasaku.com (live + /test)" → Run workflow →
+   type the sha). Rolling back never touches the database. Then fix on `futa0.5-online`, check it on
+   /test/, and promote again.
+3. **Players are being abusive in chat** → admin **Problems → "Turn global chat off"** (one switch:
+   within 15 seconds the Planet's global chat shows nothing and refuses messages, and players read
+   "Global chat is paused for now."; duel chat keeps its own mute and block). Turn it back on the
+   same way. Every switch is in the audit log.
+4. **The server broke** (both /test/ and live fail the same way, or Today says the database is not
+   answering): check the Supabase dashboard (project status page) first. If a server deploy caused it,
+   ask an agent to check out the previous good commit and deploy its server with the command at the
+   top of this file (`npx supabase functions deploy duel ...`). Migrations are only ever additive, so an older server keeps working on a newer
+   database.
+5. **Urgent code fix.** Make the smallest change on `futa0.5-online` with its test, run the required
+   checks, push, check /test/, then promote. Never push to `main`/`live` by hand, never force-push.
+
+**What tells the owner something is wrong (email, owner decision 2026-11-23):**
+
+- Every 5 minutes the database asks the server to check (migration 0034): the database not answering,
+  an error spike (10+ errors in an hour and over 5x usual), a chat message reported by a player, a new
+  "Report a problem". Each kind is emailed **at most once an hour**. It needs two Supabase Edge secrets
+  (Supabase → Edge Functions → Secrets): `ALERT_EMAIL_KEY` (an API key from resend.com: sign up with
+  the address the alerts should go to) and `ALERT_EMAIL_TO` (that address). Without them nothing is
+  sent; the function log shows `ALERT ... (no email configured)` instead.
+- **The whole server being down cannot email from inside itself.** For that, one free outside
+  monitor (for example UptimeRobot, an HTTP check every 5 minutes, alerts by email) on
+  `https://wbfrbeedlvjercrukngn.supabase.co/functions/v1/duel/v1/health?db=1`. It answers 200 with
+  `"ok":true` when the server and the database are up.
+
+**Nothing /test/-only can reach live.** The experimental modes and the tile skins show only when the
+address starts with `/test/` (`web/src/test-route.ts`). The same build serves both addresses, so this is
+checked in CI by `web/e2e/live-leak.ts` (browser job): at `/` there is no Experimental key even with
+`?experimental`, and a stored skin choice paints no skinned tile; at `/test/` both still work.
+
 ## The words
 
 - **"push"** (to `futa0.5-online`): the change goes to **/test/** in about 20 minutes (CI first; a red

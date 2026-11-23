@@ -7,6 +7,7 @@ import { shouldReportFailure } from './blips.js';
 // offers the two moderation keys duel chat already has: Block (two taps) and Report.
 import type { DuelClient } from '../../../server/src/client.js';
 import type { TerritoryMessage } from '../../../server/src/chat/territory.js';
+import { GLOBAL_CHAT_PAUSED } from '../../../server/src/flags.js';
 import { ONLINE } from '../../../src/strings.js';
 import { createChatFeed } from './global-chat-feed.js';
 import { chatMemory } from './chat-memory.js';
@@ -28,12 +29,14 @@ export class TerritoryChat {
   private signature = '';
   private actor:string|null=null;
   private openedOnce=false;
+  /** The owner turned global chat off (server flags.ts): say so instead of "say hello". */
+  private paused=false;
   /** null follows newest; a number preserves an older reading position across hidden refreshes. */
   private readingTop:number|null=null;
   private warmToken:string|null=null;
   private warmAfter=0;
   private readonly feed=createChatFeed<TerritoryMessage>(
-    (token,signal)=>this.client.territoryChat(token,signal),()=>{
+    (token,signal)=>this.client.territoryChat(token,signal).then((page)=>{this.paused=page.paused===true;return page;}),()=>{
       this.paint();
       if(this.status?.textContent===ONLINE.worldChatLoading)this.say('');
     },Date.now,10_000,chatMemory<TerritoryMessage>(browserStorage()));
@@ -184,7 +187,10 @@ export class TerritoryChat {
     } catch (error) {
       if(this.token()!==token)return;
       if (send) send.textContent = ONLINE.worldChatRetry;
-      this.say((error as { code?: string }).code === 'RATE_LIMITED' ? ONLINE.worldChatSlow : ONLINE.worldChatFailed);
+      const { code, message } = error as { code?: string; message?: string };
+      const paused = code === 'FORBIDDEN' && message === GLOBAL_CHAT_PAUSED;
+      if (paused) { this.paused = true; this.paint(); }
+      this.say(code === 'RATE_LIMITED' ? ONLINE.worldChatSlow : paused ? ONLINE.worldChatPaused : ONLINE.worldChatFailed);
     } finally {
       this.busy = false;
       if (send) send.disabled = false;
@@ -244,7 +250,7 @@ export class TerritoryChat {
       if(this.input)this.input.value='';
     }
     const page=this.feed.snapshot(token);this.messages=page.messages;
-    const signature = JSON.stringify([this.messages, page.loaded, this.picked, this.blockArmed, this.moderating]);
+    const signature = JSON.stringify([this.messages, page.loaded, this.picked, this.blockArmed, this.moderating, this.paused]);
     if (signature === this.signature && !forceBottom) return;
     this.signature = signature;
     const focused = document.activeElement as HTMLElement | null;
@@ -252,7 +258,7 @@ export class TerritoryChat {
     const focusedAction = focused?.dataset.action;
     const previousTop = list.scrollTop;
     const atBottom = forceBottom || list.scrollHeight - list.scrollTop - list.clientHeight < 24;
-    if (this.empty) this.empty.hidden = !page.loaded || this.messages.length > 0;
+    if (this.empty) { this.empty.textContent = this.paused ? ONLINE.worldChatPaused : ONLINE.worldChatEmpty; this.empty.hidden = !page.loaded || this.messages.length > 0; }
     list.replaceChildren(...this.messages.map((m) => {
       const item = document.createElement('li');
       item.className = `world-chat-line${m.mine ? ' mine' : ''}${this.picked === m.id ? ' picked' : ''}`;

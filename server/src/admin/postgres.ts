@@ -398,6 +398,64 @@ export const postgresAdminStore = (pool: PgPool): AdminStore => {
       return ((res as { rowCount?: number | null }).rowCount ?? 0) > 0;
     },
 
+    async alertLastSent() {
+      const res = await pool.query(`select kind, last_sent_at from alert_log`).catch(() => ({ rows: [] as Record<string, unknown>[] }));
+      return Object.fromEntries(res.rows.map((r) => [str(r.kind), num(r.last_sent_at)]));
+    },
+
+    async alertFacts({ now, chatSince, feedbackSince }) {
+      // Small, indexed reads: this runs every 5 minutes. A missing table reads as empty.
+      const empty = { rows: [] as Record<string, unknown>[] };
+      const safe = (q: Promise<{ rows: Record<string, unknown>[] }>) => q.catch(() => empty);
+      const [crashes, top, planet, duel, feedback] = await Promise.all([
+        safe(pool.query(
+          `select count(*) filter (where r.created_at >= $1)::int as hour, count(*)::int as week
+             from feedback_reports r where r.kind = 'crash' and r.created_at >= $2 and ${PLAYER_OF_NOT_TEST('r.player_id')}`,
+          [now - 3_600_000, now - 7 * DAY_MS])),
+        safe(pool.query(
+          `select split_part(r.message, E'\n', 1) as line, count(*)::int as n from feedback_reports r
+            where r.kind = 'crash' and r.created_at >= $1 and ${PLAYER_OF_NOT_TEST('r.player_id')}
+            group by 1 order by n desc limit 1`, [now - 3_600_000])),
+        safe(pool.query(
+          `select t.created_at as at, t.text, sp.display_name as sender from territory_chat_reports t
+             left join players sp on sp.id = t.sender_id
+            where t.created_at > $1 and t.handled_at is null and ${PLAYER_OF_NOT_TEST('t.reporter_id')}
+            order by t.created_at desc limit 20`, [chatSince])),
+        safe(pool.query(
+          `select c.created_at as at, coalesce(mm.text, mm.phrase) as text, sp.display_name as sender
+             from match_chat_reports c join match_messages mm on mm.id = c.message_id
+             left join players sp on sp.id = mm.sender_id
+            where c.created_at > $1 and c.handled_at is null and ${PLAYER_OF_NOT_TEST('c.reporter_id')}
+            order by c.created_at desc limit 20`, [chatSince])),
+        safe(pool.query(
+          `select r.created_at as at, r.message, p.display_name as player from feedback_reports r
+             left join players p on p.id = r.player_id
+            where r.kind = 'report' and r.created_at > $1 and ${PLAYER_OF_NOT_TEST('r.player_id')}
+              and coalesce(r.context->>'source', '') not in ('territory-chat', 'match-chat')
+            order by r.created_at desc limit 20`, [feedbackSince])),
+      ]);
+      const chat = [
+        ...planet.rows.map((r) => ({ at: num(r.at), where: 'Planet chat' as const, text: str(r.text ?? ''), sender: nstr(r.sender) })),
+        ...duel.rows.map((r) => ({ at: num(r.at), where: 'Duel chat' as const, text: str(r.text ?? ''), sender: nstr(r.sender) })),
+      ].sort((a, b) => b.at - a.at);
+      return {
+        crashesLastHour: num(crashes.rows[0]?.hour),
+        crashesLastWeek: num(crashes.rows[0]?.week),
+        topCrash: nstr(top.rows[0]?.line),
+        chatReports: chat,
+        feedback: feedback.rows.map((r) => ({ at: num(r.at), message: str(r.message ?? ''), player: nstr(r.player) })),
+      };
+    },
+
+    async claimAlert(kind, now, gapMs, detail) {
+      const res = await pool.query(
+        `insert into alert_log (kind, last_sent_at, detail) values ($1, $2, $3)
+         on conflict (kind) do update set last_sent_at = excluded.last_sent_at, detail = excluded.detail
+          where alert_log.last_sent_at <= $2 - $4
+         returning kind`, [kind, now, detail.slice(0, 500), gapMs]);
+      return res.rows.length > 0;
+    },
+
     async todayFacts(now) {
       // Everything Today needs, in parallel, test accounts left out. A table a server does not have
       // yet (migration 0032 or 0033 not applied) reads as empty, never as a failed page.

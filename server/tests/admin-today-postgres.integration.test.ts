@@ -37,4 +37,27 @@ describe.skipIf(!enabled)('Today on real Postgres', () => {
     expect(t.sources.today.find((s) => s.label === 'loadtest-check')?.count).toBe(1);
     await pool.query(`delete from players where id = any($1::uuid[])`, [[real, bot]]);
   });
+
+  it('alerts: reads the facts (test accounts left out) and claims each kind once per hour', async () => {
+    const now = Date.now();
+    const admin = postgresAdminStore(pool);
+    const real = randomUUID();
+    const bot = randomUUID();
+    await pool.query(`insert into players (id, kind, created_at, is_test, display_name) values ($1, 'guest', $2, false, 'Maple'), ($3, 'guest', $2, true, 'Bot')`, [real, now - 1000, bot]);
+    await pool.query(`insert into feedback_reports (id, created_at, kind, player_id, message, context) values ($1, $2, 'report', $3, 'froze', '{}'), ($4, $2, 'report', $5, 'test noise', '{}'), ($6, $2, 'crash', $3, E'TypeError: q\n at', '{}')`,
+      [randomUUID(), now - 500, real, randomUUID(), bot, randomUUID()]);
+    const f = await admin.alertFacts({ now, chatSince: now - 3_600_000, feedbackSince: now - 3_600_000 });
+    expect(f.feedback.map((r) => r.message)).toContain('froze');
+    expect(f.feedback.map((r) => r.message)).not.toContain('test noise');
+    expect(f.crashesLastHour).toBeGreaterThanOrEqual(1);
+    const kind = 'feedback' as const;
+    await pool.query(`delete from alert_log where kind = $1`, [kind]);
+    expect(await admin.claimAlert(kind, now, 3_600_000, 'x')).toBe(true);
+    expect(await admin.claimAlert(kind, now + 60_000, 3_600_000, 'x')).toBe(false);
+    expect(await admin.claimAlert(kind, now + 3_600_000, 3_600_000, 'x')).toBe(true);
+    expect((await admin.alertLastSent())[kind]).toBe(now + 3_600_000);
+    await pool.query(`delete from alert_log where kind = $1`, [kind]);
+    await pool.query(`delete from feedback_reports where player_id = any($1::uuid[])`, [[real, bot]]);
+    await pool.query(`delete from players where id = any($1::uuid[])`, [[real, bot]]);
+  });
 });

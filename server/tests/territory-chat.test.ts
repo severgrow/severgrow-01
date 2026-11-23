@@ -20,6 +20,7 @@ import {
   type TerritoryChatStore,
 } from '../src/chat/territory.js';
 import type { Storage } from '../src/storage/types.js';
+import { GLOBAL_CHAT_PAUSED, memoryServerFlags } from '../src/flags.js';
 
 const localUrl = process.env.CHAT_TEST_DATABASE_URL;
 if (localUrl && !['localhost', '127.0.0.1'].includes(new URL(localUrl).hostname))
@@ -52,12 +53,13 @@ for (const adapter of ['memory', ...(localUrl ? ['postgres'] : [])])
         now: () => now,
         config: { ...DEFAULT_SERVER_CONFIG, rateLimits: { ...DEFAULT_SERVER_CONFIG.rateLimits, guestPerIpPerHour: 10000 } },
       });
-      const app = createFetchApp({ service, live: createTerritoryChatRouter({ store, service, storage }) });
+      const flags = memoryServerFlags();
+      const app = createFetchApp({ service, live: createTerritoryChatRouter({ store, service, storage, flags }) });
       const fetcher: FetchLike = async (url, init) => app(new Request(url, init));
       const client = new DuelClient({ baseUrl: 'http://local', fetch: fetcher, storage: null });
       const [a, b, c] = [await service.createGuest(), await service.createGuest(), await service.createGuest()];
       const tick = (ms: number) => { now += ms; };
-      return { client, a, b, c, tick };
+      return { client, a, b, c, tick, flags };
     };
 
     it('everyone in Territory shares one channel, each message named by nickname and tag', async () => {
@@ -140,6 +142,22 @@ for (const adapter of ['memory', ...(localUrl ? ['postgres'] : [])])
         const kept = await pool!.query('select text from territory_chat_reports where message_id=$1', [m.id]);
         expect(kept.rows[0]?.text).toBe('rude');
       }
+    });
+
+    it('the owner\'s GLOBAL CHAT OFF switch: nothing shown, nothing sent, back as it was when on again', async () => {
+      const { client, a, b, tick, flags } = await setup();
+      await client.territoryChatSend(a.token, 'hello all', newId());
+      await flags.setGlobalChatOff(true, a.player.id, Date.now());
+      expect(await client.territoryChat(b.token)).toMatchObject({ messages: [], paused: true });
+      tick(61_000);
+      const refused = await client.territoryChatSend(b.token, 'anyone?', newId()).catch((e: DuelError) => e);
+      expect(refused).toBeInstanceOf(DuelError);
+      expect((refused as DuelError).code).toBe('FORBIDDEN');
+      expect((refused as DuelError).message).toBe(GLOBAL_CHAT_PAUSED);
+      await flags.setGlobalChatOff(false, a.player.id, Date.now());
+      const back = await client.territoryChat(b.token);
+      expect(back.paused).toBeUndefined();
+      expect(back.messages.map((m) => m.text)).toEqual(['hello all']);
     });
 
     it('a stranger without a token is refused', async () => {

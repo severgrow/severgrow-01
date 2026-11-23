@@ -73,6 +73,11 @@ export type ServerConfig = {
    */
   sweepCronToken?: string | null;
   /**
+   * Owner alerts by email (launch readiness, 2026-11-23; server/src/admin/alerts.ts). All optional:
+   * without ALERT_EMAIL_KEY (a Resend API key) and ALERT_EMAIL_TO the check runs and logs, sends nothing.
+   */
+  alertEmail?: { key: string | null; to: string | null; from: string } | null;
+  /**
    * Player ids allowed to call the `/v1/admin/*` endpoints (docs/ADMIN.md).
    *
    * The check is SERVER-SIDE on every admin request, against the authenticated player's id — never
@@ -282,6 +287,7 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = Object.freeze({
   minClientVersion: '0.5.0',
   maxBatchActions: 12,
   sweepCronToken: envStr('SWEEP_CRON_TOKEN'),
+  alertEmail: Object.freeze({ key: envStr('ALERT_EMAIL_KEY'), to: envStr('ALERT_EMAIL_TO'), from: envStr('ALERT_EMAIL_FROM') ?? 'FUTASAKU alerts <onboarding@resend.dev>' }),
   adminPlayerIds: Object.freeze(adminPlayerIdsFromEnv()),
   // Per-IP limits are deliberately generous: a household/cafe/office/carrier NAT shares one public
   // address, so tight per-IP budgets punished real players. The per-PLAYER limits (keyed by token)

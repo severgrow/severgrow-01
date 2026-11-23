@@ -19,6 +19,7 @@ import type { Storage } from '../storage/types.js';
 import { playerTag } from '../../../src/player-tag.js';
 import { contentFrom, validId } from './rules.js';
 import { assertNotSilenced, chatSilenced } from './silence.js';
+import { GLOBAL_CHAT_PAUSED, type ServerFlags } from '../flags.js';
 
 /** The visible history: the newest 30 messages. Older ones are deleted, not hidden. */
 export const TERRITORY_CHAT_KEEP = 30;
@@ -37,7 +38,8 @@ export type TerritoryMessage = {
   createdAt: number;
   requestId: string;
 };
-export type TerritoryChatPage = { messages: TerritoryMessage[] };
+/** `paused`: the owner turned global chat off (flags.ts); the page says so instead of "say hello". */
+export type TerritoryChatPage = { messages: TerritoryMessage[]; paused?: boolean };
 export type TerritoryReportReason = 'abuse' | 'spam' | 'other';
 
 export type TerritoryChatStore = {
@@ -172,7 +174,7 @@ export const postgresTerritoryChatStore = (pool: PgPool): TerritoryChatStore => 
 
 /** GET /v1/territory/chat · POST /v1/territory/chat {text, requestId} · POST …/block {messageId} · POST …/report {messageId, reason} */
 export const createTerritoryChatRouter =
-  (deps: { store: TerritoryChatStore; service: MatchService; storage: Storage }) => {
+  (deps: { store: TerritoryChatStore; service: MatchService; storage: Storage; flags?: ServerFlags | null }) => {
   /** One per router, so one per Edge isolate: see memory-limit.ts. */
   const readLimit = createMemoryLimiter({ max: 120, windowMs: 60_000, now: () => deps.service.serverNow() });
   return async (req: Request, path: string): Promise<{ status: number; body: unknown } | null> => {
@@ -185,6 +187,8 @@ export const createTerritoryChatRouter =
       // A READ WRITES NOTHING (2026-11-18): the page is polled every few seconds, and the database
       // budget below was one Postgres write per poll. The same 120/min, kept in memory per isolate.
       if (!readLimit.hit(player.id)) throw new ApiError('RATE_LIMITED', 'Please wait a moment.');
+      // GLOBAL CHAT OFF (owner switch, flags.ts): nothing is shown while it is off.
+      if (await deps.flags?.globalChatOff(now)) return { status: 200, body: { ok: true, messages: [], paused: true } };
       return { status: 200, body: { ok: true, ...(await deps.store.history(player.id, now)) } };
     }
     // The same per-player API budget duel chat uses, for everything that writes.
@@ -211,6 +215,7 @@ export const createTerritoryChatRouter =
     }
     if (!validId(body.requestId)) throw new ApiError('INVALID_REQUEST', 'A unique request ID is required.');
     if (body.phrase != null) throw new ApiError('INVALID_REQUEST', 'Type a message.');
+    if (await deps.flags?.globalChatOff(now)) throw new ApiError('FORBIDDEN', GLOBAL_CHAT_PAUSED);
     assertNotSilenced(player, now);
     const { text } = contentFrom(body);
     if (!(await deps.storage.hitRateLimit(`chat:territory:${player.id}`, minute, TERRITORY_CHAT_PER_MINUTE)).ok ||

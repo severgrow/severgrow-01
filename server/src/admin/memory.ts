@@ -7,6 +7,7 @@
 // faked (there is one: a world claim's `source`).
 import { playerTag } from '../../../src/player-tag.js';
 import { newId } from '../ids.js';
+import type { AlertKind } from './alerts.js';
 import { WORLD_CELLS, seenCellIds } from '../world.js';
 import { SEED_ECONOMY } from '../seeds/config.js';
 import { shapeCampaign } from './campaign.js';
@@ -52,6 +53,7 @@ export const memoryAdminStore = (sources: MemoryAdminSources): AdminStore => {
   const seen = new Map<string, SeenRow>();
   const triage = new Map<string, TriageRow>();
   const auditRows: AdminAuditEntry[] = [];
+  const alertLog = new Map<AlertKind, number>();
 
   const players = (): PlayerRecord[] => sources.storage.allPlayers();
   const matches = (): MatchRecord[] => sources.storage.allMatches();
@@ -280,6 +282,32 @@ export const memoryAdminStore = (sources: MemoryAdminSources): AdminStore => {
     // The dev server's chats are memory-only and keep no report rows the admin can read.
     async chatReports() { return []; },
     async handleChatReport() { return false; },
+
+    async alertLastSent() { return Object.fromEntries(alertLog); },
+    async alertFacts({ now, feedbackSince }) {
+      const marked = testPlayerIds();
+      const rows = feedbackRows().filter((r) => !r.playerId || !marked.has(r.playerId));
+      const crashes = rows.filter((r) => r.kind === 'crash');
+      const hour = crashes.filter((r) => r.createdAt >= now - 3_600_000);
+      const counts = new Map<string, number>();
+      for (const r of hour) { const k = (r.message.split('\n')[0] ?? '').trim(); counts.set(k, (counts.get(k) ?? 0) + 1); }
+      const nameOf = (id: string | null) => (id ? players().find((p) => p.id === id)?.displayName ?? null : null);
+      return {
+        crashesLastHour: hour.length,
+        crashesLastWeek: crashes.filter((r) => r.createdAt >= now - 7 * DAY_MS).length,
+        topCrash: [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+        chatReports: [],
+        feedback: rows.filter((r) => r.kind === 'report' && r.createdAt > feedbackSince && !['territory-chat', 'match-chat'].includes(String(r.context.source ?? '')))
+          .sort((a, b) => b.createdAt - a.createdAt)
+          .map((r) => ({ at: r.createdAt, message: r.message, player: nameOf(r.playerId) })),
+      };
+    },
+    async claimAlert(kind, now, gapMs) {
+      const last = alertLog.get(kind);
+      if (last !== undefined && last > now - gapMs) return false;
+      alertLog.set(kind, now);
+      return true;
+    },
 
     async todayFacts(now) {
       const since = now - 16 * DAY_MS;
