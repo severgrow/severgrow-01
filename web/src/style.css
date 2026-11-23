@@ -552,12 +552,6 @@ html.futasaku-product #futa04-ambient-light {
   #menu .menu-stack > .title + #menu-beta,
   #menu .menu-stack > #menu-beta + .menu-buttons { margin-top: max(28px, calc(var(--menu-head-gap) * 1.25)); }
 }
-/* THE ADDRESS AS THE WORDMARK (owner, 2026-11-23: "FUTASAKU.COM in style on main menu"): the same
-   Besley lettering, drawn at the size that gives FUTASAKU.COM exactly the ink width FUTASAKU had
-   (0.6895, measured in Besley 800 with the title's tracking), so the 双サク mark above it, which is
-   sized to the word, and the planet around both keep their size on every screen. */
-#menu .title { line-height: 0; }
-#menu .title > .title-site { display: inline-block; font-size: .6895em; line-height: 1; }
 .title {
   font-size: clamp(2.6rem, 12vw, 3.6rem);
   font-weight: var(--w-num);

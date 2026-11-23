@@ -26,15 +26,13 @@ html.planet-lockup #menu .menu-stack > #logo :is(svg, img) {
 
 /** The wordmark's INK box (viewport px): its glyphs, not its line box or its centred element. */
 const inkBox = (title: HTMLElement): DOMRect => {
-  // The address sits in one inner span (owner, 2026-11-23: the wordmark reads FUTASAKU.COM).
-  const holder = title.querySelector<HTMLElement>('.title-site') ?? title;
-  const text = holder.firstChild;
+  const text = title.firstChild;
   if (!text || text.nodeType !== Node.TEXT_NODE) return title.getBoundingClientRect();
   const range = document.createRange();
   range.selectNodeContents(text);
   const box = range.getBoundingClientRect();
   // The advance width carries the last letter's letter-spacing too; the ink does not.
-  const spacing = parseFloat(getComputedStyle(holder).letterSpacing) || 0;
+  const spacing = parseFloat(getComputedStyle(title).letterSpacing) || 0;
   return new DOMRect(box.left, box.top, Math.max(0, box.width - spacing), box.height);
 };
 

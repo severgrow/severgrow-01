@@ -686,9 +686,8 @@ async function sproutFlow(width: number, height: number) {
     await page.reload();
     // HTML names the game before the async branding chunk mounts its supplied logo.
     await page.locator('#logo svg').waitFor({ state: 'visible' });
-    // Owner, 2026-11-23: the menu wordmark is the address, FUTASAKU.COM.
-    equal((await page.locator('#menu .title').textContent())?.trim(), 'Futasaku.com', `${label}: main screen uses the exact new name`);
-    equal((await page.locator('#menu .title').innerText()).toLowerCase(), 'futasaku.com', `${label}: the visible wordmark has the new name, with its existing uppercase styling`);
+    equal((await page.locator('#menu .title').textContent())?.trim(), 'Futasaku', `${label}: main screen uses the exact new name`);
+    equal((await page.locator('#menu .title').innerText()).toLowerCase(), 'futasaku', `${label}: the visible wordmark has the new name, with its existing uppercase styling`);
     check(await page.locator('#logo svg').isVisible(), `${label}: supplied logo replaces the old menu mark`);
     check(await page.evaluate(() => {
       const probe = document.createElement('span');

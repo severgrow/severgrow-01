@@ -112,8 +112,11 @@ describe('the share line and the address (owner, 2026-11-23: "more exciting, eve
     expect(manifest.description).toBe('A strategy card game for two. One board. Two players. Only one keeps growing.');
     expect(meta('og:image:alt')).toContain('FUTASAKU.COM');
   });
-  it('the main menu wordmark is the address', () => {
-    expect(html).toContain('<h1 class="title"><span class="title-site">FUTASAKU.COM</span></h1>');
+  // Owner, 2026-11-23 (after seeing it on /test): "FUTASAKU.COM on banner but revert back to FUTASAKU
+  // only to how it was" on the main menu. The address stays on the share card and the link preview.
+  it('the main menu wordmark is FUTASAKU again; the address lives on the share card', () => {
+    expect(html).toContain('<h1 class="title">FUTASAKU</h1>');
+    expect(html).not.toContain('title-site');
   });
 });
 
