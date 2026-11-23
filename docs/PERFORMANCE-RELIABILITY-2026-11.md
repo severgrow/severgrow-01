@@ -692,3 +692,31 @@ the start-up count back to live's. The heap stays flat across six games on both 
 or timer outlives a finished game; nothing runs while hidden beyond the same synthetic-pageshow reads
 recorded above. Console errors in the cold-start runs: the same two on both builds, both the local
 build's API port being closed (no server in the harness).
+
+## Launch readiness re-measure (2026-11-23)
+
+What changed in the measured areas: the menu wordmark became FUTASAKU.COM (same ink width, so the
+planet lockup keeps its size), a visit/milestone queue (`online/activity-sync.ts`: no timer while
+hidden, one send per milestone, nothing ticking at rest), and the Planet map read on the server is one
+statement (no transaction). `performance-lifecycle` on the build before this work (`pb2`) and after
+(`brand`), same machine, back to back, CPU throttled 4x, three runs each (task ms per 4 s window,
+median of the scenario's samples):
+
+| Scenario (390 / 1440) | before | after |
+| --- | --- | --- |
+| board idle | 9.1 / 12.3 ms, 0 recalcs | 11.9 / 10.3 ms, 0 recalcs |
+| menu asleep | 5.7 / 6.9 ms, 0 recalcs | 4.3 / 3.4 ms, 0 recalcs |
+| 10 navigations (task ms, `/v1/` requests) | 232 / 122 ms, 111 / 112 | 239 / 122 ms, 113 / 113 |
+| planet 3000 owned, drag (390, three runs) | 76, 88, 161 ms | 136, 112, 108 ms |
+| planet drag + zoom (390, three runs) | 123, 114, 161 ms | 116, 120, 152 ms |
+
+Level within the spread of the old build's own runs; no long task in any drag run on either build.
+The first single drag sample (136 vs 76) looked like a regression and was re-run twice before this
+verdict. The menu still sleeps (0 recalcs) and nothing new runs while hidden.
+
+Server under a wave (real server, 300 test visitors over 15 minutes from one network, before the map
+fix): a third of guest creations and 15-30% of the reads after them failed. Ten map reads at once took
+10-20 s or failed while ten chat/challenge/presence reads answered in 0.1-1.5 s; the database itself
+answered every statement in about 1 ms (`pg_stat_statements`), with the stuck transactions idle after
+BEGIN. Production: Supabase Micro (2 shared cores, 1 GB, 60 direct / 200 pooled connections), two
+connections per Edge isolate. The after-fix numbers are recorded below once the fix is deployed.
