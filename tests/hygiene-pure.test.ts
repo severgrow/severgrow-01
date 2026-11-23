@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '../src');
-const DIRS = ['engine', 'bots', 'server-core', 'poker'];
+const DIRS = ['engine', 'bots', 'server-core', 'poker', 'spores'];
 const files = (dir: string): string[] =>
   existsSync(dir) ? readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : f.endsWith('.ts') ? [join(dir, f)] : [])) : [];
 const all = DIRS.flatMap((d) => files(join(ROOT, d)));
