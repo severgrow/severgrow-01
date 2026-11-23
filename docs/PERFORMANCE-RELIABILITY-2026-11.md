@@ -719,4 +719,21 @@ fix): a third of guest creations and 15-30% of the reads after them failed. Ten 
 10-20 s or failed while ten chat/challenge/presence reads answered in 0.1-1.5 s; the database itself
 answered every statement in about 1 ms (`pg_stat_statements`), with the stuck transactions idle after
 BEGIN. Production: Supabase Micro (2 shared cores, 1 GB, 60 direct / 200 pooled connections), two
-connections per Edge isolate. The after-fix numbers are recorded below once the fix is deployed.
+connections per Edge isolate.
+
+**Root cause and fix (same evening).** Two first guesses (a one-statement map, then no transaction for
+the map's lazy challenge expiry) were deployed and measured: neither ended the hang. Sampling
+pg_stat_activity during a burst of ten map reads showed the stuck statements `active` with wait
+`ClientRead`: the database held the start of a parameterised query and waited for the rest. postgres.js
+pipelines queries onto a busy connection, and the transaction pooler does not carry a pipelined,
+parameterised query intact; a value-less `select 1` (one simple message) never hung. Fix (d00b48c8):
+the Edge adapter keeps one query per connection in flight (`storage/postgres-js-pool.ts`).
+
+| Real server, after d00b48c8 | before | after |
+| --- | --- | --- |
+| ten map reads at once | 10-30 s, 2-9 of 10 failed (503/500) | 0.2-1.4 s, 0 failed |
+| 300 visitors / 15 min, one network: server errors | 95 guests + 15-30% of reads failed | 0 |
+| same: map / chat / challenges / presence latency (median, p95) | n/a (failing) | 0.19 / 0.53 s, all four alike |
+| guests refused by the per-network limit (200 an hour) | 0 (the server failed first) | 79 (by design; see the launch report) |
+
+All test guests of these runs were deleted afterwards.
