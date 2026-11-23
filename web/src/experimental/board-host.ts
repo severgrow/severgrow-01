@@ -10,6 +10,7 @@ import { IS_FUTA04 } from '../channel.js';
 import { BoardView, NO_OVERLAY } from '../ui/board.js';
 import type { Overlay } from '../ui/board.js';
 import { S, centerOf, el, hexPath } from '../ui/geom.js';
+import { drawSeedStone } from '../ui/seedstone.js';
 import type { MaterialLook } from '../logic/materials.js';
 import type { ThemeId, ThemeStyle } from '../logic/themes.js';
 
@@ -82,9 +83,12 @@ export const createBoardHost = async (deps: HostDeps, onTap: (key: string) => vo
     // the hexes a tap acts on: an outline in the player's colour, over the tile so its art and
     // number stone stay visible (the match's own target layer assumes the match screen)
     for (const k of f.targets ?? []) el('path', { d: hexPath(k, S - 3, 'flat'), class: f.tiles[k] ? 'xp-target on-tile' : 'xp-target' }, marks);
+    // an empty hex's number is the game's own number stone (the charcoal set), set quietly into
+    // the ground; the plain board has no stones, so it prints the number instead
     for (const [k, n] of Object.entries(f.emptyNumbers ?? {})) {
       const { x, y } = centerOf(k);
-      el('text', { x: x.toFixed(1), y: (y + 1).toFixed(1), class: 'xp-num' }, marks).textContent = String(n);
+      if (IS_FUTA04) drawSeedStone(marks, k, x, y, n, 1).classList.add('xp-empty-stone');
+      else el('text', { x: x.toFixed(1), y: (y + 1).toFixed(1), class: 'xp-num' }, marks).textContent = String(n);
     }
     for (const [k, m] of Object.entries(f.marks ?? {})) {
       if (f.tiles[k]) continue;
