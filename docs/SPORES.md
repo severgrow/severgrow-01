@@ -8,8 +8,10 @@ open are marked *(default)*; they are tuning, not rules, and live in `SPORES_CON
 
 - A solo roguelike deck-builder on the 37-hex board with 1-9 cards in 4 suits.
 - Pure, deterministic engine in `src/spores/`; screen in `web/src/spores/`. Nothing else imports
-  them. Shown only in the test copy, next to the poker duel ("Experimental" on the menu, or
-  `?spores=1`). No online play, no visible seeds, no rewards, no stats.
+  them. Shown only in the test copy: the menu's "Experimental" button opens a list with the poker
+  duel and Spores (or `?spores=1`). No online play, no visible seeds, no rewards, no stats.
+- The run in progress is saved after every move (this browser only), so a reload continues it.
+- Browser test: `npm run e2e:spores` (builds the test copy, then plays whole runs by tapping).
 
 ## Run
 
@@ -19,7 +21,8 @@ open are marked *(default)*; they are tuning, not rules, and live in `SPORES_CON
 - Per challenge: 4 hands, 3 discards, hand size 8. The board starts empty, with 3-5 random
   terrain hexes.
 - Reaching the target wins the challenge at once. Using the last hand without reaching it ends
-  the run (a short summary).
+  the run (a short summary). So does a board with no empty hex left (only possible against the
+  shrinking-board boss).
 - A win pays spores *(default)*: small 3, big 4, boss 5, plus 1 per hand left. Then the shop.
 - Winning the season-8 boss wins the run.
 
@@ -99,6 +102,12 @@ open are marked *(default)*; they are tuning, not rules, and live in `SPORES_CON
   1, then only the centre).
 - **Your highest card is destroyed:** after each hand, the highest played card is destroyed
   (ties: the first placed).
+
+## Tuning check
+
+The engine's auto-player (greedy: the best 5-card pick placed in a row) over 60 runs with the
+default numbers, as of 2026-11-23: 7 won, most runs end in seasons 6-8, about 28 hands per run.
+How long a person takes was not measured.
 
 ## Engine notes
 

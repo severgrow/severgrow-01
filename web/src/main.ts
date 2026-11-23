@@ -3187,17 +3187,28 @@ const params = new URLSearchParams(location.search);
   document.documentElement.classList.toggle('align-overlay', store.get(KEY) === '1');
 }
 const urlSeed = Number(params.get('seed'));
-// The poker duel (docs/POKER.md): test copy only, from the menu's Experimental button or ?poker=1.
-const openPoker = () => {
+// Experimental modes (test copy only): the poker duel (docs/POKER.md) and Spores
+// (docs/SPORES.md), from the menu's Experimental button, or ?poker=1 / ?spores=1.
+const fixedSeed = (name: string) => {
+  const n = Number(params.get(name));
+  return Number.isSafeInteger(n) && n > 0 ? n : undefined;
+};
+const backToMenu = () => showScreen('menu');
+const openMode = (mode: 'poker' | 'spores') => {
   for (const id of ['menu', 'levels', 'game']) $(id).hidden = true;
-  const fixed = Number(params.get('pokerSeed'));
-  void import('./poker/screen.js').then((m) => m.showPoker(() => showScreen('menu'), Number.isSafeInteger(fixed) && fixed > 0 ? fixed : undefined));
+  if (mode === 'poker') void import('./poker/screen.js').then((m) => m.showPoker(backToMenu, fixedSeed('pokerSeed')));
+  else void import('./spores/screen.js').then((m) => m.showSpores(backToMenu, fixedSeed('sporesSeed')));
+};
+const openExperimental = () => {
+  for (const id of ['menu', 'levels', 'game']) $(id).hidden = true;
+  void import('./experimental.js').then((m) => m.showExperimental(openMode, backToMenu));
 };
 if (IS_TEST) {
   $('menu-experimental').hidden = false;
-  bind('menu-experimental', openPoker);
+  bind('menu-experimental', openExperimental);
 }
-if (IS_TEST && params.get('poker') === '1') openPoker();
+if (IS_TEST && params.get('poker') === '1') openMode('poker');
+else if (IS_TEST && params.get('spores') === '1') openMode('spores');
 else if (params.get('lab') === '1') {
   // the dev-only material lab: every material in every palette (?lab=1, add &detail=low for Low)
   for (const id of ['menu', 'levels', 'game']) $(id).hidden = true;
