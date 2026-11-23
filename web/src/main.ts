@@ -3,6 +3,8 @@ import { signInGate } from './accounts/sign-in-gate.js';
 import { practiceStreaks, practiceStreaksRevealed, syncPracticeStreaks } from './online/practice-streak-sync.js';
 import { paintPracticeStreakKeys } from './menu/practice-streak-keys.js';
 import { IS_TEST, IS_FUTA04, FEATURES } from './channel.js';
+import { experimentalVisible, mountExperimental } from './experimental/mount.js';
+import type { ExperimentalHandle } from './experimental/mount.js';
 import { deferEntryButton } from './ui/deferred-entry.js';
 import { confirmedTurn, moveTappable, mountTurnRim } from './player/turn-rim.js';
 import { measureAtRest } from './ui/at-rest.js';
@@ -10945,6 +10947,28 @@ if (FEATURES.campaign) {
   $('menu-campaign').after($('play-readout'));
 }
 
+// EXPERIMENTAL MODES (owner, 2026-11-23): the poker duel and Spores, behind one key at the end of the
+// PLAY submenu. Hidden from normal players: the key exists only on the /test/ route (or with
+// ?experimental), so a promote never shows it. Everything else lives in web/src/experimental/.
+if (FEATURES.campaign && experimentalVisible(location.pathname, location.search)) {
+  const key = document.createElement('button');
+  key.id = 'menu-experimental';
+  key.className = 'btn ghost big';
+  key.type = 'button';
+  key.textContent = 'Experimental';
+  document.getElementById('play-actions')?.append(key);
+  let experimental: ExperimentalHandle | null = null;
+  const openExperimental = () => {
+    experimental ??= mountExperimental({ theme, look, reduceMotion: () => !motionOn(), onExit: () => openPlayMenu() });
+    experimental.open();
+  };
+  key.addEventListener('click', () => {
+    closePlayMenu();
+    openExperimental();
+  });
+  // test links open a mode directly: ?experimental=poker or ?experimental=spores
+  if (/[?&]experimental=(poker|spores)/.test(location.search)) queueMicrotask(openExperimental);
+}
 bind('menu-play', openPlayMenu);
 bind('play-back', () => {
   // The submenu keeps the menu underneath (see openPlayMenu), so returning repaints its own state
