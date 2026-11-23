@@ -277,45 +277,47 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
     }
   },
   async world() {
-    // Probed OUTSIDE the transaction: it is a catalogue read, and it must not take a second
-    // connection while this read holds one.
+    // Probed once per store: catalogue reads.
     const colourTable = await hasColourTable();
     const skinTable = await hasSkinTable();
-    return transaction(pool, async (client) => {
-      // A shared lock gives a revision and ownership list from the same committed claim state.
-      // Claim writers take this row exclusively before inserting a claim.
-      const meta = await client.query('select revision from world_meta where version = 1 for share');
-      // ONE query, whatever the map's size: the owner's highest settled Campaign level comes from a
-      // lateral subquery over their own receipts, so the world read stays a single round trip and no
-      // per-claim query is issued. The level id is OPAQUE here (docs/ADMIN.md and the isolation
-      // guard in tests/campaign/isolation.test.ts): the ordinal is parsed out of the recorded
-      // `campaign:c<chapter>-<level>` key, never looked up in the campaign tables. A key that does
-      // not match yields NULL → the claim carries no level, not a misleading 1. The lateral is
-      // indexed by the receipts' (player_id, source_key) primary key, so it stays cheap on a map
-      // every client polls.
-      const claims = await client.query(`select c.cell_id, c.owner_id, c.claimed_at, p.display_name as owner_name, lvl.level as owner_level${colourTable ? ', tc.colour_id' : ''}${skinTable ? ', ts.skin_id' : ''}
-                    from world_claims c
-                    join players p on p.id = c.owner_id${colourTable ? '\n                    left join player_tile_colours tc on tc.player_id = c.owner_id' : ''}${skinTable ? '\n                    left join player_tile_skins ts on ts.player_id = c.owner_id' : ''}
-                    left join lateral (
-                      select max((substring(r.source_key from '^campaign:c[0-9]+-([0-9]+)$'))::int) as level
-                      from seed_reward_receipts r
-                      where r.player_id = c.owner_id and r.mode = 'campaign'
-                    ) lvl on true
-                    order by c.cell_id`);
-      return {
-        revision: number(meta.rows[0]?.revision),
-        claims: claims.rows.map((r) => ({
-          cellId: String(r.cell_id), ownerId: String(r.owner_id),
-          ownerName: r.owner_name == null ? null : String(r.owner_name),
-          ownerLevel: r.owner_level == null ? null : number(r.owner_level),
-          claimedAt: number(r.claimed_at),
-          // No table (migration 0020 not applied yet) or no row for this owner: no choice, and the
-          // service derives the player's default. The map never breaks on an unmigrated database.
-          colourId: colourTable && r.colour_id != null ? number(r.colour_id) : null,
-          skinId: skinTable && ['forest', 'ash', 'water', 'toxic'].includes(String(r.skin_id)) ? r.skin_id as WorldSkinId : null,
-        })),
-      };
-    });
+    // ONE STATEMENT, NO TRANSACTION (launch wave test, 2026-11-23). This is the read every Planet
+    // viewer makes. It used to take a reserved connection for BEGIN / a FOR SHARE lock / the claims /
+    // COMMIT; on the real server ten at once took 10-20 s or failed, and a stalled one recycled the
+    // isolate's two connections under every other request (tests/world-read-one-statement.test.ts).
+    // A single statement reads the revision and the claims from ONE snapshot (READ COMMITTED gives a
+    // statement one snapshot), and a claim writer bumps the revision and inserts the claim in one
+    // transaction, so the pair still always matches: both or neither. The revision rides on every row;
+    // the left join keeps one row (with no claim) for an empty map. The owner's highest settled
+    // Campaign level is the same lateral as before: the level id stays OPAQUE here (docs/ADMIN.md and
+    // tests/campaign/isolation.test.ts), parsed from the recorded `campaign:c<chapter>-<level>` key.
+    const result = await pool.query(`select (select revision from world_meta where version = 1) as revision,
+                    c.cell_id, c.owner_id, c.claimed_at, c.owner_name, c.owner_level${colourTable ? ', c.colour_id' : ''}${skinTable ? ', c.skin_id' : ''}
+               from (select 1) as one
+               left join lateral (
+                 select c.cell_id, c.owner_id, c.claimed_at, p.display_name as owner_name, lvl.level as owner_level${colourTable ? ', tc.colour_id' : ''}${skinTable ? ', ts.skin_id' : ''}
+                   from world_claims c
+                   join players p on p.id = c.owner_id${colourTable ? '\n                   left join player_tile_colours tc on tc.player_id = c.owner_id' : ''}${skinTable ? '\n                   left join player_tile_skins ts on ts.player_id = c.owner_id' : ''}
+                   left join lateral (
+                     select max((substring(r.source_key from '^campaign:c[0-9]+-([0-9]+)$'))::int) as level
+                     from seed_reward_receipts r
+                     where r.player_id = c.owner_id and r.mode = 'campaign'
+                   ) lvl on true
+               ) c on true
+              order by c.cell_id`);
+    const rows = result.rows;
+    return {
+      revision: number(rows[0]?.revision),
+      claims: rows.filter((r) => r.cell_id != null).map((r) => ({
+        cellId: String(r.cell_id), ownerId: String(r.owner_id),
+        ownerName: r.owner_name == null ? null : String(r.owner_name),
+        ownerLevel: r.owner_level == null ? null : number(r.owner_level),
+        claimedAt: number(r.claimed_at),
+        // No table (migration 0020 not applied yet) or no row for this owner: no choice, and the
+        // service derives the player's default. The map never breaks on an unmigrated database.
+        colourId: colourTable && r.colour_id != null ? number(r.colour_id) : null,
+        skinId: skinTable && ['forest', 'ash', 'water', 'toxic'].includes(String(r.skin_id)) ? r.skin_id as WorldSkinId : null,
+      })),
+    };
   },
   /**
    * ONE PLAYER'S PUBLIC PROFILE — ONE statement, whatever the number of tiles or matches.

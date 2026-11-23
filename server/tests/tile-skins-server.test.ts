@@ -58,6 +58,8 @@ describe('rolling server migration', () => {
   const pool = (migrated: boolean): PgPool => ({
     query: async (sql: string): Promise<PgQueryResult> => {
       if (sql.includes('information_schema.tables')) return { rows: sql.includes('player_tile_skins') && !migrated ? [] : [{ present: 1 }] };
+      // The map is one statement since 2026-11-23 (world-read-one-statement.test.ts).
+      if (sql.includes('from world_claims')) return { rows: [{ revision: 3, cell_id: '0,0', owner_id: 'player-a', owner_name: 'A', owner_level: null, claimed_at: 1, colour_id: null, skin_id: migrated ? 'ash' : null }] };
       return { rows: [] };
     },
     connect: async () => ({

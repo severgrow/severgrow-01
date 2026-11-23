@@ -68,7 +68,12 @@ export const createRecyclingPool = (
     },
     async connect(): Promise<PgClient> {
       const pool = current.pool;
-      const client = await guard(() => pool.connect(), 'reserve');
+      // A connection that arrives only AFTER the reserve gave up belongs to nobody: hand it straight
+      // back, or this isolate's pool would be one connection short until the next recycle (2026-11-23).
+      let gaveUp = false;
+      const reserving = pool.connect();
+      void reserving.then((late) => { if (gaveUp) late.release?.(); }, () => undefined);
+      const client = await guard(() => reserving, 'reserve').catch((error: unknown) => { gaveUp = true; throw error; });
       return {
         query: (text, values) => guard(() => client.query(text, values), 'statement'),
         release: () => client.release?.(),

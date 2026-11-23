@@ -85,6 +85,27 @@ describe('a database call that never comes back', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  // Launch wave test (2026-11-23): a reserve that answers only AFTER its stall limit used to be kept
+  // for ever by nobody: the isolate's pool lost that connection until the next recycle.
+  it('a connection that arrives after its reserve timed out is handed straight back, never leaked', async () => {
+    vi.useFakeTimers();
+    try {
+      let released = 0;
+      let arrive: ((c: { query: () => Promise<{ rows: unknown[] }>; release: () => void }) => void) | null = null;
+      const f = factory(() => ({
+        query: async () => rows(1),
+        connect: () => new Promise((resolve) => { arrive = resolve as typeof arrive; }),
+      }));
+      const pool = createRecyclingPool(f.make, { stallMs: 1000 });
+      const reserving = pool.connect().catch((e: { code: string }) => e.code);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await reserving).toBe('DB_UNAVAILABLE');
+      arrive!({ query: async () => rows(1), release: () => { released++; } });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(released).toBe(1);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('a real database error is passed on as it is and recycles nothing', async () => {
     const f = factory(() => ({ query: async () => { throw Object.assign(new Error('duplicate key'), { code: '23505' }); }, connect: async () => ({ query: async () => rows(1) }) }));
     const pool = createRecyclingPool(f.make, { stallMs: 1000 });

@@ -59,6 +59,8 @@ const colourOf = (world: { claims: { cellId: string; colour: string }[] }, cellI
 const fakePool = (options: { table: boolean; rows: PgRow[] }): PgPool => ({
   query: async (text: string): Promise<PgQueryResult> => {
     if (text.includes('information_schema.tables')) return { rows: options.table ? [{ present: 1 }] : [] };
+    // The map is one statement since 2026-11-23 (world-read-one-statement.test.ts): the revision rides on each row.
+    if (text.includes('from world_claims')) return { rows: options.rows.length ? options.rows.map((r) => ({ revision: 7, ...r })) : [{ revision: 7, cell_id: null }] };
     return { rows: [] };
   },
   connect: async () => ({
