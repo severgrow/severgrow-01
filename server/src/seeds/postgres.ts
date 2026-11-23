@@ -756,6 +756,18 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
   },
 
   async expireChallenges(now) {
+    // EVERY MAP READ CALLS THIS (service.world). Nothing is due on nearly every call, so a plain read
+    // asks first and the locked transaction (a reserved connection: BEGIN, FOR UPDATE, COMMIT) is
+    // opened only when something is (launch wave test, 2026-11-23: ten map reads at once took 10-20 s
+    // on the real server while each held one of its isolate's two connections for this).
+    const probe = await pool.query(
+      `select exists (select 1 from world_challenges
+          where (status='pending' and expires_at <= $1)
+             or (status='accepted' and responded_at is not null and responded_at + $2 <= $1)) as due`,
+      [now, WORLD_CHALLENGE_STALE_MS],
+    );
+    const due = probe.rows[0]?.due;
+    if (due !== true && due !== 't') return 0;
     return transaction(pool, async (client) => {
       const due = await client.query(
         `select * from world_challenges

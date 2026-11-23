@@ -44,3 +44,36 @@ describe('GET /v1/world reads the map in one statement', () => {
     expect(await postgresWorldEconomyStore(pool).world()).toEqual({ revision: 3, claims: [] });
   });
 });
+
+// The deploy above did not end the hang: ten map reads at once still took 10-20 s, and only 11 of 20
+// reached the map query. Every map read first ran the lazy challenge expiry, and that opened a
+// transaction (BEGIN, SELECT ... FOR UPDATE, COMMIT) on a reserved connection EVERY time, even with
+// nothing due, which is nearly always. Now a plain check comes first; the transaction is opened only
+// when something is actually due.
+describe('the lazy challenge expiry on every map read', () => {
+  it('opens no transaction when nothing is due', async () => {
+    let reserved = 0;
+    const statements: string[] = [];
+    const pool: PgPool = {
+      query: async (text: string) => { statements.push(text); return { rows: [{ due: false }] } as never; },
+      connect: async () => { reserved++; throw new Error('no transaction when nothing is due'); },
+    };
+    expect(await postgresWorldEconomyStore(pool).expireChallenges(Date.now())).toBe(0);
+    expect(reserved).toBe(0);
+    expect(statements).toHaveLength(1);
+    expect(statements[0]).toMatch(/world_challenges/);
+  });
+
+  it('runs the locked transaction when something is due', async () => {
+    let reserved = 0;
+    const pool: PgPool = {
+      query: async () => ({ rows: [{ due: true }] }) as never,
+      connect: async () => {
+        reserved++;
+        return { query: async () => ({ rows: [] }) as never, release: () => undefined };
+      },
+    };
+    expect(await postgresWorldEconomyStore(pool).expireChallenges(Date.now())).toBe(0);
+    expect(reserved).toBe(1);
+  });
+});
