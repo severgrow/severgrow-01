@@ -22,6 +22,7 @@ import type { RetentionRow } from '../retention.js';
 import type { AccountCampaignProgressWire } from '../account-campaign-progress.js';
 import { mergeAccountGuide, type AccountGuideWire } from '../account-guide.js';
 import { EMPTY_PREFS, mergePrefs, parsePrefs, type PrefsDoc } from '../account-prefs.js';
+import type { ActivityInput } from '../activity.js';
 import { furtherAheadWire } from '../account-campaign-progress.js';
 import type { MatchStatus, OfflineCounters, OfflineSummary, OnlineGameResult } from '../protocol.js';
 import type {
@@ -1321,6 +1322,27 @@ export const postgresStorage = (pool: PgPool): Storage => ({
     } finally {
       client.release?.();
     }
+  },
+
+  async recordActivity(playerId: string, input: ActivityInput, now: number): Promise<void> {
+    // Three idempotent inserts in one statement: a day or milestone already there keeps its first
+    // time, and the first visit's source is written once, never overwritten.
+    await pool.query(
+      `with d as (
+         insert into player_days(player_id, day)
+         select $1::uuid, x::date from unnest($2::text[]) as x
+         on conflict do nothing returning 1
+       ), m as (
+         insert into player_milestones(player_id, milestone, at)
+         select $1::uuid, n, a from unnest($3::text[], $4::bigint[]) as t(n, a)
+         on conflict do nothing returning 1
+       )
+       insert into player_sources(player_id, source, referrer, first_at)
+       select $1::uuid, $5, $6, $7
+       where exists (select 1 from players where id = $1::uuid)
+       on conflict do nothing`,
+      [playerId, input.days, input.milestones.map((m) => m.name), input.milestones.map((m) => m.at), input.source, input.referrer, now],
+    );
   },
 
   async accountPrefsOf(playerId: string): Promise<PrefsDoc | null> {

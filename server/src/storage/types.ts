@@ -5,6 +5,7 @@ import type { Action, Event, Player, RulesConfig, State } from '../../../src/eng
 import type { AccountCampaignProgressWire } from '../account-campaign-progress.js';
 import type { AccountGuideWire } from '../account-guide.js';
 import type { PrefsDoc } from '../account-prefs.js';
+import type { ActivityInput } from '../activity.js';
 import type { HeadToHead, MatchStatus, OfflineCounters, OfflineSummary, OnlineGameResult, PlayerSummary } from '../protocol.js';
 import type { RetentionRow } from '../retention.js';
 
@@ -267,6 +268,13 @@ export interface Storage {
   accountPrefsOf(playerId: string): Promise<PrefsDoc | null>;
   /** Join `incoming` into the stored copy (account-prefs.ts rules) and return the result. */
   mergeAccountPrefs(playerId: string, incoming: PrefsDoc, now: number): Promise<PrefsDoc>;
+
+  /**
+   * "Here today" days, first-session milestones and the first visit's source (migration 0032,
+   * server/src/activity.ts). Idempotent: a day or milestone already recorded is kept (its first time),
+   * and the source is written once, never overwritten.
+   */
+  recordActivity(playerId: string, input: ActivityInput, now: number): Promise<void>;
 
   createMatch(match: MatchRecord): Promise<{ ok: true } | Fail>;
   /**

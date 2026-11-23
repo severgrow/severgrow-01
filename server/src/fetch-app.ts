@@ -301,6 +301,22 @@ export const createFetchApp = (deps: FetchAppDeps): ((req: Request) => Promise<R
       return { status: 200, body: { ok: true, guide: await service.putAccountGuide(player, body), serverNow: service.serverNow() } };
     }
 
+    // COUNTING EVERY NEW PLAYER (launch readiness, 2026-11-23; server/src/activity.ts): "here today",
+    // first-session milestones and the first visit's source. A server without migration 0032 answers
+    // 404 and the page keeps its queue for later.
+    if (method === 'POST' && path === '/v1/players/me/activity') {
+      const player = await service.authenticate(bearer(req.headers.get('authorization')));
+      const raw = await readJson(req, config.maxBodyBytes);
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new ApiError('INVALID_REQUEST', 'Activity must be an object.');
+      try {
+        await service.recordActivity(player, raw as Record<string, unknown>);
+        return { status: 200, body: { ok: true } };
+      } catch (error) {
+        if ((error as { code?: unknown } | null)?.code === '42P01') throw new ApiError('NOT_FOUND', 'Not available yet.');
+        throw error;
+      }
+    }
+
     // SETTINGS, LESSON PROGRESS AND TIPS FOLLOW THE ACCOUNT (owner, 2026-11-18, accounts pass). A
     // server without migration 0030 answers 404, and the page keeps its own copy.
     if ((method === 'GET' || method === 'POST') && path === '/v1/players/me/prefs') {

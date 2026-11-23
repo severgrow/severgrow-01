@@ -4,6 +4,7 @@
 // row lock the Postgres adapter takes.
 import { mergeAccountGuide, type AccountGuideWire } from '../account-guide.js';
 import { EMPTY_PREFS, mergePrefs, type PrefsDoc } from '../account-prefs.js';
+import type { ActivityInput } from '../activity.js';
 import type { Player } from '../../../src/engine/index.js';
 import { scores } from '../../../src/engine/index.js';
 import { hasGrace, spendGrace } from '../grace.js';
@@ -78,6 +79,10 @@ export class MemoryStorage implements Storage {
   private readonly campaignProgressByPlayer = new Map<string, AccountCampaignProgressWire>();
   private readonly guideByPlayer = new Map<string, AccountGuideWire>();
   private readonly prefsByPlayer = new Map<string, PrefsDoc>();
+  /** Migration 0032's three tables (server/src/activity.ts): days, milestones, first source. */
+  readonly activityDays = new Map<string, Set<string>>();
+  readonly activityMilestones = new Map<string, Map<string, number>>();
+  readonly activitySources = new Map<string, { source: string | null; referrer: string | null; firstAt: number }>();
 
   /** Synchronous copy boundary for the local chat adapter; no async gap before its write. */
   chatAuthority(id: string): { match: MatchRecord | null; participants: Participant[] } {
@@ -163,6 +168,19 @@ export class MemoryStorage implements Storage {
     const kept = mergePrefs(this.prefsByPlayer.get(playerId) ?? EMPTY_PREFS, incoming, now);
     this.prefsByPlayer.set(playerId, copy(kept));
     return copy(kept);
+  }
+
+  async recordActivity(playerId: string, input: ActivityInput, now: number): Promise<void> {
+    if (!this.players.has(playerId)) return;
+    const days = this.activityDays.get(playerId) ?? new Set<string>();
+    for (const day of input.days) days.add(day);
+    this.activityDays.set(playerId, days);
+    const marks = this.activityMilestones.get(playerId) ?? new Map<string, number>();
+    for (const m of input.milestones) if (!marks.has(m.name)) marks.set(m.name, m.at);
+    this.activityMilestones.set(playerId, marks);
+    if (!this.activitySources.has(playerId)) {
+      this.activitySources.set(playerId, { source: input.source, referrer: input.referrer, firstAt: now });
+    }
   }
 
   async mergeAccountCampaignProgress(
@@ -665,6 +683,9 @@ export class MemoryStorage implements Storage {
       const inMatch = [...this.participants.values()].some((list) => list.some((p) => p.playerId === id));
       if (inMatch) continue;
       this.players.delete(id);
+      this.activityDays.delete(id);
+      this.activityMilestones.delete(id);
+      this.activitySources.delete(id);
       for (const [hash, token] of [...this.tokensByHash]) {
         if (token.playerId === id) this.tokensByHash.delete(hash);
       }

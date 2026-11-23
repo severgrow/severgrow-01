@@ -41,6 +41,7 @@ import type {
 import { parseAccountCampaignProgress } from './account-campaign-progress.js';
 import { parseAccountGuide } from './account-guide.js';
 import { parsePrefs } from './account-prefs.js';
+import { parseActivity, utcDayOf } from './activity.js';
 import { parseOfflineCounters } from './offline.js';
 import { fromEngineResult } from './protocol.js';
 import { actorChanged, gatedRevisionFor, gatedStateFor, turnBoundaryAdvanced } from './turn-boundary.js';
@@ -266,6 +267,18 @@ export class MatchService {
   /** Settings, lesson progress and tips that follow the account (migration 0030), or null before a POST. */
   async accountPrefs(player: PlayerRecord) {
     return this.storage.accountPrefsOf(player.id);
+  }
+
+  /**
+   * A visit's "here today", milestones and first source (server/src/activity.ts). The request itself
+   * proves the player is here on the server's own UTC day, so that day is always recorded.
+   */
+  async recordActivity(player: PlayerRecord, body: Record<string, unknown>) {
+    const now = this.now();
+    const input = parseActivity(body, now);
+    const today = utcDayOf(now);
+    if (!input.days.includes(today)) input.days.push(today);
+    await this.storage.recordActivity(player.id, input, now);
   }
 
   /** Join this device's copy into the account's: per setting the newer choice, progress only grows. */
