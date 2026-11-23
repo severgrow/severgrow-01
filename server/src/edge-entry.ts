@@ -138,7 +138,9 @@ const buildRuntime = async (): Promise<EdgeRuntime> => {
       ...edgePoolOptions((name) => Deno.env.get(name)),
       ssl: 'require',
     });
-    return { pool: poolFromPostgresJs(sql), end: () => sql.end({ timeout: 0 }) };
+    // One query per connection at a time: never pipelined through the transaction pooler.
+    const max = edgePoolOptions((name) => Deno.env.get(name)).max;
+    return { pool: poolFromPostgresJs(sql, { max }), end: () => sql.end({ timeout: 0 }) };
   };
   // A STUCK CONNECTION HEALS ITSELF (storage/stall-guard.ts): a database call that does not come back
   // within EDGE_QUERY_STALL_MS (10 s) fails as a 503 and this isolate opens fresh connections.
