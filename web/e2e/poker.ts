@@ -43,6 +43,10 @@ const shot = async (page: Page, name: string) => {
   await page.waitForTimeout(1500);
   check('the test copy shows an Experimental button', await btn.isVisible());
   await btn.click({ force: true });
+  // the Experimental menu lists both modes
+  await page.locator('[data-mode="spores"]').waitFor({ timeout: 5000 });
+  check('the Experimental menu lists Poker duel and Spores', (await page.locator('[data-mode]').count()) === 2);
+  await page.locator('[data-mode="poker"]').click();
   await page.locator('.pk-start').waitFor({ timeout: 5000 });
   check('it opens the poker duel', await page.locator('.pk-levels [data-level]').count() === 3);
   await page.locator('.pk-back').click();
