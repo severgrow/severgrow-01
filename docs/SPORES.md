@@ -21,14 +21,17 @@ open are marked *(default)*; they are tuning, not rules, and live in `SPORES_CON
 ## Run
 
 - 8 seasons, each with 3 challenges: small, big, boss.
-- Targets *(default)*: season base 300, 500, 800, 1200, 1800, 2600, 3600, 5000; small = base,
-  big = 1.5 × base, boss = 2 × base.
+- Targets *(default)*: season base 360, 600, 960, 1440, 2160, 3120, 4320, 6000; small = base,
+  big = 1.5 × base, boss = 2 × base. (Raised 20% with the home and network, 2026-11-23: growing
+  from home makes clusters, so hands score more; the auto-player's win rate stayed where it was.)
 - Per challenge: 4 hands, 3 discards, hand size 8. The board starts empty, with 3-5 random
   terrain hexes.
 - Reaching the target wins the challenge at once. Using the last hand without reaching it ends
   the run (a short summary). So does a board with no empty hex left (only possible against the
   shrinking-board boss).
-- A win pays spores *(default)*: small 3, big 4, boss 5, plus 1 per hand left. Then the shop.
+- A win pays Seeds *(default)*: small 3, big 4, boss 5, plus 1 per hand left. Then the shop.
+  These are the run's own Seeds, shown with the game's Seeds icon; they are never the account's
+  Seeds and never leave the run. (Engine field: `spores`.)
 - Winning the season-8 boss wins the run.
 
 ## Deck
@@ -38,10 +41,23 @@ open are marked *(default)*; they are tuning, not rules, and live in `SPORES_CON
 - Each challenge shuffles the whole deck and draws 8. After a play or a discard, draw back up
   to 8 (fewer if the draw pile is empty).
 
+## Home, network and Sever (owner, 2026-11-23: first batch of the Futasaku pass)
+
+- Every challenge starts with **my home** on the match's own home hex (ring 2, `-2,2`), drawn
+  with the game's home art. It is not a board hex, holds no terrain and is never a card.
+- **Grow from the network:** every card played must join my home through my tiles, counting the
+  other cards played in the same hand (`NOT_CONNECTED` otherwise), as a Grow does in a match.
+- The home counts as a touching tile for connections, lines, Mycorrhiza's groups and Lone cap.
+  It never adds a value, and Deep network counts played tiles only.
+- **Sever:** after a hand (Rot, the bosses), any tile no longer joined to home withers and leaves
+  the board. Its card stays in the deck (only a destroyed card leaves the run).
+- The shrinking-board boss never removes the home's hex.
+- A challenge with no hex left to grow on (only the shrinking board can do this) ends the run.
+
 ## Playing a hand
 
-- Pick 1-5 cards from the hand and an empty, usable hex for each. Played tiles stay on the
-  board for the rest of the challenge.
+- Pick 1-5 cards from the hand and an empty hex for each that grows from the network. Played
+  tiles stay on the board for the rest of the challenge.
 - **Discard:** 1-5 cards go away for this challenge; draw back up to 8.
 - **Hand type** from the played cards (a Twin counts as two cards of its number and suit):
   straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, pair,
@@ -110,9 +126,10 @@ open are marked *(default)*; they are tuning, not rules, and live in `SPORES_CON
 
 ## Tuning check
 
-The engine's auto-player (greedy: the best 5-card pick placed in a row) over 60 runs with the
-default numbers, as of 2026-11-23: 7 won, most runs end in seasons 6-8, about 28 hands per run.
-How long a person takes was not measured.
+The engine's auto-player (greedy: the best 5-card pick placed in a row that grows from the
+network) over 60 runs, as of 2026-11-23 with the home: 8 won, most runs end in seasons 5-8,
+about 28 hands per run (before the home, with the old targets: 7 won). How long a person takes
+was not measured.
 
 ## Engine notes
 

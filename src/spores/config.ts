@@ -2,7 +2,7 @@
 import type { SporesConfig } from './types.js';
 
 export const SPORES_CONFIG: Readonly<SporesConfig> = Object.freeze({
-  targets: [300, 500, 800, 1200, 1800, 2600, 3600, 5000],
+  targets: [360, 600, 960, 1440, 2160, 3120, 4320, 6000],
   stageFactor: [1, 1.5, 2],
   hands: 4,
   discards: 3,

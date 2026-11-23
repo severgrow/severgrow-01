@@ -43,6 +43,8 @@ export type HandInput = {
   mutations: readonly Mutation[];
   lastHand: boolean;
   evensNothing: boolean;
+  /** my home hex: a touching tile for connections, lines, groups and Lone cap; never a value */
+  home?: string;
 };
 
 /** The three hex axes, one direction each. */
@@ -52,7 +54,7 @@ const near = (k: string) => DIRECTIONS.map((d) => coordKey(addCoord(parseKey(k),
 export const scoreHand = (h: HandInput): Breakdown => {
   const has = (m: Mutation) => h.mutations.includes(m);
   const placedHexes = new Set(h.placed.map((p) => p.hex));
-  const occupied = (k: string) => placedHexes.has(k) || (k in h.board && h.board[k] !== null && h.board[k] !== undefined);
+  const occupied = (k: string) => placedHexes.has(k) || k === h.home || (k in h.board && h.board[k] !== null && h.board[k] !== undefined);
   const type = handType(h.placed.map((p) => p.card));
   const { bonus, mult: baseMult } = HAND_TABLE[type];
 

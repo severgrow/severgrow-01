@@ -14,9 +14,27 @@ const codeOf = (f: () => unknown) => {
 };
 const ch = (s: RunState) => s.challenge!;
 const emptyHexes = (s: RunState) => Object.keys(ch(s).board).filter((k) => ch(s).board[k] === null);
-/** Plays the first n cards of the hand on the first free hexes. */
+const HOME = '-2,2';
+const near = (k: string) => {
+  const [q, r] = k.split(',').map(Number) as [number, number];
+  return [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]].map(([dq, dr]) => `${q + dq!},${r + dr!}`);
+};
+/** n empty hexes that grow from my network (home and my tiles), each touching the ones before. */
+const growHexes = (s: RunState, n: number): string[] => {
+  const c = ch(s);
+  const net = new Set([c.home, ...Object.keys(c.board).filter((k) => c.board[k] !== null)]);
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const next = Object.keys(c.board).find((k) => c.board[k] === null && !out.includes(k) && c.terrain[k] !== 'rot' && near(k).some((x) => net.has(x)));
+    if (!next) break;
+    out.push(next);
+    net.add(next);
+  }
+  return out;
+};
+/** Plays the first n cards of the hand, growing from my network. */
 const playFirst = (s: RunState, n = 1): RunState => {
-  const hexes = emptyHexes(s);
+  const hexes = growHexes(s, n);
   return applyRun(s, { t: 'Play', cards: ch(s).hand.slice(0, n).map((id, i) => ({ id, hex: hexes[i]! })) });
 };
 const run = (cfg: Partial<SporesConfig> = {}, seed = 7) => newRun(seed, cfg);
@@ -44,7 +62,7 @@ describe('one challenge', () => {
   it('a play scores, leaves the tiles on the board and draws back to 8', () => {
     let s = run(impossible);
     const [a, b] = ch(s).hand;
-    const hexes = ['0,0', '1,0'];
+    const hexes = ['-1,1', '0,0'];
     for (const h of hexes) if (ch(s).terrain[h] === 'rot') ch(s).terrain[h] = 'plain';
     const expected = scoreHand({
       board: ch(s).board,
@@ -53,10 +71,11 @@ describe('one challenge', () => {
       mutations: [],
       lastHand: false,
       evensNothing: false,
+      home: ch(s).home,
     }).score;
     s = applyRun(s, { t: 'Play', cards: [{ id: a!, hex: hexes[0]! }, { id: b!, hex: hexes[1]! }] });
     expect(ch(s).score).toBe(expected);
-    expect(ch(s).board['0,0']).toBe(a);
+    expect(ch(s).board['-1,1']).toBe(a);
     expect(ch(s).hand).toHaveLength(8);
     expect(ch(s).hand).not.toContain(a);
     expect(ch(s).handsLeft).toBe(3);
@@ -65,13 +84,14 @@ describe('one challenge', () => {
   it('refuses bad plays with a code', () => {
     const s = run(impossible);
     const [a, b, c, d, e, f] = ch(s).hand as number[];
-    const hx = emptyHexes(s);
+    const hx = growHexes(s, 6);
     expect(codeOf(() => applyRun(s, { t: 'Play', cards: [] }))).toBe('BAD_COUNT');
     expect(codeOf(() => applyRun(s, { t: 'Play', cards: [a, b, c, d, e, f].map((id, i) => ({ id: id!, hex: hx[i]! })) }))).toBe('BAD_COUNT');
     expect(codeOf(() => applyRun(s, { t: 'Play', cards: [{ id: 9999, hex: hx[0]! }] }))).toBe('NOT_IN_HAND');
     expect(codeOf(() => applyRun(s, { t: 'Play', cards: [{ id: a!, hex: hx[0]! }, { id: a!, hex: hx[1]! }] }))).toBe('NOT_IN_HAND');
     expect(codeOf(() => applyRun(s, { t: 'Play', cards: [{ id: a!, hex: hx[0]! }, { id: b!, hex: hx[0]! }] }))).toBe('BAD_HEX');
     expect(codeOf(() => applyRun(s, { t: 'Play', cards: [{ id: a!, hex: '9,9' }] }))).toBe('BAD_HEX');
+    expect(codeOf(() => applyRun(s, { t: 'Play', cards: [{ id: a!, hex: HOME }] }))).toBe('BAD_HEX');
     const played = playFirst(s);
     const used = Object.keys(ch(played).board).find((k) => ch(played).board[k] !== null);
     if (used) expect(codeOf(() => applyRun(played, { t: 'Play', cards: [{ id: ch(played).hand[0]!, hex: used }] }))).toBe('BAD_HEX');
@@ -105,6 +125,63 @@ describe('one challenge', () => {
     for (let i = 0; i < 4; i++) s = playFirst(s);
     expect(s.phase).toBe('LOST');
     expect(s.summary).toMatchObject({ season: 1, stage: 0 });
+  });
+});
+
+describe('the home and the network (owner, 2026-11-23: first batch)', () => {
+  it('every challenge has my home at the match home hex; it is not a board hex and has no terrain', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = newRun(seed);
+      expect(ch(s).home).toBe(HOME);
+      expect(HOME in ch(s).board).toBe(false);
+      expect(ch(s).terrain[HOME] ?? 'plain').toBe('plain');
+    }
+  });
+
+  it('a card must grow from the network: touching home or my tiles, through the cards played with it', () => {
+    const s = run(impossible);
+    for (const h of ['-1,1', '0,0']) if (ch(s).terrain[h] === 'rot') ch(s).terrain[h] = 'plain';
+    const [a, b] = ch(s).hand as [number, number];
+    expect(codeOf(() => applyRun(s, { t: 'Play', cards: [{ id: a, hex: '0,0' }] }))).toBe('NOT_CONNECTED');
+    expect(codeOf(() => applyRun(s, { t: 'Play', cards: [{ id: a, hex: '3,-3' }] }))).toBe('NOT_CONNECTED');
+    // together, -1,1 (touching home) carries 0,0
+    const t = applyRun(s, { t: 'Play', cards: [{ id: a, hex: '-1,1' }, { id: b, hex: '0,0' }] });
+    expect(ch(t).board['0,0']).toBe(b);
+    // and later 1,-1 grows from 0,0
+    expect(codeOf(() => applyRun(t, { t: 'Play', cards: [{ id: ch(t).hand[0]!, hex: '1,-1' }] }))).toBe('NO_ERROR');
+  });
+
+  it('Sever: tiles cut off from home wither and leave the board, their cards stay in the deck', () => {
+    let s = run(impossible);
+    for (const h of ['-1,1', '0,0']) ch(s).terrain[h] = 'plain';
+    const [a, b] = ch(s).hand as [number, number];
+    s = applyRun(s, { t: 'Play', cards: [{ id: a, hex: '-1,1' }, { id: b, hex: '0,0' }] });
+    // rot under the link: -1,1 is destroyed, so 0,0 is cut off
+    s = { ...s, challenge: { ...ch(s), terrain: { ...ch(s).terrain, '-1,0': 'rot' } } };
+    // a card on -1,0 (touching 0,0 and -1,1) on rot is destroyed; nothing withers yet
+    const c = ch(s).hand[0]!;
+    const after = applyRun(s, { t: 'Play', cards: [{ id: c, hex: '-1,0' }] });
+    expect(after.deck[c]).toBeUndefined();
+    expect(ch(after).board['0,0']).toBe(b);
+    expect(ch(after).withered).toEqual([]);
+    // now cut the link itself: rot on -1,1's neighbour does nothing; destroy -1,1 by the boss
+    const boss = { ...s, challenge: { ...ch(s), boss: 'destroyHighest' as const } };
+    // play the highest card in hand next to home, away from the chain: it is destroyed, nothing cut
+    const top = [...ch(boss).hand].sort((x, y) => boss.deck[y]!.rank - boss.deck[x]!.rank)[0]!;
+    const b2 = applyRun(boss, { t: 'Play', cards: [{ id: top, hex: '-2,1' }] });
+    expect(ch(b2).board['0,0']).toBe(b);
+    // and a direct cut: remove -1,1's card from the board by rot under it in a fresh play
+    let cut = run(impossible);
+    for (const h of ['-1,1', '0,0']) ch(cut).terrain[h] = 'plain';
+    const [x, y] = ch(cut).hand as [number, number];
+    ch(cut).terrain['-1,1'] = 'rot';
+    cut = applyRun(cut, { t: 'Play', cards: [{ id: x, hex: '-1,1' }, { id: y, hex: '0,0' }] });
+    expect(cut.deck[x]).toBeUndefined();
+    expect(ch(cut).board['-1,1']).toBeNull();
+    expect(ch(cut).board['0,0']).toBeNull();
+    expect(ch(cut).withered).toEqual(['0,0']);
+    expect(cut.deck[y]).toBeDefined();
+    expect(Object.keys(cut.deck)).toHaveLength(35);
   });
 });
 
@@ -185,7 +262,7 @@ describe('the run and the shop', () => {
     s = applyRun(s, { t: 'UseItem', index: 0 });
     expect(ch(s).handsLeft).toBe(5);
     expect(s.items).toEqual(['terrain']);
-    const hex = emptyHexes(s)[0]!;
+    const hex = emptyHexes(s).find((k) => k !== '-1,1')!;
     s = applyRun(s, { t: 'UseItem', index: 0, hex, terrain: 'damp' });
     expect(ch(s).terrain[hex]).toBe('damp');
     expect(s.items).toEqual([]);
@@ -197,18 +274,18 @@ describe('terrain and destroyed cards', () => {
   const withTerrain = (s: RunState, hex: string, t: 'rot' | 'plain'): RunState => ({ ...s, challenge: { ...ch(s), terrain: { ...ch(s).terrain, [hex]: t } } });
 
   it('Rot: the card is destroyed after scoring, for the rest of the run', () => {
-    let s = withTerrain(run(impossible), '0,0', 'rot');
+    let s = withTerrain(run(impossible), '-1,1', 'rot');
     const id = ch(s).hand[0]!;
-    s = applyRun(s, { t: 'Play', cards: [{ id, hex: '0,0' }] });
+    s = applyRun(s, { t: 'Play', cards: [{ id, hex: '-1,1' }] });
     expect(ch(s).score).toBeGreaterThan(0);
-    expect(ch(s).board['0,0']).toBeNull();
+    expect(ch(s).board['-1,1']).toBeNull();
     expect(s.deck[id]).toBeUndefined();
   });
 
   it('Decay: a destroyed card gives every 1 a permanent +1', () => {
-    let s = withTerrain({ ...run(impossible), mutations: ['decay'] }, '0,0', 'rot');
+    let s = withTerrain({ ...run(impossible), mutations: ['decay'] }, '-1,1', 'rot');
     const id = ch(s).hand[0]!;
-    s = applyRun(s, { t: 'Play', cards: [{ id, hex: '0,0' }] });
+    s = applyRun(s, { t: 'Play', cards: [{ id, hex: '-1,1' }] });
     for (const c of Object.values(s.deck)) expect(c.bonus).toBe(c.rank === 1 ? 1 : 0);
   });
 });
@@ -229,15 +306,20 @@ describe('bosses', () => {
 
   it('the board shrinks by one ring after each hand, with its tiles', () => {
     let s = atBoss('shrink');
-    s = applyRun(s, { t: 'Play', cards: [{ id: ch(s).hand[0]!, hex: '3,-3' }, { id: ch(s).hand[1]!, hex: '0,0' }] });
+    // the corner next to home (ring 3) and a hex inside (ring 1)
+    s = applyRun(s, { t: 'Play', cards: [{ id: ch(s).hand[0]!, hex: '-3,3' }, { id: ch(s).hand[1]!, hex: '-1,1' }] });
     expect(ch(s).radius).toBe(2);
-    expect(ch(s).board['3,-3']).toBeUndefined();
-    expect(Object.keys(ch(s).board)).toHaveLength(19);
-    expect(ch(s).board['0,0']).not.toBeNull();
+    expect(ch(s).board['-3,3']).toBeUndefined();
+    // the home's hex is never removed and is not a board hex: 19 - 1
+    expect(Object.keys(ch(s).board)).toHaveLength(18);
+    expect(ch(s).home).toBe(HOME);
+    expect(ch(s).board['-1,1']).not.toBeNull();
     s = playFirst(s);
     s = playFirst(s);
     expect(ch(s).radius).toBe(0);
     expect(Object.keys(ch(s).board)).toEqual(['0,0']);
+    // the centre does not touch the home: nothing can grow, so the run is over
+    expect(s.phase).toBe('LOST');
   });
 
   it('your highest card each hand is destroyed', () => {
@@ -245,7 +327,8 @@ describe('bosses', () => {
     const ids = ch(s).hand.slice(0, 3);
     const top = Math.max(...ids.map((id) => s.deck[id]!.rank));
     const victim = ids.find((id) => s.deck[id]!.rank === top)!;
-    s = applyRun(s, { t: 'Play', cards: ids.map((id, i) => ({ id, hex: ['0,0', '2,0', '-2,0'][i]! })) });
+    // three hexes that each touch the home, so losing one cuts nothing off
+    s = applyRun(s, { t: 'Play', cards: ids.map((id, i) => ({ id, hex: ['-1,1', '-2,1', '-1,2'][i]! })) });
     expect(s.deck[victim]).toBeUndefined();
     expect(Object.values(ch(s).board).filter((x) => x !== null)).toHaveLength(2);
   });
@@ -254,7 +337,7 @@ describe('bosses', () => {
     let s = atBoss('evensNothing');
     const even = ch(s).hand.find((id) => s.deck[id]!.rank % 2 === 0);
     if (even === undefined) return;
-    s = applyRun(s, { t: 'Play', cards: [{ id: even, hex: '0,0' }] });
+    s = applyRun(s, { t: 'Play', cards: [{ id: even, hex: '-1,1' }] });
     expect(ch(s).score).toBe(0);
   });
 });

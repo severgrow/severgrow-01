@@ -45,6 +45,8 @@ export type Challenge = {
   discardsLeft: number;
   /** board radius (the "shrink" boss lowers it) */
   radius: number;
+  /** my home (the match's home hex): the root of the network; not a board hex, never a card */
+  home: string;
   /** usable hexes: the card id on each, or null */
   board: Record<string, number | null>;
   terrain: Record<string, Terrain>;
@@ -55,6 +57,8 @@ export type Challenge = {
   lastScore: number | null;
   /** hexes and cards destroyed by the last hand (for the screen) */
   destroyed: string[];
+  /** hexes whose tiles withered by Sever after the last hand (their cards stay in the deck) */
+  withered: string[];
 };
 
 export type Phase = 'PLAY' | 'SHOP' | 'WON' | 'LOST';

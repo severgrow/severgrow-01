@@ -1,7 +1,9 @@
 // Spores run (docs/SPORES.md): challenges, the shop, terrain effects and bosses. Pure and
 // deterministic: the state carries its generator position.
 import { CENTRE } from '../engine/constants.js';
-import { allCoords, coordKey, hexDistance, parseKey } from '../engine/board.js';
+import { allCoords, coordKey, hexDistance, parseKey, rootCoord } from '../engine/board.js';
+import { DIRECTIONS } from '../engine/constants.js';
+import { addCoord } from '../engine/board.js';
 import { boundedInt } from '../engine/prng.js';
 import { Gen, SPORES_CONFIG } from './config.js';
 import { scoreHand } from './scoring.js';
@@ -9,6 +11,30 @@ import { BOSSES, MUTATIONS } from './types.js';
 import type { Challenge, Offer, RunAction, RunState, SCard, SporesConfig, Terrain } from './types.js';
 
 export const RADIUS = 3;
+/** My home: the match's own home hex for the first seat (docs/SPEC.md, ring 2). */
+export const HOME = coordKey(rootCoord(0, 'ring2', RADIUS));
+const around = (k: string) => DIRECTIONS.map((d) => coordKey(addCoord(parseKey(k), d)));
+
+/** The tiles joined to home through my tiles (home itself not included). */
+export const network = (c: Pick<Challenge, 'home' | 'board'>): Set<string> => {
+  const seen = new Set<string>();
+  const stack = [c.home];
+  while (stack.length) {
+    for (const n of around(stack.pop()!)) {
+      if (seen.has(n) || c.board[n] === null || c.board[n] === undefined) continue;
+      seen.add(n);
+      stack.push(n);
+    }
+  }
+  return seen;
+};
+
+/** Empty hexes a card could grow on now: touching home or a tile joined to it. */
+export const growable = (c: Pick<Challenge, 'home' | 'board'>): string[] => {
+  const net = network(c);
+  net.add(c.home);
+  return Object.keys(c.board).filter((k) => c.board[k] === null && around(k).some((n) => net.has(n)));
+};
 export const SEASONS = 8;
 const TERRAINS: readonly Terrain[] = ['damp', 'rich', 'rot'];
 
@@ -36,7 +62,7 @@ const clone = (s: RunState): RunState => structuredClone(s);
 
 const startChallenge = (s: RunState, g: Gen): Challenge => {
   const cfg = s.config;
-  const keys = allCoords(RADIUS).map(coordKey);
+  const keys = allCoords(RADIUS).map(coordKey).filter((k) => k !== HOME);
   const terrain: Record<string, Terrain> = Object.fromEntries(keys.map((k) => [k, 'plain' as Terrain]));
   const count = cfg.terrainMin + int(g, cfg.terrainMax - cfg.terrainMin + 1);
   for (const k of shuffled(g, keys).slice(0, count)) terrain[k] = TERRAINS[int(g, TERRAINS.length)]!;
@@ -48,6 +74,7 @@ const startChallenge = (s: RunState, g: Gen): Challenge => {
     handsLeft: cfg.hands,
     discardsLeft: cfg.discards,
     radius: RADIUS,
+    home: HOME,
     board: Object.fromEntries(keys.map((k) => [k, null])),
     terrain,
     draw: draw.slice(cfg.handSize),
@@ -56,6 +83,7 @@ const startChallenge = (s: RunState, g: Gen): Challenge => {
     last: null,
     lastScore: null,
     destroyed: [],
+    withered: [],
   };
 };
 
@@ -140,8 +168,17 @@ const play = (s: RunState, a: Extract<RunAction, { t: 'Play' }>) => {
   );
   const hexes = a.cards.map((x) => x.hex);
   if (new Set(hexes).size !== hexes.length || hexes.some((h) => !(h in c.board) || c.board[h] !== null)) throw new SporesError('BAD_HEX', 'Each card needs its own empty hex');
+  // every card grows from the network: joined to home through my tiles and this hand's cards
+  const reach = network(c);
+  reach.add(c.home);
+  const left = new Set(hexes);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const h of [...left]) if (around(h).some((n) => reach.has(n))) (reach.add(h), left.delete(h), (grew = true));
+  }
+  if (left.size > 0) throw new SporesError('NOT_CONNECTED', 'Cards grow from your home and your tiles');
   const placed = a.cards.map((x) => ({ card: s.deck[x.id]!, hex: x.hex }));
-  const b = scoreHand({ board: c.board, terrain: c.terrain, placed, mutations: s.mutations, lastHand: c.handsLeft === 1, evensNothing: c.boss === 'evensNothing' });
+  const b = scoreHand({ board: c.board, terrain: c.terrain, placed, mutations: s.mutations, lastHand: c.handsLeft === 1, evensNothing: c.boss === 'evensNothing', home: c.home });
   for (const x of a.cards) c.board[x.hex] = x.id;
   c.hand = c.hand.filter((id) => !a.cards.some((x) => x.id === id));
   c.score += b.score;
@@ -149,6 +186,7 @@ const play = (s: RunState, a: Extract<RunAction, { t: 'Play' }>) => {
   c.last = b;
   c.lastScore = b.score;
   c.destroyed = [];
+  c.withered = [];
   s.stats.handsPlayed++;
   s.stats.bestHand = Math.max(s.stats.bestHand, b.score);
   // after scoring: Rot, then the boss
@@ -167,6 +205,14 @@ const play = (s: RunState, a: Extract<RunAction, { t: 'Play' }>) => {
       }
     }
   }
+  // Sever: tiles no longer joined to home wither (their cards stay in the deck)
+  const joined = network(c);
+  for (const k of Object.keys(c.board)) {
+    if (c.board[k] !== null && !joined.has(k)) {
+      c.board[k] = null;
+      c.withered.push(k);
+    }
+  }
   if (c.score >= c.target) {
     s.spores += s.config.rewards[s.stage]! + c.handsLeft;
     if (s.season === SEASONS && s.stage === 2) return finish(s, true);
@@ -176,7 +222,8 @@ const play = (s: RunState, a: Extract<RunAction, { t: 'Play' }>) => {
     s.rng = g.a;
     return;
   }
-  const room = Object.values(c.board).some((x) => x === null);
+  // no hex left to grow on: the run is over (only the shrinking board can do this)
+  const room = growable(c).length > 0;
   if (c.handsLeft === 0 || !room) return finish(s, false);
   drawUp(s, c);
 };

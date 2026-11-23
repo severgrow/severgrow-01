@@ -112,6 +112,20 @@ describe('score = (card values + hand bonus) × multiplier', () => {
   });
 });
 
+describe('the home (owner, 2026-11-23)', () => {
+  it('counts as a touching tile: connections, lines, Lone cap; never a value or Deep network', () => {
+    const home = '-2,2';
+    const one = scoreHand({ board: emptyBoard(), terrain: plain(), placed: [{ card: card('5a'), hex: '-1,1' }], mutations: ['loneCap', 'deepNetwork'], lastHand: false, evensNothing: false, home });
+    expect(one.connections).toBe(1);
+    expect(one.values).toEqual([5]);
+    expect(one.mult).toBe(1 + 1);
+    // home, -1,1, 0,0 in a row along the axis: a line
+    const row = scoreHand({ board: emptyBoard(), terrain: plain(), placed: [{ card: card('5a'), hex: '-1,1' }, { card: card('6b'), hex: '0,0' }], mutations: [], lastHand: false, evensNothing: false, home });
+    expect(row.lines).toBe(1);
+    expect(row.connections).toBe(2);
+  });
+});
+
 describe('terrain', () => {
   it('damp doubles the card, rich soil adds 3', () => {
     const terrain = { ...plain(), '0,0': 'damp' as Terrain, '2,-2': 'rich' as Terrain };

@@ -2,8 +2,7 @@
 import { DIRECTIONS } from '../engine/constants.js';
 import { addCoord, coordKey, parseKey } from '../engine/board.js';
 import { HAND_TABLE, handType, scoreHand } from './scoring.js';
-import { applyRun } from './run.js';
-import { newRun } from './run.js';
+import { applyRun, growable, network, newRun } from './run.js';
 import type { RunAction, RunState, SCard } from './types.js';
 
 const subsets = <T>(items: readonly T[], max: number): T[][] => {
@@ -23,9 +22,12 @@ const roughValue = (cards: SCard[]) => {
   return (cards.reduce((a, c) => a + c.rank + c.bonus + (c.glowing ? 5 : 0), 0) + t.bonus) * t.mult;
 };
 
-/** Rows of k empty, non-rot hexes along an axis (the placements worth trying). */
+/** Rows of k empty, non-rot hexes along an axis that grow from the network (the placements worth trying). */
 const rows = (s: RunState, k: number): string[][] => {
   const c = s.challenge!;
+  const net = network(c);
+  net.add(c.home);
+  const touches = (key: string) => DIRECTIONS.some((d) => net.has(coordKey(addCoord(parseKey(key), d))));
   const out: string[][] = [];
   for (const start of Object.keys(c.board)) {
     for (const d of [DIRECTIONS[0]!, DIRECTIONS[1]!, DIRECTIONS[5]!]) {
@@ -36,7 +38,7 @@ const rows = (s: RunState, k: number): string[][] => {
         if (!(key in c.board) || c.board[key] !== null || c.terrain[key] === 'rot') break;
         row.push(key);
       }
-      if (row.length === k) out.push(row);
+      if (row.length === k && row.some(touches)) out.push(row);
     }
   }
   return out;
@@ -54,13 +56,13 @@ export const bestPlay = (s: RunState): RunAction => {
     const sorted = [...cards].sort((a, b) => b.rank - a.rank);
     for (const row of rows(s, cards.length)) {
       const placed = sorted.map((card, i) => ({ card, hex: row[i]! }));
-      const sc = scoreHand({ board: c.board, terrain: c.terrain, placed, mutations: s.mutations, lastHand: c.handsLeft === 1, evensNothing: c.boss === 'evensNothing' }).score;
+      const sc = scoreHand({ board: c.board, terrain: c.terrain, placed, mutations: s.mutations, lastHand: c.handsLeft === 1, evensNothing: c.boss === 'evensNothing', home: c.home }).score;
       if (!best || sc > best.score) best = { score: sc, cards, play: { t: 'Play', cards: placed.map((p) => ({ id: p.card.id, hex: p.hex })) } };
     }
   }
   if (!best) {
-    // no row fits: one card on any empty hex
-    const hex = Object.keys(c.board).find((k) => c.board[k] === null)!;
+    // no row fits: one card on a hex it can grow on
+    const hex = growable(c)[0]!;
     return { t: 'Play', cards: [{ id: c.hand[0]!, hex }] };
   }
   const need = c.target - c.score;
