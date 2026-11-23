@@ -108,7 +108,7 @@ ${section.lines.map((line) => `          <li>${esc(line)}</li>`).join('\n')}
     <meta property="og:title" content="${attr(privacy.title)} - Futasaku" />
     <meta property="og:description" content="${attr(privacy.intro)}" />
     <meta property="og:url" content="https://www.futasaku.com/${path}/" />
-    <meta property="og:image" content="https://www.futasaku.com/og.jpg?v=9" />
+    <meta property="og:image" content="https://www.futasaku.com/og.jpg?v=10" />
     <meta name="twitter:card" content="summary_large_image" />
     <style>
 ${STYLE}    </style>
