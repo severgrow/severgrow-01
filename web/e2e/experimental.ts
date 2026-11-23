@@ -9,6 +9,7 @@ import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { preview } from 'vite';
 import { bestPlay } from '../../src/spores/index.js';
+import { hexDistance, parseKey } from '../../src/engine/index.js';
 import type { RunState } from '../../src/spores/index.js';
 
 const shotsDir = process.argv.find((a) => a.startsWith('--shots='))?.slice(8);
@@ -151,8 +152,19 @@ for (const seed of [3, 8]) {
     }
     const a = bestPlay(s);
     if (a.t === 'Play') {
-      for (const x of a.cards) await page.locator(`#experimental [data-card="${x.id}"]`).click();
-      for (const x of a.cards) await tapHex(page, x.hex);
+      // grow order: each card's hex must touch home, my tiles or a hex placed before it
+      const reach = new Set([c.home, ...Object.keys(c.board).filter((k) => c.board[k] !== null)]);
+      const touch = (k: string) => [...reach].some((o) => hexDistance(parseKey(k), parseKey(o)) === 1);
+      const order: typeof a.cards = [];
+      const left = [...a.cards];
+      while (left.length) {
+        const i = left.findIndex((x) => touch(x.hex));
+        const next = left.splice(i < 0 ? 0 : i, 1)[0]!;
+        order.push(next);
+        reach.add(next.hex);
+      }
+      for (const x of order) await page.locator(`#experimental [data-card="${x.id}"]`).click();
+      for (const x of order) await tapHex(page, x.hex);
       if (plays === 2) await shot(page, 'spores-play');
       const before = c.score;
       await page.locator('#experimental [data-do="play"]').click();

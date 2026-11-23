@@ -1,12 +1,14 @@
 // EXPERIMENTAL: the Spores screen (docs/SPORES.md). The match's own board (board-host.ts: rich soil is
 // the game's gold frame) and card faces; the rules are src/spores/. The page picks the hidden run
 // seed; the run is saved after every move (this browser only), so a reload continues it.
-import { HAND_TABLE, SporesError, applyRun, newRun, scoreHand } from '../../../src/spores/index.js';
+import { HAND_TABLE, SporesError, applyRun, network, newRun, scoreHand } from '../../../src/spores/index.js';
 import type { Breakdown, HandType, Item, Mutation, Offer, RunAction, RunState, SCard, Terrain } from '../../../src/spores/index.js';
-import { allCoords, coordKey } from '../../../src/engine/index.js';
+import { allCoords, coordKey, isAdjacent, parseKey } from '../../../src/engine/index.js';
 import type { Card, Player } from '../../../src/engine/index.js';
 import { cardFace } from '../ui/effects.js';
 import { createBoardHost } from './board-host.js';
+import { drawLedCells, ledFitScale } from '../player/led-cells.js';
+import { seedIcon } from '../online/seed-icon.js';
 import { fillIcons } from '../ui/icons.js';
 import type { ModeContext } from './types.js';
 
@@ -55,6 +57,12 @@ const save = (s: RunState | null) => {
 
 const cardHtml = (c: SCard, extra = '', attrs = '') =>
   `<button type="button" class="card s${c.suit}${c.glowing ? ' xp-glow' : ''} ${extra}" ${attrs} aria-label="${c.rank}${c.bonus ? ` plus ${c.bonus}` : ''}${c.glowing ? ', glowing' : ''}${c.twin ? ', twin' : ''}${extra.includes('lifted') ? ', picked' : ''}">${cardFace(c as unknown as Card)}${c.twin ? '<span class="xp-badge">×2</span>' : ''}${c.bonus ? `<span class="xp-bonus num">+${c.bonus}</span>` : ''}</button>`;
+/** The match's hand fan (main.ts renderHand): each card turned by its place from the middle. */
+const fan = (i: number, n: number) => {
+  const spread = Math.min(3.5, 22 / Math.max(n, 1));
+  const off = i - (n - 1) / 2;
+  return `--rot:${(off * spread).toFixed(2)}deg;--dy:${(off * off * 0.7).toFixed(1)}px`;
+};
 const breakdownText = (b: Breakdown) => `${TYPE_NAMES[b.type]} · (${b.chips - b.bonus} + ${b.bonus}) × ${b.mult}${b.factor > 1 ? ` × ${b.factor}` : ''} = <strong class="num">${b.score}</strong>`;
 
 export const openSpores = async ({ root, deps, onBack }: ModeContext, fixedSeed?: number): Promise<() => void> => {
@@ -95,7 +103,7 @@ export const openSpores = async ({ root, deps, onBack }: ModeContext, fixedSeed?
     <header class="xp-head">
       ${back ? '<button class="icon-only xp-back" type="button" aria-label="Back"><span class="i" data-icon="back"></span></button>' : ''}
       <span class="xp-where">Season <span class="num">${st.season}</span>/8 · ${STAGES[st.stage]}</span>
-      <span class="xp-gold"><span class="num">${st.spores}</span> spores</span>
+      <span class="xp-seeds" aria-label="${st.spores} Seeds"><span class="num">${st.spores}</span></span>
     </header>`;
 
   const mutationRow = (st: RunState) =>
@@ -117,6 +125,26 @@ export const openSpores = async ({ root, deps, onBack }: ModeContext, fixedSeed?
     });
   };
 
+  const touches = (k: string, set: Set<string>) => [...set].some((o) => isAdjacent(parseKey(k), parseKey(o)));
+  /** My network (home and joined tiles) plus the picked cards' hexes that grow from it. */
+  const reachOf = (st: RunState): Set<string> => {
+    const c = st.challenge!;
+    const reach = network(c);
+    reach.add(c.home);
+    const left = new Set(placed.filter((h): h is string => !!h));
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const h of [...left]) if (touches(h, reach)) (reach.add(h), left.delete(h), (grew = true));
+    }
+    return reach;
+  };
+  /** Empty hexes a picked card could grow on now (the board's legal wells). */
+  const growTargets = (st: RunState): string[] => {
+    const c = st.challenge!;
+    const reach = reachOf(st);
+    return Object.keys(c.board).filter((k) => c.board[k] === null && !placed.includes(k) && touches(k, reach));
+  };
+
   function tapHex(k: string) {
     const st = s;
     if (!st || st.phase !== 'PLAY') return;
@@ -128,8 +156,12 @@ export const openSpores = async ({ root, deps, onBack }: ModeContext, fixedSeed?
       return render();
     }
     const at = placed.indexOf(k);
-    if (at >= 0) placed[at] = undefined;
-    else if (c.board[k] === null) {
+    if (at >= 0) {
+      placed[at] = undefined;
+      // a picked card that no longer grows from the network is lifted off with it
+      const reach = reachOf(st);
+      placed = placed.map((h) => (h && reach.has(h) ? h : undefined));
+    } else if (c.board[k] === null && growTargets(st).includes(k)) {
       const free = selected.findIndex((_, i) => placed[i] === undefined);
       if (free < 0) return;
       placed[free] = k;
@@ -154,7 +186,7 @@ export const openSpores = async ({ root, deps, onBack }: ModeContext, fixedSeed?
     const gold = Object.keys(c.terrain).filter((k) => c.terrain[k] === 'rich');
     const ground = `${st.season}.${st.stage}:${gold.join('|')}`;
     if (ground !== groundFor) {
-      host.setup(gold);
+      host.setup(gold, true);
       groundFor = ground;
     }
     const tiles: Record<string, { owner: Player; n: number }> = {};
@@ -162,14 +194,19 @@ export const openSpores = async ({ root, deps, onBack }: ModeContext, fixedSeed?
     const marks: Record<string, 'damp' | 'rot'> = {};
     for (const [k, t] of Object.entries(c.terrain)) if ((t === 'damp' || t === 'rot') && k in c.board) marks[k] = t;
     const empty = Object.keys(c.board).filter((k) => c.board[k] === null && !placed.includes(k));
-    const waiting = terrainPick ? !terrainPick.hex : selected.some((_, i) => placed[i] === undefined);
+    const growing = selected.some((_, i) => placed[i] === undefined);
+    const targets = terrainPick ? (terrainPick.hex ? [] : empty) : growing ? growTargets(st) : [];
+    // the hexes a tap acts on, in board order (read by the browser suite)
+    root.dataset.targets = targets.join(' ');
     host.paint({
       tiles,
       ghosts: selected.flatMap((id, i) => (placed[i] ? [{ key: placed[i]!, n: st.deck[id]!.rank + st.deck[id]!.bonus }] : [])),
-      targets: waiting ? empty : [],
+      targets,
+      targetKinds: Object.fromEntries(targets.map((k) => [k, 'grow' as const])),
+      scars: [...c.withered, ...c.destroyed],
       picked: terrainPick?.hex ? [terrainPick.hex] : [],
       marks,
-      voids: ALL_HEXES.filter((k) => !(k in c.board)),
+      voids: ALL_HEXES.filter((k) => !(k in c.board) && k !== c.home),
     });
   };
 
@@ -178,7 +215,6 @@ export const openSpores = async ({ root, deps, onBack }: ModeContext, fixedSeed?
     const preview = previewOf(st);
     const hand = [...c.hand].sort((a, b) => st.deck[a]!.rank - st.deck[b]!.rank || st.deck[a]!.suit - st.deck[b]!.suit);
     const ready = selected.length > 0 && placed.every(Boolean);
-    const pct = Math.min(100, (c.score / c.target) * 100);
     const items = st.items.map((it, i) => `<button type="button" class="btn ghost small" data-item="${i}">${ITEM_NAMES[it]}</button>`).join('');
     const terrainChoice = terrainPick?.hex
       ? `<div class="xp-buttons">${(['damp', 'rich', 'plain'] as const).map((t) => `<button type="button" class="btn ghost small" data-terrain="${t}">${TERRAIN_NAMES[t]}</button>`).join('')}<button type="button" class="btn ghost small" data-do="cancel">Cancel</button></div>`
@@ -191,16 +227,13 @@ export const openSpores = async ({ root, deps, onBack }: ModeContext, fixedSeed?
     return `
       <div class="xp-play xp-spores">
         ${header(st)}
-        <div class="xp-target" role="progressbar" aria-valuemin="0" aria-valuemax="${c.target}" aria-valuenow="${c.score}" aria-label="Score">
-          <div class="xp-bar"><div class="xp-fill" style="width:${pct.toFixed(1)}%"></div></div>
-          <span class="num xp-sc">${c.score}</span> / <span class="num">${c.target}</span>
-        </div>
+        <div class="xp-led" role="img" aria-label="Score ${c.score} of ${c.target}" data-led="${c.score}/${c.target}"><canvas></canvas><span class="xp-sc" hidden>${c.score}</span></div>
         <p class="xp-line ${c.boss && !message ? 'xp-boss' : 'xp-quiet'}">${top}</p>
         <div class="xp-board-slot"></div>
         <div class="xp-counts"><span>Hands <span class="num">${c.handsLeft}</span></span><span>Discards <span class="num">${c.discardsLeft}</span></span><span>Deck <span class="num">${c.draw.length}</span></span>${items}</div>
         ${terrainChoice}
         <p class="xp-line xp-preview">${hint}</p>
-        <div class="xp-hand" aria-label="Your hand">${hand.map((id) => cardHtml(st.deck[id]!, selected.includes(id) ? 'lifted' : '', `data-card="${id}"`)).join('')}</div>
+        <div class="hand xp-hand" style="--n:${hand.length}" aria-label="Your hand">${hand.map((id, i) => cardHtml(st.deck[id]!, selected.includes(id) ? 'lifted' : '', `data-card="${id}" style="${fan(i, hand.length)}"`)).join('')}</div>
         <div class="xp-buttons">
           <button type="button" class="btn primary" data-do="play"${ready ? '' : ' disabled'}>Play</button>
           <button type="button" class="btn ghost" data-do="discard"${selected.length > 0 && c.discardsLeft > 0 ? '' : ' disabled'}>Discard</button>
@@ -284,6 +317,14 @@ export const openSpores = async ({ root, deps, onBack }: ModeContext, fixedSeed?
       paintBoard(st);
     }
     fillIcons(root);
+    // the score on the game's LED, in the score's ivory ink
+    const led = root.querySelector<HTMLElement>('.xp-led');
+    if (led) {
+      const text = led.dataset.led!;
+      drawLedCells(led.querySelector('canvas')!, text, false, 'ivory', ledFitScale(text, 158));
+    }
+    // the game's Seeds icon beside every Seeds number
+    for (const n of root.querySelectorAll('.xp-seeds, .xp-price')) n.append(seedIcon(14));
     root.querySelector('.xp-back')?.addEventListener('click', onBack);
     root.querySelectorAll<HTMLElement>('[data-card]').forEach((b) => b.addEventListener('click', () => tapCard(Number(b.dataset.card))));
     root.querySelectorAll<HTMLElement>('[data-offer]').forEach((b) => b.addEventListener('click', () => act({ t: 'Buy', offer: Number(b.dataset.offer) })));

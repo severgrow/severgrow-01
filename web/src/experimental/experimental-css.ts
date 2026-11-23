@@ -29,13 +29,44 @@ export const EXPERIMENTAL_CSS = `
 html.futa04-information #experimental svg.xp-board :is(.hex.normal, .hex.rich) { stroke: none; }
 /* an empty hex's number: the charcoal stone, set quietly into the ground */
 #experimental svg.xp-board .xp-empty-stone { opacity: .62; }
-/* no homes in these modes: the match's tree and volcano stay out of them */
-#experimental svg.xp-board .l-homes { display: none; }
+/* homes: none in the poker duel; in Spores my tree only (the opponent's volcano never shows) */
+#experimental svg.xp-board:not(.xp-with-home) .l-homes { display: none; }
+#experimental svg.xp-board.xp-with-home .l-homes > :not([data-key="-2,2"]) { display: none; }
 /* the menu's one key height (style.css, --menu-key-h), as on the PLAY submenu */
 #experimental .menu-buttons .btn { min-height: var(--menu-key-h); height: var(--menu-key-h); }
-/* the hexes a tap acts on: the match's legal-hex colour, a soft tint and a clear edge */
-#experimental .xp-target { fill: var(--c-you); fill-opacity: .16; stroke: var(--c-you); stroke-width: 2.4; stroke-opacity: .95; pointer-events: none; }
-#experimental .xp-target.on-tile { fill: none; }
+/* THE MATCH'S LEGAL HEXES AND PREVIEWS, for this board too. smart-cockpit.ts scopes them to #board;
+   these mirror them exactly: a recessed well, the cream invite glow rolling out from home, the
+   flat preview hex with its number stone. Source: player/smart-cockpit.ts. */
+html.futa04-information #experimental svg.xp-board .l-over .receptive-well {
+  fill:rgba(225,216,190,.045); stroke:rgba(5,6,5,.66); stroke-width:2.5; pointer-events:none;
+}
+html.futa04-information #experimental svg.xp-board .l-over .receptive-well.kind-strengthen { fill:rgba(99,171,96,.11); }
+html.futa04-information #experimental svg.xp-board .l-over .target-invite {
+  fill:#ded6bd; stroke:none; opacity:0; pointer-events:none;
+  animation:target-invite 2400ms cubic-bezier(.45,0,.55,1) infinite both;
+}
+html.futa04-information #experimental svg.xp-board .l-over .target-invite.kind-strengthen { fill:#a6d49b; }
+@media (prefers-reduced-motion:reduce) { html.futa04-information #experimental svg.xp-board .l-over .target-invite { animation:none; opacity:0; } }
+html.futa04-information.reduce-motion #experimental svg.xp-board .l-over .target-invite { animation:none; opacity:0; }
+html.futa04-information #experimental svg.xp-board .l-over .target.kind-grow {
+  fill:#ded6bd; fill-opacity:calc(.10 + var(--near,0) * .22);
+  stroke:color-mix(in srgb,#d8c8a5 76%,var(--light-core,#f5d8a4) 24%);
+  stroke-width:1.45; stroke-opacity:calc(.42 + var(--near,0) * .4);
+  stroke-dasharray:none; animation:target-in .2s ease-out both;
+  transition:fill-opacity .14s ease,stroke-opacity .14s ease;
+}
+html.futa04-information #experimental svg.xp-board .l-over .target.kind-strengthen {
+  stroke-dasharray:none; stroke-width:1.45; fill-opacity:calc(.10 + var(--near,0) * .22);
+  stroke-opacity:calc(.42 + var(--near,0) * .4); animation:target-in .2s ease-out both;
+  transition:fill-opacity .14s ease,stroke-opacity .14s ease;
+  fill:#a6d49b; stroke:color-mix(in srgb,#a5d294 76%,var(--light-core,#f5d8a4) 24%);
+}
+html.futa04-information #experimental svg.xp-board .l-over .target.kind-grow:hover,
+html.futa04-information #experimental svg.xp-board .l-over .target.kind-strengthen:hover { fill-opacity:.24; stroke-opacity:.72; }
+html.futa04-information #experimental svg.xp-board .l-over :is(.selected,.ghost-tile) {
+  stroke-dasharray:none; stroke-width:1.2; fill-opacity:.19; stroke-opacity:.74; pointer-events:none;
+}
+html.futa04-information #experimental svg.xp-board .l-over :is(.selected,.ghost-tile):is(.kind-strengthen,.kind-grow) { fill:#a6d49b; stroke:#a5d294; }
 #experimental > .levels-inner { margin: 0 auto; }
 #experimental .xp-num { font-weight: 700; font-size: 17px; text-anchor: middle; dominant-baseline: middle; fill: var(--c-muted); opacity: .85; pointer-events: none; }
 #experimental .xp-mark { font-size: 13px; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
@@ -48,14 +79,23 @@ html.futa04-information #experimental svg.xp-board :is(.hex.normal, .hex.rich) {
 #experimental .xp-row { display: flex; justify-content: center; gap: 6px; min-height: var(--ch); }
 #experimental .xp-row .card { width: var(--cw); height: var(--ch); position: relative; cursor: default; }
 #experimental .xp-slot { opacity: .2; border-style: dashed; background: transparent; }
-#experimental .xp-hand { display: flex; justify-content: center; gap: 4px; padding-top: 14px; min-height: calc(var(--ch) + 14px); }
-#experimental .xp-hand .card { width: var(--cw); height: var(--ch); position: relative; cursor: pointer; font: inherit; padding: 0; transition: transform .15s; }
-#experimental .xp-hand .card.lifted { transform: translateY(-14px); box-shadow: 0 0 0 2px var(--instrument-selection, var(--c-accent)); }
+/* the hand: the match's own fan (style.css .hand .card: --rot/--dy per card, --n overlap) */
+#experimental .xp-hand { display: flex; justify-content: center; padding: 22px 0 4px; min-height: calc(var(--ch) + 30px); }
+#experimental .xp-hand .card { width: var(--cw); height: var(--ch); position: relative; cursor: pointer; font: inherit; padding: 0; --lift: 18px; }
+#experimental .xp-hand .card.lifted { z-index: 2; box-shadow: 0 0 0 2px var(--instrument-selection, var(--c-accent)); }
+/* the score: the game's LED display (the supplied hardware frame, the dot-matrix window) */
+#experimental .xp-led { position: relative; align-self: center; width: 184px; height: 80px; background: url('hardware/display-frame-supplied.webp') center / 100% 100% no-repeat; }
+#experimental .xp-led canvas { position: absolute; left: 50%; top: 39.5px; transform: translate(-50%, -50%); }
+/* the run's Seeds: the number with the game's Seeds icon */
+#experimental .xp-seeds { display: inline-flex; align-items: center; gap: 5px; color: var(--c-gold); white-space: nowrap; }
+#experimental .xp-price { display: inline-flex; align-items: center; gap: 4px; }
 #experimental .card.xp-glow { box-shadow: 0 0 0 2px var(--c-gold), 0 0 10px color-mix(in srgb, var(--c-gold) 55%, transparent); }
 #experimental .xp-badge { position: absolute; z-index: 2; right: 3px; bottom: 2px; font-size: .62rem; color: var(--c-text); background: rgba(20,21,21,.85); border-radius: 3px; padding: 0 3px; }
 #experimental .xp-bonus { position: absolute; z-index: 2; right: 3px; top: 3px; font-size: .62rem; color: var(--c-gold); background: rgba(20,21,21,.85); border-radius: 3px; padding: 0 3px; }
 #experimental .xp-line { margin: 0; text-align: center; min-height: 1.35em; font-size: .86rem; letter-spacing: .02em; color: var(--fu-cream); }
 #experimental .xp-line strong, #experimental .num { color: var(--fu-cream); }
+/* a number on a key takes the key's own ink (cream keys read dark) */
+#experimental .btn .num { color: inherit; }
 #experimental .xp-quiet { color: var(--fu-cream-55); font-size: var(--instrument-label-size, .6875rem); letter-spacing: var(--instrument-tracking, .08em); text-transform: uppercase; }
 #experimental .xp-boss { color: var(--c-danger); font-size: var(--instrument-label-size, .6875rem); letter-spacing: var(--instrument-tracking, .08em); text-transform: uppercase; }
 #experimental .xp-dock { display: grid; justify-items: center; gap: 8px; min-height: 92px; text-align: center; }

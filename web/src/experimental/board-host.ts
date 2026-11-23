@@ -25,8 +25,12 @@ export type HostFrame = {
   tiles: Record<string, { owner: Player; n: number }>;
   /** hexes whose number is printed on the empty ground */
   emptyNumbers?: Record<string, number>;
-  /** hexes the player can tap now (an outline in the player's colour) */
+  /** hexes the player can tap now: the match's own legal-hex wells and invite glow */
   targets?: readonly string[];
+  /** a target's kind (the match's inks): 'grow' cream on empty ground, 'strengthen' green on my tile */
+  targetKinds?: Record<string, 'grow' | 'strengthen'>;
+  /** tiles that just withered or were destroyed: the match's own cut-off scar */
+  scars?: readonly string[];
   /** numbers about to be placed (the game's own ghost tiles) */
   ghosts?: readonly { key: string; n: number }[];
   /** rings: picked by me, or staked and at risk */
@@ -42,8 +46,9 @@ const HEXES = Object.keys(newGame(1).board);
 
 export type BoardHost = {
   readonly svg: SVGSVGElement;
-  /** Paints the board's ground for a new layout (gold on `rich` hexes, the rest plain). */
-  setup: (gold: readonly string[]) => void;
+  /** Paints the board's ground for a new layout (gold on `rich` hexes, the rest plain). `home`
+   *  shows my home (the match's tree) on its hex; the opponent's home is never shown. */
+  setup: (gold: readonly string[], home?: boolean) => void;
   paint: (f: HostFrame) => void;
 };
 
@@ -59,7 +64,8 @@ export const createBoardHost = async (deps: HostDeps, onTap: (key: string) => vo
   const config = newGame(1).config;
   let marks: SVGGElement | null = null;
 
-  const setup = (gold: readonly string[]) => {
+  const setup = (gold: readonly string[], home = false) => {
+    svg.classList.toggle('xp-with-home', home);
     const terrain: Record<string, Terrain> = Object.fromEntries(HEXES.map((k) => [k, (gold.includes(k) ? 'rich' : 'normal') as Terrain]));
     const { style, id } = deps.theme();
     view.setup(config, terrain, style, deps.look(), id);
@@ -70,8 +76,13 @@ export const createBoardHost = async (deps: HostDeps, onTap: (key: string) => vo
   const paint = (f: HostFrame) => {
     const board: Record<string, Tile | null> = Object.fromEntries(HEXES.map((k) => [k, null]));
     for (const [k, t] of Object.entries(f.tiles)) board[k] = { owner: t.owner, strength: Math.max(1, Math.min(9, t.n)) };
+    const targets = f.targets ?? [];
     const overlay: Overlay = {
       ...NO_OVERLAY,
+      targets: targets.length ? new Set(targets) : null,
+      targetKinds: Object.fromEntries(targets.map((k) => [k, f.targetKinds?.[k] ?? (f.tiles[k] ? 'strengthen' : 'grow')])),
+      usable: targets.length > 0,
+      scars: (f.scars ?? []).map((key) => ({ key, owner: 0 as Player, age: 0 })),
       ghosts: (f.ghosts ?? []).map((g) => ({ key: g.key, strength: Math.max(1, Math.min(9, g.n)), replaces: false })),
     };
     view.render(board, overlay);
@@ -80,9 +91,6 @@ export const createBoardHost = async (deps: HostDeps, onTap: (key: string) => vo
     svg.append(marks);
     marks.replaceChildren();
     for (const k of f.voids ?? []) el('path', { d: hexPath(k, S + 1, 'flat'), class: 'xp-void' }, marks);
-    // the hexes a tap acts on: an outline in the player's colour, over the tile so its art and
-    // number stone stay visible (the match's own target layer assumes the match screen)
-    for (const k of f.targets ?? []) el('path', { d: hexPath(k, S - 3, 'flat'), class: f.tiles[k] ? 'xp-target on-tile' : 'xp-target' }, marks);
     // an empty hex's number is the game's own number stone (the charcoal set), set quietly into
     // the ground; the plain board has no stones, so it prints the number instead
     for (const [k, n] of Object.entries(f.emptyNumbers ?? {})) {
