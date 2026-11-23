@@ -346,6 +346,105 @@ export const postgresAdminStore = (pool: PgPool): AdminStore => {
       return overview;
     },
 
+    async chatReports(now) {
+      const since = now - 30 * DAY_MS;
+      const empty = { rows: [] as Record<string, unknown>[] };
+      const [planet, duel] = await Promise.all([
+        pool.query(
+          `select t.message_id, max(t.text) as text, max(t.reason) as reason, min(t.created_at) as at,
+                  array_agg(coalesce(rp.display_name, 'a player')) as reporters, t.sender_id,
+                  max(sp.display_name) as sender_name, max(t.handled_at) as handled_at,
+                  bool_or(t.handled_at is null) as open
+             from territory_chat_reports t
+             join players rp on rp.id = t.reporter_id
+             left join players sp on sp.id = t.sender_id
+            where t.created_at >= $1 and ${PLAYER_OF_NOT_TEST('t.reporter_id')}
+            group by t.message_id, t.sender_id
+            order by open desc, at desc limit 200`, [since]).catch(() => empty),
+        pool.query(
+          `select c.message_id, max(coalesce(mm.text, mm.phrase)) as text, min(c.created_at) as at,
+                  array_agg(coalesce(rp.display_name, 'a player')) as reporters, mm.sender_id,
+                  max(sp.display_name) as sender_name, max(c.handled_at) as handled_at,
+                  bool_or(c.handled_at is null) as open
+             from match_chat_reports c
+             join match_messages mm on mm.id = c.message_id
+             join players rp on rp.id = c.reporter_id
+             left join players sp on sp.id = mm.sender_id
+            where c.created_at >= $1 and ${PLAYER_OF_NOT_TEST('c.reporter_id')}
+            group by c.message_id, mm.sender_id
+            order by open desc, at desc limit 200`, [since]).catch(() => empty),
+      ]);
+      const shape = (kind: 'planet' | 'duel') => (r: Record<string, unknown>) => ({
+        kind,
+        messageId: str(r.message_id),
+        text: str(r.text ?? ''),
+        reason: kind === 'planet' ? str(r.reason ?? 'other') : 'reported',
+        at: num(r.at),
+        reporters: Array.isArray(r.reporters) ? (r.reporters as unknown[]).map((x) => str(x)) : [],
+        senderId: nstr(r.sender_id),
+        senderName: nstr(r.sender_name),
+        handledAt: r.open ? null : nnum(r.handled_at),
+      });
+      return [...planet.rows.map(shape('planet')), ...duel.rows.map(shape('duel'))]
+        .sort((a, b) => Number(a.handledAt !== null) - Number(b.handledAt !== null) || b.at - a.at);
+    },
+
+    async handleChatReport(input) {
+      const table = input.kind === 'planet' ? 'territory_chat_reports' : 'match_chat_reports';
+      const res = await pool.query(
+        `update ${table} set handled_at = $2, handled_by = $3 where message_id = $1 and handled_at is null`,
+        [input.messageId, input.now, input.actorId],
+      ).catch(() => ({ rowCount: 0 }));
+      return ((res as { rowCount?: number | null }).rowCount ?? 0) > 0;
+    },
+
+    async todayFacts(now) {
+      // Everything Today needs, in parallel, test accounts left out. A table a server does not have
+      // yet (migration 0032 or 0033 not applied) reads as empty, never as a failed page.
+      const since = now - 16 * DAY_MS;
+      const sinceDay = new Date(since).toISOString().slice(0, 10);
+      const empty = { rows: [] as Record<string, unknown>[] };
+      const safe = (q: Promise<{ rows: Record<string, unknown>[] }>) => q.catch(() => empty);
+      const [players, days, milestones, sources, finished, reports, crashes, open] = await Promise.all([
+        pool.query(`select p.id, p.created_at from players p where p.created_at >= $1 and ${NOT_TEST('p')}`, [since]),
+        safe(pool.query(
+          `select d.player_id, to_char(d.day, 'YYYY-MM-DD') as day from player_days d
+            where d.day >= $1::date and ${PLAYER_OF_NOT_TEST('d.player_id')}`, [sinceDay])),
+        safe(pool.query(
+          `select m.player_id, m.milestone from player_milestones m join players p on p.id = m.player_id
+            where p.created_at >= $1 and ${NOT_TEST('p')}`, [since])),
+        safe(pool.query(
+          `select s.player_id, s.source, s.referrer from player_sources s join players p on p.id = s.player_id
+            where p.created_at >= $1 and ${NOT_TEST('p')}`, [since])),
+        pool.query(
+          `select m.finished_at from matches m
+            where m.status = 'finished' and m.finished_at >= $1 and ${MATCH_VISIBLE('m')}`, [now - 3 * DAY_MS]),
+        safe(pool.query(
+          `select r.id, r.created_at, r.message, p.display_name from feedback_reports r
+             left join players p on p.id = r.player_id
+            where r.kind = 'report' and r.created_at >= $1 and ${PLAYER_OF_NOT_TEST('r.player_id')}
+            order by r.created_at desc limit 50`, [now - 2 * DAY_MS])),
+        safe(pool.query(
+          `select r.id, r.created_at, r.message, r.build from feedback_reports r
+            where r.kind = 'crash' and r.created_at >= $1 and ${PLAYER_OF_NOT_TEST('r.player_id')}
+            order by r.created_at desc limit 2000`, [now - 7 * DAY_MS])),
+        safe(pool.query(
+          `select (select count(*)::int from territory_chat_reports t where t.handled_at is null and ${PLAYER_OF_NOT_TEST('t.reporter_id')})
+                + (select count(*)::int from match_chat_reports c where c.handled_at is null and ${PLAYER_OF_NOT_TEST('c.reporter_id')}) as n`)),
+      ]);
+      return {
+        players: players.rows.map((r) => ({ id: str(r.id), createdAt: num(r.created_at) })),
+        days: days.rows.map((r) => ({ playerId: str(r.player_id), day: str(r.day) })),
+        milestones: milestones.rows.map((r) => ({ playerId: str(r.player_id), name: str(r.milestone) })),
+        sources: sources.rows.map((r) => ({ playerId: str(r.player_id), source: nstr(r.source), referrer: nstr(r.referrer) })),
+        finishedMatches: finished.rows.map((r) => ({ finishedAt: num(r.finished_at) })),
+        reports: reports.rows.map((r) => ({ id: str(r.id), at: num(r.created_at), message: str(r.message ?? ''), playerName: nstr(r.display_name) })),
+        crashes: crashes.rows.map((r) => ({ id: str(r.id), at: num(r.created_at), message: str(r.message ?? ''), build: nstr(r.build) })),
+        openReports: num(open.rows[0]?.n),
+        dbMs: null,
+      };
+    },
+
     async analytics(now) {
       const players = await pool.query(
         `select p.id, p.created_at from players p where ${NOT_TEST('p')}`,

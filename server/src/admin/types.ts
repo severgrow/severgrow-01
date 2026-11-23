@@ -6,6 +6,7 @@
 // and `memory.ts` (dev servers and tests). Nothing here can read `matches.state`, `player_tokens`,
 // invite codes or hidden hands — the field lists below are the whole contract, and the router
 // returns exactly these.
+import type { TodayFacts } from './today.js';
 import type { FeedbackKind } from '../feedback/feedback.js';
 import type { AdminAnalytics } from './analytics.js';
 import type { AdminPlayers, PlayerClassification } from './players.js';
@@ -301,6 +302,19 @@ export type AdminModeration = {
   previousSilencedUntil: number | null;
 };
 
+export type AdminChatReport = {
+  kind: 'planet' | 'duel';
+  messageId: string;
+  text: string;
+  reason: string;
+  /** When it was first reported. */
+  at: number;
+  reporters: string[];
+  senderId: string | null;
+  senderName: string | null;
+  handledAt: number | null;
+};
+
 export interface AdminStore {
   readSeen(adminId: string): Promise<number | null>;
   writeSeen(adminId: string, at: number): Promise<void>;
@@ -312,6 +326,16 @@ export interface AdminStore {
    * Test accounts are excluded. Incomplete D1/D7 windows are null, never partial.
    */
   analytics(now: number): Promise<AdminAnalytics>;
+  /** The raw facts behind the Today page (admin/today.ts shapes them); test accounts left out. */
+  todayFacts(now: number): Promise<TodayFacts>;
+  /**
+   * Player reports about chat messages (Planet chat and duel chat), one row per reported message,
+   * unhandled first, the last 30 days. Empty on a server without the tables. (Launch readiness: until
+   * 2026-11-23 these reports reached no admin screen.)
+   */
+  chatReports(now: number): Promise<AdminChatReport[]>;
+  /** Mark every report of one message handled. False when there was nothing open to mark. */
+  handleChatReport(input: { kind: 'planet' | 'duel'; messageId: string; actorId: string; now: number }): Promise<boolean>;
   reports(filter: AdminReportFilter): Promise<AdminPage<AdminReportRow>>;
   triage(input: { reportId: string; status: AdminTriageStatus; note: string; actorId: string; now: number }): Promise<{ changed: boolean; previous: AdminTriageStatus | null } | null>;
   audit(entry: AdminAuditEntry): Promise<void>;

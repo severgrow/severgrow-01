@@ -11,6 +11,7 @@
 //   * the only writes are report triage, the admin's own "last looked" cursor, adding Seeds to a
 //     player (owner, 2026-10-24: amount 1-1000, a reason, idempotent by request id), the owner's two
 //     test edits (Seeds and tiles, docs/ADMIN.md §3a), and the audit row that records each of them.
+import { shapeToday } from './today.js';
 import { ApiError } from '../errors.js';
 import { newId } from '../ids.js';
 import type { ServerConfig } from '../config.js';
@@ -255,6 +256,53 @@ export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
         status: 200,
         body: { ok: true, checks: statusChecks(facts, now), server: { botVersion: CURRENT_BOT_VERSION, rulesVersion: deps.rulesVersion }, serverNow: now },
       };
+    }
+
+    // TODAY (launch readiness, 2026-11-23): the owner's home page in ONE request (admin/today.ts).
+    if (req.method === 'GET' && path === '/v1/admin/today') {
+      let dbMs: number | null = 0;
+      if (deps.pingDb) {
+        const started = Date.now();
+        try {
+          await deps.pingDb();
+          dbMs = Date.now() - started;
+        } catch {
+          dbMs = null;
+        }
+      }
+      const facts = await deps.store.todayFacts(now);
+      return { status: 200, body: { ok: true, serverNow: now, ...shapeToday({ ...facts, dbMs }, now) } };
+    }
+
+    // PROBLEMS (launch readiness, 2026-11-23): player reports about chat messages, and every error type
+    // of the last 7 days grouped with its count. Problem reports and server health come from
+    // /v1/admin/reports and /v1/admin/status, which the page asks for in the same breath.
+    if (req.method === 'GET' && path === '/v1/admin/problems') {
+      const [chatReports, facts] = await Promise.all([deps.store.chatReports(now), deps.store.todayFacts(now)]);
+      const groups = new Map<string, { id: string; line: string; count: number; firstAt: number; lastAt: number; builds: Set<string> }>();
+      for (const c of facts.crashes) {
+        const line = (c.message.split('\n')[0] ?? '').trim().slice(0, 140) || '(no message)';
+        const g = groups.get(line) ?? { id: c.id, line, count: 0, firstAt: c.at, lastAt: c.at, builds: new Set<string>() };
+        g.count += 1;
+        if (c.at < g.firstAt) g.firstAt = c.at;
+        if (c.at >= g.lastAt) { g.lastAt = c.at; g.id = c.id; }
+        if (c.build) g.builds.add(c.build);
+        groups.set(line, g);
+      }
+      const errors = [...groups.values()]
+        .sort((a, b) => b.lastAt - a.lastAt)
+        .map((g) => ({ id: g.id, line: g.line, count: g.count, firstAt: g.firstAt, lastAt: g.lastAt, builds: [...g.builds].slice(0, 4) }));
+      return { status: 200, body: { ok: true, serverNow: now, chatReports, errors } };
+    }
+
+    if (req.method === 'POST' && path === '/v1/admin/chat-reports/handle') {
+      const body = asRecord(await req.json().catch(() => ({})));
+      const kind = body.kind === 'planet' || body.kind === 'duel' ? body.kind : null;
+      const messageId = typeof body.messageId === 'string' && /^[0-9a-f-]{36}$/i.test(body.messageId) ? body.messageId : null;
+      if (!kind || !messageId) throw new ApiError('INVALID_REQUEST', 'A report kind and message id are required.');
+      const changed = await deps.store.handleChatReport({ kind, messageId, actorId: player.id, now });
+      if (changed) await audit({ actorId: player.id, action: 'chat_report.handled', targetType: `${kind}_message`, targetId: messageId, detail: {}, now });
+      return { status: 200, body: { ok: true, changed } };
     }
 
     if (req.method === 'GET' && path === '/v1/admin/analytics') {

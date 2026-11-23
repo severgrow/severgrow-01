@@ -277,6 +277,52 @@ export const memoryAdminStore = (sources: MemoryAdminSources): AdminStore => {
       return overview;
     },
 
+    // The dev server's chats are memory-only and keep no report rows the admin can read.
+    async chatReports() { return []; },
+    async handleChatReport() { return false; },
+
+    async todayFacts(now) {
+      const since = now - 16 * DAY_MS;
+      const humans = visiblePlayers();
+      const humanIds = new Set(humans.map((p) => p.id));
+      const recent = humans.filter((p) => p.createdAt >= since);
+      const recentIds = new Set(recent.map((p) => p.id));
+      const sinceDay = utcDay(since);
+      const store = sources.storage;
+      const days: { playerId: string; day: string }[] = [];
+      for (const [playerId, set] of store.activityDays) {
+        if (!humanIds.has(playerId)) continue;
+        for (const day of set) if (day >= sinceDay) days.push({ playerId, day });
+      }
+      const milestones: { playerId: string; name: string }[] = [];
+      for (const [playerId, marks] of store.activityMilestones) {
+        if (!recentIds.has(playerId)) continue;
+        for (const name of marks.keys()) milestones.push({ playerId, name });
+      }
+      const sourceRows = [...store.activitySources].filter(([id]) => recentIds.has(id)).map(([playerId, s]) => ({ playerId, source: s.source, referrer: s.referrer }));
+      const finishedMatches = (await visibleMatches())
+        .filter((m) => m.status === 'finished' && m.finishedAt !== null && m.finishedAt >= now - 3 * DAY_MS)
+        .map((m) => ({ finishedAt: m.finishedAt! }));
+      const marked = testPlayerIds();
+      const rows = feedbackRows().filter((r) => !r.playerId || !marked.has(r.playerId));
+      const nameOf = (id: string | null) => (id ? players().find((p) => p.id === id)?.displayName ?? null : null);
+      return {
+        players: recent.map((p) => ({ id: p.id, createdAt: p.createdAt })),
+        days,
+        milestones,
+        sources: sourceRows,
+        finishedMatches,
+        reports: rows.filter((r) => r.kind === 'report' && r.createdAt >= now - 2 * DAY_MS)
+          .map((r) => ({ id: r.id, at: r.createdAt, message: r.message, playerName: nameOf(r.playerId) })),
+        crashes: rows.filter((r) => r.kind === 'crash' && r.createdAt >= now - 7 * DAY_MS)
+          .map((r) => ({ id: r.id, at: r.createdAt, message: r.message, build: r.build })),
+        // The in-memory chat keeps no report rows the admin can read (the dev server's chat is memory
+        // only); Postgres counts territory_chat_reports + match_chat_reports.
+        openReports: 0,
+        dbMs: null,
+      };
+    },
+
     async analytics(now) {
       const humans = visiblePlayers();
       const visible = await visibleMatches();
