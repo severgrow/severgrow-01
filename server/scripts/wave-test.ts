@@ -9,18 +9,21 @@
  * Prints per-request latency (median / p95 / max), every non-2xx answer by status and code, and the
  * ids of every guest it created, to a JSON file, so they can be deleted afterwards.
  *
- *   npx tsx server/scripts/wave-test.ts                      # 300 visitors over 15 minutes
- *   WAVE_N=60 WAVE_MINUTES=2 WAVE_BURST=10 npx tsx server/scripts/wave-test.ts
+ *   FUTASAKU_REAL_PROJECT=1 npx tsx server/scripts/wave-test.ts   # 300 visitors over 15 minutes
+ *   FUTASAKU_REAL_PROJECT=1 WAVE_N=60 WAVE_MINUTES=2 WAVE_BURST=10 npx tsx server/scripts/wave-test.ts
  *
  * WAVE_BURST: visitors arriving at the same instant each step (default 1 = an even trickle).
  */
 import { writeFileSync } from 'node:fs';
+import { requireLocalOrRealProjectOptIn } from './real-project-guard.js';
 
 const BASE = process.env.WAVE_API ?? 'https://wbfrbeedlvjercrukngn.supabase.co/functions/v1/duel';
 const N = Number(process.env.WAVE_N ?? 300);
 const MINUTES = Number(process.env.WAVE_MINUTES ?? 15);
 const BURST = Math.max(1, Number(process.env.WAVE_BURST ?? 1));
 const OUT = process.env.WAVE_OUT ?? 'wave-result.json';
+// Real traffic against the real project: only on purpose (FUTASAKU_REAL_PROJECT=1).
+requireLocalOrRealProjectOptIn('server/scripts/wave-test.ts', BASE);
 const Q = '?forceFunctionRegion=eu-west-1';
 const HEADERS = { 'content-type': 'application/json', origin: 'https://www.futasaku.com', 'x-futasaku-client-version': '0.5.0' };
 

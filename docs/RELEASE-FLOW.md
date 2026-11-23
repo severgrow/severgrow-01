@@ -255,7 +255,8 @@ deploy stay as hand-run tools (territory-fog, territory-keys, territory-prep, te
   browser (Chromium as a Pixel 7, WebKit as an iPhone 13): no blank screen, the first tap answers within
   2 s, LEVEL 1 is offered within 10 s, no sign-in wall or popup, the lesson says what to do, rotating and
   backgrounding keep the lesson, a reload offers it again, and no console errors.
-  `FIRST_URL=https://futasaku.com/ node --import tsx web/e2e/first-two-minutes.ts` for live.
+  `FUTASAKU_REAL_PROJECT=1 FIRST_URL=https://futasaku.com/ node --import tsx web/e2e/first-two-minutes.ts`
+  for live (both scripts refuse to touch the real project without `FUTASAKU_REAL_PROJECT=1`).
 - **`server/scripts/wave-test.ts`**: N fresh visitors at a steady rate from one network against the
   REAL server (guest, presence, challenges, map, chat), with latency and every failure by status.
   Every guest it creates is test traffic and its ids are written to the result file for deleting.

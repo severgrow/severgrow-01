@@ -12,15 +12,18 @@
  *   7. rotating the phone mid-lesson, and putting the app in the background and back, keep the
  *      lesson where it was; a reload offers to resume it.
  *
- *   node --import tsx web/e2e/first-two-minutes.ts                       # https://futasaku.com/test/
- *   FIRST_URL=https://futasaku.com/ node --import tsx web/e2e/first-two-minutes.ts
+ *   FUTASAKU_REAL_PROJECT=1 node --import tsx web/e2e/first-two-minutes.ts   # https://futasaku.com/test/
+ *   FUTASAKU_REAL_PROJECT=1 FIRST_URL=https://futasaku.com/ node --import tsx web/e2e/first-two-minutes.ts
  *   FIRST_ENGINES=webkit node --import tsx web/e2e/first-two-minutes.ts
  *
  * Silent mode (the iPhone's switch) cannot be set from a browser test: checked by hand only.
  */
 import { chromium, webkit, devices, type Page } from 'playwright-core';
+import { requireLocalOrRealProjectOptIn } from '../../server/scripts/real-project-guard.js';
 
 const URL0 = process.env.FIRST_URL ?? 'https://futasaku.com/test/';
+// The real site creates a real (test-marked) guest: only on purpose (FUTASAKU_REAL_PROJECT=1).
+requireLocalOrRealProjectOptIn('web/e2e/first-two-minutes.ts', URL0);
 const ENGINES = (process.env.FIRST_ENGINES ?? 'chromium,webkit').split(',');
 const SHOTS = process.env.SHOTS ? `${process.env.SHOTS.replace(/\/$/, '')}/` : null;
 

@@ -157,6 +157,8 @@ const CLASSIFIED: Record<string, Protection> = {
   // Opt-in guard: refuse (exit 3) unless FUTASAKU_REAL_PROJECT=1.
   'server/scripts/load-test.ts': 'guard',
   'server/scripts/online-soak.ts': 'guard',
+  // Launch readiness (2026-11-23): the wave test against the real server.
+  'server/scripts/wave-test.ts': 'guard',
   'web/e2e/offline-vs-online-audit.ts': 'guard',
   'web/e2e/online-device-matrix.ts': 'guard',
   'web/e2e/online-live-ping-latency.ts': 'guard',
