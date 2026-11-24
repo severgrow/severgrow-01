@@ -182,7 +182,9 @@ describe('the normaliser is the one place the invariant lives', () => {
     // for it); it paints the side through ui/tileSkins.ts instead.
     expect(['forest', 'ash', 'water', 'toxic']).toContain([...art.faSides()][0]);
     expect(tile.tileSkinFor(0), 'the recipe is the board paint').toBe('carrara');
-    expect(tile.tileSkinFor(1)).toBeNull();
+    // OWNER RULE CHANGE (2026-11-24): the opponent always wears your set's rival (was: its own
+    // stored skin, Ash by default). Carrara's rival is Nero.
+    expect(tile.tileSkinFor(1), 'the opponent wears the rival recipe').toBe('nero');
   });
 });
 

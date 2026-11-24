@@ -579,6 +579,12 @@ def main(preview: Path | None):
         crops = [crop(rgba, b) for b in boxes]
         fits = [fit_iou(c[..., 3] / 255.0) for c in crops[:9]]
         R = float(np.median([f[2] for f in fits]))
+        # Kingdom/Dungeon are drawn with a ~12 px dark outline and bevel on a ~170 px hex (owner,
+        # 2026-11-24: "the tiles dont fully fill up the hex ... stretch out to full hex size"). The
+        # hex is fitted INSIDE that rim, so the painted ground meets the neighbouring tile.
+        inset = 0.925 if sheet in ("kingdom", "dungeon") else 1.0
+        R *= inset
+        fits = [(fx, fy, fr * inset) for fx, fy, fr in fits]
         for i, (c, f) in enumerate(zip(crops[:9], fits)):
             # Each tile is fitted to its own painted size (one is drawn ~2% larger than its siblings);
             # the sheet's median R is only for the homes, whose sides are hidden.

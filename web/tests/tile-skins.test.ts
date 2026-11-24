@@ -179,13 +179,15 @@ describe('the default look is untouched', () => {
     expect(skinChoice().theirsGame).toBe('ash');
   });
 
-  it('a chosen family paints only the side that chose it', () => {
+  // OWNER RULE CHANGE (2026-11-24: "offline opponent always have the opposite skin from the set"):
+  // the opponent wears your choice's rival, never its own stored skin (was: each side its own).
+  it('the opponent always wears the rival of your chosen family', () => {
     chooseSkin({ mineGame: 'voxel' });
     expect(tileSkinFor(0)).toBe('voxel');
-    expect(tileSkinFor(1), 'the other side keeps Forest/Ash').toBeNull();
+    expect(tileSkinFor(1), "Voxel's rival is Brushed").toBe('brushed');
     chooseSkin({ theirsGame: 'nero' });
     expect(tileSkinFor(0)).toBe('voxel');
-    expect(tileSkinFor(1)).toBe('nero');
+    expect(tileSkinFor(1), 'a stored opponent choice no longer overrides the rival').toBe('brushed');
   });
 
   it('survives storage that names a skin this build does not know', () => {

@@ -34,7 +34,7 @@ import {
   isSkinId,
 } from './skin-catalogue.js';
 import type { GameSkin, PlanetSkin } from './skin-catalogue.js';
-import { resolveSeatSkins } from './skin-contrast.js';
+import { contrastPartner, resolveSeatSkins } from './skin-contrast.js';
 import { setTileSkins } from './tileSkins.js';
 
 /**
@@ -194,9 +194,11 @@ let revision = 0;
  * never rewritten — the collision is paint-only.
  */
 const apply = () => {
+  // THE OPPONENT WEARS YOUR SET'S RIVAL (owner, 2026-11-24: "if i pick dungeon, offline opponent
+  // will automatically use the kingdom ... offline opponent always have the opposite skin from the
+  // set"). Forest<->Ash, Water<->Toxic, Kingdom<->Dungeon, and each recipe with its partner.
   const mine = gameSkinFor(current, 'mine');
-  const theirs = gameSkinFor(current, 'theirs');
-  const paint = resolveSeatSkins(mine, theirs);
+  const paint = resolveSeatSkins(mine, contrastPartner(mine));
   setFaSides(atlasSkinFor(paint.mine, 'forest'), atlasSkinFor(paint.theirs, 'ash'));
   setTileSkins(paint.mine, paint.theirs);
   setFaBackground(current.background);

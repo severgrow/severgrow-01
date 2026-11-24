@@ -48,7 +48,8 @@ const fullBoard = (): State => {
   return { ...base, phase: 'ACT', actor: 0, turnPlayer: 0, board };
 };
 
-const CHOICE = { mine: 'kingdom', theirs: 'dungeon', mineGame: 'kingdom', theirsGame: 'dungeon', background: 'slate' };
+// The stored opponent choice is Water: the opponent must still wear Dungeon, Kingdom's rival (owner, 2026-11-24).
+const CHOICE = { mine: 'kingdom', theirs: 'water', mineGame: 'kingdom', theirsGame: 'water', background: 'slate' };
 
 const open = async (path: string, width = 390, height = 844): Promise<Page> => {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
