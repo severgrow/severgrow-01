@@ -24,7 +24,11 @@ DATA = ROOT / "web" / "src" / "ui" / "forestAshData.ts"
 S = 30.0
 CELL = 160
 SIZE = 512  # power of two: WebGL 1 mipmaps it, so a zoomed-out planet never shimmers
-SETS = ("forest", "ash", "water", "toxic")
+SETS = ("forest", "ash", "water", "toxic", "kingdom", "dungeon")
+# The live site's atlas keeps the first four sets in a 2 x 2 grid (1024 px), unchanged. The /test atlas
+# (owner, 2026-11-24: Kingdom and Dungeon) holds all six in a 4 x 2 grid (2048 x 1024, power of two);
+# sphere/renderer.ts reads the grid from the texture's own size.
+LIVE_SETS = 4
 
 
 def placements() -> dict[str, tuple[float, float, float, float]]:
@@ -48,6 +52,7 @@ def main() -> None:
     k = (CELL / 2) / S  # px per board unit
     mask = hex_mask(CELL)
     combined = Image.new("RGBA", (SIZE * 2, SIZE * 2))
+    wide = Image.new("RGBA", (SIZE * 4, SIZE * 2))
     for skin_index, name in enumerate(SETS):
         atlas = Image.new("RGBA", (SIZE, SIZE))
         for i in range(9):
@@ -60,10 +65,14 @@ def main() -> None:
             a[..., 3] *= mask
             atlas.alpha_composite(Image.fromarray(a.round().astype(np.uint8), "RGBA"), ((i % 3) * CELL, (i // 3) * CELL))
         atlas.save(ART / f"planet-{name}.webp", "WEBP", quality=84, method=6)
-        combined.alpha_composite(atlas, ((skin_index % 2) * SIZE, (skin_index // 2) * SIZE))
+        if skin_index < LIVE_SETS:
+            combined.alpha_composite(atlas, ((skin_index % 2) * SIZE, (skin_index // 2) * SIZE))
+        wide.alpha_composite(atlas, ((skin_index % 4) * SIZE, (skin_index // 4) * SIZE))
         print(f"  planet-{name}.webp")
     combined.save(ART / "planet-all.webp", "WEBP", quality=84, method=6)
     print("  planet-all.webp")
+    wide.save(ART / "planet-all-6.webp", "WEBP", quality=84, method=6)
+    print("  planet-all-6.webp")
 
 
 if __name__ == "__main__":

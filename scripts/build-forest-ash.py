@@ -362,13 +362,18 @@ SHEETS = {
     # art's own colours, so the lenient (foliage) key keeps them.
     "water": ("water.webp", 2, 5, 4, True),
     "toxic": ("toxic.webp", 2, 5, 3, True),
+    # Kingdom and Dungeon (owner, 2026-11-24): pixel-art sets, same 2 x 5 layout, the castle last.
+    # Both carry grass of their own (green, and Dungeon's yellow tufts), so the lenient key.
+    "kingdom": ("kingdom.webp", 2, 5, 4, True),
+    "dungeon": ("dungeon.webp", 2, 5, 4, True),
 }
 
 
 def load(name):
     file, rows, cols, band, foliage = SHEETS[name]
     rgb = np.asarray(Image.open(SRC / file).convert("RGB"))
-    rgba = key_sheet(rgb, band, foliage=foliage)
+    # Kingdom/Dungeon (2026-11-24 sheets): the screen is a softer green (G-max(R,B) ~ 143).
+    rgba = key_sheet(rgb, band, core=110.0 if name in ('kingdom', 'dungeon') else 150.0, foliage=foliage)
     boxes = split(rgba[..., 3] / 255.0, rows, cols)
     return rgba, boxes
 
@@ -566,7 +571,8 @@ def main(preview: Path | None):
     previews: list[tuple[str, np.ndarray]] = []
 
     # Forest + Ash: 9 ground variations and the home (last in the second row) each.
-    for sheet, home in (("forest", "tree"), ("ash", "volcano"), ("water", "whirlpool"), ("toxic", "reactor")):
+    for sheet, home in (("forest", "tree"), ("ash", "volcano"), ("water", "whirlpool"), ("toxic", "reactor"),
+                        ("kingdom", "keep"), ("dungeon", "fort")):
         rgba, boxes = load(sheet)
         if sheet == "forest":
             rgba = calm(rgba, sat=0.78, light=0.94)

@@ -61,7 +61,7 @@ describe('the skins picker is built when its pane opens, not at start-up', () =>
     switchModule.refreshSkinPickerVisibility(); // what the panel's observer does when the pane changes
     const section = box.querySelector('#world-skin-switch');
     expect(section, 'built the first time SKINS opens').not.toBeNull();
-    expect(section!.querySelector('[data-group="planet"]')!.querySelectorAll('.world-skin-tile')).toHaveLength(11);
+    expect(section!.querySelector('[data-group="planet"]')!.querySelectorAll('.world-skin-tile')).toHaveLength(13); // Owner, 2026-11-24: Kingdom and Dungeon join the picture sets, so twelve skins now (was ten).
     panel.setAttribute('data-pane', 'ranking');
     switchModule.refreshSkinPickerVisibility();
     expect(box.querySelector('#world-skin-switch'), 'once built, it stays').not.toBeNull();
@@ -101,13 +101,13 @@ describe('the skins picker belongs to signed-in accounts', () => {
     expect(section!.getAttribute('aria-label')).toBe('Skins');
     const planet = section!.querySelector('[data-group="planet"]')!;
     const tiles = planet.querySelectorAll('.world-skin-tile');
-    expect(tiles, 'Colour + ten real skins').toHaveLength(11);
+    expect(tiles, 'Colour + twelve real skins').toHaveLength(13); // Owner, 2026-11-24: Kingdom and Dungeon join the picture sets, so twelve skins now (was ten).
     expect(tiles[0]!.dataset.value, 'COLOUR comes first, as the plain option').toBe('colour');
     expect(tiles.slice(1).map((t) => t.dataset.value)).toEqual([
-      'forest', 'ash', 'water', 'toxic', 'console', 'voxel', 'brushed', 'carrara', 'nero', 'hypnosis',
+      'forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon', 'console', 'voxel', 'brushed', 'carrara', 'nero', 'hypnosis',
     ]);
     const game = section!.querySelector('[data-group="game"]')!;
-    expect(game.querySelectorAll('.world-skin-tile'), 'ten real skins, never Colour').toHaveLength(10);
+    expect(game.querySelectorAll('.world-skin-tile'), 'twelve real skins, never Colour').toHaveLength(12);
     expect(game.querySelectorAll('.world-skin-tile').some((t) => t.dataset.value === 'colour'), 'Colour is planet-only').toBe(false);
     expect(section!.querySelector('[data-group="board"]')!.querySelectorAll('.world-skin-tile'), 'the backdrop keeps its own row').toHaveLength(6);
   });

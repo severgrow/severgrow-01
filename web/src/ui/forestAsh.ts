@@ -15,6 +15,7 @@ import { allNeighbors, coordKey, parseKey } from '../../../src/engine/index.js';
 import { BACKGROUND_NAMES, FOREST_ASH_GEOMETRY, GOLD_ATLAS_SIZE, GOLD_FRAME_HEX_BOXES, GOLD_LOOK_COUNT, GOLD_LOOKS_PER_DESIGN, GOLD_LOOK_ROTATIONS } from './forestAshData.js';
 import type { ForestAshName, ForestAshSprite, SpillDir } from './forestAshData.js';
 import { S, SQ3, hash } from './geom.js';
+import { onTestRoute } from '../test-route.js';
 import forest1 from '../assets/forest-ash/forest-01.webp?url';
 import forest2 from '../assets/forest-ash/forest-02.webp?url';
 import forest3 from '../assets/forest-ash/forest-03.webp?url';
@@ -60,6 +61,27 @@ import toxic6 from '../assets/forest-ash/toxic-06.webp?url';
 import toxic7 from '../assets/forest-ash/toxic-07.webp?url';
 import toxic8 from '../assets/forest-ash/toxic-08.webp?url';
 import toxic9 from '../assets/forest-ash/toxic-09.webp?url';
+import kingdom1 from '../assets/forest-ash/kingdom-01.webp?url';
+import kingdom2 from '../assets/forest-ash/kingdom-02.webp?url';
+import kingdom3 from '../assets/forest-ash/kingdom-03.webp?url';
+import kingdom4 from '../assets/forest-ash/kingdom-04.webp?url';
+import kingdom5 from '../assets/forest-ash/kingdom-05.webp?url';
+import kingdom6 from '../assets/forest-ash/kingdom-06.webp?url';
+import kingdom7 from '../assets/forest-ash/kingdom-07.webp?url';
+import kingdom8 from '../assets/forest-ash/kingdom-08.webp?url';
+import kingdom9 from '../assets/forest-ash/kingdom-09.webp?url';
+import dungeon1 from '../assets/forest-ash/dungeon-01.webp?url';
+import dungeon2 from '../assets/forest-ash/dungeon-02.webp?url';
+import dungeon3 from '../assets/forest-ash/dungeon-03.webp?url';
+import dungeon4 from '../assets/forest-ash/dungeon-04.webp?url';
+import dungeon5 from '../assets/forest-ash/dungeon-05.webp?url';
+import dungeon6 from '../assets/forest-ash/dungeon-06.webp?url';
+import dungeon7 from '../assets/forest-ash/dungeon-07.webp?url';
+import dungeon8 from '../assets/forest-ash/dungeon-08.webp?url';
+import dungeon9 from '../assets/forest-ash/dungeon-09.webp?url';
+import keep from '../assets/forest-ash/home-keep.webp?url';
+import fort from '../assets/forest-ash/home-fort.webp?url';
+import planetAll6 from '../assets/forest-ash/planet-all-6.webp?url';
 import whirlpool from '../assets/forest-ash/home-whirlpool.webp?url';
 import reactor from '../assets/forest-ash/home-reactor.webp?url';
 import bg_cocoa from '../assets/forest-ash/bg-cocoa.webp?url';
@@ -99,7 +121,9 @@ export const FA_GOLD_BOXES = GOLD_FRAME_HEX_BOXES;
  * grounds and a home. The board shows one set per side: Forest (you) against Ash by default; on
  * /test/ the planet's colour menu can swap either side (ui/skinChoice.ts).
  */
-export const TERRITORY_IDS = ['forest', 'ash', 'water', 'toxic'] as const;
+// Kingdom and Dungeon (owner, 2026-11-24): two pixel-art sets, the castle as each home. /test only,
+// like every skin (ui/skinChoice.ts); live keeps its four-set planet atlas (faPlanetAllUrl).
+export const TERRITORY_IDS = ['forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon'] as const;
 export type TerritoryId = (typeof TERRITORY_IDS)[number];
 const set = (id: string, urls: string[], home: string, homeUrl: string) => ({
   tiles: urls.map((url, i) => sprite(`${id}-0${i + 1}` as ForestAshName, url)),
@@ -110,17 +134,23 @@ export const TERRITORIES: Record<TerritoryId, { tiles: readonly FaSprite[]; home
   ash: { tiles: FA_ASH, home: FA_HOMES[1] },
   water: set('water', [water1, water2, water3, water4, water5, water6, water7, water8, water9], 'home-whirlpool', whirlpool),
   toxic: set('toxic', [toxic1, toxic2, toxic3, toxic4, toxic5, toxic6, toxic7, toxic8, toxic9], 'home-reactor', reactor),
+  kingdom: set('kingdom', [kingdom1, kingdom2, kingdom3, kingdom4, kingdom5, kingdom6, kingdom7, kingdom8, kingdom9], 'home-keep', keep),
+  dungeon: set('dungeon', [dungeon1, dungeon2, dungeon3, dungeon4, dungeon5, dungeon6, dungeon7, dungeon8, dungeon9], 'home-fort', fort),
 };
 
 /** Every picture one territory set draws: the nine grounds and its home. */
 export const faSetUrls = (id: TerritoryId): readonly string[] => [...TERRITORIES[id].tiles.map((s) => s.url), TERRITORIES[id].home.url];
 
 /** The colour under each set's art (it shows only at a sprite's softened corners). */
-export const TERRITORY_BASE_COLOUR: Record<TerritoryId, string> = { forest: '#315321', ash: '#302c2c', water: '#173a52', toxic: '#2b2a1c' };
+export const TERRITORY_BASE_COLOUR: Record<TerritoryId, string> = { forest: '#315321', ash: '#302c2c', water: '#173a52', toxic: '#2b2a1c', kingdom: '#3b4f1d', dungeon: '#3a2219' };
 export const faBaseColour = (owner: 0 | 1) => TERRITORY_BASE_COLOUR[sides[owner]];
 
-/** Four sets in one 1024px texture, uploaded once when the shared Planet opens. */
-export const faPlanetAllUrl = (): string => planetAll;
+/**
+ * The planet's tile atlas, uploaded once when the shared Planet opens. Live: the four sets in one
+ * 1024 px texture (2 x 2), unchanged. /test: all six in a 2048 x 1024 texture (4 x 2), so Kingdom and
+ * Dungeon can be worn on the planet; sphere/renderer.ts reads the grid from the image's size.
+ */
+export const faPlanetAllUrl = (path?: string): string => (onTestRoute(path) ? planetAll6 : planetAll);
 
 /** The two sides on the board: [player 0's set, player 1's set]. */
 let sides: [TerritoryId, TerritoryId] = ['forest', 'ash'];
@@ -258,17 +288,53 @@ export const assignVariants = (keys: Iterable<string>, salt: string, count: numb
   return out;
 };
 
-/** The variants for a board's cells: ground tiles (nine) and rocks (five). */
-export type FaVariants = { tile: Map<string, number>; rock: Map<string, number> };
+/**
+ * KINGDOM AND DUNGEON WEIGHTS (owner, 2026-11-24: "the first 4 tiles on top of each are the empty one -
+ * should be used more often then the detailed one at the bottom. no 2 tiles the same next to each
+ * other"). The four plain grounds weigh 3, the five detailed tiles 1, and unlike
+ * `assignWeightedVariants` NO neighbour may share ANY picture: nine choices, six neighbours, so one
+ * is always free.
+ */
+export const PLAIN_FIRST_WEIGHT: readonly number[] = Object.freeze([3, 3, 3, 3, 1, 1, 1, 1, 1]);
+export const assignWeightedDistinct = (keys: Iterable<string>, salt: string, weights: readonly number[]): Map<string, number> => {
+  const out = new Map<string, number>();
+  const bag: number[] = [];
+  weights.forEach((w, i) => { for (let n = 0; n < w; n++) bag.push(i); });
+  for (const { key, c } of order(keys)) {
+    const taken = new Set<number>();
+    for (const n of allNeighbors(c)) {
+      const v = out.get(coordKey(n));
+      if (v !== undefined) taken.add(v);
+    }
+    const rnd = stream(fnv1a32(`${key}:${salt}`));
+    const prefs = [...bag];
+    for (let i = prefs.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      const t = prefs[i]!; prefs[i] = prefs[j]!; prefs[j] = t;
+    }
+    out.set(key, prefs.find((v) => !taken.has(v)) ?? weights.findIndex((_, v) => !taken.has(v)));
+  }
+  return out;
+};
+const PLAIN_FIRST_SETS: ReadonlySet<string> = new Set(['kingdom', 'dungeon']);
+
+/** The variants for a board's cells: ground tiles (nine), the plain-first pick, and rocks (five). */
+export type FaVariants = { tile: Map<string, number>; rock: Map<string, number>; plain?: Map<string, number> };
 export const faVariants = (keys: Iterable<string>): FaVariants => {
   const all = [...keys];
-  return { tile: assignVariants(all, 'fa-tile', 9), rock: assignVariants(all, 'fa-rock', FA_ROCKS.length) };
+  return {
+    tile: assignVariants(all, 'fa-tile', 9),
+    rock: assignVariants(all, 'fa-rock', FA_ROCKS.length),
+    plain: assignWeightedDistinct(all, 'fa-plain', PLAIN_FIRST_WEIGHT),
+  };
 };
 
 /** The picture for a tile: its home, or its owner's ground in the cell's variant. */
 export const faTileSprite = (v: FaVariants, key: string, owner: 0 | 1, root: boolean): FaSprite => {
   const t = TERRITORIES[sides[owner]];
-  return root ? t.home : t.tiles[v.tile.get(key) ?? 0]!;
+  if (root) return t.home;
+  const pick = PLAIN_FIRST_SETS.has(sides[owner]) && v.plain ? v.plain.get(key) : v.tile.get(key);
+  return t.tiles[pick ?? 0]!;
 };
 export const faRockSprite = (v: FaVariants, key: string): FaSprite => FA_ROCKS[v.rock.get(key) ?? 0]!;
 

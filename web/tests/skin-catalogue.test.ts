@@ -23,11 +23,12 @@ import { TERRITORY_IDS } from '../src/ui/forestAsh.js';
 
 describe('the ten skins, one table for both branches', () => {
   it('is the approved order: the four atlas sets, then the six recipes', () => {
+    // Owner, 2026-11-24: Kingdom and Dungeon join the picture sets, so twelve skins now (was ten).
     expect([...SKIN_IDS]).toEqual([
-      'forest', 'ash', 'water', 'toxic',
+      'forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon',
       'console', 'voxel', 'brushed', 'carrara', 'nero', 'hypnosis',
     ]);
-    expect([...SKIN_IDS].slice(0, 4)).toEqual([...TERRITORY_IDS]);
+    expect([...SKIN_IDS].slice(0, 6)).toEqual([...TERRITORY_IDS]);
   });
 
   it('names every one of the eleven appearances, and nothing else', () => {
@@ -38,7 +39,7 @@ describe('the ten skins, one table for both branches', () => {
 
   it('gives every skin its own base colour, matching the one the paint branch uses', () => {
     const bases = SKIN_IDS.map((id) => skinBaseColour(id));
-    expect(new Set(bases).size, 'ten different bases').toBe(10);
+    expect(new Set(bases).size, 'twelve different bases').toBe(12);
     for (const id of SKIN_IDS) expect(skinBaseColour(id)).toBe(SKIN_BASE_COLOUR[id]);
     // The six signature colours from docs/SKINS-PROPOSAL.md, spelled out once.
     expect(SKIN_BASE_COLOUR.console).toBe('#c6d9cd');
@@ -58,7 +59,7 @@ describe('the ten skins, one table for both branches', () => {
   it('gives each skin a non-empty, distinct preview', () => {
     const previews = SKIN_IDS.map((id) => skinPreviewCss(id));
     expect(previews.every((css) => css.length > 20)).toBe(true);
-    expect(new Set(previews).size).toBe(10);
+    expect(new Set(previews).size).toBe(12);
     expect(skinPreviewCss(SKIN_COLOUR)).not.toBe(skinPreviewCss('forest'));
     for (const id of SKIN_IDS) expect(PLACEHOLDER_SKIN_CSS[id]).toBe(skinPreviewCss(id));
   });

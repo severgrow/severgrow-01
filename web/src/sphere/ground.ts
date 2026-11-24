@@ -24,12 +24,16 @@ export const KIND = Object.freeze({
 });
 export type Kind = (typeof KIND)[keyof typeof KIND];
 
+/** The planet atlas's sets, in slot order (scripts/build-planet-tiles.py SETS). */
+export const PLANET_TILE_SETS = ['forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon'] as const;
+export type PlanetTileSet = (typeof PLANET_TILE_SETS)[number];
+
 export type GroundInput = {
   /** The known (seen) cells of the flat world. */
   cells: readonly { id: string }[];
-  claims: readonly { cellId: string; ownerId: string; colour: string; skin?: 'forest' | 'ash' | 'water' | 'toxic' | null }[];
+  claims: readonly { cellId: string; ownerId: string; colour: string; skin?: PlanetTileSet | null }[];
   /** The viewer's default set on an older server or an account without a saved Planet choice. */
-  ownSkin?: 'forest' | 'ash' | 'water' | 'toxic';
+  ownSkin?: PlanetTileSet;
   /** The flat map's undiscovered rings. Not drawn on the planet (owner, 2026-11-04); kept for callers. */
   fog?: Iterable<string>;
   /** Cells under an open challenge. */
@@ -102,7 +106,8 @@ export const groundOf = (sphere: Sphere, map: LatticeMap, input: GroundInput): G
     paint(index, claim.ownerId === input.me ? KIND.mine : KIND.owned, colourRgb(claim.colour));
     owner[index] = claim.ownerId;
     const id = claim.skin ?? (claim.ownerId === input.me ? input.ownSkin : null);
-    skin[index] = id === 'forest' ? 1 : id === 'ash' ? 2 : id === 'water' ? 3 : id === 'toxic' ? 4 : 0;
+    // The set's slot in the planet atlas, 1-based (0 = plain colour): scripts/build-planet-tiles.py order.
+    skin[index] = id ? PLANET_TILE_SETS.indexOf(id) + 1 : 0;
   }
   for (const id of input.disputes ?? []) {
     const index = map.cellOf.get(id);

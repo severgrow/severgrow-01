@@ -43,6 +43,7 @@ import type {
   WorldChallengesPayload,
 } from './seeds/types.js';
 import type { AchievementView } from './seeds/achievements.js';
+import type { WorldSkinId } from './seeds/types.js';
 import type { Action, Event } from '../../src/engine/index.js';
 
 /** Protocol version the browser/build reports (P-5 handshake). */
@@ -525,13 +526,13 @@ export class DuelClient {
     return response.colour;
   }
 
-  async worldSkin(token: string): Promise<'forest' | 'ash' | 'water' | 'toxic' | null> {
-    const response = await this.request<{ skin: 'forest' | 'ash' | 'water' | 'toxic' | null }>('GET', '/v1/world/skin', { token });
+  async worldSkin(token: string): Promise<WorldSkinId | null> {
+    const response = await this.request<{ skin: WorldSkinId | null }>('GET', '/v1/world/skin', { token });
     return response.skin;
   }
 
-  async chooseWorldSkin(token: string, skin: 'forest' | 'ash' | 'water' | 'toxic') {
-    const response = await this.request<{ skin: 'forest' | 'ash' | 'water' | 'toxic' }>(
+  async chooseWorldSkin(token: string, skin: WorldSkinId) {
+    const response = await this.request<{ skin: WorldSkinId }>(
       'POST', '/v1/world/skin', { token, body: { skin } });
     return response.skin;
   }

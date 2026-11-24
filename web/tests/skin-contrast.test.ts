@@ -20,6 +20,9 @@ const EXPECTED: Record<SkinId, SkinId> = {
   ash: 'forest',
   water: 'toxic',
   toxic: 'water',
+  // Owner, 2026-11-24: the two pixel-art sets are each other's rival.
+  kingdom: 'dungeon',
+  dungeon: 'kingdom',
   carrara: 'nero',
   nero: 'carrara',
   console: 'hypnosis',

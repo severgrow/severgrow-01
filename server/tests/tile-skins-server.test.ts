@@ -54,6 +54,30 @@ describe('authenticated public Planet appearance', () => {
   });
 });
 
+// Kingdom and Dungeon (owner, 2026-11-24: "add as options in the planet submenu", on the globe too).
+describe('the six public sets', () => {
+  it('accepts kingdom and dungeon like the four, and shows them on the map', async () => {
+    const h = setup();
+    for (const skin of ['kingdom', 'dungeon']) {
+      expect((await h.call('POST', 'a', { skin }))?.body).toEqual({ ok: true, skin });
+      expect((await h.service.world()).claims.find((c) => c.ownerId === h.a.id)?.skin).toBe(skin);
+    }
+  });
+
+  it('a database that has not taken migration 0035 yet answers "being updated", not a server error', async () => {
+    const pool: PgPool = {
+      query: async (sql: string): Promise<PgQueryResult> => {
+        if (sql.includes('information_schema.tables')) return { rows: [{ present: 1 }] };
+        if (sql.includes('insert into player_tile_skins')) throw Object.assign(new Error('violates check constraint'), { code: '23514' });
+        return { rows: [] };
+      },
+      connect: async () => { throw new Error('no reserve'); },
+    };
+    const service = new WorldEconomyService(postgresWorldEconomyStore(pool), new MemoryStorage(), () => 42);
+    await expect(service.chooseSkin(player('p'), 'kingdom')).rejects.toMatchObject({ code: 'SKIN_MIGRATION_PENDING' });
+  });
+});
+
 describe('rolling server migration', () => {
   const pool = (migrated: boolean): PgPool => ({
     query: async (sql: string): Promise<PgQueryResult> => {

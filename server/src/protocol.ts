@@ -3,7 +3,7 @@ import type { TerritoryStanding } from './territory-ranking.js';
 // that cross the network: a match summary and a player-specific view. The authoritative engine
 // `State` (deck order, both hands, seed) is never part of any payload.
 import type { Action, EndReason, Event, GameResult, Player, RulesConfig, View } from '../../src/engine/index.js';
-import type { WorldDispute } from './seeds/types.js';
+import type { WorldDispute, WorldSkinId } from './seeds/types.js';
 
 export type MatchStatus = 'waiting' | 'active' | 'finished';
 
@@ -308,7 +308,7 @@ export type WorldMapPayload = {
     version: number;
     revision: number;
     cells: { id: string; q: number; r: number }[];
-    claims: { cellId: string; ownerId: string; ownerName: string | null; ownerLevel: number | null; ownerTag: string; colour: string; claimedAt: number; skin?: 'forest' | 'ash' | 'water' | 'toxic' | null }[];
+    claims: { cellId: string; ownerId: string; ownerName: string | null; ownerLevel: number | null; ownerTag: string; colour: string; claimedAt: number; skin?: WorldSkinId | null }[];
     cost: number;
     /**
      * Historical field, kept for older clients. 0 since 2026-10-29: a challenge costs no Seeds; the

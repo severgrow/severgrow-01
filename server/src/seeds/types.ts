@@ -26,7 +26,11 @@ export type WorldClaim = {
   /** Public appearance chosen by this owner; absent means the established plain-colour default. */
   skinId?: WorldSkinId | null;
 };
-export type WorldSkinId = 'forest' | 'ash' | 'water' | 'toxic';
+/** The public Planet appearances (migration 0026; Kingdom and Dungeon join in 0035, owner 2026-11-24). */
+export const WORLD_SKIN_IDS = ['forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon'] as const;
+export type WorldSkinId = (typeof WORLD_SKIN_IDS)[number];
+export const isWorldSkinId = (value: unknown): value is WorldSkinId =>
+  typeof value === 'string' && (WORLD_SKIN_IDS as readonly string[]).includes(value);
 export type WorldSnapshot = { revision: number; claims: WorldClaim[] };
 
 /**

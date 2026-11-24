@@ -47,8 +47,9 @@ describe('the six approved skins', () => {
       expect(TILE_SKIN_NAMES[id]).toBe(SKIN_NAMES[id]);
       expect(TILE_SKIN_BASE[id]).toBe(SKIN_BASE_COLOUR[id]);
     }
-    expect([...SKIN_IDS].slice(0, 4), 'the four atlas sets come first').toEqual([...TERRITORY_IDS]);
-    expect(SKIN_IDS.length).toBe(10);
+    // Owner, 2026-11-24: Kingdom and Dungeon join the picture sets, so twelve skins now (was ten).
+    expect([...SKIN_IDS].slice(0, 6), 'the six atlas sets come first').toEqual([...TERRITORY_IDS]);
+    expect(SKIN_IDS.length).toBe(12);
   });
 
   it('maps a game appearance from the picker to the paint, with the four sets meaning "shipped"', () => {
@@ -205,5 +206,28 @@ describe('the default look is untouched', () => {
     expect(tileSkinFor(1)).toBeNull();
     setTileSkins('voxel', 'nero');
     expect(tileSkinFor(1)).not.toBeNull(); // the setter itself is mechanical: the gate is in valid()
+  });
+});
+
+// Kingdom/Dungeon (owner, 2026-11-24): "the first 4 tiles ... should be used more often then the
+// detailed one at the bottom. no 2 tiles the same next to each other".
+import { assignWeightedDistinct, PLAIN_FIRST_WEIGHT } from '../src/ui/forestAsh.js';
+import { allCoords as kdCoords, allNeighbors as kdNeighbours, coordKey as kdKey } from '../../src/engine/index.js';
+import { describe as kdDescribe, expect as kdExpect, it as kdIt } from 'vitest';
+kdDescribe('Kingdom and Dungeon: plain ground first, no neighbour alike', () => {
+  kdIt('never repeats a picture next door and shows plain ground most', () => {
+    let plain = 0, detail = 0;
+    for (let radius = 3; radius <= 9; radius++) {
+      const keys = kdCoords(radius).map(kdKey);
+      const v = assignWeightedDistinct(keys, `salt-${radius}`, PLAIN_FIRST_WEIGHT);
+      for (const c of kdCoords(radius)) {
+        const mine = v.get(kdKey(c))!;
+        kdExpect(mine).toBeGreaterThanOrEqual(0);
+        for (const n of kdNeighbours(c)) if (v.has(kdKey(n))) kdExpect(v.get(kdKey(n))).not.toBe(mine);
+        if (mine < 4) plain++; else detail++;
+      }
+    }
+    // Four plain at weight 3 against five detailed at 1: plain should clearly dominate.
+    kdExpect(plain / (plain + detail)).toBeGreaterThan(0.6);
   });
 });

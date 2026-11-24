@@ -28,7 +28,7 @@ export type RecipeSkinId = (typeof RECIPE_SKIN_IDS)[number];
  * `RECIPE_SKIN_IDS` so the three can never drift apart.
  */
 export const SKIN_IDS = [
-  'forest', 'ash', 'water', 'toxic',
+  'forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon',
   'console', 'voxel', 'brushed', 'carrara', 'nero', 'hypnosis',
 ] as const;
 export type SkinId = (typeof SKIN_IDS)[number];
@@ -54,6 +54,9 @@ export const SKIN_NAMES: Readonly<Record<PlanetSkin, string>> = {
   ash: 'Ash',
   water: 'Water',
   toxic: 'Toxic',
+  // Owner, 2026-11-24: the two pixel-art sets.
+  kingdom: 'Kingdom',
+  dungeon: 'Dungeon',
   console: 'Console',
   voxel: 'Voxel',
   brushed: 'Brushed',

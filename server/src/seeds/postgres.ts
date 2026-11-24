@@ -29,9 +29,8 @@ import type {
   WorldChallengeStatus,
   WorldDispute,
   WorldEconomyStore,
-  WorldSkinId,
 } from './types.js';
-import { emptyWallet } from './types.js';
+import { emptyWallet, isWorldSkinId } from './types.js';
 
 const number = (v: unknown): number => Number(v ?? 0);
 const walletFromRow = (r: Record<string, unknown>): SeedWallet => ({
@@ -315,7 +314,7 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
         // No table (migration 0020 not applied yet) or no row for this owner: no choice, and the
         // service derives the player's default. The map never breaks on an unmigrated database.
         colourId: colourTable && r.colour_id != null ? number(r.colour_id) : null,
-        skinId: skinTable && ['forest', 'ash', 'water', 'toxic'].includes(String(r.skin_id)) ? r.skin_id as WorldSkinId : null,
+        skinId: skinTable && isWorldSkinId(r.skin_id) ? r.skin_id : null,
       })),
     };
   },
@@ -411,7 +410,7 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
     if (!(await hasSkinTable())) return null;
     const { rows } = await pool.query('select skin_id from player_tile_skins where player_id = $1', [playerId]);
     const id = rows[0]?.skin_id;
-    return ['forest', 'ash', 'water', 'toxic'].includes(String(id)) ? id as WorldSkinId : null;
+    return isWorldSkinId(id) ? id : null;
   },
   async setSkinChoice(playerId, skinId, now) {
     if (!(await hasSkinTable())) throw Object.assign(new Error('Skin migration pending.'), { code: 'SKIN_MIGRATION_PENDING' });
@@ -419,7 +418,12 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
       `insert into player_tile_skins(player_id, skin_id, chosen_at) values($1,$2,$3)
        on conflict (player_id) do update set skin_id = excluded.skin_id, chosen_at = excluded.chosen_at`,
       [playerId, skinId, now],
-    );
+    ).catch((error: unknown) => {
+      // A newer skin (Kingdom, Dungeon) on a database still checking the older list (before 0035):
+      // "being updated", like a missing table, never a server error.
+      if ((error as { code?: unknown } | null)?.code === '23514') throw Object.assign(new Error('Skin migration pending.'), { code: 'SKIN_MIGRATION_PENDING' });
+      throw error;
+    });
   },
   async claim(playerId, cellId, requestId, now): Promise<ClaimResult> {
     return transaction(pool, async (client) => {

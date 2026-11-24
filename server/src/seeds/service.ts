@@ -19,6 +19,7 @@ import type {
   WorldEconomyStore,
   WorldSkinId,
 } from './types.js';
+import { isWorldSkinId } from './types.js';
 import { stepCampaignProof, stepTrainingProof, verifyCampaignProof, verifyLessonProof, verifyTrainingProof } from './verify.js';
 import type { ProofStep, VerifiedOffline } from './verify.js';
 import { proofDigest, readResume, signResume } from './resume-token.js';
@@ -162,7 +163,7 @@ export class WorldEconomyService {
   }
 
   async chooseSkin(player: PlayerRecord, choice: unknown): Promise<WorldSkinId> {
-    if (choice !== 'forest' && choice !== 'ash' && choice !== 'water' && choice !== 'toxic') {
+    if (!isWorldSkinId(choice)) {
       throw new ApiError('INVALID_REQUEST', 'Choose a tile skin.');
     }
     if (!this.store.setSkinChoice) throw new ApiError('SKIN_UNAVAILABLE', 'Skins are being updated.');

@@ -31,6 +31,8 @@ export const PLACEHOLDER_SKIN_CSS: Readonly<Record<SkinId, string>> = {
   ash: 'radial-gradient(circle at 35% 30%, #57504c, #302c2c 65%, #211f1f)',
   water: 'radial-gradient(circle at 35% 30%, #2b668b, #173a52 65%, #0d2333)',
   toxic: 'radial-gradient(circle at 35% 30%, #5d7a2e, #2b2a1c 65%, #1b1a10)',
+  kingdom: 'radial-gradient(circle at 35% 30%, #6c8a2c, #3b4f1d 65%, #263612)',
+  dungeon: 'radial-gradient(circle at 35% 30%, #6e3a26, #3a2219 65%, #24140e)',
   // Console: the three pastel rhombi, and one hairline of the CRT.
   console:
     'repeating-linear-gradient(0deg, #221f1418 0 1px, transparent 1px 2px), conic-gradient(from 300deg, #e7dcc4, #b4cabc 0 33%, #cfc4d9 33% 66%, #c6d9cd 66% 100%)',

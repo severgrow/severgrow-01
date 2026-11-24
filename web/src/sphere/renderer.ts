@@ -71,7 +71,7 @@ const groundFragment = (derivatives: boolean) => `
 ${derivatives ? '#extension GL_OES_standard_derivatives : enable' : ''}
 precision highp float;
 varying vec3 vNormal; varying vec3 vColour; varying float vEdge; varying float vFlags; varying float vSeed; varying vec3 vLocal;
-varying vec2 vTile; varying float vSkin; uniform sampler2D uTiles; uniform float uTilesOn;
+varying vec2 vTile; varying float vSkin; uniform sampler2D uTiles; uniform float uTilesOn; uniform vec2 uTileGrid;
 uniform float uPulse; uniform float uPixel;
 // THE OWNER-COLOUR INNER RIM (ui/owner-rim.ts): inset 6% of the circumradius, 4.5% thick, clamped
 // to ${OWNER_RIM.minWidthPx}-${OWNER_RIM.maxWidthPx} CSS px. \`e\` is normalised 0 at a tile's centre to 1 along
@@ -139,10 +139,14 @@ void main(){
   if (skinned > .5) {
     vec2 uv = clamp(vTile * .47 + .5, .006, .994);
     float set = floor(vSkin + .5) - 1.0;
-    vec2 quadrant = vec2(mod(set, 2.0), floor(set / 2.0)) * .5;
+    // Each set is a 512 px slot of 3 x 3 cells of 160 px; uTileGrid is the atlas's slots across and
+    // down, read from the image (2 x 2 on live, 4 x 2 with Kingdom and Dungeon on /test).
+    vec2 slot = 1.0 / uTileGrid;
+    vec2 quadrant = vec2(mod(set, uTileGrid.x), floor(set / uTileGrid.x)) * slot;
     float pick = floor(floor(vSeed * 4096.0 + .5) / 455.0);
-    vec2 cell = vec2(mod(pick, 3.0), floor(pick / 3.0)) * ${(160 / 1024).toFixed(5)};
-    vec4 t = texture2D(uTiles, quadrant + cell + vec2(uv.x, 1.0 - uv.y) * ${(160 / 1024).toFixed(5)});
+    vec2 cellSize = slot * ${(160 / 512).toFixed(5)};
+    vec2 cell = vec2(mod(pick, 3.0), floor(pick / 3.0)) * cellSize;
+    vec4 t = texture2D(uTiles, quadrant + cell + vec2(uv.x, 1.0 - uv.y) * cellSize);
     c = t.rgb;
   }
   // THE TILE'S MATERIAL (owner, 2026-11-04: the tiles "stand out as too baloony or plasticky ...
@@ -280,6 +284,8 @@ export class PlanetRenderer {
   /** Each tile's own turn (sphere/tile-face.ts): the view levels the tile at its centre with it. */
   private turn: Float32Array;
   private tileTexture: WebGLTexture | null = null;
+  /** The tile atlas's set slots across and down (sphere/ground.ts PLANET_TILE_SETS order). */
+  private tileGrid: [number, number] = [2, 2];
   private looks: WebGLBuffer;
   private look: Uint8Array<ArrayBuffer>;
   private vertexCount: number;
@@ -304,7 +310,7 @@ export class PlanetRenderer {
     this.gl = gl;
     this.derivatives = !!gl.getExtension('OES_standard_derivatives');
     this.ground = this.program(GROUND_VERTEX, opts.textures ? texturedFragment(this.derivatives) : groundFragment(this.derivatives));
-    for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uPulse', 'uPixel', 'uTiles', 'uTilesOn', ...(opts.textures ? ['uAtlas', 'uStrA', 'uStrB', 'uRepeat'] : [])]) this.u[name] = gl.getUniformLocation(this.ground, name);
+    for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uPulse', 'uPixel', 'uTiles', 'uTilesOn', 'uTileGrid', ...(opts.textures ? ['uAtlas', 'uStrA', 'uStrB', 'uRepeat'] : [])]) this.u[name] = gl.getUniformLocation(this.ground, name);
     this.triangle = this.buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]));
     this.space = spacePass(gl, (v, f) => this.program(v, f), this.triangle);
     // Fans: centre, corner i, corner i+1 for every side of every tile. A cell's `w` packs its seed
@@ -385,6 +391,11 @@ export class PlanetRenderer {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.tileTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
+    // The atlas's grid of 512 px set slots, from its own size (live 1024 x 1024; /test 2048 x 1024).
+    const size = atlas as { width?: number; height?: number; naturalWidth?: number; naturalHeight?: number };
+    const w = size.naturalWidth || size.width || 1024;
+    const h = size.naturalHeight || size.height || 1024;
+    this.tileGrid = [Math.max(1, Math.round(w / 512)), Math.max(1, Math.round(h / 512))];
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -485,6 +496,7 @@ export class PlanetRenderer {
       gl.uniform1f(this.u.uRepeat!, this.repeat);
     }
     gl.uniform1f(this.u.uTilesOn!, this.tileTexture ? 1 : 0);
+    gl.uniform2f(this.u.uTileGrid!, this.tileGrid[0], this.tileGrid[1]);
     if (this.tileTexture) {
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.tileTexture);

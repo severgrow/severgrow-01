@@ -18,14 +18,15 @@ const OUT = process.env.PICKER_SHOTS ?? '/tmp/picker-final';
 mkdirSync(OUT, { recursive: true });
 
 const me = '11111111-1111-4111-8111-111111111111';
-const claim = (cellId: string, skin: 'forest' | 'ash' | 'water' | 'toxic') => ({
+const claim = (cellId: string, skin: 'forest' | 'ash' | 'water' | 'toxic' | 'kingdom' | 'dungeon') => ({
   cellId, ownerId: me, ownerName: 'Cedar', ownerLevel: 3, ownerTag: '',
   colour: '#c0247e', claimedAt: 1, skin,
 });
 const world = {
   version: WORLD_VERSION, revision: 1, cost: 100, challengeStake: 0,
-  cells: seenWorld(['0,0', '1,0']),
-  claims: [claim('0,0', 'forest'), claim('1,0', 'water')],
+  // Owner, 2026-11-24: Kingdom and Dungeon wear the planet too (the 4 x 2 /test atlas).
+  cells: seenWorld(['0,0', '1,0', '0,1', '1,-1']),
+  claims: [claim('0,0', 'forest'), claim('1,0', 'water'), claim('0,1', 'kingdom'), claim('1,-1', 'dungeon')],
 };
 const fixture = await productFixture({ offlineApiPort: 65530 });
 const browser = await chromium.launch({
@@ -104,8 +105,13 @@ try {
   assert.equal(await phone.locator('#world-key-colour').getAttribute('aria-label'), 'Skins', 'the key is SKINS');
   const planetTiles = phone.locator('#world-skin-switch [data-group="planet"] .world-skin-tile');
   const gameTiles = phone.locator('#world-skin-switch [data-group="game"] .world-skin-tile');
-  assert.equal(await planetTiles.count(), 11, 'COLOUR + ten real skins');
-  assert.equal(await gameTiles.count(), 10, 'ten real skins, no Colour');
+  // Owner, 2026-11-24: Kingdom and Dungeon join, twelve real skins (was ten).
+  assert.equal(await planetTiles.count(), 13, 'COLOUR + twelve real skins');
+  assert.equal(await gameTiles.count(), 12, 'twelve real skins, no Colour');
+  for (const id of ['kingdom', 'dungeon']) {
+    assert.equal(await planetTiles.locator(`xpath=self::*[@data-value="${id}"]`).count(), 1, `${id} is on the planet row`);
+    assert.equal(await gameTiles.locator(`xpath=self::*[@data-value="${id}"]`).count(), 1, `${id} is on the match row`);
+  }
   assert.equal(await planetTiles.first().getAttribute('data-value'), 'colour', 'COLOUR comes first');
   assert.equal(await phone.locator('#world-skin-switch [data-group="game"] .world-skin-tile[data-value="colour"]').count(), 0, 'Colour is planet-only');
   for (const locator of [planetTiles.first(), gameTiles.first()]) {
@@ -113,6 +119,16 @@ try {
     assert.ok(box && box.height >= 44 && box.width >= 44, `a tile is a 44px+ target (${JSON.stringify(box)})`);
   }
   await shot(phone, `${OUT}/01-phone-skins.png`);
+  // Kingdom: one tap sets the land and the tiles; the /test globe reads the six-set atlas. The server
+  // takes the save (as the real one does after migration 0035); this fixture's API is otherwise offline.
+  await phone.route('**/v1/world/skin**', (route) => route.request().method() === 'POST'
+    ? route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, skin: (route.request().postDataJSON() as { skin: string }).skin }) })
+    : route.continue());
+  await phone.locator('#world-skin-switch [data-group="planet"] .world-skin-tile[data-value="kingdom"]').click();
+  assert.equal(await phone.locator('#world-skin-switch [data-group="planet"] .world-skin-value').textContent(), 'Land: Kingdom');
+  assert.ok(await phone.evaluate(() => performance.getEntriesByType('resource').some((e) => /planet-all-6/.test(e.name))), 'the /test globe loads the six-set atlas');
+  await shot(phone, `${OUT}/01b-phone-kingdom.png`);
+  await phone.locator('#world-skin-switch [data-group="planet"] .world-skin-tile[data-value="forest"]').click();
 
   // COLOUR → dark-glass sheet.
   await phone.locator('#world-skin-switch [data-group="planet"] [data-slot="colour"]').click();
@@ -204,7 +220,7 @@ try {
   await guest.close();
 
   assert.deepEqual(errors, [], errors.join('\n'));
-  console.log('PASS  Skins picker: SKINS title, COLOUR first, 10 planet + 10 match tiles, glass sheet, required game step, two states, phone + desktop');
+  console.log('PASS  Skins picker: SKINS title, COLOUR first, 12 planet + 12 match tiles (Kingdom, Dungeon included), glass sheet, required game step, two states, phone + desktop');
 } finally {
   await browser.close();
   await fixture.close();
