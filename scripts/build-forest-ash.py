@@ -198,6 +198,38 @@ def hex_mask(shape: tuple[int, int], cx: float, cy: float, R: float, scale: floa
     return (y <= SQ3 / 2 * r) & (SQ3 * x + y <= SQ3 * r)
 
 
+def clip_to_hex(out: np.ndarray, ocx: float, ocy: float, r: float, home: bool) -> np.ndarray:
+    """KINGDOM / DUNGEON (owner, 2026-11-24: "all of them have to fit their hex perfectly and not
+    cover any of the other - the outer line should be same in all tiles"). The picture is cut to its
+    exact hex (antialiased) and gets one uniform dark outline just inside the edge. A home keeps
+    only what really rises above the hex (the castle's towers and flags), never the drawn rim."""
+    h, w = out.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    x = np.abs(xx + 0.5 - ocx)
+    y = np.abs(yy + 0.5 - ocy)
+    d = np.minimum(SQ3 / 2 * r - y, (SQ3 * r - SQ3 * x - y) / 2.0)  # px inside the edge (+)
+    inside = np.clip(d + 0.5, 0.0, 1.0)
+    a = out[..., 3].astype(np.float64) / 255.0
+    rgb = out[..., :3].astype(np.float64)
+    keep = inside
+    if home:
+        lum = rgb @ np.array([0.3, 0.59, 0.11])
+        above = (yy + 0.5) < ocy - 0.15 * r
+        # Out past the drawn rim (~8% of R) only the castle remains; inside that band the dark rim
+        # is dropped and the light stone of the towers kept.
+        castle = above & (d < 0) & ((d < -0.09 * r) | (lum > 70)) & (a > 0.5)
+        castle_soft = castle.astype(np.float64)
+        keep = np.maximum(inside, castle_soft)
+    # One outline for every tile: 3 px of dark earth just inside the edge, softened 1 px inward.
+    line = np.clip(1.0 - (d - 2.6), 0.0, 1.0) * (d > -0.5)
+    if home:
+        line *= ~dilate(castle, 4)
+    ink = np.array([24.0, 17.0, 12.0])
+    rgb = rgb * (1 - 0.88 * line[..., None]) + ink * 0.88 * line[..., None]
+    a = a * keep
+    return np.dstack([np.clip(rgb, 0, 255), a * 255.0]).round().astype(np.uint8)
+
+
 # ---------------------------------------------------------------- contour tracing
 
 def trace(mask: np.ndarray) -> list[list[tuple[float, float]]]:
@@ -467,7 +499,8 @@ def crop(rgba, box, pad=6):
 
 
 def export(name: str, rgba: np.ndarray, cx: float, cy: float, R: float, quality: int = 86,
-           spill: bool = True, min_spill_area_px: float = 6.0, out_r: int = OUT_R, write: bool = True):
+           spill: bool = True, min_spill_area_px: float = 6.0, out_r: int = OUT_R, write: bool = True,
+           clip: str | None = None):
     """Scale so R -> out_r, write webp, return placement + spill outline in board units."""
     k = out_r / R
     a = rgba[..., 3]
@@ -492,6 +525,8 @@ def export(name: str, rgba: np.ndarray, cx: float, cy: float, R: float, quality:
     al = np.clip(res[..., 3], 0, 255)
     rgb = np.where(al[..., None] > 0.5, res[..., :3] * 255.0 / np.maximum(al[..., None], 1e-3), 0)
     out = np.dstack([np.clip(rgb, 0, 255), al]).round().astype(np.uint8)
+    if clip:
+        out = clip_to_hex(out, (cx - x0) * k, (cy - y0) * k, out_r, home=(clip == "home"))
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{name}.webp"
     if write:
@@ -591,11 +626,12 @@ def main(preview: Path | None):
             cx, cy, own_R = f
             # Ground tiles: their grass tips simply lie over the cell above; only the homes are traced
             # (owner, 2026-11-14: "they don't have to be included in the selection trace - just home tiles").
-            e, img = export(f"{sheet}-{i + 1:02d}", c, cx, cy, own_R, spill=False)
+            e, img = export(f"{sheet}-{i + 1:02d}", c, cx, cy, own_R, spill=False,
+                            clip="tile" if inset < 1 else None)
             entries[f"{sheet}-{i + 1:02d}"] = e
             previews.append((f"{sheet}-{i + 1:02d}", img))
         cx, cy, _ = fit_iou(crops[9][..., 3] / 255.0, R, lower=True)
-        e, img = export(f"home-{home}", crops[9], cx, cy, R, quality=88)
+        e, img = export(f"home-{home}", crops[9], cx, cy, R, quality=88, clip="home" if inset < 1 else None)
         entries[f"home-{home}"] = e
         previews.append((f"home-{home}", img))
 
