@@ -12,6 +12,7 @@ import { remainingMs, correctedNow } from './clock.js';
 import type { ClockState } from './clock.js';
 import { createDraftEngine } from './draft.js';
 import type { DraftEngine } from './draft.js';
+import { deadlineTone } from './duel-hud.js';
 import { createNoopChannel } from './channel.js';
 import { onlinePerspective } from './perspective.js';
 import type { Perspective } from './perspective.js';
@@ -89,6 +90,29 @@ export type OnlineDriver = {
   sync(): SyncEngine;
 };
 
+/** A revision identifies the engine view. Match metadata can change independently. */
+const sameMatchView = (previous: MatchViewPayload, next: MatchViewPayload): boolean =>
+  next.matchId === previous.matchId &&
+  next.rulesVersion === previous.rulesVersion &&
+  next.revision === previous.revision &&
+  next.status === previous.status &&
+  next.turnStartRevision === previous.turnStartRevision &&
+  next.seat === previous.seat &&
+  next.startingPlayer === previous.startingPlayer &&
+  next.turnPlayer === previous.turnPlayer &&
+  next.actor === previous.actor &&
+  next.turnDeadlineAt === previous.turnDeadlineAt &&
+  next.graceUsed?.[0] === previous.graceUsed?.[0] &&
+  next.graceUsed?.[1] === previous.graceUsed?.[1] &&
+  next.gracePeriods === previous.gracePeriods &&
+  next.opponent?.seat === previous.opponent?.seat &&
+  next.opponent?.playerId === previous.opponent?.playerId &&
+  next.opponent?.displayName === previous.opponent?.displayName &&
+  next.seeds?.awarded === previous.seeds?.awarded &&
+  next.seeds?.reason === previous.seeds?.reason &&
+  JSON.stringify(next.result) === JSON.stringify(previous.result) &&
+  next.events.length === 0 && previous.events.length === 0;
+
 export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver => {
   const channel = options.channel ?? createNoopChannel();
   const now = options.now ?? (() => Date.now());
@@ -97,6 +121,7 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
   let player: MatchViewPayload | null = options.initial ?? null;
   let connection: ConnectionStatus = 'online';
   let presence: PresenceStatus = 'unknown';
+  let lastDeadlineTone: ReturnType<typeof deadlineTone> = 'none';
   let authoritativePresence: PresenceStatus = 'unknown';
   let stopPresence: (() => void) | null = null;
   let notice: string | null = null;
@@ -108,7 +133,11 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
   let catchUpMode: 'all' | 'none' | 'aftermath' = 'all';
   let perspective: Perspective = onlinePerspective(options.initial?.seat ?? 0);
 
-  const emit = () => options.onChange?.(snapshot());
+  const currentDeadlineTone = () => deadlineTone(remainingMs(sync.clock(), player?.turnDeadlineAt ?? null, now()));
+  const emit = () => {
+    lastDeadlineTone = currentDeadlineTone();
+    if (player) options.onChange?.(snapshot());
+  };
 
   const refreshPerspective = () => {
     if (player) perspective = onlinePerspective(player.seat);
@@ -162,14 +191,22 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
     ...(options.isOnline ? { isOnline: options.isOnline } : {}),
     ...(options.setTimer ? { setTimer: options.setTimer } : {}),
     ...(options.clearTimer ? { clearTimer: options.clearTimer } : {}),
-    onView: (p, serverNow, reason) => applyView(p, serverNow, reason),
+    onView: (p, serverNow, reason) => {
+      // Sync has already sampled serverNow. Only publish a view change or a new deadline tone.
+      if (reason !== 'initial' && player && sameMatchView(player, p)) {
+        if (currentDeadlineTone() !== lastDeadlineTone) emit();
+        return;
+      }
+      applyView(p, serverNow, reason);
+    },
     onConnection: (status, nextNotice) => {
+      if (connection === status && notice === nextNotice) return;
       connection = status;
       notice = nextNotice;
       emit();
     },
     onPresence: (p) => {
-      if (authoritativePresence !== 'unknown') return;
+      if (authoritativePresence !== 'unknown' || presence === p) return;
       presence = p;
       emit();
     },
