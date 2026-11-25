@@ -720,3 +720,10 @@ fix): a third of guest creations and 15-30% of the reads after them failed. Ten 
 answered every statement in about 1 ms (`pg_stat_statements`), with the stuck transactions idle after
 BEGIN. Production: Supabase Micro (2 shared cores, 1 GB, 60 direct / 200 pooled connections), two
 connections per Edge isolate. The after-fix numbers are recorded below once the fix is deployed.
+
+### Lesson idle redraws (2026-11-25)
+
+The Lesson 1 opening explanation was left untouched through the 6, 12 and 20 second guidance checkpoints.
+At 390×844 in Chromium, the published build ran three full match renders and the candidate ran zero.
+Both runs kept the original hand and home artwork and issued zero image requests in the observed window.
+The browser test also checks that idle guidance can still appear for a well-practised Draw.
