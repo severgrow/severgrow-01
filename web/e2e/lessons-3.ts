@@ -1542,6 +1542,14 @@ try {
         check(!!b3 && b3.id === '1:intro:first-draw', `${tag}: a tap anywhere advances (${b3?.id})`);
         check((await boxText(page)) === LESSON.tapDrawLine, `${tag}: the first-draw sentence is in the box`);
         copy.push(await boxText(page));
+        const drawLights = await page.evaluate(() => {
+          return {
+            draw: getComputedStyle(document.querySelector('#deck .pile-card')!, '::after').display,
+            throw: getComputedStyle(document.querySelector('#discard .pile-card')!, '::after').display,
+          };
+        });
+        check(drawLights.draw !== 'none' && drawLights.throw === 'none',
+          `${tag}: only the Draw pile shines while the lesson is asking for it (${JSON.stringify(drawLights)})`);
 
         // 4. ONE tap on the lit Draw pile while the sentence is open: it closes the sentence AND
         // draws (owner, 2026-10-20: "the first tap with this window open - if tapped on the
@@ -1657,6 +1665,18 @@ try {
         check((await boxText(page)) === LESSON.throwLine, `${tag}: the Throw sentence is in the box`);
         copy.push(await boxText(page));
         check(b7.lit.t === 'card', `${tag}: the Throw explanation points at a card`);
+        const throwLight = () => page.evaluate(() => {
+          const pile = document.querySelector<HTMLButtonElement>('#discard')!;
+          const halo = pile.querySelector('.gd-halo')!;
+          return {
+            enabled: !pile.disabled,
+            armed: pile.classList.contains('futa04-throw-target'),
+            halo: Number(getComputedStyle(halo).opacity),
+          };
+        });
+        const beforePick = await throwLight();
+        check(!beforePick.enabled && !beforePick.armed && beforePick.halo === 0,
+          `${tag}: the Throw pile is dark until the card is picked (${JSON.stringify(beforePick)})`);
         // 10. ONE tap on the lit Throw card: the sentence closes AND the card is picked for the
         // throw, so the Throw pile is the only thing left to tap.
         const throwCardPt = (await litPoints(page, b7.lit))[0]!;
@@ -1665,6 +1685,9 @@ try {
         check(!!b8 && b8.id === 'throw-pile' && b8.say === LESSON.tapThrowPile && b8.lit.t === 'discard',
           `${tag}: one tap on the lit Throw card picks it and lights the Throw pile (${b8?.id})`);
         check((await boxText(page)) === '', `${tag}: the Throw sentence closed on that same tap`);
+        const afterPick = await throwLight();
+        check(afterPick.enabled && afterPick.armed && afterPick.halo >= .9,
+          `${tag}: the Throw pile takes the light after the card is picked (${JSON.stringify(afterPick)})`);
         // 11. The Throw pile: the tap throws the card and ends the turn.
         const pilePt = (await litPoints(page, b8.lit))[0]!;
         await tap(page, pilePt);

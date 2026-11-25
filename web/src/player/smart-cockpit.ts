@@ -611,6 +611,16 @@ html.futa04-information.reduce-motion[data-step='draw'] :is(#deck,#discard).read
 html.futa04-information[data-step='draw'] #discard.futa04-bloom-draw .pile-card { box-shadow:none !important; }
 html.futa04-information[data-step='draw'] :is(#deck,#discard) .gd-fx { display:none !important; }
 html.futa04-information[data-step='draw'] #discard.ready:not(.futa04-bloom-draw) .pile-top.card { border-color:transparent; box-shadow:0 1px 2px rgba(0,0,0,.4); }
+/* A locked lesson accepts only the pile it points to. Keep the other pile in its layout slot,
+   with neither the Draw light nor the breath that would invite the same tap. */
+html.futa04-information[data-step='draw'] .dock #futa04-box > .piles > :is(
+  :root[data-lesson-draw='deck'] #discard,
+  :root[data-lesson-draw='discard'] #deck
+).pile.ready { animation:none; opacity:.64; }
+html.futa04-information[data-step='draw'] :is(
+  :root[data-lesson-draw='deck'] #discard,
+  :root[data-lesson-draw='discard'] #deck
+).ready .pile-card::after { display:none; }
 /* When the Throw pile can complete a Bloom it is GOLD, not yellow (owner, 2026-10-26: "the glow
    around discard pile when it completes a bloom looks yellow - make it look more gold than
    yellow").

@@ -272,6 +272,11 @@ describe('the live cue chooser (the same LESSON words, from the live state)', ()
     const toPile = lessonBeat(L9, s, ctx({ throwPending: card }))!;
     expect(toPile.say).toBe(LESSON.tapThrowPile);
     expect(toPile.lit).toEqual({ t: 'discard' });
+    const other = legalActions(viewFor(s, 0)).find((a) => a.t === 'Discard' && a.card !== card);
+    if (!other || other.t !== 'Discard') throw new Error('The fixture needs another throwable card');
+    const fromOtherCard = lessonBeat(L9, s, ctx({ throwPending: other.card }))!;
+    expect(fromOtherCard.say).toBe(LESSON.tapThrowPile);
+    expect(fromOtherCard.lit).toEqual({ t: 'discard' });
     s = apply(s, { t: 'Discard', card });
 
     const theirs = lessonBeat(L9, s, ctx())!;

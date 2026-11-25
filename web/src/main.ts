@@ -6631,6 +6631,14 @@ function showLessonPlate(text: string, lift: readonly string[], example: 'bloom'
   lessonPlateTimer = window.setTimeout(placeLessonPlate, 400);
 }
 
+/** Quiet the other Draw pile when a locked lesson is pointing at one specific pile. */
+function publishLessonBeat(beat: Beat | null, locked = false): void {
+  lessonBeatNow = beat;
+  const target = beat?.lit.t;
+  setData(document.documentElement, 'lessonDraw',
+    locked && session?.state.phase === 'DRAW' && (target === 'deck' || target === 'discard') ? target : '');
+}
+
 function renderLessonGuide(): void {
   const lesson = lessonActive()!;
   const st = session!.state;
@@ -6649,7 +6657,7 @@ function renderLessonGuide(): void {
   // levels that have both) must not paint its window or its light over the cards — the send-off
   // comes after the ceremony, when the hold is released and this function is repainted.
   if (pregameHold || guidanceOff() || openSheet || st.phase === 'GAME_OVER') {
-    lessonBeatNow = null;
+    publishLessonBeat(null);
     lessonBreath?.clear();
     hideLessonPlate();
     smartCockpit?.quiet?.(false);
@@ -6664,7 +6672,7 @@ function renderLessonGuide(): void {
   // there is no label — the first explanation takes the box.
   if (lessonStageActive()) {
     const stageKey = `stage:${level}`;
-    lessonBeatNow = null;
+    publishLessonBeat(null);
     lessonBreath?.clear();
     if (lessonShownKey !== stageKey) {
       lessonShownKey = stageKey;
@@ -6677,7 +6685,7 @@ function renderLessonGuide(): void {
   }
   // The first light waits for the opening hand to stop moving — never a fixed delay.
   if (!handSettled) {
-    lessonBeatNow = null;
+    publishLessonBeat(null);
     lessonBreath?.clear();
     hideLessonPlate();
     if (lessonShownKey) {
@@ -6740,7 +6748,7 @@ function renderLessonGuide(): void {
   // whisper, so the thing the cue names is still visibly pointed at; mastery may soften it, never
   // remove it.
   if (shown?.always && tier === 'silent') tier = 'whisper';
-  lessonBeatNow = shown;
+  publishLessonBeat(shown, lesson.locked);
   lessonTierShown = tier;
   lessonTierKind = kind;
   if (beat?.explain && beat.id !== lessonExplainId) { lessonExplainId = beat.id; lessonExplainAt = performance.now(); }
@@ -6770,7 +6778,7 @@ function renderLessonGuide(): void {
   // A wrong-tap answer owns the sign only on MY turn; while they play, the status cue speaks.
   if (!holdScore && !(mine && lessonAnswerText)) smartCockpit?.led?.(voice.display);
   if (!shown && !voice.box) {
-    lessonBeatNow = null;
+    publishLessonBeat(null);
     lessonBreath?.clear();
     hideLessonPlate();
     glassSurface.hide();
@@ -6805,6 +6813,7 @@ function renderOnboardingGuide(v: View) {
   // Every other screen keeps its own chrome: the plate never shows outside a lesson.
   hideLessonPlate();
   lessonBreath?.clear();
+  publishLessonBeat(null);
   smartCockpit?.quiet?.(false);
   delete document.documentElement.dataset.lesson;
   syncLessonPile(null);
