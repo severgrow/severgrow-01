@@ -471,14 +471,8 @@ try {
   // ---- 2. the guest signs in: same player, same matches ----
   fake.nextUser = 'alice';
   await d1.page.click('[data-acct="hub-google"]');
-  check('after Google, the hub is back and says signed in', await waitFor(async () => (await d1.page.locator('.acct-toast').innerText().catch(() => '')).includes('Signed in'), 25_000));
-  check('it returns to Play online', await hubOpen(d1.page));
-  // The sign-in that FORMS an account asks once for a nickname (aeb0064, 2026-10-15). This suite
-  // predates that step and stalled behind its sheet; it now proves the step appears, then skips it
-  // like a player would, keeping the generated name the checks below expect.
-  // REQUIRED SINCE 2026-11-13 (accounts/mount.ts openNickname(true)): the account-forming sign-in
-  // asks for a name the player types, with no Skip, and never offers the generated guest name.
-  // This used to skip the step; it now types a name and saves it, as a new player must.
+  check('after Google, the game says signed in', await waitFor(async () => (await d1.page.locator('.acct-toast').innerText().catch(() => '')).includes('Signed in'), 25_000));
+  check('the new account chooses a name before opening Play online', !(await d1.page.locator('#online-hub').isVisible()));
   const nickSave = d1.page.locator('[data-acct="nickname-save"]');
   check('the first sign-in asks for a nickname, once', await waitFor(() => nickSave.isVisible(), 10_000));
   check('a new account cannot skip naming itself', !(await d1.page.locator('[data-acct="nickname-skip"]').isVisible()));
@@ -487,6 +481,7 @@ try {
   await nickInput.fill('Alice');
   await nickSave.click();
   check('saving closes the nickname step', await waitFor(async () => !(await nickSave.isVisible()), 10_000));
+  check('it returns to Play online after saving', await hubOpen(d1.page));
   const acct1 = (await identity(d1.page))!;
   check('the account carries the chosen name', acct1.displayName === 'Alice', acct1.displayName);
   check('SAME player id after signing in (upgraded in place)', acct1.playerId === guest1.playerId && acct1.kind === 'account');

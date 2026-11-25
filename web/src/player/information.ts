@@ -361,6 +361,15 @@ html.futa04-information[data-step='throw'] #futa04-box #discard {
   filter: brightness(1.14) saturate(1.03);
   transition: opacity var(--ix-open) var(--ix-ease-open);
 }
+/* In a lesson the card is the first cue. The pile lights only once it can receive that card. */
+html.futa04-information[data-lesson][data-step='throw'] #futa04-box #discard:not(.futa04-throw-target) {
+  opacity: .64;
+  filter: none;
+}
+html.futa04-information[data-lesson][data-step='throw'] #futa04-box #discard:not(.futa04-throw-target) .gd-halo {
+  opacity: 0;
+  transition: none;
+}
 /* A picked card swells its target once, on the acknowledgement beat (owner, 2026-10-30:
    "make the pile bigger after player selects a card to throw"). Transform only: nothing reflows,
    so the hand and the neighbouring deck never move. It scales about the pile's own centre, never

@@ -6,8 +6,8 @@
 //   SHOTS=1 ... also writes docs/screens/accounts/*.png
 //
 // What it proves: the nickname step appears after the sign-in that FORMS an account and must be
-// answered (owner, 2026-10-28: an account TYPES its nickname — no suggested name, no skip, and a
-// reload brings it back until a name is saved), saving stores the typed name with the #tag
+// answered before using that account. A player can return to guest play and finish the step
+// on their next sign-in. Saving stores the typed name with the #tag
 // untouched, Settings can change it later, a guest never sees it, and a later sign-in on another
 // device does not ask again.
 import { spawn } from 'node:child_process';
@@ -15,7 +15,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { preview } from 'vite';
 import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
@@ -124,7 +124,9 @@ await new Promise<void>((resolve, reject) => {
 });
 const previewServer = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' });
 const origin = `http://127.0.0.1:${PORT}`;
-const browser = await chromium.launch({ executablePath: CHROME });
+const browser = process.env.ACCOUNTS_WEBKIT === '1'
+  ? await webkit.launch()
+  : await chromium.launch({ executablePath: CHROME });
 const shot = async (page: Page, name: string) => {
   if (!SHOTS) return;
   mkdirSync('docs/screens/accounts', { recursive: true });
@@ -228,6 +230,7 @@ try {
   check('the typed name is stored (normalised), not a generated one', after1.displayName === "Renée OH", String(after1.displayName));
   check('the #tag did not move on the rename', playerTag(after1.playerId) === playerTag(before1.playerId) && after1.playerId === before1.playerId);
 
+  await d1.page.locator('#online-hub').waitFor();
   await openSettings(d1.page);
   const myTag = `#${playerTag(after1.playerId)}`;
   check('Settings shows the new name with the same tag', await waitFor(async () => (await settingsText(d1.page)).includes(`Renée OH ${myTag}`)));
@@ -255,6 +258,41 @@ try {
   check('an empty name is not accepted', await sheetVisible(d2.page, 'acct-nickname'));
   await d2.page.reload();
   check('a reload brings the step back until a name is saved', await nicknameOpen(d2.page));
+  const waitingAccount = (await identity(d2.page))!.playerId;
+  await d2.page.evaluate(() => localStorage.setItem('severgrow.campaign.progress.v3', JSON.stringify({ version: 1, unlocked: 1, completed: [], best: {} })));
+  // Hold the save response until after the player leaves. A late response must never sign them in again.
+  let releaseSave = () => {};
+  const saveResponse = new Promise<void>((resolve) => { releaseSave = resolve; });
+  await d2.page.route('**/v1/players/me', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.continue();
+    await saveResponse;
+    await route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { player: { displayName: 'Bobbin' } } });
+  });
+  await d2.page.fill('#acct-nickname input', 'Bobbin');
+  const saving = d2.page.waitForRequest((req) => req.method() === 'PATCH' && req.url().endsWith('/v1/players/me'));
+  await d2.page.click('[data-acct="nickname-save"]');
+  await saving;
+  await d2.page.click('[data-acct="nickname-guest"]', { timeout: 5000 });
+  check('Back to guest play closes the sheet and drops the active account', await waitFor(async () =>
+    !(await sheetVisible(d2.page, 'acct-nickname')) && (await identity(d2.page))?.kind !== 'account'));
+  const delayed = d2.page.waitForResponse((res) => res.request().method() === 'PATCH' && res.url().endsWith('/v1/players/me'));
+  releaseSave();
+  await delayed;
+  await d2.page.unroute('**/v1/players/me');
+  check('a late nickname save cannot sign the guest back into the account', await waitFor(async () =>
+    (await d2.page.locator('#menu-login').textContent())?.trim().toLowerCase() === 'log in' && (await identity(d2.page))?.kind !== 'account'));
+  check('leaving keeps the campaign save', await d2.page.evaluate(() => localStorage.getItem('severgrow.campaign.progress.v3') !== null));
+  await d2.page.reload();
+  check('the guest menu survives reload without the nickname sheet', await waitFor(() => sheetVisible(d2.page, 'menu-play')) && !(await nicknameOpen(d2.page, 1_000)));
+  await openMenuEntry(d2.page, 'menu-campaign');
+  check('the guest can start a lesson', await waitFor(() => sheetVisible(d2.page, 'game')));
+  await d2.page.click('#hud-menu');
+  await d2.page.click('#gm-main');
+  await d2.page.click('#menu-login');
+  if (await waitFor(() => sheetVisible(d2.page, 'acct-email'), 3_000)) {
+    await d2.page.click('[data-acct="email-google"]');
+  }
+  check('signing back in resumes naming the same account', await nicknameOpen(d2.page) && (await identity(d2.page))?.playerId === waitingAccount);
   await saveName(d2.page, 'Bobbin');
   check('typing a name closes it', await waitFor(async () => !(await sheetVisible(d2.page, 'acct-nickname'))));
   check('the typed name is the account\'s name', ((await identity(d2.page))?.displayName ?? '') === 'Bobbin');

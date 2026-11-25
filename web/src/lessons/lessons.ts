@@ -1018,7 +1018,10 @@ const lightFor = (lesson: Lesson, s: State, ctx: BeatCtx, move: Action, legal: r
     case 'EndAct':
       return beat('end', W.tapThrow, { t: 'end' });
     case 'Discard':
-      if (ctx.throwPending === move.card) return beat('throw-pile', W.tapThrowPile, { t: 'discard' });
+      // The active target belongs to the card the player actually picked, even if it was not the
+      // suggested throw in an open lesson. Only a still-legal throw can arm the pile.
+      if (legal.some((a) => a.t === 'Discard' && a.card === ctx.throwPending))
+        return beat('throw-pile', W.tapThrowPile, { t: 'discard' });
       return beat(`throw:${move.card}`, W.throwCard, { t: 'card', id: move.card });
     default:
       return beat('wait', W.notYet, { t: 'none' });

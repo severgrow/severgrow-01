@@ -26,6 +26,7 @@ import { clearAccountBoundProgress } from './signout-reset.js';
 import { DISPLAY_NAME_MAX } from '../../../server/src/display-name.js';
 import { cachedTerritory, readTerritoryWallet } from '../online/territory-cache.js';
 import { glassBaseCss } from '../player/glass-surface.js';
+import { ICONS } from '../ui/icons.js';
 import { installProfileUI, profileColour } from './profile.js';
 import { EMAIL_ON_KEY, GOOGLE_ON_KEY, paintAccountKey } from './menu-key.js';
 import type { ProfileFacts } from './profile.js';
@@ -87,6 +88,13 @@ ${glassBaseCss('.acct-glass')}
 #acct-google-return { z-index:97; }
 .acct-scrim:has(+ #acct-google-return) { z-index:96; }
 .acct-glass h3 { margin:6px 0 0; font:700 14px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.04em; color:#e2d4b4; }
+.acct-policy-head { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; position:sticky;
+  top:0; z-index:1; min-height:44px; background:rgba(8,10,10,.96); }
+.acct-policy-head h2 { grid-column:2; text-align:center; text-wrap:balance; overflow-wrap:anywhere; }
+.acct-policy-head .icon-only { grid-column:3; }
+@media (min-width:1024px) and (pointer:fine) {
+  .acct-glass:is(#acct-privacy, #acct-terms) { width:min(640px, calc(100vw - 32px)); padding-inline:24px; }
+}
 .acct-glass h2 { margin:0; font:700 18px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.04em; color:#f6ecd8; }
 .acct-glass p, .acct-glass li { margin:0; color:#e2d4b4; line-height:1.45; }
 .acct-glass ul { margin:0; padding-left:18px; display:grid; gap:6px; }
@@ -319,9 +327,22 @@ export const mountAccounts = async (): Promise<void> => {
   style.textContent = CSS;
   document.head.append(style);
 
+  const policyHeading = (title: string, label: string, key: string, dismiss: () => void) => {
+    const head = el('header', 'acct-policy-head');
+    const close = button('icon-only', '', key);
+    close.setAttribute('aria-label', label);
+    close.innerHTML = `<span class="i" aria-hidden="true">${ICONS.close}</span>`;
+    close.addEventListener('click', dismiss);
+    head.append(el('h2', '', title), close);
+    return head;
+  };
+
   // ---- 0. the privacy policy at futasaku.com/#privacy (every build, even offline-only ones) ----
   const privacy = sheet('acct-privacy', PRIVACY.title);
-  privacy.panel.append(el('h2', '', PRIVACY.title), el('p', 'acct-small', PRIVACY.updated), el('p', '', PRIVACY.intro));
+  privacy.panel.append(
+    policyHeading(PRIVACY.title, PRIVACY.close, 'privacy-close', privacy.close),
+    el('p', 'acct-small', PRIVACY.updated), el('p', '', PRIVACY.intro),
+  );
   // The same document at its canonical, crawlable address (real HTML, no JavaScript needed). The
   // panel stays the offline-friendly view; this normal anchor just makes the two visibly one page.
   const canonicalPolicy = el('a', 'acct-linkbtn', 'futasaku.com/privacy');
@@ -335,13 +356,6 @@ export const mountAccounts = async (): Promise<void> => {
     for (const line of s.lines) ul.append(el('li', '', line));
     privacy.panel.append(ul);
   }
-  {
-    const close = button('acct-btn', PRIVACY.close, 'privacy-close');
-    const row = el('div', 'acct-actions row');
-    row.append(close);
-    privacy.panel.append(row);
-    close.addEventListener('click', () => privacy.close());
-  }
   const openPrivacy = () => {
     privacy.open(() => {
       if (location.hash === '#privacy') history.replaceState(history.state, '', location.pathname + location.search);
@@ -350,7 +364,10 @@ export const mountAccounts = async (): Promise<void> => {
   };
   // ---- 0b. the terms of use at futasaku.com/#terms (launch readiness, 2026-11-12), the same panel ----
   const terms = sheet('acct-terms', TERMS.title);
-  terms.panel.append(el('h2', '', TERMS.title), el('p', 'acct-small', TERMS.updated), el('p', '', TERMS.intro));
+  terms.panel.append(
+    policyHeading(TERMS.title, TERMS.close, 'terms-close', terms.close),
+    el('p', 'acct-small', TERMS.updated), el('p', '', TERMS.intro),
+  );
   {
     const canonicalTerms = el('a', 'acct-linkbtn', 'futasaku.com/terms');
     canonicalTerms.href = './terms/';
@@ -363,11 +380,6 @@ export const mountAccounts = async (): Promise<void> => {
       for (const line of s.lines) ul.append(el('li', '', line));
       terms.panel.append(ul);
     }
-    const close = button('acct-btn', TERMS.close, 'terms-close');
-    const row = el('div', 'acct-actions row');
-    row.append(close);
-    terms.panel.append(row);
-    close.addEventListener('click', () => terms.close());
   }
   const openTerms = () => {
     terms.open(() => {
@@ -674,11 +686,7 @@ export const mountAccounts = async (): Promise<void> => {
     }
   }
   signInGate.settle();
-  if (bootSignIn) {
-    showWelcome(bootSignIn);
-    const { returnTo } = bootSignIn;
-    setTimeout(() => go(returnTo), 0);
-  }
+  if (bootSignIn) showWelcome(bootSignIn);
 
   // ---- 2. Supported sign-in methods (one shared settings request). ----
   const authSettings = authJson(`${supa.url}/auth/v1/settings`,{headers:{apikey:supa.key}});
@@ -720,10 +728,11 @@ export const mountAccounts = async (): Promise<void> => {
   const emailPanel = mountEmailPanel(emailSheet.panel,{supabase:supa,alternative:emailGoogle,
     complete: async (access, active) => {
       const completed = await completeSignIn(access, 'email', emailReturnTo, active);
+      emailPanel.clearVerifiedDraft();
       emailSheet.close();
       showWelcome(completed);
-      go(completed.returnTo);
-      if (pendingNicknamePrompt(kv) === completed.identity.playerId) openNickname(true);
+      if (pendingNicknamePrompt(kv) === completed.identity.playerId) openNickname(true, completed.returnTo);
+      else go(completed.returnTo);
     }, close:()=>emailSheet.close()});
   const openEmail = (returnTo:ReturnTo) => {
     warmSignIn();
@@ -1214,13 +1223,17 @@ export const mountAccounts = async (): Promise<void> => {
   /**
    * Choose a name. AFTER THE SIGN-IN THAT FORMED THE ACCOUNT it is required (owner, 2026-10-28: "if
    * someone creates an account they have to type in their nickname" — the generated nature names
-   * are for guests): the box starts empty, there is no skip, the scrim and Escape do not close it,
-   * and it comes back after a reload until a name is saved. FROM SETTINGS it is the old, optional
+   * are for guests): the box starts empty, and it comes back until a name is saved. The guest
+   * exit signs out locally and leaves the naming step pending. FROM SETTINGS it is the optional
    * rename, prefilled. The server re-checks the name (server/src/display-name.ts); this only reports.
    */
-  const submitNickname = async (input: HTMLInputElement, status: HTMLElement, save: HTMLButtonElement, skip: HTMLButtonElement | null) => {
+  const submitNickname = async (
+    input: HTMLInputElement, status: HTMLElement, save: HTMLButtonElement, back: HTMLButtonElement,
+    returnTo: ReturnTo, required: boolean,
+  ) => {
     const s = signedIn();
-    if (!s) return;
+    if (!s || save.disabled) return;
+    const stillNaming = () => input.isConnected && signedIn()?.identity.token === s.identity.token;
     if (input.value.trim().length === 0) {
       status.textContent = ACCOUNT.nicknameError;
       status.dataset.tone = 'bad';
@@ -1228,30 +1241,33 @@ export const mountAccounts = async (): Promise<void> => {
       return;
     }
     save.disabled = true;
-    if (skip) skip.disabled = true;
+    back.disabled = !required;
     status.textContent = ACCOUNT.working;
     status.dataset.tone = '';
     try {
       const res = await apiPatch('/v1/players/me', { displayName: input.value }, s.identity.token);
+      if (!stillNaming()) return;
       const player = res.ok ? (res.json.player as { displayName?: unknown } | undefined) : undefined;
       if (!player || typeof player.displayName !== 'string') throw new Error(res.status === 400 ? 'invalid-name' : 'service-unavailable');
       // Keep this device's identity honest, so Settings and the lobby show the NEW name at once.
       // The #tag is derived from the player id, so it is untouched and stays exactly as it was.
       writeIdentity(kv, { ...s.identity, displayName: player.displayName });
       notifyIdentityChanged({ ...s.identity, displayName: player.displayName });
-      clearNicknamePrompt(kv);
+      if (pendingNicknamePrompt(kv) === s.identity.playerId) clearNicknamePrompt(kv);
       nickSheet.close();
       renderSettings();
       say(ACCOUNT.nicknameSaved);
+      go(returnTo);
     } catch (error) {
+      if (!stillNaming()) return;
       status.textContent = !navigator.onLine ? ACCOUNT.offline : error instanceof Error && error.message === 'invalid-name' ? ACCOUNT.nicknameError : ACCOUNT.unavailable;
       status.dataset.tone = 'bad';
       save.disabled = false;
-      if (skip) skip.disabled = false;
+      back.disabled = false;
     }
   };
 
-  const openNickname = (required = false) => {
+  const openNickname = (required = false, returnTo: ReturnTo = 'menu') => {
     const s = signedIn();
     if (!s) return;
     nickSheet.panel.textContent = '';
@@ -1269,22 +1285,46 @@ export const mountAccounts = async (): Promise<void> => {
     input.setAttribute('autocomplete', 'off');
     input.setAttribute('spellcheck', 'false');
     input.setAttribute('aria-label', ACCOUNT.nicknamePlaceholder);
-    const save = button('acct-btn', ACCOUNT.nicknameSave, 'nickname-save');
-    const skip = required ? null : button('acct-btn', ACCOUNT.nicknameSkip, 'nickname-skip');
+    const save = button(required ? 'acct-btn primary' : 'acct-btn', ACCOUNT.nicknameSave, 'nickname-save');
+    const back = required
+      ? button('acct-btn', ACCOUNT.nicknameGuest, 'nickname-guest')
+      : button('acct-btn', ACCOUNT.nicknameSkip, 'nickname-skip');
     const actions = el('div', 'acct-actions row');
-    if (skip) actions.append(skip);
-    actions.append(save);
+    actions.append(back, save);
     nickSheet.panel.append(el('h2', '', ACCOUNT.nicknameTitle), el('p', '', required ? ACCOUNT.nicknameRequiredBody : ACCOUNT.nicknameBody), input, status, actions);
-    skip?.addEventListener('click', () => nickSheet.close());
-    save.addEventListener('click', () => void submitNickname(input, status, save, skip));
+    back.addEventListener('click', () => {
+      if (required && signedIn()?.identity.playerId === s.identity.playerId) {
+        // A linked guest's old token may now belong to the account. Start from a genuinely
+        // signed-out device and leave local lessons and the pending nickname in storage.
+        try {
+          if (!kv) throw new Error('storage-unavailable');
+          kv.remove(IDENTITY_STORAGE_KEY);
+        } catch {
+          status.textContent = ACCOUNT.unavailable;
+          status.dataset.tone = 'bad';
+          return;
+        }
+        clearAccount(kv);
+        toast.hidden = true;
+        notifyIdentityChanged(null);
+        window.dispatchEvent(new Event('futasaku:identity'));
+      }
+      nickSheet.close();
+      if (required) {
+        document.querySelector<HTMLElement>('#sheet-settings:not([hidden]) [data-close]')?.click();
+        document.querySelector<HTMLElement>('#play-menu:not([hidden]) #play-back')?.click();
+        document.getElementById('menu-play')?.focus({ preventScroll: true });
+      }
+    });
+    save.addEventListener('click', () => void submitNickname(input, status, save, back, returnTo, required));
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
-        void submitNickname(input, status, save, skip);
+        void submitNickname(input, status, save, back, returnTo, required);
       }
     });
     nickSheet.open(undefined, { locked: required });
-    // `open` focuses the first button, which would make "Skip for now" feel like the primary action.
+    // Start in the name field so focus reaches the player’s first action.
     input.focus({ preventScroll: true });
   };
 
@@ -1350,12 +1390,10 @@ export const mountAccounts = async (): Promise<void> => {
     menuLogin.click();
   }
   // ---- 6. the new account's name step, right after the sign-in that formed this account ----
-  // Owed until a name is saved (owner, 2026-10-28): a reload brings it back, and it cannot be skipped.
-  // A later sign-in on another device is 'signed-in' and never sets the invitation, so an existing
-  // account is never asked again.
+  // A reload or a later sign-in with the same account brings the pending step back.
   const pendingNickname = pendingNicknamePrompt(kv);
-  if (pendingNickname && signedIn()?.identity.playerId === pendingNickname) openNickname(true);
-  else if (pendingNickname && !signedIn()) clearNicknamePrompt(kv);
+  if (pendingNickname && signedIn()?.identity.playerId === pendingNickname) openNickname(true, bootSignIn?.returnTo);
+  else if (bootSignIn) go(bootSignIn.returnTo);
   // The lobby rewrites identity (first guest, link codes, a 401 reset); keep both views honest.
   for (const id of ['menu-settings', 'gm-settings']) document.getElementById(id)?.addEventListener('click', () => setTimeout(renderSettings, 0));
   document.getElementById('menu-online')?.addEventListener('click', () => setTimeout(refresh, 0));

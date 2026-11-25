@@ -80,7 +80,7 @@ export const CHAT_CSS = `
 .match-chat-phrase-toggle{position:relative;flex:none;width:44px;padding:0!important;border:0!important;display:grid;place-items:center;}
 .match-chat-phrase-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;}
 .match-chat-phrase-toggle[aria-expanded='true']{color:#b8c8ad;background:#728b681a;}
-.match-chat-phrases {position:absolute;right:12px;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:2px;width:min(240px,calc(100% - 24px));padding:6px;box-sizing:border-box;max-height:max(56px,calc(var(--chat-height,500px) - 164px));overflow:auto;overscroll-behavior:contain;background:rgba(12,15,14,.94);backdrop-filter:var(--dark-glass-blur);border:1px solid #e8ddc52b;border-radius:9px;box-shadow:0 8px 24px #0005;z-index:2;}
+.match-chat-phrases {position:absolute;right:12px;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:2px;width:min(240px,calc(100% - 24px));padding:6px;box-sizing:border-box;max-height:max(56px,calc(var(--chat-height,500px) - 164px));overflow:auto;overscroll-behavior:contain;background:rgba(12,15,14,.94);backdrop-filter:var(--dark-glass-blur);border:0;border-radius:9px;box-shadow:0 8px 24px #0005;z-index:2;}
 
 .match-chat-phrases button {font-size:15px;text-align:left;border:0;padding:6px 12px;}
 /* The report reason window (owner, 2026-10-26): the ··· drawer that used to hold it is gone, so it

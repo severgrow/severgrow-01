@@ -5,7 +5,7 @@ import { createEmailAuth, emailAddress, emailCode } from './email-auth.js';
 export const mountEmailPanel = (panel: HTMLElement, hooks: {
   supabase: {url:string;key:string}; alternative?:HTMLButtonElement;
   complete:(access:string, active:()=>boolean)=>Promise<void>; close:()=>void;
-}): {reset:()=>void; cancel:()=>void} => {
+}): {reset:()=>void; cancel:()=>void; clearVerifiedDraft:()=>void} => {
   const auth = createEmailAuth(hooks.supabase);
   const make = <K extends keyof HTMLElementTagNameMap>(tag:K,text='') => {
     const node=document.createElement(tag); node.textContent=text; return node;
@@ -82,5 +82,13 @@ export const mountEmailPanel = (panel: HTMLElement, hooks: {
   close.addEventListener('click',hooks.close);
   const cancel=()=>{generation++;busy=false;pendingAccess=null;code.value='';paint();};
   paint();
-  return {cancel,reset:()=>{cancel();setStatus(address?ACCOUNT.emailSent(address):'');}};
+  const clearVerifiedDraft = () => {
+    // The email code was consumed by a successful sign-in. Reopening must start a fresh request.
+    if (address) resendAt.delete(address.toLowerCase());
+    address = null;
+    email.value = '';
+    cancel();
+    setStatus('');
+  };
+  return {cancel,reset:()=>{cancel();setStatus(address?ACCOUNT.emailSent(address):'');},clearVerifiedDraft};
 };

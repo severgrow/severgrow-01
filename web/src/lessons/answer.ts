@@ -47,7 +47,10 @@ export const tapIsLit = (lit: Lit, tap: Tap): boolean => {
  * Why this tap cannot do anything now, or null when it can. `locked` (levels 1-3): a legal tap that is
  * not the lit one is answered too, so the player is led back to the light instead of off the lesson.
  */
-export const tapAnswer = (s: State, selected: number | null, tap: Tap, lit: Lit | null = null, locked = false, placing = false): string | null => {
+export const tapAnswer = (
+  s: State, selected: number | null, tap: Tap, lit: Lit | null = null, locked = false, placing = false,
+  onTooWeak?: (cardId: number, key: string) => void,
+): string | null => {
   if (s.phase === 'GAME_OVER' || tap.t === 'other') return null;
   if (s.actor !== YOU) return W.theirTurnNow;
   const v = viewFor(s, YOU);
@@ -103,7 +106,10 @@ export const tapAnswer = (s: State, selected: number | null, tap: Tap, lit: Lit 
     if (tile?.owner === YOU) return W.ownTile;
     const blocker = claimBlocker(v, YOU, coord, card.rank);
     if (blocker === 'OVERGROW_FORBIDDEN') return W.theirTileSafe;
-    if (blocker === 'NOT_STRONGER' && tile) return W.tooWeak(card.rank, tile.strength);
+    if (blocker === 'NOT_STRONGER' && tile) {
+      onTooWeak?.(card.id, key);
+      return W.tooWeak(card.rank, tile.strength);
+    }
     const touches = allNeighbors(coord).some((n) => s.board[coordKey(n)]?.owner === YOU);
     if (!touches) return W.connect;
     if ((s.sproutsThisTurn ?? 0) > 0) return W.notYet;

@@ -1078,7 +1078,7 @@ html.reduce-motion .world-selection { animation: none; }
   border-radius: 15px; color: #e8ddc5;
   background: rgba(10, 13, 11, .66);
   -webkit-backdrop-filter: blur(6px) saturate(1.05); backdrop-filter: blur(6px) saturate(1.05);
-  box-shadow: inset 0 1px 0 #e8ddc514, 0 14px 34px rgba(0, 0, 0, .28);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .28);
   transform-origin: top right;
 }
 .world-panel[hidden] { display: none; }
@@ -1090,8 +1090,8 @@ html.reduce-motion .world-selection { animation: none; }
 /* An empty cell the close key's width (left) keeps the title exactly centred. */
 .world-panel-spacer { width: 44px; }
 .world-panel-title {
-  margin: 0; text-align: center; font-size: .66rem; font-weight: 700; letter-spacing: .2em;
-  text-transform: uppercase; color: #e8ddc5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin: 0; text-align: center; font: var(--w-display, 700) 1rem/1.2 var(--font-display, Georgia, serif);
+  letter-spacing: .005em; color: #e8ddc5; overflow-wrap: anywhere; text-wrap: balance;
 }
 .world-panel-close {
   justify-self: center; width: 44px; height: 44px; display: grid; place-items: center;
@@ -1484,8 +1484,7 @@ html.reduce-motion .world-keys .world-key { will-change: auto; }
   display: flex; flex-direction: column; gap: 6px; padding: 10px; box-sizing: border-box;
   border-radius: 15px; color: #e8ddc5; background: rgba(10, 13, 11, .62);
   -webkit-backdrop-filter: blur(6px) saturate(1.05); backdrop-filter: blur(6px) saturate(1.05);
-  box-shadow: inset 0 1px 0 #e8ddc514, 0 14px 34px rgba(0, 0, 0, .28);
-
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .28);
 }
 .world-chat[hidden] { display: none; }
 @keyframes world-chat-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }

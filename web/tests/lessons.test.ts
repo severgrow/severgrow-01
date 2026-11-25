@@ -715,7 +715,11 @@ describe('wrong taps always get an answer', () => {
     const l2 = lessonFor(2)!;
     const s = apply(lessonOpening(l2), { t: 'Draw', from: 'deck' });
     const low = s.hands[0].find((c) => c.rank === 2 && c.suit !== null)!;
-    expect(tapAnswer(s, low.id, { t: 'hex', key: '0,0' })).toBe(LESSON.tooWeak(2, 4));
+    const cues: [number, string][] = [];
+    const cue = (card: number, key: string) => cues.push([card, key]);
+    expect(tapAnswer(s, low.id, { t: 'hex', key: '0,0' }, null, false, false, cue)).toBe(LESSON.tooWeak(2, 4));
+    expect(tapAnswer(s, low.id, { t: 'hex', key: '2,-2' }, null, false, false, cue)).toBe(LESSON.isTheirHome);
+    expect(cues).toEqual([[low.id, '0,0']]);
   });
   it('a Bomb aimed at a tile that does not touch yours says MUST TOUCH YOUR TILES', () => {
     const l7 = lessonFor(7)!;

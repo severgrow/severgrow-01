@@ -52,8 +52,11 @@ const hook = <T>(p: Page, f: string): Promise<T> => p.evaluate((name) => {
 }, f) as Promise<T>;
 const idle = (p: Page) => p.waitForFunction(() => { const h = (window as any).__severgrow; return !!h && !h.busy(); }, undefined, { timeout: 30000 });
 
-const newPage = async (w = 390, h = 844) => {
-  const page = await browser.newPage({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+const newPage = async (w = 390, h = 844, desktop = false) => {
+  const page = await browser.newPage({
+    viewport: { width: w, height: h }, isMobile: !desktop, hasTouch: !desktop,
+    deviceScaleFactor: desktop ? 2 : 1,
+  });
   // A page that is not the active tab gets its requestAnimationFrame loop throttled to about 1 fps,
   // which turns the page's own clock (the 650 ms guard is measured on it) into a coin toss. Bring
   // each page to the front so the timings this suite asserts are the app's, not the browser's
@@ -120,6 +123,7 @@ const openNextLevel = async (p: Page, settleMs = 300) => {
     return !l || (!l.stage && l.handSettled);
   }, undefined, { timeout: 15000 });
   if (settleMs) await p.waitForTimeout(settleMs);
+  return asked;
 };
 
 /**
@@ -948,8 +952,7 @@ try {
       await page.waitForTimeout(500);
       const beat = await hook<any>(page, 'lesson');
       const g = await geometry(page);
-      check(g.plateCopy.includes('three in order in one suit'), `${tag}: the Bloom sentence says three in order in one suit`);
-      check(!g.plateCopy.includes('in a row'), `${tag}: the Bloom sentence never says in a row`);
+      check(g.plateCopy === LESSON.cardsThatBloomLine, `${tag}: the Bloom caption is the approved lesson sentence`);
       const ex = await page.evaluate(`(() => {
         const plate = document.getElementById('lesson-plate');
         const box = plate.querySelector('.lesson-example');
@@ -1461,6 +1464,141 @@ try {
       await page.close();
     }
   }
+  if (ONLY === 'all' || ONLY === 'firstReturn') {
+    const { page, errors } = await newPage();
+    try {
+      await page.goto(URL3);
+      await openNextLevel(page, 0);
+      const caption = page.locator('#lesson-plate .lesson-copy');
+      await caption.waitFor();
+      check(await caption.textContent() === LESSON.yourHomeLine, 'the first explanation is visible');
+      const before = await hook(page, 'state');
+      await dismissExplanation(page);
+      check(await caption.textContent() === LESSON.theirHomeLine, 'the normal lesson advanced');
+      const repeat = page.getByRole('button', { name: 'Replay lesson instruction', exact: true });
+      await repeat.waitFor();
+      check(await repeat.evaluate((button) => button.classList.contains('lesson-replay-nudge')),
+        'the Replay key lights when an explanation closes');
+      await page.waitForFunction(() => !document.querySelector('.lesson-replay-nudge'));
+      check(await repeat.isVisible(), 'Replay stays available after the light settles');
+      await repeat.click();
+      check(await caption.textContent() === LESSON.yourHomeLine, 'Replay opens the previous explanation');
+      assert.deepEqual(await hook(page, 'state'), before, 'Replay never changes the match');
+      await page.keyboard.press('Escape');
+      check(await caption.textContent() === LESSON.theirHomeLine, 'Escape goes back to the current explanation');
+
+      const leave = async () => {
+        await page.locator('#hud-menu').click();
+        await page.locator('#gm-main').click();
+        await page.locator('#menu-play').waitFor();
+      };
+      const saved = page.locator('#lesson-save-notice');
+      await leave();
+      await page.waitForFunction(() => {
+        const notice = document.getElementById('lesson-save-notice');
+        return notice && !notice.hidden && notice.textContent === 'Progress saved on this device.';
+      });
+      console.log('  ok  first guest leave confirms the save');
+      check(await openNextLevel(page, 0), 'the unfinished lesson is offered on return');
+      await leave();
+      check(!(await saved.isVisible()), 'the device-save notice only appears once');
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  }
+  if (ONLY === 'all' || ONLY === 'weakCard') {
+    const { page, errors } = await newPage();
+    try {
+      const completed = CAMPAIGN_LEVELS.slice(0, 3).map((level) => level.id);
+      await page.addInitScript((ids) => {
+        localStorage.setItem('futa05-3:severgrow.campaign.progress.v3', JSON.stringify({
+          version: 1, unlocked: 4, completed: ids, best: {},
+        }));
+      }, completed);
+      await page.goto(URL3);
+      await openNextLevel(page, 0);
+      const deck = (await litPoints(page, { t: 'deck' }))[0]!;
+      await page.mouse.click(deck.x, deck.y);
+      await idle(page);
+      await page.waitForFunction(() => (window as any).__severgrow?.lesson?.()?.beat?.id === '4:idea:cut');
+      await dismissExplanation(page);
+      const before = await hook<{ hands: Array<Array<{ id: number; rank: number }>> }>(page, 'state');
+      const low = before.hands[0]!.find((card) => card.rank === 2)!;
+      await page.locator(`#hand [data-card="${low.id}"]`).click({ force: true });
+      await page.waitForFunction((id) => (window as any).__severgrow?.sel?.()?.card === id, low.id);
+      const target = (await litPoints(page, { t: 'hex', key: '0,-1' }))[0]!;
+      await page.mouse.click(target.x, target.y);
+      const cardLight = page.locator(`#hand [data-card="${low.id}"] .lesson-rank-light`);
+      const tileLight = page.locator('#board .tile[data-key="0,-1"] .lesson-rank-light');
+      await Promise.all([cardLight.waitFor({ state: 'attached' }), tileLight.waitFor({ state: 'attached' })]);
+      check(await page.locator('.lesson-rank-light').count() === 2, 'only the card and target numbers light');
+      assert.deepEqual(await hook(page, 'state'), before, 'the cue does not change the match');
+      await page.waitForFunction(() => !document.querySelector('.lesson-rank-light'));
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.mouse.click(target.x, target.y);
+      check(await page.locator('.lesson-rank-light').count() === 0, 'the moving light respects reduced motion');
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  }
+  if (ONLY === 'all' || ONLY === 'lessonInstall') {
+    const { page, errors } = await newPage();
+    try {
+      const completed = CAMPAIGN_LEVELS.slice(0, 3).map((level) => level.id);
+      await page.addInitScript((ids) => {
+        localStorage.setItem('futa05-3:severgrow.campaign.progress.v3', JSON.stringify({
+          version: 1, unlocked: 4, completed: ids, best: {},
+        }));
+      }, completed);
+      await page.goto(URL3);
+      await openNextLevel(page, 0);
+      check((await hook<{ level: number }>(page, 'lesson')).level === 4, 'the guest started Lesson 4');
+      check((await tapOnlyTheLight(page, 4)).winner === 0, 'the guest won Lesson 4');
+      await page.waitForSelector('#gameover:not([hidden])');
+      const install = page.locator('#install-prompt');
+      await page.waitForTimeout(1100);
+      check(!(await install.isVisible()), 'no install invitation on the lesson result');
+      await page.locator('#go-rematch').evaluate((button: HTMLButtonElement) => button.click());
+      await page.waitForFunction(() => (window as any).__severgrow?.lesson?.()?.level === 5);
+      await page.waitForTimeout(1100);
+      check(!(await install.isVisible()), 'no install invitation in the next lesson');
+      await page.locator('#hud-menu').click();
+      await page.locator('#gm-main').click();
+      await page.locator('#menu-play').waitFor();
+      await install.waitFor();
+      check(await install.isVisible(), 'the deferred invitation appears on the main menu');
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  }
+  if (ONLY === 'all' || ONLY === 'desktopFrame') {
+    for (const [w, h] of [[1280, 694], [1440, 781], [2048, 1107]]) {
+      const { page, errors } = await newPage(w, h, true);
+      try {
+        await page.goto(URL3, { waitUntil: 'domcontentloaded' });
+        await openNextLevel(page, 0);
+        for (const entry of ['cold start', 'resume'] as const) {
+          if (entry === 'resume') {
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            check(await openNextLevel(page, 0), `desktop ${w}x${h}: offered the saved lesson after refresh`);
+          }
+          await page.waitForSelector('#lesson-plate:not([hidden]) .lesson-copy');
+          const board = await geometry(page);
+          const { union, scroll } = board;
+          const quad = await page.evaluate(() => document.documentElement.dataset.quad === '1');
+          check(quad && !!union && union.w > 0 && union.x >= 0 && union.y >= 0 &&
+            union.right <= scroll.iw / 2 + 1 && union.bottom <= scroll.ih,
+          `desktop ${w}x${h} ${entry}: the entire board is visible in the left half (${JSON.stringify(union)})`);
+        }
+        assert.deepEqual(errors, [], `desktop ${w}x${h}: no page errors`);
+      } finally {
+        await page.close();
+      }
+    }
+  }
   if (ONLY === 'all' || ONLY === 'redesign') {
     console.log('\nRedesign: one borderless box, tap-to-dismiss, a lifted card that still throws:');
     const boxText = (p: Page) => p.evaluate(() => {
@@ -1542,6 +1680,14 @@ try {
         check(!!b3 && b3.id === '1:intro:first-draw', `${tag}: a tap anywhere advances (${b3?.id})`);
         check((await boxText(page)) === LESSON.tapDrawLine, `${tag}: the first-draw sentence is in the box`);
         copy.push(await boxText(page));
+        const drawLights = await page.evaluate(() => {
+          return {
+            draw: getComputedStyle(document.querySelector('#deck .pile-card')!, '::after').display,
+            throw: getComputedStyle(document.querySelector('#discard .pile-card')!, '::after').display,
+          };
+        });
+        check(drawLights.draw !== 'none' && drawLights.throw === 'none',
+          `${tag}: only the Draw pile shines while the lesson is asking for it (${JSON.stringify(drawLights)})`);
 
         // 4. ONE tap on the lit Draw pile while the sentence is open: it closes the sentence AND
         // draws (owner, 2026-10-20: "the first tap with this window open - if tapped on the
@@ -1657,6 +1803,18 @@ try {
         check((await boxText(page)) === LESSON.throwLine, `${tag}: the Throw sentence is in the box`);
         copy.push(await boxText(page));
         check(b7.lit.t === 'card', `${tag}: the Throw explanation points at a card`);
+        const throwLight = () => page.evaluate(() => {
+          const pile = document.querySelector<HTMLButtonElement>('#discard')!;
+          const halo = pile.querySelector('.gd-halo')!;
+          return {
+            enabled: !pile.disabled,
+            armed: pile.classList.contains('futa04-throw-target'),
+            halo: Number(getComputedStyle(halo).opacity),
+          };
+        });
+        const beforePick = await throwLight();
+        check(!beforePick.enabled && !beforePick.armed && beforePick.halo === 0,
+          `${tag}: the Throw pile is dark until the card is picked (${JSON.stringify(beforePick)})`);
         // 10. ONE tap on the lit Throw card: the sentence closes AND the card is picked for the
         // throw, so the Throw pile is the only thing left to tap.
         const throwCardPt = (await litPoints(page, b7.lit))[0]!;
@@ -1665,6 +1823,9 @@ try {
         check(!!b8 && b8.id === 'throw-pile' && b8.say === LESSON.tapThrowPile && b8.lit.t === 'discard',
           `${tag}: one tap on the lit Throw card picks it and lights the Throw pile (${b8?.id})`);
         check((await boxText(page)) === '', `${tag}: the Throw sentence closed on that same tap`);
+        const afterPick = await throwLight();
+        check(afterPick.enabled && afterPick.armed && afterPick.halo >= .9,
+          `${tag}: the Throw pile takes the light after the card is picked (${JSON.stringify(afterPick)})`);
         // 11. The Throw pile: the tap throws the card and ends the turn.
         const pilePt = (await litPoints(page, b8.lit))[0]!;
         await tap(page, pilePt);

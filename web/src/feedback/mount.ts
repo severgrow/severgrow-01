@@ -202,7 +202,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
 };
 
 /** One glass sheet over a scrim; closes on Escape or a tap outside. */
-const sheet = (id: string, label: string) => {
+const sheet = (id: string, label: string, onClose?: () => void) => {
   const scrim = el('div', 'fb-scrim');
   const panel = el('section', 'fb-glass');
   panel.id = id;
@@ -211,16 +211,33 @@ const sheet = (id: string, label: string) => {
   panel.setAttribute('aria-label', label);
   scrim.hidden = panel.hidden = true;
   document.body.append(scrim, panel);
+  let opener: HTMLElement | null = null;
   const close = () => {
     scrim.hidden = panel.hidden = true;
+    if (opener?.getClientRects().length) opener.focus({ preventScroll: true });
+    opener = null;
+    onClose?.();
   };
   scrim.addEventListener('click', close);
   panel.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') close();
+    if (e.isComposing) return;
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      close();
+    }
+    if (e.key === 'Tab') {
+      const controls = [...panel.querySelectorAll<HTMLElement>('button:not(:disabled), textarea:not(:disabled)')]
+        .filter((control) => control.getClientRects().length);
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+    }
   });
   return {
     panel,
     open: () => {
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       scrim.hidden = panel.hidden = false;
     },
     close,
@@ -276,7 +293,9 @@ export const mountFeedback = (): void => {
   window.addEventListener('online', flush);
 
   // ---- the tester guide (futasaku.com/#beta) ----
-  const guide = sheet('fb-guide', BETA_GUIDE.title);
+  const guide = sheet('fb-guide', BETA_GUIDE.title, () => {
+    if (location.hash === '#beta') history.replaceState(history.state, '', location.pathname + location.search);
+  });
   const fillGuide = () => {
     guide.panel.textContent = '';
     guide.panel.append(el('h2', '', BETA_GUIDE.title), el('p', '', BETA_GUIDE.intro));
@@ -289,10 +308,7 @@ export const mountFeedback = (): void => {
     const actions = el('div', 'fb-actions');
     const close = el('button', 'primary', FEEDBACK.close);
     close.type = 'button';
-    close.addEventListener('click', () => {
-      guide.close();
-      if (location.hash === '#beta') history.replaceState(null, '', location.pathname + location.search);
-    });
+    close.addEventListener('click', guide.close);
     actions.append(close);
     guide.panel.append(actions);
   };

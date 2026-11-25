@@ -215,9 +215,10 @@ jobs:
 
   browser-release:
     name: browser (release gate)
-    # Full promote/release gate — only on futa0.5-online (and PRs into it / manual dispatch).
+    # Also test an exact release candidate when /test/ carries experiments that stay off live.
     if: >
       github.ref == 'refs/heads/futa0.5-online' ||
+      startsWith(github.ref, 'refs/heads/release/') ||
       github.base_ref == 'futa0.5-online' ||
       github.event_name == 'workflow_dispatch'
     needs: [build-futa04, build-futa05-challenges, build-futa05-sphere]
