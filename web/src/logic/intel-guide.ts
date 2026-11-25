@@ -59,10 +59,10 @@ const LINES: Readonly<Record<number, string>> = Object.freeze({
   2: `${W.takeTileLine} ${W.biggerWinsLine}`,
   3: W.goldDoubleLine,
   4: `${W.cutLinkLine} ${W.witheredLine}`,
-  5: `${W.cardsThatBloomLine.replace('BLOOM:', 'Bloom:')} ${W.bloomedLine.replace('NOT', 'not')}`,
+  5: `${W.cardsThatBloomLine} ${W.bloomedLine}`,
   6: W.surroundLine,
   7: W.bombLine,
-  8: `${W.blastLine} ${W.freeGrowLine.replace('NOT', 'not')}`,
+  8: `${W.blastLine} ${W.freeGrowLine}`,
   9: W.pileGoldLine,
   10: W.theirHomeLine.replace('TO WIN:', 'To win:'),
 });

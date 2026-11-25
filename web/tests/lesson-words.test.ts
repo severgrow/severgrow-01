@@ -29,19 +29,19 @@ describe('lesson words', () => {
     expect(LESSON.growLine).toBe('Grow: drag one of your cards from your hand onto the board, or tap it to select and then place it on the board.');
     expect(LESSON.youGrewLine).toBe('Tiles keep the rank of the card used. Higher ranks are harder to cut.');
     expect(LESSON.throwLine).toBe('Throw: swipe up, drag the card to the Throw pile, or tap the pile. This ends your turn.');
-    expect(LESSON.biggerWinsLine).toBe('Strengthen: a stronger card can replace your own tile.');
-    // Owner, 2026-10-24: "Take", so the word Cut belongs to level 4 alone.
-    expect(LESSON.takeTileLine).toBe('Take: a higher card can take an opponent’s tile.');
-    expect(LESSON.rocksBlockLine).toBe('Nothing can Grow on a rock.');
-    expect(LESSON.goldDoubleLine).toBe('A gold tile counts double, so it is worth two points.');
-    expect(LESSON.cutLinkLine).toBe('Cut a tile to break the chain behind it.');
-    expect(LESSON.witheredLine).toBe('Tiles cut off from their home disappear.');
-    expect(LESSON.bloomedLine).toBe('Bloom grows several tiles at once and does NOT use your Grow.');
-    expect(LESSON.surroundLine).toBe('Surround: fill every tile around their home for an instant win.');
-    expect(LESSON.bombLine).toBe('Bomb: removes one enemy tile, even a 9. Uses your Grow.');
-    expect(LESSON.blastLine).toBe('Blast: two Bombs clear a large area. Homes are safe.');
-    expect(LESSON.freeGrowLine).toBe('Blast clears several tiles at once and does NOT use your Grow.');
-    expect(LESSON.pileGoldLine).toBe('The Throw pile glows gold when its top card completes a Bloom in your hand.');
+    expect(LESSON.biggerWinsLine).toBe('Play a higher number on your own tile to strengthen it.');
+    // The approved 2026-11-25 copy keeps Take distinct from the cut taught in Level 4.
+    expect(LESSON.takeTileLine).toBe('Play a higher number on an opponent’s tile to take it.');
+    expect(LESSON.rocksBlockLine).toBe('You can’t Grow on a rock.');
+    expect(LESSON.goldDoubleLine).toBe('A gold tile you hold is worth two points.');
+    expect(LESSON.cutLinkLine).toBe('Take the tile that links their land to their home.');
+    expect(LESSON.witheredLine).toBe('Any tiles left disconnected disappear.');
+    expect(LESSON.bloomedLine).toBe('Bloom grows several tiles at once. It doesn’t spend your Grow.');
+    expect(LESSON.surroundLine).toBe('Fill every space around their home with your tiles to win immediately.');
+    expect(LESSON.bombLine).toBe('A Bomb removes one enemy tile touching your land, even a 9. It spends your Grow.');
+    expect(LESSON.blastLine).toBe('Blast: two Bombs clear enemy tiles on and around the target. Homes are safe.');
+    expect(LESSON.freeGrowLine).toBe('Blast can clear several enemy tiles at once. It doesn’t spend your Grow.');
+    expect(LESSON.pileGoldLine).toBe('If the Throw pile glows gold, you can take its top card to complete a Bloom.');
     expect(LESSON.optionalLine).toBe('Tap » to skip Grow/Bloom and keep your cards for later.');
     // Owner, 2026-10-22: the last-turn line is short, and Undo is taught straight after the skip.
     expect(LESSON.lastTurnLine).toBe('The Draw pile is empty – this is your last turn.');
@@ -57,10 +57,10 @@ describe('lesson words', () => {
     }
   });
 
-  it('Bloom and Blast say the same thing the same way: they do NOT use your Grow', () => {
+  it('Bloom and Blast use the same wording for the extra move', () => {
     expect(LESSON.bloomedLine.startsWith('Bloom ')).toBe(true);
     expect(LESSON.freeGrowLine.startsWith('Blast ')).toBe(true);
-    for (const line of [LESSON.bloomedLine, LESSON.freeGrowLine]) expect(line).toMatch(/does NOT use your Grow\.$/);
+    for (const line of [LESSON.bloomedLine, LESSON.freeGrowLine]) expect(line).toMatch(/It doesn’t spend your Grow\.$/);
   });
 
   it('two piles, two names: the Draw pile and the Throw pile, never "discard" (owner, 2026-10-20)', () => {
@@ -71,10 +71,8 @@ describe('lesson words', () => {
     }
   });
 
-  it('the Bloom explanation says three in order in one suit', () => {
-    // Owner copy (2026-10-20): "three in order in one suit", never "in a row".
-    expect(LESSON.cardsThatBloomLine).toBe('BLOOM: three cards with the same number, or three in order in one suit.');
-    expect(LESSON.cardsThatBloomLine).not.toMatch(/\bin a row\b/i);
+  it('the Bloom explanation names matching numbers or three in a row of one suit', () => {
+    expect(LESSON.cardsThatBloomLine).toBe('Three matching numbers, or three in a row of the same suit, can make a Bloom.');
     // Owner, 2026-10-20: the end-turn key is » alone; the display never spends words on "to throw".
     expect(LESSON.tapThrow).toBe('TAP »');
   });

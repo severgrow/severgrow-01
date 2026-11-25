@@ -952,8 +952,7 @@ try {
       await page.waitForTimeout(500);
       const beat = await hook<any>(page, 'lesson');
       const g = await geometry(page);
-      check(g.plateCopy.includes('three in order in one suit'), `${tag}: the Bloom sentence says three in order in one suit`);
-      check(!g.plateCopy.includes('in a row'), `${tag}: the Bloom sentence never says in a row`);
+      check(g.plateCopy === LESSON.cardsThatBloomLine, `${tag}: the Bloom caption is the approved lesson sentence`);
       const ex = await page.evaluate(`(() => {
         const plate = document.getElementById('lesson-plate');
         const box = plate.querySelector('.lesson-example');
