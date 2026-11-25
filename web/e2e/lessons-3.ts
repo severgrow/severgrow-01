@@ -1460,7 +1460,47 @@ try {
       const { page, errors, info } = await openWith({ draw: 9 });
       check(info.lesson?.beat == null, 'a well-practised Draw shows no light');
       check(info.plateHidden, 'and the box stays empty: no label, no sentence');
+      await page.evaluate(() => (window as any).__severgrow.clearRenderCosts());
+      await page.waitForFunction((draw) => (window as any).__severgrow.lesson().beat?.say === draw, LESSON.tapDraw);
+      check((await hook<unknown[]>(page, 'renderCosts')).length === 0, 'an idle hint can appear without redrawing the match');
       assert.deepEqual(errors, []);
+      await page.close();
+    }
+  }
+  if (ONLY === 'all' || ONLY === 'idlePaint') {
+    const { page, errors } = await newPage();
+    try {
+      await page.goto(URL3);
+      await openNextLevel(page, 0);
+      await page.waitForFunction(() => (window as any).__severgrow?.lesson?.()?.beat?.id === '1:intro:tree');
+      const artRequests: string[] = [];
+      page.on('request', request => { if (request.resourceType() === 'image') artRequests.push(request.url()); });
+      await page.evaluate(() => {
+        const hook = (window as any).__severgrow;
+        hook.clearRenderCosts();
+        const art = [...document.querySelectorAll('#hand .futa04-card-art, #board .l-homes image')];
+        (window as any).idleArt = art.map(node => ({ node, href: node.getAttribute('href') }));
+        (window as any).idlePulses = 0;
+        document.addEventListener('animationstart', event => {
+          if (event.animationName.startsWith('idle-pulse')) (window as any).idlePulses++;
+        });
+      });
+      await page.waitForFunction(() => (window as any).__severgrow.lesson().idleStage === 3, null, { timeout: 24000 });
+      const result = await page.evaluate(() => {
+        const hook = (window as any).__severgrow;
+        const art: {node: Element; href: string | null}[] = (window as any).idleArt;
+        return {
+          paint: hook.renderCosts().length,
+          sameArt: art.length >= 8 && art.every(({node, href}) => node.isConnected && node.getAttribute('href') === href),
+          beat: hook.lesson().beat.id,
+          legacyPulses: (window as any).idlePulses,
+        };
+      });
+      console.log('Lesson idle audit', result, 'image requests', artRequests.length);
+      assert.deepEqual(result, { paint: 0, sameArt: true, beat: '1:intro:tree', legacyPulses: 0 });
+      assert.deepEqual(artRequests, []);
+      assert.deepEqual(errors, []);
+    } finally {
       await page.close();
     }
   }

@@ -737,3 +737,10 @@ the Edge adapter keeps one query per connection in flight (`storage/postgres-js-
 | guests refused by the per-network limit (200 an hour) | 0 (the server failed first) | 79 (by design; see the launch report) |
 
 All test guests of these runs were deleted afterwards.
+
+### Lesson idle redraws (2026-11-25)
+
+The Lesson 1 opening explanation was left untouched through the 6, 12 and 20 second guidance checkpoints.
+At 390×844 in Chromium, the published build ran three full match renders and the candidate ran zero.
+Both runs kept the original hand and home artwork and issued zero image requests in the observed window.
+The browser test also checks that idle guidance can still appear for a well-practised Draw.

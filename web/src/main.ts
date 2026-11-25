@@ -4035,8 +4035,15 @@ function lessonEndsByItself(): boolean {
 const lessonIdleWatch = createIdleWatch((stage) => {
   lessonIdleStage = stage;
   lessonIdle = stage > 0;
-  lessonShownKey = '';
-  if (lessonActive() && myTurn() && !busy() && !lessonStageActive()) render();
+  // Idle can reveal a lesson hint. It never redraws the match behind that hint.
+  if (!session || document.hidden || $('game').hidden || !lessonActive() || guidanceOff() ||
+    !myTurn() || busy() || lessonStageActive() || lessonBeatNow?.explain || lessonRepeatOpen || openSheet) return;
+  const before = lessonBeatNow?.lit;
+  renderLessonGuide();
+  const after = lessonBeatNow?.lit;
+  const oldCard = before?.t === 'card' ? before.id : null;
+  const newCard = after?.t === 'card' ? after.id : null;
+  if (oldCard !== newCard) renderHand(session.view, currentAdvice());
 });
 const pendingLessonInstallOutcomes: ('won' | 'lost' | 'draw')[] = [];
 let lessonInstallTimer = 0;
@@ -5624,10 +5631,10 @@ function updateFuta04MoveActive() {
 }
 
 // ---------- idle hint ----------
-// After about 8 seconds without a tap on my turn, the next control pulses very gently.
-// One quiet pulse, no sound, no nagging; any tap or change clears it.
+// The legacy control hint belongs to the old board. The product cockpit already shows the action.
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 function armIdle() {
+  if (IS_FUTA04) return;
   clearTimeout(idleTimer);
   document.querySelectorAll('.idle-hint').forEach((e) => e.classList.remove('idle-hint'));
   if (!session || busy()) return;
@@ -6135,7 +6142,6 @@ function lessonArmIdle() {
   if (lessonIdle) {
     lessonIdle = false;
     lessonIdleStage = 0;
-    lessonShownKey = '';
   }
   if (!lessonActive()) { lessonIdleWatch.stop(); return; }
   lessonIdleWatch.reset();
@@ -6700,8 +6706,8 @@ function renderLessonGuide(): void {
   const lesson = lessonActive()!;
   const st = session!.state;
   const level = lesson.level;
-  document.documentElement.dataset.onboard = String(revealTierFor(level));
-  document.documentElement.dataset.lesson = String(level);
+  setData(document.documentElement, 'onboard', String(revealTierFor(level)));
+  setData(document.documentElement, 'lesson', String(level));
   const bulb = document.getElementById('futa04-help-button');
   if (bulb) {
     if (revealTierFor(level) === 1) bulb.style.setProperty('filter', 'brightness(0.45) saturate(0.6)', 'important');
@@ -6830,7 +6836,7 @@ function renderLessonGuide(): void {
   // already breathes on the board and the display is its own light, so neither is doubled.
   lessonBreath?.sync(lit.selectors, lit.shape, !!shown && mine && motionOn() && !settings.reduceMotion);
   const key = JSON.stringify([
-    level, shown?.id, voice.box, voice.display, shown?.lit, lessonAnswerText, lessonIdle, tier,
+    level, shown?.id, voice.box, voice.display, shown?.lit, lessonAnswerText, tier,
     lessonHelloNow, holdScore, mine, settings.reduceMotion, handSettled,
   ]);
   if (key === lessonShownKey) return;
@@ -6865,7 +6871,6 @@ function renderLessonGuide(): void {
     noLight: lit.selectors.length === 0,
     stepKey: `lesson:${level}:${shown.id}`,
     reduceMotion: settings.reduceMotion,
-    idleHard: lessonIdle,
     arrow: lit.selectors.length > 0,
   });
 }
@@ -8363,7 +8368,7 @@ function lessonSingleCardId(): number | null {
   if (!lesson || !session || guidanceOff() || !myTurn() || busy()) return null;
   if (!goalReachable(lesson, session.state)) return null;
   const beat = lessonBeat(lesson, session.state, lessonCtx());
-  if (beat?.lit.t !== 'card') return null;
+  if (beat?.lit.t !== 'card' || (beat.idleOnly && !lessonIdle)) return null;
   if (!beat.explain && !beat.hello && !beat.status && beat.kind) {
     const tier = displayTier({
       mastery: lessonMastery, kind: beat.kind, level: lesson.level, newActions: lesson.newActions,
@@ -8701,6 +8706,8 @@ function renderHand(v: View, advice: Advice | null) {
     // v0.6: a Fruit card glows softly when it has a target now; dimmed, it says why (one line)
     const fs = c.suit === null ? fruitCardState(v, legal, c.id) : null;
     const firstFruit = c.suit === null && cards[i - 1]?.suit !== null && i > 0;
+    const throwPicked = IS_FUTA04 && session!.pending?.t === 'Discard' && session!.pending.card === c.id;
+    const raised = throwPicked || tutorialCard === c.id;
     // The card's whole class list, written once and only when it changed: rewriting it on every
     // render (then adding the breath class back) restyled every card each time, even when nothing
     // changed (measured on online game entry, 2026-11-10).
@@ -8714,7 +8721,9 @@ function renderHand(v: View, advice: Advice | null) {
       // Picked toward a Bloom, or in the Bloom being painted: the Bloom's own aqua, as on the board.
       IS_FUTA04 && inBloom && 'futa04-bloom-pick',
       IS_FUTA04 && bloomCards.has(c.id) && !inBloom && 'futa04-bloom-card',
-      IS_FUTA04 && session!.pending?.t === 'Discard' && session!.pending.card === c.id && 'futa04-throw-picked',
+      throwPicked && 'futa04-throw-picked',
+      tutorialCard === c.id && 'tutorial-target-card',
+      bloomHintIds.has(c.id) && 'bloom-hint',
     ].filter(Boolean).join(' ');
     if (b.className !== cls) b.className = cls;
     b.disabled = held?.id === c.id;
@@ -8733,22 +8742,18 @@ function renderHand(v: View, advice: Advice | null) {
       b.style.setProperty('--lx', `${(p.nx * lift).toFixed(1)}px`);
       b.style.setProperty('--ly', `${(p.ny * lift).toFixed(1)}px`);
       // each card's number corner stays visible: right hand, later cards on top; left, earlier
-      b.style.zIndex = String(thumbLayout.side === 'left' ? n - i : i + 1);
+      b.style.zIndex = raised ? '100' : String(thumbLayout.side === 'left' ? n - i : i + 1);
     } else {
-      b.style.zIndex = '';
+      b.style.zIndex = raised ? '100' : '';
       b.style.setProperty('--rot', `${(off * spread).toFixed(2)}deg`);
       b.style.setProperty('--dy', `${(off * off * 0.7).toFixed(1)}px`);
     }
-    if (IS_FUTA04 && b.classList.contains('futa04-throw-picked')) b.style.zIndex = '100';
-    b.classList.toggle('tutorial-target-card', tutorialCard === c.id);
-    if (tutorialCard === c.id) b.style.zIndex = '100';
     b.style.visibility = hiddenCards.has(c.id) ? 'hidden' : '';
     b.setAttribute('aria-label', `${cardName(c)}${playable ? ', can be played' : ''}${fs?.reason && myTurn() ? `, ${fs.reason}` : ''}${lifted ? ', picked' : ''}${IS_FUTA04 && session!.pending?.t === 'Discard' && session!.pending.card === c.id ? ', swipe up or tap the Throw pile to throw it; tap it again to put it down' : ''}`);
     b.setAttribute('aria-pressed', String(lifted));
     const g = combos.get(c.id);
     if (g === undefined) delete b.dataset.combo;
     else b.dataset.combo = String(g % 3);
-    b.classList.toggle('bloom-hint', bloomHintIds.has(c.id));
     if (hand.children[i] !== b) hand.insertBefore(b, hand.children[i] ?? null);
   });
   for (const b of existing.values()) b.remove();
