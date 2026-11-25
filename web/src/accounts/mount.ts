@@ -728,6 +728,7 @@ export const mountAccounts = async (): Promise<void> => {
   const emailPanel = mountEmailPanel(emailSheet.panel,{supabase:supa,alternative:emailGoogle,
     complete: async (access, active) => {
       const completed = await completeSignIn(access, 'email', emailReturnTo, active);
+      emailPanel.clearVerifiedDraft();
       emailSheet.close();
       showWelcome(completed);
       if (pendingNicknamePrompt(kv) === completed.identity.playerId) openNickname(true, completed.returnTo);
@@ -1226,9 +1227,13 @@ export const mountAccounts = async (): Promise<void> => {
    * exit signs out locally and leaves the naming step pending. FROM SETTINGS it is the optional
    * rename, prefilled. The server re-checks the name (server/src/display-name.ts); this only reports.
    */
-  const submitNickname = async (input: HTMLInputElement, status: HTMLElement, save: HTMLButtonElement, back: HTMLButtonElement, returnTo: ReturnTo) => {
+  const submitNickname = async (
+    input: HTMLInputElement, status: HTMLElement, save: HTMLButtonElement, back: HTMLButtonElement,
+    returnTo: ReturnTo, required: boolean,
+  ) => {
     const s = signedIn();
-    if (!s) return;
+    if (!s || save.disabled) return;
+    const stillNaming = () => input.isConnected && signedIn()?.identity.token === s.identity.token;
     if (input.value.trim().length === 0) {
       status.textContent = ACCOUNT.nicknameError;
       status.dataset.tone = 'bad';
@@ -1236,11 +1241,12 @@ export const mountAccounts = async (): Promise<void> => {
       return;
     }
     save.disabled = true;
-    back.disabled = true;
+    back.disabled = !required;
     status.textContent = ACCOUNT.working;
     status.dataset.tone = '';
     try {
       const res = await apiPatch('/v1/players/me', { displayName: input.value }, s.identity.token);
+      if (!stillNaming()) return;
       const player = res.ok ? (res.json.player as { displayName?: unknown } | undefined) : undefined;
       if (!player || typeof player.displayName !== 'string') throw new Error(res.status === 400 ? 'invalid-name' : 'service-unavailable');
       // Keep this device's identity honest, so Settings and the lobby show the NEW name at once.
@@ -1253,6 +1259,7 @@ export const mountAccounts = async (): Promise<void> => {
       say(ACCOUNT.nicknameSaved);
       go(returnTo);
     } catch (error) {
+      if (!stillNaming()) return;
       status.textContent = !navigator.onLine ? ACCOUNT.offline : error instanceof Error && error.message === 'invalid-name' ? ACCOUNT.nicknameError : ACCOUNT.unavailable;
       status.dataset.tone = 'bad';
       save.disabled = false;
@@ -1286,7 +1293,7 @@ export const mountAccounts = async (): Promise<void> => {
     actions.append(back, save);
     nickSheet.panel.append(el('h2', '', ACCOUNT.nicknameTitle), el('p', '', required ? ACCOUNT.nicknameRequiredBody : ACCOUNT.nicknameBody), input, status, actions);
     back.addEventListener('click', () => {
-      if (required) {
+      if (required && signedIn()?.identity.playerId === s.identity.playerId) {
         // A linked guest's old token may now belong to the account. Start from a genuinely
         // signed-out device and leave local lessons and the pending nickname in storage.
         try {
@@ -1309,15 +1316,15 @@ export const mountAccounts = async (): Promise<void> => {
         document.getElementById('menu-play')?.focus({ preventScroll: true });
       }
     });
-    save.addEventListener('click', () => void submitNickname(input, status, save, back, returnTo));
+    save.addEventListener('click', () => void submitNickname(input, status, save, back, returnTo, required));
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
-        void submitNickname(input, status, save, back, returnTo);
+        void submitNickname(input, status, save, back, returnTo, required);
       }
     });
     nickSheet.open(undefined, { locked: required });
-    // `open` focuses the first button, which would make "Skip for now" feel like the primary action.
+    // Start in the name field so focus reaches the player’s first action.
     input.focus({ preventScroll: true });
   };
 

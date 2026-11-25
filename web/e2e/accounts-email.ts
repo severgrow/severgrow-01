@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 import { preview } from 'vite';
 import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
 import { createHttpServer } from '../../server/src/http.js';
@@ -61,7 +61,9 @@ await new Promise<void>((resolve,reject)=>{
 });
 const server=await preview({configFile:'web/vite.config.ts',preview:{host:'127.0.0.1',port:0},logLevel:'silent'});
 const origin=`http://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}`;
-const browser=await chromium.launch({executablePath:process.env.PW_CHROMIUM??'/usr/bin/chromium',args:['--no-sandbox']});
+const browser=process.env.ACCOUNTS_WEBKIT==='1'
+  ? await webkit.launch()
+  : await chromium.launch({executablePath:process.env.PW_CHROMIUM??'/usr/bin/chromium',args:['--no-sandbox']});
 let checks=0;const check=(name:string,condition:unknown)=>{assert(condition,name);console.log(`PASS ${name}`);checks++;};
 const guest=await service.createGuest(),friend=await service.createGuest();
 const match=await service.createMatch(await service.authenticate(guest.token));
@@ -124,6 +126,28 @@ try {
   loseExchange=true;await fresh.click('[data-acct="email-submit"]');await fresh.waitForSelector('#acct-email .acct-status[data-tone="bad"]');
   await fresh.click('[data-acct="email-submit"]');await fresh.waitForSelector('#acct-nickname:not([hidden])');
   check('first signup without a guest still gets its nickname after a lost response',await fresh.locator('#acct-nickname').isVisible());
+  const freshPlayer = () => fresh.evaluate(() => {
+    const raw = localStorage.getItem('severgrow.duel.identity.v1');
+    return raw ? JSON.parse(raw) as { playerId: string; kind: string } : null;
+  });
+  const pendingPlayer = await freshPlayer();
+  await fresh.click('[data-acct="nickname-guest"]');
+  await fresh.waitForSelector('#acct-nickname', { state: 'hidden' });
+  check('leaving nickname setup after email returns to guest play', (await freshPlayer())?.kind !== 'account');
+  await fresh.click('#menu-settings');
+  await fresh.click('[data-acct="settings-email"]');
+  await fresh.fill('#acct-email-address', 'new@example.com');
+  await fresh.click('[data-acct="email-submit"]');
+  await fresh.waitForSelector('#acct-email-code:not([hidden]):not(:disabled)');
+  await fresh.fill('#acct-email-code', '12345678');
+  await fresh.click('[data-acct="email-submit"]');
+  await fresh.waitForSelector('#acct-nickname:not([hidden])');
+  check('email sign-in resumes nickname setup on the same account', !!pendingPlayer && (await freshPlayer())?.playerId === pendingPlayer.playerId);
+  await fresh.fill('#acct-nickname input', 'Maple');
+  await fresh.click('[data-acct="nickname-save"]');
+  await fresh.waitForSelector('#acct-nickname', { state: 'hidden' });
+  await fresh.waitForSelector('#sheet-settings:not([hidden])');
+  check('saving the name returns to Settings', (await fresh.locator('#acct-settings').innerText()).includes('Maple'));
   await fresh.close();
   const typo=await browser.newPage();await typo.goto(origin);await typo.waitForSelector('#menu-login[data-owned="1"]');await typo.click('#menu-login');
   const mailsBefore=mailRequests;
