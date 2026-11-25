@@ -52,8 +52,11 @@ const hook = <T>(p: Page, f: string): Promise<T> => p.evaluate((name) => {
 }, f) as Promise<T>;
 const idle = (p: Page) => p.waitForFunction(() => { const h = (window as any).__severgrow; return !!h && !h.busy(); }, undefined, { timeout: 30000 });
 
-const newPage = async (w = 390, h = 844) => {
-  const page = await browser.newPage({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+const newPage = async (w = 390, h = 844, desktop = false) => {
+  const page = await browser.newPage({
+    viewport: { width: w, height: h }, isMobile: !desktop, hasTouch: !desktop,
+    deviceScaleFactor: desktop ? 2 : 1,
+  });
   // A page that is not the active tab gets its requestAnimationFrame loop throttled to about 1 fps,
   // which turns the page's own clock (the 650 ms guard is measured on it) into a coin toss. Bring
   // each page to the front so the timings this suite asserts are the app's, not the browser's
@@ -120,6 +123,7 @@ const openNextLevel = async (p: Page, settleMs = 300) => {
     return !l || (!l.stage && l.handSettled);
   }, undefined, { timeout: 15000 });
   if (settleMs) await p.waitForTimeout(settleMs);
+  return asked;
 };
 
 /**
@@ -1459,6 +1463,31 @@ try {
       check(info.plateHidden, 'and the box stays empty: no label, no sentence');
       assert.deepEqual(errors, []);
       await page.close();
+    }
+  }
+  if (ONLY === 'all' || ONLY === 'desktopFrame') {
+    for (const [w, h] of [[1280, 694], [1440, 781], [2048, 1107]]) {
+      const { page, errors } = await newPage(w, h, true);
+      try {
+        await page.goto(URL3, { waitUntil: 'domcontentloaded' });
+        await openNextLevel(page, 0);
+        for (const entry of ['cold start', 'resume'] as const) {
+          if (entry === 'resume') {
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            check(await openNextLevel(page, 0), `desktop ${w}x${h}: offered the saved lesson after refresh`);
+          }
+          await page.waitForSelector('#lesson-plate:not([hidden]) .lesson-copy');
+          const board = await geometry(page);
+          const { union, scroll } = board;
+          const quad = await page.evaluate(() => document.documentElement.dataset.quad === '1');
+          check(quad && !!union && union.w > 0 && union.x >= 0 && union.y >= 0 &&
+            union.right <= scroll.iw / 2 + 1 && union.bottom <= scroll.ih,
+          `desktop ${w}x${h} ${entry}: the entire board is visible in the left half (${JSON.stringify(union)})`);
+        }
+        assert.deepEqual(errors, [], `desktop ${w}x${h}: no page errors`);
+      } finally {
+        await page.close();
+      }
     }
   }
   if (ONLY === 'all' || ONLY === 'redesign') {

@@ -7386,7 +7386,9 @@ function placeDesktopQuarters(root: HTMLElement): void {
     const by = parseFloat(root.style.getPropertyValue('--quad-board-y')) || 0;
     const restRight = tiles.right - bx;
     const restMidY = tiles.top - by + tiles.height / 2;
-    const boardX = Math.round(innerWidth / 2 - restRight);
+    // The grid already gives the board a visible left-hand slot. If measurements are taken before
+    // the game finishes framing its opening, a left shift can leave that whole slot off-screen.
+    const boardX = Math.max(0, Math.round(innerWidth / 2 - restRight));
     const boardY = Math.round(innerHeight / 2 - restMidY);
     root.style.setProperty('--quad-board-x', `${boardX}px`);
     root.style.setProperty('--quad-board-y', `${boardY}px`);
