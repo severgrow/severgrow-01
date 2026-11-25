@@ -28,16 +28,18 @@ migration lands (0025 is: a missing `chat_silenced_until` column reads as "chat 
 
 ## HOTFIX: something is broken on the live site (2026-11-23)
 
-Do these in order. Each step is safe to do from a phone.
+Check the admin page first. The frontend rollback starts from a checkout with the GitHub remote.
 
 1. **Is it the page or the server?** Open the admin page **Today** (futasaku.com/admin/). The top line
    says "Everything OK" or exactly what is wrong. **Problems** lists the errors grouped by type, newest
    first, with the build (`index-XXXX.js`) each came from.
-2. **The page broke after a promote → roll back first, fix second.** `npm run promote -- --status`
-   shows what is live. `npm run promote -- <previous sha>` puts the last good commit back live in
-   about 20 minutes (or GitHub → Actions → "Publish futasaku.com (live + /test)" → Run workflow →
-   type the sha). Rolling back never touches the database. Then fix on `futa0.5-online`, check it on
-   /test/, and promote again.
+2. **The page broke after a promote → roll back first, fix second.** Check the site's `BUILD_SHA`
+   and use `npm run promote -- <previous sha>` to select the last good public commit. In GitHub Actions,
+   run "Publish futasaku.com (live + /test)" from `futa0.5-online` with the promote field empty.
+   If the staging tip is failing CI, select **Rebuild the published /test SHA**. The workflow uses the
+   already deployed test SHA and still requires green CI on both exact commits. Confirm the site's
+   `BUILD_SHA` after publication. This rollback moves the frontend only and shares the current
+   database. As of 2026-11-25 the soft-launch anchor is `acc2a59d479c6ef1cf3eb3da959d772604ed4747`.
 3. **Players are being abusive in chat** → admin **Problems → "Turn global chat off"** (one switch:
    within 15 seconds the Planet's global chat shows nothing and refuses messages, and players read
    "Global chat is paused for now."; duel chat keeps its own mute and block). Turn it back on the

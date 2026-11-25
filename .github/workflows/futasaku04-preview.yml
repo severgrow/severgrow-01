@@ -23,6 +23,11 @@ on:
         description: 'Type "promote" to put what /test/ shows live at the site root'
         required: false
         default: ''
+      use_published_test:
+        description: 'Rebuild the published /test SHA if the staging branch is failing CI'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -38,7 +43,7 @@ jobs:
   # PROMOTE: move `live` to the exact commit /test/ is serving (read from its release.json), never to
   # a newer push nobody has looked at yet. Only on a manual run with the word typed.
   promote:
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.promote == 'promote'
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.promote == 'promote' && inputs.use_published_test != true
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -72,15 +77,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          KEEP_PUBLISHED_TEST: ${{ inputs.use_published_test }}
+          PROMOTE: ${{ inputs.promote }}
         run: |
           branch_sha() {
             curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/$REPO/git/ref/heads/$1" | jq -r '.object.sha // empty' || true
           }
           root=$(branch_sha live)
-          test=$(branch_sha futa0.5-online)
+          if [[ "$KEEP_PUBLISHED_TEST" == true ]]; then
+            [[ "$PROMOTE" != promote ]] || { echo "::error::Choose either promote or use_published_test"; exit 1; }
+            test=$(curl -fsSL --retry 3 -H 'Cache-Control: no-cache' \
+              "https://severgrow.github.io/severgrow-01/test/release.json?recovery=$(date +%s)" | jq -r .commit)
+          else
+            test=$(branch_sha futa0.5-online)
+          fi
           [[ "$root" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no live branch: create it at the commit that should be live"; exit 1; }
-          [[ "$test" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no futa0.5-online branch"; exit 1; }
+          [[ "$test" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no valid test SHA"; exit 1; }
           echo "root=$root" >> "$GITHUB_OUTPUT"
           echo "test=$test" >> "$GITHUB_OUTPUT"
           echo "::notice::live (root) = $root; /test/ = $test"
