@@ -744,3 +744,12 @@ The Lesson 1 opening explanation was left untouched through the 6, 12 and 20 sec
 At 390×844 in Chromium, the published build ran three full match renders and the candidate ran zero.
 Both runs kept the original hand and home artwork and issued zero image requests in the observed window.
 The browser test also checks that idle guidance can still appear for a well-practised Draw.
+
+### Online idle redraws (2026-11-25)
+
+Two local Chromium seats with Realtime unavailable were observed for 11.5 seconds each. The shared
+online driver previously triggered 20 and 40 board renders on the two idle seats. With unchanged
+view and connection notifications dropped, both seats drew zero times and still received five and
+twelve view polls. In both runs the hand and home artwork stayed attached, with zero image requests.
+The waiting seat received and replayed the next turn. Separate Blitz browser checks passed live
+draws, turn handoffs, the countdown and timeout, and the finish on both seats.

@@ -591,6 +591,64 @@ describe('presence', () => {
 });
 
 describe('OnlineDriver seam', () => {
+  it('samples the clock on unchanged views without publishing another board', async () => {
+    const base = samplePayload({ turnDeadlineAt: 30_000_000 });
+    let payload = base;
+    let serverNow = 1_000;
+    let notifications = 0;
+    const response = () => ({ status: 200, body: { ok: true, player: structuredClone(payload), serverNow } });
+    const { fetchImpl } = makeFetch({
+      'GET /v1/matches/m1/view?since=0': response,
+      'GET /v1/matches/m1/view?since=1': response,
+      'GET /v1/matches/m1/view?since=2': response,
+    });
+    const driver = createOnlineDriver({
+      client: new DuelClient({ baseUrl: 'https://api.example', fetch: fetchImpl, storage: memoryStore() }),
+      token: 'tok',
+      matchId: 'm1',
+      setTimer: () => 1,
+      clearTimer: () => undefined,
+      now: () => 1_000,
+      onChange: () => { notifications++; },
+    });
+    await driver.start();
+    try {
+      const initial = driver.snapshot();
+      const afterStart = notifications;
+      serverNow += 500;
+      await driver.sync().refresh();
+      expect(driver.snapshot().serverNow).toBeGreaterThan(initial.serverNow ?? 0);
+      expect(driver.snapshot().screenView).toBe(initial.screenView);
+      expect(notifications).toBe(afterStart);
+
+      payload = { ...base, opponent: { seat: 1, playerId: 'opp', displayName: 'New Name' } };
+      await driver.sync().refresh();
+      expect(driver.snapshot().opponentName).toBe('New Name');
+      expect(notifications).toBe(afterStart + 1);
+
+      payload = { ...payload, revision: 2, status: 'finished', turnDeadlineAt: null };
+      await driver.sync().refresh();
+      expect(driver.snapshot().status).toBe('finished');
+      expect(notifications).toBe(afterStart + 2);
+
+      payload = { ...payload, seeds: { awarded: 8, reason: null } };
+      await driver.sync().refresh();
+      await driver.sync().refresh();
+      expect(driver.snapshot().seeds?.awarded).toBe(8);
+      expect(notifications).toBe(afterStart + 3);
+
+      driver.sync().setOnline(false);
+      driver.sync().setOnline(false);
+      expect(driver.snapshot().connection).toBe('offline');
+      expect(notifications).toBe(afterStart + 4);
+      await driver.sync().refresh();
+      expect(driver.snapshot().connection).toBe('online');
+      expect(notifications).toBe(afterStart + 5);
+    } finally {
+      driver.stop();
+    }
+  });
+
   it('draws on the server, drafts locally, and batches Throw; 409 clears draft', async () => {
     const base = samplePayload({ revision: 1 });
     // Make sure we are in ACT for draft path after a fake draw response
