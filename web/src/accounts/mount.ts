@@ -26,6 +26,7 @@ import { clearAccountBoundProgress } from './signout-reset.js';
 import { DISPLAY_NAME_MAX } from '../../../server/src/display-name.js';
 import { cachedTerritory, readTerritoryWallet } from '../online/territory-cache.js';
 import { glassBaseCss } from '../player/glass-surface.js';
+import { ICONS } from '../ui/icons.js';
 import { installProfileUI, profileColour } from './profile.js';
 import { EMAIL_ON_KEY, GOOGLE_ON_KEY, paintAccountKey } from './menu-key.js';
 import type { ProfileFacts } from './profile.js';
@@ -87,6 +88,13 @@ ${glassBaseCss('.acct-glass')}
 #acct-google-return { z-index:97; }
 .acct-scrim:has(+ #acct-google-return) { z-index:96; }
 .acct-glass h3 { margin:6px 0 0; font:700 14px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.04em; color:#e2d4b4; }
+.acct-policy-head { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; position:sticky;
+  top:0; z-index:1; min-height:44px; background:rgba(8,10,10,.96); }
+.acct-policy-head h2 { grid-column:2; text-align:center; text-wrap:balance; overflow-wrap:anywhere; }
+.acct-policy-head .icon-only { grid-column:3; }
+@media (min-width:1024px) and (pointer:fine) {
+  .acct-glass:is(#acct-privacy, #acct-terms) { width:min(640px, calc(100vw - 32px)); padding-inline:24px; }
+}
 .acct-glass h2 { margin:0; font:700 18px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.04em; color:#f6ecd8; }
 .acct-glass p, .acct-glass li { margin:0; color:#e2d4b4; line-height:1.45; }
 .acct-glass ul { margin:0; padding-left:18px; display:grid; gap:6px; }
@@ -319,9 +327,22 @@ export const mountAccounts = async (): Promise<void> => {
   style.textContent = CSS;
   document.head.append(style);
 
+  const policyHeading = (title: string, label: string, key: string, dismiss: () => void) => {
+    const head = el('header', 'acct-policy-head');
+    const close = button('icon-only', '', key);
+    close.setAttribute('aria-label', label);
+    close.innerHTML = `<span class="i" aria-hidden="true">${ICONS.close}</span>`;
+    close.addEventListener('click', dismiss);
+    head.append(el('h2', '', title), close);
+    return head;
+  };
+
   // ---- 0. the privacy policy at futasaku.com/#privacy (every build, even offline-only ones) ----
   const privacy = sheet('acct-privacy', PRIVACY.title);
-  privacy.panel.append(el('h2', '', PRIVACY.title), el('p', 'acct-small', PRIVACY.updated), el('p', '', PRIVACY.intro));
+  privacy.panel.append(
+    policyHeading(PRIVACY.title, PRIVACY.close, 'privacy-close', privacy.close),
+    el('p', 'acct-small', PRIVACY.updated), el('p', '', PRIVACY.intro),
+  );
   // The same document at its canonical, crawlable address (real HTML, no JavaScript needed). The
   // panel stays the offline-friendly view; this normal anchor just makes the two visibly one page.
   const canonicalPolicy = el('a', 'acct-linkbtn', 'futasaku.com/privacy');
@@ -335,13 +356,6 @@ export const mountAccounts = async (): Promise<void> => {
     for (const line of s.lines) ul.append(el('li', '', line));
     privacy.panel.append(ul);
   }
-  {
-    const close = button('acct-btn', PRIVACY.close, 'privacy-close');
-    const row = el('div', 'acct-actions row');
-    row.append(close);
-    privacy.panel.append(row);
-    close.addEventListener('click', () => privacy.close());
-  }
   const openPrivacy = () => {
     privacy.open(() => {
       if (location.hash === '#privacy') history.replaceState(history.state, '', location.pathname + location.search);
@@ -350,7 +364,10 @@ export const mountAccounts = async (): Promise<void> => {
   };
   // ---- 0b. the terms of use at futasaku.com/#terms (launch readiness, 2026-11-12), the same panel ----
   const terms = sheet('acct-terms', TERMS.title);
-  terms.panel.append(el('h2', '', TERMS.title), el('p', 'acct-small', TERMS.updated), el('p', '', TERMS.intro));
+  terms.panel.append(
+    policyHeading(TERMS.title, TERMS.close, 'terms-close', terms.close),
+    el('p', 'acct-small', TERMS.updated), el('p', '', TERMS.intro),
+  );
   {
     const canonicalTerms = el('a', 'acct-linkbtn', 'futasaku.com/terms');
     canonicalTerms.href = './terms/';
@@ -363,11 +380,6 @@ export const mountAccounts = async (): Promise<void> => {
       for (const line of s.lines) ul.append(el('li', '', line));
       terms.panel.append(ul);
     }
-    const close = button('acct-btn', TERMS.close, 'terms-close');
-    const row = el('div', 'acct-actions row');
-    row.append(close);
-    terms.panel.append(row);
-    close.addEventListener('click', () => terms.close());
   }
   const openTerms = () => {
     terms.open(() => {

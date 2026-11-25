@@ -2813,7 +2813,9 @@ html.futasaku-product #profile-scrim { background: color-mix(in srgb, var(--c-bg
   align-items: center;
   min-height: 46px;
   padding: 0 0 2px;
-  position: static;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   background: transparent;
 }
 #sheet-profile .sp-head h2 {
@@ -9010,11 +9012,12 @@ body.result .corner-tools {
   max-height: 100%;
   overflow-y: auto;
   padding: 6px 18px 14px;
-  border-radius: calc(var(--radius) * 2);
+  border-radius: 15px;
   background: var(--dark-glass);
   -webkit-backdrop-filter: var(--dark-glass-blur);
   backdrop-filter: var(--dark-glass-blur);
-  border: 1px solid var(--fu-cream-22);
+  border: 0;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
   scrollbar-width: thin;
   scrollbar-color: var(--fu-cream-22) transparent;
 }
@@ -9030,12 +9033,10 @@ body.result .corner-tools {
 }
 .go-result-head h2 {
   margin: 0;
-  font-family: var(--font-ui);
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--fu-cream-70);
+  padding-inline: 44px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--c-text);
 }
 .go-result-head .icon-only {
   position: absolute;
@@ -9066,8 +9067,9 @@ body.result .corner-tools {
   margin: 0 auto;
   max-width: 34ch;
   text-wrap: balance;
+  font-family: var(--font-ui);
   font-size: 0.86rem;
-  line-height: 1.35;
+  line-height: 1.45;
   color: var(--fu-cream-70);
 }
 /* THE FINAL BOARD, LARGE: the same stamped figure, with room to read the two networks. */
@@ -9118,12 +9120,14 @@ body.result .corner-tools {
   .go-result-board { width: min(128px, 44%); }
   .go-result-score { font-size: 1.6rem; }
 }
-@media (max-height: 560px) and (min-width: 560px) {
+@media (max-height: 560px) and (min-width: 560px), (min-width: 1024px) and (pointer: fine) {
   .go-result-sheet { width: min(620px, 100%); }
-  .go-result-body { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); text-align: left; }
+  .go-result-body { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); column-gap: 18px; text-align: left; }
   .go-result-outcome, .go-result-score { grid-column: 2; }
-  .go-result-board { grid-column: 1; grid-row: 1 / span 4; width: 100%; }
+  .go-result-board { grid-column: 1; grid-row: 1 / span 6; align-self: start; width: min(256px, 100%); }
   .go-result-reason, .go-result-line, .go-result-body .highlights { grid-column: 2; text-align: left; }
+  .go-result-reason { margin-inline: 0; }
+  .go-result-score { justify-content: flex-start; }
   .go-result-keys { grid-column: 1 / -1; }
 }
 
@@ -9322,6 +9326,19 @@ html.futasaku-product .sheet::before {
     max-height: calc(100dvh - 32px);
   }
 }
+/* Let reading and records use a desktop window without stretching the compact action dialogs. */
+@media (min-width: 1024px) and (pointer: fine) {
+  html.futasaku-product :is(#sheet-settings, #sheet-tutorial) { width: min(550px, 100% - 32px); }
+  html.futasaku-product #sheet-profile { width: min(540px, 100% - 32px); }
+  html.futasaku-product #sheet-history { width: min(590px, 100% - 32px); }
+  html.futasaku-product #sheet-howto { width: min(640px, 100% - 32px); }
+  html.futasaku-product #howto-body { max-width: 62ch; margin-inline: auto; }
+}
+html.futasaku-product :is(#howto-body, #sheet-history .history) {
+  font-family: var(--font-ui);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
 /* The PLAY submenu and the practice difficulty list are submenus too: their column rests on the
    same glass plate, so every menu below the main one reads as one family. */
 html.futasaku-product :is(#play-menu, #levels) .levels-inner {
@@ -9493,7 +9510,8 @@ html.futasaku-product :is(#gameover .go-title, #gameover .go-title .go-outcome, 
   text-transform: none;
   letter-spacing: 0.005em;
 }
-html.futasaku-product :is(#online-world-title, #online-matched-title, .fb-glass h2, .acct-glass h2, .live-glass h2) {
+html.futasaku-product :is(#online-world-title, #online-matched-title, .fb-glass h2, .acct-glass h2, .live-glass h2, .go-result-head h2,
+  .sheet:not(#sheet-menu):not(#sheet-profile) .sheet-head > h2) {
   font-family: var(--font-display);
   font-weight: var(--w-display, 700);
   text-transform: none;

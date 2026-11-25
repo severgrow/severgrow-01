@@ -68,7 +68,8 @@ ${WAIT_DOTS_CSS}
 .live-glass .lg-ring .bg { stroke:rgba(214,204,177,.16); }
 .live-glass .lg-ring .fg { stroke:#f2c879; stroke-linecap:round; transform:rotate(-90deg); transform-origin:50% 50%; }
 .live-glass .lg-dot { width:10px; height:10px; border-radius:50%; background:${LAVA}; box-shadow:0 0 10px ${LAVA}; justify-self:center; grid-row:1 / span 3; }
-.live-glass .lg-name { font:700 16px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); color:${CREAM}; letter-spacing:.04em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.live-glass .lg-name { font:700 16px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); color:${CREAM}; letter-spacing:.04em; overflow-wrap:anywhere; }
+.live-glass #live-end-title { font-family:var(--font-display,Georgia,serif); letter-spacing:.005em; }
 .live-glass .lg-what { color:#e2d4b4; letter-spacing:.08em; font-size:12px; text-transform:uppercase; }
 .live-glass .lg-terms { color:#b7a98a; font-size:12px; letter-spacing:.08em; }
 /* The real-time forfeit rule, said BEFORE it matters: one short line, then the fuller explanation

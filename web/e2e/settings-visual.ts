@@ -62,8 +62,11 @@ try {
       const fade = panel.querySelector<HTMLElement>('.sheet-fade');
       return { width: innerWidth, scrollWidth: document.documentElement.scrollWidth, panel: bounds.toJSON(),
         alpha: Number(getComputedStyle(panel).backgroundColor.match(/[\d.]+/g)?.[3] ?? 1),
-        controls: controls.map((e) => ({ id: e.id || e.getAttribute('data-setting') || e.textContent,
-          box: e.getBoundingClientRect().toJSON() })),
+        controls: controls.map((e) => {
+          // The stats switch has a 28px face inside a separately clickable native label.
+          const target = e.id === 'share-stats' ? e.closest('label') ?? e : e;
+          return { id: e.id || e.getAttribute('data-setting') || e.textContent, box: target.getBoundingClientRect().toJSON() };
+        }),
         hand: document.getElementById('hand-side-seg')!.getBoundingClientRect().toJSON(),
         scroll: { scrollHeight: panel.scrollHeight, clientHeight: panel.clientHeight, scrollTop: panel.scrollTop },
         scrollState: panel.dataset.scroll ?? '',
