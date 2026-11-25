@@ -1483,6 +1483,7 @@ export const ACCOUNT = Object.freeze({
   nicknameRequiredBody: 'Type the name other players will see. You can change it later in Settings.',
   nicknameSave: 'Save',
   nicknameSkip: 'Skip for now',
+  nicknameGuest: 'Back to guest play',
   nicknameSaved: 'Name saved.',
   nicknameError: "That name cannot be used. Use 1 to 8 letters, numbers, spaces or - _ '.",
   nicknameSettings: 'Change nickname',

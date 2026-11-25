@@ -1507,6 +1507,42 @@ try {
       await page.close();
     }
   }
+  if (ONLY === 'all' || ONLY === 'weakCard') {
+    const { page, errors } = await newPage();
+    try {
+      const completed = CAMPAIGN_LEVELS.slice(0, 3).map((level) => level.id);
+      await page.addInitScript((ids) => {
+        localStorage.setItem('futa05-3:severgrow.campaign.progress.v3', JSON.stringify({
+          version: 1, unlocked: 4, completed: ids, best: {},
+        }));
+      }, completed);
+      await page.goto(URL3);
+      await openNextLevel(page, 0);
+      const deck = (await litPoints(page, { t: 'deck' }))[0]!;
+      await page.mouse.click(deck.x, deck.y);
+      await idle(page);
+      await page.waitForFunction(() => (window as any).__severgrow?.lesson?.()?.beat?.id === '4:idea:cut');
+      await dismissExplanation(page);
+      const before = await hook<{ hands: Array<Array<{ id: number; rank: number }>> }>(page, 'state');
+      const low = before.hands[0]!.find((card) => card.rank === 2)!;
+      await page.locator(`#hand [data-card="${low.id}"]`).click({ force: true });
+      await page.waitForFunction((id) => (window as any).__severgrow?.sel?.()?.card === id, low.id);
+      const target = (await litPoints(page, { t: 'hex', key: '0,-1' }))[0]!;
+      await page.mouse.click(target.x, target.y);
+      const cardLight = page.locator(`#hand [data-card="${low.id}"] .lesson-rank-light`);
+      const tileLight = page.locator('#board .tile[data-key="0,-1"] .lesson-rank-light');
+      await Promise.all([cardLight.waitFor({ state: 'attached' }), tileLight.waitFor({ state: 'attached' })]);
+      check(await page.locator('.lesson-rank-light').count() === 2, 'only the card and target numbers light');
+      assert.deepEqual(await hook(page, 'state'), before, 'the cue does not change the match');
+      await page.waitForFunction(() => !document.querySelector('.lesson-rank-light'));
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.mouse.click(target.x, target.y);
+      check(await page.locator('.lesson-rank-light').count() === 0, 'the moving light respects reduced motion');
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  }
   if (ONLY === 'all' || ONLY === 'lessonInstall') {
     const { page, errors } = await newPage();
     try {

@@ -24,6 +24,7 @@ import { showLiveStrike } from './ui/live-strike.js';
 import { readAppViewport } from './ui/app-viewport.js';
 import { mountRootFlags } from './ui/root-flags.js';
 import { mountCardTip } from './ui/card-tip.js';
+import { lightLessonRanks } from './player/lesson-rank-light.js';
 import { mountMatchChat } from './online/chat/view.js';
 import { getOnlineSession, isOnlineDuel, setOnlineSession } from './online/duel-runtime.js';
 import { hideLobbySurfaces } from './online/lobby-exit.js';
@@ -6272,10 +6273,19 @@ function lessonDecide(e: Event): boolean {
   // The Throw pile throws the waiting card; with none waiting it would do nothing, so say why.
   const throwsNothing = tap.t === 'discard' && session.state.phase === 'DISCARD'
     && !throwPileAction(session.state.phase, session.pending, session.legal);
-  const answer = throwsNothing ? LESSON.pickFirst : tapAnswer(session.state, session.sel.card, tap, guided ? beat?.lit ?? null : null, locked, !!lessonPlacing());
+  let showRanks: (() => void) | undefined;
+  const answer = throwsNothing ? LESSON.pickFirst : tapAnswer(
+    session.state, session.sel.card, tap, guided ? beat?.lit ?? null : null, locked, !!lessonPlacing(),
+    guided ? (card, key) => {
+      if (motionOn() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        showRanks = () => lightLessonRanks(card, key);
+      }
+    } : undefined,
+  );
   if (!answer) return false;
-  lessonSay(answer, x, y);
+  lessonSay(answer, showRanks ? null : x, showRanks ? null : y);
   lessonWrongTap();
+  showRanks?.();
   return locked;
 }
 function lessonCapture(e: Event) {
