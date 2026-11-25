@@ -371,8 +371,9 @@ const store = {
   set(key: string, value: string) {
     try {
       localStorage.setItem(key, value);
+      return true;
     } catch {
-      /* storage blocked: the page still works, it just won't remember */
+      return false;
     }
   },
   remove(key: string) {
@@ -698,9 +699,9 @@ const save = () => {
   // offline save is never overwritten by a campaign game, and a campaign match resumes as the level
   // it actually is (the level's config is carried by the save's base state).
   if (campaignLevel) {
-    store.set(offlineSaveKey(campaignLevel), encodeCampaignSave(campaignLevel.id, encoded));
+    const saved = store.set(offlineSaveKey(campaignLevel), encodeCampaignSave(campaignLevel.id, encoded));
     store.set(LAST_MODE_KEY, 'campaign');
-    return;
+    return saved;
   }
   store.set(offlineSaveKey(null), encoded);
   store.set(LAST_MODE_KEY, 'classic');
@@ -1114,8 +1115,7 @@ function showScreen(name: 'menu' | 'levels' | 'campaign' | 'game') {
   // EXPERIMENTAL Blitz: leaving the board takes its draining ring and vignette with it, and a
   // clock that was running must not end a match nobody is looking at.
   if (name !== 'game') blitz?.sync();
-  // An invitation deferred out of a live match is offered here, now that a menu owns the screen.
-  if (name !== 'game') drainInstallInvite();
+  if (name !== 'menu') clearLessonSaveNotice();
   // A full-screen change gets the same arrival as a surface, EXCEPT the game: the board is the live
   // object and must never slide or fade under the player's finger. A forward move rises from below,
   // the way back drops from above, and the screen's own head lands one short beat later. Hiding a
@@ -1131,7 +1131,10 @@ function showScreen(name: 'menu' | 'levels' | 'campaign' | 'game') {
     }
   }
   // The plate is fixed to the viewport (not inside #game), so leaving the board must take it too.
-  if (name !== 'game') hideLessonPlate();
+  if (name !== 'game') {
+    resetLessonRepeat();
+    hideLessonPlate();
+  }
   // EVERY lobby screen leaves with any screen change, the Territory map included (owner report,
   // 2026-10-28: accepting a challenge left the map painted over the duel). This is the safety net:
   // it knows the same one list the lobby uses, so no entry point — present or future — can leave a
@@ -1160,7 +1163,10 @@ function showScreen(name: 'menu' | 'levels' | 'campaign' | 'game') {
   // The seat anchor is placed whenever the map band becomes visible; from then on only a layout
   // or resize moves it (`applyLayout` schedules it when its key changes).
   if (name === 'game' && IS_FUTA04) requestAnimationFrame(placeOppSeat);
-  if (name === 'menu') window.dispatchEvent(new Event('futasaku:menu'));
+  if (name === 'menu') {
+    drainInstallInvite();
+    window.dispatchEvent(new Event('futasaku:menu'));
+  }
 }
 
 function syncTutorialMenuExit() {
@@ -1426,6 +1432,7 @@ function sheet(id: string | null) {
     });
   }
   openSheetNow(id, !!openSheet);
+  if (!id && route === 'menu') drainInstallInvite();
 }
 
 /** Close the WHOLE chain (a chained confirmation must not hand back to the pause plate when the
@@ -2598,6 +2605,7 @@ async function startGame(
   campaignReplay = !!campaign && isReplay(campaignProgress, campaign);
   lessonNow = campaign ? lessonFor(campaign.number) : null;
   lessonSeen = new Set();
+  resetLessonRepeat();
   lessonAnswerText = '';
   lessonShownKey = '';
   if (lessonNow) saveLessonMeta();
@@ -3553,46 +3561,24 @@ function afterPlay(p: Played, by: Player, advice: Advice | null) {
   scheduleBot();
 }
 
-/** The player plays `a` (from Confirm, a single tap, or the coach). */
-/**
- * An offline finish, counted for the install invitation. Levels 1-3 (lessons) never invite, and
- * levels 4-10 wait until their finish card is closed (`flushInstallInvite`): the invitation never
- * covers a lesson's win. Every other mode counts at once, as before.
- */
-function noteFinishedForInstall(outcome: 'won' | 'lost' | 'draw', later = false) {
-  const taughtLevel = later ? undefined : lessonActive()?.level;
+/** Defer eligible teaching finishes until the main menu. Ordinary matches keep their result invite. */
+function noteFinishedForInstall(outcome: 'won' | 'lost' | 'draw') {
+  const taughtLevel = lessonActive()?.level;
   if (taughtLevel !== undefined) {
-    if (taughtLevel > 3) pendingInstallOutcome = outcome;
+    if (taughtLevel > 3) pendingLessonInstallOutcomes.push(outcome);
     return;
   }
   noteInstallFinished(outcome);
 }
-/**
- * Offer the deferred invitation once the player is OUT of a match.
- *
- * The deferral exists so the invitation never covers a lesson's win, but a player who closes the
- * finish card and goes straight into the next level had it open over a LIVE match: the badge stands
- * down behind that modal (one mark per screen), so the lesson ran with no logo at all and the
- * invitation covered the board. While a game or its finish card is on screen the outcome is kept,
- * and `drainInstallInvite` offers it the moment the player is back on a menu.
- */
-function flushInstallInvite() {
-  const outcome = pendingInstallOutcome;
-  pendingInstallOutcome = null;
-  if (!outcome) return;
-  window.setTimeout(() => {
-    if (!inPlayableScreen()) { noteFinishedForInstall(outcome, true); return; }
-    pendingInstallOutcome = outcome; // offered by the next drain, on a menu
-  }, 900);
-}
 
-/** True while a match or its result owns the screen — never a place for the invitation. */
-const inPlayableScreen = (): boolean => !$('game').hidden || !$('gameover').hidden;
-
-/** Offers an invitation that was deferred out of a live match, once the player is back on a menu. */
 function drainInstallInvite() {
-  if (!pendingInstallOutcome || inPlayableScreen()) return;
-  flushInstallInvite();
+  if (!pendingLessonInstallOutcomes.length || lessonInstallTimer) return;
+  lessonInstallTimer = window.setTimeout(() => {
+    lessonInstallTimer = 0;
+    // Moving straight into another screen leaves the invitation for the next return.
+    if (route !== 'menu' || openSheet || !$('game').hidden || !$('gameover').hidden) return;
+    for (const outcome of pendingLessonInstallOutcomes.splice(0)) installPrompt.noteFinished(outcome);
+  }, 900);
 }
 
 // ---------- the undo nudge ----------
@@ -4051,8 +4037,8 @@ const lessonIdleWatch = createIdleWatch((stage) => {
   lessonShownKey = '';
   if (lessonActive() && myTurn() && !busy() && !lessonStageActive()) render();
 });
-/** The level 4+ finish waits to invite an install until the finish card is closed. */
-let pendingInstallOutcome: 'won' | 'lost' | 'draw' | null = null;
+const pendingLessonInstallOutcomes: ('won' | 'lost' | 'draw')[] = [];
+let lessonInstallTimer = 0;
 /** The campaign progress record (level 1 open; a win unlocks the next; a loss removes nothing). */
 let campaignProgress: CampaignProgress = parseProgress(store.get(CAMPAIGN_PROGRESS_KEY));
 const saveCampaignProgress = () => store.set(CAMPAIGN_PROGRESS_KEY, serializeProgress(campaignProgress));
@@ -6039,9 +6025,65 @@ function lessonCtx() {
   };
 }
 
+let lessonRepeat: { text: string; example: 'bloom' | null } | null = null;
+let lessonRepeatOpen = false;
+let lessonRepeatCuePending = false;
+let lessonRepeatCueUntil = 0;
+let lessonRepeatCueTimer = 0;
+
+function paintLessonRepeatCue(key: HTMLElement | null) {
+  if (key && lessonRepeatCuePending) {
+    lessonRepeatCuePending = false;
+    lessonRepeatCueUntil = performance.now() + 2000;
+    clearTimeout(lessonRepeatCueTimer);
+    lessonRepeatCueTimer = window.setTimeout(() => paintLessonRepeatCue(null), 2000);
+  }
+  for (const control of [$('tool-undo'), $('tool-replay')]) {
+    control.classList.toggle('lesson-replay-nudge', control === key && performance.now() < lessonRepeatCueUntil);
+  }
+}
+
+function resetLessonRepeat() {
+  lessonRepeat = null;
+  lessonRepeatOpen = false;
+  lessonRepeatCuePending = false;
+  lessonRepeatCueUntil = 0;
+  clearTimeout(lessonRepeatCueTimer);
+  paintLessonRepeatCue(null);
+}
+
+function rememberLessonExplanation(id: string) {
+  const beat = lessonBeatNow;
+  if (beat?.id !== id || !beat.explain || !beat.line) return;
+  lessonRepeat = {
+    text: beat.line,
+    example: id === '5:intro:bloom-cards' ? 'bloom' : null,
+  };
+  lessonRepeatCuePending = true;
+}
+
+function canRepeatLesson(): boolean {
+  return !!lessonRepeat && !!lessonActive() && !guidanceOff() && !openSheet &&
+    !busy() && !lessonStageActive() && session?.state.phase !== 'GAME_OVER';
+}
+
+function toggleLessonRepeat() {
+  if (!lessonRepeatOpen && !canRepeatLesson()) return;
+  lessonRepeatOpen = !lessonRepeatOpen;
+  if (lessonRepeatOpen) {
+    lessonRepeatCueUntil = 0;
+    clearTimeout(lessonRepeatCueTimer);
+  }
+  lessonShownKey = '';
+  render();
+}
+
+const LESSON_REPEAT_LABEL = 'Replay lesson instruction';
+
 /** An explanation was read: it never shows again in this level (kept across a refresh). */
 function lessonMarkSeen(id: string) {
   if (lessonSeen.has(id)) return;
+  rememberLessonExplanation(id);
   lessonSeen.add(id);
   saveLessonMeta();
   lessonShownKey = '';
@@ -6057,6 +6099,7 @@ function lessonMarkSeen(id: string) {
 let lessonSeenFlush = 0;
 function lessonMarkSeenAfterTap(id: string) {
   if (!lessonSeen.has(id)) {
+    rememberLessonExplanation(id);
     lessonSeen.add(id);
     saveLessonMeta();
   }
@@ -6165,7 +6208,11 @@ function lessonDecide(e: Event): boolean {
   if (!target?.closest?.('#game')) return false;
   // The caption is pointer-events:none, so a tap over it arrives at the board beneath: nothing
   // in the lesson's info box can swallow a tap (there are no buttons in it).
-  if (target.closest('#hud, #hud-menu, #futasaku-glass, #gameover, .sheet, #scrim')) return false;
+  if (target.closest('#hud, #hud-menu, #futasaku-glass, #gameover, .sheet, #scrim, [data-lesson-repeat]')) return false;
+  if (lessonRepeatOpen) {
+    toggleLessonRepeat();
+    return true;
+  }
   const guided = !guidanceOff();
   const beat = lessonBeatNow;
   const free = lessonIsFree(lesson);
@@ -6666,6 +6713,12 @@ function renderLessonGuide(): void {
       lessonShownKey = '';
       glassSurface.hide();
     }
+    return;
+  }
+  if (lessonRepeatOpen && lessonRepeat) {
+    lessonBreath?.clear();
+    glassSurface.hide();
+    showLessonPlate(lessonRepeat.text, [], lessonRepeat.example);
     return;
   }
   // The stage intro is a short, quiet beat (~1.2 s, a tap skips it): the board is not live yet and
@@ -7817,17 +7870,20 @@ function renderBoard(v: View, advice: Advice | null) {
   // otherwise Replay, dimmed until there is a turn to replay), so the "?" opposite is never alone
   const canReplay = canReplayLastTurn();
   const noReplay = !canReplay;
-  $('tool-replay').hidden = busy() || !REPLAY_BUTTON;
-  $('tool-replay').classList.toggle('off', noReplay);
-  $('tool-replay').setAttribute('aria-disabled', String(noReplay));
-  $('tool-replay').dataset.tip = noReplay ? noReplayTip() : REPLAY_TIP;
-  // Undo (overhaul item 9): always in the same place; lit with a dot while a move can be taken back
   const undoOk = (isOnlineDuel() ? !!getOnlineSession()?.canUndo : session.canUndo) && !busy();
-  const replayOk = !undoOk && !busy() && canReplay;
-  // Positioning pass: Undo always holds its slot (opposite Sort), dimmed and disabled until a move
-  // can be taken back, so it appearing never moves anything and Sort is never alone
-  $('tool-undo').hidden = false;
-  const undoSlot = $('tool-undo') as HTMLButtonElement;
+  const repeatLesson = canRepeatLesson();
+  const cornerRepeat = repeatLesson && undoOk;
+  const replay = $<HTMLButtonElement>('tool-replay');
+  replay.hidden = !cornerRepeat && (busy() || !REPLAY_BUTTON || repeatLesson);
+  replay.classList.toggle('off', noReplay && !cornerRepeat);
+  replay.setAttribute('aria-disabled', String(noReplay && !cornerRepeat));
+  replay.setAttribute('aria-label', cornerRepeat ? LESSON_REPEAT_LABEL : REPLAY_TIP);
+  replay.dataset.tip = cornerRepeat ? LESSON_REPEAT_LABEL : noReplay ? noReplayTip() : REPLAY_TIP;
+  // Reuse the cockpit's Replay/Undo slot. The separate Replay key stays available when Undo owns it.
+  const repeatInSlot = repeatLesson && !undoOk;
+  const replayOk = !undoOk && !busy() && (canReplay || repeatInSlot);
+  const undoSlot = $<HTMLButtonElement>('tool-undo');
+  undoSlot.hidden = false;
   undoSlot.disabled = !undoOk && !replayOk;
   const slotMode = replayOk ? 'replay' : 'undo';
   if (undoSlot.dataset.mode !== slotMode) {
@@ -7835,8 +7891,14 @@ function renderBoard(v: View, advice: Advice | null) {
     const icon = undoSlot.querySelector<HTMLElement>('.i');
     if (icon) { icon.dataset.icon = slotMode; icon.innerHTML = ICONS[slotMode]!; }
   }
-  undoSlot.setAttribute('aria-label', replayOk ? `Replay ${OPP.theirs} last turn` : 'Undo: take back your last move');
-  undoSlot.title = replayOk ? `Replay ${OPP.theirs} last turn` : 'Take back your last move (you can until you throw)';
+  undoSlot.setAttribute('aria-label', repeatInSlot ? LESSON_REPEAT_LABEL : replayOk ? `Replay ${OPP.theirs} last turn` : 'Undo: take back your last move');
+  undoSlot.title = repeatInSlot ? LESSON_REPEAT_LABEL : replayOk ? `Replay ${OPP.theirs} last turn` : 'Take back your last move (you can until you throw)';
+  for (const [control, repeating] of [[undoSlot, repeatInSlot], [replay, cornerRepeat]] as const) {
+    control.toggleAttribute('data-lesson-repeat', repeating);
+    if (repeating) control.setAttribute('aria-expanded', String(lessonRepeatOpen));
+    else control.removeAttribute('aria-expanded');
+  }
+  paintLessonRepeatCue(repeatInSlot ? undoSlot : cornerRepeat ? replay : null);
   // The same slot holds Replay when nothing can be undone: ONLINE its disabled tooltip must say why
   // (the offline words stay exactly as they were).
   if (!replayOk && noReplay && !undoOk && isOnlineDuel()) undoSlot.title = noReplayTip();
@@ -11193,7 +11255,6 @@ function tearDownOnlineDuel(): void {
 }
 
 bind('go-other', () => {
-  flushInstallInvite();
   hideGameOver();
   // Classic practice only: the difficulty list. The campaign's "Back to levels" is gone (owner
   // brief, 2026-11-11), so a campaign card can never reach here.
@@ -11316,11 +11377,30 @@ bind('gm-resign', () => {
   sheet(null);
   resign();
 });
+const LESSON_SAVE_NOTICE_KEY = 'severgrow.lesson-device-save-notice.v1';
+let lessonSaveNoticeTimer = 0;
+function clearLessonSaveNotice() {
+  clearTimeout(lessonSaveNoticeTimer);
+  const notice = $('lesson-save-notice');
+  notice.hidden = true;
+  notice.textContent = '';
+}
+function announceLessonSave() {
+  const notice = $('lesson-save-notice');
+  notice.hidden = false;
+  notice.textContent = CAMPAIGN.savedOnDevice;
+  lessonSaveNoticeTimer = window.setTimeout(clearLessonSaveNotice, 3000);
+}
+
 bind('gm-main', () => {
   sheet(null);
   fastForward();
+  const announceSave = !!lessonActive() && !tutorialReplay && !campaignReplay &&
+    session?.state.phase !== 'GAME_OVER' && readAccountIdentity(browserStorage())?.kind !== 'account' &&
+    !store.get(LESSON_SAVE_NOTICE_KEY) && save() && store.set(LESSON_SAVE_NOTICE_KEY, '1');
   if (isOnlineDuel()) tearDownOnlineDuel();
   showScreen('menu');
+  if (announceSave) announceLessonSave();
 });
 bind('restart-tutorial', () => {
   if (!IS_FUTA04) {
@@ -11542,7 +11622,10 @@ bind('tool-skip', () => {
   pill.skip();
   fastForward();
 });
-bind('tool-replay', () => replayLastTurn());
+bind('tool-replay', () => {
+  if ($('tool-replay').hasAttribute('data-lesson-repeat')) toggleLessonRepeat();
+  else replayLastTurn();
+});
 // Step 3 item 7: the corner tools' tooltips: hover (mouse), long-press (touch), and once
 // automatically the first time they appear (one at a time, a few seconds each)
 {
@@ -11586,6 +11669,7 @@ bind('tool-replay', () => replayLastTurn());
   };
 }
 bind('tool-undo', () => {
+  if ($('tool-undo').hasAttribute('data-lesson-repeat')) return toggleLessonRepeat();
   if (!session) return;
   // ONE PRESS takes back the last move (owner, 2026-10-25: "undo shouldnt need 2 taps"). The
   // decision is one pure function (logic/undo) because `session.pending` is DERIVED from the pick:
@@ -11617,7 +11701,6 @@ bind('go-rematch', () => {
   // (startGame) or by the rematch promise, never by a guessed timer.
   if (resultAdvance) return;
   resultAdvance = true;
-  flushInstallInvite();
   if (isOnlineDuel()) {
     // Rematch: the finished session is torn down FIRST (nothing leaks into the new match), then a
     // fresh match is created and the existing invite/share screen is shown. Hiding #game keeps a
@@ -11859,6 +11942,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (finishResultOpen) closeFinishResult();
     else if (openSheet) sheet(null);
+    else if (lessonRepeatOpen) toggleLessonRepeat();
     // Esc skips an animation, but never the enemy's turn: that is the Skip control's job alone.
     else if (onlineReveal()) revealWaitNotice();
     else if (busy()) fastForward();

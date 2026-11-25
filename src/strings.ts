@@ -1769,6 +1769,7 @@ export const CAMPAIGN = Object.freeze({
   levelLabel: (number: number): string => `Level ${number}`,
   /** resume the campaign match exactly where it stopped */
   resumeHint: 'Your level is unfinished.',
+  savedOnDevice: 'Progress saved on this device.',
   /** the log line when a campaign level opens (Level N · name) */
   started: (number: number): string => `Level ${number}`,
   /** the campaign finish title after a win: "Level 6 Complete" (owner, 2026-10-24: capital C, it is

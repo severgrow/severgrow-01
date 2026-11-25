@@ -1464,6 +1464,80 @@ try {
       await page.close();
     }
   }
+  if (ONLY === 'all' || ONLY === 'firstReturn') {
+    const { page, errors } = await newPage();
+    try {
+      await page.goto(URL3);
+      await openNextLevel(page, 0);
+      const caption = page.locator('#lesson-plate .lesson-copy');
+      await caption.waitFor();
+      check(await caption.textContent() === LESSON.yourHomeLine, 'the first explanation is visible');
+      const before = await hook(page, 'state');
+      await dismissExplanation(page);
+      check(await caption.textContent() === LESSON.theirHomeLine, 'the normal lesson advanced');
+      const repeat = page.getByRole('button', { name: 'Replay lesson instruction', exact: true });
+      await repeat.waitFor();
+      check(await repeat.evaluate((button) => button.classList.contains('lesson-replay-nudge')),
+        'the Replay key lights when an explanation closes');
+      await page.waitForFunction(() => !document.querySelector('.lesson-replay-nudge'));
+      check(await repeat.isVisible(), 'Replay stays available after the light settles');
+      await repeat.click();
+      check(await caption.textContent() === LESSON.yourHomeLine, 'Replay opens the previous explanation');
+      assert.deepEqual(await hook(page, 'state'), before, 'Replay never changes the match');
+      await page.keyboard.press('Escape');
+      check(await caption.textContent() === LESSON.theirHomeLine, 'Escape goes back to the current explanation');
+
+      const leave = async () => {
+        await page.locator('#hud-menu').click();
+        await page.locator('#gm-main').click();
+        await page.locator('#menu-play').waitFor();
+      };
+      const saved = page.locator('#lesson-save-notice');
+      await leave();
+      await page.waitForFunction(() => {
+        const notice = document.getElementById('lesson-save-notice');
+        return notice && !notice.hidden && notice.textContent === 'Progress saved on this device.';
+      });
+      console.log('  ok  first guest leave confirms the save');
+      check(await openNextLevel(page, 0), 'the unfinished lesson is offered on return');
+      await leave();
+      check(!(await saved.isVisible()), 'the device-save notice only appears once');
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  }
+  if (ONLY === 'all' || ONLY === 'lessonInstall') {
+    const { page, errors } = await newPage();
+    try {
+      const completed = CAMPAIGN_LEVELS.slice(0, 3).map((level) => level.id);
+      await page.addInitScript((ids) => {
+        localStorage.setItem('futa05-3:severgrow.campaign.progress.v3', JSON.stringify({
+          version: 1, unlocked: 4, completed: ids, best: {},
+        }));
+      }, completed);
+      await page.goto(URL3);
+      await openNextLevel(page, 0);
+      check((await hook<{ level: number }>(page, 'lesson')).level === 4, 'the guest started Lesson 4');
+      check((await tapOnlyTheLight(page, 4)).winner === 0, 'the guest won Lesson 4');
+      await page.waitForSelector('#gameover:not([hidden])');
+      const install = page.locator('#install-prompt');
+      await page.waitForTimeout(1100);
+      check(!(await install.isVisible()), 'no install invitation on the lesson result');
+      await page.locator('#go-rematch').evaluate((button: HTMLButtonElement) => button.click());
+      await page.waitForFunction(() => (window as any).__severgrow?.lesson?.()?.level === 5);
+      await page.waitForTimeout(1100);
+      check(!(await install.isVisible()), 'no install invitation in the next lesson');
+      await page.locator('#hud-menu').click();
+      await page.locator('#gm-main').click();
+      await page.locator('#menu-play').waitFor();
+      await install.waitFor();
+      check(await install.isVisible(), 'the deferred invitation appears on the main menu');
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  }
   if (ONLY === 'all' || ONLY === 'desktopFrame') {
     for (const [w, h] of [[1280, 694], [1440, 781], [2048, 1107]]) {
       const { page, errors } = await newPage(w, h, true);

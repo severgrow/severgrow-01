@@ -9664,3 +9664,28 @@ html.futasaku-product #sheet-settings::-webkit-scrollbar-thumb {
   height: 100%;
   overflow: visible;
 }
+
+/* Brief acknowledgement on the menu and on the existing lesson Replay controls. */
+#lesson-save-notice {
+  position: absolute;
+  z-index: 1;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(8, 10, 10, .88);
+  color: var(--c-text);
+  font: 400 .75rem/1.35 var(--font-ui);
+  text-align: center;
+  pointer-events: none;
+}
+html[data-lesson] #futa04-actions #tool-undo.lesson-replay-nudge,
+html[data-lesson] #tool-replay.lesson-replay-nudge {
+  color: var(--fa-light);
+  opacity: 1 !important;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--fa-light) 32%, transparent);
+}
