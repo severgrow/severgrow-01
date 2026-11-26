@@ -740,9 +740,9 @@ draws, turn handoffs, the countdown and timeout, and the finish on both seats.
 ### Throw ink and home handoffs (2026-11-26)
 
 The Throw hand draws a static layer baked from the existing suit atlases. The four layers add
-about 23 kB of WebP data in the card chunk and made zero extra image requests. Chromium and WebKit
-screenshots of the four printed suits kept sampled cream within two channel levels out of 255;
-the median decrease in the strongest suit channel was 49–77 levels. In the isolated seven-card
+about 28 kB of WebP data in the card chunk and made zero extra image requests. Chromium and WebKit
+screenshots of the four printed suits kept the sampled cream identical. The final pass lowered
+the suit pixels' median channel spread by 27–45% from the first baked treatment. In an isolated seven-card
 breath probe (Chromium, 4× CPU throttle), the 95th-percentile frame gap was 33.4 ms before and
 after, with 149–151 frames before and 157–167 after in three-second windows. The artwork's
 breath and the home handoff now use separate SVG groups. The board-motion test observes that the
