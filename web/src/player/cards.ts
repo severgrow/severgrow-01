@@ -101,6 +101,8 @@ export const THROW_INK = [
   [-8, 0, 8, -.20], // dew: bluer than red
   [5, -6, 0, -.17], // ember: strongly red, above the cream's warm bias
 ] as const;
+const THROW_INK_RULES = THROW_INK.map((_, i) => `html.futa04-cards[data-step='throw'] #hand:not(.waiting) .card.s${i}:not(.futa04-throw-picked) > .futa04-card-art::after { filter:url(#futasaku-throw-ink-${i}); }
+html.futa04-cards:not(.futa04-card-art-s${i}-ready)[data-step='throw'] #hand:not(.waiting) .card.s${i}:not(.futa04-throw-picked) > .c-suit { opacity:.56; }`).join('\n');
 
 export const CARDS_CSS = `
 /* Card-local ink: never change terrain, ownership or interface colour tokens. */
@@ -164,8 +166,7 @@ html.futa04-cards[data-step='throw'] #hand:not(.waiting) .card:not(.fruit):not(.
   content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
   background:inherit;
 }
-${THROW_INK.map((_, i) => `html.futa04-cards[data-step='throw'] #hand:not(.waiting) .card.s${i}:not(.futa04-throw-picked) > .futa04-card-art::after { filter:url(#futasaku-throw-ink-${i}); }
-html.futa04-cards:not(.futa04-card-art-s${i}-ready)[data-step='throw'] #hand:not(.waiting) .card.s${i}:not(.futa04-throw-picked) > .c-suit { opacity:.56; }`).join('\n')}
+${THROW_INK_RULES}
 /* THE PILE IS A STACK OF CARDS, SO EVERY LAYER WEARS THE CARD'S OWN CORNER (owner, 2026-11-14:
    "on draw pile the corners look wrong"; open request 3 in docs/HANDOFF-0.86.md: "draw pile,
    discard and opponent piles must draw the exact new card shape (radius, no extra frames),
