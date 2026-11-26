@@ -1,10 +1,12 @@
 """The 2026-11-14 default cards, cut from their original green-screen sheets.
 
 Usage: python3 scripts/build-card-art-2.py
+       python3 scripts/build-card-art-2.py --throw-ink-only  # keep the existing faces
 
 Sources (kept): art/cards/source/{moss,dew,ash,ember,bomb,back}.webp
 Outputs (same names and sizes the game already reads, so every surface switches at once):
   web/src/assets/cards/{moss,ash,dew,ember}.webp   3 x 3 atlases, 256 x 356 per card, rank 1..9
+  web/src/assets/cards/*-throw-ink.webp            translucent suit ink atlases, half resolution
   web/src/assets/cards/bomb.webp                   the Bomb (Blast too)
   web/src/assets/cards/back-frame.webp             the supplied blank back
   web/src/assets/cards/back.webp                   the blank back with the approved emblem, as
@@ -18,6 +20,7 @@ rounded corners are transparent and no green fringe is left; the leaf suit keeps
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -75,6 +78,27 @@ def save(image: Image.Image, name: str, quality: int = 86) -> None:
     image.save(OUT / name, "WEBP", quality=quality, method=6)
 
 
+def throw_ink() -> None:
+    """Bake the dark suit layer against the final printed atlases, leaving cream pixels clear."""
+    masks = {
+        "moss": ((-9, 9, 0), -0.24),  # greener than red
+        "ash": ((0, -8, 8), -0.20),  # bluer than green
+        "dew": ((-8, 0, 8), -0.20),  # bluer than red
+        "ember": ((5, -6, 0), -0.17),  # strongly red, above the cream's warm bias
+    }
+    for suit, (weights, threshold) in masks.items():
+        with Image.open(OUT / f"{suit}.webp") as face:
+            rgba = np.asarray(face.convert("RGBA"), dtype=np.float32) / 255
+        chroma = np.clip(rgba[..., :3] @ weights + threshold, 0, 1)
+        alpha = np.round(chroma * rgba[..., 3] * 112).astype(np.uint8)
+        mask = Image.fromarray(alpha).resize((CELL[0] * 3 // 2, CELL[1] * 3 // 2), Image.Resampling.BOX)
+        # A fixed dark pigment and a small alpha palette keep these atlases compact.
+        mask = mask.point([round(value / 8) * 8 for value in range(256)])
+        layer = Image.new("RGBA", mask.size, (14, 15, 15, 0))
+        layer.putalpha(mask)
+        layer.save(OUT / f"{suit}-throw-ink.webp", "WEBP", lossless=True, method=6)
+
+
 def main() -> None:
     for suit in ("moss", "dew", "ash", "ember"):
         rgba = keyed(suit)
@@ -85,6 +109,7 @@ def main() -> None:
             atlas.paste(card_image(rgba, box), (column * CELL[0], row * CELL[1]))
         save(atlas, f"{suit}.webp")
         print(f"  {suit}: 9 cards")
+    throw_ink()
     bomb = keyed("bomb")
     save(card_image(bomb, fa.split(bomb[..., 3] / 255.0, 1, 1)[0]), "bomb.webp", 88)
     back = keyed("back")
@@ -108,4 +133,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--throw-ink-only"]:
+        throw_ink()
+    else:
+        main()

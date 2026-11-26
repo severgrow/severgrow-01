@@ -2,6 +2,10 @@
 import { bombText } from '../logic/bomb-text.js';
 import { CARD_FACES, cardArtUrl, cardArtUrls } from '../ui/card-art.js';
 import { CARD_STACK_SHADOW, cardStackPose } from '../ui/card-stack.js';
+import mossThrowInk from '../assets/cards/moss-throw-ink.webp?inline';
+import ashThrowInk from '../assets/cards/ash-throw-ink.webp?inline';
+import dewThrowInk from '../assets/cards/dew-throw-ink.webp?inline';
+import emberThrowInk from '../assets/cards/ember-throw-ink.webp?inline';
 
 /**
  * The six faces to decode, in the same order as `ART_KINDS` below. The URLs themselves live in
@@ -94,14 +98,7 @@ warmCardArtWhenReady();
  * it is (its own greyscale, no veil). It is a paint, not a filter: a filter on a card that breathes
  * would re-rasterise every card on every frame (see player/smart-cockpit.ts).
  */
-/** A chroma mask per shipped suit, as RGB weights and a threshold for the alpha channel. */
-export const THROW_INK = [
-  [-9, 9, 0, -.24], // moss: greener than red
-  [0, -8, 8, -.20], // ash: bluer than green
-  [-8, 0, 8, -.20], // dew: bluer than red
-  [5, -6, 0, -.17], // ember: strongly red, above the cream's warm bias
-] as const;
-const THROW_INK_RULES = THROW_INK.map((_, i) => `html.futa04-cards[data-step='throw'] #hand:not(.waiting) .card.s${i}:not(.futa04-throw-picked) > .futa04-card-art::after { filter:url(#futasaku-throw-ink-${i}); }
+const THROW_INK_RULES = [mossThrowInk, ashThrowInk, dewThrowInk, emberThrowInk].map((ink, i) => `html.futa04-cards[data-step='throw'] #hand:not(.waiting) .card.s${i}:not(.futa04-throw-picked) > .futa04-card-art::after { background-image:url('${ink}'); }
 html.futa04-cards:not(.futa04-card-art-s${i}-ready)[data-step='throw'] #hand:not(.waiting) .card.s${i}:not(.futa04-throw-picked) > .c-suit { opacity:.56; }`).join('\n');
 
 export const CARDS_CSS = `
@@ -160,11 +157,11 @@ export const CARDS_CSS = `
   opacity:0; transition:opacity .28s ease;
 }
 .futa04-cards .card :is(.c-num,.c-suit) { transition:opacity .22s ease; }
-/* The overlay reuses the same decoded atlas. Only the overlay goes through the mask, so the
-   original cream pixels underneath bypass the browser's filter colour processing entirely. */
+/* The suit ink is baked from the printed atlas by scripts/build-card-art-2.py. It needs only
+   the existing card's crop, with no filter on the breathing hand. */
 html.futa04-cards[data-step='throw'] #hand:not(.waiting) .card:not(.fruit):not(.futa04-throw-picked) > .futa04-card-art::after {
   content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
-  background:inherit;
+  background-size:inherit; background-position:inherit; background-repeat:no-repeat;
 }
 ${THROW_INK_RULES}
 /* THE PILE IS A STACK OF CARDS, SO EVERY LAYER WEARS THE CARD'S OWN CORNER (owner, 2026-11-14:
@@ -239,19 +236,6 @@ export function mountCards() {
   document.documentElement.classList.add('futa04-cards');
   const style = document.createElement('style');
   style.id = 'futa04-cards-style'; style.textContent = CARDS_CSS; document.head.append(style);
-  const inks = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  inks.setAttribute('width', '0');
-  inks.setAttribute('height', '0');
-  inks.setAttribute('aria-hidden', 'true');
-  inks.style.position = 'absolute';
-  inks.innerHTML = `<defs>${THROW_INK.map(([r, g, b, offset], i) => `
-    <filter id="futasaku-throw-ink-${i}" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${r} ${g} ${b} 0 ${offset}" result="suit"/>
-      <feFlood flood-color="#0e0f0f" flood-opacity=".44"/>
-      <feComposite in2="suit" operator="in"/>
-      <feComposite in2="SourceAlpha" operator="in"/>
-    </filter>`).join('')}</defs>`;
-  document.body.append(inks);
   // Decode may already be in flight from preloadCardArt(); class flips when ready.
   void preloadCardArt();
   const attributes = ['aria-label', 'aria-description', 'title', 'alt'];

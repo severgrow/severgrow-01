@@ -739,9 +739,12 @@ draws, turn handoffs, the countdown and timeout, and the finish on both seats.
 
 ### Throw ink and home handoffs (2026-11-26)
 
-The Throw hand reuses the decoded suit atlases for a static ink layer. Chromium and WebKit
-screenshots of the four printed suits preserved more than 99% of sampled cream pixels exactly;
-the median decrease in the strongest suit channel was 51–77 levels out of 255. The artwork's
+The Throw hand draws a static layer baked from the existing suit atlases. The four layers add
+about 23 kB of WebP data in the card chunk and made zero extra image requests. Chromium and WebKit
+screenshots of the four printed suits kept sampled cream within two channel levels out of 255;
+the median decrease in the strongest suit channel was 49–77 levels. In the isolated seven-card
+breath probe (Chromium, 4× CPU throttle), the 95th-percentile frame gap was 33.4 ms before and
+after, with 149–151 frames before and 157–167 after in three-second windows. The artwork's
 breath and the home handoff now use separate SVG groups. The board-motion test observes that the
 handoff keeps the existing ambient animation instance and that Reduce Motion still suppresses it.
 Delayed online reads returning after a newer move or after leaving the match have separate tests.
