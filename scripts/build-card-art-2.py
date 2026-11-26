@@ -93,7 +93,9 @@ def throw_ink() -> None:
         alpha = np.round(chroma * rgba[..., 3] * 216).astype(np.uint8)
         mask = Image.fromarray(alpha).resize((CELL[0] * 3 // 2, CELL[1] * 3 // 2), Image.Resampling.BOX)
         # A fixed dark pigment and a small alpha palette keep these atlases compact.
-        mask = mask.point([round(value / 8) * 8 for value in range(256)])
+        opacity_steps = [min(255, round(value / 8) * 8) for value in range(256)]
+        # Retain 8% more of the visible suit ink from the charcoal version.
+        mask = mask.point([max(0, round(255 - (255 - opacity) * 1.08)) for opacity in opacity_steps])
         layer = Image.new("RGBA", mask.size, (26, 26, 26, 0))
         layer.putalpha(mask)
         layer.save(OUT / f"{suit}-throw-ink.webp", "WEBP", lossless=True, method=6)
