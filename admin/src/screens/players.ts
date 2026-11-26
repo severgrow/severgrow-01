@@ -15,7 +15,7 @@ const SHOWN = 200;
 
 export const renderPlayers = async (host: HTMLElement, ctx: Ctx, params: URLSearchParams): Promise<void> => {
   host.replaceChildren(
-    screenTitle('Players', 'Every account and guest the server knows — how far they got, and the last thing recorded about them.'),
+    screenTitle('Players'),
     loading('the players'),
   );
   const result = await ctx.api.get<PlayersResponse>('/v1/admin/players');
@@ -37,14 +37,20 @@ export const renderPlayers = async (host: HTMLElement, ctx: Ctx, params: URLSear
   const data = result.data;
   const filter = readPlayersFilter(params);
   host.lastElementChild?.remove();
-  host.append(...summary(data), list(data, filter, ctx));
+  const [stats, ...charts] = summary(data);
   host.append(
-    honesty('What this page cannot see', [
+    el('nav', { class: 'admin-traffic', 'aria-label': 'Player traffic' },
+      el('a', { href: '#/players', 'aria-current': filter.traffic === 'humans' ? 'page' : null, text: `Real players · ${formatNumber(data.summary.players)}` }),
+      el('a', { href: '#/bots', text: `Automated tests · ${formatNumber(data.summary.bots)}` }),
+    ),
+    stats!, list(data, filter, ctx), ...charts,
+  );
+  host.append(
+    el('details', { class: 'admin-notes' }, el('summary', { text: 'How players are counted' }), honesty('What this page cannot see', [
       'Anything a player does offline: lessons 1-10, campaign levels that pay no Seeds, and practice games never reach the server. A player who never opened online play is not listed at all.',
       '"Last seen" is the newest recorded row of any kind (an online match, a verified campaign clear, a world tile, a report, a live presence ping) — not a visit log.',
       'The highest level is the highest campaign level the server verified a win on (level 11 and up).',
-      'Automated test accounts are hidden from this list by default. They are not the game\'s campaign bots (those never create a player row); they are accounts a test harness created. The Bots tab lists them with the reason each was classified, and "Everyone" shows both sides.',
-    ]),
+    ])),
   );
 };
 
@@ -56,10 +62,7 @@ const summary = (data: PlayersResponse): HTMLElement[] => {
     el(
       'section',
       { class: 'grid stats-row' },
-      // "Players" is real people. The bots are the separate number beside it, so the total is never
-      // a silent mix of the two.
-      stat('Players', formatNumber(s.players), `${formatNumber(s.accounts)} accounts · ${formatNumber(s.guests)} guests`),
-      stat('Test accounts', formatNumber(s.bots), s.bots === 0 ? 'none marked' : `hidden from this list · ${formatNumber(s.botsActive24h)} active in 24 h`),
+      stat('Accounts and guests', formatNumber(s.players), `${formatNumber(s.accounts)} accounts · ${formatNumber(s.guests)} guests`),
       stat('Signed in with Google', formatNumber(s.google), share(s.google)),
       stat('Seen in 24 h', formatNumber(s.seen24h), `${formatNumber(s.seen7d)} in 7 days · ${formatNumber(s.seen30d)} in 30`),
       stat('Joined in 7 days', formatNumber(s.joined7d), `as of ${formatDateTime(now)}`),
@@ -69,13 +72,11 @@ const summary = (data: PlayersResponse): HTMLElement[] => {
       { class: 'split' },
       card('The journey', [
         bars(s.funnel.map((step) => ({ label: step.label, value: step.n, hint: share(step.n) }))),
-        el('p', { class: 'muted small', text: 'Each line counts players with at least one recorded row of that kind.' }),
       ]),
       card('Where they left off', [
         s.leftAt.length === 0
           ? emptyBox('No players yet.')
           : bars(s.leftAt.map((row) => ({ label: row.label, value: row.n, hint: share(row.n) }))),
-        el('p', { class: 'muted small', text: 'Each player counted once, by the newest thing the server recorded about them.' }),
       ]),
     ),
     card('Highest campaign level reached', [
@@ -200,6 +201,5 @@ const list = (data: PlayersResponse, filter: PlayersFilter, ctx: Ctx): HTMLEleme
             },
           ),
     ],
-    { sub: 'Sorted and filtered here, in this page; nothing is sent anywhere but the admin API.' },
   );
 };

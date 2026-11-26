@@ -4236,17 +4236,19 @@ svg.board .fx-mote {
 .moment-quiet .l-amb {
   opacity: 0.3;
 }
-/* Turn handoff: only the active home answers, once, with an existing heartbeat. */
-.landmark.turn-beat :is(.default-home-art, .skin-home-art, .lm-body) {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: joined-home-breathe calc(0.9s * var(--anim, 1)) ease-in-out 1;
+/* Handoffs have their own wrapper so they cannot restart the artwork's ambient animation. */
+.landmark.turn-beat > .lm-handoff {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: home-turn-beat calc(0.9s * var(--anim, 1)) ease-in-out;
 }
-.reduce-motion .landmark.turn-beat :is(.default-home-art, .skin-home-art, .lm-body) {
+.landmark.joined-pulse.turn-beat > .lm-handoff { --home-beat-scale: 1.025; }
+@keyframes home-turn-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(var(--home-beat-scale, 1.065)); } }
+.reduce-motion .landmark.turn-beat > .lm-handoff {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .landmark.turn-beat :is(.default-home-art, .skin-home-art, .lm-body) {
+  .landmark.turn-beat > .lm-handoff {
     animation: none;
   }
 }

@@ -148,6 +148,7 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
     e.t === 'Sever' || e.t === 'Rot' || e.t === 'Strangle' || e.t === 'GameEnd' || e.t === 'Discard';
 
   const applyView = (next: MatchViewPayload, _serverNow: number, reason: ViewReason = 'refresh', rebase: readonly Action[] = []) => {
+    if (player && next.revision < player.revision) return;
     if (player && next.revision > player.revision && next.events.length > 0) {
       // Opponent turns: buffer all public events for catch-up replay.
       // Own Draw: skip (local buildSteps already animates).
@@ -191,6 +192,7 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
     ...(options.isOnline ? { isOnline: options.isOnline } : {}),
     ...(options.setTimer ? { setTimer: options.setTimer } : {}),
     ...(options.clearTimer ? { clearTimer: options.clearTimer } : {}),
+    minimumRevision: () => player?.revision ?? 0,
     onView: (p, serverNow, reason) => {
       // Sync has already sampled serverNow. Only publish a view change or a new deadline tone.
       if (reason !== 'initial' && player && sameMatchView(player, p)) {

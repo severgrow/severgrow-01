@@ -736,3 +736,12 @@ view and connection notifications dropped, both seats drew zero times and still 
 twelve view polls. In both runs the hand and home artwork stayed attached, with zero image requests.
 The waiting seat received and replayed the next turn. Separate Blitz browser checks passed live
 draws, turn handoffs, the countdown and timeout, and the finish on both seats.
+
+### Throw ink and home handoffs (2026-11-26)
+
+The Throw hand reuses the decoded suit atlases for a static ink layer. Chromium and WebKit
+screenshots of the four printed suits preserved more than 99% of sampled cream pixels exactly;
+the median decrease in the strongest suit channel was 51–77 levels out of 255. The artwork's
+breath and the home handoff now use separate SVG groups. The board-motion test observes that the
+handoff keeps the existing ambient animation instance and that Reduce Motion still suppresses it.
+Delayed online reads returning after a newer move or after leaving the match have separate tests.

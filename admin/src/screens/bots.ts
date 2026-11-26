@@ -20,8 +20,8 @@ export const renderBots = async (host: HTMLElement, ctx: Ctx, params: URLSearchP
   void params;
   host.replaceChildren(
     screenTitle(
-      'Bots (test accounts)',
-      'Accounts an automated harness created — not the game\'s campaign bots, and not people testing the game.',
+      'Automated tests',
+      'Accounts created by test runs. In-game bots never create a player row.',
     ),
     loading('the test accounts'),
   );
@@ -46,6 +46,10 @@ export const renderBots = async (host: HTMLElement, ctx: Ctx, params: URLSearchP
 
   host.lastElementChild?.remove();
   host.append(
+    el('nav', { class: 'admin-traffic', 'aria-label': 'Player traffic' },
+      el('a', { href: '#/players', text: `Real players · ${formatNumber(data.summary.players)}` }),
+      el('a', { href: '#/bots', 'aria-current': 'page', text: `Automated tests · ${formatNumber(data.summary.bots)}` }),
+    ),
     el(
       'section',
       { class: 'grid stats-row' },

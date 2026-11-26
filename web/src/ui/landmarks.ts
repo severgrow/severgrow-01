@@ -163,7 +163,9 @@ const volcano = (g: SVGGElement, c: Colors, look: MaterialLook, key: string) => 
  */
 export const drawLandmark = (parent: SVGGElement, kind: LandmarkKind, key: string, at: { x: number; y: number }, orient: Orient, colors: Colors, look: MaterialLook): SVGGElement => {
   const g = el('g', { class: `landmark lm-${kind}`, 'data-key': key, transform: `translate(${f(at.x)},${f(at.y)})` }, parent);
-  const art = el('g', { class: 'lm-art' }, g);
+  // Handoffs and the home's ambient motion have separate transforms and lifetimes.
+  const handoff = el('g', { class: 'lm-handoff' }, g);
+  const art = el('g', { class: 'lm-art' }, handoff);
   const body = el('g', { class: 'lm-body', transform: `scale(${fitScale(kind, orient).toFixed(3)})` }, art);
   const inner = el('g', { class: 'lm-sprite' }, body);
   (kind === 'tree' ? tree : volcano)(inner, colors, look, key);

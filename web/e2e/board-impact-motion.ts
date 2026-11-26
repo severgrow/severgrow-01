@@ -154,6 +154,7 @@ type Constriction = {
   artKids: string[];
   scaleMin: number;
   scaleMax: number;
+  handoffPreservesBreath: boolean;
 };
 
 const homeWithBlockedSides = (blocked: number): State => {
@@ -186,6 +187,16 @@ const watchHome = async (blocked: number, reduceMotion: boolean): Promise<Constr
       const home = document.querySelector('#board .landmark.lm-volcano')!;
       const art = home.querySelector('.lm-art') as Element | null;
       const cs = art ? getComputedStyle(art) : null;
+      const picture = home.querySelector('.default-home-art');
+      const handoff = home.querySelector('.lm-handoff');
+      const animation = (node: Element | null, name: string) => node?.getAnimations()
+        .find((a) => (a as CSSAnimation).animationName === name);
+      home.classList.add('joined-pulse');
+      const breath = animation(picture, 'joined-home-breathe');
+      home.classList.add('turn-beat');
+      const beat = animation(handoff, 'home-turn-beat');
+      const stayed = breath === animation(picture, 'joined-home-breathe');
+      home.classList.remove('turn-beat', 'joined-pulse');
       const scales: number[] = [];
       const t0 = performance.now();
       await new Promise<void>((done) => {
@@ -206,6 +217,7 @@ const watchHome = async (blocked: number, reduceMotion: boolean): Promise<Constr
         artKids: [...(art?.children ?? [])].map((c) => `${c.tagName.toLowerCase()}.${c.getAttribute('class') ?? ''}`),
         scaleMin: scales.length ? Math.min(...scales) : 1,
         scaleMax: scales.length ? Math.max(...scales) : 1,
+        handoffPreservesBreath: !!beat && !!breath && stayed,
         landmarks: landmarks.length,
       };
     });
@@ -250,6 +262,7 @@ try {
   check(five.ringEls === 0, 'no ring, segment or ring state exists around the surrounded home');
   check(five.artKids.length === 1 && /default-home-art/.test(five.artKids[0]!),
     `the tremble runs on the drawing alone (${JSON.stringify(five.artKids)})`);
+  check(five.handoffPreservesBreath, 'the handoff runs separately from the joined home’s ongoing breath');
 
   const four = await watchHome(4, false);
   console.log(`4 blocked sides: ${JSON.stringify({ classes: four.classes, animation: four.animationName, scale: [four.scaleMin, four.scaleMax] })}`);

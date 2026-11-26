@@ -58,6 +58,8 @@ export type SyncEngineOptions = {
   /** Schedule a timer; tests inject a fake. */
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (id: unknown) => void;
+  /** A submit response can advance the match while a poll is still on the wire. */
+  minimumRevision?: () => number;
   onView?: (player: MatchViewPayload, serverNow: number, reason: ViewReason) => void;
   onConnection?: (status: ConnectionStatus, notice: string | null) => void;
   onPresence?: (presence: PresenceStatus) => void;
@@ -107,6 +109,8 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
   let timer: unknown = null;
   let unsub: (() => void) | null = null;
   let stopped = true;
+  let generation = 0;
+  let controller: AbortController | null = null;
   let inFlight: Promise<void> | null = null;
   /** Waiting on the opponent: poll faster so their finished turn appears almost at once. */
   let waiting = false;
@@ -129,6 +133,8 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
   let fetchAgain: ViewReason | null = null;
   const fetchView = async (reason: ViewReason): Promise<void> => {
     if (stopped) return;
+    const started = generation;
+    const current = () => started === generation;
     if (inFlight) {
       // The request on the wire may have left BEFORE the move this ping announces (owner,
       // 2026-11-09: Blitz moves showed up seconds late). A ping is never dropped: one more fetch
@@ -137,11 +143,12 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
       await inFlight;
       return;
     }
+    const abort = typeof AbortController === 'function' ? new AbortController() : null;
+    controller = abort;
     inFlight = (async () => {
       let res: Awaited<ReturnType<typeof options.client.getState>>;
       try {
         mark('view:sent', { reason, since: revision });
-        const abort = typeof AbortController === 'function' ? new AbortController() : null;
         const deadline = abort ? setTimer(() => abort.abort(), VIEW_TIMEOUT_MS) : null;
         try {
           res = await options.client.getState(options.token, options.matchId, revision, abort ? { signal: abort.signal } : {});
@@ -149,6 +156,7 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
           if (deadline !== null) clearTimer(deadline);
         }
       } catch (error) {
+        if (!current()) return;
         if (error instanceof DuelError && error.code === 'CLIENT_TOO_OLD') {
           setConnection('client_too_old', 'Reload to update FUTASAKU');
           return;
@@ -160,17 +168,22 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
         }
         return;
       } finally {
-        inFlight = null;
+        if (current()) {
+          controller = null;
+          inFlight = null;
+        }
       }
       // Apply the payload OUTSIDE the network try/catch. An exception while applying a view (a
       // render/replay bug) used to be caught here and reported as "Reconnecting" — which hid the
       // real fault AND could leave the enemy-turn gate shut. It must surface, not be disguised.
+      if (!current()) return;
+      if (res.player.revision < Math.max(revision, options.minimumRevision?.() ?? 0)) return;
       mark('view:recv', { reason, revision: res.player.revision, events: res.player.events.length });
       applyPayload(res.player, res.serverNow, reason);
       if (connection !== 'client_too_old') setConnection('online', null);
     })();
     await inFlight;
-    if (fetchAgain && !inFlight) {
+    if (current() && fetchAgain && !inFlight) {
       const again = fetchAgain;
       fetchAgain = null;
       await fetchView(again);
@@ -196,11 +209,13 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
   const schedule = () => {
     if (stopped) return;
     if (timer !== null) clearTimer(timer);
+    const started = generation;
+    const nextPoll = () => { if (started === generation) schedule(); };
     timer = setTimer(() => {
       // A scheduled poll while the tab is visible is how the LIVE enemy turn arrives.
-      void fetchView('poll').then(schedule, (error) => {
+      void fetchView('poll').then(nextPoll, (error) => {
         logApplyError(error);
-        schedule();
+        nextPoll();
       });
     }, pollMs());
   };
@@ -232,12 +247,18 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
         onReconnect: () => void fetchView('ping').catch(logApplyError),
       });
       options.channel.track?.(options.matchId, true);
+      const started = generation;
       await fetchView('initial');
-      schedule();
+      if (started === generation) schedule();
     },
 
     stop() {
       stopped = true;
+      generation++;
+      controller?.abort();
+      controller = null;
+      inFlight = null;
+      fetchAgain = null;
       options.channel.track?.(options.matchId, false);
       unsub?.();
       unsub = null;
