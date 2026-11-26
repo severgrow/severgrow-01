@@ -66,7 +66,7 @@ describe('a hand card never wears a contour in any guide/step state', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('Throw lights the hand with the shared light, and no line', () => {
+  it('Throw lights the hand red with no contour', () => {
     const throwRules = SOURCES.flatMap(([name, src]) =>
       rules(src)
         .filter((rule) => /data-step='throw'/.test(rule.selector) && rule.selector.includes('.card'))
@@ -79,13 +79,12 @@ describe('a hand card never wears a contour in any guide/step state', () => {
     const idle = lights.filter((rule) => !/\.card\.futa04-throw-picked/.test(rule.selector) && !rule.selector.includes(':has('));
     expect(idle.length).toBeGreaterThan(0);
     for (const rule of idle) {
-      // The hand stays lit by a soft blur, and the light is the cockpit's one living light
-      // (`--fa-light`, near-white) — not a card's suit ink and not a bare colour literal.
-      // Owner, 2026-11-15: "just amber classic glow", then "make it less intense and closer to
-      // white"; both replaced one more colour nobody asked for, so the rule is one token now.
-      expect(rule.body, `${rule.name}: ${rule.selector}`).toMatch(/box-shadow:[^;]*var\(--fa-light/);
+      expect(rule.body, `${rule.name}: ${rule.selector}`).toMatch(/box-shadow:[^;]*var\(--c-alert/);
       expect(rule.body, `${rule.name}: ${rule.selector}`).not.toMatch(/var\(--suit/);
     }
+    const yielded = lights.filter((rule) => rule.selector.includes(':has(.futa04-throw-picked)'));
+    expect(yielded.length).toBeGreaterThan(0);
+    for (const rule of yielded) expect(rule.body).toMatch(/box-shadow:[^;]*var\(--c-alert/);
     // The picked card HANDS ITS LIGHT TO THE PILE (owner, 2026-11-15: "then when selected the glow
     // should be on the discard pile"), so it paints only its depth shadow — no light at all.
     const picked = lights.filter((rule) => rule.selector.includes('.card.futa04-throw-picked'));
@@ -97,7 +96,7 @@ describe('a hand card never wears a contour in any guide/step state', () => {
     }
   });
 
-  it('Throw keeps Grow geometry, but a lower alpha and a desaturated mix of the same token', () => {
+  it('Throw keeps Grow geometry with a quieter red halo', () => {
     const lightLayers = (body: string) =>
       [...body.matchAll(/0 0 ([\d.]+)px(?: ([\d.]+)px)? color-mix\(/g)].map((m) => `${m[1]}/${m[2] ?? '0'}`);
     const alphas = (body: string) =>
@@ -119,9 +118,8 @@ describe('a hand card never wears a contour in any guide/step state', () => {
     expect(alphas(idle.body)).toEqual([29, 18, 6]);
     expect(throwPeak).toBeLessThan(growPeak * 0.55);
     expect(throwPeak).toBeGreaterThan(growPeak * 0.4);
-    // "lower color saturation": the token is mixed with its own neutral, computed in the colour.
-    expect(idle.body).toContain('var(--fa-light, #f2ede4) 65%, #8b8882');
-    expect(grow.body).not.toContain('#8b8882');
+    expect(idle.body).toContain('var(--c-alert)');
+    expect(grow.body).toContain('var(--fa-light');
     // And it is a colour mix, never a filter (a filter on a breathing card re-rasterises the hand).
     expect(idle.body).not.toMatch(/filter:/);
   });
