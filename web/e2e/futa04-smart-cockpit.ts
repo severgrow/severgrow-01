@@ -519,6 +519,9 @@ try {
   check(yieldedHand.opacity===idleHand.opacity,`Handoff: the yielded hand keeps the same opacity (${yieldedHand.opacity} vs ${idleHand.opacity})`);
   check(pickedHand.opacity===1,`Handoff: the picked card stays fully solid as it leaves (${pickedHand.opacity})`);
   check(growPeakH>idlePeak&&idlePeak>yieldedPeak,`Handoff: Grow > Throw > selected Throw (${growPeakH} > ${idlePeak} > ${yieldedPeak})`);
+  const targetColour=peakColour(selectedHalo.shadow);
+  check(hueDistance(hueOf(targetColour),hueOf(peakColour(idleHand.shadow)))<=12 && targetColour[0]>targetColour[1]*1.5,
+    `Handoff: the selected pile uses the same red as the throwable hand (${JSON.stringify(targetColour)})`);
   check(selectedHaloEff>=.38,`Handoff: the discard halo becomes the lit target (effective ${selectedHaloEff.toFixed(2)})`);
   check(selectedHaloEff>idleHaloEff*1.5,`Handoff: selection turns the pile's light up (${idleHaloEff.toFixed(2)} -> ${selectedHaloEff.toFixed(2)})`);
   check(selectedHaloEff>yieldedPeak*4,`Handoff: the pile is the brightest light in the cockpit (${selectedHaloEff.toFixed(2)} vs hand ${yieldedPeak})`);
