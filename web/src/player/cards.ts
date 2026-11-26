@@ -94,7 +94,13 @@ warmCardArtWhenReady();
  * it is (its own greyscale, no veil). It is a paint, not a filter: a filter on a card that breathes
  * would re-rasterise every card on every frame (see player/smart-cockpit.ts).
  */
-export const CARD_INK = Object.freeze({ grow: 0, throw: 0.34, picked: 0 });
+/** A chroma mask per shipped suit, as RGB weights and a threshold for the alpha channel. */
+export const THROW_INK = [
+  [-9, 9, 0, -.24], // moss: greener than red
+  [0, -8, 8, -.20], // ash: bluer than green
+  [-8, 0, 8, -.20], // dew: bluer than red
+  [5, -6, 0, -.17], // ember: strongly red, above the cream's warm bias
+] as const;
 
 export const CARDS_CSS = `
 /* Card-local ink: never change terrain, ownership or interface colour tokens. */
@@ -152,19 +158,14 @@ export const CARDS_CSS = `
   opacity:0; transition:opacity .28s ease;
 }
 .futa04-cards .card :is(.c-num,.c-suit) { transition:opacity .22s ease; }
-/* THE SUIT INK FOLLOWS THE STEP (owner, 2026-11-20: "during grow the colors should be more vibrant,
-   during throw insensity colors way lower"). One static alpha veil over the printed face, in the
-   card's own shadow tone: it mutes the suit glyphs' chroma without a filter (a filter here would
-   re-rasterise every breathing card each frame) and without touching the card's palette. The steps
-   write only the custom property; the picked card opts out and keeps its existing greyscale. */
-.futa04-cards .card > .futa04-card-art::after {
+/* The overlay reuses the same decoded atlas. Only the overlay goes through the mask, so the
+   original cream pixels underneath bypass the browser's filter colour processing entirely. */
+html.futa04-cards[data-step='throw'] #hand:not(.waiting) .card:not(.fruit):not(.futa04-throw-picked) > .futa04-card-art::after {
   content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
-  background:rgb(14 15 15 / var(--card-ink, 0));
+  background:inherit;
 }
-html.futa04-cards[data-step='grow'] #hand .card { --card-ink:${CARD_INK.grow}; }
-html.futa04-cards[data-step='throw'] #hand .card { --card-ink:${CARD_INK.throw}; }
-/* "as it is now the selected one grey scale": its filter is the whole treatment. */
-html.futa04-cards[data-step='throw'] #hand .card.futa04-throw-picked { --card-ink:${CARD_INK.picked}; }
+${THROW_INK.map((_, i) => `html.futa04-cards[data-step='throw'] #hand:not(.waiting) .card.s${i}:not(.futa04-throw-picked) > .futa04-card-art::after { filter:url(#futasaku-throw-ink-${i}); }
+html.futa04-cards:not(.futa04-card-art-s${i}-ready)[data-step='throw'] #hand:not(.waiting) .card.s${i}:not(.futa04-throw-picked) > .c-suit { opacity:.56; }`).join('\n')}
 /* THE PILE IS A STACK OF CARDS, SO EVERY LAYER WEARS THE CARD'S OWN CORNER (owner, 2026-11-14:
    "on draw pile the corners look wrong"; open request 3 in docs/HANDOFF-0.86.md: "draw pile,
    discard and opponent piles must draw the exact new card shape (radius, no extra frames),
@@ -237,6 +238,19 @@ export function mountCards() {
   document.documentElement.classList.add('futa04-cards');
   const style = document.createElement('style');
   style.id = 'futa04-cards-style'; style.textContent = CARDS_CSS; document.head.append(style);
+  const inks = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  inks.setAttribute('width', '0');
+  inks.setAttribute('height', '0');
+  inks.setAttribute('aria-hidden', 'true');
+  inks.style.position = 'absolute';
+  inks.innerHTML = `<defs>${THROW_INK.map(([r, g, b, offset], i) => `
+    <filter id="futasaku-throw-ink-${i}" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${r} ${g} ${b} 0 ${offset}" result="suit"/>
+      <feFlood flood-color="#0e0f0f" flood-opacity=".44"/>
+      <feComposite in2="suit" operator="in"/>
+      <feComposite in2="SourceAlpha" operator="in"/>
+    </filter>`).join('')}</defs>`;
+  document.body.append(inks);
   // Decode may already be in flight from preloadCardArt(); class flips when ready.
   void preloadCardArt();
   const attributes = ['aria-label', 'aria-description', 'title', 'alt'];

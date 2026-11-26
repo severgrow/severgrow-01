@@ -503,7 +503,8 @@ const textOf = (page: Page): Promise<string> => page.evaluate(() => document.bod
   const playersText = await textOf(page);
   check('players lists the seeded players', /BrambleOwl/.test(playersText), playersText.split('\n').slice(0, 8).join(' | '));
   check('players shows the journey and where they left off', /The journey/.test(playersText) && /Where they left off/.test(playersText));
-  check('players says what it cannot see', /lessons 1-10/.test(playersText));
+  await page.getByText('How players are counted', { exact: true }).click();
+  check('players exposes what its data can see through a disclosure', /lessons 1-10/.test(await textOf(page)));
   await page.locator('#ctl-q').fill('bramble');
   await page.locator('#ctl-q').press('Enter');
   await tick(300);
@@ -692,7 +693,7 @@ const textOf = (page: Page): Promise<string> => page.evaluate(() => document.bod
     body: JSON.stringify({ milestones: [{ name: 'opened', at: Date.now() }, { name: 'lesson1_done', at: Date.now() }], source: 'playmygame' }),
   });
   const pages: [string, string, RegExp][] = [
-    ['/today', 'today', /new players[\s\S]*players today[\s\S]*online games[\s\S]*came back from yesterday/i],
+    ['/today', 'today', /new players[\s\S]*active players[\s\S]*online games[\s\S]*returned today/i],
     ['/players', 'players', /Came from[\s\S]*How far they got/],
     ['/problems', 'problems', /Player reports[\s\S]*Problem reports[\s\S]*Errors[\s\S]*Server health/],
     ['/more', 'more', /Bots and test accounts[\s\S]*Seeds and world[\s\S]*Health and ops/],
@@ -716,6 +717,13 @@ const textOf = (page: Page): Promise<string> => page.evaluate(() => document.bod
   await goto(page, '/today');
   await page.waitForFunction(() => /playmygame/.test(document.body.innerText), undefined, { timeout: 10_000 }).catch(() => undefined);
   check('Today counts the lesson-only visitor under their source', /playmygame/.test(await textOf(page)));
+  check('Today charts the actual source and first-week milestones',
+    await page.getByRole('img', { name: 'playmygame: 1', exact: true }).count() > 0 &&
+    await page.getByRole('img', { name: /Lesson 1: 1/ }).count() > 0);
+  await goto(page, '/players');
+  const testTraffic = page.getByRole('link', { name: /Automated tests/ });
+  await testTraffic.waitFor();
+  check('Players has a direct route to separate automated traffic', (await testTraffic.getAttribute('href')) === '#/bots');
 
   // The one switch: Problems -> "Turn global chat off" closes the Planet chat for players, and back.
   const chatOf = async () => (await (await fetch(`${seeded.base}/v1/territory/chat`, { headers: { authorization: `Bearer ${seeded.playerToken}` } })).json()) as { paused?: boolean };

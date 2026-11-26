@@ -591,6 +591,54 @@ describe('presence', () => {
 });
 
 describe('OnlineDriver seam', () => {
+  it('keeps a confirmed move when a poll returns an older position', async () => {
+    const base = samplePayload({ revision: 1 });
+    const committed = samplePayload({ revision: 2 });
+    let releasePoll!: () => void;
+    const pending = new Promise<void>(resolve => { releasePoll = resolve; });
+    const client = new DuelClient({ baseUrl: 'https://api.example', storage: memoryStore(), fetch: async (url, init) => {
+      if (url.endsWith('since=1')) await pending;
+      const player = init.method === 'POST' ? committed : base;
+      return { ok: true, status: 200, json: async () => ({ ok: true, player, serverNow: player.revision, replayed: false }) };
+    } });
+    const driver = createOnlineDriver({ client, token: 'tok', matchId: 'm1', setTimer: () => 1, clearTimer: () => undefined });
+    await driver.start();
+    try {
+      const poll = driver.sync().refresh();
+      expect((await driver.commitNow({ t: 'Draw', from: 'deck' })).ok).toBe(true);
+      expect(driver.snapshot().revision).toBe(2);
+      releasePoll();
+      await poll;
+      expect(driver.snapshot().revision).toBe(2);
+    } finally {
+      driver.stop();
+    }
+  });
+
+  it('aborts pending reads and ignores their responses after leaving the duel', async () => {
+    const base = samplePayload();
+    let releasePoll!: () => void;
+    const pending = new Promise<void>(resolve => { releasePoll = resolve; });
+    let signal: AbortSignal | undefined;
+    let received = 0;
+    const client = new DuelClient({ baseUrl: 'https://api.example', storage: memoryStore(), fetch: async (url, init) => {
+      if (url.endsWith('since=1')) {
+        signal = init.signal;
+        await pending;
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true, player: base, serverNow: 1 }) };
+    } });
+    const sync = createSyncEngine({ client, token: 'tok', matchId: 'm1', channel: createFakeChannel().channel,
+      setTimer: () => 1, clearTimer: () => undefined, onView: () => { received++; } });
+    await sync.start();
+    const poll = sync.refresh();
+    sync.stop();
+    releasePoll();
+    await poll;
+    expect(signal?.aborted).toBe(true);
+    expect(received).toBe(1);
+  });
+
   it('samples the clock on unchanged views without publishing another board', async () => {
     const base = samplePayload({ turnDeadlineAt: 30_000_000 });
     let payload = base;

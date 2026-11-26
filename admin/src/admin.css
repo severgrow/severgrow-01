@@ -353,7 +353,10 @@ td.wrap { white-space: pre-wrap; word-break: break-word; max-width: 44ch; }
    44px on a phone. */
 .nav a { min-height: 44px; font-weight: 600; }
 
-.today-health { font-family: var(--font-display); font-weight: 800; font-size: 1.35rem; margin: 0 0 var(--pad); }
+.today-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: var(--gap); }
+.today-head p { margin: 3px 0 0; }
+.today-status { display: flex; align-items: center; gap: var(--gap); flex-wrap: wrap; }
+.today-health { font-weight: 700; }
 .today-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin-bottom: calc(var(--pad) * 1.25); }
 .today-num {
   display: flex; flex-direction: column; gap: 2px; padding: var(--pad);
@@ -362,16 +365,23 @@ td.wrap { white-space: pre-wrap; word-break: break-word; max-width: 44ch; }
 }
 .today-num-value { font-family: var(--font-display); font-weight: 800; font-size: 2.2rem; line-height: 1.05; color: var(--c-accent); }
 .today-num-label { font-weight: 600; }
-.today-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pad); }
+.today-two, .today-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pad); }
+.today-panels .card > div + div { margin-top: var(--pad); }
+.today-panels .bar-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content; }
+.today-panels .bar-row > :first-child, .today-retention > strong { overflow-wrap: anywhere; }
 .today-sub { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-muted); margin: 0 0 6px; }
-.today-list, .today-lines, .today-returns, .problem-list, .more-list { list-style: none; margin: 0; padding: 0; }
-.today-list li { display: flex; justify-content: space-between; gap: var(--gap); min-height: 32px; align-items: center; border-bottom: 1px solid var(--c-line); }
-.today-lines li, .today-returns li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--c-line); }
-.today-lines a { color: var(--c-text); text-decoration: none; min-height: 28px; display: inline-flex; align-items: center; }
-.today-funnel { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; height: 150px; }
-.today-step { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; text-align: center; }
-.today-step-bar { width: 100%; max-width: 46px; border-radius: var(--radius); background: var(--c-accent); }
+.today-lines, .problem-list, .more-list { list-style: none; margin: 0; padding: 0; }
+.today-lines li { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; border-bottom: 1px solid var(--c-line); }
+.today-lines a { color: var(--c-text); text-decoration: none; min-height: 44px; display: flex; align-items: center; overflow-wrap: anywhere; }
+.today-problems { min-height: 44px; display: inline-flex; align-items: center; color: var(--c-accent); }
+.today-retention { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 1fr)); gap: var(--gap); align-items: center; }
+.today-return { display: grid; gap: 4px; }
+.today-return .bar-track { height: 6px; }
 .today-drop { font-weight: 700; color: var(--c-gold); }
+.admin-traffic { display: flex; flex-wrap: wrap; gap: var(--gap); margin-bottom: var(--pad); }
+.admin-traffic a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--gap); border-radius: var(--radius); color: var(--c-muted); }
+.admin-traffic a[aria-current='page'] { background: var(--c-surface); color: var(--c-text); text-decoration: none; }
+.admin-notes summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
 .problem { padding: 10px 0; border-bottom: 1px solid var(--c-line); }
 .problem > p { margin: 0 0 4px; }
 .problem-quote { font-weight: 600; overflow-wrap: anywhere; }
@@ -386,9 +396,8 @@ td.wrap { white-space: pre-wrap; word-break: break-word; max-width: 44ch; }
   .nav a { flex: 1 1 0; justify-content: center; min-height: 44px; padding: 0 4px; font-size: 0.92rem; }
   .today-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .today-num-value { font-size: 2rem; }
-  .today-two { grid-template-columns: 1fr; }
-  .today-funnel { height: 130px; gap: 4px; }
-  .today-step .small { font-size: 0.68rem; }
+  .today-two, .today-panels { grid-template-columns: 1fr; }
+  #who-seen { display: none; }
   .btn, .btn.small { min-height: 44px; height: auto; }
   .foot { display: none; }
 }

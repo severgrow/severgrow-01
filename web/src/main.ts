@@ -668,14 +668,21 @@ const { flash, cutFlash, flinch, sparks, drift, dust, impactDim, ring, stream, s
 function quietAmbient(on: boolean) {
   document.documentElement.classList.toggle('moment-quiet', on);
 }
-/** One heartbeat on the active home (an existing landmark animation, a single iteration). */
-function beatHome(p: Player, my: number) {
+const homeBeatTimers = new WeakMap<SVGGElement, ReturnType<typeof setTimeout>>();
+/** One heartbeat on the active home, independent of its ambient motion. */
+function beatHome(p: Player) {
   const home = board.homeEls[p];
   if (!home || motion() === 0) return;
-  home.classList.remove('turn-beat');
-  void home.getBoundingClientRect();
+  clearTimeout(homeBeatTimers.get(home));
+  if (home.classList.contains('turn-beat')) {
+    home.classList.remove('turn-beat');
+    void home.getBoundingClientRect();
+  }
   home.classList.add('turn-beat');
-  setTimeout(() => { if (my === epoch) home.classList.remove('turn-beat'); }, 1000);
+  homeBeatTimers.set(home, setTimeout(() => {
+    home.classList.remove('turn-beat');
+    homeBeatTimers.delete(home);
+  }, 900 * timeScale() + 50));
 }
 
 const save = () => {
@@ -5305,7 +5312,7 @@ async function playStep(step: Step, my: number) {
       if (!show()) return;
       announceTurn(step.player, step.player === HUMAN && step.final ? 'Your last turn' : undefined);
       // Only the now-active home answers, with one existing heartbeat; the other stays still.
-      beatHome(step.player, my);
+      beatHome(step.player);
       // My turn starts: a soft glow passes over my hand, card by card (logic/turn-glow.ts).
       if (step.player === HUMAN) glowHand(turnGlowMs(f));
       // an empty opponent turn starts at once (its quick beats are in its plan)

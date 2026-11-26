@@ -122,6 +122,8 @@ const viewResponsesSince = (t0: number): typeof viewResponses => viewResponses.f
 // duels themselves are proved by web/e2e/live-duels.ts.
 const LIVE_LISTENER_PATHS = ['/v1/players/me/challenges', '/v1/players/me/presence'] as const;
 const isLiveListenerRequest = (path: string): boolean => LIVE_LISTENER_PATHS.some((p) => path.startsWith(p));
+const isAppActivity = (request: RequestLog): boolean =>
+  request.method === 'POST' && request.path.split('?')[0] === '/v1/players/me/activity';
 
 /** Wait until the app-level live listener has mounted (so the boot baseline includes it). */
 const waitLiveListener = async (s: SeatSession, timeout = 20_000): Promise<boolean> => {
@@ -768,13 +770,13 @@ try {
     const quiet0 = Date.now();
     await sleep(QUIET_WATCH_MS);
     const afterLeavingAll = requestsSince(quiet0);
-    const afterLeaving = afterLeavingAll.filter((r) => !isLiveListenerRequest(r.path));
-    const listenerPolls = afterLeavingAll.length - afterLeaving.length;
+    const afterLeaving = afterLeavingAll.filter((r) => !isLiveListenerRequest(r.path) && !isAppActivity(r));
+    const appRequests = afterLeavingAll.length - afterLeaving.length;
     const requestsAfterLeave = afterLeaving.length;
     check(
       `match ${m} (${exit}): polling stopped after leaving`,
       requestsAfterLeave === 0,
-      `${requestsAfterLeave} duel request(s) in ${QUIET_WATCH_MS}ms${listenerPolls ? ` (+${listenerPolls} app-level live-listener poll(s) ignored)` : ''}${afterLeaving[0] ? ` (first ${afterLeaving[0].path})` : ''}`,
+      `${requestsAfterLeave} duel request(s) in ${QUIET_WATCH_MS}ms${appRequests ? ` (+${appRequests} site-wide requests)` : ''}${afterLeaving[0] ? ` (first ${afterLeaving[0].path})` : ''}`,
     );
 
     check(`match ${m}: app-level resume retries converge`,await settleRealtime(seats));
