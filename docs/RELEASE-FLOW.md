@@ -1,4 +1,4 @@
-# Release flow: futasaku.com/test, then promote
+# Release flow: preview and clean promotion
 
 Owner decision, 2026-10-29: "let's do futasaku.com/test and use promote word".
 
@@ -65,22 +65,19 @@ Check the admin page first. The frontend rollback starts from a checkout with th
   `https://wbfrbeedlvjercrukngn.supabase.co/functions/v1/duel/v1/health?db=1`. It answers 200 with
   `"ok":true` when the server and the database are up.
 
-**Nothing /test/-only can reach live.** The experimental modes and the tile skins show only when the
-address starts with `/test/` (`web/src/test-route.ts`). The same build serves both addresses, so this is
-checked in CI by `web/e2e/live-leak.ts` (browser job): at `/` there is no Experimental key even with
-`?experimental`, and a stored skin choice paints no skinned tile; at `/test/` both still work.
+**Keep experimental modes and tile skins out of the live release.** Preview-route gating in
+`web/src/test-route.ts` controls what players see. It does not remove experimental assets, server
+code or migrations from a commit. Audit those as well as the visible UI when choosing a release.
 
 ## The words
 
 - **"push"** (to `futa0.5-online`): the change goes to **/test/** in about 20 minutes (CI first; a red
   CI publishes nothing). The live site does not change.
-- **"promote"**: what /test/ shows goes **live**. Run one of:
-  - `npm run promote` — from any terminal or agent with push access (Claude, Codex, Cursor, DeepSeek…);
-  - GitHub → Actions → "Publish futasaku.com (live + /test)" → **Run workflow** → type `promote`
-    (works from a phone).
-
-  Either way it promotes the exact commit /test/ is serving (read from `/test/release.json`), never a
-  newer push nobody has looked at. The site updates in about 20 minutes.
+- **"Promote"** (owner decision, 2026-11-26): release approved work to **live**, always excluding
+  skins and experiments until the owner explicitly says otherwise. Start from `live`, apply only
+  the approved changes, audit the diff and run CI on the exact clean SHA. Keep that SHA in the
+  `futa0.5-online` history and select it with `npm run promote -- <clean-sha>`. Avoid the bare
+  command and the workflow's `promote` field, which select the published `/test/` commit.
 - **"status"**: `npm run promote -- --status` shows what is live, what is on /test/, and whether a push is
   still on its way.
 - **"roll back"**: `npm run promote -- <sha>` puts an older tested commit back live.
@@ -91,10 +88,8 @@ Agents: only promote when the owner says so. Pushing to `futa0.5-online` is the 
 ## Timing trap: promote after the publish run has read the branches (2026-11-01)
 
 The publish run reads the `live` and `futa0.5-online` heads in its first job (`resolve`), seconds
-after a push. Promoting a commit straight after pushing it is usually too late for that run: it
-publishes the NEW /test/ and the OLD live, and the run the `live` move starts is then rejected by
-the environment policy below. Observed 2026-11-01 (runs 41331774012 and 41331828139). Fix: any later
-push to `futa0.5-online` (or Run workflow → promote on it) publishes the already-moved `live`.
+after a push. If the run has already read the old `live` SHA, it will still publish that SHA. Run
+the approved-branch workflow after selecting the clean release SHA, following the section below.
 
 ## Two traps found on 2026-11-12 (releasing the 0.84 polish + end screen)
 
@@ -144,11 +139,11 @@ Observed 31 October 2026: the `github-pages` environment accepts publications tr
 can both pass before that final environment rejection. A moved `live` ref alone is therefore not
 proof that the site deployed.
 
-Use the documented manual **Run workflow → promote** on `futa0.5-online` for an approved-source
-promotion. The publisher reads the `live` and `futa0.5-online` heads independently of the trigger:
-a publication from the approved release branch also publishes an already-selected `live` SHA.
-An ordinary release-branch update uses that same publication path. All exact-SHA CI gates, build
-checks and the GitHub environment policy remain active. Leave `main` on its separate product line.
+After selecting the clean SHA with `npm run promote -- <clean-sha>`, run **Publish futasaku.com
+(live + /test)** from `futa0.5-online` with the promote field empty. The workflow uses the already
+selected `live` SHA. Select **Rebuild the published /test SHA** if the staging tip is blocked, so a
+verified preview stays available. All exact-SHA CI gates and build checks still apply. Verify
+`https://futasaku.com/BUILD_SHA` after deployment. Leave `main` on its separate product line.
 
 The combined `baa26bf1` release passed CI and staging. Its direct-live attempt
 [41223279871](https://github.com/severgrow/severgrow-01/actions/runs/41223279871) passed resolve,
@@ -183,8 +178,8 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
   rollback. It refuses any commit that is not on `futa0.5-online`.
 - The CI gate waits for CI on BOTH commits. `live` is excluded from `ci.yml` (it only ever points at a
   commit that already passed there).
-- Only CI-tested commits can go live: a commit that was in the middle of a multi-commit push never had
-  its own CI run, so the gate would refuse it. Promote what /test/ shows, or a previous /test/ commit.
+- Only CI-tested commits can go live. A clean commit that was merged into staging still needs its
+  own successful CI run before the publisher can use it for live.
 
 ## Checks that run on a push (and what was removed, 2026-10-29; preview speedup 2026-11-07)
 

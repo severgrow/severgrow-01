@@ -13,8 +13,11 @@ Full guide: [`docs/RELEASE-FLOW.md`](docs/RELEASE-FLOW.md).
 
 - **Push to `futa0.5-online`** → futasaku.com/**test/** in ~20 min (only after CI passes). This is the
   normal end of a task. The live site does not change.
-- **"promote"** (only when the owner says it) → `npm run promote` → what /test/ shows goes live at
-  futasaku.com in ~20 min. `npm run promote -- --status` shows both; `npm run promote -- <sha>` rolls back.
+- **"Promote" means a clean live release.** Always exclude skins and experiments until the owner
+  explicitly says otherwise. Start from the current `live` commit, add the approved work, and
+  audit the exact commit's diff from `live`, including assets, server code, and migrations. Run
+  `npm run promote -- <clean-sha>` with that tested SHA. `/test/` can contain experiments, so its
+  current build is not a default promotion target. `npm run promote -- --status` shows both builds.
 - Work on a feature branch and fast-forward `futa0.5-online` when green, or push to it directly when the
   owner asks. Never push to `main`, `dev` or `Main2.0` (`main`'s `pages.yml` would overwrite the site
   root with the old Main build). Never force-push `futa0.5-online`.
