@@ -90,11 +90,11 @@ def throw_ink() -> None:
         with Image.open(OUT / f"{suit}.webp") as face:
             rgba = np.asarray(face.convert("RGBA"), dtype=np.float32) / 255
         chroma = np.clip(rgba[..., :3] @ weights + threshold, 0, 1)
-        alpha = np.round(chroma * rgba[..., 3] * 112).astype(np.uint8)
+        alpha = np.round(chroma * rgba[..., 3] * 172).astype(np.uint8)
         mask = Image.fromarray(alpha).resize((CELL[0] * 3 // 2, CELL[1] * 3 // 2), Image.Resampling.BOX)
         # A fixed dark pigment and a small alpha palette keep these atlases compact.
         mask = mask.point([round(value / 8) * 8 for value in range(256)])
-        layer = Image.new("RGBA", mask.size, (14, 15, 15, 0))
+        layer = Image.new("RGBA", mask.size, (28, 28, 28, 0))
         layer.putalpha(mask)
         layer.save(OUT / f"{suit}-throw-ink.webp", "WEBP", lossless=True, method=6)
 
