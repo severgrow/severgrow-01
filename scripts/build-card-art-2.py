@@ -92,12 +92,23 @@ def throw_ink() -> None:
         chroma = np.clip(rgba[..., :3] @ weights + threshold, 0, 1)
         alpha = np.round(chroma * rgba[..., 3] * 216).astype(np.uint8)
         mask = Image.fromarray(alpha).resize((CELL[0] * 3 // 2, CELL[1] * 3 // 2), Image.Resampling.BOX)
-        # A fixed dark pigment and a small alpha palette keep these atlases compact.
         opacity_steps = [min(255, round(value / 8) * 8) for value in range(256)]
-        # Retain 8% more of the visible suit ink from the charcoal version.
-        mask = mask.point([max(0, round(255 - (255 - opacity) * 1.08)) for opacity in opacity_steps])
-        layer = Image.new("RGBA", mask.size, (26, 26, 26, 0))
-        layer.putalpha(mask)
+        previous_veil = [max(0, round(255 - (255 - opacity) * 1.08)) for opacity in opacity_steps]
+        # The suit ink is what shows through the veil. Raise that share by 20%.
+        veil = mask.point([max(0, round(255 - (255 - opacity) * 1.20)) for opacity in previous_veil])
+        veil_alpha = np.asarray(veil, dtype=np.float32)[..., None] / 255
+        # Tint the veil with 12% more of the printed suit's chroma at the same luminance.
+        # A small palette keeps the existing overlay atlases compact.
+        ink = np.asarray(
+            Image.fromarray(np.round(rgba[..., :3] * 255).astype(np.uint8))
+            .resize(veil.size, Image.Resampling.BOX),
+            dtype=np.float32,
+        )
+        luma = (ink @ (0.2126, 0.7152, 0.0722))[..., None]
+        tint = 0.12 * (1 - veil_alpha) / np.maximum(veil_alpha, 0.01)
+        pigment = 26 + np.round(np.clip((ink - luma) * tint, -24, 24) / 4) * 4
+        layer = Image.fromarray(np.where(veil_alpha > 0, pigment, 0).astype(np.uint8))
+        layer.putalpha(veil)
         layer.save(OUT / f"{suit}-throw-ink.webp", "WEBP", lossless=True, method=6)
 
 

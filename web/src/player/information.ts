@@ -397,14 +397,11 @@ html.futa04-information #futa04-box #discard.futa04-throw-target {
     transform var(--dur-ack) var(--ease-standard),
     opacity var(--ix-open) var(--ix-ease-open);
 }
-/* The existing edge light, a step stronger — but only its FALLOFF. Owner, 2026-10-30: "remove the
-   outer contour rectangle around discard pile" when throwing. The contour was this layer's hard,
-   zero-blur ring ( 0 0 0 1.5px rgba(232,150,120,.55) ): spread-only, so it painted a 1px rounded
-   rectangle hugging the card — measured in the browser as a sharp 1px spike at the pile's edges
-   (rgb 82,43,35 against a rgb 23,23,23 backdrop). Only the ring goes; the soft ember light stays. */
+/* Match the Throw hand's red when the pile can receive the picked card. The soft falloff adds
+   no hard contour around the card. */
 html.futa04-information #futa04-box #discard.futa04-throw-target .gd-halo {
   opacity: 1;
-  box-shadow: 0 0 26px 4px color-mix(in srgb, var(--fa-light, #f2ede4) 42%, transparent);
+  box-shadow: 0 0 26px 4px color-mix(in srgb, var(--c-alert) 42%, transparent);
 }
 /* Reduce motion: the pile still ENDS bigger — the size is information, not decoration — and only
    the transition is dropped, so it is simply bigger the moment the card is picked. */
@@ -417,8 +414,7 @@ html.futa04-information.reduce-motion #futa04-box #discard.futa04-throw-target {
 }
 /* The resting throw light: the same contour removal as the picked state. The old ring was
    0 0 0 1px rgba(218,104,80,.38); what is left is the falloff alone. The colour is now the
-   cockpit's --fa-light, the same light the hand is tap-lit with (owner, 2026-11-15: "use the same on
-   ... discard pile during throw"); only the alpha differs, which is what keeps Throw quiet. */
+   cockpit's cream --fa-light until a card is picked. */
 html.futa04-information[data-step='throw'] #discard .gd-halo {
   /* The light's ARRIVAL is this opacity, on the shared beat: the halo's shadow is a static,
      per-state value, so the only thing that moves is alpha on a composited layer. */

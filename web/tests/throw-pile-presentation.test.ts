@@ -61,10 +61,10 @@ describe('the Throw pile has no contour while throwing', () => {
     expect(halo).toMatch(/box-shadow:[^;]*0 0 22px 2px color-mix\(in srgb, var\(--fa-light[^)]*\) 32%/);
   });
 
-  it('the picked pile lights the same way, with no ring either', () => {
+  it('the picked pile uses the red Throw light without a ring', () => {
     const halo = rule(INFORMATION_CSS, TARGET_HALO);
     expect(halo).not.toMatch(/box-shadow:[^;]*\b0 0 0 /);
-    expect(halo).toMatch(/box-shadow:[^;]*0 0 26px 4px color-mix\(in srgb, var\(--fa-light[^)]*\) 42%/);
+    expect(halo).toMatch(/box-shadow:[^;]*0 0 26px 4px color-mix\(in srgb, var\(--c-alert\) 42%/);
     expect(halo).toContain('opacity: 1');
   });
 
