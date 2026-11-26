@@ -226,23 +226,18 @@ try {
     await settleOpacity(page,'#hand .card');
     const throwLight=await handLight(page,'#hand .card:not(.futa04-throw-picked)');
     const throwPeak=peakGlow(throwLight.shadow), throwReach=reachOf(throwLight.shadow);
-    // OWNER, 2026-11-15: "glow when time to throw should be around the hand - just like during grow,
-    // but with lower color saturation". So Throw now keeps Grow's GEOMETRY (3 layers, same 24px
-    // reach) and is quieter by two computed means: lower alpha, and the same --fa-light mixed 65/35
-    // with its neutral grey. It must still be clearly dimmer than Grow — asserted as a ratio, not a
-    // hand-tuned difference — and it must still be visibly lit (the old .12 whisper is the bug).
-    const saturationOf=(rgb:readonly [number,number,number])=>{const [r,g,b]=rgb.map(v=>v/255) as [number,number,number];
-      const max=Math.max(r,g,b),min=Math.min(r,g,b),l=(max+min)/2,d=max-min;return d===0?0:d/(1-Math.abs(2*l-1));};
+    // Throw stays quieter than Grow while the red halo identifies discard.
     const throwRatio=throwPeak/growPeak;
     // OWNER, 2026-11-15: "during throw ... make the colors less intense by 20%", which took the peak
     // from .36 to .29. The band's top is .34 so the previous .36 fails it, and its floor .28 keeps a
     // real light (the old .12 whisper still fails). Same shape, same reach.
-    check(throwPeak>=.28&&throwPeak<=.34,`${name}: the throwing hand is lit by the same light, softer (peak ${throwPeak})`);
+    check(throwPeak>=.28&&throwPeak<=.34,`${name}: the throwing hand has a softer glow (peak ${throwPeak})`);
     check(Math.abs(throwReach-growReach)<=1,`${name}: the throw glow keeps Grow's reach (${throwReach} vs ${growReach}px)`);
     check(outerGlow(throwLight.shadow).length>=3,`${name}: the throw glow keeps Grow's three soft layers (${outerGlow(throwLight.shadow).length})`);
     check(throwRatio>=.4&&throwRatio<=.75,`${name}: Throw is still measurably quieter than Grow (${throwRatio.toFixed(2)}x)`);
-    const throwSat=saturationOf(peakColour(throwLight.shadow)), growSat=saturationOf(peakColour(growLight.shadow));
-    check(throwSat<=growSat*.5,`${name}: the throw light is the same token at lower saturation (${throwSat.toFixed(2)} vs ${growSat.toFixed(2)})`);
+    const throwColour = peakColour(throwLight.shadow);
+    check(hueDistance(hueOf(throwColour), hueOf([255, 107, 74])) <= 12 && throwColour[0] > throwColour[1] * 1.5,
+      `${name}: the Throw hand glows red (${JSON.stringify(throwColour)})`);
     // OWNER, 2026-11-15: "opacity is too low on all - increase by 12% and keep it like that
     // everywhere". .82 x 1.12 = .92, and the arrow is asserted both ways: the old .86 fails the
     // floor, and full opacity fails the ceiling (the hand still recedes a little while throwing).
@@ -253,7 +248,7 @@ try {
     // The Throw pile's light must be that same near-white, not the old red ember.
     const discardLight=await page.evaluate(()=>{const h=document.querySelector('#futa04-box #discard .gd-halo');return h?getComputedStyle(h).boxShadow:'';});
     check(!!discardLight&&discardLight!=='none',`${name}: the Throw pile is lit as the throw target`);
-    check(hueDistance(hueOf(peakColour(discardLight)),hueOf(LIGHT))<=26,`${name}: the Throw pile wears the same light as the hand (peak ${JSON.stringify(peakColour(discardLight))})`);
+    check(hueDistance(hueOf(peakColour(discardLight)),hueOf(LIGHT))<=26,`${name}: the Throw pile keeps its near-white target light (peak ${JSON.stringify(peakColour(discardLight))})`);
     check(JSON.stringify(await contextKinds(page))==='["guide"]',`${name}: only "?" in the context key when throwing`);
     await page.screenshot({path:`${dir}/${width}x${height}-${side}-throw.png`});
     check(errors.length===0,`${name}: no browser errors: ${errors.join(' | ')}`);
