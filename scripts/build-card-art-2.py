@@ -98,7 +98,7 @@ def throw_ink() -> None:
         veil = mask.point([max(0, round(255 - (255 - opacity) * 1.20)) for opacity in previous_veil])
         veil_alpha = np.asarray(veil, dtype=np.float32)[..., None] / 255
         # Tint the veil with 12% more of the printed suit's chroma at the same luminance.
-        # A small palette keeps the existing overlay atlases compact.
+        # Limit the pigment range to keep these overlay atlases compact.
         ink = np.asarray(
             Image.fromarray(np.round(rgba[..., :3] * 255).astype(np.uint8))
             .resize(veil.size, Image.Resampling.BOX),
@@ -106,7 +106,7 @@ def throw_ink() -> None:
         )
         luma = (ink @ (0.2126, 0.7152, 0.0722))[..., None]
         tint = 0.12 * (1 - veil_alpha) / np.maximum(veil_alpha, 0.01)
-        pigment = 26 + np.round(np.clip((ink - luma) * tint, -24, 24) / 4) * 4
+        pigment = 26 + np.round(np.clip((ink - luma) * tint, -24, 24))
         layer = Image.fromarray(np.where(veil_alpha > 0, pigment, 0).astype(np.uint8))
         layer.putalpha(veil)
         layer.save(OUT / f"{suit}-throw-ink.webp", "WEBP", lossless=True, method=6)
