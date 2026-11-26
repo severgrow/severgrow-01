@@ -4,6 +4,11 @@ declare module '*?url' {
   export default url;
 }
 
+declare module '*.webp?inline' {
+  const dataUrl: string;
+  export default dataUrl;
+}
+
 // Vite raw text (import svg from './file.svg?raw')
 declare module '*?raw' {
   const text: string;
