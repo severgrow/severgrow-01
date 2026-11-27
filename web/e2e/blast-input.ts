@@ -69,11 +69,20 @@ try{
    const p=await open();await pair(p);await p.screenshot({path:`${shots}/paired-${width}.png`});
    const picked=await p.locator(`#hand [data-card="${first}"],#hand [data-card="${second}"]`).evaluateAll(es=>es.map(e=>getComputedStyle(e).getPropertyValue('--lift')));
    assert.equal(picked[0],picked[1],'both Bombs lift together');
-   const selectedSurfaces=await p.locator(`#hand [data-card="${first}"],#hand [data-card="${second}"]`).evaluateAll(es=>es.map(e=>{
+   const bombs=p.locator(`#hand [data-card="${first}"],#hand [data-card="${second}"]`);
+   // The game selection is synchronous, but WebKit can capture the screenshot before the
+   // .16s card shadow transition settles. Sample the finished surface on both cards.
+   await bombs.evaluateAll(async cards=>{
+     await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+     await Promise.allSettled(cards.flatMap(card=>card.getAnimations()
+       .filter(animation=>(animation as CSSTransition).transitionProperty==='box-shadow')
+       .map(animation=>animation.finished)));
+   });
+   const selectedSurfaces=await bombs.evaluateAll(es=>es.map(e=>{
      const style=getComputedStyle(e);return {border:style.borderTopColor,outline:style.outlineStyle,glow:style.boxShadow};
    }));
    assert(selectedSurfaces.every(s=>s.border==='rgba(0, 0, 0, 0)'&&s.outline==='none'&&s.glow.includes('143, 211, 201')),
-     'selected Bombs have one aqua glow around the card with no second contour');
+     `selected Bombs have one aqua glow around the card with no second contour: ${JSON.stringify(selectedSurfaces)}`);
    await tap(p,`#board .hex-cell[data-key="${boardKey}"]`,touch);
    await p.waitForFunction(ids=>{const h=(window as any).__severgrow;return !h.busy()&&ids.every(id=>!h.state().hands[0].some((c:any)=>c.id===id));},blast.cards).catch(async error=>{const trace=await p.evaluate(()=>({events:(window as any).__inputTrace,ghost:document.querySelector('.drag-ghost')?.outerHTML.slice(0,300),selection:(window as any).__severgrow.sel(),busy:(window as any).__severgrow.busy(),touch:getComputedStyle(document.getElementById('smart-bloom-button')!).touchAction,dim:document.getElementById('smart-bloom-button')?.hasAttribute('data-drag-dim')}));throw new Error('Native Blast trace '+JSON.stringify(trace),{cause:error});});
    assert.deepEqual(await p.evaluate(()=>(window as any).__severgrow.state().board),apply(state,blast).board);
