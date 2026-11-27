@@ -1299,21 +1299,28 @@ export const FEEDBACK = Object.freeze({
   empty: 'Please write a few words first.',
   guideLink: 'Tester guide',
   close: 'Close',
-  betaVersion: '0.86',
+  betaVersion: '0.87',
   /**
    * The beta line on the main menu, between the wordmark and the buttons: ONE quiet instrument
    * label — the version, then the way to say something (owner, 2026-10-31: minimal; the four-line
    * sentence was the heaviest thing on the menu). Owner (2026-10-27): no date or time stamp.
    */
-  betaNote: (version: string) => `Beta ${version} ·`,
+  betaNote: (version: string) => `Open Beta ${version} ·`,
   betaLink: 'Feedback',
 });
 
 /** The one-page tester guide (futasaku.com/#beta). Each section: a heading and a few lines. */
 export const BETA_GUIDE = Object.freeze({
   title: 'Welcome, tester',
-  intro: 'Thank you for helping test FUTASAKU. This page has everything you need - it takes two minutes.',
+  intro: `Welcome to FUTASAKU Open Beta ${FEEDBACK.betaVersion}. Here’s how to get started.`,
   sections: Object.freeze([
+    Object.freeze({
+      heading: 'Learn the game',
+      lines: Object.freeze([
+        'Choose Play, then Level 1. Follow the lit cards and tiles.',
+        'Choose Play, then Practice match to play against the computer.',
+      ]),
+    }),
     Object.freeze({
       heading: 'Put it on your home screen',
       lines: Object.freeze([
@@ -1323,16 +1330,9 @@ export const BETA_GUIDE = Object.freeze({
       ]),
     }),
     Object.freeze({
-      heading: 'Learn the game',
-      lines: Object.freeze([
-        'Play the Tutorial from the main menu once - it is short and shows every move.',
-        'Then try a game against the computer before playing a person.',
-      ]),
-    }),
-    Object.freeze({
       heading: 'Play a friend online',
       lines: Object.freeze([
-        'Main menu → Play online → invite a friend and send them the code or link.',
+        'Choose Play, then Play online. Select Invite a friend and share the link or code.',
         'Each turn can take up to 24 hours. There are no notifications yet, so tell your opponent when you have moved, or agree a time to play together.',
         'When you both have the match open, you can play Blitz: 30 seconds a turn, every move seen as it happens. Running out of time ends your turn; leaving loses the match.',
       ]),
@@ -1424,6 +1424,9 @@ export const SETTINGS = Object.freeze({
   restartTutorial: 'Restart the guided run with a new game',
 });
 
+const FINISHED_MATCH_HISTORY_AFTER_DELETION =
+  'Finished matches stay in your opponents’ history and may still show the name you used in the game.';
+
 /** Accounts: "Continue with Google" (web/src/accounts/, docs/ACCOUNTS.md). */
 export const ACCOUNT = Object.freeze({
   continueGoogle: 'Continue with Google',
@@ -1467,7 +1470,8 @@ export const ACCOUNT = Object.freeze({
   deleteLines: Object.freeze([
     'Your sign-in and your email address are deleted from FUTASAKU.',
     'Every other phone or computer signed in to this account is signed out.',
-    'This device keeps playing as a guest. Finished matches stay in your opponents’ history under your nature name.',
+    'This device keeps playing as a guest.',
+    FINISHED_MATCH_HISTORY_AFTER_DELETION,
   ]),
   deleteConfirm: 'Delete',
   cancel: 'Cancel',
@@ -1573,7 +1577,7 @@ export const PROFILE = Object.freeze({
  */
 export const PRIVACY = Object.freeze({
   title: 'Privacy',
-  updated: 'Last updated 23 November 2026',
+  updated: 'Last updated 27 November 2026',
   intro:
     'FUTASAKU is a small independent game. We collect as little as we can, we never sell data, and there are no ads and no third-party tracking.',
   sections: Object.freeze([
@@ -1638,7 +1642,7 @@ export const PRIVACY = Object.freeze({
       heading: 'Deleting your data',
       lines: Object.freeze([
         'Settings → Delete my account removes your sign-in and your email from FUTASAKU at once, and signs out your other devices.',
-        'Finished matches stay in your opponents’ history under your generated name, which is not linked to you any more.',
+        FINISHED_MATCH_HISTORY_AFTER_DELETION,
         'To have everything removed, matches included, or to ask what we hold about you, use Report a problem and say so, or email info@futasaku.com.',
         'You can also remove FUTASAKU from your Google account at myaccount.google.com/permissions.',
       ]),

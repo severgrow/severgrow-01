@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { PRIVACY } from '../../src/strings.js';
+import { ACCOUNT, PRIVACY } from '../../src/strings.js';
 import { PRIVACY_PAGE_PATH, renderPrivacyPage, writePrivacyPage } from '../src/privacy-page.js';
 
 // Write the page exactly as the build does, into a throwaway dist, and read the real file back.
@@ -34,6 +34,12 @@ describe('/privacy static page', () => {
     expect(html).toContain('Patryk Socha');
     expect(html).toContain('info@futasaku.com');
     expect(html).toContain(PRIVACY.updated);
+  });
+
+  it('makes the same match-history disclosure in the privacy page and deletion confirmation', () => {
+    const disclosure = 'Finished matches stay in your opponents’ history and may still show the name you used in the game.';
+    expect(html).toContain(disclosure);
+    expect(ACCOUNT.deleteLines.join(' ')).toContain(disclosure);
   });
 
   it('has a real title and meta description', () => {
