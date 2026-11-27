@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { FEEDBACK } from '../../src/strings.js';
+import { BETA_GUIDE, FEEDBACK, MENU, ONLINE } from '../../src/strings.js';
 import { deployLabel } from '../src/feedback/deploy.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -87,6 +87,13 @@ describe('the beta line is a quiet version line between the wordmark and the ent
   it('opens its sheet: the tester guide before a server, the report form once there is one', () => {
     expect(mountSource).toMatch(/betaLink\.addEventListener\('click', \(\) => openGuide\(\)\)/);
     expect(mountSource).toMatch(/if \(betaLink\) \{[\s\S]{0,240}openReport/);
+  });
+
+  it('names the current Level 1, Practice and duel entry points in the tester guide', () => {
+    const lines = BETA_GUIDE.sections.flatMap((section) => section.lines).join(' ');
+    expect(lines).toContain('Choose Play, then Level 1.');
+    expect(lines).toContain(`Choose Play, then ${MENU.training}`);
+    expect(lines).toContain(`Choose Play, then Play online. Select ${ONLINE.create}`);
   });
 
   it('is legible but secondary, and its link is a full 44px tap target', () => {

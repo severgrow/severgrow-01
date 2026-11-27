@@ -1318,7 +1318,7 @@ export const BETA_GUIDE = Object.freeze({
       heading: 'Learn the game',
       lines: Object.freeze([
         'Choose Play, then Level 1. Follow the lit cards and tiles.',
-        'Choose Play, then Practice match to play against the computer.',
+        `Choose Play, then ${MENU.training} to play against the computer.`,
       ]),
     }),
     Object.freeze({
@@ -1332,7 +1332,7 @@ export const BETA_GUIDE = Object.freeze({
     Object.freeze({
       heading: 'Play a friend online',
       lines: Object.freeze([
-        'Choose Play, then Play online. Select Invite a friend and share the link or code.',
+        `Choose Play, then Play online. Select ${ONLINE.create} and share the link or code.`,
         'Each turn can take up to 24 hours. There are no notifications yet, so tell your opponent when you have moved, or agree a time to play together.',
         'When you both have the match open, you can play Blitz: 30 seconds a turn, every move seen as it happens. Running out of time ends your turn; leaving loses the match.',
       ]),
