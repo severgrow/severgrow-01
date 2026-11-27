@@ -1106,7 +1106,6 @@ html.reduce-motion .world-selection { animation: none; }
 .world-panel[data-pane='colour'] .world-pane[data-pane='colour'] { display: flex; }
 .world-pane > .world-pane-label:first-child { margin-top: 0; }
 .world-pane-label { margin: 4px 4px 0; font-size: .6rem; letter-spacing: .2em; text-transform: uppercase; color: #e8ddc58f; text-align: center; }
-#world-colour-note:empty { display: none; }
 .world-pane-empty { margin: 2px 0 6px; text-align: center; font-size: .74rem; color: #e8ddc5a6; }
 .world-pane-empty[hidden] { display: none; }
 
@@ -1147,82 +1146,6 @@ html.reduce-motion .world-selection { animation: none; }
   box-shadow: 0 0 8px color-mix(in srgb, var(--territory, #cfc6ac) 60%, transparent);
   transition: width 600ms cubic-bezier(.2, .8, .3, 1);
 }
-/* ---- YOUR COLOUR (owner, 2026-10-30) -------------------------------------------------------
-   Twenty swatches, four to a row. Each is a small preview of the TILE it paints — the same
-   light-to-dark ladder the map draws — with its NAME underneath, because a colour alone is not an
-   accessible choice. Nothing here animates and nothing is filtered: a swatch is one gradient and two
-   lines of text, so the grid costs the same as the four lines it replaces.
-   At 320 px the panel body is 280 px wide, so a cell is ~65 px: wide enough for the longest name
-   ("Periwinkle") at .55rem, and the grid never scrolls sideways (minmax(0,1fr), no fixed widths). */
-.world-colours {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
-  width: 100%; min-width: 0; box-sizing: border-box; padding: 0;
-}
-.world-colour-swatch {
-  display: grid; grid-template-rows: auto auto; gap: 4px; justify-items: stretch; align-content: start;
-  min-width: 0; margin: 0; padding: 4px; border: 0; border-radius: 10px;
-  background: #e8ddc508; color: #e8ddc5; font: inherit; text-align: center;
-  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-}
-.world-colour-swatch:active { background: #e8ddc514; }
-/* THE 24 h WINDOW: the grid is closed, and it must LOOK closed without shouting. The colour chips
-   keep their true colour (they are still the palette you will pick from); the plate recedes. */
-.world-colour-swatch:disabled { cursor: default; opacity: .5; }
-.world-colour-swatch:disabled:active { background: #e8ddc508; }
-.world-colour-swatch:disabled.current { opacity: .86; }
-/* One chip acknowledgement when explicitly picked, then still. No new UI or idle loop. */
-.world-colour-swatch[data-picking='true'] .world-colour-chip { animation: world-colour-pick var(--ix-open,150ms) var(--ix-ease-open); }
-@keyframes world-colour-pick { 0% {transform:scale(.97);} 55% {transform:scale(1.035);} 100% {transform:scale(1);} }
-html.reduce-motion .world-colour-chip { animation:none!important; }
-@media(prefers-reduced-motion:reduce) { .world-colour-chip {animation:none!important;} }
-.world-colour-chip {
-  display: block; height: 32px; border-radius: 7px;
-  background: linear-gradient(135deg, var(--swatch-light), var(--swatch) 55%, var(--swatch-dark));
-  box-shadow: inset 0 1px 0 #ffffff26, inset 0 0 0 1px #0007;
-}
-.world-colour-name {
-  display: block; min-width: 0; font-size: .625rem; letter-spacing: .04em; text-transform: uppercase;
-  color: #e8ddc5cc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-/* THE CURRENT ONE: the plate warms, the name brightens, and the chip wears a cream ring — three
-   quiet marks, so "current" never depends on one of them being noticed. */
-.world-colour-swatch.current { background: #f2c87918; box-shadow: inset 0 0 0 1px #f2c87959; }
-.world-colour-swatch.current .world-colour-name { color: #f6ecd2; }
-.world-colour-swatch.current .world-colour-chip { box-shadow: inset 0 1px 0 #ffffff3d, 0 0 0 2px #f6ecd2; }
-.world-colour-swatch:focus { outline: none; }
-.world-colour-swatch:focus-visible { outline: 2px solid #f2e5c5; outline-offset: 2px; }
-
-/* ---- SKINS (owner, 2026-11-20: "'COLOUR' in submenu is renamed to 'SKINS'") -------------------
-   The pane holds the two appearances as two tile rows (the switch builds them), and the twenty
-   owner colours live in a dark-glass sheet OVER it. The sheet is moved to <body> by
-   online/skin-switch.ts so this window's clipping cannot cut it; it reuses the same glass material
-   as the other panels (accounts sheets / the world window), never a second modal style. */
-.world-colour-sheet { position: fixed; inset: 0; z-index: 96; display: grid; place-items: center; }
-.world-colour-sheet[hidden] { display: none; }
-.world-colour-sheet-scrim { position: absolute; inset: 0; background: rgba(4, 6, 5, .58); }
-.world-colour-sheet-panel {
-  position: relative; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box;
-  width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 8px 10px 12px;
-  border-radius: 15px; color: #e8ddc5; background: rgba(9, 12, 10, .9);
-  -webkit-backdrop-filter: blur(10px) saturate(1.06); backdrop-filter: blur(10px) saturate(1.06);
-  box-shadow: inset 0 1px 0 #e8ddc514, 0 22px 54px rgba(0, 0, 0, .5);
-  overflow: hidden;
-}
-.world-colour-sheet-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; min-height: 46px; }
-.world-colour-sheet .world-colours { overflow: auto; overscroll-behavior: contain; padding: 2px; }
-.world-colour-done {
-  min-height: 44px; margin: 2px 0 0; border: 0; border-radius: 999px; cursor: pointer;
-  background: #f0e9dc; color: #12100e; font: 700 .78rem/1 var(--font-ui, 'Fragment Mono', ui-monospace, monospace);
-  letter-spacing: .06em; text-transform: uppercase;
-}
-.world-colour-done:focus-visible { outline: 2px solid #f2e5c5; outline-offset: 2px; }
-/* the drop on the COLOUR key is filled with the player's own colour (the map's --territory), so
-   the row answers "what colour am I?" without opening anything. Mixed toward cream so a dark slot
-   still reads on the key's near-black plate. */
-#world-key-colour .world-key-icon .fill {
-  fill: var(--territory, currentColor);
-}
-
 /* the ranking */
 /* ---- ACHIEVEMENTS (owner, 2026-10-29): one-time Seeds for first steps ---- */
 .world-key[hidden] { display: none; }

@@ -104,33 +104,16 @@ export const ONLINE = Object.freeze({
   worldSkins: 'Skins',
   worldSkinPlanet: 'On the planet',
   worldSkinGame: 'In a match',
-  worldSkinColourOnly: 'Planet only',
   worldSkinBoth: 'Planet + match',
   worldSkinGameOnly: 'Match only',
   worldSkinPlanetValue: (name: string) => `Land: ${name}`,
   worldSkinGameValue: (name: string) => `Tiles: ${name}`,
   /** The deliberate second step after Slab: impossible to miss, one line, imperative. */
-  worldSkinPickGame: 'Now pick how your tiles look in a match.',
   worldSkinGamePending: 'Not chosen yet',
   worldSkinSaved: (planet: string, game: string) => `Planet: ${planet} · Match: ${game}`,
   worldSkinBoard: 'Board',
   worldSkinLocked: 'Sign in to choose a skin.',
-  /**
-   * YOUR COLOUR (owner, 2026-10-30). The swatches' names live in `src/tile-colours.ts` with the
-   * colours themselves, so the picker, the map and the server can never name a colour differently.
-   */
-  worldColour: 'Colour',
-  worldColourTitle: 'Colour',
-  worldColourLabel: 'Your colour',
-  worldColourHint: 'Tap a colour. Your tiles change at once.',
-  worldColourDone: 'Use this colour',
-  worldColourSaving: 'Changing colour…',
-  /** The 24 h rule (owner, 2026-10-30), shown BEFORE a press and after a refusal. */
-  worldColourCooldown: (left: string) => `Changes again in ${left}.`,
-  worldColourCooldownNotice: (left: string) => `You can change your colour again in ${left}.`,
-  worldColourFailed: 'That colour could not be saved. Try again.',
-  worldColourCurrent: 'Current colour',
-  worldColourUnavailable: 'Colours are not available on this server yet.',
+  worldSkinsUnavailable: 'Skins are unavailable in this build.',
   /** Territory chat (owner, 2026-10-28): one shared channel, newest 30 messages. */
   worldChat: 'Global chat',
   worldChatLoading: 'Connecting…',

@@ -1,8 +1,8 @@
 // THE SKINS GATE (owner, 2026-11-20: "when this and 12 skins are done - we unlock the skins to all
 // players"). The gate is now SIGNED-IN ACCOUNTS, not the owner alone, and guests still never get
 // skins. Guard, not internals:
-//   - a guest gets no section, no gap, no server request, and the product board;
-//   - a signed-in account gets the SKINS pane (Colour first, then the ten real skins) and keeps its
+//   - a guest sees the account prompt, no controls, no server request, and the product board;
+//   - a signed-in account gets the SKINS pane (all real skins) and keeps its
 //     own stored choice;
 //   - the old four-id stored shape still loads, and the default board is unchanged.
 //
@@ -10,6 +10,7 @@
 // under test is the ACCOUNT, not the route.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeDom } from './helpers/fake-dom.js';
+import { SKIN_IDS } from '../src/ui/skin-ids.js';
 
 vi.stubGlobal('location', {
   pathname: '/test/', hostname: 'futasaku.com', search: '', href: 'https://futasaku.com/test/',
@@ -61,7 +62,7 @@ describe('the skins picker is built when its pane opens, not at start-up', () =>
     switchModule.refreshSkinPickerVisibility(); // what the panel's observer does when the pane changes
     const section = box.querySelector('#world-skin-switch');
     expect(section, 'built the first time SKINS opens').not.toBeNull();
-    expect(section!.querySelector('[data-group="planet"]')!.querySelectorAll('.world-skin-tile')).toHaveLength(13); // Owner, 2026-11-24: Kingdom and Dungeon join the picture sets, so twelve skins now (was ten).
+    expect(section!.querySelector('[data-group="planet"]')!.querySelectorAll('.world-skin-tile')).toHaveLength(SKIN_IDS.length);
     panel.setAttribute('data-pane', 'ranking');
     switchModule.refreshSkinPickerVisibility();
     expect(box.querySelector('#world-skin-switch'), 'once built, it stays').not.toBeNull();
@@ -69,17 +70,16 @@ describe('the skins picker is built when its pane opens, not at start-up', () =>
 });
 
 describe('the skins picker belongs to signed-in accounts', () => {
-  it('gives a guest the Colour tile only: no real skins, no match row, no request', async () => {
+  it('keeps all cosmetic controls locked for guests', async () => {
     data.set(STORED, JSON.stringify({ mine: 'water', theirs: 'toxic', background: 'cocoa' }));
     const { switchModule, model, art } = await load();
     const box = pane();
     switchModule.mountSkinSwitch(box as unknown as HTMLElement);
     expect(model.skinPickerVisible(), 'a guest may not use skins').toBe(false);
     const section = box.querySelector('#world-skin-switch');
-    expect(section, 'the key still opens a pane: the twenty colours are not skins').not.toBeNull();
+    expect(section).not.toBeNull();
     const planet = section!.querySelector('[data-group="planet"]')!;
-    expect(planet.querySelectorAll('.world-skin-tile').filter((t) => !t.hidden), 'only Colour is offered').toHaveLength(1);
-    expect(planet.querySelector('.world-skin-tile')!.dataset.value).toBe('colour');
+    expect(planet.hidden).toBe(true);
     expect(section!.querySelector('[data-group="game"]')!.hidden, 'no match skins for a guest').toBe(true);
     expect(section!.querySelector('[data-group="board"]')!.hidden).toBe(true);
     expect(section!.querySelector('.world-skin-locked')!.hidden).toBe(false);
@@ -90,7 +90,7 @@ describe('the skins picker belongs to signed-in accounts', () => {
     expect(worldSkin, 'no request is spent on a guest').not.toHaveBeenCalled();
   });
 
-  it('gives a signed-in account the SKINS pane: Colour first, then the ten real skins', async () => {
+  it('gives a signed-in account the SKINS pane: all real skins', async () => {
     signInAs('Cedar');
     const { switchModule, model } = await load();
     expect(model.skinPickerVisible()).toBe(true);
@@ -101,13 +101,11 @@ describe('the skins picker belongs to signed-in accounts', () => {
     expect(section!.getAttribute('aria-label')).toBe('Skins');
     const planet = section!.querySelector('[data-group="planet"]')!;
     const tiles = planet.querySelectorAll('.world-skin-tile');
-    expect(tiles, 'Colour + twelve real skins').toHaveLength(13); // Owner, 2026-11-24: Kingdom and Dungeon join the picture sets, so twelve skins now (was ten).
-    expect(tiles[0]!.dataset.value, 'COLOUR comes first, as the plain option').toBe('colour');
-    expect(tiles.slice(1).map((t) => t.dataset.value)).toEqual([
-      'forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon', 'console', 'voxel', 'brushed', 'carrara', 'nero', 'hypnosis',
-    ]);
+    expect(tiles, 'the full catalogue').toHaveLength(SKIN_IDS.length);
+    expect(tiles.some(tile => tile.dataset.value === 'colour')).toBe(false);
+    expect(tiles.map((t) => t.dataset.value)).toEqual(SKIN_IDS);
     const game = section!.querySelector('[data-group="game"]')!;
-    expect(game.querySelectorAll('.world-skin-tile'), 'twelve real skins, never Colour').toHaveLength(12);
+    expect(game.querySelectorAll('.world-skin-tile'), 'the full match catalogue').toHaveLength(SKIN_IDS.length);
     expect(game.querySelectorAll('.world-skin-tile').some((t) => t.dataset.value === 'colour'), 'Colour is planet-only').toBe(false);
     expect(section!.querySelector('[data-group="board"]')!.querySelectorAll('.world-skin-tile'), 'the backdrop keeps its own row').toHaveLength(6);
   });
@@ -125,7 +123,7 @@ describe('the skins picker belongs to signed-in accounts', () => {
     expect(section!.querySelector('[data-group="game"]')!.querySelector('.world-skin-value')!.textContent, 'one tap, both').toBe('Tiles: Water');
   });
 
-  it('a real skin sets the planet AND the match; the colour tile is planet-only', async () => {
+  it('one skin can set the planet and the match', async () => {
     signInAs('Cedar');
     const { switchModule, model, art, tile } = await load();
     const box = pane();
@@ -138,6 +136,30 @@ describe('the skins picker belongs to signed-in accounts', () => {
     // THE MERGE'S SEAM: a recipe paints through tileSkins, never through the four-set atlas.
     expect(['forest', 'ash', 'water', 'toxic']).toContain([...art.faSides()][0]);
     expect(tile.tileSkinFor(0)).toBe('carrara');
+  });
+
+  it('unlocks on the stored account kind even when a nickname has not arrived yet', async () => {
+    signInAs('');
+    const { switchModule, model } = await load();
+    const box = pane();
+    switchModule.mountSkinSwitch(box as unknown as HTMLElement);
+    expect(model.skinPickerVisible()).toBe(true);
+    expect(box.querySelector('.world-skin-locked')!.hidden).toBe(true);
+  });
+
+  it('updates an open pane when the same browser signs in and out', async () => {
+    const { switchModule } = await load();
+    const { notifyIdentityChanged, storedOnlineIdentity } = await import('../src/online/identity.js');
+    const box = pane();
+    switchModule.mountSkinSwitch(box as unknown as HTMLElement);
+    const prompt = box.querySelector('.world-skin-locked')!;
+    expect(prompt.hidden).toBe(false);
+    signInAs('Cedar');
+    notifyIdentityChanged(storedOnlineIdentity());
+    expect(prompt.hidden).toBe(true);
+    signOut();
+    notifyIdentityChanged(null);
+    expect(prompt.hidden).toBe(false);
   });
 
   it('a signed-in account keeps a stored six-id choice (the unlock must not pin it away)', async () => {

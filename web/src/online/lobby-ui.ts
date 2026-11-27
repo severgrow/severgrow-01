@@ -830,13 +830,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
   worldSource.subscribe(() => living?.update());
   // READY BEFORE THE TAP (owner, 2026-11-18): a new visitor's guest arrives after the menu has
   // painted; the moment it does, the menu gets chat and achievements ready for the Planet.
-  subscribeIdentityChanges((record) => {
-    // THE SKIN BELONGS TO THE ACCOUNT (owner, 2026-11-18): a sign-in reads the account's skin at
-    // once, so the next match wears what was chosen on another device. Reading never writes.
-    if (record) void connectSkinSwitch(client, record.token);
-    if (record?.kind === 'account') worldView?.accountChanged(record);
-    else if (menuEl?.hidden === false && record) worldView?.warm(record);
-  });
+  subscribeIdentityChanges(record => worldView?.accountChanged(record));
   // ...and so does opening the game: one read, only for the account the skin picker belongs to.
   { const signedIn = identity.peek(); if (signedIn) void connectSkinSwitch(client, signedIn.token); }
   const syncMenuWorld = (visible: boolean) => living?.menu(visible);
@@ -1799,8 +1793,8 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
   window.addEventListener('futasaku:menu', () => { void refreshMenu(); });
   window.addEventListener('futasaku:identity', () => {
     const record = identity.peek();
-    if (!record) return;
     worldView.accountChanged(record);
+    if (!record) return;
     if (!hub.hidden) {
       matches = [];
       renderMatches();

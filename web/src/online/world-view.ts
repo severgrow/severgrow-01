@@ -12,8 +12,6 @@ import {
   MINE_DARK,
   MINE_LIGHT,
   MINE_MID,
-  TILE_COLOURS,
-  colourIdFor,
   shiftLightness,
 } from '../../../src/tile-colours.js';
 import { CHALLENGE } from './challenge-copy.js';
@@ -139,8 +137,7 @@ const WORLD_KEY_ICONS = {
   // ACHIEVEMENTS (owner, 2026-10-29): a medal on its ribbon, the star in the key's own ink.
   achievements: KEY_ICON('<path class="line" d="M8.2 3.5 12 9.2l3.8-5.7"/><circle class="line" cx="12" cy="15" r="5.6"/>' +
     '<path class="fill" d="m12 11.9 1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3Z"/>'),
-  // One solid drop, wearing the same resolved colour as the player's ground.
-  colour: KEY_ICON('<path class="fill world-colour-drop" d="M12 3.6c3.5 3.9 5.9 6.9 5.9 9.4a5.9 5.9 0 0 1-11.8 0c0-2.5 2.4-5.5 5.9-9.4Z"/>'),
+  colour: KEY_ICON('<path class="line" d="m12 3 7.8 4.5v9L12 21l-7.8-4.5v-9Zm0 5 3.5 2v4L12 16l-3.5-2v-4Z"/>'),
 } as const;
 type Pane = 'ranking' | 'challenges' | 'achievements' | 'colour';
 
@@ -435,6 +432,8 @@ export const stalePointers = (
 };
 
 type Identity = { token: string; playerId: string; kind?: 'guest' | 'account' };
+const sameIdentity = (a: Identity | null, b: Identity | null): boolean =>
+  a?.playerId === b?.playerId && a?.token === b?.token && a?.kind === b?.kind;
 
 /**
  * The wallet line above the map (2026-10-22). It never tells a signed-in player to sign in: before
@@ -602,15 +601,6 @@ export class WorldView {
   private identity: Identity | null = null;
   private wallet: SeedWallet | null = null;
   private world: World | null = null;
-  /**
-   * THIS PLAYER'S COLOUR (owner, 2026-10-30): the palette slot the server reports (a stored choice or
-   * the derived default), the slot a save is in flight for, and whether this server knows the route
-   * at all (a server that predates the palette hides the key instead of failing).
-   */
-  private myColourId: number | null = null;
-  private colourSaving: number | null = null;
-  private colourAvailable = true;
-  private colourSignature = '';
   /** The map on screen came from the device's memory (./world-memory.ts), not this session's server. */
   private fromMemory = false;
   /** The player's identity has resolved (to someone, or to nobody). Until then the wallet line is blank. */
@@ -954,8 +944,7 @@ export class WorldView {
    */
   warm(identity: Identity | null): void {
     if (this.active || !identity) return;
-    const same = this.identity?.playerId === identity.playerId && this.identity?.token === identity.token;
-    if (!same) this.identity = identity;
+    if (!sameIdentity(this.identity, identity)) this.identity = identity;
     this.chat.prefetch();
     if (this.achievements?.playerId !== identity.playerId) this.achievements = restoreAchievements(browserStorage(), identity.playerId);
     const fresh = this.achievements.views !== null && !this.achievements.retry && Date.now() - this.achievementsReadAt < 60_000;
@@ -964,22 +953,32 @@ export class WorldView {
   }
 
   /** The public camera stays put while private data is refreshed for the new account. */
-  accountChanged(identity: Identity): void {
-    if (this.identity?.token === identity.token) return;
+  accountChanged(identity: Identity | null): void {
+    if (sameIdentity(this.identity, identity)) return;
     this.wallet = null;
     this.achievementsReadAt = -Infinity;
-    if (!this.active) { this.warm(identity); return; }
+    if (!this.active) {
+      if (identity) {
+        this.warm(identity);
+        void connectSkinSwitch(this.client, identity.token);
+      } else {
+        this.identity = null;
+        disconnectSkinSwitch();
+      }
+      return;
+    }
     this.identity = identity;
     this.identityKnown = true;
     this.challenges = { incoming: [], outgoing: [], serverNow: Date.now() };
-    this.achievements = restoreAchievements(browserStorage(), identity.playerId);
-    this.myColourId = null;
+    this.achievements = restoreAchievements(browserStorage(), identity?.playerId ?? null);
     this.chat.prefetch();
     this.paintWallet();
     this.paintPanel();
     this.paintSelection();
-    void this.loadColour(identity);
-    void this.loadAchievements();
+    if (identity) {
+      void connectSkinSwitch(this.client, identity.token, () => void this.refresh());
+      void this.loadAchievements();
+    } else disconnectSkinSwitch();
     void this.refresh(true);
   }
   /** When the last achievements answer arrived (the menu warm-up's freshness check). */
@@ -1283,10 +1282,13 @@ export class WorldView {
   /** A failed guest mint must be retryable while the public Planet remains open. */
   private attachIdentity(): Promise<void> {
     if (this.identityFlight) return this.identityFlight;
+    const previous = this.identity;
     const flight = this.ensureIdentity().then((identity) => {
-      this.identityKnown = true;
       if (!this.active) return;
-      const changedIdentity = this.identity?.playerId !== identity?.playerId || this.identity?.token !== identity?.token;
+      // An account change can arrive while the initial identity is still being resolved.
+      if (!sameIdentity(previous, this.identity) && !sameIdentity(this.identity, identity)) return;
+      this.identityKnown = true;
+      const changedIdentity = !sameIdentity(this.identity, identity);
       if (changedIdentity) {
         this.identity = identity;
         if (!identity) disconnectSkinSwitch();
@@ -1303,9 +1305,7 @@ export class WorldView {
       if (this.identity && !(this.achievements.views !== null && !this.achievements.retry && Date.now() - this.achievementsReadAt < 60_000))
         void this.loadAchievements();
       if (!changedIdentity) this.paintWallet();
-      // ensureIdentity may return a fresh wrapper for the same credentials. Use the retained
-      // actor object so loadColour's stale-account guard accepts this still-current response.
-      if (this.identity) void this.loadColour(this.identity);
+      if (this.identity) void connectSkinSwitch(this.client, this.identity.token, () => void this.refresh());
       // The initial refresh already reads private metadata for a known actor. Fetch it once.
       if (changedIdentity) void this.refresh(true);
     }).catch(() => {
@@ -2937,7 +2937,6 @@ export class WorldView {
 
   /** The lamps on MENU and the challenges key, which key is lit, and the window's open page. */
   private paintPanel() {
-    this.paintKeyColour();
     const panel = document.getElementById('online-world-panel');
     if (!panel || !this.world) return;
     const me = this.identity?.playerId ?? null;
@@ -2974,9 +2973,6 @@ export class WorldView {
     }
     const achievementsKey = document.getElementById('world-key-achievements');
     if (achievementsKey) achievementsKey.hidden = !achievementsVisible(this.achievements);
-    // The colour key exists only where the server has the palette route.
-    const colourKey = document.getElementById('world-key-colour');
-    if (colourKey) colourKey.hidden = !this.colourAvailable;
     for (const key of document.querySelectorAll<HTMLButtonElement>('#online-world-keys .world-key[data-pane]')) {
       const on = key.dataset.pane === this.pane;
       key.setAttribute('aria-expanded', String(on));
@@ -2995,7 +2991,6 @@ export class WorldView {
     }
     if (this.pane === 'ranking') this.paintRanking(me);
     if (this.pane === 'achievements') this.paintAchievements();
-    if (this.pane === 'colour') this.paintColourPane();
   }
 
   /** Re-read achievements (after a change that could move them, or after a transient failure). */
@@ -3058,161 +3053,6 @@ export class WorldView {
       }
     }
     this.paintPanel();
-  }
-
-  // ---- YOUR COLOUR (owner, 2026-10-30) ------------------------------------------------------
-  //
-  // WHERE IT LIVES, AND WHY: a 5th key in the MENU row. The owner left the place to us ("i dont know
-  // where to put that setting so come up with the best idea and report back where is it"). FIVE
-  // candidates were judged on discoverability, clutter, thumb reach, "in-game action vs personal
-  // preference" and whether the 24 h wait is legible there:
-  //   1. the tile bar (tap your own tile) — most discoverable of all, but it puts a cosmetic key
-  //      beside GROW and SELL on EVERY tap of your own ground. The bar is where in-game decisions
-  //      live, and the owner has rejected clutter repeatedly. Rejected.
-  //   2. the player's standing card in Ranking — two taps in, off-screen before you hold a tile (the
-  //      standing card is `hidden` until you have land), and the card's job is the ladder to the
-  //      player above. Rejected.
-  //   3. the profile / account sheet — it is a different screen, and the colour belongs to the MAP,
-  //      not to the account page; also unreachable from Territory. Rejected.
-  //   4. a long-press on your own home — invisible (nothing tells a player to try it), and a long
-  //      press on a tile is not a gesture this map has anywhere else. Rejected.
-  //   5. the MENU key row (a 5th key) — ONE tap from the map, where every other personal page
-  //      (RANKING, ACHIEVEMENTS, CHAT) already lives; icon-only so it adds no text clutter; at
-  //      thumb height, under the MENU key that is already the map's corner of the screen; and the
-  //      key carries the player's CURRENT colour as its glyph, so the row answers "what colour am
-  //      I?" without opening anything. CHOSEN.
-  //
-  // THE 24 h LIMIT WAS WITHDRAWN THE SAME DAY (owner, 2026-10-30: "remove color change 1 per 24h -
-  // let it be changed anytime for now"). The window ships as 0 (`COLOUR_CHANGE_WINDOW_MS`): the
-  // swatches are always live, the page shows no countdown, and the server accepts every change.
-  // The stored `chosen_at` clock is still written, so restoring the limit is one number.
-  //
-  // The key carries the player's CURRENT colour as its own glyph background, so the row also answers
-  // "what colour am I?" without opening anything.
-
-  /** Read the player's colour (a stored choice, or the palette default). Once per visit. */
-  private async loadColour(identity: Identity): Promise<void> {
-    void connectSkinSwitch(this.client, identity.token, () => void this.refresh());
-    try {
-      const answer = await this.client.worldColour(identity.token);
-      if (identity !== this.identity || !this.active) return;
-      this.myColourId = answer.colourId;
-      this.colourAvailable = true;
-      this.paintKeyColour();
-      this.paintPanel();
-    } catch (error) {
-      // A server that predates the palette answers 404: the key goes away rather than lying.
-      const status = (error as { status?: number } | null)?.status;
-      if (status !== 404 && (error as { code?: string } | null)?.code !== 'NOT_FOUND') return;
-      this.colourAvailable = false;
-      this.paintPanel();
-      if (this.pane === 'colour') this.setPane(null, false);
-    }
-  }
-
-  /** The whole drop uses known ground immediately; a slow palette read must not blank it. */
-  private paintKeyColour(): void {
-    const key = document.getElementById('world-key-colour');
-    if (!key) return;
-    const me = this.identity?.playerId;
-    const id = this.myColourId ?? (me ? colourIdFor(me) : null);
-    const colour = this.world?.claims.find(c=>c.ownerId===me)?.colour ?? (id===null ? null : TILE_COLOURS[id]?.css);
-    if (colour) key.style.setProperty('--territory', colour);
-    else key.style.removeProperty('--territory');
-    if(id!==null)key.dataset.colour = String(id);else delete key.dataset.colour;
-  }
-
-  /**
-   * The picker: twenty swatches, four to a row, each with its NAME under it (never colour alone).
-   * Rebuilt only when the current colour, the saving state or the cooldown label changes — a 12 s
-   * poll must not reset a press or the grid's scroll.
-   */
-  private paintColourPane() {
-    const grid = document.getElementById('world-colour-grid');
-    const label = document.getElementById('world-colour-label');
-    const note = document.getElementById('world-colour-note');
-    if (!grid) return;
-    if (label) label.textContent = ONLINE.worldColourLabel;
-    // NO COUNTDOWN LINE (owner, 2026-10-30: "remove color change 1 per 24h - let it be changed
-    // anytime for now"). The note is the saving state while a save is in flight and the plain hint
-    // otherwise; the swatches are always live. The window constant is 0, so `colourCooldown()`
-    // returns 0 and there is nothing to report.
-    if (note) {
-      note.textContent = this.colourSaving !== null ? ONLINE.worldColourSaving : '';
-    }
-    const signature = `colour|${this.myColourId ?? -1}|${this.colourSaving ?? -1}`;
-    if (signature === this.colourSignature) return;
-    this.colourSignature = signature;
-    const current = this.myColourId;
-    grid.replaceChildren(...TILE_COLOURS.map((colour) => {
-      const swatch = document.createElement('button');
-      swatch.type = 'button';
-      swatch.className = 'world-colour-swatch';
-      swatch.dataset.colourId = String(colour.id);
-      swatch.dataset.picking = String(this.colourSaving === colour.id);
-      swatch.style.setProperty('--swatch', colour.css);
-      swatch.style.setProperty('--swatch-light', colour.light);
-      swatch.style.setProperty('--swatch-dark', colour.dark);
-      const on = current === colour.id;
-      swatch.classList.toggle('current', on);
-      swatch.setAttribute('aria-pressed', String(on));
-      // The swatch is always a live control: there is no window any more (see `worldColourHint`).
-      swatch.disabled = false;
-      // The name is the accessible label AND the visible caption: a swatch is never colour alone.
-      swatch.setAttribute('aria-label', on ? `${colour.name}. ${ONLINE.worldColourCurrent}` : colour.name);
-      swatch.title = colour.name;
-      const chip = document.createElement('span');
-      chip.className = 'world-colour-chip';
-      chip.setAttribute('aria-hidden', 'true');
-      const name = document.createElement('span');
-      name.className = 'world-colour-name';
-      name.textContent = colour.name;
-      swatch.append(chip, name);
-      swatch.addEventListener('click', () => void this.chooseColour(colour.id));
-      return swatch;
-    }));
-  }
-
-  /**
-   * Save a colour, then re-read the map: the tiles themselves are the server's answer, so the map
-   * must not be re-coloured optimistically from this side (a collision nudge can change one tile).
-   * The swatch marks update at once, so the press feels immediate.
-   */
-  private async chooseColour(colourId: number): Promise<void> {
-    const identity = this.identity;
-    if (!identity || this.colourSaving !== null) return;
-    // Tapping the colour you already have is not a change: the picker stays open, nothing is sent,
-    // and the swatch's own "current" mark is the answer.
-    if (colourId === this.myColourId) return;
-    // NO COOLDOWN ANY MORE (owner, 2026-10-30: "remove color change 1 per 24h - let it be changed
-    // anytime for now"). The window ships as 0, so there is nothing to check before the press and
-    // nothing to refuse after it.
-    this.colourSaving = colourId;
-    this.myColourId = colourId;
-    this.paintKeyColour();
-    this.paintColourPane();
-    try {
-      const saved = await this.client.chooseWorldColour(identity.token, colourId);
-      if (identity !== this.identity) return;
-      this.myColourId = saved.colourId;
-      this.cue('chime');
-      // NO SUCCESS MESSAGE (owner, 2026-10-30: "'glacier. your tiles are that colour now.' type
-      // message - remove completely"). The picker already answers: the chosen swatch is marked as
-      // current and the map repaints in the new colour as it happens. A sentence naming the colour
-      // told the player what they had just done with their own finger.
-    } catch (error) {
-      // A refusal can now only be a real failure (the window is 0), so say only that.
-      if (identity === this.identity) this.notice(ONLINE.worldColourFailed);
-      // Put the marks back on whatever the server actually has.
-      void this.loadColour(identity);
-    } finally {
-      this.colourSaving = null;
-      this.colourSignature = '';
-      this.paintColourPane();
-      this.paintKeyColour();
-      // Also refresh a menu returned to while the colour request was on its way.
-      await this.refresh(true, true);
-    }
   }
 
   /**

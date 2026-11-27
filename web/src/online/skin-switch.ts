@@ -1,14 +1,5 @@
-// THE SKINS PANE (owner, 2026-11-20: "'COLOUR' in submenu is renamed to 'SKINS'"). It replaces the
-// old three rows of chips with the two appearances that actually exist:
-//
-//   ON THE PLANET   Colour (Slab, plain owner colour) + the ten real skins.
-//   IN A MATCH      the ten real skins only (there are no plain-colour board tiles).
-//
-// A real skin is ONE TAP and sets both appearances together. Choosing Colour opens the twenty-colour
-// picker in a dark-glass sheet over this pane; when that sheet is committed the MATCH row takes the
-// stage (glowing plate, one imperative line) until a real skin is picked. That second step is
-// deliberate: without it the board would silently choose a skin for the player.
-//
+// The Planet's Skins pane. A skin can set both appearances in one tap, or the match
+// appearance can be chosen separately. Stored plain colours continue to render.
 // The tile paint belongs to the recipe half of this feature (ui/tileSkinArt.ts). This pane draws
 // every chip from the SAME builder the board paints from (`skinThumb` below), so it can never
 // advertise a family the board does not draw: real tile renders for the four shipped sets, the
@@ -35,7 +26,8 @@ import {
   skinRevision,
 } from '../ui/skinChoice.js';
 import type { SkinChoice } from '../ui/skinChoice.js';
-import { enterSurface, exitSurface } from '../ui/interface-motion.js';
+import { onTestRoute } from '../test-route.js';
+import { subscribeIdentityChanges } from './identity.js';
 import { ONLINE } from '../../../src/strings.js';
 import type { DuelClient } from '../../../server/src/client.js';
 
@@ -46,15 +38,8 @@ const CSS = `
   margin: 0; padding: 8px 4px; text-align: center; font-size: .74rem; line-height: 1.4; color: #e8ddc5a6;
 }
 #world-skin-switch .world-skin-group { display: grid; gap: 6px; padding: 8px; border-radius: 12px; }
-#world-skin-switch .world-skin-group[data-needs-game='true'] {
-  background: #f2c87914; box-shadow: inset 0 0 0 1px #f2c879b3;
-}
 #world-skin-switch .world-skin-head { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px; }
 #world-skin-switch .world-skin-value { margin: 0; font-size: .66rem; letter-spacing: .1em; color: #f6ecd2; text-align: right; }
-#world-skin-switch .world-skin-step {
-  margin: 0; padding: 4px 2px 2px; font-size: .72rem; line-height: 1.35; color: #f6ecd2; text-align: center;
-}
-#world-skin-switch .world-skin-step[hidden] { display: none; }
 #world-skin-switch .world-skins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 #world-skin-switch .world-skin-tile {
   display: grid; grid-template-rows: 44px auto auto; gap: 3px; min-width: 0; min-height: 44px;
@@ -96,7 +81,7 @@ export async function connectSkinSwitch(client: DuelClient, token: string, refre
   // The gate is the account, and a signed-in account can arrive AFTER the pane was first mounted
   // (the menu signs in, the Planet opens later), so refresh the section before deciding anything.
   refreshSkinPickerVisibility();
-  if (!skinPickerVisible()) return;
+  if (!skinPickerVisible()) { disconnectSkinSwitch(); return; }
   // THE SKIN BELONGS TO THE ACCOUNT (owner, 2026-11-18): read it again on every visit (game start,
   // sign-in, each Planet open), not once per session, so a choice made on another device arrives.
   // The same account keeps its switch (a save in flight still owns it); another account resets it.
@@ -126,15 +111,8 @@ export function disconnectSkinSwitch(): void { account = null; saveSeq++; }
 // ---- the pane ---------------------------------------------------------------------------------
 let paneEl: HTMLElement | null = null;
 let section: HTMLElement | null = null;
-let sheet: HTMLElement | null = null;
-let sheetPanel: HTMLElement | null = null;
-let sheetTrigger: HTMLElement | null = null;
 let note: HTMLElement | null = null;
 let lockNote: HTMLElement | null = null;
-/** The deliberate second step after Colour: true until a real match skin is tapped. */
-let awaitingGame = false;
-/** The exact choice the planet had before the colour sheet opened, so a cancel restores it. */
-let choiceBeforeColour: SkinChoice | null = null;
 
 const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = ''): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -211,75 +189,6 @@ const group = (key: 'planet' | 'game' | 'board', labelText: string): { box: HTML
   return { box, grid, value };
 };
 
-/** The glass sheet's title/close/done copy and its open/close choreography. */
-const prepareSheet = (): void => {
-  sheet = document.getElementById('world-colour-sheet');
-  sheetPanel = document.getElementById('world-colour-sheet-panel') ?? sheet?.querySelector<HTMLElement>('.world-colour-sheet-panel') ?? null;
-  const title = document.getElementById('world-colour-sheet-title');
-  if (title) title.textContent = ONLINE.worldColourTitle;
-  const done = document.getElementById('world-colour-done') as HTMLButtonElement | null;
-  if (done) done.textContent = ONLINE.worldColourDone;
-  // The pane is clipped by the window's rounded body; the sheet belongs to the page instead.
-  if (sheet && typeof document.body?.append === 'function' && sheet.parentElement !== document.body) document.body.append(sheet);
-};
-
-const openColourSheet = (trigger: HTMLElement): void => {
-  if (!sheet || !sheetPanel) return;
-  choiceBeforeColour = skinChoice();
-  sheetTrigger = trigger;
-  // The planet preview changes at once (it is behind the glass); a cancel puts it back.
-  chooseSkin({ mine: 'colour' });
-  sheet.hidden = false;
-  enterSurface(sheetPanel);
-  const grid = document.getElementById('world-colour-grid');
-  const focus = grid?.querySelector<HTMLElement>('.world-colour-swatch.current') ?? grid?.querySelector<HTMLElement>('.world-colour-swatch');
-  focus?.focus({ preventScroll: true });
-  document.addEventListener('keydown', onSheetKey, true);
-};
-const closeColourSheet = (commit: boolean): void => {
-  if (!sheet || sheet.hidden) return;
-  document.removeEventListener('keydown', onSheetKey, true);
-  const trigger = sheetTrigger;
-  exitSurface(sheetPanel, { onDone: () => {
-    if (sheet) sheet.hidden = true;
-    if (commit && skinPickerVisible()) {
-      // A REAL second choice is required: choosing Colour clears the match skin and the picker
-      // keeps asking until one is tapped (the same state survives a reload).
-      chooseSkin({ mine: 'colour', mineGame: null });
-      awaitingGame = skinChoice().mineGame === null;
-      paint();
-      // The required second step takes focus, so it cannot be missed with a keyboard either.
-      const gameBox = section?.querySelector<HTMLElement>('[data-group="game"]');
-      gameBox?.scrollIntoView?.({ block: 'nearest' });
-      gameBox?.querySelector<HTMLElement>('.world-skin-tile')?.focus({ preventScroll: true });
-    } else {
-      if (!commit && choiceBeforeColour) chooseSkin(choiceBeforeColour);
-      if (!commit) trigger?.focus({ preventScroll: true });
-      else paint();
-    }
-  } });
-  // Fake-DOM and reduced-motion paths: exitSurface may not animate or call back; the state above
-  // must still be correct immediately.
-  if (!sheetPanel) { sheet.hidden = true; if (!commit && choiceBeforeColour) chooseSkin(choiceBeforeColour); }
-};
-
-const onSheetKey = (event: KeyboardEvent): void => {
-  if (event.key === 'Escape') {
-    // The sheet is a layer ABOVE the window: Escape must close this first, not the whole pane.
-    event.stopPropagation();
-    event.preventDefault();
-    closeColourSheet(false);
-    return;
-  }
-  if (event.key !== 'Tab' || !sheetPanel) return;
-  const focusable = [...sheetPanel.querySelectorAll<HTMLElement>('button:not([disabled])')];
-  if (focusable.length === 0) return;
-  // A simple, honest trap: the sheet is modal, so Tab cannot wander into the map behind it.
-  const first = focusable[0]!, last = focusable[focusable.length - 1]!;
-  if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-  else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-};
-
 /** Save a four-id planet skin to the account; the six new ids stay local (docs/SKINS.md). */
 const savePlanetSkin = (previous: SkinChoice, selected: SkinId): void => {
   if (!account || !(TERRITORY_IDS as readonly string[]).includes(selected)) return;
@@ -326,14 +235,7 @@ const paint = (): void => {
   if (planetValue) planetValue.textContent = ONLINE.worldSkinPlanetValue(SKIN_NAMES[choice.mine]);
   const gameValue = game?.querySelector<HTMLElement>('.world-skin-value');
   if (gameValue) gameValue.textContent = ONLINE.worldSkinGameValue(choice.mineGame ? SKIN_NAMES[choice.mineGame] : ONLINE.worldSkinGamePending);
-  // A colour planet with no match skin is an unfinished choice, and it stays visibly unfinished
-  // until the player picks one — across a reload too, because it is derived from the stored model.
-  awaitingGame = awaitingGame || (choice.mine === 'colour' && choice.mineGame === null);
-  if (game) game.dataset.needsGame = String(awaitingGame);
-  if (step) step.hidden = !awaitingGame || !skinPickerVisible();
 };
-
-let step: HTMLElement | null = null;
 
 const build = (): void => {
   if (!paneEl || section) return;
@@ -345,19 +247,23 @@ const build = (): void => {
   section.id = 'world-skin-switch';
   section.setAttribute('aria-label', ONLINE.worldSkins);
 
-  // ON THE PLANET: Colour first (the plain option), then the ten real skins.
+  lockNote = document.createElement('p');
+  lockNote.className = 'world-skin-locked';
+  lockNote.textContent = onTestRoute() ? ONLINE.worldSkinLocked : ONLINE.worldSkinsUnavailable;
+
+  // The public build never constructs experimental thumbnails or exposes any actions.
+  if (!onTestRoute()) {
+    section.append(lockNote);
+    paneEl.appendChild(section);
+    return;
+  }
+
   const planet = group('planet', ONLINE.worldSkinPlanet);
-  const colourLook = skinLook('colour');
-  const colourTile = tile('colour', SKIN_NAMES.colour, ONLINE.worldSkinColourOnly, colourLook);
-  colourTile.dataset.slot = 'colour';
-  colourTile.addEventListener('click', () => openColourSheet(colourTile));
-  planet.grid.appendChild(colourTile);
   for (const id of SKIN_IDS) {
     const look = skinLook(id);
     const button = tile(id, SKIN_NAMES[id], ONLINE.worldSkinBoth, look);
     button.addEventListener('click', () => {
       if (note) note.hidden = true;
-      awaitingGame = false;
       const previous = skinChoice();
       chooseSkin({ mine: id });
       savePlanetSkin(previous, id);
@@ -367,18 +273,11 @@ const build = (): void => {
 
   // IN A MATCH: ten real skins, never Colour.
   const game = group('game', ONLINE.worldSkinGame);
-  step = element('p', 'world-skin-step');
-  step.setAttribute('role', 'status');
-  step.setAttribute('aria-live', 'polite');
-  step.textContent = ONLINE.worldSkinPickGame;
-  step.hidden = true;
-  game.box.insertBefore(step, game.grid);
   for (const id of SKIN_IDS) {
     const look = skinLook(id);
     const button = tile(id, SKIN_NAMES[id], ONLINE.worldSkinGameOnly, look);
     button.addEventListener('click', () => {
       if (note) note.hidden = true;
-      awaitingGame = false;
       chooseSkin({ mineGame: id });
     });
     game.grid.appendChild(button);
@@ -400,43 +299,14 @@ const build = (): void => {
   note.setAttribute('role', 'status');
   note.hidden = true;
 
-  // A guest sees the Colour tile (the twenty owner colours are not skins) and this one line.
-  lockNote = document.createElement('p');
-  lockNote.className = 'world-skin-locked';
-  lockNote.textContent = ONLINE.worldSkinLocked;
-  lockNote.hidden = true;
-
   section.append(planet.box, lockNote, game.box, board.box, note);
   paneEl.appendChild(section);
-  prepareSheet();
-
-  // Scrim, close and Done own their gestures; the sheet itself never closes silently.
-  const scrim = sheet?.querySelector<HTMLElement>('.world-colour-sheet-scrim');
-  scrim?.addEventListener('click', () => closeColourSheet(false));
-  document.getElementById('world-colour-sheet-close')?.addEventListener('click', () => closeColourSheet(false));
-  document.getElementById('world-colour-done')?.addEventListener('click', () => closeColourSheet(true));
-  // Closing the whole window while the glass sheet is up must not leave a modal floating on the
-  // map: the sheet is a layer of THIS pane, so the pane losing the colour page cancels it.
-  const panelRoot = paneEl.closest?.('#online-world-panel') ?? null;
-  if (panelRoot && typeof MutationObserver !== 'undefined') {
-    new MutationObserver(() => {
-      if (panelRoot.getAttribute('data-pane') !== 'colour' && sheet && !sheet.hidden) closeColourSheet(false);
-    }).observe(panelRoot, { attributes: true, attributeFilter: ['data-pane'] });
-  }
 
   onSkinChoice(paint);
   paint();
 };
 
-/**
- * Make the section match the account gate. Called at mount and whenever an account arrives
- * (connectSkinSwitch), so signing in on the Planet reveals the skins without a reload.
- *
- * A GUEST STILL GETS THE COLOUR TILE. The twenty owner colours are not skins — they were always
- * everyone's, and the owner asked only to keep SKINS for accounts. So the pane is built for every
- * player, the Colour tile opens the colour sheet for everyone, and every REAL skin (plus the match
- * row and the board row) is hidden until an account is signed in.
- */
+/** Refresh the account gate each time the stored identity changes. */
 export const refreshSkinPickerVisibility = (): void => {
   if (!paneEl) return;
   if (!section) {
@@ -451,15 +321,7 @@ export const refreshSkinPickerVisibility = (): void => {
   section.hidden = false;
   section.dataset.locked = String(!unlocked);
   if (lockNote) lockNote.hidden = unlocked;
-  const planetBox = section.querySelector<HTMLElement>('[data-group="planet"]');
-  for (const button of planetBox?.querySelectorAll<HTMLButtonElement>('.world-skin-tile') ?? []) {
-    if (button.dataset.value !== 'colour') button.hidden = !unlocked;
-  }
-  const game = section.querySelector<HTMLElement>('[data-group="game"]');
-  const board = section.querySelector<HTMLElement>('[data-group="board"]');
-  if (game) game.hidden = !unlocked;
-  if (board) board.hidden = !unlocked;
-  if (step) step.hidden = !unlocked || !awaitingGame;
+  for (const group of section.querySelectorAll<HTMLElement>('.world-skin-group')) group.hidden = !unlocked;
 };
 
 /** The Planet panel this pane lives in, or null when it is mounted on its own. */
@@ -486,7 +348,8 @@ export function mountSkinSwitch(pane: HTMLElement | null): void {
     });
     watch.observe(panel, { attributes: true, attributeFilter: ['data-pane'] });
   }
-  // A sign-in can happen in another tab; a focus check is free and reveals the pane then too.
+  subscribeIdentityChanges(refreshSkinPickerVisibility);
+  // Other tabs deliver storage events instead of the in-tab notification.
   if (typeof window !== 'undefined') {
     window.addEventListener('focus', refreshSkinPickerVisibility);
     window.addEventListener('storage', refreshSkinPickerVisibility);

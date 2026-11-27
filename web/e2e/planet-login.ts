@@ -42,6 +42,19 @@ try{
   assert.equal(await key.evaluate(e=>e.tagName),'BUTTON');assert((await key.boundingBox())!.height>=44);
   // no square icon frame drawn over the words (owner, 2026-11-17: "sign in to grow broken")
   assert.equal(await key.evaluate(e=>getComputedStyle(e,'::before').content),'none','the sign-in key draws no icon frame over its words');
+  // An identity can change kind without getting a different token. Keep the selected tile and
+  // switch its prompt in place both ways, just as the account module's identity event does.
+  const setKind = (kind: 'guest' | 'account') => p.evaluate(next => {
+    const storageKey = 'severgrow.duel.identity.v1';
+    const identity = JSON.parse(localStorage.getItem(storageKey)!);
+    localStorage.setItem(storageKey, JSON.stringify({ ...identity, kind: next }));
+    window.dispatchEvent(new Event('futasaku:identity'));
+  }, kind);
+  await setKind('account');
+  await key.waitFor({state:'hidden'});
+  assert.equal(await p.evaluate(()=>(window as any).__severgrow.planet().selected),at.id);
+  await setKind('guest');
+  await key.waitFor({state:'visible'});
   await p.waitForTimeout(220);
   await p.screenshot({path:`${out}/prompt-${width}.png`});
   await key.click();await p.locator('#acct-email:not([hidden])').waitFor({state:'visible'});

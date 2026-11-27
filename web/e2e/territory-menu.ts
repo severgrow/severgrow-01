@@ -364,41 +364,10 @@ try {
   await page.click('#menu-world');await page.waitForSelector('.world-map-svg');await page.waitForTimeout(350);
   check('reloading also restores the Territory camera',await sameCamera(),JSON.stringify({before:cameraBefore,after:await page.getAttribute('.world-map-svg','viewBox')}));
   await page.click('#online-world-menu');await page.click('#world-key-colour');
-  await page.click('#world-skin-switch [data-group="planet"] [data-slot="colour"]');
-  await page.waitForSelector('.world-colour-swatch');
-  check('colour picker has no instructional filler', (await page.textContent('#world-colour-note')) === '');
-  const drop=await page.evaluate(()=>{
-    const key=document.getElementById('world-key-colour')!;
-    const paths=key.querySelectorAll('.world-key-icon path');
-    const probe=document.createElement('span');probe.style.color=getComputedStyle(key).getPropertyValue('--territory');document.body.append(probe);
-    const expected=getComputedStyle(probe).color;probe.remove();
-    return {paths:paths.length,fill:paths[0]?getComputedStyle(paths[0]).fill:null,expected,ink:getComputedStyle(key).getPropertyValue('--territory'),inline:key.style.cssText};
-  });
-  check('the entire drop wears the resolved tile colour',drop.paths===1&&drop.fill===drop.expected,JSON.stringify(drop));
-  check('colour names remain comfortably legible',await page.locator('.world-colour-name').evaluateAll(nodes=>nodes.every(e=>parseFloat(getComputedStyle(e).fontSize)>=10)));
-  await page.screenshot({path:`${SHOTS}/territory-colours-390.png`});
-  await page.evaluate(()=>{
-    (window as any).__chipNods=[];
-    const observer=new MutationObserver(()=>{for(const node of document.querySelectorAll('.world-colour-chip'))for(const a of node.getAnimations())(window as any).__chipNods.push(a.effect?.getTiming().iterations);});
-    // THE SHEET IS A PAGE LAYER (owner, 2026-11-20): the SKINS pane re-parents the glass colour
-    // sheet to <body> so the window's rounded body cannot clip it, so a chip rebuilt by
-    // paintColourPane is no longer inside #online-world-panel. Watch the page instead.
-    observer.observe(document.body,{childList:true,subtree:true});
-    (window as any).__chipObserver=observer;
-  });
-  await page.locator('.world-colour-swatch:not(.current)').first().click();
-  await page.waitForFunction(()=>(window as any).__chipNods.length>0);
-  check('a picked colour chip has one finite playful acknowledgement',await page.evaluate(()=>(window as any).__chipNods.every((n:number)=>n===1)));
-  await page.waitForTimeout(250);
-  check('colour chips return to rest with no retained animation',await page.locator('.world-colour-chip').evaluateAll(nodes=>nodes.every(n=>n.getAnimations().length===0)));
-  await page.evaluate(()=>{(window as any).__chipObserver.disconnect();document.documentElement.classList.add('reduce-motion');});
-  await page.locator('.world-colour-swatch:not(.current)').first().click();
-  check('reduced motion keeps colour selection still',await page.locator('.world-colour-chip').evaluateAll(nodes=>nodes.every(n=>n.getAnimations().length===0)));
-  await page.evaluate(()=>document.documentElement.classList.remove('reduce-motion'));
-  // THE GLASS SHEET IS MODAL (owner, 2026-11-20): a picked colour stays in the open sheet until
-  // Done, whose scrim would otherwise intercept the next press. Commit it, then close the window.
-  await page.click('#world-colour-done');
-  await page.waitForFunction(()=>document.getElementById('world-colour-sheet')?.hidden===true);
+  await page.waitForSelector('#world-skin-switch');
+  check('the public Skins pane says why choices are unavailable', (await page.textContent('.world-skin-locked')) === 'Skins are unavailable in this build.');
+  check('the pane has no palette or skin controls on the public build', (await page.locator('#world-colour-sheet, #world-skin-switch button').count()) === 0);
+  await page.screenshot({path:`${SHOTS}/territory-skins-390.png`});
   await page.click('#online-world-menu');await page.waitForTimeout(250);
 
   // ---- small, landscape and desktop ---------------------------------------------------------------

@@ -22,7 +22,7 @@ const settled=async(p:import('playwright-core').Page)=>p.waitForFunction(()=>{
 try{
  for(const [width,height] of [[320,568],[390,844],[844,390],[1440,900]]){
   const p=await browser.newPage({viewport:{width:width!,height:height!},hasTouch:width!<900});
-  const errors:string[]=[];p.on('pageerror',e=>errors.push(e.message));let reads=0,longHistory=false;const colourRequests:string[]=[];p.on('request',r=>{if(r.url().includes('/colour'))colourRequests.push(r.url());});
+  const errors:string[]=[];p.on('pageerror',e=>errors.push(e.message));let reads=0,longHistory=false;
   await p.route('**/v1/world/colour*',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify({colour:{colourId:0,colour:'hsl(150 32% 52%)',name:'Forest',chosen:true,canChange:true,changeAvailableAt:null,remainingMs:0}})}));
   await p.route('**/v1/world/challenges*',r=>r.fulfill({headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify({ok:true,serverNow:Date.now(),outgoing:[],incoming:[{id:'matte-challenge',cellId:'0,0',challengerId:'rival',defenderId:playerId,challengerName:'Maple',defenderName:'Cedar',fromMe:false,status:'pending',stake:0,stakeCellId:'1,0',createdAt:Date.now(),expiresAt:Date.now()+86400000,respondedAt:null,matchId:null,matchFinished:false,matchWinnerId:null,matchWaitingForMe:false,winnerId:null,resolvedAt:null,remainingMs:86400000,serverNow:Date.now()}]})}));
   await p.route(/\/v1\/world(\?|$)/,route=>route.fulfill({status:200,headers:{'content-type':'application/json','access-control-allow-origin':'*'},body:JSON.stringify({ok:true,world})}));
@@ -118,19 +118,11 @@ try{
   assert.equal(await p.locator('#world-style-picker').count(),0,'the rejected materials are absent');
   const pressed=await p.locator('#world-key-colour').evaluate(el=>({after:getComputedStyle(el,'::after').content,shadow:getComputedStyle(el).boxShadow}));
   assert(['none','normal'].includes(pressed.after));assert(pressed.shadow.includes('inset'),'open pane pushes the key inward');
-  // OWNER RENAMED THE PANE (2026-11-20: "'COLOUR' in submenu is renamed to 'SKINS'"): the key now
-  // opens SKINS, and the twenty owner colours live in the dark-glass sheet behind its COLOUR row.
-  await p.locator('#world-skin-switch [data-group="planet"] [data-slot="colour"]').click();
-  await p.locator('#world-colour-sheet').waitFor({state:'visible'});
-  const selected=p.locator('.world-colour-swatch.current');await selected.waitFor({state:'visible'}).catch(async e=>{console.error('Colour fixture',colourRequests,await p.locator('#world-colour-grid').evaluate(el=>({count:el.children.length,current:el.querySelector('.current')?.getAttribute('data-colour-id')})));throw e;});
-  const selectedFinish=await selected.evaluate(el=>({shadow:getComputedStyle(el).boxShadow,pressed:el.getAttribute('aria-pressed')}));
-  assert.equal(selectedFinish.pressed,'true');assert(selectedFinish.shadow.includes('inset'));
-  assert(!selectedFinish.shadow.includes('242, 200, 121'),'selected colour uses pressed depth rather than the legacy amber frame');
-  await p.screenshot({path:`${shots}/colours-${width}.png`});
-  // Close the sheet (a cancel: it restores the appearance it showed behind the glass) before the
-  // window itself, so the rest of the walk still starts from the Planet as a person left it.
-  await p.locator('#world-colour-sheet-close').click();
-  await p.locator('#world-colour-sheet').waitFor({state:'hidden'});
+  await p.locator('#world-skin-switch').waitFor();
+  assert.equal(await p.locator('#world-panel-title').textContent(),'Skins');
+  assert.equal(await p.locator('#world-colour-sheet, [data-slot="colour"]').count(),0,'no Colour picker');
+  assert.equal(await p.locator('.world-skin-locked').textContent(),'Sign in to choose a skin.');
+  await p.screenshot({path:`${shots}/skins-${width}.png`});
   await p.locator('#world-panel-close').click();
   await p.waitForSelector('#world-chat-list .world-chat-line',{state:'attached'});
   const warm=reads;assert(warm>0,'chat fetched before its first opening');

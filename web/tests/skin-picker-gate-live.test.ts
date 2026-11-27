@@ -33,14 +33,12 @@ describe('the skins picker on the live root', () => {
     mountSkinSwitch(box as unknown as HTMLElement);
     expect(skinPickerVisible()).toBe(false);
     const section = box.querySelector('#world-skin-switch');
-    expect(section, 'the Colour tile is still reachable').not.toBeNull();
-    expect(section!.querySelector('[data-group="planet"]')!.querySelectorAll<HTMLButtonElement>('.world-skin-tile')).toBeDefined();
-    expect([...(section!.querySelector('[data-group="planet"]')!.querySelectorAll<HTMLButtonElement>('.world-skin-tile'))].filter((t) => !t.hidden), 'no skin unlocked').toHaveLength(1);
-    expect((section!.querySelector('[data-group="game"]') as HTMLElement).hidden).toBe(true);
+    expect(section!.querySelector('.world-skin-locked')!.textContent).toBe('Skins are unavailable in this build.');
+    expect(section!.querySelectorAll('.world-skin-tile')).toHaveLength(0);
     expect(skinChoice()).toMatchObject({ mine: DEFAULT_SKIN.mine, theirs: DEFAULT_SKIN.theirs, mineGame: 'forest', theirsGame: 'ash' });
   });
 
-  it('offers no skin to a signed-in account either: the Colour tile only, the product board', async () => {
+  it('shows an availability message, without a sign-in prompt or choices, to an account', async () => {
     data.clear();
     signInAs('Cedar');
     data.set('severgrow.board-skin.v1', JSON.stringify({ mine: 'carrara', theirs: 'nero', mineGame: 'carrara', theirsGame: 'nero', background: 'slate' }));
@@ -51,9 +49,8 @@ describe('the skins picker on the live root', () => {
     mountSkinSwitch(box as unknown as HTMLElement);
     expect(skinPickerVisible(), 'skins are /test only').toBe(false);
     const section = box.querySelector('#world-skin-switch');
-    expect(section, 'the Colour tile is still reachable').not.toBeNull();
-    expect([...(section!.querySelector('[data-group="planet"]')!.querySelectorAll<HTMLButtonElement>('.world-skin-tile'))].filter((t) => !t.hidden), 'only Colour').toHaveLength(1);
-    expect((section!.querySelector('[data-group="game"]') as HTMLElement).hidden, 'no match skins').toBe(true);
+    expect(section!.querySelector('.world-skin-locked')!.textContent).toBe('Skins are unavailable in this build.');
+    expect(section!.querySelectorAll('.world-skin-tile')).toHaveLength(0);
     expect(skinChoice(), 'a stored /test choice never paints on live').toMatchObject({ mineGame: 'forest', theirsGame: 'ash' });
     expect(tileSkinFor(0)).toBeNull();
     expect(tileSkinFor(1)).toBeNull();
