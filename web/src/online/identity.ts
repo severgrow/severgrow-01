@@ -76,6 +76,15 @@ const parseIdentity = (raw: string | null): OnlineIdentityRecord | null => {
   }
 };
 
+/** Read the current device identity without probing storage or sending a request. */
+export const storedOnlineIdentity = (): OnlineIdentityRecord | null => {
+  try {
+    return parseIdentity(globalThis.localStorage?.getItem(IDENTITY_STORAGE_KEY) ?? null);
+  } catch {
+    return null;
+  }
+};
+
 /**
  * The name stored on THIS device for exactly `playerId`, or null.
  *

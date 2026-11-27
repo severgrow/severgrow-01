@@ -16,12 +16,13 @@
 // all go through it.
 //
 // THE GATE (owner, 2026-11-20): "unlock the skins to all players" — SIGNED-IN ACCOUNTS ONLY. A guest
-// is pinned to the product skins and never sees a real-skin tile; they KEEP the twenty owner colours
-// (Colour is not a skin). This is a cosmetic gate, not a security boundary, and it is ONE predicate
+// is pinned to the product skins and never sees a real-skin tile. This is a cosmetic gate, not a
+// security boundary, and it is ONE predicate
 // (`skinPickerVisible`) so it can be narrowed again in one line.
 //
 // THIS MODULE IS A COSMETIC CHOICE, NOT A RULE. src/engine/ is untouched by it.
 import { onTestRoute } from '../test-route.js';
+import { storedOnlineIdentity } from '../online/identity.js';
 import { browserStorage } from '../../../server/src/client.js';
 import { signedInNickname } from '../accounts/menu-key.js';
 import { STORAGE_PREFIX } from '../channel.js';
@@ -54,11 +55,10 @@ export const isSkinPickerAdmin = (): boolean =>
  */
 // SKINS ARE /TEST ONLY (owner, 2026-11-23): on the live root nobody gets the picker or a skin, so
 // every board wears the product look and a promote cannot bring them to futasaku.com.
-export const skinPickerVisible = (): boolean => onTestRoute() && signedInNickname() !== null;
+export const skinPickerVisible = (): boolean => onTestRoute() && storedOnlineIdentity()?.kind === 'account';
 
 // The switch's PLUMBING (storage read, server sync, mount) exists everywhere the product UI does.
-// Seeing and using the pane is the ACCOUNT question above; a guest gets the Colour tile and a
-// "sign in" line, never a real skin. Kept as an exported constant because other modules read it.
+// On /test/ a guest gets the account prompt. The public build shows availability instead.
 export const SKIN_SWITCH = true;
 
 /** The stored choice's shape. `background` is the board backdrop, deliberately independent. */
