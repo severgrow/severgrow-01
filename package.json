@@ -46,7 +46,9 @@
     "promote": "node scripts/promote.mjs",
     "e2e:online": "tsx web/e2e/online-lobby-check.ts && tsx web/e2e/online-duel-two-browser.ts",
     "e2e:live": "tsx web/e2e/live-duels.ts",
-    "skin:manifest": "tsx web/skin-manifest.ts"
+    "skin:manifest": "tsx web/skin-manifest.ts",
+    "clip:find": "tsx scripts/clip-find.ts",
+    "clip:export": "tsx scripts/clip-export.ts"
   },
   "devDependencies": {
     "@types/node": "^20.19.0",

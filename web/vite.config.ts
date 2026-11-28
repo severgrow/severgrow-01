@@ -8,6 +8,9 @@ import { writePrivacyPage, writeTermsPage } from './src/privacy-page.js';
 import { contentVersion, versionHeadAssets, versionManifestIcons } from './build-asset-versions.js';
 import { duelApiUrlFrom, duelRegionFrom } from './src/online/config.js';
 
+const CLIP_CHANNELS = new Set(['futa05', 'futa-test']);
+const clipBuild = CLIP_CHANNELS.has(process.env.CHANNEL ?? '');
+
 // The playable web version. Builds to web/dist with relative paths so it works
 // from any GitHub Pages URL.
 let output = fileURLToPath(new URL('./dist', import.meta.url));
@@ -106,6 +109,12 @@ export default defineConfig({
     return html.replace(/<!--[\s\S]*?-->/g, '');
   } } }, { name: 'isolate-development-art', configResolved(config) { output = resolve(config.root, config.build.outDir); }, closeBundle() {
     const channel = process.env.CHANNEL ?? 'futa04';
+    // NO CLIP DATA OUTSIDE STAGING: the puzzle JSON lives under web/public so the local tooling and
+    // the staging page share one path, but the live root and the locked 0.4 line must not ship it.
+    if (!CLIP_CHANNELS.has(channel)) {
+      rmSync(resolve(output, 'clip-puzzles'), { recursive: true, force: true });
+      rmSync(resolve(output, 'clip'), { recursive: true, force: true });
+    }
     // The static /privacy page — real HTML at the real path, on every channel. Google's OAuth
     // verification crawls it with JavaScript off, so it is generated from src/strings.ts PRIVACY
     // (one source of truth) and carries no external script or stylesheet.
@@ -163,6 +172,11 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // THE CLIP STUDIO is a hidden /test marketing surface: its own page and its own entry, built
+    // only on the staging channels. The live root and the locked 0.4 line never contain it.
+    ...(clipBuild
+      ? { rollupOptions: { input: { main: fileURLToPath(new URL('index.html', import.meta.url)), clip: fileURLToPath(new URL('clip/index.html', import.meta.url)) } } }
+      : {}),
     // Never inline brand SVGs (PLAIN is ~2.5KB and would otherwise become an anonymous data: URI,
     // which breaks the branding e2e "plain-wordmark" identity check and makes HUD marks harder to
     // cache/debug). On futa05 also keep .woff2 as real files: WebKit logs a spurious CORS error for

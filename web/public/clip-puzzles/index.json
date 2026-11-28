@@ -1,0 +1,734 @@
+{
+ "version": 1,
+ "count": 50,
+ "puzzles": [
+  {
+   "id": "p001",
+   "file": "p001.json",
+   "difficulty": "easy",
+   "level": 15,
+   "seed": 2532482028,
+   "answer": "Bloom",
+   "margin": 49,
+   "hand": 5,
+   "visual": [
+    "bloom",
+    "strangle"
+   ]
+  },
+  {
+   "id": "p002",
+   "file": "p002.json",
+   "difficulty": "easy",
+   "level": 60,
+   "seed": 4169329104,
+   "answer": "Bloom",
+   "margin": 18,
+   "hand": 7,
+   "visual": [
+    "bloom",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p003",
+   "file": "p003.json",
+   "difficulty": "easy",
+   "level": 68,
+   "seed": 3522454594,
+   "answer": "Bloom",
+   "margin": 14.2,
+   "hand": 7,
+   "visual": [
+    "bloom",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p004",
+   "file": "p004.json",
+   "difficulty": "easy",
+   "level": 48,
+   "seed": 1575722471,
+   "answer": "Bloom",
+   "margin": 13.6,
+   "hand": 4,
+   "visual": [
+    "bloom",
+    "swing"
+   ]
+  },
+  {
+   "id": "p005",
+   "file": "p005.json",
+   "difficulty": "easy",
+   "level": 60,
+   "seed": 4169329104,
+   "answer": "Bloom",
+   "margin": 12,
+   "hand": 8,
+   "visual": [
+    "bloom",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p006",
+   "file": "p006.json",
+   "difficulty": "easy",
+   "level": 48,
+   "seed": 1496740283,
+   "answer": "MegaBomb",
+   "margin": 10.2,
+   "hand": 7,
+   "visual": [
+    "blast",
+    "swing"
+   ]
+  },
+  {
+   "id": "p007",
+   "file": "p007.json",
+   "difficulty": "easy",
+   "level": 60,
+   "seed": 2972395133,
+   "answer": "Bloom",
+   "margin": 10.2,
+   "hand": 7,
+   "visual": [
+    "bloom",
+    "swing"
+   ]
+  },
+  {
+   "id": "p008",
+   "file": "p008.json",
+   "difficulty": "easy",
+   "level": 39,
+   "seed": 592594863,
+   "answer": "Bloom",
+   "margin": 9.2,
+   "hand": 8,
+   "visual": [
+    "bloom",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p009",
+   "file": "p009.json",
+   "difficulty": "easy",
+   "level": 48,
+   "seed": 3082406906,
+   "answer": "MegaBomb",
+   "margin": 8.8,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p010",
+   "file": "p010.json",
+   "difficulty": "easy",
+   "level": 70,
+   "seed": 1495596236,
+   "answer": "Bloom",
+   "margin": 8.4,
+   "hand": 8,
+   "visual": [
+    "bloom",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p011",
+   "file": "p011.json",
+   "difficulty": "easy",
+   "level": 68,
+   "seed": 1538235612,
+   "answer": "Bloom",
+   "margin": 8,
+   "hand": 8,
+   "visual": [
+    "bloom",
+    "swing"
+   ]
+  },
+  {
+   "id": "p012",
+   "file": "p012.json",
+   "difficulty": "easy",
+   "level": 42,
+   "seed": 2991192296,
+   "answer": "MegaBomb",
+   "margin": 5.6,
+   "hand": 5,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p013",
+   "file": "p013.json",
+   "difficulty": "easy",
+   "level": 64,
+   "seed": 1885555328,
+   "answer": "Bloom",
+   "margin": 6.8,
+   "hand": 7,
+   "visual": [
+    "bloom",
+    "swing"
+   ]
+  },
+  {
+   "id": "p014",
+   "file": "p014.json",
+   "difficulty": "easy",
+   "level": 42,
+   "seed": 747811610,
+   "answer": "MegaBomb",
+   "margin": 6.8,
+   "hand": 7,
+   "visual": [
+    "blast",
+    "swing"
+   ]
+  },
+  {
+   "id": "p015",
+   "file": "p015.json",
+   "difficulty": "medium",
+   "level": 68,
+   "seed": 3176080966,
+   "answer": "Bloom",
+   "margin": 5.6,
+   "hand": 5,
+   "visual": [
+    "bloom",
+    "swing"
+   ]
+  },
+  {
+   "id": "p016",
+   "file": "p016.json",
+   "difficulty": "easy",
+   "level": 21,
+   "seed": 4015667296,
+   "answer": "Bloom",
+   "margin": 5.8,
+   "hand": 6,
+   "visual": [
+    "bloom",
+    "swing"
+   ]
+  },
+  {
+   "id": "p017",
+   "file": "p017.json",
+   "difficulty": "easy",
+   "level": 45,
+   "seed": 3685227365,
+   "answer": "Bloom",
+   "margin": 5.8,
+   "hand": 6,
+   "visual": [
+    "bloom",
+    "swing"
+   ]
+  },
+  {
+   "id": "p018",
+   "file": "p018.json",
+   "difficulty": "easy",
+   "level": 13,
+   "seed": 3139361744,
+   "answer": "MegaBomb",
+   "margin": 4.8,
+   "hand": 5,
+   "visual": [
+    "blast",
+    "swing"
+   ]
+  },
+  {
+   "id": "p019",
+   "file": "p019.json",
+   "difficulty": "medium",
+   "level": 64,
+   "seed": 910985779,
+   "answer": "Bloom",
+   "margin": 6,
+   "hand": 7,
+   "visual": [
+    "bloom",
+    "swing"
+   ]
+  },
+  {
+   "id": "p020",
+   "file": "p020.json",
+   "difficulty": "hard",
+   "level": 52,
+   "seed": 2246701120,
+   "answer": "Bloom",
+   "margin": 6.4,
+   "hand": 8,
+   "visual": [
+    "bloom",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p021",
+   "file": "p021.json",
+   "difficulty": "medium",
+   "level": 24,
+   "seed": 3361251431,
+   "answer": "MegaBomb",
+   "margin": 5.4,
+   "hand": 7,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p022",
+   "file": "p022.json",
+   "difficulty": "hard",
+   "level": 27,
+   "seed": 3593981805,
+   "answer": "Bloom",
+   "margin": 6.4,
+   "hand": 8,
+   "visual": [
+    "bloom",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p023",
+   "file": "p023.json",
+   "difficulty": "medium",
+   "level": 27,
+   "seed": 3231965842,
+   "answer": "MegaBomb",
+   "margin": 5.4,
+   "hand": 7,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p024",
+   "file": "p024.json",
+   "difficulty": "hard",
+   "level": 18,
+   "seed": 2602358023,
+   "answer": "MegaBomb",
+   "margin": 5.4,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p025",
+   "file": "p025.json",
+   "difficulty": "medium",
+   "level": 42,
+   "seed": 808970165,
+   "answer": "MegaBomb",
+   "margin": 5.4,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p026",
+   "file": "p026.json",
+   "difficulty": "medium",
+   "level": 13,
+   "seed": 1774447162,
+   "answer": "MegaBomb",
+   "margin": 4.8,
+   "hand": 7,
+   "visual": [
+    "blast",
+    "swing"
+   ]
+  },
+  {
+   "id": "p027",
+   "file": "p027.json",
+   "difficulty": "medium",
+   "level": 33,
+   "seed": 1472483172,
+   "answer": "Bloom",
+   "margin": 5.6,
+   "hand": 8,
+   "visual": [
+    "bloom",
+    "swing"
+   ]
+  },
+  {
+   "id": "p028",
+   "file": "p028.json",
+   "difficulty": "medium",
+   "level": 24,
+   "seed": 1267161660,
+   "answer": "Sprout",
+   "margin": 4.4,
+   "hand": 4,
+   "visual": [
+    "overgrow",
+    "gold",
+    "swing"
+   ]
+  },
+  {
+   "id": "p029",
+   "file": "p029.json",
+   "difficulty": "hard",
+   "level": 33,
+   "seed": 674788901,
+   "answer": "Sprout",
+   "margin": 4.4,
+   "hand": 5,
+   "visual": [
+    "overgrow",
+    "gold",
+    "swing"
+   ]
+  },
+  {
+   "id": "p030",
+   "file": "p030.json",
+   "difficulty": "hard",
+   "level": 33,
+   "seed": 2820884082,
+   "answer": "Sprout",
+   "margin": 4.4,
+   "hand": 5,
+   "visual": [
+    "overgrow",
+    "gold",
+    "swing"
+   ]
+  },
+  {
+   "id": "p031",
+   "file": "p031.json",
+   "difficulty": "hard",
+   "level": 36,
+   "seed": 3127892937,
+   "answer": "Sprout",
+   "margin": 4.4,
+   "hand": 5,
+   "visual": [
+    "overgrow",
+    "gold",
+    "swing"
+   ]
+  },
+  {
+   "id": "p032",
+   "file": "p032.json",
+   "difficulty": "medium",
+   "level": 64,
+   "seed": 1088418667,
+   "answer": "Sprout",
+   "margin": 4.4,
+   "hand": 4,
+   "visual": [
+    "overgrow",
+    "gold",
+    "swing"
+   ]
+  },
+  {
+   "id": "p033",
+   "file": "p033.json",
+   "difficulty": "hard",
+   "level": 36,
+   "seed": 2315452296,
+   "answer": "MegaBomb",
+   "margin": 5,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p034",
+   "file": "p034.json",
+   "difficulty": "hard",
+   "level": 70,
+   "seed": 3503039794,
+   "answer": "Bloom",
+   "margin": 5.4,
+   "hand": 8,
+   "visual": [
+    "bloom",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p035",
+   "file": "p035.json",
+   "difficulty": "hard",
+   "level": 30,
+   "seed": 1310208029,
+   "answer": "Sprout",
+   "margin": 4.4,
+   "hand": 5,
+   "visual": [
+    "overgrow",
+    "gold",
+    "swing"
+   ]
+  },
+  {
+   "id": "p036",
+   "file": "p036.json",
+   "difficulty": "medium",
+   "level": 21,
+   "seed": 465628876,
+   "answer": "MegaBomb",
+   "margin": 3.4,
+   "hand": 5,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p037",
+   "file": "p037.json",
+   "difficulty": "medium",
+   "level": 56,
+   "seed": 4006634846,
+   "answer": "MegaBomb",
+   "margin": 4.8,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing"
+   ]
+  },
+  {
+   "id": "p038",
+   "file": "p038.json",
+   "difficulty": "medium",
+   "level": 56,
+   "seed": 3724957595,
+   "answer": "MegaBomb",
+   "margin": 4.8,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing"
+   ]
+  },
+  {
+   "id": "p039",
+   "file": "p039.json",
+   "difficulty": "hard",
+   "level": 27,
+   "seed": 2732802297,
+   "answer": "MegaBomb",
+   "margin": 4.8,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing"
+   ]
+  },
+  {
+   "id": "p040",
+   "file": "p040.json",
+   "difficulty": "medium",
+   "level": 13,
+   "seed": 105730299,
+   "answer": "MegaBomb",
+   "margin": 4.8,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p041",
+   "file": "p041.json",
+   "difficulty": "medium",
+   "level": 70,
+   "seed": 927445395,
+   "answer": "MegaBomb",
+   "margin": 5.2,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing"
+   ]
+  },
+  {
+   "id": "p042",
+   "file": "p042.json",
+   "difficulty": "hard",
+   "level": 39,
+   "seed": 3009487365,
+   "answer": "Sprout",
+   "margin": 4,
+   "hand": 5,
+   "visual": [
+    "overgrow",
+    "gold",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p043",
+   "file": "p043.json",
+   "difficulty": "hard",
+   "level": 11,
+   "seed": 3677678603,
+   "answer": "MegaBomb",
+   "margin": 4.8,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing"
+   ]
+  },
+  {
+   "id": "p044",
+   "file": "p044.json",
+   "difficulty": "hard",
+   "level": 21,
+   "seed": 2473072434,
+   "answer": "MegaBomb",
+   "margin": 4.4,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p045",
+   "file": "p045.json",
+   "difficulty": "hard",
+   "level": 30,
+   "seed": 3278285233,
+   "answer": "MegaBomb",
+   "margin": 4.4,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p046",
+   "file": "p046.json",
+   "difficulty": "hard",
+   "level": 36,
+   "seed": 343784126,
+   "answer": "MegaBomb",
+   "margin": 4.4,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p047",
+   "file": "p047.json",
+   "difficulty": "hard",
+   "level": 52,
+   "seed": 3496449007,
+   "answer": "MegaBomb",
+   "margin": 4.4,
+   "hand": 8,
+   "visual": [
+    "blast",
+    "swing",
+    "cut"
+   ]
+  },
+  {
+   "id": "p048",
+   "file": "p048.json",
+   "difficulty": "medium",
+   "level": 18,
+   "seed": 184693361,
+   "answer": "MegaBomb",
+   "margin": 4.8,
+   "hand": 7,
+   "visual": [
+    "blast"
+   ]
+  },
+  {
+   "id": "p049",
+   "file": "p049.json",
+   "difficulty": "medium",
+   "level": 45,
+   "seed": 3113974222,
+   "answer": "MegaBomb",
+   "margin": 4.8,
+   "hand": 7,
+   "visual": [
+    "blast"
+   ]
+  },
+  {
+   "id": "p050",
+   "file": "p050.json",
+   "difficulty": "hard",
+   "level": 39,
+   "seed": 640131012,
+   "answer": "Sprout",
+   "margin": 3.4,
+   "hand": 4,
+   "visual": [
+    "overgrow",
+    "gold",
+    "swing"
+   ]
+  }
+ ]
+}

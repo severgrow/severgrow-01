@@ -1,0 +1,261 @@
+/* CLIP STUDIO — a 9:16 stage over the game's own charcoal. Nothing here is loaded by the game. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: #07080a;
+  overflow: hidden;
+}
+
+#clip-root {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #07080a;
+}
+
+#clip-stage {
+  position: relative;
+  width: min(100vw, calc(100dvh * 9 / 16));
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 65% at 50% 42%, #1a1b19 0%, #0e0f10 62%, #07080a 100%);
+  color: var(--c-text);
+  font-family: var(--font-ui);
+  user-select: none;
+  touch-action: manipulation;
+}
+
+#clip-topline {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#clip-prompt-wrap {
+  position: absolute;
+  left: 8%;
+  right: 13%;
+  top: 8.5%;
+  height: 82px;
+  pointer-events: none;
+  transition: opacity 120ms linear;
+}
+
+#clip-prompt {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#clip-score-wrap {
+  position: absolute;
+  top: 2.6%;
+  right: 3.5%;
+  width: 90px;
+  height: 36px;
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+#clip-score {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#clip-board-wrap {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 22%;
+  height: 38.5%;
+  display: grid;
+  place-items: center;
+  will-change: transform;
+}
+
+#clip-board {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+#clip-strike {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+
+#clip-hand {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 23%;
+  height: 104px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  --cw: clamp(44px, 15.5vw, 62px);
+  --ch: calc(var(--cw) * 1.42);
+  pointer-events: none;
+}
+
+#clip-hand .card {
+  cursor: default;
+  pointer-events: none;
+}
+
+.clip-card {
+  transition: opacity 110ms linear;
+}
+
+.clip-hint-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  border: 2px solid var(--c-accent);
+  box-shadow:
+    0 0 0 1px rgba(14, 15, 16, 0.5),
+    0 0 18px rgba(242, 237, 228, 0.55);
+  opacity: var(--hint, 0);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.clip-flyer {
+  pointer-events: none;
+  z-index: 60;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  transition: none;
+}
+
+.clip-ghosts {
+  pointer-events: none;
+}
+
+#clip-count {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  width: 230px;
+  height: 156px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 40;
+}
+
+#clip-count canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#clip-end {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 14% 12%;
+  background:
+    radial-gradient(90% 55% at 50% 44%, rgba(12, 14, 13, 0.82) 0%, rgba(7, 8, 10, 0.96) 70%, #07080a 100%);
+  text-align: center;
+}
+
+#clip-end[hidden] {
+  display: none;
+}
+
+#clip-end-word {
+  width: 66%;
+  max-width: 300px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.5));
+}
+
+.clip-end-line {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(19px, 6.3vw, 27px);
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  color: var(--c-text);
+}
+
+.clip-end-site {
+  margin: 4px 0 0;
+  font-family: var(--font-ui);
+  font-size: clamp(12px, 3.9vw, 15px);
+  letter-spacing: 0.16em;
+  color: var(--c-accent);
+  opacity: 0.9;
+}
+
+#clip-badge {
+  position: absolute;
+  left: 6%;
+  top: 3.2%;
+  z-index: 100;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #cfe0a6;
+  background: rgba(8, 10, 10, 0.62);
+  border-radius: 6px;
+  padding: 4px 7px;
+  pointer-events: none;
+}
+
+#clip-tap {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 5, 6, 0.58);
+  cursor: pointer;
+}
+
+#clip-tap[hidden] {
+  display: none;
+}
+
+#clip-tap span {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  letter-spacing: 0.26em;
+  color: #f2ede4;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: rgba(8, 10, 10, 0.6);
+  box-shadow: 0 0 0 1px rgba(242, 237, 228, 0.18);
+}
+
+#clip-error {
+  position: absolute;
+  inset: auto 8% 30%;
+  z-index: 110;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(8, 10, 10, 0.86);
+  color: #ffb08a;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+#clip-error[hidden] {
+  display: none;
+}

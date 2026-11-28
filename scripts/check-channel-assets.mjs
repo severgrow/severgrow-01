@@ -14,6 +14,15 @@ const product = channel === 'futa04' || channel === 'futa-test' || channel === '
 if (!product) for (const n of names) assert(!/^(information|help|atmosphere)-/.test(n), `Futa04 presentation leaked: ${n}`);
 if (!product) for (const n of names) assert(!/^(branding|futasaku-white)-/.test(n), `Futa04 brand leaked: ${n}`);
 const html = readFileSync(`${dir}/index.html`, 'utf8');
+// CLIP STUDIO (marketing tool) belongs to the staging channels only. The live root and the locked
+// 0.4 line must never carry its page or its puzzle data; the staging channels must.
+if (channel === 'futa05' || channel === 'futa-test') {
+  assert(existsSync(`${dir}/clip/index.html`), 'CLIP STUDIO page missing from the staging build');
+  assert(existsSync(`${dir}/clip-puzzles/index.json`), 'CLIP STUDIO puzzle data missing from the staging build');
+} else {
+  assert(!existsSync(`${dir}/clip`), 'CLIP STUDIO page leaked into a non-staging build');
+  assert(!existsSync(`${dir}/clip-puzzles`), 'CLIP STUDIO puzzle data leaked into a non-staging build');
+}
 const manifest = JSON.parse(readFileSync(`${dir}/manifest.webmanifest`, 'utf8'));
 if (channel === 'futa-test') {
   assert.equal(manifest.name, 'Futasaku TEST', 'test copy app name');
