@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
-import { clipSoundFile } from '../web/src/clip/sound-map.js';
+import { clipSoundFile, clipSoundSemis } from '../web/src/clip/sound-map.js';
 
 const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -170,7 +170,14 @@ const audioFilter = (plan: Plan): string[] => {
   const filters: string[] = [];
   sounds.forEach((s, i) => {
     const vol = Math.max(0, Math.min(1, s.gain ?? 1)).toFixed(3);
-    filters.push(`[${i + 1}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${vol},adelay=delays=${Math.round(s.at)}:all=1[s${i}]`);
+    const semis = clipSoundSemis(s.sound) + (s.semis ?? 0);
+    const ratio = 2 ** (semis / 12);
+    // Pitch steps, exactly where the page steps: a Bloom's cards climb, the Blast sits three
+    // semitones down. atempo restores the take's length after asetrate moves its pitch.
+    const pitch = semis
+      ? `asetrate=${Math.round(44_100 * ratio)},aresample=44100,atempo=${(1 / ratio).toFixed(6)},`
+      : '';
+    filters.push(`[${i + 1}:a]aformat=sample_rates=44100:channel_layouts=stereo,${pitch}volume=${vol},adelay=delays=${Math.round(s.at)}:all=1[s${i}]`);
   });
   const mix = sounds.map((_, i) => `[s${i}]`).join('');
   filters.push(`${mix}amix=inputs=${sounds.length}:normalize=0:dropout_transition=0,alimiter=limit=0.95,apad=whole_dur=14,aformat=sample_rates=44100:channel_layouts=stereo[a]`);

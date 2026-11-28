@@ -25,3 +25,9 @@ export const clipSoundFile = (sound: ClipSound): string => PALETTE[CLIP_SOUND[so
 
 /** The take's own level in the game's palette. */
 export const clipSoundVolume = (sound: ClipSound): number => PALETTE[CLIP_SOUND[sound]].volume;
+
+/** The take's own pitch step in the game's palette (the Blast is three semitones down). */
+export const clipSoundSemis = (sound: ClipSound): number => {
+  const voice = PALETTE[CLIP_SOUND[sound]];
+  return 'semis' in voice ? voice.semis ?? 0 : 0;
+};
