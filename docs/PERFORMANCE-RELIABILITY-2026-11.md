@@ -748,3 +748,40 @@ after, with 149–151 frames before and 157–167 after in three-second windows.
 breath and the home handoff now use separate SVG groups. The board-motion test observes that the
 handoff keeps the existing ambient animation instance and that Reduce Motion still suppresses it.
 Delayed online reads returning after a newer move or after leaving the match have separate tests.
+
+### Flourish pass: ten additions to existing beats (2026-12-01)
+
+Owner brief: "analyse the existing animations, like big cuts, blooms ... cheap, but very satisfying
+... while being elegant, find 10 improvements". Plans and limits: `web/src/logic/flourish.ts`
+(tests `web/tests/flourish.test.ts`); drawing: `web/src/ui/flourish-fx.ts`. Each one is added to a
+beat that already exists. No pinned duration changed, no step is longer, nothing loops, nothing
+plays with Reduce motion / Speed off, and a cut or a Blast still makes no sparks.
+
+| | Beat | Addition |
+| --- | --- | --- |
+| 1 | Cut (3+ tiles, mine to make) | the fuse: a thin line runs through the branch a link ahead of each falling tile |
+| 2 | Cut (3+) | the blade: the tile that made the cut pops 6% with the shared ring |
+| 3 | Cut (Big/Huge) | the surge: my own tiles rise 2.2 px once, ring by ring, from the blade (nearest 24) |
+| 4 | Cut (Big/Huge) | the stamp: the one −N lands large-to-size instead of drifting in |
+| 5 | Bloom | crescendo: each tile's pop grows from 2% to 7% on the last |
+| 6 | Bloom | the bow: the finished tiles settle together (3.5%), each stone glints |
+| 7 | Grow on a gold hex | a gold ring a beat after the tile's own, five motes rising |
+| 8 | Overgrow | the shove: the loser's tiles beside the taken hex are pushed 2 px back |
+| 9 | Top-rank tile lands | its stone glints (the Strengthen glint, reused) |
+| 10 | Bomb / Blast | pressure: tiles left standing are pushed 2 / 3 px away from the hit |
+
+`motion-cost.ts` (unchanged fixtures, 390x844, CPU slowdown 4, Chromium, same machine, serial; main-
+thread task ms per move; before = the commit under this pass, 2 runs; after = 3 runs):
+
+| Move | before | after |
+| --- | --- | --- |
+| Blast | 1750, 1774 | 1618, 1732, 1736 |
+| Bomb | 1795, 1751 | 1857, 1846, 2030 |
+| Huge cut | 2123, 1906 | 2260, 2327, 2036 |
+| Bloom | 1077, 865 | 1478, 965, 1072 |
+
+Frame-gap p95 stayed in the same 33-67 ms band on both builds. The runs overlap; the Bomb and the
+Huge cut may be a few percent heavier (the extra short tile animations), and the first Bloom sample
+(1478) is an outlier against its own two repeats. Not measured: a real phone, WebKit.
+Browser suites run on this build (Chromium): `cut-severe`, `futa04-motion`, `board-impact-motion`,
+`mega-bomb`, `bloom-order`, `replay-offline`.
