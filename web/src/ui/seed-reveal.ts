@@ -253,11 +253,13 @@ export function paintSeedReward(host: HTMLElement, reward: SeedReward, opts: See
   });
   // Juice pass 2, item 20: SEEDS LAND IN THE WALLET. As the count lands, one seed leaves the emblem
   // and arrives on the card's wallet, which takes it with a small pop. One element, removed at once.
-  ids.push(window.setTimeout(() => {
+  // Only a card that named a wallet schedules this at all: the plain reveal keeps its timer count.
+  if (opts.wallet) ids.push(window.setTimeout(() => {
     const wallet = opts.wallet?.();
-    const to = wallet?.getBoundingClientRect();
+    if (!wallet) return;
+    const to = wallet.getBoundingClientRect();
     const from = emblem.getBoundingClientRect();
-    if (!wallet || !to || to.width < 1 || from.width < 1) return;
+    if (to.width < 1 || from.width < 1) return;
     const seed = document.createElement('span');
     seed.className = 'seed-gain-flight';
     seed.setAttribute('aria-hidden', 'true');

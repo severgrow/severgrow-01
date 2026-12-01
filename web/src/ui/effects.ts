@@ -17,6 +17,34 @@ import { dustSpecks } from '../logic/impact.js';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 
+/**
+ * THE CUT'S NUMBER, DESIGNED (owner, 2026-12-01: "the numbers have to look designed and lowkey, not
+ * that random. make it clean"). It was a mint pill with a 2 px border. Now it is the game's own
+ * numeral and nothing else: Futasaku Numerals in the board's ivory, set just above the cut, with a
+ * soft dark edge so it reads on grass and on stone alike. No box, no border, no bounce. A Big/Huge
+ * cut is one size larger and draws a single hairline rule beneath it when the count is complete.
+ * My own losses use the same form in a muted warm red.
+ */
+const CUT_NUMBER_CSS = `
+#cut-float .float {
+  transform: translate(-50%, -100%);
+  padding: 0; border: 0; border-radius: 0; background: none;
+  font-family: 'Futasaku Numerals', var(--font-display, serif);
+  font-weight: 700; font-size: 21px; line-height: 1; letter-spacing: .03em;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: #f1eadc;
+  text-shadow: 0 1px 0 rgba(12, 13, 14, .7), 0 0 8px rgba(12, 13, 14, .55);
+}
+#cut-float .float.major { font-size: 27px; }
+#cut-float .float.bad { color: #e2a999; }
+#cut-float .float::after {
+  content: ''; position: absolute; left: 6%; right: 6%; bottom: -6px; height: 1px;
+  background: currentColor; opacity: .5; transform: scaleX(0); transform-origin: 50% 50%;
+  transition: transform 240ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+#cut-float .float.ruled::after { transform: scaleX(1); }
+`;
+
 type FlightBox = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
 
 /** Keep the card's own proportions and leave room for its small landing overshoot. */
@@ -271,10 +299,66 @@ export const createEffects = (board: BoardView, timeScale: () => number, motion:
     return { x: p.x - wrap.left, y: p.y - wrap.top };
   }
 
+  /**
+   * THE CUT'S NUMBER IS SHOWN ON THE BOARD (owner, 2026-12-01: "yes show it on the board"). The
+   * product cockpit hides the board's caption layer (`#captions`) by design, and the cut's −N lived
+   * there, so it was never seen in the live game. The cut's number now has its own layer over the
+   * board, which nothing hides; every other caption stays where it was. Decoration only: the display
+   * and the caption text still speak the cut.
+   */
+  const cutFloatHost = (): HTMLElement => {
+    const have = document.getElementById('cut-float');
+    if (have) return have;
+    const host = document.createElement('div');
+    host.id = 'cut-float';
+    host.className = 'captions';
+    host.setAttribute('aria-hidden', 'true');
+    $('board-wrap').appendChild(host);
+    if (!document.getElementById('cut-float-style')) {
+      const style = document.createElement('style');
+      style.id = 'cut-float-style';
+      style.textContent = CUT_NUMBER_CSS;
+      document.head.append(style);
+    }
+    return host;
+  };
+
+  /** The cut's number at rest above its hex; `major` (Big/Huge) is set a size larger with its rule. */
+  const cutNumber = (text: string, key: string, tone: string, major: boolean): HTMLElement => {
+    const d = document.createElement('div');
+    d.className = `float num ${tone}${major ? ' major' : ''}`;
+    d.textContent = text;
+    const p = boardWrapPoint(key);
+    d.style.left = `${p.x}px`;
+    d.style.top = `${p.y - S * 0.62}px`;
+    return d;
+  };
+  /** It leaves the way it came: a short hold, then up a few pixels and out. No bounce, no scale. */
+  const cutNumberLeave = (d: HTMLElement, f: number) => {
+    const ms = 900 * Math.max(f, 0.5);
+    removeAfter(anim(d, [
+      { translate: '0 0', opacity: 1 },
+      { translate: '0 0', opacity: 1, offset: 0.5 },
+      { translate: '0 -8px', opacity: 0 },
+    ], { duration: ms, easing: EASE.out, fill: 'forwards' }), d, ms);
+    return ms;
+  };
+
   function floatText(text: string, key: string, tone: string, f: number, force = false, stamp = false) {
     // Futa04 tells most of this through the LED and the outcome light; a cut's single −N is the
     // one floating payoff it keeps (and never with Reduce motion, which the caller guards).
     if (IS_FUTA04 && !force) return;
+    if (force) {
+      // The cut's own number, on the board's visible layer, in its designed form (CUT_NUMBER_CSS):
+      // it fades in a few pixels low, draws its rule on a Big/Huge cut (`stamp`), holds, and leaves.
+      const n = cutNumber(text, key, tone, stamp);
+      cutFloatHost().appendChild(n);
+      anim(n, [{ translate: '0 4px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: MOTION.quick * Math.max(f, 0.5), easing: EASE.out });
+      if (stamp && motion() > 0) requestAnimationFrame(() => n.classList.add('ruled'));
+      setTimeout(() => cutNumberLeave(n, f), 700 * Math.max(f, 0.5));
+      setTimeout(() => n.remove(), 2400);
+      return;
+    }
     const d = document.createElement('div');
     d.className = `float num ${tone}`;
     d.textContent = text;
@@ -282,18 +366,7 @@ export const createEffects = (board: BoardView, timeScale: () => number, motion:
     d.style.left = `${p.x}px`;
     d.style.top = `${p.y}px`;
     $('captions').appendChild(d);
-    // 0.87 flourish 4, THE STAMP (a Big/Huge cut's one −N): it arrives large and lands on its spot,
-    // a hair under size and back, instead of drifting up into place; the rise and fade are unchanged.
-    const frames: Keyframe[] = stamp && motion() > 0
-      ? [
-        { transform: 'translate(-50%, -90%) scale(1.7)', opacity: 0 },
-        { transform: 'translate(-50%, -90%) scale(.96)', opacity: 1, offset: 0.09 },
-        { transform: 'translate(-50%, -90%) scale(1.06)', opacity: 1, offset: 0.15 },
-        { transform: 'translate(-50%, -90%) scale(1.15)', opacity: 1, offset: 0.2 },
-        { transform: 'translate(-50%, -200%) scale(1)', opacity: 0 },
-      ]
-      : [{ transform: 'translate(-50%, -20%) scale(.7)', opacity: 0 }, { transform: 'translate(-50%, -90%) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -200%) scale(1)', opacity: 0 }];
-    removeAfter(anim(d, frames, { duration: 1600 * Math.max(f, 0.5), easing: 'ease-out', fill: 'forwards' }), d, 1600);
+    removeAfter(anim(d, [{ transform: 'translate(-50%, -20%) scale(.7)', opacity: 0 }, { transform: 'translate(-50%, -90%) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -200%) scale(1)', opacity: 0 }], { duration: 1600 * Math.max(f, 0.5), easing: 'ease-out', fill: 'forwards' }), d, 1600);
   }
 
   /**
@@ -303,32 +376,26 @@ export const createEffects = (board: BoardView, timeScale: () => number, motion:
    */
   function floatCount(ticks: readonly { at: number; n: number }[], key: string, tone: string, f: number, payoffAt: number, stamp: boolean, alive: () => boolean) {
     if (!ticks.length) return;
-    const d = document.createElement('div');
-    d.className = `float num ${tone}`;
-    const p = boardWrapPoint(key);
-    d.style.left = `${p.x}px`;
-    d.style.top = `${p.y}px`;
-    d.style.transform = 'translate(-50%, -90%)';
-    d.style.opacity = '0';
+    const d = cutNumber('', key, tone, stamp);
     let shown = false;
     for (const t of ticks) {
       setTimeout(() => {
         if (!alive() && !shown) return;
-        if (!shown) { shown = true; $('captions').appendChild(d); d.style.opacity = '1'; }
+        if (!shown) { shown = true; cutFloatHost().appendChild(d); }
         d.textContent = `−${t.n}`;
-        anim(d, [{ transform: 'translate(-50%, -90%) scale(1.16)' }, { transform: 'translate(-50%, -90%) scale(1)' }], { duration: JUICE.countTickMs * Math.max(f, 0.5), easing: EASE.out });
+        // one quiet step per tick: the new figure comes up from just below, never a pop
+        anim(d, [{ translate: '0 3px', opacity: 0.55 }, { translate: '0 0', opacity: 1 }], { duration: JUICE.countTickMs * Math.max(f, 0.5), easing: EASE.out });
       }, t.at);
     }
-    const leave = 1280 * Math.max(f, 0.5);
+    const end = Math.max(payoffAt, ticks[ticks.length - 1]!.at);
+    // the count is complete: a Big/Huge cut draws its rule, then the number holds and leaves
     setTimeout(() => {
       if (!shown) return;
-      const frames: Keyframe[] = stamp
-        ? [{ transform: 'translate(-50%, -90%) scale(1.5)', opacity: 1 }, { transform: 'translate(-50%, -90%) scale(.96)', opacity: 1, offset: 0.1 }, { transform: 'translate(-50%, -90%) scale(1.15)', opacity: 1, offset: 0.22 }, { transform: 'translate(-50%, -200%) scale(1)', opacity: 0 }]
-        : [{ transform: 'translate(-50%, -90%) scale(1.15)', opacity: 1 }, { transform: 'translate(-50%, -200%) scale(1)', opacity: 0 }];
-      removeAfter(anim(d, frames, { duration: leave, easing: 'ease-out', fill: 'forwards' }), d, leave);
-    }, Math.max(payoffAt, ticks[ticks.length - 1]!.at));
+      if (stamp) d.classList.add('ruled');
+      setTimeout(() => cutNumberLeave(d, f), 380 * Math.max(f, 0.5));
+    }, end);
     // whatever happens to the timers above, the number never outlives its moment
-    setTimeout(() => d.remove(), Math.max(payoffAt, ticks[ticks.length - 1]!.at) + leave + 400);
+    setTimeout(() => d.remove(), end + 2400);
   }
 
   function caption(text: string, key: string | null, tone: string) {

@@ -676,7 +676,7 @@ async function sproutFlow(width: number, height: number) {
     }
     check(allBotActions.some(action => action.t === 'Sprout' || action.t === 'Bloom'), `${label}: real Volcano grew its numbered network`);
     check(await page.locator('#board .tile.bot:not(.root)').count() > 0 && await page.locator('#board .tile .mark-line, #board .tile .mark-ink').count() === 0, `${label}: numbered Volcano tiles remain readable without owner icons`);
-    check(await page.locator('#captions .caption, #captions .float, #board .amb-ember').count() === 0,
+    check(await page.locator('#captions .caption, #captions .float, #cut-float .float, #board .amb-ember').count() === 0,
       `${label}: temporary move captions and rising fire are absent from this preview`);
     await page.waitForTimeout(200);
     await geometry(page,width,height,label+' after three turns');
