@@ -46,7 +46,6 @@ import { AnimQueue, captionFor } from './logic/anim.js';
 import type { Step } from './logic/anim.js';
 import { buildReplay } from './replay/timeline.js';
 import type { ReplayInput, ReplayModel } from './replay/timeline.js';
-import { mountReplay } from './replay/player.js';
 import type { ReplayHandle } from './replay/player.js';
 import type { ReplayPayload } from '../../server/src/protocol.js';
 import { displayEventForPlay } from './player/display-readout.js';
@@ -9462,11 +9461,30 @@ function setReplayAvailable(available: boolean): void {
   const label = document.getElementById('go-replay-label');
   if (label) label.textContent = REPLAY.watch;
   btn.setAttribute('aria-label', REPLAY.watch);
+  // The player's code is fetched now, while the finish card is read, so the tap opens it at once
+  // (and a device that goes offline afterwards already has it).
+  if (available) void loadReplayPlayer().catch(() => undefined);
 }
 
-function showReplay(model: ReplayModel): void {
+/**
+ * The replay player (its screen, styles, film look and video export) is not part of the page's
+ * startup code (2026-12-01): it is fetched once, the first time a finish card offers a replay. A
+ * failed fetch is forgotten, so the next tap asks again.
+ */
+let replayPlayerModule: Promise<typeof import('./replay/player.js')> | null = null;
+function loadReplayPlayer(): Promise<typeof import('./replay/player.js')> {
+  replayPlayerModule ??= import('./replay/player.js').catch((error: unknown) => {
+    replayPlayerModule = null;
+    throw error;
+  });
+  return replayPlayerModule;
+}
+
+async function showReplay(model: ReplayModel): Promise<void> {
   if (!replayPlayer) {
-    replayPlayer = mountReplay({
+    const { mountReplay } = await loadReplayPlayer();
+    // Two taps while the code was arriving: the first one mounted it.
+    replayPlayer ??= mountReplay({
       theme,
       look,
       reduceMotion: () => !motionOn(),
@@ -9488,7 +9506,7 @@ async function openReplayForFinish(): Promise<void> {
   try {
     const os = isOnlineDuel() ? getOnlineSession() : null;
     const model = os ? replayModelFromPayload(await os.driver.replay()) : offlineReplayModel();
-    if (model) showReplay(model);
+    if (model) await showReplay(model);
     else caption(REPLAY.unavailable, null, 'info');
   } catch {
     caption(REPLAY.unavailable, null, 'info');
@@ -9503,7 +9521,7 @@ async function openReplayForFinish(): Promise<void> {
  */
 function openPastReplay(payload: ReplayPayload): void {
   const model = replayModelFromPayload(payload);
-  if (model) showReplay(model);
+  if (model) void showReplay(model).catch(() => caption(REPLAY.unavailable, null, 'info'));
   else caption(REPLAY.unavailable, null, 'info');
 }
 
