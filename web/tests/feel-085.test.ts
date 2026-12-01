@@ -61,7 +61,8 @@ describe('6. "not allowed" is a short head-shake that settles, not one nudge', (
 describe('7. the draw pile thuds as the ritual\'s cards land on it', () => {
   it('the ritual tells the page when the deck is filed; the page thuds the pile', () => {
     expect(ritual).toContain('onFiled');
-    expect(main).toMatch(/onFiled: \(\) => thudPile\(/);
+    // (2026-12-01: the same hook also plays the pile's landing sound, so the thud sits in a block)
+    expect(main).toMatch(/onFiled: \(\) => \{ thudPile\(\$\('deck'\), 1, motionOn\(\)/);
   });
 });
 
