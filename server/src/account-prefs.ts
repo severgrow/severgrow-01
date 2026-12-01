@@ -16,7 +16,9 @@ import { ApiError } from './errors.js';
 export const ACCOUNT_PREFS_FEATURE = 'account-prefs';
 
 /** The settings that follow the account: exactly the owner's list. Everything else stays per device. */
-export const SYNCED_FIELDS = Object.freeze(['sound', 'vibration', 'reduceMotion', 'handSide', 'thumbLayout', 'guide', 'blitz'] as const);
+// `sfxVolume` joined on 2026-12-01 (sound rework: "one Sound switch + one volume slider, synced with
+// the account like the other settings"). An older server simply drops the field it does not know.
+export const SYNCED_FIELDS = Object.freeze(['sound', 'sfxVolume', 'vibration', 'reduceMotion', 'handSide', 'thumbLayout', 'guide', 'blitz'] as const);
 export type SyncedField = (typeof SYNCED_FIELDS)[number];
 
 export type PrefField = { v: unknown; at: number };

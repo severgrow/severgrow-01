@@ -25,6 +25,8 @@ export const mountMatchChat = (o: {
   channel: MatchChannel;
   snapshot: () => MatchDriverSnapshot;
   copy?: typeof MATCH_CHAT;
+  /** A message arrived while the chat was closed. */
+  onIncoming?: () => void;
 }) => {
   const copy = o.copy ?? MATCH_CHAT;
   const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
@@ -319,6 +321,7 @@ export const mountMatchChat = (o: {
     minute: '2-digit',
   });
   const ctl = createChatController({
+    ...(o.onIncoming ? { onIncoming: o.onIncoming } : {}),
     ...o,
     onChange: render,
     draftStore: chatDraftStore(browserStorage(), o.matchId, o.snapshot().seat),

@@ -86,13 +86,16 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await instrument(page);
   await seeded(true)(page);
-  await page.goto(BASE); // NOT ?seed=N: that starts a game at boot and hides the menu this suite drives
+  await page.goto(`${BASE}?sound=on`); // NOT ?seed=N: that starts a game at boot and hides the menu this suite drives
   await page.waitForSelector('#menu:not([hidden])', { timeout: 40_000 });
   await assertDistChannel(page);
 
   // Nothing at all before a gesture.
   assert.deepEqual(await counters(page), { buffers: 0, sources: 0, starts: 0 }, 'no AudioContext work before a gesture');
 
+  // The first-tap takes are fetched and decoded while the menu is idle (up to 2.5 s after boot): wait
+  // for that, as a player reading the menu does, so the very first press can be a recording.
+  await page.waitForTimeout(3200);
   // pointerdown -> tick, lift -> click. This first gesture also unlocks and primes the bank.
   const settings = await page.locator('#menu-settings').boundingBox();
   assert(settings, 'the Settings button is on screen');
@@ -169,7 +172,7 @@ try {
   await page.waitForFunction(() => !(window as any).__severgrow.busy(), undefined, { timeout: 30_000 });
   await page.waitForTimeout(400);
   cues = await log(page);
-  assert(cues.some((c) => c.cue === 'place' && c.layer === 'recorded'), 'the landing plays a recorded tile take');
+  assert(cues.some((c) => c.cue === 'place' && c.layer === 'recorded'), `the landing plays a recorded tile take (${cues.map((c) => c.cue).join(',')})`);
   assert(cues.some((c) => c.cue === 'draw'), 'the draw cue is unchanged');
   const afterPlay = await counters(page);
   assert.equal(afterPlay.buffers, beforePlay.buffers, `no createBuffer while playing (${afterPlay.buffers})`);
@@ -214,7 +217,7 @@ try {
   const off = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await instrument(off);
   await seeded(false)(off);
-  await off.goto(BASE); // again no ?seed=N: this page needs the menu
+  await off.goto(`${BASE}?sound=on`); // again no ?seed=N: this page needs the menu
   await off.waitForSelector('#menu:not([hidden])', { timeout: 40_000 });
   await openMenuEntry(off, 'menu-new');
   await off.waitForSelector('#levels:not([hidden])', { timeout: 20_000 });

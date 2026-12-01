@@ -43,6 +43,8 @@ const readFields = (kv: KeyValue): Partial<Record<SyncedField, unknown>> => {
   const out: Partial<Record<SyncedField, unknown>> = {};
   const s = json(kv, SETTINGS_KEY);
   for (const k of ['sound', 'vibration', 'reduceMotion'] as const) if (typeof s?.[k] === 'boolean') out[k] = s[k];
+  // the one sound volume (0-100) follows the account with the sound switch
+  if (typeof s?.sfxVolume === 'number' && Number.isFinite(s.sfxVolume)) out.sfxVolume = Math.min(100, Math.max(0, Math.round(s.sfxVolume)));
   const t = json(kv, THUMB_KEY);
   if (t?.side === 'left' || t?.side === 'right') out.handSide = t.side;
   if (typeof t?.thumb === 'boolean') out.thumbLayout = t.thumb;
@@ -68,6 +70,7 @@ const writeField = (kv: KeyValue, k: SyncedField, v: unknown): boolean => {
     if (changed && k === 'sound') patch(SETTINGS_KEY, 'soundOn', v);
     return changed;
   }
+  if (k === 'sfxVolume') return typeof v === 'number' && Number.isFinite(v) ? patch(SETTINGS_KEY, 'sfxVolume', Math.min(100, Math.max(0, Math.round(v)))) : false;
   if (k === 'handSide') return v === 'left' || v === 'right' ? patch(THUMB_KEY, 'side', v) : false;
   if (k === 'thumbLayout') return typeof v === 'boolean' ? patch(THUMB_KEY, 'thumb', v) : false;
   if (k === 'guide') {
