@@ -270,7 +270,7 @@ export const createEffects = (board: BoardView, timeScale: () => number, motion:
     return { x: p.x - wrap.left, y: p.y - wrap.top };
   }
 
-  function floatText(text: string, key: string, tone: string, f: number, force = false) {
+  function floatText(text: string, key: string, tone: string, f: number, force = false, stamp = false) {
     // Futa04 tells most of this through the LED and the outcome light; a cut's single −N is the
     // one floating payoff it keeps (and never with Reduce motion, which the caller guards).
     if (IS_FUTA04 && !force) return;
@@ -281,7 +281,18 @@ export const createEffects = (board: BoardView, timeScale: () => number, motion:
     d.style.left = `${p.x}px`;
     d.style.top = `${p.y}px`;
     $('captions').appendChild(d);
-    removeAfter(anim(d, [{ transform: 'translate(-50%, -20%) scale(.7)', opacity: 0 }, { transform: 'translate(-50%, -90%) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -200%) scale(1)', opacity: 0 }], { duration: 1600 * Math.max(f, 0.5), easing: 'ease-out', fill: 'forwards' }), d, 1600);
+    // 0.87 flourish 4, THE STAMP (a Big/Huge cut's one −N): it arrives large and lands on its spot,
+    // a hair under size and back, instead of drifting up into place; the rise and fade are unchanged.
+    const frames: Keyframe[] = stamp && motion() > 0
+      ? [
+        { transform: 'translate(-50%, -90%) scale(1.7)', opacity: 0 },
+        { transform: 'translate(-50%, -90%) scale(.96)', opacity: 1, offset: 0.09 },
+        { transform: 'translate(-50%, -90%) scale(1.06)', opacity: 1, offset: 0.15 },
+        { transform: 'translate(-50%, -90%) scale(1.15)', opacity: 1, offset: 0.2 },
+        { transform: 'translate(-50%, -200%) scale(1)', opacity: 0 },
+      ]
+      : [{ transform: 'translate(-50%, -20%) scale(.7)', opacity: 0 }, { transform: 'translate(-50%, -90%) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -200%) scale(1)', opacity: 0 }];
+    removeAfter(anim(d, frames, { duration: 1600 * Math.max(f, 0.5), easing: 'ease-out', fill: 'forwards' }), d, 1600);
   }
 
   function caption(text: string, key: string | null, tone: string) {

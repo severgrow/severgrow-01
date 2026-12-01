@@ -261,6 +261,7 @@ const look = () => materialLook(settings.palette, settings.materialDetail, setti
 import { opportunities, weakSpots } from './logic/weakspots.js';
 import { BoardView, NO_OVERLAY, S, centerOf } from './ui/board.js';
 import { glintSeedStone, setSeedStoneStrength } from './ui/seedstone.js';
+import { mountFlourish } from './ui/flourish-fx.js';
 import { duelSeedsMessage, paintSeedReward, seedReward } from './ui/seed-reveal.js';
 // BOTH boot modules start downloading together. They used to be two top-level awaits in a row, so
 // the second request did not even begin until the first had arrived: two round trips on the critical
@@ -662,6 +663,8 @@ const announceTurn = (player: Player, label?: string) => {
   if (tone && settings.sound) sound.turnFor(player === HUMAN);
 };
 const { flash, cutFlash, flinch, sparks, drift, dust, impactDim, ring, stream, scar, boardWrapPoint, floatText, caption, banner, flyCard, throwBoomerang, flyBack, oppDraw, oppThrow, particles } = createEffects(board, () => timeScale(), () => motion());
+// 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
+const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });
 
 /** Pause and dim the ambient skin loops (lava, fireflies, sway) so a cut or blast reads. */
 function quietAmbient(on: boolean) {
@@ -4889,7 +4892,8 @@ async function playStep(step: Step, my: number) {
           const st = settleFor(t.strength ?? 1, session?.state.config.maxRank ?? 9);
           const frames: Keyframe[] = [
             { transform: 'scale(0.86)', opacity: 0 },
-            { transform: 'scale(1.02)', opacity: 1, offset: 0.72 },
+            // a Bloom's tiles land a touch bigger one after another (flourish 5, the crescendo)
+            { transform: `scale(${bloom ? flourish.bloomPeak(i, step.tiles.length) : 1.02})`, opacity: 1, offset: 0.72 },
             { transform: 'translateY(1px) scale(1)', offset: 0.9 },
             { transform: 'translateY(0) scale(1)' },
           ];
@@ -4901,14 +4905,19 @@ async function playStep(step: Step, my: number) {
           if (t.replaced && m > 0) {
             sparks(t.key, by === HUMAN ? 'bot' : 'you', 0, f, Math.max(4, Math.round(b.particles / Math.max(step.tiles.length, 1))));
             sound.sparks();
+            flourish.shove(t.key, by, f);
           } else if (m > 0 && !b.fadeOnly) {
             ring(t.key, f, st.heavy);
           }
+          if (st.heavy) flourish.topRank(t.key, MOTION.move * f * 0.6);
           const str = t.strength ?? 1;
           const maxRank = session?.state.config.maxRank ?? 9;
           if (st.heavy) sound.placeTop(str, maxRank, 0, by === HUMAN);
           else sound.place(str, maxRank, 0, by === HUMAN);
-          if (session?.state.terrain[t.key] === 'rich') sound.chime(0.08);
+          if (session?.state.terrain[t.key] === 'rich') {
+            sound.chime(0.08);
+            if (!b.fadeOnly) flourish.gold(t.key, f);
+          }
           const hp = hapticFor(st.heavy ? 'placeTop' : 'place', settings);
           if (hp && by === HUMAN) vibrate(true, hp as number | number[]);
           // Motion pass (2026-10-15): the next tile starts while this one is ~60% landed, so a
@@ -4916,6 +4925,7 @@ async function playStep(step: Step, my: number) {
           await wait(i + 1 < step.tiles.length ? (bloom ? PINNED.bloomGap : GROW_OVERLAP) * MOTION.move * f : MOTION.move * f, my);
         }
         if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false);
+        if (bloom && !b.fadeOnly) flourish.bow(step.tiles.map((t) => t.key), f);
         if (b.float && by === HUMAN) floatText(`+${step.tiles.length}`, step.tiles[Math.floor(step.tiles.length / 2)]!.key, 'good', f);
         const cap = captionFor(step, HUMAN);
         if (cap && !(mo.banner && mo.first)) caption(cap, step.tiles[Math.floor(step.tiles.length / 2)]!.key, by === HUMAN ? 'good' : 'info');
@@ -4959,6 +4969,7 @@ async function playStep(step: Step, my: number) {
           if (m > 0) {
             sparks(t.key, by === HUMAN ? 'bot' : 'you', delay, f, Math.max(4, Math.round(b.particles / Math.max(step.tiles.length, 1))));
             setTimeout(() => sound.sparks(), delay);
+            if (!b.fadeOnly) flourish.shove(t.key, by, f, delay);
           }
           if (m > 0 && !b.fadeOnly && !bloom) ring(t.key, f, st.heavy);
         } else if (IS_FUTA04 && !bloom) {
@@ -4972,7 +4983,11 @@ async function playStep(step: Step, my: number) {
           if (st.heavy) sound.placeTop(str, maxRank, delay / 1000, by === HUMAN);
           else sound.place(str, maxRank, delay / 1000, by === HUMAN);
         }
-        if (session?.state.terrain[t.key] === 'rich') sound.chime(delay / 1000 + 0.08);
+        if (session?.state.terrain[t.key] === 'rich') {
+          sound.chime(delay / 1000 + 0.08);
+          if (IS_FUTA04 && !b.fadeOnly) flourish.gold(t.key, f, delay);
+        }
+        if (IS_FUTA04 && st.heavy && !b.fadeOnly) flourish.topRank(t.key, delay + MOTION.move * f * 0.6);
       });
       if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false);
       if (bloom) sound.bloom(step.tiles.length, by === HUMAN, stagger / Math.max(f, 0.01));
@@ -5024,6 +5039,8 @@ async function playStep(step: Step, my: number) {
       if (mine) vibrate(settings.vibration, IS_FUTA04 ? ip.buzzMs : 22);
       if (IS_FUTA04) heavyImpact('blast', step.target, step.destroyed.length, f);
       else if (m > 0 && step.destroyed.length >= 1) anim($('board-wrap'), shakeFrames(3), { duration: MOTION.move * Math.max(f, 0.5), easing: EASE.out });
+      // Flourish 10, pressure: the tiles left standing around the Blast are pushed away from it.
+      if (IS_FUTA04) flourish.pressure(step.target, step.destroyed, true, f, fallStart * f);
       // destroyed tiles punch inward at their own centre, staggered by ring (after the impact's freeze)
       for (const key of step.destroyed) {
         const ringN = hexDistance(parseKey(key), center);
@@ -5146,6 +5163,7 @@ async function playStep(step: Step, my: number) {
       await wait(300 * f, my);
       if (IS_FUTA04) {
         heavyImpact('bomb', step.target, 1, f);
+        if (!b.fadeOnly) flourish.pressure(step.target, [step.target], false, f);
         await wait(impactPlan('bomb', 1, impactOptions()).hitStopMs * f, my);
       }
       anim(tileEl, m === 0 || b.fadeOnly ? [{ opacity: 0.85 }, { opacity: 0 }] : [{ opacity: 1, transform: `scale(${1 + 0.1 * m})` }, { opacity: 0, transform: `scale(${1 + 0.35 * m})` }], { duration: 260 * f, fill: 'forwards', easing: 'ease-in', transformOrigin: 'center' } as KeyframeAnimationOptions);
@@ -5443,6 +5461,8 @@ async function playCut(c: CutInput, first: boolean, _chain: number, f: number, m
             : plan.tier === 'huge' ? 'cutHuge' : plan.tier === 'big' ? 'cutBig' : plan.tier === 'severe' ? 'cutMedium' : 'cutSmall';
           sound[cue]();
           if (plan.shakePx > 0) anim(wrap, shakeFrames(plan.shakePx), { duration: MOTION.move * Math.max(f, 0.5), easing: EASE.out });
+          // Flourish 2, the blade: the tile that made a Severe-or-bigger cut answers it. A Small cut stays still.
+          if (!plan.calm && plan.tier !== 'small' && settings.effects !== 'low') flourish.blade(c.origin, f);
           // Severe: the tiles that survive beside the tear flinch toward it and dim a touch.
           if (plan.tier === 'severe' && plan.shakePx > 0) {
             const cutKeys = new Set(c.keys);
@@ -5469,7 +5489,11 @@ async function playCut(c: CutInput, first: boolean, _chain: number, f: number, m
         if (!quiet)
           at(s.at, () => {
             // one floating −N for the whole cut, never a number per tile (never with Reduce motion)
-            if (plan.stages[0]?.name !== 'fade') floatText(plan.float, c.origin, c.mine ? 'bad' : 'good', f, true);
+            const major = !plan.calm && (plan.tier === 'big' || plan.tier === 'huge') && settings.effects !== 'low';
+            // Flourish 4, the stamp: a Big/Huge cut's number lands instead of drifting in.
+            if (plan.stages[0]?.name !== 'fade') floatText(plan.float, c.origin, c.mine ? 'bad' : 'good', f, true, major);
+            // Flourish 3, the surge: the cutter's own network answers a Big/Huge cut with one wave.
+            if (major && plan.stages[0]?.name !== 'fade') flourish.surge(c.origin, HUMAN, f);
             if (plan.banner) banner(plan.banner, c.mine ? 'calm' : 'big');
           });
         break;
@@ -5499,6 +5523,9 @@ async function playCut(c: CutInput, first: boolean, _chain: number, f: number, m
     anim(tileEl, frames, { duration: t.dur, delay: t.at, fill: 'forwards', easing: EASE.out, transformOrigin: 'center' } as KeyframeAnimationOptions);
     if (plan.motes) drift(t.key, t.at + t.dur * 0.5, f, plan.motes);
   }
+  // Flourish 1, the fuse: on a Severe-or-bigger cut I make, the tear runs down the branch a link
+  // ahead of each falling tile. My own losses and Small cuts keep their quiet form.
+  if (!fading && !plan.calm && plan.tier !== 'small' && settings.effects !== 'low') flourish.fuse(c.origin, plan.tiles, f);
   // the chain reaction: as each ring of their tiles starts to fall, one pop a step higher (and a
   // light tick once the cut's own buzz is over); logic/cut.ts decides when, and when not
   if (!quiet) for (const pop of plan.pops) at(pop.at, () => {
