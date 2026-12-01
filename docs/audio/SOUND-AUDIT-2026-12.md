@@ -1,0 +1,376 @@
+# Sound audit — Phase 1 (2026-12-01)
+
+Phase 1 of the full sound design brief: an audit, no code changes. Nothing here is built yet.
+Owner's answers for this job (2026-12-01): key A minor pentatonic; the opponent's sounds are the same
+sound, duller and 3 dB softer; sound stays OFF by default while he tests; haptics Android only, light,
+only with sound on; **no synth stabs, his or generated**; no velcro or other long, annoying takes.
+
+**How this was measured.** The 174 takes were decoded and measured by a script (length, loudness,
+peak, strongest pitch, brightness, number of separate bursts). **Nobody listened to them in this
+pass**: the notes below are read from those numbers, and "KEEP" means "short, single, clean by the
+numbers", to be confirmed by ear in the sound lab (Phase 3). Counts per match come from 60 bot-vs-bot
+games (the simple bot, which finishes in about 19 turns; the doc's own figure for stronger bots is
+44-58 turns, so real matches run about 2.5 times these counts).
+
+## a + c) Every moment, and what it should do
+
+Layers: **Touch** (fingers; under 80 ms; quietest; one sound per kind of control), **Growth** (the
+board; 80-250 ms; in key), **Moment** (rare; up to 1.5 s; loudest). "Today" is what the switched-off
+engine has wired. REUSE = a take as it is; RESHAPE = a take trimmed/retuned; GENERATE = made by the
+foundry as a struck wood, glass or metal tone (not a synth stab); SILENT = decided silence.
+
+### In a match
+
+| Moment | Where | Lands with | Layer | Per match | Today | Decision |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pick a card | `main.ts` `onCardTap` (`sound.cardSelect`) | the card lifts | Touch | 40-100 | `ui_key_01` | REUSE `ui_key_01`, on finger-down |
+| Pick a hex | `main.ts` board tap (`sound.hexSelect`) | hex highlight | Touch | 20-50 | `rock_click_03` | REUSE `rock_click_03` |
+| Any in-game key (sort, hint, undo, skip, menu) | `main.ts` `bind` (`sound.press`/`click`) | key press | Touch | 5-20 | `ui_press_04` | REUSE `ui_press_04`, the one key sound everywhere |
+| Undo | `main.ts` (`sound.undo`) | move taken back | Touch | 0-3 | `ui_flick_02` | REUSE `ui_flick_02` |
+| Not allowed | `main.ts` (`sound.illegal`, 3 places) | the deny shake | Touch | 0-5 | `metal_dull_03` | RESHAPE `metal_dull_03` softer and shorter; the only "no" sound |
+| Draw from the deck | `playStep` `draw` | card flies to hand | Growth | 19-50 | `card_flick_01` | RESHAPE `card_flick_01` (trim, soften top) |
+| Draw from the Throw pile | `playStep` `draw` | flatter flight | Growth | 1-4 | `card_fan_cards_01` | same sound as the deck draw, a third lower: one family |
+| Opponent draws | `playStep` `draw` (`sound.rustle`) | card back to their seat | - | 19-50 | synth rustle | SILENT: it happens every turn and tells the player nothing |
+| Throw (ends the turn) | `playStep` `discard` (`sound.throw`) | card lands on the pile, pile thud | Growth | 19-50 | `wood_drop_04` | RESHAPE `wood_drop_04` (trim to the hit) |
+| Opponent throws | `playStep` `discard` | their card lands | Growth | 19-50 | same | same sound, duller, -3 dB |
+| A tile lands (Grow) | `playStep` `grow` (`sound.place`) | tile pop + ring | Growth | 15-40 | `tile_land_01` | GENERATE a wood-bar tap in key, pitched by card value 1-9 (nine rising notes), with the first 15 ms of `tile_land_01` as its attack |
+| A top-rank tile lands | `playStep` `grow` (`sound.placeTop`) | heavy ring, stone glint | Growth | 1-4 | same | the ninth note, with a short glass overtone |
+| Opponent's tile lands | same | same | Growth | 15-40 | `tile_land_opp_low_03` | same notes, duller, -3 dB |
+| Overgrow (take their tile) | `playStep` `grow` (`sound.sparks`) | sparks, the shove | Growth | 14-35 | synth sparks | the tile's own note plus a short dry knock (first 20 ms of `wood_drop_heavy_03`); no velcro |
+| Gold hex taken | `playStep` `grow` (`sound.chime`) | gold glint | Growth | 2-5 | synth chime | a small glass tap an octave above the tile's note |
+| Strengthen | `playStep` `strengthen` | number ticks up, pulse home | Growth | 2-6 | `wood_stack_02` | REUSE `wood_stack_02`, pitched to the new value |
+| Bloom, each tile | `playStep` `grow` (`sound.bloomTile`) | crescendo pops | Growth | 27-70 tiles in 9-22 Blooms | `wood_stack_10` stepping up | GENERATE the Grow note stepping up the scale per tile |
+| Bloom complete | `playStep` `grow` (`sound.bloom`) | the bow, stones glint | Moment | 9-22 | `wood_block_drop_01` | GENERATE a two-note glass ring resolving the run (0.4 s). One of the three "must feel great" moments |
+| Cut, small (1-2 tiles) | `playCut` `snap` | link flash | Growth | 3-9 | `wood_drop_heavy_03` | a single dry wood snap (first 25 ms of `wood_drop_heavy_03`) |
+| Cut, Severe / Big / Huge | `playCut` `snap` | hit-stop, shake, the count | Moment | 1-3 | same take for all | the snap plus a falling metal-tine tone; lower and longer by tier (0.3 / 0.5 / 0.8 s) |
+| Cut: each ring falling | `playCut` pops (`sound.cascadePop`) | the running count ticks | Growth | 2-6 per big cut | synth pop | a soft glass tap stepping DOWN the scale per tick (it is a loss for them) |
+| I am cut | `playCut` (`sound.cutMe`) | calmer variant | Moment | 1-4 | `metal_dull_03` | one low, dull wood knock; no drama |
+| Bomb | `playStep` `fruit` | card strike, dust, pressure | Moment | 1-3 | `wood_drop_heavy_04` | GENERATE a dense low wood thump with a short metal ring (0.5 s) |
+| Blast | `playStep` `megaBomb` | heavy impact, edge light | Moment | 1-3 | `wood_drop_heavy_03` pitched down | GENERATE the Bomb an octave lower with a plate ring (1.0 s). Must feel great |
+| Strangle closing | `playStep` `strangle` (`sound.snap`, `sigh`, `grind`) | six tiles close | Moment | 0-1 | synth | six rising taps, then the win or loss motif |
+| Your turn | `main.ts` (`sound.turnFor`) | YOUR TURN on the display | Moment | 19-50 | `glass_ring_01` warm | RESHAPE `glass_ring_01`: retuned to the key, 0.35 s, very soft. Heard most of all Moments, so the quietest of them |
+| Opponent's turn starts | same | display | - | 19-50 | silent | SILENT (kept) |
+| Final turns | `main.ts` (`sound.finalTurns`) | endgame shade | Moment | 1 | `glass_tap_soft_01` | two soft glass taps, a fifth apart |
+| Blitz clock, last seconds | `online/live/mount.ts` (`sound.timerTick`) | countdown | Growth | 0-10 per turn | `glass_tap_soft_02` | REUSE `glass_tap_soft_02`, last 5 s only, the final second a note higher |
+| Win / draw / loss | `main.ts` (`sound.win`/`lose`) | result plate | Moment | 1 | coins / `metal_dull_01` | GENERATE the motif "fu-ta-sa-ku" on glass bars: resolved (win), hanging (draw), softly falling (loss). No coins. Must feel great |
+| Result scores counting | result plate | the race | - | 1 | silent | SILENT (the motif owns that second) |
+| Seeds awarded | `ui/seed-reveal.ts` (`sound.seedTick`) | count, seed flies to wallet | Growth | 0-1 | `glass_tap_03` stepping up | REUSE `glass_tap_03` stepping up the scale, at most 8 ticks; the last one rings |
+| Match start (deal) | `main.ts` (`sound.shuffle`) | starter ritual | Growth | 1 | synth shuffle | three quick card taps (`card_fan_01` as transient); the 1.2 s shuffle take is dropped |
+
+### Outside a match
+
+| Moment | Where | Layer | Per session | Decision |
+| --- | --- | --- | --- | --- |
+| Any menu key, PLAY, Back, tabs, sheets' buttons | `main.ts` `bind`, `player/menu-key.ts` | Touch | 20-100 | REUSE `ui_press_04` for every key. PLAY and other primary keys: the same take, 2 dB up, nothing else |
+| A switch | Settings (`sound.toggle`) | Touch | 0-10 | REUSE `ui_flick_01` on, `ui_flick_02` off |
+| A sheet or panel closes | sheets, panes | Touch | 5-30 | REUSE `ui_tape_close_04` trimmed under 0.15 s (the owner's favourite) |
+| Sheet opens, screen changes | navigation | - | many | SILENT: the key that opened it already sounded |
+| Lesson tip appears on the display | `lessons/lessons.ts` | - | 10-40 | SILENT |
+| Lesson step done right | `lessons/answer.ts` | Growth | 5-20 | the Grow note for that step, nothing extra |
+| Level cleared / chapter cleared | result plate | Moment | 0-3 | the win motif; a chapter adds one higher closing note |
+| Campaign rest sheet | `logic/campaign-deals.ts` | - | 0-2 | SILENT |
+| Practice streak grows / breaks | `menu/practice-streak-keys.ts` | Growth | 0-3 | one glass tap a step higher than last time; a break is silent |
+| Achievement earned | `player/achievement-toast.ts` `mountAchievementToast` | Moment | 0-2 | two-note glass ring (the Bloom ring, softer) |
+| Achievement collected (Seeds) | Territory achievements list | Growth | 0-5 | the Seeds tick |
+| Opponent found (queue / Blitz) | `online/live/mount.ts` (`sound.matchFound`) | Moment | 0-5 | the motif's first two notes, rising |
+| Async: it is your turn / a challenge arrived (app open) | `online/live/mount.ts` (`sound.notify`), lobby | Growth | 0-10 | REUSE `glass_tap_03`, once, never repeated |
+| Web push notification (app closed) | not built | - | - | the phone's own sound; nothing to design |
+| Invite link copied, share saved | `logic/share.ts` | Touch | 0-3 | REUSE `wood_click_01` trimmed ("done") |
+| Chat: send | `online/chat/view.ts` `mountMatchChat` | Touch | 0-20 | the key sound |
+| Chat: message arrives | same | Growth | 0-20 | one very soft `glass_tap_soft_02`, at most one per 3 s; silent while the chat is open |
+| Planet: spin, zoom, fly-to | `online/world-view.ts`, `sphere/planet.ts` | - | constant | SILENT: continuous gestures were the "rubbing" sounds |
+| Planet: pick a tile | `online/world-view.ts` | Touch | 5-50 | the hex pick sound |
+| Planet: grow (buy) a tile | `online/world-view.ts` | Growth | 0-10 | the Grow note plus one Seeds tick down |
+| Planet: sell a tile | same | Growth | 0-3 | the same two, in reverse order |
+| Planet: challenge sent / won / lost | Territory challenges | Moment | 0-3 | sent: key sound. Result: the win or loss motif, softer |
+| Planet: colour or skin picked | colour pane | Touch | 0-10 | the key sound |
+| Sign-in succeeded, account saved | `accounts/mount.ts` | Touch | 0-1 | "done" (`wood_click_01` trimmed) |
+| Sign-in failed, connection lost, move not sent | accounts, `online/driver.ts` | Touch | 0-3 | the soft "no" sound once; never an alarm |
+| Reconnected | driver | - | 0-3 | SILENT |
+| Clip studio | `clip/sound-map.ts` | - | - | follows the same table; end card plays the motif |
+
+Roughly 60 moments: 9 distinct Touch sounds, about 12 Growth sounds (most of them one tuned note at
+different pitches), 9 Moments, and 13 decided silences.
+
+## b) The 174 takes
+
+By set (the decision is per set; every take is listed below):
+
+| Set | Takes | Audible length (s) | Verdict | Why |
+| --- | --- | --- | --- | --- |
+| `card_fan` | 2 | 0.03-0.04 | RESHAPE | usable as a transient only |
+| `card_fan_cards` | 2 | 0.03-0.13 | RESHAPE | usable as a transient only |
+| `card_flick` | 5 | 0.11-0.22 | RESHAPE | trim, soften the top |
+| `card_shuffle` | 1 | 1.23-1.23 | DROP | 1.2 s shuffle, 20 bursts |
+| `chalk` | 3 | 0.44-0.85 | DROP | chalk drag, up to 0.85 s |
+| `close_slide` | 3 | 0.66-1.50 | DROP | slides of 0.7-1.5 s with many bursts |
+| `coins` | 4 | 0.34-0.45 | DROP | coin sounds are ruled out by the brief |
+| `glass_ring` | 3 | 0.21-0.68 | RESHAPE | retune to the key, shorten the tail under 0.5 s |
+| `glass_tap` | 8 | 0.03-0.17 | KEEP | short and clean |
+| `glass_tap_soft` | 10 | 0.04-0.20 | KEEP | short and clean |
+| `gritty` | 2 | 0.63-3.01 | DROP | long gritty scrape (up to 3 s) |
+| `metal_big` | 4 | 0.05-0.10 | DROP | big metal hits with long ring |
+| `metal_dull` | 3 | 0.05-0.09 | RESHAPE | soften; the only "no" sound |
+| `metal_error` | 3 | 0.07-0.63 | DROP | long metal error tone |
+| `rock_click` | 8 | 0.04-0.20 | KEEP | short and clean |
+| `rock_rub` | 5 | 0.21-1.77 | DROP | rubbing, up to 1.8 s |
+| `shaky` | 2 | 0.63-0.95 | DROP | rattle, about 1 s |
+| `tile_land` | 3 | 0.30-0.51 | RESHAPE | loudest set and many bursts: keep the first hit only |
+| `tile_land_opp` | 12 | 0.02-0.04 | KEEP | short and clean |
+| `tile_land_opp_low` | 14 | 0.02-0.08 | KEEP | short and clean |
+| `ui_clack` | 4 | 0.18-0.37 | RESHAPE | trim to the first click (takes run 0.18-0.37 s) |
+| `ui_dull_click` | 2 | 0.07-0.08 | KEEP | short and clean |
+| `ui_flick` | 3 | 0.04-0.06 | KEEP | short and clean |
+| `ui_flick_back` | 2 | 0.05-0.05 | KEEP | short and clean |
+| `ui_key` | 20 | 0.04-0.17 | KEEP | short and clean |
+| `ui_press` | 4 | 0.04-0.08 | KEEP | short and clean |
+| `ui_release` | 3 | 0.05-0.05 | KEEP | short and clean |
+| `ui_tape_close` | 4 | 0.19-0.49 | RESHAPE | trim to under 0.2 s |
+| `velcro` | 2 | 1.31-1.62 | DROP | velcro: the owner named it; 1.3-1.6 s of tearing |
+| `water_drop` | 1 | 0.27-0.27 | RESHAPE | retune to the key |
+| `wood_block_drop` | 1 | 0.03-0.03 | KEEP | short and clean |
+| `wood_click` | 4 | 0.11-0.26 | KEEP | short and clean |
+| `wood_drop` | 5 | 0.04-0.85 | RESHAPE | trim: some takes run 0.85 s |
+| `wood_drop_heavy` | 5 | 0.09-0.29 | RESHAPE | keep the first 20 ms, add a tuned body |
+| `wood_stack` | 11 | 0.05-0.16 | KEEP | short and clean |
+| `zip` | 6 | 0.07-1.30 | DROP | zips: up to 1.3 s, many bursts, "too real" |
+
+Totals: 102 KEEP, 37 RESHAPE, 35 DROP. Only a handful of the KEEP takes are needed: each kind of
+control uses ONE take (the owner's rule: no variety), so about 12 takes are used as they are and about
+8 more as raw material.
+
+<details><summary>Every take (measured, not listened to)</summary>
+
+| File | Length (s) | Loudness (dB RMS) | Peak (dB) | Pitch (Hz) | Brightness (Hz) | Note | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `card_fan_01.mp3` | 0.28 | -32 | -3 | - | 4869 | 28 ms, one hit, bright | RESHAPE |
+| `card_fan_02.mp3` | 0.41 | -34 | -3 | - | 3920 | 35 ms, one hit, mid | RESHAPE |
+| `card_fan_cards_01.mp3` | 0.24 | -32 | -3 | - | 4542 | 29 ms, one hit, bright | RESHAPE |
+| `card_fan_cards_02.mp3` | 0.49 | -36 | -4 | - | 3441 | 134 ms, one hit, mid | RESHAPE |
+| `card_flick_01.mp3` | 0.18 | -32 | -15 | - | 1315 | 138 ms, one hit, dark | RESHAPE |
+| `card_flick_02.mp3` | 0.45 | -36 | -16 | - | 2878 | 223 ms, 2 bursts, mid | RESHAPE |
+| `card_flick_03.mp3` | 0.45 | -36 | -15 | - | 3195 | 154 ms, one hit, mid | RESHAPE |
+| `card_flick_04.mp3` | 0.39 | -34 | -14 | - | 3053 | 157 ms, 3 bursts, mid | RESHAPE |
+| `card_flick_05.mp3` | 0.40 | -35 | -16 | - | 3142 | 107 ms, one hit, mid | RESHAPE |
+| `card_shuffle_01.mp3` | 1.99 | -31 | -14 | - | 1017 | 1230 ms, 20 bursts, dark | DROP |
+| `chalk_01.mp3` | 1.12 | -30 | -3 | - | 2752 | 854 ms, 2 bursts, mid | DROP |
+| `chalk_02.mp3` | 0.60 | -28 | -10 | - | 5085 | 439 ms, one hit, bright | DROP |
+| `chalk_03.mp3` | 0.75 | -30 | -11 | - | 3258 | 542 ms, 2 bursts, mid | DROP |
+| `close_slide_01.mp3` | 1.00 | -28 | -14 | - | 3219 | 655 ms, 7 bursts, mid | DROP |
+| `close_slide_02.mp3` | 0.93 | -28 | -11 | - | 3489 | 780 ms, 10 bursts, mid | DROP |
+| `close_slide_03.mp3` | 1.58 | -30 | -14 | - | 2792 | 1496 ms, 11 bursts, mid | DROP |
+| `coins_01.mp3` | 0.60 | -29 | -2 | - | 10718 | 413 ms, 5 bursts, bright | DROP |
+| `coins_02.mp3` | 0.64 | -29 | -0 | - | 10147 | 402 ms, 4 bursts, bright | DROP |
+| `coins_03.mp3` | 0.58 | -29 | -3 | - | 10497 | 454 ms, 6 bursts, bright | DROP |
+| `coins_04.mp3` | 0.43 | -25 | -1 | - | 11236 | 341 ms, 3 bursts, bright | DROP |
+| `glass_ring_01.mp3` | 1.60 | -32 | -2 | 2048 | 9145 | 253 ms, one hit, bright, clear pitch near 2048 Hz | RESHAPE |
+| `glass_ring_02.mp3` | 1.76 | -32 | -3 | 2048 | 9176 | 675 ms, one hit, bright, clear pitch near 2048 Hz | RESHAPE |
+| `glass_ring_03.mp3` | 3.01 | -35 | -3 | 2048 | 10459 | 215 ms, one hit, bright, clear pitch near 2048 Hz | RESHAPE |
+| `glass_tap_01.mp3` | 0.14 | -30 | -8 | 1819 | 8216 | 34 ms, one hit, bright, clear pitch near 1819 Hz | KEEP |
+| `glass_tap_02.mp3` | 0.15 | -31 | -8 | 3418 | 7423 | 71 ms, one hit, bright, clear pitch near 3418 Hz | KEEP |
+| `glass_tap_03.mp3` | 0.13 | -31 | -6 | - | 8497 | 48 ms, one hit, bright | KEEP |
+| `glass_tap_04.mp3` | 0.34 | -35 | -11 | 2013 | 7250 | 165 ms, one hit, bright, clear pitch near 2013 Hz | KEEP |
+| `glass_tap_05.mp3` | 0.45 | -36 | -15 | 2013 | 6644 | 174 ms, one hit, bright, clear pitch near 2013 Hz | KEEP |
+| `glass_tap_06.mp3` | 0.29 | -34 | -12 | 2010 | 6944 | 102 ms, 2 bursts, bright, clear pitch near 2010 Hz | KEEP |
+| `glass_tap_07.mp3` | 0.45 | -36 | -11 | 2016 | 6667 | 147 ms, one hit, bright, clear pitch near 2016 Hz | KEEP |
+| `glass_tap_08.mp3` | 0.38 | -35 | -10 | 2010 | 7242 | 124 ms, one hit, bright, clear pitch near 2010 Hz | KEEP |
+| `glass_tap_soft_01.mp3` | 0.12 | -30 | -7 | - | 7182 | 38 ms, one hit, bright | KEEP |
+| `glass_tap_soft_02.mp3` | 0.12 | -30 | -7 | 3838 | 6763 | 44 ms, one hit, bright, clear pitch near 3838 Hz | KEEP |
+| `glass_tap_soft_03.mp3` | 0.12 | -32 | -7 | - | 4367 | 38 ms, one hit, mid | KEEP |
+| `glass_tap_soft_04.mp3` | 0.14 | -31 | -15 | - | 4445 | 69 ms, one hit, mid | KEEP |
+| `glass_tap_soft_05.mp3` | 0.15 | -31 | -12 | - | 5056 | 60 ms, one hit, bright | KEEP |
+| `glass_tap_soft_06.mp3` | 0.12 | -30 | -10 | - | 3904 | 37 ms, one hit, mid | KEEP |
+| `glass_tap_soft_07.mp3` | 0.14 | -31 | -7 | - | 4912 | 37 ms, one hit, bright | KEEP |
+| `glass_tap_soft_08.mp3` | 0.12 | -30 | -7 | - | 5173 | 36 ms, one hit, bright | KEEP |
+| `glass_tap_soft_09.mp3` | 0.28 | -36 | -6 | - | 5351 | 197 ms, one hit, bright | KEEP |
+| `glass_tap_soft_10.mp3` | 0.12 | -30 | -8 | - | 4508 | 50 ms, one hit, bright | KEEP |
+| `gritty_01.mp3` | 1.31 | -32 | -9 | - | 6296 | 626 ms, 2 bursts, bright | DROP |
+| `gritty_02.mp3` | 4.11 | -38 | -9 | - | 5758 | 3011 ms, 3 bursts, bright | DROP |
+| `metal_big_01.mp3` | 1.61 | -36 | -1 | - | 5381 | 70 ms, 2 bursts, bright | DROP |
+| `metal_big_02.mp3` | 1.42 | -32 | -1 | 1760 | 5205 | 104 ms, one hit, bright, clear pitch near 1760 Hz | DROP |
+| `metal_big_03.mp3` | 1.42 | -33 | -3 | - | 6322 | 51 ms, one hit, bright | DROP |
+| `metal_big_04.mp3` | 1.61 | -34 | -1 | - | 5823 | 76 ms, one hit, bright | DROP |
+| `metal_dull_01.mp3` | 0.52 | -32 | -7 | - | 1814 | 67 ms, 3 bursts, mid | RESHAPE |
+| `metal_dull_02.mp3` | 0.65 | -33 | -7 | - | 2347 | 54 ms, 2 bursts, mid | RESHAPE |
+| `metal_dull_03.mp3` | 0.49 | -31 | -10 | - | 1851 | 85 ms, 2 bursts, mid | RESHAPE |
+| `metal_error_01.mp3` | 1.61 | -37 | -6 | - | 3797 | 633 ms, one hit, mid | DROP |
+| `metal_error_02.mp3` | 1.60 | -36 | -5 | - | 4778 | 65 ms, one hit, bright | DROP |
+| `metal_error_03.mp3` | 1.60 | -40 | -3 | - | 5265 | 84 ms, one hit, bright | DROP |
+| `rock_click_01.mp3` | 0.26 | -32 | -7 | - | 2528 | 202 ms, 4 bursts, mid | KEEP |
+| `rock_click_02.mp3` | 0.23 | -33 | -7 | - | 2819 | 51 ms, one hit, mid | KEEP |
+| `rock_click_03.mp3` | 0.17 | -32 | -10 | - | 2501 | 49 ms, one hit, mid | KEEP |
+| `rock_click_04.mp3` | 0.24 | -33 | -14 | - | 2810 | 41 ms, one hit, mid | KEEP |
+| `rock_click_05.mp3` | 0.40 | -35 | -10 | - | 2523 | 36 ms, one hit, mid | KEEP |
+| `rock_click_06.mp3` | 0.26 | -34 | -13 | - | 2933 | 56 ms, one hit, mid | KEEP |
+| `rock_click_07.mp3` | 0.27 | -34 | -14 | - | 2798 | 35 ms, one hit, mid | KEEP |
+| `rock_click_08.mp3` | 0.23 | -33 | -11 | - | 2893 | 54 ms, 2 bursts, mid | KEEP |
+| `rock_rub_01.mp3` | 0.55 | -31 | -10 | - | 4901 | 210 ms, 2 bursts, bright | DROP |
+| `rock_rub_02.mp3` | 0.50 | -30 | -5 | - | 3085 | 338 ms, 4 bursts, mid | DROP |
+| `rock_rub_03.mp3` | 0.79 | -32 | -8 | - | 3288 | 265 ms, 2 bursts, mid | DROP |
+| `rock_rub_04.mp3` | 2.03 | -34 | -9 | - | 4079 | 1769 ms, 4 bursts, mid | DROP |
+| `rock_rub_05.mp3` | 0.49 | -29 | -3 | - | 5041 | 422 ms, 7 bursts, bright | DROP |
+| `shaky_01.mp3` | 1.78 | -35 | -10 | - | 3653 | 631 ms, 5 bursts, mid | DROP |
+| `shaky_02.mp3` | 1.89 | -30 | -12 | - | 2920 | 951 ms, 16 bursts, mid | DROP |
+| `tile_land_01.mp3` | 0.37 | -25 | -4 | - | 7423 | 301 ms, 9 bursts, bright | RESHAPE |
+| `tile_land_02.mp3` | 0.72 | -28 | -6 | - | 7000 | 509 ms, 6 bursts, bright | RESHAPE |
+| `tile_land_03.mp3` | 0.47 | -26 | -6 | - | 7681 | 406 ms, 17 bursts, bright | RESHAPE |
+| `tile_land_opp_01.mp3` | 0.20 | -38 | -7 | - | 5493 | 32 ms, one hit, bright | KEEP |
+| `tile_land_opp_02.mp3` | 0.12 | -35 | -6 | - | 5921 | 30 ms, one hit, bright | KEEP |
+| `tile_land_opp_03.mp3` | 0.12 | -34 | -6 | - | 4345 | 27 ms, one hit, mid | KEEP |
+| `tile_land_opp_04.mp3` | 0.13 | -31 | -6 | - | 5661 | 36 ms, one hit, bright | KEEP |
+| `tile_land_opp_05.mp3` | 0.12 | -31 | -6 | - | 4413 | 20 ms, one hit, mid | KEEP |
+| `tile_land_opp_06.mp3` | 0.12 | -34 | -6 | - | 5069 | 26 ms, one hit, bright | KEEP |
+| `tile_land_opp_07.mp3` | 0.12 | -30 | -8 | - | 4926 | 26 ms, one hit, bright | KEEP |
+| `tile_land_opp_08.mp3` | 0.12 | -32 | -7 | - | 4824 | 23 ms, one hit, bright | KEEP |
+| `tile_land_opp_09.mp3` | 0.12 | -30 | -8 | - | 4949 | 28 ms, one hit, bright | KEEP |
+| `tile_land_opp_10.mp3` | 0.14 | -31 | -9 | - | 5462 | 35 ms, one hit, bright | KEEP |
+| `tile_land_opp_11.mp3` | 0.16 | -32 | -6 | - | 4814 | 29 ms, one hit, bright | KEEP |
+| `tile_land_opp_12.mp3` | 0.14 | -31 | -6 | - | 2406 | 32 ms, one hit, mid | KEEP |
+| `tile_land_opp_low_01.mp3` | 0.12 | -33 | -6 | - | 2746 | 42 ms, one hit, mid | KEEP |
+| `tile_land_opp_low_02.mp3` | 0.12 | -32 | -6 | - | 2835 | 44 ms, one hit, mid | KEEP |
+| `tile_land_opp_low_03.mp3` | 0.12 | -31 | -6 | - | 2782 | 29 ms, one hit, mid | KEEP |
+| `tile_land_opp_low_04.mp3` | 0.12 | -33 | -6 | - | 3803 | 48 ms, one hit, mid | KEEP |
+| `tile_land_opp_low_05.mp3` | 0.12 | -32 | -6 | - | 2432 | 24 ms, one hit, mid | KEEP |
+| `tile_land_opp_low_06.mp3` | 0.17 | -32 | -8 | - | 3386 | 39 ms, one hit, mid | KEEP |
+| `tile_land_opp_low_07.mp3` | 0.21 | -34 | -6 | - | 3124 | 45 ms, 2 bursts, mid | KEEP |
+| `tile_land_opp_low_08.mp3` | 0.12 | -30 | -7 | - | 1137 | 32 ms, one hit, dark | KEEP |
+| `tile_land_opp_low_09.mp3` | 0.14 | -32 | -6 | - | 1808 | 62 ms, one hit, mid | KEEP |
+| `tile_land_opp_low_10.mp3` | 0.13 | -31 | -6 | - | 2200 | 43 ms, one hit, mid | KEEP |
+| `tile_land_opp_low_11.mp3` | 0.14 | -33 | -6 | - | 2973 | 25 ms, one hit, mid | KEEP |
+| `tile_land_opp_low_12.mp3` | 0.13 | -33 | -6 | - | 3856 | 57 ms, 2 bursts, mid | KEEP |
+| `tile_land_opp_low_13.mp3` | 0.13 | -31 | -8 | - | 2838 | 34 ms, one hit, mid | KEEP |
+| `tile_land_opp_low_14.mp3` | 0.27 | -34 | -8 | - | 3126 | 81 ms, one hit, mid | KEEP |
+| `ui_clack_01.mp3` | 1.40 | -35 | -7 | - | 6994 | 371 ms, 2 bursts, bright | RESHAPE |
+| `ui_clack_02.mp3` | 0.58 | -31 | -7 | - | 6418 | 254 ms, 2 bursts, bright | RESHAPE |
+| `ui_clack_03.mp3` | 0.49 | -31 | -6 | - | 6907 | 184 ms, one hit, bright | RESHAPE |
+| `ui_clack_04.mp3` | 0.39 | -30 | -6 | - | 7424 | 212 ms, 2 bursts, bright | RESHAPE |
+| `ui_dull_click_01.mp3` | 0.56 | -35 | -4 | - | 5251 | 65 ms, one hit, bright | KEEP |
+| `ui_dull_click_02.mp3` | 0.66 | -36 | -3 | - | 4400 | 80 ms, one hit, mid | KEEP |
+| `ui_flick_01.mp3` | 0.14 | -32 | -6 | - | 1768 | 44 ms, one hit, mid | KEEP |
+| `ui_flick_02.mp3` | 0.12 | -31 | -6 | - | 1909 | 38 ms, one hit, mid | KEEP |
+| `ui_flick_03.mp3` | 0.34 | -35 | -7 | - | 4377 | 57 ms, one hit, mid | KEEP |
+| `ui_flick_back_01.mp3` | 0.33 | -35 | -11 | - | 808 | 49 ms, one hit, dark | KEEP |
+| `ui_flick_back_02.mp3` | 0.45 | -36 | -11 | - | 705 | 52 ms, one hit, dark | KEEP |
+| `ui_key_01.mp3` | 0.12 | -30 | -9 | - | 4328 | 40 ms, one hit, mid | KEEP |
+| `ui_key_02.mp3` | 0.13 | -32 | -6 | - | 4885 | 41 ms, one hit, bright | KEEP |
+| `ui_key_03.mp3` | 0.20 | -30 | -10 | - | 3174 | 169 ms, 3 bursts, mid | KEEP |
+| `ui_key_04.mp3` | 0.26 | -33 | -7 | - | 2093 | 134 ms, one hit, mid | KEEP |
+| `ui_key_05.mp3` | 0.24 | -33 | -7 | - | 2207 | 117 ms, one hit, mid | KEEP |
+| `ui_key_06.mp3` | 0.17 | -33 | -6 | - | 2969 | 111 ms, one hit, mid | KEEP |
+| `ui_key_07.mp3` | 0.20 | -34 | -6 | - | 2139 | 143 ms, one hit, mid | KEEP |
+| `ui_key_08.mp3` | 0.20 | -36 | -6 | - | 2893 | 131 ms, 2 bursts, mid | KEEP |
+| `ui_key_09.mp3` | 0.24 | -36 | -6 | - | 2471 | 166 ms, 2 bursts, mid | KEEP |
+| `ui_key_10.mp3` | 0.27 | -35 | -6 | - | 2343 | 163 ms, 2 bursts, mid | KEEP |
+| `ui_key_11.mp3` | 0.21 | -36 | -6 | - | 2285 | 153 ms, one hit, mid | KEEP |
+| `ui_key_12.mp3` | 0.33 | -35 | -6 | - | 2036 | 149 ms, one hit, mid | KEEP |
+| `ui_key_13.mp3` | 0.21 | -33 | -6 | - | 1974 | 150 ms, one hit, mid | KEEP |
+| `ui_key_14.mp3` | 0.23 | -34 | -6 | - | 2221 | 154 ms, 2 bursts, mid | KEEP |
+| `ui_key_15.mp3` | 0.27 | -34 | -6 | - | 2068 | 170 ms, 3 bursts, mid | KEEP |
+| `ui_key_16.mp3` | 0.34 | -35 | -6 | - | 2173 | 149 ms, 2 bursts, mid | KEEP |
+| `ui_key_17.mp3` | 0.34 | -36 | -6 | - | 2189 | 131 ms, one hit, mid | KEEP |
+| `ui_key_18.mp3` | 0.30 | -36 | -6 | - | 2329 | 139 ms, one hit, mid | KEEP |
+| `ui_key_19.mp3` | 0.23 | -34 | -6 | - | 2633 | 133 ms, one hit, mid | KEEP |
+| `ui_key_20.mp3` | 0.22 | -33 | -6 | - | 2557 | 126 ms, one hit, mid | KEEP |
+| `ui_press_01.mp3` | 0.23 | -36 | -6 | - | 4767 | 80 ms, one hit, bright | KEEP |
+| `ui_press_02.mp3` | 0.45 | -37 | -6 | - | 1764 | 35 ms, 2 bursts, mid | KEEP |
+| `ui_press_03.mp3` | 0.38 | -36 | -6 | - | 1709 | 38 ms, one hit, mid | KEEP |
+| `ui_press_04.mp3` | 0.15 | -32 | -6 | - | 1699 | 39 ms, one hit, mid | KEEP |
+| `ui_release_01.mp3` | 0.45 | -36 | -11 | - | 868 | 49 ms, one hit, dark | KEEP |
+| `ui_release_02.mp3` | 0.45 | -36 | -11 | - | 843 | 49 ms, one hit, dark | KEEP |
+| `ui_release_03.mp3` | 0.44 | -36 | -11 | - | 734 | 49 ms, one hit, dark | KEEP |
+| `ui_tape_close_01.mp3` | 0.59 | -30 | -4 | - | 2012 | 230 ms, 2 bursts, mid | RESHAPE |
+| `ui_tape_close_02.mp3` | 0.81 | -33 | -4 | - | 1849 | 205 ms, 2 bursts, mid | RESHAPE |
+| `ui_tape_close_03.mp3` | 0.80 | -33 | -4 | - | 1782 | 490 ms, 3 bursts, mid | RESHAPE |
+| `ui_tape_close_04.mp3` | 0.38 | -29 | -4 | - | 2103 | 188 ms, 2 bursts, mid | RESHAPE |
+| `velcro_01.mp3` | 2.17 | -32 | -8 | - | 4245 | 1619 ms, 9 bursts, mid | DROP |
+| `velcro_02.mp3` | 1.55 | -34 | -3 | - | 5052 | 1313 ms, 6 bursts, bright | DROP |
+| `water_drop_01.mp3` | 0.86 | -33 | -6 | - | 2952 | 265 ms, 3 bursts, mid | RESHAPE |
+| `wood_block_drop_01.mp3` | 0.25 | -27 | -2 | - | 5605 | 29 ms, one hit, bright | KEEP |
+| `wood_click_01.mp3` | 0.75 | -30 | -11 | - | 1620 | 258 ms, 3 bursts, mid | KEEP |
+| `wood_click_02.mp3` | 0.57 | -29 | -8 | - | 1840 | 227 ms, 5 bursts, mid | KEEP |
+| `wood_click_03.mp3` | 1.28 | -35 | -3 | - | 4429 | 107 ms, one hit, mid | KEEP |
+| `wood_click_04.mp3` | 0.45 | -33 | -4 | - | 3849 | 131 ms, one hit, mid | KEEP |
+| `wood_drop_01.mp3` | 0.53 | -27 | -12 | - | 1547 | 354 ms, 4 bursts, mid | RESHAPE |
+| `wood_drop_02.mp3` | 1.40 | -30 | -13 | - | 775 | 473 ms, 4 bursts, dark | RESHAPE |
+| `wood_drop_03.mp3` | 1.26 | -27 | -14 | - | 1771 | 848 ms, 19 bursts, mid | RESHAPE |
+| `wood_drop_04.mp3` | 0.30 | -29 | -4 | - | 3218 | 38 ms, one hit, mid | RESHAPE |
+| `wood_drop_05.mp3` | 0.49 | -34 | -3 | - | 2920 | 57 ms, one hit, mid | RESHAPE |
+| `wood_drop_heavy_01.mp3` | 0.92 | -30 | -4 | 99 | 1289 | 290 ms, one hit, dark, clear pitch near 99 Hz | RESHAPE |
+| `wood_drop_heavy_02.mp3` | 0.54 | -28 | -4 | - | 1079 | 190 ms, one hit, dark | RESHAPE |
+| `wood_drop_heavy_03.mp3` | 0.34 | -26 | -3 | - | 2046 | 87 ms, one hit, mid | RESHAPE |
+| `wood_drop_heavy_04.mp3` | 0.36 | -26 | -7 | - | 1608 | 104 ms, 2 bursts, mid | RESHAPE |
+| `wood_drop_heavy_05.mp3` | 0.65 | -28 | -6 | - | 1045 | 157 ms, one hit, dark | RESHAPE |
+| `wood_stack_01.mp3` | 0.20 | -32 | -14 | - | 3768 | 118 ms, 2 bursts, mid | KEEP |
+| `wood_stack_02.mp3` | 0.15 | -31 | -11 | - | 3209 | 73 ms, 2 bursts, mid | KEEP |
+| `wood_stack_03.mp3` | 0.20 | -32 | -12 | - | 3454 | 124 ms, 2 bursts, mid | KEEP |
+| `wood_stack_04.mp3` | 0.23 | -33 | -8 | - | 2056 | 141 ms, 4 bursts, mid | KEEP |
+| `wood_stack_05.mp3` | 0.13 | -31 | -9 | - | 2631 | 52 ms, one hit, mid | KEEP |
+| `wood_stack_06.mp3` | 0.21 | -33 | -11 | - | 2108 | 90 ms, 2 bursts, mid | KEEP |
+| `wood_stack_07.mp3` | 0.15 | -31 | -10 | - | 2015 | 59 ms, 2 bursts, mid | KEEP |
+| `wood_stack_08.mp3` | 0.30 | -34 | -8 | - | 2557 | 158 ms, 3 bursts, mid | KEEP |
+| `wood_stack_09.mp3` | 0.16 | -32 | -13 | - | 2743 | 93 ms, one hit, mid | KEEP |
+| `wood_stack_10.mp3` | 0.14 | -31 | -7 | - | 3355 | 86 ms, one hit, mid | KEEP |
+| `wood_stack_11.mp3` | 0.16 | -31 | -8 | - | 3655 | 110 ms, one hit, mid | KEEP |
+| `zip_01.mp3` | 0.14 | -26 | -6 | - | 5185 | 68 ms, one hit, bright | DROP |
+| `zip_02.mp3` | 0.65 | -32 | -4 | - | 3350 | 390 ms, one hit, mid | DROP |
+| `zip_03.mp3` | 0.21 | -27 | -12 | - | 4045 | 133 ms, one hit, mid | DROP |
+| `zip_04.mp3` | 0.52 | -30 | -12 | - | 3949 | 133 ms, one hit, mid | DROP |
+| `zip_05.mp3` | 2.17 | -32 | -8 | - | 3314 | 881 ms, 4 bursts, mid | DROP |
+| `zip_06.mp3` | 2.16 | -28 | -10 | - | 2709 | 1297 ms, 16 bursts, mid | DROP |
+
+</details>
+
+## d) Why sound was switched off, and what changes
+
+From the commits and the code comments, in order:
+
+1. **5 Nov, morning** (`0575d5e4`): all 174 recordings went in, on by default, a random take per
+   event with pitch wobble. Then synth stabs were stacked on Cut, Bloom, Bomb and Blast (`b86f0ec2`).
+2. **5 Nov, later** (`3c871ab0`), the owner: "The sounds sound too real ... narrow down all to nice
+   click and taps ... There is too much going on now ... never play 2 at once ... certain type of
+   buttons should always make a similar sound ... not variety." The game went down to a fixed palette
+   of 29 sounds from 24 takes, one at a time, sound off by default.
+3. **18 Nov** (`1776fe3d`), the owner: "hide the sound button for now -- and sound is disabled in
+   total for now -- needs a rework." `SOUND_REMOVED` was set.
+
+What the numbers say went wrong:
+- The palette was picked from foley, so the important moments had no identity: Bloom complete, Cut,
+  Bomb and Blast were all a wood drop, three of them the same take at different pitches.
+- Nothing was in tune with anything else: the takes' own pitches are unrelated.
+- "One at a time" cut the tails of the sounds players most want to hear, because a tile landing
+  and its Bloom card fired in the same instant.
+- The loudest set was the most frequent one (`tile_land`, -26 dB, against -33 to -35 for keys).
+- The synth stabs were a second, unrelated instrument on top.
+
+What this plan does differently:
+- One instrument: struck wood, glass and metal, every pitched sound in A minor pentatonic.
+- Pitch means something (card value, a count) and is never random.
+- Loudness by layer: Touch about 12 dB under Moments, Growth between; the most frequent sounds are
+  the quietest.
+- A cue may be built from two parts (a real attack from a take plus a tuned body), but two separate
+  cues still never overlap.
+- 13 moments are silent on purpose, including everything continuous (Planet spin and zoom) and
+  everything the opponent does that carries no information.
+- No stabs, no velcro, no zips, no slides, no coins, no shuffle.
+
+## e) Download budget
+
+| | Today (engine switched off) | Plan |
+| --- | --- | --- |
+| Files the game may fetch | 24 (138 kB) | at most 36 (target under 300 kB) |
+| Decoded before the first tap | 5 Touch takes (16 kB) | at most 6 Touch files (under 25 kB), as AAC |
+| Fetched while sound is off | 0 | 0 (kept) |
+| In the site's `audio/sfx/` folder | all 174 takes (1.66 MB), 150 never requested | only the files the table names; the rest leave the build (they stay in git history and in the owner's masters) |
+
+Tuned notes are not one file per pitch: one rendered note is played at nine rates, so the nine card
+values cost one file.
+
+## Open points for the owner
+
+1. **"Generate" means struck objects, not synth chords.** The big moments would be made by a script
+   that models a mallet on wood, glass or a metal tine. If that still sounds "synth" to you in the lab,
+   the fallback is your own takes only, retuned and layered.
+2. **The opponent's draw and turn start are silent** in this plan. Say if you want them audible.
+3. **Removing the 150 unused takes from the site build** saves 1.5 MB of deploy size. They would stay
+   in git history. Say if you would rather keep them published.
+4. **Coins are out** (the brief rules out coin sounds), so a Seeds payout is glass ticks only.
