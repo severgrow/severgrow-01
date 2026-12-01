@@ -507,3 +507,30 @@ Can you pitch every sound -1")
 `SOUND_TUNE = -1` in `web/src/ui/recorded.ts`: every sound the engine plays is one semitone lower
 (keys and hits included, so the set moves together). One number; 0 is the foundry's own pitch. The
 clip studio's exporter follows it. The two listening files were re-sent a semitone down.
+
+## The deal, rotation and special sounds (2026-12-01)
+
+The owner: "Make sure card dealing and all that is in too. Card dealing should resonate with how many
+cards are being dealt and sound smooth etc. Expand the library if needed to make sure there's rotation
+of similar sounds for actions that are used often, there's some surprise ones for very special
+moments". This reverses his rule of 2026-11-05 ("don't rotate ... not variety") for frequent sounds.
+
+- **The deal is card by card.** `dealIn` (main.ts) schedules one soft card for each card of the hand,
+  on the audio clock, at the moment that card lands (80 ms apart at Normal speed), swelling slightly
+  to a firmer last card. A hand of four sounds like four; a hand of seven like seven. With no deal
+  animation (Eye candy off, Reduce motion, Speed off) the hand arrives as one three-card cue. The
+  starter ritual's two cards, the deck landing on the pile and the emblem's lock also sound.
+- **Rotation.** Keys (3), card picks (2), hex picks (3), draws (3), throws (3), deal cards (4), the
+  wood bar's nine notes (3 mallets) and the capture notes (2) are families of near-twins played in
+  turn: never the same recording twice running, never random, the same pitch and loudness (within
+  1 dB by test). `also` in `PALETTE`. A twin still downloading gives its turn to one that has arrived.
+- **Special sounds**, each one recording, each rare by its trigger:
+  top-rank tile lands (`landTop`), a Bloom of five or six (`bloomGrand`), a Huge cut (`cutHuge`),
+  taking the lead (`lead`, at most once in 8 s), a home surrounded or a chapter's last level won
+  (`winGrand`).
+- **Budget:** 49 files, 354 kB (was 28 / 230). The test ceiling moved to 56 files / 420 kB on the
+  owner's "expand the library if needed". Nothing is fetched while sound is off; six small Touch files
+  before the first tap.
+
+Not checked: by ear; that the deal's sound lands exactly with each card on a real phone (it is timed
+from the same numbers as the animation, not measured against it); the starter ritual's sounds by eye.

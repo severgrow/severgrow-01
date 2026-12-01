@@ -2010,11 +2010,15 @@ function beginSession(state: State, c: CoachProgress | null, log: readonly Actio
 /** Part 3 G: the opening deal: the hand flies in from the deck, card by card (Eye candy). */
 function dealIn() {
   handSettled = false;
-  if (!settings.eyeCandy || motion() === 0 || timeScale() === 0) { handSettled = true; return; }
+  // No deal animation (Eye candy off, Reduce motion, Speed off): the hand arrives at once, as one short cue.
+  if (!settings.eyeCandy || motion() === 0 || timeScale() === 0) { handSettled = true; if (settings.sound) sound.shuffle(); return; }
   requestAnimationFrame(() => {
     const from = $('deck').getBoundingClientRect();
     const flying: Animation[] = [];
-    document.querySelectorAll<HTMLElement>('#hand .card').forEach((card, i) => {
+    const dealt = document.querySelectorAll<HTMLElement>('#hand .card');
+    dealt.forEach((card, i) => {
+      // one soft card for each card of the hand, on the frame it lands (scheduled on the audio clock)
+      if (settings.sound) sound.dealCard(i, dealt.length, (i * MOTION.ack + PINNED.humanDraw * 0.82) * timeScale() / 1000);
       const r = card.getBoundingClientRect();
       const animation = anim(card, [{ translate: `${from.left - r.left}px ${from.top - r.top}px`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: PINNED.humanDraw * timeScale(), delay: i * MOTION.ack * timeScale(), easing: EASE.settle, fill: 'backwards' });
       if (animation) flying.push(animation);
@@ -2445,9 +2449,11 @@ async function runStarterRitual(view: StarterRitualView): Promise<void> {
     homeRects: () => ({ you: homeTileRect(HUMAN), opponent: homeTileRect(BOT) }),
     centerTile: centerTileRect,
     // the emblem's hex locks onto the middle tile: one short tick where the device and the setting allow
-    onUnlock: () => vibrate(settings.vibration, 8),
+    onUnlock: () => { vibrate(settings.vibration, 8); if (settings.sound) sound.hexSelect(); },
     // 0.85: the draw pile thuds as the ritual's deck lands on it.
-    onFiled: () => thudPile($('deck'), 1, motionOn(), INTERFACE_MOTION.easeOpen),
+    onFiled: () => { thudPile($('deck'), 1, motionOn(), INTERFACE_MOTION.easeOpen); if (settings.sound) sound.throw(); },
+    // the ritual's own two cards, one to each home: two soft deal cards
+    onPhase: (phase) => { if (phase === 'deal' && settings.sound) { sound.dealCard(0, 2, 0); sound.dealCard(1, 2, 0.14); } },
   });
 }
 
@@ -2539,8 +2545,7 @@ async function startGame(
   // One of the player's games (the guide's HOW TO PLAY label shows in the first few). A watched game,
   // a tutorial replay and a Blitz game are not the player's own learning games.
   turnGuide?.reset();
-  // The deal (the owner's card shuffle): a new match, a rematch, a restart.
-  if (settings.sound) sound.shuffle();
+  // (the deal's sound is played card by card in `dealIn`, as each card lands in the hand)
   // THE THREE THINGS THE DEAL NEEDS ARE FETCHED AT THE SAME TIME, NEVER ONE AFTER ANOTHER (owner,
   // 2026-11-15: "in practice match, pressing the level takes several seconds to start"). They have
   // nothing to do with each other — the first lesson board's own art, the card faces, and the Seeds
@@ -5387,7 +5392,8 @@ async function playStep(step: Step, my: number) {
       if (!show()) return;
       const won = step.result.winner === HUMAN;
       // the motif: bright on a win, left hanging on a draw, softly falling on a loss
-      if (won) sound.win();
+      // SPECIAL: a home surrounded, or a chapter's last level, plays the motif in octaves
+      if (won) sound.win(step.result.reason === 'strangle' || (!!campaignLevel && campaignLevel.number % 10 === 0));
       else if (step.result.winner === null) sound.drawGame();
       else sound.lose();
       {
@@ -5626,6 +5632,7 @@ function countScores(to: [number, number]) {
     if (lead) {
       flourish.lead(lead, timeScale());
       flourish.homePerk(board.homeEls[lead === 'taken' ? HUMAN : BOT], timeScale());
+      if (lead === 'taken' && settings.sound) sound.lead();
       const hp = lead === 'taken' && hapticFor('leadTaken', settings);
       if (hp) vibrate(true, hp as number | number[]);
     }

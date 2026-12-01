@@ -40,16 +40,19 @@ describe('every moment has a sound or a decided silence', () => {
 });
 
 describe('the files and the budget', () => {
-  const files = [...new Set(voices.map(([, v]) => v.file))];
+  // every recording a voice may play: its first file and its near-twins
+  const files = [...new Set(voices.flatMap(([, v]) => [v.file, ...(v.also ?? [])]))];
   const kb = (file: string) => statSync(FOLDER + file).size / 1024;
 
   it('every file exists', () => {
-    for (const [name, v] of voices) expect(existsSync(FOLDER + v.file), `${name}: ${v.file}`).toBe(true);
+    for (const [name, v] of voices) for (const f of [v.file, ...(v.also ?? [])]) expect(existsSync(FOLDER + f), `${name}: ${f}`).toBe(true);
   });
 
-  it('at most 36 files and 300 kB may ever be fetched', () => {
-    expect(files.length).toBeLessThanOrEqual(36);
-    expect(files.reduce((n, f) => n + kb(f), 0)).toBeLessThanOrEqual(300);
+  // OWNER (2026-12-01): "Expand the library if needed" for rotation and special moments. The budget
+  // moved from 36 files / 300 kB to 56 files / 420 kB; nothing is fetched while sound is off.
+  it('at most 56 files and 420 kB may ever be fetched', () => {
+    expect(files.length).toBeLessThanOrEqual(56);
+    expect(files.reduce((n, f) => n + kb(f), 0)).toBeLessThanOrEqual(420);
   });
 
   it('the first tap can only need Touch files: at most 6, under 25 kB', () => {
@@ -61,7 +64,7 @@ describe('the files and the budget', () => {
   });
 
   it('none of the takes the owner ruled out: velcro, zips, gritty, slides, rubbing, shaky, chalk, the shuffle, long metal, stabs', () => {
-    for (const [name, v] of voices) expect(v.file, name).not.toMatch(/^(velcro|zip|gritty|shaky|close_slide|rock_rub|chalk|card_shuffle|metal_big|metal_error|stab_)/);
+    for (const [name] of voices) for (const f of files) expect(f, name).not.toMatch(/^(velcro|zip|gritty|shaky|close_slide|rock_rub|chalk|card_shuffle|metal_big|metal_error|stab_)/);
   });
 });
 
@@ -178,13 +181,15 @@ describe('the foundry\'s files', () => {
   });
 
   it('every rendered file is played by some voice, and every voice\'s file was rendered', () => {
-    const played = new Set(voices.map(([, v]) => v.file.replace('.mp3', '')));
+    const played = new Set(voices.flatMap(([, v]) => [v.file, ...(v.also ?? [])]).map((f) => f.replace('.mp3', '')));
     for (const [name] of rows) expect(played.has(name), name).toBe(true);
     for (const file of played) expect(file in manifest.sounds, file).toBe(true);
   });
 
   it('every note is in tune: within 5 cents of its place in the key', () => {
-    for (const set of ['wood', 'take', 'glass']) {
+    const sets = Object.keys(manifest.sounds).filter((n) => /^(wood|take)-[a-z]$|^glass$/.test(n));
+    expect(sets.length).toBe(6);
+    for (const set of sets) {
       const row = manifest.sounds[set]!;
       expect(row.notes_hz).toHaveLength(9);
       row.notes_hz!.forEach((want, i) => expect(Math.abs(1200 * Math.log2(row.measured_hz![i]! / want)), `${set} note ${i + 1}`).toBeLessThanOrEqual(5));
@@ -192,7 +197,7 @@ describe('the foundry\'s files', () => {
   });
 
   it('the notes are the key: A C D E G, rising', () => {
-    const wood = manifest.sounds.wood!.notes_hz!;
+    const wood = manifest.sounds['wood-a']!.notes_hz!;
     const semis = wood.map((f) => Math.round(12 * Math.log2(f / wood[0]!)));
     expect(semis).toEqual([0, 3, 5, 7, 10, 12, 15, 17, 19]);
     expect(manifest.sounds.glass!.notes_hz![0]! / wood[0]!).toBeCloseTo(2, 3);
@@ -239,7 +244,7 @@ describe('the sound lab (test copy only)', () => {
     const { fakeMatch, OLD_TAKE } = await import('../src/ui/sound-lab.js');
     const m = fakeMatch(14);
     expect(m.cues.length).toBeGreaterThan(40);
-    expect(m.cues[0]!.name).toBe('deal');
+    expect(m.cues.slice(0, 7).map((c) => c.name)).toEqual(Array(7).fill('dealCard'));
     expect(['win', 'lose', 'drawGame']).toContain(m.cues.at(-1)!.name);
     for (let i = 1; i < m.cues.length; i++) expect(m.cues[i]!.at).toBeGreaterThanOrEqual(m.cues[i - 1]!.at);
     for (const c of m.cues) expect(c.name in PALETTE, c.name).toBe(true);
@@ -248,5 +253,31 @@ describe('the sound lab (test copy only)', () => {
       expect(name in PALETTE, name).toBe(true);
       expect(existsSync(root(`../public/audio/sfx/${take}.mp3`)), take).toBe(true);
     }
+  });
+});
+
+// OWNER (2026-12-01): rotation for the sounds heard all match long; special sounds for rare moments.
+describe('rotation and specials', () => {
+  it('the frequent sounds are families of near-twins: the same layer, loudness within 1 dB, similar brightness', () => {
+    type Row = { layer: string; loud_db: number; centroid_hz: number };
+    const m = (JSON.parse(readFileSync(root('../src/ui/fx-manifest.json'), 'utf8')) as { sounds: Record<string, Row> }).sounds;
+    for (const name of ['key', 'card', 'hex', 'draw', 'throw', 'dealCard', 'land', 'landTake'] as const) {
+      const v = PALETTE[name] as Voice;
+      expect(v.also?.length ?? 0, name).toBeGreaterThanOrEqual(1);
+      const rows = [v.file, ...v.also!].map((f) => m[f.replace('.mp3', '')]!);
+      const loud = rows.map((r) => r.loud_db);
+      const bright = rows.map((r) => r.centroid_hz);
+      expect(Math.max(...loud) - Math.min(...loud), `${name} loudness`).toBeLessThanOrEqual(1);
+      expect(Math.max(...bright) / Math.min(...bright), `${name} brightness`).toBeLessThanOrEqual(1.45);
+      expect(new Set(rows.map((r) => r.layer)).size, name).toBe(1);
+    }
+  });
+
+  it('the rare moments have their own sounds: a top-rank tile, a grand Bloom, a Huge cut, a rare win, the lead', () => {
+    for (const name of ['landTop', 'bloomGrand', 'cutHuge', 'winGrand', 'lead'] as const) {
+      expect(name in PALETTE, name).toBe(true);
+      expect('also' in PALETTE[name], `${name} is one recording`).toBe(false);
+    }
+    expect(PALETTE.lead.cooldown).toBeGreaterThanOrEqual(5000);
   });
 });
