@@ -2,7 +2,7 @@
 // The pure rules the merge transaction applies; the transaction itself is checked on real Postgres
 // in account-merge-postgres.integration.test.ts.
 import { describe, expect, it } from 'vitest';
-import { betterBest, mergeBlitzStreak, mergePracticeStreak, unionCampaignProgress } from '../src/accounts/merge-rules.js';
+import { betterBest, mergeBlitzStreak, mergePracticeStreak, unionCampaignProgress, seedsCarriedByMerge } from '../src/accounts/merge-rules.js';
 
 describe('campaign progress from both', () => {
   it('every cleared level from either, and the better result per level', () => {
@@ -41,5 +41,41 @@ describe('streaks from both', () => {
   it('online Blitz: the higher best; the account keeps its own current streak', () => {
     expect(mergeBlitzStreak({ current: 1, best: 3 }, { current: 4, best: 7 })).toEqual({ current: 1, best: 7 });
     expect(mergeBlitzStreak(null, { current: 4, best: 7 })).toEqual({ current: 0, best: 7 });
+  });
+});
+
+// OWNER DECISION 2026-12-01 ("close the Seeds farming hole"): the guest's Seeds are still added, but
+// never Seeds the account was already paid for, and Seeds from repeatable play only up to one day's cap.
+describe('the Seeds a merged guest brings (seedsCarriedByMerge)', () => {
+  const base = { balance: 0, duplicatePaid: 0, repeatablePaid: 0, repeatableMergedToday: 0, dailyRepeatableCap: 1200 };
+
+  it('an honest guest brings everything', () => {
+    expect(seedsCarriedByMerge({ ...base, balance: 340, repeatablePaid: 140 })).toEqual({ carried: 340, withheld: 0, repeatable: 140 });
+  });
+
+  it('Seeds for a reward the account already holds are not brought twice', () => {
+    expect(seedsCarriedByMerge({ ...base, balance: 300, duplicatePaid: 200 })).toEqual({ carried: 100, withheld: 200, repeatable: 0 });
+  });
+
+  it('a guest whose every reward the account already has brings nothing', () => {
+    expect(seedsCarriedByMerge({ ...base, balance: 8000, duplicatePaid: 8000 })).toEqual({ carried: 0, withheld: 8000, repeatable: 0 });
+  });
+
+  it('repeatable Seeds are brought only up to what is left of the day\'s cap across ALL merges', () => {
+    expect(seedsCarriedByMerge({ ...base, balance: 1000, repeatablePaid: 1000 })).toEqual({ carried: 1000, withheld: 0, repeatable: 1000 });
+    expect(seedsCarriedByMerge({ ...base, balance: 1000, repeatablePaid: 1000, repeatableMergedToday: 1000 }))
+      .toEqual({ carried: 200, withheld: 800, repeatable: 200 });
+    expect(seedsCarriedByMerge({ ...base, balance: 1000, repeatablePaid: 1000, repeatableMergedToday: 1200 }))
+      .toEqual({ carried: 0, withheld: 1000, repeatable: 0 });
+  });
+
+  it('one-time Seeds are untouched by the repeatable cap', () => {
+    expect(seedsCarriedByMerge({ ...base, balance: 1500, repeatablePaid: 1300 })).toEqual({ carried: 1400, withheld: 100, repeatable: 1200 });
+  });
+
+  it('never withholds more than the guest has, and never carries a negative or broken amount', () => {
+    expect(seedsCarriedByMerge({ ...base, balance: 50, duplicatePaid: 400 })).toEqual({ carried: 0, withheld: 50, repeatable: 0 });
+    expect(seedsCarriedByMerge({ ...base, balance: 0, duplicatePaid: 10 })).toEqual({ carried: 0, withheld: 0, repeatable: 0 });
+    expect(seedsCarriedByMerge({ ...base, balance: 100, repeatablePaid: 300, dailyRepeatableCap: 1200 })).toEqual({ carried: 100, withheld: 0, repeatable: 100 });
   });
 });

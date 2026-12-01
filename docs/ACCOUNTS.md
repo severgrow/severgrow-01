@@ -86,7 +86,7 @@ Read from the code. "Server" = per player in the database; "device" = this brows
 | Player data | Before this pass | After | When two copies meet |
 | --- | --- | --- | --- |
 | Name, player id, kind | server `players` | same | the account's |
-| Seeds (wallet) | server `seed_wallets`, ledger; device caches `seeds.balance.v1` | same | guest -> account: guest balance ADDED (ledger rows both sides) |
+| Seeds (wallet) | server `seed_wallets`, ledger; device caches `seeds.balance.v1` | same | guest -> account: guest balance ADDED (ledger rows both sides), except Seeds the account was already paid for (same reward key) and repeatable Seeds past one day's cap per account per UTC day (2026-12-01, `seedsCarriedByMerge`) |
 | Tiles, colour, skin | server `world_claims`, `player_tile_colours/skins` | same | guest's tiles move to the account; colour/skin: the account's, else the guest's |
 | Achievements | server, computed from facts (matches, receipts, clears, claims, challenges) | same | the guest's facts move, so both count; a fact both have stays the account's (never paid twice) |
 | Campaign level, cleared levels, best results | server `account_campaign_progress`, `campaign_clears`; device `campaign.progress.v3` | same | union of cleared levels, better result per level, better clear kept |

@@ -50,7 +50,7 @@ export type SettledSeeds = { awarded: number; reason: string | null };
  *
  * Online duels pay per seat (friend 15/4, queue 30/8, draw 6/12), but the client cannot work the
  * number out for itself: a daily cap pays 0 (`planSeedReward` writes a 0-value receipt with a
- * `*_daily_limit` reason) and a resignation or a timeout pays nothing at all. So an absent report
+ * `*_daily_limit` reason) and a resignation or a timeout pays only the winner, and only after real play. So an absent report
  * means no line, and a denied report is the same calm sentence the campaign card uses rather than a
  * "+0". Pure, so all four states are pinned without a browser.
  */

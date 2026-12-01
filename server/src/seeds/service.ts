@@ -502,8 +502,13 @@ export class WorldEconomyService {
   }
 
   async settleOnline(match: MatchRecord): Promise<Map<string, { awarded: number; reason: string | null }>> {
-    if (match.status !== 'finished' || match.state.phase !== 'GAME_OVER' || !match.result ||
-      match.result.reason === 'resigned' || match.result.reason === 'timeout') return new Map();
+    if (match.status !== 'finished' || !match.result) return new Map();
+    // A resignation or a timeout pays the WINNER only, and only once the duel was really played
+    // (`forfeitPaysFromTurn` in config.ts). Any other finish must be the engine's own game over.
+    const forfeit = match.result.reason === 'resigned' || match.result.reason === 'timeout';
+    if (forfeit
+      ? match.result.winner === null || match.state.turnNumber < SEED_ECONOMY.forfeitPaysFromTurn
+      : match.state.phase !== 'GAME_OVER') return new Map();
     const seats = await this.matches.participantsOf(match.id);
     if (seats.length !== 2 || seats[0]!.playerId === seats[1]!.playerId) return new Map();
     // What each seat was actually PAID, keyed by player id, so the finished view can report it.
@@ -512,6 +517,7 @@ export class WorldEconomyService {
     // view returns the stored receipt's amount rather than paying twice.
     const settled = new Map<string, { awarded: number; reason: string | null }>();
     for (const seat of seats) {
+      if (forfeit && match.result.winner !== seat.seat) continue; // the player who quit: no receipt, no Seeds
       const opponent = seats.find((p) => p.seat !== seat.seat)!;
       const reward = await this.store.settle({
         playerId: seat.playerId,

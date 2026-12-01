@@ -1043,7 +1043,7 @@ export class MatchService {
         : null,
       result: match.result,
       // Present only when this seat's finish was settled and the economy reported it. A resign or a
-      // timeout never settles, so those cards carry no field and show no Seeds line.
+      // timeout settles the winner only (after real play), so the other card carries no field.
       ...(seeds ? { seeds } : {}),
       serverNow: this.now(),
     };

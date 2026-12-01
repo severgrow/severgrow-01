@@ -3,7 +3,7 @@
 // The online result card showed nothing when a duel paid, so a real 15-Seed win was silent and only
 // turned up later in the wallet — very plausibly what made the owner report "seeds pending or shit
 // like that". The card cannot compute the number itself (a daily cap pays 0, and a resign or a
-// timeout pays nothing at all), so `settleOnline` now REPORTS each seat's award and the finished
+// timeout pays only the winner, and only after real play), so `settleOnline` now REPORTS each seat's award and the finished
 // view carries it on that seat's own payload.
 //
 // These tests pin the things that make that report trustworthy. Every one of them plays or finishes a
@@ -38,9 +38,10 @@ const config = (): ServerConfig => ({
 const harness = () => {
   const storage = new MemoryStorage();
   const store = new MemoryWorldEconomyStore();
-  const economy = new WorldEconomyService(store, storage, () => 1_000_000);
-  const service = new MatchService({ storage, config: config(), now: () => 1_000_000, economy });
-  return { storage, store, economy, service, wallet: (id: string) => store.wallet(id) };
+  const clock = { now: 1_000_000 };
+  const economy = new WorldEconomyService(store, storage, () => clock.now);
+  const service = new MatchService({ storage, config: config(), now: () => clock.now, economy });
+  return { storage, store, economy, service, clock, wallet: (id: string) => store.wallet(id) };
 };
 
 const guest = async (service: MatchService, name: string) => {
@@ -77,6 +78,22 @@ const playToEnd = async (h: ReturnType<typeof harness>, matchId: string, a: Play
     });
   }
   throw new Error('the duel did not finish within 500 moves');
+};
+
+/** Plays real moves, both seats, until the engine's turn counter reaches `turnNumber`. */
+const playUntilTurn = async (h: ReturnType<typeof harness>, matchId: string, a: PlayerRecord, b: PlayerRecord, turnNumber: number) => {
+  for (let i = 0; i < 500; i += 1) {
+    const record = await h.storage.matchById(matchId);
+    if (!record || record.status === 'finished') throw new Error('the duel finished before the turn asked for');
+    if (record.state.turnNumber >= turnNumber) return record;
+    const actor = record.state.actor;
+    await h.service.submitAction(actor === 0 ? a : b, matchId, {
+      expectedRevision: record.revision,
+      requestId: `early-${i}`,
+      action: GreedyBot.chooseAction(viewFor(record.state, actor)),
+    });
+  }
+  throw new Error('the duel did not reach that turn within 500 moves');
 };
 
 describe('a finished duel reports what each seat was paid', () => {
@@ -135,10 +152,34 @@ describe('a finished duel reports what each seat was paid', () => {
     expect((await h.wallet(a.id)).balance).toBe(afterFirst);
   });
 
-  it('a resignation reports NOTHING: that card must never look like a paid win', async () => {
+  // OWNER RULE CHANGE (2026-12-01): "pay the winner when the opponent quits". Before this a
+  // resignation or a timeout paid NOBODY, so a losing player could quit to take the winner's Seeds
+  // away. Now the winner of a duel that was really played is paid the normal win; the player who
+  // quit or ran out of time is paid nothing. The old test here pinned "a resignation reports
+  // NOTHING" and was rewritten for the new rule.
+  it('a resignation after real play pays the WINNER the normal win and the quitter nothing', async () => {
     const h = harness();
     const { a, b, matchId } = await duel(h);
-    // B resigns mid-game: A wins the duel, but a resignation pays nobody by rule.
+    await playUntilTurn(h, matchId, a, b, SEED_ECONOMY.forfeitPaysFromTurn);
+    await h.service.resign(b, matchId);
+
+    const winnerView = await h.service.viewPayload(a, matchId);
+    const quitterView = await h.service.viewPayload(b, matchId);
+    expect(winnerView.result?.reason).toBe('resigned');
+    expect(winnerView.seeds).toEqual({ awarded: SEED_ECONOMY.online.friend.win * BETA_PAYOUT_MULTIPLIER, reason: null });
+    expect(quitterView.seeds).toBeUndefined();
+    expect((await h.wallet(a.id)).balance).toBe(SEED_ECONOMY.online.friend.win * BETA_PAYOUT_MULTIPLIER);
+    expect((await h.wallet(b.id)).balance).toBe(0);
+
+    // Viewing it again pays nothing more.
+    await h.service.viewPayload(a, matchId);
+    expect((await h.wallet(a.id)).balance).toBe(SEED_ECONOMY.online.friend.win * BETA_PAYOUT_MULTIPLIER);
+  });
+
+  it('a resignation BEFORE the duel was really played still pays nobody (no instant-quit farming)', async () => {
+    const h = harness();
+    const { a, b, matchId } = await duel(h);
+    await playUntilTurn(h, matchId, a, b, SEED_ECONOMY.forfeitPaysFromTurn - 1);
     await h.service.resign(b, matchId);
 
     const winnerView = await h.service.viewPayload(a, matchId);
@@ -147,6 +188,27 @@ describe('a finished duel reports what each seat was paid', () => {
     expect(winnerView.seeds).toBeUndefined();
     expect((await h.wallet(a.id)).balance).toBe(0);
     expect((await h.wallet(b.id)).balance).toBe(0);
+  });
+
+  it('running out of time after real play pays the WINNER and not the player who left', async () => {
+    const h = harness();
+    const { a, b, matchId } = await duel(h);
+    await playUntilTurn(h, matchId, a, b, SEED_ECONOMY.forfeitPaysFromTurn);
+    // Nobody moves again: the clock runs past every deadline and grace period.
+    let view = await h.service.viewPayload(a, matchId);
+    for (let i = 0; i < 10 && view.status !== 'finished'; i += 1) {
+      h.clock.now += 30 * 24 * 3_600_000;
+      view = await h.service.viewPayload(a, matchId);
+    }
+    expect(view.status).toBe('finished');
+    expect(view.result?.reason).toBe('timeout');
+    const record = await h.storage.matchById(matchId);
+    const [winner, loser] = record!.result!.winner === 0 ? [a, b] : [b, a];
+    const win = SEED_ECONOMY.online.friend.win * BETA_PAYOUT_MULTIPLIER;
+    expect((await h.service.viewPayload(winner, matchId)).seeds).toEqual({ awarded: win, reason: null });
+    expect((await h.service.viewPayload(loser, matchId)).seeds).toBeUndefined();
+    expect((await h.wallet(winner.id)).balance).toBe(win);
+    expect((await h.wallet(loser.id)).balance).toBe(0);
   });
 
   it('an UNFINISHED match carries no award at all', async () => {

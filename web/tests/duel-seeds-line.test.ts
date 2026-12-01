@@ -99,15 +99,18 @@ describe('the shared Seeds paragraph cannot leak between modes', () => {
 });
 
 describe('the server rules the client mirrors', () => {
-  it('a resignation and a timeout still pay nothing — if that changes, this fails on purpose', () => {
-    // `settleOnline`'s early return is the reason a resign win must show no Seeds line. The server
-    // now RETURNS its per-seat awards, so the guard returns an empty map rather than bare `void`;
-    // what must not change is that it returns BEFORE settling and names both reasons. If the server
-    // ever starts paying these, this fails on purpose: the client's assumptions need a decision,
-    // not a silent mismatch.
+  // OWNER RULE CHANGE (2026-12-01): "pay the winner when the opponent quits". This test used to pin
+  // "a resignation and a timeout still pay nothing — if that changes, this fails on purpose", and it
+  // did. The decision it asked for: the client keeps showing exactly what the server reports per
+  // seat (never a guessed amount), so the winner's card shows the paid win and the quitter's card
+  // shows no line. What stays pinned is that the server still treats both reasons as a forfeit:
+  // only the winner is settled, and only after real play.
+  it('a resignation and a timeout pay only the winner, after real play', () => {
     const service = read('../../server/src/seeds/service.ts');
-    const guard = /async settleOnline[\s\S]{0,500}?return new Map\(\);/.exec(service)?.[0] ?? '';
+    const guard = /async settleOnline[\s\S]{0,900}?const seats = /.exec(service)?.[0] ?? '';
     expect(guard).toContain("'resigned'");
     expect(guard).toContain("'timeout'");
+    expect(guard).toContain('forfeitPaysFromTurn');
+    expect(service).toMatch(/if \(forfeit && match\.result\.winner !== seat\.seat\) continue;/);
   });
 });
