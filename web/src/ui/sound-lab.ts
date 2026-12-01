@@ -72,7 +72,7 @@ const CSS = `
 #sound-lab p { margin: 0 0 10px; opacity: .75; }
 #sound-lab button { min-height: 44px; min-width: 44px; padding: 0 12px; margin: 0 6px 6px 0; border-radius: 8px; border: 1px solid #4a4b4d; background: #222324; color: inherit; font: inherit; }
 #sound-lab button[aria-pressed="true"] { background: #e8ddc5; color: #131415; }
-#sound-lab .row { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; padding: 8px 0; border-top: 1px solid #2a2b2c; }
+#sound-lab .row { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; padding: 10px 0 14px; }
 #sound-lab .row b { font-weight: 600; } #sound-lab .row small { display: block; opacity: .55; }
 #sound-lab .sl { grid-column: 1 / -1; display: grid; grid-template-columns: 52px 1fr 44px; gap: 8px; align-items: center; opacity: .85; }
 #sound-lab input[type=range] { width: 100%; }
