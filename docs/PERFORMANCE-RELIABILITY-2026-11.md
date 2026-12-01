@@ -802,3 +802,47 @@ Huge cut may be a few percent heavier (the extra short tile animations), and the
 (1478) is an outlier against its own two repeats. Not measured: a real phone, WebKit.
 Browser suites run on this build (Chromium): `cut-severe`, `futa04-motion`, `board-impact-motion`,
 `mega-bomb`, `bloom-order`, `replay-offline`.
+
+### Juice pass 2: twenty more additions (2026-12-01)
+
+Owner: "20 things you'd do in a juice pass" then "do all". Same contract as the flourish pass above
+(plans and limits: `JUICE` in `web/src/logic/flourish.ts`; drawing: `web/src/ui/flourish-fx.ts`,
+`ui/effects.ts` `floatCount`, `ui/feel.ts`, `ui/seed-reveal.ts`).
+
+| | Addition | State |
+| --- | --- | --- |
+| 1 | Strangle: the six tiles close in one after another, with a rising buzz | wired |
+| 2 | Victory wave: my network rises once from home; the plate waits 560 ms instead of 264 ms on my win | wired; the hold is the only timing that grew |
+| 3 | Result scores race: the loser's number is home first, the winner's lands last with one click | wired |
+| 4 | The cut's number counts −1 ... −N as tiles fall (OWNER RULE CHANGE: was one −N) | wired, but NOT VISIBLE in the product cockpit: see below |
+| 5 | Each further cut of one move shakes a quarter harder (ceiling 6 px) | wired |
+| 6 | A picked whole Bloom's cards hop together once | wired |
+| 7 | Hand closes the gap with a spring | already existed (weight-scaled overshoot, 2026-11); unchanged |
+| 8 | A thin link from the hand to the hex a single Grow claims | wired (starts at the hand's middle, not the exact card) |
+| 9 | Two Bombs with a Blast available hop together once | wired |
+| 10 | A Throw-pile draw is flatter than a deck draw (same 312 ms) | wired |
+| 11 | A home shivers when a tile beside it is cut; the new leader's home perks up | wired |
+| 12 | Gold hexes I can take glint once when my Grow step opens (at most 3) | wired |
+| 13 | An overgrow won by exactly one rank sparks tighter (4 sparks and the ring) | wired |
+| 14 | Strengthen sends one pulse home along the network (at most 12 links) | wired |
+| 15 | The board edge nearest a Blast takes one soft light (28%) | wired |
+| 16 | Lead change: the display rises (taken) or dips (lost) | wired (a transform on `#smart-led`; the LED canvases are not redrawn) |
+| 17 | The Draw pile's last three cards leave it with a bigger give | wired; the pile does not visibly thin |
+| 18 | The opponent's home lifts a hair as its move starts | wired (the seat is an invisible anchor, so the home carries it) |
+| 19 | Haptics: `bloomFinish`, `leadTaken`, `strangle` (Effects High only; pulses at most 12 ms, under 250 ms) | wired; never felt on a real phone |
+| 20 | One seed flies from the Seeds line to the card's wallet, which pops | wired; only where the planet card shows its wallet |
+
+**The cut's floating number is hidden in the product.** `player/smart-cockpit.ts` hides `#captions`
+inside the board for the product cockpit ("by design", `main.ts`), and the −N lives there. So in the
+live game neither the old single −N, nor the first pass's stamp, nor this pass's running count is
+seen; the display's CUT-N is what the player reads. The browser suites read the text from the DOM,
+which is why they pass. The first pass's table above listed the stamp as an addition: it is real code
+with no visible effect in the product. Showing a count on the board would reverse that design
+choice and is the owner's to decide.
+
+`motion-cost.ts`, same machine and settings as the table above, main-thread task ms (2 runs):
+Blast 1664, 1761; Bomb 1772, 1638; Huge cut 2246, 2044; Bloom 1024, 902. Within the spread of both
+earlier columns. Chromium suites on this build: `futa04-critical` (252 checks), `cut-severe`,
+`futa04-motion`, `board-impact-motion`, `mega-bomb`, `bloom-order`, `replay-offline`. `cut-severe` and
+`futa04-motion` were rewritten where they pinned a single −N text (now a rising count ending on −N).
+Not verified by eye or on a device: 1, 2, 3, 6, 9, 11-16, 18-20. Not run: WebKit.

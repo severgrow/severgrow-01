@@ -100,6 +100,8 @@ export type SeedRevealOptions = {
   scale?: number;
   /** One very small tick per counted Seed (`last` marks the landing number). */
   tick?: (step: number, last: boolean) => void;
+  /** Juice pass 2, item 20: where the wallet is on this card, if it is shown; one seed flies there as the count lands. */
+  wallet?: () => Element | null;
 };
 
 /** One line, in place — and a handful of transform/opacity beats. Nothing here changes layout. */
@@ -141,6 +143,8 @@ const STYLE_ID = 'futa04-seed-reveal-style';
  * has landed.
  */
 const COUNT_STEPS = 7;
+/** The seed's flight to the wallet (juice pass 2, item 20; the same figure as JUICE.seedFlightMs). */
+const SEED_FLIGHT_MS = 420;
 const STEP_MS = 104;
 const DELAY_MS = 60;
 /** When the number lands, in ms at scale 1 — the settle beat is timed off it. */
@@ -247,5 +251,32 @@ export function paintSeedReward(host: HTMLElement, reward: SeedReward, opts: See
       opts.tick?.(i, last);
     }, (DELAY_MS + i * STEP_MS) * scale));
   });
+  // Juice pass 2, item 20: SEEDS LAND IN THE WALLET. As the count lands, one seed leaves the emblem
+  // and arrives on the card's wallet, which takes it with a small pop. One element, removed at once.
+  ids.push(window.setTimeout(() => {
+    const wallet = opts.wallet?.();
+    const to = wallet?.getBoundingClientRect();
+    const from = emblem.getBoundingClientRect();
+    if (!wallet || !to || to.width < 1 || from.width < 1) return;
+    const seed = document.createElement('span');
+    seed.className = 'seed-gain-flight';
+    seed.setAttribute('aria-hidden', 'true');
+    seed.append(seedIcon(16));
+    Object.assign(seed.style, { position: 'fixed', left: `${from.left + from.width / 2 - 8}px`, top: `${from.top + from.height / 2 - 8}px`, zIndex: '20', pointerEvents: 'none', color: '#e8ddc5' });
+    document.body.appendChild(seed);
+    const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+    const ms = SEED_FLIGHT_MS * scale;
+    const flight = seed.animate([
+      { transform: 'translate(0, 0) scale(1)', opacity: 0 },
+      { transform: `translate(${(dx * 0.45).toFixed(1)}px, ${(dy * 0.45 - 14).toFixed(1)}px) scale(1.15)`, opacity: 1, offset: 0.4 },
+      { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(.7)`, opacity: 0.2 },
+    ], { duration: ms, easing: EASE.out, fill: 'forwards' });
+    const done = () => {
+      seed.remove();
+      wallet.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 200 * scale, easing: EASE.spring });
+    };
+    flight.finished.then(done, () => seed.remove());
+  }, landed));
   pendingCount.set(host, ids);
 }

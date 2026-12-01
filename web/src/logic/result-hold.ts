@@ -74,6 +74,8 @@ export type ResultBreath = {
   /** When the settled board started its beat, or null if it has not. */
   breathFrom: number | null;
   now: number;
+  /** The beat's length; `RESULT_BREATH_MS` unless the finish has something to show (the winner's wave). */
+  breathMs?: number;
 };
 
 export type ResultBreathNext = {
@@ -92,7 +94,7 @@ export const stepResultBreath = (s: ResultBreath): ResultBreathNext => {
   // Still moving, or nothing ever moved: no beat. A timeout shows at once.
   if (s.moving || !sawMotion) return { show: !s.moving, sawMotion, breathFrom: null, waitMs: null };
   const from = s.breathFrom ?? s.now;
-  const left = RESULT_BREATH_MS - (s.now - from);
+  const left = (s.breathMs ?? RESULT_BREATH_MS) - (s.now - from);
   if (left <= 0) return { show: true, sawMotion: true, breathFrom: from, waitMs: null };
   return { show: false, sawMotion: true, breathFrom: from, waitMs: left };
 };

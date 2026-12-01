@@ -23,6 +23,13 @@ type Recorder = {
   flinches: number;
   floats: string[];
 };
+// OWNER RULE CHANGE (2026-12-01, juice pass 2 item 4): a Severe-or-bigger cut I make COUNTS its tiles
+// on its one number (−1, −2 ... −N) as they fall. These checks used to pin a single "−N" text; they
+// now pin a rising count that ends on −N (the sampler may miss a step, never see one out of order).
+const runningCount = (seen: readonly string[], n: number): boolean => {
+  const k = seen.map((t) => Number(t.replace('−', '')));
+  return k.length >= 1 && k[k.length - 1] === n && k.every((v, i) => Number.isInteger(v) && v >= 1 && (i === 0 || v > k[i - 1]!));
+};
 const record = (p: Page) => p.evaluate(() => {
   const proto = Element.prototype as unknown as {
     __m: Recorder; __mOrig?: typeof Element.prototype.animate; animate: typeof Element.prototype.animate;
@@ -113,7 +120,7 @@ try {
   assert(Math.abs(three.m.shakes[0]! - 2.5) < 0.01, `Severe: the shiver is 2.5px, not Big's 4-6px (${three.m.shakes[0]})`);
   assert(Math.abs(three.m.maxScale - 1.012) < 0.0005, `Severe: the camera zooms to 1.012 (${three.m.maxScale})`);
   assert(three.m.flinches >= 1, `Severe: surviving neighbours flinch (${three.m.flinches})`);
-  assert.deepEqual(three.m.floats, ['−3'], 'Severe: one −N');
+  assert(runningCount(three.m.floats, 3), `Severe: one number that counts up to −3 (${three.m.floats})`);
   assert(three.m.pops.length >= 1, 'Severe: the chain reaction pops');
   assert.deepEqual(three.m.pops, three.m.pops.map((_, i) => i), `Severe: one pop per ring, stepping up (${three.m.pops})`);
 

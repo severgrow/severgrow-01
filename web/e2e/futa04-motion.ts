@@ -218,6 +218,13 @@ try {
     delete proto.__mOrig; delete proto.__m;
     return m;
   });
+// OWNER RULE CHANGE (2026-12-01, juice pass 2 item 4): a Severe-or-bigger cut I make COUNTS its tiles
+  // on its one number (−1, −2 ... −N) as they fall. These checks used to pin a single "−N" text; they
+  // now pin a rising count that ends on −N (the sampler may miss a step, never see one out of order).
+  const runningCount = (seen: readonly string[], n: number): boolean => {
+    const k = seen.map((t) => Number(t.replace('−', '')));
+    return k.length >= 1 && k[k.length - 1] === n && k.every((v, i) => Number.isInteger(v) && v >= 1 && (i === 0 || v > k[i - 1]!));
+  };
   type Recorded = { shakes: number; tileDelays: number[]; sparks: number; motes: number; darks: number; flinches: number };
   const playCutAndWatch = async (n: number, reduceMotion: boolean) => {
     const { state: cs, action: ca, cut } = cutPosition(n, false);
@@ -255,7 +262,7 @@ try {
     assert.equal(severe.m.shakes, 1, 'a Severe cut shivers the board exactly once');
     assert(severe.m.flinches >= 1, `a Severe cut flinches its surviving neighbours (${severe.m.flinches})`);
     assert.equal(small.m.flinches, 0, 'a Small cut does not flinch its neighbours');
-    assert.deepEqual([...severe.floats], ['−3'], 'a Severe cut shows one −N');
+    assert(runningCount([...severe.floats], 3), `a Severe cut shows one number that counts up to −3 (${[...severe.floats]})`);
   } finally { await severe.p.close(); }
 
   // OWNER CHANGED THE RULE (Beta 0.8, 2026-11-06: "the animation plays but never gets in the way of
@@ -282,7 +289,7 @@ try {
     assert.equal(huge.m.shakes, 1, 'a Huge cut shakes the board exactly once');
     assert.equal(huge.m.sparks, 0, 'a Huge cut uses the ripple, not sparks');
     assert(new Set(huge.m.tileDelays).size >= 2, `the Huge ripple starts ring by ring (${JSON.stringify(huge.m.tileDelays)})`);
-    assert.deepEqual([...huge.floats], ['−9'], 'a Huge cut shows one −N for the whole gesture');
+    assert(runningCount([...huge.floats], 9), `a Huge cut shows one number that counts up to −9 (${[...huge.floats]})`);
   } finally { await huge.p.close(); }
 
   const reduced = await playCutAndWatch(9, true);

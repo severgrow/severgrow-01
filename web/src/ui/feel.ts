@@ -45,12 +45,30 @@ export const DRAW_PILE_GIVE: Keyframe[] = [
   { transform: 'scale(1)' },
 ];
 export const DRAW_PILE_GIVE_MS = 200;
+/** Juice pass 2, item 17: the Draw pile's last cards leave it with a bigger give (`k` times the ordinary one). */
+export const drawPileGive = (k: number): Keyframe[] => [
+  { transform: 'scale(1)' },
+  { transform: `scale(${(1 + 0.025 * k).toFixed(4)}) translateY(${(-2 * k).toFixed(1)}px)`, offset: 0.3 },
+  { transform: `scale(${(1 - 0.015 * k).toFixed(4)})`, offset: 0.65 },
+  { transform: 'scale(1)' },
+];
 
 /**
  * The drawn card's flight into the hand: out of the pile tilted, the tilt unwinding on the way, a
  * 4% overshoot as it lands (kept from before), then square and still.
  */
-export const drawFrames = (dx: number, dy: number, fromScale: number): Keyframe[] => {
+export const drawFrames = (dx: number, dy: number, fromScale: number, flat = false): Keyframe[] => {
+  // Juice pass 2, item 10: a card taken from the THROW pile is a snatch — it stays low and nearly
+  // square (no lift, a third of the tilt) — so it reads differently from the deck's tilt-and-unwind.
+  if (flat) {
+    const lean = dx < 0 ? -2.4 : 2.4;
+    return [
+      { translate: `${dx}px ${dy}px`, scale: `${fromScale.toFixed(2)}`, rotate: `${lean}deg`, opacity: 1 },
+      { translate: `${(dx * .3).toFixed(1)}px ${(dy * .3).toFixed(1)}px`, scale: '.98', rotate: `${(lean * 0.3).toFixed(1)}deg`, opacity: 1, offset: .42 },
+      { translate: '0 0', scale: '1.03', rotate: '0deg', opacity: 1, offset: .74 },
+      { translate: '0 0', scale: '1', rotate: '0deg', opacity: 1 },
+    ];
+  }
   const tilt = dx < 0 ? -7 : 7;
   return [
     { translate: `${dx}px ${dy}px`, scale: `${fromScale.toFixed(2)}`, rotate: `${tilt}deg`, opacity: 1 },
