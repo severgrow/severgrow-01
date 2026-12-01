@@ -28,7 +28,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { NOTE_SLOT, PALETTE, RecordedFx, SAME_INSTANT, THEIRS, clearSharedTakes, noteIndex, onsetOf } from '../src/ui/recorded.js';
+import { NOTE_SLOT, PALETTE, RecordedFx, SAME_INSTANT, SOUND_TUNE, THEIRS, clearSharedTakes, noteIndex, onsetOf, semitones } from '../src/ui/recorded.js';
+
+/** The playback speed of a sound with no pitch of its own: the whole game's tuning (owner: "pitch every sound -1"). */
+const TUNED = semitones(SOUND_TUNE);
 import type { PaletteName } from '../src/ui/recorded.js';
 import { SOUND_REMOVED, Sound } from '../src/ui/sound.js';
 
@@ -142,7 +145,7 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     const { s, ctx } = await engine();
     for (let i = 0; i < 12; i++) { s.press(); ctx.currentTime += 1; }
     expect(new Set(played.map((p) => p.file))).toEqual(new Set([PALETTE.key.file]));
-    expect(new Set(played.map((p) => p.rate))).toEqual(new Set([1]));
+    expect(new Set(played.map((p) => p.rate))).toEqual(new Set([TUNED]));
   });
 
   it('PLAY, Back and every other key are the same click; the lift is silent', async () => {
@@ -206,14 +209,14 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     for (let i = 0; i < 4; i++) { ctx.currentTime += 0.5; s.bloomTile(i, 4, true); }
     expect(played.map((p) => p.file)).toEqual(Array(4).fill(PALETTE.bloomCard.file));
     expect(played.map(noteOf)).toEqual([0, 1, 2, 3]);
-    expect(new Set(played.map((p) => p.rate))).toEqual(new Set([1]));
+    expect(new Set(played.map((p) => p.rate))).toEqual(new Set([TUNED]));
   });
 
   it('a tile\'s note is its card value: nine notes, each its own recording, the same for both players', async () => {
     const { s, ctx } = await engine();
     for (let v = 1; v <= 9; v++) { ctx.currentTime += 1; s.place(v, 9, 0, true); }
     expect(played.map(noteOf)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(new Set(played.map((p) => p.rate))).toEqual(new Set([1]));
+    expect(new Set(played.map((p) => p.rate))).toEqual(new Set([TUNED]));
     ctx.currentTime += 1;
     s.place(6, 9, 0, false);
     expect(noteOf(played.at(-1)!)).toBe(5);
@@ -228,7 +231,8 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     s.place(4, 9, 0, true);
     const p = played.at(-1)!;
     ctx.currentTime += 1;
-    expect(p.stoppedAt! - p.at).toBeLessThanOrEqual(NOTE_SLOT);
+    // (played a semitone low it lasts a hair longer, but it reads no further into the file)
+    expect((p.stoppedAt! - p.at) * p.rate).toBeLessThanOrEqual(NOTE_SLOT + 0.011);
   });
 
   it('their tiles falling in my cut: one glass tap per ring, stepping DOWN from high', async () => {
@@ -267,6 +271,26 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     ctx.currentTime += 0.3;
     s.illegal();
     expect(played).toHaveLength(2);
+  });
+});
+
+describe('the whole game is tuned by one number', () => {
+  // OWNER (2026-12-01, after hearing the set): "Can you pitch every sound -1".
+  it('every sound plays one semitone down: keys, cards, tiles, hits, the motif', async () => {
+    expect(SOUND_TUNE).toBe(-1);
+    const { s, ctx } = await engine();
+    for (const cue of [() => s.press(), () => s.cardSelect(), () => s.draw(false), () => s.place(4, 9, 0, true), () => s.fruit(true), () => s.megaBomb(true), () => s.win(), () => s.turnFor(true)]) {
+      ctx.currentTime += 2;
+      cue();
+      expect(played.at(-1)!.rate).toBeCloseTo(semitones(-1), 9);
+    }
+  });
+  it('a voice with its own shift keeps it on top (the Throw-pile draw is still a third under the deck draw)', async () => {
+    const { s, ctx } = await engine();
+    s.draw(false);
+    ctx.currentTime += 1;
+    s.draw(true);
+    expect(played[1]!.rate / played[0]!.rate).toBeCloseTo(semitones(-4), 9);
   });
 });
 
@@ -352,7 +376,7 @@ describe('the turn ring', () => {
     ctx.currentTime += 3;
     expect(ring.warm).toBe(false);
     expect(ring.dull).toBe(false);
-    expect(ring.rate).toBe(1);
+    expect(ring.rate).toBe(TUNED);
   });
 });
 

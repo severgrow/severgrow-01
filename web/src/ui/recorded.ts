@@ -65,6 +65,12 @@ export type Voice = {
    */
   notes?: number; at?: number;
 };
+/**
+ * THE WHOLE GAME'S TUNING (owner, 2026-12-01, after hearing the set: "Can you pitch every sound
+ * -1"). Semitones applied to EVERY sound the engine plays, keys and hits included, so the set moves
+ * together and stays in tune with itself. One number: 0 is the foundry's own pitch.
+ */
+export const SOUND_TUNE = -1;
 /** Seconds per note in a note-set file (the foundry's SLOT; pinned against its manifest by a test). */
 export const NOTE_SLOT = 0.4;
 
@@ -359,7 +365,7 @@ export class RecordedFx {
     const stepOf = voice.pitch && opts.step !== undefined ? Math.round(opts.step) : null;
     const index = set ? noteIndex(voice, stepOf) : 0;
     const shift = !set && stepOf !== null ? scaleSemis(stepOf) * (voice.pitch === 'countDown' ? -1 : 1) : 0;
-    const rate = Math.max(0.25, Math.min(4, semitones((voice.semis ?? 0) + (opts.semis ?? 0) + shift)));
+    const rate = Math.max(0.25, Math.min(4, semitones(SOUND_TUNE + (voice.semis ?? 0) + (opts.semis ?? 0) + shift)));
     const begin = loaded.offset + (set ? index * NOTE_SLOT : 0);
     const dur = (set ? Math.min(NOTE_SLOT - 0.012, loaded.buffer.duration - begin) : loaded.buffer.duration - loaded.offset) / rate;
     if (dur <= 0) return false;

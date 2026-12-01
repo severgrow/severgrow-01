@@ -500,3 +500,10 @@ Browser suites: `sound-bank`, `futa04-critical`, `futa04-motion`, `cut-severe`.
 **Not checked: how any of it sounds.** These sounds were designed and measured, never heard. The
 recipes are standard struck-bar and plate models, but only ears can say whether they are beautiful.
 Also not checked: a real phone speaker, WebKit, the clip exporter's video output with the new files.
+
+## Tuning (2026-12-01, the owner after hearing the set: "I do like the direction, all sounds good.
+Can you pitch every sound -1")
+
+`SOUND_TUNE = -1` in `web/src/ui/recorded.ts`: every sound the engine plays is one semitone lower
+(keys and hits included, so the set moves together). One number; 0 is the foundry's own pitch. The
+clip studio's exporter follows it. The two listening files were re-sent a semitone down.
