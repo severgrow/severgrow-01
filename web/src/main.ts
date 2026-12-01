@@ -8989,7 +8989,7 @@ function clearGoSeeds(): void {
 /**
  * The finish card's Seeds line — the ONE place it is painted, for every mode and every path
  * (the first render, and the reward that arrives later from the server). The reward is not always
- * earned (a resignation or a timeout pays nothing, a win can be capped) and the number is verified
+ * earned (a resignation or a timeout pays only the winner, a win can be capped) and the number is verified
  * AFTER the card is on screen, so `paintSeedReward` owns all three states; here we only decide
  * whether its one moment may play, and it plays at most once per game (a re-render repaints still).
  */
@@ -9700,7 +9700,7 @@ function renderGameOver() {
     // is reset first, or the previous offline game's "+15 Seeds" would appear on a duel's card.
     // Then the one honest line: what the server reported this seat was paid (owner, 2026-10-24:
     // "seeds pending or shit like that"). No payload carries that award yet, so this is silence in
-    // practice — and it must be, because a daily cap pays 0 and a resignation pays nothing, so any
+    // practice — and it must be, because a daily cap pays 0 and a resignation pays only the winner, so any
     // number the client worked out for itself would be a guess. See `duelSeedsMessage`.
     clearGoSeeds();
     const snapshot = os.driver.snapshot();

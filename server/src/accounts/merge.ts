@@ -5,7 +5,9 @@
 // stayed behind on a guest nobody could reach again. Now the sign-in moves it across in ONE
 // transaction, so either all of it moves or none of it does:
 //
-//   Seeds           the guest's balance is ADDED to the account (a ledger row on each side)
+//   Seeds           the guest's balance is ADDED to the account (a ledger row on each side), except
+//                   Seeds the account was already paid for and repeatable Seeds past one day's cap
+//                   (owner 2026-12-01, `seedsCarriedByMerge` in merge-rules.ts)
 //   tiles           every tile the guest owns now belongs to the account
 //   facts           receipts, campaign clears, matches, tickets, offline stats move to the account,
 //                   so its achievements count both; a fact both already have stays the account's own
@@ -20,12 +22,12 @@
 // once, whichever device or retry asks) and its tokens are revoked. Only a guest is ever merged, and
 // only into a different player. A server without migration 0029 merges nothing (today's behaviour).
 import { newId } from '../ids.js';
-import { SEED_ECONOMY } from '../seeds/config.js';
+import { BETA_PAYOUT_MULTIPLIER, SEED_ECONOMY } from '../seeds/config.js';
 import type { PgClient, PgPool } from '../storage/postgres.js';
 import type { AccountCampaignBest, AccountCampaignProgressWire } from '../account-campaign-progress.js';
 import { mergeAccountGuide } from '../account-guide.js';
 import { EMPTY_PREFS, mergePrefs, parsePrefs } from '../account-prefs.js';
-import { mergeBlitzStreak, mergePracticeStreak, unionCampaignProgress } from './merge-rules.js';
+import { mergeBlitzStreak, mergePracticeStreak, seedsCarriedByMerge, unionCampaignProgress } from './merge-rules.js';
 
 /** What the player is told: what this device brought into the account. */
 export type MergeSummary = { seeds: number; tiles: number; levels: number };
@@ -69,20 +71,46 @@ export const mergeGuestIntoAccount = async (
     }
 
     // ---- Seeds: added, with a ledger row on each side ---------------------------------------------
+    // Not the Seeds the account was already paid for, and repeatable Seeds only up to one day's cap
+    // across every guest merged into this account today (`seedsCarriedByMerge`, owner 2026-12-01).
+    // Read BEFORE the receipts move below, while "the account also holds this key" is still true.
     let seeds = 0;
+    let repeatable = 0;
     const gw = (await q('select balance from seed_wallets where player_id = $1 for update', [g])).rows[0];
     if (gw && num(gw.balance) > 0) {
-      seeds = num(gw.balance);
-      await q('insert into seed_wallets (player_id) values ($1) on conflict do nothing', [a]);
-      await q('select balance from seed_wallets where player_id = $1 for update', [a]);
-      await q('update seed_wallets set balance = 0, lifetime_spent = lifetime_spent + $2 where player_id = $1', [g, seeds]);
-      const after = num((await q(
-        'update seed_wallets set balance = balance + $2, lifetime_earned = lifetime_earned + $2 where player_id = $1 returning balance',
-        [a, seeds])).rows[0]?.balance);
+      const paid = (await q(
+        `select coalesce(sum(r.awarded) filter (where dup.player_id is not null), 0) as duplicate,
+                coalesce(sum(r.awarded) filter (where dup.player_id is null and r.mode <> 'campaign'), 0) as repeatable
+         from seed_reward_receipts r
+         left join seed_reward_receipts dup on dup.player_id = $2 and dup.source_key = r.source_key
+         where r.player_id = $1`, [g, a])).rows[0];
+      const dayStart = Math.floor(now / 86_400_000) * 86_400_000;
+      const today = (await q(
+        `select coalesce(sum((summary->>'repeatable')::bigint), 0) as used from player_merges
+         where account_id = $1 and guest_id <> $2 and merged_at >= $3 and merged_at < $4`, [a, g, dayStart, dayStart + 86_400_000])).rows[0];
+      const plan = seedsCarriedByMerge({
+        balance: num(gw.balance), duplicatePaid: num(paid?.duplicate), repeatablePaid: num(paid?.repeatable),
+        repeatableMergedToday: num(today?.used),
+        dailyRepeatableCap: Math.round(SEED_ECONOMY.utcDailyRepeatableCap * BETA_PAYOUT_MULTIPLIER),
+      });
+      seeds = plan.carried;
+      repeatable = plan.repeatable;
       const ledger = `insert into seed_ledger (id, player_id, delta, balance_after, category, source_key, economy_version, created_at, metadata)
                       values ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)`;
-      await q(ledger, [newId(), g, -seeds, 0, 'account_merge_out', `merge:into:${a}`, SEED_ECONOMY.version, now, JSON.stringify({ accountId: a })]);
-      await q(ledger, [newId(), a, seeds, after, 'account_merge_in', `merge:from:${g}`, SEED_ECONOMY.version, now, JSON.stringify({ guestId: g })]);
+      await q('update seed_wallets set balance = 0, lifetime_spent = lifetime_spent + $2 where player_id = $1', [g, plan.carried + plan.withheld]);
+      if (plan.carried > 0) {
+        await q('insert into seed_wallets (player_id) values ($1) on conflict do nothing', [a]);
+        await q('select balance from seed_wallets where player_id = $1 for update', [a]);
+        const after = num((await q(
+          'update seed_wallets set balance = balance + $2, lifetime_earned = lifetime_earned + $2 where player_id = $1 returning balance',
+          [a, plan.carried])).rows[0]?.balance);
+        await q(ledger, [newId(), g, -plan.carried, plan.withheld, 'account_merge_out', `merge:into:${a}`, SEED_ECONOMY.version, now, JSON.stringify({ accountId: a })]);
+        await q(ledger, [newId(), a, plan.carried, after, 'account_merge_in', `merge:from:${g}`, SEED_ECONOMY.version, now, JSON.stringify({ guestId: g })]);
+      }
+      if (plan.withheld > 0) {
+        await q(ledger, [newId(), g, -plan.withheld, 0, 'account_merge_withheld', `merge:withheld:${a}`, SEED_ECONOMY.version, now,
+          JSON.stringify({ accountId: a, duplicatePaid: num(paid?.duplicate), repeatablePaid: num(paid?.repeatable) })]);
+      }
     }
 
     // ---- Tiles: they belong to the account now --------------------------------------------------
@@ -189,7 +217,8 @@ export const mergeGuestIntoAccount = async (
     // ---- The guest is retired --------------------------------------------------------------------
     await q('update player_tokens set revoked_at = $2 where player_id = $1 and revoked_at is null', [g, now]);
     const summary: MergeSummary = { seeds, tiles, levels };
-    await q('update player_merges set summary = $2::jsonb where guest_id = $1', [g, JSON.stringify(summary)]);
+    // `repeatable` rides on the stored row only (today's used room for the next merge); the player is told `summary`.
+    await q('update player_merges set summary = $2::jsonb where guest_id = $1', [g, JSON.stringify({ ...summary, repeatable })]);
     await q('commit');
     return summary;
   } catch (error) {

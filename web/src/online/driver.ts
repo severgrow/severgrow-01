@@ -218,7 +218,7 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
    * The award this seat was paid for the duel, if the server told us. Read DEFENSIVELY: the field is
    * not in `MatchViewPayload` today, so this is normally absent and the finish card shows no Seeds
    * line (see `MatchDriverSnapshot.seeds` for the one server change that fills it). Never inferred
-   * from the mode or the outcome — a daily cap pays 0 and a resignation pays nothing.
+   * from the mode or the outcome — a daily cap pays 0 and a resignation pays only the winner.
    */
   const readSettledSeeds = (view: MatchViewPayload): Pick<MatchDriverSnapshot, 'seeds'> => {
     const reported = (view as MatchViewPayload & { seeds?: SettledSeeds }).seeds;

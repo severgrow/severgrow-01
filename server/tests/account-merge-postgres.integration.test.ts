@@ -1,6 +1,7 @@
 // GUEST → EXISTING ACCOUNT: KEEP THE BEST OF BOTH, on REAL Postgres (migration 0029).
 // Owner decision 2026-11-18: highest campaign level and every cleared level / best result from both;
-// all achievements from both; the guest's Seeds ADDED; the guest's tiles move; practice streaks: the
+// all achievements from both; the guest's Seeds ADDED (since 2026-12-01: except Seeds the account
+// was already paid for, and repeatable Seeds past one day's cap); the guest's tiles move; practice streaks: the
 // higher best of each and the account's current streak. Nothing is lost, nothing counts twice.
 // REQUIRE_DATABASE=1 DATABASE_URL=postgres://postgres@127.0.0.1:55432/futalive PGSSL=disable
 import { randomUUID } from 'node:crypto';
@@ -8,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { poolFromUrl } from '../src/storage/pg-pool.js';
 import type { PgPool } from '../src/storage/postgres.js';
 import { mergeGuestIntoAccount } from '../src/accounts/merge.js';
+import { BETA_PAYOUT_MULTIPLIER, SEED_ECONOMY } from '../src/seeds/config.js';
 
 const url = process.env.DATABASE_URL;
 const enabled = process.env.REQUIRE_DATABASE === '1' && !!url;
@@ -62,12 +64,16 @@ describe.skipIf(!enabled)('guest merged into an existing account (real Postgres)
     await token(guest);
 
     const summary = await mergeGuestIntoAccount(pool, { guestId: guest, accountId: account, now: 1000 });
-    expect(summary).toEqual({ seeds: 120, tiles: 2, levels: 2 });
+    // Both were paid 20 for level 2, so that 20 is not brought a second time (owner, 2026-12-01:
+    // "close the Seeds farming hole"; this test used to pin the whole 120 arriving).
+    expect(summary).toEqual({ seeds: 100, tiles: 2, levels: 2 });
 
     const w = (await q(`select player_id, balance from seed_wallets where player_id = any($1)`, [[guest, account]])).rows;
-    expect(Object.fromEntries(w.map((r) => [r.player_id, Number(r.balance)]))).toEqual({ [guest]: 0, [account]: 620 });
-    const ledger = (await q(`select player_id, delta, balance_after from seed_ledger where player_id = any($1) order by delta`, [[guest, account]])).rows;
-    expect(ledger.map((r) => [r.player_id, Number(r.delta), Number(r.balance_after)])).toEqual([[guest, -120, 0], [account, 120, 620]]);
+    expect(Object.fromEntries(w.map((r) => [r.player_id, Number(r.balance)]))).toEqual({ [guest]: 0, [account]: 600 });
+    const ledger = (await q(`select player_id, delta, balance_after, category from seed_ledger where player_id = any($1) order by delta`, [[guest, account]])).rows;
+    expect(ledger.map((r) => [r.player_id, Number(r.delta), Number(r.balance_after), r.category])).toEqual([
+      [guest, -100, 20, 'account_merge_out'], [guest, -20, 0, 'account_merge_withheld'], [account, 100, 600, 'account_merge_in'],
+    ]);
 
     const owners = (await q(`select cell_id, owner_id from world_claims where cell_id = any($1) order by cell_id`, [[t1, t2, t3]])).rows;
     expect(owners.every((r) => r.owner_id === account)).toBe(true);
@@ -102,6 +108,54 @@ describe.skipIf(!enabled)('guest merged into an existing account (real Postgres)
     expect([again, race]).toEqual([null, null]);
     const bal = (await q(`select balance from seed_wallets where player_id = $1`, [account])).rows[0];
     expect(Number(bal!.balance)).toBe(40);
+  });
+
+  // ---- The farming hole (owner, 2026-12-01) --------------------------------------------------------
+  const balanceOf = async (id: string) => Number((await q(`select balance from seed_wallets where player_id = $1`, [id])).rows[0]?.balance ?? 0);
+  const DAY = 86_400_000;
+
+  it('throwaway guests that each clear the SAME levels feed an account only once', async () => {
+    const account = await player('account');
+    const brought: number[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      const guest = await player('guest');
+      await wallet(guest, 300);
+      await receipt(guest, 'lesson:10', 'campaign', 200);
+      await receipt(guest, 'campaign:c2-11', 'campaign', 30);
+      await receipt(guest, 'campaign:c2-12', 'campaign', 70);
+      brought.push((await mergeGuestIntoAccount(pool, { guestId: guest, accountId: account, now: 5 * DAY + i }))!.seeds);
+      expect(await balanceOf(guest), 'nothing is left on a retired guest').toBe(0);
+    }
+    expect(brought).toEqual([300, 0, 0, 0]);
+    expect(await balanceOf(account)).toBe(300);
+  });
+
+  it('Seeds from duels the guest played AGAINST the account are not brought in', async () => {
+    const guest = await player('guest');
+    const account = await player('account');
+    await wallet(guest, 80);
+    await wallet(account, 16);
+    await receipt(guest, 'duel:thrown-1', 'queue', 60);
+    await receipt(account, 'duel:thrown-1', 'queue', 16);
+    await receipt(guest, 'duel:honest-1', 'queue', 20);
+    expect((await mergeGuestIntoAccount(pool, { guestId: guest, accountId: account, now: 6 * DAY }))!.seeds).toBe(20);
+    expect(await balanceOf(account)).toBe(36);
+  });
+
+  it('repeatable Seeds arrive only up to one day\'s cap per account per UTC day, across all its merges', async () => {
+    const account = await player('account');
+    const farm = async (now: number, seeds: number) => {
+      const guest = await player('guest');
+      await wallet(guest, seeds);
+      await receipt(guest, `duel:${randomUUID()}`, 'queue', seeds);
+      return (await mergeGuestIntoAccount(pool, { guestId: guest, accountId: account, now }))!.seeds;
+    };
+    const cap = Math.round(SEED_ECONOMY.utcDailyRepeatableCap * BETA_PAYOUT_MULTIPLIER);
+    expect(await farm(7 * DAY + 1, cap - 200)).toBe(cap - 200);
+    expect(await farm(7 * DAY + 2, 500)).toBe(200);
+    expect(await farm(7 * DAY + 3, 500)).toBe(0);
+    expect(await farm(8 * DAY + 1, 500), 'a new UTC day has its own room').toBe(500);
+    expect(await balanceOf(account)).toBe(cap + 500);
   });
 
   it('never merges an account into another account, or a player into itself', async () => {

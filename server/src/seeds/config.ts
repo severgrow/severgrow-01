@@ -30,6 +30,17 @@ export const SEED_ECONOMY = Object.freeze({
    *  2026-11-04: "Replace the selling icon button with 'Sell' and pay 50 seeds for that instead of 100". */
   tileSaleReturn: 50,
   utcDailyRepeatableCap: 600,
+  /**
+   * QUITTING NO LONGER COSTS THE WINNER (owner, 2026-12-01): when a duel ends by resignation or by
+   * the clock, the winner is paid the normal win and the player who quit or timed out is paid
+   * nothing. Before this such a duel paid nobody, so a losing player could quit to take the reward away.
+   *
+   * It pays only once the duel has really been played: the engine's turn counter (starts at 1, one
+   * per player-turn) must have reached this number, i.e. each side has finished three turns. Below
+   * it a forfeit still pays nobody, so two accounts cannot farm wins by joining and quitting at once.
+   * The daily and same-opponent limits apply to a forfeit win exactly as to any other win.
+   */
+  forfeitPaysFromTurn: 7,
   online: {
     queue: { win: 30, loss: 8, draw: 12, dailyMatches: 20, pairDailyMatches: 5 },
     friend: { win: 15, loss: 4, draw: 6, dailyMatches: 10, pairDailyMatches: 3 },

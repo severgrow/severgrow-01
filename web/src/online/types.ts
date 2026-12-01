@@ -68,7 +68,7 @@ export type MatchDriverSnapshot = {
    * or a timeout settles nobody, so those payloads carry no field and the card shows no line.
    *
    * The client still reads it DEFENSIVELY and never infers an amount from the mode or the outcome —
-   * a daily cap pays 0, and a resignation pays nothing, so a guessed number would print money
+   * a daily cap pays 0, and a resignation pays only the winner, so a guessed number would print money
    * nobody received (see `duelSeedsMessage` in ui/seed-reveal.ts).
    */
   seeds?: SettledSeeds;
