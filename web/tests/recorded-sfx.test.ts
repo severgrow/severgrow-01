@@ -15,15 +15,25 @@
 //     stay silent;
 //   - the page built its engines with SOUND_REMOVED -> with soundRemoved(), which the /test switch
 //     (?sound=on) can lift for one tab.
+//
+// PHASE 3 (owner, 2026-12-01: "the growing still uses the awful velcro sound bro I hate it ... cards
+// dealing should have sounds ... Beautiful sounds only"). OWNER CHANGED THESE RULES, tests rewritten:
+//   - "every palette take is one of the owner's takes" -> every file is rendered by the sound foundry
+//     into audio/fx/ (generated wood, glass and metal in key; his key, card and stone clicks cleaned);
+//   - pitched sounds were one take sped up or slowed -> each note is its own recording in a note set,
+//     so a pitch rule picks a NOTE and the playback speed never changes;
+//   - every cut was the same take -> Small/Severe is the snap, Big/Huge the snap on a low body;
+//   - the win was the coins -> the motif (win / draw / loss); the coins open the Seeds payout;
+//   - the turn ring went through the engine's warm room -> it is a designed, dry sound.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PALETTE, RecordedFx, SAME_INSTANT, SFX_SETS, THEIRS, clearSharedTakes, onsetOf, scaleSemis, semitones } from '../src/ui/recorded.js';
+import { NOTE_SLOT, PALETTE, RecordedFx, SAME_INSTANT, THEIRS, clearSharedTakes, noteIndex, onsetOf } from '../src/ui/recorded.js';
 import type { PaletteName } from '../src/ui/recorded.js';
 import { SOUND_REMOVED, Sound } from '../src/ui/sound.js';
 
 const root = (p: string) => fileURLToPath(new URL(p, import.meta.url));
-const FOLDER = root('../public/audio/sfx/');
+const FOLDER = root('../public/audio/fx/');
 
 type Played = { file: string; at: number; offset: number; rate: number; peak: number; warm: boolean; dull: boolean; stoppedAt: number | null };
 const played: Played[] = [];
@@ -46,7 +56,8 @@ class Node_ {
 }
 class Buf {
   data: Float32Array;
-  constructor(public file: string, len = 4410) { this.data = new Float32Array(len).fill(0.3); }
+  // long enough to hold a nine-note set (9 x NOTE_SLOT)
+  constructor(public file: string, len = 44100 * 4) { this.data = new Float32Array(len).fill(0.3); }
   get duration() { return this.data.length / 44100; }
   get sampleRate() { return 44100; }
   getChannelData() { return this.data; }
@@ -98,11 +109,11 @@ const last = () => played.at(-1)?.file;
 beforeEach(() => { played.length = 0; });
 
 describe('the palette: short, fixed takes only', () => {
-  it('every palette take is in the repo and is one of the owner\'s takes', () => {
-    const owner = new Set(Object.values(SFX_SETS).flat());
+  it('every palette file is in the repo, rendered by the foundry into audio/fx/', () => {
+    const manifest = JSON.parse(readFileSync(root('../src/ui/fx-manifest.json'), 'utf8')) as { sounds: Record<string, unknown> };
     for (const [name, v] of Object.entries(PALETTE)) {
       expect(existsSync(FOLDER + v.file), name).toBe(true);
-      expect(owner.has(v.file), name).toBe(true);
+      expect(v.file.replace('.mp3', '') in manifest.sounds, `${name}: ${v.file} is in the foundry's manifest`).toBe(true);
     }
   });
 
@@ -120,7 +131,7 @@ describe('the palette: short, fixed takes only', () => {
   });
 
   it('a take starts where its sound starts, not on the MP3\'s silent lead-in', () => {
-    const b = new Buf('x');
+    const b = new Buf('x', 4410);
     b.data.fill(0, 0, 1000);
     expect(onsetOf(b as unknown as AudioBuffer)).toBeCloseTo((1000 - 8) / 44100, 5);
   });
@@ -149,11 +160,12 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     ['your tile lands', (s) => s.place(3, 9, 0, true), 'land'],
     ['their tile lands (the same take as mine)', (s) => s.place(3, 9, 0, false), 'land'],
     ['the opponent draws', (s) => s.rustle(), 'draw'],
-    ['an enemy tile overgrown', (s) => s.sparks(), 'overgrow'],
+    ['an enemy tile taken', (s) => s.place(3, 9, 0, true, true), 'landTake'],
     ['a gold hex taken', (s) => s.chime(), 'gold'],
     ['saved / copied', (s) => s.done(), 'done'],
     ['a Bloom locks in', (s) => s.bloom(), 'bloom'],
-    ['your cut', (s) => s.cutBig(), 'cut'],
+    ['your cut', (s) => s.cutMedium(), 'cut'],
+    ['your big cut', (s) => s.cutBig(), 'cutBig'],
     ['they cut yours', (s) => s.cutMe(), 'cutMe'],
     ['a Bomb', (s) => s.fruit(), 'bomb'],
     ['a Blast', (s) => s.megaBomb(), 'blast'],
@@ -161,8 +173,9 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     ['an illegal move', (s) => s.illegal(), 'illegal'],
     ['a switch on', (s) => s.toggle(true), 'toggleOn'],
     ['the deal', (s) => s.shuffle(), 'deal'],
-    ['the win: the coins', (s) => s.win(), 'coins'],
-    ['the Surround finish: the coins', (s) => s.sigh(), 'coins'],
+    ['the win: the motif', (s) => s.win(), 'win'],
+    ['a draw: the motif left hanging', (s) => s.drawGame(), 'drawGame'],
+    ['the Surround finish: the heavy cut', (s) => s.sigh(), 'cutBig'],
     ['the loss', (s) => s.lose(), 'lose'],
   ];
   for (const [what, fn, name] of CASES) {
@@ -175,44 +188,61 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     });
   }
 
-  it('every cut size is the same take; a bigger cut is only a little louder', async () => {
+  it('a cut is the dry snap; a Big or Huge cut is the snap on a low body', async () => {
     const { s, ctx } = await engine();
-    const peaks: number[] = [];
+    const files: string[] = [];
     for (const cut of [() => s.cutSmall(), () => s.cutMedium(), () => s.cutBig(), () => s.cutHuge()]) {
       ctx.currentTime += 1;
       cut();
-      expect(last()).toBe(PALETTE.cut.file);
-      peaks.push(played.at(-1)!.peak);
+      files.push(last()!);
     }
-    for (let i = 1; i < peaks.length; i++) expect(peaks[i]!).toBeGreaterThan(peaks[i - 1]!);
+    expect(files).toEqual([PALETTE.cut.file, PALETTE.cut.file, PALETTE.cutBig.file, PALETTE.cutBig.file]);
   });
 
-  it('a Bloom\'s cards: the same take, one step of the key higher each (a count, not variety)', async () => {
+  const noteOf = (p: Played): number => Math.round(p.offset / NOTE_SLOT);
+
+  it('a Bloom\'s tiles: the next note of the key each (a count, not variety), never a faster tape', async () => {
     const { s, ctx } = await engine();
-    for (let i = 0; i < 3; i++) { ctx.currentTime += 0.3; s.bloomTile(i, 3, true); }
-    expect(played.map((p) => p.file)).toEqual(Array(3).fill(PALETTE.bloomCard.file));
-    expect(played[0]!.rate).toBeCloseTo(1, 5);
-    expect(played[1]!.rate).toBeCloseTo(semitones(scaleSemis(1)), 5);
-    expect(played[2]!.rate).toBeCloseTo(semitones(scaleSemis(2)), 5);
+    for (let i = 0; i < 4; i++) { ctx.currentTime += 0.5; s.bloomTile(i, 4, true); }
+    expect(played.map((p) => p.file)).toEqual(Array(4).fill(PALETTE.bloomCard.file));
+    expect(played.map(noteOf)).toEqual([0, 1, 2, 3]);
+    expect(new Set(played.map((p) => p.rate))).toEqual(new Set([1]));
   });
 
-  it('a tile\'s note is its card value: nine rising notes, the same for both players', async () => {
+  it('a tile\'s note is its card value: nine notes, each its own recording, the same for both players', async () => {
     const { s, ctx } = await engine();
-    const mine: number[] = [];
-    for (let v = 1; v <= 9; v++) { ctx.currentTime += 1; s.place(v, 9, 0, true); mine.push(played.at(-1)!.rate); }
-    for (let i = 1; i < mine.length; i++) expect(mine[i]!).toBeGreaterThan(mine[i - 1]!);
-    expect(mine[0]).toBeCloseTo(1, 5);
+    for (let v = 1; v <= 9; v++) { ctx.currentTime += 1; s.place(v, 9, 0, true); }
+    expect(played.map(noteOf)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(new Set(played.map((p) => p.rate))).toEqual(new Set([1]));
     ctx.currentTime += 1;
     s.place(6, 9, 0, false);
-    expect(played.at(-1)!.rate).toBeCloseTo(mine[5]!, 5);
+    expect(noteOf(played.at(-1)!)).toBe(5);
+    ctx.currentTime += 1;
+    s.place(6, 9, 0, true, true);
+    expect(played.at(-1)!.file).toBe(PALETTE.landTake.file);
+    expect(noteOf(played.at(-1)!)).toBe(5);
   });
 
-  it('their tiles falling in my cut: one soft tap per ring, stepping DOWN the key', async () => {
+  it('a note never runs into the next one in its file', async () => {
     const { s, ctx } = await engine();
-    for (let i = 0; i < 3; i++) { ctx.currentTime += 0.3; s.cascadePop(i); }
-    expect(played.map((p) => p.file)).toEqual(Array(3).fill(PALETTE.cutTick.file));
-    expect(played[1]!.rate).toBeLessThan(played[0]!.rate);
-    expect(played[2]!.rate).toBeLessThan(played[1]!.rate);
+    s.place(4, 9, 0, true);
+    const p = played.at(-1)!;
+    ctx.currentTime += 1;
+    expect(p.stoppedAt! - p.at).toBeLessThanOrEqual(NOTE_SLOT);
+  });
+
+  it('their tiles falling in my cut: one glass tap per ring, stepping DOWN from high', async () => {
+    const { s, ctx } = await engine();
+    for (let i = 0; i < 4; i++) { ctx.currentTime += 0.5; s.cascadePop(i); }
+    expect(played.map((p) => p.file)).toEqual(Array(4).fill(PALETTE.cutTick.file));
+    expect(played.map(noteOf)).toEqual([7, 6, 5, 4]);
+  });
+
+  it('a count past the set stays on its last note (it never wraps or squeaks)', () => {
+    expect(noteIndex(PALETTE.seedTick, 20)).toBe(8);
+    expect(noteIndex(PALETTE.cutTick, 20)).toBe(0);
+    expect(noteIndex(PALETTE.gold, null)).toBe(8);
+    expect(noteIndex(PALETTE.land, null)).toBe(0);
   });
 
   it('Seeds count: the coins first, then one glass tick per step, a semitone higher each', async () => {
@@ -260,6 +290,7 @@ describe('the opponent: the same sound, duller and 3 dB softer, never another pi
       const theirs = played.at(-1)!;
       expect(theirs.file).toBe(mine.file);
       expect(theirs.rate).toBeCloseTo(mine.rate, 6);
+      expect(theirs.offset).toBeCloseTo(mine.offset, 6);
       expect(theirs.peak / mine.peak).toBeCloseTo(THEIRS.gain, 3);
       expect(mine.dull).toBe(false);
       expect(theirs.dull).toBe(true);
@@ -291,7 +322,7 @@ describe('never two at once', () => {
     ctx.currentTime = 9;
     s.cutBig();
     s.press();
-    expect(played.at(-1)!.file).toBe(PALETTE.cut.file);
+    expect(played.at(-1)!.file).toBe(PALETTE.cutBig.file);
     // after the instant, the next sound does cut it
     ctx.currentTime += SAME_INSTANT + 0.01;
     s.press();
@@ -314,17 +345,14 @@ describe('the turn ring', () => {
     expect(theirs.peak).toBeLessThan(mine.peak);
   });
 
-  it('warm and soft: through the low-pass room, a touch lower, quieter', async () => {
+  it('the ring is a designed sound: dry, at its own pitch, and nothing else is filtered when it is mine', async () => {
     const { s, ctx } = await engine();
     s.turnFor(true);
     const ring = played.at(-1)!;
     ctx.currentTime += 3;
-    expect(ring.warm).toBe(true);
-    expect(ring.rate).toBeLessThan(1);
-    expect(ring.peak).toBeLessThan(0.5);
-    // no other sound goes through the room
-    s.press();
-    expect(played.at(-1)!.warm).toBe(false);
+    expect(ring.warm).toBe(false);
+    expect(ring.dull).toBe(false);
+    expect(ring.rate).toBe(1);
   });
 });
 

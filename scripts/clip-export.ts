@@ -17,13 +17,13 @@ import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
-import { clipSoundFile, clipSoundSemis } from '../web/src/clip/sound-map.js';
+import { clipSoundFile, clipSoundSeconds, clipSoundSemis } from '../web/src/clip/sound-map.js';
 
 const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = resolve(ROOT, 'web/dist');
 const PUZZLES = resolve(ROOT, 'web/public/clip-puzzles');
-const SFX = resolve(ROOT, 'web/public/audio/sfx');
+const SFX = resolve(ROOT, 'web/public/audio/fx');
 const OUT = resolve(process.env.CLIP_OUT ?? resolve(ROOT, '..', 'severgrow-clip-output'));
 
 const arg = (name: string): string | null => {
@@ -177,7 +177,10 @@ const audioFilter = (plan: Plan): string[] => {
     const pitch = semis
       ? `asetrate=${Math.round(44_100 * ratio)},aresample=44100,atempo=${(1 / ratio).toFixed(6)},`
       : '';
-    filters.push(`[${i + 1}:a]aformat=sample_rates=44100:channel_layouts=stereo,${pitch}volume=${vol},adelay=delays=${Math.round(s.at)}:all=1[s${i}]`);
+    // A note-set file holds nine notes: the clip plays its first note only, as the page does.
+    const seconds = clipSoundSeconds(s.sound);
+    const cut = seconds === null ? '' : `atrim=0:${seconds.toFixed(3)},`;
+    filters.push(`[${i + 1}:a]${cut}aformat=sample_rates=44100:channel_layouts=stereo,${pitch}volume=${vol},adelay=delays=${Math.round(s.at)}:all=1[s${i}]`);
   });
   const mix = sounds.map((_, i) => `[s${i}]`).join('');
   filters.push(`${mix}amix=inputs=${sounds.length}:normalize=0:dropout_transition=0,alimiter=limit=0.95,apad=whole_dur=14,aformat=sample_rates=44100:channel_layouts=stereo[a]`);

@@ -615,6 +615,7 @@ const sound = new Sound(soundRemoved(), recorded);
 // only vibration motor a browser can reach); `?sound=debug` adds the live list of cues.
 if (soundTestMode() !== 'off') setHapticsGate(() => settings.sound);
 if (soundTestMode() === 'debug') void import('./ui/sound-debug.js').then((m) => m.mountSoundDebug(sound));
+if (soundTestMode() === 'lab') void import('./ui/sound-lab.js').then((m) => m.mountSoundLab());
 // The key takes decode while the menu is idle, so even the first tap plays a recording.
 if (typeof window !== 'undefined') {
   const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
@@ -4933,8 +4934,8 @@ async function playStep(step: Step, my: number) {
           if (st.heavy) flourish.topRank(t.key, MOTION.move * f * 0.6);
           const str = t.strength ?? 1;
           const maxRank = session?.state.config.maxRank ?? 9;
-          if (st.heavy) sound.placeTop(str, maxRank, 0, by === HUMAN);
-          else sound.place(str, maxRank, 0, by === HUMAN);
+          if (st.heavy) sound.placeTop(str, maxRank, 0, by === HUMAN, t.replaced);
+          else sound.place(str, maxRank, 0, by === HUMAN, t.replaced);
           if (session?.state.terrain[t.key] === 'rich') {
             sound.chime(0.08);
             if (!b.fadeOnly) flourish.gold(t.key, f);
@@ -4947,6 +4948,8 @@ async function playStep(step: Step, my: number) {
         }
         if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false);
         if (bloom && !b.fadeOnly) flourish.bow(step.tiles.map((t) => t.key), f);
+        // the run resolves: the Bloom's ring lands with the bow
+        if (bloom) sound.bloom(step.tiles.length, by === HUMAN);
         if (bloom && by === HUMAN) {
           const hp = hapticFor('bloomFinish', settings);
           if (hp) vibrate(true, hp as number | number[]);
@@ -5008,8 +5011,8 @@ async function playStep(step: Step, my: number) {
         if (!bloom) {
           const str = t.strength ?? 1;
           const maxRank = session?.state.config.maxRank ?? 9;
-          if (st.heavy) sound.placeTop(str, maxRank, delay / 1000, by === HUMAN);
-          else sound.place(str, maxRank, delay / 1000, by === HUMAN);
+          if (st.heavy) sound.placeTop(str, maxRank, delay / 1000, by === HUMAN, t.replaced);
+          else sound.place(str, maxRank, delay / 1000, by === HUMAN, t.replaced);
         }
         if (session?.state.terrain[t.key] === 'rich') {
           sound.chime(delay / 1000 + 0.08);
@@ -5383,7 +5386,9 @@ async function playStep(step: Step, my: number) {
     case 'end': {
       if (!show()) return;
       const won = step.result.winner === HUMAN;
+      // the motif: bright on a win, left hanging on a draw, softly falling on a loss
       if (won) sound.win();
+      else if (step.result.winner === null) sound.drawGame();
       else sound.lose();
       {
         const hp = hapticFor(won ? 'win' : 'lose', settings);

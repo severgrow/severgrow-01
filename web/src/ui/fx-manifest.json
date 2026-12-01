@@ -1,0 +1,325 @@
+{
+ "key": "A minor pentatonic",
+ "root_hz": 220.0,
+ "slot_seconds": 0.4,
+ "sounds": {
+  "blast": {
+   "audible": 1.225,
+   "centroid_hz": 723,
+   "kb": 12.5,
+   "layer": "moment",
+   "loud_db": -14.0,
+   "peak_db": -9.8,
+   "seconds": 1.25
+  },
+  "bloom": {
+   "audible": 0.74,
+   "centroid_hz": 2020,
+   "kb": 8.2,
+   "layer": "moment",
+   "loud_db": -16.0,
+   "peak_db": -6.9,
+   "seconds": 0.795
+  },
+  "bomb": {
+   "audible": 0.619,
+   "centroid_hz": 582,
+   "kb": 6.7,
+   "layer": "moment",
+   "loud_db": -15.0,
+   "peak_db": -10.4,
+   "seconds": 0.648
+  },
+  "card": {
+   "audible": 0.048,
+   "centroid_hz": 4264,
+   "kb": 1.0,
+   "layer": "touch",
+   "loud_db": -27.0,
+   "peak_db": -7.4,
+   "seconds": 0.06
+  },
+  "close": {
+   "audible": 0.137,
+   "centroid_hz": 1823,
+   "kb": 1.8,
+   "layer": "touch",
+   "loud_db": -27.0,
+   "peak_db": -9.4,
+   "seconds": 0.14
+  },
+  "coins": {
+   "audible": 0.288,
+   "centroid_hz": 5110,
+   "kb": 3.3,
+   "layer": "growth",
+   "loud_db": -22.9,
+   "peak_db": -1.5,
+   "seconds": 0.3
+  },
+  "cut": {
+   "audible": 0.085,
+   "centroid_hz": 1476,
+   "kb": 1.6,
+   "layer": "moment",
+   "loud_db": -18.0,
+   "peak_db": -3.6,
+   "seconds": 0.13
+  },
+  "cut-big": {
+   "audible": 0.427,
+   "centroid_hz": 1145,
+   "kb": 4.9,
+   "layer": "moment",
+   "loud_db": -16.0,
+   "peak_db": -6.2,
+   "seconds": 0.462
+  },
+  "cut-me": {
+   "audible": 0.305,
+   "centroid_hz": 690,
+   "kb": 3.8,
+   "layer": "moment",
+   "loud_db": -20.0,
+   "peak_db": -12.5,
+   "seconds": 0.34
+  },
+  "deal": {
+   "audible": 0.466,
+   "centroid_hz": 2408,
+   "kb": 5.1,
+   "layer": "growth",
+   "loud_db": -24.0,
+   "peak_db": -7.3,
+   "seconds": 0.476
+  },
+  "done": {
+   "audible": 0.109,
+   "centroid_hz": 3376,
+   "kb": 1.6,
+   "layer": "touch",
+   "loud_db": -26.0,
+   "peak_db": -15.2,
+   "seconds": 0.11
+  },
+  "draw": {
+   "audible": 0.062,
+   "centroid_hz": 2065,
+   "kb": 1.0,
+   "layer": "growth",
+   "loud_db": -23.0,
+   "peak_db": -5.9,
+   "seconds": 0.068
+  },
+  "draw-game": {
+   "audible": 0.932,
+   "centroid_hz": 1360,
+   "kb": 10.0,
+   "layer": "moment",
+   "loud_db": -18.0,
+   "peak_db": -8.7,
+   "seconds": 0.975
+  },
+  "final-turns": {
+   "audible": 0.655,
+   "centroid_hz": 1737,
+   "kb": 7.2,
+   "layer": "growth",
+   "loud_db": -22.0,
+   "peak_db": -14.3,
+   "seconds": 0.7
+  },
+  "glass": {
+   "audible": 3.532,
+   "centroid_hz": 1375,
+   "kb": 35.5,
+   "layer": "growth",
+   "loud_db": -23.0,
+   "measured_hz": [
+    440.19,
+    522.95,
+    587.4,
+    659.18,
+    783.69,
+    880.37,
+    1046.63,
+    1174.8,
+    1318.36
+   ],
+   "notes_hz": [
+    440.0,
+    523.25,
+    587.33,
+    659.26,
+    783.99,
+    880.0,
+    1046.5,
+    1174.66,
+    1318.51
+   ],
+   "peak_db": -15.1,
+   "seconds": 3.6
+  },
+  "hex": {
+   "audible": 0.054,
+   "centroid_hz": 2185,
+   "kb": 1.0,
+   "layer": "touch",
+   "loud_db": -27.0,
+   "peak_db": -9.2,
+   "seconds": 0.06
+  },
+  "key": {
+   "audible": 0.058,
+   "centroid_hz": 1982,
+   "kb": 1.0,
+   "layer": "touch",
+   "loud_db": -27.0,
+   "peak_db": -6.1,
+   "seconds": 0.07
+  },
+  "lose": {
+   "audible": 1.175,
+   "centroid_hz": 970,
+   "kb": 12.3,
+   "layer": "moment",
+   "loud_db": -19.0,
+   "peak_db": -9.2,
+   "seconds": 1.21
+  },
+  "match-found": {
+   "audible": 0.741,
+   "centroid_hz": 1163,
+   "kb": 8.2,
+   "layer": "moment",
+   "loud_db": -18.0,
+   "peak_db": -9.5,
+   "seconds": 0.79
+  },
+  "no": {
+   "audible": 0.192,
+   "centroid_hz": 454,
+   "kb": 2.3,
+   "layer": "touch",
+   "loud_db": -26.0,
+   "peak_db": -14.1,
+   "seconds": 0.192
+  },
+  "notify": {
+   "audible": 0.592,
+   "centroid_hz": 1320,
+   "kb": 6.7,
+   "layer": "growth",
+   "loud_db": -23.0,
+   "peak_db": -16.0,
+   "seconds": 0.64
+  },
+  "take": {
+   "audible": 3.575,
+   "centroid_hz": 962,
+   "kb": 35.5,
+   "layer": "growth",
+   "loud_db": -19.5,
+   "measured_hz": [
+    219.73,
+    261.47,
+    293.7,
+    329.59,
+    391.85,
+    440.19,
+    523.68,
+    587.4,
+    659.18
+   ],
+   "notes_hz": [
+    220.0,
+    261.63,
+    293.66,
+    329.63,
+    392.0,
+    440.0,
+    523.25,
+    587.33,
+    659.26
+   ],
+   "peak_db": -9.3,
+   "seconds": 3.6
+  },
+  "throw": {
+   "audible": 0.096,
+   "centroid_hz": 687,
+   "kb": 1.3,
+   "layer": "growth",
+   "loud_db": -22.0,
+   "peak_db": -10.7,
+   "seconds": 0.1
+  },
+  "toggle-off": {
+   "audible": 0.053,
+   "centroid_hz": 2114,
+   "kb": 1.0,
+   "layer": "touch",
+   "loud_db": -27.0,
+   "peak_db": -5.4,
+   "seconds": 0.06
+  },
+  "toggle-on": {
+   "audible": 0.054,
+   "centroid_hz": 2057,
+   "kb": 1.0,
+   "layer": "touch",
+   "loud_db": -27.0,
+   "peak_db": -5.6,
+   "seconds": 0.06
+  },
+  "turn": {
+   "audible": 0.584,
+   "centroid_hz": 613,
+   "kb": 6.7,
+   "layer": "moment",
+   "loud_db": -22.0,
+   "peak_db": -15.0,
+   "seconds": 0.652
+  },
+  "win": {
+   "audible": 1.325,
+   "centroid_hz": 1283,
+   "kb": 13.8,
+   "layer": "moment",
+   "loud_db": -15.0,
+   "peak_db": -6.2,
+   "seconds": 1.375
+  },
+  "wood": {
+   "audible": 3.572,
+   "centroid_hz": 942,
+   "kb": 35.5,
+   "layer": "growth",
+   "loud_db": -21.0,
+   "measured_hz": [
+    219.73,
+    261.47,
+    293.7,
+    329.59,
+    391.85,
+    440.19,
+    523.68,
+    587.4,
+    659.18
+   ],
+   "notes_hz": [
+    220.0,
+    261.63,
+    293.66,
+    329.63,
+    392.0,
+    440.0,
+    523.25,
+    587.33,
+    659.26
+   ],
+   "peak_db": -13.0,
+   "seconds": 3.6
+  }
+ }
+}

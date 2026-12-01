@@ -19,7 +19,14 @@ import MAP from './sfx-map.json';
 /** The owner's full map (kept for reference; the game plays only `PALETTE`). */
 export const SFX_SETS: Readonly<Record<string, readonly string[]>> = MAP.sets;
 /** Where the takes are served, relative to the page (works at the root and at /test/). */
-export const SFX_FOLDER = 'audio/sfx/';
+/**
+ * PHASE 3 (owner, 2026-12-01: "the growing still uses the awful velcro sound ... beautiful sounds
+ * only"): the game no longer plays the raw recordings. Every file it plays is rendered by the sound
+ * foundry (scripts/sound-foundry/foundry.py) into `audio/fx/`: generated wood, glass and metal tones
+ * in key, plus the owner's own key, card and stone clicks cleaned up. The 174 raw takes stay in
+ * `audio/sfx/` (owner: "for now leave in repo") and are never fetched.
+ */
+export const SFX_FOLDER = 'audio/fx/';
 /** Below this the start of a take is the MP3's padding, not the sound. */
 const ONSET = 0.004;
 /** A short fade in and out on every voice, so a trimmed take never clicks. */
@@ -49,7 +56,17 @@ export type Priority = 1 | 2 | 3;
  */
 export type Layer = 'touch' | 'growth' | 'moment';
 export type PitchRule = 'value' | 'count' | 'countDown';
-export type Voice = { file: string; volume: number; priority: Priority; layer: Layer; semis?: number; warm?: boolean; pitch?: PitchRule; cooldown?: number };
+export type Voice = {
+  file: string; volume: number; priority: Priority; layer: Layer; semis?: number; warm?: boolean; pitch?: PitchRule; cooldown?: number;
+  /**
+   * A NOTE SET: the file holds `notes` notes of the key, one every `NOTE_SLOT` seconds, each rendered
+   * at its own pitch (nothing is sped up to reach a note). A pitch rule then picks the note; `at` is
+   * the note a voice without a rule always plays, and where a 'countDown' starts.
+   */
+  notes?: number; at?: number;
+};
+/** Seconds per note in a note-set file (the foundry's SLOT; pinned against its manifest by a test). */
+export const NOTE_SLOT = 0.4;
 
 /**
  * THE KEY, IN ONE PLACE (owner, 2026-12-01: A minor pentatonic). Every pitched sound steps along
@@ -71,59 +88,70 @@ export const THEIRS = Object.freeze({ gain: 10 ** (-3 / 20), lowpass: 1800 });
 
 /** THE PALETTE: every sound the game makes, one fixed take each. */
 export const PALETTE = Object.freeze({
-  // ---- TOUCH: one sound per kind of control, always the same ------------------------------------
+  // ---- TOUCH: the owner's own clicks, cleaned; one sound per kind of control -----------------------
   /** Every key: menu, submenus, sheets, the planet's buttons, PLAY, Back. */
-  key: { file: 'ui_press_04.mp3', volume: 0.8, priority: 1, layer: 'touch' },
+  key: { file: 'key.mp3', volume: 0.9, priority: 1, layer: 'touch' },
   /** A card in your hand picked. */
-  card: { file: 'ui_key_01.mp3', volume: 0.55, priority: 1, layer: 'touch' },
+  card: { file: 'card.mp3', volume: 0.8, priority: 1, layer: 'touch' },
   /** A hex picked. */
-  hex: { file: 'rock_click_03.mp3', volume: 0.45, priority: 1, layer: 'touch' },
-  toggleOn: { file: 'ui_flick_01.mp3', volume: 0.7, priority: 1, layer: 'touch' },
-  toggleOff: { file: 'ui_flick_02.mp3', volume: 0.7, priority: 1, layer: 'touch' },
-  /** A sheet or panel closes (the owner's favourite tape take, 04). */
-  close: { file: 'ui_tape_close_04.mp3', volume: 0.55, priority: 1, layer: 'touch' },
-  undo: { file: 'ui_flick_02.mp3', volume: 0.5, priority: 1, layer: 'touch' },
-  /** The one "no" sound: not allowed, a failed sign-in, a move that did not send. */
-  illegal: { file: 'metal_dull_03.mp3', volume: 0.4, priority: 1, layer: 'touch', cooldown: 250 },
+  hex: { file: 'hex.mp3', volume: 0.8, priority: 1, layer: 'touch' },
+  toggleOn: { file: 'toggle-on.mp3', volume: 0.9, priority: 1, layer: 'touch' },
+  toggleOff: { file: 'toggle-off.mp3', volume: 0.9, priority: 1, layer: 'touch' },
+  /** A sheet or panel closes (the owner's favourite tape take, trimmed). */
+  close: { file: 'close.mp3', volume: 0.8, priority: 1, layer: 'touch' },
+  undo: { file: 'toggle-off.mp3', volume: 0.7, priority: 1, layer: 'touch' },
+  /** The one "no" sound: a dull, soft double knock. Never a buzzer. */
+  illegal: { file: 'no.mp3', volume: 0.8, priority: 1, layer: 'touch', cooldown: 250 },
   /** Saved, copied, signed in. */
-  done: { file: 'wood_click_01.mp3', volume: 0.5, priority: 1, layer: 'touch' },
-  // ---- GROWTH: the board, in key -----------------------------------------------------------------
-  draw: { file: 'card_flick_01.mp3', volume: 0.7, priority: 2, layer: 'growth' },
+  done: { file: 'done.mp3', volume: 0.8, priority: 1, layer: 'touch' },
+  // ---- GROWTH: cards and the board, in key ---------------------------------------------------------
+  draw: { file: 'draw.mp3', volume: 0.9, priority: 2, layer: 'growth' },
   /** From the Throw pile: the draw's own sound, a third lower (one family, not a second sound). */
-  drawPile: { file: 'card_flick_01.mp3', volume: 0.7, priority: 2, layer: 'growth', semis: -4 },
-  deal: { file: 'card_fan_01.mp3', volume: 0.6, priority: 2, layer: 'growth' },
-  throw: { file: 'wood_drop_04.mp3', volume: 0.7, priority: 2, layer: 'growth' },
-  /** A tile lands: nine rising notes for card values 1-9. Theirs is this same sound, duller. */
-  land: { file: 'tile_land_01.mp3', volume: 0.7, priority: 2, layer: 'growth', pitch: 'value' },
-  /** An enemy tile overgrown: a short dry knock under the tile's own note. */
-  overgrow: { file: 'wood_drop_heavy_03.mp3', volume: 0.4, priority: 2, layer: 'growth', cooldown: 60 },
-  /** A gold hex taken. */
-  gold: { file: 'glass_tap_03.mp3', volume: 0.4, priority: 2, layer: 'growth', semis: 12 },
-  strengthen: { file: 'wood_stack_02.mp3', volume: 0.7, priority: 2, layer: 'growth', pitch: 'value' },
-  timer: { file: 'glass_tap_soft_02.mp3', volume: 0.4, priority: 2, layer: 'growth' },
-  finalTurns: { file: 'glass_tap_soft_01.mp3', volume: 0.5, priority: 2, layer: 'growth' },
-  notify: { file: 'glass_tap_03.mp3', volume: 0.55, priority: 2, layer: 'growth', cooldown: 1000 },
-  /** A chat message arrives: very soft, at most one every three seconds. */
-  chatIn: { file: 'glass_tap_soft_02.mp3', volume: 0.3, priority: 2, layer: 'growth', cooldown: 3000 },
-  seedTick: { file: 'glass_tap_03.mp3', volume: 0.45, priority: 2, layer: 'growth', pitch: 'count' },
-  /** Their tiles falling in a cut I made: one soft tap per ring, stepping DOWN. */
-  cutTick: { file: 'glass_tap_soft_02.mp3', volume: 0.4, priority: 2, layer: 'growth', pitch: 'countDown' },
-  /** The tiles closing around a strangled home: rising taps. */
-  closing: { file: 'wood_stack_02.mp3', volume: 0.55, priority: 2, layer: 'growth', pitch: 'count' },
-  // ---- MOMENTS: rare, loudest ----------------------------------------------------------------------
-  /** One tile of a Bloom (steps up the key per tile). */
-  bloomCard: { file: 'wood_stack_10.mp3', volume: 0.7, priority: 3, layer: 'moment', pitch: 'count' },
-  bloom: { file: 'wood_block_drop_01.mp3', volume: 0.75, priority: 3, layer: 'moment' },
-  cut: { file: 'wood_drop_heavy_03.mp3', volume: 0.65, priority: 3, layer: 'moment' },
-  cutMe: { file: 'metal_dull_03.mp3', volume: 0.45, priority: 3, layer: 'moment' },
-  bomb: { file: 'wood_drop_heavy_04.mp3', volume: 0.8, priority: 3, layer: 'moment' },
-  blast: { file: 'wood_drop_heavy_03.mp3', volume: 0.85, priority: 3, layer: 'moment', semis: -3 },
-  /** A turn starts: the glass ring, warm and soft (see `warmBus`). Theirs is this same ring, duller. */
-  turn: { file: 'glass_ring_01.mp3', volume: 0.42, priority: 3, layer: 'moment', semis: -2, warm: true },
-  /** The owner: "maybe use coins" (2026-12-01) and "keep the coins at the end of a game" (2026-11-05). */
-  coins: { file: 'coins_04.mp3', volume: 0.75, priority: 3, layer: 'moment' },
-  matchFound: { file: 'wood_block_drop_01.mp3', volume: 0.75, priority: 3, layer: 'moment' },
-  lose: { file: 'metal_dull_01.mp3', volume: 0.55, priority: 3, layer: 'moment', semis: -3 },
+  drawPile: { file: 'draw.mp3', volume: 0.9, priority: 2, layer: 'growth', semis: -4 },
+  /** The deal: seven cards laid down, one designed run. */
+  deal: { file: 'deal.mp3', volume: 0.9, priority: 2, layer: 'growth' },
+  /** A card lands on the pile. */
+  throw: { file: 'throw.mp3', volume: 0.9, priority: 2, layer: 'growth' },
+  /** A tile lands: a soft mallet on a wood bar, nine notes for card values 1-9. Theirs: the same, duller. */
+  land: { file: 'wood.mp3', volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9 },
+  /** A tile lands ON an enemy tile: the same note with a dry knock under it. */
+  landTake: { file: 'take.mp3', volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9 },
+  /** A gold hex taken: one high glass tap after the tile's note. */
+  gold: { file: 'glass.mp3', volume: 0.6, priority: 2, layer: 'growth', notes: 9, at: 8 },
+  /** Strengthen: the new value on glass (the tile was wood; the upgrade is brighter). */
+  strengthen: { file: 'glass.mp3', volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9 },
+  timer: { file: 'glass.mp3', volume: 0.6, priority: 2, layer: 'growth', notes: 9, at: 5 },
+  finalTurns: { file: 'final-turns.mp3', volume: 0.9, priority: 2, layer: 'growth' },
+  notify: { file: 'notify.mp3', volume: 0.9, priority: 2, layer: 'growth', cooldown: 1000 },
+  /** A chat message arrives: one very soft tap, at most one every three seconds. */
+  chatIn: { file: 'glass.mp3', volume: 0.45, priority: 2, layer: 'growth', notes: 9, at: 3, cooldown: 3000 },
+  /** Seeds counting: glass, one step of the key up per tick. */
+  seedTick: { file: 'glass.mp3', volume: 0.8, priority: 2, layer: 'growth', pitch: 'count', notes: 9 },
+  /** Their tiles falling in a cut I made: glass, one step DOWN per ring, from high. */
+  cutTick: { file: 'glass.mp3', volume: 0.75, priority: 2, layer: 'growth', pitch: 'countDown', notes: 9, at: 7 },
+  /** The tiles closing around a strangled home: rising wood taps. */
+  closing: { file: 'wood.mp3', volume: 0.9, priority: 2, layer: 'growth', pitch: 'count', notes: 9, at: 2 },
+  /** The owner: "maybe use coins" (2026-12-01): his take, shortened. The first beat of a Seeds payout. */
+  coins: { file: 'coins.mp3', volume: 0.8, priority: 2, layer: 'growth' },
+  // ---- MOMENTS: rare, loudest ------------------------------------------------------------------------
+  /** One tile of a Bloom: the wood bar, one step of the key up per tile. */
+  bloomCard: { file: 'wood.mp3', volume: 1, priority: 3, layer: 'moment', pitch: 'count', notes: 9 },
+  /** A Bloom completes: the run resolves on a two-note glass ring. */
+  bloom: { file: 'bloom.mp3', volume: 0.95, priority: 3, layer: 'moment' },
+  /** A cut: a dry wood snap (the falling glass steps of `cutTick` carry the rest). */
+  cut: { file: 'cut.mp3', volume: 0.9, priority: 3, layer: 'moment' },
+  /** A Big or Huge cut: the snap on a low wooden body. */
+  cutBig: { file: 'cut-big.mp3', volume: 0.95, priority: 3, layer: 'moment' },
+  cutMe: { file: 'cut-me.mp3', volume: 0.9, priority: 3, layer: 'moment' },
+  bomb: { file: 'bomb.mp3', volume: 0.95, priority: 3, layer: 'moment' },
+  blast: { file: 'blast.mp3', volume: 1, priority: 3, layer: 'moment' },
+  /** A turn starts: a soft glass bowl. Theirs is this same sound, duller. */
+  turn: { file: 'turn.mp3', volume: 0.9, priority: 3, layer: 'moment' },
+  matchFound: { file: 'match-found.mp3', volume: 0.9, priority: 3, layer: 'moment' },
+  /** The motif "fu-ta-sa-ku": bright on a win, hanging on a draw, falling on a loss. */
+  win: { file: 'win.mp3', volume: 1, priority: 3, layer: 'moment' },
+  drawGame: { file: 'draw-game.mp3', volume: 0.9, priority: 3, layer: 'moment' },
+  lose: { file: 'lose.mp3', volume: 0.9, priority: 3, layer: 'moment' },
 } satisfies Record<string, Voice>);
 export type PaletteName = keyof typeof PALETTE;
 
@@ -325,10 +353,16 @@ export class RecordedFx {
       ringing.gain.gain.linearRampToValueAtTime(0.0001, t0 + CUT);
       try { ringing.source.stop(t0 + CUT + 0.002); } catch { /* already stopped */ }
     }
-    // A pitch rule turns a card value or a count into steps of the key; nothing else moves a pitch.
-    const step = voice.pitch && opts.step !== undefined ? scaleSemis(opts.step) * (voice.pitch === 'countDown' ? -1 : 1) : 0;
-    const rate = Math.max(0.25, Math.min(4, semitones((voice.semis ?? 0) + (opts.semis ?? 0) + step)));
-    const dur = (loaded.buffer.duration - loaded.offset) / rate;
+    // A pitch rule turns a card value or a count into a note of the key; nothing else moves a pitch.
+    // A NOTE SET holds each note at its own pitch, so the rule picks a note and the speed never changes.
+    const set = voice.notes !== undefined;
+    const stepOf = voice.pitch && opts.step !== undefined ? Math.round(opts.step) : null;
+    const index = set ? noteIndex(voice, stepOf) : 0;
+    const shift = !set && stepOf !== null ? scaleSemis(stepOf) * (voice.pitch === 'countDown' ? -1 : 1) : 0;
+    const rate = Math.max(0.25, Math.min(4, semitones((voice.semis ?? 0) + (opts.semis ?? 0) + shift)));
+    const begin = loaded.offset + (set ? index * NOTE_SLOT : 0);
+    const dur = (set ? Math.min(NOTE_SLOT - 0.012, loaded.buffer.duration - begin) : loaded.buffer.duration - loaded.offset) / rate;
+    if (dur <= 0) return false;
     const peak = Math.max(0, Math.min(1, voice.volume * (opts.gain ?? 1) * (opts.theirs ? THEIRS.gain : 1)));
     const src = ctx.createBufferSource();
     src.buffer = loaded.buffer;
@@ -340,7 +374,7 @@ export class RecordedFx {
     g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
     // Theirs goes through the dull bus (and not the warm room: one filter, never two).
     src.connect(g).connect((opts.theirs ? this.dullBus() : voice.warm ? this.warmBus() : null) ?? out);
-    src.start(t0, loaded.offset);
+    src.start(t0, begin);
     src.stop(t0 + dur + 0.01);
     this.ringing = { gain: g, source: src, start: t0, end: t0 + dur, priority: voice.priority };
     this.lastAt.set(name, t0);
@@ -352,6 +386,14 @@ export class RecordedFx {
     /* one fixed take per sound */
   }
 }
+
+/** Which note of a note set a voice plays for `step` (null: no step given): clamped to the set. */
+export const noteIndex = (voice: Voice, step: number | null): number => {
+  const last = Math.max(0, (voice.notes ?? 1) - 1);
+  const base = voice.at ?? 0;
+  const i = step === null || !voice.pitch ? base : voice.pitch === 'countDown' ? base - step : base + step;
+  return Math.max(0, Math.min(last, i));
+};
 
 /** Tests only: forget the shared decoded takes. */
 export const clearSharedTakes = (): void => { shared.clear(); done.clear(); };

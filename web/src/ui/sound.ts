@@ -46,24 +46,25 @@ export const SOUND_REMOVED = true;
 
 /**
  * THE TEST SWITCH (sound rework, Phase 2). Sound stays OFF for players until the owner says "sound
- * on". Until then `?sound=on` (or `?sound=debug`, which also shows the live list) turns the whole
+ * on". Until then `?sound=on` (or `?sound=debug`, which also shows the live list, or `?sound=lab`,
+ * which opens the sound lab: ui/sound-lab.ts) turns the whole
  * feature on for that tab, on the /test copy and on a developer's own machine only, never at the
  * live address. The choice is kept for the tab (sessionStorage), so it survives moving between screens.
  */
 export const soundTestMode = (
   loc: { pathname: string; search: string; hostname: string } | null = typeof location === 'undefined' ? null : location,
   kept: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void } | null = (() => { try { return typeof sessionStorage === 'undefined' ? null : sessionStorage; } catch { return null; } })(),
-): 'off' | 'on' | 'debug' => {
+): 'off' | 'on' | 'debug' | 'lab' => {
   if (!loc) return 'off';
   const allowed = /^\/test(\/|$)/.test(loc.pathname) || loc.hostname === 'localhost' || loc.hostname === '127.0.0.1';
   if (!allowed) return 'off';
   const asked = new URLSearchParams(loc.search).get('sound');
   try {
-    if (asked === 'on' || asked === 'debug' || asked === 'off') kept?.setItem('futasaku.sound.test', asked);
+    if (asked === 'on' || asked === 'debug' || asked === 'lab' || asked === 'off') kept?.setItem('futasaku.sound.test', asked);
     const mode = kept?.getItem('futasaku.sound.test') ?? asked;
-    return mode === 'on' || mode === 'debug' ? mode : 'off';
+    return mode === 'on' || mode === 'debug' || mode === 'lab' ? mode : 'off';
   } catch {
-    return asked === 'on' || asked === 'debug' ? asked : 'off';
+    return asked === 'on' || asked === 'debug' || asked === 'lab' ? asked : 'off';
   }
 };
 /** Is sound removed for THIS page? The one gate every surface reads (engine, menu key, Settings rows). */
@@ -500,18 +501,19 @@ export class Sound {
   }
 
   /** A tile lands: yours or theirs; a higher rank a little louder (the same take). */
-  place(strength = 1, maxRank = 9, delay = 0, mine = true) {
+  place(strength = 1, maxRank = 9, delay = 0, mine = true, capture = false) {
     const { rate, gain } = rankWeight(strength, maxRank);
     // The card's value is the note (1-9: nine rising notes); theirs is the same note, duller.
-    if (this.rec) return this.ev('place', 'land', { delay, step: strength - 1, ...(mine ? {} : { theirs: true }) });
+    // Taking an enemy tile is the same note with a dry knock under it (one designed sound, not two).
+    if (this.rec) return this.ev('place', capture ? 'landTake' : 'land', { delay, step: strength - 1, ...(mine ? {} : { theirs: true }) });
     this.play('place', { delay, rate, gain });
     this.play('thud', { delay: delay + 0.02, rate: rate * 0.95, gain: 0.28 + 0.12 * (gain - 1) });
   }
 
   /** A top-rank land. */
-  placeTop(strength = 1, maxRank = 9, delay = 0, mine = true) {
+  placeTop(strength = 1, maxRank = 9, delay = 0, mine = true, capture = false) {
     const { rate, gain } = rankWeight(strength, maxRank);
-    if (this.rec) return this.ev('placeTop', 'land', { delay, step: strength - 1, gain: 1.1, ...(mine ? {} : { theirs: true }) });
+    if (this.rec) return this.ev('placeTop', capture ? 'landTake' : 'land', { delay, step: strength - 1, gain: 1.1, ...(mine ? {} : { theirs: true }) });
     this.play('placeTop', { delay, rate, gain });
     this.play('thud', { delay: delay + 0.02, rate: rate * 0.95, gain: 0.34 + 0.12 * (gain - 1) });
   }
@@ -620,22 +622,22 @@ export class Sound {
 
   /** Your cut: one heavy wood drop; a bigger cut is the same take, a little louder. */
   cutSmall() {
-    if (this.rec) return this.ev('cutSmall', 'cut', { gain: 0.85 });
+    if (this.rec) return this.ev('cutSmall', 'cut', { gain: 0.9 });
     this.play('cutSmall');
   }
 
   cutMedium() {
-    if (this.rec) return this.ev('cutMedium', 'cut', { gain: 0.95 });
+    if (this.rec) return this.ev('cutMedium', 'cut');
     this.play('cutMedium');
   }
 
   cutBig() {
-    if (this.rec) return this.ev('cutBig', 'cut', { gain: 1.05 });
+    if (this.rec) return this.ev('cutBig', 'cutBig', { gain: 0.92 });
     this.play('cutBig');
   }
 
   cutHuge() {
-    if (this.rec) return this.ev('cutHuge', 'cut', { gain: 1.15 });
+    if (this.rec) return this.ev('cutHuge', 'cutBig');
     this.play('cutHuge');
   }
 
@@ -652,9 +654,9 @@ export class Sound {
     this.play('rustle');
   }
 
-  /** An enemy tile overgrown: the short dry knock. */
+  /** sparks: silent with the recordings (a capture's knock is part of the tile's own sound, `landTake`). */
   sparks() {
-    if (this.rec) return this.ev('sparks', 'overgrow');
+    if (this.rec) return;
     this.play('sparks');
   }
 
@@ -674,9 +676,9 @@ export class Sound {
     this.play('grind');
   }
 
-  /** sigh: the Surround (KO) finish: the coins. */
+  /** sigh: the Surround (KO) finish as the home is taken: the heavy cut (the motif follows with the result). */
   sigh() {
-    if (this.rec) return this.ev('sigh', 'coins');
+    if (this.rec) return this.ev('sigh', 'cutBig');
     this.play('sigh');
   }
 
@@ -691,9 +693,9 @@ export class Sound {
     this.play('chime', { delay });
   }
 
-  /** Win: the coins (the owner: keep the coins at the end of a game). */
+  /** Win: the motif, bright. (The coins are the first beat of the Seeds payout: `seedTick`.) */
   win() {
-    if (this.rec) return this.ev('win', 'coins');
+    if (this.rec) return this.ev('win', 'win');
     this.play('win');
   }
 
@@ -702,7 +704,11 @@ export class Sound {
     else this.lose();
   }
 
-  /** Loss: a short dull metal knock, lower. */
+  /** A draw: the motif, left hanging. */
+  drawGame() {
+    this.ev('win', 'drawGame');
+  }
+  /** Loss: the motif, softly falling. */
   lose() {
     if (this.rec) return this.ev('lose', 'lose');
     this.play('lose');
