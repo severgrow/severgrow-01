@@ -11,7 +11,7 @@ import { SOUND_REMOVED, setHapticsGate, soundTestMode, vibrate } from '../src/ui
 import { debugLine } from '../src/ui/sound-debug.js';
 
 const root = (p: string) => fileURLToPath(new URL(p, import.meta.url));
-const FOLDER = root('../public/audio/sfx/');
+const FOLDER = root('../public/audio/fx/');
 const voices = Object.entries(PALETTE) as [PaletteName, Voice][];
 
 describe('every moment has a sound or a decided silence', () => {
@@ -92,7 +92,7 @@ describe('the key lives in one place', () => {
   it('only voices with a pitch rule move, and no voice wobbles', () => {
     const src = readFileSync(root('../src/ui/recorded.ts'), 'utf8');
     expect(src).not.toMatch(/Math\.random/);
-    for (const name of ['land', 'strengthen', 'bloomCard', 'seedTick', 'cutTick', 'closing'] as const) expect(PALETTE[name].pitch, name).toBeDefined();
+    for (const name of ['land', 'landTake', 'strengthen', 'bloomCard', 'seedTick', 'cutTick', 'closing'] as const) expect(PALETTE[name].pitch, name).toBeDefined();
     for (const name of ['key', 'card', 'hex', 'throw', 'draw'] as const) expect('pitch' in PALETTE[name], name).toBe(false);
   });
 });
@@ -162,5 +162,91 @@ describe('the debug list names what played', () => {
   it('shows the voice, whose it was, its layer and its file', () => {
     expect(debugLine({ cue: 'place', name: 'land', theirs: true, gain: 1 })).toBe(`land (theirs) · growth · ${PALETTE.land.file}`);
     expect(debugLine({ cue: 'press', name: 'key', gain: 1 })).toBe(`key · touch · ${PALETTE.key.file}`);
+  });
+});
+
+// PHASE 3 (owner, 2026-12-01: "Beautiful sounds only"): the files come from the sound foundry.
+describe('the foundry\'s files', () => {
+  type Row = { layer: string; seconds: number; audible: number; loud_db: number; peak_db: number; kb: number; notes_hz?: number[]; measured_hz?: number[] };
+  const manifest = JSON.parse(readFileSync(root('../src/ui/fx-manifest.json'), 'utf8')) as { key: string; slot_seconds: number; sounds: Record<string, Row> };
+  const rows = Object.entries(manifest.sounds);
+
+  it('the key and the note length are the engine\'s own', async () => {
+    const { NOTE_SLOT } = await import('../src/ui/recorded.js');
+    expect(manifest.key).toBe(SOUND_KEY.name);
+    expect(manifest.slot_seconds).toBe(NOTE_SLOT);
+  });
+
+  it('every rendered file is played by some voice, and every voice\'s file was rendered', () => {
+    const played = new Set(voices.map(([, v]) => v.file.replace('.mp3', '')));
+    for (const [name] of rows) expect(played.has(name), name).toBe(true);
+    for (const file of played) expect(file in manifest.sounds, file).toBe(true);
+  });
+
+  it('every note is in tune: within 5 cents of its place in the key', () => {
+    for (const set of ['wood', 'take', 'glass']) {
+      const row = manifest.sounds[set]!;
+      expect(row.notes_hz).toHaveLength(9);
+      row.notes_hz!.forEach((want, i) => expect(Math.abs(1200 * Math.log2(row.measured_hz![i]! / want)), `${set} note ${i + 1}`).toBeLessThanOrEqual(5));
+    }
+  });
+
+  it('the notes are the key: A C D E G, rising', () => {
+    const wood = manifest.sounds.wood!.notes_hz!;
+    const semis = wood.map((f) => Math.round(12 * Math.log2(f / wood[0]!)));
+    expect(semis).toEqual([0, 3, 5, 7, 10, 12, 15, 17, 19]);
+    expect(manifest.sounds.glass!.notes_hz![0]! / wood[0]!).toBeCloseTo(2, 3);
+  });
+
+  it('loudness follows the layer: Touch quietest, Moments loudest, about 12 dB apart', () => {
+    const mean = (layer: string) => { const v = rows.filter(([, r]) => r.layer === layer).map(([, r]) => r.loud_db); return v.reduce((a, b) => a + b, 0) / v.length; };
+    expect(mean('touch')).toBeLessThan(mean('growth'));
+    expect(mean('growth')).toBeLessThan(mean('moment'));
+    expect(mean('moment') - mean('touch')).toBeGreaterThanOrEqual(7);
+    expect(mean('moment') - mean('touch')).toBeLessThanOrEqual(14);
+  });
+
+  it('nothing clips, and nothing is long: Touch under 0.2 s, single Growth sounds under 0.75 s, Moments under 1.5 s', () => {
+    for (const [name, r] of rows) {
+      expect(r.peak_db, name).toBeLessThanOrEqual(-1.4);
+      if (r.notes_hz) continue; // a note set is nine notes in a row
+      const cap = r.layer === 'touch' ? 0.2 : r.layer === 'growth' ? 0.75 : 1.5;
+      expect(r.seconds, name).toBeLessThanOrEqual(cap);
+    }
+  });
+
+  it('the foundry is a dev tool: deterministic, and its masters stay out of the repo', () => {
+    const src = readFileSync(root('../../scripts/sound-foundry/foundry.py'), 'utf8');
+    expect(src).not.toMatch(/np\.random\.(rand|randn|random|seed)\(/);
+    expect(src).toContain("--masters must be outside the repo");
+  });
+});
+
+describe('the sound lab (test copy only)', () => {
+  it('?sound=lab opens it on /test and never at the live address', () => {
+    const kept = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
+    expect(soundTestMode({ pathname: '/test/', search: '?sound=lab', hostname: 'www.futasaku.com' }, kept())).toBe('lab');
+    expect(soundTestMode({ pathname: '/', search: '?sound=lab', hostname: 'www.futasaku.com' }, kept())).toBe('off');
+  });
+
+  it('is loaded only when asked for, never as part of the page', () => {
+    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    expect(main).toMatch(/if \(soundTestMode\(\) === 'lab'\) void import\('\.\/ui\/sound-lab\.js'\)/);
+    expect(main).not.toMatch(/^import .*sound-lab/m);
+  });
+
+  it('its fake match is a real bot game: every sound is in the palette, in order, ending on the result', async () => {
+    const { fakeMatch, OLD_TAKE } = await import('../src/ui/sound-lab.js');
+    const m = fakeMatch(14);
+    expect(m.cues.length).toBeGreaterThan(40);
+    expect(m.cues[0]!.name).toBe('deal');
+    expect(['win', 'lose', 'drawGame']).toContain(m.cues.at(-1)!.name);
+    for (let i = 1; i < m.cues.length; i++) expect(m.cues[i]!.at).toBeGreaterThanOrEqual(m.cues[i - 1]!.at);
+    for (const c of m.cues) expect(c.name in PALETTE, c.name).toBe(true);
+    expect(fakeMatch(14)).toEqual(m);
+    for (const [name, take] of Object.entries(OLD_TAKE)) {
+      expect(name in PALETTE, name).toBe(true);
+      expect(existsSync(root(`../public/audio/sfx/${take}.mp3`)), take).toBe(true);
+    }
   });
 });

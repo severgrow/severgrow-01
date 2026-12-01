@@ -424,3 +424,79 @@ takes are fetched before the first tap, the press plays a recording, 23 files af
 list. Not checked: by ear (nobody has listened); WebKit / a real iPhone (the `ambient` session, the
 silent switch, the MP3 start gap); Android haptics; `web/e2e/audio-resource-soak.ts` (it needs its own
 futa05 build and was not run).
+
+---
+
+# Phase 3 — the sounds (2026-12-01)
+
+The owner after hearing Phase 2: "The growing still uses the awful velcro sound bro I hate it. Also
+cards dealing should have sounds etc. ... think very ambitiously ... complete, premium, and
+satisfying. Beautiful sounds only." (The "velcro" was the tile recording, `tile_land_01`: ten bursts
+in half a second. It is gone.)
+
+## The design
+
+The game now plays nothing raw. Every file is rendered by the **sound foundry**
+(`scripts/sound-foundry/foundry.py`) into `web/public/audio/fx/`: 28 files, 230 kB.
+
+One instrument, three materials, all in A minor pentatonic:
+
+| Material | How it is made | Where it is heard |
+| --- | --- | --- |
+| **Wood bar** | a soft mallet on a short hardwood bar (modelled: four decaying partials, marimba tuning, a felt contact, a tiny dark room) | every tile (nine notes for card values 1-9), a Bloom's run, the Strangle's closing taps |
+| **Glass** | a small glass bar tapped with a fingernail | counts (Seeds up, a cut's falling rings down), gold, Strengthen, the clock, notify, chat, the Bloom's ring, the turn, the motif |
+| **Hits** | a dry wood snap; dense low thumps with a short metal-plate ring | cut, Big cut, being cut, Bomb, Blast |
+| **Touch** | the owner's own key, card and stone clicks, trimmed to under 0.15 s, rumble out, edge off | keys, card pick, hex pick, switches, close, done |
+
+Designed cues:
+
+- **A tile** is its card's value as a note. **Taking an enemy tile** is the same note with a dry
+  knock under it (one sound, not two).
+- **A Bloom** is the wood bar stepping up the key, one tile at a time, and resolves on a two-note
+  glass ring as the tiles bow.
+- **A cut** is a dry snap, then one glass tap per falling ring, stepping DOWN. Big and Huge cuts land
+  on a low wooden body.
+- **Bomb** is a dense low thump with a mid body a phone can play and a short metal ring. **Blast**
+  is lower, longer and wider, with a plate that rings about a second.
+- **The motif "fu-ta-sa-ku"**: four glass notes over wood. A minor pentatonic is the same five notes
+  as C major pentatonic, so the motif lands bright on C for a win, stops early and hangs for a draw,
+  and falls to the low A for a loss. Its first two notes are "opponent found".
+- **Cards**: a draw, a soft pat on the pile, and the deal as seven cards laid down in one run.
+- **Seeds**: the owner's coins (shortened), then glass ticks climbing the key.
+- **The one "no"**: a dull, soft double knock.
+
+Each pitched sound is its own recording: a note-set file holds nine notes, 0.4 s apart, and the
+engine plays the note it needs (`notes` in `PALETTE`). Nothing is sped up or slowed to reach a note,
+so the high notes do not thin out.
+
+## How to change a sound
+
+- Volume, which file, cooldown: its row in `PALETTE` (`web/src/ui/recorded.ts`).
+- The sound itself: its recipe in `foundry.py`, then
+  `python3 scripts/sound-foundry/foundry.py --masters /some/folder/outside/the/repo`
+  (WAV masters go there and are never committed; the game files and `fx-manifest.json` are rewritten).
+- The key of the whole game: `KEY` in `foundry.py` and `SOUND_KEY` in `recorded.ts`.
+
+## How to listen
+
+- **futasaku.com/test/?sound=lab** — the sound lab: every sound with Play and Old (the recording it
+  replaced), tile notes 1-9, a "my move / opponent's move" switch, a Bloom / a Big cut / a payout,
+  three real bot matches at game pace, a volume and a pitch slider per sound, and Copy settings.
+- **futasaku.com/test/?sound=on** — the game itself with sound (speaker key, top left).
+- Two files sent to the owner (outside the repo): every sound once in order (39 s) and a whole bot
+  game (57 s). `foundry.py --match-file` with `match-timeline.ts` rebuilds the second.
+- The brief asked for `/sound` and `/test/sound` pages; the lab is `?sound=lab` on /test instead (one
+  build, no new route to publish). Say if a separate address matters.
+- Files are MP3, not AAC: the engine already skips MP3's silent lead-in when it decodes a file, and
+  the test browser cannot decode AAC. Worth revisiting only if taps feel late on a real iPhone.
+
+## Checked / not checked
+
+Checked by measurement and test: all 27 notes within 2 cents of the key; loudness by layer (Touch
+about 12 dB under Moments); nothing clips; lengths (Touch under 0.2 s, Moments under 1.5 s); 28 files,
+230 kB; every file loads and decodes in Chromium; the lab opens and plays; no raw take is requested.
+Browser suites: `sound-bank`, `futa04-critical`, `futa04-motion`, `cut-severe`.
+
+**Not checked: how any of it sounds.** These sounds were designed and measured, never heard. The
+recipes are standard struck-bar and plate models, but only ears can say whether they are beautiful.
+Also not checked: a real phone speaker, WebKit, the clip exporter's video output with the new files.
