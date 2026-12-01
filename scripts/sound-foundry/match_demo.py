@@ -8,12 +8,19 @@ def render_match(S, out_path, SR, timeline_path=None, max_seconds=90.0):
     from foundry import SLOT, shape, db, fade
     tl = json.load(open(timeline_path or os.environ['MATCH_TIMELINE']))
     slot = int(SLOT * SR)
+    turns = {}
+    def pick(base, n):
+        """The engine's rotation: the next of a family each time (never the same twice running)."""
+        i = turns.get(base, 0); turns[base] = i + 1
+        return S[f"{base}-{'abcd'[i % n]}"][0]
     def sound(c):
-        name = c['sound']
-        if name in ('wood', 'take', 'glass'): x = S[name][0][c.get('note', 0) * slot:(c.get('note', 0) + 1) * slot]
-        elif name == 'bloom-tile': x = S['wood'][0][c.get('note', 0) * slot:(c.get('note', 0) + 1) * slot] * db(1.0)
-        elif name == 'strengthen': x = S['glass'][0][c.get('note', 0) * slot:(c.get('note', 0) + 1) * slot]
-        elif name == 'cut-tick': x = S['glass'][0][c.get('note', 0) * slot:(c.get('note', 0) + 1) * slot] * db(-2.5)
+        name = c['sound']; i = c.get('note', 0)
+        if name in ('wood', 'bloom-tile'): x = pick('wood', 3)[i * slot:(i + 1) * slot]
+        elif name == 'take': x = pick('take', 2)[i * slot:(i + 1) * slot]
+        elif name == 'strengthen': x = S['glass'][0][i * slot:(i + 1) * slot]
+        elif name == 'cut-tick': x = S['glass'][0][i * slot:(i + 1) * slot] * db(-2.5)
+        elif name == 'deal-card': x = pick('deal', 4) * db(-2.0 + 2.0 * i / 6)
+        elif name in ('draw', 'throw'): x = pick(name, 3)
         else: x = S[name][0]
         x = x.copy()
         if c.get('theirs'): x = shape(np.concatenate([x, np.zeros(256)]), None, 1800, hi_w=0.6)[:len(x)] * db(-3)

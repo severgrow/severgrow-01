@@ -25,6 +25,13 @@
 //   - every cut was the same take -> Small/Severe is the snap, Big/Huge the snap on a low body;
 //   - the win was the coins -> the motif (win / draw / loss); the coins open the Seeds payout;
 //   - the turn ring went through the engine's warm room -> it is a designed, dry sound.
+//
+// ROTATION AND SPECIALS (owner, 2026-12-01: "Expand the library if needed to make sure there's
+// rotation of similar sounds for actions that are used often, there's some surprise ones for very
+// special moments"). OWNER CHANGED THE RULE of 2026-11-05 ("don't rotate ... not variety"): the
+// sounds heard all match long are now small families of near-twins played in turn. Tests that pinned
+// "the very same take every time" now pin the rotation: in turn, never the same twice running, the
+// same pitch, never random.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -108,6 +115,8 @@ const engine = async () => {
   return { s, fx, ctx };
 };
 const last = () => played.at(-1)?.file;
+/** Every recording of a voice: its first file and its near-twins. */
+const family = (name: PaletteName): string[] => { const v = PALETTE[name] as { file: string; also?: readonly string[] }; return [v.file, ...(v.also ?? [])]; };
 
 beforeEach(() => { played.length = 0; });
 
@@ -128,7 +137,7 @@ describe('the palette: short, fixed takes only', () => {
 
   it('only the palette\'s files are fetched (about 25), the first-tap keys first', async () => {
     const { fx } = await engine();
-    expect(fx.files.length).toBeLessThanOrEqual(36);
+    expect(fx.files.length).toBeLessThanOrEqual(56);
     expect(fx.files[0]).toBe(PALETTE.key.file);
     expect(fx.ready).toBe(fx.files.length);
   });
@@ -141,17 +150,37 @@ describe('the palette: short, fixed takes only', () => {
 });
 
 describe('one kind of button, one sound (no rotation, no wobble)', () => {
-  it('the same key plays the very same take at the very same pitch, every time', async () => {
+  it('a key plays its near-twins in turn: never the same recording twice running, always the same pitch', async () => {
     const { s, ctx } = await engine();
     for (let i = 0; i < 12; i++) { s.press(); ctx.currentTime += 1; }
-    expect(new Set(played.map((p) => p.file))).toEqual(new Set([PALETTE.key.file]));
+    const files = played.map((p) => p.file);
+    const twins = family('key');
+    expect(twins.length).toBeGreaterThanOrEqual(2);
+    expect(files).toEqual(Array.from({ length: 12 }, (_, i) => twins[i % twins.length]));
+    for (let i = 1; i < files.length; i++) expect(files[i]).not.toBe(files[i - 1]);
     expect(new Set(played.map((p) => p.rate))).toEqual(new Set([TUNED]));
+  });
+
+  it('a rotation is a turn, not a dice roll: the same after a reset, and a twin still loading gives way', async () => {
+    const { s, fx, ctx } = await engine();
+    const run = () => { const out: string[] = []; for (let i = 0; i < 5; i++) { ctx.currentTime += 1; s.draw(false); out.push(last()!); } return out; };
+    const first = run();
+    s.reset();
+    expect(run()).toEqual(first);
+    expect(readFileSync(root('../src/ui/recorded.ts'), 'utf8')).not.toMatch(/Math\.random/);
+    // a twin that has not arrived: its turn goes to one that has
+    (fx as unknown as { buffers: Map<string, unknown> }).buffers.delete(family('draw')[1]!);
+    s.reset();
+    ctx.currentTime += 1; s.draw(false);
+    ctx.currentTime += 1; s.draw(false);
+    expect(played.at(-1)!.file).not.toBe(family('draw')[1]);
   });
 
   it('PLAY, Back and every other key are the same click; the lift is silent', async () => {
     const { s, ctx } = await engine();
     s.primary(); ctx.currentTime += 1; s.back(); ctx.currentTime += 1; s.press(); ctx.currentTime += 1; s.click();
-    expect(played.map((p) => p.file)).toEqual([PALETTE.key.file, PALETTE.key.file, PALETTE.key.file]);
+    expect(played).toHaveLength(3);
+    for (const p of played) expect(family('key')).toContain(p.file);
   });
 
   const CASES: [string, (s: Sound) => void, PaletteName][] = [
@@ -177,6 +206,9 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     ['a switch on', (s) => s.toggle(true), 'toggleOn'],
     ['the deal', (s) => s.shuffle(), 'deal'],
     ['the win: the motif', (s) => s.win(), 'win'],
+    ['a rare win: the motif in octaves', (s) => s.win(true), 'winGrand'],
+    ['a Bloom of six: the grand ring', (s) => s.bloom(6, true), 'bloomGrand'],
+    ['a top-rank tile lands', (s) => s.placeTop(9, 9, 0, true), 'landTop'],
     ['a draw: the motif left hanging', (s) => s.drawGame(), 'drawGame'],
     ['the Surround finish: the heavy cut', (s) => s.sigh(), 'cutBig'],
     ['the loss', (s) => s.lose(), 'lose'],
@@ -187,7 +219,9 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
       fn(s);
       ctx.currentTime += 2;
       fn(s);
-      expect(played.map((p) => p.file)).toEqual([PALETTE[name].file, PALETTE[name].file]);
+      expect(played).toHaveLength(2);
+      expect(played[0]!.file).toBe(PALETTE[name].file);
+      expect(family(name)).toContain(played[1]!.file);
     });
   }
 
@@ -199,7 +233,7 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
       cut();
       files.push(last()!);
     }
-    expect(files).toEqual([PALETTE.cut.file, PALETTE.cut.file, PALETTE.cutBig.file, PALETTE.cutBig.file]);
+    expect(files).toEqual([PALETTE.cut.file, PALETTE.cut.file, PALETTE.cutBig.file, PALETTE.cutHuge.file]);
   });
 
   const noteOf = (p: Played): number => Math.round(p.offset / NOTE_SLOT);
@@ -207,7 +241,7 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
   it('a Bloom\'s tiles: the next note of the key each (a count, not variety), never a faster tape', async () => {
     const { s, ctx } = await engine();
     for (let i = 0; i < 4; i++) { ctx.currentTime += 0.5; s.bloomTile(i, 4, true); }
-    expect(played.map((p) => p.file)).toEqual(Array(4).fill(PALETTE.bloomCard.file));
+    for (const p of played) expect(family('bloomCard')).toContain(p.file);
     expect(played.map(noteOf)).toEqual([0, 1, 2, 3]);
     expect(new Set(played.map((p) => p.rate))).toEqual(new Set([TUNED]));
   });
@@ -222,7 +256,7 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     expect(noteOf(played.at(-1)!)).toBe(5);
     ctx.currentTime += 1;
     s.place(6, 9, 0, true, true);
-    expect(played.at(-1)!.file).toBe(PALETTE.landTake.file);
+    expect(family('landTake')).toContain(played.at(-1)!.file);
     expect(noteOf(played.at(-1)!)).toBe(5);
   });
 
@@ -304,6 +338,7 @@ describe('the opponent: the same sound, duller and 3 dB softer, never another pi
     ['a Blast', (s, mine) => s.megaBomb(mine)],
     ['Strengthen', (s, mine) => s.strengthen(7, mine)],
   ];
+  const FAMILY: Record<string, PaletteName> = { 'a tile lands': 'land', 'a draw': 'draw', 'a throw': 'throw', 'a Bloom tile': 'bloomCard', 'a Bomb': 'bomb', 'a Blast': 'blast', Strengthen: 'strengthen' };
   for (const [what, fn] of PAIRS) {
     it(what, async () => {
       const { s, ctx } = await engine();
@@ -312,7 +347,9 @@ describe('the opponent: the same sound, duller and 3 dB softer, never another pi
       ctx.currentTime += 2;
       fn(s, false);
       const theirs = played.at(-1)!;
-      expect(theirs.file).toBe(mine.file);
+      // the same sound: one of the same family of near-twins
+      expect(family(FAMILY[what]!)).toContain(mine.file);
+      expect(family(FAMILY[what]!)).toContain(theirs.file);
       expect(theirs.rate).toBeCloseTo(mine.rate, 6);
       expect(theirs.offset).toBeCloseTo(mine.offset, 6);
       expect(theirs.peak / mine.peak).toBeCloseTo(THEIRS.gain, 3);
@@ -341,7 +378,8 @@ describe('never two at once', () => {
     ctx.currentTime = 5;
     s.bloomTile(0, 3, true);
     s.place(3, 9, 0, true);
-    expect(played.map((p) => p.file)).toEqual([PALETTE.bloomCard.file]);
+    expect(played).toHaveLength(1);
+    expect(family('bloomCard')).toContain(played[0]!.file);
     // ...and a key in the same instant does not cut a cut
     ctx.currentTime = 9;
     s.cutBig();
@@ -436,5 +474,52 @@ describe('the warm-up follows the engine gate', () => {
   it('the page warms through the engine, not around it', () => {
     const main = readFileSync(root('../src/main.ts'), 'utf8');
     expect(main).not.toMatch(/recorded\.warm\(\)/);
+  });
+});
+
+describe('the deal sounds like the hand it deals', () => {
+  it('one card per card, on the audio clock, swelling to a firmer last card', async () => {
+    for (const n of [4, 7]) {
+      const { s } = await engine();
+      for (let i = 0; i < n; i++) s.dealCard(i, n, 0.3 + i * 0.08);
+      expect(played).toHaveLength(n);
+      played.forEach((p, i) => expect(p.at).toBeCloseTo(0.3 + i * 0.08, 6));
+      for (let i = 1; i < n; i++) {
+        expect(played[i]!.file).not.toBe(played[i - 1]!.file);
+        expect(played[i]!.peak).toBeGreaterThan(played[i - 1]!.peak);
+      }
+      for (const p of played) expect(family('dealCard')).toContain(p.file);
+    }
+  });
+
+  it('the page plays it card by card in dealIn, and the one-cue deal only when nothing animates', () => {
+    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    expect(main).toMatch(/sound\.dealCard\(i, dealt\.length, /);
+    expect(main).toMatch(/handSettled = true; if \(settings\.sound\) sound\.shuffle\(\); return;/);
+  });
+});
+
+describe('special sounds are rare by construction', () => {
+  it('a Bloom under five tiles keeps the ordinary ring; a 9 that captures keeps the capture', async () => {
+    const { s, ctx } = await engine();
+    s.bloom(4, true);
+    expect(last()).toBe(PALETTE.bloom.file);
+    ctx.currentTime += 2;
+    s.placeTop(9, 9, 0, true, true);
+    expect(family('landTake')).toContain(last());
+    ctx.currentTime += 2;
+    s.placeTop(8, 9, 0, true);
+    expect(family('land')).toContain(last());
+  });
+
+  it('taking the lead cannot ring twice within eight seconds', async () => {
+    const { s, ctx } = await engine();
+    s.lead();
+    ctx.currentTime += 3;
+    s.lead();
+    expect(played).toHaveLength(1);
+    ctx.currentTime += 6;
+    s.lead();
+    expect(played).toHaveLength(2);
   });
 });

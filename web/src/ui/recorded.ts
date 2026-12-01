@@ -64,6 +64,13 @@ export type Voice = {
    * the note a voice without a rule always plays, and where a 'countDown' starts.
    */
   notes?: number; at?: number;
+  /**
+   * NEAR-TWINS (owner, 2026-12-01: "rotation of similar sounds for actions that are used often").
+   * More recordings of the SAME sound, played in turn after `file`, so the ear never hears the
+   * identical sample twice running. Same pitch, same loudness, same character: a rotation, never a
+   * random pick, and never a different sound.
+   */
+  also?: readonly string[];
 };
 /**
  * THE WHOLE GAME'S TUNING (owner, 2026-12-01, after hearing the set: "Can you pitch every sound
@@ -96,11 +103,11 @@ export const THEIRS = Object.freeze({ gain: 10 ** (-3 / 20), lowpass: 1800 });
 export const PALETTE = Object.freeze({
   // ---- TOUCH: the owner's own clicks, cleaned; one sound per kind of control -----------------------
   /** Every key: menu, submenus, sheets, the planet's buttons, PLAY, Back. */
-  key: { file: 'key.mp3', volume: 0.9, priority: 1, layer: 'touch' },
+  key: { file: 'key-a.mp3', also: ['key-b.mp3', 'key-c.mp3'], volume: 0.9, priority: 1, layer: 'touch' },
   /** A card in your hand picked. */
-  card: { file: 'card.mp3', volume: 0.8, priority: 1, layer: 'touch' },
+  card: { file: 'card-a.mp3', also: ['card-b.mp3'], volume: 0.8, priority: 1, layer: 'touch' },
   /** A hex picked. */
-  hex: { file: 'hex.mp3', volume: 0.8, priority: 1, layer: 'touch' },
+  hex: { file: 'hex-a.mp3', also: ['hex-b.mp3', 'hex-c.mp3'], volume: 0.8, priority: 1, layer: 'touch' },
   toggleOn: { file: 'toggle-on.mp3', volume: 0.9, priority: 1, layer: 'touch' },
   toggleOff: { file: 'toggle-off.mp3', volume: 0.9, priority: 1, layer: 'touch' },
   /** A sheet or panel closes (the owner's favourite tape take, trimmed). */
@@ -111,17 +118,21 @@ export const PALETTE = Object.freeze({
   /** Saved, copied, signed in. */
   done: { file: 'done.mp3', volume: 0.8, priority: 1, layer: 'touch' },
   // ---- GROWTH: cards and the board, in key ---------------------------------------------------------
-  draw: { file: 'draw.mp3', volume: 0.9, priority: 2, layer: 'growth' },
+  draw: { file: 'draw-a.mp3', also: ['draw-b.mp3', 'draw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth' },
   /** From the Throw pile: the draw's own sound, a third lower (one family, not a second sound). */
-  drawPile: { file: 'draw.mp3', volume: 0.9, priority: 2, layer: 'growth', semis: -4 },
-  /** The deal: seven cards laid down, one designed run. */
+  drawPile: { file: 'draw-a.mp3', also: ['draw-b.mp3', 'draw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', semis: -4 },
+  /** One card of the opening deal landing in the hand: as many as the hand holds, four near-twins in turn. */
+  dealCard: { file: 'deal-a.mp3', also: ['deal-b.mp3', 'deal-c.mp3', 'deal-d.mp3'], volume: 0.9, priority: 2, layer: 'growth' },
+  /** The hand arriving at once (no deal animation: Reduce motion or Speed off): three cards, one cue. */
   deal: { file: 'deal.mp3', volume: 0.9, priority: 2, layer: 'growth' },
   /** A card lands on the pile. */
-  throw: { file: 'throw.mp3', volume: 0.9, priority: 2, layer: 'growth' },
+  throw: { file: 'throw-a.mp3', also: ['throw-b.mp3', 'throw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth' },
   /** A tile lands: a soft mallet on a wood bar, nine notes for card values 1-9. Theirs: the same, duller. */
-  land: { file: 'wood.mp3', volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9 },
+  land: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9 },
+  /** SPECIAL: a top-rank tile lands: the highest note with a glass sparkle above it. */
+  landTop: { file: 'land-top.mp3', volume: 0.95, priority: 2, layer: 'growth' },
   /** A tile lands ON an enemy tile: the same note with a dry knock under it. */
-  landTake: { file: 'take.mp3', volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9 },
+  landTake: { file: 'take-a.mp3', also: ['take-b.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9 },
   /** A gold hex taken: one high glass tap after the tile's note. */
   gold: { file: 'glass.mp3', volume: 0.6, priority: 2, layer: 'growth', notes: 9, at: 8 },
   /** Strengthen: the new value on glass (the tile was wood; the upgrade is brighter). */
@@ -136,18 +147,24 @@ export const PALETTE = Object.freeze({
   /** Their tiles falling in a cut I made: glass, one step DOWN per ring, from high. */
   cutTick: { file: 'glass.mp3', volume: 0.75, priority: 2, layer: 'growth', pitch: 'countDown', notes: 9, at: 7 },
   /** The tiles closing around a strangled home: rising wood taps. */
-  closing: { file: 'wood.mp3', volume: 0.9, priority: 2, layer: 'growth', pitch: 'count', notes: 9, at: 2 },
+  closing: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'count', notes: 9, at: 2 },
   /** The owner: "maybe use coins" (2026-12-01): his take, shortened. The first beat of a Seeds payout. */
   coins: { file: 'coins.mp3', volume: 0.8, priority: 2, layer: 'growth' },
   // ---- MOMENTS: rare, loudest ------------------------------------------------------------------------
   /** One tile of a Bloom: the wood bar, one step of the key up per tile. */
-  bloomCard: { file: 'wood.mp3', volume: 1, priority: 3, layer: 'moment', pitch: 'count', notes: 9 },
+  bloomCard: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 1, priority: 3, layer: 'moment', pitch: 'count', notes: 9 },
   /** A Bloom completes: the run resolves on a two-note glass ring. */
   bloom: { file: 'bloom.mp3', volume: 0.95, priority: 3, layer: 'moment' },
+  /** SPECIAL: a Bloom of five or six: the ring opens into three notes with a shimmer. */
+  bloomGrand: { file: 'bloom-grand.mp3', volume: 1, priority: 3, layer: 'moment' },
+  /** SPECIAL: I take the lead: two light rising notes. At most one every eight seconds. */
+  lead: { file: 'lead.mp3', volume: 0.9, priority: 3, layer: 'moment', cooldown: 8000 },
   /** A cut: a dry wood snap (the falling glass steps of `cutTick` carry the rest). */
   cut: { file: 'cut.mp3', volume: 0.9, priority: 3, layer: 'moment' },
   /** A Big or Huge cut: the snap on a low wooden body. */
   cutBig: { file: 'cut-big.mp3', volume: 0.95, priority: 3, layer: 'moment' },
+  /** SPECIAL: a Huge cut: the big cut with a dark plate ringing under it. */
+  cutHuge: { file: 'cut-huge.mp3', volume: 1, priority: 3, layer: 'moment' },
   cutMe: { file: 'cut-me.mp3', volume: 0.9, priority: 3, layer: 'moment' },
   bomb: { file: 'bomb.mp3', volume: 0.95, priority: 3, layer: 'moment' },
   blast: { file: 'blast.mp3', volume: 1, priority: 3, layer: 'moment' },
@@ -156,6 +173,8 @@ export const PALETTE = Object.freeze({
   matchFound: { file: 'match-found.mp3', volume: 0.9, priority: 3, layer: 'moment' },
   /** The motif "fu-ta-sa-ku": bright on a win, hanging on a draw, falling on a loss. */
   win: { file: 'win.mp3', volume: 1, priority: 3, layer: 'moment' },
+  /** SPECIAL: the rare wins (a home surrounded, a chapter finished): the motif in octaves with a fifth note. */
+  winGrand: { file: 'win-grand.mp3', volume: 1, priority: 3, layer: 'moment' },
   drawGame: { file: 'draw-game.mp3', volume: 0.9, priority: 3, layer: 'moment' },
   lose: { file: 'lose.mp3', volume: 0.9, priority: 3, layer: 'moment' },
 } satisfies Record<string, Voice>);
@@ -206,6 +225,8 @@ export class RecordedFx {
   private dullIn: AudioNode | null = null;
   /** When each voice last started (context time), for `cooldown`. */
   private readonly lastAt = new Map<string, number>();
+  /** How many times each voice has played: its place in the rotation of its near-twins. */
+  private readonly turns = new Map<string, number>();
   /** Every file the palette plays, in load order (the first-tap takes first). */
   readonly files: readonly string[];
 
@@ -217,7 +238,9 @@ export class RecordedFx {
     private readonly base: () => string = () => (typeof document === 'undefined' ? '' : new URL(SFX_FOLDER, document.baseURI).href),
   ) {
     const names = [...WARM, ...(Object.keys(PALETTE) as PaletteName[]).filter((n) => !WARM.includes(n))];
-    this.files = [...new Set(names.map((n) => PALETTE[n].file))];
+    // every voice's first recording first (the first-tap takes lead), then the near-twins
+    const voices: readonly Voice[] = names.map((n) => PALETTE[n]);
+    this.files = [...new Set([...voices.map((v) => v.file), ...voices.flatMap((v) => v.also ?? [])])];
   }
 
   /** Called by the engine once its context exists (after the first tap). Starts loading. */
@@ -340,7 +363,11 @@ export class RecordedFx {
     const ctx = this.ctx, out = this.out;
     const voice: Voice = PALETTE[name];
     if (!ctx || !out) return false;
-    const loaded = this.buffers.get(voice.file);
+    // The next near-twin in turn; one that has not arrived yet gives its place to one that has.
+    const family = voice.also ? [voice.file, ...voice.also] : [voice.file];
+    const turn = this.turns.get(name) ?? 0;
+    let loaded: Loaded | undefined;
+    for (let k = 0; k < family.length && !loaded; k++) loaded = this.buffers.get(family[(turn + k) % family.length]!);
     if (!loaded) return false;
     const now = ctx.currentTime;
     const t0 = now + Math.max(0, opts.delay ?? 0);
@@ -384,12 +411,13 @@ export class RecordedFx {
     src.stop(t0 + dur + 0.01);
     this.ringing = { gain: g, source: src, start: t0, end: t0 + dur, priority: voice.priority };
     this.lastAt.set(name, t0);
+    this.turns.set(name, turn + 1);
     return true;
   }
 
-  /** Nothing to restart: the palette has no rotation and no wobble. Kept for the engine's reset. */
+  /** Restart the rotations, so a replay sounds exactly like the first play. */
   reset(): void {
-    /* one fixed take per sound */
+    this.turns.clear();
   }
 }
 

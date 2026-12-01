@@ -178,9 +178,15 @@ def sprite(sounds):
 def build():
     S = {}
     # ---- TOUCH: the owner's own clicks, cleaned -------------------------------------------------
-    S['key'] = (loud(take('ui_press_04.mp3', 70), TOUCH), 'touch')
-    S['card'] = (loud(take('ui_key_01.mp3', 60), TOUCH), 'touch')
-    S['hex'] = (loud(take('rock_click_03.mp3', 60, lp=6000), TOUCH), 'touch')
+    # ROTATION (owner, 2026-12-01: "rotation of similar sounds for actions that are used often"): the
+    # things a player does all match long come as a small family of near-twins, played in turn, so
+    # the ear never hears the identical sample twice running. Same loudness, same character.
+    for tag, name in zip('abc', ('ui_press_04.mp3', 'ui_press_02.mp3', 'ui_press_03.mp3')):
+        S['key-' + tag] = (loud(take(name, 70), TOUCH), 'touch')
+    for tag, name in zip('ab', ('ui_key_01.mp3', 'ui_key_02.mp3')):
+        S['card-' + tag] = (loud(take(name, 60), TOUCH), 'touch')
+    for tag, name in zip('abc', ('rock_click_03.mp3', 'rock_click_05.mp3', 'rock_click_02.mp3')):
+        S['hex-' + tag] = (loud(take(name, 60, lp=6000), TOUCH), 'touch')
     S['toggle-on'] = (loud(take('ui_flick_01.mp3', 60), TOUCH), 'touch')
     S['toggle-off'] = (loud(take('ui_flick_02.mp3', 60), TOUCH), 'touch')
     S['close'] = (loud(take('ui_tape_close_04.mp3', 140, lp=7000), TOUCH), 'touch')
@@ -190,26 +196,40 @@ def build():
     S['no'] = (loud(shape(no, 100, 1800), TOUCH + 1), 'touch')
 
     # ---- GROWTH: cards ----------------------------------------------------------------------------
-    flick = take('card_flick_01.mp3', 28, hp=300, lp=7000, tame=-3.5)
-    def card(seed, bright=1.0, weight=1.0):
+    flicks = [take(f'card_flick_0{n}.mp3', 28, hp=300, lp=7000, tame=-3.5) for n in (1, 2, 3, 4)]
+    flick = flicks[0]
+    def card(seed, bright=1.0, weight=1.0, which=0):
         paper = burst(30, 700 , 3600 * bright, 11, seed) * 0.8
         thud = modal(210, [(1, 1.0, 0.016), (2.3, 0.4, 0.010)], 0.06, seed=seed + 1) * 0.35 * weight
-        return fade(mix((flick, 0, 0.55), (paper, 0.002, 1.0), (thud, 0.004, 1.0)), 0.5, 18)
-    S['draw'] = (loud(card(71), GROWTH - 2), 'growth')
-    # the deal: seven cards laid down, a hair quicker and softer as they go (one designed cue)
+        return fade(mix((flicks[which % 4], 0, 0.55), (paper, 0.002, 1.0), (thud, 0.004, 1.0)), 0.5, 18)
+    for i, tag in enumerate('abc'):
+        S['draw-' + tag] = (loud(card(71 + 7 * i, bright=1.0 - 0.04 * i, which=i), GROWTH - 2), 'growth')
+    # THE DEAL, CARD BY CARD: one light card for each card that lands in the hand (four near-twins in
+    # turn), so the run is exactly as long as the hand. Lighter and shorter than a draw.
+    for i, tag in enumerate('abcd'):
+        S['deal-' + tag] = (loud(fade(card(80 + i * 5, bright=0.92 + 0.04 * (i % 2), weight=0.7, which=i)[:int(0.055 * SR)], 0.5, 14), GROWTH - 4), 'growth')
+    # the hand arriving at once (no deal animation: Reduce motion / Speed off): three cards, one cue
     deal_parts, at = [], 0.0
-    for i in range(7):
-        deal_parts.append((card(80 + i * 3, bright=1.0 - 0.03 * (i % 3), weight=1.0 - 0.05 * i), at, 1.0 - 0.06 * i))
-        at += 0.078 - 0.004 * i
+    for i in range(3):
+        deal_parts.append((card(96 + i * 3, bright=1.0 - 0.03 * i, weight=0.8, which=i), at, 1.0 - 0.1 * i)); at += 0.07
     S['deal'] = (loud(mix(*deal_parts), GROWTH - 3), 'growth')
     # a card lands on the pile: a soft pat with the pile's weight under it
-    pat = mix((burst(30, 250, 2200, 9, 91), 0, 1.0), (modal(150, [(1, 1.0, 0.030), (2.0, 0.35, 0.018)], 0.10, bend=0.03, seed=92), 0, 0.9), (flick, 0, 0.25))
-    S['throw'] = (loud(fade(shape(pat, 90, 3800), 0.6, 25), GROWTH - 1), 'growth')
+    def pat(seed, low=150.0):
+        y = mix((burst(30, 250, 2200, 9, seed), 0, 1.0), (modal(low, [(1, 1.0, 0.030), (2.0, 0.35, 0.018)], 0.10, bend=0.03, seed=seed + 1), 0, 0.9), (flicks[seed % 4], 0, 0.25))
+        return fade(shape(y, 90, 3800), 0.6, 25)
+    for i, tag in enumerate('abc'):
+        S['throw-' + tag] = (loud(pat(91 + 5 * i, low=150.0 - 6 * i), GROWTH - 1), 'growth')
 
     # ---- GROWTH: the board --------------------------------------------------------------------------
-    S['wood'] = (sprite([loud(room(wood(f, seed=101 + i), 0.06), GROWTH) for i, f in enumerate(WOOD_NOTES)]), 'growth')
-    # taking an enemy tile: the same note with a dry knock under it
-    S['take'] = (sprite([loud(room(mix((wood(f, seed=101 + i, hard=1.25), 0.004, 1.0), (knock(121 + i), 0, 0.55)), 0.06), GROWTH + 1.5) for i, f in enumerate(WOOD_NOTES)]), 'growth')
+    # three mallets on the same bar: the same nine notes, a slightly softer or harder contact each
+    for v, (tag, hard) in enumerate(zip('abc', (1.0, 0.82, 1.18))):
+        S['wood-' + tag] = (sprite([loud(room(wood(f, seed=101 + i + 40 * v, hard=hard), 0.06), GROWTH) for i, f in enumerate(WOOD_NOTES)]), 'growth')
+    # taking an enemy tile: the same note with a dry knock under it (two near-twins)
+    for v, tag in enumerate('ab'):
+        S['take-' + tag] = (sprite([loud(room(mix((wood(f, seed=101 + i + 40 * v, hard=1.25 - 0.1 * v), 0.004, 1.0), (knock(121 + i + 30 * v), 0, 0.55)), 0.06), GROWTH + 1.5) for i, f in enumerate(WOOD_NOTES)]), 'growth')
+    # SPECIAL: a top-rank tile lands. The highest wood note with a glass sparkle an octave above it.
+    top = mix((wood(WOOD_NOTES[8], seed=109, hard=1.1), 0, 1.0), (glass(WOOD_NOTES[8] * 2, dur=0.5, seed=148, ring=0.9), 0.012, 0.42), (glass(WOOD_NOTES[8] * 3, dur=0.4, seed=149, ring=0.7), 0.07, 0.16))
+    S['land-top'] = (loud(room(top, 0.08), GROWTH + 1), 'growth')
     S['glass'] = (sprite([loud(room(glass(f, dur=0.34, seed=131 + i, ring=0.55), 0.07), GROWTH - 2) for i, f in enumerate(GLASS_NOTES)]), 'growth')
     # final turns: two soft glass taps a fifth apart
     S['final-turns'] = (loud(room(mix((glass(note(5, 1), seed=141), 0, 1.0), (glass(note(8, 1), seed=142), 0.16, 0.85)), 0.08), GROWTH - 1), 'growth')
@@ -226,12 +246,24 @@ def build():
     # a Bloom completes: the run resolves on a two-note glass ring over a soft wood root
     ring = mix((glass(note(8, 1), dur=0.55, seed=171, ring=0.9), 0, 0.8), (glass(note(10, 1), dur=0.70, seed=172, ring=1.1), 0.055, 1.0), (wood(note(5), dur=0.4, seed=173), 0.055, 0.5))
     S['bloom'] = (loud(room(ring, 0.10), MOMENT - 1), 'moment')
+    # SPECIAL: a Bloom of five or six, the biggest play in the game: the ring opens into three notes
+    # (the fifth, the octave, the bright third above it) with a soft shimmer falling back through them
+    grand = mix((glass(note(8, 1), dur=0.6, seed=174, ring=1.0), 0, 0.75), (glass(note(10, 1), dur=0.8, seed=175, ring=1.3), 0.06, 0.95), (glass(note(11, 1), dur=1.0, seed=176, ring=1.7), 0.13, 1.0),
+                (wood(note(5), dur=0.4, seed=177), 0.06, 0.5), (wood(note(6), dur=0.4, seed=178), 0.13, 0.35),
+                (glass(note(11, 2), dur=0.4, seed=179, ring=0.7), 0.30, 0.14), (glass(note(10, 2), dur=0.4, seed=180, ring=0.7), 0.38, 0.10))
+    S['bloom-grand'] = (loud(room(grand, 0.12), MOMENT), 'moment')
+    # SPECIAL: taking the lead: two quick glass notes rising a fourth, light as a nod
+    lead = mix((glass(note(8, 1), dur=0.3, seed=187, ring=0.6), 0, 0.85), (glass(note(10, 1), dur=0.45, seed=188, ring=0.9), 0.085, 1.0))
+    S['lead'] = (loud(room(lead, 0.08), MOMENT - 6), 'moment')
     # a cut: a dry wood snap. The falling glass steps (the glass sprite, stepping down) carry the rest.
     snap = mix((burst(3, 1400, 7000, 1.1, 181), 0, 0.8), (modal(640, [(1, 1.0, 0.022), (2.1, 0.5, 0.012), (3.3, 0.25, 0.007)], 0.09, bend=0.03, seed=182), 0, 1.0))
     S['cut'] = (loud(room(fade(shape(snap, 200, 7500), 0.5, 18), 0.08), MOMENT - 3), 'moment')
     # a Big or Huge cut: the snap on a low wooden body tuned to the root
     big = mix((snap, 0, 0.8), (thump(190, note(0) / 2, 0.11, 0.42, seed=183), 0.002, 1.0), (modal(note(0), [(1, 0.5, 0.10), (3.98, 0.2, 0.04)], 0.4, seed=184), 0.002, 0.6))
     S['cut-big'] = (loud(room(shape(big, 60, 7000), 0.09), MOMENT - 1), 'moment')
+    # SPECIAL: a Huge cut (eight tiles or half their network): the big cut with a darker plate ringing under it
+    huge = mix((big, 0, 1.0), (thump(150, note(0) / 4 * 1.5, 0.2, 0.7, seed=185), 0.004, 0.55), (plate(note(0), 0.9, 0.30, seed=186), 0.01, 0.2))
+    S['cut-huge'] = (loud(room(soft(shape(huge, 45, 7000), 1.2), 0.11), MOMENT), 'moment')
     # they cut me: one low, dull knock; no drama
     S['cut-me'] = (loud(room(shape(mix((thump(140, note(0) / 2, 0.07, 0.3, seed=191), 0, 1.0), (burst(8, 200, 900, 5, 192), 0, 0.35)), 60, 1400), 0.06), MOMENT - 5), 'moment')
     # the Bomb: a dense low thump, a mid body a phone can play, a short metal ring
@@ -254,6 +286,13 @@ def build():
     E5, G5, A5, C6, D5, A4, C5 = note(8), note(9), note(10), note(11), note(7), note(5), note(6)
     win = mix((seq([(E5, 0.75), (G5, 0.85), (A5, 0.92), (C6, 1.0)], 0.115, bar), 0, 1.0), (wood(note(6) / 2 * 1.0, dur=0.5, seed=241), 0.345, 0.5), (glass(note(9, 0) * 1.0, dur=0.9, seed=242, ring=1.6), 0.345, 0.28))
     S['win'] = (loud(room(win, 0.12), MOMENT), 'moment')
+    # SPECIAL: the rare wins (a home surrounded, a chapter finished): the motif in octaves with a fifth
+    # note above it and a low wooden root under the landing
+    grand_win = mix((seq([(E5, 0.75), (G5, 0.85), (A5, 0.92), (C6, 1.0)], 0.115, bar), 0, 1.0),
+                    (seq([(E5 / 2, 0.5), (G5 / 2, 0.55), (A5 / 2, 0.6), (C6 / 2, 0.7)], 0.115, lambda f, i, last: wood(f, dur=0.4, seed=251 + i)), 0, 0.8),
+                    (glass(note(13), dur=1.0, seed=243, ring=2.0), 0.46, 0.8), (glass(note(9, 0), dur=0.9, seed=244, ring=1.6), 0.345, 0.3),
+                    (thump(120, note(6) / 4, 0.18, 0.6, seed=245), 0.345, 0.35))
+    S['win-grand'] = (loud(room(grand_win, 0.13), MOMENT + 0.5), 'moment')
     draw = seq([(E5, 0.8), (G5, 0.9), (D5 * 2, 0.9)], 0.13, lambda f, i, last: bar(f, i, last, ring_last=1.5))
     S['draw-game'] = (loud(room(draw, 0.12), MOMENT - 3), 'moment')
     lose = seq([(A5, 0.9), (G5, 0.8), (E5, 0.75), (A4, 0.85)], 0.15, lambda f, i, last: bar(f, i, last, ring_last=1.6, soft_wood=0.5))
@@ -294,9 +333,10 @@ def main():
     for name, (x, layer) in sorted(S.items()):
         wav = os.path.join(masters, name + '.wav'); write_wav(wav, x)
         mp3 = os.path.join(OUT, name + '.mp3')
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '80k', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-write_xing', '0', mp3], check=True)
+        rate = '64k' if name.split('-')[0] in ('wood', 'take', 'glass') else '80k'  # note sets are dark and long: 64k is clean and a fifth smaller
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', rate, '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-write_xing', '0', mp3], check=True)
         m = measure(x); m['layer'] = layer; m['kb'] = round(os.path.getsize(mp3) / 1024, 1)
-        if name in ('wood', 'take', 'glass'):
+        if name.split('-')[0] in ('wood', 'take', 'glass') and name != 'take':
             slot = int(SLOT * SR); want = WOOD_NOTES if name != 'glass' else GLASS_NOTES
             m['notes_hz'] = [round(f, 2) for f in want]
             m['measured_hz'] = [round(pitch_of(x[i * slot:(i + 1) * slot]), 2) for i in range(9)]

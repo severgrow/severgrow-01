@@ -13,7 +13,8 @@ type Cue = { at: number; sound: string; note?: number; theirs?: boolean };
 const out: Cue[] = [];
 let t = 0.2;
 const cue = (sound: string, who: number, note?: number, dt = 0) => out.push({ at: +(t + dt).toFixed(3), sound, ...(note === undefined ? {} : { note }), ...(who === 1 ? { theirs: true } : {}) });
-cue('deal', 0); t += 0.9;
+for (let i = 0; i < 7; i++) { cue('deal-card', 0, i); t += 0.08; }
+t += 0.6;
 let st: State = newGame(seed);
 let turnOf = -1;
 for (const a of rec.actions) {
@@ -28,7 +29,7 @@ for (const a of rec.actions) {
     cue(was && was.owner !== who ? 'take' : was ? 'strengthen' : 'wood', who, Math.max(0, Math.min(8, (now?.strength ?? 1) - 1))); t += 0.42;
   } else if (a.t === 'Bloom') {
     a.hexes.forEach((_, i) => { cue('bloom-tile', who, Math.min(8, i)); t += 0.30; });
-    cue('bloom', who); t += 0.55;
+    cue(a.hexes.length >= 5 ? 'bloom-grand' : 'bloom', who); t += a.hexes.length >= 5 ? 0.9 : 0.55;
   } else if (a.t === 'PlayFruit') { cue('bomb', who); t += 0.75; }
   else if (a.t === 'MegaBomb') { cue('blast', who); t += 1.3; }
   else if (a.t === 'Discard') { cue('throw', who); t += 0.5; }
@@ -36,7 +37,7 @@ for (const a of rec.actions) {
     const mine = who === 0;
     if (!mine) { cue('cut-me', 0); t += 0.4; }
     else {
-      cue(cut >= 5 ? 'cut-big' : 'cut', 0); t += 0.16;
+      cue(cut >= 8 ? 'cut-huge' : cut >= 5 ? 'cut-big' : 'cut', 0); t += 0.16;
       if (cut >= 3) for (let i = 0; i < Math.min(6, Math.ceil(cut / 2)); i++) { cue('cut-tick', 0, Math.max(0, 7 - i)); t += 0.10; }
       t += 0.35;
     }

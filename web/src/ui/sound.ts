@@ -451,9 +451,22 @@ export class Sound {
     this.play('press');
   }
 
-  /** The deal: match start, rematch, restart. */
+  /** The hand arriving at once (no deal animation): three cards as one cue. */
   shuffle() {
     this.ev('draw', 'deal');
+  }
+  /**
+   * One card of the opening deal landing in the hand. The page calls it once per card, at that card's
+   * own landing time (`delay`, seconds, on the audio clock), so the run is exactly as long as the
+   * hand. It swells a little toward the last card, which lands a touch firmer.
+   */
+  dealCard(index = 0, total = 1, delay = 0) {
+    const k = total > 1 ? Math.max(0, Math.min(1, index / (total - 1))) : 1;
+    this.ev('draw', 'dealCard', { delay, gain: (0.78 + 0.22 * k) * (index === total - 1 ? 1.12 : 1) });
+  }
+  /** I take the lead: two light rising notes (rare by its own cooldown). */
+  lead() {
+    this.ev('chime', 'lead');
   }
 
   /** The last seconds of a live turn, once a second. */
@@ -513,6 +526,8 @@ export class Sound {
   /** A top-rank land. */
   placeTop(strength = 1, maxRank = 9, delay = 0, mine = true, capture = false) {
     const { rate, gain } = rankWeight(strength, maxRank);
+    // SPECIAL: the very top rank landing on open ground has its own sound (the note with a glass sparkle).
+    if (this.rec && !capture && strength >= maxRank) return this.ev('placeTop', 'landTop', { delay, ...(mine ? {} : { theirs: true }) });
     if (this.rec) return this.ev('placeTop', capture ? 'landTake' : 'land', { delay, step: strength - 1, gain: 1.1, ...(mine ? {} : { theirs: true }) });
     this.play('placeTop', { delay, rate, gain });
     this.play('thud', { delay: delay + 0.02, rate: rate * 0.95, gain: 0.34 + 0.12 * (gain - 1) });
@@ -538,8 +553,9 @@ export class Sound {
   }
 
   /** bloom: the Bloom locks in (the path that lands every tile at once). */
-  bloom(_total = 0, mine = true, _stepMs = 0) {
-    if (this.rec) return this.ev('bloom', 'bloom', mine ? {} : { theirs: true });
+  bloom(total = 0, mine = true, _stepMs = 0) {
+    // SPECIAL: a Bloom of five or six (the biggest play in the game) opens into the grand ring.
+    if (this.rec) return this.ev('bloom', total >= 5 ? 'bloomGrand' : 'bloom', mine ? {} : { theirs: true });
     const { idx } = this.pick('bloom', 2);
     for (let i = 0; i < 3; i++) this.play('bloom', { delay: i * 0.04, rate: 1 + i * 0.06, variant: idx });
   }
@@ -637,7 +653,7 @@ export class Sound {
   }
 
   cutHuge() {
-    if (this.rec) return this.ev('cutHuge', 'cutBig');
+    if (this.rec) return this.ev('cutHuge', 'cutHuge');
     this.play('cutHuge');
   }
 
@@ -694,8 +710,9 @@ export class Sound {
   }
 
   /** Win: the motif, bright. (The coins are the first beat of the Seeds payout: `seedTick`.) */
-  win() {
-    if (this.rec) return this.ev('win', 'win');
+  win(grand = false) {
+    // SPECIAL: a home surrounded or a chapter finished plays the motif in octaves.
+    if (this.rec) return this.ev('win', grand ? 'winGrand' : 'win');
     this.play('win');
   }
 

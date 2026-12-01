@@ -21,6 +21,15 @@
    "peak_db": -6.9,
    "seconds": 0.795
   },
+  "bloom-grand": {
+   "audible": 1.118,
+   "centroid_hz": 2251,
+   "kb": 11.8,
+   "layer": "moment",
+   "loud_db": -15.0,
+   "peak_db": -5.7,
+   "seconds": 1.17
+  },
   "bomb": {
    "audible": 0.619,
    "centroid_hz": 582,
@@ -30,13 +39,22 @@
    "peak_db": -10.4,
    "seconds": 0.648
   },
-  "card": {
+  "card-a": {
    "audible": 0.048,
    "centroid_hz": 4264,
    "kb": 1.0,
    "layer": "touch",
    "loud_db": -27.0,
    "peak_db": -7.4,
+   "seconds": 0.06
+  },
+  "card-b": {
+   "audible": 0.053,
+   "centroid_hz": 4559,
+   "kb": 1.0,
+   "layer": "touch",
+   "loud_db": -27.0,
+   "peak_db": -5.1,
    "seconds": 0.06
   },
   "close": {
@@ -75,6 +93,15 @@
    "peak_db": -6.2,
    "seconds": 0.462
   },
+  "cut-huge": {
+   "audible": 0.922,
+   "centroid_hz": 1092,
+   "kb": 9.7,
+   "layer": "moment",
+   "loud_db": -15.0,
+   "peak_db": -10.2,
+   "seconds": 0.95
+  },
   "cut-me": {
    "audible": 0.305,
    "centroid_hz": 690,
@@ -85,13 +112,49 @@
    "seconds": 0.34
   },
   "deal": {
-   "audible": 0.466,
-   "centroid_hz": 2408,
-   "kb": 5.1,
+   "audible": 0.201,
+   "centroid_hz": 2303,
+   "kb": 2.3,
    "layer": "growth",
    "loud_db": -24.0,
-   "peak_db": -7.3,
-   "seconds": 0.476
+   "peak_db": -8.7,
+   "seconds": 0.208
+  },
+  "deal-a": {
+   "audible": 0.053,
+   "centroid_hz": 1865,
+   "kb": 1.0,
+   "layer": "growth",
+   "loud_db": -25.0,
+   "peak_db": -9.3,
+   "seconds": 0.055
+  },
+  "deal-b": {
+   "audible": 0.053,
+   "centroid_hz": 2058,
+   "kb": 1.0,
+   "layer": "growth",
+   "loud_db": -25.0,
+   "peak_db": -8.1,
+   "seconds": 0.055
+  },
+  "deal-c": {
+   "audible": 0.053,
+   "centroid_hz": 1918,
+   "kb": 1.0,
+   "layer": "growth",
+   "loud_db": -25.0,
+   "peak_db": -8.0,
+   "seconds": 0.055
+  },
+  "deal-d": {
+   "audible": 0.053,
+   "centroid_hz": 2370,
+   "kb": 1.0,
+   "layer": "growth",
+   "loud_db": -25.0,
+   "peak_db": -5.9,
+   "seconds": 0.055
   },
   "done": {
    "audible": 0.109,
@@ -102,13 +165,31 @@
    "peak_db": -15.2,
    "seconds": 0.11
   },
-  "draw": {
+  "draw-a": {
    "audible": 0.062,
    "centroid_hz": 2065,
    "kb": 1.0,
    "layer": "growth",
    "loud_db": -23.0,
    "peak_db": -5.9,
+   "seconds": 0.068
+  },
+  "draw-b": {
+   "audible": 0.062,
+   "centroid_hz": 2665,
+   "kb": 1.0,
+   "layer": "growth",
+   "loud_db": -23.0,
+   "peak_db": -7.7,
+   "seconds": 0.068
+  },
+  "draw-c": {
+   "audible": 0.062,
+   "centroid_hz": 1924,
+   "kb": 1.0,
+   "layer": "growth",
+   "loud_db": -23.0,
+   "peak_db": -8.3,
    "seconds": 0.068
   },
   "draw-game": {
@@ -132,7 +213,7 @@
   "glass": {
    "audible": 3.532,
    "centroid_hz": 1375,
-   "kb": 35.5,
+   "kb": 28.4,
    "layer": "growth",
    "loud_db": -23.0,
    "measured_hz": [
@@ -160,7 +241,7 @@
    "peak_db": -15.1,
    "seconds": 3.6
   },
-  "hex": {
+  "hex-a": {
    "audible": 0.054,
    "centroid_hz": 2185,
    "kb": 1.0,
@@ -169,7 +250,25 @@
    "peak_db": -9.2,
    "seconds": 0.06
   },
-  "key": {
+  "hex-b": {
+   "audible": 0.051,
+   "centroid_hz": 2035,
+   "kb": 1.0,
+   "layer": "touch",
+   "loud_db": -27.0,
+   "peak_db": -9.3,
+   "seconds": 0.06
+  },
+  "hex-c": {
+   "audible": 0.053,
+   "centroid_hz": 2078,
+   "kb": 1.0,
+   "layer": "touch",
+   "loud_db": -27.0,
+   "peak_db": -5.8,
+   "seconds": 0.06
+  },
+  "key-a": {
    "audible": 0.058,
    "centroid_hz": 1982,
    "kb": 1.0,
@@ -177,6 +276,42 @@
    "loud_db": -27.0,
    "peak_db": -6.1,
    "seconds": 0.07
+  },
+  "key-b": {
+   "audible": 0.055,
+   "centroid_hz": 2087,
+   "kb": 1.0,
+   "layer": "touch",
+   "loud_db": -27.0,
+   "peak_db": -5.4,
+   "seconds": 0.07
+  },
+  "key-c": {
+   "audible": 0.057,
+   "centroid_hz": 2008,
+   "kb": 1.0,
+   "layer": "touch",
+   "loud_db": -27.0,
+   "peak_db": -6.0,
+   "seconds": 0.07
+  },
+  "land-top": {
+   "audible": 0.499,
+   "centroid_hz": 1613,
+   "kb": 5.9,
+   "layer": "growth",
+   "loud_db": -20.0,
+   "peak_db": -12.7,
+   "seconds": 0.552
+  },
+  "lead": {
+   "audible": 0.526,
+   "centroid_hz": 2301,
+   "kb": 6.1,
+   "layer": "moment",
+   "loud_db": -21.0,
+   "peak_db": -14.3,
+   "seconds": 0.575
   },
   "lose": {
    "audible": 1.175,
@@ -214,10 +349,10 @@
    "peak_db": -16.0,
    "seconds": 0.64
   },
-  "take": {
+  "take-a": {
    "audible": 3.575,
    "centroid_hz": 962,
-   "kb": 35.5,
+   "kb": 28.4,
    "layer": "growth",
    "loud_db": -19.5,
    "measured_hz": [
@@ -245,13 +380,62 @@
    "peak_db": -9.3,
    "seconds": 3.6
   },
-  "throw": {
+  "take-b": {
+   "audible": 3.575,
+   "centroid_hz": 944,
+   "kb": 28.4,
+   "layer": "growth",
+   "loud_db": -19.5,
+   "measured_hz": [
+    219.73,
+    261.47,
+    293.7,
+    329.59,
+    391.85,
+    440.19,
+    523.68,
+    587.4,
+    659.18
+   ],
+   "notes_hz": [
+    220.0,
+    261.63,
+    293.66,
+    329.63,
+    392.0,
+    440.0,
+    523.25,
+    587.33,
+    659.26
+   ],
+   "peak_db": -10.2,
+   "seconds": 3.6
+  },
+  "throw-a": {
    "audible": 0.096,
-   "centroid_hz": 687,
+   "centroid_hz": 695,
    "kb": 1.3,
    "layer": "growth",
    "loud_db": -22.0,
    "peak_db": -10.7,
+   "seconds": 0.1
+  },
+  "throw-b": {
+   "audible": 0.096,
+   "centroid_hz": 657,
+   "kb": 1.3,
+   "layer": "growth",
+   "loud_db": -22.0,
+   "peak_db": -11.7,
+   "seconds": 0.1
+  },
+  "throw-c": {
+   "audible": 0.093,
+   "centroid_hz": 601,
+   "kb": 1.3,
+   "layer": "growth",
+   "loud_db": -22.0,
+   "peak_db": -11.4,
    "seconds": 0.1
   },
   "toggle-off": {
@@ -290,10 +474,19 @@
    "peak_db": -6.2,
    "seconds": 1.375
   },
-  "wood": {
+  "win-grand": {
+   "audible": 1.452,
+   "centroid_hz": 1289,
+   "kb": 15.1,
+   "layer": "moment",
+   "loud_db": -14.5,
+   "peak_db": -5.4,
+   "seconds": 1.5
+  },
+  "wood-a": {
    "audible": 3.572,
    "centroid_hz": 942,
-   "kb": 35.5,
+   "kb": 28.4,
    "layer": "growth",
    "loud_db": -21.0,
    "measured_hz": [
@@ -319,6 +512,68 @@
     659.26
    ],
    "peak_db": -13.0,
+   "seconds": 3.6
+  },
+  "wood-b": {
+   "audible": 3.572,
+   "centroid_hz": 914,
+   "kb": 28.4,
+   "layer": "growth",
+   "loud_db": -21.0,
+   "measured_hz": [
+    219.73,
+    261.47,
+    293.7,
+    329.59,
+    391.85,
+    440.19,
+    523.68,
+    587.4,
+    659.18
+   ],
+   "notes_hz": [
+    220.0,
+    261.63,
+    293.66,
+    329.63,
+    392.0,
+    440.0,
+    523.25,
+    587.33,
+    659.26
+   ],
+   "peak_db": -13.0,
+   "seconds": 3.6
+  },
+  "wood-c": {
+   "audible": 3.572,
+   "centroid_hz": 972,
+   "kb": 28.4,
+   "layer": "growth",
+   "loud_db": -21.0,
+   "measured_hz": [
+    219.73,
+    261.47,
+    293.7,
+    329.59,
+    391.85,
+    440.19,
+    523.68,
+    587.4,
+    659.18
+   ],
+   "notes_hz": [
+    220.0,
+    261.63,
+    293.66,
+    329.63,
+    392.0,
+    440.0,
+    523.25,
+    587.33,
+    659.26
+   ],
+   "peak_db": -13.3,
    "seconds": 3.6
   }
  }

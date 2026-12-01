@@ -21,7 +21,8 @@ export const OLD_TAKE: Partial<Record<PaletteName, string>> = {
   finalTurns: 'glass_tap_soft_01', notify: 'glass_tap_03', chatIn: 'glass_tap_soft_02', seedTick: 'glass_tap_03', cutTick: 'glass_tap_soft_02',
   closing: 'wood_stack_02', coins: 'coins_04', bloomCard: 'wood_stack_10', bloom: 'wood_block_drop_01', cut: 'wood_drop_heavy_03',
   cutBig: 'wood_drop_heavy_03', cutMe: 'metal_dull_03', bomb: 'wood_drop_heavy_04', blast: 'wood_drop_heavy_03', turn: 'glass_ring_01',
-  matchFound: 'wood_block_drop_01', win: 'coins_04', lose: 'metal_dull_01',
+  matchFound: 'wood_block_drop_01', win: 'coins_04', lose: 'metal_dull_01', dealCard: 'card_fan_01', landTop: 'tile_land_01',
+  bloomGrand: 'wood_block_drop_01', cutHuge: 'wood_drop_heavy_03', winGrand: 'coins_04',
 };
 
 export type LabCue = { at: number; name: PaletteName; step?: number; theirs?: boolean };
@@ -32,7 +33,8 @@ export const fakeMatch = (seed: number): { seconds: number; cues: LabCue[] } => 
   const cues: LabCue[] = [];
   let t = 0.2;
   const cue = (name: PaletteName, who: number, step?: number) => cues.push({ at: t, name, ...(step === undefined ? {} : { step }), ...(who === 1 ? { theirs: true } : {}) });
-  cue('deal', 0); t += 0.9;
+  for (let i = 0; i < 7; i++) { cue('dealCard', 0, i); t += 0.08; }
+  t += 0.6;
   let st: State = newGame(seed);
   let turnOf = -1;
   for (const a of rec.actions) {
@@ -48,14 +50,14 @@ export const fakeMatch = (seed: number): { seconds: number; cues: LabCue[] } => 
       cue(was && was.owner !== who ? 'landTake' : was ? 'strengthen' : 'land', who, (st.board[k]?.strength ?? 1) - 1); t += 0.42;
     } else if (a.t === 'Bloom') {
       a.hexes.forEach((_, i) => { cue('bloomCard', who, i); t += 0.3; });
-      cue('bloom', who); t += 0.55;
+      cue(a.hexes.length >= 5 ? 'bloomGrand' : 'bloom', who); t += a.hexes.length >= 5 ? 0.9 : 0.55;
     } else if (a.t === 'PlayFruit') { cue('bomb', who); t += 0.75; }
     else if (a.t === 'MegaBomb') { cue('blast', who); t += 1.3; }
     else if (a.t === 'Discard') { cue('throw', who); t += 0.5; }
     if (cut > 0 && a.t !== 'MegaBomb') {
       if (who !== 0) { cue('cutMe', 0); t += 0.4; }
       else {
-        cue(cut >= 5 ? 'cutBig' : 'cut', 0); t += 0.16;
+        cue(cut >= 8 ? 'cutHuge' : cut >= 5 ? 'cutBig' : 'cut', 0); t += 0.16;
         if (cut >= 3) for (let i = 0; i < Math.min(6, Math.ceil(cut / 2)); i++) { cue('cutTick', 0, i); t += 0.1; }
         t += 0.35;
       }
@@ -129,6 +131,8 @@ export const mountSoundLab = (): void => {
   const runs = el('div');
   button('Bloom of 5', () => { unlock(); for (let i = 0; i < 5; i++) setTimeout(() => play('bloomCard', { step: i }), i * 300); setTimeout(() => play('bloom'), 5 * 300 + 260); }, runs);
   button('Big cut', () => { unlock(); play('cutBig'); for (let i = 0; i < 5; i++) setTimeout(() => play('cutTick', { step: i }), 160 + i * 100); }, runs);
+  button('Deal 7', () => { unlock(); for (let i = 0; i < 7; i++) setTimeout(() => play('dealCard', { gain: 0.78 + 0.22 * (i / 6) }), i * 80); }, runs);
+  button('Deal 4', () => { unlock(); for (let i = 0; i < 4; i++) setTimeout(() => play('dealCard', { gain: 0.78 + 0.22 * (i / 3) }), i * 80); }, runs);
   button('Seeds payout', () => { unlock(); play('coins'); for (let i = 1; i <= 7; i++) setTimeout(() => play('seedTick', { step: i }), 260 + i * 90); }, runs);
 
   el('h2', 'A whole match, at the game\'s pace');
@@ -153,7 +157,7 @@ export const mountSoundLab = (): void => {
     row.className = 'row';
     const label = el('div', '', row);
     el('b', name, label);
-    el('small', `${voice.layer} · ${voice.file}`, label);
+    el('small', `${voice.layer} · ${voice.file}${'also' in voice ? ` (+${voice.also.length} in rotation)` : ''}`, label);
     button('Play', () => play(name, 'pitch' in voice ? { step: 0 } : {}), row);
     const ab = button('Old', () => old(name), row);
     if (!OLD_TAKE[name]) ab.disabled = true;
