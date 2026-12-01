@@ -9,7 +9,7 @@ import type { Player, Tile } from '../../../src/engine/index.js';
 import type { BoardView } from './board.js';
 import { S, centerOf, el } from './board.js';
 import { anim, removeAfter } from './effects.js';
-import { FLOURISH, bloomPeak, fuseSegments, recoilOffset, surgePlan } from '../logic/flourish.js';
+import { FLOURISH, JUICE, bloomPeak, closingOrder, fuseSegments, groupClick, nearestEdge, pulseHome, recoilOffset, surgePlan, wavePlan } from '../logic/flourish.js';
 import type { ParticleBudget } from '../logic/juice.js';
 import { EASE, MOTION } from '../logic/motion.js';
 import { glintSeedStone } from './seedstone.js';
@@ -162,6 +162,154 @@ export const mountFlourish = (h: FlourishHooks) => {
         if (t && !t.root && !gone.has(k) && k !== target) pushed.add(k);
       }
       for (const k of pushed) recoil(k, target, blast ? FLOURISH.recoilBlastPx : FLOURISH.recoilPx, FLOURISH.recoilMs * speed(f), delay);
+    },
+
+    // ---- Juice pass 2 (plans: logic/flourish.ts, JUICE) ------------------------------------------
+
+    /** 1. THE CLOSING: the tiles around a strangled home close in one after another. `pull` 0..1. */
+    closing(home: string, around: readonly string[], beatMs: number, pull: number) {
+      if (!on()) return false;
+      const c = centerOf(home);
+      for (const t of closingOrder(home, around, beatMs)) {
+        const p = centerOf(t.key);
+        anim(h.board.tile(t.key), [
+          { translate: '0 0' },
+          { translate: `${((c.x - p.x) * 0.14 * pull).toFixed(2)}px ${((c.y - p.y) * 0.14 * pull).toFixed(2)}px`, offset: 0.45 },
+          { translate: '0 0' },
+        ], { duration: beatMs * (1 - JUICE.closingShare) + 120, delay: t.delay, easing: 'ease-in-out' });
+      }
+      return true;
+    },
+
+    /** 2. THE VICTORY WAVE: the winner's whole network rises once, from home outward. */
+    victory(home: string, who: Player, f: number) {
+      if (!on()) return;
+      const mine = Object.entries(h.tiles()).filter(([, t]) => t && t.owner === who && !t.root).map(([key]) => key);
+      const ms = JUICE.victoryTileMs * speed(f);
+      for (const t of wavePlan(home, mine, JUICE.victoryStepMs, JUICE.victoryCapMs, JUICE.victoryMaxTiles)) {
+        anim(h.board.tile(t.key), [
+          { translate: '0 0' },
+          { translate: `0 ${-JUICE.victoryRisePx}px`, offset: 0.4 },
+          { translate: '0 0' },
+        ], { duration: ms, delay: t.delay * speed(f), easing: EASE.out });
+      }
+    },
+
+    /** 6 / 9. Cards that just became a playable group hop together once. */
+    cardsClick(ids: readonly number[], f: number) {
+      if (!on() || !ids.length) return;
+      for (const id of ids) {
+        anim(document.querySelector(`#hand [data-card="${id}"]`), [
+          { translate: '0 0' },
+          { translate: `0 ${-JUICE.clickRisePx}px`, offset: 0.35 },
+          { translate: '0 0' },
+        ], { duration: JUICE.clickMs * speed(f), easing: EASE.settle });
+      }
+    },
+    /** The "became playable" memory for a Bloom pick and for a Blast pair (one each). */
+    bloomReady: groupClick(),
+    blastReady: groupClick(),
+
+    /** 8. THE LINK: a thin line from where the played card was to the hex it claimed. */
+    link(from: { x: number; y: number }, key: string, f: number) {
+      if (!on()) return;
+      const to = h.board.screenPoint(key);
+      const len = Math.hypot(to.x - from.x, to.y - from.y);
+      if (len < 24) return;
+      const d = document.createElement('i');
+      d.className = 'fx-link';
+      Object.assign(d.style, {
+        position: 'fixed', left: `${from.x}px`, top: `${from.y}px`, width: `${len.toFixed(1)}px`, height: '2px', zIndex: '3',
+        pointerEvents: 'none', transformOrigin: '0 50%', borderRadius: '1px', opacity: '0',
+        background: 'linear-gradient(90deg, rgba(255,242,210,0), rgba(255,242,210,1))',
+        rotate: `${Math.atan2(to.y - from.y, to.x - from.x)}rad`,
+      });
+      document.body.appendChild(d);
+      const ms = JUICE.linkMs * speed(f);
+      removeAfter(anim(d, [
+        { scale: '0 1', opacity: JUICE.linkAlpha },
+        { scale: '1 1', opacity: JUICE.linkAlpha, offset: 0.55 },
+        { scale: '1 1', opacity: 0 },
+      ], { duration: ms, easing: EASE.out, fill: 'forwards' }), d, ms + 60);
+    },
+
+    /** 11. THE HOME REACTS: a shiver when a tile beside it is lost, a small lift when its side takes the lead. */
+    homeShiver(home: Element | null | undefined, f: number) {
+      if (!on()) return;
+      const a = JUICE.shiverPx;
+      anim(home, [
+        { translate: '0 0' }, { translate: `${-a}px 0` , offset: 0.2 }, { translate: `${a}px 0`, offset: 0.45 },
+        { translate: `${-a * 0.5}px 0`, offset: 0.7 }, { translate: '0 0' },
+      ], { duration: JUICE.shiverMs * speed(f), easing: EASE.out });
+    },
+    homePerk(home: Element | null | undefined, f: number, px = 2.4) {
+      if (!on()) return;
+      anim(home, [{ translate: '0 0' }, { translate: `0 ${-px}px`, offset: 0.4 }, { translate: '0 0' }], { duration: JUICE.shiverMs * speed(f), easing: EASE.settle });
+    },
+
+    /** 12. GOLD ANTICIPATES: gold hexes I can take this turn glint once as the turn starts. */
+    goldHint(keys: readonly string[], f: number) {
+      if (!on()) return;
+      keys.slice(0, JUICE.goldHintMax).forEach((key, i) => setTimeout(() => h.ring(key, f, true), i * 70 * speed(f)));
+    },
+
+    /** 14. THE PULSE HOME: a strengthened tile sends one pulse home along its owner's network. */
+    homePulse(from: string, home: string, who: Player, f: number) {
+      if (!on()) return;
+      const mine = new Set(Object.entries(h.tiles()).filter(([, t]) => t && t.owner === who).map(([key]) => key));
+      const ms = FLOURISH.fuseMs * speed(f);
+      for (const s of pulseHome(from, home, mine)) {
+        const a = centerOf(s.from);
+        const b = centerOf(s.to);
+        const line = el('path', {
+          d: `M${a.x.toFixed(2)},${a.y.toFixed(2)}L${b.x.toFixed(2)},${b.y.toFixed(2)}`, class: 'fx-home-pulse', fill: 'none',
+          stroke: '#fff2d2', 'stroke-width': 1.8, 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': 1, 'pointer-events': 'none', opacity: 0,
+        }, h.board.fx);
+        removeAfter(anim(line, [
+          { opacity: 0, strokeDashoffset: '1' },
+          { opacity: 0.42, strokeDashoffset: '0', offset: 0.45 },
+          { opacity: 0, strokeDashoffset: '0' },
+        ], { duration: ms, delay: s.at * speed(f), easing: EASE.out, fill: 'both' }), line, s.at * speed(f) + ms + 60);
+      }
+    },
+
+    /** 15. THE EDGE ANSWERS: the side of the board nearest a Blast takes one soft light. */
+    edge(target: string, f: number) {
+      if (!on()) return;
+      const wrap = document.getElementById('board-wrap');
+      if (!wrap) return;
+      const box = wrap.getBoundingClientRect();
+      const p = h.board.screenPoint(target);
+      const side = nearestEdge({ x: p.x - box.left, y: p.y - box.top }, box);
+      const d = document.createElement('i');
+      d.className = 'fx-edge';
+      const across = side === 'top' || side === 'bottom';
+      Object.assign(d.style, {
+        position: 'fixed', pointerEvents: 'none', zIndex: '2', opacity: '0',
+        left: `${side === 'right' ? box.right - 36 : box.left}px`, top: `${side === 'bottom' ? box.bottom - 36 : box.top}px`,
+        width: `${across ? box.width : 36}px`, height: `${across ? 36 : box.height}px`,
+        background: `linear-gradient(to ${side === 'top' ? 'bottom' : side === 'bottom' ? 'top' : side === 'left' ? 'right' : 'left'}, rgba(255,214,150,1), rgba(255,214,150,0))`,
+      });
+      document.body.appendChild(d);
+      const ms = JUICE.edgeMs * speed(f);
+      removeAfter(anim(d, [{ opacity: 0 }, { opacity: JUICE.edgeAlpha, offset: 0.2 }, { opacity: 0 }], { duration: ms, easing: EASE.out, fill: 'forwards' }), d, ms + 60);
+    },
+
+    /** 16. THE LEAD CHANGES HANDS: the display rises for a lead taken, dips for one lost. */
+    lead(kind: 'taken' | 'lost', f: number) {
+      if (!on()) return;
+      const led = document.getElementById('smart-led');
+      const up = kind === 'taken';
+      anim(led, up
+        ? [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-2px) scale(1.035)', offset: 0.3 }, { transform: 'translateY(0.5px) scale(0.997)', offset: 0.7 }, { transform: 'translateY(0) scale(1)' }]
+        : [{ transform: 'translateY(0) scale(1)', opacity: 1 }, { transform: 'translateY(2px) scale(0.985)', opacity: 0.82, offset: 0.35 }, { transform: 'translateY(0) scale(1)', opacity: 1 }],
+      { duration: JUICE.leadMs * speed(f), easing: up ? EASE.settle : EASE.out });
+    },
+
+    /** 18. THE TELL: the opponent's home lifts a hair as its move starts. */
+    tell(home: Element | null | undefined, f: number) {
+      if (!on()) return;
+      anim(home, [{ translate: '0 0' }, { translate: `0 ${-JUICE.tellPx}px`, offset: 0.4 }, { translate: '0 0' }], { duration: JUICE.tellMs * speed(f), easing: EASE.out });
     },
   };
 };

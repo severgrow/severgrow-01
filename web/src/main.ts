@@ -8,7 +8,7 @@ import type { ExperimentalHandle } from './experimental/mount.js';
 import { deferEntryButton } from './ui/deferred-entry.js';
 import { confirmedTurn, moveTappable, mountTurnRim } from './player/turn-rim.js';
 import { measureAtRest } from './ui/at-rest.js';
-import { DRAW_PILE_GIVE, DRAW_PILE_GIVE_MS, STRENGTHEN_POP, STRENGTHEN_POP_MS, drawFrames, thudPile } from './ui/feel.js';
+import { DRAW_PILE_GIVE, DRAW_PILE_GIVE_MS, STRENGTHEN_POP, STRENGTHEN_POP_MS, drawFrames, drawPileGive, thudPile } from './ui/feel.js';
 import { mountStartupReveal } from './player/startup.js';
 import { mountMenuZoomLock } from './player/menu-zoom-lock.js';
 import { mountAchievementToast } from './player/achievement-toast.js';
@@ -262,6 +262,7 @@ import { opportunities, weakSpots } from './logic/weakspots.js';
 import { BoardView, NO_OVERLAY, S, centerOf } from './ui/board.js';
 import { glintSeedStone, setSeedStoneStrength } from './ui/seedstone.js';
 import { mountFlourish } from './ui/flourish-fx.js';
+import { JUICE, chainShake, cutCountTicks, leadChange, narrowWin, resultCount } from './logic/flourish.js';
 import { duelSeedsMessage, paintSeedReward, seedReward } from './ui/seed-reveal.js';
 // BOTH boot modules start downloading together. They used to be two top-level awaits in a row, so
 // the second request did not even begin until the first had arrived: two round trips on the critical
@@ -662,7 +663,7 @@ const announceTurn = (player: Player, label?: string) => {
   const tone = turnTone(player, o);
   if (tone && settings.sound) sound.turnFor(player === HUMAN);
 };
-const { flash, cutFlash, flinch, sparks, drift, dust, impactDim, ring, stream, scar, boardWrapPoint, floatText, caption, banner, flyCard, throwBoomerang, flyBack, oppDraw, oppThrow, particles } = createEffects(board, () => timeScale(), () => motion());
+const { flash, cutFlash, flinch, sparks, drift, dust, impactDim, ring, stream, scar, boardWrapPoint, floatText, floatCount, caption, banner, flyCard, throwBoomerang, flyBack, oppDraw, oppThrow, particles } = createEffects(board, () => timeScale(), () => motion());
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
 const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });
 
@@ -4344,7 +4345,8 @@ function autoAdvance() {
 
 // ---------- the juice budget ----------
 
-type Moment = { tier: Tier; budget: Budget; banner: string | null; chain: number; first: boolean };
+/** `cut`: which cut of the move this is (0 = the first); only cuts count (juice pass 2, item 5). */
+type Moment = { tier: Tier; budget: Budget; banner: string | null; chain: number; first: boolean; cut: number };
 const moments = new WeakMap<Step, Moment>();
 
 /** Tags one action's steps with how big the moment is, and which effect in a chain each is. */
@@ -4356,14 +4358,16 @@ function markMoment(steps: readonly Step[], before: State) {
   const banner = budget.banner && !steps.some((s) => s.k === 'sever' || s.k === 'fruit' || s.k === 'megaBomb') ? tierBanner(steps) : null;
   let chain = 0;
   let first = true;
+  let cut = 0;
   for (const st of steps) {
     if (st.k !== 'grow' && st.k !== 'sever' && st.k !== 'strangle' && st.k !== 'fruit' && st.k !== 'megaBomb' && st.k !== 'strengthen') continue;
-    moments.set(st, { tier, budget, banner, chain, first });
+    moments.set(st, { tier, budget, banner, chain, first, cut });
+    if (st.k === 'sever') cut++;
     chain++;
     first = false;
   }
 }
-const momentOf = (st: Step): Moment => moments.get(st) ?? { tier: 'none', budget: effectBudget('none', 'normal', false), banner: null, chain: 0, first: false };
+const momentOf = (st: Step): Moment => moments.get(st) ?? { tier: 'none', budget: effectBudget('none', 'normal', false), banner: null, chain: 0, first: false, cut: 0 };
 
 /** The big-moment build-up: a short beat (the board draws in), then the impact. */
 async function anticipate(m: Moment, f: number, my: number) {
@@ -4807,6 +4811,8 @@ async function playStep(step: Step, my: number) {
       anim($('board-wrap'), [{ translate: '0 0' }, { translate: `${(n.x * w.width).toFixed(1)}px ${(n.y * w.height).toFixed(1)}px`, offset: 0.4 }, { translate: '0 0' }], { duration: 900 * f, easing: 'ease-in-out' });
     }
   } else if (actor !== null) board.focus(null);
+  // Juice pass 2, item 18: the opponent's home lifts a hair as its move starts (the first step of the move only).
+  if (IS_FUTA04 && actor === BOT && momentOf(step).first && (step.k === 'grow' || step.k === 'fruit' || step.k === 'megaBomb' || step.k === 'strengthen')) flourish.tell(board.homeEls[BOT], f);
   const show = () => {
     if (my !== epoch) return false;
     queue.next();
@@ -4834,14 +4840,22 @@ async function playStep(step: Step, my: number) {
           const frames = IS_FUTA04
             ? m === 0 ? [{ opacity: 0 }, { opacity: 1 }]
               // 0.85: out of the pile tilted, unwinding into the hand (ui/feel.ts).
-              : drawFrames(dx, dy, from.height / Math.max(r.height, 1))
+              : drawFrames(dx, dy, from.height / Math.max(r.height, 1), step.from !== 'deck')
             : m === 0 ? [{ opacity: 0 }, { opacity: 1 }] : [{ translate: `${from.left - r.left}px ${from.top - r.top}px`, scale: '0.7', rotate: '-8deg', opacity: 0.3 }, { translate: `${(from.left - r.left) * 0.45}px ${(from.top - r.top) * 0.45 - 46 * m}px`, scale: '0.95', rotate: '4deg', opacity: 1, offset: 0.55 }, { translate: '0 0', scale: '1', rotate: '0deg', opacity: 1 }];
           anim(to, frames, { duration: (IS_FUTA04 ? PINNED.humanDraw : 420) * f, fill:'backwards', easing: IS_FUTA04 ? EASE.spring : 'cubic-bezier(.3,.7,.3,1)' });
           // 0.85: the pile gives a little as it lets the card go.
-          if (IS_FUTA04 && m > 0) (step.from === 'deck' ? $('deck') : $('discard')).animate(DRAW_PILE_GIVE, { duration: DRAW_PILE_GIVE_MS * f, easing: EASE.out });
+          // Juice pass 2, item 17: the Draw pile's last cards leave it with a bigger give.
+          if (IS_FUTA04 && m > 0) (step.from === 'deck' ? $('deck') : $('discard')).animate(step.from === 'deck' && (session?.view.deckCount ?? 99) <= JUICE.lastDraws ? drawPileGive(JUICE.lastDrawGive) : DRAW_PILE_GIVE, { duration: DRAW_PILE_GIVE_MS * f, easing: EASE.out });
         }
         sound.draw(step.from !== 'deck');
         await wait((IS_FUTA04 ? PINNED.humanDraw : 240) * f, my);
+        // Juice pass 2, item 12: gold hexes I can take with this hand glint once as my Grow step opens.
+        if (IS_FUTA04 && my === epoch && session && myTurn()) {
+          const st = session.state;
+          const gold = new Set<string>();
+          for (const a of session.legal) if (a.t === 'Sprout' && st.terrain[coordKey(a.coord)] === 'rich' && !st.board[coordKey(a.coord)]) gold.add(coordKey(a.coord));
+          flourish.goldHint([...gold].sort(), f);
+        }
       } else {
         // The opponent's draw: a card back leaves its actual pile and settles on their seat. The
         // card stays face down; the seat is an anchor placed on layout, so nothing is measured
@@ -4903,7 +4917,10 @@ async function playStep(step: Step, my: number) {
             setTimeout(() => tileEl.classList.remove('spring'), 900 * f);
           }
           if (t.replaced && m > 0) {
-            sparks(t.key, by === HUMAN ? 'bot' : 'you', 0, f, Math.max(4, Math.round(b.particles / Math.max(step.tiles.length, 1))));
+            // Juice pass 2, item 13: a win by exactly one rank sparks tighter (four sparks and the ring).
+            const narrow = narrowWin(t.strength, t.replacedStrength);
+            sparks(t.key, by === HUMAN ? 'bot' : 'you', 0, f, narrow ? 4 : Math.max(4, Math.round(b.particles / Math.max(step.tiles.length, 1))));
+            if (narrow) ring(t.key, f, false);
             sound.sparks();
             flourish.shove(t.key, by, f);
           } else if (m > 0 && !b.fadeOnly) {
@@ -4926,6 +4943,10 @@ async function playStep(step: Step, my: number) {
         }
         if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false);
         if (bloom && !b.fadeOnly) flourish.bow(step.tiles.map((t) => t.key), f);
+        if (bloom && by === HUMAN) {
+          const hp = hapticFor('bloomFinish', settings);
+          if (hp) vibrate(true, hp as number | number[]);
+        }
         if (b.float && by === HUMAN) floatText(`+${step.tiles.length}`, step.tiles[Math.floor(step.tiles.length / 2)]!.key, 'good', f);
         const cap = captionFor(step, HUMAN);
         if (cap && !(mo.banner && mo.first)) caption(cap, step.tiles[Math.floor(step.tiles.length / 2)]!.key, by === HUMAN ? 'good' : 'info');
@@ -4933,7 +4954,10 @@ async function playStep(step: Step, my: number) {
         await wait(GROW_HOLD_MS * f, my);
         return;
       }
+      // Juice pass 2, item 8: where my hand is, read before the redraw, for the card-to-tile link.
+      const handBox = IS_FUTA04 && by === HUMAN && step.tiles.length === 1 && m > 0 ? $('hand').getBoundingClientRect() : null;
       if (!show()) return;
+      if (handBox && handBox.width > 1 && !b.fadeOnly) flourish.link({ x: handBox.left + handBox.width / 2, y: handBox.top + 8 }, step.tiles[0]!.key, f);
       // Legacy / single-tile path: stagger wave for non-Futa04 blooms.
       const home = parseKey(board.rootKey(by));
       const firstDistance = Math.min(...step.tiles.map(tile => hexDistance(home,parseKey(tile.key))));
@@ -4967,7 +4991,7 @@ async function playStep(step: Step, my: number) {
         if (hp && by === HUMAN && (st.heavy || i === 0)) setTimeout(() => vibrate(true, hp as number | number[]), delay + st.ms * 0.6 * f);
         if (t.replaced) {
           if (m > 0) {
-            sparks(t.key, by === HUMAN ? 'bot' : 'you', delay, f, Math.max(4, Math.round(b.particles / Math.max(step.tiles.length, 1))));
+            sparks(t.key, by === HUMAN ? 'bot' : 'you', delay, f, narrowWin(t.strength, t.replacedStrength) ? 4 : Math.max(4, Math.round(b.particles / Math.max(step.tiles.length, 1))));
             setTimeout(() => sound.sparks(), delay);
             if (!b.fadeOnly) flourish.shove(t.key, by, f, delay);
           }
@@ -5010,7 +5034,9 @@ async function playStep(step: Step, my: number) {
       const victim = Object.values(queue.board).filter((t) => t && t.owner === step.player && !t.root).length;
       // the caption comes first, so it is there however the cut ends (played, skipped, interrupted)
       caption(captionFor(step, HUMAN)!, step.origin, mine ? 'bad' : 'good');
-      await playCut({ origin: step.origin, keys: step.keys, victimTiles: victim, mine }, mo.first || mo.chain === 0, mo.chain, f, my);
+      // Juice pass 2, item 11: the victim's home shivers when a tile right beside it is lost.
+      if (IS_FUTA04 && step.keys.some((k) => hexDistance(parseKey(k), parseKey(board.rootKey(step.player))) === 1)) flourish.homeShiver(board.homeEls[step.player], f);
+      await playCut({ origin: step.origin, keys: step.keys, victimTiles: victim, mine }, mo.first || mo.chain === 0, mo.cut, f, my);
       if (my !== epoch) return;
       show();
       return;
@@ -5041,6 +5067,8 @@ async function playStep(step: Step, my: number) {
       else if (m > 0 && step.destroyed.length >= 1) anim($('board-wrap'), shakeFrames(3), { duration: MOTION.move * Math.max(f, 0.5), easing: EASE.out });
       // Flourish 10, pressure: the tiles left standing around the Blast are pushed away from it.
       if (IS_FUTA04) flourish.pressure(step.target, step.destroyed, true, f, fallStart * f);
+      // Juice pass 2, item 15: the side of the board nearest the Blast takes one soft light.
+      if (IS_FUTA04 && settings.effects !== 'low') flourish.edge(step.target, f);
       // destroyed tiles punch inward at their own centre, staggered by ring (after the impact's freeze)
       for (const key of step.destroyed) {
         const ringN = hexDistance(parseKey(key), center);
@@ -5085,6 +5113,8 @@ async function playStep(step: Step, my: number) {
       // hold; gone under Reduce motion / Speed off, like every other piece of this choreography.
       if (m > 0 && !mo.budget.fadeOnly) anim(tileEl, STRENGTHEN_POP, { duration: STRENGTHEN_POP_MS * f, easing: EASE.settle, transformOrigin: 'center' } as KeyframeAnimationOptions);
       if (m > 0 && !mo.budget.fadeOnly) ring(step.key, f, top);
+      // Juice pass 2, item 14: one pulse runs home along the owner's network.
+      if (IS_FUTA04 && !mo.budget.fadeOnly) flourish.homePulse(step.key, board.rootKey(step.player), step.player, f);
       if ((num || stone) && step.to > step.from) {
         const setShown = (value: number) => {
           if (stone) {
@@ -5300,11 +5330,16 @@ async function playStep(step: Step, my: number) {
       const rc = centerOf(root);
       for (const b of beats) {
         if (b.k === 'pulse') {
-          for (const k of board.boardKeys) {
-            const tileEl = board.tile(k);
+          // Juice pass 2, item 1: the surrounding tiles close in one after another (clockwise), inside
+          // the same beat, with a rising buzz. It was one pulse of all six at once.
+          const around = board.boardKeys.filter((k) => {
             const p = centerOf(k);
-            if (!tileEl || k === root || Math.hypot(p.x - rc.x, p.y - rc.y) > S * 1.9) continue;
-            anim(tileEl, [{ translate: '0 0' }, { translate: `${(rc.x - p.x) * 0.14 * Math.max(m, 0.3)}px ${(rc.y - p.y) * 0.14 * Math.max(m, 0.3)}px`, offset: 0.45 }, { translate: '0 0' }], { duration: b.ms });
+            return !!board.tile(k) && k !== root && Math.hypot(p.x - rc.x, p.y - rc.y) <= S * 1.9;
+          });
+          flourish.closing(root, around, b.ms, Math.max(m, 0.3));
+          {
+            const hp = hapticFor('strangle', settings);
+            if (hp) vibrate(true, hp as number | number[]);
           }
           sound.snap();
         } else if (b.k === 'smother' || b.k === 'wither') {
@@ -5407,6 +5442,9 @@ async function playCut(c: CutInput, first: boolean, _chain: number, f: number, m
   const W = wrap.getBoundingClientRect();
   const origin = `${(P.x - W.left).toFixed(0)}px ${(P.y - W.top).toFixed(0)}px`;
   const keys = new Set(c.keys);
+  // Juice pass 2, item 4 (OWNER RULE CHANGE 2026-12-01): a Severe-or-bigger cut I make counts its
+  // tiles as they fall (−1, −2 ... −N) on its ONE number. It was a single −N shown at the payoff.
+  const counted = !quiet && !plan.calm && plan.tier !== 'small' && plan.stages[0]?.name !== 'fade' && settings.effects !== 'low';
   // the veins' blur glow draws a black box in Chrome while tiles animate under it; it is also the
   // costliest thing on the board, so it rests during the cut (the next redraw brings it back)
   document.querySelectorAll('svg.board .veins[filter]').forEach((g) => g.removeAttribute('filter'));
@@ -5460,7 +5498,8 @@ async function playCut(c: CutInput, first: boolean, _chain: number, f: number, m
           const cue: 'cutSmall' | 'cutMedium' | 'cutBig' | 'cutHuge' | 'cutMe' = c.mine ? 'cutMe'
             : plan.tier === 'huge' ? 'cutHuge' : plan.tier === 'big' ? 'cutBig' : plan.tier === 'severe' ? 'cutMedium' : 'cutSmall';
           sound[cue]();
-          if (plan.shakePx > 0) anim(wrap, shakeFrames(plan.shakePx), { duration: MOTION.move * Math.max(f, 0.5), easing: EASE.out });
+          // Juice pass 2, item 5: each further cut of one move shakes a quarter harder (never past the Huge ceiling).
+          if (plan.shakePx > 0) anim(wrap, shakeFrames(chainShake(plan.shakePx, _chain, 6)), { duration: MOTION.move * Math.max(f, 0.5), easing: EASE.out });
           // Flourish 2, the blade: the tile that made a Severe-or-bigger cut answers it. A Small cut stays still.
           if (!plan.calm && plan.tier !== 'small' && settings.effects !== 'low') flourish.blade(c.origin, f);
           // Severe: the tiles that survive beside the tear flinch toward it and dim a touch.
@@ -5491,7 +5530,8 @@ async function playCut(c: CutInput, first: boolean, _chain: number, f: number, m
             // one floating −N for the whole cut, never a number per tile (never with Reduce motion)
             const major = !plan.calm && (plan.tier === 'big' || plan.tier === 'huge') && settings.effects !== 'low';
             // Flourish 4, the stamp: a Big/Huge cut's number lands instead of drifting in.
-            if (plan.stages[0]?.name !== 'fade') floatText(plan.float, c.origin, c.mine ? 'bad' : 'good', f, true, major);
+            // (a 3+ tile cut I make shows its number as the running count below instead)
+            if (plan.stages[0]?.name !== 'fade' && !counted) floatText(plan.float, c.origin, c.mine ? 'bad' : 'good', f, true, major);
             // Flourish 3, the surge: the cutter's own network answers a Big/Huge cut with one wave.
             if (major && plan.stages[0]?.name !== 'fade') flourish.surge(c.origin, HUMAN, f);
             if (plan.banner) banner(plan.banner, c.mine ? 'calm' : 'big');
@@ -5526,6 +5566,10 @@ async function playCut(c: CutInput, first: boolean, _chain: number, f: number, m
   // Flourish 1, the fuse: on a Severe-or-bigger cut I make, the tear runs down the branch a link
   // ahead of each falling tile. My own losses and Small cuts keep their quiet form.
   if (!fading && !plan.calm && plan.tier !== 'small' && settings.effects !== 'low') flourish.fuse(c.origin, plan.tiles, f);
+  if (counted) {
+    const payoffAt = plan.stages.find((s) => s.name === 'payoff')?.at ?? plan.total;
+    floatCount(cutCountTicks(plan.tiles), c.origin, 'good', f, payoffAt, plan.tier === 'big' || plan.tier === 'huge', () => my === epoch);
+  }
   // the chain reaction: as each ring of their tiles starts to fall, one pop a step higher (and a
   // light tick once the cut's own buzz is over); logic/cut.ts decides when, and when not
   if (!quiet) for (const pop of plan.pops) at(pop.at, () => {
@@ -5564,6 +5608,17 @@ function countScores(to: [number, number]) {
   const target: [number, number] = [to[HUMAN], to[BOT]];
   const start: [number, number] = [...shownScores];
   if (start[0] === target[0] && start[1] === target[1]) return;
+  // Juice pass 2, items 16 / 11 / 19: the lead changing hands. The display rises (taken) or dips
+  // (lost), the new leader's home perks up, and taking it buzzes once (Effects High only).
+  if (IS_FUTA04 && session && session.state.phase !== 'GAME_OVER') {
+    const lead = leadChange(start, target);
+    if (lead) {
+      flourish.lead(lead, timeScale());
+      flourish.homePerk(board.homeEls[lead === 'taken' ? HUMAN : BOT], timeScale());
+      const hp = lead === 'taken' && hapticFor('leadTaken', settings);
+      if (hp) vibrate(true, hp as number | number[]);
+    }
+  }
   const t0 = performance.now();
   const dur = SCORE_BEAT.countMs * Math.max(timeScale(), 0.3);
   scoreUnsub?.();
@@ -8831,6 +8886,16 @@ function renderHand(v: View, advice: Advice | null) {
       }
     });
   }
+  // Juice pass 2, items 6 and 9: the cards that have just become a playable Bloom (the pick is a
+  // whole set or run) or a Blast (two Bombs with a target) hop together once.
+  if (IS_FUTA04) {
+    const mine = myTurn() && !blocking() && v.phase === 'ACT';
+    const wholeBloom = mine && bloomPick.length >= 3 && bloomKindsWith(bloomPick).some((k) => kindCards(k.kind).length === bloomPick.length);
+    flourish.cardsClick(flourish.bloomReady(wholeBloom ? bloomPick : null), timeScale());
+    const bombs = cards.filter((c) => c.suit === null).map((c) => c.id);
+    const blast = mine && bombs.length >= 2 && legal.some((a) => a.t === 'MegaBomb');
+    flourish.cardsClick(flourish.blastReady(blast ? bombs : null), timeScale());
+  }
   const sortBtn = $('hand-sort');
   sortBtn.hidden = false;
   (sortBtn as HTMLButtonElement).disabled = n < 2;
@@ -9032,6 +9097,7 @@ function paintGoSeeds(): void {
     animate: fresh && timeScale() > 0 && !settings.reduceMotion,
     scale: Math.max(timeScale(), 0.35),
     tick: (step, last) => { if (settings.sound) sound.seedTick(step, last); },
+    wallet: () => document.querySelector<HTMLElement>('#gameover .go-world-wallet:not([hidden])'),
   });
   // A real change means the wallet may have moved (an award settling after the card appeared).
   syncEndgameWallet();
@@ -9617,6 +9683,7 @@ let resultBreathFrom: number | null = null;
 let resultBreathTimer = 0;
 
 function plateMayCover(wanted: boolean, moving: boolean): boolean {
+  const victoryWave = IS_FUTA04 && wanted && motionOn() && session?.state.result?.winner === HUMAN;
   const next = stepResultBreath({
     wanted,
     moving,
@@ -9624,7 +9691,11 @@ function plateMayCover(wanted: boolean, moving: boolean): boolean {
     sawMotion: resultBreathSaw,
     breathFrom: resultBreathFrom,
     now: performance.now(),
+    // Juice pass 2, item 2: my win holds the board a little longer, so the wave below is seen.
+    ...(victoryWave ? { breathMs: JUICE.victoryBreathMs } : {}),
   });
+  // The beat has just begun on a board I won: my whole network rises once, from home outward.
+  if (victoryWave && resultBreathFrom === null && next.breathFrom !== null) flourish.victory(board.rootKey(HUMAN), HUMAN, timeScale());
   resultBreathSaw = next.sawMotion;
   resultBreathFrom = next.breathFrom;
   if (resultBreathTimer) {
@@ -9966,9 +10037,12 @@ function renderGameOver() {
     const t0 = performance.now();
     const tick = ({ now }: { now: number }) => {
       const k = Math.min(1, (now - t0) / 900);
-      const e = 1 - (1 - k) ** 3;
-      els.forEach((el, i) => (el.textContent = String(Math.round(to[i]! * e))));
+      // Juice pass 2, item 3: the two numbers race. The loser's is home first; the winner's lands
+      // last and takes the one click. A draw counts together, as before.
+      const lead = r.winner === null ? null : r.winner === HUMAN ? 0 : 1;
+      els.forEach((el, i) => (el.textContent = String(Math.round(to[i]! * resultCount(k, lead === null || lead === i)))));
       if (k < 1) scheduler.request('result-score', tick);
+      else if (lead !== null) anim(els[lead], [{ transform: 'scale(1)' }, { transform: `scale(${JUICE.winnerPopScale})`, offset: 0.35 }, { transform: 'scale(1)' }], { duration: JUICE.winnerPopMs, easing: EASE.settle });
     };
     scheduler.request('result-score', tick);
   }

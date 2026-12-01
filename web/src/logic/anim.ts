@@ -9,7 +9,8 @@ import { FRUIT, HOME, OPP } from '../../../src/strings.js';
 import { growthOrder } from './growth-order.js';
 
 export type Board = Record<string, Tile | null>;
-export type GrowTile = { key: string; strength: number; replaced: boolean };
+/** `replacedStrength`: the enemy tile's strength when this one overgrew it (juice pass 2: a narrow win reads sharper). */
+export type GrowTile = { key: string; strength: number; replaced: boolean; replacedStrength?: number };
 
 export type Step =
   | { k: 'draw'; player: Player; from: 'deck' | 'discard'; card?: Card }
@@ -53,7 +54,9 @@ export const buildSteps = (before: State, action: Action, after: State, viewer: 
           const key = coordKey(c);
           const now = after.board[key];
           const strength = now && now.owner === e.player ? now.strength : ranks[i]!;
-          return { key, strength, replaced: before.board[key]?.owner === opp(e.player) };
+          const old = before.board[key];
+          const replaced = old?.owner === opp(e.player);
+          return replaced ? { key, strength, replaced, replacedStrength: old!.strength } : { key, strength, replaced };
         });
         // A Bloom is revealed as one wave outward from the hex it grows from (growth-order.ts),
         // never in card order. Every reader of this step — the board, the replay — follows it.

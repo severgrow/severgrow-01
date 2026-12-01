@@ -17,9 +17,13 @@ export type FeedbackEvent =
   | 'cascade' // one ring of their cut tiles falls (the chain reaction)
   | 'finalTurns'
   | 'win'
-  | 'lose';
+  | 'lose'
+  // juice pass 2 (2026-12-01): three more moments, all only with Effects High (light and rare stays the rule)
+  | 'bloomFinish' // a Bloom's last tile has landed
+  | 'leadTaken' // I took the lead
+  | 'strangle'; // the tiles close around a home
 
-export const FEEDBACK_EVENTS: readonly FeedbackEvent[] = ['press', 'place', 'placeTop', 'undo', 'draw', 'throw', 'cutSmall', 'cutMedium', 'cutBig', 'cutHuge', 'cutMe', 'cascade', 'finalTurns', 'win', 'lose'];
+export const FEEDBACK_EVENTS: readonly FeedbackEvent[] = ['press', 'place', 'placeTop', 'undo', 'draw', 'throw', 'cutSmall', 'cutMedium', 'cutBig', 'cutHuge', 'cutMe', 'cascade', 'finalTurns', 'bloomFinish', 'leadTaken', 'strangle', 'win', 'lose'];
 
 /**
  * Vibration patterns (ms: buzz, pause, buzz...). Each one is different; none is long. LIGHT AND RARE
@@ -42,6 +46,9 @@ export const HAPTICS: Readonly<Record<FeedbackEvent, number | readonly number[]>
   finalTurns: [7, 120, 7],
   win: [14, 60, 14, 60, 22],
   lose: 22,
+  bloomFinish: [6, 30, 10],
+  leadTaken: [5, 36, 9],
+  strangle: [3, 38, 4, 38, 5, 38, 6, 38, 8, 38, 12],
 });
 
 /** The longest pattern allowed, in total ms (nothing buzzes on and on). */

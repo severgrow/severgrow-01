@@ -9,6 +9,7 @@ declare const __CHANNEL__: string;
 const IS_FUTA04 = typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05');
 import { FRUIT } from '../../../src/strings.js';
 import { ParticleBudget } from '../logic/juice.js';
+import { JUICE } from '../logic/flourish.js';
 import { EASE, MOTION, PINNED, oppDealMs } from '../logic/motion.js';
 import { STRIKE_TIMING, fitStrikeLanding, strikeCardSize, strikeFlightFrames } from '../logic/strike.js';
 import { planBoomerang } from './throw-boomerang.js';
@@ -293,6 +294,41 @@ export const createEffects = (board: BoardView, timeScale: () => number, motion:
       ]
       : [{ transform: 'translate(-50%, -20%) scale(.7)', opacity: 0 }, { transform: 'translate(-50%, -90%) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -200%) scale(1)', opacity: 0 }];
     removeAfter(anim(d, frames, { duration: 1600 * Math.max(f, 0.5), easing: 'ease-out', fill: 'forwards' }), d, 1600);
+  }
+
+  /**
+   * Juice pass 2, item 4: THE RUNNING COUNT. The cut's ONE number counts the tiles as they fall
+   * (`ticks`, from logic/flourish.ts `cutCountTicks`), then leaves exactly as `floatText` does at
+   * `payoffAt`. One element, never one per tile. The caller skips it with Reduce motion.
+   */
+  function floatCount(ticks: readonly { at: number; n: number }[], key: string, tone: string, f: number, payoffAt: number, stamp: boolean, alive: () => boolean) {
+    if (!ticks.length) return;
+    const d = document.createElement('div');
+    d.className = `float num ${tone}`;
+    const p = boardWrapPoint(key);
+    d.style.left = `${p.x}px`;
+    d.style.top = `${p.y}px`;
+    d.style.transform = 'translate(-50%, -90%)';
+    d.style.opacity = '0';
+    let shown = false;
+    for (const t of ticks) {
+      setTimeout(() => {
+        if (!alive() && !shown) return;
+        if (!shown) { shown = true; $('captions').appendChild(d); d.style.opacity = '1'; }
+        d.textContent = `−${t.n}`;
+        anim(d, [{ transform: 'translate(-50%, -90%) scale(1.16)' }, { transform: 'translate(-50%, -90%) scale(1)' }], { duration: JUICE.countTickMs * Math.max(f, 0.5), easing: EASE.out });
+      }, t.at);
+    }
+    const leave = 1280 * Math.max(f, 0.5);
+    setTimeout(() => {
+      if (!shown) return;
+      const frames: Keyframe[] = stamp
+        ? [{ transform: 'translate(-50%, -90%) scale(1.5)', opacity: 1 }, { transform: 'translate(-50%, -90%) scale(.96)', opacity: 1, offset: 0.1 }, { transform: 'translate(-50%, -90%) scale(1.15)', opacity: 1, offset: 0.22 }, { transform: 'translate(-50%, -200%) scale(1)', opacity: 0 }]
+        : [{ transform: 'translate(-50%, -90%) scale(1.15)', opacity: 1 }, { transform: 'translate(-50%, -200%) scale(1)', opacity: 0 }];
+      removeAfter(anim(d, frames, { duration: leave, easing: 'ease-out', fill: 'forwards' }), d, leave);
+    }, Math.max(payoffAt, ticks[ticks.length - 1]!.at));
+    // whatever happens to the timers above, the number never outlives its moment
+    setTimeout(() => d.remove(), Math.max(payoffAt, ticks[ticks.length - 1]!.at) + leave + 400);
   }
 
   function caption(text: string, key: string | null, tone: string) {
@@ -626,5 +662,5 @@ export const createEffects = (board: BoardView, timeScale: () => number, motion:
       particle(c, a, 900 * f);
     }
   };
-  return { flash, cutFlash, flinch, sparks, spark, drift, dust, impactDim, ring, stream, scar, boardWrapPoint, floatText, caption, banner, flyCard, throwBoomerang, flyBack, oppDraw, oppThrow, particles };
+  return { flash, cutFlash, flinch, sparks, spark, drift, dust, impactDim, ring, stream, scar, boardWrapPoint, floatText, floatCount, caption, banner, flyCard, throwBoomerang, flyBack, oppDraw, oppThrow, particles };
 };
