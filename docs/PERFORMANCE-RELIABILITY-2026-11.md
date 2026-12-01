@@ -829,3 +829,13 @@ earlier columns. Chromium suites on this build: `futa04-critical` (252 checks), 
 `futa04-motion`, `board-impact-motion`, `mega-bomb`, `bloom-order`, `replay-offline`. `cut-severe` and
 `futa04-motion` were rewritten where they pinned a single −N text (now a rising count ending on −N).
 Not verified by eye or on a device: 1, 2, 3, 6, 9, 11-16, 18-20. Not run: WebKit.
+
+**The cut's number is now shown on the board, designed (owner, same day: "yes show it on the board",
+then "the numbers have to look designed and lowkey, not that random").** It has its own layer over
+the board (`#cut-float`, `ui/effects.ts`), which the cockpit does not hide. Form: the game's numeral
+(Futasaku Numerals) in ivory just above the cut, no box, no border, no bounce; each tick comes up 3 px;
+a Big/Huge cut is one size larger and draws one hairline rule when the count is complete; then it
+holds and leaves upward. My own losses use the same form in a muted warm red. This replaces the mint
+pill and the first pass's "stamp". Seen in frame captures of a Huge cut; the seven Chromium suites and
+`npm run check` were re-run on it. `web/e2e/futa04-board-turn-polish.ts` (not in any workflow) fails one
+card-background check on this build; whether it also fails without these changes was not checked.

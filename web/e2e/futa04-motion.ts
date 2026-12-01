@@ -239,7 +239,7 @@ try {
     // erase the very animation being measured on a fast runner; the preceding Grow never adds one.
     await p.evaluate(() => { const m = (Element.prototype as any).__m; if (m) { m.sparks = 0; m.motes = 0; m.darks = 0; } });
     for (let i = 0; i < 200; i++) {
-      for (const t of await p.evaluate(() => [...document.querySelectorAll('#captions .float')].map(e => e.textContent))) if (t) floats.add(t);
+      for (const t of await p.evaluate(() => [...document.querySelectorAll('#cut-float .float')].map(e => e.textContent))) if (t) floats.add(t);
       if (!await p.evaluate(() => (window as any).__severgrow.busy())) break;
       await p.waitForTimeout(30);
     }
