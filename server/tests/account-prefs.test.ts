@@ -70,8 +70,10 @@ describe('reading a device\'s preferences', () => {
     expect(() => parsePrefs([] as unknown as Record<string, unknown>)).toThrow();
   });
 
-  it('syncs exactly what the owner listed: sound, left-hand, guide, reduced motion, Blitz', () => {
-    expect([...SYNCED_FIELDS].sort()).toEqual(['blitz', 'guide', 'handSide', 'reduceMotion', 'sound', 'thumbLayout', 'vibration']);
+  // OWNER ADDED ONE (2026-12-01, sound rework: "one Sound switch + one volume slider, synced with the
+  // account like the other settings"): `sfxVolume`. This test pinned the list without it.
+  it('syncs exactly what the owner listed: sound and its volume, left-hand, guide, reduced motion, Blitz', () => {
+    expect([...SYNCED_FIELDS].sort()).toEqual(['blitz', 'guide', 'handSide', 'reduceMotion', 'sfxVolume', 'sound', 'thumbLayout', 'vibration']);
   });
 });
 

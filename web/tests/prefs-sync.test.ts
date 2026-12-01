@@ -96,3 +96,20 @@ describe('syncing preferences with the account', () => {
     expect(kv.map).toEqual(before);
   });
 });
+
+// Sound rework, Phase 2 (2026-12-01): the one sound volume follows the account with the switch.
+describe('the sound volume is a synced setting', () => {
+  it('is on the server\'s list of fields that follow the account', async () => {
+    const { SYNCED_FIELDS } = await import('../../server/src/account-prefs.js');
+    expect(SYNCED_FIELDS).toContain('sfxVolume');
+    expect(SYNCED_FIELDS).toContain('sound');
+  });
+  it('the page reads it from Settings and writes it back as a whole number from 0 to 100', () => {
+    const src = readFileSyncForSound('../src/accounts/prefs-sync.ts');
+    expect(src).toMatch(/out\.sfxVolume = Math\.min\(100, Math\.max\(0, Math\.round\(s\.sfxVolume\)\)\)/);
+    expect(src).toMatch(/k === 'sfxVolume'\) return typeof v === 'number'/);
+  });
+});
+import { readFileSync as readFileSyncRaw } from 'node:fs';
+import { fileURLToPath as toPath } from 'node:url';
+const readFileSyncForSound = (p: string): string => readFileSyncRaw(toPath(new URL(p, import.meta.url)), 'utf8');

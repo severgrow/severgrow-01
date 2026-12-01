@@ -22,7 +22,7 @@ const sample=async(cues:number)=>{
  writeFileSync(process.env.OUT??'/tmp/futasaku-audio-resources.json',JSON.stringify({conditions:'Audio only, product build, real trusted unlock gesture, WebGL fallback; no physical power measurement',samples},null,2));
 };
 try{
- await cdp.send('WebAudio.enable');await p.goto(fixture.origin+'/');await p.waitForFunction('window.__severgrow?.ready()');
+ await cdp.send('WebAudio.enable');await p.goto(fixture.origin+'/?sound=on');await p.waitForFunction('window.__severgrow?.ready()');
  assert.equal(await p.evaluate('window.__severgrow.settings().sound'),true,'the real saved sound choice is enabled');
  await p.mouse.click(2,2);await p.waitForTimeout(4000);await sample(0);
  for(let batch=1;batch<=6;batch++){

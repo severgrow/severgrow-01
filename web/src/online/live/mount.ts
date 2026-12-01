@@ -8,7 +8,7 @@ import { coordKey, homeCoord } from '../../../../src/engine/index.js';
 import type { Player } from '../../../../src/engine/index.js';
 import { LIVE } from '../../../../src/strings.js';
 import { browserStorage } from '../../../../server/src/client.js';
-import { SOUND_REMOVED, Sound } from '../../ui/sound.js';
+import { Sound, soundRemoved } from '../../ui/sound.js';
 import { RecordedFx } from '../../ui/recorded.js';
 import { duelApiUrl, duelRegion, onlineBuildEnabled } from '../config.js';
 import { getOnlineMatchId, getOnlineSession, subscribeOnlineSession } from '../duel-runtime.js';
@@ -96,7 +96,7 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): void => {
   const returns = createReturnStore(browserStorage());
   const announce = createAnnouncer();
   const note = createGlassNote();
-  const sound = new Sound(SOUND_REMOVED, new RecordedFx()); // the owner's recorded takes (2026-11-05)
+  const sound = new Sound(soundRemoved(), new RecordedFx()); // the owner's recorded takes (2026-11-05)
   let offset = 0; // server clock minus local clock
   const toLocal = (serverMs: number) => serverMs - offset;
   const settings = () => page().settings?.();

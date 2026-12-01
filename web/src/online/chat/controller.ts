@@ -41,6 +41,8 @@ export const createChatController = (o: {
   channel: MatchChannel;
   snapshot: () => MatchDriverSnapshot;
   onChange: (state: ChatState) => void;
+  /** A message from the other player arrived while the chat was closed (the one soft sound). */
+  onIncoming?: () => void;
   draftStore?: ChatDraftStore;
   readCursor?: { load: () => number; save: (sequence: number) => void };
 }) => {
@@ -118,8 +120,10 @@ export const createChatController = (o: {
       if (incoming.length && ((!state.open && state.unread === 0) || initial))
         state.unreadFrom = incoming[0]!.sequence;
       if (!state.open) state.unread += incoming.length;
-      if (!initial && incoming.length && !state.open && !r.muted && !r.blocked)
+      if (!initial && incoming.length && !state.open && !r.muted && !r.blocked) {
         state.preview = incoming.at(-1)!;
+        o.onIncoming?.();
+      }
     }
     if (
       state.outgoing &&

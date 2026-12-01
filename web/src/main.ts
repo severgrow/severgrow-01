@@ -297,7 +297,7 @@ import { fillIcons, ICONS } from './ui/icons.js';
 import { getPixelGrid, setPixelGrid } from './ui/geom.js';
 import { onPhotosReady, photosForOrientation, warmPhotos } from './ui/photo.js';
 import { getOrient, getRotation, homeRotation, setOrient, setRotation } from './logic/orient.js';
-import { SOUND_REMOVED, Sound, vibrate } from './ui/sound.js';
+import { Sound, setHapticsGate, soundRemoved, soundTestMode, vibrate } from './ui/sound.js';
 import { RecordedFx } from './ui/recorded.js';
 import { TurnPill } from './ui/turnpill.js';
 import { bannerOpts, turnTone } from './logic/turnbanner.js';
@@ -610,7 +610,11 @@ window.addEventListener('unhandledrejection', (e) =>
 
 // Sound returns with the owner's own recordings (2026-11-05, web/public/audio/sfx/, ui/recorded.ts).
 const recorded = new RecordedFx();
-const sound = new Sound(SOUND_REMOVED, recorded);
+const sound = new Sound(soundRemoved(), recorded);
+// Sound rework, Phase 2: with the /test switch on, haptics follow the sound switch (Android has the
+// only vibration motor a browser can reach); `?sound=debug` adds the live list of cues.
+if (soundTestMode() !== 'off') setHapticsGate(() => settings.sound);
+if (soundTestMode() === 'debug') void import('./ui/sound-debug.js').then((m) => m.mountSoundDebug(sound));
 // The key takes decode while the menu is idle, so even the first tap plays a recording.
 if (typeof window !== 'undefined') {
   const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
@@ -5126,7 +5130,7 @@ async function playStep(step: Step, my: number) {
         for (let i = 1; i <= n; i++) setTimeout(() => setShown(step.from + i), (i * MOTION.quick * f) / n);
         setShown(step.from);
       }
-      if (settings.sound) sound.strengthen();
+      if (settings.sound) sound.strengthen(step.to, step.player === HUMAN);
       if (top && mo.budget.particles > 0) sparks(step.key, step.player === HUMAN ? 'you' : 'bot', 120 * f, f, Math.min(8, mo.budget.particles));
       vibrate(settings.vibration && settings.effects !== 'low', 12);
       const cap = captionFor(step, HUMAN);
@@ -5302,7 +5306,7 @@ async function playStep(step: Step, my: number) {
       } else {
         const seat = oppSeat();
         if (seat) {
-          if (settings.sound) sound.rustle();
+          // (no sound as their card turns face up: `rustle` is their DRAW now; the throw sounds on landing)
           const ms = oppThrow(step.card, seat, $('discard').querySelector<HTMLElement>('.pile-card') ?? $('discard'), f, !!quickShow, () => {
             land();
             // 0.85: the same pile thud as my catch.
@@ -5310,7 +5314,7 @@ async function playStep(step: Step, my: number) {
           });
           await wait(ms, my);
           if (my !== epoch) return;
-          if (settings.sound) sound.throw();
+          if (settings.sound) sound.throw(step.player === HUMAN);
         } else {
           // No flight layer (the material lab): keep the old pile-only beat.
           await wait(quickShow ? quickShow.show.discard : 320 * f, my);
@@ -5337,11 +5341,13 @@ async function playStep(step: Step, my: number) {
             return !!board.tile(k) && k !== root && Math.hypot(p.x - rc.x, p.y - rc.y) <= S * 1.9;
           });
           flourish.closing(root, around, b.ms, Math.max(m, 0.3));
+          // one rising tap per closing tile, scheduled on the audio clock across the same beat
+          around.forEach((_, i) => sound.closing(i, (i * b.ms * JUICE.closingShare) / Math.max(1, around.length - 1) / 1000));
           {
             const hp = hapticFor('strangle', settings);
             if (hp) vibrate(true, hp as number | number[]);
           }
-          sound.snap();
+          // (the closing taps above are the sound of this beat; `snap` is the "no" sound)
         } else if (b.k === 'smother' || b.k === 'wither') {
           loserEl?.classList.add('strangled');
           loserEl?.classList.remove('idle', 'danger', 'worried');
@@ -11022,7 +11028,8 @@ function reactHome(key: string) {
   const p = board.homeEls.findIndex((g) => g.dataset.key === key);
   if (p < 0 || board.homeEls[p]!.classList.contains('strangled')) return;
   if (!settings.reduceMotion) pulseLandmark(board.homeEls[p]!, 'tapped');
-  if (p === HUMAN) sound.rustle();
+  // a home tapped: the hex pick (it was `rustle`, which is the opponent's draw since the sound rework)
+  if (p === HUMAN) sound.hexSelect();
   else sound.rumble();
 }
 
@@ -12486,7 +12493,7 @@ function setSound(on: boolean) {
 }
 const menuSoundKey = mountMenuSoundKey({ isOn: () => settings.sound, setSound });
 // Sound is off for now (owner, 2026-11-18: "needs a rework"): its Settings rows are not shown either.
-if (SOUND_REMOVED) for (const id of ['sound-settings', 'sound-volume']) { const el = document.getElementById(id); if (el) el.hidden = true; }
+if (soundRemoved()) for (const id of ['sound-settings', 'sound-volume']) { const el = document.getElementById(id); if (el) el.hidden = true; }
 // The page's first paint is a dark cover (index.html); it lifts once the menu is composed.
 liftBootCover({ reduceMotion: settings.reduceMotion });
 sound.setEffects(settings.effects);
@@ -12727,7 +12734,7 @@ void signInGate.settled.then(() => import('./online/lobby-ui.js')).then(async (m
         render();
       };
       setOnlineSession(os);
-      activeMatchChat = mountMatchChat({ host: $('game'), header: $('game').querySelector<HTMLElement>('.hud')!, client, token, matchId, channel: matchChannel, snapshot: () => driver.snapshot() });
+      activeMatchChat = mountMatchChat({ host: $('game'), header: $('game').querySelector<HTMLElement>('.hud')!, client, token, matchId, channel: matchChannel, snapshot: () => driver.snapshot(), onIncoming: () => { if (settings.sound) sound.chatIn(); } });
       // An online duel is not a campaign match: drop the campaign level so no campaign-only
       // surface (guidance, the tutorial window, lesson copy) can read a stale one. The save keeps
       // the campaign's own progress; this is only what THIS match is.

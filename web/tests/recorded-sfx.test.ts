@@ -4,17 +4,28 @@
 // should always make a similar sound"; velcro, zip and long takes out; synth stabs out for now; keep
 // the coins at the end of a game. OWNER CHANGED THE RULE: this replaces the earlier tests that pinned
 // rotating takes, pitch wobble, the 4-copy cap and the stacked stabs.
+//
+// THE SOUND REWORK, PHASE 2 (owner brief and answers, 2026-12-01). OWNER CHANGED THESE RULES, and the
+// tests that pinned the old ones were rewritten here:
+//   - "their tile lands" used its own take -> the opponent's moves are the SAME sound, duller, -3 dB;
+//   - "only YOUR turn rings; theirs is silent" -> theirs rings too, duller ("make them have sound too");
+//   - a Bloom's cards stepped two semitones -> they step along the key (A minor pentatonic);
+//   - cascades, the opponent's draw (rustle), the overgrow knock (sparks) and the gold tap (chime) were
+//     silent -> each has its one sound now. The generic tick, the lift, thud, rumble, grind and sad
+//     stay silent;
+//   - the page built its engines with SOUND_REMOVED -> with soundRemoved(), which the /test switch
+//     (?sound=on) can lift for one tab.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PALETTE, RecordedFx, SAME_INSTANT, SFX_SETS, clearSharedTakes, onsetOf, semitones } from '../src/ui/recorded.js';
+import { PALETTE, RecordedFx, SAME_INSTANT, SFX_SETS, THEIRS, clearSharedTakes, onsetOf, scaleSemis, semitones } from '../src/ui/recorded.js';
 import type { PaletteName } from '../src/ui/recorded.js';
 import { SOUND_REMOVED, Sound } from '../src/ui/sound.js';
 
 const root = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const FOLDER = root('../public/audio/sfx/');
 
-type Played = { file: string; at: number; offset: number; rate: number; peak: number; warm: boolean; stoppedAt: number | null };
+type Played = { file: string; at: number; offset: number; rate: number; peak: number; warm: boolean; dull: boolean; stoppedAt: number | null };
 const played: Played[] = [];
 
 class Param {
@@ -26,7 +37,9 @@ class Param {
   cancelScheduledValues() { /* fake */ }
   exponentialRampToValueAtTime(v: number) { this.value = v; }
 }
-let warmNode: object | null = null;
+/** Every low-pass the engine built, with the cut-off it was given (2200 the turn's room, 1800 theirs). */
+const filters = new Map<object, Param>();
+const cutoffOf = (node: unknown): number | null => (node && filters.has(node as object) ? filters.get(node as object)!.value : null);
 class Node_ {
   to: unknown = null;
   connect<T>(d: T) { this.to = d; return d; }
@@ -47,7 +60,7 @@ class Source extends Node_ {
   override connect<T>(d: T) { this.gainNode = d as unknown as Gain; return d; }
   start(at: number, offset = 0) {
     const g = this.gainNode!;
-    this.rec = { file: this.buffer!.file, at, offset, rate: this.playbackRate.value, peak: g.gain.peak, warm: g.to === warmNode, stoppedAt: null };
+    this.rec = { file: this.buffer!.file, at, offset, rate: this.playbackRate.value, peak: g.gain.peak, warm: cutoffOf(g.to) === 2200, dull: cutoffOf(g.to) === THEIRS.lowpass, stoppedAt: null };
     played.push(this.rec);
   }
   stop(t: number) { if (this.rec && (this.rec.stoppedAt === null || t < this.rec.stoppedAt)) this.rec.stoppedAt = t; }
@@ -59,7 +72,7 @@ class Ctx {
   destination = new Node_();
   createGain() { return new Gain(); }
   createBufferSource() { return new Source(); }
-  createBiquadFilter() { const n = new Node_() as Node_ & { type: string; frequency: Param; Q: Param }; n.frequency = new Param(); n.Q = new Param(); warmNode = n; return n; }
+  createBiquadFilter() { const n = new Node_() as Node_ & { type: string; frequency: Param; Q: Param }; n.frequency = new Param(); n.Q = new Param(); filters.set(n, n.frequency); return n; }
   createConvolver() { return new Node_(); }
   createDynamicsCompressor() { return Object.assign(new Node_(), { threshold: new Param(), knee: new Param(), ratio: new Param(), attack: new Param(), release: new Param() }); }
   createBuffer(_c: number, len: number) { return new Buf('ir', len); }
@@ -70,7 +83,6 @@ class Ctx {
 
 const engine = async () => {
   clearSharedTakes();
-  warmNode = null;
   const fx = new RecordedFx(async (url) => new TextEncoder().encode(url.slice(url.lastIndexOf('/') + 1)).buffer as ArrayBuffer, () => 'x/');
   const ctx = new Ctx();
   const s = new Sound(false, fx);
@@ -102,7 +114,7 @@ describe('the palette: short, fixed takes only', () => {
 
   it('only the palette\'s files are fetched (about 25), the first-tap keys first', async () => {
     const { fx } = await engine();
-    expect(fx.files.length).toBeLessThanOrEqual(30);
+    expect(fx.files.length).toBeLessThanOrEqual(36);
     expect(fx.files[0]).toBe(PALETTE.key.file);
     expect(fx.ready).toBe(fx.files.length);
   });
@@ -135,7 +147,11 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     ['take the Throw pile', (s) => s.draw(true), 'drawPile'],
     ['throw a card', (s) => s.throw(), 'throw'],
     ['your tile lands', (s) => s.place(3, 9, 0, true), 'land'],
-    ['their tile lands', (s) => s.place(3, 9, 0, false), 'landTheirs'],
+    ['their tile lands (the same take as mine)', (s) => s.place(3, 9, 0, false), 'land'],
+    ['the opponent draws', (s) => s.rustle(), 'draw'],
+    ['an enemy tile overgrown', (s) => s.sparks(), 'overgrow'],
+    ['a gold hex taken', (s) => s.chime(), 'gold'],
+    ['saved / copied', (s) => s.done(), 'done'],
     ['a Bloom locks in', (s) => s.bloom(), 'bloom'],
     ['your cut', (s) => s.cutBig(), 'cut'],
     ['they cut yours', (s) => s.cutMe(), 'cutMe'],
@@ -171,12 +187,32 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     for (let i = 1; i < peaks.length; i++) expect(peaks[i]!).toBeGreaterThan(peaks[i - 1]!);
   });
 
-  it('a Bloom\'s cards: the same take, two semitones higher each (a count, not variety)', async () => {
+  it('a Bloom\'s cards: the same take, one step of the key higher each (a count, not variety)', async () => {
     const { s, ctx } = await engine();
     for (let i = 0; i < 3; i++) { ctx.currentTime += 0.3; s.bloomTile(i, 3, true); }
     expect(played.map((p) => p.file)).toEqual(Array(3).fill(PALETTE.bloomCard.file));
-    expect(played[1]!.rate).toBeCloseTo(semitones(2), 5);
-    expect(played[2]!.rate).toBeCloseTo(semitones(4), 5);
+    expect(played[0]!.rate).toBeCloseTo(1, 5);
+    expect(played[1]!.rate).toBeCloseTo(semitones(scaleSemis(1)), 5);
+    expect(played[2]!.rate).toBeCloseTo(semitones(scaleSemis(2)), 5);
+  });
+
+  it('a tile\'s note is its card value: nine rising notes, the same for both players', async () => {
+    const { s, ctx } = await engine();
+    const mine: number[] = [];
+    for (let v = 1; v <= 9; v++) { ctx.currentTime += 1; s.place(v, 9, 0, true); mine.push(played.at(-1)!.rate); }
+    for (let i = 1; i < mine.length; i++) expect(mine[i]!).toBeGreaterThan(mine[i - 1]!);
+    expect(mine[0]).toBeCloseTo(1, 5);
+    ctx.currentTime += 1;
+    s.place(6, 9, 0, false);
+    expect(played.at(-1)!.rate).toBeCloseTo(mine[5]!, 5);
+  });
+
+  it('their tiles falling in my cut: one soft tap per ring, stepping DOWN the key', async () => {
+    const { s, ctx } = await engine();
+    for (let i = 0; i < 3; i++) { ctx.currentTime += 0.3; s.cascadePop(i); }
+    expect(played.map((p) => p.file)).toEqual(Array(3).fill(PALETTE.cutTick.file));
+    expect(played[1]!.rate).toBeLessThan(played[0]!.rate);
+    expect(played[2]!.rate).toBeLessThan(played[1]!.rate);
   });
 
   it('Seeds count: the coins first, then one glass tick per step, a semitone higher each', async () => {
@@ -186,10 +222,51 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     expect(played.slice(1).map((p) => p.file)).toEqual(Array(3).fill(PALETTE.seedTick.file));
   });
 
-  it('the noisy extras are silent: the generic tick, the lift, cascades, rustle, sparks, thud, chime', async () => {
+  it('the noisy extras stay silent: the generic tick, the lift, thud, rumble, grind, sad, the old turn tone', async () => {
     const { s } = await engine();
-    s.tick(); s.click(); s.cascadePop(2); s.rustle(); s.sparks(); s.thud(); s.chime(); s.rumble(); s.grind(); s.sad(); s.turn();
+    s.tick(); s.click(); s.thud(); s.rumble(); s.grind(); s.sad(); s.turn();
     expect(played).toHaveLength(0);
+  });
+
+  it('the same sound again inside its cooldown is skipped (the "no" sound never machine-guns)', async () => {
+    const { s, ctx } = await engine();
+    s.illegal();
+    ctx.currentTime += 0.1;
+    s.illegal();
+    expect(played).toHaveLength(1);
+    ctx.currentTime += 0.3;
+    s.illegal();
+    expect(played).toHaveLength(2);
+  });
+});
+
+describe('the opponent: the same sound, duller and 3 dB softer, never another pitch', () => {
+  const PAIRS: [string, (s: Sound, mine: boolean) => void][] = [
+    ['a tile lands', (s, mine) => s.place(5, 9, 0, mine)],
+    ['a draw', (s, mine) => (mine ? s.draw(false) : s.rustle())],
+    ['a throw', (s, mine) => s.throw(mine)],
+    ['a Bloom tile', (s, mine) => s.bloomTile(2, 4, mine)],
+    ['a Bomb', (s, mine) => s.fruit(mine)],
+    ['a Blast', (s, mine) => s.megaBomb(mine)],
+    ['Strengthen', (s, mine) => s.strengthen(7, mine)],
+  ];
+  for (const [what, fn] of PAIRS) {
+    it(what, async () => {
+      const { s, ctx } = await engine();
+      fn(s, true);
+      const mine = played.at(-1)!;
+      ctx.currentTime += 2;
+      fn(s, false);
+      const theirs = played.at(-1)!;
+      expect(theirs.file).toBe(mine.file);
+      expect(theirs.rate).toBeCloseTo(mine.rate, 6);
+      expect(theirs.peak / mine.peak).toBeCloseTo(THEIRS.gain, 3);
+      expect(mine.dull).toBe(false);
+      expect(theirs.dull).toBe(true);
+    });
+  }
+  it('3 dB softer is a gain of about 0.71', () => {
+    expect(20 * Math.log10(THEIRS.gain)).toBeCloseTo(-3, 6);
   });
 });
 
@@ -223,13 +300,18 @@ describe('never two at once', () => {
 });
 
 describe('the turn ring', () => {
-  it('only YOUR turn rings; theirs is silent', async () => {
+  it('both turns ring: mine warm, theirs the same ring duller and softer', async () => {
     const { s, ctx } = await engine();
     s.turnFor(false);
-    expect(played).toHaveLength(0);
-    ctx.currentTime += 1;
+    const theirs = played.at(-1)!;
+    ctx.currentTime += 3;
     s.turnFor(true);
-    expect(last()).toBe(PALETTE.turn.file);
+    const mine = played.at(-1)!;
+    expect(theirs.file).toBe(PALETTE.turn.file);
+    expect(mine.file).toBe(PALETTE.turn.file);
+    expect(theirs.rate).toBeCloseTo(mine.rate, 6);
+    expect(theirs.dull).toBe(true);
+    expect(theirs.peak).toBeLessThan(mine.peak);
   });
 
   it('warm and soft: through the low-pass room, a touch lower, quieter', async () => {
@@ -253,7 +335,7 @@ describe('the page', () => {
   it('sound is off for now, and every engine is still built with the recordings for when it returns', () => {
     expect(SOUND_REMOVED).toBe(true);
     for (const file of ['../src/main.ts', '../src/online/live/mount.ts']) {
-      expect(readFileSync(root(file), 'utf8'), file).toMatch(/new Sound\(SOUND_REMOVED, (new RecordedFx\(\)|recorded)\)/);
+      expect(readFileSync(root(file), 'utf8'), file).toMatch(/new Sound\(soundRemoved\(\), (new RecordedFx\(\)|recorded)\)/);
     }
   });
 

@@ -44,6 +44,31 @@ export const SOUND_REMOVED = true;
 // needs a rework". The one gate is set again: nothing plays, no AudioContext is built, and the menu's
 // sound key and the Settings sound rows are not shown. Setting this back to false restores all of it.
 
+/**
+ * THE TEST SWITCH (sound rework, Phase 2). Sound stays OFF for players until the owner says "sound
+ * on". Until then `?sound=on` (or `?sound=debug`, which also shows the live list) turns the whole
+ * feature on for that tab, on the /test copy and on a developer's own machine only, never at the
+ * live address. The choice is kept for the tab (sessionStorage), so it survives moving between screens.
+ */
+export const soundTestMode = (
+  loc: { pathname: string; search: string; hostname: string } | null = typeof location === 'undefined' ? null : location,
+  kept: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void } | null = (() => { try { return typeof sessionStorage === 'undefined' ? null : sessionStorage; } catch { return null; } })(),
+): 'off' | 'on' | 'debug' => {
+  if (!loc) return 'off';
+  const allowed = /^\/test(\/|$)/.test(loc.pathname) || loc.hostname === 'localhost' || loc.hostname === '127.0.0.1';
+  if (!allowed) return 'off';
+  const asked = new URLSearchParams(loc.search).get('sound');
+  try {
+    if (asked === 'on' || asked === 'debug' || asked === 'off') kept?.setItem('futasaku.sound.test', asked);
+    const mode = kept?.getItem('futasaku.sound.test') ?? asked;
+    return mode === 'on' || mode === 'debug' ? mode : 'off';
+  } catch {
+    return asked === 'on' || asked === 'debug' ? asked : 'off';
+  }
+};
+/** Is sound removed for THIS page? The one gate every surface reads (engine, menu key, Settings rows). */
+export const soundRemoved = (): boolean => SOUND_REMOVED && soundTestMode() === 'off';
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -92,6 +117,8 @@ export class Sound {
   private lastVariant: Record<string, number> = {};
   private cueLog: SoundCueLog[] = [];
   private fillScheduled = false;
+  /** `?sound=debug`: told about every cue as it plays (ui/sound-debug.ts). Nothing listens otherwise. */
+  onCue: ((entry: SoundCueLog & { name?: string; theirs?: boolean }) => void) | null = null;
 
   /** Call from a user gesture: creates the audio context, bakes the first click, fills the bank. */
   /**
@@ -113,6 +140,9 @@ export class Sound {
     const AC = win?.AudioContext ?? (win as unknown as { webkitAudioContext?: typeof AudioContext } | null)?.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
+    // iPhone: play like a game's effects should: mix with the player's own music and follow the
+    // silent switch. A browser without the API ignores this.
+    try { (navigator as unknown as { audioSession?: { type: string } }).audioSession!.type = 'ambient'; } catch { /* not supported */ }
     this.master = this.ctx.createGain();
     // The recordings are level-matched by hand (quiet / medium / loud); the synth bank was not.
     this.master.gain.value = this.rec ? 0.9 : 0.38;
@@ -363,8 +393,10 @@ export class Sound {
     if (!rec || !this.allowed(cue)) return;
     const ctx = this.ctx;
     if (!ctx || !rec.play(name, opts)) return;
-    this.cueLog.push({ cue, layer: 'recorded', variant: 0, rate: 1, gain: opts.gain ?? 1, voices: 1, at: ctx.currentTime });
+    const entry = { cue, layer: 'recorded', variant: 0, rate: 1, gain: opts.gain ?? 1, voices: 1, at: ctx.currentTime };
+    this.cueLog.push(entry);
     if (this.cueLog.length > 200) this.cueLog.splice(0, this.cueLog.length - 200);
+    this.onCue?.({ ...entry, name, ...(opts.theirs ? { theirs: true } : {}) });
   }
 
   // ------------------------------- cues -------------------------------
@@ -456,29 +488,30 @@ export class Sound {
   }
 
   /** draw: from the deck, or the Throw pile. */
-  draw(fromDiscard = false) {
-    if (this.rec) return this.ev('draw', fromDiscard ? 'drawPile' : 'draw');
+  draw(fromDiscard = false, mine = true) {
+    if (this.rec) return this.ev('draw', fromDiscard ? 'drawPile' : 'draw', mine ? {} : { theirs: true });
     this.play('draw');
   }
 
   /** throw: the card lands on the pile. */
-  throw() {
-    if (this.rec) return this.ev('throw', 'throw');
+  throw(mine = true) {
+    if (this.rec) return this.ev('throw', 'throw', mine ? {} : { theirs: true });
     this.play('throw');
   }
 
   /** A tile lands: yours or theirs; a higher rank a little louder (the same take). */
   place(strength = 1, maxRank = 9, delay = 0, mine = true) {
-    const { rate, gain, k } = rankWeight(strength, maxRank);
-    if (this.rec) return this.ev('place', mine ? 'land' : 'landTheirs', { delay, gain: 1 + 0.15 * k });
+    const { rate, gain } = rankWeight(strength, maxRank);
+    // The card's value is the note (1-9: nine rising notes); theirs is the same note, duller.
+    if (this.rec) return this.ev('place', 'land', { delay, step: strength - 1, ...(mine ? {} : { theirs: true }) });
     this.play('place', { delay, rate, gain });
     this.play('thud', { delay: delay + 0.02, rate: rate * 0.95, gain: 0.28 + 0.12 * (gain - 1) });
   }
 
   /** A top-rank land. */
   placeTop(strength = 1, maxRank = 9, delay = 0, mine = true) {
-    const { rate, gain, k } = rankWeight(strength, maxRank);
-    if (this.rec) return this.ev('placeTop', mine ? 'land' : 'landTheirs', { delay, gain: 1.1 + 0.15 * k });
+    const { rate, gain } = rankWeight(strength, maxRank);
+    if (this.rec) return this.ev('placeTop', 'land', { delay, step: strength - 1, gain: 1.1, ...(mine ? {} : { theirs: true }) });
     this.play('placeTop', { delay, rate, gain });
     this.play('thud', { delay: delay + 0.02, rate: rate * 0.95, gain: 0.34 + 0.12 * (gain - 1) });
   }
@@ -497,21 +530,22 @@ export class Sound {
   }
 
   /** strengthen: your tile made stronger in place. */
-  strengthen() {
-    if (this.rec) return this.ev('strengthen', 'strengthen');
+  strengthen(to = 1, mine = true) {
+    if (this.rec) return this.ev('strengthen', 'strengthen', { step: to - 1, ...(mine ? {} : { theirs: true }) });
     this.play('strengthen');
   }
 
   /** bloom: the Bloom locks in (the path that lands every tile at once). */
-  bloom(_total = 0, _mine = true, _stepMs = 0) {
-    if (this.rec) return this.ev('bloom', 'bloom');
+  bloom(_total = 0, mine = true, _stepMs = 0) {
+    if (this.rec) return this.ev('bloom', 'bloom', mine ? {} : { theirs: true });
     const { idx } = this.pick('bloom', 2);
     for (let i = 0; i < 3; i++) this.play('bloom', { delay: i * 0.04, rate: 1 + i * 0.06, variant: idx });
   }
 
   /** One card of a Bloom as its tile lands: the same take, two semitones higher each card. */
-  bloomTile(index = 0, _total = 0, _mine = true) {
-    if (this.rec) return this.ev('bloom', 'bloomCard', { semis: 2 * Math.max(0, Math.min(6, index)) });
+  bloomTile(index = 0, _total = 0, mine = true) {
+    // one step of the key per tile (a count, never variety); theirs is the same run, duller
+    if (this.rec) return this.ev('bloom', 'bloomCard', { step: Math.max(0, Math.min(6, index)), ...(mine ? {} : { theirs: true }) });
     const { idx } = this.pick('bloom', 2);
     const i = ((index % 3) + 3) % 3;
     this.play('bloom', { rate: 1 + i * 0.06, variant: idx });
@@ -521,7 +555,7 @@ export class Sound {
   seedTick(step = 0, last = false) {
     if (this.rec) {
       if (step <= 0) return this.ev('tick', 'coins');
-      return this.ev('tick', 'seedTick', { semis: Math.min(12, step), gain: last ? 1.15 : 1 });
+      return this.ev('tick', 'seedTick', { step: Math.min(8, step), gain: last ? 1.15 : 1 });
     }
     const rate = (1.15 * (1 + Math.min(Math.max(step, 0), 6) * 0.07)) / 2.4;
     this.play('tick', { rate, gain: last ? 1.25 : 0.8 });
@@ -529,19 +563,20 @@ export class Sound {
 
   /** cascadePop: the chain of a cut. Silent with the recordings (the cut has its one sound). */
   cascadePop(step = 0) {
-    if (this.rec) return;
+    // their tiles falling in my cut: one soft tap per ring, stepping DOWN the key
+    if (this.rec) return this.ev('cascade', 'cutTick', { step: Math.max(0, Math.min(8, step)) });
     this.play('place', { rate: 1.35 * 2 ** ((Math.max(0, step) * 2) / 12), gain: 0.5 });
   }
 
   /** The Bomb. */
-  fruit(_mine = true) {
-    if (this.rec) return this.ev('fruit', 'bomb');
+  fruit(mine = true) {
+    if (this.rec) return this.ev('fruit', 'bomb', mine ? {} : { theirs: true });
     this.play('fruit');
   }
 
   /** The Blast. */
-  megaBomb(_mine = true) {
-    if (this.rec) return this.ev('megaBomb', 'blast');
+  megaBomb(mine = true) {
+    if (this.rec) return this.ev('megaBomb', 'blast', mine ? {} : { theirs: true });
     this.play('megaBomb');
   }
 
@@ -563,7 +598,8 @@ export class Sound {
 
   /** Whose turn starts: YOUR turn rings the warm glass; theirs is silent. */
   turnFor(mine: boolean) {
-    if (this.rec) { if (mine) this.ev('turn', 'turn'); return; }
+    // Theirs is the same ring, duller and softer (owner, 2026-12-01: "make them have sound too").
+    if (this.rec) return this.ev('turn', 'turn', mine ? {} : { theirs: true });
     this.play('turn');
   }
 
@@ -610,13 +646,15 @@ export class Sound {
   }
 
   /** rustle / sparks / thud / rumble / grind / sad / chime: silent with the recordings (too much going on). */
+  /** The opponent's hidden draw: the draw's own sound, duller (owner, 2026-12-01). */
   rustle() {
-    if (this.rec) return;
+    if (this.rec) return this.ev('rustle', 'draw', { theirs: true });
     this.play('rustle');
   }
 
+  /** An enemy tile overgrown: the short dry knock. */
   sparks() {
-    if (this.rec) return;
+    if (this.rec) return this.ev('sparks', 'overgrow');
     this.play('sparks');
   }
 
@@ -647,8 +685,9 @@ export class Sound {
     this.play('sad');
   }
 
+  /** A gold hex taken. */
   chime(delay = 0) {
-    if (this.rec) return;
+    if (this.rec) return this.ev('chime', 'gold', { delay });
     this.play('chime', { delay });
   }
 
@@ -669,6 +708,18 @@ export class Sound {
     this.play('lose');
   }
 
+  /** Saved, copied, signed in. */
+  done() {
+    this.ev('press', 'done');
+  }
+  /** A chat message arrived (very soft, at most one every three seconds). */
+  chatIn() {
+    this.ev('chime', 'chatIn');
+  }
+  /** One tile of the Strangle's closing ring (`index` 0..5: rising taps). */
+  closing(index = 0, delay = 0) {
+    this.ev('snap', 'closing', { delay, step: Math.max(0, Math.min(8, index)) });
+  }
   /** The last turns begin: one soft glass tap. */
   finalTurns() {
     if (this.rec) return this.ev('finalTurns', 'finalTurns');
@@ -682,7 +733,15 @@ const rankWeight = (strength: number, maxRank: number): { k: number; rate: numbe
   return { k, rate: 1 - 0.35 * k, gain: 1 + 0.55 * k };
 };
 
+/**
+ * HAPTICS (owner, 2026-12-01): Android only, light, and only when sound is on. That rule applies
+ * once sound is part of the page (the owner's "sound on", or the /test switch). While sound is
+ * removed for players, haptics behave exactly as they did, so nobody loses them in the meantime.
+ */
+let hapticsFollowSound: (() => boolean) | null = null;
+export const setHapticsGate = (soundOn: (() => boolean) | null): void => { hapticsFollowSound = soundOn; };
 export const vibrate = (on: boolean, pattern: number | number[]) => {
+  if (hapticsFollowSound && !hapticsFollowSound()) return;
   if (on && 'vibrate' in navigator) {
     try {
       navigator.vibrate(pattern);

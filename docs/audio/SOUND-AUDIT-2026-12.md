@@ -374,3 +374,53 @@ values cost one file.
 3. **Removing the 150 unused takes from the site build** saves 1.5 MB of deploy size. They would stay
    in git history. Say if you would rather keep them published.
 4. **Coins are out** (the brief rules out coin sounds), so a Seeds payout is glass ticks only.
+
+---
+
+# Phase 2 — the engine rework (2026-12-01)
+
+The owner's answers after the audit: struck tones are OK to try; the opponent's draw and turn start
+"have sound too"; the takes stay in the repo; "maybe use coins".
+
+## What was built
+
+- **One data table.** `PALETTE` in `web/src/ui/recorded.ts` is every sound the game can make: file,
+  layer (touch / growth / moment), volume, pitch rule, priority, cooldown. Change a sound by editing
+  its row. `web/src/ui/sound-moments.ts` lists every moment in the game with its sound or its decided
+  silence (57 moments; 13 silent; 7 have a sound waiting for a screen to call it).
+- **The key in one place.** `SOUND_KEY` (A minor pentatonic). A tile's note is its card value (nine
+  rising notes); a Bloom's tiles and the Seeds count step up; a cut's falling rings step down. Nothing
+  wobbles or is random.
+- **The opponent.** Every one of their moves is the same sound through one low-pass, 3 dB softer,
+  never another pitch. Their draw and their turn start now sound.
+- **Still one sound at a time**, the same gate, voice cap and limiter. A sound inside its own
+  cooldown is skipped (the "no" sound, notifications, chat).
+- **New sounds wired:** overgrow knock, gold tap, the cut's ticks, the Strangle's six closing taps (on
+  the audio clock), a chat message arriving, "done".
+- **iPhone:** the audio session is set to `ambient` (mixes with the player's music, follows the silent
+  switch).
+- **Settings:** the sound volume now follows the account with the sound switch.
+- **Haptics:** follow the sound switch once sound is part of the page (see below). While sound is
+  removed for players, haptics behave as before.
+
+## Sound is still OFF for players
+
+`SOUND_REMOVED` is unchanged. To hear it:
+
+1. Open **futasaku.com/test/?sound=on** (the /test copy only; the live address ignores it).
+2. The speaker key appears in the menu's top-left corner. Tap it to switch sound on.
+3. **futasaku.com/test/?sound=debug** does the same and shows a small list of each sound as it fires.
+4. **?sound=off** ends it. The choice lasts for that browser tab.
+
+Every sound is still one of the existing recordings: Phase 3 makes the new ones. So it will not
+sound finished yet. What can be judged now: how busy it is, whether the right moments sound, and
+whether the opponent's duller version reads.
+
+## Checked / not checked
+
+Checked: typecheck; the sound unit tests (table, recorded palette, engine, menu key, bank, mix);
+`web/e2e/sound-bank.ts` in Chromium with the switch on; a real key press in Chromium (the five Touch
+takes are fetched before the first tap, the press plays a recording, 23 files after it); the debug
+list. Not checked: by ear (nobody has listened); WebKit / a real iPhone (the `ambient` session, the
+silent switch, the MP3 start gap); Android haptics; `web/e2e/audio-resource-soak.ts` (it needs its own
+futa05 build and was not run).

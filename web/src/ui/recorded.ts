@@ -34,45 +34,96 @@ export const SAME_INSTANT = 0.03;
  * (Bloom, cut, Bomb, Blast, turn, win, loss). Only used to settle two sounds in the same instant.
  */
 export type Priority = 1 | 2 | 3;
-export type Voice = { file: string; volume: number; priority: Priority; semis?: number; warm?: boolean };
+/**
+ * THE SOUND REWORK, PHASE 2 (owner brief, 2026-12-01). The palette is the ONE data table: to change
+ * a sound, edit its row here (file, layer, volume, pitch rule, priority, cooldown), not the engine.
+ *
+ *   layer     touch  (fingers: keys, picking a card or a hex)   quietest, always the same sound
+ *             growth (the board: cards landing, tiles claimed)   middle, in key
+ *             moment (Bloom, Bomb, Blast, cuts, turn, result)    loudest, rare
+ *   pitch     'value'      a card value 1-9 is nine rising notes of the key
+ *             'count'      a count steps UP the key (a Bloom's tiles, Seeds ticking)
+ *             'countDown'  a count steps DOWN the key (their tiles falling in a cut)
+ *             absent       always the same pitch
+ *   cooldown  ms: the same sound again inside this window is skipped (it never machine-guns)
+ */
+export type Layer = 'touch' | 'growth' | 'moment';
+export type PitchRule = 'value' | 'count' | 'countDown';
+export type Voice = { file: string; volume: number; priority: Priority; layer: Layer; semis?: number; warm?: boolean; pitch?: PitchRule; cooldown?: number };
+
+/**
+ * THE KEY, IN ONE PLACE (owner, 2026-12-01: A minor pentatonic). Every pitched sound steps along
+ * these semitones and nowhere else, so any two sounds that fall close together belong together.
+ * Change `steps` (or the takes' own tuning in the foundry) to change the key of the whole game.
+ */
+export const SOUND_KEY = Object.freeze({ name: 'A minor pentatonic', steps: Object.freeze([0, 3, 5, 7, 10]) as readonly number[] });
+/** Scale step `n` (0 = the take's own pitch) as semitones; steps past the fifth climb the next octave. */
+export const scaleSemis = (n: number): number => {
+  const len = SOUND_KEY.steps.length;
+  const i = Math.round(n);
+  return 12 * Math.floor(i / len) + SOUND_KEY.steps[((i % len) + len) % len]!;
+};
+/**
+ * THE OPPONENT'S MOVES (owner, 2026-12-01): the SAME sound, duller and 3 dB softer; never another
+ * pitch. One low-pass and one gain, shared by every sound played as theirs.
+ */
+export const THEIRS = Object.freeze({ gain: 10 ** (-3 / 20), lowpass: 1800 });
 
 /** THE PALETTE: every sound the game makes, one fixed take each. */
 export const PALETTE = Object.freeze({
+  // ---- TOUCH: one sound per kind of control, always the same ------------------------------------
   /** Every key: menu, submenus, sheets, the planet's buttons, PLAY, Back. */
-  key: { file: 'ui_press_04.mp3', volume: 0.8, priority: 1 },
+  key: { file: 'ui_press_04.mp3', volume: 0.8, priority: 1, layer: 'touch' },
   /** A card in your hand picked. */
-  card: { file: 'ui_key_01.mp3', volume: 0.55, priority: 1 },
+  card: { file: 'ui_key_01.mp3', volume: 0.55, priority: 1, layer: 'touch' },
   /** A hex picked. */
-  hex: { file: 'rock_click_03.mp3', volume: 0.45, priority: 1 },
-  toggleOn: { file: 'ui_flick_01.mp3', volume: 0.7, priority: 1 },
-  toggleOff: { file: 'ui_flick_02.mp3', volume: 0.7, priority: 1 },
+  hex: { file: 'rock_click_03.mp3', volume: 0.45, priority: 1, layer: 'touch' },
+  toggleOn: { file: 'ui_flick_01.mp3', volume: 0.7, priority: 1, layer: 'touch' },
+  toggleOff: { file: 'ui_flick_02.mp3', volume: 0.7, priority: 1, layer: 'touch' },
   /** A sheet or panel closes (the owner's favourite tape take, 04). */
-  close: { file: 'ui_tape_close_04.mp3', volume: 0.55, priority: 1 },
-  undo: { file: 'ui_flick_02.mp3', volume: 0.5, priority: 1 },
-  illegal: { file: 'metal_dull_03.mp3', volume: 0.4, priority: 1 },
-  draw: { file: 'card_flick_01.mp3', volume: 0.7, priority: 2 },
-  drawPile: { file: 'card_fan_cards_01.mp3', volume: 0.6, priority: 2 },
-  deal: { file: 'card_fan_01.mp3', volume: 0.6, priority: 2 },
-  throw: { file: 'wood_drop_04.mp3', volume: 0.7, priority: 2 },
-  land: { file: 'tile_land_01.mp3', volume: 0.7, priority: 2 },
-  landTheirs: { file: 'tile_land_opp_low_03.mp3', volume: 0.65, priority: 2 },
-  strengthen: { file: 'wood_stack_02.mp3', volume: 0.7, priority: 2 },
-  timer: { file: 'glass_tap_soft_02.mp3', volume: 0.4, priority: 2 },
-  finalTurns: { file: 'glass_tap_soft_01.mp3', volume: 0.5, priority: 2 },
-  notify: { file: 'glass_tap_03.mp3', volume: 0.55, priority: 2 },
-  seedTick: { file: 'glass_tap_03.mp3', volume: 0.45, priority: 2 },
-  /** One card of a Bloom (steps up two semitones per card). */
-  bloomCard: { file: 'wood_stack_10.mp3', volume: 0.7, priority: 3 },
-  bloom: { file: 'wood_block_drop_01.mp3', volume: 0.75, priority: 3 },
-  cut: { file: 'wood_drop_heavy_03.mp3', volume: 0.65, priority: 3 },
-  cutMe: { file: 'metal_dull_03.mp3', volume: 0.45, priority: 3 },
-  bomb: { file: 'wood_drop_heavy_04.mp3', volume: 0.8, priority: 3 },
-  blast: { file: 'wood_drop_heavy_03.mp3', volume: 0.85, priority: 3, semis: -3 },
-  /** Your turn: the glass ring, warm and soft (see `warmBus`). Theirs is silent. */
-  turn: { file: 'glass_ring_01.mp3', volume: 0.42, priority: 3, semis: -2, warm: true },
-  coins: { file: 'coins_04.mp3', volume: 0.75, priority: 3 },
-  matchFound: { file: 'wood_block_drop_01.mp3', volume: 0.75, priority: 3 },
-  lose: { file: 'metal_dull_01.mp3', volume: 0.55, priority: 3, semis: -3 },
+  close: { file: 'ui_tape_close_04.mp3', volume: 0.55, priority: 1, layer: 'touch' },
+  undo: { file: 'ui_flick_02.mp3', volume: 0.5, priority: 1, layer: 'touch' },
+  /** The one "no" sound: not allowed, a failed sign-in, a move that did not send. */
+  illegal: { file: 'metal_dull_03.mp3', volume: 0.4, priority: 1, layer: 'touch', cooldown: 250 },
+  /** Saved, copied, signed in. */
+  done: { file: 'wood_click_01.mp3', volume: 0.5, priority: 1, layer: 'touch' },
+  // ---- GROWTH: the board, in key -----------------------------------------------------------------
+  draw: { file: 'card_flick_01.mp3', volume: 0.7, priority: 2, layer: 'growth' },
+  /** From the Throw pile: the draw's own sound, a third lower (one family, not a second sound). */
+  drawPile: { file: 'card_flick_01.mp3', volume: 0.7, priority: 2, layer: 'growth', semis: -4 },
+  deal: { file: 'card_fan_01.mp3', volume: 0.6, priority: 2, layer: 'growth' },
+  throw: { file: 'wood_drop_04.mp3', volume: 0.7, priority: 2, layer: 'growth' },
+  /** A tile lands: nine rising notes for card values 1-9. Theirs is this same sound, duller. */
+  land: { file: 'tile_land_01.mp3', volume: 0.7, priority: 2, layer: 'growth', pitch: 'value' },
+  /** An enemy tile overgrown: a short dry knock under the tile's own note. */
+  overgrow: { file: 'wood_drop_heavy_03.mp3', volume: 0.4, priority: 2, layer: 'growth', cooldown: 60 },
+  /** A gold hex taken. */
+  gold: { file: 'glass_tap_03.mp3', volume: 0.4, priority: 2, layer: 'growth', semis: 12 },
+  strengthen: { file: 'wood_stack_02.mp3', volume: 0.7, priority: 2, layer: 'growth', pitch: 'value' },
+  timer: { file: 'glass_tap_soft_02.mp3', volume: 0.4, priority: 2, layer: 'growth' },
+  finalTurns: { file: 'glass_tap_soft_01.mp3', volume: 0.5, priority: 2, layer: 'growth' },
+  notify: { file: 'glass_tap_03.mp3', volume: 0.55, priority: 2, layer: 'growth', cooldown: 1000 },
+  /** A chat message arrives: very soft, at most one every three seconds. */
+  chatIn: { file: 'glass_tap_soft_02.mp3', volume: 0.3, priority: 2, layer: 'growth', cooldown: 3000 },
+  seedTick: { file: 'glass_tap_03.mp3', volume: 0.45, priority: 2, layer: 'growth', pitch: 'count' },
+  /** Their tiles falling in a cut I made: one soft tap per ring, stepping DOWN. */
+  cutTick: { file: 'glass_tap_soft_02.mp3', volume: 0.4, priority: 2, layer: 'growth', pitch: 'countDown' },
+  /** The tiles closing around a strangled home: rising taps. */
+  closing: { file: 'wood_stack_02.mp3', volume: 0.55, priority: 2, layer: 'growth', pitch: 'count' },
+  // ---- MOMENTS: rare, loudest ----------------------------------------------------------------------
+  /** One tile of a Bloom (steps up the key per tile). */
+  bloomCard: { file: 'wood_stack_10.mp3', volume: 0.7, priority: 3, layer: 'moment', pitch: 'count' },
+  bloom: { file: 'wood_block_drop_01.mp3', volume: 0.75, priority: 3, layer: 'moment' },
+  cut: { file: 'wood_drop_heavy_03.mp3', volume: 0.65, priority: 3, layer: 'moment' },
+  cutMe: { file: 'metal_dull_03.mp3', volume: 0.45, priority: 3, layer: 'moment' },
+  bomb: { file: 'wood_drop_heavy_04.mp3', volume: 0.8, priority: 3, layer: 'moment' },
+  blast: { file: 'wood_drop_heavy_03.mp3', volume: 0.85, priority: 3, layer: 'moment', semis: -3 },
+  /** A turn starts: the glass ring, warm and soft (see `warmBus`). Theirs is this same ring, duller. */
+  turn: { file: 'glass_ring_01.mp3', volume: 0.42, priority: 3, layer: 'moment', semis: -2, warm: true },
+  /** The owner: "maybe use coins" (2026-12-01) and "keep the coins at the end of a game" (2026-11-05). */
+  coins: { file: 'coins_04.mp3', volume: 0.75, priority: 3, layer: 'moment' },
+  matchFound: { file: 'wood_block_drop_01.mp3', volume: 0.75, priority: 3, layer: 'moment' },
+  lose: { file: 'metal_dull_01.mp3', volume: 0.55, priority: 3, layer: 'moment', semis: -3 },
 } satisfies Record<string, Voice>);
 export type PaletteName = keyof typeof PALETTE;
 
@@ -89,6 +140,10 @@ export type PlayOpts = {
   semis?: number;
   /** Volume multiplier on the voice's own volume. */
   gain?: number;
+  /** A card value (1 = step 0) or a count, for a voice with a `pitch` rule: steps of the key. */
+  step?: number;
+  /** The opponent's version of this sound: duller and 3 dB softer (`THEIRS`). */
+  theirs?: boolean;
 };
 
 type Loaded = { buffer: AudioBuffer; offset: number };
@@ -114,6 +169,9 @@ export class RecordedFx {
   private readonly buffers = new Map<string, Loaded>();
   private loading = false;
   private ringing: Ringing | null = null;
+  private dullIn: AudioNode | null = null;
+  /** When each voice last started (context time), for `cooldown`. */
+  private readonly lastAt = new Map<string, number>();
   /** Every file the palette plays, in load order (the first-tap takes first). */
   readonly files: readonly string[];
 
@@ -133,6 +191,8 @@ export class RecordedFx {
     this.ctx = ctx;
     this.out = out;
     this.warmIn = null;
+    this.dullIn = null;
+    this.lastAt.clear();
     // Whatever is decoded already (the warmed key takes) is playable on this very tap.
     for (const file of this.files) {
       const ready = done.get(this.base() + file);
@@ -223,6 +283,24 @@ export class RecordedFx {
     return this.warmIn;
   }
 
+  /** THE DULL BUS for the opponent's sounds: one low-pass into the output, built on first use. */
+  private dullBus(): AudioNode | null {
+    const ctx = this.ctx, out = this.out;
+    if (!ctx || !out) return null;
+    if (this.dullIn) return this.dullIn;
+    try {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = THEIRS.lowpass;
+      lp.Q.value = 0.4;
+      lp.connect(out);
+      this.dullIn = lp;
+    } catch {
+      this.dullIn = out;
+    }
+    return this.dullIn;
+  }
+
   /** Play one voice of the palette. True when the moment is handled (played, or kept by a more important one). */
   play(name: PaletteName, opts: PlayOpts = {}): boolean {
     const ctx = this.ctx, out = this.out;
@@ -232,6 +310,11 @@ export class RecordedFx {
     if (!loaded) return false;
     const now = ctx.currentTime;
     const t0 = now + Math.max(0, opts.delay ?? 0);
+    // The same sound again inside its cooldown is skipped (handled: nothing else should stand in).
+    if (voice.cooldown) {
+      const prev = this.lastAt.get(name);
+      if (prev !== undefined && t0 - prev < voice.cooldown / 1000 && t0 >= prev) return true;
+    }
     const ringing = this.ringing;
     if (ringing && ringing.end > t0) {
       // The same instant: the more important sound keeps it.
@@ -242,9 +325,11 @@ export class RecordedFx {
       ringing.gain.gain.linearRampToValueAtTime(0.0001, t0 + CUT);
       try { ringing.source.stop(t0 + CUT + 0.002); } catch { /* already stopped */ }
     }
-    const rate = Math.max(0.25, Math.min(4, semitones((voice.semis ?? 0) + (opts.semis ?? 0))));
+    // A pitch rule turns a card value or a count into steps of the key; nothing else moves a pitch.
+    const step = voice.pitch && opts.step !== undefined ? scaleSemis(opts.step) * (voice.pitch === 'countDown' ? -1 : 1) : 0;
+    const rate = Math.max(0.25, Math.min(4, semitones((voice.semis ?? 0) + (opts.semis ?? 0) + step)));
     const dur = (loaded.buffer.duration - loaded.offset) / rate;
-    const peak = Math.max(0, Math.min(1, voice.volume * (opts.gain ?? 1)));
+    const peak = Math.max(0, Math.min(1, voice.volume * (opts.gain ?? 1) * (opts.theirs ? THEIRS.gain : 1)));
     const src = ctx.createBufferSource();
     src.buffer = loaded.buffer;
     src.playbackRate.value = rate;
@@ -253,10 +338,12 @@ export class RecordedFx {
     g.gain.linearRampToValueAtTime(peak, t0 + FADE);
     g.gain.setValueAtTime(peak, t0 + Math.max(FADE + 0.001, dur - FADE));
     g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(g).connect((voice.warm ? this.warmBus() : null) ?? out);
+    // Theirs goes through the dull bus (and not the warm room: one filter, never two).
+    src.connect(g).connect((opts.theirs ? this.dullBus() : voice.warm ? this.warmBus() : null) ?? out);
     src.start(t0, loaded.offset);
     src.stop(t0 + dur + 0.01);
     this.ringing = { gain: g, source: src, start: t0, end: t0 + dur, priority: voice.priority };
+    this.lastAt.set(name, t0);
     return true;
   }
 
