@@ -7,7 +7,7 @@ import { GLYPH_CHARS } from '../src/player/led-cells.js';
 import { RIVAL_POOLS } from '../src/player/led-flavour.js';
 import { VOICE } from '../../src/studio/voice.js';
 import { PALETTE } from '../src/ui/recorded.js';
-import { buildScript, FORMATS, hooksFor } from '../../src/studio/script.js';
+import { buildScript, FORMATS, SAFE, hooksFor } from '../../src/studio/script.js';
 import { momentsFor } from '../../src/studio/planner.js';
 import type { Moment } from '../../src/studio/moments.js';
 
@@ -165,6 +165,41 @@ describe('the site name on a clip', () => {
     expect(cap).toBeGreaterThanOrEqual(60);
     // and no display plate behind it any more
     expect(card).not.toContain('drawPlate(');
+  });
+});
+
+describe('the foot of the end card', () => {
+  // owner, 2026-12-02: "with typeface font we use say 'Open Beta - Sign up now / Android (icon) and
+  // iOS (icon) soon', nicely aligned and spaced with all the rest but put it at the bottom. Stylish."
+  const painter = read('../src/studio/render.ts');
+
+  it('says the two lines, in the menu\'s own face, never in the display\'s dots', () => {
+    expect(painter).toContain("beta: 'OPEN BETA — SIGN UP NOW',");
+    expect(painter).toContain("soon: ['ANDROID', '@android', 'AND', 'iOS', '@apple', 'SOON'],");
+    const foot = painter.slice(painter.indexOf('const drawEndFoot'), painter.indexOf('const endCardAt'));
+    expect(foot).toMatch(/g\.font = `800 \$\{[^`]+\}px \$\{NAME_FACE\}`/);
+    expect(foot).toMatch(/g\.font = `700 \$\{[^`]+\}px \$\{NAME_FACE\}`/);
+    expect(foot).not.toContain('drawLedLines');
+    // both marks are drawn, each at the height of the capitals beside it
+    expect(foot).toContain("if (part === '@android' || part === '@apple') drawMark(");
+  });
+
+  it('stands at the bottom of what can be read, on the centre line, inside the words\' column', () => {
+    const at = (name: string): number => Number(new RegExp(`${name}: \\{ foot: (\\d+)`).exec(painter)![1]);
+    const top = /END_TOP = Object\.freeze\(\{ mark: (\d+), tagline: (\d+), site: (\d+), free: (\d+) \}\)/.exec(painter)!.slice(1).map(Number);
+    const rule = Number(/END_FOOT = Object\.freeze\(\{ rule: (\d+)/.exec(painter)![1]);
+    // the last line is the lowest thing on the card, just above where the platforms draw the caption
+    expect(at('soon')).toBeLessThanOrEqual(SAFE.bottom - 24);
+    expect(at('soon')).toBeGreaterThanOrEqual(SAFE.bottom - 60);
+    expect(at('beta')).toBeLessThan(at('soon'));
+    // under everything else on the card, with clear air between the promise and the hairline
+    expect(rule - (top[3]! + 84)).toBeGreaterThanOrEqual(120);
+    expect(rule).toBeLessThan(at('beta'));
+    // centred, and never wider than the words may be beside the button rail
+    const foot = painter.slice(painter.indexOf('const drawEndFoot'), painter.indexOf('const endCardAt'));
+    expect(foot).toContain('const cx = COLUMN.centre;');
+    expect(foot).toContain('if (wide > TEXT_COLUMN.width) {');
+    expect(foot).toContain('let x = cx - total / 2;');
   });
 });
 

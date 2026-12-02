@@ -53,6 +53,17 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
 - **Every clip loops.** The end card covers the frame, the first position is put back behind it,
   and the card lifts: the last frame is the first frame, pixel for pixel, in all ten formats.
 
+The end card has a foot (owner, 2026-12-02): under the mark, the line, the address and the promise,
+two lines in the menu's own face on the same centre line, below a short hairline: **OPEN BETA —
+SIGN UP NOW**, and quieter under it **ANDROID (mark) AND iOS (mark) SOON**, the two marks drawn at
+the height of the capitals. The last line stands just above where the platforms draw the caption:
+the lowest a line can be and still be read. (The looping flip has no end card; its last beat is the
+display and the site name.)
+
+A week carries a lost game (owner, 2026-12-02: "a bit more losing clips too"): the seventh day of a
+week is a Two Turns clip, the first story a batch takes is one the player loses, and stories
+alternate lost and won from there (a fortnight tells three: lost, won, lost).
+
 The display has a character, and a colour (owner, 2026-12-02):
 
 - **One line of the game's own voice per clip.** In free play the game's display is the opponent,
