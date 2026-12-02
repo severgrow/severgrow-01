@@ -65,6 +65,13 @@ export type Voice = {
    */
   notes?: number; at?: number;
   /**
+   * THE ROOM (owner, 2026-12-02: "the note sounds on growing and blooming - a short reverb so they
+   * sound more natural"). How much of this voice is also sent to the one small room every piece on
+   * the table shares (`ROOM`): 0 or absent is dry. Keys and picks stay dry: they are the device,
+   * not the table.
+   */
+  room?: number;
+  /**
    * NEAR-TWINS (owner, 2026-12-01: "rotation of similar sounds for actions that are used often").
    * More recordings of the SAME sound, played in turn after `file`, so the ear never hears the
    * identical sample twice running. Same pitch, same loudness, same character: a rotation, never a
@@ -99,6 +106,14 @@ export const scaleSemis = (n: number): number => {
  */
 export const THEIRS = Object.freeze({ gain: 10 ** (-3 / 20), lowpass: 1800 });
 
+/**
+ * THE ROOM: one short, dark room for everything that happens on the table (tiles, cards, the
+ * ceremony). A send, not a replacement: the dry sound is untouched and the tail rings on under the
+ * next sound, the way a real note does, so a run of tiles overlaps like a played instrument instead
+ * of each note being cut dead. Built once on first use, deterministic, nothing while nothing plays.
+ */
+export const ROOM = Object.freeze({ seconds: 0.42, predelay: 0.009, lowpass: 3600, level: 0.8 });
+
 /** THE PALETTE: every sound the game makes, one fixed take each. */
 export const PALETTE = Object.freeze({
   // ---- TOUCH: the owner's own clicks, cleaned; one sound per kind of control -----------------------
@@ -118,65 +133,86 @@ export const PALETTE = Object.freeze({
   /** Saved, copied, signed in. */
   done: { file: 'done.mp3', volume: 0.8, priority: 1, layer: 'touch' },
   // ---- GROWTH: cards and the board, in key ---------------------------------------------------------
-  draw: { file: 'draw-a.mp3', also: ['draw-b.mp3', 'draw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth' },
+  draw: { file: 'draw-a.mp3', also: ['draw-b.mp3', 'draw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', room: 0.12 },
   /** From the Throw pile: the draw's own sound, a third lower (one family, not a second sound). */
-  drawPile: { file: 'draw-a.mp3', also: ['draw-b.mp3', 'draw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', semis: -4 },
+  drawPile: { file: 'draw-a.mp3', also: ['draw-b.mp3', 'draw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', semis: -4, room: 0.12 },
   /** One card of the opening deal landing in the hand: as many as the hand holds, four near-twins in turn. */
-  dealCard: { file: 'deal-a.mp3', also: ['deal-b.mp3', 'deal-c.mp3', 'deal-d.mp3'], volume: 0.9, priority: 2, layer: 'growth' },
+  dealCard: { file: 'deal-a.mp3', also: ['deal-b.mp3', 'deal-c.mp3', 'deal-d.mp3'], volume: 0.9, priority: 2, layer: 'growth', room: 0.12 },
   /** The hand arriving at once (no deal animation: Reduce motion or Speed off): three cards, one cue. */
-  deal: { file: 'deal.mp3', volume: 0.9, priority: 2, layer: 'growth' },
+  deal: { file: 'deal.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.12 },
   /** A card lands on the pile. */
-  throw: { file: 'throw-a.mp3', also: ['throw-b.mp3', 'throw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth' },
+  throw: { file: 'throw-a.mp3', also: ['throw-b.mp3', 'throw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', room: 0.15 },
   /** A tile lands: a soft mallet on a wood bar, nine notes for card values 1-9. Theirs: the same, duller. */
-  land: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9 },
+  land: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.45 },
   /** SPECIAL: a top-rank tile lands: the highest note with a glass sparkle above it. */
-  landTop: { file: 'land-top.mp3', volume: 0.95, priority: 2, layer: 'growth' },
+  landTop: { file: 'land-top.mp3', volume: 0.95, priority: 2, layer: 'growth', room: 0.48 },
   /** A tile lands ON an enemy tile: the same note with a dry knock under it. */
-  landTake: { file: 'take-a.mp3', also: ['take-b.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9 },
+  landTake: { file: 'take-a.mp3', also: ['take-b.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.45 },
   /** A gold hex taken: one high glass tap after the tile's note. */
-  gold: { file: 'glass.mp3', volume: 0.6, priority: 2, layer: 'growth', notes: 9, at: 8 },
+  gold: { file: 'glass.mp3', volume: 0.6, priority: 2, layer: 'growth', notes: 9, at: 8, room: 0.3 },
   /** Strengthen: the new value on glass (the tile was wood; the upgrade is brighter). */
-  strengthen: { file: 'glass.mp3', volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9 },
+  strengthen: { file: 'glass.mp3', volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.42 },
   timer: { file: 'glass.mp3', volume: 0.6, priority: 2, layer: 'growth', notes: 9, at: 5 },
-  finalTurns: { file: 'final-turns.mp3', volume: 0.9, priority: 2, layer: 'growth' },
+  finalTurns: { file: 'final-turns.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.3 },
   notify: { file: 'notify.mp3', volume: 0.9, priority: 2, layer: 'growth', cooldown: 1000 },
   /** A chat message arrives: one very soft tap, at most one every three seconds. */
   chatIn: { file: 'glass.mp3', volume: 0.45, priority: 2, layer: 'growth', notes: 9, at: 3, cooldown: 3000 },
   /** Seeds counting: glass, one step of the key up per tick. */
-  seedTick: { file: 'glass.mp3', volume: 0.8, priority: 2, layer: 'growth', pitch: 'count', notes: 9 },
+  seedTick: { file: 'glass.mp3', volume: 0.8, priority: 2, layer: 'growth', pitch: 'count', notes: 9, room: 0.2 },
   /** Their tiles falling in a cut I made: glass, one step DOWN per ring, from high. */
-  cutTick: { file: 'glass.mp3', volume: 0.75, priority: 2, layer: 'growth', pitch: 'countDown', notes: 9, at: 7 },
+  cutTick: { file: 'glass.mp3', volume: 0.75, priority: 2, layer: 'growth', pitch: 'countDown', notes: 9, at: 7, room: 0.28 },
   /** The tiles closing around a strangled home: rising wood taps. */
-  closing: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'count', notes: 9, at: 2 },
+  closing: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'count', notes: 9, at: 2, room: 0.4 },
   /** The owner: "maybe use coins" (2026-12-01): his take, shortened. The first beat of a Seeds payout. */
-  coins: { file: 'coins.mp3', volume: 0.8, priority: 2, layer: 'growth' },
+  coins: { file: 'coins.mp3', volume: 0.8, priority: 2, layer: 'growth', room: 0.12 },
+  /** Painting a Bloom: each hex chosen is a light glass tap, one step of the key up per hex (a sketch; the wood is the landing). */
+  paint: { file: 'glass.mp3', volume: 0.5, priority: 2, layer: 'growth', pitch: 'count', notes: 9, room: 0.3 },
+  // ---- THE CEREMONY before a match: one sound for each thing the deck visibly does ------------------
+  /** The deck is set down (and, at the end, lands on the draw pile). */
+  deckDown: { file: 'deck-down.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.22 },
+  /** The cut: two packets slide apart. */
+  deckCut: { file: 'deck-cut.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.18 },
+  /** The riffle: nine cards let go, alternating packets. */
+  riffle: { file: 'riffle.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.2 },
+  /** The square-up: the stack tapped back into one neat deck. */
+  deckSquare: { file: 'deck-square.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.2 },
+  /** The two cards turned face up. */
+  flip: { file: 'flip.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.2 },
+  /** The mark rises out of the deck: a soft swell. */
+  rise: { file: 'rise.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.4 },
+  /** The hex seats on its tile: a small wood click with one glass note. */
+  lock: { file: 'lock.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.36 },
+  /** The deck streams to the draw pile. */
+  stream: { file: 'stream.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.18 },
   // ---- MOMENTS: rare, loudest ------------------------------------------------------------------------
   /** One tile of a Bloom: the wood bar, one step of the key up per tile. */
-  bloomCard: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 1, priority: 3, layer: 'moment', pitch: 'count', notes: 9 },
+  bloomCard: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 1, priority: 3, layer: 'moment', pitch: 'count', notes: 9, room: 0.5 },
   /** A Bloom completes: the run resolves on a two-note glass ring. */
-  bloom: { file: 'bloom.mp3', volume: 0.95, priority: 3, layer: 'moment' },
+  bloom: { file: 'bloom.mp3', volume: 0.95, priority: 3, layer: 'moment', room: 0.5 },
   /** SPECIAL: a Bloom of five or six: the ring opens into three notes with a shimmer. */
-  bloomGrand: { file: 'bloom-grand.mp3', volume: 1, priority: 3, layer: 'moment' },
+  bloomGrand: { file: 'bloom-grand.mp3', volume: 1, priority: 3, layer: 'moment', room: 0.52 },
   /** SPECIAL: I take the lead: two light rising notes. At most one every eight seconds. */
-  lead: { file: 'lead.mp3', volume: 0.9, priority: 3, layer: 'moment', cooldown: 8000 },
+  lead: { file: 'lead.mp3', volume: 0.9, priority: 3, layer: 'moment', cooldown: 8000, room: 0.3 },
   /** A cut: a dry wood snap (the falling glass steps of `cutTick` carry the rest). */
-  cut: { file: 'cut.mp3', volume: 0.9, priority: 3, layer: 'moment' },
+  cut: { file: 'cut.mp3', volume: 0.9, priority: 3, layer: 'moment', room: 0.2 },
   /** A Big or Huge cut: the snap on a low wooden body. */
-  cutBig: { file: 'cut-big.mp3', volume: 0.95, priority: 3, layer: 'moment' },
+  cutBig: { file: 'cut-big.mp3', volume: 0.95, priority: 3, layer: 'moment', room: 0.25 },
   /** SPECIAL: a Huge cut: the big cut with a dark plate ringing under it. */
-  cutHuge: { file: 'cut-huge.mp3', volume: 1, priority: 3, layer: 'moment' },
-  cutMe: { file: 'cut-me.mp3', volume: 0.9, priority: 3, layer: 'moment' },
-  bomb: { file: 'bomb.mp3', volume: 0.95, priority: 3, layer: 'moment' },
-  blast: { file: 'blast.mp3', volume: 1, priority: 3, layer: 'moment' },
+  cutHuge: { file: 'cut-huge.mp3', volume: 1, priority: 3, layer: 'moment', room: 0.3 },
+  cutMe: { file: 'cut-me.mp3', volume: 0.9, priority: 3, layer: 'moment', room: 0.25 },
+  bomb: { file: 'bomb.mp3', volume: 0.95, priority: 3, layer: 'moment', room: 0.3 },
+  blast: { file: 'blast.mp3', volume: 1, priority: 3, layer: 'moment', room: 0.34 },
   /** A turn starts: a soft glass bowl. Theirs is this same sound, duller. */
-  turn: { file: 'turn.mp3', volume: 0.9, priority: 3, layer: 'moment' },
-  matchFound: { file: 'match-found.mp3', volume: 0.9, priority: 3, layer: 'moment' },
+  turn: { file: 'turn.mp3', volume: 0.9, priority: 3, layer: 'moment', room: 0.35 },
+  /** Who starts: the motif's first two notes, asked as a question (the win answers it). Theirs: duller. */
+  start: { file: 'start.mp3', volume: 0.9, priority: 3, layer: 'moment', room: 0.38 },
+  matchFound: { file: 'match-found.mp3', volume: 0.9, priority: 3, layer: 'moment', room: 0.3 },
   /** The motif "fu-ta-sa-ku": bright on a win, hanging on a draw, falling on a loss. */
-  win: { file: 'win.mp3', volume: 1, priority: 3, layer: 'moment' },
+  win: { file: 'win.mp3', volume: 1, priority: 3, layer: 'moment', room: 0.35 },
   /** SPECIAL: the rare wins (a home surrounded, a chapter finished): the motif in octaves with a fifth note. */
-  winGrand: { file: 'win-grand.mp3', volume: 1, priority: 3, layer: 'moment' },
-  drawGame: { file: 'draw-game.mp3', volume: 0.9, priority: 3, layer: 'moment' },
-  lose: { file: 'lose.mp3', volume: 0.9, priority: 3, layer: 'moment' },
+  winGrand: { file: 'win-grand.mp3', volume: 1, priority: 3, layer: 'moment', room: 0.38 },
+  drawGame: { file: 'draw-game.mp3', volume: 0.9, priority: 3, layer: 'moment', room: 0.35 },
+  lose: { file: 'lose.mp3', volume: 0.9, priority: 3, layer: 'moment', room: 0.35 },
 } satisfies Record<string, Voice>);
 export type PaletteName = keyof typeof PALETTE;
 
@@ -223,6 +259,8 @@ export class RecordedFx {
   private loading = false;
   private ringing: Ringing | null = null;
   private dullIn: AudioNode | null = null;
+  /** The room's input (see `ROOM`); `false` once a browser has refused to build it. */
+  private roomIn: AudioNode | null | false = null;
   /** When each voice last started (context time), for `cooldown`. */
   private readonly lastAt = new Map<string, number>();
   /** How many times each voice has played: its place in the rotation of its near-twins. */
@@ -249,6 +287,7 @@ export class RecordedFx {
     this.out = out;
     this.warmIn = null;
     this.dullIn = null;
+    this.roomIn = null;
     this.lastAt.clear();
     // Whatever is decoded already (the warmed key takes) is playable on this very tap.
     for (const file of this.files) {
@@ -358,6 +397,67 @@ export class RecordedFx {
     return this.dullIn;
   }
 
+  /**
+   * THE ROOM's bus: a few early reflections off the table and a short dark tail, in stereo (the two
+   * sides are different, so on headphones the table has width), high-passed so it never muddies and
+   * low-passed so it never hisses. One impulse response, built once from a fixed seed. A browser
+   * without a convolver simply plays everything dry.
+   */
+  private roomBus(): AudioNode | null {
+    const ctx = this.ctx, out = this.out;
+    if (!ctx || !out || this.roomIn === false) return null;
+    if (this.roomIn) return this.roomIn;
+    try {
+      const sr = ctx.sampleRate;
+      const pre = Math.floor(sr * ROOM.predelay);
+      const len = pre + Math.floor(sr * ROOM.seconds);
+      const ir = ctx.createBuffer(2, len, sr);
+      const tau = (sr * ROOM.seconds) / 6.9; // -60 dB at `seconds`
+      // early reflections (ms after the pre-delay, level): the table top, the near wall, the far one
+      const early: readonly (readonly [number, number])[] = [[0, 0.9], [4.3, 0.55], [9.1, 0.42], [14.7, 0.34], [22.3, 0.26]];
+      for (let ch = 0; ch < 2; ch++) {
+        const data = ir.getChannelData(ch);
+        let seed = ch === 0 ? 0x51a7e3 : 0x2c9b1f;
+        let energy = 0;
+        for (let i = pre; i < len; i++) {
+          seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+          const k = i - pre;
+          // the tail fades in over its first 12 ms, so the reflections read before the wash
+          const v = ((seed / 0xffffffff) * 2 - 1) * Math.exp(-k / tau) * Math.min(1, k / (sr * 0.012)) * 0.5;
+          data[i] = v;
+        }
+        for (const [ms, level] of early) {
+          const at = pre + Math.floor((sr * (ms + ch * 1.7)) / 1000);
+          if (at < len) data[at] = (data[at] ?? 0) + level * (ch === 0 || ms === 0 ? 1 : -1);
+        }
+        for (let i = 0; i < len; i++) energy += data[i]! * data[i]!;
+        const norm = 1 / Math.sqrt(energy || 1);
+        for (let i = 0; i < len; i++) data[i] = data[i]! * norm;
+      }
+      const input = ctx.createGain();
+      input.gain.value = 1;
+      const room = ctx.createConvolver();
+      room.normalize = false;
+      room.buffer = ir;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = ROOM.lowpass;
+      lp.Q.value = 0.5;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 260;
+      hp.Q.value = 0.5;
+      const wet = ctx.createGain();
+      wet.gain.value = ROOM.level;
+      input.connect(room).connect(lp).connect(hp).connect(wet).connect(out);
+      this.roomIn = input;
+    } catch {
+      this.roomIn = false;
+      return null;
+    }
+    return this.roomIn;
+  }
+
   /** Play one voice of the palette. True when the moment is handled (played, or kept by a more important one). */
   play(name: PaletteName, opts: PlayOpts = {}): boolean {
     const ctx = this.ctx, out = this.out;
@@ -406,7 +506,15 @@ export class RecordedFx {
     g.gain.setValueAtTime(peak, t0 + Math.max(FADE + 0.001, dur - FADE));
     g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
     // Theirs goes through the dull bus (and not the warm room: one filter, never two).
-    src.connect(g).connect((opts.theirs ? this.dullBus() : voice.warm ? this.warmBus() : null) ?? out);
+    src.connect(g);
+    // The room first (a send beside the dry path), so the dry path is the voice's own last connection.
+    const roomIn = voice.room ? this.roomBus() : null;
+    if (roomIn) {
+      const send = ctx.createGain();
+      send.gain.value = voice.room! * (opts.theirs ? 0.8 : 1);
+      g.connect(send).connect(roomIn);
+    }
+    g.connect((opts.theirs ? this.dullBus() : voice.warm ? this.warmBus() : null) ?? out);
     src.start(t0, begin);
     src.stop(t0 + dur + 0.01);
     this.ringing = { gain: g, source: src, start: t0, end: t0 + dur, priority: voice.priority };

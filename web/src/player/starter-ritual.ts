@@ -52,6 +52,13 @@ export const KANJI = Object.freeze({
 export const RESULT_HOLD_MS = 1000;
 
 export type StarterRitualPhase = 'idle' | 'arrive' | 'shuffle' | 'deal' | 'reveal' | 'result' | 'exit' | 'done';
+/**
+ * One PHYSICAL movement of the ceremony, announced at the instant its motion starts (owner,
+ * 2026-12-02: "every small movement of it ... should have a sound ... close alignment with movements
+ * on screen"): the deck arrives, is cut, riffled and squared; the two cards are dealt and turned
+ * over; the higher card lifts; the cards are gathered; the mark rises; the deck streams to the pile.
+ */
+export type StarterRitualBeat = 'arrive' | 'cut' | 'riffle' | 'square' | 'deal' | 'flip' | 'winner' | 'gather' | 'rise' | 'stream';
 
 export type StarterRitualTempo = 'slow' | 'normal' | 'fast' | 'skip';
 
@@ -75,6 +82,11 @@ export type StarterRitualOptions = {
    */
   readonly centerTile?: () => DOMRect | null;
   readonly onPhase?: (phase: StarterRitualPhase) => void;
+  /**
+   * A movement starts NOW and takes `ms` at this tempo (the page gives it its sound, placed inside
+   * that length on the audio clock). Never called by the reduced or the skipped ceremony.
+   */
+  readonly onBeat?: (beat: StarterRitualBeat, ms: number) => void;
   /** The deck has landed on the real draw pile (the page thuds the pile). */
   readonly onFiled?: () => void;
   /** The emblem's hex has locked onto the middle tile (the page may tick the haptics). */
@@ -425,6 +437,7 @@ class StarterRitual {
   private async arrival(): Promise<void> {
     const r = this.refs;
     const ms = this.ms(320);
+    this.beat('arrive', ms);
     const deck = this.animate(r.deck, [
       { translate: '12vw 24vh', rotate: '9deg', scale: 0.86, opacity: 0 },
       { translate: '0px 0px', rotate: '-1.1deg', scale: 1.012, opacity: 1, offset: 0.76 },
@@ -469,6 +482,7 @@ class StarterRitual {
 
     // Beat 1 — the cut: one stack becomes two fanned packets.
     const cutMs = this.ms(140);
+    this.beat('cut', cutMs);
     const cutAnimations: (Animation | null)[] = r.layers.map((layer, index) => {
       const b = base[index]!;
       const c = cutPose[index]!;
@@ -496,6 +510,7 @@ class StarterRitual {
     }
     const riffleMs = this.ms(270);
     const stagger = this.ms(13);
+    this.beat('riffle', riffleMs);
     const riffleAnimations: (Animation | null)[] = [];
     order.forEach((index, step) => {
       const layer = r.layers[index];
@@ -531,6 +546,7 @@ class StarterRitual {
 
     // Beat 3 — square up: the stack is pressed back into one neat deck.
     const squareMs = this.ms(110);
+    this.beat('square', squareMs);
     const squareAnimations: (Animation | null)[] = r.layers.map((layer, index) => {
       const b = base[index]!;
       return this.animate(layer, [
@@ -560,6 +576,7 @@ class StarterRitual {
     const deckRect = r.deck.getBoundingClientRect();
     const deckC = centerOfRect(deckRect);
     const duration = this.ms(370);
+    this.beat('deal', duration);
     const fly = (slot: HTMLElement, card: HTMLElement, side: 'you' | 'opponent', delay: number): Animation | null => {
       const rect = slot.getBoundingClientRect();
       const c = centerOfRect(rect);
@@ -607,6 +624,7 @@ class StarterRitual {
     const r = this.refs;
     const flipMs = this.ms(370);
     const half = this.ms(170);
+    this.beat('flip', flipMs);
     // Each face turns edge-on and the other continues from edge-on: no nested 3D, no culling.
     const collapse = (back: HTMLElement): Animation | null => this.animate(back, [
       { transform: 'rotateY(0deg)', opacity: 1 },
@@ -648,6 +666,7 @@ class StarterRitual {
     losingSlot.classList.add('is-losing');
     r.youCard.classList.add('is-revealed');
     r.opponentCard.classList.add('is-revealed');
+    this.beat('winner', this.ms(280));
     this.animate(winningCard, [
       { translate: '0px 0px' },
       { translate: '0px -7px' },
@@ -750,6 +769,7 @@ class StarterRitual {
     // arrive — the ritual's stack visibly re-forms before it is filed away.
     const deckC = centerOfRect(r.deck.getBoundingClientRect());
     const gatherMs = this.ms(175);
+    this.beat('gather', gatherMs);
     this.animate(r.deck, [
       { opacity: 0.1, scale: 0.972 },
       { opacity: 1, scale: 1 },
@@ -806,6 +826,7 @@ class StarterRitual {
       : 0.4;
     const streamMs = this.ms(PILE_STREAM_MS);
     const stagger = this.ms(10);
+    this.beat('stream', streamMs);
     const stream: (Animation | null)[] = [];
     /** How far into each card's own flight the group has formed up on the line into the tile. */
     const CONVERGE_AT = 0.62;
@@ -962,6 +983,7 @@ class StarterRitual {
     img.style.top = `${at.y.toFixed(2)}px`;
     document.body.append(img);
     this.kanji = img;
+    this.beat('rise', this.ms(KANJI.liftMs) + this.ms(KANJI.holdMs));
     const wide = img.getBoundingClientRect().width || Math.min(window.innerWidth * 0.92, 640);
     const emblem = this.refs.deckAnchor.getBoundingClientRect().width || this.cardSize().w;
     // The card's emblem lets go of its kanji, and its hex turns flat-top onto the tile it sits on.
@@ -1124,6 +1146,12 @@ class StarterRitual {
       layer.dataset.rank = String(card.rank);
       layer.dataset.suit = String(card.suit);
     });
+  }
+
+  /** Announce one movement as it starts. A listener can never hold or break the ceremony. */
+  private beat(beat: StarterRitualBeat, ms: number): void {
+    if (this.cancelled || this.finished || this.skipRequested) return;
+    try { this.options.onBeat?.(beat, ms); } catch { /* a flourish never holds the match */ }
   }
 
   private setPhase(phase: StarterRitualPhase): void {

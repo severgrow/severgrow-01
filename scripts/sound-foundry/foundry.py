@@ -111,22 +111,39 @@ def loud(x, target_db):
     if pk > db(-1.5): y *= db(-1.5) / pk
     return y
 
+def phone(x, corner=420.0):
+    """A SMALL PHONE SPEAKER, roughly: nothing much below ~420 Hz comes out (4th-order roll-off).
+    Phones first: every sound is measured through this, and `phone_loss_db` in the manifest says
+    how much of its loudness is lost. A sound that loses most of itself here is a scratch on a phone."""
+    X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR)
+    return np.fft.irfft(X / np.sqrt(1 + (corner / np.maximum(f, 1.0)) ** 8), len(x))
+
+def loudest(x):
+    w = int(0.06 * SR); p = np.convolve(x ** 2, np.ones(w) / w, 'same'); return 10 * np.log10(p.max() + 1e-12)
+
+def phone_loss(x): return round(float(loudest(x) - loudest(phone(x))), 1)
+
 # layer loudness (the loudest 60 ms): Touch sits about 12 dB under Moments, Growth between
 TOUCH, GROWTH, MOMENT = -27.0, -21.0, -15.0
 
 # ---- the instrument ---------------------------------------------------------------------------
 def wood(f0, dur=0.38, seed=11, hard=1.0):
     """A soft mallet on a short hardwood bar. Marimba-like tuning (the 2nd partial two octaves up),
-    short and round: dense wood does not ring."""
+    short and round: dense wood does not ring.
+    PHONES FIRST (2026-12-02): a low bar's fundamental does not come out of a phone, so the lower the
+    note, the more of its octave and twelfth it carries (a real rosewood bar over a resonator has
+    them too). The ear still hears the low note; the phone has something to play. The mallet's
+    contact is softer on low notes, so what a phone plays is the note, never a scratch."""
     tau = 0.085 + 0.06 * (220.0 / f0) ** 0.6
-    body = modal(f0, [(1, 1.0, tau), (2.0, 0.10, tau * 0.6), (3.98, 0.42, tau * 0.33), (9.3, 0.10 * hard, tau * 0.12)], dur, bend=0.006, seed=seed)
-    tok = burst(5, 500, 3600, 2.2, seed + 1) * 0.5 * hard
+    low = float(np.clip(np.log2(560.0 / f0), 0.0, 1.35))
+    body = modal(f0, [(1, 1.0, tau), (2.0, 0.10 + 0.62 * low, tau * 0.8), (3.0, 0.30 * low, tau * 0.62), (3.98, 0.42 + 0.10 * low, tau * 0.40), (9.3, 0.10 * hard, tau * 0.12)], dur, bend=0.006, seed=seed)
+    tok = burst(5, 500, 3600 - 700 * min(low, 1.0), 2.2, seed + 1) * 0.5 * hard * (1.0 - 0.3 * min(low, 1.0))
     y = mix((body, 0, 1.0), (tok, 0, 0.6))
     return fade(shape(y, 90, 6500), 1.2, 30)
 
 def knock(seed=21):
     """A dry low wood-block knock (the capture): no pitch of its own, 70 ms."""
-    y = mix((modal(196, [(1, 1.0, 0.030), (2.4, 0.5, 0.018), (4.1, 0.2, 0.010)], 0.12, bend=0.02, seed=seed), 0, 1.0),
+    y = mix((modal(196, [(1, 1.0, 0.030), (2.4, 0.95, 0.022), (4.1, 0.5, 0.013)], 0.12, bend=0.02, seed=seed), 0, 1.0),
             (burst(6, 350, 2400, 3.0, seed + 1), 0, 0.7))
     return fade(shape(y, 110, 4500), 0.8, 20)
 
@@ -193,7 +210,7 @@ def build():
     S['done'] = (loud(take('wood_click_01.mp3', 110), TOUCH + 1), 'touch')
     # the one "no": a dull, soft double knock (no buzzer, no alarm)
     no = mix((knock(61), 0, 1.0), (knock(62), 0.072, 0.7))
-    S['no'] = (loud(shape(no, 100, 1800), TOUCH + 1), 'touch')
+    S['no'] = (loud(shape(no, 100, 2200), TOUCH + 1), 'touch')
 
     # ---- GROWTH: cards ----------------------------------------------------------------------------
     flicks = [take(f'card_flick_0{n}.mp3', 28, hp=300, lp=7000, tame=-3.5) for n in (1, 2, 3, 4)]
@@ -215,10 +232,72 @@ def build():
     S['deal'] = (loud(mix(*deal_parts), GROWTH - 3), 'growth')
     # a card lands on the pile: a soft pat with the pile's weight under it
     def pat(seed, low=150.0):
-        y = mix((burst(30, 250, 2200, 9, seed), 0, 1.0), (modal(low, [(1, 1.0, 0.030), (2.0, 0.35, 0.018)], 0.10, bend=0.03, seed=seed + 1), 0, 0.9), (flicks[seed % 4], 0, 0.25))
+        y = mix((burst(30, 320, 2400, 9, seed), 0, 1.0), (modal(low, [(1, 0.8, 0.030), (2.0, 0.45, 0.020), (3.1, 0.75, 0.018), (4.3, 0.4, 0.013)], 0.10, bend=0.03, seed=seed + 1), 0, 0.9), (flicks[seed % 4], 0, 0.3))
         return fade(shape(y, 90, 3800), 0.6, 25)
     for i, tag in enumerate('abc'):
         S['throw-' + tag] = (loud(pat(91 + 5 * i, low=150.0 - 6 * i), GROWTH - 1), 'growth')
+
+
+    # ---- THE CEREMONY (owner, 2026-12-02: "the ritual still have to have sound of shuffling etc.
+    # every small movement of it ... should have a sound making it feel real"). One sound for each
+    # thing the deck visibly does, made from the owner's own card flicks (real cards), a soft table
+    # and the same glass and wood as the rest of the game. Each is started by the ceremony's own
+    # beat (player/starter-ritual.ts `onBeat`), so it lands with the motion at any Speed setting.
+    E5s, G5s = note(8), note(9)
+    def tick(i, seed, bright=1.0, ms=16):
+        """One card's edge letting go: a few ms of a real flick, with a little paper under it."""
+        f = flicks[i % 4][:int(ms * SR / 1000)]
+        return fade(mix((f, 0, 0.7), (burst(ms, 900, 4200 * bright, ms * 0.3, seed), 0.0005, 0.55)), 0.3, ms * 0.5)
+    def table(seed, low=118.0, weight=1.0):
+        """A deck set down on a felt table: the pack's soft weight, with enough above 400 Hz for a phone."""
+        return fade(shape(mix((burst(34, 320, 2300, 10, seed), 0, 1.1),
+                              (modal(low, [(1, 0.5 * weight, 0.040), (2.0, 0.5, 0.030), (3.1, 0.9, 0.024), (4.4, 0.6, 0.018), (6.2, 0.25, 0.012)], 0.14, bend=0.035, seed=seed + 1), 0.001, 1.0),
+                              (flicks[seed % 4], 0.002, 0.22)), 80, 3600), 0.6, 40)
+    # the deck arrives and is set down; the same sound, a touch heavier, when it lands on the draw pile
+    S['deck-down'] = (loud(room(table(301), 0.10), GROWTH - 1), 'growth')
+    # the cut: two packets slide apart (a short soft slide of card on card, then they stop)
+    def whisper(ms, lo, hi, seed, skew=0.6):
+        """Card sliding on card: band-limited noise under a smooth swell (no attack, no tail)."""
+        n = int(ms * SR / 1000); x = shape(pad(rng(seed).standard_normal(n), n + 512), lo, hi)[:n]
+        return x * (0.5 - 0.5 * np.cos(2 * np.pi * (np.arange(n) / n) ** skew))
+    slide = whisper(130, 700, 3800, 311)
+    S['deck-cut'] = (loud(room(fade(shape(mix((slide, 0, 0.55), (tick(1, 312, 0.9, 20), 0.0, 0.8), (tick(2, 313, 0.9, 20), 0.105, 1.0)), 250, 5200), 0.5, 22), 0.08), GROWTH - 5), 'growth')
+    # the riffle: nine cards let go one after another, alternating packets (right, left, right ...),
+    # 13 ms apart like the cards on screen, swelling a little and never quite even: a real riffle
+    parts, r3 = [], rng(321)
+    for k in range(9):
+        at = 0.002 + k * 0.013 + float(r3.uniform(-0.0018, 0.0018))
+        parts.append((tick(k, 322 + k, bright=1.0 if k % 2 == 0 else 0.86, ms=15), max(0.0, at), 0.62 + 0.38 * np.sin(np.pi * (k + 1) / 10) + float(r3.uniform(-0.05, 0.05))))
+    # each card then lands in the middle stack: softer, lower pats, 270 ms after it let go on screen, compressed
+    for k in range(9):
+        at = 0.115 + k * 0.013 * 1.6 + float(r3.uniform(-0.002, 0.002))
+        parts.append((fade(burst(18, 350, 1900, 5, 340 + k), 0.4, 8), at, 0.30 + 0.05 * (k % 2)))
+    S['riffle'] = (loud(room(shape(mix(*parts), 260, 5600), 0.09), GROWTH - 3), 'growth')
+    # the square-up: the stack pressed back into one neat deck: two quick soft taps of its edge on the table
+    S['deck-square'] = (loud(room(mix((table(351, low=150.0, weight=0.6), 0, 0.8), (table(353, low=142.0, weight=0.7), 0.062, 1.0)), 0.09), GROWTH - 3), 'growth')
+    # a card turned face up: its edge lifts (a tiny flick), it turns, and its face pats the table.
+    # Two cards turn together in the ceremony, a few ms apart, so the file is the pair.
+    def turn_over(seed, which):
+        return mix((tick(which, seed, 1.0, 22), 0, 0.7), (whisper(60, 500, 2600, seed + 1, 0.8), 0.012, 0.22), (table(seed + 2, low=170.0, weight=0.45), 0.085, 0.75))
+    S['flip'] = (loud(room(mix((turn_over(361, 0), 0, 1.0), (turn_over(365, 2), 0.021, 0.85)), 0.09), GROWTH - 2), 'growth')
+    # "you start" / "they start": the first two notes of the motif fu-ta-sa-ku, asked as a question.
+    # The win answers it with all four. Theirs is the same two notes, duller (the engine's THEIRS).
+    start = seq([(E5s, 0.85), (G5s, 1.0)], 0.135, lambda f, i, last: mix((glass(f, dur=0.75 if last else 0.4, seed=371 + i, ring=1.5 if last else 0.8), 0, 1.0), (wood(f / 2, dur=0.4, seed=375 + i), 0, 0.4)))
+    S['start'] = (loud(room(start, 0.12), MOMENT - 5), 'moment')
+    # the mark rises out of the deck: a soft glass bowl swelling on the root and fifth (no attack at
+    # all: it is light, not an object), so the lock that ends it is the first hard edge
+    t = t_axis(0.62)
+    swell = (np.sin(2 * np.pi * note(5) * t) + 0.55 * np.sin(2 * np.pi * note(8) * 1.002 * t + 0.4) + 0.22 * np.sin(2 * np.pi * note(10) * t + 1.1) + 0.10 * np.sin(2 * np.pi * note(5) * 2 * t)) * np.minimum(1.0, (t / 0.50) ** 1.6) * np.minimum(1.0, (0.62 - t) / 0.09)
+    S['rise'] = (loud(room(fade(shape(swell, 250, 4200), 20, 60), 0.12), GROWTH - 4), 'growth')
+    # the lock: the hex turns flat onto its tile and seats: a precise small wood click with one glass note
+    lock = mix((knock(381), 0, 0.8), (wood(note(5), dur=0.22, seed=382, hard=1.2), 0.004, 0.9), (glass(note(10, 1), dur=0.42, seed=383, ring=0.8), 0.010, 0.5))
+    S['lock'] = (loud(room(lock, 0.10), GROWTH + 1), 'growth')
+    # the deck files into the draw pile: nine cards in one stream, each a soft edge, closing up as they converge
+    parts, r4 = [], rng(391)
+    for k in range(9):
+        at = 0.02 + 0.30 * (k / 8) ** 0.8 + float(r4.uniform(-0.004, 0.004))
+        parts.append((tick(k + 1, 392 + k, bright=0.8, ms=18), at, 0.5 + 0.5 * (k / 8)))
+    S['stream'] = (loud(room(shape(mix(*parts), 300, 4600), 0.09), GROWTH - 5), 'growth')
 
     # ---- GROWTH: the board --------------------------------------------------------------------------
     # three mallets on the same bar: the same nine notes, a slightly softer or harder contact each
@@ -259,21 +338,21 @@ def build():
     snap = mix((burst(3, 1400, 7000, 1.1, 181), 0, 0.8), (modal(640, [(1, 1.0, 0.022), (2.1, 0.5, 0.012), (3.3, 0.25, 0.007)], 0.09, bend=0.03, seed=182), 0, 1.0))
     S['cut'] = (loud(room(fade(shape(snap, 200, 7500), 0.5, 18), 0.08), MOMENT - 3), 'moment')
     # a Big or Huge cut: the snap on a low wooden body tuned to the root
-    big = mix((snap, 0, 0.8), (thump(190, note(0) / 2, 0.11, 0.42, seed=183), 0.002, 1.0), (modal(note(0), [(1, 0.5, 0.10), (3.98, 0.2, 0.04)], 0.4, seed=184), 0.002, 0.6))
+    big = mix((snap, 0, 0.8), (thump(190, note(0) / 2, 0.11, 0.42, seed=183), 0.002, 1.0), (modal(note(0), [(1, 0.5, 0.10), (2.0, 0.5, 0.08), (3.0, 0.3, 0.06), (3.98, 0.35, 0.05)], 0.4, seed=184), 0.002, 1.0))
     S['cut-big'] = (loud(room(shape(big, 60, 7000), 0.09), MOMENT - 1), 'moment')
     # SPECIAL: a Huge cut (eight tiles or half their network): the big cut with a darker plate ringing under it
-    huge = mix((big, 0, 1.0), (thump(150, note(0) / 4 * 1.5, 0.2, 0.7, seed=185), 0.004, 0.55), (plate(note(0), 0.9, 0.30, seed=186), 0.01, 0.2))
+    huge = mix((big, 0, 1.0), (thump(150, note(0) / 4 * 1.5, 0.2, 0.7, seed=185), 0.004, 0.4), (plate(note(0) * 2, 0.9, 0.30, seed=186), 0.01, 0.3))
     S['cut-huge'] = (loud(room(soft(shape(huge, 45, 7000), 1.2), 0.11), MOMENT), 'moment')
     # they cut me: one low, dull knock; no drama
-    S['cut-me'] = (loud(room(shape(mix((thump(140, note(0) / 2, 0.07, 0.3, seed=191), 0, 1.0), (burst(8, 200, 900, 5, 192), 0, 0.35)), 60, 1400), 0.06), MOMENT - 5), 'moment')
+    S['cut-me'] = (loud(room(shape(mix((thump(140, note(0) / 2, 0.07, 0.3, seed=191), 0, 0.55), (knock(193), 0.002, 1.1), (modal(note(0) * 2, [(1, 0.6, 0.05), (1.5, 0.3, 0.035)], 0.3, bend=0.01, seed=194), 0.002, 0.5), (burst(8, 250, 1100, 5, 192), 0, 0.35)), 60, 1800), 0.06), MOMENT - 5), 'moment')
     # the Bomb: a dense low thump, a mid body a phone can play, a short metal ring
-    bomb = mix((thump(210, 62, 0.15, 0.6, seed=201), 0, 1.0), (burst(40, 180, 3200, 16, 202), 0, 0.6),
-               (modal(note(0), [(1, 0.6, 0.12), (1.5, 0.35, 0.10), (2.0, 0.3, 0.08)], 0.5, bend=0.02, seed=203), 0, 0.55), (plate(note(5), 0.6, 0.20, seed=204), 0.008, 0.16))
+    bomb = mix((thump(210, 62, 0.15, 0.6, seed=201), 0, 0.8), (burst(40, 300, 3200, 16, 202), 0, 0.8),
+               (modal(note(0), [(1, 0.6, 0.12), (1.5, 0.35, 0.10), (2.0, 0.55, 0.10), (3.0, 0.45, 0.08), (4.0, 0.25, 0.06)], 0.5, bend=0.02, seed=203), 0, 1.0), (plate(note(5), 0.6, 0.20, seed=204), 0.008, 0.26))
     S['bomb'] = (loud(room(soft(shape(bomb, 45, 6500), 1.2), 0.10), MOMENT), 'moment')
     # the Blast: two Bombs' worth. Lower, longer, a wider burst, a darker plate that rings a second.
-    blast = mix((thump(170, 46, 0.30, 1.1, seed=211), 0, 1.0), (thump(260, 92, 0.16, 0.7, seed=212), 0.012, 0.6),
-                (burst(120, 120, 2600, 45, 213), 0, 0.7), (burst(260, 1500, 6000, 110, 214), 0.02, 0.10),
-                (modal(note(0) / 2 * 2, [(1, 0.5, 0.2), (1.5, 0.4, 0.16), (2.0, 0.35, 0.12)], 0.8, bend=0.03, seed=215), 0, 0.6), (plate(note(0), 1.2, 0.42, seed=216), 0.01, 0.20))
+    blast = mix((thump(170, 46, 0.30, 1.1, seed=211), 0, 0.8), (thump(260, 92, 0.16, 0.7, seed=212), 0.012, 0.6),
+                (burst(120, 260, 2800, 45, 213), 0, 0.95), (burst(260, 1500, 6000, 110, 214), 0.02, 0.10),
+                (modal(note(0), [(1, 0.5, 0.2), (1.5, 0.4, 0.16), (2.0, 0.6, 0.16), (3.0, 0.5, 0.12), (4.0, 0.3, 0.09)], 0.8, bend=0.03, seed=215), 0, 1.0), (plate(note(0) * 2, 1.2, 0.42, seed=216), 0.01, 0.30))
     S['blast'] = (loud(room(soft(shape(blast, 38, 6000), 1.5), 0.12), MOMENT + 1), 'moment')
 
     # THE MOTIF "fu-ta-sa-ku": four glass notes over wood. A minor pentatonic is also C major
@@ -335,11 +414,12 @@ def main():
         mp3 = os.path.join(OUT, name + '.mp3')
         rate = '64k' if name.split('-')[0] in ('wood', 'take', 'glass') else '80k'  # note sets are dark and long: 64k is clean and a fifth smaller
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', rate, '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-write_xing', '0', mp3], check=True)
-        m = measure(x); m['layer'] = layer; m['kb'] = round(os.path.getsize(mp3) / 1024, 1)
+        m = measure(x); m['layer'] = layer; m['kb'] = round(os.path.getsize(mp3) / 1024, 1); m['phone_loss_db'] = phone_loss(x)
         if name.split('-')[0] in ('wood', 'take', 'glass') and name != 'take':
             slot = int(SLOT * SR); want = WOOD_NOTES if name != 'glass' else GLASS_NOTES
             m['notes_hz'] = [round(f, 2) for f in want]
             m['measured_hz'] = [round(pitch_of(x[i * slot:(i + 1) * slot]), 2) for i in range(9)]
+            m['phone_loss_notes'] = [phone_loss(x[i * slot:(i + 1) * slot]) for i in range(9)]; m['phone_loss_db'] = max(m['phone_loss_notes'])
         manifest['sounds'][name] = m
     with open(MANIFEST, 'w') as fh: json.dump(manifest, fh, indent=1, sort_keys=True); fh.write('\n')
     print(f"{'sound':13} layer   seconds audible  loud  peak  centroid  kB")
