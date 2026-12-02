@@ -75,7 +75,6 @@ describe('the answer clip', () => {
     expect(s.id).toBe('p014');
     expect(s.answerClip).toBe(true);
     expect(s.hookText).toBe('THE ANSWER.');
-    expect(s.texts.some((c) => c.slot === 'tag' && c.lines[0] === 'NO.014')).toBe(true);
     expect(s.countdown.length).toBe(0);
     expect(s.durationMs).toBeGreaterThanOrEqual(8_000);
     expect(s.durationMs).toBeLessThanOrEqual(12_000);

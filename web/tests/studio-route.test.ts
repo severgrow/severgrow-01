@@ -73,6 +73,19 @@ describe('the Content Studio shows only the released game', () => {
   });
 });
 
+describe('the site name on a clip', () => {
+  it('is set in the game menu’s own title face, on its own row', () => {
+    const painter = read('../src/studio/render.ts');
+    const fonts = read('../src/fonts-futa04.css');
+    // the menu: Besley 800, upper case, tight
+    expect(fonts).toMatch(/#menu \.title \{[^}]*font-weight: 800;[^}]*text-transform: uppercase;[^}]*letter-spacing: -\.03em;/);
+    expect(painter).toContain("const NAME_FACE = \"'Besley', Georgia, serif\";");
+    expect(painter).toMatch(/g\.font = `800 \$\{[^`]+\}px \$\{NAME_FACE\}`/);
+    expect(painter).toContain("letterSpacing = '-0.03em'");
+    expect(painter).toContain("const text = 'FUTASAKU.COM';");
+  });
+});
+
 describe('the Content Studio speaks only the game’s own language', () => {
   const scripts = FORMATS.flatMap((format) => {
     const moments = momentsFor(format, library.moments, new Set())!;
@@ -86,7 +99,7 @@ describe('the Content Studio speaks only the game’s own language', () => {
   it('every word can be drawn by the game’s LED alphabet', () => {
     const drawable = (text: string): boolean => [...text].every((ch) => ch === ' ' || GLYPH_CHARS.has(ch));
     for (const s of scripts) for (const cue of s.texts) for (const line of cue.lines) expect(drawable(line), `${s.id}: "${line}"`).toBe(true);
-    for (const line of ['SMALL BOARD.', 'BIG DECISIONS.', 'SMALL BOARD. BIG DECISIONS.', 'FUTASAKU.COM', 'FREE • NO DOWNLOAD', '0:30', 'NO.014', '3', '2', '1']) expect(drawable(line), line).toBe(true);
+    for (const line of ['SMALL BOARD.', 'BIG DECISIONS.', 'SMALL BOARD. BIG DECISIONS.', 'FUTASAKU.COM', 'FREE • NO DOWNLOAD', '0:30', '0:04', '3', '2', '1']) expect(drawable(line), line).toBe(true);
   });
 
   it('layers the drama from the game’s takes: a riser, rising notes, a heavier Blast, a soft tick', () => {

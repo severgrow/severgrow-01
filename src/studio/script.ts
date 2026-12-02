@@ -18,36 +18,67 @@ import { isBlitzBoard } from './finder.js';
 // ---- the frame ------------------------------------------------------------------------------
 
 export const FRAME = Object.freeze({ w: 1080, h: 1920 });
-/** TikTok and Shorts cover the top ~12%, the bottom ~20% and the right ~15%. */
-export const SAFE = Object.freeze({ left: 54, right: 918, top: 232, bottom: 1536 });
+/**
+ * WHAT THE PLATFORMS DRAW OVER A CLIP (TikTok, Shorts and Reels agree closely enough to share one
+ * map): a bar across the top ~12%; the username and caption across the bottom ~20%; and a rail of
+ * buttons down the right ~15%, which only starts below the middle of the screen (`railTop`).
+ */
+export const SAFE = Object.freeze({ left: 54, right: 918, top: 232, bottom: 1536, railTop: 820, floor: 1800 });
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
 /**
- * THE CONTENT COLUMN: everything a viewer must read sits between these two lines, and the column is
- * centred on the frame. The right edge is the platform's limit (the button rail); the left edge
- * mirrors it, so the composition is symmetric on a phone with or without the platform's interface.
+ * THE COLUMN: the display, the board and the hand share these two edges, centred on the frame.
+ *
+ * Owner, 2026-12-02: "should the clips be using more vertical space, with cards a bit lower down
+ * and bigger, wider too?" Yes. The platforms draw their buttons OVER the picture, so the picture
+ * may run under them; only what must be READ has to stay clear. So:
+ *   - words (the display, the score, the series number, the site's name) stay clear of all three
+ *     zones: they sit above the caption line, and above where the rail begins;
+ *   - the board runs a little under the rail (the outer tips of its side hexes) and stops above
+ *     the caption line;
+ *   - the hand starts above the caption line, so every card's number is in the clear, and the rest
+ *     of the cards runs underneath it, the way the hand sits at the bottom of the game.
  */
-export const COLUMN = Object.freeze({ left: 162, right: 918, centre: 540, width: 756 });
+export const COLUMN = Object.freeze({ left: 122, right: 958, centre: 540, width: 836 });
+
+/** Words that sit beside the button rail (the end card's lines) keep to this narrower column. */
+export const TEXT_COLUMN = Object.freeze({ left: 162, right: 918, width: 756 });
 
 /**
- * Where things sit, in frame pixels. One centre line (x = 540); every slot is either centred on it
- * or one of a mirrored pair. From the top: the display with the words; the score and the series
- * number as twin displays in the board's two empty top corners; the board; the site's name on a row
- * of its own (nothing is ever under it); the hand. A test holds all of this.
+ * Where things sit, in frame pixels. One centre line (x = 540) and four things on it, top to
+ * bottom: the display with the words; the board; the site's name on a row of its own (nothing is
+ * ever under it); the hand. Nothing else: owner, 2026-12-02, "remove the score display and the
+ * number display, to keep it cleaner". The score is told by the points that rise from the tiles
+ * and by the result line on the display. A test holds all of this.
  */
+/** The board's own drawing is this many of its units wide and tall (the game's radius-3 board). */
+export const BOARD_UNITS = Object.freeze({ w: 334, h: 367.7, pad: 1.985 });
+
+/**
+ * THE SAME AIR above and below the site's name: from the board's lowest edge to the top of the
+ * capitals, and from the foot of the capitals to the top of the cards.
+ */
+export const NAME_GAP = 30;
+
+const BOARD = { cx: 540, cy: 906, w: 836 };
+const BOARD_SCALE = BOARD.w / BOARD_UNITS.w;
+/** The lowest pixel of the board's own edge (its drawing has a hair of empty margin below it). */
+export const BOARD_FOOT = Math.round(BOARD.cy + (BOARD_UNITS.h / 2 - BOARD_UNITS.pad) * BOARD_SCALE);
+const NAME = { y: BOARD_FOOT + NAME_GAP, h: 30 };
+
 export const LAYOUT = Object.freeze({
-  board: { cx: 540, cy: 898, w: 756 },
+  board: BOARD,
   /** The board is only ever drawn inside this band, so a punch-in never slides under the words above or the name below. */
-  boardBand: { top: 474, bottom: 1322 },
+  boardBand: { top: 440, bottom: BOARD_FOOT + 10 },
   slots: {
-    hook: { x: 162, y: 240, w: 756, h: 226 },
-    bar: { x: 162, y: 468, w: 756, h: 4 },
-    score: { x: 162, y: 482, w: 166, h: 72 },
-    tag: { x: 752, y: 482, w: 166, h: 72 },
-    watermark: { x: 390, y: 1340, w: 300, h: 30 },
-    hand: { x: 162, y: 1388, w: 756, h: 144 },
-  } as Record<'hook' | 'bar' | 'score' | 'tag' | 'watermark' | 'hand', Rect>,
+    hook: { x: 122, y: 236, w: 836, h: 200 },
+    bar: { x: 122, y: 436, w: 836, h: 4 },
+    /** Exactly the capitals of the name: the letters fill this box top to bottom. */
+    watermark: { x: 340, y: NAME.y, w: 400, h: NAME.h },
+    /** The top of this box is the top of the cards. */
+    hand: { x: 122, y: NAME.y + NAME.h + NAME_GAP, w: 836, h: 240 },
+  } as Record<'hook' | 'bar' | 'watermark' | 'hand', Rect>,
 });
 export type SlotName = keyof typeof LAYOUT.slots;
 
@@ -73,9 +104,11 @@ export type TextCue = {
   from: number;
   to: number;
   lines: string[];
-  /** The big display, or the small display on the right (ten characters at most). */
-  slot: 'hook' | 'tag';
+  /** The one display. */
+  slot: 'hook';
   tone: Tone;
+  /** A tone per line, where the lines differ ("YOU 9." green over "THEM 6." red). */
+  tones?: Tone[];
   /** Arrives with a short scale pop (move labels, the score slam). */
   pop?: boolean;
   /** Already fully lit at `from` (the first frame is the thumbnail). */
@@ -147,9 +180,19 @@ export type ClipScript = {
   score: { at: number; pair: [number, number]; roll: number; slam?: boolean }[];
   /** The Blitz clock: seconds shown between two times (it holds its last value afterwards). */
   clock: { from: number; to: number; secFrom: number; secTo: number } | null;
+  /**
+   * WHO IS WHO, without a word: in the first second a green ring pulses on the player's home while
+   * the player's score lights green, and a red ring on the opponent's home with theirs.
+   */
+  intro: { from: number; to: number; mine: string; theirs: string } | null;
+  /** The points each tile is worth, rising from it as it changes: +1, +2 on gold, -1 for one of theirs. */
+  points: { at: number; key: string; text: string; tone: Tone; side: 0 | 1; value: number }[];
+  /** While a move plays, the rest of the board steps back and these hexes keep the light. */
+  spots: { from: number; to: number; keys: string[] }[];
   /** A thin progress bar under the hook plate (the three quick puzzles). */
   bars: { from: number; to: number }[];
-  endCard: { from: number; to: number; mode: 'full' | 'lower' };
+  /** `out`: how long the card takes to lift at its end (it lifts onto the clip's own first frame). */
+  endCard: { from: number; to: number; mode: 'full' | 'lower'; out: number };
   /** Set on the short follow-up that shows a puzzle's answer (for replying to comments). */
   answerClip?: boolean;
   /** What the clip really shows, for the post kit and the report. */
@@ -253,13 +296,25 @@ export type Look = { loudness: number };
 export const DEFAULT_LOOK: Look = Object.freeze({ loudness: 7 });
 const amount = (look: Look): number => Math.max(0.2, Math.min(1.5, look.loudness / 7));
 
+/**
+ * THE PACE of everything that moves. Owner, 2026-12-02: "make all the movement in clips a bit
+ * slower, so it's easier to follow what's happening." Every move in every format is stretched by
+ * this (0.8 = a quarter longer), on top of the format's own slow motion.
+ */
+export const PACE = 0.8;
+
+/** How long the end card takes to lift back onto the first frame. */
+export const LOOP_LIFT = 420;
+
 class Builder {
+  /** The label the last move earned, so a format can end it when the next line begins. */
+  label: TextCue | null = null;
   readonly script: ClipScript;
   constructor(id: string, format: FormatId, number: number, hookVariant: number, readonly look: Look) {
     this.script = {
       id, format, hookVariant, hookText: '', number, durationMs: 0, loop: false, difficulty: null,
       scenes: [], shots: [], texts: [], sounds: [], strikes: [], outlines: [], bursts: [], rings: [], shakes: [], flashes: [],
-      countdown: [], score: [], clock: null, bars: [], endCard: { from: 0, to: 0, mode: 'full' },
+      countdown: [], score: [], clock: null, bars: [], intro: null, points: [], spots: [], endCard: { from: 0, to: 0, mode: 'full', out: 0 },
       facts: { answer: '', answerMove: 'EndAct', swing: 0, scoreBefore: [0, 0], scoreAfter: [0, 0], wins: false, board: '' },
     };
   }
@@ -312,19 +367,22 @@ class Builder {
    * punches in, the score rolls. `slow` stretches time (0.45 = slow motion). Returns when the
    * board has settled.
    */
-  play(shot: Shot, from: number, to: number, action: Action, at: number, slow = 1, opts: { label?: boolean; quiet?: boolean; labelUntil?: number } = {}): number {
+  play(shot: Shot, from: number, to: number, action: Action, at: number, slow = 1, opts: { label?: boolean; prefix?: string; quiet?: boolean; labelUntil?: number; window?: number } = {}): number {
     const s = this.script;
     const scene = s.scenes[shot.scene]!;
     const before = scene.states[from]!;
     const after = scene.states[to]!;
     const k = amount(this.look);
-    const stretch = 1 / slow;
+    const stretch = 1 / (slow * PACE);
     const change = boardChange(before, after);
     const target = targetOf(action) ?? change.added[0] ?? change.removed[0] ?? '0,0';
     const isStrike = action.t === 'MegaBomb' || action.t === 'PlayFruit';
-    const flightMs = Math.round(420 * stretch);
-    const stagger = Math.round(95 * stretch);
-    const landMs = Math.round(250 * stretch);
+    // a card's flight is never so slow that it hangs in the air; the tiles take the slow motion
+    const flightMs = Math.min(1100, Math.round(420 * stretch));
+    const count = change.added.length + change.changed.length + change.removed.length;
+    // tiles turn one after another; a long run is fitted into its window so no clip drags
+    const stagger = Math.max(60, Math.min(Math.round(95 * stretch), Math.round((opts.window ?? 3600) / Math.max(1, count))));
+    const landMs = Math.min(Math.round(250 * stretch), Math.max(260, stagger * 3));
     let boardAt: number;
 
     if (isStrike) {
@@ -385,7 +443,7 @@ class Builder {
       s.shakes.push({ at: boardAt + landMs * 0.6, ms: 220, amp: 4 * k });
       s.flashes.push({ at: boardAt + landMs * 0.6, ms: 110, alpha: 0.14 * k });
     }
-    const goneStagger = isStrike ? Math.round(60 * stretch) : stagger;
+    const goneStagger = isStrike ? Math.min(stagger, Math.round(60 * stretch)) : stagger;
     if (!isStrike && gone.length) t += Math.round(120 * stretch);
     const cutFrom = t;
     gone.forEach((key, i) => {
@@ -399,6 +457,20 @@ class Builder {
       s.shakes.push({ at: cutFrom, ms: 300, amp: 7 * k });
     }
     const lastTile = tiles.reduce((n, a) => Math.max(n, a.at + a.ms), boardAt);
+    // THE POINTS, tile by tile: what each hex is worth to each side, straight from the scoring rule
+    // (a tile is 1, a gold tile 2, a home 0). The viewer sees the score being made.
+    const worth = (state: State, key: string, who: 0 | 1): number => {
+      const tile = state.board[key];
+      return !tile || tile.owner !== who || tile.root ? 0 : state.terrain[key] === 'rich' ? 2 : 1;
+    };
+    for (const anim of tiles) {
+      const mine = worth(after, anim.key, 0) - worth(before, anim.key, 0);
+      const theirs = worth(after, anim.key, 1) - worth(before, anim.key, 1);
+      const at = anim.at + Math.round(anim.ms * 0.55);
+      if (mine !== 0) s.points.push({ at, key: anim.key, text: signed(mine), tone: mine > 0 ? 'green' : 'red', side: 0, value: mine });
+      else if (theirs !== 0) s.points.push({ at, key: anim.key, text: signed(theirs), tone: 'red', side: 1, value: theirs });
+    }
+    s.spots.push({ from: boardAt - 160, to: lastTile + 200, keys: [...new Set(tiles.map((a) => a.key))] });
     const settle = lastTile + 260;
     shot.steps.push({ at: boardAt, from, to, tiles, settle });
 
@@ -418,38 +490,53 @@ class Builder {
 
     if (opts.label !== false) {
       const words = labelLines(moveLabel(action, before, after));
+      if (opts.prefix) words[0] = `${opts.prefix} ${words[0]}`;
       const tone: Tone = after.result?.winner === 0 ? 'green' : isStrike ? 'red' : 'amber';
       this.text(boardAt + 120, opts.labelUntil ?? settle + 1400, words, 'hook', tone, { pop: true });
+      this.label = s.texts.at(-1) ?? null;
     }
     return settle;
   }
 
-  /**
-   * The small display on the right always has something to say: the clip's own tag where a format
-   * sets one (EASY, A, the Blitz clock), and the series number everywhere else.
-   */
-  seriesTags(until: number): void {
-    const s = this.script;
-    if (s.clock) return;
-    const taken = s.texts.filter((c) => c.slot === 'tag').sort((a, b) => a.from - b.from);
-    let at = 0;
-    const gaps: [number, number][] = [];
-    for (const cue of taken) {
-      if (cue.from > at) gaps.push([at, cue.from]);
-      at = Math.max(at, cue.to);
-    }
-    if (at < until) gaps.push([at, until]);
-    for (const [from, to] of gaps) if (to - from >= 200) s.texts.push({ from, to, lines: [seriesTag(s.number)], slot: 'tag', tone: 'amber', instant: true, stay: true });
-  }
-
   /** The end card, and the clip's length. */
-  finish(endFrom: number, mode: 'full' | 'lower' = 'full', tail = 0): ClipScript {
+  finish(endFrom: number, mode: 'full' | 'lower' = 'full'): ClipScript {
     const s = this.script;
-    s.endCard = { from: endFrom, to: endFrom + 1500, mode };
-    s.durationMs = endFrom + 1500 + tail;
     // the loop's end card is written on the big display: whatever was on it has left by then
-    if (mode === 'lower') for (const cue of s.texts) if (cue.slot === 'hook' && cue.from < endFrom && cue.to > endFrom - 120) cue.to = endFrom - 120;
-    this.seriesTags(s.durationMs);
+    if (mode === 'lower') {
+      s.endCard = { from: endFrom, to: endFrom + 1500, mode, out: 220 };
+      s.durationMs = endFrom + 1500;
+      for (const cue of s.texts) if (cue.from < endFrom && cue.to > endFrom - 120) cue.to = endFrom - 120;
+    } else {
+      // EVERY CLIP LOOPS (owner, 2026-12-02: "I like how most of them loop, embrace that"). The end
+      // card covers the frame; behind it the first position is put back exactly as the clip began;
+      // then the card lifts, and the last frame is the first frame.
+      const hold = 1500;
+      const lift = LOOP_LIFT;
+      const backAt = endFrom + 420;
+      const end = endFrom + hold + lift;
+      s.endCard = { from: endFrom, to: end, mode, out: lift };
+      s.durationMs = end;
+      s.loop = true;
+      const last = s.shots.at(-1)!;
+      const first = s.shots[0]!;
+      for (const cue of s.texts) if (cue.to > backAt) cue.to = Math.max(cue.from + 1, backAt);
+      last.to = backAt;
+      const back = this.shot(first.scene, backAt, end, first.start);
+      back.camera = [{ at: backAt, zoom: 1, focus: [] }];
+      // the same fan as the opening, to the pixel (a near miss keeps a place for its missing card)
+      if (first.hand.ghost) back.hand.ghost = first.hand.ghost;
+      const opening = s.texts.filter((c) => c.from === 0 && c.instant);
+      for (const cue of opening) s.texts.push({ ...cue, from: end - lift, to: end, instant: false, stay: true, pop: false });
+      const openingScore = s.score[0];
+      if (openingScore) s.score.push({ at: backAt, pair: openingScore.pair, roll: 0 });
+    }
+    const opens = s.scenes[s.shots[0]?.scene ?? 0]?.states[s.shots[0]?.start ?? 0];
+    if (opens) {
+      const home = (who: 0 | 1): string | undefined => Object.keys(opens.board).find((k) => opens.board[k]?.root && opens.board[k]?.owner === who);
+      const mine = home(0);
+      const theirs = home(1);
+      if (mine && theirs) s.intro = { from: 250, to: 1650, mine, theirs };
+    }
     this.sound(endFrom + 60, 'finalTurns', { gain: 0.6 });
     for (const shot of s.shots) shot.camera.sort((a, b) => a.at - b.at);
     s.texts.sort((a, b) => a.from - b.from);
@@ -473,9 +560,10 @@ const setFacts = (b: Builder, m: Moment, before: State, after: State): void => {
   };
 };
 
+/** The result, in two words a line: the player's score in green over the opponent's in red. */
+const resultLines = (pair: readonly [number, number]): { lines: string[]; tones: Tone[] } => ({ lines: [`YOU ${pair[0]}.`, `THEM ${pair[1]}.`], tones: ['green', 'red'] });
+
 const pad3 = (n: number): string => String(n).padStart(3, '0');
-/** The series number as the small display shows it: "NO.014" (six characters, the size of the score). */
-export const seriesTag = (n: number): string => `NO.${pad3(n)}`;
 export const clipId = (format: FormatId, number: number): string => `${FORMAT_INFO[format].code}${pad3(number)}`;
 
 // ---- hooks ----------------------------------------------------------------------------------
@@ -562,8 +650,15 @@ const spot = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   b.riser(7900);
   const revealAt = b.count(countAt, 800) + 100;
   shot.camera.push({ at: revealAt - 200, zoom: 1.1, focus: [] });
-  const settled = b.play(shot, 0, 1, m.key, revealAt, 0.45, { labelUntil: 13200 });
-  return b.finish(Math.max(13500, settled + 900));
+  const settled = b.play(shot, 0, 1, m.key, revealAt, 0.45, {});
+  // what the move did, then where it leaves the game
+  const result = resultLines(b.script.facts.scoreAfter);
+  const resultAt = Math.max(11900, settled + 900);
+  if (!b.script.facts.wins) {
+    if (b.label) b.label.to = resultAt - 100;
+    b.text(resultAt, resultAt + 1800, result.lines, 'hook', 'ivory', { pop: true, tones: result.tones });
+  } else if (b.label) b.label.to = resultAt + 1800;
+  return b.finish(resultAt + 1900);
 };
 
 const flip = (b: Builder, m: Moment, hook: string[]): ClipScript => {
@@ -586,9 +681,9 @@ const flip = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   // the rewind: every tile goes back, fast, in reverse order
   const forward = shot.steps[0]!;
   const back = [...forward.tiles].reverse();
-  const each = Math.min(70, Math.round(520 / Math.max(1, back.length)));
-  const tiles: TileAnim[] = back.map((tile, i) => ({ key: tile.key, at: rewindAt + i * each, ms: 150, kind: tile.kind === 'land' ? 'leave' : tile.kind === 'leave' ? 'land' : 'turn' }));
-  const rewound = rewindAt + back.length * each + 150;
+  const each = Math.min(90, Math.round(700 / Math.max(1, back.length)));
+  const tiles: TileAnim[] = back.map((tile, i) => ({ key: tile.key, at: rewindAt + i * each, ms: 190, kind: tile.kind === 'land' ? 'leave' : tile.kind === 'leave' ? 'land' : 'turn' }));
+  const rewound = rewindAt + back.length * each + 190;
   shot.steps.push({ at: rewindAt, from: 1, to: 0, tiles, settle: rewound + 120 });
   back.forEach((_, i) => b.sound(rewindAt + i * each, 'cutTick', { step: Math.min(8, i), gain: 0.6 }));
   b.sound(rewindAt - 40, 'shuffle', { gain: 0.7, semis: 4, bus: 'b' });
@@ -602,10 +697,6 @@ const flip = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   shot.to = end;
   const s = b.finish(endFrom, 'lower');
   s.durationMs = end;
-  // the series number stays lit to the loop's last frame
-  s.texts = s.texts.filter((c) => c.slot !== 'tag');
-  b.seriesTags(end);
-  s.texts.sort((a, c) => a.from - c.from);
   return s;
 };
 
@@ -621,13 +712,17 @@ const comeback = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   shot.camera.push({ at: 2600, zoom: 1.07, focus: [] });
   shot.hand.lit.push({ cards: moveCards(m.key), from: 2300, to: 3500, tone: 'amber' });
   b.riser(3500);
-  const settled = b.play(shot, 0, 1, m.key, 3500, 0.42, { labelUntil: 8600 });
+  const settled = b.play(shot, 0, 1, m.key, 3500, 0.42, {});
   const [mine, theirs] = b.script.facts.scoreAfter;
   const verdict = after.result?.winner === 0 ? ['YOU WIN.'] : mine > theirs ? [`WON BY ${mine - theirs}.`] : ['WON ON STRENGTH.'];
-  const verdictAt = Math.max(8700, settled + 600);
-  b.text(verdictAt, verdictAt + 2300, verdict, 'hook', 'green', { pop: true });
+  const resultAt = Math.max(8700, settled + 900);
+  if (b.label) b.label.to = resultAt - 100;
+  const result = resultLines(b.script.facts.scoreAfter);
+  const verdictAt = after.result?.winner === 0 ? resultAt : resultAt + 1700;
+  if (after.result?.winner !== 0) b.text(resultAt, verdictAt - 100, result.lines, 'hook', 'ivory', { pop: true, tones: result.tones });
+  b.text(verdictAt, verdictAt + 2000, verdict, 'hook', 'green', { pop: true });
   if (after.result?.winner !== 0) b.sound(verdictAt, 'win', { gain: 1 });
-  return b.finish(verdictAt + 2400);
+  return b.finish(verdictAt + 2100);
 };
 
 const emh = (b: Builder, ms: readonly Moment[], hook: string[]): ClipScript => {
@@ -639,7 +734,7 @@ const emh = (b: Builder, ms: readonly Moment[], hook: string[]): ClipScript => {
   });
   setFacts(b, scenes[2]!.m, scenes[2]!.before, scenes[2]!.after);
   b.script.facts.answer = scenes.map((s, i) => `${labels[i]}: ${describeAnswer(s.m.key, s.before)}`).join(' · ');
-  const show = 3900;
+  const show = 3200;
   const intro = 1700;
   b.text(0, intro, hook, 'hook', 'ivory', { instant: true });
   b.sound(0, 'deckDown', { gain: 1 });
@@ -648,25 +743,23 @@ const emh = (b: Builder, ms: readonly Moment[], hook: string[]): ClipScript => {
     const shot = b.shot(s.index, from, from + show);
     shot.camera.push({ at: from + show, zoom: 1.08, focus: [] });
     b.script.score.push({ at: from, pair: [score(s.before, 0), score(s.before, 1)], roll: 0 });
-    // the big display names the level; the small one counts 1, 2, 3 of 3
+    // the display names the level
     const named = i === 0 ? intro : from;
     b.text(named, from + show, [`${labels[i]}.`], 'hook', tones[i]!, { pop: true, stay: i < 2 });
-    b.text(named, from + show, [`${i + 1} OF 3`], 'tag', 'amber', { instant: true, stay: true });
     b.script.bars.push({ from: named + 200, to: from + show });
     if (i > 0) b.cut(from);
-    for (let tick = 1; tick <= 3; tick++) b.sound(from + show - tick * 800, 'timer', { gain: 0.6 });
+    for (let tick = 1; tick <= 3; tick++) b.sound(from + show - tick * 750, 'timer', { gain: 0.6 });
   });
   const answersAt = 3 * show;
   let t = answersAt;
   scenes.forEach((s, i) => {
-    const each = 2100;
+    const each = 2700;
     const shot = b.shot(s.index, t, t + each);
     b.cut(t);
     b.script.score.push({ at: t, pair: [score(s.before, 0), score(s.before, 1)], roll: 0 });
-    b.text(t, t + each, [labels[i]!], 'tag', tones[i]!, { instant: true, stay: true });
-    const moveAt = t + (i === 0 ? 750 : 250);
+    const moveAt = t + (i === 0 ? 650 : 200);
     if (i === 0) b.text(t, moveAt + 300, ['THE ANSWERS.'], 'hook', 'ivory', { pop: true });
-    b.play(shot, 0, 1, s.m.key, moveAt, 1.25, { labelUntil: t + each });
+    b.play(shot, 0, 1, s.m.key, moveAt, 0.85, { prefix: `${labels[i]}:`, labelUntil: t + each, window: 1000 });
     t += each;
   });
   return b.finish(t);
@@ -696,7 +789,6 @@ const ab = (b: Builder, m: Moment, hook: string[]): ClipScript => {
     const to = from + 2100;
     ask.hand.lit.push({ cards: moveCards(moves[i]!), from, to: to - 150, tone: tones[i]! });
     b.script.outlines.push({ from, to: to - 150, keys: hexesOf(moves[i]!), tone: tones[i]! });
-    b.text(from, to, [i === 0 ? 'A' : 'B'], 'tag', tones[i]!, { instant: true, stay: true });
     b.text(from, to - 150, [`MOVE ${i === 0 ? 'A' : 'B'}.`], 'hook', tones[i]!, { pop: true });
     ask.camera.push({ at: from + 500, zoom: 1.22, focus: hexesOf(moves[i]!) });
     b.sound(from, 'hex', { gain: 1 });
@@ -709,12 +801,11 @@ const ab = (b: Builder, m: Moment, hook: string[]): ClipScript => {
 
   let t = 7600;
   [0, 1].forEach((i) => {
-    const shot = b.shot(scene, t, t + 2700);
+    const shot = b.shot(scene, t, t + 3300);
     b.cut(t);
     b.script.score.push({ at: t, pair: pair0, roll: 0 });
-    b.text(t, t + 2700, [i === 0 ? 'A' : 'B'], 'tag', tones[i]!, { instant: true, stay: true });
-    b.play(shot, 0, i + 1, moves[i]!, t + 250, 0.8, { labelUntil: t + 2700 });
-    t += 2700;
+    b.play(shot, 0, i + 1, moves[i]!, t + 250, 0.6, { prefix: `${i === 0 ? 'A' : 'B'}:`, labelUntil: t + 3300, window: 1500 });
+    t += 3300;
   });
   const verdict = b.shot(scene, t, t + 1700, bestIsA ? 1 : 2);
   b.cut(t);
@@ -733,8 +824,8 @@ const blitz = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   b.script.difficulty = m.difficulty;
   const shot = b.shot(scene, 0, 12500);
   b.script.score.push({ at: 0, pair: b.script.facts.scoreBefore, roll: 0 });
-  // the words stay on the display while the clock runs, until the move takes it
-  b.text(0, 6200, hook, 'hook', 'ivory', { instant: true });
+  // the words, then the clock itself takes the display until the move
+  b.text(0, 2200, hook, 'hook', 'ivory', { instant: true });
   b.sound(0, 'turn', { gain: 1 });
   // the real 30-second turn clock, run fast: 30 down to 4 in six seconds of video
   const moveAt = 6400;
@@ -756,10 +847,11 @@ const blitz = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   shot.hand.lit.push({ cards: used, from: 5000, to: moveAt, tone: 'amber' });
   shot.camera.push({ at: 5000, zoom: 1.08, focus: [] });
   b.riser(moveAt);
-  const settled = b.play(shot, 0, 1, m.key, moveAt, 0.55, { labelUntil: 9800 });
-  void settled;
-  b.text(9900, 10950, ['4 SECONDS LEFT.'], 'hook', 'amber', { pop: true });
-  return b.finish(11000);
+  const settled = b.play(shot, 0, 1, m.key, moveAt, 0.55, {});
+  const leftAt = Math.max(9900, settled + 900);
+  if (b.label) b.label.to = leftAt - 100;
+  b.text(leftAt, leftAt + 1300, labelLines('4 SECONDS LEFT.'), 'hook', 'amber', { pop: true });
+  return b.finish(leftAt + 1400);
 };
 
 const howto = (b: Builder, m: Moment, hook: string[]): ClipScript => {
@@ -769,24 +861,25 @@ const howto = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   const scene = b.scene(m, [before, mid, end]);
   setFacts(b, m, before, end);
   b.script.facts.answer = 'match cards, place them as tiles, bomb theirs';
-  const shot = b.shot(scene, 0, 13500);
+  const shot = b.shot(scene, 0, 13080);
   b.script.score.push({ at: 0, pair: b.script.facts.scoreBefore, roll: 0 });
   b.text(0, 1300, hook, 'hook', 'ivory', { instant: true });
   b.sound(0, 'start', { gain: 0.9 });
   // 1 — the meld
-  b.text(1300, 4700, ['1. MATCH', 'THREE CARDS.'], 'hook', 'amber', { pop: true });
-  shot.hand.lit.push({ cards: moveCards(m.key), from: 1300, to: 4900, tone: 'amber' });
+  b.text(1300, 4200, ['1. MATCH', 'THREE CARDS.'], 'hook', 'amber', { pop: true });
+  shot.hand.lit.push({ cards: moveCards(m.key), from: 1300, to: 4400, tone: 'amber' });
   b.sound(1300, 'hex', { gain: 1 });
   // 2 — the tiles
-  b.text(4900, 8900, ['2. PLACE', `${moveCards(m.key).length} TILES.`], 'hook', 'green', { pop: true });
-  const bloomed = b.play(shot, 0, 1, m.key, 5000, 0.5, { label: false });
+  const bloomAt = 4500;
+  const bloomed = b.play(shot, 0, 1, m.key, bloomAt, 0.5, { label: false, window: 1500 });
   // 3 — the Blast
-  const blastAt = Math.max(9700, bloomed + 900);
-  b.text(blastAt - 800, 13400, ['3. BOMB', 'THEIR TILES.'], 'hook', 'red', { pop: true });
+  const blastAt = Math.min(10100, Math.max(9200, bloomed + 800));
+  b.text(4400, blastAt - 900, ['2. PLACE', `${moveCards(m.key).length} TILES.`], 'hook', 'green', { pop: true });
+  b.text(blastAt - 800, 13000, ['3. BOMB', 'THEIR TILES.'], 'hook', 'red', { pop: true });
   shot.hand.lit.push({ cards: moveCards(m.then!), from: blastAt - 800, to: blastAt, tone: 'red' });
   b.sound(blastAt - 800, 'hex', { gain: 1 });
-  b.play(shot, 1, 2, m.then!, blastAt, 0.55, { label: false });
-  return b.finish(13500);
+  b.play(shot, 1, 2, m.then!, blastAt, 0.55, { label: false, window: 1300 });
+  return b.finish(15000 - 1500 - LOOP_LIFT);
 };
 
 const close = (b: Builder, m: Moment, hook: string[]): ClipScript => {
@@ -815,8 +908,9 @@ const close = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   shot.camera.push({ at: 6900, zoom: 1, focus: [] });
   b.sound(6400, 'illegal', { gain: 1 });
   b.text(6450, 7700, ['SO CLOSE.'], 'hook', 'red', { pop: true });
-  const settled = b.play(shot, 0, 1, m.key, 7800, 0.7, { labelUntil: 10400 });
-  return b.finish(Math.max(10500, settled + 600));
+  const settled = b.play(shot, 0, 1, m.key, 7800, 0.55, {});
+  if (b.label) b.label.to = Math.max(10700, settled + 1500);
+  return b.finish(Math.max(10800, settled + 1600));
 };
 
 /** Build the script for one clip. Throws when the moments do not fit the format. */
@@ -865,9 +959,13 @@ export const buildAnswerScript = (m: Moment, number: number, look: Look = DEFAUL
   shot.camera.push({ at: 1900, zoom: 1.08, focus: [] });
   b.riser(2000);
   const settled = b.play(shot, 0, 1, m.key, 2000, 0.45, {});
-  const end = Math.max(6500, settled + 1000);
-  shot.to = end + 1500;
-  return b.finish(end);
+  const result = resultLines(b.script.facts.scoreAfter);
+  const resultAt = Math.max(5800, settled + 900);
+  if (!b.script.facts.wins) {
+    if (b.label) b.label.to = resultAt - 100;
+    b.text(resultAt, resultAt + 1700, result.lines, 'hook', 'ivory', { pop: true, tones: result.tones });
+  } else if (b.label) b.label.to = resultAt + 1700;
+  return b.finish(resultAt + 1800);
 };
 
 // ---- sampling a script at a time (the painter and the tests share these) ---------------------
@@ -959,6 +1057,8 @@ export const poseAt = (s: ClipScript, t: number): unknown => {
     focus: cam.zoom === 1 ? [] : cam.focus,
     // what is lit, not the order the cues were written in: two cues with the same words and light paint the same
     texts: s.texts.map((c) => `${c.slot}:${c.lines.join('|')}:${c.tone}:${Math.round(textAlpha(c, t) * 100)}`).filter((x) => !x.endsWith(':0')).sort(),
+    intro: !!s.intro && t >= s.intro.from && t < s.intro.to,
+    lights: s.spots.filter((x) => t >= x.from && t < x.to).length + s.points.filter((x) => t >= x.at && t < x.at + 1000).length,
     lit: shot.hand.lit.filter((l) => t >= l.from && t < l.to).map((l) => l.cards),
     played,
     score: scoreAt(s, t).pair,

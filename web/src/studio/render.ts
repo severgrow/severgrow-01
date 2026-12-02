@@ -7,7 +7,6 @@
 // motion, flashes, particles, labels) exists only here and never touches the game.
 import { LED_INK, toneFor } from '../player/light.js';
 import { ledLayout, ledMessageWidth } from '../player/led-cells.js';
-import { ledFrameUrl, ledPlateLayout, paintLedScore } from '../replay/led-plate.js';
 import { STRIKE_ART_ASPECT, strikeLook } from '../logic/strike.js';
 import { cardArtUrl } from '../ui/card-art.js';
 import type { CardFace } from '../ui/card-art.js';
@@ -15,7 +14,7 @@ import { WORDMARK_URL } from '../player/branding.js';
 import { captureBoard } from './capture.js';
 import type { BoardShots, HexBox } from './capture.js';
 import {
-  COLUMN, FRAME, LAYOUT, SAFE, boardAtTime, cameraAt, clockAt, easeInOut, easeOut, scoreAt, shotAt, textAlpha,
+  COLUMN, FRAME, LAYOUT, SAFE, TEXT_COLUMN, boardAtTime, cameraAt, clockAt, easeInOut, easeOut, shotAt, textAlpha,
 } from '../../../src/studio/script.js';
 import type { ClipScript, Rect, Shot, TextCue, TileAnim, Tone } from '../../../src/studio/script.js';
 import type { Card } from '../../../src/engine/index.js';
@@ -23,11 +22,15 @@ import type { Card } from '../../../src/engine/index.js';
 export type StudioArt = {
   scenes: BoardShots[];
   cards: Partial<Record<CardFace, HTMLImageElement>>;
-  ledFrame: HTMLImageElement | null;
   wordmark: HTMLImageElement | null;
 };
 
 export type DrawOptions = { safeZones?: boolean };
+
+/** The game menu's title face (fonts-futa04.css: Besley 800, upper case, tight). */
+const NAME_FACE = "'Besley', Georgia, serif";
+/** The game's own numerals (the dock counters). */
+const POINTS_FACE = "'Futasaku Numerals', 'Fragment Mono', ui-monospace, monospace";
 
 const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
 const lerp = (a: number, b: number, p: number): number => a + (b - a) * p;
@@ -45,14 +48,16 @@ let shared: Promise<Omit<StudioArt, 'scenes'>> | null = null;
 const sharedArt = (): Promise<Omit<StudioArt, 'scenes'>> => {
   shared ??= (async () => {
     const faces: CardFace[] = ['s0', 's1', 's2', 's3', 'fruit', 'back'];
-    const [frame, word, ...sheets] = await Promise.all([loadImage(ledFrameUrl()), loadImage(WORDMARK_URL), ...faces.map((f) => loadImage(cardArtUrl(f)))]);
+    const [word, ...sheets] = await Promise.all([loadImage(WORDMARK_URL), ...faces.map((f) => loadImage(cardArtUrl(f)))]);
     const cards: Partial<Record<CardFace, HTMLImageElement>> = {};
     faces.forEach((f, i) => {
       const img = sheets[i];
       if (img) cards[f] = img;
     });
+    // the menu's own display face for the site's name, and the game's numerals for the points
+    await Promise.all([document.fonts.load(`800 48px ${NAME_FACE}`), document.fonts.load(`700 40px ${POINTS_FACE}`)]).catch(() => undefined);
     await document.fonts.ready;
-    return { cards, ledFrame: frame ?? null, wordmark: word ?? null };
+    return { cards, wordmark: word ?? null };
   })();
   return shared;
 };
@@ -171,7 +176,7 @@ const fitScale = (lines: readonly string[], w: number, h: number, max: number): 
   return Math.max(0.6, Math.min(max, w / widest, h / tall));
 };
 
-const drawLedLines = (g: CanvasRenderingContext2D, lines: readonly string[], tone: Tone, box: Rect, max: number, alpha: number, pop = 1, pad = -1): void => {
+const drawLedLines = (g: CanvasRenderingContext2D, lines: readonly string[], tone: Tone, box: Rect, max: number, alpha: number, pop = 1, pad = -1, tones?: readonly Tone[]): void => {
   if (alpha <= 0.003) return;
   const padX = pad >= 0 ? pad : box.h * 0.1 + 16;
   const padY = pad >= 0 ? pad : box.h * 0.07 + 6;
@@ -189,8 +194,8 @@ const drawLedLines = (g: CanvasRenderingContext2D, lines: readonly string[], ton
   g.scale(pop, pop);
   g.translate(-cx, -cy);
   let y = cy - total / 2 + inkShift;
-  for (const line of lines) {
-    const sprite = ledSprite(line, tone, scale);
+  for (const [n, line] of lines.entries()) {
+    const sprite = ledSprite(line, tones?.[n] ?? tone, scale);
     const spritePad = Math.ceil(6 * scale);
     // a line's ink is its width less the last letter's trailing gap, so it sits dead centre
     const ink = ledMessageWidth(line) * scale;
@@ -401,6 +406,53 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
     }
   }
 
+  // THE SPOTLIGHT: while a move plays, the rest of the board steps back a little and the hexes
+  // that change keep the light, so a stranger's eye goes where the move is.
+  for (const spot of script.spots) {
+    if (t < spot.from || t >= spot.to) continue;
+    const a = Math.min(clamp01((t - spot.from) / 220), clamp01((spot.to - t) / 320)) * 0.36;
+    g.save();
+    g.beginPath();
+    g.rect(-space.w, -space.h, space.w * 3, space.h * 3);
+    for (const key of spot.keys) {
+      const hex = space.hex(key);
+      if (!hex) continue;
+      // each lit hex is cut out of the shade (drawn the other way round, so the fill leaves it open)
+      for (let i = 6; i >= 0; i--) {
+        const ang = (Math.PI / 3) * i;
+        const x = hex.cx + Math.cos(ang) * hex.r * 1.04;
+        const y = hex.cy + Math.sin(ang) * hex.r * 1.04;
+        if (i === 6) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.closePath();
+    }
+    g.fillStyle = `rgba(4,5,6,${a})`;
+    g.fill();
+    g.restore();
+  }
+  // A WARNING ON WHAT IS ABOUT TO GO: a tile that will be wiped out is ringed in red just before it
+  // leaves, so the viewer sees cause and effect.
+  if (step) {
+    for (const anim of step.tiles) {
+      if (anim.kind !== 'leave') continue;
+      const lead = Math.min(320, anim.at - step.at + 200);
+      const p = (t - (anim.at - lead)) / lead;
+      const hex = space.hex(anim.key);
+      if (p < 0 || p >= 1 || !hex) continue;
+      g.save();
+      g.globalAlpha *= Math.sin(Math.PI * Math.min(1, p * 1.15)) * 0.95;
+      g.strokeStyle = '#ea4430';
+      g.shadowColor = '#ea4430';
+      g.shadowBlur = 18;
+      g.lineWidth = 5;
+      g.lineJoin = 'round';
+      hexPath(g, hex.cx, hex.cy, hex.r * 0.9);
+      g.stroke();
+      g.restore();
+    }
+  }
+
   // outlines: a candidate move, or what a missing card would have changed
   for (const o of script.outlines) {
     if (t < o.from || t >= o.to) continue;
@@ -542,6 +594,48 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
     }
     g.restore();
   }
+  // WHO IS WHO: a ring on each home in its side's colour, twice, in the first second
+  if (script.intro && t >= script.intro.from && t < script.intro.to) {
+    const span = (script.intro.to - script.intro.from) / 2;
+    const p = ((t - script.intro.from) % span) / span;
+    for (const [key, colour] of [[script.intro.mine, '#c4f59c'], [script.intro.theirs, '#ff5a44']] as const) {
+      const hex = space.hex(key);
+      if (!hex) continue;
+      g.save();
+      g.globalAlpha *= (1 - p) ** 1.1;
+      g.strokeStyle = colour;
+      g.shadowColor = colour;
+      g.shadowBlur = 26;
+      g.lineWidth = 10 * (1 - p) + 3;
+      hexPath(g, hex.cx, hex.cy, hex.r * (0.92 + 0.5 * easeOut(p)));
+      g.stroke();
+      g.restore();
+    }
+  }
+  // THE POINTS: each changed tile says what it is worth, in its side's colour, and the number rises
+  for (const pt of script.points) {
+    const dt = t - pt.at;
+    const hex = space.hex(pt.key);
+    if (dt < 0 || dt >= 1000 || !hex) continue;
+    const p = dt / 1000;
+    const size = hex.r * 0.78 * (1 + 0.35 * (1 - easeOut(p * 4)));
+    g.save();
+    g.globalAlpha *= p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
+    g.font = `700 ${size}px ${POINTS_FACE}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const x = hex.cx;
+    const y = hex.cy - hex.r * (0.15 + 0.85 * easeOut(p));
+    g.lineJoin = 'round';
+    g.lineWidth = size * 0.2;
+    g.strokeStyle = 'rgba(6,7,8,.92)';
+    g.strokeText(pt.text.replace('-', '\u2212'), x, y);
+    g.fillStyle = TONE_STROKE[pt.tone];
+    g.shadowColor = TONE_STROKE[pt.tone];
+    g.shadowBlur = size * 0.3;
+    g.fillText(pt.text.replace('-', '\u2212'), x, y);
+    g.restore();
+  }
   g.restore();
   return { space, view };
 };
@@ -584,13 +678,14 @@ const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: nu
   // the tallest a card can be: a lit centre card must still clear the top, an edge card the bottom
   const fit = (h: number): boolean => {
     const w = h * CARD_ASPECT;
-    const top = slot.y + half(w, h, 0) * LIT;
+    const top = slot.y + half(w, h, 0);
     return top + dip((n - 1) / 2) + half(w, h, edge) <= slot.y + slot.h;
   };
   let h = slot.h;
   while (h > 40 && !fit(h)) h -= 1;
   const w = h * CARD_ASPECT;
-  const cy = slot.y + half(w, h, 0) * LIT;
+  // the top of the centre card is the top of the slot (a lit card grows a few pixels past it)
+  const cy = slot.y + half(w, h, 0);
   const reset = hand.resetAt !== undefined && t >= hand.resetAt;
   const litNow = hand.lit.filter((l) => t >= l.from && t < l.to);
   const anyLit = litNow.length > 0;
@@ -694,82 +789,22 @@ const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: nu
 const POP_MS = 240;
 const popOf = (cue: TextCue, t: number): number => (cue.pop ? 1 + 0.34 * (1 - easeOut((t - cue.from) / POP_MS)) : 1);
 
-/**
- * THE SMALL DISPLAY: the game's own hardware (the frame the cockpit's display wears, at its own
- * proportions), with any content on its glass. The score and the series number are two of these,
- * mirrored about the centre line, so they are twins by construction.
- */
-const drawSmallDisplay = (g: CanvasRenderingContext2D, art: StudioArt, box: Rect, paint: (glass: Rect, unit: number) => void): void => {
-  const L = ledPlateLayout(box.x + box.w / 2, box.y + box.h / 2, box.h);
-  const u = L.unit;
-  g.save();
-  roundRect(g, L.x + 2, L.y + 2, L.w - 4, L.h - 4, L.h * 0.18);
-  g.fillStyle = '#111312';
-  g.fill();
-  roundRect(g, L.window.x, L.window.y, L.window.w, L.window.h, (6 / 26) * L.window.h * 0.5);
-  g.fillStyle = '#090c0b';
-  g.fill();
-  g.save();
-  g.clip();
-  g.fillStyle = 'rgba(166,128,78,.20)';
-  const px = 2.3 * u;
-  const py = 3.1 * u;
-  for (let y = L.window.y + ((2.6 * u) % py); y < L.window.y + L.window.h; y += py) {
-    for (let x = L.window.x + px / 2; x < L.window.x + L.window.w; x += px) {
-      g.beginPath();
-      g.arc(x, y, 0.65 * u, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  paint(L.window, u);
-  g.restore();
-  if (art.ledFrame) g.drawImage(art.ledFrame, L.x, L.y, L.w, L.h);
-  g.restore();
-};
-
-const drawTexts = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, t: number, endLower: number): void => {
-  // the big display: always there, like the cockpit's; the words on it change
+const drawTexts = (g: CanvasRenderingContext2D, script: ClipScript, t: number, endLower: number): void => {
+  // the display: always there, like the cockpit's; the words on it change
   const hook = LAYOUT.slots.hook;
   drawPlate(g, hook, 3.2, 1);
+  let lit = endLower;
   for (const cue of script.texts) {
-    if (cue.slot !== 'hook') continue;
     const a = textAlpha(cue, t) * (1 - endLower);
-    if (a > 0) drawLedLines(g, cue.lines, cue.tone, hook, 4.4, a, popOf(cue, t));
+    lit = Math.max(lit, textAlpha(cue, t));
+    if (a > 0) drawLedLines(g, cue.lines, cue.tone, hook, 4.4, a, popOf(cue, t), 17, cue.tones);
   }
-  // the small display on the right: a tag, or the Blitz clock
+  // the Blitz clock takes the display whenever no words are on it
   const sec = clockAt(script, t);
-  drawSmallDisplay(g, art, LAYOUT.slots.tag, (glass, u) => {
-    const inner = { x: glass.x, y: glass.y, w: glass.w, h: glass.h };
-    if (sec !== null) {
-      const tone: Tone = sec <= 3 ? 'red' : sec <= 5 ? 'amber' : 'ivory';
-      drawLedLines(g, [`0:${String(sec).padStart(2, '0')}`], tone, inner, u, 1, sec <= 5 ? 1 + 0.05 * Math.sin(t / 60) : 1, 4);
-      return;
-    }
-    for (const cue of script.texts) {
-      if (cue.slot !== 'tag') continue;
-      const a = textAlpha(cue, t);
-      if (a > 0) drawLedLines(g, cue.lines, cue.tone, inner, u, a, popOf(cue, t), 4);
-    }
-  });
-};
-
-const drawScore = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, t: number): void => {
-  const box = LAYOUT.slots.score;
-  const { pair, slam } = scoreAt(script, t);
-  const cx = box.x + box.w / 2;
-  const cy = box.y + box.h / 2;
-  g.save();
-  // the slam grows from the display's own corner, so it never leaves the column
-  const s = 1 + 0.12 * easeOut(slam) * slam;
-  g.translate(box.x, cy);
-  g.scale(s, s);
-  g.translate(-box.x, -cy);
-  if (slam > 0.01) {
-    g.shadowColor = 'rgba(255,214,140,.9)';
-    g.shadowBlur = 26 * slam;
+  if (sec !== null && script.clock && t >= script.clock.from && lit < 1 && !script.countdown.some((c) => t >= c.at && t < c.at + c.ms)) {
+    const tone: Tone = sec <= 3 ? 'red' : sec <= 5 ? 'amber' : 'ivory';
+    drawLedLines(g, [`0:${String(sec).padStart(2, '0')}`], tone, hook, 5.6, 1 - lit, sec <= 5 ? 1 + 0.04 * Math.sin(t / 60) : 1, 17);
   }
-  paintLedScore(g, ledPlateLayout(cx, cy, box.h), pair, art.ledFrame);
-  g.restore();
 };
 
 /** 3 · 2 · 1 on the big display: one large digit, dead centre, that lands with a small pop. */
@@ -777,7 +812,7 @@ const drawCountdown = (g: CanvasRenderingContext2D, script: ClipScript, t: numbe
   const c = script.countdown.find((x) => t >= x.at && t < x.at + x.ms);
   if (!c) return;
   const p = (t - c.at) / c.ms;
-  drawLedLines(g, [String(c.n)], 'amber', LAYOUT.slots.hook, 6.4, Math.min(clamp01(p / 0.08), 1 - clamp01((p - 0.82) / 0.18)), 1 + 0.3 * (1 - easeOut(p * 2.6)), 20);
+  drawLedLines(g, [String(c.n)], 'amber', LAYOUT.slots.hook, 6, Math.min(clamp01(p / 0.08), 1 - clamp01((p - 0.82) / 0.18)), 1 + 0.3 * (1 - easeOut(p * 2.6)), 17);
 };
 
 const drawBars = (g: CanvasRenderingContext2D, script: ClipScript, t: number): void => {
@@ -799,10 +834,30 @@ const drawBars = (g: CanvasRenderingContext2D, script: ClipScript, t: number): v
   g.restore();
 };
 
-/** The site's name, on its own row under the board: nothing is drawn beneath it, ever. */
+/**
+ * The site's name, on its own row under the board: nothing is drawn beneath it, ever. It is set in
+ * the game menu's own title face (Besley 800, upper case, tight), the way FUTASAKU is written there.
+ */
+let nameCap = 0;
 const drawWatermark = (g: CanvasRenderingContext2D, alpha: number): void => {
   if (alpha <= 0.01) return;
-  drawLedLines(g, ['FUTASAKU.COM'], 'ivory', LAYOUT.slots.watermark, 1.16, alpha * 0.9, 1, 0);
+  const box = LAYOUT.slots.watermark;
+  const text = 'FUTASAKU.COM';
+  g.save();
+  (g as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '-0.03em';
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  if (!nameCap) {
+    // how tall this face's capitals are, measured once: the row is exactly that tall
+    g.font = `800 100px ${NAME_FACE}`;
+    nameCap = g.measureText('F').actualBoundingBoxAscent / 100 || 0.7;
+  }
+  g.font = `800 ${(box.h / nameCap).toFixed(2)}px ${NAME_FACE}`;
+  g.globalAlpha *= alpha * 0.94;
+  g.fillStyle = '#f2ede4';
+  // the foot of the capitals is the foot of the row
+  g.fillText(text, box.x + box.w / 2, box.y + box.h);
+  g.restore();
 };
 
 export const END_LINES = Object.freeze({ tagline: ['SMALL BOARD.', 'BIG DECISIONS.'], site: 'FUTASAKU.COM', free: 'FREE • NO DOWNLOAD' });
@@ -811,8 +866,11 @@ export const END_LINES = Object.freeze({ tagline: ['SMALL BOARD.', 'BIG DECISION
 const endCardAt = (script: ClipScript, t: number): { full: number; lower: number } => {
   const e = script.endCard;
   if (t < e.from || t >= e.to) return { full: 0, lower: 0 };
-  const a = easeOut((t - e.from) / 280);
-  return e.mode === 'lower' ? { full: 0, lower: Math.min(a, clamp01((e.to - t) / 220)) } : { full: a, lower: 0 };
+  const up = easeOut((t - e.from) / 280);
+  // it lifts at its end, and is gone one frame before the clip is: the last frame is the first frame
+  const down = e.out > 0 ? clamp01((e.to - 40 - t) / e.out) : 1;
+  const a = Math.min(up, down);
+  return e.mode === 'lower' ? { full: 0, lower: a } : { full: a, lower: 0 };
 };
 
 const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, t: number, a: { full: number; lower: number }): void => {
@@ -829,7 +887,7 @@ const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: Studi
   if (a.full <= 0) return;
   const e = script.endCard;
   g.save();
-  g.globalAlpha = a.full * 0.94;
+  g.globalAlpha = a.full;
   g.fillStyle = '#060708';
   g.fillRect(0, 0, FRAME.w, FRAME.h);
   g.restore();
@@ -842,28 +900,29 @@ const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: Studi
     g.drawImage(art.wordmark, cx - w / 2, 600 - h / 2 + 26 * (1 - easeOut((t - e.from) / 420)), w, h);
     g.restore();
   }
-  drawLedLines(g, [...END_LINES.tagline], 'ivory', { x: COLUMN.left, y: 760, w: COLUMN.width, h: 250 }, 3.7, a.full, 1, 0);
-  const plate = { x: COLUMN.left, y: 1052, w: COLUMN.width, h: 150 };
+  drawLedLines(g, [...END_LINES.tagline], 'ivory', { x: TEXT_COLUMN.left, y: 760, w: TEXT_COLUMN.width, h: 250 }, 3.7, a.full, 1, 0);
+  const plate = { x: TEXT_COLUMN.left, y: 1052, w: TEXT_COLUMN.width, h: 150 };
   drawPlate(g, plate, 3, a.full);
   drawLedLines(g, [END_LINES.site], 'amber', plate, 3.5, a.full);
-  drawLedLines(g, [END_LINES.free], 'green', { x: COLUMN.left, y: 1226, w: COLUMN.width, h: 84 }, 2, a.full, 1, 0);
+  drawLedLines(g, [END_LINES.free], 'green', { x: TEXT_COLUMN.left, y: 1226, w: TEXT_COLUMN.width, h: 84 }, 2, a.full, 1, 0);
 };
 
 const drawSafeZones = (g: CanvasRenderingContext2D): void => {
   g.save();
-  // what the platforms cover: the top, the caption band, the button rail
+  // what the platforms draw over the picture: the top bar, the caption, and the rail of buttons
+  // (the rail only begins below the middle of the screen)
   g.fillStyle = 'rgba(234,68,48,.26)';
   g.fillRect(0, 0, FRAME.w, SAFE.top);
   g.fillRect(0, SAFE.bottom, FRAME.w, FRAME.h - SAFE.bottom);
-  g.fillRect(SAFE.right, SAFE.top, FRAME.w - SAFE.right, SAFE.bottom - SAFE.top);
-  // the content column and its centre line
+  g.fillRect(SAFE.right, SAFE.railTop, FRAME.w - SAFE.right, SAFE.bottom - SAFE.railTop);
+  // the column and its centre line
   g.strokeStyle = 'rgba(132,209,206,.9)';
   g.lineWidth = 3;
   g.setLineDash([16, 10]);
-  g.strokeRect(COLUMN.left, SAFE.top, COLUMN.width, SAFE.bottom - SAFE.top);
+  g.strokeRect(COLUMN.left, SAFE.top, COLUMN.width, SAFE.floor - SAFE.top);
   g.beginPath();
   g.moveTo(COLUMN.centre, SAFE.top);
-  g.lineTo(COLUMN.centre, SAFE.bottom);
+  g.lineTo(COLUMN.centre, SAFE.floor);
   g.stroke();
   g.restore();
 };
@@ -943,8 +1002,7 @@ export const drawFrame = (g: CanvasRenderingContext2D, script: ClipScript, art: 
     g.restore();
   }
 
-  drawTexts(g, script, art, t, end.lower);
-  drawScore(g, script, art, t);
+  drawTexts(g, script, t, end.lower);
   drawBars(g, script, t);
   drawWatermark(g, 1 - end.full);
   drawHand(g, art, shot, t, space, view);

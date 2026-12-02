@@ -132,6 +132,36 @@ try {
   check(/at least 3 posts/.test((await page.textContent('.st-recommend')) ?? ''), 'the planner says what to log first');
   check(/saved in this browser on this device only/.test((await page.textContent('.st-view:not([hidden])')) ?? ''), 'the planner says where the log is kept');
 
+  // ---- EVERY FORMAT LOOPS, to the pixel -----------------------------------------------------
+  const seams = await page.evaluate(async (root) => {
+    const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
+    const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
+    const P = await import(/* @vite-ignore */ `/@fs${root}src/studio/planner.ts`);
+    const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
+    const out: { format: string; worst: number }[] = [];
+    for (const format of S.FORMATS) {
+      const script = S.buildScript(format, P.momentsFor(format, lib.moments, new Set(), 0), { number: 1 });
+      const art = await R.loadArt(script, 900);
+      // (no named helper in here: the test runner's name-keeping wrapper does not exist in the page)
+      const shots: Uint8ClampedArray[] = [];
+      for (const t of [0, script.durationMs - 1000 / 30, script.durationMs - 1000 / 60]) {
+        const c = document.createElement('canvas');
+        c.width = 540;
+        c.height = 960;
+        const g = c.getContext('2d')!;
+        g.scale(0.5, 0.5);
+        R.drawFrame(g, script, art, t);
+        shots.push(g.getImageData(0, 0, 540, 960).data);
+      }
+      let worst = 0;
+      for (const last of shots.slice(1)) for (let i = 0; i < last.length; i++) worst = Math.max(worst, Math.abs(shots[0]![i]! - last[i]!));
+      out.push({ format, worst });
+    }
+    return out;
+  }, ROOT);
+  for (const seam of seams) check(seam.worst === 0, `${seam.format}: the last frame is the first frame, pixel for pixel (worst difference ${seam.worst})`);
+  check(seams.length === 8, 'all eight formats were checked for their loop');
+
   // ---- A REAL EXPORT, through the same door the command line uses ---------------------------
   const made = await page.evaluate(async () => {
     const studio = (window as unknown as { __studio: Door & { plan: (n: number, s: unknown, d: string) => { clips: { format: string; momentIds: string[]; number: number; hookVariant: number }[] } } }).__studio;

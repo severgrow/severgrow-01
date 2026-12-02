@@ -2,11 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { apply } from '../../src/engine/index.js';
+import { apply, score } from '../../src/engine/index.js';
 import type { Moment } from '../../src/studio/moments.js';
 import { rebuildMoment } from '../../src/studio/moments.js';
 import {
-  COLUMN, FORMATS, FORMAT_INFO, FRAME, LAYOUT, SAFE, buildScript, clipId, fits, hooksFor, labelLines, moveLabel, poseAt, seriesTag, textAlpha, wordsIn, wordsOnScreen,
+  BOARD_FOOT, BOARD_UNITS, COLUMN, FORMATS, FORMAT_INFO, FRAME, LAYOUT, LOOP_LIFT, NAME_GAP, PACE, SAFE, TEXT_COLUMN, buildScript, clipId, fits, hooksFor, labelLines, moveLabel, poseAt, textAlpha, wordsIn, wordsOnScreen,
 } from '../../src/studio/script.js';
 import type { ClipScript, FormatId } from '../../src/studio/script.js';
 import { momentsFor } from '../../src/studio/planner.js';
@@ -20,45 +20,90 @@ const everyScript = (): ClipScript[] =>
   FORMATS.flatMap((format) => samples(format).flatMap((moments, i) => hooksFor(format, moments).map((_, v) => buildScript(format, moments, { number: i + 1, hookVariant: v }))));
 
 describe('the frame', () => {
-  it('keeps every slot clear of the platform buttons and captions', () => {
+  // Owner, 2026-12-02: the clips should use more of the screen, with bigger cards lower down. The
+  // platforms draw over the picture, so the picture may run under them; what must be READ may not.
+  const { hook, bar, watermark, hand } = LAYOUT.slots;
+  const boardHeight = (LAYOUT.board.w * BOARD_UNITS.h) / BOARD_UNITS.w;
+  const boardTop = LAYOUT.board.cy - boardHeight / 2;
+
+  it('maps what the platforms cover: the top 12%, the caption in the bottom 20%, the rail on the right 15%', () => {
     expect(SAFE.top).toBeGreaterThanOrEqual(FRAME.h * 0.12);
     expect(SAFE.bottom).toBeLessThanOrEqual(FRAME.h * 0.8);
     expect(SAFE.right).toBeLessThanOrEqual(FRAME.w * 0.85);
-    for (const [name, r] of Object.entries(LAYOUT.slots)) {
-      expect(r.x, name).toBeGreaterThanOrEqual(COLUMN.left);
-      expect(r.x + r.w, name).toBeLessThanOrEqual(COLUMN.right);
-      expect(r.y, name).toBeGreaterThanOrEqual(SAFE.top);
-      expect(r.y + r.h, name).toBeLessThanOrEqual(SAFE.bottom);
-    }
+    // the rail of buttons starts below the middle of the screen on all three platforms
+    expect(SAFE.railTop).toBeLessThanOrEqual(FRAME.h * 0.45);
   });
 
-  it('is built on one centre line: every slot is centred on it, or one of a mirrored pair', () => {
+  it('keeps every word clear of all three zones', () => {
+    for (const [name, r] of Object.entries({ hook, bar, watermark })) {
+      expect(r.y, name).toBeGreaterThanOrEqual(SAFE.top);
+      expect(r.y + r.h, name).toBeLessThanOrEqual(SAFE.bottom);
+      // beside the rail a word stays left of it; above the rail it may use the full column
+      expect(r.x + r.w <= SAFE.right || r.y + r.h <= SAFE.railTop, name).toBe(true);
+      expect(r.x, name).toBeGreaterThanOrEqual(COLUMN.left);
+      expect(r.x + r.w, name).toBeLessThanOrEqual(COLUMN.right);
+    }
+    expect(TEXT_COLUMN.right).toBeLessThanOrEqual(SAFE.right);
+    expect(TEXT_COLUMN.left + TEXT_COLUMN.right).toBe(FRAME.w);
+  });
+
+  it('lets the board run under the rail only by the tips of its side hexes, and never under the caption', () => {
+    const right = LAYOUT.board.cx + LAYOUT.board.w / 2;
+    expect(right).toBe(COLUMN.right);
+    // a side hex is 2/11 of the board's width; no more than a third of one may sit under the rail
+    expect(right - SAFE.right).toBeLessThanOrEqual((LAYOUT.board.w * 2) / 11 / 3 + 1);
+    expect(boardTop + boardHeight).toBeLessThanOrEqual(SAFE.bottom);
+    expect(LAYOUT.boardBand.bottom).toBeLessThanOrEqual(SAFE.bottom);
+    expect(boardTop).toBeGreaterThanOrEqual(SAFE.top);
+  });
+
+  it('starts the hand above the caption line, so every card number is in the clear', () => {
+    // a card's number sits in its top corner: the top 30% of the card is above the caption line
+    expect(hand.y + hand.h * 0.3).toBeLessThanOrEqual(SAFE.bottom);
+    expect(hand.y + hand.h).toBeLessThanOrEqual(SAFE.floor);
+    // and the cards are big: at least a fifth of the column wide each (eight overlap in the fan)
+    expect(hand.h * (256 / 356)).toBeGreaterThanOrEqual(COLUMN.width / 5.5);
+  });
+
+  it('uses the screen: the board is at least three quarters of the frame wide', () => {
+    expect(LAYOUT.board.w / FRAME.w).toBeGreaterThanOrEqual(0.75);
+  });
+
+  it('is built on one centre line, with four things on it and nothing else', () => {
+    // owner, 2026-12-02: "remove the score display and the number display, to keep it cleaner"
+    expect(Object.keys(LAYOUT.slots).sort()).toEqual(['bar', 'hand', 'hook', 'watermark']);
     expect(COLUMN.centre).toBe(FRAME.w / 2);
     expect(COLUMN.centre - COLUMN.left).toBe(COLUMN.right - COLUMN.centre);
-    expect(COLUMN.right).toBe(SAFE.right);
-    const { score, tag, ...centred } = LAYOUT.slots;
-    for (const [name, r] of Object.entries(centred)) expect(r.x + r.w / 2, name).toBe(COLUMN.centre);
-    // the score and the series number are twins, mirrored about the centre line
-    expect([score.w, score.h, score.y]).toEqual([tag.w, tag.h, tag.y]);
-    expect(COLUMN.centre - (score.x + score.w / 2)).toBe(tag.x + tag.w / 2 - COLUMN.centre);
-    expect(score.x).toBe(COLUMN.left);
-    expect(tag.x + tag.w).toBe(COLUMN.right);
+    for (const [name, r] of Object.entries({ hook, bar, watermark, hand })) expect(r.x + r.w / 2, name).toBe(COLUMN.centre);
     // the display, the board and the hand share the column's two edges
-    expect([LAYOUT.slots.hook.x, LAYOUT.slots.hook.w]).toEqual([COLUMN.left, COLUMN.width]);
-    expect([LAYOUT.slots.hand.x, LAYOUT.slots.hand.w]).toEqual([COLUMN.left, COLUMN.width]);
+    expect([hook.x, hook.w]).toEqual([COLUMN.left, COLUMN.width]);
+    expect([hand.x, hand.w]).toEqual([COLUMN.left, COLUMN.width]);
     expect([LAYOUT.board.cx, LAYOUT.board.w]).toEqual([COLUMN.centre, COLUMN.width]);
   });
 
+  it('gives the site name the same air above and below: board to name equals name to cards', () => {
+    // owner, 2026-12-02: "a bit more space between board, futasaku.com, and the cards, but equal"
+    const foot = LAYOUT.board.cy + ((BOARD_UNITS.h / 2 - BOARD_UNITS.pad) * LAYOUT.board.w) / BOARD_UNITS.w;
+    expect(Math.abs(BOARD_FOOT - foot)).toBeLessThanOrEqual(0.5);
+    const above = watermark.y - BOARD_FOOT;
+    const below = hand.y - (watermark.y + watermark.h);
+    expect(above).toBe(below);
+    expect(above).toBe(NAME_GAP);
+    expect(NAME_GAP).toBeGreaterThanOrEqual(28);
+    // "a bit bigger": the capitals are 30 px tall, set in the menu's face
+    expect(watermark.h).toBeGreaterThanOrEqual(30);
+  });
+
   it('gives the site name a row of its own: nothing is ever above, under or across it', () => {
-    const name = LAYOUT.slots.watermark;
     const rows = Object.entries(LAYOUT.slots).filter(([key]) => key !== 'watermark').map(([, r]) => r);
-    for (const r of rows) expect(r.y + r.h <= name.y || r.y >= name.y + name.h).toBe(true);
+    for (const r of rows) expect(r.y + r.h <= watermark.y || r.y >= watermark.y + watermark.h).toBe(true);
     // the board, even at full zoom, is drawn only inside its band, and the band ends above the name
-    expect(LAYOUT.boardBand.bottom).toBeLessThanOrEqual(name.y);
-    expect(LAYOUT.boardBand.top).toBeGreaterThanOrEqual(LAYOUT.slots.hook.y + LAYOUT.slots.hook.h);
-    expect(LAYOUT.slots.hand.y).toBeGreaterThanOrEqual(name.y + name.h);
+    expect(LAYOUT.boardBand.bottom).toBeLessThanOrEqual(watermark.y);
+    expect(BOARD_FOOT).toBeLessThanOrEqual(LAYOUT.boardBand.bottom);
+    expect(LAYOUT.boardBand.top).toBeGreaterThanOrEqual(hook.y + hook.h);
+    expect(hand.y).toBeGreaterThanOrEqual(watermark.y + watermark.h);
     // the stacked rows do not overlap each other either
-    const stack = [LAYOUT.slots.hook, LAYOUT.slots.bar, { y: LAYOUT.boardBand.top, h: LAYOUT.boardBand.bottom - LAYOUT.boardBand.top }, name, LAYOUT.slots.hand];
+    const stack = [hook, bar, { y: LAYOUT.boardBand.top, h: LAYOUT.boardBand.bottom - LAYOUT.boardBand.top }, watermark, hand];
     for (let i = 1; i < stack.length; i++) expect(stack[i]!.y).toBeGreaterThanOrEqual(stack[i - 1]!.y + stack[i - 1]!.h);
   });
 });
@@ -81,12 +126,43 @@ describe('every format', () => {
 
   const scripts = everyScript();
 
-  it('runs 8 to 20 seconds and ends on the 1.5 second end card', () => {
+  it('runs 8 to 20 seconds, with the end card up for 1.5 seconds', () => {
     for (const s of scripts) {
       expect(s.durationMs, s.id).toBeGreaterThanOrEqual(8_000);
       expect(s.durationMs, s.id).toBeLessThanOrEqual(20_000);
-      expect(s.endCard.to - s.endCard.from, s.id).toBe(1_500);
-      if (!s.loop) expect(s.endCard.to, s.id).toBe(s.durationMs);
+      // the full card holds 1.5 s and then lifts onto the first frame; the loop's compact card is 1.5 s
+      expect(s.endCard.to - s.endCard.from, s.id).toBe(s.endCard.mode === 'full' ? 1_500 + LOOP_LIFT : 1_500);
+      if (s.endCard.mode === 'full') expect(s.endCard.to, s.id).toBe(s.durationMs);
+    }
+  });
+
+  it('loops: in every format the last frame is the first frame', () => {
+    // owner, 2026-12-02: "I like how most of them loop, embrace that"
+    for (const s of scripts) {
+      expect(s.loop, s.id).toBe(true);
+      expect(JSON.stringify(poseAt(s, s.durationMs)), s.id).toBe(JSON.stringify(poseAt(s, 0)));
+      // the first position is put back while the end card fully covers the frame
+      const back = s.shots.at(-1)!;
+      if (s.endCard.mode === 'full') {
+        expect(back.from, s.id).toBeGreaterThanOrEqual(s.endCard.from + 280);
+        expect(back.from, s.id).toBeLessThanOrEqual(s.endCard.to - s.endCard.out);
+        expect([back.scene, back.start, back.steps.length], s.id).toEqual([s.shots[0]!.scene, s.shots[0]!.start, 0]);
+      }
+    }
+  });
+
+  it('moves slowly enough to follow: a tile takes at least a quarter of a second, and tiles never land in a blur', () => {
+    // owner, 2026-12-02: "make all the movement in clips a bit slower"
+    expect(PACE).toBeLessThanOrEqual(0.8);
+    for (const s of scripts) {
+      for (const shot of s.shots) {
+        for (const step of shot.steps.filter((st) => st.to > st.from || s.format === 'ab')) {
+          for (const tile of step.tiles) expect(tile.ms, `${s.id} ${tile.key}`).toBeGreaterThanOrEqual(260);
+          const starts = step.tiles.map((x) => x.at).sort((a, b) => a - b);
+          for (let i = 1; i < starts.length; i++) expect(starts[i]! - starts[i - 1]!, s.id).toBeGreaterThanOrEqual(60);
+        }
+        for (const play of shot.hand.plays) expect(play.ms, s.id).toBeGreaterThanOrEqual(280);
+      }
     }
   });
 
@@ -179,16 +255,61 @@ describe('every format', () => {
     expect(labelLines('HOME SURROUNDED. YOU WIN.')).toEqual(['HOME SURROUNDED.', 'YOU WIN.']);
   });
 
-  it('always has something on the small display, six characters at most (the size of the score)', () => {
-    for (const s of scripts) {
-      const tags = s.texts.filter((c) => c.slot === 'tag');
-      for (const cue of tags) {
-        expect(cue.lines.length, s.id).toBe(1);
-        expect(cue.lines[0]!.length, `${s.id}: ${cue.lines[0]}`).toBeLessThanOrEqual(6);
+  it('shows the points each tile is worth, and they add up to the real score change', () => {
+    for (const s of scripts.filter((x) => ['spot', 'flip', 'comeback', 'close', 'blitz'].includes(x.format))) {
+      const m = library.moments.find((x) => x.id === s.scenes[0]!.momentId)!;
+      const before = rebuildMoment(m);
+      const after = apply(before, m.key);
+      const forward = s.format === 'flip' ? s.points : s.points;
+      const mine = forward.filter((p) => p.side === 0).reduce((n, p) => n + p.value, 0);
+      expect(mine, s.id).toBe(score(after, 0) - score(before, 0));
+      for (const p of forward) {
+        // every number is a tile's own worth: 1, or 2 on gold
+        expect([1, 2], `${s.id} ${p.text}`).toContain(Math.abs(p.value));
+        expect(Math.abs(p.value)).toBe(before.terrain[p.key] === 'rich' ? 2 : 1);
+        expect(p.text).toBe(p.value > 0 ? `+${p.value}` : `-${Math.abs(p.value)}`);
+        if (p.side === 1) expect(p.value).toBeLessThan(0);
       }
-      if (s.clock) continue;
-      for (let t = 0; t < s.durationMs; t += 100) expect(tags.some((c) => t >= c.from && t <= c.to), `${s.id} @${t}`).toBe(true);
+      // their loss, less what was taken from them tile for tile, is what the red numbers say
+      const theirs = forward.filter((p) => p.side === 1).reduce((n, p) => n + p.value, 0);
+      expect(theirs).toBeGreaterThanOrEqual(score(after, 1) - score(before, 1));
     }
+  });
+
+  it('keeps the light on the move: every move has a spotlight on exactly the hexes that change', () => {
+    for (const s of scripts) {
+      const steps = s.shots.flatMap((shot) => shot.steps).filter((st) => st.to > st.from || s.format === 'ab');
+      for (const step of steps) {
+        const spot = s.spots.find((x) => x.from <= step.at && x.to >= step.at);
+        expect(spot, `${s.id} @${step.at}`).toBeTruthy();
+        expect([...spot!.keys].sort(), s.id).toEqual([...new Set(step.tiles.map((a) => a.key))].sort());
+      }
+    }
+  });
+
+  it('says who is who without a word: a ring on each real home in the first two seconds', () => {
+    for (const s of scripts) {
+      const first = s.scenes[s.shots[0]!.scene]!.states[0]!;
+      expect(s.intro, s.id).toBeTruthy();
+      expect(first.board[s.intro!.mine], s.id).toMatchObject({ owner: 0, root: true });
+      expect(first.board[s.intro!.theirs], s.id).toMatchObject({ owner: 1, root: true });
+      expect(s.intro!.from).toBeGreaterThan(0);
+      expect(s.intro!.to).toBeLessThanOrEqual(2000);
+    }
+  });
+
+  it('ends on the real result in plain words: the player in green over the opponent in red', () => {
+    for (const s of scripts.filter((x) => (x.format === 'spot' || x.format === 'comeback') && !x.scenes[0]!.states[1]!.result)) {
+      const cue = s.texts.find((c) => /^YOU \d+\.$/.test(c.lines[0] ?? ''));
+      expect(cue, s.id).toBeTruthy();
+      expect(cue!.lines).toEqual([`YOU ${s.facts.scoreAfter[0]}.`, `THEM ${s.facts.scoreAfter[1]}.`]);
+      expect(cue!.tones).toEqual(['green', 'red']);
+      expect(cue!.from, s.id).toBeGreaterThan(s.shots[0]!.steps[0]!.settle - 400);
+    }
+  });
+
+  it('has one display and nothing else carrying words', () => {
+    for (const s of scripts) for (const cue of s.texts) expect(cue.slot, s.id).toBe('hook');
   });
 
   it('counts down on the big display, never over the board, and never while words are on it', () => {
@@ -213,8 +334,7 @@ describe('the formats, one by one', () => {
   it('Spot the Move: question, wordless hint, 3-2-1, slow reveal, numbered', () => {
     const s = one('spot');
     expect(s.countdown.map((c) => c.n)).toEqual([3, 2, 1]);
-    expect(s.texts.some((c) => c.slot === 'tag' && c.lines.join(' ') === 'NO.007')).toBe(true);
-    expect(seriesTag(14)).toBe('NO.014');
+    expect(s.texts.some((c) => /NO\.\s?007|#007/.test(c.lines.join(' ')))).toBe(false);
     const hint = s.shots[0]!.hand.lit[0]!;
     expect(hint.to).toBeLessThanOrEqual(s.shots[0]!.steps[0]!.at);
     expect(s.shots[0]!.steps[0]!.at).toBeGreaterThan(s.countdown[2]!.at);
@@ -247,13 +367,13 @@ describe('the formats, one by one', () => {
   it('Easy / Medium / Hard: three puzzles, then their three answers', () => {
     const s = one('emh');
     expect(s.scenes.length).toBe(3);
-    expect(s.shots.length).toBe(6);
+    // three looks, three answers, and the return to the first frame
+    expect(s.shots.length).toBe(7);
     expect(s.shots.slice(0, 3).every((shot) => shot.steps.length === 0)).toBe(true);
-    expect(s.shots.slice(3).every((shot) => shot.steps.length === 1)).toBe(true);
+    expect(s.shots.slice(3, 6).every((shot) => shot.steps.length === 1)).toBe(true);
     expect(s.texts.filter((c) => c.slot === 'hook' && /^(EASY|MEDIUM|HARD)\.$/.test(c.lines[0]!)).map((c) => c.lines[0])).toEqual(['EASY.', 'MEDIUM.', 'HARD.']);
-    expect(s.texts.filter((c) => c.slot === 'tag' && / OF 3$/.test(c.lines[0]!)).map((c) => c.lines[0])).toEqual(['1 OF 3', '2 OF 3', '3 OF 3']);
-    // in the answers, the small display names the level and the big one says what the move did
-    expect(s.texts.filter((c) => c.slot === 'tag' && /^(EASY|MEDIUM|HARD)$/.test(c.lines[0]!)).map((c) => c.lines[0])).toEqual(['EASY', 'MEDIUM', 'HARD']);
+    // in the answers, each label carries its level: "HARD: 3 PLACED." over "9 WIPED OUT."
+    expect(s.texts.filter((c) => /^(EASY|MEDIUM|HARD): /.test(c.lines[0]!)).map((c) => c.lines[0]!.split(':')[0])).toEqual(['EASY', 'MEDIUM', 'HARD']);
   });
 
   it('Would You Play It?: two real moves, then the result of each', () => {

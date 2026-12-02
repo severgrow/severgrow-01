@@ -19,8 +19,12 @@ export const preflight = (script: ClipScript, moments: readonly Moment[], sound?
   checks.push({ ok: most <= 6, label: 'Six words or fewer at once', detail: `The most on screen at one time is ${most}.` });
   const seconds = script.durationMs / 1000;
   checks.push({ ok: seconds >= 8 && seconds <= 20, label: 'Between 8 and 20 seconds', detail: `${seconds.toFixed(1)} s.` });
-  const inside = Object.values(LAYOUT.slots).every((r) => r.x >= SAFE.left && r.x + r.w <= SAFE.right && r.y >= SAFE.top && r.y + r.h <= SAFE.bottom);
-  checks.push({ ok: inside, label: 'Words clear of the platform buttons', detail: 'Every word, the score and the cards sit inside the safe zone (turn on "Safe zones" to see it).' });
+  // words must be readable: clear of the top bar, the caption and the button rail
+  const words = [LAYOUT.slots.hook, LAYOUT.slots.bar, LAYOUT.slots.watermark];
+  const clear = words.every((r) => r.y >= SAFE.top && r.y + r.h <= SAFE.bottom && (r.x + r.w <= SAFE.right || r.y + r.h <= SAFE.railTop));
+  const hand = LAYOUT.slots.hand;
+  const numbers = hand.y + hand.h * 0.3 <= SAFE.bottom && hand.y + hand.h <= SAFE.floor;
+  checks.push({ ok: clear && numbers, label: 'Words clear of the platform buttons', detail: 'The words and the site name sit clear of the top bar, the caption and the button rail; every card\'s number is above the caption line (turn on "Safe zones" to see it).' });
   const bad = moments.map((m) => ({ m, check: verifyMoment(m) })).filter((x) => !x.check.ok);
   checks.push({
     ok: bad.length === 0,

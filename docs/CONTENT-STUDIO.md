@@ -12,15 +12,40 @@ cards, LED lettering and sounds, and the correct answer. It is louder than the g
 effects) but never fake. No move that cannot happen, no feature the game does not have, nothing that
 is only on /test (no skins, no experimental modes), no ranking or review claims.
 
-Three owner directions from 2026-12-02 are part of that rule and are held by tests:
+The owner's directions from 2026-12-02 are part of that rule and are held by tests:
 
-- **No "puzzle".** The game has no puzzle mode, so no clip, caption or page text promises one. The
-  series is numbered on the small display ("NO.014").
+- **No "puzzle".** The game has no puzzle mode, so no clip, caption or page text promises one.
 - **A stranger's words.** Viewers do not know what a Bloom or a Blast is. The display never names a
-  move; it counts what was just watched ("3 PLACED. 9 WIPED OUT."). The how-to clip teaches the game
-  in plain words (match cards, place tiles, bomb theirs).
-- **FUTASAKU.COM covers nothing.** The site's name has a row of its own under the board. The frame is
-  built on one centre line; the score and the series number are twin displays mirrored about it.
+  move; it counts what was just watched ("3 PLACED. 9 WIPED OUT."), then gives the result ("YOU 9."
+  in green over "THEM 6." in red). The how-to clip teaches the game in plain words (match cards,
+  place tiles, bomb theirs).
+- **Four things on one centre line, nothing else.** The display with the words; the board; the
+  site's name; the hand. There is no score display and no number display on screen. The score is
+  told by the points that rise from each tile as it changes (+1, +2 on gold, -1) and by the result
+  line. Each clip's number lives in its caption and its file name.
+- **FUTASAKU.COM covers nothing** and is set in the game menu's own title face (Besley 800, upper
+  case). It has a row of its own, with the same air above it (to the board) and below it (to the
+  cards).
+- **Use the screen.** The platforms draw their buttons and caption over the picture, so the picture
+  may run under them; only what must be read stays clear. The words and the site name sit clear of
+  the top bar, the caption and the button rail. The board is 77% of the frame wide (the tips of its
+  right-hand hexes run under the rail). The hand starts above the caption line, so every card's
+  number is in the clear, and the rest of the cards runs under the caption, the way the hand sits
+  at the bottom of the game.
+- **Slow enough to follow.** Every move is stretched by one pace value (`PACE` in
+  `src/studio/script.ts`); a tile never takes less than a quarter of a second, and a long run of
+  tiles is fitted into its window so no clip drags.
+- **Every clip loops.** The end card covers the frame, the first position is put back behind it,
+  and the card lifts: the last frame is the first frame, pixel for pixel, in all eight formats.
+
+What makes a move easy to read (all of it only in the studio, none of it in the game):
+
+- **Who is who, without a word:** in the first second a green ring pulses on the player's home and
+  a red one on the opponent's.
+- **The points rise from the tiles:** each changed tile shows what it is worth, in its side's colour.
+- **The spotlight:** while a move plays, the rest of the board steps back, and a tile about to be
+  wiped out is ringed in red just before it goes.
+- **The result line:** after the move, the display gives both scores in plain words.
 
 ## How it is built
 
@@ -64,11 +89,11 @@ Art Lab is built. The game's bundle never imports it (`web/tests/studio-route.te
 ## The formats
 
 Each is 8 to 20 seconds, 9:16, hook lit on the first frame, six words or fewer on screen at once,
-with two or three hook lines to test.
+with two or three hook lines to test. Every one loops back into its own first frame.
 
 | Format | Id | What it does |
 | --- | --- | --- |
-| Spot the Move | `p014` | Freeze, question, wordless hint (the answer's cards glow), 3 · 2 · 1 on the display, the move in slow motion, the score rolls and locks, end card. |
+| Spot the Move | `p014` | Freeze, question, wordless hint (the answer's cards glow), 3 · 2 · 1 on the display, the move in slow motion, what it did, the result, end card. |
 | Satisfying Flip | `f003` | No question. A big move in slow motion, tiles turning one by one with rising pitch. Rewinds into its own first frame, so it loops. |
 | Comeback | `c002` | "DOWN 11. LAST TURN." Then the move that wins it. |
 | Easy / Medium / Hard | `e001` | Three positions, then their three answers. |
