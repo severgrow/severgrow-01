@@ -196,6 +196,37 @@ describe('the display on a clip', () => {
   });
 });
 
+describe('the film grain on a clip', () => {
+  it('is the game\'s one grain, painted last, over everything', () => {
+    // owner, 2026-12-02: "on top of everything we put the same grain we put everywhere in game"
+    const painter = read('../src/studio/render.ts');
+    // the very function the game's replay videos use, which paints the game's own tile at its own strength
+    expect(painter).toContain("import { paintReplayFilm, warmReplayFilm } from '../replay/poster.js';");
+    const film = read('../src/replay/poster.ts');
+    expect(film).toContain("import { FILM_GRAIN_OPACITY, FILM_GRAIN_URL } from '../player/atmosphere.js';");
+    expect(film).toContain('g.globalAlpha = FILM_GRAIN_OPACITY * gain;');
+    expect(read('../src/player/atmosphere.ts')).toMatch(/#futa04-film-grain \{[^}]*opacity: \.085;/);
+    // it is the last thing painted in a frame: after the end card, before only the preview's safe-zone guide
+    const frame = painter.slice(painter.indexOf('export const drawFrame'));
+    const grain = frame.indexOf('paintReplayFilm(g, FRAME.w, FRAME.h, o.film ?? 1);');
+    expect(grain).toBeGreaterThan(frame.indexOf('drawEndCard(g, script, art, t, end);'));
+    expect(grain).toBeGreaterThan(frame.indexOf('drawHand('));
+    expect(grain).toBeGreaterThan(frame.indexOf('drawTexts('));
+    const after = frame.slice(grain + 10);
+    expect(after.match(/\bdraw[A-Z]\w+\(/g)).toEqual(['drawSafeZones(']);
+    // and it is ready before the first frame is painted
+    expect(painter).toContain('await warmReplayFilm();');
+  });
+
+  it('survives the video encoder the way the game\'s own replay videos do', () => {
+    const exporter = read('../src/studio/export.ts');
+    expect(exporter).toContain("import { matchReplayFilm } from '../replay/film-calibration.js';");
+    expect(exporter).toContain('drawFrame(g, script, art, (i * 1000) / fps, { film: keyFrame ? film.key : film.frame });');
+    // the cover picture and the preview carry the game's own strength, never a lifted one
+    expect(exporter.slice(exporter.indexOf('export const coverOf'), exporter.indexOf('export const exportClip'))).toContain('drawFrame(g, script, art, 0);');
+  });
+});
+
 describe('sharing a clip', () => {
   it('opens the share sheet straight from the tap, with the video only, and copies the caption beside it', () => {
     const page = read('../src/studio/main.ts');

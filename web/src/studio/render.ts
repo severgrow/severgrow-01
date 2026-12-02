@@ -11,6 +11,7 @@ import { STRIKE_ART_ASPECT, strikeLook } from '../logic/strike.js';
 import { cardArtUrl } from '../ui/card-art.js';
 import type { CardFace } from '../ui/card-art.js';
 import { WORDMARK_URL } from '../player/branding.js';
+import { paintReplayFilm, warmReplayFilm } from '../replay/poster.js';
 import { captureBoard } from './capture.js';
 import type { BoardShots, HexBox } from './capture.js';
 import {
@@ -25,7 +26,15 @@ export type StudioArt = {
   wordmark: HTMLImageElement | null;
 };
 
-export type DrawOptions = { safeZones?: boolean };
+export type DrawOptions = {
+  safeZones?: boolean;
+  /**
+   * How strongly the game's film grain is painted: 1 is the game's own strength (the preview, the
+   * cover). The exporter passes the gain the game's replay videos use for this encoder, measured so
+   * the grain in the finished file looks the way it does in the game (replay/film-calibration.ts).
+   */
+  film?: number;
+};
 
 /** The game menu's title face (fonts-futa04.css: Besley 800, upper case, tight). */
 const NAME_FACE = "'Besley', Georgia, serif";
@@ -59,6 +68,8 @@ const sharedArt = (): Promise<Omit<StudioArt, 'scenes'>> => {
     // the menu's own display face for the site's name, and the game's numerals for the points
     await Promise.all([document.fonts.load(`800 48px ${NAME_FACE}`), document.fonts.load(`700 40px ${POINTS_FACE}`)]).catch(() => undefined);
     await document.fonts.ready;
+    // the game's own film grain, made ready once (replay/poster.ts: the tile the game itself uses)
+    await warmReplayFilm();
     return { cards, wordmark: word ?? null };
   })();
   return shared;
@@ -1356,6 +1367,11 @@ export const drawFrame = (g: CanvasRenderingContext2D, script: ClipScript, art: 
   drawHand(g, art, shot, t, space, view);
   drawCountdown(g, script, t);
   drawEndCard(g, script, art, t, end);
+  // THE GAME'S FILM GRAIN, ON TOP OF EVERYTHING (owner, 2026-12-02: "on top of everything we put the
+  // same grain we put everywhere in game"). It is the game's one grain, the very tile and strength of
+  // #futa04-film-grain, painted by the same function the game's replay videos use, as the last thing
+  // in the frame: over the board, the cards, the display, the site name and the end card alike.
+  paintReplayFilm(g, FRAME.w, FRAME.h, o.film ?? 1);
   if (o.safeZones) drawSafeZones(g);
   g.restore();
 };

@@ -184,8 +184,36 @@ try {
         lines[name]!.push(lum[128]!);
       }
     }
-    const corner = g.getImageData(0, 0, 24, 24).data;
-    return { lines, corner: [corner[0], corner[1], corner[2]], foot: S.BOARD_FOOT };
+    // the far corner, by its middle value per channel (single pixels carry the film grain now)
+    const far = g.getImageData(0, 0, 24, 24).data;
+    const corner = [0, 1, 2].map((ch) => {
+      const values: number[] = [];
+      for (let i = ch; i < far.length; i += 4) values.push(far[i]!);
+      return values.sort((p, q) => p - q)[values.length >> 1]!;
+    });
+    // THE FILM GRAIN: how much neighbouring pixels differ, on flat ground and on the end card
+    const spread: Record<string, number> = {};
+    const end = document.createElement('canvas');
+    end.width = 1080;
+    end.height = 1920;
+    R.drawFrame(end.getContext('2d')!, script, art, script.endCard.from + 900);
+    for (const [name, ctx, x, y] of [['onTheBackground', g, 8, 8], ['underTheCards', g, 500, 1820], ['onTheEndCard', end.getContext('2d')!, 8, 8], ['inTheMiddleOfTheEndCard', end.getContext('2d')!, 500, 1500]] as const) {
+      const d = ctx.getImageData(x, y, 60, 60).data;
+      let sum = 0;
+      let sq = 0;
+      let n = 0;
+      for (let row = 0; row < 60; row++) {
+        for (let col = 1; col < 59; col++) {
+          const i = (row * 60 + col) * 4;
+          const diff = d[i]! - (d[i - 4]! + d[i + 4]!) / 2;
+          sum += diff;
+          sq += diff * diff;
+          n++;
+        }
+      }
+      spread[name] = Math.sqrt(Math.max(0, sq / n - (sum / n) ** 2));
+    }
+    return { lines, corner, spread, foot: S.BOARD_FOOT };
   }, ROOT);
   for (const [name, line] of Object.entries(field.lines)) {
     let step = 0;
@@ -198,7 +226,11 @@ try {
   check(Math.max(...left) - Math.min(...left) >= 3, `the glow is there: the edge of the frame is lighter beside the board than far from it (${Math.min(...left).toFixed(1)} to ${Math.max(...left).toFixed(1)})`);
   check(Math.max(...under) - under[0]! >= 10, `and brightest close under the board (${under[0]!.toFixed(1)} at the edge, ${Math.max(...under).toFixed(1)} under the board)`);
   check(left.every((v, i) => Math.abs(v - right[i]!) <= 1.5), 'it is the same on the left as on the right');
-  check(field.corner.every((v, i) => Math.abs(v! - [10, 10, 11][i]!) <= 3), `far from the board the frame is still the game's near-black (${field.corner.join(',')})`);
+  check(field.corner.every((v, i) => Math.abs(v! - [10, 10, 11][i]!) <= 5), `far from the board the frame is still the game's near-black (${field.corner.join(',')})`);
+  // THE GAME'S FILM GRAIN IS ON TOP OF EVERYTHING (owner, 2026-12-02), the end card included
+  for (const [name, value] of Object.entries(field.spread)) check(value >= 0.5 && value <= 6, `${name}: the film grain is there, and fine (pixel-to-pixel spread ${value.toFixed(2)} levels)`);
+  const spreads = Object.values(field.spread);
+  check(Math.max(...spreads) / Math.min(...spreads) <= 1.6, `and it is the same strength everywhere (${spreads.map((v) => v.toFixed(2)).join(', ')})`);
 
   for (const seam of seams) check(seam.worst === 0, `${seam.format}: the last frame is the first frame, pixel for pixel (worst difference ${seam.worst})`);
   check(seams.length === 10, 'all ten formats were checked for their loop');

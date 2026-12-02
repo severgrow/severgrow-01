@@ -64,6 +64,13 @@ The display has a character, and a colour (owner, 2026-12-02):
   clip can never say something the game does not.
 - **Warm dots.** The neutral words are a deeper amber, and every dot is a little smaller with a
   softer glow: yellowish, not white.
+- **The game's film grain, on top of everything.** The last thing painted in every frame is the
+  game's one grain: the very tile and strength of `#futa04-film-grain`
+  (`web/src/player/atmosphere.ts`), painted by the function the game's own replay videos use
+  (`paintReplayFilm`, `web/src/replay/poster.ts`), over the board, the cards, the display, the site
+  name and the end card alike. On export it is lifted by the amount the game's replay videos
+  measure for the encoder (`matchReplayFilm`), so the finished file shows it as the game does; the
+  preview and the cover carry the game's own strength.
 
 How it moves (the "opposite of cringe" pass: elegant, tactile, quiet technology):
 

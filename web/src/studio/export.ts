@@ -8,6 +8,7 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { drawFrame, loadArt } from './render.js';
 import type { StudioArt } from './render.js';
+import { matchReplayFilm } from '../replay/film-calibration.js';
 import { mixSound } from './audio.js';
 import { MIX_SAMPLE_RATE, wavBytes } from '../../../src/studio/loudness.js';
 import { FRAME } from '../../../src/studio/script.js';
@@ -127,14 +128,21 @@ export const exportClip = async (script: ClipScript, o: ExportOptions = {}): Pro
   });
   video.configure(videoConfig(fps));
 
+  // A codec can smooth away a grain this fine. The game's replay videos measure, once per encoder,
+  // how much the grain must be lifted on key frames and on the frames between them so the finished
+  // file shows it as the game does; a clip uses the same measurement (and the plain grain if the
+  // browser cannot make it).
+  const film = await matchReplayFilm(canvas, videoConfig(fps), (gain) => drawFrame(g, script, art, 0, { film: gain })).catch(() => ({ key: 1, frame: 1 }));
+
   const frames = Math.round((script.durationMs / 1000) * fps);
   const micros = 1_000_000 / fps;
   for (let i = 0; i < frames; i++) {
     if (failed) throw failed;
+    const keyFrame = i % (fps * 2) === 0;
     // THE VIRTUAL CLOCK: frame i is the clip at exactly i / fps seconds
-    drawFrame(g, script, art, (i * 1000) / fps);
+    drawFrame(g, script, art, (i * 1000) / fps, { film: keyFrame ? film.key : film.frame });
     const frame = new VideoFrame(canvas, { timestamp: Math.round(i * micros), duration: Math.round(micros) });
-    video.encode(frame, { keyFrame: i % (fps * 2) === 0 });
+    video.encode(frame, { keyFrame });
     frame.close();
     if (video.encodeQueueSize > 6) await new Promise<void>((r) => video.addEventListener('dequeue', () => r(), { once: true }));
     if (i % 5 === 0) {
