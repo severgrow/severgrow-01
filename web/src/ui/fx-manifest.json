@@ -4,64 +4,64 @@
  "slot_seconds": 0.4,
  "sounds": {
   "blast": {
-   "audible": 1.227,
-   "centroid_hz": 1207,
-   "kb": 12.5,
+   "audible": 1.447,
+   "centroid_hz": 1214,
+   "kb": 14.8,
    "layer": "moment",
-   "loud_db": -14.0,
-   "peak_db": -9.9,
-   "phone_loss_db": 5.3,
-   "seconds": 1.25
+   "loud_db": -19.0,
+   "peak_db": -14.9,
+   "phone_loss_db": 5.2,
+   "seconds": 1.47
   },
   "bloom": {
-   "audible": 0.74,
-   "centroid_hz": 1992,
-   "kb": 8.2,
+   "audible": 1.29,
+   "centroid_hz": 2017,
+   "kb": 13.5,
    "layer": "moment",
-   "loud_db": -16.0,
-   "peak_db": -7.2,
+   "loud_db": -21.0,
+   "peak_db": -12.4,
    "phone_loss_db": 0.2,
-   "seconds": 0.795
+   "seconds": 1.345
   },
   "bloom-grand": {
-   "audible": 1.118,
-   "centroid_hz": 2225,
-   "kb": 11.8,
+   "audible": 1.44,
+   "centroid_hz": 2242,
+   "kb": 15.1,
    "layer": "moment",
-   "loud_db": -15.0,
-   "peak_db": -5.7,
+   "loud_db": -20.0,
+   "peak_db": -10.8,
    "phone_loss_db": 0.1,
-   "seconds": 1.17
+   "seconds": 1.49
   },
   "bomb": {
-   "audible": 0.623,
-   "centroid_hz": 927,
-   "kb": 6.7,
+   "audible": 1.123,
+   "centroid_hz": 939,
+   "kb": 11.5,
    "layer": "moment",
-   "loud_db": -15.0,
-   "peak_db": -9.9,
-   "phone_loss_db": 5.8,
-   "seconds": 0.648
+   "loud_db": -20.0,
+   "peak_db": -14.9,
+   "phone_loss_db": 5.5,
+   "seconds": 1.148
   },
   "card-a": {
-   "audible": 0.048,
-   "centroid_hz": 4264,
-   "kb": 1.0,
+   "audible": 0.042,
+   "centroid_hz": 2073,
+   "kb": 0.8,
    "layer": "touch",
    "loud_db": -27.0,
-   "peak_db": -7.4,
-   "phone_loss_db": 4.2,
-   "seconds": 0.06
+   "peak_db": -11.8,
+   "phone_loss_db": 0.1,
+   "seconds": 0.042
   },
   "card-b": {
-   "audible": 0.053,
-   "centroid_hz": 4559,
-   "kb": 1.0,
+   "audible": 0.04,
+   "centroid_hz": 2422,
+   "kb": 0.8,
    "layer": "touch",
    "loud_db": -27.0,
-   "peak_db": -5.1,
-   "phone_loss_db": 0.3,
-   "seconds": 0.06
+   "peak_db": -12.9,
+   "phone_loss_db": 0.1,
+   "seconds": 0.042
   },
   "close": {
    "audible": 0.137,
@@ -88,8 +88,8 @@
    "centroid_hz": 1476,
    "kb": 1.6,
    "layer": "moment",
-   "loud_db": -18.0,
-   "peak_db": -3.6,
+   "loud_db": -23.0,
+   "peak_db": -8.6,
    "phone_loss_db": 0.1,
    "seconds": 0.13
   },
@@ -98,110 +98,90 @@
    "centroid_hz": 1124,
    "kb": 4.9,
    "layer": "moment",
-   "loud_db": -16.0,
-   "peak_db": -7.4,
+   "loud_db": -21.0,
+   "peak_db": -12.4,
    "phone_loss_db": 5.9,
    "seconds": 0.462
   },
   "cut-huge": {
-   "audible": 0.925,
+   "audible": 1.325,
    "centroid_hz": 1159,
-   "kb": 9.7,
+   "kb": 13.5,
    "layer": "moment",
-   "loud_db": -15.0,
-   "peak_db": -10.2,
-   "phone_loss_db": 6.0,
-   "seconds": 0.95
+   "loud_db": -20.0,
+   "peak_db": -15.2,
+   "phone_loss_db": 5.8,
+   "seconds": 1.35
   },
   "cut-me": {
    "audible": 0.307,
    "centroid_hz": 595,
    "kb": 3.8,
    "layer": "moment",
-   "loud_db": -20.0,
-   "peak_db": -7.0,
+   "loud_db": -25.0,
+   "peak_db": -12.0,
    "phone_loss_db": 6.0,
    "seconds": 0.342
   },
   "deal": {
-   "audible": 0.201,
-   "centroid_hz": 2303,
-   "kb": 2.3,
+   "audible": 0.215,
+   "centroid_hz": 2332,
+   "kb": 2.6,
    "layer": "growth",
    "loud_db": -24.0,
-   "peak_db": -8.7,
-   "phone_loss_db": 2.8,
-   "seconds": 0.208
+   "peak_db": -11.5,
+   "phone_loss_db": 0.1,
+   "seconds": 0.22
   },
   "deal-a": {
-   "audible": 0.053,
-   "centroid_hz": 1865,
+   "audible": 0.061,
+   "centroid_hz": 2203,
    "kb": 1.0,
    "layer": "growth",
    "loud_db": -25.0,
-   "peak_db": -9.3,
-   "phone_loss_db": 2.6,
-   "seconds": 0.055
+   "peak_db": -12.5,
+   "phone_loss_db": 0.1,
+   "seconds": 0.062
   },
   "deal-b": {
-   "audible": 0.053,
-   "centroid_hz": 2058,
+   "audible": 0.058,
+   "centroid_hz": 2305,
    "kb": 1.0,
    "layer": "growth",
    "loud_db": -25.0,
-   "peak_db": -8.1,
-   "phone_loss_db": 2.4,
-   "seconds": 0.055
+   "peak_db": -11.1,
+   "phone_loss_db": 0.1,
+   "seconds": 0.062
   },
   "deal-c": {
-   "audible": 0.053,
-   "centroid_hz": 1918,
+   "audible": 0.059,
+   "centroid_hz": 2421,
    "kb": 1.0,
    "layer": "growth",
    "loud_db": -25.0,
-   "peak_db": -8.0,
-   "phone_loss_db": 2.5,
-   "seconds": 0.055
+   "peak_db": -12.0,
+   "phone_loss_db": 0.1,
+   "seconds": 0.062
   },
   "deal-d": {
-   "audible": 0.053,
-   "centroid_hz": 2370,
+   "audible": 0.059,
+   "centroid_hz": 2356,
    "kb": 1.0,
    "layer": "growth",
    "loud_db": -25.0,
-   "peak_db": -5.9,
-   "phone_loss_db": 2.0,
-   "seconds": 0.055
-  },
-  "deck-cut": {
-   "audible": 0.143,
-   "centroid_hz": 2234,
-   "kb": 2.1,
-   "layer": "growth",
-   "loud_db": -26.0,
-   "peak_db": -16.0,
-   "phone_loss_db": 0.0,
-   "seconds": 0.181
+   "peak_db": -12.6,
+   "phone_loss_db": 0.1,
+   "seconds": 0.062
   },
   "deck-down": {
    "audible": 0.122,
-   "centroid_hz": 748,
+   "centroid_hz": 905,
    "kb": 2.1,
    "layer": "growth",
    "loud_db": -22.0,
-   "peak_db": -7.9,
-   "phone_loss_db": 5.1,
+   "peak_db": -8.1,
+   "phone_loss_db": 4.8,
    "seconds": 0.181
-  },
-  "deck-square": {
-   "audible": 0.184,
-   "centroid_hz": 779,
-   "kb": 2.8,
-   "layer": "growth",
-   "loud_db": -24.0,
-   "peak_db": -11.2,
-   "phone_loss_db": 3.3,
-   "seconds": 0.243
   },
   "done": {
    "audible": 0.109,
@@ -214,34 +194,34 @@
    "seconds": 0.11
   },
   "draw-a": {
-   "audible": 0.062,
-   "centroid_hz": 2065,
-   "kb": 1.0,
+   "audible": 0.088,
+   "centroid_hz": 2373,
+   "kb": 1.3,
    "layer": "growth",
    "loud_db": -23.0,
-   "peak_db": -5.9,
-   "phone_loss_db": 4.3,
-   "seconds": 0.068
+   "peak_db": -11.5,
+   "phone_loss_db": 0.1,
+   "seconds": 0.095
   },
   "draw-b": {
-   "audible": 0.062,
-   "centroid_hz": 2665,
-   "kb": 1.0,
+   "audible": 0.087,
+   "centroid_hz": 2555,
+   "kb": 1.3,
    "layer": "growth",
    "loud_db": -23.0,
-   "peak_db": -7.7,
-   "phone_loss_db": 3.5,
-   "seconds": 0.068
+   "peak_db": -10.3,
+   "phone_loss_db": 0.1,
+   "seconds": 0.095
   },
   "draw-c": {
-   "audible": 0.062,
-   "centroid_hz": 1924,
-   "kb": 1.0,
+   "audible": 0.08,
+   "centroid_hz": 2437,
+   "kb": 1.3,
    "layer": "growth",
    "loud_db": -23.0,
-   "peak_db": -8.3,
-   "phone_loss_db": 4.0,
-   "seconds": 0.068
+   "peak_db": -10.8,
+   "phone_loss_db": 0.1,
+   "seconds": 0.095
   },
   "draw-game": {
    "audible": 0.931,
@@ -258,27 +238,27 @@
    "centroid_hz": 1737,
    "kb": 7.2,
    "layer": "growth",
-   "loud_db": -22.0,
-   "peak_db": -14.3,
+   "loud_db": -27.0,
+   "peak_db": -19.3,
    "phone_loss_db": 0.0,
    "seconds": 0.7
   },
   "flip": {
-   "audible": 0.222,
-   "centroid_hz": 1189,
+   "audible": 0.205,
+   "centroid_hz": 1818,
    "kb": 3.1,
    "layer": "growth",
    "loud_db": -23.0,
-   "peak_db": -12.1,
-   "phone_loss_db": 1.3,
-   "seconds": 0.287
+   "peak_db": -10.6,
+   "phone_loss_db": 0.8,
+   "seconds": 0.27
   },
   "glass": {
    "audible": 3.532,
    "centroid_hz": 1375,
    "kb": 28.4,
    "layer": "growth",
-   "loud_db": -23.0,
+   "loud_db": -28.0,
    "measured_hz": [
     440.19,
     522.95,
@@ -301,7 +281,7 @@
     1174.66,
     1318.51
    ],
-   "peak_db": -15.1,
+   "peak_db": -20.1,
    "phone_loss_db": 2.1,
    "phone_loss_notes": [
     2.1,
@@ -377,42 +357,42 @@
    "seconds": 0.07
   },
   "land-top": {
-   "audible": 0.499,
-   "centroid_hz": 1619,
-   "kb": 5.9,
+   "audible": 0.682,
+   "centroid_hz": 1629,
+   "kb": 7.7,
    "layer": "growth",
-   "loud_db": -20.0,
-   "peak_db": -12.6,
+   "loud_db": -25.0,
+   "peak_db": -17.7,
    "phone_loss_db": 0.1,
-   "seconds": 0.552
+   "seconds": 0.732
   },
   "lead": {
    "audible": 0.526,
    "centroid_hz": 2301,
    "kb": 6.1,
    "layer": "moment",
-   "loud_db": -21.0,
-   "peak_db": -14.3,
+   "loud_db": -26.0,
+   "peak_db": -19.3,
    "phone_loss_db": 0.0,
    "seconds": 0.575
   },
   "lock": {
-   "audible": 0.415,
-   "centroid_hz": 1181,
-   "kb": 4.9,
+   "audible": 0.697,
+   "centroid_hz": 1250,
+   "kb": 7.7,
    "layer": "growth",
-   "loud_db": -20.0,
-   "peak_db": -8.2,
-   "phone_loss_db": 2.2,
-   "seconds": 0.47
+   "loud_db": -25.0,
+   "peak_db": -13.5,
+   "phone_loss_db": 2.1,
+   "seconds": 0.75
   },
   "lose": {
    "audible": 1.175,
    "centroid_hz": 944,
    "kb": 12.3,
    "layer": "moment",
-   "loud_db": -19.0,
-   "peak_db": -9.5,
+   "loud_db": -24.0,
+   "peak_db": -14.5,
    "phone_loss_db": 2.0,
    "seconds": 1.21
   },
@@ -421,8 +401,8 @@
    "centroid_hz": 1139,
    "kb": 8.2,
    "layer": "moment",
-   "loud_db": -18.0,
-   "peak_db": -9.4,
+   "loud_db": -23.0,
+   "peak_db": -14.4,
    "phone_loss_db": 0.3,
    "seconds": 0.79
   },
@@ -431,8 +411,8 @@
    "centroid_hz": 545,
    "kb": 2.3,
    "layer": "touch",
-   "loud_db": -26.0,
-   "peak_db": -12.9,
+   "loud_db": -31.0,
+   "peak_db": -17.9,
    "phone_loss_db": 4.8,
    "seconds": 0.192
   },
@@ -441,57 +421,47 @@
    "centroid_hz": 1320,
    "kb": 6.7,
    "layer": "growth",
-   "loud_db": -23.0,
-   "peak_db": -16.0,
+   "loud_db": -28.0,
+   "peak_db": -21.0,
    "phone_loss_db": 0.0,
    "seconds": 0.64
-  },
-  "riffle": {
-   "audible": 0.317,
-   "centroid_hz": 2306,
-   "kb": 4.4,
-   "layer": "growth",
-   "loud_db": -24.0,
-   "peak_db": -10.6,
-   "phone_loss_db": 0.0,
-   "seconds": 0.401
   },
   "rise": {
    "audible": 0.59,
    "centroid_hz": 574,
    "kb": 6.9,
    "layer": "growth",
-   "loud_db": -25.0,
-   "peak_db": -19.2,
+   "loud_db": -31.0,
+   "peak_db": -25.2,
    "phone_loss_db": 1.4,
    "seconds": 0.66
   },
-  "start": {
-   "audible": 0.874,
-   "centroid_hz": 1121,
-   "kb": 9.5,
-   "layer": "moment",
-   "loud_db": -20.0,
-   "peak_db": -10.1,
-   "phone_loss_db": 0.3,
-   "seconds": 0.925
-  },
-  "stream": {
-   "audible": 0.351,
-   "centroid_hz": 2167,
-   "kb": 4.4,
+  "shuffle": {
+   "audible": 0.68,
+   "centroid_hz": 2175,
+   "kb": 7.7,
    "layer": "growth",
-   "loud_db": -26.0,
-   "peak_db": -8.8,
-   "phone_loss_db": 0.0,
-   "seconds": 0.393
+   "loud_db": -23.0,
+   "peak_db": -9.9,
+   "phone_loss_db": 1.4,
+   "seconds": 0.74
+  },
+  "start": {
+   "audible": 1.173,
+   "centroid_hz": 1126,
+   "kb": 12.3,
+   "layer": "moment",
+   "loud_db": -25.0,
+   "peak_db": -15.2,
+   "phone_loss_db": 0.3,
+   "seconds": 1.225
   },
   "take-a": {
    "audible": 3.575,
    "centroid_hz": 982,
    "kb": 28.4,
    "layer": "growth",
-   "loud_db": -19.5,
+   "loud_db": -24.5,
    "measured_hz": [
     219.73,
     261.47,
@@ -514,7 +484,7 @@
     587.33,
     659.26
    ],
-   "peak_db": -7.8,
+   "peak_db": -12.8,
    "phone_loss_db": 4.4,
    "phone_loss_notes": [
     3.7,
@@ -534,7 +504,7 @@
    "centroid_hz": 965,
    "kb": 28.4,
    "layer": "growth",
-   "loud_db": -19.5,
+   "loud_db": -24.5,
    "measured_hz": [
     219.73,
     261.47,
@@ -557,7 +527,7 @@
     587.33,
     659.26
    ],
-   "peak_db": -8.5,
+   "peak_db": -13.5,
    "phone_loss_db": 4.4,
    "phone_loss_notes": [
     3.7,
@@ -573,34 +543,34 @@
    "seconds": 3.6
   },
   "throw-a": {
-   "audible": 0.093,
-   "centroid_hz": 761,
-   "kb": 1.3,
+   "audible": 0.124,
+   "centroid_hz": 1353,
+   "kb": 1.8,
    "layer": "growth",
    "loud_db": -22.0,
-   "peak_db": -8.4,
-   "phone_loss_db": 5.1,
-   "seconds": 0.1
+   "peak_db": -8.1,
+   "phone_loss_db": 1.9,
+   "seconds": 0.145
   },
   "throw-b": {
-   "audible": 0.096,
-   "centroid_hz": 745,
-   "kb": 1.3,
+   "audible": 0.126,
+   "centroid_hz": 1428,
+   "kb": 1.8,
    "layer": "growth",
    "loud_db": -22.0,
-   "peak_db": -7.4,
-   "phone_loss_db": 5.7,
-   "seconds": 0.1
+   "peak_db": -11.1,
+   "phone_loss_db": 2.0,
+   "seconds": 0.145
   },
   "throw-c": {
-   "audible": 0.093,
-   "centroid_hz": 677,
-   "kb": 1.3,
+   "audible": 0.126,
+   "centroid_hz": 1482,
+   "kb": 1.8,
    "layer": "growth",
    "loud_db": -22.0,
-   "peak_db": -9.6,
-   "phone_loss_db": 6.0,
-   "seconds": 0.1
+   "peak_db": -9.5,
+   "phone_loss_db": 2.2,
+   "seconds": 0.145
   },
   "toggle-off": {
    "audible": 0.053,
@@ -627,8 +597,8 @@
    "centroid_hz": 613,
    "kb": 6.7,
    "layer": "moment",
-   "loud_db": -22.0,
-   "peak_db": -15.0,
+   "loud_db": -27.0,
+   "peak_db": -20.0,
    "phone_loss_db": 1.6,
    "seconds": 0.652
   },
@@ -637,8 +607,8 @@
    "centroid_hz": 1236,
    "kb": 13.8,
    "layer": "moment",
-   "loud_db": -15.0,
-   "peak_db": -5.9,
+   "loud_db": -20.0,
+   "peak_db": -10.9,
    "phone_loss_db": 0.7,
    "seconds": 1.375
   },
@@ -647,8 +617,8 @@
    "centroid_hz": 1262,
    "kb": 15.1,
    "layer": "moment",
-   "loud_db": -14.5,
-   "peak_db": -4.8,
+   "loud_db": -19.5,
+   "peak_db": -9.8,
    "phone_loss_db": 0.5,
    "seconds": 1.5
   },
@@ -657,7 +627,7 @@
    "centroid_hz": 975,
    "kb": 28.4,
    "layer": "growth",
-   "loud_db": -21.0,
+   "loud_db": -26.0,
    "measured_hz": [
     219.73,
     261.47,
@@ -680,7 +650,7 @@
     587.33,
     659.26
    ],
-   "peak_db": -11.5,
+   "peak_db": -16.5,
    "phone_loss_db": 4.4,
    "phone_loss_notes": [
     4.1,
@@ -700,7 +670,7 @@
    "centroid_hz": 949,
    "kb": 28.4,
    "layer": "growth",
-   "loud_db": -21.0,
+   "loud_db": -26.0,
    "measured_hz": [
     219.73,
     261.47,
@@ -723,7 +693,7 @@
     587.33,
     659.26
    ],
-   "peak_db": -11.2,
+   "peak_db": -16.2,
    "phone_loss_db": 4.4,
    "phone_loss_notes": [
     4.1,
@@ -743,7 +713,7 @@
    "centroid_hz": 1000,
    "kb": 28.4,
    "layer": "growth",
-   "loud_db": -21.0,
+   "loud_db": -26.0,
    "measured_hz": [
     219.73,
     261.47,
@@ -766,7 +736,7 @@
     587.33,
     659.26
    ],
-   "peak_db": -11.4,
+   "peak_db": -16.4,
    "phone_loss_db": 4.3,
    "phone_loss_notes": [
     4.1,

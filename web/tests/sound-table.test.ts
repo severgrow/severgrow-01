@@ -206,11 +206,13 @@ describe('the foundry\'s files', () => {
     expect(manifest.sounds.glass!.notes_hz![0]! / wood[0]!).toBeCloseTo(2, 3);
   });
 
-  it('loudness follows the layer: Touch quietest, Moments loudest, about 12 dB apart', () => {
+  it('loudness follows the layer: Touch quietest, Moments loudest', () => {
     const mean = (layer: string) => { const v = rows.filter(([, r]) => r.layer === layer).map(([, r]) => r.loud_db); return v.reduce((a, b) => a + b, 0) / v.length; };
     expect(mean('touch')).toBeLessThan(mean('growth'));
     expect(mean('growth')).toBeLessThan(mean('moment'));
-    expect(mean('moment') - mean('touch')).toBeGreaterThanOrEqual(7);
+    // OWNER (2026-12-02): "all the synth sounds ... have to be quieter": the generated sounds came down
+    // 5 dB, so the big moments now sit about 5 dB over the keys (they were about 12).
+    expect(mean('moment') - mean('touch')).toBeGreaterThanOrEqual(4);
     expect(mean('moment') - mean('touch')).toBeLessThanOrEqual(14);
   });
 
@@ -232,6 +234,14 @@ describe('the foundry\'s files', () => {
       expect(r.phone_loss_db, name).toBeLessThanOrEqual(6);
       for (const [i, loss] of (r.phone_loss_notes ?? []).entries()) expect(loss, `${name} note ${i + 1}`).toBeLessThanOrEqual(5);
     }
+  });
+
+  it('the generated sounds sit under the real ones: 5 dB down, the owner\'s recordings untouched', () => {
+    const src = readFileSync(root('../../scripts/sound-foundry/foundry.py'), 'utf8');
+    expect(src).toMatch(/SYNTH_TRIM = -5\.0/);
+    // the real card and the wood note it used to sit 2 dB under
+    expect(manifest.sounds['draw-a']!.loud_db).toBeGreaterThan(manifest.sounds['wood-a']!.loud_db);
+    expect(manifest.sounds['key-a']!.loud_db).toBeCloseTo(-27, 0);
   });
 
   it('the foundry is a dev tool: deterministic, and its masters stay out of the repo', () => {
@@ -308,12 +318,19 @@ describe('the ceremony before a match: every movement has its sound', () => {
     expect(ritual).toContain('readonly onBeat?: (beat: StarterRitualBeat, ms: number) => void;');
   });
 
-  it('each movement, the lock and the landing on the pile is a wired moment with a voice', () => {
-    for (const id of [...BEATS.map((b) => `ritual.${b}`), 'ritual.lock', 'ritual.filed']) {
+  // OWNER (2026-12-02, after hearing a sound on every movement): "on ritual there is a lot going on,
+  // simplify a bit". Six sounds; the small in-between movements are decided silences.
+  it('six movements sound; the small in-between ones are decided silences', () => {
+    for (const id of ['ritual.arrive', 'ritual.cut', 'ritual.deal', 'ritual.flip', 'ritual.winner', 'ritual.rise', 'ritual.lock', 'ritual.filed']) {
       const m = SOUND_MOMENTS.find((row) => row.id === id);
       expect(m, id).toBeDefined();
       expect(m!.voice, id).not.toBeNull();
       expect(m!.wired, id).not.toBe(false);
+    }
+    for (const id of ['ritual.riffle', 'ritual.square', 'ritual.gather', 'ritual.stream']) {
+      const m = SOUND_MOMENTS.find((row) => row.id === id);
+      expect(m, id).toBeDefined();
+      expect(m!.voice, id).toBeNull();
     }
   });
 
@@ -323,19 +340,29 @@ describe('the ceremony before a match: every movement has its sound', () => {
     expect(main).toMatch(/onFiled: \(\) => \{[^}]*sound\.ritualFiled\(\)/);
   });
 
-  it('the shuffle is made of card sounds, never the long take the owner ruled out', () => {
-    for (const name of ['deckCut', 'riffle', 'deckSquare', 'stream'] as const) {
-      expect(PALETTE[name].file).not.toMatch(/card_shuffle|velcro|zip/);
-      const row = (JSON.parse(readFileSync(root('../src/ui/fx-manifest.json'), 'utf8')) as { sounds: Record<string, { seconds: number }> }).sounds[PALETTE[name].file.replace('.mp3', '')]!;
-      expect(row.seconds, name).toBeLessThanOrEqual(0.45);
-    }
+  // OWNER (2026-12-02): "shuffling should sound more like shuffling, cards more like cards". The
+  // shuffle is now a short piece of his own shuffle recording with its rumble taken out (the whole
+  // two-second take stays unused, as he asked on 2026-12-01), and every card sound is one of his
+  // real card flicks at its natural length.
+  it('the shuffle is the real one, short; the cards are real cards', () => {
+    const foundry = readFileSync(root('../../scripts/sound-foundry/foundry.py'), 'utf8');
+    expect(foundry).toContain("raw_take('card_shuffle_01.mp3')");
+    expect(foundry).toMatch(/S\['shuffle'\] = \(loud\(room\(real_shuffle\(\)/);
+    for (const set of ['card-', 'draw-', 'deal-', 'throw-']) expect(foundry, set).toMatch(new RegExp(`S\\['${set}' \\+ tag\\] = \\(loud\\((mix\\(\\()?card\\(n, `));
+    const rows = (JSON.parse(readFileSync(root('../src/ui/fx-manifest.json'), 'utf8')) as { sounds: Record<string, { seconds: number }> }).sounds;
+    expect(rows.shuffle!.seconds).toBeLessThanOrEqual(0.75);
+    expect(rows.shuffle!.seconds).toBeGreaterThanOrEqual(0.6);
+    // a real card takes 60 to 100 ms to speak
+    for (const name of ['draw-a', 'draw-b', 'draw-c']) expect(rows[name]!.seconds, name).toBeGreaterThanOrEqual(0.08);
+    for (const name of ['deal-a', 'deal-b', 'deal-c', 'deal-d']) expect(rows[name]!.seconds, name).toBeGreaterThanOrEqual(0.055);
   });
 });
 
 describe('painting a Bloom is a sketch, not a landing', () => {
   it('each hex painted is a light rising tap, never the tile\'s own landing note', () => {
     const main = readFileSync(root('../src/main.ts'), 'utf8');
-    expect(main).toMatch(/function drawTick\(i: number\) \{\n  if \(settings\.sound\) sound\.paint\(i\);/);
+    expect(main).toMatch(/function drawTick\(i: number\) \{\n[^}]*if \(settings\.sound\) sound\.paint\(i, /);
+    expect(main).not.toMatch(/sound\.grow\(\[pitchLadder/);
     const landing = new Set([PALETTE.land.file, ...(PALETTE.land.also ?? [])]);
     expect(landing.has(PALETTE.paint.file)).toBe(false);
     expect(PALETTE.paint.pitch).toBe('count');

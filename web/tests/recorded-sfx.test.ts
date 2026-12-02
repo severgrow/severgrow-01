@@ -35,7 +35,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { NOTE_SLOT, PALETTE, RecordedFx, SAME_INSTANT, SOUND_TUNE, THEIRS, clearSharedTakes, noteIndex, onsetOf, semitones } from '../src/ui/recorded.js';
+import { HALL, NOTE_SLOT, PALETTE, RELEASE, RecordedFx, SAME_INSTANT, SOUND_TUNE, THEIRS, YIELD_FOR, clearSharedTakes, noteIndex, onsetOf, semitones } from '../src/ui/recorded.js';
 
 /** The playback speed of a sound with no pitch of its own: the whole game's tuning (owner: "pitch every sound -1"). */
 const TUNED = semitones(SOUND_TUNE);
@@ -194,7 +194,6 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
     ['their tile lands (the same take as mine)', (s) => s.place(3, 9, 0, false), 'land'],
     ['the opponent draws', (s) => s.rustle(), 'draw'],
     ['an enemy tile taken', (s) => s.place(3, 9, 0, true, true), 'landTake'],
-    ['a gold hex taken', (s) => s.chime(), 'gold'],
     ['saved / copied', (s) => s.done(), 'done'],
     ['a Bloom locks in', (s) => s.bloom(), 'bloom'],
     ['your cut', (s) => s.cutMedium(), 'cut'],
@@ -363,15 +362,94 @@ describe('the opponent: the same sound, duller and 3 dB softer, never another pi
   });
 });
 
-describe('never two at once', () => {
-  it('a new sound cuts the one still ringing', async () => {
+// OWNER (2026-12-02): "a bit chaotic ... make sure big sounds have a nice tail". The old rule (owner,
+// 2026-11-05: "new one cuts the old", every new sound cut whatever was ringing in 8 ms) is replaced:
+// one sound per LAYER, a release instead of a chop, and a big sound is never stopped by a small one.
+// OWNER (2026-12-02): "make the bloom sounds more unpredictable ... find another 3 tricks how to make
+// the whole sound system a bit more creative and fun". The rules these replace: a Bloom's tiles were
+// always the next note of the key, a count was a ladder, a gold hex was one tap.
+describe('playful sound', () => {
+  const noteAt = (p: Played) => Math.round((p.offset - 0) / NOTE_SLOT);
+
+  it('a Bloom tile plays the note its tune gives it; with no tune it is the next note of the key', async () => {
     const { s, ctx } = await engine();
-    s.win(); // the coins, ~0.47 s
+    for (const [i, step] of [3, 1, 4, 6].entries()) { ctx.currentTime += 0.5; s.bloomTile(i, 4, true, step); }
+    expect(played.map(noteAt)).toEqual([3, 1, 4, 6]);
+    played.length = 0;
+    for (let i = 0; i < 3; i++) { ctx.currentTime += 0.5; s.bloomTile(i, 3, true); }
+    expect(played.map(noteAt)).toEqual([0, 1, 2]);
+  });
+
+  it('the sketch hums the same notes on glass', async () => {
+    const { s, ctx } = await engine();
+    for (const [i, step] of [3, 1, 4].entries()) { ctx.currentTime += 0.3; s.paint(i, step); }
+    expect(played.map(noteAt)).toEqual([3, 1, 4]);
+    for (const p of played) expect(p.file).toBe(PALETTE.paint.file);
+  });
+
+  it('Seeds are counted as a figure: two up, one back', async () => {
+    const { s, ctx } = await engine();
+    for (let step = 1; step <= 6; step++) { ctx.currentTime += 0.2; s.seedTick(step, false); }
+    expect(played.map(noteAt)).toEqual([2, 1, 3, 2, 4, 3]);
+  });
+
+  it('a gold hex answers with one, two, then three rising notes, all ending on the top note, over the tile', async () => {
+    const { s, ctx } = await engine();
+    const counts: number[] = [];
+    for (let turn = 0; turn < 3; turn++) {
+      played.length = 0;
+      ctx.currentTime += 5;
+      s.place(4, 9, 0, true);
+      s.chime(0.08);
+      const gold = played.filter((p) => p.file === PALETTE.gold.file);
+      counts.push(gold.length);
+      expect(noteAt(gold.at(-1)!)).toBe(8);
+      // the tile's own note is not taken over by its sparkle
+      expect(played[0]!.stoppedAt!).toBeGreaterThan(ctx.currentTime + 0.3);
+    }
+    expect(counts).toEqual([1, 2, 3]);
+  });
+});
+
+describe('who gives way to whom', () => {
+  it('a big sound rings out: a key and a tile played under a win do not stop it', async () => {
+    const { s, ctx } = await engine();
+    s.win();
     ctx.currentTime += 0.1;
     s.press();
-    expect(played).toHaveLength(2);
-    expect(played[0]!.stoppedAt).not.toBeNull();
-    expect(played[0]!.stoppedAt!).toBeLessThan(0.1 + 0.02);
+    ctx.currentTime += 0.1;
+    s.place(3, 9, 0, true);
+    expect(played).toHaveLength(3);
+    // its own natural end (the fake take is 4 s long), not the moment the key arrived
+    expect(played[0]!.stoppedAt!).toBeGreaterThan(1);
+  });
+
+  it('on the same layer the newer sound takes over, with a release and never a chop', async () => {
+    const { s, ctx } = await engine();
+    s.place(3, 9, 0, true);
+    ctx.currentTime += 0.1;
+    s.place(5, 9, 0, true);
+    expect(played[0]!.stoppedAt!).toBeGreaterThanOrEqual(0.1 + RELEASE.soft);
+    expect(played[0]!.stoppedAt!).toBeLessThan(0.1 + RELEASE.soft + 0.01);
+    expect(RELEASE.soft).toBeGreaterThanOrEqual(0.05);
+  });
+
+  it('one big sound into the next: a slower hand-over', async () => {
+    const { s, ctx } = await engine();
+    s.bloom(3);
+    ctx.currentTime += 0.5;
+    s.win();
+    expect(played[0]!.stoppedAt!).toBeGreaterThanOrEqual(0.5 + RELEASE.moment);
+    expect(played[0]!.stoppedAt!).toBeLessThan(0.5 + RELEASE.moment + 0.01);
+    expect(RELEASE.moment).toBeGreaterThan(RELEASE.soft);
+  });
+
+  it('a louder layer takes over from a quieter one (a cut over a ringing tile)', async () => {
+    const { s, ctx } = await engine();
+    s.place(3, 9, 0, true);
+    ctx.currentTime += 0.1;
+    s.cutBig();
+    expect(played[0]!.stoppedAt!).toBeLessThan(0.1 + RELEASE.soft + 0.01);
   });
 
   it('two in the same instant: the more important one keeps it (a Bloom card over its tile)', async () => {
@@ -381,15 +459,37 @@ describe('never two at once', () => {
     s.place(3, 9, 0, true);
     expect(played).toHaveLength(1);
     expect(family('bloomCard')).toContain(played[0]!.file);
-    // ...and a key in the same instant does not cut a cut
+    // ...and a key in the same instant is dropped under a cut
     ctx.currentTime = 9;
     s.cutBig();
     s.press();
     expect(played.at(-1)!.file).toBe(PALETTE.cutBig.file);
-    // after the instant, the next sound does cut it
+    // after the instant the key plays, and the cut rings on under it
     ctx.currentTime += SAME_INSTANT + 0.01;
     s.press();
-    expect(played.at(-1)!.file).toBe(PALETTE.key.file);
+    expect(family('key')).toContain(played.at(-1)!.file);
+    expect(played.at(-2)!.stoppedAt!).toBeGreaterThan(9 + 1);
+  });
+
+  it('a small extra never talks over a big sound that has only just begun (the lead chime after a Bloom)', async () => {
+    const { s, ctx } = await engine();
+    s.bloom(5);
+    ctx.currentTime += 0.3;
+    s.lead();
+    expect(played).toHaveLength(1);
+    ctx.currentTime += YIELD_FOR + 8;
+    s.lead();
+    expect(played.at(-1)!.file).toBe(PALETTE.lead.file);
+  });
+
+  it('the big sounds are sent to the long tail; keys and cards are not', () => {
+    for (const name of ['bloom', 'bloomGrand', 'win', 'winGrand', 'lose', 'drawGame', 'start', 'bomb', 'blast', 'cutBig', 'cutHuge', 'lock', 'landTop', 'turn', 'matchFound'] as const) {
+      expect((PALETTE[name] as { tail?: number }).tail ?? 0, name).toBeGreaterThanOrEqual(0.2);
+    }
+    for (const name of ['key', 'card', 'hex', 'draw', 'throw', 'dealCard', 'land', 'paint'] as const) expect((PALETTE[name] as { tail?: number }).tail ?? 0, name).toBe(0);
+    expect(HALL.seconds).toBeGreaterThanOrEqual(1);
+    expect(HALL.seconds).toBeLessThanOrEqual(1.8);
+    expect(HALL.lowpass).toBeLessThanOrEqual(3200);
   });
 });
 
@@ -531,13 +631,11 @@ describe('special sounds are rare by construction', () => {
 describe('the ceremony, the paint tap and the first turn', () => {
   const one = (name: PaletteName) => PALETTE[name].file;
 
-  it('each movement plays its own sound, placed inside the movement on the audio clock', async () => {
+  it('six sounds, each placed inside its movement on the audio clock; the small movements are quiet', async () => {
     const { s, ctx } = await engine();
     const run = (beat: Parameters<Sound['ritual']>[0], seconds: number, mine = true) => { played.length = 0; ctx.currentTime += 5; s.ritual(beat, seconds, mine); return played.map((p) => ({ file: p.file, late: +(p.at - ctx.currentTime).toFixed(3), dull: p.dull })); };
     expect(run('arrive', 0.32)).toEqual([{ file: one('deckDown'), late: 0.147, dull: false }]);
-    expect(run('cut', 0.14)).toEqual([{ file: one('deckCut'), late: 0, dull: false }]);
-    expect(run('riffle', 0.27)).toEqual([{ file: one('riffle'), late: 0.027, dull: false }]);
-    expect(run('square', 0.11)).toEqual([{ file: one('deckSquare'), late: 0.022, dull: false }]);
+    expect(run('cut', 0.14)).toEqual([{ file: one('shuffle'), late: 0, dull: false }]);
     const deal = run('deal', 0.37);
     expect(deal).toHaveLength(2);
     expect(family('draw')).toContain(deal[0]!.file);
@@ -545,10 +643,19 @@ describe('the ceremony, the paint tap and the first turn', () => {
     expect(deal[1]!.late - deal[0]!.late).toBeCloseTo(0.07, 3);
     expect(run('flip', 0.37)).toEqual([{ file: one('flip'), late: 0.111, dull: false }]);
     expect(run('rise', 0.59)).toEqual([{ file: one('rise'), late: 0, dull: false }]);
-    expect(run('stream', 0.44)[0]!.file).toBe(one('stream'));
-    const gather = run('gather', 0.175);
-    expect(gather.map((g) => g.file)).toEqual([one('deckCut'), one('deckSquare')]);
-    expect(gather[1]!.late).toBeGreaterThan(gather[0]!.late);
+    // simplified (owner, 2026-12-02: "on ritual there is a lot going on, simplify a bit")
+    for (const quiet of ['riffle', 'square', 'gather', 'stream'] as const) expect(run(quiet, 0.3), quiet).toEqual([]);
+  });
+
+  it('the shuffle is one sound that runs at the ceremony\'s own speed', async () => {
+    const { s, ctx } = await engine();
+    s.ritual('cut', 0.14); ctx.currentTime += 3;
+    s.ritual('cut', 0.14 * 1.16); ctx.currentTime += 3;
+    s.ritual('cut', 0.14 * 0.82);
+    const [normal, slow, fast] = played.map((p) => p.rate);
+    expect(normal).toBeCloseTo(TUNED, 6);
+    expect(slow! / normal!).toBeCloseTo(1 / 1.16, 3);
+    expect(fast! / normal!).toBeCloseTo(1 / 0.82, 3);
   });
 
   it('who starts is the same two notes: clear when it is me, duller when it is them', async () => {
@@ -582,13 +689,13 @@ describe('the ceremony, the paint tap and the first turn', () => {
     expect(played[0]!.at).toBeCloseTo(10.9, 6);
   });
 
-  it('my own throw is heard: a light flick as the card leaves, the pat when the pile catches it', async () => {
-    const { s, ctx } = await engine();
-    s.throwStart(); ctx.currentTime += 0.42; s.throw(true);
-    expect(family('dealCard')).toContain(played[0]!.file);
-    expect(family('throw')).toContain(played[1]!.file);
+  it('my own throw is heard: the pat when the pile catches it (no extra flick: owner, "simplify")', async () => {
+    const { s } = await engine();
+    s.throw(true);
+    expect(family('throw')).toContain(played[0]!.file);
     const main = readFileSync(root('../src/main.ts'), 'utf8');
     expect(main).toMatch(/thudPile\(pileEl, f, motionOn\(\), INTERFACE_MOTION\.easeOpen\);\n[^\n]*\n\s*if \(settings\.sound\) sound\.throw\(true\);/);
+    expect(main).not.toMatch(/sound\.throwStart/);
   });
 
   it('the lead chime is for taking the lead from them, never for the first tile of a match', () => {
