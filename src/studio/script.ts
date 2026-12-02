@@ -188,18 +188,6 @@ const sortHand = (cards: readonly Card[]): Card[] => [...cards].sort((a, b) => (
 
 const signed = (n: number): string => (n >= 0 ? `+${n}` : `-${Math.abs(n)}`);
 
-/** The move's name in the game's own words (docs/SPEC.md, Player names). */
-export const moveName = (a: Action, before: State): string => {
-  if (a.t === 'MegaBomb') return 'BLAST';
-  if (a.t === 'PlayFruit') return 'BOMB';
-  if (a.t === 'Bloom') return 'BLOOM';
-  if (a.t === 'Sprout') {
-    const on = before.board[coordKey(a.coord)];
-    return on && on.owner !== before.actor ? 'TAKE' : 'GROW';
-  }
-  return a.t.toUpperCase();
-};
-
 const swingOf = (before: State, after: State): number => score(after, 0) - score(after, 1) - (score(before, 0) - score(before, 1));
 
 /**
