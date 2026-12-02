@@ -694,7 +694,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     });
     planView.replaceChildren(...kids(
       h('div', { class: 'st-panel st-working' }, h('h2', { text: "What's working" }), h('p', { class: 'st-recommend', text: recommend(state) }), h('p', { class: 'st-hint', text: 'The next "Generate a week" leans toward the formats and difficulty that do best here.' })),
-      h('div', { class: 'st-panel' }, h('h2', { text: 'Generate a week' }), h('p', { class: 'st-hint', text: 'Spot the Move on most days, one satisfying loop, one comeback, one explainer; mixed difficulty; never the same board or moment twice.' }),
+      h('div', { class: 'st-panel' }, h('h2', { text: 'Generate a week' }), h('p', { class: 'st-hint', text: 'Spot the Move on most days, one satisfying loop, one comeback, one explainer, and from eight clips up one longer Two Turns clip; mixed difficulty; never the same board or moment twice.' }),
         h('div', { class: 'st-controls' }, weekCount, button('Generate a week', () => {
           formatSelect.value = 'week';
           countSelect.value = weekCount.value;

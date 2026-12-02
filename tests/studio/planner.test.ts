@@ -23,7 +23,12 @@ describe('generate a week', () => {
     expect(week.filter((f) => f === 'howto').length).toBe(1);
     const two = weekRotation(14, even).map((d) => d.format);
     expect(two.length).toBe(14);
-    expect(new Set(two).size).toBe(8);
+    // two weeks show every format, the longer Two Turns clip among them
+    expect(new Set(two).size).toBe(FORMATS.length);
+    expect(two.filter((f) => f === 'story').length).toBe(1);
+    // and any week of eight or more has one (owner, 2026-12-02: "an option for longer clips")
+    for (const n of [8, 10, 14]) expect(weekRotation(n, even).some((d) => d.format === 'story'), `${n} clips`).toBe(true);
+    expect(week.includes('story')).toBe(false);
     expect(two.filter((f) => f === 'howto').length).toBe(1);
   });
 

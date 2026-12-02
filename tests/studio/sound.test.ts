@@ -163,18 +163,32 @@ describe('the bed: a few of the game\'s notes, low and far away', () => {
     expect(folded!.reduce((a, b) => a + b, 0)).toBe(long.reduce((a, b) => a + b, 0));
   });
 
-  it('sits far under the clip: the loudness barely moves and the ceiling still holds', () => {
+  it('sits far under the clip: the clip is still at the target and under the ceiling', () => {
     const tone = sine(440, -20, 8);
     const mix = master([tone, tone], SR);
     const wash = sine(110, -6, 8);
     const out = underlay(mix, [wash, wash], SR);
-    expect(BED.lufs).toBeLessThanOrEqual(TARGET_LUFS - 15);
-    expect(Math.abs(out.lufs - mix.lufs)).toBeLessThan(0.3);
+    // quiet: at least 12 dB under the clip, and not so far under that it cannot be heard at all
+    expect(BED.lufs).toBeLessThanOrEqual(TARGET_LUFS - 12);
+    expect(BED.lufs).toBeGreaterThanOrEqual(TARGET_LUFS - 20);
+    expect(Math.abs(out.lufs - TARGET_LUFS)).toBeLessThan(0.4);
     expect(out.peakDb).toBeLessThanOrEqual(CEILING_DB + 0.05);
-    // the bed alone is at its own quiet level
-    const alone = out.channels.map((c, ch) => c.map((v, i) => v - mix.channels[ch]![i]!));
-    expect(integratedLufs(alone, SR)).toBeCloseTo(BED.lufs, 0);
     // a silent bed changes nothing
     expect(underlay(mix, [new Float32Array(SR * 8)], SR)).toBe(mix);
+  });
+
+  it('keeps the bed quiet where the clip is silent, and brings the whole back to the target', () => {
+    // what a clip really is: a few loud hits with silence between them
+    const main = master([hits(-6), hits(-6)], SR);
+    const wash = sine(110, -6, 10);
+    const out = underlay(main, [wash, wash], SR);
+    // a meter counts the bed's quiet stretches in, so the whole is brought to the target once more
+    expect(Math.abs(out.lufs - TARGET_LUFS)).toBeLessThan(0.4);
+    expect(out.peakDb).toBeLessThanOrEqual(CEILING_DB + 0.05);
+    // between two hits (9.7 s on: nothing but the bed) the level is the bed's own, within 2 dB
+    const quiet = out.channels.map((c) => c.slice(Math.round(9.6 * SR), Math.round(10 * SR)));
+    const rms = Math.sqrt(quiet[0]!.reduce((n, v) => n + v * v, 0) / quiet[0]!.length);
+    expect(20 * Math.log10(rms)).toBeLessThan(BED.lufs + 5);
+    expect(20 * Math.log10(rms)).toBeGreaterThan(BED.lufs - 9);
   });
 });

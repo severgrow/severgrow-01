@@ -84,7 +84,7 @@ const boardOf = (m: Moment): string => `${m.level ?? 'practice'}`;
 /** The moments a format can use, best first. */
 const poolFor = (format: FormatId, library: readonly Moment[], difficulty?: MomentDifficulty): Moment[] => {
   const by = (score: (m: Moment) => number) => (a: Moment, b: Moment): number => score(b) - score(a) || a.id.localeCompare(b.id);
-  const fit = library.filter((m) => (format === 'emh' ? m.kinds.includes('puzzle') : fits(format, [m]) === null) && (!difficulty || m.difficulty === difficulty));
+  const fit = library.filter((m) => (format === 'emh' ? m.kinds.includes('puzzle') : fits(format, [m]) === null) && (!difficulty || format === 'story' || m.difficulty === difficulty));
   switch (format) {
     case 'flip':
       return fit.sort(by((m) => m.metrics.changed * 4 + m.satisfaction + (m.kinds.includes('blast') ? 12 : 0)));
@@ -273,14 +273,15 @@ export const weekRotation = (count: number, weights: Record<FormatId, number>, d
   const exact = others.map((f) => ({ f, want: (flex * weights[f]) / totalWeight }));
   for (const e of exact) share.set(e.f, Math.floor(e.want));
   let left = flex - [...share.values()].reduce((a, b) => a + b, 0);
-  for (const e of [...exact].sort((a, b) => (b.want % 1) - (a.want % 1) || weights[b.f] - weights[a.f] || FORMATS.indexOf(a.f) - FORMATS.indexOf(b.f))) {
+  // with the usual weights, the extra slots go to the formats the fixed days do not have yet, the
+  // longer Two Turns clip first: so a week of eight or more always has one
+  const order: FormatId[] = ['story', 'ab', 'emh', 'close', 'blitz', 'flip', 'spot', 'comeback'];
+  for (const e of [...exact].sort((a, b) => (b.want % 1) - (a.want % 1) || weights[b.f] - weights[a.f] || order.indexOf(a.f) - order.indexOf(b.f))) {
     if (left <= 0) break;
     share.set(e.f, (share.get(e.f) ?? 0) + 1);
     left--;
   }
-  // with the usual weights, the extra slots go to the formats the fixed days do not have yet
   const extra: FormatId[] = [];
-  const order: FormatId[] = ['story', 'ab', 'emh', 'close', 'blitz', 'flip', 'spot', 'comeback'];
   for (let round = 0; extra.length < flex && round < 14; round++) {
     for (const f of order) {
       if (extra.length >= flex) break;

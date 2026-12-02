@@ -9,7 +9,7 @@
 // This file is the pure part: when each note falls, how the room's tail is folded back onto the
 // start (so a looping clip's bed loops too), and how the bed is laid under the finished mix. The
 // notes themselves are played by the game's own sound engine (web/src/studio/audio.ts).
-import { CEILING_DB, integratedLufs, limit, peakDb } from './loudness.js';
+import { CEILING_DB, TARGET_LUFS, integratedLufs, limit, master, peakDb } from './loudness.js';
 import type { Mastered } from './loudness.js';
 
 export const BED = Object.freeze({
@@ -21,8 +21,12 @@ export const BED = Object.freeze({
   /** The game's own voice for a glass note, and how far down it is played. */
   voice: 'paint',
   semis: -12,
-  /** How loud the bed sits in the finished clip (the clip itself is at about -14). */
-  lufs: -31,
+  /**
+   * How loud the bed sits in the finished clip (the clip itself is at about -14). Measured the way a
+   * loudness meter does, which reads the notes rather than the long tails between them: between two
+   * notes the bed is nearer -37 dB, a good 20 dB under the clip's own sounds. One number to turn.
+   */
+  lufs: -27,
   /** How long the room rings, in seconds. */
   roomSeconds: 6,
 });
@@ -74,19 +78,24 @@ export const foldTail = (channels: readonly Float32Array[], loop: number): Float
   });
 
 /**
- * Lay the bed under a finished mix: the bed is brought to its own quiet level, added, and the
- * ceiling is checked again. The clip's own loudness does not move by more than a hair.
+ * Lay the bed under a finished mix: the bed is brought to its own quiet level and added, and the
+ * whole is brought to the target and under the ceiling once more.
  */
-export const underlay = (mix: Mastered, bed: readonly Float32Array[], sampleRate: number, bedLufs: number = BED.lufs): Mastered => {
+export const underlay = (mix: Mastered, bed: readonly Float32Array[], sampleRate: number, bedLufs: number = BED.lufs, targetLufs: number = TARGET_LUFS): Mastered => {
   const level = integratedLufs(bed, sampleRate);
   if (!Number.isFinite(level)) return mix;
   const g = 10 ** ((bedLufs - level) / 20);
-  let channels: Float32Array[] = mix.channels.map((c, ch) => {
+  const channels: Float32Array[] = mix.channels.map((c, ch) => {
     const b = bed[Math.min(ch, bed.length - 1)]!;
     const out = new Float32Array(c.length);
     for (let i = 0; i < c.length; i++) out[i] = c[i]! + (b[i] ?? 0) * g;
     return out;
   });
-  if (peakDb(channels) > CEILING_DB) channels = limit(channels, sampleRate, CEILING_DB);
-  return { channels, lufs: integratedLufs(channels, sampleRate), peakDb: peakDb(channels), gainDb: mix.gainDb };
+  // The bed fills what were silences, and a loudness meter counts those quiet stretches in: the same
+  // clip now reads up to a decibel lower. So the whole is brought to the target once more (the bed
+  // comes up by that same hair), and the ceiling is held again.
+  const again = master(channels, sampleRate, targetLufs, CEILING_DB);
+  // (already at the target, the whole is left as it is: then the ceiling is still held here)
+  const held = peakDb(again.channels) > CEILING_DB ? limit(again.channels, sampleRate, CEILING_DB) : again.channels;
+  return { channels: held, lufs: integratedLufs(held, sampleRate), peakDb: peakDb(held), gainDb: mix.gainDb + again.gainDb };
 };
