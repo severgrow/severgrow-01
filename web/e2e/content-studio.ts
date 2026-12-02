@@ -117,7 +117,7 @@ try {
   check(painted > 200, `a preview is a real picture (${painted} colours sampled)`);
 
   await page.click('.st-card.ready canvas');
-  await page.waitForSelector('.st-side h2');
+  await page.waitForSelector('.st-detail-title');
   check((await page.locator('.st-hooks .st-btn').count()) >= 2, 'the detail view offers two or three hooks');
   const hookBefore = await page.locator('.st-hooks .st-btn.on').textContent();
   await page.locator('.st-hooks .st-btn:not(.on)').first().click();
@@ -127,7 +127,7 @@ try {
   for (const row of ['Caption', 'Hashtags', 'Pinned first comment', 'Title for Shorts', 'Link for TikTok', 'Link for YouTube Shorts', 'Link for Instagram Reels']) check(kit.includes(row), `post kit: ${row}`);
   const link = await page.locator('.st-kit-row', { hasText: 'Link for TikTok' }).locator('p').textContent();
   check(/^https:\/\/futasaku\.com\/\?from=tiktok&c=[a-z]\d{3}$/.test(link ?? ''), `the tracked link is well formed (${link})`);
-  await page.click('.st-side-head .st-btn');
+  await page.click('.st-close');
   await page.click('.st-tab:nth-child(2)');
   check(/at least 3 posts/.test((await page.textContent('.st-recommend')) ?? ''), 'the planner says what to log first');
   check(/saved in this browser on this device only/.test((await page.textContent('.st-view:not([hidden])')) ?? ''), 'the planner says where the log is kept');
