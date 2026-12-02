@@ -84,7 +84,7 @@ const boardOf = (m: Moment): string => `${m.level ?? 'practice'}`;
 /** The moments a format can use, best first. */
 const poolFor = (format: FormatId, library: readonly Moment[], difficulty?: MomentDifficulty): Moment[] => {
   const by = (score: (m: Moment) => number) => (a: Moment, b: Moment): number => score(b) - score(a) || a.id.localeCompare(b.id);
-  const fit = library.filter((m) => (format === 'emh' ? m.kinds.includes('puzzle') : fits(format, [m]) === null) && (!difficulty || format === 'story' || m.difficulty === difficulty));
+  const fit = library.filter((m) => (format === 'emh' ? m.kinds.includes('puzzle') : fits(format, [m]) === null) && (!difficulty || format === 'story' || format === 'saga' || m.difficulty === difficulty));
   switch (format) {
     case 'flip':
       return fit.sort(by((m) => m.metrics.changed * 4 + m.satisfaction + (m.kinds.includes('blast') ? 12 : 0)));
@@ -94,10 +94,11 @@ const poolFor = (format: FormatId, library: readonly Moment[], difficulty?: Mome
       return fit.sort(by((m) => (m.missing?.swing ?? 0) * 5 - m.metrics.swing * 3 + m.satisfaction * 0.2));
     case 'blitz':
       return fit.filter((m) => isBlitzBoard(m.level)).sort(by((m) => m.satisfaction + (m.metrics.wins || m.metrics.finalTurnWin ? 25 : 0)));
-    case 'story': {
-      // both stories take turns at the top: the comeback, then the heartbreak
-      const back = fit.filter((m) => m.story?.kind === 'strikeBack').sort(by((m) => m.satisfaction));
-      const fall = fit.filter((m) => m.story?.kind === 'heartbreak').sort(by((m) => m.satisfaction));
+    case 'story':
+    case 'saga': {
+      // the two stories of each length take turns at the top: the one that ends well, then the one that does not
+      const back = fit.filter((m) => m.story?.kind === 'strikeBack' || m.story?.kind === 'rally').sort(by((m) => m.satisfaction));
+      const fall = fit.filter((m) => m.story?.kind === 'heartbreak' || m.story?.kind === 'lastWord').sort(by((m) => m.satisfaction));
       const out: Moment[] = [];
       for (let n = 0; n < Math.max(back.length, fall.length); n++) {
         if (back[n]) out.push(back[n]!);
@@ -274,8 +275,9 @@ export const weekRotation = (count: number, weights: Record<FormatId, number>, d
   for (const e of exact) share.set(e.f, Math.floor(e.want));
   let left = flex - [...share.values()].reduce((a, b) => a + b, 0);
   // with the usual weights, the extra slots go to the formats the fixed days do not have yet, the
-  // longer Two Turns clip first: so a week of eight or more always has one
-  const order: FormatId[] = ['story', 'ab', 'emh', 'close', 'blitz', 'flip', 'spot', 'comeback'];
+  // longer Two Turns clip first, then Three Turns: a week of eight or more always has the first,
+  // a week of nine or more both
+  const order: FormatId[] = ['story', 'saga', 'ab', 'emh', 'close', 'blitz', 'flip', 'spot', 'comeback'];
   for (const e of [...exact].sort((a, b) => (b.want % 1) - (a.want % 1) || weights[b.f] - weights[a.f] || order.indexOf(a.f) - order.indexOf(b.f))) {
     if (left <= 0) break;
     share.set(e.f, (share.get(e.f) ?? 0) + 1);

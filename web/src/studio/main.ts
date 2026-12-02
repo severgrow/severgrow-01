@@ -22,7 +22,7 @@ import {
   PLATFORMS, PLATFORM_NAME, acceptPlan, logPost, momentsFor, parseState, planWeek, recommend, removePost, statsBy, usedMomentIds,
 } from '../../../src/studio/planner.js';
 import type { PlannedClip, Platform, StudioState } from '../../../src/studio/planner.js';
-import { captionsEntry, postKit, sourceTagFor } from '../../../src/studio/postkit.js';
+import { TIKTOK_UPLOAD_URL, captionsEntry, postKit, sharePlan, sourceTagFor } from '../../../src/studio/postkit.js';
 import type { PostKit } from '../../../src/studio/postkit.js';
 import { botCheck, postingCalendar, runway, runwayLine } from '../../../src/studio/extras.js';
 import { zipStore } from '../../../src/studio/zip.js';
@@ -80,6 +80,24 @@ const download = (name: string, data: Uint8Array | string, type: string): void =
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
+};
+
+/** Can this browser hand a video file to another app (a phone's share sheet)? */
+const canShareVideo = (): boolean => {
+  try {
+    return typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([new Uint8Array(8)], 'clip.mp4', { type: 'video/mp4' })] });
+  } catch {
+    return false;
+  }
+};
+
+const copyQuietly = async (text: string): Promise<boolean> => {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 const copyText = async (text: string, from: HTMLElement): Promise<void> => {
@@ -317,6 +335,60 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
 
   const exportOne = async (script: ClipScript, silent: boolean, label: string): Promise<ExportResult> =>
     exportClip(script, { fps: Number(fpsSelect.value) === 60 ? 60 : 30, silent, bed: bedOn(), onProgress: (p, what) => note(`${label}: ${what} (${Math.round(p * 100)}%)`) });
+
+  // ---- share to TikTok ---------------------------------------------------------------------------
+  // A finished video is kept (in memory, per clip as it now stands) so the second tap can share it at
+  // once: a browser only opens its share sheet straight from a tap, and making the video takes longer
+  // than a tap lasts.
+  const made = new WeakMap<ClipScript, { file: File; bytes: Uint8Array; sound: ExportResult['sound'] }>();
+  const markPosted = (item: Item): boolean => {
+    keep(item);
+    if (state.posts.some((p) => p.clipId === item.clip.id && p.platform === 'tiktok')) return false;
+    state = logPost(state, { clipId: item.clip.id, platform: 'tiktok', date: todayText(), views: 0, likes: 0, comments: 0, shares: 0, visits: 0 });
+    persist();
+    return true;
+  };
+  const share = (item: Item): void => {
+    const have = made.get(item.script);
+    if (!have) {
+      if (busy) return;
+      busy = true;
+      exportOne(item.script, false, item.clip.id)
+        .then((out) => {
+          made.set(item.script, { file: new File([out.mp4 as Uint8Array<ArrayBuffer>], `${item.clip.id}.mp4`, { type: 'video/mp4' }), bytes: out.mp4, sound: out.sound });
+          keep(item);
+          const plan = sharePlan(canShareVideo(), out.sound);
+          note(`${item.clip.id} is ready. ${plan.way === 'sheet' ? 'Tap "Share now" and choose TikTok.' : 'Press "Post on TikTok".'}${plan.warning ? ` ${plan.warning}` : ''}`);
+        })
+        .catch((err: unknown) => note(`The export stopped: ${err instanceof Error ? err.message : String(err)}`))
+        .finally(() => {
+          busy = false;
+          if (open === item) paintSide(item);
+        });
+      return;
+    }
+    // straight from the tap: the share sheet first (some browsers refuse it after any wait), the
+    // caption onto the clipboard beside it
+    const plan = sharePlan(canShareVideo(), have.sound);
+    const copying = copyQuietly(item.kit.full);
+    if (plan.way === 'sheet') {
+      navigator.share({ files: [have.file] })
+        .then(async () => {
+          const logged = markPosted(item);
+          note(`Shared. ${(await copying) ? 'The caption is copied: paste it in TikTok.' : 'Copy the caption from the post kit.'}${logged ? ' Logged as posted today in the Planner.' : ''}`);
+          if (open === item) paintSide(item);
+        })
+        .catch((err: unknown) => note(err instanceof Error && err.name === 'AbortError' ? 'Not shared: the share sheet was closed.' : `The share sheet did not open: ${err instanceof Error ? err.message : String(err)}`));
+      return;
+    }
+    download(`${item.clip.id}.mp4`, have.bytes, 'video/mp4');
+    window.open(TIKTOK_UPLOAD_URL, '_blank', 'noopener');
+    void copying.then((ok) => {
+      const logged = markPosted(item);
+      note(`This browser cannot hand a video to TikTok, so the video is saved and TikTok's upload page is open: drop the file in. ${ok ? 'The caption is copied: paste it there.' : 'Copy the caption from the post kit.'}${logged ? ' Logged as posted today in the Planner; remove it there if you do not post.' : ''}`);
+      if (open === item) paintSide(item);
+    });
+  };
 
   const exportBatch = async (chosen: Item[]): Promise<void> => {
     if (busy || !chosen.length) return;
@@ -557,6 +629,20 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       b.disabled = !support.video;
       return b;
     };
+    const ready = made.get(item.script);
+    const sheet = canShareVideo();
+    const shareButton = button(ready ? (sheet ? 'Share now' : 'Post on TikTok') : 'Share to TikTok', () => share(item), 'primary');
+    shareButton.classList.add('st-share');
+    shareButton.disabled = !support.video;
+    const posted = state.posts.some((p) => p.clipId === item.clip.id && p.platform === 'tiktok');
+    const shareBar = h('div', { class: 'st-sharebar' },
+      shareButton,
+      h('p', { class: 'st-hint', text: posted
+        ? 'Logged as posted on TikTok. Add its numbers in the Planner later.'
+        : ready
+          ? (sheet ? 'The video is ready. This tap opens your share sheet: choose TikTok. The caption is copied for you.' : 'The video is ready. This saves it, copies the caption and opens TikTok\'s upload page.')
+          : (sheet ? 'Two taps: the first makes the video, the second opens your share sheet with it.' : 'On a phone this opens the share sheet. On this computer it saves the video, copies the caption and opens TikTok\'s upload page.') }),
+    );
     side.replaceChildren(...kids(
       h('p', { class: 'st-side-facts', text: `On ${item.script.facts.board}. The move: ${item.script.facts.answer}. Score ${item.script.facts.scoreBefore.join(':')} → ${item.script.facts.scoreAfter.join(':')}. ${(item.script.durationMs / 1000).toFixed(1)} seconds.` }),
       h('div', { class: 'st-row' }, playButton, soundButton, safeButton),
@@ -611,6 +697,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       kit.answerReply ? copyRow('Answer, to reply with later', kit.answerReply) : null,
       copyRow('Title for Shorts', kit.title),
       ...PLATFORMS.map((p) => copyRow(`Link for ${PLATFORM_NAME[p]}`, kit.links[p])),
+      shareBar,
       h('p', { class: 'st-hint', text: `New players from these links show on the admin page as "${sourceTagFor('tiktok', item.clip.id)}", "${sourceTagFor('yt', item.clip.id)}" and "${sourceTagFor('ig', item.clip.id)}".` }),
     ));
   };
@@ -692,7 +779,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     });
     planView.replaceChildren(...kids(
       h('div', { class: 'st-panel st-working' }, h('h2', { text: "What's working" }), h('p', { class: 'st-recommend', text: recommend(state) }), h('p', { class: 'st-hint', text: 'The next "Generate a week" leans toward the formats and difficulty that do best here.' })),
-      h('div', { class: 'st-panel' }, h('h2', { text: 'Generate a week' }), h('p', { class: 'st-hint', text: 'Spot the Move on most days, one satisfying loop, one comeback, one explainer, and from eight clips up one longer Two Turns clip; mixed difficulty; never the same board or moment twice.' }),
+      h('div', { class: 'st-panel' }, h('h2', { text: 'Generate a week' }), h('p', { class: 'st-hint', text: 'Spot the Move on most days, one satisfying loop, one comeback, one explainer, from eight clips up one longer Two Turns clip and from nine a Three Turns clip; mixed difficulty; never the same board or moment twice.' }),
         h('div', { class: 'st-controls' }, weekCount, button('Generate a week', () => {
           formatSelect.value = 'week';
           countSelect.value = weekCount.value;

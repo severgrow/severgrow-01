@@ -77,7 +77,9 @@ describe('the answer clip', () => {
     expect(s.hookText).toBe('THE ANSWER.');
     expect(s.countdown.length).toBe(0);
     expect(s.durationMs).toBeGreaterThanOrEqual(8_000);
-    expect(s.durationMs).toBeLessThanOrEqual(12_000);
+    // (a little longer since the display says its one line of character before the score: owner, 2026-12-02)
+    expect(s.durationMs).toBeLessThanOrEqual(13_500);
+    expect(s.voice).not.toBeNull();
     expect(JSON.stringify(s.scenes[0]!.states[1]!.board)).toBe(JSON.stringify(apply(rebuildMoment(m), m.key).board));
     for (let t = 0; t <= s.durationMs; t += 50) expect(wordsOnScreen(s, t)).toBeLessThanOrEqual(6);
     expect(() => buildAnswerScript(library.moments.find((x) => !x.kinds.includes('puzzle'))!, 1)).toThrow();

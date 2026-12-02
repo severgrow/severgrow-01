@@ -4,6 +4,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { GLYPH_CHARS } from '../src/player/led-cells.js';
+import { RIVAL_POOLS } from '../src/player/led-flavour.js';
+import { VOICE } from '../../src/studio/voice.js';
 import { PALETTE } from '../src/ui/recorded.js';
 import { buildScript, FORMATS, hooksFor } from '../../src/studio/script.js';
 import { momentsFor } from '../../src/studio/planner.js';
@@ -163,6 +165,49 @@ describe('the site name on a clip', () => {
     expect(cap).toBeGreaterThanOrEqual(60);
     // and no display plate behind it any more
     expect(card).not.toContain('drawPlate(');
+  });
+});
+
+describe('the display on a clip', () => {
+  it('speaks in the game\'s own voice: every line is one of the game\'s, word for word', () => {
+    // owner, 2026-12-02: "borrow some of the personality of the dot (the character inside display)"
+    expect(Object.keys(VOICE).sort()).toEqual(Object.keys(RIVAL_POOLS).sort());
+    for (const kind of Object.keys(VOICE) as (keyof typeof VOICE)[]) {
+      expect([...VOICE[kind].lines], kind).toEqual([...RIVAL_POOLS[kind].lines]);
+      expect(VOICE[kind].tone, kind).toBe(RIVAL_POOLS[kind].tone);
+      // and every line can be written in the display's alphabet
+      for (const line of VOICE[kind].lines) for (const ch of line.toUpperCase()) expect(ch === ' ' || GLYPH_CHARS.has(ch), `${kind}: "${line}" (${ch})`).toBe(true);
+    }
+  });
+
+  it('lights its neutral words in a warm amber, a little smaller and softer than before', () => {
+    // owner, 2026-12-02: "the dots are a bit too bright, a bit yellowish rather than so bright white"
+    const painter = read('../src/studio/render.ts');
+    const ink = /const NEUTRAL_INK = \{ fill: '#([0-9a-f]{6})'/.exec(painter)?.[1] ?? '';
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(ink.slice(i, i + 2), 16));
+    // yellowish: clearly more red and green than blue, and never near white
+    expect(r! - b!).toBeGreaterThanOrEqual(90);
+    expect(g! - b!).toBeGreaterThanOrEqual(60);
+    expect(Math.max(r!, g!, b!)).toBeLessThan(245);
+    expect(painter).toContain("const ink = tone === 'ivory' || tone === 'amber' ? NEUTRAL_INK : LED_INK[dot.tone];");
+    const dot = /const DOT = \{ radius: ([0-9.]+), glow: ([0-9.]+) \}/.exec(painter)!;
+    expect(Number(dot[1])).toBeLessThan(1.3);
+    expect(Number(dot[2])).toBeLessThan(3.6);
+  });
+});
+
+describe('sharing a clip', () => {
+  it('opens the share sheet straight from the tap, with the video only, and copies the caption beside it', () => {
+    const page = read('../src/studio/main.ts');
+    const share = page.slice(page.indexOf('const share = (item: Item): void => {'), page.indexOf('const exportBatch'));
+    // the share sheet is asked for before anything is awaited: a browser only opens it from a tap
+    const ask = share.indexOf('navigator.share({ files: [have.file] })');
+    expect(ask).toBeGreaterThan(-1);
+    expect(share.slice(share.indexOf('const plan = sharePlan(canShareVideo(), have.sound);'), ask)).not.toMatch(/await /);
+    // a computer without a share sheet: the file, the caption, TikTok's own upload page
+    expect(share).toContain("window.open(TIKTOK_UPLOAD_URL, '_blank', 'noopener');");
+    // and a shared clip is logged as posted once, never over numbers already typed in
+    expect(page).toContain("if (state.posts.some((p) => p.clipId === item.clip.id && p.platform === 'tiktok')) return false;");
   });
 });
 

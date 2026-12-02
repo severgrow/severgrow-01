@@ -12,7 +12,7 @@ import { campaignDeal } from '../campaign/play.js';
 import { CAMPAIGN_LEVELS } from '../campaign/levels.js';
 import { clipSeed } from '../clip/finder.js';
 import { MOMENT_KINDS, STORY_KINDS, momentAt, momentId, storyAt, storyId } from './moments.js';
-import type { Moment, MomentDifficulty, MomentKind } from './moments.js';
+import type { Moment, MomentDifficulty, MomentKind, StoryKind } from './moments.js';
 
 /**
  * The boards the finder mixes. Campaign levels 11-70 deal at random and play by the Practice rules
@@ -92,17 +92,20 @@ export const scanGame = (plan: GamePlan, look: 'all' | 'stories' = 'all'): GameS
     who.push(s.actor);
     s = apply(s, a);
   }
-  // every pair of turns in a row, read as a story
+  // every pair of turns in a row, and every three, read as a story
   for (let i = 0; i + 1 < turns.length; i++) {
     const from = turns[i]!;
-    if (turns[i + 1]!.actor === from.actor) continue;
-    // the line runs to the last action of the second turn (the third turn's draw is not part of it)
-    let until = turns[i + 1]!.at;
-    while (until < actions.length && who[until] !== from.actor) until++;
-    const draft = storyAt(from.state, actions.slice(from.at, until));
-    if (!draft?.story) continue;
-    const before = actions.slice(0, from.at);
-    moments.push({ ...draft, id: storyId(draft.story.kind, plan.level, plan.seed, before), level: plan.level, seed: plan.seed, actions: before.map(copy) });
+    for (const count of [2, 3] as const) {
+      const last = turns[i + count - 1];
+      if (!last || turns.slice(i, i + count).some((t, n) => n > 0 && t.actor === turns[i + n - 1]!.actor)) continue;
+      // the line runs to the last action of its last turn (the next turn's draw is not part of it)
+      let until = last.at;
+      while (until < actions.length && who[until] === last.actor) until++;
+      const draft = storyAt(from.state, actions.slice(from.at, until), count);
+      if (!draft?.story) continue;
+      const before = actions.slice(0, from.at);
+      moments.push({ ...draft, id: storyId(draft.story.kind, plan.level, plan.seed, before), level: plan.level, seed: plan.seed, actions: before.map(copy) });
+    }
   }
   return { moments, positions, actions: actions.length };
 };
@@ -148,6 +151,9 @@ export const LIBRARY_QUOTA: Readonly<Record<MomentKind, number>> = Object.freeze
   story: 48,
 });
 
+/** How many of each story the library keeps. */
+export const STORY_SHARE: Readonly<Record<StoryKind, number>> = Object.freeze({ strikeBack: 24, heartbreak: 24, rally: 24, lastWord: 16 });
+
 const boardKey = (m: Moment): string => `${m.level ?? 'practice'}`;
 
 /**
@@ -179,8 +185,8 @@ export const chooseLibrary = (all: readonly Moment[], quota: Readonly<Record<Mom
       const each = Math.ceil(quota.puzzle / 3);
       for (const d of ['easy', 'medium', 'hard'] as MomentDifficulty[]) take(pool.filter((m) => m.difficulty === d), each, kind);
     } else if (kind === 'story') {
-      // both stories, in equal number
-      for (const story of STORY_KINDS) take(pool.filter((m) => m.story?.kind === story), Math.ceil(quota.story / STORY_KINDS.length), kind);
+      // each story has its own share (the two-turn ones keep the share they always had)
+      for (const story of STORY_KINDS) take(pool.filter((m) => m.story?.kind === story), STORY_SHARE[story], kind);
     } else if (kind === 'nearMiss') {
       // a near miss is ranked by what the missing card would have been worth, not by the real move
       const gap = (m: Moment): number => (m.missing?.swing ?? 0) - m.metrics.swing;

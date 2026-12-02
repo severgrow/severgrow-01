@@ -201,7 +201,74 @@ try {
   check(field.corner.every((v, i) => Math.abs(v! - [10, 10, 11][i]!) <= 3), `far from the board the frame is still the game's near-black (${field.corner.join(',')})`);
 
   for (const seam of seams) check(seam.worst === 0, `${seam.format}: the last frame is the first frame, pixel for pixel (worst difference ${seam.worst})`);
-  check(seams.length === 9, 'all nine formats were checked for their loop');
+  check(seams.length === 10, 'all ten formats were checked for their loop');
+
+  // ---- SHARE TO TIKTOK (owner: "so I can post straight away without downloading") -----------
+  // A phone-sized page whose browser has a share sheet (stood in for here: the test machine has none).
+  const phone = await browser.newContext({ viewport: { width: 420, height: 880 } });
+  await phone.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const sp = await phone.newPage();
+  // (as text: the test runner's name-keeping wrapper does not exist in the page)
+  await sp.addInitScript(`
+    window.__shared = [];
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: function (d) { return !!(d && d.files && d.files.length); } });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: function (d) {
+      window.__shared.push({ keys: Object.keys(d), n: d.files.length, name: d.files[0].name, type: d.files[0].type, size: d.files[0].size });
+      return Promise.resolve();
+    } });
+  `);
+  await sp.goto(`http://localhost:${port}/`);
+  await sp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+  await sp.selectOption('select[aria-label="Format"]', 'flip');
+  await sp.selectOption('select[aria-label="How many"]', '1');
+  await sp.click('.st-controls .st-btn.primary');
+  await sp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 1, null, { timeout: 120_000 });
+  await sp.click('.st-card.ready canvas');
+  await sp.waitForSelector('.st-share');
+  check((await sp.textContent('.st-share')) === 'Share to TikTok', 'the detail view has a Share to TikTok button');
+  check(await sp.locator('.st-sharebar').evaluate((el) => getComputedStyle(el).position === 'sticky'), 'on a phone the share bar stays at the foot of the screen');
+  await sp.click('.st-share');
+  await sp.waitForFunction(() => document.querySelector('.st-share')?.textContent === 'Share now', null, { timeout: 180_000 }).catch(async (err: unknown) => {
+    throw new Error(`the video was never ready to share (page says: ${await sp.textContent('.st-status')}): ${String(err)}`);
+  });
+  check((await sp.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared.length)) === 0, 'the first tap only makes the video');
+  await sp.click('.st-share');
+  await sp.waitForFunction(() => (window as unknown as { __shared: unknown[] }).__shared.length === 1, null, { timeout: 20_000 });
+  const shared = await sp.evaluate(() => (window as unknown as { __shared: { keys: string[]; n: number; name: string; type: string; size: number }[] }).__shared[0]!);
+  check(shared.n === 1 && /^f\d{3}\.mp4$/.test(shared.name) && shared.type === 'video/mp4' && shared.size > 500_000, `the second tap hands the share sheet one real MP4 (${shared.name}, ${shared.size} bytes)`);
+  check(shared.keys.join() === 'files', 'and nothing but the video, so every app in the sheet accepts it');
+  await sp.waitForFunction(() => /Logged as posted on TikTok/.test(document.querySelector('.st-sharebar')?.textContent ?? ''), null, { timeout: 10_000 });
+  check(/#futasaku/.test(await sp.evaluate(() => navigator.clipboard.readText())), 'the caption and hashtags are on the clipboard');
+  const log = await sp.evaluate(() => JSON.parse(localStorage['futasaku.studio.v1'] ?? '{}') as { posts?: { clipId: string; platform: string }[] });
+  check(log.posts?.length === 1 && log.posts[0]!.platform === 'tiktok' && log.posts[0]!.clipId + '.mp4' === shared.name, 'the clip is logged as posted on TikTok today');
+  await phone.close();
+
+  // a computer whose browser has no share sheet for files: the video is saved, the caption copied,
+  // and TikTok's own upload page opened (the page is never loaded here: the test stays offline)
+  const desk = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  await desk.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const asked: string[] = [];
+  await desk.route(/tiktok\.com/, (route) => {
+    asked.push(route.request().url());
+    return route.abort();
+  });
+  const dp = await desk.newPage();
+  await dp.goto(`http://localhost:${port}/`);
+  await dp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+  await dp.selectOption('select[aria-label="Format"]', 'flip');
+  await dp.selectOption('select[aria-label="How many"]', '1');
+  await dp.click('.st-controls .st-btn.primary');
+  await dp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 1, null, { timeout: 120_000 });
+  await dp.click('.st-card.ready canvas');
+  await dp.waitForSelector('.st-share');
+  await dp.click('.st-share');
+  await dp.waitForFunction(() => document.querySelector('.st-share')?.textContent === 'Post on TikTok', null, { timeout: 180_000 });
+  const [, saved] = await Promise.all([dp.waitForEvent('popup'), dp.waitForEvent('download'), dp.click('.st-share')]);
+  await dp.waitForFunction(() => /upload page is open/.test(document.querySelector('.st-status')?.textContent ?? ''), null, { timeout: 10_000 });
+  check(asked.some((u) => u.startsWith('https://www.tiktok.com/upload')), `without a share sheet, TikTok's upload page is opened in a new tab (${asked[0] ?? 'nothing asked'})`);
+  check(/^f\d{3}\.mp4$/.test(saved.suggestedFilename()), `and the video is saved for it (${saved.suggestedFilename()})`);
+  check(/#futasaku/.test(await dp.evaluate(() => navigator.clipboard.readText())), 'with the caption on the clipboard');
+  await desk.close();
 
   // ---- A REAL EXPORT, through the same door the command line uses ---------------------------
   const made = await page.evaluate(async () => {

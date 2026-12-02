@@ -66,7 +66,9 @@ export const renderSound = async (script: ClipScript): Promise<Float32Array[]> =
 
   const play = (cue: SoundCue): void => {
     if (!isPaletteName(cue.name)) return;
-    const opts: { delay: number; gain?: number; semis?: number; step?: number } = { delay: Math.max(0, cue.at / 1000 - ctx.currentTime) };
+    const opts: { delay: number; gain?: number; semis?: number; step?: number; theirs?: boolean } = { delay: Math.max(0, cue.at / 1000 - ctx.currentTime) };
+    // the opponent's move: the game's own duller, softer version of the same take
+    if (cue.theirs) opts.theirs = true;
     if (cue.gain !== undefined) opts.gain = cue.gain;
     if (cue.semis !== undefined) opts.semis = cue.semis;
     if (cue.step !== undefined) opts.step = cue.step;

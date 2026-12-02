@@ -144,8 +144,8 @@ const main = async (): Promise<void> => {
       clips = plan.clips;
       skipped.push(...plan.skipped);
       if (flag('examples')) {
-        // finished examples: one of each of six formats
-        const want: FormatId[] = ['spot', 'flip', 'comeback', 'howto', 'ab', 'story'];
+        // finished examples: one of each of seven formats
+        const want: FormatId[] = ['spot', 'flip', 'comeback', 'howto', 'ab', 'story', 'saga'];
         clips = want.map((f) => clips.find((c) => c.format === f)).filter((c): c is PlannedClip => !!c);
       }
     }

@@ -8,7 +8,7 @@ import {
   acceptPlan, emptyState, formatWeights, logPost, momentsFor, parseState, planWeek, recommend, statsBy, usedMomentIds, weekRotation,
 } from '../../src/studio/planner.js';
 import type { PlannedClip, StudioState } from '../../src/studio/planner.js';
-import { captionsEntry, postKit, sourceTagFor, trackedLink } from '../../src/studio/postkit.js';
+import { TIKTOK_UPLOAD_URL, captionsEntry, postKit, sharePlan, sourceTagFor, trackedLink } from '../../src/studio/postkit.js';
 
 const library = JSON.parse(readFileSync(fileURLToPath(new URL('../../web/studio-data/moments.json', import.meta.url)), 'utf8')) as { moments: Moment[] };
 const even = Object.fromEntries(FORMATS.map((f) => [f, 1])) as ReturnType<typeof formatWeights>;
@@ -28,6 +28,9 @@ describe('generate a week', () => {
     expect(two.filter((f) => f === 'story').length).toBe(1);
     // and any week of eight or more has one (owner, 2026-12-02: "an option for longer clips")
     for (const n of [8, 10, 14]) expect(weekRotation(n, even).some((d) => d.format === 'story'), `${n} clips`).toBe(true);
+    // and from nine clips up, a Three Turns clip as well (owner: "make option for 3 moves clip")
+    for (const n of [9, 10, 14]) expect(weekRotation(n, even).some((d) => d.format === 'saga'), `${n} clips`).toBe(true);
+    expect(weekRotation(8, even).some((d) => d.format === 'saga')).toBe(false);
     expect(week.includes('story')).toBe(false);
     expect(two.filter((f) => f === 'howto').length).toBe(1);
   });
@@ -203,5 +206,19 @@ describe('the post kit', () => {
   it('writes a captions file entry with everything needed to post', () => {
     const text = captionsEntry(scripts[0]!);
     for (const word of ['p014.mp4', 'Caption:', 'Hashtags:', 'Shorts title:', 'Pinned comment:', 'Answer reply:', 'Link (TikTok):']) expect(text).toContain(word);
+  });
+});
+
+describe('getting a clip to TikTok', () => {
+  it('uses the phone\'s share sheet where there is one, and TikTok\'s upload page where there is not', () => {
+    // owner, 2026-12-02: "a button for share on TikTok so I can post straight away without downloading"
+    expect(sharePlan(true, 'aac')).toEqual({ way: 'sheet', warning: null });
+    expect(sharePlan(false, 'aac')).toEqual({ way: 'upload', warning: null });
+    expect(TIKTOK_UPLOAD_URL).toMatch(/^https:\/\/www\.tiktok\.com\//);
+  });
+
+  it('says so when the browser could not put the sound inside the video', () => {
+    expect(sharePlan(true, 'wav').warning).toMatch(/silent/);
+    expect(sharePlan(true, 'none').warning).toBeNull();
   });
 });

@@ -82,13 +82,21 @@ export type MomentMetrics = {
  * The position (`actions`) is where the first of the two turns starts to act; `line` is every action
  * of both turns in order, so the clip replays the real game and never a move the bots did not make.
  */
-export const STORY_KINDS = ['strikeBack', 'heartbreak'] as const;
+export const STORY_KINDS = ['strikeBack', 'heartbreak', 'rally', 'lastWord'] as const;
 export type StoryKind = (typeof STORY_KINDS)[number];
+/**
+ * THREE TURNS IN A ROW (owner, 2026-12-02: "make option for 3 moves clip"):
+ *   rally     the player grows, the opponent hits, the player's next turn takes it back;
+ *   lastWord  the opponent hits, the player answers, the opponent's next turn cuts it down and wins.
+ */
+export const storyTurns = (kind: StoryKind): 2 | 3 => (kind === 'rally' || kind === 'lastWord' ? 3 : 2);
 export type Story = {
   kind: StoryKind;
   line: Action[];
-  /** The score between the two turns. */
+  /** The score after the first turn. */
   scoreMid: [number, number];
+  /** The score after the second turn (three-turn stories only). */
+  scoreMid2?: [number, number];
 };
 
 export type Moment = {
@@ -282,6 +290,8 @@ export const MOMENT_BAR = Object.freeze({
   storyCut: 2,
   /** Board-changing moves in one turn of a story (more is too much to follow). */
   storyMovesMax: 2,
+  /** Three turns: the player's opening turn places at least this many. */
+  rallyOpen: 2,
 });
 
 export type MomentDraft = Omit<Moment, 'id' | 'level' | 'seed' | 'actions'>;
@@ -403,57 +413,110 @@ const tally = (before: State, after: State, who: 0 | 1, moves: number): TurnTall
 export const storyId = (kind: StoryKind, level: number | null, seed: number, actions: readonly Action[]): string =>
   `s${hashText(`${kind}|${level ?? 'c'}|${seed}|${actions.length}`)}`;
 
-type StoryRead = { kind: StoryKind; start: State; mid: State; end: State; first: TurnTally; second: TurnTally; key: Action };
+type StoryRead = { kind: StoryKind; start: State; mid: State; mid2?: State; end: State; first: TurnTally; second: TurnTally; third?: TurnTally; key: Action };
 
-/** Replay a two-turn line and measure it. Throws when an action is not legal (the engine decides). */
-const readStory = (start: State, line: readonly Action[]): StoryRead | null => {
+/** Replay a line of two or three turns and measure it. Throws when an action is not legal (the engine decides). */
+const readStory = (start: State, line: readonly Action[], turns: 2 | 3 = 2): StoryRead | null => {
   if (start.phase !== 'ACT') return null;
   const opener = start.actor;
+  const other = opener === 0 ? 1 : 0;
   let s = start;
-  let mid: State | null = null;
+  let who = start.actor;
   let key: Action | null = null;
-  const moves: [number, number] = [0, 0];
+  const marks: State[] = [start];
+  const moves = [0, 0, 0];
   for (const a of line) {
     if (s.phase === 'GAME_OVER') return null;
     if (!legalActionsForState(s).some((l) => same(l, a))) throw new Error('a move in the line is not legal');
-    const turn = s.actor === opener && !mid ? 0 : 1;
-    if (turn === 1 && !mid) mid = s;
-    if (turn === 1 && s.actor === opener) return null; // a third turn has begun
+    if (s.actor !== who) {
+      who = s.actor;
+      marks.push(s);
+      if (marks.length > turns) return null; // one turn too many
+    }
     const next = apply(s, a);
     const change = boardChange(s, next);
     if (change.added.length + change.removed.length + change.changed.length > 0) {
-      moves[turn]++;
+      moves[marks.length - 1]!++;
       if (s.actor === 0 && !key) key = a;
     }
     s = next;
   }
-  if (!mid || !key) return null;
-  const closer = opener === 0 ? 1 : 0;
+  if (marks.length !== turns || !key) return null;
+  const first = tally(start, marks[1]!, opener, moves[0]!);
+  if (turns === 2) return { kind: opener === 1 ? 'strikeBack' : 'heartbreak', start, mid: marks[1]!, end: s, key, first, second: tally(marks[1]!, s, other, moves[1]!) };
   return {
-    kind: opener === 1 ? 'strikeBack' : 'heartbreak',
-    start, mid, end: s, key,
-    first: tally(start, mid, opener, moves[0]),
-    second: tally(mid, s, closer, moves[1]),
+    kind: opener === 0 ? 'rally' : 'lastWord',
+    start, mid: marks[1]!, mid2: marks[2]!, end: s, key, first,
+    second: tally(marks[1]!, marks[2]!, other, moves[1]!),
+    third: tally(marks[2]!, s, opener, moves[2]!),
   };
 };
 
 const storyFits = (r: StoryRead): boolean => {
   const bar = MOMENT_BAR;
-  if (r.first.moves < 1 || r.second.moves < 1 || r.first.moves > bar.storyMovesMax || r.second.moves > bar.storyMovesMax) return false;
-  if (r.mid.phase === 'GAME_OVER') return false;
+  for (const turn of [r.first, r.second, ...(r.third ? [r.third] : [])]) if (turn.moves < 1 || turn.moves > bar.storyMovesMax) return false;
+  if (r.mid.phase === 'GAME_OVER' || r.mid2?.phase === 'GAME_OVER') return false;
   const tiles = Object.values(r.start.board).filter(Boolean).length;
-  if (r.start.hands[0].length > 7 || tiles < 8 || tiles > 30) return false;
+  // a hand that can be read at a glance (a rally opens on the player's own full hand, one card more)
+  if (r.start.hands[0].length > (r.kind === 'rally' ? 8 : 7) || tiles < 8 || tiles > 30) return false;
   if (r.kind === 'strikeBack') {
     // the opponent's turn costs the lead; the reply wins back at least as much and leaves the player ahead
     const hurt = -r.first.lead;
     // ... and it is a comeback: between the two turns the opponent is ahead, after them the player is
     return hurt >= bar.storyHurt && r.first.taken >= 1 && r.second.lead >= bar.storyBack && lead(r.mid) < 0 && lead(r.end) > 0 && r.end.result?.winner !== 1;
   }
-  // the player grows and is not behind for it; the opponent's turn cuts it down and ends the game
-  return r.first.placed >= bar.storyGrow && r.first.lead >= 2 && r.second.taken >= bar.storyCut && r.end.phase === 'GAME_OVER' && r.end.result?.winner === 1;
+  if (r.kind === 'heartbreak') {
+    // the player grows and is not behind for it; the opponent's turn cuts it down and ends the game
+    return r.first.placed >= bar.storyGrow && r.first.lead >= 2 && r.second.taken >= bar.storyCut && r.end.phase === 'GAME_OVER' && r.end.result?.winner === 1;
+  }
+  const third = r.third!;
+  if (r.kind === 'rally') {
+    // the player grows; the opponent's turn costs the lead; the player's next turn wins it back and ends ahead
+    // ... and the lead really changes hands each time: ahead, then behind, then ahead
+    return r.first.placed >= bar.rallyOpen && r.first.lead >= 2 && -r.second.lead >= bar.storyHurt && r.second.taken >= 1
+      && third.lead >= bar.storyBack && lead(r.mid) > 0 && lead(r.mid2!) < 0 && lead(r.end) > 0 && r.end.result?.winner !== 1;
+  }
+  // lastWord: they hit, the player answers and is ahead, and their next turn cuts it down and ends the game
+  return -r.first.lead >= bar.storyHurt && r.first.taken >= 1 && r.second.lead >= bar.storyBack && lead(r.mid2!) > 0
+    && third.taken >= bar.storyCut && r.end.phase === 'GAME_OVER' && r.end.result?.winner === 1;
+};
+
+/** A three-turn story's facts. The two-turn drafts below are left exactly as they were. */
+const longDraft = (r: StoryRead, line: readonly Action[]): MomentDraft => {
+  const third = r.third!;
+  const mid2 = r.mid2!;
+  const total = boardChange(r.start, r.end);
+  const hand = r.start.hands[0].length;
+  const tiles = Object.values(r.start.board).filter(Boolean).length;
+  const swings = Math.abs(r.first.lead) + Math.abs(r.second.lead) + Math.abs(third.lead);
+  const drama = clamp01(swings / 22) * 45;
+  const flips = clamp01([r.first, r.second, third].reduce((n, t) => n + t.placed + t.taken, 0) / 16) * 20;
+  const reads = ((hand <= 5 ? 1 : hand === 6 ? 0.75 : 0.5) * 0.5 + clamp01(1 - Math.abs(tiles - 15) / 14) * 0.5) * 20;
+  // one more turn of the tide: a rally that began from behind, a last word that came after being behind
+  const twist = (r.kind === 'rally' ? lead(r.start) <= 0 : lead(r.mid) < 0) ? 15 : 0;
+  const metrics: MomentMetrics = {
+    best: 0, second: 0, margin: 0, hand, tiles, choices: 0, plausible: 0,
+    swing: lead(r.end) - lead(r.start),
+    changed: total.added.length + total.removed.length + total.changed.length,
+    placed: r.kind === 'rally' ? third.placed : r.second.placed,
+    removed: r.kind === 'rally' ? third.taken : 0,
+    gold: 0,
+    scoreBefore: [score(r.start, 0), score(r.start, 1)],
+    scoreAfter: [score(r.end, 0), score(r.end, 1)],
+    wins: r.end.result?.winner === 0, finalTurnWin: false, visual: [r.kind],
+  };
+  return {
+    version: MOMENT_VERSION, kinds: ['story'], key: r.key, difficulty: 'easy',
+    satisfaction: Math.round((drama + flips + reads + twist) * 10) / 10, metrics,
+    story: {
+      kind: r.kind, line: line.map((a) => JSON.parse(JSON.stringify(a)) as Action),
+      scoreMid: [score(r.mid, 0), score(r.mid, 1)], scoreMid2: [score(mid2, 0), score(mid2, 1)],
+    },
+  };
 };
 
 const storyDraft = (r: StoryRead, line: readonly Action[]): MomentDraft => {
+  if (r.third) return longDraft(r, line);
   const total = boardChange(r.start, r.end);
   const hand = r.start.hands[0].length;
   const tiles = Object.values(r.start.board).filter(Boolean).length;
@@ -484,13 +547,13 @@ const storyDraft = (r: StoryRead, line: readonly Action[]): MomentDraft => {
 };
 
 /**
- * Two turns in a row, from where the first starts to act: a story worth filming, or null. `line` is
- * every action of both turns, exactly as played.
+ * Two (or three) turns in a row, from where the first starts to act: a story worth filming, or null.
+ * `line` is every action of those turns, exactly as played.
  */
-export const storyAt = (start: State, line: readonly Action[]): MomentDraft | null => {
+export const storyAt = (start: State, line: readonly Action[], turns: 2 | 3 = 2): MomentDraft | null => {
   let read: StoryRead | null;
   try {
-    read = readStory(start, line);
+    read = readStory(start, line, turns);
   } catch {
     return null;
   }
@@ -526,12 +589,12 @@ export const verifyMoment = (m: Moment): MomentCheck => {
     if (m.id !== storyId(m.story.kind, m.level, m.seed, m.actions)) return fail('id does not match its position');
     let read: StoryRead | null;
     try {
-      read = readStory(state, m.story.line);
+      read = readStory(state, m.story.line, storyTurns(m.story.kind));
     } catch (e) {
       return fail(e instanceof Error ? e.message : String(e));
     }
-    if (!read || read.kind !== m.story.kind) return fail('the line is not two turns of that kind');
-    if (!storyFits(read)) return fail('the two turns no longer make that story');
+    if (!read || read.kind !== m.story.kind) return fail('the line is not the turns of that kind');
+    if (!storyFits(read)) return fail('the turns no longer make that story');
     const again = storyDraft(read, m.story.line);
     if (!same(again.metrics, m.metrics) || !same(again.story, m.story) || !same(again.key, m.key) || again.satisfaction !== m.satisfaction) return fail('the story\'s facts have changed');
     return { ok: true, reason: 'ok' };

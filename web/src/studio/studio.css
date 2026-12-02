@@ -109,6 +109,16 @@ html.st-detail-open { overflow: hidden; }
 .studio .st-import { display: inline-flex; align-items: center; position: relative; overflow: hidden; }
 .studio .st-file { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
 .st-copy-fallback { position: fixed; left: -999px; top: 0; font-size: 16px; }
+/* The share bar stays at the foot of the detail panel while it scrolls: on a phone the one button
+   that posts is always under the thumb. */
+.studio .st-sharebar {
+  position: sticky; bottom: 0; z-index: 3;
+  display: grid; gap: 6px;
+  margin: 18px -4px 0; padding: 12px 4px max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, rgba(6, 7, 8, 0), #060708 14px);
+}
+.studio .st-sharebar .st-share { min-height: 52px; font-size: 1.05rem; justify-content: center; }
+.studio .st-sharebar .st-hint { text-align: center; }
 @media (max-width: 760px) {
   .studio { padding: 12px 12px 96px; }
   .studio .st-detail { display: block; overflow-y: auto; padding: 12px; }

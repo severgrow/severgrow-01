@@ -77,6 +77,15 @@ export const loadArt = async (script: ClipScript, boardPx: number): Promise<Stud
 const sprites = new Map<string, HTMLCanvasElement>();
 const SPRITE_CAP = 160;
 
+/**
+ * THE NEUTRAL DOT IS WARM, NOT WHITE (owner, 2026-12-02: "the dots are a bit too bright, a bit
+ * yellowish rather than so bright white"). The game's display is amber by default; drawn this large
+ * its pale core read as white, so a clip's neutral words use a deeper amber, and every dot is drawn
+ * a little smaller with a softer glow.
+ */
+const NEUTRAL_INK = { fill: '#f1cf85', glow: 'rgba(255,196,104,.55)' } as const;
+const DOT = { radius: 1.18, glow: 2.8 } as const;
+
 const ledSprite = (text: string, tone: Tone, scale: number): HTMLCanvasElement => {
   const key = `${text}|${tone}|${scale.toFixed(2)}`;
   const hit = sprites.get(key);
@@ -88,12 +97,12 @@ const ledSprite = (text: string, tone: Tone, scale: number): HTMLCanvasElement =
   canvas.height = Math.ceil(layout.height + pad * 2);
   const g = canvas.getContext('2d')!;
   for (const dot of layout.dots) {
-    const ink = LED_INK[dot.tone];
+    const ink = tone === 'ivory' || tone === 'amber' ? NEUTRAL_INK : LED_INK[dot.tone];
     g.beginPath();
-    g.arc(pad + dot.x, pad + dot.y, dot.r * 1.3, 0, Math.PI * 2);
+    g.arc(pad + dot.x, pad + dot.y, dot.r * DOT.radius, 0, Math.PI * 2);
     g.fillStyle = ink.fill;
     g.shadowColor = ink.glow;
-    g.shadowBlur = 3.6 * scale;
+    g.shadowBlur = DOT.glow * scale;
     g.fill();
   }
   if (sprites.size >= SPRITE_CAP) sprites.delete(sprites.keys().next().value as string);
@@ -407,7 +416,7 @@ const drawTile = (g: CanvasRenderingContext2D, anim: TileAnim, t: number, shots:
   }
 };
 
-const TONE_STROKE: Record<Tone, string> = { ivory: '#ffe9b6', amber: '#ffc368', green: '#8fd26f', red: '#ea4430', cyan: '#84d1ce' };
+const TONE_STROKE: Record<Tone, string> = { ivory: '#ffe9b6', amber: '#ffc368', green: '#8fd26f', red: '#ea4430', cyan: '#84d1ce', pink: '#edabc0' };
 
 const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, shot: Shot, t: number): { space: BoardSpace; view: View } => {
   const shots = art.scenes[shot.scene]!;
@@ -654,6 +663,24 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
       g.stroke();
       g.restore();
     }
+  }
+  // THE TURN CHANGES HANDS (clips of several turns): a ring on the home of the side about to move
+  for (const pulse of script.pulses) {
+    if (t < pulse.from || t >= pulse.to) continue;
+    const hex = space.hex(pulse.key);
+    if (!hex) continue;
+    const span = (pulse.to - pulse.from) / 2;
+    const p = ((t - pulse.from) % span) / span;
+    const colour = pulse.side === 0 ? '#c4f59c' : '#ff5a44';
+    g.save();
+    g.globalAlpha *= (1 - p) ** 1.1;
+    g.strokeStyle = colour;
+    g.shadowColor = colour;
+    g.shadowBlur = 26;
+    g.lineWidth = 10 * (1 - p) + 3;
+    hexPath(g, hex.cx, hex.cy, hex.r * (0.92 + 0.5 * easeOut(p)));
+    g.stroke();
+    g.restore();
   }
   // THE COUNT, in the game's own form for the number over a cut: its numerals in the board's ivory
   // with a soft dark edge, no box, no bounce. It comes up a few pixels, steps once per tile, draws a

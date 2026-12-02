@@ -51,7 +51,19 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
   `src/studio/script.ts`); a tile never takes less than a quarter of a second, and a long run of
   tiles is fitted into its window so no clip drags.
 - **Every clip loops.** The end card covers the frame, the first position is put back behind it,
-  and the card lifts: the last frame is the first frame, pixel for pixel, in all nine formats.
+  and the card lifts: the last frame is the first frame, pixel for pixel, in all ten formats.
+
+The display has a character, and a colour (owner, 2026-12-02):
+
+- **One line of the game's own voice per clip.** In free play the game's display is the opponent,
+  commentator and judge in one, dry with a punchline ("OK. WAR.", "RECALCULATING", "YOINK", "ENJOY
+  IT. BRIEFLY."). Each clip borrows exactly one of those lines, word for word, for the kind of
+  moment the engine says it was (a cut, a Blast, a comeback, a win, their hit, a loss). The display
+  thinks for a beat ("…"), then speaks, with the game's soft key tick. `src/studio/voice.ts` holds
+  the lines; a test holds them equal to the game's own table (`web/src/player/led-flavour.ts`), so a
+  clip can never say something the game does not.
+- **Warm dots.** The neutral words are a deeper amber, and every dot is a little smaller with a
+  softer glow: yellowish, not white.
 
 How it moves (the "opposite of cringe" pass: elegant, tactile, quiet technology):
 
@@ -78,7 +90,7 @@ What makes a move easy to read (all of it only in the studio, none of it in the 
 
 | Part | Where | What it is |
 | --- | --- | --- |
-| Moments | `src/studio/moments.ts`, `finder.ts` | Hard bots (8 and 9) play each other on the Practice board and campaign boards 11-70. Every position is scored; the kinds are: one clear best move, big Blast / Bloom / Bomb, gold chain, comeback, last-card finish, near miss, full flip, "a Bloom and a Blast in one turn" (the explainer), and the two-turn story (every pair of turns in a row is read; it is kept when the lead really changes hands, or when a turn that grew is cut down and the game is lost). Each has a satisfaction score (swing, tiles changed, gold, readability, surprise, run-up) and a difficulty (how many wrong moves look plausible). |
+| Moments | `src/studio/moments.ts`, `finder.ts` | Hard bots (8 and 9) play each other on the Practice board and campaign boards 11-70. Every position is scored; the kinds are: one clear best move, big Blast / Bloom / Bomb, gold chain, comeback, last-card finish, near miss, full flip, "a Bloom and a Blast in one turn" (the explainer), and the story of two or three turns (every pair and every three turns in a row are read; one is kept when the lead really changes hands each time, or when a good turn is cut down and the game is lost). Each has a satisfaction score (swing, tiles changed, gold, readability, surprise, run-up) and a difficulty (how many wrong moves look plausible). |
 | Library | `web/studio-data/moments.json` | The best of each kind, as seed + action log + key move. Only the studio's own build reads it. |
 | Scripts | `src/studio/script.ts` | One timeline per format, at millisecond times, on real engine states only. Pure. |
 | Planner, post kit | `src/studio/planner.ts`, `postkit.ts`, `extras.ts` | Generate a week, the posting log, "what's working", captions, hashtags, tracked links, the posting calendar, the runway. Pure. |
@@ -127,7 +139,7 @@ Art Lab is built. The game's bundle never imports it (`web/tests/studio-route.te
 
 ## The formats
 
-Each is 8 to 20 seconds (Two Turns: 12 to 32), 9:16, hook lit on the first frame, six words or
+Each is 8 to 20 seconds (Two Turns: 12 to 32; Three Turns: 16 to 42), 9:16, hook lit on the first frame, six words or
 fewer on screen at once, with two or three hook lines to test. Every one loops back into its own
 first frame.
 
@@ -141,7 +153,26 @@ first frame.
 | 30-Second Blitz | `b001` | The real 30-second turn clock, run fast, ending on the move. Only positions on boards Blitz plays (campaign 30-70). |
 | How to Play in 15 Seconds | `h001` | Exactly 15 s: match cards, place tiles, bomb theirs. The one to pin. |
 | So Close | `s001` | One card short of a huge move, shown only as outlines, then what was really played. |
+| Three Turns | `r001` | The longest clip (about 30 to 35 s): three turns in a row. Either the player goes ahead, the opponent takes the lead, and the player's next turn takes it back; or the opponent hits, the player answers and leads, and the opponent's next turn ends the game ("YOU LOST."). The real score is read after each of the first two turns, then whose turn it is, with a ring on that side's home. A week of nine or more includes one. |
 | Two Turns | `t001` | The longer clip: two turns in a row, exactly as two Hard bots played them. Either the opponent hits first and the player's turn takes it back ("YOU 6. THEM 12." then "YOU 9. THEM 5."), or the player grows, the opponent cuts, and the game is lost ("YOU LOST."). The opponent's cards come down from above the board, a drawn card slides into the hand, a thrown one leaves it. Pick "Two Turns" in the format list; a week of 8 or more includes one. |
+
+## Share to TikTok
+
+"Share to TikTok" sits at the foot of every clip's detail view, and stays there while the panel
+scrolls. A web page cannot post into a TikTok account by itself (that needs an app TikTok has
+approved and a server holding the sign-in), so the button does the most a page can:
+
+- **On a phone** (any browser with a share sheet for files): two taps. The first makes the video;
+  the second opens the phone's share sheet with it, where TikTok is one tap away. It has to be two:
+  a browser only opens its share sheet straight from a tap, and making the video takes longer than
+  a tap lasts. The caption and hashtags are copied at the same moment, to paste in TikTok.
+- **On a computer** without a share sheet: the video is saved, the caption copied, and TikTok's
+  upload page opened in a new tab.
+- Either way the clip is kept in the plan and **logged as posted on TikTok today**, once, so the
+  Planner only needs its numbers later. It never overwrites numbers already typed in.
+
+In multi-turn clips the opponent's moves use the game's own duller, softer version of each sound
+(the game plays the opponent that way), and a ring marks the home of the side about to move.
 
 ## Extras
 
@@ -160,7 +191,7 @@ npm run studio:dev                               # the page at http://localhost:
 npx tsx scripts/studio-find.ts --games=1500 --jobs=3   # rebuild the library (about 17 minutes)
 npx tsx scripts/studio-export.ts --week=7        # a week of clips, covers, captions, calendar
 npx tsx scripts/studio-export.ts --week=14 --fps=60 --silent --answers
-npx tsx scripts/studio-export.ts --examples      # one of each of six formats
+npx tsx scripts/studio-export.ts --examples      # one of each of seven formats
 npx tsx scripts/studio-export.ts --week=7 --no-bed    # without the background notes
 ```
 

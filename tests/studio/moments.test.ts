@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { apply, legalActionsForState, score } from '../../src/engine/index.js';
 import type { State } from '../../src/engine/index.js';
 import { rankMoves, ANSWER_MARGIN_MIN } from '../../src/clip/puzzle.js';
-import { MOMENT_BAR, MOMENT_KINDS, MOMENT_VERSION, boardChange, difficultyFor, momentAt, rebuildMoment, satisfactionOf, storyAt, storyStates, verifyMoment } from '../../src/studio/moments.js';
+import { MOMENT_BAR, MOMENT_KINDS, MOMENT_VERSION, boardChange, difficultyFor, momentAt, rebuildMoment, satisfactionOf, storyAt, storyStates, storyTurns, verifyMoment } from '../../src/studio/moments.js';
 import type { Moment } from '../../src/studio/moments.js';
 import { STUDIO_LEVELS, chooseLibrary, countKinds, gamePlan, isBlitzBoard, scanGame } from '../../src/studio/finder.js';
 
@@ -44,7 +44,7 @@ describe('the saved moment library', () => {
       expect(JSON.stringify(a), m.id).toBe(JSON.stringify(b));
       expect(a.phase, m.id).toBe('ACT');
       // every position is the player's to move, except a story that opens on the opponent's turn
-      expect(a.actor, m.id).toBe(m.story?.kind === 'strikeBack' ? 1 : 0);
+      expect(a.actor, m.id).toBe(m.story?.kind === 'strikeBack' || m.story?.kind === 'lastWord' ? 1 : 0);
     }
   }, 120_000);
 
@@ -72,10 +72,10 @@ describe('the saved moment library', () => {
       const states = storyStates(m);
       // every action of the line is legal where it is played (the engine is asked each time)
       tale.line.forEach((a, i) => expect(legalActionsForState(states[i]!).some((l) => JSON.stringify(l) === JSON.stringify(a)), `${m.id} action ${i}`).toBe(true));
-      // exactly two turns: the mover changes once, and never changes back
+      // exactly two turns (or three): the mover changes once (or twice), and no more
       const movers = tale.line.map((_, i) => states[i]!.actor);
       const changes = movers.filter((who, i) => i > 0 && who !== movers[i - 1]).length;
-      expect(changes, m.id).toBe(1);
+      expect(changes, m.id).toBe(storyTurns(tale.kind) - 1);
       const first = states[0]!;
       const last = states.at(-1)!;
       const mid = states[movers.findIndex((who) => who !== first.actor)]!;
@@ -89,6 +89,25 @@ describe('the saved moment library', () => {
         expect(lead(tale.scoreMid), m.id).toBeLessThan(0);
         expect(lead(m.metrics.scoreAfter), m.id).toBeGreaterThan(0);
         expect(last.result?.winner === 1, m.id).toBe(false);
+      } else if (tale.kind === 'rally' || tale.kind === 'lastWord') {
+        // three turns: the score after the second turn is recorded too, and the lead really moves
+        const turnAt = movers.map((who, i) => (i > 0 && who !== movers[i - 1] ? i : -1)).filter((i) => i > 0);
+        const mid2 = states[turnAt[1]!]!;
+        expect(tale.scoreMid2, m.id).toEqual([score(mid2, 0), score(mid2, 1)]);
+        if (tale.kind === 'rally') {
+          // ahead after the player's first turn, behind after theirs, ahead again at the end
+          expect(first.actor, m.id).toBe(0);
+          expect(lead(tale.scoreMid), m.id).toBeGreaterThan(0);
+          expect(lead(tale.scoreMid2!), m.id).toBeLessThan(0);
+          expect(lead(m.metrics.scoreAfter), m.id).toBeGreaterThan(0);
+          expect(last.result?.winner === 1, m.id).toBe(false);
+        } else {
+          // they hit, the player answers and is ahead, and their next turn ends the game: lost
+          expect(first.actor, m.id).toBe(1);
+          expect(lead(tale.scoreMid2!), m.id).toBeGreaterThan(0);
+          expect(last.phase, m.id).toBe('GAME_OVER');
+          expect(last.result?.winner, m.id).toBe(1);
+        }
       } else {
         // the player grows, the opponent cuts, and the game is over and lost: the engine says so
         expect(first.actor, m.id).toBe(0);
@@ -100,10 +119,12 @@ describe('the saved moment library', () => {
         expect(last.result?.winner, m.id).toBe(1);
       }
       // each turn is short enough to follow
-      for (const who of [0, 1] as const) {
-        const moves = tale.line.filter((_, i) => movers[i] === who && JSON.stringify(states[i]!.board) !== JSON.stringify(states[i + 1]!.board)).length;
-        expect(moves, m.id).toBeGreaterThanOrEqual(1);
-        expect(moves, m.id).toBeLessThanOrEqual(MOMENT_BAR.storyMovesMax);
+      const starts = [0, ...movers.map((who, i) => (i > 0 && who !== movers[i - 1] ? i : -1)).filter((i) => i > 0), tale.line.length];
+      for (let turn = 0; turn + 1 < starts.length; turn++) {
+        let moves = 0;
+        for (let i = starts[turn]!; i < starts[turn + 1]!; i++) if (JSON.stringify(states[i]!.board) !== JSON.stringify(states[i + 1]!.board)) moves++;
+        expect(moves, `${m.id} turn ${turn}`).toBeGreaterThanOrEqual(1);
+        expect(moves, `${m.id} turn ${turn}`).toBeLessThanOrEqual(MOMENT_BAR.storyMovesMax);
       }
     }
   }, 120_000);

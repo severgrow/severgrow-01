@@ -11,7 +11,9 @@
 // a win are only offered when the engine says the move wins.
 import { apply, coordKey, score } from '../engine/index.js';
 import type { Action, Card, State } from '../engine/index.js';
-import { MISSING_CARD_ID, boardChange, moveCards, rebuildMoment, storyStates } from './moments.js';
+import { MISSING_CARD_ID, boardChange, moveCards, rebuildMoment, storyStates, storyTurns } from './moments.js';
+import { voiceKindFor, voiceLine } from './voice.js';
+import type { VoiceKind } from './voice.js';
 import type { Moment, MomentDifficulty } from './moments.js';
 import { isBlitzBoard } from './finder.js';
 
@@ -89,7 +91,7 @@ export type SlotName = keyof typeof LAYOUT.slots;
 
 // ---- the script -----------------------------------------------------------------------------
 
-export const FORMATS = ['spot', 'flip', 'comeback', 'emh', 'ab', 'blitz', 'howto', 'close', 'story'] as const;
+export const FORMATS = ['spot', 'flip', 'comeback', 'emh', 'ab', 'blitz', 'howto', 'close', 'story', 'saga'] as const;
 export type FormatId = (typeof FORMATS)[number];
 
 export const FORMAT_INFO: Readonly<Record<FormatId, { name: string; code: string; needs: string }>> = Object.freeze({
@@ -102,12 +104,14 @@ export const FORMAT_INFO: Readonly<Record<FormatId, { name: string; code: string
   howto: { name: 'How to Play in 15 Seconds', code: 'h', needs: 'a Bloom and a Blast in one turn' },
   close: { name: 'So Close', code: 's', needs: 'a near miss' },
   story: { name: 'Two Turns', code: 't', needs: 'two turns in a row worth telling' },
+  saga: { name: 'Three Turns', code: 'r', needs: 'three turns in a row worth telling' },
 });
 
 /** How long a clip of each format may be, in ms. The two-turn story is the long one. */
-export const lengthLimits = (format: FormatId): { min: number; max: number } => (format === 'story' ? { min: 12_000, max: 32_000 } : { min: 8_000, max: 20_000 });
+export const lengthLimits = (format: FormatId): { min: number; max: number } =>
+  format === 'saga' ? { min: 16_000, max: 42_000 } : format === 'story' ? { min: 12_000, max: 32_000 } : { min: 8_000, max: 20_000 };
 
-export type Tone = 'ivory' | 'amber' | 'green' | 'red' | 'cyan';
+export type Tone = 'ivory' | 'amber' | 'green' | 'red' | 'cyan' | 'pink';
 
 export type TextCue = {
   from: number;
@@ -167,6 +171,8 @@ export type SoundCue = {
   gain?: number;
   /** A second bus, so two big sounds can ring together (the game allows one per layer). */
   bus?: 'a' | 'b';
+  /** The opponent's move: the game plays its sounds duller and softer, and so does a clip. */
+  theirs?: boolean;
 };
 
 /**
@@ -228,6 +234,10 @@ export type ClipScript = {
   intro: { from: number; to: number; mine: string; theirs: string } | null;
   /** The running count of a move's points, set above the tiles it counts (see `Count`). */
   counts: Count[];
+  /** A ring on a home when the turn changes hands in a clip of several turns: green for the player's, red for theirs. */
+  pulses: { from: number; to: number; key: string; side: 0 | 1 }[];
+  /** THE ONE LINE of the display's own character in this clip (src/studio/voice.ts), or null. */
+  voice: { kind: VoiceKind; text: string; at: number } | null;
   /** While a move plays, the rest of the board steps back and these hexes keep the light. */
   spots: { from: number; to: number; keys: string[] }[];
   /** A thin progress bar under the hook plate (the three quick puzzles). */
@@ -360,15 +370,47 @@ export const PACE = 0.8;
 /** How long the end card takes to lift back onto the first frame. */
 export const LOOP_LIFT = 420;
 
+/** How long the display's one line of character stays lit, and the beat of "…" before it speaks. */
+export const VOICE_MS = 1250;
+export const VOICE_LEAD = 460;
+
 class Builder {
   /** The label the last move earned, so a format can end it when the next line begins. */
   label: TextCue | null = null;
+  /** What the last move was, for the display's one line of character. */
+  last = { mine: true, blast: false, bloom: false, tilesGone: 0, wins: false, loses: false };
+
+  /**
+   * THE DISPLAY'S ONE LINE of its own character, in the game's words (src/studio/voice.ts): it reacts
+   * to the last move the way the game's display does. Once per clip; a second call is ignored.
+   * Returns when the line has left.
+   */
+  voice(from: number, o: { comeback?: boolean; wins?: boolean; kind?: VoiceKind } = {}): number {
+    const s = this.script;
+    if (s.voice) return from;
+    const kind = o.kind ?? voiceKindFor({ ...this.last, wins: o.wins ?? this.last.wins, comeback: !!o.comeback });
+    const line = voiceLine(kind, `${s.id}|${s.scenes[0]?.momentId ?? ''}`);
+    // it thinks for a beat ("…"), then speaks, with the soft tick the game's keys make
+    const at = from + VOICE_LEAD;
+    s.voice = { kind, text: line.text, at };
+    this.text(from, at - 20, ['…'], 'hook', 'amber');
+    this.sound(at, 'key', { gain: 0.8 });
+    this.text(at, at + VOICE_MS, labelLines(line.text), 'hook', line.tone, { pop: true });
+    return at + VOICE_MS + 100;
+  }
+
+  /** A ring on one side's home, when the turn changes hands. */
+  pulse(at: number, state: State, side: 0 | 1): void {
+    const key = Object.keys(state.board).find((k) => state.board[k]?.root && state.board[k]?.owner === side);
+    if (key) this.script.pulses.push({ from: at, to: at + 1300, key, side });
+  }
+
   readonly script: ClipScript;
   constructor(id: string, format: FormatId, number: number, hookVariant: number, readonly look: Look) {
     this.script = {
       id, format, hookVariant, hookText: '', number, durationMs: 0, loop: false, difficulty: null,
       scenes: [], shots: [], texts: [], sounds: [], strikes: [], outlines: [], bursts: [], rings: [], shakes: [], flashes: [],
-      countdown: [], score: [], clock: null, bars: [], intro: null, counts: [], spots: [], endCard: { from: 0, to: 0, mode: 'full', out: 0 },
+      countdown: [], score: [], clock: null, bars: [], intro: null, counts: [], pulses: [], voice: null, spots: [], endCard: { from: 0, to: 0, mode: 'full', out: 0 },
       facts: { answer: '', answerMove: 'EndAct', swing: 0, scoreBefore: [0, 0], scoreAfter: [0, 0], wins: false, board: '' },
     };
   }
@@ -427,6 +469,7 @@ class Builder {
     const before = scene.states[from]!;
     const after = scene.states[to]!;
     const k = amount(this.look);
+    const cuesBefore = s.sounds.length;
     const stretch = 1 / (slow * PACE);
     const change = boardChange(before, after);
     const target = targetOf(action) ?? change.added[0] ?? change.removed[0] ?? '0,0';
@@ -567,6 +610,18 @@ class Builder {
     if (after.result?.winner === 0 && !opts.quiet) this.sound(lastTile + 180, 'win', { gain: 1 });
     if (after.result?.winner === 1 && !opts.quiet) this.sound(lastTile + 180, 'lose', { gain: 1 });
 
+    // The opponent's move sounds the way the game plays it: duller and a little softer. The sounds
+    // that are already the player's own (their loss, the result) are left as they are.
+    if (foe) for (const cue of s.sounds.slice(cuesBefore)) if (!['cutMe', 'lose', 'win'].includes(cue.name)) cue.theirs = true;
+    const other = foe ? 0 : 1;
+    this.last = {
+      mine: !foe,
+      blast: action.t === 'MegaBomb',
+      bloom: action.t === 'Bloom',
+      tilesGone: [...change.removed, ...change.changed].filter((key) => before.board[key]?.owner === other && after.board[key]?.owner !== other).length,
+      wins: after.result?.winner === 0,
+      loses: after.result?.winner === 1,
+    };
     if (opts.label !== false) {
       const words = labelLines(moveLabel(action, before, after));
       if (opts.prefix) words[0] = `${opts.prefix} ${words[0]}`;
@@ -678,6 +733,10 @@ export const hooksFor = (format: FormatId, moments: readonly Moment[]): string[]
       return m.story?.kind === 'heartbreak'
         ? [['THIS LOOKED', 'SO GOOD.'], ['WATCH IT', 'GO WRONG.'], ['ONE TURN', 'TOO SOON.']]
         : [['THEY HIT', 'FIRST.'], ['WATCH THE', 'ANSWER.'], ['TWO TURNS.', 'ONE WINNER.']];
+    case 'saga':
+      return m.story?.kind === 'lastWord'
+        ? [['THEY GET THE', 'LAST WORD.'], ['HIT. ANSWER.', 'HIT.'], ['THREE TURNS.', 'ONE ENDING.']]
+        : [['AHEAD. BEHIND.', 'AHEAD.'], ['THREE TURNS.', 'WATCH THE LEAD.'], ['BACK AND', 'FORTH.']];
   }
 };
 
@@ -706,7 +765,9 @@ export const fits = (format: FormatId, moments: readonly Moment[]): string | nul
     case 'close':
       return has('nearMiss') && m.missing ? null : 'needs a near miss';
     case 'story':
-      return has('story') && m.story ? null : 'needs two turns in a row worth telling';
+      return has('story') && m.story && storyTurns(m.story.kind) === 2 ? null : 'needs two turns in a row worth telling';
+    case 'saga':
+      return has('story') && m.story && storyTurns(m.story.kind) === 3 ? null : 'needs three turns in a row worth telling';
   }
 };
 
@@ -736,13 +797,13 @@ const spot = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   const revealAt = b.count(countAt, 800) + 100;
   shot.camera.push({ at: revealAt - 200, zoom: 1.1, focus: [] });
   const settled = b.play(shot, 0, 1, m.key, revealAt, 0.45, {});
-  // what the move did, then where it leaves the game
+  // what the move did, the display's own word on it, then where it leaves the game
   const result = resultLines(b.script.facts.scoreAfter);
-  const resultAt = Math.max(11900, settled + 900);
-  if (!b.script.facts.wins) {
-    if (b.label) b.label.to = resultAt - 100;
-    b.text(resultAt, resultAt + 1800, result.lines, 'hook', 'ivory', { pop: true, tones: result.tones });
-  } else if (b.label) b.label.to = resultAt + 1800;
+  const saidAt = settled + 700;
+  if (b.label) b.label.to = saidAt - 100;
+  const resultAt = b.voice(saidAt, { wins: b.script.facts.wins });
+  if (!b.script.facts.wins) b.text(resultAt, resultAt + 1800, result.lines, 'hook', 'ivory', { pop: true, tones: result.tones });
+  else b.text(resultAt, resultAt + 1800, ['YOU WIN.'], 'hook', 'green', { pop: true });
   return b.finish(resultAt + 1900);
 };
 
@@ -760,8 +821,11 @@ const flip = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   const settled = b.play(shot, 0, 1, m.key, 1000, 0.32, {});
   // the hook leaves as the first tile turns
   b.text(0, 1500, hook, 'hook', 'ivory', { instant: true });
+  // the display's own word on it, once the last tile has turned
+  if (b.label) b.label.to = settled + 400;
+  const said = b.voice(settled + 500, { wins: b.script.facts.wins });
   // the compact end card rides the hold, so the loop's last frame can be the first frame again
-  const endFrom = Math.max(settled + 700, 5700);
+  const endFrom = Math.max(said + 100, 5700);
   const rewindAt = endFrom + 1500 + 150;
   // the rewind: every tile goes back, fast, in reverse order
   const forward = shot.steps[0]!;
@@ -800,8 +864,10 @@ const comeback = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   const settled = b.play(shot, 0, 1, m.key, 3500, 0.42, {});
   const [mine, theirs] = b.script.facts.scoreAfter;
   const verdict = after.result?.winner === 0 ? ['YOU WIN.'] : mine > theirs ? [`WON BY ${mine - theirs}.`] : ['WON ON STRENGTH.'];
-  const resultAt = Math.max(8700, settled + 900);
-  if (b.label) b.label.to = resultAt - 100;
+  // a turn of the tide: the display says so in its own way
+  const saidAt = settled + 700;
+  if (b.label) b.label.to = saidAt - 100;
+  const resultAt = b.voice(saidAt, { kind: 'comeback' });
   const result = resultLines(b.script.facts.scoreAfter);
   const verdictAt = after.result?.winner === 0 ? resultAt : resultAt + 1700;
   if (after.result?.winner !== 0) b.text(resultAt, verdictAt - 100, result.lines, 'hook', 'ivory', { pop: true, tones: result.tones });
@@ -819,7 +885,7 @@ const emh = (b: Builder, ms: readonly Moment[], hook: string[]): ClipScript => {
   });
   setFacts(b, scenes[2]!.m, scenes[2]!.before, scenes[2]!.after);
   b.script.facts.answer = scenes.map((s, i) => `${labels[i]}: ${describeAnswer(s.m.key, s.before)}`).join(' · ');
-  const show = 3200;
+  const show = 2800;
   const intro = 1700;
   b.text(0, intro, hook, 'hook', 'ivory', { instant: true });
   b.sound(0, 'deckDown', { gain: 1 });
@@ -838,7 +904,7 @@ const emh = (b: Builder, ms: readonly Moment[], hook: string[]): ClipScript => {
   const answersAt = 3 * show;
   let t = answersAt;
   scenes.forEach((s, i) => {
-    const each = 2700;
+    const each = 2600;
     const shot = b.shot(s.index, t, t + each);
     b.cut(t);
     b.script.score.push({ at: t, pair: [score(s.before, 0), score(s.before, 1)], roll: 0 });
@@ -847,7 +913,8 @@ const emh = (b: Builder, ms: readonly Moment[], hook: string[]): ClipScript => {
     b.play(shot, 0, 1, s.m.key, moveAt, 0.85, { prefix: `${labels[i]}:`, labelUntil: t + each, window: 1000 });
     t += each;
   });
-  return b.finish(t);
+  // the display's own word on the hard one
+  return b.finish(b.voice(t, { wins: false }));
 };
 
 const ab = (b: Builder, m: Moment, hook: string[]): ClipScript => {
@@ -897,8 +964,15 @@ const ab = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   b.script.score.push({ at: t, pair: [score(afterKey, 0), score(afterKey, 1)], roll: 0 });
   b.text(t, t + 1700, [`${bestIsA ? 'A' : 'B'} WAS BETTER.`], 'hook', 'green', { pop: true });
   b.sound(t + 60, 'done', { gain: 1 });
+  // the display's own word on the better move
+  const best = boardChange(before, afterKey);
+  b.last = {
+    mine: true, blast: m.key.t === 'MegaBomb', bloom: m.key.t === 'Bloom',
+    tilesGone: [...best.removed, ...best.changed].filter((k) => before.board[k]?.owner === 1 && afterKey.board[k]?.owner !== 1).length,
+    wins: afterKey.result?.winner === 0, loses: false,
+  };
   void verdict;
-  return b.finish(t + 1700);
+  return b.finish(b.voice(t + 1800));
 };
 
 const blitz = (b: Builder, m: Moment, hook: string[]): ClipScript => {
@@ -933,8 +1007,9 @@ const blitz = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   shot.camera.push({ at: 5000, zoom: 1.08, focus: [] });
   b.riser(moveAt);
   const settled = b.play(shot, 0, 1, m.key, moveAt, 0.55, {});
-  const leftAt = Math.max(9900, settled + 900);
-  if (b.label) b.label.to = leftAt - 100;
+  const saidAt = settled + 700;
+  if (b.label) b.label.to = saidAt - 100;
+  const leftAt = b.voice(saidAt, { wins: b.script.facts.wins });
   b.text(leftAt, leftAt + 1300, labelLines('4 SECONDS LEFT.'), 'hook', 'amber', { pop: true });
   return b.finish(leftAt + 1400);
 };
@@ -960,10 +1035,12 @@ const howto = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   // 3 — the Blast
   const blastAt = Math.min(10100, Math.max(9200, bloomed + 800));
   b.text(4400, blastAt - 900, ['2. PLACE', `${moveCards(m.key).length} TILES.`], 'hook', 'green', { pop: true });
-  b.text(blastAt - 800, 13000, ['3. BOMB', 'THEIR TILES.'], 'hook', 'red', { pop: true });
+  b.text(blastAt - 800, 13000 - VOICE_MS - VOICE_LEAD - 100, ['3. BOMB', 'THEIR TILES.'], 'hook', 'red', { pop: true });
   shot.hand.lit.push({ cards: moveCards(m.then!), from: blastAt - 800, to: blastAt, tone: 'red' });
   b.sound(blastAt - 800, 'hex', { gain: 1 });
   b.play(shot, 1, 2, m.then!, blastAt, 0.55, { label: false, window: 1300 });
+  // the display's own word on the Blast, in the last second before the end card
+  b.voice(13000 - VOICE_MS - VOICE_LEAD);
   return b.finish(15000 - 1500 - LOOP_LIFT);
 };
 
@@ -994,15 +1071,19 @@ const close = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   b.sound(6400, 'illegal', { gain: 1 });
   b.text(6450, 7700, ['SO CLOSE.'], 'hook', 'red', { pop: true });
   const settled = b.play(shot, 0, 1, m.key, 7800, 0.55, {});
-  if (b.label) b.label.to = Math.max(10700, settled + 1500);
-  return b.finish(Math.max(10800, settled + 1600));
+  // the display's own word on the move that was really played
+  const saidAt = Math.max(10000, settled + 900);
+  if (b.label) b.label.to = saidAt - 100;
+  return b.finish(b.voice(saidAt, { wins: b.script.facts.wins }));
 };
 
 /**
- * TWO TURNS (owner, 2026-12-02: "an option for longer clips, with two moves in it. Enemy and then
- * player comeback. Or grow and then enemy cut and player lost screen."). Both turns are replayed
- * action by action from the real game: the opponent's cards come down from above, the player's
- * leave the hand, a drawn card slides into the fan, and the display tells each turn in plain words.
+ * TWO TURNS, AND THREE (owner, 2026-12-02: "an option for longer clips, with two moves in it. Enemy
+ * and then player comeback. Or grow and then enemy cut and player lost screen", and later "make
+ * option for 3 moves clip"). Every turn is replayed action by action from the real game: the
+ * opponent's cards come down from above, the player's leave the hand, a drawn card slides into the
+ * fan, a thrown one leaves it, and the display tells each turn in plain words. Between turns the
+ * display gives the real score, then says whose turn it is while that side's home is ringed.
  */
 const story = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   const tale = m.story!;
@@ -1012,16 +1093,24 @@ const story = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   const last = states.at(-1)!;
   const scene = b.scene(m, states);
   setFacts(b, m, first, last);
+  // the turns: where each begins in the line, and where it starts to act (after its draw)
+  const turns: { from: number; act: number; to: number; actor: 0 | 1 }[] = [];
+  for (let i = 0; i < line.length; i++) {
+    const actor = states[i]!.actor;
+    if (!turns.length || turns.at(-1)!.actor !== actor) {
+      let act = i;
+      while (act < line.length && line[act]!.t === 'Draw' && states[act]!.actor === actor) act++;
+      turns.push({ from: i, act, to: line.length, actor });
+      if (turns.length > 1) turns.at(-2)!.to = i;
+    }
+  }
   const keyAt = line.findIndex((a) => JSON.stringify(a) === JSON.stringify(m.key));
-  const they = (n: number): string => (n === 1 ? '1 tile' : `${n} tiles`);
-  const lostTiles = boardChange(states[Math.max(0, states.findIndex((x, i) => i > 0 && x.actor !== first.actor))]!, last).removed.length;
-  b.script.facts.answer = tale.kind === 'strikeBack'
-    ? `they hit first, then you ${describeAnswer(m.key, states[Math.max(0, keyAt)]!)}`
-    : `you ${describeAnswer(m.key, states[Math.max(0, keyAt)]!)}, then they cut ${they(lostTiles)} and win`;
-  // where the second turn begins, and where it starts to act (after its draw)
-  const turn2 = states.findIndex((x, i) => i > 0 && x.actor !== first.actor);
-  let start2 = turn2;
-  while (start2 < line.length && line[start2]!.t === 'Draw') start2++;
+  const lostTo = last.result?.winner === 1;
+  const said = describeAnswer(m.key, states[Math.max(0, keyAt)]!);
+  b.script.facts.answer = tale.kind === 'strikeBack' ? `they hit first, then you ${said}`
+    : tale.kind === 'heartbreak' ? `you ${said}, then they cut it down and win`
+      : tale.kind === 'rally' ? `you ${said}, they hit back, and your next turn takes the lead again`
+        : `they hit, you ${said}, and their next turn cuts it down and wins`;
   const moves = (from: number, to: number): number[] => {
     const out: number[] = [];
     for (let i = from; i < to; i++) {
@@ -1040,64 +1129,83 @@ const story = (b: Builder, m: Moment, hook: string[]): ClipScript => {
     }
     return settled;
   };
-  const mid = resultLines(tale.scoreMid);
-  const opening = b.shot(scene, 0, 0);
+  const mids = [tale.scoreMid, ...(tale.scoreMid2 ? [tale.scoreMid2] : [])];
   b.script.score.push({ at: 0, pair: b.script.facts.scoreBefore, roll: 0 });
   b.text(0, 1900, hook, 'hook', 'ivory', { instant: true });
   b.sound(0, 'deckDown', { gain: 1 });
-  opening.camera.push({ at: 1700, zoom: 1.05, focus: [] });
-  const playerFirst = first.actor === 0;
-  if (playerFirst) {
-    const cards = moves(0, turn2).flatMap((i) => moveCards(line[i]!));
-    opening.hand.lit.push({ cards, from: 500, to: 2000, tone: 'amber' });
-  }
-  // the first turn, and where it leaves the score
-  const firstDone = playAll(opening, moves(0, turn2), 2000, playerFirst ? 0.5 : 0.6);
-  const midAt = firstDone + 1000;
-  if (b.label) b.label.to = midAt - 100;
-  b.text(midAt, midAt + 1600, mid.lines, 'hook', 'ivory', { pop: true, tones: mid.tones });
-  // the second turn: the hand is the player's real hand at that point of the game
-  const turnAt = midAt + 1700;
-  opening.to = turnAt;
-  const reply = b.shot(scene, turnAt, turnAt, start2);
-  const held = new Set(opening.hand.cards.map((c) => c.id));
-  const drawn = reply.hand.cards.filter((c) => !held.has(c.id)).map((c) => c.id);
-  if (drawn.length) {
-    reply.hand.fresh = { cards: drawn, at: turnAt + 80 };
-    b.sound(turnAt + 80, 'draw', { gain: 0.9 });
-  }
-  // a card the player threw away at the end of the first turn leaves the fan while the score is read
-  const kept = new Set(reply.hand.cards.map((c) => c.id));
-  const playedIds = new Set(opening.hand.plays.map((x) => x.card));
-  const thrown = opening.hand.cards.filter((c) => !kept.has(c.id) && !playedIds.has(c.id)).map((c) => c.id);
-  if (thrown.length) {
-    opening.hand.drops = thrown.map((card) => ({ card, at: midAt + 300 }));
-    b.sound(midAt + 300, 'throw', { gain: 0.7 });
-  }
-  const second = moves(start2, line.length);
-  const replyAt = turnAt + 1700;
-  b.text(turnAt, replyAt - 100, [playerFirst ? 'THEIR TURN.' : 'YOUR TURN.'], 'hook', playerFirst ? 'red' : 'green', { pop: true });
-  if (playerFirst) b.sound(turnAt, 'turn', { gain: 0.9 });
-  else {
-    reply.hand.lit.push({ cards: second.flatMap((i) => moveCards(line[i]!)), from: turnAt + 500, to: replyAt, tone: 'amber' });
-    b.riser(replyAt);
-  }
-  reply.camera.push({ at: replyAt - 200, zoom: 1.06, focus: [] });
-  const secondDone = playAll(reply, second, replyAt, playerFirst ? 0.6 : 0.45);
-  // where it ends: the score, and for a lost game the game's own word for it
-  const end = resultLines(b.script.facts.scoreAfter);
-  const resultAt = secondDone + 1000;
-  if (b.label) b.label.to = resultAt - 100;
-  if (last.result?.winner === 0 && last.result.reason === 'strangle') {
-    if (b.label) b.label.to = resultAt + 1800;
+  let at = 2000;
+  let shot: Shot | null = null;
+  let done = at;
+  turns.forEach((turn, n) => {
+    const mine = turn.actor === 0;
+    const list = moves(turn.act, turn.to);
+    const cards = list.flatMap((i) => moveCards(line[i]!));
+    const lastTurn = n === turns.length - 1;
+    if (n === 0) {
+      shot = b.shot(scene, 0, 0, turn.act);
+      shot.camera.push({ at: 1700, zoom: 1.05, focus: [] });
+      if (mine) shot.hand.lit.push({ cards, from: 500, to: 2000, tone: 'amber' });
+    } else {
+      // the hand is the player's real hand at this point of the game: what was drawn slides in,
+      // what was thrown away has left while the score was read
+      const before: Shot = shot!;
+      before.to = at;
+      const next = b.shot(scene, at, at, turn.act);
+      const held = new Set(before.hand.cards.map((c) => c.id));
+      const kept = new Set(next.hand.cards.map((c) => c.id));
+      const played = new Set(before.hand.plays.map((x) => x.card));
+      const drawn = next.hand.cards.filter((c) => !held.has(c.id)).map((c) => c.id);
+      const thrown = before.hand.cards.filter((c) => !kept.has(c.id) && !played.has(c.id)).map((c) => c.id);
+      if (drawn.length) {
+        next.hand.fresh = { cards: drawn, at: at + 80 };
+        b.sound(at + 80, 'draw', { gain: 0.9 });
+      }
+      if (thrown.length) {
+        before.hand.drops = thrown.map((card) => ({ card, at: at - 1400 }));
+        b.sound(at - 1400, 'throw', { gain: 0.7 });
+      }
+      // whose turn it is: the words, and a ring on that side's home
+      const moveAt = at + 1700;
+      b.text(at, moveAt - 100, [mine ? 'YOUR TURN.' : 'THEIR TURN.'], 'hook', mine ? 'green' : 'red', { pop: true });
+      b.pulse(at + 150, states[turn.act]!, turn.actor);
+      if (mine) {
+        next.hand.lit.push({ cards, from: at + 500, to: moveAt, tone: 'amber' });
+        b.riser(moveAt);
+      } else b.sound(at, 'turn', { gain: 0.9 });
+      next.camera.push({ at: moveAt - 200, zoom: 1.06, focus: [] });
+      shot = next;
+      at = moveAt;
+    }
+    // the player's last turn is the one in slow motion
+    done = playAll(shot!, list, at, mine ? (lastTurn ? 0.45 : 0.5) : 0.6);
+    if (!lastTurn) {
+      // where this turn leaves the score
+      const mid = resultLines(mids[n]!);
+      const midAt = done + 1000;
+      if (b.label) b.label.to = midAt - 100;
+      b.text(midAt, midAt + 1600, mid.lines, 'hook', 'ivory', { pop: true, tones: mid.tones });
+      at = midAt + 1700;
+    }
+  });
+  // the display's one line of character answers the last turn, then where it all ends
+  const saidAt = done + 800;
+  if (b.label) b.label.to = saidAt - 100;
+  const mineLast = turns.at(-1)!.actor === 0;
+  const resultAt = b.voice(saidAt, { comeback: mineLast, wins: last.result?.winner === 0 });
+  const won = last.result?.winner === 0;
+  if (won && last.result?.reason === 'strangle') {
+    // the home is surrounded: there is no score to read, only the win
+    b.text(resultAt, resultAt + 1800, ['YOU WIN.'], 'hook', 'green', { pop: true });
     return b.finish(resultAt + 1900);
   }
+  const end = resultLines(b.script.facts.scoreAfter);
   b.text(resultAt, resultAt + 1700, end.lines, 'hook', 'ivory', { pop: true, tones: end.tones });
-  if (last.result?.winner !== 1) return b.finish(resultAt + 1800);
-  const lostAt = resultAt + 1800;
-  b.text(lostAt, lostAt + 1700, ['YOU LOST.'], 'hook', 'red', { pop: true });
-  if (!b.script.sounds.some((c) => c.name === 'lose')) b.sound(lostAt, 'lose', { gain: 1 });
-  return b.finish(lostAt + 1800);
+  if (!lostTo && !won) return b.finish(resultAt + 1800);
+  // the game is over: the game's own word for how
+  const overAt = resultAt + 1800;
+  b.text(overAt, overAt + 1700, [won ? 'YOU WIN.' : 'YOU LOST.'], 'hook', won ? 'green' : 'red', { pop: true });
+  if (lostTo && !b.script.sounds.some((c) => c.name === 'lose')) b.sound(overAt, 'lose', { gain: 1 });
+  return b.finish(overAt + 1800);
 };
 
 /** Build the script for one clip. Throws when the moments do not fit the format. */
@@ -1121,6 +1229,7 @@ export const buildScript = (format: FormatId, moments: readonly Moment[], o: Bui
     case 'howto': return howto(b, m, hook);
     case 'close': return close(b, m, hook);
     case 'story': return story(b, m, hook);
+    case 'saga': return story(b, m, hook);
   }
 };
 
@@ -1148,11 +1257,11 @@ export const buildAnswerScript = (m: Moment, number: number, look: Look = DEFAUL
   b.riser(2000);
   const settled = b.play(shot, 0, 1, m.key, 2000, 0.45, {});
   const result = resultLines(b.script.facts.scoreAfter);
-  const resultAt = Math.max(5800, settled + 900);
-  if (!b.script.facts.wins) {
-    if (b.label) b.label.to = resultAt - 100;
-    b.text(resultAt, resultAt + 1700, result.lines, 'hook', 'ivory', { pop: true, tones: result.tones });
-  } else if (b.label) b.label.to = resultAt + 1700;
+  const saidAt = settled + 700;
+  if (b.label) b.label.to = saidAt - 100;
+  const resultAt = b.voice(saidAt, { wins: b.script.facts.wins });
+  if (!b.script.facts.wins) b.text(resultAt, resultAt + 1700, result.lines, 'hook', 'ivory', { pop: true, tones: result.tones });
+  else b.text(resultAt, resultAt + 1700, ['YOU WIN.'], 'hook', 'green', { pop: true });
   return b.finish(resultAt + 1800);
 };
 
@@ -1246,7 +1355,7 @@ export const poseAt = (s: ClipScript, t: number): unknown => {
     // what is lit, not the order the cues were written in: two cues with the same words and light paint the same
     texts: s.texts.map((c) => `${c.slot}:${c.lines.join('|')}:${c.tone}:${Math.round(textAlpha(c, t) * 100)}`).filter((x) => !x.endsWith(':0')).sort(),
     intro: !!s.intro && t >= s.intro.from && t < s.intro.to,
-    lights: s.spots.filter((x) => t >= x.from && t < x.to).length + s.counts.filter((x) => t >= x.ticks[0]!.at && t < x.leave + COUNT_LEAVE_MS).length,
+    lights: s.spots.filter((x) => t >= x.from && t < x.to).length + s.counts.filter((x) => t >= x.ticks[0]!.at && t < x.leave + COUNT_LEAVE_MS).length + s.pulses.filter((x) => t >= x.from && t < x.to).length,
     lit: shot.hand.lit.filter((l) => t >= l.from && t < l.to).map((l) => l.cards),
     played,
     score: scoreAt(s, t).pair,

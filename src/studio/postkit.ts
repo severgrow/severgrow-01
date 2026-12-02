@@ -32,6 +32,23 @@ export const trackedLink = (platform: Platform, clipId: string): string => `http
 /** The source tag the game records for a tracked link (see web/src/logic/activity-queue.ts). */
 export const sourceTagFor = (platform: Platform, clipId: string): string => `${platform}-${clipId}`;
 
+/** Where TikTok takes a video from a computer's browser. */
+export const TIKTOK_UPLOAD_URL = 'https://www.tiktok.com/upload';
+
+/**
+ * HOW A CLIP GETS TO TIKTOK WITHOUT A DOWNLOAD STEP (owner, 2026-12-02: "a button for share on
+ * TikTok so I can post straight away without downloading"). A web page cannot post into a TikTok
+ * account by itself: that needs an app approved by TikTok and a server holding the owner's sign-in.
+ * What a page can do is hand the finished video to the phone's own share sheet, where TikTok is one
+ * tap away. Where the browser has no share sheet for files (most computers), the honest next best is
+ * to save the file, copy the caption and open TikTok's upload page.
+ */
+export type SharePlan = { way: 'sheet' | 'upload'; warning: string | null };
+export const sharePlan = (canShareFiles: boolean, sound: 'aac' | 'wav' | 'none'): SharePlan => ({
+  way: canShareFiles ? 'sheet' : 'upload',
+  warning: sound === 'wav' ? 'This browser cannot put the sound inside the video, so the shared video is silent. Chrome and Edge can.' : null,
+});
+
 const pick = <T>(items: readonly T[], n: number): T => items[((n % items.length) + items.length) % items.length]!;
 
 const TAGS: Readonly<Record<ClipScript['format'], string[]>> = Object.freeze({
@@ -44,6 +61,7 @@ const TAGS: Readonly<Record<ClipScript['format'], string[]>> = Object.freeze({
   howto: ['#howtoplay', '#boardgame', '#cardgame', '#strategygame', '#futasaku'],
   close: ['#soclose', '#strategygame', '#boardgame', '#cardgame', '#futasaku'],
   story: ['#plottwist', '#strategygame', '#boardgame', '#cardgame', '#futasaku'],
+  saga: ['#plottwist', '#strategygame', '#boardgame', '#cardgame', '#futasaku'],
 });
 
 const captionFor = (s: ClipScript): string => {
@@ -74,6 +92,10 @@ const captionFor = (s: ClipScript): string => {
       return s.facts.scoreAfter[0] > s.facts.scoreAfter[1]
         ? pick(['They hit first. Would you have found the answer?', 'Two turns, and the lead changes twice. Did you see the reply coming?', 'Behind after their turn, ahead after yours. What would you have played?'], n)
         : pick(['It looked won. Where did it go wrong?', 'One turn from winning. Would you have played it differently?', 'That one hurt. What would you have done instead?'], n);
+    case 'saga':
+      return s.facts.scoreAfter[0] > s.facts.scoreAfter[1]
+        ? pick(['Three turns, and the lead changes every time. Who did you think had it?', 'Ahead, behind, ahead again. Would you have kept your nerve?', 'They took the lead for exactly one turn. What would you have played?'], n)
+        : pick(['They got the last word. Where would you have stopped them?', 'Three turns, one ending. Did you see it coming?', 'So close, twice. What would you have done differently?'], n);
   }
 };
 
@@ -89,6 +111,7 @@ const titleFor = (s: ClipScript): string => {
     howto: 'How to play FUTASAKU in 15 seconds',
     close: 'One card away from the perfect move',
     story: s.facts.scoreAfter[0] > s.facts.scoreAfter[1] ? 'They hit first. Watch the answer' : 'It looked won, until their turn',
+    saga: s.facts.scoreAfter[0] > s.facts.scoreAfter[1] ? 'Three turns, and the lead changes every time' : 'Three turns, and they get the last word',
   };
   const title = s.format === 'howto' ? base.howto : `${base[s.format]} | FUTASAKU`;
   return title.slice(0, 100);

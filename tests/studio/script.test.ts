@@ -4,9 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { apply, score } from '../../src/engine/index.js';
 import type { Moment } from '../../src/studio/moments.js';
-import { boardChange, rebuildMoment, storyStates } from '../../src/studio/moments.js';
+import { boardChange, rebuildMoment, storyStates, storyTurns } from '../../src/studio/moments.js';
+import { VOICE, voiceKindFor, voiceLine } from '../../src/studio/voice.js';
 import {
-  BOARD_FOOT, BOARD_HEAD, BOARD_UNITS, COLUMN, COUNT_LEAVE_MS, FORMATS, FORMAT_INFO, FRAME, LAYOUT, LOOP_LIFT, NAME_GAP, PACE, SAFE, TEXT_COLUMN, buildScript, clipId, fits, hooksFor, labelLines, lengthLimits, moveLabel, poseAt, textAlpha, wordsIn, wordsOnScreen,
+  BOARD_FOOT, BOARD_HEAD, BOARD_UNITS, COLUMN, COUNT_LEAVE_MS, VOICE_LEAD, VOICE_MS, FORMATS, FORMAT_INFO, FRAME, LAYOUT, LOOP_LIFT, NAME_GAP, PACE, SAFE, TEXT_COLUMN, buildScript, clipId, fits, hooksFor, labelLines, lengthLimits, moveLabel, poseAt, textAlpha, wordsIn, wordsOnScreen,
 } from '../../src/studio/script.js';
 import type { ClipScript, FormatId } from '../../src/studio/script.js';
 import { momentsFor } from '../../src/studio/planner.js';
@@ -130,8 +131,8 @@ describe('every format', () => {
 
   const scripts = everyScript();
 
-  it('runs 8 to 20 seconds (the two-turn story 12 to 32), with the end card up for 1.5 seconds', () => {
-    for (const format of FORMATS) expect(lengthLimits(format), format).toEqual(format === 'story' ? { min: 12_000, max: 32_000 } : { min: 8_000, max: 20_000 });
+  it('runs 8 to 20 seconds (Two Turns 12 to 32, Three Turns 16 to 42), with the end card up for 1.5 seconds', () => {
+    for (const format of FORMATS) expect(lengthLimits(format), format).toEqual(format === 'saga' ? { min: 16_000, max: 42_000 } : format === 'story' ? { min: 12_000, max: 32_000 } : { min: 8_000, max: 20_000 });
     for (const s of scripts) {
       expect(s.durationMs, s.id).toBeGreaterThanOrEqual(lengthLimits(s.format).min);
       expect(s.durationMs, s.id).toBeLessThanOrEqual(lengthLimits(s.format).max);
@@ -199,7 +200,7 @@ describe('every format', () => {
         }
       }
       // (the two-turn story is replayed action by action in its own test below)
-      if (s.format !== 'ab' && s.format !== 'howto' && s.format !== 'story') {
+      if (s.format !== 'ab' && s.format !== 'howto' && s.format !== 'story' && s.format !== 'saga') {
         const m = library.moments.find((x) => x.id === s.scenes.at(-1)!.momentId)!;
         const states = s.scenes.at(-1)!.states;
         expect(JSON.stringify(states[1]!.board), s.id).toBe(JSON.stringify(apply(rebuildMoment(m), m.key).board));
@@ -457,6 +458,7 @@ describe('Two Turns: the longer clip', () => {
     expect([first.story!.kind, second.story!.kind].sort()).toEqual(['heartbreak', 'strikeBack']);
     // a story is never offered to another format, nor another moment to this one
     for (const format of FORMATS.filter((f) => f !== 'story')) expect(fits(format, [first]), format).not.toBeNull();
+    expect(storyTurns(first.story!.kind)).toBe(2);
     expect(fits('story', [library.moments.find((m) => !m.story)!])).not.toBeNull();
   });
 
@@ -519,6 +521,155 @@ describe('Two Turns: the longer clip', () => {
         const total = s.counts.filter((c) => c.side === side).reduce((n, c) => n + c.ticks.at(-1)!.n, 0);
         expect(total, `${s.id} side ${side}`).toBe(score(states.at(-1)!, side) - score(states[0]!, side));
       }
+    }
+  });
+});
+
+describe('the display\'s voice: one line of the game\'s own character per clip', () => {
+  // owner, 2026-12-02: "make the display borrow some of the personality of the dot (the character
+  // inside the display) so it's not that dry always. 1 personality message per clip."
+  const scripts = everyScript();
+
+  it('speaks exactly once in every clip of every format, in a line from the game\'s own pools', () => {
+    for (const s of scripts) {
+      expect(s.voice, s.id).not.toBeNull();
+      const { kind, text, at } = s.voice!;
+      expect(VOICE[kind].lines.map((line) => line.toUpperCase()), `${s.id} ${kind}`).toContain(text);
+      // it is on the display once, written across it, for its full time, in its pool's colour
+      const cues = s.texts.filter((c) => c.lines.join(' ') === text && c.from === at);
+      expect(cues.length, `${s.id}: ${text}`).toBe(1);
+      expect(cues[0]!.to - cues[0]!.from).toBe(VOICE_MS);
+      expect(cues[0]!.tone).toBe(VOICE[kind].tone);
+      expect(cues[0]!.pop).toBe(true);
+      // no other line of any pool is on the display in the same clip
+      const all = new Set(Object.values(VOICE).flatMap((pool) => pool.lines.map((line) => line.toUpperCase())));
+      const spoken = s.texts.filter((c) => !c.stay && all.has(c.lines.join(' ')));
+      expect(new Set(spoken.map((c) => c.from)).size, `${s.id}: ${spoken.map((c) => c.lines.join(' ')).join(' / ')}`).toBe(1);
+      // the display thinks for a beat first, and the game's soft key tick marks the word
+      expect(s.texts.some((c) => c.lines.join('') === '…' && c.from === at - VOICE_LEAD), s.id).toBe(true);
+      expect(s.sounds.some((c) => c.name === 'key' && c.at === at), s.id).toBe(true);
+      // and it is over before the end card
+      expect(at + VOICE_MS, s.id).toBeLessThanOrEqual(s.endCard.from);
+    }
+  });
+
+  it('only says what happened: a win is a win, a loss a loss, a comeback a real turn of the tide', () => {
+    for (const s of scripts) {
+      const kind = s.voice!.kind;
+      const [mine, theirs] = s.facts.scoreAfter;
+      if (kind === 'win') expect(s.facts.wins, s.id).toBe(true);
+      if (kind === 'lose') expect(s.texts.some((c) => c.lines.join(' ') === 'YOU LOST.'), s.id).toBe(true);
+      if (kind === 'comeback') {
+        expect(['comeback', 'story', 'saga'], s.id).toContain(s.format);
+        expect(mine, s.id).toBeGreaterThanOrEqual(theirs);
+      }
+      // the opponent's gloating lines only follow the opponent's own move
+      if (['cut-mine', 'mega-hit', 'lead-them', 'lose'].includes(kind)) expect(['story', 'saga'], s.id).toContain(s.format);
+    }
+  });
+
+  it('picks the kind from what the engine says the move did', () => {
+    const base = { mine: true, blast: false, bloom: false, tilesGone: 0, wins: false, loses: false, comeback: false };
+    expect(voiceKindFor({ ...base, wins: true, blast: true })).toBe('win');
+    expect(voiceKindFor({ ...base, comeback: true, blast: true })).toBe('comeback');
+    expect(voiceKindFor({ ...base, blast: true, tilesGone: 5 })).toBe('mega');
+    expect(voiceKindFor({ ...base, tilesGone: 2, bloom: true })).toBe('cut-theirs');
+    expect(voiceKindFor({ ...base, bloom: true })).toBe('bloom');
+    expect(voiceKindFor(base)).toBe('lead-you');
+    expect(voiceKindFor({ ...base, mine: false, loses: true, blast: true })).toBe('lose');
+    expect(voiceKindFor({ ...base, mine: false, blast: true })).toBe('mega-hit');
+    expect(voiceKindFor({ ...base, mine: false, tilesGone: 3 })).toBe('cut-mine');
+    expect(voiceKindFor({ ...base, mine: false })).toBe('lead-them');
+  });
+
+  it('gives the same clip the same line every time, and different clips different lines', () => {
+    expect(voiceLine('mega', 'p014|m1')).toEqual(voiceLine('mega', 'p014|m1'));
+    const seen = new Set(Array.from({ length: 40 }, (_, i) => voiceLine('cut-theirs', `p${i}|m${i}`).text));
+    expect(seen.size).toBeGreaterThanOrEqual(5);
+    // capitals, as the game's display shows them
+    for (const kind of Object.keys(VOICE) as (keyof typeof VOICE)[]) for (let i = 0; i < 12; i++) expect(voiceLine(kind, `k${i}`).text).toBe(voiceLine(kind, `k${i}`).text.toUpperCase());
+  });
+});
+
+describe('Three Turns', () => {
+  // owner, 2026-12-02: "make option for 3 moves clip"
+  const long = library.moments.filter((m) => m.story && storyTurns(m.story.kind) === 3);
+  const built = (['rally', 'lastWord'] as const).flatMap((kind) =>
+    long.filter((m) => m.story!.kind === kind).slice(0, 4).map((m, i) => ({ m, s: buildScript('saga', [m], { number: i + 1, hookVariant: i }) })));
+
+  it('has three-turn stories in the library, kept apart from the two-turn ones', () => {
+    expect(long.filter((m) => m.story!.kind === 'rally').length).toBeGreaterThanOrEqual(8);
+    const first = momentsFor('saga', library.moments, new Set(), 0)![0]!;
+    expect(storyTurns(first.story!.kind)).toBe(3);
+    expect(fits('story', [first])).not.toBeNull();
+    expect(fits('saga', [library.moments.find((m) => m.story && storyTurns(m.story.kind) === 2)!])).not.toBeNull();
+  });
+
+  it('replays all three turns move for move, each in its own shot, with the real hand each time', () => {
+    for (const { m, s } of built) {
+      const states = storyStates(m);
+      const moving = m.story!.line.map((_, i) => i).filter((i) => {
+        const c = boardChange(states[i]!, states[i + 1]!);
+        return c.added.length + c.removed.length + c.changed.length > 0;
+      });
+      const steps = s.shots.flatMap((shot) => shot.steps);
+      expect(steps.map((st) => st.from), s.id).toEqual(moving);
+      // three turns, three shots (and the fourth puts the first position back for the loop)
+      const playing = s.shots.filter((shot) => shot.steps.length > 0);
+      expect(playing.length, s.id).toBe(3);
+      for (const shot of playing) expect(shot.hand.cards.map((c) => c.id).sort(), s.id).toEqual(states[shot.start]!.hands[0].map((c) => c.id).sort());
+      // the mover alternates, and the shots follow it
+      const movers = playing.map((shot) => states[shot.steps[0]!.from]!.actor);
+      expect(movers, s.id).toEqual(m.story!.kind === 'rally' ? [0, 1, 0] : [1, 0, 1]);
+    }
+  });
+
+  it('gives the real score after each of the first two turns, says whose turn is next, and rings that home', () => {
+    for (const { m, s } of built) {
+      const words = s.texts.map((c) => c.lines.join(' '));
+      expect(words, s.id).toContain(`YOU ${m.story!.scoreMid[0]}. THEM ${m.story!.scoreMid[1]}.`);
+      expect(words, s.id).toContain(`YOU ${m.story!.scoreMid2![0]}. THEM ${m.story!.scoreMid2![1]}.`);
+      expect(words.filter((w) => w === 'YOUR TURN.' || w === 'THEIR TURN.').length, s.id).toBe(2);
+      // one ring per change of turn, on the home of the side about to move
+      const states = storyStates(m);
+      expect(s.pulses.map((p) => p.side), s.id).toEqual(m.story!.kind === 'rally' ? [1, 0] : [0, 1]);
+      for (const p of s.pulses) expect(states[0]!.board[p.key]?.root && states[0]!.board[p.key]?.owner === p.side, s.id).toBe(true);
+      expect(words.includes('YOU LOST.'), s.id).toBe(states.at(-1)!.result?.winner === 1);
+      if (m.story!.kind === 'rally') expect(s.facts.scoreAfter[0]).toBeGreaterThan(s.facts.scoreAfter[1]);
+    }
+  });
+
+  it('is the longest clip, loops, and never has more than six words up', () => {
+    for (const { s } of built) {
+      expect(s.durationMs).toBeGreaterThanOrEqual(16_000);
+      expect(s.durationMs).toBeLessThanOrEqual(42_000);
+      expect(JSON.stringify(poseAt(s, s.durationMs)), s.id).toBe(JSON.stringify(poseAt(s, 0)));
+      for (let t = 0; t <= s.durationMs; t += 50) expect(wordsOnScreen(s, t), `${s.id} @${t}`).toBeLessThanOrEqual(6);
+    }
+  });
+});
+
+describe('the opponent\'s move sounds the way the game plays it', () => {
+  it('marks the sounds of the opponent\'s moves as theirs (duller, softer), and nobody else\'s', () => {
+    const story = library.moments.filter((m) => m.story).slice(0, 12).map((m) => buildScript(storyTurns(m.story!.kind) === 3 ? 'saga' : 'story', [m], { number: 1 }));
+    for (const s of story) {
+      const states = s.scenes[0]!.states;
+      const windows = s.shots.flatMap((shot) => shot.steps.map((st) => ({ from: st.at - 1400, to: st.settle, theirs: states[st.from]!.actor === 1 })));
+      const theirs = s.sounds.filter((c) => c.theirs);
+      expect(theirs.length, s.id).toBeGreaterThan(0);
+      // every such sound belongs to a move the opponent made
+      for (const cue of theirs) expect(windows.some((w) => w.theirs && cue.at >= w.from && cue.at <= w.to), `${s.id} ${cue.name}@${cue.at}`).toBe(true);
+      // the player's own loss and the result keep their own sound
+      for (const cue of theirs) expect(['cutMe', 'lose', 'win']).not.toContain(cue.name);
+    }
+    for (const s of everyScript().filter((x) => x.format !== 'story' && x.format !== 'saga')) expect(s.sounds.some((c) => c.theirs), s.id).toBe(false);
+  });
+
+  it('rings a home only when the turn changes hands, so one-move clips have none', () => {
+    for (const s of everyScript().filter((x) => x.format !== 'story' && x.format !== 'saga')) expect(s.pulses.length, s.id).toBe(0);
+    for (const m of library.moments.filter((x) => x.story).slice(0, 8)) {
+      const s = buildScript(storyTurns(m.story!.kind) === 3 ? 'saga' : 'story', [m], { number: 1 });
+      expect(s.pulses.length, s.id).toBe(storyTurns(m.story!.kind) - 1);
     }
   });
 });
