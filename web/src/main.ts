@@ -615,7 +615,7 @@ const sound = new Sound(soundRemoved(), recorded);
 // only vibration motor a browser can reach); `?sound=debug` adds the live list of cues.
 if (soundTestMode() !== 'off') setHapticsGate(() => settings.sound);
 if (soundTestMode() === 'debug') void import('./ui/sound-debug.js').then((m) => m.mountSoundDebug(sound));
-if (soundTestMode() === 'lab') void import('./ui/sound-lab.js').then((m) => m.mountSoundLab());
+if (soundTestMode() === 'lab') void import('./ui/sound-audition.js').then((m) => m.mountSoundLab());
 // The key takes decode while the menu is idle, so even the first tap plays a recording.
 if (typeof window !== 'undefined') {
   const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;

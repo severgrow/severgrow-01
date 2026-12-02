@@ -236,12 +236,12 @@ describe('the sound lab (test copy only)', () => {
 
   it('is loaded only when asked for, never as part of the page', () => {
     const main = readFileSync(root('../src/main.ts'), 'utf8');
-    expect(main).toMatch(/if \(soundTestMode\(\) === 'lab'\) void import\('\.\/ui\/sound-lab\.js'\)/);
-    expect(main).not.toMatch(/^import .*sound-lab/m);
+    expect(main).toMatch(/if \(soundTestMode\(\) === 'lab'\) void import\('\.\/ui\/sound-audition\.js'\)/);
+    expect(main).not.toMatch(/^import .*sound-audition/m);
   });
 
   it('its fake match is a real bot game: every sound is in the palette, in order, ending on the result', async () => {
-    const { fakeMatch, OLD_TAKE } = await import('../src/ui/sound-lab.js');
+    const { fakeMatch, OLD_TAKE } = await import('../src/ui/sound-audition.js');
     const m = fakeMatch(14);
     expect(m.cues.length).toBeGreaterThan(40);
     expect(m.cues.slice(0, 7).map((c) => c.name)).toEqual(Array(7).fill('dealCard'));
