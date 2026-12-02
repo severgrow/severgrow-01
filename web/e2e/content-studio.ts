@@ -104,7 +104,7 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 7, null, { timeout: 180_000 });
   check((await page.locator('.st-card').count()) === 7, 'Generate makes a week of seven clips');
   const labels = await page.locator('.st-card-label').allTextContents();
-  check(labels.filter((l) => /Spot the Move/.test(l)).length === 4 && labels.some((l) => /Satisfying Flip/.test(l)) && labels.some((l) => /Comeback/.test(l)) && labels.some((l) => /How to Play/.test(l)), 'the week is the planned rotation');
+  check(labels.filter((l) => /Spot the Move/.test(l)).length === 3 && labels.some((l) => /Satisfying Flip/.test(l)) && labels.some((l) => /Comeback/.test(l)) && labels.some((l) => /How to Play/.test(l)) && labels.some((l) => /Two Turns/.test(l)), 'the week is the planned rotation');
   check(!labels.join(' ').toLowerCase().includes('puzzle'), 'the page never says "puzzle"');
   await page.waitForTimeout(600);
   const painted = await page.evaluate(() => {
@@ -213,7 +213,27 @@ try {
       }
       spread[name] = Math.sqrt(Math.max(0, sq / n - (sum / n) ** 2));
     }
-    return { lines, corner, spread, foot: S.BOARD_FOOT };
+    // THE FOOT OF THE END CARD: where its ink is (bright pixels), row by row and side by side
+    const card = end.getContext('2d')!.getImageData(0, 1300, 1080, 620).data;
+    let inkTop = -1;
+    let inkBottom = -1;
+    let inkLeft = 1080;
+    let inkRight = 0;
+    let weight = 0;
+    let moment = 0;
+    for (let row = 0; row < 620; row++) {
+      for (let col = 0; col < 1080; col++) {
+        const i = (row * 1080 + col) * 4;
+        if ((card[i]! + card[i + 1]! + card[i + 2]!) / 3 < 110) continue;
+        if (inkTop < 0) inkTop = row + 1300;
+        inkBottom = row + 1300;
+        inkLeft = Math.min(inkLeft, col);
+        inkRight = Math.max(inkRight, col);
+        weight++;
+        moment += col;
+      }
+    }
+    return { lines, corner, spread, foot: S.BOARD_FOOT, endFoot: { inkTop, inkBottom, inkLeft, inkRight, centre: weight ? moment / weight : 0, weight }, safe: S.SAFE, column: S.TEXT_COLUMN };
   }, ROOT);
   for (const [name, line] of Object.entries(field.lines)) {
     let step = 0;
@@ -231,6 +251,13 @@ try {
   for (const [name, value] of Object.entries(field.spread)) check(value >= 0.5 && value <= 6, `${name}: the film grain is there, and fine (pixel-to-pixel spread ${value.toFixed(2)} levels)`);
   const spreads = Object.values(field.spread);
   check(Math.max(...spreads) / Math.min(...spreads) <= 1.6, `and it is the same strength everywhere (${spreads.map((v) => v.toFixed(2)).join(', ')})`);
+
+  // THE FOOT OF THE END CARD (owner, 2026-12-02): the Open Beta lines, at the bottom, on the centre line
+  const ef = field.endFoot;
+  check(ef.weight > 3000, `the end card has its two lines at the foot (${ef.weight} lit pixels between ${ef.inkTop} and ${ef.inkBottom})`);
+  check(ef.inkBottom <= field.safe.bottom && ef.inkBottom >= field.safe.bottom - 70, `the last line stands just above the platform's caption (${ef.inkBottom} of ${field.safe.bottom})`);
+  check(ef.inkLeft >= field.column.left && ef.inkRight <= field.column.right, `inside the column words keep to (${ef.inkLeft} to ${ef.inkRight})`);
+  check(Math.abs(ef.centre - 540) <= 10, `and centred on the frame (ink centred at ${ef.centre.toFixed(1)})`);
 
   for (const seam of seams) check(seam.worst === 0, `${seam.format}: the last frame is the first frame, pixel for pixel (worst difference ${seam.worst})`);
   check(seams.length === 10, 'all ten formats were checked for their loop');

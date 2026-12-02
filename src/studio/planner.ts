@@ -81,6 +81,9 @@ export const usedMomentIds = (state: StudioState): Set<string> => new Set(state.
 
 const boardOf = (m: Moment): string => `${m.level ?? 'practice'}`;
 
+/** A story the player loses. */
+export const lostStory = (m: Moment): boolean => m.story?.kind === 'heartbreak' || m.story?.kind === 'lastWord';
+
 /** The moments a format can use, best first. */
 const poolFor = (format: FormatId, library: readonly Moment[], difficulty?: MomentDifficulty): Moment[] => {
   const by = (score: (m: Moment) => number) => (a: Moment, b: Moment): number => score(b) - score(a) || a.id.localeCompare(b.id);
@@ -96,13 +99,15 @@ const poolFor = (format: FormatId, library: readonly Moment[], difficulty?: Mome
       return fit.filter((m) => isBlitzBoard(m.level)).sort(by((m) => m.satisfaction + (m.metrics.wins || m.metrics.finalTurnWin ? 25 : 0)));
     case 'story':
     case 'saga': {
-      // the two stories of each length take turns at the top: the one that ends well, then the one that does not
+      // The two stories of each length take turns at the top, THE LOST ONE FIRST (owner, 2026-12-02:
+      // "a bit more losing clips too"): a loss is the clip people argue with, so the first story a
+      // week takes is one, and they alternate from there.
       const back = fit.filter((m) => m.story?.kind === 'strikeBack' || m.story?.kind === 'rally').sort(by((m) => m.satisfaction));
       const fall = fit.filter((m) => m.story?.kind === 'heartbreak' || m.story?.kind === 'lastWord').sort(by((m) => m.satisfaction));
       const out: Moment[] = [];
       for (let n = 0; n < Math.max(back.length, fall.length); n++) {
-        if (back[n]) out.push(back[n]!);
         if (fall[n]) out.push(fall[n]!);
+        if (back[n]) out.push(back[n]!);
       }
       return out;
     }
@@ -123,7 +128,7 @@ export const momentsFor = (
   library: readonly Moment[],
   used: ReadonlySet<string>,
   skip = 0,
-  o: { boards?: ReadonlySet<string>; difficulty?: MomentDifficulty | undefined } = {},
+  o: { boards?: ReadonlySet<string>; difficulty?: MomentDifficulty | undefined; /** How many stories this batch already holds. */ tale?: number } = {},
 ): Moment[] | null => {
   const free = (m: Moment): boolean => !used.has(m.id);
   const offBoard = (m: Moment): boolean => !o.boards?.has(boardOf(m));
@@ -138,6 +143,19 @@ export const momentsFor = (
     return picks;
   }
   const pool = poolFor(format, library, o.difficulty).filter(free);
+  if (format === 'story' || format === 'saga') {
+    // A LOST GAME FIRST, THEN A WON ONE, in turn (owner, 2026-12-02: "a bit more losing clips too"):
+    // the first story of a batch is a loss, the next a win, and a re-roll moves on the same way.
+    const turn = skip + (o.tale ?? 0);
+    const wantLost = turn % 2 === 0;
+    const nth = Math.floor(skip / 2);
+    const of = (lost: boolean): Moment[] => pool.filter((m) => lostStory(m) === lost);
+    for (const list of [of(wantLost), of(!wantLost)]) {
+      const pick = list.filter(offBoard)[nth] ?? list[nth] ?? list[0];
+      if (pick) return [pick];
+    }
+    return null;
+  }
   const fresh = pool.filter(offBoard);
   const pick = (fresh.length > skip ? fresh : pool)[skip % Math.max(1, (fresh.length > skip ? fresh : pool).length)];
   return pick ? [pick] : null;
@@ -265,7 +283,9 @@ export const difficultyWeights = (state: StudioState): Record<MomentDifficulty, 
  */
 export const weekRotation = (count: number, weights: Record<FormatId, number>, diff: Record<MomentDifficulty, number> = { easy: 1, medium: 1, hard: 1 }): { format: FormatId; difficulty?: MomentDifficulty }[] => {
   const n = Math.max(1, Math.min(14, Math.floor(count)));
-  const fixed: FormatId[] = ['spot', 'flip', 'spot', 'comeback', 'spot', 'howto', 'spot'].slice(0, n) as FormatId[];
+  // (the seventh day was a fourth Spot the Move; it is a Two Turns clip now, so every week tells one
+  // story, and the first story a week takes is a lost game: owner, 2026-12-02, "a bit more losing clips")
+  const fixed: FormatId[] = ['spot', 'flip', 'spot', 'comeback', 'spot', 'howto', 'story'].slice(0, n) as FormatId[];
   const flex = n - fixed.length;
   const share = new Map<FormatId, number>();
   const others = FORMATS.filter((f) => f !== 'howto');
@@ -324,8 +344,10 @@ export const planWeek = (library: readonly Moment[], state: StudioState, count: 
   const clips: PlannedClip[] = [];
   const moments = new Map<string, Moment[]>();
   const skipped: string[] = [];
+  let tales = 0;
   rotation.forEach((slot, i) => {
-    const picks = momentsFor(slot.format, library, used, 0, { boards, difficulty: slot.difficulty }) ?? momentsFor(slot.format, library, used, 0, { boards });
+    const tale = slot.format === 'story' || slot.format === 'saga' ? tales++ : 0;
+    const picks = momentsFor(slot.format, library, used, 0, { boards, difficulty: slot.difficulty, tale }) ?? momentsFor(slot.format, library, used, 0, { boards, tale });
     if (!picks) {
       skipped.push(`${FORMAT_INFO[slot.format].name}: no unused moment left (${FORMAT_INFO[slot.format].needs}). Find more moments.`);
       return;

@@ -286,7 +286,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       const boards = new Set<string>();
       let number = state.counters[format];
       for (let i = 0; i < count; i++) {
-        const picks = momentsFor(format, pool(), used, 0, { boards, difficulty });
+        const picks = momentsFor(format, pool(), used, 0, { boards, difficulty, tale: i });
         if (!picks) {
           skipped.push(`${FORMAT_INFO[format].name}: no unused moment left (${FORMAT_INFO[format].needs}).`);
           break;

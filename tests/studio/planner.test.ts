@@ -14,10 +14,13 @@ const library = JSON.parse(readFileSync(fileURLToPath(new URL('../../web/studio-
 const even = Object.fromEntries(FORMATS.map((f) => [f, 1])) as ReturnType<typeof formatWeights>;
 
 describe('generate a week', () => {
-  it('rotates sensibly: puzzles most days, one loop, one comeback, one explainer', () => {
+  it('rotates sensibly: puzzles on three days, one loop, one comeback, one explainer, one story', () => {
+    // OWNER CHANGED THE RULE (2026-12-02, "a bit more losing clips too"): the week had four Spot the
+    // Move clips and no story; the seventh day is now a Two Turns clip, and a lost game comes first.
     const week = weekRotation(7, even).map((d) => d.format);
     expect(week.length).toBe(7);
-    expect(week.filter((f) => f === 'spot').length).toBe(4);
+    expect(week.filter((f) => f === 'spot').length).toBe(3);
+    expect(week.filter((f) => f === 'story').length).toBe(1);
     expect(week.filter((f) => f === 'flip').length).toBe(1);
     expect(week.filter((f) => f === 'comeback').length).toBe(1);
     expect(week.filter((f) => f === 'howto').length).toBe(1);
@@ -25,13 +28,13 @@ describe('generate a week', () => {
     expect(two.length).toBe(14);
     // two weeks show every format, the longer Two Turns clip among them
     expect(new Set(two).size).toBe(FORMATS.length);
-    expect(two.filter((f) => f === 'story').length).toBe(1);
-    // and any week of eight or more has one (owner, 2026-12-02: "an option for longer clips")
-    for (const n of [8, 10, 14]) expect(weekRotation(n, even).some((d) => d.format === 'story'), `${n} clips`).toBe(true);
+    expect(two.filter((f) => f === 'story').length).toBe(2);
+    // every week of seven or more has a story (owner, 2026-12-02: "an option for longer clips")
+    for (const n of [7, 8, 10, 14]) expect(weekRotation(n, even).some((d) => d.format === 'story'), `${n} clips`).toBe(true);
     // and from nine clips up, a Three Turns clip as well (owner: "make option for 3 moves clip")
     for (const n of [9, 10, 14]) expect(weekRotation(n, even).some((d) => d.format === 'saga'), `${n} clips`).toBe(true);
     expect(weekRotation(8, even).some((d) => d.format === 'saga')).toBe(false);
-    expect(week.includes('story')).toBe(false);
+    expect(weekRotation(6, even).some((d) => d.format === 'story')).toBe(false);
     expect(two.filter((f) => f === 'howto').length).toBe(1);
   });
 
@@ -72,7 +75,8 @@ describe('generate a week', () => {
       ids.push(...plan.clips.filter((c) => c.format === 'spot').map((c) => c.id));
       state = acceptPlan(state, plan.clips);
     }
-    expect(ids).toEqual(['p001', 'p002', 'p003', 'p004', 'p005', 'p006', 'p007', 'p008']);
+    // (three Spot the Move clips a week since the seventh day became a story)
+    expect(ids).toEqual(['p001', 'p002', 'p003', 'p004', 'p005', 'p006']);
   });
 
   it('re-rolls to a different moment', () => {
@@ -220,5 +224,35 @@ describe('getting a clip to TikTok', () => {
   it('says so when the browser could not put the sound inside the video', () => {
     expect(sharePlan(true, 'wav').warning).toMatch(/silent/);
     expect(sharePlan(true, 'none').warning).toBeNull();
+  });
+});
+
+describe('losing clips', () => {
+  // owner, 2026-12-02: "a bit more losing clips too"
+  it('offers the lost game first, then alternates with the won one', () => {
+    for (const format of ['story', 'saga'] as const) {
+      const picks = [0, 1, 2, 3].map((skip) => momentsFor(format, library.moments, new Set(), skip)![0]!);
+      const lost = picks.map((m) => m.story!.kind === 'heartbreak' || m.story!.kind === 'lastWord');
+      expect(lost, format).toEqual([true, false, true, false]);
+    }
+  });
+
+  it('puts a lost game in every week of seven, week after week, and mixes lost and won in a fortnight', () => {
+    const tales = (count: number, state = emptyState()): { lost: number; won: number; plan: ReturnType<typeof planWeek> } => {
+      const plan = planWeek(library.moments, state, count, '2026-12-02');
+      const kinds = plan.clips.filter((c) => c.format === 'story' || c.format === 'saga').flatMap((c) => plan.moments.get(c.id)!.map((m) => m.story!.kind));
+      const lost = kinds.filter((k) => k === 'heartbreak' || k === 'lastWord').length;
+      return { lost, won: kinds.length - lost, plan };
+    };
+    // one week: its one story is a lost game; and the week after it, again
+    let state = emptyState();
+    for (let week = 0; week < 3; week++) {
+      const made = tales(7, state);
+      expect([made.lost, made.won], `week ${week + 1}`).toEqual([1, 0]);
+      state = acceptPlan(state, made.plan.clips);
+    }
+    // a fortnight tells three stories: lost, won, lost
+    const fortnight = tales(14);
+    expect([fortnight.lost, fortnight.won]).toEqual([2, 1]);
   });
 });
