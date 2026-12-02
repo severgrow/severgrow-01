@@ -82,7 +82,7 @@ html.st-detail-open { overflow: hidden; }
 .studio .st-stage { display: flex; flex-direction: column; gap: 8px; align-items: center; min-height: 0; }
 .studio .st-phone.big { flex: 1 1 auto; min-height: 0; max-width: 100%; }
 .studio .st-scrub { width: 100%; max-width: 420px; min-height: 44px; accent-color: #c8922e; }
-.studio .st-side { overflow-y: auto; padding: 0 6px 40px 2px; }
+.studio .st-side { overflow-y: auto; padding: 0 6px 0 2px; }
 .studio .st-side-facts { margin: 6px 0 12px; color: var(--st-dim); font-size: .9rem; }
 .studio .st-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .studio .st-hooks { display: grid; gap: 8px; }
@@ -114,8 +114,8 @@ html.st-detail-open { overflow: hidden; }
 .studio .st-sharebar {
   position: sticky; bottom: 0; z-index: 3;
   display: grid; gap: 6px;
-  margin: 18px -4px 0; padding: 12px 4px max(12px, env(safe-area-inset-bottom));
-  background: linear-gradient(to bottom, rgba(6, 7, 8, 0), #060708 14px);
+  margin: 18px -6px 0 -2px; padding: 14px 6px max(14px, env(safe-area-inset-bottom)) 2px;
+  background: linear-gradient(to bottom, rgba(6, 7, 8, 0), #060708 16px);
 }
 .studio .st-sharebar .st-share { min-height: 52px; font-size: 1.05rem; justify-content: center; }
 .studio .st-sharebar .st-hint { text-align: center; }
@@ -126,6 +126,8 @@ html.st-detail-open { overflow: hidden; }
   .studio .st-stage { display: block; }
   .studio .st-phone.big { width: min(72vw, 320px); margin: 0 auto; }
   .studio .st-scrub { display: block; max-width: none; margin-top: 6px; }
-  .studio .st-side { overflow: visible; padding-bottom: 60px; }
+  .studio .st-side { overflow: visible; padding-bottom: 0; }
+  /* the phone's detail view scrolls as one page with 12 px of padding: the bar reaches the very foot */
+  .studio .st-sharebar { bottom: -12px; margin-bottom: -12px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
   .studio .st-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

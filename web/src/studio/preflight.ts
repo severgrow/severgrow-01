@@ -32,8 +32,8 @@ export const preflight = (script: ClipScript, moments: readonly Moment[], sound?
     label: script.format === 'spot' || script.format === 'emh' || script.format === 'ab' || script.format === 'blitz' ? 'The answer is correct' : 'Real position, legal move',
     detail: bad.length
       ? `The engine rejects ${bad[0]!.m.id}: ${bad[0]!.check.reason}.`
-      : script.format === 'story'
-        ? 'Rebuilt from its seed and replayed by the engine just now: both turns are the real game, move for move.'
+      : script.format === 'story' || script.format === 'saga'
+        ? 'Rebuilt from its seed and replayed by the engine just now: every turn is the real game, move for move.'
         : 'Rebuilt from its seed and re-checked by the engine just now: the move is legal and it is the best move.',
   });
   if (script.loop) {

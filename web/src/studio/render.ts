@@ -1290,7 +1290,7 @@ const drawFlare = (g: CanvasRenderingContext2D, amount: number): void => {
   }
   g.save();
   g.globalCompositeOperation = 'lighter';
-  g.globalAlpha = Math.min(0.6, amount);
+  g.globalAlpha = Math.min(0.42, amount);
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   g.drawImage(halo, 0, 0, FRAME.w, FRAME.h);
@@ -1326,7 +1326,7 @@ export const drawFrame = (g: CanvasRenderingContext2D, script: ClipScript, art: 
   let flare = 0;
   for (const f of script.flashes) {
     const dt = t - f.at;
-    if (dt >= 0 && dt < f.ms * 2.4) flare += f.alpha * 1.5 * (1 - dt / (f.ms * 2.4)) ** 2;
+    if (dt >= 0 && dt < f.ms * 2.4) flare += f.alpha * 1.1 * (1 - dt / (f.ms * 2.4)) ** 2;
   }
   drawFlare(g, flare * (1 - end.full));
 

@@ -312,7 +312,8 @@ export const moveLabel = (_a: Action, before: State, after: State): string => {
   if (gone === 1) return placed ? '1 TILE TAKEN.' : '1 TILE WIPED OUT.';
   // a tile of the player's own made stronger changes no score: say what it was
   if (swingOf(before, after) === 0) return placed <= 1 ? '1 TILE STRONGER.' : `${placed} TILES STRONGER.`;
-  return `${tiles(Math.max(1, placed))}. ${signed(swingOf(before, after))} POINTS.`;
+  const swing = swingOf(before, after);
+  return `${tiles(Math.max(1, placed))}. ${signed(swing)} ${Math.abs(swing) === 1 ? 'POINT' : 'POINTS'}.`;
 };
 
 /**

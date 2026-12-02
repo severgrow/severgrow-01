@@ -697,8 +697,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       kit.answerReply ? copyRow('Answer, to reply with later', kit.answerReply) : null,
       copyRow('Title for Shorts', kit.title),
       ...PLATFORMS.map((p) => copyRow(`Link for ${PLATFORM_NAME[p]}`, kit.links[p])),
-      shareBar,
       h('p', { class: 'st-hint', text: `New players from these links show on the admin page as "${sourceTagFor('tiktok', item.clip.id)}", "${sourceTagFor('yt', item.clip.id)}" and "${sourceTagFor('ig', item.clip.id)}".` }),
+      shareBar,
     ));
   };
 

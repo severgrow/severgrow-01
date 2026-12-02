@@ -525,6 +525,25 @@ describe('Two Turns: the longer clip', () => {
   });
 });
 
+describe('the display', () => {
+  it('shows one message at a time, in every clip of every format', () => {
+    // the voice line, the turn banners and the scores all share the one display: none may be written
+    // over another, and a countdown digit never shares it with words
+    for (const s of everyScript()) {
+      for (let t = 0; t <= s.durationMs; t += 20) {
+        const lit = s.texts.filter((c) => textAlpha(c, t) > 0.35).map((c) => c.lines.join(' '));
+        const counting = s.countdown.filter((c) => t >= c.at && t < c.at + c.ms).length;
+        expect(lit.length + counting, `${s.id} @${t}: ${lit.join(' + ')}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('counts one point as a point', () => {
+    const labels = new Set(everyScript().flatMap((s) => s.texts.map((c) => c.lines.join(' '))));
+    for (const label of labels) expect(/(^|[^0-9])1 POINTS\b/.test(label), label).toBe(false);
+  });
+});
+
 describe('the display\'s voice: one line of the game\'s own character per clip', () => {
   // owner, 2026-12-02: "make the display borrow some of the personality of the dot (the character
   // inside the display) so it's not that dry always. 1 personality message per clip."
