@@ -53,12 +53,25 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
 - **Every clip loops.** The end card covers the frame, the first position is put back behind it,
   and the card lifts: the last frame is the first frame, pixel for pixel, in all ten formats.
 
-The end card has a foot (owner, 2026-12-02): under the mark, the line, the address and the promise,
-two lines in the menu's own face on the same centre line, below a short hairline: **OPEN BETA —
-SIGN UP NOW**, and quieter under it **ANDROID (mark) AND iOS (mark) SOON**, the two marks drawn at
-the height of the capitals. The last line stands just above where the platforms draw the caption:
-the lowest a line can be and still be read. (The looping flip has no end card; its last beat is the
-display and the site name.)
+The end card stands on the planet (owner, 2026-12-02: "in the background of that screen place the
+planet from the planet view, with simulated taken around 65% of the planet by 40 players total ...
+Similar style as main menu in game"):
+
+- **The game's own planet, behind the card.** `web/src/studio/planet.ts` stands the game's
+  `PlanetRenderer` (the one behind the menu and in the Planet window, with its own sky, tiles,
+  borders and halo) on a canvas of its own, in the menu's pose, zoom and light, turning slowly. A
+  soft shade under the words keeps the mark and the address as readable as they are on the menu.
+- **A simulated world, and it says so.** `src/studio/world.ts` grows forty players' lands outward
+  from forty starting tiles until 65% of the planet's hexagons are taken, on the planet's real
+  tiles and neighbours, in the game's own colours and the four tile sets every player has. It is
+  the one thing in a clip that did not happen: a backdrop for the brand card, never shown as play.
+  It is the same planet every time, made once for the page and reused by every clip.
+- **One line at the foot**, in the menu's own face, under a short hairline and under the planet,
+  the way the menu's buttons stand under it: **OPEN BETA — SIGN UP NOW**. It stands just above
+  where the platforms draw the caption. (A second line, "Android and iOS soon", was asked for and
+  taken out the same day.)
+- Where WebGL is not available the card has no planet and is otherwise the same. The looping flip
+  has no end card; its last beat is the display and the site name.
 
 A week carries a lost game (owner, 2026-12-02: "a bit more losing clips too"): the seventh day of a
 week is a Two Turns clip, the first story a batch takes is one the player loses, and stories
