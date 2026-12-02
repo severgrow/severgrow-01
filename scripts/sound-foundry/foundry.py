@@ -123,6 +123,10 @@ def loudest(x):
 
 def phone_loss(x): return round(float(loudest(x) - loudest(phone(x))), 1)
 
+# dB applied to every generated sound, and the files that are the owner's own recordings instead
+SYNTH_TRIM = -5.0
+REAL_TAKES = ('key', 'card', 'hex', 'toggle', 'close', 'done', 'draw', 'deal', 'throw', 'shuffle', 'coins', 'flip', 'deck')
+
 # layer loudness (the loudest 60 ms): Touch sits about 12 dB under Moments, Growth between
 TOUCH, GROWTH, MOMENT = -27.0, -21.0, -15.0
 
@@ -178,6 +182,32 @@ def take(name, max_ms, hp=120, lp=None, tame=-2.5, start_pad_ms=2):
     x = tilt(x, 2000, tame)
     return fade(x, 0.5, max(6.0, max_ms * 0.25))
 
+def raw_take(name):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(TAKES, name), '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
+
+def real_card(n, ms=130):
+    """One of the owner's real card flicks, from the instant the card moves. The takes start at
+    different places and some carry a far-off first touch, so: find the loudest moment of the card
+    itself (rumble out), walk back to where that one movement begins, and start 2 ms before it."""
+    x = shape(raw_take(f'card_flick_0{n}.mp3'), 300, None)
+    w = int(0.003 * SR); env = np.sqrt(np.convolve(x ** 2, np.ones(w) / w, 'same'))
+    p = int(np.argmax(env)); floor = env[p] * 0.12; gap = int(0.012 * SR); i = p
+    while i > 0:
+        j = max(0, i - gap)
+        back = np.where(env[j:i] > floor)[0]
+        if len(back) == 0: break
+        i = j + int(back[0])
+        if i == j and j == 0: break
+    i = max(0, i - int(0.002 * SR))
+    return x[i:i + int(ms * SR / 1000)] / (np.abs(x[i:i + int(ms * SR / 1000)]).max() + 1e-12)
+
+def real_shuffle(start=0.21, seconds=0.70):
+    """The owner's riffle shuffle, cards only: rumble out, the riffle's swell and the first square-up taps."""
+    x = shape(raw_take('card_shuffle_01.mp3'), 380, 8000)
+    y = x[int(start * SR):int((start + seconds) * SR)]
+    return fade(tilt(y, 2500, -1.5), 45, 70)
+
 def seq(notes, gap, maker, last_ring=1.0):
     parts = []
     for i, (f, g) in enumerate(notes):
@@ -213,91 +243,63 @@ def build():
     S['no'] = (loud(shape(no, 100, 2200), TOUCH + 1), 'touch')
 
     # ---- GROWTH: cards ----------------------------------------------------------------------------
-    flicks = [take(f'card_flick_0{n}.mp3', 28, hp=300, lp=7000, tame=-3.5) for n in (1, 2, 3, 4)]
-    flick = flicks[0]
-    def card(seed, bright=1.0, weight=1.0, which=0):
-        paper = burst(30, 700 , 3600 * bright, 11, seed) * 0.8
-        thud = modal(210, [(1, 1.0, 0.016), (2.3, 0.4, 0.010)], 0.06, seed=seed + 1) * 0.35 * weight
-        return fade(mix((flicks[which % 4], 0, 0.55), (paper, 0.002, 1.0), (thud, 0.004, 1.0)), 0.5, 18)
-    for i, tag in enumerate('abc'):
-        S['draw-' + tag] = (loud(card(71 + 7 * i, bright=1.0 - 0.04 * i, which=i), GROWTH - 2), 'growth')
-    # THE DEAL, CARD BY CARD: one light card for each card that lands in the hand (four near-twins in
-    # turn), so the run is exactly as long as the hand. Lighter and shorter than a draw.
-    for i, tag in enumerate('abcd'):
-        S['deal-' + tag] = (loud(fade(card(80 + i * 5, bright=0.92 + 0.04 * (i % 2), weight=0.7, which=i)[:int(0.055 * SR)], 0.5, 14), GROWTH - 4), 'growth')
-    # the hand arriving at once (no deal animation: Reduce motion / Speed off): three cards, one cue
-    deal_parts, at = [], 0.0
-    for i in range(3):
-        deal_parts.append((card(96 + i * 3, bright=1.0 - 0.03 * i, weight=0.8, which=i), at, 1.0 - 0.1 * i)); at += 0.07
-    S['deal'] = (loud(mix(*deal_parts), GROWTH - 3), 'growth')
-    # a card lands on the pile: a soft pat with the pile's weight under it
-    def pat(seed, low=150.0):
-        y = mix((burst(30, 320, 2400, 9, seed), 0, 1.0), (modal(low, [(1, 0.8, 0.030), (2.0, 0.45, 0.020), (3.1, 0.75, 0.018), (4.3, 0.4, 0.013)], 0.10, bend=0.03, seed=seed + 1), 0, 0.9), (flicks[seed % 4], 0, 0.3))
-        return fade(shape(y, 90, 3800), 0.6, 25)
-    for i, tag in enumerate('abc'):
-        S['throw-' + tag] = (loud(pat(91 + 5 * i, low=150.0 - 6 * i), GROWTH - 1), 'growth')
-
-
-    # ---- THE CEREMONY (owner, 2026-12-02: "the ritual still have to have sound of shuffling etc.
-    # every small movement of it ... should have a sound making it feel real"). One sound for each
-    # thing the deck visibly does, made from the owner's own card flicks (real cards), a soft table
-    # and the same glass and wood as the rest of the game. Each is started by the ceremony's own
-    # beat (player/starter-ritual.ts `onBeat`), so it lands with the motion at any Speed setting.
-    E5s, G5s = note(8), note(9)
-    def tick(i, seed, bright=1.0, ms=16):
-        """One card's edge letting go: a few ms of a real flick, with a little paper under it."""
-        f = flicks[i % 4][:int(ms * SR / 1000)]
-        return fade(mix((f, 0, 0.7), (burst(ms, 900, 4200 * bright, ms * 0.3, seed), 0.0005, 0.55)), 0.3, ms * 0.5)
+    # CARDS SOUND LIKE CARDS (owner, 2026-12-02: "shuffling should sound more like shuffling, cards
+    # more like cards"). Every card sound is one of the owner's own recordings of a real card, from
+    # the instant the card really moves, at its natural length (a card takes 60-100 ms to speak; the
+    # earlier set used 28 ms slices under generated noise, which is why it did not read as a card).
+    # Four different real flicks make the near-twins, so a run of cards is four real cards in turn.
+    REAL = {n: real_card(n) for n in (2, 3, 4, 5)}
+    def card(n, ms, lp=7500.0, tame=-2.0, out=0.45):
+        x = REAL[n][:int(ms * SR / 1000)]
+        return fade(tilt(shape(pad(x, len(x) + 256), 320, lp)[:len(x)], 2200, tame), 0.4, ms * out)
     def table(seed, low=118.0, weight=1.0):
-        """A deck set down on a felt table: the pack's soft weight, with enough above 400 Hz for a phone."""
+        """A soft felt table under a card or a deck: its weight, with enough above 400 Hz for a phone."""
         return fade(shape(mix((burst(34, 320, 2300, 10, seed), 0, 1.1),
-                              (modal(low, [(1, 0.5 * weight, 0.040), (2.0, 0.5, 0.030), (3.1, 0.9, 0.024), (4.4, 0.6, 0.018), (6.2, 0.25, 0.012)], 0.14, bend=0.035, seed=seed + 1), 0.001, 1.0),
-                              (flicks[seed % 4], 0.002, 0.22)), 80, 3600), 0.6, 40)
-    # the deck arrives and is set down; the same sound, a touch heavier, when it lands on the draw pile
-    S['deck-down'] = (loud(room(table(301), 0.10), GROWTH - 1), 'growth')
-    # the cut: two packets slide apart (a short soft slide of card on card, then they stop)
-    def whisper(ms, lo, hi, seed, skew=0.6):
-        """Card sliding on card: band-limited noise under a smooth swell (no attack, no tail)."""
-        n = int(ms * SR / 1000); x = shape(pad(rng(seed).standard_normal(n), n + 512), lo, hi)[:n]
-        return x * (0.5 - 0.5 * np.cos(2 * np.pi * (np.arange(n) / n) ** skew))
-    slide = whisper(130, 700, 3800, 311)
-    S['deck-cut'] = (loud(room(fade(shape(mix((slide, 0, 0.55), (tick(1, 312, 0.9, 20), 0.0, 0.8), (tick(2, 313, 0.9, 20), 0.105, 1.0)), 250, 5200), 0.5, 22), 0.08), GROWTH - 5), 'growth')
-    # the riffle: nine cards let go one after another, alternating packets (right, left, right ...),
-    # 13 ms apart like the cards on screen, swelling a little and never quite even: a real riffle
-    parts, r3 = [], rng(321)
-    for k in range(9):
-        at = 0.002 + k * 0.013 + float(r3.uniform(-0.0018, 0.0018))
-        parts.append((tick(k, 322 + k, bright=1.0 if k % 2 == 0 else 0.86, ms=15), max(0.0, at), 0.62 + 0.38 * np.sin(np.pi * (k + 1) / 10) + float(r3.uniform(-0.05, 0.05))))
-    # each card then lands in the middle stack: softer, lower pats, 270 ms after it let go on screen, compressed
-    for k in range(9):
-        at = 0.115 + k * 0.013 * 1.6 + float(r3.uniform(-0.002, 0.002))
-        parts.append((fade(burst(18, 350, 1900, 5, 340 + k), 0.4, 8), at, 0.30 + 0.05 * (k % 2)))
-    S['riffle'] = (loud(room(shape(mix(*parts), 260, 5600), 0.09), GROWTH - 3), 'growth')
-    # the square-up: the stack pressed back into one neat deck: two quick soft taps of its edge on the table
-    S['deck-square'] = (loud(room(mix((table(351, low=150.0, weight=0.6), 0, 0.8), (table(353, low=142.0, weight=0.7), 0.062, 1.0)), 0.09), GROWTH - 3), 'growth')
-    # a card turned face up: its edge lifts (a tiny flick), it turns, and its face pats the table.
-    # Two cards turn together in the ceremony, a few ms apart, so the file is the pair.
-    def turn_over(seed, which):
-        return mix((tick(which, seed, 1.0, 22), 0, 0.7), (whisper(60, 500, 2600, seed + 1, 0.8), 0.012, 0.22), (table(seed + 2, low=170.0, weight=0.45), 0.085, 0.75))
-    S['flip'] = (loud(room(mix((turn_over(361, 0), 0, 1.0), (turn_over(365, 2), 0.021, 0.85)), 0.09), GROWTH - 2), 'growth')
+                              (modal(low, [(1, 0.5 * weight, 0.040), (2.0, 0.5, 0.030), (3.1, 0.9, 0.024), (4.4, 0.6, 0.018), (6.2, 0.25, 0.012)], 0.14, bend=0.035, seed=seed + 1), 0.001, 1.0)), 80, 3600), 0.6, 40)
+    # a card picked in the hand (Touch): the lightest touch of a real card
+    for tag, n in zip('ab', (5, 3)):
+        S['card-' + tag] = (loud(card(n, 42, lp=6500, out=0.6), TOUCH), 'touch')
+    # a card drawn: one whole real flick
+    for tag, n in zip('abc', (5, 3, 2)):
+        S['draw-' + tag] = (loud(card(n, 95), GROWTH - 2), 'growth')
+    # THE DEAL, CARD BY CARD: one light card for each card that lands in the hand (four real cards in
+    # turn), so the run is exactly as long as the hand. Lighter and shorter than a draw.
+    for tag, n in zip('abcd', (5, 4, 3, 2)):
+        S['deal-' + tag] = (loud(card(n, 62, lp=6500, out=0.55), GROWTH - 4), 'growth')
+    # the hand arriving at once (no deal animation: Reduce motion / Speed off): three cards, one cue
+    S['deal'] = (loud(mix((card(5, 62, lp=6500, out=0.55), 0, 1.0), (card(3, 62, lp=6500, out=0.55), 0.075, 0.9), (card(2, 70, lp=6500, out=0.55), 0.15, 0.85)), GROWTH - 3), 'growth')
+    # a card lands on the pile: the card's own slap, with the pile's soft weight under it
+    for i, (tag, n) in enumerate(zip('abc', (4, 5, 3))):
+        S['throw-' + tag] = (loud(mix((card(n, 75, lp=4800, tame=-3.0), 0, 0.8), (table(91 + 5 * i, low=150.0 - 6 * i, weight=0.8), 0.004, 0.75)), GROWTH - 1), 'growth')
+
+    # ---- THE CEREMONY (owner, 2026-12-02: "on ritual there is a lot going on, simplify a bit").
+    # Six sounds, each a real thing the deck does, started by the ceremony's own beat
+    # (player/starter-ritual.ts `onBeat`): the deck set down; ONE shuffle; a card to each player;
+    # the turn-over; who starts; the mark rising into its lock. The small in-between movements (the
+    # gather, the stream to the pile) are left quiet so these can be heard.
+    # the deck is set down (and, at the end, lands on the draw pile): the pack's weight and its card edge
+    S['deck-down'] = (loud(room(mix((table(301), 0, 1.0), (card(4, 70, lp=4200, tame=-3.0), 0.002, 0.35)), 0.10), GROWTH - 1), 'growth')
+    # THE SHUFFLE: the owner's own recording of a riffle shuffle. Its hand rumble (96% of the take's
+    # energy sat under 300 Hz) is taken out, which leaves the cards: the riffle swelling as the two
+    # packets weave, then the taps of the deck being squared. 0.70 s, the length of the cut, the
+    # riffle and the square-up on screen, so ONE sound carries all three.
+    S['shuffle'] = (loud(room(real_shuffle(), 0.08), GROWTH - 2), 'growth')
+    # the two cards turned face up: an edge lifts, the card turns, its face pats the table
+    S['flip'] = (loud(room(mix((card(3, 60, lp=6000, out=0.6), 0, 0.55), (card(4, 80, lp=5200, tame=-3.0), 0.085, 0.9), (table(363, low=170.0, weight=0.45), 0.089, 0.5)), 0.09), GROWTH - 2), 'growth')
     # "you start" / "they start": the first two notes of the motif fu-ta-sa-ku, asked as a question.
     # The win answers it with all four. Theirs is the same two notes, duller (the engine's THEIRS).
-    start = seq([(E5s, 0.85), (G5s, 1.0)], 0.135, lambda f, i, last: mix((glass(f, dur=0.75 if last else 0.4, seed=371 + i, ring=1.5 if last else 0.8), 0, 1.0), (wood(f / 2, dur=0.4, seed=375 + i), 0, 0.4)))
+    E5s, G5s = note(8), note(9)
+    start = seq([(E5s, 0.85), (G5s, 1.0)], 0.135, lambda f, i, last: mix((glass(f, dur=1.05 if last else 0.4, seed=371 + i, ring=2.0 if last else 0.8), 0, 1.0), (wood(f / 2, dur=0.4, seed=375 + i), 0, 0.4)))
     S['start'] = (loud(room(start, 0.12), MOMENT - 5), 'moment')
     # the mark rises out of the deck: a soft glass bowl swelling on the root and fifth (no attack at
     # all: it is light, not an object), so the lock that ends it is the first hard edge
     t = t_axis(0.62)
     swell = (np.sin(2 * np.pi * note(5) * t) + 0.55 * np.sin(2 * np.pi * note(8) * 1.002 * t + 0.4) + 0.22 * np.sin(2 * np.pi * note(10) * t + 1.1) + 0.10 * np.sin(2 * np.pi * note(5) * 2 * t)) * np.minimum(1.0, (t / 0.50) ** 1.6) * np.minimum(1.0, (0.62 - t) / 0.09)
-    S['rise'] = (loud(room(fade(shape(swell, 250, 4200), 20, 60), 0.12), GROWTH - 4), 'growth')
-    # the lock: the hex turns flat onto its tile and seats: a precise small wood click with one glass note
-    lock = mix((knock(381), 0, 0.8), (wood(note(5), dur=0.22, seed=382, hard=1.2), 0.004, 0.9), (glass(note(10, 1), dur=0.42, seed=383, ring=0.8), 0.010, 0.5))
+    S['rise'] = (loud(room(fade(shape(swell, 250, 4200), 20, 60), 0.12), GROWTH - 5), 'growth')
+    # the lock: the hex turns flat onto its tile and seats: a precise small wood click, and one glass
+    # note that is left to ring
+    lock = mix((knock(381), 0, 0.8), (wood(note(5), dur=0.22, seed=382, hard=1.2), 0.004, 0.9), (glass(note(10, 1), dur=0.70, seed=383, ring=1.5), 0.010, 0.55))
     S['lock'] = (loud(room(lock, 0.10), GROWTH + 1), 'growth')
-    # the deck files into the draw pile: nine cards in one stream, each a soft edge, closing up as they converge
-    parts, r4 = [], rng(391)
-    for k in range(9):
-        at = 0.02 + 0.30 * (k / 8) ** 0.8 + float(r4.uniform(-0.004, 0.004))
-        parts.append((tick(k + 1, 392 + k, bright=0.8, ms=18), at, 0.5 + 0.5 * (k / 8)))
-    S['stream'] = (loud(room(shape(mix(*parts), 300, 4600), 0.09), GROWTH - 5), 'growth')
 
     # ---- GROWTH: the board --------------------------------------------------------------------------
     # three mallets on the same bar: the same nine notes, a slightly softer or harder contact each
@@ -307,7 +309,7 @@ def build():
     for v, tag in enumerate('ab'):
         S['take-' + tag] = (sprite([loud(room(mix((wood(f, seed=101 + i + 40 * v, hard=1.25 - 0.1 * v), 0.004, 1.0), (knock(121 + i + 30 * v), 0, 0.55)), 0.06), GROWTH + 1.5) for i, f in enumerate(WOOD_NOTES)]), 'growth')
     # SPECIAL: a top-rank tile lands. The highest wood note with a glass sparkle an octave above it.
-    top = mix((wood(WOOD_NOTES[8], seed=109, hard=1.1), 0, 1.0), (glass(WOOD_NOTES[8] * 2, dur=0.5, seed=148, ring=0.9), 0.012, 0.42), (glass(WOOD_NOTES[8] * 3, dur=0.4, seed=149, ring=0.7), 0.07, 0.16))
+    top = mix((wood(WOOD_NOTES[8], seed=109, hard=1.1), 0, 1.0), (glass(WOOD_NOTES[8] * 2, dur=0.68, seed=148, ring=1.5), 0.012, 0.42), (glass(WOOD_NOTES[8] * 3, dur=0.4, seed=149, ring=0.7), 0.07, 0.16))
     S['land-top'] = (loud(room(top, 0.08), GROWTH + 1), 'growth')
     S['glass'] = (sprite([loud(room(glass(f, dur=0.34, seed=131 + i, ring=0.55), 0.07), GROWTH - 2) for i, f in enumerate(GLASS_NOTES)]), 'growth')
     # final turns: two soft glass taps a fifth apart
@@ -323,11 +325,11 @@ def build():
                (modal(note(8) * 1.002, [(1, 0.55, 0.20), (2.0, 0.06, 0.10)], 0.6, seed=162), 0.012, 1.0))
     S['turn'] = (loud(room(fade(shape(bloom_lp(bowl), 180, 5000), 9, 120), 0.10), MOMENT - 7), 'moment')
     # a Bloom completes: the run resolves on a two-note glass ring over a soft wood root
-    ring = mix((glass(note(8, 1), dur=0.55, seed=171, ring=0.9), 0, 0.8), (glass(note(10, 1), dur=0.70, seed=172, ring=1.1), 0.055, 1.0), (wood(note(5), dur=0.4, seed=173), 0.055, 0.5))
+    ring = mix((glass(note(8, 1), dur=0.95, seed=171, ring=1.5), 0, 0.8), (glass(note(10, 1), dur=1.25, seed=172, ring=2.0), 0.055, 1.0), (wood(note(5), dur=0.4, seed=173), 0.055, 0.5))
     S['bloom'] = (loud(room(ring, 0.10), MOMENT - 1), 'moment')
     # SPECIAL: a Bloom of five or six, the biggest play in the game: the ring opens into three notes
     # (the fifth, the octave, the bright third above it) with a soft shimmer falling back through them
-    grand = mix((glass(note(8, 1), dur=0.6, seed=174, ring=1.0), 0, 0.75), (glass(note(10, 1), dur=0.8, seed=175, ring=1.3), 0.06, 0.95), (glass(note(11, 1), dur=1.0, seed=176, ring=1.7), 0.13, 1.0),
+    grand = mix((glass(note(8, 1), dur=0.6, seed=174, ring=1.0), 0, 0.75), (glass(note(10, 1), dur=1.2, seed=175, ring=2.0), 0.06, 0.95), (glass(note(11, 1), dur=1.32, seed=176, ring=2.5), 0.13, 1.0),
                 (wood(note(5), dur=0.4, seed=177), 0.06, 0.5), (wood(note(6), dur=0.4, seed=178), 0.13, 0.35),
                 (glass(note(11, 2), dur=0.4, seed=179, ring=0.7), 0.30, 0.14), (glass(note(10, 2), dur=0.4, seed=180, ring=0.7), 0.38, 0.10))
     S['bloom-grand'] = (loud(room(grand, 0.12), MOMENT), 'moment')
@@ -341,18 +343,18 @@ def build():
     big = mix((snap, 0, 0.8), (thump(190, note(0) / 2, 0.11, 0.42, seed=183), 0.002, 1.0), (modal(note(0), [(1, 0.5, 0.10), (2.0, 0.5, 0.08), (3.0, 0.3, 0.06), (3.98, 0.35, 0.05)], 0.4, seed=184), 0.002, 1.0))
     S['cut-big'] = (loud(room(shape(big, 60, 7000), 0.09), MOMENT - 1), 'moment')
     # SPECIAL: a Huge cut (eight tiles or half their network): the big cut with a darker plate ringing under it
-    huge = mix((big, 0, 1.0), (thump(150, note(0) / 4 * 1.5, 0.2, 0.7, seed=185), 0.004, 0.4), (plate(note(0) * 2, 0.9, 0.30, seed=186), 0.01, 0.3))
+    huge = mix((big, 0, 1.0), (thump(150, note(0) / 4 * 1.5, 0.2, 0.7, seed=185), 0.004, 0.4), (plate(note(0) * 2, 1.3, 0.42, seed=186), 0.01, 0.34))
     S['cut-huge'] = (loud(room(soft(shape(huge, 45, 7000), 1.2), 0.11), MOMENT), 'moment')
     # they cut me: one low, dull knock; no drama
     S['cut-me'] = (loud(room(shape(mix((thump(140, note(0) / 2, 0.07, 0.3, seed=191), 0, 0.55), (knock(193), 0.002, 1.1), (modal(note(0) * 2, [(1, 0.6, 0.05), (1.5, 0.3, 0.035)], 0.3, bend=0.01, seed=194), 0.002, 0.5), (burst(8, 250, 1100, 5, 192), 0, 0.35)), 60, 1800), 0.06), MOMENT - 5), 'moment')
     # the Bomb: a dense low thump, a mid body a phone can play, a short metal ring
     bomb = mix((thump(210, 62, 0.15, 0.6, seed=201), 0, 0.8), (burst(40, 300, 3200, 16, 202), 0, 0.8),
-               (modal(note(0), [(1, 0.6, 0.12), (1.5, 0.35, 0.10), (2.0, 0.55, 0.10), (3.0, 0.45, 0.08), (4.0, 0.25, 0.06)], 0.5, bend=0.02, seed=203), 0, 1.0), (plate(note(5), 0.6, 0.20, seed=204), 0.008, 0.26))
+               (modal(note(0), [(1, 0.6, 0.12), (1.5, 0.35, 0.10), (2.0, 0.55, 0.10), (3.0, 0.45, 0.08), (4.0, 0.25, 0.06)], 0.5, bend=0.02, seed=203), 0, 1.0), (plate(note(5), 1.1, 0.36, seed=204), 0.008, 0.30))
     S['bomb'] = (loud(room(soft(shape(bomb, 45, 6500), 1.2), 0.10), MOMENT), 'moment')
     # the Blast: two Bombs' worth. Lower, longer, a wider burst, a darker plate that rings a second.
     blast = mix((thump(170, 46, 0.30, 1.1, seed=211), 0, 0.8), (thump(260, 92, 0.16, 0.7, seed=212), 0.012, 0.6),
                 (burst(120, 260, 2800, 45, 213), 0, 0.95), (burst(260, 1500, 6000, 110, 214), 0.02, 0.10),
-                (modal(note(0), [(1, 0.5, 0.2), (1.5, 0.4, 0.16), (2.0, 0.6, 0.16), (3.0, 0.5, 0.12), (4.0, 0.3, 0.09)], 0.8, bend=0.03, seed=215), 0, 1.0), (plate(note(0) * 2, 1.2, 0.42, seed=216), 0.01, 0.30))
+                (modal(note(0), [(1, 0.5, 0.2), (1.5, 0.4, 0.16), (2.0, 0.6, 0.16), (3.0, 0.5, 0.12), (4.0, 0.3, 0.09)], 0.8, bend=0.03, seed=215), 0, 1.0), (plate(note(0) * 2, 1.42, 0.55, seed=216), 0.01, 0.34))
     S['blast'] = (loud(room(soft(shape(blast, 38, 6000), 1.5), 0.12), MOMENT + 1), 'moment')
 
     # THE MOTIF "fu-ta-sa-ku": four glass notes over wood. A minor pentatonic is also C major
@@ -379,6 +381,13 @@ def build():
     # an opponent is found: the motif's first two notes, rising
     found = seq([(E5, 0.85), (G5, 1.0)], 0.12, lambda f, i, last: bar(f, i, last, ring_last=1.4))
     S['match-found'] = (loud(room(found, 0.10), MOMENT - 3), 'moment')
+    # THE GENERATED SOUNDS SIT UNDER THE REAL ONES (owner, 2026-12-02: "all the synth sounds you
+    # creating are good - but all of them have to be quieter"). Everything made in code (wood, glass,
+    # metal, the hits, the motifs) comes down by SYNTH_TRIM; the owner's own recordings (keys, picks,
+    # cards, the shuffle, the coins) stay where they were.
+    for name in S:
+        if name.split('-')[0] not in REAL_TAKES:
+            S[name] = (S[name][0] * db(SYNTH_TRIM), S[name][1])
     return S
 
 def bloom_lp(x): return tilt(x, 1200, -1.5)

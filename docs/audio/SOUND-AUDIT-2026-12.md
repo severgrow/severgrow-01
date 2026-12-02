@@ -607,3 +607,86 @@ were cut into one file for the owner); unit tests for every item in the table. N
 a phone); the ceremony at Slow and Fast speed by eye (it is driven by the same lengths as the motion).
 Still silent on purpose or not yet done: the board rising into place at the start of a match, the
 hand re-sorting, the result plate's count, the planet (Territory) beyond its keys.
+
+## The final pass: less at once, real cards, tails (2026-12-02)
+
+The owner, after playing the pass above: "direction is good but a bit chaotic. shuffling should sound
+more like shuffling, cards more like cards etc. on ritual there is a lot going on, simplify a bit, and
+make sure big sounds have a nice tail."
+
+**Why it was chaotic, and what changed.**
+
+- *Every new sound chopped the last one.* The engine held one sound at a time and cut it in 8 ms, so a
+  Bloom's ring was cut by the lead chime, a cut's body by its own count, a win by the first coin. Now
+  there is ONE SOUND PER LAYER (`RELEASE` in `web/src/ui/recorded.ts`): a new sound takes over from the
+  one ringing on its own layer or a quieter one, with a release (70 ms; 220 ms from one Moment to the
+  next) instead of a chop, and it never stops a louder layer. A key or a tile under a win leaves the
+  win ringing.
+- *Small extras talked over big sounds.* The lead chime now `yields`: it stays silent while a big
+  Moment (a Bloom's ring, a win, the Bomb) is less than 1.6 s old. The extra flick at the start of my
+  throw is gone; the pat on the catch stays.
+- *The ceremony had fourteen sounds in five seconds.* It has six kinds now: the deck set down; ONE
+  shuffle; a card to each player; the turn-over; who starts; the mark rising into its lock (and the
+  deck landing on the pile). The riffle and the square-up are inside the shuffle; the gather and the
+  stream to the pile are decided silences (`sound-moments.ts`).
+
+**Shuffling sounds like shuffling.** `shuffle.mp3` is 0.70 s of the owner's own riffle-shuffle
+recording (`card_shuffle_01`). 96% of that take's energy was hand rumble under 300 Hz; with it removed
+what is left is the cards: the riffle swelling as the packets weave, then the taps of the deck being
+squared. It starts on the ceremony's cut and is played faster or slower with the ceremony's speed, so
+it stays on the cards at Slow and Fast. The whole two-second take is still unused, as he asked on
+2026-12-01; this is a short piece of it, used once per match.
+
+**Cards sound like cards.** Every card sound (pick, draw, deal, throw, turn-over) is now one of the
+owner's real card flicks from the instant the card really moves, at its natural length (a card takes
+60 to 100 ms to speak). The earlier set used 28 ms slices under generated noise, and one of its four
+sources was almost all rumble. Four different real flicks make the near-twins.
+
+**Big sounds have a tail.** Two things: the big sounds' own rings are longer (a Bloom's ring 0.8 →
+1.3 s, the grand ring 1.2 → 1.5 s, the Bomb's plate 0.6 → 1.1 s, the lock and the top-rank tile ring
+on), and they are sent to THE TAIL (`HALL`): a second, longer, darker space (1.5 s, no early
+reflections, a slow start, darker as it fades, stereo) that only the big sounds reach (`tail` on a
+voice). With the layer rule above nothing small cuts it off. Measured in the real game's output: the
+Blast, a win and the grand Bloom ring now take about 1.4 to 1.6 s to fall 40 dB.
+
+**Budget:** 55 files, 417 kB (ceiling 64 / 440).
+
+Checked: recorded from the real page again (two match starts, a turn each, a painted five-tile Bloom,
+and the Blast, Bomb, Huge cut and win through the real sound gate); the ceremony's sound list read
+from the page (nine events, was fourteen); tail lengths measured from that recording; unit tests
+rewritten for the owner's rule changes (one sound per layer replaces "new one cuts the old"; the
+ceremony's quiet movements; the real shuffle). Not checked: by ear; on a real phone; the ceremony at
+Slow and Fast by eye.
+
+## Playful sound, and the generated sounds quieter (2026-12-02)
+
+The owner: "make the bloom sounds more unpredictable: 50% of times how it is, but 50% the notes are
+randomised so they're creating different melodies. find another 3 tricks how to make the whole sound
+system a bit more creative and fun and apply" and "all the synth sounds you creating are good - but
+all of them have to be quieter".
+
+All of it is in `web/src/logic/sound-play.ts`: pure, and decided by the game itself (the match's seed,
+the turn, the player), never by the browser's dice. To the player it is a surprise; the same Bloom
+always replays with the same tune, and every result is a step of the key, so it is always in tune.
+This replaces his rule of 2026-11-05 that a Bloom's tiles only ever count up the key.
+
+- **A Bloom's tune.** Half of all Blooms climb the key as before (0 1 2 3 4). The other half play a
+  tune of their own: a short walk through the key that falls as well as rises, never repeats a note,
+  and always ends on its highest note so the ring resolves upward (for example 2 5 6 5 7, or
+  5 4 2 1 6). The opponent's Blooms have tunes too, duller.
+- **Trick 1: the sketch hums the tune.** While a Bloom is being painted, each hex's light glass tap is
+  that Bloom's own note, so the tune is heard once as a sketch and then again in wood as it lands.
+- **Trick 2: a count is a little figure.** Seeds are counted two notes up, one back (0 2 1 3 2 4 ...)
+  instead of up a ladder.
+- **Trick 3: a gold hex answers with one of three figures, in turn:** one tap, two rising notes, three
+  rising notes, each ending on the top note. The sparkle now rides over the tile's own note (`over`
+  on a voice) instead of taking it over.
+
+**The generated sounds are 5 dB quieter.** `SYNTH_TRIM = -5.0` in the foundry: everything made in code
+(wood, glass, metal, the hits, the motifs) comes down together; the owner's own recordings (keys,
+picks, cards, the shuffle, the coins) stay where they were. The big moments now sit about 5 dB over a
+key click (they were about 12). One number to move if it should be more or less.
+
+Checked: unit tests for each (the tune's shape over 400 keys, about half plain; the figures; the
+levels in the manifest); a plain Bloom and a Bloom with a tune recorded from the real page, its paint
+taps and its tiles playing the same notes. Not checked: by ear; on a real phone.

@@ -9,6 +9,7 @@
 // while playing, so a five-tile Bloom costs a few buffer sources instead of ten buffers and ten
 // live voices. Volume, the limiter, the sfx bus and the deterministic variation are unchanged.
 import { pitchJitter } from '../logic/feedback.js';
+import { countFigure, goldFigure } from '../logic/sound-play.js';
 import { LIMITER, busGains } from '../logic/audio.js';
 import type { Mix } from '../logic/audio.js';
 import type { Effects } from '../logic/settings.js';
@@ -77,6 +78,8 @@ export class Sound {
   private sfx: GainNode | null = null;
   private musicBus: GainNode | null = null;
   private bank: SoundBank | null = null;
+  /** How many gold hexes have sounded: which of the three figures comes next. */
+  private golds = 0;
   private mix: Mix = { sound: true, music: false, sfxVolume: 80, musicVolume: 60 };
   /**
    * SOUND IS REMOVED FOR NOW (owner, 2026-10-27). Every play path and `unlock` reads this one gate,
@@ -513,11 +516,6 @@ export class Sound {
     this.play('throw');
   }
 
-  /** My card leaves my hand for the pile: a light card flick as the flight starts (the pat is `throw`, on the catch). */
-  throwStart() {
-    this.ev('throw', 'dealCard', { gain: 0.85 });
-  }
-
   /** A tile lands: yours or theirs; a higher rank a little louder (the same take). */
   place(strength = 1, maxRank = 9, delay = 0, mine = true, capture = false) {
     const { rate, gain } = rankWeight(strength, maxRank);
@@ -555,8 +553,9 @@ export class Sound {
    * PAINTING A BLOOM: hex `index` (0 = the first) was added to the shape. A light glass tap, one step
    * of the key up per hex: a sketch. It is never the tile's landing note (that is the Bloom itself).
    */
-  paint(index = 0) {
-    if (this.rec) return this.ev('tick', 'paint', { step: Math.max(0, Math.min(8, index)) });
+  paint(index = 0, step?: number) {
+    // `step`: this hex's note in the Bloom's own tune (logic/sound-play.ts): the sketch hums what the Bloom will play
+    if (this.rec) return this.ev('tick', 'paint', { step: Math.max(0, Math.min(8, step ?? index)) });
     this.play('place', { rate: 0.8 + 0.05 * Math.max(0, index), gain: 0.5 });
   }
 
@@ -571,11 +570,11 @@ export class Sound {
     const s = Math.max(0, seconds);
     switch (beat) {
       // the deck flies in and settles at about half of its eased flight
-      case 'arrive': return this.ev('place', 'deckDown', { delay: s * 0.46, gain: 0.9 });
-      case 'cut': return this.ev('place', 'deckCut');
-      // the first card lets go once it has lifted off its packet
-      case 'riffle': return this.ev('place', 'riffle', { delay: s * 0.1 });
-      case 'square': return this.ev('place', 'deckSquare', { delay: s * 0.2 });
+      case 'arrive': return this.ev('place', 'deckDown', { delay: s * 0.46, gain: 0.85 });
+      // THE SHUFFLE is one sound for the cut, the riffle and the square-up. The cut lasts 140 ms at
+      // Normal speed, so its real length says how fast the ceremony runs: the shuffle is played that
+      // much faster or slower and stays on the cards at Slow and Fast.
+      case 'cut': return this.ev('place', 'shuffle', { semis: s > 0 ? Math.max(-4, Math.min(4, -12 * Math.log2(s / 0.14))) : 0 });
       // one card each: mine leaves first, theirs 70 ms of the ceremony's own time later, duller
       case 'deal':
         this.ev('place', 'draw', { delay: s * 0.05 });
@@ -583,12 +582,10 @@ export class Sound {
       // the faces come round in the second half of the turn
       case 'flip': return this.ev('place', 'flip', { delay: s * 0.3 });
       case 'winner': return this.ev('place', 'start', iStart ? {} : { theirs: true });
-      // the two cards slide home and pat the deck as they arrive
-      case 'gather':
-        this.ev('place', 'deckCut', { gain: 0.8 });
-        return this.ev('place', 'deckSquare', { delay: s * 0.9, gain: 0.8 });
       case 'rise': return this.ev('place', 'rise');
-      case 'stream': return this.ev('place', 'stream', { delay: s * 0.12 });
+      // Simplified (owner, 2026-12-02: "on ritual there is a lot going on, simplify a bit"): the riffle
+      // and the square-up are inside the shuffle; the gather and the stream to the pile are quiet.
+      case 'riffle': case 'square': case 'gather': case 'stream': return;
     }
   }
   /** The ceremony's hex seats on the middle tile. */
@@ -615,9 +612,10 @@ export class Sound {
   }
 
   /** One card of a Bloom as its tile lands: the same take, two semitones higher each card. */
-  bloomTile(index = 0, _total = 0, mine = true) {
-    // one step of the key per tile (a count, never variety); theirs is the same run, duller
-    if (this.rec) return this.ev('bloom', 'bloomCard', { step: Math.max(0, Math.min(6, index)), ...(mine ? {} : { theirs: true }) });
+  bloomTile(index = 0, _total = 0, mine = true, step?: number) {
+    // `step`: this tile's note in the Bloom's own tune (half the Blooms climb the key, half play a tune
+    // of their own: logic/sound-play.ts). Theirs is the same tune, duller.
+    if (this.rec) return this.ev('bloom', 'bloomCard', { step: Math.max(0, Math.min(8, step ?? index)), ...(mine ? {} : { theirs: true }) });
     const { idx } = this.pick('bloom', 2);
     const i = ((index % 3) + 3) % 3;
     this.play('bloom', { rate: 1 + i * 0.06, variant: idx });
@@ -627,7 +625,8 @@ export class Sound {
   seedTick(step = 0, last = false) {
     if (this.rec) {
       if (step <= 0) return this.ev('tick', 'coins');
-      return this.ev('tick', 'seedTick', { step: Math.min(8, step), gain: last ? 1.15 : 1 });
+      // a count is a little figure (two up, one back), not a ladder: logic/sound-play.ts
+      return this.ev('tick', 'seedTick', { step: countFigure(step), gain: last ? 1.15 : 1 });
     }
     const rate = (1.15 * (1 + Math.min(Math.max(step, 0), 6) * 0.07)) / 2.4;
     this.play('tick', { rate, gain: last ? 1.25 : 0.8 });
@@ -759,7 +758,11 @@ export class Sound {
 
   /** A gold hex taken. */
   chime(delay = 0) {
-    if (this.rec) return this.ev('chime', 'gold', { delay });
+    if (this.rec) {
+      // one of three small figures in turn, each ending on the top note (logic/sound-play.ts)
+      for (const tap of goldFigure(this.golds++)) this.ev('chime', 'gold', { delay: delay + tap.delay, step: tap.down });
+      return;
+    }
     this.play('chime', { delay });
   }
 

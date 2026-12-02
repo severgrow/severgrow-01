@@ -232,6 +232,7 @@ import {setData,setStyle} from './ui/dom-update.js';
 import type { GlassSurface, IntelGuide, IntelTabId } from './player/glass-surface.js';
 import { intelTips, nearestRule, ruleCards } from './logic/intel-guide.js';
 import { cancelStarterRitual, isStarterRitualPlaying, playStarterRitual } from './player/starter-ritual.js';
+import { bloomMelody, melodyKey } from './logic/sound-play.js';
 import { offlineRitualKey, onlineRitualKey, playsStarterRitual, starterRitualView } from './logic/starter-ritual.js';
 import type { StarterRitualView } from './logic/starter-ritual.js';
 import { previewMove } from './logic/preview.js';
@@ -662,6 +663,9 @@ function syncTurnRim() {
   const turn = $('game').hidden ? null : os ? confirmedTurn(os.driver.snapshot()) : session?.state ?? null;
   publishTurnRim(turn, os ? os.seat : HUMAN, turn !== null && moveTappableNow());
 }
+/** The tune of the Bloom being played or painted now: decided by the match, the turn and the player. */
+const bloomTuneNow = (player: Player, tiles: number): number[] =>
+  bloomMelody(tiles, melodyKey(session?.state.seed ?? 0, session?.state.turnNumber ?? 0, player, tiles));
 const announceTurn = (player: Player, label?: string, soundDelay = 0) => {
   const o = bannerOpts(settings);
   pill.show(player, o, label);
@@ -4907,13 +4911,15 @@ async function playStep(step: Step, my: number) {
         let anchor: string | null = null;
         let anchorDist = Infinity;
         const home = parseKey(board.rootKey(by));
+        // this Bloom's own tune: half climb the key, half play a tune of their own (owner, 2026-12-02)
+        const tune = bloom ? bloomTuneNow(by, step.tiles.length) : [];
         for (let i = 0; i < step.tiles.length; i++) {
           if (my !== epoch) return;
           const t = step.tiles[i]!;
           queue.placeGrowTile(by, t);
           revealProgress++; // a tile really landed: the reveal watchdog must not treat this as a stall
           renderRevealTile();
-          if (bloom) sound.bloomTile(i, step.tiles.length, by === HUMAN);
+          if (bloom) sound.bloomTile(i, step.tiles.length, by === HUMAN, tune[i]);
           const d = hexDistance(home, parseKey(t.key));
           if (d < anchorDist) { anchorDist = d; anchor = t.key; }
           const tileEl = board.tile(t.key);
@@ -5290,7 +5296,6 @@ async function playStep(step: Step, my: number) {
               if (hp) vibrate(true, hp as number | number[]);
               caughtHaptic = true;
             };
-            if (settings.sound) sound.throwStart();
             const flightMs = throwBoomerang(step.card, from, point, to, f, catchAndThud, {
               // One throw in five turns a full circle (owner, 2026-11-20). Presentation only and
               // deterministic: the game, the turn and the card decide it, never Math.random.
@@ -10570,7 +10575,9 @@ function renderDrawInfo(c: Combo, g: DrawGhost | null) {
 
 /** A soft rising tick and a light haptic for each hex added (Sound and Vibration toggles). */
 function drawTick(i: number) {
-  if (settings.sound) sound.paint(i);
+  // the sketch hums the tune this Bloom will play when it lands (logic/sound-play.ts)
+  const tiles = drawCombo()?.n ?? i + 1;
+  if (settings.sound) sound.paint(i, bloomTuneNow(HUMAN, tiles)[i]);
   vibrate(settings.vibration, 6);
 }
 
