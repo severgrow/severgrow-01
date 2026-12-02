@@ -9613,7 +9613,12 @@ html.futasaku-product #sheet-settings::-webkit-scrollbar-thumb {
 @media (orientation: landscape) and (max-height: 470px) {
   html.futasaku-product #sheet-settings {
     padding-block: 2px max(10px, env(safe-area-inset-bottom));
+    /* SOUND IS BACK IN SETTINGS (owner, 2026-12-02: "Sound on for players"): one more 44px row, and at
+       844x390 the Hand side pair ended 12px below the plate again. The space comes from the empty
+       margin around the plate (16px above and below becomes 8px), never from a target. */
   }
+  /* (the same weight as the shared dialog rule that sets `100dvh - 32px`, and after it) */
+  html.futasaku-product #sheet-settings.sheet:not(#sheet-menu):not(.confirm-sheet) { max-height: calc(100dvh - 16px); }
   /* Every row in this sheet already names itself ("Sound", "Large text", "Hand side"), so the
      group headings are pure overhead at 390px tall. Dropping them is what makes the whole plate
      fit without a scroll, and it takes nothing from any control. */
