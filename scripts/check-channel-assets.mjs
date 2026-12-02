@@ -23,13 +23,16 @@ if (channel === 'futa05' || channel === 'futa-test') {
   assert(!existsSync(`${dir}/clip`), 'CLIP STUDIO page leaked into a non-staging build');
   assert(!existsSync(`${dir}/clip-puzzles`), 'CLIP STUDIO puzzle data leaked into a non-staging build');
 }
-// CONTENT STUDIO (owner-only marketing tool) is its own build beside the game, on the live game's
+// CONTENT STUDIO (a marketing tool, open to anyone with the link) is its own build beside the game, on the live game's
 // channel only. It must be hidden from search engines, and the game itself must never link to it,
 // load its code or carry its moment library.
 if (channel === 'futa05') {
   assert(existsSync(`${dir}/content/index.html`), 'CONTENT STUDIO page missing from the build');
   const studioPage = readFileSync(`${dir}/content/index.html`, 'utf8');
   assert(/<meta name="robots" content="noindex, nofollow/.test(studioPage), 'CONTENT STUDIO page must be noindex');
+  // it is published on its own at the site root, so it must hold everything it plays and loads
+  assert(!/(?:src|href)="\/(?!\/)/.test(studioPage), 'CONTENT STUDIO page must use relative paths');
+  assert(existsSync(`${dir}/content/audio/fx/glass.mp3`), 'CONTENT STUDIO is missing its own copy of the game sounds');
 } else {
   assert(!existsSync(`${dir}/content`), 'CONTENT STUDIO leaked into a channel that must not carry it');
 }

@@ -1,4 +1,4 @@
-// CONTENT STUDIO — the MOMENT data model (owner-only marketing tool; never imported by the game).
+// CONTENT STUDIO — the MOMENT data model (marketing tool; never imported by the game).
 //
 // A moment is a real game position, rebuilt exactly from a seed plus the actions that reached it,
 // and one key move that is legal there. Everything in this file is pure and deterministic: it

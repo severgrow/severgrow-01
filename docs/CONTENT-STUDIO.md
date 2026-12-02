@@ -1,7 +1,7 @@
 # Content Studio — real games as finished vertical videos
 
-A hidden, owner-only tool at **`/content/`** (futasaku.com/content once promoted; futasaku.com/test/content
-on the test copy). Open it, press **Generate**, download MP4s that can be posted as they are: no
+A tool at **futasaku.com/content/**, open to anyone who has the link (no sign-in), not linked from
+the game and hidden from search engines. Open it, press **Generate**, download MP4s that can be posted as they are: no
 editing, no extra music, no text to add. It is a marketing tool, not a game mode. The older
 single-format [Clip Studio](CLIP-STUDIO.md) (`/clip/`) is left as it was.
 
@@ -90,16 +90,28 @@ What makes a move easy to read (all of it only in the studio, none of it in the 
 | Export | `web/src/studio/export.ts` | Frame by frame on a virtual clock into the browser's H.264 encoder (WebCodecs), muxed by `mp4-muxer` (a dev dependency loaded only on this page). |
 | Page | `web/src/studio/main.ts`, `web/content/` | Gallery, detail view, export, post kit, planner. |
 
-## The lock
+## Where it lives, and who can open it
 
-`web/content/gate.ts` makes the same check the admin dashboard makes, with the dashboard's own code:
-it finds the owner's token on the device (his `/admin/` sign-in, or the game's identity) and asks the
-server (`/v1/admin/session`). Only a 200 opens the studio; nothing of it is drawn or downloaded
-before that. Sign in on the admin page first, then open `/content/`. The page is `noindex`, is not
-linked from the game, and ships no manifest or service worker.
+Owner, 2026-12-02: "it shouldn't even be on /test but separate page /content", and "make it
+everyone can access it, no admin needed".
 
-A local preview (`localhost`) opens without the check, for development and for the command-line
-exporter. The page holds no secret: the lock hides a tool, it does not guard data.
+- **futasaku.com/content/, at the site root.** It is a tool, not the game, so it does not follow the
+  game's two stages. It is built with the test copy and published at the root on every push to
+  `futa0.5-online` (`scripts/compose-test-route.mjs` moves it out of the test build), so it never
+  waits for a promote and is never under `/test/`. The live game beside it is not touched.
+- **The root's offline worker steps aside for it.** The game that is live can be older than the
+  studio, so the route is named in the guard the publisher writes into the root worker
+  (`scripts/compose-futa05-preview.mjs`, the same guard that names `/admin/` and `/art/`). A device
+  whose saved worker is older than that shows the game at `/content/` once; reload and it is right.
+- **It carries everything it plays.** Its own bundle, card art and fonts, and its own copy of the
+  game's sound takes (`audio/fx/`, copied by `scripts/build-studio.mjs`). It loads nothing from
+  outside `/content/`, which the build check and a test hold.
+- **No lock.** There is no sign-in and no question to any server before it opens
+  (`web/content/entry.ts`). The page holds no secret; what a visitor plans or logs stays in their own
+  browser. It stays `noindex`, is not linked from the game, and ships no manifest or service worker.
+- **One optional extra for the owner.** If the device already holds an admin sign-in, the Planner
+  offers "Fill in visits from the admin page" (`web/content/visits.ts`); only pressing it asks the
+  server. Without a sign-in the button is not there and visits are typed in by hand.
 
 ## Separate from the game
 
@@ -111,8 +123,7 @@ Art Lab is built. The game's bundle never imports it (`web/tests/studio-route.te
 - `web/src/logic/activity-queue.ts`: a clip link `?from=tiktok&c=p014` is stored as one source tag,
   `tiktok-p014`, so the admin page's "New-player sources" shows which clip a new player came from.
 - `web/public/futa04-sw.js`: the game's offline worker steps aside for `/content/` and `/clip/`, as it
-  already does for `/art/`. If a device that already has the game installed shows the game at
-  `/content/` once, reload: its worker updates on that visit.
+  already does for `/art/` (the published root worker gets the same rule from the publisher, above).
 
 ## The formats
 
@@ -161,15 +172,15 @@ run, and the page's Planner can import it.
 
 ## Where the plan is kept
 
-The plan and the posting log live in the browser's storage on the owner's device, under one key
-shared by `/content/` and `/test/content/`, with JSON export and import. No server table: nothing
-about posting is stored anywhere else.
+The plan and the posting log live in the browser's storage on the device that made them, with JSON
+export and import. No server table: nothing about posting is stored anywhere else, and one
+visitor never sees another's plan.
 
 ## Tests
 
 ```sh
 npx vitest run tests/studio web/tests/studio-route.test.ts web/tests/activity-queue.test.ts
-node --import tsx web/e2e/content-studio.ts      # the lock, the page, a real export
+node --import tsx web/e2e/content-studio.ts      # open access, the page, a real export
 ```
 
 Every saved moment rebuilds twice to the same position and passes the full re-check; every answer is

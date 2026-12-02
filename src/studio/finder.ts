@@ -1,4 +1,4 @@
-// CONTENT STUDIO — the MOMENT FINDER (owner-only marketing tool; never imported by the game).
+// CONTENT STUDIO — the MOMENT FINDER (marketing tool; never imported by the game).
 //
 // Plays Hard-bot vs Hard-bot games with the real engine and deterministic seeds, on mixed campaign
 // boards and the Practice board, and looks at every position where the player is about to move.
