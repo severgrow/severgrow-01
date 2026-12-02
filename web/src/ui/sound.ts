@@ -47,7 +47,7 @@ export const SOUND_REMOVED = true;
 /**
  * THE TEST SWITCH (sound rework, Phase 2). Sound stays OFF for players until the owner says "sound
  * on". Until then `?sound=on` (or `?sound=debug`, which also shows the live list, or `?sound=lab`,
- * which opens the sound lab: ui/sound-lab.ts) turns the whole
+ * which opens the sound lab: ui/sound-audition.ts) turns the whole
  * feature on for that tab, on the /test copy and on a developer's own machine only, never at the
  * live address. The choice is kept for the tab (sessionStorage), so it survives moving between screens.
  */
