@@ -74,7 +74,9 @@ describe('the Content Studio shows only the released game', () => {
 });
 
 describe('the background of a clip', () => {
-  it('is one even field: nothing is painted around the board, and effects touch only the board', () => {
+  it('is one picture, edge to edge, with a glow behind the board that nothing can cut', () => {
+    // owner, 2026-12-02: "I miss the glow behind the board. But it was cut to square rather than
+    // smooth. Bring it back but blur it nicely into whatever's around."
     const painter = read('../src/studio/render.ts');
     // the board is drawn on its own clear layer and laid over the background
     expect(painter).toContain('const layer = boardLayer(');
@@ -82,11 +84,29 @@ describe('the background of a clip', () => {
     // the spotlight shades board pixels only; a close-up's edges fade by transparency, not colour
     expect(painter).toContain("g.globalCompositeOperation = 'source-atop';");
     expect(painter).toContain("lg.globalCompositeOperation = 'destination-out';");
-    // no glow or panel behind the board, and no vignette over the frame
-    expect(painter).not.toMatch(/pool of light|vignette/i);
-    const backdrop = painter.slice(painter.indexOf('const drawBackdrop'), painter.indexOf('const layers = new Map'));
-    expect(backdrop).not.toMatch(/Gradient/);
-    expect(backdrop).toContain('b.fillStyle = BACKGROUND;');
+    // the glow is worked out for every pixel of the whole frame from its distance to the board's
+    // outline, in fractions of a level, and dithered: no gradient object, no clip, no band
+    const backdrop = painter.slice(painter.indexOf('const drawBackdrop'), painter.indexOf('const drawFlare'));
+    expect(backdrop).toContain('const glow = glowAt(x + 0.5, y + 0.5);');
+    expect(backdrop).toContain('const grain = noise() - noise();');
+    expect(backdrop).toContain('for (let y = 0, i = 0; y < FRAME.h; y++)');
+    expect(backdrop).not.toMatch(/Gradient|\.clip\(|\.rect\(/);
+    expect(painter).toContain('const d = outsideBoard(x, y);');
+  });
+
+  it('feels an impact in the light behind the board, never as a flash over the whole picture', () => {
+    const painter = read('../src/studio/render.ts');
+    const frame = painter.slice(painter.indexOf('export const drawFrame'));
+    // the flare is drawn straight after the background and before the board's layer
+    expect(frame.indexOf('drawFlare(')).toBeGreaterThan(frame.indexOf('drawBackdrop(g);'));
+    expect(frame.indexOf('drawFlare(')).toBeLessThan(frame.indexOf('const layer = boardLayer('));
+    // nothing fills the whole frame with light after the board is down
+    const after = frame.slice(frame.indexOf('g.drawImage(layer, 0, band.top'));
+    expect(after).not.toContain('fillRect(0, 0, FRAME.w, FRAME.h)');
+    // an impact presses the board; it does not jitter it sideways
+    const view = painter.slice(painter.indexOf('const viewAt'), painter.indexOf('const drawHexOf'));
+    expect(view).toContain('AN IMPACT IS A PRESS, NOT A SHAKE');
+    expect(view).not.toMatch(/Math\.sin\(dt/);
   });
 });
 
@@ -103,12 +123,13 @@ describe('the site name on a clip', () => {
     expect(painter).toContain("site: 'FUTASAKU.COM'");
     // owner, 2026-12-02: the address at the end of a clip was still in the display's dots
     expect(painter).not.toMatch(/drawLedLines\(g, \[END_LINES\.site\]/);
-    expect(painter.match(/drawSiteName\(g, /g)?.length).toBeGreaterThanOrEqual(2);
+    expect(painter.match(/drawSiteName\(l?g, /g)?.length).toBeGreaterThanOrEqual(2);
   });
 
   it('is bigger on the end card than under the board, and as wide as words may safely be', () => {
     const card = painter.slice(painter.indexOf('const drawEndCard'), painter.indexOf('const drawSafeZones'));
-    const cap = Number(/drawSiteName\(g, cx, \d+, (\d+), a\.full, TEXT_COLUMN\.width\)/.exec(card)?.[1]);
+    // (it is drawn on a small layer of its own, so the light that crosses it touches only the letters)
+    const cap = Number(/drawSiteName\(lg, box\.w \/ 2, \d+, (\d+), 1, TEXT_COLUMN\.width\)/.exec(card)?.[1]);
     expect(cap).toBeGreaterThanOrEqual(60);
     // and no display plate behind it any more
     expect(card).not.toContain('drawPlate(');

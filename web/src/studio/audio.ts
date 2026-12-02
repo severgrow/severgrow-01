@@ -10,6 +10,7 @@ import type { PaletteName } from '../ui/recorded.js';
 import { MIX_SAMPLE_RATE, fadeEdges, master } from '../../../src/studio/loudness.js';
 import type { Mastered } from '../../../src/studio/loudness.js';
 import type { ClipScript, SoundCue } from '../../../src/studio/script.js';
+import { BED, bedNotes, foldTail, underlay } from '../../../src/studio/ambience.js';
 
 export const isPaletteName = (name: string): name is PaletteName => Object.prototype.hasOwnProperty.call(PALETTE, name);
 
@@ -92,10 +93,72 @@ export const renderSound = async (script: ClipScript): Promise<Float32Array[]> =
   return [new Float32Array(buffer.getChannelData(0)), new Float32Array(buffer.getChannelData(1))];
 };
 
-/** The finished sound: mixed, edges faded, brought to the social loudness target. */
-export const mixSound = async (script: ClipScript): Promise<Mastered> => {
+/**
+ * THE LONG DARK ROOM the bed is played into: six seconds of decaying noise, a different run for each
+ * ear, from fixed seeds, so the same clip always gets the same room.
+ */
+const bedRoom = (ctx: Offline): AudioBuffer => {
+  const sr = ctx.sampleRate;
+  const len = Math.floor(sr * BED.roomSeconds);
+  const ir = ctx.createBuffer(2, len, sr);
+  const tau = len / 6.9; // -60 dB at the end
+  for (let ch = 0; ch < 2; ch++) {
+    const data = ir.getChannelData(ch);
+    let seed = ch === 0 ? 0x3d91c7 : 0x7a12e5;
+    let energy = 0;
+    for (let i = 0; i < len; i++) {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      // the wash swells in over a tenth of a second: a note is felt arriving, never heard struck
+      const v = ((seed / 0xffffffff) * 2 - 1) * Math.exp(-i / tau) * Math.min(1, i / (sr * 0.1));
+      data[i] = v;
+      energy += v * v;
+    }
+    const norm = 1 / Math.sqrt(energy || 1);
+    for (let i = 0; i < len; i++) data[i] = data[i]! * norm;
+  }
+  return ir;
+};
+
+/**
+ * THE BED: the game's glass notes an octave down, at about 90 beats a minute, into the long room.
+ * Rendered on its own (so its level is set on its own), with the room's tail folded back onto the
+ * start: when the clip loops, the bed loops with it.
+ */
+export const renderBed = async (script: ClipScript): Promise<Float32Array[]> => {
+  await warmSounds();
+  const loop = Math.ceil((script.durationMs / 1000) * MIX_SAMPLE_RATE);
+  const ctx: Offline = new OfflineAudioContext(2, loop + Math.ceil((BED.roomSeconds + 1.5) * MIX_SAMPLE_RATE), MIX_SAMPLE_RATE);
+  const input = ctx.createGain();
+  // dark and soft: the glass loses its edge before it reaches the room, and the room its rumble after
+  const soften = ctx.createBiquadFilter();
+  soften.type = 'lowpass';
+  soften.frequency.value = 1500;
+  soften.Q.value = 0.4;
+  const room = ctx.createConvolver();
+  room.normalize = false;
+  room.buffer = bedRoom(ctx);
+  const clear = ctx.createBiquadFilter();
+  clear.type = 'highpass';
+  clear.frequency.value = 110;
+  const dry = ctx.createGain();
+  dry.gain.value = 0.12;
+  input.connect(soften);
+  soften.connect(room).connect(clear).connect(ctx.destination);
+  soften.connect(dry).connect(ctx.destination);
+  const fx = new RecordedFx();
+  fx.attach(ctx as unknown as AudioContext, input);
+  for (const note of bedNotes(script.durationMs, script.number)) fx.play(BED.voice, { delay: note.at / 1000, step: note.step, semis: BED.semis, gain: note.gain });
+  const buffer = await ctx.startRendering();
+  return foldTail([new Float32Array(buffer.getChannelData(0)), new Float32Array(buffer.getChannelData(1))], loop);
+};
+
+export type MixOptions = { /** Leave the quiet background notes out. */ bed?: boolean };
+
+/** The finished sound: mixed, brought to the social loudness target, the bed laid under it, edges faded. */
+export const mixSound = async (script: ClipScript, o: MixOptions = {}): Promise<Mastered> => {
   const raw = await renderSound(script);
-  const done = master(raw, MIX_SAMPLE_RATE);
+  let done = master(raw, MIX_SAMPLE_RATE);
+  if (o.bed !== false) done = underlay(done, await renderBed(script), MIX_SAMPLE_RATE);
   fadeEdges(done.channels, MIX_SAMPLE_RATE, script.loop ? 20 : 10);
   return done;
 };

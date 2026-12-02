@@ -11,7 +11,7 @@ import type { BotLevel } from '../bots/levels.js';
 import { campaignDeal } from '../campaign/play.js';
 import { CAMPAIGN_LEVELS } from '../campaign/levels.js';
 import { clipSeed } from '../clip/finder.js';
-import { MOMENT_KINDS, momentAt, momentId } from './moments.js';
+import { MOMENT_KINDS, STORY_KINDS, momentAt, momentId, storyAt, storyId } from './moments.js';
 import type { Moment, MomentDifficulty, MomentKind } from './moments.js';
 
 /**
@@ -54,16 +54,26 @@ const opening = (level: number | null, seed: number): State => {
 
 export type GameScan = { moments: Moment[]; positions: number; actions: number };
 
-/** Play one game to its end and return every moment in it. */
-export const scanGame = (plan: GamePlan): GameScan => {
+const copy = (a: Action): Action => JSON.parse(JSON.stringify(a)) as Action;
+
+/**
+ * Play one game to its end and return every moment in it. `look: 'stories'` skips the scoring of
+ * single positions (the slow part) and returns only the two-turn stories.
+ */
+export const scanGame = (plan: GamePlan, look: 'all' | 'stories' = 'all'): GameScan => {
   let s = opening(plan.level, plan.seed);
   const actions: Action[] = [];
   const moments: Moment[] = [];
   const seen = new Set<string>();
   let positions = 0;
   let lastTurnLooked = -1;
+  // where each turn starts to act (its first Grow-step position), for the two-turn stories
+  const turns: { at: number; state: State; actor: 0 | 1; turn: number }[] = [];
+  const who: (0 | 1)[] = [];
   for (let i = 0; s.phase !== 'GAME_OVER' && i < 4000; i++) {
-    if (s.phase === 'ACT' && s.actor === 0) {
+    const open = turns.at(-1);
+    if (s.phase === 'ACT' && (!open || open.actor !== s.actor || open.turn !== s.turnNumber)) turns.push({ at: actions.length, state: s, actor: s.actor, turn: s.turnNumber });
+    if (look === 'all' && s.phase === 'ACT' && s.actor === 0) {
       positions++;
       const first = s.turnNumber !== lastTurnLooked;
       lastTurnLooked = s.turnNumber;
@@ -79,7 +89,20 @@ export const scanGame = (plan: GamePlan): GameScan => {
     const bot = plan.bots[s.actor];
     const a = chooseLevelAction(viewFor(s, s.actor), bot, botSeed(s.seed, bot, s.turnNumber, s.history?.length ?? 0));
     actions.push(a);
+    who.push(s.actor);
     s = apply(s, a);
+  }
+  // every pair of turns in a row, read as a story
+  for (let i = 0; i + 1 < turns.length; i++) {
+    const from = turns[i]!;
+    if (turns[i + 1]!.actor === from.actor) continue;
+    // the line runs to the last action of the second turn (the third turn's draw is not part of it)
+    let until = turns[i + 1]!.at;
+    while (until < actions.length && who[until] !== from.actor) until++;
+    const draft = storyAt(from.state, actions.slice(from.at, until));
+    if (!draft?.story) continue;
+    const before = actions.slice(0, from.at);
+    moments.push({ ...draft, id: storyId(draft.story.kind, plan.level, plan.seed, before), level: plan.level, seed: plan.seed, actions: before.map(copy) });
   }
   return { moments, positions, actions: actions.length };
 };
@@ -122,6 +145,7 @@ export const LIBRARY_QUOTA: Readonly<Record<MomentKind, number>> = Object.freeze
   nearMiss: 30,
   fullFlip: 30,
   howTo: 8,
+  story: 48,
 });
 
 const boardKey = (m: Moment): string => `${m.level ?? 'practice'}`;
@@ -154,6 +178,9 @@ export const chooseLibrary = (all: readonly Moment[], quota: Readonly<Record<Mom
     if (kind === 'puzzle') {
       const each = Math.ceil(quota.puzzle / 3);
       for (const d of ['easy', 'medium', 'hard'] as MomentDifficulty[]) take(pool.filter((m) => m.difficulty === d), each, kind);
+    } else if (kind === 'story') {
+      // both stories, in equal number
+      for (const story of STORY_KINDS) take(pool.filter((m) => m.story?.kind === story), Math.ceil(quota.story / STORY_KINDS.length), kind);
     } else if (kind === 'nearMiss') {
       // a near miss is ranked by what the missing card would have been worth, not by the real move
       const gap = (m: Moment): number => (m.missing?.swing ?? 0) - m.metrics.swing;

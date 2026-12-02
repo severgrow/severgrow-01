@@ -6,10 +6,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { apply, legalActionsForState } from '../../src/engine/index.js';
+import { apply, legalActionsForState, score } from '../../src/engine/index.js';
 import type { State } from '../../src/engine/index.js';
 import { rankMoves, ANSWER_MARGIN_MIN } from '../../src/clip/puzzle.js';
-import { MOMENT_KINDS, MOMENT_VERSION, difficultyFor, momentAt, rebuildMoment, satisfactionOf, verifyMoment } from '../../src/studio/moments.js';
+import { MOMENT_BAR, MOMENT_KINDS, MOMENT_VERSION, boardChange, difficultyFor, momentAt, rebuildMoment, satisfactionOf, storyAt, storyStates, verifyMoment } from '../../src/studio/moments.js';
 import type { Moment } from '../../src/studio/moments.js';
 import { STUDIO_LEVELS, chooseLibrary, countKinds, gamePlan, isBlitzBoard, scanGame } from '../../src/studio/finder.js';
 
@@ -43,7 +43,8 @@ describe('the saved moment library', () => {
       const b = rebuildMoment(m);
       expect(JSON.stringify(a), m.id).toBe(JSON.stringify(b));
       expect(a.phase, m.id).toBe('ACT');
-      expect(a.actor, m.id).toBe(0);
+      // every position is the player's to move, except a story that opens on the opponent's turn
+      expect(a.actor, m.id).toBe(m.story?.kind === 'strikeBack' ? 1 : 0);
     }
   }, 120_000);
 
@@ -61,6 +62,69 @@ describe('the saved moment library', () => {
     }
   }, 120_000);
 
+  it('keeps two-turn stories exactly as the game was played, and honest about how they end', () => {
+    const stories = library.moments.filter((m) => m.kinds.includes('story'));
+    expect(stories.length).toBeGreaterThanOrEqual(12);
+    const lead = (pair: readonly [number, number]): number => pair[0] - pair[1];
+    for (const m of stories) {
+      const tale = m.story!;
+      expect(m.kinds, m.id).toEqual(['story']);
+      const states = storyStates(m);
+      // every action of the line is legal where it is played (the engine is asked each time)
+      tale.line.forEach((a, i) => expect(legalActionsForState(states[i]!).some((l) => JSON.stringify(l) === JSON.stringify(a)), `${m.id} action ${i}`).toBe(true));
+      // exactly two turns: the mover changes once, and never changes back
+      const movers = tale.line.map((_, i) => states[i]!.actor);
+      const changes = movers.filter((who, i) => i > 0 && who !== movers[i - 1]).length;
+      expect(changes, m.id).toBe(1);
+      const first = states[0]!;
+      const last = states.at(-1)!;
+      const mid = states[movers.findIndex((who) => who !== first.actor)]!;
+      expect(m.metrics.scoreBefore).toEqual([score(first, 0), score(first, 1)]);
+      expect(tale.scoreMid).toEqual([score(mid, 0), score(mid, 1)]);
+      expect(m.metrics.scoreAfter).toEqual([score(last, 0), score(last, 1)]);
+      if (tale.kind === 'strikeBack') {
+        // they hit first (it costs the player the lead), then the player's own turn wins it back
+        expect(first.actor, m.id).toBe(1);
+        expect(lead(m.metrics.scoreBefore) - lead(tale.scoreMid), m.id).toBeGreaterThanOrEqual(MOMENT_BAR.storyHurt);
+        expect(lead(tale.scoreMid), m.id).toBeLessThan(0);
+        expect(lead(m.metrics.scoreAfter), m.id).toBeGreaterThan(0);
+        expect(last.result?.winner === 1, m.id).toBe(false);
+      } else {
+        // the player grows, the opponent cuts, and the game is over and lost: the engine says so
+        expect(first.actor, m.id).toBe(0);
+        const grown = boardChange(first, mid);
+        expect(grown.added.length + grown.changed.length, m.id).toBeGreaterThanOrEqual(MOMENT_BAR.storyGrow);
+        const fall = boardChange(mid, last);
+        expect([...fall.removed, ...fall.changed].filter((k) => mid.board[k]?.owner === 0 && last.board[k]?.owner !== 0).length, m.id).toBeGreaterThanOrEqual(MOMENT_BAR.storyCut);
+        expect(last.phase, m.id).toBe('GAME_OVER');
+        expect(last.result?.winner, m.id).toBe(1);
+      }
+      // each turn is short enough to follow
+      for (const who of [0, 1] as const) {
+        const moves = tale.line.filter((_, i) => movers[i] === who && JSON.stringify(states[i]!.board) !== JSON.stringify(states[i + 1]!.board)).length;
+        expect(moves, m.id).toBeGreaterThanOrEqual(1);
+        expect(moves, m.id).toBeLessThanOrEqual(MOMENT_BAR.storyMovesMax);
+      }
+    }
+  }, 120_000);
+
+  it('refuses a story that has been tampered with', () => {
+    const m = library.moments.find((x) => x.story?.kind === 'strikeBack')!;
+    expect(verifyMoment(m).ok).toBe(true);
+    const tale = m.story!;
+    // a move taken out of the line, the two turns swapped for one, a rosier score, another kind
+    expect(verifyMoment({ ...m, story: { ...tale, line: tale.line.slice(1) } }).ok).toBe(false);
+    expect(verifyMoment({ ...m, story: { ...tale, line: tale.line.slice(0, 2) } }).ok).toBe(false);
+    expect(verifyMoment({ ...m, story: { ...tale, scoreMid: [tale.scoreMid[0] + 1, tale.scoreMid[1]] } }).ok).toBe(false);
+    expect(verifyMoment({ ...m, story: { ...tale, kind: 'heartbreak' } }).ok).toBe(false);
+    expect(verifyMoment({ ...m, metrics: { ...m.metrics, scoreAfter: [99, 0] } }).ok).toBe(false);
+    const { story: _gone, ...bare } = m;
+    void _gone;
+    expect(verifyMoment(bare as Moment).ok).toBe(false);
+    // and the finder itself would not have kept a line that is not a story
+    expect(storyAt(rebuildMoment(m), tale.line.slice(0, 1))).toBeNull();
+  });
+
   it('only shows boards any player meets: the Practice board and campaign boards 11-70', () => {
     for (const m of library.moments) expect(m.level === null || STUDIO_LEVELS.includes(m.level), m.id).toBe(true);
     expect(library.moments.some((m) => m.level === null)).toBe(true);
@@ -68,7 +132,8 @@ describe('the saved moment library', () => {
   });
 
   it('keeps honest facts: a comeback was behind and wins; a near miss cannot be played', () => {
-    for (const m of library.moments) {
+    // (a two-turn story has its own test above: its position may be the opponent's to move)
+    for (const m of library.moments.filter((x) => !x.story)) {
       const before = rebuildMoment(m);
       const after = apply(before, m.key);
       if (m.kinds.includes('comeback')) {
@@ -96,6 +161,8 @@ describe('the finder', () => {
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
     expect(a.positions).toBeGreaterThan(5);
     for (const m of a.moments) expect(verifyMoment(m), m.id).toEqual({ ok: true, reason: 'ok' });
+    // the quick look for two-turn stories alone finds exactly the stories the full look finds
+    expect(JSON.stringify(scanGame(plan, 'stories').moments)).toBe(JSON.stringify(a.moments.filter((m) => m.story)));
   }, 120_000);
 
   it('mixes the Practice board with campaign boards and swaps the two Hard bots', () => {

@@ -104,8 +104,15 @@ export const captureBoard = async (states: readonly State[], pxWidth: number): P
   };
   const homesOnly: Record<string, Tile | null> = Object.fromEntries(Object.entries(first.board).map(([k, t]) => [k, t?.root ? t : null]));
   const empty = await shoot(homesOnly);
+  // one photograph per different board: a turn's draw, its end and its discard leave the board as it was
+  const taken = new Map<string, HTMLCanvasElement>();
   const shots: HTMLCanvasElement[] = [];
-  for (const s of states) shots.push(await shoot(s.board));
+  for (const s of states) {
+    const key = JSON.stringify(s.board);
+    const shot = taken.get(key) ?? (await shoot(s.board));
+    taken.set(key, shot);
+    shots.push(shot);
+  }
 
   const box = svg.viewBox.baseVal;
   const k = pxWidth / box.width;

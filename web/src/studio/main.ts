@@ -248,6 +248,10 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const countSelect = h('select', { class: 'st-field', 'aria-label': 'How many' }, ...[1, 3, 5, 7, 10, 14].map((n) => h('option', { value: n, text: `${n} clip${n === 1 ? '' : 's'}`, selected: n === 7 })));
   const diffSelect = h('select', { class: 'st-field', 'aria-label': 'Difficulty' }, ...['any', 'easy', 'medium', 'hard'].map((d) => h('option', { value: d, text: d === 'any' ? 'Any difficulty' : `${d[0]!.toUpperCase()}${d.slice(1)} only` })));
   const fpsSelect = h('select', { class: 'st-field', 'aria-label': 'Frames per second' }, h('option', { value: 30, text: '30 fps' }), h('option', { value: 60, text: '60 fps' }));
+  // the quiet background notes: on unless the owner turns them off (a clip mixed without them is re-mixed)
+  const bedBox = h('input', { type: 'checkbox', checked: true });
+  bedBox.checked = true;
+  const bedOn = (): boolean => bedBox.checked;
   const empty = h('p', { class: 'st-empty', text: 'Press Generate. Every clip is a real position from a real game, with the correct answer.' });
 
   const generate = (): void => {
@@ -314,7 +318,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   };
 
   const exportOne = async (script: ClipScript, silent: boolean, label: string): Promise<ExportResult> =>
-    exportClip(script, { fps: Number(fpsSelect.value) === 60 ? 60 : 30, silent, onProgress: (p, what) => note(`${label}: ${what} (${Math.round(p * 100)}%)`) });
+    exportClip(script, { fps: Number(fpsSelect.value) === 60 ? 60 : 30, silent, bed: bedOn(), onProgress: (p, what) => note(`${label}: ${what} (${Math.round(p * 100)}%)`) });
 
   const exportBatch = async (chosen: Item[]): Promise<void> => {
     if (busy || !chosen.length) return;
@@ -389,7 +393,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   });
 
   makeView.append(...kids(
-    h('div', { class: 'st-controls' }, formatSelect, countSelect, diffSelect, fpsSelect, button('Generate', generate, 'primary')),
+    h('div', { class: 'st-controls' }, formatSelect, countSelect, diffSelect, fpsSelect, h('label', { class: 'st-check', title: 'The game\'s own notes, an octave down, in a long room, very quiet under every clip' }, bedBox, h('span', { text: 'Background notes' })), button('Generate', generate, 'primary')),
     !support.video ? h('p', { class: 'st-warn', text: `${support.reason} You can still browse, pick clips and copy captions here.` }) : !support.aac ? h('p', { class: 'st-warn', text: support.reason }) : null,
     h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, findButton, selectAll),
     empty,
@@ -407,7 +411,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   let audio: AudioContext | null = null;
   let voice: AudioBufferSourceNode | null = null;
   let soundOn = false;
-  let mixed: { script: ClipScript; buffer: AudioBuffer; lufs: number; peakDb: number } | null = null;
+  let mixed: { script: ClipScript; buffer: AudioBuffer; lufs: number; peakDb: number; bed: boolean } | null = null;
   const big = h('canvas', { class: 'st-big', width: 720, height: 1280 });
   const scrub = h('input', { type: 'range', class: 'st-scrub', min: 0, max: 1000, value: 0, 'aria-label': 'Time in the clip' });
   const side = h('div', { class: 'st-side' });
@@ -429,14 +433,15 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     voice.start(0, Math.min(mixed.buffer.duration - 0.01, clipTime / 1000));
   };
   const ensureMix = async (item: Item): Promise<void> => {
-    if (mixed?.script === item.script) return;
-    const done = await mixSound(item.script);
+    if (mixed?.script === item.script && mixed.bed === bedOn()) return;
+    const withBed = bedOn();
+    const done = await mixSound(item.script, { bed: withBed });
     const ctx = audio ?? new AudioContext({ sampleRate: MIX_SAMPLE_RATE });
     audio = ctx;
     const buffer = ctx.createBuffer(2, done.channels[0]!.length, MIX_SAMPLE_RATE);
     buffer.copyToChannel(done.channels[0] as Float32Array<ArrayBuffer>, 0);
     buffer.copyToChannel(done.channels[1] as Float32Array<ArrayBuffer>, 1);
-    if (open === item) mixed = { script: item.script, buffer, lufs: done.lufs, peakDb: done.peakDb };
+    if (open === item) mixed = { script: item.script, buffer, lufs: done.lufs, peakDb: done.peakDb, bed: withBed };
   };
 
   const paintDetail = (now: number): void => {
@@ -769,7 +774,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
 
   // ---- the command-line exporter's door (scripts/studio-export.ts drives this in headless Chromium)
   const files = new Map<string, Uint8Array>();
-  type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps?: 30 | 60; silent?: boolean; answer?: boolean };
+  type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps?: 30 | 60; silent?: boolean; answer?: boolean; bed?: boolean };
   (window as unknown as { __studio: unknown }).__studio = {
     ready: true,
     library: () => ({ moments: pool().length, games: library.games, found: library.foundTotal }),
@@ -780,7 +785,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     run: async (spec: Spec) => {
       const moments = spec.momentIds.map(find).filter((m): m is Moment => !!m);
       const script = spec.answer ? buildAnswerScript(moments[0]!, spec.number) : buildScript(spec.format, moments, { number: spec.number, hookVariant: spec.hookVariant });
-      const out = await exportClip(script, { fps: spec.fps ?? 30, silent: !!spec.silent });
+      const out = await exportClip(script, { fps: spec.fps ?? 30, silent: !!spec.silent, bed: spec.bed !== false });
       const name = `${script.id}${spec.answer ? '-answer' : ''}${spec.silent ? '-silent' : ''}`;
       files.set(`${name}.mp4`, out.mp4);
       files.set(`${name}.jpg`, out.cover);

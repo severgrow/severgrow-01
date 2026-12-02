@@ -14,7 +14,7 @@ import { WORDMARK_URL } from '../player/branding.js';
 import { captureBoard } from './capture.js';
 import type { BoardShots, HexBox } from './capture.js';
 import {
-  COLUMN, FRAME, LAYOUT, SAFE, TEXT_COLUMN, boardAtTime, cameraAt, clockAt, easeInOut, easeOut, shotAt, textAlpha,
+  COLUMN, COUNT_LEAVE_MS, FRAME, LAYOUT, SAFE, TEXT_COLUMN, boardAtTime, cameraAt, clockAt, easeInOut, easeOut, shotAt, textAlpha,
 } from '../../../src/studio/script.js';
 import type { ClipScript, Rect, Shot, TextCue, TileAnim, Tone } from '../../../src/studio/script.js';
 import type { Card } from '../../../src/engine/index.js';
@@ -29,8 +29,10 @@ export type DrawOptions = { safeZones?: boolean };
 
 /** The game menu's title face (fonts-futa04.css: Besley 800, upper case, tight). */
 const NAME_FACE = "'Besley', Georgia, serif";
-/** The game's own numerals (the dock counters). */
-const POINTS_FACE = "'Futasaku Numerals', 'Fragment Mono', ui-monospace, monospace";
+/** The game's own numerals, as the game sets the number over a cut (effects.ts CUT_NUMBER_CSS). */
+const POINTS_FACE = "'Futasaku Numerals', 'Besley', Georgia, serif";
+/** That number's two inks: the board's ivory, and the muted warm red of a loss. */
+const COUNT_INK = { good: '#f1eadc', bad: '#e2a999' } as const;
 
 const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
 const lerp = (a: number, b: number, p: number): number => a + (b - a) * p;
@@ -176,8 +178,12 @@ const fitScale = (lines: readonly string[], w: number, h: number, max: number): 
   return Math.max(0.6, Math.min(max, w / widest, h / tall));
 };
 
-const drawLedLines = (g: CanvasRenderingContext2D, lines: readonly string[], tone: Tone, box: Rect, max: number, alpha: number, pop = 1, pad = -1, tones?: readonly Tone[]): void => {
-  if (alpha <= 0.003) return;
+/**
+ * `wipe` (0-1) is how much of the line has been written: a dot display lights its columns from the
+ * left, with the newest column a little brighter. 1 is fully lit. Nothing is ever scaled or bounced.
+ */
+const drawLedLines = (g: CanvasRenderingContext2D, lines: readonly string[], tone: Tone, box: Rect, max: number, alpha: number, wipe = 1, pad = -1, tones?: readonly Tone[]): void => {
+  if (alpha <= 0.003 || wipe <= 0) return;
   const padX = pad >= 0 ? pad : box.h * 0.1 + 16;
   const padY = pad >= 0 ? pad : box.h * 0.07 + 6;
   const scale = Math.round(fitScale(lines, box.w - padX * 2, box.h - padY * 2, max) * 20) / 20;
@@ -190,17 +196,38 @@ const drawLedLines = (g: CanvasRenderingContext2D, lines: readonly string[], ton
   g.globalAlpha *= alpha;
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;
-  g.translate(cx, cy);
-  g.scale(pop, pop);
-  g.translate(-cx, -cy);
-  let y = cy - total / 2 + inkShift;
-  for (const [n, line] of lines.entries()) {
-    const sprite = ledSprite(line, tones?.[n] ?? tone, scale);
-    const spritePad = Math.ceil(6 * scale);
-    // a line's ink is its width less the last letter's trailing gap, so it sits dead centre
-    const ink = ledMessageWidth(line) * scale;
-    g.drawImage(sprite, Math.round(cx - ink / 2 - spritePad), Math.round(y - spritePad));
-    y += lineH + gap;
+  const widest = Math.max(...lines.map((line) => ledMessageWidth(line) * scale));
+  const paint = (): void => {
+    let y = cy - total / 2 + inkShift;
+    for (const [n, line] of lines.entries()) {
+      const sprite = ledSprite(line, tones?.[n] ?? tone, scale);
+      const spritePad = Math.ceil(6 * scale);
+      // a line's ink is its width less the last letter's trailing gap, so it sits dead centre
+      const ink = ledMessageWidth(line) * scale;
+      g.drawImage(sprite, Math.round(cx - ink / 2 - spritePad), Math.round(y - spritePad));
+      y += lineH + gap;
+    }
+  };
+  if (wipe >= 1) paint();
+  else {
+    // written from the left edge of the words to the right; the column being written burns brighter
+    const left = cx - widest / 2 - 8 * scale;
+    const edge = left + (widest + 16 * scale) * wipe;
+    const lead = 9 * scale;
+    g.save();
+    g.beginPath();
+    g.rect(left, box.y, edge - left, box.h);
+    g.clip();
+    paint();
+    g.restore();
+    g.save();
+    g.beginPath();
+    g.rect(edge - lead, box.y, lead, box.h);
+    g.clip();
+    g.globalCompositeOperation = 'lighter';
+    g.globalAlpha *= 0.9 * (1 - wipe);
+    paint();
+    g.restore();
   }
   g.restore();
 };
@@ -294,12 +321,19 @@ const viewAt = (script: ClipScript, shot: Shot, space: BoardSpace, t: number): V
   const pull = clamp01((z - 1) * 2.4) * 0.72;
   let tx = space.x + px - px * z + (space.w / 2 - px) * pull;
   let ty = space.y + py - py * z + (space.h / 2 - py) * pull;
+  // AN IMPACT IS A PRESS, NOT A SHAKE: the board dips a hair, like a key going down, and comes back
+  // on one damped swing. No sideways jitter.
+  let press = 0;
   for (const sh of script.shakes) {
     const dt = t - sh.at;
     if (dt < 0 || dt >= sh.ms) continue;
-    const fall = (1 - dt / sh.ms) ** 2 * sh.amp;
-    tx += Math.sin(dt / 21 + sh.at) * fall;
-    ty += Math.cos(dt / 26 + sh.at * 0.7) * fall * 0.6;
+    press += (1 - dt / sh.ms) ** 2 * sh.amp * Math.cos(dt / 44);
+  }
+  if (press !== 0) {
+    const pressed = z * (1 - 0.0007 * press);
+    tx += (space.w / 2) * (z - pressed);
+    ty += (space.h / 2) * (z - pressed) + 0.45 * press;
+    return { z: pressed, tx, ty };
   }
   return { z, tx, ty };
 };
@@ -550,23 +584,36 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
     if (dt < 0 || dt > 1300) continue;
     const hex = space.hex(b.key);
     if (!hex) continue;
+    if (b.kind === 'dust') {
+      // a tile that lands sends one hairline ring out from its own edge, and that is all
+      const p = dt / 520;
+      if (p >= 1) continue;
+      g.save();
+      g.globalAlpha *= (1 - p) ** 2 * 0.55;
+      g.strokeStyle = COUNT_INK.good;
+      g.lineWidth = 0.8 + 1.6 * (1 - p);
+      hexPath(g, hex.cx, hex.cy, hex.r * (1 + 0.3 * easeOut(p)));
+      g.stroke();
+      g.restore();
+      continue;
+    }
     const next = rng(hashKey(`${b.key}|${b.at}|${b.kind}`));
+    const ember = b.kind === 'ember';
     g.save();
-    g.globalCompositeOperation = b.kind === 'dust' ? 'source-over' : 'lighter';
+    g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < b.count; i++) {
       const angle = next() * Math.PI * 2;
-      const speed = (b.kind === 'ember' ? 2.6 : b.kind === 'gold' ? 1.5 : 0.9) * hex.r * (0.35 + next());
-      const life = (b.kind === 'dust' ? 420 : 620) + next() * 620;
-      const size = hex.r * (b.kind === 'dust' ? 0.07 : 0.05 + next() * 0.07);
+      const speed = (ember ? 2.6 : 1.5) * hex.r * (0.35 + next());
+      const life = 620 + next() * 620;
+      const size = hex.r * (0.05 + next() * 0.07);
       const spin = next() * Math.PI;
       const p = dt / life;
       if (p >= 1) continue;
       const travel = easeOut(p);
       const x = hex.cx + Math.cos(angle) * speed * travel;
-      const lift = b.kind === 'gold' ? -hex.r * 0.9 * p : b.kind === 'ember' ? hex.r * 0.5 * p * p : 0;
-      const y = hex.cy + Math.sin(angle) * speed * travel * (b.kind === 'dust' ? 0.5 : 1) + lift;
-      g.globalAlpha = (1 - p) ** (b.kind === 'dust' ? 1 : 0.7) * (b.kind === 'dust' ? 0.35 : 0.95);
-      if (b.kind === 'gold') {
+      const y = hex.cy + Math.sin(angle) * speed * travel + (ember ? hex.r * 0.5 * p * p : -hex.r * 0.9 * p);
+      g.globalAlpha = (1 - p) ** 0.7 * 0.95;
+      if (!ember) {
         // a small glint: a diamond that turns
         g.fillStyle = i % 3 === 0 ? '#fff4c8' : '#f0b94a';
         g.save();
@@ -582,9 +629,9 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
         g.fill();
         g.restore();
       } else {
-        g.fillStyle = b.kind === 'ember' ? (i % 2 ? '#ff7a3c' : '#ffd08a') : '#b9b4a6';
+        g.fillStyle = i % 2 ? '#ff7a3c' : '#ffd08a';
         g.beginPath();
-        g.arc(x, y, size * (b.kind === 'ember' ? 1 - p * 0.5 : 1 + p), 0, Math.PI * 2);
+        g.arc(x, y, size * (1 - p * 0.5), 0, Math.PI * 2);
         g.fill();
       }
     }
@@ -608,28 +655,72 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
       g.restore();
     }
   }
-  // THE POINTS: each changed tile says what it is worth, in its side's colour, and the number rises
-  for (const pt of script.points) {
-    const dt = t - pt.at;
-    const hex = space.hex(pt.key);
-    if (dt < 0 || dt >= 1000 || !hex) continue;
-    const p = dt / 1000;
-    const size = hex.r * 0.78 * (1 + 0.35 * (1 - easeOut(p * 4)));
-    g.save();
-    g.globalAlpha *= p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
-    g.font = `700 ${size}px ${POINTS_FACE}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
+  // THE COUNT, in the game's own form for the number over a cut: its numerals in the board's ivory
+  // with a soft dark edge, no box, no bounce. It comes up a few pixels, steps once per tile, draws a
+  // hairline rule when a big count is complete, holds, and leaves upward.
+  const drawn = g.getTransform();
+  const device = Math.hypot(drawn.a, drawn.b) || 1;
+  for (const c of script.counts) {
+    const first = c.ticks[0]!.at;
+    const hex = space.hex(c.key);
+    if (t < first || t >= c.leave + COUNT_LEAVE_MS || !hex) continue;
+    let n = c.ticks[0]!.n;
+    let tickAt = first;
+    for (const tick of c.ticks) {
+      if (tick.at > t) break;
+      n = tick.n;
+      tickAt = tick.at;
+    }
+    // the game's sizes (21 px, 27 px for a big cut) at this board's scale
+    const px = hex.r / 33;
+    const size = (c.major ? 27 : 21) * px;
+    const arrive = easeOut((t - first) / 160);
+    let dy = 4 * px * (1 - arrive);
+    let alpha = arrive;
+    if (tickAt > first) {
+      const step = easeOut((t - tickAt) / 130);
+      dy += 3 * px * (1 - step);
+      alpha *= 0.55 + 0.45 * step;
+    }
+    const going = (t - c.leave) / COUNT_LEAVE_MS;
+    if (going > 0.5) {
+      const out = easeOut((going - 0.5) * 2);
+      dy -= 8 * px * out;
+      alpha *= 1 - out;
+    }
+    const text = `${n > 0 ? '+' : '\u2212'}${Math.abs(n)}`;
     const x = hex.cx;
-    const y = hex.cy - hex.r * (0.15 + 0.85 * easeOut(p));
-    g.lineJoin = 'round';
-    g.lineWidth = size * 0.2;
-    g.strokeStyle = 'rgba(6,7,8,.92)';
-    g.strokeText(pt.text.replace('-', '\u2212'), x, y);
-    g.fillStyle = TONE_STROKE[pt.tone];
-    g.shadowColor = TONE_STROKE[pt.tone];
-    g.shadowBlur = size * 0.3;
-    g.fillText(pt.text.replace('-', '\u2212'), x, y);
+    // the foot of the figures: just above the hex (or just below it, when two counts share one)
+    let y = c.below ? hex.cy + hex.r * 0.66 + size * 0.74 : hex.cy - hex.r * 0.66;
+    // never under the edge of the board's band in a close-up
+    const band = LAYOUT.boardBand;
+    y = Math.max((band.top + 8 - view.ty) / view.z + size * 0.8, Math.min((band.bottom - 14 - view.ty) / view.z, y));
+    g.save();
+    g.globalAlpha *= alpha;
+    g.font = `700 ${size.toFixed(2)}px ${POINTS_FACE}`;
+    (g as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '0.03em';
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = COUNT_INK[c.tone];
+    // the soft dark edge that lets it read on grass and on stone alike
+    g.shadowColor = 'rgba(12,13,14,.8)';
+    g.shadowBlur = 8 * px * device;
+    g.fillText(text, x, y + dy);
+    g.fillText(text, x, y + dy);
+    g.shadowColor = 'rgba(12,13,14,.7)';
+    g.shadowBlur = 0;
+    g.shadowOffsetY = 1.2 * px * device;
+    g.fillText(text, x, y + dy);
+    g.shadowColor = 'transparent';
+    if (c.major) {
+      // the rule: one hairline under the finished count, drawn out from its middle
+      const ruled = easeOut((t - c.ticks.at(-1)!.at) / 240);
+      if (ruled > 0) {
+        const half = g.measureText(text).width * 0.44 * ruled;
+        g.globalAlpha *= 0.5;
+        g.fillRect(x - half, y + dy + 6 * px, half * 2, Math.max(1.5, 1.4 * px));
+      }
+    }
     g.restore();
   }
   g.restore();
@@ -689,9 +780,17 @@ const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: nu
   // line, so the hand is symmetric before, during and after a move. `gone` is how far a card has
   // left the fan (0 in it, 1 out of it); the fan is laid out for the cards still in it.
   const back = hand.resetAt !== undefined ? easeInOut((t - hand.resetAt) / 320) : 0;
+  /** How far a drawn card still has to come (1 not yet in the fan, 0 in it). */
+  const coming = (id: number): number => (hand.fresh?.cards.includes(id) ? 1 - easeOut((t - hand.fresh.at) / 420) : 0);
+  /** How far a thrown card has gone (0 in the fan, 1 out of it). */
+  const going = (id: number): number => {
+    const drop = hand.drops?.find((d) => d.card === id);
+    return drop ? easeInOut((t - drop.at) / 420) : 0;
+  };
   const gone = hand.cards.map((card) => {
     const play = hand.plays.find((p) => p.card === card.id);
-    return play ? easeInOut((t - play.at - play.ms * 0.35) / 420) * (1 - back) : 0;
+    const played = play ? easeInOut((t - play.at - play.ms * 0.35) / 420) * (1 - back) : 0;
+    return Math.max(played, coming(card.id), going(card.id));
   });
   const ghostIn = hand.ghost ? Math.min(easeInOut((t - hand.ghost.from) / 320), 1 - easeInOut((t - hand.ghost.to) / 320)) : 0;
   const present = gone.reduce((sum, w0) => sum + (1 - w0), 0) + ghostIn;
@@ -716,18 +815,37 @@ const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: nu
     let scale = 1;
     let alpha = anyLit && !lit ? 0.42 : 1;
     if (reset) alpha *= clamp01((t - hand.resetAt!) / 220);
+    // a drawn card comes up into the fan; a thrown one sinks out of it
+    const slide = Math.max(coming(card.id), going(card.id));
+    if (slide > 0 && !(play && t >= play.at)) {
+      if (slide >= 1) return;
+      y += slide * h * 0.7;
+      alpha *= 1 - slide;
+    }
     if (play && t >= play.at) {
       const p = clamp01((t - play.at) / play.ms);
       const hex = space.hex(play.to);
       if (p >= 1 || !hex) return;
-      const e = easeInOut(p);
       const tx = view.tx + hex.cx * view.z;
       const ty = view.ty + hex.cy * view.z;
-      x = lerp(at.x, tx, e);
-      y = lerp(at.y, ty, e) - 90 * Math.sin(Math.PI * p);
-      rot = at.rot * (1 - e);
-      scale = lerp(1, (hex.r * view.z * 1.5) / h, e);
+      const pose = (q: number): { x: number; y: number; rot: number; scale: number } => {
+        const e = easeInOut(q);
+        return { x: lerp(at.x, tx, e), y: lerp(at.y, ty, e) - 90 * Math.sin(Math.PI * q), rot: at.rot * (1 - e), scale: lerp(1, (hex.r * view.z * 1.5) / h, e) };
+      };
       alpha = p > 0.82 ? 1 - (p - 0.82) / 0.18 : 1;
+      // the card in the air leaves two faint after-images behind it: speed you can see
+      for (const [lag, share] of [[0.07, 0.12], [0.035, 0.24]] as const) {
+        if (p - lag <= 0) continue;
+        const was = pose(p - lag);
+        g.save();
+        g.globalAlpha *= alpha * share;
+        g.translate(was.x, was.y);
+        g.rotate(was.rot);
+        g.scale(was.scale, was.scale);
+        drawCardFace(g, art, card, w, h);
+        g.restore();
+      }
+      ({ x, y, rot, scale } = pose(p));
     } else if (lit) {
       const pulse = 0.5 + 0.5 * Math.sin((t - lit.from) / 170);
       scale = LIT;
@@ -757,6 +875,42 @@ const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: nu
     drawCardFace(g, art, card, w, h);
     g.restore();
   });
+  // THE OPPONENT'S CARD comes down from above the board onto its hex, face up: a real card of theirs
+  for (const f of hand.foe ?? []) {
+    const p = (t - f.at) / f.ms;
+    const hex = space.hex(f.to);
+    if (p < 0 || p >= 1 || !hex) continue;
+    const e = easeInOut(p);
+    const tx = view.tx + hex.cx * view.z;
+    const ty = view.ty + hex.cy * view.z;
+    const small = (hex.r * view.z * 1.5) / h;
+    const pose = (q: number): { x: number; y: number; rot: number; scale: number } => {
+      const k = easeInOut(q);
+      return { x: lerp(COLUMN.centre + (tx - COLUMN.centre) * 0.4, tx, k), y: lerp(LAYOUT.boardBand.top + h * 0.3, ty, k), rot: -0.16 * (1 - k), scale: lerp(0.62, small, k) };
+    };
+    const alpha = Math.min(clamp01(p / 0.16), p > 0.82 ? 1 - (p - 0.82) / 0.18 : 1);
+    for (const [lag, share] of [[0.07, 0.12], [0.035, 0.24], [0, 1]] as const) {
+      if (p - lag < 0) continue;
+      const at = pose(p - lag);
+      g.save();
+      g.globalAlpha *= alpha * share;
+      g.translate(at.x, at.y);
+      g.rotate(at.rot);
+      g.scale(at.scale, at.scale);
+      if (lag === 0) {
+        g.shadowColor = 'rgba(0,0,0,.55)';
+        g.shadowBlur = 14;
+        g.shadowOffsetY = 6;
+        roundRect(g, -w / 2, -h / 2, w, h, w * 0.06);
+        g.fillStyle = '#101211';
+        g.fill();
+        g.shadowColor = 'transparent';
+      }
+      drawCardFace(g, art, f.card, w, h);
+      g.restore();
+    }
+    void e;
+  }
   // the card that is not there: a dashed outline with its face barely lit
   if (hand.ghost && ghostOn) {
     const gh = hand.ghost;
@@ -782,8 +936,33 @@ const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: nu
 
 // ---- the instrument layer: words, score, clock, countdown, brand ---------------------------------
 
-const POP_MS = 240;
-const popOf = (cue: TextCue, t: number): number => (cue.pop ? 1 + 0.34 * (1 - easeOut((t - cue.from) / POP_MS)) : 1);
+/** How long a line takes to be written across the display. */
+const WRITE_MS = 280;
+const written = (cue: TextCue, t: number): number => (cue.pop && !cue.instant ? Math.max(0.02, easeOut((t - cue.from) / WRITE_MS)) : 1);
+
+/**
+ * A SLOW LIGHT ACROSS THE GLASS: once, just after the clip opens, a soft band of light crosses the
+ * display, the way a real pane catches a lamp when it moves. It is over before the first second and
+ * a half are out, so the first frame and the last frame never hold it.
+ */
+const SHEEN = { from: 450, ms: 1150 };
+const drawSheen = (g: CanvasRenderingContext2D, box: Rect, p: number, strength: number): void => {
+  if (p <= 0 || p >= 1) return;
+  const band = box.h * 0.9;
+  const x = box.x - band + (box.w + band * 2) * easeInOut(p);
+  g.save();
+  roundRect(g, box.x + 12, box.y + 12, box.w - 24, box.h - 24, 24);
+  g.clip();
+  g.globalCompositeOperation = 'lighter';
+  g.transform(1, 0, -0.42, 1, 0.42 * (box.y + box.h / 2), 0);
+  const light = g.createLinearGradient(x - band / 2, 0, x + band / 2, 0);
+  light.addColorStop(0, 'rgba(255,240,214,0)');
+  light.addColorStop(0.5, `rgba(255,240,214,${strength * Math.sin(Math.PI * p)})`);
+  light.addColorStop(1, 'rgba(255,240,214,0)');
+  g.fillStyle = light;
+  g.fillRect(x - band / 2, box.y - 20, band, box.h + 40);
+  g.restore();
+};
 
 const drawTexts = (g: CanvasRenderingContext2D, script: ClipScript, t: number, endLower: number): void => {
   // the display: always there, like the cockpit's; the words on it change
@@ -793,22 +972,23 @@ const drawTexts = (g: CanvasRenderingContext2D, script: ClipScript, t: number, e
   for (const cue of script.texts) {
     const a = textAlpha(cue, t) * (1 - endLower);
     lit = Math.max(lit, textAlpha(cue, t));
-    if (a > 0) drawLedLines(g, cue.lines, cue.tone, hook, 4.4, a, popOf(cue, t), 17, cue.tones);
+    if (a > 0) drawLedLines(g, cue.lines, cue.tone, hook, 4.4, a, written(cue, t), 17, cue.tones);
   }
   // the Blitz clock takes the display whenever no words are on it
   const sec = clockAt(script, t);
   if (sec !== null && script.clock && t >= script.clock.from && lit < 1 && !script.countdown.some((c) => t >= c.at && t < c.at + c.ms)) {
     const tone: Tone = sec <= 3 ? 'red' : sec <= 5 ? 'amber' : 'ivory';
-    drawLedLines(g, [`0:${String(sec).padStart(2, '0')}`], tone, hook, 5.6, 1 - lit, sec <= 5 ? 1 + 0.04 * Math.sin(t / 60) : 1, 17);
+    drawLedLines(g, [`0:${String(sec).padStart(2, '0')}`], tone, hook, 5.6, 1 - lit, 1, 17);
   }
+  drawSheen(g, hook, (t - SHEEN.from) / SHEEN.ms, 0.1);
 };
 
-/** 3 · 2 · 1 on the big display: one large digit, dead centre, that lands with a small pop. */
+/** 3 · 2 · 1 on the big display: one large digit, dead centre, written in an instant. */
 const drawCountdown = (g: CanvasRenderingContext2D, script: ClipScript, t: number): void => {
   const c = script.countdown.find((x) => t >= x.at && t < x.at + x.ms);
   if (!c) return;
   const p = (t - c.at) / c.ms;
-  drawLedLines(g, [String(c.n)], 'amber', LAYOUT.slots.hook, 6, Math.min(clamp01(p / 0.08), 1 - clamp01((p - 0.82) / 0.18)), 1 + 0.3 * (1 - easeOut(p * 2.6)), 17);
+  drawLedLines(g, [String(c.n)], 'amber', LAYOUT.slots.hook, 6, Math.min(clamp01(p / 0.08), 1 - clamp01((p - 0.82) / 0.18)), Math.max(0.02, easeOut(p * 6)), 17);
 };
 
 const drawBars = (g: CanvasRenderingContext2D, script: ClipScript, t: number): void => {
@@ -916,8 +1096,34 @@ const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: Studi
     g.restore();
   }
   drawLedLines(g, [...END_LINES.tagline], 'ivory', { x: TEXT_COLUMN.left, y: 740, w: TEXT_COLUMN.width, h: 250 }, 3.7, a.full, 1, 0);
-  // the address: the menu's face, as wide as the words may safely be
-  drawSiteName(g, cx, 1146, 84, a.full, TEXT_COLUMN.width);
+  // the address: the menu's face, as wide as the words may safely be; once it has arrived, one
+  // slow light crosses the letters (and only the letters), the way a foil stamp catches a lamp
+  const m = g.getTransform();
+  const k = Math.hypot(m.a, m.b) || 1;
+  const box = { w: TEXT_COLUMN.width + 40, h: 150 };
+  const lit = boardLayer(Math.round(box.w * k), Math.round(box.h * k));
+  const lg = lit.getContext('2d')!;
+  lg.setTransform(1, 0, 0, 1, 0, 0);
+  lg.globalCompositeOperation = 'source-over';
+  lg.globalAlpha = 1;
+  lg.clearRect(0, 0, lit.width, lit.height);
+  lg.setTransform(k, 0, 0, k, 0, 0);
+  drawSiteName(lg, box.w / 2, 118, 84, 1, TEXT_COLUMN.width);
+  const pass = (t - e.from - 420) / 900;
+  if (pass > 0 && pass < 1) {
+    const x = -160 + (box.w + 320) * easeInOut(pass);
+    const light = lg.createLinearGradient(x - 110, 0, x + 110, 60);
+    light.addColorStop(0, 'rgba(255,214,150,0)');
+    light.addColorStop(0.5, 'rgba(255,214,150,.85)');
+    light.addColorStop(1, 'rgba(255,214,150,0)');
+    lg.globalCompositeOperation = 'source-atop';
+    lg.fillStyle = light;
+    lg.fillRect(0, 0, box.w, box.h);
+  }
+  g.save();
+  g.globalAlpha = a.full;
+  g.drawImage(lit, cx - box.w / 2, 1146 - 118, box.w, box.h);
+  g.restore();
   drawLedLines(g, [END_LINES.free], 'green', { x: TEXT_COLUMN.left, y: 1186, w: TEXT_COLUMN.width, h: 84 }, 2, a.full, 1, 0);
 };
 
@@ -941,23 +1147,68 @@ const drawSafeZones = (g: CanvasRenderingContext2D): void => {
   g.restore();
 };
 
-/** The one colour behind everything. */
+/** The colour behind everything, far from the board. */
 export const BACKGROUND = '#0a0a0b';
+const BASE = [10, 10, 11] as const;
+
+/**
+ * How far a frame pixel is from the board's own outline (0 on it and inside it), in pixels. The
+ * board is a hexagon of hexes standing on a point: this is the distance to that big hexagon.
+ */
+const outsideBoard = (x: number, y: number): number => {
+  // the big hexagon's flat sides are left and right, just inside the tips of the outer tiles
+  const r = LAYOUT.board.w * 0.468;
+  let px = Math.abs(y - LAYOUT.board.cy);
+  let py = Math.abs(x - LAYOUT.board.cx);
+  const dot = Math.min(-0.8660254 * px + 0.5 * py, 0);
+  px -= 2 * dot * -0.8660254;
+  py -= 2 * dot * 0.5;
+  px -= Math.max(-0.57735027 * r, Math.min(0.57735027 * r, px));
+  py -= r;
+  return py <= 0 ? -Math.hypot(px, py) : Math.hypot(px, py);
+};
+
+/**
+ * THE GLOW BEHIND THE BOARD (owner, 2026-12-02: "I miss the glow behind the board. But it was cut
+ * to square rather than smooth. Bring it back but blur it nicely into whatever's around"). It is
+ * light coming from behind the board, so it follows the board's own six-sided outline, is brightest
+ * at its edge and falls away on a bell curve into the dark: close and warm first, then a wide faint
+ * haze that reaches the display and the cards. It is part of the one background picture, edge to
+ * edge, so nothing can cut it; and it is worked out in fractions of a level and dithered, so a dark
+ * gradient this slow never shows steps, even after a platform compresses it.
+ */
+const glowAt = (x: number, y: number): number => {
+  const d = outsideBoard(x, y);
+  // under the board it fades back down, so the seams between tiles stay dark
+  if (d <= 0) return 9 + 21 * Math.exp(-((d / 70) ** 2));
+  return 22 * Math.exp(-((d / 135) ** 2)) + 8 * Math.exp(-((d / 400) ** 2));
+};
+/** The glow leans a touch warm, like the display's light. */
+const GLOW_TINT = [1, 0.95, 0.86] as const;
 
 let backdrop: HTMLCanvasElement | null = null;
-/**
- * THE BACKGROUND IS ONE EVEN FIELD, edge to edge: the game's near-black with a few faint stars, and
- * nothing else. No glow behind the board, no panel under it, no band across it (owner, 2026-12-02:
- * "the background creates a square under the board; I'd like the whole background to be the same").
- */
+let halo: HTMLCanvasElement | null = null;
+
 const drawBackdrop = (g: CanvasRenderingContext2D): void => {
   if (!backdrop) {
     backdrop = document.createElement('canvas');
     backdrop.width = FRAME.w;
     backdrop.height = FRAME.h;
     const b = backdrop.getContext('2d')!;
-    b.fillStyle = BACKGROUND;
-    b.fillRect(0, 0, FRAME.w, FRAME.h);
+    const img = b.createImageData(FRAME.w, FRAME.h);
+    const noise = rng(0x91f0a);
+    for (let y = 0, i = 0; y < FRAME.h; y++) {
+      for (let x = 0; x < FRAME.w; x++, i += 4) {
+        const glow = glowAt(x + 0.5, y + 0.5);
+        // one dither value for the three channels: the grain is grey, never coloured
+        const grain = noise() - noise();
+        img.data[i] = Math.round(BASE[0] + glow * GLOW_TINT[0] + grain);
+        img.data[i + 1] = Math.round(BASE[1] + glow * GLOW_TINT[1] + grain);
+        img.data[i + 2] = Math.round(BASE[2] + glow * GLOW_TINT[2] + grain);
+        img.data[i + 3] = 255;
+      }
+    }
+    b.putImageData(img, 0, 0);
     const next = rng(0x57a12);
     for (let i = 0; i < 190; i++) {
       const x = next() * FRAME.w;
@@ -974,13 +1225,47 @@ const drawBackdrop = (g: CanvasRenderingContext2D): void => {
   g.drawImage(backdrop, 0, 0, FRAME.w, FRAME.h);
 };
 
+/**
+ * AN IMPACT IS FELT IN THE LIGHT BEHIND THE BOARD, not flashed over the whole picture: the same
+ * glow, alone on a clear layer, added for a beat when something lands. The board hides its middle,
+ * so the light breaks out around the board's edge. (Quarter size: a flare needs no detail.)
+ */
+const drawFlare = (g: CanvasRenderingContext2D, amount: number): void => {
+  if (amount <= 0.004) return;
+  if (!halo) {
+    const q = 4;
+    halo = document.createElement('canvas');
+    halo.width = FRAME.w / q;
+    halo.height = FRAME.h / q;
+    const b = halo.getContext('2d')!;
+    const img = b.createImageData(halo.width, halo.height);
+    for (let y = 0, i = 0; y < halo.height; y++) {
+      for (let x = 0; x < halo.width; x++, i += 4) {
+        const d = Math.max(0, outsideBoard((x + 0.5) * q, (y + 0.5) * q));
+        img.data[i] = 255;
+        img.data[i + 1] = 226;
+        img.data[i + 2] = 184;
+        img.data[i + 3] = Math.round(255 * (0.75 * Math.exp(-((d / 120) ** 2)) + 0.25 * Math.exp(-((d / 340) ** 2))));
+      }
+    }
+    b.putImageData(img, 0, 0);
+  }
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = Math.min(0.6, amount);
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(halo, 0, 0, FRAME.w, FRAME.h);
+  g.restore();
+};
+
 const layers = new Map<string, HTMLCanvasElement>();
 /** A clear canvas the size of the board's band at the target's own resolution (reused per size). */
 const boardLayer = (w: number, h: number): HTMLCanvasElement => {
   const key = `${w}x${h}`;
   let layer = layers.get(key);
   if (!layer) {
-    if (layers.size >= 4) layers.delete(layers.keys().next().value as string);
+    if (layers.size >= 8) layers.delete(layers.keys().next().value as string);
     layer = document.createElement('canvas');
     layer.width = w;
     layer.height = h;
@@ -999,6 +1284,13 @@ export const drawFrame = (g: CanvasRenderingContext2D, script: ClipScript, art: 
   g.rect(0, 0, FRAME.w, FRAME.h);
   g.clip();
   drawBackdrop(g);
+  // impacts: the light behind the board flares for a beat (drawn before the board, so it rims it)
+  let flare = 0;
+  for (const f of script.flashes) {
+    const dt = t - f.at;
+    if (dt >= 0 && dt < f.ms * 2.4) flare += f.alpha * 1.5 * (1 - dt / (f.ms * 2.4)) ** 2;
+  }
+  drawFlare(g, flare * (1 - end.full));
 
   // THE BOARD'S LAYER: the board (and everything that moves with the camera) is drawn on a clear
   // layer of its own, the size of its band, and laid over the background. So a punch-in never slides
@@ -1030,18 +1322,6 @@ export const drawFrame = (g: CanvasRenderingContext2D, script: ClipScript, art: 
     lg.globalCompositeOperation = 'source-over';
   }
   g.drawImage(layer, 0, band.top, FRAME.w, band.bottom - band.top);
-
-  // impact frames: one bright beat when something big lands
-  for (const f of script.flashes) {
-    const dt = t - f.at;
-    if (dt < 0 || dt >= f.ms) continue;
-    g.save();
-    g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = f.alpha * (1 - dt / f.ms) ** 1.6;
-    g.fillStyle = '#ffe9c4';
-    g.fillRect(0, 0, FRAME.w, FRAME.h);
-    g.restore();
-  }
 
   drawTexts(g, script, t, end.lower);
   drawBars(g, script, t);

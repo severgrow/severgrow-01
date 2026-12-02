@@ -94,6 +94,17 @@ const poolFor = (format: FormatId, library: readonly Moment[], difficulty?: Mome
       return fit.sort(by((m) => (m.missing?.swing ?? 0) * 5 - m.metrics.swing * 3 + m.satisfaction * 0.2));
     case 'blitz':
       return fit.filter((m) => isBlitzBoard(m.level)).sort(by((m) => m.satisfaction + (m.metrics.wins || m.metrics.finalTurnWin ? 25 : 0)));
+    case 'story': {
+      // both stories take turns at the top: the comeback, then the heartbreak
+      const back = fit.filter((m) => m.story?.kind === 'strikeBack').sort(by((m) => m.satisfaction));
+      const fall = fit.filter((m) => m.story?.kind === 'heartbreak').sort(by((m) => m.satisfaction));
+      const out: Moment[] = [];
+      for (let n = 0; n < Math.max(back.length, fall.length); n++) {
+        if (back[n]) out.push(back[n]!);
+        if (fall[n]) out.push(fall[n]!);
+      }
+      return out;
+    }
     case 'ab':
       // the other move should look like a real choice: the closer it is, the better the question
       return fit.sort(by((m) => m.satisfaction - Math.abs(m.metrics.margin - 5) * 3));
@@ -269,7 +280,7 @@ export const weekRotation = (count: number, weights: Record<FormatId, number>, d
   }
   // with the usual weights, the extra slots go to the formats the fixed days do not have yet
   const extra: FormatId[] = [];
-  const order: FormatId[] = ['ab', 'emh', 'close', 'blitz', 'flip', 'spot', 'comeback'];
+  const order: FormatId[] = ['story', 'ab', 'emh', 'close', 'blitz', 'flip', 'spot', 'comeback'];
   for (let round = 0; extra.length < flex && round < 14; round++) {
     for (const f of order) {
       if (extra.length >= flex) break;

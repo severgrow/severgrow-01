@@ -17,6 +17,8 @@ export type ExportOptions = {
   fps?: 30 | 60;
   /** No sound track at all (to add a trending sound in the app). */
   silent?: boolean;
+  /** Leave out the quiet background notes (the game's own notes, low, in a long room). */
+  bed?: boolean;
   onProgress?: (fraction: number, label: string) => void;
   /** Art that is already loaded at export size (the batch reuses nothing; this is for tests). */
   art?: StudioArt;
@@ -104,7 +106,7 @@ export const exportClip = async (script: ClipScript, o: ExportOptions = {}): Pro
   const cover = await jpeg(canvas);
 
   progress(0.02, o.silent ? 'Encoding' : 'Mixing the sound');
-  const mixed = o.silent ? null : await mixSound(script);
+  const mixed = o.silent ? null : await mixSound(script, { bed: o.bed !== false });
   const withAac = !!mixed && support.aac;
 
   const target = new ArrayBufferTarget();

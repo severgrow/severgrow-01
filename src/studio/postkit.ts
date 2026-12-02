@@ -43,6 +43,7 @@ const TAGS: Readonly<Record<ClipScript['format'], string[]>> = Object.freeze({
   blitz: ['#speedrun', '#strategygame', '#boardgame', '#cardgame', '#futasaku'],
   howto: ['#howtoplay', '#boardgame', '#cardgame', '#strategygame', '#futasaku'],
   close: ['#soclose', '#strategygame', '#boardgame', '#cardgame', '#futasaku'],
+  story: ['#plottwist', '#strategygame', '#boardgame', '#cardgame', '#futasaku'],
 });
 
 const captionFor = (s: ClipScript): string => {
@@ -69,6 +70,10 @@ const captionFor = (s: ClipScript): string => {
       return pick(['The whole game in 15 seconds. Which part do you want explained next?', 'Match cards, place tiles, bomb theirs. Does it make sense in 15 seconds?', 'That is the game. What would you try first?'], n);
     case 'close':
       return pick(['One card away. What is the closest you have come to a perfect move?', 'So close. Would you have kept waiting for that card?', 'One card short. Bad luck, or bad planning?'], n);
+    case 'story':
+      return s.facts.scoreAfter[0] > s.facts.scoreAfter[1]
+        ? pick(['They hit first. Would you have found the answer?', 'Two turns, and the lead changes twice. Did you see the reply coming?', 'Behind after their turn, ahead after yours. What would you have played?'], n)
+        : pick(['It looked won. Where did it go wrong?', 'One turn from winning. Would you have played it differently?', 'That one hurt. What would you have done instead?'], n);
   }
 };
 
@@ -83,6 +88,7 @@ const titleFor = (s: ClipScript): string => {
     blitz: '30 seconds to find the move',
     howto: 'How to play FUTASAKU in 15 seconds',
     close: 'One card away from the perfect move',
+    story: s.facts.scoreAfter[0] > s.facts.scoreAfter[1] ? 'They hit first. Watch the answer' : 'It looked won, until their turn',
   };
   const title = s.format === 'howto' ? base.howto : `${base[s.format]} | FUTASAKU`;
   return title.slice(0, 100);

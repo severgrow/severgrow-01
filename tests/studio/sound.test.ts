@@ -3,6 +3,7 @@ import { crc32 as nodeCrc32 } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CEILING_DB, TARGET_LUFS, fadeEdges, integratedLufs, limit, master, peakDb, wavBytes } from '../../src/studio/loudness.js';
 import { crc32, zipStore } from '../../src/studio/zip.js';
+import { BED, BED_PHRASES, bedNotes, bedTempo, foldTail, underlay } from '../../src/studio/ambience.js';
 
 const SR = 48_000;
 const sine = (hz: number, dbfs: number, seconds: number): Float32Array => {
@@ -109,5 +110,71 @@ describe('zip', () => {
       expect([...zip.slice(start, start + file.data.length)]).toEqual([...file.data]);
       at += 46 + nameLength;
     }
+  });
+});
+
+describe('the bed: a few of the game\'s notes, low and far away', () => {
+  it('keeps to about 90 beats a minute and fits a whole number of notes into every clip', () => {
+    for (let ms = 8_000; ms <= 32_000; ms += 137) {
+      const tempo = bedTempo(ms);
+      expect(tempo.bpm, `${ms} ms`).toBeGreaterThanOrEqual(BED.bpm * 0.9);
+      expect(tempo.bpm, `${ms} ms`).toBeLessThanOrEqual(BED.bpm * 1.1);
+      expect(Number.isInteger(tempo.notes)).toBe(true);
+      expect(tempo.notes * tempo.noteMs).toBeCloseTo(ms, 6);
+    }
+  });
+
+  it('plays the game\'s key an octave down, one note every two beats, in a phrase that returns every four bars', () => {
+    expect(BED.semis).toBe(-12);
+    expect(BED.beatsPerNote * BED.notesPerPhrase).toBe(16); // four bars of four
+    const notes = bedNotes(32_000, 0);
+    const { noteMs } = bedTempo(32_000);
+    for (const n of notes) {
+      // only steps the game's nine-note glass set holds
+      expect(n.step).toBeGreaterThanOrEqual(0);
+      expect(n.step).toBeLessThanOrEqual(8);
+      expect(n.at).toBeLessThan(32_000);
+      expect(Math.abs(n.at / noteMs - Math.round(n.at / noteMs))).toBeLessThan(0.01);
+    }
+    // the phrase comes round: slot i and slot i + 8 hold the same note
+    const at = (slot: number): number | undefined => notes.find((n) => Math.round(n.at / noteMs) === slot)?.step;
+    for (let slot = 0; slot + 8 < bedTempo(32_000).notes; slot++) expect(at(slot + 8)).toBe(at(slot));
+    for (const phrase of BED_PHRASES) {
+      expect(phrase.length).toBe(BED.notesPerPhrase);
+      // sparse and drifting: rests in every phrase, never the same note twice running
+      expect(phrase.filter((s) => s < 0).length).toBeGreaterThanOrEqual(2);
+      phrase.forEach((s, i) => expect(s < 0 || s !== phrase[(i + 1) % phrase.length]).toBe(true));
+    }
+  });
+
+  it('is the same every time, and differs from clip to clip', () => {
+    expect(bedNotes(15_000, 3)).toEqual(bedNotes(15_000, 3));
+    expect(bedNotes(15_000, 1)).not.toEqual(bedNotes(15_000, 2));
+  });
+
+  it('folds the room\'s tail back onto the start, so a loop has no seam', () => {
+    const long = Float32Array.from({ length: 25 }, (_, i) => i + 1);
+    const [folded] = foldTail([long], 10);
+    expect(folded!.length).toBe(10);
+    expect(folded![0]).toBe(1 + 11 + 21);
+    expect(folded![4]).toBe(5 + 15 + 25);
+    expect(folded![5]).toBe(6 + 16);
+    // nothing is lost: the sum is the same
+    expect(folded!.reduce((a, b) => a + b, 0)).toBe(long.reduce((a, b) => a + b, 0));
+  });
+
+  it('sits far under the clip: the loudness barely moves and the ceiling still holds', () => {
+    const tone = sine(440, -20, 8);
+    const mix = master([tone, tone], SR);
+    const wash = sine(110, -6, 8);
+    const out = underlay(mix, [wash, wash], SR);
+    expect(BED.lufs).toBeLessThanOrEqual(TARGET_LUFS - 15);
+    expect(Math.abs(out.lufs - mix.lufs)).toBeLessThan(0.3);
+    expect(out.peakDb).toBeLessThanOrEqual(CEILING_DB + 0.05);
+    // the bed alone is at its own quiet level
+    const alone = out.channels.map((c, ch) => c.map((v, i) => v - mix.channels[ch]![i]!));
+    expect(integratedLufs(alone, SR)).toBeCloseTo(BED.lufs, 0);
+    // a silent bed changes nothing
+    expect(underlay(mix, [new Float32Array(SR * 8)], SR)).toBe(mix);
   });
 });

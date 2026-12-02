@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { apply, score } from '../../src/engine/index.js';
 import type { Moment } from '../../src/studio/moments.js';
-import { rebuildMoment } from '../../src/studio/moments.js';
+import { boardChange, rebuildMoment, storyStates } from '../../src/studio/moments.js';
 import {
-  BOARD_FOOT, BOARD_UNITS, COLUMN, FORMATS, FORMAT_INFO, FRAME, LAYOUT, LOOP_LIFT, NAME_GAP, PACE, SAFE, TEXT_COLUMN, buildScript, clipId, fits, hooksFor, labelLines, moveLabel, poseAt, textAlpha, wordsIn, wordsOnScreen,
+  BOARD_FOOT, BOARD_HEAD, BOARD_UNITS, COLUMN, COUNT_LEAVE_MS, FORMATS, FORMAT_INFO, FRAME, LAYOUT, LOOP_LIFT, NAME_GAP, PACE, SAFE, TEXT_COLUMN, buildScript, clipId, fits, hooksFor, labelLines, lengthLimits, moveLabel, poseAt, textAlpha, wordsIn, wordsOnScreen,
 } from '../../src/studio/script.js';
 import type { ClipScript, FormatId } from '../../src/studio/script.js';
 import { momentsFor } from '../../src/studio/planner.js';
@@ -81,17 +81,21 @@ describe('the frame', () => {
     expect([LAYOUT.board.cx, LAYOUT.board.w]).toEqual([COLUMN.centre, COLUMN.width]);
   });
 
-  it('gives the site name the same air above and below: board to name equals name to cards', () => {
-    // owner, 2026-12-02: "a bit more space between board, futasaku.com, and the cards, but equal"
-    const foot = LAYOUT.board.cy + ((BOARD_UNITS.h / 2 - BOARD_UNITS.pad) * LAYOUT.board.w) / BOARD_UNITS.w;
-    expect(Math.abs(BOARD_FOOT - foot)).toBeLessThanOrEqual(0.5);
-    const above = watermark.y - BOARD_FOOT;
-    const below = hand.y - (watermark.y + watermark.h);
-    expect(above).toBe(below);
-    expect(above).toBe(NAME_GAP);
-    expect(NAME_GAP).toBeGreaterThanOrEqual(28);
-    // "a bit bigger": the capitals are 30 px tall, set in the menu's face
+  it('puts the same air between the four things: display to board, board to name, name to cards', () => {
+    // owner, 2026-12-02: "space everything a bit more. The sign on top too close to board, board to
+    // cockpit etc. Equal spacing but a bit bigger."
+    const edge = ((BOARD_UNITS.h / 2 - BOARD_UNITS.pad) * LAYOUT.board.w) / BOARD_UNITS.w;
+    expect(Math.abs(BOARD_FOOT - (LAYOUT.board.cy + edge))).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(BOARD_HEAD - (LAYOUT.board.cy - edge))).toBeLessThanOrEqual(0.5);
+    const gaps = [BOARD_HEAD - (hook.y + hook.h), watermark.y - BOARD_FOOT, hand.y - (watermark.y + watermark.h)];
+    expect(gaps).toEqual([NAME_GAP, NAME_GAP, NAME_GAP]);
+    // "a bit bigger": the last layout had 15, 30 and 30 px
+    expect(NAME_GAP).toBeGreaterThanOrEqual(40);
+    // the capitals are 30 px tall, set in the menu's face
     expect(watermark.h).toBeGreaterThanOrEqual(30);
+    // the display starts where the top bar ends, and is still tall enough for two lines of big letters
+    expect(hook.y).toBe(SAFE.top);
+    expect(hook.h).toBeGreaterThanOrEqual(180);
   });
 
   it('gives the site name a row of its own: nothing is ever above, under or across it', () => {
@@ -126,10 +130,11 @@ describe('every format', () => {
 
   const scripts = everyScript();
 
-  it('runs 8 to 20 seconds, with the end card up for 1.5 seconds', () => {
+  it('runs 8 to 20 seconds (the two-turn story 12 to 32), with the end card up for 1.5 seconds', () => {
+    for (const format of FORMATS) expect(lengthLimits(format), format).toEqual(format === 'story' ? { min: 12_000, max: 32_000 } : { min: 8_000, max: 20_000 });
     for (const s of scripts) {
-      expect(s.durationMs, s.id).toBeGreaterThanOrEqual(8_000);
-      expect(s.durationMs, s.id).toBeLessThanOrEqual(20_000);
+      expect(s.durationMs, s.id).toBeGreaterThanOrEqual(lengthLimits(s.format).min);
+      expect(s.durationMs, s.id).toBeLessThanOrEqual(lengthLimits(s.format).max);
       // the full card holds 1.5 s and then lifts onto the first frame; the loop's compact card is 1.5 s
       expect(s.endCard.to - s.endCard.from, s.id).toBe(s.endCard.mode === 'full' ? 1_500 + LOOP_LIFT : 1_500);
       if (s.endCard.mode === 'full') expect(s.endCard.to, s.id).toBe(s.durationMs);
@@ -193,7 +198,8 @@ describe('every format', () => {
           for (const tile of step.tiles) expect(tile.key in states[0]!.board, `${s.id} ${tile.key}`).toBe(true);
         }
       }
-      if (s.format !== 'ab' && s.format !== 'howto') {
+      // (the two-turn story is replayed action by action in its own test below)
+      if (s.format !== 'ab' && s.format !== 'howto' && s.format !== 'story') {
         const m = library.moments.find((x) => x.id === s.scenes.at(-1)!.momentId)!;
         const states = s.scenes.at(-1)!.states;
         expect(JSON.stringify(states[1]!.board), s.id).toBe(JSON.stringify(apply(rebuildMoment(m), m.key).board));
@@ -255,24 +261,41 @@ describe('every format', () => {
     expect(labelLines('HOME SURROUNDED. YOU WIN.')).toEqual(['HOME SURROUNDED.', 'YOU WIN.']);
   });
 
-  it('shows the points each tile is worth, and they add up to the real score change', () => {
+  it('counts a move\'s points in one number a side, and the counts end on the real score change', () => {
+    // owner, 2026-12-02: "the font of the -2 or -3 with big cuts doesn't look like FUTASAKU". The
+    // number is now the game's own cut number: one per side of a move, counting as the tiles change.
     for (const s of scripts.filter((x) => ['spot', 'flip', 'comeback', 'close', 'blitz'].includes(x.format))) {
       const m = library.moments.find((x) => x.id === s.scenes[0]!.momentId)!;
       const before = rebuildMoment(m);
       const after = apply(before, m.key);
-      const forward = s.format === 'flip' ? s.points : s.points;
-      const mine = forward.filter((p) => p.side === 0).reduce((n, p) => n + p.value, 0);
-      expect(mine, s.id).toBe(score(after, 0) - score(before, 0));
-      for (const p of forward) {
-        // every number is a tile's own worth: 1, or 2 on gold
-        expect([1, 2], `${s.id} ${p.text}`).toContain(Math.abs(p.value));
-        expect(Math.abs(p.value)).toBe(before.terrain[p.key] === 'rich' ? 2 : 1);
-        expect(p.text).toBe(p.value > 0 ? `+${p.value}` : `-${Math.abs(p.value)}`);
-        if (p.side === 1) expect(p.value).toBeLessThan(0);
+      for (const side of [0, 1] as const) {
+        const counts = s.counts.filter((c) => c.side === side);
+        expect(counts.length, s.id).toBeLessThanOrEqual(1);
+        const delta = score(after, side) - score(before, side);
+        expect(counts[0]?.ticks.at(-1)!.n ?? 0, `${s.id} side ${side}`).toBe(delta);
       }
-      // their loss, less what was taken from them tile for tile, is what the red numbers say
-      const theirs = forward.filter((p) => p.side === 1).reduce((n, p) => n + p.value, 0);
-      expect(theirs).toBeGreaterThanOrEqual(score(after, 1) - score(before, 1));
+      for (const c of s.counts) {
+        // it steps by a tile's own worth (1, or 2 on gold), in time order, and never passes through nothing
+        let last = 0;
+        let at = -1;
+        for (const tick of c.ticks) {
+          expect([1, 2], s.id).toContain(Math.abs(tick.n - last));
+          expect(tick.at).toBeGreaterThanOrEqual(at);
+          last = tick.n;
+          at = tick.at;
+        }
+        const total = c.ticks.at(-1)!.n;
+        // ivory for what helps the player, the game's muted red for what costs them
+        expect(c.tone, s.id).toBe((c.side === 0) === total > 0 ? 'good' : 'bad');
+        // a big count is set a size larger, with the rule: three points or more
+        expect(c.major).toBe(Math.abs(total) >= 3);
+        // it holds after its last tile, then leaves; it is gone before the clip is
+        expect(c.leave).toBeGreaterThan(at);
+        expect(c.leave + COUNT_LEAVE_MS, s.id).toBeLessThan(s.durationMs);
+      }
+      // two counts never share a place
+      const places = s.counts.map((c) => `${c.key}${c.below ? 'v' : '^'}`);
+      expect(new Set(places).size, s.id).toBe(places.length);
     }
   });
 
@@ -416,5 +439,86 @@ describe('the formats, one by one', () => {
     expect(fits('comeback', [puzzle])).toBe('needs a comeback');
     expect(fits('spot', [library.moments.find((m) => !m.kinds.includes('puzzle'))!])).toBe('needs a position with one clear best move');
     expect(() => buildScript('comeback', [puzzle])).toThrow(/Comeback: needs a comeback/);
+  });
+});
+
+describe('Two Turns: the longer clip', () => {
+  // owner, 2026-12-02: "an option for longer clips, with 2 moves in it. Enemy and then player
+  // comeback. Or grow and then enemy cut and player lost screen."
+  const stories = library.moments.filter((m) => m.story);
+  const built = (['strikeBack', 'heartbreak'] as const).flatMap((kind) =>
+    stories.filter((m) => m.story!.kind === kind).slice(0, 4).map((m, i) => ({ m, s: buildScript('story', [m], { number: i + 1, hookVariant: i }) })));
+
+  it('has both stories in the library, and offers them in turn', () => {
+    expect(stories.filter((m) => m.story!.kind === 'strikeBack').length).toBeGreaterThanOrEqual(8);
+    expect(stories.filter((m) => m.story!.kind === 'heartbreak').length).toBeGreaterThanOrEqual(4);
+    const first = momentsFor('story', library.moments, new Set(), 0)![0]!;
+    const second = momentsFor('story', library.moments, new Set(), 1)![0]!;
+    expect([first.story!.kind, second.story!.kind].sort()).toEqual(['heartbreak', 'strikeBack']);
+    // a story is never offered to another format, nor another moment to this one
+    for (const format of FORMATS.filter((f) => f !== 'story')) expect(fits(format, [first]), format).not.toBeNull();
+    expect(fits('story', [library.moments.find((m) => !m.story)!])).not.toBeNull();
+  });
+
+  it('replays both turns move for move: every board on screen is a state of the real game', () => {
+    for (const { m, s } of built) {
+      const states = storyStates(m);
+      expect(s.scenes.length).toBe(1);
+      expect(s.scenes[0]!.states.length).toBe(states.length);
+      const steps = s.shots.flatMap((shot) => shot.steps);
+      // one step per action that changes the board, in order, each from a state to the very next
+      const moving = m.story!.line.map((_, i) => i).filter((i) => {
+        const c = boardChange(states[i]!, states[i + 1]!);
+        return c.added.length + c.removed.length + c.changed.length > 0;
+      });
+      expect(steps.map((st) => st.from), s.id).toEqual(moving);
+      for (const st of steps) expect(st.to).toBe(st.from + 1);
+      expect(steps.length).toBeGreaterThanOrEqual(2);
+      // each turn has its own shot, and the second shows the player's real hand at that point
+      const reply = s.shots[1]!;
+      expect(reply.hand.cards.map((c) => c.id).sort()).toEqual(states[reply.start]!.hands[0].map((c) => c.id).sort());
+      // the opponent's cards are real cards of theirs, and never come out of the player's hand
+      const foe = s.shots.flatMap((shot) => shot.hand.foe ?? []);
+      const theirs = new Set(states.flatMap((st) => st.hands[1].map((c) => c.id)));
+      for (const f of foe) expect(theirs.has(f.card.id), s.id).toBe(true);
+      const mine = new Set(states.flatMap((st) => st.hands[0].map((c) => c.id)));
+      for (const p of s.shots.flatMap((shot) => shot.hand.plays)) expect(mine.has(p.card), s.id).toBe(true);
+    }
+  });
+
+  it('tells each turn in plain words, and only says "you lost" when the game says so', () => {
+    for (const { m, s } of built) {
+      const last = storyStates(m).at(-1)!;
+      const words = s.texts.map((c) => c.lines.join(' '));
+      const lost = words.includes('YOU LOST.');
+      expect(lost, s.id).toBe(last.result?.winner === 1);
+      if (m.story!.kind === 'heartbreak') {
+        expect(lost).toBe(true);
+        expect(words).toContain('THEIR TURN.');
+        expect(s.sounds.some((c) => c.name === 'lose'), s.id).toBe(true);
+      } else {
+        expect(words).toContain('YOUR TURN.');
+        // behind in the middle, ahead at the end: both scores are shown as they really were
+        expect(words).toContain(`YOU ${m.story!.scoreMid[0]}. THEM ${m.story!.scoreMid[1]}.`);
+        expect(m.story!.scoreMid[0]).toBeLessThan(m.story!.scoreMid[1]);
+        expect(s.facts.scoreAfter[0]).toBeGreaterThan(s.facts.scoreAfter[1]);
+      }
+      // the opponent's turn is told from the player's side of the board
+      expect(words.some((w) => /^(THEY PLACE|YOU LOSE|YOUR HOME)/.test(w)), `${s.id}: ${words.join(' / ')}`).toBe(true);
+      for (let t = 0; t <= s.durationMs; t += 50) expect(wordsOnScreen(s, t), `${s.id} @${t}`).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it('is the long one, loops like the rest, and its counts follow both sides of both turns', () => {
+    for (const { m, s } of built) {
+      expect(s.durationMs).toBeGreaterThanOrEqual(12_000);
+      expect(s.durationMs).toBeLessThanOrEqual(32_000);
+      expect(JSON.stringify(poseAt(s, s.durationMs)), s.id).toBe(JSON.stringify(poseAt(s, 0)));
+      const states = storyStates(m);
+      for (const side of [0, 1] as const) {
+        const total = s.counts.filter((c) => c.side === side).reduce((n, c) => n + c.ticks.at(-1)!.n, 0);
+        expect(total, `${s.id} side ${side}`).toBe(score(states.at(-1)!, side) - score(states[0]!, side));
+      }
+    }
   });
 });

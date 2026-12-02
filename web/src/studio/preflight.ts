@@ -4,7 +4,7 @@
 // page says which promise it would break.
 import { verifyMoment } from '../../../src/studio/moments.js';
 import type { Moment } from '../../../src/studio/moments.js';
-import { LAYOUT, SAFE, poseAt, textAlpha, wordsOnScreen } from '../../../src/studio/script.js';
+import { LAYOUT, SAFE, lengthLimits, poseAt, textAlpha, wordsOnScreen } from '../../../src/studio/script.js';
 import type { ClipScript } from '../../../src/studio/script.js';
 import { CEILING_DB, TARGET_LUFS } from '../../../src/studio/loudness.js';
 
@@ -18,7 +18,8 @@ export const preflight = (script: ClipScript, moments: readonly Moment[], sound?
   for (let t = 0; t <= script.durationMs; t += 50) most = Math.max(most, wordsOnScreen(script, t));
   checks.push({ ok: most <= 6, label: 'Six words or fewer at once', detail: `The most on screen at one time is ${most}.` });
   const seconds = script.durationMs / 1000;
-  checks.push({ ok: seconds >= 8 && seconds <= 20, label: 'Between 8 and 20 seconds', detail: `${seconds.toFixed(1)} s.` });
+  const limits = lengthLimits(script.format);
+  checks.push({ ok: script.durationMs >= limits.min && script.durationMs <= limits.max, label: `Between ${limits.min / 1000} and ${limits.max / 1000} seconds`, detail: `${seconds.toFixed(1)} s.` });
   // words must be readable: clear of the top bar, the caption and the button rail
   const words = [LAYOUT.slots.hook, LAYOUT.slots.bar, LAYOUT.slots.watermark];
   const clear = words.every((r) => r.y >= SAFE.top && r.y + r.h <= SAFE.bottom && (r.x + r.w <= SAFE.right || r.y + r.h <= SAFE.railTop));
@@ -29,7 +30,11 @@ export const preflight = (script: ClipScript, moments: readonly Moment[], sound?
   checks.push({
     ok: bad.length === 0,
     label: script.format === 'spot' || script.format === 'emh' || script.format === 'ab' || script.format === 'blitz' ? 'The answer is correct' : 'Real position, legal move',
-    detail: bad.length ? `The engine rejects ${bad[0]!.m.id}: ${bad[0]!.check.reason}.` : 'Rebuilt from its seed and re-checked by the engine just now: the move is legal and it is the best move.',
+    detail: bad.length
+      ? `The engine rejects ${bad[0]!.m.id}: ${bad[0]!.check.reason}.`
+      : script.format === 'story'
+        ? 'Rebuilt from its seed and replayed by the engine just now: both turns are the real game, move for move.'
+        : 'Rebuilt from its seed and re-checked by the engine just now: the move is legal and it is the best move.',
   });
   if (script.loop) {
     const loops = JSON.stringify(poseAt(script, 0)) === JSON.stringify(poseAt(script, script.durationMs));

@@ -59,7 +59,7 @@ const launch = async (): Promise<Browser> => {
   throw last;
 };
 
-type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps: number; silent?: boolean; answer?: boolean };
+type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps: number; silent?: boolean; answer?: boolean; bed?: boolean };
 type Made = {
   name: string; frames: number; fps: number; sound: 'aac' | 'none' | 'wav'; lufs: number | null; peakDb: number | null; durationMs: number; bytes: number;
   hook: string; facts: { answer: string; board: string; scoreBefore: [number, number]; scoreAfter: [number, number] }; kit: PostKit; captions: string;
@@ -144,8 +144,8 @@ const main = async (): Promise<void> => {
       clips = plan.clips;
       skipped.push(...plan.skipped);
       if (flag('examples')) {
-        // five finished examples: one of each of five formats
-        const want: FormatId[] = ['spot', 'flip', 'comeback', 'howto', 'ab'];
+        // finished examples: one of each of six formats
+        const want: FormatId[] = ['spot', 'flip', 'comeback', 'howto', 'ab', 'story'];
         clips = want.map((f) => clips.find((c) => c.format === f)).filter((c): c is PlannedClip => !!c);
       }
     }
@@ -156,7 +156,7 @@ const main = async (): Promise<void> => {
     const calendar: Parameters<typeof postingCalendar>[0] = [];
     let failedChecks = 0;
     for (const clip of clips) {
-      const spec: Spec = { format: clip.format, momentIds: clip.momentIds, number: clip.number, hookVariant: clip.hookVariant, fps };
+      const spec: Spec = { format: clip.format, momentIds: clip.momentIds, number: clip.number, hookVariant: clip.hookVariant, fps, bed: !flag('no-bed') };
       const made = await make(page, spec, '.');
       const bad = made.checks.filter((c) => !c.ok);
       failedChecks += bad.length;

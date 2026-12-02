@@ -11,7 +11,7 @@
 // a win are only offered when the engine says the move wins.
 import { apply, coordKey, score } from '../engine/index.js';
 import type { Action, Card, State } from '../engine/index.js';
-import { MISSING_CARD_ID, boardChange, moveCards, rebuildMoment } from './moments.js';
+import { MISSING_CARD_ID, boardChange, moveCards, rebuildMoment, storyStates } from './moments.js';
 import type { Moment, MomentDifficulty } from './moments.js';
 import { isBlitzBoard } from './finder.js';
 
@@ -40,7 +40,7 @@ export type Rect = { x: number; y: number; w: number; h: number };
  *   - the hand starts above the caption line, so every card's number is in the clear, and the rest
  *     of the cards runs underneath it, the way the hand sits at the bottom of the game.
  */
-export const COLUMN = Object.freeze({ left: 122, right: 958, centre: 540, width: 836 });
+export const COLUMN = Object.freeze({ left: 134, right: 946, centre: 540, width: 812 });
 
 /** Words that sit beside the button rail (the end card's lines) keep to this narrower column. */
 export const TEXT_COLUMN = Object.freeze({ left: 162, right: 918, width: 756 });
@@ -56,35 +56,40 @@ export const TEXT_COLUMN = Object.freeze({ left: 162, right: 918, width: 756 });
 export const BOARD_UNITS = Object.freeze({ w: 334, h: 367.7, pad: 1.985 });
 
 /**
- * THE SAME AIR above and below the site's name: from the board's lowest edge to the top of the
- * capitals, and from the foot of the capitals to the top of the cards.
+ * THE SAME AIR between the four things on the centre line (owner, 2026-12-02: "space everything a
+ * bit more: the sign on top too close to the board, board to cockpit. Equal spacing but a bit
+ * bigger"): from the foot of the display to the board's highest edge, from the board's lowest edge
+ * to the top of the capitals, and from the foot of the capitals to the top of the cards.
  */
-export const NAME_GAP = 30;
+export const NAME_GAP = 44;
 
-const BOARD = { cx: 540, cy: 906, w: 836 };
+const HOOK = { y: SAFE.top, h: 186 };
+const BOARD = { cx: 540, cy: 904, w: 812 };
 const BOARD_SCALE = BOARD.w / BOARD_UNITS.w;
-/** The lowest pixel of the board's own edge (its drawing has a hair of empty margin below it). */
+/** The highest and lowest pixel of the board's own edge (its drawing has a hair of empty margin). */
+export const BOARD_HEAD = Math.round(BOARD.cy - (BOARD_UNITS.h / 2 - BOARD_UNITS.pad) * BOARD_SCALE);
 export const BOARD_FOOT = Math.round(BOARD.cy + (BOARD_UNITS.h / 2 - BOARD_UNITS.pad) * BOARD_SCALE);
 const NAME = { y: BOARD_FOOT + NAME_GAP, h: 30 };
 
 export const LAYOUT = Object.freeze({
   board: BOARD,
   /** The board is only ever drawn inside this band, so a punch-in never slides under the words above or the name below. */
-  boardBand: { top: 440, bottom: BOARD_FOOT + 10 },
+  boardBand: { top: BOARD_HEAD - 12, bottom: BOARD_FOOT + 12 },
   slots: {
-    hook: { x: 122, y: 236, w: 836, h: 200 },
-    bar: { x: 122, y: 436, w: 836, h: 4 },
+    hook: { x: COLUMN.left, y: HOOK.y, w: COLUMN.width, h: HOOK.h },
+    /** The thin timer of the three quick boards, in the air under the display. */
+    bar: { x: COLUMN.left, y: HOOK.y + HOOK.h + 12, w: COLUMN.width, h: 4 },
     /** Exactly the capitals of the name: the letters fill this box top to bottom. */
     watermark: { x: 340, y: NAME.y, w: 400, h: NAME.h },
     /** The top of this box is the top of the cards. */
-    hand: { x: 122, y: NAME.y + NAME.h + NAME_GAP, w: 836, h: 240 },
+    hand: { x: COLUMN.left, y: NAME.y + NAME.h + NAME_GAP, w: COLUMN.width, h: 236 },
   } as Record<'hook' | 'bar' | 'watermark' | 'hand', Rect>,
 });
 export type SlotName = keyof typeof LAYOUT.slots;
 
 // ---- the script -----------------------------------------------------------------------------
 
-export const FORMATS = ['spot', 'flip', 'comeback', 'emh', 'ab', 'blitz', 'howto', 'close'] as const;
+export const FORMATS = ['spot', 'flip', 'comeback', 'emh', 'ab', 'blitz', 'howto', 'close', 'story'] as const;
 export type FormatId = (typeof FORMATS)[number];
 
 export const FORMAT_INFO: Readonly<Record<FormatId, { name: string; code: string; needs: string }>> = Object.freeze({
@@ -96,7 +101,11 @@ export const FORMAT_INFO: Readonly<Record<FormatId, { name: string; code: string
   blitz: { name: '30-Second Blitz', code: 'b', needs: 'a clear best move on a Blitz board' },
   howto: { name: 'How to Play in 15 Seconds', code: 'h', needs: 'a Bloom and a Blast in one turn' },
   close: { name: 'So Close', code: 's', needs: 'a near miss' },
+  story: { name: 'Two Turns', code: 't', needs: 'two turns in a row worth telling' },
 });
+
+/** How long a clip of each format may be, in ms. The two-turn story is the long one. */
+export const lengthLimits = (format: FormatId): { min: number; max: number } => (format === 'story' ? { min: 12_000, max: 32_000 } : { min: 8_000, max: 20_000 });
 
 export type Tone = 'ivory' | 'amber' | 'green' | 'red' | 'cyan';
 
@@ -109,7 +118,7 @@ export type TextCue = {
   tone: Tone;
   /** A tone per line, where the lines differ ("YOU 9." green over "THEM 6." red). */
   tones?: Tone[];
-  /** Arrives with a short scale pop (move labels, the score slam). */
+  /** Arrives lit across the display from the left, the way a dot display writes (labels, results). */
   pop?: boolean;
   /** Already fully lit at `from` (the first frame is the thumbnail). */
   instant?: boolean;
@@ -121,9 +130,17 @@ export type TileAnim = { key: string; at: number; ms: number; kind: 'land' | 'le
 export type BoardStep = { at: number; from: number; to: number; tiles: TileAnim[]; settle: number };
 export type CamKey = { at: number; zoom: number; focus: string[]; cut?: boolean };
 export type CardPlay = { card: number; at: number; ms: number; to: string };
+/** A card the opponent plays: it comes down from above the board, face up (it is a real card of theirs). */
+export type FoePlay = { card: Card; at: number; ms: number; to: string };
 export type HandCue = {
   cards: Card[];
   plays: CardPlay[];
+  /** The opponent's cards in flight (the two-turn story). */
+  foe?: FoePlay[];
+  /** Cards that have just been drawn: they slide into the fan from below at `at`. */
+  fresh?: { cards: number[]; at: number };
+  /** Cards thrown away at the end of a turn: they slide down out of the fan, which closes up. */
+  drops?: { card: number; at: number }[];
   lit: { cards: number[]; from: number; to: number; tone: Tone }[];
   /** A card that is NOT in the hand, drawn as a dashed outline (the near miss). */
   ghost?: { suit: Card['suit']; rank: number; from: number; to: number };
@@ -151,6 +168,30 @@ export type SoundCue = {
   /** A second bus, so two big sounds can ring together (the game allows one per layer). */
   bus?: 'a' | 'b';
 };
+
+/**
+ * THE COUNT: one number per side of a move, in the game's own form for the number it floats over a
+ * cut (web/src/ui/effects.ts CUT_NUMBER_CSS: the game's numerals in the board's ivory, no box, no
+ * bounce; a big one is a size larger and draws a hairline rule when it is complete). It counts the
+ * points as the tiles change, straight from the scoring rule: a tile is 1, a gold tile 2.
+ */
+export type Count = {
+  /** The hex it sits above (or below, when two counts share a hex). */
+  key: string;
+  below: boolean;
+  /** Whose score it counts. */
+  side: 0 | 1;
+  /** `bad` is anything that costs the player: the game's muted warm red. */
+  tone: 'good' | 'bad';
+  /** A big count: one size larger, with the hairline rule under it. */
+  major: boolean;
+  /** The running total after each tile. */
+  ticks: { at: number; n: number }[];
+  /** When it starts to leave. */
+  leave: number;
+};
+/** How long a count takes to leave (a hold, then up a little and out), as in the game. */
+export const COUNT_LEAVE_MS = 900;
 
 export type Strike = { at: number; ms: number; target: string; area: string[]; cards: 1 | 2 };
 export type Outline = { from: number; to: number; keys: string[]; tone: Tone; dashed?: boolean };
@@ -185,8 +226,8 @@ export type ClipScript = {
    * the player's score lights green, and a red ring on the opponent's home with theirs.
    */
   intro: { from: number; to: number; mine: string; theirs: string } | null;
-  /** The points each tile is worth, rising from it as it changes: +1, +2 on gold, -1 for one of theirs. */
-  points: { at: number; key: string; text: string; tone: Tone; side: 0 | 1; value: number }[];
+  /** The running count of a move's points, set above the tiles it counts (see `Count`). */
+  counts: Count[];
   /** While a move plays, the rest of the board steps back and these hexes keep the light. */
   spots: { from: number; to: number; keys: string[] }[];
   /** A thin progress bar under the hook plate (the three quick puzzles). */
@@ -241,6 +282,17 @@ const swingOf = (before: State, after: State): number => score(after, 0) - score
 export const moveLabel = (_a: Action, before: State, after: State): string => {
   if (after.result?.winner === 0 && after.result.reason === 'strangle') return 'HOME SURROUNDED. YOU WIN.';
   const change = boardChange(before, after);
+  if (before.actor === 1) {
+    // the opponent's move, told from the player's side of the board
+    if (after.result?.winner === 1 && after.result.reason === 'strangle') return 'YOUR HOME IS SURROUNDED.';
+    const theirs = [...change.added, ...change.changed].filter((k) => after.board[k]?.owner === 1).length;
+    const lost = [...change.removed, ...change.changed].filter((k) => before.board[k]?.owner === 0).length;
+    // a tile of their own made stronger changes no score: say what it was
+    if (lost === 0 && theirs >= 1 && score(after, 1) === score(before, 1)) return 'THEY GROW STRONGER.';
+    if (theirs >= 1 && lost >= 1) return `THEY PLACE ${theirs}. YOU LOSE ${lost}.`;
+    if (lost >= 1) return lost === 1 ? 'YOU LOSE 1 TILE.' : `YOU LOSE ${lost} TILES.`;
+    return theirs === 1 ? 'THEY PLACE 1 TILE.' : `THEY PLACE ${theirs} TILES.`;
+  }
   const placed = [...change.added, ...change.changed].filter((k) => after.board[k]?.owner === 0).length;
   const gone = [...change.removed, ...change.changed].filter((k) => before.board[k]?.owner === 1).length;
   const tiles = (n: number): string => (n === 1 ? '1 TILE' : `${n} TILES`);
@@ -248,6 +300,8 @@ export const moveLabel = (_a: Action, before: State, after: State): string => {
   if (gone >= 2) return `${tiles(gone)} WIPED OUT.`;
   if (placed >= 2) return `${tiles(placed)} AT ONCE.`;
   if (gone === 1) return placed ? '1 TILE TAKEN.' : '1 TILE WIPED OUT.';
+  // a tile of the player's own made stronger changes no score: say what it was
+  if (swingOf(before, after) === 0) return placed <= 1 ? '1 TILE STRONGER.' : `${placed} TILES STRONGER.`;
   return `${tiles(Math.max(1, placed))}. ${signed(swingOf(before, after))} POINTS.`;
 };
 
@@ -314,7 +368,7 @@ class Builder {
     this.script = {
       id, format, hookVariant, hookText: '', number, durationMs: 0, loop: false, difficulty: null,
       scenes: [], shots: [], texts: [], sounds: [], strikes: [], outlines: [], bursts: [], rings: [], shakes: [], flashes: [],
-      countdown: [], score: [], clock: null, bars: [], intro: null, points: [], spots: [], endCard: { from: 0, to: 0, mode: 'full', out: 0 },
+      countdown: [], score: [], clock: null, bars: [], intro: null, counts: [], spots: [], endCard: { from: 0, to: 0, mode: 'full', out: 0 },
       facts: { answer: '', answerMove: 'EndAct', swing: 0, scoreBefore: [0, 0], scoreAfter: [0, 0], wins: false, board: '' },
     };
   }
@@ -377,6 +431,8 @@ class Builder {
     const change = boardChange(before, after);
     const target = targetOf(action) ?? change.added[0] ?? change.removed[0] ?? '0,0';
     const isStrike = action.t === 'MegaBomb' || action.t === 'PlayFruit';
+    /** The opponent is the one moving (the two-turn story). */
+    const foe = before.actor === 1;
     // a card's flight is never so slow that it hangs in the air; the tiles take the slow motion
     const flightMs = Math.min(1100, Math.round(420 * stretch));
     const count = change.added.length + change.changed.length + change.removed.length;
@@ -389,7 +445,7 @@ class Builder {
       const strikeMs = Math.round(760 * Math.min(stretch, 1.6));
       const area = action.t === 'MegaBomb' ? [...new Set([target, ...(after.lastResolution?.megaBomb?.destroyed?.map(coordKey) ?? [])])] : [target];
       s.strikes.push({ at, ms: strikeMs, target, area, cards: action.t === 'MegaBomb' ? 2 : 1 });
-      for (const card of moveCards(action)) shot.hand.plays.push({ card, at, ms: Math.round(strikeMs * 0.3), to: target });
+      if (!foe) for (const card of moveCards(action)) shot.hand.plays.push({ card, at, ms: Math.round(strikeMs * 0.3), to: target });
       boardAt = Math.round(at + strikeMs * 0.36);
       if (!opts.quiet) {
         this.sound(at, 'card', { gain: 0.8 });
@@ -406,7 +462,9 @@ class Builder {
     } else {
       const dest = destinations(action);
       dest.forEach((d, i) => {
-        shot.hand.plays.push({ card: d.card, at: at + i * Math.round(70 * stretch), ms: flightMs, to: d.key });
+        const theirs = foe ? before.hands[1].find((c) => c.id === d.card) : undefined;
+        if (theirs) (shot.hand.foe ??= []).push({ card: theirs, at: at + i * Math.round(70 * stretch), ms: flightMs, to: d.key });
+        else shot.hand.plays.push({ card: d.card, at: at + i * Math.round(70 * stretch), ms: flightMs, to: d.key });
         if (!opts.quiet) this.sound(at + i * Math.round(70 * stretch), 'card', { gain: 0.7 });
       });
       boardAt = at + flightMs;
@@ -453,22 +511,42 @@ class Builder {
       t += goneStagger;
     });
     if (gone.length && !isStrike && !opts.quiet) {
-      this.sound(cutFrom, gone.length >= 5 ? 'cutHuge' : gone.length >= 3 ? 'cutBig' : 'cut', { gain: 1 });
+      // the game's own sound for a cut, and its other one when the cut is the player's loss
+      this.sound(cutFrom, foe ? 'cutMe' : gone.length >= 5 ? 'cutHuge' : gone.length >= 3 ? 'cutBig' : 'cut', { gain: 1 });
       s.shakes.push({ at: cutFrom, ms: 300, amp: 7 * k });
     }
     const lastTile = tiles.reduce((n, a) => Math.max(n, a.at + a.ms), boardAt);
-    // THE POINTS, tile by tile: what each hex is worth to each side, straight from the scoring rule
-    // (a tile is 1, a gold tile 2, a home 0). The viewer sees the score being made.
+    // THE COUNT: what the move is worth to each side, counted tile by tile from the scoring rule (a
+    // tile is 1, a gold tile 2, a home 0). One number a side, in the game's own form for a cut.
     const worth = (state: State, key: string, who: 0 | 1): number => {
       const tile = state.board[key];
       return !tile || tile.owner !== who || tile.root ? 0 : state.terrain[key] === 'rich' ? 2 : 1;
     };
-    for (const anim of tiles) {
-      const mine = worth(after, anim.key, 0) - worth(before, anim.key, 0);
-      const theirs = worth(after, anim.key, 1) - worth(before, anim.key, 1);
-      const at = anim.at + Math.round(anim.ms * 0.55);
-      if (mine !== 0) s.points.push({ at, key: anim.key, text: signed(mine), tone: mine > 0 ? 'green' : 'red', side: 0, value: mine });
-      else if (theirs !== 0) s.points.push({ at, key: anim.key, text: signed(theirs), tone: 'red', side: 1, value: theirs });
+    const row = (key: string): number => axial(key)[1] + axial(key)[0] / 2;
+    let taken: string | null = null;
+    for (const side of [before.actor, before.actor === 0 ? 1 : 0] as (0 | 1)[]) {
+      let n = 0;
+      const ticks: { at: number; n: number; key: string }[] = [];
+      for (const anim of tiles) {
+        const d = worth(after, anim.key, side) - worth(before, anim.key, side);
+        if (d === 0) continue;
+        n += d;
+        ticks.push({ at: anim.at + Math.round(anim.ms * 0.55), n, key: anim.key });
+      }
+      if (!ticks.length || n === 0) continue;
+      // it sits above the highest tile it counts; when the other count is already there, below the lowest
+      const high = ticks.reduce((best, x) => (row(x.key) < row(best.key) ? x : best), ticks[0]!);
+      const low = ticks.reduce((best, x) => (row(x.key) > row(best.key) ? x : best), ticks[0]!);
+      const below = high.key === taken;
+      taken ??= high.key;
+      const last = ticks.at(-1)!.at;
+      s.counts.push({
+        key: below ? low.key : high.key, below, side,
+        tone: (side === 0) === n > 0 ? 'good' : 'bad',
+        major: Math.abs(n) >= 3,
+        ticks: ticks.map((x) => ({ at: x.at, n: x.n })),
+        leave: last + 620,
+      });
     }
     s.spots.push({ from: boardAt - 160, to: lastTile + 200, keys: [...new Set(tiles.map((a) => a.key))] });
     const settle = lastTile + 260;
@@ -487,11 +565,12 @@ class Builder {
     s.score.push({ at: boardAt, pair, roll: Math.max(300, lastTile - boardAt), slam: true });
     if (!opts.quiet) this.sound(lastTile, 'lock', { gain: 0.8, bus: 'b' });
     if (after.result?.winner === 0 && !opts.quiet) this.sound(lastTile + 180, 'win', { gain: 1 });
+    if (after.result?.winner === 1 && !opts.quiet) this.sound(lastTile + 180, 'lose', { gain: 1 });
 
     if (opts.label !== false) {
       const words = labelLines(moveLabel(action, before, after));
       if (opts.prefix) words[0] = `${opts.prefix} ${words[0]}`;
-      const tone: Tone = after.result?.winner === 0 ? 'green' : isStrike ? 'red' : 'amber';
+      const tone: Tone = after.result?.winner === 0 ? 'green' : isStrike || foe ? 'red' : 'amber';
       this.text(boardAt + 120, opts.labelUntil ?? settle + 1400, words, 'hook', tone, { pop: true });
       this.label = s.texts.at(-1) ?? null;
     }
@@ -595,6 +674,10 @@ export const hooksFor = (format: FormatId, moments: readonly Moment[]): string[]
       return [['HOW TO PLAY.'], ['LEARN IT IN', '15 SECONDS.'], ['THREE IDEAS.', '15 SECONDS.']];
     case 'close':
       return [['ONE CARD SHORT.'], ['SO CLOSE.'], ['ONE CARD AWAY.']];
+    case 'story':
+      return m.story?.kind === 'heartbreak'
+        ? [['THIS LOOKED', 'SO GOOD.'], ['WATCH IT', 'GO WRONG.'], ['ONE TURN', 'TOO SOON.']]
+        : [['THEY HIT', 'FIRST.'], ['WATCH THE', 'ANSWER.'], ['TWO TURNS.', 'ONE WINNER.']];
   }
 };
 
@@ -622,12 +705,14 @@ export const fits = (format: FormatId, moments: readonly Moment[]): string | nul
       return has('howTo') && m.then ? null : 'needs a Bloom and a Blast in one turn';
     case 'close':
       return has('nearMiss') && m.missing ? null : 'needs a near miss';
+    case 'story':
+      return has('story') && m.story ? null : 'needs two turns in a row worth telling';
   }
 };
 
 export type BuildOptions = { number?: number; hookVariant?: number; look?: Look };
 
-// ---- the eight formats ----------------------------------------------------------------------
+// ---- the formats ----------------------------------------------------------------------------
 
 const spot = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   const before = rebuildMoment(m);
@@ -913,6 +998,108 @@ const close = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   return b.finish(Math.max(10800, settled + 1600));
 };
 
+/**
+ * TWO TURNS (owner, 2026-12-02: "an option for longer clips, with two moves in it. Enemy and then
+ * player comeback. Or grow and then enemy cut and player lost screen."). Both turns are replayed
+ * action by action from the real game: the opponent's cards come down from above, the player's
+ * leave the hand, a drawn card slides into the fan, and the display tells each turn in plain words.
+ */
+const story = (b: Builder, m: Moment, hook: string[]): ClipScript => {
+  const tale = m.story!;
+  const line = tale.line;
+  const states = storyStates(m);
+  const first = states[0]!;
+  const last = states.at(-1)!;
+  const scene = b.scene(m, states);
+  setFacts(b, m, first, last);
+  const keyAt = line.findIndex((a) => JSON.stringify(a) === JSON.stringify(m.key));
+  const they = (n: number): string => (n === 1 ? '1 tile' : `${n} tiles`);
+  const lostTiles = boardChange(states[Math.max(0, states.findIndex((x, i) => i > 0 && x.actor !== first.actor))]!, last).removed.length;
+  b.script.facts.answer = tale.kind === 'strikeBack'
+    ? `they hit first, then you ${describeAnswer(m.key, states[Math.max(0, keyAt)]!)}`
+    : `you ${describeAnswer(m.key, states[Math.max(0, keyAt)]!)}, then they cut ${they(lostTiles)} and win`;
+  // where the second turn begins, and where it starts to act (after its draw)
+  const turn2 = states.findIndex((x, i) => i > 0 && x.actor !== first.actor);
+  let start2 = turn2;
+  while (start2 < line.length && line[start2]!.t === 'Draw') start2++;
+  const moves = (from: number, to: number): number[] => {
+    const out: number[] = [];
+    for (let i = from; i < to; i++) {
+      const c = boardChange(states[i]!, states[i + 1]!);
+      if (c.added.length + c.removed.length + c.changed.length > 0) out.push(i);
+    }
+    return out;
+  };
+  const playAll = (shot: Shot, list: readonly number[], at: number, slow: number): number => {
+    let settled = at;
+    let from = at;
+    for (const i of list) {
+      if (b.label && from > at) b.label.to = from;
+      settled = b.play(shot, i, i + 1, line[i]!, from, slow, { window: 1500 });
+      from = settled + 600;
+    }
+    return settled;
+  };
+  const mid = resultLines(tale.scoreMid);
+  const opening = b.shot(scene, 0, 0);
+  b.script.score.push({ at: 0, pair: b.script.facts.scoreBefore, roll: 0 });
+  b.text(0, 1900, hook, 'hook', 'ivory', { instant: true });
+  b.sound(0, 'deckDown', { gain: 1 });
+  opening.camera.push({ at: 1700, zoom: 1.05, focus: [] });
+  const playerFirst = first.actor === 0;
+  if (playerFirst) {
+    const cards = moves(0, turn2).flatMap((i) => moveCards(line[i]!));
+    opening.hand.lit.push({ cards, from: 500, to: 2000, tone: 'amber' });
+  }
+  // the first turn, and where it leaves the score
+  const firstDone = playAll(opening, moves(0, turn2), 2000, playerFirst ? 0.5 : 0.6);
+  const midAt = firstDone + 1000;
+  if (b.label) b.label.to = midAt - 100;
+  b.text(midAt, midAt + 1600, mid.lines, 'hook', 'ivory', { pop: true, tones: mid.tones });
+  // the second turn: the hand is the player's real hand at that point of the game
+  const turnAt = midAt + 1700;
+  opening.to = turnAt;
+  const reply = b.shot(scene, turnAt, turnAt, start2);
+  const held = new Set(opening.hand.cards.map((c) => c.id));
+  const drawn = reply.hand.cards.filter((c) => !held.has(c.id)).map((c) => c.id);
+  if (drawn.length) {
+    reply.hand.fresh = { cards: drawn, at: turnAt + 80 };
+    b.sound(turnAt + 80, 'draw', { gain: 0.9 });
+  }
+  // a card the player threw away at the end of the first turn leaves the fan while the score is read
+  const kept = new Set(reply.hand.cards.map((c) => c.id));
+  const playedIds = new Set(opening.hand.plays.map((x) => x.card));
+  const thrown = opening.hand.cards.filter((c) => !kept.has(c.id) && !playedIds.has(c.id)).map((c) => c.id);
+  if (thrown.length) {
+    opening.hand.drops = thrown.map((card) => ({ card, at: midAt + 300 }));
+    b.sound(midAt + 300, 'throw', { gain: 0.7 });
+  }
+  const second = moves(start2, line.length);
+  const replyAt = turnAt + 1700;
+  b.text(turnAt, replyAt - 100, [playerFirst ? 'THEIR TURN.' : 'YOUR TURN.'], 'hook', playerFirst ? 'red' : 'green', { pop: true });
+  if (playerFirst) b.sound(turnAt, 'turn', { gain: 0.9 });
+  else {
+    reply.hand.lit.push({ cards: second.flatMap((i) => moveCards(line[i]!)), from: turnAt + 500, to: replyAt, tone: 'amber' });
+    b.riser(replyAt);
+  }
+  reply.camera.push({ at: replyAt - 200, zoom: 1.06, focus: [] });
+  const secondDone = playAll(reply, second, replyAt, playerFirst ? 0.6 : 0.45);
+  // where it ends: the score, and for a lost game the game's own word for it
+  const end = resultLines(b.script.facts.scoreAfter);
+  const resultAt = secondDone + 1000;
+  if (b.label) b.label.to = resultAt - 100;
+  if (last.result?.winner === 0 && last.result.reason === 'strangle') {
+    if (b.label) b.label.to = resultAt + 1800;
+    return b.finish(resultAt + 1900);
+  }
+  b.text(resultAt, resultAt + 1700, end.lines, 'hook', 'ivory', { pop: true, tones: end.tones });
+  if (last.result?.winner !== 1) return b.finish(resultAt + 1800);
+  const lostAt = resultAt + 1800;
+  b.text(lostAt, lostAt + 1700, ['YOU LOST.'], 'hook', 'red', { pop: true });
+  if (!b.script.sounds.some((c) => c.name === 'lose')) b.sound(lostAt, 'lose', { gain: 1 });
+  return b.finish(lostAt + 1800);
+};
+
 /** Build the script for one clip. Throws when the moments do not fit the format. */
 export const buildScript = (format: FormatId, moments: readonly Moment[], o: BuildOptions = {}): ClipScript => {
   const why = fits(format, moments);
@@ -933,6 +1120,7 @@ export const buildScript = (format: FormatId, moments: readonly Moment[], o: Bui
     case 'blitz': return blitz(b, m, hook);
     case 'howto': return howto(b, m, hook);
     case 'close': return close(b, m, hook);
+    case 'story': return story(b, m, hook);
   }
 };
 
@@ -1058,7 +1246,7 @@ export const poseAt = (s: ClipScript, t: number): unknown => {
     // what is lit, not the order the cues were written in: two cues with the same words and light paint the same
     texts: s.texts.map((c) => `${c.slot}:${c.lines.join('|')}:${c.tone}:${Math.round(textAlpha(c, t) * 100)}`).filter((x) => !x.endsWith(':0')).sort(),
     intro: !!s.intro && t >= s.intro.from && t < s.intro.to,
-    lights: s.spots.filter((x) => t >= x.from && t < x.to).length + s.points.filter((x) => t >= x.at && t < x.at + 1000).length,
+    lights: s.spots.filter((x) => t >= x.from && t < x.to).length + s.counts.filter((x) => t >= x.ticks[0]!.at && t < x.leave + COUNT_LEAVE_MS).length,
     lit: shot.hand.lit.filter((l) => t >= l.from && t < l.to).map((l) => l.cards),
     played,
     score: scoreAt(s, t).pair,

@@ -21,32 +21,55 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
   place tiles, bomb theirs).
 - **Four things on one centre line, nothing else.** The display with the words; the board; the
   site's name; the hand. There is no score display and no number display on screen. The score is
-  told by the points that rise from each tile as it changes (+1, +2 on gold, -1) and by the result
-  line. Each clip's number lives in its caption and its file name.
+  told by the count over each move and by the result line. Each clip's number lives in its caption
+  and its file name.
+- **The same air between all four** (44 px): display to board, board to site name, site name to
+  cards. A test holds the three gaps equal.
+- **The count is the game's own number.** One number a side per move ("+4" for what the player
+  gains, "−7" for what the opponent loses), counting up as the tiles change. It is drawn the way
+  the game draws the number over a cut (`CUT_NUMBER_CSS` in `web/src/ui/effects.ts`): the game's
+  numerals in the board's ivory with a soft dark edge, no box, no bounce; a count of three or more
+  is a size larger and draws a hairline rule when it is complete; what costs the player is the
+  game's muted warm red.
 - **FUTASAKU.COM covers nothing** and is set in the game menu's own title face (Besley 800, upper
   case) everywhere it appears: under the board, and bigger on the end card (never in the display's
-  dots). It has a row of its own, with the same air above it (to the board) and below it (to the
-  cards).
+  dots). It has a row of its own.
 - **Use the screen.** The platforms draw their buttons and caption over the picture, so the picture
   may run under them; only what must be read stays clear. The words and the site name sit clear of
-  the top bar, the caption and the button rail. The board is 77% of the frame wide (the tips of its
+  the top bar, the caption and the button rail. The board is 75% of the frame wide (the tips of its
   right-hand hexes run under the rail). The hand starts above the caption line, so every card's
   number is in the clear, and the rest of the cards runs under the caption, the way the hand sits
   at the bottom of the game.
-- **One even background.** The whole frame is the game's near-black with a few faint stars, and
-  nothing else: no glow or panel behind the board. The board is drawn on its own clear layer, so
-  the spotlight and a close-up's soft edges touch only the board, never the background around it.
+- **One background, with a glow that nothing can cut.** The whole frame is one picture: the game's
+  near-black, a few faint stars, and light coming from behind the board. The glow follows the
+  board's own six-sided outline, is brightest at its edge and falls away on a bell curve, first
+  close and warm, then as a wide faint haze that reaches the display and the cards. It is worked
+  out for every pixel of the frame in fractions of a level and dithered, so there is no edge, no
+  square and no banding. The board is drawn on its own clear layer over it, so the spotlight and a
+  close-up's soft edges touch only the board.
 - **Slow enough to follow.** Every move is stretched by one pace value (`PACE` in
   `src/studio/script.ts`); a tile never takes less than a quarter of a second, and a long run of
   tiles is fitted into its window so no clip drags.
 - **Every clip loops.** The end card covers the frame, the first position is put back behind it,
-  and the card lifts: the last frame is the first frame, pixel for pixel, in all eight formats.
+  and the card lifts: the last frame is the first frame, pixel for pixel, in all nine formats.
+
+How it moves (the "opposite of cringe" pass: elegant, tactile, quiet technology):
+
+- **The display writes its words** from the left, the way a dot display does, with the newest
+  column a little brighter. Nothing pops, scales or bounces.
+- **An impact is felt, not flashed.** The board dips a hair, like a key going down, and comes back
+  on one damped swing; the light behind it flares around its edge for a beat. No white frame over
+  the picture, no sideways shake.
+- **Tiles and cards have weight.** A tile that lands sends one hairline ring out from its own edge;
+  a card in the air leaves two faint after-images behind it.
+- **Light crosses the glass.** Once, just after the clip opens, a slow band of light crosses the
+  display; on the end card one crosses the letters of FUTASAKU.COM, and only the letters.
 
 What makes a move easy to read (all of it only in the studio, none of it in the game):
 
 - **Who is who, without a word:** in the first second a green ring pulses on the player's home and
   a red one on the opponent's.
-- **The points rise from the tiles:** each changed tile shows what it is worth, in its side's colour.
+- **The count:** one number a side, in the game's own form (above).
 - **The spotlight:** while a move plays, the rest of the board steps back, and a tile about to be
   wiped out is ringed in red just before it goes.
 - **The result line:** after the move, the display gives both scores in plain words.
@@ -55,7 +78,7 @@ What makes a move easy to read (all of it only in the studio, none of it in the 
 
 | Part | Where | What it is |
 | --- | --- | --- |
-| Moments | `src/studio/moments.ts`, `finder.ts` | Hard bots (8 and 9) play each other on the Practice board and campaign boards 11-70. Every position is scored; the kinds are: one clear best move, big Blast / Bloom / Bomb, gold chain, comeback, last-card finish, near miss, full flip, and "a Bloom and a Blast in one turn" (the explainer). Each has a satisfaction score (swing, tiles changed, gold, readability, surprise, run-up) and a difficulty (how many wrong moves look plausible). |
+| Moments | `src/studio/moments.ts`, `finder.ts` | Hard bots (8 and 9) play each other on the Practice board and campaign boards 11-70. Every position is scored; the kinds are: one clear best move, big Blast / Bloom / Bomb, gold chain, comeback, last-card finish, near miss, full flip, "a Bloom and a Blast in one turn" (the explainer), and the two-turn story (every pair of turns in a row is read; it is kept when the lead really changes hands, or when a turn that grew is cut down and the game is lost). Each has a satisfaction score (swing, tiles changed, gold, readability, surprise, run-up) and a difficulty (how many wrong moves look plausible). |
 | Library | `web/studio-data/moments.json` | The best of each kind, as seed + action log + key move. Only the studio's own build reads it. |
 | Scripts | `src/studio/script.ts` | One timeline per format, at millisecond times, on real engine states only. Pure. |
 | Planner, post kit | `src/studio/planner.ts`, `postkit.ts`, `extras.ts` | Generate a week, the posting log, "what's working", captions, hashtags, tracked links, the posting calendar, the runway. Pure. |
@@ -63,6 +86,7 @@ What makes a move easy to read (all of it only in the studio, none of it in the 
 | Board capture | `web/src/studio/capture.ts`, `raster.ts` | The game's own `BoardView`, with the live 0.75 finish and the `#board` rules, is drawn off-screen and photographed. The capture is pixel-identical to the live board. A clip animates between photographs of real states; it never draws a tile itself. |
 | Painter | `web/src/studio/render.ts` | `drawFrame(script, art, t)`: one 1080 x 1920 frame for one time. No clock, no state between calls. |
 | Sound | `web/src/studio/audio.ts` | The game's own takes, played by the game's own `RecordedFx` into an OfflineAudioContext at exact cue times, then brought to about -14 LUFS with no sample over -1.5 dBFS. |
+| Background notes | `src/studio/ambience.ts`, `audio.ts` | The game's glass notes (its one key), an octave down, one every two beats at about 90 bpm, in a phrase that returns every four bars, played into a six-second dark room and laid about 17 dB under the clip. The room's tail is folded back onto the start, so a looping clip's bed loops too. A switch on the page ("Background notes") and `--no-bed` leave it out. |
 | Export | `web/src/studio/export.ts` | Frame by frame on a virtual clock into the browser's H.264 encoder (WebCodecs), muxed by `mp4-muxer` (a dev dependency loaded only on this page). |
 | Page | `web/src/studio/main.ts`, `web/content/` | Gallery, detail view, export, post kit, planner. |
 
@@ -92,8 +116,9 @@ Art Lab is built. The game's bundle never imports it (`web/tests/studio-route.te
 
 ## The formats
 
-Each is 8 to 20 seconds, 9:16, hook lit on the first frame, six words or fewer on screen at once,
-with two or three hook lines to test. Every one loops back into its own first frame.
+Each is 8 to 20 seconds (Two Turns: 12 to 32), 9:16, hook lit on the first frame, six words or
+fewer on screen at once, with two or three hook lines to test. Every one loops back into its own
+first frame.
 
 | Format | Id | What it does |
 | --- | --- | --- |
@@ -105,6 +130,7 @@ with two or three hook lines to test. Every one loops back into its own first fr
 | 30-Second Blitz | `b001` | The real 30-second turn clock, run fast, ending on the move. Only positions on boards Blitz plays (campaign 30-70). |
 | How to Play in 15 Seconds | `h001` | Exactly 15 s: match cards, place tiles, bomb theirs. The one to pin. |
 | So Close | `s001` | One card short of a huge move, shown only as outlines, then what was really played. |
+| Two Turns | `t001` | The longer clip: two turns in a row, exactly as two Hard bots played them. Either the opponent hits first and the player's turn takes it back ("YOU 6. THEM 12." then "YOU 9. THEM 5."), or the player grows, the opponent cuts, and the game is lost ("YOU LOST."). The opponent's cards come down from above the board, a drawn card slides into the hand, a thrown one leaves it. Pick "Two Turns" in the format list; a week of 8 or more includes one. |
 
 ## Extras
 
@@ -123,7 +149,8 @@ npm run studio:dev                               # the page at http://localhost:
 npx tsx scripts/studio-find.ts --games=1500 --jobs=3   # rebuild the library (about 17 minutes)
 npx tsx scripts/studio-export.ts --week=7        # a week of clips, covers, captions, calendar
 npx tsx scripts/studio-export.ts --week=14 --fps=60 --silent --answers
-npx tsx scripts/studio-export.ts --examples      # one of each of five formats
+npx tsx scripts/studio-export.ts --examples      # one of each of six formats
+npx tsx scripts/studio-export.ts --week=7 --no-bed    # without the background notes
 ```
 
 The command-line exporter drives the same page in headless Chromium. That browser build cannot
@@ -148,7 +175,8 @@ node --import tsx web/e2e/content-studio.ts      # the lock, the page, a real ex
 Every saved moment rebuilds twice to the same position and passes the full re-check; every answer is
 the best move by a clear margin; the finder is deterministic and reads no clock, randomness or I/O;
 every format builds on real states, stays inside the safe zones and the centred column, and uses only
-the game's sounds and LED alphabet; the loop's last frame equals its first.
+the game's sounds and LED alphabet; the loop's last frame equals its first; every two-turn story is
+replayed action by action and each action is legal where it is played.
 
 ## Boundaries
 

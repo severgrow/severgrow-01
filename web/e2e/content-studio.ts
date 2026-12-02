@@ -159,7 +159,8 @@ try {
     }
     return out;
   }, ROOT);
-  // ---- THE BACKGROUND IS ONE EVEN FIELD (owner: "the background creates a square under the board")
+  // ---- THE GLOW BEHIND THE BOARD IS SMOOTH (owner: "it was cut to square rather than smooth.
+  // Bring it back but blur it nicely into whatever's around")
   const field = await page.evaluate(async (root) => {
     const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
     const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
@@ -172,26 +173,35 @@ try {
     c.height = 1920;
     const g = c.getContext('2d')!;
     R.drawFrame(g, script, art, 0);
-    // the commonest colour in a patch (the stars are a few pixels; the field is the rest)
-    const patches: Record<string, [number, number, number, number]> = {
-      aboveTheBoard: [10, 250, 90, 150], besideTheBoardLeft: [10, 700, 90, 400], besideTheBoardRight: [980, 700, 90, 400],
-      atTheBoardsTopEdge: [10, 400, 90, 80], atTheBoardsBottomEdge: [10, 1360, 90, 80], belowTheBoard: [10, 1700, 90, 150], inTheBoardsCorner: [140, 470, 60, 40],
-    };
-    const out: Record<string, string> = {};
-    for (const [name, [x, y, w, h]] of Object.entries(patches)) {
-      const d = g.getImageData(x, y, w, h).data;
-      const seen = new Map<string, number>();
-      for (let i = 0; i < d.length; i += 4) seen.set(`${d[i]},${d[i + 1]},${d[i + 2]}`, (seen.get(`${d[i]},${d[i + 1]},${d[i + 2]}`) ?? 0) + 1);
-      out[name] = [...seen.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+    // the middle brightness of each 16 px patch along a line (the stars are a few pixels; the field is the rest)
+    const lines: Record<string, number[]> = { downTheLeftEdge: [], downTheRightEdge: [], acrossUnderTheBoard: [] };
+    for (const [name, x0, y0, dx, dy, n] of [['downTheLeftEdge', 16, 240, 0, 16, 100], ['downTheRightEdge', 1048, 240, 0, 16, 100], ['acrossUnderTheBoard', 0, S.BOARD_FOOT + 10, 16, 0, 67]] as const) {
+      for (let k = 0; k < n; k++) {
+        const d = g.getImageData(x0 + dx * k, y0 + dy * k, 16, 16).data;
+        const lum: number[] = [];
+        for (let i = 0; i < d.length; i += 4) lum.push((d[i]! + d[i + 1]! + d[i + 2]!) / 3);
+        lum.sort((a, b) => a - b);
+        lines[name]!.push(lum[128]!);
+      }
     }
-    return { out, background: R.BACKGROUND };
+    const corner = g.getImageData(0, 0, 24, 24).data;
+    return { lines, corner: [corner[0], corner[1], corner[2]], foot: S.BOARD_FOOT };
   }, ROOT);
-  const colours = new Set(Object.values(field.out));
-  check(colours.size === 1, `the background is the same colour above, beside, around and below the board (${JSON.stringify(field.out)})`);
-  check([...colours][0] === '10,10,11' && field.background === '#0a0a0b', 'and that colour is the one background colour');
+  for (const [name, line] of Object.entries(field.lines)) {
+    let step = 0;
+    for (let i = 1; i < line.length; i++) step = Math.max(step, Math.abs(line[i]! - line[i - 1]!));
+    check(step <= 2.5, `${name}: the light changes by a hair from patch to patch, never in a step (biggest change ${step.toFixed(1)} levels)`);
+  }
+  const left = field.lines.downTheLeftEdge!;
+  const right = field.lines.downTheRightEdge!;
+  const under = field.lines.acrossUnderTheBoard!;
+  check(Math.max(...left) - Math.min(...left) >= 3, `the glow is there: the edge of the frame is lighter beside the board than far from it (${Math.min(...left).toFixed(1)} to ${Math.max(...left).toFixed(1)})`);
+  check(Math.max(...under) - under[0]! >= 10, `and brightest close under the board (${under[0]!.toFixed(1)} at the edge, ${Math.max(...under).toFixed(1)} under the board)`);
+  check(left.every((v, i) => Math.abs(v - right[i]!) <= 1.5), 'it is the same on the left as on the right');
+  check(field.corner.every((v, i) => Math.abs(v! - [10, 10, 11][i]!) <= 3), `far from the board the frame is still the game's near-black (${field.corner.join(',')})`);
 
   for (const seam of seams) check(seam.worst === 0, `${seam.format}: the last frame is the first frame, pixel for pixel (worst difference ${seam.worst})`);
-  check(seams.length === 8, 'all eight formats were checked for their loop');
+  check(seams.length === 9, 'all nine formats were checked for their loop');
 
   // ---- A REAL EXPORT, through the same door the command line uses ---------------------------
   const made = await page.evaluate(async () => {
