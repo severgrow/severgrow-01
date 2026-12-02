@@ -1,0 +1,868 @@
+// CONTENT STUDIO — the CLIP SCRIPTS: one timeline per format (pure; no DOM, no clocks, no I/O).
+//
+// A script is everything a clip does, at exact millisecond times: which real engine state is on
+// the board, which tiles turn when, where the camera looks, which words are lit, which of the
+// game's own sounds play. The page paints a script at any time `t`, the exporter steps the same
+// script frame by frame, and the sound mixer reads the same cue list. One source, so a video
+// cannot drift from its preview or its sound.
+//
+// THE ONE RULE: every board in a script is an engine state reached by legal moves from a moment
+// that `verifyMoment` accepts. A script never invents a tile, a card or a score; hooks that claim
+// a win are only offered when the engine says the move wins.
+import { apply, coordKey, score } from '../engine/index.js';
+import type { Action, Card, State } from '../engine/index.js';
+import { MISSING_CARD_ID, boardChange, moveCards, rebuildMoment } from './moments.js';
+import type { Moment, MomentDifficulty } from './moments.js';
+import { isBlitzBoard } from './finder.js';
+
+// ---- the frame ------------------------------------------------------------------------------
+
+export const FRAME = Object.freeze({ w: 1080, h: 1920 });
+/** TikTok and Shorts cover the top ~12%, the bottom ~20% and the right ~15%. */
+export const SAFE = Object.freeze({ left: 54, right: 918, top: 232, bottom: 1536 });
+
+export type Rect = { x: number; y: number; w: number; h: number };
+
+/** Where things sit, in frame pixels. Every text slot is inside `SAFE` (a test holds this). */
+export const LAYOUT = Object.freeze({
+  board: { cx: 486, cy: 934, w: 800 },
+  slots: {
+    hook: { x: 70, y: 236, w: 832, h: 252 },
+    tag: { x: 596, y: 500, w: 306, h: 66 },
+    score: { x: 70, y: 496, w: 206, h: 80 },
+    clock: { x: 70, y: 584, w: 206, h: 76 },
+    count: { x: 346, y: 814, w: 280, h: 240 },
+    letter: { x: 70, y: 1262, w: 150, h: 104 },
+    watermark: { x: 346, y: 1380, w: 280, h: 30 },
+    hand: { x: 70, y: 1414, w: 832, h: 120 },
+    endLower: { x: 110, y: 584, w: 752, h: 236 },
+  } as Record<'hook' | 'tag' | 'score' | 'clock' | 'count' | 'letter' | 'watermark' | 'hand' | 'endLower', Rect>,
+});
+export type SlotName = keyof typeof LAYOUT.slots;
+
+// ---- the script -----------------------------------------------------------------------------
+
+export const FORMATS = ['spot', 'flip', 'comeback', 'emh', 'ab', 'blitz', 'howto', 'close'] as const;
+export type FormatId = (typeof FORMATS)[number];
+
+export const FORMAT_INFO: Readonly<Record<FormatId, { name: string; code: string; needs: string }>> = Object.freeze({
+  spot: { name: 'Spot the Move', code: 'p', needs: 'a puzzle' },
+  flip: { name: 'Satisfying Flip', code: 'f', needs: 'a big Blast, Bloom or flip' },
+  comeback: { name: 'Comeback', code: 'c', needs: 'a comeback' },
+  emh: { name: 'Easy / Medium / Hard', code: 'e', needs: 'one easy, one medium and one hard puzzle' },
+  ab: { name: 'Would You Play It?', code: 'w', needs: 'a puzzle with a second move' },
+  blitz: { name: '30-Second Blitz', code: 'b', needs: 'a puzzle on a Blitz board' },
+  howto: { name: 'How to Play in 15 Seconds', code: 'h', needs: 'a Bloom and a Blast in one turn' },
+  close: { name: 'So Close', code: 's', needs: 'a near miss' },
+});
+
+export type Tone = 'ivory' | 'amber' | 'green' | 'red' | 'cyan';
+
+export type TextCue = {
+  from: number;
+  to: number;
+  lines: string[];
+  slot: 'hook' | 'tag' | 'letter';
+  tone: Tone;
+  /** Arrives with a short scale pop (move labels, the score slam). */
+  pop?: boolean;
+  /** Already fully lit at `from` (the first frame is the thumbnail). */
+  instant?: boolean;
+  /** Still fully lit at `to` (a loop's last frame is its first frame). */
+  stay?: boolean;
+};
+
+export type TileAnim = { key: string; at: number; ms: number; kind: 'land' | 'leave' | 'turn' };
+export type BoardStep = { at: number; from: number; to: number; tiles: TileAnim[]; settle: number };
+export type CamKey = { at: number; zoom: number; focus: string[]; cut?: boolean };
+export type CardPlay = { card: number; at: number; ms: number; to: string };
+export type HandCue = {
+  cards: Card[];
+  plays: CardPlay[];
+  lit: { cards: number[]; from: number; to: number; tone: Tone }[];
+  /** A card that is NOT in the hand, drawn as a dashed outline (the near miss). */
+  ghost?: { suit: Card['suit']; rank: number; from: number; to: number };
+  /** Every played card is back in the hand from this time (the loop's rewind). */
+  resetAt?: number;
+};
+export type Shot = {
+  from: number;
+  to: number;
+  scene: number;
+  start: number;
+  steps: BoardStep[];
+  hand: HandCue;
+  camera: CamKey[];
+};
+export type Scene = { momentId: string; level: number | null; states: State[] };
+
+export type SoundCue = {
+  at: number;
+  /** A name from the game's own sound palette (web/src/ui/recorded.ts PALETTE). */
+  name: string;
+  step?: number;
+  semis?: number;
+  gain?: number;
+  /** A second bus, so two big sounds can ring together (the game allows one per layer). */
+  bus?: 'a' | 'b';
+};
+
+export type Strike = { at: number; ms: number; target: string; area: string[]; cards: 1 | 2 };
+export type Outline = { from: number; to: number; keys: string[]; tone: Tone; dashed?: boolean };
+export type Burst = { at: number; key: string; kind: 'gold' | 'ember' | 'dust'; count: number };
+
+export type ClipScript = {
+  id: string;
+  format: FormatId;
+  hookVariant: number;
+  hookText: string;
+  number: number;
+  durationMs: number;
+  loop: boolean;
+  difficulty: MomentDifficulty | null;
+  scenes: Scene[];
+  shots: Shot[];
+  texts: TextCue[];
+  sounds: SoundCue[];
+  strikes: Strike[];
+  outlines: Outline[];
+  bursts: Burst[];
+  rings: { at: number; ms: number; key: string }[];
+  shakes: { at: number; ms: number; amp: number }[];
+  flashes: { at: number; ms: number; alpha: number }[];
+  countdown: { at: number; ms: number; n: number }[];
+  /** The LED score: the pair shown from `at`, rolling to it over `roll` ms; `slam` pops the plate. */
+  score: { at: number; pair: [number, number]; roll: number; slam?: boolean }[];
+  /** The Blitz clock: seconds shown between two times (it holds its last value afterwards). */
+  clock: { from: number; to: number; secFrom: number; secTo: number } | null;
+  /** A thin progress bar under the hook plate (the three quick puzzles). */
+  bars: { from: number; to: number }[];
+  endCard: { from: number; to: number; mode: 'full' | 'lower' };
+  /** What the clip really shows, for the post kit and the report. */
+  facts: {
+    answer: string;
+    answerMove: Action['t'];
+    swing: number;
+    scoreBefore: [number, number];
+    scoreAfter: [number, number];
+    wins: boolean;
+    board: string;
+  };
+};
+
+// ---- small helpers --------------------------------------------------------------------------
+
+const axial = (key: string): [number, number] => {
+  const [q, r] = key.split(',').map(Number);
+  return [q ?? 0, r ?? 0];
+};
+const hexDistance = (a: string, b: string): number => {
+  const [aq, ar] = axial(a);
+  const [bq, br] = axial(b);
+  return (Math.abs(aq - bq) + Math.abs(ar - br) + Math.abs(aq + ar - bq - br)) / 2;
+};
+
+export const wordsIn = (lines: readonly string[]): number => lines.join(' ').split(/\s+/).filter((w) => /[A-Z0-9]/i.test(w)).length;
+
+const targetOf = (a: Action): string | null =>
+  a.t === 'Sprout' ? coordKey(a.coord) : a.t === 'PlayFruit' || a.t === 'MegaBomb' ? coordKey(a.target) : a.t === 'Bloom' ? coordKey(a.hexes[0]!) : null;
+
+const destinations = (a: Action): { card: number; key: string }[] =>
+  a.t === 'Bloom' ? a.cards.map((card, i) => ({ card, key: coordKey(a.hexes[i]!) })) : a.t === 'Sprout' ? [{ card: a.card, key: coordKey(a.coord) }] : [];
+
+const sortHand = (cards: readonly Card[]): Card[] => [...cards].sort((a, b) => (a.suit ?? 9) - (b.suit ?? 9) || a.rank - b.rank || a.id - b.id);
+
+const signed = (n: number): string => (n >= 0 ? `+${n}` : `-${Math.abs(n)}`);
+
+/** The move's name in the game's own words (docs/SPEC.md, Player names). */
+export const moveName = (a: Action, before: State): string => {
+  if (a.t === 'MegaBomb') return 'BLAST';
+  if (a.t === 'PlayFruit') return 'BOMB';
+  if (a.t === 'Bloom') return 'BLOOM';
+  if (a.t === 'Sprout') {
+    const on = before.board[coordKey(a.coord)];
+    return on && on.owner !== before.actor ? 'TAKE' : 'GROW';
+  }
+  return a.t.toUpperCase();
+};
+
+const swingOf = (before: State, after: State): number => score(after, 0) - score(after, 1) - (score(before, 0) - score(before, 1));
+
+/** The label a move earns: "BLAST +7", or the win in the game's words. */
+export const moveLabel = (a: Action, before: State, after: State): string => {
+  if (after.result?.winner === 0 && after.result.reason === 'strangle') return 'HOME SURROUNDED!';
+  return `${moveName(a, before)} ${signed(swingOf(before, after))}`;
+};
+
+const describeAnswer = (a: Action, before: State): string => {
+  const hand = before.hands[0];
+  const SUITS = ['Moss', 'Ash', 'Dew', 'Ember'];
+  const card = (id: number): string => {
+    const c = hand.find((h) => h.id === id);
+    return !c ? 'a card' : c.suit === null ? 'Bomb' : `${SUITS[c.suit]} ${c.rank}`;
+  };
+  const name = moveName(a, before);
+  if (a.t === 'Bloom') return `Bloom with ${a.cards.map(card).join(', ')}`;
+  if (a.t === 'MegaBomb') return 'Blast: both Bombs together';
+  if (a.t === 'PlayFruit') return 'the Bomb';
+  if (a.t === 'Sprout') return `${name === 'TAKE' ? 'Take with' : 'Grow'} the ${card(a.card)}`;
+  return name;
+};
+
+// ---- the builder ----------------------------------------------------------------------------
+
+/** How loud the look is, 1-10 (the game is a 3). It scales zoom, shake, flashes and particles. */
+export type Look = { loudness: number };
+export const DEFAULT_LOOK: Look = Object.freeze({ loudness: 7 });
+const amount = (look: Look): number => Math.max(0.2, Math.min(1.5, look.loudness / 7));
+
+class Builder {
+  readonly script: ClipScript;
+  constructor(id: string, format: FormatId, number: number, hookVariant: number, readonly look: Look) {
+    this.script = {
+      id, format, hookVariant, hookText: '', number, durationMs: 0, loop: false, difficulty: null,
+      scenes: [], shots: [], texts: [], sounds: [], strikes: [], outlines: [], bursts: [], rings: [], shakes: [], flashes: [],
+      countdown: [], score: [], clock: null, bars: [], endCard: { from: 0, to: 0, mode: 'full' },
+      facts: { answer: '', answerMove: 'EndAct', swing: 0, scoreBefore: [0, 0], scoreAfter: [0, 0], wins: false, board: '' },
+    };
+  }
+
+  scene(m: Moment, states: State[]): number {
+    this.script.scenes.push({ momentId: m.id, level: m.level, states });
+    return this.script.scenes.length - 1;
+  }
+
+  shot(scene: number, from: number, to: number, start = 0): Shot {
+    const state = this.script.scenes[scene]!.states[start]!;
+    const shot: Shot = { from, to, scene, start, steps: [], hand: { cards: sortHand(state.hands[0]), plays: [], lit: [] }, camera: [{ at: from, zoom: 1, focus: [] }] };
+    this.script.shots.push(shot);
+    return shot;
+  }
+
+  text(from: number, to: number, lines: string[], slot: TextCue['slot'] = 'hook', tone: Tone = 'ivory', extra: Partial<TextCue> = {}): void {
+    this.script.texts.push({ from, to, lines, slot, tone, ...extra });
+  }
+
+  sound(at: number, name: string, extra: Partial<SoundCue> = {}): void {
+    this.script.sounds.push({ at: Math.max(0, Math.round(at)), name, ...extra });
+  }
+
+  /** A hard cut between two shots: one bright frame and the card-flip take. */
+  cut(at: number): void {
+    this.script.flashes.push({ at, ms: 130, alpha: 0.22 * amount(this.look) });
+    this.sound(at, 'flip', { gain: 0.7 });
+  }
+
+  /** 3 · 2 · 1 with a soft tick each, `each` ms apart. */
+  count(at: number, each: number): number {
+    [3, 2, 1].forEach((n, i) => {
+      this.script.countdown.push({ at: at + i * each, ms: each, n });
+      this.sound(at + i * each, 'timer', { gain: 0.75 + i * 0.12 });
+    });
+    return at + 3 * each;
+  }
+
+  /** The riser into a reveal: the game's soft swell, ending as the move begins. */
+  riser(endsAt: number): void {
+    this.sound(endsAt - 1250, 'rise', { gain: 1, bus: 'b' });
+  }
+
+  /**
+   * Play one real move on a shot: cards leave the hand, tiles turn one after another, the camera
+   * punches in, the score rolls. `slow` stretches time (0.45 = slow motion). Returns when the
+   * board has settled.
+   */
+  play(shot: Shot, from: number, to: number, action: Action, at: number, slow = 1, opts: { label?: boolean; labelSlot?: TextCue['slot']; prefix?: string; quiet?: boolean; labelUntil?: number } = {}): number {
+    const s = this.script;
+    const scene = s.scenes[shot.scene]!;
+    const before = scene.states[from]!;
+    const after = scene.states[to]!;
+    const k = amount(this.look);
+    const stretch = 1 / slow;
+    const change = boardChange(before, after);
+    const target = targetOf(action) ?? change.added[0] ?? change.removed[0] ?? '0,0';
+    const isStrike = action.t === 'MegaBomb' || action.t === 'PlayFruit';
+    const flightMs = Math.round(420 * stretch);
+    const stagger = Math.round(95 * stretch);
+    const landMs = Math.round(250 * stretch);
+    let boardAt: number;
+
+    if (isStrike) {
+      const strikeMs = Math.round(760 * Math.min(stretch, 1.6));
+      const area = action.t === 'MegaBomb' ? [...new Set([target, ...(after.lastResolution?.megaBomb?.destroyed?.map(coordKey) ?? [])])] : [target];
+      s.strikes.push({ at, ms: strikeMs, target, area, cards: action.t === 'MegaBomb' ? 2 : 1 });
+      for (const card of moveCards(action)) shot.hand.plays.push({ card, at, ms: Math.round(strikeMs * 0.3), to: target });
+      boardAt = Math.round(at + strikeMs * 0.36);
+      if (!opts.quiet) {
+        this.sound(at, 'card', { gain: 0.8 });
+        if (action.t === 'MegaBomb') {
+          // the heavier hit: the Blast, with the Bomb's own take under it a fourth lower
+          this.sound(boardAt - 40, 'blast', { gain: 1 });
+          this.sound(boardAt - 40, 'bomb', { gain: 0.7, semis: -5, bus: 'b' });
+        } else this.sound(boardAt - 40, 'bomb', { gain: 1 });
+      }
+      s.shakes.push({ at: boardAt, ms: action.t === 'MegaBomb' ? 520 : 340, amp: (action.t === 'MegaBomb' ? 16 : 9) * k });
+      s.flashes.push({ at: boardAt, ms: 150, alpha: (action.t === 'MegaBomb' ? 0.5 : 0.3) * k });
+      s.rings.push({ at: boardAt, ms: 620, key: target });
+      s.bursts.push({ at: boardAt, key: target, kind: 'ember', count: Math.round((action.t === 'MegaBomb' ? 46 : 22) * k) });
+    } else {
+      const dest = destinations(action);
+      dest.forEach((d, i) => {
+        shot.hand.plays.push({ card: d.card, at: at + i * Math.round(70 * stretch), ms: flightMs, to: d.key });
+        if (!opts.quiet) this.sound(at + i * Math.round(70 * stretch), 'card', { gain: 0.7 });
+      });
+      boardAt = at + flightMs;
+      if (action.t === 'Bloom' && !opts.quiet) this.sound(boardAt - 80, dest.length >= 5 ? 'bloomGrand' : 'bloom', { gain: 0.9, bus: 'b' });
+    }
+
+    // The tiles, in the order the eye follows: the move's own hexes first, then outward.
+    const named = action.t === 'Bloom' ? action.hexes.map(coordKey) : [target];
+    const order = (keys: string[]): string[] => [...keys].sort((a, b) => {
+      const ia = named.indexOf(a);
+      const ib = named.indexOf(b);
+      if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      return hexDistance(a, target) - hexDistance(b, target) || a.localeCompare(b);
+    });
+    const placed = order([...change.added, ...change.changed]);
+    const gone = order(change.removed);
+    const tiles: TileAnim[] = [];
+    let t = boardAt;
+    placed.forEach((key, i) => {
+      tiles.push({ key, at: t, ms: landMs, kind: before.board[key] ? 'turn' : 'land' });
+      if (!opts.quiet) {
+        const strength = after.board[key]?.strength ?? 1;
+        // rising pitch, one note per tile: a Bloom climbs, a single tile sounds its own value
+        if (action.t === 'Bloom') this.sound(t, 'bloomCard', { step: Math.min(8, i), gain: 0.95 });
+        else this.sound(t, before.board[key] ? 'landTake' : 'land', { step: Math.max(0, Math.min(8, strength - 1)), gain: 1 });
+      }
+      if (after.terrain[key] === 'rich') {
+        s.bursts.push({ at: t + landMs * 0.6, key, kind: 'gold', count: Math.round(26 * k) });
+        if (!opts.quiet) this.sound(t + landMs * 0.6, 'gold', { step: 0, gain: 1 });
+      } else if (!isStrike) s.bursts.push({ at: t + landMs * 0.6, key, kind: 'dust', count: Math.round(8 * k) });
+      t += stagger;
+    });
+    if (!isStrike && placed.length) {
+      s.shakes.push({ at: boardAt + landMs * 0.6, ms: 220, amp: 4 * k });
+      s.flashes.push({ at: boardAt + landMs * 0.6, ms: 110, alpha: 0.14 * k });
+    }
+    const goneStagger = isStrike ? Math.round(60 * stretch) : stagger;
+    if (!isStrike && gone.length) t += Math.round(120 * stretch);
+    const cutFrom = t;
+    gone.forEach((key, i) => {
+      tiles.push({ key, at: t, ms: landMs, kind: 'leave' });
+      // rising pitch as the tiles go, one glass note each
+      if (!opts.quiet) this.sound(t, 'paint', { step: Math.min(8, i), gain: 0.9, bus: 'b' });
+      t += goneStagger;
+    });
+    if (gone.length && !isStrike && !opts.quiet) {
+      this.sound(cutFrom, gone.length >= 5 ? 'cutHuge' : gone.length >= 3 ? 'cutBig' : 'cut', { gain: 1 });
+      s.shakes.push({ at: cutFrom, ms: 300, amp: 7 * k });
+    }
+    const lastTile = tiles.reduce((n, a) => Math.max(n, a.at + a.ms), boardAt);
+    const settle = lastTile + 260;
+    shot.steps.push({ at: boardAt, from, to, tiles, settle });
+
+    // The camera: punch in on the move, drift across the change, pull back once it has settled.
+    const focus = [...new Set([...named, ...placed, ...gone])].slice(0, 12);
+    const zoom = 1 + (isStrike ? 0.5 : 0.42) * Math.min(1.2, k);
+    shot.camera.push({ at: Math.max(shot.from, at - 60), zoom: shot.camera.at(-1)?.zoom ?? 1, focus: shot.camera.at(-1)?.focus ?? [] });
+    shot.camera.push({ at: boardAt, zoom, focus: focus.slice(0, 3) });
+    shot.camera.push({ at: lastTile, zoom: zoom * 0.96, focus });
+    shot.camera.push({ at: settle + 500, zoom: 1, focus: [] });
+
+    // The score rolls as the tiles change and slams when the last one lands.
+    const pair: [number, number] = [score(after, 0), score(after, 1)];
+    s.score.push({ at: boardAt, pair, roll: Math.max(300, lastTile - boardAt), slam: true });
+    if (!opts.quiet) this.sound(lastTile, 'lock', { gain: 0.8, bus: 'b' });
+    if (after.result?.winner === 0 && !opts.quiet) this.sound(lastTile + 180, 'win', { gain: 1 });
+
+    if (opts.label !== false) {
+      const label = `${opts.prefix ?? ''}${moveLabel(action, before, after)}`;
+      const tone: Tone = after.result?.winner === 0 ? 'green' : isStrike ? 'red' : 'amber';
+      this.text(boardAt + 120, opts.labelUntil ?? settle + 1400, [label], opts.labelSlot ?? 'hook', tone, { pop: true });
+    }
+    return settle;
+  }
+
+  /** The end card, and the clip's length. */
+  finish(endFrom: number, mode: 'full' | 'lower' = 'full', tail = 0): ClipScript {
+    const s = this.script;
+    s.endCard = { from: endFrom, to: endFrom + 1500, mode };
+    s.durationMs = endFrom + 1500 + tail;
+    this.sound(endFrom + 60, 'finalTurns', { gain: 0.6 });
+    for (const shot of s.shots) shot.camera.sort((a, b) => a.at - b.at);
+    s.texts.sort((a, b) => a.from - b.from);
+    s.sounds.sort((a, b) => a.at - b.at || a.name.localeCompare(b.name));
+    s.score.sort((a, b) => a.at - b.at);
+    return s;
+  }
+}
+
+const boardName = (m: Moment): string => (m.level === null ? 'the Practice board' : `campaign board ${m.level}`);
+
+const setFacts = (b: Builder, m: Moment, before: State, after: State): void => {
+  b.script.facts = {
+    answer: describeAnswer(m.key, before),
+    answerMove: m.key.t,
+    swing: swingOf(before, after),
+    scoreBefore: [score(before, 0), score(before, 1)],
+    scoreAfter: [score(after, 0), score(after, 1)],
+    wins: after.result?.winner === 0 || m.metrics.finalTurnWin,
+    board: boardName(m),
+  };
+};
+
+const pad3 = (n: number): string => String(n).padStart(3, '0');
+export const clipId = (format: FormatId, number: number): string => `${FORMAT_INFO[format].code}${pad3(number)}`;
+
+// ---- hooks ----------------------------------------------------------------------------------
+
+/**
+ * The hook lines on offer for a format and a moment. A line that claims a win is only offered when
+ * the engine says the move wins; numbers come from the moment.
+ */
+export const hooksFor = (format: FormatId, moments: readonly Moment[]): string[][] => {
+  const m = moments[0]!;
+  const winning = m.metrics.wins || m.metrics.finalTurnWin;
+  const deficit = m.metrics.scoreBefore[1] - m.metrics.scoreBefore[0];
+  switch (format) {
+    case 'spot':
+      return winning ? [['ONE MOVE', 'WINS THIS.'], ['WIN IT IN', 'ONE MOVE.'], ['ONE MOVE', 'ENDS IT.']] : [['ONE MOVE', 'IS BEST.'], ['FIND THE', 'BEST MOVE.'], ['CAN YOU', 'SEE IT?']];
+    case 'flip':
+      return [['WAIT FOR IT.'], [`ONE MOVE.`, `${m.metrics.changed} TILES.`], ['WATCH THE BOARD.']];
+    case 'comeback':
+      return m.metrics.finalTurnWin
+        ? [[`DOWN ${deficit}.`, 'LAST TURN.'], [`${deficit} BEHIND.`, 'ONE TURN LEFT.'], ['LAST TURN.', 'STILL LOSING.']]
+        : [[`DOWN ${deficit}.`, 'ONE MOVE.'], [`${deficit} BEHIND.`, 'NOW WATCH.'], ['LOSING.', 'UNTIL THIS MOVE.']];
+    case 'emh':
+      return [['HOW FAR CAN', 'YOU GET?'], ['EASY. MEDIUM.', 'HARD.'], ['THREE PUZZLES.', 'HOW MANY?']];
+    case 'ab':
+      return [['WOULD YOU', 'PLAY IT?'], ['A OR B?'], ['WHICH MOVE', 'IS BETTER?']];
+    case 'blitz':
+      return [['30 SECONDS.', 'ONE TURN.'], ['THE CLOCK', 'IS RUNNING.'], ['BLITZ.', '30 SECONDS.']];
+    case 'howto':
+      return [['HOW TO PLAY.'], ['LEARN IT IN', '15 SECONDS.'], ['THREE IDEAS.', '15 SECONDS.']];
+    case 'close':
+      return [['ONE CARD SHORT.'], ['SO CLOSE.'], ['ONE CARD AWAY.']];
+  }
+};
+
+/** Can this format be made from these moments? The reason is shown to the owner when it cannot. */
+export const fits = (format: FormatId, moments: readonly Moment[]): string | null => {
+  const m = moments[0];
+  if (!m) return 'no moment';
+  const has = (k: Moment['kinds'][number]): boolean => m.kinds.includes(k);
+  switch (format) {
+    case 'spot':
+      return has('puzzle') ? null : 'needs a puzzle';
+    case 'flip':
+      return has('blast') || has('fullFlip') || has('bloom') || has('goldChain') ? null : 'needs a big Blast, Bloom or flip';
+    case 'comeback':
+      return has('comeback') ? null : 'needs a comeback';
+    case 'emh': {
+      const d = moments.map((x) => x.difficulty);
+      return moments.length === 3 && moments.every((x) => x.kinds.includes('puzzle')) && d[0] === 'easy' && d[1] === 'medium' && d[2] === 'hard' ? null : 'needs an easy, a medium and a hard puzzle, in that order';
+    }
+    case 'ab':
+      return has('puzzle') && m.decoy ? null : 'needs a puzzle with a second move';
+    case 'blitz':
+      return has('puzzle') && isBlitzBoard(m.level) ? null : 'needs a puzzle on a Blitz board (campaign boards 30-70)';
+    case 'howto':
+      return has('howTo') && m.then ? null : 'needs a Bloom and a Blast in one turn';
+    case 'close':
+      return has('nearMiss') && m.missing ? null : 'needs a near miss';
+  }
+};
+
+export type BuildOptions = { number?: number; hookVariant?: number; look?: Look };
+
+// ---- the eight formats ----------------------------------------------------------------------
+
+const spot = (b: Builder, m: Moment, hook: string[]): ClipScript => {
+  const before = rebuildMoment(m);
+  const after = apply(before, m.key);
+  const scene = b.scene(m, [before, after]);
+  setFacts(b, m, before, after);
+  b.script.difficulty = m.difficulty;
+  const hintAt = 2600;
+  const countAt = 5400;
+  const shot = b.shot(scene, 0, 15000);
+  b.script.score.push({ at: 0, pair: b.script.facts.scoreBefore, roll: 0 });
+  b.text(0, hintAt, hook, 'hook', 'ivory', { instant: true });
+  b.text(0, 13200, [`PUZZLE ${pad3(b.script.number)}`], 'tag', 'amber', { instant: true });
+  b.sound(0, 'deckDown', { gain: 1 });
+  // a slow push toward the board while the question hangs
+  shot.camera.push({ at: hintAt, zoom: 1.06, focus: [] });
+  // the wordless hint: the answer's cards light up, the rest step back
+  shot.hand.lit.push({ cards: moveCards(m.key), from: hintAt, to: 7900, tone: 'amber' });
+  b.sound(hintAt, 'rise', { gain: 0.55, semis: 5 });
+  b.riser(7900);
+  const revealAt = b.count(countAt, 800) + 100;
+  shot.camera.push({ at: revealAt - 200, zoom: 1.1, focus: [] });
+  const settled = b.play(shot, 0, 1, m.key, revealAt, 0.45, { labelUntil: 13200 });
+  return b.finish(Math.max(13500, settled + 900));
+};
+
+const flip = (b: Builder, m: Moment, hook: string[]): ClipScript => {
+  const before = rebuildMoment(m);
+  const after = apply(before, m.key);
+  const scene = b.scene(m, [before, after]);
+  setFacts(b, m, before, after);
+  b.script.loop = true;
+  const shot = b.shot(scene, 0, 0);
+  b.script.score.push({ at: 0, pair: b.script.facts.scoreBefore, roll: 0 });
+  b.sound(0, 'deckDown', { gain: 0.9 });
+  shot.camera.push({ at: 900, zoom: 1.08, focus: [] });
+  shot.hand.lit.push({ cards: moveCards(m.key), from: 350, to: 1000, tone: 'amber' });
+  const settled = b.play(shot, 0, 1, m.key, 1000, 0.32, {});
+  // the hook leaves as the first tile turns
+  b.text(0, 1500, hook, 'hook', 'ivory', { instant: true });
+  // the compact end card rides the hold, so the loop's last frame can be the first frame again
+  const endFrom = Math.max(settled + 700, 5700);
+  const rewindAt = endFrom + 1500 + 150;
+  // the rewind: every tile goes back, fast, in reverse order
+  const forward = shot.steps[0]!;
+  const back = [...forward.tiles].reverse();
+  const each = Math.min(70, Math.round(520 / Math.max(1, back.length)));
+  const tiles: TileAnim[] = back.map((tile, i) => ({ key: tile.key, at: rewindAt + i * each, ms: 150, kind: tile.kind === 'land' ? 'leave' : tile.kind === 'leave' ? 'land' : 'turn' }));
+  const rewound = rewindAt + back.length * each + 150;
+  shot.steps.push({ at: rewindAt, from: 1, to: 0, tiles, settle: rewound + 120 });
+  back.forEach((_, i) => b.sound(rewindAt + i * each, 'cutTick', { step: Math.min(8, i), gain: 0.6 }));
+  b.sound(rewindAt - 40, 'shuffle', { gain: 0.7, semis: 4, bus: 'b' });
+  shot.hand.resetAt = rewindAt + 120;
+  b.script.score.push({ at: rewindAt, pair: b.script.facts.scoreBefore, roll: rewound - rewindAt });
+  const end = rewound + 400;
+  shot.camera.push({ at: rewindAt, zoom: 1, focus: [] });
+  shot.camera.push({ at: end, zoom: 1, focus: [], cut: false });
+  // the hook is back, fully lit, on the last frame: it is the first frame
+  b.text(end - 300, end, hook, 'hook', 'ivory', { stay: true });
+  shot.to = end;
+  const s = b.finish(endFrom, 'lower');
+  s.durationMs = end;
+  return s;
+};
+
+const comeback = (b: Builder, m: Moment, hook: string[]): ClipScript => {
+  const before = rebuildMoment(m);
+  const after = apply(before, m.key);
+  const scene = b.scene(m, [before, after]);
+  setFacts(b, m, before, after);
+  const shot = b.shot(scene, 0, 13000);
+  b.script.score.push({ at: 0, pair: b.script.facts.scoreBefore, roll: 0 });
+  b.text(0, 3300, hook, 'hook', 'red', { instant: true });
+  b.sound(0, 'cutMe', { gain: 0.9 });
+  shot.camera.push({ at: 2600, zoom: 1.07, focus: [] });
+  shot.hand.lit.push({ cards: moveCards(m.key), from: 2300, to: 3500, tone: 'amber' });
+  b.riser(3500);
+  const settled = b.play(shot, 0, 1, m.key, 3500, 0.42, { labelUntil: 8600 });
+  const [mine, theirs] = b.script.facts.scoreAfter;
+  const verdict = after.result?.winner === 0 ? ['YOU WIN.'] : mine > theirs ? [`WON BY ${mine - theirs}.`] : ['WON ON STRENGTH.'];
+  const verdictAt = Math.max(8700, settled + 600);
+  b.text(verdictAt, verdictAt + 2300, verdict, 'hook', 'green', { pop: true });
+  if (after.result?.winner !== 0) b.sound(verdictAt, 'win', { gain: 1 });
+  return b.finish(verdictAt + 2400);
+};
+
+const emh = (b: Builder, ms: readonly Moment[], hook: string[]): ClipScript => {
+  const labels = ['EASY', 'MEDIUM', 'HARD'];
+  const tones: Tone[] = ['green', 'amber', 'red'];
+  const scenes = ms.map((m) => {
+    const before = rebuildMoment(m);
+    return { m, before, after: apply(before, m.key), index: b.scene(m, [before, apply(before, m.key)]) };
+  });
+  setFacts(b, scenes[2]!.m, scenes[2]!.before, scenes[2]!.after);
+  b.script.facts.answer = scenes.map((s, i) => `${labels[i]}: ${describeAnswer(s.m.key, s.before)}`).join(' · ');
+  const show = 3900;
+  b.text(0, 1700, hook, 'hook', 'ivory', { instant: true });
+  b.sound(0, 'deckDown', { gain: 1 });
+  scenes.forEach((s, i) => {
+    const from = i * show;
+    const shot = b.shot(s.index, from, from + show);
+    shot.camera.push({ at: from + show, zoom: 1.08, focus: [] });
+    b.script.score.push({ at: from, pair: [score(s.before, 0), score(s.before, 1)], roll: 0 });
+    b.text(from, from + show, [labels[i]!], 'tag', tones[i]!, { instant: i === 0 });
+    b.script.bars.push({ from: from + (i === 0 ? 1700 : 300), to: from + show });
+    if (i > 0) b.cut(from);
+    for (let tick = 1; tick <= 3; tick++) b.sound(from + show - tick * 800, 'timer', { gain: 0.6 });
+  });
+  const answersAt = 3 * show;
+  b.text(answersAt, answersAt + 900, ['THE ANSWERS.'], 'hook', 'ivory', { pop: true });
+  let t = answersAt;
+  scenes.forEach((s, i) => {
+    const each = 2100;
+    const shot = b.shot(s.index, t, t + each);
+    b.cut(t);
+    b.script.score.push({ at: t, pair: [score(s.before, 0), score(s.before, 1)], roll: 0 });
+    b.text(t, t + each, [labels[i]!], 'tag', tones[i]!);
+    b.play(shot, 0, 1, s.m.key, t + (i === 0 ? 700 : 250), 1.25, { labelUntil: t + each });
+    t += each;
+  });
+  return b.finish(t);
+};
+
+const ab = (b: Builder, m: Moment, hook: string[]): ClipScript => {
+  const before = rebuildMoment(m);
+  const afterKey = apply(before, m.key);
+  const afterDecoy = apply(before, m.decoy!);
+  // which letter is the better move is decided by the moment's id, so it is not always A
+  const bestIsA = parseInt(m.id.slice(-2), 16) % 2 === 0;
+  const moves = bestIsA ? [m.key, m.decoy!] : [m.decoy!, m.key];
+  const afters = bestIsA ? [afterKey, afterDecoy] : [afterDecoy, afterKey];
+  const scene = b.scene(m, [before, afters[0]!, afters[1]!]);
+  setFacts(b, m, before, afterKey);
+  b.script.facts.answer = `${bestIsA ? 'A' : 'B'}: ${describeAnswer(m.key, before)}`;
+  const pair0: [number, number] = [score(before, 0), score(before, 1)];
+  const tones: Tone[] = ['amber', 'cyan'];
+  const hexesOf = (a: Action): string[] => (a.t === 'Bloom' ? a.hexes.map(coordKey) : [targetOf(a)!]);
+
+  const ask = b.shot(scene, 0, 7600);
+  b.script.score.push({ at: 0, pair: pair0, roll: 0 });
+  b.text(0, 1500, hook, 'hook', 'ivory', { instant: true });
+  b.sound(0, 'deckDown', { gain: 1 });
+  [0, 1].forEach((i) => {
+    const from = 1500 + i * 2100;
+    const to = from + 2100;
+    ask.hand.lit.push({ cards: moveCards(moves[i]!), from, to: to - 150, tone: tones[i]! });
+    b.script.outlines.push({ from, to: to - 150, keys: hexesOf(moves[i]!), tone: tones[i]! });
+    b.text(from, to - 150, [i === 0 ? 'A' : 'B'], 'letter', tones[i]!, { pop: true });
+    b.text(from, to - 150, [`${i === 0 ? 'A' : 'B'}: ${moveName(moves[i]!, before)}`], 'hook', tones[i]!);
+    ask.camera.push({ at: from + 500, zoom: 1.22, focus: hexesOf(moves[i]!) });
+    b.sound(from, 'hex', { gain: 1 });
+  });
+  ask.camera.push({ at: 5700 + 400, zoom: 1, focus: [] });
+  b.text(5700, 7600, ['A OR B?'], 'hook', 'ivory', { pop: true });
+  b.script.outlines.push({ from: 5700, to: 7600, keys: hexesOf(moves[0]!), tone: tones[0]! }, { from: 5700, to: 7600, keys: hexesOf(moves[1]!), tone: tones[1]! });
+  b.riser(7600);
+  b.count(5800, 600);
+
+  let t = 7600;
+  [0, 1].forEach((i) => {
+    const shot = b.shot(scene, t, t + 2700);
+    b.cut(t);
+    b.script.score.push({ at: t, pair: pair0, roll: 0 });
+    b.text(t, t + 2700, [i === 0 ? 'A' : 'B'], 'letter', tones[i]!);
+    b.play(shot, 0, i + 1, moves[i]!, t + 250, 0.8, { prefix: `${i === 0 ? 'A' : 'B'}: `, labelUntil: t + 2700 });
+    t += 2700;
+  });
+  const verdict = b.shot(scene, t, t + 1700, bestIsA ? 1 : 2);
+  b.cut(t);
+  b.script.score.push({ at: t, pair: [score(afterKey, 0), score(afterKey, 1)], roll: 0 });
+  b.text(t, t + 1700, [`${bestIsA ? 'A' : 'B'} WAS BETTER.`], 'hook', 'green', { pop: true });
+  b.sound(t + 60, 'done', { gain: 1 });
+  void verdict;
+  return b.finish(t + 1700);
+};
+
+const blitz = (b: Builder, m: Moment, hook: string[]): ClipScript => {
+  const before = rebuildMoment(m);
+  const after = apply(before, m.key);
+  const scene = b.scene(m, [before, after]);
+  setFacts(b, m, before, after);
+  b.script.difficulty = m.difficulty;
+  const shot = b.shot(scene, 0, 12500);
+  b.script.score.push({ at: 0, pair: b.script.facts.scoreBefore, roll: 0 });
+  b.text(0, 2000, hook, 'hook', 'ivory', { instant: true });
+  b.text(0, 9800, ['BLITZ'], 'tag', 'red', { instant: true });
+  b.sound(0, 'turn', { gain: 1 });
+  // the real 30-second turn clock, run fast: 30 down to 4 in six seconds of video
+  const moveAt = 6400;
+  b.script.clock = { from: 300, to: moveAt, secFrom: 30, secTo: 4 };
+  const perSecond = (moveAt - 300) / 26;
+  for (let sec = 29; sec >= 4; sec--) {
+    const at = 300 + (30 - sec) * perSecond;
+    if (sec <= 9) b.sound(at, 'timer', { gain: 0.55 + (9 - sec) * 0.07 });
+    else if (sec % 5 === 0) b.sound(at, 'key', { gain: 0.8 });
+  }
+  // the eye moves over the hand before it commits
+  const cards = shot.hand.cards.map((c) => c.id);
+  const used = moveCards(m.key);
+  const others = cards.filter((id) => !used.includes(id));
+  [others[0], others[others.length - 1], others[1]].filter((id): id is number => id !== undefined).forEach((id, i) => {
+    shot.hand.lit.push({ cards: [id], from: 2000 + i * 950, to: 2000 + i * 950 + 800, tone: 'cyan' });
+    b.sound(2000 + i * 950, 'card', { gain: 0.6 });
+  });
+  shot.hand.lit.push({ cards: used, from: 5000, to: moveAt, tone: 'amber' });
+  shot.camera.push({ at: 5000, zoom: 1.08, focus: [] });
+  b.riser(moveAt);
+  const settled = b.play(shot, 0, 1, m.key, moveAt, 0.55, { labelUntil: 10900 });
+  void settled;
+  b.text(9900, 10950, ['4 SECONDS LEFT.'], 'tag', 'amber', { pop: true });
+  return b.finish(11000);
+};
+
+const howto = (b: Builder, m: Moment, hook: string[]): ClipScript => {
+  const before = rebuildMoment(m);
+  const mid = apply(before, m.key);
+  const end = apply(mid, m.then!);
+  const scene = b.scene(m, [before, mid, end]);
+  setFacts(b, m, before, end);
+  b.script.facts.answer = 'Match cards, Bloom them into tiles, Blast theirs';
+  const shot = b.shot(scene, 0, 13500);
+  b.script.score.push({ at: 0, pair: b.script.facts.scoreBefore, roll: 0 });
+  b.text(0, 1300, hook, 'hook', 'ivory', { instant: true });
+  b.sound(0, 'start', { gain: 0.9 });
+  // 1 — the meld
+  b.text(1300, 4700, ['1. MATCH', 'THREE CARDS.'], 'hook', 'amber', { pop: true });
+  shot.hand.lit.push({ cards: moveCards(m.key), from: 1300, to: 4900, tone: 'amber' });
+  b.sound(1300, 'hex', { gain: 1 });
+  // 2 — the tiles
+  b.text(4900, 8900, ['2. BLOOM', 'INTO TILES.'], 'hook', 'green', { pop: true });
+  const bloomed = b.play(shot, 0, 1, m.key, 5000, 0.5, { label: false });
+  // 3 — the Blast
+  const blastAt = Math.max(9700, bloomed + 900);
+  b.text(blastAt - 800, 13400, ['3. BLAST', 'THEIR TILES.'], 'hook', 'red', { pop: true });
+  shot.hand.lit.push({ cards: moveCards(m.then!), from: blastAt - 800, to: blastAt, tone: 'red' });
+  b.sound(blastAt - 800, 'hex', { gain: 1 });
+  b.play(shot, 1, 2, m.then!, blastAt, 0.55, { label: false });
+  return b.finish(13500);
+};
+
+const close = (b: Builder, m: Moment, hook: string[]): ClipScript => {
+  const before = rebuildMoment(m);
+  const after = apply(before, m.key);
+  const scene = b.scene(m, [before, after]);
+  setFacts(b, m, before, after);
+  const miss = m.missing!;
+  // what the missing card would have changed: asked of the engine, shown only as outlines
+  const what: State = { ...before, hands: [[...before.hands[0], { id: MISSING_CARD_ID, suit: miss.suit, rank: miss.rank }], before.hands[1]] };
+  const would = boardChange(what, apply(what, miss.move));
+  const keys = [...new Set([...would.added, ...would.changed, ...would.removed])];
+  const shot = b.shot(scene, 0, 12000);
+  b.script.score.push({ at: 0, pair: b.script.facts.scoreBefore, roll: 0 });
+  b.text(0, 2200, hook, 'hook', 'ivory', { instant: true });
+  b.sound(0, 'deckDown', { gain: 1 });
+  shot.hand.ghost = { suit: miss.suit, rank: miss.rank, from: 900, to: 6400 };
+  const held = moveCards(miss.move).filter((id) => id !== MISSING_CARD_ID);
+  shot.hand.lit.push({ cards: held, from: 900, to: 6400, tone: 'cyan' });
+  b.sound(900, 'hex', { gain: 1 });
+  b.text(2300, 6300, ['ONE CARD AWAY', `FROM ${signed(miss.swing)}.`], 'hook', 'cyan', { pop: true });
+  b.script.outlines.push({ from: 2300, to: 6400, keys, tone: 'cyan', dashed: true });
+  shot.camera.push({ at: 2300, zoom: 1, focus: [] });
+  shot.camera.push({ at: 3600, zoom: 1.28, focus: keys.slice(0, 8) });
+  shot.camera.push({ at: 6000, zoom: 1.24, focus: keys.slice(0, 8) });
+  shot.camera.push({ at: 6900, zoom: 1, focus: [] });
+  b.sound(6400, 'illegal', { gain: 1 });
+  b.text(6450, 7700, ['SO CLOSE.'], 'hook', 'red', { pop: true });
+  const settled = b.play(shot, 0, 1, m.key, 7800, 0.7, { prefix: 'INSTEAD: ', labelUntil: 10400 });
+  return b.finish(Math.max(10500, settled + 600));
+};
+
+/** Build the script for one clip. Throws when the moments do not fit the format. */
+export const buildScript = (format: FormatId, moments: readonly Moment[], o: BuildOptions = {}): ClipScript => {
+  const why = fits(format, moments);
+  if (why) throw new Error(`${FORMAT_INFO[format].name}: ${why}`);
+  const number = o.number ?? 1;
+  const hooks = hooksFor(format, moments);
+  const variant = ((o.hookVariant ?? 0) % hooks.length + hooks.length) % hooks.length;
+  const hook = hooks[variant]!;
+  const b = new Builder(clipId(format, number), format, number, variant, o.look ?? DEFAULT_LOOK);
+  b.script.hookText = hook.join(' ');
+  const m = moments[0]!;
+  switch (format) {
+    case 'spot': return spot(b, m, hook);
+    case 'flip': return flip(b, m, hook);
+    case 'comeback': return comeback(b, m, hook);
+    case 'emh': return emh(b, moments, hook);
+    case 'ab': return ab(b, m, hook);
+    case 'blitz': return blitz(b, m, hook);
+    case 'howto': return howto(b, m, hook);
+    case 'close': return close(b, m, hook);
+  }
+};
+
+// ---- sampling a script at a time (the painter and the tests share these) ---------------------
+
+const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
+export const easeOut = (p: number): number => 1 - (1 - clamp01(p)) ** 3;
+export const easeInOut = (p: number): number => {
+  const x = clamp01(p);
+  return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+};
+
+export const shotAt = (s: ClipScript, t: number): Shot => s.shots.find((shot) => t >= shot.from && t < shot.to) ?? s.shots.at(-1)!;
+
+/** A text's light, 0-1: it comes up in 160 ms and goes in 200 ms. */
+export const textAlpha = (cue: TextCue, t: number): number => {
+  if (t < cue.from || t > cue.to) return 0;
+  const up = cue.instant ? 1 : clamp01((t - cue.from) / 160);
+  const down = cue.stay ? 1 : clamp01((cue.to - t) / 200);
+  return Math.min(up, down);
+};
+
+/** Words lit at `t` (the end card and the watermark are the brand, not counted). */
+export const wordsOnScreen = (s: ClipScript, t: number): number =>
+  s.texts.filter((cue) => t >= cue.from && t < cue.to - 200).reduce((n, cue) => n + wordsIn(cue.lines), 0);
+
+export type CamPose = { zoom: number; focus: string[]; mix: number; from: string[]; fromZoom: number };
+
+/** The camera between two keys: where it was, where it is going, and how far along it is. */
+export const cameraAt = (shot: Shot, t: number): CamPose => {
+  const keys = shot.camera;
+  let i = 0;
+  while (i + 1 < keys.length && keys[i + 1]!.at <= t) i++;
+  const a = keys[i]!;
+  const next = keys[i + 1];
+  if (!next) return { zoom: a.zoom, focus: a.focus, mix: 1, from: a.focus, fromZoom: a.zoom };
+  const p = next.cut ? 0 : easeInOut((t - a.at) / Math.max(1, next.at - a.at));
+  return { zoom: a.zoom + (next.zoom - a.zoom) * p, focus: next.focus, mix: p, from: a.focus, fromZoom: a.zoom };
+};
+
+/** The score the LED shows at `t`: it rolls, one point at a time, toward the latest pair. */
+export const scoreAt = (s: ClipScript, t: number): { pair: [number, number]; slam: number } => {
+  let prev: [number, number] = s.score[0]?.pair ?? [0, 0];
+  let out: [number, number] = prev;
+  let slam = 0;
+  for (const k of s.score) {
+    if (k.at > t) break;
+    const p = k.roll <= 0 ? 1 : clamp01((t - k.at) / k.roll);
+    out = [Math.round(prev[0] + (k.pair[0] - prev[0]) * p), Math.round(prev[1] + (k.pair[1] - prev[1]) * p)];
+    slam = k.slam && p >= 1 ? clamp01(1 - (t - k.at - k.roll) / 420) : 0;
+    if (p >= 1) prev = k.pair;
+  }
+  return { pair: out, slam };
+};
+
+/** Which engine state the board has settled on at `t`, and the step in flight, if any. */
+export const boardAtTime = (shot: Shot, t: number): { base: number; step: BoardStep | null } => {
+  let base = shot.start;
+  let step: BoardStep | null = null;
+  for (const st of shot.steps) {
+    if (t >= st.settle) base = st.to;
+    else if (t >= st.at) {
+      step = st;
+      break;
+    }
+  }
+  return { base, step };
+};
+
+/** The Blitz clock's seconds at `t`, or null when the clip has no clock. */
+export const clockAt = (s: ClipScript, t: number): number | null => {
+  if (!s.clock) return null;
+  const p = clamp01((t - s.clock.from) / (s.clock.to - s.clock.from));
+  return Math.ceil(s.clock.secFrom + (s.clock.secTo - s.clock.secFrom) * p);
+};
+
+/**
+ * Everything that decides what a frame looks like, as plain data. Two times with the same pose
+ * paint the same frame, which is how the loop is proved to loop.
+ */
+export const poseAt = (s: ClipScript, t: number): unknown => {
+  const shot = shotAt(s, t);
+  const board = boardAtTime(shot, t);
+  const cam = cameraAt(shot, t);
+  const played = shot.hand.resetAt !== undefined && t >= shot.hand.resetAt ? [] : shot.hand.plays.filter((p) => t >= p.at).map((p) => p.card).sort();
+  return {
+    scene: shot.scene,
+    board: board.step ? `${board.step.from}>${board.step.to}@${t - board.step.at}` : board.base,
+    zoom: Math.round(cam.zoom * 1000) / 1000,
+    focus: cam.zoom === 1 ? [] : cam.focus,
+    texts: s.texts.map((c) => [c.lines.join('|'), Math.round(textAlpha(c, t) * 100)]).filter((x) => x[1] !== 0),
+    lit: shot.hand.lit.filter((l) => t >= l.from && t < l.to).map((l) => l.cards),
+    played,
+    score: scoreAt(s, t).pair,
+    end: t >= s.endCard.from && t < s.endCard.to,
+    count: s.countdown.filter((c) => t >= c.at && t < c.at + c.ms).map((c) => c.n),
+    fx: [...s.strikes, ...s.shakes, ...s.flashes].filter((f) => t >= f.at && t < f.at + f.ms).length,
+  };
+};

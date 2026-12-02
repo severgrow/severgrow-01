@@ -1,0 +1,197 @@
+// CONTENT STUDIO — the planner and the post kit.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import type { Moment } from '../../src/studio/moments.js';
+import { buildScript, FORMATS } from '../../src/studio/script.js';
+import {
+  acceptPlan, emptyState, formatWeights, logPost, momentsFor, parseState, planWeek, recommend, statsBy, usedMomentIds, weekRotation,
+} from '../../src/studio/planner.js';
+import type { PlannedClip, StudioState } from '../../src/studio/planner.js';
+import { captionsEntry, postKit, sourceTagFor, trackedLink } from '../../src/studio/postkit.js';
+
+const library = JSON.parse(readFileSync(fileURLToPath(new URL('../../web/studio-data/moments.json', import.meta.url)), 'utf8')) as { moments: Moment[] };
+const even = Object.fromEntries(FORMATS.map((f) => [f, 1])) as ReturnType<typeof formatWeights>;
+
+describe('generate a week', () => {
+  it('rotates sensibly: puzzles most days, one loop, one comeback, one explainer', () => {
+    const week = weekRotation(7, even).map((d) => d.format);
+    expect(week.length).toBe(7);
+    expect(week.filter((f) => f === 'spot').length).toBe(4);
+    expect(week.filter((f) => f === 'flip').length).toBe(1);
+    expect(week.filter((f) => f === 'comeback').length).toBe(1);
+    expect(week.filter((f) => f === 'howto').length).toBe(1);
+    const two = weekRotation(14, even).map((d) => d.format);
+    expect(two.length).toBe(14);
+    expect(new Set(two).size).toBe(8);
+    expect(two.filter((f) => f === 'howto').length).toBe(1);
+  });
+
+  it('mixes puzzle difficulty', () => {
+    const d = weekRotation(7, even).filter((x) => x.format === 'spot').map((x) => x.difficulty);
+    expect(new Set(d)).toEqual(new Set(['easy', 'medium', 'hard']));
+  });
+
+  it('never repeats a moment or a board in the week, and never reuses a moment later', () => {
+    let state = emptyState();
+    const seen = new Set<string>();
+    for (let week = 0; week < 3; week++) {
+      const plan = planWeek(library.moments, state, 14, '2026-12-02');
+      expect(plan.clips.length + plan.skipped.length).toBe(14);
+      expect(plan.clips.length).toBeGreaterThanOrEqual(12);
+      const boards: string[] = [];
+      for (const clip of plan.clips) {
+        for (const id of clip.momentIds) {
+          expect(seen.has(id), `${clip.id} reuses ${id}`).toBe(false);
+          seen.add(id);
+          boards.push(String(library.moments.find((m) => m.id === id)!.level));
+        }
+        // every planned clip really builds
+        expect(() => buildScript(clip.format, plan.moments.get(clip.id)!, { number: clip.number, hookVariant: clip.hookVariant })).not.toThrow();
+      }
+      if (week === 0) expect(new Set(boards).size).toBe(boards.length);
+      state = acceptPlan(state, plan.clips);
+    }
+    expect(usedMomentIds(state).size).toBe(seen.size);
+    expect(new Set(state.clips.map((c) => c.id)).size).toBe(state.clips.length);
+  });
+
+  it('numbers a series without gaps or repeats', () => {
+    let state = emptyState();
+    const ids: string[] = [];
+    for (let week = 0; week < 2; week++) {
+      const plan = planWeek(library.moments, state, 7, '2026-12-02');
+      ids.push(...plan.clips.filter((c) => c.format === 'spot').map((c) => c.id));
+      state = acceptPlan(state, plan.clips);
+    }
+    expect(ids).toEqual(['p001', 'p002', 'p003', 'p004', 'p005', 'p006', 'p007', 'p008']);
+  });
+
+  it('re-rolls to a different moment', () => {
+    const a = momentsFor('spot', library.moments, new Set(), 0)!;
+    const b = momentsFor('spot', library.moments, new Set(), 1)!;
+    expect(a[0]!.id).not.toBe(b[0]!.id);
+  });
+});
+
+const clip = (id: string, format: PlannedClip['format'], difficulty: PlannedClip['difficulty'], hookText = 'ONE MOVE IS BEST.'): PlannedClip =>
+  ({ id, format, number: Number(id.slice(1)), momentIds: ['m1'], hookVariant: 0, hookText, difficulty, day: 1, made: '2026-12-01' });
+
+const logged = (): StudioState => {
+  let s = emptyState();
+  s = acceptPlan(s, [clip('p001', 'spot', 'easy'), clip('p002', 'spot', 'easy'), clip('p003', 'spot', 'hard'), clip('p004', 'spot', 'hard'), clip('f001', 'flip', null, 'WAIT FOR IT.'), clip('f002', 'flip', null, 'WAIT FOR IT.')]);
+  const post = (clipId: string, views: number, comments: number, visits: number) => {
+    s = logPost(s, { clipId, platform: 'tiktok', date: '2026-12-02', views, likes: Math.round(views / 20), comments, shares: 1, visits });
+  };
+  post('p001', 1000, 4, 2);
+  post('p002', 1000, 6, 2);
+  post('p003', 1000, 16, 3);
+  post('p004', 1000, 14, 3);
+  post('f001', 2000, 3, 1);
+  post('f002', 2000, 3, 1);
+  return s;
+};
+
+describe("what's working", () => {
+  it('says what to log when there is too little to compare', () => {
+    expect(recommend(emptyState())).toMatch(/at least 3 posts/);
+  });
+
+  it('finds the clearest real difference and says it in plain English', () => {
+    // across formats, puzzles draw far more comments than the loops in this log
+    expect(recommend(logged())).toBe('Spot the Move clips get 7× the comments. Make more of those.');
+    // with only puzzles posted, the difference is the difficulty
+    const s = logged();
+    const puzzlesOnly: StudioState = { ...s, posts: s.posts.filter((p) => p.clipId.startsWith('p')) };
+    expect(recommend(puzzlesOnly)).toBe('Hard puzzles get 3× the comments. Make more of those.');
+  });
+
+  it('adds up the log per format, hook and difficulty', () => {
+    const s = logged();
+    const formats = statsBy(s, 'format');
+    expect(formats.find((g) => g.key === 'spot')).toMatchObject({ posts: 4, views: 4000, comments: 40, commentRate: 10 });
+    expect(formats.find((g) => g.key === 'flip')).toMatchObject({ posts: 2, views: 4000, commentRate: 1.5 });
+    expect(statsBy(s, 'difficulty').map((g) => g.key).sort()).toEqual(['easy', 'hard']);
+    expect(statsBy(s, 'hook').length).toBe(2);
+  });
+
+  it('weights the next week toward what works, within sane limits', () => {
+    const w = formatWeights(logged());
+    expect(w.spot).toBeGreaterThan(1);
+    expect(w.flip).toBeLessThan(1);
+    expect(w.flip).toBeGreaterThanOrEqual(0.5);
+    expect(w.howto).toBe(1);
+    const boosted = weekRotation(14, { ...even, ab: 2.5 }).filter((d) => d.format === 'ab').length;
+    expect(boosted).toBeGreaterThan(weekRotation(14, even).filter((d) => d.format === 'ab').length);
+  });
+
+  it('one log line per clip and platform; a new one replaces the old', () => {
+    let s = logged();
+    s = logPost(s, { clipId: 'p001', platform: 'tiktok', date: '2026-12-03', views: 5000, likes: 0, comments: 0, shares: 0, visits: 0 });
+    expect(s.posts.filter((p) => p.clipId === 'p001').length).toBe(1);
+    expect(s.posts.find((p) => p.clipId === 'p001')!.views).toBe(5000);
+  });
+
+  it('reads an exported file back, and drops anything malformed', () => {
+    const s = logged();
+    expect(parseState(JSON.parse(JSON.stringify(s)))).toEqual(s);
+    expect(parseState(null)).toEqual(emptyState());
+    expect(parseState({ clips: [{ id: '<script>', format: 'spot' }], posts: [{ clipId: 'p001', platform: 'myspace' }] }).clips.length).toBe(0);
+    expect(parseState({ posts: [{ clipId: 'p001', platform: 'yt', views: -4, likes: 'many' }] }).posts[0]).toMatchObject({ views: 0, likes: 0 });
+  });
+});
+
+describe('the post kit', () => {
+  const scripts = FORMATS.map((f) => buildScript(f, momentsFor(f, library.moments, new Set())!, { number: 14 }));
+
+  it('writes a short caption that asks a question', () => {
+    for (const s of scripts) {
+      const kit = postKit(s);
+      expect(kit.caption, s.id).toMatch(/\?/);
+      expect(kit.caption.length, s.id).toBeLessThanOrEqual(120);
+    }
+  });
+
+  it('uses three to five relevant hashtags, never a wall', () => {
+    for (const s of scripts) {
+      const tags = postKit(s).hashtags;
+      expect(tags.length).toBeGreaterThanOrEqual(3);
+      expect(tags.length).toBeLessThanOrEqual(5);
+      expect(new Set(tags).size).toBe(tags.length);
+      for (const tag of tags) expect(tag).toMatch(/^#[a-z]+$/);
+      expect(tags.some((t) => ['#puzzle', '#strategygame', '#boardgame', '#cardgame'].includes(t))).toBe(true);
+    }
+  });
+
+  it('never makes a ranking, review or download claim', () => {
+    for (const s of scripts) {
+      const kit = postKit(s);
+      const all = [kit.caption, kit.title, kit.pinnedComment, kit.answerReply ?? '', ...s.texts.flatMap((c) => c.lines)].join(' ');
+      expect(all, s.id).not.toMatch(/#1|number one|best game|award|rated|stars|reviews?|millions?|viral|download now|app store/i);
+    }
+  });
+
+  it('pins the free-to-play line and gives puzzles an answer to reply with', () => {
+    for (const s of scripts) {
+      const kit = postKit(s);
+      expect(kit.pinnedComment).toBe('Play it free: futasaku.com, no download');
+      expect(kit.title.length).toBeLessThanOrEqual(100);
+      expect(kit.title).toMatch(/FUTASAKU/);
+      const puzzle = ['spot', 'emh', 'ab', 'blitz'].includes(s.format);
+      expect(kit.answerReply !== null, s.id).toBe(puzzle);
+      if (kit.answerReply) expect(kit.answerReply).toMatch(/^Answers?: /);
+    }
+  });
+
+  it('builds a tracked link per platform that the game can store as one tag', () => {
+    expect(trackedLink('tiktok', 'p014')).toBe('https://futasaku.com/?from=tiktok&c=p014');
+    expect(postKit(scripts[0]!).links).toEqual({ tiktok: 'https://futasaku.com/?from=tiktok&c=p014', yt: 'https://futasaku.com/?from=yt&c=p014', ig: 'https://futasaku.com/?from=ig&c=p014' });
+    expect(sourceTagFor('yt', 'p014')).toBe('yt-p014');
+    expect(sourceTagFor('tiktok', 'p014')).toMatch(/^[a-z0-9-]{1,32}$/);
+  });
+
+  it('writes a captions file entry with everything needed to post', () => {
+    const text = captionsEntry(scripts[0]!);
+    for (const word of ['p014.mp4', 'Caption:', 'Hashtags:', 'Shorts title:', 'Pinned comment:', 'Answer reply:', 'Link (TikTok):']) expect(text).toContain(word);
+  });
+});

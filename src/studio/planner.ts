@@ -1,0 +1,355 @@
+// CONTENT STUDIO — the PLANNER (pure): which clips to make this week, the posting log, and what
+// the numbers say. No clocks and no storage here; the page passes dates in and saves the result.
+import { FORMATS, FORMAT_INFO, fits, hooksFor } from './script.js';
+import type { FormatId } from './script.js';
+import { isBlitzBoard } from './finder.js';
+import type { Moment, MomentDifficulty } from './moments.js';
+
+export const PLATFORMS = ['tiktok', 'yt', 'ig'] as const;
+export type Platform = (typeof PLATFORMS)[number];
+export const PLATFORM_NAME: Readonly<Record<Platform, string>> = Object.freeze({ tiktok: 'TikTok', yt: 'YouTube Shorts', ig: 'Instagram Reels' });
+
+export type PlannedClip = {
+  id: string;
+  format: FormatId;
+  number: number;
+  momentIds: string[];
+  hookVariant: number;
+  hookText: string;
+  difficulty: MomentDifficulty | null;
+  /** The day of the plan this clip is for (1 = the first day), or 0 for a clip made on its own. */
+  day: number;
+  /** The date the clip was made (YYYY-MM-DD). */
+  made: string;
+};
+
+export type Post = {
+  clipId: string;
+  platform: Platform;
+  /** YYYY-MM-DD */
+  date: string;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  /** Visits from the clip's tracked link (typed in, or read from the admin page's sources). */
+  visits: number;
+};
+
+export type StudioState = {
+  version: 1;
+  /** The next series number per format: "Puzzle #014" never repeats. */
+  counters: Record<FormatId, number>;
+  clips: PlannedClip[];
+  posts: Post[];
+};
+
+export const emptyState = (): StudioState => ({
+  version: 1,
+  counters: Object.fromEntries(FORMATS.map((f) => [f, 1])) as Record<FormatId, number>,
+  clips: [],
+  posts: [],
+});
+
+/** Read a saved or imported state; anything malformed is dropped rather than trusted. */
+export const parseState = (raw: unknown): StudioState => {
+  const out = emptyState();
+  if (!raw || typeof raw !== 'object') return out;
+  const r = raw as Partial<StudioState>;
+  if (r.counters && typeof r.counters === 'object') for (const f of FORMATS) if (Number.isInteger(r.counters[f]) && r.counters[f]! >= 1) out.counters[f] = r.counters[f]!;
+  const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
+  const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+  if (Array.isArray(r.clips)) {
+    for (const c of r.clips as Partial<PlannedClip>[]) {
+      if (!c || !FORMATS.includes(c.format as FormatId) || !/^[a-z][0-9]{3}$/.test(text(c.id, 8)) || !Array.isArray(c.momentIds)) continue;
+      out.clips.push({
+        id: text(c.id, 8), format: c.format as FormatId, number: count(c.number), momentIds: c.momentIds.map((m) => text(m, 16)).slice(0, 3), hookVariant: count(c.hookVariant),
+        hookText: text(c.hookText, 80), difficulty: c.difficulty === 'easy' || c.difficulty === 'medium' || c.difficulty === 'hard' ? c.difficulty : null, day: count(c.day), made: text(c.made, 10),
+      });
+    }
+  }
+  if (Array.isArray(r.posts)) {
+    for (const p of r.posts as Partial<Post>[]) {
+      if (!p || !PLATFORMS.includes(p.platform as Platform) || !/^[a-z][0-9]{3}$/.test(text(p.clipId, 8))) continue;
+      out.posts.push({ clipId: text(p.clipId, 8), platform: p.platform as Platform, date: text(p.date, 10), views: count(p.views), likes: count(p.likes), comments: count(p.comments), shares: count(p.shares), visits: count(p.visits) });
+    }
+  }
+  return out;
+};
+
+export const usedMomentIds = (state: StudioState): Set<string> => new Set(state.clips.flatMap((c) => c.momentIds));
+
+const boardOf = (m: Moment): string => `${m.level ?? 'practice'}`;
+
+/** The moments a format can use, best first. */
+const poolFor = (format: FormatId, library: readonly Moment[], difficulty?: MomentDifficulty): Moment[] => {
+  const by = (score: (m: Moment) => number) => (a: Moment, b: Moment): number => score(b) - score(a) || a.id.localeCompare(b.id);
+  const fit = library.filter((m) => (format === 'emh' ? m.kinds.includes('puzzle') : fits(format, [m]) === null) && (!difficulty || m.difficulty === difficulty));
+  switch (format) {
+    case 'flip':
+      return fit.sort(by((m) => m.metrics.changed * 4 + m.satisfaction + (m.kinds.includes('blast') ? 12 : 0)));
+    case 'comeback':
+      return fit.sort(by((m) => (m.metrics.scoreBefore[1] - m.metrics.scoreBefore[0]) * 6 + m.satisfaction));
+    case 'close':
+      return fit.sort(by((m) => (m.missing?.swing ?? 0) * 5 - m.metrics.swing * 3 + m.satisfaction * 0.2));
+    case 'blitz':
+      return fit.filter((m) => isBlitzBoard(m.level)).sort(by((m) => m.satisfaction + (m.metrics.wins || m.metrics.finalTurnWin ? 25 : 0)));
+    case 'ab':
+      // the other move should look like a real choice: the closer it is, the better the question
+      return fit.sort(by((m) => m.satisfaction - Math.abs(m.metrics.margin - 5) * 3));
+    default:
+      return fit.sort(by((m) => m.satisfaction));
+  }
+};
+
+/**
+ * Pick the moment(s) for one clip: the best that fit, not used before, not on a board already in
+ * this batch. `skip` passes over the first few candidates (the page's "re-roll").
+ */
+export const momentsFor = (
+  format: FormatId,
+  library: readonly Moment[],
+  used: ReadonlySet<string>,
+  skip = 0,
+  o: { boards?: ReadonlySet<string>; difficulty?: MomentDifficulty | undefined } = {},
+): Moment[] | null => {
+  const free = (m: Moment): boolean => !used.has(m.id);
+  const offBoard = (m: Moment): boolean => !o.boards?.has(boardOf(m));
+  if (format === 'emh') {
+    const picks: Moment[] = [];
+    for (const d of ['easy', 'medium', 'hard'] as MomentDifficulty[]) {
+      const pool = poolFor('emh', library, d).filter((m) => free(m) && !picks.some((p) => boardOf(p) === boardOf(m)));
+      const pick = pool.filter(offBoard)[skip] ?? pool[skip] ?? pool[0];
+      if (!pick) return null;
+      picks.push(pick);
+    }
+    return picks;
+  }
+  const pool = poolFor(format, library, o.difficulty).filter(free);
+  const fresh = pool.filter(offBoard);
+  const pick = (fresh.length > skip ? fresh : pool)[skip % Math.max(1, (fresh.length > skip ? fresh : pool).length)];
+  return pick ? [pick] : null;
+};
+
+// ---- what's working -------------------------------------------------------------------------
+
+export type GroupStats = {
+  key: string;
+  label: string;
+  posts: number;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  visits: number;
+  /** Per 1,000 views. */
+  likeRate: number;
+  commentRate: number;
+  shareRate: number;
+  visitRate: number;
+};
+
+const rate = (n: number, views: number): number => (views > 0 ? Math.round((n / views) * 10_000) / 10 : 0);
+
+const groupOf = (clip: PlannedClip, by: 'format' | 'hook' | 'difficulty'): { key: string; label: string } | null => {
+  if (by === 'format') return { key: clip.format, label: FORMAT_INFO[clip.format].name };
+  if (by === 'hook') return clip.hookText ? { key: `${clip.format}:${clip.hookText}`, label: `"${clip.hookText}"` } : null;
+  return clip.difficulty ? { key: clip.difficulty, label: `${clip.difficulty[0]!.toUpperCase()}${clip.difficulty.slice(1)} puzzles` } : null;
+};
+
+/** Totals and per-1,000-view rates for each format, hook line or difficulty that has been posted. */
+export const statsBy = (state: StudioState, by: 'format' | 'hook' | 'difficulty'): GroupStats[] => {
+  const groups = new Map<string, GroupStats>();
+  for (const post of state.posts) {
+    const clip = state.clips.find((c) => c.id === post.clipId);
+    const g = clip ? groupOf(clip, by) : null;
+    if (!g) continue;
+    const s = groups.get(g.key) ?? { ...g, posts: 0, views: 0, likes: 0, comments: 0, shares: 0, visits: 0, likeRate: 0, commentRate: 0, shareRate: 0, visitRate: 0 };
+    s.posts++;
+    s.views += post.views;
+    s.likes += post.likes;
+    s.comments += post.comments;
+    s.shares += post.shares;
+    s.visits += post.visits;
+    groups.set(g.key, s);
+  }
+  return [...groups.values()]
+    .map((s) => ({ ...s, likeRate: rate(s.likes, s.views), commentRate: rate(s.comments, s.views), shareRate: rate(s.shares, s.views), visitRate: rate(s.visits, s.views) }))
+    .sort((a, b) => b.views - a.views || a.key.localeCompare(b.key));
+};
+
+const times = (a: number, b: number): string => {
+  const x = a / b;
+  return x >= 1.95 ? `${Math.round(x)}×` : `${Math.round((x - 1) * 100)}% more`;
+};
+
+/** How many posts with views a group needs before its numbers are believed. */
+export const ENOUGH_POSTS = 2;
+
+/**
+ * The one line at the top of "What's working": the clearest real difference in the log, in plain
+ * English. It only speaks when there is enough to compare; otherwise it says what to log next.
+ */
+export const recommend = (state: StudioState): string => {
+  const logged = state.posts.filter((p) => p.views > 0).length;
+  if (logged < 3) return `Log views, comments and visits for at least 3 posts to see what is working (${logged} so far).`;
+  type Finding = { ratio: number; text: string };
+  const findings: Finding[] = [];
+  const look = (by: 'format' | 'hook' | 'difficulty', metric: 'commentRate' | 'visitRate' | 'shareRate', word: string): void => {
+    const groups = statsBy(state, by).filter((g) => g.posts >= ENOUGH_POSTS && g.views > 0);
+    if (groups.length < 2) return;
+    const best = [...groups].sort((a, b) => b[metric] - a[metric])[0]!;
+    const rest = groups.filter((g) => g.key !== best.key);
+    const restViews = rest.reduce((n, g) => n + g.views, 0);
+    const restCount = rest.reduce((n, g) => n + (metric === 'commentRate' ? g.comments : metric === 'visitRate' ? g.visits : g.shares), 0);
+    const other = rate(restCount, restViews);
+    if (best[metric] <= 0 || other <= 0 || best[metric] / other < 1.3) return;
+    const subject = by === 'hook' ? `The hook ${best.label}` : by === 'format' ? `${best.label} clips` : best.label;
+    const verb = by === 'hook' ? 'gets' : 'get';
+    findings.push({ ratio: best[metric] / other, text: `${subject} ${verb} ${times(best[metric], other)} the ${word}. Make more of those.` });
+  };
+  look('difficulty', 'commentRate', 'comments');
+  look('format', 'visitRate', 'visits to the game');
+  look('format', 'commentRate', 'comments');
+  look('format', 'shareRate', 'shares');
+  look('hook', 'commentRate', 'comments');
+  look('hook', 'visitRate', 'visits to the game');
+  if (!findings.length) return 'Nothing stands out yet: the formats are performing about the same. Keep the mix and log a few more posts.';
+  return findings.sort((a, b) => b.ratio - a.ratio)[0]!.text;
+};
+
+/**
+ * How much of next week each format deserves, from the log: 1 is "the usual share", up to 2.5 for
+ * a format doing far better than the rest, down to 0.5 for one doing far worse. Comments, shares
+ * and visits count for more than likes, because they are what the clips are for.
+ */
+export const formatWeights = (state: StudioState): Record<FormatId, number> => {
+  const out = Object.fromEntries(FORMATS.map((f) => [f, 1])) as Record<FormatId, number>;
+  const groups = statsBy(state, 'format').filter((g) => g.posts >= ENOUGH_POSTS && g.views > 0);
+  if (groups.length < 2) return out;
+  const worth = (g: Pick<GroupStats, 'likes' | 'comments' | 'shares' | 'visits' | 'views'>): number => (g.likes + g.comments * 4 + g.shares * 4 + g.visits * 8) / g.views;
+  const all = worth(groups.reduce((a, g) => ({ likes: a.likes + g.likes, comments: a.comments + g.comments, shares: a.shares + g.shares, visits: a.visits + g.visits, views: a.views + g.views }), { likes: 0, comments: 0, shares: 0, visits: 0, views: 0 }));
+  if (all <= 0) return out;
+  for (const g of groups) out[g.key as FormatId] = Math.max(0.5, Math.min(2.5, Math.round((worth(g) / all) * 100) / 100));
+  return out;
+};
+
+/** The same idea for puzzle difficulty: which of easy / medium / hard to make more of. */
+export const difficultyWeights = (state: StudioState): Record<MomentDifficulty, number> => {
+  const out: Record<MomentDifficulty, number> = { easy: 1, medium: 1, hard: 1 };
+  const groups = statsBy(state, 'difficulty').filter((g) => g.posts >= ENOUGH_POSTS && g.views > 0);
+  if (groups.length < 2) return out;
+  const total = groups.reduce((n, g) => n + g.comments + g.visits * 2, 0) / groups.reduce((n, g) => n + g.views, 0);
+  if (total <= 0) return out;
+  for (const g of groups) out[g.key as MomentDifficulty] = Math.max(0.5, Math.min(2.5, (g.comments + g.visits * 2) / g.views / total));
+  return out;
+};
+
+// ---- generate a week ------------------------------------------------------------------------
+
+/**
+ * The rotation for `count` clips (7-14): puzzles on most days, one satisfying loop, one comeback,
+ * one explainer, and the rest shared out by `weights`. Deterministic.
+ */
+export const weekRotation = (count: number, weights: Record<FormatId, number>, diff: Record<MomentDifficulty, number> = { easy: 1, medium: 1, hard: 1 }): { format: FormatId; difficulty?: MomentDifficulty }[] => {
+  const n = Math.max(1, Math.min(14, Math.floor(count)));
+  const fixed: FormatId[] = ['spot', 'flip', 'spot', 'comeback', 'spot', 'howto', 'spot'].slice(0, n) as FormatId[];
+  const flex = n - fixed.length;
+  const share = new Map<FormatId, number>();
+  const others = FORMATS.filter((f) => f !== 'howto');
+  const totalWeight = others.reduce((sum, f) => sum + weights[f], 0);
+  // largest-remainder shares of the flexible slots; every format gets its turn before any repeats
+  const exact = others.map((f) => ({ f, want: (flex * weights[f]) / totalWeight }));
+  for (const e of exact) share.set(e.f, Math.floor(e.want));
+  let left = flex - [...share.values()].reduce((a, b) => a + b, 0);
+  for (const e of [...exact].sort((a, b) => (b.want % 1) - (a.want % 1) || weights[b.f] - weights[a.f] || FORMATS.indexOf(a.f) - FORMATS.indexOf(b.f))) {
+    if (left <= 0) break;
+    share.set(e.f, (share.get(e.f) ?? 0) + 1);
+    left--;
+  }
+  // with the usual weights, the extra slots go to the formats the fixed days do not have yet
+  const extra: FormatId[] = [];
+  const order: FormatId[] = ['ab', 'emh', 'close', 'blitz', 'flip', 'spot', 'comeback'];
+  for (let round = 0; extra.length < flex && round < 14; round++) {
+    for (const f of order) {
+      if (extra.length >= flex) break;
+      if ((share.get(f) ?? 0) > 0) {
+        extra.push(f);
+        share.set(f, share.get(f)! - 1);
+      }
+    }
+  }
+  // interleave: never the same format two days running where it can be helped
+  const days: FormatId[] = [];
+  const queue = [...extra];
+  for (const f of fixed) {
+    days.push(f);
+    if (queue.length && days.length < n && queue[0] !== f) days.push(queue.shift()!);
+  }
+  while (queue.length && days.length < n) days.push(queue.shift()!);
+  // puzzle difficulty: walk easy / medium / hard, repeating the ones the log likes
+  const cycle: MomentDifficulty[] = [];
+  const ranked = (['easy', 'medium', 'hard'] as MomentDifficulty[]).sort((a, b) => diff[b] - diff[a] || 0);
+  for (const d of ['easy', 'medium', 'hard'] as MomentDifficulty[]) cycle.push(d);
+  if (diff[ranked[0]!] >= 1.3) cycle.push(ranked[0]!);
+  let spot = 0;
+  return days.slice(0, n).map((format) => (format === 'spot' ? { format, difficulty: cycle[spot++ % cycle.length]! } : { format }));
+};
+
+export type WeekPlan = { clips: PlannedClip[]; moments: Map<string, Moment[]>; skipped: string[] };
+
+/**
+ * "Generate a week": 7-14 clips in a sensible rotation, mixed difficulty, no moment used before
+ * and no board twice in the week. The state is not changed; `acceptPlan` records the result.
+ */
+export const planWeek = (library: readonly Moment[], state: StudioState, count: number, today: string): WeekPlan => {
+  const rotation = weekRotation(count, formatWeights(state), difficultyWeights(state));
+  const used = usedMomentIds(state);
+  const boards = new Set<string>();
+  const counters = { ...state.counters };
+  const clips: PlannedClip[] = [];
+  const moments = new Map<string, Moment[]>();
+  const skipped: string[] = [];
+  rotation.forEach((slot, i) => {
+    const picks = momentsFor(slot.format, library, used, 0, { boards, difficulty: slot.difficulty }) ?? momentsFor(slot.format, library, used, 0, { boards });
+    if (!picks) {
+      skipped.push(`${FORMAT_INFO[slot.format].name}: no unused moment left (${FORMAT_INFO[slot.format].needs}). Find more moments.`);
+      return;
+    }
+    const number = counters[slot.format]++;
+    const id = `${FORMAT_INFO[slot.format].code}${String(number).padStart(3, '0')}`;
+    const hooks = hooksFor(slot.format, picks);
+    // hooks take turns, so each line gets a fair test
+    const hookVariant = (number - 1) % hooks.length;
+    for (const m of picks) {
+      used.add(m.id);
+      boards.add(boardOf(m));
+    }
+    clips.push({
+      id, format: slot.format, number, momentIds: picks.map((m) => m.id), hookVariant, hookText: hooks[hookVariant]!.join(' '),
+      difficulty: slot.format === 'spot' || slot.format === 'blitz' ? picks[0]!.difficulty : null, day: i + 1, made: today,
+    });
+    moments.set(id, picks);
+  });
+  return { clips, moments, skipped };
+};
+
+/** Record made clips: they join the list and their series numbers are spent. */
+export const acceptPlan = (state: StudioState, clips: readonly PlannedClip[]): StudioState => {
+  const next: StudioState = { ...state, counters: { ...state.counters }, clips: [...state.clips] };
+  for (const clip of clips) {
+    const at = next.clips.findIndex((c) => c.id === clip.id);
+    if (at === -1) next.clips.push(clip);
+    else next.clips[at] = clip;
+    next.counters[clip.format] = Math.max(next.counters[clip.format], clip.number + 1);
+  }
+  return next;
+};
+
+/** Add or update the log line for a clip on a platform. */
+export const logPost = (state: StudioState, post: Post): StudioState => {
+  const posts = state.posts.filter((p) => !(p.clipId === post.clipId && p.platform === post.platform));
+  return { ...state, posts: [...posts, post].sort((a, b) => a.date.localeCompare(b.date) || a.clipId.localeCompare(b.clipId)) };
+};
+
+export const removePost = (state: StudioState, clipId: string, platform: Platform): StudioState => ({ ...state, posts: state.posts.filter((p) => !(p.clipId === clipId && p.platform === platform)) });
