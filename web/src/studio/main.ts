@@ -290,22 +290,27 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const silentToo = h('input', { type: 'checkbox' });
   const answersToo = h('input', { type: 'checkbox' });
   let busy = false;
+  const selectAll = button('Select all', () => {
+    const all = items.filter((i) => i.selected).length !== items.length;
+    for (const i of items) {
+      i.selected = all;
+      (i.card.querySelector('.st-pick') as HTMLInputElement).checked = all;
+    }
+    paintBatchBar();
+  });
   const paintBatchBar = (): void => {
     const chosen = items.filter((i) => i.selected);
+    selectAll.textContent = items.length && chosen.length === items.length ? 'Select none' : 'Select all';
+    selectAll.hidden = items.length === 0;
+    // the bar appears only when there is something to export, so it never sits over the previews
+    batchBar.hidden = chosen.length === 0;
+    const go = button(`Export ${chosen.length} as one ZIP`, () => void exportBatch(chosen), 'primary');
+    go.disabled = !support.video || busy;
     batchBar.replaceChildren(
-      button(items.length && chosen.length === items.length ? 'Select none' : 'Select all', () => {
-        const all = chosen.length !== items.length;
-        for (const i of items) {
-          i.selected = all;
-          (i.card.querySelector('.st-pick') as HTMLInputElement).checked = all;
-        }
-        paintBatchBar();
-      }),
       h('label', { class: 'st-check' }, silentToo, h('span', { text: 'Also a silent copy of each' })),
       h('label', { class: 'st-check' }, answersToo, h('span', { text: 'Also an answer clip for each Spot the Move' })),
-      button(chosen.length ? `Export ${chosen.length} as one ZIP` : 'Export selected as one ZIP', () => void exportBatch(chosen), 'primary'),
+      go,
     );
-    (batchBar.lastChild as HTMLButtonElement).disabled = !chosen.length || !support.video || busy;
   };
 
   const exportOne = async (script: ClipScript, silent: boolean, label: string): Promise<ExportResult> =>
@@ -386,7 +391,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   makeView.append(...kids(
     h('div', { class: 'st-controls' }, formatSelect, countSelect, diffSelect, fpsSelect, button('Generate', generate, 'primary')),
     !support.video ? h('p', { class: 'st-warn', text: `${support.reason} You can still browse, pick clips and copy captions here.` }) : !support.aac ? h('p', { class: 'st-warn', text: support.reason }) : null,
-    h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, findButton),
+    h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, findButton, selectAll),
     empty,
     gallery,
     batchBar,
@@ -461,6 +466,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     item.clip = { ...item.clip, hookText: item.script.hookText, momentIds: item.moments.map((m) => m.id), difficulty: item.clip.format === 'spot' || item.clip.format === 'blitz' ? item.moments[0]!.difficulty : null };
     item.kit = postKit(item.script);
     refreshCard(item);
+    if (open === item) detailTitle.textContent = labelOf(item);
     mixed = null;
     stopVoice();
     if (reloadArt) {
@@ -549,8 +555,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       return b;
     };
     side.replaceChildren(...kids(
-      h('div', { class: 'st-side-head' }, h('h2', { text: labelOf(item) }), button('Close', closeDetail)),
-      h('p', { class: 'st-side-facts', text: `${item.script.facts.board}. ${item.script.facts.answer}. Score ${item.script.facts.scoreBefore.join(':')} → ${item.script.facts.scoreAfter.join(':')}. ${(item.script.durationMs / 1000).toFixed(1)} s.` }),
+      h('p', { class: 'st-side-facts', text: `On ${item.script.facts.board}. The move: ${item.script.facts.answer}. Score ${item.script.facts.scoreBefore.join(':')} → ${item.script.facts.scoreAfter.join(':')}. ${(item.script.durationMs / 1000).toFixed(1)} seconds.` }),
       h('div', { class: 'st-row' }, playButton, soundButton, safeButton),
       h('h3', { text: 'Hook (pick one to test)' }),
       h('div', { class: 'st-hooks' }, ...hooks.map((lines, i) => {
@@ -616,6 +621,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     playing = true;
     detail.hidden = false;
     document.documentElement.classList.add('st-detail-open');
+    detailTitle.textContent = labelOf(item);
     paintSide(item);
     void loadArt(item.script, 1300).then((art) => {
       if (open === item) bigArt = art;
@@ -635,7 +641,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     clipTime = (Number(scrub.value) / 1000) * open.script.durationMs;
     startVoice();
   });
-  detail.append(h('div', { class: 'st-stage' }, h('div', { class: 'st-phone big' }, big), scrub), side);
+  const detailTitle = h('h2', { class: 'st-detail-title' });
+  detail.append(h('div', { class: 'st-detail-bar' }, detailTitle, button('Close', () => closeDetail(), 'st-close')), h('div', { class: 'st-stage' }, h('div', { class: 'st-phone big' }, big), scrub), side);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && open) closeDetail();
   });

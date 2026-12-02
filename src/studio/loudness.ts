@@ -5,8 +5,8 @@
 // ceiling with a look-ahead limiter, so a clip is as loud as its neighbours and never clips.
 
 export const TARGET_LUFS = -14;
-/** The highest sample a finished mix may hold, in dBFS: one decibel of headroom for the encoder. */
-export const CEILING_DB = -1;
+/** The highest sample a finished mix may hold, in dBFS: headroom for the AAC encoder and the platforms' own re-encode. */
+export const CEILING_DB = -1.5;
 export const MIX_SAMPLE_RATE = 48_000;
 
 const db = (x: number): number => 20 * Math.log10(Math.max(x, 1e-12));
