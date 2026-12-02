@@ -75,8 +75,14 @@ export const noteVisit = (kv: KeyValue, now: number, where: { search: string; re
   const today = dayOf(now);
   if (!s.days.includes(today)) s.days = [...s.days, today].sort().slice(-MAX_DAYS);
   if (!s.sourceKnown) {
-    const tag = new URLSearchParams(where.search).get('from');
-    s.source = { tag: tag && tag.trim() ? tag.trim().slice(0, 64) : null, ref: refDomain(where.referrer) };
+    const params = new URLSearchParams(where.search);
+    const tag = params.get('from');
+    // A CLIP LINK (futasaku.com/?from=tiktok&c=p014): the clip's id rides on the source as one tag,
+    // "tiktok-p014", so the admin page's sources show which clip a new player came from. Only with a
+    // source, only letters and digits, and short: the server keeps 32 characters of [a-z0-9-].
+    const clip = (params.get('c') ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+    const named = tag && tag.trim() ? tag.trim().slice(0, 64) : null;
+    s.source = { tag: named && clip ? `${named}-${clip}` : named, ref: refDomain(where.referrer) };
     s.sourceKnown = true;
   }
   write(kv, s);
@@ -115,11 +121,12 @@ export const clearActivity = (kv: KeyValue): void => {
   write(kv, { ...s, days: [], marks: {}, source: null, sourceKnown: true });
 };
 
-/** The address's query without `?from=` (the tag is read once, then taken out of the address bar). */
+/** The address's query without `?from=` and its clip id `c` (read once, then taken out of the address bar). */
 export const stripFromParam = (search: string): string => {
   const params = new URLSearchParams(search);
   if (!params.has('from')) return search;
   params.delete('from');
+  params.delete('c');
   const rest = params.toString();
   return rest ? `?${rest}` : '';
 };

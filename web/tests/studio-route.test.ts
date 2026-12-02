@@ -1,0 +1,104 @@
+// CONTENT STUDIO — the page is its own route and its own build; the game never carries it.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { GLYPH_CHARS } from '../src/player/led-cells.js';
+import { PALETTE } from '../src/ui/recorded.js';
+import { buildScript, FORMATS, hooksFor } from '../../src/studio/script.js';
+import { momentsFor } from '../../src/studio/planner.js';
+import type { Moment } from '../../src/studio/moments.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const read = (path: string): string => readFileSync(resolve(here, path), 'utf8');
+const library = JSON.parse(read('../studio-data/moments.json')) as { moments: Moment[] };
+
+const sources = (dir: string): string[] =>
+  readdirSync(dir).flatMap((name) => {
+    const path = resolve(dir, name);
+    return statSync(path).isDirectory() ? sources(path) : /\.(ts|css|html)$/.test(name) ? [path] : [];
+  });
+
+describe('the Content Studio route', () => {
+  it("the game's offline worker steps aside for /content/ before it answers a navigation", () => {
+    const worker = read('../public/futa04-sw.js');
+    const at = worker.indexOf('(?:content|clip)(');
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(worker.indexOf('if (req.mode'));
+    const guard = /\/(?:content|clip)(\/|$)/;
+    for (const path of ['/content/', '/content', '/test/content/', '/test/content/assets/x.js', '/clip/']) expect(guard.test(path), path).toBe(true);
+    for (const path of ['/', '/test/', '/index.html', '/assets/contents-1.js', '/test/assets/clipboard.js']) expect(guard.test(path), path).toBe(false);
+  });
+
+  it('is its own build: the game build has no studio entry, and the game never imports the studio', () => {
+    expect(read('../vite.studio.config.ts')).toContain("'./dist/content'");
+    const game = read('../vite.config.ts');
+    expect(game).not.toContain('content/index.html');
+    expect(game).not.toContain('studio');
+    const studio = resolve(here, '../src/studio');
+    for (const file of sources(resolve(here, '../src'))) {
+      if (file.startsWith(studio)) continue;
+      const text = readFileSync(file, 'utf8');
+      expect(/from '[^']*\/studio\//.test(text) || /import\('[^']*\/studio\//.test(text), `${file} imports the studio`).toBe(false);
+      expect(text.includes('mp4-muxer'), `${file} uses the muxer`).toBe(false);
+      expect(text.includes('studio-data'), `${file} reads the moment library`).toBe(false);
+    }
+    expect(read('../index.html')).not.toMatch(/content\/|Content Studio/);
+  });
+
+  it('is hidden from search engines and carries no install manifest', () => {
+    const page = read('../content/index.html');
+    expect(page).toMatch(/<meta name="robots" content="noindex, nofollow/);
+    expect(page).not.toContain('manifest');
+    expect(page).not.toContain('serviceWorker');
+  });
+
+  it('opens only after the owner check: the studio code is loaded after the gate, never before', () => {
+    const entry = read('../content/entry.ts');
+    expect(entry).toContain("import('../src/studio/main.js')");
+    expect(entry).not.toMatch(/^import .*studio\/main/m);
+    expect(entry.indexOf('ownerGate(')).toBeLessThan(entry.indexOf("import('../src/studio/main.js')"));
+  });
+});
+
+describe('the Content Studio shows only the released game', () => {
+  it('pins the released board look and never reads a skin choice or an experimental mode', () => {
+    const capture = read('../src/studio/capture.ts');
+    expect(capture).toContain("setFaSides('forest', 'ash')");
+    expect(capture).toContain('setTileSkins(null, null)');
+    for (const file of sources(resolve(here, '../src/studio'))) {
+      const text = readFileSync(file, 'utf8');
+      for (const banned of ['skinChoice', 'skin-switch', '/experimental/', '/poker/', '/spores/', 'lab-mode', 'art-lab']) expect(text.includes(banned), `${file} reaches ${banned}`).toBe(false);
+    }
+  });
+});
+
+describe('the Content Studio speaks only the game’s own language', () => {
+  const scripts = FORMATS.flatMap((format) => {
+    const moments = momentsFor(format, library.moments, new Set())!;
+    return hooksFor(format, moments).map((_, v) => buildScript(format, moments, { number: 14, hookVariant: v }));
+  });
+
+  it('every sound is one of the game’s recorded sounds', () => {
+    for (const s of scripts) for (const cue of s.sounds) expect(cue.name in PALETTE, `${s.id}: ${cue.name}`).toBe(true);
+  });
+
+  it('every word can be drawn by the game’s LED alphabet', () => {
+    const drawable = (text: string): boolean => [...text].every((ch) => ch === ' ' || GLYPH_CHARS.has(ch));
+    for (const s of scripts) for (const cue of s.texts) for (const line of cue.lines) expect(drawable(line), `${s.id}: "${line}"`).toBe(true);
+    for (const line of ['SMALL BOARD.', 'BIG DECISIONS.', 'SMALL BOARD. BIG DECISIONS.', 'FUTASAKU.COM', 'FREE • NO DOWNLOAD', '0:30', 'NO.014', '3', '2', '1']) expect(drawable(line), line).toBe(true);
+  });
+
+  it('layers the drama from the game’s takes: a riser, rising notes, a heavier Blast, a soft tick', () => {
+    const spot = scripts.find((s) => s.format === 'spot')!;
+    expect(spot.sounds.some((c) => c.name === 'rise')).toBe(true);
+    expect(spot.sounds.filter((c) => c.name === 'timer').length).toBe(3);
+    const blast = library.moments.find((m) => m.kinds.includes('blast'))!;
+    const flip = buildScript('flip', [blast], {});
+    const hit = flip.sounds.filter((c) => c.name === 'blast' || (c.name === 'bomb' && c.bus === 'b'));
+    expect(hit.map((c) => c.name).sort()).toEqual(['blast', 'bomb']);
+    const notes = flip.sounds.filter((c) => c.name === 'paint').map((c) => c.step!);
+    expect(notes.length).toBeGreaterThan(1);
+    for (let i = 1; i < notes.length; i++) expect(notes[i]).toBeGreaterThanOrEqual(notes[i - 1]!);
+  });
+});

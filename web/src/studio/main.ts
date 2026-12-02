@@ -1,0 +1,797 @@
+// CONTENT STUDIO — the page (owner only; loaded by web/content/entry.ts after the owner check).
+//
+// Generate -> a gallery of live previews in phone frames -> tap one to see it big, swap the hook,
+// re-roll the moment, check the safe zones -> Export and Post kit -> the Planner tab.
+// Everything shown is painted by `drawFrame` from a script built on real engine states.
+import './studio.css';
+import { loadLibrary } from './library.js';
+import { drawFrame, loadArt } from './render.js';
+import type { StudioArt } from './render.js';
+import { coverOf, exportClip, exportSupport } from './export.js';
+import type { ExportResult, ExportSupport } from './export.js';
+import { mixSound } from './audio.js';
+import { preflight } from './preflight.js';
+import { loadExtra, loadState, saveExtra, saveState } from './store.js';
+import type { FinderReply, FinderRequest } from './finder.worker.js';
+import { MIX_SAMPLE_RATE } from '../../../src/studio/loudness.js';
+import type { Moment, MomentDifficulty } from '../../../src/studio/moments.js';
+import { verifyMoment } from '../../../src/studio/moments.js';
+import { FORMATS, FORMAT_INFO, FRAME, buildAnswerScript, buildScript, hooksFor } from '../../../src/studio/script.js';
+import type { ClipScript, FormatId } from '../../../src/studio/script.js';
+import {
+  PLATFORMS, PLATFORM_NAME, acceptPlan, logPost, momentsFor, parseState, planWeek, recommend, removePost, statsBy, usedMomentIds,
+} from '../../../src/studio/planner.js';
+import type { PlannedClip, Platform, StudioState } from '../../../src/studio/planner.js';
+import { captionsEntry, postKit, sourceTagFor } from '../../../src/studio/postkit.js';
+import type { PostKit } from '../../../src/studio/postkit.js';
+import { botCheck, postingCalendar, runway, runwayLine } from '../../../src/studio/extras.js';
+import { zipStore } from '../../../src/studio/zip.js';
+
+export type StudioHooks = {
+  owner: string;
+  local: boolean;
+  /** New players by link tag in the last 7 days, read from the admin page's data (null: not available). */
+  sources: (() => Promise<{ label: string; count: number }[] | null>) | null;
+};
+
+type Item = {
+  clip: PlannedClip;
+  moments: Moment[];
+  script: ClipScript;
+  kit: PostKit;
+  art: StudioArt | null;
+  canvas: HTMLCanvasElement;
+  card: HTMLElement;
+  selected: boolean;
+  kept: boolean;
+  reroll: number;
+  visible: boolean;
+  t0: number;
+};
+
+type Child = Node | string | null | false | undefined;
+const h = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string | boolean | number> = {}, ...children: Child[]): HTMLElementTagNameMap[K] => {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') node.className = String(v);
+    else if (k === 'text') node.textContent = String(v);
+    else if (typeof v === 'boolean') {
+      if (v) node.setAttribute(k, '');
+    } else node.setAttribute(k, String(v));
+  }
+  for (const c of children) if (c) node.append(c);
+  return node;
+};
+const kids = (...children: Child[]): (Node | string)[] => children.filter((c): c is Node | string => !!c);
+const button = (label: string, onClick: () => void, cls = ''): HTMLButtonElement => {
+  const b = h('button', { type: 'button', class: `st-btn ${cls}`.trim(), text: label });
+  b.addEventListener('click', onClick);
+  return b;
+};
+
+const todayText = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const download = (name: string, data: Uint8Array | string, type: string): void => {
+  const blob = new Blob([data as BlobPart], { type });
+  const url = URL.createObjectURL(blob);
+  const a = h('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+};
+
+const copyText = async (text: string, from: HTMLElement): Promise<void> => {
+  const was = from.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    from.textContent = 'Copied';
+  } catch {
+    const area = h('textarea', { class: 'st-copy-fallback' });
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    from.textContent = ok ? 'Copied' : 'Select and copy';
+  }
+  setTimeout(() => {
+    from.textContent = was;
+  }, 1400);
+};
+
+const csvCell = (text: string): string => `"${text.replace(/"/g, '""')}"`;
+
+export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promise<void> => {
+  root.classList.add('studio');
+  const library = await loadLibrary();
+  let extra = loadExtra();
+  let state: StudioState = loadState();
+  const support: ExportSupport = await exportSupport();
+  const pool = (): Moment[] => [...library.moments, ...extra.filter((m) => !library.moments.some((x) => x.id === m.id))];
+  const find = (id: string): Moment | undefined => pool().find((m) => m.id === id);
+  const persist = (): void => {
+    if (!saveState(state)) note('This browser is not saving the plan (storage is blocked). Use Export to keep it.');
+  };
+
+  // ---- shell ---------------------------------------------------------------------------------
+  const status = h('p', { class: 'st-status', role: 'status' });
+  const note = (text: string): void => {
+    status.textContent = text;
+  };
+  const tabMake = button('Make clips', () => show('make'), 'st-tab');
+  const tabPlan = button('Planner', () => show('plan'), 'st-tab');
+  const head = h('header', { class: 'st-head' },
+    h('div', { class: 'st-title' }, h('h1', { text: 'Content Studio' }), h('p', { class: 'st-sub', text: `Real games, ready to post. Signed in as ${hooks.owner}.` })),
+    h('nav', { class: 'st-tabs' }, tabMake, tabPlan),
+  );
+  const makeView = h('section', { class: 'st-view' });
+  const planView = h('section', { class: 'st-view', hidden: true });
+  const detail = h('section', { class: 'st-detail', hidden: true });
+  root.append(head, status, makeView, planView, detail);
+  const show = (which: 'make' | 'plan'): void => {
+    makeView.hidden = which !== 'make';
+    planView.hidden = which !== 'plan';
+    tabMake.classList.toggle('on', which === 'make');
+    tabPlan.classList.toggle('on', which === 'plan');
+    if (which === 'plan') paintPlanner();
+  };
+
+  // ---- the gallery ---------------------------------------------------------------------------
+  let items: Item[] = [];
+  const gallery = h('div', { class: 'st-gallery' });
+  const seen = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const item = items.find((i) => i.card === e.target);
+      if (item) item.visible = e.isIntersecting;
+    }
+  }, { rootMargin: '120px' });
+
+  const PREVIEW_W = 270;
+  const queue: Item[] = [];
+  let loading = false;
+  const pump = async (): Promise<void> => {
+    if (loading) return;
+    loading = true;
+    for (let item = queue.shift(); item; item = queue.shift()) {
+      if (!items.includes(item)) continue;
+      try {
+        item.art = await loadArt(item.script, 640);
+        item.card.classList.add('ready');
+      } catch (err) {
+        item.card.classList.add('failed');
+        note(`A preview could not be drawn: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    loading = false;
+  };
+
+  const labelOf = (item: Item): string => `${item.clip.id.toUpperCase()} · ${FORMAT_INFO[item.clip.format].name}${item.clip.difficulty ? ` · ${item.clip.difficulty}` : ''}`;
+
+  const makeItem = (clip: PlannedClip, moments: Moment[], kept: boolean): Item => {
+    const script = buildScript(clip.format, moments, { number: clip.number, hookVariant: clip.hookVariant });
+    const canvas = h('canvas', { class: 'st-phone-screen', width: PREVIEW_W * 2, height: PREVIEW_W * 2 * (FRAME.h / FRAME.w) });
+    const pick = h('input', { type: 'checkbox', class: 'st-pick', 'aria-label': `Select ${clip.id}` });
+    const caption = h('p', { class: 'st-card-label' });
+    const hook = h('p', { class: 'st-card-hook' });
+    const card = h('article', { class: 'st-card' },
+      h('div', { class: 'st-phone' }, canvas, h('span', { class: 'st-phone-wait', text: 'Drawing…' })),
+      h('div', { class: 'st-card-foot' }, h('label', { class: 'st-pick-wrap' }, pick, h('span', { text: 'Select' })), h('div', { class: 'st-card-text' }, caption, hook)),
+    );
+    const item: Item = { clip: { ...clip, hookText: script.hookText }, moments, script, kit: postKit(script), art: null, canvas, card, selected: false, kept, reroll: 0, visible: false, t0: performance.now() };
+    caption.textContent = `${labelOf(item)}${kept ? ' · kept' : ''}`;
+    hook.textContent = `"${script.hookText}"`;
+    pick.addEventListener('change', () => {
+      item.selected = pick.checked;
+      paintBatchBar();
+    });
+    canvas.addEventListener('click', () => openDetail(item));
+    seen.observe(card);
+    queue.push(item);
+    return item;
+  };
+
+  const refreshCard = (item: Item): void => {
+    item.card.querySelector('.st-card-label')!.textContent = `${labelOf(item)}${item.kept ? ' · kept' : ''}`;
+    item.card.querySelector('.st-card-hook')!.textContent = `"${item.script.hookText}"`;
+  };
+
+  const setItems = (next: Item[]): void => {
+    for (const old of items) if (!next.includes(old)) seen.unobserve(old.card);
+    items = next;
+    gallery.replaceChildren(...items.map((i) => i.card));
+    empty.hidden = items.length > 0;
+    paintBatchBar();
+    void pump();
+  };
+
+  /** Keep a clip: it joins the plan and its series number is spent. */
+  const keep = (item: Item): void => {
+    if (item.kept) {
+      state = acceptPlan(state, [item.clip]);
+    } else {
+      item.kept = true;
+      state = acceptPlan(state, [item.clip]);
+      refreshCard(item);
+    }
+    persist();
+  };
+
+  // one clock for every preview: only cards on screen are painted, at most 30 times a second
+  let lastPaint = 0;
+  const tick = (now: number): void => {
+    requestAnimationFrame(tick);
+    if (document.hidden || now - lastPaint < 33) return;
+    lastPaint = now;
+    if (!detail.hidden) {
+      paintDetail(now);
+      return;
+    }
+    if (makeView.hidden) return;
+    for (const item of items) {
+      if (!item.visible || !item.art) continue;
+      const span = item.script.durationMs + (item.script.loop ? 0 : 700);
+      const t = Math.min(item.script.durationMs, (now - item.t0) % span);
+      const g = item.canvas.getContext('2d')!;
+      const k = item.canvas.width / FRAME.w;
+      g.setTransform(k, 0, 0, k, 0, 0);
+      drawFrame(g, item.script, item.art, t);
+    }
+  };
+  requestAnimationFrame(tick);
+
+  // ---- generate ------------------------------------------------------------------------------
+  const formatSelect = h('select', { class: 'st-field', 'aria-label': 'Format' }, h('option', { value: 'week', text: 'A week (sensible mix)' }), ...FORMATS.map((f) => h('option', { value: f, text: FORMAT_INFO[f].name })));
+  const countSelect = h('select', { class: 'st-field', 'aria-label': 'How many' }, ...[1, 3, 5, 7, 10, 14].map((n) => h('option', { value: n, text: `${n} clip${n === 1 ? '' : 's'}`, selected: n === 7 })));
+  const diffSelect = h('select', { class: 'st-field', 'aria-label': 'Difficulty' }, ...['any', 'easy', 'medium', 'hard'].map((d) => h('option', { value: d, text: d === 'any' ? 'Any difficulty' : `${d[0]!.toUpperCase()}${d.slice(1)} only` })));
+  const fpsSelect = h('select', { class: 'st-field', 'aria-label': 'Frames per second' }, h('option', { value: 30, text: '30 fps' }), h('option', { value: 60, text: '60 fps' }));
+  const empty = h('p', { class: 'st-empty', text: 'Press Generate. Every clip is a real position from a real game, with the correct answer.' });
+
+  const generate = (): void => {
+    const format = formatSelect.value as FormatId | 'week';
+    const count = Number(countSelect.value);
+    const difficulty = diffSelect.value === 'any' ? undefined : (diffSelect.value as MomentDifficulty);
+    const keptItems = items.filter((i) => i.kept);
+    const drafts: Item[] = [];
+    const skipped: string[] = [];
+    if (format === 'week') {
+      const plan = planWeek(pool(), state, count, todayText());
+      for (const clip of plan.clips) drafts.push(makeItem(clip, plan.moments.get(clip.id)!, false));
+      skipped.push(...plan.skipped);
+    } else {
+      const used = usedMomentIds(state);
+      const boards = new Set<string>();
+      let number = state.counters[format];
+      for (let i = 0; i < count; i++) {
+        const picks = momentsFor(format, pool(), used, 0, { boards, difficulty });
+        if (!picks) {
+          skipped.push(`${FORMAT_INFO[format].name}: no unused moment left (${FORMAT_INFO[format].needs}).`);
+          break;
+        }
+        for (const m of picks) {
+          used.add(m.id);
+          boards.add(String(m.level ?? 'practice'));
+        }
+        const hooksCount = hooksFor(format, picks).length;
+        const clip: PlannedClip = { id: `${FORMAT_INFO[format].code}${String(number).padStart(3, '0')}`, format, number, momentIds: picks.map((m) => m.id), hookVariant: (number - 1) % hooksCount, hookText: '', difficulty: format === 'spot' || format === 'blitz' ? picks[0]!.difficulty : null, day: 0, made: todayText() };
+        drafts.push(makeItem(clip, picks, false));
+        number++;
+      }
+    }
+    setItems([...drafts, ...keptItems]);
+    note(skipped.length ? skipped.join(' ') : `${drafts.length} new clip${drafts.length === 1 ? '' : 's'}. Tap one to see it big. Nothing is saved until you export or keep it.`);
+  };
+
+  // ---- batch export --------------------------------------------------------------------------
+  const batchBar = h('div', { class: 'st-batch' });
+  const silentToo = h('input', { type: 'checkbox' });
+  const answersToo = h('input', { type: 'checkbox' });
+  let busy = false;
+  const paintBatchBar = (): void => {
+    const chosen = items.filter((i) => i.selected);
+    batchBar.replaceChildren(
+      button(items.length && chosen.length === items.length ? 'Select none' : 'Select all', () => {
+        const all = chosen.length !== items.length;
+        for (const i of items) {
+          i.selected = all;
+          (i.card.querySelector('.st-pick') as HTMLInputElement).checked = all;
+        }
+        paintBatchBar();
+      }),
+      h('label', { class: 'st-check' }, silentToo, h('span', { text: 'Also a silent copy of each' })),
+      h('label', { class: 'st-check' }, answersToo, h('span', { text: 'Also an answer clip for each Spot the Move' })),
+      button(chosen.length ? `Export ${chosen.length} as one ZIP` : 'Export selected as one ZIP', () => void exportBatch(chosen), 'primary'),
+    );
+    (batchBar.lastChild as HTMLButtonElement).disabled = !chosen.length || !support.video || busy;
+  };
+
+  const exportOne = async (script: ClipScript, silent: boolean, label: string): Promise<ExportResult> =>
+    exportClip(script, { fps: Number(fpsSelect.value) === 60 ? 60 : 30, silent, onProgress: (p, what) => note(`${label}: ${what} (${Math.round(p * 100)}%)`) });
+
+  const exportBatch = async (chosen: Item[]): Promise<void> => {
+    if (busy || !chosen.length) return;
+    busy = true;
+    paintBatchBar();
+    try {
+      const files: { name: string; data: Uint8Array }[] = [];
+      const lines: string[] = [];
+      const rows: string[] = ['file,format,caption,hashtags,shorts_title,pinned_comment,answer_reply,link_tiktok,link_shorts,link_reels'];
+      for (const [n, item] of chosen.entries()) {
+        const label = `Clip ${n + 1} of ${chosen.length} (${item.clip.id})`;
+        const out = await exportOne(item.script, false, label);
+        files.push({ name: `${item.clip.id}.mp4`, data: out.mp4 }, { name: `covers/${item.clip.id}.jpg`, data: out.cover });
+        if (out.wav) files.push({ name: `sound/${item.clip.id}.wav`, data: out.wav });
+        if (silentToo.checked) files.push({ name: `silent/${item.clip.id}-silent.mp4`, data: (await exportOne(item.script, true, `${label}, silent copy`)).mp4 });
+        if (answersToo.checked && item.clip.format === 'spot') {
+          const answer = await exportOne(buildAnswerScript(item.moments[0]!, item.clip.number), false, `${label}, answer clip`);
+          files.push({ name: `answers/${item.clip.id}-answer.mp4`, data: answer.mp4 });
+        }
+        lines.push(captionsEntry(item.script, item.kit));
+        const k = item.kit;
+        rows.push([`${item.clip.id}.mp4`, FORMAT_INFO[item.clip.format].name, k.caption, k.hashtags.join(' '), k.title, k.pinnedComment, k.answerReply ?? '', k.links.tiktok, k.links.yt, k.links.ig].map(csvCell).join(','));
+        keep(item);
+      }
+      const text = new TextEncoder();
+      files.push({ name: 'captions.txt', data: text.encode(`${lines.join('\n\n')}\n`) }, { name: 'captions.csv', data: text.encode(`${rows.join('\n')}\n`) });
+      files.push({ name: 'posting-calendar.ics', data: text.encode(postingCalendar(chosen.map((i, n) => ({ clip: { ...i.clip, day: i.clip.day || n + 1 }, caption: i.kit.caption, hashtags: i.kit.hashtags, link: i.kit.links.tiktok })), todayText(), 18)) });
+      const d = new Date();
+      download(`futasaku-clips-${todayText()}.zip`, zipStore(files, { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), hour: d.getHours(), minute: d.getMinutes() }), 'application/zip');
+      note(`Done: ${chosen.length} clip${chosen.length === 1 ? '' : 's'} in one ZIP, with a cover picture each, captions.txt, captions.csv and a posting calendar.`);
+    } catch (err) {
+      note(`The export stopped: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    busy = false;
+    paintBatchBar();
+  };
+
+  // ---- fresh moments (the worker) ------------------------------------------------------------
+  const runwayText = h('p', { class: 'st-runway' });
+  const paintRunway = (): void => {
+    runwayText.textContent = runwayLine(runway(pool(), state));
+  };
+  let worker: Worker | null = null;
+  const findButton = button('Find fresh moments', () => {
+    if (worker) {
+      worker.terminate();
+      worker = null;
+      findButton.textContent = 'Find fresh moments';
+      note('Stopped. What was found is kept on this device.');
+      return;
+    }
+    worker = new Worker(new URL('./finder.worker.ts', import.meta.url), { type: 'module' });
+    const request: FinderRequest = { firstSeed: Math.floor(Math.random() * 0xffffffff) >>> 0, games: 40 };
+    let found = 0;
+    findButton.textContent = 'Stop finding';
+    note('Playing 40 Hard-bot games in the background. You can keep working.');
+    worker.onmessage = (event: MessageEvent<FinderReply>): void => {
+      const reply = event.data;
+      const fresh = reply.moments.filter((m) => verifyMoment(m).ok && !find(m.id));
+      found += fresh.length;
+      if (fresh.length) extra = saveExtra([...extra, ...fresh]);
+      paintRunway();
+      note(`Game ${reply.done} of ${reply.games}: ${reply.positions} positions scored, ${found} new moments so far.`);
+      if (reply.done >= reply.games) {
+        worker?.terminate();
+        worker = null;
+        findButton.textContent = 'Find fresh moments';
+        note(`Finished: ${found} new moments found and checked. The best are kept on this device.`);
+      }
+    };
+    worker.postMessage(request);
+  });
+
+  makeView.append(...kids(
+    h('div', { class: 'st-controls' }, formatSelect, countSelect, diffSelect, fpsSelect, button('Generate', generate, 'primary')),
+    !support.video ? h('p', { class: 'st-warn', text: `${support.reason} You can still browse, pick clips and copy captions here.` }) : !support.aac ? h('p', { class: 'st-warn', text: support.reason }) : null,
+    h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, findButton),
+    empty,
+    gallery,
+    batchBar,
+  ));
+
+  // ---- the detail view -----------------------------------------------------------------------
+  let open: Item | null = null;
+  let bigArt: StudioArt | null = null;
+  let playing = true;
+  let clipTime = 0;
+  let lastNow = 0;
+  let safeZones = false;
+  let audio: AudioContext | null = null;
+  let voice: AudioBufferSourceNode | null = null;
+  let soundOn = false;
+  let mixed: { script: ClipScript; buffer: AudioBuffer; lufs: number; peakDb: number } | null = null;
+  const big = h('canvas', { class: 'st-big', width: 720, height: 1280 });
+  const scrub = h('input', { type: 'range', class: 'st-scrub', min: 0, max: 1000, value: 0, 'aria-label': 'Time in the clip' });
+  const side = h('div', { class: 'st-side' });
+
+  const stopVoice = (): void => {
+    try {
+      voice?.stop();
+    } catch {
+      /* already stopped */
+    }
+    voice = null;
+  };
+  const startVoice = (): void => {
+    stopVoice();
+    if (!soundOn || !audio || !mixed || !open || mixed.script !== open.script || !playing) return;
+    voice = audio.createBufferSource();
+    voice.buffer = mixed.buffer;
+    voice.connect(audio.destination);
+    voice.start(0, Math.min(mixed.buffer.duration - 0.01, clipTime / 1000));
+  };
+  const ensureMix = async (item: Item): Promise<void> => {
+    if (mixed?.script === item.script) return;
+    const done = await mixSound(item.script);
+    const ctx = audio ?? new AudioContext({ sampleRate: MIX_SAMPLE_RATE });
+    audio = ctx;
+    const buffer = ctx.createBuffer(2, done.channels[0]!.length, MIX_SAMPLE_RATE);
+    buffer.copyToChannel(done.channels[0] as Float32Array<ArrayBuffer>, 0);
+    buffer.copyToChannel(done.channels[1] as Float32Array<ArrayBuffer>, 1);
+    if (open === item) mixed = { script: item.script, buffer, lufs: done.lufs, peakDb: done.peakDb };
+  };
+
+  const paintDetail = (now: number): void => {
+    if (!open) return;
+    const item = open;
+    const dt = lastNow ? now - lastNow : 0;
+    lastNow = now;
+    if (playing) {
+      clipTime += dt;
+      const span = item.script.durationMs + (item.script.loop ? 0 : 600);
+      if (clipTime >= span) {
+        clipTime = 0;
+        startVoice();
+      }
+      scrub.value = String(Math.round((Math.min(clipTime, item.script.durationMs) / item.script.durationMs) * 1000));
+    }
+    const art = bigArt ?? item.art;
+    if (!art) return;
+    const g = big.getContext('2d')!;
+    const k = big.width / FRAME.w;
+    g.setTransform(k, 0, 0, k, 0, 0);
+    drawFrame(g, item.script, art, Math.min(clipTime, item.script.durationMs), { safeZones });
+  };
+
+  const rebuild = async (item: Item, reloadArt: boolean): Promise<void> => {
+    item.script = buildScript(item.clip.format, item.moments, { number: item.clip.number, hookVariant: item.clip.hookVariant });
+    item.clip = { ...item.clip, hookText: item.script.hookText, momentIds: item.moments.map((m) => m.id), difficulty: item.clip.format === 'spot' || item.clip.format === 'blitz' ? item.moments[0]!.difficulty : null };
+    item.kit = postKit(item.script);
+    refreshCard(item);
+    mixed = null;
+    stopVoice();
+    if (reloadArt) {
+      item.art = null;
+      bigArt = null;
+      item.card.classList.remove('ready');
+      item.art = await loadArt(item.script, 640);
+      item.card.classList.add('ready');
+      if (open === item) bigArt = await loadArt(item.script, 1300);
+    }
+    if (item.kept) keep(item);
+    clipTime = 0;
+    if (open === item) {
+      paintSide(item);
+      if (soundOn) void ensureMix(item).then(startVoice);
+    }
+  };
+
+  const copyRow = (label: string, text: string): HTMLElement => {
+    const copy = button('Copy', () => void copyText(text, copy), 'small');
+    return h('div', { class: 'st-kit-row' }, h('div', { class: 'st-kit-text' }, h('span', { class: 'st-kit-label', text: label }), h('p', { text })), copy);
+  };
+
+  const paintSide = (item: Item): void => {
+    const hooks = hooksFor(item.clip.format, item.moments);
+    const kit = item.kit;
+    const checks = preflight(item.script, item.moments, mixed?.script === item.script ? mixed : null);
+    const allGood = checks.every((c) => c.ok);
+    const playButton = button(playing ? 'Pause' : 'Play', () => {
+      playing = !playing;
+      playButton.textContent = playing ? 'Pause' : 'Play';
+      if (playing) startVoice();
+      else stopVoice();
+    });
+    const soundButton = button(soundOn ? 'Sound: on' : 'Sound: off', () => {
+      soundOn = !soundOn;
+      soundButton.textContent = soundOn ? 'Sound: on' : 'Sound: off';
+      if (!soundOn) {
+        stopVoice();
+        return;
+      }
+      audio ??= new AudioContext({ sampleRate: MIX_SAMPLE_RATE });
+      void audio.resume();
+      void ensureMix(item).then(() => {
+        startVoice();
+        if (open === item) paintSide(item);
+      });
+    });
+    const safeButton = button(safeZones ? 'Safe zones: on' : 'Safe zones: off', () => {
+      safeZones = !safeZones;
+      safeButton.textContent = safeZones ? 'Safe zones: on' : 'Safe zones: off';
+    });
+    const fact = h('p', { class: 'st-fact', text: 'Asking the Easy, Medium and Hard bots…' });
+    const puzzle = item.clip.format === 'spot' || item.clip.format === 'ab' || item.clip.format === 'blitz';
+    if (puzzle) {
+      setTimeout(() => {
+        if (open !== item) return;
+        const check = botCheck(item.moments[0]!);
+        const mark = (ok: boolean): string => (ok ? 'finds it' : 'misses it');
+        fact.replaceChildren(h('span', { text: `Who finds it: Easy bot ${mark(check.easy)} · Medium bot ${mark(check.medium)} · Hard bot ${mark(check.hard)}.` }));
+        if (check.line) {
+          const copy = button('Copy', () => void copyText(check.line!, copy), 'small');
+          fact.append(h('span', { class: 'st-fact-line', text: ` A true line for the caption: "${check.line}"` }), copy);
+        }
+      }, 60);
+    }
+    const exportButton = (label: string, silent: boolean, answer: boolean): HTMLButtonElement => {
+      const b = button(label, () => {
+        if (busy) return;
+        busy = true;
+        const script = answer ? buildAnswerScript(item.moments[0]!, item.clip.number) : item.script;
+        const name = `${item.clip.id}${answer ? '-answer' : ''}${silent ? '-silent' : ''}`;
+        exportOne(script, silent, name)
+          .then((out) => {
+            download(`${name}.mp4`, out.mp4, 'video/mp4');
+            if (out.wav) download(`${name}.wav`, out.wav, 'audio/wav');
+            if (!answer) keep(item);
+            note(`${name}.mp4 saved: ${out.frames} frames at ${out.fps} fps${out.lufs !== null ? `, sound at ${out.lufs} LUFS, peak ${out.peakDb} dB` : ', no sound'}.${out.sound === 'wav' ? ' The sound is in the WAV file beside it.' : ''}`);
+          })
+          .catch((err: unknown) => note(`The export stopped: ${err instanceof Error ? err.message : String(err)}`))
+          .finally(() => {
+            busy = false;
+          });
+      }, silent || answer ? '' : 'primary');
+      b.disabled = !support.video;
+      return b;
+    };
+    side.replaceChildren(...kids(
+      h('div', { class: 'st-side-head' }, h('h2', { text: labelOf(item) }), button('Close', closeDetail)),
+      h('p', { class: 'st-side-facts', text: `${item.script.facts.board}. ${item.script.facts.answer}. Score ${item.script.facts.scoreBefore.join(':')} → ${item.script.facts.scoreAfter.join(':')}. ${(item.script.durationMs / 1000).toFixed(1)} s.` }),
+      h('div', { class: 'st-row' }, playButton, soundButton, safeButton),
+      h('h3', { text: 'Hook (pick one to test)' }),
+      h('div', { class: 'st-hooks' }, ...hooks.map((lines, i) => {
+        const b = button(lines.join(' '), () => {
+          item.clip = { ...item.clip, hookVariant: i };
+          void rebuild(item, false);
+        }, i === item.script.hookVariant ? 'on' : '');
+        return b;
+      })),
+      h('div', { class: 'st-row' },
+        button('Re-roll the moment', () => {
+          item.reroll++;
+          const used = usedMomentIds(state);
+          for (const other of items) if (other !== item) for (const m of other.moments) used.add(m.id);
+          const picks = momentsFor(item.clip.format, pool(), used, item.reroll, item.clip.difficulty && item.clip.format === 'spot' ? { difficulty: item.clip.difficulty } : {});
+          if (!picks) {
+            note('No other unused moment fits this format. Find fresh moments.');
+            return;
+          }
+          item.moments = picks;
+          void rebuild(item, true);
+        }),
+        item.kept ? null : button('Keep in the plan', () => {
+          keep(item);
+          paintSide(item);
+          note(`${item.clip.id} is kept. Its number will not be used again.`);
+        }),
+      ),
+      h('h3', { text: allGood ? 'Pre-flight check: all clear' : 'Pre-flight check: look at the red line' }),
+      h('ul', { class: 'st-checks' }, ...checks.map((c) => h('li', { class: c.ok ? 'ok' : 'bad' }, h('strong', { text: `${c.ok ? '✓' : '✗'} ${c.label}` }), h('span', { text: ` ${c.detail}` })))),
+      mixed?.script === item.script ? null : h('p', { class: 'st-hint', text: 'Turn the sound on to hear the mix and add the sound level to the check.' }),
+      h('h3', { text: 'Export' }),
+      !support.video ? h('p', { class: 'st-warn', text: support.reason }) : null,
+      h('div', { class: 'st-row' },
+        exportButton('Export MP4', false, false),
+        exportButton('Silent copy', true, false),
+        item.clip.format === 'spot' ? exportButton('Answer clip', false, true) : null,
+        button('Cover picture', () => {
+          const art = bigArt ?? item.art;
+          if (art) void coverOf(item.script, art).then((jpg) => download(`${item.clip.id}-cover.jpg`, jpg, 'image/jpeg'));
+        }),
+      ),
+      item.clip.format === 'spot' ? h('p', { class: 'st-hint', text: 'The answer clip is a short follow-up to post as a reply when people ask for the answer.' }) : null,
+      h('h3', { text: 'Post kit' }),
+      puzzle ? fact : null,
+      copyRow('Caption', kit.caption),
+      copyRow('Hashtags', kit.hashtags.join(' ')),
+      copyRow('Caption + hashtags', kit.full),
+      copyRow('Pinned first comment', kit.pinnedComment),
+      kit.answerReply ? copyRow('Answer, to reply with later', kit.answerReply) : null,
+      copyRow('Title for Shorts', kit.title),
+      ...PLATFORMS.map((p) => copyRow(`Link for ${PLATFORM_NAME[p]}`, kit.links[p])),
+      h('p', { class: 'st-hint', text: `New players from these links show on the admin page as "${sourceTagFor('tiktok', item.clip.id)}", "${sourceTagFor('yt', item.clip.id)}" and "${sourceTagFor('ig', item.clip.id)}".` }),
+    ));
+  };
+
+  const openDetail = (item: Item): void => {
+    open = item;
+    bigArt = null;
+    mixed = null;
+    clipTime = 0;
+    lastNow = 0;
+    playing = true;
+    detail.hidden = false;
+    document.documentElement.classList.add('st-detail-open');
+    paintSide(item);
+    void loadArt(item.script, 1300).then((art) => {
+      if (open === item) bigArt = art;
+    });
+    if (soundOn) void ensureMix(item).then(startVoice);
+  };
+  const closeDetail = (): void => {
+    stopVoice();
+    open = null;
+    bigArt = null;
+    detail.hidden = true;
+    document.documentElement.classList.remove('st-detail-open');
+    for (const i of items) i.t0 = performance.now();
+  };
+  scrub.addEventListener('input', () => {
+    if (!open) return;
+    clipTime = (Number(scrub.value) / 1000) * open.script.durationMs;
+    startVoice();
+  });
+  detail.append(h('div', { class: 'st-stage' }, h('div', { class: 'st-phone big' }, big), scrub), side);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && open) closeDetail();
+  });
+
+  // ---- the planner ---------------------------------------------------------------------------
+  const paintPlanner = (): void => {
+    const kept = [...state.clips].reverse();
+    const weekCount = h('select', { class: 'st-field', 'aria-label': 'Clips in the week' }, ...[7, 10, 14].map((n) => h('option', { value: n, text: `${n} clips` })));
+    const clipSelect = h('select', { class: 'st-field', 'aria-label': 'Clip' }, ...kept.map((c) => h('option', { value: c.id, text: `${c.id.toUpperCase()} · ${FORMAT_INFO[c.format].name}` })));
+    const platformSelect = h('select', { class: 'st-field', 'aria-label': 'Platform' }, ...PLATFORMS.map((p) => h('option', { value: p, text: PLATFORM_NAME[p] })));
+    const dateField = h('input', { type: 'date', class: 'st-field', value: todayText(), 'aria-label': 'Date posted' });
+    const number = (label: string): HTMLInputElement => h('input', { type: 'number', class: 'st-field st-num', min: 0, step: 1, inputmode: 'numeric', placeholder: label, 'aria-label': label });
+    const fields = { views: number('Views'), likes: number('Likes'), comments: number('Comments'), shares: number('Shares'), visits: number('Visits') };
+    const fill = (clipId: string, platform: Platform): void => {
+      const post = state.posts.find((p) => p.clipId === clipId && p.platform === platform);
+      clipSelect.value = clipId;
+      platformSelect.value = platform;
+      if (post) dateField.value = post.date;
+      for (const key of Object.keys(fields) as (keyof typeof fields)[]) fields[key].value = post ? String(post[key]) : '';
+    };
+    const table = (title: string, by: 'format' | 'hook' | 'difficulty'): HTMLElement => {
+      const rows = statsBy(state, by);
+      return h('div', { class: 'st-table-wrap' }, h('h3', { text: title }), rows.length
+        ? h('table', { class: 'st-table' },
+          h('thead', {}, h('tr', {}, ...['', 'Posts', 'Views', 'Likes /1k', 'Comments /1k', 'Shares /1k', 'Visits /1k'].map((t) => h('th', { text: t })))),
+          h('tbody', {}, ...rows.map((r) => h('tr', {}, ...[r.label, r.posts, r.views.toLocaleString('en'), r.likeRate, r.commentRate, r.shareRate, r.visitRate].map((v) => h('td', { text: String(v) }))))))
+        : h('p', { class: 'st-hint', text: 'Nothing logged yet.' }));
+    };
+    const importer = h('input', { type: 'file', accept: 'application/json,.json', class: 'st-file', 'aria-label': 'Import a plan file' });
+    importer.addEventListener('change', () => {
+      const file = importer.files?.[0];
+      if (!file) return;
+      void file.text().then((text) => {
+        try {
+          state = parseState(JSON.parse(text));
+          persist();
+          restoreKept();
+          paintPlanner();
+          note(`Imported: ${state.clips.length} clips and ${state.posts.length} log lines.`);
+        } catch {
+          note('That file is not a Content Studio plan.');
+        }
+      });
+    });
+    planView.replaceChildren(...kids(
+      h('div', { class: 'st-panel st-working' }, h('h2', { text: "What's working" }), h('p', { class: 'st-recommend', text: recommend(state) }), h('p', { class: 'st-hint', text: 'The next "Generate a week" leans toward the formats and difficulty that do best here.' })),
+      h('div', { class: 'st-panel' }, h('h2', { text: 'Generate a week' }), h('p', { class: 'st-hint', text: 'Spot the Move on most days, one satisfying loop, one comeback, one explainer; mixed difficulty; never the same board or moment twice.' }),
+        h('div', { class: 'st-controls' }, weekCount, button('Generate a week', () => {
+          formatSelect.value = 'week';
+          countSelect.value = weekCount.value;
+          show('make');
+          generate();
+        }, 'primary')),
+        h('p', { class: 'st-runway', text: runwayLine(runway(pool(), state)) })),
+      h('div', { class: 'st-panel' }, h('h2', { text: 'Posting log' }),
+        kept.length
+          ? h('div', { class: 'st-log-form' }, clipSelect, platformSelect, dateField, ...Object.values(fields),
+            button('Save', () => {
+              const n = (f: HTMLInputElement): number => Math.max(0, Math.floor(Number(f.value) || 0));
+              state = logPost(state, { clipId: clipSelect.value, platform: platformSelect.value as Platform, date: dateField.value || todayText(), views: n(fields.views), likes: n(fields.likes), comments: n(fields.comments), shares: n(fields.shares), visits: n(fields.visits) });
+              persist();
+              paintPlanner();
+              note('Saved. Type the newer numbers over the old ones any time.');
+            }, 'primary'))
+          : h('p', { class: 'st-hint', text: 'Export or keep a clip first; then mark it as posted here.' }),
+        hooks.sources
+          ? button('Fill in visits from the admin page', () => {
+            void hooks.sources!().then((week) => {
+              if (!week) {
+                note('The admin page did not answer. Type the visits in by hand.');
+                return;
+              }
+              let filled = 0;
+              for (const post of state.posts) {
+                const hit = week.find((s) => s.label === sourceTagFor(post.platform, post.clipId));
+                if (hit) {
+                  state = logPost(state, { ...post, visits: Math.max(post.visits, hit.count) });
+                  filled++;
+                }
+              }
+              persist();
+              paintPlanner();
+              note(filled ? `Filled in ${filled} log line${filled === 1 ? '' : 's'} with new players from the last 7 days.` : 'No new players from a clip link in the last 7 days.');
+            });
+          })
+          : null,
+        state.posts.length
+          ? h('table', { class: 'st-table' },
+            h('thead', {}, h('tr', {}, ...['Clip', 'Where', 'Date', 'Views', 'Likes', 'Comments', 'Shares', 'Visits', ''].map((t) => h('th', { text: t })))),
+            h('tbody', {}, ...[...state.posts].reverse().map((p) => h('tr', {},
+              ...[p.clipId.toUpperCase(), PLATFORM_NAME[p.platform], p.date, p.views, p.likes, p.comments, p.shares, p.visits].map((v) => h('td', { text: String(v) })),
+              h('td', {}, button('Edit', () => fill(p.clipId, p.platform), 'small'), button('Remove', () => {
+                state = removePost(state, p.clipId, p.platform);
+                persist();
+                paintPlanner();
+              }, 'small'))))))
+          : null),
+      h('div', { class: 'st-panel' }, table('By format', 'format'), table('By hook line', 'hook'), table('By difficulty', 'difficulty')),
+      h('div', { class: 'st-panel' }, h('h2', { text: 'Where this is kept' }),
+        h('p', { class: 'st-hint', text: 'The plan and the log are saved in this browser on this device only. Nothing about your posting is sent anywhere. Use Export to back it up or to move it to another device, and Import to load it there.' }),
+        h('div', { class: 'st-row' }, button('Export the plan', () => download(`futasaku-content-plan-${todayText()}.json`, JSON.stringify(state, null, 1), 'application/json')), h('label', { class: 'st-btn st-import' }, h('span', { text: 'Import a plan' }), importer))),
+    ));
+  };
+
+  /** Bring the kept clips back into the gallery (after a reload or an import). */
+  const restoreKept = (): void => {
+    const keptItems: Item[] = [];
+    for (const clip of [...state.clips].reverse().slice(0, 28)) {
+      const moments = clip.momentIds.map(find).filter((m): m is Moment => !!m);
+      if (moments.length !== clip.momentIds.length) continue;
+      try {
+        keptItems.push(makeItem(clip, moments, true));
+      } catch {
+        /* a clip whose moment no longer fits its format is left out of the gallery, not the log */
+      }
+    }
+    setItems(keptItems);
+  };
+
+  paintRunway();
+  restoreKept();
+  show('make');
+  note(state.clips.length ? `Welcome back: ${state.clips.length} kept clip${state.clips.length === 1 ? '' : 's'}. Press Generate for new ones.` : '');
+
+  // ---- the command-line exporter's door (scripts/studio-export.ts drives this in headless Chromium)
+  const files = new Map<string, Uint8Array>();
+  type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps?: 30 | 60; silent?: boolean; answer?: boolean };
+  (window as unknown as { __studio: unknown }).__studio = {
+    ready: true,
+    library: () => ({ moments: pool().length, games: library.games, found: library.foundTotal }),
+    plan: (count: number, saved: unknown, today: string) => {
+      const plan = planWeek(pool(), parseState(saved), count, today);
+      return { clips: plan.clips, skipped: plan.skipped };
+    },
+    run: async (spec: Spec) => {
+      const moments = spec.momentIds.map(find).filter((m): m is Moment => !!m);
+      const script = spec.answer ? buildAnswerScript(moments[0]!, spec.number) : buildScript(spec.format, moments, { number: spec.number, hookVariant: spec.hookVariant });
+      const out = await exportClip(script, { fps: spec.fps ?? 30, silent: !!spec.silent });
+      const name = `${script.id}${spec.answer ? '-answer' : ''}${spec.silent ? '-silent' : ''}`;
+      files.set(`${name}.mp4`, out.mp4);
+      files.set(`${name}.jpg`, out.cover);
+      if (out.wav) files.set(`${name}.wav`, out.wav);
+      const checks = preflight(script, moments, out.lufs !== null && out.peakDb !== null ? { lufs: out.lufs, peakDb: out.peakDb } : null);
+      return {
+        name, frames: out.frames, fps: out.fps, sound: out.sound, lufs: out.lufs, peakDb: out.peakDb, durationMs: script.durationMs, bytes: out.mp4.length,
+        hook: script.hookText, facts: script.facts, kit: postKit(script), captions: captionsEntry(script), checks, sounds: script.sounds,
+        files: [...files.keys()].filter((f) => f.startsWith(name)),
+      };
+    },
+    size: (name: string) => files.get(name)?.length ?? 0,
+    read: (name: string, offset: number, length: number) => {
+      const part = files.get(name)?.subarray(offset, offset + length) ?? new Uint8Array(0);
+      let text = '';
+      for (let i = 0; i < part.length; i += 0x8000) text += String.fromCharCode(...part.subarray(i, i + 0x8000));
+      return btoa(text);
+    },
+    drop: (name: string) => files.delete(name),
+  };
+};

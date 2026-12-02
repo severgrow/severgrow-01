@@ -16,7 +16,7 @@ export type PostKit = {
   /** The caption and hashtags together, ready to paste. */
   full: string;
   pinnedComment: string;
-  /** For puzzles: the answer, to reply with later. */
+  /** For clips that ask a question: the answer, to reply with later. */
   answerReply: string | null;
   /** YouTube Shorts title (100 characters at most). */
   title: string;
@@ -35,10 +35,10 @@ export const sourceTagFor = (platform: Platform, clipId: string): string => `${p
 const pick = <T>(items: readonly T[], n: number): T => items[((n % items.length) + items.length) % items.length]!;
 
 const TAGS: Readonly<Record<ClipScript['format'], string[]>> = Object.freeze({
-  spot: ['#puzzle', '#strategygame', '#boardgame', '#cardgame', '#futasaku'],
+  spot: ['#strategygame', '#boardgame', '#cardgame', '#brainteaser', '#futasaku'],
   flip: ['#oddlysatisfying', '#boardgame', '#cardgame', '#strategygame', '#futasaku'],
   comeback: ['#comeback', '#strategygame', '#boardgame', '#cardgame', '#futasaku'],
-  emh: ['#puzzle', '#brainteaser', '#strategygame', '#boardgame', '#futasaku'],
+  emh: ['#brainteaser', '#strategygame', '#boardgame', '#cardgame', '#futasaku'],
   ab: ['#wouldyourather', '#strategygame', '#boardgame', '#cardgame', '#futasaku'],
   blitz: ['#speedrun', '#strategygame', '#boardgame', '#cardgame', '#futasaku'],
   howto: ['#howtoplay', '#boardgame', '#cardgame', '#strategygame', '#futasaku'],
@@ -51,22 +51,22 @@ const captionFor = (s: ClipScript): string => {
   switch (s.format) {
     case 'spot':
       return pick([
-        `Puzzle #${pad}. One move is clearly best. Which one would you play?`,
-        `Puzzle #${pad}. Did you see it before the countdown ended?`,
-        `Puzzle #${pad}. Be honest: did you find it, or did you wait for the answer?`,
+        `Spot the Move #${pad}. One move is clearly best. Which one would you play?`,
+        `Spot the Move #${pad}. Did you see it before the countdown ended?`,
+        `Spot the Move #${pad}. Be honest: did you find it, or did you wait for the answer?`,
       ], n);
     case 'flip':
       return pick([`One move, ${s.scenes.length ? Math.abs(s.facts.swing) : ''} points. Would you have seen it coming?`.replace('  ', ' '), 'One move did all of that. How many times did you watch it?', 'Which tile was the most satisfying?'], n);
     case 'comeback':
       return pick([`Down ${s.facts.scoreBefore[1] - s.facts.scoreBefore[0]} with almost nothing left. Would you have found this?`, 'Is this the best comeback you have seen on a board this small?', 'Losing until the very last move. Has this ever happened to you?'], n);
     case 'emh':
-      return pick(['Easy, medium, hard. How far did you get? Tell me your score out of 3.', 'Three puzzles. Which one stopped you?', 'Most people get the first one. Did you get all three?'], n);
+      return pick(['Easy, medium, hard. How far did you get? Tell me your score out of 3.', 'Three boards. Which one stopped you?', 'Most people get the first one. Did you get all three?'], n);
     case 'ab':
       return pick(['A or B? Comment before the answer.', 'Which move would you play, A or B? No cheating.', 'A or B: which one did you pick, and why?'], n);
     case 'blitz':
-      return pick(['30 seconds a turn. Would you have found it in time?', 'Blitz: 30 seconds, no undo. Could you play this fast?', 'The clock was almost out. What would you have played?'], n);
+      return pick(['30 seconds a turn. Would you have found it in time?', '30 seconds a turn, no undo. Could you play this fast?', 'The clock was almost out. What would you have played?'], n);
     case 'howto':
-      return pick(['The whole game in 15 seconds. Which part do you want explained next?', 'Match cards, grow tiles, Blast theirs. Does it make sense in 15 seconds?', 'That is the game. What would you try first?'], n);
+      return pick(['The whole game in 15 seconds. Which part do you want explained next?', 'Match cards, place tiles, bomb theirs. Does it make sense in 15 seconds?', 'That is the game. What would you try first?'], n);
     case 'close':
       return pick(['One card away. What is the closest you have come to a perfect move?', 'So close. Would you have kept waiting for that card?', 'One card short. Bad luck, or bad planning?'], n);
   }
@@ -75,7 +75,7 @@ const captionFor = (s: ClipScript): string => {
 const titleFor = (s: ClipScript): string => {
   const pad = String(s.number).padStart(3, '0');
   const base: Record<ClipScript['format'], string> = {
-    spot: `Can you find the best move? Puzzle #${pad}`,
+    spot: `Can you find the best move? #${pad}`,
     flip: 'One move changes the whole board',
     comeback: `Down ${s.facts.scoreBefore[1] - s.facts.scoreBefore[0]} and one move left`,
     emh: 'Easy, medium, hard: how far can you get?',
@@ -92,13 +92,12 @@ const titleFor = (s: ClipScript): string => {
 export const postKit = (s: ClipScript): PostKit => {
   const caption = captionFor(s);
   const hashtags = TAGS[s.format].slice(0, 5);
-  const puzzle = s.format === 'spot' || s.format === 'emh' || s.format === 'ab' || s.format === 'blitz';
-  const swing = s.facts.swing >= 0 ? `+${s.facts.swing}` : String(s.facts.swing);
-  const answerReply = !puzzle
+  const asks = s.format === 'spot' || s.format === 'emh' || s.format === 'ab' || s.format === 'blitz';
+  const answerReply = !asks
     ? null
     : s.format === 'emh'
       ? `Answers: ${s.facts.answer}. How many did you get?`
-      : `Answer: ${s.facts.answer}${s.format === 'ab' ? '' : ` (${s.facts.wins ? 'it wins the game' : `${swing} on the score`})`}. Did you see it?`;
+      : `Answer: ${s.facts.answer}${s.format === 'ab' ? '' : ` (${s.facts.wins ? 'it wins the game' : `the score goes from ${s.facts.scoreBefore.join(':')} to ${s.facts.scoreAfter.join(':')}`})`}. Did you see it?`;
   const links = Object.fromEntries(PLATFORMS.map((p) => [p, trackedLink(p, s.id)])) as Record<Platform, string>;
   return {
     caption,

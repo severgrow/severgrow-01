@@ -82,7 +82,7 @@ console.log(
     `studio finder: ${all.length} moments found in ${games} games (${positions} positions scored), ${library.length} kept`,
     `found by kind: ${JSON.stringify(found)}`,
     `kept by kind:  ${JSON.stringify(kept)}`,
-    `kept puzzles:  ${JSON.stringify(puzzleSplit)}`,
+    `kept Spot the Move positions: ${JSON.stringify(puzzleSplit)}`,
     `best 10:`,
     ...library.slice(0, 10).map((m) => {
       const e = indexEntry(m);

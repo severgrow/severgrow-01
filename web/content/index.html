@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="ink">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0e0f10" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <title>FUTASAKU — Content Studio</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #07080a;
+        color: #d8d2c4;
+        color-scheme: dark;
+      }
+      #studio-boot {
+        max-width: 30rem;
+        margin: 22vh auto 0;
+        padding: 0 1.5rem;
+        font: 500 1.05rem/1.5 system-ui, sans-serif;
+        text-align: center;
+      }
+      #studio-boot a {
+        display: inline-block;
+        margin-top: 1rem;
+        color: #ffc368;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="studio-boot" role="status">Checking who you are…</div>
+    <div id="studio" hidden></div>
+    <script type="module" src="./entry.ts"></script>
+  </body>
+</html>

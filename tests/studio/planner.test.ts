@@ -103,7 +103,7 @@ describe("what's working", () => {
     // with only puzzles posted, the difference is the difficulty
     const s = logged();
     const puzzlesOnly: StudioState = { ...s, posts: s.posts.filter((p) => p.clipId.startsWith('p')) };
-    expect(recommend(puzzlesOnly)).toBe('Hard puzzles get 3× the comments. Make more of those.');
+    expect(recommend(puzzlesOnly)).toBe('Hard positions get 3× the comments. Make more of those.');
   });
 
   it('adds up the log per format, hook and difficulty', () => {
@@ -159,7 +159,8 @@ describe('the post kit', () => {
       expect(tags.length).toBeLessThanOrEqual(5);
       expect(new Set(tags).size).toBe(tags.length);
       for (const tag of tags) expect(tag).toMatch(/^#[a-z]+$/);
-      expect(tags.some((t) => ['#puzzle', '#strategygame', '#boardgame', '#cardgame'].includes(t))).toBe(true);
+      expect(tags.some((t) => ['#strategygame', '#boardgame', '#cardgame'].includes(t))).toBe(true);
+      expect(tags).not.toContain('#puzzle');
     }
   });
 
@@ -167,7 +168,11 @@ describe('the post kit', () => {
     for (const s of scripts) {
       const kit = postKit(s);
       const all = [kit.caption, kit.title, kit.pinnedComment, kit.answerReply ?? '', ...s.texts.flatMap((c) => c.lines)].join(' ');
-      expect(all, s.id).not.toMatch(/#1|number one|best game|award|rated|stars|reviews?|millions?|viral|download now|app store/i);
+      expect(all, s.id).not.toMatch(/#1\b|number one|best game|award|rated|stars|reviews?|millions?|viral|download now|app store/i);
+      // the game has no puzzle mode: no caption, title or reply may promise one
+      expect(all, s.id).not.toMatch(/puzzle/i);
+      // and a stranger does not know the game's own words for its moves
+      expect(all, s.id).not.toMatch(/\b(bloom|blast|sprout|strangle|sever|overgrow|meld)\b/i);
     }
   });
 

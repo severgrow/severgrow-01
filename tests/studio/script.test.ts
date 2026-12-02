@@ -6,7 +6,7 @@ import { apply } from '../../src/engine/index.js';
 import type { Moment } from '../../src/studio/moments.js';
 import { rebuildMoment } from '../../src/studio/moments.js';
 import {
-  FORMATS, FORMAT_INFO, FRAME, LAYOUT, SAFE, buildScript, clipId, fits, hooksFor, poseAt, textAlpha, wordsIn, wordsOnScreen,
+  COLUMN, FORMATS, FORMAT_INFO, FRAME, LAYOUT, SAFE, buildScript, clipId, fits, hooksFor, labelLines, moveLabel, poseAt, seriesTag, textAlpha, wordsIn, wordsOnScreen,
 } from '../../src/studio/script.js';
 import type { ClipScript, FormatId } from '../../src/studio/script.js';
 import { momentsFor } from '../../src/studio/planner.js';
@@ -25,11 +25,41 @@ describe('the frame', () => {
     expect(SAFE.bottom).toBeLessThanOrEqual(FRAME.h * 0.8);
     expect(SAFE.right).toBeLessThanOrEqual(FRAME.w * 0.85);
     for (const [name, r] of Object.entries(LAYOUT.slots)) {
-      expect(r.x, name).toBeGreaterThanOrEqual(SAFE.left);
-      expect(r.x + r.w, name).toBeLessThanOrEqual(SAFE.right);
+      expect(r.x, name).toBeGreaterThanOrEqual(COLUMN.left);
+      expect(r.x + r.w, name).toBeLessThanOrEqual(COLUMN.right);
       expect(r.y, name).toBeGreaterThanOrEqual(SAFE.top);
       expect(r.y + r.h, name).toBeLessThanOrEqual(SAFE.bottom);
     }
+  });
+
+  it('is built on one centre line: every slot is centred on it, or one of a mirrored pair', () => {
+    expect(COLUMN.centre).toBe(FRAME.w / 2);
+    expect(COLUMN.centre - COLUMN.left).toBe(COLUMN.right - COLUMN.centre);
+    expect(COLUMN.right).toBe(SAFE.right);
+    const { score, tag, ...centred } = LAYOUT.slots;
+    for (const [name, r] of Object.entries(centred)) expect(r.x + r.w / 2, name).toBe(COLUMN.centre);
+    // the score and the series number are twins, mirrored about the centre line
+    expect([score.w, score.h, score.y]).toEqual([tag.w, tag.h, tag.y]);
+    expect(COLUMN.centre - (score.x + score.w / 2)).toBe(tag.x + tag.w / 2 - COLUMN.centre);
+    expect(score.x).toBe(COLUMN.left);
+    expect(tag.x + tag.w).toBe(COLUMN.right);
+    // the display, the board and the hand share the column's two edges
+    expect([LAYOUT.slots.hook.x, LAYOUT.slots.hook.w]).toEqual([COLUMN.left, COLUMN.width]);
+    expect([LAYOUT.slots.hand.x, LAYOUT.slots.hand.w]).toEqual([COLUMN.left, COLUMN.width]);
+    expect([LAYOUT.board.cx, LAYOUT.board.w]).toEqual([COLUMN.centre, COLUMN.width]);
+  });
+
+  it('gives the site name a row of its own: nothing is ever above, under or across it', () => {
+    const name = LAYOUT.slots.watermark;
+    const rows = Object.entries(LAYOUT.slots).filter(([key]) => key !== 'watermark').map(([, r]) => r);
+    for (const r of rows) expect(r.y + r.h <= name.y || r.y >= name.y + name.h).toBe(true);
+    // the board, even at full zoom, is drawn only inside its band, and the band ends above the name
+    expect(LAYOUT.boardBand.bottom).toBeLessThanOrEqual(name.y);
+    expect(LAYOUT.boardBand.top).toBeGreaterThanOrEqual(LAYOUT.slots.hook.y + LAYOUT.slots.hook.h);
+    expect(LAYOUT.slots.hand.y).toBeGreaterThanOrEqual(name.y + name.h);
+    // the stacked rows do not overlap each other either
+    const stack = [LAYOUT.slots.hook, LAYOUT.slots.bar, { y: LAYOUT.boardBand.top, h: LAYOUT.boardBand.bottom - LAYOUT.boardBand.top }, name, LAYOUT.slots.hand];
+    for (let i = 1; i < stack.length; i++) expect(stack[i]!.y).toBeGreaterThanOrEqual(stack[i - 1]!.y + stack[i - 1]!.h);
   });
 });
 
@@ -115,6 +145,61 @@ describe('every format', () => {
     }
   });
 
+  it('never says "puzzle": the game has no such mode, so no clip may promise one', () => {
+    for (const s of scripts) for (const cue of s.texts) expect(cue.lines.join(' '), s.id).not.toMatch(/PUZZLE/i);
+  });
+
+  it('speaks to a stranger: no word of the game’s own that a viewer has never heard', () => {
+    // owner, 2026-12-02: "assume viewers don't really know what BLAST or BLOOM means"
+    const jargon = /\b(BLOOM|BLAST|SPROUT|STRANGLE|SEVER|OVERGROW|MELD|SWING)\b/i;
+    for (const s of scripts) for (const cue of s.texts) expect(cue.lines.join(' '), s.id).not.toMatch(jargon);
+  });
+
+  it('labels a move by what the viewer just watched: tiles placed and tiles wiped out, counted from the board', () => {
+    for (const s of scripts.filter((x) => x.format === 'spot' || x.format === 'flip' || x.format === 'comeback')) {
+      const m = library.moments.find((x) => x.id === s.scenes[0]!.momentId)!;
+      const before = rebuildMoment(m);
+      const after = apply(before, m.key);
+      const label = moveLabel(m.key, before, after);
+      expect(s.texts.some((c) => c.lines.join(' ') === label), `${s.id}: ${label}`).toBe(true);
+      expect(labelLines(label).join(' ')).toBe(label);
+      const placed = Object.keys(after.board).filter((k) => after.board[k]?.owner === 0 && (before.board[k]?.owner !== 0 || before.board[k]?.strength !== after.board[k]?.strength)).length;
+      const gone = Object.keys(before.board).filter((k) => before.board[k]?.owner === 1 && after.board[k]?.owner !== 1).length;
+      const said = label.match(/\d+/g)?.map(Number) ?? [];
+      if (/PLACED/.test(label)) expect(said[0], label).toBe(placed);
+      if (/WIPED OUT/.test(label)) expect(said.at(-1), label).toBe(gone);
+      if (/AT ONCE/.test(label)) expect(said[0], label).toBe(placed);
+    }
+  });
+
+  it('breaks a long label into two balanced lines so the letters stay large', () => {
+    expect(labelLines('12 TILES WIPED OUT.')).toEqual(['12 TILES', 'WIPED OUT.']);
+    expect(labelLines('3 PLACED. 9 WIPED OUT.')).toEqual(['3 PLACED.', '9 WIPED OUT.']);
+    expect(labelLines('1 TILE TAKEN.')).toEqual(['1 TILE TAKEN.']);
+    expect(labelLines('HOME SURROUNDED. YOU WIN.')).toEqual(['HOME SURROUNDED.', 'YOU WIN.']);
+  });
+
+  it('always has something on the small display, six characters at most (the size of the score)', () => {
+    for (const s of scripts) {
+      const tags = s.texts.filter((c) => c.slot === 'tag');
+      for (const cue of tags) {
+        expect(cue.lines.length, s.id).toBe(1);
+        expect(cue.lines[0]!.length, `${s.id}: ${cue.lines[0]}`).toBeLessThanOrEqual(6);
+      }
+      if (s.clock) continue;
+      for (let t = 0; t < s.durationMs; t += 100) expect(tags.some((c) => t >= c.from && t <= c.to), `${s.id} @${t}`).toBe(true);
+    }
+  });
+
+  it('counts down on the big display, never over the board, and never while words are on it', () => {
+    for (const s of scripts) {
+      for (const c of s.countdown) {
+        const mid = c.at + c.ms / 2;
+        expect(s.texts.filter((cue) => cue.slot === 'hook' && textAlpha(cue, mid) > 0).length, `${s.id} @${mid}`).toBe(0);
+      }
+    }
+  });
+
   it('uses a clip id that is safe in a link', () => {
     expect(clipId('spot', 14)).toBe('p014');
     for (const s of scripts) expect(s.id).toMatch(/^[a-z][0-9]{3}$/);
@@ -128,7 +213,8 @@ describe('the formats, one by one', () => {
   it('Spot the Move: question, wordless hint, 3-2-1, slow reveal, numbered', () => {
     const s = one('spot');
     expect(s.countdown.map((c) => c.n)).toEqual([3, 2, 1]);
-    expect(s.texts.some((c) => c.lines.join(' ') === 'PUZZLE 007')).toBe(true);
+    expect(s.texts.some((c) => c.slot === 'tag' && c.lines.join(' ') === 'NO.007')).toBe(true);
+    expect(seriesTag(14)).toBe('NO.014');
     const hint = s.shots[0]!.hand.lit[0]!;
     expect(hint.to).toBeLessThanOrEqual(s.shots[0]!.steps[0]!.at);
     expect(s.shots[0]!.steps[0]!.at).toBeGreaterThan(s.countdown[2]!.at);
@@ -164,7 +250,10 @@ describe('the formats, one by one', () => {
     expect(s.shots.length).toBe(6);
     expect(s.shots.slice(0, 3).every((shot) => shot.steps.length === 0)).toBe(true);
     expect(s.shots.slice(3).every((shot) => shot.steps.length === 1)).toBe(true);
-    expect(s.texts.filter((c) => c.slot === 'tag').map((c) => c.lines[0])).toEqual(['EASY', 'MEDIUM', 'HARD', 'EASY', 'MEDIUM', 'HARD']);
+    expect(s.texts.filter((c) => c.slot === 'hook' && /^(EASY|MEDIUM|HARD)\.$/.test(c.lines[0]!)).map((c) => c.lines[0])).toEqual(['EASY.', 'MEDIUM.', 'HARD.']);
+    expect(s.texts.filter((c) => c.slot === 'tag' && / OF 3$/.test(c.lines[0]!)).map((c) => c.lines[0])).toEqual(['1 OF 3', '2 OF 3', '3 OF 3']);
+    // in the answers, the small display names the level and the big one says what the move did
+    expect(s.texts.filter((c) => c.slot === 'tag' && /^(EASY|MEDIUM|HARD)$/.test(c.lines[0]!)).map((c) => c.lines[0])).toEqual(['EASY', 'MEDIUM', 'HARD']);
   });
 
   it('Would You Play It?: two real moves, then the result of each', () => {
@@ -205,6 +294,7 @@ describe('the formats, one by one', () => {
   it('refuses a moment that does not fit, in plain words', () => {
     const puzzle = library.moments.find((m) => m.kinds.includes('puzzle') && !m.kinds.includes('comeback'))!;
     expect(fits('comeback', [puzzle])).toBe('needs a comeback');
+    expect(fits('spot', [library.moments.find((m) => !m.kinds.includes('puzzle'))!])).toBe('needs a position with one clear best move');
     expect(() => buildScript('comeback', [puzzle])).toThrow(/Comeback: needs a comeback/);
   });
 });

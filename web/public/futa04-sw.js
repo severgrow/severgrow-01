@@ -176,6 +176,10 @@ self.addEventListener('fetch', (e) => {
   // `./index.html`, so a navigation that reaches it is answered with the GAME. `(\/|$)` also covers
   // the bare `/art`, which forwards to `/art/`.
   if (/\/art(\/|$)/.test(url.pathname)) return;
+  // The Content Studio (/content/, /test/content/) and the Clip Studio (/clip/) are owner tools with
+  // their own pages: never cached, never served from here. Same rule as the Art Lab, and for the
+  // same reason it must stay ABOVE the navigation branch, or the game would be shown in their place.
+  if (/\/(?:content|clip)(\/|$)/.test(url.pathname)) return;
   if (req.mode === 'navigate') {
     e.waitUntil(purge());
     e.respondWith(navigate(e));

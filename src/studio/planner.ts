@@ -38,7 +38,7 @@ export type Post = {
 
 export type StudioState = {
   version: 1;
-  /** The next series number per format: "Puzzle #014" never repeats. */
+  /** The next series number per format: "No. 014" never repeats. */
   counters: Record<FormatId, number>;
   clips: PlannedClip[];
   posts: Post[];
@@ -154,7 +154,7 @@ const rate = (n: number, views: number): number => (views > 0 ? Math.round((n / 
 const groupOf = (clip: PlannedClip, by: 'format' | 'hook' | 'difficulty'): { key: string; label: string } | null => {
   if (by === 'format') return { key: clip.format, label: FORMAT_INFO[clip.format].name };
   if (by === 'hook') return clip.hookText ? { key: `${clip.format}:${clip.hookText}`, label: `"${clip.hookText}"` } : null;
-  return clip.difficulty ? { key: clip.difficulty, label: `${clip.difficulty[0]!.toUpperCase()}${clip.difficulty.slice(1)} puzzles` } : null;
+  return clip.difficulty ? { key: clip.difficulty, label: `${clip.difficulty[0]!.toUpperCase()}${clip.difficulty.slice(1)} positions` } : null;
 };
 
 /** Totals and per-1,000-view rates for each format, hook line or difficulty that has been posted. */

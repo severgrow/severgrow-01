@@ -23,6 +23,19 @@ if (channel === 'futa05' || channel === 'futa-test') {
   assert(!existsSync(`${dir}/clip`), 'CLIP STUDIO page leaked into a non-staging build');
   assert(!existsSync(`${dir}/clip-puzzles`), 'CLIP STUDIO puzzle data leaked into a non-staging build');
 }
+// CONTENT STUDIO (owner-only marketing tool) is its own build beside the game, on the live game's
+// channel only. It must be hidden from search engines, and the game itself must never link to it,
+// load its code or carry its moment library.
+if (channel === 'futa05') {
+  assert(existsSync(`${dir}/content/index.html`), 'CONTENT STUDIO page missing from the build');
+  const studioPage = readFileSync(`${dir}/content/index.html`, 'utf8');
+  assert(/<meta name="robots" content="noindex, nofollow/.test(studioPage), 'CONTENT STUDIO page must be noindex');
+} else {
+  assert(!existsSync(`${dir}/content`), 'CONTENT STUDIO leaked into a channel that must not carry it');
+}
+assert(!/content\/|Content Studio/.test(html), 'the game page must not link the Content Studio');
+for (const marker of ['Content Studio', 'studio-capture', 'mp4-muxer', 'ArrayBufferTarget']) assert(!js.includes(marker), `Content Studio code leaked into the game bundle: ${marker}`);
+assert(!names.some((n) => /moments/i.test(n)), 'the moment library leaked into the game assets');
 const manifest = JSON.parse(readFileSync(`${dir}/manifest.webmanifest`, 'utf8'));
 if (channel === 'futa-test') {
   assert.equal(manifest.name, 'Futasaku TEST', 'test copy app name');

@@ -1,0 +1,117 @@
+/* CONTENT STUDIO — the page's own styles, scoped under .studio. A tool for one person: quiet dark
+   glass, big targets, readable on a phone. The clips carry the loud look; the page does not. */
+html.st-detail-open { overflow: hidden; }
+.studio {
+  --st-ink: #e6dfcf;
+  --st-dim: #a39d8f;
+  --st-glass: #121514;
+  --st-rim: #2b302e;
+  --st-amber: #ffc368;
+  --st-green: #8fd26f;
+  --st-red: #ea4430;
+  box-sizing: border-box;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 16px 96px;
+  color: var(--st-ink);
+  font: 400 16px/1.45 'Commissioner', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  overflow-y: auto;
+  height: 100dvh;
+}
+.studio *, .studio *::before, .studio *::after { box-sizing: border-box; }
+.studio h1 { margin: 0; font: 600 1.5rem/1.2 'Besley', Georgia, serif; letter-spacing: .01em; }
+.studio h2 { margin: 0 0 8px; font: 600 1.15rem/1.3 'Besley', Georgia, serif; }
+.studio h3 { margin: 18px 0 8px; font-size: .82rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--st-dim); }
+.studio p { margin: 0; }
+.studio .st-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; }
+.studio .st-sub { color: var(--st-dim); font-size: .92rem; }
+.studio .st-tabs { display: flex; gap: 8px; }
+.studio .st-status { min-height: 1.5em; margin: 10px 0; color: var(--st-amber); font-size: .95rem; }
+.studio .st-btn {
+  min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; cursor: pointer;
+  background: #232826; color: var(--st-ink); font: 500 .95rem/1 inherit; white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(240, 236, 224, .09), 0 1px 2px rgba(0, 0, 0, .5);
+}
+.studio .st-btn:hover { background: #2c3230; }
+.studio .st-btn:focus-visible, .studio .st-field:focus-visible, .studio .st-phone-screen:focus-visible { outline: 2px solid var(--st-amber); outline-offset: 2px; }
+.studio .st-btn:disabled { opacity: .45; cursor: not-allowed; }
+.studio .st-btn.primary { background: #c8922e; color: #171309; font-weight: 600; }
+.studio .st-btn.primary:hover { background: #dba23a; }
+.studio .st-btn.on, .studio .st-tab.on { background: #3a3323; color: var(--st-amber); box-shadow: inset 0 0 0 2px #7a5a1f; }
+.studio .st-btn.small { min-height: 44px; padding: 0 12px; font-size: .85rem; }
+.studio .st-field {
+  min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: #1a1e1c; color: var(--st-ink);
+  font: 400 16px/1 inherit; box-shadow: inset 0 0 0 1px var(--st-rim);
+}
+.studio .st-num { width: 7.2rem; }
+.studio .st-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.studio .st-warn { margin: 8px 0; padding: 10px 14px; border-radius: 12px; background: #2a1c17; color: #ffb199; font-size: .92rem; }
+.studio .st-hint { color: var(--st-dim); font-size: .9rem; }
+.studio .st-library { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 8px 0 14px; color: var(--st-dim); font-size: .9rem; }
+.studio .st-runway { color: var(--st-dim); font-size: .9rem; }
+.studio .st-empty { margin: 48px 0; text-align: center; color: var(--st-dim); }
+.studio .st-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 18px 14px; }
+.studio .st-card { min-width: 0; }
+.studio .st-phone {
+  position: relative; aspect-ratio: 9 / 16; border-radius: 22px; padding: 5px; background: linear-gradient(#4a4e4c, #1c1f1e 22%, #151716 80%, #343735);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .55);
+}
+.studio .st-phone-screen, .studio .st-big { display: block; width: 100%; height: 100%; border-radius: 17px; background: #07080a; cursor: pointer; }
+.studio .st-phone-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--st-dim); font-size: .85rem; pointer-events: none; }
+.studio .st-card.ready .st-phone-wait { display: none; }
+.studio .st-card.failed .st-phone-wait { color: var(--st-red); }
+.studio .st-card-foot { display: flex; gap: 8px; align-items: start; margin-top: 8px; }
+.studio .st-pick-wrap { display: grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; font-size: .7rem; color: var(--st-dim); }
+.studio .st-pick { width: 22px; height: 22px; accent-color: #c8922e; }
+.studio .st-card-text { min-width: 0; }
+.studio .st-card-label { font-size: .8rem; font-weight: 600; }
+.studio .st-card-hook { font-size: .78rem; color: var(--st-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio .st-batch {
+  position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 22px; padding: 12px;
+  border-radius: 16px; background: rgba(14, 16, 15, .94); box-shadow: 0 -6px 24px rgba(0, 0, 0, .5), inset 0 0 0 1px var(--st-rim);
+}
+.studio .st-check { display: flex; gap: 8px; align-items: center; min-height: 44px; font-size: .9rem; cursor: pointer; }
+.studio .st-check input { width: 20px; height: 20px; accent-color: #c8922e; }
+.studio .st-detail {
+  position: fixed; inset: 0; z-index: 40; display: grid; grid-template-columns: minmax(0, auto) minmax(300px, 460px); gap: 20px; justify-content: center;
+  padding: 16px; background: rgba(5, 6, 7, .97); overflow: hidden;
+}
+.studio .st-detail[hidden], .studio .st-view[hidden] { display: none; }
+.studio .st-stage { display: flex; flex-direction: column; gap: 10px; align-items: center; min-height: 0; }
+.studio .st-phone.big { height: calc(100dvh - 90px); max-width: 100%; }
+.studio .st-scrub { width: 100%; max-width: 420px; min-height: 44px; accent-color: #c8922e; }
+.studio .st-side { overflow-y: auto; padding: 4px 6px 40px 2px; }
+.studio .st-side-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.studio .st-side-facts { margin: 6px 0 12px; color: var(--st-dim); font-size: .9rem; }
+.studio .st-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.studio .st-hooks { display: grid; gap: 8px; }
+.studio .st-hooks .st-btn { justify-content: start; text-align: left; white-space: normal; padding: 10px 14px; line-height: 1.25; }
+.studio .st-checks { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: .9rem; }
+.studio .st-checks li.ok strong { color: var(--st-green); }
+.studio .st-checks li.bad strong { color: var(--st-red); }
+.studio .st-checks li span { color: var(--st-dim); }
+.studio .st-kit-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--st-glass); }
+.studio .st-kit-text { min-width: 0; }
+.studio .st-kit-label { display: block; font-size: .72rem; letter-spacing: .07em; text-transform: uppercase; color: var(--st-dim); }
+.studio .st-kit-text p { overflow-wrap: anywhere; white-space: pre-wrap; font-size: .93rem; }
+.studio .st-fact { margin: 8px 0; font-size: .9rem; color: var(--st-dim); }
+.studio .st-fact-line { color: var(--st-ink); }
+.studio .st-panel { margin: 14px 0; padding: 16px; border-radius: 16px; background: var(--st-glass); }
+.studio .st-working { background: #1b1a12; }
+.studio .st-recommend { font: 600 1.2rem/1.35 'Besley', Georgia, serif; color: var(--st-amber); margin-bottom: 6px; }
+.studio .st-log-form { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.studio .st-table-wrap { overflow-x: auto; }
+.studio .st-table { width: 100%; border-collapse: collapse; font-size: .88rem; margin-top: 8px; }
+.studio .st-table th { text-align: left; font-weight: 600; color: var(--st-dim); padding: 6px 10px 6px 0; }
+.studio .st-table td { padding: 6px 10px 6px 0; vertical-align: middle; }
+.studio .st-table tbody tr:nth-child(odd) { background: rgba(240, 236, 224, .03); }
+.studio .st-import { display: inline-flex; align-items: center; position: relative; overflow: hidden; }
+.studio .st-file { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+.st-copy-fallback { position: fixed; left: -999px; top: 0; font-size: 16px; }
+@media (max-width: 760px) {
+  .studio { padding: 12px 12px 96px; }
+  .studio .st-detail { grid-template-columns: 1fr; overflow-y: auto; align-content: start; }
+  .studio .st-phone.big { height: auto; width: min(78vw, 340px); }
+  .studio .st-side { overflow: visible; }
+  .studio .st-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

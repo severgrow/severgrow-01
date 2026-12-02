@@ -65,7 +65,30 @@ describe('the activity queue on this device', () => {
     expect(kv.map.has(ACTIVITY_KEY)).toBe(true); // the "already counted" marks stay, so nothing re-counts
   });
 
+  it('a clip link (?from=tiktok&c=p014) is stored as one tag, so each clip shows as its own source', () => {
+    const kv = memory();
+    noteVisit(kv, T, { search: '?from=tiktok&c=p014', referrer: '' });
+    expect(takeActivity(kv)!.source).toBe('tiktok-p014');
+    // the clip id is only ever letters and digits: anything else in the link is dropped
+    const odd = memory();
+    noteVisit(odd, T, { search: '?from=yt&c=P0<1>4%20x&x=1', referrer: '' });
+    expect(takeActivity(odd)!.source).toBe('yt-p014x');
+    // a long id is cut, an empty one adds nothing, and a clip id without a source is not a source
+    const long = memory();
+    noteVisit(long, T, { search: `?from=ig&c=${'a'.repeat(40)}`, referrer: '' });
+    expect(takeActivity(long)!.source).toBe(`ig-${'a'.repeat(12)}`);
+    const empty = memory();
+    noteVisit(empty, T, { search: '?from=ig&c=', referrer: '' });
+    expect(takeActivity(empty)!.source).toBe('ig');
+    const alone = memory();
+    noteVisit(alone, T, { search: '?c=p014', referrer: '' });
+    expect(takeActivity(alone)!.source).toBeNull();
+  });
+
   it('takes ?from= out of the address and leaves the rest', () => {
+    expect(stripFromParam('?from=tiktok&c=p014')).toBe('');
+    expect(stripFromParam('?seed=7&from=yt&c=p014&x=1')).toBe('?seed=7&x=1');
+    expect(stripFromParam('?c=p014&seed=7'), 'without a source, c is not ours to remove').toBe('?c=p014&seed=7');
     expect(stripFromParam('?from=playmygame')).toBe('');
     expect(stripFromParam('?seed=7&from=webgames&x=1')).toBe('?seed=7&x=1');
     expect(stripFromParam('?seed=7')).toBe('?seed=7');
