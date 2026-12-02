@@ -7,7 +7,7 @@ import type { Moment } from '../../src/studio/moments.js';
 import { boardChange, rebuildMoment, storyStates, storyTurns } from '../../src/studio/moments.js';
 import { VOICE, voiceKindFor, voiceLine } from '../../src/studio/voice.js';
 import {
-  BOARD_FOOT, BOARD_HEAD, BOARD_UNITS, COLUMN, COUNT_LEAVE_MS, VOICE_LEAD, VOICE_MS, FORMATS, FORMAT_INFO, FRAME, LAYOUT, LOOP_LIFT, NAME_GAP, PACE, SAFE, TEXT_COLUMN, buildScript, clipId, fits, hooksFor, labelLines, lengthLimits, moveLabel, poseAt, textAlpha, wordsIn, wordsOnScreen,
+  BOARD_FOOT, BOARD_HEAD, BOARD_UNITS, COLUMN, COUNT_LEAVE_MS, VOICE_LEAD, VOICE_MS, WIN_ENDING, WIN_ENDING_FORMATS, FORMATS, FORMAT_INFO, FRAME, LAYOUT, LOOP_LIFT, NAME_GAP, PACE, SAFE, TEXT_COLUMN, buildScript, clipId, fits, hooksFor, labelLines, lengthLimits, moveLabel, poseAt, textAlpha, wordsIn, wordsOnScreen,
 } from '../../src/studio/script.js';
 import type { ClipScript, FormatId } from '../../src/studio/script.js';
 import { momentsFor } from '../../src/studio/planner.js';
@@ -137,7 +137,8 @@ describe('every format', () => {
       expect(s.durationMs, s.id).toBeGreaterThanOrEqual(lengthLimits(s.format).min);
       expect(s.durationMs, s.id).toBeLessThanOrEqual(lengthLimits(s.format).max);
       // the full card holds 1.5 s and then lifts onto the first frame; the loop's compact card is 1.5 s
-      expect(s.endCard.to - s.endCard.from, s.id).toBe(s.endCard.mode === 'full' ? 1_500 + LOOP_LIFT : 1_500);
+      // (a won game's ending on the planet is longer: see the tests of it below)
+      expect(s.endCard.to - s.endCard.from, s.id).toBe(s.endCard.mode === 'full' ? (s.endCard.win ? WIN_ENDING.card : 1_500) + LOOP_LIFT : 1_500);
       if (s.endCard.mode === 'full') expect(s.endCard.to, s.id).toBe(s.durationMs);
     }
   });
@@ -689,6 +690,113 @@ describe('the opponent\'s move sounds the way the game plays it', () => {
     for (const m of library.moments.filter((x) => x.story).slice(0, 8)) {
       const s = buildScript(storyTurns(m.story!.kind) === 3 ? 'saga' : 'story', [m], { number: 1 });
       expect(s.pulses.length, s.id).toBe(storyTurns(m.story!.kind) - 1);
+    }
+  });
+});
+
+describe('a won game ends on the planet', () => {
+  // owner, 2026-12-02: "when it's 'you won' the board slowly transforms into a tile and flies to the
+  // planet being placed there. And then the planet becomes the background ... No extra words,
+  // explaining everything in this animation."
+  const scripts = everyScript();
+  const won = scripts.filter((s) => s.endCard.win);
+
+  it('only when the engine says the game is won, and only in the formats that end on the result', () => {
+    expect(won.length).toBeGreaterThanOrEqual(6);
+    for (const s of scripts) {
+      const should = s.facts.wins && WIN_ENDING_FORMATS.includes(s.format) && s.endCard.mode === 'full';
+      expect(!!s.endCard.win, s.id).toBe(should);
+    }
+    // the engine's own word: every such clip is built on a moment whose game the player wins
+    for (const s of won) {
+      const m = library.moments.find((x) => x.id === s.scenes[0]!.momentId)!;
+      expect(m.metrics.wins || m.metrics.finalTurnWin, s.id).toBe(true);
+    }
+    expect([...WIN_ENDING_FORMATS].sort()).toEqual(['blitz', 'close', 'comeback', 'saga', 'spot', 'story']);
+  });
+
+  it('is told in this order: gather, fly and land, a beat, pull back, the words, the lift', () => {
+    for (const s of won) {
+      const w = s.endCard.win!;
+      expect(w.gather).toBe(WIN_ENDING.gather);
+      expect(w.land).toBe(WIN_ENDING.gather + WIN_ENDING.fly);
+      expect(w.pullFrom).toBeGreaterThan(w.land);
+      expect(w.pullTo - w.pullFrom).toBe(WIN_ENDING.pull);
+      // the words arrive while the view is still pulling back, and then have at least a second and a half
+      expect(w.words).toBeGreaterThan(w.pullFrom);
+      expect(w.words).toBeLessThan(w.pullTo);
+      expect(WIN_ENDING.card - w.words).toBeGreaterThanOrEqual(1_500);
+      expect(s.endCard.to, s.id).toBe(s.durationMs);
+      // "slowly transforms": the board takes a full second to become a tile
+      expect(w.gather).toBeGreaterThanOrEqual(1_000);
+    }
+  });
+
+  it('says nothing: no word is on the display from the moment the board starts to gather', () => {
+    for (const s of won) {
+      const e = s.endCard;
+      const during = s.texts.filter((c) => c.to > e.from + 300 && c.from < e.to - LOOP_LIFT);
+      expect(during.map((c) => c.lines.join(' ')), s.id).toEqual([]);
+    }
+  });
+
+  it('puts the first position back only once the planet covers the frame, so the loop still closes', () => {
+    for (const s of won) {
+      const e = s.endCard;
+      const back = s.shots.at(-1)!;
+      expect(back.from, s.id).toBe(e.from + e.win!.land);
+      expect(back.steps.length).toBe(0);
+      // the board that gathers is the board the game ended on, not the opening one
+      const before = s.shots.at(-2)!;
+      expect(before.to).toBe(back.from);
+      expect(JSON.stringify(poseAt(s, s.durationMs)), s.id).toBe(JSON.stringify(poseAt(s, 0)));
+    }
+  });
+
+  it('sounds like the game: the swell as it gathers, the game\'s tile landing when it lands', () => {
+    for (const s of won) {
+      const e = s.endCard;
+      expect(s.sounds.some((c) => c.name === 'rise' && c.at === e.from), s.id).toBe(true);
+      expect(s.sounds.some((c) => c.name === 'landTop' && c.at === e.from + e.win!.land), s.id).toBe(true);
+      // and not the plain card's own cue
+      expect(s.sounds.some((c) => c.name === 'finalTurns' && c.at >= e.from), s.id).toBe(false);
+    }
+  });
+
+  it('never makes a clip too long, whichever won game it is', () => {
+    // every won game in the library, in every format that can end on the planet
+    let made = 0;
+    for (const format of WIN_ENDING_FORMATS) {
+      const used = new Set<string>();
+      for (let n = 0; n < 400; n++) {
+        const m = momentsFor(format, library.moments, used, 0, { won: true });
+        if (!m) break;
+        for (const x of m) used.add(x.id);
+        const s = buildScript(format, m, { number: 1 });
+        const limits = lengthLimits(format);
+        expect(s.durationMs, s.id).toBeLessThanOrEqual(limits.max);
+        expect(s.durationMs, s.id).toBeGreaterThanOrEqual(limits.min);
+        if (!s.endCard.win) continue;
+        made++;
+        // and it never starts over the game: the last move has been played and the display has said its line
+        const plain = buildScript(format, m, { number: 1, planetEnding: false });
+        expect(plain.endCard.from - s.endCard.from, s.id).toBeGreaterThanOrEqual(0);
+        expect(plain.endCard.from - s.endCard.from, s.id).toBeLessThanOrEqual(WIN_ENDING.spare);
+        const said = s.voice ? s.voice.at + VOICE_MS : 0;
+        expect(s.endCard.from, s.id).toBeGreaterThanOrEqual(said);
+      }
+    }
+    expect(made).toBeGreaterThanOrEqual(60);
+  });
+
+  it('stays inside the format\'s length, and can be taken off a clip', () => {
+    for (const s of won) {
+      expect(s.durationMs, s.id).toBeLessThanOrEqual(lengthLimits(s.format).max);
+      const m = s.scenes.map((scene) => library.moments.find((x) => x.id === scene.momentId)!);
+      const plain = buildScript(s.format, m, { number: s.number, hookVariant: s.hookVariant, planetEnding: false });
+      expect(plain.endCard.win, s.id).toBeUndefined();
+      expect(plain.endCard.to - plain.endCard.from).toBe(1_500 + LOOP_LIFT);
+      expect(plain.sounds.some((c) => c.name === 'finalTurns')).toBe(true);
     }
   });
 });

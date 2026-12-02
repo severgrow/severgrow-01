@@ -243,7 +243,7 @@ export type ClipScript = {
   /** A thin progress bar under the hook plate (the three quick puzzles). */
   bars: { from: number; to: number }[];
   /** `out`: how long the card takes to lift at its end (it lifts onto the clip's own first frame). */
-  endCard: { from: number; to: number; mode: 'full' | 'lower'; out: number };
+  endCard: { from: number; to: number; mode: 'full' | 'lower'; out: number; win?: WinEnding };
   /** Set on the short follow-up that shows a puzzle's answer (for replying to comments). */
   answerClip?: boolean;
   /** What the clip really shows, for the post kit and the report. */
@@ -371,6 +371,27 @@ export const PACE = 0.8;
 /** How long the end card takes to lift back onto the first frame. */
 export const LOOP_LIFT = 420;
 
+/**
+ * THE WON GAME'S ENDING (owner, 2026-12-02: "when it's 'you won' the board slowly transforms into a
+ * tile and flies to the planet being placed there. And then the planet becomes the background ...
+ * showing the depth of the game in 15 or 20 seconds: that winning game gives you a tile on the
+ * planet. No extra words, explaining everything in this animation.").
+ *
+ * Times in ms from the start of the ending: the board gathers itself into one tile; the tile flies
+ * down to the planet and lands on a free tile among other players' land; it sits there for a beat
+ * under the game's own ring; the view pulls back to the whole planet; the card's words arrive over
+ * it; the card holds, then lifts onto the clip's first frame like every other.
+ */
+export type WinEnding = { gather: number; land: number; pullFrom: number; pullTo: number; words: number };
+export const WIN_ENDING = Object.freeze({
+  /** "Slowly": the board takes a full second to become a tile. */
+  gather: 1050, fly: 850, seat: 250, pull: 1150, words: 2750, card: 4400,
+  /** The ending may start this much sooner (out of the still hold on the result) to keep a clip in its length. */
+  spare: 900,
+});
+/** The formats that end on the game's result, so a won one may end on the planet. */
+export const WIN_ENDING_FORMATS: readonly FormatId[] = Object.freeze(['spot', 'comeback', 'blitz', 'close', 'story', 'saga'] as FormatId[]);
+
 /** How long the display's one line of character stays lit, and the beat of "…" before it speaks. */
 export const VOICE_MS = 1250;
 export const VOICE_LEAD = 460;
@@ -407,7 +428,7 @@ class Builder {
   }
 
   readonly script: ClipScript;
-  constructor(id: string, format: FormatId, number: number, hookVariant: number, readonly look: Look) {
+  constructor(id: string, format: FormatId, number: number, hookVariant: number, readonly look: Look, readonly planetEnding = true) {
     this.script = {
       id, format, hookVariant, hookText: '', number, durationMs: 0, loop: false, difficulty: null,
       scenes: [], shots: [], texts: [], sounds: [], strikes: [], outlines: [], bursts: [], rings: [], shakes: [], flashes: [],
@@ -647,14 +668,35 @@ class Builder {
       // then the card lifts, and the last frame is the first frame.
       const hold = 1500;
       const lift = LOOP_LIFT;
-      const backAt = endFrom + 420;
-      const end = endFrom + hold + lift;
+      // A WON GAME ENDS ON THE PLANET: only where the engine says the game is won, and only in the
+      // formats that end on the result.
+      let won = this.planetEnding && s.facts.wins && WIN_ENDING_FORMATS.includes(s.format);
+      const w = WIN_ENDING;
+      if (won) {
+        // it never makes a clip too long: it starts a little sooner (the board is still there to be
+        // read while it gathers), and where that is not enough the clip keeps the plain card
+        const over = endFrom + w.card + lift - lengthLimits(s.format).max;
+        if (over > w.spare) won = false;
+        else if (over > 0) endFrom -= over;
+      }
+      // the first position goes back while the frame is covered: under the card, or under the planet
+      const backAt = won ? endFrom + w.gather + w.fly : endFrom + 420;
+      const end = endFrom + (won ? w.card : hold) + lift;
       s.endCard = { from: endFrom, to: end, mode, out: lift };
+      if (won) {
+        const land = w.gather + w.fly;
+        s.endCard.win = { gather: w.gather, land, pullFrom: land + w.seat, pullTo: land + w.seat + w.pull, words: w.words };
+        // the game's own sounds for it: the swell as the board gathers, the tile landing, the lock
+        this.sound(endFrom, 'rise', { gain: 0.7, bus: 'b' });
+        this.sound(endFrom + land, 'landTop', { gain: 1 });
+        this.sound(endFrom + land + 70, 'lock', { gain: 0.6, bus: 'b' });
+      }
       s.durationMs = end;
       s.loop = true;
       const last = s.shots.at(-1)!;
       const first = s.shots[0]!;
-      for (const cue of s.texts) if (cue.to > backAt) cue.to = Math.max(cue.from + 1, backAt);
+      const wordsOff = won ? endFrom + 260 : backAt;
+      for (const cue of s.texts) if (cue.to > wordsOff) cue.to = Math.max(cue.from + 1, wordsOff);
       last.to = backAt;
       const back = this.shot(first.scene, backAt, end, first.start);
       back.camera = [{ at: backAt, zoom: 1, focus: [] }];
@@ -672,7 +714,7 @@ class Builder {
       const theirs = home(1);
       if (mine && theirs) s.intro = { from: 250, to: 1650, mine, theirs };
     }
-    this.sound(endFrom + 60, 'finalTurns', { gain: 0.6 });
+    if (!s.endCard.win) this.sound(endFrom + 60, 'finalTurns', { gain: 0.6 });
     for (const shot of s.shots) shot.camera.sort((a, b) => a.at - b.at);
     s.texts.sort((a, b) => a.from - b.from);
     s.sounds.sort((a, b) => a.at - b.at || a.name.localeCompare(b.name));
@@ -772,7 +814,7 @@ export const fits = (format: FormatId, moments: readonly Moment[]): string | nul
   }
 };
 
-export type BuildOptions = { number?: number; hookVariant?: number; look?: Look };
+export type BuildOptions = { number?: number; hookVariant?: number; look?: Look; /** `false`: a won clip ends on the plain card, not on the planet. */ planetEnding?: boolean };
 
 // ---- the formats ----------------------------------------------------------------------------
 
@@ -1217,7 +1259,7 @@ export const buildScript = (format: FormatId, moments: readonly Moment[], o: Bui
   const hooks = hooksFor(format, moments);
   const variant = ((o.hookVariant ?? 0) % hooks.length + hooks.length) % hooks.length;
   const hook = hooks[variant]!;
-  const b = new Builder(clipId(format, number), format, number, variant, o.look ?? DEFAULT_LOOK);
+  const b = new Builder(clipId(format, number), format, number, variant, o.look ?? DEFAULT_LOOK, o.planetEnding !== false);
   b.script.hookText = hook.join(' ');
   const m = moments[0]!;
   switch (format) {

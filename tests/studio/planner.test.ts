@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Moment } from '../../src/studio/moments.js';
 import { buildScript, FORMATS } from '../../src/studio/script.js';
 import {
-  acceptPlan, emptyState, formatWeights, logPost, momentsFor, parseState, planWeek, recommend, statsBy, usedMomentIds, weekRotation,
+  acceptPlan, emptyState, formatWeights, logPost, momentsFor, parseState, planWeek, recommend, statsBy, usedMomentIds, weekRotation, wonGame,
 } from '../../src/studio/planner.js';
 import type { PlannedClip, StudioState } from '../../src/studio/planner.js';
 import { TIKTOK_UPLOAD_URL, captionsEntry, postKit, sharePlan, sourceTagFor, trackedLink } from '../../src/studio/postkit.js';
@@ -254,5 +254,29 @@ describe('losing clips', () => {
     // a fortnight tells three stories: lost, won, lost
     const fortnight = tales(14);
     expect([fortnight.lost, fortnight.won]).toEqual([2, 1]);
+  });
+});
+
+describe('won games first', () => {
+  // owner, 2026-12-02: "make it easy to regenerate on some of the clips with won"
+  it('offers a won game where the format has one, and otherwise the usual pick', () => {
+    for (const format of ['spot', 'blitz', 'comeback', 'story', 'saga'] as const) {
+      const pick = momentsFor(format, library.moments, new Set(), 0, { won: true })![0]!;
+      expect(wonGame(pick), format).toBe(true);
+    }
+    // re-rolling keeps to won games while there are more
+    const a = momentsFor('spot', library.moments, new Set(), 0, { won: true })![0]!;
+    const b = momentsFor('spot', library.moments, new Set(), 1, { won: true })![0]!;
+    expect(a.id).not.toBe(b.id);
+    expect(wonGame(b)).toBe(true);
+  });
+
+  it('gives a week more won clips than the usual week has', () => {
+    const count = (won: boolean): number => {
+      const plan = planWeek(library.moments, emptyState(), 7, '2026-12-02', { won });
+      return plan.clips.filter((c) => plan.moments.get(c.id)!.every(wonGame)).length;
+    };
+    expect(count(true)).toBeGreaterThan(count(false));
+    expect(count(true)).toBeGreaterThanOrEqual(4);
   });
 });
