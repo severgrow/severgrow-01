@@ -534,3 +534,76 @@ moments". This reverses his rule of 2026-11-05 ("don't rotate ... not variety") 
 
 Not checked: by ear; that the deal's sound lands exactly with each card on a real phone (it is timed
 from the same numbers as the animation, not measured against it); the starter ritual's sounds by eye.
+
+## Measured in the real game: the ceremony, the room, phones first (2026-12-02)
+
+The owner, after playing the new set on /test: "the ritual still have to have sound of shuffling etc.
+every small movement of it and other things should have a sound making it feel real. the note sounds
+on growing and blooming - a short reverb so they sound more natural. review all the sounds ... close
+alignment with movements on screen, so it feels like an organic real life board".
+
+Until now the set had been judged from the lab and from rendered files. This pass recorded the REAL
+game instead (a practice match from the menu, one turn each, a Bloom painted by finger; the page's
+own audio output captured in Chromium, every cue logged with its time). What that showed:
+
+| Found in the recording | What it was | Now |
+| --- | --- | --- |
+| The ceremony was silent for 4 of its 5 seconds | only two deal ticks, a tick at the lock, one pat | a sound for every movement (below) |
+| Painting a Bloom replayed the tile's landing note on every hex | `drawTick` called `sound.grow` (the same low note 5 times, then 5 more as it landed) | `paint`: a light glass tap, one step of the key up per hex; the wood is the landing |
+| My own throw was silent | only the opponent's branch of the discard step called `sound.throw` | a light flick as my card leaves, the pile pat on the catch |
+| "Take the lead" chimed on the first tile of every match | 1-0 counted as taking the lead | only when the lead is taken FROM them (they have scored) |
+| The first turn's ring played on top of the deal | announced as the deal started | scheduled after the last card; none when they start (the ceremony said so) |
+| On a phone speaker the low sounds were mostly their attack | measured through a small-speaker model (nothing much below 420 Hz): tile notes 1-4 lost 6-10 dB, the pile pat 12-14, the Bomb 12, the cut on me 17 | re-voiced: every sound loses at most 6 dB, any single note at most 5 (a test holds it) |
+
+**The ceremony.** `player/starter-ritual.ts` now announces each physical movement as it starts
+(`onBeat(beat, ms)`, with that movement's own length at the current Speed). The page hands the beat to
+`sound.ritual`, which places the sound inside the movement on the audio clock, where the eye sees the
+contact. So the sounds stay with the motion at slow, normal and fast.
+
+| Movement | Sound | Placed |
+| --- | --- | --- |
+| the deck arrives | `deck-down`: the pack set down on felt | as it settles (46% of the flight) |
+| the cut | `deck-cut`: a short slide of card on card | at once |
+| the riffle | `riffle`: nine cards let go, alternating packets, 13 ms apart like the cards on screen, then their soft landings | as the first card lifts |
+| the square-up | `deck-square`: two soft taps | as the stack closes |
+| two cards dealt | the draw sound, mine then theirs (duller) | as each leaves the deck |
+| the cards turn over | `flip`: edge lift, turn, face pats down (the pair) | as the faces come round |
+| the higher card lifts | `start`: the first two notes of the motif, asked as a question; the win answers with all four. Theirs: duller | at once |
+| the cards are gathered | `deck-cut`, then `deck-square` | slide, then the pat as they arrive |
+| the mark rises | `rise`: a soft swell with no attack | at once; the lock ends it |
+| the hex seats | `lock`: a small wood click with one glass note | on the ceremony's own lock |
+| the deck files to the pile | `stream`: nine soft edges closing up | as the first card leaves |
+| it lands | `deck-down` again, a touch heavier | on arrival, with the pile's thud |
+
+The shuffle is made from the owner's own card flicks (real cards), a few ms each, never the long
+shuffle take he ruled out. None is longer than 0.45 s. The reduced and the skipped ceremony announce
+no beats (nothing moves, nothing sounds).
+
+**The room.** `ROOM` in `web/src/ui/recorded.ts`: one short dark room (0.42 s, five early reflections,
+stereo, low-passed at 3.6 kHz, high-passed at 260 Hz) shared by everything on the table. It is a SEND
+beside the dry sound (`room` on a voice: tiles and Bloom notes 0.45-0.5, glass 0.3-0.4, cards 0.12,
+keys and picks 0 because they are the device, not the table). The tail rings on under the next sound,
+so a run of tiles overlaps the way a played instrument does instead of each note being cut dead. One
+convolver, built on first use; nothing runs while nothing plays.
+
+**Phones first.** The foundry measures every sound through `phone()` and writes `phone_loss_db` (and
+`phone_loss_notes` for the note sets) into the manifest; `web/tests/sound-table.test.ts` holds the
+limits. The wood bar carries more of its octave and twelfth the lower the note is (the ear still hears
+the low note; the phone has something to play) and its mallet is softer on low notes, so a phone plays
+the note, never a scratch. The pile pat, the cuts, the Bomb, the Blast and the "no" got a body above
+400 Hz the same way.
+
+**Alignment checked against the motion.** A landing tile reaches full size about 55 ms into its
+animation (the easing is steep), so its note at the start of the animation is on the tile once a
+device's own output delay is added: not moved. The deal's cards sound at 82% of each card's flight
+(the landing). The ceremony is on its own beats.
+
+**Budget:** 58 files, 394 kB. The test ceiling moved to 64 files / 440 kB on the owner's "every small
+movement ... should have a sound".
+
+Checked: the recordings above (every cue's name and time read from the real page; the three scenes
+were cut into one file for the owner); unit tests for every item in the table. Not checked: by ear
+(the agent cannot hear); on a real iPhone or Android phone (the phone figures come from a model, not
+a phone); the ceremony at Slow and Fast speed by eye (it is driven by the same lengths as the motion).
+Still silent on purpose or not yet done: the board rising into place at the start of a match, the
+hand re-sorting, the result plate's count, the planet (Territory) beyond its keys.

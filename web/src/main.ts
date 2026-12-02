@@ -241,7 +241,7 @@ import { CONFIRM_MODES, forecastMove, ghostLinks, needsConfirm, riskLines } from
 import { hapticFor, settleFor, undoPitches } from './logic/feedback.js';
 import { pileCountState, pileStates, stackLayers } from './logic/piles.js';
 import { renderPileMeter } from './player/pile-meter.js';
-import { effectBudget, idleTarget, moveTier, pitchLadder, tierBanner } from './logic/juice.js';
+import { effectBudget, idleTarget, moveTier, tierBanner } from './logic/juice.js';
 import type { Budget, Tier } from './logic/juice.js';
 import { Session } from './logic/session.js';
 import type { Played } from './logic/session.js';
@@ -662,11 +662,13 @@ function syncTurnRim() {
   const turn = $('game').hidden ? null : os ? confirmedTurn(os.driver.snapshot()) : session?.state ?? null;
   publishTurnRim(turn, os ? os.seat : HUMAN, turn !== null && moveTappableNow());
 }
-const announceTurn = (player: Player, label?: string) => {
+const announceTurn = (player: Player, label?: string, soundDelay = 0) => {
   const o = bannerOpts(settings);
   pill.show(player, o, label);
   const tone = turnTone(player, o);
-  if (tone && settings.sound) sound.turnFor(player === HUMAN);
+  // `soundDelay` (seconds): the first turn's ring waits for the last card of the deal. When THEY
+  // start, the ceremony's "who starts" call has said so and they are already moving: no ring.
+  if (tone && settings.sound && !(soundDelay > 0 && player !== HUMAN)) sound.turnFor(player === HUMAN, soundDelay);
 };
 const { flash, cutFlash, flinch, sparks, drift, dust, impactDim, ring, stream, scar, boardWrapPoint, floatText, floatCount, caption, banner, flyCard, throwBoomerang, flyBack, oppDraw, oppThrow, particles } = createEffects(board, () => timeScale(), () => motion());
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
@@ -2008,10 +2010,10 @@ function beginSession(state: State, c: CoachProgress | null, log: readonly Actio
 
 
 /** Part 3 G: the opening deal: the hand flies in from the deck, card by card (Eye candy). */
-function dealIn() {
+function dealIn(afterScheduled?: (dealSeconds: number) => void) {
   handSettled = false;
   // No deal animation (Eye candy off, Reduce motion, Speed off): the hand arrives at once, as one short cue.
-  if (!settings.eyeCandy || motion() === 0 || timeScale() === 0) { handSettled = true; if (settings.sound) sound.shuffle(); return; }
+  if (!settings.eyeCandy || motion() === 0 || timeScale() === 0) { handSettled = true; if (settings.sound) sound.shuffle(); afterScheduled?.(0.3); return; }
   requestAnimationFrame(() => {
     const from = $('deck').getBoundingClientRect();
     const flying: Animation[] = [];
@@ -2023,6 +2025,8 @@ function dealIn() {
       const animation = anim(card, [{ translate: `${from.left - r.left}px ${from.top - r.top}px`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: PINNED.humanDraw * timeScale(), delay: i * MOTION.ack * timeScale(), easing: EASE.settle, fill: 'backwards' });
       if (animation) flying.push(animation);
     });
+    // What follows the deal (the first turn's ring) is scheduled AFTER its cards, a beat past the last one.
+    afterScheduled?.(dealt.length ? ((dealt.length - 1) * MOTION.ack + PINNED.humanDraw) * timeScale() / 1000 + 0.14 : 0);
     if (!flying.length) { handSettled = true; if (lessonNow) render(); return; }
     // The real signal: every deal animation has finished (delay included). The light waits for it.
     // Only a lesson reads this flag, so only a lesson repaints here: a late repaint in a normal
@@ -2449,11 +2453,11 @@ async function runStarterRitual(view: StarterRitualView): Promise<void> {
     homeRects: () => ({ you: homeTileRect(HUMAN), opponent: homeTileRect(BOT) }),
     centerTile: centerTileRect,
     // the emblem's hex locks onto the middle tile: one short tick where the device and the setting allow
-    onUnlock: () => { vibrate(settings.vibration, 8); if (settings.sound) sound.hexSelect(); },
+    onUnlock: () => { vibrate(settings.vibration, 8); if (settings.sound) sound.ritualLock(); },
     // 0.85: the draw pile thuds as the ritual's deck lands on it.
-    onFiled: () => { thudPile($('deck'), 1, motionOn(), INTERFACE_MOTION.easeOpen); if (settings.sound) sound.throw(); },
-    // the ritual's own two cards, one to each home: two soft deal cards
-    onPhase: (phase) => { if (phase === 'deal' && settings.sound) { sound.dealCard(0, 2, 0); sound.dealCard(1, 2, 0.14); } },
+    onFiled: () => { thudPile($('deck'), 1, motionOn(), INTERFACE_MOTION.easeOpen); if (settings.sound) sound.ritualFiled(); },
+    // every movement of the ceremony has its sound, started by the ceremony's own beat (owner, 2026-12-02)
+    onBeat: (beat, ms) => { if (settings.sound) sound.ritual(beat, ms / 1000, view.starter === 'you'); },
   });
 }
 
@@ -2691,9 +2695,9 @@ async function startGame(
     // contract for all ten levels, and the ceremony precedes it rather than replacing it.
     if (lessonNow) startLessonStage();
   }
-  dealIn();
   firstToolTips();
-  announceTurn(state.turnPlayer);
+  // the turn is announced once the deal's cards are scheduled, and its ring sounds after the last of them
+  dealIn((dealSeconds) => announceTurn(state.turnPlayer, undefined, dealSeconds));
   // The bot was held while the cards were on screen; start its clock only now (live's rule), for
   // THIS match, before the door to the next one is opened.
   if (playRitual) scheduleBot();
@@ -5279,11 +5283,14 @@ async function playStep(step: Step, my: number) {
             const catchAndThud = () => {
               land();
               thudPile(pileEl, f, motionOn(), INTERFACE_MOTION.easeOpen);
+              // my card pats the pile as it is caught (measured 2026-12-02: my own throw was silent)
+              if (settings.sound) sound.throw(true);
               // 0.85: felt at the catch, in sync with the thud (it used to buzz after the fade).
               const hp = hapticFor('throw', settings);
               if (hp) vibrate(true, hp as number | number[]);
               caughtHaptic = true;
             };
+            if (settings.sound) sound.throwStart();
             const flightMs = throwBoomerang(step.card, from, point, to, f, catchAndThud, {
               // One throw in five turns a full circle (owner, 2026-11-20). Presentation only and
               // deterministic: the game, the turn and the card decide it, never Math.random.
@@ -5293,11 +5300,12 @@ async function playStep(step: Step, my: number) {
             });
             await wait(Math.max(PINNED.throw * f, flightMs), my);
           } else if (flight === 'ordinary') {
-            flyCard(step.card, from, to, f, land);
+            flyCard(step.card, from, to, f, () => { land(); if (settings.sound) sound.throw(true); });
             await wait(IS_FUTA04 ? PINNED.throw * f : 320 * f, my);
           } else {
             // Reduce motion / Speed off: no lift, no spin, no flyer — the card is simply on the pile.
             land();
+            if (settings.sound) sound.throw(true);
             await wait(0, my);
           }
         } else {
@@ -5632,7 +5640,8 @@ function countScores(to: [number, number]) {
     if (lead) {
       flourish.lead(lead, timeScale());
       flourish.homePerk(board.homeEls[lead === 'taken' ? HUMAN : BOT], timeScale());
-      if (lead === 'taken' && settings.sound) sound.lead();
+      // the chime is for taking the lead FROM them: the first tile of a match (1-0) is not that
+      if (lead === 'taken' && settings.sound && start[1] > 0) sound.lead();
       const hp = lead === 'taken' && hapticFor('leadTaken', settings);
       if (hp) vibrate(true, hp as number | number[]);
     }
@@ -10561,7 +10570,7 @@ function renderDrawInfo(c: Combo, g: DrawGhost | null) {
 
 /** A soft rising tick and a light haptic for each hex added (Sound and Vibration toggles). */
 function drawTick(i: number) {
-  if (settings.sound) sound.grow([pitchLadder(i + 1, 0)[i]!], 0);
+  if (settings.sound) sound.paint(i);
   vibrate(settings.vibration, 6);
 }
 

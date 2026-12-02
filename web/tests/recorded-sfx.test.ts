@@ -137,7 +137,8 @@ describe('the palette: short, fixed takes only', () => {
 
   it('only the palette\'s files are fetched (about 25), the first-tap keys first', async () => {
     const { fx } = await engine();
-    expect(fx.files.length).toBeLessThanOrEqual(56);
+    // 64 since the ceremony's sounds (owner, 2026-12-02: "every small movement of it ... should have a sound")
+    expect(fx.files.length).toBeLessThanOrEqual(64);
     expect(fx.files[0]).toBe(PALETTE.key.file);
     expect(fx.ready).toBe(fx.files.length);
   });
@@ -495,7 +496,7 @@ describe('the deal sounds like the hand it deals', () => {
   it('the page plays it card by card in dealIn, and the one-cue deal only when nothing animates', () => {
     const main = readFileSync(root('../src/main.ts'), 'utf8');
     expect(main).toMatch(/sound\.dealCard\(i, dealt\.length, /);
-    expect(main).toMatch(/handSettled = true; if \(settings\.sound\) sound\.shuffle\(\); return;/);
+    expect(main).toMatch(/handSettled = true; if \(settings\.sound\) sound\.shuffle\(\); afterScheduled\?\.\(0\.3\); return;/);
   });
 });
 
@@ -521,5 +522,84 @@ describe('special sounds are rare by construction', () => {
     ctx.currentTime += 6;
     s.lead();
     expect(played).toHaveLength(2);
+  });
+});
+
+// OWNER (2026-12-02): the ceremony has a sound for every movement, started by its own beats; painting
+// a Bloom is a light rising tap (measured in the real game: it replayed the tile's landing note on
+// every hex); and the first turn's ring waits for the deal.
+describe('the ceremony, the paint tap and the first turn', () => {
+  const one = (name: PaletteName) => PALETTE[name].file;
+
+  it('each movement plays its own sound, placed inside the movement on the audio clock', async () => {
+    const { s, ctx } = await engine();
+    const run = (beat: Parameters<Sound['ritual']>[0], seconds: number, mine = true) => { played.length = 0; ctx.currentTime += 5; s.ritual(beat, seconds, mine); return played.map((p) => ({ file: p.file, late: +(p.at - ctx.currentTime).toFixed(3), dull: p.dull })); };
+    expect(run('arrive', 0.32)).toEqual([{ file: one('deckDown'), late: 0.147, dull: false }]);
+    expect(run('cut', 0.14)).toEqual([{ file: one('deckCut'), late: 0, dull: false }]);
+    expect(run('riffle', 0.27)).toEqual([{ file: one('riffle'), late: 0.027, dull: false }]);
+    expect(run('square', 0.11)).toEqual([{ file: one('deckSquare'), late: 0.022, dull: false }]);
+    const deal = run('deal', 0.37);
+    expect(deal).toHaveLength(2);
+    expect(family('draw')).toContain(deal[0]!.file);
+    expect(deal.map((d) => d.dull)).toEqual([false, true]);
+    expect(deal[1]!.late - deal[0]!.late).toBeCloseTo(0.07, 3);
+    expect(run('flip', 0.37)).toEqual([{ file: one('flip'), late: 0.111, dull: false }]);
+    expect(run('rise', 0.59)).toEqual([{ file: one('rise'), late: 0, dull: false }]);
+    expect(run('stream', 0.44)[0]!.file).toBe(one('stream'));
+    const gather = run('gather', 0.175);
+    expect(gather.map((g) => g.file)).toEqual([one('deckCut'), one('deckSquare')]);
+    expect(gather[1]!.late).toBeGreaterThan(gather[0]!.late);
+  });
+
+  it('who starts is the same two notes: clear when it is me, duller when it is them', async () => {
+    const { s, ctx } = await engine();
+    s.ritual('winner', 0.28, true); ctx.currentTime += 3; s.ritual('winner', 0.28, false);
+    expect(played.map((p) => [p.file, p.dull])).toEqual([[one('start'), false], [one('start'), true]]);
+  });
+
+  it('the lock and the deck landing on the pile', async () => {
+    const { s, ctx } = await engine();
+    s.ritualLock(); ctx.currentTime += 3; s.ritualFiled();
+    expect(played.map((p) => p.file)).toEqual([one('lock'), one('deckDown')]);
+  });
+
+  it('painting: one light tap per hex, each a note higher, never a landing note', async () => {
+    const { s, ctx } = await engine();
+    for (let i = 0; i < 6; i++) { s.paint(i); ctx.currentTime += 0.2; }
+    expect(played).toHaveLength(6);
+    for (const p of played) expect(p.file).toBe(one('paint'));
+    for (const p of played) expect(family('land')).not.toContain(p.file);
+    for (let i = 1; i < 6; i++) expect(played[i]!.offset).toBeGreaterThan(played[i - 1]!.offset);
+    expect(played[0]!.peak).toBeLessThan(PALETTE.land.volume);
+  });
+
+  it('the first turn\'s ring can be scheduled after the deal', async () => {
+    const { s, ctx } = await engine();
+    ctx.currentTime = 10;
+    s.turnFor(true, 0.9);
+    expect(played).toHaveLength(1);
+    expect(played[0]!.file).toBe(one('turn'));
+    expect(played[0]!.at).toBeCloseTo(10.9, 6);
+  });
+
+  it('my own throw is heard: a light flick as the card leaves, the pat when the pile catches it', async () => {
+    const { s, ctx } = await engine();
+    s.throwStart(); ctx.currentTime += 0.42; s.throw(true);
+    expect(family('dealCard')).toContain(played[0]!.file);
+    expect(family('throw')).toContain(played[1]!.file);
+    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    expect(main).toMatch(/thudPile\(pileEl, f, motionOn\(\), INTERFACE_MOTION\.easeOpen\);\n[^\n]*\n\s*if \(settings\.sound\) sound\.throw\(true\);/);
+  });
+
+  it('the lead chime is for taking the lead from them, never for the first tile of a match', () => {
+    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    expect(main).toMatch(/if \(lead === 'taken' && settings\.sound && start\[1\] > 0\) sound\.lead\(\);/);
+  });
+
+  it('a voice with a room keeps its dry path: mine straight out, theirs through the dull bus', async () => {
+    const { s, ctx } = await engine();
+    s.place(3, 9, 0, true); ctx.currentTime += 2; s.place(3, 9, 0, false);
+    expect(played.map((p) => p.dull)).toEqual([false, true]);
+    expect(played.every((p) => !p.warm)).toBe(true);
   });
 });

@@ -50,9 +50,12 @@ describe('the files and the budget', () => {
 
   // OWNER (2026-12-01): "Expand the library if needed" for rotation and special moments. The budget
   // moved from 36 files / 300 kB to 56 files / 420 kB; nothing is fetched while sound is off.
-  it('at most 56 files and 420 kB may ever be fetched', () => {
-    expect(files.length).toBeLessThanOrEqual(56);
-    expect(files.reduce((n, f) => n + kb(f), 0)).toBeLessThanOrEqual(420);
+  // OWNER (2026-12-02): "the ritual still have to have sound of shuffling etc. every small movement
+  // of it and other things should have a sound making it feel real". The ceremony's nine sounds move
+  // the budget to 64 files / 440 kB (they are 2 to 10 kB each).
+  it('at most 64 files and 440 kB may ever be fetched', () => {
+    expect(files.length).toBeLessThanOrEqual(64);
+    expect(files.reduce((n, f) => n + kb(f), 0)).toBeLessThanOrEqual(440);
   });
 
   it('the first tap can only need Touch files: at most 6, under 25 kB', () => {
@@ -170,7 +173,7 @@ describe('the debug list names what played', () => {
 
 // PHASE 3 (owner, 2026-12-01: "Beautiful sounds only"): the files come from the sound foundry.
 describe('the foundry\'s files', () => {
-  type Row = { layer: string; seconds: number; audible: number; loud_db: number; peak_db: number; kb: number; notes_hz?: number[]; measured_hz?: number[] };
+  type Row = { layer: string; seconds: number; audible: number; loud_db: number; peak_db: number; kb: number; notes_hz?: number[]; measured_hz?: number[]; phone_loss_db: number; phone_loss_notes?: number[] };
   const manifest = JSON.parse(readFileSync(root('../src/ui/fx-manifest.json'), 'utf8')) as { key: string; slot_seconds: number; sounds: Record<string, Row> };
   const rows = Object.entries(manifest.sounds);
 
@@ -217,6 +220,17 @@ describe('the foundry\'s files', () => {
       if (r.notes_hz) continue; // a note set is nine notes in a row
       const cap = r.layer === 'touch' ? 0.2 : r.layer === 'growth' ? 0.75 : 1.5;
       expect(r.seconds, name).toBeLessThanOrEqual(cap);
+    }
+  });
+
+  // PHONES FIRST (2026-12-02, measured in the real game: on a phone the low tile notes, the pile pat,
+  // the Bomb and the cut on me lost 8 to 17 dB and what was left was the scratch of their attack).
+  // Every sound is measured through a small-speaker model (nothing much below 420 Hz) and must keep
+  // most of its loudness there.
+  it('every sound is still itself on a phone speaker: at most 6 dB lost, 5 dB for any single note', () => {
+    for (const [name, r] of rows) {
+      expect(r.phone_loss_db, name).toBeLessThanOrEqual(6);
+      for (const [i, loss] of (r.phone_loss_notes ?? []).entries()) expect(loss, `${name} note ${i + 1}`).toBeLessThanOrEqual(5);
     }
   });
 
@@ -279,5 +293,75 @@ describe('rotation and specials', () => {
       expect('also' in PALETTE[name], `${name} is one recording`).toBe(false);
     }
     expect(PALETTE.lead.cooldown).toBeGreaterThanOrEqual(5000);
+  });
+});
+
+// OWNER (2026-12-02): "the ritual still have to have sound of shuffling etc. every small movement of
+// it ... should have a sound making it feel real ... close alignment with movements on screen".
+describe('the ceremony before a match: every movement has its sound', () => {
+  const ritual = readFileSync(root('../src/player/starter-ritual.ts'), 'utf8');
+  const main = readFileSync(root('../src/main.ts'), 'utf8');
+  const BEATS = ['arrive', 'cut', 'riffle', 'square', 'deal', 'flip', 'winner', 'gather', 'rise', 'stream'] as const;
+
+  it('the ceremony announces each movement as it starts, with that movement\'s own length', () => {
+    for (const beat of BEATS) expect(ritual, beat).toMatch(new RegExp(`this\\.beat\\('${beat}', `));
+    expect(ritual).toContain('readonly onBeat?: (beat: StarterRitualBeat, ms: number) => void;');
+  });
+
+  it('each movement, the lock and the landing on the pile is a wired moment with a voice', () => {
+    for (const id of [...BEATS.map((b) => `ritual.${b}`), 'ritual.lock', 'ritual.filed']) {
+      const m = SOUND_MOMENTS.find((row) => row.id === id);
+      expect(m, id).toBeDefined();
+      expect(m!.voice, id).not.toBeNull();
+      expect(m!.wired, id).not.toBe(false);
+    }
+  });
+
+  it('the page hands every beat to the engine, which schedules it on the audio clock', () => {
+    expect(main).toMatch(/onBeat: \(beat, ms\) => \{ if \(settings\.sound\) sound\.ritual\(beat, ms \/ 1000, /);
+    expect(main).toMatch(/onUnlock: \(\) => \{[^}]*sound\.ritualLock\(\)/);
+    expect(main).toMatch(/onFiled: \(\) => \{[^}]*sound\.ritualFiled\(\)/);
+  });
+
+  it('the shuffle is made of card sounds, never the long take the owner ruled out', () => {
+    for (const name of ['deckCut', 'riffle', 'deckSquare', 'stream'] as const) {
+      expect(PALETTE[name].file).not.toMatch(/card_shuffle|velcro|zip/);
+      const row = (JSON.parse(readFileSync(root('../src/ui/fx-manifest.json'), 'utf8')) as { sounds: Record<string, { seconds: number }> }).sounds[PALETTE[name].file.replace('.mp3', '')]!;
+      expect(row.seconds, name).toBeLessThanOrEqual(0.45);
+    }
+  });
+});
+
+describe('painting a Bloom is a sketch, not a landing', () => {
+  it('each hex painted is a light rising tap, never the tile\'s own landing note', () => {
+    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    expect(main).toMatch(/function drawTick\(i: number\) \{\n  if \(settings\.sound\) sound\.paint\(i\);/);
+    const landing = new Set([PALETTE.land.file, ...(PALETTE.land.also ?? [])]);
+    expect(landing.has(PALETTE.paint.file)).toBe(false);
+    expect(PALETTE.paint.pitch).toBe('count');
+    expect(PALETTE.paint.volume).toBeLessThan(PALETTE.land.volume);
+  });
+});
+
+describe('the room: tiles and cards share one small space', () => {
+  it('the notes of growing and blooming have a short room; keys stay dry', () => {
+    for (const name of ['land', 'landTop', 'landTake', 'bloomCard', 'bloom', 'bloomGrand', 'strengthen'] as const) expect((PALETTE[name] as Voice).room ?? 0, name).toBeGreaterThanOrEqual(0.2);
+    for (const name of ['key', 'card', 'hex', 'toggleOn', 'toggleOff', 'close', 'undo', 'illegal'] as const) expect((PALETTE[name] as Voice).room ?? 0, name).toBe(0);
+  });
+
+  it('it is short: under half a second, and darker than the sound itself', async () => {
+    const { ROOM } = await import('../src/ui/recorded.js');
+    expect(ROOM.seconds).toBeGreaterThanOrEqual(0.25);
+    expect(ROOM.seconds).toBeLessThanOrEqual(0.5);
+    expect(ROOM.lowpass).toBeLessThanOrEqual(4500);
+  });
+});
+
+describe('the first turn waits for the deal', () => {
+  it('the turn ring is scheduled after the last card of the deal, never on top of it', () => {
+    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    expect(main).toMatch(/dealIn\(\(dealSeconds\) => announceTurn\(state\.turnPlayer, undefined, dealSeconds\)\);/);
+    // when they start, the ceremony has already said so: their first turn has no ring
+    expect(main).toMatch(/if \(tone && settings\.sound && !\(soundDelay > 0 && player !== HUMAN\)\) sound\.turnFor\(player === HUMAN, soundDelay\);/);
   });
 });

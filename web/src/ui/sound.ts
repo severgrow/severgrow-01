@@ -513,6 +513,11 @@ export class Sound {
     this.play('throw');
   }
 
+  /** My card leaves my hand for the pile: a light card flick as the flight starts (the pat is `throw`, on the catch). */
+  throwStart() {
+    this.ev('throw', 'dealCard', { gain: 0.85 });
+  }
+
   /** A tile lands: yours or theirs; a higher rank a little louder (the same take). */
   place(strength = 1, maxRank = 9, delay = 0, mine = true, capture = false) {
     const { rate, gain } = rankWeight(strength, maxRank);
@@ -544,6 +549,55 @@ export class Sound {
       const pitch = pitches[i] ?? 1.6;
       this.play('place', { delay: (i * stepMs) / 1000, rate: pitch / 2, gain: 0.8 });
     }
+  }
+
+  /**
+   * PAINTING A BLOOM: hex `index` (0 = the first) was added to the shape. A light glass tap, one step
+   * of the key up per hex: a sketch. It is never the tile's landing note (that is the Bloom itself).
+   */
+  paint(index = 0) {
+    if (this.rec) return this.ev('tick', 'paint', { step: Math.max(0, Math.min(8, index)) });
+    this.play('place', { rate: 0.8 + 0.05 * Math.max(0, index), gain: 0.5 });
+  }
+
+  /**
+   * THE CEREMONY before a match: one movement starts now and takes `seconds` on screen. Each sound is
+   * placed inside that movement on the AUDIO clock, where the eye sees the contact: the deck touches
+   * down as it settles, the square-up taps as the stack closes, the faces pat down as they come round.
+   * `iStart`: the local player won the cut (theirs is the same call, duller).
+   */
+  ritual(beat: 'arrive' | 'cut' | 'riffle' | 'square' | 'deal' | 'flip' | 'winner' | 'gather' | 'rise' | 'stream', seconds = 0, iStart = true) {
+    if (!this.rec) return;
+    const s = Math.max(0, seconds);
+    switch (beat) {
+      // the deck flies in and settles at about half of its eased flight
+      case 'arrive': return this.ev('place', 'deckDown', { delay: s * 0.46, gain: 0.9 });
+      case 'cut': return this.ev('place', 'deckCut');
+      // the first card lets go once it has lifted off its packet
+      case 'riffle': return this.ev('place', 'riffle', { delay: s * 0.1 });
+      case 'square': return this.ev('place', 'deckSquare', { delay: s * 0.2 });
+      // one card each: mine leaves first, theirs 70 ms of the ceremony's own time later, duller
+      case 'deal':
+        this.ev('place', 'draw', { delay: s * 0.05 });
+        return this.ev('place', 'draw', { delay: s * 0.05 + s * (70 / 370), theirs: true });
+      // the faces come round in the second half of the turn
+      case 'flip': return this.ev('place', 'flip', { delay: s * 0.3 });
+      case 'winner': return this.ev('place', 'start', iStart ? {} : { theirs: true });
+      // the two cards slide home and pat the deck as they arrive
+      case 'gather':
+        this.ev('place', 'deckCut', { gain: 0.8 });
+        return this.ev('place', 'deckSquare', { delay: s * 0.9, gain: 0.8 });
+      case 'rise': return this.ev('place', 'rise');
+      case 'stream': return this.ev('place', 'stream', { delay: s * 0.12 });
+    }
+  }
+  /** The ceremony's hex seats on the middle tile. */
+  ritualLock() {
+    this.ev('place', 'lock');
+  }
+  /** The ceremony's deck lands on the draw pile. */
+  ritualFiled() {
+    this.ev('place', 'deckDown', { gain: 1.1 });
   }
 
   /** strengthen: your tile made stronger in place. */
@@ -615,9 +669,9 @@ export class Sound {
   }
 
   /** Whose turn starts: YOUR turn rings the warm glass; theirs is silent. */
-  turnFor(mine: boolean) {
+  turnFor(mine: boolean, delay = 0) {
     // Theirs is the same ring, duller and softer (owner, 2026-12-01: "make them have sound too").
-    if (this.rec) return this.ev('turn', 'turn', mine ? {} : { theirs: true });
+    if (this.rec) return this.ev('turn', 'turn', { ...(delay > 0 ? { delay } : {}), ...(mine ? {} : { theirs: true }) });
     this.play('turn');
   }
 
