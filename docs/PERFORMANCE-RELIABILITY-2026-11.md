@@ -881,3 +881,28 @@ convolver room. What was done so neither undoes anything above:
 run (one convolver for the room, built on first use; the tail's convolver is built on the first big
 sound), 497 created / 483 destroyed. Not measured: the same with sound on in a whole match on a real
 phone; the online soak.
+
+## 2026-12-02: Content Studio added beside the game (re-measured, game unchanged)
+
+The Content Studio (`docs/CONTENT-STUDIO.md`) is its own build in `web/dist/content/`. Nothing in the
+rendering, timer, socket or planet code was touched. Two game files changed: the first-visit source
+tag also reads a clip id (`web/src/logic/activity-queue.ts`), and the offline worker steps aside for
+`/content/` and `/clip/` (`web/public/futa04-sw.js`, one path test above the navigation branch).
+
+Build, same settings, before (`aeb70d4b`) against after: 684 game files both times, 680 byte-identical.
+`activity-sync` chunk 3,976 to 4,085 bytes; `futa04-sw.js` 12,391 to 12,754 bytes; the main chunk and
+`index.html` the same size (only a hashed file name inside them differs). All JavaScript 2,463,652 to
+2,464,124 bytes (gzip 913,053 to 913,221).
+
+`web/e2e/performance-lifecycle.ts`, silent fixture, Chromium software GPU, 4x CPU, same machine, serial,
+3 windows of 4 s, before against after:
+
+| | before | after |
+| --- | --- | --- |
+| board idle, 390 / 1440 (median task ms, recalcs) | 5.9 / 5.9 ms, 0 / 0 | 5.3 / 4.3 ms, 0 / 0 |
+| menu asleep, 390 / 1440 | 4.0 / 7.7 ms, 0 recalcs | 4.0 / 4.3 ms, 0 recalcs |
+| planet at rest, 390 (median task ms, recalcs) | 8.7 ms, 0.25 | 9.1 ms, 0.25 |
+| 10 navigations, 390 / 1440 (`/v1/` requests) | 110 / 126 | 109 / 121 |
+
+Level. Not re-run: `performance-offline-soak.ts`, `motion-cost.ts`, the online soak, and anything on a
+real phone.
