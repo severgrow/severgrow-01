@@ -6,6 +6,7 @@ Owner decision, 2026-10-29: "let's do futasaku.com/test and use promote word".
 | --- | --- | --- |
 | **futasaku.com/test/** | the head of `futa0.5-online` | every push to `futa0.5-online`, once CI passed on it |
 | **futasaku.com** (live) | the `live` branch | only when someone **promotes** |
+| **futasaku.com/content/** | the Content Studio from the head of `futa0.5-online` | every push to `futa0.5-online`: it is a tool, not the game, so it never waits for a promote and is never under /test/ ([`CONTENT-STUDIO.md`](CONTENT-STUDIO.md)) |
 
 Both are rebuilt by one workflow, `.github/workflows/futasaku04-preview.yml` ("Publish futasaku.com
 (live + /test)"), on every push to either branch, so a push to one never moves the other.

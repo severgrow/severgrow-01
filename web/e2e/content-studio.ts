@@ -1,16 +1,16 @@
-// CONTENT STUDIO — the browser suite: the owner lock, the page, a real export.
+// CONTENT STUDIO — the browser suite: open to everyone, the page, a real export.
 //
 //   node --import tsx web/e2e/content-studio.ts        (PW_CHROMIUM=<chromium> if Playwright's own is missing)
 //
 // The page is served by its own Vite config, exactly as `npm run studio:dev` serves it. A small
-// stand-in for the admin API answers the session question, so the lock is tested for real:
-// no token, a stranger's token, the owner's token.
+// stand-in for the admin API stands where the real server would, so the suite can prove the page
+// never asks it anything on the way in.
 import assert from 'node:assert/strict';
 import { createServer as createHttp } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import type { Browser, Page } from 'playwright-core';
+import type { Browser } from 'playwright-core';
 import { createServer } from 'vite';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -66,33 +66,33 @@ const launch = async (): Promise<Browser> => {
 const browser = await launch();
 
 type Door = { ready: boolean; run: (spec: unknown) => Promise<{ name: string; frames: number; durationMs: number; sound: string; lufs: number | null; peakDb: number | null; checks: { ok: boolean; label: string }[]; kit: { caption: string; links: { tiktok: string } } }>; size: (n: string) => number; read: (n: string, o: number, l: number) => string };
-const door = (page: Page): Promise<boolean> => page.evaluate(() => !!(window as unknown as { __studio?: Door }).__studio?.ready);
 
 try {
-  // ---- THE LOCK (a real host name, so the local-preview exception does not apply) ----------
-  const locked = await browser.newContext();
-  const stranger = await locked.newPage();
+  // ---- OPEN TO EVERYONE (owner, 2026-12-02: "make it everyone can access it, no admin needed").
+  // A real host name, a browser that has never signed in anywhere: the studio simply opens.
+  const fresh = await browser.newContext();
+  const visitor = await fresh.newPage();
   const requested: string[] = [];
-  stranger.on('request', (r) => requested.push(r.url()));
-  await stranger.goto(`http://studio.test:${port}/`);
-  await stranger.waitForFunction(() => /admin page/i.test(document.getElementById('studio-boot')?.textContent ?? ''), null, { timeout: 30_000 });
-  check(/Sign in on the admin page/.test((await stranger.textContent('#studio-boot')) ?? ''), 'no token: the page asks for the admin sign-in');
-  check(!(await door(stranger)), 'no token: the studio is not mounted');
-  check(await stranger.locator('#studio').isHidden(), 'no token: nothing of the studio is shown');
-  check(!requested.some((u) => /studio\/main|studio-data|mp4-muxer/.test(u)), 'no token: the studio code and the library are never requested');
-  check(await stranger.locator('#studio-boot a').getAttribute('href') === `http://studio.test:${port}/admin/`, 'the sign-in link goes to the admin page');
+  visitor.on('request', (r) => requested.push(r.url()));
+  await visitor.goto(`http://studio.test:${port}/`);
+  await visitor.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+  check(await visitor.locator('#studio').isVisible(), 'a visitor with no sign-in gets the studio');
+  check((await visitor.locator('#studio-boot').count()) === 0, 'and no message asking who they are');
+  check(!/Signed in|admin/i.test((await visitor.textContent('.st-sub')) ?? ''), 'the page does not talk about signing in');
+  check(!requested.some((u) => u.includes('/v1/admin/')), 'opening the page asks the admin server nothing');
+  check((await visitor.locator('meta[name="robots"]').getAttribute('content'))?.includes('noindex'), 'the page is still hidden from search engines');
+  await visitor.click('.st-tab:nth-child(2)');
+  check((await visitor.getByText('Fill in visits from the admin page').count()) === 0, 'without an admin sign-in the visits button is not offered');
+  check(!requested.some((u) => u.includes('/v1/admin/')), 'and the planner asks the admin server nothing either');
 
-  await stranger.evaluate(() => localStorage.setItem('futasaku.admin.token.v1', 'a-players-token-0123456789'));
-  await stranger.reload();
-  await stranger.waitForFunction(() => /for the owner/i.test(document.getElementById('studio-boot')?.textContent ?? ''), null, { timeout: 30_000 });
-  check(!(await door(stranger)), 'a player who is not the owner is refused by the server');
-
-  await stranger.evaluate((t) => localStorage.setItem('futasaku.admin.token.v1', t), OWNER);
-  await stranger.reload();
-  await stranger.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
-  check(/Signed in as RYK/.test((await stranger.textContent('.st-sub')) ?? ''), 'the owner is let in, by name');
-  check((await stranger.locator('meta[name="robots"]').getAttribute('content'))?.includes('noindex'), 'the page is noindex');
-  await locked.close();
+  // a device that does hold the admin sign-in gets the one extra, and only pressing it asks the server
+  await visitor.evaluate((t) => localStorage.setItem('futasaku.admin.token.v1', t), OWNER);
+  await visitor.reload();
+  await visitor.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+  await visitor.click('.st-tab:nth-child(2)');
+  check((await visitor.getByText('Fill in visits from the admin page').count()) === 1, 'with an admin sign-in on the device the visits button is offered');
+  check(!requested.some((u) => u.includes('/v1/admin/')), 'but nothing is asked until it is pressed');
+  await fresh.close();
 
   // ---- THE PAGE (local preview) ---------------------------------------------------------------
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });

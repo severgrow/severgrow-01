@@ -5,7 +5,7 @@
 // stored anywhere but his own browser.
 //
 // The game's `channel.ts` prefixes every storage key per channel through the Storage methods. The
-// studio is one tool for the whole site (/content/ and /test/content/ share it), so it reads and
+// studio is one tool for the whole site (it lives at /content/, outside every channel), so it reads and
 // writes its two keys as plain properties, which that prefixing does not touch.
 import { chooseLibrary } from '../../../src/studio/finder.js';
 import { verifyMoment } from '../../../src/studio/moments.js';

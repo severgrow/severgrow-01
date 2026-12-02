@@ -15,7 +15,7 @@
 // Its service worker keeps its own cache because web/public/futa04-sw.js gives the /test/ scope its
 // own prefix.
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const [site, dist, commit] = process.argv.slice(2);
@@ -52,3 +52,20 @@ writeFileSync(
   JSON.stringify({ channel: 'FUTASAKU test copy (promote to go live)', commit }, null, 2) + '\n',
 );
 console.log(`/test/   = the test copy (${short}); promote it with \`npm run promote\``);
+
+// THE CONTENT STUDIO GOES TO THE SITE ROOT, AT /content/ (owner, 2026-12-02: "it shouldn't even be on
+// /test but separate page /content"). It is a tool for making videos, not the game: it is built with
+// the test copy (its own Vite build, web/dist/content) and published here on every push, so it never
+// waits for a promote and is never under /test/. The live game beside it is not touched; the root
+// worker is told about the route by compose-futa05-preview.mjs.
+const studio = join(target, 'content');
+if (existsSync(join(studio, 'index.html'))) {
+  const page = readFileSync(join(studio, 'index.html'), 'utf8');
+  assert(/<meta name="robots" content="noindex/.test(page), 'the Content Studio page must be noindex before it is published');
+  assert(!/(?:src|href)="\/(?!\/)/.test(page), 'the Content Studio must use relative paths: at the root an absolute one would load the game\'s files');
+  const published = join(site, 'content');
+  rmSync(published, { recursive: true, force: true });
+  renameSync(studio, published);
+  writeFileSync(join(published, 'release.json'), JSON.stringify({ channel: 'FUTASAKU Content Studio', commit }, null, 2) + '\n');
+  console.log(`/content/ = the Content Studio (${short}), at the site root`);
+}

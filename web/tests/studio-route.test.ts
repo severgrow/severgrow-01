@@ -53,11 +53,41 @@ describe('the Content Studio route', () => {
     expect(page).not.toContain('serviceWorker');
   });
 
-  it('opens only after the owner check: the studio code is loaded after the gate, never before', () => {
+  it('opens for everyone: no sign-in and no question to a server before the studio loads', () => {
+    // owner, 2026-12-02: "make it everyone can access it, no admin needed"
     const entry = read('../content/entry.ts');
     expect(entry).toContain("import('../src/studio/main.js')");
-    expect(entry).not.toMatch(/^import .*studio\/main/m);
-    expect(entry.indexOf('ownerGate(')).toBeLessThan(entry.indexOf("import('../src/studio/main.js')"));
+    expect(entry).not.toMatch(/ownerGate|refused|session\(|Sign in/);
+    expect(read('../content/index.html')).not.toMatch(/who you are|sign in/i);
+    // the page itself never says who is signed in, because nobody has to be
+    expect(read('../src/studio/main.ts')).not.toMatch(/Signed in as|hooks\.owner/);
+  });
+
+  it('keeps one optional extra for a device that holds an admin sign-in: visits per clip, on request', () => {
+    const visits = read('../content/visits.ts');
+    // finding out whether the button can be offered asks the server nothing
+    const offer = visits.slice(visits.indexOf('export const adminVisits'), visits.indexOf('return async'));
+    expect(offer).not.toMatch(/fetch|\.get\(|\.session\(/);
+    expect(offer).toContain('if (!base || !found) return null;');
+    // and the only route it ever reads is the week's sources
+    expect(visits.match(/\/v1\/admin\/[a-z]+/g)).toEqual(['/v1/admin/today']);
+    // an address in the link can never stand in for the build's own server
+    expect(visits).not.toContain('?api=');
+    expect(visits).not.toMatch(/searchParams|location\.search/);
+  });
+
+  it('carries its own copy of the game sounds, because the game beside it at the root may be older', () => {
+    const build = readFileSync(resolve(here, '../../scripts/build-studio.mjs'), 'utf8');
+    expect(build).toContain("cpSync('web/public/audio/fx', 'web/dist/content/audio/fx', { recursive: true });");
+    // the game's player looks for its takes beside the page it runs on
+    expect(read('../src/ui/recorded.ts')).toContain("new URL(SFX_FOLDER, document.baseURI)");
+    expect(readFileSync(resolve(here, '../../scripts/check-channel-assets.mjs'), 'utf8')).toContain('content/audio/fx/glass.mp3');
+  });
+
+  it('is published at the site root, never under /test/', () => {
+    const composer = readFileSync(resolve(here, '../../scripts/compose-test-route.mjs'), 'utf8');
+    expect(composer).toContain("const published = join(site, 'content');");
+    expect(composer).toContain('renameSync(studio, published);');
   });
 });
 

@@ -1,4 +1,4 @@
-// CONTENT STUDIO — the page (owner only; loaded by web/content/entry.ts after the owner check).
+// CONTENT STUDIO — the page (open to everyone; loaded by web/content/entry.ts).
 //
 // Generate -> a gallery of live previews in phone frames -> tap one to see it big, swap the hook,
 // re-roll the moment, check the safe zones -> Export and Post kit -> the Planner tab.
@@ -28,9 +28,7 @@ import { botCheck, postingCalendar, runway, runwayLine } from '../../../src/stud
 import { zipStore } from '../../../src/studio/zip.js';
 
 export type StudioHooks = {
-  owner: string;
-  local: boolean;
-  /** New players by link tag in the last 7 days, read from the admin page's data (null: not available). */
+  /** New players by link tag in the last 7 days, read from the admin page's data (null: no admin sign-in on this device). */
   sources: (() => Promise<{ label: string; count: number }[] | null>) | null;
 };
 
@@ -125,7 +123,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const tabMake = button('Make clips', () => show('make'), 'st-tab');
   const tabPlan = button('Planner', () => show('plan'), 'st-tab');
   const head = h('header', { class: 'st-head' },
-    h('div', { class: 'st-title' }, h('h1', { text: 'Content Studio' }), h('p', { class: 'st-sub', text: `Real games, ready to post. Signed in as ${hooks.owner}.` })),
+    h('div', { class: 'st-title' }, h('h1', { text: 'Content Studio' }), h('p', { class: 'st-sub', text: 'Real games, ready to post.' })),
     h('nav', { class: 'st-tabs' }, tabMake, tabPlan),
   );
   const makeView = h('section', { class: 'st-view' });

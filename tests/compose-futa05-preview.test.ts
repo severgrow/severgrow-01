@@ -196,6 +196,21 @@ describe('compose-futa05-preview: the site root map', () => {
     expect(existsSync(join(root, 'site', 'firststep', 'art'))).toBe(false);
   });
 
+  it('keeps the Content Studio out of the root worker too, so /content/ is never answered with the game', () => {
+    // owner, 2026-12-02: the studio is "a separate page, /content", at the site root. The game that is
+    // live may be older than the studio, so the PUBLISHED root worker is what has to know the route.
+    const worker = read(root, 'site', 'futa04-sw.js');
+    const guard = worker.split('\n').find((line) => line.includes('a sibling channel is never'))!;
+    const routes = /\(\?:([^)]*)\)/.exec(guard)![1]!.split('|');
+    expect(routes).toContain('content');
+    expect(worker.indexOf('a sibling channel is never')).toBeLessThan(worker.indexOf('if (req.mode'));
+    // the guard is anchored at the start of the path: the game's own files are never caught by it
+    const live = /if \((\/.*\/)\.test\(url\.pathname\)\) return;/.exec(guard)![1]!;
+    const re = new RegExp(live.slice(1, -1));
+    for (const path of ['/content/', '/content', '/content/assets/studio-1.js', '/admin/', '/art/']) expect(re.test(path), path).toBe(true);
+    for (const path of ['/', '/index.html', '/assets/contents-1.js', '/contents/']) expect(re.test(path), path).toBe(false);
+  });
+
   it('installs a parity guard that checks Main where Main now lives', () => {
     const guard = read(root, 'preview', 'scripts', 'check-pages-parity.mjs');
     expect(guard).toBe(readFileSync(join(repo, 'scripts', 'check-pages-parity-root.mjs'), 'utf8'));

@@ -94,7 +94,11 @@ const patchRootWorker = (path) => {
   // offline page, and the game would later open the lab (or the lab the game).
   // `/2/` and `/3/` are the retired preview lines: each now holds only a forwarding page and a worker
   // that removes itself (compose-retired-routes.mjs), and the root's worker must never cache those.
-  const guard = String.raw`  if (/^\/(?:firststep|test2?|futa0[.]4|futa0[.]5|futa-test|admin|art|2|3)(\/|$)/.test(url.pathname)) return; ${GUARD_COMMENT}`;
+  // `/content/` is the Content Studio (docs/CONTENT-STUDIO.md): a tool published at the root from the
+  // staging head by compose-test-route.mjs, so it can be newer than the game that is live. The live
+  // game's own worker may not know the route yet; this published guard is what keeps a visit to
+  // /content/ from being answered with the game.
+  const guard = String.raw`  if (/^\/(?:content|firststep|test2?|futa0[.]4|futa0[.]5|futa-test|admin|art|2|3)(\/|$)/.test(url.pathname)) return; ${GUARD_COMMENT}`;
   // A guard installed by an earlier copy of this script is REPLACED, never doubled: the route list
   // grows over time, and appending a second guard line would leave the old one in place forever.
   const without = worker.split('\n').filter((line) => !line.includes(GUARD_COMMENT)).join('\n');
