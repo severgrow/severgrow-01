@@ -53,7 +53,7 @@ const open = async (state: State | null, o: { w?: number; h?: number; touch?: bo
       localStorage.setItem('severgrow.tips.v1', JSON.stringify({ fruit: true, strengthen: true, draw: true }));
       localStorage.setItem('severgrow.seen', '1');
     },
-    [JSON.stringify({ sound: false, coach: false, speed: 'skip', ...o.settings }), state ? positionSave({ state, coach: doneCoach }) : null],
+    [JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, coach: false, speed: 'skip', ...o.settings }), state ? positionSave({ state, coach: doneCoach }) : null],
   );
   await page.goto(BASE);
   if (state) await page.click('#menu-continue');

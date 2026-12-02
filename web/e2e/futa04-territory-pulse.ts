@@ -28,7 +28,7 @@ try {
   await page.addInitScript(save => {
     (window as any).__name = (f: unknown) => f;
     localStorage.setItem('main2:severgrow.save.v7',save);
-    localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,effects:'normal',reduceMotion:false}));
+    localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,effects:'normal',reduceMotion:false}));
     localStorage.setItem('main2:severgrow.look.v3','1');
   },positionSave({state:game}));
   await page.goto(`http://localhost:${port}/`);

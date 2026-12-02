@@ -54,7 +54,7 @@ type Seen = {
 const readSeen = (p: Page) => p.evaluate(() => (window as any).__seen as Seen);
 
 const settings = (reduceMotion: boolean) => ({
-  sound: false, music: false, coach: false, speed: 'normal', reduceMotion,
+  sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion,
   autoSkip: true, confirmPolicy: 'never', effects: 'normal', eyeCandy: true, vibration: false,
 });
 

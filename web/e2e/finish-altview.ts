@@ -166,7 +166,7 @@ const context = await browser.newContext({ viewport: { width: 390, height: 844 }
 const page = await context.newPage();
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(e.message));
-await seedSettings(page, { sound: false, music: false, coach: false, speed: 'skip', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' });
+await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' });
 await stub(page);
 // The same one-move-away position and the same stored identity before EVERY load, so each round is
 // a real "close the tab and come back" session on the SAME device and player.

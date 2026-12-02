@@ -37,7 +37,7 @@ export type MenuSoundKeyHooks = {
 /** Mounts the key in the menu; returns `refresh` for when sound changes elsewhere (Settings). */
 export const mountMenuSoundKey = (hooks: MenuSoundKeyHooks): { refresh: () => void } => {
   const menu = document.getElementById('menu');
-  // Sound is off for now (owner, 2026-11-18, ui/sound.ts SOUND_REMOVED): no key at all.
+  // No key at all while sound is removed (ui/sound.ts SOUND_REMOVED; lifted 2026-12-02).
   if (!menu || soundRemoved()) return { refresh: () => undefined };
   if (!document.getElementById('menu-sound-css')) {
     const style = document.createElement('style');

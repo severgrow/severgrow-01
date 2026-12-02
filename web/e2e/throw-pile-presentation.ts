@@ -67,7 +67,7 @@ const settingsOn = (p: Page, reduce = false) =>
         if (k && k.includes('save')) localStorage.removeItem(k);
       }
     } catch { /* storage blocked */ }
-    const settings = JSON.stringify({ sound: false, music: false, coach: false, speed: 'normal', reduceMotion, autoSkip: false, confirmPolicy: 'never' });
+    const settings = JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion, autoSkip: false, confirmPolicy: 'never' });
     for (const k of ['severgrow.settings.v1', 'main2:severgrow.settings.v1', 'futa04:severgrow.settings.v1']) localStorage.setItem(k, settings);
   }, reduce);
 

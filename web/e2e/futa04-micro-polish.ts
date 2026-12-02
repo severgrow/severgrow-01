@@ -17,7 +17,7 @@ try {
   for (const [reduced] of [[false],[true]] as const) {
     const page = await browser.newPage({ viewport:{ width:390,height:844 }, isMobile:true, hasTouch:true });
     const errors:string[] = []; page.on('pageerror',e=>errors.push(e.message));
-    await page.addInitScript(reduceMotion=>localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({ sound:false,music:false,coach:false,reduceMotion })),reduced);
+    await page.addInitScript(reduceMotion=>localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,reduceMotion })),reduced);
     await page.goto(`${served.url}?seed=3`);
     await page.waitForSelector('#deck.ready');
     await page.locator('#deck').evaluate(el=>(el as HTMLButtonElement).click());

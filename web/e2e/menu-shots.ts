@@ -218,7 +218,7 @@ try {
       page.on('dialog', (d) => void d.accept());
       // Speed off and Reduce motion on, exactly as the other suites boot: the deck and the board must
       // be still enough to tap (and the state compared afterwards must be the settled one).
-      await page.evaluate(([prefix, settings]) => localStorage.setItem(`${prefix}severgrow.settings.v1`, settings), [PREFIX, JSON.stringify({ sound: false, music: false, coach: false, speed: 'fast', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' })] as const);
+      await page.evaluate(([prefix, settings]) => localStorage.setItem(`${prefix}severgrow.settings.v1`, settings), [PREFIX, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'fast', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' })] as const);
       await page.goto(`${origin}/?seed=219682080`, { waitUntil: 'domcontentloaded' });
       // String expressions (not arrow functions): tsx wraps named helpers the page does not have.
       const settled = `(() => { const h = window.__severgrow; const lottery = document.getElementById('starter-lottery');

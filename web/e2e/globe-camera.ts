@@ -148,7 +148,7 @@ try {
   // tsx names inner functions with a `__name` helper the page does not have (the repo's stand-in).
   await page.addInitScript('window.__name = (fn) => fn;');
   await page.addInitScript((raw) => { for (const prefix of ['', 'main2:', 'futa04:']) localStorage.setItem(`${prefix}severgrow.duel.identity.v1`, raw); }, identity);
-  await seedSettings(page, { sound: false, music: false, coach: false, speed: 'skip', eyeCandy: false, reduceMotion: false });
+  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', eyeCandy: false, reduceMotion: false });
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => (window as any).__severgrow?.ready?.() === true, undefined, { timeout: 30_000 });
   await page.waitForSelector('[data-living-territory="menu"] .world-map-svg');
@@ -320,7 +320,7 @@ try {
     const page2 = await rm.newPage();
     await page2.addInitScript('window.__name = (fn) => fn;');
     await page2.addInitScript((raw) => { for (const prefix of ['', 'main2:', 'futa04:']) localStorage.setItem(`${prefix}severgrow.duel.identity.v1`, raw); }, identity);
-    await seedSettings(page2, { sound: false, music: false, coach: false, speed: 'skip', eyeCandy: false, reduceMotion: true });
+    await seedSettings(page2, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', eyeCandy: false, reduceMotion: true });
     await page2.goto(origin, { waitUntil: 'domcontentloaded' });
     await page2.waitForFunction(() => (window as any).__severgrow?.ready?.() === true, undefined, { timeout: 30_000 });
     await page2.waitForFunction(() => !!document.querySelector('.world-hex.mine'));

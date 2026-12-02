@@ -19,7 +19,7 @@ try{
       localStorage.setItem('severgrow-thumb',JSON.stringify({thumb:true,side,idleTip:false}));
       for(const prefix of ['main2:','futa04:','futa05:']){
         localStorage.setItem(`${prefix}severgrow.save.v7`,saved);
-        localStorage.setItem(`${prefix}severgrow.settings.v1`,JSON.stringify({sound:false,music:false,coach:false,speed:'normal'}));
+        localStorage.setItem(`${prefix}severgrow.settings.v1`,JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,speed:'normal'}));
       }
     },{saved,side});
     await p.goto(url);await p.waitForFunction(()=>(window as any).__severgrow?.ready?.()===true);

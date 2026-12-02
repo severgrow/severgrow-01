@@ -91,7 +91,7 @@ try {
      const popup=document.querySelector<HTMLElement>('[data-mode="challenge"]');
      if(popup&&!popup.hidden&&!(window as any).__journey.incomingAt)(window as any).__journey.incomingAt=Date.now();
     });observe.observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','data-state']});
-    localStorage.setItem('futa05:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,eyeCandy:false,reduceMotion:true,speed:'skip'}));
+    localStorage.setItem('futa05:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,eyeCandy:false,reduceMotion:true,speed:'skip'}));
     if(identity)localStorage.setItem('futa05:severgrow.duel.identity.v1',JSON.stringify(identity));
    },{identity:device==='desktop'?{token:credential.token,playerId:registered.id,displayName:'RYK',kind:'account'}:null});
    await p.goto(fixture.origin+'/');await openMenuEntry(p,'menu-online');

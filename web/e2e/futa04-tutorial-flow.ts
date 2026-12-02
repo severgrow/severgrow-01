@@ -23,7 +23,7 @@ const waitStep = (chapter: number, step: number) => page.waitForFunction(({ chap
   return !!p && (p.chapter !== chapter || p.step > step);
 }, { chapter, step }, { timeout: 25000 });
 try {
-  await page.addInitScript(reduced => localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ speed: 'fast', reduceMotion: reduced, sound: false, music: false, coach: false, eyeCandy: !reduced })), reducedMotion);
+  await page.addInitScript(reduced => localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ speed: 'fast', reduceMotion: reduced, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, eyeCandy: !reduced })), reducedMotion);
   await page.goto(`${BASE}?tutorial=1&chapter=1`);
   await page.waitForFunction(() => !!(window as any).__severgrow?.tutorial());
   for (let moves = 0; moves < 100; moves++) {

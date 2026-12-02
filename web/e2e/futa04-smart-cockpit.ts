@@ -74,7 +74,7 @@ try {
     await page.addInitScript(which => {
       (window as any).__name=(fn:unknown)=>fn;
       localStorage.setItem('main2:severgrow-thumb',JSON.stringify({side:which}));
-      localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,autoSkip:false,reduceMotion:true}));
+      localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:true}));
     },side);
     await page.goto(`${BASE}?seed=2`); await page.waitForSelector('#deck.ready');
     await assertDistChannel(page);   // loud if the served dist was built for another channel
@@ -255,7 +255,7 @@ try {
     await page.close();
   }
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  await page.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,autoSkip:false,reduceMotion:true})); });
+  await page.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:true})); });
   await page.goto(`${BASE}?seed=3`);await page.waitForSelector('#deck.ready');
   await page.locator('#deck').evaluate(el=>(el as HTMLButtonElement).click());await waitPhase(page,'ACT');
   check(await page.locator('#smart-bloom-selector button').count()===1,'Bloom: one distinct recipe, independent of placement routes');
@@ -318,7 +318,7 @@ try {
   check(marquee.animation==='smart-led-scroll','LED: long text scrolls with motion enabled');
   await page.close();
   const discard=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  await discard.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,autoSkip:false,reduceMotion:true})); });
+  await discard.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:true})); });
   await discard.goto(`${BASE}?seed=14`); await discard.waitForSelector('#discard.ready');
   check(await discard.locator('#discard.futa04-bloom-draw').count()===1,'Draw: discard card creates a new Bloom combination');
   check(await discard.locator('#discard .gd-fx').evaluate(el=>getComputedStyle(el).display)==='none','Draw: old discard rectangle is removed');
@@ -326,7 +326,7 @@ try {
   await discard.screenshot({path:`${dir}/390x844-combo-discard.png`});
   await discard.close();
   const wells=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  await wells.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,autoSkip:false,reduceMotion:true})); });
+  await wells.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:true})); });
   await wells.goto(`${BASE}?seed=2`); await wells.waitForSelector('#deck.ready');
   await wells.locator('#deck').evaluate(el=>(el as HTMLButtonElement).click()); await waitPhase(wells,'ACT');
   await wells.locator('#hand .card.playable').first().click();
@@ -345,7 +345,7 @@ try {
   await wells.screenshot({path:`${dir}/390x844-legal-wells.png`});
   await wells.close();
   const branch=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  await branch.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,autoSkip:false,reduceMotion:true})); });
+  await branch.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:true})); });
   await branch.goto(`${BASE}?seed=4`); await branch.waitForSelector('#deck.ready');
   await branch.locator('#deck').evaluate(el=>(el as HTMLButtonElement).click()); await waitPhase(branch,'ACT');
   check(await branch.locator('#smart-bloom-selector button').count()>1,'Bloom: multiple recipes are listed separately');
@@ -397,7 +397,7 @@ try {
   // The hexes being painted use the same flat hex and green ink as a legal well; each one pops
   // in as it joins the shape, and the ones already painted are never re-mounted (no flicker).
   const painted=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  await painted.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,autoSkip:false,reduceMotion:false})); });
+  await painted.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:false})); });
   await painted.goto(`${BASE}?seed=4`); await painted.waitForSelector('#deck.ready');
   await painted.locator('#deck').evaluate(el=>(el as HTMLButtonElement).click()); await waitPhase(painted,'ACT');
   const kind=await painted.locator('#moves [data-kind^="bloom-"]').first().getAttribute('data-kind');
@@ -434,7 +434,7 @@ try {
   // Every overlay, badge, spotlight and glow must use the flat grid too (Futa04 paints flat
   // tiles), so nothing wears the wobbly organic silhouette next to a flat tile or legal well.
   const layers=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  await layers.addInitScript(save=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.save.v7',save); localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,autoSkip:false,reduceMotion:true})); },(()=>{
+  await layers.addInitScript(save=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.save.v7',save); localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:true})); },(()=>{
     const g=newGame(2001); const board:Record<string,Tile|null>={...g.board};
     const put=(k:string,t:Tile)=>{board[k]=t;};
     put('-2,2',{owner:0,strength:0,root:true}); put('-2,1',{owner:0,strength:1}); put('-2,0',{owner:0,strength:2}); put('-2,-1',{owner:0,strength:3});
@@ -463,7 +463,7 @@ try {
   check(await layers.locator('#board .badge-ring').count()>=1,'Overlays: the weak-link badge ring is drawn');
   await layers.close();
   const skipBloom=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  await skipBloom.addInitScript(()=>localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,autoSkip:false,reduceMotion:true})));
+  await skipBloom.addInitScript(()=>localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:true})));
   await skipBloom.goto(`${BASE}?seed=3`); await skipBloom.waitForSelector('#deck.ready');
   await skipBloom.locator('#deck').evaluate(el=>(el as HTMLButtonElement).click()); await waitPhase(skipBloom,'ACT');
   check(await skipBloom.evaluate(()=>(window as any).__severgrow.playFor({t:'Sprout',card:9,coord:{q:-3,r:2}},0)),'Grow: setup move succeeds');
@@ -487,7 +487,7 @@ try {
   // brightest light only while a card is picked.
   const handoff=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   await handoff.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn;
-    localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,autoSkip:false,reduceMotion:true})); });
+    localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:true})); });
   await handoff.goto(`${BASE}?seed=2`); await handoff.waitForSelector('#deck.ready');
   await handoff.waitForFunction(()=>document.getElementById('smart-panel')&&document.querySelector('#hand .card'));
   await handoff.locator('#deck').evaluate(el=>(el as HTMLButtonElement).click()); await waitPhase(handoff,'ACT');
@@ -528,7 +528,7 @@ try {
   await handoff.screenshot({path:`${dir}/390x844-throw-selected.png`});
   await handoff.close();
   const cameraPage=await browser.newPage({viewport:{width:1280,height:800}});
-  await cameraPage.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,autoSkip:false,reduceMotion:true})); });
+  await cameraPage.addInitScript(()=>{ (window as any).__name=(fn:unknown)=>fn; localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:true})); });
   await cameraPage.goto(`${BASE}?seed=2`); await cameraPage.waitForSelector('#deck.ready');
   const board=await cameraPage.locator('#board-wrap').boundingBox();
   check(!!board,'Camera: board has a visible viewport');

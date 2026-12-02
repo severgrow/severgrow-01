@@ -378,7 +378,7 @@ try {
         }
       } catch { /* storage blocked */ }
       const settings = JSON.stringify({
-        sound: false, music: false, coach: false, speed: 'normal', reduceMotion: false, autoSkip: false, confirmPolicy: 'never',
+        sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: false, autoSkip: false, confirmPolicy: 'never',
       });
       for (const k of ['severgrow.settings.v1', 'main2:severgrow.settings.v1', 'futa04:severgrow.settings.v1'])
         localStorage.setItem(k, settings);
@@ -634,7 +634,7 @@ try {
     // settings the suite starts each page with.
     await page.addInitScript(() => {
       const settings = JSON.stringify({
-        sound: false, music: false, coach: false, speed: 'normal',
+        sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal',
         reduceMotion: true, autoSkip: false, confirmPolicy: 'never', largeText: false,
       });
       for (const k of ['severgrow.settings.v1', 'main2:severgrow.settings.v1', 'futa04:severgrow.settings.v1'])

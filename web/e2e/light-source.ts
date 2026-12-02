@@ -39,7 +39,7 @@ const open = async (width: number, height: number, options: { reduceMotion?: boo
     // The channel rewrites every storage key with its own prefix (`futa05:` at a channel root,
     // `futa05-3:` under /3), so write the settings under every prefix the build might use. Using
     // the old `main2:` alone silently kept Reduce motion and sound ON in these runs.
-    const value = JSON.stringify({ sound: false, music: false, coach: false, autoSkip: false, ...settings });
+    const value = JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, ...settings });
     for (const prefix of ['futa05:', 'futa05-3:', 'main2:']) {
       localStorage.setItem(`${prefix}severgrow.settings.v1`, value);
     }

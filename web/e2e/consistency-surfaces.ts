@@ -150,7 +150,7 @@ const fresh = async (v: { w: number; h: number; tag: string }, run: Run) => {
     (window as unknown as { __name: unknown }).__name = (f: unknown) => f;
     for (const prefix of ['futa05:', 'futa04:', 'main2:', 'futa-test:', 'test:']) {
       localStorage.setItem(prefix + 'severgrow.settings.v1', JSON.stringify({
-        sound: false, music: false, coach: false, speed: 'skip', reduceMotion: true, eyeCandy: false, palette: 'soil',
+        sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: true, eyeCandy: false, palette: 'soil',
       }));
       localStorage.setItem(prefix + 'severgrow.seen.v1', '1');
     }

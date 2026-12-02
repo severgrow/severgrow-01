@@ -145,7 +145,7 @@ const open = async (browser: any, vp: (typeof VIEWPORTS)[number]) => {
   const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height }, hasTouch: vp.width < 800, isMobile: vp.width < 800 });
   await page.addInitScript(() => {
     localStorage.clear();
-    localStorage.setItem('severgrow.settings.v1', JSON.stringify({ sound: false, coach: false, speed: 'skip', eyeCandy: false }));
+    localStorage.setItem('severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, coach: false, speed: 'skip', eyeCandy: false }));
     localStorage.setItem('severgrow.seen', '1');
   });
   return page;

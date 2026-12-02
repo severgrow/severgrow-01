@@ -199,7 +199,7 @@ const settingsScript = (identity?: { token: string; playerId: string; displayNam
       : '',
     `    localStorage.setItem(${JSON.stringify(PREFIX + 'severgrow.duel.firstCard.v1')}, '1');`,
     `    localStorage.setItem(${JSON.stringify(PREFIX + 'severgrow.settings.v1')}, ${JSON.stringify(
-      JSON.stringify({ sound: false, music: false, coach: false, speed: 'skip', reduceMotion: true, eyeCandy: false }),
+      JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: true, eyeCandy: false }),
     )});`,
     '    sessionStorage.setItem("__growSelSeeded", "1");',
     '  } catch (e) {}',

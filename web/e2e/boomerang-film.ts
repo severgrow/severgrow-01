@@ -12,7 +12,7 @@ const { server, url: BASE } = await servePreview(4299, { logLevel: 'silent' });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
 try {
-  await page.addInitScript(() => localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal' })));
+  await page.addInitScript(() => localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal' })));
   await page.addInitScript(() => { (window as any).__name = (fn: unknown) => fn; });
   await page.goto(`${BASE}?seed=2`);
   await page.waitForSelector('#deck.ready');

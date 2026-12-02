@@ -19,7 +19,7 @@ const browser=await chromium.launch({executablePath:process.env.PW_CHROMIUM??'/u
 const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true});
 await context.addInitScript({content:ACTIVITY_PROBE});
 await context.addInitScript(soundOn=>{
- localStorage.setItem('futa05:severgrow.settings.v1',JSON.stringify({soundOn,music:true,coach:false,autoSkip:false,reduceMotion:false,speed:'normal',vibration:false}));
+ localStorage.setItem('futa05:severgrow.settings.v1',JSON.stringify({soundOn,soundChosenAt:4102444800000,music:true,coach:false,autoSkip:false,reduceMotion:false,speed:'normal',vibration:false}));
  localStorage.setItem('futa05:severgrow.install-prompt.v1',JSON.stringify({games:0,shown:true,never:true}));
 },soundOn);
 const p=await context.newPage();p.setDefaultTimeout(90000);

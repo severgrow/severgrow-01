@@ -139,7 +139,7 @@ try {
   await page.addInitScript((raw) => {
     for (const prefix of ['', 'main2:', 'futa04:']) localStorage.setItem(`${prefix}severgrow.duel.identity.v1`, raw);
   }, phone.identity);
-  await seedSettings(page, { sound: false, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false });
+  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false });
   await page.goto(origin + '/');
   await page.waitForFunction(() => (window as any).__severgrow?.ready?.() === true, undefined, { timeout: 30_000 });
   await openSheet(page);
@@ -233,7 +233,7 @@ try {
   await reducePage.addInitScript((raw) => {
     for (const prefix of ['', 'main2:', 'futa04:']) localStorage.setItem(`${prefix}severgrow.duel.identity.v1`, raw);
   }, desk.identity);
-  await seedSettings(reducePage, { sound: false, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false });
+  await seedSettings(reducePage, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false });
   await reducePage.goto(origin + '/');
   await reducePage.waitForFunction(() => (window as any).__severgrow?.ready?.() === true, undefined, { timeout: 30_000 });
   await openSheet(reducePage);
@@ -253,7 +253,7 @@ try {
   await deskPage.addInitScript((raw) => {
     for (const prefix of ['', 'main2:', 'futa04:']) localStorage.setItem(`${prefix}severgrow.duel.identity.v1`, raw);
   }, desk.identity);
-  await seedSettings(deskPage, { sound: false, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false });
+  await seedSettings(deskPage, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false });
   await deskPage.goto(origin + '/');
   await deskPage.waitForFunction(() => (window as any).__severgrow?.ready?.() === true, undefined, { timeout: 30_000 });
   await openSheet(deskPage);

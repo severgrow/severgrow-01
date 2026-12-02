@@ -31,7 +31,7 @@ const phone = async (w = 360, h = 640): Promise<{ page: Page; context: BrowserCo
   // No audio in a headless run: a machine without an output device raises an AudioContext error
   // that has nothing to do with what this suite asserts.
   await page.addInitScript(() => {
-    localStorage.setItem('futa05:severgrow.settings.v1', JSON.stringify({ sound: false, music: false }));
+    localStorage.setItem('futa05:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false }));
   });
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

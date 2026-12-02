@@ -32,7 +32,7 @@ const open = async (w: number, h: number, handSize: number, side: 'right' | 'lef
       if (sessionStorage.getItem('seeded')) return;
       sessionStorage.setItem('seeded', '1');
       localStorage.clear();
-      localStorage.setItem('test:severgrow.settings.v1', JSON.stringify({ sound: false, coach: false }));
+      localStorage.setItem('test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, coach: false }));
       localStorage.setItem('test:severgrow-thumb', JSON.stringify({ thumb: true, side: s, idleTip: true }));
       if (a) localStorage.setItem('test:severgrow-lab-active', a);
     },

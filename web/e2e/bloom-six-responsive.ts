@@ -120,7 +120,7 @@ async function open(width: number, height: number, saveState: State) {
     (window as any).__name = (f: unknown) => f;
     localStorage.setItem('main2:severgrow.save.v7', save);
     localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({
-      level: 7, sound: false, music: false, vibration: false, coach: false,
+      level: 7, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, vibration: false, coach: false,
       speed: 'skip', reduceMotion: true, autoSkip: false, confirmPolicy: 'always',
     }));
   }, positionSave({ state: saveState }));

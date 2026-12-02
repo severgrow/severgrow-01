@@ -254,7 +254,7 @@ try {
   browser.on('disconnected', () => errors.push('the browser disconnected'));
   // Reduce motion: the strict case, where nothing may move and the card is painted at once.
   await seedSettings(page, {
-    sound: false,
+    sound: false, soundOn: false, soundChosenAt: 4102444800000,
     music: false,
     coach: false,
     speed: 'skip',

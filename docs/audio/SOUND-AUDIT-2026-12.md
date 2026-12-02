@@ -690,3 +690,32 @@ key click (they were about 12). One number to move if it should be more or less.
 Checked: unit tests for each (the tune's shape over 400 keys, about half plain; the figures; the
 levels in the manifest); a plain Bloom and a Bloom with a tune recorded from the real page, its paint
 taps and its tiles playing the same notes. Not checked: by ear; on a real phone.
+
+## Sound is ON for players (2026-12-02)
+
+The owner, after the final pass: "Cool promote", and asked what players should hear: "Sound on for
+players". This ends the rule in "Sound is still OFF for players" above.
+
+- `SOUND_REMOVED = false` (`web/src/ui/sound.ts`): the menu's sound key and the Settings sound rows are
+  back on every address. `?sound=debug` and `?sound=lab` stay test-copy only.
+- **On by default** (`DEFAULT_SETTINGS.sound = true`). Sound had been off by default since 2026-11-05
+  and removed since 2026-11-18, so a saved "off" from before today was the default of its day, never a
+  choice. Only a choice made SINCE counts: the sound key and the Settings switch stamp the moment
+  (`soundChosenAt`, `chooseSound`), and `parseSettings` keeps a saved choice only when its stamp is on
+  or after `SOUND_SINCE`. Everyone else gets the new default.
+- **Accounts.** The same rule in `web/src/accounts/prefs-sync.ts`: an account's stored sound value
+  from before the rework does not switch a device off, a device never sends the default as if it were
+  a choice, and a choice made since follows the account to the other devices with its time. No server
+  change: the server already stores a time with every setting.
+- **Haptics follow sound for everyone** (the owner's rule of 2026-12-01: "only when sound is on"). A
+  player who turns sound off no longer gets vibration.
+- **The warm-up waits for the first reveal.** With sound on, every visit decodes the six small key
+  takes before the first tap. That now starts after the page's own `futasaku:startup-visible`, never
+  during it (Safari has no idle callback and used to start it at 1.2 s, while the planet and the menu
+  are composed). The rest of the set (55 files, 417 kB) is fetched after the first tap, as before.
+- **iPhone:** the audio session is still `ambient`: the phone's silent switch mutes the game, and it
+  does not stop the player's own music. Unchanged; the owner has not asked for otherwise.
+
+Checked: unit tests for the default, the saved choice, the Lab recipes and the account sync (old
+"off" ignored, a new "off" crossing devices); a real page at the plain address with nothing saved.
+Not checked: by ear; on a real phone; an existing player's real saved settings on a real device.

@@ -25,7 +25,7 @@ for(const [i,player]of players.entries()){
 }
 const me=players[0]!;
 const identity=JSON.stringify({token:me.token,playerId:me.player.id,kind:me.player.kind,displayName:me.player.displayName});
-const settings=JSON.stringify({sound:false,music:false,coach:false,eyeCandy:true});
+const settings=JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,eyeCandy:true});
 process.env.CHANNEL='futa04';process.env.VITE_DUEL_API_URL='/__territory-preview';
 const web=await createServer({cacheDir:'/tmp/living-preview-vite',configFile:'web/vite.config.ts',
  server:{host:'0.0.0.0',port:Number(process.env.PREVIEW_PORT??5187),strictPort:true,

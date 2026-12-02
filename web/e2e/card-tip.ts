@@ -25,7 +25,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: ios, hasTouch: true });
   await page.addInitScript(() => {
     (window as any).__name = (fn: unknown) => fn;
-    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, reduceMotion: true, speed: 'skip' }));
+    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, reduceMotion: true, speed: 'skip' }));
   });
   await page.goto(`${served.url}?seed=3`);
   await page.waitForSelector('#deck.ready');

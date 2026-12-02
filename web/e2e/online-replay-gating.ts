@@ -156,7 +156,7 @@ const newContext = async (browser: Browser, seat: 0 | 1): Promise<{ context: Bro
       localStorage.setItem('futa05:severgrow.duel.firstCard.v1', '1');
       localStorage.setItem(
         'futa05:severgrow.settings.v1',
-        JSON.stringify({ sound: false, music: false, coach: false, speed: 'normal', reduceMotion: false, eyeCandy: false }),
+        JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: false, eyeCandy: false }),
       );
     },
     {

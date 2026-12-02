@@ -116,7 +116,7 @@ const visit = async (name: string, menuWaitMs: number, limit: Record<Part, numbe
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
     (window as any).__name = (f: unknown) => f;
-    localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, reduceMotion: false }));
+    localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: false }));
     // When the PAGE asks (as opposed to when the request reaches the server): printed on failure.
     const asked: string[] = []; (window as any).__asked = asked;
     const t0 = performance.now(); const real = window.fetch.bind(window);

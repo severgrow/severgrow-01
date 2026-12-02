@@ -65,7 +65,7 @@ const boot = async (browser: Browser, features: readonly string[]) => {
       try {
         localStorage.clear();
         localStorage.setItem(${JSON.stringify(K('severgrow.duel.identity.v1'))}, ${JSON.stringify(JSON.stringify({ token: 'e2e-token', playerId: 'e2e-player', displayName: 'E2E', kind: 'guest' }))});
-        localStorage.setItem(${JSON.stringify(K('severgrow.settings.v1'))}, JSON.stringify({ sound: false, music: false, coach: false, speed: 'normal', reduceMotion: true, eyeCandy: false, autoSkip: false }));
+        localStorage.setItem(${JSON.stringify(K('severgrow.settings.v1'))}, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: true, eyeCandy: false, autoSkip: false }));
         localStorage.setItem('futa05:severgrow.install-prompt.v1', JSON.stringify({ games: 0, shown: true, never: true }));
         localStorage.setItem(${JSON.stringify(K('severgrow.campaign.progress.v3'))}, ${JSON.stringify(BEFORE_11)});
       } catch { /* storage blocked */ }

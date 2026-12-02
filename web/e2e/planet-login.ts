@@ -23,7 +23,7 @@ try{
   await p.route('**/auth/v1/settings',r=>r.fulfill({status:200,headers:cors,contentType:'application/json',body:JSON.stringify({external:{email:true,google:false}})}));
   await p.addInitScript(({world})=>{
    (window as any).__name=(f:unknown)=>f;
-   localStorage.setItem('futa05-test:severgrow.settings.v1',JSON.stringify({sound:false,music:false,reduceMotion:false}));
+   localStorage.setItem('futa05-test:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,reduceMotion:false}));
    localStorage.setItem('futa05-test:severgrow.duel.identity.v1',JSON.stringify({token:'guest-local',playerId:'11111111-1111-4111-8111-111111111111',displayName:'Guest',kind:'guest'}));
    localStorage.setItem('futa05-test:futasaku.world.last.v1',JSON.stringify(world));
   },{world});

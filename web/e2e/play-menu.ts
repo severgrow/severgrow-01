@@ -72,7 +72,7 @@ const boot = async (viewport: { width: number; height: number }, reduceMotion: b
     // A `CHANNEL=futa04` build installs the `main2:` prefix (`web/src/channel.ts`); the suite is
     // pinned to that build by `assertDistChannel` below, so the fixture can name the prefix.
     localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({
-      sound: false, music: false, coach: false, speed: 'normal', reduceMotion: reduced, autoSkip: false, confirmPolicy: 'always',
+      sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: reduced, autoSkip: false, confirmPolicy: 'always',
     }));
   }, reduceMotion);
   await page.goto(BASE);

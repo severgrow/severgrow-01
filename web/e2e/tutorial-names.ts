@@ -68,7 +68,7 @@ try {
       window.__name = (f: unknown) => f;
     });
     await seedSeen(page);
-    await seedSettings(page, { largeText: testCase.largeText, sound: false, music: false });
+    await seedSettings(page, { largeText: testCase.largeText, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false });
     await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#menu:not([hidden])', { timeout: 40_000 });
 

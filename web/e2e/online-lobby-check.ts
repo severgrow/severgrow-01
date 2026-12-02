@@ -28,7 +28,7 @@ try {
     localStorage.clear();
     localStorage.setItem(
       'main2:severgrow.settings.v1',
-      JSON.stringify({ sound: false, music: false, coach: false, speed: 'fast', reduceMotion: true }),
+      JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'fast', reduceMotion: true }),
     );
   });
   await page.goto(BASE);

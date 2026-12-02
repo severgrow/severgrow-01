@@ -6,7 +6,7 @@ import {productFixture} from './helpers/product-fixture.js';
 const fixture=await productFixture({offlineApiPort:65530});
 const browser=await chromium.launch({executablePath:process.env.PW_CHROMIUM??'/usr/bin/chromium',args:['--no-sandbox','--disable-webgl']});
 const p=await browser.newPage({viewport:{width:390,height:844}});
-await p.addInitScript(()=>{(window as any).__name=(f:unknown)=>f;localStorage.setItem('futa05:severgrow.settings.v1',JSON.stringify({soundOn:true,music:true,reduceMotion:false}));});
+await p.addInitScript(()=>{(window as any).__name=(f:unknown)=>f;localStorage.setItem('futa05:severgrow.settings.v1',JSON.stringify({soundOn:true,soundChosenAt:4102444800000,music:true,reduceMotion:false}));});
 const cdp=await p.context().newCDPSession(p);
 const nodes=new Map<string,{nodeId:string;nodeType:string;contextId:string}>(),contexts=new Map<string,unknown>();
 let created=0,destroyed=0;

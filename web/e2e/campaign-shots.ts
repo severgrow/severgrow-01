@@ -66,7 +66,7 @@ try {
     await page.addInitScript((prefix: string) => {
       (window as any).__name = (f: unknown) => f;
       window.confirm = () => true;
-      localStorage.setItem(`${prefix}severgrow.settings.v1`, JSON.stringify({ sound: false, music: false, coach: false, speed: 'fast', reduceMotion: true, autoSkip: true, confirmPolicy: 'never' }));
+      localStorage.setItem(`${prefix}severgrow.settings.v1`, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'fast', reduceMotion: true, autoSkip: true, confirmPolicy: 'never' }));
     }, PREFIX);
     await page.goto(`http://localhost:${PORT}/`);
     await assertDistChannel(page, PREFIX);

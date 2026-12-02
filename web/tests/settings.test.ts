@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, EFFECTS, parseSettings, saveableSettings, speedFactor } from '../src/logic/settings.js';
+import { DEFAULT_SETTINGS, EFFECTS, SOUND_SINCE, chooseSound, parseSettings, saveableSettings, speedFactor } from '../src/logic/settings.js';
 
 describe('settings (saved in the browser)', () => {
   it('has every setting from the brief, with sensible defaults', () => {
     expect(DEFAULT_SETTINGS).toEqual({
       level: 7,
-      // OWNER CHANGED THE RULE (2026-11-05): "make sound disabled by default" (was on).
-      sound: false,
+      // OWNER CHANGED THE RULE (2026-12-02, after the sound rework): "Sound on for players" (it was
+      // off by default from 2026-11-05).
+      sound: true,
+      soundChosenAt: 0,
       music: false,
       vibration: true,
       reduceMotion: false,
@@ -57,7 +59,8 @@ describe('settings (saved in the browser)', () => {
     expect(parseSettings(JSON.stringify({ level: 'easy' })).level).toBe(3);
     expect(parseSettings(JSON.stringify({ level: 'normal' })).level).toBe(7);
     expect(parseSettings(JSON.stringify({ level: 'hard' })).level).toBe(8);
-    expect(s).toMatchObject({ sound: false, speed: 'fast', largeText: true, music: false });
+    // (a bare saved `sound: false` is the old default, not a choice: see the sound test below)
+    expect(s).toMatchObject({ sound: true, speed: 'fast', largeText: true, music: false });
     expect(s).not.toHaveProperty('confirmMoves'); // the old Confirm setting is gone: clear choices play at once
     const bad = parseSettings(JSON.stringify({ theme: 'neon', sound: 'yes', speed: 9, extra: 1 }));
     expect(bad).toEqual(DEFAULT_SETTINGS);
@@ -109,15 +112,22 @@ describe('UI overhaul Part 3: "Eye candy" can be switched off and is remembered'
     expect(parseSettings(JSON.stringify({ eyeCandy: 'no' })).eyeCandy).toBe(true);
   });
 
-  it('sound is off until the player turns it on (an old saved "on" was only the old default)', () => {
-    expect(DEFAULT_SETTINGS.sound).toBe(false);
-    // saved before 2026-11-05, when on was the default: not a choice, so it stays off
-    expect(parseSettings(JSON.stringify({ sound: true })).sound).toBe(false);
-    // a choice made since (the menu's sound key or Settings) is kept, both ways
-    expect(parseSettings(JSON.stringify({ sound: true, soundOn: true })).sound).toBe(true);
-    expect(parseSettings(JSON.stringify({ soundOn: false })).sound).toBe(false);
-    expect(parseSettings(JSON.stringify({ soundOn: true }), false, true).sound).toBe(true);
-    expect(saveableSettings({ ...DEFAULT_SETTINGS, sound: true })).toMatchObject({ sound: true, soundOn: true });
+  // OWNER CHANGED THE RULE (2026-12-02): "Sound on for players". It was off by default since
+  // 2026-11-05 and removed since 2026-11-18, so a saved "off" from before is not a choice.
+  it('sound is on unless the player has turned it off SINCE the rework', () => {
+    expect(DEFAULT_SETTINGS.sound).toBe(true);
+    // saved before: the default of its day, whatever it says
+    expect(parseSettings(JSON.stringify({ sound: false })).sound).toBe(true);
+    expect(parseSettings(JSON.stringify({ sound: false, soundOn: false })).sound).toBe(true);
+    expect(parseSettings(JSON.stringify({ soundOn: false, soundChosenAt: SOUND_SINCE - 1 })).sound).toBe(true);
+    // a choice made since is kept, both ways, on the essentials-only channels too
+    const off = chooseSound(DEFAULT_SETTINGS, false, SOUND_SINCE + 5_000);
+    expect(off).toMatchObject({ sound: false, soundChosenAt: SOUND_SINCE + 5_000 });
+    const saved = JSON.stringify(saveableSettings(off));
+    expect(parseSettings(saved).sound).toBe(false);
+    expect(parseSettings(saved, false, true)).toMatchObject({ sound: false, soundChosenAt: SOUND_SINCE + 5_000 });
+    expect(parseSettings(JSON.stringify(saveableSettings(chooseSound(off, true, SOUND_SINCE + 9_000)))).sound).toBe(true);
+    // a device whose clock is wrong still records a choice
+    expect(chooseSound(DEFAULT_SETTINGS, false, 5).soundChosenAt).toBe(SOUND_SINCE);
   });
 });
-

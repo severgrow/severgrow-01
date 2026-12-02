@@ -1,4 +1,5 @@
 import type { Settings } from './settings.js';
+import { SOUND_SINCE } from './settings.js';
 
 /** Small, reversible recipes made only from settings the game already supports. */
 export type LabCategory = 'surface' | 'tempo' | 'sound' | 'focus';
@@ -44,4 +45,10 @@ export const LAB_PRESETS: readonly LabPreset[] = [
   { id: 'freehand', category: 'focus', title: 'Freehand', note: 'Let safe moves happen as you choose them.', readout: 'CONFIRM NEVER', values: { confirmPolicy: 'never' } },
 ];
 
-export const withLabPreset = (base: Settings, preset: LabPreset): Settings => ({ ...base, ...preset.values });
+// A recipe that sets sound is the player choosing it: it carries the mark of a choice (logic/settings.ts
+// SOUND_SINCE), so it is still theirs after a reload. No clock here: the same recipe gives the same setup.
+export const withLabPreset = (base: Settings, preset: LabPreset): Settings => ({
+  ...base,
+  ...preset.values,
+  ...('sound' in preset.values ? { soundChosenAt: Math.max(base.soundChosenAt, SOUND_SINCE) } : {}),
+});

@@ -84,7 +84,7 @@ async function run(index: number) {
   const errors: string[] = []; p.on('pageerror', e => errors.push(e.message));
   await p.addInitScript(({large,level}) => {
     (window as any).__name = (f: unknown) => f;
-    localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:true,speed:'skip',reduceMotion:true,autoSkip:false,confirmPolicy:'always',largeText:large,level}));
+    localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:true,speed:'skip',reduceMotion:true,autoSkip:false,confirmPolicy:'always',largeText:large,level}));
     // DOM sampling catches transient turn banners and opponent captions between actions.
     (window as any).__messageSamples = [];
     let previous = '';

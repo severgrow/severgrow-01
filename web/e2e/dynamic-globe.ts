@@ -336,7 +336,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 await page.addInitScript((raw) => {
   for (const prefix of ['', 'main2:', 'futa04:']) localStorage.setItem(`${prefix}severgrow.duel.identity.v1`, raw);
 }, identity);
-await seedSettings(page, { sound: false, music: false, coach: false, speed: 'skip', eyeCandy: false, reduceMotion: false });
+await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', eyeCandy: false, reduceMotion: false });
 
 const boot = async () => {
   await page.goto(origin, { waitUntil: 'domcontentloaded' });

@@ -15,7 +15,7 @@ try{
  for(const reduce of [false,true]){
   const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   const errors:string[]=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.addInitScript(`window.__name=f=>f;localStorage.setItem('futa05-test:futasaku.world.last.v1',${JSON.stringify(JSON.stringify(world))});localStorage.setItem('futa05-test:severgrow.settings.v1',JSON.stringify({sound:false,music:false,reduceMotion:${reduce}}));window.__worldBeats=[];const animate=Element.prototype.animate;Element.prototype.animate=function(frames,options){if(this.id==='online-world-screen')window.__worldBeats.push({frames,duration:options?.duration});return animate.call(this,frames,options);};`);
+  await p.addInitScript(`window.__name=f=>f;localStorage.setItem('futa05-test:futasaku.world.last.v1',${JSON.stringify(JSON.stringify(world))});localStorage.setItem('futa05-test:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,reduceMotion:${reduce}}));window.__worldBeats=[];const animate=Element.prototype.animate;Element.prototype.animate=function(frames,options){if(this.id==='online-world-screen')window.__worldBeats.push({frames,duration:options?.duration});return animate.call(this,frames,options);};`);
   await p.goto(fixture.origin+'/test/');await p.waitForFunction(()=>!!(window as any).__severgrow?.ready?.()&&document.querySelector<HTMLElement>('.planet-canvas')?.dataset.planetReady==='true');
   await p.evaluate(()=>(window as any).__oldPlanet=document.querySelector('.planet-canvas'));
   if(!reduce){

@@ -25,7 +25,7 @@ if (SHOTS) mkdirSync(OUT, { recursive: true });
 
 const { server, url: BASE } = await servePreview(4191, { logLevel: 'silent' });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
-const baseSettings = { sound: false, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false };
+const baseSettings = { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false };
 
 const open = async (save: string, extra: Record<string, unknown> = {}) => {
   const p = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

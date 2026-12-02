@@ -241,7 +241,7 @@ try {
   await page.addInitScript((raw) => {
     for (const p of ['', 'main2:', 'futa04:']) localStorage.setItem(`${p}severgrow.duel.identity.v1`, raw);
   }, identity);
-  await seedSettings(page, { sound: false, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false });
+  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false });
   await page.goto(origin + '/');
   await page.waitForFunction(() => (window as any).__severgrow?.ready?.() === true, undefined, { timeout: 30_000 });
   // The menu key is only tappable once the column has laid out; a press swallowed by the column's
@@ -531,7 +531,7 @@ try {
   for (const [w, h, label] of [[320, 568, '320x568'], [390, 844, '390x844'], [1280, 800, '1280x800']] as const) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: w < 700, isMobile: w < 700 });
     const p = await ctx.newPage();
-    await seedSettings(p, { sound: false, music: false, coach: false, speed: 'skip', reduceMotion: true, eyeCandy: false });
+    await seedSettings(p, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: true, eyeCandy: false });
     await seedSeen(p);
     await p.goto(origin + '/');
     await p.waitForFunction(() => (window as any).__severgrow?.ready?.() === true, undefined, { timeout: 30_000 });

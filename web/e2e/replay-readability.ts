@@ -116,7 +116,7 @@ const boot = async (browser: Browser, reduceMotion: boolean) => {
     content: `(() => {
       try {
         localStorage.clear();
-        localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, JSON.stringify({ sound: false, music: false, coach: false, speed: 'normal', reduceMotion: ${reduceMotion}, eyeCandy: false, autoSkip: false }));
+        localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: ${reduceMotion}, eyeCandy: false, autoSkip: false }));
         localStorage.setItem('main2:severgrow.install-prompt.v1', JSON.stringify({ games: 0, shown: true, never: true }));
       } catch {}
     })();`,

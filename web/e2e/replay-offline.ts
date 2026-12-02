@@ -37,7 +37,7 @@ const waitVisible = async (page: Page, sel: string, ms = 25_000) => {
 };
 
 const settingsInit = (page: Page) =>
-  seedSettings(page, { sound: false, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false });
+  seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false });
 
 const dismissInstall = async (page: Page) => {
   const prompt = page.locator('#install-prompt');

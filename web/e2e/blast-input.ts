@@ -53,7 +53,7 @@ try{
   const touch=width<500;
   const open=async()=>{
    const p=await browser.newPage({viewport:{width,height:touch?844:900},hasTouch:touch,isMobile:touch});
-   await seedSettings(p,{sound:false,music:false,coach:false,autoSkip:false,reduceMotion:false,speed:'normal',eyeCandy:false});
+   await seedSettings(p,{sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:false,speed:'normal',eyeCandy:false});
    await p.addInitScript(({save,prefixes})=>{(window as any).__name=(f:unknown)=>f;for(const prefix of prefixes)localStorage.setItem(prefix+'severgrow.save.v7',save);},{save:positionSave({state,coach:{step:99,taught:[],known:[],choice:0,summaryDone:true}}),prefixes:[...SETTINGS_PREFIXES]});
    await p.goto(fixture.url);await resumeSavedGame(p);await p.waitForFunction(()=>!(window as any).__severgrow.busy()&&!document.getElementById('game')?.hidden);await p.waitForTimeout(250);return p;
   };

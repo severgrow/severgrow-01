@@ -523,8 +523,9 @@ describe('the page', () => {
   // OWNER RULE CHANGE (2026-11-18: "hide the sound button for now -- and sound is disabled in total
   // for now -- needs a rework"): the one gate is set; the engines are still built with the recordings,
   // so turning it back on is that one constant.
-  it('sound is off for now, and every engine is still built with the recordings for when it returns', () => {
-    expect(SOUND_REMOVED).toBe(true);
+  // OWNER (2026-12-02): "Sound on for players": the one constant is flipped back.
+  it('sound is on, and every engine is built with the recordings through the one gate', () => {
+    expect(SOUND_REMOVED).toBe(false);
     for (const file of ['../src/main.ts', '../src/online/live/mount.ts']) {
       expect(readFileSync(root(file), 'utf8'), file).toMatch(/new Sound\(soundRemoved\(\), (new RecordedFx\(\)|recorded)\)/);
     }
@@ -575,6 +576,8 @@ describe('the warm-up follows the engine gate', () => {
   it('the page warms through the engine, not around it', () => {
     const main = readFileSync(root('../src/main.ts'), 'utf8');
     expect(main).not.toMatch(/recorded\.warm\(\)/);
+    // and only after the first reveal, so the warm-up never competes with the planet's first paint
+    expect(main).toMatch(/if \(document\.documentElement\.dataset\.startup === 'waiting'\) window\.addEventListener\('futasaku:startup-visible', later, \{ once: true \}\);/);
   });
 });
 

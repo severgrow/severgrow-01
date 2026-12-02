@@ -52,7 +52,7 @@ const open = async (state: State, o: Opts = {}) => {
       localStorage.setItem('severgrow.save.v7', saved as string);
       localStorage.setItem('severgrow.tips.v1', JSON.stringify({ fruit: true, strengthen: true, draw: true }));
     },
-    [JSON.stringify({ sound: false, coach: false, speed: 'skip', ...o.settings }), positionSave({ state, coach: doneCoach })],
+    [JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, coach: false, speed: 'skip', ...o.settings }), positionSave({ state, coach: doneCoach })],
   );
   await page.goto(BASE);
   await page.click('#menu-continue');

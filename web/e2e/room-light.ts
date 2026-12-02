@@ -264,7 +264,7 @@ const openGame = async (
     (window as any).__name = (fn: unknown) => fn;
     for (const prefix of ['', 'main2:', 'futa04:', 'futa05:', 'futa-test:', 'test:']) {
       localStorage.setItem(`${prefix}severgrow.settings.v1`, JSON.stringify({
-        sound: false, music: false, coach: false, reduceMotion: false, effects: 'high', speed: 'fast',
+        sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, reduceMotion: false, effects: 'high', speed: 'fast',
       }));
       localStorage.setItem(`${prefix}severgrow.save.v7`, raw);
     }

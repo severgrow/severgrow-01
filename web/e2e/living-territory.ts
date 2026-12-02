@@ -58,7 +58,7 @@ const boot=async(page:Page,options:{cached?:boolean;fail?:boolean;delay?:number;
   (window as any).__name=(f:unknown)=>f;
   if(!anonymous)for(const prefix of ['','main2:','futa04:'])localStorage.setItem(`${prefix}severgrow.duel.identity.v1`,identity);
  },{identity:options.rawIdentity??identity,anonymous:options.anonymous??false});
- await seedSettings(page,{sound:false,music:false,coach:false,speed:'skip',eyeCandy:false,largeText:options.largeText??false});
+ await seedSettings(page,{sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,speed:'skip',eyeCandy:false,largeText:options.largeText??false});
  if(options.pwa)await page.addInitScript(()=>{
   Object.defineProperty(navigator,'standalone',{value:true,configurable:true});
   const media=window.matchMedia.bind(window);window.matchMedia=query=>query==='(display-mode: standalone)'?Object.defineProperty(media(query),'matches',{value:true}):media(query);

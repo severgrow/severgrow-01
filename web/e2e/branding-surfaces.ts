@@ -72,7 +72,7 @@ const VIEWS = process.env.VIEWS ? ALL_VIEWS.filter((v) => process.env.VIEWS!.spl
 const seed = async (page: Page, reduceMotion = true) => {
   // Every channel prefix, once: a fixture that names one prefix silently loses Reduce motion on
   // another build (the lesson finish-fit learned the hard way).
-  await seedSettings(page, { sound: false, music: false, coach: false, speed: 'skip', reduceMotion, palette: 'soil' });
+  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion, palette: 'soil' });
   await seedSeen(page, '1');
   await page.addInitScript(() => { (window as unknown as { __name: (f: unknown) => unknown }).__name = (f: unknown) => f; });
 };

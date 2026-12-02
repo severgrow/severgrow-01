@@ -3,6 +3,7 @@
 // take another device's newer choice or progress away.
 import { describe, expect, it } from 'vitest';
 import { syncPrefs, PREFS_SYNC_KEY } from '../src/accounts/prefs-sync.js';
+import { SOUND_SINCE, chooseSound, parseSettings, saveableSettings } from '../src/logic/settings.js';
 import type { PrefsDoc } from '../../server/src/account-prefs.js';
 import { EMPTY_PREFS, mergePrefs, parsePrefs } from '../../server/src/account-prefs.js';
 
@@ -113,3 +114,35 @@ describe('the sound volume is a synced setting', () => {
 import { readFileSync as readFileSyncRaw } from 'node:fs';
 import { fileURLToPath as toPath } from 'node:url';
 const readFileSyncForSound = (p: string): string => readFileSyncRaw(toPath(new URL(p, import.meta.url)), 'utf8');
+
+// OWNER (2026-12-02): "Sound on for players". A stored or synced "off" from before the rework was the
+// default of its day; only a choice made since follows the account.
+describe('sound follows the account only as a choice made since the rework', () => {
+  const settingsOf = (kv: ReturnType<typeof memory>) => JSON.parse(kv.get('severgrow.settings.v1')!) as Record<string, unknown>;
+
+  it('an account\'s old "off" does not switch a device off, and the device does not send its default', async () => {
+    const s = server({ 'acct-1': { ...EMPTY_PREFS, fields: { sound: { v: false, at: SOUND_SINCE - 86_400_000 } } } }, { now: SOUND_SINCE + 1_000 });
+    const kv = memory({ 'severgrow.duel.identity.v1': ACCOUNT(), 'severgrow.settings.v1': JSON.stringify({ sound: true, soundOn: true, soundChosenAt: 0 }) });
+    await syncPrefs(kv, s.api, () => SOUND_SINCE + 1_000);
+    expect(settingsOf(kv)).toMatchObject({ sound: true, soundOn: true, soundChosenAt: 0 });
+    expect(parseSettings(kv.get('severgrow.settings.v1')!).sound).toBe(true);
+    expect(s.docs.get('acct-1')!.fields.sound).toEqual({ v: false, at: SOUND_SINCE - 86_400_000 });
+  });
+
+  it('turning it off on one device, since the rework, turns it off on the other', async () => {
+    const chose = SOUND_SINCE + 60_000;
+    const clock = { now: chose - 1_000 };
+    const s = server({ 'acct-1': { ...EMPTY_PREFS } }, clock);
+    const a = memory({ 'severgrow.duel.identity.v1': ACCOUNT(), 'severgrow.settings.v1': JSON.stringify({ sound: true, soundOn: true, soundChosenAt: 0 }) });
+    await syncPrefs(a, s.api, () => chose - 1_000);
+    a.set('severgrow.settings.v1', JSON.stringify(saveableSettings(chooseSound(parseSettings(a.get('severgrow.settings.v1')!), false, chose))));
+    clock.now = chose + 1_000;
+    await syncPrefs(a, s.api, () => chose + 1_000);
+    expect(s.docs.get('acct-1')!.fields.sound!.v).toBe(false);
+    expect(s.docs.get('acct-1')!.fields.sound!.at).toBeGreaterThanOrEqual(SOUND_SINCE);
+    const b = memory({ 'severgrow.duel.identity.v1': ACCOUNT(), 'severgrow.settings.v1': JSON.stringify({ sound: true, soundOn: true, soundChosenAt: 0 }) });
+    clock.now = chose + 5_000;
+    expect(await syncPrefs(b, s.api, () => chose + 5_000)).toBe(true);
+    expect(parseSettings(b.get('severgrow.settings.v1')!).sound).toBe(false);
+  });
+});

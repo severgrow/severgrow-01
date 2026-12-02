@@ -96,7 +96,7 @@ const runOffline = async (device: DeviceProfile, browser: Browser): Promise<void
   });
   await context.addInitScript(`(() => {
     try {
-      localStorage.setItem('severgrow.settings.v1', JSON.stringify({ sound: false, music: false, vibration: false, eyeCandy: false }));
+      localStorage.setItem('severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, vibration: false, eyeCandy: false }));
     } catch (e) {}
   })()`);
   const page = await context.newPage();

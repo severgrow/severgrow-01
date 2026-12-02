@@ -66,7 +66,7 @@ const seeded = (sound: boolean) => async (page: Page) => {
   await page.addInitScript((settings) => {
     localStorage.clear();
     localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify(settings));
-  }, { sound, soundOn: sound, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false } as const);
+  }, { sound, soundOn: sound, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false } as const);
 };
 
 const counters = (page: Page): Promise<Counters> => page.evaluate(() => ({ ...(window as unknown as { __sb: Counters }).__sb }));

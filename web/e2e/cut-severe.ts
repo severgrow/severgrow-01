@@ -86,7 +86,7 @@ const openSaved = async (n: number, cfg: Record<string, unknown>): Promise<{ p: 
 };
 
 const watchCut = async (n: number, reduceMotion = false): Promise<{ tier: string | null; m: Recorder }> => {
-  const { p } = await openSaved(n, { sound: false, music: false, coach: false, autoSkip: false, reduceMotion, speed: 'normal', vibration: false });
+  const { p } = await openSaved(n, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion, speed: 'normal', vibration: false });
   try {
     await p.waitForFunction(() => !!document.documentElement.dataset.cutTier, undefined, { timeout: 8000 });
     const floats = new Set<string>();
@@ -154,7 +154,7 @@ try {
   // playing the game"): a tap during my own cut no longer skips it; it plays to its end and the gate
   // opens after. Was: "a tap during the cut fast-forwards it".
   {
-    const { p } = await openSaved(3, { sound: false, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false });
+    const { p } = await openSaved(3, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false });
     try {
       await p.waitForFunction(() => !!document.documentElement.dataset.cutTier, undefined, { timeout: 8000 });
       assert.equal(await p.evaluate(() => (window as any).__severgrow.busy()), true, 'the cut is playing');

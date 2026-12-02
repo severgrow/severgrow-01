@@ -135,7 +135,7 @@ try {
     await context.addInitScript(save => {
       (window as any).__name = (f: unknown) => f;
       localStorage.setItem('futa05:severgrow.save.v7', save);
-      localStorage.setItem('futa05:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, speed: 'normal', reduceMotion: false }));
+      localStorage.setItem('futa05:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: false }));
       const trace: unknown[] = []; (window as any).__offlineDiscard = trace;
       new MutationObserver(records => {
         for (const r of records) for (const n of r.addedNodes) if (n instanceof HTMLElement && n.matches('.flyer.opp:not(.back)')) {

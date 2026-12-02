@@ -134,7 +134,7 @@ try {
     // "seen" flag set, so nothing overlays the picture.
     localStorage.setItem(
       'severgrow.settings.v1',
-      JSON.stringify({ sound: false, music: false, coach: false, speed: 'skip', reduceMotion: true, autoSkip: true, confirmPolicy: 'never', eyeCandy: false, vibration: false }),
+      JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: true, autoSkip: true, confirmPolicy: 'never', eyeCandy: false, vibration: false }),
     );
     localStorage.setItem('severgrow.seen', '1');
     localStorage.setItem('severgrow.tips.v1', JSON.stringify({ fruit: true, strengthen: true, draw: true }));

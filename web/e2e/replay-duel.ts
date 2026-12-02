@@ -133,7 +133,7 @@ const settingsInit = () => {
   localStorage.clear();
   localStorage.setItem(
     'main2:severgrow.settings.v1',
-    JSON.stringify({ sound: false, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false }),
+    JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false }),
   );
 };
 

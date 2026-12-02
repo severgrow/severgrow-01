@@ -31,7 +31,7 @@ const open = async (options: { reduceMotion?: boolean } = {}): Promise<{ page: P
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await seedSettings(page, { sound: false, music: false, coach: false, speed: 'normal', reduceMotion: !!options.reduceMotion, eyeCandy: true });
+  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: !!options.reduceMotion, eyeCandy: true });
   await page.addInitScript('window.__name = window.__name || ((fn) => fn);');
   await page.goto(`${BASE}?seed=219682080`);
   await page.waitForFunction('(() => { const h = window.__severgrow; return !!h && !!h.state() && !h.busy(); })()', undefined, { timeout: 90000 });

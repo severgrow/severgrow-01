@@ -47,7 +47,7 @@ const open = async (size: Size, o: { state?: State; settings?: Record<string, un
         localStorage.setItem('severgrow.ctools.seen', '1');
       }
     },
-    [JSON.stringify({ sound: false, coach: false, speed: 'skip', eyeCandy: false, confirmPolicy: 'always', ...o.settings }), save?.key ?? '', save?.value ?? '', !!o.fresh],
+    [JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, coach: false, speed: 'skip', eyeCandy: false, confirmPolicy: 'always', ...o.settings }), save?.key ?? '', save?.value ?? '', !!o.fresh],
   );
   await page.goto(BASE + (o.url ?? ''));
   await page.waitForTimeout(600);

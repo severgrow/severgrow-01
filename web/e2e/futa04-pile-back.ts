@@ -47,7 +47,7 @@ try {
       (window as any).__name = (fn: unknown) => fn;
       localStorage.setItem('main2:severgrow-thumb', JSON.stringify({ side: 'right' }));
       localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({
-        sound: false, music: false, coach: false, speed: 'fast', reduceMotion: false, handSort: 'suit',
+        sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'fast', reduceMotion: false, handSort: 'suit',
       }));
     });
     const page = await context.newPage();

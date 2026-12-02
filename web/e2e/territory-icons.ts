@@ -146,7 +146,7 @@ try {
       localStorage.setItem(`${prefix}futasaku.account.v1`, seed.account);
     }
   }, { identity, account });
-  await seedSettings(page, { sound: false, music: false, coach: false, speed: 'skip', reduceMotion: true, eyeCandy: false });
+  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: true, eyeCandy: false });
   // The production world read joins the owner's public display name onto each claim (Postgres);
   // the in-memory fixture stores null. Add the public name to the rival's claims so this suite
   // measures the same "tile already knows the name" path a real server provides.

@@ -41,7 +41,7 @@ try {
       // preview). Seed BOTH so this suite runs against either build — the tap-to-play path is
       // shared, and the f24fdc8 note ("cannot run: fails at its own #menu-continue fixture") was
       // only this prefix mismatch when it was run against a futa05 build.
-      const settings = JSON.stringify({sound:false,music:false,speed:'skip',reduceMotion:true,coach:false});
+      const settings = JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,speed:'skip',reduceMotion:true,coach:false});
       for (const prefix of ['main2:', 'futa04:', 'futa05:']) {
         localStorage.setItem(`${prefix}severgrow.save.v7`, saved);
         localStorage.setItem(`${prefix}severgrow.settings.v1`, settings);

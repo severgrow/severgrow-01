@@ -83,7 +83,7 @@ try {
     headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, world }) }));
   await page.addInitScript(({ world, me }) => {
     // MOTION ON: the pose the player gets (the landing flight sets the roll).
-    localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, reduceMotion: false }));
+    localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: false }));
     // The picker is a signed-in account's (owner, 2026-11-20); this suite signs in so the SKINS
     // pane exists and can save. `kind: 'account'` is what the gate reads.
     localStorage.setItem('futa05-test:severgrow.duel.identity.v1', JSON.stringify({ token: 'skin-token', playerId: me, displayName: 'RYK', kind: 'account' }));

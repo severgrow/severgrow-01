@@ -232,7 +232,7 @@ export const openSeat = async (
         localStorage.setItem(
           'futa05:severgrow.settings.v1',
           JSON.stringify({
-            sound: false,
+            sound: false, soundOn: false, soundChosenAt: 4102444800000,
             music: false,
             coach: false,
             speed,

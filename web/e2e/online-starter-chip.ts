@@ -62,7 +62,7 @@ const seedScript = (identity?: { token: string; playerId: string; displayName: s
     identity ? `    localStorage.setItem(${JSON.stringify(PREFIX + IDENTITY_KEY)}, ${identityLiteral(identity)});` : '',
     `    localStorage.setItem(${JSON.stringify(PREFIX + 'severgrow.duel.firstCard.v1')}, '1');`,
     `    localStorage.setItem(${JSON.stringify(PREFIX + 'severgrow.settings.v1')}, ${JSON.stringify(
-      JSON.stringify({ sound: false, music: false, coach: false, speed: 'normal', reduceMotion: false, eyeCandy: false }),
+      JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: false, eyeCandy: false }),
     )});`,
     "    sessionStorage.setItem('__chipSeeded', '1');",
     '  } catch (e) {}',

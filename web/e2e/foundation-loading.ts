@@ -46,7 +46,7 @@ try {
   });
   await page.addInitScript(storedWorld => {
     (window as any).__name = (f: unknown) => f;
-    localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, reduceMotion: false }));
+    localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: false }));
     localStorage.setItem('futa05-test:severgrow.duel.identity.v1', JSON.stringify({ token: 'local', playerId: storedWorld.owner, displayName: 'Cedar', kind: 'guest' }));
     if (storedWorld.world) localStorage.setItem('futa05-test:futasaku.world.last.v1', JSON.stringify(storedWorld.world));
   }, stored(oldWorld));
@@ -97,7 +97,7 @@ try {
   });
   await chatPage.addInitScript(storedWorld => {
     (window as any).__name = (f: unknown) => f;
-    localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, reduceMotion: false }));
+    localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: false }));
     localStorage.setItem('futa05-test:severgrow.duel.identity.v1', JSON.stringify({ token: 'local', playerId: storedWorld.owner, displayName: 'Cedar', kind: 'guest' }));
   }, stored(null));
   await chatPage.goto(fixture.origin + '/test/');

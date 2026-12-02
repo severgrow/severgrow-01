@@ -80,7 +80,7 @@ const film = async (name: string, n: number, mine: boolean, settings: Record<str
         localStorage.setItem(`${prefix}severgrow.seen`, '1');
       }
     },
-    [JSON.stringify({ sound: false, coach: false, speed: 'normal', level: 7, ...settings }), positionSave({ state, coach: doneCoach, level: 7 })],
+    [JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, coach: false, speed: 'normal', level: 7, ...settings }), positionSave({ state, coach: doneCoach, level: 7 })],
   );
   await page.goto(BASE);
   // The product menu hides Continue (the save is offered when entering the level); the button and

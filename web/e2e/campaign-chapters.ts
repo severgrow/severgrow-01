@@ -140,7 +140,7 @@ try {
     // init script runs BEFORE that wrapper, so the same record is written under every prefix a
     // product build can install and the running app finds its own (`helpers/settings-seed.ts`).
     await seedSettings(page, {
-      sound: false, music: false, coach: false, speed: 'skip', reduceMotion: true, autoSkip: true, confirmPolicy: 'never',
+      sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: true, autoSkip: true, confirmPolicy: 'never',
     });
     await seedSeen(page);
     await page.addInitScript(({ prefixes, key, ids }) => {

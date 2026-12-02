@@ -37,7 +37,7 @@ const world = { version: WORLD_VERSION, revision: 1, cost: 100, challengeStake: 
 
 const seed = (page: Page, reduce = false) => page.addInitScript(`window.__name=(f)=>f;
 for (const prefix of ['futa05-test:', 'futa05:', 'futa05-3:']) {
-  localStorage.setItem(prefix + 'severgrow.settings.v1', ${JSON.stringify(JSON.stringify({ sound: false, music: false, coach: false, reduceMotion: reduce }))});
+  localStorage.setItem(prefix + 'severgrow.settings.v1', ${JSON.stringify(JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, reduceMotion: reduce }))});
   localStorage.setItem(prefix + 'severgrow.duel.identity.v1', ${JSON.stringify(JSON.stringify({ token: 'local-planet-token', playerId: ME, displayName: 'Cedar', kind: 'guest' }))});
   localStorage.setItem(prefix + 'futasaku.world.last.v1', ${JSON.stringify(JSON.stringify(world))});
 }`);

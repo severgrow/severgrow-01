@@ -28,7 +28,7 @@ const open = async (autoSkip: boolean) => {
     if (sessionStorage.getItem('ready')) return;
     sessionStorage.setItem('ready', '1');
     localStorage.clear();
-    localStorage.setItem('severgrow.settings.v1', JSON.stringify({ sound: false, coach: false, speed: 'normal', autoSkip: auto, eyeCandy: false }));
+    localStorage.setItem('severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, coach: false, speed: 'normal', autoSkip: auto, eyeCandy: false }));
     localStorage.setItem('severgrow.save.v7', st as string);
     localStorage.setItem('severgrow.tips.v1', JSON.stringify({ fruit: true, strengthen: true, draw: true }));
   }, [positionSave({ state: stuckBoard(), coach: { step: 99, taught: [], known: [], choice: 0, summaryDone: true }, level: 7 }), autoSkip] as const);

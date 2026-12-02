@@ -15,7 +15,7 @@ try{
   const p=await b.newPage({viewport:{width,height}}),s=newGame(7);
   s.phase='ACT';s.actor=0;s.turnPlayer=0;
   if(strengthening){s.terrain['-1,1']='normal';s.board['-1,1']={owner:0,strength:1};}
-  await p.addInitScript(save=>{(window as any).__name=(x:unknown)=>x;localStorage.setItem('main2:severgrow.save.v7',save);localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,reduceMotion:true,speed:'skip'}));},positionSave({state:s}));
+  await p.addInitScript(save=>{(window as any).__name=(x:unknown)=>x;localStorage.setItem('main2:severgrow.save.v7',save);localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,reduceMotion:true,speed:'skip'}));},positionSave({state:s}));
   await p.goto(f.url);await resumeSavedGame(p);
   await p.waitForFunction(()=>document.querySelectorAll('#board .l-tiles > .tile').length>0);
   await p.waitForTimeout(1600);

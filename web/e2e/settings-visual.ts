@@ -27,7 +27,7 @@ try {
     // The account group is the reason the 320px sheet scrolls in production. Google is switched on
     // in the real project; this device remembers that, so no network is needed to paint the group.
     await page.addInitScript(() => { try { localStorage.setItem('futa05:futasaku.auth.google-on.v1', '1'); } catch { /* storage blocked */ } });
-    await seedSeen(page); await seedSettings(page, { largeText, sound: false, music: false });
+    await seedSeen(page); await seedSettings(page, { largeText, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false });
     await page.goto('http://127.0.0.1:4258/');
     // Loading the HTML does not mean asynchronous game/account modules have mounted. This suite
     // measures the real, tall Settings sheet, rather than racing an unbound menu control.

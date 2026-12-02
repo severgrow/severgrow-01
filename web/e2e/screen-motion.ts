@@ -61,7 +61,7 @@ const boot = async (reduceMotion: boolean) => {
   await page.addInitScript((reduced: boolean) => {
     (window as unknown as { __name: (fn: unknown) => unknown }).__name = (fn: unknown) => fn;
     localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({
-      sound: false, music: false, coach: false, speed: 'normal', reduceMotion: reduced, autoSkip: false, confirmPolicy: 'always',
+      sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: reduced, autoSkip: false, confirmPolicy: 'always',
     }));
     // ONE reader for the whole run: it fires on the bubble phase, so the app's own handler has
     // already created the arrival, and it reads the animations before a frame can retire them.

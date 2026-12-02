@@ -87,7 +87,7 @@ const openApp = async (
       localStorage.clear();
       localStorage.setItem(
         'futa05:severgrow.settings.v1',
-        JSON.stringify({ sound: false, music: false, coach: false, speed: 'fast', reduceMotion: false, eyeCandy: true }),
+        JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'fast', reduceMotion: false, eyeCandy: true }),
       );
       if (id) localStorage.setItem('futa05:severgrow.duel.identity.v1', JSON.stringify({ ...id, kind: 'guest' }));
     } catch {

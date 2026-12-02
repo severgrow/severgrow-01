@@ -141,7 +141,7 @@ try {
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
-    await seedSettings(page, { sound: false, music: false, speed: 'skip', reduceMotion: false, eyeCandy: false, effects: 'normal' });
+    await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, speed: 'skip', reduceMotion: false, eyeCandy: false, effects: 'normal' });
     await runBad(page, origin, 'win');
 
     // The throw empties the undo stack: the pulse must go, because Undo cannot help any more.
@@ -159,7 +159,7 @@ try {
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
-    await seedSettings(page, { sound: false, music: false, speed: 'skip', reduceMotion: false, eyeCandy: false, effects: 'normal' });
+    await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, speed: 'skip', reduceMotion: false, eyeCandy: false, effects: 'normal' });
     await runBad(page, origin, 'undo');
     const stateBefore = await page.evaluate(() => JSON.stringify((window as any).__severgrow.state()));
     await page.locator('#tool-undo').click();
@@ -175,7 +175,7 @@ try {
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
-    await seedSettings(page, { sound: false, music: false, speed: 'skip', reduceMotion: false, eyeCandy: false, effects: 'normal' });
+    await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, speed: 'skip', reduceMotion: false, eyeCandy: false, effects: 'normal' });
     await open(page, origin, false);
     await endGrowStep(page);
     await page.waitForTimeout(600);
@@ -187,7 +187,7 @@ try {
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
-    await seedSettings(page, { sound: false, music: false, speed: 'skip', reduceMotion: true, eyeCandy: false, effects: 'normal' });
+    await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, speed: 'skip', reduceMotion: true, eyeCandy: false, effects: 'normal' });
     await open(page, origin, true);
     await endGrowStep(page);
     const reduced = (await nudgeClass(page)) && (await page.evaluate(() => document.documentElement.classList.contains('reduce-motion')));
@@ -210,7 +210,7 @@ try {
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
-    await seedSettings(page, { sound: false, music: false, speed: 'skip', reduceMotion: false, eyeCandy: false, effects: 'low' });
+    await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, speed: 'skip', reduceMotion: false, eyeCandy: false, effects: 'low' });
     await open(page, origin, true);
     const effects = await page.evaluate(() => (window as any).__severgrow.settings().effects);
     check('the product channel fixes effects to normal (essentials settings)', effects === 'normal', String(effects));

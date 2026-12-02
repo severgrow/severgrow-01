@@ -14,7 +14,7 @@ try {
   if(width===1440&&process.env.RITUAL_RESIZE==='1')await page.exposeFunction('__resizeRitual',()=>page.setViewportSize({width:1280,height:800}));
   await page.addInitScript(()=>{
    (window as any).__name=(f:unknown)=>f;
-   localStorage.setItem('futa05:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,speed:'normal',reduceMotion:false,eyeCandy:true}));
+   localStorage.setItem('futa05:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,speed:'normal',reduceMotion:false,eyeCandy:true}));
    localStorage.setItem('futa05:severgrow.seen','1');
    (window as any).__centering=[];
    let resized=false;

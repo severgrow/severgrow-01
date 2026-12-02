@@ -43,7 +43,7 @@ const openDuel = async (v: (typeof viewportSet)[number], reduceMotion: boolean) 
   const page = await browser.newPage({ viewport: { width: v.width, height: v.height }, isMobile: v.mobile, hasTouch: v.mobile, deviceScaleFactor: 2 });
   await page.addInitScript((reduced) => {
     (window as any).__name = (fn: unknown) => fn;
-    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, autoSkip: false, reduceMotion: reduced }));
+    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: reduced }));
   }, reduceMotion);
   await page.goto(`${BASE}?seed=2`);
   await page.waitForSelector('#deck.ready');

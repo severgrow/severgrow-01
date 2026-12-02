@@ -75,7 +75,7 @@ try {
    await route.fulfill({json:body});
   });
   await page.addInitScript(raw=>{for(const p of ['','futa04:','main2:'])localStorage.setItem(p+'severgrow.duel.identity.v1',raw);},JSON.stringify({token:me.token,playerId:me.player.id,kind:me.player.kind,displayName:me.player.displayName}));
-  await seedSettings(page,{sound:false,music:false,coach:false,reduceMotion:false});
+  await seedSettings(page,{sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,reduceMotion:false});
   await page.goto(origin+'/');await page.waitForFunction(()=>!!(window as any).__severgrow?.ready?.());
   await page.waitForSelector('.world-hex');await page.click('#menu-world');await page.waitForTimeout(800);
   const cdp=await context.newCDPSession(page);await cdp.send('Performance.enable');

@@ -22,9 +22,19 @@ export type Speed = (typeof SPEEDS)[number];
 export const EFFECTS = ['low', 'normal', 'high'] as const;
 export type Effects = (typeof EFFECTS)[number];
 
+/**
+ * SOUND IS ON FOR PLAYERS (owner, 2026-12-02, after the sound rework: "Sound on for players"). It
+ * had been off by default since 2026-11-05 and removed since 2026-11-18, so a saved "off" from
+ * before this moment was never a choice: it was the default of its day. Only a choice made SINCE
+ * (`soundChosenAt`, stamped when the player uses the sound key or the Settings switch) is kept.
+ */
+export const SOUND_SINCE = Date.UTC(2026, 11, 2);
+
 export type Settings = {
   level: Level;
   sound: boolean;
+  /** When the player last chose sound on or off (ms; 0: never, the default applies). */
+  soundChosenAt: number;
   music: boolean;
   vibration: boolean;
   reduceMotion: boolean;
@@ -55,8 +65,10 @@ export type Settings = {
 
 export const DEFAULT_SETTINGS: Settings = {
   level: 7,
-  // Off until the player turns it on (owner, 2026-11-05: "make sound disabled by default").
-  sound: false,
+  // On unless the player turns it off (owner, 2026-12-02: "Sound on for players"; it was off by
+  // default from 2026-11-05 until the rework was done).
+  sound: true,
+  soundChosenAt: 0,
   music: false,
   vibration: true,
   reduceMotion: false,
@@ -98,6 +110,7 @@ export const parseSettings = (raw: string | null, systemReduce = false, essentia
     const all = parseSettings(raw, systemReduce);
     const out: Settings = { ...DEFAULT_SETTINGS, reduceMotion: systemReduce };
     for (const k of ESSENTIAL_SETTINGS) (out as Record<string, unknown>)[k] = all[k];
+    out.soundChosenAt = all.soundChosenAt;
     return out;
   }
   const out: Settings = { ...DEFAULT_SETTINGS, reduceMotion: systemReduce };
@@ -123,9 +136,13 @@ export const parseSettings = (raw: string | null, systemReduce = false, essentia
   for (const k of ['music', 'vibration', 'reduceMotion', 'weakSpots', 'largeText', 'weakPulse', 'placementList', 'eyeCandy', 'autoSkip', 'bloomHints'] as const) {
     if (typeof s[k] === 'boolean') out[k] = s[k] as boolean;
   }
-  // SOUND IS A CHOICE (owner, 2026-11-05: off by default). A saved `sound` from before was only the
-  // old default (on), never a choice, so it is not read; the choice is saved as `soundOn`.
-  if (typeof s.soundOn === 'boolean') out.sound = s.soundOn;
+  // SOUND IS ON UNLESS THE PLAYER CHOSE OTHERWISE SINCE THE REWORK (see `SOUND_SINCE`). The choice is
+  // saved as `soundOn` with the time it was made; an older `soundOn` (or a bare `sound`) was only the
+  // default of its day and is not read.
+  if (typeof s.soundOn === 'boolean' && typeof s.soundChosenAt === 'number' && Number.isFinite(s.soundChosenAt) && s.soundChosenAt >= SOUND_SINCE) {
+    out.sound = s.soundOn;
+    out.soundChosenAt = Math.floor(s.soundChosenAt);
+  }
   for (const k of ['sfxVolume', 'musicVolume'] as const) {
     if (typeof s[k] === 'number' && Number.isFinite(s[k])) out[k] = Math.round(Math.min(100, Math.max(0, s[k] as number)));
   }
@@ -137,3 +154,6 @@ export const saveableSettings = (s: Settings): Settings & { soundOn: boolean } =
 
 /** How long animations take relative to normal (0 = skip them). */
 export const speedFactor = (s: Speed): number => ({ slow: 1.6, normal: 1, fast: 0.5, skip: 0 })[s];
+
+/** The player turned sound on or off just now: the choice and the moment it was made. */
+export const chooseSound = (s: Settings, on: boolean, now: number = Date.now()): Settings => ({ ...s, sound: on, soundChosenAt: Math.max(SOUND_SINCE, Math.floor(now)) });

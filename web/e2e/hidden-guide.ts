@@ -6,7 +6,7 @@ const fixture=await productFixture({offlineApiPort:65530});
 const browser=await chromium.launch({...(process.env.PW_CHROMIUM?{executablePath:process.env.PW_CHROMIUM}:{}),args:['--no-sandbox']});
 try{
  const p=await browser.newPage({viewport:{width:390,height:844}});
- await p.addInitScript(`window.__name=(f)=>f;localStorage.setItem('futa05-test:severgrow.settings.v1',JSON.stringify({sound:false,music:false,reduceMotion:true}));`);
+ await p.addInitScript(`window.__name=(f)=>f;localStorage.setItem('futa05-test:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,reduceMotion:true}));`);
  await p.goto(fixture.origin+'/test/?seed=219682080');await p.waitForFunction(()=>{const h=(window as any).__severgrow;return h?.ready?.()&&h.state()?.phase==='DRAW'&&!h.busy();});
  const before=await p.evaluate(()=>{
   const cue=document.getElementById('step-cue')!;let reads=0;
