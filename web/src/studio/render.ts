@@ -835,25 +835,44 @@ const drawBars = (g: CanvasRenderingContext2D, script: ClipScript, t: number): v
  * the game menu's own title face (Besley 800, upper case, tight), the way FUTASAKU is written there.
  */
 let nameCap = 0;
-const drawWatermark = (g: CanvasRenderingContext2D, alpha: number): void => {
+/**
+ * FUTASAKU.COM, wherever it is written: the game menu's own title face (Besley 800, upper case,
+ * tight), never the display's dots. `cap` is the height of the capitals; the name is centred on `cx`
+ * with the foot of its capitals on `foot`, and is made smaller only if it would pass `maxWidth`.
+ */
+const drawSiteName = (g: CanvasRenderingContext2D, cx: number, foot: number, cap: number, alpha: number, maxWidth = Infinity): void => {
   if (alpha <= 0.01) return;
-  const box = LAYOUT.slots.watermark;
-  const text = 'FUTASAKU.COM';
   g.save();
   (g as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '-0.03em';
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
   if (!nameCap) {
-    // how tall this face's capitals are, measured once: the row is exactly that tall
+    // how tall this face's capitals are, measured once
     g.font = `800 100px ${NAME_FACE}`;
     nameCap = g.measureText('F').actualBoundingBoxAscent / 100 || 0.7;
   }
-  g.font = `800 ${(box.h / nameCap).toFixed(2)}px ${NAME_FACE}`;
-  g.globalAlpha *= alpha * 0.94;
+  let size = cap / nameCap;
+  g.font = `800 ${size.toFixed(2)}px ${NAME_FACE}`;
+  const wide = g.measureText(END_LINES.site).width;
+  if (wide > maxWidth) {
+    size *= maxWidth / wide;
+    g.font = `800 ${size.toFixed(2)}px ${NAME_FACE}`;
+  }
+  g.globalAlpha *= alpha;
   g.fillStyle = '#f2ede4';
-  // the foot of the capitals is the foot of the row
-  g.fillText(text, box.x + box.w / 2, box.y + box.h);
+  g.fillText(END_LINES.site, cx, foot);
   g.restore();
+};
+
+/**
+ * The site's name, on its own row under the board: nothing is drawn beneath it, ever. Its capitals
+ * fill the row exactly. While the loop's compact end card is up, the name lifts a little: it is the
+ * address the card is pointing at.
+ */
+const drawWatermark = (g: CanvasRenderingContext2D, alpha: number, lift = 0): void => {
+  const box = LAYOUT.slots.watermark;
+  const cap = box.h * (1 + 0.12 * lift);
+  drawSiteName(g, box.x + box.w / 2, box.y + box.h + (cap - box.h) / 2, cap, alpha * (0.94 + 0.06 * lift));
 };
 
 export const END_LINES = Object.freeze({ tagline: ['SMALL BOARD.', 'BIG DECISIONS.'], site: 'FUTASAKU.COM', free: 'FREE • NO DOWNLOAD' });
@@ -872,19 +891,19 @@ const endCardAt = (script: ClipScript, t: number): { full: number; lower: number
 const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, t: number, a: { full: number; lower: number }): void => {
   const cx = COLUMN.centre;
   if (a.lower > 0) {
-    // the loop's end card is written on the big display itself, so it covers nothing
+    // the loop's end card is written on the big display itself, so it covers nothing; the address
+    // is the name under the board, which lifts while the card is up (see drawWatermark)
     const hook = LAYOUT.slots.hook;
-    const third = (hook.h - 28) / 3;
-    drawLedLines(g, ['SMALL BOARD. BIG DECISIONS.'], 'ivory', { x: hook.x, y: hook.y + 14, w: hook.w, h: third }, 1.72, a.lower, 1, 10);
-    drawLedLines(g, [END_LINES.site], 'amber', { x: hook.x, y: hook.y + 14 + third, w: hook.w, h: third }, 2.5, a.lower, 1, 4);
-    drawLedLines(g, [END_LINES.free], 'green', { x: hook.x, y: hook.y + 14 + third * 2, w: hook.w, h: third }, 1.5, a.lower, 1, 10);
+    const half = (hook.h - 40) / 2;
+    drawLedLines(g, ['SMALL BOARD. BIG DECISIONS.'], 'ivory', { x: hook.x, y: hook.y + 20, w: hook.w, h: half }, 1.95, a.lower, 1, 8);
+    drawLedLines(g, [END_LINES.free], 'green', { x: hook.x, y: hook.y + 20 + half, w: hook.w, h: half }, 1.95, a.lower, 1, 8);
     return;
   }
   if (a.full <= 0) return;
   const e = script.endCard;
   g.save();
   g.globalAlpha = a.full;
-  g.fillStyle = '#060708';
+  g.fillStyle = BACKGROUND;
   g.fillRect(0, 0, FRAME.w, FRAME.h);
   g.restore();
   // one column on the centre line: the mark, the line, the address, the promise
@@ -893,14 +912,13 @@ const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: Studi
     const h = (w * art.wordmark.naturalHeight) / art.wordmark.naturalWidth;
     g.save();
     g.globalAlpha = a.full;
-    g.drawImage(art.wordmark, cx - w / 2, 600 - h / 2 + 26 * (1 - easeOut((t - e.from) / 420)), w, h);
+    g.drawImage(art.wordmark, cx - w / 2, 590 - h / 2 + 26 * (1 - easeOut((t - e.from) / 420)), w, h);
     g.restore();
   }
-  drawLedLines(g, [...END_LINES.tagline], 'ivory', { x: TEXT_COLUMN.left, y: 760, w: TEXT_COLUMN.width, h: 250 }, 3.7, a.full, 1, 0);
-  const plate = { x: TEXT_COLUMN.left, y: 1052, w: TEXT_COLUMN.width, h: 150 };
-  drawPlate(g, plate, 3, a.full);
-  drawLedLines(g, [END_LINES.site], 'amber', plate, 3.5, a.full);
-  drawLedLines(g, [END_LINES.free], 'green', { x: TEXT_COLUMN.left, y: 1226, w: TEXT_COLUMN.width, h: 84 }, 2, a.full, 1, 0);
+  drawLedLines(g, [...END_LINES.tagline], 'ivory', { x: TEXT_COLUMN.left, y: 740, w: TEXT_COLUMN.width, h: 250 }, 3.7, a.full, 1, 0);
+  // the address: the menu's face, as wide as the words may safely be
+  drawSiteName(g, cx, 1146, 84, a.full, TEXT_COLUMN.width);
+  drawLedLines(g, [END_LINES.free], 'green', { x: TEXT_COLUMN.left, y: 1186, w: TEXT_COLUMN.width, h: 84 }, 2, a.full, 1, 0);
 };
 
 const drawSafeZones = (g: CanvasRenderingContext2D): void => {
@@ -1027,7 +1045,7 @@ export const drawFrame = (g: CanvasRenderingContext2D, script: ClipScript, art: 
 
   drawTexts(g, script, t, end.lower);
   drawBars(g, script, t);
-  drawWatermark(g, 1 - end.full);
+  drawWatermark(g, 1 - end.full, end.lower);
   drawHand(g, art, shot, t, space, view);
   drawCountdown(g, script, t);
   drawEndCard(g, script, art, t, end);

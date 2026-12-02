@@ -24,7 +24,8 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
   told by the points that rise from each tile as it changes (+1, +2 on gold, -1) and by the result
   line. Each clip's number lives in its caption and its file name.
 - **FUTASAKU.COM covers nothing** and is set in the game menu's own title face (Besley 800, upper
-  case). It has a row of its own, with the same air above it (to the board) and below it (to the
+  case) everywhere it appears: under the board, and bigger on the end card (never in the display's
+  dots). It has a row of its own, with the same air above it (to the board) and below it (to the
   cards).
 - **Use the screen.** The platforms draw their buttons and caption over the picture, so the picture
   may run under them; only what must be read stays clear. The words and the site name sit clear of

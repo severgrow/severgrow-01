@@ -91,15 +91,27 @@ describe('the background of a clip', () => {
 });
 
 describe('the site name on a clip', () => {
-  it('is set in the game menu’s own title face, on its own row', () => {
-    const painter = read('../src/studio/render.ts');
+  const painter = read('../src/studio/render.ts');
+
+  it('is set in the game menu’s own title face, everywhere it appears', () => {
     const fonts = read('../src/fonts-futa04.css');
     // the menu: Besley 800, upper case, tight
     expect(fonts).toMatch(/#menu \.title \{[^}]*font-weight: 800;[^}]*text-transform: uppercase;[^}]*letter-spacing: -\.03em;/);
     expect(painter).toContain("const NAME_FACE = \"'Besley', Georgia, serif\";");
     expect(painter).toMatch(/g\.font = `800 \$\{[^`]+\}px \$\{NAME_FACE\}`/);
     expect(painter).toContain("letterSpacing = '-0.03em'");
-    expect(painter).toContain("const text = 'FUTASAKU.COM';");
+    expect(painter).toContain("site: 'FUTASAKU.COM'");
+    // owner, 2026-12-02: the address at the end of a clip was still in the display's dots
+    expect(painter).not.toMatch(/drawLedLines\(g, \[END_LINES\.site\]/);
+    expect(painter.match(/drawSiteName\(g, /g)?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('is bigger on the end card than under the board, and as wide as words may safely be', () => {
+    const card = painter.slice(painter.indexOf('const drawEndCard'), painter.indexOf('const drawSafeZones'));
+    const cap = Number(/drawSiteName\(g, cx, \d+, (\d+), a\.full, TEXT_COLUMN\.width\)/.exec(card)?.[1]);
+    expect(cap).toBeGreaterThanOrEqual(60);
+    // and no display plate behind it any more
+    expect(card).not.toContain('drawPlate(');
   });
 });
 
