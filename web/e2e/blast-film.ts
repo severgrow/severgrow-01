@@ -35,7 +35,7 @@ for (const which of ['blast', 'bomb'] as const) {
   await page.addInitScript((save) => {
     (window as any).__name = (fn: unknown) => fn;
     localStorage.setItem('main2:severgrow.save.v7', save);
-    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false }));
+    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false }));
   }, positionSave({ state: f.state }));
   await page.goto(`http://localhost:${port}/`);
   await resumeSavedGame(page);

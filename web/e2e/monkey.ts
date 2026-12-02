@@ -70,7 +70,7 @@ const run = async (name: string, touch: boolean, seed: number) => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
     localStorage.clear();
-    localStorage.setItem('severgrow.settings.v1', JSON.stringify({ sound: false, coach: false, speed: 'skip' }));
+    localStorage.setItem('severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, coach: false, speed: 'skip' }));
   });
   await page.goto(BASE);
   await openMenuEntry(page, 'menu-new');

@@ -17,7 +17,7 @@ const seed=async(page:Page,state:State,reduced:boolean)=>{
     (window as any).__name=(f:unknown)=>f;
     for(const prefix of ['main2:','futa04:','futa05:']){
       localStorage.setItem(`${prefix}severgrow.save.v7`,saved);
-      localStorage.setItem(`${prefix}severgrow.settings.v1`,JSON.stringify({sound:false,music:false,coach:false,speed:'normal',reduceMotion:reduced}));
+      localStorage.setItem(`${prefix}severgrow.settings.v1`,JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,speed:'normal',reduceMotion:reduced}));
     }
   },{saved:positionSave({state}),reduced});
   await page.goto(url);await page.waitForFunction(()=>(window as any).__severgrow?.ready?.()===true);

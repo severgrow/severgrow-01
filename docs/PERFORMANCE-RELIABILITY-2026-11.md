@@ -856,3 +856,28 @@ holds and leaves upward. My own losses use the same form in a muted warm red. Th
 pill and the first pass's "stamp". Seen in frame captures of a Huge cut; the seven Chromium suites and
 `npm run check` were re-run on it. `web/e2e/futa04-board-turn-polish.ts` (not in any workflow) fails one
 card-background check on this build; whether it also fails without these changes was not checked.
+
+## 2026-12-02: sound on for players (re-measured)
+
+Sound is on by default from this release (`docs/audio/SOUND-AUDIT-2026-12.md`). Two things touch this
+document's ground: every visit now warms six small key recordings, and a match plays through a short
+convolver room. What was done so neither undoes anything above:
+
+- The warm-up starts AFTER the page's own first reveal (`futasaku:startup-visible`), never during it.
+  A browser with no idle callback (Safari) used to start it at 1.2 s, while the planet and the menu
+  are composed. `web/e2e/startup-ground.ts` passes locally with sound on.
+- The measurement fixtures that mean "a silent player" now save that as a choice made since the rework
+  (`soundOn:false` with `soundChosenAt`), because a bare saved "off" is no longer read. They measure
+  what they measured before.
+
+`web/e2e/performance-lifecycle.ts`, silent fixture, Chromium software GPU, 4x CPU, 3 windows of 4 s:
+
+| | this release | last recorded (above) |
+| --- | --- | --- |
+| board idle, 390 / 1440 (task ms per s, frames, recalcs) | 6.0 / 4.9 ms, 0 frames, 0 recalcs | 4.0-21.0 / 6.4 ms, 0 recalcs |
+| menu asleep, 390 / 1440 | 6.0 / 9.5 ms, 0 frames, 0 recalcs | 6.2 / 10.4 ms, 0 recalcs |
+
+`web/e2e/audio-resource-soak.ts` (sound on, 240 cues): 14 audio nodes retained and level across the
+run (one convolver for the room, built on first use; the tail's convolver is built on the first big
+sound), 497 created / 483 destroyed. Not measured: the same with sound on in a whole match on a real
+phone; the online soak.

@@ -36,7 +36,7 @@ const waitBoot=(p:import('playwright-core').Page)=>p.waitForFunction(()=>(window
 const base=served.url;
 try {
   await page.addInitScript(reduced=>{
-    localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({speed:'fast',reduceMotion:reduced,sound:false,music:false,coach:false,eyeCandy:!reduced}));
+    localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({speed:'fast',reduceMotion:reduced,sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,eyeCandy:!reduced}));
   },reducedMotion);
   await page.goto(base);
   await page.evaluate(() => {

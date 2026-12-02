@@ -60,7 +60,7 @@ for (const [w, h] of [[360,640],[390,664],[390,844],[430,932],[768,1024],[1280,8
     sessionStorage.setItem('seeded', '1');
     localStorage.setItem('severgrow.save.v7', 'MAIN-SENTINEL');
     localStorage.setItem('test:severgrow.save.v7', 'TEST-SENTINEL');
-    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, speed: 'fast', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' }));
+    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'fast', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' }));
   });
   await page.goto(BASE+'?seed=219682080&lab=1&design=1&tools=1');
   await assertDistChannel(page);   // loud if the served dist was built for another channel

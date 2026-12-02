@@ -156,7 +156,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await installProbe(page);
   await page.addInitScript(() => localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({
-    sound: false, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal',
+    sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal',
   })));
   await page.goto(BASE);
   await page.waitForSelector('#menu:not([hidden])', { timeout: 30_000 });
@@ -283,7 +283,7 @@ try {
   const tutorial = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await installProbe(tutorial);
   await tutorial.addInitScript(() => localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({
-    sound: false, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal',
+    sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal',
   })));
   await tutorial.goto(`${BASE}?tutorial=1`);
   const cta = await tutorial.waitForSelector('#tutorial-focus:not([hidden]), .glass-head button', { timeout: 20_000 }).catch(() => null);

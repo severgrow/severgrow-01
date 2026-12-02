@@ -111,12 +111,15 @@ describe('the opponent', () => {
   });
 });
 
-describe('sound stays off for players; the /test switch is for testing', () => {
+// OWNER (2026-12-02): "Sound on for players". The gate is lifted; the /test switch remains for the
+// live list and the lab.
+describe('sound is on for players; the /test switch is for the debug list and the lab', () => {
   const kept = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
   const at = (pathname: string, search = '', hostname = 'www.futasaku.com') => ({ pathname, search, hostname });
 
-  it('the gate is still set', () => {
-    expect(SOUND_REMOVED).toBe(true);
+  it('the gate is lifted, and haptics follow sound for everyone', () => {
+    expect(SOUND_REMOVED).toBe(false);
+    expect(readFileSync(root('../src/main.ts'), 'utf8')).toContain('if (!soundRemoved()) setHapticsGate(() => settings.sound);');
   });
 
   it('?sound=on does nothing at the live address', () => {

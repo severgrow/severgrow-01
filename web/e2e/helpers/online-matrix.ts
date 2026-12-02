@@ -605,7 +605,7 @@ export const seedScript = (guest: Guest, options: SessionOptions): { content: st
       ? ''
       : `  localStorage.setItem(${literal(STORAGE_PREFIX + SETTINGS_KEY)}, ${literal(
           JSON.stringify({
-            sound: false,
+            sound: false, soundOn: false, soundChosenAt: 4102444800000,
             music: false,
             coach: false,
             speed: 'skip',

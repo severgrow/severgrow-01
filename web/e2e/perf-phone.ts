@@ -322,7 +322,7 @@ try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     await page.bringToFront();
-    await seedSettings(page, { sound: false, music: false, coach: false, speed: 'normal', reduceMotion: false, eyeCandy: true });
+    await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: false, eyeCandy: true });
     // tsx names inner arrow functions with its own `__name` helper; the page needs it when
     // Playwright serialises an instrumented function into it.
     await page.addInitScript('window.__name = window.__name || ((fn) => fn);');

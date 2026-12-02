@@ -95,7 +95,7 @@ const openGame = async (browser: Browser, pageUrl: string, width: number, height
   await page.addInitScript(({ saved, reduce }) => {
     (window as any).__name = (fn: unknown) => fn;
     localStorage.setItem('main2:severgrow.save.v7', saved);
-    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, autoSkip: false, reduceMotion: reduce, speed: 'normal', vibration: false }));
+    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: reduce, speed: 'normal', vibration: false }));
   }, { saved: positionSave({ state: fixture().state }), reduce: reduceMotion });
   await page.goto(pageUrl);
   await resumeSavedGame(page);

@@ -58,7 +58,7 @@ const openBoard = async (page: Page, choice: { mineGame?: string | null; theirsG
     (window as unknown as { __name: unknown }).__name = (f: unknown) => f;
     localStorage.setItem('main2:severgrow.save.v7', saved.save);
     localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({
-      coach: false, sound: false, music: false, reduceMotion: true, speed: 'skip', vibration: false,
+      coach: false, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: true, speed: 'skip', vibration: false,
     }));
     // Skins need a SIGNED-IN ACCOUNT (ui/skinChoice.ts, owner 2026-11-20); these shots use one.
     localStorage.setItem('main2:severgrow.duel.identity.v1', JSON.stringify({

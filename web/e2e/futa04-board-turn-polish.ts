@@ -97,7 +97,7 @@ async function open(width: number, height: number, seed: number, humanFirst = fa
       sessionStorage.setItem('polish-seeded', '1');
       localStorage.setItem('severgrow.save.v7', 'MAIN-POLISH-SENTINEL');
       localStorage.setItem('test:severgrow.save.v7', 'TEST-POLISH-SENTINEL');
-      localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ level: 7, sound: false, music: false, vibration: false, coach: false, speed: 'skip', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' }));
+      localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ level: 7, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, vibration: false, coach: false, speed: 'skip', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' }));
       localStorage.setItem('main2:severgrow.tips.v1', JSON.stringify({ fruit: true, strengthen: true, draw: true }));
     }
   });
@@ -405,7 +405,7 @@ async function fruitFlow(width: number, height: number) {
     await page.addInitScript(saved => {
       (window as any).__name = (f: unknown) => f;
       localStorage.setItem('main2:severgrow.save.v7', saved);
-      localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({ coach:false,sound:false,music:false,speed:'skip',reduceMotion:true,autoSkip:false,confirmPolicy:'always' }));
+      localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({ coach:false,sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,speed:'skip',reduceMotion:true,autoSkip:false,confirmPolicy:'always' }));
       localStorage.setItem('main2:severgrow.tips.v1',JSON.stringify({fruit:true,fruitAny:true,strengthen:true}));
     },positionSave({state:before}));
     await page.goto(base);
@@ -978,7 +978,7 @@ async function drawGlow() {
       await page.addInitScript(save => {
         (window as any).__name=(f:unknown)=>f;
         localStorage.setItem('main2:severgrow.save.v7',save);
-        localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({coach:true,sound:false,music:false,reduceMotion:true,speed:'skip',autoSkip:false}));
+        localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({coach:true,sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,reduceMotion:true,speed:'skip',autoSkip:false}));
       },positionSave({state:game}));
       await page.goto(base); await page.waitForFunction(() => !!(window as any).__severgrow);
       await resumeSavedGame(page); await idle(page);
@@ -1009,7 +1009,7 @@ async function bloomMenuFit() {
     await page.addInitScript(save => {
       (window as any).__name=(f:unknown)=>f;
       localStorage.setItem('main2:severgrow.save.v7',save);
-      localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({coach:false,sound:false,music:false,reduceMotion:true,speed:'skip',autoSkip:false}));
+      localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({coach:false,sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,reduceMotion:true,speed:'skip',autoSkip:false}));
     },positionSave({state:positioned}));
     await page.goto(base); await resumeSavedGame(page); await idle(page);
     equal(await state(page),positioned,'multiple Bloom choices fixture resumes exactly');
@@ -1047,7 +1047,7 @@ async function goldFrameVisuals() {
       await page.addInitScript(save => {
         (window as any).__name=(f:unknown)=>f;
         localStorage.setItem('main2:severgrow.save.v7',save);
-        localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({coach:false,sound:false,music:false,reduceMotion:true,speed:'skip'}));
+        localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({coach:false,sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,reduceMotion:true,speed:'skip'}));
       },positionSave({state:game}));
       await page.goto(base);
       await resumeSavedGame(page); await idle(page);

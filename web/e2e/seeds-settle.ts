@@ -396,7 +396,7 @@ const boot = async (
           token: 'e2e-seed-token', playerId: 'e2e-seed-player', displayName: 'E2E', kind: 'guest',
         }));
         localStorage.setItem(settingsKey, JSON.stringify({
-          sound: false, music: false, coach: false, speed: 'normal', reduceMotion: ${options.reduceMotion ? 'true' : 'false'},
+          sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: ${options.reduceMotion ? 'true' : 'false'},
           eyeCandy: false, autoSkip: false, largeText: ${options.largeText ? 'true' : 'false'},
         }));
         localStorage.setItem('futa05:severgrow.install-prompt.v1', JSON.stringify({ games: 0, shown: true, never: true }));

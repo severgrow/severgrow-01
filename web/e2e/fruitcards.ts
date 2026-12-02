@@ -51,7 +51,7 @@ const open = async (state: State, o: { w?: number; settings?: Record<string, unk
       });
     },
     [
-      JSON.stringify({ sound: false, coach: false, speed: 'fast', ...o.settings }),
+      JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, coach: false, speed: 'fast', ...o.settings }),
       positionSave({ state, coach: doneCoach, level: 7 }),
       JSON.stringify({ fruit: true, strengthen: true, draw: true, ...o.tips }),
     ] as const,

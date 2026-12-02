@@ -81,7 +81,7 @@ const prepare = async (p: Page, signedIn: boolean, completed = 3) => {
   await p.route('**/auth/v1/settings', (r) => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ external: { email: true, google: false } }) }));
   await p.addInitScript(({ prefix, player, save, signedIn }) => {
     (window as any).__name = (f: unknown) => f;
-    localStorage.setItem(`${prefix}severgrow.settings.v1`, JSON.stringify({ sound: false, music: false, reduceMotion: true, speed: 'skip' }));
+    localStorage.setItem(`${prefix}severgrow.settings.v1`, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: true, speed: 'skip' }));
     localStorage.setItem(`${prefix}severgrow.duel.identity.v1`, JSON.stringify({ token: 'local', playerId: player, displayName: 'RYK', kind: signedIn ? 'account' : 'guest' }));
     if (signedIn) localStorage.setItem(`${prefix}futasaku.account.v1`, JSON.stringify({ provider: 'email', email: 'ryk@example.invalid', playerId: player }));
     localStorage.setItem(`${prefix}severgrow.practice.streaks.v1`, save);

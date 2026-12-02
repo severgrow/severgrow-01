@@ -47,7 +47,7 @@ for (const palette of ['soil','moss','ink']) for (const variant of ['right','lef
     (window as any).__name=(f:unknown)=>f;
     if(sessionStorage.getItem('seeded'))return;
     sessionStorage.setItem('seeded','1');
-    localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({palette,largeText:variant==='large',materialDetail:variant==='low'?'low':'normal',sound:false,coach:false,reduceMotion:true,speed:'skip'}));
+    localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({palette,largeText:variant==='large',materialDetail:variant==='low'?'low':'normal',sound: false, soundOn: false, soundChosenAt: 4102444800000,coach:false,reduceMotion:true,speed:'skip'}));
     localStorage.setItem('main2:severgrow-thumb',JSON.stringify({side:variant==='left'?'left':'right'}));
   },[palette,variant]);
   const p=await context.newPage();await p.goto(BASE+'/test2/?seed=219682080');await wait(p);
@@ -70,7 +70,7 @@ for (const palette of ['soil','moss','ink']) for (const variant of ['right','lef
 for(const handSize of [4,7,9]){
   const c=await browser.newContext({ignoreHTTPSErrors:true,hasTouch:true,isMobile:true,viewport:{width:360,height:640}});
   const s=apply(newGame(42,{handSize}),{t:'Draw',from:'deck'});
-  await c.addInitScript(save=>{(window as any).__name=(f:unknown)=>f;localStorage.setItem('main2:severgrow.save.v7',save);localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,coach:false,reduceMotion:true}));},positionSave({state:s}));
+  await c.addInitScript(save=>{(window as any).__name=(f:unknown)=>f;localStorage.setItem('main2:severgrow.save.v7',save);localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,coach:false,reduceMotion:true}));},positionSave({state:s}));
   const p=await c.newPage();await p.goto(BASE+'/test2/');await wait(p);await p.click('#menu-continue');await p.waitForTimeout(300);
   check(await p.locator('#hand .card').count()===handSize+1,`${handSize+1} cards render`);
   check(await p.evaluate(()=>[...document.querySelectorAll('#hand .c-num')].every(e=>{const r=e.getBoundingClientRect();return r.height>0&&r.width>0;})),`${handSize+1} ranks visible`);
@@ -87,7 +87,7 @@ for(const bad of ['{junk',JSON.stringify({v:1,seed:42,actions:[]})]){
 // Tutorial arrows must lead to actual taps, including tap-again instead of hidden Confirm.
 {
   const c=await browser.newContext({ignoreHTTPSErrors:true,hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
-  await c.addInitScript(()=>{(window as any).__name=(f:unknown)=>f;localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,coach:true,reduceMotion:true,speed:'skip',autoSkip:false}));});
+  await c.addInitScript(()=>{(window as any).__name=(f:unknown)=>f;localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,coach:true,reduceMotion:true,speed:'skip',autoSkip:false}));});
   const p=await c.newPage();await p.goto(BASE+'/test2/');await wait(p);await p.click('#menu-tutorial');
   let followed=0;
   for(let step=0;step<6;step++){
@@ -121,7 +121,7 @@ for(const bad of ['{junk',JSON.stringify({v:1,seed:42,actions:[]})]){
 }
 // Finishing a complete candidate game changes only candidate stats/saves.
 {
-  const c=await browser.newContext({ignoreHTTPSErrors:true});await c.addInitScript(()=>{(window as any).__name=(f:unknown)=>f;localStorage.setItem('severgrow.stats.v1','MAIN');localStorage.setItem('test:severgrow.stats.v1','TEST');localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({level:1,sound:false,coach:false,speed:'skip',reduceMotion:true,autoSkip:false}));});
+  const c=await browser.newContext({ignoreHTTPSErrors:true});await c.addInitScript(()=>{(window as any).__name=(f:unknown)=>f;localStorage.setItem('severgrow.stats.v1','MAIN');localStorage.setItem('test:severgrow.stats.v1','TEST');localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({level:1,sound: false, soundOn: false, soundChosenAt: 4102444800000,coach:false,speed:'skip',reduceMotion:true,autoSkip:false}));});
   const p=await c.newPage();await p.goto(BASE+'/test2/?seed=42');await wait(p);
   for(let i=0;i<600;i++){
     await p.waitForFunction(()=>{const h=(window as any).__severgrow,s=h.state();return !h.busy()&&(s.actor===0||s.phase==='GAME_OVER');});

@@ -158,7 +158,7 @@ try {
       try {
         await page.addInitScript(() => {
           (window as any).__name = (f: unknown) => f;
-          localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ coach: false, sound: false, music: false, reduceMotion: true, speed: 'skip' }));
+          localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ coach: false, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: true, speed: 'skip' }));
         });
         await page.goto(`${BASE}?seed=${seed}`, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => document.querySelectorAll('#board .l-rich-frames .gold-frame').length >= 2, undefined, { timeout: 60_000 });

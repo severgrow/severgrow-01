@@ -260,7 +260,7 @@ const boot = async (
       try {
         localStorage.clear();
         ${seededIdentity ? `localStorage.setItem(${JSON.stringify(IDENTITY_KEY)}, ${JSON.stringify(JSON.stringify(seededIdentity))});` : ''}
-        localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, JSON.stringify({ sound: false, music: false, coach: false, speed: 'normal', reduceMotion: true, eyeCandy: false, autoSkip: false }));
+        localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: true, eyeCandy: false, autoSkip: false }));
         localStorage.setItem('futa05:severgrow.install-prompt.v1', JSON.stringify({ games: 0, shown: true, never: true }));
         localStorage.setItem(${JSON.stringify(PROGRESS_KEY)}, ${JSON.stringify(BEFORE_33)});
         ${queuedProof ? `localStorage.setItem(${JSON.stringify(PENDING_KEY)}, ${JSON.stringify(queuedProof)});` : ''}

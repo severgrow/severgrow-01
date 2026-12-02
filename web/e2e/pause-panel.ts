@@ -167,7 +167,7 @@ const openPanel = async (page: Page, largeText: boolean, palette: string) => {
   await page.addInitScript((cfg) => {
     localStorage.clear();
     const settings = JSON.stringify({
-      sound: false, music: false, coach: false, speed: 'normal', eyeCandy: false,
+      sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', eyeCandy: false,
       reduceMotion: false, largeText: !!cfg.largeText, palette: cfg.palette,
     });
     // The futa05 build prefixes every key with "futa05:", older channels do not. Write both.
@@ -296,7 +296,7 @@ for (const c of CASES) {
     localStorage.setItem('severgrow.seen', '1');
     // Speed skip: the point is the finished state, not the animation. The ritual still plays.
     localStorage.setItem('severgrow.settings.v1', JSON.stringify({
-      sound: false, music: false, coach: false, speed: 'skip', reduceMotion: true,
+      sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: true,
     }));
     // Vite's bundle helper is referenced by class fields; a page evaluated by an init script must
     // define it (the same shim the other suites use).

@@ -120,7 +120,7 @@ async function open(width: number, height: number, saveState: State) {
     sessionStorage.setItem('undo-bloom-seeded', '1');
     localStorage.setItem('main2:severgrow.save.v7', save);
     localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({
-      level: 7, sound: false, music: false, vibration: false, coach: false,
+      level: 7, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, vibration: false, coach: false,
       speed: 'skip', reduceMotion: true, autoSkip: false, confirmPolicy: 'always',
     }));
     localStorage.setItem('main2:severgrow.tips.v1', JSON.stringify({ fruit: true, strengthen: true, draw: true }));

@@ -20,7 +20,7 @@ const build = (): Promise<void> => new Promise((resolve, reject) => {
   child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('build failed'))));
 });
 
-const settings = JSON.stringify({ sound: false, music: false, coach: false, speed: 'normal', reduceMotion: false, vibration: false, autoSkip: false, bloomHints: false });
+const settings = JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: false, vibration: false, autoSkip: false, bloomHints: false });
 
 const recorder = async (browser: Browser): Promise<{ context: BrowserContext; page: Page; t0: number }> => {
   const context = await browser.newContext({

@@ -57,7 +57,7 @@ const open = async (path: string, width = 390, height = 844): Promise<Page> => {
     (window as unknown as { __name: unknown }).__name = (f: unknown) => f;
     for (const p of ['main2:', 'futa04:']) {
       localStorage.setItem(`${p}severgrow.save.v7`, save);
-      localStorage.setItem(`${p}severgrow.settings.v1`, JSON.stringify({ coach: false, sound: false, music: false, reduceMotion: true, speed: 'skip' }));
+      localStorage.setItem(`${p}severgrow.settings.v1`, JSON.stringify({ coach: false, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: true, speed: 'skip' }));
       localStorage.setItem(`${p}severgrow.duel.identity.v1`, JSON.stringify({ token: 'e2e', playerId: '11111111-1111-4111-8111-111111111111', displayName: 'Cedar', kind: 'account' }));
       localStorage.setItem(`${p}severgrow.board-skin.v1`, choice);
     }

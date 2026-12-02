@@ -29,7 +29,7 @@ const hashState = async (page: import('playwright-core').Page) => {
 const openTutorial = async (page: import('playwright-core').Page, chapter = 1) => {
   await page.addInitScript(() => {
     const settings = JSON.stringify({
-      speed: 'fast', reduceMotion: true, sound: false, music: false, coach: false, eyeCandy: false,
+      speed: 'fast', reduceMotion: true, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, eyeCandy: false,
     });
     for (const k of ['severgrow.settings.v1', 'futa04:severgrow.settings.v1', 'main2:severgrow.settings.v1']) {
       localStorage.setItem(k, settings);
@@ -317,7 +317,7 @@ try {
     const page = await browser.newPage({ viewport: VIEWPORTS[1] });
     await page.addInitScript(() => {
       const settings = JSON.stringify({
-        speed: 'fast', reduceMotion: true, sound: false, music: false, coach: false,
+        speed: 'fast', reduceMotion: true, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false,
       });
       for (const k of ['severgrow.settings.v1', 'futa04:severgrow.settings.v1', 'main2:severgrow.settings.v1']) {
         localStorage.setItem(k, settings);

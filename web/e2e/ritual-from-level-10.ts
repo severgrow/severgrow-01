@@ -41,7 +41,7 @@ type LessonNow = { level: number; beat: { id: string; line?: string; lit: { t: s
  *  (web/src/channel.ts). These are the page's own keys, written before it boots. */
 const settings = (over: Record<string, unknown> = {}): string =>
   JSON.stringify({
-    sound: false,
+    sound: false, soundOn: false, soundChosenAt: 4102444800000,
     music: false,
     coach: false,
     speed: 'normal',

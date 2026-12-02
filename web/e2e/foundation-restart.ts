@@ -24,7 +24,7 @@ try {
   await page.addInitScript((seeds: number[]) => {
     (window as any).__name = (f: unknown) => f;
     window.confirm = () => true;
-    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, speed: 'normal', reduceMotion: false, autoSkip: false, confirmPolicy: 'always' }));
+    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: false, autoSkip: false, confirmPolicy: 'always' }));
     // Pin New Game's seed source (main.ts randomSeed()) to the fixture seeds above.
     let next = 0;
     const real = crypto.getRandomValues.bind(crypto) as (array: Uint32Array) => Uint32Array;

@@ -48,7 +48,7 @@ for (const [w, h, large] of [[390, 844, false], [360, 640, false], [360, 640, tr
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
     localStorage.clear();
-    localStorage.setItem('test:severgrow.settings.v1', JSON.stringify({ sound: false, coach: false, speed: 'fast', largeText: lg }));
+    localStorage.setItem('test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, coach: false, speed: 'fast', largeText: lg }));
   }, large);
   await page.goto(BASE);
   await page.waitForTimeout(600);

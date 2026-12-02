@@ -60,7 +60,7 @@ try {
   // move lands, and the point is the cost DURING the paint).
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: false, isMobile: false });
   const page = await context.newPage();
-  await seedSettings(page, { sound: false, music: false, coach: false, speed: 'normal', reduceMotion: false, eyeCandy: false });
+  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: false, eyeCandy: false });
   await page.goto(`${origin}/?seed=219682080`);
   await page.waitForFunction('(() => { const h = window.__severgrow; return !!h.state() && !h.busy(); })()', undefined, { timeout: 90_000 });
   await page

@@ -15,7 +15,7 @@ try {
     (window as any).__name=(fn:unknown)=>fn;
     Object.defineProperty(navigator,'standalone',{get:()=>true});
     Object.defineProperty(screen,'height',{get:()=>852});
-    localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,autoSkip:false,reduceMotion:true}));
+    localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:true}));
   });
   await pwa.goto(base);
   // Chromium has no iPhone safe-area env values. Reproduce their measured CSS

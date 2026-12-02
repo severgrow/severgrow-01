@@ -80,7 +80,7 @@ const openPage = async (theme: string, size: keyof typeof SIZES, settings: Recor
       localStorage.setItem('severgrow.settings.v1', s as string);
       if (saved) localStorage.setItem('severgrow.save.v7', saved as string);
     },
-    [JSON.stringify({ palette: theme, sound: false, ...settings }), save ? positionSave({ state: save, coach: doneCoach }) : null],
+    [JSON.stringify({ palette: theme, sound: false, soundOn: false, soundChosenAt: 4102444800000, ...settings }), save ? positionSave({ state: save, coach: doneCoach }) : null],
   );
   await page.goto(BASE + query);
   await page.waitForTimeout(250);

@@ -65,7 +65,7 @@ const newPage = async (w = 390, h = 844, desktop = false) => {
   // No audio in a headless run: a machine without an output device raises an AudioContext
   // pageerror, which the suite (rightly) counts, and it has nothing to do with the lessons.
   await page.addInitScript(() => {
-    const quiet = JSON.stringify({ sound: false, music: false });
+    const quiet = JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false });
     // ONLY the prefixes this page can actually use: /3 on a futa05 build reads `futa05-3:`, and
     // `main2:` is the fallback a futa04 build installs. Planting `futa05:` here would write the
     // ROOT channel's key from the /3 page and make the isolation check at the end of this suite
@@ -1029,8 +1029,8 @@ try {
       const rmErrors: string[] = [];
       rm.on('pageerror', (e) => rmErrors.push(e.message));
       await rm.addInitScript(`
-        localStorage.setItem('futa05-3:severgrow.settings.v1', ${JSON.stringify(JSON.stringify({ sound: false, music: false, coach: false, autoSkip: false, reduceMotion: true, speed: 'normal' }))});
-        localStorage.setItem('futa05:severgrow.settings.v1', ${JSON.stringify(JSON.stringify({ sound: false, music: false, coach: false, autoSkip: false, reduceMotion: true, speed: 'normal' }))});
+        localStorage.setItem('futa05-3:severgrow.settings.v1', ${JSON.stringify(JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: true, speed: 'normal' }))});
+        localStorage.setItem('futa05:severgrow.settings.v1', ${JSON.stringify(JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: true, speed: 'normal' }))});
       `);
       await rm.goto(URL3, { waitUntil: 'networkidle' });
       await rm.evaluate(`localStorage.setItem('severgrow.campaign.progress.v3', ${JSON.stringify(JSON.stringify({ version: 1, unlocked: 5, completed: done, best: {} }))})`);
@@ -1185,7 +1185,7 @@ try {
     const rm = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await rm.bringToFront();
     await rm.addInitScript(`
-      localStorage.setItem('futa05-3:severgrow.settings.v1', ${JSON.stringify(JSON.stringify({ sound: false, music: false, coach: true, autoSkip: false, reduceMotion: true, speed: 'normal' }))});
+      localStorage.setItem('futa05-3:severgrow.settings.v1', ${JSON.stringify(JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: true, autoSkip: false, reduceMotion: true, speed: 'normal' }))});
     `);
     await rm.goto(URL3, { waitUntil: 'networkidle' });
     await openNextLevel(rm);

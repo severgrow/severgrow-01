@@ -162,7 +162,7 @@ try {
   await page.addInitScript({ content: PROBE });
   await page.addInitScript(() => {
     localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({
-      sound: false, music: false, coach: false, speed: 'slow', reduceMotion: false, eyeCandy: true, autoSkip: false,
+      sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'slow', reduceMotion: false, eyeCandy: true, autoSkip: false,
     }));
     localStorage.setItem('main2:severgrow.tips.v1', JSON.stringify({ fruit: true, strengthen: true, draw: true }));
   });

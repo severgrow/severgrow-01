@@ -33,7 +33,7 @@ try{
   const context=await browser.newContext({viewport,deviceScaleFactor:3,hasTouch:true,isMobile:viewport.width<900});
   await context.addInitScript({content:ACTIVITY_PROBE});
   await context.addInitScript(({playerId,cached})=>{
-   localStorage.setItem('futa05:severgrow.settings.v1',JSON.stringify({soundOn:false,music:false,reduceMotion:false}));
+   localStorage.setItem('futa05:severgrow.settings.v1',JSON.stringify({soundOn:false,soundChosenAt:4102444800000,music:false,reduceMotion:false}));
    localStorage.setItem('futa05:severgrow.duel.identity.v1',JSON.stringify({token:'local-performance-only',playerId,displayName:'Cedar',kind:'guest'}));
    if(!localStorage.getItem('futa05:futasaku.world.last.v1'))localStorage.setItem('futa05:futasaku.world.last.v1',JSON.stringify(cached));
   },{playerId,cached:world()});

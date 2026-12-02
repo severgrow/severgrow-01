@@ -56,7 +56,7 @@ const check = (ok: boolean, what: string) => {
 const seedDevice = async (page: Page) => {
   await page.addInitScript(({ key, ids }) => {
     localStorage.setItem('main2:severgrow.seen', '1');
-    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, speed: 'fast', reduceMotion: true, autoSkip: true, confirmPolicy: 'never' }));
+    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, speed: 'fast', reduceMotion: true, autoSkip: true, confirmPolicy: 'never' }));
     localStorage.setItem(key, JSON.stringify({ version: 1, unlocked: 23, completed: ids, best: {} }));
   }, { key: SEED_PROGRESS_KEY, ids: CAMPAIGN_LEVELS.slice(0, PLACE - 1).map((l) => l.id) });
 };

@@ -83,7 +83,7 @@ const found: Framed[] = [];
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
-  await page.addInitScript(`try { localStorage.setItem('severgrow.settings', JSON.stringify({ sound: false, music: false, speed: 'skip', reduceMotion: true })); localStorage.setItem('severgrow.seen', '1'); } catch (e) {}`);
+  await page.addInitScript(`try { localStorage.setItem('severgrow.settings', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, speed: 'skip', reduceMotion: true })); localStorage.setItem('severgrow.seen', '1'); } catch (e) {}`);
   await page.goto(origin);
   await page.waitForTimeout(1500);
   found.push(...(await audit(page, 'menu')));

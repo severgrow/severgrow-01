@@ -25,7 +25,7 @@ const newPage = async (w: number, h: number) => {
   page.on('pageerror', (e) => errors.push(`${w}x${h}: ${e.message}`));
   await page.addInitScript(() => {
     (window as any).__name = (fn: unknown) => fn;
-    localStorage.setItem('futa05:severgrow.settings.v1', JSON.stringify({ sound: false, music: false }));
+    localStorage.setItem('futa05:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false }));
   });
   return { page, ctx };
 };

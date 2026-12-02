@@ -52,7 +52,7 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: mobile, isMobile: mobile });
     const errors: string[] = []; page.on('pageerror', (error) => errors.push(error.message));
     await page.addInitScript((save) => {
-      localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, autoSkip: false, reduceMotion: true, speed: 'fast' }));
+      localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: true, speed: 'fast' }));
       localStorage.setItem('main2:severgrow.save.v7', save);
     }, positionSave({ state: intentPosition(11) }));
     await page.goto(served.url);
@@ -165,7 +165,7 @@ try {
   // A quiet board still looks composed: the fallback is a read of the position, not an empty tab.
   const quietPage = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await quietPage.addInitScript((save) => {
-    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, autoSkip: false, reduceMotion: true, speed: 'fast' }));
+    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: true, speed: 'fast' }));
     localStorage.setItem('main2:severgrow.save.v7', save);
   }, positionSave({ state: newGame(4) }));
   await quietPage.goto(served.url);
@@ -184,7 +184,7 @@ try {
 
   // Reading the panel itself is a keyboard action too, not only focusing one of its keys.
   const reading = await browser.newPage({viewport:{width:390,height:844}});
-  await reading.addInitScript(save=>{localStorage.setItem('main2:severgrow.save.v7',save);localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,speed:'skip',reduceMotion:true}));},positionSave({state:intentPosition(11)}));
+  await reading.addInitScript(save=>{localStorage.setItem('main2:severgrow.save.v7',save);localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,speed:'skip',reduceMotion:true}));},positionSave({state:intentPosition(11)}));
   await reading.goto(served.url);await resumeSavedGame(reading);await openIntel(reading);await tab(reading,'rules');
   await reading.locator('#futasaku-glass .intel-body').focus();
   const readingDraw=await reading.evaluate(()=>(window as any).__severgrow.legal().find((a:Action)=>a.t==='Draw'&&a.from==='deck'));
@@ -204,7 +204,7 @@ try {
   const lastSide=allNeighbors(homeCoord(1,almost.config)).map(coordKey).find(k=>k in almost.board)!;
   almost.board[lastSide]=null;
   const finished=await browser.newPage({viewport:{width:390,height:844}});
-  await finished.addInitScript(save=>{localStorage.setItem('main2:severgrow.save.v7',save);localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,speed:'skip',reduceMotion:true}));},positionSave({state:almost}));
+  await finished.addInitScript(save=>{localStorage.setItem('main2:severgrow.save.v7',save);localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,speed:'skip',reduceMotion:true}));},positionSave({state:almost}));
   await finished.goto(served.url);await resumeSavedGame(finished);
   const winningGrow=await finished.evaluate(key=>(window as any).__severgrow.legal().find((a:Action)=>a.t==='Sprout'&&`${a.coord.q},${a.coord.r}`===key),lastSide);
   check(winningGrow,'final-review fixture offers the real winning Grow');
@@ -229,7 +229,7 @@ try {
   // Motion ON keeps the interface vocabulary: the body arrives with the shared token, not a new one.
   const motionPage = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await motionPage.addInitScript((save) => {
-    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'fast' }));
+    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'fast' }));
     localStorage.setItem('main2:severgrow.save.v7', save);
   }, positionSave({ state: intentPosition(11) }));
   await motionPage.goto(served.url);

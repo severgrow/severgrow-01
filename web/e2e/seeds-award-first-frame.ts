@@ -188,7 +188,7 @@ const boot = async (browser: Browser, width: number, height: number) => {
       try {
         localStorage.clear();
         localStorage.setItem(${JSON.stringify(IDENTITY_KEY)}, JSON.stringify({ token: 'e2e-seed-token', playerId: 'e2e-seed-player', displayName: 'E2E', kind: 'guest' }));
-        localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, JSON.stringify({ sound: false, music: false, coach: false, speed: 'normal', reduceMotion: false, eyeCandy: false, autoSkip: false }));
+        localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: false, eyeCandy: false, autoSkip: false }));
         localStorage.setItem('main2:severgrow.install-prompt.v1', JSON.stringify({ games: 0, shown: true, never: true }));
       } catch {}
     })();`,

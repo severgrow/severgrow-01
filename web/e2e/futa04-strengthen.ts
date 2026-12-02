@@ -31,7 +31,7 @@ try {
   await page.addInitScript(save => {
     (window as any).__name = (f: unknown) => f;
     localStorage.setItem('main2:severgrow.save.v7', save);
-    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound:false,music:false,coach:false,reduceMotion:false,autoSkip:false }));
+    localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,reduceMotion:false,autoSkip:false }));
   },JSON.stringify(oldSave));
   await page.goto(`http://localhost:${port}/`);
   await assertDistChannel(page);   // loud if the served dist was built for another channel

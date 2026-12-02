@@ -347,7 +347,7 @@ try {
       localStorage.clear();
       localStorage.setItem('futa05-test:severgrow.save.v7', saved as string);
       localStorage.setItem('futa05-test:severgrow.blitz.v1', lad as string);
-      localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, speed: 'fast', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' }));
+      localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'fast', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' }));
     }, [save, JSON.stringify(ladder)]);
     await p.goto(TEST_URL);
     await p.waitForFunction(() => !!(window as any).__severgrow, undefined, { timeout: 30000 });

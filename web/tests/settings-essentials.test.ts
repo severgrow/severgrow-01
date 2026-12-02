@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, ESSENTIAL_SETTINGS, parseSettings } from '../src/logic/settings.js';
+import { DEFAULT_SETTINGS, ESSENTIAL_SETTINGS, SOUND_SINCE, parseSettings } from '../src/logic/settings.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
@@ -94,9 +94,13 @@ describe('every retired option is a fixed default on the Futasaku channels', () 
   });
 
   it('the essentials, the level and the hand order are kept', () => {
+    // OWNER (2026-12-02): "Sound on for players". The bare `sound: false` saved above is from before
+    // the rework (the default of its day), so it is not kept; a choice made since is.
     expect(parseSettings(saved, false, true)).toMatchObject({
-      sound: false, vibration: false, reduceMotion: true, largeText: true, handSort: 'number', level: 4,
+      sound: true, vibration: false, reduceMotion: true, largeText: true, handSort: 'number', level: 4,
     });
+    const since = JSON.stringify({ ...JSON.parse(saved), soundOn: false, soundChosenAt: SOUND_SINCE + 1 });
+    expect(parseSettings(since, false, true).sound).toBe(false);
     expect(parseSettings(null, true, true).reduceMotion, 'nothing saved: the device decides').toBe(true);
   });
 

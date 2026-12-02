@@ -69,7 +69,7 @@ try {
       }
     };
   }, { identity: JSON.stringify({ token: me.token, playerId: me.player.id, kind: me.player.kind, displayName: me.player.displayName }) });
-  await seedSettings(page, { sound: false, music: false, coach: false, speed: 'normal', eyeCandy: false, largeText: false });
+  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', eyeCandy: false, largeText: false });
   await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !!(window as any).__severgrow?.ready?.());
   await page.waitForFunction(() => !(document.getElementById('menu-world') as HTMLButtonElement).disabled);

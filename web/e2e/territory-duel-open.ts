@@ -171,7 +171,7 @@ const run = async (browser: Browser, scenario: Scenario): Promise<void> => {
     for (const p of ['', 'main2:', 'futa04:', 'futa05:', 'futa05-3:']) localStorage.setItem(`${p}severgrow.duel.identity.v1`, raw);
   }, JSON.stringify({ token: me.token, playerId: me.player.id, displayName: me.player.displayName, kind: me.player.kind }));
   await seedSettings(page, {
-    sound: false, music: false, coach: false, speed: 'skip',
+    sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip',
     reduceMotion: scenario.reducedMotion, eyeCandy: false,
   });
   // PAGE errors are strict. Console errors are collected separately because this harness does not

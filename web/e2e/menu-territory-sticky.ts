@@ -124,7 +124,7 @@ try {
   await page.addInitScript((raw) => {
     for (const prefix of ['', 'main2:', 'futa04:', 'futa05:']) localStorage.setItem(`${prefix}severgrow.duel.identity.v1`, raw);
   }, identity);
-  await seedSettings(page, { sound: false, music: false, coach: false, speed: 'skip', reduceMotion: true, eyeCandy: false });
+  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: true, eyeCandy: false });
   await page.goto(origin + '/');
   await page.waitForFunction(() => (window as any).__severgrow?.ready?.() === true, undefined, { timeout: 30_000 });
   await waitPainted(page);

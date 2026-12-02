@@ -136,7 +136,7 @@ const install = async (page: Page, withCard: boolean) => {
 const seed = async (page: Page) => {
   await page.addInitScript(({ me }) => {
     (window as unknown as { __name: unknown }).__name = (f: unknown) => f;
-    localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, reduceMotion: true, speed: 'skip', eyeCandy: false }));
+    localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: true, speed: 'skip', eyeCandy: false }));
     localStorage.setItem('futa05-test:severgrow.duel.identity.v1', JSON.stringify({ token: 'local-token', playerId: me, displayName: 'RYK', kind: 'account' }));
     localStorage.setItem('futa05-test:futasaku.account.v1', JSON.stringify({ provider: 'email', email: 'ryk@example.invalid', playerId: me }));
   }, { me: ME });

@@ -14,6 +14,7 @@
 import type { KeyValue } from '../../../server/src/client.js';
 import { EMPTY_PREFS, SYNCED_FIELDS, type PrefsDoc, type SyncedField, type LessonProgress } from '../../../server/src/account-prefs.js';
 import { readAccountIdentity } from '../logic/account-progress.js';
+import { SOUND_SINCE } from '../logic/settings.js';
 import { duelApiUrl, duelRegion } from '../online/config.js';
 
 export const PREFS_SYNC_KEY = 'severgrow.prefs.sync.v1';
@@ -42,7 +43,10 @@ const json = (kv: KeyValue, key: string): Record<string, unknown> | null => {
 const readFields = (kv: KeyValue): Partial<Record<SyncedField, unknown>> => {
   const out: Partial<Record<SyncedField, unknown>> = {};
   const s = json(kv, SETTINGS_KEY);
-  for (const k of ['sound', 'vibration', 'reduceMotion'] as const) if (typeof s?.[k] === 'boolean') out[k] = s[k];
+  for (const k of ['vibration', 'reduceMotion'] as const) if (typeof s?.[k] === 'boolean') out[k] = s[k];
+  // SOUND follows the account only as a CHOICE made since the rework (logic/settings.ts SOUND_SINCE):
+  // a stored value from before, or the default nobody chose, is never sent as if it were one.
+  if (typeof s?.soundOn === 'boolean' && typeof s.soundChosenAt === 'number' && s.soundChosenAt >= SOUND_SINCE) out.sound = s.soundOn;
   // the one sound volume (0-100) follows the account with the sound switch
   if (typeof s?.sfxVolume === 'number' && Number.isFinite(s.sfxVolume)) out.sfxVolume = Math.min(100, Math.max(0, Math.round(s.sfxVolume)));
   const t = json(kv, THUMB_KEY);
@@ -56,19 +60,26 @@ const readFields = (kv: KeyValue): Partial<Record<SyncedField, unknown>> => {
 };
 
 /** Write one merged setting back into the key it lives in; true if the stored value changed. */
-const writeField = (kv: KeyValue, k: SyncedField, v: unknown): boolean => {
+const writeField = (kv: KeyValue, k: SyncedField, v: unknown, at = 0): boolean => {
   const patch = (key: string, field: string, value: unknown) => {
     const cur = json(kv, key) ?? {};
     if (JSON.stringify(cur[field]) === JSON.stringify(value)) return false;
     kv.set(key, JSON.stringify({ ...cur, [field]: value }));
     return true;
   };
-  if (k === 'sound' || k === 'vibration' || k === 'reduceMotion') {
+  if (k === 'sound') {
+    // An account's sound value from before the rework was the default of its day, not a choice: it
+    // is left alone, and this device keeps the new default (on). A choice made since arrives with
+    // the time it was made, which is what makes it a choice here too.
+    if (typeof v !== 'boolean' || at < SOUND_SINCE) return false;
+    const a = patch(SETTINGS_KEY, 'sound', v);
+    const b = patch(SETTINGS_KEY, 'soundOn', v);
+    const c = patch(SETTINGS_KEY, 'soundChosenAt', Math.floor(at));
+    return a || b || c;
+  }
+  if (k === 'vibration' || k === 'reduceMotion') {
     if (typeof v !== 'boolean') return false;
-    // Settings are saved with a `soundOn` mirror (logic/settings.ts saveableSettings).
-    const changed = patch(SETTINGS_KEY, k, v);
-    if (changed && k === 'sound') patch(SETTINGS_KEY, 'soundOn', v);
-    return changed;
+    return patch(SETTINGS_KEY, k, v);
   }
   if (k === 'sfxVolume') return typeof v === 'number' && Number.isFinite(v) ? patch(SETTINGS_KEY, 'sfxVolume', Math.min(100, Math.max(0, Math.round(v)))) : false;
   if (k === 'handSide') return v === 'left' || v === 'right' ? patch(THUMB_KEY, 'side', v) : false;
@@ -131,7 +142,7 @@ export const syncPrefs = async (kv: KeyValue | null, api: PrefsApi, now: () => n
     for (const k of SYNCED_FIELDS) {
       const f = merged.fields[k];
       if (!f) continue;
-      if (writeField(kv, k, f.v)) changed = true;
+      if (writeField(kv, k, f.v, f.at)) changed = true;
       base[k] = JSON.stringify(readFields(kv)[k] ?? f.v);
       at[k] = f.at;
     }

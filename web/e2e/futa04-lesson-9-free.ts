@@ -85,7 +85,7 @@ const progress = (): string => JSON.stringify({
 });
 
 const settings = JSON.stringify({
-  sound: false, music: false, coach: false, autoSkip: false, reducedMotion: false,
+  sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reducedMotion: false,
   reduceMotion: false, eyeCandy: false, vibration: false, bloomHints: false, speed: 'normal',
 });
 

@@ -32,7 +32,7 @@ const open = async (hash = '') => {
     sessionStorage.setItem('seeded', '1');
     localStorage.clear();
     // the test copy's own storage prefix
-    localStorage.setItem('test:severgrow.settings.v1', JSON.stringify({ sound: false, coach: false, speed: 'fast' }));
+    localStorage.setItem('test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, coach: false, speed: 'fast' }));
   });
   await page.goto(BASE + hash);
   await page.waitForTimeout(400);

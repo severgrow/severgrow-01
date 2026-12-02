@@ -82,7 +82,7 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(({ large, left }) => {
       (window as any).__name = (f: unknown) => f;
-      localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ coach: true, sound: false, music: false, reduceMotion: true, speed: 'fast', autoSkip: false, largeText: large }));
+      localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ coach: true, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: true, speed: 'fast', autoSkip: false, largeText: large }));
       localStorage.setItem('main2:severgrow-thumb', JSON.stringify({ side: left ? 'left' : 'right' }));
     }, { large, left });
     await page.goto(`${base}?seed=219682080`);

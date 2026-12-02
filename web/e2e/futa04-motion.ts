@@ -18,7 +18,7 @@ const { server, url: BASE } = await servePreview(4199, { logLevel: 'silent' });
 const browser = await chromium.launch({...(process.env.PW_CHROMIUM ? {executablePath:process.env.PW_CHROMIUM} : {}),args:['--no-sandbox']});
 const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
 try {
-  await page.addInitScript(() => localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound:false,music:false,coach:false,autoSkip:false,reduceMotion:false,speed:'normal'})));
+  await page.addInitScript(() => localStorage.setItem('main2:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:false,speed:'normal'})));
   // The runner's TS transform names nested functions; the browser has no such helper. Evaluated
   // page code that defines a callback (the pile-top sampler) needs this shim, as other suites do.
   await page.addInitScript(() => { (window as any).__name = (fn: unknown) => fn; });
@@ -229,7 +229,7 @@ try {
   const playCutAndWatch = async (n: number, reduceMotion: boolean) => {
     const { state: cs, action: ca, cut } = cutPosition(n, false);
     assert.equal(cut, n, `a ${n}-tile cut fixture exists`);
-    const p = await openSaved(390, 844, positionSave({ state: cs }), { sound: false, music: false, coach: false, autoSkip: false, reduceMotion, speed: 'normal', vibration: false });
+    const p = await openSaved(390, 844, positionSave({ state: cs }), { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion, speed: 'normal', vibration: false });
     await recordMotion(p);
     const floats = new Set<string>();
     await p.evaluate(a => (window as any).__severgrow.playFor(a, 0), ca);
@@ -270,7 +270,7 @@ try {
   // to its end (web/e2e/play-through.ts covers moving on mid-show). Was: "a tap fast-forwards it".
   {
     const { state: cs, action: ca } = cutPosition(3, false);
-    const p = await openSaved(390, 844, positionSave({ state: cs }), { sound: false, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false });
+    const p = await openSaved(390, 844, positionSave({ state: cs }), { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false });
     try {
       await p.evaluate(a => (window as any).__severgrow.playFor(a, 0), ca);
       await p.waitForFunction(() => !!document.documentElement.dataset.cutTier, undefined, { timeout: 8000 });
@@ -309,7 +309,7 @@ try {
       hands: [[{ id: 1000, suit: null, rank: 0 }, { id: 1001, suit: null, rank: 0 }, ...bombBase.hands[0].slice(0, 5)] as Card[], bombBase.hands[1]] };
     const action = legalActions(viewFor(bombState, 0)).find((a): a is Extract<Action, { t: 'MegaBomb' }> => a.t === 'MegaBomb' && coordKey(a.target) === coordKey(target));
     assert(action, 'a Mega Bomb is legal on the fixture');
-    const p = await openSaved(390, 844, positionSave({ state: bombState }), { sound: false, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false });
+    const p = await openSaved(390, 844, positionSave({ state: bombState }), { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false });
     try {
       await p.evaluate(() => { delete document.documentElement.dataset.cutTier; });
       await recordMotion(p);

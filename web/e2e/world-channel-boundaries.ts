@@ -7,7 +7,7 @@ const browser=await chromium.launch({...(process.env.PW_CHROMIUM?{executablePath
 try{
  for(const path of ['/','/2/','/3/','/test/']){
   const p=await browser.newPage({viewport:{width:390,height:844}});
-  await p.addInitScript(`window.__name=(f)=>f;for(const prefix of ['futa05:','futa05-test:','futa05-3:']){localStorage.setItem(prefix+'severgrow.world-style.v1',JSON.stringify('ocean'));localStorage.setItem(prefix+'severgrow.settings.v1',JSON.stringify({sound:false,music:false,reduceMotion:true}));}`);
+  await p.addInitScript(`window.__name=(f)=>f;for(const prefix of ['futa05:','futa05-test:','futa05-3:']){localStorage.setItem(prefix+'severgrow.world-style.v1',JSON.stringify('ocean'));localStorage.setItem(prefix+'severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,reduceMotion:true}));}`);
   await p.goto(fixture.origin+path);await p.waitForFunction(()=>!!(window as any).__severgrow?.ready?.());
   await p.locator('#menu-play').click();await p.locator('#menu-campaign').click();
   if(await p.locator('#sheet-campaign-start:not([hidden])').count())await p.locator('#csa-resume').click();

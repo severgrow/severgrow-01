@@ -40,10 +40,11 @@ const LAYER_GAIN: Readonly<Record<string, number>> = Object.freeze({ tick: 0.55,
  * returns with the owner's own recordings ("let's do some sound work - 10/10 tactile responsive fun
  * and excellent"), ON by default (asked), on /test first.
  */
-export const SOUND_REMOVED = true;
+export const SOUND_REMOVED = false;
 // Owner, 2026-11-18: "hide the sound button for now -- and sound is disabled in total for now --
-// needs a rework". The one gate is set again: nothing plays, no AudioContext is built, and the menu's
-// sound key and the Settings sound rows are not shown. Setting this back to false restores all of it.
+// needs a rework". Owner, 2026-12-02, after the rework: "Sound on for players". The gate is lifted:
+// the menu's sound key and the Settings sound rows are back, and sound is on unless the player turns
+// it off (logic/settings.ts `SOUND_SINCE`). Setting this to true removes all of it again.
 
 /**
  * THE TEST SWITCH (sound rework, Phase 2). Sound stays OFF for players until the owner says "sound

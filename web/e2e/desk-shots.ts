@@ -20,7 +20,7 @@ for (const [w, h] of [[1000, 620], [1280, 800], [1440, 900], [1920, 1080]] as co
     if (sessionStorage.getItem('s')) return;
     sessionStorage.setItem('s', '1');
     localStorage.clear();
-    localStorage.setItem('severgrow.settings.v1', JSON.stringify({ sound: false, coach: false, speed: 'skip', eyeCandy: false }));
+    localStorage.setItem('severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, coach: false, speed: 'skip', eyeCandy: false }));
     localStorage.setItem('severgrow.seen', '1');
     localStorage.setItem('severgrow.tips.v1', JSON.stringify({ fruit: true, strengthen: true, draw: true }));
     localStorage.setItem('severgrow.ctools.seen', '1');

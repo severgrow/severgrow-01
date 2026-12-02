@@ -280,7 +280,7 @@ const playToCard = async (vp: { width: number; height: number }, scenario: Scena
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await seedSettings(page, { sound: false, music: false, coach: false, speed: 'skip', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' });
+  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' });
   await stub(page, scenario, delayMs);
   await page.addInitScript(({save,prefixes}) => { (window as any).__name=(f:unknown)=>f; for(const prefix of prefixes){localStorage.setItem(prefix+'severgrow.save.v7',save);localStorage.setItem(prefix+'severgrow.install-prompt.v1',JSON.stringify({games:0,shown:true,never:true}));} },{save:positionSave({state:winningPosition(),coach:{step:99,taught:[],known:[],choice:0,summaryDone:true}}),prefixes:[...SETTINGS_PREFIXES]});
   await page.goto(origin, { waitUntil: 'load' });

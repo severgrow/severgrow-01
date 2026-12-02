@@ -107,7 +107,7 @@ const boot = async (
       try {
         localStorage.clear();
         ${options.identity === 'account' ? `localStorage.setItem(${JSON.stringify(IDENTITY_KEY)}, ${JSON.stringify(JSON.stringify(ACCOUNT))});` : ''}
-        localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, JSON.stringify({ sound: false, music: false, coach: false, speed: 'normal', reduceMotion: true, eyeCandy: false, autoSkip: false }));
+        localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'normal', reduceMotion: true, eyeCandy: false, autoSkip: false }));
         localStorage.setItem(${JSON.stringify(INSTALL_KEY)}, JSON.stringify({ games: 0, shown: true, never: true }));
         localStorage.setItem(${JSON.stringify(PROGRESS_KEY)}, ${JSON.stringify(options.progress)});
       } catch { /* storage blocked */ }

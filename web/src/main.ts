@@ -246,7 +246,7 @@ import { effectBudget, idleTarget, moveTier, tierBanner } from './logic/juice.js
 import type { Budget, Tier } from './logic/juice.js';
 import { Session } from './logic/session.js';
 import type { Played } from './logic/session.js';
-import { SETTINGS_KEY, EFFECTS, SPEEDS, parseSettings, saveableSettings, speedFactor } from './logic/settings.js';
+import { SETTINGS_KEY, EFFECTS, SPEEDS, chooseSound, parseSettings, saveableSettings, speedFactor } from './logic/settings.js';
 import { mountMenuSoundKey } from './player/menu-sound-key.js';
 import { liftBootCover } from './player/boot-cover.js';
 import { LAB_CATEGORIES, LAB_PRESETS, withLabPreset } from './logic/lab-presets.js';
@@ -614,14 +614,20 @@ const recorded = new RecordedFx();
 const sound = new Sound(soundRemoved(), recorded);
 // Sound rework, Phase 2: with the /test switch on, haptics follow the sound switch (Android has the
 // only vibration motor a browser can reach); `?sound=debug` adds the live list of cues.
-if (soundTestMode() !== 'off') setHapticsGate(() => settings.sound);
+// Haptics follow sound (owner, 2026-12-01: "only when sound is on") wherever sound is part of the page.
+if (!soundRemoved()) setHapticsGate(() => settings.sound);
 if (soundTestMode() === 'debug') void import('./ui/sound-debug.js').then((m) => m.mountSoundDebug(sound));
 if (soundTestMode() === 'lab') void import('./ui/sound-audition.js').then((m) => m.mountSoundLab());
 // The key takes decode while the menu is idle, so even the first tap plays a recording.
 if (typeof window !== 'undefined') {
   const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   const warm = () => sound.warm();
-  if (idle) idle(warm, { timeout: 2500 }); else setTimeout(warm, 1200);
+  // AFTER the first reveal, never during it. With sound on for players (2026-12-02) every visit warms
+  // the key takes, and a browser with no idle callback (Safari) used to do it at 1.2 s, exactly while
+  // the planet and the menu are being composed. The reveal is the page's own signal.
+  const later = () => { if (idle) idle(warm, { timeout: 2500 }); else setTimeout(warm, 900); };
+  if (document.documentElement.dataset.startup === 'waiting') window.addEventListener('futasaku:startup-visible', later, { once: true });
+  else later();
 }
 const boardHandlers = { tap: (k: string) => onHexTap(k), inspect: (k: string | null) => onInspect(k), hold: (k: string) => pinCard(k) };
 const boardSvg = $('board') as unknown as SVGSVGElement;
@@ -12082,7 +12088,7 @@ bind('coach-summary-ok', () => {
 for (const input of document.querySelectorAll<HTMLInputElement>('[data-setting]')) {
   input.addEventListener('change', () => {
     const k = input.dataset.setting as keyof Settings;
-    settings = { ...settings, [k]: input.checked };
+    settings = k === 'sound' ? chooseSound(settings, input.checked) : { ...settings, [k]: input.checked };
     saveSettings();
     if (k === 'sound') { sound.enabled = settings.sound; menuSoundKey.refresh(); }
     // Every switch flicks (the owner's ui.toggle_on / ui.toggle_off), sound itself only when turned on.
@@ -12509,7 +12515,7 @@ sound.enabled = settings.sound;
  * turns on, answer with the key click so the player hears it work.
  */
 function setSound(on: boolean) {
-  settings = { ...settings, sound: on };
+  settings = chooseSound(settings, on);
   saveSettings();
   sound.enabled = on;
   syncSettingsForm();
@@ -12520,7 +12526,7 @@ function setSound(on: boolean) {
   }
 }
 const menuSoundKey = mountMenuSoundKey({ isOn: () => settings.sound, setSound });
-// Sound is off for now (owner, 2026-11-18: "needs a rework"): its Settings rows are not shown either.
+// While sound is removed (ui/sound.ts SOUND_REMOVED) its Settings rows are not shown either.
 if (soundRemoved()) for (const id of ['sound-settings', 'sound-volume']) { const el = document.getElementById(id); if (el) el.hidden = true; }
 // The page's first paint is a dark cover (index.html); it lifts once the menu is composed.
 liftBootCover({ reduceMotion: settings.reduceMotion });

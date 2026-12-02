@@ -458,7 +458,7 @@ const bootScreen = async (browser: Browser, vp: { width: number; height: number 
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await seedSettings(page, { sound: false, music: false, coach: false, speed: moving ? 'normal' : 'skip', reduceMotion: !moving, autoSkip: false, confirmPolicy: 'always' });
+  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: moving ? 'normal' : 'skip', reduceMotion: !moving, autoSkip: false, confirmPolicy: 'always' });
   await stubWorld(page);
   // THE WINDOW'S BEATS ARE RECORDED, NOT SAMPLED. The arrival is ~150ms on a card that takes longer
   // than that to appear, so a `getAnimations()` read taken after Playwright's round trip found the

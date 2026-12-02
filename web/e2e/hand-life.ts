@@ -24,7 +24,7 @@ const check = (value: unknown, name: string) => {
 };
 
 const settings = (reduceMotion: boolean, speed = 'normal') => JSON.stringify({
-  sound: false, music: false, coach: false, autoSkip: false, reduceMotion, speed,
+  sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion, speed,
 });
 
 /**

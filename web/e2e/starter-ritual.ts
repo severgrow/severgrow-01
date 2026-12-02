@@ -51,7 +51,7 @@ type StarterState = { startingPlayer?: number; turnPlayer: number; actor: number
 
 const settings = (over: Record<string, unknown> = {}): string =>
   JSON.stringify({
-    sound: false,
+    sound: false, soundOn: false, soundChosenAt: 4102444800000,
     music: false,
     coach: false,
     speed: 'normal',

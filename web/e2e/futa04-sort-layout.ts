@@ -83,7 +83,7 @@ try {
     await page.addInitScript(s => {
       (window as any).__name = (fn: unknown) => fn;
       localStorage.setItem('main2:severgrow-thumb', JSON.stringify({ side: s }));
-      localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, music: false, coach: false, speed: 'fast', reduceMotion: false, handSort: 'suit' }));
+      localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'fast', reduceMotion: false, handSort: 'suit' }));
     }, side);
     await page.goto(`${BASE}?seed=2`);
     await page.waitForSelector('#hand .card');
