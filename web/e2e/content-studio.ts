@@ -159,6 +159,37 @@ try {
     }
     return out;
   }, ROOT);
+  // ---- THE BACKGROUND IS ONE EVEN FIELD (owner: "the background creates a square under the board")
+  const field = await page.evaluate(async (root) => {
+    const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
+    const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
+    const P = await import(/* @vite-ignore */ `/@fs${root}src/studio/planner.ts`);
+    const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
+    const script = S.buildScript('spot', P.momentsFor('spot', lib.moments, new Set(), 0), { number: 1 });
+    const art = await R.loadArt(script, 900);
+    const c = document.createElement('canvas');
+    c.width = 1080;
+    c.height = 1920;
+    const g = c.getContext('2d')!;
+    R.drawFrame(g, script, art, 0);
+    // the commonest colour in a patch (the stars are a few pixels; the field is the rest)
+    const patches: Record<string, [number, number, number, number]> = {
+      aboveTheBoard: [10, 250, 90, 150], besideTheBoardLeft: [10, 700, 90, 400], besideTheBoardRight: [980, 700, 90, 400],
+      atTheBoardsTopEdge: [10, 400, 90, 80], atTheBoardsBottomEdge: [10, 1360, 90, 80], belowTheBoard: [10, 1700, 90, 150], inTheBoardsCorner: [140, 470, 60, 40],
+    };
+    const out: Record<string, string> = {};
+    for (const [name, [x, y, w, h]] of Object.entries(patches)) {
+      const d = g.getImageData(x, y, w, h).data;
+      const seen = new Map<string, number>();
+      for (let i = 0; i < d.length; i += 4) seen.set(`${d[i]},${d[i + 1]},${d[i + 2]}`, (seen.get(`${d[i]},${d[i + 1]},${d[i + 2]}`) ?? 0) + 1);
+      out[name] = [...seen.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+    }
+    return { out, background: R.BACKGROUND };
+  }, ROOT);
+  const colours = new Set(Object.values(field.out));
+  check(colours.size === 1, `the background is the same colour above, beside, around and below the board (${JSON.stringify(field.out)})`);
+  check([...colours][0] === '10,10,11' && field.background === '#0a0a0b', 'and that colour is the one background colour');
+
   for (const seam of seams) check(seam.worst === 0, `${seam.format}: the last frame is the first frame, pixel for pixel (worst difference ${seam.worst})`);
   check(seams.length === 8, 'all eight formats were checked for their loop');
 

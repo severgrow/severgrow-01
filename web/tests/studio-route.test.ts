@@ -73,6 +73,23 @@ describe('the Content Studio shows only the released game', () => {
   });
 });
 
+describe('the background of a clip', () => {
+  it('is one even field: nothing is painted around the board, and effects touch only the board', () => {
+    const painter = read('../src/studio/render.ts');
+    // the board is drawn on its own clear layer and laid over the background
+    expect(painter).toContain('const layer = boardLayer(');
+    expect(painter).toContain('g.drawImage(layer, 0, band.top, FRAME.w, band.bottom - band.top);');
+    // the spotlight shades board pixels only; a close-up's edges fade by transparency, not colour
+    expect(painter).toContain("g.globalCompositeOperation = 'source-atop';");
+    expect(painter).toContain("lg.globalCompositeOperation = 'destination-out';");
+    // no glow or panel behind the board, and no vignette over the frame
+    expect(painter).not.toMatch(/pool of light|vignette/i);
+    const backdrop = painter.slice(painter.indexOf('const drawBackdrop'), painter.indexOf('const layers = new Map'));
+    expect(backdrop).not.toMatch(/Gradient/);
+    expect(backdrop).toContain('b.fillStyle = BACKGROUND;');
+  });
+});
+
 describe('the site name on a clip', () => {
   it('is set in the game menu’s own title face, on its own row', () => {
     const painter = read('../src/studio/render.ts');

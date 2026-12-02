@@ -32,6 +32,9 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
   right-hand hexes run under the rail). The hand starts above the caption line, so every card's
   number is in the clear, and the rest of the cards runs under the caption, the way the hand sits
   at the bottom of the game.
+- **One even background.** The whole frame is the game's near-black with a few faint stars, and
+  nothing else: no glow or panel behind the board. The board is drawn on its own clear layer, so
+  the spotlight and a close-up's soft edges touch only the board, never the background around it.
 - **Slow enough to follow.** Every move is stretched by one pace value (`PACE` in
   `src/studio/script.ts`); a tile never takes less than a quarter of a second, and a long run of
   tiles is fitted into its window so no clip drags.

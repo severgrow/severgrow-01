@@ -383,13 +383,6 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
   g.save();
   g.translate(view.tx, view.ty);
   g.scale(view.z, view.z);
-  // a soft pool of light under the board, so it sits on the dark table
-  const pool = g.createRadialGradient(space.w / 2, space.h / 2, space.w * 0.1, space.w / 2, space.h / 2, space.w * 0.78);
-  pool.addColorStop(0, 'rgba(120,132,124,.20)');
-  pool.addColorStop(1, 'rgba(120,132,124,0)');
-  g.fillStyle = pool;
-  g.fillRect(-space.w * 0.4, -space.h * 0.4, space.w * 1.8, space.h * 1.8);
-
   if (!step) g.drawImage(shots.shots[base]!, 0, 0, space.w, space.h);
   else {
     const from = shots.shots[step.from]!;
@@ -427,6 +420,9 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
       }
       g.closePath();
     }
+    // only where the board is: the board is drawn on its own clear layer, so "atop" leaves the
+    // background around it untouched
+    g.globalCompositeOperation = 'source-atop';
     g.fillStyle = `rgba(4,5,6,${a})`;
     g.fill();
     g.restore();
@@ -927,20 +923,22 @@ const drawSafeZones = (g: CanvasRenderingContext2D): void => {
   g.restore();
 };
 
+/** The one colour behind everything. */
+export const BACKGROUND = '#0a0a0b';
+
 let backdrop: HTMLCanvasElement | null = null;
-/** The game's own table: near-black space with a few faint stars, the same on every frame. */
+/**
+ * THE BACKGROUND IS ONE EVEN FIELD, edge to edge: the game's near-black with a few faint stars, and
+ * nothing else. No glow behind the board, no panel under it, no band across it (owner, 2026-12-02:
+ * "the background creates a square under the board; I'd like the whole background to be the same").
+ */
 const drawBackdrop = (g: CanvasRenderingContext2D): void => {
   if (!backdrop) {
     backdrop = document.createElement('canvas');
     backdrop.width = FRAME.w;
     backdrop.height = FRAME.h;
     const b = backdrop.getContext('2d')!;
-    b.fillStyle = '#0a0a0b';
-    b.fillRect(0, 0, FRAME.w, FRAME.h);
-    const glow = b.createRadialGradient(FRAME.w / 2, LAYOUT.board.cy, 60, FRAME.w / 2, LAYOUT.board.cy, FRAME.h * 0.6);
-    glow.addColorStop(0, 'rgba(34,38,37,.55)');
-    glow.addColorStop(1, 'rgba(10,10,11,0)');
-    b.fillStyle = glow;
+    b.fillStyle = BACKGROUND;
     b.fillRect(0, 0, FRAME.w, FRAME.h);
     const next = rng(0x57a12);
     for (let i = 0; i < 190; i++) {
@@ -958,6 +956,21 @@ const drawBackdrop = (g: CanvasRenderingContext2D): void => {
   g.drawImage(backdrop, 0, 0, FRAME.w, FRAME.h);
 };
 
+const layers = new Map<string, HTMLCanvasElement>();
+/** A clear canvas the size of the board's band at the target's own resolution (reused per size). */
+const boardLayer = (w: number, h: number): HTMLCanvasElement => {
+  const key = `${w}x${h}`;
+  let layer = layers.get(key);
+  if (!layer) {
+    if (layers.size >= 4) layers.delete(layers.keys().next().value as string);
+    layer = document.createElement('canvas');
+    layer.width = w;
+    layer.height = h;
+    layers.set(key, layer);
+  }
+  return layer;
+};
+
 /** Paint the frame at `t` ms. The context must already map 1080 x 1920 onto its canvas. */
 export const drawFrame = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, tMs: number, o: DrawOptions = {}): void => {
   const t = Math.max(0, Math.min(script.durationMs, tMs));
@@ -969,26 +982,36 @@ export const drawFrame = (g: CanvasRenderingContext2D, script: ClipScript, art: 
   g.clip();
   drawBackdrop(g);
 
-  // THE BOARD'S BAND: the board (and everything that moves with the camera) is drawn only here, so
-  // a punch-in never slides under the words above it or the site's name below it.
+  // THE BOARD'S LAYER: the board (and everything that moves with the camera) is drawn on a clear
+  // layer of its own, the size of its band, and laid over the background. So a punch-in never slides
+  // under the words above or the site's name below, and nothing done to the board (the spotlight,
+  // the soft edges of a close-up) can tint the background around it.
   const band = LAYOUT.boardBand;
-  g.save();
-  g.beginPath();
-  g.rect(0, band.top, FRAME.w, band.bottom - band.top);
-  g.clip();
-  const { space, view } = drawBoard(g, script, art, shot, t);
-  // the band's two edges fall away softly, only while the camera is in close
+  const m = g.getTransform();
+  const k = Math.hypot(m.a, m.b) || 1;
+  const layer = boardLayer(Math.round(FRAME.w * k), Math.round((band.bottom - band.top) * k));
+  const lg = layer.getContext('2d')!;
+  lg.setTransform(1, 0, 0, 1, 0, 0);
+  lg.globalCompositeOperation = 'source-over';
+  lg.globalAlpha = 1;
+  lg.clearRect(0, 0, layer.width, layer.height);
+  lg.setTransform(k, 0, 0, k, 0, -band.top * k);
+  const { space, view } = drawBoard(lg, script, art, shot, t);
+  // in a close-up the layer's top and bottom edges fade to nothing (true transparency, not a strip
+  // of colour), so the board melts into the same background that is everywhere else
   const close = clamp01((view.z - 1) * 4);
   if (close > 0) {
-    for (const [from, to] of [[band.top, band.top + 30], [band.bottom, band.bottom - 30]] as const) {
-      const fade = g.createLinearGradient(0, from, 0, to);
-      fade.addColorStop(0, `rgba(10,10,11,${0.95 * close})`);
-      fade.addColorStop(1, 'rgba(10,10,11,0)');
-      g.fillStyle = fade;
-      g.fillRect(0, Math.min(from, to), FRAME.w, 30);
+    lg.globalCompositeOperation = 'destination-out';
+    for (const [from, to] of [[band.top, band.top + 34], [band.bottom, band.bottom - 34]] as const) {
+      const fade = lg.createLinearGradient(0, from, 0, to);
+      fade.addColorStop(0, `rgba(0,0,0,${close})`);
+      fade.addColorStop(1, 'rgba(0,0,0,0)');
+      lg.fillStyle = fade;
+      lg.fillRect(0, Math.min(from, to), FRAME.w, 34);
     }
+    lg.globalCompositeOperation = 'source-over';
   }
-  g.restore();
+  g.drawImage(layer, 0, band.top, FRAME.w, band.bottom - band.top);
 
   // impact frames: one bright beat when something big lands
   for (const f of script.flashes) {
