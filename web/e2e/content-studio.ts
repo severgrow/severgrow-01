@@ -191,21 +191,32 @@ try {
       for (let i = ch; i < far.length; i += 4) values.push(far[i]!);
       return values.sort((p, q) => p - q)[values.length >> 1]!;
     });
-    // THE FILM GRAIN: how much neighbouring pixels differ, on flat ground and on the end card
+    // THE FILM GRAIN, on its own: the same frame painted with and without it, and how much
+    // neighbouring pixels of the difference vary (so the picture underneath does not matter)
     const spread: Record<string, number> = {};
-    const end = document.createElement('canvas');
-    end.width = 1080;
-    end.height = 1920;
-    R.drawFrame(end.getContext('2d')!, script, art, script.endCard.from + 900);
-    for (const [name, ctx, x, y] of [['onTheBackground', g, 8, 8], ['underTheCards', g, 500, 1820], ['onTheEndCard', end.getContext('2d')!, 8, 8], ['inTheMiddleOfTheEndCard', end.getContext('2d')!, 500, 1500]] as const) {
-      const d = ctx.getImageData(x, y, 60, 60).data;
+    const endAt = script.endCard.from + 900;
+    // (no named helper in here: the test runner's name-keeping wrapper does not exist in the page)
+    const shots: CanvasRenderingContext2D[] = [];
+    for (const [time, film] of [[0, 1], [0, 0], [endAt, 1], [endAt, 0], [endAt + 600, 0]] as const) {
+      const made = document.createElement('canvas');
+      made.width = 1080;
+      made.height = 1920;
+      const ctx = made.getContext('2d')!;
+      R.drawFrame(ctx, script, art, time, { film });
+      shots.push(ctx);
+    }
+    const start = [shots[0]!, shots[1]!] as const;
+    const card = [shots[2]!, shots[3]!] as const;
+    for (const [name, pair, x, y] of [['onTheBackground', start, 8, 8], ['onTheBoard', start, 500, 900], ['underTheCards', start, 500, 1820], ['onTheEndCard', card, 8, 8], ['onThePlanet', card, 500, 1250], ['underTheFoot', card, 500, 1560]] as const) {
+      const a = pair[0].getImageData(x, y, 60, 60).data;
+      const b = pair[1].getImageData(x, y, 60, 60).data;
       let sum = 0;
       let sq = 0;
       let n = 0;
       for (let row = 0; row < 60; row++) {
         for (let col = 1; col < 59; col++) {
           const i = (row * 60 + col) * 4;
-          const diff = d[i]! - (d[i - 4]! + d[i + 4]!) / 2;
+          const diff = a[i]! - b[i]! - (a[i - 4]! - b[i - 4]! + a[i + 4]! - b[i + 4]!) / 2;
           sum += diff;
           sq += diff * diff;
           n++;
@@ -213,27 +224,46 @@ try {
       }
       spread[name] = Math.sqrt(Math.max(0, sq / n - (sum / n) ** 2));
     }
+    // THE PLANET BEHIND THE END CARD: colour on the disc, dark space beside it, and it turns
+    const later = shots[4]!;
+    const disc = card[1].getImageData(140, 400, 800, 800).data;
+    const disc2 = later.getImageData(140, 400, 800, 800).data;
+    let coloured = 0;
+    let moved = 0;
+    for (let i = 0; i < disc.length; i += 4 * 7) {
+      if (Math.max(disc[i]!, disc[i + 1]!, disc[i + 2]!) - Math.min(disc[i]!, disc[i + 1]!, disc[i + 2]!) >= 18) coloured++;
+      if (Math.abs(disc[i]! - disc2[i]!) + Math.abs(disc[i + 1]! - disc2[i + 1]!) + Math.abs(disc[i + 2]! - disc2[i + 2]!) >= 24) moved++;
+    }
+    const sky = card[1].getImageData(4, 1700, 60, 60).data;
+    let skyLight = 0;
+    for (let i = 0; i < sky.length; i += 4) skyLight += (sky[i]! + sky[i + 1]! + sky[i + 2]!) / 3;
+    const planetSeen = { hasPlanet: !!art.planet, coloured: coloured / (disc.length / 28), moved: moved / (disc.length / 28), sky: skyLight / (sky.length / 4) };
     // THE FOOT OF THE END CARD: where its ink is (bright pixels), row by row and side by side
-    const card = end.getContext('2d')!.getImageData(0, 1300, 1080, 620).data;
-    let inkTop = -1;
-    let inkBottom = -1;
-    let inkLeft = 1080;
-    let inkRight = 0;
+    // (letters, not stars: a row or a column counts as ink only where several bright pixels meet)
+    const footInk = card[0].getImageData(0, 1320, 1080, 600).data;
+    const rows = new Array<number>(600).fill(0);
+    const cols = new Array<number>(1080).fill(0);
     let weight = 0;
     let moment = 0;
-    for (let row = 0; row < 620; row++) {
+    for (let row = 0; row < 600; row++) {
       for (let col = 0; col < 1080; col++) {
         const i = (row * 1080 + col) * 4;
-        if ((card[i]! + card[i + 1]! + card[i + 2]!) / 3 < 110) continue;
-        if (inkTop < 0) inkTop = row + 1300;
-        inkBottom = row + 1300;
-        inkLeft = Math.min(inkLeft, col);
-        inkRight = Math.max(inkRight, col);
-        weight++;
-        moment += col;
+        if ((footInk[i]! + footInk[i + 1]! + footInk[i + 2]!) / 3 < 150) continue;
+        rows[row] = rows[row]! + 1;
+        cols[col] = cols[col]! + 1;
       }
     }
-    return { lines, corner, spread, foot: S.BOARD_FOOT, endFoot: { inkTop, inkBottom, inkLeft, inkRight, centre: weight ? moment / weight : 0, weight }, safe: S.SAFE, column: S.TEXT_COLUMN };
+    const inked = rows.map((n, row) => (n >= 12 ? row + 1320 : -1)).filter((row) => row >= 0);
+    const inkedCols = cols.map((n, col) => (n >= 4 ? col : -1)).filter((col) => col >= 0);
+    for (const col of inkedCols) {
+      weight += cols[col]!;
+      moment += cols[col]! * col;
+    }
+    const inkTop = inked[0] ?? -1;
+    const inkBottom = inked.at(-1) ?? -1;
+    const inkLeft = inkedCols[0] ?? 1080;
+    const inkRight = inkedCols.at(-1) ?? 0;
+    return { lines, corner, spread, planetSeen, foot: S.BOARD_FOOT, endFoot: { inkTop, inkBottom, inkLeft, inkRight, centre: weight ? moment / weight : 0, weight }, safe: S.SAFE, column: S.TEXT_COLUMN };
   }, ROOT);
   for (const [name, line] of Object.entries(field.lines)) {
     let step = 0;
@@ -254,7 +284,13 @@ try {
 
   // THE FOOT OF THE END CARD (owner, 2026-12-02): the Open Beta lines, at the bottom, on the centre line
   const ef = field.endFoot;
-  check(ef.weight > 3000, `the end card has its two lines at the foot (${ef.weight} lit pixels between ${ef.inkTop} and ${ef.inkBottom})`);
+  check(ef.weight > 1500, `the end card has its line at the foot (${ef.weight} lit pixels between ${ef.inkTop} and ${ef.inkBottom})`);
+  // THE PLANET BEHIND THE END CARD (owner, 2026-12-02), drawn by the game's own renderer
+  const seen = field.planetSeen;
+  check(seen.hasPlanet, 'the end card has the game\'s planet behind it');
+  check(seen.coloured >= 0.12, `the planet is a busy one: ${(seen.coloured * 100).toFixed(0)}% of the disc is coloured land`);
+  check(seen.moved >= 0.02, `and it turns (${(seen.moved * 100).toFixed(1)}% of the disc changes in 0.6 s)`);
+  check(seen.sky <= 40, `with dark space around it (brightness ${seen.sky.toFixed(1)} in the corner)`);
   check(ef.inkBottom <= field.safe.bottom && ef.inkBottom >= field.safe.bottom - 70, `the last line stands just above the platform's caption (${ef.inkBottom} of ${field.safe.bottom})`);
   check(ef.inkLeft >= field.column.left && ef.inkRight <= field.column.right, `inside the column words keep to (${ef.inkLeft} to ${ef.inkRight})`);
   check(Math.abs(ef.centre - 540) <= 10, `and centred on the frame (ink centred at ${ef.centre.toFixed(1)})`);

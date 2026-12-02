@@ -13,6 +13,8 @@ import type { CardFace } from '../ui/card-art.js';
 import { WORDMARK_URL } from '../player/branding.js';
 import { paintReplayFilm, warmReplayFilm } from '../replay/poster.js';
 import { captureBoard } from './capture.js';
+import { PLANET_DISC, PLANET_LIGHT, loadEndPlanet } from './planet.js';
+import type { EndPlanet } from './planet.js';
 import type { BoardShots, HexBox } from './capture.js';
 import {
   COLUMN, COUNT_LEAVE_MS, FRAME, LAYOUT, SAFE, TEXT_COLUMN, boardAtTime, cameraAt, clockAt, easeInOut, easeOut, shotAt, textAlpha,
@@ -24,6 +26,8 @@ export type StudioArt = {
   scenes: BoardShots[];
   cards: Partial<Record<CardFace, HTMLImageElement>>;
   wordmark: HTMLImageElement | null;
+  /** The game's planet for the end card's background (null where WebGL is not available). */
+  planet: EndPlanet | null;
 };
 
 export type DrawOptions = {
@@ -70,7 +74,7 @@ const sharedArt = (): Promise<Omit<StudioArt, 'scenes'>> => {
     await document.fonts.ready;
     // the game's own film grain, made ready once (replay/poster.ts: the tile the game itself uses)
     await warmReplayFilm();
-    return { cards, wordmark: word ?? null };
+    return { cards, wordmark: word ?? null, planet: await loadEndPlanet() };
   })();
   return shared;
 };
@@ -1095,67 +1099,21 @@ const drawWatermark = (g: CanvasRenderingContext2D, alpha: number, lift = 0): vo
 
 export const END_LINES = Object.freeze({
   tagline: ['SMALL BOARD.', 'BIG DECISIONS.'], site: 'FUTASAKU.COM', free: 'FREE • NO DOWNLOAD',
-  /** The foot of the end card (owner, 2026-12-02), in the menu's face: the beta, and what is coming. */
+  /** The foot of the end card (owner, 2026-12-02), in the menu's face. */
   beta: 'OPEN BETA — SIGN UP NOW',
-  soon: ['ANDROID', '@android', 'AND', 'iOS', '@apple', 'SOON'],
 });
 
 /**
  * THE FOOT OF THE END CARD (owner, 2026-12-02: "with typeface font we use say 'Open Beta - Sign up
- * now / Android (icon) and iOS (icon) soon', nicely aligned and spaced with all the rest but put it
- * at the bottom. Stylish."). Two lines in the menu's own face on the card's centre line, under a
- * short hairline: the first as light as the address above it, the second quieter, with the two
- * marks drawn at the height of its capitals. The last line stands just above the platform's caption.
+ * now' ... nicely aligned and spaced with all the rest but put it at the bottom. Stylish."). One line
+ * in the menu's own face on the card's centre line, under a short hairline, as light as the address
+ * above it; it stands just above the platform's caption, under the planet the way the menu's
+ * buttons stand under it. (A second line, "Android and iOS soon", was asked for and then taken out
+ * the same day.)
  */
-/** The upper block of the end card: the mark, the line, the address (its foot) and the promise. It
- *  sits a little higher than it did, so the card balances now that it has a foot. */
+/** The upper block of the end card: the mark, the line, the address (its foot) and the promise. */
 export const END_TOP = Object.freeze({ mark: 540, tagline: 690, site: 1096, free: 1136 });
-export const END_FOOT = Object.freeze({ rule: 1378, beta: { foot: 1444, cap: 31 }, soon: { foot: 1500, cap: 22 } });
-
-/** The Android mark and the Apple mark, drawn in a box `size` wide and tall whose foot is `foot`. */
-const drawMark = (g: CanvasRenderingContext2D, mark: '@android' | '@apple', x: number, foot: number, size: number): void => {
-  g.save();
-  g.translate(x, foot - size);
-  g.scale(size, size);
-  g.beginPath();
-  if (mark === '@android') {
-    // the robot's head: a dome on a flat line, two antennae, two eyes
-    g.arc(0.5, 0.94, 0.5, Math.PI, 0);
-    g.closePath();
-    g.fill();
-    g.lineWidth = 0.075;
-    g.lineCap = 'round';
-    g.strokeStyle = g.fillStyle;
-    g.beginPath();
-    g.moveTo(0.27, 0.52);
-    g.lineTo(0.16, 0.3);
-    g.moveTo(0.73, 0.52);
-    g.lineTo(0.84, 0.3);
-    g.stroke();
-    g.fillStyle = BACKGROUND;
-    g.beginPath();
-    g.arc(0.3, 0.72, 0.052, 0, Math.PI * 2);
-    g.arc(0.7, 0.72, 0.052, 0, Math.PI * 2);
-    g.fill();
-  } else {
-    // the apple: two shoulders, a bite out of the right side, a leaf
-    g.moveTo(0.5, 0.3);
-    g.bezierCurveTo(0.42, 0.22, 0.27, 0.22, 0.19, 0.33);
-    g.bezierCurveTo(0.07, 0.48, 0.13, 0.76, 0.28, 0.92);
-    g.bezierCurveTo(0.34, 0.99, 0.42, 0.99, 0.5, 0.94);
-    g.bezierCurveTo(0.58, 0.99, 0.66, 0.99, 0.72, 0.92);
-    g.bezierCurveTo(0.8, 0.83, 0.86, 0.72, 0.88, 0.64);
-    g.bezierCurveTo(0.75, 0.59, 0.72, 0.42, 0.84, 0.35);
-    g.bezierCurveTo(0.76, 0.22, 0.6, 0.22, 0.5, 0.3);
-    g.closePath();
-    g.moveTo(0.52, 0.22);
-    g.bezierCurveTo(0.52, 0.12, 0.6, 0.04, 0.69, 0.02);
-    g.bezierCurveTo(0.7, 0.12, 0.63, 0.2, 0.52, 0.22);
-    g.closePath();
-    g.fill();
-  }
-  g.restore();
-};
+export const END_FOOT = Object.freeze({ rule: 1410, beta: { foot: 1486, cap: 33 } });
 
 const drawEndFoot = (g: CanvasRenderingContext2D, since: number, alpha: number): void => {
   // it arrives a beat after the address, rising a little into place
@@ -1170,16 +1128,15 @@ const drawEndFoot = (g: CanvasRenderingContext2D, since: number, alpha: number):
     nameCap = g.measureText('F').actualBoundingBoxAscent / 100 || 0.7;
     g.restore();
   }
-  const spaced = g as CanvasRenderingContext2D & { letterSpacing?: string };
   g.save();
   g.globalAlpha *= a;
   g.textBaseline = 'alphabetic';
   // the hairline: short, centred, drawn out from its middle
-  g.fillStyle = 'rgba(242,237,228,.28)';
+  g.fillStyle = 'rgba(242,237,228,.3)';
   g.fillRect(cx - 48 * arrive, END_FOOT.rule + rise, 96 * arrive, 2);
   // OPEN BETA — SIGN UP NOW
   let size = END_FOOT.beta.cap / nameCap;
-  spaced.letterSpacing = '0.035em';
+  (g as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '0.035em';
   g.font = `800 ${size.toFixed(2)}px ${NAME_FACE}`;
   const wide = g.measureText(END_LINES.beta).width;
   if (wide > TEXT_COLUMN.width) {
@@ -1190,26 +1147,8 @@ const drawEndFoot = (g: CanvasRenderingContext2D, since: number, alpha: number):
   g.fillStyle = '#f2ede4';
   // (the tracking adds a gap after the last letter too: half of it back, so the ink is centred)
   g.fillText(END_LINES.beta, cx + size * 0.0175, END_FOOT.beta.foot + rise);
-  // ANDROID (mark) AND iOS (mark) SOON: words and marks set as one centred run
-  const cap = END_FOOT.soon.cap;
-  const small = cap / nameCap;
-  spaced.letterSpacing = '0.06em';
-  g.font = `700 ${small.toFixed(2)}px ${NAME_FACE}`;
-  g.textAlign = 'left';
-  const mark = cap * 1.16;
-  const gap = small * 0.34;
-  const widths = END_LINES.soon.map((part) => (part.startsWith('@') ? mark : g.measureText(part).width - small * 0.06));
-  const total = widths.reduce((n, w) => n + w, 0) + gap * (widths.length - 1);
-  let x = cx - total / 2;
-  g.fillStyle = 'rgba(242,237,228,.7)';
-  END_LINES.soon.forEach((part, i) => {
-    if (part === '@android' || part === '@apple') drawMark(g, part, x, END_FOOT.soon.foot + rise + cap * 0.06, mark);
-    else g.fillText(part, x, END_FOOT.soon.foot + rise);
-    x += widths[i]! + gap;
-  });
   g.restore();
 };
-
 
 /** How much of the frame the end card covers (0-1), and how lit the loop's compact card is. */
 const endCardAt = (script: ClipScript, t: number): { full: number; lower: number } => {
@@ -1240,6 +1179,18 @@ const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: Studi
   g.fillStyle = BACKGROUND;
   g.fillRect(0, 0, FRAME.w, FRAME.h);
   g.restore();
+  // THE PLANET BEHIND THE CARD, the way it stands behind the game's menu: the game's own renderer,
+  // its own sky, at the menu's light, turning slowly; then a soft shade where the words stand, so
+  // the mark and the address read on a busy planet as they do on the menu's.
+  if (art.planet) {
+    art.planet.draw(g, t - e.from, a.full * PLANET_LIGHT);
+    const shade = g.createRadialGradient(PLANET_DISC.cx, PLANET_DISC.cy + 40, 60, PLANET_DISC.cx, PLANET_DISC.cy + 40, PLANET_DISC.radius * 1.02);
+    shade.addColorStop(0, `rgba(6,7,8,${0.66 * a.full})`);
+    shade.addColorStop(0.62, `rgba(6,7,8,${0.52 * a.full})`);
+    shade.addColorStop(1, 'rgba(6,7,8,0)');
+    g.fillStyle = shade;
+    g.fillRect(0, 0, FRAME.w, FRAME.h);
+  }
   // one column on the centre line: the mark, the line, the address, the promise
   if (art.wordmark) {
     const w = 520;
