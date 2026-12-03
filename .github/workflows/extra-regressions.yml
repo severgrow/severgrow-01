@@ -19,8 +19,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # WHAT THIS PUSH CAN BREAK (owner, 2026-12-03: "for studio pushes just studio checks").
+  # These suites are the game's and the server's: a push that changes only Content Studio files
+  # cannot change what they see, so they step aside for it (scripts/ci-scope.mjs; in doubt they run).
+  scope:
+    name: what changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # whether the commit before this push passed CI
+    outputs:
+      studio_only: ${{ steps.scope.outputs.studio_only }}
+      studio_touched: ${{ steps.scope.outputs.studio_touched }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ci-scope.mjs
+          sparse-checkout-cone-mode: false
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/ci-scope.mjs
+
   browser:
     name: extra (${{ matrix.suite }})
+    needs: scope
+    if: needs.scope.outputs.studio_only != 'true'
     # PINNED, not `ubuntu-latest`: GitHub moved `ubuntu-latest` to 26.04 during 2026-10-28, and
     # Playwright 1.56.1 refuses it ("Playwright does not support chromium on ubuntu26.04-x64"),
     # which failed EVERY browser job at `playwright-core install` before a single test ran. Pin the

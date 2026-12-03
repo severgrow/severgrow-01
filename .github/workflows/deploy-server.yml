@@ -32,7 +32,36 @@ env:
   HEALTH_URL: https://wbfrbeedlvjercrukngn.supabase.co/functions/v1/duel/v1/health
 
 jobs:
+  # WHAT THIS PUSH CAN BREAK (owner, 2026-12-03: "for studio pushes just studio checks").
+  # A push that changes only Content Studio files cannot change the server, so this job does not
+  # wait 20 minutes for CI to find that out (scripts/ci-scope.mjs; in doubt, and on a manual run, it runs).
+  scope:
+    name: what changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # whether the commit before this push passed CI
+    outputs:
+      studio_only: ${{ steps.scope.outputs.studio_only }}
+      studio_touched: ${{ steps.scope.outputs.studio_touched }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ci-scope.mjs
+          sparse-checkout-cone-mode: false
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          # and this workflow's own run on that commit: a skipped run must mean "the same server as a
+          # commit whose server is deployed", or the next real change would be compared with the wrong one
+          ALSO_PASSED: deploy-server.yml
+        run: node scripts/ci-scope.mjs
+
   deploy:
+    needs: scope
+    if: needs.scope.outputs.studio_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

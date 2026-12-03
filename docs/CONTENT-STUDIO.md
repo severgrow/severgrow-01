@@ -284,6 +284,10 @@ npx vitest run tests/studio web/tests/studio-route.test.ts web/tests/activity-qu
 node --import tsx web/e2e/content-studio.ts      # open access, the page, a real export
 ```
 
+On GitHub, a push that changes only the studio's files runs the unit tests, the builds and the
+studio's own job (this browser suite), and skips the game's browser suites: see "A push that changes
+only Content Studio files" in [`RELEASE-FLOW.md`](RELEASE-FLOW.md).
+
 Every saved moment rebuilds twice to the same position and passes the full re-check; every answer is
 the best move by a clear margin; the finder is deterministic and reads no clock, randomness or I/O;
 every format builds on real states, stays inside the safe zones and the centred column, and uses only

@@ -51,7 +51,8 @@ await server.listen();
 const port = (server.httpServer?.address() as AddressInfo).port;
 
 const launch = async (): Promise<Browser> => {
-  const args = ['--no-sandbox', '--host-resolver-rules=MAP studio.test 127.0.0.1', '--unsafely-treat-insecure-origin-as-secure=http://studio.test:' + port];
+  // (the two swiftshader flags give the planet its WebGL on a machine with no GPU, as in the game's own suites)
+  const args = ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--host-resolver-rules=MAP studio.test 127.0.0.1', '--unsafely-treat-insecure-origin-as-secure=http://studio.test:' + port];
   const tries = [process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : null, {}, { executablePath: '/opt/pw-browsers/chromium' }].filter((x): x is Record<string, string> => !!x);
   let last: unknown;
   for (const options of tries) {
