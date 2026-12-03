@@ -12,9 +12,8 @@ cards, LED lettering and sounds, and the correct answer. It is louder than the g
 effects) but never fake. No move that cannot happen, no feature the game does not have, nothing that
 is only on /test (no skins, no experimental modes), no ranking or review claims.
 
-Two things are not play, both asked for by the owner and both kept off the board: the simulated
-planet behind the end card, and the experimental tile sets some of its lands wear (see below). The
-game on the board is always the released game.
+One thing is not play, asked for by the owner and kept off the board: the simulated planet behind
+the end card (see below). The game on the board is always the released game.
 
 The owner's directions from 2026-12-02 are part of that rule and are held by tests:
 
@@ -74,9 +73,10 @@ as main menu in game", and then "lower opacity ... so it's a bit quieter"):
   over half the menu's light (`PLANET_LIGHT`), with a soft shade under the words, so the words lead.
 - **A simulated world, and it says so.** `src/studio/world.ts` grows forty players' lands outward
   from forty starting tiles until 65% of the planet's hexagons are taken, on the planet's real
-  tiles and neighbours. About 35% of the taken tiles wear a picture set, shared out over all six
-  sets, the two experimental ones included (owner, 2026-12-02: "use experimental skins too and use
-  more skins, roughly 35% of taken tiles, the rest different colors"); the rest are plain colours of
+  tiles and neighbours. About 35% of the taken tiles wear a picture set (owner, 2026-12-02: "use
+  more skins, roughly 35% of taken tiles, the rest different colors"): Forest, Ash, Water and Toxic
+  in turn. Not Kingdom and not Dungeon (owner, 2026-12-03: "don't use the pixel art skins with
+  castles, I don't like those 2"). The rest are plain colours of
   the game's palette, and two plain lands that touch never share one. It is the one thing in a clip
   that did not happen: a backdrop, never shown as play. It is the same planet every time, made once
   for the page and reused by every clip.

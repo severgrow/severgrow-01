@@ -252,10 +252,15 @@ describe('the planet behind the end card', () => {
     expect(planet).toContain('const tilt = Math.sin(0.55);');
   });
 
-  it('wears all six tile sets, experimental ones too, wherever the page is opened from', () => {
-    // OWNER CHANGED THE RULE (2026-12-02): "use experimental skins too". (It was the released four.)
-    // The planet is a backdrop the owner approved as simulated; the game on the board stays the released game.
-    expect(planet).toContain("tiles.src = faPlanetAllUrl('/test/');");
+  it('never wears the two pixel-art castle sets, wherever the page is opened from', () => {
+    // OWNER CHANGED THE RULE (2026-12-03): "Don't use the pixel art skins with castles, I don't like
+    // those 2" (Kingdom and Dungeon; they were on the planet for one version). The planet loads the
+    // game's four-set atlas (Forest, Ash, Water, Toxic), never the six-set one.
+    expect(planet).toContain("tiles.src = faPlanetAllUrl('/content/');");
+    expect(planet).not.toContain("faPlanetAllUrl('/test/')");
+    expect(read('../../src/studio/world.ts')).toContain("export const SIM_SETS = ['forest', 'ash', 'water', 'toxic'] as const;");
+    // (the game's own note on which two those are)
+    expect(read('../src/ui/forestAsh.ts')).toContain('// Kingdom and Dungeon (owner, 2026-11-24): two pixel-art sets, the castle as each home.');
     expect(read('../src/ui/forestAsh.ts')).toContain('export const faPlanetAllUrl = (path?: string): string => (onTestRoute(path) ? planetAll6 : planetAll);');
   });
 

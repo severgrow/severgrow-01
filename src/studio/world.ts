@@ -13,17 +13,20 @@
 //
 // WHO WEARS WHAT (owner, 2026-12-02: "use experimental skins too and use more skins, roughly 35% of
 // taken tiles, the rest different colors"): about 35% of the taken tiles belong to players who wear
-// a picture set, all six sets in turn (the two experimental ones, Kingdom and Dungeon, included: an
-// owner's exception to "nothing only on /test", for this backdrop alone); every other player wears
-// a plain colour of the game's palette, and no two lands that touch wear the same colour.
+// a picture set, Forest, Ash, Water and Toxic in turn; every other player wears a plain colour of
+// the game's palette, and no two lands that touch wear the same colour.
+//
+// NOT Kingdom and not Dungeon (owner, 2026-12-03: "don't use the pixel art skins with castles, I
+// don't like those 2"). They were in for one version and are out again; a test keeps them out.
 import { buildSphere, latticeMap } from '../planet/geometry.js';
 import type { LatticeMap, Sphere } from '../planet/geometry.js';
 import { TILE_COLOURS } from '../tile-colours.js';
 
 export const SIM = Object.freeze({ players: 40, share: 0.65, skinned: 0.35, seed: 0x65f0a5 });
 
-/** The planet atlas's six sets, in slot order (web/src/sphere/ground.ts PLANET_TILE_SETS). */
-export const SIM_SETS = ['forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon'] as const;
+/** The picture sets the simulated world wears: the four of the game's own planet atlas, in slot order
+ *  (web/src/sphere/ground.ts PLANET_TILE_SETS, without the two pixel-art sets the owner took out). */
+export const SIM_SETS = ['forest', 'ash', 'water', 'toxic'] as const;
 export type SimSet = (typeof SIM_SETS)[number];
 
 /** The player of the clip, when a won game puts a tile on the planet: their id and their look. */
@@ -125,7 +128,7 @@ export const simulateWorld = (o: { players?: number; share?: number; skinned?: n
   }
 
   // WHO WEARS WHAT. Picture sets go to players whose lands add up to about 35% of the taken tiles
-  // (walked in a shuffled order, each taken while it still fits), the six sets in turn.
+  // (walked in a shuffled order, each taken while it still fits), the four sets in turn.
   const sizes = starts.map((_, p) => owner.reduce((n, o) => n + (o === p ? 1 : 0), 0));
   const order = starts.map((_, p) => p).sort((a, b) => fnv(`${a}`) - fnv(`${b}`) || a - b);
   const budget = taken * (o.skinned ?? SIM.skinned);
