@@ -35,6 +35,17 @@ export const WORLD_SKIN_IDS = ['forest', 'ash', 'water', 'toxic', 'cap', 'dune',
 export type WorldSkinId = (typeof WORLD_SKIN_IDS)[number];
 export const isWorldSkinId = (value: unknown): value is WorldSkinId =>
   typeof value === 'string' && (WORLD_SKIN_IDS as readonly string[]).includes(value);
+/**
+ * SKIN OWNERSHIP (owner, 2026-12-03; migration 0037, docs/SKINS.md "Ownership (server)"). Garden
+ * (forest) and Volcano (ash) are free for everyone and never stored. Every other set is owned through
+ * a `player_skin_ownership` row; Void is never sold, it is owned once the server's verified campaign
+ * receipts reach `VOID_SKIN_CAMPAIGN_LEVEL`.
+ */
+export const FREE_SKIN_IDS = ['forest', 'ash'] as const satisfies readonly WorldSkinId[];
+export const VOID_SKIN_CAMPAIGN_LEVEL = 100;
+export const SKIN_OWNERSHIP_SOURCES = ['purchase', 'campaign', 'grant'] as const;
+export type SkinOwnershipSource = (typeof SKIN_OWNERSHIP_SOURCES)[number];
+export type SkinGrantInput = { playerId: string; skinId: WorldSkinId; source: SkinOwnershipSource; now: number };
 export type WorldSnapshot = { revision: number; claims: WorldClaim[] };
 
 /**
@@ -319,6 +330,10 @@ export interface WorldEconomyStore {
   /** Optional for older test stores; production stores persist the authenticated owner's choice. */
   skinChoice?(playerId: string): Promise<WorldSkinId | null>;
   setSkinChoice?(playerId: string, skinId: WorldSkinId, now: number): Promise<void>;
+  /** The sets stored as owned (migration 0037). No table yet → []. Free sets are not stored. */
+  ownedSkinRows?(playerId: string): Promise<WorldSkinId[]>;
+  /** Store one owned set. Idempotent: `granted: false` when the player already had it (first source kept). */
+  grantSkin?(input: SkinGrantInput): Promise<{ granted: boolean }>;
   claim(playerId: string, cellId: string, requestId: string, now: number): Promise<ClaimResult>;
   /** Sell one of the player's own tiles back for `SEED_ECONOMY.tileSaleReturn`; idempotent by request. */
   sell(playerId: string, cellId: string, requestId: string, now: number): Promise<SellResult>;

@@ -83,6 +83,9 @@ export const createWorldEconomyRouter = (deps: {
     if (req.method === 'GET' && path === '/v1/world/skin') {
       return ok(200, { skin: await economy.skin(player) });
     }
+    if (req.method === 'GET' && path === '/v1/world/skins/owned') {
+      return ok(200, await economy.skinOwnership(player));
+    }
     if (req.method === 'POST' && path === '/v1/world/skin') {
       const body = await bodyOf(req);
       return ok(200, { skin: await economy.chooseSkin(player, body.skin) });

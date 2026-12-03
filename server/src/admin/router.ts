@@ -19,7 +19,7 @@ import { newId } from '../ids.js';
 import type { ServerConfig } from '../config.js';
 import type { PlayerRecord, Storage } from '../storage/types.js';
 import type { WorldEconomyStore } from '../seeds/types.js';
-import { ADMIN_SEED_ADJUST_MAX } from '../seeds/types.js';
+import { ADMIN_SEED_ADJUST_MAX, FREE_SKIN_IDS, isWorldSkinId } from '../seeds/types.js';
 import { PLAYER_TAG_PATTERN, playerTag } from '../../../src/player-tag.js';
 import type {
   AdminLedgerFilter,
@@ -477,6 +477,37 @@ export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
       // grantSeeds owns the payment and audit in one transaction, including idempotent retries.
       log(`ADMIN_GRANT player:${player.id} to:${playerId} amount:${amount} replayed:${result.replayed}`);
       return { status: 200, body: { ok: true, playerId: playerId.toLowerCase(), amount, balance: result.balance, replayed: result.replayed, serverNow: now } };
+    }
+
+    // ------------------------------------------- grant a skin set (owner, 2026-12-03; docs/SKINS.md)
+    // Until payments exist this is the only way a paid set becomes owned. Admin-only (above), audited,
+    // idempotent: a second grant of the same set changes nothing and writes no second audit row.
+    const skinGrantRoute = /^\/v1\/admin\/players\/([^/]+)\/skins$/.exec(path);
+    if (skinGrantRoute && req.method === 'POST') {
+      if (!deps.economy?.grantSkin) throw new ApiError('NOT_FOUND', 'Skin grants are not available on this server.');
+      const playerId = decodeURIComponent(skinGrantRoute[1]!);
+      if (!UUID_PATTERN.test(playerId)) throw new ApiError('INVALID_REQUEST', 'That is not a player id.');
+      const body = asRecord(await req.json().catch(() => ({})));
+      const skin = body.skin;
+      if (!isWorldSkinId(skin)) throw new ApiError('INVALID_REQUEST', 'Choose a skin set.');
+      if ((FREE_SKIN_IDS as readonly string[]).includes(skin)) throw new ApiError('INVALID_REQUEST', 'Garden and Volcano are free for everyone.');
+      const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, ADMIN_GRANT_REASON_MAX) : '';
+      if (reason.length < 3) throw new ApiError('INVALID_REQUEST', 'Write a short reason (it goes in the audit log).');
+      const found = await deps.store.playerLookup({ id: playerId.toLowerCase() });
+      if (!found) throw new ApiError('NOT_FOUND', 'That player does not exist.');
+      const target = found.player.id;
+      let result: { granted: boolean };
+      try {
+        result = await deps.economy.grantSkin({ playerId: target, skinId: skin, source: 'grant', now });
+      } catch (error) {
+        if ((error as { code?: unknown } | null)?.code === 'SKIN_MIGRATION_PENDING') throw new ApiError('SKIN_MIGRATION_PENDING', 'Skin ownership is being set up (migration 0037).');
+        throw error;
+      }
+      if (result.granted) {
+        await audit({ actorId: player.id, action: 'skin.grant', targetType: 'player', targetId: target, detail: { skin, reason }, now });
+      }
+      log(`ADMIN_SKIN_GRANT player:${player.id} to:${target} skin:${skin} granted:${result.granted}`);
+      return { status: 200, body: { ok: true, playerId: target, skin, granted: result.granted, serverNow: now } };
     }
 
     // ------------------------------------------------- human/bot correction (owner, 2026-10-24)
