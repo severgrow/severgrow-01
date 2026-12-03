@@ -179,6 +179,9 @@ html.v075.futa04-information #board .l-territory-contour .territory-contour:is(.
 html.v075.skins-on.futa04-information #board .l-territory-contour .territory-contour:is(.p0,.p1) {
   stroke: #000; stroke-opacity: .88; stroke-width: 1.3; opacity: 1; filter: none;
 }
+/* Spills cover that edge (owner, 2026-12-03): the contour wears the board's spill mask (set by
+   ui/defaultArtBoard.ts). Skins off, the edge paints exactly as before. */
+html:not(.skins-on) #board .l-territory-contour { mask: none; }
 /* Active-turn LED strip (owner, 2026-11-07): FUTASAKU amber, continuous hardware hairline —
    bright core + soft outer wash. Not dashed (dashes read cheap); not neon. */
 html.v075 #board .planet-turn-line {

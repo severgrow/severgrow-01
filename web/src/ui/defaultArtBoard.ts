@@ -603,6 +603,12 @@ export class DefaultArtBoardView extends BoardView {
     el('rect', { ...box, fill: '#fff' }, mask);
     // One path for every spill: the union is black, so overlapping spills never cancel out.
     if (masks.length) el('path', { d: masks.join(''), fill: '#000' }, mask);
+    // SPILLS COVER THE TERRITORY EDGE (owner, 2026-12-03: "would be great if the spills can cover the
+    // lines being on top of that - wherever applicable"): the contour wears the same mask, so an
+    // overhang hides the edge exactly as it hides the ground. One static mask, rebuilt only when
+    // the tiles change; set here, after the mask exists. With skins off, CSS switches it off
+    // (polish-075.css), so the live board paints as before.
+    this.layers.contour.setAttribute('mask', this.url('fa-spill'));
   }
 
   protected override hl<T extends SVGElement>(node: T, key: string): T {
