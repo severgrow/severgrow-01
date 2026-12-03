@@ -1565,14 +1565,14 @@ export const PROFILE = Object.freeze({
  */
 export const PRIVACY = Object.freeze({
   title: 'Privacy',
-  updated: 'Last updated 27 November 2026',
+  updated: 'Last updated 3 December 2026',
   intro:
-    'FUTASAKU is a small independent game. We collect as little as we can, we never sell data, and there are no ads and no third-party tracking.',
+    'FUTASAKU is a small independent game. We collect as little as we can, we never sell data, and there are no ads and no third-party tracking. This policy covers the website and the Android and iPhone apps.',
   sections: Object.freeze([
     Object.freeze({
       heading: 'Playing against the computer',
       lines: Object.freeze([
-        'Your settings and saved game are kept in your browser.',
+        'Your settings and saved game are kept in your browser, or in the app on your phone.',
         'If this device has a player (a guest or an account), the result of each Practice game (win, loss or draw, and which Practice key) is kept with that player, so your Practice streaks show on every device you sign in on.',
       ]),
     }),
@@ -1600,6 +1600,7 @@ export const PRIVACY = Object.freeze({
         'For Google sign-in, Supabase Auth receives from Google your email address, your name, your profile picture link and your Google account id.',
         'We use them only to recognise you when you sign in again. Our game database keeps just a link between your sign-in and your player. Your email is shown only to you, in Settings.',
         'We never see your Google password, and we never post anything or read anything else from your Google account.',
+        'When you sign in, we keep the country your connection came from, as two letters (like PL), and nothing more exact. Its flag is shown on your public player profile. A later sign-in from another country replaces it.',
       ]),
     }),
     Object.freeze({
@@ -1622,6 +1623,7 @@ export const PRIVACY = Object.freeze({
         'FUTASAKU is run by Patryk Socha, who is responsible for the data described here.',
         'Supabase runs our game server and database, in the EU (Ireland).',
         'GitHub Pages delivers the website itself.',
+        'The Android and iPhone apps, where available, come from Google Play and the App Store, which have their own privacy policies.',
         'Google handles signing in with Google.',
         'Each of them may keep short technical logs, such as IP addresses, under their own privacy policies.',
       ]),

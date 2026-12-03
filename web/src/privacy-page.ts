@@ -79,7 +79,22 @@ export function writeTermsPage(terms: PrivacyPolicy, distDir: string): string {
   return file;
 }
 
-function renderLegalPage(privacy: PrivacyPolicy, path: 'privacy' | 'terms', footer: string): string {
+/**
+ * The help page at futasaku.com/support (store readiness, 2026-12-03): the address both stores ask
+ * for (support, and how to delete an account without the app). The same renderer, from SUPPORT.
+ */
+export const SUPPORT_PAGE_PATH = 'support/index.html';
+export function renderSupportPage(support: PrivacyPolicy): string {
+  return renderLegalPage(support, 'support', 'FUTASAKU - futasaku.com');
+}
+export function writeSupportPage(support: PrivacyPolicy, distDir: string): string {
+  const file = join(distDir, SUPPORT_PAGE_PATH);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, renderSupportPage(support), 'utf8');
+  return file;
+}
+
+function renderLegalPage(privacy: PrivacyPolicy, path: 'privacy' | 'terms' | 'support', footer: string): string {
   const sections = privacy.sections
     .map(
       (section) => `      <section>

@@ -61,3 +61,20 @@ describe('/privacy static page', () => {
     expect(changed).not.toContain(PRIVACY.updated);
   });
 });
+
+describe('what the policy says about the apps and the country flag (store readiness, 2026-12-03)', () => {
+  const lines = PRIVACY.sections.flatMap((s) => s.lines).join('\n');
+
+  it('says the country kept at sign-in and shown as a flag (server/src/geo.ts, migration 0031)', () => {
+    // The store forms ask what is collected; a flag on a public profile that the policy never
+    // mentions is the kind of gap a reviewer finds.
+    expect(lines).toMatch(/sign in[^.]*country/i);
+    expect(lines).toMatch(/flag/i);
+    expect(lines).toMatch(/profile/i);
+  });
+
+  it('covers the Android and iPhone apps, where the saved game is on the phone, not in a browser', () => {
+    expect(PRIVACY.intro).toMatch(/Android and iPhone apps/);
+    expect(lines).toMatch(/kept in your browser, or in the app on your phone/);
+  });
+});

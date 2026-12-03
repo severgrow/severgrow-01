@@ -83,3 +83,19 @@ describe('the shell\'s packages', () => {
     }
   });
 });
+
+describe('what Apple asks every upload to declare', () => {
+  it('the iPhone app carries a privacy file naming why it reads file dates (App Store upload rule)', () => {
+    // Since May 2024 an upload is refused unless the app says why it uses certain system calls. The
+    // file-saving plugin (sharing a card or a video) reads file dates; its own guide names the
+    // reason code C617.1. The file must also be IN the project, or Xcode never packs it.
+    const manifest = read('ios/App/App/PrivacyInfo.xcprivacy');
+    expect(manifest).toContain('<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>');
+    expect(manifest).toContain('<string>C617.1</string>');
+    expect(manifest).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);
+    expect(pkg.dependencies).toHaveProperty('@capacitor/filesystem');
+    const project = read('ios/App/App.xcodeproj/project.pbxproj');
+    expect(project).toContain('PrivacyInfo.xcprivacy in Resources */,');
+    expect(project).toMatch(/PrivacyInfo\.xcprivacy \*\/ = \{isa = PBXFileReference;/);
+  });
+});

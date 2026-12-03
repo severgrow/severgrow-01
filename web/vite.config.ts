@@ -4,7 +4,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { defineConfig } from 'vite';
 import { FEEDBACK, PRIVACY } from '../src/strings.js';
 import { TERMS } from './src/terms.js';
-import { writePrivacyPage, writeTermsPage } from './src/privacy-page.js';
+import { SUPPORT } from './src/support.js';
+import { writePrivacyPage, writeSupportPage, writeTermsPage } from './src/privacy-page.js';
 import { contentVersion, versionHeadAssets, versionManifestIcons } from './build-asset-versions.js';
 import { duelApiUrlFrom, duelRegionFrom } from './src/online/config.js';
 
@@ -134,6 +135,7 @@ export default defineConfig({
     // (one source of truth) and carries no external script or stylesheet.
     writePrivacyPage(PRIVACY, output);
     writeTermsPage(TERMS, output);
+    writeSupportPage(SUPPORT, output);
     if (channel === 'futa04' || channel === 'futa-test' || channel === 'futa05') {
       const path = resolve(output, 'manifest.webmanifest');
       const manifest = JSON.parse(readFileSync(path, 'utf8'));
@@ -177,6 +179,7 @@ export default defineConfig({
     const pages = readdirSync(output).filter((n) => n.endsWith('.html')).map((n) => resolve(output, n));
     if (existsSync(resolve(output, 'privacy/index.html'))) pages.push(resolve(output, 'privacy/index.html'));
     if (existsSync(resolve(output, 'terms/index.html'))) pages.push(resolve(output, 'terms/index.html'));
+    if (existsSync(resolve(output, 'support/index.html'))) pages.push(resolve(output, 'support/index.html'));
     for (const page of pages) {
       const html = readFileSync(page, 'utf8');
       const stamped = versionHeadAssets(html, hashOf);

@@ -209,6 +209,8 @@ want shown and it will add them. This policy was written to match the code; it i
 | Report contents | `web/src/feedback/core.ts` `buildContext`, server `cleanContext` |
 | Supabase EU (Ireland), GitHub Pages, Google | `docs/DEPLOY-ONLINE.md` (eu-west-1) |
 | Delete my account | `POST /v1/auth/google/delete` |
+| Country kept at sign-in as two letters, flag on the public profile, replaced by a later sign-in (2026-12-03) | `server/src/geo.ts` `requestCountry`, `server/src/accounts/country.ts`, migration `0031` (`player_countries`: player id, country, date) |
+| The apps: saved game on the phone; delivered by the stores (2026-12-03) | `docs/NATIVE-APPS.md` (the shell serves the same page and the same storage from the phone) |
 
 ## Testing tips
 

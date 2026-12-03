@@ -138,9 +138,11 @@ In this order. Items 1 and 2 have waiting time, so start them first.
    App Store Connect → Apps → **+** → bundle id `com.futasaku.app`.
 8. **Try it on real phones.** Android: download `futasaku-android-try-on-a-phone` from the workflow
    run and install the `.apk`. iPhone: the build appears in TestFlight after the workflow's iOS job.
-9. **Store pages.** Both stores need: screenshots taken on a phone, the texts below, the privacy
-   address `https://www.futasaku.com/privacy/`, a support address (`info@futasaku.com`), and the
-   questionnaires answered (prepared answers below). Upload the `.aab` to Google Play by hand
+9. **Store pages.** Both stores need: screenshots (prepared, or taken on a phone), the texts
+   below, the privacy address `https://www.futasaku.com/privacy/`, the support address
+   `https://www.futasaku.com/support/`, a contact email (`info@futasaku.com`), and the
+   questionnaires answered (prepared answers below). **Say "promote" first**, so the support page
+   exists on the website when a reviewer opens it. Upload the `.aab` to Google Play by hand
    (Testing → Closed testing → Create release).
 
 **The app id `com.futasaku.app` is permanent once either store has it.** If another one is wanted,
@@ -151,11 +153,82 @@ in step.
 
 | What | Why it waits | Blocks a release? |
 | --- | --- | --- |
-| **Sign in with Apple** | Needs the Apple account (a Services ID and key), then Supabase's Apple provider and a server route beside `/v1/auth/google`. | No: the iOS app signs in by email until then. Yes, before the Google key may appear on iOS. |
+| **Sign in with Apple** | It cannot be switched on or tried without the Apple Developer Program: Apple ties the capability to a paid account, and Supabase's Apple provider needs the app's registered id. See "Sign in with Apple: the plan" below. | No: the iOS app signs in by email code until then. Yes, before the Google key may appear on iOS. |
 | **Invite links open the app** | Android needs the site to publish `/.well-known/assetlinks.json` with the signing fingerprint (Play Console → App integrity); iOS needs `apple-app-site-association` with the Team ID and the Associated Domains capability. The Android side of the app is already prepared. | No: until then a link opens the website, which works. |
 | **Notifications** ("your turn") | The web version's are not live either (`feat/match-notifications`). The apps need Firebase (Android) and an Apple push key (iOS). | No. |
 | **iPad layout as a real iPad app** | Owner decision; needs iPad screenshots. | No. |
 | **Store upload from the workflow for Android** | Needs a Google Play service account. Uploading the `.aab` by hand works. | No. |
+
+## Sign in with Apple: the plan
+
+Not built yet, on purpose. The sign-in path is the most device-sensitive code in the game
+(`web/src/accounts/mount.ts` carries several fixes that were only found on a real phone), and this
+one cannot be run even once before the Apple account exists. It is the first job after approval,
+when it can be built and tried on an iPhone the same day. It does not hold up a release: Apple's rule
+4.8 only applies to an app that offers another company's sign-in, and the iOS app offers none.
+
+A player who made their account with Google on the website can still reach it in the iOS app: an
+email code sent to the same Gmail address signs in the same Supabase user, and the server finds the
+same player (`docs/EMAIL-ACCOUNTS.md`, "Identity and security contract"). **Not yet tried on live.**
+
+What the build will be (read from the code on 2026-12-03):
+
+- **App:** Apple's own sign-in sheet (a plugin), which returns a signed token. The page trades it at
+  Supabase (`/auth/v1/token?grant_type=id_token`) for the same kind of access token Google gives,
+  and from there `completeSignIn` runs unchanged. iOS only; Android and the website do not need it.
+- **Server:** a route `/v1/auth/apple` beside `/v1/auth/google` (same identity table, same Supabase
+  user id), and `apple` in the answer of `/v1/auth/methods`, so the key appears only once the server
+  says so.
+- **Supabase:** Authentication → Sign In / Providers → Apple → on, with `com.futasaku.app` under
+  Client IDs. The native route needs no secret that expires.
+- **Apple's deletion rule:** an app with Sign in with Apple must tell Apple when an account is
+  deleted (revoke the token). That needs an Apple key on the server and is part of the same job.
+- Once it works on a phone, `googleOffered` in `web/src/native/shell.ts` may offer Google on iOS too.
+
+## Ready before the accounts exist (done 2026-12-03)
+
+So that the day an account is approved is form-filling, not building:
+
+- **Addresses the forms ask for.** Privacy policy: `https://www.futasaku.com/privacy/`. Support:
+  `https://www.futasaku.com/support/` (new: `web/src/support.ts`). Google Play's "delete account"
+  address: the same support page, which says how to delete in the game and without it. **The
+  support page and the new privacy lines are on the website only after a promote**: promote before
+  submitting a form that names them, or the reviewer opens a missing page.
+- **Privacy policy now matches the forms.** It names the country kept at sign-in and its flag, and
+  covers the apps (`PRIVACY` in `src/strings.ts`, evidence in `docs/ACCOUNTS.md`).
+- **Apple's privacy file.** `ios/App/App/PrivacyInfo.xcprivacy` declares why the app reads file
+  dates (the file-saving plugin does, to share a card or a video). Without it App Store Connect
+  refuses the upload.
+- **Store pictures.** In preparation: a script that takes the screenshots both stores need from the
+  app build, at the exact sizes, and draws Google Play's 1024x500 banner. Screenshots taken on a
+  real phone are just as good.
+
+### What to paste into "Notes for the reviewer" (App Store) / "App access" (Google Play)
+
+> FUTASAKU is a two-player strategy card game. No account or login is needed: playing against the
+> computer works without an account, and "Play online" works as a guest. Signing in is optional and
+> keeps progress across devices; it uses a one-time code
+> sent by email (no password), so there is no demo password to give. The game is free, with no
+> purchases and no ads. Chat can be reported and blocked from the chat itself; the rules are at
+> https://www.futasaku.com/terms/ and help is at https://www.futasaku.com/support/.
+
+If a reviewer still asks for a demo account, give them a mailbox you control: sign in once with its
+address, and send them that mailbox's login.
+
+### Google Play "App content" answers (the short ones)
+
+| Question | Answer |
+| --- | --- |
+| Ads | No ads |
+| App access | All functionality is available without special access (paste the note above) |
+| Content rating questionnaire | Category: Game. Users can interact or exchange content: yes (chat). No violence, gambling, or purchases |
+| Target audience | 13 and over. Not designed for children |
+| News app / Health / Financial features / Government app | No |
+| Data safety | The list under "Data collected" below |
+| Account deletion address | `https://www.futasaku.com/support/` |
+
+Google also asks a new personal account to prove who you are (an identity document) and that you
+own an Android phone (by signing in to the Play Console app on it), before anything can be published.
 
 ## Things a reviewer or a store form will ask (prepared answers)
 
@@ -166,7 +239,7 @@ longer true.
   (`web/src/terms.ts`).
 - **Account needed?** No. The game plays as a guest; a reviewer needs no login. An account is optional.
 - **Account deletion:** in the app, Settings → "Delete my account". Google Play also asks for a web
-  address that explains deletion: the privacy page says how; a dedicated page may be asked for.
+  address that explains deletion: `https://www.futasaku.com/support/`.
 - **Chat and names (user-generated content):** there is a word filter, a rate limit, "Report
   message", "Block chat with opponent", an admin page that can silence a player, a switch that turns
   global chat off, published rules (Terms) and a contact address. That is the list Apple's rule 1.2
@@ -181,9 +254,8 @@ longer true.
   - Chat messages (kept 90 days) and problem reports — game function, moderation, support.
   - Usage (days opened, milestones) — own analytics; the player can switch it off.
   - Crash and problem reports with device model and screen size — diagnostics.
-  - **Country**, read from the network address and shown as a flag on the profile. Declare it as
-    approximate location. **The privacy policy does not mention it yet** (`PRIVACY` in
-    `src/strings.ts`): add a line before submitting, because the forms and the policy must agree.
+  - **Country**, read from the network address at sign-in and shown as a flag on the profile.
+    Declare it as approximate location. The privacy policy says so since 2026-12-03.
 - **Encryption question (Apple):** the app only uses ordinary HTTPS; `ITSAppUsesNonExemptEncryption`
   is already set to "no" in `ios/App/App/Info.plist`.
 - **EU trader status:** both stores ask whether the publisher is a trader under the EU's Digital
