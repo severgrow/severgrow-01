@@ -47,18 +47,22 @@ export type SkinFeel = {
   easing: string;
 };
 
-/** The most particles one landing may make. */
-export const FEEL_MAX_PARTICLES = 8;
+/** The most particles one landing may make (owner, 2026-12-03: "make it a bit smaller and lower the
+ *  capacity so it's not trying to be too loud"). */
+export const FEEL_MAX_PARTICLES = 5;
+/** Every particle's size, and how far it flies, against the first cut (same owner note). */
+export const FEEL_SIZE = 0.75;
+export const FEEL_REACH = 0.8;
 
 export const SKIN_FEEL: Readonly<Record<TerritoryId, SkinFeel>> = {
-  forest: { look: 'leaves and grass bits', shape: 'leaf', colours: ['#c8ec6c', '#8fd04a', '#e8f8a0'], count: 6, ms: 860, out: 34, lift: -16, arc: 22, sway: 5, flips: 3, spin: 150, grow: [1, 0.85], easing: 'cubic-bezier(.3,.7,.4,1)' },
-  ash: { look: 'embers', shape: 'ember', colours: ['#ffb347', '#ff7a1f', '#ffd76a'], count: 7, ms: 880, out: 12, lift: 52, arc: 0, sway: 6, flips: 0, spin: 0, grow: [1.1, 0.35], easing: 'cubic-bezier(.25,.6,.4,1)' },
-  water: { look: 'droplets', shape: 'drop', colours: ['#9fdcff', '#58b7ee', '#d4f0ff'], count: 6, ms: 700, out: 30, lift: -14, arc: 30, sway: 0, flips: 0, spin: 0, grow: [1, 0.75], easing: 'cubic-bezier(.3,.7,.4,1)' },
-  toxic: { look: 'bubbles', shape: 'bubble', colours: ['#c4ff5a', '#8be83f', '#eaffa8'], count: 5, ms: 820, out: 14, lift: 42, arc: 0, sway: 5, flips: 0, spin: 0, grow: [0.55, 1.35], easing: 'cubic-bezier(.3,.5,.5,1)' },
-  cap: { look: 'spores', shape: 'spore', colours: ['#bff5e6', '#8fe8cf', '#f2ede4'], count: 8, ms: 880, out: 30, lift: 18, arc: 6, sway: 6, flips: 0, spin: 0, grow: [0.7, 1.15], easing: 'cubic-bezier(.1,.6,.3,1)' },
-  dune: { look: 'a sand puff', shape: 'sand', colours: ['#b98443', '#d9a660', '#f0d59c'], count: 8, ms: 660, out: 42, lift: -4, arc: 10, sway: 0, flips: 0, spin: 0, grow: [1.3, 0.7], easing: 'cubic-bezier(.2,.75,.35,1)' },
-  sakura: { look: 'petals', shape: 'petal', colours: ['#ffc4d8', '#ff9fc0', '#ffe6ee'], count: 6, ms: 880, out: 32, lift: -20, arc: 24, sway: 6, flips: 3, spin: 200, grow: [1, 0.9], easing: 'cubic-bezier(.3,.7,.4,1)' },
-  void: { look: 'stars', shape: 'star', colours: ['#e2d6ff', '#f2ede4', '#b39bff'], count: 6, ms: 760, out: 30, lift: 8, arc: 4, sway: 0, flips: 0, spin: 90, grow: [0.3, 1.05], easing: 'cubic-bezier(.2,.7,.35,1)' },
+  forest: { look: 'leaves and grass bits', shape: 'leaf', colours: ['#c8ec6c', '#8fd04a', '#e8f8a0'], count: 4, ms: 860, out: 34, lift: -16, arc: 22, sway: 5, flips: 3, spin: 150, grow: [1, 0.85], easing: 'cubic-bezier(.3,.7,.4,1)' },
+  ash: { look: 'embers', shape: 'ember', colours: ['#ffb347', '#ff7a1f', '#ffd76a'], count: 5, ms: 880, out: 12, lift: 52, arc: 0, sway: 6, flips: 0, spin: 0, grow: [1.1, 0.35], easing: 'cubic-bezier(.25,.6,.4,1)' },
+  water: { look: 'droplets', shape: 'drop', colours: ['#9fdcff', '#58b7ee', '#d4f0ff'], count: 4, ms: 700, out: 30, lift: -14, arc: 30, sway: 0, flips: 0, spin: 0, grow: [1, 0.75], easing: 'cubic-bezier(.3,.7,.4,1)' },
+  toxic: { look: 'bubbles', shape: 'bubble', colours: ['#c4ff5a', '#8be83f', '#eaffa8'], count: 3, ms: 820, out: 14, lift: 42, arc: 0, sway: 5, flips: 0, spin: 0, grow: [0.55, 1.35], easing: 'cubic-bezier(.3,.5,.5,1)' },
+  cap: { look: 'spores', shape: 'spore', colours: ['#bff5e6', '#8fe8cf', '#f2ede4'], count: 5, ms: 880, out: 30, lift: 18, arc: 6, sway: 6, flips: 0, spin: 0, grow: [0.7, 1.15], easing: 'cubic-bezier(.1,.6,.3,1)' },
+  dune: { look: 'a sand puff', shape: 'sand', colours: ['#b98443', '#d9a660', '#f0d59c'], count: 5, ms: 660, out: 42, lift: -4, arc: 10, sway: 0, flips: 0, spin: 0, grow: [1.3, 0.7], easing: 'cubic-bezier(.2,.75,.35,1)' },
+  sakura: { look: 'petals', shape: 'petal', colours: ['#ffc4d8', '#ff9fc0', '#ffe6ee'], count: 4, ms: 880, out: 32, lift: -20, arc: 24, sway: 6, flips: 3, spin: 200, grow: [1, 0.9], easing: 'cubic-bezier(.3,.7,.4,1)' },
+  void: { look: 'stars', shape: 'star', colours: ['#e2d6ff', '#f2ede4', '#b39bff'], count: 4, ms: 760, out: 30, lift: 8, arc: 4, sway: 0, flips: 0, spin: 90, grow: [0.3, 1.05], easing: 'cubic-bezier(.2,.7,.35,1)' },
 };
 
 const circle = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
@@ -143,19 +147,19 @@ export const feelParticles = (set: TerritoryId, x: number, y: number, f: number)
   for (let i = 0; i < n; i++) {
     const z = DEPTH[i % DEPTH.length]!;
     const a = -Math.PI / 2 + i * GOLDEN;
-    const reach = s.out * z * (0.65 + 0.35 * ((i * 7) % 5) / 4);
+    const reach = s.out * FEEL_REACH * z * (0.65 + 0.35 * ((i * 7) % 5) / 4);
     const side = i % 2 ? -1 : 1;
     // Sand stays low and wide; embers and bubbles go up in a narrow column.
     const dx = Math.cos(a) * reach;
-    const dy = (s.shape === 'sand' ? Math.sin(a) * reach * 0.35 : Math.sin(a) * reach * 0.5) - s.lift * z;
-    const arc = s.arc * z;
-    const peak = r2(0.55 + 0.4 * Math.min(z, 1.1) / 1.1);
+    const dy = (s.shape === 'sand' ? Math.sin(a) * reach * 0.35 : Math.sin(a) * reach * 0.5) - s.lift * FEEL_REACH * z;
+    const arc = s.arc * FEEL_REACH * z;
+    const peak = r2(0.48 + 0.34 * Math.min(z, 1.1) / 1.1);
     const [g0, g1] = s.grow;
     const frames: Keyframe[] = STEPS.map((t) => {
       // Up first, then gravity: a parabola on top of the straight line out.
       const px = dx * t + side * s.sway * Math.sin(t * Math.PI * 2);
       const py = dy * t - arc * 4 * t * (1 - t);
-      const size = (g0 + (g1 - g0) * t) * z;
+      const size = (g0 + (g1 - g0) * t) * z * FEEL_SIZE;
       // A half-turn in depth: the particle narrows to its edge and opens again.
       const flat = s.flips ? Math.max(0.18, Math.abs(Math.cos(t * Math.PI * s.flips + i))) : 1;
       const opacity = t === 0 || t === 1 ? 0 : t <= 0.14 ? peak : t >= 0.84 ? r2(peak * 0.7) : peak;

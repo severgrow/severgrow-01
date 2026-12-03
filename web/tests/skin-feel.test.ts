@@ -11,8 +11,8 @@
 // The look in a real browser (and a picture of each effect mid-flight) is web/e2e/skin-feel.ts's job.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { ACCENT_KINDS, ACCENT_MAX_MS, ACCENT_PEAK, accentFor, renderAccent } from '../src/ui/skin-accent.js';
-import { FEEL_MAX_PARTICLES, PRELOAD_CAP_MS, SKIN_FEEL, SKIN_FEEL_CSS, feelGradients, feelParticles, mountSkinFeel, preloadSets } from '../src/ui/skin-feel.js';
+import { ACCENT_GAIN, ACCENT_KINDS, ACCENT_MAX_MS, ACCENT_PEAK, accentFor, renderAccent } from '../src/ui/skin-accent.js';
+import { FEEL_MAX_PARTICLES, FEEL_REACH, FEEL_SIZE, PRELOAD_CAP_MS, SKIN_FEEL, SKIN_FEEL_CSS, feelGradients, feelParticles, mountSkinFeel, preloadSets } from '../src/ui/skin-feel.js';
 import { TERRITORY_IDS, faSetUrls } from '../src/ui/forestAsh.js';
 import type { TerritoryId } from '../src/ui/forestAsh.js';
 
@@ -43,6 +43,22 @@ describe('#5 every set has its own growth effect', () => {
     expect(slow[0]!.ms).toBe(normal[0]!.ms * 2);
     const source = readFileSync(new URL('../src/ui/skin-feel.ts', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/skin-accent.ts', import.meta.url), 'utf8');
     expect(source).not.toMatch(/Math\.random|Date\.now|requestAnimationFrame|setInterval/);
+  });
+});
+
+describe('#5 small and quiet (owner, 2026-12-03: "make it a bit smaller and lower the capacity so it\'s not trying to be too loud")', () => {
+  it('at most five particles a landing, a quarter smaller, flying a fifth less far, fainter', () => {
+    expect(FEEL_MAX_PARTICLES).toBe(5);
+    expect(FEEL_SIZE).toBeLessThanOrEqual(0.75);
+    expect(FEEL_REACH).toBeLessThanOrEqual(0.8);
+    for (const id of TERRITORY_IDS) {
+      const plan = feelParticles(id, 0, 0, 1);
+      expect(plan.length, id).toBeLessThanOrEqual(5);
+      for (const p of plan) for (const k of p.frames) expect(Number(k.opacity), id).toBeLessThanOrEqual(0.82);
+    }
+  });
+  it('the sound accent plays quieter than the first cut', () => {
+    expect(ACCENT_GAIN).toBeLessThanOrEqual(0.2);
   });
 });
 

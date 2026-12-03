@@ -29,7 +29,7 @@ export const ACCENT_MAX_MS = 320;
 /** Every buffer's loudest sample. */
 export const ACCENT_PEAK = 0.35;
 /** The gain an accent plays at on the effects bus (quiet: the landing sound stays in front). */
-export const ACCENT_GAIN = 0.32;
+export const ACCENT_GAIN = 0.2; // owner, 2026-12-03: "not trying to be too loud" (was 0.32)
 
 /** A seeded LCG giving -1..1. */
 const noise = (seed: number) => {
