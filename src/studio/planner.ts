@@ -3,6 +3,7 @@
 import { FORMATS, FORMAT_INFO, fits, hooksFor } from './script.js';
 import type { FormatId } from './script.js';
 import { isBlitzBoard } from './finder.js';
+import { exciting } from './excitement.js';
 import type { Moment, MomentDifficulty } from './moments.js';
 
 export const PLATFORMS = ['tiktok', 'yt', 'ig'] as const;
@@ -138,9 +139,16 @@ export const momentsFor = (
     tale?: number;
     /** Won games first (they end on the planet): the owner's "make it easy to regenerate on clips with won". */
     won?: boolean;
+    /**
+     * EXCITING MOVES ONLY (owner, 2026-12-03: "a filter that will narrow clips down to most exciting
+     * ones, so there's no wack weak moves on it -- unless they're followed by a game changing move in
+     * either way"): only moments `exciting` passes (src/studio/excitement.ts). When none is left for
+     * a format the answer is null; nothing weaker is picked in its place.
+     */
+    exciting?: boolean;
   } = {},
 ): Moment[] | null => {
-  const free = (m: Moment): boolean => !used.has(m.id);
+  const free = (m: Moment): boolean => !used.has(m.id) && (!o.exciting || exciting(m, format));
   const offBoard = (m: Moment): boolean => !o.boards?.has(boardOf(m));
   if (format === 'emh') {
     const picks: Moment[] = [];
@@ -356,7 +364,7 @@ export type WeekPlan = { clips: PlannedClip[]; moments: Map<string, Moment[]>; s
  * "Generate a week": 7-14 clips in a sensible rotation, mixed difficulty, no moment used before
  * and no board twice in the week. The state is not changed; `acceptPlan` records the result.
  */
-export const planWeek = (library: readonly Moment[], state: StudioState, count: number, today: string, o: { won?: boolean; moves?: 1 | 2 | 3 } = {}): WeekPlan => {
+export const planWeek = (library: readonly Moment[], state: StudioState, count: number, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean } = {}): WeekPlan => {
   const rotation = weekRotation(count, formatWeights(state), difficultyWeights(state), o.moves);
   const used = usedMomentIds(state);
   const boards = new Set<string>();
@@ -368,9 +376,10 @@ export const planWeek = (library: readonly Moment[], state: StudioState, count: 
   rotation.forEach((slot, i) => {
     const tale = slot.format === 'story' || slot.format === 'saga' ? tales++ : 0;
     const won = !!o.won;
-    const picks = momentsFor(slot.format, library, used, 0, { boards, difficulty: slot.difficulty, tale, won }) ?? momentsFor(slot.format, library, used, 0, { boards, tale, won });
+    const only = !!o.exciting;
+    const picks = momentsFor(slot.format, library, used, 0, { boards, difficulty: slot.difficulty, tale, won, exciting: only }) ?? momentsFor(slot.format, library, used, 0, { boards, tale, won, exciting: only });
     if (!picks) {
-      skipped.push(`${FORMAT_INFO[slot.format].name}: no unused moment left (${FORMAT_INFO[slot.format].needs}). Find more moments.`);
+      skipped.push(`${FORMAT_INFO[slot.format].name}: no unused ${only ? 'exciting ' : ''}moment left (${FORMAT_INFO[slot.format].needs}). ${only ? 'Turn off "Exciting moves only", or find more moments.' : 'Find more moments.'}`);
       return;
     }
     const number = counters[slot.format]++;

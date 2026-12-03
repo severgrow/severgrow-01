@@ -671,6 +671,24 @@ try {
   const wp = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await wp.goto(`http://localhost:${port}/`);
   await wp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+  // owner, 2026-12-03: "a filter that will narrow clips down to most exciting ones, so there's no wack
+  // weak moves on it -- unless they're followed by a game changing move in either way"
+  check(await wp.getByLabel('Exciting moves only').isChecked(), '"Exciting moves only" is there, and on from the start');
+  const thrill = await wp.evaluate(async (root) => {
+    const X = await import(/* @vite-ignore */ `/@fs${root}src/studio/excitement.ts`);
+    const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
+    const door = (window as unknown as { __studio: { plan: (n: number, saved: unknown, day: string, o: { exciting?: boolean }) => { clips: { format: string; momentIds: string[] }[] } } }).__studio;
+    const out: Record<string, { clips: number; weak: number }> = {};
+    for (const [name, exciting] of [['on', true], ['off', false]] as const) {
+      const plan = door.plan(14, null, '2026-12-03', { exciting });
+      let weak = 0;
+      for (const clip of plan.clips) for (const id of clip.momentIds) if (!X.exciting((lib.moments as { id: string }[]).find((m) => m.id === id), clip.format)) weak++;
+      out[name] = { clips: plan.clips.length, weak };
+    }
+    return out;
+  }, ROOT);
+  check(thrill.on!.clips >= 12 && thrill.on!.weak === 0, `with it on, a two-week plan has ${thrill.on!.clips} clips and none of them shows a weak move left hanging (${thrill.on!.weak})`);
+  check(thrill.off!.weak >= 1, `with it off the same plan would hold ${thrill.off!.weak} such clips: the filter does take something out`);
   await wp.getByLabel('Won games first').check();
   await wp.selectOption('select[aria-label="How many"]', '7');
   await wp.click('.st-controls .st-btn.primary');
@@ -786,7 +804,8 @@ try {
   await dp.click('.st-card.ready canvas');
   await dp.waitForSelector('.st-share');
   await dp.click('.st-share');
-  await dp.waitForFunction(() => document.querySelector('.st-share')?.textContent === 'Post on TikTok', null, { timeout: 180_000 });
+  // (GitHub's small machine makes about one frame a second: the same generous wait as on the phone page)
+  await dp.waitForFunction(() => document.querySelector('.st-share')?.textContent === 'Post on TikTok', null, { timeout: 900_000 });
   const [, saved] = await Promise.all([dp.waitForEvent('popup'), dp.waitForEvent('download'), dp.click('.st-share')]);
   await dp.waitForFunction(() => /upload page is open/.test(document.querySelector('.st-status')?.textContent ?? ''), null, { timeout: 10_000 });
   check(asked.some((u) => u.startsWith('https://www.tiktok.com/upload')), `without a share sheet, TikTok's upload page is opened in a new tab (${asked[0] ?? 'nothing asked'})`);

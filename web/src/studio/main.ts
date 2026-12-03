@@ -289,6 +289,11 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const bedOn = (): boolean => bedBox.checked;
   // won games first: their clips end on the planet (the board becomes a tile and lands there)
   const wonBox = h('input', { type: 'checkbox' });
+  // EXCITING MOVES ONLY, on unless the owner turns it off (owner, 2026-12-03: "a filter that will
+  // narrow clips down to most exciting ones, so there's no wack weak moves on it -- unless they're
+  // followed by a game changing move in either way"): see src/studio/excitement.ts
+  const excitingBox = h('input', { type: 'checkbox', checked: true });
+  excitingBox.checked = true;
   const empty = h('p', { class: 'st-empty', text: 'Press Generate. Every clip is a real position from a real game, with the correct answer.' });
 
   const generate = (): void => {
@@ -300,7 +305,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const skipped: string[] = [];
     if (format === 'week') {
       const moves = movesWanted();
-      const plan = planWeek(pool(), state, count, todayText(), moves ? { won: wonBox.checked, moves } : { won: wonBox.checked });
+      const plan = planWeek(pool(), state, count, todayText(), moves ? { won: wonBox.checked, exciting: excitingBox.checked, moves } : { won: wonBox.checked, exciting: excitingBox.checked });
       for (const clip of plan.clips) drafts.push(makeItem(clip, plan.moments.get(clip.id)!, false));
       skipped.push(...plan.skipped);
     } else {
@@ -308,9 +313,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       const boards = new Set<string>();
       let number = state.counters[format];
       for (let i = 0; i < count; i++) {
-        const picks = momentsFor(format, pool(), used, 0, { boards, difficulty, tale: i, won: wonBox.checked });
+        const picks = momentsFor(format, pool(), used, 0, { boards, difficulty, tale: i, won: wonBox.checked, exciting: excitingBox.checked });
         if (!picks) {
-          skipped.push(`${FORMAT_INFO[format].name}: no unused moment left (${FORMAT_INFO[format].needs}).`);
+          skipped.push(excitingBox.checked ? `${FORMAT_INFO[format].name}: no unused exciting moment left (${FORMAT_INFO[format].needs}). Turn off "Exciting moves only", or find more moments.` : `${FORMAT_INFO[format].name}: no unused moment left (${FORMAT_INFO[format].needs}).`);
           break;
         }
         for (const m of picks) {
@@ -485,7 +490,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   });
 
   makeView.append(...kids(
-    h('div', { class: 'st-controls' }, formatSelect, countSelect, movesSelect, diffSelect, speedSelect, fpsSelect, h('label', { class: 'st-check', title: 'The game\'s own notes, an octave down, in a long room, very quiet under every clip' }, bedBox, h('span', { text: 'Background notes' })), h('label', { class: 'st-check', title: 'Pick won games first. A won clip ends on the planet: the board becomes a tile and lands there.' }, wonBox, h('span', { text: 'Won games first' })), button('Generate', generate, 'primary')),
+    h('div', { class: 'st-controls' }, formatSelect, countSelect, movesSelect, diffSelect, speedSelect, fpsSelect, h('label', { class: 'st-check', title: 'The game\'s own notes, an octave down, in a long room, very quiet under every clip' }, bedBox, h('span', { text: 'Background notes' })), h('label', { class: 'st-check', title: 'Pick won games first. A won clip ends on the planet: the board becomes a tile and lands there.' }, wonBox, h('span', { text: 'Won games first' })), h('label', { class: 'st-check', title: 'Only games where every move shown is a strong one. A small move (under 4 points and under 3 tiles) is allowed only when the very next move changes the game, for either side.' }, excitingBox, h('span', { text: 'Exciting moves only' })), button('Generate', generate, 'primary')),
     !support.video ? h('p', { class: 'st-warn', text: `${support.reason} You can still browse, pick clips and copy captions here.` }) : !support.aac ? h('p', { class: 'st-warn', text: support.reason }) : null,
     h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, findButton, selectAll),
     empty,
@@ -683,9 +688,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
           item.reroll++;
           const used = usedMomentIds(state);
           for (const other of items) if (other !== item) for (const m of other.moments) used.add(m.id);
-          const picks = momentsFor(item.clip.format, pool(), used, item.reroll, item.clip.difficulty && item.clip.format === 'spot' ? { difficulty: item.clip.difficulty } : {});
+          const picks = momentsFor(item.clip.format, pool(), used, item.reroll, item.clip.difficulty && item.clip.format === 'spot' ? { difficulty: item.clip.difficulty, exciting: excitingBox.checked } : { exciting: excitingBox.checked });
           if (!picks) {
-            note('No other unused moment fits this format. Find fresh moments.');
+            note(excitingBox.checked ? 'No other unused exciting moment fits this format. Turn off "Exciting moves only", or find fresh moments.' : 'No other unused moment fits this format. Find fresh moments.');
             return;
           }
           item.moments = picks;
@@ -904,7 +909,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   (window as unknown as { __studio: unknown }).__studio = {
     ready: true,
     library: () => ({ moments: pool().length, games: library.games, found: library.foundTotal }),
-    plan: (count: number, saved: unknown, today: string, o: { won?: boolean; moves?: 1 | 2 | 3 } = {}) => {
+    plan: (count: number, saved: unknown, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean } = {}) => {
       const plan = planWeek(pool(), parseState(saved), count, today, o);
       return { clips: plan.clips, skipped: plan.skipped };
     },
