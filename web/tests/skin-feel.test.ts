@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { ACCENT_KINDS, ACCENT_MAX_MS, ACCENT_PEAK, accentFor, renderAccent } from '../src/ui/skin-accent.js';
-import { FEEL_MAX_PARTICLES, PRELOAD_CAP_MS, SKIN_FEEL, feelParticles, mountSkinFeel, preloadSets } from '../src/ui/skin-feel.js';
+import { FEEL_MAX_PARTICLES, PRELOAD_CAP_MS, SKIN_FEEL, SKIN_FEEL_CSS, feelGradients, feelParticles, mountSkinFeel, preloadSets } from '../src/ui/skin-feel.js';
 import { TERRITORY_IDS, faSetUrls } from '../src/ui/forestAsh.js';
 import type { TerritoryId } from '../src/ui/forestAsh.js';
 
@@ -43,6 +43,40 @@ describe('#5 every set has its own growth effect', () => {
     expect(slow[0]!.ms).toBe(normal[0]!.ms * 2);
     const source = readFileSync(new URL('../src/ui/skin-feel.ts', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/skin-accent.ts', import.meta.url), 'utf8');
     expect(source).not.toMatch(/Math\.random|Date\.now|requestAnimationFrame|setInterval/);
+  });
+});
+
+describe('#5 the particles look lit and solid, cheaply (owner, 2026-12-03: "a bit cheap and super flat 2d")', () => {
+  it('every particle is filled with one of its set\'s gradients, lit from the upper left; no outline, no filter', () => {
+    for (const id of TERRITORY_IDS) {
+      const ids = new Set(feelGradients(id).map((g) => `url(#${g.id})`));
+      for (const p of feelParticles(id, 0, 0, 1)) expect(ids.has(p.fill), id).toBe(true);
+      for (const g of feelGradients(id)) {
+        expect(g.fx, id).toBeLessThanOrEqual(0.5);
+        expect(g.fy, id).toBeLessThanOrEqual(0.5);
+        expect(g.stops.length, id).toBeGreaterThanOrEqual(3);
+      }
+    }
+    expect(SKIN_FEEL_CSS).not.toMatch(/filter|blur|stroke-width/);
+    expect(SKIN_FEEL_CSS).toMatch(/stroke: none/);
+  });
+  it('glowing sets fade to nothing at the edge: light, not a disc', () => {
+    for (const id of ['ash', 'cap', 'void'] as const) {
+      for (const g of feelGradients(id)) expect(g.stops.at(-1)![2], id).toBe(0);
+    }
+  });
+  it('leaves and petals tumble in depth, rise and then fall; near particles are bigger and drawn last', () => {
+    for (const id of ['forest', 'sakura'] as const) {
+      const p = feelParticles(id, 0, 0, 1)[0]!;
+      const widths = p.frames.map((k) => Number(/scale\(([-\d.]+),/.exec(String(k.transform))![1]));
+      const heights = p.frames.map((k) => Number(/scale\([-\d.]+,([-\d.]+)\)/.exec(String(k.transform))![1]));
+      expect(widths.some((w, i) => w < heights[i]! * 0.6), id).toBe(true);
+    }
+    const plan = feelParticles('water', 0, 0, 1);
+    const ys = plan.map((p) => p.frames.map((k) => Number(/translate\([-\d.]+px,([-\d.]+)px\)/.exec(String(k.transform))![1])));
+    expect(ys.some((y) => Math.min(...y) < y.at(-1)!), 'goes up before it comes down').toBe(true);
+    const size = (p: (typeof plan)[number]) => Number(/scale\([-\d.]+,([-\d.]+)\)/.exec(String(p.frames[0]!.transform))![1]);
+    expect(size(plan[0]!)).toBeLessThan(size(plan.at(-1)!));
   });
 });
 
