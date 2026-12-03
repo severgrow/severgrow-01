@@ -16,7 +16,7 @@ import type { FinderReply, FinderRequest } from './finder.worker.js';
 import { MIX_SAMPLE_RATE } from '../../../src/studio/loudness.js';
 import type { Moment, MomentDifficulty } from '../../../src/studio/moments.js';
 import { verifyMoment } from '../../../src/studio/moments.js';
-import { FORMATS, FORMAT_INFO, FRAME, buildAnswerScript, buildScript, hooksFor } from '../../../src/studio/script.js';
+import { FORMATS, FORMAT_INFO, FRAME, WIN_ENDING_FORMATS, buildAnswerScript, buildScript, hooksFor } from '../../../src/studio/script.js';
 import type { ClipScript, FormatId } from '../../../src/studio/script.js';
 import {
   PLATFORMS, PLATFORM_NAME, acceptPlan, logPost, momentsFor, parseState, planWeek, recommend, removePost, statsBy, usedMomentIds,
@@ -43,6 +43,8 @@ type Item = {
   selected: boolean;
   kept: boolean;
   reroll: number;
+  /** A won clip ends on the planet (the board becomes a tile and lands there) unless this is off. */
+  planetEnding: boolean;
   visible: boolean;
   t0: number;
 };
@@ -185,7 +187,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     loading = false;
   };
 
-  const labelOf = (item: Item): string => `${item.clip.id.toUpperCase()} · ${FORMAT_INFO[item.clip.format].name}${item.clip.difficulty ? ` · ${item.clip.difficulty}` : ''}`;
+  const labelOf = (item: Item): string => `${item.clip.id.toUpperCase()} · ${FORMAT_INFO[item.clip.format].name}${item.clip.difficulty ? ` · ${item.clip.difficulty}` : ''}${item.script.endCard.win ? ' · won, ends on the planet' : ''}`;
 
   const makeItem = (clip: PlannedClip, moments: Moment[], kept: boolean): Item => {
     const script = buildScript(clip.format, moments, { number: clip.number, hookVariant: clip.hookVariant });
@@ -197,7 +199,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       h('div', { class: 'st-phone' }, canvas, h('span', { class: 'st-phone-wait', text: 'Drawing…' })),
       h('div', { class: 'st-card-foot' }, h('label', { class: 'st-pick-wrap' }, pick, h('span', { text: 'Select' })), h('div', { class: 'st-card-text' }, caption, hook)),
     );
-    const item: Item = { clip: { ...clip, hookText: script.hookText }, moments, script, kit: postKit(script), art: null, canvas, card, selected: false, kept, reroll: 0, visible: false, t0: performance.now() };
+    const item: Item = { clip: { ...clip, hookText: script.hookText }, moments, script, kit: postKit(script), art: null, canvas, card, selected: false, kept, reroll: 0, planetEnding: true, visible: false, t0: performance.now() };
     caption.textContent = `${labelOf(item)}${kept ? ' · kept' : ''}`;
     hook.textContent = `"${script.hookText}"`;
     pick.addEventListener('change', () => {
@@ -268,6 +270,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const bedBox = h('input', { type: 'checkbox', checked: true });
   bedBox.checked = true;
   const bedOn = (): boolean => bedBox.checked;
+  // won games first: their clips end on the planet (the board becomes a tile and lands there)
+  const wonBox = h('input', { type: 'checkbox' });
   const empty = h('p', { class: 'st-empty', text: 'Press Generate. Every clip is a real position from a real game, with the correct answer.' });
 
   const generate = (): void => {
@@ -278,7 +282,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const drafts: Item[] = [];
     const skipped: string[] = [];
     if (format === 'week') {
-      const plan = planWeek(pool(), state, count, todayText());
+      const plan = planWeek(pool(), state, count, todayText(), { won: wonBox.checked });
       for (const clip of plan.clips) drafts.push(makeItem(clip, plan.moments.get(clip.id)!, false));
       skipped.push(...plan.skipped);
     } else {
@@ -286,7 +290,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       const boards = new Set<string>();
       let number = state.counters[format];
       for (let i = 0; i < count; i++) {
-        const picks = momentsFor(format, pool(), used, 0, { boards, difficulty, tale: i });
+        const picks = momentsFor(format, pool(), used, 0, { boards, difficulty, tale: i, won: wonBox.checked });
         if (!picks) {
           skipped.push(`${FORMAT_INFO[format].name}: no unused moment left (${FORMAT_INFO[format].needs}).`);
           break;
@@ -463,7 +467,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   });
 
   makeView.append(...kids(
-    h('div', { class: 'st-controls' }, formatSelect, countSelect, diffSelect, fpsSelect, h('label', { class: 'st-check', title: 'The game\'s own notes, an octave down, in a long room, very quiet under every clip' }, bedBox, h('span', { text: 'Background notes' })), button('Generate', generate, 'primary')),
+    h('div', { class: 'st-controls' }, formatSelect, countSelect, diffSelect, fpsSelect, h('label', { class: 'st-check', title: 'The game\'s own notes, an octave down, in a long room, very quiet under every clip' }, bedBox, h('span', { text: 'Background notes' })), h('label', { class: 'st-check', title: 'Pick won games first. A won clip ends on the planet: the board becomes a tile and lands there.' }, wonBox, h('span', { text: 'Won games first' })), button('Generate', generate, 'primary')),
     !support.video ? h('p', { class: 'st-warn', text: `${support.reason} You can still browse, pick clips and copy captions here.` }) : !support.aac ? h('p', { class: 'st-warn', text: support.reason }) : null,
     h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, findButton, selectAll),
     empty,
@@ -537,7 +541,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   };
 
   const rebuild = async (item: Item, reloadArt: boolean): Promise<void> => {
-    item.script = buildScript(item.clip.format, item.moments, { number: item.clip.number, hookVariant: item.clip.hookVariant });
+    item.script = buildScript(item.clip.format, item.moments, { number: item.clip.number, hookVariant: item.clip.hookVariant, planetEnding: item.planetEnding });
     item.clip = { ...item.clip, hookText: item.script.hookText, momentIds: item.moments.map((m) => m.id), difficulty: item.clip.format === 'spot' || item.clip.format === 'blitz' ? item.moments[0]!.difficulty : null };
     item.kit = postKit(item.script);
     refreshCard(item);
@@ -667,6 +671,11 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
           item.moments = picks;
           void rebuild(item, true);
         }),
+        // a won game ends on the planet; one tap takes that ending off or puts it back
+        item.script.facts.wins && WIN_ENDING_FORMATS.includes(item.clip.format) ? button(item.planetEnding ? 'Ending: tile to the planet' : 'Ending: plain card', () => {
+          item.planetEnding = !item.planetEnding;
+          void rebuild(item, false);
+        }, item.planetEnding ? 'on' : '') : null,
         item.kept ? null : button('Keep in the plan', () => {
           keep(item);
           paintSide(item);
@@ -859,17 +868,17 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
 
   // ---- the command-line exporter's door (scripts/studio-export.ts drives this in headless Chromium)
   const files = new Map<string, Uint8Array>();
-  type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps?: 30 | 60; silent?: boolean; answer?: boolean; bed?: boolean };
+  type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps?: 30 | 60; silent?: boolean; answer?: boolean; bed?: boolean; planetEnding?: boolean };
   (window as unknown as { __studio: unknown }).__studio = {
     ready: true,
     library: () => ({ moments: pool().length, games: library.games, found: library.foundTotal }),
-    plan: (count: number, saved: unknown, today: string) => {
-      const plan = planWeek(pool(), parseState(saved), count, today);
+    plan: (count: number, saved: unknown, today: string, o: { won?: boolean } = {}) => {
+      const plan = planWeek(pool(), parseState(saved), count, today, o);
       return { clips: plan.clips, skipped: plan.skipped };
     },
     run: async (spec: Spec) => {
       const moments = spec.momentIds.map(find).filter((m): m is Moment => !!m);
-      const script = spec.answer ? buildAnswerScript(moments[0]!, spec.number) : buildScript(spec.format, moments, { number: spec.number, hookVariant: spec.hookVariant });
+      const script = spec.answer ? buildAnswerScript(moments[0]!, spec.number) : buildScript(spec.format, moments, { number: spec.number, hookVariant: spec.hookVariant, planetEnding: spec.planetEnding !== false });
       const out = await exportClip(script, { fps: spec.fps ?? 30, silent: !!spec.silent, bed: spec.bed !== false });
       const name = `${script.id}${spec.answer ? '-answer' : ''}${spec.silent ? '-silent' : ''}`;
       files.set(`${name}.mp4`, out.mp4);

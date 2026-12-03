@@ -159,7 +159,7 @@ describe('the site name on a clip', () => {
   });
 
   it('is bigger on the end card than under the board, and as wide as words may safely be', () => {
-    const card = painter.slice(painter.indexOf('const drawEndCard'), painter.indexOf('const drawSafeZones'));
+    const card = painter.slice(painter.indexOf('const drawEndWords'), painter.indexOf('const drawEndCard'));
     // (it is drawn on a small layer of its own, so the light that crosses it touches only the letters)
     const cap = Number(/drawSiteName\(lg, box\.w \/ 2, \d+, (\d+), 1, TEXT_COLUMN\.width\)/.exec(card)?.[1]);
     expect(cap).toBeGreaterThanOrEqual(60);
@@ -168,32 +168,52 @@ describe('the site name on a clip', () => {
   });
 });
 
-describe('the foot of the end card', () => {
-  // owner, 2026-12-02: "with typeface font we use say 'Open Beta - Sign up now' ... nicely aligned
-  // and spaced with all the rest but put it at the bottom. Stylish." (A second line, "Android and iOS
-  // soon", was asked for and taken out again the same day.)
+describe('the words of the end card', () => {
+  // OWNER CHANGED THE RULE (2026-12-02): "Delete free no download and put Futasaku.com under the kanji
+  // logo. No em dash. No hairline divider." (Before: mark, line, address, FREE. NO DOWNLOAD., and a
+  // hairline over "OPEN BETA — SIGN UP NOW". A second foot line, "Android and iOS soon", was asked
+  // for and taken out again the same day.)
   const painter = read('../src/studio/render.ts');
   const foot = painter.slice(painter.indexOf('const drawEndFoot'), painter.indexOf('/** How much of the frame the end card covers'));
+  const words = painter.slice(painter.indexOf('const drawEndWords'), painter.indexOf('const drawEndCard'));
+  const top = /END_TOP = Object\.freeze\(\{ mark: (\d+), site: (\d+), tagline: (\d+) \}\)/.exec(painter)!.slice(1).map(Number) as [number, number, number];
+  const at = Number(/END_FOOT = Object\.freeze\(\{ beta: \{ foot: (\d+), cap: \d+ \} \}\)/.exec(painter)![1]);
 
-  it('says the one line, in the menu\'s own face, never in the display\'s dots', () => {
-    expect(painter).toContain("beta: 'OPEN BETA — SIGN UP NOW',");
-    expect(foot).toMatch(/g\.font = `800 \$\{[^`]+\}px \$\{NAME_FACE\}`/);
-    expect(foot).not.toContain('drawLedLines');
+  it('reads mark, FUTASAKU.COM straight under it, the line, and the foot, in that order', () => {
+    expect(top[0]).toBeLessThan(top[1]);
+    expect(top[1]).toBeLessThan(top[2]);
+    expect(top[2] + 210).toBeLessThan(at);
+    const order = ['art.wordmark', 'drawSiteName(', 'END_LINES.tagline', 'drawEndFoot('].map((x) => words.indexOf(x));
+    expect(order.every((x) => x > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // the address is the next thing under the mark, close to it (its capitals end at `site`)
+    expect(top[1] - top[0]).toBeLessThanOrEqual(240);
+  });
+
+  it('has no "free, no download", no em dash and no hairline', () => {
+    expect(painter).not.toMatch(/NO DOWNLOAD|free:/);
+    const lines = painter.slice(painter.indexOf('export const END_LINES'), painter.indexOf('export const END_TOP'));
+    expect(lines).toContain("beta: 'OPEN BETA · SIGN UP NOW',");
+    expect(lines.replace(/\/\*\*[^]*?\*\//g, '')).not.toMatch(/[—–]/);
+    expect(painter).not.toContain('END_FOOT.rule');
+    expect(painter.slice(painter.indexOf('export const END_FOOT'), painter.indexOf('const drawEndFoot'))).not.toContain('rule');
+    expect(foot).not.toMatch(/fillRect|lineTo|stroke\(/);
     // the line that was taken out stays out
     expect(painter).not.toMatch(/soon:|drawMark|@android|@apple/);
   });
 
-  it('stands at the bottom of what can be read, on the centre line, inside the words\' column', () => {
-    const top = /END_TOP = Object\.freeze\(\{ mark: (\d+), tagline: (\d+), site: (\d+), free: (\d+) \}\)/.exec(painter)!.slice(1).map(Number);
-    const [rule, at] = /END_FOOT = Object\.freeze\(\{ rule: (\d+), beta: \{ foot: (\d+)/.exec(painter)!.slice(1).map(Number);
+  it('sets the foot in the menu\'s own face, never in the display\'s dots', () => {
+    expect(foot).toMatch(/g\.font = `800 \$\{[^`]+\}px \$\{NAME_FACE\}`/);
+    expect(foot).not.toContain('drawLedLines');
+  });
+
+  it('stands the foot at the bottom of what can be read, on the centre line, inside the words\' column', () => {
     // the lowest thing on the card, just above where the platforms draw the caption
-    expect(at!).toBeLessThanOrEqual(SAFE.bottom - 24);
-    expect(at!).toBeGreaterThanOrEqual(SAFE.bottom - 70);
-    // under everything else on the card, and under the planet, with clear air above its hairline
-    expect(rule! - (top[3]! + 84)).toBeGreaterThanOrEqual(120);
-    expect(rule!).toBeLessThan(at!);
+    expect(at).toBeLessThanOrEqual(SAFE.bottom - 24);
+    expect(at).toBeGreaterThanOrEqual(SAFE.bottom - 70);
+    // under the planet's disc, clear of everything above it
     const disc = /PLANET_DISC = Object\.freeze\(\{ cx: (\d+), cy: (\d+), radius: (\d+) \}\)/.exec(read('../src/studio/planet.ts'))!.slice(1).map(Number);
-    expect(rule!).toBeGreaterThan(disc[1]! + disc[2]!);
+    expect(at - 33).toBeGreaterThan(disc[1]! + disc[2]!);
     // centred, and never wider than the words may be beside the button rail
     expect(foot).toContain('const cx = COLUMN.centre;');
     expect(foot).toContain('if (wide > TEXT_COLUMN.width) {');
@@ -206,42 +226,86 @@ describe('the planet behind the end card', () => {
   // simulated taken around 65% of the planet by 40 players total ... Similar style as main menu in game."
   const planet = read('../src/studio/planet.ts');
   const game = read('../src/sphere/planet.ts');
+  const painter = read('../src/studio/render.ts');
 
   it('is drawn by the game\'s own planet renderer, from the simulated world', () => {
-    expect(planet).toContain("import { PlanetRenderer } from '../sphere/renderer.js';");
+    expect(planet).toContain("import { EYE, PlanetRenderer, discRadius } from '../sphere/renderer.js';");
     expect(planet).toContain("import { groundOf } from '../sphere/ground.js';");
     expect(planet).toContain('const renderer = new PlanetRenderer(canvas, sphere, north);');
-    expect(planet).toContain("renderer.setGround(groundOf(sphere, map, { cells: [], claims: simulateWorld({ sphere, map }), me: null, growAnywhere: true }), null, []);");
+    expect(planet).toContain('const claims = simulateWorld({ sphere, map });');
+    expect(planet).toContain('const before = groundOf(sphere, map, { cells: [], claims, me: null, growAnywhere: true });');
     // nothing of the planet is painted by hand: no 2D drawing of tiles, no shader of its own
     expect(planet).not.toMatch(/gl\.|createProgram|beginPath|fillRect/);
   });
 
-  it('stands the way it stands behind the menu: the menu\'s zoom, light and pose', () => {
+  it('stands the way it stands behind the menu (zoom and pose), only quieter', () => {
     const num = (source: string, name: string): number => Number(new RegExp(`const ${name} = ([.\\d]+);`).exec(source)![1]);
     expect(num(planet, 'MENU_ZOOM')).toBe(num(game, 'MENU_ZOOM'));
-    expect(Number(/export const PLANET_LIGHT = ([.\d]+);/.exec(planet)![1])).toBe(num(game, 'MENU_LIGHT'));
+    // OWNER CHANGED THE RULE (2026-12-02): "the planet becomes the background but with lower opacity
+    // than your screenshots, so it's a bit quieter". (It was the menu's own light, .9.)
+    const light = num(planet, 'PLANET_LIGHT');
+    expect(light).toBeLessThanOrEqual(num(game, 'MENU_LIGHT') * 0.65);
+    expect(light).toBeGreaterThanOrEqual(0.4);
     // the menu's own tilt (sphere/planet.ts menuPose)
     expect(game).toContain('const tilt = Math.sin(.55), roll: Quat = [tilt * .6, tilt * .8, 0, Math.cos(.55)];');
     expect(planet).toContain('const pose = multiply([tilt * 0.6, tilt * 0.8, 0, Math.cos(0.55)], homeQuat(sphere, map, \'0,0\') as Quat);');
     expect(planet).toContain('const tilt = Math.sin(0.55);');
   });
 
-  it('wears only the tile sets every player has, wherever the page is opened from', () => {
-    expect(planet).toContain("tiles.src = faPlanetAllUrl('/content/');");
-    // (the game gives /test/ the six-set atlas; any other path the released four)
+  it('wears all six tile sets, experimental ones too, wherever the page is opened from', () => {
+    // OWNER CHANGED THE RULE (2026-12-02): "use experimental skins too". (It was the released four.)
+    // The planet is a backdrop the owner approved as simulated; the game on the board stays the released game.
+    expect(planet).toContain("tiles.src = faPlanetAllUrl('/test/');");
     expect(read('../src/ui/forestAsh.ts')).toContain('export const faPlanetAllUrl = (path?: string): string => (onTestRoute(path) ? planetAll6 : planetAll);');
   });
 
   it('is made once and shared, lies under the words, and is never the reason a clip cannot be made', () => {
     expect(planet).toContain('export const loadEndPlanet = (): Promise<EndPlanet | null> => (made ??= build());');
     expect(planet).toMatch(/\} catch \{\s+return null;/);
-    const painter = read('../src/studio/render.ts');
-    const card = painter.slice(painter.indexOf('const drawEndCard'), painter.indexOf('const drawSafeZones'));
-    const at = card.indexOf('art.planet.draw(');
+    const card = painter.slice(painter.indexOf('const drawEndCard'), painter.indexOf('// ---- a won game\'s ending'));
+    const at = card.indexOf('art.planet.paint(');
     expect(at).toBeGreaterThan(-1);
     expect(card).toContain('if (art.planet) {');
-    // under the mark, the line, the address and the foot
-    for (const later of ['art.wordmark', 'END_LINES.tagline', 'drawSiteName(', 'drawEndFoot(']) expect(card.indexOf(later), later).toBeGreaterThan(at);
+    expect(card).toContain('alpha: a.full * PLANET_LIGHT');
+    // under the mark, the address, the line and the foot
+    expect(card.indexOf('drawEndWords(')).toBeGreaterThan(at);
+  });
+});
+
+describe('a won game\'s tile goes to the planet', () => {
+  // owner, 2026-12-02: "the board slowly transforms into a tile and flies to the planet being placed
+  // there. And then the planet becomes the background ... No extra words."
+  const planet = read('../src/studio/planet.ts');
+  const painter = read('../src/studio/render.ts');
+  const ending = painter.slice(painter.indexOf('const drawWinEnding'), painter.indexOf('const drawSafeZones'));
+
+  it('lands on the simulated world\'s free tile, which then wears the game\'s own ring for a chosen tile', () => {
+    expect(planet).toContain('const landing = landingTile(claims, { sphere, map });');
+    expect(planet).toContain('const after = groundOf(sphere, map, { cells: [], claims: [...claims, { cellId: landing, ...SIM_YOU }], me: SIM_YOU.ownerId, growAnywhere: true });');
+    expect(planet).toContain('renderer.setGround(mine ? after : before, mine ? landingCell : null, []);');
+    expect(planet).toContain('const landQ = homeQuat(sphere, map, landing) as Quat;');
+  });
+
+  it('flies the planet\'s own picture of that tile, so what lands is what is then there', () => {
+    expect(planet).toContain('renderer.render(landQ, zoomFor(SHOT_PX), 0, [0, 0], frame);');
+    expect(ending).toContain('g.drawImage(planet.tile,');
+    // the view is close enough at the landing for the tile to be seen: at least a seventh of the frame's width
+    const px = Number(/export const LANDING_TILE_PX = (\d+);/.exec(painter)![1]);
+    expect(px).toBeGreaterThanOrEqual(150);
+    expect(ending).toContain('const near = planet.zoomFor(LANDING_TILE_PX);');
+  });
+
+  it('ends on the same quiet planet and the same words as every other clip, and writes nothing else', () => {
+    expect(ending).toContain('drawEndWords(');
+    expect(ending).toContain('PLANET_LIGHT');
+    expect(ending).not.toMatch(/drawLedLines|fillText|drawPlate\(/);
+    // it is its own branch of the frame: the plain card is not drawn over it
+    expect(painter).toContain('if (ending >= 0) drawWinEnding(g, script, art, t, layer);\n  else drawEndCard(g, script, art, t, end);');
+  });
+
+  it('still makes a clip where the planet cannot be drawn', () => {
+    expect(ending).toContain('if (planet) {');
+    expect(ending).toContain('if (!planet || alpha <= 0.004) return;');
   });
 });
 

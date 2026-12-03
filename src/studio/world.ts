@@ -7,18 +7,27 @@
 // This is the one place the studio draws something that did not happen: a busy planet, to stand
 // behind the brand card the way the planet stands behind the game's menu. It is not gameplay and no
 // clip claims it is. Everything else about it is the game's own: the planet's real tiles and
-// neighbours (src/planet/geometry.ts), the game's own colours (src/tile-colours.ts), and only the
-// four tile sets every player has. Forty players grow outward from forty starting tiles, each at its
-// own pace, until about 65% of the planet's hexagons are taken; the same world every time.
+// neighbours (src/planet/geometry.ts), the game's own colours (src/tile-colours.ts) and its own
+// tile sets. Forty players grow outward from forty starting tiles, each at its own pace, until
+// about 65% of the planet's hexagons are taken; the same world every time.
+//
+// WHO WEARS WHAT (owner, 2026-12-02: "use experimental skins too and use more skins, roughly 35% of
+// taken tiles, the rest different colors"): about 35% of the taken tiles belong to players who wear
+// a picture set, all six sets in turn (the two experimental ones, Kingdom and Dungeon, included: an
+// owner's exception to "nothing only on /test", for this backdrop alone); every other player wears
+// a plain colour of the game's palette, and no two lands that touch wear the same colour.
 import { buildSphere, latticeMap } from '../planet/geometry.js';
 import type { LatticeMap, Sphere } from '../planet/geometry.js';
 import { TILE_COLOURS } from '../tile-colours.js';
 
-export const SIM = Object.freeze({ players: 40, share: 0.65, seed: 0x65f0a5 });
+export const SIM = Object.freeze({ players: 40, share: 0.65, skinned: 0.35, seed: 0x65f0a5 });
 
-/** The four sets every player has (the planet atlas's first four slots). */
-export const SIM_SETS = ['forest', 'ash', 'water', 'toxic'] as const;
+/** The planet atlas's six sets, in slot order (web/src/sphere/ground.ts PLANET_TILE_SETS). */
+export const SIM_SETS = ['forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon'] as const;
 export type SimSet = (typeof SIM_SETS)[number];
+
+/** The player of the clip, when a won game puts a tile on the planet: their id and their look. */
+export const SIM_YOU = Object.freeze({ ownerId: 'you', colour: TILE_COLOURS[8]!.css, skin: 'forest' as SimSet });
 
 export type SimClaim = { cellId: string; ownerId: string; colour: string; skin: SimSet | null };
 
@@ -36,7 +45,15 @@ const rng = (seed: number): (() => number) => {
  * The simulated planet's claims. `sphere` and `map` may be passed in when the caller has built them
  * already (they are the same for everyone).
  */
-export const simulateWorld = (o: { players?: number; share?: number; seed?: number; sphere?: Sphere; map?: LatticeMap } = {}): SimClaim[] => {
+const fnv = (text: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  return (h ^ (h >>> 12)) >>> 0;
+};
+
+export const simulateWorld = (o: { players?: number; share?: number; skinned?: number; seed?: number; sphere?: Sphere; map?: LatticeMap } = {}): SimClaim[] => {
   const sphere = o.sphere ?? buildSphere();
   const map = o.map ?? latticeMap(sphere);
   const players = o.players ?? SIM.players;
@@ -107,12 +124,45 @@ export const simulateWorld = (o: { players?: number; share?: number; seed?: numb
     if (!moved) break;
   }
 
-  // who wears what: most players a picture set, the rest a plain colour of the game's palette
-  const look = starts.map((_, p) => {
-    const colour = TILE_COLOURS[(p * 7 + Math.floor(next() * 3)) % TILE_COLOURS.length]!.css;
-    const skin: SimSet | null = next() < 0.7 ? SIM_SETS[Math.floor(next() * SIM_SETS.length)]! : null;
-    return { colour, skin };
-  });
+  // WHO WEARS WHAT. Picture sets go to players whose lands add up to about 35% of the taken tiles
+  // (walked in a shuffled order, each taken while it still fits), the six sets in turn.
+  const sizes = starts.map((_, p) => owner.reduce((n, o) => n + (o === p ? 1 : 0), 0));
+  const order = starts.map((_, p) => p).sort((a, b) => fnv(`${a}`) - fnv(`${b}`) || a - b);
+  const budget = taken * (o.skinned ?? SIM.skinned);
+  const set = new Map<number, SimSet>();
+  let skinnedTiles = 0;
+  for (const p of order) {
+    if (skinnedTiles + sizes[p]! > budget + 12) continue;
+    set.set(p, SIM_SETS[set.size % SIM_SETS.length]!);
+    skinnedTiles += sizes[p]!;
+  }
+  // Everyone else a plain colour: never the colour of a land it touches, and the least used so far.
+  const touching = starts.map(() => new Set<number>());
+  for (const c of land) {
+    const a = owner[c.index]!;
+    if (a < 0) continue;
+    for (const nb of c.neighbours) {
+      const b = owner[nb]!;
+      if (b >= 0 && b !== a) touching[a]!.add(b);
+    }
+  }
+  const colourOf = new Map<number, number>();
+  const usedTimes = TILE_COLOURS.map(() => 0);
+  for (const p of order) {
+    const taboo = new Set([...touching[p]!].map((q) => colourOf.get(q)).filter((c): c is number => c !== undefined));
+    let pick = 0;
+    let bestScore = Infinity;
+    TILE_COLOURS.forEach((_, c) => {
+      const score = (taboo.has(c) ? 1000 : 0) + usedTimes[c]! * 10 + ((c * 7 + p * 3) % TILE_COLOURS.length) / 100;
+      if (score < bestScore) {
+        bestScore = score;
+        pick = c;
+      }
+    });
+    colourOf.set(p, pick);
+    usedTimes[pick] = usedTimes[pick]! + 1;
+  }
+  const look = starts.map((_, p) => ({ colour: TILE_COLOURS[colourOf.get(p)!]!.css, skin: set.get(p) ?? null }));
   const claims: SimClaim[] = [];
   for (const c of land) {
     const p = owner[c.index]!;
@@ -120,4 +170,28 @@ export const simulateWorld = (o: { players?: number; share?: number; seed?: numb
     claims.push({ cellId: map.flatOf.get(c.index)!, ownerId: `sim-${String(p + 1).padStart(2, '0')}`, colour: look[p]!.colour, skin: look[p]!.skin });
   }
   return claims;
+};
+
+/**
+ * WHERE A WON GAME'S TILE LANDS: a free tile on the frontier, with other players' land on at least
+ * three of its sides (two different neighbours among them) and open ground beside it, as near the
+ * planet's home tile as one can be found. So the new tile is seen joining a crowded planet.
+ */
+export const landingTile = (claims: readonly SimClaim[], o: { sphere?: Sphere; map?: LatticeMap } = {}): string => {
+  const sphere = o.sphere ?? buildSphere();
+  const map = o.map ?? latticeMap(sphere);
+  const owner = new Map<number, string>();
+  for (const c of claims) {
+    const index = map.cellOf.get(c.cellId);
+    if (index !== undefined) owner.set(index, c.ownerId);
+  }
+  const home = sphere.cells[map.anchor]!.centre;
+  const near = (c: { centre: readonly number[] }): number => c.centre[0]! * home[0]! + c.centre[1]! * home[1]! + c.centre[2]! * home[2]!;
+  const free = sphere.cells.filter((c) => !c.pentagon && map.flatOf.has(c.index) && !owner.has(c.index)).sort((a, b) => near(b) - near(a) || a.index - b.index);
+  for (const c of free) {
+    const beside = c.neighbours.map((nb) => owner.get(nb)).filter((x): x is string => !!x);
+    const open = c.neighbours.some((nb) => !owner.has(nb) && !sphere.cells[nb]!.pentagon);
+    if (beside.length >= 3 && new Set(beside).size >= 2 && open) return map.flatOf.get(c.index)!;
+  }
+  return map.flatOf.get(free[0]?.index ?? map.anchor) ?? '0,0';
 };

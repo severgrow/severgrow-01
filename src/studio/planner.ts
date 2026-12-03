@@ -81,6 +81,9 @@ export const usedMomentIds = (state: StudioState): Set<string> => new Set(state.
 
 const boardOf = (m: Moment): string => `${m.level ?? 'practice'}`;
 
+/** A moment whose game the engine says the player wins (its clip may end on the planet). */
+export const wonGame = (m: Moment): boolean => m.metrics.wins || m.metrics.finalTurnWin;
+
 /** A story the player loses. */
 export const lostStory = (m: Moment): boolean => m.story?.kind === 'heartbreak' || m.story?.kind === 'lastWord';
 
@@ -128,7 +131,14 @@ export const momentsFor = (
   library: readonly Moment[],
   used: ReadonlySet<string>,
   skip = 0,
-  o: { boards?: ReadonlySet<string>; difficulty?: MomentDifficulty | undefined; /** How many stories this batch already holds. */ tale?: number } = {},
+  o: {
+    boards?: ReadonlySet<string>;
+    difficulty?: MomentDifficulty | undefined;
+    /** How many stories this batch already holds. */
+    tale?: number;
+    /** Won games first (they end on the planet): the owner's "make it easy to regenerate on clips with won". */
+    won?: boolean;
+  } = {},
 ): Moment[] | null => {
   const free = (m: Moment): boolean => !used.has(m.id);
   const offBoard = (m: Moment): boolean => !o.boards?.has(boardOf(m));
@@ -142,8 +152,10 @@ export const momentsFor = (
     }
     return picks;
   }
-  const pool = poolFor(format, library, o.difficulty).filter(free);
-  if (format === 'story' || format === 'saga') {
+  const ranked = poolFor(format, library, o.difficulty).filter(free);
+  // won games first, each group in its own order
+  const pool = o.won ? [...ranked.filter(wonGame), ...ranked.filter((m) => !wonGame(m))] : ranked;
+  if ((format === 'story' || format === 'saga') && !(o.won && pool.some(wonGame))) {
     // A LOST GAME FIRST, THEN A WON ONE, in turn (owner, 2026-12-02: "a bit more losing clips too"):
     // the first story of a batch is a loss, the next a win, and a re-roll moves on the same way.
     const turn = skip + (o.tale ?? 0);
@@ -336,7 +348,7 @@ export type WeekPlan = { clips: PlannedClip[]; moments: Map<string, Moment[]>; s
  * "Generate a week": 7-14 clips in a sensible rotation, mixed difficulty, no moment used before
  * and no board twice in the week. The state is not changed; `acceptPlan` records the result.
  */
-export const planWeek = (library: readonly Moment[], state: StudioState, count: number, today: string): WeekPlan => {
+export const planWeek = (library: readonly Moment[], state: StudioState, count: number, today: string, o: { won?: boolean } = {}): WeekPlan => {
   const rotation = weekRotation(count, formatWeights(state), difficultyWeights(state));
   const used = usedMomentIds(state);
   const boards = new Set<string>();
@@ -347,7 +359,8 @@ export const planWeek = (library: readonly Moment[], state: StudioState, count: 
   let tales = 0;
   rotation.forEach((slot, i) => {
     const tale = slot.format === 'story' || slot.format === 'saga' ? tales++ : 0;
-    const picks = momentsFor(slot.format, library, used, 0, { boards, difficulty: slot.difficulty, tale }) ?? momentsFor(slot.format, library, used, 0, { boards, tale });
+    const won = !!o.won;
+    const picks = momentsFor(slot.format, library, used, 0, { boards, difficulty: slot.difficulty, tale, won }) ?? momentsFor(slot.format, library, used, 0, { boards, tale, won });
     if (!picks) {
       skipped.push(`${FORMAT_INFO[slot.format].name}: no unused moment left (${FORMAT_INFO[slot.format].needs}). Find more moments.`);
       return;

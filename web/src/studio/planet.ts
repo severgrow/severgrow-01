@@ -1,37 +1,69 @@
 // CONTENT STUDIO — THE PLANET behind the end card, drawn by the game's own planet renderer.
 //
 // Owner, 2026-12-02: "in the background of that screen place the planet from the planet view, with
-// simulated taken around 65% of the planet by 40 players total ... Similar style as main menu in game."
+// simulated taken around 65% of the planet by 40 players total ... Similar style as main menu in
+// game", and then: "when it's 'you won' the board slowly transforms into a tile and flies to the
+// planet being placed there. And then the planet becomes the background ... a bit quieter."
 //
 // Nothing of the planet is drawn here: this file only stands the game's `PlanetRenderer` (the one
-// the menu and the Planet window use, with its own sky, tiles, borders and light) on a canvas of its
-// own, feeds it the simulated world (src/studio/world.ts), and poses it the way the menu poses it:
-// tilted, floating whole in space, turning slowly. A frame of it is then a plain picture the frame
-// painter lays behind the end card. The same time always gives the same picture.
+// the menu and the Planet window use, with its own sky, tiles, borders, halo and its own ring on a
+// chosen tile) on a canvas of its own, feeds it the simulated world (src/studio/world.ts), and
+// poses it: the way the menu poses it (tilted, whole, turning slowly), or close above the one free
+// tile a won game's tile lands on. A frame of it is then a plain picture the frame painter lays
+// under the end card. The same pose always gives the same picture.
 //
 // Where WebGL is not available the end card simply has no planet (it is a backdrop, never content).
 import { buildSphere, homeQuat, latticeMap, unit } from '../sphere/geometry.js';
-import { inverse, multiply, rotate } from '../sphere/rotation.js';
+import { inverse, multiply, rotate, slerp } from '../sphere/rotation.js';
 import type { Quat } from '../sphere/rotation.js';
 import { groundOf } from '../sphere/ground.js';
-import { PlanetRenderer } from '../sphere/renderer.js';
+import { EYE, PlanetRenderer, discRadius } from '../sphere/renderer.js';
 import type { Frame } from '../sphere/renderer.js';
 import { faPlanetAllUrl } from '../ui/forestAsh.js';
-import { simulateWorld } from '../../../src/studio/world.js';
+import { SIM_YOU, landingTile, simulateWorld } from '../../../src/studio/world.js';
 import { FRAME } from '../../../src/studio/script.js';
 
 /** The menu's own zoom for the planet floating whole behind it (sphere/planet.ts MENU_ZOOM). */
-const MENU_ZOOM = 0.78;
-/** The menu's own light: the planet canvas at this opacity (sphere/planet.ts MENU_LIGHT). */
-export const PLANET_LIGHT = 0.9;
-/** One turn in this long. The menu's planet takes 160 s; a two-second card needs a turn you can see. */
+export const MENU_ZOOM = 0.78;
+/** The menu's own light is .9 (sphere/planet.ts MENU_LIGHT). Behind a card of words the planet is
+ *  quieter than that (owner, 2026-12-02: "lower opacity than your screenshots, so it's a bit quieter"). */
+export const PLANET_LIGHT = 0.52;
+/** One turn in this long. The menu's planet takes 160 s; a short card needs a turn you can see. */
 const TURN_MS = 52_000;
 /** Where the disc sits on the end card, in frame pixels: on the centre line, behind the mark and the address. */
 export const PLANET_DISC = Object.freeze({ cx: 540, cy: 800, radius: 500 });
+/** A tile's width on screen at zoom 1, as a fraction of the disc radius (sphere/planet.ts TILE_AT_ZOOM_1). */
+const TILE_AT_ZOOM_1 = (n: number): number => (Math.atan(2) / n) * (Math.sqrt(EYE * EYE - 1) / (EYE - 1));
+
+export type PlanetPose = {
+  q: Quat;
+  zoom: number;
+  /** How much of the frame the planet (and its sky) covers, 0-1. */
+  alpha: number;
+  /** The player's won tile is on the planet, ringed the way the game rings a chosen tile. */
+  mine?: boolean;
+  /** The game's own pulse on that ring, 0-1. */
+  pulse?: number;
+  /** Ms of star drift (the stars slide as slowly as they do in the game). */
+  drift?: number;
+};
 
 export type EndPlanet = {
-  /** Lay the planet (and the game's sky around it) over the whole frame. `since` is ms into the end card. */
-  draw: (g: CanvasRenderingContext2D, since: number, alpha: number) => void;
+  /** Lay the planet (and the game's sky around it) over the whole frame. */
+  paint: (g: CanvasRenderingContext2D, pose: PlanetPose) => void;
+  /** The menu's pose, `since` ms into its slow turn. */
+  menuQ: (since: number) => Quat;
+  /** The pose that holds the landing tile at the centre of the disc, north up. */
+  landQ: Quat;
+  /** Between two poses. */
+  mix: (a: Quat, b: Quat, p: number) => Quat;
+  /** A tile's width at the centre of the disc, in frame pixels, at a zoom; and the zoom for a width. */
+  tilePx: (zoom: number) => number;
+  zoomFor: (px: number) => number;
+  /** The landing tile's own picture, as the planet draws it once the tile is the player's. */
+  tile: HTMLCanvasElement;
+  /** Half the tile picture's side, in the picture's pixels, per pixel of tile width. */
+  tileScale: number;
 };
 
 let made: Promise<EndPlanet | null> | null = null;
@@ -43,35 +75,72 @@ const build = async (): Promise<EndPlanet | null> => {
     const north = unit(rotate(inverse(homeQuat(sphere, map, '0,0')), [0, 1, 0]));
     const canvas = document.createElement('canvas');
     const renderer = new PlanetRenderer(canvas, sphere, north);
-    // the planet's tile atlas of the four sets every player has (never the /test one)
+    // the planet's atlas of all six tile sets (owner, 2026-12-02: "use experimental skins too")
     const tiles = new Image();
-    tiles.src = faPlanetAllUrl('/content/');
+    tiles.src = faPlanetAllUrl('/test/');
     await tiles.decode();
     renderer.setTiles(tiles);
-    renderer.setGround(groundOf(sphere, map, { cells: [], claims: simulateWorld({ sphere, map }), me: null, growAnywhere: true }), null, []);
+    const claims = simulateWorld({ sphere, map });
+    const landing = landingTile(claims, { sphere, map });
+    const landingCell = map.cellOf.get(landing)!;
+    const before = groundOf(sphere, map, { cells: [], claims, me: null, growAnywhere: true });
+    const after = groundOf(sphere, map, { cells: [], claims: [...claims, { cellId: landing, ...SIM_YOU }], me: SIM_YOU.ownerId, growAnywhere: true });
+    let shown: 'before' | 'after' | null = null;
+    const show = (mine: boolean): void => {
+      const want = mine ? 'after' : 'before';
+      if (shown === want) return;
+      shown = want;
+      // the won tile wears the game's own ring for a chosen tile
+      renderer.setGround(mine ? after : before, mine ? landingCell : null, []);
+    };
     // the menu's own pose (sphere/planet.ts menuPose): the home tile forward, tilted
     const tilt = Math.sin(0.55);
     const pose = multiply([tilt * 0.6, tilt * 0.8, 0, Math.cos(0.55)], homeQuat(sphere, map, '0,0') as Quat);
     // the square the menu would give a disc of this radius (sphere/planet.ts frameTarget)
     const side = (2 * PLANET_DISC.radius) / (0.82 * MENU_ZOOM);
     const frame: Frame = { x: PLANET_DISC.cx - side / 2, y: PLANET_DISC.cy - side / 2, width: side, height: side };
+    const tilePx = (zoom: number): number => discRadius(side, side, zoom) * TILE_AT_ZOOM_1(sphere.frequency);
+    const zoomFor = (px: number): number => px / tilePx(1);
+    const landQ = homeQuat(sphere, map, landing) as Quat;
+    const dpr = Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, 2);
+
+    // THE TILE THAT FLIES is the planet's own picture of the landing tile, taken once from a close
+    // look at it: so what lands is exactly what is then there.
+    const SHOT_PX = 420;
+    show(true);
+    renderer.setSelection(null, []);
+    renderer.resize(FRAME.w, FRAME.h, 1 / dpr);
+    renderer.render(landQ, zoomFor(SHOT_PX), 0, [0, 0], frame);
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = Math.round(SHOT_PX * 1.3);
+    tile.getContext('2d')!.drawImage(canvas, PLANET_DISC.cx - tile.width / 2, PLANET_DISC.cy - tile.height / 2, tile.width, tile.height, 0, 0, tile.width, tile.height);
+    shown = null;
+
     return {
-      draw(g, since, alpha) {
-        if (alpha <= 0.004 || renderer.disposed) return;
+      paint(g, o) {
+        if (o.alpha <= 0.004 || renderer.disposed) return;
+        show(!!o.mine);
         // one renderer pixel per pixel of the picture being painted (a small preview costs little)
         const m = g.getTransform();
         const k = Math.max(0.2, Math.min(1, Math.hypot(m.a, m.b) || 1));
-        const dpr = Math.min(typeof devicePixelRatio === 'number' ? devicePixelRatio : 1, 2);
         renderer.resize(FRAME.w, FRAME.h, k / dpr);
-        const turn = (Math.max(0, since) / TURN_MS) * Math.PI * 2;
-        const q = multiply([0, Math.sin(turn / 2), 0, Math.cos(turn / 2)], pose);
-        // the stars slide as slowly as they do in the game (sphere/space.ts DRIFT_PX_PER_MS)
-        renderer.render(q, MENU_ZOOM, 0, [since * 0.006, since * 0.006 * 0.38], frame);
+        const drift = o.drift ?? 0;
+        renderer.render(o.q, o.zoom, o.pulse ?? 0, [drift * 0.006, drift * 0.006 * 0.38], frame);
         g.save();
-        g.globalAlpha *= alpha;
+        g.globalAlpha *= o.alpha;
         g.drawImage(canvas, 0, 0, FRAME.w, FRAME.h);
         g.restore();
       },
+      menuQ: (since) => {
+        const turn = (Math.max(0, since) / TURN_MS) * Math.PI * 2;
+        return multiply([0, Math.sin(turn / 2), 0, Math.cos(turn / 2)], pose);
+      },
+      landQ,
+      mix: (a, b, p) => slerp(a, b, Math.max(0, Math.min(1, p))),
+      tilePx,
+      zoomFor,
+      tile,
+      tileScale: tile.width / SHOT_PX,
     };
   } catch {
     return null;

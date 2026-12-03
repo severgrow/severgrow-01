@@ -13,11 +13,11 @@ import type { CardFace } from '../ui/card-art.js';
 import { WORDMARK_URL } from '../player/branding.js';
 import { paintReplayFilm, warmReplayFilm } from '../replay/poster.js';
 import { captureBoard } from './capture.js';
-import { PLANET_DISC, PLANET_LIGHT, loadEndPlanet } from './planet.js';
+import { MENU_ZOOM, PLANET_DISC, PLANET_LIGHT, loadEndPlanet } from './planet.js';
 import type { EndPlanet } from './planet.js';
 import type { BoardShots, HexBox } from './capture.js';
 import {
-  COLUMN, COUNT_LEAVE_MS, FRAME, LAYOUT, SAFE, TEXT_COLUMN, boardAtTime, cameraAt, clockAt, easeInOut, easeOut, shotAt, textAlpha,
+  BOARD_FOOT, BOARD_HEAD, COLUMN, COUNT_LEAVE_MS, FRAME, LAYOUT, SAFE, TEXT_COLUMN, boardAtTime, cameraAt, clockAt, easeInOut, easeOut, shotAt, textAlpha,
 } from '../../../src/studio/script.js';
 import type { ClipScript, Rect, Shot, TextCue, TileAnim, Tone } from '../../../src/studio/script.js';
 import type { Card } from '../../../src/engine/index.js';
@@ -1098,22 +1098,21 @@ const drawWatermark = (g: CanvasRenderingContext2D, alpha: number, lift = 0): vo
 };
 
 export const END_LINES = Object.freeze({
-  tagline: ['SMALL BOARD.', 'BIG DECISIONS.'], site: 'FUTASAKU.COM', free: 'FREE • NO DOWNLOAD',
-  /** The foot of the end card (owner, 2026-12-02), in the menu's face. */
-  beta: 'OPEN BETA — SIGN UP NOW',
+  tagline: ['SMALL BOARD.', 'BIG DECISIONS.'], site: 'FUTASAKU.COM',
+  /** The foot of the end card, in the menu's face (the separator is the menu's own middle dot). */
+  beta: 'OPEN BETA · SIGN UP NOW',
+  /** The same words for the loop's compact card, in the display's alphabet. */
+  betaLed: 'OPEN BETA • SIGN UP NOW',
 });
 
 /**
- * THE FOOT OF THE END CARD (owner, 2026-12-02: "with typeface font we use say 'Open Beta - Sign up
- * now' ... nicely aligned and spaced with all the rest but put it at the bottom. Stylish."). One line
- * in the menu's own face on the card's centre line, under a short hairline, as light as the address
- * above it; it stands just above the platform's caption, under the planet the way the menu's
- * buttons stand under it. (A second line, "Android and iOS soon", was asked for and then taken out
- * the same day.)
+ * THE END CARD'S WORDS (owner, 2026-12-02), one column on the centre line, the way the game's menu
+ * sets them: the kanji mark, FUTASAKU.COM straight under it in the menu's own face, the line, and
+ * at the foot "OPEN BETA · SIGN UP NOW". No "free, no download", no dash, no hairline: the owner took
+ * each of those out. `mark` is the mark's centre, `site` and `beta.foot` the foot of the capitals.
  */
-/** The upper block of the end card: the mark, the line, the address (its foot) and the promise. */
-export const END_TOP = Object.freeze({ mark: 540, tagline: 690, site: 1096, free: 1136 });
-export const END_FOOT = Object.freeze({ rule: 1410, beta: { foot: 1486, cap: 33 } });
+export const END_TOP = Object.freeze({ mark: 630, site: 846, tagline: 906 });
+export const END_FOOT = Object.freeze({ beta: { foot: 1486, cap: 33 } });
 
 const drawEndFoot = (g: CanvasRenderingContext2D, since: number, alpha: number): void => {
   // it arrives a beat after the address, rising a little into place
@@ -1131,10 +1130,6 @@ const drawEndFoot = (g: CanvasRenderingContext2D, since: number, alpha: number):
   g.save();
   g.globalAlpha *= a;
   g.textBaseline = 'alphabetic';
-  // the hairline: short, centred, drawn out from its middle
-  g.fillStyle = 'rgba(242,237,228,.3)';
-  g.fillRect(cx - 48 * arrive, END_FOOT.rule + rise, 96 * arrive, 2);
-  // OPEN BETA — SIGN UP NOW
   let size = END_FOOT.beta.cap / nameCap;
   (g as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '0.035em';
   g.font = `800 ${size.toFixed(2)}px ${NAME_FACE}`;
@@ -1153,7 +1148,8 @@ const drawEndFoot = (g: CanvasRenderingContext2D, since: number, alpha: number):
 /** How much of the frame the end card covers (0-1), and how lit the loop's compact card is. */
 const endCardAt = (script: ClipScript, t: number): { full: number; lower: number } => {
   const e = script.endCard;
-  if (t < e.from || t >= e.to) return { full: 0, lower: 0 };
+  // (a won game's ending is its own choreography: see drawWinEnding)
+  if (e.win || t < e.from || t >= e.to) return { full: 0, lower: 0 };
   const up = easeOut((t - e.from) / 280);
   // it lifts at its end, and is gone one frame before the clip is: the last frame is the first frame
   const down = e.out > 0 ? clamp01((e.to - 40 - t) / e.out) : 1;
@@ -1161,48 +1157,31 @@ const endCardAt = (script: ClipScript, t: number): { full: number; lower: number
   return e.mode === 'lower' ? { full: 0, lower: a } : { full: a, lower: 0 };
 };
 
-const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, t: number, a: { full: number; lower: number }): void => {
-  const cx = COLUMN.centre;
-  if (a.lower > 0) {
-    // the loop's end card is written on the big display itself, so it covers nothing; the address
-    // is the name under the board, which lifts while the card is up (see drawWatermark)
-    const hook = LAYOUT.slots.hook;
-    const half = (hook.h - 40) / 2;
-    drawLedLines(g, ['SMALL BOARD. BIG DECISIONS.'], 'ivory', { x: hook.x, y: hook.y + 20, w: hook.w, h: half }, 1.95, a.lower, 1, 8);
-    drawLedLines(g, [END_LINES.free], 'green', { x: hook.x, y: hook.y + 20 + half, w: hook.w, h: half }, 1.95, a.lower, 1, 8);
-    return;
-  }
-  if (a.full <= 0) return;
-  const e = script.endCard;
-  g.save();
-  g.globalAlpha = a.full;
-  g.fillStyle = BACKGROUND;
+/** The soft shade where the card's words stand, so they read on a busy planet as they do on the menu's. */
+const drawPlanetShade = (g: CanvasRenderingContext2D, alpha: number): void => {
+  if (alpha <= 0.004) return;
+  const shade = g.createRadialGradient(PLANET_DISC.cx, PLANET_DISC.cy + 30, 60, PLANET_DISC.cx, PLANET_DISC.cy + 30, PLANET_DISC.radius * 1.04);
+  shade.addColorStop(0, `rgba(6,7,8,${0.6 * alpha})`);
+  shade.addColorStop(0.6, `rgba(6,7,8,${0.46 * alpha})`);
+  shade.addColorStop(1, 'rgba(6,7,8,0)');
+  g.fillStyle = shade;
   g.fillRect(0, 0, FRAME.w, FRAME.h);
-  g.restore();
-  // THE PLANET BEHIND THE CARD, the way it stands behind the game's menu: the game's own renderer,
-  // its own sky, at the menu's light, turning slowly; then a soft shade where the words stand, so
-  // the mark and the address read on a busy planet as they do on the menu's.
-  if (art.planet) {
-    art.planet.draw(g, t - e.from, a.full * PLANET_LIGHT);
-    const shade = g.createRadialGradient(PLANET_DISC.cx, PLANET_DISC.cy + 40, 60, PLANET_DISC.cx, PLANET_DISC.cy + 40, PLANET_DISC.radius * 1.02);
-    shade.addColorStop(0, `rgba(6,7,8,${0.66 * a.full})`);
-    shade.addColorStop(0.62, `rgba(6,7,8,${0.52 * a.full})`);
-    shade.addColorStop(1, 'rgba(6,7,8,0)');
-    g.fillStyle = shade;
-    g.fillRect(0, 0, FRAME.w, FRAME.h);
-  }
-  // one column on the centre line: the mark, the line, the address, the promise
+};
+
+/** The card's words: the mark, the address under it, the line, the foot. `since` is ms since they began to arrive. */
+const drawEndWords = (g: CanvasRenderingContext2D, art: StudioArt, since: number, alpha: number): void => {
+  if (alpha <= 0.004) return;
+  const cx = COLUMN.centre;
   if (art.wordmark) {
     const w = 520;
     const h = (w * art.wordmark.naturalHeight) / art.wordmark.naturalWidth;
     g.save();
-    g.globalAlpha = a.full;
-    g.drawImage(art.wordmark, cx - w / 2, END_TOP.mark - h / 2 + 26 * (1 - easeOut((t - e.from) / 420)), w, h);
+    g.globalAlpha *= alpha;
+    g.drawImage(art.wordmark, cx - w / 2, END_TOP.mark - h / 2 + 26 * (1 - easeOut(since / 420)), w, h);
     g.restore();
   }
-  drawLedLines(g, [...END_LINES.tagline], 'ivory', { x: TEXT_COLUMN.left, y: END_TOP.tagline, w: TEXT_COLUMN.width, h: 250 }, 3.7, a.full, 1, 0);
-  // the address: the menu's face, as wide as the words may safely be; once it has arrived, one
-  // slow light crosses the letters (and only the letters), the way a foil stamp catches a lamp
+  // the address, straight under the mark: the menu's face, as wide as the words may safely be; once
+  // it has arrived, one slow light crosses the letters (and only the letters), like a foil stamp
   const m = g.getTransform();
   const k = Math.hypot(m.a, m.b) || 1;
   const box = { w: TEXT_COLUMN.width + 40, h: 150 };
@@ -1214,7 +1193,7 @@ const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: Studi
   lg.clearRect(0, 0, lit.width, lit.height);
   lg.setTransform(k, 0, 0, k, 0, 0);
   drawSiteName(lg, box.w / 2, 118, 84, 1, TEXT_COLUMN.width);
-  const pass = (t - e.from - 420) / 900;
+  const pass = (since - 420) / 900;
   if (pass > 0 && pass < 1) {
     const x = -160 + (box.w + 320) * easeInOut(pass);
     const light = lg.createLinearGradient(x - 110, 0, x + 110, 60);
@@ -1226,11 +1205,195 @@ const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: Studi
     lg.fillRect(0, 0, box.w, box.h);
   }
   g.save();
-  g.globalAlpha = a.full;
+  g.globalAlpha *= alpha;
   g.drawImage(lit, cx - box.w / 2, END_TOP.site - 118, box.w, box.h);
   g.restore();
-  drawLedLines(g, [END_LINES.free], 'green', { x: TEXT_COLUMN.left, y: END_TOP.free, w: TEXT_COLUMN.width, h: 84 }, 2, a.full, 1, 0);
-  drawEndFoot(g, t - e.from, a.full);
+  drawLedLines(g, [...END_LINES.tagline], 'ivory', { x: TEXT_COLUMN.left, y: END_TOP.tagline, w: TEXT_COLUMN.width, h: 210 }, 3.3, alpha, 1, 0);
+  drawEndFoot(g, since, alpha);
+};
+
+const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, t: number, a: { full: number; lower: number }): void => {
+  if (a.lower > 0) {
+    // the loop's end card is written on the big display itself, so it covers nothing; the address
+    // is the name under the board, which lifts while the card is up (see drawWatermark)
+    const hook = LAYOUT.slots.hook;
+    const half = (hook.h - 40) / 2;
+    drawLedLines(g, ['SMALL BOARD. BIG DECISIONS.'], 'ivory', { x: hook.x, y: hook.y + 20, w: hook.w, h: half }, 1.95, a.lower, 1, 8);
+    drawLedLines(g, [END_LINES.betaLed], 'green', { x: hook.x, y: hook.y + 20 + half, w: hook.w, h: half }, 1.95, a.lower, 1, 8);
+    return;
+  }
+  if (a.full <= 0) return;
+  const e = script.endCard;
+  g.save();
+  g.globalAlpha = a.full;
+  g.fillStyle = BACKGROUND;
+  g.fillRect(0, 0, FRAME.w, FRAME.h);
+  g.restore();
+  // THE PLANET BEHIND THE CARD, the way it stands behind the game's menu (the game's own renderer,
+  // its own sky, turning slowly), only quieter, so the words lead.
+  if (art.planet) {
+    art.planet.paint(g, { q: art.planet.menuQ(t - e.from), zoom: MENU_ZOOM, alpha: a.full * PLANET_LIGHT, mine: false, drift: t - e.from });
+    drawPlanetShade(g, a.full);
+  }
+  drawEndWords(g, art, t - e.from, a.full);
+};
+
+// ---- a won game's ending: the board becomes a tile, and the tile goes to the planet ---------------
+
+/** A hexagon standing on a point (the board's own outline, and a planet tile seen north up). */
+const pointyHex = (g: CanvasRenderingContext2D, cx: number, cy: number, r: number): void => {
+  g.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI / 3) * i + Math.PI / 6;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) g.moveTo(x, y);
+    else g.lineTo(x, y);
+  }
+  g.closePath();
+};
+
+/** The tile's width when it lands, in frame pixels: the planet is seen this close at that moment. */
+export const LANDING_TILE_PX = 168;
+/** The tile the board gathers into, before it flies: its circumradius and where it floats. */
+const GATHERED = Object.freeze({ r: 150, cx: 540, cy: 850 });
+
+/**
+ * THE WON GAME'S ENDING (see WIN_ENDING in src/studio/script.ts). No word explains it; the picture
+ * does: the board, the whole game just played, draws itself together into one tile; under it the
+ * planet comes up out of the dark, already close; the tile flies down and seats itself in a free
+ * place among other players' land, and the game's own ring marks it; then the view pulls back until
+ * the whole planet is there, quieter, and the card's words arrive over it.
+ */
+const drawWinEnding = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, t: number, layer: HTMLCanvasElement): void => {
+  const e = script.endCard;
+  const w = e.win!;
+  const u = t - e.from;
+  const planet = art.planet;
+  // everything of the ending lifts at its end, onto the clip's own first frame
+  const down = e.out > 0 ? clamp01((e.to - 40 - t) / e.out) : 1;
+  const cover = Math.min(easeInOut(u / (w.gather * 0.9)), down);
+  g.save();
+  g.globalAlpha = cover;
+  g.fillStyle = BACKGROUND;
+  g.fillRect(0, 0, FRAME.w, FRAME.h);
+  g.restore();
+
+  const landed = u >= w.land;
+  const pull = easeInOut((u - w.pullFrom) / (w.pullTo - w.pullFrom));
+  const tileR = LANDING_TILE_PX / Math.sqrt(3);
+  if (planet) {
+    // THE CAMERA: it comes down on the landing tile while the tile flies, waits a beat, pulls back.
+    const near = planet.zoomFor(LANDING_TILE_PX);
+    const far = MENU_ZOOM * 0.62;
+    const dive = easeInOut(u / w.land);
+    const zoom = u < w.pullFrom ? far * (near / far) ** dive : near * (MENU_ZOOM / near) ** pull;
+    const q = u < w.pullFrom ? planet.mix(planet.menuQ(0), planet.landQ, easeOut(u / (w.land * 0.9))) : planet.mix(planet.landQ, planet.menuQ(u - w.pullFrom), pull);
+    const light = u < w.pullFrom ? 1 : lerp(1, PLANET_LIGHT, pull);
+    const sinceLanding = u - w.land;
+    planet.paint(g, { q, zoom, alpha: cover * light, mine: landed, pulse: landed ? Math.sin(Math.PI * clamp01(sinceLanding / 520)) : 0, drift: u });
+  }
+
+  // THE BOARD GATHERS INTO ONE TILE: its own six-sided outline closes in as it shrinks, the picture
+  // of the game gives way to the picture of the tile, and a hairline of light finds its edge.
+  const boardR = ((BOARD_FOOT - BOARD_HEAD) / 2) * 1.06;
+  const band = LAYOUT.boardBand;
+  const face = (cx: number, cy: number, r: number, alpha: number): void => {
+    if (!planet || alpha <= 0.004) return;
+    // the planet's own picture of the tile, set so its width is the hexagon's
+    const side = Math.sqrt(3) * r * planet.tileScale;
+    g.save();
+    g.globalAlpha *= alpha;
+    pointyHex(g, cx, cy, r);
+    g.clip();
+    g.drawImage(planet.tile, cx - side / 2, cy - side / 2, side, side);
+    g.restore();
+  };
+  const rim = (cx: number, cy: number, r: number, alpha: number): void => {
+    if (alpha <= 0.004) return;
+    g.save();
+    g.globalAlpha *= alpha;
+    g.strokeStyle = COUNT_INK.good;
+    g.shadowColor = 'rgba(255,233,182,.55)';
+    g.shadowBlur = 14;
+    g.lineWidth = 2.4;
+    g.lineJoin = 'round';
+    pointyHex(g, cx, cy, r);
+    g.stroke();
+    g.restore();
+  };
+  if (u < w.gather) {
+    const p = easeInOut(u / w.gather);
+    const r = lerp(boardR, GATHERED.r, p);
+    const cx = lerp(LAYOUT.board.cx, GATHERED.cx, p);
+    const cy = lerp(LAYOUT.board.cy, GATHERED.cy, p);
+    const scale = r / boardR;
+    g.save();
+    // a shadow under it as it lifts off the page
+    g.shadowColor = `rgba(0,0,0,${0.55 * p})`;
+    g.shadowBlur = 50 * p;
+    g.shadowOffsetY = 26 * p;
+    pointyHex(g, cx, cy, r * lerp(1, 0.93, p));
+    g.fillStyle = BACKGROUND;
+    g.globalAlpha = p;
+    g.fill();
+    g.restore();
+    g.save();
+    pointyHex(g, cx, cy, r * lerp(1, 0.93, p));
+    g.clip();
+    g.translate(cx, cy);
+    g.scale(scale, scale);
+    g.translate(-LAYOUT.board.cx, -LAYOUT.board.cy);
+    g.drawImage(layer, 0, band.top, FRAME.w, band.bottom - band.top);
+    g.restore();
+    // (the small board stays readable inside the tile's outline for a moment before it turns)
+    const turned = clamp01((p - 0.55) / 0.45);
+    face(cx, cy, r * lerp(1, 0.93, p), turned * turned * (3 - 2 * turned));
+    rim(cx, cy, r * lerp(1, 0.93, p), clamp01((p - 0.2) / 0.5));
+  } else if (u < w.land + 200) {
+    // THE FLIGHT: down and away to the planet, on a shallow arc, growing smaller as the ground comes up
+    const v = clamp01((u - w.gather) / (w.land - w.gather));
+    const pose = (x: number): { cx: number; cy: number; r: number } => {
+      const k = easeInOut(x);
+      return { cx: lerp(GATHERED.cx, PLANET_DISC.cx, k), cy: lerp(GATHERED.cy, PLANET_DISC.cy, k) - 46 * Math.sin(Math.PI * x), r: lerp(GATHERED.r * 0.93, tileR, k) };
+    };
+    // once it is down, the flown picture gives way to the planet's own tile under it
+    const there = landed ? 1 - clamp01((u - w.land) / 200) : 1;
+    for (const [lag, share] of [[0.09, 0.14], [0.045, 0.28], [0, 1]] as const) {
+      if (v - lag < 0 || (landed && lag > 0)) continue;
+      const at = pose(v - lag);
+      g.save();
+      if (lag === 0 && !landed) {
+        g.shadowColor = 'rgba(0,0,0,.6)';
+        g.shadowBlur = lerp(46, 6, v);
+        g.shadowOffsetY = lerp(24, 2, v);
+        pointyHex(g, at.cx, at.cy, at.r);
+        g.fillStyle = BACKGROUND;
+        g.fill();
+      }
+      g.restore();
+      face(at.cx, at.cy, at.r, share * there);
+      if (lag === 0) rim(at.cx, at.cy, at.r, there);
+    }
+  }
+  // IT LANDS: two hairline rings go out from the tile's own edge, as from any tile that lands
+  if (landed) {
+    for (const delay of [0, 140]) {
+      const x = (u - w.land - delay) / 640;
+      if (x <= 0 || x >= 1) continue;
+      g.save();
+      g.globalAlpha = (1 - x) ** 2 * 0.7 * down;
+      g.strokeStyle = COUNT_INK.good;
+      g.lineWidth = 1 + 2.2 * (1 - x);
+      pointyHex(g, PLANET_DISC.cx, PLANET_DISC.cy, tileR * (1 + 1.5 * easeOut(x)));
+      g.stroke();
+      g.restore();
+    }
+  }
+  // THE CARD'S WORDS, over the whole planet once the view has pulled back
+  const words = Math.min(clamp01((u - w.words) / 420), down);
+  drawPlanetShade(g, words);
+  drawEndWords(g, art, u - w.words, words);
 };
 
 const drawSafeZones = (g: CanvasRenderingContext2D): void => {
@@ -1427,14 +1590,22 @@ export const drawFrame = (g: CanvasRenderingContext2D, script: ClipScript, art: 
     }
     lg.globalCompositeOperation = 'source-over';
   }
-  g.drawImage(layer, 0, band.top, FRAME.w, band.bottom - band.top);
+  // A WON GAME'S ENDING takes the board itself (it gathers into a tile), and everything else on the
+  // page steps back for it; once the planet covers the frame the page is whole again beneath it.
+  const ending = script.endCard.win && t >= script.endCard.from && t < script.endCard.to ? t - script.endCard.from : -1;
+  const gathering = ending >= 0 && ending < script.endCard.win!.gather;
+  if (!gathering) g.drawImage(layer, 0, band.top, FRAME.w, band.bottom - band.top);
 
+  g.save();
+  if (gathering) g.globalAlpha = 1 - clamp01(ending / 300);
   drawTexts(g, script, t, end.lower);
   drawBars(g, script, t);
   drawWatermark(g, 1 - end.full, end.lower);
   drawHand(g, art, shot, t, space, view);
   drawCountdown(g, script, t);
-  drawEndCard(g, script, art, t, end);
+  g.restore();
+  if (ending >= 0) drawWinEnding(g, script, art, t, layer);
+  else drawEndCard(g, script, art, t, end);
   // THE GAME'S FILM GRAIN, ON TOP OF EVERYTHING (owner, 2026-12-02: "on top of everything we put the
   // same grain we put everywhere in game"). It is the game's one grain, the very tile and strength of
   // #futa04-film-grain, painted by the same function the game's replay videos use, as the last thing

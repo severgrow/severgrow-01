@@ -12,6 +12,10 @@ cards, LED lettering and sounds, and the correct answer. It is louder than the g
 effects) but never fake. No move that cannot happen, no feature the game does not have, nothing that
 is only on /test (no skins, no experimental modes), no ranking or review claims.
 
+Two things are not play, both asked for by the owner and both kept off the board: the simulated
+planet behind the end card, and the experimental tile sets some of its lands wear (see below). The
+game on the board is always the released game.
+
 The owner's directions from 2026-12-02 are part of that rule and are held by tests:
 
 - **No "puzzle".** The game has no puzzle mode, so no clip, caption or page text promises one.
@@ -53,25 +57,58 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
 - **Every clip loops.** The end card covers the frame, the first position is put back behind it,
   and the card lifts: the last frame is the first frame, pixel for pixel, in all ten formats.
 
-The end card stands on the planet (owner, 2026-12-02: "in the background of that screen place the
-planet from the planet view, with simulated taken around 65% of the planet by 40 players total ...
-Similar style as main menu in game"):
+The end card (owner, 2026-12-02: "delete free no download and put Futasaku.com under the kanji
+logo. No em dash. No hairline divider.") reads, on the centre line, from the top: the kanji mark,
+**FUTASAKU.COM** straight under it in the menu's face, the line "SMALL BOARD. BIG DECISIONS." in
+the display's dots, and at the foot, in the menu's face, **OPEN BETA · SIGN UP NOW** (the menu's
+own middle dot; no dash, no hairline, no "free, no download"). The foot stands just above where the
+platforms draw the caption.
+
+It stands on the planet (owner, 2026-12-02: "in the background of that screen place the planet from
+the planet view, with simulated taken around 65% of the planet by 40 players total ... Similar style
+as main menu in game", and then "lower opacity ... so it's a bit quieter"):
 
 - **The game's own planet, behind the card.** `web/src/studio/planet.ts` stands the game's
   `PlanetRenderer` (the one behind the menu and in the Planet window, with its own sky, tiles,
-  borders and halo) on a canvas of its own, in the menu's pose, zoom and light, turning slowly. A
-  soft shade under the words keeps the mark and the address as readable as they are on the menu.
+  borders and halo) on a canvas of its own, in the menu's pose and zoom, turning slowly, at a little
+  over half the menu's light (`PLANET_LIGHT`), with a soft shade under the words, so the words lead.
 - **A simulated world, and it says so.** `src/studio/world.ts` grows forty players' lands outward
   from forty starting tiles until 65% of the planet's hexagons are taken, on the planet's real
-  tiles and neighbours, in the game's own colours and the four tile sets every player has. It is
-  the one thing in a clip that did not happen: a backdrop for the brand card, never shown as play.
-  It is the same planet every time, made once for the page and reused by every clip.
-- **One line at the foot**, in the menu's own face, under a short hairline and under the planet,
-  the way the menu's buttons stand under it: **OPEN BETA — SIGN UP NOW**. It stands just above
-  where the platforms draw the caption. (A second line, "Android and iOS soon", was asked for and
-  taken out the same day.)
+  tiles and neighbours. About 35% of the taken tiles wear a picture set, shared out over all six
+  sets, the two experimental ones included (owner, 2026-12-02: "use experimental skins too and use
+  more skins, roughly 35% of taken tiles, the rest different colors"); the rest are plain colours of
+  the game's palette, and two plain lands that touch never share one. It is the one thing in a clip
+  that did not happen: a backdrop, never shown as play. It is the same planet every time, made once
+  for the page and reused by every clip.
 - Where WebGL is not available the card has no planet and is otherwise the same. The looping flip
   has no end card; its last beat is the display and the site name.
+
+**A won game's tile goes to the planet** (owner, 2026-12-02: "when it's 'you won' the board slowly
+transforms into a tile and flies to the planet being placed there. And then the planet becomes the
+background ... showing the depth of the game in 15 or 20 seconds: that winning game gives you a tile
+on the planet. No extra words, explaining everything in this animation."):
+
+- **When.** Only where the engine says the player won the game, and only in the formats that end on
+  the result: Spot the Move, Comeback, Blitz, Close Call, Two Turns, Three Turns
+  (`WIN_ENDING_FORMATS`). A lost or unfinished game keeps the plain card.
+- **What happens** (`WIN_ENDING` in `src/studio/script.ts`, `drawWinEnding` in the painter), in
+  4.4 seconds and without a word: the display, cards and name step back; the board draws itself
+  together into one six-sided tile (a full second, "slowly") while the planet comes up under it;
+  the tile flies down and seats itself on a free tile at the frontier, among other players' land,
+  and the game's own ring for a chosen tile marks it; the view pulls back to the whole planet, which
+  quietens; the card's words arrive over it. Then it lifts onto the clip's first frame like every
+  other card, so the clip still loops to the pixel.
+- **What is real in it.** The board that gathers is the position the game ended on. The planet, the
+  tile's picture, its ring and its place are drawn by the game's renderer (the flying tile is the
+  renderer's own picture of the landing tile, so what lands is what is then there). The sounds are
+  the game's: its swell, its tile landing, its lock. The world it lands in is the simulated one.
+- **Never too long.** The ending may start up to 0.9 s sooner, out of the still hold on the result,
+  to keep a clip inside its format's length; where that is not enough the clip keeps the plain card.
+- **Making more of them.** On the page, tick **Won games first** before Generate (a week then has
+  four or more of them; an ordinary week has fewer), or on the command line add `--won`. A won clip
+  says "won, ends on the planet" on its card, and its detail view has one button,
+  **Ending: tile to the planet / Ending: plain card**, to take the ending off or put it back.
+  `--plain-ending` exports everything with the plain card.
 
 A week carries a lost game (owner, 2026-12-02: "a bit more losing clips too"): the seventh day of a
 week is a Two Turns clip, the first story a batch takes is one the player loses, and stories
@@ -224,6 +261,8 @@ npx tsx scripts/studio-export.ts --week=7        # a week of clips, covers, capt
 npx tsx scripts/studio-export.ts --week=14 --fps=60 --silent --answers
 npx tsx scripts/studio-export.ts --examples      # one of each of seven formats
 npx tsx scripts/studio-export.ts --week=7 --no-bed    # without the background notes
+npx tsx scripts/studio-export.ts --week=7 --won       # won games first: more clips that end on the planet
+npx tsx scripts/studio-export.ts --week=7 --plain-ending   # every clip ends on the plain card
 ```
 
 The command-line exporter drives the same page in headless Chromium. That browser build cannot

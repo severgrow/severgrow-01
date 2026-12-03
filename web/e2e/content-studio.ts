@@ -166,7 +166,8 @@ try {
     const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
     const P = await import(/* @vite-ignore */ `/@fs${root}src/studio/planner.ts`);
     const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
-    const script = S.buildScript('spot', P.momentsFor('spot', lib.moments, new Set(), 0), { number: 1 });
+    // (the plain end card: a won game's own ending is looked at further down)
+    const script = S.buildScript('spot', P.momentsFor('spot', lib.moments, new Set(), 0), { number: 1, planetEnding: false });
     const art = await R.loadArt(script, 900);
     const c = document.createElement('canvas');
     c.width = 1080;
@@ -237,7 +238,38 @@ try {
     const sky = card[1].getImageData(4, 1700, 60, 60).data;
     let skyLight = 0;
     for (let i = 0; i < sky.length; i += 4) skyLight += (sky[i]! + sky[i + 1]! + sky[i + 2]!) / 3;
-    const planetSeen = { hasPlanet: !!art.planet, coloured: coloured / (disc.length / 28), moved: moved / (disc.length / 28), sky: skyLight / (sky.length / 4) };
+    // HOW QUIET IT IS: a part of the disc no word stands on (left of the mark), on the card, and the
+    // same part of the planet as the game's renderer draws it at full light
+    const PL = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/planet.ts`);
+    const full = document.createElement('canvas');
+    full.width = 1080;
+    full.height = 1920;
+    const fg = full.getContext('2d')!;
+    fg.fillStyle = '#000';
+    fg.fillRect(0, 0, 1080, 1920);
+    if (art.planet) art.planet.paint(fg, { q: art.planet.menuQ(900), zoom: PL.MENU_ZOOM, alpha: 1, mine: false, drift: 900 });
+    const quiet: number[] = [];
+    for (const ctx of [card[1], fg]) {
+      const d = ctx.getImageData(140, 480, 130, 260).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += (d[i]! + d[i + 1]! + d[i + 2]!) / 3;
+      quiet.push(sum / (d.length / 4));
+    }
+    const planetSeen = { hasPlanet: !!art.planet, coloured: coloured / (disc.length / 28), moved: moved / (disc.length / 28), sky: skyLight / (sky.length / 4), light: quiet[0]!, fullLight: quiet[1]! };
+    // THE ADDRESS UNDER THE MARK: bright ink where FUTASAKU.COM stands, and how wide it is
+    const top = R.END_TOP as { mark: number; site: number; tagline: number };
+    const siteInk = card[1].getImageData(0, top.site - 84, 1080, 84).data;
+    let siteLit = 0;
+    let siteLeft = 1080;
+    let siteRight = 0;
+    for (let i = 0; i < siteInk.length; i += 4) {
+      if ((siteInk[i]! + siteInk[i + 1]! + siteInk[i + 2]!) / 3 < 185) continue;
+      siteLit++;
+      const col = (i / 4) % 1080;
+      siteLeft = Math.min(siteLeft, col);
+      siteRight = Math.max(siteRight, col);
+    }
+    const site = { lit: siteLit, left: siteLeft, right: siteRight, top };
     // THE FOOT OF THE END CARD: where its ink is (bright pixels), row by row and side by side
     // (letters, not stars: a row or a column counts as ink only where several bright pixels meet)
     const footInk = card[0].getImageData(0, 1320, 1080, 600).data;
@@ -263,7 +295,7 @@ try {
     const inkBottom = inked.at(-1) ?? -1;
     const inkLeft = inkedCols[0] ?? 1080;
     const inkRight = inkedCols.at(-1) ?? 0;
-    return { lines, corner, spread, planetSeen, foot: S.BOARD_FOOT, endFoot: { inkTop, inkBottom, inkLeft, inkRight, centre: weight ? moment / weight : 0, weight }, safe: S.SAFE, column: S.TEXT_COLUMN };
+    return { lines, corner, spread, planetSeen, site, foot: S.BOARD_FOOT, endFoot: { inkTop, inkBottom, inkLeft, inkRight, centre: weight ? moment / weight : 0, weight }, safe: S.SAFE, column: S.TEXT_COLUMN };
   }, ROOT);
   for (const [name, line] of Object.entries(field.lines)) {
     let step = 0;
@@ -289,11 +321,156 @@ try {
   const seen = field.planetSeen;
   check(seen.hasPlanet, 'the end card has the game\'s planet behind it');
   check(seen.coloured >= 0.12, `the planet is a busy one: ${(seen.coloured * 100).toFixed(0)}% of the disc is coloured land`);
+  // owner, 2026-12-02: "lower opacity than your screenshots, so it's a bit quieter"
+  check(seen.fullLight >= 40 && seen.light <= seen.fullLight * 0.6 && seen.light >= seen.fullLight * 0.25, `and a quiet one, so the words lead: ${((seen.light / seen.fullLight) * 100).toFixed(0)}% as bright as the planet itself (${seen.light.toFixed(1)} of ${seen.fullLight.toFixed(1)})`);
+  // FUTASAKU.COM STRAIGHT UNDER THE MARK, no hairline, nothing between the line and the foot
+  check(field.site.lit > 4000 && field.site.left >= field.column.left - 4 && field.site.right <= field.column.right + 4 && Math.abs((field.site.left + field.site.right) / 2 - 540) <= 12, `FUTASAKU.COM stands under the mark, centred, inside the column (${field.site.lit} lit pixels, ${field.site.left} to ${field.site.right})`);
+  check(field.site.top.mark < field.site.top.site && field.site.top.site < field.site.top.tagline, 'the card reads mark, address, line, from the top');
+  check(ef.inkBottom - ef.inkTop <= 44, `the foot is one line of letters with no hairline over it (${ef.inkBottom - ef.inkTop} px tall)`);
   check(seen.moved >= 0.02, `and it turns (${(seen.moved * 100).toFixed(1)}% of the disc changes in 0.6 s)`);
   check(seen.sky <= 40, `with dark space around it (brightness ${seen.sky.toFixed(1)} in the corner)`);
   check(ef.inkBottom <= field.safe.bottom && ef.inkBottom >= field.safe.bottom - 70, `the last line stands just above the platform's caption (${ef.inkBottom} of ${field.safe.bottom})`);
   check(ef.inkLeft >= field.column.left && ef.inkRight <= field.column.right, `inside the column words keep to (${ef.inkLeft} to ${ef.inkRight})`);
   check(Math.abs(ef.centre - 540) <= 10, `and centred on the frame (ink centred at ${ef.centre.toFixed(1)})`);
+
+  // ---- A WON GAME'S TILE GOES TO THE PLANET (owner, 2026-12-02: "the board slowly transforms into a
+  // tile and flies to the planet being placed there. And then the planet becomes the background")
+  const won = await page.evaluate(async (root) => {
+    const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
+    const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
+    const P = await import(/* @vite-ignore */ `/@fs${root}src/studio/planner.ts`);
+    const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
+    const script = S.buildScript('comeback', P.momentsFor('comeback', lib.moments, new Set(), 0, { won: true }), { number: 1 });
+    const art = await R.loadArt(script, 900);
+    const e = script.endCard;
+    const w = e.win as { gather: number; land: number; pullFrom: number; pullTo: number; words: number } | undefined;
+    if (!w || !art.planet) return null;
+    // (no named helper in here: see above) one list of pictures, each the frame at a time, without grain
+    const times = { before: e.from - 40, gathered: e.from + w.gather - 20, landed: e.from + w.land + 230, card: e.from + w.words + 1300, first: 0, last: script.durationMs - 1000 / 30 };
+    const shots: Record<string, CanvasRenderingContext2D> = {};
+    for (const [name, time, planet] of [...Object.entries(times).map(([k, v]) => [k, v, true] as const), ['gatheredAlone', times.gathered, false] as const, ['beforeAlone', times.before, false] as const]) {
+      const made = document.createElement('canvas');
+      made.width = 1080;
+      made.height = 1920;
+      const ctx = made.getContext('2d')!;
+      R.drawFrame(ctx, script, planet ? art : { ...art, planet: null }, time, { film: 0 });
+      shots[name] = ctx;
+    }
+    // WHERE THE BOARD IS: with no planet behind it, everything lit in the board's band is the board
+    const boxes: Record<string, { left: number; right: number; top: number; bottom: number }> = {};
+    for (const name of ['beforeAlone', 'gatheredAlone']) {
+      const d = shots[name]!.getImageData(0, 380, 1080, 1000).data;
+      const box = { left: 1080, right: 0, top: 1920, bottom: 0 };
+      const rows = new Array<number>(1000).fill(0);
+      const cols = new Array<number>(1080).fill(0);
+      for (let row = 0; row < 1000; row++) {
+        for (let col = 0; col < 1080; col++) {
+          const i = (row * 1080 + col) * 4;
+          if (Math.max(d[i]!, d[i + 1]!, d[i + 2]!) < 70) continue;
+          rows[row] = rows[row]! + 1;
+          cols[col] = cols[col]! + 1;
+        }
+      }
+      for (let row = 0; row < 1000; row++) if (rows[row]! >= 6) { box.top = Math.min(box.top, row + 380); box.bottom = Math.max(box.bottom, row + 380); }
+      for (let col = 0; col < 1080; col++) if (cols[col]! >= 6) { box.left = Math.min(box.left, col); box.right = Math.max(box.right, col); }
+      boxes[name] = box;
+    }
+    // HOW MUCH OF A PICTURE IS COLOURED LAND, and how bright it is
+    const seen: Record<string, { coloured: number; light: number; corner: number }> = {};
+    for (const name of ['gathered', 'landed', 'card']) {
+      const d = shots[name]!.getImageData(0, 0, 1080, 1920).data;
+      let coloured = 0;
+      let light = 0;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4 * 11) {
+        if (Math.max(d[i]!, d[i + 1]!, d[i + 2]!) - Math.min(d[i]!, d[i + 1]!, d[i + 2]!) >= 18) coloured++;
+        light += (d[i]! + d[i + 1]! + d[i + 2]!) / 3;
+        n++;
+      }
+      const far = shots[name]!.getImageData(4, 1700, 60, 60).data;
+      let corner = 0;
+      for (let i = 0; i < far.length; i += 4) corner += (far[i]! + far[i + 1]! + far[i + 2]!) / 3;
+      seen[name] = { coloured: coloured / n, light: light / n, corner: corner / (far.length / 4) };
+    }
+    // THE TILE IS THEN ON THE PLANET: the planet itself, seen as it is at the landing, without the
+    // player's tile and with it. They differ where the tile is and nowhere far from it.
+    const P2 = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/planet.ts`);
+    const pair: Uint8ClampedArray[] = [];
+    for (const mine of [false, true]) {
+      const made = document.createElement('canvas');
+      made.width = 1080;
+      made.height = 1920;
+      const ctx = made.getContext('2d')!;
+      art.planet.paint(ctx, { q: art.planet.landQ, zoom: art.planet.zoomFor(R.LANDING_TILE_PX), alpha: 1, mine, pulse: 0, drift: 0 });
+      pair.push(ctx.getImageData(0, 0, 1080, 1920).data);
+    }
+    const disc = P2.PLANET_DISC as { cx: number; cy: number };
+    let nearChanged = 0;
+    let nearAll = 0;
+    let farChanged = 0;
+    let farAll = 0;
+    for (let y = 0; y < 1920; y += 3) {
+      for (let x = 0; x < 1080; x += 3) {
+        const i = (y * 1080 + x) * 4;
+        const far = Math.hypot(x - disc.cx, y - disc.cy);
+        const changed = Math.abs(pair[0]![i]! - pair[1]![i]!) + Math.abs(pair[0]![i + 1]! - pair[1]![i + 1]!) + Math.abs(pair[0]![i + 2]! - pair[1]![i + 2]!) >= 30;
+        if (far <= R.LANDING_TILE_PX * 0.42) { nearAll++; if (changed) nearChanged++; }
+        else if (far >= R.LANDING_TILE_PX * 2.2) { farAll++; if (changed) farChanged++; }
+      }
+    }
+    // the words on the card: bright ink where the address and the foot stand
+    const lit: Record<string, number> = {};
+    for (const [name, y, hgt] of [['site', R.END_TOP.site - 84, 84], ['foot', R.END_FOOT.beta.foot - R.END_FOOT.beta.cap, R.END_FOOT.beta.cap]] as const) {
+      const d = shots.card!.getImageData(134, y, 812, hgt).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if ((d[i]! + d[i + 1]! + d[i + 2]!) / 3 >= 185) n++;
+      lit[name] = n;
+    }
+    // and the clip still loops: its last frame is its first, to the pixel
+    const a = shots.first!.getImageData(0, 0, 1080, 1920).data;
+    const b = shots.last!.getImageData(0, 0, 1080, 1920).data;
+    let worst = 0;
+    for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i]! - b[i]!));
+    return { boxes, seen, tile: { near: nearChanged / nearAll, far: farChanged / farAll }, lit, worst, durationMs: script.durationMs, win: w, gathered: R.LANDING_TILE_PX };
+  }, ROOT);
+  check(!!won, 'a won Comeback clip ends on the planet');
+  if (won) {
+    const b0 = won.boxes.beforeAlone!;
+    const b1 = won.boxes.gatheredAlone!;
+    check(b0.right - b0.left >= 640, `before the ending the board is the board (${b0.right - b0.left} px wide)`);
+    check(b1.right - b1.left <= 300 && b1.right - b1.left >= 200 && b1.bottom - b1.top <= 330 && b1.bottom - b1.top >= 230, `it gathers into one small six-sided tile (${b1.right - b1.left} by ${b1.bottom - b1.top} px)`);
+    check(Math.abs((b1.left + b1.right) / 2 - 540) <= 8, `on the centre line (centred at ${((b1.left + b1.right) / 2).toFixed(0)})`);
+    check(won.win.gather >= 1000, `slowly: it takes ${(won.win.gather / 1000).toFixed(2)} s to become a tile`);
+    check(won.seen.landed!.coloured >= 0.45, `when it lands the planet is close: ${(won.seen.landed!.coloured * 100).toFixed(0)}% of the frame is land`);
+    check(won.tile.near >= 0.6 && won.tile.far <= 0.01, `the tile is then on the planet, in its place and nowhere else (${(won.tile.near * 100).toFixed(0)}% of the tile changed, ${(won.tile.far * 100).toFixed(2)}% far from it)`);
+    check(won.seen.card!.corner <= 40 && won.seen.card!.coloured >= 0.05 && won.seen.card!.coloured < won.seen.landed!.coloured * 0.6, `then the view pulls back to the whole planet in dark space (${(won.seen.card!.coloured * 100).toFixed(0)}% of the frame is land)`);
+    check(won.seen.card!.light <= won.seen.landed!.light * 0.55, `which is quieter behind the words (brightness ${won.seen.card!.light.toFixed(1)}, from ${won.seen.landed!.light.toFixed(1)} at the landing)`);
+    check(won.lit.site! > 4000 && won.lit.foot! > 1200, `and the card's words stand over it (${won.lit.site} and ${won.lit.foot} lit pixels)`);
+    check(won.worst === 0, `the clip still loops: its last frame is its first, pixel for pixel (worst difference ${won.worst})`);
+    check(won.durationMs <= 20_000, `and it is ${(won.durationMs / 1000).toFixed(1)} s long, inside the format's length`);
+  }
+
+  // ---- EASY TO MAKE MORE OF THEM: "Won games first", and one tap to change a clip's ending
+  const wp = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await wp.goto(`http://localhost:${port}/`);
+  await wp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+  await wp.getByLabel('Won games first').check();
+  await wp.selectOption('select[aria-label="How many"]', '7');
+  await wp.click('.st-controls .st-btn.primary');
+  await wp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 7, null, { timeout: 180_000 });
+  const wonLabels = (await wp.locator('.st-card-label').allTextContents()).filter((l) => /ends on the planet/.test(l));
+  check(wonLabels.length >= 4, `with "Won games first" a week has ${wonLabels.length} clips that end on the planet`);
+  await wp.locator('.st-card.ready', { hasText: 'ends on the planet' }).first().locator('canvas').click();
+  await wp.waitForSelector('.st-detail-title');
+  const toggle = wp.getByRole('button', { name: /^Ending: / });
+  check((await toggle.textContent()) === 'Ending: tile to the planet', 'a won clip says how it ends');
+  await toggle.click();
+  await wp.waitForFunction(() => !/ends on the planet/.test(document.querySelector('.st-detail-title')?.textContent ?? ''), null, { timeout: 60_000 });
+  check((await wp.getByRole('button', { name: /^Ending: / }).textContent()) === 'Ending: plain card', 'one tap gives it the plain card instead');
+  await wp.getByRole('button', { name: /^Ending: / }).click();
+  await wp.waitForFunction(() => /ends on the planet/.test(document.querySelector('.st-detail-title')?.textContent ?? ''), null, { timeout: 60_000 });
+  check(true, 'and one more puts the planet ending back');
+  await wp.close();
 
   for (const seam of seams) check(seam.worst === 0, `${seam.format}: the last frame is the first frame, pixel for pixel (worst difference ${seam.worst})`);
   check(seams.length === 10, 'all ten formats were checked for their loop');

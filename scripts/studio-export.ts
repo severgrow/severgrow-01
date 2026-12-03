@@ -4,6 +4,8 @@
 //   npx tsx scripts/studio-export.ts --week=14 --fps=60 --silent --answers
 //   npx tsx scripts/studio-export.ts --examples               # one clip of each of five formats
 //   npx tsx scripts/studio-export.ts --clip=spot:m992a818e:14 # one clip: format, moment id, number
+//   npx tsx scripts/studio-export.ts --week=7 --won           # won games first (they end on the planet)
+//   npx tsx scripts/studio-export.ts --week=7 --plain-ending  # won clips end on the plain card instead
 //
 // It opens the SAME page the owner uses, in headless Chromium, and asks it to export: the same
 // renderer, the same virtual clock, the same sound mix. This browser build cannot write AAC, so
@@ -59,7 +61,7 @@ const launch = async (): Promise<Browser> => {
   throw last;
 };
 
-type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps: number; silent?: boolean; answer?: boolean; bed?: boolean };
+type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps: number; silent?: boolean; answer?: boolean; bed?: boolean; planetEnding?: boolean };
 type Made = {
   name: string; frames: number; fps: number; sound: 'aac' | 'none' | 'wav'; lufs: number | null; peakDb: number | null; durationMs: number; bytes: number;
   hook: string; facts: { answer: string; board: string; scoreBefore: [number, number]; scoreAfter: [number, number] }; kit: PostKit; captions: string;
@@ -68,7 +70,7 @@ type Made = {
 type Door = {
   ready: boolean;
   library: () => { moments: number; games: number; found: number };
-  plan: (count: number, saved: unknown, today: string) => { clips: PlannedClip[]; skipped: string[] };
+  plan: (count: number, saved: unknown, today: string, o?: { won?: boolean }) => { clips: PlannedClip[]; skipped: string[] };
   run: (spec: Spec) => Promise<Made>;
   size: (name: string) => number;
   read: (name: string, offset: number, length: number) => string;
@@ -140,7 +142,7 @@ const main = async (): Promise<void> => {
       clips = [{ id: `${FORMAT_INFO[format as FormatId].code}${String(Number(number ?? 1)).padStart(3, '0')}`, format: format as FormatId, number: Number(number ?? 1), momentIds: (momentId ?? '').split('+'), hookVariant: Number(arg('hook') ?? 0), hookText: '', difficulty: null, day: 1, made: today() }];
     } else {
       const count = flag('examples') ? 14 : Math.max(1, Math.min(14, Number(arg('week') ?? 7)));
-      const plan = await page.evaluate(([n, saved, day]) => window.__studio.plan(n, saved, day), [count, state, today()] as const);
+      const plan = await page.evaluate(([n, saved, day, won]) => window.__studio.plan(n, saved, day, { won }), [count, state, today(), flag('won')] as const);
       clips = plan.clips;
       skipped.push(...plan.skipped);
       if (flag('examples')) {
@@ -156,7 +158,7 @@ const main = async (): Promise<void> => {
     const calendar: Parameters<typeof postingCalendar>[0] = [];
     let failedChecks = 0;
     for (const clip of clips) {
-      const spec: Spec = { format: clip.format, momentIds: clip.momentIds, number: clip.number, hookVariant: clip.hookVariant, fps, bed: !flag('no-bed') };
+      const spec: Spec = { format: clip.format, momentIds: clip.momentIds, number: clip.number, hookVariant: clip.hookVariant, fps, bed: !flag('no-bed'), planetEnding: !flag('plain-ending') };
       const made = await make(page, spec, '.');
       const bad = made.checks.filter((c) => !c.ok);
       failedChecks += bad.length;
