@@ -132,7 +132,8 @@ import { screenArrival } from './ui/screen-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
 import { BOARD_MARGIN, HEIGHTS, LIVE_CARD_CEILING, SLIM_HUD, boardUnits, computeLayout, fanSlots, setBoardShape, setFixedBoardOrient, setSlimHud, THUMB } from './logic/layout.js';
 import { mountSkinSwitch } from './online/skin-switch.js';
-import { SKIN_SWITCH, provideCampaignClears, setCampaignSkins, setPracticeOpponent, skinPickerVisible } from './ui/skinChoice.js';
+import { SKIN_SWITCH, boardSidesFor, provideCampaignClears, setCampaignSkins, setPracticeOpponent, skinPickerVisible } from './ui/skinChoice.js';
+import { mountSkinFeel, preloadSets } from './ui/skin-feel.js';
 import type { Thumb } from './logic/layout.js';
 import { comboGroups, handOrder, nextSort } from './logic/hand.js';
 import { guideTarget } from './logic/guide.js';
@@ -684,6 +685,8 @@ const announceTurn = (player: Player, label?: string, soundDelay = 0) => {
   if (tone && settings.sound && !(soundDelay > 0 && player !== HUMAN)) sound.turnFor(player === HUMAN, soundDelay);
 };
 const { flash, cutFlash, flinch, sparks, drift, dust, impactDim, ring, stream, scar, boardWrapPoint, floatText, floatCount, caption, banner, flyCard, throwBoomerang, flyBack, oppDraw, oppThrow, particles } = createEffects(board, () => timeScale(), () => motion());
+// Each skin set's own small growth effect and sound accent, where skins are on (ui/skin-feel.ts).
+const skinFeel = mountSkinFeel({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay) => sound.accent(kind, delay), budget: particles });
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
 const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });
 
@@ -2616,9 +2619,14 @@ async function startGame(
   // the next game takes a ticket as before.
   const deal = !ready && difficulty && onlineBuildEnabled() && !IS_TEST ? { seed, botLevel: level } : null;
   if (deal) refillTicketShelf();
+  // Both sides' set pictures decode beside the card faces (capped at 600 ms; skins on only), so the
+  // opponent's tiles never pop in on the first landing (ui/skin-feel.ts).
+  const setsReady = preloadSets(boardSidesFor(!campaign && !tutorial && !watch ? seed : null, campaign && !watch ? campaign.number : null));
   await firstBoard;
   if (generation !== startGameGeneration) return;
   await cardsReady;
+  if (generation !== startGameGeneration) return;
+  await setsReady;
   if (generation !== startGameGeneration) return;
   trainingRewardTicketId = ticketId;
   trainingRewardDeal = ticketId ? null : deal;
@@ -4970,6 +4978,7 @@ async function playStep(step: Step, my: number) {
           const maxRank = session?.state.config.maxRank ?? 9;
           if (st.heavy) sound.placeTop(str, maxRank, 0, by === HUMAN, t.replaced);
           else sound.place(str, maxRank, 0, by === HUMAN, t.replaced);
+          skinFeel.landed(t.key, by === HUMAN, 0, !b.fadeOnly);
           if (session?.state.terrain[t.key] === 'rich') {
             sound.chime(0.08);
             if (!b.fadeOnly) flourish.gold(t.key, f);
@@ -5047,6 +5056,7 @@ async function playStep(step: Step, my: number) {
           const maxRank = session?.state.config.maxRank ?? 9;
           if (st.heavy) sound.placeTop(str, maxRank, delay / 1000, by === HUMAN, t.replaced);
           else sound.place(str, maxRank, delay / 1000, by === HUMAN, t.replaced);
+          skinFeel.landed(t.key, by === HUMAN, delay, !b.fadeOnly);
         }
         if (session?.state.terrain[t.key] === 'rich') {
           sound.chime(delay / 1000 + 0.08);

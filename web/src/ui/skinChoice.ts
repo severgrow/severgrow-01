@@ -232,7 +232,7 @@ export const ownSkinName = (): string => {
  * tiles in THIS view wear the fixed contrast partner (`resolveSeatSkins`). The stored choice is
  * never rewritten — the collision is paint-only.
  */
-const apply = () => {
+const sidesFor = (seed: number | null, campaign: number | null): readonly [TerritoryId, TerritoryId] => {
   // THE OPPONENT WEARS YOUR SET'S RIVAL (owner, 2026-11-24: "if i pick dungeon, offline opponent
   // will automatically use the [rival] ... offline opponent always have the opposite skin from the
   // set"). Garden<->Volcano, Ocean<->Toxic, Cap<->Sakura, Dune<->Void (ui/skin-contrast.ts).
@@ -240,18 +240,27 @@ const apply = () => {
   // (ui/practice-skin.ts): never Void, never yours. Only where skins are on at all.
   // A CAMPAIGN LEVEL WEARS ITS CHAPTER'S PAIR on both sides (owner, 2026-12-03, "Your exact pairs";
   // player/opponent-skin.ts), whatever the player picked: the chapter is the costume.
-  const level = campaignNumber !== null && skinPickerVisible() ? campaignSkinsFor(campaignNumber) : null;
+  const level = campaign !== null && skinPickerVisible() ? campaignSkinsFor(campaign) : null;
   // A set not won yet stays in the picker, locked; a stored pick of one paints Garden until it is.
   const picked = gameSkinFor(current, 'mine');
   const mine = level?.mine ?? (gameSkinOpen(picked) ? picked : 'forest');
   const theirs = level?.theirs
-    ?? (practiceSeed !== null && skinPickerVisible() ? practiceOpponentSkin(mine, practiceSeed) : contrastPartner(mine));
+    ?? (seed !== null && skinPickerVisible() ? practiceOpponentSkin(mine, seed) : contrastPartner(mine));
   const paint = resolveSeatSkins(mine, theirs);
-  setFaSides(boardSkinFor(paint.mine, 'forest'), boardSkinFor(paint.theirs, 'ash'));
+  return [boardSkinFor(paint.mine, 'forest'), boardSkinFor(paint.theirs, 'ash')];
+};
+const apply = () => {
+  setFaSides(...sidesFor(practiceSeed, campaignNumber));
   setFaBackground(current.background);
   // Skins on: the board's territory edge is the planet's crisp black contour (polish-075.css).
   if (typeof document !== 'undefined') document.documentElement?.classList?.toggle('skins-on', skinPickerVisible());
 };
+/**
+ * The two sides the board WILL wear for a game: a practice game's seed (or null), and a campaign
+ * level's number (or null). Changes nothing (the deal decodes these pictures before the board shows:
+ * ui/skin-feel.ts).
+ */
+export const boardSidesFor = (practice: number | null, campaign: number | null = null): readonly [TerritoryId, TerritoryId] => sidesFor(practice, campaign);
 apply();
 
 /**
