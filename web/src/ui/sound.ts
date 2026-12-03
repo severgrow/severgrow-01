@@ -13,7 +13,9 @@ import { countFigure, goldFigure } from '../logic/sound-play.js';
 import { LIMITER, busGains } from '../logic/audio.js';
 import type { Mix } from '../logic/audio.js';
 import type { Effects } from '../logic/settings.js';
-import { BANK_BASE, PRIME_KEY, SoundBank, cueSpec, sampleKey } from './sound-bank.js';
+import { BANK_BASE, BANK_RATE, PRIME_KEY, SoundBank, cueSpec, sampleKey } from './sound-bank.js';
+import { ACCENT_GAIN, renderAccent } from './skin-accent.js';
+import type { AccentKind } from './skin-accent.js';
 import type { PaletteName, PlayOpts, RecordedFx } from './recorded.js';
 import type { BankStats, SampleDesc, Wave } from './sound-bank.js';
 
@@ -27,10 +29,10 @@ export const TICK_COALESCE_MS = 30;
 const FADE = 0.005;
 
 /** Decoration only: dropped on Effects Low (and by Reduce motion, see below). */
-const LOW_DROPS: ReadonlySet<string> = new Set(['rustle', 'sparks', 'chime']);
+const LOW_DROPS: ReadonlySet<string> = new Set(['rustle', 'sparks', 'chime', 'accent']);
 /** Motion flourishes: their whole point is to accompany movement, so Reduce motion drops them.
  *  Functional cues (tick/click/thud, draw/throw, a landing, a cut, a turn, a win) never drop. */
-const MOTION_ONLY: ReadonlySet<string> = new Set(['rustle', 'sparks', 'chime']);
+const MOTION_ONLY: ReadonlySet<string> = new Set(['rustle', 'sparks', 'chime', 'accent']);
 
 /** The three interaction layers, quietest first. Weight only ever moves within the top layer. */
 const LAYER_GAIN: Readonly<Record<string, number>> = Object.freeze({ tick: 0.55, click: 1, body: 1, thud: 1.45 });
@@ -121,6 +123,9 @@ export class Sound {
   private counters: Record<string, number> = {};
   private lastVariant: Record<string, number> = {};
   private cueLog: SoundCueLog[] = [];
+  /** Each set's accent, baked on its first play (ui/skin-accent.ts); end times of the ones sounding. */
+  private accents = new Map<AccentKind, AudioBuffer>();
+  private accentEnds: number[] = [];
   private fillScheduled = false;
   /** `?sound=debug`: told about every cue as it plays (ui/sound-debug.ts). Nothing listens otherwise. */
   onCue: ((entry: SoundCueLog & { name?: string; theirs?: boolean }) => void) | null = null;
@@ -722,6 +727,40 @@ export class Sound {
   rustle() {
     if (this.rec) return this.ev('rustle', 'draw', { theirs: true });
     this.play('rustle');
+  }
+
+  /**
+   * A SET'S ACCENT (skins, ui/skin-feel.ts): a very quiet voice under a growing tile's landing, with
+   * the recordings or without. A decoration: Effects Low, Reduce motion, sound off and a hidden tab
+   * drop it. At most two sound at once, and they never take a voice from the game's own cues.
+   */
+  accent(kind: AccentKind, delay = 0) {
+    const ctx = this.ctx;
+    const sfx = this.sfx;
+    if (!ctx || !sfx || !this.allowed('accent')) return;
+    const now = ctx.currentTime;
+    this.accentEnds = this.accentEnds.filter((end) => end > now);
+    if (this.accentEnds.length >= 2) return;
+    let buffer = this.accents.get(kind);
+    if (!buffer) {
+      const data = renderAccent(kind, BANK_RATE);
+      buffer = ctx.createBuffer(1, data.length, BANK_RATE);
+      buffer.getChannelData(0).set(data);
+      this.accents.set(kind, buffer);
+    }
+    const t0 = now + Math.max(0, delay);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const g = ctx.createGain();
+    g.gain.value = ACCENT_GAIN;
+    src.connect(g).connect(sfx);
+    src.start(t0);
+    src.stop(t0 + buffer.duration + 0.01);
+    this.accentEnds.push(t0 + buffer.duration);
+    const entry = { cue: 'accent', layer: kind, variant: 0, rate: 1, gain: ACCENT_GAIN, voices: 1, at: now };
+    this.cueLog.push(entry);
+    if (this.cueLog.length > 200) this.cueLog.splice(0, this.cueLog.length - 200);
+    this.onCue?.(entry);
   }
 
   /** sparks: silent with the recordings (a capture's knock is part of the tile's own sound, `landTake`). */

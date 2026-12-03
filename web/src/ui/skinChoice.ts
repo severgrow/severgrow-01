@@ -194,18 +194,26 @@ let practiceSeed: number | null = null;
  * tiles in THIS view wear the fixed contrast partner (`resolveSeatSkins`). The stored choice is
  * never rewritten — the collision is paint-only.
  */
-const apply = () => {
+const sidesFor = (seed: number | null): readonly [TerritoryId, TerritoryId] => {
   // THE OPPONENT WEARS YOUR SET'S RIVAL (owner, 2026-11-24: "if i pick dungeon, offline opponent
   // will automatically use the [rival] ... offline opponent always have the opposite skin from the
   // set"). Garden<->Volcano, Ocean<->Toxic, Cap<->Sakura, Dune<->Void (ui/skin-contrast.ts).
   // A PRACTICE GAME'S OPPONENT WEARS A RANDOM SET (owner, 2026-12-03), decided by its seed
   // (ui/practice-skin.ts): never Void, never yours. Only where skins are on at all.
   const mine = gameSkinFor(current, 'mine');
-  const theirs = practiceSeed !== null && skinPickerVisible() ? practiceOpponentSkin(mine, practiceSeed) : contrastPartner(mine);
+  const theirs = seed !== null && skinPickerVisible() ? practiceOpponentSkin(mine, seed) : contrastPartner(mine);
   const paint = resolveSeatSkins(mine, theirs);
-  setFaSides(boardSkinFor(paint.mine, 'forest'), boardSkinFor(paint.theirs, 'ash'));
+  return [boardSkinFor(paint.mine, 'forest'), boardSkinFor(paint.theirs, 'ash')];
+};
+const apply = () => {
+  setFaSides(...sidesFor(practiceSeed));
   setFaBackground(current.background);
 };
+/**
+ * The two sides the board WILL wear for a game: a practice game's seed, or null for any other game.
+ * Changes nothing (the deal decodes these pictures before the board shows: ui/skin-feel.ts).
+ */
+export const boardSidesFor = (practice: number | null): readonly [TerritoryId, TerritoryId] => sidesFor(practice);
 apply();
 
 /**
