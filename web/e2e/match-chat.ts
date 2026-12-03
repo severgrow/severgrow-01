@@ -799,7 +799,29 @@ try {
     )
       await visual.locator('#match-chat-toggle').click();
     await visual.locator('.match-chat-panel').waitFor({ state: 'visible' });
-    await visual.waitForTimeout(150);
+    // A RESIZE SETTLES BEFORE IT IS MEASURED. The cockpit and the docked panel follow a new window
+    // size over a few frames (the layout re-measures and the panel re-docks to the cockpit's new box);
+    // a fixed 150 ms wait measured mid-move on a slow CI machine, so this check passed or failed by
+    // luck. Wait until the panel, the cockpit and the key hold still for three frames in a row (at
+    // most 3 s), then measure exactly as before: the rules below are unchanged.
+    // (A string, so the runner's name helpers never reach the page.)
+    const settledMs = await visual.evaluate<number>(`new Promise((done) => {
+      const t0 = performance.now();
+      const read = () => ['.match-chat-panel', '#futa04-box', '#match-chat-toggle'].map((s) => {
+        const r = document.querySelector(s)?.getBoundingClientRect();
+        return r ? [r.left, r.top, r.width, r.height].map(Math.round).join(',') : '-';
+      }).join('|');
+      let last = read(), still = 0;
+      const tick = () => {
+        const now = read();
+        still = now === last ? still + 1 : 0;
+        last = now;
+        if (still >= 3 || performance.now() - t0 > 3000) done(Math.round(performance.now() - t0));
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    })`);
+    if (process.env.CHAT_SETTLE_LOG) console.log('settled', width, height, settledMs, 'ms');
     const geometry = await visual.evaluate(() => {
       const p = document
           .querySelector('.match-chat-panel')!
