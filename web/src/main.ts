@@ -12,6 +12,9 @@ import { DRAW_PILE_GIVE, DRAW_PILE_GIVE_MS, STRENGTHEN_POP, STRENGTHEN_POP_MS, d
 import { mountStartupReveal } from './player/startup.js';
 import { mountMenuZoomLock } from './player/menu-zoom-lock.js';
 import { mountAchievementToast } from './player/achievement-toast.js';
+import { mountSkinUnlock } from './player/skin-unlock.js';
+import type { SkinUnlockController } from './player/skin-unlock.js';
+import { unlockForLevel } from './player/opponent-skin.js';
 import { BLITZ_CLOCK_EVENT, blitzDecisionOf } from './logic/blitz-clock-event.js';
 import type { BlitzClockSignal } from './logic/blitz-clock-event.js';
 import type { AchievementToastController } from './player/achievement-toast.js';
@@ -129,7 +132,7 @@ import { screenArrival } from './ui/screen-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
 import { BOARD_MARGIN, HEIGHTS, LIVE_CARD_CEILING, SLIM_HUD, boardUnits, computeLayout, fanSlots, setBoardShape, setFixedBoardOrient, setSlimHud, THUMB } from './logic/layout.js';
 import { mountSkinSwitch } from './online/skin-switch.js';
-import { SKIN_SWITCH, setPracticeOpponent } from './ui/skinChoice.js';
+import { SKIN_SWITCH, provideCampaignClears, setCampaignSkins, setPracticeOpponent, skinPickerVisible } from './ui/skinChoice.js';
 import type { Thumb } from './logic/layout.js';
 import { comboGroups, handOrder, nextSort } from './logic/hand.js';
 import { guideTarget } from './logic/guide.js';
@@ -1978,6 +1981,7 @@ function beginSession(state: State, c: CoachProgress | null, log: readonly Actio
   releaseThrowSwell();
   // A practice game's opponent wears a random set, decided by this game's seed (ui/practice-skin.ts).
   setPracticeOpponent(!campaignLevel && !tutorialReplay && !c?.tutorial && !watching ? state.seed : null);
+  setCampaignSkins(campaignLevel && !watching ? campaignLevel.number : null);
   session = new Session(state, HUMAN, log, base);
   bloomPick = [];
   // A new match forgets the previous match's undo nudges (logic/mistakes.ts).
@@ -3526,6 +3530,10 @@ function afterPlay(p: Played, by: Player, advice: Advice | null) {
           campaignProgress = after;
           saveCampaignProgress();
           if (advanced) {
+            // A CHAPTER'S LAST LEVEL, FIRST WIN: the set beaten is yours (player/opponent-skin.ts).
+            // The picture rises once the victory card leaves (player/skin-unlock.ts).
+            const won = unlockForLevel(campaignLevel.id);
+            if (won) skinUnlock?.offer(won);
             forgetAccountClears(store);
             keepProgress?.note('level-clear');
             // Signed-in: push the further-ahead snapshot when the network is up (silent if not).
@@ -3972,6 +3980,7 @@ function currentMatchLabel(): string {
  */
 /** Quiet achievement line; mounted once after startup. Null only until that mount runs. */
 let achievementToasts: AchievementToastController | null = null;
+let skinUnlock: SkinUnlockController | null = null;
 let keepProgress: KeepProgressController | null = null;
 let campaignLevel: CampaignLevel | null = null;
 /**
@@ -4085,6 +4094,8 @@ const pendingLessonInstallOutcomes: ('won' | 'lost' | 'draw')[] = [];
 let lessonInstallTimer = 0;
 /** The campaign progress record (level 1 open; a win unlocks the next; a loss removes nothing). */
 let campaignProgress: CampaignProgress = parseProgress(store.get(CAMPAIGN_PROGRESS_KEY));
+// The sets the campaign has given you are read from this one record, live (ui/skinChoice.ts).
+provideCampaignClears(() => campaignProgress.completed);
 const saveCampaignProgress = () => store.set(CAMPAIGN_PROGRESS_KEY, serializeProgress(campaignProgress));
 /**
  * An ACCOUNT's place lives on the server (owner report, 2026-10-25: level 35 on the phone, level 1
@@ -9525,6 +9536,7 @@ function hideGameOver(): void {
       document.body.classList.remove('result');
       syncVeil();
       achievementToasts?.release();
+      skinUnlock?.release();
     };
     const leave = exitSurface(go, { travel: MOTION_SINK, onDone: finish });
     // Motion off: the surface calls back at once, so this is the instant path it always was.
@@ -9534,6 +9546,7 @@ function hideGameOver(): void {
   document.body.classList.remove('result');
   syncVeil();
   achievementToasts?.release();
+  skinUnlock?.release();
 }
 
 /**
@@ -12970,6 +12983,13 @@ const coveredForQuietPrompts = (): boolean => {
     && clock?.dataset.side === 'mine';
   return victory || blitzDecision;
 };
+skinUnlock = mountSkinUnlock({
+  enabled: skinPickerVisible,
+  covered: coveredForQuietPrompts,
+  reduceMotion: () => !interfaceMotionAllowed(),
+  // The two light rising notes of a match found: a welcome, not a second victory fanfare.
+  play: () => sound.matchFound(),
+});
 achievementToasts = mountAchievementToast({
   playerId: () => {
     try {

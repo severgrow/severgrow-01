@@ -1,41 +1,74 @@
-// THE OPPONENT SKIN SEAM. Every campaign chapter wears today's skin, so resolving a chapter's
-// opponent look is a no-op for the render. These tests pin that: all ten chapter numbers answer,
-// chapters whose levels do not exist yet still answer, and an unknown/absent chapter falls back
-// instead of throwing. (When a chapter gets its own art, only `OPPONENT_SKIN_IDS` and the resolver
-// change; these tests will name the expected ids.)
+// THE CAMPAIGN'S SKINS, chapter by chapter.
+//
+// OWNER CHANGED THE RULE (2026-12-03): this file used to pin a placeholder seam ("every chapter wears
+// today's default art"). The owner set the chapter skins: "1-10 garden vs volc, 11-20 volc vs garden,
+// 21-30 sakura vs dune, 31 dune vs sakura --- etc." and answered "Your exact pairs"; Void is the
+// finale and unlocks only at level 100; beating a chapter unlocks the set you beat (free for campaign
+// and practice). Levels 61-100 are filled in to that pattern (Cap, then Void) and said so to the owner.
 import { describe, expect, it } from 'vitest';
 import {
-  CURRENT_OPPONENT_SKIN,
+  CAMPAIGN_SKIN_CHAPTERS,
   LAST_SKIN_CHAPTER,
-  OPPONENT_SKIN_IDS,
-  opponentSkinForChapter,
+  campaignSkinsFor,
+  chapterFinaleId,
+  chapterUnlock,
+  unlockForLevel,
+  unlockedByCampaign,
 } from '../src/player/opponent-skin.js';
+import { CAMPAIGN_LEVELS } from '../../src/campaign/levels.js';
 
-describe('the per-chapter opponent skin seam', () => {
-  it('answers the current skin for every supported chapter, 1 through 10', () => {
+describe('the campaign wears the owner\'s pairs', () => {
+  it('names both sides of every chapter', () => {
     expect(LAST_SKIN_CHAPTER).toBe(10);
-    for (let chapter = 1; chapter <= LAST_SKIN_CHAPTER; chapter++) {
-      expect(opponentSkinForChapter(chapter), `chapter ${chapter}`).toBe(CURRENT_OPPONENT_SKIN);
-    }
+    expect(CAMPAIGN_SKIN_CHAPTERS.map((c) => `${c.mine}/${c.theirs}`)).toEqual([
+      'forest/ash', 'ash/forest', 'sakura/dune', 'dune/sakura', 'water/toxic',
+      'toxic/water', 'cap/random', 'random/cap', 'dune/void', 'random/void',
+    ]);
   });
-
-  it('answers for chapters whose levels do not exist yet (8, 9, 10)', () => {
-    for (const chapter of [8, 9, 10]) {
-      expect(() => opponentSkinForChapter(chapter)).not.toThrow();
-      expect(opponentSkinForChapter(chapter)).toBe(CURRENT_OPPONENT_SKIN);
+  it('resolves every one of the 100 levels to two different sets, and Void only in the finale', () => {
+    for (const level of CAMPAIGN_LEVELS) {
+      const { mine, theirs } = campaignSkinsFor(level.number);
+      expect(mine, `level ${level.number}`).not.toBe(theirs);
+      if (level.number <= 80) expect([mine, theirs], `level ${level.number}`).not.toContain('void');
+      expect(mine, `level ${level.number}`).not.toBe('void');
     }
+    expect(campaignSkinsFor(1)).toEqual({ mine: 'forest', theirs: 'ash' });
+    expect(campaignSkinsFor(15)).toEqual({ mine: 'ash', theirs: 'forest' });
+    expect(campaignSkinsFor(30)).toEqual({ mine: 'sakura', theirs: 'dune' });
+    expect(campaignSkinsFor(85)).toEqual({ mine: 'dune', theirs: 'void' });
+    expect(campaignSkinsFor(100).theirs).toBe('void');
   });
-
-  it('falls back to the current skin for an unknown or absent chapter, never throws', () => {
-    const absent = [undefined, null, '', 'two'] as unknown as number[];
-    for (const chapter of [0, -1, 11, 999, 1.5, Number.NaN, Infinity, ...absent]) {
-      expect(() => opponentSkinForChapter(chapter), String(chapter)).not.toThrow();
-      expect(opponentSkinForChapter(chapter), String(chapter)).toBe(CURRENT_OPPONENT_SKIN);
-    }
+  it('a random side is fixed per level (a retry looks the same) and varies across a chapter', () => {
+    expect(campaignSkinsFor(64)).toEqual(campaignSkinsFor(64));
+    const seen = new Set(Array.from({ length: 10 }, (_, i) => campaignSkinsFor(61 + i).theirs));
+    expect(seen.size).toBeGreaterThan(2);
   });
+  it('never throws on a number outside the campaign: it answers the nearest chapter', () => {
+    for (const n of [0, -3, 101, 1e9, Number.NaN, 2.5]) expect(() => campaignSkinsFor(n)).not.toThrow();
+    expect(campaignSkinsFor(0)).toEqual({ mine: 'forest', theirs: 'ash' });
+  });
+});
 
-  it('names exactly one skin today, and it is the current one', () => {
-    expect(OPPONENT_SKIN_IDS).toEqual(['default']);
-    expect(CURRENT_OPPONENT_SKIN).toBe('default');
+describe('beating a chapter unlocks the set you beat', () => {
+  it('unlocks at the end of chapters 1, 3, 4, 5, 6, 8 and 10 (Void only at level 100)', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(chapterUnlock)).toEqual(
+      ['ash', null, 'dune', 'sakura', 'toxic', 'water', null, 'cap', null, 'void']);
+  });
+  it('Garden and Volcano are free from the start; the rest come from cleared chapters', () => {
+    expect(unlockedByCampaign([])).toEqual(['forest', 'ash']);
+    expect(unlockedByCampaign(['c3-30'])).toEqual(['forest', 'ash', 'dune']);
+    expect(unlockedByCampaign(['c1-10', 'c3-30', 'c3-29', 'c10-100'])).toEqual(['forest', 'ash', 'dune', 'void']);
+    // Only the chapter's last level counts.
+    expect(unlockedByCampaign(['c10-99', 'c3-21'])).toEqual(['forest', 'ash']);
+  });
+  it('the level ids it reads are the campaign\'s own', () => {
+    for (let c = 1; c <= 10; c++) expect(CAMPAIGN_LEVELS.find((l) => l.id === chapterFinaleId(c))?.number, `chapter ${c}`).toBe(c * 10);
+  });
+  it('a won level names the set it unlocks only when it closes a chapter', () => {
+    expect(unlockForLevel('c1-10')).toBe('ash');
+    expect(unlockForLevel('c1-09')).toBeNull();
+    expect(unlockForLevel('c2-20')).toBeNull();
+    expect(unlockForLevel('c10-100')).toBe('void');
+    expect(unlockForLevel('nonsense')).toBeNull();
   });
 });

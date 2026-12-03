@@ -30,7 +30,13 @@ vi.stubGlobal('localStorage', {
 });
 
 const { connectSkinSwitch, disconnectSkinSwitch } = await import('../src/online/skin-switch.js');
-const { chooseSkin, skinChoice } = await import('../src/ui/skinChoice.js');
+// The campaign now gives the sets (owner, 2026-12-03). These cases test the CHOICE, not the lock, so
+// they play as a player who has won the whole campaign: every set is theirs (web/tests/skin-locks.test.ts
+// pins the locks).
+import { CAMPAIGN_SKIN_CHAPTERS, chapterFinaleId } from '../src/player/opponent-skin.js';
+const EVERY_CLEAR = CAMPAIGN_SKIN_CHAPTERS.map((_, i) => chapterFinaleId(i + 1)!);
+const { chooseSkin, skinChoice, provideCampaignClears } = await import('../src/ui/skinChoice.js');
+provideCampaignClears(() => EVERY_CLEAR);
 const { faSides } = await import('../src/ui/forestAsh.js');
 
 /** A client whose skin read answers only when the test says so. */

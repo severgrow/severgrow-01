@@ -22,6 +22,8 @@
 //
 // THIS MODULE IS A COSMETIC CHOICE, NOT A RULE. src/engine/ is untouched by it.
 import { practiceOpponentSkin } from './practice-skin.js';
+import { campaignSkinsFor, unlockedByCampaign } from '../player/opponent-skin.js';
+import type { SkinId } from './skin-ids.js';
 import { onTestRoute } from '../test-route.js';
 import { storedOnlineIdentity } from '../online/identity.js';
 import { browserStorage } from '../../../server/src/client.js';
@@ -183,6 +185,18 @@ if (SKIN_SWITCH) {
 let revision = 0;
 /** The practice game on the board, by its seed; null outside practice (setPracticeOpponent). */
 let practiceSeed: number | null = null;
+/** The campaign level on the board, by its number; null outside the campaign (setCampaignSkins). */
+let campaignNumber: number | null = null;
+/** The campaign levels this player has won (main.ts provides the live record). */
+let campaignClears: () => readonly string[] = () => [];
+
+/**
+ * THE SETS YOUR OWN SIDE MAY WEAR IN A MATCH (owner, 2026-12-03): Garden and Volcano from the start,
+ * then each set the campaign gives you (player/opponent-skin.ts). The opponent is not limited: a
+ * set you have not won yet is exactly what you see it wear.
+ */
+export const unlockedGameSkins = (): readonly SkinId[] => unlockedByCampaign(campaignClears());
+export const gameSkinOpen = (id: SkinId): boolean => unlockedGameSkins().includes(id);
 
 /**
  * The board's two sides, from the MATCH appearance (never the planet's 'colour').
@@ -200,8 +214,14 @@ const apply = () => {
   // set"). Garden<->Volcano, Ocean<->Toxic, Cap<->Sakura, Dune<->Void (ui/skin-contrast.ts).
   // A PRACTICE GAME'S OPPONENT WEARS A RANDOM SET (owner, 2026-12-03), decided by its seed
   // (ui/practice-skin.ts): never Void, never yours. Only where skins are on at all.
-  const mine = gameSkinFor(current, 'mine');
-  const theirs = practiceSeed !== null && skinPickerVisible() ? practiceOpponentSkin(mine, practiceSeed) : contrastPartner(mine);
+  // A CAMPAIGN LEVEL WEARS ITS CHAPTER'S PAIR on both sides (owner, 2026-12-03, "Your exact pairs";
+  // player/opponent-skin.ts), whatever the player picked: the chapter is the costume.
+  const level = campaignNumber !== null && skinPickerVisible() ? campaignSkinsFor(campaignNumber) : null;
+  // A set not won yet stays in the picker, locked; a stored pick of one paints Garden until it is.
+  const picked = gameSkinFor(current, 'mine');
+  const mine = level?.mine ?? (gameSkinOpen(picked) ? picked : 'forest');
+  const theirs = level?.theirs
+    ?? (practiceSeed !== null && skinPickerVisible() ? practiceOpponentSkin(mine, practiceSeed) : contrastPartner(mine));
   const paint = resolveSeatSkins(mine, theirs);
   setFaSides(boardSkinFor(paint.mine, 'forest'), boardSkinFor(paint.theirs, 'ash'));
   setFaBackground(current.background);
@@ -215,6 +235,23 @@ apply();
 export const setPracticeOpponent = (seed: number | null): void => {
   if (practiceSeed === seed) return;
   practiceSeed = seed;
+  apply();
+};
+
+/** main.ts hands over the live campaign record once; the board and the picker read it when needed. */
+export const provideCampaignClears = (read: () => readonly string[]): void => {
+  campaignClears = read;
+  apply();
+  announce();
+};
+
+/**
+ * A campaign level opens (its number, 1-100) or a game that is not campaign does (null). Both sides
+ * wear the chapter's pair at once; nothing is stored and the player's own pick is untouched.
+ */
+export const setCampaignSkins = (levelNumber: number | null): void => {
+  if (campaignNumber === levelNumber) return;
+  campaignNumber = levelNumber;
   apply();
 };
 

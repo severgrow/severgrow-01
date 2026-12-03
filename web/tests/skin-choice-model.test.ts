@@ -25,6 +25,11 @@ const signIn = (displayName = 'Cedar') => data.set('severgrow.duel.identity.v1',
   token: 'tok', playerId: ME, displayName, kind: 'account',
 }));
 
+// The campaign now gives the sets (owner, 2026-12-03). These cases test the CHOICE, not the lock, so
+// they play as a player who has won the whole campaign: every set is theirs (web/tests/skin-locks.test.ts
+// pins the locks).
+import { CAMPAIGN_SKIN_CHAPTERS, chapterFinaleId } from '../src/player/opponent-skin.js';
+const EVERY_CLEAR = CAMPAIGN_SKIN_CHAPTERS.map((_, i) => chapterFinaleId(i + 1)!);
 /** A fresh module graph for one case, so the module-level stored read runs exactly once. */
 const load = async (stored?: unknown, signedIn = true) => {
   vi.resetModules();
@@ -32,6 +37,7 @@ const load = async (stored?: unknown, signedIn = true) => {
   if (stored !== undefined) data.set(STORED, JSON.stringify(stored));
   if (signedIn) signIn();
   const model = await import('../src/ui/skinChoice.js');
+  model.provideCampaignClears(() => EVERY_CLEAR);
   const art = await import('../src/ui/forestAsh.js');
   return { model, art };
 };
