@@ -283,7 +283,9 @@ const targetOf = (a: Action): string | null =>
 const destinations = (a: Action): { card: number; key: string }[] =>
   a.t === 'Bloom' ? a.cards.map((card, i) => ({ card, key: coordKey(a.hexes[i]!) })) : a.t === 'Sprout' ? [{ card: a.card, key: coordKey(a.coord) }] : [];
 
-const sortHand = (cards: readonly Card[]): Card[] => [...cards].sort((a, b) => (a.suit ?? 9) - (b.suit ?? 9) || a.rank - b.rank || a.id - b.id);
+// The hand reads from the smallest number to the biggest (owner, 2026-12-03: "make the sorting of cards
+// in clips always be in order from smallest numbers to biggest"); equal numbers keep their colours together.
+const sortHand = (cards: readonly Card[]): Card[] => [...cards].sort((a, b) => a.rank - b.rank || (a.suit ?? 9) - (b.suit ?? 9) || a.id - b.id);
 
 const signed = (n: number): string => (n >= 0 ? `+${n}` : `-${Math.abs(n)}`);
 

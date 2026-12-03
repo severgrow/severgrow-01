@@ -45,7 +45,8 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
   the top bar, the caption and the button rail. The board is 75% of the frame wide (the tips of its
   right-hand hexes run under the rail). The hand starts above the caption line, so every card's
   number is in the clear, and the rest of the cards runs under the caption, the way the hand sits
-  at the bottom of the game.
+  at the bottom of the game. The cards always read from the smallest number to the biggest (owner,
+  2026-12-03); cards of one number keep their colours together.
 - **One background, with a glow that nothing can cut.** The whole frame is one picture: the game's
   near-black, a few faint stars, and light coming from behind the board. The glow follows the
   board's own six-sided outline, is brightest at its edge and falls away on a bell curve, first

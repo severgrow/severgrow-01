@@ -67,10 +67,15 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: bash scripts/install-browser.sh chromium
-      # the full browser, not the headless shell: the suite encodes a real H.264 video
-      - name: Select the pinned browser
-        run: node --input-type=module -e 'import {chromium} from "playwright-core"; console.log("PW_CHROMIUM=" + chromium.executablePath())' >> "$GITHUB_ENV"
+      # GOOGLE CHROME, the one the runner already carries: the suite makes a real H.264 video, the
+      # way the studio does for its owner in Chrome. The Chromium that Playwright downloads cannot
+      # encode H.264 at all (2026-12-03: its Share button stayed disabled and the job failed).
+      - name: Use the runner's Google Chrome
+        run: |
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || true)"
+          if [ -z "$chrome" ]; then echo "::error::Google Chrome is not on this runner, and the studio suite needs it to encode H.264"; exit 1; fi
+          "$chrome" --version
+          echo "PW_CHROMIUM=$chrome" >> "$GITHUB_ENV"
       - name: Build the studio as it is published, and check what it ships
         run: CHANNEL=futa05 npm run web:build && CHANNEL=futa05 node scripts/check-channel-assets.mjs
       - run: node --import tsx --import ./scripts/browser-ci-errors.mjs web/e2e/content-studio.ts

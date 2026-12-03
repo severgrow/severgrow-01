@@ -65,6 +65,28 @@ const launch = async (): Promise<Browser> => {
   throw last;
 };
 const browser = await launch();
+// THE BROWSER MUST BE ABLE TO MAKE THE VIDEO. Google Chrome can; the Chromium that Playwright
+// downloads cannot encode H.264, and then every export check below would fail for a reason that has
+// nothing to do with the studio. Say so at once, in plain words.
+{
+  const probe = await browser.newPage();
+  await probe.goto(`http://localhost:${port}/`);
+  const h264 = await probe.evaluate(async () => {
+    if (typeof VideoEncoder === 'undefined') return false;
+    try {
+      return (await VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: 1080, height: 1920, bitrate: 12_000_000, framerate: 30 })).supported === true;
+    } catch {
+      return false;
+    }
+  });
+  await probe.close();
+  if (!h264) {
+    await browser.close();
+    await server.close();
+    api.close();
+    throw new Error(`this browser (${browser.version()}) cannot encode H.264 video, so the studio suite cannot run in it: set PW_CHROMIUM to Google Chrome`);
+  }
+}
 
 type Door = { ready: boolean; run: (spec: unknown) => Promise<{ name: string; frames: number; durationMs: number; sound: string; lufs: number | null; peakDb: number | null; checks: { ok: boolean; label: string }[]; kit: { caption: string; links: { tiktok: string } } }>; size: (n: string) => number; read: (n: string, o: number, l: number) => string };
 
