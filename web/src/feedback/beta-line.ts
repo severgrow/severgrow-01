@@ -3,13 +3,16 @@
 // and the link come from the one strings module; what the link OPENS is attached later by the
 // feedback module (./mount.ts), which also replays a tap made before it arrived.
 import { FEEDBACK } from '../../../src/strings.js';
+import { IS_NATIVE } from '../native/shell.js';
 
 /** Fill and reveal the line once; returns its link (or null when the page has no line). */
 export const paintBetaLine = (beta: HTMLElement | null): HTMLButtonElement | null => {
   if (!beta) return null;
   let link = beta.querySelector('button');
   if (!link) {
-    beta.append(document.createTextNode(`${FEEDBACK.betaNote(FEEDBACK.betaVersion)} `));
+    // THE APP's line carries the version only (a store rule: FEEDBACK.appNote).
+    if (IS_NATIVE) beta.append(document.createTextNode(`${FEEDBACK.appNote(FEEDBACK.betaVersion)} `));
+    else beta.append(document.createTextNode(`${FEEDBACK.betaNote(FEEDBACK.betaVersion)} `));
     link = document.createElement('button');
     link.textContent = FEEDBACK.betaLink;
     link.type = 'button';

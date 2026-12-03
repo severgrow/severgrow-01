@@ -19,11 +19,22 @@ export const CORS_ALLOWED_HEADERS =
 export const CORS_ALLOWED_METHODS = 'GET, POST, PATCH, OPTIONS';
 
 /**
+ * THE APP's own origins (Android and iOS, docs/NATIVE-APPS.md). The native shell serves the game's
+ * page from the phone itself, so its requests arrive from `https://localhost` (Android) and
+ * `capacitor://localhost` (iOS), never from futasaku.com. They are facts of the product, not
+ * deployment settings, so they are allowed whatever `CORS_ORIGINS` holds: moving the WEBSITE with
+ * that secret must never cut the apps off. (`capacitor:` is not an http scheme, so it could not be
+ * written into that list anyway.) The API authenticates by bearer token and sets no cookies, so an
+ * extra readable origin gives a page nothing it does not already hold a token for.
+ */
+export const NATIVE_APP_CORS_ORIGINS: readonly string[] = Object.freeze(['https://localhost', 'capacitor://localhost']);
+
+/**
  * The origin to put in `access-control-allow-origin` for a request that arrived with
  * `requestOrigin`.
  *
  * - `'*'` in the allow-list is the LOCAL-DEVELOPMENT wildcard and answers `*` to everyone.
- * - An allow-listed request origin is ECHOED BACK, so the site can be served from more than one
+ * - An allow-listed request origin, or one of THE APP's own ({@link NATIVE_APP_CORS_ORIGINS}), is ECHOED BACK, so the site can be served from more than one
  *   front-end domain at once — the custom-domain move keeps both the old GitHub Pages origin and
  *   the new domain working while the switch happens.
  * - Anything else — a foreign origin, or no `Origin` header at all — gets the FIRST configured
@@ -32,7 +43,7 @@ export const CORS_ALLOWED_METHODS = 'GET, POST, PATCH, OPTIONS';
  */
 export const corsOriginFor = (allowed: readonly string[], requestOrigin: string | null): string => {
   if (allowed.includes('*')) return '*';
-  if (requestOrigin !== null && allowed.includes(requestOrigin)) return requestOrigin;
+  if (requestOrigin !== null && (allowed.includes(requestOrigin) || NATIVE_APP_CORS_ORIGINS.includes(requestOrigin))) return requestOrigin;
   return allowed[0] ?? PRODUCTION_CORS_ORIGIN;
 };
 

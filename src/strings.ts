@@ -1289,6 +1289,11 @@ export const FEEDBACK = Object.freeze({
    * sentence was the heaviest thing on the menu). Owner (2026-10-27): no date or time stamp.
    */
   betaNote: (version: string) => `Open Beta ${version} ·`,
+  /**
+   * The same line in THE APP (Android and iOS, docs/NATIVE-APPS.md). The App Store does not accept
+   * an app that calls itself a beta (Review Guideline 2.2), so the app's line carries the version only.
+   */
+  appNote: (version: string) => `Version ${version} ·`,
   betaLink: 'Feedback',
 });
 

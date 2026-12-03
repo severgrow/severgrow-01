@@ -17,6 +17,7 @@
 import { INSTALL_PROMPT_KEY, InstallInvitation, installCopyFor, installVariant } from './install-prompt.js';
 import type { GameOutcome, InstallDesktopCopy, InstallVariant } from './install-prompt.js';
 import { enterSurface, exitSurface } from '../ui/interface-motion.js';
+import { IS_NATIVE } from '../native/shell.js';
 
 type InstallPromptEvent = Event & {
   readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
@@ -187,7 +188,8 @@ export const mountInstallPrompt = (options: {
   };
 
   const show = (): void => {
-    if (!root || open || isStandalone()) return;
+    // THE APP is already installed: it never invites anyone to "add to home screen".
+    if (!root || open || isStandalone() || IS_NATIVE) return;
     paint();
     open = true;
     root.hidden = false;

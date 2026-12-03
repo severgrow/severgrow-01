@@ -1,0 +1,21 @@
+{
+  "appId": "com.futasaku.app",
+  "appName": "FUTASAKU",
+  "webDir": "web/dist-native",
+  "backgroundColor": "#0e0f10",
+  "android": {
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 5000,
+      "launchFadeOutDuration": 200,
+      "backgroundColor": "#0e0f10",
+      "showSpinner": false
+    }
+  }
+}

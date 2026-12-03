@@ -16,6 +16,9 @@
 import { SHARE_FONTS, SHARE_FONT_FAMILIES, SHARE_H, SHARE_W, SHARE_LAYOUT, fittedSize, shareLayout } from '../logic/share.js';
 import type { ShareData, ShareLayoutId, SharePlanet, ShareText } from '../logic/share.js';
 import { SpaceRenderer } from '../sphere/space.js';
+// Written out in full where the app's code is loaded: the bundler folds this exact expression at
+// build time, so a website build drops the branch and the import behind it (native/shell.ts).
+declare const __NATIVE__: boolean;
 
 const css = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
@@ -283,6 +286,8 @@ export const shareCard = async (d: ShareData): Promise<'shared' | 'saved' | 'can
   if (!blob) return 'cancelled';
   const name = `${d.game.toLowerCase()}-result.png`;
   const file = new File([blob], name, { type: 'image/png' });
+  // THE APP shares through the phone's own sheet (a web view can neither share nor download a file).
+  if (typeof __NATIVE__ !== 'undefined' && __NATIVE__ === true) return (await import('../native/mount.js')).shareFileOutside(file, d.game, GAME_URL);
   const nav = navigator as Navigator & { canShare?: (x: { files: File[] }) => boolean };
   if (nav.share && nav.canShare?.({ files: [file] })) {
     try {

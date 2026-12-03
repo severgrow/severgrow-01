@@ -9,7 +9,12 @@ import { contentVersion, versionHeadAssets, versionManifestIcons } from './build
 import { duelApiUrlFrom, duelRegionFrom } from './src/online/config.js';
 
 const CLIP_CHANNELS = new Set(['futa05', 'futa-test']);
-const clipBuild = CLIP_CHANNELS.has(process.env.CHANNEL ?? '');
+// THE APP (Android and iOS, docs/NATIVE-APPS.md): `npm run native:build` sets NATIVE_APP=1 on a
+// futa05 build. The page then knows it runs inside the native shell (`__NATIVE__`, read by
+// web/src/native/shell.ts) and the output carries nothing that only a website needs.
+const nativeBuild = process.env.NATIVE_APP === '1';
+if (nativeBuild && process.env.CHANNEL !== 'futa05') throw new Error('NATIVE_APP=1 builds the live game: set CHANNEL=futa05.');
+const clipBuild = CLIP_CHANNELS.has(process.env.CHANNEL ?? '') && !nativeBuild;
 
 // The playable web version. Builds to web/dist with relative paths so it works
 // from any GitHub Pages URL.
@@ -34,7 +39,10 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: './',
   // Default product build is Futasaku 0.4. `futa-test` is the experiment copy.
-  define: { __CHANNEL__: JSON.stringify(['live', 'test', 'futa04', 'futa-test', 'futa05'].includes(process.env.CHANNEL ?? '') ? process.env.CHANNEL : 'futa04') },
+  define: {
+    __CHANNEL__: JSON.stringify(['live', 'test', 'futa04', 'futa-test', 'futa05'].includes(process.env.CHANNEL ?? '') ? process.env.CHANNEL : 'futa04'),
+    __NATIVE__: JSON.stringify(nativeBuild),
+  },
   plugins: [{
     // The menu's "last deploy" time (web/src/feedback/deploy.ts). Stamped at BUILD time only: the
     // deploy workflow builds right before it publishes, so this is when the build went live. A dev
@@ -70,7 +78,7 @@ export default defineConfig({
       const health = api + '/v1/health?db=1' + (region ? '&forceFunctionRegion=' + encodeURIComponent(region) : '');
       html = html.replace('data-google-wake=""', `data-google-wake="${escapeHtml(health)}"`);
     }
-    const betaLine = `<p id="menu-beta" class="tagline">${escapeHtml(FEEDBACK.betaNote(FEEDBACK.betaVersion))} <button type="button" data-fb="menu-link">${escapeHtml(FEEDBACK.betaLink)}</button></p>`;
+    const betaLine = `<p id="menu-beta" class="tagline">${escapeHtml(nativeBuild ? FEEDBACK.appNote(FEEDBACK.betaVersion) : FEEDBACK.betaNote(FEEDBACK.betaVersion))} <button type="button" data-fb="menu-link">${escapeHtml(FEEDBACK.betaLink)}</button></p>`;
     // THE 0.75 SHEET ONLY BELONGS TO A page that carries `html.v075` (the `spaceFirst` build below):
     // all 42 of its rules are scoped to that class, which nothing else ever writes. Shipping it to
     // the locked 0.4 line (and the experiment copy) delivered ~11 KB of stylesheet that can never
@@ -111,9 +119,15 @@ export default defineConfig({
     const channel = process.env.CHANNEL ?? 'futa04';
     // NO CLIP DATA OUTSIDE STAGING: the puzzle JSON lives under web/public so the local tooling and
     // the staging page share one path, but the live root and the locked 0.4 line must not ship it.
-    if (!CLIP_CHANNELS.has(channel)) {
+    if (!clipBuild) {
       rmSync(resolve(output, 'clip-puzzles'), { recursive: true, force: true });
       rmSync(resolve(output, 'clip'), { recursive: true, force: true });
+    }
+    // THE APP carries its own files and is not a website: no service worker, and none of the pages
+    // only a crawler or a browser asks for.
+    if (nativeBuild) {
+      for (const name of ['sw.js', 'futa04-sw.js', '404.html', 'robots.txt', 'sitemap.xml', 'llms.txt', 'email', '.well-known'])
+        rmSync(resolve(output, name), { recursive: true, force: true });
     }
     // The static /privacy page — real HTML at the real path, on every channel. Google's OAuth
     // verification crawls it with JavaScript off, so it is generated from src/strings.ts PRIVACY

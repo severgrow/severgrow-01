@@ -36,6 +36,18 @@ Full guide: [`docs/RELEASE-FLOW.md`](docs/RELEASE-FLOW.md).
   `VITE_*` online variables), `CHANNEL=futa-test` (experiments).
 - Never discard uncommitted work from another checkout.
 
+## The apps (Android and iOS)
+
+[`docs/NATIVE-APPS.md`](docs/NATIVE-APPS.md) is the guide. The app is the same futa05 game built with
+`npm run native:build` (`NATIVE_APP=1`) and packed by Capacitor (`android/`, `ios/`).
+
+- App-only behaviour goes behind `IS_NATIVE` in `web/src/native/`; the website build must carry none
+  of it. Never change the app id `com.futasaku.app` or the shell's origins (`https://localhost`,
+  `capacitor://localhost`): saved games and the server's allow-list depend on them.
+- After changing a `@capacitor/*` package: `npx cap sync` (Node 22+), commit `android/` and `ios/`.
+- Pushing builds the apps (`native-apps.yml`) but never publishes them. Store releases are the owner's.
+- Nothing there has been run on a real phone until that guide says so.
+
 ## Rules of the game and code
 
 - [`docs/SPEC.md`](docs/SPEC.md) is the source of truth for the rules. If it is ambiguous, stop and ask.

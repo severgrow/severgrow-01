@@ -16,6 +16,9 @@ import { replayFileBase } from './poster.js';
 import type { PosterData } from './poster.js';
 import type { ReplayModel } from './timeline.js';
 import { matchReplayFilm } from './film-calibration.js';
+// Written out in full where the app's code is loaded: the bundler folds this exact expression at
+// build time, so a website build drops the branch and the import behind it (native/shell.ts).
+declare const __NATIVE__: boolean;
 
 /** In order of preference. VP9 is smallest; MP4 is what iOS Safari can record. */
 export const VIDEO_MIMES = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'] as const;
@@ -209,6 +212,8 @@ export const shareOrSaveVideo = async (
   title: string,
 ): Promise<'shared' | 'saved' | 'cancelled'> => {
   const file = videoFile(video, data);
+  // THE APP shares through the phone's own sheet (a web view can neither share nor download a file).
+  if (typeof __NATIVE__ !== 'undefined' && __NATIVE__ === true) return (await import('../native/mount.js')).shareFileOutside(file, title, 'https://www.futasaku.com/');
   const nav = navigator as Navigator & { canShare?: (x: { files: File[] }) => boolean };
   if (nav.share && nav.canShare?.({ files: [file] })) {
     try {

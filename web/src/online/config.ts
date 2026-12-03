@@ -1,4 +1,5 @@
 // Public online config (no secrets). API base comes from the web build Variable.
+import { IS_NATIVE, PUBLIC_SITE } from '../native/shell.js';
 
 declare const __CHANNEL__: string;
 
@@ -52,8 +53,15 @@ export const parkedOfferMs = (): number => {
 };
 
 /** Public site base used in invite links (Pages). */
-export const publicAppOrigin = (): string => {
-  if (typeof location !== 'undefined' && location.origin) return location.origin + (location.pathname.replace(/\/+$/, '') || '');
+export const publicAppOrigin = (
+  loc: { origin: string; pathname: string } | undefined = typeof location !== 'undefined' ? location : undefined,
+  native = IS_NATIVE,
+): string => {
+  // THE APP's own page lives at `https://localhost` / `capacitor://localhost` (native/shell.ts): a
+  // link made there would open nothing for the friend who receives it, so the app always makes
+  // links for the public site.
+  if (native) return PUBLIC_SITE;
+  if (loc?.origin) return loc.origin + (loc.pathname.replace(/\/+$/, '') || '');
   return 'https://severgrow.github.io/futa0.5';
 };
 

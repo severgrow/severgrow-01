@@ -8,6 +8,7 @@
 //
 // Playback is a plain clock over `model.frames` (see timeline.ts) and every seek paints a frame the
 // timeline computed, so a drag on the scrub bar lands on the real position at once.
+import { IS_NATIVE } from '../native/shell.js';
 import { createHudBrandMark } from '../player/branding.js';
 import { ICONS } from '../ui/icons.js';
 import { REPLAY } from '../../../src/strings.js';
@@ -874,7 +875,8 @@ export const mountReplay = (deps: ReplayDeps): ReplayHandle => {
     const current = model;
     videoShare.disabled = videoSave.disabled = true;
     try {
-      const outcome = mode === 'save' ? saveVideo(video, data) : await shareOrSaveVideo(video, data, REPLAY.mark);
+      // THE APP has no download to save into: its Save key opens the phone's sheet, which offers Save.
+      const outcome = mode === 'save' && !IS_NATIVE ? saveVideo(video, data) : await shareOrSaveVideo(video, data, REPLAY.mark);
       if (root.hidden || model !== current) return;
       if (outcome === 'cancelled') {
         // The share sheet was dismissed: keep the file ready for another try rather than lose it.

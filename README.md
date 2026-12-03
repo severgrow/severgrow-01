@@ -17,6 +17,7 @@ Read **[AGENTS.md](AGENTS.md)** before changing anything. It is the authoritativ
 | Verified 0.81 foundation and performance evidence | [Foundation](docs/history/FOUNDATION-0.81.md) |
 | Online client and server | [Online](docs/ONLINE.md), [backend](docs/BACKEND.md) |
 | Planet rendering and interaction | [Planet](docs/PLANET.md) |
+| The Android and iOS apps | [Native apps](docs/NATIVE-APPS.md) |
 | Levels 1-10 and onboarding | [Lesson scripts](docs/LESSON-SCRIPTS.md), [campaign](docs/CAMPAIGN.md) |
 
 ## Local development

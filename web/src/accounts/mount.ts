@@ -65,8 +65,12 @@ import {
   takePending,
   writeAccount,
 } from './core.js';
+import { IS_NATIVE, SIGN_IN_RETURN, googleOffered, nativePlatform, publicPage } from '../native/shell.js';
 import type { ReturnTo } from './core.js';
 import type { GoogleReturnStage } from '../../../src/google-return-metrics.js';
+// Written out in full where the app's code is loaded: the bundler folds this exact expression at
+// build time, so a website build drops the branch and the import behind it (native/shell.ts).
+declare const __NATIVE__: boolean;
 
 type Identity = { token: string; playerId: string; displayName: string | null; kind: 'guest' | 'account' };
 
@@ -346,7 +350,7 @@ export const mountAccounts = async (): Promise<void> => {
   // The same document at its canonical, crawlable address (real HTML, no JavaScript needed). The
   // panel stays the offline-friendly view; this normal anchor just makes the two visibly one page.
   const canonicalPolicy = el('a', 'acct-linkbtn', 'futasaku.com/privacy');
-  canonicalPolicy.href = './privacy/';
+  canonicalPolicy.href = publicPage('./privacy/');
   canonicalPolicy.style.alignSelf = 'flex-start';
   canonicalPolicy.style.paddingLeft = '0';
   privacy.panel.append(canonicalPolicy);
@@ -370,7 +374,7 @@ export const mountAccounts = async (): Promise<void> => {
   );
   {
     const canonicalTerms = el('a', 'acct-linkbtn', 'futasaku.com/terms');
-    canonicalTerms.href = './terms/';
+    canonicalTerms.href = publicPage('./terms/');
     canonicalTerms.style.alignSelf = 'flex-start';
     canonicalTerms.style.paddingLeft = '0';
     terms.panel.append(canonicalTerms);
@@ -497,7 +501,17 @@ export const mountAccounts = async (): Promise<void> => {
       status.dataset.tone = '';
     }
     try {
-      location.assign(authorizeUrl(supa.url, redirectTarget(location), await challengeFor(verifier)));
+      const url = authorizeUrl(supa.url, IS_NATIVE ? SIGN_IN_RETURN : redirectTarget(location), await challengeFor(verifier));
+      // THE APP signs in through the phone's browser and comes back by its own link
+      // (native/mount.ts); closing that browser unfinished gives the key back.
+      const reopen = () => {
+        openingGoogle = false;
+        if (btn) btn.disabled = false;
+        if (status) status.textContent = '';
+      };
+      const outside = typeof __NATIVE__ !== 'undefined' && __NATIVE__ === true
+        ? await (await import('../native/mount.js')).openSignInOutside(url, reopen) : false;
+      if (!outside) location.assign(url);
     } catch {
       openingGoogle = false;
       takePending(kv, Date.now());
@@ -707,7 +721,9 @@ export const mountAccounts = async (): Promise<void> => {
   // A verified Google return already has a usable account. Capability discovery can finish later.
   let rememberedEmail = false;
   try { rememberedEmail = kv?.get(EMAIL_ON_KEY) === '1'; } catch { /* blocked storage */ }
-  const [available, emailAvailable] = bootSignIn ? [true, rememberedEmail] : await methods;
+  const [googleOn, emailAvailable] = bootSignIn ? [true, rememberedEmail] : await methods;
+  // The iOS app offers no Google key until Sign in with Apple exists (native/shell.ts googleOffered).
+  const available = googleOn && googleOffered(nativePlatform());
   const flash = takeFlash(kv);
   if (flash) {
     say(flash.text, flash.kind === 'failed');

@@ -13,6 +13,7 @@ import { buildContext, cleanStack, createCrashGate, createQueue, iosVersion, saf
 import type { FeedbackKind, FeedbackPayload, ScreenFit } from './core.js';
 import { paintBetaLine, replayEarlyTap } from './beta-line.js';
 import { ICONS } from '../ui/icons.js';
+import { IS_NATIVE } from '../native/shell.js';
 
 declare const __CHANNEL__: string;
 
@@ -318,7 +319,7 @@ export const mountFeedback = (): void => {
     (guide.panel.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: true });
   };
   const checkHash = () => {
-    if (location.hash === '#beta') openGuide();
+    if (location.hash === '#beta' && !IS_NATIVE) openGuide();
   };
   checkHash();
   window.addEventListener('hashchange', checkHash);
@@ -352,7 +353,10 @@ export const mountFeedback = (): void => {
   for (const b of [sendBtn, cancelBtn, guideBtn]) b.type = 'button';
   sendBtn.dataset.fb = 'send';
   const actions = el('div', 'fb-actions');
-  actions.append(guideBtn, cancelBtn, sendBtn);
+  // THE APP has no tester guide: it is the beta's own page ("Welcome, tester", how to add the web
+  // game to a home screen), and neither belongs in a store app.
+  if (IS_NATIVE) actions.append(cancelBtn, sendBtn);
+  else actions.append(guideBtn, cancelBtn, sendBtn);
   report.panel.append(el('h2', '', FEEDBACK.title), el('p', '', FEEDBACK.prompt), area, el('p', 'fb-small', FEEDBACK.attached), status, actions);
   cancelBtn.addEventListener('click', () => report.close());
   area.addEventListener('input', () => {

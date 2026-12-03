@@ -135,6 +135,7 @@ import { comboGroups, handOrder, nextSort } from './logic/hand.js';
 import { guideTarget } from './logic/guide.js';
 import { howToReferenceHtml } from './logic/howto-reference.js';
 import { mountInstallPrompt } from './logic/install.js';
+import { IS_NATIVE } from './native/shell.js';
 import { mountAppWindowButton } from './logic/app-window.js';
 import { STATS_KEY, countsTowardRecord, parseStats, recordResult, statsLine } from './logic/stats.js';
 import { PLAY_KEY, parsePlay, recordPlay } from './logic/play-record.js';
@@ -2155,6 +2156,7 @@ let lab: {
 let camera: ReturnType<typeof import('./player/camera.js').installCamera> | null = null;
 // Literal build guards keep player enhancements out of the legacy bundle.
 declare const __CHANNEL__: string;
+declare const __NATIVE__: boolean;
 async function mountPlayerEnhancements() {
   const loads: Promise<unknown>[] = [];
   // Card art: start decode before fonts/thumb/camera finish so the crossfade can land early.
@@ -12202,7 +12204,9 @@ window.addEventListener('offline', () => getOnlineSession()?.driver.sync().setOn
 
 // Install as an app and play offline (the service worker caches the page's own files).
 // the test copy (/test/) works online only: no worker of its own (main's worker skips it too)
-if (!IS_TEST && 'serviceWorker' in navigator && location.protocol === 'https:') {
+// THE APP (native/shell.ts) carries its own files, so it needs no worker (and Android's shell would
+// otherwise register one on `https://localhost`).
+if (!IS_NATIVE && !IS_TEST && 'serviceWorker' in navigator && location.protocol === 'https:') {
   const registerOffline = () => {
     navigator.serviceWorker
       .register(typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa05') ? './futa04-sw.js' : './sw.js')
@@ -12458,6 +12462,9 @@ fillIcons();
 // The install invitation: a timed prompt after a played game (no menu button any more). The words
 // live in src/strings.ts; the counting rule lives in logic/install-prompt.ts.
 const installPrompt = mountInstallPrompt({ copy: INSTALL, storage: store });
+// THE APP's shell (launch picture, Android Back, links the phone hands over). Spelled out so the
+// bundler folds it: a website build drops this line and everything it would load.
+if (typeof __NATIVE__ !== 'undefined' && __NATIVE__ === true) void import('./native/mount.js').then((m) => m.mountNativeShell());
 /**
  * A game can finish while the page is still booting (a resumed match ended on its first move): the
  * invitation is mounted at the end of this module, so until then the finish is counted a moment later

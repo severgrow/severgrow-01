@@ -61,6 +61,9 @@ import {
   trimLobbyList,
   yourTurnCount,
 } from './lobby.js';
+// Written out in full where the app's code is loaded: the bundler folds this exact expression at
+// build time, so a website build drops the branch and the import behind it (native/shell.ts).
+declare const __NATIVE__: boolean;
 
 export type LobbyUiHooks = {
   /** Return to the main menu screen. */
@@ -1499,6 +1502,8 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     if (!waiting) return;
     const text = shareInviteText(waiting.inviteCode);
     const link = inviteLink(waiting.inviteCode);
+    // THE APP: Android's web view has no navigator.share, so the shell opens the phone's own sheet.
+    if (typeof __NATIVE__ !== 'undefined' && __NATIVE__ === true && await (await import('../native/mount.js')).shareTextOutside(ONLINE.brand, text, link)) return;
     try {
       if (navigator.share) {
         await navigator.share({ title: ONLINE.brand, text, url: link });

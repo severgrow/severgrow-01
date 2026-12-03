@@ -39,6 +39,9 @@ if (channel === 'futa05') {
 assert(!/content\/|Content Studio/.test(html), 'the game page must not link the Content Studio');
 for (const marker of ['Content Studio', 'studio-capture', 'mp4-muxer', 'ArrayBufferTarget']) assert(!js.includes(marker), `Content Studio code leaked into the game bundle: ${marker}`);
 assert(!names.some((n) => /moments/i.test(n)), 'the moment library leaked into the game assets');
+// THE APP's shell (Android and iOS, docs/NATIVE-APPS.md) is built separately (`npm run native:build`,
+// checked by scripts/native-build.mjs). A website build must carry none of its plugin code.
+for (const marker of ['appUrlOpen', 'browserFinished', 'nativePromise', 'CapacitorWebView']) assert(!js.includes(marker), `the app's shell leaked into a website build: ${marker}`);
 const manifest = JSON.parse(readFileSync(`${dir}/manifest.webmanifest`, 'utf8'));
 if (channel === 'futa-test') {
   assert.equal(manifest.name, 'Futasaku TEST', 'test copy app name');

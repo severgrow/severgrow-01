@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- FUTASAKU is dark from its first frame: the game's own first ground (#0e0f10, web/index.html). -->
+    <color name="futasaku_ground">#0E0F10</color>
+
+    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">@color/futasaku_ground</item>
+        <item name="colorPrimaryDark">@color/futasaku_ground</item>
+        <item name="colorAccent">#EFE5CB</item>
+        <item name="android:windowBackground">@color/futasaku_ground</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+        <item name="android:windowBackground">@color/futasaku_ground</item>
+    </style>
+
+    <!-- The launch picture: the emblem on the same ground, then the game (no white frame between). -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/futasaku_ground</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <item name="android:background">@drawable/splash</item>
+    </style>
+</resources>
