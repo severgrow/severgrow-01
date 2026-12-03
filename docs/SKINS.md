@@ -284,10 +284,60 @@ delete from player_skin_ownership where player_id = '<player uuid>' and skin_id 
   Decide whether to grant those sets, or reset those choices, before flipping the switch.
 - A guest's owned rows are not yet carried into an account by the account merge
   (`server/src/accounts/merge.ts`); add that when purchases exist (guests cannot buy today).
-- The picker should read `/v1/world/skins/owned` and show locks; set `SKIN_OWNERSHIP_ENFORCED=1` and
-  redeploy so a fresh isolate reads it.
+- The picker already reads `/v1/world/skins/owned` (`connectSkinSwitch`) and shows locks when the
+  answer says `enforced`. To switch it on: set `SKIN_OWNERSHIP_ENFORCED=1` and redeploy so a fresh
+  isolate reads it.
+- Online matches do not yet check ownership of the match set; add that with payments.
 
 Tests: `server/tests/skin-ownership-server.test.ts`.
+
+## Campaign sets, locks, unlock moment and feel (owner, 2026-12-03)
+
+**Which sets you wear in the campaign** (`web/src/player/opponent-skin.ts`, `CAMPAIGN_SKIN_CHAPTERS`).
+The chapter pair wins over the picker while a campaign level is played:
+
+| Levels | You | Opponent | Earned at the chapter's last level |
+| --- | --- | --- | --- |
+| 1–10 | Garden | Volcano | Volcano |
+| 11–20 | Volcano | Garden | — |
+| 21–30 | Sakura | Dune | Dune |
+| 31–40 | Dune | Sakura | Sakura |
+| 41–50 | Ocean | Toxic | Toxic |
+| 51–60 | Toxic | Ocean | Ocean |
+| 61–70 | Cap | random | — |
+| 71–80 | random | Cap | Cap |
+| 81–90 | Dune | Void | — |
+| 91–100 | random | Void | Void |
+
+"Random" is fixed per level (a hash of the level number), never Void and never the other side.
+
+**Who may wear what.** Garden and Volcano are free everywhere. A match set is open once its chapter
+is cleared (`unlockedByCampaign`). On the planet every set is open until ownership is enforced;
+after that, Garden, Volcano and the sets the server lists as owned. **Void is earned at level 100
+only and is never sold.** Locked tiles in the picker are dimmed with a padlock, `aria-disabled`, and
+ignore taps (`data-lock="campaign"` or `"paid"`). A stored pick that is locked shows as Garden.
+
+**The unlock moment** (`web/src/player/skin-unlock.ts`): after the finish card of the level that earns
+a set, its home picture rises on a dark veil with an amber glow and a soft sound, then fades after
+2.4 s or on any tap or key. No words. Reduced motion shows it still.
+
+**Profile:** a "Skin" row shows the set you wear (accounts with skins on only).
+
+**Planet homes:** each skinned player's home picture stands on the middle of their largest
+holding (`homesOf` in `web/src/sphere/ground.ts`, atlas `planet-homes-8.webp`, drawn with the
+overhang program at every zoom). Plain-colour land has none.
+
+**Board outline:** with skins on, the territory edge is crisp black (polish-075.css), under the
+homes' canopy and smoke, and the board's spill mask hides it wherever an overhang (a Sakura canopy,
+an Ocean crest) lies over it. With skins off both are switched off.
+
+**Feel** (`web/src/ui/skin-feel.ts`, `skin-accent.ts`): each set's own landing particles (at most 8,
+one Web Animation each, under 900 ms, removed when done; lit by shared gradients, no blur or
+filter), a very quiet seeded sound accent, and both sides' pictures decoded before the deal
+(capped at 600 ms).
+
+**Content Studio clips:** you are always Garden; each clip's opponent is a random set (never Void),
+fixed by the clip's seed (`clipOpponentSkin`).
 
 ## Verifying
 
@@ -297,7 +347,9 @@ npx vitest run web/tests/skin-sets.test.ts web/tests/skin-catalogue.test.ts \
   web/tests/skin-contrast.test.ts web/tests/skin-choice-model.test.ts web/tests/planet-skin.test.ts \
   web/tests/planet-overhang.test.ts \
   web/tests/skin-picker-gate.test.ts web/tests/skin-picker-gate-live.test.ts \
-  server/tests/tile-skins-server.test.ts
+  web/tests/opponent-skin.test.ts web/tests/skin-locks.test.ts web/tests/skin-unlock.test.ts \
+  web/tests/planet-homes.test.ts web/tests/board-skin-contour.test.ts web/tests/skin-feel.test.ts \
+  server/tests/tile-skins-server.test.ts server/tests/skin-ownership-server.test.ts
 CHANNEL=futa04 npm run web:build && CHANNEL=futa04 node scripts/check-channel-assets.mjs
 ```
 

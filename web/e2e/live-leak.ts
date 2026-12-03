@@ -16,6 +16,11 @@ import { positionSave } from './position.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
 import { allCoords, coordKey, newGame } from '../../src/engine/index.js';
 import type { Player, State, Tile } from '../../src/engine/index.js';
+import { CAMPAIGN_LEVELS } from '../../src/campaign/levels.js';
+
+// Match sets are earned in the campaign on /test (owner, 2026-12-03). The /test control below must
+// paint both stored sets, so this account has cleared every level; live ignores the progress.
+const EVERY_CLEAR = CAMPAIGN_LEVELS.map((level) => level.id);
 
 const served = await servePreview(0, { logLevel: 'silent' });
 const browser = await chromium.launch({
@@ -43,15 +48,16 @@ const fullBoard = (): State => {
 
 const openWithSkins = async (path: string): Promise<{ page: Page; skinned: number; pictures: number }> => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await page.addInitScript((save) => {
+  await page.addInitScript(([save, clears]) => {
     (window as unknown as { __name: unknown }).__name = (f: unknown) => f;
     for (const p of ['main2:', 'futa04:']) {
       localStorage.setItem(`${p}severgrow.save.v7`, save);
       localStorage.setItem(`${p}severgrow.settings.v1`, JSON.stringify({ coach: false, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: true, speed: 'skip' }));
       localStorage.setItem(`${p}severgrow.duel.identity.v1`, JSON.stringify({ token: 'e2e', playerId: '11111111-1111-4111-8111-111111111111', displayName: 'Cedar', kind: 'account' }));
       localStorage.setItem(`${p}severgrow.board-skin.v1`, JSON.stringify({ mine: 'sakura', theirs: 'void', mineGame: 'sakura', theirsGame: 'void', background: 'slate' }));
+      localStorage.setItem(`${p}severgrow.campaign.progress.v3`, JSON.stringify({ unlocked: 100, completed: clears, best: {} }));
     }
-  }, positionSave({ state: fullBoard() }));
+  }, [positionSave({ state: fullBoard() }), EVERY_CLEAR] as const);
   await page.goto(`${served.url}${path}`, { waitUntil: 'domcontentloaded' });
   await resumeSavedGame(page);
   await page.waitForFunction(() => document.querySelectorAll('#board .hex-cell').length >= 30, undefined, { timeout: 60_000 });
