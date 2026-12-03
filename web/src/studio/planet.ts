@@ -75,9 +75,10 @@ const build = async (): Promise<EndPlanet | null> => {
     const north = unit(rotate(inverse(homeQuat(sphere, map, '0,0')), [0, 1, 0]));
     const canvas = document.createElement('canvas');
     const renderer = new PlanetRenderer(canvas, sphere, north);
-    // the planet's atlas of all six tile sets (owner, 2026-12-02: "use experimental skins too")
+    // the game's own planet atlas of Forest, Ash, Water and Toxic, wherever the page is opened from
+    // (the atlas with the two pixel-art castle sets is never loaded: owner, 2026-12-03)
     const tiles = new Image();
-    tiles.src = faPlanetAllUrl('/test/');
+    tiles.src = faPlanetAllUrl('/content/');
     await tiles.decode();
     renderer.setTiles(tiles);
     const claims = simulateWorld({ sphere, map });

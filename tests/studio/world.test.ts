@@ -57,11 +57,14 @@ describe('the simulated planet', () => {
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(8);
   });
 
-  it('wears picture sets on about 35% of the taken tiles, all six sets, and plain colours on the rest', () => {
-    // OWNER CHANGED THE RULE (2026-12-02): "use experimental skins too and use more skins, roughly
-    // 35% of taken tiles, the rest different colors". (It was the four released sets only.)
+  it('wears picture sets on about 35% of the taken tiles, and plain colours on the rest', () => {
+    // OWNER CHANGED THE RULE (2026-12-02): "use more skins, roughly 35% of taken tiles, the rest
+    // different colors". (It was a smaller share.)
+    // OWNER CHANGED THE RULE AGAIN (2026-12-03): "Don't use the pixel art skins with castles, I don't
+    // like those 2". Kingdom and Dungeon were in for one version (all six sets) and are out again.
     expect(SIM.skinned).toBe(0.35);
-    expect([...SIM_SETS]).toEqual(['forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon']);
+    expect([...SIM_SETS]).toEqual(['forest', 'ash', 'water', 'toxic']);
+    expect(world.some((c) => (c.skin as string) === 'kingdom' || (c.skin as string) === 'dungeon')).toBe(false);
     const skinned = world.filter((c) => c.skin !== null).length / world.length;
     expect(skinned).toBeGreaterThanOrEqual(0.32);
     expect(skinned).toBeLessThanOrEqual(0.38);
