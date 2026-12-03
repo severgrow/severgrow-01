@@ -199,9 +199,12 @@ So that the day an account is approved is form-filling, not building:
 - **Apple's privacy file.** `ios/App/App/PrivacyInfo.xcprivacy` declares why the app reads file
   dates (the file-saving plugin does, to share a card or a video). Without it App Store Connect
   refuses the upload.
-- **Store pictures.** In preparation: a script that takes the screenshots both stores need from the
-  app build, at the exact sizes, and draws Google Play's 1024x500 banner. Screenshots taken on a
-  real phone are just as good.
+- **Store pictures.** `node --import tsx web/e2e/store-shots.ts` takes five screenshots for each
+  store from the app build, at the exact sizes (iPhone 1290x2796, Android 1080x1920): menu, a match,
+  The Planet, a result, Play online. It also draws Google Play's 1024x500 banner. They show the real
+  interface over local sample data (a player called "Hana"), contact nothing real, and land in
+  `docs/screens/store/` (never committed). Re-run it after the game's look changes. They were taken
+  in a desktop browser, not on a phone; screenshots from a real phone are just as good.
 
 ### What to paste into "Notes for the reviewer" (App Store) / "App access" (Google Play)
 
