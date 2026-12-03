@@ -154,6 +154,21 @@ describe('challenge listener', () => {
     t.center.start();await t.flush();await t.clock.advance(POLL_MS);await t.flush();
     expect(reads).toBe(2);t.center.stop();
   });
+  it('backs off while the inbox keeps failing (a server outage never polls every 4 s for ever)', async () => {
+    const t=setup({realtime:false});let reads=0;let down=true;const read=t.server.api.inbox;
+    t.server.api.inbox=async()=>{++reads;if(down)throw new Error('offline');return read();};
+    t.center.start();await t.flush();expect(reads).toBe(1);
+    // 4 s, 8 s, 16 s, then never slower than the idle safety net
+    await t.clock.advance(POLL_MS);await t.flush();expect(reads).toBe(2);
+    await t.clock.advance(POLL_MS*2-1);await t.flush();expect(reads).toBe(2);
+    await t.clock.advance(1);await t.flush();expect(reads).toBe(3);
+    await t.clock.advance(POLL_MS*4);await t.flush();expect(reads).toBe(4);
+    await t.clock.advance(REALTIME_IDLE_POLL_MS);await t.flush();expect(reads).toBe(5);
+    await t.clock.advance(REALTIME_IDLE_POLL_MS);await t.flush();expect(reads).toBe(6);
+    // the first good answer returns to the ordinary fallback rhythm
+    down=false;await t.clock.advance(REALTIME_IDLE_POLL_MS);await t.flush();expect(reads).toBe(7);
+    await t.clock.advance(POLL_MS);await t.flush();expect(reads).toBe(8);t.center.stop();
+  });
   it('closes an expired invitation at its server deadline, before the next safety poll', async () => {
     const t=setup({realtime:true});t.server.setInbox({incoming:[challenge({expiresAt:t.clock.now()+750})]});
     t.center.start();await t.flush();expect(t.popup.open()).not.toBeNull();

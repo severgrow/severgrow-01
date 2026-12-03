@@ -146,9 +146,14 @@ export const createChallengeCenter = (deps: {
   /** Fast only when it matters: Realtime down, a pop-up open/queued, or my challenge awaiting an answer. */
   let outgoingPending = false;
   let inboxFailed = false;
+  /** Failed reads in a row. An outage backs off (4, 8, 16, then every 30 s) instead of asking every
+   *  4 s for as long as it lasts: a phone on a dead network or a server that is down keeps its
+   *  battery. A ping, a return to the page or the first good answer is still read at once. */
+  let inboxFails = 0;
   const pollDelay = (): number => {
+    if (inboxFailed) return Math.min(POLL_MS * 2 ** Math.max(0, inboxFails - 1), REALTIME_IDLE_POLL_MS);
     const realtime = deps.channel?.connected?.() === true;
-    if (!realtime || inboxFailed || current !== null || accepting || outgoingPending) return POLL_MS;
+    if (!realtime || current !== null || accepting || outgoingPending) return POLL_MS;
     return REALTIME_IDLE_POLL_MS;
   };
 
@@ -259,10 +264,12 @@ export const createChallengeCenter = (deps: {
             const inbox = await api.inbox();
             if (generation !== requestGeneration) return;
             inboxFailed = false;
+            inboxFails = 0;
             applyInbox(inbox);
           } catch (error) {
             if (generation !== requestGeneration) return;
             inboxFailed = true;
+            inboxFails++;
             deps.events?.onError?.(error);
           }
           if (running) schedulePoll();
