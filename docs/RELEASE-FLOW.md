@@ -206,6 +206,29 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
 - `extra-regressions.yml`: admin-dashboard, online-stale-token-recovery, online-soak-teardown,
   settings-visual, accounts-email, pwa-viewport-layout.
 
+### A push that changes only Content Studio files runs only the studio's checks (owner, 2026-12-03)
+
+A push to staging cost about 260 machine-minutes whatever it changed (measured 2026-12-03: CI 158,
+extra regressions 62, the server deploy's wait 18, the publish 21), and the Actions budget ran out
+on a day of Content Studio work. The studio (futasaku.com/content) is a separate page the game never
+imports, so for a push that changes **only** its files:
+
+- `ci.yml` runs `check` (every unit test and the default builds, as always) and `studio` (the
+  futa05 build as it is published, its asset check, and `web/e2e/content-studio.ts`). The game's
+  shared builds, both browser tiers, the Google callback and the online journey are skipped.
+- `extra-regressions.yml` and `deploy-server.yml` step aside.
+- The publish runs as always; its gate reads the same `ci.yml` result.
+
+`scripts/ci-scope.mjs` decides, in a first job called "what changed", and writes its reason as a
+notice on the run. **In doubt everything runs:** a pull request, a manual run, a new branch, a
+rewritten history, a file list it cannot read, one file that is not the studio's, or a commit before
+the push that has not passed CI (a studio push made after a failed game push therefore checks
+everything for both). The studio's files are listed in that script (`STUDIO_PATHS`);
+`tests/ci-scope.test.ts` holds the list, the rule, the workflows' wiring, and that nothing outside
+the studio imports a studio file. No suite was removed. A push that touches a studio file and
+anything else runs everything plus the `studio` job. Do not add a path to the list unless the game,
+the server and the admin page cannot see it.
+
 **Suites that exist but no workflow runs (updated 2026-11-22).** card-tip, tab-icon and cockpit-wait
 (+ `-ios`) are now in the release gate (above). Still hand-run only: `room-light.ts` (+ `-ios`), whose
 phone "no seam along the bottom strip" check is intermittent (a step of 6-9 against a limit of 5 on

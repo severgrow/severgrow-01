@@ -4,22 +4,25 @@
 // page says which promise it would break.
 import { verifyMoment } from '../../../src/studio/moments.js';
 import type { Moment } from '../../../src/studio/moments.js';
-import { LAYOUT, SAFE, lengthLimits, poseAt, textAlpha, wordsOnScreen } from '../../../src/studio/script.js';
+import { LAYOUT, SAFE, poseAt, textAlpha, wordsOnScreen } from '../../../src/studio/script.js';
+import { lengthAtSpeed, playedMs } from '../../../src/studio/speed.js';
 import type { ClipScript } from '../../../src/studio/script.js';
 import { CEILING_DB, TARGET_LUFS } from '../../../src/studio/loudness.js';
 
 export type Check = { ok: boolean; label: string; detail: string };
 
-export const preflight = (script: ClipScript, moments: readonly Moment[], sound?: { lufs: number; peakDb: number } | null): Check[] => {
+export const preflight = (script: ClipScript, moments: readonly Moment[], sound?: { lufs: number; peakDb: number } | null, speed = 1): Check[] => {
   const checks: Check[] = [];
   const hook = script.texts.find((c) => c.slot === 'hook' && textAlpha(c, 0) === 1);
   checks.push({ ok: !!hook, label: 'Hook on the first frame', detail: hook ? `"${hook.lines.join(' ')}" is lit at 0.0 s, so the cover picture carries it.` : 'No hook is lit on the first frame.' });
   let most = 0;
   for (let t = 0; t <= script.durationMs; t += 50) most = Math.max(most, wordsOnScreen(script, t));
   checks.push({ ok: most <= 6, label: 'Six words or fewer at once', detail: `The most on screen at one time is ${most}.` });
-  const seconds = script.durationMs / 1000;
-  const limits = lengthLimits(script.format);
-  checks.push({ ok: script.durationMs >= limits.min && script.durationMs <= limits.max, label: `Between ${limits.min / 1000} and ${limits.max / 1000} seconds`, detail: `${seconds.toFixed(1)} s.` });
+  // (the clip as it will play: at the chosen speed)
+  const played = playedMs(script, speed);
+  const limits = lengthAtSpeed(script, speed);
+  const secs = (ms: number): string => String(Math.round(ms / 100) / 10);
+  checks.push({ ok: played >= limits.min && played <= limits.max, label: `Between ${secs(limits.min)} and ${secs(limits.max)} seconds`, detail: `${(played / 1000).toFixed(1)} s${speed === 1 ? '' : ` at ${speed}× speed`}.` });
   // words must be readable: clear of the top bar, the caption and the button rail
   const words = [LAYOUT.slots.hook, LAYOUT.slots.bar, LAYOUT.slots.watermark];
   const clear = words.every((r) => r.y >= SAFE.top && r.y + r.h <= SAFE.bottom && (r.x + r.w <= SAFE.right || r.y + r.h <= SAFE.railTop));

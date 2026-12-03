@@ -105,10 +105,12 @@ export type Voice = {
 };
 /**
  * THE WHOLE GAME'S TUNING (owner, 2026-12-01, after hearing the set: "Can you pitch every sound
- * -1"). Semitones applied to EVERY sound the engine plays, keys and hits included, so the set moves
- * together and stays in tune with itself. One number: 0 is the foundry's own pitch.
+ * -1"; and 2026-12-03: "take every sound in game, in replays, in studio, and pitch everything down
+ * by -2 semitones", so two more: three below the foundry's pitch). Semitones applied to EVERY sound
+ * the engine plays, keys and hits included, so the set moves together and stays in tune with
+ * itself. The replay clips and the Content Studio read this same number. 0 is the foundry's own pitch.
  */
-export const SOUND_TUNE = -1;
+export const SOUND_TUNE = -3;
 /** Seconds per note in a note-set file (the foundry's SLOT; pinned against its manifest by a test). */
 export const NOTE_SLOT = 0.4;
 

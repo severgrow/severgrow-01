@@ -18,6 +18,7 @@ import type { Moment, MomentDifficulty } from '../../../src/studio/moments.js';
 import { verifyMoment } from '../../../src/studio/moments.js';
 import { FORMATS, FORMAT_INFO, FRAME, WIN_ENDING_FORMATS, buildAnswerScript, buildScript, hooksFor } from '../../../src/studio/script.js';
 import type { ClipScript, FormatId } from '../../../src/studio/script.js';
+import { SPEEDS, cleanSpeed, playedMs, scriptTime, soundAtSpeed } from '../../../src/studio/speed.js';
 import {
   PLATFORMS, PLATFORM_NAME, acceptPlan, logPost, momentsFor, parseState, planWeek, recommend, removePost, statsBy, usedMomentIds,
 } from '../../../src/studio/planner.js';
@@ -238,6 +239,11 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     persist();
   };
 
+  // THE SPEED every clip plays at, on the page and in the file (owner, 2026-12-03). The script is not
+  // changed: the same clip is played faster or slower (src/studio/speed.ts).
+  const speedSelect = h('select', { class: 'st-field', 'aria-label': 'Speed', title: 'How fast every clip plays, here and in the exported file' }, ...SPEEDS.map((sp) => h('option', { value: sp.value, text: sp.name, selected: sp.value === 1 })));
+  const speed = (): number => cleanSpeed(speedSelect.value);
+
   // one clock for every preview: only cards on screen are painted, at most 30 times a second
   let lastPaint = 0;
   const tick = (now: number): void => {
@@ -251,8 +257,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     if (makeView.hidden) return;
     for (const item of items) {
       if (!item.visible || !item.art) continue;
-      const span = item.script.durationMs + (item.script.loop ? 0 : 700);
-      const t = Math.min(item.script.durationMs, (now - item.t0) % span);
+      const span = playedMs(item.script, speed()) + (item.script.loop ? 0 : 700);
+      const t = scriptTime(item.script, speed(), (now - item.t0) % span);
       const g = item.canvas.getContext('2d')!;
       const k = item.canvas.width / FRAME.w;
       g.setTransform(k, 0, 0, k, 0, 0);
@@ -266,6 +272,17 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const countSelect = h('select', { class: 'st-field', 'aria-label': 'How many' }, ...[1, 3, 5, 7, 10, 14].map((n) => h('option', { value: n, text: `${n} clip${n === 1 ? '' : 's'}`, selected: n === 7 })));
   const diffSelect = h('select', { class: 'st-field', 'aria-label': 'Difficulty' }, ...['any', 'easy', 'medium', 'hard'].map((d) => h('option', { value: d, text: d === 'any' ? 'Any difficulty' : `${d[0]!.toUpperCase()}${d.slice(1)} only` })));
   const fpsSelect = h('select', { class: 'st-field', 'aria-label': 'Frames per second' }, h('option', { value: 30, text: '30 fps' }), h('option', { value: 60, text: '60 fps' }));
+  // how many moves a clip shows (owner, 2026-12-03): a week of one-move clips, of Two Turns, or of Three Turns
+  const movesSelect = h('select', { class: 'st-field', 'aria-label': 'Moves in a clip', title: 'How many moves in a row each clip of the week shows' }, h('option', { value: 'any', text: 'Any number of moves' }), h('option', { value: 1, text: '1 move' }), h('option', { value: 2, text: '2 moves' }), h('option', { value: 3, text: '3 moves' }));
+  const movesWanted = (): 1 | 2 | 3 | undefined => (movesSelect.value === '1' ? 1 : movesSelect.value === '2' ? 2 : movesSelect.value === '3' ? 3 : undefined);
+  // (a single format already says how many moves its clips show)
+  formatSelect.addEventListener('change', () => {
+    movesSelect.disabled = formatSelect.value !== 'week';
+  });
+  // how fast every clip plays, on the page and in the file (the same clip, only faster or slower)
+  speedSelect.addEventListener('change', () => {
+    for (const i of items) i.t0 = performance.now();
+  });
   // the quiet background notes: on unless the owner turns them off (a clip mixed without them is re-mixed)
   const bedBox = h('input', { type: 'checkbox', checked: true });
   bedBox.checked = true;
@@ -282,7 +299,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const drafts: Item[] = [];
     const skipped: string[] = [];
     if (format === 'week') {
-      const plan = planWeek(pool(), state, count, todayText(), { won: wonBox.checked });
+      const moves = movesWanted();
+      const plan = planWeek(pool(), state, count, todayText(), moves ? { won: wonBox.checked, moves } : { won: wonBox.checked });
       for (const clip of plan.clips) drafts.push(makeItem(clip, plan.moments.get(clip.id)!, false));
       skipped.push(...plan.skipped);
     } else {
@@ -338,7 +356,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   };
 
   const exportOne = async (script: ClipScript, silent: boolean, label: string): Promise<ExportResult> =>
-    exportClip(script, { fps: Number(fpsSelect.value) === 60 ? 60 : 30, silent, bed: bedOn(), onProgress: (p, what) => note(`${label}: ${what} (${Math.round(p * 100)}%)`) });
+    exportClip(script, { fps: Number(fpsSelect.value) === 60 ? 60 : 30, silent, bed: bedOn(), speed: speed(), onProgress: (p, what) => note(`${label}: ${what} (${Math.round(p * 100)}%)`) });
 
   // ---- share to TikTok ---------------------------------------------------------------------------
   // A finished video is kept (in memory, per clip as it now stands) so the second tap can share it at
@@ -467,7 +485,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   });
 
   makeView.append(...kids(
-    h('div', { class: 'st-controls' }, formatSelect, countSelect, diffSelect, fpsSelect, h('label', { class: 'st-check', title: 'The game\'s own notes, an octave down, in a long room, very quiet under every clip' }, bedBox, h('span', { text: 'Background notes' })), h('label', { class: 'st-check', title: 'Pick won games first. A won clip ends on the planet: the board becomes a tile and lands there.' }, wonBox, h('span', { text: 'Won games first' })), button('Generate', generate, 'primary')),
+    h('div', { class: 'st-controls' }, formatSelect, countSelect, movesSelect, diffSelect, speedSelect, fpsSelect, h('label', { class: 'st-check', title: 'The game\'s own notes, an octave down, in a long room, very quiet under every clip' }, bedBox, h('span', { text: 'Background notes' })), h('label', { class: 'st-check', title: 'Pick won games first. A won clip ends on the planet: the board becomes a tile and lands there.' }, wonBox, h('span', { text: 'Won games first' })), button('Generate', generate, 'primary')),
     !support.video ? h('p', { class: 'st-warn', text: `${support.reason} You can still browse, pick clips and copy captions here.` }) : !support.aac ? h('p', { class: 'st-warn', text: support.reason }) : null,
     h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, findButton, selectAll),
     empty,
@@ -485,7 +503,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   let audio: AudioContext | null = null;
   let voice: AudioBufferSourceNode | null = null;
   let soundOn = false;
-  let mixed: { script: ClipScript; buffer: AudioBuffer; lufs: number; peakDb: number; bed: boolean } | null = null;
+  let mixed: { script: ClipScript; buffer: AudioBuffer; lufs: number; peakDb: number; bed: boolean; speed: number } | null = null;
   const big = h('canvas', { class: 'st-big', width: 720, height: 1280 });
   const scrub = h('input', { type: 'range', class: 'st-scrub', min: 0, max: 1000, value: 0, 'aria-label': 'Time in the clip' });
   const side = h('div', { class: 'st-side' });
@@ -504,18 +522,20 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     voice = audio.createBufferSource();
     voice.buffer = mixed.buffer;
     voice.connect(audio.destination);
-    voice.start(0, Math.min(mixed.buffer.duration - 0.01, clipTime / 1000));
+    // (the mix is on the played clip's clock; `clipTime` is a moment of the script)
+    voice.start(0, Math.min(mixed.buffer.duration - 0.01, clipTime / mixed.speed / 1000));
   };
   const ensureMix = async (item: Item): Promise<void> => {
-    if (mixed?.script === item.script && mixed.bed === bedOn()) return;
+    if (mixed?.script === item.script && mixed.bed === bedOn() && mixed.speed === speed()) return;
     const withBed = bedOn();
-    const done = await mixSound(item.script, { bed: withBed });
+    const at = speed();
+    const done = await mixSound(soundAtSpeed(item.script, at), { bed: withBed });
     const ctx = audio ?? new AudioContext({ sampleRate: MIX_SAMPLE_RATE });
     audio = ctx;
     const buffer = ctx.createBuffer(2, done.channels[0]!.length, MIX_SAMPLE_RATE);
     buffer.copyToChannel(done.channels[0] as Float32Array<ArrayBuffer>, 0);
     buffer.copyToChannel(done.channels[1] as Float32Array<ArrayBuffer>, 1);
-    if (open === item) mixed = { script: item.script, buffer, lufs: done.lufs, peakDb: done.peakDb, bed: withBed };
+    if (open === item) mixed = { script: item.script, buffer, lufs: done.lufs, peakDb: done.peakDb, bed: withBed, speed: at };
   };
 
   const paintDetail = (now: number): void => {
@@ -524,8 +544,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const dt = lastNow ? now - lastNow : 0;
     lastNow = now;
     if (playing) {
-      clipTime += dt;
-      const span = item.script.durationMs + (item.script.loop ? 0 : 600);
+      clipTime += dt * speed();
+      const span = item.script.durationMs + (item.script.loop ? 0 : 600 * speed());
       if (clipTime >= span) {
         clipTime = 0;
         startVoice();
@@ -572,7 +592,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const paintSide = (item: Item): void => {
     const hooks = hooksFor(item.clip.format, item.moments);
     const kit = item.kit;
-    const checks = preflight(item.script, item.moments, mixed?.script === item.script ? mixed : null);
+    const checks = preflight(item.script, item.moments, mixed?.script === item.script && mixed.speed === speed() ? mixed : null, speed());
     const allGood = checks.every((c) => c.ok);
     const playButton = button(playing ? 'Pause' : 'Play', () => {
       playing = !playing;
@@ -671,6 +691,17 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
           item.moments = picks;
           void rebuild(item, true);
         }),
+        // the speed of every clip, here too: one tap steps to the next speed
+        button(`Speed: ${SPEEDS.find((sp) => sp.value === speed())!.name}`, () => {
+          const at = SPEEDS.findIndex((sp) => sp.value === speed());
+          speedSelect.value = String(SPEEDS[(at + 1) % SPEEDS.length]!.value);
+          stopVoice();
+          paintSide(item);
+          if (soundOn) void ensureMix(item).then(() => {
+            startVoice();
+            if (open === item) paintSide(item);
+          });
+        }, speed() === 1 ? '' : 'on'),
         // a won game ends on the planet; one tap takes that ending off or puts it back
         item.script.facts.wins && WIN_ENDING_FORMATS.includes(item.clip.format) ? button(item.planetEnding ? 'Ending: tile to the planet' : 'Ending: plain card', () => {
           item.planetEnding = !item.planetEnding;
@@ -868,25 +899,26 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
 
   // ---- the command-line exporter's door (scripts/studio-export.ts drives this in headless Chromium)
   const files = new Map<string, Uint8Array>();
-  type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps?: 30 | 60; silent?: boolean; answer?: boolean; bed?: boolean; planetEnding?: boolean };
+  type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps?: 30 | 60; silent?: boolean; answer?: boolean; bed?: boolean; planetEnding?: boolean; speed?: number };
   (window as unknown as { __studio: unknown }).__studio = {
     ready: true,
     library: () => ({ moments: pool().length, games: library.games, found: library.foundTotal }),
-    plan: (count: number, saved: unknown, today: string, o: { won?: boolean } = {}) => {
+    plan: (count: number, saved: unknown, today: string, o: { won?: boolean; moves?: 1 | 2 | 3 } = {}) => {
       const plan = planWeek(pool(), parseState(saved), count, today, o);
       return { clips: plan.clips, skipped: plan.skipped };
     },
     run: async (spec: Spec) => {
       const moments = spec.momentIds.map(find).filter((m): m is Moment => !!m);
       const script = spec.answer ? buildAnswerScript(moments[0]!, spec.number) : buildScript(spec.format, moments, { number: spec.number, hookVariant: spec.hookVariant, planetEnding: spec.planetEnding !== false });
-      const out = await exportClip(script, { fps: spec.fps ?? 30, silent: !!spec.silent, bed: spec.bed !== false });
+      const at = cleanSpeed(spec.speed);
+      const out = await exportClip(script, { fps: spec.fps ?? 30, silent: !!spec.silent, bed: spec.bed !== false, speed: at });
       const name = `${script.id}${spec.answer ? '-answer' : ''}${spec.silent ? '-silent' : ''}`;
       files.set(`${name}.mp4`, out.mp4);
       files.set(`${name}.jpg`, out.cover);
       if (out.wav) files.set(`${name}.wav`, out.wav);
-      const checks = preflight(script, moments, out.lufs !== null && out.peakDb !== null ? { lufs: out.lufs, peakDb: out.peakDb } : null);
+      const checks = preflight(script, moments, out.lufs !== null && out.peakDb !== null ? { lufs: out.lufs, peakDb: out.peakDb } : null, at);
       return {
-        name, frames: out.frames, fps: out.fps, sound: out.sound, lufs: out.lufs, peakDb: out.peakDb, durationMs: script.durationMs, bytes: out.mp4.length,
+        name, frames: out.frames, fps: out.fps, sound: out.sound, lufs: out.lufs, peakDb: out.peakDb, durationMs: playedMs(script, at), speed: at, bytes: out.mp4.length,
         hook: script.hookText, facts: script.facts, kit: postKit(script), captions: captionsEntry(script), checks, sounds: script.sounds,
         files: [...files.keys()].filter((f) => f.startsWith(name)),
       };

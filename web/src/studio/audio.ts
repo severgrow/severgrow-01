@@ -9,7 +9,8 @@ import { PALETTE, RecordedFx } from '../ui/recorded.js';
 import type { PaletteName } from '../ui/recorded.js';
 import { MIX_SAMPLE_RATE, fadeEdges, master } from '../../../src/studio/loudness.js';
 import type { Mastered } from '../../../src/studio/loudness.js';
-import type { ClipScript, SoundCue } from '../../../src/studio/script.js';
+import type { SoundCue } from '../../../src/studio/script.js';
+import type { SoundScript } from '../../../src/studio/speed.js';
 import { BED, bedNotes, foldTail, underlay } from '../../../src/studio/ambience.js';
 
 export const isPaletteName = (name: string): name is PaletteName => Object.prototype.hasOwnProperty.call(PALETTE, name);
@@ -45,7 +46,7 @@ export const warmSounds = (): Promise<void> => {
 const QUANTUM = 128;
 
 /** Render a script's cues. Returns stereo samples at 48 kHz, exactly as long as the clip. */
-export const renderSound = async (script: ClipScript): Promise<Float32Array[]> => {
+export const renderSound = async (script: SoundScript): Promise<Float32Array[]> => {
   await warmSounds();
   const length = Math.ceil((script.durationMs / 1000) * MIX_SAMPLE_RATE);
   const ctx: Offline = new OfflineAudioContext(2, length, MIX_SAMPLE_RATE);
@@ -126,7 +127,7 @@ const bedRoom = (ctx: Offline): AudioBuffer => {
  * Rendered on its own (so its level is set on its own), with the room's tail folded back onto the
  * start: when the clip loops, the bed loops with it.
  */
-export const renderBed = async (script: ClipScript): Promise<Float32Array[]> => {
+export const renderBed = async (script: SoundScript): Promise<Float32Array[]> => {
   await warmSounds();
   const loop = Math.ceil((script.durationMs / 1000) * MIX_SAMPLE_RATE);
   const ctx: Offline = new OfflineAudioContext(2, loop + Math.ceil((BED.roomSeconds + 1.5) * MIX_SAMPLE_RATE), MIX_SAMPLE_RATE);
@@ -157,7 +158,7 @@ export const renderBed = async (script: ClipScript): Promise<Float32Array[]> => 
 export type MixOptions = { /** Leave the quiet background notes out. */ bed?: boolean };
 
 /** The finished sound: mixed, brought to the social loudness target, the bed laid under it, edges faded. */
-export const mixSound = async (script: ClipScript, o: MixOptions = {}): Promise<Mastered> => {
+export const mixSound = async (script: SoundScript, o: MixOptions = {}): Promise<Mastered> => {
   const raw = await renderSound(script);
   let done = master(raw, MIX_SAMPLE_RATE);
   if (o.bed !== false) done = underlay(done, await renderBed(script), MIX_SAMPLE_RATE);

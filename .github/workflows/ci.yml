@@ -9,6 +9,30 @@ on:
   pull_request:
 
 jobs:
+  # WHAT THIS PUSH CAN BREAK (owner, 2026-12-03: "for studio pushes just studio checks").
+  # scripts/ci-scope.mjs decides, and says why in a notice on the run. In doubt it is everything.
+  scope:
+    name: what changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # whether the commit before this push passed CI
+    outputs:
+      studio_only: ${{ steps.scope.outputs.studio_only }}
+      studio_touched: ${{ steps.scope.outputs.studio_touched }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ci-scope.mjs
+          sparse-checkout-cone-mode: false
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/ci-scope.mjs
+
+  # Always: every unit test and the default builds, whatever the push changes.
   check:
     runs-on: ubuntu-latest
     steps:
@@ -22,12 +46,45 @@ jobs:
       - run: npm run web:build && node scripts/check-channel-assets.mjs
       - run: CHANNEL=futa-test npm run web:build && CHANNEL=futa-test node scripts/check-channel-assets.mjs
 
+  # THE CONTENT STUDIO'S OWN JOB (futasaku.com/content; docs/CONTENT-STUDIO.md): the build that is
+  # published, what it ships, and its browser suite. It runs when a push touches a studio file. On a
+  # studio-only push it and `check` are all of CI: the game's builds and suites below are skipped,
+  # because the game never imports a studio file (tests/ci-scope.test.ts).
+  studio:
+    name: Content Studio
+    needs: scope
+    if: needs.scope.outputs.studio_touched == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VITE_DUEL_API_URL: https://ci.invalid/functions/v1/duel
+      VITE_SUPABASE_URL: https://ci.invalid
+      VITE_SUPABASE_ANON_KEY: ci-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: bash scripts/install-browser.sh chromium
+      # the full browser, not the headless shell: the suite encodes a real H.264 video
+      - name: Select the pinned browser
+        run: node --input-type=module -e 'import {chromium} from "playwright-core"; console.log("PW_CHROMIUM=" + chromium.executablePath())' >> "$GITHUB_ENV"
+      - name: Build the studio as it is published, and check what it ships
+        run: CHANNEL=futa05 npm run web:build && CHANNEL=futa05 node scripts/check-channel-assets.mjs
+      - run: node --import tsx --import ./scripts/browser-ci-errors.mjs web/e2e/content-studio.ts
+
+  # Everything from here down is the GAME: skipped on a studio-only push (see `scope`), and only then.
+  # `browser` and `browser-release` need these builds, so they are skipped with them.
   # Shared builds (owner, 2026-11-07: fast preview path). Was: each of ~18 matrix jobs rebuilt
   # (~2–4 min each). Now: one futa04 + three futa05 env variants (lessons / sphere / challenges
   # need different VITE_* stubs — a single futa05 artifact caused ERR_CONNECTION_REFUSED on
   # territory-challenges). Measured saving: on the order of 30–50 minutes of redundant rebuild.
   build-futa04:
     name: build futa04 (browser)
+    needs: scope
+    if: needs.scope.outputs.studio_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -46,6 +103,8 @@ jobs:
 
   build-futa05-sphere:
     name: build futa05 sphere (browser)
+    needs: scope
+    if: needs.scope.outputs.studio_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -70,6 +129,8 @@ jobs:
 
   build-futa05-lessons:
     name: build futa05 lessons (browser)
+    needs: scope
+    if: needs.scope.outputs.studio_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -93,6 +154,8 @@ jobs:
 
   build-futa05-challenges:
     name: build futa05 challenges (browser)
+    needs: scope
+    if: needs.scope.outputs.studio_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -282,6 +345,8 @@ jobs:
 
   google-return:
     name: Google callback (${{ matrix.engine }})
+    needs: scope
+    if: needs.scope.outputs.studio_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -305,6 +370,8 @@ jobs:
 
   online-presence-journey:
     name: Fresh guest / account online journey
+    needs: scope
+    if: needs.scope.outputs.studio_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

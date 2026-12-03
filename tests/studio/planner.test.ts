@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { Moment } from '../../src/studio/moments.js';
 import { buildScript, FORMATS } from '../../src/studio/script.js';
 import {
-  acceptPlan, emptyState, formatWeights, logPost, momentsFor, parseState, planWeek, recommend, statsBy, usedMomentIds, weekRotation, wonGame,
+  acceptPlan, emptyState, formatWeights, logPost, momentsFor, movesOf, parseState, planWeek, recommend, statsBy, usedMomentIds, weekRotation, wonGame,
 } from '../../src/studio/planner.js';
 import type { PlannedClip, StudioState } from '../../src/studio/planner.js';
 import { TIKTOK_UPLOAD_URL, captionsEntry, postKit, sharePlan, sourceTagFor, trackedLink } from '../../src/studio/postkit.js';
@@ -278,5 +278,39 @@ describe('won games first', () => {
     };
     expect(count(true)).toBeGreaterThan(count(false));
     expect(count(true)).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('a week of one-move, two-move or three-move clips', () => {
+  // owner, 2026-12-03: "add an option in studio to generate 1, 2 or 3 moves clips"
+  const week = (moves: 1 | 2 | 3 | undefined, count = 7): string[] => planWeek(library.moments, emptyState(), count, '2026-12-03', moves ? { moves } : {}).clips.map((c) => c.format);
+
+  it('counts the moves of each format: Two Turns is two, Three Turns is three, every other is one', () => {
+    for (const format of FORMATS) expect(movesOf(format), format).toBe(format === 'saga' ? 3 : format === 'story' ? 2 : 1);
+  });
+
+  it('makes every clip of the week a clip of that many moves', () => {
+    expect(week(2)).toEqual(Array.from({ length: 7 }, () => 'story'));
+    expect(week(3)).toEqual(Array.from({ length: 7 }, () => 'saga'));
+    const one = week(1, 10);
+    expect(one).toHaveLength(10);
+    expect(one.every((f) => movesOf(f as (typeof FORMATS)[number]) === 1)).toBe(true);
+    // a one-move week is still a mixed week: the usual formats, never one of them twice running
+    expect(new Set(one).size).toBeGreaterThanOrEqual(5);
+    for (let i = 1; i < one.length; i++) expect(one[i], `day ${i + 1}`).not.toBe(one[i - 1]);
+  });
+
+  it('leaves the usual week alone when no number of moves is asked for', () => {
+    expect(week(undefined)).toEqual(weekRotation(7, even).map((d) => d.format));
+    expect(week(undefined)).toContain('story');
+  });
+
+  it('never shows a board twice in such a week, and still puts won games first when asked', () => {
+    for (const moves of [2, 3] as const) {
+      const plan = planWeek(library.moments, emptyState(), 7, '2026-12-03', { moves, won: true });
+      const ids = plan.clips.flatMap((c) => c.momentIds);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(plan.clips.some((c) => plan.moments.get(c.id)!.every(wonGame))).toBe(true);
+    }
   });
 });
