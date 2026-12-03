@@ -208,6 +208,12 @@ ${derivatives ? `  vec2 grad = vec2(dFdx(e), dFdy(e));
   // frontier groove" on skinned land. Plain ground keeps its seam.
   float grout = smoothstep(1.0 - w * 1.7, 1.0 - w * .35, e) * (1.0 - skinned);
   colour = mix(colour, vec3(.018, .021, .02), grout * (kind > 4.5 ? .4 : .78));
+  // EACH TERRITORY CONTOURED (owner, 2026-12-03: "connected tiles connect, but add a small black
+  // outline to each territory - so each player is contoured slightly. just black"). Only along a side
+  // where the ground changes (the border bit: another owner, free land, the unknown), so one owner's
+  // tiles still join seamlessly; plain black, a fixed slight width on screen at any zoom.
+  float outline = smoothstep(1.0 - w * 1.6, 1.0 - w * .4, e) * border * owned * skinned;
+  colour = mix(colour, vec3(.0), outline * .92);
   // NO OWNER-COLOUR FRAME ON A SKINNED TILE (owner, 2026-12-03: "make them work on the planet - but
   // without using the colour frame we use now. so just the plain tiles"). The thin inner rim of
   // 2026-11-20 is gone for every skin: a skinned tile is the picture alone, joined to its neighbours.

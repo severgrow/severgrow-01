@@ -84,6 +84,18 @@ describe('a skinned planet tile carries no owner colour and no seam', () => {
     expect(source).toContain('c *= 1.0 - .07 * smoothstep(.9, 1.0, e) * (1.0 - skinned);');
     expect(source).toContain('mix(.975 + .05 * tone, 1.0, skinned)');
   });
+  it('outlines each skinned TERRITORY in thin black, never the tiles inside it', () => {
+    // OWNER (2026-12-03): "connected tiles connect, but add a small black outline to each territory -
+    // so each player is contoured slightly. just black." The line runs only along a side whose `border`
+    // bit is set (the ground changes there: another owner, free land, the unknown), so tiles of one
+    // owner still join with no seam; it is plain black, never the owner's colour; and it is held to a
+    // fixed screen width (`w`, from fwidth) so it stays slight at every zoom.
+    expect(rim).toContain('float outline = smoothstep(1.0 - w * 1.6, 1.0 - w * .4, e) * border * owned * skinned;');
+    expect(rim).toContain('colour = mix(colour, vec3(.0), outline * .92);');
+    const line = rim.slice(rim.indexOf('float outline'), rim.indexOf('float outline') + 400);
+    expect(line).not.toContain('vColour');
+    expect(line).not.toMatch(/\bc\b\s*[,)*]/);
+  });
 });
 
 /** A planet point's direction on screen, in the renderer's own projection (scale is irrelevant to an

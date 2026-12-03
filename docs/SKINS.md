@@ -108,6 +108,11 @@ For **every** skin:
 - skinned tiles JOIN: no dark seam, no edge chamfer and no per-tile tone between them, so pictures run
   into each other as on the board (this replaces the 2026-11-16 frontier groove). Plain ground keeps
   its seams;
+- each TERRITORY is contoured in thin black (owner, 2026-12-03: "connected tiles connect, but add a
+  small black outline to each territory - so each player is contoured slightly. just black"): only
+  along a side where the ground changes (another player, even one wearing the same skin, free land,
+  the unknown), a fixed slight width on screen at any zoom, never the owner's colour. A rising
+  overhang is drawn over it, as on the board;
 - the planet never shows a home picture;
 - **every picture fits its tile exactly, on the flat map's lattice** (owner, 2026-12-03, after a
   screenshot of checkered edges: "everything has to look beautiful"). Planet hexagons are irregular
