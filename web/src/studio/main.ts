@@ -188,7 +188,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     loading = false;
   };
 
-  const labelOf = (item: Item): string => `${item.clip.id.toUpperCase()} · ${FORMAT_INFO[item.clip.format].name}${item.clip.difficulty ? ` · ${item.clip.difficulty}` : ''}${item.script.endCard.win ? ' · won, ends on the planet' : ''}`;
+  const labelOf = (item: Item): string => `${item.clip.id.toUpperCase()} · ${FORMAT_INFO[item.clip.format].name}${item.clip.difficulty ? ` · ${item.clip.difficulty}` : ''}${item.script.endCard.win?.lost ? ' · lost, a tile is taken on the planet' : item.script.endCard.win ? ' · won, ends on the planet' : ''}`;
 
   const makeItem = (clip: PlannedClip, moments: Moment[], kept: boolean): Item => {
     const script = buildScript(clip.format, moments, { number: clip.number, hookVariant: clip.hookVariant });
@@ -702,8 +702,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
             if (open === item) paintSide(item);
           });
         }, speed() === 1 ? '' : 'on'),
-        // a won game ends on the planet; one tap takes that ending off or puts it back
-        item.script.facts.wins && WIN_ENDING_FORMATS.includes(item.clip.format) ? button(item.planetEnding ? 'Ending: tile to the planet' : 'Ending: plain card', () => {
+        // a won game ends on the planet, and so does a lost one (there the tile is taken); one tap
+        // takes that ending off or puts it back
+        (item.script.facts.wins || item.script.facts.loses) && WIN_ENDING_FORMATS.includes(item.clip.format) ? button(!item.planetEnding ? 'Ending: plain card' : item.script.facts.loses ? 'Ending: tile lost on the planet' : 'Ending: tile to the planet', () => {
           item.planetEnding = !item.planetEnding;
           void rebuild(item, false);
         }, item.planetEnding ? 'on' : '') : null,

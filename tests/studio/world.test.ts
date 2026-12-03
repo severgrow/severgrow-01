@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildSphere, latticeMap } from '../../src/planet/geometry.js';
 import { TILE_COLOURS } from '../../src/tile-colours.js';
-import { SIM, SIM_YOU, landingTile, simulateWorld } from '../../src/studio/world.js';
+import { SIM, SIM_YOU, landingTile, simulateWorld, takerOf } from '../../src/studio/world.js';
 
 const sphere = buildSphere();
 const map = latticeMap(sphere);
@@ -105,6 +105,23 @@ describe('the simulated planet', () => {
     expect(beside.length).toBeGreaterThanOrEqual(3);
     expect(new Set(beside).size).toBeGreaterThanOrEqual(2);
     expect(sphere.cells[index]!.neighbours.some((nb) => !owners.has(nb))).toBe(true);
+  });
+
+  it('knows who takes that tile when a game is lost: the land with the most sides on it', () => {
+    // owner, 2026-12-03: "make it loose a tile rather than grow ... loosing the tile on the planet"
+    const landing = landingTile(world, { sphere, map });
+    const taker = takerOf(world, landing, { sphere, map });
+    expect(takerOf(world, landing)).toEqual(taker);
+    const owners = new Map<number, string>();
+    for (const c of world) owners.set(map.cellOf.get(c.cellId)!, c.ownerId);
+    const beside = sphere.cells[map.cellOf.get(landing)!]!.neighbours.map((nb) => owners.get(nb)).filter((x): x is string => !!x);
+    const sides = (id: string): number => beside.filter((x) => x === id).length;
+    expect(sides(taker.ownerId)).toBeGreaterThanOrEqual(1);
+    for (const id of new Set(beside)) expect(sides(taker.ownerId)).toBeGreaterThanOrEqual(sides(id));
+    // it wears that land's own colour, never the player's
+    expect(world.find((c) => c.ownerId === taker.ownerId)!.colour).toBe(taker.colour);
+    expect(taker.colour).not.toBe(SIM_YOU.colour);
+    expect(taker.skin).toBeNull();
   });
 
   it('is the same planet every time (one made, reused by every clip)', () => {

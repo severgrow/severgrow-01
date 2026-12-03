@@ -1466,6 +1466,8 @@ export const LANDING_TILE_PX = 168;
 const GATHERED = Object.freeze({ r: 150, cx: 540, cy: 900 });
 /** The player's colour on the planet, lit: the light that keeps their tile in sight once the view has pulled back. */
 const BEACON = '198,244,170';
+/** The other side's red (the board's own red for the opponent), for the ring when a tile is taken. */
+const TAKEN_RED = '#ea4430';
 
 /**
  * THE BOARD'S OWN OUTLINE, the jagged one its hexes make, as points around the board's middle (in
@@ -1609,12 +1611,19 @@ const drawWinEnding = (g: CanvasRenderingContext2D, script: ClipScript, art: Stu
   g.restore();
 
   const landed = u >= w.land;
+  // A LOST GAME (owner, 2026-12-03: "make it loose a tile rather than grow ... reusing what we have,
+  // but make it loosing the tile on the planet"): the same telling, turned over. The player's tile is
+  // already on the planet, ringed and lit; what the board gathers into is the tile of the land beside
+  // it; that tile lands ON the player's, whose light goes out; the view pulls back over a planet
+  // with nothing of the player's lit on it.
+  const lost = !!w.lost;
   const pull = easeInOut((u - w.pullFrom) / (w.pullTo - w.pullFrom));
   const tileR = LANDING_TILE_PX / Math.sqrt(3);
   // where the landing place is on screen, and how wide a tile of the planet is there, right now
   let place: { x: number; y: number } = { x: PLANET_DISC.cx, y: PLANET_DISC.cy };
   let groundR = tileR;
   let rest: { x: number; y: number; facing: number } | null = null;
+  let seen: { x: number; y: number; facing: number } | null = null;
   if (planet) {
     // THE CAMERA: the planet is seen whole while the board gathers, then the view goes down on the
     // landing place with the tile, holds a beat (pressed a hair by the landing), and pulls back.
@@ -1626,9 +1635,11 @@ const drawWinEnding = (g: CanvasRenderingContext2D, script: ClipScript, art: Stu
     const zoom = (u < w.pullFrom ? far * (near / far) ** dive : near * (MENU_ZOOM / near) ** pull) * press;
     const q = u < w.pullFrom ? planet.mix(planet.menuQ(0), planet.landQ, easeInOut(u / (w.land * 0.86))) : planet.mix(planet.landQ, planet.restQ(u - w.pullFrom), pull);
     const light = u < w.pullFrom ? 1 : lerp(1, PLANET_LIGHT, pull);
-    planet.paint(g, { q, zoom, alpha: cover * light, mine: landed, pulse: landed ? Math.sin(Math.PI * clamp01(sinceLanding / 560)) : 0, drift: u });
+    if (lost) planet.paint(g, { q, zoom, alpha: cover * light, mine: !landed, taken: landed, pulse: landed ? 0 : 0.5 - 0.5 * Math.cos((u / 900) * Math.PI * 2), drift: u });
+    else planet.paint(g, { q, zoom, alpha: cover * light, mine: landed, pulse: landed ? Math.sin(Math.PI * clamp01(sinceLanding / 560)) : 0, drift: u });
     const spot = planet.spot(q, zoom);
     if (spot) place = spot;
+    seen = spot;
     groundR = planet.tilePx(zoom) / Math.sqrt(3);
     if (u >= w.pullFrom) rest = spot;
   }
@@ -1641,7 +1652,33 @@ const drawWinEnding = (g: CanvasRenderingContext2D, script: ClipScript, art: Stu
     const side = Math.sqrt(3) * r * planet.tileScale;
     g.save();
     g.globalAlpha *= alpha;
-    g.drawImage(planet.tile, cx - side / 2, cy - side / 2, side, side);
+    if (lost) g.drawImage(planet.takenTile, cx - side / 2, cy - side / 2, side, side);
+    else g.drawImage(planet.tile, cx - side / 2, cy - side / 2, side, side);
+    g.restore();
+  };
+  /** The small light that says "this tile is the player's", with a ring that goes out from it. */
+  const beacon = (at: { x: number; y: number; facing: number }, a: number, beat: number): void => {
+    if (a <= 0.004) return;
+    const size = Math.max(11, groundR * 0.95);
+    const squash = 0.55 + 0.45 * at.facing;
+    g.save();
+    g.translate(at.x, at.y);
+    g.scale(1, squash);
+    g.globalCompositeOperation = 'lighter';
+    const halo = g.createRadialGradient(0, 0, 0, 0, 0, size * 3.2);
+    halo.addColorStop(0, `rgba(${BEACON},${0.85 * a})`);
+    halo.addColorStop(0.22, `rgba(${BEACON},${0.5 * a})`);
+    halo.addColorStop(1, `rgba(${BEACON},0)`);
+    g.fillStyle = halo;
+    g.fillRect(-size * 3.2, -size * 3.2, size * 6.4, size * 6.4);
+    if (beat > 0 && beat < 1) {
+      g.globalAlpha = (1 - beat) ** 2 * 0.8 * a;
+      g.strokeStyle = `rgb(${BEACON})`;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(0, 0, size * (1 + 4.2 * easeOut(beat)), 0, Math.PI * 2);
+      g.stroke();
+    }
     g.restore();
   };
   const rim = (alpha: number, width = 2.4): void => {
@@ -1836,7 +1873,32 @@ const drawWinEnding = (g: CanvasRenderingContext2D, script: ClipScript, art: Stu
   }
   // IT LANDS: a blink of light on the tile, and two hairline rings go out from its own edge, as
   // from any tile that lands
-  if (landed) {
+  if (landed && lost) {
+    // IT IS TAKEN: no light this time. The place goes dark for a moment under the weight of it, and
+    // one ring goes out from it in the other side's red.
+    const since = u - w.land;
+    const press = 1 - clamp01(since / 420);
+    if (press > 0) {
+      g.save();
+      g.globalAlpha = 0.5 * press ** 2 * down;
+      g.fillStyle = '#000';
+      tilePath(place.x, place.y, groundR);
+      g.fill();
+      g.restore();
+    }
+    const x = since / 900;
+    if (x > 0 && x < 1) {
+      g.save();
+      g.globalAlpha = (1 - x) ** 2 * 0.8 * down;
+      g.strokeStyle = TAKEN_RED;
+      g.shadowColor = TAKEN_RED;
+      g.shadowBlur = 14;
+      g.lineWidth = 1.5 + 4 * (1 - x);
+      tilePath(place.x, place.y, groundR * (1 + 1.5 * easeOut(x)));
+      g.stroke();
+      g.restore();
+    }
+  } else if (landed) {
     const since = u - w.land;
     const blink = 1 - clamp01(since / 300);
     if (blink > 0) {
@@ -1864,31 +1926,10 @@ const drawWinEnding = (g: CanvasRenderingContext2D, script: ClipScript, art: Stu
   }
   // THE PLAYER'S TILE STAYS IN SIGHT as the view pulls back and the planet goes quiet: a small
   // light on it, and a ring that goes out from it now and then
-  if (rest && pull > 0) {
-    const a = pull * down * clamp01((rest.facing - 0.05) / 0.25);
-    const size = Math.max(11, groundR * 0.95);
-    const squash = 0.55 + 0.45 * rest.facing;
-    g.save();
-    g.translate(rest.x, rest.y);
-    g.scale(1, squash);
-    g.globalCompositeOperation = 'lighter';
-    const halo = g.createRadialGradient(0, 0, 0, 0, 0, size * 3.2);
-    halo.addColorStop(0, `rgba(${BEACON},${0.85 * a})`);
-    halo.addColorStop(0.22, `rgba(${BEACON},${0.5 * a})`);
-    halo.addColorStop(1, `rgba(${BEACON},0)`);
-    g.fillStyle = halo;
-    g.fillRect(-size * 3.2, -size * 3.2, size * 6.4, size * 6.4);
-    const beat = ((u - w.pullTo + 300) % 1500) / 1500;
-    if (u > w.pullTo - 300 && beat > 0) {
-      g.globalAlpha = (1 - beat) ** 2 * 0.8 * a;
-      g.strokeStyle = `rgb(${BEACON})`;
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(0, 0, size * (1 + 4.2 * easeOut(beat)), 0, Math.PI * 2);
-      g.stroke();
-    }
-    g.restore();
-  }
+  if (!lost && rest && pull > 0) beacon(rest, pull * down * clamp01((rest.facing - 0.05) / 0.25), u > w.pullTo - 300 ? ((u - w.pullTo + 300) % 1500) / 1500 : 0);
+  // A LOST GAME: that light is on the player's tile from the start, as the view comes down to it,
+  // and it is gone the moment the other tile lands there
+  if (lost && seen && !landed) beacon(seen, cover * clamp01((seen.facing - 0.05) / 0.25) * (1 - 0.55 * easeInOut(u / w.land)), (u % 1100) / 1100);
   // THE CARD'S WORDS, over the whole planet once the view has pulled back
   const words = Math.min(clamp01((u - w.words) / 420), down);
   drawPlanetShade(g, words);

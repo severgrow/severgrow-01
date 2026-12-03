@@ -185,3 +185,28 @@ export const landingTile = (claims: readonly SimClaim[], o: { sphere?: Sphere; m
   }
   return map.flatOf.get(free[0]?.index ?? map.anchor) ?? '0,0';
 };
+
+/**
+ * WHO TAKES THAT TILE WHEN A GAME IS LOST (owner, 2026-12-03: "make it loose a tile rather than
+ * grow ... loosing the tile on the planet"): the land with the most sides on it, which then simply
+ * grows over it (ties go to the first by name). Its id and its own colour.
+ */
+export const takerOf = (claims: readonly SimClaim[], landing: string, o: { sphere?: Sphere; map?: LatticeMap } = {}): { ownerId: string; colour: string; skin: null } => {
+  const sphere = o.sphere ?? buildSphere();
+  const map = o.map ?? latticeMap(sphere);
+  const at = new Map<number, SimClaim>();
+  for (const c of claims) {
+    const index = map.cellOf.get(c.cellId);
+    if (index !== undefined) at.set(index, c);
+  }
+  const sides = new Map<string, { claim: SimClaim; n: number }>();
+  for (const nb of sphere.cells[map.cellOf.get(landing) ?? map.anchor]?.neighbours ?? []) {
+    const claim = at.get(nb);
+    if (!claim) continue;
+    const seen = sides.get(claim.ownerId) ?? { claim, n: 0 };
+    seen.n++;
+    sides.set(claim.ownerId, seen);
+  }
+  const best = [...sides.values()].sort((a, b) => b.n - a.n || a.claim.ownerId.localeCompare(b.claim.ownerId))[0]?.claim ?? claims[0]!;
+  return { ownerId: best.ownerId, colour: best.colour, skin: null };
+};

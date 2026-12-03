@@ -284,6 +284,8 @@ export type ClipScript = {
     scoreBefore: [number, number];
     scoreAfter: [number, number];
     wins: boolean;
+    /** The engine says the game the clip shows ends with the other side as its winner. */
+    loses: boolean;
     board: string;
   };
 };
@@ -413,8 +415,15 @@ export const LOOP_LIFT = 420;
  * down to the planet and lands on a free tile among other players' land; it sits there for a beat
  * under the game's own ring; the view pulls back to the whole planet; the card's words arrive over
  * it; the card holds, then lifts onto the clip's first frame like every other.
+ *
+ * A LOST GAME ENDS THERE TOO (owner, 2026-12-03: "when clip is lost, still make the transition into
+ * the planet background in end screen smooth - and make it loose a tile rather than grow ... reusing
+ * what we have, but make it loosing the tile on the planet"). The same telling with `lost` set: the
+ * player's tile is already on the planet, lit; the board gathers into the tile of the land beside
+ * it, flies down and lands ON the player's tile, which is theirs no longer; its light goes out and
+ * the view pulls back over a planet with no tile of the player's on it.
  */
-export type WinEnding = { gather: number; land: number; pullFrom: number; pullTo: number; words: number };
+export type WinEnding = { gather: number; land: number; pullFrom: number; pullTo: number; words: number; lost?: boolean };
 export const WIN_ENDING = Object.freeze({
   /** "Slowly": the board takes a good second to become a tile, its jagged edge melting into the tile's straight one. */
   gather: 1300, fly: 950, seat: 300, pull: 1300, words: 3250, card: 5600,
@@ -465,7 +474,7 @@ class Builder {
       id, format, hookVariant, hookText: '', number, durationMs: 0, loop: false, difficulty: null,
       scenes: [], shots: [], texts: [], sounds: [], strikes: [], outlines: [], bursts: [], rings: [], shakes: [], flashes: [],
       countdown: [], score: [], clock: null, bars: [], intro: null, counts: [], pulses: [], voice: null, spots: [], endCard: { from: 0, to: 0, mode: 'full', out: 0 },
-      facts: { answer: '', answerMove: 'EndAct', swing: 0, scoreBefore: [0, 0], scoreAfter: [0, 0], wins: false, board: '' },
+      facts: { answer: '', answerMove: 'EndAct', swing: 0, scoreBefore: [0, 0], scoreAfter: [0, 0], wins: false, loses: false, board: '' },
     };
   }
 
@@ -701,8 +710,10 @@ class Builder {
       const hold = 1500;
       const lift = LOOP_LIFT;
       // A WON GAME ENDS ON THE PLANET: only where the engine says the game is won, and only in the
-      // formats that end on the result.
-      let won = this.planetEnding && s.facts.wins && WIN_ENDING_FORMATS.includes(s.format);
+      // formats that end on the result. A LOST ONE ENDS THERE TOO, and there the tile is taken
+      // (`won` below reads "ends on the planet"; `lost` says which of the two it is).
+      const lost = s.facts.loses && !s.facts.wins;
+      let won = this.planetEnding && (s.facts.wins || lost) && WIN_ENDING_FORMATS.includes(s.format);
       const w = WIN_ENDING;
       if (won) {
         // it never makes a clip too long: it starts a little sooner (the board is still there to be
@@ -718,10 +729,18 @@ class Builder {
       if (won) {
         const land = w.gather + w.fly;
         s.endCard.win = { gather: w.gather, land, pullFrom: land + w.seat, pullTo: land + w.seat + w.pull, words: w.words };
-        // the game's own sounds for it: the swell as the board gathers, the tile landing, the lock
-        this.sound(endFrom, 'rise', { gain: 0.7, bus: 'b' });
-        this.sound(endFrom + land, 'landTop', { gain: 1 });
-        this.sound(endFrom + land + 70, 'lock', { gain: 0.6, bus: 'b' });
+        if (lost) {
+          s.endCard.win.lost = true;
+          // the same swell, low and quiet; the tile landing; the game's own cut on the player's tile
+          this.sound(endFrom, 'rise', { gain: 0.45, semis: -7, bus: 'b' });
+          this.sound(endFrom + land, 'landTop', { gain: 0.9 });
+          this.sound(endFrom + land + 90, 'cutMe', { gain: 0.7 });
+        } else {
+          // the game's own sounds for it: the swell as the board gathers, the tile landing, the lock
+          this.sound(endFrom, 'rise', { gain: 0.7, bus: 'b' });
+          this.sound(endFrom + land, 'landTop', { gain: 1 });
+          this.sound(endFrom + land + 70, 'lock', { gain: 0.6, bus: 'b' });
+        }
       }
       s.durationMs = end;
       s.loop = true;
@@ -765,6 +784,7 @@ const setFacts = (b: Builder, m: Moment, before: State, after: State): void => {
     scoreBefore: [score(before, 0), score(before, 1)],
     scoreAfter: [score(after, 0), score(after, 1)],
     wins: after.result?.winner === 0 || m.metrics.finalTurnWin,
+    loses: false,
     board: boardName(m),
   };
 };
@@ -1181,6 +1201,7 @@ const story = (b: Builder, m: Moment, hook: string[]): ClipScript => {
   }
   const keyAt = line.findIndex((a) => JSON.stringify(a) === JSON.stringify(m.key));
   const lostTo = last.result?.winner === 1;
+  b.script.facts.loses = lostTo;
   const said = describeAnswer(m.key, states[Math.max(0, keyAt)]!);
   b.script.facts.answer = tale.kind === 'strikeBack' ? `they hit first, then you ${said}`
     : tale.kind === 'heartbreak' ? `you ${said}, then they cut it down and win`
@@ -1417,7 +1438,13 @@ export const boardAtTime = (shot: Shot, t: number): { base: number; step: BoardS
  * shows; each carries the cards the engine says could Bloom right then (the game's own bloom hint,
  * web/src/logic/tips.ts: "only groups the engine says can bloom right now").
  */
-export type TurnWindow = { from: number; to: number; blooms: number[] };
+export type TurnWindow = {
+  from: number;
+  to: number;
+  blooms: number[];
+  /** The turn has just passed over from the opponent: the lamp comes on with one soft swell. */
+  handed: boolean;
+};
 /** The rim comes up this fast once the board has settled, and goes down this fast when a move begins. */
 export const TURN_LIGHT = Object.freeze({ in: 200, out: 180, swell: 620 });
 
@@ -1442,21 +1469,24 @@ export const turnWindows = (s: ClipScript, shot: Shot): TurnWindow[] => {
     const state = states[index];
     return !!state && state.phase !== 'GAME_OVER' && state.turnPlayer === 0 && state.actor === 0;
   };
-  const open = (index: number, from: number, to: number): void => {
-    if (to > from) out.push({ from, to, blooms: bloomCardsOf(states[index]!).filter((id) => held.has(id)) });
+  const open = (index: number, from: number, to: number, after: BoardStep | undefined): void => {
+    const handed = !!after && after.to > after.from && states[after.from]?.actor === 1;
+    if (to > from) out.push({ from, to, blooms: bloomCardsOf(states[index]!).filter((id) => held.has(id)), handed });
   };
   /** A step that is the player's own move (not the opponent's, and not the loop's rewind). */
   const mine = (step: BoardStep): boolean => step.to > step.from && canMove(step.from);
   const steps = [...shot.steps].sort((x, y) => x.at - y.at);
   let cursor = shot.from;
   let index = shot.start;
+  let before: BoardStep | undefined;
   for (const step of steps) {
     // lit while the next thing to happen is the player's own move. It begins when its first card
     // leaves the hand, which is before its first tile turns.
     const starts = [...shot.hand.plays, ...s.strikes].map((x) => x.at).filter((at) => at >= cursor && at <= step.at);
-    if (mine(step) && canMove(index)) open(index, cursor, Math.min(step.at, ...starts));
+    if (mine(step) && canMove(index)) open(index, cursor, Math.min(step.at, ...starts), before);
     cursor = step.settle;
     index = step.to;
+    before = step;
   }
   // AFTER THE LAST MOVE the engine may still say "your turn" (a turn is only over once it is ended),
   // but in a clip the player's move IS the turn: once it has been played the lamp is down, and the
@@ -1464,7 +1494,7 @@ export const turnWindows = (s: ClipScript, shot: Shot): TurnWindow[] => {
   // just shows their position, the board after the opponent's move, or after the loop's rewind.
   const last = steps[steps.length - 1];
   const played = last ? mine(last) : index > 0 && canMove(index - 1) && states[index - 1]!.phase === 'ACT';
-  if (!played && canMove(index)) open(index, cursor, shot.to);
+  if (!played && canMove(index)) open(index, cursor, shot.to, last);
   windowsKnown.set(shot, out);
   return out;
 };
@@ -1477,9 +1507,10 @@ export const turnAt = (s: ClipScript, shot: Shot, t: number): { light: number; s
     const opens = w.from <= shot.from;
     const up = opens ? 1 : Math.min(1, (t - w.from) / TURN_LIGHT.in);
     const down = t < w.to ? 1 : 1 - (t - w.to) / TURN_LIGHT.out;
-    // THE LAMP COMES ON: when the turn becomes the player's in the middle of a shot, the rim swells
-    // once, softly, and settles (one breath, never a loop)
-    const p = opens ? 1 : (t - w.from) / TURN_LIGHT.swell;
+    // THE LAMP COMES ON: when the turn passes over from the opponent, the rim swells once, softly,
+    // and settles (one breath, never a loop; and never after the loop's rewind, whose last frame
+    // must be the clip's first)
+    const p = w.handed && !opens ? (t - w.from) / TURN_LIGHT.swell : 1;
     return { light: Math.max(0, Math.min(up, down)), swell: p > 0 && p < 1 ? Math.sin(Math.PI * p) : 0, blooms: w.blooms };
   }
   return { light: 0, swell: 0, blooms: [] };

@@ -780,18 +780,82 @@ describe('the opponent\'s move sounds the way the game plays it', () => {
   });
 });
 
+describe('a lost game ends on the planet too, and there the tile is taken', () => {
+  // owner, 2026-12-03: "when clip is lost, still make the transition into the planet background in
+  // end screen smooth - and make it loose a tile rather than grow you get me. reusing what we have,
+  // but make it loosing the tile on the planet". (Before: a lost clip ended on the plain card.)
+  const stories = library.moments.filter((m) => m.story).map((m) => ({ m, s: buildScript(storyTurns(m.story!.kind) === 3 ? 'saga' : 'story', [m], { number: 1 }) }));
+  const lost = stories.filter((x) => x.s.endCard.win?.lost).map((x) => x.s);
+
+  it('only when the engine says the game is lost', () => {
+    expect(lost.length).toBeGreaterThanOrEqual(3);
+    for (const { m, s } of stories) {
+      // the engine's own word: the game the clip replays ends, and the other side is the winner
+      const end = storyStates(m).at(-1)!;
+      expect(s.facts.loses, s.id).toBe(end.result?.winner === 1);
+      expect(s.facts.loses && s.facts.wins, s.id).toBe(false);
+      expect(!!s.endCard.win?.lost, s.id).toBe(s.facts.loses);
+      if (s.facts.loses) expect(s.texts.some((c) => c.lines.join(' ') === 'YOU LOST.'), s.id).toBe(true);
+    }
+    // no other format ends on a lost game
+    for (const s of everyScript().filter((x) => x.format !== 'story' && x.format !== 'saga')) expect(s.facts.loses, s.id).toBe(false);
+  });
+
+  it('is told the way a won game is: the same gather, flight, beat, pull back, words and lift', () => {
+    for (const s of lost) {
+      const w = s.endCard.win!;
+      expect({ gather: w.gather, land: w.land, pull: w.pullTo - w.pullFrom, words: w.words }, s.id).toEqual({ gather: WIN_ENDING.gather, land: WIN_ENDING.gather + WIN_ENDING.fly, pull: WIN_ENDING.pull, words: WIN_ENDING.words });
+      expect(s.endCard.to, s.id).toBe(s.durationMs);
+      const limits = lengthLimits(s.format);
+      expect(s.durationMs, s.id).toBeLessThanOrEqual(limits.max);
+      // "YOU LOST." has been read before the board starts to gather, and nothing is said after it
+      const said = s.texts.find((c) => c.lines.join(' ') === 'YOU LOST.')!;
+      expect(s.endCard.from - said.from, s.id).toBeGreaterThanOrEqual(900);
+      const during = s.texts.filter((c) => c.to > s.endCard.from + 300 && c.from < s.endCard.to - LOOP_LIFT);
+      expect(during.map((c) => c.lines.join(' ')), s.id).toEqual([]);
+    }
+  });
+
+  it('still loops: the first position goes back once the planet covers the frame', () => {
+    for (const s of lost) {
+      const back = s.shots.at(-1)!;
+      expect(back.from, s.id).toBe(s.endCard.from + s.endCard.win!.land);
+      expect(JSON.stringify(poseAt(s, s.durationMs)), s.id).toBe(JSON.stringify(poseAt(s, 0)));
+    }
+  });
+
+  it('sounds like a loss: a low swell, the landing, the game\'s own cut on the player\'s tile; nothing bright', () => {
+    for (const s of lost) {
+      const e = s.endCard;
+      const after = s.sounds.filter((c) => c.at >= e.from);
+      expect(after.some((c) => c.name === 'rise' && c.at === e.from && (c.semis ?? 0) <= -5), s.id).toBe(true);
+      expect(after.some((c) => c.name === 'landTop' && c.at === e.from + e.win!.land), s.id).toBe(true);
+      expect(after.some((c) => c.name === 'cutMe' && c.at > e.from + e.win!.land && c.at < e.from + e.win!.pullFrom), s.id).toBe(true);
+      expect(after.filter((c) => ['lock', 'win', 'gold', 'finalTurns'].includes(c.name)).map((c) => c.name), s.id).toEqual([]);
+    }
+  });
+
+  it('can be turned off, like the won one: then the clip ends on the plain card', () => {
+    const { m } = stories.find((x) => x.s.endCard.win?.lost)!;
+    const plain = buildScript(storyTurns(m.story!.kind) === 3 ? 'saga' : 'story', [m], { number: 1, planetEnding: false });
+    expect(plain.endCard.win).toBeUndefined();
+    expect(plain.facts.loses).toBe(true);
+  });
+});
+
 describe('a won game ends on the planet', () => {
   // owner, 2026-12-02: "when it's 'you won' the board slowly transforms into a tile and flies to the
   // planet being placed there. And then the planet becomes the background ... No extra words,
   // explaining everything in this animation."
   const scripts = everyScript();
-  const won = scripts.filter((s) => s.endCard.win);
+  // (a lost game ends on the planet too, since 2026-12-03: see the next block)
+  const won = scripts.filter((s) => s.endCard.win && !s.endCard.win.lost);
 
   it('only when the engine says the game is won, and only in the formats that end on the result', () => {
     expect(won.length).toBeGreaterThanOrEqual(6);
     for (const s of scripts) {
       const should = s.facts.wins && WIN_ENDING_FORMATS.includes(s.format) && s.endCard.mode === 'full';
-      expect(!!s.endCard.win, s.id).toBe(should);
+      expect(!!s.endCard.win && !s.endCard.win.lost, s.id).toBe(should);
     }
     // the engine's own word: every such clip is built on a moment whose game the player wins
     for (const s of won) {

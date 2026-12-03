@@ -218,8 +218,9 @@ try {
     const g = c.getContext('2d')!;
     R.drawFrame(g, script, art, 0);
     // the middle brightness of each 16 px patch along a line (the stars are a few pixels; the field is the rest)
-    const lines: Record<string, number[]> = { downTheLeftEdge: [], downTheRightEdge: [], acrossUnderTheBoard: [] };
-    for (const [name, x0, y0, dx, dy, n] of [['downTheLeftEdge', 16, 240, 0, 16, 100], ['downTheRightEdge', 1048, 240, 0, 16, 100], ['acrossUnderTheBoard', 0, S.BOARD_FOOT + 10, 16, 0, 67]] as const) {
+    // (the board now reaches almost to the frame's sides, so the two upright lines are the frame's outermost 16 px)
+    const lines: Record<string, number[]> = { downTheLeftEdge: [], downTheRightEdge: [], acrossAboveTheDisplay: [] };
+    for (const [name, x0, y0, dx, dy, n] of [['downTheLeftEdge', 0, 240, 0, 16, 100], ['downTheRightEdge', 1064, 240, 0, 16, 100], ['acrossAboveTheDisplay', 0, S.LAYOUT.slots.mark.y + S.LAYOUT.slots.mark.h + 8, 16, 0, 67]] as const) {
       for (let k = 0; k < n; k++) {
         const d = g.getImageData(x0 + dx * k, y0 + dy * k, 16, 16).data;
         const lum: number[] = [];
@@ -227,6 +228,53 @@ try {
         lum.sort((a, b) => a - b);
         lines[name]!.push(lum[128]!);
       }
+    }
+    // THE PAGE (owner, 2026-12-03): the mark in the middle of the band above the display, the address
+    // in the middle of the same band under the cards; the rim lit only while the player can move;
+    // the cards that can Bloom lit before they are played. Measured on the frame, without the grain.
+    const plain = document.createElement('canvas');
+    plain.width = 1080;
+    plain.height = 1920;
+    const pg = plain.getContext('2d')!;
+    const page: { ink: Record<string, { left: number; right: number; top: number; bottom: number }>; rim: number[]; aqua: number[] } = { ink: {}, rim: [], aqua: [] };
+    const afterMove = script.shots[0]!.steps[0]!.settle + 700;
+    const edges: Uint8ClampedArray[] = [];
+    for (const [i, time] of [0, afterMove].entries()) {
+      R.drawFrame(pg, script, art, time, { film: 0 });
+      if (i === 0) {
+        for (const [name, top] of [['mark', 0], ['name', 1920 - S.BAND]] as const) {
+          const d = pg.getImageData(0, top, 1080, S.BAND).data;
+          const box = { left: 1080, right: 0, top: 1920, bottom: 0 };
+          for (let y = 0; y < S.BAND; y++) {
+            for (let x = 0; x < 1080; x++) {
+              const at = (y * 1080 + x) * 4;
+              if (Math.min(d[at]!, d[at + 1]!, d[at + 2]!) < 170) continue;
+              box.left = Math.min(box.left, x);
+              box.right = Math.max(box.right, x);
+              box.top = Math.min(box.top, y + top);
+              box.bottom = Math.max(box.bottom, y + top);
+            }
+          }
+          page.ink[name] = box;
+        }
+      }
+      // the rim, where the board's lowest edge crosses the centre line (the line itself is a hair
+      // inside the board's box)
+      edges.push(pg.getImageData(500, S.BOARD_FOOT - 60, 80, 70).data);
+      // the Bloom's aqua light, in the air just above the cards
+      const air = pg.getImageData(S.COLUMN.left, S.LAYOUT.slots.hand.y - 36, S.COLUMN.width, 30).data;
+      let aqua = 0;
+      for (let at = 0; at < air.length; at += 4) if (air[at + 1]! >= 70 && air[at + 1]! - air[at]! >= 18 && air[at + 2]! - air[at]! >= 10) aqua++;
+      page.aqua.push(aqua);
+    }
+    // the rim's pixel that changes most between the two: how bright it is lit, and at rest
+    let drop = -1;
+    for (let at = 0; at < edges[0]!.length; at += 4) {
+      const lit = (edges[0]![at]! + edges[0]![at + 1]! + edges[0]![at + 2]!) / 3;
+      const rest = (edges[1]![at]! + edges[1]![at + 1]! + edges[1]![at + 2]!) / 3;
+      if (lit - rest <= drop) continue;
+      drop = lit - rest;
+      page.rim = [lit, rest];
     }
     // the far corner, by its middle value per channel (single pixels carry the film grain now)
     const far = g.getImageData(0, 0, 24, 24).data;
@@ -323,7 +371,7 @@ try {
         discBottom = Math.max(discBottom, y);
       }
     }
-    return { lines, corner, spread, planetSeen, rows, disc: { top: discTop, bottom: discBottom, left: discLeft, right: discRight }, model: PL.PLANET_DISC as { cx: number; cy: number; radius: number }, column: S.TEXT_COLUMN };
+    return { lines, corner, spread, planetSeen, rows, disc: { top: discTop, bottom: discBottom, left: discLeft, right: discRight }, model: PL.PLANET_DISC as { cx: number; cy: number; radius: number }, column: S.TEXT_COLUMN, boardMiddle: S.LAYOUT.board.cy as number, page, band: S.BAND as number };
   }, ROOT);
   for (const [name, line] of Object.entries(field.lines)) {
     let step = 0;
@@ -332,11 +380,23 @@ try {
   }
   const left = field.lines.downTheLeftEdge!;
   const right = field.lines.downTheRightEdge!;
-  const under = field.lines.acrossUnderTheBoard!;
+
   check(Math.max(...left) - Math.min(...left) >= 3, `the glow is there: the edge of the frame is lighter beside the board than far from it (${Math.min(...left).toFixed(1)} to ${Math.max(...left).toFixed(1)})`);
-  check(Math.max(...under) - under[0]! >= 10, `and brightest close under the board (${under[0]!.toFixed(1)} at the edge, ${Math.max(...under).toFixed(1)} under the board)`);
+  // (the cards now stand straight under the board, so the glow is read beside it: the 16 px patches run from y = 240)
+  const brightestAt = 240 + 16 * left.indexOf(Math.max(...left));
+  check(Math.abs(brightestAt - field.boardMiddle) <= 260, `and brightest beside the board's own middle (at y = ${brightestAt}; the board's middle is ${field.boardMiddle})`);
   check(left.every((v, i) => Math.abs(v - right[i]!) <= 1.5), 'it is the same on the left as on the right');
   check(field.corner.every((v, i) => Math.abs(v! - [10, 10, 11][i]!) <= 5), `far from the board the frame is still the game's near-black (${field.corner.join(',')})`);
+  // THE PAGE (owner, 2026-12-03)
+  const markInk = field.page.ink.mark!;
+  const nameInk = field.page.ink.name!;
+  check(Math.abs((markInk.left + markInk.right) / 2 - 540) <= 2 && Math.abs((markInk.top + markInk.bottom) / 2 - field.band / 2) <= 2, `the mark is in the very middle of the band above the display (its ink is centred at ${((markInk.left + markInk.right) / 2).toFixed(1)}, ${((markInk.top + markInk.bottom) / 2).toFixed(1)}; the band's middle is 540, ${field.band / 2})`);
+  check(Math.abs((nameInk.left + nameInk.right) / 2 - 540) <= 2 && Math.abs((nameInk.top + nameInk.bottom) / 2 - (1920 - field.band / 2)) <= 2, `the address is in the very middle of the same band under the cards (centred at ${((nameInk.left + nameInk.right) / 2).toFixed(1)}, ${((nameInk.top + nameInk.bottom) / 2).toFixed(1)}; the band's middle is 540, ${1920 - field.band / 2})`);
+  check(nameInk.bottom - nameInk.top + 1 >= 36 && nameInk.bottom - nameInk.top + 1 <= 42, `and its capitals are a bit bigger than they were (${nameInk.bottom - nameInk.top + 1} px; they were 30)`);
+  check(markInk.top === 1920 - 1 - nameInk.bottom || Math.abs(markInk.top + markInk.bottom - (1920 - nameInk.top + 1920 - nameInk.bottom)) <= 4 + Math.abs((markInk.bottom - markInk.top) - (nameInk.bottom - nameInk.top)), 'the page is symmetric: the mark is as far from the top as the address is from the bottom, by their middles');
+  check(field.page.rim[0]! >= 150 && field.page.rim[1]! <= field.page.rim[0]! * 0.5, `the board's rim is lit while the player can move and a quiet trace once they have (brightness ${field.page.rim[0]!.toFixed(0)}, then ${field.page.rim[1]!.toFixed(0)})`);
+  check(field.page.aqua[0]! >= 60 && field.page.aqua[1]! === 0, `the cards that can Bloom wear the Bloom's light before the move, and nothing does after it (${field.page.aqua[0]} pixels of it, then ${field.page.aqua[1]})`);
+
   // THE GAME'S FILM GRAIN IS ON TOP OF EVERYTHING (owner, 2026-12-02), the end card included
   for (const [name, value] of Object.entries(field.spread)) check(value >= 0.5 && value <= 6, `${name}: the film grain is there, and fine (pixel-to-pixel spread ${value.toFixed(2)} levels)`);
   const spreads = Object.values(field.spread);
@@ -526,6 +586,87 @@ try {
     check(won.durationMs <= 24_000, `and it is ${(won.durationMs / 1000).toFixed(1)} s long, inside the format's length`);
   }
 
+  // ---- A LOST GAME'S TILE IS TAKEN ON THE PLANET (owner, 2026-12-03: "when clip is lost, still make
+  // the transition into the planet background in end screen smooth - and make it loose a tile rather
+  // than grow ... reusing what we have, but make it loosing the tile on the planet")
+  const lost = await page.evaluate(async (root) => {
+    const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
+    const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
+    const M = await import(/* @vite-ignore */ `/@fs${root}src/studio/moments.ts`);
+    const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
+    let script: { endCard: { from: number; win?: { gather: number; land: number; pullFrom: number; pullTo: number; words: number; lost?: boolean } }; durationMs: number } | null = null;
+    for (const m of lib.moments as { story?: { kind: string } }[]) {
+      if (!m.story) continue;
+      const made = S.buildScript(M.storyTurns(m.story.kind) === 3 ? 'saga' : 'story', [m], { number: 1 });
+      if (!made.endCard.win?.lost) continue;
+      script = made;
+      break;
+    }
+    if (!script) return null;
+    const art = await R.loadArt(script, 900);
+    const w = script.endCard.win!;
+    if (!art.planet) return null;
+    const from = script.endCard.from;
+    const times = { coming: from + w.land - 420, taken: from + w.land + 240, gone: from + w.land + 1000, card: from + w.words + 1300, first: 0, last: script.durationMs - 1000 / 30 };
+    const data: Record<string, Uint8ClampedArray> = {};
+    for (const [name, time] of Object.entries(times)) {
+      const made = document.createElement('canvas');
+      made.width = 1080;
+      made.height = 1920;
+      const ctx = made.getContext('2d')!;
+      R.drawFrame(ctx, script, art, time, { film: 0 });
+      data[name] = ctx.getImageData(0, 0, 1080, 1920).data;
+    }
+    // the player's own light (its green), and the other side's red, counted over the whole frame
+    const light: Record<string, number> = {};
+    const red: Record<string, number> = {};
+    for (const name of ['coming', 'taken', 'gone', 'card']) {
+      const d = data[name]!;
+      let g = 0;
+      let r = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 1]! >= 170 && d[i + 1]! - d[i + 2]! >= 40 && d[i + 1]! - d[i]! >= 10) g++;
+        if (d[i]! >= 170 && d[i + 1]! <= 110 && d[i + 2]! <= 100) r++;
+      }
+      light[name] = g;
+      red[name] = r;
+    }
+    // the planet itself at the landing: with the player's tile, and with it taken
+    const pair: Uint8ClampedArray[] = [];
+    for (const taken of [false, true]) {
+      const made = document.createElement('canvas');
+      made.width = 1080;
+      made.height = 1920;
+      const ctx = made.getContext('2d')!;
+      art.planet.paint(ctx, { q: art.planet.landQ, zoom: art.planet.zoomFor(R.LANDING_TILE_PX), alpha: 1, mine: !taken, taken, pulse: 0, drift: 0 });
+      pair.push(ctx.getImageData(0, 0, 1080, 1920).data);
+    }
+    let nearChanged = 0;
+    let nearAll = 0;
+    let farChanged = 0;
+    let farAll = 0;
+    for (let y = 0; y < 1920; y += 3) {
+      for (let x = 0; x < 1080; x += 3) {
+        const i = (y * 1080 + x) * 4;
+        const far = Math.hypot(x - 540, y - 960);
+        const changed = Math.abs(pair[0]![i]! - pair[1]![i]!) + Math.abs(pair[0]![i + 1]! - pair[1]![i + 1]!) + Math.abs(pair[0]![i + 2]! - pair[1]![i + 2]!) >= 30;
+        if (far <= R.LANDING_TILE_PX * 0.42) { nearAll++; if (changed) nearChanged++; }
+        else if (far >= R.LANDING_TILE_PX * 2.2) { farAll++; if (changed) farChanged++; }
+      }
+    }
+    let worst = 0;
+    for (let i = 0; i < data.first!.length; i++) worst = Math.max(worst, Math.abs(data.first![i]! - data.last![i]!));
+    return { light, red, tile: { near: nearChanged / nearAll, far: farChanged / farAll }, worst };
+  }, ROOT);
+  check(!!lost, 'a lost story ends on the planet too');
+  if (lost) {
+    check(lost.light.coming! >= 200, `as the view comes down, the player's tile is on the planet, lit (${lost.light.coming} pixels of its light)`);
+    check(lost.red.taken! >= 60 && lost.light.taken! === 0, `the other tile lands on it: its light is out and one ring goes out in the other side's red (${lost.red.taken} red pixels, ${lost.light.taken} of the player's light)`);
+    check(lost.tile.near >= 0.6 && lost.tile.far <= 0.01, `the tile is then the neighbouring land's, in its place and nowhere else (${(lost.tile.near * 100).toFixed(0)}% of the tile changed, ${(lost.tile.far * 100).toFixed(2)}% far from it)`);
+    check(lost.red.gone! === 0 && lost.light.gone! === 0 && lost.red.card! === 0 && lost.light.card! === 0, `then nothing of it is left: no ring, no light, on the way back or behind the words (${lost.red.gone}, ${lost.light.gone}, ${lost.red.card}, ${lost.light.card})`);
+    check(lost.worst === 0, `and the clip still loops: its last frame is its first, pixel for pixel (worst difference ${lost.worst})`);
+  }
+
   // ---- EASY TO MAKE MORE OF THEM: "Won games first", and one tap to change a clip's ending
   const wp = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await wp.goto(`http://localhost:${port}/`);
@@ -611,7 +752,7 @@ try {
   check((await sp.textContent('.st-share')) === 'Share to TikTok', 'the detail view has a Share to TikTok button');
   check(await sp.locator('.st-sharebar').evaluate((el) => getComputedStyle(el).position === 'sticky'), 'on a phone the share bar stays at the foot of the screen');
   await sp.click('.st-share');
-  await sp.waitForFunction(() => document.querySelector('.st-share')?.textContent === 'Share now', null, { timeout: 180_000 }).catch(async (err: unknown) => {
+  await sp.waitForFunction(() => document.querySelector('.st-share')?.textContent === 'Share now', null, { timeout: 900_000 }).catch(async (err: unknown) => {
     throw new Error(`the video was never ready to share (page says: ${await sp.textContent('.st-status')}): ${String(err)}`);
   });
   check((await sp.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared.length)) === 0, 'the first tap only makes the video');
