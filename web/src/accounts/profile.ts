@@ -53,6 +53,8 @@ export type ProfileFacts = {
   offlineAggregate?: OfflineFacts | null;
   /** The online record, from the server's public aggregate. */
   online: Record3 | null;
+  /** The set this player wears ("Skin: Sakura"), or null where skins are off: then no line. */
+  skin?: string | null;
   /**
    * The best online Blitz streak (owner, 2026-11-18). Present (a number, or null while unknown) only
    * where the feature is on: it then takes the online row's third tile.
@@ -181,6 +183,7 @@ export const installProfileUI = (doc: Document = document): ProfileUI => {
   setText('profile-name-label', PROFILE.nameTag);
   setText('profile-tiles-label', PROFILE.tiles);
   setText('profile-connected-label', PROFILE.connectedTiles);
+  setText('profile-skin-label', PROFILE.skin);
   setText('profile-wins-label', PROFILE.matchesWon);
   setText('profile-seeds-label', SEEDS_WORD);
   setText('profile-play-title', PROFILE.playTitle);
@@ -276,6 +279,13 @@ export const installProfileUI = (doc: Document = document): ProfileUI => {
     }
   };
 
+  const paintSkinLine = (name: string | null) => {
+    const row = doc.querySelector<HTMLElement>('.sp-row-skin');
+    if (!row) return;
+    row.hidden = !name;
+    setText('profile-skin', name ?? PROFILE.unknown);
+  };
+
   const fill = (facts: ProfileFacts) => {
     const rows = profileRows(facts);
     nameText!.textContent = rows[0]!.value;
@@ -288,6 +298,7 @@ export const installProfileUI = (doc: Document = document): ProfileUI => {
     tilesValue!.textContent = rows[2]!.value;
     winsValue!.textContent = rows[3]!.value;
     setText('profile-connected', rows[4]!.value);
+    paintSkinLine(facts.skin ?? null);
 
     // The flag: decoration, so it never says anything the name line does not — but it is named for
     // a screen reader rather than left as an unlabelled glyph.
@@ -344,6 +355,7 @@ export const installProfileUI = (doc: Document = document): ProfileUI => {
     nameText!.textContent = facts?.name && facts.name.trim() ? facts.name : PROFILE.unknown;
     tilesValue!.textContent = count(facts?.tiles ?? null);
     setText('profile-connected', count(facts?.connectedTiles));
+    paintSkinLine(null); // a visitor's sheet has no skin line
     const level =
       typeof facts?.level === 'number' && Number.isInteger(facts.level) && facts.level > 0 ? facts.level : null;
     if (levelText) {

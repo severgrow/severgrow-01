@@ -33,6 +33,7 @@ import { BACKGROUNDS, TERRITORY_IDS, setFaBackground, setFaSides } from './fores
 import type { BackgroundId, TerritoryId } from './forestAsh.js';
 import {
   SKIN_COLOUR,
+  SKIN_NAMES,
   boardSkinFor,
   isNewSkinId,
   isPlanetSkin,
@@ -213,6 +214,13 @@ export const setSkinOwnership = (next: { owned: readonly string[]; enforced: boo
 };
 export const planetSkinOpen = (id: PlanetSkin): boolean =>
   id === SKIN_COLOUR || !ownership?.enforced || ownership.owned.includes(id);
+
+/** The name of the set you wear, for the profile: your Planet set, else the one your board wears. */
+export const ownSkinName = (): string => {
+  const planetSet = current.mine !== SKIN_COLOUR && planetSkinOpen(current.mine) ? current.mine : null;
+  const picked = gameSkinFor(current, 'mine');
+  return SKIN_NAMES[planetSet ?? (gameSkinOpen(picked) ? picked : 'forest')];
+};
 
 /**
  * The board's two sides, from the MATCH appearance (never the planet's 'colour').

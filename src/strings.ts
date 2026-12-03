@@ -1550,6 +1550,8 @@ export const PROFILE = Object.freeze({
   hardStreak: 'Hard streak',
   /** "add to profiles x/x achievements unlocked" (owner, 2026-11-18). */
   achievements: 'Achievements',
+  /** The set the player wears (owner, 2026-12-03: "somewhere after opening the profile Skin: Sakura"). */
+  skin: 'Skin',
   achievementsValue: (done: number, total: number): string => `${done}/${total}`,
 });
 

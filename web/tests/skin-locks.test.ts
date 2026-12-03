@@ -120,3 +120,23 @@ describe('the picker shows the locks', () => {
     expect(model.planetSkinOpen('void'), 'signed out: nothing is known, nothing is locked').toBe(true);
   });
 });
+
+describe('the profile says "Skin: Sakura"', () => {
+  it('names the set you wear: the Planet set, else the board\'s', async () => {
+    const { model } = await load();
+    model.provideCampaignClears(() => ['c4-40']);
+    model.chooseSkin({ mine: 'sakura' });
+    expect(model.ownSkinName()).toBe('Sakura');
+    model.setSkinOwnership({ owned: ['forest', 'ash'], enforced: true });
+    expect(model.ownSkinName(), 'an unowned Planet set falls back to the board\'s').toBe('Sakura');
+    model.provideCampaignClears(() => []);
+    expect(model.ownSkinName()).toBe('Garden');
+  });
+  it('mount.ts fills it only where skins are on; a visitor\'s sheet has no line', async () => {
+    const { readFileSync } = await import('node:fs');
+    const mount = readFileSync(new URL('../src/accounts/mount.ts', import.meta.url), 'utf8');
+    expect(mount).toContain('skin: skinPickerVisible() ? ownSkinName() : null,');
+    const profile = readFileSync(new URL('../src/accounts/profile.ts', import.meta.url), 'utf8');
+    expect(profile).toContain('paintSkinLine(null); // a visitor\'s sheet has no skin line');
+  });
+});

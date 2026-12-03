@@ -74,8 +74,11 @@ describe('the identity block is four lines, in the owner’s order', () => {
 
   it('adds only the connected count, no controls or sign-out in the sheet', () => {
     // OWNER RULE CHANGE (2026-11-18: "add to profiles x/x achievements unlocked"): a sixth line.
-    expect(profileSection.match(/class="sp-row[ "]/g) ?? []).toHaveLength(6);
+    // OWNER RULE CHANGE (2026-12-03: "somewhere after opening the profile Skin: Sakura"): a seventh,
+    // own profile only and only where skins are on.
+    expect(profileSection.match(/class="sp-row[ "]/g) ?? []).toHaveLength(7);
     expect(profileSection).toContain('id="profile-achievements"');
+    expect(profileSection).toContain('<div class="sp-row sp-row-skin" hidden>');
     for (const id of ['profile-name', 'profile-seeds', 'profile-tiles', 'profile-wins']) {
       expect(profileSection).toContain(`id="${id}"`);
     }

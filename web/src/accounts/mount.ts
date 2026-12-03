@@ -28,6 +28,7 @@ import { cachedTerritory, readTerritoryWallet } from '../online/territory-cache.
 import { glassBaseCss } from '../player/glass-surface.js';
 import { ICONS } from '../ui/icons.js';
 import { installProfileUI, profileColour } from './profile.js';
+import { ownSkinName, skinPickerVisible } from '../ui/skinChoice.js';
 import { EMAIL_ON_KEY, GOOGLE_ON_KEY, paintAccountKey } from './menu-key.js';
 import type { ProfileFacts } from './profile.js';
 import { PLAYER_PROFILE_EVENT } from './profile-request.js';
@@ -936,6 +937,8 @@ export const mountAccounts = async (): Promise<void> => {
       // before any request; the two streaks arrive with the card and are dashes until then.
       offlineAggregate: { games: offline.games, hardStreak: null, blitzStreak: null },
       online: null,
+      // "Skin: Sakura" (owner, 2026-12-03): only where skins are on (a signed-in account on /test).
+      skin: skinPickerVisible() ? ownSkinName() : null,
       // The best online Blitz streak and achievements unlocked (owner, 2026-11-18): unknown until read.
       ...(FEATURES.practiceStreaks ? { blitzBest: null, achievements: null } : {}),
     };
