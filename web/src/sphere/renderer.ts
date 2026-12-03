@@ -1,5 +1,5 @@
 import { CHALLENGE_STAMP_GLSL } from './challenge-stamp.js';
-import { latticePicture, tileFace, tileVariants } from './tile-face.js';
+import { latticePicture, pictureSides, tileFace, tileVariants } from './tile-face.js';
 import type { V3 } from './geometry.js';
 // THE PLANET IN SPACE. Two passes, no textures, no post-processing, no dependency:
 //   1. SPACE: one full-screen triangle draws the sky, a slowly sliding star field (two parallax
@@ -13,7 +13,7 @@ import { latticeMap, type Sphere } from './geometry.js';
 import type { Quat } from './rotation.js';
 import { KIND, type Ground } from './ground.js';
 import { compileProgram, spacePass } from './space.js';
-import { OVERHANG_VERTICES_PER_CELL, overhangFragment, overhangMesh, overhangVertex, type SpillBox } from './overhang.js';
+import { OVERHANG_MIN_TILE_PX, OVERHANG_VERTICES_PER_CELL, overhangFragment, overhangMesh, overhangVertex, type SpillBox } from './overhang.js';
 
 export const EYE = 3.6;
 /** Focal length; at zoom 1 the planet's disc is 82% of the shorter half-side. */
@@ -51,13 +51,14 @@ export const projection = (view: { width: number; height: number }, frame: Frame
 // The SPACE pass is shared with the space backdrop (space.ts): one shader for the whole game.
 
 const GROUND_VERTEX = `
-attribute vec4 aPosition; attribute vec4 aLook; attribute vec2 aTile; attribute float aSkin;
+attribute vec4 aPosition; attribute vec4 aLook; attribute vec2 aTile; attribute vec2 aSkin;
 uniform vec4 uRotation; uniform float uAspect; uniform float uFocal; uniform vec2 uShift;
 varying vec3 vNormal; varying vec3 vColour; varying float vEdge; varying float vFlags; varying float vSeed; varying vec3 vLocal;
-varying vec2 vTile; varying float vSkin;
+varying vec2 vTile; varying float vSkin; varying float vSides;
 void main(){
   vTile = aTile * 1.27;
-  vSkin = aSkin;
+  // The skin's set, and the tile's border sides in picture order (bit j: picture side j).
+  vSkin = aSkin.x; vSides = aSkin.y;
   vec3 q = aPosition.xyz;
   vLocal = q;
   vec3 t = 2.0 * cross(uRotation.xyz, q);
@@ -71,7 +72,7 @@ const groundFragment = (derivatives: boolean) => `
 ${derivatives ? '#extension GL_OES_standard_derivatives : enable' : ''}
 precision highp float;
 varying vec3 vNormal; varying vec3 vColour; varying float vEdge; varying float vFlags; varying float vSeed; varying vec3 vLocal;
-varying vec2 vTile; varying float vSkin; uniform sampler2D uTiles; uniform float uTilesOn; uniform vec2 uTileGrid;
+varying vec2 vTile; varying float vSkin; varying float vSides; uniform sampler2D uTiles; uniform float uTilesOn; uniform vec2 uTileGrid;
 uniform float uPulse; uniform float uPixel;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 // Value noise fixed to the planet (not the screen), so the grain turns with the ground.
@@ -82,6 +83,22 @@ float noise3(vec3 x){
              mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
 ${CHALLENGE_STAMP_GLSL}
+// How far p (a picture point; the picture is the regular hexagon of circumradius 1, corner j at 60j
+// degrees) is from the nearest of the tile's BORDER SIDES (bit j of \`sides\`: picture side j, corner j
+// to j+1), each a whole segment with rounded ends, so a territory's outline turns every corner in
+// one piece whichever tile draws which part of it. 9.0 when the tile has no border side.
+float sideDistance(vec2 p, float sides){
+  float d = 9.0, m = floor(sides + .5);
+  for (int j = 0; j < 6; j++) {
+    float bit = mod(m, 2.0); m = floor(m / 2.0);
+    if (bit < .5) continue;
+    float t = float(j) * 1.0471976;
+    vec2 a = vec2(cos(t), sin(t)), ab = vec2(cos(t + 1.0471976), sin(t + 1.0471976)) - a;
+    float h = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+    d = min(d, length(p - a - ab * h));
+  }
+  return d;
+}
 void main(){
   float f = floor(vFlags + .5);
   float kind = mod(f, 8.0);
@@ -201,6 +218,10 @@ ${derivatives ? `  vec2 grad = vec2(dFdx(e), dFdy(e));
   float ring = smoothstep(1.0 - w * 6.0, 1.0 - w * 3.5, e) * selected;
   colour = mix(colour, vec3(.97, .94, .85), ring * (.82 + .18 * uPulse));
   if (selected > .5) colour *= 1.08 + .06 * uPulse;
+  // On a skinned tile the cream ring gets a soft dark band just inside it, so it reads on a light
+  // picture (Dune, Sakura) as well as a dark one.
+  float halo = smoothstep(1.0 - w * 8.0, 1.0 - w * 6.0, e) * (1.0 - ring) * selected * skinned;
+  colour *= 1.0 - .4 * halo;
   // Grout: a fine dark seam between every pair of tiles, constant in pixels at any zoom — but NOT ON
   // A SKINNED TILE (owner, 2026-12-03: "don't have the black contour between tiles if possible - make
   // them all connect"). Skinned pictures run straight into each other, as on the board; where two
@@ -212,7 +233,13 @@ ${derivatives ? `  vec2 grad = vec2(dFdx(e), dFdy(e));
   // outline to each territory - so each player is contoured slightly. just black"). Only along a side
   // where the ground changes (the border bit: another owner, free land, the unknown), so one owner's
   // tiles still join seamlessly; plain black, a fixed slight width on screen at any zoom.
-  float outline = smoothstep(1.0 - w * 1.6, 1.0 - w * .4, e) * border * owned * skinned;
+  // (owner, same day: "the sharp edges could be connected better"): measured to whole border sides
+  // in the picture's own hexagon, with rounded ends, so the pieces drawn by neighbouring tiles overlap
+  // round each corner instead of meeting in a wedge. One screen pixel in picture units: fwidth, or
+  // the side ramp's estimate (the side is .866 of the corner radius from the centre).
+  float px = ${derivatives ? 'max(length(fwidth(vTile)) * .7071, 1e-4)' : 'uPixel * .866'};
+  float side = sideDistance(vTile, vSides);
+  float outline = (1.0 - smoothstep(px * .4, px * 1.6, side)) * owned * skinned;
   colour = mix(colour, vec3(.0), outline * .92);
   // NO OWNER-COLOUR FRAME ON A SKINNED TILE (owner, 2026-12-03: "make them work on the planet - but
   // without using the colour frame we use now. so just the plain tiles"). The thin inner rim of
@@ -286,6 +313,8 @@ export class PlanetRenderer {
   private north: V3;
   /** Each cell's picture, 0..8 of its set (the ground pass reads the same number from its seed). */
   private variant: Uint8Array;
+  /** Each cell's side i as its picture side (tile-face.ts pictureSides), -1 off the lattice. */
+  private sides: Int8Array;
   /** The last ground's skins and kinds, so a late-arriving overhang atlas can be filled in. */
   private lastSkin: Uint8Array | null = null;
   private lastKind: Uint8Array | null = null;
@@ -318,8 +347,10 @@ export class PlanetRenderer {
     // Each tile's own levelled frame (sphere/tile-face.ts), stored x100 so a corner just past the
     // unit circle still fits a byte; the shader scales it back (x1.27).
     const tiles = new Int8Array(vertices * 2);
-    const skins = new Uint8Array(vertices);
+    // Two bytes per vertex: the skin's set, and the tile's border sides in picture order (setGround).
+    const skins = new Uint8Array(vertices * 2);
     this.skinLook = skins;
+    this.sides = new Int8Array(cells.length * 6).fill(-1);
     // EACH TILE ITS OWN PICTURE AND LIGHT: the seed is variant * 455 + a tone (0..454). The shader reads
     // the variant (seed / 455) as the skinned tile's picture, 0..8 of its set (owner, 2026-11-17), and
     // the remainder as its tone. `tileVariants` gives no two neighbours the same index.
@@ -333,7 +364,9 @@ export class PlanetRenderer {
       this.turn[c.index] = face.angle;
       // The picture's own corners, laid exactly onto this tile by the flat map (tile-face.ts
       // latticePicture); a pentagon keeps its measured frame.
-      const frame = latticePicture(sphere, map, c.index) ?? face.coords;
+      const picture = latticePicture(sphere, map, c.index);
+      const frame = picture ?? face.coords;
+      pictureSides(picture)?.forEach((j, i) => { this.sides[c.index * 6 + i] = j; });
       // The seed carries the tile's picture (hundreds of 455) and its tone (below 4096).
       const seed = variant[c.index]! * 455 + Math.floor((Math.sin(c.index * 12.9898) * 43758.5453 % 1 + 1) % 1 * 455);
       for (let i = 0; i < c.corners.length; i++) {
@@ -411,7 +444,10 @@ export class PlanetRenderer {
     for (const c of cells) {
       const i = c.index;
       this.flags[i] = ground.kind[i]! + (ground.disputed[i] ? 16 : 0);
-      skins.fill(ground.skin[i] ?? 0, this.start[i]!, this.start[i]! + this.span[i]!);
+      // The border sides, in picture order, for the territory outline (bit j: picture side j).
+      let mask = 0;
+      for (let k = 0; k < c.corners.length; k++) if (ground.border[i]! & (1 << k) && this.sides[i * 6 + k]! >= 0) mask |= 1 << this.sides[i * 6 + k]!;
+      for (let v = this.start[i]!, end = v + this.span[i]!; v < end; v++) { skins[v * 2] = ground.skin[i] ?? 0; skins[v * 2 + 1] = mask; }
     }
     const skinGl = this.gl;
     skinGl.bindBuffer(skinGl.ARRAY_BUFFER, this.skinFrames);
@@ -453,7 +489,7 @@ export class PlanetRenderer {
       const built = overhangMesh(this.sphere, this.north);
       const slotLook = new Uint8Array(built.vertexCount);
       const u: Record<string, WebGLUniformLocation | null> = {};
-      for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uSpill', 'uSpillGrid', 'uSpillBox']) u[name] = gl.getUniformLocation(program, name);
+      for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uSpill', 'uSpillGrid', 'uSpillBox', 'uSelected', 'uSelectedReach']) u[name] = gl.getUniformLocation(program, name);
       this.spill = {
         program, texture, mesh: this.buffer(gl.ARRAY_BUFFER, built.data),
         slots: this.buffer(gl.ARRAY_BUFFER, slotLook, gl.DYNAMIC_DRAW),
@@ -585,7 +621,7 @@ export class PlanetRenderer {
     if (skin >= 0) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.skinFrames);
       gl.enableVertexAttribArray(skin);
-      gl.vertexAttribPointer(skin, 1, gl.UNSIGNED_BYTE, false, 0, 0);
+      gl.vertexAttribPointer(skin, 2, gl.UNSIGNED_BYTE, false, 0, 0);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.positions);
     gl.enableVertexAttribArray(position);
@@ -600,7 +636,9 @@ export class PlanetRenderer {
     if (skin >= 0) gl.disableVertexAttribArray(skin);
     // 3. The overhang (/test only): the art that rises over a tile, laid over the tiles above it.
     const spill = this.spill;
-    if (spill?.any && this.tileTexture) {
+    // Skipped when tiles are too small on screen for an overhang to read (the side ramp's own measure).
+    const tileSide = at.radius * (Math.PI / 5) / this.sphere.frequency;
+    if (spill?.any && this.tileTexture && tileSide >= OVERHANG_MIN_TILE_PX) {
       gl.useProgram(spill.program);
       gl.uniform4f(spill.u.uRotation!, q[0], q[1], q[2], q[3]);
       gl.uniform1f(spill.u.uAspect!, at.aspect);
@@ -608,6 +646,12 @@ export class PlanetRenderer {
       gl.uniform2f(spill.u.uShift!, at.ox, at.oy);
       gl.uniform2f(spill.u.uSpillGrid!, spill.grid[0], spill.grid[1]);
       gl.uniform4f(spill.u.uSpillBox!, spill.box.x0, spill.box.y0, spill.box.x1, spill.box.y1);
+      // The selected tile: its centre and how far its corners reach (0 with nothing selected).
+      const picked = this.selected === null ? null : this.sphere.cells[this.selected]!;
+      let reach = 0;
+      if (picked) for (const k of picked.corners) { const p = this.sphere.corners[k]!; reach = Math.max(reach, Math.hypot(p[0] - picked.centre[0], p[1] - picked.centre[1], p[2] - picked.centre[2])); }
+      gl.uniform3f(spill.u.uSelected!, picked?.centre[0] ?? 0, picked?.centre[1] ?? 0, picked?.centre[2] ?? 0);
+      gl.uniform1f(spill.u.uSelectedReach!, reach);
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, spill.texture);
       gl.uniform1i(spill.u.uSpill!, 2);

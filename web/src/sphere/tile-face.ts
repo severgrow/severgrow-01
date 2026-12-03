@@ -66,6 +66,21 @@ export function latticePicture(sphere: Sphere, map: LatticeMap, index: number): 
   return out as [number, number][];
 }
 
+/**
+ * Which picture side each of a tile's sides is: side i (from corner i to i+1) runs between picture
+ * corners j and j+1, and the answer is j. The territory outline (renderer.ts) is drawn as distances to
+ * whole picture sides, so it needs the border sides in picture order. Null for a picture that is not
+ * a lattice hexagon.
+ */
+export function pictureSides(picture: readonly (readonly [number, number])[] | null): number[] | null {
+  if (!picture || picture.length !== 6) return null;
+  const corner = ([x, y]: readonly [number, number]) => (Math.round(Math.atan2(y, x) / (Math.PI / 3)) + 6) % 6;
+  return picture.map((p, i) => {
+    const a = corner(p), b = corner(picture[(i + 1) % 6]!);
+    return b === (a + 1) % 6 ? a : b;
+  });
+}
+
 /** The three neighbours across a tile's UPPER sides, as its picture stands (flat NE, NW and W). */
 export function latticeAbove(sphere: Sphere, map: LatticeMap, index: number): number[] {
   const c = sphere.cells[index]!, east = map.east[index]!;

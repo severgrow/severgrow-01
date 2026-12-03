@@ -67,6 +67,16 @@ when they collide. Only a collision changes the opponent's appearance; your own 
 The exhaustive proof is `web/tests/skin-contrast.test.ts` (all 8 × 8 combinations, plus totality,
 involution and symmetry).
 
+## The practice opponent: a random set
+
+Owner, 2026-12-03: "have the practice give opponent a random skin (except for void - that's a special
+one)". A practice game's computer opponent wears one of the other sets, never Void and never yours
+(`web/src/ui/practice-skin.ts`). The game's seed decides, so a resumed game keeps its opponent and
+nothing reads a clock. `main.ts` hands the seed over in `beginSession` for a practice game only;
+campaign, tutorials and watched games keep the rival rule. Only where skins are on (a signed-in
+account on /test); guests and the live address keep Garden against Volcano. Pinned by
+`web/tests/practice-skin.test.ts`.
+
 ## The choice model (two axes)
 
 `web/src/ui/skinChoice.ts`:
@@ -112,7 +122,20 @@ For **every** skin:
   small black outline to each territory - so each player is contoured slightly. just black"): only
   along a side where the ground changes (another player, even one wearing the same skin, free land,
   the unknown), a fixed slight width on screen at any zoom, never the owner's colour. A rising
-  overhang is drawn over it, as on the board;
+  overhang is drawn over it, as on the board. It is measured to whole sides with rounded ends in the
+  picture's own hexagon (`sideDistance` in `renderer.ts`; each vertex carries its tile's border
+  sides in picture order, `tile-face.ts pictureSides`), so it turns every corner in one piece
+  (owner, same day: "the sharp edges could be connected better");
+- the sheets' own edge shading is LIFTED in the planet pictures (`EDGE_LIFT` in
+  `scripts/build-planet-tiles.py`): the art darkens toward its sides (Garden, Volcano, Ocean 10-15%,
+  Toxic nearly 40%), which framed each tile on the board but read as a faint seam inside one territory
+  on the planet. Measured after: every set's edge within 1-4% of just inside it. The board is
+  untouched;
+- the overhang wears the ground's own grain at the same points, so the art carries on from its tile
+  with no change of texture; it all but steps aside over the SELECTED tile, so the tile you tapped
+  shows whole; and it is not drawn at all when tiles are tiny on screen (`OVERHANG_MIN_TILE_PX`);
+- the selection ring on a skinned tile has a soft dark band inside it, so it reads on a light
+  picture (Dune, Sakura);
 - the planet never shows a home picture;
 - **every picture fits its tile exactly, on the flat map's lattice** (owner, 2026-12-03, after a
   screenshot of checkered edges: "everything has to look beautiful"). Planet hexagons are irregular

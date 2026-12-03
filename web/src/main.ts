@@ -129,7 +129,7 @@ import { screenArrival } from './ui/screen-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
 import { BOARD_MARGIN, HEIGHTS, LIVE_CARD_CEILING, SLIM_HUD, boardUnits, computeLayout, fanSlots, setBoardShape, setFixedBoardOrient, setSlimHud, THUMB } from './logic/layout.js';
 import { mountSkinSwitch } from './online/skin-switch.js';
-import { SKIN_SWITCH } from './ui/skinChoice.js';
+import { SKIN_SWITCH, setPracticeOpponent } from './ui/skinChoice.js';
 import type { Thumb } from './logic/layout.js';
 import { comboGroups, handOrder, nextSort } from './logic/hand.js';
 import { guideTarget } from './logic/guide.js';
@@ -1976,6 +1976,8 @@ function beginSession(state: State, c: CoachProgress | null, log: readonly Actio
   pumping = false;
   // A new match starts with a settled pile, whatever the previous one was doing.
   releaseThrowSwell();
+  // A practice game's opponent wears a random set, decided by this game's seed (ui/practice-skin.ts).
+  setPracticeOpponent(!campaignLevel && !tutorialReplay && !c?.tutorial && !watching ? state.seed : null);
   session = new Session(state, HUMAN, log, base);
   bloomPick = [];
   // A new match forgets the previous match's undo nudges (logic/mistakes.ts).

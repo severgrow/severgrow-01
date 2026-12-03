@@ -84,17 +84,39 @@ describe('a skinned planet tile carries no owner colour and no seam', () => {
     expect(source).toContain('c *= 1.0 - .07 * smoothstep(.9, 1.0, e) * (1.0 - skinned);');
     expect(source).toContain('mix(.975 + .05 * tone, 1.0, skinned)');
   });
+  it('keeps the selection ring readable on a light picture', () => {
+    // The ring is cream; on Dune or Sakura it all but vanished. A soft dark band just inside it, on a
+    // skinned tile only, gives it an edge on any picture (plain tiles keep their ring as it was).
+    expect(rim).toContain('float halo = smoothstep(1.0 - w * 8.0, 1.0 - w * 6.0, e) * (1.0 - ring) * selected * skinned;');
+    expect(rim).toContain('colour *= 1.0 - .4 * halo;');
+  });
+  it('lifts the sheets\' own edge shading on the planet only, so one owner\'s tiles join', () => {
+    const build = readFileSync(new URL('../../scripts/build-planet-tiles.py', import.meta.url), 'utf8');
+    expect(build).toContain('EDGE_LIFT = 5.6');
+    expect(build).toContain('lifts[name] = edge_lift(filled)');
+    expect(build).toContain('rgb = lifted(rgb, lifts[name](depth))');
+    // The live atlas is still written only on request.
+    expect(build).toContain('if "--live" in sys.argv:');
+  });
   it('outlines each skinned TERRITORY in thin black, never the tiles inside it', () => {
     // OWNER (2026-12-03): "connected tiles connect, but add a small black outline to each territory -
-    // so each player is contoured slightly. just black." The line runs only along a side whose `border`
-    // bit is set (the ground changes there: another owner, free land, the unknown), so tiles of one
-    // owner still join with no seam; it is plain black, never the owner's colour; and it is held to a
-    // fixed screen width (`w`, from fwidth) so it stays slight at every zoom.
-    expect(rim).toContain('float outline = smoothstep(1.0 - w * 1.6, 1.0 - w * .4, e) * border * owned * skinned;');
+    // so each player is contoured slightly. just black." Then: "the sharp edges could be connected
+    // better". The line is the distance to the tile's BORDER SIDES as whole segments with rounded
+    // ends, measured in the picture's own regular hexagon (vTile), so the piece on one tile and the
+    // piece on its neighbour overlap round every corner instead of meeting in a pointed wedge. Only
+    // sides whose border bit is set (the ground changes there: another owner, free land, the unknown)
+    // are in it, so tiles of one owner still join with no seam; it is plain black, never the owner's
+    // colour; and its width is held in screen pixels (fwidth) so it stays slight at every zoom.
+    expect(source).toContain('attribute vec2 aSkin;');
+    expect(source).toContain('vSkin = aSkin.x; vSides = aSkin.y;');
+    expect(rim).toContain('float side = sideDistance(vTile, vSides);');
+    expect(rim).toContain('float outline = (1.0 - smoothstep(px * .4, px * 1.6, side)) * owned * skinned;');
     expect(rim).toContain('colour = mix(colour, vec3(.0), outline * .92);');
-    const line = rim.slice(rim.indexOf('float outline'), rim.indexOf('float outline') + 400);
+    expect(source).toMatch(/float sideDistance\(vec2 p, float sides\)\{[\s\S]*?clamp\(dot\(p - a, ab\) \/ dot\(ab, ab\), 0\.0, 1\.0\)/);
+    const line = rim.slice(rim.indexOf('float side ='), rim.indexOf('float side =') + 400);
     expect(line).not.toContain('vColour');
-    expect(line).not.toMatch(/\bc\b\s*[,)*]/);
+    // The mask is written from the border bits, in picture order (tile-face.ts pictureSides).
+    expect(source).toContain('if (ground.border[i]! & (1 << k) && this.sides[i * 6 + k]! >= 0) mask |= 1 << this.sides[i * 6 + k]!;');
   });
 });
 

@@ -13,7 +13,7 @@ import { PLANET_SPILL_BOX, PLANET_SPILL_GRID, PLANET_SPILL_MIN_RISE, PLANET_SPIL
 import { TERRITORY_IDS, faPlanetSpill } from '../src/ui/forestAsh.js';
 import { PLANET_TILE_SETS } from '../src/sphere/ground.js';
 import { BOARD_PER_FRAME, OVERHANG_VERTICES_PER_CELL, drawOrder, overhangMesh } from '../src/sphere/overhang.js';
-import { latticeAbove, latticePicture, latticeUp, tileFace } from '../src/sphere/tile-face.js';
+import { latticeAbove, latticePicture, latticeUp, pictureSides, tileFace } from '../src/sphere/tile-face.js';
 import { buildSphere, homeQuat, latticeMap, unit, type V3 } from '../src/sphere/geometry.js';
 import { inverse, rotate } from '../src/sphere/rotation.js';
 
@@ -83,6 +83,23 @@ describe('the overhang fans', () => {
       const turning = (f: readonly (readonly [number, number])[]) => Math.sign(f.reduce((a, [x, y], i) => { const [u, v] = f[(i + 1) % 6]!; return a + x * v - y * u; }, 0));
       expect(turning(picture!), `cell ${c.index}`).toBe(turning(face));
     }
+  });
+
+  it('names each side of a tile by its picture side, so the territory outline can join round corners', () => {
+    // The outline (renderer.ts) is drawn in the picture's own regular hexagon; side i of the tile
+    // (corners i, i+1) is picture side j, from picture corner j to j+1. Every hexagon's six sides map
+    // to the six picture sides exactly once.
+    for (const c of hexagons) {
+      const picture = latticePicture(sphere, map, c.index)!;
+      const sides = pictureSides(picture)!;
+      expect([...sides].sort(), `cell ${c.index}`).toEqual([0, 1, 2, 3, 4, 5]);
+      sides.forEach((j, i) => {
+        const ends = [picture[i]!, picture[(i + 1) % 6]!].map(([x, y]) => (Math.round(Math.atan2(y, x) / (Math.PI / 3)) + 6) % 6).sort();
+        expect(ends, `cell ${c.index} side ${i}`).toEqual([j, (j + 1) % 6].sort());
+      });
+    }
+    // A pentagon (or anything that is not a lattice hexagon) names no side.
+    expect(pictureSides(null)).toBeNull();
   });
 
   it('at home the picture stands exactly as before: its top toward north, its top side flat', () => {
@@ -186,7 +203,7 @@ describe('the overhang pass costs nothing it does not need', () => {
   });
   it('draws only while some tile overhangs, after the ground, inside the same scissor', () => {
     const draw = renderer.slice(renderer.indexOf('// 3. The overhang'), renderer.indexOf('if (clipped) gl.disable(gl.SCISSOR_TEST);'));
-    expect(draw).toContain('if (spill?.any && this.tileTexture) {');
+    expect(draw).toContain('if (spill?.any && this.tileTexture && tileSide >= OVERHANG_MIN_TILE_PX) {');
     expect(draw).toContain('gl.disable(gl.BLEND);');
   });
   it('collapses every quad without an overhang before a single fragment is shaded', () => {
@@ -194,5 +211,29 @@ describe('the overhang pass costs nothing it does not need', () => {
   });
   it('carries no owner colour: the overhang is the picture alone', () => {
     expect(shader).not.toMatch(/aLook|vColour|uOwner/);
+  });
+  it('skips the pass when the tiles are too small on screen for an overhang to read', () => {
+    // Zoomed far out a rising mushroom is a few pixels of sparkle over the next tile; the pass is not
+    // drawn at all then (one comparison per frame, no state).
+    const draw = renderer.slice(renderer.indexOf('// 3. The overhang'), renderer.indexOf('if (clipped) gl.disable(gl.SCISSOR_TEST);'));
+    expect(draw).toContain('const tileSide = at.radius * (Math.PI / 5) / this.sphere.frequency;');
+    expect(draw).toContain('if (spill?.any && this.tileTexture && tileSide >= OVERHANG_MIN_TILE_PX) {');
+    expect(shader).toContain('export const OVERHANG_MIN_TILE_PX = 7;');
+  });
+  it('wears the ground grain where it lies, so the art carries on from its tile with no change of texture', () => {
+    // The ground's grain is fixed to the planet (renderer.ts, vLocal); the overhang applies the very
+    // same noise at the very same points.
+    const grain = 'float grain = noise3(vLocal * 95.0) * .62 + noise3(vLocal * 330.0) * .38;';
+    expect(renderer).toContain(grain);
+    expect(shader).toContain(grain);
+    expect(shader).toContain('c *= mix(.955, 1.045, grain);');
+    const noise = (src: string) => src.slice(src.indexOf('float hash3('), src.indexOf('float noise3(')) ;
+    expect(noise(shader)).toBe(noise(renderer));
+  });
+  it('never covers the selected tile: the tile you tapped always shows whole', () => {
+    expect(shader).toContain('uniform vec3 uSelected; uniform float uSelectedReach;');
+    expect(shader).toContain('float underSelected = step(.5, uSelectedReach * 1e4) * (1.0 - smoothstep(uSelectedReach * .8, uSelectedReach, distance(normalize(vLocal), uSelected)));');
+    expect(shader).toContain('* (1.0 - .8 * underSelected)');
+    expect(renderer).toContain('gl.uniform1f(spill.u.uSelectedReach!, reach);');
   });
 });

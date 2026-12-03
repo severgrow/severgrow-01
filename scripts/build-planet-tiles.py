@@ -20,6 +20,7 @@ written to web/src/ui/planetSpillData.ts. /test only: the live planet has no ove
 from __future__ import annotations
 
 import math
+from typing import Callable
 import re
 import sys
 from pathlib import Path
@@ -50,6 +51,15 @@ BRIDGE_IN = 2.5  # how far inside the side that bridge reaches, board units
 MIN_RISE = 3.0  # art must reach this far past its hex side to be an overhang (hairlines reach <= 2.9), board units
 MIN_PIXELS = 50  # ...and be at least this many atlas pixels
 SPILL_DATA = ROOT / "web" / "src" / "ui" / "planetSpillData.ts"
+# THE ART'S OWN EDGE SHADING IS LIFTED ON THE PLANET (owner, 2026-12-03: "connected tiles connect"). The
+# sheets darken each picture toward its sides (Garden, Volcano, Ocean 10-15%, Toxic nearly 40%): on the
+# board that frames a tile, on the planet it read as a faint seam inside one territory. Per set, the
+# mean brightness at each depth from the side is measured over its nine pictures and the last
+# EDGE_LIFT board units are brought up to the brightness just inside them (never darkened, at most
+# LIFT_MAX). The board's own pictures are untouched.
+EDGE_LIFT = 5.6  # board units (~15 atlas px)
+LIFT_REF = (5.6, 8.3)  # the band whose brightness the edge is lifted to, board units deep
+LIFT_MAX = 1.35
 
 
 def placements() -> dict[str, tuple[float, float, float, float]]:
@@ -129,7 +139,7 @@ def fill_from_solid(rgba: np.ndarray, solid: np.ndarray) -> np.ndarray:
     return rgb.round().clip(0, 255).astype(np.uint8)
 
 
-def spill_atlas(place: dict[str, tuple[float, float, float, float]]) -> list[str]:
+def spill_atlas(place: dict[str, tuple[float, float, float, float]], lifts: dict[str, Callable[[np.ndarray], np.ndarray]]) -> list[str]:
     """planet-spill-8.webp and planetSpillData.ts: each overhanging tile's art that RISES over its hex.
 
     Only real rising art counts (owner, 2026-12-03: "everything has to look beautiful"): a piece of
@@ -162,6 +172,11 @@ def spill_atlas(place: dict[str, tuple[float, float, float, float]]) -> list[str
         near = kept.filter(ImageFilter.MaxFilter(2 * round(BRIDGE * k) + 1)).filter(ImageFilter.GaussianBlur(k * 0.6))
         feather = np.clip((sdf + BRIDGE_IN) / 1.0, 0.0, 1.0)  # one board unit of fade at the inner end
         a[..., 3] *= np.asarray(near).astype(np.float32) / 255.0 * feather
+        # The bridge carries the ground's edge lift, eased out over a board unit past the side, so the
+        # overhang meets its lifted tile without a step.
+        lift = lifts[key.rsplit("-", 1)[0]](-sdf)
+        lift = 1.0 + (lift - 1.0) * np.clip(1.0 - sdf, 0.0, 1.0)
+        a[..., :3] = (a[..., :3] * lift[..., None]).clip(0, 255)
         cells.append((key, a))
     keys = [key for key, _ in cells]
     assert len(keys) <= gx * gy, f"{len(keys)} overhanging tiles, {gx * gy} slots"
@@ -182,6 +197,36 @@ export const PLANET_SPILL_SLOTS: Readonly<Record<string, number>> = {{ {slots} }
     return keys
 
 
+def cell_depth() -> np.ndarray:
+    """Each ground-cell pixel's depth inside its hexagon, in board units (negative outside)."""
+    k = (CELL / 2) / S
+    yy, xx = np.mgrid[0:CELL, 0:CELL]
+    return -hex_sdf((xx + 0.5 - CELL / 2) / k, (yy + 0.5 - CELL / 2) / k)
+
+
+def edge_lift(cells: list[np.ndarray]) -> Callable[[np.ndarray], np.ndarray]:
+    """The gain, by depth in board units, that lifts a set's own edge shading (EDGE_LIFT)."""
+    depth = cell_depth()
+    lum = np.mean([c[..., :3].astype(np.float64) @ [0.3, 0.59, 0.11] for c in cells], axis=0)
+    ref = lum[(depth >= LIFT_REF[0]) & (depth < LIFT_REF[1])].mean()
+    steps = np.arange(0.0, EDGE_LIFT + 0.25, 0.25)
+    gains = []
+    for d in steps:
+        band = (depth >= d - 0.4) & (depth < d + 0.4)
+        gains.append(np.clip(ref / max(lum[band].mean(), 1.0), 1.0, LIFT_MAX))
+    gains = np.asarray(gains)
+    # Eased back to 1 at EDGE_LIFT, so the lift has no edge of its own.
+    gains = 1.0 + (gains - 1.0) * (1.0 - np.clip(steps / EDGE_LIFT, 0.0, 1.0) ** 2)
+
+    def gain(d: np.ndarray) -> np.ndarray:
+        return np.interp(np.clip(d, 0.0, EDGE_LIFT), steps, gains)
+    return gain
+
+
+def lifted(rgb: np.ndarray, gain: np.ndarray) -> np.ndarray:
+    return (rgb.astype(np.float64) * gain[..., None]).round().clip(0, 255).astype(np.uint8)
+
+
 def hex_mask(size: int) -> np.ndarray:
     yy, xx = np.mgrid[0:size, 0:size]
     c = size / 2.0
@@ -197,8 +242,11 @@ def main() -> None:
     mask = hex_mask(CELL)
     combined = Image.new("RGBA", (SIZE * 2, SIZE * 2))
     wide = Image.new("RGBA", (SIZE * 4, SIZE * 2))
+    lifts: dict[str, Callable[[np.ndarray], np.ndarray]] = {}
+    depth = cell_depth()
     for skin_index, name in enumerate(SETS):
         atlas = Image.new("RGBA", (SIZE, SIZE))
+        filled: list[np.ndarray] = []
         for i in range(9):
             key = f"{name}-0{i + 1}"
             x, y, w, h = place[key]
@@ -208,7 +256,10 @@ def main() -> None:
             a = np.asarray(cell)
             # Solid art inside the hex (its soft rim is not), then every texel filled from it: the
             # planet samples a full, opaque picture with no contour to blend in (fill_from_solid).
-            rgb = fill_from_solid(a, (a[..., 3] > 200) & (mask > 0))
+            filled.append(fill_from_solid(a, (a[..., 3] > 200) & (mask > 0)))
+        lifts[name] = edge_lift(filled)
+        for i, rgb in enumerate(filled):
+            rgb = lifted(rgb, lifts[name](depth))
             atlas.paste(Image.fromarray(rgb, "RGB").convert("RGBA"), ((i % 3) * CELL, (i // 3) * CELL))
         # The slot's spare margin repeats its last row and column, so mipmaps never blend in black.
         used = np.asarray(atlas)[:3 * CELL, :3 * CELL]
@@ -226,7 +277,7 @@ def main() -> None:
         print("  planet-all.webp")
     wide.convert("RGB").save(ART / "planet-all-8.webp", "WEBP", quality=84, method=6)
     print("  planet-all-8.webp")
-    keys = spill_atlas(place)
+    keys = spill_atlas(place, lifts)
     print(f"  planet-spill-8.webp: {len(keys)} overhanging tiles ({', '.join(keys)})")
 
 

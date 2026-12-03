@@ -54,6 +54,13 @@ export function drawOrder(sphere: Sphere, north: V3): number[] {
   return sphere.cells.map((c) => c.index).sort((a, b) => (height(b) - height(a)) || (latitude(b) - latitude(a)));
 }
 
+/**
+ * The smallest tile on screen (its side's distance from the centre, CSS px) the overhang is drawn for.
+ * Zoomed further out a rising mushroom is a few pixels of sparkle over the next tile, so the pass
+ * is skipped.
+ */
+export const OVERHANG_MIN_TILE_PX = 7;
+
 /** Vertices per cell: three triangles, one per upper sector of the hexagon (NE, N, NW). */
 export const OVERHANG_VERTICES_PER_CELL = 9;
 /**
@@ -110,12 +117,12 @@ export function overhangMesh(sphere: Sphere, north: V3) {
 export const overhangVertex = (eye: number) => `
 attribute vec3 aPosition; attribute vec2 aFrame; attribute float aSlot;
 uniform vec4 uRotation; uniform float uAspect; uniform float uFocal; uniform vec2 uShift;
-varying vec3 vNormal; varying vec2 vFrame; varying float vSlot;
+varying vec3 vNormal; varying vec2 vFrame; varying float vSlot; varying vec3 vLocal;
 void main(){
-  vFrame = aFrame; vSlot = aSlot - 1.0;
+  vFrame = aFrame; vSlot = aSlot - 1.0; vLocal = aPosition;
   // A cell whose picture has no overhang (or no skin) puts its quad outside the clip volume: no
   // fragment is shaded for it.
-  if (aSlot < .5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vNormal = vec3(0.0); return; }
+  if (aSlot < .5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vNormal = vec3(0.0); vLocal = vec3(0.0); return; }
   vec3 t = 2.0 * cross(uRotation.xyz, aPosition);
   vec3 p = aPosition + uRotation.w * t + cross(uRotation.xyz, t);
   float z = p.z - ${eye.toFixed(1)};
@@ -125,8 +132,16 @@ void main(){
 
 export const overhangFragment = (eye: number) => `
 precision highp float;
-varying vec3 vNormal; varying vec2 vFrame; varying float vSlot;
+varying vec3 vNormal; varying vec2 vFrame; varying float vSlot; varying vec3 vLocal;
 uniform sampler2D uSpill; uniform vec2 uSpillGrid; uniform vec4 uSpillBox;
+uniform vec3 uSelected; uniform float uSelectedReach;
+// The ground's own grain (renderer.ts, copied exactly; a test keeps the two the same).
+float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise3(vec3 x){
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
 void main(){
   // Board units (y down), then the slot's own texel square, kept half a texel inside it.
   vec2 board = vec2(vFrame.x, -vFrame.y) * ${HEX.toFixed(3)};
@@ -141,7 +156,14 @@ void main(){
   float day = smoothstep(-.32, 1.0, dot(n, normalize(vec3(-.52, .58, .63))));
   float light = .13 + .95 * day + .2 * (1.0 - day);
   vec3 c = mix(t.rgb, vec3(dot(t.rgb, vec3(.3, .59, .11))), .14) * .93 * light;
+  // The ground's grain at these very points, so the art carries on from its tile with no change of
+  // texture (the ground applies it to every tile, pictures included).
+  float grain = noise3(vLocal * 95.0) * .62 + noise3(vLocal * 330.0) * .38;
+  c *= mix(.955, 1.045, grain);
+  // THE TILE YOU TAPPED SHOWS WHOLE: over the selected tile a neighbour's overhang all but steps aside
+  // (uSelectedReach is 0 with nothing selected).
+  float underSelected = step(.5, uSelectedReach * 1e4) * (1.0 - smoothstep(uSelectedReach * .8, uSelectedReach, distance(normalize(vLocal), uSelected)));
   // Fade out where the surface turns edge-on, so no overhang hangs off the horizon.
   float face = smoothstep(.0, .12, dot(n, v));
-  gl_FragColor = vec4(c, t.a) * face;
+  gl_FragColor = vec4(c, t.a) * face * (1.0 - .8 * underSelected);
 }`;

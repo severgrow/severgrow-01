@@ -21,6 +21,7 @@
 // (`skinPickerVisible`) so it can be narrowed again in one line.
 //
 // THIS MODULE IS A COSMETIC CHOICE, NOT A RULE. src/engine/ is untouched by it.
+import { practiceOpponentSkin } from './practice-skin.js';
 import { onTestRoute } from '../test-route.js';
 import { storedOnlineIdentity } from '../online/identity.js';
 import { browserStorage } from '../../../server/src/client.js';
@@ -180,6 +181,8 @@ if (SKIN_SWITCH) {
  * is recognisable as out of date and is dropped rather than written back (adoptServerSkin).
  */
 let revision = 0;
+/** The practice game on the board, by its seed; null outside practice (setPracticeOpponent). */
+let practiceSeed: number | null = null;
 
 /**
  * The board's two sides, from the MATCH appearance (never the planet's 'colour').
@@ -195,12 +198,25 @@ const apply = () => {
   // THE OPPONENT WEARS YOUR SET'S RIVAL (owner, 2026-11-24: "if i pick dungeon, offline opponent
   // will automatically use the [rival] ... offline opponent always have the opposite skin from the
   // set"). Garden<->Volcano, Ocean<->Toxic, Cap<->Sakura, Dune<->Void (ui/skin-contrast.ts).
+  // A PRACTICE GAME'S OPPONENT WEARS A RANDOM SET (owner, 2026-12-03), decided by its seed
+  // (ui/practice-skin.ts): never Void, never yours. Only where skins are on at all.
   const mine = gameSkinFor(current, 'mine');
-  const paint = resolveSeatSkins(mine, contrastPartner(mine));
+  const theirs = practiceSeed !== null && skinPickerVisible() ? practiceOpponentSkin(mine, practiceSeed) : contrastPartner(mine);
+  const paint = resolveSeatSkins(mine, theirs);
   setFaSides(boardSkinFor(paint.mine, 'forest'), boardSkinFor(paint.theirs, 'ash'));
   setFaBackground(current.background);
 };
 apply();
+
+/**
+ * A practice game opens (its seed) or a game that is not practice does (null). The opponent's set
+ * follows at once; nothing is stored, since the seed decides it again on a resume.
+ */
+export const setPracticeOpponent = (seed: number | null): void => {
+  if (practiceSeed === seed) return;
+  practiceSeed = seed;
+  apply();
+};
 
 /**
  * ONE NOTIFICATION FOR EVERY CHANGE, whoever made it: a tap, an account read that agrees, or another
