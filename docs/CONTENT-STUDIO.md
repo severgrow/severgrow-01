@@ -31,9 +31,12 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
 - **The count is the game's own number.** One number a side per move ("+4" for what the player
   gains, "−7" for what the opponent loses), counting up as the tiles change. It is drawn the way
   the game draws the number over a cut (`CUT_NUMBER_CSS` in `web/src/ui/effects.ts`): the game's
-  numerals in the board's ivory with a soft dark edge, no box, no bounce; a count of three or more
-  is a size larger and draws a hairline rule when it is complete; what costs the player is the
-  game's muted warm red.
+  numerals with a soft dark edge, no box, no bounce; a count of three or more is a size larger.
+  **Green is good for the player, red is good for the opponent** (owner, 2026-12-03: "different
+  color green for players benefit points and red for opponent"): the player's gain and the
+  opponent's loss are green, the opponent's gain and the player's loss are red. **Nothing is drawn
+  under the figures** (owner, 2026-12-03: "no underscore under the -2 or -10 points"; a big count
+  used to draw a hairline under itself).
 - **FUTASAKU.COM covers nothing** and is set in the game menu's own title face (Besley 800, upper
   case) everywhere it appears: under the board, and bigger on the end card (never in the display's
   dots). It has a row of its own.
@@ -60,8 +63,28 @@ The end card (owner, 2026-12-02: "delete free no download and put Futasaku.com u
 logo. No em dash. No hairline divider.") reads, on the centre line, from the top: the kanji mark,
 **FUTASAKU.COM** straight under it in the menu's face, the line "SMALL BOARD. BIG DECISIONS." in
 the display's dots, and at the foot, in the menu's face, **OPEN BETA · SIGN UP NOW** (the menu's
-own middle dot; no dash, no hairline, no "free, no download"). The foot stands just above where the
-platforms draw the caption.
+own middle dot; no dash, no hairline, no "free, no download").
+
+It is set as one designed column (owner, 2026-12-03: "make sure the end screen is always nicely
+spaced out and aligned and look very designed", and: "group kanji logo, futasaku.com and small
+board big decisions, have it centered in the planet, and then make the planet be in the centre of
+the screen vertically too, and then open beta sign up now is centered vertically too in the space
+that's left under the planet"). Three rules, the same on every clip (`END_BLOCK` in the painter):
+
+- **One width.** The ink of the mark, of the address, of the line's longer row and of the foot is
+  exactly the same width (756 px, the widest words may safely be), so the block has two straight
+  edges. The line's shorter row sits centred over its longer one.
+- **One gap.** The same 48 px of air between the mark, the address, and each row of the line.
+- **One middle.** The planet's disc is in the very middle of the frame; the mark, the address and
+  the line are one group whose middle is the middle of the disc; the foot's capitals stand in the
+  middle of the space between the disc and the bottom of the frame.
+
+Everything is measured from the ink itself (the mark's picture has a margin and letters have side
+bearings), and the browser suite measures the painted card: five rows of ink, their widths, their
+gaps and their middles. **Know this:** the foot now stands lower than the line the platforms keep
+clear (about 1536 of 1920 px); on TikTok, Reels and Shorts the caption and the buttons are drawn
+over that part of the picture, so the foot may be partly covered there. It was just above that line
+before; the owner chose the centred place.
 
 It stands on the planet (owner, 2026-12-02: "in the background of that screen place the planet from
 the planet view, with simulated taken around 65% of the planet by 40 players total ... Similar style
@@ -73,11 +96,12 @@ as main menu in game", and then "lower opacity ... so it's a bit quieter"):
   over half the menu's light (`PLANET_LIGHT`), with a soft shade under the words, so the words lead.
 - **A simulated world, and it says so.** `src/studio/world.ts` grows forty players' lands outward
   from forty starting tiles until 65% of the planet's hexagons are taken, on the planet's real
-  tiles and neighbours. About 35% of the taken tiles wear a picture set (owner, 2026-12-02: "use
-  more skins, roughly 35% of taken tiles, the rest different colors"): Forest, Ash, Water and Toxic
-  in turn. Not Kingdom and not Dungeon (owner, 2026-12-03: "don't use the pixel art skins with
-  castles, I don't like those 2"). The rest are plain colours of
-  the game's palette, and two plain lands that touch never share one. It is the one thing in a clip
+  tiles and neighbours. **Colours only** (owner, 2026-12-03: "on the planet, don't show skins, just
+  do the colours, it'll look cleaner"): every player wears one plain colour of the game's palette,
+  two lands that touch never share one, and no picture set is loaded or drawn (for two days about
+  35% of the tiles wore Forest, Ash, Water and Toxic; before that Kingdom and Dungeon too). One
+  colour of the palette, Moss, is kept for the player of the clip, so the tile a won game puts on
+  the planet is the only one of its colour. It is the one thing in a clip
   that did not happen: a backdrop, never shown as play. It is the same planet every time, made once
   for the page and reused by every clip.
 - Where WebGL is not available the card has no planet and is otherwise the same. The looping flip
@@ -92,12 +116,27 @@ on the planet. No extra words, explaining everything in this animation."):
   the result: Spot the Move, Comeback, Blitz, Close Call, Two Turns, Three Turns
   (`WIN_ENDING_FORMATS`). A lost or unfinished game keeps the plain card.
 - **What happens** (`WIN_ENDING` in `src/studio/script.ts`, `drawWinEnding` in the painter), in
-  4.4 seconds and without a word: the display, cards and name step back; the board draws itself
-  together into one six-sided tile (a full second, "slowly") while the planet comes up under it;
-  the tile flies down and seats itself on a free tile at the frontier, among other players' land,
-  and the game's own ring for a chosen tile marks it; the view pulls back to the whole planet, which
-  quietens; the card's words arrive over it. Then it lifts onto the clip's first frame like every
-  other card, so the clip still loops to the pixel.
+  5.6 seconds and without a word (owner, 2026-12-03: "polish the animation ... make it look even
+  better", and: "make the transition from hex edges edge of the board into a smooth edges of the
+  tile during the flight look great too"):
+  1. *The board becomes a tile* (1.3 s). The display, cards and name step back. The board lifts off
+     the page and draws itself together, and as it does **its own jagged edge melts into the six
+     straight edges of one tile**: the outline is found from the board's own hexes (the edges only
+     one hex has) and every point of it moves to the straight edge, and the picture of the game is
+     drawn in with the edge (a fan of slices carried by it), so nothing is cut off. A hairline of
+     light follows the edge. Then one light crosses the tile, and what it leaves behind is the
+     tile's own face.
+  2. *The planet comes up under it*, seen whole at first; the view then goes down to a free place at
+     the frontier, among other players' land.
+  3. *The tile flies there* (0.95 s) on a shallow arc, growing smaller as the ground comes up, with
+     its shadow on the ground closing in under it.
+  4. *It lands*: a blink of light, two rings from its own edge, the game's own ring for a chosen
+     tile, and the view presses a hair and comes back.
+  5. *The view pulls back* (1.3 s) to the whole planet, which quietens. The planet rests turned so
+     the player's tile is in the open part of the disc under the words, **still lit**, with a ring
+     going out from it now and then.
+  6. *The card's words arrive* over it, the same designed column as every other clip. Then it lifts
+     onto the clip's first frame, so the clip still loops to the pixel.
 - **What is real in it.** The board that gathers is the position the game ended on. The planet, the
   tile's picture, its ring and its place are drawn by the game's renderer (the flying tile is the
   renderer's own picture of the landing tile, so what lands is what is then there). The sounds are
@@ -109,6 +148,22 @@ on the planet. No extra words, explaining everything in this animation."):
   says "won, ends on the planet" on its card, and its detail view has one button,
   **Ending: tile to the planet / Ending: plain card**, to take the ending off or put it back.
   `--plain-ending` exports everything with the plain card.
+
+**How many moves, and how fast** (owner, 2026-12-03: "add an option in studio to generate 1, 2 or 3
+moves clips and to be able to control the speed"):
+
+- **Moves in a clip.** Beside "How many" the page asks *Any number of moves / 1 move / 2 moves /
+  3 moves*. "2 moves" makes every clip of the week a Two Turns clip, "3 moves" a Three Turns clip,
+  and "1 move" the usual mixed week without those two (`movesOf` and `weekRotation` in
+  `src/studio/planner.ts`). Where one format is chosen instead of a week, the format already says
+  how many moves it is. Command line: `--moves=1|2|3`.
+- **Speed.** One setting for every clip, on the page and in the file: *Slower (0.75×), Normal
+  speed, Faster (1.25×), Fastest (1.5×)*, in the row of options and as a **Speed** button in a
+  clip's detail view. The script is not changed (`src/studio/speed.ts`): the same clip is simply
+  played faster or slower, so the game shown is identical; each sound keeps its own pitch and
+  length and is moved to its place; a clip still ends on its first frame at every speed (the
+  browser suite checks all ten formats at all four). The pre-flight check gives the length as it
+  will play. A slowed clip may run long, never past 42 s. Command line: `--speed=1.25`.
 
 A week carries a lost game (owner, 2026-12-02: "a bit more losing clips too"): the seventh day of a
 week is a Two Turns clip, the first story a batch takes is one the player loses, and stories
@@ -207,7 +262,8 @@ Art Lab is built. The game's bundle never imports it (`web/tests/studio-route.te
 
 ## The formats
 
-Each is 8 to 20 seconds (Two Turns: 12 to 32; Three Turns: 16 to 42), 9:16, hook lit on the first frame, six words or
+Each is 8 to 24 seconds (Two Turns: 12 to 36; Three Turns: 16 to 42; owner, 2026-12-03: "it's okay
+if some clips are 30-40s too"; the short formats stopped at 20 s before, Two Turns at 32), 9:16, hook lit on the first frame, six words or
 fewer on screen at once, with two or three hook lines to test. Every one loops back into its own
 first frame.
 
@@ -263,6 +319,8 @@ npx tsx scripts/studio-export.ts --examples      # one of each of seven formats
 npx tsx scripts/studio-export.ts --week=7 --no-bed    # without the background notes
 npx tsx scripts/studio-export.ts --week=7 --won       # won games first: more clips that end on the planet
 npx tsx scripts/studio-export.ts --week=7 --plain-ending   # every clip ends on the plain card
+npx tsx scripts/studio-export.ts --week=7 --moves=2   # every clip shows 2 moves (1, 2 or 3)
+npx tsx scripts/studio-export.ts --week=7 --speed=1.25     # every clip plays faster (0.75, 1, 1.25 or 1.5)
 ```
 
 The command-line exporter drives the same page in headless Chromium. That browser build cannot

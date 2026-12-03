@@ -138,6 +138,7 @@ try {
     const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
     const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
     const P = await import(/* @vite-ignore */ `/@fs${root}src/studio/planner.ts`);
+    const V = await import(/* @vite-ignore */ `/@fs${root}src/studio/speed.ts`);
     const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
     const out: { format: string; worst: number }[] = [];
     for (const format of S.FORMATS) {
@@ -145,7 +146,9 @@ try {
       const art = await R.loadArt(script, 900);
       // (no named helper in here: the test runner's name-keeping wrapper does not exist in the page)
       const shots: Uint8ClampedArray[] = [];
-      for (const t of [0, script.durationMs - 1000 / 30, script.durationMs - 1000 / 60]) {
+      // (the last frame at the usual speed, at 30 and 60 frames a second, and at every other speed offered)
+      const lastAt = V.SPEEDS.filter((sp: { value: number }) => sp.value !== 1).map((sp: { value: number }) => V.frameTime(script, sp.value, 30, V.frameCount(script, sp.value, 30) - 1)) as number[];
+      for (const t of [0, script.durationMs - 1000 / 30, script.durationMs - 1000 / 60, ...lastAt]) {
         const c = document.createElement('canvas');
         c.width = 540;
         c.height = 960;
@@ -160,6 +163,23 @@ try {
     }
     return out;
   }, ROOT);
+  // THE ROWS OF INK ON AN END CARD: every run of scan lines that holds bright letters or dots, with
+  // its top, bottom, left and right. (Given to the page as text: a function written here would be
+  // wrapped by the test runner in a helper the page does not have.)
+  await page.evaluate(`window.__inkRows = function (ctx) {
+    var px = ctx.getImageData(0, 0, 1080, 1920).data, rows = [], open = null;
+    for (var y = 0; y < 1920; y++) {
+      var n = 0, x0 = 1080, x1 = -1;
+      for (var x = 0; x < 1080; x++) { var i = (y * 1080 + x) * 4; if (px[i] > 190 && px[i + 1] > 150) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; } }
+      if (n >= 6) { if (!open) open = { top: y, left: x0, right: x1, bottom: y }; open.bottom = y; open.left = Math.min(open.left, x0); open.right = Math.max(open.right, x1); }
+      else if (open) { rows.push(open); open = null; }
+    }
+    var merged = [];
+    rows.forEach(function (r) { var last = merged[merged.length - 1]; if (last && r.top - last.bottom < 14) { last.bottom = r.bottom; last.left = Math.min(last.left, r.left); last.right = Math.max(last.right, r.right); } else merged.push({ top: r.top, bottom: r.bottom, left: r.left, right: r.right }); });
+    return merged.filter(function (r) { return r.bottom - r.top > 12; });
+  }`);
+  type InkRow = { top: number; bottom: number; left: number; right: number };
+
   // ---- THE GLOW BEHIND THE BOARD IS SMOOTH (owner: "it was cut to square rather than smooth.
   // Bring it back but blur it nicely into whatever's around")
   const field = await page.evaluate(async (root) => {
@@ -228,8 +248,8 @@ try {
     }
     // THE PLANET BEHIND THE END CARD: colour on the disc, dark space beside it, and it turns
     const later = shots[4]!;
-    const disc = card[1].getImageData(140, 400, 800, 800).data;
-    const disc2 = later.getImageData(140, 400, 800, 800).data;
+    const disc = card[1].getImageData(140, 560, 800, 800).data;
+    const disc2 = later.getImageData(140, 560, 800, 800).data;
     let coloured = 0;
     let moved = 0;
     for (let i = 0; i < disc.length; i += 4 * 7) {
@@ -239,7 +259,7 @@ try {
     const sky = card[1].getImageData(4, 1700, 60, 60).data;
     let skyLight = 0;
     for (let i = 0; i < sky.length; i += 4) skyLight += (sky[i]! + sky[i + 1]! + sky[i + 2]!) / 3;
-    // HOW QUIET IT IS: a part of the disc no word stands on (left of the mark), on the card, and the
+    // HOW QUIET IT IS: a part of the disc no word stands on (under the line), on the card, and the
     // same part of the planet as the game's renderer draws it at full light
     const PL = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/planet.ts`);
     const full = document.createElement('canvas');
@@ -251,52 +271,37 @@ try {
     if (art.planet) art.planet.paint(fg, { q: art.planet.menuQ(900), zoom: PL.MENU_ZOOM, alpha: 1, mine: false, drift: 900 });
     const quiet: number[] = [];
     for (const ctx of [card[1], fg]) {
-      const d = ctx.getImageData(140, 480, 130, 260).data;
+      const d = ctx.getImageData(290, 1265, 150, 130).data;
       let sum = 0;
       for (let i = 0; i < d.length; i += 4) sum += (d[i]! + d[i + 1]! + d[i + 2]!) / 3;
       quiet.push(sum / (d.length / 4));
     }
     const planetSeen = { hasPlanet: !!art.planet, coloured: coloured / (disc.length / 28), moved: moved / (disc.length / 28), sky: skyLight / (sky.length / 4), light: quiet[0]!, fullLight: quiet[1]! };
-    // THE ADDRESS UNDER THE MARK: bright ink where FUTASAKU.COM stands, and how wide it is
-    const top = R.END_TOP as { mark: number; site: number; tagline: number };
-    const siteInk = card[1].getImageData(0, top.site - 84, 1080, 84).data;
-    let siteLit = 0;
-    let siteLeft = 1080;
-    let siteRight = 0;
-    for (let i = 0; i < siteInk.length; i += 4) {
-      if ((siteInk[i]! + siteInk[i + 1]! + siteInk[i + 2]!) / 3 < 185) continue;
-      siteLit++;
-      const col = (i / 4) % 1080;
-      siteLeft = Math.min(siteLeft, col);
-      siteRight = Math.max(siteRight, col);
-    }
-    const site = { lit: siteLit, left: siteLeft, right: siteRight, top };
-    // THE FOOT OF THE END CARD: where its ink is (bright pixels), row by row and side by side
-    // (letters, not stars: a row or a column counts as ink only where several bright pixels meet)
-    const footInk = card[0].getImageData(0, 1320, 1080, 600).data;
-    const rows = new Array<number>(600).fill(0);
-    const cols = new Array<number>(1080).fill(0);
-    let weight = 0;
-    let moment = 0;
-    for (let row = 0; row < 600; row++) {
-      for (let col = 0; col < 1080; col++) {
-        const i = (row * 1080 + col) * 4;
-        if ((footInk[i]! + footInk[i + 1]! + footInk[i + 2]!) / 3 < 150) continue;
-        rows[row] = rows[row]! + 1;
-        cols[col] = cols[col]! + 1;
+    // THE WORDS OF THE END CARD: every row of ink on it, measured
+    const rows = (window as unknown as { __inkRows: (ctx: CanvasRenderingContext2D) => InkRow[] }).__inkRows(card[1]);
+    // WHERE THE PLANET'S DISC IS: the planet alone at full light, by its land (the halo is far dimmer)
+    const whole = fg.getImageData(0, 0, 1080, 1920).data;
+    let discTop = 1920;
+    let discBottom = 0;
+    let discLeft = 1080;
+    let discRight = 0;
+    for (let y = 0; y < 1920; y += 2) {
+      let n = 0;
+      for (let x = 0; x < 1080; x += 2) {
+        const i = (y * 1080 + x) * 4;
+        if (Math.max(whole[i]!, whole[i + 1]!, whole[i + 2]!) < 60) continue;
+        n++;
+        if (n >= 12) {
+          discLeft = Math.min(discLeft, x);
+          discRight = Math.max(discRight, x);
+        }
+      }
+      if (n >= 12) {
+        discTop = Math.min(discTop, y);
+        discBottom = Math.max(discBottom, y);
       }
     }
-    const inked = rows.map((n, row) => (n >= 12 ? row + 1320 : -1)).filter((row) => row >= 0);
-    const inkedCols = cols.map((n, col) => (n >= 4 ? col : -1)).filter((col) => col >= 0);
-    for (const col of inkedCols) {
-      weight += cols[col]!;
-      moment += cols[col]! * col;
-    }
-    const inkTop = inked[0] ?? -1;
-    const inkBottom = inked.at(-1) ?? -1;
-    const inkLeft = inkedCols[0] ?? 1080;
-    const inkRight = inkedCols.at(-1) ?? 0;
-    return { lines, corner, spread, planetSeen, site, foot: S.BOARD_FOOT, endFoot: { inkTop, inkBottom, inkLeft, inkRight, centre: weight ? moment / weight : 0, weight }, safe: S.SAFE, column: S.TEXT_COLUMN };
+    return { lines, corner, spread, planetSeen, rows, disc: { top: discTop, bottom: discBottom, left: discLeft, right: discRight }, model: PL.PLANET_DISC as { cx: number; cy: number; radius: number }, column: S.TEXT_COLUMN };
   }, ROOT);
   for (const [name, line] of Object.entries(field.lines)) {
     let step = 0;
@@ -315,24 +320,47 @@ try {
   const spreads = Object.values(field.spread);
   check(Math.max(...spreads) / Math.min(...spreads) <= 1.6, `and it is the same strength everywhere (${spreads.map((v) => v.toFixed(2)).join(', ')})`);
 
-  // THE FOOT OF THE END CARD (owner, 2026-12-02): the Open Beta lines, at the bottom, on the centre line
-  const ef = field.endFoot;
-  check(ef.weight > 1500, `the end card has its line at the foot (${ef.weight} lit pixels between ${ef.inkTop} and ${ef.inkBottom})`);
   // THE PLANET BEHIND THE END CARD (owner, 2026-12-02), drawn by the game's own renderer
   const seen = field.planetSeen;
   check(seen.hasPlanet, 'the end card has the game\'s planet behind it');
   check(seen.coloured >= 0.12, `the planet is a busy one: ${(seen.coloured * 100).toFixed(0)}% of the disc is coloured land`);
   // owner, 2026-12-02: "lower opacity than your screenshots, so it's a bit quieter"
   check(seen.fullLight >= 40 && seen.light <= seen.fullLight * 0.6 && seen.light >= seen.fullLight * 0.25, `and a quiet one, so the words lead: ${((seen.light / seen.fullLight) * 100).toFixed(0)}% as bright as the planet itself (${seen.light.toFixed(1)} of ${seen.fullLight.toFixed(1)})`);
-  // FUTASAKU.COM STRAIGHT UNDER THE MARK, no hairline, nothing between the line and the foot
-  check(field.site.lit > 4000 && field.site.left >= field.column.left - 4 && field.site.right <= field.column.right + 4 && Math.abs((field.site.left + field.site.right) / 2 - 540) <= 12, `FUTASAKU.COM stands under the mark, centred, inside the column (${field.site.lit} lit pixels, ${field.site.left} to ${field.site.right})`);
-  check(field.site.top.mark < field.site.top.site && field.site.top.site < field.site.top.tagline, 'the card reads mark, address, line, from the top');
-  check(ef.inkBottom - ef.inkTop <= 44, `the foot is one line of letters with no hairline over it (${ef.inkBottom - ef.inkTop} px tall)`);
   check(seen.moved >= 0.02, `and it turns (${(seen.moved * 100).toFixed(1)}% of the disc changes in 0.6 s)`);
   check(seen.sky <= 40, `with dark space around it (brightness ${seen.sky.toFixed(1)} in the corner)`);
-  check(ef.inkBottom <= field.safe.bottom && ef.inkBottom >= field.safe.bottom - 70, `the last line stands just above the platform's caption (${ef.inkBottom} of ${field.safe.bottom})`);
-  check(ef.inkLeft >= field.column.left && ef.inkRight <= field.column.right, `inside the column words keep to (${ef.inkLeft} to ${ef.inkRight})`);
-  check(Math.abs(ef.centre - 540) <= 10, `and centred on the frame (ink centred at ${ef.centre.toFixed(1)})`);
+  // THE END SCREEN IS ONE DESIGNED COLUMN (owner, 2026-12-03: "always nicely spaced out and aligned
+  // and look very designed"; "group kanji logo, futasaku.com and small board big decisions, have it
+  // centered in the planet, and then make the planet be in the centre of the screen vertically too,
+  // and then open beta sign up now is centered vertically too in the space that's left under the
+  // planet"). Five rows of ink: the mark, FUTASAKU.COM, the line's two rows, the foot.
+  const rows = field.rows;
+  check(rows.length === 5, `the end card is five rows of ink: mark, address, two rows of the line, foot (${rows.length})`);
+  if (rows.length === 5) {
+    const [mark, site, lineA, lineB, foot] = rows as [InkRow, InkRow, InkRow, InkRow, InkRow];
+    const wide = (r: InkRow): number => r.right - r.left + 1;
+    const mid = (r: InkRow): number => (r.left + r.right + 1) / 2;
+    const flush = [mark, site, lineB, foot];
+    check(flush.every((r) => Math.abs(wide(r) - field.column.width) <= 4), `ONE WIDTH: the mark, the address, the line's longer row and the foot are each as wide as the column, ${field.column.width} px (${flush.map(wide).join(', ')})`);
+    check(Math.max(...flush.map((r) => r.left)) - Math.min(...flush.map((r) => r.left)) <= 3 && Math.max(...flush.map((r) => r.right)) - Math.min(...flush.map((r) => r.right)) <= 3, `so the block has two straight edges (left ${flush.map((r) => r.left).join(', ')}; right ${flush.map((r) => r.right).join(', ')})`);
+    check(rows.every((r) => Math.abs(mid(r) - 540) <= 2), `every row is on the centre line (${rows.map((r) => mid(r).toFixed(1)).join(', ')})`);
+    const gaps = [site.top - mark.bottom - 1, lineA.top - site.bottom - 1, lineB.top - lineA.bottom - 1];
+    check(Math.max(...gaps) - Math.min(...gaps) <= 3 && gaps[0]! >= 40 && gaps[0]! <= 56, `ONE GAP: the same air between the mark, the address and each row of the line (${gaps.join(', ')} px)`);
+    check(wide(lineA) < wide(lineB) && wide(site) > 700, 'the address is as wide as words may safely be, and the line\'s shorter row sits centred over its longer one');
+    // ONE MIDDLE: the planet in the middle of the frame, the block in the middle of the planet
+    const d = field.disc;
+    // (the planet is lit from one side, so its lit land does not reach every edge of the disc alike)
+    const m = field.model;
+    check(Math.abs((d.top + d.bottom) / 2 - 960) <= 8 && Math.abs((d.left + d.right) / 2 - 540) <= 40, `the planet is in the middle of the screen (its lit land runs ${d.top} to ${d.bottom}, middle ${((d.top + d.bottom) / 2).toFixed(0)} of 960, and ${d.left} to ${d.right} across)`);
+    check(m.cy === 960 && m.cx === 540 && Math.abs(d.bottom - (m.cy + m.radius)) <= 24 && Math.abs(d.top - (m.cy - m.radius)) <= 24, `where the painter believes it is (a disc of radius ${m.radius} about ${m.cx}, ${m.cy})`);
+    const blockMid = (mark.top + lineB.bottom + 1) / 2;
+    check(Math.abs(blockMid - (d.top + d.bottom) / 2) <= 8 && Math.abs(blockMid - 960) <= 4, `the mark, the address and the line are one group in the middle of the planet (the group's middle is at ${blockMid.toFixed(0)})`);
+    check(mark.top > d.top + 40 && lineB.bottom < d.bottom - 40 && mark.left > d.left && mark.right < d.right, 'and the whole group stands on the planet');
+    // the foot: one line, in the middle of the space left under the planet
+    const space = (m.cy + m.radius + 1920) / 2;
+    const footMid = (foot.top + foot.bottom + 1) / 2;
+    check(foot.bottom - foot.top <= 44, `the foot is one line of letters with no hairline over it (${foot.bottom - foot.top} px tall)`);
+    check(foot.top > m.cy + m.radius + 60 && Math.abs(footMid - space) <= 6, `and it stands in the middle of the space under the planet (its middle is at ${footMid.toFixed(0)}; the space runs ${m.cy + m.radius} to 1920, middle ${space.toFixed(0)})`);
+  }
 
   // ---- A WON GAME'S TILE GOES TO THE PLANET (owner, 2026-12-02: "the board slowly transforms into a
   // tile and flies to the planet being placed there. And then the planet becomes the background")
@@ -347,9 +375,9 @@ try {
     const w = e.win as { gather: number; land: number; pullFrom: number; pullTo: number; words: number } | undefined;
     if (!w || !art.planet) return null;
     // (no named helper in here: see above) one list of pictures, each the frame at a time, without grain
-    const times = { before: e.from - 40, gathered: e.from + w.gather - 20, landed: e.from + w.land + 230, card: e.from + w.words + 1300, first: 0, last: script.durationMs - 1000 / 30 };
+    const times = { before: e.from - 40, early: e.from + w.gather * 0.12, melted: e.from + w.gather * 0.7, gathered: e.from + w.gather - 20, landed: e.from + w.land + 230, card: e.from + w.words + 1300, first: 0, last: script.durationMs - 1000 / 30 };
     const shots: Record<string, CanvasRenderingContext2D> = {};
-    for (const [name, time, planet] of [...Object.entries(times).map(([k, v]) => [k, v, true] as const), ['gatheredAlone', times.gathered, false] as const, ['beforeAlone', times.before, false] as const]) {
+    for (const [name, time, planet] of [...Object.entries(times).map(([k, v]) => [k, v, true] as const), ['gatheredAlone', times.gathered, false] as const, ['beforeAlone', times.before, false] as const, ['earlyAlone', times.early, false] as const, ['meltedAlone', times.melted, false] as const]) {
       const made = document.createElement('canvas');
       made.width = 1080;
       made.height = 1920;
@@ -359,7 +387,10 @@ try {
     }
     // WHERE THE BOARD IS: with no planet behind it, everything lit in the board's band is the board
     const boxes: Record<string, { left: number; right: number; top: number; bottom: number }> = {};
-    for (const name of ['beforeAlone', 'gatheredAlone']) {
+    // HOW STRAIGHT ITS LEFT EDGE IS: down the middle third of its height, where a tile's edge is one
+    // straight upright line and the board's own edge steps in and out with its hexes
+    const wander: Record<string, number> = {};
+    for (const name of ['beforeAlone', 'earlyAlone', 'meltedAlone', 'gatheredAlone']) {
       const d = shots[name]!.getImageData(0, 380, 1080, 1000).data;
       const box = { left: 1080, right: 0, top: 1920, bottom: 0 };
       const rows = new Array<number>(1000).fill(0);
@@ -375,6 +406,24 @@ try {
       for (let row = 0; row < 1000; row++) if (rows[row]! >= 6) { box.top = Math.min(box.top, row + 380); box.bottom = Math.max(box.bottom, row + 380); }
       for (let col = 0; col < 1080; col++) if (cols[col]! >= 6) { box.left = Math.min(box.left, col); box.right = Math.max(box.right, col); }
       boxes[name] = box;
+      const third = (box.bottom - box.top) / 3;
+      let least = 1080;
+      let most = 0;
+      for (let row = Math.round(box.top + third * 1.1) - 380; row < Math.round(box.bottom - third * 1.1) - 380; row++) {
+        let first = -1;
+        let run = 0;
+        for (let col = 0; col < 1080 && first < 0; col++) {
+          const i = (row * 1080 + col) * 4;
+          run = Math.max(d[i]!, d[i + 1]!, d[i + 2]!) >= 70 ? run + 1 : 0;
+          // (two lit pixels in a row: the tile's bright rim is a hairline, and the picture just inside
+          // it can be dark, so a longer run would skip the edge and find something further in)
+          if (run >= 2) first = col - 1;
+        }
+        if (first < 0) continue;
+        least = Math.min(least, first);
+        most = Math.max(most, first);
+      }
+      wander[name] = most - least;
     }
     // HOW MUCH OF A PICTURE IS COLOURED LAND, and how bright it is
     const seen: Record<string, { coloured: number; light: number; corner: number }> = {};
@@ -419,20 +468,18 @@ try {
         else if (far >= R.LANDING_TILE_PX * 2.2) { farAll++; if (changed) farChanged++; }
       }
     }
-    // the words on the card: bright ink where the address and the foot stand
-    const lit: Record<string, number> = {};
-    for (const [name, y, hgt] of [['site', R.END_TOP.site - 84, 84], ['foot', R.END_FOOT.beta.foot - R.END_FOOT.beta.cap, R.END_FOOT.beta.cap]] as const) {
-      const d = shots.card!.getImageData(134, y, 812, hgt).data;
-      let n = 0;
-      for (let i = 0; i < d.length; i += 4) if ((d[i]! + d[i + 1]! + d[i + 2]!) / 3 >= 185) n++;
-      lit[name] = n;
-    }
+    // the words on the card: its rows of ink
+    const rows = (window as unknown as { __inkRows: (ctx: CanvasRenderingContext2D) => InkRow[] }).__inkRows(shots.card!);
+    // THE PLAYER'S TILE IS STILL LIT on the whole planet: light of its own green under the line
+    const cap = shots.card!.getImageData(390, 1270, 300, 180).data;
+    let litTile = 0;
+    for (let i = 0; i < cap.length; i += 4) if (cap[i + 1]! >= 150 && cap[i + 1]! - cap[i + 2]! >= 30 && cap[i + 1]! >= cap[i]!) litTile++;
     // and the clip still loops: its last frame is its first, to the pixel
     const a = shots.first!.getImageData(0, 0, 1080, 1920).data;
     const b = shots.last!.getImageData(0, 0, 1080, 1920).data;
     let worst = 0;
     for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i]! - b[i]!));
-    return { boxes, seen, tile: { near: nearChanged / nearAll, far: farChanged / farAll }, lit, worst, durationMs: script.durationMs, win: w, gathered: R.LANDING_TILE_PX };
+    return { boxes, wander, seen, tile: { near: nearChanged / nearAll, far: farChanged / farAll }, rows, litTile, worst, durationMs: script.durationMs, win: w, gathered: R.LANDING_TILE_PX };
   }, ROOT);
   check(!!won, 'a won Comeback clip ends on the planet');
   if (won) {
@@ -442,13 +489,19 @@ try {
     check(b1.right - b1.left <= 300 && b1.right - b1.left >= 200 && b1.bottom - b1.top <= 330 && b1.bottom - b1.top >= 230, `it gathers into one small six-sided tile (${b1.right - b1.left} by ${b1.bottom - b1.top} px)`);
     check(Math.abs((b1.left + b1.right) / 2 - 540) <= 8, `on the centre line (centred at ${((b1.left + b1.right) / 2).toFixed(0)})`);
     check(won.win.gather >= 1000, `slowly: it takes ${(won.win.gather / 1000).toFixed(2)} s to become a tile`);
+    // owner, 2026-12-03: "make the transition from hex edges edge of the board into a smooth edges of the tile ... look great"
+    check(won.wander.beforeAlone! >= 12 && won.wander.earlyAlone! >= 10, `the board's own edge is jagged: its left side steps in and out by ${won.wander.beforeAlone} px, and still by ${won.wander.earlyAlone} px as the ending begins`);
+    check(won.wander.meltedAlone! <= 4 && won.wander.gatheredAlone! <= 4, `and it melts into the tile's straight edge well before the tile flies (${won.wander.meltedAlone} px at seven tenths of the way, ${won.wander.gatheredAlone} px at the end)`);
+    const melted = won.boxes.meltedAlone!;
+    check(melted.right - melted.left > b1.right - b1.left && melted.right - melted.left < b0.right - b0.left, `while it is still drawing itself together (${melted.right - melted.left} px wide then)`);
     check(won.seen.landed!.coloured >= 0.45, `when it lands the planet is close: ${(won.seen.landed!.coloured * 100).toFixed(0)}% of the frame is land`);
     check(won.tile.near >= 0.6 && won.tile.far <= 0.01, `the tile is then on the planet, in its place and nowhere else (${(won.tile.near * 100).toFixed(0)}% of the tile changed, ${(won.tile.far * 100).toFixed(2)}% far from it)`);
     check(won.seen.card!.corner <= 40 && won.seen.card!.coloured >= 0.05 && won.seen.card!.coloured < won.seen.landed!.coloured * 0.6, `then the view pulls back to the whole planet in dark space (${(won.seen.card!.coloured * 100).toFixed(0)}% of the frame is land)`);
     check(won.seen.card!.light <= won.seen.landed!.light * 0.55, `which is quieter behind the words (brightness ${won.seen.card!.light.toFixed(1)}, from ${won.seen.landed!.light.toFixed(1)} at the landing)`);
-    check(won.lit.site! > 4000 && won.lit.foot! > 1200, `and the card's words stand over it (${won.lit.site} and ${won.lit.foot} lit pixels)`);
+    check(won.rows.length === 5 && won.rows.filter((r) => Math.abs(r.right - r.left + 1 - 756) <= 4).length === 4, `and the card's words stand over it, the same five rows in the same column (${won.rows.length} rows)`);
+    check(won.litTile >= 40, `with the player's tile still lit on it, under the words (${won.litTile} pixels of its light)`);
     check(won.worst === 0, `the clip still loops: its last frame is its first, pixel for pixel (worst difference ${won.worst})`);
-    check(won.durationMs <= 20_000, `and it is ${(won.durationMs / 1000).toFixed(1)} s long, inside the format's length`);
+    check(won.durationMs <= 24_000, `and it is ${(won.durationMs / 1000).toFixed(1)} s long, inside the format's length`);
   }
 
   // ---- EASY TO MAKE MORE OF THEM: "Won games first", and one tap to change a clip's ending
@@ -471,9 +524,44 @@ try {
   await wp.getByRole('button', { name: /^Ending: / }).click();
   await wp.waitForFunction(() => /ends on the planet/.test(document.querySelector('.st-detail-title')?.textContent ?? ''), null, { timeout: 60_000 });
   check(true, 'and one more puts the planet ending back');
+  // ---- THE SPEED OF A CLIP (owner, 2026-12-03: "to be able to control the speed")
+  const speedButton = wp.getByRole('button', { name: /^Speed: / });
+  check((await speedButton.textContent()) === 'Speed: Normal speed', 'a clip plays at the usual speed until told otherwise');
+  const lengthLine = async (): Promise<string> => (await wp.locator('.st-checks li', { hasText: /^. Between/ }).textContent()) ?? '';
+  const usual = Number(/([\d.]+) s(?:\.| at)/.exec(await lengthLine())?.[1]);
+  await speedButton.click();
+  check((await wp.getByRole('button', { name: /^Speed: / }).textContent()) === 'Speed: Faster (1.25×)', 'one tap steps to the next speed');
+  const faster = await lengthLine();
+  check(/at 1\.25× speed/.test(faster) && Math.abs(Number(/([\d.]+) s(?:\.| at)/.exec(faster)?.[1]) - usual / 1.25) <= 0.11, `and the pre-flight check gives the clip's length at that speed (${faster.trim()}; it was ${usual} s)`);
+  check((await wp.locator('.st-checks li.bad').count()) === 0, 'which is still all clear');
+  check((await wp.locator('select[aria-label="Speed"]').inputValue()) === '1.25', 'the same speed is set for every clip, in the row of options too');
+  await wp.click('.st-close');
+  check((await wp.locator('select[aria-label="Speed"] option').allTextContents()).join(' | ') === 'Slower (0.75×) | Normal speed | Faster (1.25×) | Fastest (1.5×)', 'the page offers four speeds');
+  await wp.selectOption('select[aria-label="Speed"]', '1');
+  // ---- CLIPS OF ONE, TWO OR THREE MOVES (owner, 2026-12-03: "an option in studio to generate 1, 2 or 3 moves clips")
+  check((await wp.locator('select[aria-label="Moves in a clip"] option').allTextContents()).join(' | ') === 'Any number of moves | 1 move | 2 moves | 3 moves', 'the page asks how many moves a clip shows');
+  await wp.getByLabel('Won games first').uncheck();
+  for (const [moves, name] of [['3', 'Three Turns'], ['2', 'Two Turns']] as const) {
+    await wp.selectOption('select[aria-label="Moves in a clip"]', moves);
+    await wp.selectOption('select[aria-label="How many"]', '3');
+    await wp.click('.st-controls .st-btn.primary');
+    await wp.waitForFunction((want) => {
+      const made = [...document.querySelectorAll('.st-card-label')].map((l) => l.textContent ?? '');
+      return made.length === 3 && made.every((l) => l.includes(want)) && document.querySelectorAll('.st-card.ready').length === 3;
+    }, name, { timeout: 180_000 });
+    check(true, `"${moves} moves" makes every clip a ${name} clip`);
+  }
+  await wp.selectOption('select[aria-label="Moves in a clip"]', '1');
+  await wp.selectOption('select[aria-label="How many"]', '7');
+  await wp.click('.st-controls .st-btn.primary');
+  await wp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length === 7, null, { timeout: 180_000 });
+  const oneMove = await wp.locator('.st-card-label').allTextContents();
+  check(oneMove.length === 7 && !oneMove.some((l) => /Two Turns|Three Turns/.test(l)), `"1 move" makes a mixed week with no Two Turns or Three Turns clip (${oneMove.length} clips)`);
+  await wp.selectOption('select[aria-label="Format"]', 'spot');
+  check(await wp.locator('select[aria-label="Moves in a clip"]').isDisabled(), 'and where one format is chosen, the format says how many moves it is');
   await wp.close();
 
-  for (const seam of seams) check(seam.worst === 0, `${seam.format}: the last frame is the first frame, pixel for pixel (worst difference ${seam.worst})`);
+  for (const seam of seams) check(seam.worst === 0, `${seam.format}: the last frame is the first frame, pixel for pixel, at every speed (worst difference ${seam.worst})`);
   check(seams.length === 10, 'all ten formats were checked for their loop');
 
   // ---- SHARE TO TIKTOK (owner: "so I can post straight away without downloading") -----------
@@ -549,7 +637,9 @@ try {
     const clip = studio.plan(7, null, '2026-12-02').clips.find((c) => c.format === 'flip')!;
     const out = await studio.run({ ...clip, fps: 30 });
     const head = atob(studio.read(`${out.name}.mp4`, 0, 12));
-    return { ...out, head, size: studio.size(`${out.name}.mp4`), cover: atob(studio.read(`${out.name}.jpg`, 0, 3)).charCodeAt(0) };
+    // the same clip again, faster and without sound: fewer frames of the same script
+    const quick = await studio.run({ ...clip, fps: 30, speed: 1.5, silent: true });
+    return { ...out, head, size: studio.size(`${out.name}.mp4`), cover: atob(studio.read(`${out.name}.jpg`, 0, 3)).charCodeAt(0), quick: { frames: quick.frames, durationMs: quick.durationMs, ok: quick.checks.every((c) => c.ok) } };
   });
   check(made.head.slice(4, 8) === 'ftyp', 'the export is an MP4 file');
   check(made.frames === Math.round((made.durationMs / 1000) * 30), `every frame was encoded (${made.frames})`);
@@ -557,6 +647,7 @@ try {
   check(made.cover === 0xff, 'the cover is a JPEG');
   check(made.sound !== 'none' && made.lufs !== null && Math.abs(made.lufs + 14) <= 1.5 && made.peakDb !== null && made.peakDb <= -1.4, `the sound is at the social level without clipping (${made.lufs} LUFS, peak ${made.peakDb} dB)`);
   check(made.checks.every((c) => c.ok), 'the exported clip passes its own pre-flight check');
+  check(made.quick.durationMs === Math.round(made.durationMs / 1.5) && made.quick.frames === Math.round((made.quick.durationMs / 1000) * 30) && made.quick.ok, `at 1.5× speed the same clip is ${(made.quick.durationMs / 1000).toFixed(1)} s instead of ${(made.durationMs / 1000).toFixed(1)} s, in ${made.quick.frames} frames, and passes its check`);
   check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   console.log(`content-studio: ${checks} checks passed`);
 } finally {
