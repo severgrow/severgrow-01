@@ -86,31 +86,61 @@ export function overhangMesh(sphere: Sphere, north: V3) {
   const data = new Float32Array(cells.length * OVERHANG_VERTICES_PER_CELL * 5);
   const start = new Int32Array(cells.length);
   order.forEach((index, n) => {
-    const c = cells[index]!;
     start[index] = n * OVERHANG_VERTICES_PER_CELL;
-    const corners = c.corners.map((k) => sphere.corners[k]!);
-    const picture = latticePicture(sphere, map, index);
-    let o = start[index]! * 5;
-    if (!picture) { for (let v = 0; v < OVERHANG_VERTICES_PER_CELL; v++) { data.set(c.centre, o); o += 5; } return; }
-    // Which measured corner wears the picture's corner k (0 = east, then counter-clockwise).
-    const at = (k: number) => corners[picture.findIndex(([x, y]) => Math.abs(x - Math.cos(k * Math.PI / 3)) < 1e-6 && Math.abs(y - Math.sin(k * Math.PI / 3)) < 1e-6)]!;
-    const out = (p: V3): V3 => unit([
-      c.centre[0] + REACH * (p[0] - c.centre[0]), c.centre[1] + REACH * (p[1] - c.centre[1]), c.centre[2] + REACH * (p[2] - c.centre[2]),
-    ]);
-    // Wind as the ground fan winds (centre, corner 0, corner 1, in the picture's frame), so it faces
-    // the same way.
-    const [f0, f1] = [picture[0]!, picture[1]!];
-    const groundCcw = f0[0] * f1[1] - f0[1] * f1[0] > 0;
-    for (let k = 0; k < 3; k++) {
-      const a: [V3, number, number] = [out(at(k)), REACH * Math.cos(k * Math.PI / 3), REACH * Math.sin(k * Math.PI / 3)];
-      const b: [V3, number, number] = [out(at(k + 1)), REACH * Math.cos((k + 1) * Math.PI / 3), REACH * Math.sin((k + 1) * Math.PI / 3)];
-      const centre: [V3, number, number] = [c.centre, 0, 0];
-      for (const [p, fx, fy] of groundCcw ? [centre, a, b] : [centre, b, a]) {
-        data[o++] = p[0]; data[o++] = p[1]; data[o++] = p[2]; data[o++] = fx; data[o++] = fy;
-      }
-    }
+    writeFan(sphere, map, index, UPPER, data, start[index]! * 5);
   });
   return { data, start, vertexCount: cells.length * OVERHANG_VERTICES_PER_CELL };
+}
+
+/** The three upper sectors, each reaching REACH tile radii out (the overhang). */
+const UPPER: readonly number[] = [REACH, REACH, REACH];
+/**
+ * A HOME: all six sectors, the upper three reaching out for its rising art and the lower three the
+ * hexagon itself, so the home picture covers its tile and rises over the tiles above it.
+ */
+const HOME: readonly number[] = [REACH, REACH, REACH, 1, 1, 1];
+/** Vertices per home: six triangles. */
+export const HOME_VERTICES = 18;
+
+/**
+ * One cell's fan in the picture's own warp: sector k (corner k to k+1 of the picture, flat-top) from
+ * the centre out to `reaches[k]` times its corners. Vertices are x, y, z, frameX, frameY, written at
+ * `o`. A cell off the lattice (a pentagon) is a collapsed fan.
+ */
+function writeFan(sphere: Sphere, map: ReturnType<typeof latticeMap>, index: number, reaches: readonly number[], data: Float32Array, o: number) {
+  const c = sphere.cells[index]!;
+  const corners = c.corners.map((k) => sphere.corners[k]!);
+  const picture = latticePicture(sphere, map, index);
+  if (!picture) { for (let v = 0; v < reaches.length * 3; v++) { data.set(c.centre, o); o += 5; } return; }
+  // Which measured corner wears the picture's corner k (0 = east, then counter-clockwise).
+  const at = (k: number) => corners[picture.findIndex(([x, y]) => Math.abs(x - Math.cos(k * Math.PI / 3)) < 1e-6 && Math.abs(y - Math.sin(k * Math.PI / 3)) < 1e-6)]!;
+  const out = (p: V3, r: number): V3 => unit([
+    c.centre[0] + r * (p[0] - c.centre[0]), c.centre[1] + r * (p[1] - c.centre[1]), c.centre[2] + r * (p[2] - c.centre[2]),
+  ]);
+  // Wind as the ground fan winds (centre, corner 0, corner 1, in the picture's frame), so it faces
+  // the same way.
+  const [f0, f1] = [picture[0]!, picture[1]!];
+  const groundCcw = f0[0] * f1[1] - f0[1] * f1[0] > 0;
+  reaches.forEach((r, k) => {
+    const a: [V3, number, number] = [out(at(k), r), r * Math.cos(k * Math.PI / 3), r * Math.sin(k * Math.PI / 3)];
+    const b: [V3, number, number] = [out(at((k + 1) % 6), r), r * Math.cos((k + 1) * Math.PI / 3), r * Math.sin((k + 1) * Math.PI / 3)];
+    const centre: [V3, number, number] = [c.centre, 0, 0];
+    for (const [p, fx, fy] of groundCcw ? [centre, a, b] : [centre, b, a]) {
+      data[o++] = p[0]; data[o++] = p[1]; data[o++] = p[2]; data[o++] = fx; data[o++] = fy;
+    }
+  });
+}
+
+/** The homes' fans (HOME_VERTICES each, x, y, z, frameX, frameY) and each vertex's slot (+1). */
+export function homeMesh(sphere: Sphere, homes: readonly { cell: number; set: number }[]) {
+  const map = latticeMap(sphere);
+  const data = new Float32Array(homes.length * HOME_VERTICES * 5);
+  const slots = new Uint8Array(homes.length * HOME_VERTICES);
+  homes.forEach((home, n) => {
+    writeFan(sphere, map, home.cell, HOME, data, n * HOME_VERTICES * 5);
+    slots.fill(home.set + 1, n * HOME_VERTICES, (n + 1) * HOME_VERTICES);
+  });
+  return { data, slots, vertexCount: homes.length * HOME_VERTICES };
 }
 
 /** The pass's vertex shader; `eye` is the camera's distance (renderer.ts EYE). */

@@ -104,6 +104,8 @@ import home_void from '../assets/forest-ash/home-void.webp?url';
 import planetAll8 from '../assets/forest-ash/planet-all-8.webp?url';
 import planetSpill8 from '../assets/forest-ash/planet-spill-8.webp?url';
 import { PLANET_SPILL_BOX, PLANET_SPILL_GRID, PLANET_SPILL_SLOTS } from './planetSpillData.js';
+import planetHomes8 from '../assets/forest-ash/planet-homes-8.webp?url';
+import { PLANET_HOME_BOX, PLANET_HOME_GRID } from './planetHomeData.js';
 import whirlpool from '../assets/forest-ash/home-whirlpool.webp?url';
 import reactor from '../assets/forest-ash/home-reactor.webp?url';
 import bg_cocoa from '../assets/forest-ash/bg-cocoa.webp?url';
@@ -195,6 +197,13 @@ export const faPlanetSpill = (path?: string) => {
   const table = TERRITORY_IDS.flatMap((set) => Array.from({ length: 9 }, (_, i) => PLANET_SPILL_SLOTS[`${set}-0${i + 1}`] ?? -1));
   return { url: planetSpill8, table, box: PLANET_SPILL_BOX, grid: PLANET_SPILL_GRID };
 };
+
+/**
+ * THE PLANET'S HOMES (owner, 2026-12-03), /test only: each set's home picture, one slot per set in
+ * TERRITORY_IDS order, laid on each skinned player's home tile. Null on the live address.
+ */
+export const faPlanetHomes = (path?: string) =>
+  onTestRoute(path) ? { url: planetHomes8, box: PLANET_HOME_BOX, grid: PLANET_HOME_GRID } : null;
 
 /** The two sides on the board: [player 0's set, player 1's set]. */
 let sides: [TerritoryId, TerritoryId] = ['forest', 'ash'];

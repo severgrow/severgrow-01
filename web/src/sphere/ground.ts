@@ -62,6 +62,8 @@ export type Ground = {
   skin: Uint8Array;
   /** Per cell: the owner's id, for "same owner" questions; null where nobody owns it. */
   owner: (string | null)[];
+  /** Each skinned player's home tile and its set (homesOf). */
+  homes: { cell: number; set: number }[];
 };
 
 /** The ground's own colours, tuned against the flat Territory map (dark field, warm cream lines). */
@@ -126,7 +128,42 @@ export const groundOf = (sphere: Sphere, map: LatticeMap, input: GroundInput): G
     });
     border[cell.index] = bits;
   }
-  return { kind, colour, border, disputed, skin, owner };
+  return { kind, colour, border, disputed, skin, owner, homes: homesOf(sphere, skin, owner) };
+};
+
+/**
+ * EACH PLAYER'S HOME ON THE PLANET (owner, 2026-12-03: "13 okay let's do it": the set's home picture
+ * on its owner's home tile). One home per skinned player: the middle of their largest connected
+ * holding (the tile nearest its centre; ties go to the lower cell index, so the list order never
+ * decides). Plain-colour land has no home. `set` is the 0-based PLANET_TILE_SETS index.
+ */
+export const homesOf = (sphere: Sphere, skin: Uint8Array, owner: readonly (string | null)[]): { cell: number; set: number }[] => {
+  const seen = new Uint8Array(skin.length);
+  const best = new Map<string, { cells: number[]; low: number }>();
+  for (let i = 0; i < skin.length; i++) {
+    const who = owner[i];
+    if (seen[i] || !who || !skin[i]) continue;
+    const group = [i];
+    seen[i] = 1;
+    for (let g = 0; g < group.length; g++) for (const nb of sphere.cells[group[g]!]!.neighbours) {
+      if (!seen[nb] && owner[nb] === who && skin[nb]) { seen[nb] = 1; group.push(nb); }
+    }
+    const low = Math.min(...group);
+    const was = best.get(who);
+    if (!was || group.length > was.cells.length || (group.length === was.cells.length && low < was.low)) best.set(who, { cells: group, low });
+  }
+  const out: { cell: number; set: number }[] = [];
+  for (const { cells } of best.values()) {
+    let mx = 0, my = 0, mz = 0;
+    for (const i of cells) { const c = sphere.cells[i]!.centre; mx += c[0]; my += c[1]; mz += c[2]; }
+    let home = cells[0]!, near = -Infinity;
+    for (const i of cells) {
+      const c = sphere.cells[i]!.centre, d = c[0] * mx + c[1] * my + c[2] * mz;
+      if (d > near + 1e-12 || (Math.abs(d - near) <= 1e-12 && i < home)) { home = i; near = d; }
+    }
+    out.push({ cell: home, set: skin[home]! - 1 });
+  }
+  return out.sort((a, b) => a.cell - b.cell);
 };
 
 /** The planet cell under flat tile `id`, or null when that tile is off the planet's map. */

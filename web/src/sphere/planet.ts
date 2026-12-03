@@ -18,7 +18,7 @@ import { backdropHeld, onBackdropChange } from '../ui/render-gate.js';
 import { isDoubleTap, type TapPoint } from '../logic/double-tap.js';
 import { markPlanetPainted } from '../player/startup.js';
 import { uprightTarget,northUpDrag,rolledDrag,NORTH_PITCH_LIMIT,coastGain,coastStep } from './upright.js';
-import { faPlanetAllUrl, faPlanetSpill } from '../ui/forestAsh.js';
+import { faPlanetAllUrl, faPlanetHomes, faPlanetSpill } from '../ui/forestAsh.js';
 import { onSkinChoice, planetClaimSkin, planetOwnSkin } from '../ui/skinChoice.js';
 import { latticeUp, tileFace } from './tile-face.js';
 import { menuDiscRadius } from '../player/planet-lockup.js';
@@ -541,6 +541,14 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     if (mode === 'menu') art.fetchPriority = 'low';
     art.src = spill.url;
     void art.decode().then(() => { if (renderer === made && !disposed) { made.setSpill(art, spill.table, spill.box, spill.grid); ask(); } }).catch(() => undefined);
+    // /test only: each skinned player's home picture on their home tile (sphere/ground.ts homesOf).
+    const homes = faPlanetHomes();
+    if (!homes) return;
+    const homeArt = new Image();
+    homeArt.decoding = 'async';
+    if (mode === 'menu') homeArt.fetchPriority = 'low';
+    homeArt.src = homes.url;
+    void homeArt.decode().then(() => { if (renderer === made && !disposed) { made.setHomes(homeArt, homes.box, homes.grid); ask(); } }).catch(() => undefined);
   };
   const fail = (text: string) => { fallback.textContent = text; fallback.hidden = false; canvas.hidden = true;announcePaint(); };
   const initialise = () => {

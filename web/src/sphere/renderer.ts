@@ -13,7 +13,7 @@ import { latticeMap, type Sphere } from './geometry.js';
 import type { Quat } from './rotation.js';
 import { KIND, type Ground } from './ground.js';
 import { compileProgram, spacePass } from './space.js';
-import { OVERHANG_MIN_TILE_PX, OVERHANG_VERTICES_PER_CELL, overhangFragment, overhangMesh, overhangVertex, type SpillBox } from './overhang.js';
+import { OVERHANG_MIN_TILE_PX, OVERHANG_VERTICES_PER_CELL, homeMesh, overhangFragment, overhangMesh, overhangVertex, type SpillBox } from './overhang.js';
 
 export const EYE = 3.6;
 /** Focal length; at zoom 1 the planet's disc is 82% of the shorter half-side. */
@@ -318,6 +318,17 @@ export class PlanetRenderer {
   /** The last ground's skins and kinds, so a late-arriving overhang atlas can be filled in. */
   private lastSkin: Uint8Array | null = null;
   private lastKind: Uint8Array | null = null;
+  /** The overhang program, compiled once for the overhang and the homes (whichever arrives first). */
+  private overhangProgram: {
+    program: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; a: { position: number; frame: number; slot: number };
+  } | null = null;
+  /** The last ground's homes (ground.ts homesOf), so a late-arriving home atlas can be filled in. */
+  private lastHomes: readonly { cell: number; set: number }[] = [];
+  /** The homes pass (/test only): each skinned player's home picture on their home tile. */
+  private homes: {
+    texture: WebGLTexture; mesh: WebGLBuffer; slots: WebGLBuffer; vertexCount: number;
+    box: SpillBox; grid: readonly [number, number]; cells: Set<number>;
+  } | null = null;
   /** The overhang pass (sphere/overhang.ts): /test only, built when its atlas arrives. */
   private spill: {
     program: WebGLProgram; texture: WebGLTexture; mesh: WebGLBuffer; slots: WebGLBuffer;
@@ -472,38 +483,29 @@ export class PlanetRenderer {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.look);
     this.lastSkin = Uint8Array.from(ground.skin);
     this.lastKind = Uint8Array.from(ground.kind);
+    this.lastHomes = ground.homes;
+    this.fillHomes();
     this.fillSpill();
   }
-  /**
-   * THE OVERHANG ATLAS (/test only; sphere/overhang.ts). `table[set * 9 + picture]` is the slot of
-   * that ground tile's art outside its hex, or -1 when it has none. Uploaded once, premultiplied and
-   * mipmapped; the quads are built once here, never on the live planet.
-   */
-  setSpill(atlas: TexImageSource, table: ArrayLike<number>, box: SpillBox, grid: readonly [number, number]) {
-    const gl = this.gl;
-    if (this.disposed || gl.isContextLost()) return;
-    if (!this.spill) {
+  /** One program for the overhang and the homes: the same picture warp, lighting and grain. */
+  private overhangPass() {
+    if (!this.overhangProgram) {
+      const gl = this.gl;
       const program = this.program(overhangVertex(EYE), overhangFragment(EYE));
-      const texture = gl.createTexture();
-      if (!texture) throw Error('Graphics texture unavailable');
-      const built = overhangMesh(this.sphere, this.north);
-      const slotLook = new Uint8Array(built.vertexCount);
       const u: Record<string, WebGLUniformLocation | null> = {};
       for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uSpill', 'uSpillGrid', 'uSpillBox', 'uSelected', 'uSelectedReach']) u[name] = gl.getUniformLocation(program, name);
-      this.spill = {
-        program, texture, mesh: this.buffer(gl.ARRAY_BUFFER, built.data),
-        slots: this.buffer(gl.ARRAY_BUFFER, slotLook, gl.DYNAMIC_DRAW),
-        slotLook, start: built.start, vertexCount: built.vertexCount, table: new Int16Array(0), box, grid, any: false, u,
+      this.overhangProgram = {
+        program, u,
         a: { position: gl.getAttribLocation(program, 'aPosition'), frame: gl.getAttribLocation(program, 'aFrame'), slot: gl.getAttribLocation(program, 'aSlot') },
       };
-      this.bytes += built.data.byteLength + slotLook.byteLength;
     }
-    const spill = this.spill;
-    spill.table = Int16Array.from(table);
-    spill.box = box;
-    spill.grid = grid;
+    return this.overhangProgram;
+  }
+  /** Upload one premultiplied, mipmapped atlas into `texture` on unit 2 (overhang and homes). */
+  private uploadArt(texture: WebGLTexture, atlas: TexImageSource) {
+    const gl = this.gl;
     gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, spill.texture);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
     // Premultiplied, so the mipmaps of a soft edge never darken toward the transparent black around it.
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
@@ -514,6 +516,70 @@ export class PlanetRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.activeTexture(gl.TEXTURE0);
+  }
+  /**
+   * THE HOMES ATLAS (/test only; owner, 2026-12-03). One slot per set; uploaded once when it arrives,
+   * never while the planet rests. Each skinned player's home tile then wears its set's home picture.
+   */
+  setHomes(atlas: TexImageSource, box: SpillBox, grid: readonly [number, number]) {
+    const gl = this.gl;
+    if (this.disposed || gl.isContextLost()) return;
+    this.overhangPass();
+    if (!this.homes) {
+      const texture = gl.createTexture();
+      if (!texture) throw Error('Graphics texture unavailable');
+      this.homes = {
+        texture, mesh: this.buffer(gl.ARRAY_BUFFER, new Float32Array(0), gl.DYNAMIC_DRAW),
+        slots: this.buffer(gl.ARRAY_BUFFER, new Uint8Array(0), gl.DYNAMIC_DRAW), vertexCount: 0, box, grid, cells: new Set(),
+      };
+    }
+    this.homes.box = box;
+    this.homes.grid = grid;
+    this.uploadArt(this.homes.texture, atlas);
+    this.fillHomes();
+    this.fillSpill();
+  }
+  /** The homes' quads, rebuilt only when the ground changes (a handful of cells). */
+  private fillHomes() {
+    const homes = this.homes;
+    if (!homes) return;
+    const built = homeMesh(this.sphere, this.lastHomes);
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, homes.mesh);
+    gl.bufferData(gl.ARRAY_BUFFER, built.data, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, homes.slots);
+    gl.bufferData(gl.ARRAY_BUFFER, built.slots, gl.DYNAMIC_DRAW);
+    homes.vertexCount = built.vertexCount;
+    homes.cells = new Set(this.lastHomes.map((h) => h.cell));
+  }
+  /** How many homes the planet draws (for tests). */
+  get homeCount(): number { return this.homes ? this.homes.vertexCount / 18 : 0; }
+  /**
+   * THE OVERHANG ATLAS (/test only; sphere/overhang.ts). `table[set * 9 + picture]` is the slot of
+   * that ground tile's art outside its hex, or -1 when it has none. Uploaded once, premultiplied and
+   * mipmapped; the quads are built once here, never on the live planet.
+   */
+  setSpill(atlas: TexImageSource, table: ArrayLike<number>, box: SpillBox, grid: readonly [number, number]) {
+    const gl = this.gl;
+    if (this.disposed || gl.isContextLost()) return;
+    if (!this.spill) {
+      const { program, u, a } = this.overhangPass();
+      const texture = gl.createTexture();
+      if (!texture) throw Error('Graphics texture unavailable');
+      const built = overhangMesh(this.sphere, this.north);
+      const slotLook = new Uint8Array(built.vertexCount);
+      this.spill = {
+        program, texture, mesh: this.buffer(gl.ARRAY_BUFFER, built.data),
+        slots: this.buffer(gl.ARRAY_BUFFER, slotLook, gl.DYNAMIC_DRAW),
+        slotLook, start: built.start, vertexCount: built.vertexCount, table: new Int16Array(0), box, grid, any: false, u, a,
+      };
+      this.bytes += built.data.byteLength + slotLook.byteLength;
+    }
+    const spill = this.spill;
+    spill.table = Int16Array.from(table);
+    spill.box = box;
+    spill.grid = grid;
+    this.uploadArt(spill.texture, atlas);
     this.fillSpill();
   }
   /** Whether any tile on the planet is laying its overhang over its neighbours (for tests). */
@@ -531,7 +597,9 @@ export class PlanetRenderer {
     let any = false;
     for (const c of this.sphere.cells) {
       const i = c.index, set = (skin[i] ?? 0) - 1;
-      const slot = set >= 0 && owned(kind[i]!) ? (spill.table[set * 9 + this.variant[i]!] ?? -1) : -1;
+      // A home tile wears its home's own rising art instead (setHomes), never both.
+      const home = this.homes?.cells.has(i) ?? false;
+      const slot = set >= 0 && owned(kind[i]!) && !home ? (spill.table[set * 9 + this.variant[i]!] ?? -1) : -1;
       if (slot >= 0) any = true;
       spill.slotLook.fill(slot + 1, spill.start[i]!, spill.start[i]! + OVERHANG_VERTICES_PER_CELL);
     }
@@ -673,6 +741,45 @@ export class PlanetRenderer {
       gl.disableVertexAttribArray(sf);
       gl.disableVertexAttribArray(ss);
     }
+    // 4. The homes (/test only): each skinned player's home picture on their home tile, with the
+    // overhang's own program. Drawn at every zoom: a home is its tile's own picture.
+    const homes = this.homes;
+    if (homes && homes.vertexCount > 0 && this.tileTexture) {
+      const { program, u, a } = this.overhangPass();
+      gl.useProgram(program);
+      gl.uniform4f(u.uRotation!, q[0], q[1], q[2], q[3]);
+      gl.uniform1f(u.uAspect!, at.aspect);
+      gl.uniform1f(u.uFocal!, at.f);
+      gl.uniform2f(u.uShift!, at.ox, at.oy);
+      gl.uniform2f(u.uSpillGrid!, homes.grid[0], homes.grid[1]);
+      gl.uniform4f(u.uSpillBox!, homes.box.x0, homes.box.y0, homes.box.x1, homes.box.y1);
+      const picked = this.selected === null ? null : this.sphere.cells[this.selected]!;
+      let reach = 0;
+      if (picked) for (const k of picked.corners) { const p = this.sphere.corners[k]!; reach = Math.max(reach, Math.hypot(p[0] - picked.centre[0], p[1] - picked.centre[1], p[2] - picked.centre[2])); }
+      // A home's rising art steps aside over a tapped neighbour, but never over its own tile.
+      const own = picked !== null && homes.cells.has(this.selected!);
+      gl.uniform3f(u.uSelected!, picked?.centre[0] ?? 0, picked?.centre[1] ?? 0, picked?.centre[2] ?? 0);
+      gl.uniform1f(u.uSelectedReach!, own ? 0 : reach);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, homes.texture);
+      gl.uniform1i(u.uSpill!, 2);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, homes.mesh);
+      gl.enableVertexAttribArray(a.position);
+      gl.vertexAttribPointer(a.position, 3, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(a.frame);
+      gl.vertexAttribPointer(a.frame, 2, gl.FLOAT, false, 20, 12);
+      gl.bindBuffer(gl.ARRAY_BUFFER, homes.slots);
+      gl.enableVertexAttribArray(a.slot);
+      gl.vertexAttribPointer(a.slot, 1, gl.UNSIGNED_BYTE, false, 0, 0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.TRIANGLES, 0, homes.vertexCount);
+      gl.disable(gl.BLEND);
+      gl.disableVertexAttribArray(a.position);
+      gl.disableVertexAttribArray(a.frame);
+      gl.disableVertexAttribArray(a.slot);
+    }
     if (clipped) gl.disable(gl.SCISSOR_TEST);
   }
   dispose(release = false) {
@@ -681,7 +788,9 @@ export class PlanetRenderer {
     for (const b of this.buffers) this.gl.deleteBuffer(b);
     if (this.atlas) this.gl.deleteTexture(this.atlas);
     if (this.tileTexture) this.gl.deleteTexture(this.tileTexture);
-    if (this.spill) { this.gl.deleteTexture(this.spill.texture); this.gl.deleteProgram(this.spill.program); }
+    if (this.spill) this.gl.deleteTexture(this.spill.texture);
+    if (this.homes) this.gl.deleteTexture(this.homes.texture);
+    if (this.overhangProgram) this.gl.deleteProgram(this.overhangProgram.program);
     this.gl.deleteProgram(this.space.program);
     this.gl.deleteProgram(this.ground);
     if (release) this.gl.getExtension('WEBGL_lose_context')?.loseContext();

@@ -38,7 +38,9 @@ SETS = ("forest", "ash", "water", "toxic", "cap", "dune", "sakura", "void")
 # The live site's atlas keeps the first four sets in a 2 x 2 grid (1024 px), unchanged. The /test atlas
 # (owner, 2026-12-03: Cap, Dune, Sakura and Void replace Kingdom and Dungeon) holds all eight in a
 # 4 x 2 grid (2048 x 1024, power of two); sphere/renderer.ts reads the grid from the texture's size.
-# No home is ever on the planet. The ground atlas is cut at the hex; the overhang has its own atlas.
+# The ground atlas is cut at the hex; the overhang has its own atlas. HOMES (owner, 2026-12-03: "13 okay
+# let's do it", reversing "no home on the planet"): each player's main tile wears its set's home
+# picture, from a third atlas of its own (home_atlas below).
 LIVE_SETS = 4
 # The overhang slot: board units x -48..48, y -48..0 (hex centre at 0, y down), at the ground atlas's
 # scale (80 px per 30 units), so 256 x 128 px; 4 x 4 slots in a 1024 x 512 picture (power of two).
@@ -51,6 +53,7 @@ BRIDGE_IN = 2.5  # how far inside the side that bridge reaches, board units
 MIN_RISE = 3.0  # art must reach this far past its hex side to be an overhang (hairlines reach <= 2.9), board units
 MIN_PIXELS = 50  # ...and be at least this many atlas pixels
 SPILL_DATA = ROOT / "web" / "src" / "ui" / "planetSpillData.ts"
+HOME_DATA = ROOT / "web" / "src" / "ui" / "planetHomeData.ts"
 # THE ART'S OWN EDGE SHADING IS LIFTED ON THE PLANET (owner, 2026-12-03: "connected tiles connect"). The
 # sheets darken each picture toward its sides (Garden, Volcano, Ocean 10-15%, Toxic nearly 40%): on the
 # board that frames a tile, on the planet it read as a faint seam inside one territory. Per set, the
@@ -197,6 +200,67 @@ export const PLANET_SPILL_SLOTS: Readonly<Record<string, number>> = {{ {slots} }
     return keys
 
 
+HOMES = {"forest": "home-tree", "ash": "home-volcano", "water": "home-whirlpool", "toxic": "home-reactor",
+         "cap": "home-cap", "dune": "home-dune", "sakura": "home-sakura", "void": "home-void"}
+# The home slot: board units x -48..48, y -60..36 (hex centre 0, y down), at the ground atlas's scale
+# (80 px per 30 units): 256 x 256 px, 4 x 2 slots in a 1024 x 512 picture (power of two).
+HOME_BOX = (-48.0, 48.0, -60.0, 36.0)
+HOME_CELL = 256
+HOME_GRID = (4, 2)
+HOME_EDGE_FADE = 1.2  # board units: the home's own hex fades in from its sides, so the tile's outline shows
+
+
+def home_atlas(lifts: dict[str, Callable[[np.ndarray], np.ndarray]]) -> None:
+    """planet-homes-8.webp: each set's home picture, laid over its tile on the planet.
+
+    Inside the hex the picture is solid (its soft rim filled from its own art, as the ground is),
+    lifted at the sides like its set's ground, and eased in over HOME_EDGE_FADE from the sides so the
+    tile's black outline and its neighbours meet it exactly as any other tile. Outside the hex only art
+    that really rises is kept (the overhang's own rule, MIN_RISE), bridged into the tile and feathered.
+    """
+    x0, x1, y0, y1 = HOME_BOX
+    k = HOME_CELL / (x1 - x0)
+    assert abs(k - HOME_CELL / (y1 - y0)) < 1e-9 and abs(k - (CELL / 2) / S) < 1e-9
+    yy, xx = np.mgrid[0:HOME_CELL, 0:HOME_CELL]
+    sdf = hex_sdf((xx + 0.5) / k + x0, (yy + 0.5) / k + y0)
+    inside = sdf <= 0
+    gx, gy = HOME_GRID
+    atlas = Image.new("RGBA", (HOME_CELL * gx, HOME_CELL * gy))
+    text = DATA.read_text()
+    for slot, name in enumerate(SETS):
+        key = HOMES[name]
+        m = re.search(r"'%s': \{ x: (-?[\d.]+), y: (-?[\d.]+), w: ([\d.]+), h: ([\d.]+)" % key, text)
+        x, y, w, h = (float(v) for v in m.groups())
+        src = Image.open(ART / f"{key}.webp").convert("RGBA").resize((round(w * k), round(h * k)), Image.LANCZOS)
+        cell = Image.new("RGBA", (HOME_CELL, HOME_CELL))
+        cell.alpha_composite(src, (round((x - x0) * k), round((y - y0) * k)))
+        a = np.asarray(cell).astype(np.float32)
+        filled = fill_from_solid(a.astype(np.uint8), (a[..., 3] > 200) & inside).astype(np.float32)
+        pieces = [piece for piece in components((a[..., 3] > 25) & (sdf > EDGE))
+                  if sdf[piece].max() >= MIN_RISE and piece.sum() >= MIN_PIXELS]
+        kept = np.logical_or.reduce(pieces) if pieces else np.zeros(sdf.shape, bool)
+        near = np.asarray(Image.fromarray(kept.astype(np.uint8) * 255, "L")
+                          .filter(ImageFilter.MaxFilter(2 * round(BRIDGE * k) + 1))
+                          .filter(ImageFilter.GaussianBlur(k * 0.6))).astype(np.float32) / 255.0
+        rising = a[..., 3] / 255.0 * near * np.clip((sdf + BRIDGE_IN) / 1.0, 0.0, 1.0)
+        hexed = np.clip(-sdf / HOME_EDGE_FADE, 0.0, 1.0)
+        alpha = np.maximum(hexed, rising)
+        # Inside the hex the filled picture; where art rises over a side, the art's own colour.
+        rgb = np.where((inside & ~(near > 0.5))[..., None], filled[..., :3], a[..., :3])
+        lift = lifts[name](-sdf)
+        lift = 1.0 + (lift - 1.0) * np.clip(1.0 - sdf, 0.0, 1.0)
+        rgb = (rgb * lift[..., None]).clip(0, 255)
+        out = np.dstack([rgb, alpha * 255.0]).round().clip(0, 255).astype(np.uint8)
+        atlas.alpha_composite(Image.fromarray(out, "RGBA"), ((slot % gx) * HOME_CELL, (slot // gx) * HOME_CELL))
+    atlas.save(ART / "planet-homes-8.webp", "WEBP", quality=88, method=6)
+    HOME_DATA.write_text(f"""// GENERATED by scripts/build-planet-tiles.py — do not edit by hand.
+// The planet's home atlas (planet-homes-8.webp, /test only): one slot per set, in PLANET_TILE_SETS
+// order, each covering this box of board units (hex centre at 0, circumradius 30, y down).
+export const PLANET_HOME_BOX = {{ x0: {x0}, x1: {x1}, y0: {y0}, y1: {y1} }} as const;
+export const PLANET_HOME_GRID = [{gx}, {gy}] as const;
+""")
+
+
 def cell_depth() -> np.ndarray:
     """Each ground-cell pixel's depth inside its hexagon, in board units (negative outside)."""
     k = (CELL / 2) / S
@@ -236,7 +300,31 @@ def hex_mask(size: int) -> np.ndarray:
     return ((y <= math.sqrt(3) / 2 * r) & (math.sqrt(3) * x + y <= math.sqrt(3) * r)).astype(np.float32)
 
 
+def set_lifts() -> dict[str, Callable[[np.ndarray], np.ndarray]]:
+    """Each set's edge lift, measured exactly as main() measures it (for --homes alone)."""
+    place = placements()
+    k = (CELL / 2) / S
+    mask = hex_mask(CELL)
+    out = {}
+    for name in SETS:
+        filled = []
+        for i in range(9):
+            key = f"{name}-0{i + 1}"
+            x, y, w, h = place[key]
+            src = Image.open(ART / f"{key}.webp").convert("RGBA").resize((round(w * k), round(h * k)), Image.LANCZOS)
+            cell = Image.new("RGBA", (CELL, CELL))
+            cell.alpha_composite(src, (round(CELL / 2 + x * k), round(CELL / 2 + y * k)))
+            a = np.asarray(cell)
+            filled.append(fill_from_solid(a, (a[..., 3] > 200) & (mask > 0)))
+        out[name] = edge_lift(filled)
+    return out
+
+
 def main() -> None:
+    if "--homes" in sys.argv:
+        home_atlas(set_lifts())
+        print("  planet-homes-8.webp")
+        return
     place = placements()
     k = (CELL / 2) / S  # px per board unit
     mask = hex_mask(CELL)
@@ -279,6 +367,8 @@ def main() -> None:
     print("  planet-all-8.webp")
     keys = spill_atlas(place, lifts)
     print(f"  planet-spill-8.webp: {len(keys)} overhanging tiles ({', '.join(keys)})")
+    home_atlas(lifts)
+    print("  planet-homes-8.webp")
 
 
 if __name__ == "__main__":
