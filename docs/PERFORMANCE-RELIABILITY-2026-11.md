@@ -906,3 +906,22 @@ Build, same settings, before (`aeb70d4b`) against after: 684 game files both tim
 
 Level. Not re-run: `performance-offline-soak.ts`, `motion-cost.ts`, the online soak, and anything on a
 real phone.
+
+### Invitation inbox backs off during an outage (2026-12-03)
+
+The challenge listener (`web/src/online/live/center.ts`) asked the inbox every 4 s for as long as
+the read kept failing, so a phone on a dead network (or a server that is down) made a paid call
+every 4 s for the whole session. A failing read now waits 4, 8, 16, then 30 s (the idle safety
+net); the first good answer, a ping or a return to the page reads at once and goes back to the
+ordinary rhythm. No new timer: the same single poll timeout, re-armed with a longer delay.
+
+Measured on a futa05 /test build with the API port refusing (Chromium phone, 60 s on the menu,
+`/players/me/challenges` calls): **19 before, 7 after** (at 1, 1, 2, 4, 8, 16, 31 s), then 2 a
+minute. The Realtime socket's own retry already backed off (1, 2, 4, 8, 16, 31 s) and is unchanged.
+Pinned by `web/tests/live-center.test.ts` ("backs off while the inbox keeps failing").
+
+Also found in the same idle probe and left as it is (owner-designed): in a match with nobody
+touching the phone, 27 CSS animations keep running (the seven dust motes, the warm pass, four board
+glints, the draw/throw pile breathe and glow, the LED's turn alarm and the hand's breath). Most of
+them are the "your turn" signals, so pausing only the decorative ones would not let the compositor
+rest; an idle rest for the whole set is a design decision for the owner.
