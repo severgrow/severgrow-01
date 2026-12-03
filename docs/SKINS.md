@@ -231,7 +231,7 @@ side and not covered here.
 - **Earned sets (owner, 2026-12-03): Dune at level 30, Ocean at 60, Void at 100.** Owned once the
   server's OWN verified campaign record (`campaignHighestLevel`, the first-clear receipts) reaches
   that level (`CAMPAIGN_SKIN_LEVELS`). The client is never trusted for this. **Void is never sold.**
-- **Sold sets: Sakura, Toxic, Cap** (`SKINS_FOR_SALE`). Owned through a row in
+- **Sold sets: Sakura, Toxic, Cap, £5.99 each** (`SKINS_FOR_SALE`; owner, 2026-12-03; seller of record: Paddle; draft terms in `docs/SKINS-SALES-TERMS-DRAFT.md`). Owned through a row in
   `player_skin_ownership` (migration `server/migrations/0037_skin_ownership.sql`): `player_id`,
   `skin_id`, `source` (`purchase` | `campaign` | `grant`), `granted_at`; primary key
   `(player_id, skin_id)`; RLS on, `anon` and `authenticated` revoked. There is no checkout yet
