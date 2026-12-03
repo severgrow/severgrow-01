@@ -352,7 +352,8 @@ describe('a won game\'s tile goes to the planet', () => {
   it('lands on the simulated world\'s free tile, which then wears the game\'s own ring for a chosen tile', () => {
     expect(planet).toContain('const landing = landingTile(claims, { sphere, map });');
     expect(planet).toContain('const after = groundOf(sphere, map, { cells: [], claims: [...claims, { cellId: landing, ...SIM_YOU }], me: SIM_YOU.ownerId, growAnywhere: true });');
-    expect(planet).toContain('renderer.setGround(mine ? after : before, mine ? landingCell : null, []);');
+    // (the ring is the won tile's alone: a tile lost to the land beside it wears none)
+    expect(planet).toContain('renderer.setGround(lost ? taken : mine ? after : before, mine && !lost ? landingCell : null, []);');
     expect(planet).toContain('const landQ = homeQuat(sphere, map, landing) as Quat;');
   });
 
@@ -394,7 +395,18 @@ describe('a won game\'s tile goes to the planet', () => {
     expect(planet).toContain('spot: (q, zoom) => {');
     expect(ending).toContain('planet.mix(planet.landQ, planet.restQ(u - w.pullFrom), pull)');
     expect(ending).toContain('const spot = planet.spot(q, zoom);');
-    expect(ending).toContain('if (rest && pull > 0) {');
+    // (a won game's light; a lost game has none left to keep in sight)
+    expect(ending).toContain('if (!lost && rest && pull > 0) beacon(rest,');
+  });
+
+  it('turns the same ending over for a lost game: the lit tile is there first, and is taken', () => {
+    // owner, 2026-12-03: "when clip is lost ... make it loose a tile rather than grow ... reusing
+    // what we have, but make it loosing the tile on the planet"
+    expect(planet).toContain('claims: [...claims, { cellId: landing, ...takerOf(claims, landing, { sphere, map }) }], me: null');
+    expect(ending).toContain('const lost = !!w.lost;');
+    expect(ending).toContain('mine: !landed, taken: landed');
+    expect(ending).toContain('if (lost) g.drawImage(planet.takenTile,');
+    expect(ending).toContain('if (lost && seen && !landed) beacon(seen,');
   });
 
   it('still makes a clip where the planet cannot be drawn', () => {
