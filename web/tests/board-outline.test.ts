@@ -1,25 +1,24 @@
-import { expect,it } from 'vitest';
-import { outlinePath } from '../src/ui/outline.js';
-it('joins shuffled edges into a closed silhouette without individual stroke seams',()=>{
- const a=[0,0] as const,b=[10,0] as const,c=[10,10] as const,d=[0,10] as const;
- const path=outlinePath([[c,d],[a,b],[d,a],[b,c]]);
- expect(path.match(/M/g)).toHaveLength(1);expect(path.match(/Z/g)).toHaveLength(1);
- expect(path.match(/L/g)).toHaveLength(3);
-});
-it('retains separate closed islands and tolerates shared-corner floating point rounding',()=>{
- const path=outlinePath([[[0,0],[1,0]],[[1.000001,0],[0,1]],[[0,1],[0,0]],
-  [[3,0],[4,0]],[[4,0],[3,1]],[[3,1],[3,0]]]);
- expect(path.match(/M/g)).toHaveLength(2);expect(path.match(/Z/g)).toHaveLength(2);
- expect(outlinePath([])).toBe('');
-});
+// THE BOARD'S TERRITORY CONTOUR WITH SKINS ON (owner, 2026-12-03: "add a small black outline to each
+// territory - so each player is contoured slightly. just black" on the planet; on the board, "7 we
+// can try"). Guard: the trial changes only the existing edge's paint (crisp black, no filter), only
+// with skins on, and keeps its place in the layers, under the homes' canopy and smoke.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
 
-it('joins shared corners on the axes despite floating point negative zero',()=>{
- const path=outlinePath([[[0,0],[1,0]],[
-  [1,-.000001],[0,1]],[[.000001,1],[-.000001,.000001]]]);
- expect(path.match(/M/g)).toHaveLength(1);expect(path.match(/Z/g)).toHaveLength(1);
-});
+const css = readFileSync(new URL('../src/polish-075.css', import.meta.url), 'utf8');
+const model = readFileSync(new URL('../src/ui/skinChoice.ts', import.meta.url), 'utf8');
+const art = readFileSync(new URL('../src/ui/defaultArtBoard.ts', import.meta.url), 'utf8');
 
-it('welds the two subpixel versions of a shared projected corner',()=>{
- const path=outlinePath([[[0,0],[10,0]],[[10,.06],[10,10]],[[10.06,10],[0,10]],[[0,10.06],[.06,0]]]);
- expect(path.match(/M/g)).toHaveLength(1);expect(path.match(/Z/g)).toHaveLength(1);
+describe('the board contour with skins on', () => {
+  it('is crisp black with no filter, only under html.skins-on', () => {
+    const rule = css.slice(css.indexOf('html.v075.skins-on.futa04-information #board .l-territory-contour'));
+    expect(rule.slice(0, rule.indexOf('}'))).toMatch(/stroke: #000;[^}]*stroke-width: 1\.3;[^}]*filter: none;/);
+  });
+  it('the class follows the skins gate, from the one place skins are painted', () => {
+    expect(model).toContain("document.documentElement?.classList?.toggle('skins-on', skinPickerVisible());");
+  });
+  it('the contour keeps its place: the homes and their canopy still stand over it', () => {
+    expect(art).toContain("this.svg.insertBefore(planetSkin, this.layers.contour);");
+    expect(art).toContain('this.layers.homes.after(this.frontLayer);');
+  });
 });

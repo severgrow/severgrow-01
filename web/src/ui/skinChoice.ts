@@ -249,6 +249,8 @@ const apply = () => {
   const paint = resolveSeatSkins(mine, theirs);
   setFaSides(boardSkinFor(paint.mine, 'forest'), boardSkinFor(paint.theirs, 'ash'));
   setFaBackground(current.background);
+  // Skins on: the board's territory edge is the planet's crisp black contour (polish-075.css).
+  if (typeof document !== 'undefined') document.documentElement?.classList?.toggle('skins-on', skinPickerVisible());
 };
 apply();
 
