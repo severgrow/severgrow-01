@@ -9,13 +9,13 @@
 // Cheap by construction:
 //   * /test only: the pass exists only when the planet is handed the overhang atlas
 //     (ui/forestAsh.ts faPlanetSpill), so the live planet compiles, allocates and draws nothing new;
-//   * one quad per cell, built once; a cell whose picture has no overhang collapses its quad in the
-//     vertex shader (no fragments at all), so only the few overhanging tiles cost anything;
+//   * three triangles per cell, built once; a cell whose picture has no overhang collapses them in
+//     the vertex shader (no fragments at all), so only the few overhanging tiles cost anything;
 //   * the atlas is uploaded once when it arrives, never while the planet rests; attribute locations
 //     are looked up once.
 // No owner colour here either (owner, 2026-12-03): the overhang is the picture alone.
-import { HALF_STEP } from './tile-face.js';
-import type { Sphere, V3 } from './geometry.js';
+import { latticePicture } from './tile-face.js';
+import { latticeMap, type Sphere, type V3 } from './geometry.js';
 
 /** The box of board units every atlas slot covers (hex centre 0, circumradius 30, y down). */
 export type SpillBox = { readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number };
@@ -28,58 +28,82 @@ export type SpillBox = { readonly x0: number; readonly x1: number; readonly y0: 
  */
 export const BOARD_PER_FRAME = 30 * .94;
 const HEX = BOARD_PER_FRAME;
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const unit = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
 /**
- * One quad per cell over the box's footprint, in the cell's own tile frame (sphere/tile-face.ts: the
- * same basis, radius and half-hex turn the ground pass samples its picture in), lifted back onto the
- * sphere. Cells are ordered north to south so a southern tile's overhang lands over a northern one's.
- * Each vertex is x, y, z, frameX, frameY; `start[cell]` is the cell's first vertex (6 per cell).
+ * LOWER TILES OVER UPPER ONES, AS THE PICTURES STAND (the board's rule). Every hexagon has a place on
+ * the flat map (geometry.ts latticeMap), and its picture stands on that map's lattice (tile-face.ts
+ * latticePicture): the picture's top faces flat north-west-by-north, 120 degrees round from flat
+ * east. So tiles are drawn in order of how high they sit along that direction on the flat map, top
+ * first: each tile after the three neighbours across its picture's upper sides (flat NE, NW and W),
+ * wherever the map's neighbours are the planet's. (No single order can hold all round a sphere; it
+ * slips only along the map's seams round the twelve pentagons.) Pentagons, never skinned, go first.
  */
-export function overhangMesh(sphere: Sphere, north: V3, box: SpillBox) {
+export function drawOrder(sphere: Sphere, north: V3): number[] {
+  const map = latticeMap(sphere);
+  const height = (index: number) => {
+    const id = map.flatOf.get(index);
+    if (!id) return Infinity;
+    const [q, r] = id.split(',').map(Number) as [number, number];
+    // Flat (pointy-top axial) position, screen y up, along the picture's up (cos 120, sin 120).
+    const x = Math.sqrt(3) * (q + r / 2), y = -1.5 * r;
+    return -0.5 * x + Math.sqrt(3) / 2 * y;
+  };
+  const latitude = (i: number) => dot(sphere.cells[i]!.centre, north);
+  return sphere.cells.map((c) => c.index).sort((a, b) => (height(b) - height(a)) || (latitude(b) - latitude(a)));
+}
+
+/** Vertices per cell: three triangles, one per upper sector of the hexagon (NE, N, NW). */
+export const OVERHANG_VERTICES_PER_CELL = 9;
+/**
+ * How far each upper sector is extended, in tile radii: enough to hold the whole slot box (the
+ * frame's footprint of SPILL_BOX) at its widest, x 1.7 and y 1.7, inside the three extended sectors.
+ */
+const REACH = 2.8;
+
+/**
+ * THE OVERHANG GROWS OUT OF ITS TILE'S OWN PICTURE. The ground lays the picture's hexagon exactly onto
+ * the tile (tile-face.ts latticePicture): a piecewise warp, one triangle per sector from the centre.
+ * The overhang uses the SAME warp, extended: each of the three upper sectors (corner 0 to 1, 1 to 2,
+ * 2 to 3, flat-top) is one big triangle from the tile's centre out to REACH times its two corners, so
+ * the art above a side lines up with the art below it on any tile, however irregular. Cells are
+ * drawn after the tiles above them (drawOrder), so a lower tile's overhang lands over an upper one's. Each vertex is
+ * x, y, z, frameX, frameY; `start[cell]` is the cell's first vertex. Pentagons (never skinned) get an
+ * empty, collapsed fan.
+ */
+export function overhangMesh(sphere: Sphere, north: V3) {
   const cells = sphere.cells;
-  const order = cells.map((c) => c.index).sort((a, b) => dot(cells[b]!.centre, north) - dot(cells[a]!.centre, north));
-  const data = new Float32Array(cells.length * 6 * 5);
+  const map = latticeMap(sphere);
+  const order = drawOrder(sphere, north);
+  const data = new Float32Array(cells.length * OVERHANG_VERTICES_PER_CELL * 5);
   const start = new Int32Array(cells.length);
-  // The frame's footprint of the box: x right, y UP (the board's y runs down).
-  const xl = box.x0 / HEX, xr = box.x1 / HEX, yb = -box.y1 / HEX, yt = -box.y0 / HEX;
-  const back = Math.cos(HALF_STEP), side = Math.sin(HALF_STEP);
-  let o = 0;
   order.forEach((index, n) => {
     const c = cells[index]!;
-    const centre = c.centre;
-    // tile-face.ts stampCoordinates, inverted: the same `up`, x and y axes, and corner radius.
-    const up: V3 = Math.abs(dot(north, centre)) < .99 ? north : Math.abs(centre[0]) < .9 ? [1, 0, 0] : [0, 0, 1];
-    const ax = unit(cross(up, centre));
-    const ay = cross(centre, ax);
+    start[index] = n * OVERHANG_VERTICES_PER_CELL;
     const corners = c.corners.map((k) => sphere.corners[k]!);
-    const local = corners.map((p) => { const d: V3 = [p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]]; return [dot(d, ax), dot(d, ay)] as const; });
-    const radius = Math.max(...local.map(([x, y]) => Math.hypot(x, y)), 1e-8);
-    // Undo the frame's half-hex turn (tile-face.ts turns by -HALF_STEP).
-    const lift = (fx: number, fy: number): V3 => {
-      const gx = fx * back - fy * side, gy = fx * side + fy * back;
-      return unit([
-        centre[0] + radius * (gx * ax[0] + gy * ay[0]),
-        centre[1] + radius * (gx * ax[1] + gy * ay[1]),
-        centre[2] + radius * (gx * ax[2] + gy * ay[2]),
-      ]);
-    };
-    // Wind the quad the way the ground fan winds (centre, corner 0, corner 1), so it faces the same
-    // way: front on the near side, culled with the far side.
-    const [a, b] = [local[0]!, local[1]!];
-    const ccw = a[0] * b[1] - a[1] * b[0] > 0;
-    const quad: [number, number][] = [[xl, yb], [xr, yb], [xr, yt], [xl, yt]];
-    const tris = ccw ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
-    start[index] = n * 6;
-    for (const t of tris) {
-      const [fx, fy] = quad[t]!;
-      const p = lift(fx, fy);
-      data[o++] = p[0]; data[o++] = p[1]; data[o++] = p[2]; data[o++] = fx; data[o++] = fy;
+    const picture = latticePicture(sphere, map, index);
+    let o = start[index]! * 5;
+    if (!picture) { for (let v = 0; v < OVERHANG_VERTICES_PER_CELL; v++) { data.set(c.centre, o); o += 5; } return; }
+    // Which measured corner wears the picture's corner k (0 = east, then counter-clockwise).
+    const at = (k: number) => corners[picture.findIndex(([x, y]) => Math.abs(x - Math.cos(k * Math.PI / 3)) < 1e-6 && Math.abs(y - Math.sin(k * Math.PI / 3)) < 1e-6)]!;
+    const out = (p: V3): V3 => unit([
+      c.centre[0] + REACH * (p[0] - c.centre[0]), c.centre[1] + REACH * (p[1] - c.centre[1]), c.centre[2] + REACH * (p[2] - c.centre[2]),
+    ]);
+    // Wind as the ground fan winds (centre, corner 0, corner 1, in the picture's frame), so it faces
+    // the same way.
+    const [f0, f1] = [picture[0]!, picture[1]!];
+    const groundCcw = f0[0] * f1[1] - f0[1] * f1[0] > 0;
+    for (let k = 0; k < 3; k++) {
+      const a: [V3, number, number] = [out(at(k)), REACH * Math.cos(k * Math.PI / 3), REACH * Math.sin(k * Math.PI / 3)];
+      const b: [V3, number, number] = [out(at(k + 1)), REACH * Math.cos((k + 1) * Math.PI / 3), REACH * Math.sin((k + 1) * Math.PI / 3)];
+      const centre: [V3, number, number] = [c.centre, 0, 0];
+      for (const [p, fx, fy] of groundCcw ? [centre, a, b] : [centre, b, a]) {
+        data[o++] = p[0]; data[o++] = p[1]; data[o++] = p[2]; data[o++] = fx; data[o++] = fy;
+      }
     }
   });
-  return { data, start, vertexCount: cells.length * 6 };
+  return { data, start, vertexCount: cells.length * OVERHANG_VERTICES_PER_CELL };
 }
 
 /** The pass's vertex shader; `eye` is the camera's distance (renderer.ts EYE). */

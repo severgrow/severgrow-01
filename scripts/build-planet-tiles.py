@@ -1,6 +1,7 @@
 """The planet's tile atlases: each territory set's nine plain tiles, cut to their hex, 3 x 3.
 
-Usage: python3 scripts/build-planet-tiles.py   (after scripts/build-forest-ash.py)
+Usage: python3 scripts/build-planet-tiles.py [--live]   (after scripts/build-forest-ash.py; --live also
+rewrites the live site's frozen planet-all.webp)
 
 Reads the exported sprites (web/src/assets/forest-ash/<set>-0N.webp) and their placements
 (web/src/ui/forestAshData.ts) and writes web/src/assets/forest-ash/planet-<set>.webp: a 3 x 3 atlas of
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -44,7 +46,9 @@ SPILL_CELL = (256, 128)
 SPILL_GRID = (4, 4)
 EDGE = 1.3  # board units of soft sprite rim dropped past the hex line (~3.5 px)
 BRIDGE = 4.0  # how near real overhang the hex's own edge art is kept, board units
-BRIDGE_IN = 2.5  # how far inside the side that bridge reaches, board units (past the planet's seam)
+BRIDGE_IN = 2.5  # how far inside the side that bridge reaches, board units
+MIN_RISE = 3.0  # art must reach this far past its hex side to be an overhang (hairlines reach <= 2.9), board units
+MIN_PIXELS = 50  # ...and be at least this many atlas pixels
 SPILL_DATA = ROOT / "web" / "src" / "ui" / "planetSpillData.ts"
 
 
@@ -68,46 +72,111 @@ def spilling() -> list[str]:
     return out
 
 
+def hex_sdf(bx: np.ndarray, by: np.ndarray, radius: float = S) -> np.ndarray:
+    """Board units outside a flat-top hex of this circumradius (negative inside), by its apothems."""
+    apothem = math.sqrt(3) / 2 * radius
+    return np.maximum(np.abs(by) - apothem, (math.sqrt(3) * np.abs(bx) + np.abs(by)) / 2 - apothem)
+
+
+def components(mask: np.ndarray) -> list[np.ndarray]:
+    """The 8-connected pieces of a small boolean mask, each as its own mask."""
+    seen = np.zeros(mask.shape, bool)
+    h, w = mask.shape
+    out = []
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if seen[y0, x0]:
+            continue
+        piece = np.zeros(mask.shape, bool)
+        stack = [(y0, x0)]
+        seen[y0, x0] = True
+        while stack:
+            y, x = stack.pop()
+            piece[y, x] = True
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    ny, nx = y + dy, x + dx
+                    if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not seen[ny, nx]:
+                        seen[ny, nx] = True
+                        stack.append((ny, nx))
+        out.append(piece)
+    return out
+
+
+def fill_from_solid(rgba: np.ndarray, solid: np.ndarray) -> np.ndarray:
+    """Every pixel's colour from the nearest SOLID art, grown outward ring by ring (opaque RGB).
+
+    A planet tile is drawn by sampling its picture, and a picture's transparent surround (or a soft
+    rim) holds no colour worth sampling: zoomed out, mipmaps would blend it in as a dark contour, and
+    any sample past the art reads as blocks. Filled, every texel is the art's own colour.
+    """
+    rgb = rgba[..., :3].astype(np.float64)
+    known = solid.copy()
+    acc = rgb * known[..., None]
+    weight = known.astype(np.float64)
+    for _ in range(max(rgb.shape[:2])):
+        if known.all():
+            break
+        pad_a = np.pad(acc, ((1, 1), (1, 1), (0, 0)), mode="edge")
+        pad_w = np.pad(weight, 1, mode="edge")
+        h, w = known.shape
+        sum_a = sum(pad_a[dy:dy + h, dx:dx + w] for dy in range(3) for dx in range(3))
+        sum_w = sum(pad_w[dy:dy + h, dx:dx + w] for dy in range(3) for dx in range(3))
+        grow = ~known & (sum_w > 0)
+        rgb[grow] = sum_a[grow] / sum_w[grow][:, None]
+        known = known | grow
+        acc = rgb * known[..., None]
+        weight = known.astype(np.float64)
+    return rgb.round().clip(0, 255).astype(np.uint8)
+
+
 def spill_atlas(place: dict[str, tuple[float, float, float, float]]) -> list[str]:
-    """planet-spill-8.webp and planetSpillData.ts: each overhanging tile's art outside its hex."""
-    keys = spilling()
+    """planet-spill-8.webp and planetSpillData.ts: each overhanging tile's art that RISES over its hex.
+
+    Only real rising art counts (owner, 2026-12-03: "everything has to look beautiful"): a piece of
+    art outside the hex is kept only when it reaches at least MIN_RISE board units past the side. A
+    hairline the sheet's painting leaves along a slanted side is not an overhang; on the planet it
+    read as a broken dark line between two tiles. A tile whose art only grazes its sides gets no slot.
+    Near what is kept, the slot also keeps the tile's own art from BRIDGE_IN units inside the side, so
+    the overhang grows out of its tile without a step, and its edges are feathered.
+    """
+    candidates = spilling()
     cw, ch = SPILL_CELL
     gx, gy = SPILL_GRID
-    assert len(keys) <= gx * gy, f"{len(keys)} overhanging tiles, {gx * gy} slots"
     x0, x1, y0, y1 = SPILL_BOX
     k = cw / (x1 - x0)
     assert abs(k - ch / (y1 - y0)) < 1e-9 and abs(k - (CELL / 2) / S) < 1e-9
-    # Board coordinates of every slot pixel's centre; keep only what lies outside the flat-top hex,
-    # grown by EDGE board units: the sprite's own soft rim sits just past the hex line, and on the
-    # planet it would read as a dark seam along every upper edge (the ground pass draws the hex).
     yy, xx = np.mgrid[0:ch, 0:cw]
-    bx = (xx + 0.5) / k + x0
-    by = (yy + 0.5) / k + y0
-    def within(radius: float) -> np.ndarray:
-        return (np.abs(by) <= math.sqrt(3) / 2 * radius) & (math.sqrt(3) * np.abs(bx) + np.abs(by) <= math.sqrt(3) * radius)
-    outside = ~within(S + EDGE * 2 / math.sqrt(3))  # past the hex grown by EDGE (as an apothem)
-    # WHERE ART REALLY RISES, IT BRIDGES ITS OWN EDGE: the planet draws a dark seam along every tile
-    # side, and the art crossing it must hide it as on the board. So near real overhang (within
-    # BRIDGE units of it) the slot keeps everything down to BRIDGE_IN units inside the side, the soft
-    # rim included: the same art the ground pass shows there, at the same scale, so it joins seamlessly.
-    atlas = Image.new("RGBA", (cw * gx, ch * gy))
-    for slot, key in enumerate(keys):
+    sdf = hex_sdf((xx + 0.5) / k + x0, (yy + 0.5) / k + y0)
+    cells: list[tuple[str, np.ndarray]] = []
+    for key in candidates:
         x, y, w, h = place[key]
         src = Image.open(ART / f"{key}.webp").convert("RGBA").resize((round(w * k), round(h * k)), Image.LANCZOS)
         cell = Image.new("RGBA", (cw, ch))
         cell.alpha_composite(src, (round((x - x0) * k), round((y - y0) * k)))
         a = np.asarray(cell).astype(np.float32)
-        rising = Image.fromarray(((a[..., 3] > 25) & outside).astype(np.uint8) * 255, "L")
-        near = np.asarray(rising.filter(ImageFilter.MaxFilter(2 * round(BRIDGE * k) + 1))) > 0
-        a[..., 3] *= outside | (~within(S - BRIDGE_IN * 2 / math.sqrt(3)) & near)
-        atlas.alpha_composite(Image.fromarray(a.round().astype(np.uint8), "RGBA"), ((slot % gx) * cw, (slot // gx) * ch))
+        pieces = [piece for piece in components((a[..., 3] > 25) & (sdf > EDGE))
+                  if sdf[piece].max() >= MIN_RISE and piece.sum() >= MIN_PIXELS]
+        if not pieces:
+            continue
+        kept = Image.fromarray((np.logical_or.reduce(pieces)).astype(np.uint8) * 255, "L")
+        near = kept.filter(ImageFilter.MaxFilter(2 * round(BRIDGE * k) + 1)).filter(ImageFilter.GaussianBlur(k * 0.6))
+        feather = np.clip((sdf + BRIDGE_IN) / 1.0, 0.0, 1.0)  # one board unit of fade at the inner end
+        a[..., 3] *= np.asarray(near).astype(np.float32) / 255.0 * feather
+        cells.append((key, a))
+    keys = [key for key, _ in cells]
+    assert len(keys) <= gx * gy, f"{len(keys)} overhanging tiles, {gx * gy} slots"
+    atlas = Image.new("RGBA", (cw * gx, ch * gy))
+    for slot, (key, a) in enumerate(cells):
+        atlas.alpha_composite(Image.fromarray(a.round().clip(0, 255).astype(np.uint8), "RGBA"), ((slot % gx) * cw, (slot // gx) * ch))
     atlas.save(ART / "planet-spill-8.webp", "WEBP", quality=88, method=6)
     slots = ", ".join(f"'{key}': {i}" for i, key in enumerate(keys))
     SPILL_DATA.write_text(f"""// GENERATED by scripts/build-planet-tiles.py — do not edit by hand.
 // The planet's overhang atlas (planet-spill-8.webp, /test only): which ground tile wears which slot,
-// and the box of board units (hex centre at 0, circumradius 30, y down) every slot covers.
+// and the box of board units (hex centre at 0, circumradius 30, y down) every slot covers. Only art
+// that rises at least {MIN_RISE:g} board units past its hex is an overhang here.
 export const PLANET_SPILL_BOX = {{ x0: {x0}, x1: {x1}, y0: {y0}, y1: {y1} }} as const;
 export const PLANET_SPILL_GRID = [{gx}, {gy}] as const;
+export const PLANET_SPILL_MIN_RISE = {MIN_RISE};
 export const PLANET_SPILL_SLOTS: Readonly<Record<string, number>> = {{ {slots} }};
 """)
     return keys
@@ -136,17 +205,26 @@ def main() -> None:
             src = Image.open(ART / f"{key}.webp").convert("RGBA").resize((round(w * k), round(h * k)), Image.LANCZOS)
             cell = Image.new("RGBA", (CELL, CELL))
             cell.alpha_composite(src, (round(CELL / 2 + x * k), round(CELL / 2 + y * k)))
-            a = np.asarray(cell).astype(np.float32)
-            a[..., 3] *= mask
-            atlas.alpha_composite(Image.fromarray(a.round().astype(np.uint8), "RGBA"), ((i % 3) * CELL, (i // 3) * CELL))
-        atlas.save(ART / f"planet-{name}.webp", "WEBP", quality=84, method=6)
+            a = np.asarray(cell)
+            # Solid art inside the hex (its soft rim is not), then every texel filled from it: the
+            # planet samples a full, opaque picture with no contour to blend in (fill_from_solid).
+            rgb = fill_from_solid(a, (a[..., 3] > 200) & (mask > 0))
+            atlas.paste(Image.fromarray(rgb, "RGB").convert("RGBA"), ((i % 3) * CELL, (i // 3) * CELL))
+        # The slot's spare margin repeats its last row and column, so mipmaps never blend in black.
+        used = np.asarray(atlas)[:3 * CELL, :3 * CELL]
+        pad = SIZE - 3 * CELL
+        atlas = Image.fromarray(np.pad(used, ((0, pad), (0, pad), (0, 0)), mode="edge"), "RGBA")
+        atlas.convert("RGB").save(ART / f"planet-{name}.webp", "WEBP", quality=84, method=6)
         if skin_index < LIVE_SETS:
             combined.alpha_composite(atlas, ((skin_index % 2) * SIZE, (skin_index // 2) * SIZE))
         wide.alpha_composite(atlas, ((skin_index % 4) * SIZE, (skin_index // 4) * SIZE))
         print(f"  planet-{name}.webp")
-    combined.save(ART / "planet-all.webp", "WEBP", quality=84, method=6)
-    print("  planet-all.webp")
-    wide.save(ART / "planet-all-8.webp", "WEBP", quality=84, method=6)
+    # THE LIVE ATLAS IS FROZEN: what futasaku.com shows changes only by a deliberate promote, so this
+    # file is rewritten only when asked (--live).
+    if "--live" in sys.argv:
+        combined.convert("RGB").save(ART / "planet-all.webp", "WEBP", quality=84, method=6)
+        print("  planet-all.webp")
+    wide.convert("RGB").save(ART / "planet-all-8.webp", "WEBP", quality=84, method=6)
     print("  planet-all-8.webp")
     keys = spill_atlas(place)
     print(f"  planet-spill-8.webp: {len(keys)} overhanging tiles ({', '.join(keys)})")

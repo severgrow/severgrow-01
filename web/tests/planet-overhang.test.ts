@@ -2,17 +2,18 @@
 // planet"). Behaviour, not pixels (the pixels are web/e2e/planet-skins.ts):
 //  - every ground tile whose art rises over its hex (a traced spill on the board) has a slot in the
 //    /test overhang atlas, and no other tile does; the live address gets no overhang at all;
-//  - the quads sit on the sphere, face the way their own tile faces (so the far side is culled), rest
-//    on their tile's centre line and rise toward the tile frame's "up" (north);
-//  - southern tiles are drawn after northern ones (the board's "lower rows over upper rows");
+//  - every planet hexagon wears its picture fitted corner on corner, and the overhang grows out of
+//    those same corners: on the sphere, facing the way its tile faces, rising toward north;
+//  - each tile is drawn after the tiles above its own top sides (the board's "lower rows over upper");
 //  - the pass costs nothing until its atlas arrives, and collapses every quad without an overhang.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FOREST_ASH_GEOMETRY } from '../src/ui/forestAshData.js';
-import { PLANET_SPILL_BOX, PLANET_SPILL_GRID, PLANET_SPILL_SLOTS } from '../src/ui/planetSpillData.js';
+import { PLANET_SPILL_BOX, PLANET_SPILL_GRID, PLANET_SPILL_MIN_RISE, PLANET_SPILL_SLOTS } from '../src/ui/planetSpillData.js';
 import { TERRITORY_IDS, faPlanetSpill } from '../src/ui/forestAsh.js';
 import { PLANET_TILE_SETS } from '../src/sphere/ground.js';
-import { overhangMesh } from '../src/sphere/overhang.js';
+import { BOARD_PER_FRAME, OVERHANG_VERTICES_PER_CELL, drawOrder, overhangMesh } from '../src/sphere/overhang.js';
+import { latticeAbove, latticePicture, latticeUp, tileFace } from '../src/sphere/tile-face.js';
 import { buildSphere, homeQuat, latticeMap, unit, type V3 } from '../src/sphere/geometry.js';
 import { inverse, rotate } from '../src/sphere/rotation.js';
 
@@ -22,11 +23,17 @@ const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 describe('the planet overhang atlas', () => {
-  it('holds exactly the ground tiles that overhang on the board', () => {
+  it('holds only ground tiles that overhang on the board, and every one that truly rises', () => {
+    // Only art reaching PLANET_SPILL_MIN_RISE board units past the side is an overhang on the planet
+    // (owner, 2026-12-03: "everything has to look beautiful"): a hairline along a slanted side is not.
     const spilling = TERRITORY_IDS.flatMap((set) => Array.from({ length: 9 }, (_, i) => `${set}-0${i + 1}`))
       .filter((name) => geometry[name]!.reach.length > 0);
-    expect(spilling.length).toBeGreaterThan(0);
-    expect(Object.keys(PLANET_SPILL_SLOTS).sort()).toEqual([...spilling].sort());
+    for (const name of Object.keys(PLANET_SPILL_SLOTS)) expect(spilling, name).toContain(name);
+    const top = -30 * Math.sqrt(3) / 2;
+    for (const name of spilling) {
+      if ((geometry[name] as unknown as { y: number }).y < top - PLANET_SPILL_MIN_RISE - 1) expect(PLANET_SPILL_SLOTS, name).toHaveProperty([name]);
+    }
+    expect(Object.keys(PLANET_SPILL_SLOTS).length).toBeGreaterThan(0);
     const slots = Object.values(PLANET_SPILL_SLOTS);
     expect(new Set(slots).size).toBe(slots.length);
     expect(Math.max(...slots)).toBeLessThan(PLANET_SPILL_GRID[0] * PLANET_SPILL_GRID[1]);
@@ -56,49 +63,115 @@ describe('the planet overhang atlas', () => {
   });
 });
 
-describe('the overhang quads', () => {
+describe('the overhang fans', () => {
   const sphere = buildSphere();
   const map = latticeMap(sphere);
   const north = unit(rotate(inverse(homeQuat(sphere, map, '0,0')), [0, 1, 0]));
-  const mesh = overhangMesh(sphere, north, PLANET_SPILL_BOX);
+  const mesh = overhangMesh(sphere, north);
+  const per = OVERHANG_VERTICES_PER_CELL;
   const vertex = (k: number): V3 => [mesh.data[k * 5]!, mesh.data[k * 5 + 1]!, mesh.data[k * 5 + 2]!];
   const frameOf = (k: number) => [mesh.data[k * 5 + 3]!, mesh.data[k * 5 + 4]!] as const;
+  const hexagons = sphere.cells.filter((c) => !c.pentagon);
 
-  it('are one quad per cell, every corner on the sphere', () => {
-    expect(mesh.vertexCount).toBe(sphere.cells.length * 6);
+  it('every planet hexagon wears its picture fitted corner on corner, by the flat map', () => {
+    for (const c of hexagons) {
+      const picture = latticePicture(sphere, map, c.index);
+      expect(picture, `cell ${c.index}`).not.toBeNull();
+      // Six distinct picture corners, turning the same way round as the tile's own corners.
+      expect(new Set(picture!.map(([x, y]) => `${x.toFixed(3)},${y.toFixed(3)}`)).size).toBe(6);
+      const face = tileFace(c.centre, c.corners.map((k) => sphere.corners[k]!), north).coords;
+      const turning = (f: readonly (readonly [number, number])[]) => Math.sign(f.reduce((a, [x, y], i) => { const [u, v] = f[(i + 1) % 6]!; return a + x * v - y * u; }, 0));
+      expect(turning(picture!), `cell ${c.index}`).toBe(turning(face));
+    }
+  });
+
+  it('at home the picture stands exactly as before: its top toward north, its top side flat', () => {
+    // Where the lattice and north agree (the flat disc round 0,0) each picture corner is within a few
+    // degrees of the measured corner, so the home region looks just as it did.
+    for (const c of hexagons) {
+      const id = map.flatOf.get(c.index);
+      if (!id) continue;
+      const [q, r] = id.split(',').map(Number) as [number, number];
+      if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) > 4) continue;
+      const face = tileFace(c.centre, c.corners.map((k) => sphere.corners[k]!), north).coords;
+      latticePicture(sphere, map, c.index)!.forEach(([px, py], i) => {
+        const [x, y] = face[i]!;
+        expect(Math.abs(Math.atan2(x * py - y * px, x * px + y * py)), `cell ${id}`).toBeLessThan(Math.PI / 18);
+      });
+    }
+  });
+
+  it('are three triangles per cell, every corner on the sphere', () => {
+    expect(mesh.vertexCount).toBe(sphere.cells.length * per);
     for (let k = 0; k < mesh.vertexCount; k++) expect(Math.hypot(...vertex(k))).toBeCloseTo(1, 5);
   });
 
   it('face the way their own tile faces, so the far side is culled with the ground', () => {
-    for (const c of sphere.cells) {
+    for (const c of hexagons) {
       const a = sphere.corners[c.corners[0]!]!, b = sphere.corners[c.corners[1]!]!;
       const ground = Math.sign(dot(cross(sub(a, c.centre), sub(b, c.centre)), c.centre));
       const s = mesh.start[c.index]!;
-      for (const t of [0, 3]) {
+      for (const t of [0, 3, 6]) {
         const p = vertex(s + t), q = vertex(s + t + 1), r = vertex(s + t + 2);
         expect(Math.sign(dot(cross(sub(q, p), sub(r, p)), c.centre)), `cell ${c.index}`).toBe(ground);
       }
     }
   });
 
-  it('rest on their tile\'s centre line and rise toward the tile frame\'s north', () => {
-    for (const c of sphere.cells) {
-      if (Math.abs(dot(c.centre, north)) > .9) continue; // the frame's fallback axis near the poles
+  it('grow out of the tile\'s own corners: the same fit the ground uses, extended', () => {
+    for (const c of hexagons) {
       const s = mesh.start[c.index]!;
-      const ks = Array.from({ length: 6 }, (_, i) => s + i);
-      // The two bottom corners, once each (the two triangles share a corner).
-      const bottom = [...new Map(ks.filter((k) => frameOf(k)[1] === 0).map((k) => [frameOf(k)[0], vertex(k)])).values()];
-      expect(bottom).toHaveLength(2);
-      const top = ks.filter((k) => frameOf(k)[1] > 0).map(vertex);
-      const mid = unit(bottom.reduce((m, p) => [m[0] + p[0], m[1] + p[1], m[2] + p[2]] as V3, [0, 0, 0]));
-      expect(dot(mid, c.centre), `cell ${c.index} sits on its centre`).toBeGreaterThan(.99999);
-      for (const p of top) expect(dot(p, north), `cell ${c.index} rises north`).toBeGreaterThan(dot(c.centre, north));
+      for (let v = 0; v < per; v++) {
+        const [fx, fy] = frameOf(s + v);
+        const p = vertex(s + v);
+        if (fx === 0 && fy === 0) { expect(dot(p, c.centre)).toBeCloseTo(1, 6); continue; }
+        // Brought back to the picture's corner (radius 1), it is one of the tile's own corners.
+        const r = Math.hypot(fx, fy);
+        const back = unit([c.centre[0] + (p[0] - c.centre[0]) / r, c.centre[1] + (p[1] - c.centre[1]) / r, c.centre[2] + (p[2] - c.centre[2]) / r]);
+        const nearest = Math.max(...c.corners.map((k) => dot(back, unit(sphere.corners[k]!))));
+        expect(nearest, `cell ${c.index}`).toBeGreaterThan(.999999);
+        // And only the upper half of the tile: the overhang never reaches below its own centre line.
+        expect(fy).toBeGreaterThanOrEqual(-1e-9);
+      }
     }
   });
 
-  it('are drawn north to south, so a lower tile\'s art lands over an upper one', () => {
-    const order = [...sphere.cells].sort((a, b) => mesh.start[a.index]! - mesh.start[b.index]!);
-    for (let i = 1; i < order.length; i++) expect(dot(order[i]!.centre, north)).toBeLessThanOrEqual(dot(order[i - 1]!.centre, north) + 1e-12);
+  it('rise toward the tile\'s own up (its picture\'s top), never below its centre line', () => {
+    for (const c of hexagons) {
+      const up = sphere.cells[latticeUp(sphere, map, c.index)!]!.centre;
+      const toward = sub(up, c.centre);
+      const s = mesh.start[c.index]!;
+      for (let v = 0; v < per; v++) {
+        if (frameOf(s + v)[1] < 1) continue;
+        expect(dot(sub(vertex(s + v), c.centre), toward), `cell ${c.index}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('cover the whole slot box above the tile', () => {
+    // The box's top corners in the frame (board units / BOARD_PER_FRAME) lie inside the upper half of
+    // a hexagon of the fans' reach.
+    const x = Math.max(-PLANET_SPILL_BOX.x0, PLANET_SPILL_BOX.x1) / BOARD_PER_FRAME;
+    const y = -PLANET_SPILL_BOX.y0 / BOARD_PER_FRAME;
+    const reach = Math.hypot(...frameOf(mesh.start[hexagons[0]!.index]! + 1));
+    expect(y).toBeLessThanOrEqual(reach * Math.sqrt(3) / 2);
+    expect(x).toBeLessThanOrEqual(reach - y / Math.sqrt(3));
+  });
+
+  it('draw every tile after the tiles above its picture\'s top sides, so a lower tile\'s art lands over them', () => {
+    const order = drawOrder(sphere, north);
+    expect([...order].sort((a, b) => a - b)).toEqual(sphere.cells.map((c) => c.index));
+    const when = new Int32Array(sphere.cells.length);
+    order.forEach((cell, n) => { when[cell] = n; });
+    for (const c of sphere.cells) expect(mesh.start[c.index]).toBe(when[c.index]! * per);
+    let wrong = 0, pairs = 0;
+    for (const c of hexagons) for (const n of latticeAbove(sphere, map, c.index)) {
+      pairs++;
+      if (when[n]! > when[c.index]!) wrong++;
+    }
+    expect(pairs).toBe(hexagons.length * 3);
+    // Only the lattice's seams round the twelve pentagons can force a cycle.
+    expect(wrong / pairs).toBeLessThan(.02);
   });
 });
 

@@ -109,17 +109,37 @@ For **every** skin:
   into each other as on the board (this replaces the 2026-11-16 frontier groove). Plain ground keeps
   its seams;
 - the planet never shows a home picture;
-- every tile wears its picture as drawn, flat side up: the view lands on a level tile, with reduced
-  motion too (`landingRoll` in `web/src/sphere/planet.ts`);
+- **every picture fits its tile exactly, on the flat map's lattice** (owner, 2026-12-03, after a
+  screenshot of checkered edges: "everything has to look beautiful"). Planet hexagons are irregular
+  (about two in three poke up to 2 board units past a regular hex), so a picture laid on a fixed
+  north frame sampled past its own art. Now `latticePicture` (`web/src/sphere/tile-face.ts`) pins the
+  picture's six corners to the tile's six real corners, chosen by the flat map
+  (`geometry.ts latticeMap`): picture corner k is the corner the tile shares with its flat neighbours
+  k and k+1. The picture is warped one sector at a time, so neighbouring pictures meet corner to
+  corner and every tile, however irregular, shows its full picture and nothing else. Pentagons keep
+  the old frame (they are never skinned);
+- the ground pictures in the atlas are FILLED: the hex art is grown outward into the whole cell and
+  saved opaque, so even a filtered sample at the very edge reads picture, never a transparent or
+  black margin;
+- every tile wears its picture as drawn, flat side up: the view lands with the tile's picture-up
+  (its flat north-west neighbour, `latticeUp`) straight up, with reduced motion too (`landingRoll` in
+  `web/src/sphere/planet.ts`). Measured: lean under 0.002 rad at home and on a far tile;
 - /test reads the 4 × 2 atlas `planet-all-8.webp` (2048 × 1024, `scripts/build-planet-tiles.py`); the
-  live address keeps the 2 × 2 `planet-all.webp`, and `planetSkinFor` never hands it a newer id.
+  live address keeps the 2 × 2 `planet-all.webp` (frozen: the script rewrites it only with `--live`),
+  and `planetSkinFor` never hands it a newer id.
 
 **The overhang** (/test only). The ground tiles whose art rises over their hex (today Cap 02, Dune 01,
-02, 08, Sakura 02, 05, 07, Void 02, 04) get a slot in `planet-spill-8.webp` (1024 × 512, slots listed in
+02, 08, Sakura 02, 05, 07, Void 02) get a slot in `planet-spill-8.webp` (1024 × 512, slots listed in
 the generated `web/src/ui/planetSpillData.ts`): the art outside the hex, plus a thin strip of the
-tile's own edge where real art crosses it, so it joins seamlessly. `web/src/sphere/overhang.ts` lays it
-over the tiles above, after the ground and southern tiles over northern ones (the board's rule), at
-exactly the ground's scale. It is built only when that atlas arrives (never on the live address), a
+tile's own edge where real art crosses it, so it joins seamlessly. Only real rising art counts: a
+piece must rise at least `PLANET_SPILL_MIN_RISE` (3) board units and be 50 pixels or more, so
+hairlines and specks of the dark sheet are dropped (that is why Void 04 no longer has a slot).
+`web/src/sphere/overhang.ts` lays it over the tiles above, after the ground, with the SAME
+sector-by-sector fit as the ground picture (each of the three upper sectors extended outward), so the
+art above a side lines up with the art below it on any tile, at exactly the ground's scale. Lower
+tiles cover upper ones (the board's rule): tiles are drawn in order of their height on the flat map
+along the picture's up, which holds everywhere except along the map's seams round the 12 pentagons
+(under 2% of neighbouring pairs, pinned by the tests). It is built only when that atlas arrives (never on the live address), a
 quad without an overhang is dropped before any pixel is shaded, and the settled planet still draws no
 frame and uploads no texture.
 

@@ -13,7 +13,7 @@
 // turn cannot jump. The reference (`north`) still sets which way the art's up points on the ground,
 // and the view still levels the tile at the centre of the screen by the reported `angle`.
 import { stampCoordinates } from './challenge-stamp.js';
-import type { V3 } from './geometry.js';
+import type { LatticeMap, Sphere, V3 } from './geometry.js';
 
 export type TileFace = {
   /** Corner coordinates in the levelled tile frame (flat-top hex, circumradius 1). */
@@ -34,6 +34,49 @@ export function tileFace(centre: V3, corners: readonly V3[], north: V3 = [0, 1, 
     angle: -turn,
     coords: uv.map(([x, y]) => [x * c - y * s, x * s + y * c] as [number, number]),
   };
+}
+
+/**
+ * THE PICTURE FITS ITS TILE EXACTLY, THE SAME WAY UP AS ITS NEIGHBOURS (owner, 2026-12-03: "everything
+ * has to look beautiful ... any type tiles look good on the planet too. it's okay if they need more
+ * tile structure"; "the tiles are flat side up ... they be like in the provided art").
+ *
+ * A planet hexagon is never quite regular, and the planet's lattice turns against geographic north
+ * across the sphere (beyond the home region by up to half a turn), so a picture laid by north alone
+ * sat crooked in most tiles and sampled past its art. Instead each tile's picture is laid by the flat
+ * map's own lattice (geometry.ts latticeMap: every hexagon knows which neighbour lies flat-east): the
+ * picture's top side is the side shared with the flat north-west neighbour, exactly as at home, where
+ * the picture's top is the screen's top. Corner k of the picture (flat-top, at k x 60 degrees,
+ * circumradius 1) is the tile corner shared with its flat neighbours k and k + 1 (E, NE, NW, W, SW,
+ * SE). The painted hexagon then lies on the tile edge on edge, two neighbours' pictures meet exactly on
+ * their shared side, and neighbours agree on "up" everywhere but along the few seams the lattice walk
+ * leaves round the twelve pentagons. Returned per corner of `sphere.cells[index].corners`; null for a
+ * pentagon (never skinned) or a tile the walk gave no frame.
+ */
+export function latticePicture(sphere: Sphere, map: LatticeMap, index: number): [number, number][] | null {
+  const c = sphere.cells[index]!, east = map.east[index]!;
+  if (c.pentagon || east < 0 || c.corners.length !== 6) return null;
+  const out: ([number, number] | undefined)[] = new Array(6);
+  for (let k = 0; k < 6; k++) {
+    const a = sphere.cells[c.neighbours[(east + k) % 6]!]!.corners, b = sphere.cells[c.neighbours[(east + k + 1) % 6]!]!.corners;
+    const shared = c.corners.findIndex((corner) => a.includes(corner) && b.includes(corner));
+    if (shared < 0 || out[shared]) return null;
+    out[shared] = [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)];
+  }
+  return out as [number, number][];
+}
+
+/** The three neighbours across a tile's UPPER sides, as its picture stands (flat NE, NW and W). */
+export function latticeAbove(sphere: Sphere, map: LatticeMap, index: number): number[] {
+  const c = sphere.cells[index]!, east = map.east[index]!;
+  if (c.pentagon || east < 0) return [];
+  return [1, 2, 3].map((d) => c.neighbours[(east + d) % 6]!);
+}
+
+/** The neighbour straight above a tile's picture (flat north-west): where its picture's top faces. */
+export function latticeUp(sphere: Sphere, map: LatticeMap, index: number): number | null {
+  const c = sphere.cells[index]!, east = map.east[index]!;
+  return c.pentagon || east < 0 ? null : c.neighbours[(east + 2) % 6]!;
 }
 
 /**

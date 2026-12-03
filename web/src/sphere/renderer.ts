@@ -1,5 +1,5 @@
 import { CHALLENGE_STAMP_GLSL } from './challenge-stamp.js';
-import { tileFace, tileVariants } from './tile-face.js';
+import { latticePicture, tileFace, tileVariants } from './tile-face.js';
 import type { V3 } from './geometry.js';
 // THE PLANET IN SPACE. Two passes, no textures, no post-processing, no dependency:
 //   1. SPACE: one full-screen triangle draws the sky, a slowly sliding star field (two parallax
@@ -9,11 +9,11 @@ import type { V3 } from './geometry.js';
 //      ring, a hatch on disputed ground, owned ground glowing faintly on the night side, and glossy
 //      black pentagons.
 // A frame costs one draw of ~104k vertices; nothing renders unless asked (see view.ts).
-import type { Sphere } from './geometry.js';
+import { latticeMap, type Sphere } from './geometry.js';
 import type { Quat } from './rotation.js';
 import { KIND, type Ground } from './ground.js';
 import { compileProgram, spacePass } from './space.js';
-import { overhangFragment, overhangMesh, overhangVertex, type SpillBox } from './overhang.js';
+import { OVERHANG_VERTICES_PER_CELL, overhangFragment, overhangMesh, overhangVertex, type SpillBox } from './overhang.js';
 
 export const EYE = 3.6;
 /** Focal length; at zoom 1 the planet's disc is 82% of the shorter half-side. */
@@ -318,17 +318,21 @@ export class PlanetRenderer {
     // the variant (seed / 455) as the skinned tile's picture, 0..8 of its set (owner, 2026-11-17), and
     // the remainder as its tone. `tileVariants` gives no two neighbours the same index.
     const variant = this.variant = tileVariants(cells);
+    const map = latticeMap(sphere);
     this.turn = new Float32Array(cells.length);
     let to = 0;
     let o = 0;
     for (const c of cells) {
       const face = tileFace(c.centre, c.corners.map(i => sphere.corners[i]!), north);
       this.turn[c.index] = face.angle;
+      // The picture's own corners, laid exactly onto this tile by the flat map (tile-face.ts
+      // latticePicture); a pentagon keeps its measured frame.
+      const frame = latticePicture(sphere, map, c.index) ?? face.coords;
       // The seed carries the tile's picture (hundreds of 455) and its tone (below 4096).
       const seed = variant[c.index]! * 455 + Math.floor((Math.sin(c.index * 12.9898) * 43758.5453 % 1 + 1) % 1 * 455);
       for (let i = 0; i < c.corners.length; i++) {
         const a = sphere.corners[c.corners[i]!]!, b = sphere.corners[c.corners[(i + 1) % c.corners.length]!]!;
-        for (const p of [[0,0],face.coords[i]!,face.coords[(i+1)%face.coords.length]!]) { tiles[to++] = Math.round(p[0]! * 100); tiles[to++] = Math.round(p[1]! * 100); }
+        for (const p of [[0,0],frame[i]!,frame[(i+1)%frame.length]!]) { tiles[to++] = Math.round(p[0]! * 100); tiles[to++] = Math.round(p[1]! * 100); }
         position.set([c.centre[0], c.centre[1], c.centre[2], seed], o); o += 4;
         position.set([a[0], a[1], a[2], seed + .999], o); o += 4;
         position.set([b[0], b[1], b[2], seed + .999], o); o += 4;
@@ -440,7 +444,7 @@ export class PlanetRenderer {
       const program = this.program(overhangVertex(EYE), overhangFragment(EYE));
       const texture = gl.createTexture();
       if (!texture) throw Error('Graphics texture unavailable');
-      const built = overhangMesh(this.sphere, this.north, box);
+      const built = overhangMesh(this.sphere, this.north);
       const slotLook = new Uint8Array(built.vertexCount);
       const u: Record<string, WebGLUniformLocation | null> = {};
       for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uSpill', 'uSpillGrid', 'uSpillBox']) u[name] = gl.getUniformLocation(program, name);
@@ -475,7 +479,7 @@ export class PlanetRenderer {
     const spill = this.spill;
     if (!spill) return 0;
     let n = 0;
-    for (let i = 0; i < spill.slotLook.length; i += 6) if (spill.slotLook[i]) n++;
+    for (let i = 0; i < spill.slotLook.length; i += OVERHANG_VERTICES_PER_CELL) if (spill.slotLook[i]) n++;
     return n;
   }
   /** Each cell's overhang slot (+1; 0 = none) from its skin and picture. Only on a ground change. */
@@ -487,7 +491,7 @@ export class PlanetRenderer {
       const i = c.index, set = (skin[i] ?? 0) - 1;
       const slot = set >= 0 && owned(kind[i]!) ? (spill.table[set * 9 + this.variant[i]!] ?? -1) : -1;
       if (slot >= 0) any = true;
-      spill.slotLook.fill(slot + 1, spill.start[i]!, spill.start[i]! + 6);
+      spill.slotLook.fill(slot + 1, spill.start[i]!, spill.start[i]! + OVERHANG_VERTICES_PER_CELL);
     }
     spill.any = any;
     const gl = this.gl;

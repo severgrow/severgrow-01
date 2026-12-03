@@ -20,7 +20,7 @@ import { markPlanetPainted } from '../player/startup.js';
 import { uprightTarget,northUpDrag,rolledDrag,NORTH_PITCH_LIMIT,coastGain,coastStep } from './upright.js';
 import { faPlanetAllUrl, faPlanetSpill } from '../ui/forestAsh.js';
 import { onSkinChoice, planetClaimSkin, planetOwnSkin } from '../ui/skinChoice.js';
-import { tileFace } from './tile-face.js';
+import { latticeUp, tileFace } from './tile-face.js';
 import { menuDiscRadius } from '../player/planet-lockup.js';
 import { claimSpace, DRIFT_PX_PER_MS, DRIFT_Y_SHARE, freeSpace, spaceDrift } from './space.js';
 import { buildSphere, homeQuat, latticeMap, pickCell, unit, type Sphere, type V3 } from './geometry.js';
@@ -331,7 +331,17 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
   const landingRoll = (to: Quat): number => {
     const inv=inverse(to),cell=pickCell(sphere,rotate(inv,[0,0,EYE]),rotate(inv,[0,0,-1]));
     const c=cell===null?null:sphere.cells[cell]!;
-    return c&&!c.pentagon?-tileFace(c.centre,c.corners.map(i=>sphere.corners[i]!),north).angle:0;
+    if(!c||c.pentagon)return 0;
+    const turn=tileFace(c.centre,c.corners.map(i=>sphere.corners[i]!),north).angle;
+    // FLAT SIDE UP ANYWHERE ON THE PLANET (owner, 2026-12-03: "the planet always have a orentation so
+    // the tiles are flat side up"): the picture stands on the flat map's lattice (tile-face.ts
+    // latticePicture), which turns against north away from home, so the view also turns by how far
+    // this tile's picture-up (its flat north-west neighbour) leans off its north frame. Zero at home.
+    const up=latticeUp(sphere,map,c.index);
+    if(up===null)return -turn;
+    const [[x,y]]=tileFace(c.centre,[sphere.cells[up]!.centre],north).coords as [[number,number]];
+    const lean=Math.atan2(y,x)-Math.PI/2;
+    return -turn-Math.atan2(Math.sin(lean),Math.cos(lean));
   };
   /** Fly so `index` faces the camera, at `toZoom`. */
   const flyToCell = (index: number, toZoom: number, ms = FLY_MS, ease = easeOut) => {
