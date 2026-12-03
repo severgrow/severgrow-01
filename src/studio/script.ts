@@ -9,7 +9,7 @@
 // THE ONE RULE: every board in a script is an engine state reached by legal moves from a moment
 // that `verifyMoment` accepts. A script never invents a tile, a card or a score; hooks that claim
 // a win are only offered when the engine says the move wins.
-import { apply, coordKey, score } from '../engine/index.js';
+import { apply, bloomChoices, coordKey, score, viewFor } from '../engine/index.js';
 import type { Action, Card, State } from '../engine/index.js';
 import { MISSING_CARD_ID, boardChange, moveCards, rebuildMoment, storyStates, storyTurns } from './moments.js';
 import { voiceKindFor, voiceLine } from './voice.js';
@@ -47,45 +47,70 @@ export const COLUMN = Object.freeze({ left: 134, right: 946, centre: 540, width:
 /** Words that sit beside the button rail (the end card's lines) keep to this narrower column. */
 export const TEXT_COLUMN = Object.freeze({ left: 162, right: 918, width: 756 });
 
-/**
- * Where things sit, in frame pixels. One centre line (x = 540) and four things on it, top to
- * bottom: the display with the words; the board; the site's name on a row of its own (nothing is
- * ever under it); the hand. Nothing else: owner, 2026-12-02, "remove the score display and the
- * number display, to keep it cleaner". The score is told by the points that rise from the tiles
- * and by the result line on the display. A test holds all of this.
- */
 /** The board's own drawing is this many of its units wide and tall (the game's radius-3 board). */
 export const BOARD_UNITS = Object.freeze({ w: 334, h: 367.7, pad: 1.985 });
 
 /**
- * THE SAME AIR between the four things on the centre line (owner, 2026-12-02: "space everything a
- * bit more: the sign on top too close to the board, board to cockpit. Equal spacing but a bit
- * bigger"): from the foot of the display to the board's highest edge, from the board's lowest edge
- * to the top of the capitals, and from the foot of the capitals to the top of the cards.
+ * THE PAGE, top to bottom on one centre line (owner, 2026-12-03: "make the cards be below the board,
+ * and FUTASAKU.COM a bit bigger than now be under the cards", "by default, make the board bigger
+ * too - just with minimal margin on the sides. so we're using more of the screen", and "there's a
+ * lot of space above the board. centered in that space vertically and horizontally place the kanji
+ * logo. make sure spacing alignment vertical symmetry is there"):
+ *
+ *   - a band with the mark in its middle;
+ *   - the display with the words;
+ *   - the board, nearly as wide as the frame;
+ *   - the hand, straight under the board;
+ *   - a band of the same height as the first, with the site's name in its middle.
+ *
+ * The two bands are the same height and the three gaps between display, board and hand are the
+ * same (NAME_GAP: owner, 2026-12-02, "equal spacing but a bit bigger"), so the page is symmetric
+ * about its own middle: mark over address, with the game between them.
+ *
+ * KNOW THIS: the page now uses the whole screen, so it runs under what the platforms draw (SAFE
+ * above): the mark sits where a top bar is, the board's side hexes sit under the button rail, and
+ * the cards and the address sit where a caption is. The display's words stay clear of the caption
+ * and the rail, and the end card repeats the address in the clear.
  */
 export const NAME_GAP = 44;
+/** The band above the display (the mark) and the band under the hand (the address): one height. */
+export const BAND = 156;
+/** The air left on each side of the board. */
+export const BOARD_MARGIN = 36;
 
-const HOOK = { y: SAFE.top, h: 186 };
-const BOARD = { cx: 540, cy: 904, w: 812 };
-const BOARD_SCALE = BOARD.w / BOARD_UNITS.w;
+const HOOK = { y: BAND, h: 186 };
+const BOARD_W = FRAME.w - 2 * BOARD_MARGIN;
+const BOARD_SCALE = BOARD_W / BOARD_UNITS.w;
+const BOARD_EDGE = (BOARD_UNITS.h / 2 - BOARD_UNITS.pad) * BOARD_SCALE;
+const BOARD = { cx: 540, cy: Math.round(HOOK.y + HOOK.h + NAME_GAP + BOARD_EDGE), w: BOARD_W };
 /** The highest and lowest pixel of the board's own edge (its drawing has a hair of empty margin). */
-export const BOARD_HEAD = Math.round(BOARD.cy - (BOARD_UNITS.h / 2 - BOARD_UNITS.pad) * BOARD_SCALE);
-export const BOARD_FOOT = Math.round(BOARD.cy + (BOARD_UNITS.h / 2 - BOARD_UNITS.pad) * BOARD_SCALE);
-const NAME = { y: BOARD_FOOT + NAME_GAP, h: 30 };
+export const BOARD_HEAD = Math.round(BOARD.cy - BOARD_EDGE);
+export const BOARD_FOOT = Math.round(BOARD.cy + BOARD_EDGE);
+const HAND = { y: BOARD_FOOT + NAME_GAP, h: FRAME.h - BAND - (BOARD_FOOT + NAME_GAP) };
+/** The capitals of the site's name ("a bit bigger than now": they were 30). */
+const NAME = { h: 38 };
+/** The mark's height in its band. */
+const MARK = { h: 60 };
 
 export const LAYOUT = Object.freeze({
   board: BOARD,
-  /** The board is only ever drawn inside this band, so a punch-in never slides under the words above or the name below. */
-  boardBand: { top: BOARD_HEAD - 12, bottom: BOARD_FOOT + 12 },
+  /**
+   * The board is only ever drawn inside this band. At rest it holds the board with a little air.
+   * In a close-up the picture is bigger than the band, and melts away inside it: upward behind the
+   * display, downward behind the cards (web/src/studio/render.ts), never with a hard edge.
+   */
+  boardBand: { top: HOOK.y + HOOK.h - 64, bottom: HAND.y + 96 },
   slots: {
+    /** The mark, in the middle of the band above the display. */
+    mark: { x: COLUMN.centre - 160, y: Math.round((BAND - MARK.h) / 2), w: 320, h: MARK.h },
     hook: { x: COLUMN.left, y: HOOK.y, w: COLUMN.width, h: HOOK.h },
     /** The thin timer of the three quick boards, in the air under the display. */
     bar: { x: COLUMN.left, y: HOOK.y + HOOK.h + 12, w: COLUMN.width, h: 4 },
-    /** Exactly the capitals of the name: the letters fill this box top to bottom. */
-    watermark: { x: 340, y: NAME.y, w: 400, h: NAME.h },
     /** The top of this box is the top of the cards. */
-    hand: { x: COLUMN.left, y: NAME.y + NAME.h + NAME_GAP, w: COLUMN.width, h: 236 },
-  } as Record<'hook' | 'bar' | 'watermark' | 'hand', Rect>,
+    hand: { x: COLUMN.left, y: HAND.y, w: COLUMN.width, h: HAND.h },
+    /** Exactly the capitals of the name, in the middle of the band under the hand: the letters fill this box top to bottom. */
+    watermark: { x: 290, y: Math.round(FRAME.h - BAND / 2 - NAME.h / 2), w: 500, h: NAME.h },
+  } as Record<'mark' | 'hook' | 'bar' | 'watermark' | 'hand', Rect>,
 });
 export type SlotName = keyof typeof LAYOUT.slots;
 
@@ -1381,6 +1406,81 @@ export const boardAtTime = (shot: Shot, t: number): { base: number; step: BoardS
   return { base, step };
 };
 
+/**
+ * WHEN THE PLAYER CAN MOVE (owner, 2026-12-03: "the rim of the board during clips - follow behavior
+ * from game - so the rim is highlighted only during player's turn", and "make available blooms on
+ * hand be visible as bloom before they're being placed - by being highlighted like in the game").
+ *
+ * The game lights the board's rim only while a tap would be the player's own move
+ * (web/src/player/turn-rim.ts): it is their turn, the game is not over, and nothing is moving on
+ * the board. A shot's windows are exactly those stretches, read from the real states the shot
+ * shows; each carries the cards the engine says could Bloom right then (the game's own bloom hint,
+ * web/src/logic/tips.ts: "only groups the engine says can bloom right now").
+ */
+export type TurnWindow = { from: number; to: number; blooms: number[] };
+/** The rim comes up this fast once the board has settled, and goes down this fast when a move begins. */
+export const TURN_LIGHT = Object.freeze({ in: 200, out: 180 });
+
+const bloomsKnown = new WeakMap<State, number[]>();
+const bloomCardsOf = (state: State): number[] => {
+  let ids = bloomsKnown.get(state);
+  if (!ids) {
+    ids = [...new Set(bloomChoices(viewFor(state, 0)).flatMap((c) => c.cards.map((card) => card.id)))].sort((x, y) => x - y);
+    bloomsKnown.set(state, ids);
+  }
+  return ids;
+};
+
+const windowsKnown = new WeakMap<Shot, TurnWindow[]>();
+export const turnWindows = (s: ClipScript, shot: Shot): TurnWindow[] => {
+  const known = windowsKnown.get(shot);
+  if (known) return known;
+  const states = s.scenes[shot.scene]?.states ?? [];
+  const held = new Set(shot.hand.cards.map((c) => c.id));
+  const out: TurnWindow[] = [];
+  const canMove = (index: number): boolean => {
+    const state = states[index];
+    return !!state && state.phase !== 'GAME_OVER' && state.turnPlayer === 0 && state.actor === 0;
+  };
+  const open = (index: number, from: number, to: number): void => {
+    if (to > from) out.push({ from, to, blooms: bloomCardsOf(states[index]!).filter((id) => held.has(id)) });
+  };
+  /** A step that is the player's own move (not the opponent's, and not the loop's rewind). */
+  const mine = (step: BoardStep): boolean => step.to > step.from && canMove(step.from);
+  const steps = [...shot.steps].sort((x, y) => x.at - y.at);
+  let cursor = shot.from;
+  let index = shot.start;
+  for (const step of steps) {
+    // lit while the next thing to happen is the player's own move. It begins when its first card
+    // leaves the hand, which is before its first tile turns.
+    const starts = [...shot.hand.plays, ...s.strikes].map((x) => x.at).filter((at) => at >= cursor && at <= step.at);
+    if (mine(step) && canMove(index)) open(index, cursor, Math.min(step.at, ...starts));
+    cursor = step.settle;
+    index = step.to;
+  }
+  // AFTER THE LAST MOVE the engine may still say "your turn" (a turn is only over once it is ended),
+  // but in a clip the player's move IS the turn: once it has been played the lamp is down, and the
+  // display tells the result. It stays lit only where the player has not moved yet: a shot that
+  // just shows their position, the board after the opponent's move, or after the loop's rewind.
+  const last = steps[steps.length - 1];
+  const played = last ? mine(last) : index > 0 && canMove(index - 1) && states[index - 1]!.phase === 'ACT';
+  if (!played && canMove(index)) open(index, cursor, shot.to);
+  windowsKnown.set(shot, out);
+  return out;
+};
+
+/** How brightly the rim is lit at `t` (0 the opponent's quiet trace, 1 the player's lamp), and the cards that could Bloom. */
+export const turnAt = (s: ClipScript, shot: Shot, t: number): { light: number; blooms: number[] } => {
+  for (const w of turnWindows(s, shot)) {
+    if (t < w.from || t >= w.to + TURN_LIGHT.out) continue;
+    // a shot that opens on the player's turn opens lit: a clip's first frame is its last
+    const up = w.from <= shot.from ? 1 : Math.min(1, (t - w.from) / TURN_LIGHT.in);
+    const down = t < w.to ? 1 : 1 - (t - w.to) / TURN_LIGHT.out;
+    return { light: Math.max(0, Math.min(up, down)), blooms: w.blooms };
+  }
+  return { light: 0, blooms: [] };
+};
+
 /** The Blitz clock's seconds at `t`, or null when the clip has no clock. */
 export const clockAt = (s: ClipScript, t: number): number | null => {
   if (!s.clock) return null;
@@ -1407,6 +1507,7 @@ export const poseAt = (s: ClipScript, t: number): unknown => {
     intro: !!s.intro && t >= s.intro.from && t < s.intro.to,
     lights: s.spots.filter((x) => t >= x.from && t < x.to).length + s.counts.filter((x) => t >= x.ticks[0]!.at && t < x.leave + COUNT_LEAVE_MS).length + s.pulses.filter((x) => t >= x.from && t < x.to).length,
     lit: shot.hand.lit.filter((l) => t >= l.from && t < l.to).map((l) => l.cards),
+    turn: Math.round(turnAt(s, shot, t).light * 100),
     played,
     score: scoreAt(s, t).pair,
     end: t >= s.endCard.from && t < s.endCard.to,
