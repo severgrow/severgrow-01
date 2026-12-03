@@ -72,6 +72,13 @@ export const soundTestMode = (
   }
 };
 /** Is sound removed for THIS page? The one gate every surface reads (engine, menu key, Settings rows). */
+/**
+ * A context that is not playing and can be woken: `suspended` everywhere, and `interrupted`, the
+ * state iPhone Safari gives an installed (home-screen) app's audio after a call, the lock screen or
+ * a switch to another app (owner, 2026-12-03: "when added to home screen app the sound doesn't work").
+ */
+const asleep = (ctx: AudioContext): boolean => ctx.state === 'suspended' || (ctx.state as string) === 'interrupted';
+
 export const soundRemoved = (): boolean => SOUND_REMOVED && soundTestMode() === 'off';
 
 export class Sound {
@@ -141,18 +148,21 @@ export class Sound {
   }
   unlock() {
     if (!this.enabled) return; // Sound off: do not even build a context (or a bank) in the background
+    // A context iOS closed under us cannot come back: build a fresh one on this tap.
+    if (this.ctx && (this.ctx.state as string) === 'closed') this.ctx = null;
     if (this.ctx) {
-      if (this.ctx.state === 'suspended' && !this.hidden) void Promise.resolve(this.ctx.resume()).catch(() => undefined);
+      if (asleep(this.ctx) && !this.hidden) void Promise.resolve(this.ctx.resume()).catch(() => undefined);
       this.fillSoon();
       return;
     }
     const win = typeof window === 'undefined' ? null : window;
     const AC = win?.AudioContext ?? (win as unknown as { webkitAudioContext?: typeof AudioContext } | null)?.webkitAudioContext;
     if (!AC) return;
-    this.ctx = new AC();
     // iPhone: play like a game's effects should: mix with the player's own music and follow the
-    // silent switch. A browser without the API ignores this.
+    // silent switch. Asked BEFORE the context exists, so the context is born into that session (an
+    // installed app's context made first could keep the old one). A browser without the API ignores it.
     try { (navigator as unknown as { audioSession?: { type: string } }).audioSession!.type = 'ambient'; } catch { /* not supported */ }
+    this.ctx = new AC();
     this.master = this.ctx.createGain();
     // The recordings are level-matched by hand (quiet / medium / loud); the synth bank was not.
     this.master.gain.value = this.rec ? 0.9 : 0.38;
@@ -209,7 +219,7 @@ export class Sound {
     if (!ctx) return;
     if (hidden) {
       if (ctx.state === 'running') void Promise.resolve(ctx.suspend()).catch(() => undefined);
-    } else if (ctx.state === 'suspended') {
+    } else if (asleep(ctx)) {
       void Promise.resolve(ctx.resume()).catch(() => undefined);
     }
   }
@@ -389,6 +399,11 @@ export class Sound {
     if (this.visibilityBound || typeof document === 'undefined') return;
     this.visibilityBound = true;
     document.addEventListener('visibilitychange', () => this.setHidden(!!document.hidden), { passive: true });
+    // An installed iPhone app can come back from the app switcher (or the back-forward cache)
+    // without a visibility change; try to wake the audio then too. One listener, no timer.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('pageshow', () => this.setHidden(!!document.hidden), { passive: true });
+    }
     this.hidden = !!document.hidden;
   }
 

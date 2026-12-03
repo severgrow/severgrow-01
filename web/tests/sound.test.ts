@@ -2,7 +2,7 @@
 // Audio context records every voice that is scheduled, so we can check mute, the short durations,
 // the fades, and the deterministic variation, without playing anything. The bank is built once,
 // then every cue must play from buffers only.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sound } from '../src/ui/sound.js';
 
 type Played = { start: number; end: number; rate: number; length: number; hash: number };
@@ -347,5 +347,40 @@ describe('sound palette', () => {
     for (const fn of visibility) fn();
     expect(ctx.resumeCalls).toBe(1);
     expect(run(() => s.click()).length).toBeGreaterThan(0);
+  });
+
+  // THE HOME-SCREEN APP (owner, 2026-12-03: "when added to home screen app the sound doesn't work").
+  // iPhone Safari puts an installed app's audio in its own `interrupted` state after a call, the lock
+  // screen or a switch to another app, a state the engine never woke from: it only resumed
+  // `suspended`, so the app stayed silent until it was killed.
+  it('wakes an iPhone-interrupted context when the app comes back, and on the next tap', () => {
+    const ctx = lastCtx!;
+    (ctx as { state: string }).state = 'interrupted';
+    fakeDocument.hidden = false;
+    for (const fn of visibility) fn();
+    expect(ctx.resumeCalls).toBe(1);
+    (ctx as { state: string }).state = 'interrupted';
+    s.unlock();
+    expect(ctx.resumeCalls).toBe(2);
+  });
+  it('a context iOS closed is rebuilt on the next tap', () => {
+    const first = lastCtx!;
+    (first as { state: string }).state = 'closed';
+    s.unlock();
+    expect(lastCtx).not.toBe(first);
+    expect(lastCtx!.state).toBe('running');
+  });
+  it('asks iPhone for a game-effects audio session BEFORE the context exists', () => {
+    let typeAtBirth: string | undefined;
+    const session = { type: 'auto' };
+    vi.stubGlobal('navigator', { audioSession: session });
+    class Probe extends FakeCtx {
+      constructor() { super(); typeAtBirth = session.type; }
+    }
+    (globalThis as unknown as { window: unknown }).window = { AudioContext: Probe };
+    const fresh = new Sound();
+    fresh.unlock();
+    expect(typeAtBirth).toBe('ambient');
+    vi.unstubAllGlobals();
   });
 });
