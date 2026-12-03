@@ -477,12 +477,20 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
   // during player's turn"): the game's own lit outline, photographed apart from the board, at the
   // game's own two strengths: the lamp while the player can move, the quiet trace otherwise.
   if (shots.rim) {
-    const light = turnAt(script, shot, t).light;
+    const { light, swell } = turnAt(script, shot, t);
     const alpha = g.globalAlpha;
     g.globalAlpha = alpha * lerp(RIM_REST.glow, 1, light);
     g.drawImage(shots.rim.glow, 0, 0, space.w, space.h);
     g.globalAlpha = alpha * lerp(RIM_REST.line, 1, light);
     g.drawImage(shots.rim.line, 0, 0, space.w, space.h);
+    if (swell > 0) {
+      // the lamp coming on: the same two pictures once more, for one breath
+      g.globalAlpha = alpha * swell;
+      g.drawImage(shots.rim.glow, 0, 0, space.w, space.h);
+      g.drawImage(shots.rim.glow, 0, 0, space.w, space.h);
+      g.globalAlpha = alpha * swell * 0.6;
+      g.drawImage(shots.rim.line, 0, 0, space.w, space.h);
+    }
     g.globalAlpha = alpha;
   }
 
@@ -772,6 +780,11 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.fillStyle = COUNT_INK[c.tone];
+    // a crisp dark edge first (green figures on green grass need it), then the soft one
+    g.strokeStyle = 'rgba(10,12,11,.62)';
+    g.lineWidth = Math.max(2, size * 0.085);
+    g.lineJoin = 'round';
+    g.strokeText(text, x, y + dy);
     // the soft dark edge that lets it read on grass and on stone alike
     g.shadowColor = 'rgba(12,13,14,.8)';
     g.shadowBlur = 8 * px * device;
@@ -951,9 +964,11 @@ const drawHand = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioAr
     g.translate(x, y);
     g.rotate(rot);
     g.scale(scale, scale);
-    g.shadowColor = 'rgba(0,0,0,.55)';
-    g.shadowBlur = 14;
-    g.shadowOffsetY = 6;
+    // a card in the air is further from the table: its shadow falls lower and softer at the top of its arc
+    const air = play && t >= play.at ? Math.sin(Math.PI * clamp01((t - play.at) / play.ms)) : 0;
+    g.shadowColor = `rgba(0,0,0,${0.55 - 0.13 * air})`;
+    g.shadowBlur = 14 + 30 * air;
+    g.shadowOffsetY = 6 + 34 * air;
     roundRect(g, -w / 2, -h / 2, w, h, w * 0.06);
     g.fillStyle = '#101211';
     g.fill();
@@ -1147,7 +1162,7 @@ const drawWatermark = (g: CanvasRenderingContext2D, alpha: number, lift = 0): vo
  * there"). It is centred by its INK, not by its picture's box, so the air above it, under it and on
  * both sides is truly equal.
  */
-const drawMark = (g: CanvasRenderingContext2D, art: StudioArt, alpha: number): void => {
+const drawTopMark = (g: CanvasRenderingContext2D, art: StudioArt, alpha: number): void => {
   const img = art.wordmark;
   if (!img || alpha <= 0.01) return;
   const ink = markInk(img);
@@ -2089,7 +2104,7 @@ export const drawFrame = (g: CanvasRenderingContext2D, script: ClipScript, art: 
   drawTexts(g, script, t, end.lower);
   drawBars(g, script, t);
   drawWatermark(g, 1 - end.full, end.lower);
-  drawMark(g, art, 1 - end.full);
+  drawTopMark(g, art, 1 - end.full);
   drawHand(g, script, art, shot, t, space, view);
   drawCountdown(g, script, t);
   g.restore();

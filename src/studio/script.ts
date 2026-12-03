@@ -1419,7 +1419,7 @@ export const boardAtTime = (shot: Shot, t: number): { base: number; step: BoardS
  */
 export type TurnWindow = { from: number; to: number; blooms: number[] };
 /** The rim comes up this fast once the board has settled, and goes down this fast when a move begins. */
-export const TURN_LIGHT = Object.freeze({ in: 200, out: 180 });
+export const TURN_LIGHT = Object.freeze({ in: 200, out: 180, swell: 620 });
 
 const bloomsKnown = new WeakMap<State, number[]>();
 const bloomCardsOf = (state: State): number[] => {
@@ -1470,15 +1470,19 @@ export const turnWindows = (s: ClipScript, shot: Shot): TurnWindow[] => {
 };
 
 /** How brightly the rim is lit at `t` (0 the opponent's quiet trace, 1 the player's lamp), and the cards that could Bloom. */
-export const turnAt = (s: ClipScript, shot: Shot, t: number): { light: number; blooms: number[] } => {
+export const turnAt = (s: ClipScript, shot: Shot, t: number): { light: number; swell: number; blooms: number[] } => {
   for (const w of turnWindows(s, shot)) {
     if (t < w.from || t >= w.to + TURN_LIGHT.out) continue;
     // a shot that opens on the player's turn opens lit: a clip's first frame is its last
-    const up = w.from <= shot.from ? 1 : Math.min(1, (t - w.from) / TURN_LIGHT.in);
+    const opens = w.from <= shot.from;
+    const up = opens ? 1 : Math.min(1, (t - w.from) / TURN_LIGHT.in);
     const down = t < w.to ? 1 : 1 - (t - w.to) / TURN_LIGHT.out;
-    return { light: Math.max(0, Math.min(up, down)), blooms: w.blooms };
+    // THE LAMP COMES ON: when the turn becomes the player's in the middle of a shot, the rim swells
+    // once, softly, and settles (one breath, never a loop)
+    const p = opens ? 1 : (t - w.from) / TURN_LIGHT.swell;
+    return { light: Math.max(0, Math.min(up, down)), swell: p > 0 && p < 1 ? Math.sin(Math.PI * p) : 0, blooms: w.blooms };
   }
-  return { light: 0, blooms: [] };
+  return { light: 0, swell: 0, blooms: [] };
 };
 
 /** The Blitz clock's seconds at `t`, or null when the clip has no clock. */

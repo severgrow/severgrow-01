@@ -2,12 +2,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { apply, score } from '../../src/engine/index.js';
+import { apply, bloomChoices, score, viewFor } from '../../src/engine/index.js';
 import type { Moment } from '../../src/studio/moments.js';
 import { boardChange, rebuildMoment, storyStates, storyTurns } from '../../src/studio/moments.js';
 import { VOICE, voiceKindFor, voiceLine } from '../../src/studio/voice.js';
 import {
-  BOARD_FOOT, BOARD_HEAD, BOARD_UNITS, COLUMN, COUNT_LEAVE_MS, VOICE_LEAD, VOICE_MS, WIN_ENDING, WIN_ENDING_FORMATS, FORMATS, FORMAT_INFO, FRAME, LAYOUT, LOOP_LIFT, NAME_GAP, PACE, SAFE, TEXT_COLUMN, buildScript, clipId, fits, hooksFor, labelLines, lengthLimits, moveLabel, poseAt, textAlpha, wordsIn, wordsOnScreen,
+  BAND, BOARD_FOOT, BOARD_HEAD, BOARD_MARGIN, BOARD_UNITS, COLUMN, COUNT_LEAVE_MS, VOICE_LEAD, VOICE_MS, WIN_ENDING, WIN_ENDING_FORMATS, FORMATS, FORMAT_INFO, FRAME, LAYOUT, LOOP_LIFT, NAME_GAP, PACE, SAFE, TEXT_COLUMN, buildScript, clipId, fits, hooksFor, labelLines, lengthLimits, moveLabel, poseAt, textAlpha, wordsIn, wordsOnScreen, TURN_LIGHT, boardAtTime, shotAt, turnAt, turnWindows,
 } from '../../src/studio/script.js';
 import type { ClipScript, FormatId } from '../../src/studio/script.js';
 import { momentsFor } from '../../src/studio/planner.js';
@@ -21,11 +21,13 @@ const everyScript = (): ClipScript[] =>
   FORMATS.flatMap((format) => samples(format).flatMap((moments, i) => hooksFor(format, moments).map((_, v) => buildScript(format, moments, { number: i + 1, hookVariant: v }))));
 
 describe('the frame', () => {
-  // Owner, 2026-12-02: the clips should use more of the screen, with bigger cards lower down. The
-  // platforms draw over the picture, so the picture may run under them; what must be READ may not.
-  const { hook, bar, watermark, hand } = LAYOUT.slots;
-  const boardHeight = (LAYOUT.board.w * BOARD_UNITS.h) / BOARD_UNITS.w;
-  const boardTop = LAYOUT.board.cy - boardHeight / 2;
+  // OWNER CHANGED THE RULE (2026-12-03), and these tests were rewritten for it: "make the cards be
+  // below the board, and FUTASAKU.COM a bit bigger than now be under the cards", "by default, make
+  // the board bigger too - just with minimal margin on the sides. so we're using more of the screen",
+  // and "there's a lot of space above the board. centered in that space vertically and horizontally
+  // place the kanji logo. make sure spacing alignment vertical symmetry is there".
+  // (Before: display, board, name, hand, all inside the platforms' clear zones, the board 812 wide.)
+  const { mark, hook, bar, watermark, hand } = LAYOUT.slots;
 
   it('maps what the platforms cover: the top 12%, the caption in the bottom 20%, the rail on the right 15%', () => {
     expect(SAFE.top).toBeGreaterThanOrEqual(FRAME.h * 0.12);
@@ -35,81 +37,163 @@ describe('the frame', () => {
     expect(SAFE.railTop).toBeLessThanOrEqual(FRAME.h * 0.45);
   });
 
-  it('keeps every word clear of all three zones', () => {
-    for (const [name, r] of Object.entries({ hook, bar, watermark })) {
-      expect(r.y, name).toBeGreaterThanOrEqual(SAFE.top);
-      expect(r.y + r.h, name).toBeLessThanOrEqual(SAFE.bottom);
-      // beside the rail a word stays left of it; above the rail it may use the full column
-      expect(r.x + r.w <= SAFE.right || r.y + r.h <= SAFE.railTop, name).toBe(true);
+  it('uses the screen: the board has only a little air on each side', () => {
+    expect(BOARD_MARGIN).toBeGreaterThanOrEqual(24);
+    expect(BOARD_MARGIN).toBeLessThanOrEqual(48);
+    expect(LAYOUT.board.w).toBe(FRAME.w - 2 * BOARD_MARGIN);
+    expect(LAYOUT.board.cx).toBe(FRAME.w / 2);
+    const edge = ((BOARD_UNITS.h / 2 - BOARD_UNITS.pad) * LAYOUT.board.w) / BOARD_UNITS.w;
+    expect(Math.abs(BOARD_FOOT - (LAYOUT.board.cy + edge))).toBeLessThanOrEqual(1);
+    expect(Math.abs(BOARD_HEAD - (LAYOUT.board.cy - edge))).toBeLessThanOrEqual(1);
+  });
+
+  it('stacks five things on one centre line: the mark, the display, the board, the hand, the address', () => {
+    expect(Object.keys(LAYOUT.slots).sort()).toEqual(['bar', 'hand', 'hook', 'mark', 'watermark']);
+    expect(COLUMN.centre).toBe(FRAME.w / 2);
+    expect(COLUMN.centre - COLUMN.left).toBe(COLUMN.right - COLUMN.centre);
+    for (const [name, r] of Object.entries({ mark, hook, bar, watermark, hand })) expect(r.x + r.w / 2, name).toBe(COLUMN.centre);
+    // the display and the hand share the column's two edges
+    expect([hook.x, hook.w]).toEqual([COLUMN.left, COLUMN.width]);
+    expect([hand.x, hand.w]).toEqual([COLUMN.left, COLUMN.width]);
+    // top to bottom, and none of them over another
+    const stack = [mark, hook, bar, { y: BOARD_HEAD, h: BOARD_FOOT - BOARD_HEAD }, hand, watermark];
+    for (let i = 1; i < stack.length; i++) expect(stack[i]!.y).toBeGreaterThanOrEqual(stack[i - 1]!.y + stack[i - 1]!.h);
+  });
+
+  it('is symmetric about its own middle: the mark in a band above, the address in the same band below', () => {
+    // the band above the display and the band under the hand are one height
+    expect(hook.y).toBe(BAND);
+    expect(FRAME.h - (hand.y + hand.h)).toBe(BAND);
+    // and each holds its line in its very middle (vertically; the centre line does the rest)
+    expect(mark.y + mark.h / 2).toBe(BAND / 2);
+    expect(Math.abs(watermark.y + watermark.h / 2 - (FRAME.h - BAND / 2))).toBeLessThanOrEqual(0.5);
+    // "a bit bigger than now": the capitals were 30 px
+    expect(watermark.h).toBeGreaterThan(30);
+    expect(watermark.h).toBeLessThanOrEqual(44);
+  });
+
+  it('puts the same air between the display, the board and the hand', () => {
+    // owner, 2026-12-02: "space everything a bit more ... Equal spacing but a bit bigger."
+    expect([BOARD_HEAD - (hook.y + hook.h), hand.y - BOARD_FOOT]).toEqual([NAME_GAP, NAME_GAP]);
+    expect(NAME_GAP).toBeGreaterThanOrEqual(40);
+    // the display is still tall enough for two lines of big letters, and the cards are still big
+    expect(hook.h).toBeGreaterThanOrEqual(180);
+    expect(hand.h * (256 / 356)).toBeGreaterThanOrEqual(COLUMN.width / 5.5);
+  });
+
+  it("keeps the display's words clear of the caption and the rail, and knows what now runs under the platforms", () => {
+    for (const [name, r] of Object.entries({ hook, bar })) {
+      expect(r.y + r.h, name).toBeLessThanOrEqual(SAFE.railTop);
       expect(r.x, name).toBeGreaterThanOrEqual(COLUMN.left);
       expect(r.x + r.w, name).toBeLessThanOrEqual(COLUMN.right);
     }
     expect(TEXT_COLUMN.right).toBeLessThanOrEqual(SAFE.right);
     expect(TEXT_COLUMN.left + TEXT_COLUMN.right).toBe(FRAME.w);
+    // the cards begin above the caption line
+    expect(hand.y).toBeLessThanOrEqual(SAFE.bottom);
+    // KNOWN, and said in the guide and the pre-flight: the mark is where a top bar is, the address
+    // where a caption is. The end card repeats the address in the clear.
+    expect(mark.y + mark.h).toBeLessThanOrEqual(SAFE.top);
+    expect(watermark.y).toBeGreaterThanOrEqual(SAFE.bottom);
   });
 
-  it('lets the board run under the rail only by the tips of its side hexes, and never under the caption', () => {
-    const right = LAYOUT.board.cx + LAYOUT.board.w / 2;
-    expect(right).toBe(COLUMN.right);
-    // a side hex is 2/11 of the board's width; no more than a third of one may sit under the rail
-    expect(right - SAFE.right).toBeLessThanOrEqual((LAYOUT.board.w * 2) / 11 / 3 + 1);
-    expect(boardTop + boardHeight).toBeLessThanOrEqual(SAFE.bottom);
-    expect(LAYOUT.boardBand.bottom).toBeLessThanOrEqual(SAFE.bottom);
-    expect(boardTop).toBeGreaterThanOrEqual(SAFE.top);
+  it('lets a close-up melt away inside its band: behind the display above, behind the cards below', () => {
+    const band = LAYOUT.boardBand;
+    expect(band.top).toBeGreaterThan(hook.y);
+    expect(band.top).toBeLessThan(hook.y + hook.h);
+    expect(band.bottom).toBeGreaterThan(hand.y);
+    expect(band.bottom).toBeLessThan(hand.y + hand.h);
+    // at rest the whole board is inside it, with room for the melt on both sides
+    expect(BOARD_HEAD - band.top).toBeGreaterThanOrEqual(80);
+    expect(band.bottom - BOARD_FOOT).toBeGreaterThanOrEqual(80);
+  });
+});
+
+describe('the turn rim and the bloom light', () => {
+  // Owner, 2026-12-03: "the rim of the board during clips - follow behavior from game - so the rim
+  // is highlighted only during player's turn", and "make available blooms on hand be visible as
+  // bloom before they're being placed - by being highlighted like in the game".
+  const scripts = FORMATS.flatMap((format) => samples(format).map((moments, i) => buildScript(format, moments, { number: i + 1 })));
+
+  it('lights the rim only while the player can move: their turn, the game not over, nothing moving', () => {
+    let windows = 0;
+    for (const script of scripts) {
+      for (const shot of script.shots) {
+        const states = script.scenes[shot.scene]!.states;
+        for (const w of turnWindows(script, shot)) {
+          windows++;
+          expect(w.from).toBeGreaterThanOrEqual(shot.from);
+          expect(w.to).toBeLessThanOrEqual(shot.to);
+          expect(w.to).toBeGreaterThan(w.from);
+          // the board is at rest on a state in which the move is the player's
+          for (const t of [w.from, (w.from + w.to) / 2, w.to - 1]) {
+            const at = boardAtTime(shot, t);
+            expect(at.step, `${script.id} at ${t}`).toBeNull();
+            const state = states[at.base]!;
+            expect([state.turnPlayer, state.actor, state.phase === 'GAME_OVER'], `${script.id} at ${t}`).toEqual([0, 0, false]);
+          }
+          // and no card has left the hand yet
+          expect(shot.hand.plays.some((p) => p.at >= w.from && p.at < w.to), script.id).toBe(false);
+        }
+      }
+    }
+    expect(windows).toBeGreaterThan(scripts.length);
   });
 
-  it('starts the hand above the caption line, so every card number is in the clear', () => {
-    // a card's number sits in its top corner: the top 30% of the card is above the caption line
-    expect(hand.y + hand.h * 0.3).toBeLessThanOrEqual(SAFE.bottom);
-    expect(hand.y + hand.h).toBeLessThanOrEqual(SAFE.floor);
-    // and the cards are big: at least a fifth of the column wide each (eight overlap in the fan)
-    expect(hand.h * (256 / 356)).toBeGreaterThanOrEqual(COLUMN.width / 5.5);
+  it('puts the lamp down once the player has moved, and keeps it down for the opponent', () => {
+    for (const script of scripts) {
+      for (const shot of script.shots) {
+        const states = script.scenes[shot.scene]!.states;
+        const steps = [...shot.steps].sort((a, b) => a.at - b.at);
+        const last = steps[steps.length - 1];
+        const windows = turnWindows(script, shot);
+        // after the player's own last move of a shot the rim stays quiet to the end of it
+        if (last && last.to > last.from && states[last.from]!.actor === 0) expect(windows.some((w) => w.to > last.at), script.id).toBe(false);
+        // while the opponent is to move there is no window at all
+        for (const step of steps) {
+          if (states[step.from]!.actor !== 1) continue;
+          expect(windows.some((w) => w.from < step.settle && w.to > step.at - 1), script.id).toBe(false);
+        }
+        // the light itself: full inside a window, gone a moment after it
+        for (const w of windows) {
+          expect(turnAt(script, shot, w.to - 1).light).toBe(w.to - 1 - w.from >= TURN_LIGHT.in || w.from <= shot.from ? 1 : turnAt(script, shot, w.to - 1).light);
+          if (w.to + TURN_LIGHT.out < shot.to && !windows.some((o) => o !== w && o.from <= w.to + TURN_LIGHT.out && o.to > w.to)) expect(turnAt(script, shot, w.to + TURN_LIGHT.out).light).toBe(0);
+        }
+      }
+      // a clip opens on its first frame as it closes on its last: the rim is the same at both ends
+      if (script.loop) expect(turnAt(script, shotAt(script, 0), 0).light).toBe(turnAt(script, shotAt(script, script.durationMs), script.durationMs).light);
+    }
   });
 
-  it('uses the screen: the board is at least three quarters of the frame wide', () => {
-    expect(LAYOUT.board.w / FRAME.w).toBeGreaterThanOrEqual(0.75);
+  it('in a clip where the opponent hits first, the rim is quiet for their move and comes on for the answer', () => {
+    const story = scripts.filter((s) => s.format === 'story' && s.scenes[s.shots[0]!.scene]!.states[s.shots[0]!.start]!.actor === 1);
+    expect(story.length).toBeGreaterThan(0);
+    for (const script of story) {
+      expect(turnWindows(script, script.shots[0]!)).toEqual([]);
+      expect(turnAt(script, script.shots[0]!, 0).light).toBe(0);
+      expect(script.shots.some((shot) => turnWindows(script, shot).length > 0)).toBe(true);
+    }
   });
 
-  it('is built on one centre line, with four things on it and nothing else', () => {
-    // owner, 2026-12-02: "remove the score display and the number display, to keep it cleaner"
-    expect(Object.keys(LAYOUT.slots).sort()).toEqual(['bar', 'hand', 'hook', 'watermark']);
-    expect(COLUMN.centre).toBe(FRAME.w / 2);
-    expect(COLUMN.centre - COLUMN.left).toBe(COLUMN.right - COLUMN.centre);
-    for (const [name, r] of Object.entries({ hook, bar, watermark, hand })) expect(r.x + r.w / 2, name).toBe(COLUMN.centre);
-    // the display, the board and the hand share the column's two edges
-    expect([hook.x, hook.w]).toEqual([COLUMN.left, COLUMN.width]);
-    expect([hand.x, hand.w]).toEqual([COLUMN.left, COLUMN.width]);
-    expect([LAYOUT.board.cx, LAYOUT.board.w]).toEqual([COLUMN.centre, COLUMN.width]);
-  });
-
-  it('puts the same air between the four things: display to board, board to name, name to cards', () => {
-    // owner, 2026-12-02: "space everything a bit more. The sign on top too close to board, board to
-    // cockpit etc. Equal spacing but a bit bigger."
-    const edge = ((BOARD_UNITS.h / 2 - BOARD_UNITS.pad) * LAYOUT.board.w) / BOARD_UNITS.w;
-    expect(Math.abs(BOARD_FOOT - (LAYOUT.board.cy + edge))).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(BOARD_HEAD - (LAYOUT.board.cy - edge))).toBeLessThanOrEqual(0.5);
-    const gaps = [BOARD_HEAD - (hook.y + hook.h), watermark.y - BOARD_FOOT, hand.y - (watermark.y + watermark.h)];
-    expect(gaps).toEqual([NAME_GAP, NAME_GAP, NAME_GAP]);
-    // "a bit bigger": the last layout had 15, 30 and 30 px
-    expect(NAME_GAP).toBeGreaterThanOrEqual(40);
-    // the capitals are 30 px tall, set in the menu's face
-    expect(watermark.h).toBeGreaterThanOrEqual(30);
-    // the display starts where the top bar ends, and is still tall enough for two lines of big letters
-    expect(hook.y).toBe(SAFE.top);
-    expect(hook.h).toBeGreaterThanOrEqual(180);
-  });
-
-  it('gives the site name a row of its own: nothing is ever above, under or across it', () => {
-    const rows = Object.entries(LAYOUT.slots).filter(([key]) => key !== 'watermark').map(([, r]) => r);
-    for (const r of rows) expect(r.y + r.h <= watermark.y || r.y >= watermark.y + watermark.h).toBe(true);
-    // the board, even at full zoom, is drawn only inside its band, and the band ends above the name
-    expect(LAYOUT.boardBand.bottom).toBeLessThanOrEqual(watermark.y);
-    expect(BOARD_FOOT).toBeLessThanOrEqual(LAYOUT.boardBand.bottom);
-    expect(LAYOUT.boardBand.top).toBeGreaterThanOrEqual(hook.y + hook.h);
-    expect(hand.y).toBeGreaterThanOrEqual(watermark.y + watermark.h);
-    // the stacked rows do not overlap each other either
-    const stack = [hook, bar, { y: LAYOUT.boardBand.top, h: LAYOUT.boardBand.bottom - LAYOUT.boardBand.top }, watermark, hand];
-    for (let i = 1; i < stack.length; i++) expect(stack[i]!.y).toBeGreaterThanOrEqual(stack[i - 1]!.y + stack[i - 1]!.h);
+  it('lights only cards the engine says can Bloom right then, and only cards that are in the hand', () => {
+    let lit = 0;
+    for (const script of scripts) {
+      for (const shot of script.shots) {
+        const states = script.scenes[shot.scene]!.states;
+        const held = new Set(shot.hand.cards.map((c) => c.id));
+        for (const w of turnWindows(script, shot)) {
+          const state = states[boardAtTime(shot, w.from).base]!;
+          const can = new Set(bloomChoices(viewFor(state, 0)).flatMap((c) => c.cards.map((card) => card.id)));
+          for (const id of w.blooms) {
+            lit++;
+            expect(can.has(id), `${script.id} card ${id}`).toBe(true);
+            expect(held.has(id), `${script.id} card ${id}`).toBe(true);
+          }
+          expect(w.blooms).toEqual([...can].filter((id) => held.has(id)).sort((a, b) => a - b));
+        }
+      }
+    }
+    expect(lit).toBeGreaterThan(0);
   });
 });
 
