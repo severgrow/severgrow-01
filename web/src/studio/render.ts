@@ -19,6 +19,7 @@ import type { BoardShots, HexBox } from './capture.js';
 import {
   BOARD_FOOT, BOARD_HEAD, COLUMN, COUNT_LEAVE_MS, FRAME, LAYOUT, SAFE, TEXT_COLUMN, boardAtTime, cameraAt, clockAt, easeInOut, easeOut, shotAt, textAlpha, turnAt,
 } from '../../../src/studio/script.js';
+import { fanOf } from '../../../src/studio/fan.js';
 import type { ClipScript, Rect, Shot, TextCue, TileAnim, Tone } from '../../../src/studio/script.js';
 import type { Card } from '../../../src/engine/index.js';
 
@@ -803,8 +804,6 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
 
 // ---- the hand -----------------------------------------------------------------------------------
 
-const CARD_ASPECT = 256 / 356;
-
 const drawCardFace = (g: CanvasRenderingContext2D, art: StudioArt, card: Pick<Card, 'suit' | 'rank'>, w: number, h: number): void => {
   roundRect(g, -w / 2, -h / 2, w, h, w * 0.06);
   g.save();
@@ -828,29 +827,13 @@ const BLOOM_LIGHT = 'rgb(143,211,201)';
 /** How far a card that can Bloom stands above its neighbours in the fan, in frame pixels. */
 const BLOOM_LIFT = 14;
 const drawHand = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, shot: Shot, t: number, space: BoardSpace, view: View): void => {
-  const slot = LAYOUT.slots.hand;
   const hand = shot.hand;
   const ghostOn = !!hand.ghost && t >= hand.ghost.from && t < hand.ghost.to + 400;
-  const n = hand.cards.length + (hand.ghost ? 1 : 0);
-  // THE FAN: symmetric about the centre line, and wholly inside its slot. Each card's turned
-  // corners are measured, so the fan's highest point is the slot's top and its lowest the slot's
-  // bottom, whatever the number of cards.
+  // THE FAN (src/studio/fan.ts): symmetric about the centre line, wholly inside its slot, and it
+  // closes up about the centre line when a card leaves it.
   const LIT = 1.05;
-  const turn = (off: number): number => (off * Math.min(3.2, 20 / Math.max(1, n)) * Math.PI) / 180;
-  const half = (w: number, h: number, rot: number): number => (h / 2) * Math.cos(rot) + (w / 2) * Math.abs(Math.sin(rot));
-  const edge = turn((n - 1) / 2);
-  const dip = (off: number): number => off * off * 1.3;
-  // the tallest a card can be: a lit centre card must still clear the top, an edge card the bottom
-  const fit = (h: number): boolean => {
-    const w = h * CARD_ASPECT;
-    const top = slot.y + half(w, h, 0);
-    return top + dip((n - 1) / 2) + half(w, h, edge) <= slot.y + slot.h;
-  };
-  let h = slot.h;
-  while (h > 40 && !fit(h)) h -= 1;
-  const w = h * CARD_ASPECT;
-  // the top of the centre card is the top of the slot (a lit card grows a few pixels past it)
-  const cy = slot.y + half(w, h, 0);
+  const fan = fanOf(hand);
+  const { w, h } = fan;
   const reset = hand.resetAt !== undefined && t >= hand.resetAt;
   const litNow = hand.lit.filter((l) => t >= l.from && t < l.to);
   const anyLit = litNow.length > 0;
@@ -858,38 +841,12 @@ const drawHand = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioAr
   // available blooms on hand be visible as bloom before they're being placed"): only while the
   // player can move, and only the cards the engine says could Bloom right then.
   const move = turnAt(script, shot, t);
-  // THE FAN CLOSES UP: a played card leaves a gap, and the rest slide together about the centre
-  // line, so the hand is symmetric before, during and after a move. `gone` is how far a card has
-  // left the fan (0 in it, 1 out of it); the fan is laid out for the cards still in it.
-  const back = hand.resetAt !== undefined ? easeInOut((t - hand.resetAt) / 320) : 0;
-  /** How far a drawn card still has to come (1 not yet in the fan, 0 in it). */
-  const coming = (id: number): number => (hand.fresh?.cards.includes(id) ? 1 - easeOut((t - hand.fresh.at) / 420) : 0);
-  /** How far a thrown card has gone (0 in the fan, 1 out of it). */
-  const going = (id: number): number => {
-    const drop = hand.drops?.find((d) => d.card === id);
-    return drop ? easeInOut((t - drop.at) / 420) : 0;
-  };
-  const gone = hand.cards.map((card) => {
-    const play = hand.plays.find((p) => p.card === card.id);
-    const played = play ? easeInOut((t - play.at - play.ms * 0.35) / 420) * (1 - back) : 0;
-    return Math.max(played, coming(card.id), going(card.id));
-  });
-  const ghostIn = hand.ghost ? Math.min(easeInOut((t - hand.ghost.from) / 320), 1 - easeInOut((t - hand.ghost.to) / 320)) : 0;
-  const present = gone.reduce((sum, w0) => sum + (1 - w0), 0) + ghostIn;
-  const span = slot.w - w * Math.cos(edge) - h * Math.abs(Math.sin(edge));
-  const layout = (i: number, weights: readonly number[], count: number): { x: number; y: number; rot: number } => {
-    const gap = count > 1 ? Math.min(w * 0.94, span / (count - 1)) : 0;
-    let before = 0;
-    for (let k = 0; k < i && k < weights.length; k++) before += 1 - weights[k]!;
-    const off = before - (count - 1) / 2;
-    return { x: COLUMN.centre + off * gap, y: cy + dip(off), rot: (off * Math.min(3.2, 20 / Math.max(1, count)) * Math.PI) / 180 };
-  };
-  const place = (i: number): { x: number; y: number; rot: number } => layout(i, gone, present);
-  /** Where a card sat before anything was played: a played card flies from here. */
-  const home = (i: number): { x: number; y: number; rot: number } => layout(i, [], hand.cards.length + ghostIn);
   hand.cards.forEach((card, i) => {
     const play = reset ? undefined : hand.plays.find((p) => p.card === card.id);
-    const at = play && t >= play.at ? home(i) : place(i);
+    // A PLAYED CARD FLIES FROM WHERE IT SITS (owner, 2026-12-03: "natural flight from the hand onto
+    // the board"): from its seat at the moment it is played, not from an older place in the fan
+    const flying = !!play && t >= play.at;
+    const at = flying ? fan.flightFrom(i)! : fan.seat(i, t);
     const lit = litNow.find((l) => l.cards.includes(card.id));
     let x = at.x;
     let y = at.y;
@@ -898,8 +855,8 @@ const drawHand = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioAr
     let alpha = anyLit && !lit ? 0.42 : 1;
     if (reset) alpha *= clamp01((t - hand.resetAt!) / 220);
     // a drawn card comes up into the fan; a thrown one sinks out of it
-    const slide = Math.max(coming(card.id), going(card.id));
-    if (slide > 0 && !(play && t >= play.at)) {
+    const slide = Math.max(fan.coming(card.id, t), fan.going(card.id, t));
+    if (slide > 0 && !flying) {
       if (slide >= 1) return;
       y += slide * h * 0.7;
       alpha *= 1 - slide;
@@ -910,9 +867,13 @@ const drawHand = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioAr
       if (p >= 1 || !hex) return;
       const tx = view.tx + hex.cx * view.z;
       const ty = view.ty + hex.cy * view.z;
+      // exactly as it stood a moment before: a Bloom card still lifted, a lit card still a hair bigger
+      const then = turnAt(script, shot, play.at);
+      const lifted = then.blooms.includes(card.id) ? BLOOM_LIFT * then.light : 0;
+      const grown = hand.lit.some((l) => l.cards.includes(card.id) && play.at > l.from && play.at <= l.to) ? LIT : 1;
       const pose = (q: number): { x: number; y: number; rot: number; scale: number } => {
         const e = easeInOut(q);
-        return { x: lerp(at.x, tx, e), y: lerp(at.y, ty, e) - 90 * Math.sin(Math.PI * q), rot: at.rot * (1 - e), scale: lerp(1, (hex.r * view.z * 1.5) / h, e) };
+        return { x: lerp(at.x, tx, e), y: lerp(at.y - lifted, ty, e) - 90 * Math.sin(Math.PI * q), rot: at.rot * (1 - e), scale: lerp(grown, (hex.r * view.z * 1.5) / h, e) };
       };
       alpha = p > 0.82 ? 1 - (p - 0.82) / 0.18 : 1;
       // the card in the air leaves two faint after-images behind it: speed you can see
@@ -1015,7 +976,7 @@ const drawHand = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioAr
   // the card that is not there: a dashed outline with its face barely lit
   if (hand.ghost && ghostOn) {
     const gh = hand.ghost;
-    const at = place(n - 1);
+    const at = fan.seatAfter(t);
     const a = Math.min(clamp01((t - gh.from) / 260), clamp01((gh.to + 400 - t) / 400));
     const pulse = 0.6 + 0.4 * Math.sin((t - gh.from) / 190);
     g.save();

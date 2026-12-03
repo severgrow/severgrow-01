@@ -63,6 +63,12 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
   "Display clear of the caption and buttons" says this on every clip, and "Safe zones" on the page
   shows it. The cards always read from the smallest number to the biggest (owner, 2026-12-03);
   cards of one number keep their colours together.
+- **A played card flies from where it sits** (owner, 2026-12-03: "the cards must travel from hand
+  onto the board during action from the position they're in in hand ... natural flight from the hand
+  onto the board"). Its flight starts on its own seat at the moment it is played, wherever the
+  closing fan has carried it by then, still lifted if it was a Bloom card. No card changes places to
+  be played (before, the second and third card of a move jumped back to an older place first). The
+  fan's geometry is one pure file, `src/studio/fan.ts`, and a test holds every flight to its seat.
 - **A close-up melts away, it is never cut.** When the camera pushes in, the board fades out softly
   behind the display above it and behind the cards below it (a smooth curve, no line). Because the
   board at rest is bigger now, the push-in itself is gentler (`PUSH_IN` in the painter). The cards a
