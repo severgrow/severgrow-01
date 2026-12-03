@@ -15,7 +15,10 @@ import {
   SKIN_SWITCH,
   adoptServerSkin,
   chooseSkin,
+  gameSkinOpen,
   onSkinChoice,
+  planetSkinOpen,
+  setSkinOwnership,
   skinChoice,
   skinPickerVisible,
   skinRevision,
@@ -59,6 +62,22 @@ const CSS = `
 #world-skin-switch .world-skin-tile:focus { outline: none; }
 #world-skin-switch .world-skin-tile:focus-visible { outline: 2px solid #f2e5c5; outline-offset: 2px; }
 #world-skin-switch .world-skin-tile:disabled { opacity: .5; cursor: default; }
+#world-skin-switch .world-skin-thumb { grid-area: 1 / 1; }
+#world-skin-switch .world-skin-name { grid-row: 2; }
+#world-skin-switch .world-skin-tag { grid-row: 3; }
+/* A LOCKED SET (owner: "very straight forward"): the picture stays, dimmed, and one small lock sits
+   on it. Nothing else changes: same tile, same place, no words. The campaign gives a match set; the
+   Planet's paid sets show only once ownership is switched on. */
+#world-skin-switch .world-skin-lock {
+  grid-area: 1 / 1; place-self: center; display: none; width: 18px; height: 18px;
+  color: #f6ecd2; pointer-events: none;
+}
+#world-skin-switch .world-skin-lock > svg { display: block; width: 100%; height: 100%; }
+#world-skin-switch .world-skin-tile[data-lock] { cursor: default; }
+#world-skin-switch .world-skin-tile[data-lock] .world-skin-thumb { opacity: .3; }
+#world-skin-switch .world-skin-tile[data-lock] .world-skin-name { color: #e8ddc573; }
+#world-skin-switch .world-skin-tile[data-lock] .world-skin-lock { display: block; }
+#world-skin-switch .world-skin-tile[data-lock]:active { background: #e8ddc508; }
 @media (min-width: 520px) {
   #world-skin-switch .world-skins { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
@@ -99,9 +118,18 @@ export async function connectSkinSwitch(client: DuelClient, token: string, refre
   } catch {
     /* No answer (an older server, a dropped connection): the browser's own choice stands. */
   }
+  // WHAT THIS ACCOUNT OWNS (paid sets; flag off until payments). A server without the route answers
+  // null: nothing is enforced and every tile stays open, as today.
+  try {
+    const owned = await client.ownedWorldSkins(token);
+    if (account !== current || !current) return;
+    setSkinOwnership(owned);
+  } catch {
+    /* No answer: keep what we knew. */
+  }
 }
 
-export function disconnectSkinSwitch(): void { account = null; saveSeq++; }
+export function disconnectSkinSwitch(): void { account = null; saveSeq++; setSkinOwnership(null); }
 
 // ---- the pane ---------------------------------------------------------------------------------
 let paneEl: HTMLElement | null = null;
@@ -128,8 +156,20 @@ const tile = (value: string, name: string, tag: string, look: SkinLook): HTMLBut
   label.textContent = name;
   const hint = element('span', 'world-skin-tag');
   hint.textContent = tag;
-  button.append(thumb, label, hint);
+  const lock = element('span', 'world-skin-lock');
+  lock.setAttribute('aria-hidden', 'true');
+  lock.innerHTML = LOCK_SVG;
+  button.append(thumb, lock, label, hint);
   return button;
+};
+
+/** One small padlock, drawn in the ink colour: a shackle stroke over a filled body. */
+const LOCK_SVG = '<svg viewBox="0 0 18 18" fill="none"><path d="M5.5 8V5.8a3.5 3.5 0 0 1 7 0V8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="3.5" y="8" width="11" height="8" rx="2" fill="currentColor"/></svg>';
+
+/** Mark a tile open or locked. A locked tile keeps its place and focus; a tap on it does nothing. */
+const markLock = (button: HTMLButtonElement, lock: 'campaign' | 'paid' | null): void => {
+  if (lock) { button.dataset.lock = lock; button.setAttribute('aria-disabled', 'true'); }
+  else { delete button.dataset.lock; button.removeAttribute('aria-disabled'); }
 };
 
 /** A chip's picture: a set's real tile image, or the CSS fallback ('colour'). */
@@ -193,11 +233,16 @@ const paint = (): void => {
   const board = section.querySelector<HTMLElement>('[data-group="board"]');
   for (const button of planet?.querySelectorAll<HTMLButtonElement>('.world-skin-tile') ?? []) {
     const on = choice.mine === button.dataset.value;
+    markLock(button, planetSkinOpen(button.dataset.value as PlanetSkin) ? null : 'paid');
     button.classList.toggle('skin-on', on);
     button.setAttribute('aria-pressed', String(on));
   }
+  // The board wears Garden for a stored set the campaign has not given yet (ui/skinChoice.ts), so
+  // the row marks what the board wears, never a locked tile.
+  const wearing = choice.mineGame !== null && !gameSkinOpen(choice.mineGame) ? 'forest' : choice.mineGame;
   for (const button of game?.querySelectorAll<HTMLButtonElement>('.world-skin-tile') ?? []) {
-    const on = choice.mineGame !== null && choice.mineGame === button.dataset.value;
+    const on = wearing !== null && wearing === button.dataset.value;
+    markLock(button, gameSkinOpen(button.dataset.value as SkinId) ? null : 'campaign');
     button.classList.toggle('skin-on', on);
     button.setAttribute('aria-pressed', String(on));
   }
@@ -209,7 +254,7 @@ const paint = (): void => {
   const planetValue = planet?.querySelector<HTMLElement>('.world-skin-value');
   if (planetValue) planetValue.textContent = ONLINE.worldSkinPlanetValue(SKIN_NAMES[choice.mine]);
   const gameValue = game?.querySelector<HTMLElement>('.world-skin-value');
-  if (gameValue) gameValue.textContent = ONLINE.worldSkinGameValue(choice.mineGame ? SKIN_NAMES[choice.mineGame] : ONLINE.worldSkinGamePending);
+  if (gameValue) gameValue.textContent = ONLINE.worldSkinGameValue(wearing ? SKIN_NAMES[wearing] : ONLINE.worldSkinGamePending);
 };
 
 const build = (): void => {
@@ -238,9 +283,11 @@ const build = (): void => {
     const look = skinLook(id);
     const button = tile(id, SKIN_NAMES[id], ONLINE.worldSkinBoth, look);
     button.addEventListener('click', () => {
+      if (button.dataset.lock) return;
       if (note) note.hidden = true;
       const previous = skinChoice();
-      chooseSkin({ mine: id });
+      // One tap sets both, except a match set the campaign has not given yet: the match keeps its own.
+      chooseSkin(gameSkinOpen(id) ? { mine: id } : { mine: id, mineGame: previous.mineGame });
       savePlanetSkin(previous, id);
     });
     planet.grid.appendChild(button);
@@ -252,6 +299,7 @@ const build = (): void => {
     const look = skinLook(id);
     const button = tile(id, SKIN_NAMES[id], ONLINE.worldSkinGameOnly, look);
     button.addEventListener('click', () => {
+      if (button.dataset.lock) return;
       if (note) note.hidden = true;
       chooseSkin({ mineGame: id });
     });
@@ -297,6 +345,8 @@ export const refreshSkinPickerVisibility = (): void => {
   section.dataset.locked = String(!unlocked);
   if (lockNote) lockNote.hidden = unlocked;
   for (const group of section.querySelectorAll<HTMLElement>('.world-skin-group')) group.hidden = !unlocked;
+  // A chapter won since the pane was built opens its set: re-mark on every open.
+  paint();
 };
 
 /** The Planet panel this pane lives in, or null when it is mounted on its own. */

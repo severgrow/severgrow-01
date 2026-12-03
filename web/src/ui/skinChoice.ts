@@ -199,6 +199,22 @@ export const unlockedGameSkins = (): readonly SkinId[] => unlockedByCampaign(cam
 export const gameSkinOpen = (id: SkinId): boolean => unlockedGameSkins().includes(id);
 
 /**
+ * THE SETS YOU MAY WEAR ON THE PLANET AND ONLINE (owner, 2026-12-03: "to use them in online games
+ * and on the planet people will have to pay"; Garden and Volcano free; Void earned at level 100).
+ * The server answers what this account owns and whether that is enforced yet
+ * (GET /v1/world/skins/owned). Until payments switch it on (or on a server without the route), every
+ * set stays open, exactly as today.
+ */
+let ownership: { owned: readonly string[]; enforced: boolean } | null = null;
+export const setSkinOwnership = (next: { owned: readonly string[]; enforced: boolean } | null): void => {
+  const was = JSON.stringify(ownership);
+  ownership = next;
+  if (JSON.stringify(ownership) !== was) announce();
+};
+export const planetSkinOpen = (id: PlanetSkin): boolean =>
+  id === SKIN_COLOUR || !ownership?.enforced || ownership.owned.includes(id);
+
+/**
  * The board's two sides, from the MATCH appearance (never the planet's 'colour').
  *
  * ONE PAINTER. Every skin is a picture set in the territory painter's own atlas (`setFaSides`), so
@@ -362,6 +378,7 @@ export const planetSkinFor = (_ownerId: string, _me: string | null, stored: Terr
 export const planetOwnSkin = (): TerritoryId | undefined => {
   if (!skinPickerVisible()) return undefined;
   const mine = current.mine;
+  if (!planetSkinOpen(mine)) return undefined;
   return (TERRITORY_IDS as readonly string[]).includes(mine) ? (mine as TerritoryId) : undefined;
 };
 
