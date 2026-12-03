@@ -94,9 +94,13 @@ describe('the Content Studio route', () => {
 });
 
 describe('the Content Studio shows only the released game', () => {
-  it('pins the released board look and never reads a skin choice or an experimental mode', () => {
+  it('you wear Garden, the opponent a random set per clip, and it never reads a skin choice or an experimental mode', () => {
     const capture = read('../src/studio/capture.ts');
-    expect(capture).toContain("setFaSides('forest', 'ash')");
+    // OWNER CHANGED THE RULE (2026-12-03: "make it have random skins for the opponent, all clips --
+    // player's always garden, opp always any random one"): this pinned Garden against Volcano.
+    expect(capture).toContain("setFaSides('forest', theirs);");
+    expect(capture).toContain("export const clipOpponentSkin = (seed: number): TerritoryId => practiceOpponentSkin('forest', seed);");
+    expect(read('../src/studio/render.ts')).toContain('const theirs = clipOpponentSkin(script.scenes[0]?.states[0]?.seed ?? 0);');
     // OWNER CHANGED THE RULE (2026-12-03): the recipe painter (ui/tileSkins.ts) is removed, so there is
     // nothing left to switch off; every skin is a picture set and the line above pins the released one.
     expect(capture).not.toContain('tileSkins');
@@ -567,5 +571,20 @@ describe('the turn rim and the bloom light, as the game shows them', () => {
     const mark = painter.slice(painter.indexOf('const drawTopMark'), painter.indexOf('export const END_LINES'));
     expect(mark).toContain('const ink = markInk(img);');
     expect(mark).toContain('box.x + box.w / 2 - (ink.x + ink.w / 2) * k, box.y + box.h / 2 - (ink.y + ink.h / 2) * k');
+  });
+});
+
+describe('the clip\'s opponent set', () => {
+  it('is never Garden or Void, fixed per clip, and varies across clips', async () => {
+    const { practiceOpponentSkin } = await import('../src/ui/practice-skin.js');
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 400; seed++) {
+      const theirs = practiceOpponentSkin('forest', seed);
+      expect(theirs).not.toBe('forest');
+      expect(theirs).not.toBe('void');
+      expect(practiceOpponentSkin('forest', seed)).toBe(theirs);
+      seen.add(theirs);
+    }
+    expect(seen.size).toBe(6);
   });
 });

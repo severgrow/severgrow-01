@@ -12,7 +12,7 @@ import { cardArtUrl } from '../ui/card-art.js';
 import type { CardFace } from '../ui/card-art.js';
 import { WORDMARK_URL } from '../player/branding.js';
 import { paintReplayFilm, warmReplayFilm } from '../replay/poster.js';
-import { captureBoard } from './capture.js';
+import { captureBoard, clipOpponentSkin } from './capture.js';
 import { MENU_ZOOM, PLANET_DISC, PLANET_LIGHT, loadEndPlanet } from './planet.js';
 import type { EndPlanet } from './planet.js';
 import type { BoardShots, HexBox } from './capture.js';
@@ -90,7 +90,9 @@ const sharedArt = (): Promise<Omit<StudioArt, 'scenes'>> => {
 export const loadArt = async (script: ClipScript, boardPx: number): Promise<StudioArt> => {
   const base = await sharedArt();
   const scenes: BoardShots[] = [];
-  for (const scene of script.scenes) scenes.push(await captureBoard(scene.states, boardPx));
+  // One opponent set for the whole clip, from its first game's seed.
+  const theirs = clipOpponentSkin(script.scenes[0]?.states[0]?.seed ?? 0);
+  for (const scene of script.scenes) scenes.push(await captureBoard(scene.states, boardPx, theirs));
   return { ...base, scenes };
 };
 

@@ -11,6 +11,8 @@ import { NO_OVERLAY } from '../ui/board.js';
 import { DefaultArtBoardView } from '../ui/defaultArtBoard.js';
 import { homeRotation, setOrient, setRotation } from '../logic/orient.js';
 import { setFaSides } from '../ui/forestAsh.js';
+import type { TerritoryId } from '../ui/forestAsh.js';
+import { practiceOpponentSkin } from '../ui/practice-skin.js';
 import { rasterizeSvg } from './raster.js';
 import type { State, Tile } from '../../../src/engine/index.js';
 
@@ -91,14 +93,22 @@ const applyTheme = (): void => {
   document.head.append(still);
 };
 
+/**
+ * THE OPPONENT WEARS A RANDOM SET (owner, 2026-12-03: "make it have random skins for the opponent,
+ * all clips -- player's always garden, opp always any random one"). One set per clip, picked by the
+ * clip's game seed, so a re-render shows the same; never Garden (that is you) and never Void (the
+ * special one, as in practice: ui/practice-skin.ts).
+ */
+export const clipOpponentSkin = (seed: number): TerritoryId => practiceOpponentSkin('forest', seed);
+
 /** Photograph `states` (all from one game, so one board) at `pxWidth` pixels wide. */
-export const captureBoard = async (states: readonly State[], pxWidth: number): Promise<BoardShots> => {
+export const captureBoard = async (states: readonly State[], pxWidth: number, theirs: TerritoryId = 'ash'): Promise<BoardShots> => {
   const first = states[0];
   if (!first) throw new Error('nothing to capture');
   applyTheme();
-  // THE RELEASED LOOK, ALWAYS: your tiles are Forest, theirs are Ash, with no skin. Skins are a /test
-  // experiment; a clip must show the board every player has, wherever this page is opened from.
-  setFaSides('forest', 'ash');
+  // YOU ARE ALWAYS GARDEN; the opponent wears the clip's set (clipOpponentSkin). Never the viewer's
+  // own skin choice: a clip looks the same wherever this page is opened from.
+  setFaSides('forest', theirs);
   setOrient('flat');
   setRotation(homeRotation('flat', first.config, 0));
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
