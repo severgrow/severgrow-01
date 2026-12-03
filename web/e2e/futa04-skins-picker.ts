@@ -6,6 +6,7 @@ import { chromium } from 'playwright-core';
 import type { CDPSession, Page } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
+import { CAMPAIGN_LEVELS } from '../../src/campaign/levels.js';
 
 const OUT = process.env.PICKER_SHOTS ?? '/tmp/picker-final';
 mkdirSync(OUT, { recursive: true });
@@ -21,6 +22,7 @@ const world = {
   cells: seenWorld(['0,0', '1,0', '0,1', '1,-1']),
   claims: [claim('0,0', 'forest'), claim('1,0', 'water'), claim('0,1', 'sakura'), claim('1,-1', 'void')],
 };
+const EVERY_CLEAR = CAMPAIGN_LEVELS.map((level) => level.id);
 const fixture = await productFixture({ offlineApiPort: 65530 });
 const browser = await chromium.launch({
   ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
@@ -44,6 +46,10 @@ const init = async (page: import('playwright-core').Page) => {
       token: 'picker-token', playerId: '11111111-1111-4111-8111-111111111111', displayName: 'Cedar', kind: 'account',
     }),
     'futasaku.world.last.v1': JSON.stringify(world),
+    // Match sets are earned in the campaign (owner, 2026-12-03: the campaign's own pairs; Void at
+    // level 100). This proof is about the picker itself, so the account has cleared every level;
+    // the locks are pinned in web/tests/skin-locks.test.ts.
+    'severgrow.campaign.progress.v3': JSON.stringify({ unlocked: 100, completed: EVERY_CLEAR, best: {} }),
   });
 };
 
