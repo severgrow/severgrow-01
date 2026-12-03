@@ -42,6 +42,11 @@ html.futa04-branding .game > #race { display: none !important; }
 html.futa04-branding .game { max-width: none; margin: 0; }
 html.futa04-branding #hud-menu:focus-visible { outline-offset: -3px; }
 html.futa04-branding.home-screen-app #game { padding: 0; }
+/* THE STATUS BAR'S OWN BLUR (owner, 2026-12-03): newer iOS draws a soft blur under an installed web
+   app's status bar; our top keys sat right on its edge and their tops went soft. The installed app
+   starts the top row a little lower. The logo follows the menu key's ink (alignBrand). */
+html.home-screen-app { --app-edge-clear: 10px; }
+html.futa04-branding.home-screen-app.slim-hud .game > .hud { top: calc(env(safe-area-inset-top) + var(--app-edge-clear)); }
 html.futa04-branding.home-screen-app #game > .play { padding-bottom: env(safe-area-inset-bottom); }
 html.futa04-branding.home-screen-app,
 html.futa04-branding.home-screen-app body { height:var(--futasaku-app-height,100lvh); }

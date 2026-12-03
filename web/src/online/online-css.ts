@@ -744,6 +744,9 @@ html.reduce-motion .world-claim-button.working { animation: none; }
 /* A short (640px) phone: one small, deliberate step tighter — 6px, not 3px crumbs — and a shallower
    selection bar, so the map keeps the room it needs without the column reading as cramped. */
 @media (max-height: 650px) { .online-world .online-inner { gap: 6px; } }
+/* The installed app's status bar blur (owner, 2026-12-03; player/branding.ts --app-edge-clear). */
+html.home-screen-app .online-world .online-inner { padding-top: max(12px, calc(env(safe-area-inset-top) + var(--app-edge-clear))); }
+html.home-screen-app .duel-hud { top: calc(env(safe-area-inset-top, 0px) + var(--app-edge-clear)); }
 @media (prefers-reduced-motion: reduce) { .world-hex, .world-hex-face { transition: none; } .world-selection { animation: none; } }
 html.reduce-motion .world-selection { animation: none; }
 
