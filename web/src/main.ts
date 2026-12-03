@@ -132,6 +132,8 @@ import { screenArrival } from './ui/screen-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
 import { BOARD_MARGIN, HEIGHTS, LIVE_CARD_CEILING, SLIM_HUD, boardUnits, computeLayout, fanSlots, setBoardShape, setFixedBoardOrient, setSlimHud, THUMB } from './logic/layout.js';
 import { mountSkinSwitch } from './online/skin-switch.js';
+import { finishInks } from './ui/skin-ink.js';
+import { faSides } from './ui/forestAsh.js';
 import { SKIN_SWITCH, boardSidesFor, provideCampaignClears, setCampaignSkins, setPracticeOpponent, skinPickerVisible, skinsAllOwned } from './ui/skinChoice.js';
 import { mountSkinFeel, preloadSets } from './ui/skin-feel.js';
 import type { Thumb } from './logic/layout.js';
@@ -9431,7 +9433,19 @@ function applyFinishWindow(view: FinishWindow, fade = false): void {
     boardView.hidden = view !== 'board';
     boardView.style.visibility = '';
     const board = document.getElementById('go-boardview-board');
-    if (board) board.innerHTML = view === 'board' && w.harvest ? harvestSvg(w.harvest) : '';
+    if (board) {
+      board.innerHTML = view === 'board' && w.harvest ? harvestSvg(w.harvest) : '';
+      // Where skins are on, the final board wears the two sets that were played (ui/skin-ink.ts):
+      // Garden against Ocean ends green against blue, not the default green against ember.
+      if (skinPickerVisible()) {
+        const ink = finishInks(faSides());
+        board.style.setProperty('--c-you', ink.you);
+        board.style.setProperty('--c-bot', ink.bot);
+      } else {
+        board.style.removeProperty('--c-you');
+        board.style.removeProperty('--c-bot');
+      }
+    }
     const title = document.getElementById('go-boardview-title');
     if (title) title.textContent = RESULT.finalBoard;
     // The planet window's own arrival (online/endgame-planet.ts bandIn: fade, 7px rise, the open beat).

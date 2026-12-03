@@ -334,14 +334,23 @@ a set, its home picture rises on a dark veil with an amber glow and a soft sound
 holding (`homesOf` in `web/src/sphere/ground.ts`, atlas `planet-homes-8.webp`, drawn with the
 overhang program at every zoom). Plain-colour land has none.
 
-**Board outline:** with skins on, the territory edge is crisp black (polish-075.css), under the
-homes' canopy and smoke, and the board's spill mask hides it wherever an overhang (a Sakura canopy,
-an Ocean crest) lies over it. With skins off both are switched off.
+**Board edge in a match:** the same as the live address, skins or not (owner, 2026-12-03: "make it
+the same - no outline"): the live recessed territory edge (polish-075.css), under the board's spill
+mask wherever an overhang (a Sakura canopy, an Ocean crest) lies over it. The crisp black territory
+contour is the planet's alone.
 
-**Feel** (`web/src/ui/skin-feel.ts`, `skin-accent.ts`): each set's own landing particles (at most 8,
-one Web Animation each, under 900 ms, removed when done; lit by shared gradients, no blur or
-filter), a very quiet seeded sound accent, and both sides' pictures decoded before the deal
-(capped at 600 ms).
+**Feel** (`web/src/ui/skin-feel.ts`, `skin-accent.ts`; owner, 2026-12-03: "a bit smaller and lower
+the capacity so it's not trying to be too loud"): each set's own landing particles (at most 5, three
+quarters of their first size, reaching 80% as far, never fully opaque; one Web Animation each,
+removed when done; lit by shared gradients, no blur or filter), a very quiet seeded sound accent
+(gain 0.2), and both sides' pictures decoded before the deal (capped at 600 ms).
+
+**Final board:** the finish card's small board wears the two sets that were played
+(`web/src/ui/skin-ink.ts`): Garden against Ocean ends green against blue. Garden and Volcano are the
+board's own colours, so the live look is unchanged.
+
+**The cut's number:** one form for the game and the Content Studio (`web/src/ui/cut-number.ts`):
+the game's numerals, small (15 px, 18 px for a Big/Huge cut), never a line under them.
 
 **Content Studio clips:** you are always Garden; each clip's opponent is a random set (never Void),
 fixed by the clip's seed (`clipOpponentSkin`).
@@ -355,7 +364,7 @@ npx vitest run web/tests/skin-sets.test.ts web/tests/skin-catalogue.test.ts \
   web/tests/planet-overhang.test.ts \
   web/tests/skin-picker-gate.test.ts web/tests/skin-picker-gate-live.test.ts \
   web/tests/opponent-skin.test.ts web/tests/skin-locks.test.ts web/tests/skin-unlock.test.ts \
-  web/tests/planet-homes.test.ts web/tests/board-skin-contour.test.ts web/tests/skin-feel.test.ts \
+  web/tests/planet-homes.test.ts web/tests/board-skin-contour.test.ts web/tests/skin-feel.test.ts web/tests/skin-ink.test.ts web/tests/cut-number.test.ts \
   server/tests/tile-skins-server.test.ts server/tests/skin-ownership-server.test.ts
 CHANNEL=futa04 npm run web:build && CHANNEL=futa04 node scripts/check-channel-assets.mjs
 ```
