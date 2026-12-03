@@ -199,6 +199,71 @@ def hex_mask(shape: tuple[int, int], cx: float, cy: float, R: float, scale: floa
     return (y <= SQ3 / 2 * r) & (SQ3 * x + y <= SQ3 * r)
 
 
+# ---------------------------------------------------------------- the dark sheets' cut edges
+
+def blur(x: np.ndarray, sigma: float) -> np.ndarray:
+    """A separable Gaussian blur (edge-padded), so no extra dependency is needed."""
+    r = max(1, int(math.ceil(3 * sigma)))
+    k = np.exp(-np.arange(-r, r + 1) ** 2 / (2 * sigma * sigma))
+    k /= k.sum()
+    p = np.pad(x, r, mode="edge")
+    p = sum(k[i] * p[i:i + x.shape[0], :] for i in range(2 * r + 1))
+    return sum(k[i] * p[:, i:i + x.shape[1]] for i in range(2 * r + 1))
+
+
+def spread_rgb(rgb: np.ndarray, known: np.ndarray, n: int) -> np.ndarray:
+    """spread() for colour: unknown pixels take the mean colour of known neighbours, n rings out."""
+    return np.dstack([spread(rgb[..., i], known, n) for i in range(3)])
+
+
+def clean_edge(out: np.ndarray, ocx: float, ocy: float, soft: bool) -> np.ndarray:
+    """The dark sheets' cut-outs, cleaned where their art leaves the hex (owner, 2026-12-03: "the
+    sandstorm cutout looks messy - blur it or something, find the best way. the pink tree also seem
+    to have a very tiny black outline").
+
+    The black ground the art was painted on survives the key in two ways:
+      * a 1-2 px dark rim along the art's outline (the pink tree's canopy): every edge pixel darker
+        than the art just inside it takes that art's colour, keeping its own alpha;
+      * with `soft` (Dune: sand and dust), shadowed dust that reads as black smudges and ragged holes
+        on a light tile: dust darker than the bright dust around it takes that dust's colour and turns
+        as clear as it was dark (near-black paint too, whatever its alpha); solid shading of the
+        art's own (the funnel's folds) is kept. Then the dust's edge is softened, colour and alpha,
+        everywhere clear of the hex, whose sides stay crisp.
+    Only pixels outside the tile's own hexagon change.
+    """
+    rgb = out[..., :3].astype(np.float64)
+    a = out[..., 3].astype(np.float64) / 255.0
+    lum = rgb @ [0.3, 0.59, 0.11]
+    body = hex_mask(a.shape, ocx, ocy, OUT_R, 0.985)
+    free = ~body
+    clear = a < 0.5
+    deep = (a > 0.94) & ~dilate(clear, 3)
+    if soft:
+        firm = deep & free if (deep & free).any() else deep
+        trusted = deep & (lum > 0.6 * np.median(lum[firm]))
+        ref = spread_rgb(rgb, trusted, 60)
+        d = np.clip(lum / np.maximum(ref @ [0.3, 0.59, 0.11], 1.0), 0.0, 1.0)
+        region = free & (a > 0)
+        t = np.clip((0.92 - d) / 0.5, 0.0, 1.0) * ((a < 0.95) | dilate(clear, 3) | (d < 0.7))
+        rgb = np.where(region[..., None], rgb * (1 - t[..., None]) + ref * t[..., None], rgb)
+        a = np.where(region, a * (1 - 0.9 * t), a)
+        crisp = hex_mask(a.shape, ocx, ocy, OUT_R, 1.03)
+        w = blur((~dilate(crisp, 2)).astype(np.float64), 1.0) * (~crisp)
+        pm = rgb * a[..., None]
+        smooth_rgb = np.dstack([blur(pm[..., i], 0.9) for i in range(3)]) / np.maximum(blur(a, 0.9), 1e-3)[..., None]
+        a = a * (1 - w) + blur(a, 1.4) * w
+        rgb = rgb * (1 - w[..., None]) + np.clip(smooth_rgb, 0, 255) * w[..., None]
+        known = out[..., 3] > 8
+        rgb = np.where(known[..., None], rgb, spread_rgb(rgb, known, 4))
+    else:
+        band = (a > 0) & dilate(clear, 2) & free
+        ref = spread_rgb(rgb, deep, 6)
+        rl = ref @ [0.3, 0.59, 0.11]
+        t = np.clip((0.9 * rl - lum) / np.maximum(0.45 * rl, 1.0), 0.0, 1.0) * band
+        rgb = rgb * (1 - t[..., None]) + ref * t[..., None]
+    return np.dstack([np.clip(rgb, 0, 255), np.clip(a * 255, 0, 255)]).round().astype(np.uint8)
+
+
 # ---------------------------------------------------------------- contour tracing
 
 def trace(mask: np.ndarray) -> list[list[tuple[float, float]]]:
@@ -373,6 +438,9 @@ SHEETS = {
 
 # The sheets on a dark ground (keyed by key_dark, not key_sheet).
 DARK_SHEETS = ("cap", "dune", "sakura", "void")
+# How each dark sheet's cut edge is cleaned (clean_edge): Dune is sand and dust, softened; the others
+# keep their outline and only lose the black rim along it.
+DARK_EDGE = {"cap": "rim", "dune": "soft", "sakura": "rim", "void": "rim"}
 
 
 def load(name):
@@ -582,7 +650,7 @@ def crop(rgba, box, pad=6):
 
 def export(name: str, rgba: np.ndarray, cx: float, cy: float, R: float, quality: int = 86,
            spill: bool = True, min_spill_area_px: float = 6.0, out_r: int = OUT_R, write: bool = True,
-           trace_alpha: int = 12):
+           trace_alpha: int = 12, edge: str | None = None):
     """Scale so R -> out_r, write webp, return placement + spill outline in board units."""
     k = out_r / R
     a = rgba[..., 3]
@@ -607,6 +675,8 @@ def export(name: str, rgba: np.ndarray, cx: float, cy: float, R: float, quality:
     al = np.clip(res[..., 3], 0, 255)
     rgb = np.where(al[..., None] > 0.5, res[..., :3] * 255.0 / np.maximum(al[..., None], 1e-3), 0)
     out = np.dstack([np.clip(rgb, 0, 255), al]).round().astype(np.uint8)
+    if edge:
+        out = clean_edge(out, (cx - x0) * k, (cy - y0) * k, soft=edge == "soft")
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{name}.webp"
     if write:
@@ -725,12 +795,14 @@ def main(preview: Path | None):
             # homes are traced (owner, 2026-11-14: "they don't have to be included in the selection
             # trace - just home tiles"). The dark sets' ground art spills for real (owner, 2026-12-03:
             # "some of it spills out on top - we need to trace it, so legal tiles around"), so theirs is.
-            e, img = export(f"{sheet}-{i + 1:02d}", c, cx, cy, own_R, spill=dark, trace_alpha=TRACE_ALPHA_DARK if dark else 12)
+            e, img = export(f"{sheet}-{i + 1:02d}", c, cx, cy, own_R, spill=dark, trace_alpha=TRACE_ALPHA_DARK if dark else 12,
+                            edge=DARK_EDGE.get(sheet))
             entries[f"{sheet}-{i + 1:02d}"] = e
             previews.append((f"{sheet}-{i + 1:02d}", img))
         cx, cy, _ = fit_iou(crops[9][..., 3] / 255.0, R, lower=True)
         hc = solid_body(crops[9], cx, cy, R) if dark else crops[9]
-        e, img = export(f"home-{home}", hc, cx, cy, R, quality=88, trace_alpha=TRACE_ALPHA_DARK if dark else 12)
+        e, img = export(f"home-{home}", hc, cx, cy, R, quality=88, trace_alpha=TRACE_ALPHA_DARK if dark else 12,
+                        edge=DARK_EDGE.get(sheet))
         entries[f"home-{home}"] = e
         previews.append((f"home-{home}", img))
 
