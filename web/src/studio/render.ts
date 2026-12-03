@@ -9,6 +9,7 @@ import { LED_INK, toneFor } from '../player/light.js';
 import { ledLayout, ledMessageWidth } from '../player/led-cells.js';
 import { STRIKE_ART_ASPECT, strikeLook } from '../logic/strike.js';
 import { cardArtUrl } from '../ui/card-art.js';
+import { CUT_NUMBER_PX } from '../ui/cut-number.js';
 import type { CardFace } from '../ui/card-art.js';
 import { WORDMARK_URL } from '../player/branding.js';
 import { paintReplayFilm, warmReplayFilm } from '../replay/poster.js';
@@ -43,7 +44,7 @@ export type DrawOptions = {
 
 /** The game menu's title face (fonts-futa04.css: Besley 800, upper case, tight). */
 const NAME_FACE = "'Besley', Georgia, serif";
-/** The game's own numerals, as the game sets the number over a cut (effects.ts CUT_NUMBER_CSS). */
+/** The game's own numerals, as the game sets the number over a cut (ui/cut-number.ts). */
 const POINTS_FACE = "'Futasaku Numerals', 'Besley', Georgia, serif";
 /**
  * That number's two inks (owner, 2026-12-03: "different color green for player's benefit points and
@@ -753,9 +754,9 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
       n = tick.n;
       tickAt = tick.at;
     }
-    // the game's sizes (21 px, 27 px for a big cut) at this board's scale
+    // the game's own sizes (ui/cut-number.ts) at this board's scale
     const px = hex.r / 33;
-    const size = (c.major ? 27 : 21) * px;
+    const size = (c.major ? CUT_NUMBER_PX.major : CUT_NUMBER_PX.minor) * px;
     const arrive = easeOut((t - first) / 160);
     let dy = 4 * px * (1 - arrive);
     let alpha = arrive;

@@ -207,8 +207,8 @@ export type SoundCue = {
 
 /**
  * THE COUNT: one number per side of a move, in the game's own form for the number it floats over a
- * cut (web/src/ui/effects.ts CUT_NUMBER_CSS: the game's numerals in the board's ivory, no box, no
- * bounce; a big one is a size larger and draws a hairline rule when it is complete). It counts the
+ * cut (web/src/ui/cut-number.ts: the game's numerals, small, no box, no bounce, never a line under
+ * them; a big one is one size larger). It counts the
  * points as the tiles change, straight from the scoring rule: a tile is 1, a gold tile 2.
  */
 export type Count = {
@@ -219,7 +219,7 @@ export type Count = {
   side: 0 | 1;
   /** `bad` is anything that costs the player: the game's muted warm red. */
   tone: 'good' | 'bad';
-  /** A big count: one size larger, with the hairline rule under it. */
+  /** A big count: one size larger. */
   major: boolean;
   /** The running total after each tile. */
   ticks: { at: number; n: number }[];

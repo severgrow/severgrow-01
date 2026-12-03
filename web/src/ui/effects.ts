@@ -14,36 +14,11 @@ import { EASE, MOTION, PINNED, oppDealMs } from '../logic/motion.js';
 import { STRIKE_TIMING, fitStrikeLanding, strikeCardSize, strikeFlightFrames } from '../logic/strike.js';
 import { planBoomerang } from './throw-boomerang.js';
 import { dustSpecks } from '../logic/impact.js';
+import { CUT_NUMBER_CSS } from './cut-number.js';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 
-/**
- * THE CUT'S NUMBER, DESIGNED (owner, 2026-12-01: "the numbers have to look designed and lowkey, not
- * that random. make it clean"). It was a mint pill with a 2 px border. Now it is the game's own
- * numeral and nothing else: Futasaku Numerals in the board's ivory, set just above the cut, with a
- * soft dark edge so it reads on grass and on stone alike. No box, no border, no bounce. A Big/Huge
- * cut is one size larger and draws a single hairline rule beneath it when the count is complete.
- * My own losses use the same form in a muted warm red.
- */
-const CUT_NUMBER_CSS = `
-#cut-float .float {
-  transform: translate(-50%, -100%);
-  padding: 0; border: 0; border-radius: 0; background: none;
-  font-family: 'Futasaku Numerals', var(--font-display, serif);
-  font-weight: 700; font-size: 21px; line-height: 1; letter-spacing: .03em;
-  font-variant-numeric: lining-nums tabular-nums;
-  color: #f1eadc;
-  text-shadow: 0 1px 0 rgba(12, 13, 14, .7), 0 0 8px rgba(12, 13, 14, .55);
-}
-#cut-float .float.major { font-size: 27px; }
-#cut-float .float.bad { color: #e2a999; }
-#cut-float .float::after {
-  content: ''; position: absolute; left: 6%; right: 6%; bottom: -6px; height: 1px;
-  background: currentColor; opacity: .5; transform: scaleX(0); transform-origin: 50% 50%;
-  transition: transform 240ms cubic-bezier(0.2, 0.9, 0.2, 1);
-}
-#cut-float .float.ruled::after { transform: scaleX(1); }
-`;
+// The cut's number has one form, shared with /content: ./cut-number.ts (CUT_NUMBER_CSS).
 
 type FlightBox = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
 
@@ -350,11 +325,10 @@ export const createEffects = (board: BoardView, timeScale: () => number, motion:
     if (IS_FUTA04 && !force) return;
     if (force) {
       // The cut's own number, on the board's visible layer, in its designed form (CUT_NUMBER_CSS):
-      // it fades in a few pixels low, draws its rule on a Big/Huge cut (`stamp`), holds, and leaves.
+      // it fades in a few pixels low, holds, and leaves. A Big/Huge cut (`stamp`) is one size larger.
       const n = cutNumber(text, key, tone, stamp);
       cutFloatHost().appendChild(n);
       anim(n, [{ translate: '0 4px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: MOTION.quick * Math.max(f, 0.5), easing: EASE.out });
-      if (stamp && motion() > 0) requestAnimationFrame(() => n.classList.add('ruled'));
       setTimeout(() => cutNumberLeave(n, f), 700 * Math.max(f, 0.5));
       setTimeout(() => n.remove(), 2400);
       return;
@@ -388,10 +362,9 @@ export const createEffects = (board: BoardView, timeScale: () => number, motion:
       }, t.at);
     }
     const end = Math.max(payoffAt, ticks[ticks.length - 1]!.at);
-    // the count is complete: a Big/Huge cut draws its rule, then the number holds and leaves
+    // the count is complete: the number holds and leaves
     setTimeout(() => {
       if (!shown) return;
-      if (stamp) d.classList.add('ruled');
       setTimeout(() => cutNumberLeave(d, f), 380 * Math.max(f, 0.5));
     }, end);
     // whatever happens to the timers above, the number never outlives its moment
