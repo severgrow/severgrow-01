@@ -154,7 +154,8 @@ describe('#9 the opponent\'s pictures are ready before the board shows', () => {
   it('main.ts waits for it beside the card art, for the sides this game will wear', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     const start = main.slice(main.indexOf('async function startGame('), main.indexOf('beginSession(state, null, [], campaign'));
-    expect(start).toMatch(/preloadSets\(boardSidesFor\(!campaign && !tutorial && !watch \? seed : null\)\)/);
+    // A campaign level's chapter pair is preloaded too (owner, 2026-12-03: the campaign's own pairs).
+    expect(start).toContain('preloadSets(boardSidesFor(!campaign && !tutorial && !watch ? seed : null, campaign && !watch ? campaign.number : null))');
     expect(start).toMatch(/await setsReady;/);
   });
 });
