@@ -172,16 +172,6 @@ html.v075.futa04-information #board .l-territory-contour .territory-contour:is(.
   stroke: rgba(0,0,0,.48); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
   filter: drop-shadow(0 .65px .45px rgba(240,233,220,.12));
 }
-/* WITH SKINS ON, THE PLANET'S CONTOUR (owner, 2026-12-03: "add a small black outline to each
-   territory - so each player is contoured slightly. just black"; board trial, "7 we can try"): the
-   same edge, crisp and black, in the same place, so the canopy and smoke still stand over it.
-   /test signed-in accounts only (ui/skinChoice.ts sets html.skins-on). */
-html.v075.skins-on.futa04-information #board .l-territory-contour .territory-contour:is(.p0,.p1) {
-  stroke: #000; stroke-opacity: .88; stroke-width: 1.3; opacity: 1; filter: none;
-}
-/* Spills cover that edge (owner, 2026-12-03): the contour wears the board's spill mask (set by
-   ui/defaultArtBoard.ts). Skins off, the edge paints exactly as before. */
-html:not(.skins-on) #board .l-territory-contour { mask: none; }
 /* Active-turn LED strip (owner, 2026-11-07): FUTASAKU amber, continuous hardware hairline —
    bright core + soft outer wash. Not dashed (dashes read cheap); not neon. */
 html.v075 #board .planet-turn-line {
