@@ -111,6 +111,8 @@ export const ONLINE = Object.freeze({
   /** The deliberate second step after Slab: impossible to miss, one line, imperative. */
   worldSkinGamePending: 'Not chosen yet',
   worldSkinSaved: (planet: string, game: string) => `Planet: ${planet} · Match: ${game}`,
+  /** The server did not take a planet skin: the land goes back to what it wore. */
+  worldSkinNotSaved: (name: string) => `Not saved. Your land stays ${name}.`,
   worldSkinBoard: 'Board',
   worldSkinLocked: 'Sign in to choose a skin.',
   worldSkinsUnavailable: 'Skins are unavailable in this build.',

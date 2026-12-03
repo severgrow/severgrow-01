@@ -15,6 +15,7 @@
 import { INTERFACE_MOTION } from '../ui/interface-motion.js';
 import { LIGHT_TONES } from './light.js';
 import { TERRITORIES } from '../ui/forestAsh.js';
+import { SKIN_NAMES } from '../ui/skin-ids.js';
 import type { SkinId } from '../ui/skin-ids.js';
 
 /** How long the picture stays before it leaves by itself. One timeout. */
@@ -87,6 +88,8 @@ export const mountSkinUnlock = (hooks: SkinUnlockHooks): SkinUnlockController =>
   let el: HTMLElement | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let style: HTMLStyleElement | null = null;
+  /** Where focus was before the picture took it, so closing hands it straight back. */
+  let before: Element | null = null;
 
   const onKey = (event: KeyboardEvent) => { if (!event.repeat) close(); };
   const close = () => {
@@ -96,6 +99,9 @@ export const mountSkinUnlock = (hooks: SkinUnlockHooks): SkinUnlockController =>
     if (!el || shown === null) return;
     const node = el;
     shown = null;
+    const back = before as HTMLElement | null;
+    before = null;
+    if (document.activeElement === node && back?.isConnected) back.focus?.({ preventScroll: true });
     const done = () => { node.hidden = true; node.replaceChildren(); };
     if (hooks.reduceMotion() || typeof node.animate !== 'function') { done(); return; }
     node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: INTERFACE_MOTION.close, easing: INTERFACE_MOTION.easeClose })
@@ -133,9 +139,12 @@ export const mountSkinUnlock = (hooks: SkinUnlockHooks): SkinUnlockController =>
     el.replaceChildren(stage);
     el.dataset.skin = skin;
     // The picture is the message; the button still has a name for a screen reader.
-    el.setAttribute('aria-label', skin);
+    el.setAttribute('aria-label', SKIN_NAMES[skin]);
     el.hidden = false;
     shown = skin;
+    // Focus comes to the picture, so a screen reader says the set's name and Enter closes it.
+    before = document.activeElement ?? null;
+    el.focus?.({ preventScroll: true });
     hooks.play();
     if (!hooks.reduceMotion() && typeof home.animate === 'function') {
       const ease = INTERFACE_MOTION.easeOpen;
@@ -149,6 +158,7 @@ export const mountSkinUnlock = (hooks: SkinUnlockHooks): SkinUnlockController =>
       ], { duration: SKIN_UNLOCK_RISE_MS, easing: ease });
     }
     document.addEventListener('keydown', onKey, true);
+    if (timer) clearTimeout(timer);
     timer = setTimeout(close, SKIN_UNLOCK_DWELL_MS);
   };
 

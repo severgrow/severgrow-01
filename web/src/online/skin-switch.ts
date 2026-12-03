@@ -32,7 +32,8 @@ import type { DuelClient } from '../../../server/src/client.js';
 const CSS = `
 #world-skin-switch { display: grid; gap: 10px; }
 #world-skin-switch [hidden] { display: none !important; }
-#world-skin-switch .world-skin-locked {
+#world-skin-switch .world-skin-locked,
+#world-skin-switch .world-skin-note {
   margin: 0; padding: 8px 4px; text-align: center; font-size: .74rem; line-height: 1.4; color: #e8ddc5a6;
 }
 #world-skin-switch .world-skin-group { display: grid; gap: 6px; padding: 8px; border-radius: 12px; }
@@ -218,7 +219,7 @@ const savePlanetSkin = (previous: SkinChoice, selected: SkinId): void => {
     // The server did not take it. Put the switch back exactly where it was, and say so.
     chooseSkin(previous);
     if (note) {
-      note.textContent = `Not saved — the board stays ${SKIN_NAMES[skinChoice().mine]}.`;
+      note.textContent = ONLINE.worldSkinNotSaved(SKIN_NAMES[skinChoice().mine]);
       note.hidden = false;
     }
   });
@@ -313,7 +314,10 @@ const build = (): void => {
     const button = b.url
       ? tile(b.id, name, '', { preview: '', image: b.url })
       : tile(b.id, name, '', { preview: '#2a2b2e' });
-    button.addEventListener('click', () => chooseSkin({ background: b.id }));
+    button.addEventListener('click', () => {
+      if (note) note.hidden = true;
+      chooseSkin({ background: b.id });
+    });
     board.grid.appendChild(button);
   }
 
