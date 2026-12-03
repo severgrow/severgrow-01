@@ -531,6 +531,21 @@ export class DuelClient {
     return response.skin;
   }
 
+  /**
+   * The sets this account owns and whether the server enforces it (docs/SKINS.md "Ownership
+   * (server)"). `null` from a server that does not have the route yet (404): treat that as "not
+   * enforced", i.e. today's behaviour.
+   */
+  async ownedWorldSkins(token: string): Promise<{ owned: WorldSkinId[]; enforced: boolean } | null> {
+    try {
+      const response = await this.request<{ owned: WorldSkinId[]; enforced: boolean }>('GET', '/v1/world/skins/owned', { token });
+      return { owned: response.owned, enforced: response.enforced === true };
+    } catch (error) {
+      if (error instanceof DuelError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
   async chooseWorldSkin(token: string, skin: WorldSkinId) {
     const response = await this.request<{ skin: WorldSkinId }>(
       'POST', '/v1/world/skin', { token, body: { skin } });

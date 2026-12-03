@@ -217,6 +217,78 @@ copes:
 **Online follow-up (not in this change):** carry both seats' game skins into a live duel so the
 contrast rule can run online.
 
+## Ownership (server)
+
+Owner, 2026-12-03: **"Build now, switch on with payments."** The server knows which sets each player
+owns, but nothing is refused until the switch is turned on. This covers the **online + Planet** skin
+only (the saved Planet/claim skin, `POST /v1/world/skin`). Campaign and practice skin use is client
+side and not covered here.
+
+**Who owns what** (`WorldEconomyService.ownedSkins`, `server/src/seeds/service.ts`):
+
+- **Garden (`forest`) and Volcano (`ash`) are free for everyone**, always, with no row
+  (`FREE_SKIN_IDS` in `server/src/seeds/types.ts`).
+- **Every other set** is owned through a row in `player_skin_ownership` (migration
+  `server/migrations/0037_skin_ownership.sql`): `player_id`, `skin_id`, `source`
+  (`purchase` | `campaign` | `grant`), `granted_at`; primary key `(player_id, skin_id)`; RLS on,
+  `anon` and `authenticated` revoked. Paid sets will be sold for real money later; there is no
+  checkout yet, so today rows only come from the owner's grant.
+- **Void is never for sale.** It is owned once the server's OWN verified campaign record
+  (`campaignHighestLevel`, the first-clear receipts) reaches level 100 (`VOID_SKIN_CAMPAIGN_LEVEL`).
+  The client is never trusted for this.
+
+**The switch:** Edge secret / env var `SKIN_OWNERSHIP_ENFORCED`. Unset (the default) or anything but
+`1` / `true` / `on` / `yes` = **off**.
+
+- **Off (today):** every save behaves exactly as before. A save of a set the player does not own is
+  accepted and only logged as `SKIN_NOT_OWNED_ACCEPTED player:<id> skin:<id>` in the Edge logs (and
+  counted). If the ownership read fails, the save still goes through.
+- **On:** a save of an unowned set is refused with `SKIN_NOT_OWNED` (HTTP 403, "You do not own this
+  skin yet."); the old choice stays. An unknown id is still `INVALID_REQUEST` first.
+
+**Read endpoint** (signed-in token, the token's own player only):
+
+```
+GET /v1/world/skins/owned
+→ 200 { "ok": true, "owned": ["forest", "ash", ...], "enforced": false }
+```
+
+`owned` is in catalogue order. A server without the route answers 404; the page must treat that as
+"not enforced" (`DuelClient.ownedWorldSkins` returns `null` for it). A database without 0037 reads as
+"free sets (+ Void at 100) only", never an error.
+
+**Granting a set (owner).** Admin API, same admin check as every `/v1/admin/*` route
+(`ADMIN_PLAYER_IDS`), audited as `skin.grant`, idempotent:
+
+```
+POST /v1/admin/players/<player uuid>/skins
+{ "skin": "sakura", "reason": "launch thank-you" }
+→ 200 { "ok": true, "playerId": "…", "skin": "sakura", "granted": true, "serverNow": … }
+```
+
+`granted: false` means they already owned it (nothing written, no second audit row). Garden/Volcano
+and unknown ids are refused (400); an unknown player is 404; before 0037 it answers
+`SKIN_MIGRATION_PENDING`. Or by hand in the SQL editor:
+
+```sql
+insert into player_skin_ownership (player_id, skin_id, source, granted_at)
+values ('<player uuid>', 'sakura', 'grant', (extract(epoch from now()) * 1000)::bigint)
+on conflict do nothing;
+-- take one back:
+delete from player_skin_ownership where player_id = '<player uuid>' and skin_id = 'sakura';
+```
+
+**Before switching on (with payments):**
+
+- Players who already saved a paid set keep showing it on the Planet; only a NEW save is checked.
+  Decide whether to grant those sets, or reset those choices, before flipping the switch.
+- A guest's owned rows are not yet carried into an account by the account merge
+  (`server/src/accounts/merge.ts`); add that when purchases exist (guests cannot buy today).
+- The picker should read `/v1/world/skins/owned` and show locks; set `SKIN_OWNERSHIP_ENFORCED=1` and
+  redeploy so a fresh isolate reads it.
+
+Tests: `server/tests/skin-ownership-server.test.ts`.
+
 ## Verifying
 
 ```sh

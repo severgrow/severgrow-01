@@ -46,6 +46,8 @@ export type ApiErrorCode =
   | 'COLOUR_MIGRATION_PENDING'
   | 'SKIN_MIGRATION_PENDING'
   | 'SKIN_UNAVAILABLE'
+  // skin ownership is switched on (SKIN_OWNERSHIP_ENFORCED) and the player does not own that set.
+  | 'SKIN_NOT_OWNED'
   // the one-change-per-24 h rule (owner, 2026-10-30). 409: the request is valid, the clock is not.
   | 'COLOUR_COOLDOWN'
   // everything else
@@ -85,6 +87,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   COLOUR_MIGRATION_PENDING: 503,
   SKIN_MIGRATION_PENDING: 503,
   SKIN_UNAVAILABLE: 503,
+  SKIN_NOT_OWNED: 403,
   COLOUR_COOLDOWN: 409,
   INTERNAL: 500,
 };

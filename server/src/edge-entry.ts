@@ -11,7 +11,7 @@ import { createChatRouter } from './chat/router.js';
 import { createTerritoryChatRouter, postgresTerritoryChatStore } from './chat/territory.js';
 import { postgresChatStore } from './chat/postgres.js';
 import { CURRENT_RULES_VERSION } from '../../src/engine/index.js';
-import { DEFAULT_SERVER_CONFIG, adminPlayerIdsFromEnv, productionCorsOrigins } from './config.js';
+import { DEFAULT_SERVER_CONFIG, adminPlayerIdsFromEnv, productionCorsOrigins, skinOwnershipEnforcedFromEnv } from './config.js';
 import type { ServerConfig } from './config.js';
 import { corsHeadersForRequest } from './cors.js';
 import { ApiError } from './errors.js';
@@ -155,6 +155,8 @@ const buildRuntime = async (): Promise<EdgeRuntime> => {
   // else the project's service-role key (it never leaves the server; a MAC does not reveal its key).
   const economy = new WorldEconomyService(economyStore, live.storage, () => Date.now(), {
     resumeSecret: Deno.env.get('SEED_PROOF_SECRET') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? null,
+    // Skin ownership (docs/SKINS.md): off unless SKIN_OWNERSHIP_ENFORCED is set; switch on with payments.
+    skinOwnershipEnforced: skinOwnershipEnforcedFromEnv(),
   });
   // Practice streaks (0028) and the stored country (0031): both read/written by the profile sheet.
   const streakStore = postgresStreakStore(pool);

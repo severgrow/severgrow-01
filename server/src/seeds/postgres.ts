@@ -155,6 +155,15 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
     ).then((result) => result.rows.length > 0).catch(() => false);
     return skinTable;
   };
+  // Skin ownership (migration 0037): probed like the tables above, so an unmigrated database reads
+  // as "no rows" (the free sets only) and never errors.
+  let ownershipTable: Promise<boolean> | null = null;
+  const hasOwnershipTable = (): Promise<boolean> => {
+    ownershipTable ??= pool.query(
+      `select 1 from information_schema.tables where table_schema = 'public' and table_name = 'player_skin_ownership'`,
+    ).then((result) => result.rows.length > 0).catch(() => false);
+    return ownershipTable;
+  };
   /**
    * Is `campaign_clears` present (migration 0021)? Probed once per store, exactly like the colour
    * table. An unmigrated database must keep serving the achievements page: the two clear-shape
@@ -424,6 +433,20 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
       if ((error as { code?: unknown } | null)?.code === '23514') throw Object.assign(new Error('Skin migration pending.'), { code: 'SKIN_MIGRATION_PENDING' });
       throw error;
     });
+  },
+  async ownedSkinRows(playerId) {
+    if (!(await hasOwnershipTable())) return [];
+    const { rows } = await pool.query('select skin_id from player_skin_ownership where player_id = $1', [playerId]);
+    return rows.map((r) => r.skin_id).filter(isWorldSkinId);
+  },
+  async grantSkin({ playerId, skinId, source, now }) {
+    if (!(await hasOwnershipTable())) throw Object.assign(new Error('Skin migration pending.'), { code: 'SKIN_MIGRATION_PENDING' });
+    const { rows } = await pool.query(
+      `insert into player_skin_ownership(player_id, skin_id, source, granted_at) values($1,$2,$3,$4)
+       on conflict (player_id, skin_id) do nothing returning 1 as granted`,
+      [playerId, skinId, source, now],
+    );
+    return { granted: rows.length > 0 };
   },
   async claim(playerId, cellId, requestId, now): Promise<ClaimResult> {
     return transaction(pool, async (client) => {

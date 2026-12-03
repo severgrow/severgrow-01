@@ -19,7 +19,7 @@ import type {
   WorldEconomyStore,
   WorldSkinId,
 } from './types.js';
-import { isWorldSkinId } from './types.js';
+import { FREE_SKIN_IDS, VOID_SKIN_CAMPAIGN_LEVEL, WORLD_SKIN_IDS, isWorldSkinId } from './types.js';
 import { stepCampaignProof, stepTrainingProof, verifyCampaignProof, verifyLessonProof, verifyTrainingProof } from './verify.js';
 import type { ProofStep, VerifiedOffline } from './verify.js';
 import { proofDigest, readResume, signResume } from './resume-token.js';
@@ -29,7 +29,15 @@ import { proofDigest, readResume, signResume } from './resume-token.js';
  * rival game can take longer to replay. A page that asks for it is checked in slices of `sliceMs`
  * (default 700 ms of the request's clock; 1200 until 2026-11-17, which a slow rival move could push past the CPU limit) and gets a signed resume token between them.
  */
-export type ResumeOptions = { resumeSecret?: string | null; sliceMs?: number; clock?: () => number };
+export type ResumeOptions = {
+  resumeSecret?: string | null;
+  sliceMs?: number;
+  clock?: () => number;
+  /** SKIN_OWNERSHIP_ENFORCED (config.ts). Off (default): unowned saves are accepted and logged. */
+  skinOwnershipEnforced?: boolean;
+  /** Where the unowned-save line goes; defaults to console.info. */
+  log?: (line: string) => void;
+};
 export const PROOF_SLICE_MS = 700;
 /** Rounds per proof are rate-limited apart from the per-proof budget (a slice is not a new proof). */
 const RESUME_ROUNDS_PER_HOUR = 900;
@@ -162,9 +170,46 @@ export class WorldEconomyService {
     return await this.store.skinChoice?.(player.id) ?? null;
   }
 
+  /** Is skin ownership switched on (SKIN_OWNERSHIP_ENFORCED)? Off until payments go live. */
+  get skinOwnershipEnforced(): boolean { return this.resume.skinOwnershipEnforced === true; }
+  /** Saves of a set the player did not own that were accepted because the switch is off. */
+  unownedSkinSaves = 0;
+
+  /**
+   * The sets this player owns, in catalogue order: Garden and Volcano (free), every stored row
+   * (migration 0037), and Void once the server's OWN verified campaign receipts reach level 100.
+   * Nothing here trusts the client.
+   */
+  async ownedSkins(player: PlayerRecord): Promise<WorldSkinId[]> {
+    const owned = new Set<WorldSkinId>(FREE_SKIN_IDS);
+    for (const id of await this.store.ownedSkinRows?.(player.id) ?? []) owned.add(id);
+    if (!owned.has('void') && ((await this.store.campaignHighestLevel(player.id)) ?? 0) >= VOID_SKIN_CAMPAIGN_LEVEL) owned.add('void');
+    return WORLD_SKIN_IDS.filter((id) => owned.has(id));
+  }
+
+  /** GET /v1/world/skins/owned. */
+  async skinOwnership(player: PlayerRecord): Promise<{ owned: WorldSkinId[]; enforced: boolean }> {
+    return { owned: await this.ownedSkins(player), enforced: this.skinOwnershipEnforced };
+  }
+
   async chooseSkin(player: PlayerRecord, choice: unknown): Promise<WorldSkinId> {
     if (!isWorldSkinId(choice)) {
       throw new ApiError('INVALID_REQUEST', 'Choose a tile skin.');
+    }
+    if (!(FREE_SKIN_IDS as readonly string[]).includes(choice)) {
+      if (this.skinOwnershipEnforced) {
+        if (!(await this.ownedSkins(player)).includes(choice)) {
+          throw new ApiError('SKIN_NOT_OWNED', 'You do not own this skin yet.');
+        }
+      } else {
+        // Switch off: today's behaviour exactly. The check is best effort and only counted/logged;
+        // a failed read never blocks the save.
+        const owned = await this.ownedSkins(player).catch(() => null);
+        if (owned && !owned.includes(choice)) {
+          this.unownedSkinSaves += 1;
+          (this.resume.log ?? ((line: string) => console.info(line)))(`SKIN_NOT_OWNED_ACCEPTED player:${player.id} skin:${choice}`);
+        }
+      }
     }
     if (!this.store.setSkinChoice) throw new ApiError('SKIN_UNAVAILABLE', 'Skins are being updated.');
     try {

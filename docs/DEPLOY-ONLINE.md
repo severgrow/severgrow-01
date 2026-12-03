@@ -118,6 +118,21 @@ Do **not** raise `EDGE_POOL_MAX` to "fix" 500s on the Session pooler: more conne
 makes the exhaustion worse. Switch to the Transaction pooler instead. Redeploy after changing a
 secret so a fresh isolate picks it up.
 
+## Skin ownership: migration 0037 + bundle (2026-12-03)
+
+Additive and safe in either order (docs/SKINS.md "Ownership (server)"):
+
+1. Apply `server/migrations/0037_skin_ownership.sql` (one new table, RLS on). `deploy-server.yml`
+   does it when the `DATABASE_URL` secret is set; otherwise `npm run server:migrate`.
+2. Deploy the rebuilt bundle `supabase/functions/duel/bundle.ts` (`npm run server:build-edge`, then
+   the steps below). It adds `GET /v1/world/skins/owned` and `POST /v1/admin/players/<id>/skins`.
+3. Leave the Edge secret `SKIN_OWNERSHIP_ENFORCED` **unset** until payments go live. Off, nothing a
+   player sees changes; saves of unowned sets show up as `SKIN_NOT_OWNED_ACCEPTED` in the logs. To
+   switch on later: set `SKIN_OWNERSHIP_ENFORCED=1`, then redeploy so a fresh isolate reads it.
+
+Check: `GET …/duel/v1/world/skins/owned` with a player token answers
+`{"ok":true,"owned":["forest","ash"],"enforced":false}` for a player with no grants.
+
 ## Deploy the full duel API from this repo
 
 On a machine that has this branch and Node 20+:

@@ -27,6 +27,8 @@ import type {
   WorldChallenge,
   WorldClaim,
   WorldSkinId,
+  SkinGrantInput,
+  SkinOwnershipSource,
   WorldDispute,
   WorldEconomyStore,
   WorldSnapshot,
@@ -61,6 +63,8 @@ export class MemoryWorldEconomyStore implements WorldEconomyStore {
   /** Chosen palette slot per player (src/tile-colours.ts). Absent = derived from the player id. */
   readonly colours = new Map<string, number>();
   readonly skins = new Map<string, WorldSkinId>();
+  /** Owned sets per player (migration 0037), with how and when each was first granted. */
+  readonly skinOwnership = new Map<string, Map<WorldSkinId, { source: SkinOwnershipSource; grantedAt: number }>>();
   /** When each choice was saved, for the one-change-per-24 h rule. Kept beside the slot. */
   readonly colourTimes = new Map<string, number>();
   /** Verified Campaign clear shapes (migration 0021), one best row per level and player. */
@@ -139,6 +143,14 @@ export class MemoryWorldEconomyStore implements WorldEconomyStore {
   }
   async skinChoice(playerId: string): Promise<WorldSkinId | null> { return this.skins.get(playerId) ?? null; }
   async setSkinChoice(playerId: string, skinId: WorldSkinId): Promise<void> { this.skins.set(playerId, skinId); }
+  async ownedSkinRows(playerId: string): Promise<WorldSkinId[]> { return [...(this.skinOwnership.get(playerId)?.keys() ?? [])]; }
+  async grantSkin({ playerId, skinId, source, now }: SkinGrantInput): Promise<{ granted: boolean }> {
+    const owned = this.skinOwnership.get(playerId) ?? new Map();
+    if (owned.has(skinId)) return { granted: false };
+    owned.set(skinId, { source, grantedAt: now });
+    this.skinOwnership.set(playerId, owned);
+    return { granted: true };
+  }
   async campaignHighestLevel(playerId: string): Promise<number | null> {
     let highest: number | null = null;
     for (const receipt of this.receipts.values()) {

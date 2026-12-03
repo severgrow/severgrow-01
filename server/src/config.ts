@@ -184,6 +184,14 @@ export const adminPlayerIdsFromEnv = (): string[] => {
   return fromEnv.length > 0 ? fromEnv : [...DEFAULT_ADMIN_PLAYER_IDS];
 };
 
+/**
+ * SKIN OWNERSHIP SWITCH (owner, 2026-12-03: "Build now, switch on with payments"). OFF unless
+ * `SKIN_OWNERSHIP_ENFORCED` is 1 / true / on / yes. Off: a save of a set the player does not own is
+ * accepted exactly as before and logged. On: it is refused with SKIN_NOT_OWNED (docs/SKINS.md).
+ */
+export const skinOwnershipEnforcedFromEnv = (): boolean =>
+  /^(1|true|on|yes)$/i.test(readEnv('SKIN_OWNERSHIP_ENFORCED')?.trim() ?? '');
+
 /** Reads an environment variable from Node (process.env) or Deno (Deno.env), without logging it. */
 const readEnv = (name: string): string | undefined => {
   if (typeof process !== 'undefined' && process.env) {

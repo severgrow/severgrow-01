@@ -6,7 +6,7 @@
 // A `.env` file (git-ignored) is read automatically by the npm scripts. The rules version is
 // pinned in server/src/config.ts.
 import { pathToFileURL } from 'node:url';
-import { DEFAULT_SERVER_CONFIG, corsOriginsFromEnv, adminPlayerIdsFromEnv } from './config.js';
+import { DEFAULT_SERVER_CONFIG, corsOriginsFromEnv, adminPlayerIdsFromEnv, skinOwnershipEnforcedFromEnv } from './config.js';
 import { createHttpServer } from './http.js';
 import { MatchService } from './service.js';
 import { MemoryStorage } from './storage/memory.js';
@@ -59,6 +59,7 @@ export const startServer = async (options: { port?: number } = {}): Promise<{ po
   // A dev server signs sliced-proof tokens with a per-process secret unless one is configured.
   const economy = new WorldEconomyService(economyStore, live.storage, () => Date.now(), {
     resumeSecret: process.env.SEED_PROOF_SECRET ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? crypto.randomUUID() + crypto.randomUUID(),
+    skinOwnershipEnforced: skinOwnershipEnforcedFromEnv(),
   });
   // Practice streaks (0028) and the stored country (0031): read by every profile, written at sign-in.
   // ONE instance of each is shared with the routers below, so the dev server stores and reads the
