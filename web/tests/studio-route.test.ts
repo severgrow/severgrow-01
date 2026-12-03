@@ -7,7 +7,7 @@ import { GLYPH_CHARS } from '../src/player/led-cells.js';
 import { RIVAL_POOLS } from '../src/player/led-flavour.js';
 import { VOICE } from '../../src/studio/voice.js';
 import { PALETTE } from '../src/ui/recorded.js';
-import { buildScript, FORMATS, SAFE, hooksFor } from '../../src/studio/script.js';
+import { buildScript, COLUMN, FORMATS, FRAME, TEXT_COLUMN, hooksFor } from '../../src/studio/script.js';
 import { momentsFor } from '../../src/studio/planner.js';
 import type { Moment } from '../../src/studio/moments.js';
 
@@ -142,6 +142,44 @@ describe('the background of a clip', () => {
   });
 });
 
+describe('the count over a cut', () => {
+  // OWNER CHANGED THE RULE (2026-12-03): "no underscore under the -2 or -10 points and different
+  // color green for players benefit points and red for opponent". (Before: the board's ivory, a muted
+  // warm red for a loss, and a hairline rule under a count of three or more.)
+  const painter = read('../src/studio/render.ts');
+  const counts = painter.slice(painter.indexOf('  // THE COUNT, in the game\'s own form'), painter.indexOf('// ---- the hand'));
+  const hue = (hex: string): { h: number; l: number } => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min || 1;
+    const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return { h: h * 60, l: (max + min) / 2 };
+  };
+
+  it('is green when it is good for the player and red when it is good for the opponent', () => {
+    const ink = /export const COUNT_INK = Object\.freeze\(\{ good: '(#[0-9a-f]{6})', bad: '(#[0-9a-f]{6})' \}\);/.exec(painter)!;
+    const good = hue(ink[1]!);
+    const bad = hue(ink[2]!);
+    expect(good.h).toBeGreaterThanOrEqual(85);
+    expect(good.h).toBeLessThanOrEqual(140);
+    expect(bad.h <= 15 || bad.h >= 350).toBe(true);
+    // light enough to read on the board's grass and on its stone
+    expect(good.l).toBeGreaterThanOrEqual(0.6);
+    expect(bad.l).toBeGreaterThanOrEqual(0.6);
+    expect(counts).toContain('g.fillStyle = COUNT_INK[c.tone];');
+    // which is which is the script's: good is the player's gain or the opponent's loss
+    expect(read('../../src/studio/script.ts')).toContain("tone: (side === 0) === n > 0 ? 'good' : 'bad',");
+    // and nothing else borrows the count's ink
+    expect(painter.split('COUNT_INK').length - 1).toBe(2);
+  });
+
+  it('has nothing drawn under the figures', () => {
+    expect(counts).toContain('g.fillText(text, x, y + dy);');
+    expect(counts).not.toMatch(/fillRect|lineTo|stroke\(|ruled/);
+  });
+});
+
 describe('the site name on a clip', () => {
   const painter = read('../src/studio/render.ts');
 
@@ -155,14 +193,18 @@ describe('the site name on a clip', () => {
     expect(painter).toContain("site: 'FUTASAKU.COM'");
     // owner, 2026-12-02: the address at the end of a clip was still in the display's dots
     expect(painter).not.toMatch(/drawLedLines\(g, \[END_LINES\.site\]/);
-    expect(painter.match(/drawSiteName\(l?g, /g)?.length).toBeGreaterThanOrEqual(2);
+    // (under the board by drawSiteName; on the end card by drawNameLine, the same face set to a width)
+    expect(painter).toContain('drawSiteName(g, box.x + box.w / 2,');
+    expect(painter).toContain('drawNameLine(lg, END_LINES.site, -0.03, box.w / 2, 30 + site.cap, W);');
   });
 
   it('is bigger on the end card than under the board, and as wide as words may safely be', () => {
     const card = painter.slice(painter.indexOf('const drawEndWords'), painter.indexOf('const drawEndCard'));
-    // (it is drawn on a small layer of its own, so the light that crosses it touches only the letters)
-    const cap = Number(/drawSiteName\(lg, box\.w \/ 2, \d+, (\d+), 1, TEXT_COLUMN\.width\)/.exec(card)?.[1]);
-    expect(cap).toBeGreaterThanOrEqual(60);
+    // its ink is the block's width, and the block is as wide as words may be beside the button rail
+    expect(painter).toContain('export const END_BLOCK = Object.freeze({ width: TEXT_COLUMN.width, gap: 48, centre: PLANET_DISC.cy });');
+    expect(card).toContain('const site = nameSize(g, END_LINES.site, -0.03, W);');
+    // (under the board the name is 30 px tall; at this width its capitals are about twice that)
+    expect(TEXT_COLUMN.width).toBeGreaterThanOrEqual(700);
     // and no display plate behind it any more
     expect(card).not.toContain('drawPlate(');
   });
@@ -173,51 +215,74 @@ describe('the words of the end card', () => {
   // logo. No em dash. No hairline divider." (Before: mark, line, address, FREE. NO DOWNLOAD., and a
   // hairline over "OPEN BETA — SIGN UP NOW". A second foot line, "Android and iOS soon", was asked
   // for and taken out again the same day.)
+  // OWNER CHANGED THE RULE (2026-12-03): "make sure the end screen is always nicely spaced out and
+  // aligned and look very designed", and then: "group kanji logo, futasaku.com and small board big
+  // decisions, have it centered in the planet, and then make the planet be in the centre of the
+  // screen vertically too, and then open beta sign up now is centered vertically too in the space
+  // that's left under the planet". (Before: fixed heights for the mark, the address and the line,
+  // each its own width, the planet above the middle of the frame, and the foot just above where the
+  // platforms write the caption. The foot now stands lower than that line: the owner's choice.)
+  // What the picture really measures is checked in the browser (web/e2e/content-studio.ts).
   const painter = read('../src/studio/render.ts');
+  const planet = read('../src/studio/planet.ts');
   const foot = painter.slice(painter.indexOf('const drawEndFoot'), painter.indexOf('/** How much of the frame the end card covers'));
   const words = painter.slice(painter.indexOf('const drawEndWords'), painter.indexOf('const drawEndCard'));
-  const top = /END_TOP = Object\.freeze\(\{ mark: (\d+), site: (\d+), tagline: (\d+) \}\)/.exec(painter)!.slice(1).map(Number) as [number, number, number];
-  const at = Number(/END_FOOT = Object\.freeze\(\{ beta: \{ foot: (\d+), cap: \d+ \} \}\)/.exec(painter)![1]);
+  const disc = /PLANET_DISC = Object\.freeze\(\{ cx: (\d+), cy: (\d+), radius: (\d+) \}\)/.exec(planet)!.slice(1).map(Number) as [number, number, number];
 
   it('reads mark, FUTASAKU.COM straight under it, the line, and the foot, in that order', () => {
-    expect(top[0]).toBeLessThan(top[1]);
-    expect(top[1]).toBeLessThan(top[2]);
-    expect(top[2] + 210).toBeLessThan(at);
-    const order = ['art.wordmark', 'drawSiteName(', 'END_LINES.tagline', 'drawEndFoot('].map((x) => words.indexOf(x));
+    const order = ['art.wordmark', 'drawNameLine(lg, END_LINES.site', 'END_LINES.tagline) {', 'drawEndFoot('].map((x) => words.indexOf(x));
     expect(order.every((x) => x > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    // the address is the next thing under the mark, close to it (its capitals end at `site`)
-    expect(top[1] - top[0]).toBeLessThanOrEqual(240);
   });
 
   it('has no "free, no download", no em dash and no hairline', () => {
     expect(painter).not.toMatch(/NO DOWNLOAD|free:/);
-    const lines = painter.slice(painter.indexOf('export const END_LINES'), painter.indexOf('export const END_TOP'));
+    const lines = painter.slice(painter.indexOf('export const END_LINES'), painter.indexOf('export const END_BLOCK'));
     expect(lines).toContain("beta: 'OPEN BETA · SIGN UP NOW',");
     expect(lines.replace(/\/\*\*[^]*?\*\//g, '')).not.toMatch(/[—–]/);
-    expect(painter).not.toContain('END_FOOT.rule');
-    expect(painter.slice(painter.indexOf('export const END_FOOT'), painter.indexOf('const drawEndFoot'))).not.toContain('rule');
     expect(foot).not.toMatch(/fillRect|lineTo|stroke\(/);
+    expect(words).not.toMatch(/fillRect\(cx|lineTo|stroke\(/);
     // the line that was taken out stays out
     expect(painter).not.toMatch(/soon:|drawMark|@android|@apple/);
   });
 
   it('sets the foot in the menu\'s own face, never in the display\'s dots', () => {
-    expect(foot).toMatch(/g\.font = `800 \$\{[^`]+\}px \$\{NAME_FACE\}`/);
-    expect(foot).not.toContain('drawLedLines');
+    expect(foot).toContain('drawNameLine(g, END_LINES.beta, 0.035, COLUMN.centre,');
+    expect(painter).toMatch(/const drawNameLine = [^]*?g\.font = `800 \$\{at\.size\.toFixed\(2\)\}px \$\{NAME_FACE\}`;/);
+    expect(foot).not.toMatch(/drawLedLines|ledSprite/);
   });
 
-  it('stands the foot at the bottom of what can be read, on the centre line, inside the words\' column', () => {
-    // the lowest thing on the card, just above where the platforms draw the caption
-    expect(at).toBeLessThanOrEqual(SAFE.bottom - 24);
-    expect(at).toBeGreaterThanOrEqual(SAFE.bottom - 70);
-    // under the planet's disc, clear of everything above it
-    const disc = /PLANET_DISC = Object\.freeze\(\{ cx: (\d+), cy: (\d+), radius: (\d+) \}\)/.exec(read('../src/studio/planet.ts'))!.slice(1).map(Number);
-    expect(at - 33).toBeGreaterThan(disc[1]! + disc[2]!);
-    // centred, and never wider than the words may be beside the button rail
-    expect(foot).toContain('const cx = COLUMN.centre;');
-    expect(foot).toContain('if (wide > TEXT_COLUMN.width) {');
-    expect(foot).toContain("g.textAlign = 'center';");
+  it('is one column: every row the same width, the same air between rows, all on the centre line', () => {
+    // ONE WIDTH: the mark, the address, the line's longer row and the foot are set to the block's width
+    expect(words).toContain('const W = END_BLOCK.width;');
+    expect(words).toContain('const k = W / ink.w;');
+    expect(words).toContain('const site = nameSize(g, END_LINES.site, -0.03, W);');
+    expect(words).toContain('const led = Math.round((W / Math.max(...END_LINES.tagline.map((line) => ledInk(line).w))) * 100) / 100;');
+    expect(foot).toContain('END_BLOCK.width);');
+    // measured from the ink, never from a box around it
+    expect(painter).toContain('m = { left: box.actualBoundingBoxLeft, ink: box.actualBoundingBoxLeft + box.actualBoundingBoxRight || 1 };');
+    expect(painter).toContain('const markInk = (img: HTMLImageElement): InkBox => {');
+    // ONE GAP: after the mark, after the address, and between the rows of the line
+    expect(words).toContain('y += markH + gap;');
+    expect(words).toContain('y += site.cap + gap;');
+    expect(words).toContain('y += row + gap;');
+    expect(words.split('END_BLOCK.gap').length - 1).toBe(1);
+    // ON THE CENTRE LINE
+    expect(words).toContain('const cx = COLUMN.centre;');
+    expect(COLUMN.centre).toBe(FRAME.w / 2);
+  });
+
+  it('stands in the middle of the planet, the planet in the middle of the frame, the foot in the middle of the space under it', () => {
+    expect(disc[0]).toBe(FRAME.w / 2);
+    expect(disc[1]).toBe(FRAME.h / 2);
+    expect(painter).toContain('centre: PLANET_DISC.cy });');
+    expect(words).toContain('const total = (ink ? markH + gap : 0) + site.cap + rows * (gap + row);');
+    expect(words).toContain('let y = END_BLOCK.centre - total / 2;');
+    expect(painter).toContain('export const END_FOOT = Object.freeze({ middle: (PLANET_DISC.cy + PLANET_DISC.radius + FRAME.h) / 2 });');
+    expect(foot).toContain('END_FOOT.middle + cap / 2 + 14 * (1 - arrive), END_BLOCK.width);');
+    // the block fits inside the disc, with the foot clear below it
+    expect(TEXT_COLUMN.width / 2).toBeLessThan(disc[2] * 0.8);
+    expect((disc[1] + disc[2] + FRAME.h) / 2 - 40).toBeGreaterThan(disc[1] + disc[2]);
   });
 });
 
@@ -229,7 +294,7 @@ describe('the planet behind the end card', () => {
   const painter = read('../src/studio/render.ts');
 
   it('is drawn by the game\'s own planet renderer, from the simulated world', () => {
-    expect(planet).toContain("import { EYE, PlanetRenderer, discRadius } from '../sphere/renderer.js';");
+    expect(planet).toContain("import { EYE, PlanetRenderer, discRadius, projection } from '../sphere/renderer.js';");
     expect(planet).toContain("import { groundOf } from '../sphere/ground.js';");
     expect(planet).toContain('const renderer = new PlanetRenderer(canvas, sphere, north);');
     expect(planet).toContain('const claims = simulateWorld({ sphere, map });');
@@ -252,16 +317,16 @@ describe('the planet behind the end card', () => {
     expect(planet).toContain('const tilt = Math.sin(0.55);');
   });
 
-  it('never wears the two pixel-art castle sets, wherever the page is opened from', () => {
-    // OWNER CHANGED THE RULE (2026-12-03): "Don't use the pixel art skins with castles, I don't like
-    // those 2" (Kingdom and Dungeon; they were on the planet for one version). The planet loads the
-    // game's four-set atlas (Forest, Ash, Water, Toxic), never the six-set one.
-    expect(planet).toContain("tiles.src = faPlanetAllUrl('/content/');");
-    expect(planet).not.toContain("faPlanetAllUrl('/test/')");
-    expect(read('../../src/studio/world.ts')).toContain("export const SIM_SETS = ['forest', 'ash', 'water', 'toxic'] as const;");
-    // (the game's own note on which two those are)
-    expect(read('../src/ui/forestAsh.ts')).toContain('// Kingdom and Dungeon (owner, 2026-11-24): two pixel-art sets, the castle as each home.');
-    expect(read('../src/ui/forestAsh.ts')).toContain('export const faPlanetAllUrl = (path?: string): string => (onTestRoute(path) ? planetAll6 : planetAll);');
+  it('wears colours only: no tile pictures are loaded or given to the renderer', () => {
+    // OWNER CHANGED THE RULE (2026-12-03): "on the planet, don't show skins, just do the colours,
+    // it'll look cleaner." (Before: the game's four-set atlas of Forest, Ash, Water and Toxic; before
+    // that the six-set one with Kingdom and Dungeon.) Without an atlas the game's renderer draws
+    // every land in its plain colour.
+    expect(planet).not.toMatch(/faPlanetAllUrl|forestAsh|setTiles|new Image\(/);
+    const world = read('../../src/studio/world.ts');
+    expect(world).not.toMatch(/SIM_SETS|skinned/);
+    expect(world).toContain("colour: TILE_COLOURS[colourOf.get(p)!]!.css, skin: null });");
+    expect(read('../src/sphere/renderer.ts')).toContain('gl.uniform1f(this.u.uTilesOn!, this.tileTexture ? 1 : 0);');
   });
 
   it('is made once and shared, lies under the words, and is never the reason a clip cannot be made', () => {
@@ -305,7 +370,31 @@ describe('a won game\'s tile goes to the planet', () => {
     expect(ending).toContain('PLANET_LIGHT');
     expect(ending).not.toMatch(/drawLedLines|fillText|drawPlate\(/);
     // it is its own branch of the frame: the plain card is not drawn over it
-    expect(painter).toContain('if (ending >= 0) drawWinEnding(g, script, art, t, layer);\n  else drawEndCard(g, script, art, t, end);');
+    expect(painter).toContain('if (ending >= 0) drawWinEnding(g, script, art, t, layer, space, view);\n  else drawEndCard(g, script, art, t, end);');
+  });
+
+  it('melts the board\'s own jagged edge into the tile\'s six straight ones, the picture drawn in with it', () => {
+    // owner, 2026-12-03: "make the transition from hex edges edge of the board into a smooth edges
+    // of the tile during the flight look great too"
+    // the outline is found from the board's own hexes: the edges only one hex has
+    expect(painter).toContain('const boardOutline = (shots: BoardShots): Outline | null => {');
+    expect(painter).toContain('edges.set(id, edges.has(id) ? null : [u, v]);');
+    // every point of it moves from the jagged edge to the straight one
+    expect(ending).toContain('const out = lerp((pt.r / outline.reach) * r, hexEdge(pt.a) * r, melt);');
+    // and the picture goes with the edge (slices carried by it), never just cut by a straight clip
+    expect(ending).toContain('g.transform(ma, mb, mc, md, me, mf);');
+    expect(ending).toContain('g.drawImage(layer, 0, band.top, FRAME.w, band.bottom - band.top);');
+    // a hexagon standing on a point: straight edges, the corners 60 degrees apart
+    expect(painter).toContain('const hexEdge = (a: number): number => {');
+  });
+
+  it('keeps the player\'s tile in sight once the view has pulled back', () => {
+    // the planet rests turned so the tile is in the open part of the disc under the words
+    expect(planet).toContain('restQ: (since) => {');
+    expect(planet).toContain('spot: (q, zoom) => {');
+    expect(ending).toContain('planet.mix(planet.landQ, planet.restQ(u - w.pullFrom), pull)');
+    expect(ending).toContain('const spot = planet.spot(q, zoom);');
+    expect(ending).toContain('if (rest && pull > 0) {');
   });
 
   it('still makes a clip where the planet cannot be drawn', () => {
@@ -367,7 +456,7 @@ describe('the film grain on a clip', () => {
   it('survives the video encoder the way the game\'s own replay videos do', () => {
     const exporter = read('../src/studio/export.ts');
     expect(exporter).toContain("import { matchReplayFilm } from '../replay/film-calibration.js';");
-    expect(exporter).toContain('drawFrame(g, script, art, (i * 1000) / fps, { film: keyFrame ? film.key : film.frame });');
+    expect(exporter).toContain('drawFrame(g, script, art, frameTime(script, speed, fps, i), { film: keyFrame ? film.key : film.frame });');
     // the cover picture and the preview carry the game's own strength, never a lifted one
     expect(exporter.slice(exporter.indexOf('export const coverOf'), exporter.indexOf('export const exportClip'))).toContain('drawFrame(g, script, art, 0);');
   });

@@ -508,6 +508,12 @@ Can you pitch every sound -1")
 (keys and hits included, so the set moves together). One number; 0 is the foundry's own pitch. The
 clip studio's exporter follows it. The two listening files were re-sent a semitone down.
 
+**2026-12-03, the owner: "take every sound in game, in replays, in studio, and pitch everything down
+by -2 semitones".** `SOUND_TUNE = -3` (two more than the −1 above). The game, the replay clips
+(`web/src/clip/sound-map.ts`) and the Content Studio (`web/src/studio/audio.ts`, through the game's
+own `RecordedFx`) all read that one number, so they moved together. A sound played lower is also a
+little longer (about 12%). Not checked: how it sounds; nobody has heard it yet.
+
 ## The deal, rotation and special sounds (2026-12-01)
 
 The owner: "Make sure card dealing and all that is in too. Card dealing should resonate with how many

@@ -131,8 +131,10 @@ describe('every format', () => {
 
   const scripts = everyScript();
 
-  it('runs 8 to 20 seconds (Two Turns 12 to 32, Three Turns 16 to 42), with the end card up for 1.5 seconds', () => {
-    for (const format of FORMATS) expect(lengthLimits(format), format).toEqual(format === 'saga' ? { min: 16_000, max: 42_000 } : format === 'story' ? { min: 12_000, max: 32_000 } : { min: 8_000, max: 20_000 });
+  it('runs 8 to 24 seconds (Two Turns 12 to 36, Three Turns 16 to 42), with the end card up for 1.5 seconds', () => {
+    // OWNER CHANGED THE RULE (2026-12-03): "it's okay if some clips are 30-40s too". (Before: 8 to 20
+    // seconds, Two Turns 12 to 32.) The room is for a won game's ending on the planet after a long move.
+    for (const format of FORMATS) expect(lengthLimits(format), format).toEqual(format === 'saga' ? { min: 16_000, max: 42_000 } : format === 'story' ? { min: 12_000, max: 36_000 } : { min: 8_000, max: 24_000 });
     for (const s of scripts) {
       expect(s.durationMs, s.id).toBeGreaterThanOrEqual(lengthLimits(s.format).min);
       expect(s.durationMs, s.id).toBeLessThanOrEqual(lengthLimits(s.format).max);

@@ -13,6 +13,7 @@ import { mixSound } from './audio.js';
 import { MIX_SAMPLE_RATE, wavBytes } from '../../../src/studio/loudness.js';
 import { FRAME } from '../../../src/studio/script.js';
 import type { ClipScript } from '../../../src/studio/script.js';
+import { cleanSpeed, frameCount, frameTime, soundAtSpeed } from '../../../src/studio/speed.js';
 
 export type ExportOptions = {
   fps?: 30 | 60;
@@ -20,6 +21,8 @@ export type ExportOptions = {
   silent?: boolean;
   /** Leave out the quiet background notes (the game's own notes, low, in a long room). */
   bed?: boolean;
+  /** How fast the clip plays (src/studio/speed.ts): 1 is the usual speed. */
+  speed?: number;
   onProgress?: (fraction: number, label: string) => void;
   /** Art that is already loaded at export size (the batch reuses nothing; this is for tests). */
   art?: StudioArt;
@@ -93,6 +96,7 @@ export const coverOf = async (script: ClipScript, art: StudioArt): Promise<Uint8
 /** Make the MP4. Throws with a plain message when this browser cannot. */
 export const exportClip = async (script: ClipScript, o: ExportOptions = {}): Promise<ExportResult> => {
   const fps = o.fps ?? 30;
+  const speed = cleanSpeed(o.speed);
   const progress = o.onProgress ?? (() => undefined);
   const support = await exportSupport();
   if (!support.video) throw new Error(support.reason);
@@ -107,7 +111,7 @@ export const exportClip = async (script: ClipScript, o: ExportOptions = {}): Pro
   const cover = await jpeg(canvas);
 
   progress(0.02, o.silent ? 'Encoding' : 'Mixing the sound');
-  const mixed = o.silent ? null : await mixSound(script, { bed: o.bed !== false });
+  const mixed = o.silent ? null : await mixSound(soundAtSpeed(script, speed), { bed: o.bed !== false });
   const withAac = !!mixed && support.aac;
 
   const target = new ArrayBufferTarget();
@@ -134,13 +138,14 @@ export const exportClip = async (script: ClipScript, o: ExportOptions = {}): Pro
   // browser cannot make it).
   const film = await matchReplayFilm(canvas, videoConfig(fps), (gain) => drawFrame(g, script, art, 0, { film: gain })).catch(() => ({ key: 1, frame: 1 }));
 
-  const frames = Math.round((script.durationMs / 1000) * fps);
+  // the same script, played at the chosen speed: fewer or more frames of it, and the last one is the first
+  const frames = frameCount(script, speed, fps);
   const micros = 1_000_000 / fps;
   for (let i = 0; i < frames; i++) {
     if (failed) throw failed;
     const keyFrame = i % (fps * 2) === 0;
     // THE VIRTUAL CLOCK: frame i is the clip at exactly i / fps seconds
-    drawFrame(g, script, art, (i * 1000) / fps, { film: keyFrame ? film.key : film.frame });
+    drawFrame(g, script, art, frameTime(script, speed, fps, i), { film: keyFrame ? film.key : film.frame });
     const frame = new VideoFrame(canvas, { timestamp: Math.round(i * micros), duration: Math.round(micros) });
     video.encode(frame, { keyFrame });
     frame.close();

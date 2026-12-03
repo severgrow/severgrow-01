@@ -17,9 +17,8 @@ import { buildSphere, homeQuat, latticeMap, unit } from '../sphere/geometry.js';
 import { inverse, multiply, rotate, slerp } from '../sphere/rotation.js';
 import type { Quat } from '../sphere/rotation.js';
 import { groundOf } from '../sphere/ground.js';
-import { EYE, PlanetRenderer, discRadius } from '../sphere/renderer.js';
+import { EYE, PlanetRenderer, discRadius, projection } from '../sphere/renderer.js';
 import type { Frame } from '../sphere/renderer.js';
-import { faPlanetAllUrl } from '../ui/forestAsh.js';
 import { SIM_YOU, landingTile, simulateWorld } from '../../../src/studio/world.js';
 import { FRAME } from '../../../src/studio/script.js';
 
@@ -30,8 +29,17 @@ export const MENU_ZOOM = 0.78;
 export const PLANET_LIGHT = 0.52;
 /** One turn in this long. The menu's planet takes 160 s; a short card needs a turn you can see. */
 const TURN_MS = 52_000;
-/** Where the disc sits on the end card, in frame pixels: on the centre line, behind the mark and the address. */
-export const PLANET_DISC = Object.freeze({ cx: 540, cy: 800, radius: 500 });
+/**
+ * A won clip's resting pose: the landing tile is tipped this far down from the centre of the disc
+ * (radians), and crosses the centre line this long after the pose begins.
+ */
+const REST = Object.freeze({ tip: 0.74, middle: 1700 });
+/**
+ * Where the disc sits on the end card, in frame pixels (owner, 2026-12-03: "make the planet be in the
+ * centre of the screen vertically too"): on the centre line, in the very middle of the frame, behind
+ * the mark, the address and the line.
+ */
+export const PLANET_DISC = Object.freeze({ cx: 540, cy: 960, radius: 500 });
 /** A tile's width on screen at zoom 1, as a fraction of the disc radius (sphere/planet.ts TILE_AT_ZOOM_1). */
 const TILE_AT_ZOOM_1 = (n: number): number => (Math.atan(2) / n) * (Math.sqrt(EYE * EYE - 1) / (EYE - 1));
 
@@ -55,6 +63,14 @@ export type EndPlanet = {
   menuQ: (since: number) => Quat;
   /** The pose that holds the landing tile at the centre of the disc, north up. */
   landQ: Quat;
+  /**
+   * Where a won clip's planet rests behind the words, `since` ms into its slow turn: turned so the
+   * player's tile stays in sight in the open part of the disc under the words, and passes the
+   * centre line there.
+   */
+  restQ: (since: number) => Quat;
+  /** Where the landing tile is in the frame under a pose (frame pixels), and how squarely it faces the viewer (0 at the limb, 1 head on); null when it is on the far side. */
+  spot: (q: Quat, zoom: number) => { x: number; y: number; facing: number } | null;
   /** Between two poses. */
   mix: (a: Quat, b: Quat, p: number) => Quat;
   /** A tile's width at the centre of the disc, in frame pixels, at a zoom; and the zoom for a width. */
@@ -75,12 +91,8 @@ const build = async (): Promise<EndPlanet | null> => {
     const north = unit(rotate(inverse(homeQuat(sphere, map, '0,0')), [0, 1, 0]));
     const canvas = document.createElement('canvas');
     const renderer = new PlanetRenderer(canvas, sphere, north);
-    // the game's own planet atlas of Forest, Ash, Water and Toxic, wherever the page is opened from
-    // (the atlas with the two pixel-art castle sets is never loaded: owner, 2026-12-03)
-    const tiles = new Image();
-    tiles.src = faPlanetAllUrl('/content/');
-    await tiles.decode();
-    renderer.setTiles(tiles);
+    // COLOURS ONLY (owner, 2026-12-03: "on the planet, don't show skins, just do the colours"): no
+    // tile atlas is loaded or given to the renderer, so it draws every land in its plain colour
     const claims = simulateWorld({ sphere, map });
     const landing = landingTile(claims, { sphere, map });
     const landingCell = map.cellOf.get(landing)!;
@@ -137,6 +149,18 @@ const build = async (): Promise<EndPlanet | null> => {
         return multiply([0, Math.sin(turn / 2), 0, Math.cos(turn / 2)], pose);
       },
       landQ,
+      restQ: (since) => {
+        const turn = ((since - REST.middle) / TURN_MS) * Math.PI * 2;
+        return multiply([Math.sin(REST.tip / 2), 0, 0, Math.cos(REST.tip / 2)], multiply([0, Math.sin(turn / 2), 0, Math.cos(turn / 2)], landQ));
+      },
+      spot: (q, zoom) => {
+        const p = rotate(q, sphere.cells[landingCell]!.centre);
+        if (p[2] <= 0.02) return null;
+        const view = { width: FRAME.w, height: FRAME.h };
+        const at = projection(view, frame, zoom);
+        const w = EYE - p[2];
+        return { x: (((p[0] * at.f) / at.aspect / w + at.ox + 1) / 2) * view.width, y: ((1 - ((p[1] * at.f) / w + at.oy)) / 2) * view.height, facing: p[2] };
+      },
       mix: (a, b, p) => slerp(a, b, Math.max(0, Math.min(1, p))),
       tilePx,
       zoomFor,

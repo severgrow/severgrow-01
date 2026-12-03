@@ -107,9 +107,14 @@ export const FORMAT_INFO: Readonly<Record<FormatId, { name: string; code: string
   saga: { name: 'Three Turns', code: 'r', needs: 'three turns in a row worth telling' },
 });
 
-/** How long a clip of each format may be, in ms. The two-turn story is the long one. */
+/**
+ * How long a clip of each format may be at the usual speed, in ms. The stories of two and three
+ * turns are the long ones. (Owner, 2026-12-03: "it's okay if some clips are 30-40s too"; before
+ * that the short formats stopped at 20 s and Two Turns at 32 s, which left no room for a won game's
+ * ending on the planet after a long move.)
+ */
 export const lengthLimits = (format: FormatId): { min: number; max: number } =>
-  format === 'saga' ? { min: 16_000, max: 42_000 } : format === 'story' ? { min: 12_000, max: 32_000 } : { min: 8_000, max: 20_000 };
+  format === 'saga' ? { min: 16_000, max: 42_000 } : format === 'story' ? { min: 12_000, max: 36_000 } : { min: 8_000, max: 24_000 };
 
 export type Tone = 'ivory' | 'amber' | 'green' | 'red' | 'cyan' | 'pink';
 
@@ -384,8 +389,8 @@ export const LOOP_LIFT = 420;
  */
 export type WinEnding = { gather: number; land: number; pullFrom: number; pullTo: number; words: number };
 export const WIN_ENDING = Object.freeze({
-  /** "Slowly": the board takes a full second to become a tile. */
-  gather: 1050, fly: 850, seat: 250, pull: 1150, words: 2750, card: 4400,
+  /** "Slowly": the board takes a good second to become a tile, its jagged edge melting into the tile's straight one. */
+  gather: 1300, fly: 950, seat: 300, pull: 1300, words: 3250, card: 5600,
   /** The ending may start this much sooner (out of the still hold on the result) to keep a clip in its length. */
   spare: 900,
 });

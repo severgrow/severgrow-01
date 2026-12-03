@@ -11,28 +11,25 @@
 // tile sets. Forty players grow outward from forty starting tiles, each at its own pace, until
 // about 65% of the planet's hexagons are taken; the same world every time.
 //
-// WHO WEARS WHAT (owner, 2026-12-02: "use experimental skins too and use more skins, roughly 35% of
-// taken tiles, the rest different colors"): about 35% of the taken tiles belong to players who wear
-// a picture set, Forest, Ash, Water and Toxic in turn; every other player wears a plain colour of
-// the game's palette, and no two lands that touch wear the same colour.
-//
-// NOT Kingdom and not Dungeon (owner, 2026-12-03: "don't use the pixel art skins with castles, I
-// don't like those 2"). They were in for one version and are out again; a test keeps them out.
+// WHO WEARS WHAT (owner, 2026-12-03: "on the planet, don't show skins, just do the colours, it'll
+// look cleaner"): every player wears one plain colour of the game's palette, and no two lands that
+// touch wear the same one. No picture set is worn anywhere (for two days about a third of the tiles
+// wore Forest, Ash, Water and Toxic; before that Kingdom and Dungeon too, which the owner took out
+// first). One colour is kept for the player of the clip, so their tile is the only one of its colour.
 import { buildSphere, latticeMap } from '../planet/geometry.js';
 import type { LatticeMap, Sphere } from '../planet/geometry.js';
 import { TILE_COLOURS } from '../tile-colours.js';
 
-export const SIM = Object.freeze({ players: 40, share: 0.65, skinned: 0.35, seed: 0x65f0a5 });
+export const SIM = Object.freeze({ players: 40, share: 0.65, seed: 0x65f0a5 });
 
-/** The picture sets the simulated world wears: the four of the game's own planet atlas, in slot order
- *  (web/src/sphere/ground.ts PLANET_TILE_SETS, without the two pixel-art sets the owner took out). */
-export const SIM_SETS = ['forest', 'ash', 'water', 'toxic'] as const;
-export type SimSet = (typeof SIM_SETS)[number];
+/** The palette colour kept for the player of the clip (Moss, the green of the board's own side). */
+const YOU_COLOUR = 8;
 
-/** The player of the clip, when a won game puts a tile on the planet: their id and their look. */
-export const SIM_YOU = Object.freeze({ ownerId: 'you', colour: TILE_COLOURS[8]!.css, skin: 'forest' as SimSet });
+/** The player of the clip, when a won game puts a tile on the planet: their id and their colour. */
+export const SIM_YOU = Object.freeze({ ownerId: 'you', colour: TILE_COLOURS[YOU_COLOUR]!.css, skin: null });
 
-export type SimClaim = { cellId: string; ownerId: string; colour: string; skin: SimSet | null };
+/** One taken tile. `skin` is always null: the simulated planet wears colours only. */
+export type SimClaim = { cellId: string; ownerId: string; colour: string; skin: null };
 
 const rng = (seed: number): (() => number) => {
   let a = seed >>> 0;
@@ -56,7 +53,7 @@ const fnv = (text: string): number => {
   return (h ^ (h >>> 12)) >>> 0;
 };
 
-export const simulateWorld = (o: { players?: number; share?: number; skinned?: number; seed?: number; sphere?: Sphere; map?: LatticeMap } = {}): SimClaim[] => {
+export const simulateWorld = (o: { players?: number; share?: number; seed?: number; sphere?: Sphere; map?: LatticeMap } = {}): SimClaim[] => {
   const sphere = o.sphere ?? buildSphere();
   const map = o.map ?? latticeMap(sphere);
   const players = o.players ?? SIM.players;
@@ -127,19 +124,9 @@ export const simulateWorld = (o: { players?: number; share?: number; skinned?: n
     if (!moved) break;
   }
 
-  // WHO WEARS WHAT. Picture sets go to players whose lands add up to about 35% of the taken tiles
-  // (walked in a shuffled order, each taken while it still fits), the four sets in turn.
-  const sizes = starts.map((_, p) => owner.reduce((n, o) => n + (o === p ? 1 : 0), 0));
+  // WHO WEARS WHAT. A plain colour each: never the colour of a land it touches, never the colour
+  // kept for the player of the clip, and the least used so far.
   const order = starts.map((_, p) => p).sort((a, b) => fnv(`${a}`) - fnv(`${b}`) || a - b);
-  const budget = taken * (o.skinned ?? SIM.skinned);
-  const set = new Map<number, SimSet>();
-  let skinnedTiles = 0;
-  for (const p of order) {
-    if (skinnedTiles + sizes[p]! > budget + 12) continue;
-    set.set(p, SIM_SETS[set.size % SIM_SETS.length]!);
-    skinnedTiles += sizes[p]!;
-  }
-  // Everyone else a plain colour: never the colour of a land it touches, and the least used so far.
   const touching = starts.map(() => new Set<number>());
   for (const c of land) {
     const a = owner[c.index]!;
@@ -156,6 +143,7 @@ export const simulateWorld = (o: { players?: number; share?: number; skinned?: n
     let pick = 0;
     let bestScore = Infinity;
     TILE_COLOURS.forEach((_, c) => {
+      if (c === YOU_COLOUR) return;
       const score = (taboo.has(c) ? 1000 : 0) + usedTimes[c]! * 10 + ((c * 7 + p * 3) % TILE_COLOURS.length) / 100;
       if (score < bestScore) {
         bestScore = score;
@@ -165,12 +153,11 @@ export const simulateWorld = (o: { players?: number; share?: number; skinned?: n
     colourOf.set(p, pick);
     usedTimes[pick] = usedTimes[pick]! + 1;
   }
-  const look = starts.map((_, p) => ({ colour: TILE_COLOURS[colourOf.get(p)!]!.css, skin: set.get(p) ?? null }));
   const claims: SimClaim[] = [];
   for (const c of land) {
     const p = owner[c.index]!;
     if (p < 0) continue;
-    claims.push({ cellId: map.flatOf.get(c.index)!, ownerId: `sim-${String(p + 1).padStart(2, '0')}`, colour: look[p]!.colour, skin: look[p]!.skin });
+    claims.push({ cellId: map.flatOf.get(c.index)!, ownerId: `sim-${String(p + 1).padStart(2, '0')}`, colour: TILE_COLOURS[colourOf.get(p)!]!.css, skin: null });
   }
   return claims;
 };

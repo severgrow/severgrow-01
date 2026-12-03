@@ -289,18 +289,26 @@ export const difficultyWeights = (state: StudioState): Record<MomentDifficulty, 
 
 // ---- generate a week ------------------------------------------------------------------------
 
+/** How many moves in a row a clip of a format shows: Two Turns two, Three Turns three, every other one. */
+export const movesOf = (format: FormatId): 1 | 2 | 3 => (format === 'saga' ? 3 : format === 'story' ? 2 : 1);
+
 /**
  * The rotation for `count` clips (7-14): puzzles on most days, one satisfying loop, one comeback,
  * one explainer, and the rest shared out by `weights`. Deterministic.
+ *
+ * `moves` (owner, 2026-12-03: "an option in studio to generate 1, 2 or 3 moves clips") makes every
+ * clip of the week one of that many moves: 2 is a week of Two Turns, 3 a week of Three Turns, and
+ * 1 the usual mixed week without those two. Left out, the week is the usual one.
  */
-export const weekRotation = (count: number, weights: Record<FormatId, number>, diff: Record<MomentDifficulty, number> = { easy: 1, medium: 1, hard: 1 }): { format: FormatId; difficulty?: MomentDifficulty }[] => {
+export const weekRotation = (count: number, weights: Record<FormatId, number>, diff: Record<MomentDifficulty, number> = { easy: 1, medium: 1, hard: 1 }, moves?: 1 | 2 | 3): { format: FormatId; difficulty?: MomentDifficulty }[] => {
   const n = Math.max(1, Math.min(14, Math.floor(count)));
+  if (moves === 2 || moves === 3) return Array.from({ length: n }, () => ({ format: (moves === 2 ? 'story' : 'saga') as FormatId }));
   // (the seventh day was a fourth Spot the Move; it is a Two Turns clip now, so every week tells one
   // story, and the first story a week takes is a lost game: owner, 2026-12-02, "a bit more losing clips")
-  const fixed: FormatId[] = ['spot', 'flip', 'spot', 'comeback', 'spot', 'howto', 'story'].slice(0, n) as FormatId[];
+  const fixed: FormatId[] = ['spot', 'flip', 'spot', 'comeback', 'spot', 'howto', moves === 1 ? 'spot' : 'story'].slice(0, n) as FormatId[];
   const flex = n - fixed.length;
   const share = new Map<FormatId, number>();
-  const others = FORMATS.filter((f) => f !== 'howto');
+  const others = FORMATS.filter((f) => f !== 'howto' && (moves === undefined || movesOf(f) === moves));
   const totalWeight = others.reduce((sum, f) => sum + weights[f], 0);
   // largest-remainder shares of the flexible slots; every format gets its turn before any repeats
   const exact = others.map((f) => ({ f, want: (flex * weights[f]) / totalWeight }));
@@ -348,8 +356,8 @@ export type WeekPlan = { clips: PlannedClip[]; moments: Map<string, Moment[]>; s
  * "Generate a week": 7-14 clips in a sensible rotation, mixed difficulty, no moment used before
  * and no board twice in the week. The state is not changed; `acceptPlan` records the result.
  */
-export const planWeek = (library: readonly Moment[], state: StudioState, count: number, today: string, o: { won?: boolean } = {}): WeekPlan => {
-  const rotation = weekRotation(count, formatWeights(state), difficultyWeights(state));
+export const planWeek = (library: readonly Moment[], state: StudioState, count: number, today: string, o: { won?: boolean; moves?: 1 | 2 | 3 } = {}): WeekPlan => {
+  const rotation = weekRotation(count, formatWeights(state), difficultyWeights(state), o.moves);
   const used = usedMomentIds(state);
   const boards = new Set<string>();
   const counters = { ...state.counters };

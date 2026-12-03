@@ -310,13 +310,16 @@ describe('one kind of button, one sound (no rotation, no wobble)', () => {
 
 describe('the whole game is tuned by one number', () => {
   // OWNER (2026-12-01, after hearing the set): "Can you pitch every sound -1".
-  it('every sound plays one semitone down: keys, cards, tiles, hits, the motif', async () => {
-    expect(SOUND_TUNE).toBe(-1);
+  // OWNER CHANGED THE RULE (2026-12-03): "take every sound in game, in replays, in studio, and pitch
+  // everything down by -2 semitones". Two more: the whole set is now three semitones under the
+  // foundry's pitch (it was one).
+  it('every sound plays three semitones down: keys, cards, tiles, hits, the motif', async () => {
+    expect(SOUND_TUNE).toBe(-3);
     const { s, ctx } = await engine();
     for (const cue of [() => s.press(), () => s.cardSelect(), () => s.draw(false), () => s.place(4, 9, 0, true), () => s.fruit(true), () => s.megaBomb(true), () => s.win(), () => s.turnFor(true)]) {
       ctx.currentTime += 2;
       cue();
-      expect(played.at(-1)!.rate).toBeCloseTo(semitones(-1), 9);
+      expect(played.at(-1)!.rate).toBeCloseTo(semitones(-3), 9);
     }
   });
   it('a voice with its own shift keeps it on top (the Throw-pile draw is still a third under the deck draw)', async () => {
