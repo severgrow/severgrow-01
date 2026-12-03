@@ -17,8 +17,9 @@ import { MENU_ZOOM, PLANET_DISC, PLANET_LIGHT, loadEndPlanet } from './planet.js
 import type { EndPlanet } from './planet.js';
 import type { BoardShots, HexBox } from './capture.js';
 import {
-  BOARD_FOOT, BOARD_HEAD, COLUMN, COUNT_LEAVE_MS, FRAME, LAYOUT, SAFE, TEXT_COLUMN, boardAtTime, cameraAt, clockAt, easeInOut, easeOut, shotAt, textAlpha,
+  BOARD_FOOT, BOARD_HEAD, COLUMN, COUNT_LEAVE_MS, FRAME, LAYOUT, SAFE, TEXT_COLUMN, boardAtTime, cameraAt, clockAt, easeInOut, easeOut, shotAt, textAlpha, turnAt,
 } from '../../../src/studio/script.js';
+import { fanOf } from '../../../src/studio/fan.js';
 import type { ClipScript, Rect, Shot, TextCue, TileAnim, Tone } from '../../../src/studio/script.js';
 import type { Card } from '../../../src/engine/index.js';
 
@@ -340,13 +341,17 @@ const centroid = (space: BoardSpace, keys: readonly string[]): { x: number; y: n
 /** The camera as a uniform scale plus an offset, from board space to frame pixels. */
 type View = { z: number; tx: number; ty: number };
 
+/** How much of a scripted push-in the camera really makes (the board at rest is 1008 px wide, it was 812). */
+const PUSH_IN = 0.7;
 const viewAt = (script: ClipScript, shot: Shot, space: BoardSpace, t: number): View => {
   const cam = cameraAt(shot, t);
   const from = centroid(space, cam.from);
   const to = centroid(space, cam.focus);
   const px = lerp(from.x, to.x, cam.mix);
   const py = lerp(from.y, to.y, cam.mix);
-  const z = cam.zoom;
+  // (the board now fills the frame's width at rest, so a push-in goes less far than its script says:
+  // the same close-up on screen as before, from a bigger board)
+  const z = 1 + (cam.zoom - 1) * PUSH_IN;
   // zoom about the focus, and bring the focus most of the way to the middle of the board box
   const pull = clamp01((z - 1) * 2.4) * 0.72;
   let tx = space.x + px - px * z + (space.w / 2 - px) * pull;
@@ -439,6 +444,13 @@ const drawTile = (g: CanvasRenderingContext2D, anim: TileAnim, t: number, shots:
 
 const TONE_STROKE: Record<Tone, string> = { ivory: '#ffe9b6', amber: '#ffc368', green: '#8fd26f', red: '#ea4430', cyan: '#84d1ce', pink: '#edabc0' };
 
+/**
+ * How much of the lit rim the game leaves on when it is NOT the player's move, as a share of the lit
+ * one (web/src/polish-075.css, B. TURN RIM): the hairline's group goes from 1 to .1 and the line
+ * from .95 to .88; the glow from .18 to .0286.
+ */
+export const RIM_REST = Object.freeze({ line: (0.1 * 0.88) / 0.95, glow: 0.0286 / 0.18 });
+
 const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, shot: Shot, t: number): { space: BoardSpace; view: View } => {
   const shots = art.scenes[shot.scene]!;
   const space = boardSpace(shots);
@@ -461,6 +473,26 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
       g.drawImage(to, 0, 0, space.w, space.h);
       g.restore();
     }
+  }
+  // THE TURN RIM (owner, 2026-12-03: "follow behavior from game - so the rim is highlighted only
+  // during player's turn"): the game's own lit outline, photographed apart from the board, at the
+  // game's own two strengths: the lamp while the player can move, the quiet trace otherwise.
+  if (shots.rim) {
+    const { light, swell } = turnAt(script, shot, t);
+    const alpha = g.globalAlpha;
+    g.globalAlpha = alpha * lerp(RIM_REST.glow, 1, light);
+    g.drawImage(shots.rim.glow, 0, 0, space.w, space.h);
+    g.globalAlpha = alpha * lerp(RIM_REST.line, 1, light);
+    g.drawImage(shots.rim.line, 0, 0, space.w, space.h);
+    if (swell > 0) {
+      // the lamp coming on: the same two pictures once more, for one breath
+      g.globalAlpha = alpha * swell;
+      g.drawImage(shots.rim.glow, 0, 0, space.w, space.h);
+      g.drawImage(shots.rim.glow, 0, 0, space.w, space.h);
+      g.globalAlpha = alpha * swell * 0.6;
+      g.drawImage(shots.rim.line, 0, 0, space.w, space.h);
+    }
+    g.globalAlpha = alpha;
   }
 
   // THE SPOTLIGHT: while a move plays, the rest of the board steps back a little and the hexes
@@ -740,9 +772,8 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
     const x = hex.cx;
     // the foot of the figures: just above the hex (or just below it, when two counts share one)
     let y = c.below ? hex.cy + hex.r * 0.66 + size * 0.74 : hex.cy - hex.r * 0.66;
-    // never under the edge of the board's band in a close-up
-    const band = LAYOUT.boardBand;
-    y = Math.max((band.top + 8 - view.ty) / view.z + size * 0.8, Math.min((band.bottom - 14 - view.ty) / view.z, y));
+    // never where a close-up melts away (under the display, behind the cards)
+    y = Math.max((BOARD_HEAD - 4 - view.ty) / view.z + size * 0.8, Math.min((BOARD_FOOT - 2 - view.ty) / view.z, y));
     g.save();
     g.globalAlpha *= alpha;
     g.font = `700 ${size.toFixed(2)}px ${POINTS_FACE}`;
@@ -750,6 +781,11 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.fillStyle = COUNT_INK[c.tone];
+    // a crisp dark edge first (green figures on green grass need it), then the soft one
+    g.strokeStyle = 'rgba(10,12,11,.62)';
+    g.lineWidth = Math.max(2, size * 0.085);
+    g.lineJoin = 'round';
+    g.strokeText(text, x, y + dy);
     // the soft dark edge that lets it read on grass and on stone alike
     g.shadowColor = 'rgba(12,13,14,.8)';
     g.shadowBlur = 8 * px * device;
@@ -767,8 +803,6 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
 };
 
 // ---- the hand -----------------------------------------------------------------------------------
-
-const CARD_ASPECT = 256 / 356;
 
 const drawCardFace = (g: CanvasRenderingContext2D, art: StudioArt, card: Pick<Card, 'suit' | 'rank'>, w: number, h: number): void => {
   roundRect(g, -w / 2, -h / 2, w, h, w * 0.06);
@@ -788,65 +822,31 @@ const drawCardFace = (g: CanvasRenderingContext2D, art: StudioArt, card: Pick<Ca
   g.restore();
 };
 
-const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: number, space: BoardSpace, view: View): void => {
-  const slot = LAYOUT.slots.hand;
+/** The Bloom's own aqua (the game's light on a card picked toward a Bloom, and on the board). */
+const BLOOM_LIGHT = 'rgb(143,211,201)';
+/** How far a card that can Bloom stands above its neighbours in the fan, in frame pixels. */
+const BLOOM_LIFT = 14;
+const drawHand = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, shot: Shot, t: number, space: BoardSpace, view: View): void => {
   const hand = shot.hand;
   const ghostOn = !!hand.ghost && t >= hand.ghost.from && t < hand.ghost.to + 400;
-  const n = hand.cards.length + (hand.ghost ? 1 : 0);
-  // THE FAN: symmetric about the centre line, and wholly inside its slot. Each card's turned
-  // corners are measured, so the fan's highest point is the slot's top and its lowest the slot's
-  // bottom, whatever the number of cards.
+  // THE FAN (src/studio/fan.ts): symmetric about the centre line, wholly inside its slot, and it
+  // closes up about the centre line when a card leaves it.
   const LIT = 1.05;
-  const turn = (off: number): number => (off * Math.min(3.2, 20 / Math.max(1, n)) * Math.PI) / 180;
-  const half = (w: number, h: number, rot: number): number => (h / 2) * Math.cos(rot) + (w / 2) * Math.abs(Math.sin(rot));
-  const edge = turn((n - 1) / 2);
-  const dip = (off: number): number => off * off * 1.3;
-  // the tallest a card can be: a lit centre card must still clear the top, an edge card the bottom
-  const fit = (h: number): boolean => {
-    const w = h * CARD_ASPECT;
-    const top = slot.y + half(w, h, 0);
-    return top + dip((n - 1) / 2) + half(w, h, edge) <= slot.y + slot.h;
-  };
-  let h = slot.h;
-  while (h > 40 && !fit(h)) h -= 1;
-  const w = h * CARD_ASPECT;
-  // the top of the centre card is the top of the slot (a lit card grows a few pixels past it)
-  const cy = slot.y + half(w, h, 0);
+  const fan = fanOf(hand);
+  const { w, h } = fan;
   const reset = hand.resetAt !== undefined && t >= hand.resetAt;
   const litNow = hand.lit.filter((l) => t >= l.from && t < l.to);
   const anyLit = litNow.length > 0;
-  // THE FAN CLOSES UP: a played card leaves a gap, and the rest slide together about the centre
-  // line, so the hand is symmetric before, during and after a move. `gone` is how far a card has
-  // left the fan (0 in it, 1 out of it); the fan is laid out for the cards still in it.
-  const back = hand.resetAt !== undefined ? easeInOut((t - hand.resetAt) / 320) : 0;
-  /** How far a drawn card still has to come (1 not yet in the fan, 0 in it). */
-  const coming = (id: number): number => (hand.fresh?.cards.includes(id) ? 1 - easeOut((t - hand.fresh.at) / 420) : 0);
-  /** How far a thrown card has gone (0 in the fan, 1 out of it). */
-  const going = (id: number): number => {
-    const drop = hand.drops?.find((d) => d.card === id);
-    return drop ? easeInOut((t - drop.at) / 420) : 0;
-  };
-  const gone = hand.cards.map((card) => {
-    const play = hand.plays.find((p) => p.card === card.id);
-    const played = play ? easeInOut((t - play.at - play.ms * 0.35) / 420) * (1 - back) : 0;
-    return Math.max(played, coming(card.id), going(card.id));
-  });
-  const ghostIn = hand.ghost ? Math.min(easeInOut((t - hand.ghost.from) / 320), 1 - easeInOut((t - hand.ghost.to) / 320)) : 0;
-  const present = gone.reduce((sum, w0) => sum + (1 - w0), 0) + ghostIn;
-  const span = slot.w - w * Math.cos(edge) - h * Math.abs(Math.sin(edge));
-  const layout = (i: number, weights: readonly number[], count: number): { x: number; y: number; rot: number } => {
-    const gap = count > 1 ? Math.min(w * 0.94, span / (count - 1)) : 0;
-    let before = 0;
-    for (let k = 0; k < i && k < weights.length; k++) before += 1 - weights[k]!;
-    const off = before - (count - 1) / 2;
-    return { x: COLUMN.centre + off * gap, y: cy + dip(off), rot: (off * Math.min(3.2, 20 / Math.max(1, count)) * Math.PI) / 180 };
-  };
-  const place = (i: number): { x: number; y: number; rot: number } => layout(i, gone, present);
-  /** Where a card sat before anything was played: a played card flies from here. */
-  const home = (i: number): { x: number; y: number; rot: number } => layout(i, [], hand.cards.length + ghostIn);
+  // CARDS THAT CAN BLOOM NOW wear the Bloom's own light, as in the game (owner, 2026-12-03: "make
+  // available blooms on hand be visible as bloom before they're being placed"): only while the
+  // player can move, and only the cards the engine says could Bloom right then.
+  const move = turnAt(script, shot, t);
   hand.cards.forEach((card, i) => {
     const play = reset ? undefined : hand.plays.find((p) => p.card === card.id);
-    const at = play && t >= play.at ? home(i) : place(i);
+    // A PLAYED CARD FLIES FROM WHERE IT SITS (owner, 2026-12-03: "natural flight from the hand onto
+    // the board"): from its seat at the moment it is played, not from an older place in the fan
+    const flying = !!play && t >= play.at;
+    const at = flying ? fan.flightFrom(i)! : fan.seat(i, t);
     const lit = litNow.find((l) => l.cards.includes(card.id));
     let x = at.x;
     let y = at.y;
@@ -855,8 +855,8 @@ const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: nu
     let alpha = anyLit && !lit ? 0.42 : 1;
     if (reset) alpha *= clamp01((t - hand.resetAt!) / 220);
     // a drawn card comes up into the fan; a thrown one sinks out of it
-    const slide = Math.max(coming(card.id), going(card.id));
-    if (slide > 0 && !(play && t >= play.at)) {
+    const slide = Math.max(fan.coming(card.id, t), fan.going(card.id, t));
+    if (slide > 0 && !flying) {
       if (slide >= 1) return;
       y += slide * h * 0.7;
       alpha *= 1 - slide;
@@ -867,9 +867,13 @@ const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: nu
       if (p >= 1 || !hex) return;
       const tx = view.tx + hex.cx * view.z;
       const ty = view.ty + hex.cy * view.z;
+      // exactly as it stood a moment before: a Bloom card still lifted, a lit card still a hair bigger
+      const then = turnAt(script, shot, play.at);
+      const lifted = then.blooms.includes(card.id) ? BLOOM_LIFT * then.light : 0;
+      const grown = hand.lit.some((l) => l.cards.includes(card.id) && play.at > l.from && play.at <= l.to) ? LIT : 1;
       const pose = (q: number): { x: number; y: number; rot: number; scale: number } => {
         const e = easeInOut(q);
-        return { x: lerp(at.x, tx, e), y: lerp(at.y, ty, e) - 90 * Math.sin(Math.PI * q), rot: at.rot * (1 - e), scale: lerp(1, (hex.r * view.z * 1.5) / h, e) };
+        return { x: lerp(at.x, tx, e), y: lerp(at.y - lifted, ty, e) - 90 * Math.sin(Math.PI * q), rot: at.rot * (1 - e), scale: lerp(grown, (hex.r * view.z * 1.5) / h, e) };
       };
       alpha = p > 0.82 ? 1 - (p - 0.82) / 0.18 : 1;
       // the card in the air leaves two faint after-images behind it: speed you can see
@@ -885,6 +889,23 @@ const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: nu
         g.restore();
       }
       ({ x, y, rot, scale } = pose(p));
+    } else if (!lit && move.light > 0 && move.blooms.includes(card.id) && slide <= 0) {
+      // the game's light for a Bloom card (player/information.ts: a tight glow and a wide one, in
+      // the Bloom's aqua, and never a contour line), at this card's size
+      // and they stand a little proud of the fan, so it is plain WHICH cards make the Bloom
+      y -= BLOOM_LIFT * move.light;
+      g.save();
+      g.translate(x, y);
+      g.rotate(rot);
+      g.fillStyle = BLOOM_LIGHT;
+      for (const [blur, strength] of [[9, 0.85], [26, 0.8], [46, 0.6]] as const) {
+        g.globalAlpha = alpha * move.light * strength;
+        g.shadowColor = BLOOM_LIGHT;
+        g.shadowBlur = blur;
+        roundRect(g, -w / 2 + 3, -h / 2 + 3, w - 6, h - 6, w * 0.06);
+        g.fill();
+      }
+      g.restore();
     } else if (lit) {
       const pulse = 0.5 + 0.5 * Math.sin((t - lit.from) / 170);
       scale = LIT;
@@ -904,9 +925,11 @@ const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: nu
     g.translate(x, y);
     g.rotate(rot);
     g.scale(scale, scale);
-    g.shadowColor = 'rgba(0,0,0,.55)';
-    g.shadowBlur = 14;
-    g.shadowOffsetY = 6;
+    // a card in the air is further from the table: its shadow falls lower and softer at the top of its arc
+    const air = play && t >= play.at ? Math.sin(Math.PI * clamp01((t - play.at) / play.ms)) : 0;
+    g.shadowColor = `rgba(0,0,0,${0.55 - 0.13 * air})`;
+    g.shadowBlur = 14 + 30 * air;
+    g.shadowOffsetY = 6 + 34 * air;
     roundRect(g, -w / 2, -h / 2, w, h, w * 0.06);
     g.fillStyle = '#101211';
     g.fill();
@@ -925,7 +948,7 @@ const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: nu
     const small = (hex.r * view.z * 1.5) / h;
     const pose = (q: number): { x: number; y: number; rot: number; scale: number } => {
       const k = easeInOut(q);
-      return { x: lerp(COLUMN.centre + (tx - COLUMN.centre) * 0.4, tx, k), y: lerp(LAYOUT.boardBand.top + h * 0.3, ty, k), rot: -0.16 * (1 - k), scale: lerp(0.62, small, k) };
+      return { x: lerp(COLUMN.centre + (tx - COLUMN.centre) * 0.4, tx, k), y: lerp(BOARD_HEAD - 12 + h * 0.3, ty, k), rot: -0.16 * (1 - k), scale: lerp(0.62, small, k) };
     };
     const alpha = Math.min(clamp01(p / 0.16), p > 0.82 ? 1 - (p - 0.82) / 0.18 : 1);
     for (const [lag, share] of [[0.07, 0.12], [0.035, 0.24], [0, 1]] as const) {
@@ -953,7 +976,7 @@ const drawHand = (g: CanvasRenderingContext2D, art: StudioArt, shot: Shot, t: nu
   // the card that is not there: a dashed outline with its face barely lit
   if (hand.ghost && ghostOn) {
     const gh = hand.ghost;
-    const at = place(n - 1);
+    const at = fan.seatAfter(t);
     const a = Math.min(clamp01((t - gh.from) / 260), clamp01((gh.to + 400 - t) / 400));
     const pulse = 0.6 + 0.4 * Math.sin((t - gh.from) / 190);
     g.save();
@@ -1092,6 +1115,24 @@ const drawWatermark = (g: CanvasRenderingContext2D, alpha: number, lift = 0): vo
   const box = LAYOUT.slots.watermark;
   const cap = box.h * (1 + 0.12 * lift);
   drawSiteName(g, box.x + box.w / 2, box.y + box.h + (cap - box.h) / 2, cap, alpha * (0.94 + 0.06 * lift));
+};
+
+/**
+ * THE MARK, in the middle of the band above the display (owner, 2026-12-03: "centered in that space
+ * vertically and horizontally place the kanji logo. make sure spacing alignment vertical symmetry is
+ * there"). It is centred by its INK, not by its picture's box, so the air above it, under it and on
+ * both sides is truly equal.
+ */
+const drawTopMark = (g: CanvasRenderingContext2D, art: StudioArt, alpha: number): void => {
+  const img = art.wordmark;
+  if (!img || alpha <= 0.01) return;
+  const ink = markInk(img);
+  const box = LAYOUT.slots.mark;
+  const k = Math.min(box.h / ink.h, box.w / ink.w);
+  g.save();
+  g.globalAlpha *= alpha * 0.92;
+  g.drawImage(img, box.x + box.w / 2 - (ink.x + ink.w / 2) * k, box.y + box.h / 2 - (ink.y + ink.h / 2) * k, img.naturalWidth * k, img.naturalHeight * k);
+  g.restore();
 };
 
 export const END_LINES = Object.freeze({
@@ -1386,6 +1427,8 @@ export const LANDING_TILE_PX = 168;
 const GATHERED = Object.freeze({ r: 150, cx: 540, cy: 900 });
 /** The player's colour on the planet, lit: the light that keeps their tile in sight once the view has pulled back. */
 const BEACON = '198,244,170';
+/** The other side's red (the board's own red for the opponent), for the ring when a tile is taken. */
+const TAKEN_RED = '#ea4430';
 
 /**
  * THE BOARD'S OWN OUTLINE, the jagged one its hexes make, as points around the board's middle (in
@@ -1529,12 +1572,19 @@ const drawWinEnding = (g: CanvasRenderingContext2D, script: ClipScript, art: Stu
   g.restore();
 
   const landed = u >= w.land;
+  // A LOST GAME (owner, 2026-12-03: "make it loose a tile rather than grow ... reusing what we have,
+  // but make it loosing the tile on the planet"): the same telling, turned over. The player's tile is
+  // already on the planet, ringed and lit; what the board gathers into is the tile of the land beside
+  // it; that tile lands ON the player's, whose light goes out; the view pulls back over a planet
+  // with nothing of the player's lit on it.
+  const lost = !!w.lost;
   const pull = easeInOut((u - w.pullFrom) / (w.pullTo - w.pullFrom));
   const tileR = LANDING_TILE_PX / Math.sqrt(3);
   // where the landing place is on screen, and how wide a tile of the planet is there, right now
   let place: { x: number; y: number } = { x: PLANET_DISC.cx, y: PLANET_DISC.cy };
   let groundR = tileR;
   let rest: { x: number; y: number; facing: number } | null = null;
+  let seen: { x: number; y: number; facing: number } | null = null;
   if (planet) {
     // THE CAMERA: the planet is seen whole while the board gathers, then the view goes down on the
     // landing place with the tile, holds a beat (pressed a hair by the landing), and pulls back.
@@ -1546,9 +1596,11 @@ const drawWinEnding = (g: CanvasRenderingContext2D, script: ClipScript, art: Stu
     const zoom = (u < w.pullFrom ? far * (near / far) ** dive : near * (MENU_ZOOM / near) ** pull) * press;
     const q = u < w.pullFrom ? planet.mix(planet.menuQ(0), planet.landQ, easeInOut(u / (w.land * 0.86))) : planet.mix(planet.landQ, planet.restQ(u - w.pullFrom), pull);
     const light = u < w.pullFrom ? 1 : lerp(1, PLANET_LIGHT, pull);
-    planet.paint(g, { q, zoom, alpha: cover * light, mine: landed, pulse: landed ? Math.sin(Math.PI * clamp01(sinceLanding / 560)) : 0, drift: u });
+    if (lost) planet.paint(g, { q, zoom, alpha: cover * light, mine: !landed, taken: landed, pulse: landed ? 0 : 0.5 - 0.5 * Math.cos((u / 900) * Math.PI * 2), drift: u });
+    else planet.paint(g, { q, zoom, alpha: cover * light, mine: landed, pulse: landed ? Math.sin(Math.PI * clamp01(sinceLanding / 560)) : 0, drift: u });
     const spot = planet.spot(q, zoom);
     if (spot) place = spot;
+    seen = spot;
     groundR = planet.tilePx(zoom) / Math.sqrt(3);
     if (u >= w.pullFrom) rest = spot;
   }
@@ -1561,7 +1613,33 @@ const drawWinEnding = (g: CanvasRenderingContext2D, script: ClipScript, art: Stu
     const side = Math.sqrt(3) * r * planet.tileScale;
     g.save();
     g.globalAlpha *= alpha;
-    g.drawImage(planet.tile, cx - side / 2, cy - side / 2, side, side);
+    if (lost) g.drawImage(planet.takenTile, cx - side / 2, cy - side / 2, side, side);
+    else g.drawImage(planet.tile, cx - side / 2, cy - side / 2, side, side);
+    g.restore();
+  };
+  /** The small light that says "this tile is the player's", with a ring that goes out from it. */
+  const beacon = (at: { x: number; y: number; facing: number }, a: number, beat: number): void => {
+    if (a <= 0.004) return;
+    const size = Math.max(11, groundR * 0.95);
+    const squash = 0.55 + 0.45 * at.facing;
+    g.save();
+    g.translate(at.x, at.y);
+    g.scale(1, squash);
+    g.globalCompositeOperation = 'lighter';
+    const halo = g.createRadialGradient(0, 0, 0, 0, 0, size * 3.2);
+    halo.addColorStop(0, `rgba(${BEACON},${0.85 * a})`);
+    halo.addColorStop(0.22, `rgba(${BEACON},${0.5 * a})`);
+    halo.addColorStop(1, `rgba(${BEACON},0)`);
+    g.fillStyle = halo;
+    g.fillRect(-size * 3.2, -size * 3.2, size * 6.4, size * 6.4);
+    if (beat > 0 && beat < 1) {
+      g.globalAlpha = (1 - beat) ** 2 * 0.8 * a;
+      g.strokeStyle = `rgb(${BEACON})`;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(0, 0, size * (1 + 4.2 * easeOut(beat)), 0, Math.PI * 2);
+      g.stroke();
+    }
     g.restore();
   };
   const rim = (alpha: number, width = 2.4): void => {
@@ -1756,7 +1834,32 @@ const drawWinEnding = (g: CanvasRenderingContext2D, script: ClipScript, art: Stu
   }
   // IT LANDS: a blink of light on the tile, and two hairline rings go out from its own edge, as
   // from any tile that lands
-  if (landed) {
+  if (landed && lost) {
+    // IT IS TAKEN: no light this time. The place goes dark for a moment under the weight of it, and
+    // one ring goes out from it in the other side's red.
+    const since = u - w.land;
+    const press = 1 - clamp01(since / 420);
+    if (press > 0) {
+      g.save();
+      g.globalAlpha = 0.5 * press ** 2 * down;
+      g.fillStyle = '#000';
+      tilePath(place.x, place.y, groundR);
+      g.fill();
+      g.restore();
+    }
+    const x = since / 900;
+    if (x > 0 && x < 1) {
+      g.save();
+      g.globalAlpha = (1 - x) ** 2 * 0.8 * down;
+      g.strokeStyle = TAKEN_RED;
+      g.shadowColor = TAKEN_RED;
+      g.shadowBlur = 14;
+      g.lineWidth = 1.5 + 4 * (1 - x);
+      tilePath(place.x, place.y, groundR * (1 + 1.5 * easeOut(x)));
+      g.stroke();
+      g.restore();
+    }
+  } else if (landed) {
     const since = u - w.land;
     const blink = 1 - clamp01(since / 300);
     if (blink > 0) {
@@ -1784,31 +1887,10 @@ const drawWinEnding = (g: CanvasRenderingContext2D, script: ClipScript, art: Stu
   }
   // THE PLAYER'S TILE STAYS IN SIGHT as the view pulls back and the planet goes quiet: a small
   // light on it, and a ring that goes out from it now and then
-  if (rest && pull > 0) {
-    const a = pull * down * clamp01((rest.facing - 0.05) / 0.25);
-    const size = Math.max(11, groundR * 0.95);
-    const squash = 0.55 + 0.45 * rest.facing;
-    g.save();
-    g.translate(rest.x, rest.y);
-    g.scale(1, squash);
-    g.globalCompositeOperation = 'lighter';
-    const halo = g.createRadialGradient(0, 0, 0, 0, 0, size * 3.2);
-    halo.addColorStop(0, `rgba(${BEACON},${0.85 * a})`);
-    halo.addColorStop(0.22, `rgba(${BEACON},${0.5 * a})`);
-    halo.addColorStop(1, `rgba(${BEACON},0)`);
-    g.fillStyle = halo;
-    g.fillRect(-size * 3.2, -size * 3.2, size * 6.4, size * 6.4);
-    const beat = ((u - w.pullTo + 300) % 1500) / 1500;
-    if (u > w.pullTo - 300 && beat > 0) {
-      g.globalAlpha = (1 - beat) ** 2 * 0.8 * a;
-      g.strokeStyle = `rgb(${BEACON})`;
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(0, 0, size * (1 + 4.2 * easeOut(beat)), 0, Math.PI * 2);
-      g.stroke();
-    }
-    g.restore();
-  }
+  if (!lost && rest && pull > 0) beacon(rest, pull * down * clamp01((rest.facing - 0.05) / 0.25), u > w.pullTo - 300 ? ((u - w.pullTo + 300) % 1500) / 1500 : 0);
+  // A LOST GAME: that light is on the player's tile from the start, as the view comes down to it,
+  // and it is gone the moment the other tile lands there
+  if (lost && seen && !landed) beacon(seen, cover * clamp01((seen.facing - 0.05) / 0.25) * (1 - 0.55 * easeInOut(u / w.land)), (u % 1100) / 1100);
   // THE CARD'S WORDS, over the whole planet once the view has pulled back
   const words = Math.min(clamp01((u - w.words) / 420), down);
   drawPlanetShade(g, words);
@@ -1995,17 +2077,21 @@ export const drawFrame = (g: CanvasRenderingContext2D, script: ClipScript, art: 
   lg.clearRect(0, 0, layer.width, layer.height);
   lg.setTransform(k, 0, 0, k, 0, -band.top * k);
   const { space, view } = drawBoard(lg, script, art, shot, t);
-  // in a close-up the layer's top and bottom edges fade to nothing (true transparency, not a strip
-  // of colour), so the board melts into the same background that is everywhere else
+  // IN A CLOSE-UP the picture is bigger than its band, and it MELTS away inside it (true transparency,
+  // not a strip of colour and never a hard edge): upward behind the display, downward behind the
+  // cards. Owner, 2026-12-03: "not just a rectangle block with blur on edges".
   const close = clamp01((view.z - 1) * 4);
   if (close > 0) {
     lg.globalCompositeOperation = 'destination-out';
-    for (const [from, to] of [[band.top, band.top + 34], [band.bottom, band.bottom - 34]] as const) {
-      const fade = lg.createLinearGradient(0, from, 0, to);
-      fade.addColorStop(0, `rgba(0,0,0,${close})`);
-      fade.addColorStop(1, 'rgba(0,0,0,0)');
+    for (const [gone, whole] of [[band.top, BOARD_HEAD + 6], [band.bottom, BOARD_FOOT + 6]] as const) {
+      const fade = lg.createLinearGradient(0, gone, 0, whole);
+      // a smooth shoulder at both ends, so no line can be seen where the melt begins or ends
+      for (let i = 0; i <= 8; i++) {
+        const u = i / 8;
+        fade.addColorStop(u, `rgba(0,0,0,${close * (1 - u * u * (3 - 2 * u))})`);
+      }
       lg.fillStyle = fade;
-      lg.fillRect(0, Math.min(from, to), FRAME.w, 34);
+      lg.fillRect(0, Math.min(gone, whole), FRAME.w, Math.abs(whole - gone));
     }
     lg.globalCompositeOperation = 'source-over';
   }
@@ -2020,7 +2106,8 @@ export const drawFrame = (g: CanvasRenderingContext2D, script: ClipScript, art: 
   drawTexts(g, script, t, end.lower);
   drawBars(g, script, t);
   drawWatermark(g, 1 - end.full, end.lower);
-  drawHand(g, art, shot, t, space, view);
+  drawTopMark(g, art, 1 - end.full);
+  drawHand(g, script, art, shot, t, space, view);
   drawCountdown(g, script, t);
   g.restore();
   if (ending >= 0) drawWinEnding(g, script, art, t, layer, space, view);

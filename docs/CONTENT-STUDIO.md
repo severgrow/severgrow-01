@@ -22,12 +22,27 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
   move; it counts what was just watched ("3 PLACED. 9 WIPED OUT."), then gives the result ("YOU 9."
   in green over "THEM 6." in red). The how-to clip teaches the game in plain words (match cards,
   place tiles, bomb theirs).
-- **Four things on one centre line, nothing else.** The display with the words; the board; the
-  site's name; the hand. There is no score display and no number display on screen. The score is
-  told by the count over each move and by the result line. Each clip's number lives in its caption
-  and its file name.
-- **The same air between all four** (44 px): display to board, board to site name, site name to
-  cards. A test holds the three gaps equal.
+- **Five things on one centre line, nothing else** (owner, 2026-12-03: "make the cards be below the
+  board, and FUTASAKU.COM a bit bigger than now be under the cards", "there's a lot of space above
+  the board. centered in that space vertically and horizontally place the kanji logo", "make the
+  board bigger too - just with minimal margin on the sides"). From the top: **the mark** (双サク) in
+  the very middle of a 156 px band; **the display** with the words; **the board**, 1008 px wide with
+  36 px of air each side; **the hand** straight under the board; **FUTASAKU.COM** in the very middle
+  of the same 156 px band at the bottom, its capitals 38 px tall (they were 30). The page is
+  symmetric top to bottom, and the air between display, board and hand is the same 44 px. Tests
+  hold all of it. There is no score display and no number display on screen: the score is told by
+  the count over each move and by the result line. Each clip's number lives in its caption and its
+  file name.
+- **The rim of the board is lit only on the player's turn, as in the game** (owner, 2026-12-03: "the
+  rim of the board during clips - follow behavior from game"). The studio photographs the rim apart
+  from the board and draws it at the game's own two strengths (`.planet-turn-rim` in
+  `web/src/polish-075.css`): full while the next thing in the shot is the player's own move, a faint
+  trace once they have moved and while the opponent plays. When the turn comes back from the
+  opponent the rim takes one breath of light (`turnAt` in `src/studio/script.ts`).
+- **Cards that can Bloom show it before they are played** (owner, 2026-12-03: "make available blooms
+  on hand be visible as bloom before they're being placed"). While it is the player's move, every
+  card the engine says can go into a Bloom (`bloomChoices`) is lifted a little and wears the Bloom's
+  own aqua light; the light is gone the moment the move is played.
 - **The count is the game's own number.** One number a side per move ("+4" for what the player
   gains, "−7" for what the opponent loses), counting up as the tiles change. It is drawn the way
   the game draws the number over a cut (`CUT_NUMBER_CSS` in `web/src/ui/effects.ts`): the game's
@@ -38,14 +53,27 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
   under the figures** (owner, 2026-12-03: "no underscore under the -2 or -10 points"; a big count
   used to draw a hairline under itself).
 - **FUTASAKU.COM covers nothing** and is set in the game menu's own title face (Besley 800, upper
-  case) everywhere it appears: under the board, and bigger on the end card (never in the display's
-  dots). It has a row of its own.
-- **Use the screen.** The platforms draw their buttons and caption over the picture, so the picture
-  may run under them; only what must be read stays clear. The words and the site name sit clear of
-  the top bar, the caption and the button rail. The board is 75% of the frame wide (the tips of its
-  right-hand hexes run under the rail). The hand starts above the caption line, so every card's
-  number is in the clear, and the rest of the cards runs under the caption, the way the hand sits
-  at the bottom of the game.
+  case) everywhere it appears: under the cards, and bigger on the end card (never in the display's
+  dots). It has a band of its own.
+- **Use the screen, and know the cost.** The page now fills the frame, so parts of it sit where a
+  platform draws its own things: its top bar can cover the mark, its button rail the right-hand
+  hexes of the board, its caption the lower part of the cards and the address under them. What must
+  be read stays clear: the display's words are clear of all three, and the cards begin above the
+  caption line. The end card repeats the mark and the address in the clear. The pre-flight line
+  "Display clear of the caption and buttons" says this on every clip, and "Safe zones" on the page
+  shows it. The cards always read from the smallest number to the biggest (owner, 2026-12-03);
+  cards of one number keep their colours together.
+- **A played card flies from where it sits** (owner, 2026-12-03: "the cards must travel from hand
+  onto the board during action from the position they're in in hand ... natural flight from the hand
+  onto the board"). Its flight starts on its own seat at the moment it is played, wherever the
+  closing fan has carried it by then, still lifted if it was a Bloom card. No card changes places to
+  be played (before, the second and third card of a move jumped back to an older place first). The
+  fan's geometry is one pure file, `src/studio/fan.ts`, and a test holds every flight to its seat.
+- **A close-up melts away, it is never cut.** When the camera pushes in, the board fades out softly
+  behind the display above it and behind the cards below it (a smooth curve, no line). Because the
+  board at rest is bigger now, the push-in itself is gentler (`PUSH_IN` in the painter). The cards a
+  move plays cast a shadow that grows as they rise, and the counts have a crisp dark edge so they
+  read over any tile.
 - **One background, with a glow that nothing can cut.** The whole frame is one picture: the game's
   near-black, a few faint stars, and light coming from behind the board. The glow follows the
   board's own six-sided outline, is brightest at its edge and falls away on a bell curve, first
@@ -143,11 +171,43 @@ on the planet. No extra words, explaining everything in this animation."):
   the game's: its swell, its tile landing, its lock. The world it lands in is the simulated one.
 - **Never too long.** The ending may start up to 0.9 s sooner, out of the still hold on the result,
   to keep a clip inside its format's length; where that is not enough the clip keeps the plain card.
+- **A lost game ends there too, and the tile is taken** (owner, 2026-12-03: "when clip is lost, still
+  make the transition into the planet background in end screen smooth - and make it loose a tile
+  rather than grow ... reusing what we have, but make it loosing the tile on the planet"). The same
+  telling, turned over, on the same timings: the player's tile is already on the planet, ringed and
+  lit, as the view comes down; the board gathers into the tile of the land beside it (the one with
+  the most sides on the player's tile: `takerOf` in `src/studio/world.ts`), flies down and lands ON
+  the player's tile. Its light goes out, the place darkens for a moment, one ring goes out in the
+  other side's red, and the view pulls back over a planet with nothing of the player's lit on it.
+  The sounds are the game's: the same swell, low and quiet, the tile landing, and the game's own cut
+  on the player's tile. Only where the engine says the game is lost (33 of the 81 stories today).
+  Such a clip says "lost, a tile is taken on the planet" on its card, and the same one button takes
+  the ending off (**Ending: tile lost on the planet / Ending: plain card**).
 - **Making more of them.** On the page, tick **Won games first** before Generate (a week then has
   four or more of them; an ordinary week has fewer), or on the command line add `--won`. A won clip
   says "won, ends on the planet" on its card, and its detail view has one button,
   **Ending: tile to the planet / Ending: plain card**, to take the ending off or put it back.
   `--plain-ending` exports everything with the plain card.
+
+**Exciting moves only** (owner, 2026-12-03: "some of the clips are unflattering action wise, add a
+filter that will narrow clips down to most exciting ones, so there's no wack weak moves on it --
+unless they're followed by a game changing move in either way"):
+
+- **What it does.** It chooses which real games are filmed; it never changes a game. Every move a
+  clip would show is measured by the engine (`src/studio/excitement.ts`). A **weak** move moves the
+  lead by less than 4 points and changes fewer than 3 tiles. A **game-changing** move ends the game,
+  moves the lead by 8 or more, or turns the lead over with 4 or more, whichever side plays it. A
+  game is kept only when none of its moves is weak, unless the very next move is a game-changing
+  one. So the last move of a clip is never a small one.
+- **What it takes out.** One-move clips were nearly all strong already. It bites on the longer
+  ones: 18 of 41 two-move stories and 11 of 40 three-move stories stay, and 4 of the 8 explainers.
+  A near miss ("So close") counts the move the missing card would have made, which is the point of
+  that clip, so all of those stay.
+- **Where it is.** The box **Exciting moves only** beside "Won games first", on from the start; it
+  also steers "Re-roll the moment". On the command line it is on unless you add `--any-moves`.
+- **It runs out honestly.** When no exciting game is left for a format, the page says so and makes
+  fewer clips; it never fills the gap with a weaker one. (A week of nothing but 3-move clips can ask
+  for more than the 11 there are: turn the box off, or find more moments.)
 
 **How many moves, and how fast** (owner, 2026-12-03: "add an option in studio to generate 1, 2 or 3
 moves clips and to be able to control the speed"):
@@ -300,7 +360,8 @@ In multi-turn clips the opponent's moves use the game's own duller, softer versi
 
 ## Extras
 
-- **Pre-flight check** on every clip: hook on frame one, six words, length, safe zones, the engine
+- **Pre-flight check** on every clip: hook on frame one, six words, length, the display clear of the
+  platforms' caption and buttons, the engine
   re-checks the answer, the loop closes, the sound level. Shown as green ticks before export.
 - **Answer clip**: a short follow-up for any Spot the Move, to post as a reply when people ask.
 - **Who finds it**: the Easy, Medium and Hard bots are shown the position; a true line for a caption.
@@ -320,6 +381,7 @@ npx tsx scripts/studio-export.ts --week=7 --no-bed    # without the background n
 npx tsx scripts/studio-export.ts --week=7 --won       # won games first: more clips that end on the planet
 npx tsx scripts/studio-export.ts --week=7 --plain-ending   # every clip ends on the plain card
 npx tsx scripts/studio-export.ts --week=7 --moves=2   # every clip shows 2 moves (1, 2 or 3)
+npx tsx scripts/studio-export.ts --week=7 --any-moves # also games with small moves (default: exciting moves only)
 npx tsx scripts/studio-export.ts --week=7 --speed=1.25     # every clip plays faster (0.75, 1, 1.25 or 1.5)
 ```
 
@@ -348,7 +410,8 @@ only Content Studio files" in [`RELEASE-FLOW.md`](RELEASE-FLOW.md).
 
 Every saved moment rebuilds twice to the same position and passes the full re-check; every answer is
 the best move by a clear margin; the finder is deterministic and reads no clock, randomness or I/O;
-every format builds on real states, stays inside the safe zones and the centred column, and uses only
+every format builds on real states, keeps its words inside the centred column and clear of the
+platforms' caption and buttons, and uses only
 the game's sounds and LED alphabet; the loop's last frame equals its first; every two-turn story is
 replayed action by action and each action is legal where it is played.
 

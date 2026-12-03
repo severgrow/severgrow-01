@@ -352,7 +352,8 @@ describe('a won game\'s tile goes to the planet', () => {
   it('lands on the simulated world\'s free tile, which then wears the game\'s own ring for a chosen tile', () => {
     expect(planet).toContain('const landing = landingTile(claims, { sphere, map });');
     expect(planet).toContain('const after = groundOf(sphere, map, { cells: [], claims: [...claims, { cellId: landing, ...SIM_YOU }], me: SIM_YOU.ownerId, growAnywhere: true });');
-    expect(planet).toContain('renderer.setGround(mine ? after : before, mine ? landingCell : null, []);');
+    // (the ring is the won tile's alone: a tile lost to the land beside it wears none)
+    expect(planet).toContain('renderer.setGround(lost ? taken : mine ? after : before, mine && !lost ? landingCell : null, []);');
     expect(planet).toContain('const landQ = homeQuat(sphere, map, landing) as Quat;');
   });
 
@@ -394,7 +395,18 @@ describe('a won game\'s tile goes to the planet', () => {
     expect(planet).toContain('spot: (q, zoom) => {');
     expect(ending).toContain('planet.mix(planet.landQ, planet.restQ(u - w.pullFrom), pull)');
     expect(ending).toContain('const spot = planet.spot(q, zoom);');
-    expect(ending).toContain('if (rest && pull > 0) {');
+    // (a won game's light; a lost game has none left to keep in sight)
+    expect(ending).toContain('if (!lost && rest && pull > 0) beacon(rest,');
+  });
+
+  it('turns the same ending over for a lost game: the lit tile is there first, and is taken', () => {
+    // owner, 2026-12-03: "when clip is lost ... make it loose a tile rather than grow ... reusing
+    // what we have, but make it loosing the tile on the planet"
+    expect(planet).toContain('claims: [...claims, { cellId: landing, ...takerOf(claims, landing, { sphere, map }) }], me: null');
+    expect(ending).toContain('const lost = !!w.lost;');
+    expect(ending).toContain('mine: !landed, taken: landed');
+    expect(ending).toContain('if (lost) g.drawImage(planet.takenTile,');
+    expect(ending).toContain('if (lost && seen && !landed) beacon(seen,');
   });
 
   it('still makes a clip where the planet cannot be drawn', () => {
@@ -504,5 +516,54 @@ describe('the Content Studio speaks only the game’s own language', () => {
     const notes = flip.sounds.filter((c) => c.name === 'paint').map((c) => c.step!);
     expect(notes.length).toBeGreaterThan(1);
     for (let i = 1; i < notes.length; i++) expect(notes[i]).toBeGreaterThanOrEqual(notes[i - 1]!);
+  });
+});
+
+describe('the turn rim and the bloom light, as the game shows them', () => {
+  // Owner, 2026-12-03: "the rim of the board during clips - follow behavior from game - so the rim is
+  // highlighted only during player's turn"; "make available blooms on hand be visible as bloom ...
+  // highlighted like in the game".
+  const capture = read('../src/studio/capture.ts');
+  const painter = read('../src/studio/render.ts');
+  const css = read('../src/polish-075.css');
+
+  it('photographs the rim apart from the board, so a clip can light it by turn', () => {
+    // a shot of the board carries no rim
+    expect(capture).toContain("'#studio-capture.shoot-board .planet-turn-rim, #studio-capture.shoot-board .planet-turn-glow { visibility: hidden !important; }'");
+    expect(capture).toContain("stage().className = 'shoot-board';");
+    // the rim is the game's own, styled as on the player's turn
+    expect(capture).toContain("document.body.dataset.turn = 'you';");
+    // and it is cut by what the game draws over it: the glow by the cells, the hairline by the homes
+    expect(capture).toContain('under.drawImage(homes, 0, 0);');
+    expect(capture).toMatch(/cut\.globalCompositeOperation = 'destination-out';/);
+  });
+
+  it("uses the game's own two strengths: the lamp on the player's turn, the quiet trace otherwise", () => {
+    expect(css).toContain('html.v075 #board .planet-turn-rim { opacity: .1; }');
+    expect(css).toContain("html.v075 body[data-turn='you'] #board .planet-turn-rim { opacity: 1; }");
+    expect(css).toMatch(/\.planet-turn-glow \{[^}]*opacity: \.0286; \}/);
+    expect(css).toContain("html.v075 body[data-turn='you'] #board .planet-turn-glow { opacity: .18; }");
+    expect(css).toMatch(/stroke-width: 1\.15; opacity: \.88;/);
+    expect(css).toContain("html.v075 body[data-turn='you'] #board .planet-turn-line { opacity: .95; }");
+    expect(painter).toContain('export const RIM_REST = Object.freeze({ line: (0.1 * 0.88) / 0.95, glow: 0.0286 / 0.18 });');
+    expect(painter).toContain('g.globalAlpha = alpha * lerp(RIM_REST.line, 1, light);');
+  });
+
+  it("lights a Bloom card in the Bloom's own aqua, with no contour line", () => {
+    // the game's colour for a card picked toward a Bloom (player/information.ts)
+    expect(read('../src/player/information.ts')).toContain('rgba(143, 211, 201,');
+    expect(painter).toContain("const BLOOM_LIGHT = 'rgb(143,211,201)';");
+    const glow = painter.slice(painter.indexOf('} else if (!lit && move.light > 0 && move.blooms.includes(card.id)'), painter.indexOf('} else if (lit) {'));
+    expect(glow).toContain('g.fill();');
+    expect(glow).not.toMatch(/stroke\(/);
+  });
+
+  it('melts a close-up away with no hard edge, and puts the mark above the display by its ink', () => {
+    const frame = painter.slice(painter.indexOf('export const drawFrame'));
+    expect(frame).toContain('for (const [gone, whole] of [[band.top, BOARD_HEAD + 6], [band.bottom, BOARD_FOOT + 6]] as const) {');
+    expect(frame).toContain('drawTopMark(g, art, 1 - end.full);');
+    const mark = painter.slice(painter.indexOf('const drawTopMark'), painter.indexOf('export const END_LINES'));
+    expect(mark).toContain('const ink = markInk(img);');
+    expect(mark).toContain('box.x + box.w / 2 - (ink.x + ink.w / 2) * k, box.y + box.h / 2 - (ink.y + ink.h / 2) * k');
   });
 });
