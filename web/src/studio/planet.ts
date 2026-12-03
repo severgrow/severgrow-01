@@ -19,7 +19,7 @@ import type { Quat } from '../sphere/rotation.js';
 import { groundOf } from '../sphere/ground.js';
 import { EYE, PlanetRenderer, discRadius, projection } from '../sphere/renderer.js';
 import type { Frame } from '../sphere/renderer.js';
-import { SIM_YOU, landingTile, simulateWorld } from '../../../src/studio/world.js';
+import { SIM_YOU, landingTile, simulateWorld, takerOf } from '../../../src/studio/world.js';
 import { FRAME } from '../../../src/studio/script.js';
 
 /** The menu's own zoom for the planet floating whole behind it (sphere/planet.ts MENU_ZOOM). */
@@ -50,6 +50,8 @@ export type PlanetPose = {
   alpha: number;
   /** The player's won tile is on the planet, ringed the way the game rings a chosen tile. */
   mine?: boolean;
+  /** A lost game: that tile now belongs to the land beside it, and wears its colour (no ring). */
+  taken?: boolean;
   /** The game's own pulse on that ring, 0-1. */
   pulse?: number;
   /** Ms of star drift (the stars slide as slowly as they do in the game). */
@@ -78,6 +80,8 @@ export type EndPlanet = {
   zoomFor: (px: number) => number;
   /** The landing tile's own picture, as the planet draws it once the tile is the player's. */
   tile: HTMLCanvasElement;
+  /** The same tile as the planet draws it once a lost game has given it to the land beside it. */
+  takenTile: HTMLCanvasElement;
   /** Half the tile picture's side, in the picture's pixels, per pixel of tile width. */
   tileScale: number;
 };
@@ -98,13 +102,16 @@ const build = async (): Promise<EndPlanet | null> => {
     const landingCell = map.cellOf.get(landing)!;
     const before = groundOf(sphere, map, { cells: [], claims, me: null, growAnywhere: true });
     const after = groundOf(sphere, map, { cells: [], claims: [...claims, { cellId: landing, ...SIM_YOU }], me: SIM_YOU.ownerId, growAnywhere: true });
-    let shown: 'before' | 'after' | null = null;
-    const show = (mine: boolean): void => {
-      const want = mine ? 'after' : 'before';
+    // A LOST GAME (owner, 2026-12-03: "make it loose a tile rather than grow"): the same tile, taken
+    // by the land with the most sides on it, which simply grows over it
+    const taken = groundOf(sphere, map, { cells: [], claims: [...claims, { cellId: landing, ...takerOf(claims, landing, { sphere, map }) }], me: null, growAnywhere: true });
+    let shown: 'before' | 'after' | 'taken' | null = null;
+    const show = (mine: boolean, lost = false): void => {
+      const want = lost ? 'taken' : mine ? 'after' : 'before';
       if (shown === want) return;
       shown = want;
       // the won tile wears the game's own ring for a chosen tile
-      renderer.setGround(mine ? after : before, mine ? landingCell : null, []);
+      renderer.setGround(lost ? taken : mine ? after : before, mine && !lost ? landingCell : null, []);
     };
     // the menu's own pose (sphere/planet.ts menuPose): the home tile forward, tilted
     const tilt = Math.sin(0.55);
@@ -120,19 +127,24 @@ const build = async (): Promise<EndPlanet | null> => {
     // THE TILE THAT FLIES is the planet's own picture of the landing tile, taken once from a close
     // look at it: so what lands is exactly what is then there.
     const SHOT_PX = 420;
-    show(true);
-    renderer.setSelection(null, []);
     renderer.resize(FRAME.w, FRAME.h, 1 / dpr);
-    renderer.render(landQ, zoomFor(SHOT_PX), 0, [0, 0], frame);
-    const tile = document.createElement('canvas');
-    tile.width = tile.height = Math.round(SHOT_PX * 1.3);
-    tile.getContext('2d')!.drawImage(canvas, PLANET_DISC.cx - tile.width / 2, PLANET_DISC.cy - tile.height / 2, tile.width, tile.height, 0, 0, tile.width, tile.height);
-    shown = null;
+    const shoot = (lost: boolean): HTMLCanvasElement => {
+      show(true, lost);
+      renderer.setSelection(null, []);
+      renderer.render(landQ, zoomFor(SHOT_PX), 0, [0, 0], frame);
+      const picture = document.createElement('canvas');
+      picture.width = picture.height = Math.round(SHOT_PX * 1.3);
+      picture.getContext('2d')!.drawImage(canvas, PLANET_DISC.cx - picture.width / 2, PLANET_DISC.cy - picture.height / 2, picture.width, picture.height, 0, 0, picture.width, picture.height);
+      shown = null;
+      return picture;
+    };
+    const tile = shoot(false);
+    const takenTile = shoot(true);
 
     return {
       paint(g, o) {
         if (o.alpha <= 0.004 || renderer.disposed) return;
-        show(!!o.mine);
+        show(!!o.mine, !!o.taken);
         // one renderer pixel per pixel of the picture being painted (a small preview costs little)
         const m = g.getTransform();
         const k = Math.max(0.2, Math.min(1, Math.hypot(m.a, m.b) || 1));
@@ -165,6 +177,7 @@ const build = async (): Promise<EndPlanet | null> => {
       tilePx,
       zoomFor,
       tile,
+      takenTile,
       tileScale: tile.width / SHOT_PX,
     };
   } catch {

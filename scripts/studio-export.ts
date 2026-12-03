@@ -7,6 +7,7 @@
 //   npx tsx scripts/studio-export.ts --week=7 --won           # won games first (they end on the planet)
 //   npx tsx scripts/studio-export.ts --week=7 --plain-ending  # won clips end on the plain card instead
 //   npx tsx scripts/studio-export.ts --week=7 --moves=2       # every clip shows 2 moves (1, 2 or 3)
+//   npx tsx scripts/studio-export.ts --week=7 --any-moves     # also games with small moves in them (the default is exciting moves only)
 //   npx tsx scripts/studio-export.ts --week=7 --speed=1.25    # every clip plays faster (0.75, 1, 1.25, 1.5)
 //
 // It opens the SAME page the owner uses, in headless Chromium, and asks it to export: the same
@@ -73,7 +74,7 @@ type Made = {
 type Door = {
   ready: boolean;
   library: () => { moments: number; games: number; found: number };
-  plan: (count: number, saved: unknown, today: string, o?: { won?: boolean; moves?: 1 | 2 | 3 }) => { clips: PlannedClip[]; skipped: string[] };
+  plan: (count: number, saved: unknown, today: string, o?: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean }) => { clips: PlannedClip[]; skipped: string[] };
   run: (spec: Spec) => Promise<Made>;
   size: (name: string) => number;
   read: (name: string, offset: number, length: number) => string;
@@ -147,7 +148,7 @@ const main = async (): Promise<void> => {
       const count = flag('examples') ? 14 : Math.max(1, Math.min(14, Number(arg('week') ?? 7)));
       const asked = Number(arg('moves'));
       const moves = asked === 1 || asked === 2 || asked === 3 ? asked : null;
-      const plan = await page.evaluate(([n, saved, day, won, m]) => window.__studio.plan(n, saved, day, m ? { won, moves: m } : { won }), [count, state, today(), flag('won'), moves] as const);
+      const plan = await page.evaluate(([n, saved, day, won, m, exciting]) => window.__studio.plan(n, saved, day, m ? { won, exciting, moves: m } : { won, exciting }), [count, state, today(), flag('won'), moves, !flag('any-moves')] as const);
       clips = plan.clips;
       skipped.push(...plan.skipped);
       if (flag('examples')) {

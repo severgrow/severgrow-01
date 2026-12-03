@@ -23,12 +23,14 @@ export const preflight = (script: ClipScript, moments: readonly Moment[], sound?
   const limits = lengthAtSpeed(script, speed);
   const secs = (ms: number): string => String(Math.round(ms / 100) / 10);
   checks.push({ ok: played >= limits.min && played <= limits.max, label: `Between ${secs(limits.min)} and ${secs(limits.max)} seconds`, detail: `${(played / 1000).toFixed(1)} s${speed === 1 ? '' : ` at ${speed}× speed`}.` });
-  // words must be readable: clear of the top bar, the caption and the button rail
-  const words = [LAYOUT.slots.hook, LAYOUT.slots.bar, LAYOUT.slots.watermark];
-  const clear = words.every((r) => r.y >= SAFE.top && r.y + r.h <= SAFE.bottom && (r.x + r.w <= SAFE.right || r.y + r.h <= SAFE.railTop));
+  // THE DISPLAY'S WORDS must be readable: clear of the caption and of the button rail. The page uses
+  // the whole screen (owner, 2026-12-03), so the mark, the cards and the address sit where a
+  // platform can draw over them; the check says so rather than hide it.
+  const words = [LAYOUT.slots.hook, LAYOUT.slots.bar];
+  const clear = words.every((r) => r.y + r.h <= SAFE.railTop && r.y + r.h <= SAFE.bottom);
   const hand = LAYOUT.slots.hand;
-  const numbers = hand.y + hand.h * 0.3 <= SAFE.bottom && hand.y + hand.h <= SAFE.floor;
-  checks.push({ ok: clear && numbers, label: 'Words clear of the platform buttons', detail: 'The words and the site name sit clear of the top bar, the caption and the button rail; every card\'s number is above the caption line (turn on "Safe zones" to see it).' });
+  const cards = hand.y <= SAFE.bottom;
+  checks.push({ ok: clear && cards, label: 'Display clear of the caption and buttons', detail: 'The display\'s words are clear of the caption and the button rail, and the cards begin above the caption line. The page uses the whole screen, so a platform\'s top bar can sit over the mark, and its caption over the cards and the site name; the end card repeats the address in the clear (turn on "Safe zones" to see it).' });
   const bad = moments.map((m) => ({ m, check: verifyMoment(m) })).filter((x) => !x.check.ok);
   checks.push({
     ok: bad.length === 0,
