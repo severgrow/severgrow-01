@@ -97,7 +97,9 @@ describe('the Content Studio shows only the released game', () => {
   it('pins the released board look and never reads a skin choice or an experimental mode', () => {
     const capture = read('../src/studio/capture.ts');
     expect(capture).toContain("setFaSides('forest', 'ash')");
-    expect(capture).toContain('setTileSkins(null, null)');
+    // OWNER CHANGED THE RULE (2026-12-03): the recipe painter (ui/tileSkins.ts) is removed, so there is
+    // nothing left to switch off; every skin is a picture set and the line above pins the released one.
+    expect(capture).not.toContain('tileSkins');
     for (const file of sources(resolve(here, '../src/studio'))) {
       const text = readFileSync(file, 'utf8');
       for (const banned of ['skinChoice', 'skin-switch', '/experimental/', '/poker/', '/spores/', 'lab-mode', 'art-lab']) expect(text.includes(banned), `${file} reaches ${banned}`).toBe(false);

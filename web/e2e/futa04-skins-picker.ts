@@ -11,15 +11,15 @@ const OUT = process.env.PICKER_SHOTS ?? '/tmp/picker-final';
 mkdirSync(OUT, { recursive: true });
 
 const me = '11111111-1111-4111-8111-111111111111';
-const claim = (cellId: string, skin: 'forest' | 'ash' | 'water' | 'toxic' | 'kingdom' | 'dungeon') => ({
+const claim = (cellId: string, skin: 'forest' | 'ash' | 'water' | 'toxic' | 'cap' | 'dune' | 'sakura' | 'void') => ({
   cellId, ownerId: me, ownerName: 'Cedar', ownerLevel: 3, ownerTag: '',
   colour: '#c0247e', claimedAt: 1, skin,
 });
 const world = {
   version: WORLD_VERSION, revision: 1, cost: 100, challengeStake: 0,
-  // Owner, 2026-11-24: Kingdom and Dungeon wear the planet too (the 4 x 2 /test atlas).
+  // Owner, 2026-12-03: the new sets wear the planet too (the 4 x 2 /test atlas, plain tiles).
   cells: seenWorld(['0,0', '1,0', '0,1', '1,-1']),
-  claims: [claim('0,0', 'forest'), claim('1,0', 'water'), claim('0,1', 'kingdom'), claim('1,-1', 'dungeon')],
+  claims: [claim('0,0', 'forest'), claim('1,0', 'water'), claim('0,1', 'sakura'), claim('1,-1', 'void')],
 };
 const fixture = await productFixture({ offlineApiPort: 65530 });
 const browser = await chromium.launch({
@@ -98,36 +98,41 @@ try {
   assert.equal(await phone.locator('#world-key-colour').getAttribute('aria-label'), 'Skins', 'the key is SKINS');
   const planetTiles = phone.locator('#world-skin-switch [data-group="planet"] .world-skin-tile');
   const gameTiles = phone.locator('#world-skin-switch [data-group="game"] .world-skin-tile');
-  assert.equal(await planetTiles.count(), 12, 'all planet skins');
-  assert.equal(await gameTiles.count(), 12, 'all match skins');
-  for (const id of ['kingdom', 'dungeon']) {
+  assert.equal(await planetTiles.count(), 8, 'all planet skins');
+  assert.equal(await gameTiles.count(), 8, 'all match skins');
+  for (const id of ['cap', 'dune', 'sakura', 'void']) {
     assert.equal(await planetTiles.locator(`xpath=self::*[@data-value="${id}"]`).count(), 1);
     assert.equal(await gameTiles.locator(`xpath=self::*[@data-value="${id}"]`).count(), 1);
   }
+  for (const id of ['kingdom', 'dungeon', 'console', 'voxel', 'brushed', 'carrara', 'nero', 'hypnosis']) {
+    assert.equal(await phone.locator(`#world-skin-switch [data-value="${id}"]`).count(), 0, `${id} is removed`);
+  }
+  // Owner names (2026-12-03): Garden, Volcano, Ocean, Toxic.
+  assert.equal(await planetTiles.locator('xpath=self::*[@data-value="forest"]').getAttribute('aria-label').then((l) => /Garden/.test(l ?? '')), true, 'forest is called Garden');
   assert.equal(await phone.locator('#world-colour-sheet, #world-skin-switch [data-value="colour"]').count(), 0);
   for (const locator of [planetTiles.first(), gameTiles.first()]) {
     const box = await locator.boundingBox();
     assert.ok(box && box.height >= 44 && box.width >= 44, `a tile is a 44px+ target (${JSON.stringify(box)})`);
   }
   await shot(phone, `${OUT}/01-phone-skins.png`);
-  // Kingdom: one tap sets the land and the tiles; the /test globe reads the six-set atlas. The server
-  // takes the save (as the real one does after migration 0035); this fixture's API is otherwise offline.
+  // Sakura: one tap sets the land and the tiles; the /test globe reads the eight-set atlas. The server
+  // takes the save (as the real one does after migration 0036); this fixture's API is otherwise offline.
   await phone.route('**/v1/world/skin**', (route) => route.request().method() === 'POST'
     ? route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, skin: (route.request().postDataJSON() as { skin: string }).skin }) })
     : route.continue());
-  await phone.locator('#world-skin-switch [data-group="planet"] .world-skin-tile[data-value="kingdom"]').click();
-  assert.equal(await phone.locator('#world-skin-switch [data-group="planet"] .world-skin-value').textContent(), 'Land: Kingdom');
-  assert.ok(await phone.evaluate(() => performance.getEntriesByType('resource').some((e) => /planet-all-6/.test(e.name))), 'the /test globe loads the six-set atlas');
-  await shot(phone, `${OUT}/01b-phone-kingdom.png`);
+  await phone.locator('#world-skin-switch [data-group="planet"] .world-skin-tile[data-value="sakura"]').click();
+  assert.equal(await phone.locator('#world-skin-switch [data-group="planet"] .world-skin-value').textContent(), 'Land: Sakura');
+  assert.ok(await phone.evaluate(() => performance.getEntriesByType('resource').some((e) => /planet-all-8/.test(e.name))), 'the /test globe loads the eight-set atlas');
+  await shot(phone, `${OUT}/01b-phone-sakura.png`);
   await phone.locator('#world-skin-switch [data-group="planet"] .world-skin-tile[data-value="forest"]').click();
 
-  await phone.locator('#world-skin-switch [data-group="game"] .world-skin-tile[data-value="carrara"]').click();
-  assert.equal(await phone.locator('#world-skin-switch [data-group="game"] .world-skin-value').textContent(), 'Tiles: Carrara');
+  await phone.locator('#world-skin-switch [data-group="game"] .world-skin-tile[data-value="dune"]').click();
+  assert.equal(await phone.locator('#world-skin-switch [data-group="game"] .world-skin-value').textContent(), 'Tiles: Dune');
 
   // A real PLANET skin is one tap for both.
-  await phone.locator('#world-skin-switch [data-group="planet"] .world-skin-tile[data-value="carrara"]').click();
-  assert.equal(await phone.locator('#world-skin-switch [data-group="planet"] .world-skin-value').textContent(), 'Land: Carrara');
-  assert.equal(await phone.locator('#world-skin-switch [data-group="game"] .world-skin-value').textContent(), 'Tiles: Carrara', 'one tap, both appearances');
+  await phone.locator('#world-skin-switch [data-group="planet"] .world-skin-tile[data-value="void"]').click();
+  assert.equal(await phone.locator('#world-skin-switch [data-group="planet"] .world-skin-value').textContent(), 'Land: Void');
+  assert.equal(await phone.locator('#world-skin-switch [data-group="game"] .world-skin-value').textContent(), 'Tiles: Void', 'one tap, both appearances');
   await shot(phone, `${OUT}/04-phone-two-states.png`);
 
   await phone.keyboard.press('Escape');

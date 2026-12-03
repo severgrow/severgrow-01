@@ -4,8 +4,8 @@
 // Live (futasaku.com/) and /test/ are the SAME build at two addresses, so a promote moves code, not a
 // switch: the route is the only gate (web/src/test-route.ts). This proves it on the built product:
 //   * the live address has no Experimental key, even with ?experimental;
-//   * a signed-in player whose stored choice names two of the six skins gets the product board on
-//     live: no skinned tile, only Forest/Ash pictures;
+//   * a signed-in player whose stored choice names two of the newer skins (Sakura and Void, owner
+//     2026-12-03) gets the product board on live: no picture of theirs, only Garden/Volcano ones;
 //   * the same storage on /test/ DOES paint the skins, so the live check can see a leak if one ships.
 // Fails CI if any of it leaks. Run: CHANNEL=futa04 npm run web:build && node --import tsx web/e2e/live-leak.ts
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ const openWithSkins = async (path: string): Promise<{ page: Page; skinned: numbe
       localStorage.setItem(`${p}severgrow.save.v7`, save);
       localStorage.setItem(`${p}severgrow.settings.v1`, JSON.stringify({ coach: false, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: true, speed: 'skip' }));
       localStorage.setItem(`${p}severgrow.duel.identity.v1`, JSON.stringify({ token: 'e2e', playerId: '11111111-1111-4111-8111-111111111111', displayName: 'Cedar', kind: 'account' }));
-      localStorage.setItem(`${p}severgrow.board-skin.v1`, JSON.stringify({ mine: 'carrara', theirs: 'nero', mineGame: 'carrara', theirsGame: 'nero', background: 'slate' }));
+      localStorage.setItem(`${p}severgrow.board-skin.v1`, JSON.stringify({ mine: 'sakura', theirs: 'void', mineGame: 'sakura', theirsGame: 'void', background: 'slate' }));
     }
   }, positionSave({ state: fullBoard() }));
   await page.goto(`${served.url}${path}`, { waitUntil: 'domcontentloaded' });
@@ -57,7 +57,9 @@ const openWithSkins = async (path: string): Promise<{ page: Page; skinned: numbe
   await page.waitForFunction(() => document.querySelectorAll('#board .hex-cell').length >= 30, undefined, { timeout: 60_000 });
   await page.waitForTimeout(600);
   const counts = await page.evaluate(() => ({
-    skinned: document.querySelectorAll('#board use.tileskin').length,
+    // A picture of one of the four newer sets (the computer opponent wears Sakura's rival, Cap), by its built file name (sakura-01-<hash>.webp, home-void-<hash>.webp).
+    skinned: [...document.querySelectorAll('#board image.default-art-sprite')]
+      .filter((n) => /(^|\/)(home-)?(cap|dune|sakura|void)(-0\d)?-[^/]*\.webp/.test(n.getAttribute('href') ?? n.getAttribute('xlink:href') ?? '')).length,
     pictures: document.querySelectorAll('#board .l-tiles image.default-art-sprite').length,
   }));
   return { page, ...counts };
@@ -75,7 +77,7 @@ try {
 
   const live = await openWithSkins('');
   check(live.skinned === 0, 'live: a stored skin choice paints no skinned tile', `${live.skinned} skinned`);
-  check(live.pictures >= 30, 'live: every tile is the product Forest/Ash picture', `${live.pictures} pictures`);
+  check(live.pictures >= 30, 'live: every tile is the product Garden/Volcano picture', `${live.pictures} pictures`);
   await live.page.close();
 
   const test = await openWithSkins('test/');

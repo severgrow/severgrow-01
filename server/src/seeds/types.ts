@@ -26,8 +26,12 @@ export type WorldClaim = {
   /** Public appearance chosen by this owner; absent means the established plain-colour default. */
   skinId?: WorldSkinId | null;
 };
-/** The public Planet appearances (migration 0026; Kingdom and Dungeon join in 0035, owner 2026-11-24). */
-export const WORLD_SKIN_IDS = ['forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon'] as const;
+/**
+ * The public Planet appearances (migration 0026). Owner, 2026-12-03 (migration 0036): Cap, Dune,
+ * Sakura and Void join; Kingdom and Dungeon (0035) are removed. A stored id outside this list reads
+ * as no choice (postgres.ts), so a row written before 0036 can never reach a client.
+ */
+export const WORLD_SKIN_IDS = ['forest', 'ash', 'water', 'toxic', 'cap', 'dune', 'sakura', 'void'] as const;
 export type WorldSkinId = (typeof WORLD_SKIN_IDS)[number];
 export const isWorldSkinId = (value: unknown): value is WorldSkinId =>
   typeof value === 'string' && (WORLD_SKIN_IDS as readonly string[]).includes(value);

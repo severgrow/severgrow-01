@@ -4,7 +4,7 @@
 // view — and only then. A collision never changes your own tiles, and no collision ever leaves both
 // seats wearing one picture.
 //
-// THE TABLE IS THE RULE. Ten skins, five mutual pairs. It is deliberately a fixed table rather than
+// THE TABLE IS THE RULE. Eight skins, four mutual pairs. It is deliberately a fixed table rather than
 // a computation on hue or brightness: the owner picked pairs that read apart from each other at
 // phone size, and a rule that drifted with an art tweak could silently pair two similar skins.
 //
@@ -15,7 +15,7 @@
 //
 // This module is pure and total: every SkinId has a partner, no id maps to itself, and the mapping
 // is mutual (its own inverse). See web/tests/skin-contrast.test.ts, which proves all three
-// properties exhaustively over the 10 x 10 combinations.
+// properties exhaustively over the 8 x 8 combinations.
 import { SKIN_IDS } from './skin-catalogue.js';
 import type { SkinId } from './skin-catalogue.js';
 
@@ -25,19 +25,16 @@ import type { SkinId } from './skin-catalogue.js';
  * a future asymmetric pairing exist without a code change hiding it.
  */
 export const CONTRAST_PARTNER: Readonly<Record<SkinId, SkinId>> = Object.freeze({
+  // Garden <-> Volcano and Ocean <-> Toxic (ids forest/ash, water/toxic: the wire values).
   forest: 'ash',
   ash: 'forest',
   water: 'toxic',
   toxic: 'water',
-  // Owner, 2026-11-24: the two pixel-art sets are each other's rival.
-  kingdom: 'dungeon',
-  dungeon: 'kingdom',
-  carrara: 'nero',
-  nero: 'carrara',
-  console: 'hypnosis',
-  hypnosis: 'console',
-  voxel: 'brushed',
-  brushed: 'voxel',
+  // Owner, 2026-12-03: Cap <-> Sakura (teal against rose), Dune <-> Void (sand against violet).
+  cap: 'sakura',
+  sakura: 'cap',
+  dune: 'void',
+  void: 'dune',
 });
 
 /** The skin the opponent wears instead when both seats chose `skin`. */

@@ -419,7 +419,7 @@ export const postgresWorldEconomyStore = (pool: PgPool): WorldEconomyStore => {
        on conflict (player_id) do update set skin_id = excluded.skin_id, chosen_at = excluded.chosen_at`,
       [playerId, skinId, now],
     ).catch((error: unknown) => {
-      // A newer skin (Kingdom, Dungeon) on a database still checking the older list (before 0035):
+      // A newer skin (Cap, Dune, Sakura, Void) on a database still checking an older list (before 0036):
       // "being updated", like a missing table, never a server error.
       if ((error as { code?: unknown } | null)?.code === '23514') throw Object.assign(new Error('Skin migration pending.'), { code: 'SKIN_MIGRATION_PENDING' });
       throw error;

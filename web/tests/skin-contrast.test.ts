@@ -2,7 +2,7 @@
 // wear the fixed contrast partner in your view — and ONLY then. These tests prove the table is
 // real, total and mutual, and the resolver changes nothing except on a collision.
 //
-// Exhaustive by construction: all 10 x 10 seat combinations are walked, so a future edit that adds
+// Exhaustive by construction: all 8 x 8 seat combinations are walked, so a future edit that adds
 // a skin without a partner (or pairs one with itself) fails here rather than on a phone.
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,29 +14,28 @@ import {
 import { SKIN_IDS } from '../src/ui/skin-catalogue.js';
 import type { SkinId } from '../src/ui/skin-catalogue.js';
 
-/** The owner's table, written once, by hand, so a code change cannot quietly redefine it. */
+/**
+ * The owner's table, written once, by hand, so a code change cannot quietly redefine it.
+ * OWNER CHANGED THE RULE (2026-12-03): eight skins, four pairs — Garden/Volcano (forest/ash),
+ * Ocean/Toxic (water/toxic), Cap/Sakura and Dune/Void. Kingdom, Dungeon and the recipes are gone.
+ */
 const EXPECTED: Record<SkinId, SkinId> = {
   forest: 'ash',
   ash: 'forest',
   water: 'toxic',
   toxic: 'water',
-  // Owner, 2026-11-24: the two pixel-art sets are each other's rival.
-  kingdom: 'dungeon',
-  dungeon: 'kingdom',
-  carrara: 'nero',
-  nero: 'carrara',
-  console: 'hypnosis',
-  hypnosis: 'console',
-  voxel: 'brushed',
-  brushed: 'voxel',
+  cap: 'sakura',
+  sakura: 'cap',
+  dune: 'void',
+  void: 'dune',
 };
 
 describe('the fixed contrast table', () => {
-  it('is exactly the owner\'s five mutual pairs', () => {
+  it('is exactly the owner\'s four mutual pairs', () => {
     expect(CONTRAST_PARTNER).toEqual(EXPECTED);
   });
 
-  it('knows every one of the ten skins, and nothing else', () => {
+  it('knows every one of the eight skins, and nothing else', () => {
     expect([...CONTRAST_SKINS]).toEqual([...SKIN_IDS]);
     expect(Object.keys(CONTRAST_PARTNER).sort()).toEqual([...SKIN_IDS].sort());
     expect(Object.values(CONTRAST_PARTNER).sort()).toEqual([...SKIN_IDS].sort());
@@ -53,7 +52,7 @@ describe('the fixed contrast table', () => {
 });
 
 describe('resolveSeatSkins', () => {
-  it('changes nothing when the two seats chose differently (every non-collision, 90 pairs)', () => {
+  it('changes nothing when the two seats chose differently (every non-collision, 56 pairs)', () => {
     for (const mine of SKIN_IDS) {
       for (const theirs of SKIN_IDS) {
         if (mine === theirs) continue;
@@ -62,7 +61,7 @@ describe('resolveSeatSkins', () => {
     }
   });
 
-  it('never leaves both seats on one skin (every collision, 10 pairs)', () => {
+  it('never leaves both seats on one skin (every collision, 8 pairs)', () => {
     for (const skin of SKIN_IDS) {
       const view = resolveSeatSkins(skin, skin);
       expect(view.mine, 'your own tiles keep the skin you chose').toBe(skin);
@@ -93,7 +92,7 @@ describe('resolveSeatSkins', () => {
     }
   });
 
-  it('is exhaustive over all 100 combinations and total', () => {
+  it('is exhaustive over all 64 combinations and total', () => {
     let collisions = 0;
     for (const mine of SKIN_IDS) for (const theirs of SKIN_IDS) {
       const view = resolveSeatSkins(mine, theirs);
@@ -103,6 +102,6 @@ describe('resolveSeatSkins', () => {
       else expect(view.theirs).toBe(theirs);
       if (view.mine === view.theirs) expect(mine).not.toBe(theirs);
     }
-    expect(collisions, 'ten diagonal collisions').toBe(SKIN_IDS.length);
+    expect(collisions, 'eight diagonal collisions').toBe(SKIN_IDS.length);
   });
 });

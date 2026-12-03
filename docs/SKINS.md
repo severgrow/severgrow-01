@@ -1,53 +1,71 @@
-# Skins: the picker, the contrast rule and the owner-colour rim
+# Skins: eight picture sets, the contrast rule, no owner frame
 
-Owner decisions, 2026-11-20. This line is the **picker UI, choice model, contrast rule and unlock**
-(`feat/skins-picker`). The **tile paint recipes, variant families and artwork** are a separate line
-(`feat/wire-six-skins`); this document is the contract between them.
+Owner decisions, 2026-11-20, rewritten 2026-12-03 ("SKINS. we finish skins"). **/test only**: the live
+address keeps the product board (Garden against Volcano) and the four-set planet atlas.
 
-## The ten real skins, plus Colour
+## The eight skins, plus Colour
 
-| Picker name | Id | Planet | Match |
+| Picker name | Id (wire value) | Sheet | Home |
 | --- | --- | --- | --- |
-| Colour (Slab) | `colour` | plain owner colour | **no** |
-| Forest | `forest` | yes | yes |
-| Ash | `ash` | yes | yes |
-| Water | `water` | yes | yes |
-| Toxic | `toxic` | yes | yes |
-| Console | `console` | yes | yes |
-| Voxel | `voxel` | yes | yes |
-| Brushed | `brushed` | yes | yes |
-| Carrara | `carrara` | yes | yes |
-| Nero | `nero` | yes | yes |
-| Hypnosis | `hypnosis` | yes | yes |
+| Colour (Slab) | `colour` | plain owner colour, planet only | — |
+| Garden | `forest` | `art/forest-ash/source/forest.webp` | `home-tree` |
+| Volcano | `ash` | `ash.webp` | `home-volcano` |
+| Ocean | `water` | `water.webp` | `home-whirlpool` |
+| Toxic | `toxic` | `toxic.webp` | `home-reactor` |
+| Cap | `cap` | `cap.webp` (glowing mushrooms) | `home-cap` |
+| Dune | `dune` | `dune.webp` (desert) | `home-dune` |
+| Sakura | `sakura` | `sakura.webp` (blossom) | `home-sakura` |
+| Void | `void` | `void.webp` (cosmic) | `home-void` |
 
-Ids and player-facing names live in `web/src/ui/skin-catalogue.ts` (`SKIN_IDS`, `SKIN_NAMES`). Do not
-add a second list anywhere: the picker, the tests and the art branch all read that one table.
+The first four ids keep their old names on the wire (saves, the account column, old answers); only the
+player-facing names changed (owner: "change forest to Garden, ash to Volcano, Water to Ocean, and keep
+Toxic toxic"). Ids, names and base colours live in `web/src/ui/skin-ids.ts` (`SKIN_IDS`, `SKIN_NAMES`,
+`SKIN_BASE_COLOUR`), which is `TERRITORY_IDS` from `web/src/ui/forestAsh.ts`. Do not add a second list.
+
+**Removed (2026-12-03):** Kingdom, Dungeon and the six CSS recipes (Console, Voxel, Brushed, Carrara,
+Nero, Hypnosis), with their painter (`tileSkins.ts`, `tileSkinArt.ts`). A stored choice naming one falls
+back to the product look through `normaliseSkinChoice`. Migration 0036 maps a stored kingdom to forest
+and dungeon to ash.
+
+## One kind of skin: a picture set
+
+Every skin is nine grounds and a home, cut from a 2 × 5 sheet by `scripts/build-forest-ash.py`
+(`python3 scripts/build-forest-ash.py`, about 5 minutes; afterwards run
+`git checkout web/src/assets/forest-ash/bg-*-ground.webp`, which it re-encodes byte-differently).
+The board paints every set through `setFaSides` with the same rules as the first four: all nine
+grounds used, never two alike next door, home over everything.
+
+The four new sheets are painted on a dark background, so they are cut differently (`DARK_SHEETS`):
+
+- **Keyed, not thresholded** (`key_dark`): alpha from the distance to the measured background colour,
+  the colour un-mixed from it, enclosed holes kept solid — no black fringe on a tile's top.
+- **Stretched to a regular hex** (`body_squash`, `stretch_v`): the painted hexes are slightly squashed;
+  each tile is stretched vertically until its body is a true hex (owner: "stretch it if needed").
+- **Fitted per tile** on its lower part (`fit_iou(lower=True)`), falling back to the sheet's median
+  size when a fit is off by more than 6%.
+- **Solid body** (`solid_body`): the hex interior is solid from 2.5 px inside the edge; slivers that
+  poke < 8% of R past the edge are trimmed, so they are not mistaken for overhang.
+- **Overhang traced** (`spill`, `reach`): art that rises above the hex (mushroom caps, a sand plume,
+  a nebula, every home) gets an outline, and the legal-tile highlights of the cells above are masked
+  by it. It only ever reaches the three cells ABOVE (`n`, `ne`, `nw`). Pinned by
+  `web/tests/skin-sets.test.ts`.
 
 ## The contrast rule
 
-`web/src/ui/skin-contrast.ts` is the whole rule. It is a fixed table of five mutual pairs:
+`web/src/ui/skin-contrast.ts` is the whole rule. It is a fixed table of four mutual pairs:
 
 ```
-forest  ↔ ash
-water   ↔ toxic
-carrara ↔ nero
-console ↔ hypnosis
-voxel   ↔ brushed
+forest ↔ ash      (Garden ↔ Volcano)
+water  ↔ toxic    (Ocean  ↔ Toxic)
+cap    ↔ sakura
+dune   ↔ void
 ```
 
 `contrastPartner(skin)` returns the partner. `resolveSeatSkins(mine, theirs)` returns
 `{ mine, theirs }` unchanged when the two differ, and `{ mine, theirs: contrastPartner(theirs) }`
 when they collide. Only a collision changes the opponent's appearance; your own tiles never change.
-
-**Where to call it:** the one place that resolves the two seats' appearances for a match, before
-the board is painted — i.e. in the painter branch's seat resolver, not inside a tile painter and not
-in this module. The exhaustive proof is `web/tests/skin-contrast.test.ts` (all 10 × 10 combinations,
-plus totality, involution and symmetry).
-
-**Online follow-up:** a live duel must know both seats' game skins to apply this. Today the server's
-`skin` column stores the Planet skin of the account (four ids) and the opponent's board appearance
-is not transmitted, so the resolver is ready but the online seat data must carry it (server-side
-change, not done here).
+The exhaustive proof is `web/tests/skin-contrast.test.ts` (all 8 × 8 combinations, plus totality,
+involution and symmetry).
 
 ## The choice model (two axes)
 
@@ -63,8 +81,8 @@ type SkinChoice = {
 };
 ```
 
-- **A real skin is one tap for both.** `chooseSkin({ mine: 'carrara' })` sets the planet and the
-  match. `chooseSkin({ mineGame: 'voxel' })` (the picker's MATCH row) sets only the match.
+- **A real skin is one tap for both.** `chooseSkin({ mine: 'sakura' })` sets the planet and the
+  match. `chooseSkin({ mineGame: 'dune' })` (the picker's MATCH row) sets only the match.
 - **Colour is planet-only.** `chooseSkin({ mine: 'colour' })` keeps the existing match skin; the
   picker's Done passes an explicit `mineGame: null` so a fresh match skin must be chosen. With no
   match skin, `mineGame` is `null` and the picker keeps the required second step visible. Painting
@@ -77,39 +95,44 @@ type SkinChoice = {
 - **Default unchanged.** With nothing stored, `DEFAULT_SKIN` is Forest against Ash on slate —
   the board this game ships. Pinned by `web/tests/skin-choice-model.test.ts`.
 
-## The owner-colour rim (art contract)
+## The planet: the pictures alone, joined, overhang included
 
-Owner colour on a skinned planet tile is a **thin inner rim**, not an outline outside the hex and
-not a tint of the painting. `web/src/ui/skin-catalogue.ts` exports:
+Owner, 2026-12-03: "make them work on the planet - but without using the colour frame we use now. so
+just the plain tiles, no home tiles on the planet"; then "try to respect the tiles spills even on the
+planet", "don't have the black contour between tiles if possible - make them all connect" and "the
+planet always have a orentation so the tiles are flat side up ... they be like in the provided art".
+For **every** skin:
 
-- `OWNER_RIM` — `insetFraction`, `widthFraction`, `minWidthPx`, `maxWidthPx`;
-- `ownerRimFor(colour, hexRadiusPx)` — the exact ring (`insetPx`, `widthPx`, `colour`) the painter
-  must draw inside the hex boundary;
-- `skinnedTilePaint(id)` — the tile's preview/base/rim bundle.
+- a skinned planet tile is its ground picture alone: no tint, no inner rim, no outline (the 2026-11-20
+  rim and `ui/owner-rim.ts` are gone);
+- skinned tiles JOIN: no dark seam, no edge chamfer and no per-tile tone between them, so pictures run
+  into each other as on the board (this replaces the 2026-11-16 frontier groove). Plain ground keeps
+  its seams;
+- the planet never shows a home picture;
+- every tile wears its picture as drawn, flat side up: the view lands on a level tile, with reduced
+  motion too (`landingRoll` in `web/src/sphere/planet.ts`);
+- /test reads the 4 × 2 atlas `planet-all-8.webp` (2048 × 1024, `scripts/build-planet-tiles.py`); the
+  live address keeps the 2 × 2 `planet-all.webp`, and `planetSkinFor` never hands it a newer id.
 
-**Every skin tile recipe must accept this ring and draw it in the same pass as the art.** A recipe
-that ignores it has no owner colour on the planet. The four shipped atlas sets are already consumed;
-the six recipe-branch sets must expose the same hook.
+**The overhang** (/test only). The ground tiles whose art rises over their hex (today Cap 02, Dune 01,
+02, 08, Sakura 02, 05, 07, Void 02, 04) get a slot in `planet-spill-8.webp` (1024 × 512, slots listed in
+the generated `web/src/ui/planetSpillData.ts`): the art outside the hex, plus a thin strip of the
+tile's own edge where real art crosses it, so it joins seamlessly. `web/src/sphere/overhang.ts` lays it
+over the tiles above, after the ground and southern tiles over northern ones (the board's rule), at
+exactly the ground's scale. It is built only when that atlas arrives (never on the live address), a
+quad without an overhang is dropped before any pixel is shaded, and the settled planet still draws no
+frame and uploads no texture.
 
-### The two halves, in one build
-
-The six recipes' paintings live in `ui/tileSkinArt.ts` (the recipe half) and the picker is the other
-half; this branch is the merge of both. `PLACEHOLDER_SKIN_CSS` survives only as the no-DOM (node
-test) fallback — in a browser a recipe's chip is drawn by the SAME builder the board paints from, so
-the pane cannot advertise a family the board does not draw.
-
-`BOARD_READY_SKIN_IDS` is all ten. The board has two painters and dispatches on the id: the four
-atlas sets go through `setFaSides` (their pictures are in the ground atlas), the six recipes through
-`setTileSkins` (`ui/tileSkins.ts`). A recipe id must never reach `setFaSides` — `atlasSkinFor` is the
-narrower question the territory painter asks, and it falls back to the seat's product set.
+Pinned by `web/tests/planet-skin.test.ts`, `web/tests/planet-overhang.test.ts` and
+`web/e2e/planet-skins.ts` (pixels, overhang count, rest).
 
 ## The picker
 
 - The key and window title are **SKINS** (`ONLINE.worldSkins`).
 - Two tile rows make the two appearances distinct:
-  - **On the planet** — Colour first, then the ten real skins; the current one is marked, and the
-    row states its value (`Land: Carrara`).
-  - **In a match** — the ten real skins only; its value (`Tiles: Carrara`) and its own mark.
+  - **On the planet** — the eight real skins; the current one is marked, and the
+    row states its value (`Land: Sakura`).
+  - **In a match** — the eight real skins; its value (`Tiles: Dune`) and its own mark.
 - A guest sees only the **Colour** tile and a “Sign in to choose a skin.” line.
 - Choosing **Colour** opens the twenty-colour picker in a dark-glass sheet over the pane (the
   established sheet material and `enterSurface`/`exitSurface` motion). **Done** commits the colour
@@ -134,27 +157,29 @@ quiet line saying why.
 
 ## The server's `skin` column
 
-The API (`server/src/client.ts`, `protocol.ts`) still accepts only `forest | ash | water | toxic`.
-The picker therefore:
+Migration `server/migrations/0036_cap_dune_sakura_void_skins.sql` widens the column's check to the
+eight ids (`WORLD_SKIN_IDS` in `server/src/seeds/types.ts`); the edge bundle
+`supabase/functions/duel/bundle.ts` is rebuilt with it. **The owner deploys both**
+(docs/DEPLOY-ONLINE.md). Until then the live server refuses Cap, Dune, Sakura and Void, and the page
+copes:
 
-- sends a real four-id planet skin to `chooseWorldSkin` exactly as before;
-- **never** sends the six new ids or `colour` to that column — it keeps the wider choice locally
-  (`severgrow.board-skin.v1`), and `adoptServerSkin` refuses to overwrite a local six-id choice
-  with the server's older four-id answer.
+- a refused save of a new id keeps the choice on this device (`isNewSkinId`, `savePlanetSkin`);
+- `adoptServerSkin` never overwrites a local new-set choice with the server's older answer.
 
-**Server follow-up (not in this change):** widen the column/protocol to `SkinId`, and carry both
-seats' game skins into a match so the contrast rule can run online.
+**Online follow-up (not in this change):** carry both seats' game skins into a live duel so the
+contrast rule can run online.
 
 ## Verifying
 
 ```sh
 npm run typecheck
-CHANNEL=futa04 npm run web:build
-CHANNEL=futa04 node scripts/check-channel-assets.mjs
-npx vitest run web/tests/skin-contrast.test.ts web/tests/skin-choice-model.test.ts \
+npx vitest run web/tests/skin-sets.test.ts web/tests/skin-catalogue.test.ts \
+  web/tests/skin-contrast.test.ts web/tests/skin-choice-model.test.ts web/tests/planet-skin.test.ts \
+  web/tests/planet-overhang.test.ts \
   web/tests/skin-picker-gate.test.ts web/tests/skin-picker-gate-live.test.ts \
-  web/tests/tile-skin-switch.test.ts --maxWorkers=1 --no-file-parallelism
+  server/tests/tile-skins-server.test.ts
+CHANNEL=futa04 npm run web:build && CHANNEL=futa04 node scripts/check-channel-assets.mjs
 ```
 
-Browser proof: `npx tsx web/e2e/futa04-skins-picker.ts` (phone 390×844 and desktop), which writes
-screenshots to `/tmp/picker/`.
+Browser proof: `node --import tsx web/e2e/futa04-skins-picker.ts`, `web/e2e/planet-skins.ts` and
+`web/e2e/live-leak.ts`.

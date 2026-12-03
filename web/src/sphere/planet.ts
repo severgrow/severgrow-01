@@ -18,7 +18,7 @@ import { backdropHeld, onBackdropChange } from '../ui/render-gate.js';
 import { isDoubleTap, type TapPoint } from '../logic/double-tap.js';
 import { markPlanetPainted } from '../player/startup.js';
 import { uprightTarget,northUpDrag,rolledDrag,NORTH_PITCH_LIMIT,coastGain,coastStep } from './upright.js';
-import { faPlanetAllUrl } from '../ui/forestAsh.js';
+import { faPlanetAllUrl, faPlanetSpill } from '../ui/forestAsh.js';
 import { onSkinChoice, planetClaimSkin, planetOwnSkin } from '../ui/skinChoice.js';
 import { tileFace } from './tile-face.js';
 import { menuDiscRadius } from '../player/planet-lockup.js';
@@ -326,6 +326,13 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     }
     return { tilt, axis: unit(rotate(q, cell.centre)) };
   };
+  /** The roll that sets the tile facing the camera in the north-up pose `to` flat side up: its own
+   *  turn (sphere/tile-face.ts), undone. Zero on a pentagon or off the planet. */
+  const landingRoll = (to: Quat): number => {
+    const inv=inverse(to),cell=pickCell(sphere,rotate(inv,[0,0,EYE]),rotate(inv,[0,0,-1]));
+    const c=cell===null?null:sphere.cells[cell]!;
+    return c&&!c.pentagon?-tileFace(c.centre,c.corners.map(i=>sphere.corners[i]!),north).angle:0;
+  };
   /** Fly so `index` faces the camera, at `toZoom`. */
   const flyToCell = (index: number, toZoom: number, ms = FLY_MS, ease = easeOut) => {
     const towards = multiply(arcQuat(rotate(q, sphere.cells[index]!.centre), [0, 0, 1]), q);
@@ -335,9 +342,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     if(mode==='world'){
       // Land flat side up: turn back by the destination tile's own turn (it faces the camera there).
       to=northUpDrag(to,north,0,0,1);
-      const inv=inverse(to),cell=pickCell(sphere,rotate(inv,[0,0,EYE]),rotate(inv,[0,0,-1]));
-      const c=cell===null?null:sphere.cells[cell]!;
-      roll=c&&!c.pentagon?-tileFace(c.centre,c.corners.map(i=>sphere.corners[i]!),north).angle:0;
+      roll=landingRoll(to);
       to=levelled(to);
     }
     const lightTo = mode === 'menu' ? MENU_LIGHT : 1;
@@ -493,7 +498,10 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     // including when a resize arrives before that read.
     const target = northUpDrag(homeQuat(sphere, map, input?.home ?? '0,0'),north,0,0,1);
     const open = clampZoom(zoomFor(openTile(hooks)));
-    if (!motion()) { q = target; zoom = targetZoom = open; frameNow = frameTarget(); cropNow = cropTarget(); light = 1; posed = true; ask(); return; }
+    // FLAT SIDE UP WITH REDUCED MOTION TOO (owner, 2026-12-03: "the planet always have a orentation so
+    // the tiles are flat side up ... they be like in the provided art"): the same landing roll a
+    // flight ends on, applied at once instead of flown to.
+    if (!motion()) { roll = landingRoll(target); q = levelled(target); zoom = targetZoom = open; frameNow = frameTarget(); cropNow = cropTarget(); light = 1; posed = true; ask(); return; }
     // FROM WHEREVER IT IS, down to your biggest land (owner, 2026-11-04). Opened from the menu the
     // planet is already on screen, turned however far its slow spin took it: the flight starts from
     // that exact pose, size and frame, so the first frame is the menu's last. Opened elsewhere (the
@@ -512,7 +520,17 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     tiles.decoding = 'async';
     if (mode === 'menu') tiles.fetchPriority = 'low';
     tiles.src = faPlanetAllUrl();
-    void tiles.decode().then(() => { if (renderer === made && !disposed) { made.setTiles(tiles); ask(); } }).catch(() => undefined);
+    void tiles.decode().then(() => { if (renderer === made && !disposed) { made.setTiles(tiles); ask(); wearOverhang(made); } }).catch(() => undefined);
+  };
+  /** /test only: the art that rises over a tile, laid over the tiles above it (sphere/overhang.ts). */
+  const wearOverhang = (made: PlanetRenderer) => {
+    const spill = faPlanetSpill();
+    if (!spill) return;
+    const art = new Image();
+    art.decoding = 'async';
+    if (mode === 'menu') art.fetchPriority = 'low';
+    art.src = spill.url;
+    void art.decode().then(() => { if (renderer === made && !disposed) { made.setSpill(art, spill.table, spill.box, spill.grid); ask(); } }).catch(() => undefined);
   };
   const fail = (text: string) => { fallback.textContent = text; fallback.hidden = false; canvas.hidden = true;announcePaint(); };
   const initialise = () => {
@@ -795,7 +813,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
       north:[...rotate(q,north)],
       /** Flat side up: the view's turn off north, and the centre tile's lean off flat on screen.
        *  Reported for measurement only; the camera never levels itself after a release. */
-      roll, centreTilt: centreTilt()?.tilt ?? null, tiles: !!renderer?.hasTiles,
+      roll, centreTilt: centreTilt()?.tilt ?? null, tiles: !!renderer?.hasTiles, overhangs: renderer?.overhangs ?? 0,
       light, frame: { ...frameNow }, crop: { ...cropNow },
       /** The globe's disc on screen (CSS px): centre and radius. */
       disc: { x: view.left + frameNow.x + frameNow.width / 2, y: view.top + frameNow.y + frameNow.height / 2, r: discRadius(frameNow.width, frameNow.height, zoom) },

@@ -30,13 +30,13 @@ import { BACKGROUNDS, TERRITORY_IDS, setFaBackground, setFaSides } from './fores
 import type { BackgroundId, TerritoryId } from './forestAsh.js';
 import {
   SKIN_COLOUR,
-  atlasSkinFor,
+  boardSkinFor,
+  isNewSkinId,
   isPlanetSkin,
   isSkinId,
 } from './skin-catalogue.js';
 import type { GameSkin, PlanetSkin } from './skin-catalogue.js';
 import { contrastPartner, resolveSeatSkins } from './skin-contrast.js';
-import { setTileSkins } from './tileSkins.js';
 
 /**
  * The one account the gate can be narrowed back to: the owner's nickname, untagged, exactly as
@@ -184,10 +184,8 @@ let revision = 0;
 /**
  * The board's two sides, from the MATCH appearance (never the planet's 'colour').
  *
- * THE MERGE'S ONE SEAM. The four atlas sets are pictures in the territory painter's own atlas
- * (`setFaSides`); the six recipes are painted by the tile-skin path (`setTileSkins`,
- * ui/tileSkins.ts). One side wears one of the two, so a recipe id can never reach an atlas that
- * has no cell for it, and every one of the ten choices paints something real.
+ * ONE PAINTER. Every skin is a picture set in the territory painter's own atlas (`setFaSides`), so
+ * every one of the eight choices paints something real.
  *
  * CONTRAST (owner, 2026-11-20): when both seats chose the same game skin, only the opponent's
  * tiles in THIS view wear the fixed contrast partner (`resolveSeatSkins`). The stored choice is
@@ -195,12 +193,11 @@ let revision = 0;
  */
 const apply = () => {
   // THE OPPONENT WEARS YOUR SET'S RIVAL (owner, 2026-11-24: "if i pick dungeon, offline opponent
-  // will automatically use the kingdom ... offline opponent always have the opposite skin from the
-  // set"). Forest<->Ash, Water<->Toxic, Kingdom<->Dungeon, and each recipe with its partner.
+  // will automatically use the [rival] ... offline opponent always have the opposite skin from the
+  // set"). Garden<->Volcano, Ocean<->Toxic, Cap<->Sakura, Dune<->Void (ui/skin-contrast.ts).
   const mine = gameSkinFor(current, 'mine');
   const paint = resolveSeatSkins(mine, contrastPartner(mine));
-  setFaSides(atlasSkinFor(paint.mine, 'forest'), atlasSkinFor(paint.theirs, 'ash'));
-  setTileSkins(paint.mine, paint.theirs);
+  setFaSides(boardSkinFor(paint.mine, 'forest'), boardSkinFor(paint.theirs, 'ash'));
   setFaBackground(current.background);
 };
 apply();
@@ -263,23 +260,25 @@ if (SKIN_SWITCH && typeof window !== 'undefined') {
 }
 
 /**
- * Take the account's own saved skin (the four-id column the server has today) from a read that
+ * Take the account's own saved skin (the server's `skin` column) from a read that
  * STARTED at revision `issued`, and say whether it moved the choice. Three answers are refused, each
  * deliberately:
  *  - one from a guest: the product defaults are theirs (the gate above);
  *  - one that is out of date (`issued` is older than a choice made while it was in flight), so a
  *    slow read can never undo the player's tap;
- *  - one for a player whose local choice the server cannot represent (the six new skins, or Slab):
- *    adopting the server's older four-id answer would silently undo it. The server-side follow-up
- *    (widen the `skin` column) is recorded in docs/SKINS.md.
+ *  - one for a player whose local choice the server cannot represent (Slab), or may not yet: a
+ *    local Cap, Dune, Sakura or Void stands against an older answer from the first four sets,
+ *    because until migration 0036 is deployed the server refuses to store them (docs/SKINS.md), and
+ *    adopting its answer would silently undo the player's pick.
  */
 export const adoptServerSkin = (saved: TerritoryId | null, issued: number): boolean => {
   if (!skinPickerVisible()) return false;
   if (!saved || !TERRITORY_IDS.includes(saved)) return false;
   if (issued !== revision) return false;
-  // The server can only express the four atlas ids. A local six-id skin (or Slab) must not be
-  // overwritten by an older answer the server happened to hold.
+  // Slab is not a server value; a local new-set choice must not be overwritten by an older
+  // first-four answer (see above). A new-set ANSWER is always taken: the server stored it.
   if (!(TERRITORY_IDS as readonly string[]).includes(current.mine)) return false;
+  if (isNewSkinId(current.mine) && !isNewSkinId(saved)) return false;
   if (saved === current.mine) return false;
   chooseSkin({ mine: saved });
   return true;
@@ -290,12 +289,17 @@ export const adoptServerSkin = (saved: TerritoryId | null, issued: number): bool
  * reads it as `claim.skin`). Each player's land wears the skin THAT player chose, and plain colour
  * when they chose none — for the admin, a signed-in player and a signed-out visitor alike.
  *
- * The server's public `skin` field still carries only the four atlas ids today, so a planet tile
- * resolves only those; a local six-id choice is kept in the model and previewed by the picker, and
- * the recipe branch extends this contract (docs/SKINS.md).
+ * The server's public `skin` field carries any of the eight sets once migration 0036 is deployed;
+ * an unknown stored value paints plain colour.
  */
-export const planetSkinFor = (_ownerId: string, _me: string | null, stored: TerritoryId | null | undefined): TerritoryId | null =>
-  stored && TERRITORY_IDS.includes(stored) ? stored : null;
+export const planetSkinFor = (_ownerId: string, _me: string | null, stored: TerritoryId | null | undefined): TerritoryId | null => {
+  if (!stored || !TERRITORY_IDS.includes(stored)) return null;
+  // THE LIVE PLANET'S ATLAS HAS FOUR SETS (ui/forestAsh.ts faPlanetAllUrl). Once the server stores
+  // Cap, Dune, Sakura or Void, a live visitor still sees that land as plain colour: a slot past the
+  // live atlas would sample outside it. /test paints all eight.
+  if (isNewSkinId(stored) && !onTestRoute()) return null;
+  return stored;
+};
 
 /**
  * The viewer's OWN land, filled from this device when the server has no choice for it yet: only for

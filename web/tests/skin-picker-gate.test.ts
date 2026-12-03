@@ -36,8 +36,7 @@ const load = async () => {
   const switchModule = await import('../src/online/skin-switch.js');
   const model = await import('../src/ui/skinChoice.js');
   const art = await import('../src/ui/forestAsh.js');
-  const tile = await import('../src/ui/tileSkins.js');
-  return { switchModule, model, art, tile };
+  return { switchModule, model, art };
 };
 
 beforeEach(() => { vi.resetModules(); data.clear(); signOut(); });
@@ -110,32 +109,32 @@ describe('the skins picker belongs to signed-in accounts', () => {
     expect(section!.querySelector('[data-group="board"]')!.querySelectorAll('.world-skin-tile'), 'the backdrop keeps its own row').toHaveLength(6);
   });
 
+  // OWNER CHANGED THE RULE (2026-12-03): Forest is called Garden and Water is called Ocean (ids unchanged).
   it('shows the two appearances as distinct states with their own labels', async () => {
     signInAs('Cedar');
     const { switchModule, model } = await load();
     const box = pane();
     switchModule.mountSkinSwitch(box as unknown as HTMLElement);
     const section = box.querySelector('#world-skin-switch')!;
-    expect(section!.querySelector('[data-group="planet"]')!.querySelector('.world-skin-value')!.textContent).toBe('Land: Forest');
-    expect(section!.querySelector('[data-group="game"]')!.querySelector('.world-skin-value')!.textContent).toBe('Tiles: Forest');
+    expect(section!.querySelector('[data-group="planet"]')!.querySelector('.world-skin-value')!.textContent).toBe('Land: Garden');
+    expect(section!.querySelector('[data-group="game"]')!.querySelector('.world-skin-value')!.textContent).toBe('Tiles: Garden');
     model.chooseSkin({ mine: 'water' });
-    expect(section!.querySelector('[data-group="planet"]')!.querySelector('.world-skin-value')!.textContent).toBe('Land: Water');
-    expect(section!.querySelector('[data-group="game"]')!.querySelector('.world-skin-value')!.textContent, 'one tap, both').toBe('Tiles: Water');
+    expect(section!.querySelector('[data-group="planet"]')!.querySelector('.world-skin-value')!.textContent).toBe('Land: Ocean');
+    expect(section!.querySelector('[data-group="game"]')!.querySelector('.world-skin-value')!.textContent, 'one tap, both').toBe('Tiles: Ocean');
   });
 
   it('one skin can set the planet and the match', async () => {
     signInAs('Cedar');
-    const { switchModule, model, art, tile } = await load();
+    const { switchModule, model, art } = await load();
     const box = pane();
     switchModule.mountSkinSwitch(box as unknown as HTMLElement);
-    model.chooseSkin({ mine: 'carrara' });
-    expect(model.skinChoice().mine).toBe('carrara');
-    expect(model.skinChoice().mineGame, 'one tap, both appearances').toBe('carrara');
-    expect(sectionPlanetPressed(box, 'carrara')).toBe(true);
-    expect(sectionGamePressed(box, 'carrara'), 'the match row follows the same tap').toBe(true);
-    // THE MERGE'S SEAM: a recipe paints through tileSkins, never through the four-set atlas.
-    expect(['forest', 'ash', 'water', 'toxic']).toContain([...art.faSides()][0]);
-    expect(tile.tileSkinFor(0)).toBe('carrara');
+    model.chooseSkin({ mine: 'sakura' });
+    expect(model.skinChoice().mine).toBe('sakura');
+    expect(model.skinChoice().mineGame, 'one tap, both appearances').toBe('sakura');
+    expect(sectionPlanetPressed(box, 'sakura')).toBe(true);
+    expect(sectionGamePressed(box, 'sakura'), 'the match row follows the same tap').toBe(true);
+    // One painter (owner, 2026-12-03): the board wears the set and, opposite, its rival.
+    expect([...art.faSides()]).toEqual(['sakura', 'cap']);
   });
 
   it('unlocks on the stored account kind even when a nickname has not arrived yet', async () => {
@@ -163,11 +162,11 @@ describe('the skins picker belongs to signed-in accounts', () => {
   });
 
   it('a signed-in account keeps a stored six-id choice (the unlock must not pin it away)', async () => {
-    data.set(STORED, JSON.stringify({ mine: 'carrara', theirs: 'ash', mineGame: 'carrara', theirsGame: 'ash', background: 'slate' }));
+    data.set(STORED, JSON.stringify({ mine: 'sakura', theirs: 'ash', mineGame: 'sakura', theirsGame: 'ash', background: 'slate' }));
     signInAs('Cedar');
     const { model } = await load();
-    expect(model.skinChoice().mine).toBe('carrara');
-    expect(model.skinChoice().mineGame).toBe('carrara');
+    expect(model.skinChoice().mine).toBe('sakura');
+    expect(model.skinChoice().mineGame).toBe('sakura');
   });
 
   it('still loads the old four-id choice, unchanged', async () => {
@@ -217,8 +216,9 @@ describe('the skins picker belongs to signed-in accounts', () => {
     model.chooseSkin({ mine: 'toxic' });
     expect(model.planetClaimSkin(ME, ME, 'water'), 'the pick wins over the stored Water').toBe('toxic');
     expect(model.planetClaimSkin('other-owner', ME, 'water')).toBe('water');
-    model.chooseSkin({ mine: 'carrara' });
-    expect(model.planetOwnSkin(), 'six-id art is not in the planet renderer yet').toBeUndefined();
+    // OWNER CHANGED THE RULE (2026-12-03): the new sets wear the planet too (plain tiles, /test atlas).
+    model.chooseSkin({ mine: 'sakura' });
+    expect(model.planetOwnSkin(), 'Sakura is in the /test planet atlas').toBe('sakura');
     signOut();
     expect(model.planetOwnSkin()).toBeUndefined();
   });
@@ -239,9 +239,9 @@ describe('the skins picker belongs to signed-in accounts', () => {
     const section = box.querySelector('#world-skin-switch')!;
     model.chooseSkin({ mineGame: 'toxicon' as never }); // unknown value is coerced, never crashes
     expect(section!.querySelector('[data-group="game"]')!.querySelector('.world-skin-value')).not.toBeNull();
-    model.chooseSkin({ mineGame: 'voxel' });
-    expect(sectionPlanetPressed(box, 'voxel'), 'a match-only change does not pretend to change the planet').toBe(false);
-    expect(sectionGamePressed(box, 'voxel')).toBe(true);
+    model.chooseSkin({ mineGame: 'dune' });
+    expect(sectionPlanetPressed(box, 'dune'), 'a match-only change does not pretend to change the planet').toBe(false);
+    expect(sectionGamePressed(box, 'dune')).toBe(true);
   });
 });
 

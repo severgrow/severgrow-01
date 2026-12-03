@@ -11,7 +11,6 @@ import { NO_OVERLAY } from '../ui/board.js';
 import { DefaultArtBoardView } from '../ui/defaultArtBoard.js';
 import { homeRotation, setOrient, setRotation } from '../logic/orient.js';
 import { setFaSides } from '../ui/forestAsh.js';
-import { setTileSkins } from '../ui/tileSkins.js';
 import { rasterizeSvg } from './raster.js';
 import type { State, Tile } from '../../../src/engine/index.js';
 
@@ -83,7 +82,6 @@ export const captureBoard = async (states: readonly State[], pxWidth: number): P
   // THE RELEASED LOOK, ALWAYS: your tiles are Forest, theirs are Ash, with no skin. Skins are a /test
   // experiment; a clip must show the board every player has, wherever this page is opened from.
   setFaSides('forest', 'ash');
-  setTileSkins(null, null);
   setOrient('flat');
   setRotation(homeRotation('flat', first.config, 0));
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

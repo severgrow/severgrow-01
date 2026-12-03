@@ -41,10 +41,10 @@ describe('the skins picker on the live root', () => {
   it('shows an availability message, without a sign-in prompt or choices, to an account', async () => {
     data.clear();
     signInAs('Cedar');
-    data.set('severgrow.board-skin.v1', JSON.stringify({ mine: 'carrara', theirs: 'nero', mineGame: 'carrara', theirsGame: 'nero', background: 'slate' }));
+    data.set('severgrow.board-skin.v1', JSON.stringify({ mine: 'sakura', theirs: 'void', mineGame: 'sakura', theirsGame: 'void', background: 'slate' }));
     const { mountSkinSwitch } = await import('../src/online/skin-switch.js');
     const { skinPickerVisible, skinChoice } = await import('../src/ui/skinChoice.js');
-    const { tileSkinFor } = await import('../src/ui/tileSkins.js');
+    const { faSides } = await import('../src/ui/forestAsh.js');
     const box = document.createElement('div');
     mountSkinSwitch(box as unknown as HTMLElement);
     expect(skinPickerVisible(), 'skins are /test only').toBe(false);
@@ -52,8 +52,7 @@ describe('the skins picker on the live root', () => {
     expect(section!.querySelector('.world-skin-locked')!.textContent).toBe('Skins are unavailable in this build.');
     expect(section!.querySelectorAll('.world-skin-tile')).toHaveLength(0);
     expect(skinChoice(), 'a stored /test choice never paints on live').toMatchObject({ mineGame: 'forest', theirsGame: 'ash' });
-    expect(tileSkinFor(0)).toBeNull();
-    expect(tileSkinFor(1)).toBeNull();
+    expect([...faSides()], 'the live board is Forest against Ash').toEqual(['forest', 'ash']);
   });
 
   it('the old admin account gets no skins on live either', async () => {

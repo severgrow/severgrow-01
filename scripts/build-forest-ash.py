@@ -41,6 +41,7 @@ DATA = ROOT / "web" / "src" / "ui" / "forestAshData.ts"
 
 S = 30.0  # the board's hex radius in board units (web/src/ui/geom.ts)
 GOLD_R = 300  # gold frames: a 600 px hex in their atlas
+TRACE_ALPHA_DARK = 90  # the dark sets' soft glows count as spill only where they are this opaque
 OUT_R = 96  # exported pixels per hex radius: a hex is 192 px wide (phones show ~50 CSS px x DPR 3)
 SQ3 = math.sqrt(3)
 
@@ -196,38 +197,6 @@ def hex_mask(shape: tuple[int, int], cx: float, cy: float, R: float, scale: floa
     y = np.abs(yy + 0.5 - cy)
     r = R * scale
     return (y <= SQ3 / 2 * r) & (SQ3 * x + y <= SQ3 * r)
-
-
-def clip_to_hex(out: np.ndarray, ocx: float, ocy: float, r: float, home: bool) -> np.ndarray:
-    """KINGDOM / DUNGEON (owner, 2026-11-24: "all of them have to fit their hex perfectly and not
-    cover any of the other - the outer line should be same in all tiles"). The picture is cut to its
-    exact hex (antialiased) and gets one uniform dark outline just inside the edge. A home keeps
-    only what really rises above the hex (the castle's towers and flags), never the drawn rim."""
-    h, w = out.shape[:2]
-    yy, xx = np.mgrid[0:h, 0:w]
-    x = np.abs(xx + 0.5 - ocx)
-    y = np.abs(yy + 0.5 - ocy)
-    d = np.minimum(SQ3 / 2 * r - y, (SQ3 * r - SQ3 * x - y) / 2.0)  # px inside the edge (+)
-    inside = np.clip(d + 0.5, 0.0, 1.0)
-    a = out[..., 3].astype(np.float64) / 255.0
-    rgb = out[..., :3].astype(np.float64)
-    keep = inside
-    if home:
-        lum = rgb @ np.array([0.3, 0.59, 0.11])
-        above = (yy + 0.5) < ocy - 0.15 * r
-        # Out past the drawn rim (~8% of R) only the castle remains; inside that band the dark rim
-        # is dropped and the light stone of the towers kept.
-        castle = above & (d < 0) & ((d < -0.09 * r) | (lum > 70)) & (a > 0.5)
-        castle_soft = castle.astype(np.float64)
-        keep = np.maximum(inside, castle_soft)
-    # One outline for every tile: 3 px of dark earth just inside the edge, softened 1 px inward.
-    line = np.clip(1.0 - (d - 2.6), 0.0, 1.0) * (d > -0.5)
-    if home:
-        line *= ~dilate(castle, 4)
-    ink = np.array([24.0, 17.0, 12.0])
-    rgb = rgb * (1 - 0.88 * line[..., None]) + ink * 0.88 * line[..., None]
-    a = a * keep
-    return np.dstack([np.clip(rgb, 0, 255), a * 255.0]).round().astype(np.uint8)
 
 
 # ---------------------------------------------------------------- contour tracing
@@ -394,18 +363,22 @@ SHEETS = {
     # art's own colours, so the lenient (foliage) key keeps them.
     "water": ("water.webp", 2, 5, 4, True),
     "toxic": ("toxic.webp", 2, 5, 3, True),
-    # Kingdom and Dungeon (owner, 2026-11-24): pixel-art sets, same 2 x 5 layout, the castle last.
-    # Both carry grass of their own (green, and Dungeon's yellow tufts), so the lenient key.
-    "kingdom": ("kingdom.webp", 2, 5, 4, True),
-    "dungeon": ("dungeon.webp", 2, 5, 4, True),
+    # Cap, Dune, Sakura and Void (owner, 2026-12-03): same 2 x 5 layout and rules, the home last.
+    # These sheets are painted on a near-black ground, not a green screen: see key_dark().
+    "cap": ("cap.webp", 2, 5, 0, True),
+    "dune": ("dune.webp", 2, 5, 0, True),
+    "sakura": ("sakura.webp", 2, 5, 0, True),
+    "void": ("void.webp", 2, 5, 0, True),
 }
+
+# The sheets on a dark ground (keyed by key_dark, not key_sheet).
+DARK_SHEETS = ("cap", "dune", "sakura", "void")
 
 
 def load(name):
     file, rows, cols, band, foliage = SHEETS[name]
     rgb = np.asarray(Image.open(SRC / file).convert("RGB"))
-    # Kingdom/Dungeon (2026-11-24 sheets): the screen is a softer green (G-max(R,B) ~ 143).
-    rgba = key_sheet(rgb, band, core=110.0 if name in ('kingdom', 'dungeon') else 150.0, foliage=foliage)
+    rgba = key_dark(rgb) if name in DARK_SHEETS else key_sheet(rgb, band, foliage=foliage)
     boxes = split(rgba[..., 3] / 255.0, rows, cols)
     return rgba, boxes
 
@@ -482,6 +455,115 @@ def key_sheet(rgb: np.ndarray, band: int, core: float = 150.0, foliage: bool = T
     return rgba
 
 
+def key_dark(rgb: np.ndarray) -> np.ndarray:
+    """RGBA float (0..255) with a dark painted ground removed (owner, 2026-12-03 sheets).
+
+    The new sheets sit on a flat near-black (each its own: warm grey, cool grey, blue-black). Unlike
+    a green screen, the art's own soft parts FADE into it (the nebula, the sand plume, the mushroom
+    glow), so the key is an unmix, not a cut:
+      1. The ground colour K is measured from the sheet's border.
+      2. A pixel's distance from K (its brightest channel's difference) gives its alpha, ramped
+         between a noise floor and a level where the paint is clearly solid.
+      3. The colour is unmixed: (pixel - (1 - a) K) / a, so a glow keeps its own hue and brightness
+         over any board instead of carrying a grey veil.
+      4. Holes the art closes on all sides are solid (the black hole's centre is as dark as the
+         ground, but it is a painted thing, not the ground).
+    The hex bodies themselves are made solid later, once their hex is fitted (solid_body)."""
+    px = rgb.astype(np.float64)
+    h, w = px.shape[:2]
+    border = np.concatenate([px[:12].reshape(-1, 3), px[-12:].reshape(-1, 3), px[:, :12].reshape(-1, 3), px[:, -12:].reshape(-1, 3)])
+    K = np.median(border, axis=0)
+    d = np.abs(px - K).max(axis=2)
+    lo, hi = 7.0, 52.0
+    alpha = np.clip((d - lo) / (hi - lo), 0.0, 1.0)
+    # Fill enclosed holes: low-alpha regions that never reach the sheet's edge.
+    low = alpha < 0.5
+    for m in components(low):
+        ys, xs = np.nonzero(m)
+        if ys.min() > 0 and xs.min() > 0 and ys.max() < h - 1 and xs.max() < w - 1 and m.sum() < 0.02 * h * w:
+            alpha[m] = 1.0
+    a = np.maximum(alpha, 1e-3)[..., None]
+    out = np.where(alpha[..., None] > 0.999, px, (px - (1.0 - a) * K) / a)
+    out = np.clip(out, 0, 255)
+    alpha = np.where(alpha < 0.04, 0.0, alpha)
+    for m in components(alpha > 0)[1:]:
+        if m.sum() < 40:
+            alpha[m] = 0.0
+    # The raw sheet rides along as channels 4-6, so solid_body can restore a pixel's own colour.
+    return np.dstack([out, alpha * 255.0, px])
+
+
+def body_squash(c: np.ndarray) -> tuple[float, float]:
+    """How much a dark sheet's painted hex is squashed: (exact hex height / painted height, how
+    trustworthy the top edge was). The painted hexes are a few percent short of a regular hex (owner,
+    2026-12-03: "you can still see a little bit of the black background on top"), so the top edge of
+    a regular fit lands on the black ground. Measured from the key boosted (dark paint is solid):
+    left/right points and the bottom edge as fit_regular, the top edge as the 75th percentile of the
+    first painted row over the middle of the top side (an overhang lifts some columns, never lowers
+    them). `trust` is the share of those columns that agree with it."""
+    m = np.clip(c[..., 3] / 255.0 * 2.5, 0, 1) > 0.5
+    ys = np.where(m.any(axis=1))[0]
+    widths = m.sum(axis=1)
+    bottom = np.where(widths > 0.3 * widths.max())[0].max() + 1
+    lower = ys[ys > (ys.min() + ys.max()) / 2]
+    left = min(int(np.where(m[y])[0].min()) for y in lower)
+    right = max(int(np.where(m[y])[0].max()) for y in lower) + 1
+    R, cx = (right - left) / 2.0, (left + right) / 2.0
+    first = np.array([int(np.argmax(m[:, x])) for x in range(int(cx - 0.4 * R), int(cx + 0.4 * R))])
+    top = float(np.percentile(first, 75))
+    trust = float(np.mean(np.abs(first - top) <= 3))
+    return SQ3 * R / (bottom - top), trust
+
+
+def stretch_v(c: np.ndarray, sy: float) -> np.ndarray:
+    """The crop stretched vertically by sy (premultiplied for the keyed colour, plain for the raw
+    sheet channels), so a squashed painted hex becomes a regular one ("stretch it if needed")."""
+    if abs(sy - 1.0) < 0.003:
+        return c
+    H, W = c.shape[:2]
+    h2 = round(H * sy)
+    pm = c.astype(np.float64).copy()
+    pm[..., :3] *= pm[..., 3:4] / 255.0
+    chans = [np.asarray(Image.fromarray(pm[..., i].astype(np.float32), mode="F").resize((W, h2), Image.LANCZOS)) for i in range(c.shape[2])]
+    res = np.dstack(chans)
+    al = np.clip(res[..., 3], 0, 255)
+    res[..., :3] = np.where(al[..., None] > 0.5, res[..., :3] * 255.0 / np.maximum(al[..., None], 1e-3), 0)
+    res[..., 3] = al
+    return np.clip(res, 0, 255)
+
+
+def solid_body(rgba: np.ndarray, cx: float, cy: float, R: float) -> np.ndarray:
+    """The painted hex itself is opaque: its darkest shading (a vignette near the edge, a shadowed
+    rock) is close to the dark ground and would otherwise key to see-through. Inside the fitted hex
+    alpha is 1, antialiased over its last pixel; outside it the key's own alpha stands (the spill)."""
+    h, w = rgba.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    x = np.abs(xx + 0.5 - cx)
+    y = np.abs(yy + 0.5 - cy)
+    d = np.minimum(SQ3 / 2 * R - y, (SQ3 * R - SQ3 * x - y) / 2.0)
+    # Only the hex's interior is forced solid. The last few pixels take the key's own alpha, boosted
+    # so the darkest PAINT is opaque while the black GROUND stays clear: a sliver of ground left
+    # inside the fitted edge (tilt, rounding) becomes see-through, never a black line.
+    core = np.clip(d - 2.5, 0.0, 1.0)
+    edge = np.clip(d + 0.5, 0.0, 1.0)
+    keyed = np.clip(rgba[..., 3] / 255.0 * 2.5, 0.0, 1.0)
+    inside = np.maximum(core, edge * keyed)
+    a0 = rgba[..., 3] / 255.0
+    # Fitting slack: a sliver of the painted hex just past the fitted edge (the sheet's hexes are a
+    # hair larger or tilted) is not overhang. A piece outside the hex that never gets more than 8% of
+    # R past it is cut away, so the tile is a clean hex and no sliver is traced as a spill.
+    out_px = (a0 > 0.03) & (d < 0)
+    for m in components(out_px):
+        if d[m].min() > -0.08 * R:
+            a0 = np.where(m, 0.0, a0)
+    a1 = np.maximum(a0, inside)
+    # Where the body made a soft pixel solid, take the ORIGINAL sheet colour (not the unmix, which
+    # brightens dark paint toward a glow), blended by how much the body added.
+    t = ((a1 - a0) / np.maximum(a1, 1e-3))[..., None]
+    rgb = rgba[..., :3] * (1 - t) + rgba[..., 4:7] * t
+    return np.dstack([rgb, a1 * 255.0])
+
+
 def crop(rgba, box, pad=6):
     """The sprite's box, without slivers of its neighbours: pieces touching the crop's sides that
     are not the sprite itself are cleared (soft wisps inside the box stay)."""
@@ -500,7 +582,7 @@ def crop(rgba, box, pad=6):
 
 def export(name: str, rgba: np.ndarray, cx: float, cy: float, R: float, quality: int = 86,
            spill: bool = True, min_spill_area_px: float = 6.0, out_r: int = OUT_R, write: bool = True,
-           clip: str | None = None):
+           trace_alpha: int = 12):
     """Scale so R -> out_r, write webp, return placement + spill outline in board units."""
     k = out_r / R
     a = rgba[..., 3]
@@ -525,8 +607,6 @@ def export(name: str, rgba: np.ndarray, cx: float, cy: float, R: float, quality:
     al = np.clip(res[..., 3], 0, 255)
     rgb = np.where(al[..., None] > 0.5, res[..., :3] * 255.0 / np.maximum(al[..., None], 1e-3), 0)
     out = np.dstack([np.clip(rgb, 0, 255), al]).round().astype(np.uint8)
-    if clip:
-        out = clip_to_hex(out, (cx - x0) * k, (cy - y0) * k, out_r, home=(clip == "home"))
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{name}.webp"
     if write:
@@ -551,7 +631,9 @@ def export(name: str, rgba: np.ndarray, cx: float, cy: float, R: float, quality:
             return any(not hex_mask((1, 1), pcx - px + 0.5, pcy - py + 0.5, OUT_R, 1.035)[0, 0] for px, py in loop)
         P = 24  # trace on a padded canvas: an outline may reach past the picture's own edge
         pcx, pcy = ocx + P, ocy + P
-        art = np.pad(out[..., 3] > 12, P)
+        # A faint glow (the nebula's haze, the sand's dust) is not art a highlight must go around:
+        # the dark sets trace from a firmer alpha (TRACE_ALPHA_DARK).
+        art = np.pad(out[..., 3] > trace_alpha, P)
         own = hex_mask(art.shape, pcx, pcy, OUT_R, 1.0)
         need = art & ~own
         # Only the pieces that really leave the hex (the canopy, the smoke), never the 1-2 px of
@@ -607,31 +689,48 @@ def main(preview: Path | None):
 
     # Forest + Ash: 9 ground variations and the home (last in the second row) each.
     for sheet, home in (("forest", "tree"), ("ash", "volcano"), ("water", "whirlpool"), ("toxic", "reactor"),
-                        ("kingdom", "keep"), ("dungeon", "fort")):
+                        ("cap", "cap"), ("dune", "dune"), ("sakura", "sakura"), ("void", "void")):
         rgba, boxes = load(sheet)
         if sheet == "forest":
             rgba = calm(rgba, sat=0.78, light=0.94)
         crops = [crop(rgba, b) for b in boxes]
-        fits = [fit_iou(c[..., 3] / 255.0) for c in crops[:9]]
-        R = float(np.median([f[2] for f in fits]))
-        # Kingdom/Dungeon are drawn with a ~12 px dark outline and bevel on a ~170 px hex (owner,
-        # 2026-11-24: "the tiles dont fully fill up the hex ... stretch out to full hex size"). The
-        # hex is fitted INSIDE that rim, so the painted ground meets the neighbouring tile.
-        inset = 0.925 if sheet in ("kingdom", "dungeon") else 1.0
-        R *= inset
-        fits = [(fx, fy, fr * inset) for fx, fy, fr in fits]
+        dark = sheet in DARK_SHEETS
+        if dark:
+            squash = [body_squash(c) for c in crops[:9]]
+            trusted = [sq for sq, trust in squash if trust > 0.85]
+            sheet_sy = float(np.median(trusted)) if trusted else 1.0
+            sys_ = [sq if trust > 0.85 else sheet_sy for sq, trust in squash] + [sheet_sy]
+            print(f"  {sheet}: stretched x{sheet_sy:.3f} (per tile {', '.join(f'{v:.3f}' for v in sys_[:9])})")
+            crops = [stretch_v(c, v) for c, v in zip(crops, sys_)]
+            # The dark sheets' art rises well above many ordinary tiles (mushrooms, a sand plume, a
+            # nebula), so every hex is fitted on its lower part only (as the homes always were). Each
+            # tile keeps its own painted size (Void's galaxy is drawn ~5% larger than its siblings,
+            # and a sheet-wide size left its paint standing proud of the hex); a fit more than 6%
+            # off the sheet's median is an overhang fooling it, and takes the median size instead.
+            free = [fit_iou(c[..., 3] / 255.0, lower=True) for c in crops[:9]]
+            R = float(np.median([f[2] for f in free]))
+            fits = [f if abs(f[2] / R - 1) <= 0.06 else fit_iou(c[..., 3] / 255.0, R, lower=True)
+                    for c, f in zip(crops[:9], free)]
+            print(f"  {sheet}: R {R:.1f}, per tile {', '.join(f'{f[2]:.1f}' for f in fits)}")
+        else:
+            fits = [fit_iou(c[..., 3] / 255.0) for c in crops[:9]]
+            R = float(np.median([f[2] for f in fits]))
         for i, (c, f) in enumerate(zip(crops[:9], fits)):
             # Each tile is fitted to its own painted size (one is drawn ~2% larger than its siblings);
             # the sheet's median R is only for the homes, whose sides are hidden.
             cx, cy, own_R = f
-            # Ground tiles: their grass tips simply lie over the cell above; only the homes are traced
-            # (owner, 2026-11-14: "they don't have to be included in the selection trace - just home tiles").
-            e, img = export(f"{sheet}-{i + 1:02d}", c, cx, cy, own_R, spill=False,
-                            clip="tile" if inset < 1 else None)
+            if dark:
+                c = solid_body(c, cx, cy, own_R)
+            # Forest/Ash/Water/Toxic ground: their grass tips simply lie over the cell above; only the
+            # homes are traced (owner, 2026-11-14: "they don't have to be included in the selection
+            # trace - just home tiles"). The dark sets' ground art spills for real (owner, 2026-12-03:
+            # "some of it spills out on top - we need to trace it, so legal tiles around"), so theirs is.
+            e, img = export(f"{sheet}-{i + 1:02d}", c, cx, cy, own_R, spill=dark, trace_alpha=TRACE_ALPHA_DARK if dark else 12)
             entries[f"{sheet}-{i + 1:02d}"] = e
             previews.append((f"{sheet}-{i + 1:02d}", img))
         cx, cy, _ = fit_iou(crops[9][..., 3] / 255.0, R, lower=True)
-        e, img = export(f"home-{home}", crops[9], cx, cy, R, quality=88, clip="home" if inset < 1 else None)
+        hc = solid_body(crops[9], cx, cy, R) if dark else crops[9]
+        e, img = export(f"home-{home}", hc, cx, cy, R, quality=88, trace_alpha=TRACE_ALPHA_DARK if dark else 12)
         entries[f"home-{home}"] = e
         previews.append((f"home-{home}", img))
 
@@ -879,6 +978,15 @@ def write_data(entries: dict[str, dict], gold: dict, backgrounds: list[str]):
     lines.append("/** Board backgrounds (bg-<name>.webp): a painted radius-3 board, cut to its outline box. */")
     lines.append("export const BACKGROUND_NAMES = [" + ", ".join(f"'{n}'" for n in backgrounds) + "] as const;")
     lines.append(f"export const GOLD_FRAME_HEX_BOXES: readonly (readonly [number, number, number, number])[] = [{crops}];")
+    lines.append("")
+    lines.append("/**")
+    lines.append(" * A gold frame's LOOK turns one of those boxes. A hexagon maps onto itself at every 60-degree turn")
+    lines.append(" * and about its own axis, so each design wears 6 turns, plain or mirrored. Pure numbers, so the")
+    lines.append(" * browser suites can check a frame's look without loading the art (ui/forestAsh.ts uses these).")
+    lines.append(" */")
+    lines.append("export const GOLD_LOOK_ROTATIONS = 6;")
+    lines.append("export const GOLD_LOOKS_PER_DESIGN = GOLD_LOOK_ROTATIONS * 2;")
+    lines.append("export const GOLD_LOOK_COUNT = GOLD_FRAME_HEX_BOXES.length * GOLD_LOOKS_PER_DESIGN;")
     lines.append("")
     DATA.write_text("\n".join(lines))
 

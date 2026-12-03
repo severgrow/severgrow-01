@@ -54,17 +54,25 @@ describe('authenticated public Planet appearance', () => {
   });
 });
 
-// Kingdom and Dungeon (owner, 2026-11-24: "add as options in the planet submenu", on the globe too).
-describe('the six public sets', () => {
-  it('accepts kingdom and dungeon like the four, and shows them on the map', async () => {
+// OWNER CHANGED THE RULE (2026-12-03): Cap, Dune, Sakura and Void join the public sets; Kingdom and
+// Dungeon (owner, 2026-11-24) are removed. These tests replace the six-set ones that pinned them.
+describe('the eight public sets', () => {
+  it('accepts cap, dune, sakura and void like the first four, and shows them on the map', async () => {
     const h = setup();
-    for (const skin of ['kingdom', 'dungeon']) {
+    for (const skin of ['forest', 'ash', 'water', 'toxic', 'cap', 'dune', 'sakura', 'void']) {
       expect((await h.call('POST', 'a', { skin }))?.body).toEqual({ ok: true, skin });
       expect((await h.service.world()).claims.find((c) => c.ownerId === h.a.id)?.skin).toBe(skin);
     }
   });
 
-  it('a database that has not taken migration 0035 yet answers "being updated", not a server error', async () => {
+  it('refuses kingdom and dungeon now that they are removed', async () => {
+    const h = setup();
+    for (const skin of ['kingdom', 'dungeon']) {
+      await expect(h.call('POST', 'a', { skin })).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    }
+  });
+
+  it('a database that has not taken migration 0036 yet answers "being updated", not a server error', async () => {
     const pool: PgPool = {
       query: async (sql: string): Promise<PgQueryResult> => {
         if (sql.includes('information_schema.tables')) return { rows: [{ present: 1 }] };
@@ -74,7 +82,33 @@ describe('the six public sets', () => {
       connect: async () => { throw new Error('no reserve'); },
     };
     const service = new WorldEconomyService(postgresWorldEconomyStore(pool), new MemoryStorage(), () => 42);
-    await expect(service.chooseSkin(player('p'), 'kingdom')).rejects.toMatchObject({ code: 'SKIN_MIGRATION_PENDING' });
+    await expect(service.chooseSkin(player('p'), 'void')).rejects.toMatchObject({ code: 'SKIN_MIGRATION_PENDING' });
+  });
+
+  it('a kingdom or dungeon row stored before 0036 reads as no choice, never reaching a client', async () => {
+    for (const stored of ['kingdom', 'dungeon']) {
+      const pool: PgPool = {
+        query: async (sql: string): Promise<PgQueryResult> => {
+          if (sql.includes('information_schema.tables')) return { rows: [{ present: 1 }] };
+          if (sql.includes('from player_tile_skins')) return { rows: [{ skin_id: stored }] };
+          return { rows: [] };
+        },
+        connect: async () => { throw new Error('no reserve'); },
+      };
+      const service = new WorldEconomyService(postgresWorldEconomyStore(pool), new MemoryStorage(), () => 42);
+      expect(await service.skin(player('p'))).toBeNull();
+    }
+  });
+
+  it('migration 0036 moves Kingdom to Forest and Dungeon to Ash before narrowing the check to the eight', async () => {
+    const { readFileSync } = await import('node:fs');
+    const sql = readFileSync(new URL('../migrations/0036_cap_dune_sakura_void_skins.sql', import.meta.url), 'utf8');
+    const update = (from: string, to: string) => sql.indexOf(`set skin_id = '${to}' where skin_id = '${from}'`);
+    const check = sql.indexOf("check (skin_id in ('forest', 'ash', 'water', 'toxic', 'cap', 'dune', 'sakura', 'void'))");
+    expect(update('kingdom', 'forest')).toBeGreaterThan(-1);
+    expect(update('dungeon', 'ash')).toBeGreaterThan(-1);
+    expect(check).toBeGreaterThan(update('kingdom', 'forest'));
+    expect(check).toBeGreaterThan(update('dungeon', 'ash'));
   });
 });
 

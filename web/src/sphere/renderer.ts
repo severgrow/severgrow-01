@@ -1,5 +1,4 @@
 import { CHALLENGE_STAMP_GLSL } from './challenge-stamp.js';
-import { HEX_APOTHEM_RATIO, OWNER_RIM } from '../ui/owner-rim.js';
 import { tileFace, tileVariants } from './tile-face.js';
 import type { V3 } from './geometry.js';
 // THE PLANET IN SPACE. Two passes, no textures, no post-processing, no dependency:
@@ -14,6 +13,7 @@ import type { Sphere } from './geometry.js';
 import type { Quat } from './rotation.js';
 import { KIND, type Ground } from './ground.js';
 import { compileProgram, spacePass } from './space.js';
+import { overhangFragment, overhangMesh, overhangVertex, type SpillBox } from './overhang.js';
 
 export const EYE = 3.6;
 /** Focal length; at zoom 1 the planet's disc is 82% of the shorter half-side. */
@@ -73,17 +73,6 @@ precision highp float;
 varying vec3 vNormal; varying vec3 vColour; varying float vEdge; varying float vFlags; varying float vSeed; varying vec3 vLocal;
 varying vec2 vTile; varying float vSkin; uniform sampler2D uTiles; uniform float uTilesOn; uniform vec2 uTileGrid;
 uniform float uPulse; uniform float uPixel;
-// THE OWNER-COLOUR INNER RIM (ui/owner-rim.ts): inset 6% of the circumradius, 4.5% thick, clamped
-// to ${OWNER_RIM.minWidthPx}-${OWNER_RIM.maxWidthPx} CSS px. \`e\` is normalised 0 at a tile's centre to 1 along
-// its SIDES, so it runs along the APOTHEM: the contract's circumradius fractions are divided by
-// cos(30°) here (${(1 / HEX_APOTHEM_RATIO).toFixed(6)}x), and \`w\` is one CSS pixel in \`e\` units, which makes the ring
-// constant in SCREEN pixels at any zoom instead of shrinking with the tile.
-const float RIM_RADIUS = ${(1 / HEX_APOTHEM_RATIO).toFixed(6)};
-const float RIM_INSET = ${OWNER_RIM.insetFraction};
-const float RIM_WIDTH = ${OWNER_RIM.widthFraction};
-const float RIM_MIN = ${OWNER_RIM.minWidthPx.toFixed(2)};
-const float RIM_MAX = ${OWNER_RIM.maxWidthPx.toFixed(2)};
-const float RIM_ROOM = ${OWNER_RIM.maxBandFraction.toFixed(2)};
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 // Value noise fixed to the planet (not the screen), so the grain turns with the ground.
 float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -159,13 +148,15 @@ void main(){
   c = mix(c, vec3(dot(c, vec3(.3, .59, .11))), .14 * owned) * mix(1.0, .93, owned);
   // Each tile its own faint tone; the unknown a little more (it is terrain, not ground anyone keeps).
   float tone = mod(floor(vSeed * 4096.0 + .5), 455.0) / 455.0;
-  c *= kind < 1.5 ? .9 + .2 * tone : .975 + .05 * tone;
+  // A SKINNED TILE HAS NO TONE OF ITS OWN (owner, 2026-12-03: "make them all connect"): its picture
+  // runs into its neighbours' at the same brightness, so no tile reads as a separate plate.
+  c *= kind < 1.5 ? .9 + .2 * tone : mix(.975 + .05 * tone, 1.0, skinned);
   // Grain: two octaves, about three and ten blobs across a tile, a few percent either way.
   float grain = noise3(vLocal * 95.0) * .62 + noise3(vLocal * 330.0) * .38;
   c *= mix(.955, 1.045, grain) * (1.0 - .035 * landish * (1.0 - grain));
   // The chamfer: only the last eighth of the way to the side. Owned slabs stand a little proud,
   // free land barely, the unknown is flat. A soft, very slight occlusion where it meets the grout.
-  float rise = owned > .5 ? 1.0 : landish > .5 ? .5 : .15;
+  float rise = (owned > .5 ? 1.0 : landish > .5 ? .5 : .15) * (1.0 - skinned); // no chamfer on a picture
   float lip = smoothstep(.8, .975, e);
 ${derivatives ? `  vec2 grad = vec2(dFdx(e), dFdy(e));
   float toSun = dot(grad, grad) > 1e-12 ? dot(normalize(grad), normalize(vec2(-.52, .58))) : 0.0;
@@ -173,7 +164,7 @@ ${derivatives ? `  vec2 grad = vec2(dFdx(e), dFdy(e));
   // A RAISED NEIGHBOUR CASTS A SHADOW: lower ground beside an owned slab darkens toward that side
   // when the slab stands between it and the sun. Soft, short, and only where it is true.
   c *= 1.0 - below * .42 * smoothstep(.5, 1.0, e) * max(0.0, toSun);` : `  c *= 1.0 - rise * lip * .05;`}
-  c *= 1.0 - .07 * smoothstep(.9, 1.0, e);
+  c *= 1.0 - .07 * smoothstep(.9, 1.0, e) * (1.0 - skinned);
   if (disputed > .5) {
     // The insignia shares the tile's levelled frame, so it turns with the tile artwork.
     float ink = crossedSwords(vTile / 1.27);
@@ -202,42 +193,24 @@ ${derivatives ? `  vec2 grad = vec2(dFdx(e), dFdy(e));
   // OWNER BORDERS: a quiet inner line in the tile's own colour, lifted a little (no glowing rim).
   // THE OUTER LINE IS NOT DRAWN ON A SKINNED TILE (owner, 2026-11-16: "theres still pink visible
   // under it — it should be replacing the color"): at the boundary a skinned tile is the picture,
-  // full stop. Ownership reads there from the thin INNER RIM above (owner, 2026-11-20), the raised
-  // slab, and the deeper seam along a territory's edge below — never from a colour on the art.
+  // full stop. Ownership reads there from the pictures themselves — never from a colour on the art
+  // (no owner-colour frame and no seam, owner 2026-12-03).
   float band = smoothstep(1.0 - w * 4.2, 1.0 - w * 2.6, e) * border * owned * (1.0 - skinned);
   colour = mix(colour, mix(c, vec3(.94, .91, .82), .3) * lit, band * .6);
   // The selection ring.
   float ring = smoothstep(1.0 - w * 6.0, 1.0 - w * 3.5, e) * selected;
   colour = mix(colour, vec3(.97, .94, .85), ring * (.82 + .18 * uPulse));
   if (selected > .5) colour *= 1.08 + .06 * uPulse;
-  // Grout: a fine dark seam between every pair of tiles, constant in pixels at any zoom. ALONG A
-  // SKINNED TERRITORY'S EDGE IT IS WIDER AND DEEPER — a groove between two plates, not a colour on
-  // anyone's art — which is what keeps two territories tellable apart now that the owner line is off
-  // the skin (owner, 2026-11-16: no colour on the art, ownership still has to read).
-  float frontier = border * owned * skinned;
-  float grout = smoothstep(1.0 - w * mix(1.7, 2.9, frontier), 1.0 - w * .35, e);
-  colour = mix(colour, vec3(.018, .021, .02), grout * (kind > 4.5 ? .4 : mix(.78, .9, frontier)));
-  // THE OWNER-COLOUR INNER RIM (owner, 2026-11-20: the owner's colour on the planet is "a thin inner
-  // rim on a skinned tile"). The picture stays the picture — nothing is tinted, and no colour reaches
-  // the art — but a band just INSIDE the hexagon's boundary carries the owner's own palette colour,
-  // so ownership still reads once a skin is the surface. Drawn AFTER the grout and the frontier
-  // groove, so the outermost pixels of a territory keep it, and never outside the boundary.
-  if (skinned > .5) {
-    float radiusPx = RIM_RADIUS / max(w, 1e-5);        // the hexagon's circumradius, in CSS px
-    float inset = max(1.0, radiusPx * RIM_INSET) * w;  // inside the boundary, in e units
-    float wide = clamp(radiusPx * RIM_WIDTH, RIM_MIN, RIM_MAX) * w;
-    // The px clamps are a floor and a ceiling, not a promise: on a tile too small to hold the
-    // minimum ring, keep the largest one that still fits inside the outer band of the apothem.
-    // (e is 1 at the boundary, so RIM_ROOM of the apothem is simply RIM_ROOM here.)
-    float room = RIM_ROOM;
-    if (inset + wide > room) { float fit = room / (inset + wide); inset *= fit; wide *= fit; }
-    float e0 = 1.0 - inset - wide;                     // the band's inner edge
-    float e1 = 1.0 - inset;                            // its outer edge
-    float rimIn = smoothstep(e0 - w, e0 + w, e) * (1.0 - smoothstep(e1 - w, e1 + w, e));
-    // A territory keeps a little more of its colour at night (as its ground already does).
-    vec3 rimCol = vColour * mix(lit, 1.0, .35);
-    colour = mix(colour, mix(rimCol, vec3(.97, .95, .89), .14), rimIn * .88);
-  }
+  // Grout: a fine dark seam between every pair of tiles, constant in pixels at any zoom — but NOT ON
+  // A SKINNED TILE (owner, 2026-12-03: "don't have the black contour between tiles if possible - make
+  // them all connect"). Skinned pictures run straight into each other, as on the board; where two
+  // territories meet, the change of picture is the border. This replaces the 2026-11-16 "deeper
+  // frontier groove" on skinned land. Plain ground keeps its seam.
+  float grout = smoothstep(1.0 - w * 1.7, 1.0 - w * .35, e) * (1.0 - skinned);
+  colour = mix(colour, vec3(.018, .021, .02), grout * (kind > 4.5 ? .4 : .78));
+  // NO OWNER-COLOUR FRAME ON A SKINNED TILE (owner, 2026-12-03: "make them work on the planet - but
+  // without using the colour frame we use now. so just the plain tiles"). The thin inner rim of
+  // 2026-11-20 is gone for every skin: a skinned tile is the picture alone, joined to its neighbours.
   colour += (hash(gl_FragCoord.xy) - .5) * .022;
   gl_FragColor = vec4(colour, 1.0);
 }`;
@@ -304,10 +277,24 @@ export class PlanetRenderer {
   private atlas: WebGLTexture | null = null;
   private strengths = [0, 0, 0, 0, 0, 0];
   private repeat = 6;
+  private north: V3;
+  /** Each cell's picture, 0..8 of its set (the ground pass reads the same number from its seed). */
+  private variant: Uint8Array;
+  /** The last ground's skins and kinds, so a late-arriving overhang atlas can be filled in. */
+  private lastSkin: Uint8Array | null = null;
+  private lastKind: Uint8Array | null = null;
+  /** The overhang pass (sphere/overhang.ts): /test only, built when its atlas arrives. */
+  private spill: {
+    program: WebGLProgram; texture: WebGLTexture; mesh: WebGLBuffer; slots: WebGLBuffer;
+    slotLook: Uint8Array; start: Int32Array; vertexCount: number; table: Int16Array;
+    box: SpillBox; grid: readonly [number, number]; any: boolean;
+    u: Record<string, WebGLUniformLocation | null>; a: { position: number; frame: number; slot: number };
+  } | null = null;
   constructor(readonly canvas: HTMLCanvasElement, readonly sphere: Sphere,north:V3=[0,1,0], opts: { textures?: boolean } = {}) {
     const gl = canvas.getContext('webgl', { alpha: false, antialias: true, depth: false, powerPreference: 'low-power', preserveDrawingBuffer: false });
     if (!gl) throw Error('WebGL unavailable');
     this.gl = gl;
+    this.north = north;
     this.derivatives = !!gl.getExtension('OES_standard_derivatives');
     this.ground = this.program(GROUND_VERTEX, opts.textures ? texturedFragment(this.derivatives) : groundFragment(this.derivatives));
     for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uPulse', 'uPixel', 'uTiles', 'uTilesOn', 'uTileGrid', ...(opts.textures ? ['uAtlas', 'uStrA', 'uStrB', 'uRepeat'] : [])]) this.u[name] = gl.getUniformLocation(this.ground, name);
@@ -330,7 +317,7 @@ export class PlanetRenderer {
     // EACH TILE ITS OWN PICTURE AND LIGHT: the seed is variant * 455 + a tone (0..454). The shader reads
     // the variant (seed / 455) as the skinned tile's picture, 0..8 of its set (owner, 2026-11-17), and
     // the remainder as its tone. `tileVariants` gives no two neighbours the same index.
-    const variant = tileVariants(cells);
+    const variant = this.variant = tileVariants(cells);
     this.turn = new Float32Array(cells.length);
     let to = 0;
     let o = 0;
@@ -437,6 +424,75 @@ export class PlanetRenderer {
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.looks);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.look);
+    this.lastSkin = Uint8Array.from(ground.skin);
+    this.lastKind = Uint8Array.from(ground.kind);
+    this.fillSpill();
+  }
+  /**
+   * THE OVERHANG ATLAS (/test only; sphere/overhang.ts). `table[set * 9 + picture]` is the slot of
+   * that ground tile's art outside its hex, or -1 when it has none. Uploaded once, premultiplied and
+   * mipmapped; the quads are built once here, never on the live planet.
+   */
+  setSpill(atlas: TexImageSource, table: ArrayLike<number>, box: SpillBox, grid: readonly [number, number]) {
+    const gl = this.gl;
+    if (this.disposed || gl.isContextLost()) return;
+    if (!this.spill) {
+      const program = this.program(overhangVertex(EYE), overhangFragment(EYE));
+      const texture = gl.createTexture();
+      if (!texture) throw Error('Graphics texture unavailable');
+      const built = overhangMesh(this.sphere, this.north, box);
+      const slotLook = new Uint8Array(built.vertexCount);
+      const u: Record<string, WebGLUniformLocation | null> = {};
+      for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uSpill', 'uSpillGrid', 'uSpillBox']) u[name] = gl.getUniformLocation(program, name);
+      this.spill = {
+        program, texture, mesh: this.buffer(gl.ARRAY_BUFFER, built.data),
+        slots: this.buffer(gl.ARRAY_BUFFER, slotLook, gl.DYNAMIC_DRAW),
+        slotLook, start: built.start, vertexCount: built.vertexCount, table: new Int16Array(0), box, grid, any: false, u,
+        a: { position: gl.getAttribLocation(program, 'aPosition'), frame: gl.getAttribLocation(program, 'aFrame'), slot: gl.getAttribLocation(program, 'aSlot') },
+      };
+      this.bytes += built.data.byteLength + slotLook.byteLength;
+    }
+    const spill = this.spill;
+    spill.table = Int16Array.from(table);
+    spill.box = box;
+    spill.grid = grid;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, spill.texture);
+    // Premultiplied, so the mipmaps of a soft edge never darken toward the transparent black around it.
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.activeTexture(gl.TEXTURE0);
+    this.fillSpill();
+  }
+  /** Whether any tile on the planet is laying its overhang over its neighbours (for tests). */
+  get overhangs(): number {
+    const spill = this.spill;
+    if (!spill) return 0;
+    let n = 0;
+    for (let i = 0; i < spill.slotLook.length; i += 6) if (spill.slotLook[i]) n++;
+    return n;
+  }
+  /** Each cell's overhang slot (+1; 0 = none) from its skin and picture. Only on a ground change. */
+  private fillSpill() {
+    const spill = this.spill, skin = this.lastSkin, kind = this.lastKind;
+    if (!spill || !skin || !kind) return;
+    let any = false;
+    for (const c of this.sphere.cells) {
+      const i = c.index, set = (skin[i] ?? 0) - 1;
+      const slot = set >= 0 && owned(kind[i]!) ? (spill.table[set * 9 + this.variant[i]!] ?? -1) : -1;
+      if (slot >= 0) any = true;
+      spill.slotLook.fill(slot + 1, spill.start[i]!, spill.start[i]! + 6);
+    }
+    spill.any = any;
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, spill.slots);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, spill.slotLook);
   }
   /** Move the selection without re-uploading the whole planet: only the touched cells' bytes. */
   setSelection(selected: number | null, kin: readonly number[]) {
@@ -532,6 +588,37 @@ export class PlanetRenderer {
     gl.disableVertexAttribArray(look);
     if (tile >= 0) gl.disableVertexAttribArray(tile);
     if (skin >= 0) gl.disableVertexAttribArray(skin);
+    // 3. The overhang (/test only): the art that rises over a tile, laid over the tiles above it.
+    const spill = this.spill;
+    if (spill?.any && this.tileTexture) {
+      gl.useProgram(spill.program);
+      gl.uniform4f(spill.u.uRotation!, q[0], q[1], q[2], q[3]);
+      gl.uniform1f(spill.u.uAspect!, at.aspect);
+      gl.uniform1f(spill.u.uFocal!, at.f);
+      gl.uniform2f(spill.u.uShift!, at.ox, at.oy);
+      gl.uniform2f(spill.u.uSpillGrid!, spill.grid[0], spill.grid[1]);
+      gl.uniform4f(spill.u.uSpillBox!, spill.box.x0, spill.box.y0, spill.box.x1, spill.box.y1);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, spill.texture);
+      gl.uniform1i(spill.u.uSpill!, 2);
+      gl.activeTexture(gl.TEXTURE0);
+      const { position: sp, frame: sf, slot: ss } = spill.a;
+      gl.bindBuffer(gl.ARRAY_BUFFER, spill.mesh);
+      gl.enableVertexAttribArray(sp);
+      gl.vertexAttribPointer(sp, 3, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(sf);
+      gl.vertexAttribPointer(sf, 2, gl.FLOAT, false, 20, 12);
+      gl.bindBuffer(gl.ARRAY_BUFFER, spill.slots);
+      gl.enableVertexAttribArray(ss);
+      gl.vertexAttribPointer(ss, 1, gl.UNSIGNED_BYTE, false, 0, 0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.TRIANGLES, 0, spill.vertexCount);
+      gl.disable(gl.BLEND);
+      gl.disableVertexAttribArray(sp);
+      gl.disableVertexAttribArray(sf);
+      gl.disableVertexAttribArray(ss);
+    }
     if (clipped) gl.disable(gl.SCISSOR_TEST);
   }
   dispose(release = false) {
@@ -540,6 +627,7 @@ export class PlanetRenderer {
     for (const b of this.buffers) this.gl.deleteBuffer(b);
     if (this.atlas) this.gl.deleteTexture(this.atlas);
     if (this.tileTexture) this.gl.deleteTexture(this.tileTexture);
+    if (this.spill) { this.gl.deleteTexture(this.spill.texture); this.gl.deleteProgram(this.spill.program); }
     this.gl.deleteProgram(this.space.program);
     this.gl.deleteProgram(this.ground);
     if (release) this.gl.getExtension('WEBGL_lose_context')?.loseContext();

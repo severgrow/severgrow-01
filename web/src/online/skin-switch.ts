@@ -1,21 +1,16 @@
 // The Planet's Skins pane. A skin can set both appearances in one tap, or the match
 // appearance can be chosen separately. Stored plain colours continue to render.
-// The tile paint belongs to the recipe half of this feature (ui/tileSkinArt.ts). This pane draws
-// every chip from the SAME builder the board paints from (`skinThumb` below), so it can never
-// advertise a family the board does not draw: real tile renders for the four shipped sets, the
-// recipes' own SVG art for the six. `skinPreviewCss` remains only as the no-DOM (node test)
-// fallback, where there is no SVG to build.
+// Every skin is a picture set (ui/forestAsh.ts TERRITORIES), so every chip is the set's own first
+// ground tile: the pane can never advertise a look the board does not draw. `skinPreviewCss`
+// remains only as the fallback for an id with no picture.
 //
 // Static DOM, no timers; built once and re-marked by the ONE change notification in
 // ui/skinChoice.ts (a tap here, the account's own answer, or another tab), so a tile never marks a
 // skin the board is not wearing.
 import { BACKGROUNDS, TERRITORIES, TERRITORY_IDS } from '../ui/forestAsh.js';
 import type { TerritoryId } from '../ui/forestAsh.js';
-import { SKIN_IDS, SKIN_NAMES, skinPreviewCss } from '../ui/skin-catalogue.js';
+import { SKIN_IDS, SKIN_NAMES, isNewSkinId, skinPreviewCss } from '../ui/skin-catalogue.js';
 import type { PlanetSkin, SkinId } from '../ui/skin-catalogue.js';
-import { TILE_SKIN_IDS } from '../ui/tileSkins.js';
-import type { TileSkinId } from '../ui/tileSkins.js';
-import { ART_W, ART_H, tileSkinDef } from '../ui/tileSkinArt.js';
 import {
   SKIN_SWITCH,
   adoptServerSkin,
@@ -93,13 +88,13 @@ export async function connectSkinSwitch(client: DuelClient, token: string, refre
     saveSeq++;  // a save from the previous account (or session) can no longer own this switch
   }
   // The switch marks, and the board wears, THIS browser's own choice while the account's answer is
-  // on its way, never a default that would undo a local six-id choice.
+  // on its way, never a default that would undo a local choice the server has not stored.
   const issued = skinRevision();
   try {
     const saved = await client.worldSkin(token);
     if (account !== current || !current) return;
     // The account's answer is the truth for "your tiles" only when the local choice is one the
-    // four-id server column can express (ui/skinChoice.ts: adoptServerSkin).
+    // server column has stored (ui/skinChoice.ts: adoptServerSkin).
     adoptServerSkin(saved, issued);
   } catch {
     /* No answer (an older server, a dropped connection): the browser's own choice stands. */
@@ -120,25 +115,6 @@ const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = ''):
   return node;
 };
 
-/**
- * A recipe's chip picture, drawn by the SAME builder the board paints from (`ui/tileSkinArt.ts`),
- * so the pane can never advertise a family the board does not draw. No DOM (the node tests) → no
- * picture, and the chip keeps its CSS preview.
- */
-const skinThumb = (id: TileSkinId): SVGSVGElement | null => {
-  if (typeof document === 'undefined' || typeof document.createElementNS !== 'function') return null;
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${ART_W} ${ART_H}`);
-  svg.setAttribute('aria-hidden', 'true');
-  const defs = document.createElementNS(NS, 'defs');
-  svg.appendChild(defs);
-  const use = document.createElementNS(NS, 'use');
-  use.setAttribute('href', `#${tileSkinDef(defs, id, 0)}`);
-  svg.appendChild(use);
-  return svg;
-};
-
 const tile = (value: string, name: string, tag: string, look: SkinLook): HTMLButtonElement => {
   const button = element('button', 'world-skin-tile');
   button.type = 'button';
@@ -146,9 +122,7 @@ const tile = (value: string, name: string, tag: string, look: SkinLook): HTMLBut
   button.setAttribute('aria-label', tag ? `${name}. ${tag}` : name);
   const thumb = element('span', 'world-skin-thumb');
   thumb.setAttribute('aria-hidden', 'true');
-  const svg = look.svg ? skinThumb(look.svg) : null;
-  if (svg) thumb.appendChild(svg);
-  else if (look.image) thumb.style.backgroundImage = `url("${look.image}")`;
+  if (look.image) thumb.style.backgroundImage = `url("${look.image}")`;
   else thumb.style.background = look.preview;
   const label = element('span', 'world-skin-name');
   label.textContent = name;
@@ -158,19 +132,15 @@ const tile = (value: string, name: string, tag: string, look: SkinLook): HTMLBut
   return button;
 };
 
-/** A chip's picture: the CSS fallback, a shipped set's real tile image, or a recipe's own SVG. */
-type SkinLook = { preview: string; image?: string | undefined; svg?: TileSkinId | undefined };
+/** A chip's picture: a set's real tile image, or the CSS fallback ('colour'). */
+type SkinLook = { preview: string; image?: string | undefined };
 
-/**
- * The preview a skin tile wears: a real tile render for the four shipped sets, and the recipe's
- * own paint for the six (built by `skinThumb`); CSS only where there is no DOM to build into.
- */
+/** The preview a skin tile wears: the set's own first ground tile; CSS only for 'colour'. */
 const skinLook = (id: PlanetSkin): SkinLook => {
   if ((TERRITORY_IDS as readonly string[]).includes(id)) {
     return { preview: '', image: TERRITORIES[id as TerritoryId].tiles[0]!.url };
   }
-  const recipe = (TILE_SKIN_IDS as readonly string[]).includes(id) ? (id as TileSkinId) : null;
-  return { preview: skinPreviewCss(id), svg: recipe ?? undefined };
+  return { preview: skinPreviewCss(id) };
 };
 
 const group = (key: 'planet' | 'game' | 'board', labelText: string): { box: HTMLElement; grid: HTMLElement; value: HTMLElement } => {
@@ -189,7 +159,11 @@ const group = (key: 'planet' | 'game' | 'board', labelText: string): { box: HTML
   return { box, grid, value };
 };
 
-/** Save a four-id planet skin to the account; the six new ids stay local (docs/SKINS.md). */
+/**
+ * Save a planet skin to the account. A server that has not taken migration 0036 refuses Cap, Dune,
+ * Sakura and Void: the pick then stays on this device (it is still the board's and this planet's
+ * look) instead of being undone, and syncs once the server knows the id (docs/SKINS.md).
+ */
 const savePlanetSkin = (previous: SkinChoice, selected: SkinId): void => {
   if (!account || !(TERRITORY_IDS as readonly string[]).includes(selected)) return;
   const owner = account;
@@ -200,6 +174,7 @@ const savePlanetSkin = (previous: SkinChoice, selected: SkinId): void => {
     owner.refresh();
   }).catch(() => {
     if (account !== owner || ticket !== saveSeq) return;
+    if (isNewSkinId(selected)) return;
     // The server did not take it. Put the switch back exactly where it was, and say so.
     chooseSkin(previous);
     if (note) {
@@ -271,7 +246,7 @@ const build = (): void => {
     planet.grid.appendChild(button);
   }
 
-  // IN A MATCH: ten real skins, never Colour.
+  // IN A MATCH: eight real skins, never Colour.
   const game = group('game', ONLINE.worldSkinGame);
   for (const id of SKIN_IDS) {
     const look = skinLook(id);

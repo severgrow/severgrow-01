@@ -61,27 +61,49 @@ import toxic6 from '../assets/forest-ash/toxic-06.webp?url';
 import toxic7 from '../assets/forest-ash/toxic-07.webp?url';
 import toxic8 from '../assets/forest-ash/toxic-08.webp?url';
 import toxic9 from '../assets/forest-ash/toxic-09.webp?url';
-import kingdom1 from '../assets/forest-ash/kingdom-01.webp?url';
-import kingdom2 from '../assets/forest-ash/kingdom-02.webp?url';
-import kingdom3 from '../assets/forest-ash/kingdom-03.webp?url';
-import kingdom4 from '../assets/forest-ash/kingdom-04.webp?url';
-import kingdom5 from '../assets/forest-ash/kingdom-05.webp?url';
-import kingdom6 from '../assets/forest-ash/kingdom-06.webp?url';
-import kingdom7 from '../assets/forest-ash/kingdom-07.webp?url';
-import kingdom8 from '../assets/forest-ash/kingdom-08.webp?url';
-import kingdom9 from '../assets/forest-ash/kingdom-09.webp?url';
-import dungeon1 from '../assets/forest-ash/dungeon-01.webp?url';
-import dungeon2 from '../assets/forest-ash/dungeon-02.webp?url';
-import dungeon3 from '../assets/forest-ash/dungeon-03.webp?url';
-import dungeon4 from '../assets/forest-ash/dungeon-04.webp?url';
-import dungeon5 from '../assets/forest-ash/dungeon-05.webp?url';
-import dungeon6 from '../assets/forest-ash/dungeon-06.webp?url';
-import dungeon7 from '../assets/forest-ash/dungeon-07.webp?url';
-import dungeon8 from '../assets/forest-ash/dungeon-08.webp?url';
-import dungeon9 from '../assets/forest-ash/dungeon-09.webp?url';
-import keep from '../assets/forest-ash/home-keep.webp?url';
-import fort from '../assets/forest-ash/home-fort.webp?url';
-import planetAll6 from '../assets/forest-ash/planet-all-6.webp?url';
+import cap1 from '../assets/forest-ash/cap-01.webp?url';
+import cap2 from '../assets/forest-ash/cap-02.webp?url';
+import cap3 from '../assets/forest-ash/cap-03.webp?url';
+import cap4 from '../assets/forest-ash/cap-04.webp?url';
+import cap5 from '../assets/forest-ash/cap-05.webp?url';
+import cap6 from '../assets/forest-ash/cap-06.webp?url';
+import cap7 from '../assets/forest-ash/cap-07.webp?url';
+import cap8 from '../assets/forest-ash/cap-08.webp?url';
+import cap9 from '../assets/forest-ash/cap-09.webp?url';
+import dune1 from '../assets/forest-ash/dune-01.webp?url';
+import dune2 from '../assets/forest-ash/dune-02.webp?url';
+import dune3 from '../assets/forest-ash/dune-03.webp?url';
+import dune4 from '../assets/forest-ash/dune-04.webp?url';
+import dune5 from '../assets/forest-ash/dune-05.webp?url';
+import dune6 from '../assets/forest-ash/dune-06.webp?url';
+import dune7 from '../assets/forest-ash/dune-07.webp?url';
+import dune8 from '../assets/forest-ash/dune-08.webp?url';
+import dune9 from '../assets/forest-ash/dune-09.webp?url';
+import sakura1 from '../assets/forest-ash/sakura-01.webp?url';
+import sakura2 from '../assets/forest-ash/sakura-02.webp?url';
+import sakura3 from '../assets/forest-ash/sakura-03.webp?url';
+import sakura4 from '../assets/forest-ash/sakura-04.webp?url';
+import sakura5 from '../assets/forest-ash/sakura-05.webp?url';
+import sakura6 from '../assets/forest-ash/sakura-06.webp?url';
+import sakura7 from '../assets/forest-ash/sakura-07.webp?url';
+import sakura8 from '../assets/forest-ash/sakura-08.webp?url';
+import sakura9 from '../assets/forest-ash/sakura-09.webp?url';
+import void1 from '../assets/forest-ash/void-01.webp?url';
+import void2 from '../assets/forest-ash/void-02.webp?url';
+import void3 from '../assets/forest-ash/void-03.webp?url';
+import void4 from '../assets/forest-ash/void-04.webp?url';
+import void5 from '../assets/forest-ash/void-05.webp?url';
+import void6 from '../assets/forest-ash/void-06.webp?url';
+import void7 from '../assets/forest-ash/void-07.webp?url';
+import void8 from '../assets/forest-ash/void-08.webp?url';
+import void9 from '../assets/forest-ash/void-09.webp?url';
+import home_cap from '../assets/forest-ash/home-cap.webp?url';
+import home_dune from '../assets/forest-ash/home-dune.webp?url';
+import home_sakura from '../assets/forest-ash/home-sakura.webp?url';
+import home_void from '../assets/forest-ash/home-void.webp?url';
+import planetAll8 from '../assets/forest-ash/planet-all-8.webp?url';
+import planetSpill8 from '../assets/forest-ash/planet-spill-8.webp?url';
+import { PLANET_SPILL_BOX, PLANET_SPILL_GRID, PLANET_SPILL_SLOTS } from './planetSpillData.js';
 import whirlpool from '../assets/forest-ash/home-whirlpool.webp?url';
 import reactor from '../assets/forest-ash/home-reactor.webp?url';
 import bg_cocoa from '../assets/forest-ash/bg-cocoa.webp?url';
@@ -117,13 +139,14 @@ export const FA_GOLD_ATLAS_SIZE = GOLD_ATLAS_SIZE;
 export const FA_GOLD_BOXES = GOLD_FRAME_HEX_BOXES;
 
 /**
- * THE TERRITORY SETS (owner, 2026-11-14: Water and Toxic join Forest and Ash). Each is nine plain
- * grounds and a home. The board shows one set per side: Forest (you) against Ash by default; on
- * /test/ the planet's colour menu can swap either side (ui/skinChoice.ts).
+ * THE TERRITORY SETS. Each is nine plain grounds and a home. The board shows one set per side:
+ * Forest ("Garden") against Ash ("Volcano") by default; on /test/ the Skins pane can swap them
+ * (ui/skinChoice.ts). Owner, 2026-11-14: Water ("Ocean") and Toxic. Owner, 2026-12-03: Cap, Dune,
+ * Sakura and Void, painted on a dark ground, whose ordinary tiles may rise over the cell above (the
+ * mushrooms, the sand plume, the blossoms, the nebula) and are traced like the homes; Kingdom and
+ * Dungeon removed. Every skin is /test only (ui/skinChoice.ts), like before.
  */
-// Kingdom and Dungeon (owner, 2026-11-24): two pixel-art sets, the castle as each home. /test only,
-// like every skin (ui/skinChoice.ts); live keeps its four-set planet atlas (faPlanetAllUrl).
-export const TERRITORY_IDS = ['forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon'] as const;
+export const TERRITORY_IDS = ['forest', 'ash', 'water', 'toxic', 'cap', 'dune', 'sakura', 'void'] as const;
 export type TerritoryId = (typeof TERRITORY_IDS)[number];
 const set = (id: string, urls: string[], home: string, homeUrl: string) => ({
   tiles: urls.map((url, i) => sprite(`${id}-0${i + 1}` as ForestAshName, url)),
@@ -134,23 +157,44 @@ export const TERRITORIES: Record<TerritoryId, { tiles: readonly FaSprite[]; home
   ash: { tiles: FA_ASH, home: FA_HOMES[1] },
   water: set('water', [water1, water2, water3, water4, water5, water6, water7, water8, water9], 'home-whirlpool', whirlpool),
   toxic: set('toxic', [toxic1, toxic2, toxic3, toxic4, toxic5, toxic6, toxic7, toxic8, toxic9], 'home-reactor', reactor),
-  kingdom: set('kingdom', [kingdom1, kingdom2, kingdom3, kingdom4, kingdom5, kingdom6, kingdom7, kingdom8, kingdom9], 'home-keep', keep),
-  dungeon: set('dungeon', [dungeon1, dungeon2, dungeon3, dungeon4, dungeon5, dungeon6, dungeon7, dungeon8, dungeon9], 'home-fort', fort),
+  cap: set('cap', [cap1, cap2, cap3, cap4, cap5, cap6, cap7, cap8, cap9], 'home-cap', home_cap),
+  dune: set('dune', [dune1, dune2, dune3, dune4, dune5, dune6, dune7, dune8, dune9], 'home-dune', home_dune),
+  sakura: set('sakura', [sakura1, sakura2, sakura3, sakura4, sakura5, sakura6, sakura7, sakura8, sakura9], 'home-sakura', home_sakura),
+  void: set('void', [void1, void2, void3, void4, void5, void6, void7, void8, void9], 'home-void', home_void),
 };
 
 /** Every picture one territory set draws: the nine grounds and its home. */
 export const faSetUrls = (id: TerritoryId): readonly string[] => [...TERRITORIES[id].tiles.map((s) => s.url), TERRITORIES[id].home.url];
 
-/** The colour under each set's art (it shows only at a sprite's softened corners). */
-export const TERRITORY_BASE_COLOUR: Record<TerritoryId, string> = { forest: '#315321', ash: '#302c2c', water: '#173a52', toxic: '#2b2a1c', kingdom: '#3b4f1d', dungeon: '#3a2219' };
+/**
+ * The colour under each set's art: it shows at a sprite's softened corners, under a picture still
+ * loading, and (the dark sets) where the cut left a pixel of an edge see-through rather than black.
+ * The dark sets' values are each set's own mean edge colour.
+ */
+export const TERRITORY_BASE_COLOUR: Record<TerritoryId, string> = {
+  forest: '#315321', ash: '#302c2c', water: '#173a52', toxic: '#2b2a1c',
+  cap: '#1e4a43', dune: '#c47a35', sakura: '#9a3a52', void: '#2a1650',
+};
 export const faBaseColour = (owner: 0 | 1) => TERRITORY_BASE_COLOUR[sides[owner]];
 
 /**
- * The planet's tile atlas, uploaded once when the shared Planet opens. Live: the four sets in one
- * 1024 px texture (2 x 2), unchanged. /test: all six in a 2048 x 1024 texture (4 x 2), so Kingdom and
- * Dungeon can be worn on the planet; sphere/renderer.ts reads the grid from the image's size.
+ * The planet's tile atlas, uploaded once when the shared Planet opens. Live: the four first sets in
+ * one 1024 px texture (2 x 2), unchanged. /test: all eight in a 2048 x 1024 texture (4 x 2);
+ * sphere/renderer.ts reads the grid from the image's size.
  */
-export const faPlanetAllUrl = (path?: string): string => (onTestRoute(path) ? planetAll6 : planetAll);
+export const faPlanetAllUrl = (path?: string): string => (onTestRoute(path) ? planetAll8 : planetAll);
+
+/**
+ * THE PLANET'S OVERHANG (owner, 2026-12-03: "try to respect the tiles spills even on the planet"),
+ * /test only: the atlas of each overhanging ground tile's art outside its hex, and which slot each
+ * set's picture wears (`table[set * 9 + picture]`, -1 for none, in TERRITORY_IDS order, which is the
+ * planet's set order). Null on the live address: its planet stays as it is.
+ */
+export const faPlanetSpill = (path?: string) => {
+  if (!onTestRoute(path)) return null;
+  const table = TERRITORY_IDS.flatMap((set) => Array.from({ length: 9 }, (_, i) => PLANET_SPILL_SLOTS[`${set}-0${i + 1}`] ?? -1));
+  return { url: planetSpill8, table, box: PLANET_SPILL_BOX, grid: PLANET_SPILL_GRID };
+};
 
 /** The two sides on the board: [player 0's set, player 1's set]. */
 let sides: [TerritoryId, TerritoryId] = ['forest', 'ash'];
@@ -205,75 +249,6 @@ const order = (keys: Iterable<string>) => [...keys].map((key) => ({ key, c: pars
 export const variantOrder = (key: string, salt: string, count: number): number[] =>
   Array.from({ length: count }, (_, i) => i).sort((a, b) => hash(`${key}:${salt}:${a}`) - hash(`${key}:${salt}:${b}`));
 
-/**
- * A SEEDED STREAM, NOT A SORT (the six skins' weighted Voxel family needs this; owner's design
- * proposal, docs/SKINS-PROPOSAL.md §02). `variantOrder` sorts by `hash(key:salt:slot)`, and each
- * comparison hashes strings that differ only in their LAST character. FNV-1a returns correlated
- * values for such strings, so with nine slots the first preference is up to 8x more likely to be
- * one index than another (measured: chi2 606 on 8 df). Nine equally valid grass arts do not care.
- * A 3 : 1 weighting cannot survive a skewed source of randomness, so the weighted pick takes its
- * order from a uniform stream instead: FNV-1a of the cell key once, then mulberry32.
- */
-const fnv1a32 = (s: string): number => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-};
-
-/** mulberry32: 32-bit seeded PRNG. Pure, fast, no clock and no `Math.random`. */
-const stream = (seed: number): (() => number) => {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1) >>> 0;
-    t ^= (t + Math.imul(t ^ (t >>> 7), t | 61)) >>> 0;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-};
-
-/**
- * ONE WEIGHT PER VOXEL GROUND, in variant-id order. Plain ground (v0) first, then dune, scrub and
- * trail at 2, then the ten features at 1: a bag of 19. Plain ground therefore appears three times
- * as often as any single feature BY WEIGHT (and about 3.3x measured, because feature repulsion
- * occasionally hands a cell back to ground).
- */
-export const VOXEL_GROUND_WEIGHT: readonly number[] = Object.freeze([3, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
-
-/**
- * Weighted, neighbour-aware variant pick. Pure in (keys, salt, weights): the same board always
- * resolves to the same art, and two neighbouring cells never share a FEATURE.
- *
- * TWO DELIBERATE DEPARTURES FROM `assignVariants`, both needed for weighting to mean anything:
- *   1. the "no two neighbours alike" rule now covers FEATURES only. Applied to ground it would
- *      forbid exactly the repetition that makes ground read as ground, and would silently undo the
- *      weights. A weight equal to the smallest weight in `weights` marks a feature.
- *   2. the preference order is a shuffled bag from a seeded stream, never a hash sort (see above).
- * `assignVariants` itself is untouched, so Forest/Ash and every board already shipping is the same.
- */
-export const assignWeightedVariants = (keys: Iterable<string>, salt: string, weights: readonly number[]): Map<string, number> => {
-  const out = new Map<string, number>();
-  const low = Math.min(...weights);
-  const bag: number[] = [];
-  weights.forEach((w, i) => { for (let n = 0; n < w; n++) bag.push(i); });
-  for (const { key, c } of order(keys)) {
-    const taken = new Set<number>();
-    for (const n of allNeighbors(c)) {
-      const v = out.get(coordKey(n));
-      if (v !== undefined) taken.add(v);
-    }
-    // One stream per cell, seeded from the cell's own key: no shared state between cells.
-    const rnd = stream(fnv1a32(`${key}:${salt}`));
-    const order_ = [...bag];
-    for (let i = order_.length - 1; i > 0; i--) {
-      const j = Math.floor(rnd() * (i + 1));
-      const t = order_[i]!; order_[i] = order_[j]!; order_[j] = t;
-    }
-    out.set(key, order_.find((v) => !(weights[v] === low && taken.has(v))) ?? order_[0]!);
-  }
-  return out;
-};
-
 export const assignVariants = (keys: Iterable<string>, salt: string, count: number): Map<string, number> => {
   const out = new Map<string, number>();
   for (const { key, c } of order(keys)) {
@@ -288,44 +263,13 @@ export const assignVariants = (keys: Iterable<string>, salt: string, count: numb
   return out;
 };
 
-/**
- * KINGDOM AND DUNGEON WEIGHTS (owner, 2026-11-24: "the first 4 tiles on top of each are the empty one -
- * should be used more often then the detailed one at the bottom. no 2 tiles the same next to each
- * other"). The four plain grounds weigh 3, the five detailed tiles 1, and unlike
- * `assignWeightedVariants` NO neighbour may share ANY picture: nine choices, six neighbours, so one
- * is always free.
- */
-export const PLAIN_FIRST_WEIGHT: readonly number[] = Object.freeze([3, 3, 3, 3, 1, 1, 1, 1, 1]);
-export const assignWeightedDistinct = (keys: Iterable<string>, salt: string, weights: readonly number[]): Map<string, number> => {
-  const out = new Map<string, number>();
-  const bag: number[] = [];
-  weights.forEach((w, i) => { for (let n = 0; n < w; n++) bag.push(i); });
-  for (const { key, c } of order(keys)) {
-    const taken = new Set<number>();
-    for (const n of allNeighbors(c)) {
-      const v = out.get(coordKey(n));
-      if (v !== undefined) taken.add(v);
-    }
-    const rnd = stream(fnv1a32(`${key}:${salt}`));
-    const prefs = [...bag];
-    for (let i = prefs.length - 1; i > 0; i--) {
-      const j = Math.floor(rnd() * (i + 1));
-      const t = prefs[i]!; prefs[i] = prefs[j]!; prefs[j] = t;
-    }
-    out.set(key, prefs.find((v) => !taken.has(v)) ?? weights.findIndex((_, v) => !taken.has(v)));
-  }
-  return out;
-};
-const PLAIN_FIRST_SETS: ReadonlySet<string> = new Set(['kingdom', 'dungeon']);
-
-/** The variants for a board's cells: ground tiles (nine), the plain-first pick, and rocks (five). */
-export type FaVariants = { tile: Map<string, number>; rock: Map<string, number>; plain?: Map<string, number> };
+/** The variants for a board's cells: ground tiles (nine, no two neighbours alike) and rocks (five). */
+export type FaVariants = { tile: Map<string, number>; rock: Map<string, number> };
 export const faVariants = (keys: Iterable<string>): FaVariants => {
   const all = [...keys];
   return {
     tile: assignVariants(all, 'fa-tile', 9),
     rock: assignVariants(all, 'fa-rock', FA_ROCKS.length),
-    plain: assignWeightedDistinct(all, 'fa-plain', PLAIN_FIRST_WEIGHT),
   };
 };
 
@@ -333,8 +277,7 @@ export const faVariants = (keys: Iterable<string>): FaVariants => {
 export const faTileSprite = (v: FaVariants, key: string, owner: 0 | 1, root: boolean): FaSprite => {
   const t = TERRITORIES[sides[owner]];
   if (root) return t.home;
-  const pick = PLAIN_FIRST_SETS.has(sides[owner]) && v.plain ? v.plain.get(key) : v.tile.get(key);
-  return t.tiles[pick ?? 0]!;
+  return t.tiles[v.tile.get(key) ?? 0]!;
 };
 export const faRockSprite = (v: FaVariants, key: string): FaSprite => FA_ROCKS[v.rock.get(key) ?? 0]!;
 

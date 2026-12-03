@@ -9,11 +9,10 @@
 // replacing the color and fitting in the hex nicely. also some of the skins tiles are rotated").
 // Everything below is measured from the planet's OWN DRAWING BUFFER — readPixels right after the
 // ground pass — in the pose the player actually gets (MOTION ON: the landing flight sets the roll;
-// reduced motion keeps the lattice's own offset and was why the last round of evidence looked tilted):
-//   * RIM (owner rule change, 2026-11-20): the owner's colour is a THIN INNER RIM on a skinned tile.
-//     The tile's MIDDLE carries none of it (the art is never tinted), a band just inside the boundary
-//     does (every tile), and the outermost pixels do not (it is inside, never an outline). The old
-//     rule — no owner colour anywhere on a skinned tile — was replaced by that decision, not weakened.
+// since 2026-12-03 reduced motion lands on the same level roll at once):
+//   * NO FRAME (owner rule change, 2026-12-03: "without using the colour frame we use now. so just
+//     the plain tiles"): a skinned tile carries none of the owner's colour — not in its middle, not
+//     in the band where the 2026-11-20 inner rim used to be, not at its outermost pixels.
 //   * ORIENTATION: every skinned tile is compared with every other by turning one screen-space patch
 //     and keeping the best match. One tile a hex edge (60 degrees) round shows up as a 60 degree best
 //     turn; the shipped renderer must keep them all at ~0.
@@ -31,7 +30,7 @@ const me = '11111111-1111-4111-8111-111111111111';
 // so any magenta left on a skinned tile at ANY radius is the owner's colour bleeding through.
 const MY_COLOUR = '#c0247e';
 const OWNER_RGB = [192, 36, 126];
-const claim = (cellId: string, ownerId: string, skin?: 'forest' | 'ash' | 'water' | 'toxic') => ({
+const claim = (cellId: string, ownerId: string, skin?: 'forest' | 'ash' | 'water' | 'toxic' | 'void') => ({
   cellId, ownerId, ownerName: ownerId === me ? 'Cedar' : 'Rival', ownerLevel: 3,
   ownerTag: '', colour: ownerId === me ? MY_COLOUR : '#c18a75', claimedAt: 1,
   ...(skin ? { skin } : {}),
@@ -44,6 +43,9 @@ const claims = [
   ...mine.map((id) => claim(id, me, 'forest')),
   claim('2,1', 'ash-owner', 'ash'), claim('3,0', 'water-owner', 'water'),
   claim('-1,2', 'toxic-owner', 'toxic'), claim('-2,0', 'older-owner'),
+  // THE OVERHANG (owner, 2026-12-03: "try to respect the tiles spills even on the planet"): a Void
+  // holding away from my land, whose galaxy pictures rise over the tiles above them.
+  ...['5,-4', '6,-4', '5,-3', '6,-3', '7,-4', '7,-3', '5,-2', '6,-2', '7,-2'].map((id) => claim(id, 'void-owner', 'void')),
 ];
 const world = { version: WORLD_VERSION, revision: 1, cost: 100, challengeStake: 0,
   cells: seenWorld(claims.map(c => c.cellId)), claims };
@@ -95,7 +97,13 @@ try {
   await page.addInitScript((ids: string[]) => {
     const store = { w: 0, h: 0, buf: null as Uint8Array | null, pose: null as any, cells: null as any };
     (window as any).__planetPixels = store;
-    const proto = WebGLRenderingContext.prototype, draw = proto.drawArrays;
+    const proto = WebGLRenderingContext.prototype, draw = proto.drawArrays, upload = proto.texImage2D;
+    // Every texture upload, so the settled planet can be held to "uploads nothing at rest".
+    (window as any).__planetUploads = 0;
+    proto.texImage2D = function (this: WebGLRenderingContext, ...args: unknown[]) {
+      (window as any).__planetUploads++;
+      return (upload as (...a: unknown[]) => void).apply(this, args);
+    } as typeof upload;
     proto.drawArrays = function (this: WebGLRenderingContext, mode: number, first: number, count: number) {
       const out = draw.call(this, mode, first, count);
       // The ground pass is the big one (~104k vertices); the sky is a single triangle.
@@ -175,20 +183,17 @@ try {
   }
   assert.ok(hexes.length >= 6, `only ${hexes.length} skinned tiles were on screen, need 6`);
 
-  // ---- OWNER RIM: the thin owner-colour band INSIDE each skinned tile's boundary ---------------
-  // OWNER RULE CHANGE (2026-11-20): the owner's colour on the planet is a THIN INNER RIM on a
-  // skinned tile. That REPLACES the 2026-11-16 rule this block used to measure ("no owner colour
-  // anywhere on a skinned tile"), so the three measurements are the new rule, not a relaxation of
-  // the old one:
-  //   * MIDDLE: none of the owner's hue, and as far from it as the art is — the picture is not tinted,
-  //     which is what the original complaint was about;
-  //   * INNER BAND: every skinned tile shows the owner's hue just inside its boundary — that IS the rim;
-  //   * OUTERMOST: no owner hue in the last few percent before the boundary — the rim is inside the
-  //     hexagon, never an outline outside it and never colour on a neighbour.
+  // ---- NO OWNER COLOUR: a skinned tile is the picture alone -------------------------------------
+  // OWNER CHANGED THE RULE (2026-12-03): "make them work on the planet - but without using the colour
+  // frame we use now. so just the plain tiles". The thin inner rim of 2026-11-20 is gone for every
+  // skin, so the measurement is back to the 2026-11-16 one, across the whole tile:
+  //   * MIDDLE: none of the owner's hue — the picture is not tinted;
+  //   * INNER BAND (where the rim used to be): none of it either — no frame;
+  //   * OUTERMOST: not probed. On a ~30 px tile the boundary and its neighbour share a pixel at DPR 1;
+  //     the shader's gate (`(1.0 - skinned)` on the owner line) is pinned by web/tests/planet-skin.test.ts.
   type Point = { x: number; y: number };
   const band = (f0: number, f1: number, steps: number) => {
     const points: Point[] = [];
-    const tile: string[] = []; // which tile each point belongs to
     for (const h of hexes) for (let e = 0; e < 6; e++) {
       const a = h.corners[e]!, b = h.corners[(e + 1) % 6]!;
       for (let s = 0; s <= 1.0001; s += 0.05) {
@@ -196,11 +201,10 @@ try {
         for (let k = 0; k < steps; k++) {
           const f = steps === 1 ? f0 : f0 + ((f1 - f0) * k) / (steps - 1);
           points.push({ x: h.centre.x + (edge.x - h.centre.x) * f, y: h.centre.y + (edge.y - h.centre.y) * f });
-          tile.push(h.id);
         }
       }
     }
-    return { points, tile };
+    return { points };
   };
   const sampleBand = (b: { points: Point[] }) =>
     page.evaluate((points: Point[]) => (window as any).__planetSample(points), b.points) as Promise<[number, number, number][]>;
@@ -208,57 +212,27 @@ try {
   const ownerHued = (r: number, g: number, b: number) => r > g + 20 && r > b + 10 && r > 50;
   const distToOwner = (r: number, g: number, b: number) =>
     Math.hypot(r - OWNER_RGB[0]!, g - OWNER_RGB[1]!, b - OWNER_RGB[2]!);
-
-  const middle = band(0.12, 0.5, 4);
-  const middlePixels = await sampleBand(middle);
-  const inner = band(0.74, 0.95, 8);
-  const innerPixels = await sampleBand(inner);
-  const outer = band(0.975, 0.99, 2);
-  const outerPixels = await sampleBand(outer);
+  const nearest = (pixels: [number, number, number][]) => {
+    let near = Infinity, tinted = 0, count = 0;
+    for (const [r, g, b] of pixels) {
+      if (r < 0) continue;
+      count++;
+      const dist = distToOwner(r, g, b);
+      near = Math.min(near, dist);
+      if (ownerHued(r, g, b) && dist < 55) tinted++;
+    }
+    return { near, tinted, count };
+  };
 
   const failures: string[] = [];
-  let middleCount = 0, middleNearest = Infinity, middleTinted = 0;
-  for (const [r, g, b] of middlePixels) {
-    if (r < 0) continue;
-    middleCount++;
-    const dist = distToOwner(r, g, b);
-    middleNearest = Math.min(middleNearest, dist);
-    if (ownerHued(r, g, b) && dist < 55) middleTinted++;
-  }
-  // The paintings' OWN nearest colour to the owner's magenta sets the floor: since every tile wears
-  // one of its set's nine pictures (2026-11-17), forest-07 and -08 carry pink-violet flowers measured
-  // 82.7 and 60.3 from #c0247e in the atlas itself. An owner tint would sit far closer.
-  if (middleNearest <= 55) failures.push(`a tile's middle sat only ${middleNearest.toFixed(0)} from the owner colour — the art is tinted (${middleTinted} hued)`);
-
-  // The rim, per tile: every skinned tile must show it, and it must be the owner's own hue.
-  const rimTiles = new Set<string>();
-  let innerCount = 0, innerNearest = Infinity, innerNear = 0;
-  const innerHits = new Map<string, number>();
-  for (let i = 0; i < innerPixels.length; i++) {
-    const [r, g, b] = innerPixels[i]!;
-    if (r < 0) continue;
-    innerCount++;
-    const dist = distToOwner(r, g, b);
-    innerNearest = Math.min(innerNearest, dist);
-    // The rim is the owner's colour lifted a little toward the board's cream (sphere/renderer.ts),
-    // so "the owner's colour" here is a distance, not an exact pixel.
-    if (dist < 60) {
-      innerNear++;
-      const id = inner.tile[i]!;
-      innerHits.set(id, (innerHits.get(id) ?? 0) + 1);
-      if ((innerHits.get(id) ?? 0) >= 2) rimTiles.add(id);
-    }
-  }
-  const missing = hexes.map((h) => h.id).filter((id) => !rimTiles.has(id));
-  if (missing.length) failures.push(`${missing.length} of ${hexes.length} skinned tiles showed no owner-colour rim (${missing.join(', ')})`);
-  if (innerNearest > 60) failures.push(`the nearest inner-band pixel sat ${innerNearest.toFixed(0)} from the owner colour — no rim was drawn`);
-
-  // "Inside the boundary, never outside" is a GEOMETRIC guarantee (the shader's outer edge is
-  // `1 - inset` with inset >= 1 CSS px, pinned by web/tests/planet-skin.test.ts and owner-rim.test.ts).
-  // It is deliberately not measured here: on a ~30 px tile the ring sits ~1 px inside the edge, which
-  // is the same pixel as the boundary at DPR 1, so a pixel probe could not tell the two apart.
-  void outerPixels;
-  console.log(`Planet skin rim: ${rimTiles.size} of ${hexes.length} skinned tiles carry the owner-colour rim (nearest ${innerNearest.toFixed(0)}, ${innerNear}/${innerCount} near), middle nearest ${middleNearest.toFixed(0)}`);
+  // The paintings' OWN nearest colour to the owner's magenta sets the floor: forest-07 and -08 carry
+  // pink-violet flowers measured 82.7 and 60.3 from #c0247e in the atlas itself. An owner tint or an
+  // owner frame (the old rim sat < 60) would sit far closer.
+  const middle = nearest(await sampleBand(band(0.12, 0.5, 4)));
+  const inner = nearest(await sampleBand(band(0.74, 0.95, 8)));
+  if (middle.near <= 55) failures.push(`a tile's middle sat only ${middle.near.toFixed(0)} from the owner colour — the art is tinted (${middle.tinted} hued)`);
+  if (inner.near <= 55) failures.push(`a tile's inner band sat only ${inner.near.toFixed(0)} from the owner colour — an owner-colour frame is back (${inner.tinted} hued)`);
+  console.log(`Planet skin, no frame: ${hexes.length} skinned tiles, owner colour nearest middle ${middle.near.toFixed(0)}, inner band ${inner.near.toFixed(0)}`);
 
   // ---- ORIENTATION: every tile's art the same way up, measured on screen ---------------------
   const N = 26, FRAC = 0.55;
@@ -331,8 +305,9 @@ try {
   await page.locator('#world-key-colour').click();
   const picker = page.locator('#world-skin-switch');
   await picker.waitFor({ state: 'visible' });
-  // THE SKINS PANE (owner, 2026-11-20): a real skin is one tap for the planet AND the match.
-  assert.equal(await picker.locator('[data-group="planet"] .world-skin-tile').count(), 12);
+  // THE SKINS PANE (owner, 2026-11-20): a real skin is one tap for the planet AND the match. Eight
+  // skins since 2026-12-03 (Garden, Volcano, Ocean, Toxic, Cap, Dune, Sakura, Void).
+  assert.equal(await picker.locator('[data-group="planet"] .world-skin-tile').count(), 8);
   assert.equal(await picker.locator('[data-slot="colour"]').count(), 0);
   await picker.locator('[data-group="planet"] .world-skin-tile[data-value="water"]').click();
   await page.waitForFunction(() => document.querySelector('#world-skin-switch [data-group="planet"] .world-skin-tile[data-value="water"]')?.getAttribute('aria-pressed') === 'true');
@@ -347,8 +322,21 @@ try {
   const repainted = moved.filter((d) => d > 60).length;
   console.log(`Planet skins: after picking Water, ${repainted} of ${moved.length} of my tiles repainted (${moved.join(',')})`);
   assert.ok(repainted >= Math.ceil(moved.length * 0.7), `picking Water must repaint my land on the planet at once: ${moved.join(',')}`);
+  const overhangs = await page.evaluate(() => (window as any).__severgrow.planet().overhangs as number);
+  console.log(`Planet skins: ${overhangs} tiles lay their overhang over the tiles above`);
+  assert.ok(overhangs > 0, 'the Void holding\'s rising art is laid over its neighbours on /test');
+  // AT REST WITH THE OVERHANG ON (docs/PERFORMANCE-RELIABILITY-2026-11.md): once settled, the planet
+  // requests no frame and uploads no texture, overhang pass included.
+  await page.waitForFunction(() => !(window as any).__severgrow.planet().pendingFrame, undefined, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  const rest0 = await page.evaluate(() => ({ frames: (window as any).__severgrow.planet().frames as number, uploads: (window as any).__planetUploads as number }));
+  await page.waitForTimeout(2000);
+  const rest1 = await page.evaluate(() => ({ frames: (window as any).__severgrow.planet().frames as number, uploads: (window as any).__planetUploads as number }));
+  console.log(`Planet skins at rest: ${rest1.frames - rest0.frames} frames, ${rest1.uploads - rest0.uploads} texture uploads in 2 s`);
+  assert.equal(rest1.frames - rest0.frames, 0, 'the settled planet draws no frame with the overhang on');
+  assert.equal(rest1.uploads - rest0.uploads, 0, 'the settled planet uploads no texture with the overhang on');
   assert.deepEqual(errors, []);
-  console.log('Planet skins: four public sets, older plain claim, authenticated picker POST, no page errors');
+  console.log('Planet skins: no owner frame, overhang, older plain claim, authenticated picker POST, no page errors');
 } finally {
   await browser.close();
   await fixture.close();

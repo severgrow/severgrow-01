@@ -25,7 +25,10 @@ export const KIND = Object.freeze({
 export type Kind = (typeof KIND)[keyof typeof KIND];
 
 /** The planet atlas's sets, in slot order (scripts/build-planet-tiles.py SETS). */
-export const PLANET_TILE_SETS = ['forest', 'ash', 'water', 'toxic', 'kingdom', 'dungeon'] as const;
+// The live atlas holds the first four (2 x 2); the /test atlas all eight (4 x 2). The live planet
+// never receives a slot past its atlas: ui/skinChoice.ts planetSkinFor resolves the new four to
+// plain colour there.
+export const PLANET_TILE_SETS = ['forest', 'ash', 'water', 'toxic', 'cap', 'dune', 'sakura', 'void'] as const;
 export type PlanetTileSet = (typeof PLANET_TILE_SETS)[number];
 
 export type GroundInput = {
