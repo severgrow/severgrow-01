@@ -228,14 +228,18 @@ side and not covered here.
 
 - **Garden (`forest`) and Volcano (`ash`) are free for everyone**, always, with no row
   (`FREE_SKIN_IDS` in `server/src/seeds/types.ts`).
-- **Every other set** is owned through a row in `player_skin_ownership` (migration
-  `server/migrations/0037_skin_ownership.sql`): `player_id`, `skin_id`, `source`
-  (`purchase` | `campaign` | `grant`), `granted_at`; primary key `(player_id, skin_id)`; RLS on,
-  `anon` and `authenticated` revoked. Paid sets will be sold for real money later; there is no
-  checkout yet, so today rows only come from the owner's grant.
-- **Void is never for sale.** It is owned once the server's OWN verified campaign record
-  (`campaignHighestLevel`, the first-clear receipts) reaches level 100 (`VOID_SKIN_CAMPAIGN_LEVEL`).
-  The client is never trusted for this.
+- **Earned sets (owner, 2026-12-03): Dune at level 30, Ocean at 60, Void at 100.** Owned once the
+  server's OWN verified campaign record (`campaignHighestLevel`, the first-clear receipts) reaches
+  that level (`CAMPAIGN_SKIN_LEVELS`). The client is never trusted for this. **Void is never sold.**
+- **Sold sets: Sakura, Toxic, Cap** (`SKINS_FOR_SALE`). Owned through a row in
+  `player_skin_ownership` (migration `server/migrations/0037_skin_ownership.sql`): `player_id`,
+  `skin_id`, `source` (`purchase` | `campaign` | `grant`), `granted_at`; primary key
+  `(player_id, skin_id)`; RLS on, `anon` and `authenticated` revoked. There is no checkout yet
+  (next step: Paddle), so today rows only come from the owner's grant. A row also opens an earned
+  set early.
+- **A guest's sets follow them into an account** (`server/src/accounts/merge.ts`): the merge copies
+  the guest's rows to the account, then deletes them, inside the same transaction. Before 0037 it
+  does nothing. Buying will need an account.
 
 **The switch:** Edge secret / env var `SKIN_OWNERSHIP_ENFORCED`. Unset (the default) or anything but
 `1` / `true` / `on` / `yes` = **off**.
@@ -255,7 +259,7 @@ GET /v1/world/skins/owned
 
 `owned` is in catalogue order. A server without the route answers 404; the page must treat that as
 "not enforced" (`DuelClient.ownedWorldSkins` returns `null` for it). A database without 0037 reads as
-"free sets (+ Void at 100) only", never an error.
+"free sets (+ the earned sets the campaign record reaches) only", never an error.
 
 **Granting a set (owner).** Admin API, same admin check as every `/v1/admin/*` route
 (`ADMIN_PLAYER_IDS`), audited as `skin.grant`, idempotent:
@@ -282,11 +286,9 @@ delete from player_skin_ownership where player_id = '<player uuid>' and skin_id 
 
 - Players who already saved a paid set keep showing it on the Planet; only a NEW save is checked.
   Decide whether to grant those sets, or reset those choices, before flipping the switch.
-- A guest's owned rows are not yet carried into an account by the account merge
-  (`server/src/accounts/merge.ts`); add that when purchases exist (guests cannot buy today).
-- The picker already reads `/v1/world/skins/owned` (`connectSkinSwitch`) and shows locks when the
-  answer says `enforced`. To switch it on: set `SKIN_OWNERSHIP_ENFORCED=1` and redeploy so a fresh
-  isolate reads it.
+- The picker reads `/v1/world/skins/owned` (`connectSkinSwitch`) and locks every set you do not
+  own, enforced or not. The switch only decides whether the SERVER refuses a save. To switch it
+  on: set `SKIN_OWNERSHIP_ENFORCED=1` and redeploy so a fresh isolate reads it.
 - Online matches do not yet check ownership of the match set; add that with payments.
 
 Tests: `server/tests/skin-ownership-server.test.ts`.
@@ -298,31 +300,31 @@ The chapter pair wins over the picker while a campaign level is played:
 
 | Levels | You | Opponent | Earned at the chapter's last level |
 | --- | --- | --- | --- |
-| 1–10 | Garden | Volcano | Volcano |
+| 1–10 | Garden | Volcano | (Volcano is free) |
 | 11–20 | Volcano | Garden | — |
-| 21–30 | Sakura | Dune | Dune |
-| 31–40 | Dune | Sakura | Sakura |
-| 41–50 | Ocean | Toxic | Toxic |
-| 51–60 | Toxic | Ocean | Ocean |
+| 21–30 | Sakura | Dune | **Dune** |
+| 31–40 | Dune | Sakura | — (Sakura is sold) |
+| 41–50 | Ocean | Toxic | — (Toxic is sold) |
+| 51–60 | Toxic | Ocean | **Ocean** |
 | 61–70 | Cap | random | — |
-| 71–80 | random | Cap | Cap |
+| 71–80 | random | Cap | — (Cap is sold) |
 | 81–90 | Dune | Void | — |
-| 91–100 | random | Void | Void |
+| 91–100 | random | Void | **Void** |
 
 "Random" is fixed per level (a hash of the level number), never Void and never the other side.
 
-**For now, on /test, every player owns every set** (owner, 2026-12-03: "on /test make it so player
-owns all of the tiles, and can change in planet menu view --- when we promote we'll remove from them
-and do unlocking/buying skins thing"). `skinsAllOwned()` in `web/src/ui/skinChoice.ts` is on: no
-padlocks, any set on the planet and in a match, and the unlock moment stays quiet. The rules below
-are built and tested but switched off; **at the promote, `setSkinsAllOwned(false)` (or flip the
-`allOwned` default) turns them on.** The campaign's chapter pairs still apply inside campaign levels.
+**The rule (owner, 2026-12-03: "I wanna give 2 or 3 for progression and the rest to be sold").**
+Free: Garden and Volcano. Earned in the campaign: Dune (level 30), Ocean (60), Void (100, never sold).
+Sold: Sakura, Toxic and Cap. A sold set is still worn inside its campaign chapters; playing it there
+does not unlock it. The single list is `FREE_SKINS` / `EARNED_SKIN_LEVEL` / `SKINS_FOR_SALE` in
+`web/src/ui/skin-ids.ts`, mirrored by `server/src/seeds/types.ts`; a test keeps the two equal.
 
-**Who may wear what (switched off for now).** Garden and Volcano are free everywhere. A match set is open once its chapter
-is cleared (`unlockedByCampaign`). On the planet every set is open until ownership is enforced;
-after that, Garden, Volcano and the sets the server lists as owned. **Void is earned at level 100
-only and is never sold.** Locked tiles in the picker are dimmed with a padlock, `aria-disabled`, and
-ignore taps (`data-lock="campaign"` or `"paid"`). A stored pick that is locked shows as Garden.
+**Who may wear what** (`ownsSkin` in `web/src/ui/skinChoice.ts`): a free set, an earned set whose
+level you cleared (this device's clears, or the server's verified record), or a set the server lists
+as owned. The same rule holds on the planet and in a match. Locked tiles in the picker are dimmed
+with a padlock, `aria-disabled`, and ignore taps (`data-lock="campaign"` or `"paid"`); the tile's
+small line says how to get it: "Level 60" or "Coming soon". A stored pick that is locked shows as
+Garden. The old "everyone owns every set" switch (`setSkinsAllOwned`) is off and kept only for tests.
 
 **The unlock moment** (`web/src/player/skin-unlock.ts`): after the finish card of the level that earns
 a set, its home picture rises on a dark veil with an amber glow and a soft sound, then fades after

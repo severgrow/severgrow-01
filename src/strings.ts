@@ -113,6 +113,9 @@ export const ONLINE = Object.freeze({
   worldSkinSaved: (planet: string, game: string) => `Planet: ${planet} · Match: ${game}`,
   /** The server did not take a planet skin: the land goes back to what it wore. */
   worldSkinNotSaved: (name: string) => `Not saved. Your land stays ${name}.`,
+  /** A locked set's small line: the campaign level that gives it, or the shop that will sell it. */
+  worldSkinAtLevel: (level: number) => `Level ${level}`,
+  worldSkinSoon: 'Coming soon',
   worldSkinBoard: 'Board',
   worldSkinLocked: 'Sign in to choose a skin.',
   worldSkinsUnavailable: 'Skins are unavailable in this build.',

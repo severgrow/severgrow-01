@@ -35,8 +35,9 @@ const { connectSkinSwitch, disconnectSkinSwitch } = await import('../src/online/
 // pins the locks).
 import { CAMPAIGN_SKIN_CHAPTERS, chapterFinaleId } from '../src/player/opponent-skin.js';
 const EVERY_CLEAR = CAMPAIGN_SKIN_CHAPTERS.map((_, i) => chapterFinaleId(i + 1)!);
-const { chooseSkin, skinChoice, provideCampaignClears } = await import('../src/ui/skinChoice.js');
+const { chooseSkin, skinChoice, provideCampaignClears, setSkinsAllOwned } = await import('../src/ui/skinChoice.js');
 provideCampaignClears(() => EVERY_CLEAR);
+setSkinsAllOwned(true); // and owns the sets the shop sells (2026-12-03): every set is theirs
 const { faSides } = await import('../src/ui/forestAsh.js');
 
 /** A client whose skin read answers only when the test says so. */

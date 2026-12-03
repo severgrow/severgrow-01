@@ -17,6 +17,7 @@
 //   settings        per setting the newer choice; lesson progress and tips only grow (account-prefs.ts)
 //   streaks         the higher best per Practice key and the account's current streak; online Blitz best
 //   colour / skin   the account's, or the guest's if the account never chose one
+//   owned sets      every set either owns (player_skin_ownership)
 //
 // The guest is then RETIRED: `player_merges` records it (its primary key makes a merge happen at most
 // once, whichever device or retry asks) and its tokens are revoked. Only a guest is ever merged, and
@@ -213,6 +214,16 @@ export const mergeGuestIntoAccount = async (
              and not exists (select 1 from player_tile_colours where player_id = $2)`, [g, a]);
     await q(`update player_tile_skins set player_id = $2 where player_id = $1
              and not exists (select 1 from player_tile_skins where player_id = $2)`, [g, a]);
+
+    // ---- Owned sets: everything the guest owns, the account keeps its own rows (migration 0037) ----
+    // Owner, 2026-12-03 (the shop plan): buying needs an account, and a guest's sets carry over when
+    // they sign up. Checked first so a database without 0037 merges exactly as before.
+    if ((await q("select to_regclass('public.player_skin_ownership') is not null as present")).rows[0]?.present) {
+      await q(`insert into player_skin_ownership (player_id, skin_id, source, granted_at)
+               select $2, skin_id, source, granted_at from player_skin_ownership where player_id = $1
+               on conflict (player_id, skin_id) do nothing`, [g, a]);
+      await q('delete from player_skin_ownership where player_id = $1', [g]);
+    }
 
     // ---- The guest is retired --------------------------------------------------------------------
     await q('update player_tokens set revoked_at = $2 where player_id = $1 and revoked_at is null', [g, now]);

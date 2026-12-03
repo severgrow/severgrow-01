@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { CDPSession, Page } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
+import { answerOwnedSkins } from './helpers/owned-skins.js';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/levels.js';
 
@@ -40,6 +41,8 @@ const seed = (page: Page, entries: Record<string, string>) =>
   }, { entries, prefixes: PREFIXES });
 
 const init = async (page: import('playwright-core').Page) => {
+  // ...and owns the sets the shop sells (owner, 2026-12-03): this proof is about the picker itself.
+  await answerOwnedSkins(page);
   await seed(page, {
     'severgrow.settings.v1': JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: false }),
     'severgrow.duel.identity.v1': JSON.stringify({

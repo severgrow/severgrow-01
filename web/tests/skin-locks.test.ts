@@ -1,18 +1,14 @@
-// LOCKED SETS (owner, 2026-12-03): "skins are used in campaign and practice, but to use them in
-// online games and on the planet people will have to pay"; "beating a chapter unlocks the set";
-// Garden and Volcano are free; the picker's locks are "very straight forward". Guard:
-//   - your own side in a match may wear Garden, Volcano and the sets the campaign gave you; a stored
-//     pick of a set not won yet paints Garden; the opponent is never limited;
-//   - in the picker the match row shows a lock on each set not won yet, and marks what the board
-//     wears; winning a chapter opens its set the next time the pane opens;
-//   - the Planet row shows locks only once the server says ownership is enforced (payments); until
-//     then (or on a server without the route) every set stays open, exactly as today;
-//   - a lock is a picture: a dimmed thumb and one padlock, no words.
-// OWNER CHANGED THE RULE FOR NOW (2026-12-03): "on /test make it so player owns all of the tiles, and
-// can change in planet menu view --- when we promote we'll remove from them and do unlocking/buying
-// skins thing". So today every set is open on /test (`skinsAllOwned()`), pinned in the first block.
-// The locks above are kept, switched off, for the promote: the blocks after it run with the switch
-// off (`setSkinsAllOwned(false)`), so the machinery stays proven.
+// WHO MAY WEAR WHAT (owner, 2026-12-03). The first rules: "skins are used in campaign and practice,
+// but to use them in online games and on the planet people will have to pay"; Garden and Volcano are
+// free; the picker's locks are "very straight forward".
+// OWNER CHANGED THE RULE (2026-12-03): "give 2 or 3 for progression and the rest to be sold", then
+// "Ok do it" to this plan (ui/skin-ids.ts):
+//   - Garden and Volcano are everyone's; Dune, Ocean and Void are earned at campaign level 30, 60 and
+//     100; Sakura, Toxic and Cap are sold (until the shop opens: a padlock and "Coming soon");
+//   - the same rule on your board and on your planet land; the opponent is never limited;
+//   - the server's ownership answer opens what the account owns, whether or not it enforces yet.
+// This replaces "every player owns every set on /test for now" (the old first block here) and
+// "beating a chapter opens its set" for Sakura, Toxic and Cap (the old "chapter 4 opens Sakura").
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeDom } from './helpers/fake-dom.js';
@@ -44,31 +40,21 @@ const locks = (box: FakeEl, group: 'planet' | 'game') => Object.fromEntries(
   box.querySelector(`[data-group="${group}"]`)!.querySelectorAll('.world-skin-tile')
     .map((t) => [t.dataset.value!, t.dataset.lock ?? null]));
 
-describe('today on /test every player owns every set (owner, 2026-12-03)', () => {
-  it('a brand-new account wears any set in a match and on the planet; no tile is locked', async () => {
-    const { switchModule, model, art } = await load(true);
-    expect(model.skinsAllOwned()).toBe(true);
-    for (const id of art.TERRITORY_IDS) {
-      expect(model.gameSkinOpen(id), id).toBe(true);
-      expect(model.planetSkinOpen(id), id).toBe(true);
-    }
-    model.setSkinOwnership({ owned: [], enforced: true });
-    expect(model.planetSkinOpen('void')).toBe(true);
-    model.chooseSkin({ mine: 'void' });
-    expect(art.faSides()[0]).toBe('void');
-    const box = pane();
-    switchModule.mountSkinSwitch(box as never);
-    expect(Object.values(locks(box, 'game')).every((v) => v === null)).toBe(true);
-    expect(Object.values(locks(box, 'planet')).every((v) => v === null)).toBe(true);
+describe('the rule, on a brand-new account', () => {
+  it('Garden and Volcano only; nothing is owned by default any more', async () => {
+    const { model, art } = await load(true); // nothing switched: the module's own default
+    expect(model.skinsAllOwned()).toBe(false);
+    for (const id of art.TERRITORY_IDS) expect(model.gameSkinOpen(id), id).toBe(id === 'forest' || id === 'ash');
+    expect(model.planetSkinOpen('colour'), 'plain colour is always open on the planet').toBe(true);
   });
-  it('the unlock moment stays quiet while everything is owned (nothing new to give)', () => {
+  it('the unlock moment shows again (it was quiet while everything was owned)', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     expect(main).toContain('if (won && !skinsAllOwned()) skinUnlock?.offer(won);');
   });
 });
 
-describe('your own side wears what the campaign gave you', () => {
-  it('a new player: Garden and Volcano; a stored pick of a set not won yet paints Garden', async () => {
+describe('your own side wears what is yours', () => {
+  it('a stored pick of a set not yours paints Garden', async () => {
     const { model, art } = await load();
     expect(model.unlockedGameSkins()).toEqual(['forest', 'ash']);
     model.chooseSkin({ mine: 'sakura' });
@@ -76,15 +62,30 @@ describe('your own side wears what the campaign gave you', () => {
     model.chooseSkin({ mine: 'ash' });
     expect(art.faSides()).toEqual(['ash', 'forest']);
   });
-  it('winning chapter 4 opens Sakura, live', async () => {
+  it('clearing level 30 opens Dune; clearing chapter 4 no longer opens Sakura', async () => {
     const { model, art } = await load();
     const clears: string[] = [];
     model.provideCampaignClears(() => clears);
+    clears.push('c3-30', 'c4-40');
+    model.chooseSkin({ mine: 'dune' });
+    expect(art.faSides()[0]).toBe('dune');
+    model.chooseSkin({ mine: 'sakura' });
+    expect(art.faSides()[0], 'Sakura is sold, not earned').toBe('forest');
+  });
+  it('a set the account owns opens at once, on the board and the planet, enforced or not', async () => {
+    const { model, art } = await load();
     model.chooseSkin({ mine: 'sakura' });
     expect(art.faSides()[0]).toBe('forest');
-    clears.push('c4-40');
-    model.chooseSkin({ mine: 'sakura' });
-    expect(art.faSides()).toEqual(['sakura', 'cap']);
+    model.setSkinOwnership({ owned: ['forest', 'ash', 'sakura'], enforced: false });
+    expect(art.faSides()[0], 'repainted without another tap').toBe('sakura');
+    expect(model.planetSkinOpen('sakura')).toBe(true);
+    expect(model.planetSkinOpen('toxic')).toBe(false);
+  });
+  it('the server\'s verified campaign sets count too (a new device with an empty local record)', async () => {
+    const { model } = await load();
+    model.setSkinOwnership({ owned: ['forest', 'ash', 'dune', 'water'], enforced: false });
+    expect(model.gameSkinOpen('water')).toBe(true);
+    expect(model.gameSkinOpen('void')).toBe(false);
   });
   it('the opponent is never limited: a campaign level wears its pair, practice its random set', async () => {
     const { model, art } = await load();
@@ -97,70 +98,72 @@ describe('your own side wears what the campaign gave you', () => {
   });
 });
 
-describe('the picker shows the locks', () => {
-  it('the match row locks every set not won yet and marks what the board wears', async () => {
+describe('the picker shows the locks, and says how to get each set', () => {
+  const tags = (box: FakeEl, group: 'planet' | 'game') => Object.fromEntries(
+    box.querySelector(`[data-group="${group}"]`)!.querySelectorAll('.world-skin-tile')
+      .map((t) => [t.dataset.value!, t.querySelector('.world-skin-tag')!.textContent]));
+  it('both rows lock the same sets: earned ones by level, sold ones "Coming soon"', async () => {
     const { switchModule, model } = await load();
     const clears: string[] = ['c3-30'];
     model.provideCampaignClears(() => clears);
     model.chooseSkin({ mine: 'void' });
     const box = pane();
     switchModule.mountSkinSwitch(box as unknown as HTMLElement);
-    expect(locks(box, 'game')).toEqual({
-      forest: null, ash: null, water: 'campaign', toxic: 'campaign', cap: 'campaign', dune: null, sakura: 'campaign', void: 'campaign',
-    });
+    const expected = { forest: null, ash: null, water: 'campaign', toxic: 'paid', cap: 'paid', dune: null, sakura: 'paid', void: 'campaign' };
+    expect(locks(box, 'game')).toEqual(expected);
+    expect(locks(box, 'planet')).toEqual(expected);
+    expect(tags(box, 'game')).toMatchObject({ water: 'Level 60', void: 'Level 100', sakura: 'Coming soon', toxic: 'Coming soon', cap: 'Coming soon' });
+    const sakura = box.querySelector('[data-group="game"]')!.querySelector('[data-value="sakura"]')!;
+    expect(sakura.getAttribute('aria-label')).toBe('Sakura. Coming soon');
+    expect(sakura.getAttribute('aria-disabled')).toBe('true');
+    expect(sakura.querySelector('.world-skin-lock'), 'one padlock picture').not.toBeNull();
     const on = box.querySelector('[data-group="game"]')!.querySelectorAll('.world-skin-tile.skin-on').map((t) => t.dataset.value);
     expect(on, 'the board wears Garden, so Garden is marked').toEqual(['forest']);
-    const locked = box.querySelector('[data-group="game"]')!.querySelector('[data-lock]')!;
-    expect(locked.getAttribute('aria-disabled')).toBe('true');
-    expect(locked.querySelector('.world-skin-lock'), 'one padlock picture').not.toBeNull();
-    // A chapter won since: the next open opens its set.
+    // Level 60 cleared since: the next open opens Ocean and gives it back its own line.
     clears.push('c6-60');
     switchModule.refreshSkinPickerVisibility();
     expect(locks(box, 'game').water).toBeNull();
+    expect(tags(box, 'game').water).toBe(tags(box, 'game').forest);
   });
-  it('the Planet row stays open until the server enforces ownership, then locks what is not owned', async () => {
+  it('an owned set opens in both rows when the server says so', async () => {
     const { switchModule, model } = await load();
     const box = pane();
     switchModule.mountSkinSwitch(box as unknown as HTMLElement);
-    expect(Object.values(locks(box, 'planet')).every((v) => v === null), 'no ownership answer: all open').toBe(true);
     model.setSkinOwnership({ owned: ['forest', 'ash', 'cap'], enforced: false });
-    expect(Object.values(locks(box, 'planet')).every((v) => v === null), 'switched off: all open').toBe(true);
-    model.setSkinOwnership({ owned: ['forest', 'ash', 'cap'], enforced: true });
-    expect(locks(box, 'planet')).toEqual({
-      forest: null, ash: null, water: 'paid', toxic: 'paid', cap: null, dune: 'paid', sakura: 'paid', void: 'paid',
-    });
+    expect(locks(box, 'planet').cap).toBeNull();
+    expect(locks(box, 'game').cap).toBeNull();
+    expect(locks(box, 'planet').sakura).toBe('paid');
   });
-  it('enforced ownership keeps an unowned stored set off your own planet land', async () => {
+  it('a set not yours stays off your own planet land', async () => {
     const { model } = await load();
     model.chooseSkin({ mine: 'water' });
-    expect(model.planetOwnSkin()).toBe('water');
-    model.setSkinOwnership({ owned: ['forest', 'ash'], enforced: true });
     expect(model.planetOwnSkin()).toBeUndefined();
+    model.provideCampaignClears(() => ['c6-60']);
+    model.setSkinOwnership({ owned: ['forest', 'ash'], enforced: false });
+    expect(model.planetOwnSkin()).toBe('water');
   });
-  it('the picker reads ownership on connect; a server without the route leaves everything open', async () => {
+  it('the picker reads ownership on connect; signing out forgets it', async () => {
     const { switchModule, model } = await load();
     const client = { worldSkin: vi.fn(async () => null), ownedWorldSkins: vi.fn(async () => null) };
     await switchModule.connectSkinSwitch(client as unknown as Parameters<typeof switchModule.connectSkinSwitch>[0], 'tok');
     expect(client.ownedWorldSkins).toHaveBeenCalledWith('tok');
-    expect(model.planetSkinOpen('void')).toBe(true);
-    client.ownedWorldSkins.mockResolvedValueOnce({ owned: ['forest', 'ash'], enforced: true } as never);
+    expect(model.planetSkinOpen('cap'), 'a server without the route: only the free and earned sets').toBe(false);
+    client.ownedWorldSkins.mockResolvedValueOnce({ owned: ['forest', 'ash', 'cap'], enforced: false } as never);
     await switchModule.connectSkinSwitch(client as unknown as Parameters<typeof switchModule.connectSkinSwitch>[0], 'tok');
-    expect(model.planetSkinOpen('void')).toBe(false);
+    expect(model.planetSkinOpen('cap')).toBe(true);
     switchModule.disconnectSkinSwitch();
-    expect(model.planetSkinOpen('void'), 'signed out: nothing is known, nothing is locked').toBe(true);
+    expect(model.planetSkinOpen('cap'), 'signed out: the account\'s sets are not known here').toBe(false);
   });
 });
 
 describe('the profile says "Skin: Sakura"', () => {
   it('names the set you wear: the Planet set, else the board\'s', async () => {
     const { model } = await load();
-    model.provideCampaignClears(() => ['c4-40']);
+    model.setSkinOwnership({ owned: ['forest', 'ash', 'sakura'], enforced: false });
     model.chooseSkin({ mine: 'sakura' });
     expect(model.ownSkinName()).toBe('Sakura');
-    model.setSkinOwnership({ owned: ['forest', 'ash'], enforced: true });
-    expect(model.ownSkinName(), 'an unowned Planet set falls back to the board\'s').toBe('Sakura');
-    model.provideCampaignClears(() => []);
-    expect(model.ownSkinName()).toBe('Garden');
+    model.setSkinOwnership({ owned: ['forest', 'ash'], enforced: false });
+    expect(model.ownSkinName(), 'a set no longer yours falls back to Garden').toBe('Garden');
   });
   it('mount.ts fills it only where skins are on; a visitor\'s sheet has no line', async () => {
     const { readFileSync } = await import('node:fs');

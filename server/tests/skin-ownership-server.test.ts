@@ -21,7 +21,7 @@ import { MemoryWorldEconomyStore } from '../src/seeds/memory.js';
 import { WorldEconomyService } from '../src/seeds/service.js';
 import { createWorldEconomyRouter } from '../src/seeds/router.js';
 import { postgresWorldEconomyStore } from '../src/seeds/postgres.js';
-import { FREE_SKIN_IDS, VOID_SKIN_CAMPAIGN_LEVEL, WORLD_SKIN_IDS } from '../src/seeds/types.js';
+import { CAMPAIGN_SKIN_LEVELS, FREE_SKIN_IDS, SKINS_FOR_SALE, VOID_SKIN_CAMPAIGN_LEVEL, WORLD_SKIN_IDS } from '../src/seeds/types.js';
 import { memoryAdminStore } from '../src/admin/memory.js';
 import { createAdminRouter } from '../src/admin/router.js';
 import type { AdminAuditEntry, AdminStore } from '../src/admin/types.js';
@@ -73,13 +73,26 @@ describe('which sets a player owns', () => {
     expect(await h.service.ownedSkins(player('player-b'))).toEqual(['forest', 'ash']);
   });
 
-  it('Void is owned only once the verified campaign record reaches level 100', async () => {
+  // OWNER CHANGED THE RULE (2026-12-03, "give 2 or 3 for progression and the rest to be sold"): the
+  // campaign gives Dune at 30 and Ocean at 60 as well as Void at 100 (was: Void only).
+  it('the campaign sets are owned once the verified record reaches 30, 60 and 100', async () => {
     expect(VOID_SKIN_CAMPAIGN_LEVEL).toBe(100);
+    expect(CAMPAIGN_SKIN_LEVELS).toEqual({ dune: 30, water: 60, void: 100 });
     const h = setup();
+    await clearUpTo(h.store, h.a.id, 29);
+    expect(await h.service.ownedSkins(h.a)).toEqual(['forest', 'ash']);
+    await clearUpTo(h.store, h.a.id, 30);
+    expect(await h.service.ownedSkins(h.a)).toEqual(['forest', 'ash', 'dune']);
     await clearUpTo(h.store, h.a.id, 99);
-    expect(await h.service.ownedSkins(h.a)).not.toContain('void');
+    expect(await h.service.ownedSkins(h.a)).toEqual(['forest', 'ash', 'water', 'dune']);
     await clearUpTo(h.store, h.a.id, 100);
-    expect(await h.service.ownedSkins(h.a)).toEqual(['forest', 'ash', 'void']);
+    expect(await h.service.ownedSkins(h.a)).toEqual(['forest', 'ash', 'water', 'dune', 'void']);
+  });
+  it('the sold sets are never given by the campaign, only by a row', async () => {
+    expect([...SKINS_FOR_SALE]).toEqual(['sakura', 'toxic', 'cap']);
+    const h = setup();
+    await clearUpTo(h.store, h.a.id, 100);
+    for (const id of SKINS_FOR_SALE) expect(await h.service.ownedSkins(h.a)).not.toContain(id);
   });
 
   it('a second grant of the same set is a no-op that reports it was already owned', async () => {

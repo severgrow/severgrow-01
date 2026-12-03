@@ -19,7 +19,7 @@ import type {
   WorldEconomyStore,
   WorldSkinId,
 } from './types.js';
-import { FREE_SKIN_IDS, VOID_SKIN_CAMPAIGN_LEVEL, WORLD_SKIN_IDS, isWorldSkinId } from './types.js';
+import { CAMPAIGN_SKIN_LEVELS, FREE_SKIN_IDS, WORLD_SKIN_IDS, isWorldSkinId } from './types.js';
 import { stepCampaignProof, stepTrainingProof, verifyCampaignProof, verifyLessonProof, verifyTrainingProof } from './verify.js';
 import type { ProofStep, VerifiedOffline } from './verify.js';
 import { proofDigest, readResume, signResume } from './resume-token.js';
@@ -177,13 +177,17 @@ export class WorldEconomyService {
 
   /**
    * The sets this player owns, in catalogue order: Garden and Volcano (free), every stored row
-   * (migration 0037), and Void once the server's OWN verified campaign receipts reach level 100.
-   * Nothing here trusts the client.
+   * (migration 0037), and the campaign's sets once the server's OWN verified campaign receipts reach
+   * their level (Dune 30, Ocean 60, Void 100: CAMPAIGN_SKIN_LEVELS). Nothing here trusts the client.
    */
   async ownedSkins(player: PlayerRecord): Promise<WorldSkinId[]> {
     const owned = new Set<WorldSkinId>(FREE_SKIN_IDS);
     for (const id of await this.store.ownedSkinRows?.(player.id) ?? []) owned.add(id);
-    if (!owned.has('void') && ((await this.store.campaignHighestLevel(player.id)) ?? 0) >= VOID_SKIN_CAMPAIGN_LEVEL) owned.add('void');
+    const earned = Object.entries(CAMPAIGN_SKIN_LEVELS) as [WorldSkinId, number][];
+    if (earned.some(([id]) => !owned.has(id))) {
+      const highest = (await this.store.campaignHighestLevel(player.id)) ?? 0;
+      for (const [id, level] of earned) if (highest >= level) owned.add(id);
+    }
     return WORLD_SKIN_IDS.filter((id) => owned.has(id));
   }
 

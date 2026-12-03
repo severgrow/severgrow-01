@@ -23,7 +23,8 @@
 // THIS MODULE IS A COSMETIC CHOICE, NOT A RULE. src/engine/ is untouched by it.
 import { practiceOpponentSkin } from './practice-skin.js';
 import { campaignSkinsFor, unlockedByCampaign } from '../player/opponent-skin.js';
-import type { SkinId } from './skin-ids.js';
+import { skinLockKind } from './skin-ids.js';
+import type { SkinId, SkinLock } from './skin-ids.js';
 import { onTestRoute } from '../test-route.js';
 import { storedOnlineIdentity } from '../online/identity.js';
 import { browserStorage } from '../../../server/src/client.js';
@@ -199,37 +200,43 @@ let campaignClears: () => readonly string[] = () => [];
 export const unlockedGameSkins = (): readonly SkinId[] => unlockedByCampaign(campaignClears());
 
 /**
- * EVERY PLAYER OWNS EVERY SET, FOR NOW (owner, 2026-12-03: "on /test make it so player owns all of
- * the tiles, and can change in planet menu view --- when we promote we'll remove from them and do
- * unlocking/buying skins thing"). While this is on, no set is locked anywhere (match row, Planet row,
- * your own board, your own land) and the unlock moment stays quiet. The earning and buying rules
- * below are kept as they are; switching this off at the promote turns them on.
+ * WHO MAY WEAR WHAT (owner, 2026-12-03: "give 2 or 3 for progression and the rest to be sold", then
+ * "Ok do it"; ui/skin-ids.ts). Your own side, in a match and on the planet, may wear:
+ *   - Garden and Volcano, always;
+ *   - Dune, Ocean and Void once the campaign has given them (levels 30, 60, 100: on this device's
+ *     record, or the server's own verified one);
+ *   - Sakura, Toxic and Cap once the account owns them (GET /v1/world/skins/owned).
+ * The opponent is never limited. OWNER CHANGED THE RULE: this replaces the 2026-12-03 "every player
+ * owns every set on /test for now"; `setSkinsAllOwned(true)` is kept only as a switch for tests.
  */
-let allOwned = true;
+let allOwned = false;
 export const skinsAllOwned = (): boolean => allOwned;
 export const setSkinsAllOwned = (on: boolean): void => {
   if (allOwned === on) return;
   allOwned = on;
+  apply(); // what your side may wear changed: the board repaints at once
   announce();
 };
 
-export const gameSkinOpen = (id: SkinId): boolean => allOwned || unlockedGameSkins().includes(id);
-
-/**
- * THE SETS YOU MAY WEAR ON THE PLANET AND ONLINE (owner, 2026-12-03: "to use them in online games
- * and on the planet people will have to pay"; Garden and Volcano free; Void earned at level 100).
- * The server answers what this account owns and whether that is enforced yet
- * (GET /v1/world/skins/owned). Until payments switch it on (or on a server without the route), every
- * set stays open, exactly as today.
- */
+/** What the server says this account owns, and whether it refuses other saves yet. */
 let ownership: { owned: readonly string[]; enforced: boolean } | null = null;
 export const setSkinOwnership = (next: { owned: readonly string[]; enforced: boolean } | null): void => {
   const was = JSON.stringify(ownership);
   ownership = next;
-  if (JSON.stringify(ownership) !== was) announce();
+  if (JSON.stringify(ownership) === was) return;
+  apply(); // a set you now own (or no longer) shows on your board at once
+  announce();
 };
-export const planetSkinOpen = (id: PlanetSkin): boolean =>
-  allOwned || id === SKIN_COLOUR || !ownership?.enforced || ownership.owned.includes(id);
+
+/** Is this set yours? Free, earned in the campaign, or owned on the account. */
+export const ownsSkin = (id: SkinId): boolean =>
+  allOwned || unlockedGameSkins().includes(id) || !!ownership?.owned.includes(id);
+/** Why a set is closed to you right now, or null when it is yours. */
+export const skinLockFor = (id: SkinId): SkinLock | null => (ownsSkin(id) ? null : skinLockKind(id));
+
+export const gameSkinOpen = (id: SkinId): boolean => ownsSkin(id);
+/** The planet: the same sets, plus plain colour (always open). */
+export const planetSkinOpen = (id: PlanetSkin): boolean => id === SKIN_COLOUR || ownsSkin(id as SkinId);
 
 /** The name of the set you wear, for the profile: your Planet set, else the one your board wears. */
 export const ownSkinName = (): string => {
@@ -268,7 +275,7 @@ const sidesFor = (seed: number | null, campaign: number | null): readonly [Terri
 const apply = () => {
   setFaSides(...sidesFor(practiceSeed, campaignNumber));
   setFaBackground(current.background);
-  // Skins on: the board's territory edge is the planet's crisp black contour (polish-075.css).
+  // Skins on: the page's skins-only styles (the board's edge is the live one either way).
   if (typeof document !== 'undefined') document.documentElement?.classList?.toggle('skins-on', skinPickerVisible());
 };
 /**

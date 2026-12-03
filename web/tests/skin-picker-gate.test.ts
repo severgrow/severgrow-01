@@ -41,6 +41,7 @@ const load = async () => {
   const switchModule = await import('../src/online/skin-switch.js');
   const model = await import('../src/ui/skinChoice.js');
   model.provideCampaignClears(() => EVERY_CLEAR);
+  model.setSkinsAllOwned(true); // and owns the sets the shop sells (2026-12-03): every set is theirs
   const art = await import('../src/ui/forestAsh.js');
   return { switchModule, model, art };
 };

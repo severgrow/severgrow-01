@@ -19,6 +19,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
+import { answerOwnedSkins } from './helpers/owned-skins.js';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
 import { buildSphere, latticeMap, type V3 } from '../src/sphere/geometry.js';
 import { rotate, type Quat } from '../src/sphere/rotation.js';
@@ -69,6 +70,9 @@ try {
     await route.continue();
   });
   const posts: string[] = [];
+  // The account owns every set (owner, 2026-12-03: some are earned, some sold); the locks are
+  // pinned in web/tests/skin-locks.test.ts.
+  await answerOwnedSkins(page);
   await page.route('**/v1/world/skin*', async route => {
     if (route.request().method() === 'OPTIONS') {
       await route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*',

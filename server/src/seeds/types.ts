@@ -42,7 +42,15 @@ export const isWorldSkinId = (value: unknown): value is WorldSkinId =>
  * receipts reach `VOID_SKIN_CAMPAIGN_LEVEL`.
  */
 export const FREE_SKIN_IDS = ['forest', 'ash'] as const satisfies readonly WorldSkinId[];
+/**
+ * THE SETS THE CAMPAIGN GIVES (owner, 2026-12-03: "give 2 or 3 for progression and the rest to be
+ * sold"): Dune at level 30, Ocean at 60, Void at 100, read from the server's OWN verified record.
+ * The page's copy is web/src/ui/skin-ids.ts EARNED_SKIN_LEVEL (a test keeps them equal).
+ */
+export const CAMPAIGN_SKIN_LEVELS: Readonly<Partial<Record<WorldSkinId, number>>> = Object.freeze({ dune: 30, water: 60, void: 100 });
 export const VOID_SKIN_CAMPAIGN_LEVEL = 100;
+/** Sold for real money once the shop opens; until then only a grant gives them. */
+export const SKINS_FOR_SALE = ['sakura', 'toxic', 'cap'] as const satisfies readonly WorldSkinId[];
 export const SKIN_OWNERSHIP_SOURCES = ['purchase', 'campaign', 'grant'] as const;
 export type SkinOwnershipSource = (typeof SKIN_OWNERSHIP_SOURCES)[number];
 export type SkinGrantInput = { playerId: string; skinId: WorldSkinId; source: SkinOwnershipSource; now: number };

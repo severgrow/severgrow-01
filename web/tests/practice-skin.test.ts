@@ -59,8 +59,10 @@ describe('the board wears it in practice only', () => {
   it('a signed-in account on /test: practice paints the pick, and leaving practice brings the rival back', async () => {
     signIn();
     const { model, art } = await load();
-    // A player who has won the campaign, so every set of their own is open (skin-locks.test.ts).
+    // A player who has won the campaign, so every set of their own is open (skin-locks.test.ts)...
     model.provideCampaignClears(() => ['c1-10', 'c3-30', 'c4-40', 'c5-50', 'c6-60', 'c8-80', 'c10-100']);
+    // ...and owns the sets the shop sells (owner, 2026-12-03: Sakura, Toxic and Cap are sold).
+    model.setSkinsAllOwned(true);
     model.chooseSkin({ mine: 'sakura' });
     expect(art.faSides()).toEqual(['sakura', 'cap']);
     model.setPracticeOpponent(77);

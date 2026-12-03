@@ -6,13 +6,16 @@
  * sides; Cap and Void close the campaign, and Void (the special one) appears only in the last twenty
  * levels and unlocks only at level 100. Beating a chapter's last level unlocks the set beaten, for
  * the campaign and practice (owner: "Finishing a chapter unlocks that opponent's set").
+ * OWNER CHANGED THE RULE (2026-12-03, "give 2 or 3 for progression and the rest to be sold"): only
+ * Dune (level 30), Ocean (60) and Void (100) are earned; Sakura, Toxic and Cap are sold
+ * (ui/skin-ids.ts SKINS_FOR_SALE). Their chapters still dress you in them: you play them first.
  *
  * 'random' is a set picked by the level number (a retry shows the same), never Void, never the
  * other side's. Pure and deterministic: no DOM, no storage, no clock. Painted by ui/skinChoice.ts
  * (setMatchSkins) where skins are on at all.
  */
 import { CAMPAIGN_LEVELS } from '../../../src/campaign/levels.js';
-import { SKIN_IDS, type SkinId } from '../ui/skin-ids.js';
+import { FREE_SKINS, SKIN_IDS, type SkinId } from '../ui/skin-ids.js';
 
 type Side = SkinId | 'random';
 export type CampaignSkinChapter = { readonly mine: Side; readonly theirs: Side; readonly unlocks: SkinId | null };
@@ -21,11 +24,11 @@ export const CAMPAIGN_SKIN_CHAPTERS: readonly CampaignSkinChapter[] = Object.fre
   { mine: 'forest', theirs: 'ash', unlocks: 'ash' },        //  1-10
   { mine: 'ash', theirs: 'forest', unlocks: null },         // 11-20 (Garden is yours from the start)
   { mine: 'sakura', theirs: 'dune', unlocks: 'dune' },      // 21-30
-  { mine: 'dune', theirs: 'sakura', unlocks: 'sakura' },    // 31-40
-  { mine: 'water', theirs: 'toxic', unlocks: 'toxic' },     // 41-50
+  { mine: 'dune', theirs: 'sakura', unlocks: null },        // 31-40 (Sakura is sold)
+  { mine: 'water', theirs: 'toxic', unlocks: null },        // 41-50 (Toxic is sold)
   { mine: 'toxic', theirs: 'water', unlocks: 'water' },     // 51-60
   { mine: 'cap', theirs: 'random', unlocks: null },         // 61-70
-  { mine: 'random', theirs: 'cap', unlocks: 'cap' },        // 71-80
+  { mine: 'random', theirs: 'cap', unlocks: null },         // 71-80 (Cap is sold)
   { mine: 'dune', theirs: 'void', unlocks: null },          // 81-90
   { mine: 'random', theirs: 'void', unlocks: 'void' },      // 91-100: Void, only here
 ] as const satisfies readonly CampaignSkinChapter[]);
@@ -33,7 +36,7 @@ export const CAMPAIGN_SKIN_CHAPTERS: readonly CampaignSkinChapter[] = Object.fre
 /** The chapters the campaign has (1-based, ten levels each). */
 export const LAST_SKIN_CHAPTER = CAMPAIGN_SKIN_CHAPTERS.length;
 /** The sets every player has from the start. */
-export const STARTING_SKINS: readonly SkinId[] = ['forest', 'ash'];
+export const STARTING_SKINS: readonly SkinId[] = FREE_SKINS;
 
 const chapterOf = (levelNumber: number): number => {
   const n = Number.isFinite(levelNumber) ? Math.floor(levelNumber) : 1;

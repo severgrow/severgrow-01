@@ -11,6 +11,8 @@ import { BACKGROUNDS, TERRITORIES, TERRITORY_IDS } from '../ui/forestAsh.js';
 import type { TerritoryId } from '../ui/forestAsh.js';
 import { SKIN_IDS, SKIN_NAMES, isNewSkinId, skinPreviewCss } from '../ui/skin-catalogue.js';
 import type { PlanetSkin, SkinId } from '../ui/skin-catalogue.js';
+import { EARNED_SKIN_LEVEL } from '../ui/skin-ids.js';
+import type { SkinLock } from '../ui/skin-ids.js';
 import {
   SKIN_SWITCH,
   adoptServerSkin,
@@ -21,6 +23,7 @@ import {
   setSkinOwnership,
   skinChoice,
   skinPickerVisible,
+  skinLockFor,
   skinRevision,
 } from '../ui/skinChoice.js';
 import type { SkinChoice } from '../ui/skinChoice.js';
@@ -67,8 +70,8 @@ const CSS = `
 #world-skin-switch .world-skin-name { grid-row: 2; }
 #world-skin-switch .world-skin-tag { grid-row: 3; }
 /* A LOCKED SET (owner: "very straight forward"): the picture stays, dimmed, and one small lock sits
-   on it. Nothing else changes: same tile, same place, no words. The campaign gives a match set; the
-   Planet's paid sets show only once ownership is switched on. */
+   on it; the tile's own small line says how to get it ("Level 30", "Coming soon"). Same tile, same
+   place. The rules are ui/skin-ids.ts: free, earned in the campaign, or sold. */
 #world-skin-switch .world-skin-lock {
   grid-area: 1 / 1; place-self: center; display: none; width: 18px; height: 18px;
   color: #f6ecd2; pointer-events: none;
@@ -119,8 +122,8 @@ export async function connectSkinSwitch(client: DuelClient, token: string, refre
   } catch {
     /* No answer (an older server, a dropped connection): the browser's own choice stands. */
   }
-  // WHAT THIS ACCOUNT OWNS (paid sets; flag off until payments). A server without the route answers
-  // null: nothing is enforced and every tile stays open, as today.
+  // WHAT THIS ACCOUNT OWNS (bought sets, and the campaign sets the server has verified). A server
+  // without the route answers null: then only the free sets and this device's campaign sets open.
   try {
     const owned = await client.ownedWorldSkins(token);
     if (account !== current || !current) return;
@@ -167,8 +170,20 @@ const tile = (value: string, name: string, tag: string, look: SkinLook): HTMLBut
 /** One small padlock, drawn in the ink colour: a shackle stroke over a filled body. */
 const LOCK_SVG = '<svg viewBox="0 0 18 18" fill="none"><path d="M5.5 8V5.8a3.5 3.5 0 0 1 7 0V8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="3.5" y="8" width="11" height="8" rx="2" fill="currentColor"/></svg>';
 
-/** Mark a tile open or locked. A locked tile keeps its place and focus; a tap on it does nothing. */
-const markLock = (button: HTMLButtonElement, lock: 'campaign' | 'paid' | null): void => {
+/**
+ * Mark a tile open or locked. A locked tile keeps its place and focus; a tap on it does nothing. Its
+ * small second line says how to get it: the campaign level that gives it, or "Coming soon" for a set
+ * the shop will sell (owner, 2026-12-03). An open tile gets its own line back.
+ */
+const markLock = (button: HTMLButtonElement, id: SkinId, lock: SkinLock | null): void => {
+  const tag = button.querySelector<HTMLElement>('.world-skin-tag');
+  const name = SKIN_NAMES[id];
+  if (button.dataset.tag === undefined) button.dataset.tag = tag?.textContent ?? '';
+  const own = button.dataset.tag;
+  const why = lock === 'paid' ? ONLINE.worldSkinSoon
+    : lock === 'campaign' ? ONLINE.worldSkinAtLevel(EARNED_SKIN_LEVEL[id] ?? 100) : own;
+  if (tag) tag.textContent = why;
+  button.setAttribute('aria-label', why ? `${name}. ${why}` : name);
   if (lock) { button.dataset.lock = lock; button.setAttribute('aria-disabled', 'true'); }
   else { delete button.dataset.lock; button.removeAttribute('aria-disabled'); }
 };
@@ -234,7 +249,8 @@ const paint = (): void => {
   const board = section.querySelector<HTMLElement>('[data-group="board"]');
   for (const button of planet?.querySelectorAll<HTMLButtonElement>('.world-skin-tile') ?? []) {
     const on = choice.mine === button.dataset.value;
-    markLock(button, planetSkinOpen(button.dataset.value as PlanetSkin) ? null : 'paid');
+    const value = button.dataset.value as PlanetSkin;
+    markLock(button, value as SkinId, planetSkinOpen(value) ? null : skinLockFor(value as SkinId));
     button.classList.toggle('skin-on', on);
     button.setAttribute('aria-pressed', String(on));
   }
@@ -243,7 +259,7 @@ const paint = (): void => {
   const wearing = choice.mineGame !== null && !gameSkinOpen(choice.mineGame) ? 'forest' : choice.mineGame;
   for (const button of game?.querySelectorAll<HTMLButtonElement>('.world-skin-tile') ?? []) {
     const on = wearing !== null && wearing === button.dataset.value;
-    markLock(button, gameSkinOpen(button.dataset.value as SkinId) ? null : 'campaign');
+    markLock(button, button.dataset.value as SkinId, skinLockFor(button.dataset.value as SkinId));
     button.classList.toggle('skin-on', on);
     button.setAttribute('aria-pressed', String(on));
   }

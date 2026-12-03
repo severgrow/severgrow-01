@@ -54,7 +54,9 @@ const openWithSkins = async (path: string): Promise<{ page: Page; skinned: numbe
       localStorage.setItem(`${p}severgrow.save.v7`, save);
       localStorage.setItem(`${p}severgrow.settings.v1`, JSON.stringify({ coach: false, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: true, speed: 'skip' }));
       localStorage.setItem(`${p}severgrow.duel.identity.v1`, JSON.stringify({ token: 'e2e', playerId: '11111111-1111-4111-8111-111111111111', displayName: 'Cedar', kind: 'account' }));
-      localStorage.setItem(`${p}severgrow.board-skin.v1`, JSON.stringify({ mine: 'sakura', theirs: 'void', mineGame: 'sakura', theirsGame: 'void', background: 'slate' }));
+      // Dune: a set the campaign gives (level 30), so the /test control paints it from local storage
+      // alone (owner, 2026-12-03: Sakura, Toxic and Cap are sold, so they need the account's answer).
+      localStorage.setItem(`${p}severgrow.board-skin.v1`, JSON.stringify({ mine: 'dune', theirs: 'void', mineGame: 'dune', theirsGame: 'void', background: 'slate' }));
       localStorage.setItem(`${p}severgrow.campaign.progress.v3`, JSON.stringify({ unlocked: 100, completed: clears, best: {} }));
     }
   }, [positionSave({ state: fullBoard() }), EVERY_CLEAR] as const);
@@ -63,7 +65,7 @@ const openWithSkins = async (path: string): Promise<{ page: Page; skinned: numbe
   await page.waitForFunction(() => document.querySelectorAll('#board .hex-cell').length >= 30, undefined, { timeout: 60_000 });
   await page.waitForTimeout(600);
   const counts = await page.evaluate(() => ({
-    // A picture of one of the four newer sets (the computer opponent wears Sakura's rival, Cap), by its built file name (sakura-01-<hash>.webp, home-void-<hash>.webp).
+    // A picture of one of the four newer sets (you wear Dune; the computer opponent its rival, Void), by its built file name (sakura-01-<hash>.webp, home-void-<hash>.webp).
     skinned: [...document.querySelectorAll('#board image.default-art-sprite')]
       .filter((n) => /(^|\/)(home-)?(cap|dune|sakura|void)(-0\d)?-[^/]*\.webp/.test(n.getAttribute('href') ?? n.getAttribute('xlink:href') ?? '')).length,
     pictures: document.querySelectorAll('#board .l-tiles image.default-art-sprite').length,

@@ -29,6 +29,24 @@ export const LEGACY_SKIN_IDS = ['forest', 'ash', 'water', 'toxic'] as const sati
 /** Slab: the plain owner colour. A planet appearance, never a game appearance. */
 export const SKIN_COLOUR = 'colour' as const;
 
+/**
+ * HOW A PLAYER GETS EACH SET (owner, 2026-12-03: "give 2 or 3 for progression and the rest to be
+ * sold"; my proposal, answered "Ok do it"). The one list the picker, the board, the planet and the
+ * server (server/src/seeds/types.ts CAMPAIGN_SKIN_LEVELS) agree on:
+ *   - Garden and Volcano are everyone's from the start;
+ *   - Dune, Ocean and Void are EARNED by clearing campaign level 30, 60 and 100 (Void is never sold);
+ *   - Sakura, Toxic and Cap are SOLD. Until the shop opens they show a padlock and "Coming soon".
+ * The campaign still dresses you in a paid set for its chapters (player/opponent-skin.ts): you play
+ * it before you buy it.
+ */
+export const FREE_SKINS = ['forest', 'ash'] as const satisfies readonly SkinId[];
+export const EARNED_SKIN_LEVEL: Readonly<Partial<Record<SkinId, number>>> = Object.freeze({ dune: 30, water: 60, void: 100 });
+export const SKINS_FOR_SALE = ['sakura', 'toxic', 'cap'] as const satisfies readonly SkinId[];
+/** Why a set is closed to you: a campaign level still to clear, or the shop. */
+export type SkinLock = 'campaign' | 'paid';
+export const skinLockKind = (id: SkinId): SkinLock | null =>
+  (FREE_SKINS as readonly SkinId[]).includes(id) ? null : (SKINS_FOR_SALE as readonly SkinId[]).includes(id) ? 'paid' : 'campaign';
+
 /** What the PLANET shows: a real skin, or the plain owner colour. */
 export type PlanetSkin = SkinId | typeof SKIN_COLOUR;
 /** What a MATCH shows: always a real skin (there are no plain-colour board tiles). */

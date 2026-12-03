@@ -38,6 +38,7 @@ const load = async (stored?: unknown, signedIn = true) => {
   if (signedIn) signIn();
   const model = await import('../src/ui/skinChoice.js');
   model.provideCampaignClears(() => EVERY_CLEAR);
+  model.setSkinsAllOwned(true); // and owns the sets the shop sells (2026-12-03): every set is theirs
   const art = await import('../src/ui/forestAsh.js');
   return { model, art };
 };
