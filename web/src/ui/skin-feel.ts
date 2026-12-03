@@ -42,26 +42,26 @@ export type SkinFeel = {
 export const FEEL_MAX_PARTICLES = 8;
 
 export const SKIN_FEEL: Readonly<Record<TerritoryId, SkinFeel>> = {
-  forest: { look: 'leaves and grass bits', shape: 'leaf', colours: ['#7fbf4a', '#a6d65e', '#4f8f2e'], count: 5, ms: 760, out: 16, lift: -4, spin: 170, grow: [1, 0.8], easing: 'cubic-bezier(.2,.7,.4,1)' },
-  ash: { look: 'embers', shape: 'ember', colours: ['#ffb347', '#ff7a1f', '#ffd76a'], count: 6, ms: 820, out: 7, lift: 26, spin: 0, grow: [1, 0.3], easing: 'cubic-bezier(.25,.6,.4,1)' },
-  water: { look: 'droplets', shape: 'drop', colours: ['#9fdcff', '#58b7ee', '#e2f5ff'], count: 5, ms: 640, out: 14, lift: 12, spin: 0, grow: [1, 0.7], easing: 'cubic-bezier(.15,.75,.45,1)' },
-  toxic: { look: 'bubbles', shape: 'bubble', colours: ['#c4ff5a', '#8be83f', '#eaffa8'], count: 4, ms: 720, out: 8, lift: 20, spin: 0, grow: [0.6, 1.35], easing: 'cubic-bezier(.3,.5,.5,1)' },
-  cap: { look: 'spores', shape: 'spore', colours: ['#f6ead0', '#ead6aa', '#f2ede4'], count: 7, ms: 860, out: 15, lift: 9, spin: 0, grow: [0.8, 1.1], easing: 'cubic-bezier(.1,.6,.3,1)' },
-  dune: { look: 'a sand puff', shape: 'sand', colours: ['#ecd093', '#d8b067', '#f6e2b8'], count: 8, ms: 620, out: 19, lift: 3, spin: 0, grow: [1, 0.6], easing: 'cubic-bezier(.1,.8,.3,1)' },
-  sakura: { look: 'petals', shape: 'petal', colours: ['#ffc4d8', '#ffa3c2', '#ffe6ee'], count: 5, ms: 880, out: 15, lift: -9, spin: 220, grow: [1, 0.85], easing: 'cubic-bezier(.25,.55,.45,1)' },
-  void: { look: 'stars', shape: 'star', colours: ['#e2d6ff', '#f2ede4', '#b39bff'], count: 5, ms: 700, out: 15, lift: 4, spin: 90, grow: [0.3, 1], easing: 'cubic-bezier(.2,.7,.35,1)' },
+  forest: { look: 'leaves and grass bits', shape: 'leaf', colours: ['#d4f07e', '#a9dc5c', '#eef8a8'], count: 5, ms: 760, out: 34, lift: -6, spin: 170, grow: [1, 0.8], easing: 'cubic-bezier(.2,.7,.4,1)' },
+  ash: { look: 'embers', shape: 'ember', colours: ['#ffb347', '#ff7a1f', '#ffd76a'], count: 6, ms: 820, out: 12, lift: 46, spin: 0, grow: [1, 0.3], easing: 'cubic-bezier(.25,.6,.4,1)' },
+  water: { look: 'droplets', shape: 'drop', colours: ['#9fdcff', '#58b7ee', '#e2f5ff'], count: 5, ms: 640, out: 28, lift: 18, spin: 0, grow: [1, 0.7], easing: 'cubic-bezier(.15,.75,.45,1)' },
+  toxic: { look: 'bubbles', shape: 'bubble', colours: ['#c4ff5a', '#8be83f', '#eaffa8'], count: 4, ms: 720, out: 14, lift: 38, spin: 0, grow: [0.6, 1.35], easing: 'cubic-bezier(.3,.5,.5,1)' },
+  cap: { look: 'spores', shape: 'spore', colours: ['#bff5e6', '#8fe8cf', '#f2ede4'], count: 7, ms: 860, out: 30, lift: 14, spin: 0, grow: [0.8, 1.1], easing: 'cubic-bezier(.1,.6,.3,1)' },
+  dune: { look: 'a sand puff', shape: 'sand', colours: ['#8f5f2a', '#b98443', '#f0d59c'], count: 8, ms: 620, out: 40, lift: 5, spin: 0, grow: [1.3, 0.8], easing: 'cubic-bezier(.1,.8,.3,1)' },
+  sakura: { look: 'petals', shape: 'petal', colours: ['#ffc4d8', '#ffa3c2', '#ffe6ee'], count: 5, ms: 880, out: 32, lift: -14, spin: 220, grow: [1, 0.85], easing: 'cubic-bezier(.25,.55,.45,1)' },
+  void: { look: 'stars', shape: 'star', colours: ['#e2d6ff', '#f2ede4', '#b39bff'], count: 5, ms: 700, out: 30, lift: 6, spin: 90, grow: [0.3, 1], easing: 'cubic-bezier(.2,.7,.35,1)' },
 };
 
 const circle = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 const SHAPES: Readonly<Record<Shape, (x: number, y: number) => string>> = {
-  leaf: (x, y) => `M${x - 3.2} ${y}Q${x} ${y - 2.6} ${x + 3.2} ${y}Q${x} ${y + 2.6} ${x - 3.2} ${y}Z`,
-  ember: (x, y) => circle(x, y, 1.3),
-  drop: (x, y) => `M${x} ${y - 3}Q${x + 2.3} ${y + 0.6} ${x} ${y + 1.9}Q${x - 2.3} ${y + 0.6} ${x} ${y - 3}Z`,
-  bubble: (x, y) => circle(x, y, 2.2),
-  spore: (x, y) => circle(x, y, 1.1),
-  sand: (x, y) => circle(x, y, 0.85),
-  petal: (x, y) => `M${x} ${y - 2.8}Q${x + 2.8} ${y - 0.8} ${x} ${y + 2.6}Q${x - 2.8} ${y - 0.8} ${x} ${y - 2.8}Z`,
-  star: (x, y) => star(x, y, 3),
+  leaf: (x, y) => `M${x - 6} ${y}Q${x} ${y - 4.8} ${x + 6} ${y}Q${x} ${y + 4.8} ${x - 6} ${y}Z`,
+  ember: (x, y) => circle(x, y, 2.4),
+  drop: (x, y) => `M${x} ${y - 5.4}Q${x + 4.2} ${y + 1.1} ${x} ${y + 3.4}Q${x - 4.2} ${y + 1.1} ${x} ${y - 5.4}Z`,
+  bubble: (x, y) => circle(x, y, 4),
+  spore: (x, y) => circle(x, y, 2),
+  sand: (x, y) => circle(x, y, 2.3),
+  petal: (x, y) => `M${x} ${y - 5}Q${x + 5} ${y - 1.4} ${x} ${y + 4.6}Q${x - 5} ${y - 1.4} ${x} ${y - 5}Z`,
+  star: (x, y) => star(x, y, 5.5),
 };
 
 export type FeelParticle = {
@@ -104,6 +104,9 @@ export const feelParticles = (set: TerritoryId, x: number, y: number, f: number)
       frames: [
         { offset: 0, transform: `translate(0px,0px) rotate(0deg) scale(${g0})`, opacity: 0 },
         mid,
+        // Holds most of its strength until late: the whole move is eased out, so without this the
+        // particles would be half faded while still close to the tile.
+        { offset: 0.82, opacity: 0.8 },
         { offset: 1, transform: `translate(${dx}px,${dy}px) rotate(${spin}deg) scale(${g1})`, opacity: 0 },
       ],
       ms: s.ms * f,
@@ -117,7 +120,8 @@ export const feelParticles = (set: TerritoryId, x: number, y: number, f: number)
 /** Scoped to the particles themselves (class `skin-feel`, direct children of the board's fx layer). */
 export const SKIN_FEEL_CSS = `
 .l-fx > .skin-feel { transform-box: fill-box; transform-origin: center; pointer-events: none; }
-.l-fx > .skin-feel.ring { fill-opacity: .25; stroke-width: .7; }
+.l-fx > .skin-feel:not(.ring) { stroke: rgba(22, 16, 12, .45); stroke-width: .8; paint-order: stroke; }
+.l-fx > .skin-feel.ring { fill-opacity: .25; stroke-width: 1.2; }
 `;
 
 type Budget = { take(n: number): number; free(n: number): void };
