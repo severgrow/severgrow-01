@@ -87,12 +87,18 @@ Checked on 2026-12-03, in a Linux container:
 - the file Google Play takes also builds (`bundleRelease`, a 12.4 MB `app-release.aab`), unsigned,
   because no upload key exists yet.
 
+Checked the same day on GitHub (the first run of **Build the apps**, on the work's own branch):
+
+- Android: the `.apk` and the unsigned `.aab` were built against the real game server;
+- iOS: the project **compiles** on a Mac, for the iPhone simulator, without signing.
+
 **Never checked — no phone, no Mac, no store account was available:**
 
 - the app has **not been run on any phone or emulator**: launch picture, safe areas, sound, touch,
   the Planet's graphics, Back, sharing and the sign-in round trip are all untested on a device;
-- the iOS project has **never been compiled** (it needs a Mac; the workflow's first run is the test);
-- the signing steps in the workflow have never run (they need the secrets below).
+- the iOS app has never been built **for a real iPhone**: that build needs Apple signing, and the
+  simulator build above proves only that the project compiles;
+- the signing and TestFlight steps in the workflow have never run (they need the secrets below).
 
 Treat the first builds as test builds. [`DEVICE-AND-QUALITY-CHECKS.md`](DEVICE-AND-QUALITY-CHECKS.md)
 is the list to walk through with a phone in hand.
