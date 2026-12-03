@@ -8,6 +8,12 @@
 //   - the Planet row shows locks only once the server says ownership is enforced (payments); until
 //     then (or on a server without the route) every set stays open, exactly as today;
 //   - a lock is a picture: a dimmed thumb and one padlock, no words.
+// OWNER CHANGED THE RULE FOR NOW (2026-12-03): "on /test make it so player owns all of the tiles, and
+// can change in planet menu view --- when we promote we'll remove from them and do unlocking/buying
+// skins thing". So today every set is open on /test (`skinsAllOwned()`), pinned in the first block.
+// The locks above are kept, switched off, for the promote: the blocks after it run with the switch
+// off (`setSkinsAllOwned(false)`), so the machinery stays proven.
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeDom } from './helpers/fake-dom.js';
 import type { FakeEl } from './helpers/fake-dom.js';
@@ -24,11 +30,12 @@ const signIn = () => data.set('severgrow.duel.identity.v1', JSON.stringify({
   token: 'tok', playerId: '11111111-1111-4111-8111-111111111111', displayName: 'Cedar', kind: 'account',
 }));
 
-const load = async () => {
+const load = async (allOwned = false) => {
   vi.resetModules();
   const switchModule = await import('../src/online/skin-switch.js');
   const model = await import('../src/ui/skinChoice.js');
   const art = await import('../src/ui/forestAsh.js');
+  if (!allOwned) model.setSkinsAllOwned(false);
   return { switchModule, model, art };
 };
 beforeEach(() => { data.clear(); signIn(); });
@@ -36,6 +43,29 @@ beforeEach(() => { data.clear(); signIn(); });
 const locks = (box: FakeEl, group: 'planet' | 'game') => Object.fromEntries(
   box.querySelector(`[data-group="${group}"]`)!.querySelectorAll('.world-skin-tile')
     .map((t) => [t.dataset.value!, t.dataset.lock ?? null]));
+
+describe('today on /test every player owns every set (owner, 2026-12-03)', () => {
+  it('a brand-new account wears any set in a match and on the planet; no tile is locked', async () => {
+    const { switchModule, model, art } = await load(true);
+    expect(model.skinsAllOwned()).toBe(true);
+    for (const id of art.TERRITORY_IDS) {
+      expect(model.gameSkinOpen(id), id).toBe(true);
+      expect(model.planetSkinOpen(id), id).toBe(true);
+    }
+    model.setSkinOwnership({ owned: [], enforced: true });
+    expect(model.planetSkinOpen('void')).toBe(true);
+    model.chooseSkin({ mine: 'void' });
+    expect(art.faSides()[0]).toBe('void');
+    const box = pane();
+    switchModule.mountSkinSwitch(box as never);
+    expect(Object.values(locks(box, 'game')).every((v) => v === null)).toBe(true);
+    expect(Object.values(locks(box, 'planet')).every((v) => v === null)).toBe(true);
+  });
+  it('the unlock moment stays quiet while everything is owned (nothing new to give)', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    expect(main).toContain('if (won && !skinsAllOwned()) skinUnlock?.offer(won);');
+  });
+});
 
 describe('your own side wears what the campaign gave you', () => {
   it('a new player: Garden and Volcano; a stored pick of a set not won yet paints Garden', async () => {

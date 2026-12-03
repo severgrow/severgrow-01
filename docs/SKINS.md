@@ -311,7 +311,14 @@ The chapter pair wins over the picker while a campaign level is played:
 
 "Random" is fixed per level (a hash of the level number), never Void and never the other side.
 
-**Who may wear what.** Garden and Volcano are free everywhere. A match set is open once its chapter
+**For now, on /test, every player owns every set** (owner, 2026-12-03: "on /test make it so player
+owns all of the tiles, and can change in planet menu view --- when we promote we'll remove from them
+and do unlocking/buying skins thing"). `skinsAllOwned()` in `web/src/ui/skinChoice.ts` is on: no
+padlocks, any set on the planet and in a match, and the unlock moment stays quiet. The rules below
+are built and tested but switched off; **at the promote, `setSkinsAllOwned(false)` (or flip the
+`allOwned` default) turns them on.** The campaign's chapter pairs still apply inside campaign levels.
+
+**Who may wear what (switched off for now).** Garden and Volcano are free everywhere. A match set is open once its chapter
 is cleared (`unlockedByCampaign`). On the planet every set is open until ownership is enforced;
 after that, Garden, Volcano and the sets the server lists as owned. **Void is earned at level 100
 only and is never sold.** Locked tiles in the picker are dimmed with a padlock, `aria-disabled`, and

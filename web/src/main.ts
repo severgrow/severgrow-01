@@ -132,7 +132,7 @@ import { screenArrival } from './ui/screen-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
 import { BOARD_MARGIN, HEIGHTS, LIVE_CARD_CEILING, SLIM_HUD, boardUnits, computeLayout, fanSlots, setBoardShape, setFixedBoardOrient, setSlimHud, THUMB } from './logic/layout.js';
 import { mountSkinSwitch } from './online/skin-switch.js';
-import { SKIN_SWITCH, boardSidesFor, provideCampaignClears, setCampaignSkins, setPracticeOpponent, skinPickerVisible } from './ui/skinChoice.js';
+import { SKIN_SWITCH, boardSidesFor, provideCampaignClears, setCampaignSkins, setPracticeOpponent, skinPickerVisible, skinsAllOwned } from './ui/skinChoice.js';
 import { mountSkinFeel, preloadSets } from './ui/skin-feel.js';
 import type { Thumb } from './logic/layout.js';
 import { comboGroups, handOrder, nextSort } from './logic/hand.js';
@@ -3541,7 +3541,8 @@ function afterPlay(p: Played, by: Player, advice: Advice | null) {
             // A CHAPTER'S LAST LEVEL, FIRST WIN: the set beaten is yours (player/opponent-skin.ts).
             // The picture rises once the victory card leaves (player/skin-unlock.ts).
             const won = unlockForLevel(campaignLevel.id);
-            if (won) skinUnlock?.offer(won);
+            // Quiet while every set is already yours (ui/skinChoice.ts skinsAllOwned, owner 2026-12-03).
+            if (won && !skinsAllOwned()) skinUnlock?.offer(won);
             forgetAccountClears(store);
             keepProgress?.note('level-clear');
             // Signed-in: push the further-ahead snapshot when the network is up (silent if not).

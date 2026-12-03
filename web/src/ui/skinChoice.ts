@@ -197,7 +197,23 @@ let campaignClears: () => readonly string[] = () => [];
  * set you have not won yet is exactly what you see it wear.
  */
 export const unlockedGameSkins = (): readonly SkinId[] => unlockedByCampaign(campaignClears());
-export const gameSkinOpen = (id: SkinId): boolean => unlockedGameSkins().includes(id);
+
+/**
+ * EVERY PLAYER OWNS EVERY SET, FOR NOW (owner, 2026-12-03: "on /test make it so player owns all of
+ * the tiles, and can change in planet menu view --- when we promote we'll remove from them and do
+ * unlocking/buying skins thing"). While this is on, no set is locked anywhere (match row, Planet row,
+ * your own board, your own land) and the unlock moment stays quiet. The earning and buying rules
+ * below are kept as they are; switching this off at the promote turns them on.
+ */
+let allOwned = true;
+export const skinsAllOwned = (): boolean => allOwned;
+export const setSkinsAllOwned = (on: boolean): void => {
+  if (allOwned === on) return;
+  allOwned = on;
+  announce();
+};
+
+export const gameSkinOpen = (id: SkinId): boolean => allOwned || unlockedGameSkins().includes(id);
 
 /**
  * THE SETS YOU MAY WEAR ON THE PLANET AND ONLINE (owner, 2026-12-03: "to use them in online games
@@ -213,7 +229,7 @@ export const setSkinOwnership = (next: { owned: readonly string[]; enforced: boo
   if (JSON.stringify(ownership) !== was) announce();
 };
 export const planetSkinOpen = (id: PlanetSkin): boolean =>
-  id === SKIN_COLOUR || !ownership?.enforced || ownership.owned.includes(id);
+  allOwned || id === SKIN_COLOUR || !ownership?.enforced || ownership.owned.includes(id);
 
 /** The name of the set you wear, for the profile: your Planet set, else the one your board wears. */
 export const ownSkinName = (): string => {
