@@ -98,6 +98,23 @@ try {
       assert(box.left >= geometry.panel.left && box.right <= geometry.panel.right, `${id}: fits sheet width`);
       assert(box.height >= 44 || id === 'sound' || id === 'vibration' || id === 'reduceMotion' || id === 'largeText' || id === 'guide', `${id}: 44px button target`);
     }
+    // A SWITCH STAYS ON ITS LABEL'S LINE (0.9 polish, 2026-12-04). A long label ("Share anonymous
+    // usage stats") used to push its switch onto a line of its own at 320px, so it sat under the
+    // label, apart from the words it answers. The label now wraps inside its half of the row and the
+    // switch stays beside it, on the right, at full size.
+    const switches = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#sheet-settings .row')]
+      .filter((row) => row.getClientRects().length && row.querySelector(':scope > input[type="checkbox"]'))
+      .map((row) => {
+        const label = row.querySelector(':scope > span')!.getBoundingClientRect();
+        const knob = row.querySelector(':scope > input')!.getBoundingClientRect();
+        const box = row.getBoundingClientRect();
+        return { name: row.textContent!.trim(), beside: knob.left >= label.right && knob.top < label.bottom && knob.bottom > label.top, right: Math.round(box.right - knob.right), w: knob.width, h: knob.height };
+      }));
+    assert(switches.length >= 4, `the sheet has its switch rows (${switches.length})`);
+    for (const s of switches) {
+      assert(s.beside, `${s.name}: the switch sits beside its label, not under it (${JSON.stringify(s)})`);
+      assert(s.right === switches[0]!.right && s.right >= 0 && s.right <= 4 && s.w === 48 && s.h === 28, `${s.name}: the switch keeps its column and size (${JSON.stringify(s)})`);
+    }
     // SPEED IS NOT OFFERED WHERE IT CANNOT BE KEPT (owner, 2026-11-15: "remove the Speed control
     // instead — don't show a setting that doesn't stick"). `speed` is a fixed default on these
     // channels (logic/settings.ts), so the whole row is gone from this sheet: no layout box (so no
