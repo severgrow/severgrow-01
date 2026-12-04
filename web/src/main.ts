@@ -29,7 +29,6 @@ import { mountMatchChat } from './online/chat/view.js';
 import { getOnlineSession, isOnlineDuel, setOnlineSession } from './online/duel-runtime.js';
 import { hideLobbySurfaces } from './online/lobby-exit.js';
 import { TURN_REPLAY } from './online/replay-copy.js';
-import { runRematch } from './online/rematch.js';
 // Futasaku in the browser. You (player 1) against the computer. All rules come from the
 // engine in src/engine; this file only draws, animates and listens. The game state
 // lives in a Session; the board on screen is shown through an AnimQueue whose last
@@ -55,7 +54,6 @@ import { outcomeCue } from './player/outcome-light.js';
 import { pulseAmbientLight } from './ui/ambient-light.js';
 import type { OutcomeLight } from './player/atmosphere.js';
 import { planetSnapshot } from './online/world-planet.js';
-import { gameHighlights } from './logic/highlights.js';
 import { SEED_BALANCE_KEY, parseBalance } from './logic/finish-window.js';
 import { EMPTY_SEL, futa04OneTap, growControls, heldMoveSign, isBoardAction, kindCards, kindOf, moveButtons, onlyChoice, playNow, playNowBlast, shortKindLabel, sproutKind, targetHexes, targetKinds, usableCards } from './logic/interaction.js';
 import type { Sel } from './logic/interaction.js';
@@ -78,7 +76,6 @@ import {
   naturalBloomStart,
   hexAtPoint,
   hexesAlong,
-  keyStep,
   onlyPlacement,
   paintDragBegin,
   paintEnter,
@@ -102,7 +99,6 @@ import { blitzTimeoutAction } from './logic/blitz.js';
 import { impactPlan } from './logic/impact.js';
 import type { ImpactKind } from './logic/impact.js';
 import { extrasOn, guardFrame } from './player/frame-guard.js';
-import { shareCard } from './ui/sharecard.js';
 import { feel, observeLongTasks, perfStart, perfStep } from './logic/perf.js';
 import { installPress } from './logic/press.js';
 import { attachSchedulerPause, scheduler } from './logic/scheduler.js';
@@ -110,7 +106,7 @@ import { mountHiddenPause } from './ui/hidden-pause.js';
 import { mountViewportGuard } from './ui/viewport-guard.js';
 import { clearTiming, mark as markTiming, timingEnabled, timingLog } from './logic/timing.js';
 import { DECK_BEAT, SCORE_BEAT, deckMoment, scorePopDelay, scoreProgress, splashPlan, sporesHome } from './logic/candy.js';
-import { CUT_REPLAY_SPEED, cutPlan } from './logic/cut.js';
+import { cutPlan } from './logic/cut.js';
 import type { CutInput } from './logic/cut.js';
 import { EASE, BREATH, MOTION, PINNED, breathAmpStep, breathPeriodOf, breathPhaseOf, motionAllowed } from './logic/motion.js';
 import { turnGlowMs, turnGlowPlan } from './logic/turn-glow.js';
@@ -144,7 +140,6 @@ import type { DifficultyId } from './logic/difficulty.js';
 import { describe, resultReason, resultTitle } from './logic/log.js';
 import { SAVE_KEY, decodeSave, encodeSave } from './logic/persist.js';
 import { tapAgainPlays, throwFlight, throwPileAction } from './logic/throw-pile.js';
-import { undoIntent } from './logic/undo.js';
 import {
   goalReachable, lessonAllows, lessonBeat, openingDisplay, lessonFor, lessonIsFree, lessonLocked, lessonOffersBloom, lessonOpening,
   presentedLessonBeat, suggestMove, LESSONS,
@@ -171,7 +166,6 @@ import {
   dealsRandomly,
   currentLevel,
   isUnlocked,
-  nextCampaignLevel,
   parseProgress,
   serializeProgress,
   unlockedThrough,
@@ -276,8 +270,6 @@ import type { Overlay } from './ui/board.js';
 import { askBot } from './ui/botClient.js';
 import { anim, cardFace, createEffects, heavyShakeFrames, removeAfter, shakeFrames, suitClass } from './ui/effects.js';
 import { spinSelected, throwSpinKey } from './ui/throw-boomerang.js';
-import { mountDragLayer } from './ui/drag-layer.js';
-import { PILE_GRAB_PX } from './logic/drag.js';
 import { fillIcons, ICONS } from './ui/icons.js';
 import { getPixelGrid, setPixelGrid } from './ui/geom.js';
 import { onPhotosReady, photosForOrientation, warmPhotos } from './ui/photo.js';
@@ -320,10 +312,11 @@ import { mountPlanetLockup } from './player/planet-lockup.js';
 import { holdStars, mountSpaceBackdrop, spaceBackdrop } from './player/space-backdrop.js';
 import { backdropHeld, mountBackdropGate, onBackdropChange, refreshBackdropGate } from './ui/render-gate.js';
 import { $, BOT, HUMAN, freshCoach, store } from './app/shared.js';
-import type { CoachProgress, OnlineLobbyCtl } from './app/shared.js';
+import type { CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
 import { mountCampaignScreen } from './app/campaign-screen.js';
 import { mountFinish } from './app/finish.js';
 import { mountMenuKeys } from './app/menu-keys.js';
+import { mountMatchKeys } from './app/match-keys.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -9406,13 +9399,7 @@ function onCardTap(id: number) {
 
 // ---------- painting a Bloom (v0.7) ----------
 
-type Ptr = { id: number; last: Pt; start: Pt; moved: boolean; downKey: string | null; type: string; cur: string | null; viewport: string };
-type DrawUi = {
-  shape: string[]; reverse: boolean; desk: Desk; ptr: Ptr | null; msg: string | null;
-  mouseLast?: Pt | null; redraw?: boolean; suggested?: boolean;
-  /** Natural first tile from beginBloomKind — first tap must not undo it. */
-  autoStart?: boolean;
-};
+// (The painting's pointer and state types, Ptr and DrawUi, are in app/shared.ts.)
 const DRAW0: DrawUi = { shape: [], reverse: false, desk: DESK_IDLE, ptr: null, msg: null };
 let draw: DrawUi = { ...DRAW0 };
 let drawFrame = 0;
@@ -10280,553 +10267,51 @@ const { clearLessonSaveNotice, tearDownOnlineDuel, onlineEntryIntent } = mountMe
   get tutorialReplay() { return tutorialReplay; },
 });
 
-// ---------- drag layer (an extra path on top of the taps) ----------
-// A drag only ever plays an action the engine already lists as legal, so it can never fire
-// something a tap could not in the same state. A move under 10px stays a tap: this layer
-// only steps in past the threshold, and it suppresses the click that would otherwise
-// double-fire a committed drag. Taps, buttons, the Confirm setting and board painting are
-// untouched.
-const dragLayer = mountDragLayer({
-  canDrag: () => !!session && myTurn() && !busy() && session.state.phase !== 'GAME_OVER',
-  view: () => session?.view ?? null,
-  legal: () => (session && myTurn() && !busy() ? session.legal : []),
-  sel: () => session?.sel ?? EMPTY_SEL,
-  keyAt: (x, y) => board.keyAtClient(x, y, dragInv),
-  pointOf: (key) => {
-    const p = board.screenPoint(key);
-    return { x: p.x, y: p.y };
-  },
-  overDiscardPile: (x, y) => {
-    // Throw drop: discard pile (+ grab radius / band above it) and cockpit chrome, but not
-    // the action buttons / bloom menu / context controls, and not the hand.
-    const discard = $('discard');
-    const r = discard.getBoundingClientRect();
-    const dx = Math.max(r.left - x, 0, x - r.right);
-    const dy = Math.max(r.top - y, 0, y - r.bottom);
-    if (Math.hypot(dx, dy) <= PILE_GRAB_PX) return true;
-    // Common aim: drag up into the column above the pile.
-    if (x >= r.left - PILE_GRAB_PX && x <= r.right + PILE_GRAB_PX && y < r.top && y >= r.top - 140) return true;
-    if (!IS_FUTA04 || !session || session.view.phase !== 'DISCARD') return false;
-    const box = document.getElementById('futa04-box');
-    if (!box) return false;
-    const br = box.getBoundingClientRect();
-    if (x < br.left || x > br.right || y < br.top || y > br.bottom) return false;
-    const stack = typeof document.elementsFromPoint === 'function'
-      ? document.elementsFromPoint(x, y)
-      : [document.elementFromPoint(x, y)].filter((el): el is Element => !!el);
-    for (const el of stack) {
-      if (el.closest?.('.drag-ghost, #smart-led-window, #smart-led-bloom, #smart-spill')) continue;
-      if (el.closest?.('#hand, #futa04-actions, #smart-context, #smart-bloom, #moves, button, .bloom-options, .bloom-toggle')) return false;
-      if (el.closest?.('#discard, #futa04-box')) return true;
-    }
-    return false;
-  },
-  bloomReverse: () => draw.reverse,
-  setThrowZone: (on) => {
-    document.getElementById('futa04-box')?.classList.toggle('drag-throw-zone', on);
-  },
-  commit: (a, _mode, from) => {
-    // A pile tap / drag draws at once. Drag/flick throw commits on release (the gesture is
-    // the confirmation); card taps still select / deselect.
-    if (a.t === 'Draw') {
-      vibrate(settings.vibration, 12);
-      return humanPlay(a);
-    }
-    if (IS_FUTA04 && a.t === 'Discard') {
-      vibrate(settings.vibration, 12);
-      // Every throw gesture gets the boomerang now (owner, 2026-10-25): the swipe, and the drop on
-      // the pile. `from` is the released ghost's box, so the flight continues where the card was.
-      return humanPlay(a, from ? { flightFrom: from } : {});
-    }
-    if (asksConfirm(a)) {
-      session?.preset(a);
-      render();
-      return;
-    }
-    humanPlay(a);
-  },
-  // A started move shorter than SWIPE_TAP_PX is still a tap: it selects, or deselects the card
-  // the player already picked (never throws — that is what confused testers).
-  tap: (cardId) => onCardTap(cardId),
-  openBloom: (cardId, key) => {
-    if (!session) return;
-    session.cancel();
-    const groups = bloomKindsForCard(cardId);
-    if (groups.length === 1) {
-      beginBloomKind(groups[0]!.kind, cardId);
-      // Drag-drop onto a legal start is the player's first tile (not an auto-plant).
-      const combo = comboFor(session.view, session.legal, session.sel);
-      const reverse = draw.reverse;
-      if (combo && key && drawStarts(combo, reverse).has(key)) {
-        draw = { ...DRAW0, reverse, shape: paintEnter(combo, [], key, reverse) };
-      }
-    } else {
-      session.sel = { card: cardId, hex: null, kind: null, option: 0 };
-      bloomMenu = groups.length > 1;
-    }
-    render();
-    if (draw.shape.length) paintDraw();
-  },
-  led: (word) => smartCockpit?.led(word === 'MEGA' ? 'BLAST' : word),
-  onShape: (shape) => {
-    // Mirror a Bloom drag into the board's existing paint ghost, only when the board is not
-    // itself being painted (one gesture at a time). Empty clears it.
-    if (!session || draw.ptr) return;
-    if (!shape.length) {
-      draw = { ...draw, shape: [] };
-      board.ghost(null);
-      return;
-    }
-    draw = { ...draw, shape: [...shape], msg: null };
-    paintDraw();
-  },
-  onCardFocus: (cardId) => {
-    if (!session) {
-      dragSel = null;
-      return;
-    }
-    if (cardId === null) {
-      dragSel = null;
-      refreshBoardDrag();
-      return;
-    }
-    const kind = session.sel.kind?.startsWith('bloom-') ? session.sel.kind : null;
-    dragSel = { card: cardId, hex: null, kind, option: 0 };
-    refreshBoardDrag();
-  },
-  onRecipeFocus: (kind) => {
-    dragSel = kind ? { card: null, hex: null, kind, option: 0 } : null;
-    refreshBoardDrag();
-  },
-  onHoverKey: (key) => {
-    if (dragHoverKey === key) return;
-    dragHoverKey = key;
-    refreshBoardDrag();
-  },
-  onDragBegin: () => {
-    // Measure the screen-to-board matrix once per drag, not once per pointer move.
-    dragInv = board.screenCTMInverse();
-  },
-  onDragEnd: () => {
-    dragInv = null;
-    dragHoverKey = null;
-  },
-  onEnterTarget: () => {
-    const hp = hapticFor('press', settings);
-    if (hp) vibrate(true, hp as number | number[]);
-  },
-  reducedMotion: () => settings.reduceMotion || motion() === 0,
-  flyBack: (from, to) => flyBack(from, to, timeScale(), true),
-});
-dragLayer.attachHand($('hand'));
-dragLayer.attachDeck($('deck'));
-dragLayer.attachDiscard($('discard'));
-dragLayer.attachCombinations($('game'));
-// Tap empty board chrome (gaps — not hexes/targets/ghosts) after Grow → skip Bloom to Throw,
-// or step back one Bloom paint hex. Capture is off so draw/paint handlers win on real hexes.
-$('board-wrap').addEventListener('pointerup', (event) => {
-  if (!IS_FUTA04 || event.button === 2) return;
-  const t = event.target as Element | null;
-  if (!t) return;
-  if (t.closest('.hex-cell, .target, .ghost, .ghost-tile, .receptive-well, .selected, button, a, .card, #hand, #moves, #futa04-actions')) return;
-  // A hit on the SVG grid that resolves to a hex is painting / placing — leave it alone.
-  if (t.closest('#board') && board.keyAtClient(event.clientX, event.clientY)) return;
-  if (trySkipBloomToThrow()) return;
-  if (bloomStepBack()) return;
-});
-if (FEATURES.weakTools) bind('tool-weak', () => {
-  settings = { ...settings, weakSpots: !settings.weakSpots };
-  saveSettings();
-  render();
-});
-if (FEATURES.weakTools) bind('tool-targets', () => {
-  showOpps = !showOpps;
-  render();
-});
-bind('tool-skip', () => {
-  pill.skip();
-  fastForward();
-});
-bind('tool-replay', () => {
-  if ($('tool-replay').hasAttribute('data-lesson-repeat')) toggleLessonRepeat();
-  else replayLastTurn();
-});
-// Step 3 item 7: the corner tools' tooltips: hover (mouse), long-press (touch), and once
-// automatically the first time they appear (one at a time, a few seconds each)
-{
-  const tip = $('ctool-tip');
-  let timer = 0;
-  const show = (b: HTMLElement, ms = 0) => {
-    const wrap = $('board-wrap').getBoundingClientRect();
-    const r = b.getBoundingClientRect();
-    tip.textContent = b.dataset.tip ?? '';
-    tip.hidden = false;
-    const right = r.left - wrap.left > wrap.width / 2;
-    const below = r.top - wrap.top < wrap.height / 2;
-    tip.style.left = right ? '' : `${r.left - wrap.left}px`;
-    tip.style.right = right ? `${wrap.right - r.right}px` : '';
-    tip.style.top = below ? `${r.bottom - wrap.top + 6}px` : '';
-    tip.style.bottom = below ? '' : `${wrap.bottom - r.top + 6}px`;
-    clearTimeout(timer);
-    if (ms) timer = window.setTimeout(() => (tip.hidden = true), ms);
-  };
-  const hide = () => {
-    clearTimeout(timer);
-    tip.hidden = true;
-  };
-  for (const b of document.querySelectorAll<HTMLElement>('.ctool')) {
-    b.title = '';
-    b.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && show(b));
-    b.addEventListener('pointerleave', hide);
-    let press = 0;
-    b.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse') press = window.setTimeout(() => show(b, 2200), 450);
-    });
-    for (const ev of ['pointerup', 'pointercancel'] as const) b.addEventListener(ev, () => clearTimeout(press));
-  }
-  const KEY = 'severgrow.ctools.seen';
-  /** The first time the tools show in a game: name each once (shield, then target). */
-  firstToolTips = () => {
-    if (!FEATURES.weakTools || store.get(KEY)) return;
-    store.set(KEY, '1');
-    const tools = ['tool-weak', 'tool-targets'].map((id) => document.getElementById(id)).filter((b): b is HTMLElement => !!b && !b.hidden);
-    tools.forEach((b, i) => window.setTimeout(() => show(b, 2400), 900 + i * 2700));
-  };
-}
-bind('tool-undo', () => {
-  if ($('tool-undo').hasAttribute('data-lesson-repeat')) return toggleLessonRepeat();
-  if (!session) return;
-  // ONE PRESS takes back the last move (owner, 2026-10-25: "undo shouldnt need 2 taps"). The
-  // decision is one pure function (logic/undo) because `session.pending` is DERIVED from the pick:
-  // asking it first spent the press clearing the pick, and only the second press reached undo().
-  const online = isOnlineDuel();
-  const intent = undoIntent({
-    // The SAME question the enable line above asks. Online the offline `session` is rebuilt after
-    // every move, so its undo stack is always empty: the draft that can be taken back lives on the
-    // OnlineSession. Reading `session.canUndo` here lit the button but never reached `undoMove()`.
-    canUndo: online ? !!getOnlineSession()?.canUndo : session.canUndo,
-    // A drawn placement waiting for Confirm, or a Bloom being painted: drawn, never played.
-    hasStagedPreview: !!session.presetMove || !!draw.shape.length || draw.desk.phase === 'live' || !!draw.ptr,
-    hasSelection: session.sel.card !== null || session.sel.hex !== null || session.sel.kind !== null,
-    online,
-  });
-  if (intent === 'undo') return undoMove();
-  if (intent === 'cancel') {
-    cancelSel();
-    smartCockpit?.hint('UNDONE');
-    return;
-  }
-  // `none`: nothing was moved and nothing is waiting. The same slot may be showing Replay — online
-  // too, where the turn is rebuilt from the match's public history instead of the kept turns.
-  if (canReplayLastTurn()) replayLastTurn();
-});
-bind('go-rematch', () => {
-  // One advance per finish card (owner brief, 2026-10-22): the leading key is the largest target on
-  // the screen and is tappable twice in a fast hand. `resultAdvance` is released by the new session
-  // (startGame) or by the rematch promise, never by a guessed timer.
-  if (resultAdvance) return;
-  resultAdvance = true;
-  if (isOnlineDuel()) {
-    // Rematch: the finished session is torn down FIRST (nothing leaks into the new match), then a
-    // fresh match is created and the existing invite/share screen is shown. Hiding #game keeps a
-    // stray resize render from painting the finished board's overlay over the opaque invite screen.
-    hideGameOver();
-    $('game').hidden = true;
-    // The finished duel's id, read BEFORE the teardown clears the session: the server pairs both
-    // players' presses on it (a mutual rematch, 2026-10-22).
-    const finishedMatchId = getOnlineSession()?.driver.snapshot().matchId ?? null;
-    void runRematch({
-      tearDown: tearDownOnlineDuel,
-      createMatch: () => onlineLobbyCtl?.rematch(finishedMatchId) ?? Promise.resolve(),
-    }).finally(() => {
-      resultAdvance = false;
-    });
-    return;
-  }
-  // A TUTORIAL replay returns to where it came from: Settings → Tutorial. It must never hand the
-  // player to the campaign's next level (owner, 2026-10-24).
-  if (tutorialReplay) {
-    hideGameOver();
-    resultAdvance = false;
-    showScreen('menu');
-    sheet('sheet-settings');
-    sheet('sheet-tutorial');
-    return;
-  }
-  // A WON campaign level leads with the next one (owner direction, 2026-10-16): the player never
-  // walks back to the level list to pick it. The next level comes from the level DATA, so the last
-  // built level honestly has none: that same button is then the way out, back to the level list. A
-  // REPLAY of a level behind the place also has no NEXT to march through — the card's own
-  // `finishLead` says the level list, so this press goes there. A loss, and a plain offline game,
-  // restart what was just played — exactly as before.
-  const wonNow = session?.state.phase === 'GAME_OVER' && session.state.result?.winner === HUMAN;
-  if (campaignLevel && wonNow) {
-    const next = campaignReplay ? null : nextCampaignLevel(campaignLevel.number);
-    if (next) return startCampaignLevel(next);
-  }
-  // A campaign retry — and now also the last built level and a replay of an older one (owner brief,
-  // 2026-11-11: no "Back to levels" on the card, so the same level is played again instead) — restarts
-  // the SAME level from its fixed seed (never a random one).
-  if (campaignLevel) return startCampaignLevel(campaignLevel);
-  // EXPERIMENTAL Blitz: "Try again"/"Play again" opens the NEXT Blitz match — a new random board,
-  // and the ladder's level as it stands after the game just finished (two losses -> bot 8).
-  if (blitzMatch && blitz) {
-    hideGameOver();
-    resultAdvance = false;
-    void startBlitzMatch(blitz.newMap());
-    return;
-  }
-  startGame(randomSeed(), gameLevel);
-});
-// The finish card's ONE disclosure (classic cards only; the planet card's details live in RESULT).
-bind('go-more', () => setGoExtrasOpen(!goExtrasOpen));
-bind('go-board', () => {
-  // CLASSIC CARDS ONLY (the planet card hides this key and shows the board in RESULT).
-  gameOverDismissed = true;
-  hideGameOver();
-  render();
-});
-bind('go-menu', () => {
-  const toMatches = $('go-menu').dataset.target === 'matches';
-  hideGameOver();
-  // Leaving a duel must tear the session down, exactly like Back to matches (the match stays
-  // resumable on the server). On the planet card the fourth key IS Back to matches (owner brief,
-  // 2026-11-11); the locked-line card keeps its old Back to menu.
-  if (isOnlineDuel()) {
-    tearDownOnlineDuel();
-    $('game').hidden = true;
-    if (toMatches) { void onlineLobbyCtl?.openHub(); return; }
-  }
-  showScreen('menu');
-});
-// THE RESULT WINDOW (owner brief, 2026-11-11): the details, the final board and the quiet extras.
-bind('go-result', () => openFinishResult());
-bind('go-result-close', () => closeFinishResult());
-bind('go-result-scrim', () => closeFinishResult());
-// The replay of the whole match (owner brief, 2026-10-25): one tap on the finish card, any mode.
-bind('go-replay', () => void openReplayForFinish());
-/** Overhaul item 20: replay the game's biggest cut (from the board just before it), then come back. */
-function replayBiggestCut(): void {
-  const p = session?.biggestCut;
-  if (!session || !p || busy()) return;
-  closeFinishResult(true);
-  gameOverDismissed = true;
-  reopenGameOver = true;
-  replaying = true;
-  replaySpeed = CUT_REPLAY_SPEED;
-  queue.reset(p.before.board);
-  const v0 = viewFor(p.before, HUMAN);
-  shownScores = [v0.score, v0.opponentScore];
-  rememberRemoved(p.steps, p.before);
-  queue.push(p.steps.filter((s) => s.k !== 'end' && s.k !== 'turn' && s.k !== 'draw'));
-  const v = session.view;
-  queue.push([{ k: 'sync', board: session.state.board, scores: [v.score, v.opponentScore] }]);
-  render();
-  void pump();
-}
-bind('go-cut', replayBiggestCut);
-bind('go-result-cut', replayBiggestCut);
-// Overhaul item 20: a picture of the result for the share sheet (or saved); nothing is uploaded.
-// ONLINE builds the card from the online display state, so the button can never be a silent no-op.
-const onShareSaved = (r: string) => {
-  if (r === 'saved') $('go-share').textContent = ONLINE.shareSaved;
-};
-function shareFinishResult(): void {
-  const os = isOnlineDuel() ? getOnlineSession() : null;
-  if (os) {
-    const info = os.finishInfo();
-    if (!info) return;
-    const hl = info.highlights.filter((h) => h.value > 0).map((h) => `${h.title}: ${h.text}`);
-    void shareCard({
-      game: GAME_TITLE,
-      title: $('go-title').textContent ?? '',
-      sub: $('go-sub').textContent ?? '',
-      score: [info.scores[0], info.scores[1]],
-      highlights: hl,
-      board: os.state.board,
-      radius: os.state.config.boardRadius,
-      cells: os.state.config.board?.cells,
-      me: HUMAN,
-      // The card's two names (owner, 2026-11-12): the opponent's real display name, and the
-      // product's own word for this side.
-      names: [ONLINE.scoreYou, info.opponentName ?? ONLINE.opponentFallback],
-    }).then(onShareSaved);
-    return;
-  }
-  const st = session?.state;
-  if (!st?.result) return;
-  const hl = gameHighlights(st.history ?? [], HUMAN).filter((h) => h.value > 0).map((h) => `${h.title}: ${h.text}`);
-  void shareCard({
-    game: GAME_TITLE,
-    title: $('go-title').textContent ?? '',
-    sub: $('go-sub').textContent ?? '',
-    score: [st.result.scores[HUMAN], st.result.scores[BOT]],
-    highlights: hl,
-    board: st.board,
-    radius: st.config.boardRadius,
-    cells: st.config.board?.cells,
-    me: HUMAN,
-    // Offline: the two sides in the product's own words (no invented player name).
-    names: [ONLINE.scoreYou, OPP.label],
-  }).then(onShareSaved);
-}
-bind('go-share', shareFinishResult);
-bind('go-result-share', shareFinishResult);
-// The classic card's practice way out; the planet card carries the same key inside RESULT.
-// RESULT keeps the keyboard while it is up: Escape closes it, Tab cycles inside its plate.
-$('go-result-pane').addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    e.preventDefault();
-    e.stopPropagation();
-    closeFinishResult();
-    return;
-  }
-  if (e.key !== 'Tab' || !finishResultOpen) return;
-  const keys = [...$('go-result-sheet').querySelectorAll<HTMLElement>('button:not([hidden])')];
-  if (!keys.length) return;
-  const first = keys[0]!, last = keys[keys.length - 1]!;
-  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-});
-// The classic card's practice way out; the planet card carries the same key inside RESULT.
-bind('go-result-difficulty', () => $('go-other').click());
+// ---------- the match's keys: drag layer, tools, finish card, coach, Settings, keyboard (app/match-keys.ts) ----------
 
-bind('coach-show', () => {
-  // "Show me where": an arrow points at each thing to tap, one step at a time.
-  const advice = currentAdvice();
-  if (!session || !advice) return;
-  guideGoal = guideGoal ? null : advice.action;
-  if (guideGoal) session.cancel();
-  render();
+mountMatchKeys({
+  applyTheme, asksConfirm, beginBloomKind, bind, bloomKindsForCard, bloomStepBack, board, busy, cancelDraw,
+  cancelSel, canReplayLastTurn, closeFinishResult, currentAdvice, DRAW0, drawCombo, drawTap, fastForward,
+  flyBack, hideGameOver, humanPlay, motion, myTurn, onCardTap, onHexTap, onlineReveal, openFinishResult,
+  openReplayForFinish, paintDraw, pill, pump, randomSeed, refreshBoardDrag, rememberRemoved, render,
+  replayLastTurn, revealWaitNotice, save, saveSettings, setGoExtrasOpen, sheet, showScreen, sound,
+  startBlitzMatch, startCampaignLevel, startGame, tearDownOnlineDuel, timeScale, toggleLessonRepeat,
+  trySkipBloomToThrow, undoMove,
+  get blitz() { return blitz; },
+  get blitzMatch() { return blitzMatch; },
+  get bloomMenu() { return bloomMenu; }, set bloomMenu(v) { bloomMenu = v; },
+  get campaignLevel() { return campaignLevel; },
+  get campaignReplay() { return campaignReplay; },
+  get coach() { return coach; },
+  get coachWhyOpen() { return coachWhyOpen; }, set coachWhyOpen(v) { coachWhyOpen = v; },
+  get dragHoverKey() { return dragHoverKey; }, set dragHoverKey(v) { dragHoverKey = v; },
+  get dragInv() { return dragInv; }, set dragInv(v) { dragInv = v; },
+  get dragSel() { return dragSel; }, set dragSel(v) { dragSel = v; },
+  get draw() { return draw; }, set draw(v) { draw = v; },
+  get finishResultOpen() { return finishResultOpen; },
+  get firstToolTips() { return firstToolTips; }, set firstToolTips(v) { firstToolTips = v; },
+  get focusKey() { return focusKey; }, set focusKey(v) { focusKey = v; },
+  get gameLevel() { return gameLevel; },
+  get gameOverDismissed() { return gameOverDismissed; }, set gameOverDismissed(v) { gameOverDismissed = v; },
+  get goExtrasOpen() { return goExtrasOpen; },
+  get guideGoal() { return guideGoal; }, set guideGoal(v) { guideGoal = v; },
+  get inspectKey() { return inspectKey; }, set inspectKey(v) { inspectKey = v; },
+  get lessonRepeatOpen() { return lessonRepeatOpen; },
+  get menuSoundKey() { return menuSoundKey; },
+  get onlineLobbyCtl() { return onlineLobbyCtl; },
+  get openSheet() { return openSheet; },
+  get queue() { return queue; },
+  get reopenGameOver() { return reopenGameOver; }, set reopenGameOver(v) { reopenGameOver = v; },
+  get replaying() { return replaying; }, set replaying(v) { replaying = v; },
+  get replaySpeed() { return replaySpeed; }, set replaySpeed(v) { replaySpeed = v; },
+  get resultAdvance() { return resultAdvance; }, set resultAdvance(v) { resultAdvance = v; },
+  get session() { return session; },
+  get settings() { return settings; }, set settings(v) { settings = v; },
+  get shownScores() { return shownScores; }, set shownScores(v) { shownScores = v; },
+  get showOpps() { return showOpps; }, set showOpps(v) { showOpps = v; },
+  get smartCockpit() { return smartCockpit; },
+  get tutorialReplay() { return tutorialReplay; },
 });
-bind('coach-why-btn', () => {
-  coachWhyOpen = !coachWhyOpen;
-  render();
-});
-// Sound and vibration can't be checked from a computer: let the player test them here.
-const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
-bind('test-sound', () => {
-  sound.unlock();
-  const was = sound.enabled;
-  sound.enabled = true;
-  // A short tour of the recordings: a key, a tile landing, a Bloom, the win.
-  sound.press();
-  setTimeout(() => sound.click(), 90);
-  setTimeout(() => sound.place(5, 9, 0, true), 450);
-  setTimeout(() => sound.bloom(), 900);
-  setTimeout(() => sound.win(), 1500);
-  setTimeout(() => (sound.enabled = was), 3200);
-  $('test-note').textContent = "You should hear a key, a tile landing, a Bloom and the win. Nothing? Check your phone's silent switch and volume.";
-});
-bind('test-vibration', () => {
-  vibrate(true, [60, 60, 120]);
-  $('test-note').textContent = canVibrate ? 'Your phone should buzz three times.' : "This phone's browser doesn't let websites vibrate (iPhones never do).";
-});
-bind('coach-summary-ok', () => {
-  coach.summaryDone = true;
-  save();
-  render();
-});
-
-for (const input of document.querySelectorAll<HTMLInputElement>('[data-setting]')) {
-  input.addEventListener('change', () => {
-    const k = input.dataset.setting as keyof Settings;
-    settings = k === 'sound' ? chooseSound(settings, input.checked) : { ...settings, [k]: input.checked };
-    saveSettings();
-    if (k === 'sound') { sound.enabled = settings.sound; menuSoundKey.refresh(); }
-    // Every switch flicks (the owner's ui.toggle_on / ui.toggle_off), sound itself only when turned on.
-    if (settings.sound) { sound.unlock(); sound.toggle(input.checked); }
-    if (k === 'music') {
-      sound.unlock();
-      sound.setMusic(settings.music);
-    }
-    // Turning the Guide back on makes the player "new" again (player/how-to-guide.ts).
-    if (k === 'reduceMotion' || k === 'largeText' || k === 'eyeCandy') applyTheme();
-    else render();
-  });
-}
-
-// Step 7: the effects and music volume sliders (each its own bus; the limiter is on the master)
-for (const input of document.querySelectorAll<HTMLInputElement>('[data-volume]')) {
-  input.addEventListener('input', () => {
-    const k = input.dataset.volume as 'sfxVolume' | 'musicVolume';
-    settings = { ...settings, [k]: Number(input.value) };
-    sound.unlock();
-    sound.setMix(settings);
-  });
-  input.addEventListener('change', () => {
-    saveSettings();
-    if (input.dataset.volume === 'sfxVolume' && settings.sound) sound.click();
-  });
-}
-
-// Keyboard: arrows move over the board, Enter picks, Esc cancels or closes; 1-9 pick cards.
-const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-document.addEventListener('keydown', (e) => {
-  if (e.isComposing || e.keyCode === 229) return;
-  if (e.key === 'Escape') {
-    if (finishResultOpen) closeFinishResult();
-    else if (openSheet) sheet(null);
-    else if (lessonRepeatOpen) toggleLessonRepeat();
-    // Esc skips an animation, but never the enemy's turn: that is the Skip control's job alone.
-    else if (onlineReveal()) revealWaitNotice();
-    else if (busy()) fastForward();
-    // Esc first stops the shape being painted; again, it cancels the bloom
-    else if (drawCombo() && (draw.shape.length || draw.desk.phase === 'live' || draw.ptr)) cancelDraw();
-    else cancelSel();
-    return;
-  }
-  if (openSheet || !session || $('game').hidden) return;
-  const target = e.target as HTMLElement;
-  if (/^[1-9]$/.test(e.key) && target.tagName !== 'INPUT') {
-    document.querySelectorAll<HTMLButtonElement>('#hand [data-card]')[Number(e.key) - 1]?.click();
-    return;
-  }
-  // Step 7: whole turns from the keyboard: D draws from the deck, T takes the throw pile, U undoes
-  if (target.tagName !== 'INPUT' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    const k = e.key.toLowerCase();
-    if (k === 'd') return void $('deck').click();
-    if (k === 't') return void $('discard').click();
-    if (k === 'u' && !($('tool-undo') as HTMLButtonElement).disabled) return void $('tool-undo').click();
-  }
-  if (target.id !== 'board') return;
-  const dir = ARROWS[e.key];
-  if (dir) {
-    e.preventDefault();
-    const keys = board.boardKeys;
-    focusKey = keyStep(focusKey ?? keys[Math.floor(keys.length / 2)]!, e.key, new Set(keys));
-    const dc = drawCombo();
-    if (dc && draw.desk.phase === 'live') {
-      draw = { ...draw, desk: deskHover(draw.desk, focusKey) };
-      paintDraw();
-    }
-    inspectKey = dc ? null : focusKey;
-    render();
-    $('board').setAttribute('aria-label', `Board: ${describeHex(focusKey)}`);
-  } else if ((e.key === 'Enter' || e.key === ' ') && session.presetMove && drawCombo()) {
-    e.preventDefault();
-    humanPlay(session.presetMove);
-  } else if ((e.key === 'Enter' || e.key === ' ') && focusKey) {
-    e.preventDefault();
-    const dc = drawCombo();
-    if (dc) drawTap(dc, focusKey, 'keyboard');
-    else onHexTap(focusKey);
-  } else if (e.key === 'Backspace' && drawCombo()) {
-    e.preventDefault();
-    if (draw.desk.phase === 'live') draw = { ...draw, desk: DESK_IDLE };
-    else draw = { ...draw, shape: draw.shape.slice(0, -1) };
-    paintDraw();
-  }
-});
-
-function describeHex(key: string) {
-  const v = session!.view;
-  const t = v.board[key];
-  const name = hexName(parseKey(key), v.config.boardRadius);
-  if (v.terrain[key] === 'rock') return `${name}, rock`;
-  if (!t) return `${name}, empty${v.terrain[key] === 'rich' ? ' gold hex' : ''}`;
-  return `${name}, ${t.owner === HUMAN ? 'your' : OPP.noun} ${t.root ? 'root' : `tile, strength ${t.strength}`}`;
-}
 
 // In the background, finish animations at once: on return the board is simply current. The
 // enemy's turn is the exception — hiding the tab (a lock, a switch to the other phone) must not

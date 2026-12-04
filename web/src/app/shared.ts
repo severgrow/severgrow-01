@@ -2,6 +2,7 @@
 // unchanged when it was split). Nothing here holds state or runs anything when it loads.
 import type { Player } from '../../../src/engine/index.js';
 import type { TipId } from '../../../src/playtest/coach.js';
+import type { Desk, Pt } from '../logic/draw.js';
 import type { EndgamePlanet } from '../online/endgame-planet.js';
 
 export const HUMAN: Player = 0;
@@ -44,4 +45,13 @@ export type OnlineLobbyCtl = {
   leaveForMatch(): void;
   /** The wallet's balance, one cheap read (the finish card's window choice, logic/finish-window.ts). */
   seedBalance?(): Promise<number | null>;
+};
+
+/** A finger or mouse painting a Bloom, and the painting's own state (main.ts keeps the live `draw`). */
+export type Ptr = { id: number; last: Pt; start: Pt; moved: boolean; downKey: string | null; type: string; cur: string | null; viewport: string };
+export type DrawUi = {
+  shape: string[]; reverse: boolean; desk: Desk; ptr: Ptr | null; msg: string | null;
+  mouseLast?: Pt | null; redraw?: boolean; suggested?: boolean;
+  /** Natural first tile from beginBloomKind — first tap must not undo it. */
+  autoStart?: boolean;
 };
