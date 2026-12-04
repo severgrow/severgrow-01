@@ -59,12 +59,12 @@ import { attachSchedulerPause, scheduler } from './logic/scheduler.js';
 import { mountHiddenPause } from './ui/hidden-pause.js';
 import { mountViewportGuard } from './ui/viewport-guard.js';
 import { clearTiming, mark as markTiming, timingEnabled, timingLog } from './logic/timing.js';
-import { EASE, MOTION, PINNED, motionAllowed } from './logic/motion.js';
+import { PINNED, motionAllowed } from './logic/motion.js';
 import { enterSurface, interfaceMotionAllowed, resetSurface, INTERFACE_MOTION } from './ui/interface-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
-import { boardUnits, computeLayout, fanSlots, setFixedBoardOrient, setSlimHud, THUMB } from './logic/layout.js';
+import { boardUnits, computeLayout, fanSlots, setFixedBoardOrient, THUMB } from './logic/layout.js';
 import { mountSkinSwitch } from './online/skin-switch.js';
-import { SKIN_SWITCH, boardSidesFor, provideCampaignClears, setCampaignSkins, setPracticeOpponent, skinPickerVisible, skinsAllOwned } from './ui/skinChoice.js';
+import { SKIN_SWITCH, boardSidesFor, provideCampaignClears, skinPickerVisible, skinsAllOwned } from './ui/skinChoice.js';
 import { mountSkinFeel, preloadSets } from './ui/skin-feel.js';
 import type { Thumb } from './logic/layout.js';
 import { mountInstallPrompt } from './logic/install.js';
@@ -81,7 +81,7 @@ import { matchLabel, opponentFor, stepAfterGame } from './logic/difficulty.js';
 import type { DifficultyId } from './logic/difficulty.js';
 import { describe, resultReason, resultTitle } from './logic/log.js';
 import { SAVE_KEY, decodeSave, encodeSave } from './logic/persist.js';
-import { lessonAllows, lessonFor, lessonOpening, suggestMove } from './lessons/lessons.js';
+import { lessonFor, lessonOpening, suggestMove } from './lessons/lessons.js';
 import type { Beat, Lesson } from './lessons/lessons.js';
 import { FINAL_LESSON } from './lessons/final.js';
 import { lessonOpponentAction } from './lessons/opponent.js';
@@ -132,7 +132,7 @@ import {
 } from './logic/tutorial-gate.js';
 import type { TutorialGate } from './logic/tutorial-gate.js';
 import type { GlassSurface } from './player/glass-surface.js';
-import { cancelStarterRitual, isStarterRitualPlaying, playStarterRitual } from './player/starter-ritual.js';
+import { isStarterRitualPlaying, playStarterRitual } from './player/starter-ritual.js';
 import { bloomMelody, melodyKey } from './logic/sound-play.js';
 import { offlineRitualKey, onlineRitualKey, playsStarterRitual, starterRitualView } from './logic/starter-ritual.js';
 import type { StarterRitualView } from './logic/starter-ritual.js';
@@ -184,7 +184,7 @@ import { Sound, setHapticsGate, soundRemoved, soundTestMode, vibrate } from './u
 import { RecordedFx } from './ui/recorded.js';
 import { TurnPill } from './ui/turnpill.js';
 import { bannerOpts, turnTone } from './logic/turnbanner.js';
-import { CAMPAIGN, HELP, INSTALL, ONLINE, OPP, PAUSE, SHOW_MENU_TAGLINE } from '../../src/strings.js';
+import { CAMPAIGN, INSTALL, ONLINE, OPP, PAUSE, SHOW_MENU_TAGLINE } from '../../src/strings.js';
 import { opponentBeats, skipPlan } from './logic/emptyturn.js';
 // The finish card's leading action per mode (online rematch / next level / try again), decided in
 // one pure place so the whole matrix is unit-tested (owner direction, 2026-10-16).
@@ -225,6 +225,7 @@ import { mountRender } from './app/render.js';
 import { mountHand } from './app/hand.js';
 import { mountInput } from './app/input.js';
 import { mountScreens } from './app/screens.js';
+import { mountSession } from './app/session.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -647,7 +648,7 @@ const {
   syncResignMenu, syncTutorialChrome, syncVeil, sheet, closeAllSheets, writeDifficultyStep,
   refillTicketShelf, warmTicketShelfAtBoot, renderLevelGrid,
 } = mountScreens({
-  board, branding, drainInstallInvite, fillMenuStatus, PLATE_SCALE, saveSettings, sheetReturns, sound,
+  board, branding, drainInstallInvite, fillMenuStatus: () => fillMenuStatus(), PLATE_SCALE, saveSettings, sheetReturns, sound,
   startGame, syncTurnRim, syncTutorialGate,
   campaignResume: () => campaignResume(),
   clearLessonSaveNotice: () => clearLessonSaveNotice(),
@@ -712,9 +713,6 @@ const {
   get settings() { return settings; }, set settings(v) { settings = v; },
 });
 
-// ---------- starting games ----------
-
-const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000_000;
 
 /**
  * True while the pre-game ritual owns the screen. The game is already prepared underneath, but its
@@ -723,106 +721,6 @@ const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_
 let pregameHold = false;
 /** A new match supersedes an older `startGame` that may still be waiting on the ritual. */
 let startGameGeneration = 0;
-
-function beginSession(state: State, c: CoachProgress | null, log: readonly Action[] = [], base: State | null = null, holdForRitual = false) {
-  turnWasMine = null; // a new game never opens with a hand-off cue
-  // A match started from anywhere supersedes a ritual belonging to an older one.
-  cancelStarterRitual();
-  startGameGeneration++;
-  pregameHold = holdForRitual;
-  epoch++;
-  resetLessonRuntime();
-  hideLessonPlate();
-  handSettled = true;
-  tutorialTransitionPending = false;
-  tutorialDisplayKey = '';
-  glassSurface?.hide();
-  intelState=null;
-  for (const w of [...waiters]) w();
-  // A previous match may still be counting its score when New Game is tapped.
-  // Its next scheduler frame must never write into this match's scoreboard.
-  scoreUnsub?.();
-  scoreUnsub = null;
-  perfUnsub?.();
-  perfUnsub = null;
-  for (const id of ['score-you', 'score-bot']) $(id).getAnimations().forEach(animation => animation.cancel());
-  pumping = false;
-  // A new match starts with a settled pile, whatever the previous one was doing.
-  releaseThrowSwell();
-  // A practice game's opponent wears a random set, decided by this game's seed (ui/practice-skin.ts).
-  setPracticeOpponent(!campaignLevel && !tutorialReplay && !c?.tutorial && !watching ? state.seed : null);
-  setCampaignSkins(campaignLevel && !watching ? campaignLevel.number : null);
-  session = new Session(state, HUMAN, log, base);
-  bloomPick = [];
-  // A new match forgets the previous match's undo nudges (logic/mistakes.ts).
-  undoNudgeShown = null;
-  nudgesThisMatch = 0;
-  // A lesson never offers a power before the level that teaches it (Bloom from level 5).
-  { const l = lessonNow && campaignLevel?.number === lessonNow.level ? lessonNow : null; session.allow = l ? (a) => lessonAllows(l, a) : null; }
-  finalShown = false;
-  lastDeckSeen = -1;
-  goCounted = false;
-  goSeedSettled = false;
-  goSeedSlot = false;
-  goSeedShown = null;
-  // A new game's card must never be painted by the previous game's settle (see settleSeedsForCard).
-  goSeedsSettleRun += 1;
-  replaying = false;
-  coach = c ? { ...c, choice: 0 } : freshCoach(); // the coach shows only its best move
-  queue = new AnimQueue(state.board);
-  const v = viewFor(state, HUMAN);
-  shownScores = [v.score, v.opponentScore];
-  shownDiscard = [...v.discard];
-  hiddenCards.clear();
-  throwHeld = null;
-  scars = [];
-  inspectKey = null;
-  focusKey = null;
-  gameOverDismissed = false;
-  botBusy = false;
-  board.setup(state.config, state.terrain, theme().style, look(), theme().id);
-  lastAmbBoard = null;
-  applyLayout();
-  lastBoard = null;
-  showScreen('game');
-  smartCockpit?.reset(v.score,v.opponentScore);
-  // The sign opens up as the player plays more games (capped): led-flavour rivalCapFor, led-art.
-  smartCockpit?.personality(stats.played);
-  outcomeLight?.reset();
-  // EXPERIMENTAL Blitz: a new match (or a resume) starts its clock clean; a non-Blitz match hides it.
-  blitz?.beginMatch();
-  scheduleBot();
-}
-
-
-/** Part 3 G: the opening deal: the hand flies in from the deck, card by card (Eye candy). */
-function dealIn(afterScheduled?: (dealSeconds: number) => void) {
-  handSettled = false;
-  // No deal animation (Eye candy off, Reduce motion, Speed off): the hand arrives at once, as one short cue.
-  if (!settings.eyeCandy || motion() === 0 || timeScale() === 0) { handSettled = true; if (settings.sound) sound.shuffle(); afterScheduled?.(0.3); return; }
-  requestAnimationFrame(() => {
-    const from = $('deck').getBoundingClientRect();
-    const flying: Animation[] = [];
-    const dealt = document.querySelectorAll<HTMLElement>('#hand .card');
-    dealt.forEach((card, i) => {
-      // one soft card for each card of the hand, on the frame it lands (scheduled on the audio clock)
-      if (settings.sound) sound.dealCard(i, dealt.length, (i * MOTION.ack + PINNED.humanDraw * 0.82) * timeScale() / 1000);
-      const r = card.getBoundingClientRect();
-      const animation = anim(card, [{ translate: `${from.left - r.left}px ${from.top - r.top}px`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: PINNED.humanDraw * timeScale(), delay: i * MOTION.ack * timeScale(), easing: EASE.settle, fill: 'backwards' });
-      if (animation) flying.push(animation);
-    });
-    // What follows the deal (the first turn's ring) is scheduled AFTER its cards, a beat past the last one.
-    afterScheduled?.(dealt.length ? ((dealt.length - 1) * MOTION.ack + PINNED.humanDraw) * timeScale() / 1000 + 0.14 : 0);
-    if (!flying.length) { handSettled = true; if (lessonNow) render(); return; }
-    // The real signal: every deal animation has finished (delay included). The light waits for it.
-    // Only a lesson reads this flag, so only a lesson repaints here: a late repaint in a normal
-    // game could hide the How-to sheet the player is reading.
-    void Promise.all(flying.map((a) => a.finished.catch(() => undefined))).then(() => {
-      handSettled = true;
-      if (lessonNow) render();
-    });
-  });
-}
 
 /** The test copy's phone extras (thumb layout settings, idle tip): null in the live build. */
 /** The test copy's step guidance (the step's word on the map, the step's controls as the hero). */
@@ -836,86 +734,6 @@ let guideMod: ReturnType<typeof import('./player/guide.js').mountGuide> | null =
 /** The in-game guide: "?" in the cockpit, the HOW TO PLAY label, the LED's pointer (player/how-to-guide.ts). */
 let turnGuide: import('./player/turn-guide.js').TurnGuide | null = null;
 let thumbMod: { side: (w: number, h: number) => 'right' | 'left' | null; cockpit: () => 'left' | 'right'; tip: (t: string | null, thumbOn: boolean) => void } | null = null;
-/** The replay button: hidden in the test copy (its code stays). */
-const REPLAY_BUTTON = FEATURES.replay;
-/** The test copy: the weak-spot corner icons are gone (their signals live on the map and the tile card). */
-if (!FEATURES.weakTools) for (const id of ['tool-weak', 'tool-targets']) document.getElementById(id)?.remove();
-// product channels: the header keeps only the menu button and the score bar; the scores, the turn
-// and History move into the pause panel's read-out (no player marks there: the colours say who is who)
-if (FEATURES.slimHeader) {
-  setSlimHud(true);
-  document.documentElement.classList.add('slim-hud');
-  // The read-out is part of the panel's markup (index.html): reveal it and label the opponent's
-  // side. Nothing is built here, so the panel has ONE author and the legacy channels never see it.
-  const status = document.getElementById('gm-status');
-  if (status) {
-    status.hidden = false;
-    const bot = status.querySelector('.gm-bot small');
-    if (bot) bot.textContent = OPP.label; // the plain word beside a score ("Opponent"), not the possessive
-  }
-  // History is a quiet row of the action column, not a second control inside the read-out.
-  const history = document.getElementById('gm-history');
-  if (history) {
-    history.hidden = false;
-    history.addEventListener('click', () => sheet('sheet-history'));
-  }
-}
-/** The test copy's menu: the scores and the turn, as the header used to show them. */
-function fillMenuStatus() {
-  const you = document.getElementById('gm-score-you');
-  if (!you) return;
-  you.textContent = $('score-you').textContent;
-  $('gm-score-bot').textContent = $('score-bot').textContent;
-  const turn = $('gm-turn');
-  turn.className = `gm-turn ${$('turn').className}`;
-  turn.innerHTML = $('turn').innerHTML;
-  // The copied pill carries the match label ("Level 1") under the turn word. In a campaign the
-  // corner read-out above "Paused" already says it (syncMenuMode runs first), so the plate showed
-  // LEVEL 1 twice. Drop the copy only when it repeats the corner word; a practice match keeps its
-  // difficulty ("Medium"), which the corner ("Practice") does not say.
-  const modeWord = document.getElementById('gm-mode')?.textContent?.trim().toLowerCase() ?? '';
-  const matchWord = turn.querySelector('small');
-  if (matchWord && modeWord && matchWord.textContent?.trim().toLowerCase() === modeWord) matchWord.remove();
-  // Which level this is lives in the corner read-out, not in the heading: the heading anchors the
-  // state (Paused / Match menu), and a campaign level names itself in the mode line. Owner brief,
-  // 2026-10-22: a pause should read as one state, not as a page with a level title.
-  const title = document.getElementById('gm-title');
-  if (title) title.textContent = isOnlineDuel() ? PAUSE.matchTitle : PAUSE.title;
-  const resume = document.getElementById('gm-resume');
-  if (resume) {
-    const words = isOnlineDuel() ? PAUSE.returnToMatch : PAUSE.resume;
-    resume.textContent = words;
-    resume.setAttribute('aria-label', words);
-  }
-  // Restart is the current match's own key offline. A server duel cannot be restarted from one
-  // side, so the key is simply absent there; Resign is the honest way out (with its confirm).
-  const restart = document.getElementById('gm-new');
-  if (restart) {
-    const words = campaignLevel ? PAUSE.restartLevel : PAUSE.restartMatch;
-    restart.textContent = words;
-    restart.setAttribute('aria-label', words);
-    restart.hidden = isOnlineDuel() || !!coach.tutorial;
-  }
-  const main = document.getElementById('gm-main');
-  if (main) {
-    main.textContent = PAUSE.mainMenu;
-    // In a real-time duel "Main menu" would be a second, unexplained way to forfeit; the live
-    // module's own "Leave real time" carries that confirm. So the quiet key steps aside there.
-    main.hidden = document.documentElement.classList.contains('live-on');
-  }
-  // The two compact helpers and the lead are painted from the one strings module, so the i18n pass
-  // changes them in one file (the markup carries the no-JS fallback, as every other key does).
-  // They are icon tools: the spoken label is the full name, the word under the icon its short form.
-  const tool = (id: string, label: string, word: string) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.setAttribute('aria-label', label);
-    const w = el.querySelector('.gm-tool-word');
-    if (w) w.textContent = word;
-  };
-  tool('gm-howto', HELP.howToTitle, PAUSE.howToShort);
-  tool('gm-history', PAUSE.history, PAUSE.historyShort);
-}
 /** The thumb layout in use (test copy, phones in portrait), or null. */
 let thumbLayout: Thumb | null = null;
 /** Thumb layout v2, smart overlap: how far (px) the board reaches under the fan right now. */
@@ -929,6 +747,61 @@ let lab: {
   watchingChanged: (w: { level: number; pause: number } | null) => void;
 } | null = null;
 let camera: ReturnType<typeof import('./player/camera.js').installCamera> | null = null;
+// ---------- a match's session: beginSession, the deal, the slim header, the pause read-out (app/session.ts) ----------
+const { randomSeed, beginSession, dealIn, REPLAY_BUTTON, fillMenuStatus } = mountSession({
+  board, hiddenCards, look, motion, scheduleBot, sheet, showScreen, sound, theme, timeScale,
+  applyLayout: () => applyLayout(),
+  hideLessonPlate: () => hideLessonPlate(),
+  releaseThrowSwell: () => releaseThrowSwell(),
+  render: () => render(),
+  resetLessonRuntime: () => resetLessonRuntime(),
+  get blitz() { return blitz; },
+  get bloomPick() { return bloomPick; }, set bloomPick(v) { bloomPick = v; },
+  get botBusy() { return botBusy; }, set botBusy(v) { botBusy = v; },
+  get campaignLevel() { return campaignLevel; },
+  get coach() { return coach; }, set coach(v) { coach = v; },
+  get epoch() { return epoch; }, set epoch(v) { epoch = v; },
+  get finalShown() { return finalShown; }, set finalShown(v) { finalShown = v; },
+  get focusKey() { return focusKey; }, set focusKey(v) { focusKey = v; },
+  get gameOverDismissed() { return gameOverDismissed; }, set gameOverDismissed(v) { gameOverDismissed = v; },
+  get glassSurface() { return glassSurface; },
+  get goCounted() { return goCounted; }, set goCounted(v) { goCounted = v; },
+  get goSeedSettled() { return goSeedSettled; }, set goSeedSettled(v) { goSeedSettled = v; },
+  get goSeedShown() { return goSeedShown; }, set goSeedShown(v) { goSeedShown = v; },
+  get goSeedSlot() { return goSeedSlot; }, set goSeedSlot(v) { goSeedSlot = v; },
+  get goSeedsSettleRun() { return goSeedsSettleRun; }, set goSeedsSettleRun(v) { goSeedsSettleRun = v; },
+  get handSettled() { return handSettled; }, set handSettled(v) { handSettled = v; },
+  get inspectKey() { return inspectKey; }, set inspectKey(v) { inspectKey = v; },
+  get intelState() { return intelState; }, set intelState(v) { intelState = v; },
+  get lastAmbBoard() { return lastAmbBoard; }, set lastAmbBoard(v) { lastAmbBoard = v; },
+  get lastBoard() { return lastBoard; }, set lastBoard(v) { lastBoard = v; },
+  get lastDeckSeen() { return lastDeckSeen; }, set lastDeckSeen(v) { lastDeckSeen = v; },
+  get lessonNow() { return lessonNow; },
+  get nudgesThisMatch() { return nudgesThisMatch; }, set nudgesThisMatch(v) { nudgesThisMatch = v; },
+  get outcomeLight() { return outcomeLight; },
+  get perfUnsub() { return perfUnsub; }, set perfUnsub(v) { perfUnsub = v; },
+  get pregameHold() { return pregameHold; }, set pregameHold(v) { pregameHold = v; },
+  get pumping() { return pumping; }, set pumping(v) { pumping = v; },
+  get queue() { return queue; }, set queue(v) { queue = v; },
+  get replaying() { return replaying; }, set replaying(v) { replaying = v; },
+  get scars() { return scars; }, set scars(v) { scars = v; },
+  get scoreUnsub() { return scoreUnsub; }, set scoreUnsub(v) { scoreUnsub = v; },
+  get session() { return session; }, set session(v) { session = v; },
+  get settings() { return settings; },
+  get shownDiscard() { return shownDiscard; }, set shownDiscard(v) { shownDiscard = v; },
+  get shownScores() { return shownScores; }, set shownScores(v) { shownScores = v; },
+  get smartCockpit() { return smartCockpit; },
+  get startGameGeneration() { return startGameGeneration; }, set startGameGeneration(v) { startGameGeneration = v; },
+  get stats() { return stats; },
+  get throwHeld() { return throwHeld; }, set throwHeld(v) { throwHeld = v; },
+  get turnWasMine() { return turnWasMine; }, set turnWasMine(v) { turnWasMine = v; },
+  get tutorialDisplayKey() { return tutorialDisplayKey; }, set tutorialDisplayKey(v) { tutorialDisplayKey = v; },
+  get tutorialReplay() { return tutorialReplay; },
+  get tutorialTransitionPending() { return tutorialTransitionPending; }, set tutorialTransitionPending(v) { tutorialTransitionPending = v; },
+  get undoNudgeShown() { return undoNudgeShown; }, set undoNudgeShown(v) { undoNudgeShown = v; },
+  get waiters() { return waiters; },
+  get watching() { return watching; },
+});
 // Literal build guards keep player enhancements out of the legacy bundle.
 declare const __CHANNEL__: string;
 async function mountPlayerEnhancements() {
