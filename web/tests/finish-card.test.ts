@@ -89,7 +89,10 @@ describe('the last level is decided by the DATA, never a hardcoded count', () =>
     expect(mainSource).toMatch(/if \(campaignLevel && wonNow\) \{[\s\S]{0,200}const next = campaignReplay \? null : nextCampaignLevel\(campaignLevel\.number\)/);
     expect(mainSource).toMatch(/if \(next\) return startCampaignLevel\(next\)/);
     // No card path reaches the level list any more (owner brief, 2026-11-11).
-    expect(mainSource).not.toMatch(/hideGameOver\(\);\n    resultAdvance = false;\n    return showScreen\('campaign'\);/);
+    // At any indent, and with main.ts's live `resultAdvance` written as `app.resultAdvance` from a
+    // web/src/app/ module (the card's keys moved to app/match-keys.ts, four spaces in, where the
+    // main.ts-only spelling could no longer see the banned path).
+    expect(mainSource).not.toMatch(/hideGameOver\(\);\n\s*(?:app\.)?resultAdvance = false;\n\s*return showScreen\('campaign'\);/);
     expect(mainSource).toMatch(/if \(campaignLevel\) return startCampaignLevel\(campaignLevel\);/);
   });
 
