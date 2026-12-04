@@ -68,6 +68,7 @@ import {
 } from './core.js';
 import type { ReturnTo } from './core.js';
 import type { GoogleReturnStage } from '../../../src/google-return-metrics.js';
+import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 
 type Identity = { token: string; playerId: string; displayName: string | null; kind: 'guest' | 'account' };
 
@@ -206,6 +207,8 @@ const sheet = (id: string, label: string) => {
       trigger = document.activeElement as HTMLElement | null;
       onClose = then ?? null;
       locked = options.locked === true;
+      // The phone's Back closes it like Escape, unless it is a sheet that must be answered.
+      panel.toggleAttribute(BACK_CLOSES, !locked);
       scrim.hidden = panel.hidden = false;
       viewport();
       enterSurface(scrim, { travel: 0, scale: 1, duration: 150 });

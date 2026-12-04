@@ -18,6 +18,7 @@ import { mountSheetViewport } from '../../ui/sheet-viewport.js';
 import { enterSurface, exitSurface, resetSurface } from '../../ui/interface-motion.js';
 import type { WorldLens, WorldView } from '../world-view.js';
 import { NS, hexPath } from './geometry.js';
+import { BACK_CLOSES } from '../../platform/back-closes-sheet.js';
 
 /** How long a freshly opened challenge sheet ignores presses: longer than a tap's own click, shorter than a deliberate answer. */
 const SHEET_GUARD_MS = 450;
@@ -92,6 +93,7 @@ export class ChallengeSheet {
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-modal', 'true');
     card.setAttribute('aria-labelledby', 'world-challenge-title');
+    card.setAttribute(BACK_CLOSES, ''); // the phone's Back closes it like Escape
     // The ground itself, at the top of the card: a small copy of the contested hex in the holder's
     // own colour, so the sentence has something to point at. It is the same six-point outline the
     // map and the timer ring use, never a second shape.

@@ -6,6 +6,7 @@ import type { KeyValue } from '../../../server/src/client.js';
 import { ACCOUNT } from '../../../src/strings.js';
 import { enterSurface, interfaceMotionAllowed } from '../ui/interface-motion.js';
 import css from './keep-progress.css?inline';
+import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 
 export const KEEP_PROGRESS_KEY = 'severgrow.account.keep-progress.v1';
 
@@ -99,6 +100,7 @@ export const mountKeepProgress = (hooks: KeepProgressHooks): KeepProgressControl
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', ACCOUNT.keepProgressTitle);
+  root.setAttribute(BACK_CLOSES, ''); // the phone's Back answers "not now", like Escape
   const title = document.createElement('strong');
   title.className = 'keep-progress-title';
   title.textContent = ACCOUNT.keepProgressTitle;

@@ -1,4 +1,5 @@
 import helpCss from './help.css?inline';
+import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 
 /** Futa04 teaching lives behind one readable disclosure, never over playable hexes.
  * Move the original nodes so their game-owned content, dismissal and coach actions stay intact.
@@ -49,6 +50,7 @@ export const mountHelp = (hooks: HelpHooks) => {
   dialog.setAttribute('role', 'dialog');
   dialog.setAttribute('aria-modal', 'true');
   dialog.setAttribute('aria-labelledby', 'futa04-help-title');
+  dialog.setAttribute(BACK_CLOSES, ''); // the phone's Back closes it like Escape
   const header = document.createElement('header');
   header.className = 'sheet-head';
   const title = document.createElement('h2');

@@ -32,6 +32,7 @@ import { paintVideoFrame, videoPlan } from './frames.js';
 import { durationLabel, recordReplayVideo, saveVideo, shareOrSaveVideo, videoFile } from './video.js';
 import type { RecordedVideo } from './video.js';
 import { encodeReplayMp4, pickMp4Codec } from './encode.js';
+import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 
 export type ReplayDeps = {
   theme: () => { style: ThemeStyle; id: ThemeId };
@@ -135,6 +136,7 @@ export const mountReplay = (deps: ReplayDeps): ReplayHandle => {
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', REPLAY.title);
+  root.setAttribute(BACK_CLOSES, ''); // the phone's Back closes the replay like Escape
 
   const stage = document.createElement('div');
   stage.className = 'rp-stage';

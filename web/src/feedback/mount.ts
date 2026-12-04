@@ -13,6 +13,7 @@ import { buildContext, cleanStack, createCrashGate, createQueue, iosVersion, saf
 import type { FeedbackKind, FeedbackPayload, ScreenFit } from './core.js';
 import { paintBetaLine, replayEarlyTap } from './beta-line.js';
 import { ICONS } from '../ui/icons.js';
+import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 
 declare const __CHANNEL__: string;
 
@@ -209,6 +210,7 @@ const sheet = (id: string, label: string, onClose?: () => void) => {
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
   panel.setAttribute('aria-label', label);
+  panel.setAttribute(BACK_CLOSES, ''); // the phone's Back closes it like Escape
   scrim.hidden = panel.hidden = true;
   document.body.append(scrim, panel);
   let opener: HTMLElement | null = null;

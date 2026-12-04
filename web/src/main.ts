@@ -172,6 +172,7 @@ import { mountOnlineBoot } from './app/online-boot.js';
 import { mountTestHook } from './app/test-hook.js';
 import { mountEnhancements } from './app/enhancements.js';
 import { askForNewerWorker } from './platform/platform.js';
+import { mountBackClosesSheet } from './platform/back-closes-sheet.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -2233,8 +2234,11 @@ mountOnlineBoot({
   get tutorialReplay() { return tutorialReplay; }, set tutorialReplay(v) { tutorialReplay = v; },
 });
 
-window.addEventListener('popstate', () => {
-  if (coach.tutorial) exitTutorial();
+// The phone's Back closes an open sheet first (owner, 2026-12-04; web/src/platform/back-closes-sheet.ts).
+// Its own history steps are not a Back out of the tutorial.
+const backClosesSheet = mountBackClosesSheet();
+window.addEventListener('popstate', (event) => {
+  if (coach.tutorial && !backClosesSheet.ownsPop(event)) exitTutorial();
 });
 window.addEventListener('error', () => {
   if (coach.tutorial) tutorialGate?.clear();

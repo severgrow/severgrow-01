@@ -8,6 +8,7 @@ import { ONLINE } from '../../../src/strings.js';
 import { glassBaseCss } from '../player/glass-surface.js';
 import { enterSurface, exitSurface } from '../ui/interface-motion.js';
 import { SWORD_PATH } from './swords-glyph.js';
+import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 
 const CSS = `
 ${glassBaseCss('.rematch-glass')}
@@ -41,6 +42,7 @@ const make = (): Window => {
   const panel = document.createElement('section');
   panel.className = 'rematch-glass';
   panel.dataset.mode = 'rematch-confirm';
+  panel.setAttribute(BACK_CLOSES, ''); // the phone's Back answers "no", like Escape
   panel.hidden = true;
   panel.tabIndex = -1;
   panel.setAttribute('role', 'dialog');

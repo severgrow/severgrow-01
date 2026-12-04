@@ -6,6 +6,7 @@ import { enterSurface, exitSurface, resetSurface } from '../ui/interface-motion.
 import { cardFace, suitClass } from '../ui/effects.js';
 import { INTEL, RESULT } from '../../../src/strings.js';
 import glassCss from './glass-surface.css?inline';
+import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 
 export type FocusShape = 'hex' | 'card' | 'pill' | 'none';
 export type TutorialWindowButtons = {
@@ -1039,6 +1040,7 @@ export const mountGlassSurface = (onClose: () => void) => {
     setBloomDemo(!!options.bloomDemo);
     panel.setAttribute('aria-label', options.kicker ? `${options.kicker} guidance` : 'Tutorial guidance');
     panel.setAttribute('role', 'status');
+    panel.removeAttribute(BACK_CLOSES); // the lesson window is part of the lesson: Back leaves it alone
     panel.setAttribute('aria-live', 'polite');
     if (options.kicker) panel.dataset.kicker = options.kicker;
     else delete panel.dataset.kicker;
@@ -1247,6 +1249,7 @@ export const mountGlassSurface = (onClose: () => void) => {
     panel.dataset.mode = 'intel'; panel.hidden = false; showFocus(false);
     if (appearing) enterSurface(panel);
     panel.setAttribute('aria-label', 'Match Intel'); panel.setAttribute('role', 'dialog');
+    panel.setAttribute(BACK_CLOSES, ''); // the phone's Back closes it like Escape
     panel.removeAttribute('aria-live');
     renderIntel(data, !!appearing || switching);
   };
@@ -1259,6 +1262,7 @@ export const mountGlassSurface = (onClose: () => void) => {
     if (panel.dataset.ixState === 'closing') resetSurface(panel);
     panel.dataset.mode = 'guidance'; panel.hidden = false; showFocus(false);
     panel.setAttribute('aria-label', 'Turn guidance'); panel.setAttribute('role', 'dialog');
+    panel.setAttribute(BACK_CLOSES, ''); // the phone's Back closes it like Escape
     panel.removeAttribute('aria-live');
     ledTitle = line;
     if (same) {

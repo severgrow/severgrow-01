@@ -7,6 +7,7 @@ import type { ChallengeWire } from './api.js';
 import type { PopupPort } from './center.js';
 import { WAIT_DOTS_CSS, waitDots } from './wait-dots.js';
 import { enterSurface, exitSurface } from '../../ui/interface-motion.js';
+import { BACK_CLOSES } from '../../platform/back-closes-sheet.js';
 
 const focusReady = new WeakSet<HTMLElement>();
 const showLiveGlass = (panel: HTMLElement, scrim: HTMLElement) => {
@@ -441,6 +442,7 @@ export const createChallengeConfirm = (opts: {
   // through the CSS selector list below, not through the attribute.
   panel.dataset.mode = 'confirm';
   panel.dataset.live = 'confirm';
+  panel.setAttribute(BACK_CLOSES, ''); // the phone's Back closes it like Escape (nothing is sent)
   panel.hidden = true;
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');

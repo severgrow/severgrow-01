@@ -442,7 +442,7 @@
             <button id="online-world-chat" class="world-key world-chat-key" type="button" aria-expanded="false" aria-controls="online-world-chat-panel"></button>
           </nav>
           <!-- THE WINDOW: one dark glass drawer under the key row, showing whichever key is lit. -->
-          <section id="online-world-panel" class="world-panel" role="dialog" aria-modal="false" aria-labelledby="world-panel-title" hidden>
+          <section id="online-world-panel" data-back-closes class="world-panel" role="dialog" aria-modal="false" aria-labelledby="world-panel-title" hidden>
             <header class="world-panel-head">
               <span class="world-panel-spacer" aria-hidden="true"></span>
               <h3 id="world-panel-title" class="world-panel-title"></h3>
@@ -747,7 +747,7 @@
     <!-- ===== Sheets and overlays ===== -->
     <div id="scrim" class="scrim" hidden></div>
 
-    <section id="sheet-settings" class="sheet" data-ix-surface role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <section id="sheet-settings" data-back-closes class="sheet" data-ix-surface role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
       <header class="sheet-head"><h2 id="settings-title" data-copy="title"></h2><button class="icon-only" data-close type="button" aria-label="Close"><span class="i" data-icon="close"></span></button></header>
       <div class="sheet-body">
         <!-- ESSENTIALS ONLY ON THE PRODUCT (owner, 2026-10-23: "settings is just essentials ... minimal").
@@ -868,7 +868,7 @@
          same seed, bot and config the campaign uses; the match itself is inert (no completion, no
          unlock, no resume save, no Seeds). Dark glass on the shared sheet surface, like every
          other sheet. -->
-    <section id="sheet-tutorial" class="sheet" data-ix-surface role="dialog" aria-modal="true" aria-labelledby="tutorial-title" hidden>
+    <section id="sheet-tutorial" data-back-closes class="sheet" data-ix-surface role="dialog" aria-modal="true" aria-labelledby="tutorial-title" hidden>
       <header class="sheet-head"><h2 id="tutorial-title"></h2><button class="icon-only" data-close type="button" aria-label="Close"><span class="i" data-icon="close"></span></button></header>
       <div class="sheet-body">
         <p id="tutorial-hint" class="muted small"></p>
@@ -888,7 +888,7 @@
              the DOM, so it is last in tab order.
          Nothing here scrolls; the layout is height-aware so every entry stays visible at 320x568
          and in landscape (see `#sheet-menu` in style.css). -->
-    <section id="sheet-menu" class="sheet" role="dialog" aria-modal="true" aria-labelledby="gm-title" hidden data-ix-surface>
+    <section id="sheet-menu" data-back-closes class="sheet" role="dialog" aria-modal="true" aria-labelledby="gm-title" hidden data-ix-surface>
       <header class="sheet-head gm-head">
         <div class="gm-name">
           <p class="gm-mode" id="gm-mode">Practice</p>
@@ -935,7 +935,7 @@
          `sheet('sheet-restart')`, so Escape/Close/Keep playing return to the pause face and the
          keyboard comes back to the key that asked. It only appears when there is real progress to
          lose; a restart on a fresh turn happens at once. -->
-    <section id="sheet-restart" class="sheet confirm-sheet" role="dialog" aria-modal="true" aria-labelledby="restart-title" hidden data-ix-surface>
+    <section id="sheet-restart" data-back-closes class="sheet confirm-sheet" role="dialog" aria-modal="true" aria-labelledby="restart-title" hidden data-ix-surface>
       <header class="sheet-head"><h2 id="restart-title">Restart this level?</h2><button class="icon-only" data-close type="button" aria-label="Close"><span class="i" data-icon="close"></span></button></header>
       <div class="sheet-body stack">
         <p id="restart-body" class="muted small"></p>
@@ -946,7 +946,7 @@
 
     <!-- The campaign's restart rest (owner, 2026-11-01): five new deals in a row without a move rest
          the campaign for an hour. Words come from src/strings.ts (CAMPAIGN.rest*). -->
-    <section id="sheet-rest" class="sheet confirm-sheet" role="dialog" aria-modal="true" aria-labelledby="rest-title" hidden data-ix-surface>
+    <section id="sheet-rest" data-back-closes class="sheet confirm-sheet" role="dialog" aria-modal="true" aria-labelledby="rest-title" hidden data-ix-surface>
       <header class="sheet-head"><h2 id="rest-title"></h2><button class="icon-only" data-close type="button" aria-label="Close"><span class="i" data-icon="close"></span></button></header>
       <div class="sheet-body stack">
         <p id="rest-body" class="muted small"></p>
@@ -962,7 +962,7 @@
          an unknown value is an em dash, never a 0. It is deliberately NOT `aria-modal`: it traps
          nothing, closes on Escape, and returns focus to the key that opened it. -->
     <div id="profile-scrim" class="scrim" hidden></div>
-    <section id="sheet-profile" class="sheet" role="dialog" aria-labelledby="profile-title" hidden>
+    <section id="sheet-profile" data-back-closes class="sheet" role="dialog" aria-labelledby="profile-title" hidden>
       <header class="sheet-head sp-head">
         <span id="profile-brand" class="sp-brand" aria-hidden="true"></span>
         <h2 id="profile-title">Profile</h2>
@@ -1026,7 +1026,7 @@
       </div>
     </section>
 
-    <section id="sheet-campaign-start" class="sheet" data-ix-surface role="dialog" aria-modal="true" aria-labelledby="csa-title" hidden>
+    <section id="sheet-campaign-start" data-back-closes class="sheet" data-ix-surface role="dialog" aria-modal="true" aria-labelledby="csa-title" hidden>
       <header class="sheet-head"><h2 id="csa-title">Your campaign match is unfinished.</h2><button class="icon-only" data-close type="button" aria-label="Close"><span class="i" data-icon="close"></span></button></header>
       <div class="sheet-body stack">
         <p id="csa-body" class="muted"></p>
@@ -1035,12 +1035,12 @@
       </div>
     </section>
 
-    <section id="sheet-howto" class="sheet" data-ix-surface role="dialog" aria-modal="true" aria-labelledby="howto-title" hidden>
+    <section id="sheet-howto" data-back-closes class="sheet" data-ix-surface role="dialog" aria-modal="true" aria-labelledby="howto-title" hidden>
       <header class="sheet-head"><h2 id="howto-title">How to play</h2><button class="icon-only" data-close type="button" aria-label="Close"><span class="i" data-icon="close"></span></button></header>
       <div class="sheet-body prose" id="howto-body"></div>
     </section>
 
-    <section id="sheet-history" class="sheet" data-ix-surface role="dialog" aria-modal="true" aria-labelledby="history-title" hidden>
+    <section id="sheet-history" data-back-closes class="sheet" data-ix-surface role="dialog" aria-modal="true" aria-labelledby="history-title" hidden>
       <header class="sheet-head"><h2 id="history-title">What happened</h2><button class="icon-only" data-close type="button" aria-label="Close"><span class="i" data-icon="close"></span></button></header>
       <div class="sheet-body"><ol id="history" class="history"></ol></div>
     </section>
@@ -1191,7 +1191,7 @@
            app's own material: dark glass, one close key, Escape, and focus back to RESULT. -->
       <div id="go-result-pane" class="go-result" hidden>
         <div id="go-result-scrim" class="go-result-scrim" aria-hidden="true"></div>
-        <section id="go-result-sheet" class="go-result-sheet" role="dialog" aria-modal="true" aria-labelledby="go-result-title" tabindex="-1">
+        <section id="go-result-sheet" data-back-closes class="go-result-sheet" role="dialog" aria-modal="true" aria-labelledby="go-result-title" tabindex="-1">
           <header class="go-result-head">
             <h2 id="go-result-title">Result</h2>
             <button id="go-result-close" class="icon-only" type="button" aria-label="Close"><span class="i" data-icon="close"></span></button>
@@ -1219,7 +1219,7 @@
          its own dimmer and sits above it; the words come from src/strings.ts (INSTALL). -->
     <div id="install-prompt" class="install-prompt" hidden data-ix-surface>
       <div class="install-prompt-scrim" aria-hidden="true"></div>
-      <section class="sheet install-sheet" role="dialog" aria-modal="true" aria-labelledby="install-title" tabindex="-1">
+      <section class="sheet install-sheet" data-back-closes role="dialog" aria-modal="true" aria-labelledby="install-title" tabindex="-1">
         <header class="sheet-head"><h2 id="install-title"></h2><button id="install-close" class="icon-only" type="button" aria-label="Close"><span class="i" data-icon="close"></span></button></header>
         <div class="sheet-body stack">
           <ul id="install-why" class="install-why"></ul>
