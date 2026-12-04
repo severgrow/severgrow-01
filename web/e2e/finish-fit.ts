@@ -106,8 +106,23 @@ const MEASURE = `(() => {
       const row = b.closest('.go-key-row');
       return {
         id: b.id, label: (b.textContent || '').trim(), ...keyBox(b), inside: inside(b),
-        // How many lines the label takes, and whether it stays inside its key.
-        lines: (() => { const range = document.createRange(); range.selectNodeContents(b); return new Set([...range.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size; })(),
+        // How many lines the label's WORDS take (text only: an icon is not a line), whether its words
+        // would fit the key's inner width on one line, and whether anything spills out of the key.
+        ...(() => {
+          const texts = [];
+          const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+          for (let t = walk.nextNode(); t; t = walk.nextNode()) if (t.textContent.trim()) texts.push(t);
+          const rects = () => texts.flatMap((t) => { const r = document.createRange(); r.selectNodeContents(t); return [...r.getClientRects()].filter((q) => q.width > 0); });
+          const tops = [];
+          for (const q of rects()) if (!tops.some((y) => Math.abs(y - q.top) < 4)) tops.push(q.top);
+          const cs = getComputedStyle(b);
+          const inner = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+          const was = b.style.whiteSpace;
+          b.style.whiteSpace = 'nowrap';
+          const words = Math.ceil(rects().reduce((w, q) => w + q.width, 0));
+          b.style.whiteSpace = was;
+          return { lines: tops.length, wordsFit: words <= inner, words, inner: Math.floor(inner) };
+        })(),
         spills: b.scrollWidth > b.clientWidth + 1,
         top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right),
         // Which ROW WRAPPER the key sits in (1 = the lead's row) and its own grid column, so the
@@ -209,7 +224,7 @@ const measure = (page: Page) => page.evaluate(MEASURE) as Promise<{
   pageWide: boolean;
   visibleParts: string[];
   hiddenParts: string[];
-  buttons: { id: string; label: string; inside: boolean; w: number; h: number; top: number; left: number; right: number; rowIndex: number; column: string; lines: number; spills: boolean }[];
+  buttons: { id: string; label: string; inside: boolean; w: number; h: number; top: number; left: number; right: number; rowIndex: number; column: string; lines: number; wordsFit: boolean; words: number; inner: number; spills: boolean }[];
   primary: string[];
   rows: string[][];
   anatomy: string;
@@ -618,11 +633,13 @@ const report = async (mode: string, vp: string, page: Page, errors: string[], ex
     // Row MEMBERSHIP by rendered position (the DOM order is deliberately not the visual order).
     const row1 = m.buttons.filter((b) => b.rowIndex === 1).sort((a, b) => a.left - b.left).map((b) => b.id);
     const row2 = m.buttons.filter((b) => b.rowIndex === 2).sort((a, b) => a.left - b.left).map((b) => b.id);
-    // ONE LINE PER KEY (0.9 polish, 2026-12-04): at 320px WATCH REPLAY broke onto two lines while its
-    // neighbours kept one, so the row read as uneven. Every half-width key's label is one line, inside it.
+    // NO NEEDLESS SECOND LINE (0.9 polish, 2026-12-04): at 320px and on a landscape phone WATCH REPLAY
+    // broke onto two lines although its words fit the key: its icon took the room. A label whose words
+    // fit its key is one line; a longer one (BACK TO MATCHES at 320px) may wrap, but nothing spills.
     const halfKeys = m.buttons.filter((b) => ['go-rematch', 'go-result', 'go-replay', 'go-menu'].includes(b.id));
-    check(`${mode} ${vp}: every key's label is one line, inside its key`, halfKeys.every((b) => b.lines === 1 && !b.spills),
-      halfKeys.filter((b) => b.lines !== 1 || b.spills).map((b) => `${b.id}: ${b.lines} lines${b.spills ? ', spills' : ''} (${b.w}px)`).join(' | '));
+    const needless = halfKeys.filter((b) => (b.wordsFit && b.lines !== 1) || b.spills);
+    check(`${mode} ${vp}: a key's label takes one line whenever its words fit, and never spills`, needless.length === 0,
+      needless.map((b) => `${b.id}: ${b.lines} lines, words ${b.words}px in ${b.inner}px${b.spills ? ', spills' : ''}`).join(' | '));
     check(`${mode} ${vp}: four keys, two rows of two — RESULT | LEAD`,
       JSON.stringify([row1, row2]) === JSON.stringify([['go-result', 'go-rematch'], ['go-replay', 'go-menu']]),
       JSON.stringify([row1, row2]));
