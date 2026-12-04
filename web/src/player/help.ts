@@ -1,3 +1,5 @@
+import helpCss from './help.css?inline';
+
 /** Futa04 teaching lives behind one readable disclosure, never over playable hexes.
  * Move the original nodes so their game-owned content, dismissal and coach actions stay intact.
  */
@@ -14,85 +16,7 @@ export const mountHelp = (hooks: HelpHooks) => {
 
   const style = document.createElement('style');
   style.id = 'futa04-help-style';
-  style.textContent = `
-    .futa04-information .dock .table-row > .hint-line { display: none; }
-    #futa04-actions {
-      grid-column: 3; grid-row: 2; display: flex; align-items: center;
-      justify-content: center; gap: 16px; height: 28px; min-width: 0;
-    }
-    #futa04-actions > .hand-slot { flex: 0 0 28px; margin: 0; position: relative; inset: auto; }
-    #futa04-actions .i { width: 16px; height: 16px; }
-    #futa04-actions > .hand-slot[hidden] { display: grid; visibility: hidden; pointer-events: none; }
-    #futa04-help-button { touch-action: manipulation; }
-    #futa04-help-button:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 3px; }
-    /* Free-play idle nudge: Match Intel bulb only — never the LED / board turn cues. */
-    @keyframes free-play-bulb-blink {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.38; }
-    }
-    #futa04-help-button.free-play-bulb-blink {
-      animation: free-play-bulb-blink 0.7s ease-in-out infinite;
-    }
-    .reduce-motion #futa04-help-button.free-play-bulb-blink {
-      animation: free-play-bulb-blink 1.4s ease-in-out infinite;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      #futa04-help-button.free-play-bulb-blink {
-        animation: free-play-bulb-blink 1.4s ease-in-out infinite;
-      }
-    }
-    html[data-thumb] #futa04-actions {
-      position: absolute; left: var(--t-moves-x);
-      top: calc(var(--t-moves-y) + var(--t-moves-h) - 44px);
-      width: calc(100% - var(--t-moves-x) - 8px); height: 44px;
-      justify-content: flex-end; gap: 4px; z-index: 3;
-    }
-    html[data-thumb] #futa04-actions > .hand-slot { flex-basis: 44px; width: 44px; height: 44px; }
-    html[data-thumb] #futa04-actions > .hand-slot::after { display: none; }
-    html[data-thumb] #futa04-actions .i { width: 20px; height: 20px; }
-    html[data-thumb] .dock .table-row > .moves {
-      width: calc(100% - var(--t-moves-x) - 8px);
-      height: calc(var(--t-moves-h) - 48px); justify-content: flex-end;
-    }
-    html[data-thumb='left'] #futa04-actions,
-    html[data-thumb='left'] .dock .table-row > .moves {
-      left: 8px; width: calc(var(--t-discard-x) - 18px); justify-content: flex-start;
-    }
-    #sheet-futa04-help {
-      display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px;
-      max-height: min(86dvh, 760px); overflow: hidden;
-    }
-    .reduce-motion #sheet-futa04-help { animation: none; }
-    #sheet-futa04-help[hidden], #sheet-futa04-help [hidden], #futa04-help-button[hidden] { display: none; }
-    #sheet-futa04-help .sheet-head { position: relative; min-height: 48px; z-index: 1; }
-    #sheet-futa04-help .sheet-head h2 { white-space: normal; overflow: visible; }
-    #sheet-futa04-help .futa04-help-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 8px; }
-    #sheet-futa04-help .futa04-help-content {
-      position: static !important; inset: auto !important; width: auto !important;
-      max-width: none; max-height: none; margin: 0; padding: 4px 0;
-      border: 0; border-radius: 0; background: transparent;
-      font-size: 1rem; line-height: 1.5; overflow: visible;
-    }
-    #sheet-futa04-help .coach-head { flex-wrap: wrap; min-height: 44px; gap: 6px 10px; }
-    #sheet-futa04-help .coach-head .muted { white-space: nowrap; }
-    #sheet-futa04-help .coach-head .i { flex: 0 0 auto; }
-    #sheet-futa04-help .coach p, #sheet-futa04-help .first-tip p { margin: 12px 0; }
-    #sheet-futa04-help .coach-main { font-size: 1.08rem; }
-    #sheet-futa04-help .coach .tip, #sheet-futa04-help .coach #coach-why { font-size: 1rem; }
-    #sheet-futa04-help #coach-suggested, #sheet-futa04-help #coach-tip,
-    #sheet-futa04-help #coach-why, #sheet-futa04-help #first-tip-title,
-    #sheet-futa04-help #first-tip-text {
-      white-space: normal; overflow: visible; text-overflow: clip;
-      -webkit-line-clamp: unset; max-height: none; word-break: normal;
-    }
-    #sheet-futa04-help button {
-      min-width: 44px; min-height: 44px; white-space: normal; line-height: 1.25;
-      touch-action: manipulation;
-    }
-    #sheet-futa04-help .coach-actions { gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-    #sheet-futa04-help .coach-actions .btn { padding: 10px 12px; }
-    #sheet-futa04-help .draw-demo { margin: 12px auto; }
-  `;
+  style.textContent = helpCss;
   document.head.append(style);
 
   const trigger = document.createElement('button');

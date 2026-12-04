@@ -1,0 +1,126 @@
+
+/* THE WINDOW AND ITS ONE GUTTER (owner feedback, 2026-11-11: "one optical axis ... the wallet chip
+   and the hint line on the same gutter as the card's text"). --go-gutter is set by the card and is
+   the same value the card's own text sits on, so the window's chrome and the words above it share
+   one vertical line. No border: the window is the tonal shift into space, nothing stacked. */
+#go-world { position: relative; min-height: 0; }
+.go-world-surface {
+  position: relative; overflow: hidden; isolation: isolate; height: 100%;
+  border-radius: 12px; background: #0e0f10;
+  /* THE WINDOW'S LIGHT (owner brief, 2026-11-11: "i like the frame on top and fade out on bottom
+     on the view - lean into it"). ONE PAIR of scrims, mirrored, in the product's own charcoal:
+       --go-sheen-top  a short fall from the frame's top edge, so the head sits in its own darker
+                       band and the rounded frame reads as a LIT aperture; weaker than the foot,
+                       because the frame's edge already carries the rest;
+       --go-sheen-foot the tile bar's ground, deeper and reaching a touch further up, so the hint
+                       and the bar always land on darkness and never on a bright tile.
+     Every child (head, teach, note, bar) reads these two, so the light cannot drift between them.
+     Both are gradient BACKGROUNDS: nothing here animates them (a gradient change is a repaint). */
+  --go-scrim: #0b0d0c;
+  --go-sheen-top: linear-gradient(to bottom, #0b0d0cf2 0%, #0b0d0c9c 58%, #0b0d0c00 100%);
+  --go-sheen-foot: linear-gradient(to top, #0b0d0cf7 0%, #0b0d0cf2 34%, #0b0d0c99 68%, #0b0d0c00 100%);
+}
+/* The planet's canvas is the pane, not the screen (planet.ts `contained`). */
+.go-world-surface > .planet-canvas {
+  position: absolute; left: 0; top: 0; display: block; z-index: 0;
+  touch-action: none; cursor: grab; outline: 0; background: transparent;
+  transition: opacity 400ms ease-out;
+}
+.go-world-surface > .planet-canvas:not([data-planet-ready]) { opacity: 0; }
+.go-world-surface > .planet-canvas:active { cursor: grabbing; }
+.go-world-surface > .planet-canvas:focus-visible { outline: 2px solid #e8ddc5; outline-offset: -3px; }
+.go-world-surface > .planet-fallback {
+  position: absolute; inset: 0; z-index: 1; margin: 0; display: flex; align-items: center;
+  justify-content: center; padding: 16px; text-align: center;
+  font-size: .78rem; line-height: 1.5; color: #e8ddc5a6;
+}
+.go-world-surface > .planet-fallback[hidden] { display: none; }
+/* A grown tile's two rings, in pane coordinates (planet.ts `grown`). */
+.go-world-surface > .planet-grown {
+  position: absolute; z-index: 1; pointer-events: none; border-radius: 50%;
+  width: calc(var(--tile) * 1.2); height: calc(var(--tile) * 1.2);
+  translate: -50% -50%;
+  box-shadow: 0 0 0 1.5px #e8ddc5d9, 0 0 14px #e8ddc540;
+  animation: go-world-grown 1150ms cubic-bezier(.2,.7,.2,1) both;
+}
+.go-world-surface > .planet-grown::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: 0 0 0 1px #e8ddc58c;
+  animation: go-world-grown 1150ms 200ms cubic-bezier(.2,.7,.2,1) both;
+}
+@keyframes go-world-grown { from { scale: .55; opacity: 1; } to { scale: 4.4; opacity: 0; } }
+/* LEVEL 10'S EXPLAINER — INSIDE the window (owner feedback: "the one-time explainer reading as part
+   of the planet window rather than a separate card"). It takes the foot of the window, on the same
+   gutter and the same tonal scrim as the tile bar, and steps aside for the bar the moment a tile is
+   chosen: space and tone separate it, never a rule. */
+.go-world-teach {
+  position: absolute; z-index: 3; inset: auto 0 0 0;
+  display: grid; gap: 3px;
+  padding: 16px var(--go-gutter, 14px) 10px;
+  background: var(--go-sheen-foot);
+  pointer-events: none;
+}
+.go-world-teach[hidden] { display: none; }
+.go-world-teach-lines {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 2px;
+  font-family: var(--font-ui); font-size: .66rem; line-height: 1.32; color: #e8ddc5cc;
+  text-wrap: pretty;
+}
+/* THE HEAD: the window's own name and this player's balance, on the card's gutter. */
+.go-world-head {
+  position: absolute; z-index: 2; inset: 0 0 auto 0; display: flex; align-items: center;
+  justify-content: space-between; gap: 8px;
+  padding: 9px var(--go-gutter, 14px); pointer-events: none;
+}
+.go-world-title {
+  font-family: var(--font-ui); font-size: .58rem; letter-spacing: .22em; text-transform: uppercase;
+  color: #e8ddc5a6;
+}
+.go-world-wallet {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: var(--font-ui); font-size: .6rem; letter-spacing: .1em; color: #e8ddc5cc;
+  font-variant-numeric: tabular-nums;
+}
+.go-world-wallet .seed-icon { display: block; width: 14px; height: 14px; color: #e8ddc5; }
+.go-world-note {
+  position: absolute; z-index: 2; left: var(--go-gutter, 14px); right: var(--go-gutter, 14px); top: 50%;
+  translate: 0 -50%; margin: 0; text-align: center;
+  font-family: var(--font-ui); font-size: .68rem; line-height: 1.4; letter-spacing: .06em;
+  color: #e8ddc5cc; pointer-events: none;
+}
+.go-world-note[hidden] { display: none; }
+/* THE FOOT: the selected tile's one line and its one key, on the same gutter. The scrim is the
+   window's own ground (a tonal shift, no rule), so the words stay legible over any tile. */
+.go-world-bar {
+  position: absolute; z-index: 3; inset: auto 0 0 0;
+  display: flex; align-items: center; gap: 10px; justify-content: space-between;
+  padding: 16px var(--go-gutter, 14px) 9px;
+  background: var(--go-sheen-foot);
+}
+.go-world-bar[hidden] { display: none; }
+.go-world-line {
+  min-width: 0; font-family: var(--font-ui); font-size: .56rem; line-height: 1.25;
+  letter-spacing: .12em; text-transform: uppercase; color: #e8ddc5d9;
+}
+/* NO FRAME (house rule, 2026-11-11): the grow key is a tonal plate on the window's dark foot.
+   Its press is a step up in tone and its focus is the shared outer ring — never a contour.
+   44px tall (house rule: a real touch target). The sign-in key is the same plate, because it is
+   the same one key the foot offers (owner, 2026-11-12: a guest must be able to PRESS it). */
+.go-world-grow {
+  flex: none; min-height: 44px; padding: 0 13px; border-radius: 10px;
+  border: 0;
+  background: color-mix(in srgb, var(--fu-cream) 14%, transparent);
+  color: var(--fu-cream); font-family: var(--font-ui); font-size: .6rem;
+  letter-spacing: .1em; text-transform: uppercase; cursor: pointer;
+}
+.go-world-grow[hidden], .go-world-line[hidden] { display: none; }
+.go-world-grow.go-world-signin { flex:1; text-align:center; }
+.go-world-grow[data-armed='1'] { background: var(--fu-cream); color: var(--fu-ink); }
+.go-world-grow:active { background: color-mix(in srgb, var(--fu-cream) 24%, transparent); }
+.go-world-grow[data-armed='1']:active { background: color-mix(in srgb, var(--fu-cream) 86%, transparent); }
+.go-world-grow:focus-visible { outline: 2px solid var(--fu-cream); outline-offset: 2px; }
+.go-world-grow[aria-busy='true'] { opacity: .6; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .go-world-surface > .planet-grown { display: none; }
+  .go-world-surface > .planet-canvas { transition: none; }
+}

@@ -62,6 +62,13 @@ So, for now:
 - A feature's styles live **with the feature**, as a CSS string the feature injects once when it
   mounts (e.g. `replay/replay-css.ts`, `online/online-css.ts`, `player/player-css.ts`). Scope every
   rule under the feature's own root id (`#replay …`) so it cannot leak to other screens.
+- A static stylesheet is a real `.css` file beside its module (`replay/replay.css`), imported as a
+  string: `import css from './replay.css?inline'`, then `export const REPLAY_CSS = css`.
+  `web/build/inline-css.ts` serves it: the file's exact text in dev and tests, and in the build only
+  comments and whitespace removed (no added or dropped vendor prefixes, values unchanged). Source
+  tests read the `.css` file. CSS that interpolates a shared value (`${LIGHT_CAPS.alarmMs}`) stays a
+  template literal in TypeScript. A module that a `web/e2e/` suite imports directly under tsx
+  (e.g. `online/world-planet.ts`) cannot use `?inline`, because tsx has no CSS loader.
 - The order styles are injected decides which rule wins a tie. Don't move rules between files, or
   merge two rules for the same selector, without checking the result on screen.
 - Beware descendant selectors on SVG: the board nests small `<svg>` windows (strength stones, gold

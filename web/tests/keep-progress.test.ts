@@ -79,7 +79,7 @@ describe('keep-progress opens only at the end of a game, over a blurred screen (
   // the result card to be put away and then show a strip at the bottom of the screen (12 s dwell).
   const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
   const main = read('../src/main.ts');
-  const src = read('../src/player/keep-progress.ts');
+  const src = read('../src/player/keep-progress.ts') + read('../src/player/keep-progress.css');
   it('is held unless the result card is on screen, and is offered when the card is presented', () => {
     expect(main).toMatch(/keepProgress = mountKeepProgress\(\{[\s\S]*?covered: \(\) => !endScreenReady\(\)/);
     const present = main.slice(main.indexOf('function presentResult('), main.indexOf('function hideGameOver('));
@@ -94,7 +94,7 @@ describe('keep-progress opens only at the end of a game, over a blurred screen (
 
 describe('keep-progress details (review, 0.84)', () => {
   const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
-  const src = read('../src/player/keep-progress.ts');
+  const src = read('../src/player/keep-progress.ts') + read('../src/player/keep-progress.css');
   it('arrives like every other surface: the shared entrance, nothing under reduced motion', () => {
     expect(src).toContain('enterSurface(card');
   });

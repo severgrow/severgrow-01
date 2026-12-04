@@ -20,13 +20,14 @@ describe('the unlock moment', () => {
 
 describe('the skins pane', () => {
   const src = read('../src/online/skin-switch.ts');
+  const css = read('../src/online/skin-switch.css');
   it('a failed planet save speaks about the land, in strings.ts', () => {
     expect(ONLINE.worldSkinNotSaved('Garden')).toBe('Not saved. Your land stays Garden.');
     expect(src).toContain('ONLINE.worldSkinNotSaved(SKIN_NAMES[skinChoice().mine])');
     expect(src).not.toMatch(/Not saved — the board stays/);
   });
   it('the note is styled like its sibling line', () => {
-    expect(src).toMatch(/#world-skin-switch \.world-skin-locked,\s*#world-skin-switch \.world-skin-note \{/);
+    expect(css).toMatch(/#world-skin-switch \.world-skin-locked,\s*#world-skin-switch \.world-skin-note \{/);
   });
   it('every row clears an old note when tapped, the board row too', () => {
     expect(src).toMatch(/button\.addEventListener\('click', \(\) => \{\s*if \(note\) note\.hidden = true;\s*chooseSkin\(\{ background: b\.id \}\);/);

@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
 const branding = read('src/player/branding.ts');
+const brandingCss = read('src/player/branding.css');
 const main = read('src/main.ts');
 
 const sources = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
@@ -103,7 +104,7 @@ describe('owner brand pack roles', () => {
   });
 
   it('the badge is fixed above every veil and never filtered', () => {
-    const css = branding.slice(branding.indexOf('export const BRANDING_CSS'));
+    const css = brandingCss;
     const rule = css.match(/#hud-brand\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/position:\s*fixed/);
     expect(rule).toMatch(/z-index:\s*7[0-9]/);
@@ -113,11 +114,11 @@ describe('owner brand pack roles', () => {
   });
 
   it('PAINT gets a barely-noticeable almost-black drop shadow on the home menu', () => {
-    expect(branding).toMatch(/drop-shadow\(0 1px 1\.5px rgba\(8, 8, 10/);
+    expect(brandingCss).toMatch(/drop-shadow\(0 1px 1\.5px rgba\(8, 8, 10/);
   });
 
   it('the badge stands down while the install invitation is open', () => {
-    const css = branding.slice(branding.indexOf('export const BRANDING_CSS'));
+    const css = brandingCss;
     // The page-wide :has() became a page flag set from the same element (ui/root-flags.ts: that rule
     // restyled the whole page for every element added while a game opened). Same answer, same priority.
     expect(css)
@@ -138,7 +139,7 @@ describe('owner brand pack roles', () => {
   });
 
   it('home PAINT box matches the SVG viewBox aspect and avoids crunchy rendering', () => {
-    const css = branding.slice(branding.indexOf('export const BRANDING_CSS'));
+    const css = brandingCss;
     expect(css).toMatch(/#menu #logo\s*\{[^}]*aspect-ratio:\s*1995\s*\/\s*565/);
     expect(css).toMatch(/image-rendering:\s*auto/);
     expect(read('src/style.css')).toMatch(/plain-wordmark-menu\.svg/);

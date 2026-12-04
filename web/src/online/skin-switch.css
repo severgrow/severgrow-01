@@ -1,0 +1,53 @@
+
+#world-skin-switch { display: grid; gap: 10px; }
+#world-skin-switch [hidden] { display: none !important; }
+#world-skin-switch .world-skin-locked,
+#world-skin-switch .world-skin-note {
+  margin: 0; padding: 8px 4px; text-align: center; font-size: .74rem; line-height: 1.4; color: #e8ddc5a6;
+}
+#world-skin-switch .world-skin-group { display: grid; gap: 6px; padding: 8px; border-radius: 12px; }
+#world-skin-switch .world-skin-head { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px; }
+#world-skin-switch .world-skin-value { margin: 0; font-size: .66rem; letter-spacing: .1em; color: #f6ecd2; text-align: right; }
+#world-skin-switch .world-skins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#world-skin-switch .world-skin-tile {
+  display: grid; grid-template-rows: 44px auto auto; gap: 3px; min-width: 0; min-height: 44px;
+  margin: 0; padding: 4px; border: 0; border-radius: 10px; background: #e8ddc508; color: #e8ddc5;
+  font: inherit; text-align: center; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#world-skin-switch .world-skin-tile:active { background: #e8ddc514; }
+#world-skin-switch .world-skin-thumb {
+  display: block; border-radius: 8px; background-size: cover; background-position: center;
+  box-shadow: inset 0 1px 0 #ffffff26, inset 0 0 0 1px #0007;
+}
+#world-skin-switch .world-skin-thumb svg { display: block; width: 100%; height: 100%; }
+#world-skin-switch .world-skin-name {
+  display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: .625rem; letter-spacing: .04em; text-transform: uppercase; color: #e8ddc5cc;
+}
+#world-skin-switch .world-skin-tag { display: block; font-size: .5625rem; line-height: 1.15; letter-spacing: .05em; color: #e8ddc58a; }
+#world-skin-switch .world-skin-tile.skin-on { background: #f2c87918; box-shadow: inset 0 0 0 1px #f2c87959; }
+#world-skin-switch .world-skin-tile.skin-on .world-skin-name { color: #f6ecd2; }
+#world-skin-switch .world-skin-tile.skin-on .world-skin-thumb { box-shadow: inset 0 1px 0 #ffffff3d, 0 0 0 2px #f6ecd2; }
+#world-skin-switch .world-skin-tile:focus { outline: none; }
+#world-skin-switch .world-skin-tile:focus-visible { outline: 2px solid #f2e5c5; outline-offset: 2px; }
+#world-skin-switch .world-skin-tile:disabled { opacity: .5; cursor: default; }
+#world-skin-switch .world-skin-thumb { grid-area: 1 / 1; }
+#world-skin-switch .world-skin-name { grid-row: 2; }
+#world-skin-switch .world-skin-tag { grid-row: 3; }
+/* A LOCKED SET (owner: "very straight forward"): the picture stays, dimmed, and one small lock sits
+   on it; the tile's own small line says how to get it ("Level 30", "Coming soon"). Same tile, same
+   place. The rules are ui/skin-ids.ts: free, earned in the campaign, or sold. */
+#world-skin-switch .world-skin-lock {
+  grid-area: 1 / 1; place-self: center; display: none; width: 18px; height: 18px;
+  color: #f6ecd2; pointer-events: none;
+}
+#world-skin-switch .world-skin-lock > svg { display: block; width: 100%; height: 100%; }
+#world-skin-switch .world-skin-tile[data-lock] { cursor: default; }
+#world-skin-switch .world-skin-tile[data-lock] .world-skin-thumb { opacity: .3; }
+#world-skin-switch .world-skin-tile[data-lock] .world-skin-name { color: #e8ddc573; }
+#world-skin-switch .world-skin-tile[data-lock] .world-skin-lock { display: block; }
+#world-skin-switch .world-skin-tile[data-lock]:active { background: #e8ddc508; }
+@media (min-width: 520px) {
+  #world-skin-switch .world-skins { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

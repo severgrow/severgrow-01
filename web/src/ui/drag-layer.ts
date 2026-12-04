@@ -9,6 +9,7 @@ import type { Sel } from '../logic/interaction.js';
 import { kindCards } from '../logic/interaction.js';
 import { DRAG_THRESHOLD_PX, FLICK_WINDOW_MS, resolveDrag } from '../logic/drag.js';
 import type { DragHover, DragLedWord, DragMode, DragResolution, DragSource } from '../logic/drag.js';
+import dragCss from './drag-layer.css?inline';
 
 export type DragLayerHooks = {
   /** True only when a drag may start at all (my turn, not busy, a game on screen). */
@@ -55,70 +56,7 @@ export type DragLayerHooks = {
   flyBack: (from: HTMLElement, to: HTMLElement) => void;
 };
 
-const DRAG_CSS = `
-/* The drag sources take the touch gesture themselves, so a drag is never stolen by a
-   scroll (the game screen scrolls). Only the hand and the two piles: the rest of the
-   page keeps its normal scrolling and pinch-zoom. */
-#hand .card, #deck, #discard, #smart-bloom-button, #smart-bloom-selector button { touch-action: none; }
-.drag-ghost {
-  position: fixed; left: 0; top: 0; margin: 0; padding: 0; z-index: 90;
-  pointer-events: none; touch-action: none; will-change: transform;
-  transform-origin: 50% 80%; opacity: .96;
-  box-shadow: 0 10px 22px rgba(0,0,0,.42);
-  transition: width 180ms cubic-bezier(.2,.8,.3,1), height 180ms cubic-bezier(.2,.8,.3,1),
-    border-radius 180ms cubic-bezier(.2,.8,.3,1), box-shadow 160ms ease-out;
-}
-.drag-ghost.drag-mini {
-  border-radius: 4px;
-  box-shadow: 0 8px 18px rgba(0,0,0,.4);
-}
-.drag-ghost.drag-mini .c-num { font-size: 13px !important; }
-.drag-ghost.drag-mini .c-suit svg { width: 13px !important; height: 13px !important; }
-.drag-ghost.drag-mini .futa04-card-art { border-radius: 3px; }
-.drag-source-dim { opacity: .45 !important; }
-.drag-ghost.drag-recipe { display:flex; gap:3px; background:none; border:0; box-shadow:none; }
-.drag-ghost.drag-recipe .futa04-mini-card {
-  display:grid; place-items:center; position:relative; flex:0 0 26px; width:26px; min-width:26px;
-  height:40px; padding:2px; box-sizing:border-box; border:1px solid var(--instrument-selection,#f2e5c5);
-  border-radius:4px; background:rgba(10,14,11,.9); color:var(--instrument-selection,#f2e5c5);
-  box-shadow:inset 0 1px 0 #fff2,0 4px 8px #0005;
-}
-.drag-ghost.drag-recipe :is(.c-num,.c-suit,.c-fruit) { position:static; inset:auto; display:grid; place-items:center; transform:none; padding:0; width:auto; height:auto; line-height:1; }
-.drag-ghost.drag-recipe .c-num { font-size:11px; }
-.drag-ghost.drag-recipe .c-num:empty { display:none; }
-.drag-ghost.drag-recipe :is(.c-fruit,.c-suit) svg { width:17px; height:17px; }
-/* The source keeps its dim through a re-render: the attribute is not touched by renderHand. */
-#hand .card[data-drag-dim] { opacity: .53 !important; }
-#deck[data-drag-dim], #discard[data-drag-dim] { opacity: .45 !important; }
-/* Legal / pile / flick: soft lift, no white frame on the discard pile. */
-.drag-ghost.drag-legal { opacity: 1; box-shadow: 0 12px 24px rgba(0,0,0,.45); }
-.drag-ghost.drag-illegal { opacity: .6; }
-.drag-ghost.drag-pile { opacity: 1; box-shadow: 0 12px 26px rgba(0,0,0,.48); }
-.drag-ghost.drag-flick { opacity: .94; box-shadow: 0 14px 28px rgba(0,0,0,.5); }
-/* Aim chevron: only on the grow mini-card (after morph). Hidden on full-size
-   hand ghosts, discard/throw/flick, and draw-from-pile. */
-.drag-ghost .drag-chevron {
-  display: none;
-  position: absolute; left: 50%; top: -14px; width: 12px; height: 10px;
-  transform: translateX(-50%); opacity: .55; pointer-events: none;
-  background: currentColor; clip-path: polygon(50% 0,100% 100%,0 100%);
-}
-.drag-ghost.drag-mini .drag-chevron {
-  display: block;
-}
-.drag-ghost.drag-mini.drag-legal .drag-chevron { opacity: .9; }
-/* Grow/Bloom ghost: bloom-menu mini look (number + suit, no deck art). */
-.drag-ghost.futa04-mini-card .futa04-card-art { display: none !important; }
-.drag-ghost.futa04-mini-card :is(.c-num,.c-suit) { opacity: 1 !important; }
-/* Soft amber wash on the aimed pile — never a white outline rectangle. */
-#deck.drag-target .pile-card, #discard.drag-target .pile-card {
-  filter: brightness(1.08);
-  box-shadow: 0 0 0 1px rgba(232,186,120,.55), 0 0 14px rgba(210,150,70,.28) !important;
-}
-#futa04-box.drag-throw-zone {
-  box-shadow: inset 0 0 0 1px rgba(232,186,120,.22);
-}
-`;
+const DRAG_CSS = dragCss;
 
 type Active = {
   pointerId: number;

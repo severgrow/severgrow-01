@@ -8,9 +8,9 @@
  * is NOT this rule — an outer `outline` on `:focus-visible` is the product's accessibility
  * affordance and must stay.
  *
- * This guard reads the same sources `tests/window-dividers.test.ts` reads (style.css plus every
- * `*_CSS` template literal in web/src, which is where the planet window and the result window keep
- * their CSS) and fails on any non-zero `border`, `border-*` or `border-color` declaration inside a
+ * This guard reads the same sources `tests/window-dividers.test.ts` reads (every .css file in
+ * web/src, among them the planet window's endgame-planet.css, plus every `*_CSS` template literal
+ * still held in TypeScript) and fails on any non-zero `border`, `border-*` or `border-color` declaration inside a
  * finish-card key or the planet window's own key.
  *
  * The parsers below are deliberately shaped like `window-dividers.test.ts`'s (`stylesheets()` over
@@ -102,7 +102,7 @@ describe('no border contour frames on the finish card\'s keys (owner, 2026-11-11
     const sheets = stylesheets();
     // A guard for the guard: if a file or the literal convention moves, fail rather than pass empty.
     expect(sheets.some((s) => s.file === 'style.css')).toBe(true);
-    expect(sheets.some((s) => s.file.startsWith('online/endgame-planet.ts'))).toBe(true);
+    expect(sheets.some((s) => s.file.startsWith('online/endgame-planet.css'))).toBe(true);
   });
 
   it('reports an outlined key (the guard bites)', () => {

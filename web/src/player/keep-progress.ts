@@ -5,6 +5,7 @@
 import type { KeyValue } from '../../../server/src/client.js';
 import { ACCOUNT } from '../../../src/strings.js';
 import { enterSurface, interfaceMotionAllowed } from '../ui/interface-motion.js';
+import css from './keep-progress.css?inline';
 
 export const KEEP_PROGRESS_KEY = 'severgrow.account.keep-progress.v1';
 
@@ -44,61 +45,7 @@ export const keepProgressDecision = (input: {
   return { offer: true, memory: { dismissed: false, offered: true } };
 };
 
-export const KEEP_PROGRESS_CSS = `
-/* A dialog over the finished game, the screen behind blurred (owner, 2026-11-08: "always at the end
-   game blurring the rest of the screen behind"), the same treatment as the install invitation. */
-#keep-progress {
-  position: fixed; inset: 0; z-index: 30;
-  display: grid; place-items: center; padding: 16px;
-  color: var(--instrument-selection, #f2e5c5);
-}
-#keep-progress[hidden] { display: none; }
-#keep-progress::before {
-  content: ''; position: absolute; inset: 0;
-  background: color-mix(in srgb, #0e0f10 var(--invite-shade, 58%), transparent);
-  -webkit-backdrop-filter: var(--invite-veil, blur(44px) brightness(0.34) saturate(0.6));
-  backdrop-filter: var(--invite-veil, blur(44px) brightness(0.34) saturate(0.6));
-}
-#keep-progress .keep-progress-card {
-  position: relative; box-sizing: border-box;
-  width: min(340px, 100%); padding: 18px 18px 16px; border-radius: 18px;
-  text-align: center;
-  background: var(--dark-glass);
-  -webkit-backdrop-filter: var(--dark-glass-blur);
-  backdrop-filter: var(--dark-glass-blur);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, .35);
-}
-#keep-progress .keep-progress-title {
-  display: block; margin: 0;
-  font-size: 1rem; letter-spacing: .04em; color: #f2e7cb;
-}
-#keep-progress .keep-progress-body {
-  display: block; margin: 6px 0 14px;
-  font-size: var(--instrument-label-size, .6875rem);
-  letter-spacing: var(--instrument-tracking, .08em);
-  color: var(--instrument-muted, #e8ddc5b3);
-}
-#keep-progress .keep-progress-actions {
-  display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
-}
-#keep-progress .keep-progress-actions button {
-  min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 12px;
-  border: 0;
-  background: rgba(242, 237, 228, .06); color: #f2e7cb;
-  font: inherit; letter-spacing: .04em; cursor: pointer;
-}
-#keep-progress .keep-progress-actions button.primary {
-  background: rgba(242, 229, 197, .16);
-}
-#keep-progress .keep-progress-actions button:focus-visible {
-  outline: 2px solid var(--instrument-focus, #f2e5c5); outline-offset: 2px;
-}
-#keep-progress[data-motion="still"] { transition: none; animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  #keep-progress { transition: none; animation: none; }
-}
-html.reduce-motion #keep-progress { transition: none; animation: none; }
-`;
+export const KEEP_PROGRESS_CSS = css;
 
 export type KeepProgressHooks = {
   storage: () => KeyValue | null;

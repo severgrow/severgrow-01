@@ -109,7 +109,7 @@ describe('the action light is the whole room, edge to edge (owner, 2026-11-09)',
     expect(rule).toMatch(/linear-gradient/);
   });
   it('the installed app background is never shorter than the screen', () => {
-    const branding = read('../src/player/branding.ts');
+    const branding = read('../src/player/branding.css');
     expect(branding).toMatch(/home-screen-app #texture \{ inset:0; min-height:var\(--futasaku-app-height,100lvh\); \}/);
     expect(branding).not.toMatch(/home-screen-app :is\(#game,#texture\)/);
   });

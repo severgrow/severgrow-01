@@ -9,65 +9,9 @@
 // whatever the numbers are, so a 9 becoming a 10 never moves it. Values are updated in place.
 import type { PracticeStreaks, PracticeTier } from '../../../server/src/streaks/rules.js';
 import { isStreakTier } from '../../../server/src/streaks/rules.js';
+import css from './practice-streak-keys.css?inline';
 
-const CSS = `
-/* THE KEY'S THREE CELLS (owner, 2026-11-18: "numbers ... centered under [the legend words] - but with
-   equal spaces from the edges of the buttons so its symmetric"). The two number cells are exactly as
-   wide as the legend's words (--streak-col, measured once when painted) and sit 3px inside the key's
-   edge, like the words; the label takes the middle. The key's 1px (transparent) border + 3px. */
-#levels .level-grid .difficulty-tile.practice-streak-key {
-  display: grid;
-  grid-template-columns: var(--streak-col, 7.5em) minmax(0, 1fr) var(--streak-col, 7.5em);
-  align-items: center;
-  column-gap: 0;
-  padding-inline: 3px;
-}
-#levels .practice-streak-key > .practice-streak-label { grid-area: 1 / 2; display: inline-flex; align-items: center; justify-content: center; gap: .28em; white-space: nowrap; }
-#levels .practice-streak-key > .practice-streak-side {
-  min-width: 0;
-  justify-self: stretch;
-  text-align: center;
-  font-family: var(--font-ui);
-  font-size: 0.95rem;
-  font-weight: var(--w-ui-medium, 500);
-  font-variant-numeric: lining-nums tabular-nums;
-  line-height: 1;
-  letter-spacing: 0.02em;
-  text-transform: none;
-}
-/* Current is muted, best slightly brighter. Opacity of the key's own ink, so both read on the plain
-   key and on the selected (filled) key alike. */
-#levels .practice-streak-key > .practice-streak-current { grid-area: 1 / 1; opacity: .52; }
-#levels .practice-streak-key > .practice-streak-best { grid-area: 1 / 3; opacity: .74; }
-/* THE LEGEND (owner, 2026-11-18: "between easy and practice match make it say 'current streak' and
-   'longest streak' cleanly. All aligned symmetric"). One quiet line above the HARD key, in the
-   instrument label style; each word sits exactly over its own column of numbers (the key's 1px
-   border + 16px padding), mirror images of each other. Not spoken: each key says its own numbers.
-   Since 2026-11-20 only HARD and BLITZ carry a streak, so the legend sits in the gap before HARD,
-   the first of the two — it belongs to that group, never to EASY. */
-#levels .level-grid > .practice-streak-legend {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  /* "aligned inside to the button['s] left border with 3px margin" (owner): 1px border + 3px. */
-  padding: 0 4px;
-  /* "a tiny bit more margin between [the] titles and [the] first button" (owner, 2026-11-18). */
-  margin-bottom: 2px;
-  font-family: var(--font-ui);
-  font-size: var(--instrument-label-size, .6875rem);
-  letter-spacing: var(--instrument-tracking, .08em);
-  line-height: 1;
-  text-transform: uppercase;
-  color: var(--instrument-muted, #e8ddc5b3);
-  opacity: .8;
-  white-space: nowrap;
-}
-#levels .practice-streak-legend > span:last-child { text-align: end; }
-@media (max-width: 340px) {
-  #levels .practice-streak-key > .practice-streak-side { font-size: 0.8rem; }
-  #levels .level-grid > .practice-streak-legend { font-size: .5625rem; letter-spacing: .06em; }
-}
-`;
+const CSS = css;
 
 /** The Blitz key's compatibility id is `pro` (blitz/practice.ts). */
 export const tierOfKey = (key: HTMLElement): PracticeTier | null => {
