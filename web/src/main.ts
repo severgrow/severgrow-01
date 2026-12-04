@@ -171,6 +171,7 @@ import { mountBloomStart } from './app/bloom-start.js';
 import { mountOnlineBoot } from './app/online-boot.js';
 import { mountTestHook } from './app/test-hook.js';
 import { mountEnhancements } from './app/enhancements.js';
+import { askForNewerWorker } from './platform/platform.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -1966,7 +1967,7 @@ if (!IS_TEST && 'serviceWorker' in navigator && location.protocol === 'https:') 
       .register(typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa05') ? './futa04-sw.js' : './sw.js')
       // ask for a newer worker on every launch (browsers may otherwise keep an old one for a day);
       // a moment after registering, when the browser is free to run the check
-      .then((r) => setTimeout(() => void r.update().catch(() => undefined), 1500))
+      .then((r) => setTimeout(() => askForNewerWorker(r), 1500))
       .catch(() => {
         /* offline play is a bonus; the page works without it */
       });

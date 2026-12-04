@@ -46,3 +46,18 @@ export const serviceWorkerAllowed = (scope: object = globalThis): boolean => {
   const nav = (scope as { navigator?: object }).navigator;
   return !isAppShell(scope) && loc?.protocol === 'https:' && !!nav && 'serviceWorker' in nav;
 };
+
+type WorkerRegistrationLike = { update?: () => unknown } | null | undefined;
+
+/**
+ * Ask the browser whether a newer offline worker is published, and never let that question surface
+ * as an error. The check is a bonus (the next launch finds the update anyway), but engines disagree
+ * on how it fails: most reject the returned promise when offline, and some older WebKit builds throw
+ * from `update()` itself while a worker is being replaced. Either way the game carries on silently.
+ */
+export const askForNewerWorker = (registration: WorkerRegistrationLike): void => {
+  try {
+    const asked = registration?.update?.();
+    if (asked && typeof (asked as Promise<unknown>).catch === 'function') void (asked as Promise<unknown>).catch(() => undefined);
+  } catch { /* this engine refused the check right now; the next launch asks again */ }
+};

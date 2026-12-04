@@ -43,3 +43,30 @@ describe('the platform seam', () => {
     expect(serviceWorkerAllowed({ location: { origin: 'https://x', pathname: '/', protocol: 'https:' } })).toBe(false);
   });
 });
+
+describe('asking for a newer offline worker never throws', () => {
+  it('asks once on a normal registration', async () => {
+    const { askForNewerWorker } = await import('../src/platform/platform.js');
+    let asked = 0;
+    askForNewerWorker({ update: () => { asked++; return Promise.resolve(); } });
+    expect(asked).toBe(1);
+  });
+
+  it('an engine that throws from update() instead of rejecting only skips the check', async () => {
+    const { askForNewerWorker } = await import('../src/platform/platform.js');
+    expect(() => askForNewerWorker({ update: () => { throw new DOMException('uninstalling', 'InvalidStateError'); } })).not.toThrow();
+  });
+
+  it('a rejected update is handled (no unhandled rejection), and a missing one is fine', async () => {
+    const { askForNewerWorker } = await import('../src/platform/platform.js');
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    askForNewerWorker({ update: () => Promise.reject(new Error('offline')) });
+    askForNewerWorker({});
+    askForNewerWorker(null);
+    await new Promise((done) => setTimeout(done, 20));
+    process.off('unhandledRejection', onUnhandled);
+    expect(unhandled).toEqual([]);
+  });
+});
