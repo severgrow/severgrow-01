@@ -157,8 +157,11 @@ DOM nodes); both were timing, and both appear on the before build too.
 - CI on the work branch (`claude/friendly-hawking-bl1bj8`, 32 jobs): the unit tests, the futa04 and
   three futa05 builds with their asset checks, the 23 preview browser suites (Chromium and iPhone
   WebKit), Google sign-in on both engines, the guest/account online journey: green.
-- The release gate's 21 browser suites only run on `futa0.5-online` itself; run here by hand first
-  (Chromium; the two iPhone ones are left to CI): see below.
+- The release gate's 21 browser suites only run on `futa0.5-online` itself, so the 19 Chromium ones
+  were run here by hand first, on the same builds CI uses (the two iPhone ones are left to CI): 17
+  passed first time; `card-tip` (a hover that found the card still moving) and `pwa-launch` (the
+  start-up cover took over 30 s once) failed once each in the long serial run, then passed 4 of 4
+  re-runs each, and both pass on the pre-0.9 build too.
 - The three binding performance probes, before and after (above).
 
 ## Not done, and why
