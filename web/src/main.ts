@@ -3,8 +3,6 @@ import { signInGate } from './accounts/sign-in-gate.js';
 import { practiceStreaks, syncPracticeStreaks } from './online/practice-streak-sync.js';
 import { IS_TEST, IS_FUTA04, FEATURES } from './channel.js';
 import { confirmedTurn, moveTappable, mountTurnRim } from './player/turn-rim.js';
-import { measureAtRest } from './ui/at-rest.js';
-import { thudPile } from './ui/feel.js';
 import { mountStartupReveal } from './player/startup.js';
 import { mountMenuZoomLock } from './player/menu-zoom-lock.js';
 import { mountAchievementToast } from './player/achievement-toast.js';
@@ -28,7 +26,7 @@ import { getOnlineSession, isOnlineDuel, setOnlineSession } from './online/duel-
 // engine in src/engine; this file only draws, animates and listens. The game state
 // lives in a Session; the board on screen is shown through an AnimQueue whose last
 // step always matches the real state, so animations can never leave it wrong.
-import { apply, coordKey, hexDistance, homeCoord, legalActions, newGame, newMatch, parseKey, viewFor } from '../../src/engine/index.js';
+import { apply, coordKey, hexDistance, legalActions, parseKey, viewFor } from '../../src/engine/index.js';
 import type { Action, Card, Player, RulesConfig, State, Tile, View } from '../../src/engine/index.js';
 import { coachActive, coachAdvice } from '../../src/playtest/coach.js';
 import type { Advice } from '../../src/playtest/coach.js';
@@ -52,7 +50,6 @@ import type { Combo } from './logic/draw.js';
 import { TIPS_KEY, parseTips } from './logic/tips.js';
 import type { TipId as FirstTip } from './logic/tips.js';
 import { REPLAY_SPEED, replayDurationScale } from './logic/opponent.js';
-import { blitzTimeoutAction } from './logic/blitz.js';
 import { feel, observeLongTasks } from './logic/perf.js';
 import { installPress } from './logic/press.js';
 import { attachSchedulerPause, scheduler } from './logic/scheduler.js';
@@ -64,8 +61,8 @@ import { enterSurface, interfaceMotionAllowed, resetSurface, INTERFACE_MOTION } 
 import type { ScreenName } from './ui/screen-motion.js';
 import { boardUnits, computeLayout, fanSlots, setFixedBoardOrient, THUMB } from './logic/layout.js';
 import { mountSkinSwitch } from './online/skin-switch.js';
-import { SKIN_SWITCH, boardSidesFor, provideCampaignClears, skinPickerVisible, skinsAllOwned } from './ui/skinChoice.js';
-import { mountSkinFeel, preloadSets } from './ui/skin-feel.js';
+import { SKIN_SWITCH, provideCampaignClears, skinPickerVisible, skinsAllOwned } from './ui/skinChoice.js';
+import { mountSkinFeel } from './ui/skin-feel.js';
 import type { Thumb } from './logic/layout.js';
 import { mountInstallPrompt } from './logic/install.js';
 import { mountAppWindowButton } from './logic/app-window.js';
@@ -77,11 +74,11 @@ import type { BotLevel, Level } from '../../src/bots/levels.js';
 // ever shown on the finish subtitle and in the game log, and the owner removed level and chapter
 // names everywhere on 2026-10-16. The module and its test remain until he decides whether to keep
 // the names for some future surface.
-import { matchLabel, opponentFor, stepAfterGame } from './logic/difficulty.js';
+import { matchLabel, stepAfterGame } from './logic/difficulty.js';
 import type { DifficultyId } from './logic/difficulty.js';
 import { describe, resultReason, resultTitle } from './logic/log.js';
 import { SAVE_KEY, decodeSave, encodeSave } from './logic/persist.js';
-import { lessonFor, lessonOpening, suggestMove } from './lessons/lessons.js';
+import { suggestMove } from './lessons/lessons.js';
 import type { Beat, Lesson } from './lessons/lessons.js';
 import { FINAL_LESSON } from './lessons/final.js';
 import { lessonOpponentAction } from './lessons/opponent.js';
@@ -103,7 +100,7 @@ import {
   CAMPAIGN_PROGRESS_KEY,
 } from '../../src/campaign/index.js';
 import type { CampaignLevel, CampaignProgress } from '../../src/campaign/index.js';
-import { LAST_MODE_KEY, encodeCampaignSave, isReplay, offlineSaveKey, overridesForMatch, progressAfterMatch } from './logic/campaign.js';
+import { LAST_MODE_KEY, encodeCampaignSave, offlineSaveKey, progressAfterMatch } from './logic/campaign.js';
 import type { CampaignMatchKind } from './logic/campaign.js';
 import { fetchServerFeatures, mergeFurtherAheadProgress, readAccountIdentity } from './logic/account-progress.js';
 import { syncAccountCampaignProgress } from './logic/account-campaign-sync.js';
@@ -113,15 +110,14 @@ import {
   forgetAccountClears,
   loadAccountClears,
 } from './menu/account-clears.js';
-import { dealFor, finishDeal, markMoved, randomDealsEnabled, readRest, refreshRandomDeals, restLeftMs, startDeal, writeRest } from './logic/campaign-deals.js';
+import { finishDeal, markMoved, randomDealsEnabled, readRest, refreshRandomDeals, writeRest } from './logic/campaign-deals.js';
 import { tutorialAccepts, tutorialFeedback, tutorialLesson, tutorialOpponentAction, TUTORIAL_CHAPTER_COUNT } from './logic/tutorial-script.js';
 import { mountTutorialGate } from './logic/tutorial-gate.js';
 import type { TutorialGate } from './logic/tutorial-gate.js';
 import type { GlassSurface } from './player/glass-surface.js';
-import { isStarterRitualPlaying, playStarterRitual } from './player/starter-ritual.js';
+import { isStarterRitualPlaying } from './player/starter-ritual.js';
 import { bloomMelody, melodyKey } from './logic/sound-play.js';
-import { offlineRitualKey, onlineRitualKey, playsStarterRitual, starterRitualView } from './logic/starter-ritual.js';
-import type { StarterRitualView } from './logic/starter-ritual.js';
+import { onlineRitualKey, starterRitualView } from './logic/starter-ritual.js';
 import { Session } from './logic/session.js';
 import type { Played } from './logic/session.js';
 import { SETTINGS_KEY, chooseSound, parseSettings, saveableSettings, speedFactor } from './logic/settings.js';
@@ -170,7 +166,7 @@ import { Sound, setHapticsGate, soundRemoved, soundTestMode, vibrate } from './u
 import { RecordedFx } from './ui/recorded.js';
 import { TurnPill } from './ui/turnpill.js';
 import { bannerOpts, turnTone } from './logic/turnbanner.js';
-import { CAMPAIGN, INSTALL, ONLINE, OPP, PAUSE, SHOW_MENU_TAGLINE } from '../../src/strings.js';
+import { INSTALL, ONLINE, PAUSE, SHOW_MENU_TAGLINE } from '../../src/strings.js';
 import { opponentBeats, skipPlan } from './logic/emptyturn.js';
 // The finish card's leading action per mode (online rematch / next level / try again), decided in
 // one pure place so the whole matrix is unit-tested (owner direction, 2026-10-16).
@@ -180,8 +176,7 @@ import type { Beats } from './logic/emptyturn.js';
 import { onlineBuildEnabled } from './online/config.js';
 import type { ActivityName } from './logic/activity-queue.js';
 import { queueSeedProof, seedProofKey } from './online/seed-rewards.js';
-import { takeShelfTicket } from './online/ticket-shelf.js';
-import { seedPlayerId, settleQueuedSeedsOnBoot, warmSeedIdentity, settleSeedProof, warmSeedServer, WARM_SEED_SERVER_AT_DECK } from './online/seed-settle.js';
+import { settleQueuedSeedsOnBoot, warmSeedIdentity, settleSeedProof, warmSeedServer, WARM_SEED_SERVER_AT_DECK } from './online/seed-settle.js';
 import { SEEDS_IDENTITY_UNVERIFIED, SEEDS_NOT_VERIFIED } from './online/seed-icon.js';
 // THE PLANET ON THE FINISH CARD (owner brief, 2026-11-11): the pane itself is built by the lobby
 // (it owns the client and the identity), and this module only paints its one-off teaching band.
@@ -214,6 +209,7 @@ import { mountScreens } from './app/screens.js';
 import { mountSession } from './app/session.js';
 import { mountContinueGame } from './app/continue-game.js';
 import { mountTutorial } from './app/tutorial.js';
+import { mountStartGame } from './app/start-game.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -637,7 +633,7 @@ const {
   refillTicketShelf, warmTicketShelfAtBoot, renderLevelGrid,
 } = mountScreens({
   board, branding, drainInstallInvite, fillMenuStatus: () => fillMenuStatus(), PLATE_SCALE, saveSettings, sheetReturns, sound,
-  startGame, syncTurnRim, syncTutorialGate: () => syncTutorialGate(),
+  startGame: (...a) => startGame(...a), syncTurnRim, syncTutorialGate: () => syncTutorialGate(),
   campaignResume: () => campaignResume(),
   clearLessonSaveNotice: () => clearLessonSaveNotice(),
   guidanceOff: () => guidanceOff(),
@@ -682,7 +678,7 @@ const {
 // ---------- campaign screen (app/campaign-screen.ts) ----------
 
 const { campaignResume, renderCampaignScreen } = mountCampaignScreen({
-  sound, startCampaignLevel,
+  sound, startCampaignLevel: (...a) => startCampaignLevel(...a),
   get campaignProgress() { return campaignProgress; },
 });
 
@@ -693,7 +689,7 @@ const {
   finishLabChange,
 } = mountSettingsSheet({
   applyTheme, closeAllSheets, fastForward: () => fastForward(), LAB_ACTIVE_KEY, LAB_BASE_KEY, render: () => render(), saveSettings, sound,
-  startGame,
+  startGame: (...a) => startGame(...a),
   get gameOverDismissed() { return gameOverDismissed; }, set gameOverDismissed(v) { gameOverDismissed = v; },
   get labActiveId() { return labActiveId; }, set labActiveId(v) { labActiveId = v; },
   get labBaseline() { return labBaseline; }, set labBaseline(v) { labBaseline = v; },
@@ -1053,385 +1049,63 @@ function checkOverlap(v: View) {
   }
 }
 
-/** The real draw pile, measured at the moment of exit, so the deck lands on it rather than on a guess. */
-const drawPileRect = (): DOMRect | null => {
-  const pile = document.querySelector<HTMLElement>('#deck .pile-card') ?? document.getElementById('deck');
-  const rect = pile?.getBoundingClientRect();
-  return rect && rect.width > 1 && rect.height > 1 ? rect : null;
-};
-
-/** The middle hex, as painted. The ritual seats the gathered deck's emblem on this tile. */
-const centerTileRect = (): DOMRect | null => {
-  if (!session) return null;
-  try {
-    const hex = document.querySelector<SVGGraphicsElement>('#board .hex-cell[data-key="0,0"] .hex');
-    // Where the tile will REST once the board's entrance has landed, so the ritual emblem goes
-    // straight to its final place and the board rises into it (owner, 2026-11-09).
-    const rect = measureAtRest(document.getElementById('board-wrap'), () => hex?.getBoundingClientRect());
-    return rect && rect.width > 1 && rect.height > 1 ? rect : null;
-  } catch {
-    return null;
-  }
-};
-
-/** One home tile as painted: the ritual places each dealt card beside its owner's own home. */
-const homeTileRect = (seat: Player): DOMRect | null => {
-  if (!session) return null;
-  try {
-    const key = coordKey(homeCoord(seat, session.state.config));
-    const hex = document.querySelector<SVGGraphicsElement>(`#board .hex-cell[data-key="${key}"] .hex`);
-    const rect = measureAtRest(document.getElementById('board-wrap'), () => hex?.getBoundingClientRect());
-    return rect && rect.width > 1 && rect.height > 1 ? rect : null;
-  } catch {
-    return null;
-  }
-};
-
-/** One entry point for the ritual's presentation everywhere a match begins. */
-async function runStarterRitual(view: StarterRitualView): Promise<void> {
-  await playStarterRitual({
-    view,
-    reduceMotion: settings.reduceMotion,
-    tempo: settings.speed,
-    youLabel: 'You',
-    opponentLabel: OPP.label,
-    deckTarget: drawPileRect,
-    // Display seat 0 is always the local player (moss/tree), online and offline alike.
-    homeRects: () => ({ you: homeTileRect(HUMAN), opponent: homeTileRect(BOT) }),
-    centerTile: centerTileRect,
-    // the emblem's hex locks onto the middle tile: one short tick where the device and the setting allow
-    onUnlock: () => { vibrate(settings.vibration, 8); if (settings.sound) sound.ritualLock(); },
-    // 0.85: the draw pile thuds as the ritual's deck lands on it.
-    onFiled: () => { thudPile($('deck'), 1, motionOn(), INTERFACE_MOTION.easeOpen); if (settings.sound) sound.ritualFiled(); },
-    // every movement of the ceremony has its sound, started by the ceremony's own beat (owner, 2026-12-02)
-    onBeat: (beat, ms) => { if (settings.sound) sound.ritual(beat, ms / 1000, view.starter === 'you'); },
-  });
-}
-
-/**
- * Cold first visit only: one short, bounded wait for the board art that the first lesson composes.
- * The pictures are already downloading from the module that draws them while the menu is up, so on
- * a fast connection this measures 0-3 ms (decode only). Its real job is the slow one: there the cap
- * bounds the wait and play starts anyway, with the board filling in exactly as it did before. No
- * spinner, no separate loading screen, no overlay, nothing while the page is hidden. It runs once
- * per visit and leaves no timer behind.
- */
-const WARMED_KEY = 'severgrow.board-warmed.v1';
-const FIRST_WARM_CAP_MS = 800;
-let firstWarm: Promise<void> | null = null;
 let warmDiag: { cold: boolean; waitedMs: number } | null = null;
-
-function warmFirstBoard(): Promise<void> {
-  if (warmDiag) return firstWarm ?? Promise.resolve();
-  if (firstWarm) return firstWarm;
-  if (!defaultArt || store.get(WARMED_KEY)) {
-    warmDiag = { cold: false, waitedMs: 0 };
-    return Promise.resolve();
-  }
-  if (document.hidden) {
-    // Nothing runs while the page is hidden: the art still loads, the board takes it as it comes.
-    warmDiag = { cold: true, waitedMs: 0 };
-    return Promise.resolve();
-  }
-  const t0 = performance.now();
-  firstWarm = new Promise<void>((resolve) => {
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      warmDiag = { cold: true, waitedMs: Math.round(performance.now() - t0) };
-      store.set(WARMED_KEY, '1');
-      resolve();
-    };
-    const timer = window.setTimeout(finish, FIRST_WARM_CAP_MS);
-    defaultArt!.preloadBoardArt();
-    void defaultArt!.boardArtReady.then(finish);
-  });
-  return firstWarm;
-}
 
 /** The Seeds server was woken for this game's finish (afterPlay). Reset by every new game. */
 let seedServerWarmed = false;
 
-async function startGame(
-  seed: number,
-  level: BotLevel = settings.level,
-  watch: { level: Level; pause: number } | null = null,
-  /**
-   * THE SEAM. Only the offline campaign screen passes a level here. `campaignLevel` is what makes
-   * `save()` use the campaign's own key; every other caller (classic, tutorial, rematch, a URL seed)
-   * leaves it null, so no other match can carry a campaign board. Online never calls this at all —
-   * its board comes from the server.
-   */
-  campaign: CampaignLevel | null = null,
-  /**
-   * The TRAINING tier this offline game came from, or null. It is what the one-game carry-over is
-   * recorded against when the game ends; online never calls this at all, so it stays null there.
-   */
-  difficulty: DifficultyId | null = null,
-  /**
-   * A TUTORIAL replay (Settings → Tutorial): the SAME campaign level and opening, played without
-   * touching progress or the resume save. Default false, so no other caller can become one.
-   */
-  tutorial = false,
-  /**
-   * EXPERIMENTAL Blitz (/test/ only): the campaign board's config and the map's number, with the
-   * flag being non-null. Null for EVERY other caller, so the ordinary practice / campaign / tutorial
-   * path reads exactly the overrides and base it always did.
-   */
-  blitzStart: { config: CampaignLevel['config']; map: number } | null = null,
-) {
-  let generation = ++startGameGeneration;
-  seedServerWarmed = false;
-  // PRACTICE STREAKS (owner, 2026-11-18): a game that takes the offline save's place abandons the
-  // practice game still unfinished there (reset), and a Practice key's game opens its own streak game.
-  // Campaign, tutorial and watched games never touch a streak (the practice save stays resumable).
-  if (FEATURES.practiceStreaks && !campaign && !tutorial && !watch) {
-    const tier = blitzStart ? 'blitz' : difficulty;
-    if (tier) practiceStreaks().started(tier, seed);
-    else practiceStreaks().abandonOpen();
-  }
-  finishPayout = null;
-  // One of the player's games (the guide's HOW TO PLAY label shows in the first few). A watched game,
-  // a tutorial replay and a Blitz game are not the player's own learning games.
-  turnGuide?.reset();
-  // (the deal's sound is played card by card in `dealIn`, as each card lands in the hand)
-  // THE THREE THINGS THE DEAL NEEDS ARE FETCHED AT THE SAME TIME, NEVER ONE AFTER ANOTHER (owner,
-  // 2026-11-15: "in practice match, pressing the level takes several seconds to start"). They have
-  // nothing to do with each other — the first lesson board's own art, the card faces, and the Seeds
-  // ticket — and each has its own cap, so waiting for them side by side costs the SLOWEST one
-  // instead of their sum. Nothing here starts a game sooner than its inputs are ready: every one of
-  // them is still awaited, with the same caps, before the board and the hand are built below.
-  // The first lesson board on a cold first visit waits (briefly, capped) for its own art. Repeat
-  // visits, the side menu and every non-lesson game skip this entirely.
-  const firstBoard = campaign ? warmFirstBoard() : Promise.resolve();
-  // Card faces decode while the menu is up. Await them (capped ~2 s) before the deal so mid-game
-  // class flips do not jump the hand art (owner, 2026-11-07). Already-ready = 0 ms, never theater.
-  const cardsReady = import('./player/cards.js')
-    .then((cards) => Promise.race([cards.preloadCardArt().catch(() => undefined), new Promise<void>((r) => setTimeout(r, 2000))]))
-    .catch(() => undefined);
-  // A server-issued ticket makes a new Training result verifiable. An offline start stays playable
-  // with its local seed, but cannot claim spendable Seeds without a prior ticket. Guests are paid
-  // too (owner, 2026-11-08) — the wait must cover minting a guest on a cold Edge, not only a warm
-  // identity's round trip (see TRAINING_TICKET_WAIT_MS).
-  // The top of Hard (and of Blitz's ladder) rotates the rivals in, chosen by this game's seed. Decided
-  // BEFORE the Seeds ticket, so the ticket names the bot this game is really played against.
-  let ticketId: string | null = null;
-  // A READY TICKET (online/ticket-shelf.ts, owner 2026-11-13: "should be way quicker and snappy"): one
-  // fetched ahead for this tier at this level starts the deal at once. It already names its bot (the
-  // Hard rotation was chosen when it was fetched).
-  //
-  // WHY THIS IS THE ONLY THING THE TAP CAN EVER WAIT ON (owner, 2026-11-15: "find a way for it to be
-  // instant ... seeds can load at the end of game"). The deal is played from the TICKET's seed: the
-  // server replays the proof from it (`verifyTrainingProof(ticket.seed, …)`, server/src/seeds/
-  // service.ts), so a ticket must be in hand before the hand is dealt or the win cannot be paid at
-  // all. The ticket is therefore fetched at BOOT and when the Practice picker opens
-  // (`warmTicketShelfAtBoot` / `refillTicketShelf`), never at the tap: the tap takes it off the shelf
-  // with no network. Only a device whose first practice tap beats the very first guest mint waits at
-  // all, and then for the REMAINDER of a request already in flight, capped as before so its payout
-  // can never regress.
-  const shelfTierLevel = level;   // the tier's own level, before the Hard rotation moves the bot
-  const ready = difficulty && onlineBuildEnabled() && !IS_TEST ? takeShelfTicket(store, seedPlayerId(), difficulty, shelfTierLevel) : null;
-  if (ready) {
-    level = ready.botLevel as BotLevel;
-    seed = ready.seed;
-    ticketId = ready.id;
-  } else if (!campaign && (difficulty !== null || blitzStart !== null)) level = opponentFor(level, seed);
-  // NO TICKET ON THE SHELF: THE PHONE DEALS AT ONCE (owner, 2026-11-16: Practice "should be nearly
-  // instant"; asked, he chose the campaign's random-deal method). The tap used to wait for a ticket
-  // here: measured on /test against the live server, 3.3 s for a returning player and up to 9.4 s for a
-  // new one. Now this game is dealt from its own seed, and its proof names that deal; the server issues
-  // the matching ticket when the proof arrives and checks it like any other (server/src/seeds/service.ts
-  // dealTicket). Nothing in the tap waits on the network. The shelf is restocked in the background, so
-  // the next game takes a ticket as before.
-  const deal = !ready && difficulty && onlineBuildEnabled() && !IS_TEST ? { seed, botLevel: level } : null;
-  if (deal) refillTicketShelf();
-  // Both sides' set pictures decode beside the card faces (capped at 600 ms; skins on only), so the
-  // opponent's tiles never pop in on the first landing (ui/skin-feel.ts).
-  const setsReady = preloadSets(boardSidesFor(!campaign && !tutorial && !watch ? seed : null, campaign && !watch ? campaign.number : null));
-  await firstBoard;
-  if (generation !== startGameGeneration) return;
-  await cardsReady;
-  if (generation !== startGameGeneration) return;
-  await setsReady;
-  if (generation !== startGameGeneration) return;
-  trainingRewardTicketId = ticketId;
-  trainingRewardDeal = ticketId ? null : deal;
-  if (ticketId) store.set(TRAINING_REWARD_TICKET_KEY, JSON.stringify({ seed, id: ticketId }));
-  else if (deal) store.set(TRAINING_REWARD_TICKET_KEY, JSON.stringify({ seed, deal }));
-  else store.remove(TRAINING_REWARD_TICKET_KEY);
-  seedRewardMessage = difficulty && onlineBuildEnabled() && !ticketId && !deal
-    ? 'Seed rewards unavailable for this match' : '';
-  drawPileAnchorKey = '';
-  watching = IS_TEST ? watch : null;
-  thumbOverlap = 0;
-  overlapFor = null;
-  if (IS_TEST) {
-    document.body.classList.toggle('lab-watching', !!watching);
-    lab?.watchingChanged(watching);
-  }
-  store.set(SEEN_KEY, '1');
-  gameLevel = level;
-  gameDifficulty = difficulty;
-  campaignLevel = campaign;
-  blitzMatch = !!blitzStart;
-  blitzMap = blitzStart?.map ?? null;
-  tutorialReplay = !!campaign && tutorial;
-  // Read the place BEFORE the match can change it (see `campaignReplay`).
-  campaignReplay = !!campaign && isReplay(campaignProgress, campaign);
-  lessonNow = campaign ? lessonFor(campaign.number) : null;
-  lessonSeen = new Set();
-  resetLessonRepeat();
-  lessonAnswerText = '';
-  lessonShownKey = '';
-  if (lessonNow) saveLessonMeta();
-  // Campaign first (the only production source of overrides), then the test copy's Lab experiment,
-  // otherwise {} — the classic game's own configuration. A Blitz match names its campaign board
-  // directly (it is NOT a campaign match: no key, no progress, no lesson).
-  const overrides = blitzStart
-    ? blitzStart.config
-    : overridesForMatch(campaign, IS_TEST, IS_TEST && lab ? lab.overrides() : {});
-  // Futasaku 0.4 starts from the engine's versioned match setup, so the client and the server
-  // verifier agree on who moves first. The classic live channel keeps its historical player-0 start.
-  // Levels 1-8 and 10 open from their lesson's authored position (the engine's own cards and board);
-  // level 9 is a FREE lesson — `lessonOpening` deals the campaign level's own real match.
-  const opening = lessonNow ? lessonOpening(lessonNow) : IS_FUTA04 ? newMatch(seed, overrides) : newGame(seed, overrides);
-  const opponentStarts = opening.startingPlayer === BOT;
-  const state: State = opening;
-  log = [
-    campaign
-      ? `${CAMPAIGN.started(campaign.number)}. ${opponentStarts ? `${OPP.label} goes first.` : 'You go first.'}`
-      : `New ${matchLabel({ campaign: null, difficulty, botLevel: ladderLevel(level) })} practice match. ${opponentStarts ? `${OPP.label} goes first.` : 'You go first.'}`,
-  ];
-  // The pre-game ritual is the product's own opening for every match — practice, a campaign level
-  // from 9 on (level 9 is the first real game; the hand-held lessons end at 8), and online. Levels
-  // 1-8 keep their authored openings and skip it. The board/session is prepared BEFORE the ritual so
-  // the player sees the real match behind it and the first legal tap is available the instant it
-  // leaves.
-  const playRitual = playsStarterRitual(IS_FUTA04, campaign?.number ?? null);
-  // A campaign match always keeps its opening as the replay base: the save must replay under the
-  // LEVEL's config (its authored board), never under the default config. A Blitz match does the same
-  // for its campaign board, so a reload replays the map, not a regenerated default one.
-  beginSession(state, null, [], campaign || opponentStarts || blitzStart ? state : null, playRitual);
-  // A lesson's stage card waits for the ritual below: the ceremony owns the screen until it
-  // resolves, and level 10's send-off is the last beat before the first move. Levels 1-8 have no
-  // ritual, so their stage starts here, exactly as it always has.
-  if (lessonNow && !playRitual) startLessonStage();
-  // beginSession freshens the generation token for THIS match; another entry starting a match now
-  // would supersede it and the checks below would stop this older start from touching that one.
-  generation = startGameGeneration;
-  save();
-  if (playRitual) {
-    const view = starterRitualView(
-      offlineRitualKey(seed),
-      opening.startingPlayer ?? opening.turnPlayer,
-      HUMAN,
-    );
-    try {
-      await runStarterRitual(view);
-    } catch {
-      /* presentation can never hold the match */
-    } finally {
-      if (generation === startGameGeneration) pregameHold = false;
-    }
-    if (generation !== startGameGeneration) return;
-    // The hand has NOT been dealt yet: `dealIn()` below starts it. `beginSession` set
-    // `handSettled = true` (it cannot know a ritual is coming), so without this the send-off would
-    // paint during this render and then sit there while the cards flew in — a beat with the hand
-    // still moving, which is exactly what a lesson must never show. Holding the gate makes the
-    // send-off the last beat before the first move, as intended.
-    handSettled = false;
-    render(); // lift the ritual gate and draw the controls in their real, playable state
-    // Every lesson still opens with its stage card, level 10 included: `lessons-3` pins that
-    // contract for all ten levels, and the ceremony precedes it rather than replacing it.
-    if (lessonNow) startLessonStage();
-  }
-  firstToolTips();
-  // the turn is announced once the deal's cards are scheduled, and its ring sounds after the last of them
-  dealIn((dealSeconds) => announceTurn(state.turnPlayer, undefined, dealSeconds));
-  // The bot was held while the cards were on screen; start its clock only now (live's rule), for
-  // THIS match, before the door to the next one is opened.
-  if (playRitual) scheduleBot();
-  // Only then release the restart guard. The flags are released by the new session, not by a timer,
-  // so a double tap can never start two games: a press that arrives while `restarting` is still set
-  // is dropped, and the match it would have replaced has already had its bot scheduled.
-  restarting = false;
-  resultAdvance = false;
-}
-
-/** Opens a campaign level as a fresh, reproducible match. The fixed seed makes the start identical. */
-function startCampaignLevel(level: CampaignLevel) {
-  // ONE door, and it checks the order itself: a level is only startable when every level before it
-  // has been won. The tiles already disable locked levels, but a guard here means no future caller
-  // (a deep link, a test hook, a stale save) can skip the campaign by starting a level directly.
-  if (!isUnlocked(campaignProgress, level)) return showScreen('campaign');
-  const deal = campaignDealFor(level);
-  if (deal === null) return;
-  gameOverDismissed = true;
-  if (level.number === 1) noteActivity('lesson1_started');
-  void startGame(deal, level.botLevel, null, level);
-}
-
-/**
- * EXPERIMENTAL BLITZ (/test/ only). Opens one Blitz match on the given campaign board (30-70). The
- * bot level is the persisted ladder's (9, or 8 after two losses in a row) and the DEAL is a fresh
- * random one; only the MAP is that campaign level's authored board. It is NOT a campaign match:
- * `campaign` stays null, so it has no campaign key, no progress and no lesson.
- */
-async function startBlitzMatch(map: CampaignLevel): Promise<void> {
-  if (!blitz) return;
-  gameOverDismissed = true;
-  await startGame(randomSeed(), blitz.botLevel(), null, null, null, false, { config: map.config, map: map.number });
-}
-
-/**
- * My Blitz clock ran out (0.82; owner 2026-11-06: "Turn ends, worst card thrown"). The turn ends on its
- * own — draw if not drawn, stop growing, throw the lowest card (logic/blitz.ts blitzTimeoutAction) —
- * and the match goes on. Each step is an ordinary auto move, so it animates and saves like any other.
- */
-function blitzTimeoutTurn(): void {
-  if (!session || !blitz || !blitzMatch || isOnlineDuel()) return;
-  cancelSel();
-  smartCockpit?.event({ message: 'TIME', priority: 80, duration: 1200, mode: 'red' });
-  for (let i = 0; i < 4; i++) {
-    const st = session.state;
-    if (st.phase === 'GAME_OVER' || st.turnPlayer !== HUMAN || st.actor !== HUMAN) break;
-    const a = blitzTimeoutAction(session.view);
-    if (!a) break;
-    humanPlay(a, { auto: true });
-  }
-}
-
-/**
- * RANDOM DEALS (owner, 2026-11-01): the deal a NEW attempt at a campaign level is played on, or
- * null when the campaign is resting (five new deals in a row without a move). Levels 11+ shuffle a
- * fresh deal once the server can check it (`campaignRandomDeals`); lessons keep their one opening.
- * Resuming a saved match never comes here: it is the same deal, not a new one.
- */
-function campaignDealFor(level: CampaignLevel): number | null {
-  if (!dealsRandomly(level)) return level.seed;
-  const started = startDeal(readRest(store), Date.now());
-  writeRest(store, started.state);
-  if (!started.allowed) {
-    showCampaignRest();
-    return null;
-  }
-  return dealFor(level, campaignRandomDeals, randomSeed).seed;
-}
-
-/** The quiet rest notice: how long until the campaign deals again. */
-function showCampaignRest() {
-  const minutes = Math.max(1, Math.ceil(restLeftMs(readRest(store), Date.now()) / 60_000));
-  $('rest-title').textContent = CAMPAIGN.restTitle;
-  $('rest-body').textContent = CAMPAIGN.restBody(minutes);
-  $('rest-ok').textContent = CAMPAIGN.restOk;
-  sheet('sheet-rest');
-}
-
 
 /** The saved match the ask sheet is currently about, or null when it is closed. */
 let campaignAsk: { next: CampaignLevel; saved: CampaignLevel } | null = null;
+// ---------- starting games: the starter ritual, the first board's warm-up, startGame, campaign and Blitz starts (app/start-game.ts) ----------
+const {
+  runStarterRitual, startGame, startCampaignLevel, startBlitzMatch, blitzTimeoutTurn, campaignDealFor,
+} = mountStartGame({
+  announceTurn, beginSession, dealIn, defaultArt, humanPlay, motionOn, noteActivity, randomSeed,
+  refillTicketShelf, save, scheduleBot, SEEN_KEY, sheet, showScreen, sound, TRAINING_REWARD_TICKET_KEY,
+  cancelSel: () => cancelSel(),
+  render: () => render(),
+  resetLessonRepeat: () => resetLessonRepeat(),
+  saveLessonMeta: () => saveLessonMeta(),
+  startLessonStage: () => startLessonStage(),
+  get blitz() { return blitz; },
+  get blitzMap() { return blitzMap; }, set blitzMap(v) { blitzMap = v; },
+  get blitzMatch() { return blitzMatch; }, set blitzMatch(v) { blitzMatch = v; },
+  get campaignLevel() { return campaignLevel; }, set campaignLevel(v) { campaignLevel = v; },
+  get campaignProgress() { return campaignProgress; },
+  get campaignRandomDeals() { return campaignRandomDeals; },
+  get campaignReplay() { return campaignReplay; }, set campaignReplay(v) { campaignReplay = v; },
+  get drawPileAnchorKey() { return drawPileAnchorKey; }, set drawPileAnchorKey(v) { drawPileAnchorKey = v; },
+  get finishPayout() { return finishPayout; }, set finishPayout(v) { finishPayout = v; },
+  get firstToolTips() { return firstToolTips; },
+  get gameDifficulty() { return gameDifficulty; }, set gameDifficulty(v) { gameDifficulty = v; },
+  get gameLevel() { return gameLevel; }, set gameLevel(v) { gameLevel = v; },
+  get gameOverDismissed() { return gameOverDismissed; }, set gameOverDismissed(v) { gameOverDismissed = v; },
+  get handSettled() { return handSettled; }, set handSettled(v) { handSettled = v; },
+  get lab() { return lab; },
+  get lessonAnswerText() { return lessonAnswerText; }, set lessonAnswerText(v) { lessonAnswerText = v; },
+  get lessonNow() { return lessonNow; }, set lessonNow(v) { lessonNow = v; },
+  get lessonSeen() { return lessonSeen; }, set lessonSeen(v) { lessonSeen = v; },
+  get lessonShownKey() { return lessonShownKey; }, set lessonShownKey(v) { lessonShownKey = v; },
+  get log() { return log; }, set log(v) { log = v; },
+  get overlapFor() { return overlapFor; }, set overlapFor(v) { overlapFor = v; },
+  get pregameHold() { return pregameHold; }, set pregameHold(v) { pregameHold = v; },
+  get restarting() { return restarting; }, set restarting(v) { restarting = v; },
+  get resultAdvance() { return resultAdvance; }, set resultAdvance(v) { resultAdvance = v; },
+  get seedRewardMessage() { return seedRewardMessage; }, set seedRewardMessage(v) { seedRewardMessage = v; },
+  get seedServerWarmed() { return seedServerWarmed; }, set seedServerWarmed(v) { seedServerWarmed = v; },
+  get session() { return session; },
+  get settings() { return settings; },
+  get smartCockpit() { return smartCockpit; },
+  get startGameGeneration() { return startGameGeneration; }, set startGameGeneration(v) { startGameGeneration = v; },
+  get thumbOverlap() { return thumbOverlap; }, set thumbOverlap(v) { thumbOverlap = v; },
+  get trainingRewardDeal() { return trainingRewardDeal; }, set trainingRewardDeal(v) { trainingRewardDeal = v; },
+  get trainingRewardTicketId() { return trainingRewardTicketId; }, set trainingRewardTicketId(v) { trainingRewardTicketId = v; },
+  get turnGuide() { return turnGuide; },
+  get tutorialReplay() { return tutorialReplay; }, set tutorialReplay(v) { tutorialReplay = v; },
+  get warmDiag() { return warmDiag; }, set warmDiag(v) { warmDiag = v; },
+  get watching() { return watching; }, set watching(v) { watching = v; },
+});
 // ---------- the tutorial: the free-play bulb nudge, the gate, chapters and steps, entering the campaign (app/tutorial.ts) ----------
 const {
   clearFreePlayBulbNudge, syncFreePlayBulbNudge, noteFreePlayBulbInteraction, releaseTutorialLock,
