@@ -101,6 +101,8 @@ describe('PLAY is a real screen, not a layer on the menu', () => {
     // showScreen itself closes the submenu (its own body, wherever it lives; the old regex ran on
     // from showScreen to the first `closePlayMenu()` anywhere after it, thousands of lines away).
     expect(functionSource('showScreen')).toMatch(/closePlayMenu\(/);
+    // …and the no-argument close the old span ended on is still called (the menu keys use it).
+    expect(mainSource).toMatch(/closePlayMenu\(\)/);
   });
 });
 
