@@ -8,7 +8,7 @@ import { rankActions } from '../bots/GreedyBot.js';
 import type { MoveFacts, Scored } from '../bots/GreedyBot.js';
 import { threats } from '../bots/evaluate.js';
 import { cardName, hexName, moveCards, moveHexes, moveSentence } from './names.js';
-import { BLOOM, FRUIT, OPP, SPROUT } from '../strings.js';
+import { aOrAn, BLOOM, FRUIT, OPP, SPROUT } from '../strings.js';
 
 /** How many player actions the coach helps with at the start of a game. */
 export const COACH_STEPS = 15;
@@ -241,7 +241,7 @@ const whyFor = (c: Ctx, best: Scored): string[] => {
         ? [SPROUT.coachWhy(say('combo')), ...whyBoard(c, f.move, false).slice(1)]
         : whyBoard(c, f.move, false);
     case 'strengthen':
-      return [`Strengthen your ${f.from} to a ${f.to}: ${OPP.the} is much less likely to hold a card that can overgrow it. It scores no points and does not stop a cut${v.config.fruitCardCount > 0 ? ' or a Fruit card' : ''}.`];
+      return [`Strengthen your ${f.from} to ${aOrAn(f.to)}: ${OPP.the} is much less likely to hold a card that can overgrow it. It scores no points and does not stop a cut${v.config.fruitCardCount > 0 ? ' or a Fruit card' : ''}.`];
     case 'draw': {
       const top = v.discard.at(-1);
       if (f.from === 'discard' && top && f.completesCombo) {

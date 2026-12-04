@@ -5,7 +5,7 @@
 import { coordKey, eventsOf, hexDistance, homeCoord, parseKey, scores } from '../../../src/engine/index.js';
 import type { Action, Card, GameResult, Player, State, Tile } from '../../../src/engine/index.js';
 import { cardName } from '../../../src/playtest/names.js';
-import { FRUIT, HOME, OPP } from '../../../src/strings.js';
+import { aOrAn, FRUIT, HOME, OPP } from '../../../src/strings.js';
 import { growthOrder } from './growth-order.js';
 
 export type Board = Record<string, Tile | null>;
@@ -221,7 +221,7 @@ export const captionFor = (s: Step, viewer: Player): string | null => {
     case 'strangle':
       return s.loser === viewer ? HOME.mineSurrounded : HOME.theirsSurrounded;
     case 'strengthen':
-      return s.player === viewer ? `Strengthened ${s.from} → ${s.to}` : `${OPP.The} strengthened a ${s.from} to a ${s.to}`;
+      return s.player === viewer ? `Strengthened ${s.from} → ${s.to}` : `${OPP.The} strengthened ${aOrAn(s.from)} to ${aOrAn(s.to)}`;
     case 'fruit':
       return s.player === viewer ? `${FRUIT.banner} Their ${s.strength} is gone` : FRUIT.oppDid(s.strength);
     case 'megaBomb':

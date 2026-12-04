@@ -188,6 +188,9 @@ describe('painting a run: the numbers follow the paint order', () => {
     expect(unavailable(v, combo, []).get('-1,1')).toBe('Needs a 5 or higher');
     expect(drawStarts(combo, true).has('-1,1')).toBe(true);
     expect(unavailable(v, combo, [], true).has('-1,1')).toBe(false);
+    // "an 8", not "a 8": with a 6-7-8 run, their 7 painted first would get the 6
+    const seven = comboOf(stateWith({ '-1,1': [1, 7] }, [[0, 6], [0, 7], [0, 8]]), [6, 7, 8]);
+    expect(unavailable(seven.v, seven.combo, []).get('-1,1')).toBe('Needs an 8 or higher');
     // painted third (it would get the 5): fine
     const shape = paint(combo, ['-1,2', '0,1', '-1,1']);
     expect(shape).toEqual(['-1,2', '0,1', '-1,1']);

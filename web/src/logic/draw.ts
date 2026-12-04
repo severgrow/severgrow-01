@@ -11,6 +11,7 @@ import { kindOf } from './interaction.js';
 import type { Sel } from './interaction.js';
 import { S, centerOf, flatCentreOf, unbend } from '../ui/geom.js';
 import { toBoard } from './orient.js';
+import { aOrAn } from '../../../src/strings.js';
 
 export type Bloom = Extract<Action, { t: 'Bloom' }>;
 /** Kept for the callers that still say "meld": a Bloom is the only combo. */
@@ -355,7 +356,7 @@ export const unavailable = (v: View, c: Combo, shape: readonly string[], reverse
   for (const k of c.hexes) {
     if (shape.includes(k) || next.has(k) || (shape.length > 0 && !touches(shape, k))) continue;
     const t = v.board[k];
-    if (t && t.owner !== v.player && !t.root && t.strength >= want) out.set(k, `Needs a ${t.strength + 1} or higher`);
+    if (t && t.owner !== v.player && !t.root && t.strength >= want) out.set(k, `Needs ${aOrAn(t.strength + 1)} or higher`);
   }
   return out;
 };

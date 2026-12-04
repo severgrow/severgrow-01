@@ -7,6 +7,13 @@ export const OPPONENT_LABEL = 'Opponent';
 
 const lower = OPPONENT_LABEL.toLowerCase();
 
+/**
+ * "a 5" but "an 8": the article before a spoken card, suit or tile strength. Eight, eleven and
+ * eighteen, and the suits Ash and Ember, start with a vowel sound.
+ */
+export const aOrAn = (word: string | number): string =>
+  /^(?:[aeiou]|8|1[18](?!\d))/i.test(String(word)) ? `an ${word}` : `a ${word}`;
+
 /** Ready-made phrases built from OPPONENT_LABEL, so the grammar stays right everywhere. */
 export const OPP = Object.freeze({
   /** "Opponent" (a label: score bar, chips) */
@@ -631,7 +638,7 @@ export const SPROUT: Readonly<MoveWords> = Object.freeze({
   coachWhy: (combo: string) => `A Grow places one tile with a single card, so your ${combo} cards stay in your hand.`,
   bullet: 'No combo? Grow one card as one tile.',
   youDid: (hex: string) => `You grew one tile at ${hex}`,
-  oppDid: (card: string, hex: string) => `${OPP.The} grew a ${card} at ${hex}`,
+  oppDid: (card: string, hex: string) => `${OPP.The} grew ${aOrAn(card)} at ${hex}`,
   suggest: (hex: string, card: string) => `Grow one tile at ${hex} with the ${card}`,
 });
 
@@ -905,7 +912,7 @@ export const INTEL = Object.freeze({
   /** one sentence per public move; `you` is true for my own */
   move: (you: boolean, verb: string, detail: string | null): string => {
     const who = you ? 'You' : 'They';
-    const card = detail === 'BOMB' ? 'a Bomb' : detail ? `a ${detail}` : 'a card';
+    const card = detail === 'BOMB' ? 'a Bomb' : detail && detail !== 'PILE' ? aOrAn(detail) : 'a card';
     switch (verb) {
       case 'THREW': return `${who} threw ${card}.`;
       case 'TOOK': return `${who} took ${card} from the Throw pile.`;
