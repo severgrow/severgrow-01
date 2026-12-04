@@ -154,8 +154,6 @@ import {
   overridesForMatch,
   parseLastMode,
   progressAfterMatch,
-  tutorialLevels,
-  TUTORIAL_LEVEL_COUNT,
 } from './logic/campaign.js';
 import type { CampaignMatchKind } from './logic/campaign.js';
 import { fetchServerFeatures, mergeFurtherAheadProgress, readAccountIdentity } from './logic/account-progress.js';
@@ -185,7 +183,7 @@ import { cancelStarterRitual, isStarterRitualPlaying, playStarterRitual } from '
 import { bloomMelody, melodyKey } from './logic/sound-play.js';
 import { offlineRitualKey, onlineRitualKey, playsStarterRitual, starterRitualView } from './logic/starter-ritual.js';
 import type { StarterRitualView } from './logic/starter-ritual.js';
-import { CONFIRM_MODES, forecastMove, needsConfirm } from './logic/forecast.js';
+import { forecastMove, needsConfirm } from './logic/forecast.js';
 import { hapticFor, settleFor, undoPitches } from './logic/feedback.js';
 import { pileCountState, pileStates, stackLayers } from './logic/piles.js';
 import { renderPileMeter } from './player/pile-meter.js';
@@ -193,15 +191,14 @@ import { effectBudget, idleTarget, moveTier, tierBanner } from './logic/juice.js
 import type { Budget, Tier } from './logic/juice.js';
 import { Session } from './logic/session.js';
 import type { Played } from './logic/session.js';
-import { SETTINGS_KEY, EFFECTS, SPEEDS, chooseSound, parseSettings, saveableSettings, speedFactor } from './logic/settings.js';
+import { SETTINGS_KEY, chooseSound, parseSettings, saveableSettings, speedFactor } from './logic/settings.js';
 import { mountMenuSoundKey } from './player/menu-sound-key.js';
 import { liftBootCover } from './player/boot-cover.js';
-import { LAB_CATEGORIES, LAB_PRESETS, withLabPreset } from './logic/lab-presets.js';
-import type { LabCategory, LabPreset } from './logic/lab-presets.js';
-import { GLOW_SETTINGS } from './logic/topglow.js';
+import { LAB_PRESETS } from './logic/lab-presets.js';
+import type { LabCategory } from './logic/lab-presets.js';
 import type { Settings } from './logic/settings.js';
-import { THEMES, THEME_IDS, cssVars, resolveColors, themeOf } from './logic/themes.js';
-import { DETAILS, MATERIAL_TOKENS, materialLook, materialsOf } from './logic/materials.js';
+import { cssVars, resolveColors, themeOf } from './logic/themes.js';
+import { MATERIAL_TOKENS, materialLook, materialsOf } from './logic/materials.js';
 
 /** The one look (Ink and glow colours, organic shapes). */
 const theme = () => themeOf(settings.palette);
@@ -243,7 +240,7 @@ import { Sound, setHapticsGate, soundRemoved, soundTestMode, vibrate } from './u
 import { RecordedFx } from './ui/recorded.js';
 import { TurnPill } from './ui/turnpill.js';
 import { bannerOpts, turnTone } from './logic/turnbanner.js';
-import { CAMPAIGN, FRUIT, GAME_TITLE, HELP, INSTALL, LESSON, MENU, ONLINE, OPP, PAUSE, PLANET, PILES, SETTINGS, SHOW_MENU_TAGLINE, TAP_WHY, TUTORIAL, TUTORIAL_REPLAY } from '../../src/strings.js';
+import { CAMPAIGN, FRUIT, GAME_TITLE, HELP, INSTALL, MENU, ONLINE, OPP, PAUSE, PLANET, PILES, SHOW_MENU_TAGLINE, TAP_WHY, TUTORIAL } from '../../src/strings.js';
 import { strangleFinish } from './logic/landmark.js';
 import { pulseLandmark } from './ui/landmarks.js';
 import { NOTHING_TO_PLAY, opponentBeats, skipPlan } from './logic/emptyturn.js';
@@ -282,6 +279,7 @@ import { mountBloomPaint } from './app/bloom-paint.js';
 import { mountLayout } from './app/layout.js';
 import { mountMatchRender } from './app/match-render.js';
 import { mountLessons } from './app/lessons.js';
+import { mountSettingsSheet } from './app/settings-sheet.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -1514,245 +1512,20 @@ const { campaignResume, renderCampaignScreen } = mountCampaignScreen({
   get campaignProgress() { return campaignProgress; },
 });
 
-// ---------- the Tutorial (Settings → Tutorial) ----------
-// Owner (2026-10-24): "the first 9 levels are replayable as 'Tutorial' - available in settings -
-// plays the levels 1-9 levels exactly like in campaing." So this is an ENTRY POINT to the same
-// CAMPAIGN_LEVELS, never a parallel copy: the tiles are built from `tutorialLevels()` (references to
-// the campaign's own level objects) and start through the same `startGame` seam with the level's own
-// seed, bot and config. The ONE difference is the flag: a tutorial match writes nothing.
-function renderTutorialSheet() {
-  $('tutorial-title').textContent = TUTORIAL_REPLAY.title;
-  $('tutorial-hint').textContent = TUTORIAL_REPLAY.hint;
-  $('tutorial-levels').replaceChildren(
-    ...tutorialLevels().map((level) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'campaign-tile';
-      b.dataset.level = level.id;
-      const num = document.createElement('span');
-      num.className = 'ct-num';
-      num.textContent = String(level.number).padStart(2, '0');
-      b.append(num);
-      // The lesson's short name (owner, 2026-11-01), from the ONE map in src/strings.ts. It sits
-      // under the number inside the same 56px plate, so the row, the 44px target and the sheet's
-      // shape do not change. Level 10 is the send-off, has no name, and is not in this list.
-      const name = LESSON.names[level.number];
-      if (name) {
-        const label = document.createElement('span');
-        label.className = 'ct-name';
-        label.textContent = name;
-        b.append(label);
-      }
-      b.setAttribute('aria-label', TUTORIAL_REPLAY.levelAria(level.number, name));
-      b.addEventListener('click', () => {
-        sound.unlock();
-        startTutorialLevel(level);
-      });
-      return b;
-    }),
-  );
-}
+// ---------- the Settings sheet: the Tutorial tiles, the switches, the Lab (app/settings-sheet.ts) ----------
 
-/**
- * Opens a campaign level AS A TUTORIAL REPLAY. No unlock check on purpose: the Tutorial is offered
- * from Settings at any progress, and it cannot move progress in either direction — the record and
- * the resume save are both left alone (progressAfterMatch / save), so there is nothing to protect
- * with the campaign's order rule. It is the same level object the campaign plays, untouched.
- */
-function startTutorialLevel(level: CampaignLevel) {
-  if (level.number < 1 || level.number > TUTORIAL_LEVEL_COUNT) return;
-  closeAllSheets();
-  gameOverDismissed = true;
-  void startGame(level.seed, level.botLevel, null, level, null, true);
-}
-
-/** Fills the Settings sheet's words from src/strings.ts (SETTINGS). The markup carries keys
- * (`data-copy`), never copy, so the screen can be re-organised in one place (src/strings.ts). */
-function applySettingsCopy() {
-  for (const el of document.querySelectorAll<HTMLElement>('#sheet-settings [data-copy]')) {
-    const value = SETTINGS[el.dataset.copy as keyof typeof SETTINGS];
-    if (typeof value === 'string') el.textContent = value;
-  }
-}
-
-/**
- * The Settings plate's honest bottom edge (owner, 2026-10-26: at 320x568 the last row was cut
- * through the middle with no cue). The fade and the visible scrollbar are shown only while there
- * is something below the fold — never over a sheet that actually fits, and never when the player
- * has reached the end. `sheet-settings .sheet-fade` in style.css does the painting.
- */
-let settingsScrollBound = false;
-function syncSettingsScroll(): void {
-  const panel = $('sheet-settings');
-  const body = panel.querySelector<HTMLElement>('.sheet-body');
-  if (!body) return;
-  const more = panel.scrollHeight - panel.clientHeight - panel.scrollTop > 2;
-  panel.dataset.scroll = more ? '1' : '0';
-}
-function bindSettingsScroll(): void {
-  if (settingsScrollBound) return;
-  settingsScrollBound = true;
-  const panel = $('sheet-settings');
-  panel.addEventListener('scroll', syncSettingsScroll, { passive: true });
-  window.addEventListener('resize', syncSettingsScroll, { passive: true });
-  const body = panel.querySelector<HTMLElement>('.sheet-body');
-  if (body && typeof ResizeObserver !== 'undefined') new ResizeObserver(syncSettingsScroll).observe(body);
-}
-
-function syncSettingsForm() {
-  // The Tutorial entry exists only where campaign levels do (the product channels). Hidden, not
-  // removed, so the legacy sheet keeps the shape it has always had.
-  $('settings-tutorial').hidden = !FEATURES.campaign;
-  // Phones whose browser cannot vibrate (all iPhones) get an honest label, not a dead switch.
-  const vib = document.querySelector<HTMLInputElement>('[data-setting="vibration"]')!;
-  vib.disabled = !('vibrate' in navigator);
-  $('vibration-label').textContent = vib.disabled ? SETTINGS.vibrationOff : SETTINGS.vibration;
-  // On the Futasaku channels a phone that cannot vibrate does not show the row at all (owner, 2026-10-23).
-  $('vibration-row').hidden = IS_FUTA04 && vib.disabled;
-  for (const input of document.querySelectorAll<HTMLInputElement>('[data-setting]')) {
-    input.checked = !!settings[input.dataset.setting as keyof Settings];
-  }
-  for (const input of document.querySelectorAll<HTMLInputElement>('[data-volume]')) input.value = String(settings[input.dataset.volume as 'sfxVolume' | 'musicVolume']);
-  segmented('speed-seg', SPEEDS, settings.speed, (sp) => (sp === 'skip' ? 'Off' : cap(sp)), (sp) => {
-    settings.speed = sp;
-    if (sp === 'skip') fastForward();
-  });
-  segmented('palette-seg', THEME_IDS, settings.palette, (id) => THEMES[id].name, (id) => {
-    settings.palette = id;
-    applyTheme();
-  });
-  segmented('effects-seg', EFFECTS, settings.effects, cap, (e) => {
-    settings.effects = e;
-    sound.setEffects(e);
-  });
-  segmented('detail-seg', DETAILS, settings.materialDetail, cap, (d) => {
-    settings.materialDetail = d;
-    applyTheme();
-  });
-  segmented('glow-seg', GLOW_SETTINGS, settings.topGlow, cap, (g) => {
-    settings.topGlow = g;
-    render();
-  });
-  // "Confirm moves" (overhaul item 8): Smart asks only for risky moves; low-risk moves play at once with Undo
-  segmented('confirm-seg', CONFIRM_MODES, settings.confirmPolicy, (x) => (x === 'smart' ? 'Smart' : cap(x)), (x) => {
-    settings.confirmPolicy = x;
-  });
-  renderSettingsLab();
-  bindSettingsScroll();
-  syncSettingsScroll();
-}
-
-/** The Lab edits existing settings only. Every recipe starts from the saved
- * pre-Lab setup, so trying several recipes never accumulates hidden changes. */
-function applyLab(preset: LabPreset) {
-  if (!labBaseline) {
-    labBaseline = { ...settings };
-    store.set(LAB_BASE_KEY, JSON.stringify(saveableSettings(labBaseline)));
-  }
-  settings = { ...withLabPreset(labBaseline, preset), level: settings.level };
-  labActiveId = preset.id;
-  store.set(LAB_ACTIVE_KEY, preset.id);
-  finishLabChange();
-}
-
-function restoreLab() {
-  if (!labBaseline) return;
-  settings = { ...labBaseline, level: settings.level };
-  labBaseline = null;
-  labActiveId = null;
-  store.remove(LAB_BASE_KEY);
-  store.remove(LAB_ACTIVE_KEY);
-  finishLabChange();
-  $('lab-surprise').focus();
-}
-
-function finishLabChange() {
-  saveSettings();
-  sound.enabled = settings.sound;
-  sound.setEffects(settings.effects);
-  sound.setReduceMotion(settings.reduceMotion);
-  if (settings.sound || settings.music) sound.unlock();
-  sound.setMix(settings);
-  sound.setMusic(settings.music);
-  applyTheme();
-  syncSettingsForm();
-}
-
-function renderSettingsLab() {
-  const section = $('settings-lab') as HTMLDetailsElement;
-  if (!section.open) return;
-  const categories = $('lab-categories');
-  const cards = $('lab-cards');
-  categories.replaceChildren(...LAB_CATEGORIES.map((category) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.labCategory = category.id;
-    button.setAttribute('aria-pressed', String(labCategory === category.id));
-    button.textContent = category.label;
-    button.addEventListener('click', () => {
-      labCategory = category.id;
-      renderSettingsLab();
-      categories.querySelector<HTMLButtonElement>(`[data-lab-category="${category.id}"]`)?.focus();
-    });
-    return button;
-  }));
-  const selected = LAB_PRESETS.filter((preset) => preset.category === labCategory);
-  cards.setAttribute('aria-label', `${labCategory} experiments`);
-  cards.replaceChildren(...selected.map((preset) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'lab-card';
-    button.dataset.labPreset = preset.id;
-    const active = labActiveId === preset.id && Object.entries(preset.values).every(([key, value]) => settings[key as keyof Settings] === value);
-    button.setAttribute('aria-pressed', String(active));
-    const number = document.createElement('span');
-    number.className = 'lab-card-number';
-    number.textContent = String(LAB_PRESETS.indexOf(preset) + 1).padStart(2, '0');
-    const copy = document.createElement('span');
-    copy.className = 'lab-card-copy';
-    const title = document.createElement('strong');
-    title.textContent = preset.title;
-    const note = document.createElement('small');
-    note.textContent = preset.note;
-    copy.append(title, note);
-    const readout = document.createElement('span');
-    readout.className = 'lab-card-readout';
-    readout.textContent = preset.readout;
-    button.append(number, copy, readout);
-    button.addEventListener('click', () => {
-      applyLab(preset);
-      cards.querySelector<HTMLButtonElement>(`[data-lab-preset="${preset.id}"]`)?.focus();
-    });
-    return button;
-  }));
-  const active = LAB_PRESETS.find((preset) => preset.id === labActiveId);
-  const matching = active && Object.entries(active.values).every(([key, value]) => settings[key as keyof Settings] === value);
-  $('lab-status').textContent = !labBaseline ? 'Your current setup is untouched.' : matching ? `${active.title} is on. Your original setup is saved.` : 'Custom mix is on. Your original setup is saved.';
-  ($<HTMLButtonElement>('lab-restore')).disabled = !labBaseline;
-}
-
-const cap = (w: string) => w[0]!.toUpperCase() + w.slice(1);
-
-/** A row of radio-like buttons for one setting; picking one saves and redraws the form. */
-function segmented<T extends string>(id: string, values: readonly T[], current: T, label: (v: T) => string, pick: (v: T) => void) {
-  $(id).replaceChildren(
-    ...values.map((val) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `seg-btn${current === val ? ' on' : ''}`;
-      b.dataset.value = val;
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(current === val));
-      b.textContent = label(val);
-      b.addEventListener('click', () => {
-        pick(val);
-        saveSettings();
-        syncSettingsForm();
-      });
-      return b;
-    }),
-  );
-}
+const {
+  syncSettingsForm, applyLab, renderSettingsLab, renderTutorialSheet, restoreLab, applySettingsCopy,
+  finishLabChange,
+} = mountSettingsSheet({
+  applyTheme, closeAllSheets, fastForward, LAB_ACTIVE_KEY, LAB_BASE_KEY, render, saveSettings, sound,
+  startGame,
+  get gameOverDismissed() { return gameOverDismissed; }, set gameOverDismissed(v) { gameOverDismissed = v; },
+  get labActiveId() { return labActiveId; }, set labActiveId(v) { labActiveId = v; },
+  get labBaseline() { return labBaseline; }, set labBaseline(v) { labBaseline = v; },
+  get labCategory() { return labCategory; }, set labCategory(v) { labCategory = v; },
+  get settings() { return settings; }, set settings(v) { settings = v; },
+});
 
 // ---------- starting games ----------
 
