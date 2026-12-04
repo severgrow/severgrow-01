@@ -120,7 +120,9 @@ describe('the paint is one class on the two keys, in the menu’s own pass', () 
     // layoutMenu's own source, cut out by name (it was the slice from `function layoutMenu(` to the
     // `function showScreen(` that directly follows it, which only finds its end at main.ts's top level)
     const body = functionSource('layoutMenu');
-    expect(body).toContain('menuSuggestion.paint(campaignProgress, accountClears)');
+    // (`campaignProgress` and `accountClears` are main.ts's live state; code moved to web/src/app/
+    // reads them as `app.campaignProgress` / `app.accountClears`)
+    expect(body).toMatch(/menuSuggestion\.paint\((?:app\.)?campaignProgress, (?:app\.)?accountClears\)/);
     expect(body).not.toMatch(/\bawait\b|fetch\(/);
     expect(mainSource.match(/installMenuSuggestion\(\)/g)).toHaveLength(1);
   });
