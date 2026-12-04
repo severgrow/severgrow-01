@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { mainSource } from './helpers/main-source.js';
+import { functionSource, mainSource } from './helpers/main-source.js';
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 const main = mainSource();
@@ -16,12 +16,19 @@ describe('the turn hand-off cue', () => {
   const fn = main.slice(main.indexOf('function cueTurnHandOff'), main.indexOf('function render() {'));
   it('fires only on the change from their turn to mine, after their turn has been shown', () => {
     expect(fn).toMatch(/if \(busy\(\)\) return;/);
-    expect(fn).toMatch(/if \(was !== false \|\| !turnWasMine/);
+    // (`turnWasMine` and `coach` are main.ts's live state; code moved to web/src/app/ reads them as
+    // `app.turnWasMine` / `app.coach`)
+    expect(fn).toMatch(/if \(was !== false \|\| !(?:app\.)?turnWasMine/);
     expect(main).toMatch(/function beginSession\([^)]*\) \{\n  turnWasMine = null;/);
-    expect(main).toMatch(/syncFreePlayBulbNudge\(\);\n  cueTurnHandOff\(v\);/);
+    // render() calls it right after syncFreePlayBulbNudge(), at the top level of its own body. Read
+    // from render's own source, one indent step in from its closing brace (two spaces in main.ts,
+    // four inside an app/ mount), so the promise does not depend on which file render lives in.
+    const render = functionSource('render');
+    const body = `${/\n( *)\}$/.exec(render)?.[1] ?? ''}  `;
+    expect(render).toContain(`syncFreePlayBulbNudge();\n${body}cueTurnHandOff(v);`);
   });
   it('stays out of lessons and the tutorial, and reduced motion keeps only the display word', () => {
-    expect(fn).toMatch(/lessonActive\(\) \|\| coach\.tutorial\) return;/);
+    expect(fn).toMatch(/lessonActive\(\) \|\| (?:app\.)?coach\.tutorial\) return;/);
     expect(fn).toContain("message: 'YOUR TURN'");
     expect(fn).toContain('pulse: true');
     expect(fn).not.toContain("createElement");
