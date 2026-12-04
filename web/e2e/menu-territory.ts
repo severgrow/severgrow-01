@@ -255,7 +255,7 @@ try {
       const back = await measure(page);
       check(back.sides.every((s) => s.shown), 'returning to the menu re-shows the pair without another request');
       check(m.continueHidden && back.continueHidden, 'Continue stays hidden on the product menu');
-      // Order is unchanged: PLAY, then TERRITORY, then Settings (LOG IN may join above Settings once
+      // Order is unchanged: PLAY, then TERRITORY, then Settings (SIGN IN may join above Settings once
       // the Google probe answers — this build's probe fails, so it stays hidden).
       const order = back.visibleButtons.filter((id) => id !== 'menu-login');
       check(JSON.stringify(order) === JSON.stringify(['menu-play', 'menu-world', 'menu-settings']),

@@ -1,7 +1,7 @@
 // The main menu's beta line, locked at the source (owner decision, 2026-10-20).
 //
 // Placement is a product rule: the line sits BETWEEN the wordmark and the entries — logo → beta line
-// → PLAY → TERRITORY → LOG IN → Settings — so it is seen, tabbed to and read in that order. It is a
+// → PLAY → TERRITORY → SIGN IN → Settings — so it is seen, tabbed to and read in that order. It is a
 // quiet version line (never a fourth button), it is legible and its link is a full 44px tap target,
 // and it opens its own sheet. This file guards the wiring and the words; web/e2e/beta-feedback.ts
 // proves the behaviour in a real browser and web/e2e/menu-fit.ts proves it still fits every screen.

@@ -1055,13 +1055,14 @@ export const INTEL = Object.freeze({
 });
 
 /** FUTASAKU 0.5 main menu and its PLAY submenu (owner direction, 2026-10-15). One place for the
- *  words: the bottom row's LOG IN (or the player's name) beside Settings (owner brief, 2026-10-21),
+ *  words: the bottom row's SIGN IN (or the player's name) beside Settings (owner brief, 2026-10-21),
  *  and PLAY holding exactly LEVEL <n> / Play online / Practice match (LEVEL leads the column since
  *  the owner's 2026-10-20 decision). */
 export const MENU = Object.freeze({
   /** The sign-in key, now the LEFT key of the menu's bottom row (owner brief, 2026-10-21). It reads
-   *  this only while signed out; a signed-in player's key carries their name instead. */
-  login: 'LOG IN',
+   *  this only while signed out; a signed-in player's key carries their name instead. SIGN IN, not
+   *  LOG IN (owner, 2026-12-04: one sign-in word, the same as every sheet and Google's own button). */
+  login: 'SIGN IN',
   /** The spoken name of the bottom row's group: the account key and Settings, side by side. */
   footerLabel: 'Account and settings',
   /** LEVEL <n>'s spoken label: the button starts the game, it does not open the level list. */

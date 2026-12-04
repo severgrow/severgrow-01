@@ -1,8 +1,8 @@
-// THE LOG IN SHEET'S BACKDROP FADES (0.9 polish pass, 2026-12-04).
+// THE SIGN-IN SHEET'S BACKDROP FADES (0.9 polish pass, 2026-12-04).
 //
 // Every other sheet in the game dims the screen behind it with a 150 ms fade and lifts it again as
 // the sheet leaves (main.ts's scrim, the rematch confirm, the Planet's challenge sheet). The account
-// sheets (Log in, name, profile) switched their dark backdrop on and off in one frame, so the screen
+// sheets (sign in, name, profile) switched their dark backdrop on and off in one frame, so the screen
 // blinked dark before the sheet had risen, and blinked back while it was still fading out. The
 // backdrop now uses the same surface motion as a backdrop: no travel, no growth; it is hidden only
 // once its fade has finished, and a sheet reopened mid-fade keeps it.

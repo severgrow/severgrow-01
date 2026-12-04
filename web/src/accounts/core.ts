@@ -19,7 +19,7 @@ const IDENTITY_KEY_NAME = 'severgrow.duel.identity.v1';
  * Is this `storage` event (another tab's write) a change of account or identity? Keys are stored
  * under the channel's prefix (channel.ts STORAGE_PREFIX), so the bare name never matches on a
  * prefixed channel; `null` is a cleared storage. Owner, 2026-11-16: a sign-in finished in another
- * tab left this tab's menu key on LOG IN until a refresh.
+ * tab left this tab's menu key on SIGN IN until a refresh.
  */
 export const isAccountStorageEvent = (key: string | null, prefix: string): boolean =>
   key === null || key === prefix + IDENTITY_KEY_NAME || key === prefix + ACCOUNT_KEY;

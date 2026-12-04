@@ -107,7 +107,7 @@ type Box = { x: number; y: number; w: number; h: number; bottom: number; right: 
 type Measure = {
   vw: number; vh: number; inner: Box; logo: Box | null; wordmark: Box | null;
   buttons: (Box & { id: string; label: string })[];
-  /** The bottom row (owner brief, 2026-10-21): LOG IN/name left, Settings right, one row. */
+  /** The bottom row (owner brief, 2026-10-21): SIGN IN/name left, Settings right, one row. */
   foot: Box | null;
   footKeys: (Box & { id: string })[];
   /** The beta line (owner, 2026-10-20): its own box and its link's 44px target. */
@@ -170,8 +170,8 @@ const checkFit = (m: Measure, tag: string, tall: boolean) => {
   const footLogin = m.footKeys.find((k) => k.id === 'menu-login');
   const footSettings = m.footKeys.find((k) => k.id === 'menu-settings');
   if (footLogin && footSettings) {
-    check(footLogin.right <= footSettings.x + 0.5, `${tag}: LOG IN is the left key (${footLogin.right} ≤ ${footSettings.x})`);
-    check(Math.abs(footLogin.y - footSettings.y) <= 0.5, `${tag}: LOG IN and Settings are one row (${footLogin.y}/${footSettings.y})`);
+    check(footLogin.right <= footSettings.x + 0.5, `${tag}: SIGN IN is the left key (${footLogin.right} ≤ ${footSettings.x})`);
+    check(Math.abs(footLogin.y - footSettings.y) <= 0.5, `${tag}: SIGN IN and Settings are one row (${footLogin.y}/${footSettings.y})`);
   }
   // Every key on the menu is the owner's 50px key, at every size and with Large text.
   for (const k of m.footKeys) check(Math.abs(k.h - 50) <= 0.5, `${tag}: ${k.id} is the 50px menu key (${k.h})`);

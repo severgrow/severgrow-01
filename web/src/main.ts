@@ -2061,7 +2061,7 @@ mountTestHook({
 // Continue) depend only on compile-time channel flags, strings and storage — never the network. Lay
 // them out here, in boot's SYNCHRONOUS prefix (the first `await` below is the boot's first yield),
 // so a first-time tester sees a way to play WITH THE FIRST PAINT instead of after the async player
-// mounts. LOG IN is deliberately not one of them: it waits for the Google probe and is revealed by
+// mounts. SIGN IN is deliberately not one of them: it waits for the Google probe and is revealed by
 // the accounts module. Non-product channels keep their own flat menu (layoutMenu handles both).
 applySettingsCopy(); // the Settings sheet's words (src/strings.ts SETTINGS), before the first await
 layoutMenu(syncMenuResume());

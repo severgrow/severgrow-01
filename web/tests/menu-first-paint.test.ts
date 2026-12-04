@@ -5,7 +5,7 @@
 // — so over a slow network the menu painted with no PLAY for seconds (the owner measured 1.5–3 s on
 // the live site). The fix lays the menu out in boot's SYNCHRONOUS prefix via `layoutMenu(canContinue)`
 // (its first await is mountPlayerEnhancements, so everything before it paints together), which
-// depends only on compile-time channel flags, `src/strings.ts` and saved-game storage. LOG IN alone
+// depends only on compile-time channel flags, `src/strings.ts` and saved-game storage. SIGN IN alone
 // may wait for the Google probe — it is owned by the accounts module, not by this menu.
 //
 // A source-level assertion about ORDER (are the reveals before the first await?) rather than about

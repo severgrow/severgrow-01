@@ -307,10 +307,10 @@
                  the spoken line on the button carries the exact count. -->
             <span id="menu-world-waiting" class="menu-territory-waiting" hidden aria-hidden="true"></span>
           </button>
-          <!-- LOG IN and Settings used to be two entries of this column. Owner brief (2026-10-21):
-               the bottom row of the menu is TWO keys side by side, LOG IN (left) and Settings
+          <!-- SIGN IN and Settings used to be two entries of this column. Owner brief (2026-10-21):
+               the bottom row of the menu is TWO keys side by side, SIGN IN (left) and Settings
                (right), so the column above is exactly the game's own destinations (PLAY, TERRITORY,
-               and the legacy entries). LOG IN is now the LEFT key of that row: a guest sees LOG IN
+               and the legacy entries). SIGN IN is now the LEFT key of that row: a guest sees SIGN IN
                and the key starts the one Google flow; a signed-in player sees their NAME on the same
                key, and pressing it opens their profile (web/src/accounts/mount.ts). It ships hidden
                because the accounts module only reveals it once it knows Google is on. -->
@@ -320,7 +320,7 @@
                a screen reader reads the pair as one row. `.menu-buttons` is reused on purpose: every
                key on every menu is the same 50px key (`--menu-key-h`), and this row must not be a
                second button system. `grid` (not the column's `flex-direction: column`) is all that
-               makes it a row; LOG IN/name is pinned to column 1 and Settings to column 2, so Settings
+               makes it a row; SIGN IN/name is pinned to column 1 and Settings to column 2, so Settings
                stays on the right even while the account key is hidden (channels with no Google).
 
                It lives INSIDE the column (owner, 2026-10-21: "in main menu now we have a big gap
@@ -330,7 +330,7 @@
                child it takes the column's own gap, so every key on the menu is spaced identically by
                construction — no value to keep in sync. -->
           <div id="menu-foot" class="menu-buttons menu-footer" role="group" aria-label="Account and settings">
-            <button id="menu-login" class="btn ghost" type="button" aria-label="Log in" hidden>LOG IN</button>
+            <button id="menu-login" class="btn ghost" type="button" aria-label="Sign in" hidden>SIGN IN</button>
             <script>
               if (document.documentElement.dataset.googleReturn === 'pending') {
                 var key = document.getElementById('menu-login');

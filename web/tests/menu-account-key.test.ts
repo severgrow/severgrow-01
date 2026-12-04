@@ -2,7 +2,7 @@
 // 2026-10-22: "login/player button on main menu loads longer than rest of the buttons - laggy
 // feeling"). It used to wait for a lazily-loaded module AND a network probe of Supabase's Google
 // setting, so it appeared 0.4-1 s after PLAY. Now the answer to "is Google on?" is remembered on
-// the device, and the key says LOG IN or the player's name from what the device already knows.
+// the device, and the key says SIGN IN or the player's name from what the device already knows.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -39,7 +39,7 @@ describe('the account key knows what to say before any network', () => {
     expect(accountsConfigured({ supabaseUrl: 'https://x.supabase.co', duelApi: false, flag: undefined })).toBe(false);
   });
 
-  it('shows LOG IN for a guest, the name for a signed-in player, and nothing once Google is known off', () => {
+  it('shows SIGN IN for a guest, the name for a signed-in player, and nothing once Google is known off', () => {
     expect(accountKeyNow(store(), true)).toEqual({ show: true, name: null });
     expect(accountKeyNow(store({ [GOOGLE_ON_KEY]: '1' }), true)).toEqual({ show: true, name: null });
     expect(accountKeyNow(signedInStore({ [GOOGLE_ON_KEY]: '1' }), true)).toEqual({ show: true, name: taggedName('MapleFox', PLAYER) });

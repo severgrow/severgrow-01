@@ -4,7 +4,7 @@
 //   SHOTS=1 ... also writes docs/screens/menu-footer/*.png
 //
 // What it proves, against the built futa05 page (never a real Supabase project):
-//   1. signed out, the bottom row is LOG IN (left) and Settings (right), both the owner's 50px key;
+//   1. signed out, the bottom row is SIGN IN (left) and Settings (right), both the owner's 50px key;
 //   2. signed in (a local fixture: identity + Google account record), the SAME left key carries the
 //      player's name, and its spoken label says whose profile it opens;
 //   3. pressing that key opens the profile sheet with six identity rows, and — with no reachable
@@ -260,7 +260,7 @@ const device = async (opts: { w: number; h: number; signedIn: boolean; largeText
 const tag = (name: string) => name.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
 
 try {
-  // ---- 1. signed out: LOG IN left, Settings right, one 50px row ----
+  // ---- 1. signed out: SIGN IN left, Settings right, one 50px row ----
   {
     const { context, page } = await device({ w: 360, h: 640, signedIn: false });
     const foot = await page.evaluate(`(() => {
@@ -283,9 +283,9 @@ try {
       settings: { x: number; y: number; w: number; h: number; right: number; bottom: number };
     };
     check('signed out: the footer is one labelled group', foot.role === 'group' && foot.label === 'Account and settings', `${foot.role}/${foot.label}`);
-    check('signed out: the left key reads LOG IN', !foot.loginHidden && foot.loginText === 'LOG IN', JSON.stringify(foot.loginText));
-    check('signed out: its spoken name is LOG IN', foot.loginAria === 'LOG IN', foot.loginAria ?? '');
-    check('signed out: LOG IN is the LEFT key', foot.login.right <= foot.settings.x + 0.5, `${foot.login.right} ≤ ${foot.settings.x}`);
+    check('signed out: the left key reads SIGN IN (owner, 2026-12-04: one sign-in word)', !foot.loginHidden && foot.loginText === 'SIGN IN', JSON.stringify(foot.loginText));
+    check('signed out: its spoken name is SIGN IN', foot.loginAria === 'SIGN IN', foot.loginAria ?? '');
+    check('signed out: SIGN IN is the LEFT key', foot.login.right <= foot.settings.x + 0.5, `${foot.login.right} ≤ ${foot.settings.x}`);
     check('signed out: Settings is the RIGHT key', foot.settings.x > foot.login.x, `${foot.settings.x} > ${foot.login.x}`);
     check('signed out: both keys are on one row', Math.abs(foot.login.y - foot.settings.y) <= 0.5, `${foot.login.y}/${foot.settings.y}`);
     check('signed out: both keys are 50px', Math.abs(foot.login.h - 50) <= 0.5 && Math.abs(foot.settings.h - 50) <= 0.5, `${foot.login.h}/${foot.settings.h}`);

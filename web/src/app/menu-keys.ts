@@ -113,7 +113,7 @@ export function mountMenuKeys(app: MenuKeysHooks) {
     startTutorialFromMenu, syncMenuResume, syncResignMenu, theirsDim, theme, useFruitOn,
   } = app;
 
-  // ---------- the product menu: LOG IN + PLAY, and the PLAY submenu ----------
+  // ---------- the product menu: SIGN IN + PLAY, and the PLAY submenu ----------
 
   /**
    * The product menu (owner direction, 2026-10-15) puts the offline modes and the duel lobby behind

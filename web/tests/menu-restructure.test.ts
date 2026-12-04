@@ -1,6 +1,6 @@
 // The FUTASAKU 0.5 main-menu restructure (owner direction, 2026-10-15), locked at the source.
 //
-// The owner deliberately replaces the flat product menu with LOG IN + PLAY, and MOVES the offline
+// The owner deliberately replaces the flat product menu with SIGN IN + PLAY, and MOVES the offline
 // modes and the duel lobby behind PLAY rather than duplicating them. These assertions pin the
 // structure so a later edit cannot quietly drop an entry, a doorway, or the LEVEL <n> progress
 // label — and so the carry-over's tier table (difficulty.test.ts) and this menu cannot drift apart.
@@ -19,10 +19,10 @@ const accountsSource = read('../src/accounts/mount.ts');
 const menuSection = html.slice(html.indexOf('<section id="menu"'), html.indexOf('</section>', html.indexOf('<section id="menu"')));
 const playSection = html.slice(html.indexOf('<section id="play-menu"'), html.indexOf('</section>', html.indexOf('<section id="play-menu"')));
 
-describe('the product menu is PLAY, TERRITORY, LOG IN, Settings', () => {
+describe('the product menu is PLAY, TERRITORY, SIGN IN, Settings', () => {
   it('carries the beta line between the wordmark and the entries, in source order', () => {
     // Owner decision (2026-10-20): seen order (which is DOM, tab and screen-reader order) is
-    // logo → beta line → PLAY → TERRITORY → LOG IN → Settings. The beta line is a slot in the
+    // logo → beta line → PLAY → TERRITORY → SIGN IN → Settings. The beta line is a slot in the
     // markup, empty until feedback/mount.ts fills it from FEEDBACK, and hidden until then.
     expect(menuSection).toMatch(/<p id="menu-beta" class="tagline" hidden><\/p>/);
     expect(menuSection.indexOf('class="title"')).toBeLessThan(menuSection.indexOf('id="menu-beta"'));
@@ -32,12 +32,14 @@ describe('the product menu is PLAY, TERRITORY, LOG IN, Settings', () => {
     expect(menuSection).not.toContain('beta version');
   });
 
-  it('orders the entries PLAY, TERRITORY, then the footer row: LOG IN, Settings', () => {
-    expect(MENU.login).toBe('LOG IN');
+  it('orders the entries PLAY, TERRITORY, then the footer row: SIGN IN, Settings', () => {
+    // ONE SIGN-IN WORD (owner, 2026-12-04, "you choose"): the key said LOG IN while every other
+    // sheet, note and Google's own button say Sign in. It now reads SIGN IN, like the rest.
+    expect(MENU.login).toBe('SIGN IN');
     expect(MENU.world).toBe('Planet'); // owner, 2026-11-13: "the territory" is "the planet" everywhere
-    // Owner brief (2026-10-21): LOG IN and Settings left the column and became ONE footer row at
-    // the bottom of the menu — LOG IN (the player's name once signed in) on the left, Settings on
-    // the right. The seen/tab order is still PLAY → TERRITORY → LOG IN → Settings.
+    // Owner brief (2026-10-21): SIGN IN and Settings left the column and became ONE footer row at
+    // the bottom of the menu — SIGN IN (the player's name once signed in) on the left, Settings on
+    // the right. The seen/tab order is still PLAY → TERRITORY → SIGN IN → Settings.
     const order = ['id="menu-play"', 'id="menu-world"', 'menu-footer', 'id="menu-login"', 'id="menu-settings"'];
     for (let i = 1; i < order.length; i++) {
       expect(menuSection.indexOf(order[i - 1]!), `${order[i - 1]} before ${order[i]}`).toBeLessThan(menuSection.indexOf(order[i]!));
@@ -60,7 +62,7 @@ describe('the product menu is PLAY, TERRITORY, LOG IN, Settings', () => {
     }
     expect(closeAt).toBeGreaterThan(-1);
     expect(columnOpen + closeAt).toBeGreaterThan(footerAt);
-    // LOG IN still starts hidden (the accounts module reveals it to a guest).
+    // SIGN IN still starts hidden (the accounts module reveals it to a guest).
     expect(menuSection).toMatch(/id="menu-login"[^>]*hidden/);
   });
 
@@ -255,7 +257,7 @@ describe('the Practice match entry opens the three tiers', () => {
   });
 });
 
-describe('LOG IN reuses the one Google flow and hides itself when signed in', () => {
+describe('SIGN IN reuses the one Google flow and hides itself when signed in', () => {
   it('starts the existing flow (not a second sign-in path)', () => {
     expect(accountsSource).toMatch(/const menuLogin = document\.getElementById\('menu-login'\)/);
     expect(accountsSource).toMatch(/menuLogin\?\.addEventListener\('click', \(\) => \{[\s\S]{0,80}if \(signedIn\(\)\) openProfile\(\)/);
@@ -263,9 +265,9 @@ describe('LOG IN reuses the one Google flow and hides itself when signed in', ()
     expect(accountsSource.match(/id="menu-login"|getElementById\('menu-login'\)/g) ?? []).toHaveLength(1);
   });
 
-  it('shows LOG IN to a guest, and the player’s NAME on the same key when signed in', () => {
+  it('shows SIGN IN to a guest, and the player’s NAME on the same key when signed in', () => {
     // Owner brief (2026-10-21): the left footer key is ONE key with two honest states — a guest sees
-    // LOG IN and the key starts the Google flow; a signed-in player sees their name and the key opens
+    // SIGN IN and the key starts the Google flow; a signed-in player sees their name and the key opens
     // their profile. It is never shown when the whole Google branch is skipped.
     // The key is painted by ONE function (accounts/menu-key.ts, 2026-10-22), used both by the menu's
     // first layout and by the accounts module, so the two can never disagree about what it says.
@@ -277,20 +279,20 @@ describe('LOG IN reuses the one Google flow and hides itself when signed in', ()
     expect(accountsSource).toMatch(/else void start\('menu', menuLogin, null\)/);
     // The layout pass must not force it hidden on a product build (that would undo it).
     expect(mainSource).not.toMatch(/\$\('menu-login'\)\.hidden = FEATURES\.campaign/);
-    // Nor may the layout pass overwrite the name with LOG IN on every return to the menu.
+    // Nor may the layout pass overwrite the name with SIGN IN on every return to the menu.
     expect(mainSource).not.toMatch(/\$\('menu-login'\)\.textContent = MENU\.login/);
   });
 });
 
-describe('the product main menu is PLAY, TERRITORY, LOG IN, Settings', () => {
-  it('hides Continue in the layout pass, and leaves LOG IN to the accounts state', () => {
+describe('the product main menu is PLAY, TERRITORY, SIGN IN, Settings', () => {
+  it('hides Continue in the layout pass, and leaves SIGN IN to the accounts state', () => {
     // Owner decision (2026-10-19): no resume on the main menu. Continue is hidden even when a save
     // exists; the question belongs on entry, not here.
     expect(mainSource).toMatch(/\$\('menu-continue'\)\.hidden = FEATURES\.campaign \|\| !canContinue/);
     expect(menuSection).toMatch(/id="menu-continue"[^>]*hidden/);
     expect(menuSection).toMatch(/id="menu-login"[^>]*hidden/);
     // The entries that DO belong are present, in owner order: PLAY, TERRITORY (the world map),
-    // LOG IN and Settings (owner, 2026-10-20).
+    // SIGN IN and Settings (owner, 2026-10-20).
     expect(menuSection).toMatch(/id="menu-play"[^>]*hidden/);
     expect(menuSection).toMatch(/id="menu-world"[^>]*hidden/);
     expect(menuSection).toMatch(/id="menu-login"[^>]*hidden/);

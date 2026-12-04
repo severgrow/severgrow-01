@@ -1,4 +1,4 @@
-// The main menu's account key (LOG IN, or the player's name), painted in the menu's FIRST layout
+// The main menu's account key (SIGN IN, or the player's name), painted in the menu's FIRST layout
 // alongside the other keys (owner, 2026-10-22: it "loads longer than rest of the buttons - laggy
 // feeling"). Everything here is synchronous and reads only this device: whether this build has
 // accounts at all, the remembered answer to "is Google sign-in on?", and who is signed in. The
@@ -75,7 +75,7 @@ export const accountKeyNow = (kv: KeyValue | null, configured: boolean): { show:
   return { show: true, name };
 };
 
-/** LOG IN for a guest, the name for a signed-in player — the one way the key is ever painted. */
+/** SIGN IN for a guest, the name for a signed-in player — the one way the key is ever painted. */
 export const paintAccountKey = (btn: HTMLButtonElement, name: string | null): void => {
   if (btn.hasAttribute('aria-busy')) {
     btn.removeAttribute('aria-busy');

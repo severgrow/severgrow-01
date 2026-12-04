@@ -209,7 +209,7 @@ export function mountScreens(app: ScreensHooks) {
    * Every control of the product menu that depends only on compile-time channel flags, the saved-game
    * storage and `src/strings.ts` — never the network. Extracted from `showScreen` so boot can lay the
    * menu out in its SYNCHRONOUS prefix (before the first `await`): a first-time tester then sees a way
-   * to play with the first paint, not after the async player mounts. LOG IN is painted here too, from
+   * to play with the first paint, not after the async player mounts. SIGN IN is painted here too, from
    * what the device already knows (owner, 2026-10-22: it used to arrive up to a second after the other
    * keys); the accounts module re-checks Google in the background and owns the key once it mounts.
    * `canContinue` is the saved-game resume decision (see `syncMenuResume`), passed in so the caller
@@ -218,7 +218,7 @@ export function mountScreens(app: ScreensHooks) {
   function layoutMenu(canContinue: boolean) {
     // ---- the product menu (owner direction, 2026-10-15, option 'split') ----
     // On the product channels the menu is EXACTLY PLAY, TERRITORY and SETTINGS (owner decision,
-    // 2026-10-19). PLAY is its single leading action. LOG IN, Continue and Tutorial are not part of
+    // 2026-10-19). PLAY is its single leading action. SIGN IN, Continue and Tutorial are not part of
     // it; the legacy channels keep the flat menu they are used to.
     const online = onlineBuildEnabled();
     $('menu-play').hidden = !FEATURES.campaign;
@@ -227,7 +227,7 @@ export function mountScreens(app: ScreensHooks) {
     $('menu-play-label').textContent = MENU.play;
     $('menu-play').setAttribute('aria-label', MENU.play);
     $('play-title').textContent = MENU.playTitle;
-    // The bottom row is a GROUP (owner brief, 2026-10-21): LOG IN (or the player's name) on the left,
+    // The bottom row is a GROUP (owner brief, 2026-10-21): SIGN IN (or the player's name) on the left,
     // Settings on the right. Its spoken name comes from the one strings module.
     $('menu-foot').setAttribute('aria-label', MENU.footerLabel);
     paintEarlyAccountKey($('menu-login') as HTMLButtonElement, accountsConfiguredInThisBuild());

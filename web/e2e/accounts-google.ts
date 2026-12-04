@@ -209,13 +209,13 @@ try {
       JSON.stringify(welcomeKeys));
     await d.page.locator('[data-acct="welcome-google"]').click();
     try {
-      check('callback: signing in replaces LOG IN while token exchange is pending', await waitFor(async () =>
+      check('callback: signing in replaces SIGN IN while token exchange is pending', await waitFor(async () =>
         /signing in/i.test((await d.page.locator('#menu-login').textContent({ timeout: 1000 })) ?? ''), 3000));
       const parallel = await waitFor(() => started.includes('/v1/health') && started.includes('/auth/v1/token'), 4000);
       check('callback: wake starts before token exchange', parallel && started.indexOf('/v1/health') < started.indexOf('/auth/v1/token'), started.join(' → '));
     } finally { openToken(); }
     check('callback: the account key updates in the same document', await waitFor(async () => (await identity(d.page))?.kind === 'account' &&
-      !/log in|signing in/i.test((await d.page.locator('#menu-login').textContent()) ?? ''), 6000));
+      !/log in|sign in|signing in/i.test((await d.page.locator('#menu-login').textContent()) ?? ''), 6000));
     check('callback: no second game boot', callbackDocuments.length === 1, `${callbackDocuments.length} documents`);
     // A new account may ask for its nickname (a required sheet, so the scrim blocks the game until
     // it is answered). Complete it the way a player would, then verify the new identity reaches the
@@ -295,9 +295,9 @@ try {
     check('Home Screen app: signed in, in the app itself', signed && me !== null && me.token.length > 0 &&
       me.playerId.length > 0 && typeof me.displayName === 'string', me ? `${me.playerId} · ${me.kind}` : 'no identity');
     check('Home Screen app: the callback did not leave ?code= in the address', !((await page.evaluate('location.search')) as string).includes('code'));
-    check('Home Screen app: the menu key names the player, not LOG IN', await waitFor(async () => {
+    check('Home Screen app: the menu key names the player, not SIGN IN', await waitFor(async () => {
       const key = page.locator('#menu-login');
-      return !(await key.isVisible().catch(() => false)) || !/log in|signing in/i.test((await key.innerText().catch(() => '')) ?? '');
+      return !(await key.isVisible().catch(() => false)) || !/log in|sign in|signing in/i.test((await key.innerText().catch(() => '')) ?? '');
     }, 10_000));
     // The nickname step is the same one every first sign-in asks; answer it like a player would.
     if (await waitFor(() => page.locator('#acct-nickname input').isVisible(), 5000)) {
@@ -372,9 +372,9 @@ try {
     await d.page.click('[data-acct="hub-google"]');
     const signed = await waitFor(async () => (await identity(d.page))?.kind === 'account', 25_000);
     check(`first try (${how}): signed in without a second tap`, signed, `${calls} hand-over call(s)`);
-    check(`first try (${how}): the menu key no longer says LOG IN`, await waitFor(async () => {
+    check(`first try (${how}): the menu key no longer says SIGN IN`, await waitFor(async () => {
       const key = d.page.locator('#menu-login');
-      return !(await key.isVisible().catch(() => false)) || !/log in/i.test((await key.innerText().catch(() => '')) ?? '');
+      return !(await key.isVisible().catch(() => false)) || !/log in|sign in/i.test((await key.innerText().catch(() => '')) ?? '');
     }, 10_000));
     const elapsed = await d.page.evaluate(() => performance.getEntriesByName('futasaku:google:success')[0]?.startTime ?? null);
     check(`first try (${how}): completion recorded`, elapsed !== null, elapsed === null ? '' : `${Math.round(elapsed)} ms`);
@@ -435,9 +435,9 @@ try {
         // SIGNED IN, not merely "no sheet": the server accepts the token and the menu key is live.
         const me = signed ? await service.authenticate(signed.token).catch(() => null) : null;
         check(`patient hand-over (${one.name}): the server knows this account`, me?.kind === 'account', me?.kind ?? 'no identity');
-        check(`patient hand-over (${one.name}): the menu key no longer says LOG IN`, await waitFor(async () => {
+        check(`patient hand-over (${one.name}): the menu key no longer says SIGN IN`, await waitFor(async () => {
           const key = d.page.locator('#menu-login');
-          return !(await key.isVisible().catch(() => false)) || !/log in/i.test((await key.innerText().catch(() => '')) ?? '');
+          return !(await key.isVisible().catch(() => false)) || !/log in|sign in/i.test((await key.innerText().catch(() => '')) ?? '');
         }, 10_000));
       } else {
         check(`patient hand-over (${one.name}): it is not the vague "did not finish" line`, settled && !/did not finish/i.test(text), note);

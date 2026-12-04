@@ -28,7 +28,7 @@ try {
     await page.goto(BASE);
     await page.waitForFunction(() => !!(window as any).__ready);
     // The product menu (owner restructure, 2026-10-15, commit 8f3f54f2) is PLAY / Territory /
-    // LOG IN / Settings. It has no Continue (owner, 2026-10-19) and no Tutorial (levels 1-10 are
+    // SIGN IN / Settings. It has no Continue (owner, 2026-10-19) and no Tutorial (levels 1-10 are
     // the tutorial), and the old flat "New game / Tutorial / Settings" column is retired.
     // Territory needs a live duel endpoint, which this local preview build does not have.
     const menuKeys = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#menu .menu-buttons .btn')]

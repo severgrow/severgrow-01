@@ -820,9 +820,9 @@ export const mountAccounts = async (): Promise<void> => {
     hubHead?.after(hub);
   }
 
-  // ---- 4b. the main menu's account key: LOG IN when signed out, the player's NAME when signed in --
+  // ---- 4b. the main menu's account key: SIGN IN when signed out, the player's NAME when signed in --
   // Owner brief (2026-10-21): the menu's bottom row is two keys — this one on the left, Settings on
-  // the right. Signed out it reads LOG IN and starts the one Google flow (`start`, tagged 'menu', so
+  // the right. Signed out it reads SIGN IN and starts the one Google flow (`start`, tagged 'menu', so
   // a fresh sign-in lands back on the menu). Signed in it reads the player's NAME and opens their
   // profile. It reuses `signedIn` and `shownName`: no second sign-in path, no second identity read.
   const profile = installProfileUI();
@@ -1370,14 +1370,14 @@ export const mountAccounts = async (): Promise<void> => {
   const refresh = () => {
     hub.hidden = signedIn() !== null;
     // The main menu's LEFT footer key follows the account state (owner brief, 2026-10-21): a guest
-    // sees LOG IN and the key starts the Google flow; a signed-in player sees their NAME and the key
+    // sees SIGN IN and the key starts the Google flow; a signed-in player sees their NAME and the key
     // opens the profile. It is hidden only when this Google branch is skipped entirely, so a channel
     // with no sign-in never shows a dead key. `shownName` is the same name Settings and the lobby use.
     if (menuLogin) {
       const s = signedIn();
       const name = s ? shownName(s.identity) : null;
       // This branch only runs once Google is known to be on, so the key is live in both states:
-      // LOG IN for a guest, the player's name when signed in. (Channels/builds where the Google
+      // SIGN IN for a guest, the player's name when signed in. (Channels/builds where the Google
       // branch never runs keep the markup's hidden key, so no dead key is ever shown.) The menu's
       // first layout already painted it the same way (./menu-key.ts); from here this module owns it.
       paintAccountKey(menuLogin, name);

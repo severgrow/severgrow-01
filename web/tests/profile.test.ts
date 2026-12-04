@@ -471,7 +471,7 @@ describe('the sheet speaks the pause panel’s language', () => {
 });
 
 describe('the footer row is two keys: the account key left, Settings right', () => {
-  it('keeps LOG IN out of the column and puts the pair in one group at the end', () => {
+  it('keeps SIGN IN out of the column and puts the pair in one group at the end', () => {
     expect(menuSection).toContain('id="menu-foot"');
     expect(MENU.footerLabel).toBe('Account and settings');
     expect(menuSection).toMatch(/id="menu-foot"[^>]*role="group"/);
