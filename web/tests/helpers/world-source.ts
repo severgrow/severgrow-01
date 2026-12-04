@@ -28,17 +28,17 @@ const escape = (name: string): string => name.replace(/[$]/g, '\\$');
 /**
  * ONE CLASS MEMBER, found by its own name: from its declaration line to the first line that closes at
  * the member's indent (`  }`) — exactly the text `/private name\([\s\S]*?\n  \}/` matched when the view
- * was one file. A one-line hand-off that only passes the call to the class that owns the code
- * (`this.x['name'](…)`) is not the member, so it is skipped; of what remains, the member is the one
- * definition with a body of its own. Throws unless exactly one is found, so a test can never pass by
- * reading an empty or wrong slice.
+ * was one file. A one-line hand-off that only passes the call to the object that owns the code
+ * (`{ return this.part.name(…); }`, `{ return this.view.name(…); }`) is not the member, so it is
+ * skipped; of what remains, the member is the one definition with a body of its own. Throws unless
+ * exactly one is found, so a test can never pass by reading an empty or wrong slice.
  */
 export const classMember = (source: string, name: string): string => {
   const lines = source.split('\n');
   const head = new RegExp(
     `^  (?:(?:private|public|protected|readonly|static|async|override)\\s+)*(?:(?:get|set)\\s+)?${escape(name)}\\s*[(<]`,
   );
-  const handOff = new RegExp(`this\\.\\w+\\['${escape(name)}'\\]\\(`);
+  const handOff = new RegExp(`\\{ return this\\.\\w+\\.${escape(name)}\\([^()]*\\); \\}\\s*$`);
   const found: { text: string; oneLine: boolean }[] = [];
   lines.forEach((line, at) => {
     if (!head.test(line)) return;

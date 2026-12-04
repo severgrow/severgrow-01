@@ -25,7 +25,7 @@ import {
   viewAnchor,
   zoomedView,
   type ViewBox,
-} from '../src/online/world-view.js';
+} from '../src/online/world/geometry.js';
 
 const FRAME: ViewBox = [0, 0, 700, 350];
 

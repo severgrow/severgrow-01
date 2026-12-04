@@ -23,7 +23,7 @@
 // by construction. The tests below pin that one mapping and the crop, and keep the old re-fit as
 // the counter-example it must never become.
 import { describe, expect, it } from 'vitest';
-import { cropInsets, reconciledView, resizedCamera, screenMap, type ViewBox } from '../src/online/world-view.js';
+import { cropInsets, reconciledView, resizedCamera, screenMap, type ViewBox } from '../src/online/world/geometry.js';
 
 /** The camera the player zoomed to inside the Territory panel, from the CI log. */
 const DELIBERATE: ViewBox = [-124.46396793470825, -153.29211924396444, 110.36387126390635, 223.8057153690154];
