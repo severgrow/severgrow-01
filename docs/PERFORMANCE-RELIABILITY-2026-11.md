@@ -972,3 +972,71 @@ split (`fdeb56e9`) read the same as both. Use 8+ interleaved runs for motion-cos
 The settled-Planet rules (no frame, no texture upload at rest, overhang pass included) are asserted by
 `web/e2e/planet-skins.ts`, green in CI on the 0.9 branch. Not re-run: the online soak and anything on
 a real phone.
+
+## 0.9 pass 2 re-measure (2026-12-04)
+
+What changed in or near the protected areas: the Planet's view (`online/world-view.ts`) split into
+seven parts under `online/world/` (code moved line for line; the parts reach the view's state through
+one accessor object made once), the rest of `main.ts` moved into `web/src/app/` (same pattern), and
+eight small polish commits (hover looks only under a mouse, no `filter` on pressed keys, the tile bar
+and the account backdrops fade, a `:has()` rule for Settings switch rows, a size-aware WATCH REPLAY
+key, the offline-worker check guarded). No rendering, timer, socket, planet or LED logic was rewritten.
+Before = `f0e3d131` (/test after pass 1), after = `60d64f9c`. Same machine, serial, Chromium software
+GPU, 4x CPU, nothing else running.
+
+Build size (assets over 1 KB): futa05 JavaScript 1,982,706 → 2,046,248 bytes (+3.2%; gzip 714,886 →
+727,924, +1.8%), futa04 1,960,324 → 2,024,650 (gzip 704,374 → 717,937, +1.9%), CSS 169,676 → 169,969.
+Where: the main chunk +48 KB and the online chunk +14 KB. The moved modules read shared state through
+named accessors (`app.settings`, `this.view.world`), which the minifier cannot shorten the way it
+shortened local names. This is the cost of the split; pass 1's removals had saved 6.5%.
+
+`web/e2e/performance-lifecycle.ts` (3 windows of 4 s, two full runs per build; task ms per second):
+
+| | before | after |
+| --- | --- | --- |
+| board idle, 390 / 1440 (median task ms, rAF) | 14.7 / 5.4, 0 | 5.9 / 5.7, 0 |
+| menu asleep, 390 / 1440 (task ms, rAF) | 4.1–5.6 / 4.9–5.7, 0 | 3.6 / 4.3–4.4, 0 |
+| planet at rest, 390 (median task ms, rAF) | 13.4, 0 | 10.3, 0 |
+| planet, 3,000 owned tiles, 390 (median task ms, rAF) | 13.6, 0 | 10.8, 0 |
+| planet drag + zoom, 390 / 1440 (task ms) | 843–863 / 1,001–1,002 | 839–845 / 986–988 |
+| 10 navigations, 390 / 1440 (`/v1/` requests) | 107 / 108, 116 / 117 | 107 / 106, 117 / 114 |
+| hidden-synthetic (rAF scheduled / run) | 0/1, 0/0–1 | 0/1, 0/1 |
+
+Level. While hidden, no frame is scheduled on either build; the one frame run is the Planet's
+`pageshow` wake-up frame described in the pass 1 section. The desktop (1440) rows that read about
+1,000 ms per second are windows where a slowed CPU is fully busy turning the Planet; their medians
+move a few percent either way between runs (planet rest 1,041 → 1,114, menu drift 1,079 → 1,023).
+The DOM counts that first looked different (board idle 3,635 vs 3,186 nodes, listeners 643 vs 670 in a
+drag) swapped between runs: `Memory.getDOMCounters` counts nodes not yet collected.
+
+Retained memory, forced collection (`HeapProfiler.collectGarbage`, 390, `futa05`): menu 9.71 → 10.01
+MB, Planet with 3,000 owned tiles 11.17 → 11.46 MB, after 10 Planet round trips 12.01 → 12.34 MB (two
+runs each, ±0.01). A fixed +0.3 MB from start-up that does not grow. Heap snapshots at the menu say
+what it is: +128 KB of script text and about +250 KB of compiled functions (8,214 vs 7,040 function
+records, 3,153 vs 2,470 getter/setter pairs: the accessors the moved code reads shared state through);
+ordinary objects +2 KB, page elements and listeners identical.
+
+`web/e2e/performance-offline-soak.ts` (3 games, forced collection): no errors; heap after game 1 / 2 / 3
+13.16 / 13.98 / 14.26 MB before, 13.59 / 14.40 / 14.65 MB after: the same +0.4 MB start-up offset, and
+the same growth per game (+0.82, +0.25 MB on both). DOM nodes and listeners identical at every step.
+
+`web/e2e/motion-cost.ts` (390×844, 4x CPU), main-thread ms summed over Blast + Bomb + Huge cut + Bloom.
+16 interleaved runs per build (8 with each build first): median 7,404 (6,686–7,796) → 7,508
+(7,134–8,136), +1.4%. Within the spread of the old build's own runs, but the style part was higher in
+both orders (2,008 → 2,124 ms, +6%). To place it, three builds in rotation, 9 runs each: before 7,656,
+pass-2 polish only (`5e67a342`) 7,655, after 7,806 (+2%); style 2,071 / 2,123 / 2,231, script 608 / 632
+/ 679. So the polish is level and the `main.ts` move costs about 2% of main-thread work during the
+effects at 4x CPU (about 40 ms of real time over the four effects on an unslowed CPU), from reading
+state through accessors. Recorded as the split's cost, not accepted as noise; it can be won back by
+having the hot animation paths read fixed references once at mount.
+
+`web/e2e/territory-smooth.ts` (flat map, 390, 4x CPU). The suite's frame budget (p95 ≤ 34 ms) fails on
+this machine for both builds, as before. Long-task ms during the gestures first read higher on the
+new build in 11 runs (pan median 861 → 1,457, pinch 324 → 670), always with the old build run first.
+Reversed (new first, 8 runs): pan 1,758 → 1,795, pinch 778 → 523. A CPU profile of both gestures
+(6 runs each, 200 µs sampling) shows the same work or less on the new build in every function
+(`setAttribute` 359 → 331 ms, the map warp 219 → 198 ms, garbage collection 104 → 83 ms; all sampled
+work 6,066 → 5,858 ms per run). Level: the first reading was the order the runs went in. Frame p95
+(67 / 50 ms) and idle cost (51 → 57 ms/s, overlapping ranges) are level too.
+
+Not re-run: the online soak and anything on a real phone.
