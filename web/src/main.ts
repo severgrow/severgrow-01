@@ -44,7 +44,7 @@ import { outcomeCue } from './player/outcome-light.js';
 import type { OutcomeLight } from './player/atmosphere.js';
 import { planetSnapshot } from './online/world-planet.js';
 import { SEED_BALANCE_KEY, parseBalance } from './logic/finish-window.js';
-import { EMPTY_SEL, heldMoveSign, kindCards, moveButtons, targetHexes } from './logic/interaction.js';
+import { heldMoveSign, kindCards, targetHexes } from './logic/interaction.js';
 import type { Sel } from './logic/interaction.js';
 // The campaign's suggestion: a slight cream halo on PLAY and LEVEL <n> (menu/suggestion.ts).
 import { DESK_IDLE, comboFor, naturalBloomStart, paintEnter } from './logic/draw.js';
@@ -103,7 +103,7 @@ import {
   CAMPAIGN_PROGRESS_KEY,
 } from '../../src/campaign/index.js';
 import type { CampaignLevel, CampaignProgress } from '../../src/campaign/index.js';
-import { LAST_MODE_KEY, campaignEntry, encodeCampaignSave, isReplay, offlineSaveKey, overridesForMatch, progressAfterMatch } from './logic/campaign.js';
+import { LAST_MODE_KEY, encodeCampaignSave, isReplay, offlineSaveKey, overridesForMatch, progressAfterMatch } from './logic/campaign.js';
 import type { CampaignMatchKind } from './logic/campaign.js';
 import { fetchServerFeatures, mergeFurtherAheadProgress, readAccountIdentity } from './logic/account-progress.js';
 import { syncAccountCampaignProgress } from './logic/account-campaign-sync.js';
@@ -114,11 +114,8 @@ import {
   loadAccountClears,
 } from './menu/account-clears.js';
 import { dealFor, finishDeal, markMoved, randomDealsEnabled, readRest, refreshRandomDeals, restLeftMs, startDeal, writeRest } from './logic/campaign-deals.js';
-import { nextTutorialChapter, previousTutorialChapter, tutorialAccepts, tutorialChapter, tutorialFeedback, tutorialTrackFor, tutorialLesson, tutorialLessons, tutorialOpponentAction, tutorialStateAt, TUTORIAL_CHAPTER_COUNT } from './logic/tutorial-script.js';
-import {
-  GATE_MENU_SELECTORS, GATE_SHEET_SELECTORS, GATE_WINDOW_SELECTORS,
-  allowedSelectorsForLesson, mountTutorialGate,
-} from './logic/tutorial-gate.js';
+import { tutorialAccepts, tutorialFeedback, tutorialLesson, tutorialOpponentAction, TUTORIAL_CHAPTER_COUNT } from './logic/tutorial-script.js';
+import { mountTutorialGate } from './logic/tutorial-gate.js';
 import type { TutorialGate } from './logic/tutorial-gate.js';
 import type { GlassSurface } from './player/glass-surface.js';
 import { isStarterRitualPlaying, playStarterRitual } from './player/starter-ritual.js';
@@ -216,6 +213,7 @@ import { mountInput } from './app/input.js';
 import { mountScreens } from './app/screens.js';
 import { mountSession } from './app/session.js';
 import { mountContinueGame } from './app/continue-game.js';
+import { mountTutorial } from './app/tutorial.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -639,7 +637,7 @@ const {
   refillTicketShelf, warmTicketShelfAtBoot, renderLevelGrid,
 } = mountScreens({
   board, branding, drainInstallInvite, fillMenuStatus: () => fillMenuStatus(), PLATE_SCALE, saveSettings, sheetReturns, sound,
-  startGame, syncTurnRim, syncTutorialGate,
+  startGame, syncTurnRim, syncTutorialGate: () => syncTutorialGate(),
   campaignResume: () => campaignResume(),
   clearLessonSaveNotice: () => clearLessonSaveNotice(),
   guidanceOff: () => guidanceOff(),
@@ -1431,500 +1429,55 @@ function showCampaignRest() {
   sheet('sheet-rest');
 }
 
-function clearFreePlayBulbNudge() {
-  clearTimeout(freePlayBulbIdleTimer);
-  clearTimeout(freePlayBulbBlinkTimer);
-  freePlayBulbIdleTimer = 0;
-  freePlayBulbBlinkTimer = 0;
-  freePlayBulbArmed = false;
-  freePlayBulbBlinking = false;
-  document.getElementById('futa04-help-button')?.classList.remove('free-play-bulb-blink');
-}
-
-/** FreeTurn only: after 6s idle, blink the Match Intel bulb for 3s; repeat until a move starts. */
-function syncFreePlayBulbNudge() {
-  if (!tutorialFreePlayActive() || !session || $('game').hidden) {
-    clearFreePlayBulbNudge();
-    return;
-  }
-  const moveActive = document.documentElement.classList.contains('futa04-move-active');
-  const waiting = myTurn() && !busy() && !moveActive && session.state.phase !== 'GAME_OVER';
-  if (!waiting) {
-    clearFreePlayBulbNudge();
-    return;
-  }
-  if (freePlayBulbArmed || freePlayBulbBlinking) return;
-  freePlayBulbArmed = true;
-  freePlayBulbIdleTimer = window.setTimeout(() => {
-    freePlayBulbArmed = false;
-    if (!tutorialFreePlayActive() || !session || !myTurn() || busy()) return;
-    if (document.documentElement.classList.contains('futa04-move-active')) return;
-    const btn = document.getElementById('futa04-help-button');
-    if (!btn || btn.hidden) {
-      syncFreePlayBulbNudge();
-      return;
-    }
-    freePlayBulbBlinking = true;
-    btn.classList.add('free-play-bulb-blink');
-    freePlayBulbBlinkTimer = window.setTimeout(() => {
-      btn.classList.remove('free-play-bulb-blink');
-      freePlayBulbBlinking = false;
-      syncFreePlayBulbNudge();
-    }, 3000);
-  }, 6000);
-}
-
-/** Bulb tap during free play: stop blink and restart the 6s idle wait (do not open tutorial glass). */
-function noteFreePlayBulbInteraction() {
-  if (!tutorialFreePlayActive()) return;
-  clearFreePlayBulbNudge();
-  syncFreePlayBulbNudge();
-}
-
-function clearTutorialTimers() {
-  tutorialRoutineThrowKey = '';
-  clearTimeout(tutorialIdleTimer);
-  clearTimeout(tutorialPraiseTimer);
-  clearFreePlayBulbNudge();
-  tutorialStatus = null;
-  tutorialTargetSelector = '';
-  tutorialLookTapCleanup?.();
-  tutorialLookTapCleanup = null;
-  glassSurface?.setIdleHard?.(false);
-}
-
-function releaseTutorialLock() {
-  clearTutorialTimers();
-  tutorialGate?.clear();
-  glassSurface?.hide();
-  tutorialDisplayKey = '';
-  tutorialTransitionPending = false;
-  document.documentElement.classList.remove('futa04-tutorial');
-}
-
-/** Dead taps stay silent — the gate already swallows them; never flash a "locked" toast. */
-function onTutorialBlocked() {
-  /* no-op */
-}
-
-let lastTapAnywhere = 0;
-/** On an explanation (Next) step, a tap anywhere the step does not use moves on. */
-function tutorialTapAnywhere() {
-  const progress = coach.tutorial;
-  if (!progress || openSheet || busy() || tutorialTransitionPending) return;
-  if (tutorialLesson(progress.chapter, progress.step)?.action !== 'Next') return;
-  const now = performance.now();
-  if (now - lastTapAnywhere < 350) return;
-  lastTapAnywhere = now;
-  tutorialNext();
-}
-
-function syncTutorialGate() {
-  if (!tutorialGate) return;
-  const progress = coach.tutorial;
-  if (!progress || !session) {
-    tutorialGate.clear();
-    return;
-  }
-  const lesson = tutorialLesson(progress.chapter, progress.step);
-  // Free play: no input lock — bulb and board stay fully usable.
-  if (lesson?.action === 'FreeTurn') {
-    tutorialGate.clear();
-    return;
-  }
-  // Pause menu / sheets stay fully usable; menu button stays reachable.
-  if (openSheet) {
-    tutorialGate.set({
-      selectors: [...GATE_WINDOW_SELECTORS, ...GATE_MENU_SELECTORS, ...GATE_SHEET_SELECTORS],
-    }, 'step');
-    return;
-  }
-  if (lesson?.autoDiscard) {
-    tutorialGate.set(allowedSelectorsForLesson(null, '', 'busy'), 'busy');
-    return;
-  }
-  const lockedBusy = busy() || tutorialTransitionPending
-    || lesson?.action === 'Opponent'
-    || (!!lesson && !myTurn());
-  if (lockedBusy) {
-    tutorialGate.set(allowedSelectorsForLesson(lesson ?? null, '', 'busy'), 'busy');
-    glassSurface?.hideFocus?.();
-    return;
-  }
-  if (!lesson) {
-    tutorialGate.set(allowedSelectorsForLesson(null, '', 'busy'), 'busy');
-    return;
-  }
-  const allow = allowedSelectorsForLesson(lesson, tutorialTargetSelector, 'step');
-  tutorialGate.set(allow, 'step');
-}
-
-function exitTutorial() {
-  releaseTutorialLock();
-  store.remove(SAVE_KEY);
-  coach = freshCoach();
-  releaseThrowSwell();
-  session = null;
-  showScreen('menu');
-  // Drop tutorial query so Back / reload does not re-enter the lock.
-  try {
-    const url = new URL(location.href);
-    if (url.searchParams.has('tutorial') || url.searchParams.has('chapter')) {
-      url.searchParams.delete('tutorial');
-      url.searchParams.delete('chapter');
-      history.replaceState(null, '', url.pathname + url.search + url.hash);
-    }
-  } catch { /* ignore */ }
-}
-
-/** Saves from before the core run / extra lessons split restart their chapter (see continueGame). */
-const TUTORIAL_VERSION = 3 as const;
-
-function startTutorial(chapter = 0, track = tutorialTrackFor(chapter)) {
-  clearTutorialTimers();
-  const state = tutorialChapter(chapter);
-  log = ['A small match, played to learn.'];
-  gameLevel = 7;
-  gameDifficulty = null; // the tutorial is its own match, never one of the training tiers
-  campaignLevel = null; // the guided run is not a campaign level
-  tutorialReplay = false;
-  campaignReplay = false;
-  tipOpen = null;
-  beginSession(state, { ...freshCoach(), tutorial: { chapter, step: 0, version: TUTORIAL_VERSION, track } }, [], state);
-  save();
-  announceTurn(HUMAN);
-  syncTutorialGate();
-  // So the browser Back button can leave the lock without trapping the player.
-  try {
-    if (history.state?.futasakuTutorial !== true) {
-      history.pushState({ futasakuTutorial: true, chapter }, '', location.href);
-    }
-  } catch { /* ignore */ }
-}
-
-/** The full tutorial ('core') — the one guided run the main menu starts from its top. */
-function startTutorialFromMenu() {
-  if (!$('menu-continue').hidden && !window.confirm('Start the tutorial? Your saved game will be replaced.')) return;
-  startTutorial(0, 'core');
-}
-
-/**
- * The campaign's ONE entry point — the campaign screen's own leading action, and (owner direction,
- * 2026-10-16) where the guided run now hands the player off. With nothing saved it opens the
- * player's CURRENT level (level 1 for a new player, their own level for one who has progressed).
- * With an unfinished saved match it ASKS first (owner decision, 2026-10-19), naming the level being
- * entered. There is deliberately no second way to start a level.
- */
-function enterCampaign() {
-  const entry = campaignEntry(campaignProgress, campaignResume()?.level ?? null);
-  // No level is left: the chapter list is the only honest destination, and it carries the resume
-  // hint and the finished-campaign state the menu cannot show in one line.
-  if (entry.kind === 'list') return showScreen('campaign');
-  if (entry.kind === 'start') return startCampaignLevel(entry.level);
-  // ANY saved match asks first (owner decision, 2026-10-19): the player tapped a level, so the
-  // question is about that level — continue it or start it over (or, if the save belongs to a
-  // different level, resume that one or start the next). Nothing resumes silently from here.
-  return askCampaignStart(entry.next, entry.saved);
-}
 
 /** The saved match the ask sheet is currently about, or null when it is closed. */
 let campaignAsk: { next: CampaignLevel; saved: CampaignLevel } | null = null;
-
-function askCampaignStart(next: CampaignLevel, saved: CampaignLevel) {
-  campaignAsk = { next, saved };
-  // Owner decision (2026-10-19): entering a level with an unfinished save always asks. When the
-  // save belongs to THAT level, the two answers are "continue this level" and "start it over";
-  // when it belongs to a different level, they are "resume the saved level" and "start this one".
-  const sameLevel = saved.id === next.id;
-  $('csa-title').textContent = CAMPAIGN.askTitle(saved.number, next.number);
-  $('csa-body').textContent = CAMPAIGN.askBody(saved.number, next.number);
-  $('csa-resume').textContent = sameLevel ? CAMPAIGN.askContinue(saved.number) : CAMPAIGN.askResume(saved.number);
-  $('csa-start').textContent = sameLevel ? CAMPAIGN.askRestart(next.number) : CAMPAIGN.askStart(next.number);
-  sheet('sheet-campaign-start');
-  // `sheet()` focuses the close control when one exists; here the point of the sheet is the choice,
-  // so Resume leads with focus as well as with the primary weight.
-  $('csa-resume').focus();
-}
-
-function completeTutorial() {
-  const my = epoch;
-  releaseTutorialLock();
-  smartCockpit?.event({ message: 'NICE.', priority: 97, duration: 850, mode: 'green' });
-  window.setTimeout(() => { if (my === epoch) smartCockpit?.event({ message: '点', priority: 98, duration: 650, mode: 'amber' }); }, 900);
-  window.setTimeout(() => {
-    if (my !== epoch) return;
-    store.remove(SAVE_KEY);
-    coach = freshCoach();
-    tutorialGate?.clear();
-    glassSurface?.hide();
-    // Owner direction (2026-10-16): "after tutorial it takes you to level 1". Finishing the guided
-    // run now hands the player to a REAL level through the campaign's own entry point, rather than
-    // back to a menu. A player who has already progressed lands on their current level, not on a
-    // level they beat long ago. The legacy channels (no campaign) keep the menu they always had.
-    if (FEATURES.campaign) return enterCampaign();
-    showScreen('menu');
-  }, 1750);
-}
-
-/** The fade through black while the tutorial swaps the board: in, out (ms). */
-const CURTAIN_IN = 160;
-const CURTAIN_OUT = 240;
-
-/**
- * Runs `swap` (a new chapter or position on the board) behind a short fade through black, so
- * the hand and board never jump. Skipped with Speed off or when the game is not on screen; if
- * the tutorial is left during the fade, nothing is swapped in.
- */
-function tutorialCurtain(swap: () => void) {
-  if (timeScale() <= 0 || $('game').hidden) return swap();
-  let el = document.getElementById('tutorial-curtain');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'tutorial-curtain';
-    el.setAttribute('aria-hidden', 'true');
-    el.style.setProperty('--curtain-in', `${CURTAIN_IN}ms`);
-    el.style.setProperty('--curtain-out', `${CURTAIN_OUT}ms`);
-    document.body.append(el);
-  }
-  const curtain = el;
-  const owner = coach.tutorial;
-  curtain.classList.add('on');
-  window.setTimeout(() => {
-    if (coach.tutorial === owner) swap();
-    // two frames: the new board is painted before the curtain starts to lift
-    requestAnimationFrame(() => requestAnimationFrame(() => curtain.classList.remove('on')));
-  }, CURTAIN_IN);
-}
-
-/** Next chapter of the track, or the end of the track (null). */
-function advanceTutorialChapter(chapter: number | null, track = 'core') {
-  if (chapter === null || chapter >= TUTORIAL_CHAPTER_COUNT) return completeTutorial();
-  clearTutorialTimers();
-  tutorialGate?.set(allowedSelectorsForLesson(null, '', 'busy'), 'busy');
-  tutorialCurtain(() => {
-    const state = tutorialChapter(chapter);
-    log = [`Tutorial chapter ${chapter + 1}.`];
-    beginSession(state, { ...freshCoach(), tutorial: { chapter, step: 0, version: TUTORIAL_VERSION, track } }, [], state);
-    save();
-    announceTurn(HUMAN);
-    syncTutorialGate();
-  });
-}
-
-/** If the next lesson is Throw but Grow is still open, skip Grow silently. */
-function ensureTutorialThrowPhase() {
-  if (!session || session.state.actor !== HUMAN) return;
-  const progress = coach.tutorial;
-  if (!progress) return;
-  const lesson = tutorialLesson(progress.chapter, progress.step);
-  if (lesson?.action !== 'Discard') return;
-  const run = () => {
-    if (!session || !coach.tutorial || session.state.phase !== 'ACT' || session.state.actor !== HUMAN) return;
-    const end = session.legal.find(a => a.t === 'EndAct');
-    if (!end) return;
-    // The app skips a Grow the lesson has no use for; not a move the player made (see Session.play).
-    const played = session.play(end, HUMAN, { auto: true });
-    if (played) afterPlay(played, HUMAN, null);
-  };
-  if (busy()) void idle().then(run);
-  else run();
-}
-
-function tutorialAdvanceStep() {
-  const progress = coach.tutorial;
-  if (!progress) return;
-  progress.step++;
-  tutorialDisplayKey = '';
-  tutorialStatus = null;
-  const next = tutorialLesson(progress.chapter, progress.step);
-  if (next?.reseat) {
-    tutorialCurtain(() => {
-      const state = tutorialChapter(progress.chapter, next.reseat);
-      beginSession(state, { ...coach, tutorial: { ...progress } }, [], state);
-      save();
-      announceTurn(HUMAN);
-    });
-    return;
-  }
-  if (next) {
-    if (next.rewind) tutorialRewind(progress.step);
-    ensureTutorialThrowPhase();
-    armTutorialIdle();
-    return;
-  }
-  tutorialStatus = tutorialFeedback('chapter-done');
-  tutorialTransitionPending = true;
-  const my = epoch;
-  window.setTimeout(() => {
-    if (my !== epoch) return;
-    tutorialStatus = null;
-    void idle().then(() => { if (my === epoch) advanceTutorialChapter(nextTutorialChapter(progress.chapter, progress.track), progress.track); });
-  }, 900);
-}
-
-/**
- * A rewind step: once the last move has finished playing, take it back with Undo (its tiles sink
- * back into the hand). The step stays locked until the rewind is done.
- */
-function tutorialRewind(step: number) {
-  const owner = coach.tutorial;
-  tutorialTransitionPending = true;
-  const my = epoch;
-  void idle().then(() => window.setTimeout(() => {
-    if (coach.tutorial !== owner || owner?.step !== step) return;
-    if (my === epoch && session?.canUndo) undoMove();
-    tutorialTransitionPending = false;
-    tutorialDisplayKey = '';
-    render();
-  }, 500));
-}
-
-function tutorialNext() {
-  const progress = coach.tutorial;
-  if (!progress) return;
-  const lesson = tutorialLesson(progress.chapter, progress.step);
-  if (!lesson || lesson.action !== 'Next') return;
-  tutorialAdvanceStep();
-  render();
-}
-
-/** Jump to an authored tutorial beat — always rebuilds engine state so Previous can't desync. */
-function tutorialSeek(chapter: number, step: number) {
-  clearTutorialTimers();
-  tutorialDisplayKey = '';
-  tutorialStatus = null;
-  tutorialTransitionPending = false;
-  const track = coach.tutorial?.track;
-  tutorialCurtain(() => {
-    const state = tutorialStateAt(chapter, step);
-    beginSession(state, { ...freshCoach(), tutorial: { chapter, step, version: TUTORIAL_VERSION, ...(track ? { track } : {}) } }, [], state);
-    save();
-    announceTurn(HUMAN);
-    ensureTutorialThrowPhase();
-    syncTutorialGate();
-  });
-}
-
-function tutorialPrevious() {
-  const progress = coach.tutorial;
-  if (!progress) return;
-  if (progress.step > 0) {
-    tutorialSeek(progress.chapter, progress.step - 1);
-    return;
-  }
-  const prev = previousTutorialChapter(progress.chapter, progress.track);
-  if (prev !== null) {
-    const last = Math.max(0, tutorialLessons(prev).length - 1);
-    tutorialSeek(prev, last);
-  }
-}
-
-/** Start the first legal Bloom / Blast recipe (tutorial bypasses the multi-recipe menu). */
-function tutorialAssistBloom(action: 'Bloom' | 'MegaBomb'): boolean {
-  if (!session) return false;
-  if (action === 'Bloom' && session.sel.kind?.startsWith('bloom-') && !session.sel.kind.startsWith('bloom-mega-')) {
-    glassSurface?.nudge();
-    return true;
-  }
-  const kinds = moveButtons(session.view, session.legal, EMPTY_SEL, true);
-  if (action === 'MegaBomb') {
-    const mega = kinds.find(k => k.kind.startsWith('bloom-mega-'));
-    if (!mega) return false;
-    bloomMenu = false;
-    session.tapKind(mega.kind);
-    smartCockpit?.hint('BLAST');
-    render();
-    return true;
-  }
-  const bloom = kinds.find(k => k.kind.startsWith('bloom-') && !k.kind.startsWith('bloom-mega-'));
-  if (!bloom) return false;
-  beginBloomKind(bloom.kind);
-  smartCockpit?.hint('BLOOM');
-  render();
-  return true;
-}
-
-/** Look-and-tap: target tap AND Next both advance; Bloom/Blast on the glow starts the recipe. */
-function armTutorialLookTap(lesson: { action: string }, selector: string) {
-  tutorialLookTapCleanup?.();
-  tutorialLookTapCleanup = null;
-  if (!selector) return;
-  if (lesson.action === 'Next') {
-    // Arm immediately — do not wait for the delayed NEXT button. Home / look steps
-    // must advance from either tapping the glow target or pressing NEXT.
-    const onTap = (event: Event) => {
-      const el = event.target as Element | null;
-      if (!el || typeof el.closest !== 'function') return;
-      if (!el.closest(selector)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      tutorialNext();
-    };
-    document.addEventListener('click', onTap, true);
-    tutorialLookTapCleanup = () => document.removeEventListener('click', onTap, true);
-    return;
-  }
-  if (lesson.action === 'Bloom' || lesson.action === 'MegaBomb') {
-    const onTap = (event: Event) => {
-      const el = event.target as Element | null;
-      if (!el || typeof el.closest !== 'function') return;
-      // Glow is the bloom control — don't steal taps once painting has started.
-      if (session?.sel.kind?.startsWith('bloom-')) return;
-      if (!el.closest('#smart-bloom-button, #smart-bloom, #moves button[data-kind], #moves .bloom-toggle')) return;
-      event.preventDefault();
-      event.stopPropagation();
-      tutorialAssistBloom(lesson.action as 'Bloom' | 'MegaBomb');
-    };
-    document.addEventListener('click', onTap, true);
-    tutorialLookTapCleanup = () => document.removeEventListener('click', onTap, true);
-  }
-}
-
-function armTutorialIdle() {
-  clearTimeout(tutorialIdleTimer);
-  glassSurface?.setIdleHard?.(false);
-  if (!coach.tutorial) return;
-  tutorialIdleTimer = window.setTimeout(() => {
-    if (!coach.tutorial) return;
-    glassSurface?.setIdleHard?.(true);
-    tutorialDisplayKey = '';
-    render();
-  }, 6000);
-}
-
-function tutorialAfterPlay(p: Played, by: Player) {
-  const progress = coach.tutorial;
-  if (!progress) return;
-  const lesson = tutorialLesson(progress.chapter, progress.step);
-  if (!lesson) return;
-  if (lesson.action === 'FreeTurn') {
-    if (by === HUMAN && (p.after.turnPlayer !== HUMAN || p.after.phase === 'GAME_OVER')) {
-      progress.step++;
-      tutorialTransitionPending = true;
-      const my = epoch;
-      // the free turn is done: on to the rest of the track (the button tour), or the end
-      void idle().then(() => { if (my === epoch) advanceTutorialChapter(nextTutorialChapter(progress.chapter, progress.track), progress.track); });
-    }
-    return;
-  }
-  if (lesson.action === 'Next') return;
-  if (lesson.action === 'Opponent') {
-    if (by !== BOT || (p.after.actor !== HUMAN && p.after.phase !== 'GAME_OVER')) return;
-  } else if (by !== HUMAN || !tutorialAccepts(lesson, p.action, p.before)) return;
-  clearTimeout(tutorialIdleTimer);
-  const doPraise = TUTORIAL_PRAISE_IDS.has(lesson.id);
-  tutorialStatus = doPraise ? tutorialFeedback('praise', lesson) : null;
-  tutorialDisplayKey = '';
-  clearTimeout(tutorialPraiseTimer);
-  const advance = () => {
-    tutorialStatus = null;
-    tutorialAdvanceStep();
-    render();
-  };
-  if (doPraise) tutorialPraiseTimer = window.setTimeout(advance, 600);
-  else advance();
-}
-
+// ---------- the tutorial: the free-play bulb nudge, the gate, chapters and steps, entering the campaign (app/tutorial.ts) ----------
+const {
+  clearFreePlayBulbNudge, syncFreePlayBulbNudge, noteFreePlayBulbInteraction, releaseTutorialLock,
+  onTutorialBlocked, tutorialTapAnywhere, syncTutorialGate, exitTutorial, TUTORIAL_VERSION,
+  startTutorial, startTutorialFromMenu, enterCampaign, advanceTutorialChapter, tutorialNext,
+  tutorialPrevious, tutorialAssistBloom, armTutorialLookTap, armTutorialIdle, tutorialAfterPlay,
+} = mountTutorial({
+  afterPlay, announceTurn, beginBloomKind, beginSession, campaignResume, save, sheet, showScreen,
+  startCampaignLevel, timeScale, TUTORIAL_PRAISE_IDS,
+  busy: () => busy(),
+  idle: () => idle(),
+  myTurn: () => myTurn(),
+  releaseThrowSwell: () => releaseThrowSwell(),
+  render: () => render(),
+  tutorialFreePlayActive: () => tutorialFreePlayActive(),
+  undoMove: () => undoMove(),
+  get bloomMenu() { return bloomMenu; }, set bloomMenu(v) { bloomMenu = v; },
+  get campaignAsk() { return campaignAsk; }, set campaignAsk(v) { campaignAsk = v; },
+  get campaignLevel() { return campaignLevel; }, set campaignLevel(v) { campaignLevel = v; },
+  get campaignProgress() { return campaignProgress; },
+  get campaignReplay() { return campaignReplay; }, set campaignReplay(v) { campaignReplay = v; },
+  get coach() { return coach; }, set coach(v) { coach = v; },
+  get epoch() { return epoch; },
+  get freePlayBulbArmed() { return freePlayBulbArmed; }, set freePlayBulbArmed(v) { freePlayBulbArmed = v; },
+  get freePlayBulbBlinking() { return freePlayBulbBlinking; }, set freePlayBulbBlinking(v) { freePlayBulbBlinking = v; },
+  get freePlayBulbBlinkTimer() { return freePlayBulbBlinkTimer; }, set freePlayBulbBlinkTimer(v) { freePlayBulbBlinkTimer = v; },
+  get freePlayBulbIdleTimer() { return freePlayBulbIdleTimer; }, set freePlayBulbIdleTimer(v) { freePlayBulbIdleTimer = v; },
+  get gameDifficulty() { return gameDifficulty; }, set gameDifficulty(v) { gameDifficulty = v; },
+  get gameLevel() { return gameLevel; }, set gameLevel(v) { gameLevel = v; },
+  get glassSurface() { return glassSurface; },
+  get log() { return log; }, set log(v) { log = v; },
+  get openSheet() { return openSheet; },
+  get session() { return session; }, set session(v) { session = v; },
+  get smartCockpit() { return smartCockpit; },
+  get tipOpen() { return tipOpen; }, set tipOpen(v) { tipOpen = v; },
+  get tutorialDisplayKey() { return tutorialDisplayKey; }, set tutorialDisplayKey(v) { tutorialDisplayKey = v; },
+  get tutorialGate() { return tutorialGate; },
+  get tutorialIdleTimer() { return tutorialIdleTimer; }, set tutorialIdleTimer(v) { tutorialIdleTimer = v; },
+  get tutorialLookTapCleanup() { return tutorialLookTapCleanup; }, set tutorialLookTapCleanup(v) { tutorialLookTapCleanup = v; },
+  get tutorialPraiseTimer() { return tutorialPraiseTimer; }, set tutorialPraiseTimer(v) { tutorialPraiseTimer = v; },
+  get tutorialReplay() { return tutorialReplay; }, set tutorialReplay(v) { tutorialReplay = v; },
+  get tutorialRoutineThrowKey() { return tutorialRoutineThrowKey; }, set tutorialRoutineThrowKey(v) { tutorialRoutineThrowKey = v; },
+  get tutorialStatus() { return tutorialStatus; }, set tutorialStatus(v) { tutorialStatus = v; },
+  get tutorialTargetSelector() { return tutorialTargetSelector; }, set tutorialTargetSelector(v) { tutorialTargetSelector = v; },
+  get tutorialTransitionPending() { return tutorialTransitionPending; }, set tutorialTransitionPending(v) { tutorialTransitionPending = v; },
+});
 // ---------- continuing a saved match: continueCampaignMatch, continueGame (app/continue-game.ts) ----------
 const { continueCampaignMatch, continueGame } = mountContinueGame({
   advanceTutorialChapter, beginSession, campaignResume, randomSeed, startCampaignLevel, startGame,
