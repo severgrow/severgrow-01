@@ -32,32 +32,30 @@ import { hideLobbySurfaces } from './online/lobby-exit.js';
 // step always matches the real state, so animations can never leave it wrong.
 import { apply, coordKey, hexDistance, homeCoord, legalActions, newGame, newMatch, parseKey, viewFor } from '../../src/engine/index.js';
 import type { Action, Card, Player, RulesConfig, State, Tile, View } from '../../src/engine/index.js';
-import { COACH_STEPS, coachActive, coachAdvice, coachSummary } from '../../src/playtest/coach.js';
+import { coachActive, coachAdvice } from '../../src/playtest/coach.js';
 import type { Advice } from '../../src/playtest/coach.js';
 import { mistakeNudge } from './logic/mistakes.js';
 import type { UndoNudge } from './logic/mistakes.js';
-import { cardName, moveCards } from './names.js';
 import { AnimQueue } from './logic/anim.js';
 import type { Step } from './logic/anim.js';
 import type { ReplayHandle } from './replay/player.js';
 import { displayEventForPlay } from './player/display-readout.js';
 import { bloomNoRoom } from './logic/bloom-room.js';
 import { blastForPair } from './logic/blast-input.js';
-import { throwPileCompletesBloom } from './logic/pile-glow.js';
 import type { DisplayEvent } from './player/display-readout.js';
 import { createTheirsDim, replayedByOpponent } from './player/replay-display.js';
 import { outcomeCue } from './player/outcome-light.js';
 import type { OutcomeLight } from './player/atmosphere.js';
 import { planetSnapshot } from './online/world-planet.js';
 import { SEED_BALANCE_KEY, parseBalance } from './logic/finish-window.js';
-import { EMPTY_SEL, futa04OneTap, heldMoveSign, kindCards, moveButtons, onlyChoice, playNow, playNowBlast, targetHexes, usableCards } from './logic/interaction.js';
+import { EMPTY_SEL, futa04OneTap, heldMoveSign, kindCards, moveButtons, onlyChoice, playNow, playNowBlast, targetHexes } from './logic/interaction.js';
 import type { Sel } from './logic/interaction.js';
 import { fruitCardState } from './logic/fruitcard.js';
 // The campaign's suggestion: a slight cream halo on PLAY and LEVEL <n> (menu/suggestion.ts).
 import { installMenuSuggestion } from './menu/suggestion.js';
 import { DESK_IDLE, comboFor, naturalBloomStart, paintEnter } from './logic/draw.js';
 import type { Combo } from './logic/draw.js';
-import { TIPS_KEY, bloomHintGroups, parseTips } from './logic/tips.js';
+import { TIPS_KEY, parseTips } from './logic/tips.js';
 import type { TipId as FirstTip } from './logic/tips.js';
 import { REPLAY_SPEED, replayDurationScale } from './logic/opponent.js';
 import { blitzTimeoutAction } from './logic/blitz.js';
@@ -67,9 +65,7 @@ import { attachSchedulerPause, scheduler } from './logic/scheduler.js';
 import { mountHiddenPause } from './ui/hidden-pause.js';
 import { mountViewportGuard } from './ui/viewport-guard.js';
 import { clearTiming, mark as markTiming, timingEnabled, timingLog } from './logic/timing.js';
-import { DECK_BEAT, deckMoment } from './logic/candy.js';
-import { EASE, BREATH, MOTION, PINNED, breathAmpStep, breathPeriodOf, breathPhaseOf, motionAllowed } from './logic/motion.js';
-import { liftOf, settleOvershootOf, shadowOf, weightOf } from './logic/card-weight.js';
+import { EASE, MOTION, PINNED, motionAllowed } from './logic/motion.js';
 import { enterSurface, exitSurface, interfaceMotionAllowed, resetSurface, INTERFACE_MOTION } from './ui/interface-motion.js';
 import { screenArrival } from './ui/screen-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
@@ -78,7 +74,6 @@ import { mountSkinSwitch } from './online/skin-switch.js';
 import { SKIN_SWITCH, boardSidesFor, provideCampaignClears, setCampaignSkins, setPracticeOpponent, skinPickerVisible, skinsAllOwned } from './ui/skinChoice.js';
 import { mountSkinFeel, preloadSets } from './ui/skin-feel.js';
 import type { Thumb } from './logic/layout.js';
-import { comboGroups, handOrder } from './logic/hand.js';
 import { howToReferenceHtml } from './logic/howto-reference.js';
 import { mountInstallPrompt } from './logic/install.js';
 import { mountAppWindowButton } from './logic/app-window.js';
@@ -96,7 +91,7 @@ import {
 import type { DifficultyId } from './logic/difficulty.js';
 import { describe, resultReason, resultTitle } from './logic/log.js';
 import { SAVE_KEY, decodeSave, encodeSave } from './logic/persist.js';
-import { tapAgainPlays, throwPileAction } from './logic/throw-pile.js';
+import { tapAgainPlays } from './logic/throw-pile.js';
 import {
   lessonAllows, lessonFor, lessonOpening,
   suggestMove, LESSONS,
@@ -157,8 +152,6 @@ import { offlineRitualKey, onlineRitualKey, playsStarterRitual, starterRitualVie
 import type { StarterRitualView } from './logic/starter-ritual.js';
 import { forecastMove, needsConfirm } from './logic/forecast.js';
 import { hapticFor, undoPitches } from './logic/feedback.js';
-import { pileCountState, pileStates, stackLayers } from './logic/piles.js';
-import { renderPileMeter } from './player/pile-meter.js';
 import { Session } from './logic/session.js';
 import type { Played } from './logic/session.js';
 import { SETTINGS_KEY, chooseSound, parseSettings, saveableSettings, speedFactor } from './logic/settings.js';
@@ -199,7 +192,7 @@ mountCardTip();
 branding?.mountBranding();
 const defaultArt = defaultArtLoad ? await defaultArtLoad : null;
 import { askBot } from './ui/botClient.js';
-import { anim, cardFace, createEffects, removeAfter, suitClass } from './ui/effects.js';
+import { anim, createEffects, removeAfter } from './ui/effects.js';
 import { fillIcons } from './ui/icons.js';
 import { onPhotosReady } from './ui/photo.js';
 import { getOrient } from './logic/orient.js';
@@ -207,7 +200,7 @@ import { Sound, setHapticsGate, soundRemoved, soundTestMode, vibrate } from './u
 import { RecordedFx } from './ui/recorded.js';
 import { TurnPill } from './ui/turnpill.js';
 import { bannerOpts, turnTone } from './logic/turnbanner.js';
-import { CAMPAIGN, HELP, INSTALL, MENU, ONLINE, OPP, PAUSE, PLANET, PILES, SHOW_MENU_TAGLINE, TAP_WHY, TUTORIAL } from '../../src/strings.js';
+import { CAMPAIGN, HELP, INSTALL, MENU, ONLINE, OPP, PAUSE, PLANET, SHOW_MENU_TAGLINE, TAP_WHY, TUTORIAL } from '../../src/strings.js';
 import { opponentBeats, skipPlan } from './logic/emptyturn.js';
 // The finish card's leading action per mode (online rematch / next level / try again), decided in
 // one pure place so the whole matrix is unit-tested (owner direction, 2026-10-16).
@@ -248,6 +241,7 @@ import { mountLook } from './app/look.js';
 import { mountAnimPlayer } from './app/anim-player.js';
 import { mountStepPlayer } from './app/step-player.js';
 import { mountRender } from './app/render.js';
+import { mountHand } from './app/hand.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -3784,7 +3778,7 @@ const {
   animLog, announceTurn, anticipate, banner, beatHome, BLAST_MIN_MS, BLOOM_STAGGER_MS, bloomTuneNow,
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
   flyBack, flyCard, GROW_HOLD_MS, GROW_OVERLAP, impact, impactDim, momentOf, motion, motionOn,
-  OPP_DRAW_MS, oppDraw, oppThrow, paintDiscardTop, paintOnlineHudFromSession, posKey, quietAmbient,
+  OPP_DRAW_MS, oppDraw, oppThrow, paintDiscardTop: () => paintDiscardTop(), paintOnlineHudFromSession, posKey, quietAmbient,
   releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, sound, sparks, stream,
   theirsDim, throwBoomerang, timeScale, TURN_HANDOVER_MS, wait,
   myTurn: () => myTurn(),
@@ -3831,7 +3825,7 @@ const {
   freeTurnGuideNow, guidanceOff, onboardingActive, hideOnboardingWindow, theirHomeState,
 } = mountRender({
   autoAdvance, board, checkOverlap, clearFreePlayBulbNudge, currentAdvice, drawCombo, feedCamera,
-  renderCoach, renderCosts, renderHand, renderPiles, syncFreePlayBulbNudge, syncTurnRim,
+  renderCoach: (...a) => renderCoach(...a), renderCosts, renderHand: (...a) => renderHand(...a), renderPiles: (...a) => renderPiles(...a), syncFreePlayBulbNudge, syncTurnRim,
   syncTutorialChrome, timeScale,
   alignDrawPiles: () => alignDrawPiles(),
   applyLayout: () => applyLayout(),
@@ -4034,317 +4028,29 @@ const {
   get undoNudgeShown() { return undoNudgeShown; },
 });
 
-function renderHand(v: View, advice: Advice | null) {
-  if (!session) return;
-  // A pick toward a Bloom only lives in my own Grow step, and only while it can still bloom.
-  if (bloomPick.length && !(IS_FUTA04 && myTurn() && !blocking() && v.phase === 'ACT' && bloomKindsWith(bloomPick).length)) bloomPick = [];
-  const hand = $('hand');
-  const sel = session.sel;
-  const legal = myTurn() && !blocking() ? session.legal : [];
-  const usable = legal.length ? usableCards(v, legal, { ...sel, card: null }) : new Set<number>();
-  const picked = new Set(session.pending ? moveCards(session.pending) : []);
-  const coachCards = advice && sel.card === null && !session.pending ? new Set(advice.cards) : new Set<number>();
-  const held = throwHeld && !v.hand.some((c) => c.id === throwHeld!.id) ? throwHeld : null;
-  const cards = handOrder(held ? [...v.hand, held] : v.hand, settings.handSort);
-  const bloomCards = IS_FUTA04 && myTurn() && !blocking() ? new Set(sel.kind?.startsWith('bloom-')
-    ? kindCards(sel.kind) : sel.card === null && sel.kind === null
-      ? legal.flatMap(a => a.t === 'Bloom' || a.t === 'MegaBomb' ? a.cards : []) : []) : new Set<number>();
-  // overhaul item 3: cards of the same combo share a small bracket under them
-  const combos = bloomsShown() ? comboGroups(v.hand) : new Map<number, number>();
-  const showBloomHints = (settings.bloomHints || !!coach.tutorial || IS_TEST) && myTurn() && !blocking() && bloomsShown();
-  const bloomHintIds = showBloomHints
-    ? new Set(bloomHintGroups(v, legal).flat())
-    : new Set<number>();
-  // FLIP needs layout reads only when card membership or order changes. Selection,
-  // phase updates and bot moves otherwise forced two full hand measurements.
-  const flip = !settings.reduceMotion && settings.speed !== 'skip' &&
-    (hand.children.length !== cards.length || cards.some((card, index) =>
-      (hand.children[index] as HTMLElement | undefined)?.dataset.card !== String(card.id)));
-  const before = new Map<number, DOMRect>();
-  if (flip) for (const b of hand.querySelectorAll<HTMLElement>('[data-card]'))
-    before.set(Number(b.dataset.card), b.getBoundingClientRect());
-  const n = cards.length;
-  const spread = Math.min(3.5, 22 / Math.max(n, 1));
-  // Phase 4: the hand only breathes when it is the player's to touch.
-  const breathing = IS_FUTA04 && motionOn() && myTurn() && !busy();
-  hand.classList.toggle('breathing', breathing);
-  syncBreathHold();
-  // Tutorial: the one card a step asks for sits above the fan, so only it shows in the glow.
-  const tutorialCard = tutorialSingleCardId() ?? lessonSingleCardId();
-  const existing = new Map([...hand.querySelectorAll<HTMLButtonElement>('[data-card]')].map((b) => [Number(b.dataset.card), b]));
-  cards.forEach((c, i) => {
-    let b = existing.get(c.id);
-    existing.delete(c.id);
-    if (!b) {
-      b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.card = String(c.id);
-      b.innerHTML = cardFace(c);
-      b.addEventListener('click', () => onCardTap(c.id));
-    }
-    // Phase 1: the card's weight (0 light .. 1 heavy). Drives the press, the lift, the settle,
-    // the sway and the shadow. It never changes the card's box or any action's duration.
-    const weight = weightOf(c.rank);
-    // Picked toward a Bloom, or in the Bloom being painted: every one of its cards is lifted, and
-    // by the same height whatever its number (owner, 2026-10-24: "all of them should be equally
-    // lifted") — a group reads as one choice, not as one card and three stragglers.
-    const inBloom = IS_FUTA04 && (bloomPick.includes(c.id) || (!!sel.kind?.startsWith('bloom-') && kindCards(sel.kind).includes(c.id)));
-    const liftWeight = inBloom ? BLOOM_LIFT_WEIGHT : weight;
-    b.style.setProperty('--weight', weight.toFixed(3));
-    b.style.setProperty('--lift', `${liftOf(liftWeight).toFixed(1)}px`);
-    const shadow = shadowOf(weight);
-    b.style.setProperty('--shadow-y', `${shadow.y.toFixed(1)}px`);
-    b.style.setProperty('--shadow-blur', `${shadow.blur.toFixed(1)}px`);
-    b.style.setProperty('--shadow-alpha', shadow.alpha.toFixed(3));
-    if (i < BREATH.maxCards) {
-      b.style.setProperty('--breath-period', `${breathPeriodOf(c.id)}ms`);
-      b.style.setProperty('--breath-phase', `${breathPhaseOf(c.id)}ms`);
-    }
-    const off = i - (n - 1) / 2;
-    const lifted = sel.card === c.id || picked.has(c.id) || bloomPick.includes(c.id) || inBloom;
-    const playable = legal.length > 0 && usable.has(c.id);
-    // v0.6: a Fruit card glows softly when it has a target now; dimmed, it says why (one line)
-    const fs = c.suit === null ? fruitCardState(v, legal, c.id) : null;
-    const firstFruit = c.suit === null && cards[i - 1]?.suit !== null && i > 0;
-    const throwPicked = IS_FUTA04 && session!.pending?.t === 'Discard' && session!.pending.card === c.id;
-    const raised = throwPicked || tutorialCard === c.id;
-    // The card's whole class list, written once and only when it changed: rewriting it on every
-    // render (then adding the breath class back) restyled every card each time, even when nothing
-    // changed (measured on online game entry, 2026-11-10).
-    const cls = [
-      'card', suitClass(c),
-      lifted && 'lifted', playable && 'playable', legal.length > 0 && !playable && 'dim',
-      fs?.ready && myTurn() && 'fruit-ready', firstFruit && 'fruit-gap', coachCards.has(c.id) && 'coach-glow',
-      held?.id === c.id && 'throw-held',
-      // One of five baked amplitudes (never a custom property: see hand-breath-a* in style.css).
-      i >= BREATH.maxCards ? 'breath-off' : `breath-a${breathAmpStep(weight)}`,
-      // Picked toward a Bloom, or in the Bloom being painted: the Bloom's own aqua, as on the board.
-      IS_FUTA04 && inBloom && 'futa04-bloom-pick',
-      IS_FUTA04 && bloomCards.has(c.id) && !inBloom && 'futa04-bloom-card',
-      throwPicked && 'futa04-throw-picked',
-      tutorialCard === c.id && 'tutorial-target-card',
-      bloomHintIds.has(c.id) && 'bloom-hint',
-    ].filter(Boolean).join(' ');
-    if (b.className !== cls) b.className = cls;
-    b.disabled = held?.id === c.id;
-    // THE CARD'S OWN DETAIL, in the game's bubble (owner, 2026-11-20): a disabled Fruit card's
-    // reason used to be another browser-native `title`. It is the same quiet treatment as the suit.
-    if (fs?.reason && myTurn()) b.dataset.cardDetail = fs.reason;
-    else delete b.dataset.cardDetail;
-    if (thumbLayout) {
-      // the test copy's thumb layout: each card on the arc, turned with it; picked: lifted outward.
-      // A heavier card comes out a little less (the 22 px sheet lift scaled to the fan's 10 px).
-      const p = fanSlots(thumbLayout, n)[i]!;
-      const lift = THUMB.lift * (liftOf(liftWeight) / 22);
-      b.style.setProperty('--fx', `${p.x.toFixed(1)}px`);
-      b.style.setProperty('--fy', `${p.y.toFixed(1)}px`);
-      b.style.setProperty('--rot', `${p.rot.toFixed(2)}deg`);
-      b.style.setProperty('--lx', `${(p.nx * lift).toFixed(1)}px`);
-      b.style.setProperty('--ly', `${(p.ny * lift).toFixed(1)}px`);
-      // each card's number corner stays visible: right hand, later cards on top; left, earlier
-      b.style.zIndex = raised ? '100' : String(thumbLayout.side === 'left' ? n - i : i + 1);
-    } else {
-      b.style.zIndex = raised ? '100' : '';
-      b.style.setProperty('--rot', `${(off * spread).toFixed(2)}deg`);
-      b.style.setProperty('--dy', `${(off * off * 0.7).toFixed(1)}px`);
-    }
-    b.style.visibility = hiddenCards.has(c.id) ? 'hidden' : '';
-    b.setAttribute('aria-label', `${cardName(c)}${playable ? ', can be played' : ''}${fs?.reason && myTurn() ? `, ${fs.reason}` : ''}${lifted ? ', picked' : ''}${IS_FUTA04 && session!.pending?.t === 'Discard' && session!.pending.card === c.id ? ', swipe up or tap the Throw pile to throw it; tap it again to put it down' : ''}`);
-    b.setAttribute('aria-pressed', String(lifted));
-    const g = combos.get(c.id);
-    if (g === undefined) delete b.dataset.combo;
-    else b.dataset.combo = String(g % 3);
-    if (hand.children[i] !== b) hand.insertBefore(b, hand.children[i] ?? null);
-  });
-  for (const b of existing.values()) b.remove();
-  if (flip) {
-    // Phase 4: a change in membership or order settles card by card, outward from the middle,
-    // with a small weight-scaled overshoot. This is the existing FLIP condition, never a
-    // re-render for selection or a phase tick.
-    const settleMs = MOTION.consequence * timeScale();
-    const stagger = (MOTION.ack / 2) * timeScale();
-    const centre = (n - 1) / 2;
-    const settlingCards = [...hand.querySelectorAll<HTMLElement>('[data-card]')];
-    // All final positions before any animation writes: one layout, rather than a flush per card.
-    const settlingRects = settlingCards.map(b => b.getBoundingClientRect());
-    settlingCards.forEach((b, i) => {
-      const was = before.get(Number(b.dataset.card));
-      const now = settlingRects[i]!;
-      const dx = was === undefined ? 0 : was.left - now.left;
-      const dy = was === undefined ? 0 : was.top - now.top;
-      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
-        if (IS_FUTA04) {
-          const weight = Number(b.style.getPropertyValue('--weight')) || 0;
-          const over = settleOvershootOf(weight);
-          const len = Math.hypot(dx, dy) || 1;
-          // Continue a touch past the landing spot, then settle back into the fan.
-          const ox = (-dx / len) * over;
-          const oy = (-dy / len) * over;
-          anim(b, [
-            { translate: `${dx}px ${dy}px` },
-            { translate: `${ox.toFixed(2)}px ${oy.toFixed(2)}px`, offset: 0.74 },
-            { translate: '0 0' },
-          ], {
-            duration: settleMs,
-            delay: Math.min(Math.abs(i - centre), 3) * stagger,
-            easing: EASE.settle,
-          });
-        } else {
-          anim(b, [{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], {
-            duration: 280 * timeScale(),
-            easing: 'cubic-bezier(.2,.9,.3,1.25)',
-          });
-        }
-      }
-    });
-  }
-  // Juice pass 2, items 6 and 9: the cards that have just become a playable Bloom (the pick is a
-  // whole set or run) or a Blast (two Bombs with a target) hop together once.
-  if (IS_FUTA04) {
-    const mine = myTurn() && !blocking() && v.phase === 'ACT';
-    const wholeBloom = mine && bloomPick.length >= 3 && bloomKindsWith(bloomPick).some((k) => kindCards(k.kind).length === bloomPick.length);
-    flourish.cardsClick(flourish.bloomReady(wholeBloom ? bloomPick : null), timeScale());
-    const bombs = cards.filter((c) => c.suit === null).map((c) => c.id);
-    const blast = mine && bombs.length >= 2 && legal.some((a) => a.t === 'MegaBomb');
-    flourish.cardsClick(flourish.blastReady(blast ? bombs : null), timeScale());
-  }
-  const sortBtn = $('hand-sort');
-  sortBtn.hidden = false;
-  (sortBtn as HTMLButtonElement).disabled = n < 2;
-  const sortWords = `Sorted ${settings.handSort === 'suit' ? 'by suit' : 'by number'}. Tap to sort ${settings.handSort === 'suit' ? 'by number' : 'by suit'}.`;
-  sortBtn.setAttribute('aria-label', sortWords);
-  sortBtn.title = sortWords;
-  hand.style.setProperty('--n', String(n));
-  hand.classList.toggle('waiting', !myTurn());
-  // The first layout pass can run before the hand has cards. Establish the
-  // Draw pile anchor as soon as its resting hand geometry exists; sorting only
-  // reorders those cards and must never establish the anchor for the first time.
-  if (IS_FUTA04 && v.phase === 'DRAW' && !drawPileAnchorKey) requestAnimationFrame(alignDrawPiles);
-}
-
-const rememberCardRects = () => {
-  // THE CARD'S OWN BOX, NEVER ITS ROTATED BOUNDING BOX (owner, 2026-11-20: the Bomb card on the board
-  // was "ugly not smooth and with cutted top and bottom"). The hand's cards are fanned: each one is
-  // turned a few degrees, so `getBoundingClientRect()` answers the box AROUND the turned card — about
-  // 84 x 113 px for a 72 x 102 card at 5°. A flight built from that box is the wrong shape, so the
-  // card's own art (`background-size: cover`) has its top and bottom shaved, and the card visibly
-  // changes size the moment it leaves the hand. A turn keeps the centre, so the centre plus the
-  // layout size is the card's real, untransformed box at exactly the place the player sees it.
-  cardRects = new Map([...document.querySelectorAll<HTMLElement>('#hand [data-card]')].map((b) => {
-    const r = b.getBoundingClientRect();
-    const width = b.offsetWidth || r.width;
-    const height = b.offsetHeight || r.height;
-    return [Number(b.dataset.card), new DOMRect(r.left + r.width / 2 - width / 2, r.top + r.height / 2 - height / 2, width, height)];
-  }));
-};
 
 /** Part 3 C: the deck count last drawn (-1 before a game is shown) */
 let lastDeckSeen = -1;
-/** the biggest the piles have been this game (for the stack thickness) */
-let deckFull = 1;
-
-/**
- * The Throw pile's physical top card and its count — the only two things that change when a
- * thrown card ARRIVES. Split out so a landing flight can hand them over at the landing stop,
- * without a whole-page render mid-step (see the discard step).
- */
-function paintDiscardTop() {
-  const top = shownDiscard.at(-1);
-  const t = $('discard-top');
-  t.className = `pile-top${top ? ` card ${suitClass(top)}` : ' empty'}`;
-  // Keep the physical top card mounted while its identity is unchanged.
-  // Replacing it on every unrelated render restarted styling and DOM observers.
-  const faceKey = top ? `${top.id}:${top.suit}:${top.rank}` : '';
-  if (t.dataset.faceKey !== faceKey) {
-    t.innerHTML = top ? cardFace(top) : '';
-    t.dataset.faceKey = faceKey;
-  }
-  if (IS_FUTA04) renderPileMeter($('discard-count'), shownDiscard.length);
-  else $('discard-count').textContent = String(shownDiscard.length);
-}
-
-function renderPiles(v: View, advice: Advice | null) {
-  // The product keeps its Throw pile lit in the Throw step (owner, 2026-10-25). Classic copies
-  // pass nothing and keep the old both-piles-dimmed look.
-  const looks = pileStates(v.phase, myTurn(), blocking(), session!.legal, IS_FUTA04);
-  const top = shownDiscard.at(-1);
-  paintDiscardTop();
-  if (IS_FUTA04) renderPileMeter($('deck-count'), v.deckCount);
-  else $('deck-count').textContent = String(v.deckCount);
-  // UX pass: the last few cards: the count turns amber (the game ends when the deck runs out)
-  const low = v.deckCount > 0 && v.deckCount <= 5 && v.phase !== 'GAME_OVER';
-  $('deck').classList.toggle('low', low);
-  // Part 3 C: the last card, and the deck running out, each get a small moment (Eye candy)
-  const dm = deckMoment(lastDeckSeen, v.deckCount);
-  if (lastDeckSeen >= 0 && dm && settings.eyeCandy && motion() > 0) {
-    const df = Math.max(timeScale(), 0.35);
-    if (dm === 'last') {
-      anim($('deck'), [{ transform: 'scale(1)' }, { transform: `scale(${DECK_BEAT.lastScale})`, offset: 0.45 }, { transform: 'scale(1)' }], { duration: DECK_BEAT.ms * df, easing: EASE.settle });
-      if (settings.sound) sound.chime();
-    } else anim($('deck'), [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0.4, transform: 'scale(0.9) translateY(4px)' }], { duration: DECK_BEAT.ms * df, easing: EASE.out });
-  }
-  lastDeckSeen = v.deckCount;
-  // overhaul item 6: the stacks are as thick as the piles are big; the last card stands alone
-  deckFull = Math.max(deckFull, v.deckCount + shownDiscard.length);
-  $('deck').dataset.layers = String(stackLayers(v.deckCount, deckFull));
-  $('discard').dataset.layers = String(stackLayers(shownDiscard.length, deckFull));
-  $('deck').dataset.count = pileCountState(v.deckCount);
-  $('deck').querySelector('.pile-label')!.textContent = v.deckCount === 1 && v.phase !== 'GAME_OVER' ? PILES.lastCard : PILES.draw;
-  // Tap-to-throw: with a throw waiting, the Throw pile takes it (it stays tappable for that alone).
-  const tossReady = !!session && myTurn() && !!throwPileAction(v.phase, session.pending, session.legal);
-  for (const [id, look] of [['deck', looks.deck], ['discard', looks.discard]] as const) {
-    const b = $(id) as HTMLButtonElement;
-    b.disabled = !look.enabled && !(id === 'discard' && tossReady);
-    b.classList.toggle('ready', look.glow);
-    b.classList.toggle('dim', look.dim);
-    // The swell lives on the selection seam (a picked Throw card) and on the flight that follows
-    // it, so a pile never stays swollen after the throw.
-    b.classList.toggle('futa04-throw-target', IS_FUTA04 && id === 'discard' && (tossReady || throwSwellHeld));
-    const coachOn = !!advice && advice.action.t === 'Draw' && advice.action.from === id && look.enabled;
-    b.classList.toggle('coach-glow', IS_FUTA04 ? false : coachOn);
-    $(`${id}-hint`).textContent = look.hint ?? '';
-  }
-  if (IS_FUTA04) {
-    // The one glow rule lives in `logic/pile-glow.ts`, shared with level 9's invariant test.
-    $('discard').classList.toggle('futa04-bloom-draw',
-      looks.discard.enabled && throwPileCompletesBloom(v.hand, top, v.config.expandedBloom !== false) && bloomsShown());
-  }
-  $('deck').setAttribute('aria-label', `${PILES.draw}: ${plural(v.deckCount, 'card')}.${looks.deck.enabled ? ' Tap to draw.' : ''}`);
-  $('discard').setAttribute('aria-label', top ? `${PILES.discard}: ${plural(v.discard.length, 'card')}, ${cardName(top)} on top.${looks.discard.enabled ? ' Tap to take it.' : tossReady ? ' Tap to throw your card.' : ''}` : `${PILES.discard}: empty${tossReady ? '. Tap to throw your card.' : ''}`);
-}
-
-function renderCoach(advice: Advice | null) {
-  const box = $('coach');
-  const showSummary = coach.step >= COACH_STEPS && !coach.summaryDone && session?.state.phase !== 'GAME_OVER';
-  box.hidden = !(advice || showSummary) || busy() || (IS_FUTA04 && !myTurn());
-  $('coach-advice').hidden = !advice;
-  $('coach-summary').hidden = !showSummary || !!advice;
-  if (advice) {
-    $('coach-step').textContent = `${coach.step + 1} of ${COACH_STEPS}`;
-    $('coach-suggested').textContent = advice.suggested;
-    $('coach-why').textContent = advice.why.join(' ');
-    const tip = $('coach-tip');
-    tip.hidden = !advice.tip;
-    tip.textContent = advice.tip ? advice.tip.text : '';
-    $('coach-why').hidden = !coachWhyOpen;
-    $('coach-why-btn').setAttribute('aria-expanded', String(coachWhyOpen));
-    $('coach-why-btn').textContent = coachWhyOpen ? 'Less' : 'Why?';
-    $('coach-show').textContent = guideGoal ? 'Hide arrow' : 'Show me where';
-    $('coach-show').setAttribute('aria-pressed', String(!!guideGoal));
-  } else if (showSummary && session) {
-    $('coach-step').textContent = '';
-    const sum = coachSummary(coach.taught, session.state.config);
-    $('coach-summary-title').textContent = sum.title;
-    $('coach-summary-list').replaceChildren(
-      ...sum.bullets.map((t) => {
-        const li = document.createElement('li');
-        li.textContent = t;
-        return li;
-      }),
-    );
-  }
-}
-
+// ---------- the hand, the piles and the coach line (app/hand.ts) ----------
+const { renderHand, rememberCardRects, paintDiscardTop, renderPiles, renderCoach } = mountHand({
+  alignDrawPiles, blocking, BLOOM_LIFT_WEIGHT, bloomsShown, busy, flourish, hiddenCards,
+  lessonSingleCardId, motion, motionOn, myTurn, onCardTap, plural, sound, syncBreathHold, timeScale,
+  tutorialSingleCardId,
+  bloomKindsWith: (...a) => bloomKindsWith(...a),
+  get bloomPick() { return bloomPick; }, set bloomPick(v) { bloomPick = v; },
+  get cardRects() { return cardRects; }, set cardRects(v) { cardRects = v; },
+  get coach() { return coach; },
+  get coachWhyOpen() { return coachWhyOpen; },
+  get drawPileAnchorKey() { return drawPileAnchorKey; },
+  get guideGoal() { return guideGoal; },
+  get lastDeckSeen() { return lastDeckSeen; }, set lastDeckSeen(v) { lastDeckSeen = v; },
+  get session() { return session; },
+  get settings() { return settings; },
+  get shownDiscard() { return shownDiscard; },
+  get throwHeld() { return throwHeld; },
+  get throwSwellHeld() { return throwSwellHeld; },
+  get thumbLayout() { return thumbLayout; },
+});
 // ---------- the finish card (app/finish.ts) ----------
 
 /**
