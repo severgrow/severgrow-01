@@ -13,6 +13,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { mainSourceFiles } from './helpers/main-source.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SCAN = ['web/src', 'src', 'server/src'];
@@ -107,7 +108,12 @@ describe('import cycles', () => {
     const edges = [...graph.values()].reduce((n, list) => n + list.length, 0);
     expect(files.length).toBeGreaterThan(300);
     expect(edges).toBeGreaterThan(800);
-    expect(graph.get(join(ROOT, 'web/src/main.ts'))!.length).toBeGreaterThan(100);
+    // …including the app's wiring: main.ts and the web/src/app/ modules split out of it
+    // (helpers/main-source.ts), counted as the distinct modules outside the wiring they import, so
+    // the check does not depend on which of those files an import sits in.
+    const wiring = new Set(mainSourceFiles());
+    const wiringImports = new Set([...wiring].flatMap((f) => graph.get(f)!).filter((f) => !wiring.has(f)));
+    expect(wiringImports.size).toBeGreaterThan(100);
     const cycles = cyclesOf(graph).map((c) => c.map((f) => relative(ROOT, f)).sort());
     expect(cycles).toEqual([]);
   });
