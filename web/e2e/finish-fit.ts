@@ -106,6 +106,9 @@ const MEASURE = `(() => {
       const row = b.closest('.go-key-row');
       return {
         id: b.id, label: (b.textContent || '').trim(), ...keyBox(b), inside: inside(b),
+        // How many lines the label takes, and whether it stays inside its key.
+        lines: (() => { const range = document.createRange(); range.selectNodeContents(b); return new Set([...range.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size; })(),
+        spills: b.scrollWidth > b.clientWidth + 1,
         top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right),
         // Which ROW WRAPPER the key sits in (1 = the lead's row) and its own grid column, so the
         // suite can assert the CELL the owner asked for, not just that four keys exist.
@@ -126,6 +129,14 @@ const MEASURE = `(() => {
     summaryFlex: (() => { const s = card && card.querySelector('.go-summary'); return s ? getComputedStyle(s).flex : ''; })(),
     canvas: !!document.querySelector('#go-world-surface > .planet-canvas'),
     window: id('go-boardview') && shown(id('go-boardview')) ? 'board' : 'planet',
+    // THE FINAL BOARD FITS ITS WINDOW (0.9 polish, 2026-12-04): how far the drawn board reaches past
+    // the figure that frames it, on each side (0 or less = inside).
+    boardFit: (() => {
+      const fig = id('go-boardview-board'); const svg = fig && fig.querySelector('svg');
+      if (!fig || !svg || !shown(id('go-boardview')) || id('go-boardview').style.visibility === 'hidden') return null;
+      const f = fig.getBoundingClientRect(), b = svg.getBoundingClientRect();
+      return { top: Math.round(f.top - b.top), bottom: Math.round(b.bottom - f.bottom), left: Math.round(f.left - b.left), right: Math.round(b.right - f.right), h: Math.round(b.height), w: Math.round(b.width) };
+    })(),
     worldStyle: (() => {
       if (!pane) return null;
       const s = getComputedStyle(pane);
@@ -198,7 +209,7 @@ const measure = (page: Page) => page.evaluate(MEASURE) as Promise<{
   pageWide: boolean;
   visibleParts: string[];
   hiddenParts: string[];
-  buttons: { id: string; label: string; inside: boolean; w: number; h: number; top: number; left: number; right: number; rowIndex: number; column: string }[];
+  buttons: { id: string; label: string; inside: boolean; w: number; h: number; top: number; left: number; right: number; rowIndex: number; column: string; lines: number; spills: boolean }[];
   primary: string[];
   rows: string[][];
   anatomy: string;
@@ -223,6 +234,7 @@ const measure = (page: Page) => page.evaluate(MEASURE) as Promise<{
   summaryFlex: string;
   canvas: boolean;
   window: 'planet' | 'board';
+  boardFit: { top: number; bottom: number; left: number; right: number; h: number; w: number } | null;
   highlights: number;
   clipped: string[];
   title: string;
@@ -517,6 +529,12 @@ const report = async (mode: string, vp: string, page: Page, errors: string[], ex
   check(`${mode} ${vp}: the screen behind it does not scroll either`, (m.screen?.overflow ?? 1) <= 0, `overflow ${m.screen?.overflow}px`);
   check(`${mode} ${vp}: the page does not widen`, !m.pageWide);
   check(`${mode} ${vp}: every visible button is inside the viewport`, m.clipped.length === 0, m.clipped.join(' | '));
+  // The final board used to spill 9-28px out of the bottom of its window on short phones (its
+  // figure's grid row sized to the board, not to the window), so the window's edge cut it off.
+  if (m.boardFit) {
+    const f = m.boardFit;
+    check(`${mode} ${vp}: the final board fits inside its window`, f.top <= 0 && f.bottom <= 0 && f.left <= 0 && f.right <= 0 && f.h > 80, JSON.stringify(f));
+  }
   check(`${mode} ${vp}: exactly one leading (cream) button`, m.primary.length === 1, m.primary.join(' | '));
   // On the planet card the reason lives in RESULT, one tap away; the card itself carries the title,
   // the score and the window. The classic card still shows its reason inline.
@@ -600,6 +618,11 @@ const report = async (mode: string, vp: string, page: Page, errors: string[], ex
     // Row MEMBERSHIP by rendered position (the DOM order is deliberately not the visual order).
     const row1 = m.buttons.filter((b) => b.rowIndex === 1).sort((a, b) => a.left - b.left).map((b) => b.id);
     const row2 = m.buttons.filter((b) => b.rowIndex === 2).sort((a, b) => a.left - b.left).map((b) => b.id);
+    // ONE LINE PER KEY (0.9 polish, 2026-12-04): at 320px WATCH REPLAY broke onto two lines while its
+    // neighbours kept one, so the row read as uneven. Every half-width key's label is one line, inside it.
+    const halfKeys = m.buttons.filter((b) => ['go-rematch', 'go-result', 'go-replay', 'go-menu'].includes(b.id));
+    check(`${mode} ${vp}: every key's label is one line, inside its key`, halfKeys.every((b) => b.lines === 1 && !b.spills),
+      halfKeys.filter((b) => b.lines !== 1 || b.spills).map((b) => `${b.id}: ${b.lines} lines${b.spills ? ', spills' : ''} (${b.w}px)`).join(' | '));
     check(`${mode} ${vp}: four keys, two rows of two — RESULT | LEAD`,
       JSON.stringify([row1, row2]) === JSON.stringify([['go-result', 'go-rematch'], ['go-replay', 'go-menu']]),
       JSON.stringify([row1, row2]));
