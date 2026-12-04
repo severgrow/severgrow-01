@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 import { inlineCss } from './web/build/inline-css.js';
 
@@ -15,8 +16,11 @@ export default defineConfig({
   plugins: [inlineCss()],
   test: {
     // Bounded process workers also run in managed environments with restricted thread IPC.
+    // One worker per core, 2 to 4: on a 4-core machine (CI's runners, the cloud sessions) the full
+    // run takes 284 s instead of 513 s with 2 (measured 2026-12-04, 6,164 tests, all green both ways).
+    // `npx vitest run --maxWorkers=2` still overrides it on a small or busy machine.
     pool: 'forks',
-    maxWorkers: 2,
+    maxWorkers: Math.min(4, Math.max(2, availableParallelism())),
     include: ['tests/**/*.test.ts', 'web/tests/**/*.test.ts', 'server/tests/**/*.test.ts', 'admin/tests/**/*.test.ts'],
     // Simulation-heavy tests (many bot games) need more than the 5s default on slow CI runners.
     testTimeout: 60_000,
