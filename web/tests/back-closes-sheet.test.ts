@@ -1,7 +1,9 @@
 // THE PHONE'S BACK CLOSES THE OPEN SHEET (owner, 2026-12-04). The history rules, on a fake browser
-// history: one guard entry while a closable sheet is open, none otherwise; Back closes the top sheet
-// the way Escape does; a sheet that refuses is not guarded again; the guard is dropped (without a
-// `hashchange`) when the sheet closes by its own key; the tutorial can tell these pops apart.
+// history: one guard entry while a closable sheet is open; Back closes the top sheet the way Escape
+// does; a sheet that refuses is not guarded again; the module NEVER moves history by itself (a page
+// load that starts just after a sheet closes must not be cancelled, found by the release gate), so a
+// guard left behind by a sheet's own Close is reused, and a Back on it still leaves in one press
+// without re-opening a #hash sheet; the tutorial can tell these pops apart.
 import { describe, expect, it } from 'vitest';
 import { BACK_SETTLE_MS, BACK_STATE_KEY, mountBackClosesSheet, type BackEnv } from '../src/platform/back-closes-sheet.js';
 
@@ -11,9 +13,14 @@ type Sheet = Element & { name: string; closes: boolean };
 const fakeSheet = (name: string, closes = true): Sheet =>
   ({ name, closes, contains: (other: unknown) => other === undefined ? false : (other as { owner?: string }).owner === name }) as unknown as Sheet;
 
-const harness = (startUrl = 'https://futasaku.com/test/') => {
+const harness = (startUrl = 'https://futasaku.com/test/', reloadedOnGuard = false) => {
   const entries: Entry[] = [{ state: null, url: 'about:blank' }, { state: null, url: startUrl }];
-  let index = 1;
+  // A reload keeps the entry's state: the page can start on a guard it left behind.
+  if (reloadedOnGuard) entries.push({ state: { [BACK_STATE_KEY]: true }, url: startUrl });
+  let index = entries.length - 1;
+  /** history.back() calls the module made by itself, outside a popstate (none are allowed). */
+  let ownMoves = 0;
+  let inPop = false;
   const listeners = new Map<string, ((event: Event) => void)[]>();
   const timers: { fn: () => void; at: number }[] = [];
   let now = 0;
@@ -30,15 +37,18 @@ const harness = (startUrl = 'https://futasaku.com/test/') => {
     const before = entries[index]!.url;
     index = to;
     const after = entries[index]!.url;
+    inPop = true;
     fire('popstate', { type: 'popstate' } as Event);
-    if (before.split('#')[0] === after.split('#')[0] && before.split('#')[1] !== after.split('#')[1]) hashChanges.push(after);
+    inPop = false;
+    // `hashchange` fires after `popstate`; the game's handlers read the address at that moment.
+    if (before.split('#')[0] === after.split('#')[0] && before.split('#')[1] !== after.split('#')[1]) hashChanges.push(entries[index]!.url);
   };
   const env: BackEnv = {
     history: {
       get state() { return entries[index]!.state; },
       pushState(state, _u, url) { entries.splice(index + 1); entries.push({ state: structuredClone(state), url: url ?? entries[index]!.url }); index += 1; },
       replaceState(state, _u, url) { entries[index] = { state: structuredClone(state), url: url ?? entries[index]!.url }; },
-      back() { pendingPops.push(index - 1); },
+      back() { if (!inPop) ownMoves += 1; pendingPops.push(index - 1); },
     },
     get location() { return { href: entries[index]!.url }; },
     on(_where, type, listener) { listeners.set(type, [...(listeners.get(type) ?? []), listener]); },
@@ -68,6 +78,7 @@ const harness = (startUrl = 'https://futasaku.com/test/') => {
   return {
     back, env, entries, open, escaped, hashChanges,
     get index() { return index; },
+    get ownMoves() { return ownMoves; },
     get left() { return left; },
     set focus(owner: string | null) { focus = owner ? { owner } : null; },
     set touched(v: boolean) { touched = v; },
@@ -110,14 +121,34 @@ describe('the phone Back closes the open sheet first', () => {
     expect(h.left).toBe(true);
   });
 
-  it('a sheet closed by its own key drops the guard, so the next Back leaves at once', () => {
+  it('a sheet closed by its own key leaves the guard in place (no history move), and the next Back still leaves in one press', () => {
     const h = harness();
     const settings = fakeSheet('settings');
     h.tap(() => h.open.push(settings));
     expect(h.index).toBe(2);
     h.tap(() => h.open.splice(0, 1));
-    expect(h.index).toBe(1);
+    expect(h.index).toBe(2); // not moved: a page load starting now must not be cancelled
+    expect(h.ownMoves).toBe(0);
+    // The next sheet reuses it: still one guard.
+    h.tap(() => h.open.push(fakeSheet('menu')));
+    h.tap(() => h.open.splice(0, 1));
+    expect(h.entries).toHaveLength(3);
     expect(h.escaped).toEqual([]);
+    h.pressBack();
+    expect(h.left).toBe(true);
+  });
+
+  it('a reload on a guard it left behind makes no history move; Back from it still leaves in one press', () => {
+    const h = harness('https://futasaku.com/test/', true);
+    h.fire('pageshow');
+    h.tap(() => undefined);
+    expect(h.ownMoves).toBe(0);
+    expect(h.index).toBe(2);
+    h.tap(() => h.open.push(fakeSheet('settings')));
+    expect(h.entries).toHaveLength(3); // reused, not a second guard
+    h.pressBack();
+    expect(h.escaped).toEqual(['settings']);
+    expect(h.left).toBe(false);
     h.pressBack();
     expect(h.left).toBe(true);
   });
@@ -158,9 +189,12 @@ describe('the phone Back closes the open sheet first', () => {
     h.tap(() => h.open.push(fakeSheet('privacy')));
     // Its own Close clears the hash (replaceState on the guard entry), then closes.
     h.tap(() => { h.env.history.replaceState(h.env.history.state, '', 'https://futasaku.com/'); h.open.splice(0, 1); });
-    expect(h.index).toBe(1);
-    expect(h.hashChanges).toEqual([]);
+    expect(h.ownMoves).toBe(0);
     expect(h.env.location.href).toBe('https://futasaku.com/'); // the cleared address is kept
+    h.pressBack();
+    // The entry below still said #privacy; the game reads the address the player last saw instead.
+    expect(h.hashChanges.some((url) => url.includes('#privacy'))).toBe(false);
+    expect(h.left).toBe(true);
   });
 
   it('a sheet that opened by itself is guarded only from the player\'s first touch', () => {
@@ -174,7 +208,7 @@ describe('the phone Back closes the open sheet first', () => {
     expect(h.left).toBe(false);
   });
 
-  it('the tutorial can tell Back-closes-a-sheet and the guard drop from a real Back', () => {
+  it('the tutorial can tell Back-closes-a-sheet and a guard left behind from a real Back', () => {
     const h = harness();
     const seen: boolean[] = [];
     h.env.on('window', 'popstate', (event) => seen.push(h.back.ownsPop(event)));
@@ -183,13 +217,15 @@ describe('the phone Back closes the open sheet first', () => {
     expect((h.env.history.state as Record<string, unknown>).futasakuTutorial).toBe(true); // the guard keeps what was there
     h.pressBack(); // closes the sheet: ours
     h.tap(() => h.open.push(fakeSheet('menu')));
-    h.tap(() => h.open.splice(0, 1)); // its own key: the guard is dropped, ours
-    expect(h.index).toBe(2);
-    h.pressBack(); // a real Back out of the tutorial's entry: not ours
+    h.tap(() => h.open.splice(0, 1)); // its own key: the guard stays
+    expect(h.index).toBe(3);
+    // One Back: the guard left behind (ours), then on out of the tutorial's entry (not ours).
+    h.pressBack();
     expect(seen).toEqual([true, true, false]);
+    expect(h.index).toBe(1);
   });
 
-  it('an entry pushed over the guard (the tutorial) is left alone; the stale guard is dropped on the next Back', () => {
+  it('an entry pushed over the guard (the tutorial) is left alone; the guard under it costs no extra Back', () => {
     const h = harness();
     h.tap(() => h.open.push(fakeSheet('tutorial-list')));
     // Starting a chapter pushes the tutorial's own entry and closes the list.
@@ -199,7 +235,9 @@ describe('the phone Back closes the open sheet first', () => {
     h.env.on('window', 'popstate', (event) => seen.push(h.back.ownsPop(event)));
     h.pressBack(); // leaves the tutorial's entry: the tutorial sees a real Back and ends
     expect(seen[0]).toBe(false);
-    expect(h.index).toBe(1); // and the stale guard under it was dropped
+    expect(h.ownMoves).toBe(0);
     expect(h.left).toBe(false);
+    h.pressBack(); // the guard left under it: one press still leaves
+    expect(h.left).toBe(true);
   });
 });

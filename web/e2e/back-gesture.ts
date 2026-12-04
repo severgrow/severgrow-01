@@ -8,6 +8,9 @@
 //      has touched it, Back closes it, the #privacy goes, and it does not open again.
 //   5. In a lesson: Back closes the pause sheet and the lesson goes on; the next Back ends the lesson
 //      as before (and stays in the game).
+//   6. The module never moves history by itself (release gate, 2026-12-04): a page load that starts
+//      just as a sheet closes by its own key is never cancelled, and a reload with a sheet open loads
+//      the page once (it used to step back to drop its guard, which did both).
 //
 // It serves web/dist as built (CI hands it the futa05-sphere build). To build one first:
 //   FUTA_BUILD=1 node --import tsx web/e2e/back-gesture.ts      (back-gesture-ios.ts for the iPhone engine)
@@ -208,6 +211,49 @@ try {
     // 3 runs), it changes nothing on screen, and it is not this suite's subject: only it is ignored.
     const lessonErrors = errors.filter((e) => !(ENGINE === 'webkit' && /ResizeObserver loop completed with undelivered notifications/.test(e)));
     check('lesson: no page errors', lessonErrors.length === 0, lessonErrors.join(' | '));
+    await close();
+  }
+  // ---- 6: no history move of its own ----
+  {
+    const { page, errors, close } = await fresh();
+    // Count every history step the page takes by itself (none, with no Back pressed).
+    const countMoves = `(() => { const h = History.prototype; for (const k of ['back', 'go', 'forward']) {
+      const f = h[k]; h[k] = function (...a) { window.__historyMoves = (window.__historyMoves || 0) + 1; return f.apply(this, a); }; } })()`;
+    await page.addInitScript(countMoves);
+    await page.evaluate(countMoves);
+    const moves = () => page.evaluate('window.__historyMoves || 0') as Promise<number>;
+    await page.click('#menu-settings');
+    await until(() => shown(page, '#sheet-settings'));
+    await wait(400);
+    await page.click('#sheet-settings [data-close]');
+    await wait(900);
+    check('own key: closing Settings moves no history by itself', (await moves()) === 0, `${await moves()} moves`);
+    let cancelled = 0;
+    for (let i = 0; i < 6; i++) {
+      await page.click('#menu-settings');
+      await until(() => shown(page, '#sheet-settings'));
+      await wait(400); // the guard is in place
+      await page.click('#sheet-settings [data-close]');
+      // Another page at once (a link out, or the next page of a test), inside the module's 350ms look.
+      if (i % 2) await wait(120);
+      try { await page.goto(`${origin}/?next=${i}`); } catch (e) { if (/ERR_ABORTED|interrupted|cancel/i.test(String(e))) cancelled++; else throw e; }
+      await page.waitForSelector('#menu:not([hidden])', { timeout: 30_000 }).catch(() => undefined);
+      await wait(600);
+    }
+    check('own key, then another page at once: the load is never cancelled (6 of 6)', cancelled === 0, `${cancelled} cancelled`);
+
+    await page.click('#menu-settings');
+    await until(() => shown(page, '#sheet-settings'));
+    await wait(400);
+    let loads = 0;
+    page.on('load', () => { loads++; });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('#menu:not([hidden])', { timeout: 30_000 }).catch(() => undefined);
+    await wait(1500);
+    check('a reload with Settings open moves no history by itself', (await moves()) === 0, `${await moves()} moves`);
+    check('a reload with Settings open loads the page once', loads === 1, `${loads} loads`);
+    check('…and the game is on show', inGame(page) && (await shown(page, '#menu')), page.url());
+    check('no history move: no page errors', errors.length === 0, errors.join(' | '));
     await close();
   }
 } finally {

@@ -13,6 +13,14 @@
 // touch: before it, a browser would skip the guard and Back would jump past the game (Chrome's
 // rule for history entries added without a tap), so until then Back keeps today's behaviour.
 //
+// THE MODULE NEVER MOVES HISTORY BY ITSELF (release gate, 2026-12-04). It first stepped back to drop
+// its guard when a sheet closed by its own key; a page load starting in that moment (a link out, a
+// test's next page) was cancelled, and after a reload on the guard the step loaded the page again.
+// Now a guard left behind simply stays: the next sheet reuses it, and a Back on it finishes the
+// player's Back (one press still leaves, from the address the player last saw, so a #hash sheet does
+// not re-open). The only history moves are the guard's push after a tap and that finishing step,
+// both answers to the player.
+//
 // Cost: nothing runs at rest or during play. Two one-shot timers after a tap, a key or a focus
 // move, and one query of the marked sheets when they fire.
 
@@ -23,7 +31,7 @@ export const BACK_STATE_KEY = 'futasakuBack';
 /** A tap's sheet may still be arriving (150ms) or leaving (100ms): look again after this. */
 export const BACK_SETTLE_MS = 350;
 
-export type PopKind = 'guard' | 'consume' | 'other';
+export type PopKind = 'guard' | 'other';
 
 export interface BackEnv {
   readonly history: {
@@ -50,8 +58,8 @@ export interface BackEnv {
 export interface BackClosesSheet {
   /** Look now: guard an open sheet, or drop the guard when the last one closed. */
   sync(): void;
-  /** Whether a `popstate` was this module's own (Back closing a sheet, or the guard being dropped).
-   *  Anything else that reacts to Back (the tutorial) must ignore those. */
+  /** Whether a `popstate` was this module's own (Back leaving its guard: closing a sheet, or a guard
+   *  left behind). Anything else that reacts to Back (the tutorial) must ignore those. */
   ownsPop(event: Event): boolean;
 }
 
@@ -84,12 +92,8 @@ const browserEnv = (): BackEnv => ({
 export const mountBackClosesSheet = (env: BackEnv = browserEnv()): BackClosesSheet => {
   /** Our guard is the current history entry (as far as we last saw). */
   let guarded = false;
-  /** We called `history.back()` to drop our guard; the next `popstate` is that. */
-  let consuming = false;
-  /** The address to carry onto the entry below once our guard is dropped (a sheet may have changed it). */
-  let carry: string | null = null;
-  /** The address the guard was pushed with (the entry below has the same one). */
-  let pushedAt: string | null = null;
+  /** The address the guard entry last had (a sheet may change it as it closes, e.g. clearing #privacy). */
+  let guardAt: string | null = null;
   /** Sheets Back already asked to close: leaving, or refused. Not guarded again until they close. */
   const asked = new Set<Element>();
   const kinds = new WeakMap<Event, PopKind>();
@@ -97,14 +101,13 @@ export const mountBackClosesSheet = (env: BackEnv = browserEnv()): BackClosesShe
   const classify = (event: Event): PopKind => {
     let kind = kinds.get(event);
     if (!kind) {
-      kind = consuming ? 'consume' : guarded ? 'guard' : 'other';
+      kind = guarded ? 'guard' : 'other';
       kinds.set(event, kind);
     }
     return kind;
   };
 
   const sync = (): void => {
-    if (consuming) return; // our own Back has not landed yet; it looks again when it does
     const open = env.sheets();
     for (const sheet of [...asked]) if (!open.includes(sheet)) asked.delete(sheet);
     const wanted = open.some((sheet) => !asked.has(sheet));
@@ -112,20 +115,12 @@ export const mountBackClosesSheet = (env: BackEnv = browserEnv()): BackClosesShe
     guarded = guarded && isGuard(env.history.state);
     try {
       if (wanted && !guarded && env.touched()) {
-        pushedAt = env.location.href;
-        env.history.pushState(guardState(env.history.state), '', pushedAt);
+        env.history.pushState(guardState(env.history.state), '', env.location.href);
         guarded = true;
-      } else if (!wanted && guarded) {
-        consuming = true;
-        carry = env.location.href;
-        // Step back to an entry with the SAME address, so no `hashchange` fires on the way (a sheet
-        // opened from #privacy clears the hash as it closes; the entry below still has it).
-        if (pushedAt && carry !== pushedAt) env.history.replaceState(env.history.state, '', pushedAt);
-        env.history.back();
       }
-    } catch {
-      consuming = false; // history refused (a sandboxed frame): Back simply keeps today's behaviour
-    }
+    } catch { /* history refused (a sandboxed frame): Back simply keeps today's behaviour */ }
+    // A guard with nothing open stays where it is (see the top of this file).
+    if (guarded) guardAt = env.location.href;
   };
 
   let soon = false;
@@ -148,16 +143,7 @@ export const mountBackClosesSheet = (env: BackEnv = browserEnv()): BackClosesShe
 
   env.on('window', 'popstate', (event) => {
     const kind = classify(event);
-    if (kind === 'consume') {
-      consuming = false;
-      guarded = isGuard(env.history.state);
-      try {
-        if (carry && env.location.href !== carry) env.history.replaceState(env.history.state, '', carry);
-      } catch { /* the address stays as the entry below had it */ }
-      carry = null;
-      schedule();
-      return;
-    }
+    const left = guardAt;
     guarded = isGuard(env.history.state);
     if (kind === 'guard') {
       const top = topOf(env.sheets().filter((sheet) => !asked.has(sheet)));
@@ -166,15 +152,19 @@ export const mountBackClosesSheet = (env: BackEnv = browserEnv()): BackClosesShe
         const focus = env.focused();
         env.escape(focus && top.contains(focus) ? focus : top);
       } else {
-        // The sheet closed while we were not looking: finish the player's Back.
-        try { env.history.back(); } catch { /* nothing more to do */ }
+        // A guard left behind (its sheet closed by its own key): finish the player's Back. Keep the
+        // address they last saw, so a #hash the sheet cleared does not open it again on the way.
+        try {
+          if (left && env.location.href !== left) env.history.replaceState(env.history.state, '', left);
+          env.history.back();
+        } catch { /* nothing more to do */ }
         return;
       }
     }
     schedule();
   });
-  // Back/forward cache: the page returns with its old history position; look again.
-  env.on('window', 'pageshow', () => { consuming = false; guarded = isGuard(env.history.state); schedule(); });
+  // A reload or the back/forward cache: the page may start on a guard it left; look again.
+  env.on('window', 'pageshow', () => { guarded = isGuard(env.history.state); schedule(); });
   for (const type of ['click', 'keydown', 'focusin', 'focusout']) env.on('document', type, schedule);
 
   return { sync, ownsPop: (event) => classify(event) !== 'other' };
