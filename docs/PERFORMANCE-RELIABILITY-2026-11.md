@@ -925,3 +925,50 @@ touching the phone, 27 CSS animations keep running (the seven dust motes, the wa
 glints, the draw/throw pile breathe and glow, the LED's turn alarm and the hand's breath). Most of
 them are the "your turn" signals, so pausing only the decorative ones would not let the compositor
 rest; an idle rest for the whole set is a design decision for the owner.
+
+## 0.9 foundation pass re-measure (2026-12-04)
+
+What changed in or near the protected areas: 19 feature stylesheets moved from TypeScript strings to
+`.css` files (same text injected at the same moment; the build strips comments and spaces only,
+`web/build/inline-css.ts`), `main.ts` split into `web/src/app/` (same code, mounted where it ran), the
+Void and Dune tile pictures, and the removal of modules nothing loaded. No rendering, timer, socket,
+planet or LED logic was rewritten. Before = `515fbc6c` (/test before 0.9), after = the 0.9 branch.
+Same machine, serial, Chromium software GPU, 4x CPU, nothing else running.
+
+Build size: futa05 JavaScript 2,079,278 → 1,982,706 bytes (−4.6%), futa04 2,061,151 → 1,936,276
+(gzip 748,902 → 700,031), CSS files unchanged (169,676). futa05 dist 25,688 → 25,496 KB.
+
+`web/e2e/performance-lifecycle.ts` (3 windows of 4 s, two full runs per build):
+
+| | before | after |
+| --- | --- | --- |
+| board idle, 390 / 1440 (median task ms, rAF) | 7.3–9.2 / 6.2–8.1 ms, 0 | 5.5–7.0 / 4.4–7.1 ms, 0 |
+| menu asleep, 390 / 1440 (task ms, rAF) | 5.0–9.1 / 4.1–7.0 ms, 0 | 4.1–5.1 / 4.9–6.2 ms, 0 |
+| planet at rest, 390 (median task ms, rAF) | 8.5–12.7 ms, 0 | 11.6–12.6 ms, 0 |
+| 10 navigations, 390 / 1440 (`/v1/` requests) | 107 / 129, 105 / 113 | 108 / 118, 105 / 120 |
+| hidden-synthetic, 4 windows (rAF scheduled / run) | 0/0, 0/0, 0/1, 1/0 | 0/1, 0/1, 0/1, 0/1 |
+
+Level. Two rows looked different on the first run and were checked:
+
+- **hidden-synthetic, one frame run.** It is the Planet's wake-up frame, requested by its `pageshow`
+  listener *before* the page is hidden (stack recorded with a wrapped `requestAnimationFrame`: the
+  same single request, from the same listener, on both builds). Whether it lands just inside the
+  4 s window is timing: the before build also ran it in one window of four. The after build schedules
+  no frame while hidden (0 in all four windows); the before build scheduled one in one window.
+- **board idle DOM nodes** (3,538 → 3,682 on the first run). `Memory.getDOMCounters` counts detached
+  nodes the collector has not freed yet. The second run read 3,651 before / 3,647 after (390) and
+  3,473 / 3,370 (1440); a direct count of the board at rest is 1,820 elements on both builds.
+
+`web/e2e/performance-offline-soak.ts` (3 games): no errors; heap after game 1 / 2 / 3 13.15 / 13.93 /
+14.26 MB before, 13.16 / 13.96 / 14.22 MB after; DOM nodes and listeners identical at every step.
+
+`web/e2e/motion-cost.ts` (390×844, 4x CPU), **8 interleaved runs per build**, median main-thread task ms
+(range): Blast 1,638 (1,465–1,875) → 1,609 (1,468–1,786); Bomb 1,826 → 1,761; Huge cut 2,292 → 2,162;
+Bloom 944 (771–1,277) → 1,050 (802–1,187). Sum 6,700 → 6,582 ms (−1.8%). Level. One or two runs per
+build were not enough on this machine: single runs of the same build differed by up to 35%, and a
+three-run sample first suggested +17%; an intermediate build with neither the stylesheet move nor the
+split (`fdeb56e9`) read the same as both. Use 8+ interleaved runs for motion-cost comparisons here.
+
+The settled-Planet rules (no frame, no texture upload at rest, overhang pass included) are asserted by
+`web/e2e/planet-skins.ts`, green in CI on the 0.9 branch. Not re-run: the online soak and anything on
+a real phone.

@@ -24,6 +24,18 @@ To show what live (`.com`) shows on `/test/` instead, use `c500d65c` in the `rea
 Single pieces can be taken back the same way, for example one file:
 `git checkout 515fbc6c -- web/e2e/<suite>.ts`. Every file 0.9 removed is in `515fbc6c`.
 
+**Only the art back** (keep the rest of 0.9): the art commit `78f13f59` also carries most of the
+removals by mistake, so do not revert that commit; restore the pictures and their data instead:
+
+```sh
+git checkout 515fbc6c -- scripts/build-forest-ash.py web/src/ui/forestAshData.ts web/src/ui/planetSpillData.ts \
+  web/src/assets/forest-ash/{void-02,dune-01,dune-02,dune-08,home-dune,planet-all-8,planet-dune,planet-void,planet-homes-8,planet-spill-8}.webp
+```
+
+(and put the Void holding back in `web/e2e/planet-skins.ts`, which now uses Sakura for its overhang check).
+
+**Only the test speed back:** set `maxWorkers: 2` in `vitest.config.ts`.
+
 Server note: `/test/` shares the LIVE server. 0.9's server change is one function written a new way with
 the same behaviour (reading an environment variable), so going back needs nothing on the server.
 
@@ -71,8 +83,10 @@ Everything removed is still in git at `515fbc6c`.
   `web/build/`, so nothing in `web/src` is build tooling.
 - `.gitignore` covers agent worktrees and Python caches.
 
-### 4. Guard rails added
+### 4. Guard rails and test speed
 
+- **Tests run in about half the time:** one worker per core, 2 to 4 (`vitest.config.ts`). The full run
+  went from 513 s to 284 s on a 4-core machine, 6,164 tests green both ways.
 - **No orphan modules** (`web/tests/no-orphan-modules.test.ts`): every file in `web/src` must be
   loaded by a page (the game, art lab, Content Studio or clip maker). A file kept alive only by its own
   test now fails the run. Four palette and audit reference files are allowed, each with its reason.
@@ -117,3 +131,46 @@ The game's JavaScript is about 6% smaller (futa04: 2,061,151 → 1,936,276 bytes
   `CORS_ORIGINS`. It is not listed by default, so nothing changes on the live server.
 - [`APPS.md`](APPS.md) is the plan for the iPhone and Android apps: what is ready, the nine steps,
   and the decisions that are the owner's.
+
+## Measurements (before = `515fbc6c`, after = 0.9; same machine, one probe at a time)
+
+Full numbers are in `docs/PERFORMANCE-RELIABILITY-2026-11.md`, "0.9 foundation pass re-measure".
+
+| | before | after |
+| --- | --- | --- |
+| Game JavaScript (futa05) | 2,079,278 bytes | 1,982,706 bytes (−4.6%) |
+| Game JavaScript (futa04), gzip | 748,902 bytes | 700,031 bytes (−6.5%) |
+| Board at rest, menu asleep, Planet at rest | no frames | no frames |
+| Three offline games: memory after game 3 | 14.26 MB | 14.22 MB |
+| Effects (Blast + Bomb + Huge cut + Bloom), main-thread work, median of 8 | 6,700 ms | 6,582 ms |
+| Full unit test run (4 cores) | 513 s | 284 s |
+| Tests | 6,164 passing | 6,164 passing |
+
+Level everywhere it matters, smaller download, faster tests. Two numbers looked worse on the first run
+and were chased down (the Planet's wake-up frame landing inside a "hidden" window, and uncollected
+DOM nodes); both were timing, and both appear on the before build too.
+
+## Checks run
+
+- `npm run check` (typecheck incl. the new browser-only check, 596 test files, 6,164 tests): green,
+  on the merged branch and again with 4 workers.
+- CI on the work branch (`claude/friendly-hawking-bl1bj8`, 32 jobs): the unit tests, the futa04 and
+  three futa05 builds with their asset checks, the 23 preview browser suites (Chromium and iPhone
+  WebKit), Google sign-in on both engines, the guest/account online journey: green.
+- The release gate's 21 browser suites only run on `futa0.5-online` itself; run here by hand first
+  (Chromium; the two iPhone ones are left to CI): see below.
+- The three binding performance probes, before and after (above).
+
+## Not done, and why
+
+- **`world-view.ts` (Territory) not split:** it is inside the protected performance area; it needs
+  its own pass with the Planet measurements around it.
+- **The rest of `main.ts`** (input, render, screens, boot): tests pin exact source lines there. The way
+  forward is to rewrite those tests to check behaviour, then move the code.
+- **Tests that read source text** (about 60 files) were not converted to behaviour tests this pass.
+- **`Storage.prototype` prefixing** (`channel.ts`) stays: every player's saves live under it, and
+  replacing it safely is its own careful pass.
+- **A real-database CI job:** this container has no Postgres server to prove it on, and a job that
+  cannot be proven would risk the publish gate.
+- **The publish workflow** was not touched: it rebuilds old published commits byte for byte.
+- **Real phones:** nothing here was checked on a physical iPhone or Android phone.
