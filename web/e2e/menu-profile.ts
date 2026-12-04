@@ -292,9 +292,12 @@ try {
     // Every key on the menu is the same 50px instrument.
     const heights = (await page.evaluate(`[...document.querySelectorAll('#menu .menu-buttons .btn')].filter((b) => b.offsetParent !== null).map((b) => +b.getBoundingClientRect().height.toFixed(1))`)) as number[];
     check('signed out: every menu key is 50px', heights.length >= 3 && heights.every((h) => Math.abs(h - 50) <= 0.5), heights.join(','));
-    // DOM order is tab order: the footer is last.
+    // DOM order is tab order: the footer comes after every menu key. Since the owner's 2026-12-02
+    // "Sound is on for players", the corner sound key (player/menu-sound-key.ts) is shown and follows
+    // the footer; nothing else may.
     const ids = (await page.evaluate(`[...document.querySelectorAll('#menu button')].filter((b) => b.offsetParent !== null).map((b) => b.id)`)) as string[];
-    check('signed out: the tab order ends with the footer', JSON.stringify(ids.slice(-2)) === JSON.stringify(['menu-login', 'menu-settings']), ids.join(' → '));
+    const tail = ids.at(-1) === 'menu-sound' ? ids.slice(0, -1) : ids;
+    check('signed out: the tab order ends with the footer (then only the corner sound key)', JSON.stringify(tail.slice(-2)) === JSON.stringify(['menu-login', 'menu-settings']), ids.join(' → '));
     await shot(page, `menu-signed-out-${tag('360x640')}`);
     await context.close();
   }
@@ -371,8 +374,10 @@ try {
       const tiles = (id) => [...(document.getElementById(id)?.querySelectorAll('.sp-tile') ?? [])]
         .map((t) => [t.querySelector('dt')?.textContent.trim(), t.querySelector('dd')?.textContent.trim()]);
       return {
-        n: sheet.querySelectorAll('.sp-row').length,
-        labels: [...sheet.querySelectorAll('.sp-row dt')].map((d) => d.textContent.trim()),
+        // Rows the player can SEE: the Skin line (owner, 2026-12-03) is hidden where skins are off.
+        n: [...sheet.querySelectorAll('.sp-row')].filter((r) => r.getClientRects().length).length,
+        labels: [...sheet.querySelectorAll('.sp-row')].filter((r) => r.getClientRects().length).map((r) => r.querySelector('dt').textContent.trim()),
+        skinShown: !!sheet.querySelector('.sp-row-skin')?.getClientRects().length,
         values: ids.map((id) => (document.getElementById(id)?.textContent ?? '').trim()),
         offline: tiles('profile-play-offline'),
         online: tiles('profile-play-online'),
@@ -529,7 +534,7 @@ try {
         largeText: document.documentElement.classList.contains('large-text'),
         tileOverflow: Math.max(0, ...[...sheet.querySelectorAll('.sp-tile dd')].map((d) => d.scrollWidth - d.clientWidth)),
         rowRightSpread: (() => {
-          const r = [...sheet.querySelectorAll('.sp-row dd')].map((d) => d.getBoundingClientRect().right);
+          const r = [...sheet.querySelectorAll('.sp-row dd')].filter((d) => d.getClientRects().length).map((d) => d.getBoundingClientRect().right);
           return +(Math.max(...r) - Math.min(...r)).toFixed(2);
         })(),
         // The row words are rotated, so they can overflow sideways in a way a vertical scroll check
@@ -573,7 +578,7 @@ try {
         vh: innerHeight,
       };
     })()`)) as {
-      n: number; labels: string[]; values: string[]; offline: [string, string][]; online: [string, string][];
+      n: number; labels: string[]; skinShown: boolean; values: string[]; offline: [string, string][]; online: [string, string][];
       sides: { text: string; insideX: boolean; insideY: boolean; w: number; h: number }[];
       hScroll: number; note: number; signIn: number; brand: number; role: string; modal: string | null;
       dividers: {
@@ -603,6 +608,7 @@ try {
       tileOverflow: number; rowRightSpread: number;
     };
     check(`${label}: the identity block includes all six profile rows`, rows.n === 6, String(rows.n));
+    check(`${label}: no Skin line where skins are off (this build)`, !rows.skinShown);
     check(`${label}: the identity rows include achievements`,
       JSON.stringify(rows.labels) === JSON.stringify([PROFILE.nameTag, SEEDS_WORD, PROFILE.connectedTiles, PROFILE.tiles, PROFILE.matchesWon, PROFILE.achievements]), rows.labels.join(' | '));
     check(`${label}: the first row is the player's name`, rows.values[0] === 'Ann', rows.values[0] ?? '');
