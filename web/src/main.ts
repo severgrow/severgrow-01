@@ -31,7 +31,6 @@ import type { ReplayHandle } from './replay/player.js';
 import type { DisplayEvent } from './player/display-readout.js';
 import { createTheirsDim } from './player/replay-display.js';
 import type { OutcomeLight } from './player/atmosphere.js';
-import { heldMoveSign } from './logic/interaction.js';
 import type { Sel } from './logic/interaction.js';
 // The campaign's suggestion: a slight cream halo on PLAY and LEVEL <n> (menu/suggestion.ts).
 import { DESK_IDLE } from './logic/draw.js';
@@ -76,7 +75,6 @@ import { syncAccountCampaignProgress } from './logic/account-campaign-sync.js';
 import { cachedAccountClearsForThisDevice, fetchAccountHighestLevel, loadAccountClears } from './menu/account-clears.js';
 import { randomDealsEnabled, refreshRandomDeals } from './logic/campaign-deals.js';
 import { TUTORIAL_CHAPTER_COUNT } from './logic/tutorial-script.js';
-import { mountTutorialGate } from './logic/tutorial-gate.js';
 import type { TutorialGate } from './logic/tutorial-gate.js';
 import type { GlassSurface } from './player/glass-surface.js';
 import { isStarterRitualPlaying } from './player/starter-ritual.js';
@@ -172,6 +170,7 @@ import { mountRestart } from './app/restart.js';
 import { mountBloomStart } from './app/bloom-start.js';
 import { mountOnlineBoot } from './app/online-boot.js';
 import { mountTestHook } from './app/test-hook.js';
+import { mountEnhancements } from './app/enhancements.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -747,149 +746,48 @@ const { randomSeed, beginSession, dealIn, REPLAY_BUTTON, fillMenuStatus } = moun
   get waiters() { return waiters; },
   get watching() { return watching; },
 });
-// Literal build guards keep player enhancements out of the legacy bundle.
 declare const __CHANNEL__: string;
-async function mountPlayerEnhancements() {
-  const loads: Promise<unknown>[] = [];
-  // Card art: start decode before fonts/thumb/camera finish so the crossfade can land early.
-  if (typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05')) {
-    void import('./player/cards.js').then((m) => m.mountCards());
-  }
-  if (typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'test' || __CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05')) {
-    placeTeachingPanel = (await import('./player/overlay-placement.js')).placeTeachingPanel;
-    loads.push(import('./player/player-css.js').then(async (m) => {
-      const style = document.createElement('style'); style.id = 'player-styles'; style.textContent = m.PLAYER_CSS; document.head.append(style);
-      const onlineCss = await import('./online/online-css.js');
-      if (!document.getElementById('online-styles')) {
-        const os = document.createElement('style');
-        os.id = 'online-styles';
-        os.textContent = onlineCss.ONLINE_CSS;
-        document.head.append(os);
-      }
-      layoutKey = ''; applyLayout(); if (session) render();
-    }));
-    loads.push(import('./player/thumb.js').then((t) => {
-      thumbMod = t.mountThumb({
-        relayout: () => {
-          layoutKey = '';
-          render();
-          applyLayout();
-        },
-        reduceMotion: () => settings.reduceMotion,
-      });
-      layoutKey = '';
-      applyLayout();
-      if (session) render();
-      // the step guidance (its setting sits under the phone layout rows)
-      return import('./player/guide.js').then((g) => {
-        guideMod = g.mountGuide({ reduceMotion: () => settings.reduceMotion });
-        if (session) render();
-      });
-    }));
-    camera = (await import('./player/camera.js')).installCamera(board.svg, $('board-wrap'), {
-      reduceMotion: () => settings.reduceMotion,
-      changed: () => { smartCockpit?.sync(); if (lessonActive()) placeLessonPlate(); },
-    });
-  }
-  if (typeof __CHANNEL__ !== 'undefined' && __CHANNEL__ === 'test') {
-    loads.push(import('./player/fonts.js').then((f) => f.applyFont()));
-    loads.push(import('./lab-mode/panel.js').then((m) => {
-      lab = m.mountLab({
-        sheet,
-        play: (_o, level) => startGame(randomSeed(), level as Level),
-        watch: (level, green, pause) => startGame(randomSeed(), level as Level, { level: green as Level, pause }),
-        setWatch: (w) => {
-          watching = w ? { level: w.level as Level, pause: w.pause } : null;
-          document.body.classList.toggle('lab-watching', !!watching);
-          render();
-          scheduleBot();
-        },
-        board: board.svg,
-        boardWrap: $('board-wrap'),
-        camera,
-      });
-    }));
-  }
-
-  if (typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05')) {
-    loads.push(import('./player/fonts.js').then((f) => f.applyFont('new')));
-  }
-
-
-  // Practice Blitz. The channel guard keeps its module out of the futa04 product build entirely.
-  if (typeof __CHANNEL__ !== 'undefined' && __CHANNEL__ === 'futa05') {
-    loads.push(import('./blitz/practice.js').then((m) => {
-      blitz = m.mountBlitzPractice({
-        store,
-        randomSeed,
-        startMatch: (map) => { void startBlitzMatch(map); },
-        unlock: () => sound.unlock(),
-        state: () => session?.state ?? null,
-        isMatch: () => blitzMatch,
-        busy: () => busy(),
-        hold: () => pregameHold,
-        homeKey: () => board.rootKey(HUMAN),
-        reduceMotion: () => settings.reduceMotion,
-        opponentShowing: () => blocking(),
-        clockHost: () => document.getElementById('smart-panel'),
-        tick: () => sound.press(),
-        onTimeout: () => blitzTimeoutTurn(),
-      });
-      // The Practice grid may already have been painted while this async mount was loading.
-      if (blitz) renderLevelGrid();
-    }));
-  }
-
-  await Promise.all(loads);
-  if (typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05')) {
-    // Fetch independent presentation modules together; keep their mount order unchanged.
-    const [atmosphere,information,cards,glass,help,cockpit,breath,turnGuideModule] = await Promise.all([
-      import('./player/atmosphere.js'),import('./player/information.js'),import('./player/cards.js'),
-      import('./player/glass-surface.js'),import('./player/help.js'),import('./player/smart-cockpit.js'),
-      import('./player/lesson-breath.js'),import('./player/turn-guide.js'),
-    ]);
-    outcomeLight = atmosphere.mountAtmosphere();
-    information.mountInformation();
-    cards.mountCards();
-    glassSurface = glass.mountGlassSurface(() => {
-      $('futa04-help-button').setAttribute('aria-expanded','false');
-      $('futa04-help-button').focus();
-    });
-    tutorialGate = mountTutorialGate({
-      onBlocked: onTutorialBlocked,
-      onBlockedTap: tutorialTapAnywhere,
-      isPaintDragging: () => !!draw.ptr || draw.shape.length > 0,
-    });
-    // The bulb is Match Intel, always (owner, 2026-11-11: "match intel stays match intel").
-    futa04Help = help.mountHelp({ sheet, onBulb: () => toggleMatchIntel() });
-    // THE TURN GUIDE (owner, 2026-11-11): "?" in the context key for everyone, every turn; pressed, it
-    // lights the rest of the turn one step at a time with the levels' glow — no window, no words.
-    turnGuide = turnGuideModule.mountTurnGuide({
-      position: () => session && !$('game').hidden && session.state.phase !== 'GAME_OVER'
-        ? { view: session.view, legal: myTurn() && !blocking() ? session.legal : [] } : null,
-      selectedCard: () => session?.sel?.card ?? null,
-      // The Tutorial and the levels light their own way; a replay has no moves to guide.
-      busy: () => !!coach.tutorial || !!lessonActive() || onboardingActive() || !!watching,
-      light: (selectors) => {
-        if (!glassSurface) return;
-        if (!selectors.length) { if (glassSurface.mode?.() === 'tutorial' && !coach.tutorial && !lessonActive()) glassSurface.hide(); return; }
-        if (glassSurface.isOpen() && glassSurface.mode?.() === 'intel') { glassSurface.close(); intelState = null; }
-        glassSurface.tutorial('', 0, selectors, {
-          shape: 'hex', outline: true, inCockpit: true, tier: 'guide', stepKey: `turn-guide:${selectors.join(',')}`,
-          reduceMotion: settings.reduceMotion, arrow: false,
-        });
-      },
-      changed: () => { if (session) render(); },
-    });
-    smartCockpit = cockpit.mountSmartCockpit({
-      heldMove: () => session ? heldMoveSign(session.view.phase, session.sel, session.view.hand.find((c) => c.id === session!.sel.card)?.suit === null) : null,
-      guide: { available: () => !!turnGuide?.available(), on: () => !!turnGuide?.on(), toggle: () => turnGuide?.toggle(), label: turnGuideModule.TURN_GUIDE_LABEL },
-    });
-    lessonBreath = breath.mountLessonBreath();
-    layoutKey = '';
-    if (session) render();
-  }
-}
+// ---------- the player enhancements boot awaits: mountPlayerEnhancements (app/enhancements.ts) ----------
+const { mountPlayerEnhancements } = mountEnhancements({
+  board, randomSeed, renderLevelGrid, sheet, sound,
+  applyLayout: () => applyLayout(),
+  blitzTimeoutTurn: () => blitzTimeoutTurn(),
+  blocking: () => blocking(),
+  busy: () => busy(),
+  lessonActive: () => lessonActive(),
+  myTurn: () => myTurn(),
+  onboardingActive: () => onboardingActive(),
+  onTutorialBlocked: () => onTutorialBlocked(),
+  placeLessonPlate: () => placeLessonPlate(),
+  render: () => render(),
+  scheduleBot: () => scheduleBot(),
+  startBlitzMatch: (...a) => startBlitzMatch(...a),
+  startGame: (...a) => startGame(...a),
+  toggleMatchIntel: () => toggleMatchIntel(),
+  tutorialTapAnywhere: () => tutorialTapAnywhere(),
+  get blitz() { return blitz; }, set blitz(v) { blitz = v; },
+  get blitzMatch() { return blitzMatch; },
+  get camera() { return camera; }, set camera(v) { camera = v; },
+  get coach() { return coach; },
+  get draw() { return draw; },
+  get futa04Help() { return futa04Help; }, set futa04Help(v) { futa04Help = v; },
+  get glassSurface() { return glassSurface; }, set glassSurface(v) { glassSurface = v; },
+  get guideMod() { return guideMod; }, set guideMod(v) { guideMod = v; },
+  get intelState() { return intelState; }, set intelState(v) { intelState = v; },
+  get lab() { return lab; }, set lab(v) { lab = v; },
+  get layoutKey() { return layoutKey; }, set layoutKey(v) { layoutKey = v; },
+  get lessonBreath() { return lessonBreath; }, set lessonBreath(v) { lessonBreath = v; },
+  get outcomeLight() { return outcomeLight; }, set outcomeLight(v) { outcomeLight = v; },
+  get placeTeachingPanel() { return placeTeachingPanel; }, set placeTeachingPanel(v) { placeTeachingPanel = v; },
+  get pregameHold() { return pregameHold; },
+  get session() { return session; },
+  get settings() { return settings; },
+  get smartCockpit() { return smartCockpit; }, set smartCockpit(v) { smartCockpit = v; },
+  get thumbMod() { return thumbMod; }, set thumbMod(v) { thumbMod = v; },
+  get turnGuide() { return turnGuide; }, set turnGuide(v) { turnGuide = v; },
+  get tutorialGate() { return tutorialGate; }, set tutorialGate(v) { tutorialGate = v; },
+  get watching() { return watching; }, set watching(v) { watching = v; },
+});
 
 // ---------- the test copy's smart camera and thumb overlap: feedCamera, checkOverlap (app/camera-fit.ts) ----------
 const { feedCamera, checkOverlap } = mountCameraFit({
