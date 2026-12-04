@@ -229,7 +229,9 @@ describe('the settle pays the identity that is actually playing', () => {
     expect(main, 'no ticket on the shelf: this game is the deal').toMatch(/const deal = !ready && difficulty && onlineBuildEnabled\(\) && !IS_TEST \? \{ seed, botLevel: level \} : null;/);
     expect(main, 'the tap does not wait for a ticket').not.toMatch(/trainingTicketWaitMs\(|await ticketP|ensureShelfTicket\(/);
     expect(main, 'the finished game sends its deal').toMatch(/kind: 'training' as const, deal: trainingRewardDeal/);
-    expect(main, 'a resumed dealt game keeps its deal').toMatch(/trainingRewardDeal = gameDifficulty && !trainingRewardTicketId && ticket\?\.seed === saved\.seed/);
+    // (`trainingRewardDeal`, `gameDifficulty` and `trainingRewardTicketId` are main.ts's live state;
+    // code moved to web/src/app/ reads and writes them as `app.<name>`)
+    expect(main, 'a resumed dealt game keeps its deal').toMatch(/trainingRewardDeal = (?:app\.)?gameDifficulty && !(?:app\.)?trainingRewardTicketId && ticket\?\.seed === saved\.seed/);
   });
 
   it('only a cold guest mint gets the long wait; a warm identity starts Practice within 3 s (review, 0.84)', async () => {
