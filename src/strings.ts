@@ -336,6 +336,9 @@ export const ONLINE = Object.freeze({
    */
   rematch: 'Rematch',
   backToMatches: 'Back to matches',
+  /** The planet card's half-width key back to the matches (owner, 2026-12-04: the long words wrapped
+   *  at 320px). Its spoken label stays `backToMatches`. */
+  matchesKey: 'Matches',
   menuButton: 'Menu',
   shareSaved: 'Saved',
   /** The one confirm before resigning. */

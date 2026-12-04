@@ -635,10 +635,11 @@ const report = async (mode: string, vp: string, page: Page, errors: string[], ex
     const row2 = m.buttons.filter((b) => b.rowIndex === 2).sort((a, b) => a.left - b.left).map((b) => b.id);
     // NO NEEDLESS SECOND LINE (0.9 polish, 2026-12-04): at 320px and on a landscape phone WATCH REPLAY
     // broke onto two lines although its words fit the key: its icon took the room. A label whose words
-    // fit its key is one line; a longer one (BACK TO MATCHES at 320px) may wrap, but nothing spills.
+    // fit its key is one line, and nothing spills. EVERY KEY IS ONE LINE (owner, 2026-12-04): the
+    // fourth key now says MATCHES, so on every shape all four labels take one line.
     const halfKeys = m.buttons.filter((b) => ['go-rematch', 'go-result', 'go-replay', 'go-menu'].includes(b.id));
-    const needless = halfKeys.filter((b) => (b.wordsFit && b.lines !== 1) || b.spills);
-    check(`${mode} ${vp}: a key's label takes one line whenever its words fit, and never spills`, needless.length === 0,
+    const needless = halfKeys.filter((b) => b.lines !== 1 || b.spills);
+    check(`${mode} ${vp}: every key's label takes one line, and never spills`, needless.length === 0,
       needless.map((b) => `${b.id}: ${b.lines} lines, words ${b.words}px in ${b.inner}px${b.spills ? ', spills' : ''}`).join(' | '));
     check(`${mode} ${vp}: four keys, two rows of two — RESULT | LEAD`,
       JSON.stringify([row1, row2]) === JSON.stringify([['go-result', 'go-rematch'], ['go-replay', 'go-menu']]),

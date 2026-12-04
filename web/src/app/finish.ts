@@ -822,8 +822,8 @@ export function mountFinish(app: FinishHooks) {
       other.textContent = ONLINE.backToMatches;
       other.setAttribute('aria-label', ONLINE.backToMatches);
       const menuKey = $('go-menu');
-      menuKey.textContent = anatomy === 'planet' ? ONLINE.backToMatches : ONLINE.menuButton;
-      menuKey.setAttribute('aria-label', menuKey.textContent);
+      menuKey.textContent = anatomy === 'planet' ? ONLINE.matchesKey : ONLINE.menuButton;
+      menuKey.setAttribute('aria-label', anatomy === 'planet' ? ONLINE.backToMatches : ONLINE.menuButton);
       menuKey.dataset.target = anatomy === 'planet' ? 'matches' : 'menu';
       $('go-share').textContent = RESULT.share;
       go.className = `gameover ${won ? 'won' : draw ? 'draw' : 'lost'}`;

@@ -28,10 +28,13 @@ describe('online finish screen: Rematch leads', () => {
   });
 
   it('keeps the way back to the matches as the fourth key, not gone', () => {
-    // Owner brief (2026-11-11): the fourth key is BACK TO MATCHES on a duel, BACK TO MENU elsewhere.
+    // Owner brief (2026-11-11): the fourth key is the way back to the matches on a duel, BACK TO MENU
+    // elsewhere. Its words on the planet card are MATCHES (owner, 2026-12-04: "Back to matches" wrapped
+    // on a 320px half key); a screen reader hears "Back to matches".
     // The DOM keeps ONE fourth key (`go-menu`); main.ts chooses its words and its route per card.
     expect(goButtons.indexOf('id="go-menu"')).toBeGreaterThan(goButtons.indexOf('id="go-rematch"'));
-    expect(mainSource).toMatch(/menuKey\.textContent = anatomy === 'planet' \? ONLINE\.backToMatches : ONLINE\.menuButton;/);
+    expect(mainSource).toMatch(/menuKey\.textContent = anatomy === 'planet' \? ONLINE\.matchesKey : ONLINE\.menuButton;/);
+    expect(ONLINE.matchesKey).toBe('Matches');
     expect(mainSource).toMatch(/menuKey\.dataset\.target = anatomy === 'planet' \? 'matches' : 'menu';/);
     // The classic online card keeps its own Back to matches row, so no player loses the exit.
     expect(goButtons.indexOf('id="go-other"')).toBeGreaterThan(goButtons.indexOf('id="go-rematch"'));

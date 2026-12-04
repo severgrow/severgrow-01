@@ -102,8 +102,11 @@ describe('the last level is decided by the DATA, never a hardcoded count', () =>
     expect(mainSource).toMatch(/\$\('go-rematch'\)\.setAttribute\('aria-label', ONLINE\.rematch\)/);
     expect(mainSource).toMatch(/other\.setAttribute\('aria-label', otherWord\)/);
     expect(mainSource).toMatch(/other\.setAttribute\('aria-label', ONLINE\.backToMatches\)/);
-    // The fourth key's words and its route are decided together (Back to matches on a duel).
-    expect(mainSource).toMatch(/menuKey\.textContent = anatomy === 'planet' \? ONLINE\.backToMatches : ONLINE\.menuButton;/);
+    // The fourth key's words and its route are decided together (MATCHES on a duel's planet card:
+    // owner, 2026-12-04, "Back to matches" wrapped on the half key of a 320px phone). A screen reader
+    // still hears the whole way out.
+    expect(mainSource).toMatch(/menuKey\.textContent = anatomy === 'planet' \? ONLINE\.matchesKey : ONLINE\.menuButton;/);
+    expect(mainSource).toMatch(/menuKey\.setAttribute\('aria-label', anatomy === 'planet' \? ONLINE\.backToMatches : ONLINE\.menuButton\);/);
     expect(mainSource).toMatch(/menuKey\.dataset\.target = anatomy === 'planet' \? 'matches' : 'menu';/);
   });
 });
