@@ -179,3 +179,98 @@ DOM nodes); both were timing, and both appear on the before build too.
   cannot be proven would risk the publish gate.
 - **The publish workflow** was not touched: it rebuilds old published commits byte for byte.
 - **Real phones:** nothing here was checked on a physical iPhone or Android phone.
+
+## Pass 2 (2026-12-04): finishing what pass 1 left, then quiet polish
+
+The owner, after pass 1: "Do it" (the proposed next pass: finish the splits, the database checks),
+and "did you find any polish and improvements things that are actually visible or you can feel in
+game? ... while not being loud? If so, implement those too".
+
+### The way back from pass 2 only
+
+`/test/` with pass 1 and without pass 2 is commit **`f0e3d131`**. Use the same recipe as above with
+`f0e3d131` in the `read-tree` line. Live (`.com`) is still `c500d65c` and is not changed by this pass.
+
+Single pieces of pass 2 can be taken back on their own: each polish item is one commit, listed below.
+
+### What changed
+
+1. **The rest of `main.ts` moved** (7,501 → 2,375 lines). Eighteen more areas moved unchanged into
+   `web/src/app/` (29 modules in all): the animation and step players, `render()`, the hand, input,
+   screens and the menu, the session and the deal, continuing a game, the tutorial, starting a game,
+   the camera fit, playing moves, the result, Restart, starting a Bloom, the online start-up, the
+   browser-test hook and the player enhancements. Before each move, the tests that pinned exact
+   source lines were rewritten to find the same code by name, with the same promise (32 test files).
+   What stays in main.ts, and why, is in `docs/ARCHITECTURE.md`.
+2. **The Planet's view split** (`world-view.ts` 4,754 → 1,859 lines) into seven parts under
+   `web/src/online/world/` (map paint, gestures, tile bar, key row and window, challenge layer,
+   challenge sheet, geometry). Code moved line for line; a script confirmed every original line
+   landed exactly once. Measured before and after (below).
+3. **Real-database checks in CI.** The 14 real-Postgres test files now run on two throwaway databases
+   with no internet access (`scripts/throwaway-db.sh`, `.github/workflows/database.yml`), so they can
+   never touch the live server. Seven tests were out of date against the owner's rule changes (beta
+   doubled payouts on 26 Oct; free challenges with a tile at stake on 29 Oct) and were rewritten to
+   the current rules; 81 of 81 pass.
+4. **Saves stay in their own channel.** Instead of replacing the storage prefixing (risky for every
+   player's saves), a test now guards it: no shipped file can reach storage except through the
+   prefixed methods (`web/tests/storage-access-guard.test.ts`).
+5. **Quiet polish** (one commit each, all with tests):
+   - Keys no longer stay lit after a tap on phones: hover looks only apply under a real mouse
+     (`fc5cf4e9`, `9c0ef5c2`).
+   - Sentences say "an 8", "an Ash 4", "an Ember 7" (`18d630db`).
+   - The Log in and profile sheets' dark backdrop fades in and out with the sheet (`ce24a333`).
+   - The Planet's tile bar fades out instead of cutting out (`6b723b95`).
+   - A Settings switch stays beside its label on a 320px phone (`0e9c4568`).
+   - Pressed keys no longer dim with a filter, which cost a repaint on every press (`3211f324`).
+   - The final board fits the finish card's window; WATCH REPLAY keeps one line (`39f7b9d2`).
+   - Asking for a newer offline worker can never show up as an error (`60d64f9c`).
+
+### Measurements
+
+Before = `f0e3d131` (pass 1), after = `60d64f9c`; same machine, one probe at a time. Full numbers and
+how each was checked are in `docs/PERFORMANCE-RELIABILITY-2026-11.md`, "0.9 pass 2 re-measure".
+
+| | before | after |
+| --- | --- | --- |
+| Game JavaScript (futa05), gzip | 714,886 bytes | 727,924 bytes (+1.8%) |
+| Board at rest, menu asleep, Planet at rest (also with 3,000 tiles) | no frames | no frames |
+| Memory at the menu, after a forced collection | 9.71 MB | 10.01 MB (fixed, does not grow) |
+| Three offline games: memory after game 3 | 14.26 MB | 14.65 MB (same growth per game) |
+| Effects (Blast + Bomb + Huge cut + Bloom), main-thread work, median of 16 | 7,404 ms | 7,508 ms |
+| Planet pan and pinch (CPU profile, 6 runs) | 6,066 ms sampled | 5,858 ms sampled |
+
+Level where the player feels it: nothing new runs at rest, nothing grows, the Planet's gestures do
+the same work. The split has a small, measured price: 1.8% more to download, 0.3 MB more memory from
+start-up (the code itself: about 1,200 more small functions that read shared state), and about 2% more
+main-thread work during the big effects at 4x CPU. Two readings that first looked worse were chased
+down: the Planet's long tasks depended on which build ran first (reversed, the new build was level or
+better), and the higher memory with 3,000 tiles was uncollected garbage (equal after a collection).
+
+### Checks run
+
+- `npm run check` (typecheck and every unit test: 601 test files, 6,193 tests): green.
+- Builds and asset checks for `futa04`, `futa05` and `futa-test`: green.
+- The release gate's 21 browser suites (they only run in CI on `futa0.5-online`), by hand, one at a
+  time, on the same builds CI uses, including the two iPhone-engine (WebKit) ones: 21 of 21 passed.
+- CI on the work branch (the preview browser suites on Chromium and WebKit, Google sign-in, the
+  online journey): green on the merged code. Two checks there had failed intermittently and are now
+  steady: the tile bar's new fade check sampled its midpoint by time (now held exactly at the
+  midpoint), and the Google sign-in suite raced the online hub opening after sign-in (it failed 4 of
+  the last 25 runs, also before this pass; now 3 of 3 Chromium and 2 of 2 WebKit runs).
+- The database suites: 81 of 81 on the throwaway databases, in their own CI workflow.
+- The four binding performance probes before and after, plus a CPU profile and heap snapshots
+  where a first reading looked worse (above).
+- The polish items each have their own test and browser check (`territory-menu`, `settings-visual`,
+  `finish-fit`, `accounts-email`, `menu-profile`, `territory-challenges`).
+
+### Not done, and why
+
+- **The split's small price** (above: +1.8% download, +0.3 MB, about +2% effect work at 4x CPU) was
+  not won back. The moved modules read shared state through named accessors (`app.settings`), which
+  the minifier cannot shorten and the engine runs a little slower than local names. Hot animation
+  paths can read fixed references once at mount instead; not done here, because it changes moved
+  code, which this pass kept identical on purpose.
+- **The boot sequence** stays in main.ts: two tests pin its order by position, on purpose.
+- **Phone Back gesture** leaves the game instead of closing a sheet, and BACK TO MATCHES wraps at
+  320px: both are wording or behaviour calls for the owner (listed in the report).
+- **Real phones:** nothing here was checked on a physical iPhone or Android phone.
