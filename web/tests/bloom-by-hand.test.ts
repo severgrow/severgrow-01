@@ -38,7 +38,9 @@ describe('bloom by hand', () => {
     expect(main).toMatch(/function cancelSel\(\) \{\s*bloomPick = \[\];/);
     // Beta 0.8 (owner, 2026-11-06, play through): 'outside my Grow step' now also means 'while an animation I
     // must watch plays' (blocking()), not any animation: my own move playing keeps the pick.
-    expect(main).toMatch(/if \(bloomPick\.length && !\(IS_FUTA04 && myTurn\(\) && !blocking\(\) && v\.phase === 'ACT' && bloomKindsWith\(bloomPick\)\.length\)\) bloomPick = \[\];/);
+    // (`bloomPick` is main.ts's live state; code moved to web/src/app/ reads and writes it as
+    // `app.bloomPick`)
+    expect(main).toMatch(/if \((?:app\.)?bloomPick\.length && !\(IS_FUTA04 && myTurn\(\) && !blocking\(\) && v\.phase === 'ACT' && bloomKindsWith\((?:app\.)?bloomPick\)\.length\)\) (?:app\.)?bloomPick = \[\];/);
   });
   it('after a grow, tapping a picked card twice still goes to Throw', () => {
     expect(main).toMatch(/const sameAgain = session\.sel\.card === id \|\| \(bloomPick\.length === 1 && bloomPick\[0\] === id\);/);
@@ -77,7 +79,8 @@ describe('Bloom has its own colour', () => {
     }
   });
   it('every card of the Bloom is lifted, all by the same height (owner, 2026-10-24)', () => {
-    expect(main).toMatch(/const lifted = sel\.card === c\.id \|\| picked\.has\(c\.id\) \|\| bloomPick\.includes\(c\.id\) \|\| inBloom;/);
+    // (`bloomPick` is main.ts's live state, read as `app.bloomPick` from code moved to web/src/app/)
+    expect(main).toMatch(/const lifted = sel\.card === c\.id \|\| picked\.has\(c\.id\) \|\| (?:app\.)?bloomPick\.includes\(c\.id\) \|\| inBloom;/);
     expect(main).toMatch(/const liftWeight = inBloom \? BLOOM_LIFT_WEIGHT : weight;/);
     expect(main).toMatch(/b\.style\.setProperty\('--lift', `\$\{liftOf\(liftWeight\)\.toFixed\(1\)\}px`\);/);
     expect(main).toMatch(/const lift = THUMB\.lift \* \(liftOf\(liftWeight\) \/ 22\);/);
