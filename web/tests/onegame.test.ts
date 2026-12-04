@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { apply, legalActions, newGame, viewFor } from '../../src/engine/index.js';
 import type { State } from '../../src/engine/index.js';
-import { chooseAction } from '../src/bot.js';
+import { GreedyBot } from '../../src/bots/GreedyBot.js';
+const chooseAction = GreedyBot.chooseAction.bind(GreedyBot);
 
 describe('the page plays one game (v0.4)', () => {
   it('bot-vs-bot games on the default rules finish with legal moves only, and use Sprout', () => {

@@ -1,5 +1,5 @@
 // The first-paint cover (owner, 2026-11-06: black until loaded, then one short fade into the menu).
-// Native iOS launch screens precede JavaScript: the apple startup images (logic/splash.ts) cover that.
+// Native iOS launch screens precede JavaScript: the apple startup images (web/build/splash.ts) cover that.
 // (The installed-app re-cover on every app switch was removed: it re-darkened the screen on return.)
 export const BOOT_COVER_MAX_MS = 1500;
 export const BOOT_COVER_FADE_MS = 1000;

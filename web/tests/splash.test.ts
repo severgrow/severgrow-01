@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { splashImages } from '../src/logic/splash.js';
+import { splashImages } from '../build/splash.js';
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const html = readFileSync(at('../index.html'), 'utf8');

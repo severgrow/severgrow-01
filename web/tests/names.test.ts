@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { apply, legalActions, newGame, viewFor } from '../../src/engine/index.js';
 import type { Action, Card, State, View } from '../../src/engine/index.js';
-import { chooseAction } from '../src/bot.js';
+import { GreedyBot } from '../../src/bots/GreedyBot.js';
+const chooseAction = GreedyBot.chooseAction.bind(GreedyBot);
 import { hexName, moveSentence } from '../src/names.js';
 import { chain, fixture } from '../../tests/helpers.js';
 
