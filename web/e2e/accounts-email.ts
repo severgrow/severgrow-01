@@ -181,12 +181,16 @@ try {
   await dismiss.fill('#acct-email-address','dismiss@example.com');await dismiss.click('[data-acct="email-submit"]');await dismiss.waitForSelector('#acct-email-code:not([hidden]):not(:disabled)');
   await dismiss.fill('#acct-email-code','12345678');holdExchange=true;
   const reached=new Promise<void>(resolve=>{reachedExchange=resolve;});
-  let navigations=0;dismiss.on('framenavigated',frame=>{if(frame===dismiss.mainFrame())navigations++;});
+  // "Cannot reload or switch": no new document loads and this one survives. A same-address history
+  // step is allowed: since the phone's Back closes sheets (owner, 2026-12-04), closing the sheet
+  // drops its Back guard with one same-document step, which Playwright also reports as navigated.
+  let reloads=0;dismiss.on('load',()=>{reloads++;});
+  await dismiss.evaluate(()=>{(window as Window&{__sameDocument?:boolean}).__sameDocument=true;});
   await dismiss.click('[data-acct="email-submit"]');await reached;
   check('Close stays usable while sign-in is pending',!(await dismiss.locator('[data-acct="email-close"]').isDisabled()));
   await dismiss.click('[data-acct="email-close"]');await dismiss.waitForSelector('#acct-email',{state:'hidden'});
   releaseExchange!();await dismiss.waitForTimeout(400);
-  check('a dismissed sign-in cannot reload or switch this device',navigations===0&&await dismiss.evaluate(()=>localStorage.getItem('futasaku.account.v1'))===null);
+  check('a dismissed sign-in cannot reload or switch this device',reloads===0&&await dismiss.evaluate(()=>(window as Window&{__sameDocument?:boolean}).__sameDocument===true&&location.pathname==='/'&&localStorage.getItem('futasaku.account.v1')===null));
   await dismiss.close();
   googleOn=true;
   const desktop=await browser.newPage({viewport:{width:1280,height:800}});

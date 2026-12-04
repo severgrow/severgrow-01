@@ -269,8 +269,86 @@ better), and the higher memory with 3,000 tiles was uncollected garbage (equal a
   not won back. The moved modules read shared state through named accessors (`app.settings`), which
   the minifier cannot shorten and the engine runs a little slower than local names. Hot animation
   paths can read fixed references once at mount instead; not done here, because it changes moved
-  code, which this pass kept identical on purpose.
+  code, which this pass kept identical on purpose. *(Pass 3: the effects part was not the split but a
+  `:has()` rule from the polish; fixed. The download and memory parts stand.)*
 - **The boot sequence** stays in main.ts: two tests pin its order by position, on purpose.
 - **Phone Back gesture** leaves the game instead of closing a sheet, and BACK TO MATCHES wraps at
-  320px: both are wording or behaviour calls for the owner (listed in the report).
+  320px: both are wording or behaviour calls for the owner (listed in the report). *(Pass 3: both
+  done.)*
 - **Real phones:** nothing here was checked on a physical iPhone or Android phone.
+
+## Pass 3 (2026-12-04): the owner's five answers
+
+The owner, on the five questions after pass 2: "1 yeah 2 yeah 3 yeah you choose 4 yeah go for it 5
+yeah".
+
+### The way back from pass 3 only
+
+`/test/` before pass 3 is commit **`f183eaff`** (pass 2 plus another session's readable moves, which
+pass 3 keeps). Use the recipe at the top with `f183eaff` in the `read-tree` line. Live (`.com`) is
+still `c500d65c` and is not changed by this pass. Each item below is one commit and can be reverted on
+its own.
+
+### What changed
+
+1. **BACK TO MATCHES fits one line** (`0135d7d2`). The Planet finish card's way-out key says
+   MATCHES; its spoken name is still "Back to matches". `finish-fit` checks that every key's label
+   takes one line at every size.
+2. **The phone's Back closes the open sheet first** (`11b0689f`, `5644cb5c`). While a sheet that can
+   be closed is open (Settings, the menu, Profile, Sign in, How to play, history, the replay, the
+   Planet's panel and challenges, feedback, rematch and the other plain sheets), Back closes it the
+   way the Escape key does, and the game stays. With nothing open, Back leaves as before. Left as
+   before, on purpose or for later: the finish card, the match intro and the who-goes-first draw, a
+   new account's name, the in-match chat panel and the one-time 100-Seeds Planet invitation. A sheet
+   that opened by itself (a link to `#privacy`) is covered from the player's first tap, because
+   Chrome skips history entries a page adds before any tap. Module:
+   `web/src/platform/back-closes-sheet.ts`; tests: `web/tests/back-closes-sheet.test.ts` and
+   `web/e2e/back-gesture.ts` (+ `-ios` on WebKit), both now in CI.
+3. **One sign-in word** (`477dcedd`). The menu key said LOG IN while every sheet said Sign in. It
+   now says SIGN IN everywhere; the tests that pinned LOG IN were rewritten to the new word.
+4. **"placed an 8"** (`f3967d6e`). The Planet's activity feed (server code, `src/server-core/
+   world.ts`) said "placed a 8". It is not in the live server's bundle yet, so no player saw it and
+   no server release is needed.
+5. **The effects cost won back** (`974113d9`). Pass 2 blamed the `main.ts` split for about 2% more
+   work during the big effects. Measured again, the cause was one `:has()` rule from the Settings
+   switch polish, which made every card redraw re-check the spans on the board. The switch rows now
+   carry a plain class; same look. Details below.
+
+### Measurements
+
+Full numbers are in `docs/PERFORMANCE-RELIABILITY-2026-11.md`, "0.9 pass 3".
+
+- **Effects** (Blast + Bomb + Huge cut + Bloom, 4x CPU): elements restyled per run 18,308 (pass 1)
+  → 21,163 (with the rule) → 17,540 (fixed). Main-thread work after the fix is level with pass 1 in
+  two runs of 12 rotated rounds (6,538 vs 6,422 ms and 6,732 vs 6,794 ms), within this machine's
+  noise. One reading stays open and is recorded there: in unminified traces, style time per element
+  is still a little above pass 1, with no single rule behind it.
+- **At rest, hidden, and over three games** (the Back module listens for taps and keys): no frames
+  at rest or while hidden, the same idle cost, the same memory per game (13.63 / 14.45 / 14.73 MB
+  after games 1 / 2 / 3, against 13.62 / 14.41 / 14.71 before). The page has six more listeners,
+  the module's own, added once.
+- **Server bundle:** rebuilt and byte-identical to the committed one (item 4 does not reach it).
+
+### Checks run
+
+- `npm run check` (typecheck and every unit test: 604 test files, 6,228 tests): green.
+- Builds and asset checks for `futa04`, `futa05` and `futa-test`: green.
+- Browser suites on the same builds CI uses: `back-gesture` (32 checks) and its WebKit twin
+  `back-gesture-ios` (32), `settings-visual` (six sizes), `finish-fit` (432 checks), `menu-profile`
+  and `accounts-email` (30): all pass. `accounts-email` (it runs only in the scheduled extra
+  workflow, not on each push) first failed one check: it counted every history step as a reload, and
+  closing a sheet now takes one same-address step to drop its Back guard. The check now counts what
+  it promises: no new page loads, the same page survives, no account is stored.
+  `accounts-google` runs in CI.
+- CI on the work branch, both browser tiers. Two checks failed once and passed on the next run with
+  no change (the Google sign-in callback on WebKit, and the cold-start timing at 2,650 ms against
+  2,500); one job could not start because the runner failed to install WebKit's system packages.
+- The performance probes for this pass's changes, before and after (above), and the server bundle
+  rebuilt byte-identical.
+
+### Not done, and why
+
+- **The in-match chat panel and the 100-Seeds invitation** are not closed by Back yet (above).
+  Both would need their own Escape behaviour checked first.
+- **Real phones:** nothing here was checked on a physical iPhone or Android phone. Back was checked
+  in Chromium and in WebKit (the iPhone's engine) in the browser suites, not with a real gesture.
