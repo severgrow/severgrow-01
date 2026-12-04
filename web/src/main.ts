@@ -24,7 +24,6 @@ import { showLiveStrike } from './ui/live-strike.js';
 import { readAppViewport } from './ui/app-viewport.js';
 import { mountRootFlags } from './ui/root-flags.js';
 import { mountCardTip } from './ui/card-tip.js';
-import { lightLessonRanks } from './player/lesson-rank-light.js';
 import { mountMatchChat } from './online/chat/view.js';
 import { getOnlineSession, isOnlineDuel, setOnlineSession } from './online/duel-runtime.js';
 import { hideLobbySurfaces } from './online/lobby-exit.js';
@@ -54,10 +53,10 @@ import { pulseAmbientLight } from './ui/ambient-light.js';
 import type { OutcomeLight } from './player/atmosphere.js';
 import { planetSnapshot } from './online/world-planet.js';
 import { SEED_BALANCE_KEY, parseBalance } from './logic/finish-window.js';
-import { EMPTY_SEL, futa04OneTap, heldMoveSign, kindCards, kindOf, moveButtons, onlyChoice, playNow, playNowBlast, targetHexes, usableCards } from './logic/interaction.js';
+import { EMPTY_SEL, futa04OneTap, heldMoveSign, kindCards, moveButtons, onlyChoice, playNow, playNowBlast, targetHexes, usableCards } from './logic/interaction.js';
 import type { Sel } from './logic/interaction.js';
 import { fruitCardState } from './logic/fruitcard.js';
-import { ONBOARDING_LEVELS, guideKey, onboardGuide, revealTierFor } from './logic/onboarding.js';
+import { ONBOARDING_LEVELS } from './logic/onboarding.js';
 // The campaign's suggestion: a slight cream halo on PLAY and LEVEL <n> (menu/suggestion.ts).
 import { installMenuSuggestion } from './menu/suggestion.js';
 import { placedHexKeys } from './logic/tap-why.js';
@@ -71,7 +70,6 @@ import {
 import type { Combo } from './logic/draw.js';
 import { TIPS_KEY, bloomHintGroups, parseTips } from './logic/tips.js';
 import type { TipId as FirstTip } from './logic/tips.js';
-import { finalTurns } from './logic/endgame.js';
 import { breakdownOf, raceShare, raceWords } from './logic/race.js';
 import { REPLAY_BEAT_MS, REPLAY_SPEED, actorOf, involvedKeys, nudgeToward, replayDurationScale } from './logic/opponent.js';
 import { playsThrough } from './logic/play-through.js';
@@ -101,7 +99,6 @@ import { SKIN_SWITCH, boardSidesFor, provideCampaignClears, setCampaignSkins, se
 import { mountSkinFeel, preloadSets } from './ui/skin-feel.js';
 import type { Thumb } from './logic/layout.js';
 import { comboGroups, handOrder } from './logic/hand.js';
-import { guideTarget } from './logic/guide.js';
 import { howToReferenceHtml } from './logic/howto-reference.js';
 import { mountInstallPrompt } from './logic/install.js';
 import { mountAppWindowButton } from './logic/app-window.js';
@@ -121,24 +118,20 @@ import { describe, resultReason, resultTitle } from './logic/log.js';
 import { SAVE_KEY, decodeSave, encodeSave } from './logic/persist.js';
 import { tapAgainPlays, throwFlight, throwPileAction } from './logic/throw-pile.js';
 import {
-  goalReachable, lessonAllows, lessonBeat, openingDisplay, lessonFor, lessonIsFree, lessonLocked, lessonOffersBloom, lessonOpening,
-  presentedLessonBeat, suggestMove, LESSONS,
+  lessonAllows, lessonFor, lessonOpening,
+  suggestMove, LESSONS,
 } from './lessons/lessons.js';
 import type { Beat, Lesson } from './lessons/lessons.js';
 import { FINAL_LESSON } from './lessons/final.js';
 import { lessonOpponentAction } from './lessons/opponent.js';
-import { tapAnswer } from './lessons/answer.js';
-import { litTarget, litTargetAndQuiet, tapOf } from './lessons/lesson-view.js';
 import { LESSON_BREATH_ID } from './player/lesson-breath.js';
-import { LESSON_META_KEY, decodeLessonMeta, encodeLessonMeta, lessonResumable } from './lessons/lesson-save.js';
+import { LESSON_META_KEY, decodeLessonMeta, lessonResumable } from './lessons/lesson-save.js';
 import {
-  LESSON_MASTERY_KEY, LESSON_VERSION, actionKindOf, decodeMastery, displayTier, encodeMastery,
-  helloSeen, recordAction, recordHello,
+  LESSON_MASTERY_KEY, LESSON_VERSION, actionKindOf, decodeMastery,
+  recordAction,
 } from './lessons/mastery.js';
 import type { ActionKind, LessonTier, Mastery, PowerKind } from './lessons/mastery.js';
 import { createIdleWatch } from './lessons/idle.js';
-import { lessonVoiceFor } from './lessons/lesson-voice.js';
-import { SMALL_HOMES } from './lessons/authored.js';
 import type { Loaded } from './logic/persist.js';
 // Campaign mode (the primary offline experience). Progress and the campaign match save are separate
 // from the classic save; `overridesForMatch` is the offline-only seam that lets a level pass terrain.
@@ -185,17 +178,13 @@ import {
   allowedSelectorsForLesson, mountTutorialGate,
 } from './logic/tutorial-gate.js';
 import type { TutorialGate } from './logic/tutorial-gate.js';
-import { matchIntel, openingPublicDiscard } from './logic/match-intel.js';
 import { discardArrival } from './ui/discard-arrival.js';
 import {setData,setStyle} from './ui/dom-update.js';
-import type { GlassSurface, IntelGuide, IntelTabId } from './player/glass-surface.js';
-import { intelTips, nearestRule, ruleCards } from './logic/intel-guide.js';
+import type { GlassSurface } from './player/glass-surface.js';
 import { cancelStarterRitual, isStarterRitualPlaying, playStarterRitual } from './player/starter-ritual.js';
 import { bloomMelody, melodyKey } from './logic/sound-play.js';
 import { offlineRitualKey, onlineRitualKey, playsStarterRitual, starterRitualView } from './logic/starter-ritual.js';
 import type { StarterRitualView } from './logic/starter-ritual.js';
-import { STUCK_MS, hintFor, hintWeight, isRoutineHint } from './logic/hint.js';
-import type { Hint } from './logic/hint.js';
 import { CONFIRM_MODES, forecastMove, needsConfirm } from './logic/forecast.js';
 import { hapticFor, settleFor, undoPitches } from './logic/feedback.js';
 import { pileCountState, pileStates, stackLayers } from './logic/piles.js';
@@ -257,9 +246,6 @@ import { bannerOpts, turnTone } from './logic/turnbanner.js';
 import { CAMPAIGN, FRUIT, GAME_TITLE, HELP, INSTALL, LESSON, MENU, ONLINE, OPP, PAUSE, PLANET, PILES, SETTINGS, SHOW_MENU_TAGLINE, TAP_WHY, TUTORIAL, TUTORIAL_REPLAY } from '../../src/strings.js';
 import { strangleFinish } from './logic/landmark.js';
 import { pulseLandmark } from './ui/landmarks.js';
-import { debugLines, isDebug } from './logic/debug.js';
-import { NOTES_KEY, emptyNotes, noteEvent, notesSummary } from './logic/playnotes.js';
-import type { NoteEvent, Notes } from './logic/playnotes.js';
 import { NOTHING_TO_PLAY, opponentBeats, skipPlan } from './logic/emptyturn.js';
 // The finish card's leading action per mode (online rematch / next level / try again), decided in
 // one pure place so the whole matrix is unit-tested (owner direction, 2026-10-16).
@@ -295,6 +281,7 @@ import { mountMatchKeys } from './app/match-keys.js';
 import { mountBloomPaint } from './app/bloom-paint.js';
 import { mountLayout } from './app/layout.js';
 import { mountMatchRender } from './app/match-render.js';
+import { mountLessons } from './app/lessons.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -5884,1331 +5871,74 @@ function theirHomeState(v: View, legal: readonly Action[]): { theirOpen: number;
   return { theirOpen, canWinNow };
 }
 
-// ---------- levels 1-10: the lessons ----------
-// Levels 1-10 ARE the tutorial (owner, FUTASAKU /3). Each opens from an authored position
-// (lessons/authored.ts), plays a gentle scripted opponent (lessons/opponent.ts) and is guided by
-// beats read from the live game (lessons/lessons.ts). Words go only in the glass window or the
-// LED; the map itself only ever gets a small ring where a tap landed.
+// ---------- levels 1-10: the lessons (app/lessons.ts) ----------
 
-/** The lesson of the match on screen, or null (any other level, mode, the Tutorial, online). */
-function lessonActive(): Lesson | null {
-  if (!lessonNow || !session || !campaignLevel || campaignLevel.number !== lessonNow.level) return null;
-  if (coach.tutorial || isOnlineDuel() || watching) return null;
-  return lessonNow;
-}
-
-/**
- * While a lesson's opponent plays, the lesson's live status line ("WAIT") owns the display.
- *
- * A bot move's own play fact (`OPP +3`, `CUT-2`, `+2` for its Bloom) is board feedback, not a
- * second instruction: it used to overwrite the WAIT line, and because the lesson's paint key had
- * not changed it was never put back, so the sign sat silent for the rest of their turn. One steady
- * cue is the rule (the same one the lesson's other action lines follow). The result still speaks:
- * that event is handled by the finish path after `phase === 'GAME_OVER'`, which this excludes.
- */
-function lessonOpponentCueOwnsDisplay(): boolean {
-  return !!lessonActive() && !!session && session.state.actor !== HUMAN && session.state.phase !== 'GAME_OVER';
-}
-
-/** Levels 1-4 never show a Bloom in any form: no button, no glow, no bracket, no gold pile. */
-function bloomsShown(): boolean {
-  const l = lessonActive();
-  return !l || lessonOffersBloom(l);
-}
-
-function saveLessonMeta() {
-  if (!lessonNow) return;
-  // A tutorial replay never writes the campaign lesson notes: which explanations the player has
-  // already read belongs to the level they are actually working on (owner, 2026-10-24).
-  if (tutorialReplay) return;
-  store.set(LESSON_META_KEY, encodeLessonMeta({ level: lessonNow.level, version: lessonNow.version, seen: [...lessonSeen] }));
-}
-
-function saveLessonMastery() {
-  // ...and neither does it touch the mastery record the campaign lessons read for their pace.
-  if (tutorialReplay) return;
-  store.set(LESSON_MASTERY_KEY, encodeMastery(lessonMastery));
-  lessonPowerSeen = new Set(lessonMastery.hellos);
-}
-
-/** A new level starts with its own runtime state; the learned counts persist across levels. */
-function resetLessonRuntime() {
-  lessonIdle = false;
-  lessonIdleStage = 0;
-  lessonIdleWatch.stop();
-  lessonWrongInStep = 0;
-  lessonEscalated = false;
-  lessonTierShown = 'silent';
-  lessonTierKind = null;
-  lessonShownBeatId = '';
-  lessonHelloNow = null;
-  clearTimeout(lessonHelloTimer);
-  lessonHelloTimer = 0;
-  lessonStageUntil = 0;
-  clearTimeout(lessonStageTimer);
-  lessonStageTimer = 0;
-}
-
-/** ~1.2 s: the level number and name, skippable by a tap; the board is not live yet. */
-function startLessonStage() {
-  if (!lessonNow || !campaignLevel) return;
-  lessonStageUntil = performance.now() + 1200;
-  lessonShownKey = '';
-  clearTimeout(lessonStageTimer);
-  lessonStageTimer = window.setTimeout(() => {
-    lessonStageUntil = 0;
-    lessonStageTimer = 0;
-    lessonShownKey = '';
-    render();
-    // The safety net starts when the board becomes live, not during the intro.
-    lessonArmIdle();
-  }, 1200);
-  render();
-}
-
-function lessonStageActive(): boolean {
-  return !!lessonNow && performance.now() < lessonStageUntil;
-}
-
-function skipLessonStage(): boolean {
-  if (!lessonStageActive()) return false;
-  lessonStageUntil = 0;
-  clearTimeout(lessonStageTimer);
-  lessonStageTimer = 0;
-  lessonShownKey = '';
-  render();
-  lessonArmIdle();
-  return true;
-}
-
-/** A Bloom or a Blast is being placed: its tiles are the next touch. */
-function lessonPlacing(): 'bloom' | 'blast' | null {
-  if (!session) return null;
-  const kind = session.sel.kind ?? '';
-  if (kind.startsWith('bloom-mega')) return 'blast';
-  if (kind.startsWith('bloom-') || draw.shape.length) return 'bloom';
-  return null;
-}
-
-function lessonCtx() {
-  const pending = session?.pending;
-  // Keep the hello currently on screen visible until the next action, even though it is already
-  // remembered; every other render is silent about it.
-  const powerSeen = new Set(lessonPowerSeen);
-  if (lessonHelloNow) powerSeen.delete(lessonHelloNow);
-  return {
-    card: session?.sel.card ?? null,
-    placing: lessonPlacing(),
-    throwPending: pending?.t === 'Discard' ? pending.card : null,
-    seen: lessonSeen as ReadonlySet<string>,
-    powerSeen: powerSeen as ReadonlySet<PowerKind>,
-  };
-}
-
-let lessonRepeat: { text: string; example: 'bloom' | null } | null = null;
 let lessonRepeatOpen = false;
-let lessonRepeatCuePending = false;
-let lessonRepeatCueUntil = 0;
-let lessonRepeatCueTimer = 0;
-
-function paintLessonRepeatCue(key: HTMLElement | null) {
-  if (key && lessonRepeatCuePending) {
-    lessonRepeatCuePending = false;
-    lessonRepeatCueUntil = performance.now() + 2000;
-    clearTimeout(lessonRepeatCueTimer);
-    lessonRepeatCueTimer = window.setTimeout(() => paintLessonRepeatCue(null), 2000);
-  }
-  for (const control of [$('tool-undo'), $('tool-replay')]) {
-    control.classList.toggle('lesson-replay-nudge', control === key && performance.now() < lessonRepeatCueUntil);
-  }
-}
-
-function resetLessonRepeat() {
-  lessonRepeat = null;
-  lessonRepeatOpen = false;
-  lessonRepeatCuePending = false;
-  lessonRepeatCueUntil = 0;
-  clearTimeout(lessonRepeatCueTimer);
-  paintLessonRepeatCue(null);
-}
-
-function rememberLessonExplanation(id: string) {
-  const beat = lessonBeatNow;
-  if (beat?.id !== id || !beat.explain || !beat.line) return;
-  lessonRepeat = {
-    text: beat.line,
-    example: id === '5:intro:bloom-cards' ? 'bloom' : null,
-  };
-  lessonRepeatCuePending = true;
-}
-
-function canRepeatLesson(): boolean {
-  return !!lessonRepeat && !!lessonActive() && !guidanceOff() && !openSheet &&
-    !busy() && !lessonStageActive() && session?.state.phase !== 'GAME_OVER';
-}
-
-function toggleLessonRepeat() {
-  if (!lessonRepeatOpen && !canRepeatLesson()) return;
-  lessonRepeatOpen = !lessonRepeatOpen;
-  if (lessonRepeatOpen) {
-    lessonRepeatCueUntil = 0;
-    clearTimeout(lessonRepeatCueTimer);
-  }
-  lessonShownKey = '';
-  render();
-}
-
-const LESSON_REPEAT_LABEL = 'Replay lesson instruction';
-
-/** An explanation was read: it never shows again in this level (kept across a refresh). */
-function lessonMarkSeen(id: string) {
-  if (lessonSeen.has(id)) return;
-  rememberLessonExplanation(id);
-  lessonSeen.add(id);
-  saveLessonMeta();
-  lessonShownKey = '';
-  render();
-}
-
-/**
- * The same, for the tap that is ALSO the move. The seen set is updated at once (so the game's own
- * render already drops the sentence), but the repaint waits until the gesture has been delivered:
- * a render inside pointerdown would replace the tapped card or pile before the game reads it, and
- * the move would be lost. So: flush on the click that ends this gesture, never before.
- */
-let lessonSeenFlush = 0;
-function lessonMarkSeenAfterTap(id: string) {
-  if (!lessonSeen.has(id)) {
-    rememberLessonExplanation(id);
-    lessonSeen.add(id);
-    saveLessonMeta();
-  }
-  lessonShownKey = '';
-  if (lessonSeenFlush) return;
-  const flush = () => {
-    if (!lessonSeenFlush) return;
-    window.clearTimeout(lessonSeenFlush);
-    lessonSeenFlush = 0;
-    document.removeEventListener('pointerup', after, true);
-    document.removeEventListener('pointercancel', after, true);
-    document.removeEventListener('click', after, true);
-    render();
-  };
-  const after = () => {
-    if (!lessonSeenFlush) return;
-    // Next task, so the game's own click handler has already run on the node we must not replace.
-    window.setTimeout(flush, 0);
-  };
-  document.addEventListener('pointerup', after, true);
-  document.addEventListener('pointercancel', after, true);
-  document.addEventListener('click', after, true);
-  // A gesture that never ends (a cancelled pointer, a keyboard activation) still closes the box.
-  lessonSeenFlush = window.setTimeout(flush, 600);
-}
-
-/**
- * The safety net: 6 s WHISPER, 12 s GUIDE, 20 s the light guide. Any input resets all three. The
- * watch reports the stage; render turns it into at least that tier for the current move.
- */
-function lessonArmIdle() {
-  if (lessonIdle) {
-    lessonIdle = false;
-    lessonIdleStage = 0;
-  }
-  if (!lessonActive()) { lessonIdleWatch.stop(); return; }
-  lessonIdleWatch.reset();
-}
-
-/** A second wrong tap on this step raises the tier until the step changes or a move is made. */
-function lessonWrongTap() {
-  lessonWrongInStep++;
-  if (lessonWrongInStep < 2 || lessonEscalated) return;
-  lessonEscalated = true;
-  lessonShownKey = '';
-  render();
-}
-
-/** One short answer to a tap: on the display (never in the info box), a ring at the spot. */
-function lessonSay(text: string, x: number | null, y: number | null) {
-  lessonAnswerSeq++;
-  if (x !== null && y !== null && !settings.reduceMotion) {
-    const ring = document.createElement('div');
-    ring.className = 'lesson-tap-ring';
-    ring.setAttribute('aria-hidden', 'true');
-    ring.style.left = `${x}px`;
-    ring.style.top = `${y}px`;
-    document.body.append(ring);
-    window.setTimeout(() => ring.remove(), 650);
-  }
-  lessonAnswerText = text;
-  lessonShownKey = '';
-  clearTimeout(lessonAnswerTimer);
-  lessonAnswerTimer = window.setTimeout(() => {
-    lessonAnswerText = '';
-    lessonShownKey = '';
-    render();
-  }, 2200);
-  // Priority 40 clears the lesson's quiet mode, so an answer is always read.
-  smartCockpit?.event({ message: text.toUpperCase(), priority: 40, duration: 1800 });
-  render();
-}
-
-/**
- * Every tap during a lesson is read once, before the game sees it. An explanation moves on with a
- * tap anywhere — and a tap ON the lit thing both reads the sentence and performs the move on the
- * same gesture (owner, 2026-10-20: "the first tap with this window open - if tapped on the
- * highlighted item works first time - no double taps needed"). A tap that cannot do anything gets
- * its answer. In levels 1-3 (locked) a tap that is not the lit one does not reach the game at all;
- * from level 4 on the game takes every legal tap (a different legal move is the player's choice)
- * and only the answer is added.
- */
-let lessonVeto = false;
-
-/**
- * A tap on an explanation's lit thing that would really do something: the lit target itself or one
- * of its quiet alternatives, and the same answer the game gives on the next tap (no refusal).
- * A home, a rock or the display that is only being explained is not a move: that tap dismisses.
- */
-function lessonTapMoves(beat: Beat, target: Element, e: Event, locked: boolean): boolean {
-  if (!session) return false;
-  const selectors = litTargetAndQuiet(beat.lit, SMALL_HOMES).selectors;
-  if (!selectors.length || !target.closest(selectors.join(', '))) return false;
-  const pe = e as PointerEvent;
-  const keyAt = () => (Number.isFinite(pe.clientX) ? board.keyAtClient(pe.clientX, pe.clientY) : null);
-  const tap = tapOf(target as never, keyAt);
-  if (tap.t === 'other') return false;
-  return tapAnswer(session.state, session.sel.card, tap, beat.lit, locked, !!lessonPlacing()) === null;
-}
-
-function lessonDecide(e: Event): boolean {
-  const lesson = lessonActive();
-  if (!lesson || !session || openSheet || session.state.phase === 'GAME_OVER') return false;
-  const target = e.target as Element | null;
-  if (!target?.closest?.('#game')) return false;
-  // The caption is pointer-events:none, so a tap over it arrives at the board beneath: nothing
-  // in the lesson's info box can swallow a tap (there are no buttons in it).
-  if (target.closest('#hud, #hud-menu, #futasaku-glass, #gameover, .sheet, #scrim, [data-lesson-repeat]')) return false;
-  if (lessonRepeatOpen) {
-    toggleLessonRepeat();
-    return true;
-  }
-  const guided = !guidanceOff();
-  const beat = lessonBeatNow;
-  const free = lessonIsFree(lesson);
-  const lockedNow = lessonLocked(lesson, session.state) && guided;
-  if (guided && beat?.explain) {
-    // The lit thing is the move: one tap reads the sentence AND plays it. Never the dwell guard
-    // here — that guard exists for a tap meant for the move that just happened, and this tap is
-    // aimed at the thing the lesson is pointing at now.
-    if (lessonTapMoves(beat, target, e, lockedNow)) {
-      lessonMarkSeenAfterTap(beat.id);
-      return false;
-    }
-    // A FREE lesson (level 9) is a real game: its one line must never hold a tap. The sentence
-    // closes AND the same tap reaches the game, so the first Draw is never swallowed by the box.
-    if (free) {
-      lessonMarkSeenAfterTap(beat.id);
-      return false;
-    }
-    // THE READING FLOOR (owner, 2026-10-21): the explanation is up for at least 3 s before a
-    // DISMISSING tap can take it away. Taps that are not a move are swallowed inside that floor, so
-    // a sentence cannot be lost to a stray finger. Deliberately scoped to DISMISSAL only — the lit
-    // target above still plays the move on one tap, because the owner also requires that (making
-    // the lit thing wait would recreate the "my first tap did nothing" bug). The old floor was
-    // 650 ms, which only stopped a tap aimed at the move that had just happened.
-    if (performance.now() - lessonExplainAt < LESSON_READ_MS) {
-      // A refused dismissal must still be ACKNOWLEDGED. A swallowed tap with no feedback is the
-      // "my first tap did nothing" smell the owner reported in the same breath, and the random-tap
-      // robustness check caught it: the tap changed nothing and said nothing. A single quiet pulse
-      // of the caption says "I felt that, the sentence stays a moment" without adding words.
-      lessonAckFloor();
-      return true;
-    }
-    lessonMarkSeen(beat.id);
-    return true;
-  }
-  const pe = e as PointerEvent;
-  const keyAt = () => (Number.isFinite(pe.clientX) ? board.keyAtClient(pe.clientX, pe.clientY) : null);
-  const tap = tapOf(target as never, keyAt);
-  const x = Number.isFinite(pe.clientX) && pe.clientX ? pe.clientX : null;
-  const y = Number.isFinite(pe.clientY) && pe.clientY ? pe.clientY : null;
-  // My own move still settling: the game fast-forwards on a tap, as everywhere. Nothing to answer.
-  if (busy() && session.state.actor === HUMAN) return false;
-  if (!myTurn()) {
-    if (tap.t === 'other') return false;
-    lessonSay(LESSON.theirTurnNow, x, y);
-    return lessonLocked(lesson, session.state);
-  }
-  const locked = lockedNow;
-  if (tap.t === 'other') {
-    // A control that is not the lit one (Undo, sort, Bloom) does not react in the locked levels.
-    if (locked && target.closest('button') && !(beat?.lit.t === 'bloom' && target.closest('#smart-bloom'))) {
-      lessonSay(LESSON.tapLit, x, y);
-      return true;
-    }
-    return false;
-  }
-  // The Throw pile throws the waiting card; with none waiting it would do nothing, so say why.
-  const throwsNothing = tap.t === 'discard' && session.state.phase === 'DISCARD'
-    && !throwPileAction(session.state.phase, session.pending, session.legal);
-  let showRanks: (() => void) | undefined;
-  const answer = throwsNothing ? LESSON.pickFirst : tapAnswer(
-    session.state, session.sel.card, tap, guided ? beat?.lit ?? null : null, locked, !!lessonPlacing(),
-    guided ? (card, key) => {
-      if (motionOn() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        showRanks = () => lightLessonRanks(card, key);
-      }
-    } : undefined,
-  );
-  if (!answer) return false;
-  lessonSay(answer, showRanks ? null : x, showRanks ? null : y);
-  lessonWrongTap();
-  showRanks?.();
-  return locked;
-}
-function lessonCapture(e: Event) {
-  if (!lessonActive()) return;
-  if (lessonStageActive()) {
-    // A tap skips the intro. The pause menu is the one control that must ALSO act on that tap:
-    // the tutorial gate keeps it reachable for exactly this reason (leaving a level), and eating
-    // the press made it cost two taps. The stage still skips, then the button's own click runs.
-    if (e.type === 'pointerdown' && (e.target as Element | null)?.closest?.('#hud-menu')) {
-      skipLessonStage();
-      return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-    if (e.type === 'pointerdown') {
-      lessonVeto = true;
-      skipLessonStage();
-    } else if (e.type === 'click') {
-      lessonVeto = false;
-    }
-    return;
-  }
-  lessonArmIdle();
-  const stop = () => {
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-  };
-  if (e.type === 'pointerdown') {
-    lessonVeto = lessonDecide(e);
-    if (lessonVeto) stop();
-    return;
-  }
-  // A keyboard click has no pointer before it: it is decided on its own.
-  if (e.type === 'click' && (e as MouseEvent).detail === 0) {
-    if (lessonDecide(e)) stop();
-    return;
-  }
-  if (lessonVeto) stop();
-  if (e.type === 'click') lessonVeto = false;
-}
-for (const name of ['pointerdown', 'pointerup', 'click', 'touchend'] as const) {
-  document.addEventListener(name, lessonCapture, { capture: true, passive: false });
-}
-
-/** Mark the last three Draw cards with a steady amber count in lessons. */
-function syncLessonPile(st: State | null) {
-  const low = !!st && !!lessonActive() && st.deck.length > 0 && st.deck.length <= 3 && st.phase !== 'GAME_OVER';
-  $('deck').classList.toggle('lesson-pile-low', low);
-}
-
-let lessonPlateTimer = 0;
-
-/**
- * ONE info box for lessons: a caption floating over the felt. It holds an explanation sentence
- * only — no title, no mission, no buttons. `pointer-events:none` (CSS) lets every tap through.
- */
-function lessonPlate(): HTMLElement {
-  let plate = document.getElementById('lesson-plate');
-  if (plate) return plate;
-  plate = document.createElement('div');
-  plate.id = 'lesson-plate';
-  plate.hidden = true;
-  plate.setAttribute('role', 'status');
-  // One box: the sentence, then (on the Bloom lesson only) a small static example inside it.
-  plate.innerHTML = '<p class="lesson-copy"></p><div class="lesson-example" hidden aria-hidden="true"></div>';
-  document.body.append(plate);
-  window.addEventListener('resize', () => placeLessonPlate(), { passive: true });
-  return plate;
-}
-
-/** The owner-approved Bloom example: a set (same number, three suits) and a run (three in order). */
-const BLOOM_EXAMPLE_SET: readonly Card[] = Object.freeze([
-  { id: -501, suit: 0, rank: 3 }, { id: -502, suit: 1, rank: 3 }, { id: -503, suit: 2, rank: 3 },
-]);
-const BLOOM_EXAMPLE_RUN: readonly Card[] = Object.freeze([
-  { id: -511, suit: 0, rank: 3 }, { id: -512, suit: 0, rank: 4 }, { id: -513, suit: 0, rank: 5 },
-]);
-/** The same face the hand draws with, only smaller. No new art. */
-const lessonExampleFace = (c: Card) =>
-  `<span class="card lesson-example-card ${suitClass(c)}" aria-hidden="true">${cardFace(c)}</span>`;
-const lessonExampleRow = (cards: readonly Card[], cls: string) =>
-  `<span class="lesson-example-row ${cls}">${cards.map(lessonExampleFace).join('')}</span>`;
-
-/**
- * Put the static example under the sentence — never a second overlay, never an animation. The run
- * row is dropped when the box would grow past a third of the screen, so the map keeps its room.
- */
-function setLessonExample(kind: 'bloom' | null) {
-  const plate = lessonPlate();
-  const box = plate.querySelector<HTMLElement>('.lesson-example');
-  if (!box) return;
-  const on = kind === 'bloom';
-  box.hidden = !on;
-  if (!on) {
-    box.replaceChildren();
-    delete box.dataset.kind;
-    plate.classList.remove('example-tight');
-    return;
-  }
-  if (box.dataset.kind !== 'bloom') {
-    box.innerHTML = lessonExampleRow(BLOOM_EXAMPLE_SET, 'lesson-example-set')
-      + lessonExampleRow(BLOOM_EXAMPLE_RUN, 'lesson-example-run');
-    box.dataset.kind = 'bloom';
-  }
-  const run = box.querySelector<HTMLElement>('.lesson-example-run');
-  if (run) run.hidden = false;
-  // Fit decides again on every new beat: placeLessonPlate() calls fitLessonExample().
-  plate.classList.remove('example-tight');
-  const budget = Math.min(220, Math.round(innerHeight * 0.34));
-  if (plate.offsetHeight > budget && run) {
-    run.hidden = true; // one compact row still shows the set
-    plate.classList.add('example-tight');
-  }
-}
-
-type PlateEl = HTMLElement & {
-  _avoid?: readonly string[];
-  _lessonBox?: { left: number; right: number; top: number; bottom: number; width: number; height: number };
-};
-type Spot = { l: number; t: number; r: number; b: number };
-
-/** The plate may use this much room at the viewport's side, and this gap from the header. */
-const PLATE_MARGIN = 8;
-const PLATE_GAP = 6;
-const PLATE_MAX_WIDTH = 420;
-/** Controls the caption must never sit on, whatever the light is doing. */
-const PLATE_KEEP_CLEAR = ['#hud', '#hud-menu', '#hud-window', '#hud-brand', '#deck', '#discard', '#hand', '#smart-led', '#smart-bloom-button', '#moves', '#smart-context', '#dock'] as const;
-
-function hideLessonPlate() {
-  const plate = document.getElementById('lesson-plate') as PlateEl | null;
-  if (plate) {
-    plate.hidden = true;
-    delete plate._lessonBox;
-    const example = plate.querySelector<HTMLElement>('.lesson-example');
-    if (example) { example.hidden = true; example.replaceChildren(); delete example.dataset.kind; }
-    plate.classList.remove('example-tight');
-    setLessonRestart(plate, false);
-  }
-  unwatchPlateSettle();
-}
-
-/**
- * The camera eases after a beat, so a plate placed on the geometry of that instant can be left
- * beside where the lit thing finally lands. The board's own viewBox is the camera: one observer,
- * debounced, re-places the plate once the camera stops. It never measures per frame (only after a
- * quiet spell), leaves nothing behind when the plate hides, and is the event-driven form of the
- * "correct once the camera has settled" call that has always followed a new sentence.
- */
-let plateWatch: MutationObserver | null = null;
-let plateSettle = 0;
-function watchPlateSettle() {
-  const svg = document.getElementById('board');
-  if (!svg || plateWatch) return;
-  plateWatch = new MutationObserver(() => {
-    if (plateSettle) clearTimeout(plateSettle);
-    plateSettle = window.setTimeout(() => {
-      plateSettle = 0;
-      const plate = document.getElementById('lesson-plate');
-      if (plate && !(plate as HTMLElement).hidden) placeLessonPlate();
-    }, 120);
-  });
-  plateWatch.observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
-}
-function unwatchPlateSettle() {
-  if (plateSettle) clearTimeout(plateSettle);
-  plateSettle = 0;
-  plateWatch?.disconnect();
-  plateWatch = null;
-}
-
-/** A box for an element that is actually on screen, or null. */
-const plateBox = (el: Element | null): Spot | null => {
-  if (!el) return null;
-  // A painted tile may overhang its rule cell or carry a temporary SVG effect. The
-  // caption follows the fixed hex geometry so those decorative bounds cannot send it
-  // to an unrelated part of the screen during Grow and Bloom.
-  const target = el.matches('.hex-cell') ? el.querySelector(':scope > path.hex') ?? el : el;
-  const r = target.getBoundingClientRect();
-  if (r.width < 4 || r.height < 4) return null;
-  return { l: r.left, t: r.top, r: r.right, b: r.bottom };
-};
-const boxesOverlap = (a: Spot, b: Spot) =>
-  a.l < b.r - 0.5 && a.r > b.l + 0.5 && a.t < b.b - 0.5 && a.b > b.t + 0.5;
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-
-/**
- * Put the wide caption in an empty gap: under the header, clear of the hexes and of every cockpit
- * control, and never on the lit thing. Where the map leaves no gap at all (a short phone), take the
- * gap with the fewest hexes under it — still never on the light, a control, or the header.
- *
- * This runs when the words change, on resize and once after the camera settles, never per frame.
- */
-function placeLessonPlate() {
-  const plate = document.getElementById('lesson-plate') as PlateEl | null;
-  if (!plate || plate.hidden) return;
-  const hud = document.querySelector('#game > .hud');
-  if (!hud) return;
-  const vw = innerWidth;
-  const vh = innerHeight;
-  const sideLayout = document.documentElement.dataset.layout === 'side';
-  // Desktop (owner, 2026-11-11: "make the lesson windows be bigger, adjusting to any screen"): the box
-  // and its words grow with the window in the side layout (1x at 1280x800, up to 1.8x); phones keep 1x.
-  const scale = sideLayout ? Math.max(1, Math.min(1.8, Math.min(vw / 1280, vh / 800) * 1.25)) : 1;
-  plate.style.setProperty('--plate-scale', scale.toFixed(3));
-  const width = Math.round(Math.max(0, Math.min(PLATE_MAX_WIDTH * scale, vw - 2 * PLATE_MARGIN)));
-  plate.style.width = `${width}px`;
-  const h = Math.ceil(plate.offsetHeight);
-
-  const hexes: Spot[] = [];
-  for (const el of document.querySelectorAll('#board .hex-cell')) {
-    const spot = plateBox(el);
-    if (spot) hexes.push(spot);
-  }
-  const lit: Spot[] = [];
-  for (const sel of plate._avoid ?? []) {
-    const spot = plateBox(document.querySelector(sel));
-    if (spot) lit.push(spot);
-  }
-  const controls: Spot[] = [];
-  for (const sel of PLATE_KEEP_CLEAR) {
-    const spot = plateBox(document.querySelector(sel));
-    if (spot) controls.push(spot);
-  }
-  const dock = plateBox(document.getElementById('dock'));
-  const topMin = Math.max(PLATE_MARGIN, Math.round(hud.getBoundingClientRect().bottom + PLATE_GAP));
-  const topMax = Math.max(topMin, Math.min(vh - h - PLATE_MARGIN, (dock ? dock.t - PLATE_GAP : vh) - h));
-  const xMax = Math.max(PLATE_MARGIN, vw - width - PLATE_MARGIN);
-  const centre = Math.round((vw - width) / 2);
-  const xs = [...new Set([clamp(centre, PLATE_MARGIN, xMax), PLATE_MARGIN, xMax])];
-  // The edges of every box define the only vertical intervals worth testing: the plate either sits
-  // above a box or below it, so the candidate tops are exactly those edges (plus the two extremes).
-  const ys = new Set<number>([topMin, topMax]);
-  for (const spot of [...hexes, ...lit, ...controls]) {
-    ys.add(clamp(Math.round(spot.t - h - 2), topMin, topMax));
-    ys.add(clamp(Math.round(spot.b + 2), topMin, topMax));
-  }
-  // Follow the action: a spot's distance from the plate's centre to the nearest lit centre is the
-  // preference, with fewer covered hexes and then centred x breaking a near-tie. Hard rules are
-  // unchanged (the light and every cockpit control are rejected before this). The side layout
-  // (desktop) and a beat with no light keep the old "fewest hexes, then highest" order.
-  const followLit = !sideLayout && lit.length > 0;
-  const distToLit = (x: number, y: number) => {
-    const cx = x + width / 2;
-    const cy = y + h / 2;
-    let d = Infinity;
-    for (const s of lit) d = Math.min(d, Math.hypot(cx - (s.l + s.r) / 2, cy - (s.t + s.b) / 2));
-    return d;
-  };
-  let best: { x: number; y: number; hexes: number; dist: number } | null = null;
-  for (const y of ys) {
-    for (const x of xs) {
-      const r = { l: x, t: y, r: x + width, b: y + h };
-      if (lit.some((s) => boxesOverlap(r, s))) continue;
-      if (controls.some((s) => boxesOverlap(r, s))) continue;
-      const covered = hexes.reduce((n, s) => n + (boxesOverlap(r, s) ? 1 : 0), 0);
-      const dx = Math.abs(x + width / 2 - vw / 2);
-      const dist = followLit ? distToLit(x, y) : 0;
-      if (!best) {
-        best = { x, y, hexes: covered, dist };
-        continue;
-      }
-      const better = followLit
-        ? dist < best.dist - 0.5
-          || (Math.abs(dist - best.dist) <= 0.5
-            && (covered < best.hexes || (covered === best.hexes && dx < Math.abs(best.x + width / 2 - vw / 2))))
-        : covered < best.hexes
-          || (covered === best.hexes && (y < best.y || (y === best.y && dx < Math.abs(best.x + width / 2 - vw / 2))));
-      if (better) best = { x, y, hexes: covered, dist };
-    }
-  }
-  // Desktop (owner, 2026-11-11: "Make it centered with the hand and cockpit - the window with
-  // lessons. And make it centred vertically as well so it's above the cockpit"): the plate's home is
-  // the middle of the cockpit and hand's column, half-way down the free space above the cockpit.
-  // It takes that home whenever the search's hard rules allow it there (never over the light or a
-  // control, and no more unlit hexes than the search's own best).
-  if (sideLayout) {
-    const group = ['#futa04-box', '#hand'].map((sel) => plateBox(document.querySelector(sel))).filter((b): b is Spot => !!b);
-    if (group.length) {
-      const gl = Math.min(...group.map((b) => b.l)), gr = Math.max(...group.map((b) => b.r));
-      const cockpitTop = Math.min(...group.map((b) => b.t));
-      const hx = clamp(Math.round((gl + gr) / 2 - width / 2), PLATE_MARGIN, xMax);
-      const hy = clamp(Math.round(topMin + (cockpitTop - PLATE_GAP - topMin - h) / 2), topMin, Math.max(topMin, cockpitTop - PLATE_GAP - h));
-      const r = { l: hx, t: hy, r: hx + width, b: hy + h };
-      const covered = hexes.reduce((n, sp) => n + (boxesOverlap(r, sp) ? 1 : 0), 0);
-      if (!lit.some((sp) => boxesOverlap(r, sp)) && !controls.some((sp) => boxesOverlap(r, sp)) && (!best || covered <= best.hexes)) {
-        best = { x: hx, y: hy, hexes: covered, dist: 0 };
-      }
-    }
-  }
-  // No free gap at all: never cover the lit target, even if that means sitting over a control or
-  // a few unlit hexes. Above the light first, then below it.
-  const fallbackY = (() => {
-    if (!lit.length) return topMin;
-    const above = Math.min(...lit.map((s) => s.t)) - h - 2;
-    const below = Math.max(...lit.map((s) => s.b)) + 2;
-    if (above >= topMin && above <= topMax) return above;
-    if (below >= topMin && below <= topMax) return below;
-    return clamp(above, topMin, topMax);
-  })();
-  const x = best?.x ?? clamp(centre, PLATE_MARGIN, xMax);
-  const y = best?.y ?? fallbackY;
-  // A box already on screen that must move (the camera settled, the window was resized) does not
-  // jump or slide there: it appears again, faded in, at its new place (owner, 2026-11-23).
-  const prev = plate._lessonBox;
-  const moved = !!prev && (Math.abs(prev.left - Math.round(x)) > 6 || Math.abs(prev.top - Math.round(y)) > 6);
-  plate.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
-  if (moved) enterSurface(plate, { travel: INTERFACE_MOTION.travel, scale: 1 });
-  plate._lessonBox = { left: Math.round(x), top: Math.round(y), right: Math.round(x) + width, bottom: Math.round(y) + h, width, height: h };
-  fitLessonExample();
-}
-
-/**
- * On a tall phone the caption lives in the free gap, never over a hex. The Bloom example is the
- * only thing that can make it too tall, so it gives way: the run row goes first ("if it fits"),
- * then the whole example, and the sentence always stays. Never runs per frame — only when the
- * words change, on resize and once after the camera settles.
- */
-let fittingExample = false;
-function fitLessonExample() {
-  if (fittingExample) return;
-  const plate = document.getElementById('lesson-plate') as PlateEl | null;
-  if (!plate || plate.hidden || !plate._lessonBox || innerHeight < 800) return;
-  const example = plate.querySelector<HTMLElement>('.lesson-example');
-  if (!example || example.hidden) return;
-  const covers = () => {
-    const box = plate._lessonBox!;
-    const spot: Spot = { l: box.left, t: box.top, r: box.right, b: box.bottom };
-    for (const el of document.querySelectorAll('#board .hex-cell')) {
-      const hex = plateBox(el);
-      if (hex && boxesOverlap(spot, hex)) return true;
-    }
-    return false;
-  };
-  if (!covers()) return;
-  fittingExample = true;
-  try {
-    const run = example.querySelector<HTMLElement>('.lesson-example-run');
-    if (run && !run.hidden) run.hidden = true;
-    placeLessonPlate();
-    if (covers()) {
-      // No room even for the set: keep the sentence, drop the example's markup entirely, so the
-      // box is exactly what it was before this lesson had an example.
-      example.hidden = true;
-      example.replaceChildren();
-      delete example.dataset.kind;
-      plate.classList.add('example-tight');
-      placeLessonPlate();
-    }
-  } finally {
-    fittingExample = false;
-  }
-}
-
-/**
- * START AGAIN: the one button the box ever holds, and only while the lesson cannot finish (owner,
- * 2026-10-22). It exists in the DOM only then, so the box is otherwise information only.
- */
-function setLessonRestart(plate: HTMLElement, on: boolean) {
-  let btn = plate.querySelector<HTMLButtonElement>('.lesson-restart');
-  if (!on) { btn?.remove(); return; }
-  if (btn) return;
-  btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'btn primary lesson-restart';
-  btn.textContent = LESSON.startAgain;
-  btn.addEventListener('click', restartStuckLesson);
-  plate.append(btn);
-}
-
-/** The same level from its opening, in place: no menu, no start sheet. */
-function restartStuckLesson() {
-  if (!lessonActive() || !campaignLevel) return;
-  hideLessonPlate();
-  startCampaignLevel(campaignLevel);
-}
-
-/** Put the explanation in the box. `lift` is what the box must never cover (the lit target). */
-function showLessonPlate(text: string, lift: readonly string[], example: 'bloom' | null = null, restart = false) {
-  const plate = lessonPlate();
-  const wasHidden = plate.hidden;
-  const copy = plate.querySelector<HTMLElement>('.lesson-copy');
-  const fresh = !copy || copy.textContent !== text;
-  plate.hidden = false;
-  if (copy && fresh) copy.textContent = text;
-  // ONE BEAT WHEN THE WORDS CHANGE (0.8s polish): the caption used to pop into place in one frame
-  // while every other surface in the game becomes present. It now rises 4px and fades on the shared
-  // arrival — translate + opacity only, so it is compositor work, and its placement (`transform`,
-  // written by placeLessonPlate) is a different property and is untouched. The words are legible
-  // from the first frame of the fade, so no beat waits on this. Reduce motion: instant.
-  if (wasHidden || fresh) enterSurface(plate, { travel: INTERFACE_MOTION.travel, scale: 1 });
-  setLessonExample(example);
-  setLessonRestart(plate, restart);
-  (plate as PlateEl)._avoid = lift;
-  placeLessonPlate();
-  watchPlateSettle();
-  // The camera eases for a moment after a beat. Correct once when it has settled.
-  clearTimeout(lessonPlateTimer);
-  lessonPlateTimer = window.setTimeout(placeLessonPlate, 400);
-}
-
-/** Quiet the other Draw pile when a locked lesson is pointing at one specific pile. */
-function publishLessonBeat(beat: Beat | null, locked = false): void {
-  lessonBeatNow = beat;
-  const target = beat?.lit.t;
-  setData(document.documentElement, 'lessonDraw',
-    locked && session?.state.phase === 'DRAW' && (target === 'deck' || target === 'discard') ? target : '');
-}
-
-function renderLessonGuide(): void {
-  const lesson = lessonActive()!;
-  const st = session!.state;
-  const level = lesson.level;
-  setData(document.documentElement, 'onboard', String(revealTierFor(level)));
-  setData(document.documentElement, 'lesson', String(level));
-  const bulb = document.getElementById('futa04-help-button');
-  if (bulb) {
-    if (revealTierFor(level) === 1) bulb.style.setProperty('filter', 'brightness(0.45) saturate(0.6)', 'important');
-    else bulb.style.removeProperty('filter');
-  }
-  syncLessonPile(st);
-  if (!glassSurface) return;
-  // The header stays the menu and the logo; the words are chosen below.
-  // `pregameHold`: the Who-starts ceremony owns the screen. A lesson (level 10 onwards, the only
-  // levels that have both) must not paint its window or its light over the cards — the send-off
-  // comes after the ceremony, when the hold is released and this function is repainted.
-  if (pregameHold || guidanceOff() || openSheet || st.phase === 'GAME_OVER') {
-    publishLessonBeat(null);
-    lessonBreath?.clear();
-    hideLessonPlate();
-    smartCockpit?.quiet?.(false);
-    if (!lessonHoldingScore) smartCockpit?.led?.(null);
-    if (lessonShownKey) {
-      lessonShownKey = '';
-      glassSurface.hide();
-    }
-    return;
-  }
-  if (lessonRepeatOpen && lessonRepeat) {
-    lessonBreath?.clear();
-    glassSurface.hide();
-    showLessonPlate(lessonRepeat.text, [], lessonRepeat.example);
-    return;
-  }
-  // The stage intro is a short, quiet beat (~1.2 s, a tap skips it): the board is not live yet and
-  // there is no label — the first explanation takes the box.
-  if (lessonStageActive()) {
-    const stageKey = `stage:${level}`;
-    publishLessonBeat(null);
-    lessonBreath?.clear();
-    if (lessonShownKey !== stageKey) {
-      lessonShownKey = stageKey;
-      glassSurface.hide();
-      hideLessonPlate();
-      smartCockpit?.quiet?.(true);
-      if (!lessonHoldingScore) smartCockpit?.led?.(openingDisplay(lesson, st, lessonSeen));
-    }
-    return;
-  }
-  // The first light waits for the opening hand to stop moving — never a fixed delay.
-  if (!handSettled) {
-    publishLessonBeat(null);
-    lessonBreath?.clear();
-    hideLessonPlate();
-    if (lessonShownKey) {
-      lessonShownKey = '';
-      glassSurface.hide();
-    }
-    // Level 1 welcomes from the first frame, while the opening hand is still being dealt.
-    const opening = openingDisplay(lesson, st, lessonSeen);
-    if (opening) { smartCockpit?.quiet?.(true); smartCockpit?.led?.(opening); }
-    return;
-  }
-  const mine = st.actor === HUMAN && !busy();
-  const stuck = mine && !goalReachable(lesson, st);
-  let beat: Beat | null = stuck
-    ? { id: 'restart', line: LESSON.restartLine, lit: { t: 'none' } }
-    : lessonBeat(lesson, st, lessonCtx());
-  // Every new step of mine starts its own quiet count: idle time spent watching their turn (or
-  // reading the last step) never makes a waiting hint appear at once (owner, 2026-10-24).
-  const stepKey = mine ? `${st.history?.length ?? 0}|${st.phase}` : '';
-  if (stepKey && stepKey !== lessonIdleStep) { lessonIdleStep = stepKey; lessonArmIdle(); }
-  if (!mine) lessonIdleStep = '';
-  // A hint that is not the lesson's own step (and every hint on level 10) waits for a quiet moment.
-  if (beat?.idleOnly && !lessonIdle) beat = null;
-  // Nothing is left to do but end the Grow: the game goes on to the Throw by itself (autoAdvance),
-  // so » is never lit for the moment before it does (owner, 2026-10-20).
-  if (beat?.id === 'end' && lessonEndsByItself()) beat = null;
-  if ((beat?.id ?? '') !== lessonShownBeatId) {
-    // A new step: the two-wrong-tap escalation belonged to the old one.
-    lessonWrongInStep = 0;
-    lessonEscalated = false;
-    if (lessonHelloNow && beat?.hello !== lessonHelloNow) lessonHelloNow = null;
-    lessonShownBeatId = beat?.id ?? '';
-  }
-  // A power's hello is a once-ever moment: remember it now, keep it on screen until the move.
-  if (beat?.hello && !helloSeen(lessonMastery, beat.hello)) {
-    lessonHelloNow = beat.hello;
-    lessonMastery = recordHello(lessonMastery, beat.hello);
-    saveLessonMastery();
-    // One short hello, not a second guide: it fades on its own, and is never shown again.
-    clearTimeout(lessonHelloTimer);
-    lessonHelloTimer = window.setTimeout(() => {
-      lessonHelloNow = null;
-      lessonHelloTimer = 0;
-      lessonShownKey = '';
-      render();
-    }, 2600);
-  }
-  const kind = beat?.kind ?? null;
-  let tier: LessonTier = stuck ? 'spotlight'
-    : beat?.explain ? 'spotlight'
-    : beat?.status ? 'guide'
-    : beat?.hello ? 'whisper'
-    : kind ? displayTier({
-      mastery: lessonMastery, kind, level: lesson.level, newActions: lesson.newActions,
-      safety: lessonIdleStage, escalation: lessonEscalated,
-    })
-    : 'silent';
-  const shown = presentedLessonBeat(beat, tier);
-  // A free lesson's live cue always speaks (see `presentedLessonBeat`). Keep its light at least a
-  // whisper, so the thing the cue names is still visibly pointed at; mastery may soften it, never
-  // remove it.
-  if (shown?.always && tier === 'silent') tier = 'whisper';
-  publishLessonBeat(shown, lesson.locked);
-  lessonTierShown = tier;
-  lessonTierKind = kind;
-  if (beat?.explain && beat.id !== lessonExplainId) { lessonExplainId = beat.id; lessonExplainAt = performance.now(); }
-  // The box explains; the display says what to do. They never carry the same words, and the box
-  // never holds a title, a mission or a button.
-  const voice = lessonVoiceFor({
-    beat: shown, answer: lessonAnswerText || null, mine, stuck, restartLine: LESSON.restartLine,
-  });
-  // The one moment that teaches the score: the sign shows the score itself — but only when this
-  // beat has no action line. In lessons 1-10 the ACTION always wins the display (owner,
-  // 2026-10-20); the score is what is left when there is nothing to do.
-  const holdScore = shown?.lit.t === 'score' && !voice.display;
-  if (holdScore !== lessonHoldingScore) { lessonHoldingScore = holdScore; smartCockpit?.holdScore?.(holdScore); }
-  const lit = shown && mine ? litTarget(shown.lit, SMALL_HOMES) : { selectors: [] as string[], shape: 'none' as const };
-  // The lit thing keeps breathing for as long as the beat is live: a card, a pile, a key. A hex
-  // already breathes on the board and the display is its own light, so neither is doubled.
-  lessonBreath?.sync(lit.selectors, lit.shape, !!shown && mine && motionOn() && !settings.reduceMotion);
-  const key = JSON.stringify([
-    level, shown?.id, voice.box, voice.display, shown?.lit, lessonAnswerText, tier,
-    lessonHelloNow, holdScore, mine, settings.reduceMotion, handSettled,
-  ]);
-  if (key === lessonShownKey) return;
-  lessonShownKey = key;
-  // A lesson never lets the cockpit's own one-word step cues (DRAW!/GROW!/THROW!) speak: the
-  // display is driven only by the lesson's action lines.
-  smartCockpit?.quiet?.(true);
-  // A wrong-tap answer owns the sign only on MY turn; while they play, the status cue speaks.
-  if (!holdScore && !(mine && lessonAnswerText)) smartCockpit?.led?.(voice.display);
-  if (!shown && !voice.box) {
-    publishLessonBeat(null);
-    lessonBreath?.clear();
-    hideLessonPlate();
-    glassSurface.hide();
-    return;
-  }
-  if (voice.box) showLessonPlate(voice.box, holdScore ? ['#smart-led', ...lit.selectors] : lit.selectors,
-    level === 5 && shown?.id === '5:intro:bloom-cards' ? 'bloom' : null, voice.restart);
-  else hideLessonPlate();
-  // An explanation with no lit move (the way out of a stuck lesson): the box speaks, the map is
-  // not dimmed and there is nothing to point at.
-  if (!shown) {
-    lessonBreath?.clear();
-    glassSurface.hide();
-    return;
-  }
-  glassSurface.tutorial(voice.display ?? '', 0, lit.selectors, {
-    shape: lit.shape,
-    lesson: true,
-    inCockpit: true,
-    tier,
-    noLight: lit.selectors.length === 0,
-    stepKey: `lesson:${level}:${shown.id}`,
-    reduceMotion: settings.reduceMotion,
-    arrow: lit.selectors.length > 0,
-  });
-}
-
-let onboardKey = '';
-function renderOnboardingGuide(v: View) {
-  if (lessonActive()) return renderLessonGuide();
-  // Every other screen keeps its own chrome: the plate never shows outside a lesson.
-  hideLessonPlate();
-  lessonBreath?.clear();
-  publishLessonBeat(null);
-  smartCockpit?.quiet?.(false);
-  delete document.documentElement.dataset.lesson;
-  syncLessonPile(null);
-  if (!glassSurface) return;
-  if (!onboardingActive()) {
-    if (onboardKey) {
-      onboardKey = '';
-      delete document.documentElement.dataset.onboard;
-      hideOnboardingWindow();
-    }
-    return;
-  }
-  const level = campaignLevel!.number;
-  // The interface reveals itself by level; CSS keys off this one attribute.
-  document.documentElement.dataset.onboard = String(revealTierFor(level));
-  // The old help bulb (Match Intel) is an advanced tool: on the first levels it steps back rather
-  // than competing with the lesson. Opacity is animated by the cockpit's own transition, so the
-  // quieting is done with a filter — it applies at once and cannot fight that transition.
-  const bulb = $('futa04-help-button');
-  if (revealTierFor(level) === 1) bulb.style.setProperty('filter', 'brightness(0.45) saturate(0.6)', 'important');
-  else bulb.style.removeProperty('filter');
-
-  const st = session!.state;
-  const picked = session!.sel.card !== null || session!.sel.kind !== null;
-  const guide = openSheet || st.phase === 'GAME_OVER' ? null : onboardGuide({
-    level,
-    turn: st.turnNumber,
-    mine: st.actor === HUMAN,
-    phase: st.phase,
-    picked,
-    targetCount: picked ? targetHexes(v, session!.legal, session!.sel).size : 0,
-    availableCount: session!.legal.filter((a) => a.t === 'Sprout').length,
-    fruitReady: session!.legal.some((a) => a.t === 'PlayFruit'),
-    bloomReady: document.documentElement.dataset.futa04BloomReady === 'true',
-    grew: (st.sproutsThisTurn ?? 0) > 0,
-    throwPending: session!.pending?.t === 'Discard',
-    ...theirHomeState(v, session!.legal),
-  });
-  const key = guideKey(level, st.turnNumber, picked, guide);
-  if (key === onboardKey) return;
-  onboardKey = key;
-  if (!guide) {
-    hideOnboardingWindow();
-    return;
-  }
-  const selector = guide.focus === 'deck' ? ['#deck']
-    : guide.focus === 'discard' ? ['#discard']
-    : guide.focus === 'hand' ? ['#hand']
-    : guide.focus === 'their-home' ? ['.lm-volcano']
-    : guide.focus === 'end' ? ['#smart-context[data-action="skip"]']
-    : [];
-  glassSurface.tutorial(guide.title, 0, selector, {
-    shape: selector.length ? 'pill' : 'none',
-    stepKey: key,
-    why: guide.line,
-    // Where this is in the journey, quietly: "LEVEL 1" above the instruction.
-    kicker: CAMPAIGN.levelLabel(level),
-    reduceMotion: settings.reduceMotion,
-    buttons: { previous: false, next: false },
-  });
-}
-
-function updateFuta04Help() {
-  const free = tutorialFreePlayActive();
-  const unavailable=!session || (!!coach.tutorial && !free) || !!openSheet || (session.state.phase==='GAME_OVER'&&!gameOverDismissed);
-  futa04Help?.update({ blocked: IS_FUTA04 ? unavailable : unavailable || busy() || !!session?.pending || !!draw.shape.length || cardPinned });
-}
-
-function toggleMatchIntel() {
-  if (blitzMatch) return; // Blitz has no Match Intel (owner, 2026-11-06)
-  if (!glassSurface || !session) return;
-  if (coach.tutorial && !tutorialFreePlayActive()) return;
-  if (tutorialFreePlayActive()) {
-    // the free turn's line is always up: the bulb just draws the eye to it
-    noteFreePlayBulbInteraction();
-    glassSurface.nudge();
-    return;
-  }
-  if (glassSurface.isOpen()) {
-    glassSurface.close();
-    intelState=null;
-    noteFreePlayBulbInteraction();
-    return;
-  }
-  openIntel(lastIntelTab());
-}
-
-/** Match Intel tab labels, kept in src/strings.ts for a one-line rename. */
-const INTEL_TABS = Object.freeze({ now: HELP.nowTab, tips: HELP.tipsTab, rules: HELP.rulesTab });
-/** Match Intel opens on the tab the player used last (owner, 2026-10-24). */
-const INTEL_TAB_KEY = 'severgrow.intel.tab.v1';
-const lastIntelTab = (): IntelTabId => {
-  const saved = store.get(INTEL_TAB_KEY);
-  return saved === 'tips' || saved === 'rules' ? saved : 'now';
-};
-
-/** Match Intel's content: the public match record, plus this match's tips and the rule cards. */
-function intelModel(): { data: ReturnType<typeof matchIntel>; guide: IntelGuide } | null {
-  if (!session) return null;
-  const v = session.view;
-  const tips = intelTips(v);
-  return {
-    data: matchIntel(v, session.state.history ?? [], openingPublicDiscard(session.state, session.base)),
-    guide: { tips, rules: ruleCards(session.state.config), rule: nearestRule(tips) },
-  };
-}
-
-/** Open the Match Intel glass: Now (the match), Tips (this moment), Rules (the lessons, the full rules). */
-function openIntel(tab: IntelTabId, fullRules = false): void {
-  if (!glassSurface || !session) return;
-  const model = intelModel()!;
-  glassSurface.intel(model.data, { tab, labels: INTEL_TABS, howToHtml: howToReferenceHtml(session.state.config), guide: model.guide, fullRules,
-    onTab: (next) => store.set(INTEL_TAB_KEY, next) });
-  intelState=session.state;
-  $('futa04-help-button').setAttribute('aria-expanded','true');
-  document.querySelector<HTMLElement>('#futasaku-glass .intel-close')?.focus();
-}
-
-/** The pause menu's "How to play" opens the same moves reference: Match Intel's Rules tab, full rules unfolded,
- *  where the glass exists, the legacy sheet during a guided tutorial step (the glass is the
- *  tutorial window then) and on channels without the glass. */
-function openHowToReference(): void {
-  if (coach.tutorial && !tutorialFreePlayActive()) { sheet('sheet-howto'); return; }
-  if (!session || !glassSurface) { sheet('sheet-howto'); return; }
-  sheet(null);
-  openIntel('rules', true);
-}
-
-/** The coach's arrow: points at the one thing to tap next for the suggested move. */
-function renderGuide(advice: Advice | null) {
-  const arrow = $('guide-arrow');
-  arrow.hidden = true;
-  if (!session || !guideGoal || !advice || !myTurn() || busy() || openSheet) return;
-  if (JSON.stringify(advice.action) !== JSON.stringify(guideGoal)) {
-    guideGoal = null;
-    return;
-  }
-  let t = guideTarget(session.view, session.legal, session.sel, guideGoal, session.pending);
-  if (t?.kind === 'preset') {
-    // A line or clump: the coach shows its placement on the board, ready to confirm.
-    if (IS_FUTA04) draw = { ...DRAW0 };
-    session.preset(guideGoal);
-    render();
-    return;
-  }
-  if (IS_FUTA04 && t?.kind === 'confirm' && session.pending?.t === 'Bloom') {
-    // Only an explicit demonstrated placement is ready; a bare inspected hex still needs
-    // the player to choose the Bloom group before drawing its shape.
-    t = session.presetMove?.t === 'Bloom'
-      ? { kind: 'hex', key: coordKey(session.presetMove.hexes[0]!) }
-      : { kind: 'kind', move: kindOf(session.pending)! };
-  } else if (FEATURES.tapAgain && t?.kind === 'confirm' && session.pending) {
-    const card = moveCards(session.pending)[0];
-    if (card !== undefined) t = { kind: 'card', id: card };
-  }
-  if (!t) {
-    guideGoal = null;
-    return;
-  }
-  let rect: { x: number; y: number } | null = null;
-  const above = (el: Element | null) => {
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + 4 };
-  };
-  switch (t.kind) {
-    case 'card':
-      rect = above(document.querySelector(`#hand [data-card="${t.id}"]`));
-      break;
-    case 'hex':
-      rect = board.screenPoint(t.key);
-      rect = { x: rect.x, y: rect.y - 6 };
-      break;
-    case 'confirm':
-      rect = above($('confirm-play'));
-      break;
-    case 'cancel':
-      rect = above(document.querySelector('#confirm-cancel:not([hidden]), #moves .cancel') ?? $('confirm-cancel'));
-      break;
-    case 'deck':
-      rect = above($('deck'));
-      break;
-    case 'discard':
-      rect = above($('discard'));
-      break;
-    case 'end':
-      rect = above(document.querySelector('#moves .end'));
-      break;
-    case 'button':
-      rect = above(document.querySelector('#moves .btn.primary'));
-      break;
-    case 'kind': {
-      const el = document.querySelector<HTMLElement>(`#moves [data-kind="${t.move}"]`);
-      rect = above(el && el.offsetParent ? el : document.querySelector('#moves .bloom-toggle'));
-      break;
-    }
-  }
-  if (!rect) return;
-  arrow.hidden = false;
-  arrow.dataset.target = t.kind === 'card' ? `card:${t.id}` : t.kind === 'hex' ? `hex:${t.key}` : t.kind === 'kind' ? `kind:${t.move}` : t.kind;
-  arrow.style.left = `${rect.x}px`;
-  arrow.style.top = `${rect.y}px`;
-}
-
-/** The hidden ?debug=1 corner: the only place the game's random number shows. */
-const DEBUG = isDebug(location.search);
-// Step 10: local playtest notes (?debug=1 only; kept in this browser, never sent anywhere)
-let notes: Notes = DEBUG ? ((): Notes => {
-  try {
-    const n = JSON.parse(store.get(NOTES_KEY) ?? '') as Notes;
-    return Array.isArray(n?.events) ? n : emptyNotes();
-  } catch {
-    return emptyNotes();
-  }
-})() : emptyNotes();
-let notedPlayer: Player | null = null;
-function note(e: NoteEvent) {
-  if (!DEBUG) return;
-  notes = noteEvent(notes, e);
-  store.set(NOTES_KEY, JSON.stringify(notes));
-}
-if (DEBUG) {
-  document.addEventListener(
-    'pointerdown',
-    (e) => {
-      const t = e.target as Element | null;
-      const where = t?.closest('#hand') ? 'hand' : t?.closest('#board-wrap') ? 'board' : t?.closest('.piles') ? 'piles' : t?.closest('#moves') ? 'moves' : t?.closest('.dock') ? 'dock' : 'other';
-      if (session && myTurn()) note({ t: 'input', at: Date.now(), where });
-    },
-    true,
-  );
-  const exp = document.createElement('button');
-  exp.type = 'button';
-  exp.className = 'btn small ghost debug-export';
-  exp.textContent = 'Export as JSON';
-  exp.addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify({ summary: notesSummary(notes), events: notes.events }, null, 1)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'playtest-notes.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
-  document.body.append(exp);
-}
-function renderDebug(st: State) {
-  if (!DEBUG) return;
-  // my turns start and end (for the notes)
-  if (st.turnPlayer !== notedPlayer) {
-    if (notedPlayer === HUMAN) note({ t: 'turnEnd', at: Date.now() });
-    if (st.turnPlayer === HUMAN && st.phase !== 'GAME_OVER') note({ t: 'turnStart', at: Date.now() });
-    notedPlayer = st.turnPlayer;
-  }
-  const el = $('debug-corner');
-  el.hidden = false;
-  const sm = notesSummary(notes);
-  el.textContent = [
-    ...debugLines({ seed: st.seed, turnNumber: st.turnNumber, level: gameLevel }),
-    `my turns ${sm.turns} · ${(sm.avgTurnMs / 1000).toFixed(1)} s each`,
-    `undo ${sm.undos} · empty turns ${sm.emptyTurns}`,
-    sm.longestPause ? `longest pause ${(sm.longestPause.ms / 1000).toFixed(1)} s (then: ${sm.longestPause.before})` : 'longest pause -',
-  ].join('\n');
-}
-
-function renderHud() {
-  if (!session) return;
-  const st = session.state;
-  renderDebug(st);
-  if (!busy()) shownScores = [session.view.score, session.view.opponentScore];
-  if (!busy()) smartCockpit?.score(session.view.score,session.view.opponentScore);
-  $('score-you').textContent = String(shownScores[0]);
-  $('score-bot').textContent = String(shownScores[1]);
-  const scoreKey = `${shownScores[0]}:${shownScores[1]}:${document.documentElement.className}`;
-  if (scoreKey !== lastScoreFit) {
-    lastScoreFit = scoreKey;
-    fitHudNames();
-  }
-  setRace(shownScores);
-  const over = st.phase === 'GAME_OVER' && !busy();
-  // Overhaul item 15: the final turns: a calm vignette and a softer ambient sound; one short banner
-  const ft = finalTurns(session.view);
-  const finalOn = ft.final && st.phase !== 'GAME_OVER';
-  document.documentElement.classList.toggle('final-turns', finalOn);
-  sound.setCalm(finalOn);
-  if (finalOn && !finalSoundOn && settings.sound) sound.finalTurns();
-  finalSoundOn = finalOn;
-  if (finalOn && !st.deckFinal && !finalShown && !busy() && st.actor === HUMAN && ft.banner && ft.reason === 'deck') {
-    finalShown = true;
-    banner(ft.banner, 'calm');
-  }
-  const turn = $('turn');
-  turn.className = `turn ${over ? 'over' : st.turnPlayer === HUMAN ? 'you' : 'bot'}${thinking ? ' thinking' : ''}`;
-  const turnKey = over ? 'over' : `${st.turnPlayer}`;
-  if (turnKey !== lastTurnKey && lastTurnKey !== '' && !settings.reduceMotion && settings.speed !== 'skip') anim(turn, [{ opacity: 0.25 }, { opacity: 1 }], { duration: MOTION.quick * Math.max(timeScale(), 0.35), easing: EASE.out });
-  lastTurnKey = turnKey;
-  // Online the duel strip (directly above) already owns the turn word, and there is no bot level:
-  // the pill carries the turn clock only — never a "Level N" that does not exist online.
-  // Owner's cleanup (2026-10-14): no "N turns left" / "Last turn" words anywhere the player reads
-  // (the turn pill here, and the pause sheet that copies this markup). Online the duel lane owns
-  // the turn word; offline the pill says whose turn it is, and nothing else. The count was a
-  // misleading upper bound (a match can end earlier by KO, an empty deck or a timeout).
-  turn.innerHTML = over
-    ? '<b>Game over</b>'
-    : isOnlineDuel()
-      ? ''
-      : `<b>${st.turnPlayer === HUMAN ? (watching ? `Green turn (Level ${watching.level})` : 'Your turn') : `${OPP.Label} turn`}</b><small>${currentMatchLabel()}</small>`;
-  // The dock's hint line: always there (one fixed row), saying what to do next.
-  const hint = dockHint(session.view);
-  const hintEl = $('hint');
-  if (hintEl.dataset.text !== hint.text || hintEl.dataset.arrow !== String(hint.arrow)) {
-    hintEl.dataset.text = hint.text;
-    hintEl.dataset.arrow = String(hint.arrow);
-    // Step 3 item 11: one calm line, no floating triangle
-    hintEl.innerHTML = '<span class="hint-text"></span>';
-    hintEl.querySelector('.hint-text')!.textContent = hint.text;
-  }
-  updateHintWeight();
-}
-
-/**
- * Positioning pass: the hint is at full weight for my first 3 turns, then quieter; it comes back
- * at full weight when it says something unusual, or when I've tapped nothing for about 6 s on
- * my turn (I may be stuck).
- */
-let lastInputAt = Date.now();
-let stuckTimer = 0;
-document.addEventListener('pointerdown', () => {
-  lastInputAt = Date.now();
-  updateHintWeight();
-}, { capture: true, passive: true });
-function updateHintWeight() {
-  if (!session) return;
-  const el = $('hint');
-  const text = el.dataset.text ?? '';
-  const mine = session.state.actor === HUMAN && session.state.phase !== 'GAME_OVER';
-  const idle = mine ? Date.now() - lastInputAt : 0;
-  const w = hintWeight({ myTurns: Math.ceil(session.state.turnNumber / 2), idleMs: idle, routine: isRoutineHint(text) });
-  el.classList.toggle('quiet', w === 'quiet');
-  clearTimeout(stuckTimer);
-  if (w === 'quiet' && mine) stuckTimer = window.setTimeout(updateHintWeight, Math.max(50, STUCK_MS - idle + 20));
-}
-
-/** In the default game (Rot and Knock off) throwing a card ends the turn. */
-const discardEndsTurn = (v: View) => !v.config.rotEnabled && !v.config.knockEnabled && !v.finalTurn;
-
-/** The dock's one-line hint (overhaul item 13 shortens and sharpens it). */
-function dockHint(v: View): Hint {
-  if (!session) return { text: '', arrow: null };
-  const h = hintFor(hintCtx(v));
-  if (IS_FUTA04 && session.presetMove?.t === 'Bloom') return { text: 'Tap a glowing hex to bloom', arrow: 'up' };
-  if (IS_FUTA04 && session.sel.card === null && session.sel.kind === null && (session.pending?.t === 'Bloom' || session.pending?.t === 'Sprout')) return { text: 'Pick a card or Bloom', arrow: 'down' };
-  // the test copy: no Confirm box; a second tap on the card or the hex places the move
-  if (FEATURES.tapAgain && session.pending && h.text.startsWith('Confirm,')) return { ...h, text: 'Tap again to place it' };
-  return h;
-}
+const {
+  resetLessonRepeat, hideLessonPlate, lessonActive, updateFuta04Help, resetLessonRuntime, placeLessonPlate,
+  toggleMatchIntel, saveLessonMeta, startLessonStage, saveLessonMastery, lessonOpponentCueOwnsDisplay,
+  renderHud, lessonStageActive, renderLessonGuide, note, renderOnboardingGuide, renderGuide, intelModel,
+  bloomsShown, canRepeatLesson, discardEndsTurn, LESSON_REPEAT_LABEL, lessonCtx, paintLessonRepeatCue,
+  openHowToReference, toggleLessonRepeat,
+} = mountLessons({
+  banner, board, busy, currentMatchLabel, guidanceOff, hideOnboardingWindow, LESSON_READ_MS, lessonAckFloor,
+  lessonEndsByItself, lessonIdleWatch, motionOn, myTurn, noteFreePlayBulbInteraction, onboardingActive, render,
+  setRace, sheet, sound, startCampaignLevel, theirHomeState, timeScale, tutorialFreePlayActive,
+  get blitzMatch() { return blitzMatch; },
+  get campaignLevel() { return campaignLevel; },
+  get cardPinned() { return cardPinned; },
+  get coach() { return coach; },
+  get draw() { return draw; }, set draw(v) { draw = v; },
+  get DRAW0() { return DRAW0; },
+  get finalShown() { return finalShown; }, set finalShown(v) { finalShown = v; },
+  get finalSoundOn() { return finalSoundOn; }, set finalSoundOn(v) { finalSoundOn = v; },
+  get fitHudNames() { return fitHudNames; },
+  get futa04Help() { return futa04Help; },
+  get gameLevel() { return gameLevel; },
+  get gameOverDismissed() { return gameOverDismissed; },
+  get glassSurface() { return glassSurface; },
+  get guideGoal() { return guideGoal; }, set guideGoal(v) { guideGoal = v; },
+  get handSettled() { return handSettled; },
+  get hintCtx() { return hintCtx; },
+  get intelState() { return intelState; }, set intelState(v) { intelState = v; },
+  get lastScoreFit() { return lastScoreFit; }, set lastScoreFit(v) { lastScoreFit = v; },
+  get lastTurnKey() { return lastTurnKey; }, set lastTurnKey(v) { lastTurnKey = v; },
+  get lessonAnswerSeq() { return lessonAnswerSeq; }, set lessonAnswerSeq(v) { lessonAnswerSeq = v; },
+  get lessonAnswerText() { return lessonAnswerText; }, set lessonAnswerText(v) { lessonAnswerText = v; },
+  get lessonAnswerTimer() { return lessonAnswerTimer; }, set lessonAnswerTimer(v) { lessonAnswerTimer = v; },
+  get lessonBeatNow() { return lessonBeatNow; }, set lessonBeatNow(v) { lessonBeatNow = v; },
+  get lessonBreath() { return lessonBreath; },
+  get lessonEscalated() { return lessonEscalated; }, set lessonEscalated(v) { lessonEscalated = v; },
+  get lessonExplainAt() { return lessonExplainAt; }, set lessonExplainAt(v) { lessonExplainAt = v; },
+  get lessonExplainId() { return lessonExplainId; }, set lessonExplainId(v) { lessonExplainId = v; },
+  get lessonHelloNow() { return lessonHelloNow; }, set lessonHelloNow(v) { lessonHelloNow = v; },
+  get lessonHelloTimer() { return lessonHelloTimer; }, set lessonHelloTimer(v) { lessonHelloTimer = v; },
+  get lessonHoldingScore() { return lessonHoldingScore; }, set lessonHoldingScore(v) { lessonHoldingScore = v; },
+  get lessonIdle() { return lessonIdle; }, set lessonIdle(v) { lessonIdle = v; },
+  get lessonIdleStage() { return lessonIdleStage; }, set lessonIdleStage(v) { lessonIdleStage = v; },
+  get lessonIdleStep() { return lessonIdleStep; }, set lessonIdleStep(v) { lessonIdleStep = v; },
+  get lessonMastery() { return lessonMastery; }, set lessonMastery(v) { lessonMastery = v; },
+  get lessonNow() { return lessonNow; },
+  get lessonPowerSeen() { return lessonPowerSeen; }, set lessonPowerSeen(v) { lessonPowerSeen = v; },
+  get lessonRepeatOpen() { return lessonRepeatOpen; }, set lessonRepeatOpen(v) { lessonRepeatOpen = v; },
+  get lessonSeen() { return lessonSeen; },
+  get lessonShownBeatId() { return lessonShownBeatId; }, set lessonShownBeatId(v) { lessonShownBeatId = v; },
+  get lessonShownKey() { return lessonShownKey; }, set lessonShownKey(v) { lessonShownKey = v; },
+  get lessonStageTimer() { return lessonStageTimer; }, set lessonStageTimer(v) { lessonStageTimer = v; },
+  get lessonStageUntil() { return lessonStageUntil; }, set lessonStageUntil(v) { lessonStageUntil = v; },
+  get lessonTierKind() { return lessonTierKind; }, set lessonTierKind(v) { lessonTierKind = v; },
+  get lessonTierShown() { return lessonTierShown; }, set lessonTierShown(v) { lessonTierShown = v; },
+  get lessonWrongInStep() { return lessonWrongInStep; }, set lessonWrongInStep(v) { lessonWrongInStep = v; },
+  get openSheet() { return openSheet; },
+  get pregameHold() { return pregameHold; },
+  get session() { return session; },
+  get settings() { return settings; },
+  get shownScores() { return shownScores; }, set shownScores(v) { shownScores = v; },
+  get smartCockpit() { return smartCockpit; },
+  get thinking() { return thinking; },
+  get tutorialReplay() { return tutorialReplay; },
+  get watching() { return watching; },
+});
 
 // ---------- the layout (overhaul items 1-2): fixed dock, board fits the rest (app/layout.ts) ----------
 

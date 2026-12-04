@@ -94,7 +94,7 @@ export type MatchRenderHooks = {
   lastAmbKey: string;
   lastBoard: unknown;
   lastOverlay: string;
-  readonly LESSON_REPEAT_LABEL: "Replay lesson instruction";
+  readonly LESSON_REPEAT_LABEL: string;
   readonly lessonActive: () => Lesson | null;
   readonly lessonBreath: ReturnType<typeof import('../player/lesson-breath.js').mountLessonBreath> | null;
   readonly lessonCtx: () => { card: number | null; placing: "blast" | "bloom" | null; throwPending: number | null; seen: ReadonlySet<string>; powerSeen: ReadonlySet<PowerKind>; };
