@@ -285,8 +285,43 @@ try {
   await page.waitForTimeout(300);
   const sellLabel = await barKey(page);
   check('the tile bar now offers to sell it', /sell/i.test(sellLabel ?? ''), String(sellLabel));
+  // THE BAR FADES AWAY (0.9 polish, 2026-12-04): letting a tile go used to cut the bar out in one
+  // frame although it fades in. It now fades out on the close beat (opacity only: it stays centred),
+  // takes no taps while it fades, and is hidden when the fade ends; picking a tile again mid-fade
+  // simply keeps it. Driven from inside the page so the timing does not depend on round trips.
+  // (A string, not a function: tsx would wrap the helpers below in a __name() the page lacks.)
+  const fade = await page.evaluate(`(async (id) => {
+    const bar = document.getElementById('online-world-selection');
+    const hex = document.querySelector(\`.world-hex[data-cell-id="\${id}"]\`);
+    const enter = () => hex.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    const centre = () => { const r = bar.getBoundingClientRect(); return Math.round(r.left + r.width / 2); };
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    const before = centre();
+    enter(); // let it go
+    const leaving = { hidden: bar.hidden, closing: bar.classList.contains('ix-closing'), fading: bar.getAnimations().length > 0 };
+    await wait(40);
+    const mid = { hidden: bar.hidden, opacity: +getComputedStyle(bar).opacity, centre: centre() };
+    enter(); // picked again mid-fade
+    const kept = { hidden: bar.hidden, closing: bar.classList.contains('ix-closing'), opacity: +getComputedStyle(bar).opacity };
+    enter(); // and let go for good
+    await wait(400);
+    return { before, leaving, mid, kept, gone: bar.hidden, left: bar.classList.contains('ix-closing') };
+  })(${JSON.stringify(free.id)})`) as {
+    before: number; leaving: { hidden: boolean; closing: boolean; fading: boolean };
+    mid: { hidden: boolean; opacity: number; centre: number }; kept: { hidden: boolean; closing: boolean; opacity: number };
+    gone: boolean; left: boolean;
+  };
+  check('letting a tile go fades the bar instead of cutting it', !fade.leaving.hidden && fade.leaving.closing && fade.leaving.fading, JSON.stringify(fade.leaving));
+  check('…part-way through it is still there, fading, and still centred', !fade.mid.hidden && fade.mid.opacity > 0 && fade.mid.opacity < 1 && Math.abs(fade.mid.centre - fade.before) <= 1, JSON.stringify({ ...fade.mid, before: fade.before }));
+  check('…picking the tile again mid-fade keeps the bar, whole', !fade.kept.hidden && !fade.kept.closing && fade.kept.opacity === 1, JSON.stringify(fade.kept));
+  check('…and once the fade ends the bar is hidden, with nothing left over', fade.gone && !fade.left, JSON.stringify(fade));
+  // Back on the tile from the keyboard (a tap here would pair with the next one as a double tap).
+  await page.focus(`.world-hex[data-cell-id="${free.id}"]`);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(150);
+  check('the bar comes back for the tile', /sell/i.test((await barKey(page)) ?? ''), String(await barKey(page)));
   await tapTile(page, free.id);
-  check('a second tap on the same tile lets it go', await page.isHidden('#online-world-selection'));
+  check('a second tap on the same tile lets it go', await page.locator('#online-world-selection').waitFor({ state: 'hidden', timeout: 1000 }).then(() => true, () => false));
   const touched = await tapTile(page, '-1,-4');
   check('a rival tile beside mine offers CHALLENGE in the bar', (await barKey(page)) === 'CHALLENGE', `${await barKey(page)} (${touched ? 'touch' : 'keyboard'})`);
   check('…without opening the offer by itself', (await count(page, '.world-challenge-sheet:not([hidden])')) === 0);

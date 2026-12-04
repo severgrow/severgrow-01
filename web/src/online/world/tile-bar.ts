@@ -9,6 +9,7 @@ import { SEEDS_WORD } from '../seed-icon.js';
 import { TILE_BAR_ICONS } from '../tile-bar-icons.js';
 import { ownerLine, ownerSpokenLine } from '../world-selection.js';
 import { ONLINE } from '../../../../src/strings.js';
+import { INTERFACE_MOTION, interfaceMotionAllowed } from '../../ui/interface-motion.js';
 import type { WorldLens, WorldView, Pane, TileBarAction } from '../world-view.js';
 
 /** The selected tile and its bar of keys (see the file header). */
@@ -53,6 +54,8 @@ export class TileBar {
   private selectionSignature = '';
   private pendingRequest: string | null = null;
   private busy = false;
+  /** The tile bar's fade while it leaves; null when it is not leaving. */
+  private barExit: Animation | null = null;
   /**
    * A TAP SELECTS, NOTHING MORE (owner, 2026-10-28: "tapping empty tile should NOT open the menu and
    * still have option to grow/sell/challenge without opening the menu"). The tile bar at the map's
@@ -186,7 +189,8 @@ export class TileBar {
       }
     }
     if (!spoken) spoken = line;
-    bar.hidden = !line;
+    if (!line) { this.dismissBar(bar); return; }
+    this.keepBar(bar);
     bar.classList.toggle('has-action', actions.length > 0);
     const signature = `${cellId}|${line}|${spoken}|${actions.map((a) => `${a.kind}:${a.label}:${a.armed ? 1 : 0}`).join(',')}`;
     if (signature !== this.selectionSignature) {
@@ -239,6 +243,28 @@ export class TileBar {
       key.classList.toggle('armed', !!action.armed);
       key.classList.toggle('working', !!action.working);
     });
+  }
+  /**
+   * THE BAR FADES AWAY (0.9 polish, 2026-12-04). It fades in (online.css, world-bar-in), but letting
+   * a tile go used to cut it out in one frame. It now fades out on the shared close beat, keeping
+   * the words it had while it goes. Opacity only: the bar is centred with `translate`, which the
+   * shared surface exit would move. It takes no taps while it fades (`.ix-closing`); with motion off
+   * it simply goes.
+   */
+  private dismissBar(bar: HTMLElement) {
+    if (bar.hidden || this.barExit) return;
+    const hide = () => { this.barExit = null; bar.classList.remove('ix-closing'); bar.hidden = true; };
+    if (!interfaceMotionAllowed() || typeof bar.animate !== 'function') return hide();
+    bar.classList.add('ix-closing');
+    const fade = bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: INTERFACE_MOTION.close, easing: INTERFACE_MOTION.easeClose, fill: 'forwards' });
+    this.barExit = fade;
+    fade.finished.then(() => { if (this.barExit !== fade) return; hide(); fade.cancel(); }).catch(() => undefined);
+  }
+  /** The bar shows: a tile picked again while it was fading keeps it, whole. */
+  private keepBar(bar: HTMLElement) {
+    const fade = this.barExit;
+    if (fade) { this.barExit = null; fade.cancel(); bar.classList.remove('ix-closing'); }
+    bar.hidden = false;
   }
   private async claim() {
     // Planet/Territory placement stays account-only (guests keep earning Seeds elsewhere).
