@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { mainSource } from './helpers/main-source.js';
+import { functionSource, mainSource } from './helpers/main-source.js';
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 const main = mainSource();
@@ -16,12 +16,21 @@ describe('the turn hand-off cue', () => {
   const fn = main.slice(main.indexOf('function cueTurnHandOff'), main.indexOf('function render() {'));
   it('fires only on the change from their turn to mine, after their turn has been shown', () => {
     expect(fn).toMatch(/if \(busy\(\)\) return;/);
-    expect(fn).toMatch(/if \(was !== false \|\| !turnWasMine/);
-    expect(main).toMatch(/function beginSession\([^)]*\) \{\n  turnWasMine = null;/);
-    expect(main).toMatch(/syncFreePlayBulbNudge\(\);\n  cueTurnHandOff\(v\);/);
+    // (`turnWasMine` and `coach` are main.ts's live state; code moved to web/src/app/ reads them as
+    // `app.turnWasMine` / `app.coach`)
+    expect(fn).toMatch(/if \(was !== false \|\| !(?:app\.)?turnWasMine/);
+    // beginSession's first statement, read from its own source (one line after the opening brace, at
+    // whatever indent the file it lives in gives its body)
+    expect(functionSource('beginSession')).toMatch(/^function beginSession\([^)]*\) \{\n *(?:app\.)?turnWasMine = null;/);
+    // render() calls it right after syncFreePlayBulbNudge(), at the top level of its own body. Read
+    // from render's own source, one indent step in from its closing brace (two spaces in main.ts,
+    // four inside an app/ mount), so the promise does not depend on which file render lives in.
+    const render = functionSource('render');
+    const body = `${/\n( *)\}$/.exec(render)?.[1] ?? ''}  `;
+    expect(render).toContain(`syncFreePlayBulbNudge();\n${body}cueTurnHandOff(v);`);
   });
   it('stays out of lessons and the tutorial, and reduced motion keeps only the display word', () => {
-    expect(fn).toMatch(/lessonActive\(\) \|\| coach\.tutorial\) return;/);
+    expect(fn).toMatch(/lessonActive\(\) \|\| (?:app\.)?coach\.tutorial\) return;/);
     expect(fn).toContain("message: 'YOUR TURN'");
     expect(fn).toContain('pulse: true');
     expect(fn).not.toContain("createElement");
@@ -37,6 +46,7 @@ describe('the display names the held move', () => {
     expect(cockpit).toMatch(/export const heldMoveHint = \(step: string, held\?: \(\) => string \| null\): string =>\n  step === 'grow' \? held\?\.\(\) \?\? 'CANCEL' : '';/);
     // 2026-11-23: main asks through the GAME's phase too (heldMoveSign), so a card tapped while the
     // step flag still says grow (the half second after a Grow) cannot put GROW 1 on the throw.
-    expect(main).toMatch(/heldMove: \(\) => session \? heldMoveSign\(session\.view\.phase, session\.sel,/);
+    // (`session` is main.ts's live state; code moved to web/src/app/ reads it as `app.session`)
+    expect(main).toMatch(/heldMove: \(\) => (?:app\.)?session \? heldMoveSign\((?:app\.)?session\.view\.phase, (?:app\.)?session\.sel,/);
   });
 });

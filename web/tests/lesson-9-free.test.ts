@@ -353,7 +353,8 @@ describe('the record, the completion and the unlock (owner, 2026-11-01)', () => 
     expect(countsTowardRecord({ watching: false, tutorial: true, campaign: false, replay: false })).toBe(false);
     expect(countsTowardRecord({ watching: true, tutorial: false, campaign: true, replay: false })).toBe(false);
     // The finish handler passes the campaign level itself, so no lesson guard can drop it.
-    expect(mainSource).toMatch(/countsTowardRecord\(\{[\s\S]{0,220}campaign: campaignLevel !== null/);
+    // (`campaignLevel` is main.ts's live state, read as `app.campaignLevel` from web/src/app/)
+    expect(mainSource).toMatch(/countsTowardRecord\(\{[\s\S]{0,220}campaign: (?:app\.)?campaignLevel !== null/);
   });
 
   it('a win completes level 9 and unlocks level 10', () => {

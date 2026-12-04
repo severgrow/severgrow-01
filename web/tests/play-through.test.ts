@@ -46,13 +46,15 @@ describe('play through my own animation', () => {
 
   it('the page uses it: my own taps no longer skip my own animation, and the hand, board and piles stay live', () => {
     const main = mainSource();
-    expect(main).toContain('playsThrough(queue.steps(), currentStep, HUMAN)');
+    // (`queue`, `currentStep` and `session` are main.ts's live state; code moved to web/src/app/
+    // reads them as `app.queue` / `app.currentStep` / `app.session`)
+    expect(main).toMatch(/playsThrough\((?:app\.)?queue\.steps\(\), (?:app\.)?currentStep, HUMAN\)/);
     expect(main).toMatch(/const blocking = \(\) => busy\(\) && !playThrough\(\);/);
     for (const gate of [
       /function onCardTap[\s\S]{0,400}if \(blocking\(\)\) fastForward\(\);/,
       /function onHexTap[\s\S]{0,400}if \(blocking\(\)\) fastForward\(\);/,
-      /const legal = myTurn\(\) && !blocking\(\) \? session\.legal : \[\];/,
-      /function maybeAutoPlay\(\) \{\s*if \(!session \|\| !myTurn\(\) \|\| blocking\(\)\) return;/,
+      /const legal = myTurn\(\) && !blocking\(\) \? (?:app\.)?session\.legal : \[\];/,
+      /function maybeAutoPlay\(\) \{\s*if \(!(?:app\.)?session \|\| !myTurn\(\) \|\| blocking\(\)\) return;/,
       /pileStates\(v\.phase, myTurn\(\), blocking\(\),/,
     ]) expect(main).toMatch(gate);
   });

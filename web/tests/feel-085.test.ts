@@ -23,7 +23,8 @@ describe('3. the opponent\'s throw lands with the same pile thud as mine', () =>
 describe('4. the throw is felt at the catch, not after the card has faded', () => {
   it('vibrates inside the catch', () => {
     const c = main.slice(main.indexOf('const catchAndThud = () => {'), main.indexOf('const flightMs = throwBoomerang('));
-    expect(c).toContain("hapticFor('throw', settings)");
+    // `settings` is main.ts's live state; code moved to web/src/app/ reads it as `app.settings`.
+    expect(c).toMatch(/hapticFor\('throw', (?:app\.)?settings\)/);
   });
 });
 
@@ -77,8 +78,10 @@ describe('the Bomb card is shown once (owner, 2026-11-08: "it shows the bomb car
     expect(strike).toMatch(/opts\.cards !== false/);
   });
   it('the Blast keeps its two strike cards: they are the only place its cards appear', () => {
+    // The whole Blast branch, up to the next case of the same switch (a fixed 3000 characters
+    // covered less of it once the code was indented one level deeper; this covers all of it).
     const at = main.indexOf("case 'megaBomb': {");
-    const blast = main.slice(at, at + 3000);
+    const blast = main.slice(at, main.indexOf("case 'remove': {", at));
     expect(blast).not.toMatch(/showLiveStrike\([^;]*cards: false/);
   });
 });

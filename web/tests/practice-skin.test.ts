@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PRACTICE_SKIN_POOL, practiceOpponentSkin } from '../src/ui/practice-skin.js';
 import { SKIN_IDS } from '../src/ui/skin-ids.js';
-import { mainSource } from './helpers/main-source.js';
+import { functionSource } from './helpers/main-source.js';
 
 vi.stubGlobal('location', { pathname: '/test/', hostname: 'futasaku.com', search: '', href: 'https://futasaku.com/test/' });
 const data = new Map<string, string>();
@@ -81,8 +81,13 @@ describe('the board wears it in practice only', () => {
     expect(art.faSides()).toEqual(['forest', 'ash']);
   });
   it('main.ts hands over the seed for a practice game only', () => {
-    const main = mainSource();
-    const begin = main.slice(main.indexOf('function beginSession('), main.indexOf('session = new Session('));
-    expect(begin).toContain('setPracticeOpponent(!campaignLevel && !tutorialReplay && !c?.tutorial && !watching ? state.seed : null);');
+    // beginSession's own source, up to where it creates the session (cut out by name: a slice from
+    // `function beginSession(` to the first `session = new Session(` in the joined source finds a
+    // different one, `app.session = new Session(`, once an app/ module sorts before main.ts's).
+    const fn = functionSource('beginSession');
+    const begin = fn.slice(0, fn.indexOf('session = new Session('));
+    // (`campaignLevel`, `tutorialReplay` and `watching` are main.ts's live state; code moved to
+    // web/src/app/ reads them as `app.campaignLevel` / `app.tutorialReplay` / `app.watching`)
+    expect(begin).toMatch(/setPracticeOpponent\(!(?:app\.)?campaignLevel && !(?:app\.)?tutorialReplay && !c\?\.tutorial && !(?:app\.)?watching \? state\.seed : null\);/);
   });
 });

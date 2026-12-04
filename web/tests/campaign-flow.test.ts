@@ -181,9 +181,11 @@ describe('the Tutorial entry is wired to the campaign, not to a copy', () => {
     // save() stands down for the replay, so the campaign resume key is never written.
     expect(main).toMatch(/if \(tutorialReplay\) return;/);
     // The progress record goes through the pure gate: a tutorial run returns the same object.
-    expect(main).toMatch(/const kind: CampaignMatchKind = tutorialReplay \? 'tutorial' : 'campaign';/);
-    expect(main).toMatch(/progressAfterMatch\(campaignProgress, kind, campaignLevel/);
+    // (`tutorialReplay`, `campaignProgress`, `campaignLevel` and `lessonNow` are main.ts's live state;
+    // code moved to web/src/app/ reads them as `app.<name>`)
+    expect(main).toMatch(/const kind: CampaignMatchKind = (?:app\.)?tutorialReplay \? 'tutorial' : 'campaign';/);
+    expect(main).toMatch(/progressAfterMatch\((?:app\.)?campaignProgress, kind, (?:app\.)?campaignLevel/);
     // And no campaign seed proof is ever built for one.
-    expect(main).toMatch(/campaignLevel && !lessonNow && !tutorialReplay && p\.after\.result\.winner === HUMAN/);
+    expect(main).toMatch(/campaignLevel && !(?:app\.)?lessonNow && !(?:app\.)?tutorialReplay && p\.after\.result\.winner === HUMAN/);
   });
 });

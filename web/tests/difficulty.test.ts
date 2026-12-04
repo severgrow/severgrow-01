@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DIFFICULTIES, DIFFICULTY_STEP_KEY, defaultDifficultyForLevel, hardOpponent, matchLabel, parseDifficultyStep, stepAfterGame, stepLevelFor,
 } from '../src/logic/difficulty.js';
-import { mainSource } from './helpers/main-source.js';
+import { functionSource } from './helpers/main-source.js';
 
 describe('the hard opponent ceiling (the one place the top of the ladder lives)', () => {
   it('answers 9 for every seed today (the sig is kept for the rotation that comes next)', () => {
@@ -107,17 +107,10 @@ describe('the Hard top rotates the rivals in (owner, 2026-11-12)', () => {
   });
 
   it('is applied where a Practice or Blitz game starts, before its Seeds ticket is asked for', async () => {
-    const main = mainSource();
-    const start = main.indexOf('async function startGame(');
-    // THE FUNCTION's own body: it ends at the next top-level function, so the check below reads the
-    // start path itself rather than a character budget that a longer comment could run past.
-    const after = Math.min(
-      ...['\nfunction ', '\nasync function '].map((marker) => {
-        const at = main.indexOf(marker, start + 1);
-        return at > start ? at : Number.MAX_SAFE_INTEGER;
-      }),
-    );
-    const body = main.slice(start, after === Number.MAX_SAFE_INTEGER ? undefined : after);
+    // THE FUNCTION's own body, cut out by name, so the check below reads the start path itself rather
+    // than a character budget that a longer comment could run past (it used to end at the next
+    // top-level `function`, which only works while startGame is at main.ts's top level).
+    const body = functionSource('startGame');
     const rotate = body.indexOf('opponentFor(level, seed)');
     expect(rotate, 'startGame rotates the top of Hard').toBeGreaterThan(0);
     // Since 2026-11-16 (instant Practice) a start with no shelf ticket names its bot in its DEAL, not in

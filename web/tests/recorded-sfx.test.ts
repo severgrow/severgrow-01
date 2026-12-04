@@ -603,7 +603,9 @@ describe('the deal sounds like the hand it deals', () => {
   it('the page plays it card by card in dealIn, and the one-cue deal only when nothing animates', () => {
     const main = mainSource();
     expect(main).toMatch(/sound\.dealCard\(i, dealt\.length, /);
-    expect(main).toMatch(/handSettled = true; if \(settings\.sound\) sound\.shuffle\(\); afterScheduled\?\.\(0\.3\); return;/);
+    // (`handSettled` and `settings` are main.ts's live state; code moved to web/src/app/ reads and
+    // writes them as `app.handSettled` / `app.settings`)
+    expect(main).toMatch(/handSettled = true; if \((?:app\.)?settings\.sound\) sound\.shuffle\(\); afterScheduled\?\.\(0\.3\); return;/);
   });
 });
 
@@ -701,13 +703,14 @@ describe('the ceremony, the paint tap and the first turn', () => {
     s.throw(true);
     expect(family('throw')).toContain(played[0]!.file);
     const main = mainSource();
-    expect(main).toMatch(/thudPile\(pileEl, f, motionOn\(\), INTERFACE_MOTION\.easeOpen\);\n[^\n]*\n\s*if \(settings\.sound\) sound\.throw\(true\);/);
+    // (`settings` is main.ts's live state; code moved to web/src/app/ reads it as `app.settings`)
+    expect(main).toMatch(/thudPile\(pileEl, f, motionOn\(\), INTERFACE_MOTION\.easeOpen\);\n[^\n]*\n\s*if \((?:app\.)?settings\.sound\) sound\.throw\(true\);/);
     expect(main).not.toMatch(/sound\.throwStart/);
   });
 
   it('the lead chime is for taking the lead from them, never for the first tile of a match', () => {
     const main = mainSource();
-    expect(main).toMatch(/if \(lead === 'taken' && settings\.sound && start\[1\] > 0\) sound\.lead\(\);/);
+    expect(main).toMatch(/if \(lead === 'taken' && (?:app\.)?settings\.sound && start\[1\] > 0\) sound\.lead\(\);/);
   });
 
   it('a voice with a room keeps its dry path: mine straight out, theirs through the dull bus', async () => {

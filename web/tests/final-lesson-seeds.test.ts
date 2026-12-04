@@ -18,9 +18,11 @@ const settle = read('../src/online/seed-settle.ts');
 describe('the final lesson pays Seeds', () => {
   it('a level 10 win sends its replay as `lesson-10`; levels 1-9 send nothing', () => {
     expect(FINAL_LESSON.id).toBe('lesson-10');
-    expect(main).toMatch(/const finalLessonWon = lessonNow\?\.level === FINAL_LESSON\.level && p\.after\.result\.winner === HUMAN;/);
-    expect(main).toMatch(/levelId: FINAL_LESSON\.id, actions: \[\.\.\.session\.log\]/);
-    expect(main).toMatch(/campaignLevel && !lessonNow && !tutorialReplay && p\.after\.result\.winner === HUMAN/);
+    // (`lessonNow`, `session`, `campaignLevel` and `tutorialReplay` are main.ts's live state; code
+    // moved to web/src/app/ reads them as `app.<name>`)
+    expect(main).toMatch(/const finalLessonWon = (?:app\.)?lessonNow\?\.level === FINAL_LESSON\.level && p\.after\.result\.winner === HUMAN;/);
+    expect(main).toMatch(/levelId: FINAL_LESSON\.id, actions: \[\.\.\.(?:app\.)?session\.log\]/);
+    expect(main).toMatch(/campaignLevel && !(?:app\.)?lessonNow && !(?:app\.)?tutorialReplay && p\.after\.result\.winner === HUMAN/);
     expect(main).toMatch(/if \(taught && taught\.level !== FINAL_LESSON\.level\) (?:app\.)?seedRewardMessage = '';/);
   });
   it('a proof sent before the server knows the lesson is kept, not thrown away', () => {

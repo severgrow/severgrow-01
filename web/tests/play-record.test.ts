@@ -50,7 +50,9 @@ describe('where it is wired', () => {
   const main = mainSource();
 
   it('every finished game against the computer still adds its moves, beside the win/loss record', () => {
-    expect(main).toMatch(/stats = recordResult\(stats, p\.after\.result, HUMAN, ladderLevel\(gameLevel\)\);\s*store\.set\(STATS_KEY, JSON\.stringify\(stats\)\);[\s\S]{0,900}store\.set\(PLAY_KEY, JSON\.stringify\(recordPlay\(parsePlay\(store\.get\(PLAY_KEY\)\), p\.after\.history \?\? \[\], HUMAN\)\)\);/);
+    // (`stats` and `gameLevel` are main.ts's live state; code moved to web/src/app/ reads and writes
+    // them as `app.stats` / `app.gameLevel`)
+    expect(main).toMatch(/stats = recordResult\((?:app\.)?stats, p\.after\.result, HUMAN, ladderLevel\((?:app\.)?gameLevel\)\);\s*store\.set\(STATS_KEY, JSON\.stringify\((?:app\.)?stats\)\);[\s\S]{0,900}store\.set\(PLAY_KEY, JSON\.stringify\(recordPlay\(parsePlay\(store\.get\(PLAY_KEY\)\), p\.after\.history \?\? \[\], HUMAN\)\)\);/);
   });
 
   it('tells the account a finished offline game happened, so other devices can see it', () => {

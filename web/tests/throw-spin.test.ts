@@ -130,10 +130,13 @@ describe('one throw in five turns a full circle, chosen deterministically', () =
   });
 
   it('the throw chooses the variant from the game, the turn and the card, never Math.random', () => {
-    expect(main).toContain('spinSelected(throwSpinKey(session.state.seed, session.state.turnNumber, step.card.id))');
-    // the throw's own decision never touches Math.random (the page has other, unrelated uses)
+    // (`session` is main.ts's live state; code moved to web/src/app/ reads it as `app.session`)
+    expect(main).toMatch(/spinSelected\(throwSpinKey\((app\.)?session\.state\.seed, \1?session\.state\.turnNumber, step\.card\.id\)\)/);
+    // the throw's own decision never touches Math.random (the page has other, unrelated uses): from
+    // the throw's flight to the end of its step (a fixed 700 characters covered less of it once the
+    // code was indented one level deeper; this covers all of it)
     const at = main.indexOf('const flightMs = throwBoomerang(');
-    expect(main.slice(at, at + 700)).not.toContain('Math.random(');
+    expect(main.slice(at, main.indexOf("case 'strangle': {", at))).not.toContain('Math.random(');
     const effects = readFileSync(new URL('../src/ui/effects.ts', import.meta.url), 'utf8');
     expect(effects).toContain('spin: opts.spin === true');
   });

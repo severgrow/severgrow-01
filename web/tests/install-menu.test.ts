@@ -75,7 +75,8 @@ describe('every finished game is counted, online included', () => {
     // The offline call sits behind the same tutorial guard as the stats recorder (`countsTowardRecord`
     // with `tutorial: !!coach.tutorial`). (The Blitz timeout-loss path that also matched an older
     // `!coach.tutorial` spelling was removed in 0.82: a Blitz timeout no longer finishes the match.)
-    expect(mainSource).toMatch(/tutorial: !!coach\.tutorial[\s\S]{0,1200}noteFinishedForInstall\(/);
+    // (`coach` is main.ts's live state, read as `app.coach` from code moved to web/src/app/)
+    expect(mainSource).toMatch(/tutorial: !!(?:app\.)?coach\.tutorial[\s\S]{0,1200}noteFinishedForInstall\(/);
   });
 
   it('no longer mounts the removed menu button', () => {

@@ -339,7 +339,8 @@ describe('the ceremony before a match: every movement has its sound', () => {
   });
 
   it('the page hands every beat to the engine, which schedules it on the audio clock', () => {
-    expect(main).toMatch(/onBeat: \(beat, ms\) => \{ if \(settings\.sound\) sound\.ritual\(beat, ms \/ 1000, /);
+    // (`settings` is main.ts's live state, read as `app.settings` from code moved to web/src/app/)
+    expect(main).toMatch(/onBeat: \(beat, ms\) => \{ if \((?:app\.)?settings\.sound\) sound\.ritual\(beat, ms \/ 1000, /);
     expect(main).toMatch(/onUnlock: \(\) => \{[^}]*sound\.ritualLock\(\)/);
     expect(main).toMatch(/onFiled: \(\) => \{[^}]*sound\.ritualFiled\(\)/);
   });

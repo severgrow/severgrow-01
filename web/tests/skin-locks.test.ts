@@ -49,7 +49,8 @@ describe('the rule, on a brand-new account', () => {
   });
   it('the unlock moment shows again (it was quiet while everything was owned)', () => {
     const main = mainSource();
-    expect(main).toContain('if (won && !skinsAllOwned()) skinUnlock?.offer(won);');
+    // (`skinUnlock` is main.ts's live state, read as `app.skinUnlock` from code moved to web/src/app/)
+    expect(main).toMatch(/if \(won && !skinsAllOwned\(\)\) (?:app\.)?skinUnlock\?\.offer\(won\);/);
   });
 });
 

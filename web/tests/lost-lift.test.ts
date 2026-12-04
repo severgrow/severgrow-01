@@ -59,7 +59,8 @@ describe('every surface that covers the board releases it', () => {
     expect(camera).not.toMatch(/touching/);
   });
   it('a sheet opening and the result appearing release the map, the tile press and the stroke', () => {
-    expect(main).toMatch(/if \(next\) \{[\s\S]{0,400}camera\?\.release\(\);\s*board\.releasePress\(\);\s*if \(draw\.ptr\) draw\.ptr = null;/);
+    // (`draw` is main.ts's live state; code moved to web/src/app/ reads and writes it as `app.draw`)
+    expect(main).toMatch(/if \(next\) \{[\s\S]{0,400}camera\?\.release\(\);\s*board\.releasePress\(\);\s*if \((?:app\.)?draw\.ptr\) (?:app\.)?draw\.ptr = null;/);
     expect(main).toMatch(/function presentResult\(go: HTMLElement, wasHidden: boolean\): void \{\s*putAwaySheetsForResult\(\);[\s\S]{0,200}camera\?\.release\(\);\s*board\.releasePress\(\);/);
   });
 });

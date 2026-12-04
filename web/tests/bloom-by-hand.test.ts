@@ -15,7 +15,9 @@ const info = read('../src/player/information.css');
 
 describe('bloom by hand', () => {
   it('the first tap only picks; the same card again is a plain Grow', () => {
-    expect(main).toMatch(/if \(bloomPick\.length === 1 && bloomPick\[0\] === id\) \{[\s\S]{0,200}bloomPick = \[\];\s*\}/);
+    // (`bloomPick` and `session` are main.ts's live state; code moved to web/src/app/ reads and writes
+    // them as `app.bloomPick` / `app.session`)
+    expect(main).toMatch(/if \((?:app\.)?bloomPick\.length === 1 && (?:app\.)?bloomPick\[0\] === id\) \{[\s\S]{0,200}bloomPick = \[\];\s*\}/);
   });
   it('picked cards that ARE a Bloom start painting it; copies of a face are interchangeable', () => {
     expect(main).toMatch(/const exact = fits\.length && next\.length >= 3 \? fits\.find\(\(k\) => kindCards\(k\.kind\)\.length === next\.length\) : undefined;/);
@@ -32,16 +34,18 @@ describe('bloom by hand', () => {
   it('nothing stays held after a move, a new game, the Bloom button, a cancel, or outside my Grow step', () => {
     // The signature gained `opts` on 2026-10-24 so the app's own end-of-Grow EndAct is not treated as
     // an undo stop; what this pins is unchanged — the held pick is dropped the moment a move is made.
-    expect(main).toMatch(/function humanPlay\(a: Action(?:, opts: \{[^}]*\} = \{\})?\) \{\s*bloomPick = \[\];/);
-    expect(main).toMatch(/session = new Session\(state, HUMAN, log, base\);\s*bloomPick = \[\];/);
-    expect(main).toMatch(/bloomMenu = false;\s*bloomPick = \[\];/);
-    expect(main).toMatch(/function cancelSel\(\) \{\s*bloomPick = \[\];/);
+    expect(main).toMatch(/function humanPlay\(a: Action(?:, opts: \{[^}]*\} = \{\})?\) \{\s*(?:app\.)?bloomPick = \[\];/);
+    expect(main).toMatch(/session = new Session\(state, HUMAN, log, base\);\s*(?:app\.)?bloomPick = \[\];/);
+    expect(main).toMatch(/bloomMenu = false;\s*(?:app\.)?bloomPick = \[\];/);
+    expect(main).toMatch(/function cancelSel\(\) \{\s*(?:app\.)?bloomPick = \[\];/);
     // Beta 0.8 (owner, 2026-11-06, play through): 'outside my Grow step' now also means 'while an animation I
     // must watch plays' (blocking()), not any animation: my own move playing keeps the pick.
-    expect(main).toMatch(/if \(bloomPick\.length && !\(IS_FUTA04 && myTurn\(\) && !blocking\(\) && v\.phase === 'ACT' && bloomKindsWith\(bloomPick\)\.length\)\) bloomPick = \[\];/);
+    // (`bloomPick` is main.ts's live state; code moved to web/src/app/ reads and writes it as
+    // `app.bloomPick`)
+    expect(main).toMatch(/if \((?:app\.)?bloomPick\.length && !\(IS_FUTA04 && myTurn\(\) && !blocking\(\) && v\.phase === 'ACT' && bloomKindsWith\((?:app\.)?bloomPick\)\.length\)\) (?:app\.)?bloomPick = \[\];/);
   });
   it('after a grow, tapping a picked card twice still goes to Throw', () => {
-    expect(main).toMatch(/const sameAgain = session\.sel\.card === id \|\| \(bloomPick\.length === 1 && bloomPick\[0\] === id\);/);
+    expect(main).toMatch(/const sameAgain = (?:app\.)?session\.sel\.card === id \|\| \((?:app\.)?bloomPick\.length === 1 && (?:app\.)?bloomPick\[0\] === id\);/);
   });
 });
 
@@ -77,7 +81,8 @@ describe('Bloom has its own colour', () => {
     }
   });
   it('every card of the Bloom is lifted, all by the same height (owner, 2026-10-24)', () => {
-    expect(main).toMatch(/const lifted = sel\.card === c\.id \|\| picked\.has\(c\.id\) \|\| bloomPick\.includes\(c\.id\) \|\| inBloom;/);
+    // (`bloomPick` is main.ts's live state, read as `app.bloomPick` from code moved to web/src/app/)
+    expect(main).toMatch(/const lifted = sel\.card === c\.id \|\| picked\.has\(c\.id\) \|\| (?:app\.)?bloomPick\.includes\(c\.id\) \|\| inBloom;/);
     expect(main).toMatch(/const liftWeight = inBloom \? BLOOM_LIFT_WEIGHT : weight;/);
     expect(main).toMatch(/b\.style\.setProperty\('--lift', `\$\{liftOf\(liftWeight\)\.toFixed\(1\)\}px`\);/);
     expect(main).toMatch(/const lift = THUMB\.lift \* \(liftOf\(liftWeight\) \/ 22\);/);

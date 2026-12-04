@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { mainSource } from './helpers/main-source.js';
+import { functionSource, mainSource } from './helpers/main-source.js';
 
 const main = mainSource();
 const vite = readFileSync(fileURLToPath(new URL('../vite.config.ts', import.meta.url)), 'utf8');
@@ -31,9 +31,10 @@ describe('the product menu shows a way to play with the first paint', () => {
   });
 
   it('reveals PLAY and the world map inside layoutMenu, so showScreen is not the only route', () => {
-    const start = main.indexOf('function layoutMenu(');
-    expect(start).toBeGreaterThan(-1);
-    const body = main.slice(start, main.indexOf('\nfunction showScreen(', start));
+    expect(main.indexOf('function layoutMenu(')).toBeGreaterThan(-1);
+    // layoutMenu's own source, cut out by name (it was the slice from `function layoutMenu(` to the
+    // `function showScreen(` that directly follows it, which only finds its end at main.ts's top level)
+    const body = functionSource('layoutMenu');
     // The gating is unchanged: PLAY is product-only, the world map needs a product build WITH an
     // online endpoint (a build-time flag — no network). Both are pure DOM writes.
     expect(body).toMatch(/\$\('menu-play'\)\.hidden = !FEATURES\.campaign/);

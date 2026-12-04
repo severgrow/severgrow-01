@@ -47,7 +47,7 @@ the feature in.
 ## main.ts and web/src/app/
 
 `main.ts` boots the page and owns the match's shared state (session, settings, the live board, the
-screen it is on). In 0.9 (2026-12-04) it was split from 13,059 to ~7,500 lines: whole areas moved
+screen it is on). In 0.9 (2026-12-04) it was split from 13,059 to ~2,400 lines: whole areas moved
 unchanged into `web/src/app/`, each mounted at the exact spot its code used to run, so boot order,
 listeners and styles did not change.
 
@@ -64,6 +64,24 @@ listeners and styles did not change.
 | `app/match-keys.ts` | The match's keys: drag layer, tools, finish keys, share, keyboard. |
 | `app/menu-keys.ts` | The menus' keys and the pause menu. |
 | `app/finish.ts` | The finish card. |
+| `app/anim-player.ts` | The animation player: waits, the pause gate, fast-forward, the juice budget, `pump()`. |
+| `app/step-player.ts` | The reveal watchdog and `playStep` (one animation step: draws, grows, throws, cuts). |
+| `app/render.ts` | `busy` / `myTurn` / `blocking`, the online session sync, the turn hand-off cue, `render()`. |
+| `app/hand.ts` | The hand, the piles and the coach line. |
+| `app/input.ts` | The history list, `undoMove`, `cancelSel`, `maybeAutoPlay`, `onCardTap`. |
+| `app/bloom-start.ts` | Starting a Bloom: `drawCombo`, `beginBloomKind`. |
+| `app/screens.ts` | Screens and the menu: `showScreen`, the Play menu, `layoutMenu`, the sheets. |
+| `app/session.ts` | `beginSession`, the deal, the pause read-out. |
+| `app/continue-game.ts` | Continuing a saved match. |
+| `app/tutorial.ts` | The tutorial, the free-play bulb nudge, entering the campaign. |
+| `app/start-game.ts` | The starter ritual and `startGame`. |
+| `app/camera-fit.ts` | The test copy's smart camera and the thumb overlap. |
+| `app/play.ts` | The coach and playing moves: `afterPlay`, `humanPlay`, the bot. |
+| `app/result.ts` | The finish card's Seeds and presenting the result. |
+| `app/restart.ts` | Restart. |
+| `app/enhancements.ts` | `mountPlayerEnhancements`, the async player modules boot awaits. |
+| `app/online-boot.ts` | The online lobby and opening a duel. |
+| `app/test-hook.ts` | The read-only browser-test hook, `window.__severgrow`. |
 
 How an app module is wired:
 
@@ -83,9 +101,11 @@ const { a, b } = mountThing({ board, get settings() { return settings; },
 - Tests that read main.ts as text read `mainSource()` (`web/tests/helpers/main-source.ts`): main.ts
   followed by every `app/*.ts`, so a function can move between them without breaking a test.
 
-Still in main.ts, because tests pin their exact lines or they run before anything is mounted: the
-reveal and step player, input, `render()`, screens and the menu, the animation player and the boot
-sequence. Move those the same way when their tests are rewritten to test behaviour.
+Still in main.ts: the live state itself (every `let` the modules borrow), the imports and the mount
+calls, the lesson and account-sync state with its listeners, `bind`, and the boot sequence around its
+first `await` (the menu's first paint, the URL routing, the end-of-game prompts, the quiet prompts).
+Tests pin the boot's order by position in main.ts (`menu-first-paint`, `account-clears`), so that
+part stays where its order can be read.
 
 Rules that still hold:
 

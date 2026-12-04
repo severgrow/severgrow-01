@@ -13,7 +13,7 @@ import { CAMPAIGN_LEVELS, nextCampaignLevel } from '../../src/campaign/index.js'
 import { finishLead } from '../src/logic/finish-actions.js';
 import { LESSONS, lessonFor } from '../src/lessons/lessons.js';
 import { resultTitle } from '../src/logic/log.js';
-import { mainSource as mainSourceText } from './helpers/main-source.js';
+import { functionSource, mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
@@ -89,7 +89,10 @@ describe('the last level is decided by the DATA, never a hardcoded count', () =>
     expect(mainSource).toMatch(/if \(campaignLevel && wonNow\) \{[\s\S]{0,200}const next = campaignReplay \? null : nextCampaignLevel\(campaignLevel\.number\)/);
     expect(mainSource).toMatch(/if \(next\) return startCampaignLevel\(next\)/);
     // No card path reaches the level list any more (owner brief, 2026-11-11).
-    expect(mainSource).not.toMatch(/hideGameOver\(\);\n    resultAdvance = false;\n    return showScreen\('campaign'\);/);
+    // At any indent, and with main.ts's live `resultAdvance` written as `app.resultAdvance` from a
+    // web/src/app/ module (the card's keys moved to app/match-keys.ts, four spaces in, where the
+    // main.ts-only spelling could no longer see the banned path).
+    expect(mainSource).not.toMatch(/hideGameOver\(\);\n\s*(?:app\.)?resultAdvance = false;\n\s*return showScreen\('campaign'\);/);
     expect(mainSource).toMatch(/if \(campaignLevel\) return startCampaignLevel\(campaignLevel\);/);
   });
 
@@ -194,10 +197,15 @@ describe('after the tutorial, the player lands in a level (never back at a menu)
   });
 
   it('the campaign entry point is the ONE way to start a level', () => {
-    const entry = mainSource.slice(mainSource.indexOf('function enterCampaign()'), mainSource.indexOf('function completeTutorial()'));
+    // The stretch between enterCampaign and completeTutorial — enterCampaign, the ask sheet's state,
+    // askCampaignStart — each read by name, so the check does not depend on which file holds them.
+    const askState = /\/\*\* The saved match the ask sheet[^\n]*\*\/\s*let campaignAsk[^\n]*/.exec(mainSource)?.[0];
+    expect(askState).toBeDefined();
+    const entry = [functionSource('enterCampaign'), askState, functionSource('askCampaignStart')].join('\n');
     // ONE decision drives both the menu label and this press, so they cannot disagree. That is the
     // fix for the old mismatch where the label said LEVEL 70 and the press resumed level 31.
-    expect(entry).toMatch(/const entry = campaignEntry\(campaignProgress, campaignResume\(\)\?\.level \?\? null\)/);
+    // (`campaignProgress` is main.ts's live state, read as `app.campaignProgress` from web/src/app/)
+    expect(entry).toMatch(/const entry = campaignEntry\((?:app\.)?campaignProgress, campaignResume\(\)\?\.level \?\? null\)/);
     expect(entry).toMatch(/startCampaignLevel\(entry\.level\)/);
     expect(entry).toMatch(/return askCampaignStart\(entry\.next, entry\.saved\)/);
     // No path may start a level straight from progress any more, and none may silently resume a save:

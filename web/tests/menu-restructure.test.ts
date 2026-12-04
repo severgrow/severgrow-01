@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, MENU } from '../../src/strings.js';
 import { DIFFICULTIES } from '../src/logic/difficulty.js';
 import { FEATURES } from '../src/channel.js';
-import { mainSource as mainSourceText } from './helpers/main-source.js';
+import { functionSource, mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
@@ -98,7 +98,11 @@ describe('PLAY is a real screen, not a layer on the menu', () => {
     expect(mainSource).toMatch(/bind\('play-back', \(\) => \{[\s\S]{0,600}?showScreen\('menu'\);/);
     expect(mainSource).toMatch(/if \(same && name === 'menu' && !\$\('play-menu'\)\.hidden && !leavingPlay\) return;/);
     expect(mainSource).toMatch(/closePlayMenu\(name === 'menu'\);/);
-    expect(mainSource).toMatch(/function showScreen[\s\S]*?closePlayMenu\(\)/);
+    // showScreen itself closes the submenu (its own body, wherever it lives; the old regex ran on
+    // from showScreen to the first `closePlayMenu()` anywhere after it, thousands of lines away).
+    expect(functionSource('showScreen')).toMatch(/closePlayMenu\(/);
+    // …and the no-argument close the old span ended on is still called (the menu keys use it).
+    expect(mainSource).toMatch(/closePlayMenu\(\)/);
   });
 });
 
@@ -109,7 +113,9 @@ describe('PLAY holds exactly the three product entries, moved not copied', () =>
     // ORDER (owner, 2026-10-20): LEVEL first, Play online second. The array is appended in order, so
     // it is the DOM, tab and screen-reader order too.
     expect(mainSource).toMatch(/const PLAY_MENU_ENTRIES = \['menu-campaign', 'menu-online', 'menu-new'\] as const/);
-    expect(mainSource).toMatch(/if \(FEATURES\.campaign\) \{[\s\S]*?actions\.append\(\$\(id\)\)/);
+    // The entries are appended INSIDE the campaign gate (no closing brace in between; the old
+    // `[\s\S]*?` ran from the first `if (FEATURES.campaign) {` in the file to this append).
+    expect(mainSource).toMatch(/if \(FEATURES\.campaign\) \{[^}]*?actions\.append\(\$\(id\)\)/);
     // Each entry keeps its ONE id, so there is no second copy of the online or campaign wiring.
     for (const id of ['menu-online', 'menu-campaign', 'menu-new']) {
       expect(html.match(new RegExp(`id="${id}"`, 'g')) ?? []).toHaveLength(1);
@@ -165,7 +171,8 @@ describe('the campaign entry reads LEVEL <n> from the player progress', () => {
   it('is driven by the existing campaign progress getter', () => {
     // The label and the press now come from ONE decision: campaignEntry(progress, savedLevel). That
     // is what stops the old mismatch where the label said LEVEL 70 but the press resumed level 31.
-    expect(mainSource).toMatch(/\$\('menu-campaign'\)[\s\S]{0,900}const entry = campaignEntry\(campaignProgress, campaignResume\(\)\?\.level \?\? null\)/);
+    // (`campaignProgress` is main.ts's live state, read as `app.campaignProgress` from web/src/app/)
+    expect(mainSource).toMatch(/\$\('menu-campaign'\)[\s\S]{0,900}const entry = campaignEntry\((?:app\.)?campaignProgress, campaignResume\(\)\?\.level \?\? null\)/);
     // The level NUMBER on the entry is the campaign's next unfinished level, formatted by MENU.level.
     expect(mainSource).toMatch(/const current = entry\.kind === 'ask' \? entry\.next\.number : entry\.level\.number/);
     expect(mainSource).toMatch(/cmp\.textContent = MENU\.level\(current\)/);
@@ -212,8 +219,11 @@ describe('the campaign entry reads LEVEL <n> from the player progress', () => {
   it('cannot skip a level: the order rule is checked at BOTH doors', () => {
     // (owner, 2026-10-19) every level 1-70 must be won in order. The data layer already derives
     // access from the completed list; these two guards mean no DOM state or stale save can bypass it.
-    const start = mainSource.slice(mainSource.indexOf('function startCampaignLevel('), mainSource.indexOf('function clearFreePlayBulbNudge('));
-    expect(start).toMatch(/if \(!isUnlocked\(campaignProgress, level\)\) return showScreen\('campaign'\)/);
+    // startCampaignLevel's own source (it was the stretch from it to clearFreePlayBulbNudge; the
+    // guard is in startCampaignLevel itself). `campaignProgress` is main.ts's live state, read as
+    // `app.campaignProgress` from web/src/app/.
+    const start = functionSource('startCampaignLevel');
+    expect(start).toMatch(/if \(!isUnlocked\((?:app\.)?campaignProgress, level\)\) return showScreen\('campaign'\)/);
     // The resume door too: a save for a level the record has not opened is ignored, not resumed.
     const resume = mainSource.slice(mainSource.indexOf('function campaignResume('), mainSource.indexOf('function campaignTile('));
     expect(resume).toMatch(/if \(!isUnlocked\(campaignProgress, level\)\) return null/);
@@ -230,8 +240,12 @@ describe('the Practice match entry opens the three tiers', () => {
 
   it('its heading is the practice-match title on a product channel and the legacy words elsewhere', () => {
     expect(MENU.trainingTitle).toBe('Practice match');
-    expect(mainSource).toMatch(/if \(FEATURES\.campaign\)[\s\S]*?\$\('levels-heading'\)\.textContent = MENU\.trainingTitle/);
-    expect(mainSource).toMatch(/else \{[\s\S]*?\$\('levels-heading'\)\.textContent = 'Choose difficulty'/);
+    // Read in layoutMenu's own source, where both branches are (a lazy span from the first
+    // `if (FEATURES.campaign)` / `else {` of the whole page source would otherwise start in whichever
+    // file comes first)
+    const layout = functionSource('layoutMenu');
+    expect(layout).toMatch(/if \(FEATURES\.campaign\)[\s\S]*?\$\('levels-heading'\)\.textContent = MENU\.trainingTitle/);
+    expect(layout).toMatch(/else \{[\s\S]*?\$\('levels-heading'\)\.textContent = 'Choose difficulty'/);
   });
 
   it('the picker renders exactly the three carry-over tiers', () => {
@@ -306,7 +320,9 @@ describe('the saved-game resume is recomputed on every menu show', () => {
   });
 
   it('recomputes it OUTSIDE the "the screen did not change" guard', () => {
-    const body = mainSource.slice(mainSource.indexOf('function showScreen('), mainSource.indexOf("$('gameover').hidden = true;"));
+    // showScreen's own body (the old end marker `$('gameover').hidden = true;` no longer exists, so
+    // the slice ran to the end of the source).
+    const body = functionSource('showScreen');
     const call = body.indexOf('= syncMenuResume()');
     const gate = body.indexOf('if (!same)');
     expect(call, 'showScreen must recompute the resume').toBeGreaterThan(-1);

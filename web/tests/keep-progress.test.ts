@@ -8,7 +8,7 @@ import {
   keepProgressDecision,
   parseKeepProgressMemory,
 } from '../src/player/keep-progress.js';
-import { mainSource } from './helpers/main-source.js';
+import { functionSource, mainSource } from './helpers/main-source.js';
 
 describe('keep-progress offer rules', () => {
   it('a guest who has not dismissed may be offered after a level clear', () => {
@@ -83,7 +83,9 @@ describe('keep-progress opens only at the end of a game, over a blurred screen (
   const src = read('../src/player/keep-progress.ts') + read('../src/player/keep-progress.css');
   it('is held unless the result card is on screen, and is offered when the card is presented', () => {
     expect(main).toMatch(/keepProgress = mountKeepProgress\(\{[\s\S]*?covered: \(\) => !endScreenReady\(\)/);
-    const present = main.slice(main.indexOf('function presentResult('), main.indexOf('function hideGameOver('));
+    // presentResult itself offers the prompts (cut out by name: hideGameOver, the old end marker,
+    // now lives in app/finish.ts, so a slice up to it ran over every module in between).
+    const present = functionSource('presentResult');
     expect(present).toContain('offerEndOfGamePrompts()');
   });
   it('is a centred dialog over a blurred scrim, not a strip at the bottom', () => {

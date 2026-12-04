@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, PAUSE } from '../../src/strings.js';
-import { mainSource as mainSourceText } from './helpers/main-source.js';
+import { functionSource, mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
@@ -193,7 +193,8 @@ describe('the panel keeps the pause behaviour it borrowed', () => {
 
   it('names the mode and the campaign level in the kicker over the title, never as a control', () => {
     expect(mainSource).toMatch(/function syncMenuMode\(\)/);
-    expect(mainSource).toMatch(/el\.textContent = campaignLevel\s*\n?\s*\? CAMPAIGN\.levelLabel\(campaignLevel\.number\)/);
+    // (`campaignLevel` is main.ts's live state, read as `app.campaignLevel` from web/src/app/)
+    expect(mainSource).toMatch(/el\.textContent = (?:app\.)?campaignLevel\s*\n?\s*\? CAMPAIGN\.levelLabel\((?:app\.)?campaignLevel\.number\)/);
     expect(mainSource).toMatch(/isOnlineDuel\(\) \? PAUSE\.duelMode : PAUSE\.practiceMode/);
     // The corner reads the campaign's own label, not a second "Campaign" word that would compete
     // with the level number the player actually needs.
@@ -210,14 +211,17 @@ describe('the panel keeps the pause behaviour it borrowed', () => {
     expect(mainSource).not.toMatch(/Start a new game\? This one will be lost/);
     expect(mainSource).toMatch(/function requestRestart\(\)/);
     expect(mainSource).toMatch(/function restartHasConsequence\(\)/);
-    expect(mainSource).toMatch(/const deal = tutorialReplay \? campaign\.seed : campaignDealFor\(campaign\);/);
-    expect(mainSource).toMatch(/startGame\(deal, campaign\.botLevel, null, campaign, null, tutorialReplay\)/);
+    // (`tutorialReplay`, `session` and `restarting` are main.ts's live state; code moved to
+    // web/src/app/ reads and writes them as `app.<name>`)
+    expect(mainSource).toMatch(/const deal = (?:app\.)?tutorialReplay \? campaign\.seed : campaignDealFor\(campaign\);/);
+    expect(mainSource).toMatch(/startGame\(deal, campaign\.botLevel, null, campaign, null, (?:app\.)?tutorialReplay\)/);
     expect(mainSource).toMatch(/startGame\(randomSeed\(\), level, null, null, difficulty\)/);
     // Rapid taps are stopped by a state guard released by the new session, not by a timer.
-    expect(mainSource).toMatch(/if \(!session \|\| restarting \|\| isOnlineDuel\(\)\) return/);
+    expect(mainSource).toMatch(/if \(!(?:app\.)?session \|\| (?:app\.)?restarting \|\| isOnlineDuel\(\)\) return/);
     expect(mainSource).toMatch(/restarting = false;/);
     // A duel never offers Restart: it is hidden by the same paint that names the mode.
-    expect(mainSource).toMatch(/restart\.hidden = isOnlineDuel\(\) \|\| !!coach\.tutorial/);
+    // (`coach` is main.ts's live state, read as `app.coach` from code moved to web/src/app/)
+    expect(mainSource).toMatch(/restart\.hidden = isOnlineDuel\(\) \|\| !!(?:app\.)?coach\.tutorial/);
   });
 
   it('fills the read-out from the elements the slim header already updates', () => {
@@ -237,9 +241,16 @@ describe('the panel keeps the pause behaviour it borrowed', () => {
     expect(mainSource).toMatch(/bind\('hud-history', \(\) => \{ if \(!matchIsFinished\(\)\) sheet\('sheet-history'\); \}\);/);
     // The result is the authority: it cannot be painted under a plate, whatever opened it.
     expect(mainSource).toMatch(/function putAwaySheetsForResult\(\): void \{/);
-    expect(mainSource).toMatch(/function presentResult\(go: HTMLElement, wasHidden: boolean\): void \{\n {2}putAwaySheetsForResult\(\);/);
-    // Putting the plate away also releases the pause it took (a finished match is not paused).
-    expect(mainSource).toMatch(/openSheet = null;\n {2}\$\('scrim'\)\.hidden = true;\n {2}setPaused\(false\);/);
+    // presentResult's first statement, read from its own source (the line after its opening brace,
+    // at whatever indent the file it lives in gives its body)
+    expect(functionSource('presentResult')).toMatch(/^function presentResult\(go: HTMLElement, wasHidden: boolean\): void \{\n *putAwaySheetsForResult\(\);/);
+    // Putting the plate away also releases the pause it took (a finished match is not paused): read in
+    // putAwaySheetsForResult's own body, at its top level (one indent step in from its closing brace;
+    // two spaces in main.ts). `openSheet` is main.ts's live state, written as `app.openSheet` from
+    // web/src/app/.
+    const putAway = functionSource('putAwaySheetsForResult');
+    const top = `${/\n( *)\}$/.exec(putAway)?.[1] ?? ''}  `;
+    expect(putAway).toMatch(new RegExp(`openSheet = null;\\n${top}\\$\\('scrim'\\)\\.hidden = true;\\n${top}setPaused\\(false\\);`));
   });
 });
 

@@ -36,9 +36,12 @@ describe('wake the Seeds server before the game ends', () => {
     expect(WARM_SEED_SERVER_AT_DECK).toBeGreaterThan(0);
     const main = mainSource();
     const play = main.slice(main.indexOf('function afterPlay('), main.indexOf('function afterPlay(') + 4000);
-    expect(play).toMatch(/!seedServerWarmed && onlineBuildEnabled\(\)/);
+    // (`seedServerWarmed` is main.ts's live state, read as `app.seedServerWarmed` from web/src/app/)
+    expect(play).toMatch(/!(?:app\.)?seedServerWarmed && onlineBuildEnabled\(\)/);
     expect(play).toMatch(/p\.after\.deck\.length <= WARM_SEED_SERVER_AT_DECK/);
     expect(play).toMatch(/void warmSeedServer\(\)/);
-    expect(main).toMatch(/let generation = \+\+startGameGeneration;\s*seedServerWarmed = false;/);
+    // (`startGameGeneration` and `seedServerWarmed` are main.ts's live state; code moved to
+    // web/src/app/ reads and writes them as `app.<name>`)
+    expect(main).toMatch(/let generation = \+\+(?:app\.)?startGameGeneration;\s*(?:app\.)?seedServerWarmed = false;/);
   });
 });
