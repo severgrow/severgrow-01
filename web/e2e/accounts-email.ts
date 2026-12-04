@@ -74,6 +74,22 @@ try {
     if(!localStorage.getItem('futa05:severgrow.duel.identity.v1')) localStorage.setItem('futa05:severgrow.duel.identity.v1',JSON.stringify({token:guest.token,playerId:guest.player.id,displayName:guest.player.displayName,kind:'guest'}));
   },{guest});
   const page=await context.newPage();page.setDefaultTimeout(15000);await page.goto(origin);await page.waitForSelector('#menu-login[data-owned="1"]');
+  // THE BACKDROP FADES WITH THE SHEET (0.9 polish, 2026-12-04): opening and closing the Log in sheet
+  // fades its dark backdrop instead of switching it in one frame; it is hidden once the fade ends.
+  // Driven from inside the page so the timing does not depend on round trips.
+  const backdrop=await page.evaluate(`(async()=>{const wait=(ms)=>new Promise((d)=>setTimeout(d,ms));
+    document.getElementById('menu-login').click();
+    const panel=document.getElementById('acct-email');const scrim=panel&&panel.previousElementSibling;
+    if(!scrim||!scrim.classList.contains('acct-scrim'))return{error:'no backdrop beside the sheet'};
+    const opening={hidden:scrim.hidden,fading:scrim.getAnimations().length>0};
+    await wait(500);const open={hidden:scrim.hidden,opacity:+getComputedStyle(scrim).opacity};
+    panel.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    const closing={hidden:scrim.hidden,fading:scrim.getAnimations().length>0};
+    await wait(500);return{opening,open,closing,closed:scrim.hidden,panelClosed:panel.hidden};})()`) as {error?:string;opening:{hidden:boolean;fading:boolean};open:{hidden:boolean;opacity:number};closing:{hidden:boolean;fading:boolean};closed:boolean;panelClosed:boolean};
+  const fadesIn=!backdrop.error&&!backdrop.opening.hidden&&backdrop.opening.fading&&!backdrop.open.hidden&&backdrop.open.opacity===1;
+  const fadesOut=!backdrop.error&&!backdrop.closing.hidden&&backdrop.closing.fading&&backdrop.closed&&backdrop.panelClosed;
+  check(`the Log in backdrop fades in with the sheet${fadesIn?'':` ${JSON.stringify(backdrop)}`}`,fadesIn);
+  check(`…and fades out with it, then hides${fadesOut?'':` ${JSON.stringify(backdrop)}`}`,fadesOut);
   await page.click('#menu-login');await page.waitForSelector('#acct-email:not([hidden])');
   check('email-only project exposes account creation without Google',await page.locator('#acct-email').isVisible()&&!(await page.locator('[data-acct="email-google"]').isVisible()));
   await page.fill('#acct-email-address','test@example.com');await page.click('[data-acct="email-submit"]');await page.waitForSelector('#acct-email-code:not([hidden]):not(:disabled)');
