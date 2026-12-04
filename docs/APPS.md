@@ -10,8 +10,8 @@ FUTASAKU stays ONE web game. The apps are thin native shells around the same bui
 in the phone's own WebView). Why this and not a rewrite:
 
 - the engine, bots, art and every screen are already web code with ~6,000 tests behind them;
-- the game already works as a Home Screen app on iPhone (safe areas, audio unlock, haptics-free
-  touch, offline cache), which is most of what an app needs;
+- the game already works as a Home Screen app on iPhone (safe areas, audio unlock, touch gestures
+  tuned on WebKit, offline cache), which is most of what an app needs;
 - one codebase means a rule or art change reaches the website and both apps together.
 
 Android could also ship as a Trusted Web Activity (the live site in a Chrome shell), but buying skins

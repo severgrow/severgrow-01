@@ -30,7 +30,7 @@ All 14 entries reviewed against pinned Dev fa674ff89e9bc1cae30b84bbf6dd307eb78bc
 
 Historical Test2 verification is recorded in `MAIN2_PROGRESS.md` at the frozen
 source commit `89d438c1b3fca253292d1b8a9eabffcf5e2da315`. Futasaku 0.4
-verification is recorded in `docs/FUTASAKU_0_4_BASELINE.md`.
+verification is recorded in `git show 515fbc6c:docs/FUTASAKU_0_4_BASELINE.md`.
 
 ## Original waiting entries
 
@@ -301,7 +301,7 @@ verification is recorded in `docs/FUTASAKU_0_4_BASELINE.md`.
 ### The Lab: boards of any shape, reshuffle, longer games
 - Date: 2026-10-04 · Commits: `04297e9`, `9afb814`, `4ef2ccd` · In test only
 - Only if a preset proves fun. Needs SPEC changes, new golden games, and the tests listed in
-  `docs/history/LAB-KNOWN-BREAKAGE.md` fixed.
+  `git show 515fbc6c:docs/history/LAB-KNOWN-BREAKAGE.md` fixed.
 
 ### Live duels (FUTASAKU real time)
 - Date: 2026-10-13 · Branch: `futa0.5-online` · Channels: `/futa0.5/` preview and `futa-test` (also `VITE_LIVE_DUELS=1`)
