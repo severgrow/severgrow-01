@@ -36,8 +36,10 @@ git checkout 515fbc6c -- scripts/build-forest-ash.py web/src/ui/forestAshData.ts
 
 **Only the test speed back:** set `maxWorkers: 2` in `vitest.config.ts`.
 
-Server note: `/test/` shares the LIVE server. 0.9's server change is one function written a new way with
-the same behaviour (reading an environment variable), so going back needs nothing on the server.
+Server note: `/test/` shares the LIVE server. 0.9 changes two server functions without changing what
+they do (reading environment variables; the CORS list can now hold the iPhone app's origin, which it
+does not today), so the push redeploys the same behaviour. Going back with the recipe above puts the
+old bundle back, and the deploy workflow redeploys it on its own.
 
 ## What changed
 
