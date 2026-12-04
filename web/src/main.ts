@@ -5,7 +5,7 @@ import { paintPracticeStreakKeys } from './menu/practice-streak-keys.js';
 import { IS_TEST, IS_FUTA04, FEATURES } from './channel.js';
 import { confirmedTurn, moveTappable, mountTurnRim } from './player/turn-rim.js';
 import { measureAtRest } from './ui/at-rest.js';
-import { DRAW_PILE_GIVE, DRAW_PILE_GIVE_MS, STRENGTHEN_POP, STRENGTHEN_POP_MS, drawFrames, drawPileGive, thudPile } from './ui/feel.js';
+import { thudPile } from './ui/feel.js';
 import { mountStartupReveal } from './player/startup.js';
 import { mountMenuZoomLock } from './player/menu-zoom-lock.js';
 import { mountAchievementToast } from './player/achievement-toast.js';
@@ -20,7 +20,6 @@ import type { KeepProgressController } from './player/keep-progress.js';
 import { browserStorage } from '../../server/src/client.js';
 // EXPERIMENTAL Blitz (/test/ only): presentation + wiring; its rules live in logic/blitz.ts.
 import type { BlitzPractice } from './blitz/practice.js';
-import { showLiveStrike } from './ui/live-strike.js';
 import { readAppViewport } from './ui/app-viewport.js';
 import { mountRootFlags } from './ui/root-flags.js';
 import { mountCardTip } from './ui/card-tip.js';
@@ -39,7 +38,7 @@ import type { Advice } from '../../src/playtest/coach.js';
 import { mistakeNudge } from './logic/mistakes.js';
 import type { UndoNudge } from './logic/mistakes.js';
 import { cardName, moveCards } from './names.js';
-import { AnimQueue, captionFor } from './logic/anim.js';
+import { AnimQueue } from './logic/anim.js';
 import type { Step } from './logic/anim.js';
 import type { ReplayHandle } from './replay/player.js';
 import { displayEventForPlay } from './player/display-readout.js';
@@ -49,7 +48,6 @@ import { throwPileCompletesBloom } from './logic/pile-glow.js';
 import type { DisplayEvent } from './player/display-readout.js';
 import { createTheirsDim, replayedByOpponent } from './player/replay-display.js';
 import { outcomeCue } from './player/outcome-light.js';
-import { pulseAmbientLight } from './ui/ambient-light.js';
 import type { OutcomeLight } from './player/atmosphere.js';
 import { planetSnapshot } from './online/world-planet.js';
 import { SEED_BALANCE_KEY, parseBalance } from './logic/finish-window.js';
@@ -70,25 +68,17 @@ import {
 import type { Combo } from './logic/draw.js';
 import { TIPS_KEY, bloomHintGroups, parseTips } from './logic/tips.js';
 import type { TipId as FirstTip } from './logic/tips.js';
-import { breakdownOf, raceShare, raceWords } from './logic/race.js';
-import { REPLAY_SPEED, actorOf, involvedKeys, nudgeToward, replayDurationScale } from './logic/opponent.js';
+import { REPLAY_SPEED, replayDurationScale } from './logic/opponent.js';
 import { playsThrough } from './logic/play-through.js';
 import { blitzTimeoutAction } from './logic/blitz.js';
-import { impactPlan } from './logic/impact.js';
-import type { ImpactKind } from './logic/impact.js';
-import { extrasOn } from './player/frame-guard.js';
 import { feel, observeLongTasks } from './logic/perf.js';
 import { installPress } from './logic/press.js';
 import { attachSchedulerPause, scheduler } from './logic/scheduler.js';
 import { mountHiddenPause } from './ui/hidden-pause.js';
 import { mountViewportGuard } from './ui/viewport-guard.js';
 import { clearTiming, mark as markTiming, timingEnabled, timingLog } from './logic/timing.js';
-import { DECK_BEAT, SCORE_BEAT, deckMoment, scorePopDelay, scoreProgress, sporesHome } from './logic/candy.js';
-import { cutPlan } from './logic/cut.js';
-import type { CutInput } from './logic/cut.js';
+import { DECK_BEAT, deckMoment } from './logic/candy.js';
 import { EASE, BREATH, MOTION, PINNED, breathAmpStep, breathPeriodOf, breathPhaseOf, motionAllowed } from './logic/motion.js';
-import { turnGlowMs, turnGlowPlan } from './logic/turn-glow.js';
-import { STRIKE_TIMING } from './logic/strike.js';
 import { liftOf, settleOvershootOf, shadowOf, weightOf } from './logic/card-weight.js';
 import { enterSurface, exitSurface, interfaceMotionAllowed, resetSurface, INTERFACE_MOTION } from './ui/interface-motion.js';
 import { screenArrival } from './ui/screen-motion.js';
@@ -116,7 +106,7 @@ import {
 import type { DifficultyId } from './logic/difficulty.js';
 import { describe, resultReason, resultTitle } from './logic/log.js';
 import { SAVE_KEY, decodeSave, encodeSave } from './logic/persist.js';
-import { tapAgainPlays, throwFlight, throwPileAction } from './logic/throw-pile.js';
+import { tapAgainPlays, throwPileAction } from './logic/throw-pile.js';
 import {
   lessonAllows, lessonFor, lessonOpening,
   suggestMove, LESSONS,
@@ -175,7 +165,6 @@ import {
   allowedSelectorsForLesson, mountTutorialGate,
 } from './logic/tutorial-gate.js';
 import type { TutorialGate } from './logic/tutorial-gate.js';
-import { discardArrival } from './ui/discard-arrival.js';
 import {setData,setStyle} from './ui/dom-update.js';
 import type { GlassSurface } from './player/glass-surface.js';
 import { cancelStarterRitual, isStarterRitualPlaying, playStarterRitual } from './player/starter-ritual.js';
@@ -183,10 +172,10 @@ import { bloomMelody, melodyKey } from './logic/sound-play.js';
 import { offlineRitualKey, onlineRitualKey, playsStarterRitual, starterRitualView } from './logic/starter-ritual.js';
 import type { StarterRitualView } from './logic/starter-ritual.js';
 import { forecastMove, needsConfirm } from './logic/forecast.js';
-import { hapticFor, settleFor, undoPitches } from './logic/feedback.js';
+import { hapticFor, undoPitches } from './logic/feedback.js';
 import { pileCountState, pileStates, stackLayers } from './logic/piles.js';
 import { renderPileMeter } from './player/pile-meter.js';
-import { effectBudget, idleTarget } from './logic/juice.js';
+import { idleTarget } from './logic/juice.js';
 import { Session } from './logic/session.js';
 import type { Played } from './logic/session.js';
 import { SETTINGS_KEY, chooseSound, parseSettings, saveableSettings, speedFactor } from './logic/settings.js';
@@ -202,9 +191,7 @@ import { materialLook } from './logic/materials.js';
 const theme = () => themeOf(settings.palette);
 const look = () => materialLook(settings.palette, settings.materialDetail, settings.reduceMotion);
 import { BoardView, S, centerOf } from './ui/board.js';
-import { glintSeedStone, setSeedStoneStrength } from './ui/seedstone.js';
 import { mountFlourish } from './ui/flourish-fx.js';
-import { JUICE, chainShake, cutCountTicks, leadChange, narrowWin } from './logic/flourish.js';
 // BOTH boot modules start downloading together. They used to be two top-level awaits in a row, so
 // the second request did not even begin until the first had arrived: two round trips on the critical
 // path before the menu's first layout (measured 2026-11-02 on a throttled phone). Starting the
@@ -229,8 +216,7 @@ mountCardTip();
 branding?.mountBranding();
 const defaultArt = defaultArtLoad ? await defaultArtLoad : null;
 import { askBot } from './ui/botClient.js';
-import { anim, cardFace, createEffects, heavyShakeFrames, removeAfter, shakeFrames, suitClass } from './ui/effects.js';
-import { spinSelected, throwSpinKey } from './ui/throw-boomerang.js';
+import { anim, cardFace, createEffects, removeAfter, suitClass } from './ui/effects.js';
 import { fillIcons } from './ui/icons.js';
 import { onPhotosReady } from './ui/photo.js';
 import { getOrient } from './logic/orient.js';
@@ -238,9 +224,7 @@ import { Sound, setHapticsGate, soundRemoved, soundTestMode, vibrate } from './u
 import { RecordedFx } from './ui/recorded.js';
 import { TurnPill } from './ui/turnpill.js';
 import { bannerOpts, turnTone } from './logic/turnbanner.js';
-import { CAMPAIGN, FRUIT, HELP, INSTALL, MENU, ONLINE, OPP, PAUSE, PLANET, PILES, SHOW_MENU_TAGLINE, TAP_WHY, TUTORIAL } from '../../src/strings.js';
-import { strangleFinish } from './logic/landmark.js';
-import { pulseLandmark } from './ui/landmarks.js';
+import { CAMPAIGN, HELP, INSTALL, MENU, ONLINE, OPP, PAUSE, PLANET, PILES, SHOW_MENU_TAGLINE, TAP_WHY, TUTORIAL } from '../../src/strings.js';
 import { opponentBeats, skipPlan } from './logic/emptyturn.js';
 // The finish card's leading action per mode (online rematch / next level / try again), decided in
 // one pure place so the whole matrix is unit-tested (owner direction, 2026-10-16).
@@ -267,7 +251,7 @@ import { installFreshShellReload } from './logic/fresh-shell.js';
 import { mountSpaceBackdrop, spaceBackdrop } from './player/space-backdrop.js';
 import { mountBackdropGate, onBackdropChange, refreshBackdropGate } from './ui/render-gate.js';
 import { $, BOT, HUMAN, freshCoach, store } from './app/shared.js';
-import type { CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
+import type { BotPlan, CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
 import { mountCampaignScreen } from './app/campaign-screen.js';
 import { mountFinish } from './app/finish.js';
 import { mountMenuKeys } from './app/menu-keys.js';
@@ -279,6 +263,7 @@ import { mountLessons } from './app/lessons.js';
 import { mountSettingsSheet } from './app/settings-sheet.js';
 import { mountLook } from './app/look.js';
 import { mountAnimPlayer } from './app/anim-player.js';
+import { mountStepPlayer } from './app/step-player.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -3316,12 +3301,6 @@ function paintOnlineHudFromSession() {
   });
 }
 
-/**
- * The opponent's whole turn, worked out at its start (Step 2): each action is the same one the
- * bot would pick step by step (its View and seeded randomness only), so knowing them early only
- * sets the pace: an empty turn (draw, end, throw) is quick, about EMPTY_TURN_MS.
- */
-type BotPlan = { keys: string[]; actions: Action[]; beats: Beats };
 /** Where a game is: the same turn, phase and number of events means the same position. */
 const posKey = (s: State) => `${s.seed}|${s.turnNumber}|${s.phase}|${s.actor}|${s.history?.length ?? 0}`;
 let botPlan: BotPlan | null = null;
@@ -3722,8 +3701,8 @@ const {
   wait, setPaused, idle, holdThrowSwell, releaseThrowSwell, fastForward, settleStep, autoAdvance,
   markMoment, momentOf, anticipate, impact, pump,
 } = mountAnimPlayer({
-  animLog, banner, board, caption, countScores, disarmRevealWatchdog, displaySteps, hiddenCards,
-  humanPlay, MIN_LIVE_REVEAL_MS, motion, motionOn, outcomeSteps, paintOnlineHudFromSession, playStep,
+  animLog, banner, board, caption, countScores: (...a) => countScores(...a), disarmRevealWatchdog: () => disarmRevealWatchdog(), displaySteps, hiddenCards,
+  humanPlay, MIN_LIVE_REVEAL_MS, motion, motionOn, outcomeSteps, paintOnlineHudFromSession, playStep: (...a) => playStep(...a),
   quietAmbient, removedTiles, render, saveSettings, scheduleBot, SMOOTH_KEY, sound, theirsDim,
   timeScale, tutorialFreePlayActive, waiters,
   blocking: () => blocking(),
@@ -3789,991 +3768,10 @@ const {
  * lifted, the HUD is repainted from the real session state, and it is said loudly.
  */
 let revealWatchdog = 0;
-let revealWatchSeen = -1;
-let revealWatchSince = 0;
-let revealDeadline = 0;
-/** When the watchdog was parked because the game is paused or the tab is hidden (0 = not parked). */
-let revealPausedAt = 0;
-const REVEAL_STALL_MS = 6_000;
-/** The absolute budget beyond the replay's own designed length (owner's rule). */
-const REVEAL_BUDGET_GRACE_MS = 3_000;
-/**
- * A generous per-UNIT ceiling for the budget, above the Slow speed. A unit is one step, or one
- * TILE of a multi-tile grow (the slowest single thing the replay does). Measuring a big Slow Bloom
- * in tiles is what lets the budget be long enough that it can never cut a legitimate animation
- * short, while still being far shorter than a real stall.
- */
-const REVEAL_MAX_UNIT_MS = 1_000;
-
-/** The replay's own designed length (ms) from its work units, used for the absolute budget. */
-export const estimateReplayMs = (units: number): number =>
-  Math.max(1_500, Math.max(1, units) * REVEAL_MAX_UNIT_MS);
-
-/** One unit per step, but a multi-tile grow is one unit PER TILE: it is the slow sequential path. */
-const replayUnits = (steps: readonly Step[]): number =>
-  steps.reduce((n, s) => n + (s.k === 'grow' ? Math.max(1, s.tiles.length) : 1), 0);
-
-function armRevealWatchdog(steps: readonly Step[] = []): void {
-  disarmRevealWatchdog();
-  const now = performance.now();
-  const units = replayUnits(steps);
-  revealWatchSeen = revealProgress;
-  revealWatchSince = now;
-  revealDeadline = now + estimateReplayMs(units) + REVEAL_BUDGET_GRACE_MS;
-  revealWatchdog = window.setInterval(checkRevealStall, 1000);
-  animLog('watch:arm', { progress: revealProgress, steps: steps.length, units, budget: Math.round(revealDeadline - now) });
-  markTiming('gate:arm', { steps: steps.length, units, budget: Math.round(revealDeadline - now) });
-}
-function disarmRevealWatchdog(): void {
-  revealDeadline = 0;
-  revealPausedAt = 0;
-  if (!revealWatchdog) return;
-  clearInterval(revealWatchdog);
-  revealWatchdog = 0;
-}
-
-/** Flush to the true final board, lift the gate, repaint. Shared by both guards. */
-function releaseGate(reason: string, detail: Record<string, unknown>): void {
-  animLog('watch:release', { reason, ...detail });
-  markTiming('gate:safety', { reason, ...detail });
-  disarmRevealWatchdog();
-  // A pump that never settles (or a queue that keeps refilling) must not be left owning the gate:
-  // abandon it so a later reveal can pump at all, then flush the queue to the true board.
-  pumpRun++;
-  pumping = false;
-  pumpWanted = false;
-  fastForward();
-  // A stuck dim would be worse than none: releaseGate can bypass fastForward's own clear, so the
-  // safety release lifts it unconditionally here too (idempotent — a no-op when already lifted).
-  theirsDim.clear();
-  const os = getOnlineSession();
-  if (os?.isRevealing) {
-    os.endReveal();
-    paintOnlineHudFromSession();
-    render();
-  }
-  animLog('watch:recovered', { queued: queue.pending, revealing: !!os?.isRevealing });
-  markTiming('input:open', { reason, recovering: true });
-}
-
-function checkRevealStall(): void {
-  const os = getOnlineSession();
-  if (!os || !os.isRevealing) {
-    disarmRevealWatchdog();
-    return;
-  }
-  // Paused or hidden: the replay is deliberately not advancing. Park the clocks (not a fault). The
-  // paused time is ADDED BACK to the budget on resume, so a long pause cannot eat the real budget.
-  if (paused || document.hidden) {
-    const now = performance.now();
-    if (!revealPausedAt) revealPausedAt = now;
-    revealWatchSince = now;
-    return;
-  }
-  if (revealPausedAt) {
-    revealDeadline += performance.now() - revealPausedAt;
-    revealPausedAt = 0;
-    revealWatchSince = performance.now();
-  }
-  if (revealProgress !== revealWatchSeen) {
-    revealWatchSeen = revealProgress;
-    revealWatchSince = performance.now();
-  }
-  const stalledFor = Math.round(performance.now() - revealWatchSince);
-  if (stalledFor >= REVEAL_STALL_MS) {
-    const detail = { stalledFor, queued: queue.pending, pumping, epoch, progress: revealProgress };
-    console.warn('[FUTASAKU] enemy-turn replay stalled; settling to the true final board', detail);
-    releaseGate('no-progress', detail);
-    return;
-  }
-  // The absolute budget: progress is happening, but the replay has run past its own length + 3s.
-  const overrun = Math.round(performance.now() - revealDeadline);
-  if (revealDeadline > 0 && overrun >= 0) {
-    const detail = { overrun, queued: queue.pending, pumping, epoch, progress: revealProgress };
-    console.warn('[FUTASAKU] enemy-turn replay overran its budget; settling to the true final board', detail);
-    releaseGate('budget', detail);
-    return;
-  }
-}
-
-/**
- * TEST-ONLY injection: make the NEXT pump wait on a promise that only `releaseStall()` resolves.
- * It exists to prove the gate can never stay shut forever (the absolute budget releases it) and
- * that the board ends on the TRUE final state — with a deliberately hung step, not a guess.
- */
-let stallInject: Promise<void> | null = null;
 let stallRelease: (() => void) | null = null;
-function injectStall(): void {
-  stallInject = new Promise<void>((resolve) => {
-    stallRelease = resolve;
-  });
-  animLog('test:stall-injected');
-}
-
-/**
- * My turn starts: a soft light passes over my hand. Each card carries its own ready-made glow
- * (#hand .card::before) and only its OPACITY animates, which the phone composites on the GPU. The
- * old version animated a drop-shadow filter on the whole hand, repainting every card every frame
- * for 0.9s, right at the turn hand-over (motion pass, owner 2026-10-15).
- *
- * 2026-11-20: the light now TRAVELS across the fan (logic/turn-glow.ts) instead of rising on every
- * card at once. Same 900 ms, same opacity-only layer: the last card's delay is taken out of its own
- * duration, so the sweep ends exactly where the old wash did and nothing waits on it. The wave is
- * three style writes (never one per card) and only when it is really my turn with motion on.
- */
-let handGlowTimer: ReturnType<typeof setTimeout> | undefined;
-function glowHand(ms: number): void {
-  const hand = $('hand');
-  clearTimeout(handGlowTimer);
-  hand.classList.remove('turn-glow');
-  // Reduce motion / Speed off: no light at all (it used to glow regardless — a joyful animation
-  // must become NOTHING for a player who asked for stillness).
-  const plan = turnGlowPlan(ms, hand.querySelectorAll('.card').length, motionOn());
-  if (!plan) return;
-  hand.style.setProperty('--turn-glow-ms', `${Math.round(ms)}ms`);
-  hand.style.setProperty('--turn-glow-step', `${plan.stepMs}ms`);
-  hand.style.setProperty('--turn-glow-tail', `${plan.tailMs}ms`);
-  requestAnimationFrame(() => {
-    hand.classList.add('turn-glow');
-    handGlowTimer = setTimeout(() => hand.classList.remove('turn-glow'), ms + 50);
-  });
-}
-
-/** Beta 0.8: the effect settings a heavy impact is planned with (logic/impact.ts). */
-const impactOptions = () => ({ effects: settings.effects, reduceMotion: settings.reduceMotion || motion() === 0, extras: extrasOn() });
-
-/**
- * Beta 0.8: the one heavy impact Bomb and Blast share: the board sinks a fraction and settles back
- * (the `scale` property, so it composes with the shake's `transform` and the opponent lean's
- * `translate`), Blast alone shakes, the light dips once, and a few specks of dust lift and settle.
- */
-function heavyImpact(kind: ImpactKind, key: string, size: number, f: number) {
-  const ip = impactPlan(kind, size, impactOptions());
-  // THE ROOM'S LIGHT answers the same impact (owner, 2026-11-14: the background has to take part in
-  // big actions). An ADDITIONAL background response: the board's own settle, shake, dim and dust
-  // above are untouched, and nothing here publishes a light tone.
-  pulseAmbientLight(kind, {
-    strength: kind === 'blast' ? Math.min(1, 0.4 + size * 0.05) : 0.5,
-    reduced: settings.reduceMotion || motion() === 0,
-    quiet: settings.effects === 'low',
-    speed: f,
-  });
-  const wrap = $('board-wrap');
-  const body = ip.bodyMs * Math.max(f, 0.5);
-  if (ip.settle > 0) anim(wrap, [{ scale: '1' }, { scale: String(1 - ip.settle), offset: 0.2 }, { scale: String(1 + ip.settle * 0.12), offset: 0.58 }, { scale: '1' }], { duration: body, easing: EASE.out });
-  if (ip.shakePx > 0) anim(wrap, heavyShakeFrames(ip.shakePx), { duration: MOTION.moment * Math.max(f, 0.5), easing: EASE.out });
-  if (ip.dim > 0) impactDim(ip.dim, body);
-  if (ip.dust > 0) dust(key, ip.dust, f, (session?.state.turnNumber ?? 0) * 31 + key.length);
-}
-
-async function playStep(step: Step, my: number) {
-  if (stallInject) {
-    const pending = stallInject;
-    stallInject = null;
-    await pending;
-    if (my !== epoch) return;
-  }
-  const m = motion();
-  // Overhaul item 19: the opponent's actions: the rest of the board dims a little, and the
-  // view leans 1.5% toward the action (none with Reduce motion)
-  const actor = actorOf(step);
-  // Beta 0.8: the opponent's moves have the same weight as mine, about 10% slower to follow.
-  const f = timeScale() * (actor === BOT ? PINNED.opponentPace : 1);
-  const involved = involvedKeys(step);
-  if (actor === BOT && involved.length) {
-    board.focus(involved);
-    if (m > 0) {
-      const n = nudgeToward(involved, 200, 170);
-      const w = $('board-wrap').getBoundingClientRect();
-      anim($('board-wrap'), [{ translate: '0 0' }, { translate: `${(n.x * w.width).toFixed(1)}px ${(n.y * w.height).toFixed(1)}px`, offset: 0.4 }, { translate: '0 0' }], { duration: 900 * f, easing: 'ease-in-out' });
-    }
-  } else if (actor !== null) board.focus(null);
-  // Juice pass 2, item 18: the opponent's home lifts a hair as its move starts (the first step of the move only).
-  if (IS_FUTA04 && actor === BOT && momentOf(step).first && (step.k === 'grow' || step.k === 'fruit' || step.k === 'megaBomb' || step.k === 'strengthen')) flourish.tell(board.homeEls[BOT], f);
-  const show = () => {
-    if (my !== epoch) return false;
-    queue.next();
-    settleStep(step, true);
-    render();
-    return true;
-  };
-  switch (step.k) {
-    case 'draw': {
-      // Measure the departing top before show() exposes the next card (or empties the pile).
-      const sourcePile = step.from === 'deck' ? $('deck') : $('discard');
-      const source = sourcePile.querySelector<HTMLElement>('.pile-card') ?? sourcePile;
-      const sourceRect = source.getBoundingClientRect();
-      if (!show()) return;
-      if (step.player === HUMAN && step.card) {
-        const hp = hapticFor('draw', settings);
-        if (hp) vibrate(true, hp as number | number[]);
-        const to = document.querySelector<HTMLElement>(`#hand [data-card="${step.card.id}"]`);
-        const from = sourceRect;
-        if (to) {
-          const r = to.getBoundingClientRect();
-          const dx = from.left + from.width / 2 - r.left - r.width / 2;
-          const dy = from.top + from.height / 2 - r.top - r.height / 2;
-          // Draw: out of the pile and into the hand with a 4% scale overshoot, then rest.
-          const frames = IS_FUTA04
-            ? m === 0 ? [{ opacity: 0 }, { opacity: 1 }]
-              // 0.85: out of the pile tilted, unwinding into the hand (ui/feel.ts).
-              : drawFrames(dx, dy, from.height / Math.max(r.height, 1), step.from !== 'deck')
-            : m === 0 ? [{ opacity: 0 }, { opacity: 1 }] : [{ translate: `${from.left - r.left}px ${from.top - r.top}px`, scale: '0.7', rotate: '-8deg', opacity: 0.3 }, { translate: `${(from.left - r.left) * 0.45}px ${(from.top - r.top) * 0.45 - 46 * m}px`, scale: '0.95', rotate: '4deg', opacity: 1, offset: 0.55 }, { translate: '0 0', scale: '1', rotate: '0deg', opacity: 1 }];
-          anim(to, frames, { duration: (IS_FUTA04 ? PINNED.humanDraw : 420) * f, fill:'backwards', easing: IS_FUTA04 ? EASE.spring : 'cubic-bezier(.3,.7,.3,1)' });
-          // 0.85: the pile gives a little as it lets the card go.
-          // Juice pass 2, item 17: the Draw pile's last cards leave it with a bigger give.
-          if (IS_FUTA04 && m > 0) (step.from === 'deck' ? $('deck') : $('discard')).animate(step.from === 'deck' && (session?.view.deckCount ?? 99) <= JUICE.lastDraws ? drawPileGive(JUICE.lastDrawGive) : DRAW_PILE_GIVE, { duration: DRAW_PILE_GIVE_MS * f, easing: EASE.out });
-        }
-        sound.draw(step.from !== 'deck');
-        await wait((IS_FUTA04 ? PINNED.humanDraw : 240) * f, my);
-        // Juice pass 2, item 12: gold hexes I can take with this hand glint once as my Grow step opens.
-        if (IS_FUTA04 && my === epoch && session && myTurn()) {
-          const st = session.state;
-          const gold = new Set<string>();
-          for (const a of session.legal) if (a.t === 'Sprout' && st.terrain[coordKey(a.coord)] === 'rich' && !st.board[coordKey(a.coord)]) gold.add(coordKey(a.coord));
-          flourish.goldHint([...gold].sort(), f);
-        }
-      } else {
-        // The opponent's draw: a card back leaves its actual pile and settles on their seat. The
-        // card stays face down; the seat is an anchor placed on layout, so nothing is measured
-        // inside a frame. Keep the old deck-to-score cue as a fallback for a page without the
-        // flight layer (the material lab).
-        const seat = oppSeat();
-        const ms = seat ? oppDraw(sourceRect, seat, f, !!quickShow) : 0;
-        // 0.85: the pile gives as it lets the opponent's card go too (one rule for both seats).
-        if (seat && IS_FUTA04 && m > 0 && !quickShow) sourcePile.animate(DRAW_PILE_GIVE, { duration: DRAW_PILE_GIVE_MS * f, easing: EASE.out });
-        if (seat) {
-          if (settings.sound) sound.rustle();
-          await wait(ms, my);
-        } else {
-          flyBack(sourcePile, document.querySelector<HTMLElement>('.score.bot')!, f);
-          // A live reveal gives it a beat of its own instead of a blink.
-          await wait(liveReveal ? 260 * f : quickShow ? quickShow.show.draw : OPP_DRAW_MS * f, my);
-        }
-      }
-      return;
-    }
-    case 'grow': {
-      const by = step.player;
-      const mo = momentOf(step);
-      const b = mo.budget;
-      await anticipate(mo, f, my);
-      const bloom = step.style === 'bloom';
-      const pop = mo.tier === 'big' ? 1.6 : mo.tier === 'medium' ? 1.25 : 1;
-      // Futa04: reveal multi-tile grows one hex at a time so opponent blooms (and cuts after)
-      // stay readable — graceful, not hypnotic-fast.
-      const sequential = IS_FUTA04 && step.tiles.length > 1 && m > 0 && !b.fadeOnly;
-      if (sequential) {
-        if (my !== epoch) return;
-        queue.take();
-        settleStep(step, true);
-        let anchor: string | null = null;
-        let anchorDist = Infinity;
-        const home = parseKey(board.rootKey(by));
-        // this Bloom's own tune: half climb the key, half play a tune of their own (owner, 2026-12-02)
-        const tune = bloom ? bloomTuneNow(by, step.tiles.length) : [];
-        for (let i = 0; i < step.tiles.length; i++) {
-          if (my !== epoch) return;
-          const t = step.tiles[i]!;
-          queue.placeGrowTile(by, t);
-          revealProgress++; // a tile really landed: the reveal watchdog must not treat this as a stall
-          renderRevealTile();
-          if (bloom) sound.bloomTile(i, step.tiles.length, by === HUMAN, tune[i]);
-          const d = hexDistance(home, parseKey(t.key));
-          if (d < anchorDist) { anchorDist = d; anchor = t.key; }
-          const tileEl = board.tile(t.key);
-          const st = settleFor(t.strength ?? 1, session?.state.config.maxRank ?? 9);
-          const frames: Keyframe[] = [
-            { transform: 'scale(0.86)', opacity: 0 },
-            // a Bloom's tiles land a touch bigger one after another (flourish 5, the crescendo)
-            { transform: `scale(${bloom ? flourish.bloomPeak(i, step.tiles.length) : 1.02})`, opacity: 1, offset: 0.72 },
-            { transform: 'translateY(1px) scale(1)', offset: 0.9 },
-            { transform: 'translateY(0) scale(1)' },
-          ];
-          anim(tileEl, frames, { duration: MOTION.move * f, easing: EASE.spring, transformOrigin: 'center' } as KeyframeAnimationOptions);
-          if (tileEl) {
-            tileEl.classList.add('spring');
-            setTimeout(() => tileEl.classList.remove('spring'), 900 * f);
-          }
-          if (t.replaced && m > 0) {
-            // Juice pass 2, item 13: a win by exactly one rank sparks tighter (four sparks and the ring).
-            const narrow = narrowWin(t.strength, t.replacedStrength);
-            sparks(t.key, by === HUMAN ? 'bot' : 'you', 0, f, narrow ? 4 : Math.max(4, Math.round(b.particles / Math.max(step.tiles.length, 1))));
-            if (narrow) ring(t.key, f, false);
-            sound.sparks();
-            flourish.shove(t.key, by, f);
-          } else if (m > 0 && !b.fadeOnly) {
-            ring(t.key, f, st.heavy);
-          }
-          if (st.heavy) flourish.topRank(t.key, MOTION.move * f * 0.6);
-          const str = t.strength ?? 1;
-          const maxRank = session?.state.config.maxRank ?? 9;
-          if (st.heavy) sound.placeTop(str, maxRank, 0, by === HUMAN, t.replaced);
-          else sound.place(str, maxRank, 0, by === HUMAN, t.replaced);
-          skinFeel.landed(t.key, by === HUMAN, 0, !b.fadeOnly);
-          if (session?.state.terrain[t.key] === 'rich') {
-            sound.chime(0.08);
-            if (!b.fadeOnly) flourish.gold(t.key, f);
-          }
-          const hp = hapticFor(st.heavy ? 'placeTop' : 'place', settings);
-          if (hp && by === HUMAN) vibrate(true, hp as number | number[]);
-          // Motion pass (2026-10-15): the next tile starts while this one is ~60% landed, so a
-          // Bloom reads as one wave of distinct pops instead of a slow count (3 tiles: 1.27s → ~0.9s).
-          await wait(i + 1 < step.tiles.length ? (bloom ? PINNED.bloomGap : GROW_OVERLAP) * MOTION.move * f : MOTION.move * f, my);
-        }
-        if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false);
-        if (bloom && !b.fadeOnly) flourish.bow(step.tiles.map((t) => t.key), f);
-        // the run resolves: the Bloom's ring lands with the bow
-        if (bloom) sound.bloom(step.tiles.length, by === HUMAN);
-        if (bloom && by === HUMAN) {
-          const hp = hapticFor('bloomFinish', settings);
-          if (hp) vibrate(true, hp as number | number[]);
-        }
-        if (b.float && by === HUMAN) floatText(`+${step.tiles.length}`, step.tiles[Math.floor(step.tiles.length / 2)]!.key, 'good', f);
-        const cap = captionFor(step, HUMAN);
-        if (cap && !(mo.banner && mo.first)) caption(cap, step.tiles[Math.floor(step.tiles.length / 2)]!.key, by === HUMAN ? 'good' : 'info');
-        if (mo.tier === 'big') await impact(mo, f, my);
-        await wait(GROW_HOLD_MS * f, my);
-        return;
-      }
-      // Juice pass 2, item 8: where my hand is, read before the redraw, for the card-to-tile link.
-      const handBox = IS_FUTA04 && by === HUMAN && step.tiles.length === 1 && m > 0 ? $('hand').getBoundingClientRect() : null;
-      if (!show()) return;
-      if (handBox && handBox.width > 1 && !b.fadeOnly) flourish.link({ x: handBox.left + handBox.width / 2, y: handBox.top + 8 }, step.tiles[0]!.key, f);
-      // Legacy / single-tile path: stagger wave for non-Futa04 blooms.
-      const home = parseKey(board.rootKey(by));
-      const firstDistance = Math.min(...step.tiles.map(tile => hexDistance(home,parseKey(tile.key))));
-      const stagger = bloom ? BLOOM_STAGGER_MS * f : 0;
-      const staggerCap = (MOTION.moment - MOTION.move) * f;
-      let last = 0;
-      let anchor: string | null = null;
-      let anchorDist = Infinity;
-      step.tiles.forEach((t, i) => {
-        const tileEl = board.tile(t.key);
-        const d = hexDistance(home,parseKey(t.key));
-        if (d < anchorDist) { anchorDist = d; anchor = t.key; }
-        const delay = bloom ? Math.min((d - firstDistance) * stagger, staggerCap) : 0;
-        last = Math.max(last, delay);
-        const st = settleFor(t.strength ?? 1, session?.state.config.maxRank ?? 9);
-        const frames: Keyframe[] =
-          m === 0 || b.fadeOnly
-            ? [{ opacity: 0 }, { opacity: 1 }]
-            : IS_FUTA04
-              ? [{ transform: 'scale(0.86)', opacity: 0 }, { transform: 'scale(1.02)', opacity: 1, offset: 0.72 }, { transform: 'translateY(1px) scale(1)', offset: 0.9 }, { transform: 'translateY(0) scale(1)' }]
-              : step.style === 'sprout'
-                ? [{ transform: 'scale(0)' }, { transform: `scale(${1 + 0.32 * m}, ${1 + 0.18 * m})`, offset: 0.55 }, { transform: `scale(${1 - 0.06 * m}, ${1 + 0.04 * m})`, offset: 0.8 }, { transform: 'scale(1)' }]
-                : [{ transform: `translateY(${-st.drop * m}px) scale(0.15)`, opacity: 0 }, { transform: `translateY(0) scale(${1 + (0.05 + st.squash) * m * pop}, ${1 - st.squash * 0.5 * m})`, opacity: 1, offset: 0.62 }, { transform: `scale(${1 - 0.04 * m}, ${1 + 0.03 * m})`, offset: 0.84 }, { transform: 'scale(1)' }];
-        anim(tileEl, frames, { duration: IS_FUTA04 ? MOTION.move * f : (step.style === 'sprout' ? 460 : st.ms) * f, delay, easing: IS_FUTA04 ? EASE.spring : 'cubic-bezier(.2,.8,.3,1.1)', transformOrigin: 'center' } as KeyframeAnimationOptions);
-        if (m > 0 && !b.fadeOnly) {
-          tileEl?.classList.add('spring');
-          setTimeout(() => tileEl?.classList.remove('spring'), delay + 900 * f);
-          if (!IS_FUTA04 && b.particles > 0 && by === HUMAN && !t.replaced) drift(t.key, delay + st.ms * 0.55 * f, f, st.heavy ? 3 : 1);
-        }
-        const hp = hapticFor(st.heavy ? 'placeTop' : 'place', settings);
-        if (hp && by === HUMAN && (st.heavy || i === 0)) setTimeout(() => vibrate(true, hp as number | number[]), delay + st.ms * 0.6 * f);
-        if (t.replaced) {
-          if (m > 0) {
-            sparks(t.key, by === HUMAN ? 'bot' : 'you', delay, f, narrowWin(t.strength, t.replacedStrength) ? 4 : Math.max(4, Math.round(b.particles / Math.max(step.tiles.length, 1))));
-            setTimeout(() => sound.sparks(), delay);
-            if (!b.fadeOnly) flourish.shove(t.key, by, f, delay);
-          }
-          if (m > 0 && !b.fadeOnly && !bloom) ring(t.key, f, st.heavy);
-        } else if (IS_FUTA04 && !bloom) {
-          if (m > 0 && !b.fadeOnly) ring(t.key, f, st.heavy);
-        } else if (!IS_FUTA04 && mo.tier === 'big' && b.particles > 0) {
-          sparks(t.key, by === HUMAN ? 'you' : 'bot', delay, f, Math.round(b.particles / step.tiles.length));
-        }
-        if (!bloom) {
-          const str = t.strength ?? 1;
-          const maxRank = session?.state.config.maxRank ?? 9;
-          if (st.heavy) sound.placeTop(str, maxRank, delay / 1000, by === HUMAN, t.replaced);
-          else sound.place(str, maxRank, delay / 1000, by === HUMAN, t.replaced);
-          skinFeel.landed(t.key, by === HUMAN, delay, !b.fadeOnly);
-        }
-        if (session?.state.terrain[t.key] === 'rich') {
-          sound.chime(delay / 1000 + 0.08);
-          if (IS_FUTA04 && !b.fadeOnly) flourish.gold(t.key, f, delay);
-        }
-        if (IS_FUTA04 && st.heavy && !b.fadeOnly) flourish.topRank(t.key, delay + MOTION.move * f * 0.6);
-      });
-      if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false);
-      if (bloom) sound.bloom(step.tiles.length, by === HUMAN, stagger / Math.max(f, 0.01));
-      if (settings.eyeCandy && by === HUMAN && m > 0 && b.particles > 0) {
-        const homeKeys = sporesHome(step.tiles.map((t) => t.key), board.rootKey(HUMAN));
-        if (homeKeys.length) setTimeout(() => stream(homeKeys.map((s) => s.from), board.rootKey(HUMAN), f, Math.min(6, homeKeys.length + 2)), last + 380 * f);
-      }
-      if (b.float && by === HUMAN) floatText(`+${step.tiles.length}`, step.tiles[Math.floor(step.tiles.length / 2)]!.key, 'good', f);
-      const cap = captionFor(step, HUMAN);
-      if (cap && !(mo.banner && mo.first)) caption(cap, step.tiles[Math.floor(step.tiles.length / 2)]!.key, by === HUMAN ? 'good' : 'info');
-      if (mo.tier === 'big') await impact(mo, f, my);
-      // The tile has landed after MOTION.move; a short hold lets it register (was a 672ms wait).
-      await wait(last + (IS_FUTA04 ? MOTION.move + GROW_HOLD_MS : 420) * f, my);
-      return;
-    }
-    case 'sever': {
-      // Part 2: the cinematic cut, played from the pure plan (logic/cut.ts)
-      const mine = step.player === HUMAN;
-      const mo = momentOf(step);
-      const victim = Object.values(queue.board).filter((t) => t && t.owner === step.player && !t.root).length;
-      // the caption comes first, so it is there however the cut ends (played, skipped, interrupted)
-      caption(captionFor(step, HUMAN)!, step.origin, mine ? 'bad' : 'good');
-      // Juice pass 2, item 11: the victim's home shivers when a tile right beside it is lost.
-      if (IS_FUTA04 && step.keys.some((k) => hexDistance(parseKey(k), parseKey(board.rootKey(step.player))) === 1)) flourish.homeShiver(board.homeEls[step.player], f);
-      await playCut({ origin: step.origin, keys: step.keys, victimTiles: victim, mine }, mo.first || mo.chain === 0, mo.cut, f, my);
-      if (my !== epoch) return;
-      show();
-      return;
-    }
-    case 'megaBomb': {
-      // Mega Bomb is its own disappearance, not a cut: no cutPlan, no ripple, no banner.
-      // A fast-forwarded or abandoned step must not dim the board (moment-quiet). This branch
-      // animates the doomed tiles before show() moves the queue on, so unlike the branches that
-      // render first it guards with the plain epoch check (the one the sever branch uses).
-      if (my !== epoch) return;
-      const center = parseKey(step.target);
-      const mine = step.player === HUMAN;
-      quietAmbient(true);
-      // one dark pulse from the target, sized to the destroyed set (opacity ≤0.4, duration quick)
-      let lastRing = 0;
-      for (const key of step.destroyed) lastRing = Math.max(lastRing, hexDistance(parseKey(key), center));
-      // Beta 0.8 (owner, 2026-11-06: "slow down big blasts ... put some heaviness on bomb and blast"):
-      // one heavy impact (logic/impact.ts), then the tiles fall a ring at a time, slower for bigger Blasts.
-      const ip = impactPlan('blast', step.destroyed.length, impactOptions());
-      const fallStart = IS_FUTA04 ? ip.hitStopMs : 0;
-      const ringMs = IS_FUTA04 ? PINNED.blastRing : 36;
-      const hold = Math.max(BLAST_MIN_MS, Math.min(IS_FUTA04 ? PINNED.blastMax : 840, fallStart + lastRing * ringMs + MOTION.move * 1.15 + (IS_FUTA04 ? 120 : 0))) * f;
-      if (IS_FUTA04 && !mine) showLiveStrike(board.fx, step, hold, m === 0);
-      else flash(step.target, f, false, { dark: true, ms: MOTION.quick * 1.25 * f, radius: Math.min(4.4, lastRing + 1.15) });
-      if (settings.sound) sound.megaBomb(mine);
-      if (mine) vibrate(settings.vibration, IS_FUTA04 ? ip.buzzMs : 22);
-      if (IS_FUTA04) heavyImpact('blast', step.target, step.destroyed.length, f);
-      else if (m > 0 && step.destroyed.length >= 1) anim($('board-wrap'), shakeFrames(3), { duration: MOTION.move * Math.max(f, 0.5), easing: EASE.out });
-      // Flourish 10, pressure: the tiles left standing around the Blast are pushed away from it.
-      if (IS_FUTA04) flourish.pressure(step.target, step.destroyed, true, f, fallStart * f);
-      // Juice pass 2, item 15: the side of the board nearest the Blast takes one soft light.
-      if (IS_FUTA04 && settings.effects !== 'low') flourish.edge(step.target, f);
-      // destroyed tiles punch inward at their own centre, staggered by ring (after the impact's freeze)
-      for (const key of step.destroyed) {
-        const ringN = hexDistance(parseKey(key), center);
-        const delay = (fallStart + Math.min(ringN * ringMs, 900)) * f;
-        anim(board.tile(key), [
-          { transform: 'scale(1)', opacity: 1 },
-          { transform: 'scale(0.68)', opacity: 1, offset: 0.5 },
-          { transform: 'scale(0)', opacity: 0.45 },
-        ], { duration: MOTION.move * 1.1 * f, delay, easing: EASE.out, transformOrigin: 'center', fill: 'forwards' } as KeyframeAnimationOptions);
-        // one soft ash mote per tile (Beta 0.8: was three; the impact's dust carries the rest)
-        drift(key, delay + MOTION.move * 0.4 * f, f, IS_FUTA04 ? 0 : 1);
-      }
-      // Blast is the heaviest move: it holds the screen long enough to register (at least 640ms)
-      // even when it only clears one ring, which used to be gone in ~430ms.
-      // The PLANNED hold, published for the motion suite (a diagnostic, like every animLog mark).
-      // Tests used to tax the wall clock to the end of the busy gate, which also counts this
-      // runner's frame and pump-wake latency; the plan is what the product actually intends.
-      animLog('megaBomb:hold', { ms: Math.round(hold), ring: lastRing });
-      await wait(hold, my);
-      quietAmbient(false);
-      show();
-      return;
-    }
-    case 'remove': {
-      // Rot sinks into the tile. Fruit has its own burst; this is only the quiet disappearance.
-      for (const k of step.keys) anim(board.tile(k), [{ transform: 'scale(1)', transformOrigin: 'center', opacity: 1 }, { transform: 'scale(0.86)', transformOrigin: 'center', opacity: 0 }], { duration: MOTION.move * f, easing: EASE.out, fill: 'forwards' });
-      await wait(MOTION.move * f, my);
-      show();
-      return;
-    }
-    case 'strengthen': {
-      // Level up: a quick pulse, a thin ring expanding, the number ticks up, a small solid thud.
-      const mo = momentOf(step);
-      const top = step.to >= (session?.state.config.maxRank ?? 9);
-      if (!show()) return;
-      const tileEl = board.tile(step.key);
-      const num = tileEl?.querySelector('.tile-num');
-      const stone = IS_FUTA04 ? tileEl?.querySelector<SVGGElement>('.seed-stone') ?? null : null;
-      // The number brightens and ticks from → to over one "quick" beat; no bounce.
-      if (m > 0 && !mo.budget.fadeOnly) anim(stone ?? num ?? tileEl, [{ opacity: 0.5 }, { opacity: 1 }], { duration: MOTION.quick * f, easing: EASE.out, fill: 'both' });
-      // 2026-11-20: the tile under the number answers too (ui/feel.ts). Inside this step's own
-      // hold; gone under Reduce motion / Speed off, like every other piece of this choreography.
-      if (m > 0 && !mo.budget.fadeOnly) anim(tileEl, STRENGTHEN_POP, { duration: STRENGTHEN_POP_MS * f, easing: EASE.settle, transformOrigin: 'center' } as KeyframeAnimationOptions);
-      if (m > 0 && !mo.budget.fadeOnly) ring(step.key, f, top);
-      // Juice pass 2, item 14: one pulse runs home along the owner's network.
-      if (IS_FUTA04 && !mo.budget.fadeOnly) flourish.homePulse(step.key, board.rootKey(step.player), step.player, f);
-      if ((num || stone) && step.to > step.from) {
-        const setShown = (value: number) => {
-          if (stone) {
-            setSeedStoneStrength(stone, value);
-            if (value === step.to && m > 0) glintSeedStone(stone);
-          } else if (num) num.textContent = String(value);
-        };
-        const n = step.to - step.from;
-        for (let i = 1; i <= n; i++) setTimeout(() => setShown(step.from + i), (i * MOTION.quick * f) / n);
-        setShown(step.from);
-      }
-      if (settings.sound) sound.strengthen(step.to, step.player === HUMAN);
-      if (top && mo.budget.particles > 0) sparks(step.key, step.player === HUMAN ? 'you' : 'bot', 120 * f, f, Math.min(8, mo.budget.particles));
-      vibrate(settings.vibration && settings.effects !== 'low', 12);
-      const cap = captionFor(step, HUMAN);
-      if (cap) caption(cap, step.key, step.player === HUMAN ? 'good' : 'info');
-      // the count-up takes MOTION.quick; then a short hold (was 560ms in all)
-      await wait((MOTION.quick + 230) * f, my);
-      return;
-    }
-    case 'fruit': {
-      // v0.6 Fruit card: the card lifts and flies to the tile, the tile swells like a pod, then
-      // bursts (a spore puff, a thud, "Fruited!"); the cut that follows is its own steps.
-      // The opponent's version is calmer: no banner, a caption instead.
-      const mo = momentOf(step);
-      const b = mo.budget;
-      const mine = step.player === HUMAN;
-      const tileEl = board.tile(step.target);
-      // Mine flies from my hand. Theirs has the same body as their throw: the Bomb turns face up on
-      // their seat, holds a beat and arcs down onto the tile at card-to-tile size. (It used to fly
-      // from their score pill, which the product header hides: a 0x0 box blew the card up ~37x.)
-      const seat = mine ? null : oppSeat();
-      // land on the hex itself (the tile's group can include art spilling past it, which made the
-      // card grow as it came down): the card settles INTO the hex, smaller than it was on the seat
-      const hex = document.querySelector(`#board .hex-cell[data-key="${step.target}"] > path.hex`) ?? tileEl;
-      if (seat && hex) {
-        const ms = oppThrow(step.card, seat, hex, f, !!quickShow, undefined, true);
-        await wait(ms, my);
-      } else {
-        const from = mine ? cardRects.get(step.card.id) : undefined;
-        const to = hex?.getBoundingClientRect();
-        if (from && to && m > 0) {
-          // THE REPLAY'S BEAT, IN THE GAME (owner, 2026-11-20: the recorded replay's Bomb "looks good
-          // and that could be in the game reused"): the card lands whole on the tile with the strike
-          // curve's overshoot, the tile starts answering it at the curve's own `burst` mark, and the
-          // card fades out on the curve's `cardOut` instead of vanishing. The beat is a little
-          // shorter than the flight + dead-air hold it replaces, so no turn gets longer. Older
-          // channels keep their own 380ms beat: they do not read `logic/strike.ts`.
-          const beat = IS_FUTA04 ? PINNED.bombBeat : 0;
-          flyCard(step.card, from, to, f, undefined, true, beat);
-          // The board's pre-burst flinch (`anticipate`, 112ms on a big moment) plays INSIDE the
-          // landing, so the burst still goes off on the curve's own `burst` mark rather than
-          // `anticipationMs` after it — otherwise the card would be nearly gone before the burst.
-          const lead = IS_FUTA04 && mo.first ? mo.budget.anticipationMs * f : 0;
-          await wait(Math.max(0, (IS_FUTA04 ? beat * STRIKE_TIMING.burst : 380) * f - lead), my);
-        }
-      }
-      await anticipate(mo, f, my);
-      // the card has just flown onto the tile: the strike adds the glow, not a second Bomb card
-      if (IS_FUTA04 && !mine && my === epoch) showLiveStrike(board.fx, step, (MOTION.move + MOTION.quick) * f, m === 0, { cards: false });
-      // THE BURST, AT THE CURVE'S OWN MARK (logic/strike.ts `burst`): the replay's order is card
-      // lands → burst → the tile goes, and the burst is what the tile answers. It used to go off
-      // after the pod had already finished swelling, so the two never read as one moment. On the
-      // strike's channels the glow is on the strike's own clock too — lit by `burst` and gone by
-      // `burstEnd`, exactly the replay's window — instead of outliving the card by half a beat.
-      if (b.particles > 0) sparks(step.target, mine ? 'you' : 'bot', 0, f, Math.max(6, Math.round(b.particles / (mine ? 2 : 3))));
-      if (!IS_FUTA04 || mine) flash(step.target, f, false, IS_FUTA04 ? { ms: PINNED.bombBeat * (STRIKE_TIMING.burstEnd - STRIKE_TIMING.burst) * f } : {});
-      if (settings.sound) sound.fruit(mine);
-      {
-        const hp = hapticFor('throw', settings);
-        if (hp && mine) vibrate(true, hp as number | number[]);
-      }
-      // the pod swells (a plain fade with Reduce motion), then the Bomb lands heavy: the board
-      // settles, the light dips, a little dust; the pod holds a beat (the freeze) before it goes.
-      anim(tileEl, m === 0 || b.fadeOnly ? [{ opacity: 1 }, { opacity: 0.85 }] : [{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.14 * m})`, offset: 0.7 }, { transform: `scale(${1 + 0.1 * m})` }], { duration: 300 * f, fill: 'forwards', easing: 'ease-out', transformOrigin: 'center' } as KeyframeAnimationOptions);
-      await wait(300 * f, my);
-      if (IS_FUTA04) {
-        heavyImpact('bomb', step.target, 1, f);
-        if (!b.fadeOnly) flourish.pressure(step.target, [step.target], false, f);
-        await wait(impactPlan('bomb', 1, impactOptions()).hitStopMs * f, my);
-      }
-      anim(tileEl, m === 0 || b.fadeOnly ? [{ opacity: 0.85 }, { opacity: 0 }] : [{ opacity: 1, transform: `scale(${1 + 0.1 * m})` }, { opacity: 0, transform: `scale(${1 + 0.35 * m})` }], { duration: 260 * f, fill: 'forwards', easing: 'ease-in', transformOrigin: 'center' } as KeyframeAnimationOptions);
-      if (mine && b.banner) banner(FRUIT.banner, 'big');
-      await impact(mo, f, my);
-      const cap = captionFor(step, HUMAN);
-      if (cap && !(mine && b.banner)) caption(cap, step.target, mine ? 'good' : 'bad');
-      await wait(220 * f, my);
-      show();
-      return;
-    }
-    case 'discard': {
-      // My card flies from my hand. The opponent's card has a body of its own: it turns face up
-      // on their seat, holds for a beat and arcs into the Throw pile.
-      //
-      // THE PILE TOP CHANGES ON ARRIVAL (owner, 2026-10-20: "after throwing card ... it somewhat
-      // flashes the previous card again even new card was just placed"). The flight ends with a
-      // fade; if the pile only advanced after that fade, the fade uncovered the OLD top for a
-      // moment between the card leaving and the pile repainting. So both flights hand the pile
-      // over at their landing stop — before the fade — and the same card then fades over itself.
-      const cap = captionFor(step, HUMAN);
-      if (cap) caption(cap, null, 'info');
-      // Exactly once, and idempotent: show()/settleStep writes the same value at the step's end.
-      const land = () => {
-        if (my !== epoch || !session) return;
-        shownDiscard = discardArrival(shownDiscard, step.card);
-        paintDiscardTop();
-      };
-      if (step.player === HUMAN) {
-        // EVERY human throw gets the boomerang (owner, 2026-10-25): the swipe up, the drop on the
-        // pile and the tap on the pile. It replaced the old fly-to-pile for only the swipe, which
-        // is why the owner never saw it — he throws with the pile.
-        //
-        // A committed drag continues from the released ghost's box, never snapping back to the
-        // hand for one frame. A pile tap has no release box, so it takes off from the card's hand
-        // box: same flourish, different start. The box is consumed with the step.
-        let from = cardRects.get(step.card.id);
-        // a card held back while my move played through leaves the hand now, from where it rests
-        if (throwHeld?.id === step.card.id) {
-          throwHeld = null;
-          const rest = document.querySelector<HTMLElement>(`#hand [data-card="${step.card.id}"]`);
-          if (rest) from = rest.getBoundingClientRect();
-        }
-        if (dragThrowFrom) {
-          from = dragThrowFrom;
-          dragThrowFrom = null;
-        }
-        const flight = IS_FUTA04 ? throwFlight(motionOn()) : 'ordinary';
-        let caughtHaptic = false;
-        if (from) {
-          const to = ($('discard').querySelector<HTMLElement>('.pile-card') ?? $('discard')).getBoundingClientRect();
-          const source = document.querySelector<HTMLElement>(`#hand [data-card="${step.card.id}"]`);
-          if (source) source.style.visibility = 'hidden';
-          if (flight === 'boomerang') {
-            // Settle over my home: the card visits the board as if it were about to be placed.
-            let point = board.screenPoint(board.rootKey(HUMAN));
-            if (!point.x && !point.y) {
-              const r = $('board-wrap').getBoundingClientRect();
-              point = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-            }
-            // The flight is the card's own beat (`BOOMERANG.total` = PINNED.boomerang); the STEP
-            // waits it out. The boomerang used to total 624 ms at interface speed and this await
-            // followed it, so every human throw held the step 634 ms instead of ~406 ms (+228 ms).
-            // `max()` is a floor for the flight, never a reason to stretch the beat: the unit test
-            // pins the flight inside the wait, and `futa04-motion` measures the step itself.
-            // 2026-11-08: the boomerang has its own beat (PINNED.boomerang) and the step waits it out:
-            // a throw ends the turn and my own animation never blocks my input (0.8), so the only
-            // thing that waits is the opponent's turn. 2026-11-12: the flick is shorter (500 -> 420),
-            // so the wait is 420 ms at Normal speed. The pile thuds at the catch.
-            const pileEl = $('discard');
-            const catchAndThud = () => {
-              land();
-              thudPile(pileEl, f, motionOn(), INTERFACE_MOTION.easeOpen);
-              // my card pats the pile as it is caught (measured 2026-12-02: my own throw was silent)
-              if (settings.sound) sound.throw(true);
-              // 0.85: felt at the catch, in sync with the thud (it used to buzz after the fade).
-              const hp = hapticFor('throw', settings);
-              if (hp) vibrate(true, hp as number | number[]);
-              caughtHaptic = true;
-            };
-            const flightMs = throwBoomerang(step.card, from, point, to, f, catchAndThud, {
-              // One throw in five turns a full circle (owner, 2026-11-20). Presentation only and
-              // deterministic: the game, the turn and the card decide it, never Math.random.
-              spin: session
-                ? spinSelected(throwSpinKey(session.state.seed, session.state.turnNumber, step.card.id))
-                : false,
-            });
-            await wait(Math.max(PINNED.throw * f, flightMs), my);
-          } else if (flight === 'ordinary') {
-            flyCard(step.card, from, to, f, () => { land(); if (settings.sound) sound.throw(true); });
-            await wait(IS_FUTA04 ? PINNED.throw * f : 320 * f, my);
-          } else {
-            // Reduce motion / Speed off: no lift, no spin, no flyer — the card is simply on the pile.
-            land();
-            if (settings.sound) sound.throw(true);
-            await wait(0, my);
-          }
-        } else {
-          await wait(320 * f, my);
-        }
-        // The flight is home: let the target settle. The held swell was part of the rect the
-        // boomerang just landed on, so releasing it here cannot pull the landing out from under
-        // the card.
-        releaseThrowSwell();
-        if (!caughtHaptic) {
-          const hp = hapticFor('throw', settings);
-          if (hp) vibrate(true, hp as number | number[]);
-        }
-      } else {
-        const seat = oppSeat();
-        if (seat) {
-          // (no sound as their card turns face up: `rustle` is their DRAW now; the throw sounds on landing)
-          const ms = oppThrow(step.card, seat, $('discard').querySelector<HTMLElement>('.pile-card') ?? $('discard'), f, !!quickShow, () => {
-            land();
-            // 0.85: the same pile thud as my catch.
-            thudPile($('discard'), f, motionOn() && !quickShow, INTERFACE_MOTION.easeOpen);
-          });
-          await wait(ms, my);
-          if (my !== epoch) return;
-          if (settings.sound) sound.throw(step.player === HUMAN);
-        } else {
-          // No flight layer (the material lab): keep the old pile-only beat.
-          await wait(quickShow ? quickShow.show.discard : 320 * f, my);
-        }
-      }
-      show();
-      return;
-    }
-    case 'strangle': {
-      const root = board.rootKey(step.loser);
-      // Step 4: the Strangle finish (never over 2.0s at Normal): the surrounding tiles pulse
-      // inward, a slow beat, then the volcano is smothered by moss while my tree blooms, or my
-      // tree withers while the volcano roars. Tap or Skip jumps to the end state.
-      const loserEl = board.homeEls[step.loser];
-      const winnerEl = board.homeEls[step.loser === HUMAN ? BOT : HUMAN];
-      const beats = strangleFinish({ speed: f, reduceMotion: settings.reduceMotion }, step.loser === HUMAN ? 'tree' : 'volcano');
-      const rc = centerOf(root);
-      for (const b of beats) {
-        if (b.k === 'pulse') {
-          // Juice pass 2, item 1: the surrounding tiles close in one after another (clockwise), inside
-          // the same beat, with a rising buzz. It was one pulse of all six at once.
-          const around = board.boardKeys.filter((k) => {
-            const p = centerOf(k);
-            return !!board.tile(k) && k !== root && Math.hypot(p.x - rc.x, p.y - rc.y) <= S * 1.9;
-          });
-          flourish.closing(root, around, b.ms, Math.max(m, 0.3));
-          // one rising tap per closing tile, scheduled on the audio clock across the same beat
-          around.forEach((_, i) => sound.closing(i, (i * b.ms * JUICE.closingShare) / Math.max(1, around.length - 1) / 1000));
-          {
-            const hp = hapticFor('strangle', settings);
-            if (hp) vibrate(true, hp as number | number[]);
-          }
-          // (the closing taps above are the sound of this beat; `snap` is the "no" sound)
-        } else if (b.k === 'smother' || b.k === 'wither') {
-          loserEl?.classList.add('strangled');
-          loserEl?.classList.remove('idle', 'danger', 'worried');
-          if (b.k === 'smother') sound.sigh();
-          else sound.grind();
-        } else if (b.k === 'bloom' || b.k === 'roar') {
-          winnerEl?.classList.add('won');
-          if (winnerEl) pulseLandmark(winnerEl, 'tapped');
-        }
-        await wait(b.ms, my);
-      }
-      if (!beats.length) loserEl?.classList.add('strangled');
-      await impact(momentOf(step), f, my);
-      caption(captionFor(step, HUMAN)!, root, step.loser === HUMAN ? 'bad' : 'good');
-      await wait(400 * f, my);
-      show();
-      return;
-    }
-    case 'turn': {
-      if (!show()) return;
-      announceTurn(step.player, step.player === HUMAN && step.final ? 'Your last turn' : undefined);
-      // Only the now-active home answers, with one existing heartbeat; the other stays still.
-      beatHome(step.player);
-      // My turn starts: a soft glow passes over my hand, card by card (logic/turn-glow.ts).
-      if (step.player === HUMAN) glowHand(turnGlowMs(f));
-      // an empty opponent turn starts at once (its quick beats are in its plan)
-      const oppQuick = step.player === BOT && session && botPlan?.beats.quick && botPlan.keys[0] === posKey(session.state);
-      const quick = oppQuick ? 0 : quickShow && step.player === HUMAN ? quickShow.show.turn : null;
-      if (step.player === HUMAN) quickShow = null;
-      await wait(quick ?? TURN_HANDOVER_MS * f, my);
-      return;
-    }
-    case 'end': {
-      if (!show()) return;
-      const won = step.result.winner === HUMAN;
-      // the motif: bright on a win, left hanging on a draw, softly falling on a loss
-      // SPECIAL: a home surrounded, or a chapter's last level, plays the motif in octaves
-      if (won) sound.win(step.result.reason === 'strangle' || (!!campaignLevel && campaignLevel.number % 10 === 0));
-      else if (step.result.winner === null) sound.drawGame();
-      else sound.lose();
-      {
-        const hp = hapticFor(won ? 'win' : 'lose', settings);
-        if (hp) vibrate(true, hp as number | number[]);
-      }
-      if (won) {
-        // A fuller flourish: soft flashes and a ring of sparks from my root (within the cap).
-        // three soft rings, at most 3 a second (photosensitivity)
-        for (let i = 0; i < 3; i++) setTimeout(() => flash(board.rootKey(HUMAN), f, false), i * 340 * Math.max(f, 1));
-        const spend = effectBudget('big', settings.effects, settings.reduceMotion).particles;
-        if (spend) sparks(board.rootKey(HUMAN), 'you', 300 * f, f * 1.4, spend);
-      }
-      await wait(800 * f, my);
-      return;
-    }
-    case 'sync':
-      show();
-      return;
-  }
-}
-
-/** Overhaul item 14: the tug-of-war bar follows the shown scores (so it moves with the count-up). */
-function setRace(s: readonly [number, number]) {
-  const race = $('race');
-  const share = raceShare(s[0], s[1]).toFixed(3);
-  if (race.style.getPropertyValue('--share') !== share) race.style.setProperty('--share', share);
-  race.setAttribute('aria-label', raceWords(s[0], s[1], OPP.Label));
-}
-
-/** Overhaul item 14: tap a score to see what it is made of (tap again or anywhere to close). */
-function showBreakdown(p: Player) {
-  const pop = $('score-pop');
-  if (!session || (!pop.hidden && pop.dataset.p === String(p))) {
-    pop.hidden = true;
-    return;
-  }
-  const b = breakdownOf(session.state, p);
-  pop.dataset.p = String(p);
-  pop.className = `score-pop ${p === HUMAN ? 'you' : 'bot'}`;
-  pop.replaceChildren(
-    Object.assign(document.createElement('b'), { textContent: p === HUMAN ? 'Your score' : `${OPP.Label} score` }),
-    ...b.lines.map((t) => Object.assign(document.createElement('span'), { textContent: t })),
-  );
-  pop.hidden = false;
-  enterSurface(pop);
-}
 
 let lastAmbBoard: State['board'] | null = null;
 let lastAmbKey = '';
-
-/**
- * Part 2: plays one cut from its plan (logic/cut.ts): anticipation, hit-stop with a small local
- * flash and a micro zoom, the vein pulse, the snap and shake, the ripple of dying tiles (moss
- * withers, lava cools and crumbles), the scar, and the payoff. `quiet`: no payoff (Fruit).
- */
-async function playCut(c: CutInput, first: boolean, _chain: number, f: number, my: number, quiet = false) {
-  const plan = cutPlan(c, { speed: f, reduceMotion: settings.reduceMotion || motion() === 0, effects: settings.effects }, first);
-  document.documentElement.dataset.cutTier = plan.tier; // (read by the filmstrip tool: where the cut starts)
-  const at = (ms: number, fn: () => void) => setTimeout(() => my === epoch && fn(), ms);
-  const wrap = $('board-wrap');
-  const P = board.screenPoint(c.origin);
-  const W = wrap.getBoundingClientRect();
-  const origin = `${(P.x - W.left).toFixed(0)}px ${(P.y - W.top).toFixed(0)}px`;
-  const keys = new Set(c.keys);
-  // Juice pass 2, item 4 (OWNER RULE CHANGE 2026-12-01): a Severe-or-bigger cut I make counts its
-  // tiles as they fall (−1, −2 ... −N) on its ONE number. It was a single −N shown at the payoff.
-  const counted = !quiet && !plan.calm && plan.tier !== 'small' && plan.stages[0]?.name !== 'fade' && settings.effects !== 'low';
-  // the veins' blur glow draws a black box in Chrome while tiles animate under it; it is also the
-  // costliest thing on the board, so it rests during the cut (the next redraw brings it back)
-  document.querySelectorAll('svg.board .veins[filter]').forEach((g) => g.removeAttribute('filter'));
-  // dim the ambient skin loops for the moment, so the cut reads
-  quietAmbient(true);
-  if (!quiet) sound.duck(plan.duckMs);
-  for (const s of plan.stages) {
-    switch (s.name) {
-      case 'anticipation': {
-        // Only Big and Huge lean the camera into the beat; Severe keeps its weight for the impact.
-        if (plan.tier === 'big' || plan.tier === 'huge') anim(wrap, [{ scale: '1' }, { scale: '0.99' }, { scale: '1' }], { duration: s.dur + 80 * f, easing: 'ease-in-out', transformOrigin: origin } as KeyframeAnimationOptions);
-        // the doomed links brighten and shorten a little toward the cut origin
-        const doomed = board.veinsTouching(keys);
-        for (const v of doomed) {
-          v.classList.add('straining');
-          anim(v, [{ opacity: 1, strokeDashoffset: '0' }, { opacity: 1, strokeDashoffset: '0.06' }], { duration: s.dur, easing: EASE.out, fill: 'forwards' });
-        }
-        if (doomed.length) setTimeout(() => doomed.forEach((v) => v.classList.remove('straining')), s.dur + 60);
-        break;
-      }
-      case 'flash': {
-        // the torn edge: the links that snapped. A Severe cut flashes the whole seam, so its
-        // weight reads along the cut and not just at one hex.
-        const seam = c.keys.filter((key) => hexDistance(parseKey(key), parseKey(c.origin)) === 1);
-        const edge = plan.tier === 'severe' ? seam : seam.slice(0, 1);
-        at(s.at, () => cutFlash(c.origin, plan.flash.ms, plan.flash.alpha, plan.flash.radius, edge));
-        break;
-      }
-      case 'zoom':
-        at(s.at, () => anim(wrap, [{ scale: '1' }, { scale: String(plan.zoom), offset: 0.35 }, { scale: '1' }], { duration: s.dur * 2, easing: EASE.out, transformOrigin: origin } as KeyframeAnimationOptions));
-        break;
-      case 'pulse':
-        at(s.at, () => {
-          for (const v of board.veinsTouching(keys)) {
-            v.classList.add('snapping');
-            anim(v, [{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0.15, offset: 0.7 }, { opacity: 0 }], { duration: s.dur + 200 * f, fill: 'forwards' });
-          }
-        });
-        break;
-      case 'snap':
-        at(s.at, () => {
-          // THE ROOM'S LIGHT takes the cut's own red for one beat, on the same frame as the tear
-          // (owner, 2026-11-14). Additional only: the cut's flash, shake and sound are untouched.
-          pulseAmbientLight('cut', {
-            strength: Math.min(1, 0.3 + c.keys.length * 0.09),
-            reduced: settings.reduceMotion || motion() === 0,
-            quiet: settings.effects === 'low',
-            speed: f,
-          });
-          // one cut family, recognisable at every size; losing tiles uses the duller, lower cutMe
-          const cue: 'cutSmall' | 'cutMedium' | 'cutBig' | 'cutHuge' | 'cutMe' = c.mine ? 'cutMe'
-            : plan.tier === 'huge' ? 'cutHuge' : plan.tier === 'big' ? 'cutBig' : plan.tier === 'severe' ? 'cutMedium' : 'cutSmall';
-          sound[cue]();
-          // Juice pass 2, item 5: each further cut of one move shakes a quarter harder (never past the Huge ceiling).
-          if (plan.shakePx > 0) anim(wrap, shakeFrames(chainShake(plan.shakePx, _chain, 6)), { duration: MOTION.move * Math.max(f, 0.5), easing: EASE.out });
-          // Flourish 2, the blade: the tile that made a Severe-or-bigger cut answers it. A Small cut stays still.
-          if (!plan.calm && plan.tier !== 'small' && settings.effects !== 'low') flourish.blade(c.origin, f);
-          // Severe: the tiles that survive beside the tear flinch toward it and dim a touch.
-          if (plan.tier === 'severe' && plan.shakePx > 0) {
-            const cutKeys = new Set(c.keys);
-            const neighbours = new Set<string>();
-            for (const key of c.keys) {
-              for (const nb of allNeighbors(parseKey(key))) {
-                const k = coordKey(nb);
-                const tile = queue.board[k];
-                if (tile && !tile.root && !cutKeys.has(k)) neighbours.add(k);
-              }
-            }
-            for (const k of neighbours) flinch(k, c.origin, s.dur);
-          }
-          const hp = plan.haptic && hapticFor(plan.haptic, settings);
-          if (hp && !quiet) vibrate(true, hp as number | number[]);
-        });
-        break;
-      case 'crumble':
-        at(s.at, () => {
-          if (!quiet) sound.sad();
-        });
-        break;
-      case 'payoff':
-        if (!quiet)
-          at(s.at, () => {
-            // one floating −N for the whole cut, never a number per tile (never with Reduce motion)
-            const major = !plan.calm && (plan.tier === 'big' || plan.tier === 'huge') && settings.effects !== 'low';
-            // Flourish 4, the stamp: a Big/Huge cut's number lands instead of drifting in.
-            // (a 3+ tile cut I make shows its number as the running count below instead)
-            if (plan.stages[0]?.name !== 'fade' && !counted) floatText(plan.float, c.origin, c.mine ? 'bad' : 'good', f, true, major);
-            // Flourish 3, the surge: the cutter's own network answers a Big/Huge cut with one wave.
-            if (major && plan.stages[0]?.name !== 'fade') flourish.surge(c.origin, HUMAN, f);
-            if (plan.banner) banner(plan.banner, c.mine ? 'calm' : 'big');
-          });
-        break;
-      default:
-        break;
-    }
-  }
-  // the ripple: each tile darkens, flattens to 0.9 on Y, then drops away from the surviving
-  // network (a fold along the link for small cuts). Not a random fade, not confetti.
-  const fading = plan.stages[0]?.name === 'fade';
-  const originPt = centerOf(c.origin);
-  for (const t of plan.tiles) {
-    const tileEl = board.tile(t.key);
-    const lava = queue.board[t.key]?.owner === BOT;
-    if (!tileEl) continue;
-    const p = centerOf(t.key);
-    const len = Math.hypot(p.x - originPt.x, p.y - originPt.y) || 1;
-    const ax = ((p.x - originPt.x) / len) * 5;
-    const ay = ((p.y - originPt.y) / len) * 5;
-    const frames: Keyframe[] =
-      fading
-        ? [{ opacity: 1 }, { opacity: 0 }]
-        : plan.tier === 'small'
-          ? [{ opacity: 1, transform: 'scale(1, 1)' }, { opacity: 0.85, transform: 'scaleX(1.06) scaleY(0.5)', offset: 0.55 }, { opacity: 0, transform: 'scaleX(1.1) scaleY(0.12)' }]
-          : [{ opacity: 1, transform: 'scale(1, 1)' }, { opacity: lava ? 0.85 : 0.8, transform: 'scale(1, 0.9)', offset: 0.4 }, { opacity: 0, transform: `scale(${lava ? 0.85 : 0.86}, 0.64) translate(${ax}px, ${ay + 3}px)` }];
-    at(t.at, () => tileEl.classList.add('withering'));
-    anim(tileEl, frames, { duration: t.dur, delay: t.at, fill: 'forwards', easing: EASE.out, transformOrigin: 'center' } as KeyframeAnimationOptions);
-    if (plan.motes) drift(t.key, t.at + t.dur * 0.5, f, plan.motes);
-  }
-  // Flourish 1, the fuse: on a Severe-or-bigger cut I make, the tear runs down the branch a link
-  // ahead of each falling tile. My own losses and Small cuts keep their quiet form.
-  if (!fading && !plan.calm && plan.tier !== 'small' && settings.effects !== 'low') flourish.fuse(c.origin, plan.tiles, f);
-  if (counted) {
-    const payoffAt = plan.stages.find((s) => s.name === 'payoff')?.at ?? plan.total;
-    floatCount(cutCountTicks(plan.tiles), c.origin, 'good', f, payoffAt, plan.tier === 'big' || plan.tier === 'huge', () => my === epoch);
-  }
-  // the chain reaction: as each ring of their tiles starts to fall, one pop a step higher (and a
-  // light tick once the cut's own buzz is over); logic/cut.ts decides when, and when not
-  if (!quiet) for (const pop of plan.pops) at(pop.at, () => {
-    animLog('cascade', { step: pop.step, buzz: pop.buzz });
-    sound.cascadePop(pop.step);
-    const hp = pop.buzz && hapticFor('cascade', settings);
-    if (hp) vibrate(true, hp as number);
-  });
-  // after the wave: a faint scar on the cut edge for ~400ms (not on Futa04 — no leftovers)
-  if (plan.scar && !IS_FUTA04) at(Math.max(0, ...plan.tiles.map((t) => t.at + t.dur)), () => scar(c.keys, f));
-  await wait(plan.total, my);
-  quietAmbient(false);
-}
 
 /** the result screen's count-up plays once per game */
 let goCounted = false;
@@ -4795,51 +3793,40 @@ let finalShown = false;
 let finalSoundOn = false;
 
 let scoreUnsub: (() => void) | null = null;
-function countScores(to: [number, number]) {
-  const target: [number, number] = [to[HUMAN], to[BOT]];
-  const start: [number, number] = [...shownScores];
-  if (start[0] === target[0] && start[1] === target[1]) return;
-  // Juice pass 2, items 16 / 11 / 19: the lead changing hands. The display rises (taken) or dips
-  // (lost), the new leader's home perks up, and taking it buzzes once (Effects High only).
-  if (IS_FUTA04 && session && session.state.phase !== 'GAME_OVER') {
-    const lead = leadChange(start, target);
-    if (lead) {
-      flourish.lead(lead, timeScale());
-      flourish.homePerk(board.homeEls[lead === 'taken' ? HUMAN : BOT], timeScale());
-      // the chime is for taking the lead FROM them: the first tile of a match (1-0) is not that
-      if (lead === 'taken' && settings.sound && start[1] > 0) sound.lead();
-      const hp = lead === 'taken' && hapticFor('leadTaken', settings);
-      if (hp) vibrate(true, hp as number | number[]);
-    }
-  }
-  const t0 = performance.now();
-  const dur = SCORE_BEAT.countMs * Math.max(timeScale(), 0.3);
-  scoreUnsub?.();
-  scoreUnsub = scheduler.subscribe(({ now }) => {
-    const k = scoreProgress((now - t0) / dur);
-    shownScores = [Math.round(start[0] + (target[0] - start[0]) * k), Math.round(start[1] + (target[1] - start[1]) * k)];
-    $('score-you').textContent = String(shownScores[0]);
-    $('score-bot').textContent = String(shownScores[1]);
-    setRace(shownScores);
-    if (k >= 1) {
-      scoreUnsub?.();
-      scoreUnsub = null;
-    }
-  });
-  // The digits have arrived: one small click on the number that changed, not a bounce. It starts
-  // `popLead` BEFORE the count lands, so the click is the number snapping into place rather than a
-  // second event after the count has already stopped (2026-11-20). It also rises a hair: transform
-  // only, on the compositor, and no extra time.
-  const pop: Keyframe[] = [
-    { transform: 'translateY(0) scale(1)' },
-    { transform: `translateY(-${SCORE_BEAT.popRisePx}px) scale(${SCORE_BEAT.popScale})`, offset: 0.55 },
-    { transform: 'translateY(0) scale(1)' },
-  ];
-  const popDelay = scorePopDelay(dur);
-  if (target[0] !== start[0]) anim($('score-you'), pop, { duration: SCORE_BEAT.popMs, delay: popDelay, easing: EASE.settle });
-  if (target[1] !== start[1]) anim($('score-bot'), pop, { duration: SCORE_BEAT.popMs, delay: popDelay, easing: EASE.settle });
-}
-
+// ---------- the reveal safety net and the step player: playStep, cuts, the score count (app/step-player.ts) ----------
+const {
+  armRevealWatchdog, disarmRevealWatchdog, injectStall, playStep, setRace, showBreakdown, countScores,
+} = mountStepPlayer({
+  animLog, announceTurn, anticipate, banner, beatHome, BLAST_MIN_MS, BLOOM_STAGGER_MS, bloomTuneNow,
+  board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
+  flyBack, flyCard, GROW_HOLD_MS, GROW_OVERLAP, impact, impactDim, momentOf, motion, motionOn,
+  OPP_DRAW_MS, oppDraw, oppThrow, paintDiscardTop, paintOnlineHudFromSession, posKey, quietAmbient,
+  releaseThrowSwell, render, renderRevealTile, ring, scar, settleStep, skinFeel, sound, sparks, stream,
+  theirsDim, throwBoomerang, timeScale, TURN_HANDOVER_MS, wait,
+  myTurn: () => myTurn(),
+  oppSeat: () => oppSeat(),
+  get botPlan() { return botPlan; },
+  get campaignLevel() { return campaignLevel; },
+  get cardRects() { return cardRects; },
+  get dragThrowFrom() { return dragThrowFrom; }, set dragThrowFrom(v) { dragThrowFrom = v; },
+  get epoch() { return epoch; },
+  get liveReveal() { return liveReveal; },
+  get paused() { return paused; },
+  get pumping() { return pumping; }, set pumping(v) { pumping = v; },
+  get pumpRun() { return pumpRun; }, set pumpRun(v) { pumpRun = v; },
+  get pumpWanted() { return pumpWanted; }, set pumpWanted(v) { pumpWanted = v; },
+  get queue() { return queue; },
+  get quickShow() { return quickShow; }, set quickShow(v) { quickShow = v; },
+  get revealProgress() { return revealProgress; }, set revealProgress(v) { revealProgress = v; },
+  get revealWatchdog() { return revealWatchdog; }, set revealWatchdog(v) { revealWatchdog = v; },
+  get scoreUnsub() { return scoreUnsub; }, set scoreUnsub(v) { scoreUnsub = v; },
+  get session() { return session; },
+  get settings() { return settings; },
+  get shownDiscard() { return shownDiscard; }, set shownDiscard(v) { shownDiscard = v; },
+  get shownScores() { return shownScores; }, set shownScores(v) { shownScores = v; },
+  get stallRelease() { return stallRelease; }, set stallRelease(v) { stallRelease = v; },
+  get throwHeld() { return throwHeld; }, set throwHeld(v) { throwHeld = v; },
+});
 // ---------- rendering ----------
 
 const busy = () => queue.pending > 0 || pumping;

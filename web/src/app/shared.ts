@@ -1,8 +1,9 @@
 // Small stateless helpers and types that main.ts and the app/ modules share (moved out of main.ts
 // unchanged when it was split). Nothing here holds state or runs anything when it loads.
-import type { Player } from '../../../src/engine/index.js';
+import type { Action, Player } from '../../../src/engine/index.js';
 import type { TipId } from '../../../src/playtest/coach.js';
 import type { Desk, Pt } from '../logic/draw.js';
+import type { Beats } from '../logic/emptyturn.js';
 import type { EndgamePlanet } from '../online/endgame-planet.js';
 
 export const HUMAN: Player = 0;
@@ -55,3 +56,10 @@ export type DrawUi = {
   /** Natural first tile from beginBloomKind — first tap must not undo it. */
   autoStart?: boolean;
 };
+
+/**
+ * The opponent's whole turn, worked out at its start (Step 2): each action is the same one the
+ * bot would pick step by step (its View and seeded randomness only), so knowing them early only
+ * sets the pace: an empty turn (draw, end, throw) is quick, about EMPTY_TURN_MS.
+ */
+export type BotPlan = { keys: string[]; actions: Action[]; beats: Beats };

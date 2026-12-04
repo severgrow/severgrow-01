@@ -33,6 +33,9 @@ import type { Sound } from '../ui/sound.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { CoachProgress } from './shared.js';
 
+/** `cut`: which cut of the move this is (0 = the first); only cuts count (juice pass 2, item 5). */
+export type Moment = { tier: Tier; budget: Budget; banner: string | null; chain: number; first: boolean; cut: number };
+
 export type AnimPlayerHooks = {
   readonly animLog: (ev: string, data?: Record<string, number | string | boolean>) => void;
   readonly banner: (text: string, tone?: "you" | "bot" | "big" | "calm") => void;
@@ -273,8 +276,6 @@ export function mountAnimPlayer(app: AnimPlayerHooks) {
 
   // ---------- the juice budget ----------
 
-  /** `cut`: which cut of the move this is (0 = the first); only cuts count (juice pass 2, item 5). */
-  type Moment = { tier: Tier; budget: Budget; banner: string | null; chain: number; first: boolean; cut: number };
   const moments = new WeakMap<Step, Moment>();
 
   /** Tags one action's steps with how big the moment is, and which effect in a chain each is. */
