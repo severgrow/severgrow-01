@@ -1028,7 +1028,8 @@ pass-2 polish only (`5e67a342`) 7,655, after 7,806 (+2%); style 2,071 / 2,123 / 
 / 679. So the polish is level and the `main.ts` move costs about 2% of main-thread work during the
 effects at 4x CPU (about 40 ms of real time over the four effects on an unslowed CPU), from reading
 state through accessors. Recorded as the split's cost, not accepted as noise; it can be won back by
-having the hot animation paths read fixed references once at mount.
+having the hot animation paths read fixed references once at mount. **Corrected in pass 3 (below):
+the cost was not the split but one `:has()` rule from the polish; it is fixed.**
 
 `web/e2e/territory-smooth.ts` (flat map, 390, 4x CPU). The suite's frame budget (p95 ≤ 34 ms) fails on
 this machine for both builds, as before. Long-task ms during the gestures first read higher on the
@@ -1040,3 +1041,46 @@ work 6,066 → 5,858 ms per run). Level: the first reading was the order the run
 (67 / 50 ms) and idle cost (51 → 57 ms/s, overlapping ranges) are level too.
 
 Not re-run: the online soak and anything on a real phone.
+
+## 0.9 pass 3: the effects cost found and won back (2026-12-04)
+
+Pass 2 put about 2% more main-thread work during the four big effects down to the `main.ts` split.
+That was wrong. Twelve rotated rounds of three builds (`web/e2e/motion-cost.ts`, 390×844, 4x CPU,
+main-thread task ms summed over Blast + Bomb + Huge cut + Bloom) read: pass 1 (`f0e3d131`) 5,974,
+pass-2 polish only, before the split (`5e67a342`) 6,083, after the split and pass 3's first four
+items (`11b0689f`) 6,048; style 1,599 / 1,668 / 1,703, script 506 / 494 / 495. The cost arrived with
+the polish, and the split added nothing measurable.
+
+**Cause.** A Chrome trace of the four effects (unminified builds, invalidation tracking, 4 runs per
+build, alternating) showed the same number of style recalculations but 18,308 → 21,163 elements
+restyled per run (+16%) and style time 2,134 → 2,626 ms. The new work was all "invalidation set
+matched tagName SPAN" on the hand's and piles' spans (`c-num`, `c-suit`, `futa04-card-art`,
+`pile-meter-*`, `pile-label`), from the Settings switch-row rule of `0e9c4568`:
+`.row:has(> input[type='checkbox']) > span`. With that selector in the sheet, Chrome re-checks
+every span whose parent changes, and the board changes card classes on every frame of an effect.
+
+**Fix** (`974113d9`). The 11 switch rows carry a class, `switch-row`, and the rule is
+`.row.switch-row > span`. Same look: `web/e2e/settings-visual.ts` passes at all six sizes.
+`web/tests/settings-switch-row.test.ts` keeps the class on every switch row and keeps `:has()` off
+`.row`. None of the 22 other `:has()` selectors in `style.css` is new since pass 1.
+
+**After.** The same trace on the fixed code (4 runs per build): 18,046 → 17,540 elements restyled
+per run, fewer than pass 1. The SPAN invalidations are gone. Timing, minified builds, 12 rotated
+rounds each, median main-thread task ms (style ms):
+
+| run | pass 1 `f0e3d131` | before the fix `11b0689f` | the fix alone | branch head (fix + /test's readable moves) |
+| --- | --- | --- | --- | --- |
+| A (3 builds) | 6,422 (1,642) | 6,612 (1,910) | — | 6,538 (1,745) |
+| B (4 builds) | 6,794 (1,796) | 6,760 (1,877) | 6,908 (1,828) | 6,732 (1,744) |
+
+Level with pass 1 within this machine's noise: two builds with identical JavaScript (before the
+fix, and the fix alone, which changes only CSS and HTML) differed by 8% in paired script time in
+run B, so single-digit percentages between these columns are not readable as gains or losses. The
+deterministic reading is the element count above.
+
+One reading stays open, recorded rather than accepted: in the unminified traces, style time per
+restyled element is still about 15% above pass 1 in 4 of 4 runs (2,121 → 2,461 ms for fewer
+elements). A selector-timing trace (Chrome `SelectorStats`, 2 runs per build) finds no selector
+behind it: total selector matching is 477 → 522 ms of those ~2,100–2,500 ms, the largest single
+increase is 5 ms per run (`.guide-arrow svg`), and match attempts rise the same 3.6% on every
+page-wide selector: a little more matching overall, not one costly rule. The minified builds the game ships do not show it (table above).
