@@ -229,10 +229,22 @@ try {
     }
     const signed = (await identity(d.page))!;
     await waitFor(async () => !(await d.page.locator('.acct-scrim:visible').count()), 5000);
-    if (await d.page.locator('#online-hub').isVisible().catch(() => false)) {
-      await d.page.click('#online-back');
-      await waitFor(() => d.page.locator('#menu-login').isVisible(), 5000);
-    }
+    // Signing in from PLAY ONLINE continues to the online hub. On a slow runner the hub can open just
+    // after a one-shot look, which then skipped Back and waited 30 s on a menu key the hub had hidden
+    // (CI, 4 of 25 runs since 2026-12-03). Let the screen settle first: go Back whenever the hub shows,
+    // and go on only once the menu key has stayed visible, with no hub, for a whole second.
+    const hub = d.page.locator('#online-hub'), menuKey = d.page.locator('#menu-login');
+    let menuSince = 0;
+    await waitFor(async () => {
+      if (await hub.isVisible().catch(() => false)) {
+        menuSince = 0;
+        await d.page.click('#online-back', { timeout: 2000 }).catch(() => undefined);
+        return false;
+      }
+      if (!(await menuKey.isVisible().catch(() => false))) { menuSince = 0; return false; }
+      menuSince ||= Date.now();
+      return Date.now() - menuSince >= 1000;
+    }, 15_000);
     await d.page.click('#menu-login');
     const profileOpen = await waitFor(() => d.page.locator('#sheet-profile:not([hidden])').isVisible(), 5000);
     const profileName = profileOpen ? ((await d.page.locator('#profile-name').textContent()) ?? '').trim() : '';
