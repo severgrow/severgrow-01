@@ -54,7 +54,7 @@ describe('play through my own animation', () => {
       /function onCardTap[\s\S]{0,400}if \(blocking\(\)\) fastForward\(\);/,
       /function onHexTap[\s\S]{0,400}if \(blocking\(\)\) fastForward\(\);/,
       /const legal = myTurn\(\) && !blocking\(\) \? (?:app\.)?session\.legal : \[\];/,
-      /function maybeAutoPlay\(\) \{\s*if \(!session \|\| !myTurn\(\) \|\| blocking\(\)\) return;/,
+      /function maybeAutoPlay\(\) \{\s*if \(!(?:app\.)?session \|\| !myTurn\(\) \|\| blocking\(\)\) return;/,
       /pileStates\(v\.phase, myTurn\(\), blocking\(\),/,
     ]) expect(main).toMatch(gate);
   });
