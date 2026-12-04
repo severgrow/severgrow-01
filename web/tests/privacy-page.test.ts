@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ACCOUNT, PRIVACY } from '../../src/strings.js';
-import { PRIVACY_PAGE_PATH, renderPrivacyPage, writePrivacyPage } from '../src/privacy-page.js';
+import { PRIVACY_PAGE_PATH, renderPrivacyPage, writePrivacyPage } from '../build/privacy-page.js';
 
 // Write the page exactly as the build does, into a throwaway dist, and read the real file back.
 const dist = mkdtempSync(join(tmpdir(), 'futasaku-privacy-'));

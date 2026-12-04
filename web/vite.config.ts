@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { defineConfig } from 'vite';
 import { FEEDBACK, PRIVACY } from '../src/strings.js';
 import { TERMS } from './src/terms.js';
-import { writePrivacyPage, writeTermsPage } from './src/privacy-page.js';
+import { writePrivacyPage, writeTermsPage } from './build/privacy-page.js';
 import { contentVersion, versionHeadAssets, versionManifestIcons } from './build-asset-versions.js';
 import { duelApiUrlFrom, duelRegionFrom } from './src/online/config.js';
 
@@ -30,20 +30,23 @@ if ((process.env.CHANNEL ?? '') === 'futa05') {
   }
 }
 
+/** The build's channel. An empty CHANNEL is the default product (futa04); an unknown one fails the
+ *  build (0.9): before, a typo or a retired name such as `test2` silently built futa04 with the
+ *  wrong HTML transform. */
+const CHANNELS = ['live', 'test', 'futa04', 'futa-test', 'futa05'] as const;
+function buildChannel(): (typeof CHANNELS)[number] {
+  const raw = process.env.CHANNEL ?? '';
+  if (raw === '') return 'futa04';
+  if ((CHANNELS as readonly string[]).includes(raw)) return raw as (typeof CHANNELS)[number];
+  throw new Error(`Unknown CHANNEL "${raw}". Use one of: ${CHANNELS.join(', ')} (or leave it empty for futa04).`);
+}
+
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: './',
   // Default product build is Futasaku 0.4. `futa-test` is the experiment copy.
-  define: { __CHANNEL__: JSON.stringify(['live', 'test', 'futa04', 'futa-test', 'futa05'].includes(process.env.CHANNEL ?? '') ? process.env.CHANNEL : 'futa04') },
-  plugins: [{
-    // The menu's "last deploy" time (web/src/feedback/deploy.ts). Stamped at BUILD time only: the
-    // deploy workflow builds right before it publishes, so this is when the build went live. A dev
-    // server stamps nothing, and DEPLOYED_AT overrides the clock when a workflow wants to pin it.
-    name: 'futasaku-deployed-at',
-    config: (_config, { command }) => ({
-      define: { __DEPLOYED_AT__: JSON.stringify(command === 'build' ? (process.env.DEPLOYED_AT || new Date().toISOString()) : '') },
-    }),
-  }, { name: 'futasaku-preview-icons', transformIndexHtml: { order: 'pre', handler(html) {
+  define: { __CHANNEL__: JSON.stringify(buildChannel()) },
+  plugins: [{ name: 'futasaku-preview-icons', transformIndexHtml: { order: 'pre', handler(html) {
     const modern = process.env.CHANNEL === 'futa04' || process.env.CHANNEL === 'futa-test'
       || process.env.CHANNEL === 'futa05' || !process.env.CHANNEL;
     // The product menu is now usable before the module runs (see the "FIRST PAINT" block in

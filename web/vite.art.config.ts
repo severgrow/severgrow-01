@@ -8,7 +8,7 @@ export default defineConfig({
   root: fileURLToPath(new URL('./art', import.meta.url)),
   base: './',
   publicDir: fileURLToPath(new URL('./art/public', import.meta.url)),
-  define: { __CHANNEL__: JSON.stringify('futa05'), __DEPLOYED_AT__: JSON.stringify('') },
+  define: { __CHANNEL__: JSON.stringify('futa05') },
   server: { fs: { allow: [fileURLToPath(new URL('..', import.meta.url))] } },
   build: {
     outDir: fileURLToPath(new URL('./dist/art', import.meta.url)),

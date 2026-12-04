@@ -81,6 +81,17 @@ describe('CORS allow-list parsing', () => {
     expect(parseCorsOriginList('')).toEqual([]);
   });
 
+  it('accepts the iPhone app origin only when listed, and only exactly (0.9, docs/APPS.md)', () => {
+    expect(parseCorsOriginList('capacitor://localhost')).toEqual(['capacitor://localhost']);
+    expect(parseCorsOriginList('capacitor://localhost/')).toEqual(['capacitor://localhost']);
+    expect(parseCorsOriginList(`${CUSTOM_ORIGIN},capacitor://localhost`)).toEqual([CUSTOM_ORIGIN, 'capacitor://localhost']);
+    expect(parseCorsOriginList('capacitor://evil.example')).toEqual([]);
+    expect(parseCorsOriginList('capacitor://localhost/x')).toEqual([]);
+    expect(parseCorsOriginList('ionic://localhost')).toEqual([]);
+    // Not listed by default: nothing changes until CORS_ORIGINS names it.
+    expect(DEFAULT_PRODUCTION_CORS_ORIGINS).not.toContain('capacitor://localhost');
+  });
+
   it('never lets the dev wildcard leak into production, even if CORS_ORIGINS says so', () => {
     const saved = process.env.CORS_ORIGINS;
     process.env.CORS_ORIGINS = '*';

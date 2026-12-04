@@ -1,4 +1,5 @@
 // Public online config (no secrets). API base comes from the web build Variable.
+import { shareBase } from '../platform/platform.js';
 
 declare const __CHANNEL__: string;
 
@@ -51,11 +52,9 @@ export const parkedOfferMs = (): number => {
   return Number.isFinite(raw) && raw > 0 ? raw : PARKED_OFFER_MS;
 };
 
-/** Public site base used in invite links (Pages). */
-export const publicAppOrigin = (): string => {
-  if (typeof location !== 'undefined' && location.origin) return location.origin + (location.pathname.replace(/\/+$/, '') || '');
-  return 'https://severgrow.github.io/futa0.5';
-};
+/** Public site base used in invite links: this page's own route on the website, the public site in
+ *  an app shell (web/src/platform/platform.ts). */
+export const publicAppOrigin = (): string => shareBase();
 
 /**
  * The AWS region to pin the Edge Function to, or null to let the platform pick the region closest

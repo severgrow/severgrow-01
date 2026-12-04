@@ -5,7 +5,7 @@ import { SEEDS_WORD } from './online/seed-icon.js';
 
 /**
  * The terms of use (launch readiness, 2026-11-12), opened at futasaku.com/#terms and published as the
- * static page futasaku.com/terms (web/src/privacy-page.ts). Same shape as PRIVACY. Keep it TRUE to
+ * static page futasaku.com/terms (web/build/privacy-page.ts). Same shape as PRIVACY. Keep it TRUE to
  * the code: chat pauses and name resets are the /admin moderation actions, rewards are server-verified.
  * Change the rules, change this, change `updated`.
  */

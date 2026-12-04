@@ -1,0 +1,11 @@
+{
+  // The shipped browser code alone, WITHOUT Node's types (0.9): `process`, `Buffer` or a Node
+  // timer type in page code is a compile error here, not a surprise on a phone. web/tsconfig.json
+  // still checks the tests, browser suites and build configs with Node's types.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": ["src", "../src/engine", "../src/bots", "../src/campaign", "../src/strings.ts"]
+}

@@ -9,7 +9,6 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BETA_GUIDE, FEEDBACK, MENU, ONLINE } from '../../src/strings.js';
-import { deployLabel } from '../src/feedback/deploy.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
@@ -73,15 +72,12 @@ describe('the beta line is a quiet version line between the wordmark and the ent
   });
 
   // Owner, 2026-10-27: no date or time stamp on the main menu. (It carried a "last update" stamp
-  // from 2026-10-22; the owner took it off.) The build still records when it was made — deploy.ts
-  // and vite's __DEPLOYED_AT__ are untouched — it is just no longer shown on the menu.
+  // from 2026-10-22; the owner took it off.) 0.9 removed the unused build-time stamp itself, which
+  // also makes two builds of the same commit byte-identical.
   it('shows no date or time on the main menu', () => {
     expect(FEEDBACK.betaNote('0.7')).toBe('Open Beta 0.7 ·');
     expect(FEEDBACK.betaNote('0.7')).not.toMatch(/last update|\d{1,2}:\d{2}|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/);
     expect(lineSource).not.toMatch(/deployLabel|DEPLOYED_AT/);
-    // the deploy stamp itself still works for anything that wants it later
-    expect(deployLabel('2026-10-22T11:12:20Z', 'UTC')).toBe('22 Oct, 11:12');
-    for (const bad of ['', 'not a date', undefined, null]) expect(deployLabel(bad as never)).toBeNull();
   });
 
   it('opens its sheet: the tester guide before a server, the report form once there is one', () => {

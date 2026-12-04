@@ -1,14 +1,14 @@
 {
   "name": "futasaku",
-  "version": "0.4.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Futasaku: deterministic game engine and browser client",
   "type": "module",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.12"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p web && tsc --noEmit -p admin",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web && tsc --noEmit -p web/tsconfig.browser.json && tsc --noEmit -p admin",
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run test",

@@ -35,8 +35,11 @@ export type LiveConfig = {
 };
 
 const readEnv = (name: string): string | undefined => {
-  if (typeof process !== 'undefined' && process.env) {
-    const v = process.env[name];
+  // Read through globalThis so this module type-checks without Node's types: the browser imports
+  // shared server modules, and web/tsconfig.browser.json keeps Node out of page code (0.9).
+  const nodeEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  if (nodeEnv) {
+    const v = nodeEnv[name];
     if (v !== undefined) return v;
   }
   const deno = (globalThis as { Deno?: { env?: { get?: (key: string) => string | undefined } } }).Deno;

@@ -139,7 +139,7 @@ describe('ten easy wins (owner, 2026-11-13)', () => {
   });
 
   it('the legal pages carry the icon, theme colour and their own preview', async () => {
-    const { renderTermsPage } = await import('../src/privacy-page.js');
+    const { renderTermsPage } = await import('../build/privacy-page.js');
     const { TERMS } = await import('../src/terms.js');
     const page = renderTermsPage(TERMS);
     expect(page).toContain('<link rel="icon" href="/favicon.ico" sizes="any" />');

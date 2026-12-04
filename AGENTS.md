@@ -45,7 +45,7 @@ Full guide: [`docs/RELEASE-FLOW.md`](docs/RELEASE-FLOW.md).
   `MegaBomb`, `severgrow.*` save keys, the `__severgrow` test hook.
 - Write tests first. Never change a rule or weaken a test to make it pass. When the OWNER changes a rule,
   rewrite the tests that pinned the old rule and say so in the commit.
-- TypeScript strict, Vitest, Node 20.19+.
+- TypeScript strict, Vitest, Node 22.12+ (CI uses Node 24).
 - Feel and motion values that must not drift live in `PINNED` (`web/src/logic/motion.ts`), asserted by
   `web/tests/motion.test.ts`.
 

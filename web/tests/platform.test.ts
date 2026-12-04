@@ -1,0 +1,45 @@
+// The platform seam (0.9, docs/APPS.md): the website answers exactly as before; an app shell is
+// recognised from the global it injects, shares public links and never registers a service worker.
+import { describe, expect, it } from 'vitest';
+import { PUBLIC_ORIGIN, isAppShell, platformKind, serviceWorkerAllowed, shareBase } from '../src/platform/platform.js';
+
+const web = (href: string) => {
+  const url = new URL(href);
+  return { location: { origin: url.origin, pathname: url.pathname, protocol: url.protocol }, navigator: { serviceWorker: {} } };
+};
+const app = (platform: string, href = 'capacitor://localhost/') => ({
+  ...web(href),
+  location: { origin: href.startsWith('capacitor') ? 'capacitor://localhost' : new URL(href).origin, pathname: '/', protocol: new URL(href).protocol },
+  Capacitor: { isNativePlatform: () => true, getPlatform: () => platform },
+});
+
+describe('the platform seam', () => {
+  it('the website is the website', () => {
+    expect(platformKind(web('https://www.futasaku.com/test/'))).toBe('web');
+    expect(isAppShell(web('https://www.futasaku.com/'))).toBe(false);
+    // A Capacitor global that says it is not native (the web build of a Capacitor project) is web.
+    expect(platformKind({ Capacitor: { isNativePlatform: () => false, getPlatform: () => 'web' } })).toBe('web');
+  });
+
+  it('recognises the iPhone and Android shells', () => {
+    expect(platformKind(app('ios'))).toBe('ios');
+    expect(platformKind(app('android', 'https://localhost/'))).toBe('android');
+    expect(platformKind({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'electron' } })).toBe('web');
+  });
+
+  it('website links keep their own route; app links always point at the public site', () => {
+    expect(shareBase(web('https://www.futasaku.com/test/'))).toBe('https://www.futasaku.com/test');
+    expect(shareBase(web('https://www.futasaku.com/'))).toBe('https://www.futasaku.com');
+    expect(shareBase(app('ios'))).toBe(PUBLIC_ORIGIN);
+    expect(shareBase(app('android', 'https://localhost/'))).toBe(PUBLIC_ORIGIN);
+    expect(shareBase({})).toBe(PUBLIC_ORIGIN);
+  });
+
+  it('only the website over https registers the service worker', () => {
+    expect(serviceWorkerAllowed(web('https://www.futasaku.com/'))).toBe(true);
+    expect(serviceWorkerAllowed(web('http://127.0.0.1:5173/'))).toBe(false);
+    expect(serviceWorkerAllowed(app('ios'))).toBe(false);
+    expect(serviceWorkerAllowed(app('android', 'https://localhost/'))).toBe(false);
+    expect(serviceWorkerAllowed({ location: { origin: 'https://x', pathname: '/', protocol: 'https:' } })).toBe(false);
+  });
+});

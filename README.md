@@ -14,14 +14,16 @@ Read **[AGENTS.md](AGENTS.md)** before changing anything. It is the authoritativ
 | Code layout and extension patterns | [Architecture](docs/ARCHITECTURE.md) |
 | Materials, controls, motion and accessibility | [Visual conventions](docs/VISUAL-CONVENTIONS.md) |
 | CI, staging, promotion and rollback | [Release flow](docs/RELEASE-FLOW.md) |
-| Verified 0.81 foundation and performance evidence | [Foundation](docs/history/FOUNDATION-0.81.md) |
+| Every doc, grouped | [Docs index](docs/README.md) |
+| The 0.9 foundation: what changed, measurements, the way back | [Foundation 0.9](docs/FOUNDATION-0.9.md) |
+| iPhone and Android apps | [Apps](docs/APPS.md) |
 | Online client and server | [Online](docs/ONLINE.md), [backend](docs/BACKEND.md) |
 | Planet rendering and interaction | [Planet](docs/PLANET.md) |
 | Levels 1-10 and onboarding | [Lesson scripts](docs/LESSON-SCRIPTS.md), [campaign](docs/CAMPAIGN.md) |
 
 ## Local development
 
-Use Node 20.19 or newer. CI's main checks use Node 20; 20.20.2 reproduces the recorded 0.81 simulations. Use the lockfile:
+Use Node 22.12 or newer (Node 20 reached end of life in April 2026). CI's checks use Node 24. Use the lockfile:
 
 ```sh
 npm ci
@@ -50,8 +52,8 @@ For UI changes, run the relevant suites in `web/e2e/`, listed in the release gui
 
 ## Protected foundations
 
-`v0.81` identifies the verified foundation at `65d78bf1`. The original 0.8 source is preserved as `v0.8-preserved-20261106` at `15f80b7c`. Restore instructions and verification limits live in the foundation document. Keep these tags fixed.
+`v0.81` identifies the verified foundation at `65d78bf1`. The original 0.8 source is preserved as `v0.8-preserved-20261106` at `15f80b7c`. The last commit before the 0.9 foundation pass is `515fbc6c`; [FOUNDATION-0.9.md](docs/FOUNDATION-0.9.md) says how to go back to it. Keep these fixed.
 
 Engine state and replay logic live in `src/engine/`; browser presentation in `web/src/`; online authority in `server/`. Keep rules deterministic, presentation separate and saves compatible. Player-facing names are Grow, Bloom, Bomb and Blast. Legacy ids (`Sprout`, `PlayFruit`, `MegaBomb`, `severgrow.*`) remain compatibility contracts.
 
-The previous top-level README described the old `/3/` onboarding branch. Its valuable history is preserved [here](docs/history/README-before-0.82.md). Historical documents explain past decisions; they do not override AGENTS.md or current release instructions.
+Older notes (handoffs, version passes, QA dumps) were retired in 0.9 and live in git history (`git show 515fbc6c:docs/history/<file>`). They explain past decisions; they do not override AGENTS.md or current release instructions.

@@ -1,0 +1,48 @@
+// WHERE THE GAME RUNS (0.9, docs/APPS.md). FUTASAKU is one web game shipped three ways: the website
+// (a browser tab or the Home Screen app) and, later, the iPhone and Android app shells (Capacitor:
+// the same game bundled inside a native WebView). Everything that must differ between those lives
+// HERE, so the rest of the game asks one question instead of reading `location` or sniffing devices.
+//
+// No dependency: an app shell announces itself through the `Capacitor` global it injects before the
+// page runs. On the website that global is absent and every answer is the web one, exactly as before.
+
+/** Where FUTASAKU is running. */
+export type PlatformKind = 'web' | 'ios' | 'android';
+
+type CapacitorGlobal = { isNativePlatform?: () => boolean; getPlatform?: () => string };
+
+/** The running platform. `scope` is for tests; the page passes nothing. */
+export const platformKind = (scope: object = globalThis): PlatformKind => {
+  const cap = (scope as { Capacitor?: CapacitorGlobal }).Capacitor;
+  if (!cap?.isNativePlatform?.()) return 'web';
+  const name = cap.getPlatform?.();
+  return name === 'ios' || name === 'android' ? name : 'web';
+};
+
+/** True inside the iPhone or Android app shell. */
+export const isAppShell = (scope: object = globalThis): boolean => platformKind(scope) !== 'web';
+
+/** The public website every shared link points at (an app's own address means nothing to a friend). */
+export const PUBLIC_ORIGIN = 'https://www.futasaku.com';
+
+type LocationLike = { origin: string; pathname: string; protocol: string };
+
+/**
+ * The base of links this copy shares (invites, results): the page's own address and route on the
+ * website (so /test/ shares /test/ links), the public site in an app shell.
+ */
+export const shareBase = (scope: object = globalThis): string => {
+  const loc = (scope as { location?: LocationLike }).location;
+  if (isAppShell(scope) || !loc?.origin || loc.origin === 'null') return PUBLIC_ORIGIN;
+  return loc.origin + (loc.pathname.replace(/\/+$/, '') || '');
+};
+
+/**
+ * Whether this copy may register the offline service worker: the website over https only. An app
+ * shell bundles every file already (and iOS WebViews do not run service workers on app schemes).
+ */
+export const serviceWorkerAllowed = (scope: object = globalThis): boolean => {
+  const loc = (scope as { location?: LocationLike }).location;
+  const nav = (scope as { navigator?: object }).navigator;
+  return !isAppShell(scope) && loc?.protocol === 'https:' && !!nav && 'serviceWorker' in nav;
+};

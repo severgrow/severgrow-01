@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PRIVACY } from '../../src/strings.js';
 import { TERMS } from '../src/terms.js';
-import { TERMS_PAGE_PATH, renderPrivacyPage, renderTermsPage, writeTermsPage } from '../src/privacy-page.js';
+import { TERMS_PAGE_PATH, renderPrivacyPage, renderTermsPage, writeTermsPage } from '../build/privacy-page.js';
 
 const dist = mkdtempSync(join(tmpdir(), 'futasaku-terms-'));
 const file = writeTermsPage(TERMS, dist);

@@ -13,7 +13,7 @@ export default defineConfig({
   // The page plays the game's own recorded sounds, so it serves the game's public folder in
   // development. The build copies only what it needs, the sound takes (scripts/build-studio.mjs).
   publicDir: fileURLToPath(new URL('./public', import.meta.url)),
-  define: { __CHANNEL__: JSON.stringify('futa05'), __DEPLOYED_AT__: JSON.stringify('') },
+  define: { __CHANNEL__: JSON.stringify('futa05') },
   server: { fs: { allow: [fileURLToPath(new URL('..', import.meta.url))] } },
   build: {
     outDir: fileURLToPath(new URL('./dist/content', import.meta.url)),

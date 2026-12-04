@@ -194,8 +194,11 @@ export const skinOwnershipEnforcedFromEnv = (): boolean =>
 
 /** Reads an environment variable from Node (process.env) or Deno (Deno.env), without logging it. */
 const readEnv = (name: string): string | undefined => {
-  if (typeof process !== 'undefined' && process.env) {
-    const fromNode = process.env[name];
+  // Read through globalThis so this module type-checks without Node's types: the browser imports
+  // shared server modules, and web/tsconfig.browser.json keeps Node out of page code (0.9).
+  const nodeEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  if (nodeEnv) {
+    const fromNode = nodeEnv[name];
     if (fromNode !== undefined) return fromNode;
   }
   const deno = (globalThis as { Deno?: { env?: { get?: (key: string) => string | undefined } } }).Deno;
@@ -239,10 +242,22 @@ const normalizeCorsOrigin = (entry: string): string | null => {
   } catch {
     return null;
   }
+  // THE APPS (0.9, docs/APPS.md): the iPhone app's WebView sends `Origin: capacitor://localhost`.
+  // Only that exact app origin is accepted from a non-web scheme, and only when it is LISTED: nothing
+  // changes until `CORS_ORIGINS` names it. (`new URL` gives such schemes an opaque "null" origin, so
+  // the origin is written out here.) The Android app's WebView sends an ordinary https origin.
+  if (APP_ORIGIN_SCHEMES.has(parsed.protocol)) {
+    return parsed.host === 'localhost' && parsed.pathname === '' && parsed.search === '' && parsed.hash === ''
+      ? `${parsed.protocol}//localhost`
+      : null;
+  }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
   if (parsed.pathname !== '/' || parsed.search !== '' || parsed.hash !== '') return null;
   return parsed.origin;
 };
+
+/** Non-web schemes an app shell's WebView uses as its origin. */
+const APP_ORIGIN_SCHEMES: ReadonlySet<string> = new Set(['capacitor:']);
 
 /** Parse a comma-separated CORS allow-list. Blank and unusable entries are dropped. */
 export const parseCorsOriginList = (raw: string | null | undefined): string[] => {

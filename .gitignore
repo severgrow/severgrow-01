@@ -40,3 +40,7 @@ web/dist-live/
 web/dist-campaign/
 # Screenshots from browser suites: kept out of git (owner, 0.84). Old ones: branch archive/docs-screens-0.84
 docs/screens/
+
+# Local agent worktrees (Claude Code and friends)
+.claude/worktrees/
+__pycache__/
