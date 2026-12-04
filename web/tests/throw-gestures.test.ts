@@ -117,7 +117,9 @@ describe('every throw gesture gets the boomerang, not just the swipe', () => {
     // The only thing a gesture changes is where the flight starts: off the released ghost (swipe,
     // pile drop) or off the card's box in the hand (pile tap).
     const main = mainSource();
-    expect(main).toMatch(/let from = cardRects\.get\(step\.card\.id\);/);
-    expect(main).toMatch(/if \(dragThrowFrom\) \{\n\s+from = dragThrowFrom;/);
+    // (`cardRects` and `dragThrowFrom` are main.ts's live state; code moved to web/src/app/ reads
+    // them as `app.cardRects` / `app.dragThrowFrom`)
+    expect(main).toMatch(/let from = (?:app\.)?cardRects\.get\(step\.card\.id\);/);
+    expect(main).toMatch(/if \((?:app\.)?dragThrowFrom\) \{\n\s+from = (?:app\.)?dragThrowFrom;/);
   });
 });

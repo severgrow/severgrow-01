@@ -64,7 +64,8 @@ describe('the pile takes the card landing (small, local, one shot)', () => {
     expect(fn).toMatch(/if \(!el \|\| !motionOn\) return;/);
     // every caller feeds it the one motion gate
     expect(main).toContain('thudPile(pileEl, f, motionOn(),');
-    expect(main).toContain('thudPile($(\'discard\'), f, motionOn() && !quickShow,');
+    // (`quickShow` is main.ts's live state; code moved to web/src/app/ reads it as `app.quickShow`)
+    expect(main).toMatch(/thudPile\(\$\('discard'\), f, motionOn\(\) && !(?:app\.)?quickShow,/);
   });
 
   it('the contact shade is a short opacity layer at the top of the stack, nothing else', () => {
