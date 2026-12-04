@@ -217,8 +217,11 @@ describe('the campaign entry reads LEVEL <n> from the player progress', () => {
   it('cannot skip a level: the order rule is checked at BOTH doors', () => {
     // (owner, 2026-10-19) every level 1-70 must be won in order. The data layer already derives
     // access from the completed list; these two guards mean no DOM state or stale save can bypass it.
-    const start = mainSource.slice(mainSource.indexOf('function startCampaignLevel('), mainSource.indexOf('function clearFreePlayBulbNudge('));
-    expect(start).toMatch(/if \(!isUnlocked\(campaignProgress, level\)\) return showScreen\('campaign'\)/);
+    // startCampaignLevel's own source (it was the stretch from it to clearFreePlayBulbNudge; the
+    // guard is in startCampaignLevel itself). `campaignProgress` is main.ts's live state, read as
+    // `app.campaignProgress` from web/src/app/.
+    const start = functionSource('startCampaignLevel');
+    expect(start).toMatch(/if \(!isUnlocked\((?:app\.)?campaignProgress, level\)\) return showScreen\('campaign'\)/);
     // The resume door too: a save for a level the record has not opened is ignored, not resumed.
     const resume = mainSource.slice(mainSource.indexOf('function campaignResume('), mainSource.indexOf('function campaignTile('));
     expect(resume).toMatch(/if \(!isUnlocked\(campaignProgress, level\)\) return null/);
