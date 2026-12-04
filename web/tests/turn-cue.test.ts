@@ -46,6 +46,7 @@ describe('the display names the held move', () => {
     expect(cockpit).toMatch(/export const heldMoveHint = \(step: string, held\?: \(\) => string \| null\): string =>\n  step === 'grow' \? held\?\.\(\) \?\? 'CANCEL' : '';/);
     // 2026-11-23: main asks through the GAME's phase too (heldMoveSign), so a card tapped while the
     // step flag still says grow (the half second after a Grow) cannot put GROW 1 on the throw.
-    expect(main).toMatch(/heldMove: \(\) => session \? heldMoveSign\(session\.view\.phase, session\.sel,/);
+    // (`session` is main.ts's live state; code moved to web/src/app/ reads it as `app.session`)
+    expect(main).toMatch(/heldMove: \(\) => (?:app\.)?session \? heldMoveSign\((?:app\.)?session\.view\.phase, (?:app\.)?session\.sel,/);
   });
 });
