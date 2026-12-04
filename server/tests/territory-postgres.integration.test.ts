@@ -1,9 +1,15 @@
 // Territory challenges on REAL Postgres, through the real service (docs/TERRITORY-CHALLENGES.md).
 //
 // territory-challenges.test.ts proves the rules on the in-memory store. This file runs the same
-// loop against the SQL store and SQL match storage, so the paths that move a paid tile or Seeds -
-// accept -> linked duel -> confirm, the answer-window forfeit, the 7-day stale close and two challengers
-// racing for one tile - have executed against the migration before anything is deployed.
+// loop against the SQL store and SQL match storage, so the paths that move a tile - accept -> linked
+// duel -> confirm, the answer-window forfeit, the 7-day stale close and two challengers racing for
+// one tile - have executed against the migration before anything is deployed.
+//
+// RULE CHANGE (owner, 2026-10-29): challenging is FREE. Each side puts a TILE at stake (the
+// challenger's own tile nearest the contested one) and the winner takes the loser's tile; no Seed is
+// debited, escrowed, refunded or paid. This file used to pin the old Seed escrow; those expectations
+// were rewritten to the tile stake, mirroring territory-challenges.test.ts, with the same purposes:
+// exactly one settlement under racing requests, and no Seed created or destroyed.
 // Opt-in like the other integration suites: REQUIRE_DATABASE=1 and DATABASE_URL.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { poolFromUrl } from '../src/storage/pg-pool.js';
@@ -17,7 +23,7 @@ import type { PlayerRecord } from '../src/storage/types.js';
 
 const url = process.env.DATABASE_URL;
 const enabled = process.env.REQUIRE_DATABASE === '1' && !!url;
-const STAKE = SEED_ECONOMY.tileCost;
+const TILE = SEED_ECONOMY.tileCost;
 
 describe.skipIf(!enabled)('Territory challenges on real Postgres', () => {
   let pool: PgPool;
@@ -64,26 +70,38 @@ describe.skipIf(!enabled)('Territory challenges on real Postgres', () => {
     const seat = seats.find((s) => s.playerId === winner.id)!.seat;
     expect(await storage.resignMatch(matchId, loser.id, clock, { winner: seat, reason: 'resigned', scores: [0, 0] })).toBeTruthy();
   };
-  /** A challenger next to a defender's tile, both funded for exactly what the loop needs. */
-  const setup = async () => {
-    const { target, near } = await freeCluster(1);
+  /** Seed ledger rows written for one challenge: none, since a challenge is free (2026-10-29). */
+  const challengeLedgerRows = async (challengeId: string) => {
+    const { rows } = await pool.query('select count(*)::int as n from seed_ledger where source_key like $1', [`world-challenge:${challengeId}:%`]);
+    return Number(rows[0]?.n);
+  };
+  /**
+   * A challenger holding `tiles` tiles next to a defender's tile, both funded for exactly what the
+   * loop needs: one tile's price per tile grown, and nothing for the challenge itself. Every
+   * challenger tile touches the contested one, so the stake is the lowest cell id among them (the
+   * tie-break in server/src/seeds/stake.ts).
+   */
+  const setup = async (tiles = 1) => {
+    const { target, near } = await freeCluster(tiles);
     const challenger = await newPlayer('Challenger');
     const defender = await newPlayer('Defender');
-    await fund(challenger, STAKE * 2);
-    await fund(defender, STAKE);
-    await claim(challenger, near[0]!);
+    await fund(challenger, TILE * tiles);
+    await fund(defender, TILE);
+    for (const cell of near) await claim(challenger, cell);
     await claim(defender, target);
-    return { target, challenger, defender };
+    const stakeCell = [...near].sort()[0]!;
+    return { target, near, stakeCell, challenger, defender };
   };
 
   it('accept -> duel -> two simultaneous confirms: exactly one settlement, tile and stake to the winner', async () => {
-    const { target, challenger, defender } = await setup();
-    const total = (await balance(challenger)) + (await balance(defender));
-    const start = await balance(challenger);
+    const { target, stakeCell, challenger, defender } = await setup();
+    const before = [await balance(challenger), await balance(defender)];
     const sent = await service.sendChallenge(challenger, target, `req-${crypto.randomUUID()}`);
     expect(sent.ok).toBe(true);
     if (!sent.ok) return;
-    expect(await balance(challenger)).toBe(start - STAKE); // escrowed
+    // Free: nothing is escrowed. The challenger's own tile is the stake.
+    expect(sent.challenge).toMatchObject({ stake: 0, stakeCellId: stakeCell });
+    expect([await balance(challenger), await balance(defender)]).toEqual(before);
 
     const accepted = await service.respond(defender, sent.challenge.id, true);
     expect(accepted.challenge.status).toBe('accepted');
@@ -93,31 +111,42 @@ describe.skipIf(!enabled)('Territory challenges on real Postgres', () => {
     await expect(service.confirm(challenger, sent.challenge.id)).rejects.toMatchObject({ code: 'MATCH_NOT_FINISHED' });
 
     await finish(accepted.matchId!, challenger, defender);
+    const revision = (await store.world()).revision;
     const [one, two] = await Promise.all([service.confirm(challenger, sent.challenge.id), service.confirm(defender, sent.challenge.id)]);
     expect([one.settled, two.settled].filter(Boolean)).toHaveLength(1);
     expect(one.winnerId).toBe(challenger.id);
     expect(two.winnerId).toBe(challenger.id);
+    // The winner takes the loser's tile and keeps their own staked tile: exactly one tile moved.
     expect(await owner(target)).toBe(challenger.id);
-    // The stake came back to the winner; no Seed was created or destroyed.
-    expect(await balance(challenger)).toBe(start);
-    expect((await balance(challenger)) + (await balance(defender))).toBe(total);
+    expect(await owner(stakeCell)).toBe(challenger.id);
+    expect((await store.world()).revision).toBe(revision + 1);
+    // No Seed was created, destroyed or moved: not on the send, not on the settlement.
+    expect([await balance(challenger), await balance(defender)]).toEqual(before);
+    expect(await challengeLedgerRows(sent.challenge.id)).toBe(0);
     const again = await service.confirm(defender, sent.challenge.id);
     expect(again).toMatchObject({ settled: false, replayed: true, winnerId: challenger.id });
   });
 
   it('a defender who wins the duel keeps the tile and takes the stake', async () => {
-    const { target, challenger, defender } = await setup();
-    const total = (await balance(challenger)) + (await balance(defender));
-    const before = await balance(defender);
+    // Two challenger tiles, so the test can show that exactly the STAKED one changes hands.
+    const { target, near, stakeCell, challenger, defender } = await setup(2);
+    const keptCell = near.find((cell) => cell !== stakeCell)!;
+    const before = [await balance(challenger), await balance(defender)];
     const sent = await service.sendChallenge(challenger, target, `req-${crypto.randomUUID()}`);
     if (!sent.ok) throw new Error(sent.code);
+    expect(sent.challenge).toMatchObject({ stake: 0, stakeCellId: stakeCell });
     const accepted = await service.respond(defender, sent.challenge.id, true);
     await finish(accepted.matchId!, defender, challenger);
+    const revision = (await store.world()).revision;
     const out = await service.confirm(challenger, sent.challenge.id);
     expect(out).toMatchObject({ settled: true, winnerId: defender.id });
     expect(await owner(target)).toBe(defender.id);
-    expect(await balance(defender)).toBe(before + STAKE);
-    expect((await balance(challenger)) + (await balance(defender))).toBe(total);
+    // The stake is the challenger's staked TILE: it goes to the defender, the other tile stays.
+    expect(await owner(stakeCell)).toBe(defender.id);
+    expect(await owner(keptCell)).toBe(challenger.id);
+    expect((await store.world()).revision).toBe(revision + 1);
+    expect([await balance(challenger), await balance(defender)]).toEqual(before);
+    expect(await challengeLedgerRows(sent.challenge.id)).toBe(0);
   });
 
   it('an unanswered challenge forfeits after its answer window: the tile moves, the challenger is refunded', async () => {
@@ -156,8 +185,8 @@ describe.skipIf(!enabled)('Territory challenges on real Postgres', () => {
     const { target, near } = await freeCluster(2);
     const defender = await newPlayer('Defender');
     const [x, y] = [await newPlayer('Racer X'), await newPlayer('Racer Y')];
-    await fund(defender, STAKE);
-    for (const p of [x, y]) await fund(p, STAKE * 2);
+    await fund(defender, TILE);
+    for (const p of [x, y]) await fund(p, TILE);
     await claim(defender, target);
     await claim(x, near[0]!);
     await claim(y, near[1]!);
@@ -168,7 +197,17 @@ describe.skipIf(!enabled)('Territory challenges on real Postgres', () => {
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.find((r) => !r.ok)).toMatchObject({ ok: false, code: 'CELL_BUSY' });
-    expect([bx - (await balance(x)), by - (await balance(y))].sort()).toEqual([0, STAKE]);
+    // Free for both: neither racer pays a Seed, the refused one least of all.
+    expect([bx - (await balance(x)), by - (await balance(y))]).toEqual([0, 0]);
+    // Exactly one challenge row is open on the tile: the winner's, staking the winner's own tile.
+    const opened = results.find((r) => r.ok);
+    if (!opened?.ok) throw new Error('no challenge opened');
+    const open = await pool.query(
+      "select challenger_id, stake_cell_id from world_challenges where cell_id=$1 and status in ('pending','accepted')", [target],
+    );
+    expect(open.rows).toHaveLength(1);
+    expect(String(open.rows[0]!.challenger_id)).toBe(opened.challenge.challengerId);
+    expect(String(open.rows[0]!.stake_cell_id)).toBe(opened.challenge.challengerId === x.id ? near[0] : near[1]);
   });
 
   // ---- the owner's dashboard edits (docs/ADMIN.md §3a), on the same SQL ------
@@ -186,19 +225,23 @@ describe.skipIf(!enabled)('Territory challenges on real Postgres', () => {
     expect(rows[0]!.metadata).toMatchObject({ reason: 'test' });
   });
 
-  it('admin tiles: place, move and clear any cell; an open challenge on it is refunded first', async () => {
-    const { target, challenger, defender } = await setup();
+  it('admin tiles: place, move and clear any cell; an open challenge on it is closed first, and no Seed moves', async () => {
+    const { target, stakeCell, challenger, defender } = await setup();
     const newcomer = await newPlayer('Newcomer');
+    const before = await balance(challenger);
     const sent = await service.sendChallenge(challenger, target, `req-${crypto.randomUUID()}`);
     if (!sent.ok) throw new Error(sent.code);
-    const escrowed = await balance(challenger);
+    // Free: nothing was escrowed, so there is nothing to refund when the edit closes the challenge.
+    expect(await balance(challenger)).toBe(before);
     const revision = (await store.world()).revision;
 
     const moved = await store.adminSetCell({ cellId: target, ownerId: newcomer.id, now: clock });
     expect(moved).toMatchObject({ ok: true, previousOwnerId: defender.id, ownerId: newcomer.id, changed: true, challengesClosed: 1 });
     expect(await owner(target)).toBe(newcomer.id);
-    expect(await balance(challenger)).toBe(escrowed + STAKE);
+    expect(await balance(challenger)).toBe(before);
+    expect(await owner(stakeCell)).toBe(challenger.id);
     expect(await store.challenge(sent.challenge.id)).toMatchObject({ status: 'stale' });
+    expect(await challengeLedgerRows(sent.challenge.id)).toBe(0);
     const src = await pool.query('select source from world_claims where cell_id=$1', [target]);
     expect(src.rows[0]?.source).toBe('admin');
 
