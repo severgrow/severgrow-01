@@ -26,12 +26,11 @@ import { mountCardTip } from './ui/card-tip.js';
 import { mountMatchChat } from './online/chat/view.js';
 import { getOnlineSession, isOnlineDuel, setOnlineSession } from './online/duel-runtime.js';
 import { hideLobbySurfaces } from './online/lobby-exit.js';
-import { TURN_REPLAY } from './online/replay-copy.js';
 // Futasaku in the browser. You (player 1) against the computer. All rules come from the
 // engine in src/engine; this file only draws, animates and listens. The game state
 // lives in a Session; the board on screen is shown through an AnimQueue whose last
 // step always matches the real state, so animations can never leave it wrong.
-import { allNeighbors, apply, coordKey, hexDistance, homeCoord, isStrangled, legalActions, newGame, newMatch, parseKey, viewFor } from '../../src/engine/index.js';
+import { apply, coordKey, hexDistance, homeCoord, legalActions, newGame, newMatch, parseKey, viewFor } from '../../src/engine/index.js';
 import type { Action, Card, Player, RulesConfig, State, Tile, View } from '../../src/engine/index.js';
 import { COACH_STEPS, coachActive, coachAdvice, coachSummary } from '../../src/playtest/coach.js';
 import type { Advice } from '../../src/playtest/coach.js';
@@ -54,22 +53,13 @@ import { SEED_BALANCE_KEY, parseBalance } from './logic/finish-window.js';
 import { EMPTY_SEL, futa04OneTap, heldMoveSign, kindCards, moveButtons, onlyChoice, playNow, playNowBlast, targetHexes, usableCards } from './logic/interaction.js';
 import type { Sel } from './logic/interaction.js';
 import { fruitCardState } from './logic/fruitcard.js';
-import { ONBOARDING_LEVELS } from './logic/onboarding.js';
 // The campaign's suggestion: a slight cream halo on PLAY and LEVEL <n> (menu/suggestion.ts).
 import { installMenuSuggestion } from './menu/suggestion.js';
-import { placedHexKeys } from './logic/tap-why.js';
-import {
-  DESK_IDLE,
-  comboFor,
-  naturalBloomStart,
-  onlyPlacement,
-  paintEnter,
-} from './logic/draw.js';
+import { DESK_IDLE, comboFor, naturalBloomStart, paintEnter } from './logic/draw.js';
 import type { Combo } from './logic/draw.js';
 import { TIPS_KEY, bloomHintGroups, parseTips } from './logic/tips.js';
 import type { TipId as FirstTip } from './logic/tips.js';
 import { REPLAY_SPEED, replayDurationScale } from './logic/opponent.js';
-import { playsThrough } from './logic/play-through.js';
 import { blitzTimeoutAction } from './logic/blitz.js';
 import { feel, observeLongTasks } from './logic/perf.js';
 import { installPress } from './logic/press.js';
@@ -154,18 +144,12 @@ import {
   loadAccountClears,
 } from './menu/account-clears.js';
 import { dealFor, finishDeal, markMoved, randomDealsEnabled, readRest, refreshRandomDeals, restLeftMs, startDeal, writeRest } from './logic/campaign-deals.js';
-import {
-  freeTurnGuide, migrateTutorialProgress, nextTutorialChapter, previousTutorialChapter,
-  tutorialAccepts, tutorialChapter, tutorialFeedback, tutorialTrackFor,
-  tutorialLesson, tutorialLessons, tutorialOpponentAction, tutorialStateAt,
-  TUTORIAL_CHAPTER_COUNT,
-} from './logic/tutorial-script.js';
+import { migrateTutorialProgress, nextTutorialChapter, previousTutorialChapter, tutorialAccepts, tutorialChapter, tutorialFeedback, tutorialTrackFor, tutorialLesson, tutorialLessons, tutorialOpponentAction, tutorialStateAt, TUTORIAL_CHAPTER_COUNT } from './logic/tutorial-script.js';
 import {
   GATE_MENU_SELECTORS, GATE_SHEET_SELECTORS, GATE_WINDOW_SELECTORS,
   allowedSelectorsForLesson, mountTutorialGate,
 } from './logic/tutorial-gate.js';
 import type { TutorialGate } from './logic/tutorial-gate.js';
-import {setData,setStyle} from './ui/dom-update.js';
 import type { GlassSurface } from './player/glass-surface.js';
 import { cancelStarterRitual, isStarterRitualPlaying, playStarterRitual } from './player/starter-ritual.js';
 import { bloomMelody, melodyKey } from './logic/sound-play.js';
@@ -175,7 +159,6 @@ import { forecastMove, needsConfirm } from './logic/forecast.js';
 import { hapticFor, undoPitches } from './logic/feedback.js';
 import { pileCountState, pileStates, stackLayers } from './logic/piles.js';
 import { renderPileMeter } from './player/pile-meter.js';
-import { idleTarget } from './logic/juice.js';
 import { Session } from './logic/session.js';
 import type { Played } from './logic/session.js';
 import { SETTINGS_KEY, chooseSound, parseSettings, saveableSettings, speedFactor } from './logic/settings.js';
@@ -264,6 +247,7 @@ import { mountSettingsSheet } from './app/settings-sheet.js';
 import { mountLook } from './app/look.js';
 import { mountAnimPlayer } from './app/anim-player.js';
 import { mountStepPlayer } from './app/step-player.js';
+import { mountRender } from './app/render.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -643,7 +627,7 @@ const save = () => {
 // ---------- the look (app/look.ts) ----------
 
 const { applyTheme, showSplash } = mountLook({
-  board, branding, look, render, sound, theme,
+  board, branding, look, render: () => render(), sound, theme,
   get lastAmbBoard() { return lastAmbBoard; }, set lastAmbBoard(v) { lastAmbBoard = v; },
   get lastBoard() { return lastBoard; }, set lastBoard(v) { lastBoard = v; },
   get session() { return session; },
@@ -1380,7 +1364,7 @@ const {
   syncSettingsForm, applyLab, renderSettingsLab, renderTutorialSheet, restoreLab, applySettingsCopy,
   finishLabChange,
 } = mountSettingsSheet({
-  applyTheme, closeAllSheets, fastForward: () => fastForward(), LAB_ACTIVE_KEY, LAB_BASE_KEY, render, saveSettings, sound,
+  applyTheme, closeAllSheets, fastForward: () => fastForward(), LAB_ACTIVE_KEY, LAB_BASE_KEY, render: () => render(), saveSettings, sound,
   startGame,
   get gameOverDismissed() { return gameOverDismissed; }, set gameOverDismissed(v) { gameOverDismissed = v; },
   get labActiveId() { return labActiveId; }, set labActiveId(v) { labActiveId = v; },
@@ -3703,8 +3687,8 @@ const {
 } = mountAnimPlayer({
   animLog, banner, board, caption, countScores: (...a) => countScores(...a), disarmRevealWatchdog: () => disarmRevealWatchdog(), displaySteps, hiddenCards,
   humanPlay, MIN_LIVE_REVEAL_MS, motion, motionOn, outcomeSteps, paintOnlineHudFromSession, playStep: (...a) => playStep(...a),
-  quietAmbient, removedTiles, render, saveSettings, scheduleBot, SMOOTH_KEY, sound, theirsDim,
-  timeScale, tutorialFreePlayActive, waiters,
+  quietAmbient, removedTiles, render: () => render(), saveSettings, scheduleBot, SMOOTH_KEY, sound, theirsDim,
+  timeScale, tutorialFreePlayActive: () => tutorialFreePlayActive(), waiters,
   blocking: () => blocking(),
   busy: () => busy(),
   grewThisTurn: () => grewThisTurn(),
@@ -3801,7 +3785,7 @@ const {
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
   flyBack, flyCard, GROW_HOLD_MS, GROW_OVERLAP, impact, impactDim, momentOf, motion, motionOn,
   OPP_DRAW_MS, oppDraw, oppThrow, paintDiscardTop, paintOnlineHudFromSession, posKey, quietAmbient,
-  releaseThrowSwell, render, renderRevealTile, ring, scar, settleStep, skinFeel, sound, sparks, stream,
+  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, sound, sparks, stream,
   theirsDim, throwBoomerang, timeScale, TURN_HANDOVER_MS, wait,
   myTurn: () => myTurn(),
   oppSeat: () => oppSeat(),
@@ -3827,126 +3811,12 @@ const {
   get stallRelease() { return stallRelease; }, set stallRelease(v) { stallRelease = v; },
   get throwHeld() { return throwHeld; }, set throwHeld(v) { throwHeld = v; },
 });
-// ---------- rendering ----------
-
-const busy = () => queue.pending > 0 || pumping;
-/**
- * PLAY THROUGH (owner, 2026-11-06, logic/play-through.ts): only my own move is still being shown,
- * so my input stays live and the animation keeps playing (offline games; the tutorial and the
- * lessons keep their taught pace, and online moves keep the server's reveal rules).
- */
-const playThrough = () => busy() && !isOnlineDuel() && !coach.tutorial && !lessonActive() && myTurn() && playsThrough(queue.steps(), currentStep, HUMAN);
-/** An opponent's step (theirs, not mine) is still being shown. */
-const opponentShowing = () => busy() && !playsThrough(queue.steps(), currentStep, HUMAN);
-/** An animation that must finish (or be skipped) before the player acts: anything but my own move. */
-const blocking = () => busy() && !playThrough();
-const myTurn = () => {
-  if (pregameHold || isStarterRitualPlaying()) return false;
-  if (isOnlineDuel()) return !!getOnlineSession()?.myTurn && !getOnlineSession()?.finished;
-  return !!session && session.state.actor === HUMAN && session.state.phase !== 'GAME_OVER';
-};
-
-/** The step a position is in: a new turn, phase or acting player means the step changed. */
-const stepKeyOf = (state: State | null | undefined): string =>
-  state ? `${state.turnNumber}|${state.phase}|${state.actor}|${state.turnPlayer}` : '';
-
-/**
- * Keep the shared Session board in sync with the online display state (Me = moss).
- *
- * A poll or a ping re-sync must NOT throw away the taps the player has made: exactly like the
- * offline game, the transient selection survives a re-render and is cleared only by a committed
- * move or a step change. Pass `resetSelection` true after a move actually lands (or is taken back).
- */
-const syncSessionFromOnline = (resetSelection = false) => {
-  const os = getOnlineSession();
-  if (!os) return;
-  const prev = session;
-  const keepSelection = !resetSelection && !!prev && stepKeyOf(prev.state) === stepKeyOf(os.state);
-  const keptSel = keepSelection ? { ...prev!.sel } : null;
-  const keptPreset = keepSelection ? prev!.presetMove : null;
-  session = new Session(os.state, HUMAN, [...os.log], os.base);
-  if (keptSel) session.sel = keptSel;
-  if (keptPreset) session.preset(keptPreset);
-  // A catch-up that is about to replay (its steps are still pending) owns the Throw pile: keep
-  // the shown one until its discard step lands. An ordinary sync can catch the pile up now.
-  const replayQueued = (os.driver.pendingEvents?.().length ?? 0) > 0;
-  if (!os.isRevealing && !replayQueued) shownDiscard = [...session.view.discard];
-  // Every local mirror of the online state is rebuilt here (after a snapshot, a move, or a
-  // take-back), which is exactly when the Replay question may have a new answer. One cached read.
-  refreshOnlineTurnReplay();
-};
-
-/** Futa04's idle prompt yields for every active move, including Bloom painting without a card. */
-function updateFuta04MoveActive() {
-  if (!IS_FUTA04) return;
-  const active = !!session && !$('game').hidden && (busy() || session.sel.card !== null || session.sel.hex !== null || session.sel.kind !== null || !!session.pending || !!draw.shape.length || draw.desk.phase === 'live' || !!draw.ptr);
-  document.documentElement.classList.toggle('futa04-move-active', active);
-  // Free-play bulb nudge stops the moment a real move starts.
-  if (active) clearFreePlayBulbNudge();
-  setData(document.documentElement,'futa04Bloom',String(!!session?.sel.kind?.startsWith('bloom-')));
-  const grew = !!session && myTurn() && !!grewThisTurn();
-  const bloomReady = !!session && myTurn() && session.view.phase === 'ACT'
-    && session.legal.some(a => a.t === 'Bloom' || a.t === 'MegaBomb');
-  setData(document.documentElement,'futa04Grew',String(grew));
-  setData(document.documentElement,'futa04BloomReady',String(bloomReady));
-  // A Grow step that has nothing to play: the sign says PASS instead of inviting a GROW that cannot
-  // happen (the moves row shows "Nothing to play" and Continue for exactly this state).
-  const noMove = !!session && myTurn() && !busy() && session.view.phase === 'ACT'
-    && skipPlan(session.legal, session.view.hand.length, settings.autoSkip).kind === 'ask';
-  setData(document.documentElement,'futa04NoMove',String(noMove));
-  setData(document.documentElement,'futa04Waiting',String(myTurn() && !busy() && !watching));
-  setData(document.documentElement,'futa04Turn',String(session?.state.turnNumber ?? ''));
-}
-
-// ---------- idle hint ----------
-// The legacy control hint belongs to the old board. The product cockpit already shows the action.
-let idleTimer: ReturnType<typeof setTimeout> | undefined;
-function armIdle() {
-  if (IS_FUTA04) return;
-  clearTimeout(idleTimer);
-  document.querySelectorAll('.idle-hint').forEach((e) => e.classList.remove('idle-hint'));
-  if (!session || busy()) return;
-  const t = idleTarget(session.view.phase, myTurn(), !!session.pending);
-  if (!t) return;
-  idleTimer = setTimeout(() => {
-    const el = t === 'deck' ? $('deck') : t === 'confirm' ? $('confirm-play') : $('hand');
-    el.classList.add('idle-hint');
-  }, 8000);
-}
-
-/** Polish pass 3: hands the top-rank glow its settings when they change. */
-let glowKey = '';
-function syncGlow() {
-  const o = { setting: settings.topGlow, effects: settings.effects, reduceMotion: settings.reduceMotion };
-  const k = JSON.stringify(o);
-  if (k === glowKey) return;
-  glowKey = k;
-  board.setGlow(o);
-}
 
 /**
  * The cost of the two redraw paths, for the smoothness evidence only (never drives anything).
  * `full` = a whole-page `render()`, `tile` = `renderRevealTile()`. Read with `__severgrow.renderCosts()`.
  */
 const renderCosts: { kind: 'full' | 'tile'; ms: number }[] = [];
-const noteRenderCost = (kind: 'full' | 'tile', ms: number): void => {
-  renderCosts.push({ kind, ms: Math.round(ms * 100) / 100 });
-  if (renderCosts.length > 600) renderCosts.splice(0, renderCosts.length - 600);
-};
-
-/**
- * The per-tile redraw for a SEQUENTIAL (multi-tile) grow. Between two tiles of the same step only
- * the board changes — the turn word, hand, piles, controls and camera do not — so a full-page
- * `render()` per tile is wasted work that reads as a dropped frame on a phone. `show()` still runs
- * the full `render()` at every step boundary, and the pump's end does one more.
- */
-function renderRevealTile(): void {
-  if (!session || $('game').hidden) return;
-  const t0 = performance.now();
-  syncGlow();
-  renderBoard(session.view, null);
-  noteRenderCost('tile', performance.now() - t0);
-}
 
 /**
  * Turn hand-off (owner, 2026-10-24): the turn returns with one restrained cockpit pulse
@@ -3954,232 +3824,56 @@ function renderRevealTile(): void {
  * words); with reduced motion the display word alone carries it.
  */
 let turnWasMine: boolean | null = null;
-function cueTurnHandOff(v: View): void {
-  if (busy()) return; // the opponent's turn is still being shown
-  const was = turnWasMine;
-  turnWasMine = v.turnPlayer === HUMAN && !v.result;
-  if (was !== false || !turnWasMine || !IS_FUTA04 || lessonActive() || coach.tutorial) return;
-  smartCockpit?.event({ message: 'YOUR TURN', priority: 20, duration: 1300, mode: 'green', pulse: true });
-
-}
-
-/** A Bloom's cards all lift as one: the height of a middle card. */
-const BLOOM_LIFT_WEIGHT = 0.5;
-
-// The Replay control's own words (offline, unchanged): same sentences the product has always used.
-const REPLAY_TIP = `Replay ${OPP.theirs} last turn`;
-const REPLAY_NONE = `Nothing to replay yet: ${OPP.the} hasn't moved`;
-
-/**
- * Is there an opponent turn the Replay control may offer?
- *
- * Offline the session simply kept the bot's turns. Online there is no such record, so the
- * `OnlineSession` answers from a reconstruction of the last turn that was PROVED against the live
- * board (`prepareOpponentTurnReplay`, called where a snapshot lands — never from here, so a render
- * can never become a fetch). It also stays quiet while a catch-up is still showing, because the
- * board on screen is not yet the live one.
- */
-const canReplayLastTurn = (): boolean =>
-  isOnlineDuel() ? getOnlineSession()?.canReplayOpponentTurn === true : session?.canReplayOpponent === true;
-
-/**
- * Why the slot cannot offer Replay: the one honest distinction the online path needs. Offline
- * keeps exactly the words it always had.
- */
-const noReplayTip = (): string =>
-  isOnlineDuel() && getOnlineSession()?.turnReplayReason === 'unverified' ? TURN_REPLAY.unverified : REPLAY_NONE;
-
-/**
- * Ask the online session to answer "is their last turn replayable?" for the state that just
- * landed, and repaint when the answer arrives. The session caches the answer per match + revision +
- * board, so this is one read per snapshot — never a read per render.
- */
-function refreshOnlineTurnReplay(): void {
-  const os = getOnlineSession();
-  if (!os) return;
-  void os.prepareOpponentTurnReplay().then(
-    () => {
-      if (getOnlineSession() !== os) return; // the match was torn down meanwhile
-      render();
-    },
-    () => undefined,
-  );
-}
-
-function render() {
-  syncTurnRim();
-  turnGuide?.update();
-  const t0 = performance.now();
-  applyLayout();
-  // A new layout (or a game screen not drawn yet): place the cockpit once it can be measured.
-  if (sideDockStale && IS_FUTA04) requestAnimationFrame(() => sideDockStale && centreSideDock());
-  syncGlow();
-  updateFuta04MoveActive();
-  if (!session || $('game').hidden) {
-    blitz?.sync();
-    return;
-  }
-  armIdle();
-  const v = session.view;
-  const advice = myTurn() && !busy() ? currentAdvice() : null;
-  setStyle(document.documentElement,'--anim',String(timeScale()));
-  renderHud();
-  const combo = drawCombo();
-  if (!combo && (draw.shape.length || draw.desk.phase === 'live' || draw.msg)) draw = { ...DRAW0 };
-  // Classic only: a unique placement is shown ready with Confirm. Futa04 always paints —
-  // never pre-plant / pre-fill the bloom when the recipe is entered.
-  if (!IS_FUTA04 && combo && !session.pending && !draw.shape.length && draw.desk.phase === 'idle' && !draw.redraw) {
-    const only = onlyPlacement(combo);
-    if (only) session.preset(only);
-  }
-  board.setDrawing(!!combo, drawHandlers);
-  renderBoard(v, advice);
-  if (combo) paintDraw();
-  else $('draw-info').hidden = true;
-  renderControls(v, advice);
-  $('dock').classList.toggle('confirming', !$('confirm').hidden);
-  renderHand(v, advice);
-  renderPiles(v, advice);
-  if (IS_FUTA04) requestAnimationFrame(alignDrawPiles);
-  if (FEATURES.smartCamera && camera) {
-    // what I am working on: the map (a card picked, painting, the opponent's turn) or the cards
-    const mapFocus = !myTurn() || busy() || draw.shape.length > 0 || !!draw.ptr || session.sel.card !== null || session.sel.hex !== null;
-    setData(document.documentElement,'focus',mapFocus?'map':'cards');
-    feedCamera(v);
-  }
-  if (FEATURES.phoneLayout && thumbLayout) checkOverlap(v);
-  // the test copy: the step's tip, faintly over the board after a few idle seconds (my turn, no
-  // animation, no Bloom being painted)
-  if (FEATURES.guidance && guideMod) {
-    // the step, from the game's own state: whose turn it is and the phase
-    const st = session.state;
-    const over = st.phase === 'GAME_OVER';
-    // Still 'opp' while the opponent's move is being SHOWN (owner, 2026-11-09: their thrown card
-    // "lands between the piles"): my Draw step widens and slides the piles, so switching early
-    // moved the Throw pile out from under their card in flight. It turns to Draw once it lands.
-    const step = over || watching ? null : st.actor !== HUMAN || opponentShowing() ? 'opp' : st.phase === 'DRAW' ? 'draw' : st.phase === 'DISCARD' ? 'throw' : 'grow';
-    guideMod.update({ step, turn: st.turnNumber, picked: session.sel.card !== null });
-  }
-  renderCoach(advice);
-  renderOnboardingGuide(v);
-  renderGameOver();
-  // EXPERIMENTAL Blitz: one cheap check per paint (arm on my turn, stop when the turn passes).
-  blitz?.sync();
-  renderGuide(advice);
-  renderFirstTip(v);
-  updateFuta04Help();
-  smartCockpit?.sync();
-  syncTutorialChrome();
-  renderTutorial();
-  // Last: `renderTutorial` settles the lesson's input gate, which is one of the rim's conditions.
-  syncTurnRim();
-  syncFreePlayBulbNudge();
-  cueTurnHandOff(v);
-  if (glassSurface?.isOpen()) {
-    if (tutorialFreePlayActive() && glassSurface.mode?.() === 'guidance') {
-      glassSurface.guidance(freePlayGuidanceLine());
-    } else if (intelState !== session.state && glassSurface.mode?.() === 'intel') {
-      intelState = session.state;
-      const model = intelModel()!;
-      glassSurface.intel(model.data, { guide: model.guide });
-    }
-  }
-  if (!IS_FUTA04 && placeTeachingPanel && thumbLayout) {
-    const keys = targetHexes(v, session.legal, session.sel);
-    requestAnimationFrame(() => {
-      placeTeachingPanel?.($('first-tip'), keys);
-      placeTeachingPanel?.($('coach'), keys);
-    });
-  }
-  if (myTurn() && !blocking() && v.phase === 'ACT' && !autoQueued) {
-    autoQueued = true;
-    setTimeout(() => {
-      autoQueued = false;
-      autoAdvance();
-    }, 250);
-  }
-  noteRenderCost('full', performance.now() - t0);
-}
-let autoQueued = false;
-/** Optional teaching yields to the player's move and to other sheets. */
-function tutorialFreePlayActive(): boolean {
-  const progress = coach.tutorial;
-  if (!progress) return false;
-  return tutorialLesson(progress.chapter, progress.step)?.action === 'FreeTurn';
-}
-
-/** The free turn's step and its one line (logic/tutorial-script.ts freeTurnGuide). */
-function freeTurnGuideNow(): { title: string; line: string } {
-  if (!session) return { title: 'YOUR TURN', line: '' };
-  const st = session.state;
-  return freeTurnGuide({
-    phase: st.phase,
-    mine: st.actor === HUMAN,
-    picked: session.sel.card !== null || session.sel.kind !== null,
-    grew: st.sproutsThisTurn > 0,
-    bloomReady: document.documentElement.dataset.futa04BloomReady === 'true',
-  });
-}
-
-function freePlayGuidanceLine(): string {
-  return freeTurnGuideNow().line;
-}
-
-/** The player can turn step guidance off (Settings → Step guidance). Respect it here too. */
-function guidanceOff(): boolean {
-  try {
-    return localStorage.getItem('severgrow-guide') === 'off';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Campaign levels 1-10 ARE the game's tutorial, so they borrow the tutorial's own top window and
- * its board band — never a second overlay system. The window only appears while the level is
- * guided, and it is the SAME panel the Tutorial uses, so a player who has seen one recognises the
- * other. Guidance is derived from the live position (logic/onboarding.ts), never scripted.
- */
-function onboardingActive(): boolean {
-  // AN ONLINE DUEL IS NEVER A LESSON (owner, 2026-10-21). The two gates differ in where they read
-  // their state: `lessonActive` matches `campaignLevel` against the level whose script is loaded,
-  // but this one only asks "campaign level <= 10", and `campaignLevel` is NOT cleared when an
-  // online match starts. So a player who had reached, say, level 5 and then opened an online duel
-  // still looked like a beginner here: onboarding came back on, which adds the `futa04-tutorial`
-  // class (the padded "tutorial window" that shrinks the map) and explains Bloom again mid-duel.
-  // Guard on the mode itself, exactly as `lessonActive` does, so no stale campaign state can leak.
-  if (isOnlineDuel()) return false;
-  if (lessonActive()) return false;
-  return FEATURES.guidance && !guidanceOff() && !coach.tutorial && !!campaignLevel
-    && campaignLevel.number <= ONBOARDING_LEVELS && !!session && !watching;
-}
-
-/** Hides our own window only: Match Intel and the real Tutorial are not ours to close. */
-function hideOnboardingWindow() {
-  if (glassSurface?.mode?.() === 'tutorial' && !coach.tutorial) glassSurface.hide();
-}
-
-/**
- * How close the WIN is. Rather than re-state the strangle rule, this asks the ENGINE: it plays each
- * candidate move on a copy of the state and checks `isStrangled`. That matters because a move does
- * not simply "fill" sides — a Bloom overgrows, severs, and can leave a hex EMPTY — and only the
- * engine knows the result. The guide must never promise a win it cannot see.
- *
- * `theirOpen` is only a count for the words: the sides of their home that are still not mine.
- */
-function theirHomeState(v: View, legal: readonly Action[]): { theirOpen: number; canWinNow: boolean } {
-  if (!session) return { theirOpen: 6, canWinNow: false };
-  const home = homeCoord(BOT, v.config);
-  const around = new Set(allNeighbors(home).map(coordKey));
-  const theirOpen = [...around]
-    .filter((k) => k in v.board && v.terrain[k] !== 'rock' && v.board[k]?.owner !== HUMAN).length;
-  // Only a PLACEMENT that touches their home can strangle it, so the simulation stays cheap and the
-  // promise stays exact: the line says "surround their home", so the engine must say strangled.
-  const candidates = legal.filter((a) => placedHexKeys(a).some((k) => around.has(k)));
-  const canWinNow = candidates.some((a) => isStrangled(apply(session!.state, a), BOT));
-  return { theirOpen, canWinNow };
-}
-
+// ---------- rendering: busy/myTurn, render(), the idle hint, the guidance switches (app/render.ts) ----------
+const {
+  busy, playThrough, blocking, myTurn, syncSessionFromOnline, updateFuta04MoveActive, renderRevealTile,
+  BLOOM_LIFT_WEIGHT, REPLAY_TIP, canReplayLastTurn, noReplayTip, render, tutorialFreePlayActive,
+  freeTurnGuideNow, guidanceOff, onboardingActive, hideOnboardingWindow, theirHomeState,
+} = mountRender({
+  autoAdvance, board, checkOverlap, clearFreePlayBulbNudge, currentAdvice, drawCombo, feedCamera,
+  renderCoach, renderCosts, renderHand, renderPiles, syncFreePlayBulbNudge, syncTurnRim,
+  syncTutorialChrome, timeScale,
+  alignDrawPiles: () => alignDrawPiles(),
+  applyLayout: () => applyLayout(),
+  centreSideDock: () => centreSideDock(),
+  grewThisTurn: () => grewThisTurn(),
+  intelModel: () => intelModel(),
+  lessonActive: () => lessonActive(),
+  paintDraw: () => paintDraw(),
+  renderBoard: (...a) => renderBoard(...a),
+  renderControls: (...a) => renderControls(...a),
+  renderFirstTip: (...a) => renderFirstTip(...a),
+  renderGameOver: () => renderGameOver(),
+  renderGuide: (...a) => renderGuide(...a),
+  renderHud: () => renderHud(),
+  renderOnboardingGuide: (...a) => renderOnboardingGuide(...a),
+  renderTutorial: () => renderTutorial(),
+  updateFuta04Help: () => updateFuta04Help(),
+  get blitz() { return blitz; },
+  get camera() { return camera; },
+  get campaignLevel() { return campaignLevel; },
+  get coach() { return coach; },
+  get currentStep() { return currentStep; },
+  get draw() { return draw; }, set draw(v) { draw = v; },
+  get DRAW0() { return DRAW0; },
+  get drawHandlers() { return drawHandlers; },
+  get glassSurface() { return glassSurface; },
+  get guideMod() { return guideMod; },
+  get intelState() { return intelState; }, set intelState(v) { intelState = v; },
+  get placeTeachingPanel() { return placeTeachingPanel; },
+  get pregameHold() { return pregameHold; },
+  get pumping() { return pumping; },
+  get queue() { return queue; },
+  get session() { return session; }, set session(v) { session = v; },
+  get settings() { return settings; },
+  get shownDiscard() { return shownDiscard; }, set shownDiscard(v) { shownDiscard = v; },
+  get sideDockStale() { return sideDockStale; },
+  get smartCockpit() { return smartCockpit; },
+  get thumbLayout() { return thumbLayout; },
+  get turnGuide() { return turnGuide; },
+  get turnWasMine() { return turnWasMine; }, set turnWasMine(v) { turnWasMine = v; },
+  get watching() { return watching; },
+});
 // ---------- levels 1-10: the lessons (app/lessons.ts) ----------
 
 let lessonRepeatOpen = false;
