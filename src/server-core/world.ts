@@ -1,6 +1,7 @@
 // The shared world map: where a sprout may go, placing one (with a race-safe commit),
 // the starting wild sprouts, the activity feed and the leaderboards.
 import { mulberry32 } from '../engine/index.js';
+import { aOrAn } from '../strings.js';
 import type { Level } from '../bots/levels.js';
 import { DAY, DEFAULT_WORLD_CONFIG } from './config.js';
 import type { WorldConfig } from './config.js';
@@ -104,10 +105,10 @@ export const recentFeed = (events: readonly WorldEvent[], nameOf: (id: string | 
       ...e,
       text:
         e.kind === 'place'
-          ? `${nameOf(e.by)} placed a ${e.level}`
+          ? `${nameOf(e.by)} placed ${aOrAn(e.level)}`
           : e.prevOwner === null
-            ? `${nameOf(e.by)} overgrew a wild ${e.prevLevel} with a ${e.level}`
-            : `${nameOf(e.by)} overgrew ${nameOf(e.prevOwner)}'s ${e.prevLevel} with a ${e.level}`,
+            ? `${nameOf(e.by)} overgrew a wild ${e.prevLevel} with ${aOrAn(e.level)}`
+            : `${nameOf(e.by)} overgrew ${nameOf(e.prevOwner)}'s ${e.prevLevel} with ${aOrAn(e.level)}`,
     }));
 
 type Row = { owner: string; value: number; rank: number };

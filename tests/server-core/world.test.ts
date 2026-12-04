@@ -121,6 +121,10 @@ describe('the world map data', () => {
     expect(over[0]!.text).toBe("Bo overgrew Cy's 4 with a 6");
     const wild = recentFeed([{ at: 1, kind: 'overgrow', q: 0, r: 0, level: 6, by: 'bo', prevOwner: null, prevLevel: 2 }], names);
     expect(wild[0]!.text).toBe('Bo overgrew a wild 2 with a 6');
+    // "an 8", never "a 8" (owner, 2026-12-04): the article follows the number's sound.
+    const eight = recentFeed([{ at: 2, kind: 'place', q: 0, r: 0, level: 8 as L, by: 'ana', prevOwner: null, prevLevel: null },
+      { at: 1, kind: 'overgrow', q: 0, r: 0, level: 8 as L, by: 'bo', prevOwner: null, prevLevel: 8 as L }], names);
+    expect(eight.map((e) => e.text)).toEqual(['Ana placed an 8', 'Bo overgrew a wild 8 with an 8']);
   });
 
   it('leaderboards: most sprouts and highest total of levels, with my rank', () => {
