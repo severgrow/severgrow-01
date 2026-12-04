@@ -299,8 +299,14 @@ try {
     const before = centre();
     enter(); // let it go
     const leaving = { hidden: bar.hidden, closing: bar.classList.contains('ix-closing'), fading: bar.getAnimations().length > 0 };
-    await wait(40);
+    // Halfway through, read exactly at the fade's midpoint: a slow runner may not have drawn a frame
+    // 40 ms after the tap, which left the fade at its first value (CI, 2026-12-04). Holding the fade at
+    // half its duration checks the same moment on any machine, then lets it run on.
+    const fadeAnim = bar.getAnimations()[0];
+    if (fadeAnim) { fadeAnim.pause(); fadeAnim.currentTime = fadeAnim.effect.getComputedTiming().duration / 2; }
+    else await wait(40);
     const mid = { hidden: bar.hidden, opacity: +getComputedStyle(bar).opacity, centre: centre() };
+    fadeAnim?.play();
     enter(); // picked again mid-fade
     const kept = { hidden: bar.hidden, closing: bar.classList.contains('ix-closing'), opacity: +getComputedStyle(bar).opacity };
     enter(); // and let go for good
