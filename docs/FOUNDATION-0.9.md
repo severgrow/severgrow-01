@@ -77,7 +77,38 @@ Everything removed is still in git at `515fbc6c`.
   loaded by a page (the game, art lab, Content Studio or clip maker). A file kept alive only by its own
   test now fails the run. Four palette and audit reference files are allowed, each with its reason.
 
-### 6. The app backbone
+### 5. main.ts split (13,059 → 7,501 lines)
+
+`web/src/main.ts` was the file every change touched. Eleven whole areas moved, unchanged, into
+`web/src/app/`: the look, the campaign screen, Settings, the lessons, the match layout, drawing the
+board, Bloom painting, the match's keys, the menus' keys, the finish card and shared helpers. Each is
+mounted at the exact spot its code used to run, so the order things start, their listeners and their
+styles are the same. Live state stays in main.ts and is lent out through getters, so nothing holds a
+stale copy. `docs/ARCHITECTURE.md` shows the pattern and what each module holds.
+
+Tests that read main.ts as text now read main.ts plus `app/*.ts` through one helper
+(`web/tests/helpers/main-source.ts`), so code can keep moving without rewriting tests. Two tests
+accept an `app.` prefix on a name that moved; no assertion was loosened.
+
+Not moved yet, and why: the reveal and step player, input, `render()`, screens and the menu, the
+animation player and the boot sequence. Tests pin their exact lines, or they run before anything is
+mounted. They can move once those tests check behaviour instead of source text.
+`web/src/online/world-view.ts` (Territory) was not split this pass: it is protected by the
+performance rules and needs its own measured pass.
+
+### 6. Stylesheets are real CSS files
+
+19 feature stylesheets that lived as long strings inside TypeScript are now `.css` files beside their
+feature (`online/online.css`, `player/player.css`, `replay/replay.css` …). Each feature still injects
+exactly the same text at the same moment; every file was checked byte for byte against the old string.
+A small build plugin (`web/build/inline-css.ts`) serves them: the exact text in development and
+tests, and in the build only comments and spaces removed. Vite's own CSS minifier was measured and
+not used, because it adds `-webkit-backdrop-filter`, which would switch blur on for older iPhones.
+
+The game's JavaScript is about 6% smaller (futa04: 2,061,151 → 1,936,276 bytes; gzip 748,902 →
+700,031). Stylesheets that build themselves from shared values (`${…}`) stay in TypeScript.
+
+### 7. The app backbone
 
 - `web/src/platform/platform.ts` is the one place where the website and a future app differ: it knows
   web / iPhone / Android, which address to share invites from, and whether the offline cache may run.
