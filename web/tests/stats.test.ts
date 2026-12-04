@@ -71,8 +71,10 @@ describe('which finished games join the offline record', () => {
     const main = mainSource();
     expect(main).toContain('countsTowardRecord({');
     // The old inline guard is gone: the rule lives in one place.
-    expect(main).not.toMatch(/if \(p\.before\.phase !== 'GAME_OVER' && !watching && !coach\.tutorial\) \{/);
+    // (`watching`, `coach`, `stats` and `gameLevel` are main.ts's live state; code moved to web/src/app/
+    // reads them as `app.<name>`, so the banned guard is banned in that spelling too)
+    expect(main).not.toMatch(/if \(p\.before\.phase !== 'GAME_OVER' && !(?:app\.)?watching && !(?:app\.)?coach\.tutorial\) \{/);
     // A campaign match stops the guide's early return: the record is written below it.
-    expect(main).toMatch(/stats = recordResult\(stats, p\.after\.result, HUMAN, ladderLevel\(gameLevel\)\)/);
+    expect(main).toMatch(/stats = recordResult\((?:app\.)?stats, p\.after\.result, HUMAN, ladderLevel\((?:app\.)?gameLevel\)\)/);
   });
 });

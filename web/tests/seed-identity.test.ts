@@ -228,7 +228,7 @@ describe('the settle pays the identity that is actually playing', () => {
     expect(settle).toMatch(/export const warmSeedIdentity/);
     expect(main, 'no ticket on the shelf: this game is the deal').toMatch(/const deal = !ready && difficulty && onlineBuildEnabled\(\) && !IS_TEST \? \{ seed, botLevel: level \} : null;/);
     expect(main, 'the tap does not wait for a ticket').not.toMatch(/trainingTicketWaitMs\(|await ticketP|ensureShelfTicket\(/);
-    expect(main, 'the finished game sends its deal').toMatch(/kind: 'training' as const, deal: trainingRewardDeal/);
+    expect(main, 'the finished game sends its deal').toMatch(/kind: 'training' as const, deal: (?:app\.)?trainingRewardDeal/);
     // (`trainingRewardDeal`, `gameDifficulty` and `trainingRewardTicketId` are main.ts's live state;
     // code moved to web/src/app/ reads and writes them as `app.<name>`)
     expect(main, 'a resumed dealt game keeps its deal').toMatch(/trainingRewardDeal = (?:app\.)?gameDifficulty && !(?:app\.)?trainingRewardTicketId && ticket\?\.seed === saved\.seed/);

@@ -109,7 +109,8 @@ describe('it speaks FUTASAKU', () => {
   });
   it('main.ts offers it at a first clear of a chapter\'s last level and releases it with the card', () => {
     const main = mainSource();
-    expect(main).toMatch(/if \(advanced\) \{[\s\S]{0,600}unlockForLevel\(campaignLevel\.id\)[\s\S]{0,200}skinUnlock\?\.offer\(/);
+    // (`campaignLevel` is main.ts's live state, read as `app.campaignLevel` from web/src/app/)
+    expect(main).toMatch(/if \(advanced\) \{[\s\S]{0,600}unlockForLevel\((?:app\.)?campaignLevel\.id\)[\s\S]{0,200}skinUnlock\?\.offer\(/);
     expect(main.match(/skinUnlock\?\.release\(\);/g)?.length).toBe(2);
     // (`campaignLevel` and `watching` are main.ts's live state, read as `app.campaignLevel` /
     // `app.watching` from code moved to web/src/app/)
