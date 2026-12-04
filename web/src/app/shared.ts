@@ -2,6 +2,7 @@
 // unchanged when it was split). Nothing here holds state or runs anything when it loads.
 import type { Player } from '../../../src/engine/index.js';
 import type { TipId } from '../../../src/playtest/coach.js';
+import type { EndgamePlanet } from '../online/endgame-planet.js';
 
 export const HUMAN: Player = 0;
 export const BOT: Player = 1;
@@ -30,3 +31,17 @@ export const store = {
 
 export type CoachProgress = { step: number; taught: TipId[]; known: string[]; choice: number; summaryDone: boolean; tutorial?: { chapter: number; step: number; version?: 2 | 3; track?: string } };
 export const freshCoach = (): CoachProgress => ({ step: 0, taught: [], known: [], choice: 0, summaryDone: false });
+
+/** The online lobby's handle, kept by main.ts once the lobby module has mounted. */
+export type OnlineLobbyCtl = {
+  openHub(): Promise<void>;
+  rematch(finishedMatchId?: string | null): Promise<void>;
+  /** The Territory map (the menu's own entry); the finish card's planet pane calls its own mount. */
+  openWorld(from: 'hub' | 'menu'): void;
+  /** THE PLANET ON THE FINISH CARD: built by the lobby, which owns the client and the identity. */
+  mountEndgamePlanet(host: HTMLElement, level: () => number | null, onBalance?: (balance: number | null) => void): EndgamePlanet | null;
+  /** Leave the lobby for a match: the one transition every entry point uses. */
+  leaveForMatch(): void;
+  /** The wallet's balance, one cheap read (the finish card's window choice, logic/finish-window.ts). */
+  seedBalance?(): Promise<number | null>;
+};

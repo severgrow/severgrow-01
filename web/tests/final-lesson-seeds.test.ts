@@ -21,7 +21,7 @@ describe('the final lesson pays Seeds', () => {
     expect(main).toMatch(/const finalLessonWon = lessonNow\?\.level === FINAL_LESSON\.level && p\.after\.result\.winner === HUMAN;/);
     expect(main).toMatch(/levelId: FINAL_LESSON\.id, actions: \[\.\.\.session\.log\]/);
     expect(main).toMatch(/campaignLevel && !lessonNow && !tutorialReplay && p\.after\.result\.winner === HUMAN/);
-    expect(main).toMatch(/if \(taught && taught\.level !== FINAL_LESSON\.level\) seedRewardMessage = '';/);
+    expect(main).toMatch(/if \(taught && taught\.level !== FINAL_LESSON\.level\) (?:app\.)?seedRewardMessage = '';/);
   });
   it('a proof sent before the server knows the lesson is kept, not thrown away', () => {
     // The rule, not the loop variable's name: the queue is drained one entry at a time, so this

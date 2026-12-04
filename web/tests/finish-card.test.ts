@@ -349,7 +349,7 @@ describe('THE PLANET on the card (owner brief, 2026-11-11)', () => {
     expect(pane).not.toMatch(/world-key|world-panel|online-world-menu|online-world-chat|world-colour/);
     // It is the shared renderer, mounted by the lobby (one client, one identity), never a second map.
     // (2026-11-12: it also reports the wallet balance it reads, which the card's window choice remembers.)
-    expect(mainSource).toMatch(/endgamePlanet = onlineLobbyCtl\?\.mountEndgamePlanet\(host, \(\) => campaignLevel\?\.number \?\? null, rememberBalance\) \?\? null;/);
+    expect(mainSource).toMatch(/endgamePlanet = (?:app\.)?onlineLobbyCtl\?\.mountEndgamePlanet\(host, \(\) => (?:app\.)?campaignLevel\?\.number \?\? null, rememberBalance\) \?\? null;/);
     expect(mainSource).toMatch(/function syncEndgamePlanet\(show: boolean, teach: boolean\): void \{/);
   });
 
