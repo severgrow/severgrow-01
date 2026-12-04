@@ -34,11 +34,10 @@ import { createTheirsDim, replayedByOpponent } from './player/replay-display.js'
 import { outcomeCue } from './player/outcome-light.js';
 import type { OutcomeLight } from './player/atmosphere.js';
 import { planetSnapshot } from './online/world-planet.js';
-import { heldMoveSign, kindCards } from './logic/interaction.js';
+import { heldMoveSign } from './logic/interaction.js';
 import type { Sel } from './logic/interaction.js';
 // The campaign's suggestion: a slight cream halo on PLAY and LEVEL <n> (menu/suggestion.ts).
-import { DESK_IDLE, comboFor, naturalBloomStart, paintEnter } from './logic/draw.js';
-import type { Combo } from './logic/draw.js';
+import { DESK_IDLE } from './logic/draw.js';
 import { TIPS_KEY, parseTips } from './logic/tips.js';
 import type { TipId as FirstTip } from './logic/tips.js';
 import { REPLAY_SPEED, replayDurationScale } from './logic/opponent.js';
@@ -175,6 +174,7 @@ import { mountCameraFit } from './app/camera-fit.js';
 import { mountPlay } from './app/play.js';
 import { mountResult } from './app/result.js';
 import { mountRestart } from './app/restart.js';
+import { mountBloomStart } from './app/bloom-start.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -975,7 +975,7 @@ const {
   startTutorial, startTutorialFromMenu, enterCampaign, advanceTutorialChapter, tutorialNext,
   tutorialPrevious, tutorialAssistBloom, armTutorialLookTap, armTutorialIdle, tutorialAfterPlay,
 } = mountTutorial({
-  afterPlay: (...a) => afterPlay(...a), announceTurn, beginBloomKind, beginSession, campaignResume, save, sheet, showScreen,
+  afterPlay: (...a) => afterPlay(...a), announceTurn, beginBloomKind: (...a) => beginBloomKind(...a), beginSession, campaignResume, save, sheet, showScreen,
   startCampaignLevel, timeScale, TUTORIAL_PRAISE_IDS,
   busy: () => busy(),
   idle: () => idle(),
@@ -1570,7 +1570,7 @@ const {
   BLOOM_LIFT_WEIGHT, REPLAY_TIP, canReplayLastTurn, noReplayTip, render, tutorialFreePlayActive,
   freeTurnGuideNow, guidanceOff, onboardingActive, hideOnboardingWindow, theirHomeState,
 } = mountRender({
-  autoAdvance, board, checkOverlap, clearFreePlayBulbNudge, currentAdvice, drawCombo, feedCamera,
+  autoAdvance, board, checkOverlap, clearFreePlayBulbNudge, currentAdvice, drawCombo: () => drawCombo(), feedCamera,
   renderCoach: (...a) => renderCoach(...a), renderCosts, renderHand: (...a) => renderHand(...a), renderPiles: (...a) => renderPiles(...a), syncFreePlayBulbNudge, syncTurnRim,
   syncTutorialChrome, timeScale,
   alignDrawPiles: () => alignDrawPiles(),
@@ -1719,8 +1719,8 @@ const {
   showTip, syncBreathHold, grewThisTurn, renderBoard, renderControls, renderFirstTip, renderTutorial,
   hintCtx, tutorialSingleCardId, lessonSingleCardId, refreshBoardDrag, renderTooltip, installHandBreath,
 } = mountMatchRender({
-  afterPlay, armTutorialIdle, armTutorialLookTap, beginBloomKind, blocking, bloomsShown, board, boardWrapPoint,
-  busy, cancelSel: () => cancelSel(), canRepeatLesson, canReplayLastTurn, currentAdvice, discardEndsTurn, drawCombo,
+  afterPlay, armTutorialIdle, armTutorialLookTap, beginBloomKind: (...a) => beginBloomKind(...a), blocking, bloomsShown, board, boardWrapPoint,
+  busy, cancelSel: () => cancelSel(), canRepeatLesson, canReplayLastTurn, currentAdvice, discardEndsTurn, drawCombo: () => drawCombo(),
   freeTurnGuideNow, guidanceOff, guidanceOwnsThisPosition, humanPlay, idle, LESSON_REPEAT_LABEL, lessonActive,
   lessonCtx, myTurn, noReplayTip, onboardingActive, paintLessonRepeatCue, randomSeed, releaseTutorialLock,
   render, REPLAY_BUTTON, REPLAY_TIP, sheet, showScreen, sound, startGame, syncTutorialGate,
@@ -1880,7 +1880,7 @@ const {
 let bloomPick: number[] = [];
 // ---------- the history list and input: undo, cancel, auto-play, confirm, card taps (app/input.ts) ----------
 const { renderHistory, undoMove, cancelSel, maybeAutoPlay, asksConfirm, onCardTap } = mountInput({
-  beginBloomKind, blocking, board, caption, fastForward, grewThisTurn, humanPlay, lessonActive, myTurn,
+  beginBloomKind: (...a) => beginBloomKind(...a), blocking, board, caption, fastForward, grewThisTurn, humanPlay, lessonActive, myTurn,
   note, onlineGateShut, paintOnlineHudFromSession, render, revealWaitNotice, save, saveLessonMeta,
   sound, syncSessionFromOnline, timeScale,
   bloomKindsForCard: (...a) => bloomKindsForCard(...a),
@@ -1915,57 +1915,17 @@ const { renderHistory, undoMove, cancelSel, maybeAutoPlay, asksConfirm, onCardTa
 // (The painting's pointer and state types, Ptr and DrawUi, are in app/shared.ts.)
 const DRAW0: DrawUi = { shape: [], reverse: false, desk: DESK_IDLE, ptr: null, msg: null };
 let draw: DrawUi = { ...DRAW0 };
-const finePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
-
-/** The picked Bloom while painting is possible (my Grow step, a Bloom picked), else null. */
-let comboMemo: { state: unknown; sel: unknown; combo: Combo | null } | null = null;
-function drawCombo(): Combo | null {
-  if (!session || !myTurn() || blocking() || session.view.phase !== 'ACT') return null;
-  // worked out once per position and selection, not on every pointer move
-  if (comboMemo?.state !== session.state || comboMemo.sel !== session.sel) comboMemo = { state: session.state, sel: session.sel, combo: comboFor(session.view, session.legal, session.sel) };
-  return comboMemo.combo;
-}
-
-/** Reverse so a tapped high-end card becomes the first painted bloom tile. */
-function bloomReverseForCard(combo: Combo, cardId: number | null): boolean {
-  if (!combo.run || cardId == null || !session) return false;
-  const card = session.view.hand.find((c) => c.id === cardId);
-  if (!card) return false;
-  const low = combo.ranks[0]!;
-  const high = combo.ranks[combo.n - 1]!;
-  return card.rank === high && card.rank !== low;
-}
-
-/**
- * Enter a Bloom recipe. Futa04 never pre-plants: empty shape + lit legal starts; the player
- * places the first tile (then draw / endpoint / 1-by-1). Classic still plants the natural
- * first hex. When `cardId` is the high end of a run, paint highest-first so that card is tile one.
- */
-function beginBloomKind(kind: string, cardId: number | null = null): boolean {
-  if (!session || !kind.startsWith('bloom-') || kind.startsWith('bloom-mega-')) return false;
-  bloomMenu = false;
-  bloomPick = [];
-  session.preset(null);
-  const card = cardId ?? kindCards(kind)[0] ?? null;
-  session.sel = { card, hex: null, kind, option: 0 };
-  comboMemo = null;
-  const combo = comboFor(session.view, session.legal, session.sel);
-  const reverse = combo ? bloomReverseForCard(combo, card) : false;
-  draw = { ...DRAW0, reverse };
-  board.ghost(null);
-  if (!combo) return true;
-  // Futa04: recipe entry leaves an empty shape; starts light via drawNext([], …).
-  if (IS_FUTA04) return true;
-  const start = naturalBloomStart(combo, board.rootKey(HUMAN), reverse);
-  if (start) {
-    const planted = paintEnter(combo, [], start, reverse);
-    draw = { ...DRAW0, reverse, shape: planted, autoStart: planted.length === 1 };
-  }
-  return true;
-}
 
 /** The Fruit card the "any strength" note is shown for (the first one picked). */
 let anyNoteCard: number | null = null;
+// ---------- starting a Bloom: drawCombo, bloomReverseForCard, beginBloomKind (app/bloom-start.ts) ----------
+const { finePointer, drawCombo, beginBloomKind } = mountBloomStart({
+  blocking, board, DRAW0, myTurn,
+  get bloomMenu() { return bloomMenu; }, set bloomMenu(v) { bloomMenu = v; },
+  get bloomPick() { return bloomPick; }, set bloomPick(v) { bloomPick = v; },
+  get draw() { return draw; }, set draw(v) { draw = v; },
+  get session() { return session; },
+});
 
 // The board's taps, the painted path and its handlers, and the in-game replay (app/bloom-paint.ts).
 const {
