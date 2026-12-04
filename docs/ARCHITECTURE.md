@@ -2,7 +2,7 @@
 
 A short map for anyone (human or agent) adding to Futasaku. Rules of play are in `docs/SPEC.md`;
 branch and deploy rules are in `AGENTS.md` and `CLAUDE.md`. This file is about **code layout**.
-Measured on `futa0.5-online` at `c1c4c07` (2026-10-26).
+Updated for 0.9 (2026-12-04).
 
 ## The map
 
@@ -13,7 +13,9 @@ Measured on `futa0.5-online` at `c1c4c07` (2026-10-26).
 | Shared server logic | `src/server-core/`, `server/src/` | Match service, storage adapters, the duel client the web app also imports (`server/src/client.ts`). |
 | Edge deploy | `supabase/` | The bundled Edge function (`supabase/functions/duel/bundle.ts` is generated — rebuild, don't hand-edit). |
 | Tools | `src/cli/`, `src/sim/`, `src/playtest/` | Command-line tools and simulations (npm scripts). Not part of the web app. |
-| **App wiring** | `web/src/main.ts` | Boots the page, owns the match's session state, wires screens and features together. See "main.ts" below. |
+| **App wiring** | `web/src/main.ts`, `web/src/app/` | Boots the page, owns the match's session state, wires screens and features together. See "main.ts and web/src/app/" below. |
+| Platform | `web/src/platform/` | The one place where the website and the phone apps differ (`docs/APPS.md`). |
+| Build helpers | `web/build/` | Run by the build, not shipped: page generators, the stylesheet plugin. |
 | Release channel | `web/src/channel.ts` | Which build this is (`futa04`, `futa05`, `futa-test`, `live`, `test`), its feature flags, and the storage prefix (see "Storage"). |
 | App logic | `web/src/logic/` | Non-visual app behaviour: session, input, saves, settings, guidance, layout maths, motion values (`PINNED` in `motion.ts`). |
 | **Presentation** | `web/src/ui/` | Drawing the board, cards, effects, sound. |
@@ -42,25 +44,59 @@ no cycle and no hidden coupling. Good examples: `replay/player.ts` (`mountReplay
 Put new code in the feature's module, not in `main.ts`. Add to `main.ts` only the lines that wire
 the feature in.
 
-## main.ts
+## main.ts and web/src/app/
 
-`main.ts` is ~10,800 lines with ~330 top-level functions and ~200 module-level `let` variables that
-those functions share. Measured: almost all of its code reaches that shared state, directly or
-through helpers, so it cannot be split by moving code around — each piece would take state with it.
-It is also the most-edited file (100+ commits in the week to 2026-10-26), so a split collides with
-parallel work.
+`main.ts` boots the page and owns the match's shared state (session, settings, the live board, the
+screen it is on). In 0.9 (2026-12-04) it was split from 13,059 to ~7,500 lines: whole areas moved
+unchanged into `web/src/app/`, each mounted at the exact spot its code used to run, so boot order,
+listeners and styles did not change.
 
-So, for now:
+| Module | What it holds |
+| --- | --- |
+| `app/shared.ts` | Stateless helpers and types both sides use (`$`, `store`, `HUMAN`/`BOT`, `Ptr`, `DrawUi`). |
+| `app/look.ts` | Theme and materials on the page, background spores, splash, logo. |
+| `app/campaign-screen.ts` | The campaign map screen. |
+| `app/settings-sheet.ts` | The Settings sheet and the Lab entry. |
+| `app/lessons.ts` | Levels 1-10, the lessons. |
+| `app/layout.ts` | The match layout: safe-area insets, the Draw piles' anchor, side dock, opponent seat, `applyLayout`. |
+| `app/match-render.ts` | Drawing the board, controls, tooltip and the Tutorial overlay. |
+| `app/bloom-paint.ts` | Painting a Bloom and the board's taps. |
+| `app/match-keys.ts` | The match's keys: drag layer, tools, finish keys, share, keyboard. |
+| `app/menu-keys.ts` | The menus' keys and the pause menu. |
+| `app/finish.ts` | The finish card. |
+
+How an app module is wired:
+
+```ts
+// web/src/app/thing.ts
+export type ThingHooks = { readonly board: BoardView; readonly settings: Settings; lastBoard: unknown };
+export function mountThing(app: ThingHooks) { /* functions only; listeners added here */ return { a, b }; }
+
+// main.ts, where the code used to be:
+const { a, b } = mountThing({ board, get settings() { return settings; },
+  get lastBoard() { return lastBoard; }, set lastBoard(v) { lastBoard = v; } });
+```
+
+- State main.ts reassigns is passed as a **getter** (and a setter where the module writes it), never
+  as a value, so the module always sees the live value and keeps no copy.
+- An app module never imports `main.ts` (no cycles: `web/tests/import-cycles.test.ts`).
+- Tests that read main.ts as text read `mainSource()` (`web/tests/helpers/main-source.ts`): main.ts
+  followed by every `app/*.ts`, so a function can move between them without breaking a test.
+
+Still in main.ts, because tests pin their exact lines or they run before anything is mounted: the
+reveal and step player, input, `render()`, screens and the menu, the animation player and the boot
+sequence. Move those the same way when their tests are rewritten to test behaviour.
+
+Rules that still hold:
 
 - **Don't add new module-level state to `main.ts`.** Keep a feature's state inside its own module.
-- **Don't grow `main.ts` with feature code** — use the mount pattern above.
-- The plan to split it safely is in `docs/history/HYGIENE-PASS-2026-10-26.md` ("Deferred").
+- **Don't grow `main.ts` with feature code** — use the mount pattern above, or an `app/` module.
 
 ## Styles
 
 - `web/src/style.css` holds the global and legacy styles; `fonts-futa04.css` the product type.
 - A feature's styles live **with the feature**, as a CSS string the feature injects once when it
-  mounts (e.g. `replay/replay-css.ts`, `online/online-css.ts`, `player/player-css.ts`). Scope every
+  mounts (e.g. `replay/replay.css` through `replay/replay-css.ts`, `online/online.css`). Scope every
   rule under the feature's own root id (`#replay …`) so it cannot leak to other screens.
 - A static stylesheet is a real `.css` file beside its module (`replay/replay.css`), imported as a
   string: `import css from './replay.css?inline'`, then `export const REPLAY_CSS = css`.
@@ -107,7 +143,7 @@ intermediate board writes. The product cockpit does not consume the legacy `.cor
 Match Intel's paired counts and move attribution are relative to `view.player`. Its public model
 never shows the other seat's private deck draw. The online adapter already normalises seats, but
 direct model callers must be safe too. Compatibility copy conversion must exclude player content.
-`docs/history/FOUNDATION-0.81.md` records the source checkpoint, evidence, visual guard and restore path.
+`git show 515fbc6c:docs/history/FOUNDATION-0.81.md` (retired in 0.9) records that pass's checkpoint and evidence.
 
 ## Working in parallel
 
