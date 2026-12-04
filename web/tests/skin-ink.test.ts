@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SKIN_INK, finishInks } from '../src/ui/skin-ink.js';
 import { TERRITORY_IDS } from '../src/ui/forestAsh.js';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
 const light = (hex: string): number => {
@@ -26,7 +27,7 @@ describe('the final board wears the sets that were played', () => {
   });
 
   it('is applied only where skins are on, on the finish board alone', () => {
-    const main = read('../src/main.ts');
+    const main = mainSource();
     const at = main.indexOf('function applyFinishWindow');
     const body = main.slice(at, main.indexOf('\n}\n', at));
     expect(body).toContain('finishInks(faSides())');

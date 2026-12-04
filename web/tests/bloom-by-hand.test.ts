@@ -6,9 +6,10 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const main = read('../src/main.ts');
+const main = mainSource();
 const cockpit = read('../src/player/smart-cockpit.ts') + read('../src/player/smart-cockpit.css') + read('../src/player/smart-cockpit-2.css');
 const info = read('../src/player/information.css');
 

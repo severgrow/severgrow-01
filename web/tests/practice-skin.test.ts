@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PRACTICE_SKIN_POOL, practiceOpponentSkin } from '../src/ui/practice-skin.js';
 import { SKIN_IDS } from '../src/ui/skin-ids.js';
+import { mainSource } from './helpers/main-source.js';
 
 vi.stubGlobal('location', { pathname: '/test/', hostname: 'futasaku.com', search: '', href: 'https://futasaku.com/test/' });
 const data = new Map<string, string>();
@@ -80,7 +81,7 @@ describe('the board wears it in practice only', () => {
     expect(art.faSides()).toEqual(['forest', 'ash']);
   });
   it('main.ts hands over the seed for a practice game only', () => {
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     const begin = main.slice(main.indexOf('function beginSession('), main.indexOf('session = new Session('));
     expect(begin).toContain('setPracticeOpponent(!campaignLevel && !tutorialReplay && !c?.tutorial && !watching ? state.seed : null);');
   });

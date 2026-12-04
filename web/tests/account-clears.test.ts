@@ -27,9 +27,10 @@ import {
   writeCachedAccountClears,
 } from '../src/menu/account-clears.js';
 import { IDENTITY_STORAGE_KEY } from '../src/online/identity.js';
+import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const mainSource = read('../src/main.ts');
+const mainSource = mainSourceText();
 const moduleSource = read('../src/menu/account-clears.ts');
 const clientSource = read('../../server/src/client.ts');
 const postgresSource = read('../../server/src/seeds/postgres.ts');

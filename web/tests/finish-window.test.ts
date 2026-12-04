@@ -45,7 +45,7 @@ describe('the finish card shows the planet only when the player can grow there (
   });
 
   it('the card chooses its window through it, and the board window is in the page', () => {
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     // Through the pure rule: finishWindowPlan (known at once) or decideFinishWindow (-> finishWindowFor).
     expect(main).toMatch(/finishWindowPlan\(/);
@@ -78,7 +78,7 @@ describe('the finish window is chosen once', () => {
   });
 
   it('main.ts never re-chooses a decided window, and the wallet is read ahead during the last turns', () => {
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     expect(main).not.toMatch(/function refreshFinishWindow/);
     expect(main).toMatch(/if \(!w \|\| w\.decided\) return;/);
     expect(main).toMatch(/prefetchFinishBalance\(\)/);
@@ -132,6 +132,7 @@ import {
   planetRunOf,
   withPlanetRun,
 } from '../src/logic/finish-window.js';
+import { mainSource } from './helpers/main-source.js';
 
 /** Play `n` consecutive QUALIFYING wins from an initial run; the views and the final run. */
 const qualifyingWins = (start: number, n: number, balance = 150) => {
@@ -239,7 +240,7 @@ describe('no three planet views in a row (owner, 2026-11-20)', () => {
   });
 
   it('main.ts reads and writes the run through these helpers, and sign-out clears it', () => {
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     expect(main).toMatch(/planetRunOf\(store\.get\(FINISH_PLANET_RUN_KEY\)/);
     expect(main).toMatch(/withPlanetRun\(store\.get\(FINISH_PLANET_RUN_KEY\)/);
     expect(main).toMatch(/decidePlanetRunAfter\(args\)/);

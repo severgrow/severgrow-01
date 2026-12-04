@@ -12,11 +12,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { motionAllowed } from '../src/logic/motion.js';
 import { PILE_THUD, PILE_THUD_MS } from '../src/ui/throw-boomerang.js';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const feel = read('../src/ui/feel.ts');
 const css = read('../src/style.css');
-const main = read('../src/main.ts');
+const main = mainSource();
 
 const scaleOf = (t: Keyframe['transform']) => Number(/scale\(([\d.]+)\)/.exec(String(t))?.[1] ?? 1);
 const pressOf = (t: Keyframe['transform']) => Number(/translateY\((-?[\d.]+)px\)/.exec(String(t))?.[1] ?? 0);

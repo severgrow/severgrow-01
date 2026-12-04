@@ -8,6 +8,7 @@ import type { Action, State } from '../../src/engine/index.js';
 import { Session } from '../src/logic/session.js';
 import { tapAgainPlays, throwFlight, throwPileAction } from '../src/logic/throw-pile.js';
 import { findState } from './ui-helpers.js';
+import { mainSource } from './helpers/main-source.js';
 
 const discardState = (seed: number): State => {
   for (let k = seed; k < seed + 50; k++) {
@@ -115,7 +116,7 @@ describe('every throw gesture gets the boomerang, not just the swipe', () => {
 
     // The only thing a gesture changes is where the flight starts: off the released ghost (swipe,
     // pile drop) or off the card's box in the hand (pile tap).
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     expect(main).toMatch(/let from = cardRects\.get\(step\.card\.id\);/);
     expect(main).toMatch(/if \(dragThrowFrom\) \{\n\s+from = dragThrowFrom;/);
   });

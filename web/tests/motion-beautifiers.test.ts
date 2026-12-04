@@ -10,10 +10,11 @@ import { describe, expect, it } from 'vitest';
 import { INFORMATION_CSS } from '../src/player/information.js';
 import { PLAYER_CSS } from '../src/player/player-css.js';
 import { INTERFACE_MOTION } from '../src/ui/interface-motion.js';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const css = read('../src/style.css');
-const main = read('../src/main.ts');
+const main = mainSource();
 const tip = read('../src/ui/card-tip.ts');
 
 /** The body of the first rule that starts at `anchor`. */

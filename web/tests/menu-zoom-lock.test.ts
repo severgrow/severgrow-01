@@ -7,10 +7,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { MENU_ZOOM_LOCK_CSS, isZoomKey } from '../src/player/menu-zoom-lock.js';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
 const src = read('../src/player/menu-zoom-lock.ts');
-const main = read('../src/main.ts');
+const main = mainSource();
 
 describe('the main menu cannot be zoomed', () => {
   it('stops a touch pinch from starting while the menu shows (pan only, no pinch-zoom)', () => {

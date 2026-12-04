@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { pointerBook } from '../src/player/camera.js';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
@@ -49,7 +50,7 @@ describe('the camera\'s finger book heals itself', () => {
 
 describe('every surface that covers the board releases it', () => {
   const camera = read('../src/player/camera.ts');
-  const main = read('../src/main.ts');
+  const main = mainSource();
   it('the camera hears a lift anywhere, and lets go on blur and when the page hides', () => {
     expect(camera).toMatch(/window\.addEventListener\('pointerup', endElsewhere, true\)/);
     expect(camera).toMatch(/window\.addEventListener\('pointercancel', endElsewhere, true\)/);

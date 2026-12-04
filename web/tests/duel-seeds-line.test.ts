@@ -23,9 +23,10 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { duelSeedsMessage, seedReward } from '../src/ui/seed-reveal.js';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const main = read('../src/main.ts');
+const main = mainSource();
 const snapshotTypes = read('../src/online/types.ts');
 const reveal = read('../src/ui/seed-reveal.ts');
 

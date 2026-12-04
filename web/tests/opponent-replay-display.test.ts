@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import type { Event } from '../../src/engine/index.js';
 import { createTheirsDim, replayedByOpponent } from '../src/player/replay-display.js';
+import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
@@ -60,7 +61,7 @@ describe('createTheirsDim — the "not ours" dim cannot get stuck', () => {
 });
 
 describe('source wiring (the two-browser suite proves the runtime)', () => {
-  const mainSource = read('../src/main.ts');
+  const mainSource = mainSourceText();
   const cockpitSource = read('../src/player/smart-cockpit.ts') + read('../src/player/smart-cockpit.css') + read('../src/player/smart-cockpit-2.css');
 
   it('the cockpit exposes an explicit dim and styles it', () => {

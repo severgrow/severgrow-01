@@ -4,11 +4,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const html = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
 const menuSection = html.slice(html.indexOf('<section id="menu"'), html.indexOf('</section>', html.indexOf('<section id="menu"')));
 const installSource = readFileSync(fileURLToPath(new URL('../src/logic/install.ts', import.meta.url)), 'utf8');
-const mainSource = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+const mainSource = mainSourceText();
 
 describe('the menu has no install button', () => {
   it('removes the button and its hint element entirely', () => {

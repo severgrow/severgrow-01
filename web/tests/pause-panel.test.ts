@@ -13,11 +13,12 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, PAUSE } from '../../src/strings.js';
+import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
 const styleCss = read('../src/style.css');
-const mainSource = read('../src/main.ts');
+const mainSource = mainSourceText();
 
 const start = html.indexOf('<section id="sheet-menu"');
 const panel = html.slice(start, html.indexOf('</section>', start));

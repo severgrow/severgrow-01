@@ -15,6 +15,7 @@ import { ACCENT_GAIN, ACCENT_KINDS, ACCENT_MAX_MS, ACCENT_PEAK, accentFor, rende
 import { FEEL_MAX_PARTICLES, FEEL_REACH, FEEL_SIZE, PRELOAD_CAP_MS, SKIN_FEEL, SKIN_FEEL_CSS, feelGradients, feelParticles, mountSkinFeel, preloadSets } from '../src/ui/skin-feel.js';
 import { TERRITORY_IDS, faSetUrls } from '../src/ui/forestAsh.js';
 import type { TerritoryId } from '../src/ui/forestAsh.js';
+import { mainSource } from './helpers/main-source.js';
 
 const LOOKS: Record<TerritoryId, RegExp> = {
   sakura: /petal/, dune: /sand/, cap: /spore/, void: /star/, forest: /lea(f|ves)/, ash: /ember/, water: /drop/, toxic: /bubble/,
@@ -202,7 +203,7 @@ describe('#9 the opponent\'s pictures are ready before the board shows', () => {
     expect(decode).not.toHaveBeenCalled();
   });
   it('main.ts waits for it beside the card art, for the sides this game will wear', () => {
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     const start = main.slice(main.indexOf('async function startGame('), main.indexOf('beginSession(state, null, [], campaign'));
     // A campaign level's chapter pair is preloaded too (owner, 2026-12-03: the campaign's own pairs).
     expect(start).toContain('preloadSets(boardSidesFor(!campaign && !tutorial && !watch ? seed : null, campaign && !watch ? campaign.number : null))');

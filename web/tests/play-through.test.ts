@@ -6,12 +6,11 @@
 //
 // While only MY OWN move is still being shown, my input is live and the animation keeps playing. The
 // opponent's turn is different: it still has to be seen (a tap there skips it, as before).
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { AnimQueue } from '../src/logic/anim.js';
 import type { Step } from '../src/logic/anim.js';
 import { playsThrough } from '../src/logic/play-through.js';
+import { mainSource } from './helpers/main-source.js';
 
 const ME = 0 as const;
 const THEM = 1 as const;
@@ -46,7 +45,7 @@ describe('play through my own animation', () => {
   });
 
   it('the page uses it: my own taps no longer skip my own animation, and the hand, board and piles stay live', () => {
-    const main = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+    const main = mainSource();
     expect(main).toContain('playsThrough(queue.steps(), currentStep, HUMAN)');
     expect(main).toMatch(/const blocking = \(\) => busy\(\) && !playThrough\(\);/);
     for (const gate of [

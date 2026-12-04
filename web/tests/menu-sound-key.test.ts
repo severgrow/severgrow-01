@@ -1,11 +1,10 @@
 // THE MENU'S SOUND KEY (owner, 2026-11-05: "make sound disabled by default but on main menu in corner
 // make a low opacity cream icon with the sound showing that its disabled").
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { MENU_SOUND_CSS, menuSoundKeyState } from '../src/player/menu-sound-key.js';
+import { mainSource } from './helpers/main-source.js';
 
-const main = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+const main = mainSource();
 
 describe('the menu\'s sound key', () => {
   it('off: the crossed-out speaker, low opacity, and it says how to turn sound on', () => {

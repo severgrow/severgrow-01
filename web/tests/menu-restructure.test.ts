@@ -10,10 +10,11 @@ import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, MENU } from '../../src/strings.js';
 import { DIFFICULTIES } from '../src/logic/difficulty.js';
 import { FEATURES } from '../src/channel.js';
+import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
-const mainSource = read('../src/main.ts');
+const mainSource = mainSourceText();
 const accountsSource = read('../src/accounts/mount.ts');
 const menuSection = html.slice(html.indexOf('<section id="menu"'), html.indexOf('</section>', html.indexOf('<section id="menu"')));
 const playSection = html.slice(html.indexOf('<section id="play-menu"'), html.indexOf('</section>', html.indexOf('<section id="play-menu"')));

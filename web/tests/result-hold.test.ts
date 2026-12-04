@@ -8,8 +8,6 @@
 // decided the match. That decision is a pure function (`boardHasSettled`), so it is pinned here
 // without a browser; the browser proof (a real two-seat duel, ordering asserted) is
 // `web/e2e/final-move-before-card.ts`.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { newGame, viewFor } from '../../src/engine/index.js';
 import type { Event } from '../../src/engine/index.js';
@@ -27,9 +25,9 @@ import {
   resultHoldStalled,
   stepResultBreath,
 } from '../src/logic/result-hold.js';
+import { mainSource as mainSourceText } from './helpers/main-source.js';
 
-const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const mainSource = read('../src/main.ts');
+const mainSource = mainSourceText();
 
 const kinds = (...k: Step['k'][]): Step['k'][] => k;
 

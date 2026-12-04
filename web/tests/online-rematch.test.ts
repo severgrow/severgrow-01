@@ -10,10 +10,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { ONLINE } from '../../src/strings.js';
 import { runRematch } from '../src/online/rematch.js';
+import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
-const mainSource = read('../src/main.ts');
+const mainSource = mainSourceText();
 const goButtons = html.slice(
   html.indexOf('<div class="go-buttons">'),
   html.indexOf('<!-- /go-buttons -->'),

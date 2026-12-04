@@ -6,6 +6,7 @@ import { confirmedTurn, moveTappable, mountTurnRim, turnRimState } from '../src/
 import type { TapAvailability } from '../src/player/turn-rim.js';
 import { LIGHT_TONES } from '../src/player/light.js';
 import type { Player } from '../../src/engine/index.js';
+import { mainSource } from './helpers/main-source.js';
 
 const active = { phase: 'DRAW', turnPlayer: 0 } as const;
 /** The board is mine to move on, every condition clear. */
@@ -145,8 +146,7 @@ describe('the transition: blocked -> ready lights up once, at the moment input o
 });
 
 describe('one rim, one publisher, every mode', () => {
-  const repo = fileURLToPath(new URL('../..', import.meta.url));
-  const main = readFileSync(join(repo, 'web/src/main.ts'), 'utf8');
+  const main = mainSource();
 
   it('is published only through syncTurnRim (offline, online duels, Blitz, live duels all share it)', () => {
     // `publishTurnRim` is assigned once on mount and called from exactly one function; every call

@@ -9,6 +9,7 @@ import type { PaletteName, Voice } from '../src/ui/recorded.js';
 import { SOUND_MOMENTS } from '../src/ui/sound-moments.js';
 import { SOUND_REMOVED, setHapticsGate, soundTestMode, vibrate } from '../src/ui/sound.js';
 import { debugLine } from '../src/ui/sound-debug.js';
+import { mainSource } from './helpers/main-source.js';
 
 const root = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const FOLDER = root('../public/audio/fx/');
@@ -119,7 +120,7 @@ describe('sound is on for players; the /test switch is for the debug list and th
 
   it('the gate is lifted, and haptics follow sound for everyone', () => {
     expect(SOUND_REMOVED).toBe(false);
-    expect(readFileSync(root('../src/main.ts'), 'utf8')).toContain('if (!soundRemoved()) setHapticsGate(() => settings.sound);');
+    expect(mainSource()).toContain('if (!soundRemoved()) setHapticsGate(() => settings.sound);');
   });
 
   it('?sound=on does nothing at the live address', () => {
@@ -144,7 +145,7 @@ describe('sound is on for players; the /test switch is for the debug list and th
 
   it('every surface reads the one gate', () => {
     for (const file of ['../src/main.ts', '../src/online/live/mount.ts', '../src/player/menu-sound-key.ts']) {
-      const src = readFileSync(root(file), 'utf8');
+      const src = file === '../src/main.ts' ? mainSource() : readFileSync(root(file), 'utf8');
       expect(src, file).toContain('soundRemoved()');
       expect(src, file).not.toMatch(/import \{[^}]*\bSOUND_REMOVED\b/);
     }
@@ -262,7 +263,7 @@ describe('the sound lab (test copy only)', () => {
   });
 
   it('is loaded only when asked for, never as part of the page', () => {
-    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    const main = mainSource();
     expect(main).toMatch(/if \(soundTestMode\(\) === 'lab'\) void import\('\.\/ui\/sound-audition\.js'\)/);
     expect(main).not.toMatch(/^import .*sound-audition/m);
   });
@@ -313,7 +314,7 @@ describe('rotation and specials', () => {
 // it ... should have a sound making it feel real ... close alignment with movements on screen".
 describe('the ceremony before a match: every movement has its sound', () => {
   const ritual = readFileSync(root('../src/player/starter-ritual.ts'), 'utf8');
-  const main = readFileSync(root('../src/main.ts'), 'utf8');
+  const main = mainSource();
   const BEATS = ['arrive', 'cut', 'riffle', 'square', 'deal', 'flip', 'winner', 'gather', 'rise', 'stream'] as const;
 
   it('the ceremony announces each movement as it starts, with that movement\'s own length', () => {
@@ -363,7 +364,7 @@ describe('the ceremony before a match: every movement has its sound', () => {
 
 describe('painting a Bloom is a sketch, not a landing', () => {
   it('each hex painted is a light rising tap, never the tile\'s own landing note', () => {
-    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    const main = mainSource();
     expect(main).toMatch(/function drawTick\(i: number\) \{\n[^}]*if \(settings\.sound\) sound\.paint\(i, /);
     expect(main).not.toMatch(/sound\.grow\(\[pitchLadder/);
     const landing = new Set([PALETTE.land.file, ...(PALETTE.land.also ?? [])]);
@@ -389,7 +390,7 @@ describe('the room: tiles and cards share one small space', () => {
 
 describe('the first turn waits for the deal', () => {
   it('the turn ring is scheduled after the last card of the deal, never on top of it', () => {
-    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    const main = mainSource();
     expect(main).toMatch(/dealIn\(\(dealSeconds\) => announceTurn\(state\.turnPlayer, undefined, dealSeconds\)\);/);
     // when they start, the ceremony has already said so: their first turn has no ring
     expect(main).toMatch(/if \(tone && settings\.sound && !\(soundDelay > 0 && player !== HUMAN\)\) sound\.turnFor\(player === HUMAN, soundDelay\);/);

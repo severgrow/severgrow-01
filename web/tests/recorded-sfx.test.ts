@@ -41,6 +41,7 @@ import { HALL, NOTE_SLOT, PALETTE, RELEASE, RecordedFx, SAME_INSTANT, SOUND_TUNE
 const TUNED = semitones(SOUND_TUNE);
 import type { PaletteName } from '../src/ui/recorded.js';
 import { SOUND_REMOVED, Sound } from '../src/ui/sound.js';
+import { mainSource } from './helpers/main-source.js';
 
 const root = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const FOLDER = root('../public/audio/fx/');
@@ -530,12 +531,12 @@ describe('the page', () => {
   it('sound is on, and every engine is built with the recordings through the one gate', () => {
     expect(SOUND_REMOVED).toBe(false);
     for (const file of ['../src/main.ts', '../src/online/live/mount.ts']) {
-      expect(readFileSync(root(file), 'utf8'), file).toMatch(/new Sound\(soundRemoved\(\), (new RecordedFx\(\)|recorded)\)/);
+      expect(file === '../src/main.ts' ? mainSource() : readFileSync(root(file), 'utf8'), file).toMatch(/new Sound\(soundRemoved\(\), (new RecordedFx\(\)|recorded)\)/);
     }
   });
 
   it('every key is the same click, the planet\'s and every sheet\'s included (not cards or tiles)', () => {
-    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    const main = mainSource();
     expect(main).toContain(`const anyKey = (el: Element): boolean => !!el.closest(BUTTON_SELECTOR)`);
     expect(main).toMatch(/if \(anyKey\(el\)\) sound\.press\(\);/);
   });
@@ -577,7 +578,7 @@ describe('the warm-up follows the engine gate', () => {
     expect(warmed).toBe(1);
   });
   it('the page warms through the engine, not around it', () => {
-    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    const main = mainSource();
     expect(main).not.toMatch(/recorded\.warm\(\)/);
     // and only after the first reveal, so the warm-up never competes with the planet's first paint
     expect(main).toMatch(/if \(document\.documentElement\.dataset\.startup === 'waiting'\) window\.addEventListener\('futasaku:startup-visible', later, \{ once: true \}\);/);
@@ -600,7 +601,7 @@ describe('the deal sounds like the hand it deals', () => {
   });
 
   it('the page plays it card by card in dealIn, and the one-cue deal only when nothing animates', () => {
-    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    const main = mainSource();
     expect(main).toMatch(/sound\.dealCard\(i, dealt\.length, /);
     expect(main).toMatch(/handSettled = true; if \(settings\.sound\) sound\.shuffle\(\); afterScheduled\?\.\(0\.3\); return;/);
   });
@@ -699,13 +700,13 @@ describe('the ceremony, the paint tap and the first turn', () => {
     const { s } = await engine();
     s.throw(true);
     expect(family('throw')).toContain(played[0]!.file);
-    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    const main = mainSource();
     expect(main).toMatch(/thudPile\(pileEl, f, motionOn\(\), INTERFACE_MOTION\.easeOpen\);\n[^\n]*\n\s*if \(settings\.sound\) sound\.throw\(true\);/);
     expect(main).not.toMatch(/sound\.throwStart/);
   });
 
   it('the lead chime is for taking the lead from them, never for the first tile of a match', () => {
-    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    const main = mainSource();
     expect(main).toMatch(/if \(lead === 'taken' && settings\.sound && start\[1\] > 0\) sound\.lead\(\);/);
   });
 

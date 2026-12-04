@@ -18,10 +18,11 @@ import type { SeedWallet } from '../../server/src/seeds/types.js';
 import { MENU, ONLINE } from '../../src/strings.js';
 import { seedBalanceLabel } from '../src/online/seed-icon.js';
 import { territoryCounts } from '../src/online/menu-territory.js';
+import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
-const mainSource = read('../src/main.ts');
+const mainSource = mainSourceText();
 const lobbySource = read('../src/online/lobby-ui.ts');
 const moduleSource = read('../src/online/menu-territory.ts');
 const worldSource = read('../src/online/world-view.ts');

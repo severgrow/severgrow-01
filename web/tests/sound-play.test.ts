@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { bloomMelody, countFigure, goldFigure, melodyKey } from '../src/logic/sound-play.js';
+import { mainSource } from './helpers/main-source.js';
 
 const root = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const keys = Array.from({ length: 400 }, (_, i) => melodyKey(1000 + i * 7, 3 + (i % 9), i % 2, 5));
@@ -49,7 +50,7 @@ describe('a Bloom\'s tune', () => {
   });
 
   it('trick 1: the sketch hums the tune: painting the Bloom and landing it use the same key', () => {
-    const main = readFileSync(root('../src/main.ts'), 'utf8');
+    const main = mainSource();
     expect(main).toMatch(/sound\.paint\(i, bloomTuneNow\(HUMAN, [^)]*\)\[i\]\)/);
     expect(main).toMatch(/sound\.bloomTile\(i, step\.tiles\.length, by === HUMAN, tune\[i\]\)/);
   });

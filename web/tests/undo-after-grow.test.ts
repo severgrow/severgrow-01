@@ -8,13 +8,12 @@
 // These tests pin the distinction: an app-initiated EndAct (`{ auto: true }`) is not a stop of its
 // own, while a DELIBERATE "throw a card" stays undoable exactly as before.
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { apply, legalActions, newGame, viewFor } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';
 import { Session } from '../src/logic/session.js';
+import { mainSource } from './helpers/main-source.js';
 
-const main = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+const main = mainSource();
 
 /** The source of a named function body in main.ts, by brace matching from its opening `{`. */
 const bodyOf = (name: string): string => {

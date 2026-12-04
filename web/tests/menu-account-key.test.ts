@@ -11,6 +11,7 @@ import { IDENTITY_STORAGE_KEY } from '../src/online/identity.js';
 import { ACCOUNT_KEY } from '../src/accounts/core.js';
 import { taggedName } from '../../src/player-tag.js';
 import { MENU, PROFILE } from '../../src/strings.js';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const store = (entries: Record<string, string> = {}) => {
@@ -70,7 +71,7 @@ describe('the account key knows what to say before any network', () => {
   });
 
   it('is painted in the menu\'s synchronous first layout, and Google\'s answer is remembered on the device', () => {
-    const main = read('../src/main.ts');
+    const main = mainSource();
     const layout = main.slice(main.indexOf('function layoutMenu('), main.indexOf('function layoutMenu(') + 6000);
     expect(layout).toContain('paintEarlyAccountKey(');
     const mount = read('../src/accounts/mount.ts');

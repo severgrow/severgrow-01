@@ -26,10 +26,11 @@ import {
   type AchievementToastMemory,
   type AchievementToastOffer,
 } from '../src/player/achievement-toast.js';
+import { mainSource } from './helpers/main-source.js';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const source = readFileSync(`${root}/web/src/player/achievement-toast.ts`, 'utf8');
-const main = readFileSync(`${root}/web/src/main.ts`, 'utf8');
+const main = mainSource();
 
 const store = (): { m: Map<string, string>; kv: KeyValue } => {
   const m = new Map<string, string>();

@@ -14,8 +14,9 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { mainSource } from './helpers/main-source.js';
 
-const main = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+const main = mainSource();
 const vite = readFileSync(fileURLToPath(new URL('../vite.config.ts', import.meta.url)), 'utf8');
 const css = readFileSync(fileURLToPath(new URL('../src/style.css', import.meta.url)), 'utf8');
 const html = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');

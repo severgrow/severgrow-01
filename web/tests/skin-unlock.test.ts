@@ -7,6 +7,7 @@
 //   - main.ts offers it at a first clear of a chapter's last level, and releases it with the card.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mainSource } from './helpers/main-source.js';
 
 type Node = {
   tag: string; id: string; className: string; hidden: boolean; src?: string; alt?: string; decoding?: string;
@@ -107,7 +108,7 @@ describe('it speaks FUTASAKU', () => {
     expect(source).toContain('LIGHT_TONES.amber.bloom');
   });
   it('main.ts offers it at a first clear of a chapter\'s last level and releases it with the card', () => {
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     expect(main).toMatch(/if \(advanced\) \{[\s\S]{0,600}unlockForLevel\(campaignLevel\.id\)[\s\S]{0,200}skinUnlock\?\.offer\(/);
     expect(main.match(/skinUnlock\?\.release\(\);/g)?.length).toBe(2);
     expect(main).toContain('setCampaignSkins(campaignLevel && !watching ? campaignLevel.number : null);');

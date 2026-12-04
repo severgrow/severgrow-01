@@ -9,6 +9,7 @@ import type { BlitzState, BlitzStore } from '../src/logic/blitz.js';
 import { DIFFICULTIES, hardOpponent } from '../src/logic/difficulty.js';
 import { apply, newMatch, viewFor } from '../../src/engine/index.js';
 import type { Card, State } from '../../src/engine/index.js';
+import { mainSource } from './helpers/main-source.js';
 
 /** The page's store is localStorage; the rule only needs get/set, so a Map is the honest fake. */
 const fakeStore = (seed: Record<string, string> = {}) => {
@@ -183,8 +184,7 @@ describe('Blitz clock', () => {
   });
 
   it('the TEMPO line is never shown on the finish card (owner, 2026-11-13)', async () => {
-    const { readFileSync } = await import('node:fs');
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     expect(main).not.toMatch(/blitzTempoLine\(|go-tempo/);
   });
 

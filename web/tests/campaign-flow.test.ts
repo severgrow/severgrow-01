@@ -31,6 +31,7 @@ import {
   tutorialLevels,
   writesCampaignRecord,
 } from '../src/logic/campaign.js';
+import { mainSource } from './helpers/main-source.js';
 
 /** A player who has won every level below `n`; `n` itself is the level they are working on. */
 const placeAt = (n: number): CampaignProgress => ({
@@ -150,7 +151,7 @@ describe('a tutorial replay is inert', () => {
 describe('the Tutorial entry is wired to the campaign, not to a copy', () => {
   const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
   const html = read('../index.html');
-  const main = read('../src/main.ts');
+  const main = mainSource();
 
   it('lives in Settings and opens its own sheet', () => {
     expect(html).toContain('id="settings-tutorial"');

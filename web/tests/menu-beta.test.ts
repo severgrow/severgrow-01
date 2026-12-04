@@ -9,13 +9,14 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BETA_GUIDE, FEEDBACK, MENU, ONLINE } from '../../src/strings.js';
+import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
 const mountSource = read('../src/feedback/mount.ts');
 /** The line's words and link are painted by ONE function, called from the menu's first layout. */
 const lineSource = read('../src/feedback/beta-line.ts');
-const mainSource = read('../src/main.ts');
+const mainSource = mainSourceText();
 
 const menuSection = html.slice(html.indexOf('<section id="menu"'), html.indexOf('</section>', html.indexOf('<section id="menu"')));
 /** The `#menu-beta` rule block from the feedback module's own CSS. */

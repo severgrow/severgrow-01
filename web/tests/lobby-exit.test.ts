@@ -18,6 +18,7 @@ import {
   leaveLobbyForMatch,
   lobbyScreensToHide,
 } from '../src/online/lobby-exit.js';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
@@ -46,7 +47,7 @@ describe('every lobby screen is known by one list', () => {
   });
 
   it('the screen change hides them all — no partial literal list can come back', () => {
-    const main = read('../src/main.ts');
+    const main = mainSource();
     // The old list: online-hub, online-waiting, online-join. The map was missing from it.
     expect(main).not.toMatch(/for \(const id of \['online-hub', 'online-waiting', 'online-join'\]\)/);
     expect(main).toMatch(/hideLobbySurfaces\(\);/);

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BUILD_TAG_CSS, buildTagOf } from '../src/feedback/build-tag.js';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
 
@@ -24,7 +25,7 @@ describe('the publish number', () => {
     expect(src).not.toMatch(/['"`]\s*test\b/i);
   });
   it('is asked for after the menu is painted, never delaying it', () => {
-    const main = read('../src/main.ts');
+    const main = mainSource();
     expect(main).toMatch(/paintBetaLine\(document\.getElementById\('menu-beta'\)\);\n\s*void paintBuildTag\(document\.getElementById\('menu-beta'\)\);/);
   });
 });

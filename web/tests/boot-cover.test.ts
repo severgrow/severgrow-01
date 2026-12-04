@@ -11,10 +11,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BOOT_COVER_MAX_MS, BOOT_COVER_FADE_MS } from '../src/player/boot-cover.js';
 import { STARTUP_FADE_MS } from '../src/player/startup.js';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
 const html = read('../index.html');
-const main = read('../src/main.ts');
+const main = mainSource();
 
 describe('the boot cover', () => {
   it('is in the HTML itself, painted before any script, for the live game (html.space-first) only', () => {

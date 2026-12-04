@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const css = read('../src/style.css');
@@ -63,7 +64,7 @@ describe('the drifting motes are soft, not blurry', () => {
   });
 
   it('the terrarium spores use the same soft fill, not a hard disc', () => {
-    const main = read('../src/main.ts');
+    const main = mainSource();
     // One gradient, referenced by every spore in the terrarium art.
     expect(main).toContain('id="tr-spore-soft"');
     const sporeFill = main.match(/class="tr-spore[^"]*"[^>]*fill="([^"]+)"/g) ?? [];

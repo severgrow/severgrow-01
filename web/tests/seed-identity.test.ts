@@ -21,6 +21,7 @@ import { createIdentityStore, IDENTITY_STORAGE_KEY } from '../src/online/identit
 import { retagSeedProofs, PENDING_SEED_PROOFS_KEY, pendingSeedProofCount, queueSeedProof } from '../src/online/seed-rewards.js';
 import type { SeedConnection } from '../src/online/seed-settle.js';
 import { settlePendingSeeds, settleQueuedSeedsOnBoot } from '../src/online/seed-settle.js';
+import { mainSource } from './helpers/main-source.js';
 
 const API = 'https://duel.test/functions/v1/duel';
 const account = { token: 'account-token', playerId: 'acct-player', displayName: 'RYK', kind: 'account' as const };
@@ -201,7 +202,7 @@ describe('the settle pays the identity that is actually playing', () => {
   it('the app start really drains the queue, so a stranded proof is paid on the next visit', () => {
     // The wiring that makes the recovery real: without this line nothing moves a proof left behind
     // by a finish card that could not reach the server, until the player wins another game.
-    const main = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+    const main = mainSource();
     // (Name by name, so a later import from the same module never breaks the check.)
     const settleImport = /import \{([^}]*)\} from '\.\/online\/seed-settle\.js';/.exec(main)?.[1] ?? '';
     // (OWNER RULE CHANGE 2026-11-16: the Practice tap no longer waits on a ticket, so the wait-budget
@@ -221,7 +222,7 @@ describe('the settle pays the identity that is actually playing', () => {
   // tap with no ticket on the shelf deals at once and the proof names its deal; nothing waits.
   it('a Practice start never waits on the network: with no ticket, the phone deals and the proof names the deal', () => {
     const settle = readFileSync(fileURLToPath(new URL('../src/online/seed-settle.ts', import.meta.url)), 'utf8');
-    const main = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+    const main = mainSource();
     expect(settle).toMatch(/export const warmSeedIdentity/);
     expect(main, 'no ticket on the shelf: this game is the deal').toMatch(/const deal = !ready && difficulty && onlineBuildEnabled\(\) && !IS_TEST \? \{ seed, botLevel: level \} : null;/);
     expect(main, 'the tap does not wait for a ticket').not.toMatch(/trainingTicketWaitMs\(|await ticketP|ensureShelfTicket\(/);

@@ -8,6 +8,7 @@ import {
   keepProgressDecision,
   parseKeepProgressMemory,
 } from '../src/player/keep-progress.js';
+import { mainSource } from './helpers/main-source.js';
 
 describe('keep-progress offer rules', () => {
   it('a guest who has not dismissed may be offered after a level clear', () => {
@@ -78,7 +79,7 @@ describe('keep-progress opens only at the end of a game, over a blurred screen (
   // game blurring the rest of the screen behind - same for account login when guest". It used to wait for
   // the result card to be put away and then show a strip at the bottom of the screen (12 s dwell).
   const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
-  const main = read('../src/main.ts');
+  const main = mainSource();
   const src = read('../src/player/keep-progress.ts') + read('../src/player/keep-progress.css');
   it('is held unless the result card is on screen, and is offered when the card is presented', () => {
     expect(main).toMatch(/keepProgress = mountKeepProgress\(\{[\s\S]*?covered: \(\) => !endScreenReady\(\)/);
@@ -115,7 +116,7 @@ describe('keep-progress details (review, 0.84)', () => {
   });
   it('never offers Sign in in a build that has no sign-in key', () => {
     expect(src).toContain('hooks.canSignIn');
-    const main = read('../src/main.ts');
+    const main = mainSource();
     expect(main).toMatch(/canSignIn: \(\) => !!document\.getElementById\('menu-login'\)/);
   });
 });

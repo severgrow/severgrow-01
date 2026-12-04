@@ -5,9 +5,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DENY_SHAKE, DENY_SHAKE_MS, DRAW_PILE_GIVE, drawFrames } from '../src/ui/feel.js';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
-const main = read('../src/main.ts');
+const main = mainSource();
 const board = read('../src/ui/board.ts');
 const ritual = read('../src/player/starter-ritual.ts');
 const px = (t: unknown) => Number(/translateX\((-?[\d.]+)px\)/.exec(String(t))?.[1] ?? 0);

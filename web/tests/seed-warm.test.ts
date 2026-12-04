@@ -2,9 +2,9 @@
 // server with one cheap read and readies its identity, so the settle that follows the last move hits a
 // warm Edge function. Best effort: it never throws, and it is once per game.
 import { describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { WARM_SEED_SERVER_AT_DECK, warmSeedServer } from '../src/online/seed-settle.js';
 import type { SeedConnection } from '../src/online/seed-settle.js';
+import { mainSource } from './helpers/main-source.js';
 
 const conn = (o: { features?: () => Promise<string[]>; peek?: unknown; ensure?: () => Promise<unknown> }) => {
   const serverFeatures = vi.fn(o.features ?? (async () => ['bots-v0.13']));
@@ -34,7 +34,7 @@ describe('wake the Seeds server before the game ends', () => {
 
   it('fires in the last turns of a game that can pay, once per game', () => {
     expect(WARM_SEED_SERVER_AT_DECK).toBeGreaterThan(0);
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     const play = main.slice(main.indexOf('function afterPlay('), main.indexOf('function afterPlay(') + 4000);
     expect(play).toMatch(/!seedServerWarmed && onlineBuildEnabled\(\)/);
     expect(play).toMatch(/p\.after\.deck\.length <= WARM_SEED_SERVER_AT_DECK/);

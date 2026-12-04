@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const cockpit = read('../src/player/smart-cockpit.css') + read('../src/player/smart-cockpit-2.css');
@@ -91,7 +92,7 @@ describe('the drawn piles are 8% bigger, without eating the middle control colum
     // main.ts caps how far the piles may travel toward the hand: the cap must include the same
     // scale the swell uses, or the bigger pile could travel into the tools. It must also refuse to
     // cap against a tools box that has not laid out yet (0 width), or it locks a wrong anchor in.
-    const main = read('../src/main.ts');
+    const main = mainSource();
     expect(main).toMatch(/--draw-pile-scale/);
     expect(main).toMatch(/const overflow = pileWidth \* \(\(drawScale - 1\) \+ drawScale \* \.035\);/);
     expect(main).toMatch(/if \(!actions\?\.offsetWidth\) \{/);

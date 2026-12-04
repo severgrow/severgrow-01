@@ -9,6 +9,7 @@ import { HELP } from '../../src/strings.js';
 import { newGame, viewFor } from '../../src/engine/index.js';
 import { matchIntel } from '../src/logic/match-intel.js';
 import { TUTORIAL_CHAPTER_IDS, TUTORIAL_CORE, tutorialLessons } from '../src/logic/tutorial-script.js';
+import { mainSource } from './helpers/main-source.js';
 
 const html = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
 const menuSection = html.slice(html.indexOf('<section id="menu"'), html.indexOf('</section>', html.indexOf('<section id="menu"')));
@@ -24,7 +25,7 @@ describe('main menu: exactly one tutorial entry', () => {
     // Owner direction (2026-10-19): levels 1-10 are the game's tutorial, so a second guided run in
     // the menu would teach the same thing twice. The entry is hidden - not deleted - on the product
     // channels, so the old tutorial can return by flipping one line.
-    const main = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+    const main = mainSource();
     expect(main).toMatch(/\$\('menu-tutorial'\)\.hidden = FEATURES\.campaign/);
     // Hidden, never removed: the press handler and its screen still exist.
     expect(main).toContain("bind('menu-tutorial'");

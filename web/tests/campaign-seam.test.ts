@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/index.js';
 import { offlineSaveKey, overridesForMatch } from '../src/logic/campaign.js';
 import { SAVE_KEY } from '../src/logic/persist.js';
+import { mainSource } from './helpers/main-source.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const files = (dir: string): string[] => {
@@ -48,7 +49,7 @@ describe('the online client cannot build a match from a config', () => {
   });
 
   it('main.ts reaches the campaign config through the seam only, for an offline match', () => {
-    const main = readFileSync(`${root}/src/main.ts`, 'utf8');
+    const main = mainSource();
     expect(main.match(/overridesForMatch\(/g) ?? []).toHaveLength(1);
     // The one match opening that takes overrides is the offline `startGame`, and the campaign level
     // is an argument of it — never a module the online layer has access to.

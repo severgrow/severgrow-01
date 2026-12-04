@@ -12,10 +12,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { LESSON, TUTORIAL_REPLAY } from '../../src/strings.js';
+import { mainSource } from './helpers/main-source.js';
 
 const names = LESSON.names;
 const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const main = read('../src/main.ts');
+const main = mainSource();
 const html = read('../index.html');
 const scripts = read('../../docs/LESSON-SCRIPTS.md');
 

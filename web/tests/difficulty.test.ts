@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DIFFICULTIES, DIFFICULTY_STEP_KEY, defaultDifficultyForLevel, hardOpponent, matchLabel, parseDifficultyStep, stepAfterGame, stepLevelFor,
 } from '../src/logic/difficulty.js';
+import { mainSource } from './helpers/main-source.js';
 
 describe('the hard opponent ceiling (the one place the top of the ladder lives)', () => {
   it('answers 9 for every seed today (the sig is kept for the rotation that comes next)', () => {
@@ -106,8 +107,7 @@ describe('the Hard top rotates the rivals in (owner, 2026-11-12)', () => {
   });
 
   it('is applied where a Practice or Blitz game starts, before its Seeds ticket is asked for', async () => {
-    const { readFileSync } = await import('node:fs');
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     const start = main.indexOf('async function startGame(');
     // THE FUNCTION's own body: it ends at the next top-level function, so the check below reads the
     // start path itself rather than a character budget that a longer comment could run past.

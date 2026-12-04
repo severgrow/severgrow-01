@@ -7,9 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { PLANET_TEACH } from '../src/online/seed-icon.js';
 import { FINAL_LESSON } from '../src/lessons/final.js';
 import { settledSeedsMessage } from '../src/ui/seed-reveal.js';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
-const main = read('../src/main.ts');
+const main = mainSource();
 const html = read('../index.html');
 const rewards = read('../src/online/seed-rewards.ts');
 const settle = read('../src/online/seed-settle.ts');

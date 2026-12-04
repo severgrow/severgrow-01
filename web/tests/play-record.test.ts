@@ -4,11 +4,10 @@
 // so the move record is no longer PRINTED. It is still COLLECTED — the history it holds cannot be
 // recovered from anywhere else — and these tests pin that it keeps being written and parsed.
 // The printed lines now live in web/tests/match-record.test.ts.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { Event } from '../../src/engine/index.js';
 import { EMPTY_PLAY, PLAY_KEY, parsePlay, recordPlay } from '../src/logic/play-record.js';
+import { mainSource } from './helpers/main-source.js';
 
 const c = (q: number, r: number) => ({ q, r });
 const game: Event[] = [
@@ -48,7 +47,7 @@ describe('the play record', () => {
 });
 
 describe('where it is wired', () => {
-  const main = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+  const main = mainSource();
 
   it('every finished game against the computer still adds its moves, beside the win/loss record', () => {
     expect(main).toMatch(/stats = recordResult\(stats, p\.after\.result, HUMAN, ladderLevel\(gameLevel\)\);\s*store\.set\(STATS_KEY, JSON\.stringify\(stats\)\);[\s\S]{0,900}store\.set\(PLAY_KEY, JSON\.stringify\(recordPlay\(parsePlay\(store\.get\(PLAY_KEY\)\), p\.after\.history \?\? \[\], HUMAN\)\)\);/);

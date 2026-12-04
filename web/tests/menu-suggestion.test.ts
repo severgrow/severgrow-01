@@ -18,10 +18,11 @@ import { CAMPAIGN_CHAPTERS } from '../../src/campaign/index.js';
 import { MENU } from '../../src/strings.js';
 import { freshProgress } from '../src/logic/campaign.js';
 import { campaignSuggested, installMenuSuggestion } from '../src/menu/suggestion.js';
+import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
-const mainSource = read('../src/main.ts');
+const mainSource = mainSourceText();
 const moduleSource = read('../src/menu/suggestion.ts');
 const styleCss = read('../src/style.css');
 

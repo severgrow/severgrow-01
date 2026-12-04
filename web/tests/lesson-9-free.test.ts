@@ -12,8 +12,6 @@
 //   * a finished lesson 9 counts in the offline record, completes the level and unlocks 10; a loss
 //     takes nothing away.
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { apply, legalActions, viewFor } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';
 import { mulberry32 } from '../../src/engine/prng.js';
@@ -32,11 +30,12 @@ import { decodeSave, encodeSave } from '../src/logic/persist.js';
 import { countsTowardRecord } from '../src/logic/stats.js';
 import { progressAfterMatch } from '../src/logic/campaign.js';
 import { playsStarterRitual } from '../src/logic/starter-ritual.js';
+import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const LEVEL = CAMPAIGN_LEVELS.find((l) => l.number === 9)!;
 const L9 = lessonFor(9)!;
 
-const mainSource = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+const mainSource = mainSourceText();
 
 /** One honest turn by the strongest chooser the bots expose — my side of the test game. */
 const choose = (s: State): Action => {

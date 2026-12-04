@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { mainSource } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const styleCss = read('../src/style.css');
@@ -153,7 +154,7 @@ describe('one leader per screen: the menu and the PLAY submenu', () => {
   });
 
   it('PLAY holds LEVEL n, then Play online, then Practice match, in that order', () => {
-    const main = read('../src/main.ts');
+    const main = mainSource();
     const list = /const PLAY_MENU_ENTRIES = \[([^\]]*)\] as const;/.exec(main);
     expect(list, 'PLAY_MENU_ENTRIES must exist').toBeTruthy();
     // Three entries: the "Levels" list was removed (owner, 2026-10-16) so the player is not offered

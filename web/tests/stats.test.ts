@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_STATS, countsTowardRecord, parseStats, recordResult, statsLine } from '../src/logic/stats.js';
 import type { GameResult } from '../../src/engine/index.js';
+import { mainSource } from './helpers/main-source.js';
 
 const res = (winner: 0 | 1 | null, scores: [number, number]): GameResult => ({ winner, reason: 'deck_exhaustion', scores });
 const W = (o: Partial<Record<number, number>> = {}) => Array.from({ length: 9 }, (_, i) => o[i + 1] ?? 0);
@@ -69,7 +68,7 @@ describe('which finished games join the offline record', () => {
   });
 
   it('is wired into the finish handler, not restated there', () => {
-    const main = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+    const main = mainSource();
     expect(main).toContain('countsTowardRecord({');
     // The old inline guard is gone: the rule lives in one place.
     expect(main).not.toMatch(/if \(p\.before\.phase !== 'GAME_OVER' && !watching && !coach\.tutorial\) \{/);

@@ -13,10 +13,11 @@ import { CAMPAIGN_LEVELS, nextCampaignLevel } from '../../src/campaign/index.js'
 import { finishLead } from '../src/logic/finish-actions.js';
 import { LESSONS, lessonFor } from '../src/lessons/lessons.js';
 import { resultTitle } from '../src/logic/log.js';
+import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
-const mainSource = read('../src/main.ts');
+const mainSource = mainSourceText();
 const goCard = html.slice(html.indexOf('<div class="go-card">'), html.indexOf('</section>', html.indexOf('<div class="go-card">')));
 /**
  * The keys block. It has its own closing marker because the planet card wraps the four keys in two

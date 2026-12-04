@@ -10,12 +10,13 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { mainSource } from './helpers/main-source.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
 const branding = read('src/player/branding.ts');
 const brandingCss = read('src/player/branding.css');
-const main = read('src/main.ts');
+const main = mainSource();
 
 const sources = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name);

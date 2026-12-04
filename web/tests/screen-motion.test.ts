@@ -3,13 +3,12 @@
 // `interface-motion.test.ts` pins the vocabulary. This test pins the CARTOGRAPHY: depth is the only
 // thing that decides a direction, the game never travels, and Reduce motion (or a boot with nothing
 // behind it) is not an animation at all. It is pure — no DOM is created here.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { INTERFACE_MOTION } from '../src/ui/interface-motion.js';
 import { SCREEN_RANK, screenArrival } from '../src/ui/screen-motion.js';
+import { mainSource } from './helpers/main-source.js';
 
-const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const main = read('../src/main.ts');
+const main = mainSource();
 
 describe('a screen change has a direction', () => {
   it('a forward move rises from below, the way back drops from above', () => {

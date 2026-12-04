@@ -23,6 +23,7 @@ import {
   starterRitualView,
 } from '../src/logic/starter-ritual.js';
 import { lessonFor, lessonIsFree, lessonOpening } from '../src/lessons/lessons.js';
+import { mainSource } from './helpers/main-source.js';
 
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
 
@@ -188,7 +189,7 @@ describe('the gathered emblem sits on the middle tile (owner, 2026-11-08)', () =
     expect(src).not.toContain("plain-wordmark.svg?url");
     expect(src).not.toContain('EASE.spring');
     expect(src).toMatch(/private layout\(\): void \{[\s\S]*?if \(this\.exiting\) return;/);
-    const main = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+    const main = mainSource();
     expect(main).toContain('centerTile: centerTileRect');
     expect(main).toContain('[data-key="0,0"]');
   });

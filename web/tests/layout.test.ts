@@ -7,6 +7,7 @@ import { BOARD_MARGIN, CENTRE_MIN, HAND_EDGE, HEIGHTS, LIVE_CARD_CEILING, SIDE_G
 import type { Box, Layout, Viewport } from '../src/logic/layout.js';
 import { setOrient } from '../src/logic/orient.js';
 import { cornerPts } from '../src/ui/geom.js';
+import { mainSource } from './helpers/main-source.js';
 
 afterEach(() => setOrient('pointy'));
 const PHONES: Viewport[] = [{ w: 360, h: 640 }, { w: 390, h: 844 }, { w: 430, h: 932 }];
@@ -360,8 +361,7 @@ describe('desktop quarters: board centred in the left half, cockpit + hand in th
     expect(computeLayout({ w: 1000, h: 620 }).quad ?? false).toBe(false);
   });
   it('the page places the cockpit on that quarter centre, and keeps it on screen', async () => {
-    const { readFileSync } = await import('node:fs');
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     // the quarters are placed by placeDesktopQuarters (measured at rest), which centreSideDock calls
     expect(main).toMatch(/measureAtRest\(document\.getElementById\('board-wrap'\), \(\) => placeDesktopQuarters\(root\)\)/);
     const fn = main.slice(main.indexOf('function placeDesktopQuarters('), main.indexOf('function placeDesktopQuarters(') + 4000);
@@ -373,7 +373,7 @@ describe('desktop quarters: board centred in the left half, cockpit + hand in th
     // owner, 2026-11-08: "the board should be higher up - same margin on top and bottom" / "a bit to the
     // right, so with right edge it touches the middle of the screen"
     const { readFileSync } = await import('node:fs');
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     const fn = main.slice(main.indexOf('function placeDesktopQuarters('), main.indexOf('function placeDesktopQuarters(') + 4000);
     expect(fn).toMatch(/innerWidth \/ 2 - restRight/);
     expect(fn).toMatch(/innerHeight \/ 2 - restMidY/);

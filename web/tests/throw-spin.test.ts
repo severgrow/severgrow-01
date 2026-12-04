@@ -13,8 +13,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PINNED } from '../src/logic/motion.js';
 import { BOOMERANG, SPIN_RATE, planBoomerang, spinSelected, throwSpinKey } from '../src/ui/throw-boomerang.js';
+import { mainSource } from './helpers/main-source.js';
 
-const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+const main = mainSource();
 
 const from = { left: 120, top: 600, width: 72, height: 100 };
 const board = { x: 300, y: 260 };

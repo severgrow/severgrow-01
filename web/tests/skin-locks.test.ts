@@ -9,10 +9,10 @@
 //   - the server's ownership answer opens what the account owns, whether or not it enforces yet.
 // This replaces "every player owns every set on /test for now" (the old first block here) and
 // "beating a chapter opens its set" for Sakura, Toxic and Cap (the old "chapter 4 opens Sakura").
-import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeDom } from './helpers/fake-dom.js';
 import type { FakeEl } from './helpers/fake-dom.js';
+import { mainSource } from './helpers/main-source.js';
 
 vi.stubGlobal('location', { pathname: '/test/', hostname: 'futasaku.com', search: '', href: 'https://futasaku.com/test/' });
 const data = new Map<string, string>();
@@ -48,7 +48,7 @@ describe('the rule, on a brand-new account', () => {
     expect(model.planetSkinOpen('colour'), 'plain colour is always open on the planet').toBe(true);
   });
   it('the unlock moment shows again (it was quiet while everything was owned)', () => {
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    const main = mainSource();
     expect(main).toContain('if (won && !skinsAllOwned()) skinUnlock?.offer(won);');
   });
 });
