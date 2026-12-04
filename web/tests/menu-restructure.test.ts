@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, MENU } from '../../src/strings.js';
 import { DIFFICULTIES } from '../src/logic/difficulty.js';
 import { FEATURES } from '../src/channel.js';
-import { mainSource as mainSourceText } from './helpers/main-source.js';
+import { functionSource, mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
@@ -98,7 +98,9 @@ describe('PLAY is a real screen, not a layer on the menu', () => {
     expect(mainSource).toMatch(/bind\('play-back', \(\) => \{[\s\S]{0,600}?showScreen\('menu'\);/);
     expect(mainSource).toMatch(/if \(same && name === 'menu' && !\$\('play-menu'\)\.hidden && !leavingPlay\) return;/);
     expect(mainSource).toMatch(/closePlayMenu\(name === 'menu'\);/);
-    expect(mainSource).toMatch(/function showScreen[\s\S]*?closePlayMenu\(\)/);
+    // showScreen itself closes the submenu (its own body, wherever it lives; the old regex ran on
+    // from showScreen to the first `closePlayMenu()` anywhere after it, thousands of lines away).
+    expect(functionSource('showScreen')).toMatch(/closePlayMenu\(/);
   });
 });
 
@@ -109,7 +111,9 @@ describe('PLAY holds exactly the three product entries, moved not copied', () =>
     // ORDER (owner, 2026-10-20): LEVEL first, Play online second. The array is appended in order, so
     // it is the DOM, tab and screen-reader order too.
     expect(mainSource).toMatch(/const PLAY_MENU_ENTRIES = \['menu-campaign', 'menu-online', 'menu-new'\] as const/);
-    expect(mainSource).toMatch(/if \(FEATURES\.campaign\) \{[\s\S]*?actions\.append\(\$\(id\)\)/);
+    // The entries are appended INSIDE the campaign gate (no closing brace in between; the old
+    // `[\s\S]*?` ran from the first `if (FEATURES.campaign) {` in the file to this append).
+    expect(mainSource).toMatch(/if \(FEATURES\.campaign\) \{[^}]*?actions\.append\(\$\(id\)\)/);
     // Each entry keeps its ONE id, so there is no second copy of the online or campaign wiring.
     for (const id of ['menu-online', 'menu-campaign', 'menu-new']) {
       expect(html.match(new RegExp(`id="${id}"`, 'g')) ?? []).toHaveLength(1);
@@ -306,7 +310,9 @@ describe('the saved-game resume is recomputed on every menu show', () => {
   });
 
   it('recomputes it OUTSIDE the "the screen did not change" guard', () => {
-    const body = mainSource.slice(mainSource.indexOf('function showScreen('), mainSource.indexOf("$('gameover').hidden = true;"));
+    // showScreen's own body (the old end marker `$('gameover').hidden = true;` no longer exists, so
+    // the slice ran to the end of the source).
+    const body = functionSource('showScreen');
     const call = body.indexOf('= syncMenuResume()');
     const gate = body.indexOf('if (!same)');
     expect(call, 'showScreen must recompute the resume').toBeGreaterThan(-1);
