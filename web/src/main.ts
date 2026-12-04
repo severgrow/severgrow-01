@@ -17,7 +17,6 @@ import type { KeepProgressController } from './player/keep-progress.js';
 import { browserStorage } from '../../server/src/client.js';
 // EXPERIMENTAL Blitz (/test/ only): presentation + wiring; its rules live in logic/blitz.ts.
 import type { BlitzPractice } from './blitz/practice.js';
-import { readAppViewport } from './ui/app-viewport.js';
 import { mountRootFlags } from './ui/root-flags.js';
 import { mountCardTip } from './ui/card-tip.js';
 import { mountMatchChat } from './online/chat/view.js';
@@ -26,8 +25,8 @@ import { getOnlineSession, isOnlineDuel, setOnlineSession } from './online/duel-
 // engine in src/engine; this file only draws, animates and listens. The game state
 // lives in a Session; the board on screen is shown through an AnimQueue whose last
 // step always matches the real state, so animations can never leave it wrong.
-import { apply, coordKey, hexDistance, legalActions, parseKey, viewFor } from '../../src/engine/index.js';
-import type { Action, Card, Player, RulesConfig, State, Tile, View } from '../../src/engine/index.js';
+import { apply, legalActions, viewFor } from '../../src/engine/index.js';
+import type { Action, Card, Player, RulesConfig, State, Tile } from '../../src/engine/index.js';
 import { coachActive, coachAdvice } from '../../src/playtest/coach.js';
 import type { Advice } from '../../src/playtest/coach.js';
 import { mistakeNudge } from './logic/mistakes.js';
@@ -42,7 +41,7 @@ import { outcomeCue } from './player/outcome-light.js';
 import type { OutcomeLight } from './player/atmosphere.js';
 import { planetSnapshot } from './online/world-planet.js';
 import { SEED_BALANCE_KEY, parseBalance } from './logic/finish-window.js';
-import { heldMoveSign, kindCards, targetHexes } from './logic/interaction.js';
+import { heldMoveSign, kindCards } from './logic/interaction.js';
 import type { Sel } from './logic/interaction.js';
 // The campaign's suggestion: a slight cream halo on PLAY and LEVEL <n> (menu/suggestion.ts).
 import { DESK_IDLE, comboFor, naturalBloomStart, paintEnter } from './logic/draw.js';
@@ -59,7 +58,7 @@ import { clearTiming, mark as markTiming, timingEnabled, timingLog } from './log
 import { PINNED, motionAllowed } from './logic/motion.js';
 import { enterSurface, interfaceMotionAllowed, resetSurface, INTERFACE_MOTION } from './ui/interface-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
-import { boardUnits, computeLayout, fanSlots, setFixedBoardOrient, THUMB } from './logic/layout.js';
+import { setFixedBoardOrient } from './logic/layout.js';
 import { mountSkinSwitch } from './online/skin-switch.js';
 import { SKIN_SWITCH, provideCampaignClears, skinPickerVisible, skinsAllOwned } from './ui/skinChoice.js';
 import { mountSkinFeel } from './ui/skin-feel.js';
@@ -132,7 +131,7 @@ import { materialLook } from './logic/materials.js';
 /** The one look (Ink and glow colours, organic shapes). */
 const theme = () => themeOf(settings.palette);
 const look = () => materialLook(settings.palette, settings.materialDetail, settings.reduceMotion);
-import { BoardView, S, centerOf } from './ui/board.js';
+import { BoardView } from './ui/board.js';
 import { mountFlourish } from './ui/flourish-fx.js';
 // BOTH boot modules start downloading together. They used to be two top-level awaits in a row, so
 // the second request did not even begin until the first had arrived: two round trips on the critical
@@ -161,7 +160,6 @@ import { askBot } from './ui/botClient.js';
 import { anim, createEffects } from './ui/effects.js';
 import { fillIcons } from './ui/icons.js';
 import { onPhotosReady } from './ui/photo.js';
-import { getOrient } from './logic/orient.js';
 import { Sound, setHapticsGate, soundRemoved, soundTestMode, vibrate } from './ui/sound.js';
 import { RecordedFx } from './ui/recorded.js';
 import { TurnPill } from './ui/turnpill.js';
@@ -210,6 +208,7 @@ import { mountSession } from './app/session.js';
 import { mountContinueGame } from './app/continue-game.js';
 import { mountTutorial } from './app/tutorial.js';
 import { mountStartGame } from './app/start-game.js';
+import { mountCameraFit } from './app/camera-fit.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -930,124 +929,21 @@ async function mountPlayerEnhancements() {
   }
 }
 
-/**
- * Thumb layout v2, smart overlap (test copy only): the board may reach under the fan's band by
- * up to 15% of its height, but only where every hex under a card is empty or rock, far from
- * anything that could be played there this turn (my network: 4 hexes, a Bloom's reach; the
- * opponent's: 1), with no tile, home, gold hex, target highlight or Bloom painting under a card.
- * Worked out when the board changes (not every frame); a change re-lays the page with a short
- * crossfade. Anything that would end up under a card cancels it at once.
- */
-/**
- * The test copy's smart camera (lab-mode/camera.ts): what it needs on every render. DEFAULT_TILE
- * is the classic board's tile (hexagon radius 3) on this screen with the current layout.
- */
-function feedCamera(v: View) {
-  if (!session || !camera) return;
-  const r = board.svg.getBoundingClientRect();
-  if (r.width === 0) return;
-  // the classic board's drawing area (board units, logic/layout.ts boardUnits for radius 3)
-  const halfLong = Math.sqrt(3) * S * 3 + (Math.sqrt(3) / 2) * S + 2;
-  const halfShort = 1.5 * S * 3 + S + 2;
-  const flat = getOrient() === 'flat';
-  const cw = 2 * (flat ? halfShort : halfLong);
-  const chh = 2 * (flat ? halfLong : halfShort);
-  // (on phones the map runs on under the cards: the window above them is what counts)
-  const winH = r.height - (parseFloat(getComputedStyle($('board-wrap')).getPropertyValue('--cam-under')) || 0);
-  const defaultTile = Math.sqrt(3) * S * Math.min(r.width / cw, winH / chh);
-  const shown = queue.board;
-  const tiles = Object.entries(shown).flatMap(([k, t]) => (t ? [{ key: k, owner: t.owner, ...centerOf(k) }] : []));
-  const last = session.state.history?.at(-1);
-  const recent = !last ? [] : last.t === 'Bloom' ? last.hexes.map((c) => centerOf(coordKey(c))) : 'coord' in last && last.coord ? [centerOf(coordKey(last.coord as { q: number; r: number }))] : [];
-  const centres = new Map(Object.keys(v.board).map((k) => [k, centerOf(k)] as const));
-  camera.update(
-    {
-      tiles,
-      me: HUMAN,
-      recent,
-      turnKey: `${session.state.turnNumber}`,
-      defaultTile,
-      canMove: !busy() && !draw.shape.length && !draw.ptr && draw.desk.phase === 'idle',
-    },
-    centres,
-  );
-}
-
-function checkOverlap(v: View) {
-  if (!session || !thumbLayout) return;
-  const { w, h } = readAppViewport();
-  const cfg = session.state.config;
-  const maxHand = cfg.handSize + 1;
-  const side = thumbLayout.side;
-  // things under a card right now (highlights, a Bloom being painted) cancel it whatever the board
-  const live = new Set<string>([...(session.sel.card !== null || session.sel.kind !== null ? targetHexes(v, session.legal, session.sel) : []), ...draw.shape]);
-  const key = session.state;
-  if (overlapFor === key && live.size === 0) return;
-  overlapFor = key;
-  const st = session.state;
-  const mine: { q: number; r: number }[] = [];
-  const theirs: { q: number; r: number }[] = [];
-  for (const [k, t] of Object.entries(st.board)) if (t) (t.owner === HUMAN ? mine : theirs).push(parseKey(k));
-  const forbidden = (k: string) => {
-    const c = parseKey(k);
-    if (st.board[k] || st.terrain[k] === 'rich' || live.has(k)) return true;
-    return mine.some((m) => hexDistance(m, c) <= 4) || theirs.some((m) => hexDistance(m, c) <= 1);
-  };
-  const base = computeLayout({ w, h, ...safeArea() }, cfg.boardRadius, maxHand, side, 0);
-  // only worth it when the board is held back by the height (else it can't grow)
-  let pick = 0;
-  // (while the camera is zoomed in, the fan stays below the board: the visible window decides)
-  const camWhole = !camera || camera.isWhole();
-  if (camWhole && base.board.w < base.zone.w - 1) {
-    const most = Math.floor(base.board.h * THUMB.overlapMax);
-    for (const f of [1, 0.75, 0.5, 0.25]) {
-      const o = Math.floor(most * f);
-      if (o < 8) continue;
-      const l = computeLayout({ w, h, ...safeArea() }, cfg.boardRadius, maxHand, side, o);
-      if (l.orient !== getOrient()) continue;
-      const u = boardUnits(cfg.boardRadius, l.orient);
-      const t = l.thumb!;
-      const cards = fanSlots(t, maxHand).map((p) => ({ x: l.dock.x + p.x, y: l.dock.y + p.y, a: (-p.rot * Math.PI) / 180 }));
-      const R = S * 0.95 * l.scale;
-      const hw = t.card.w / 2 + R;
-      const hh = t.card.h / 2 + R + THUMB.lift;
-      const under = (k: string) => {
-        const c = centerOf(k);
-        const x = l.board.x + (c.x - u.x0) * l.scale;
-        const y = l.board.y + (c.y - u.y0) * l.scale;
-        return cards.some((cd) => {
-          const dx = x - cd.x;
-          const dy = y - cd.y;
-          const rx = dx * Math.cos(cd.a) - dy * Math.sin(cd.a);
-          const ry = dx * Math.sin(cd.a) + dy * Math.cos(cd.a);
-          return Math.abs(rx) <= hw && Math.abs(ry) <= hh;
-        });
-      };
-      // the piles sit at the dock's top left: they may lie over the map only where the cards may
-      const pl = { x: l.dock.x + t.piles.x, y: l.dock.y + t.piles.y, w: t.piles.w, h: t.piles.h };
-      const underPiles = (k: string) => {
-        const c = centerOf(k);
-        const x = l.board.x + (c.x - u.x0) * l.scale;
-        const y = l.board.y + (c.y - u.y0) * l.scale;
-        return x > pl.x - R && x < pl.x + pl.w + R && y > pl.y - R && y < pl.y + pl.h + R;
-      };
-      if (Object.keys(st.board).every((k) => !forbidden(k) || (!under(k) && !underPiles(k)))) {
-        pick = o;
-        break;
-      }
-    }
-  }
-  if (pick !== thumbOverlap) {
-    thumbOverlap = pick;
-    layoutKey = '';
-    // a short crossfade while the board takes its new size
-    const wrap = $('board-wrap');
-    wrap.classList.remove('relayout-fade');
-    void wrap.offsetWidth;
-    wrap.classList.add('relayout-fade');
-    requestAnimationFrame(() => render());
-  }
-}
+// ---------- the test copy's smart camera and thumb overlap: feedCamera, checkOverlap (app/camera-fit.ts) ----------
+const { feedCamera, checkOverlap } = mountCameraFit({
+  board,
+  busy: () => busy(),
+  render: () => render(),
+  safeArea: () => safeArea(),
+  get camera() { return camera; },
+  get draw() { return draw; },
+  get layoutKey() { return layoutKey; }, set layoutKey(v) { layoutKey = v; },
+  get overlapFor() { return overlapFor; }, set overlapFor(v) { overlapFor = v; },
+  get queue() { return queue; },
+  get session() { return session; },
+  get thumbLayout() { return thumbLayout; },
+  get thumbOverlap() { return thumbOverlap; }, set thumbOverlap(v) { thumbOverlap = v; },
+});
 
 let warmDiag: { cold: boolean; waitedMs: number } | null = null;
 
