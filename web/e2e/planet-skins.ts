@@ -31,7 +31,7 @@ const me = '11111111-1111-4111-8111-111111111111';
 // so any magenta left on a skinned tile at ANY radius is the owner's colour bleeding through.
 const MY_COLOUR = '#c0247e';
 const OWNER_RGB = [192, 36, 126];
-const claim = (cellId: string, ownerId: string, skin?: 'forest' | 'ash' | 'water' | 'toxic' | 'void') => ({
+const claim = (cellId: string, ownerId: string, skin?: 'forest' | 'ash' | 'water' | 'toxic' | 'sakura') => ({
   cellId, ownerId, ownerName: ownerId === me ? 'Cedar' : 'Rival', ownerLevel: 3,
   ownerTag: '', colour: ownerId === me ? MY_COLOUR : '#c18a75', claimedAt: 1,
   ...(skin ? { skin } : {}),
@@ -44,9 +44,11 @@ const claims = [
   ...mine.map((id) => claim(id, me, 'forest')),
   claim('2,1', 'ash-owner', 'ash'), claim('3,0', 'water-owner', 'water'),
   claim('-1,2', 'toxic-owner', 'toxic'), claim('-2,0', 'older-owner'),
-  // THE OVERHANG (owner, 2026-12-03: "try to respect the tiles spills even on the planet"): a Void
-  // holding away from my land, whose galaxy pictures rise over the tiles above them.
-  ...['5,-4', '6,-4', '5,-3', '6,-3', '7,-4', '7,-3', '5,-2', '6,-2', '7,-2'].map((id) => claim(id, 'void-owner', 'void')),
+  // THE OVERHANG (owner, 2026-12-03: "try to respect the tiles spills even on the planet"): a Sakura
+  // holding away from my land, whose blossom trees rise over the tiles above them. (It was a Void
+  // holding until the owner had Void's cloud tile cut to its hex, 2026-12-04: "crop it to hex
+  // identical to other tiles with no spill". Since then only Sakura and Cap tiles overhang.)
+  ...['5,-4', '6,-4', '5,-3', '6,-3', '7,-4', '7,-3', '5,-2', '6,-2', '7,-2'].map((id) => claim(id, 'sakura-owner', 'sakura')),
 ];
 const world = { version: WORLD_VERSION, revision: 1, cost: 100, challengeStake: 0,
   cells: seenWorld(claims.map(c => c.cellId)), claims };
@@ -328,7 +330,7 @@ try {
   assert.ok(repainted >= Math.ceil(moved.length * 0.7), `picking Water must repaint my land on the planet at once: ${moved.join(',')}`);
   const overhangs = await page.evaluate(() => (window as any).__severgrow.planet().overhangs as number);
   console.log(`Planet skins: ${overhangs} tiles lay their overhang over the tiles above`);
-  assert.ok(overhangs > 0, 'the Void holding\'s rising art is laid over its neighbours on /test');
+  assert.ok(overhangs > 0, 'the Sakura holding\'s rising art is laid over its neighbours on /test');
   // AT REST WITH THE OVERHANG ON (docs/PERFORMANCE-RELIABILITY-2026-11.md): once settled, the planet
   // requests no frame and uploads no texture, overhang pass included.
   await page.waitForFunction(() => !(window as any).__severgrow.planet().pendingFrame, undefined, { timeout: 10000 });
