@@ -91,7 +91,7 @@ loosening the measurement. Record new measurements in that doc, not in a new one
 
 - `web/src/main.ts` wires UI; `web/src/logic/` holds input, save, guidance; `web/src/player/` holds
   presentation; `web/src/ui/` draws board, cards, effects and sound; `web/src/online/` is the online
-  layer (Territory is `world-view.ts`); `server/src/` is the API (Seeds economy in `server/src/seeds/`).
+  layer (Territory is `world-view.ts` and its parts in `web/src/online/world/`); `server/src/` is the API (Seeds economy in `server/src/seeds/`).
 - New features go in their own module with a `mountX(hooks)` function; `main.ts` only wires them in.
   Don't add module-level state or feature code to `main.ts`.
 - A feature's CSS lives with the feature, scoped under its root id. Beware `.x svg` selectors: the board

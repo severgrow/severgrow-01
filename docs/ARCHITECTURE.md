@@ -165,6 +165,27 @@ never shows the other seat's private deck draw. The online adapter already norma
 direct model callers must be safe too. Compatibility copy conversion must exclude player content.
 `git show 515fbc6c:docs/history/FOUNDATION-0.81.md` (retired in 0.9) records that pass's checkpoint and evidence.
 
+## The Planet (Territory): world-view.ts and web/src/online/world/
+
+`online/world-view.ts` is THE PLANET's view: it owns the view's live state (camera, selection, the
+world it last painted, timers) and the order things happen in. In 0.9 pass 2 (2026-12-04) its larger
+areas moved unchanged into parts under `online/world/`:
+
+| Part | What it holds |
+| --- | --- |
+| `world/geometry.ts` | Pure maths: the hex grid in world units, the camera box and its rules, screen mapping, the panel crop. No state. |
+| `world/map-paint.ts` | Painting: hands the map to the globe on the Planet build; builds the flat SVG world otherwise. |
+| `world/map-gestures.ts` | Pan, pinch, wheel, tap and double tap on the flat SVG map (the globe owns its own input). |
+| `world/tile-bar.ts` | Selecting a tile and the keys under it (grow, sell, challenge, profile, sign in). |
+| `world/panes.ts` | MENU's key row and its one window (ranking, achievements). |
+| `world/challenges.ts` | The challenge layer on the map and the rail of challenge chips. |
+| `world/challenge-sheet.ts` | The one challenge dialog and its once-a-second clock while it is up. |
+
+A part keeps its own code and state and borrows everything else through the view's `lend` accessors
+(getters, so it never holds a copy). Tests that read the view as text use `worldViewSource()`, which
+reads world-view.ts followed by every part. The performance rules in
+`docs/PERFORMANCE-RELIABILITY-2026-11.md` apply to the parts exactly as to the view.
+
 ## Working in parallel
 
 - One branch per piece of work, ideally in its own `git worktree`; never work in another agent's
@@ -182,6 +203,10 @@ direct model callers must be safe too. Compatibility copy conversion must exclud
 - UI changes: the matching `web/e2e/*.ts` browser suite(s). CI runs the browser matrix in
   `.github/workflows/ci.yml` (including `lessons-3`, `cut-severe`, `futa04-motion`); the live deploy
   waits for it.
+- Server changes that touch the database: the real-Postgres suites
+  (`server/tests/*postgres*.integration.test.ts`) run on two throwaway, offline databases:
+  `bash scripts/throwaway-db.sh up` (needs Docker), then `down`. CI runs them in
+  `.github/workflows/database.yml`. Never point them at the real project.
 - Engine changes: `tests/engine/`, `tests/determinism/` and the bot/campaign simulations in `tests/`
   must give identical results for the same seeds — never regenerate an expected result to make a
   test pass.
