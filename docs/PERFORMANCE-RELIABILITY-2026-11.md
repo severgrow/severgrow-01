@@ -1084,3 +1084,20 @@ elements). A selector-timing trace (Chrome `SelectorStats`, 2 runs per build) fi
 behind it: total selector matching is 477 → 522 ms of those ~2,100–2,500 ms, the largest single
 increase is 5 ms per run (`.guide-arrow svg`), and match attempts rise the same 3.6% on every
 page-wide selector: a little more matching overall, not one costly rule. The minified builds the game ships do not show it (table above).
+
+**The phone-Back module** (`web/src/platform/back-closes-sheet.ts`, `11b0689f`) adds six listeners
+at start-up (window `popstate` and `pageshow`; document `click`, `keydown`, `focusin`, `focusout`)
+and two one-shot timers after a tap, a key or a focus move. Nothing at rest. Before = `60d64f9c`
+(pass 2), after = branch head `974113d9`, `futa05` builds, serial:
+
+- `web/e2e/performance-lifecycle.ts`, two runs each, alternating: no frames at rest on either
+  (board idle, menu asleep, Planet at rest and with 3,000 tiles: rAF 0), none scheduled while
+  hidden. Median task ms per second: board idle 10.8 → 7.2, menu asleep 5.7 → 4.2, Planet at rest
+  10.3 → 10.9, with 3,000 tiles 14.0 → 11.0, drag + zoom 834.5 → 821.8, hidden 62.5 → 41.3; 10
+  navigations 106 → 105 `/v1/` requests. Level. Listeners +6 at every step: the module's own six.
+- `web/e2e/performance-offline-soak.ts` (3 games): no errors; heap after game 1 / 2 / 3 13.62 /
+  14.41 / 14.71 MB before, 13.63 / 14.45 / 14.73 MB after; listeners 593 / 608 / 618 → 599 / 614 /
+  624 (the same six, the same growth per game), nodes +3.
+
+Not re-run: `territory-smooth` (nothing on the Planet's gestures changed), the online soak, and
+anything on a real phone.
