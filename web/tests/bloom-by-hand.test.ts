@@ -36,7 +36,7 @@ describe('bloom by hand', () => {
     // an undo stop; what this pins is unchanged — the held pick is dropped the moment a move is made.
     expect(main).toMatch(/function humanPlay\(a: Action(?:, opts: \{[^}]*\} = \{\})?\) \{\s*(?:app\.)?bloomPick = \[\];/);
     expect(main).toMatch(/session = new Session\(state, HUMAN, log, base\);\s*(?:app\.)?bloomPick = \[\];/);
-    expect(main).toMatch(/bloomMenu = false;\s*bloomPick = \[\];/);
+    expect(main).toMatch(/bloomMenu = false;\s*(?:app\.)?bloomPick = \[\];/);
     expect(main).toMatch(/function cancelSel\(\) \{\s*(?:app\.)?bloomPick = \[\];/);
     // Beta 0.8 (owner, 2026-11-06, play through): 'outside my Grow step' now also means 'while an animation I
     // must watch plays' (blocking()), not any animation: my own move playing keeps the pick.
