@@ -1099,5 +1099,12 @@ and two one-shot timers after a tap, a key or a focus move. Nothing at rest. Bef
   14.41 / 14.71 MB before, 13.63 / 14.45 / 14.73 MB after; listeners 593 / 608 / 618 → 599 / 614 /
   624 (the same six, the same growth per game), nodes +3.
 
+After the release gate's catch, the module stopped moving history by itself (`1a794335`: same
+listeners and timers, one history step fewer). One more `performance-lifecycle` run on that build:
+no frames at rest (board idle, menu asleep, Planet at rest and with 3,000 tiles), none scheduled
+while hidden; median task ms per second board idle 5.5, menu asleep 4.0, Planet at rest 8.5, with
+3,000 tiles 13.7, hidden 51.4, against 5.6 / 4.1 / 12.6 / 11.8 / 56.9 on the build measured above
+in the same window. Level.
+
 Not re-run: `territory-smooth` (nothing on the Planet's gestures changed), the online soak, and
 anything on a real phone.
