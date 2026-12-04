@@ -3123,11 +3123,14 @@ html.futasaku-product #profile-scrim { background: color-mix(in srgb, var(--c-bg
 }
 /* A SWITCH STAYS ON ITS LABEL'S LINE (0.9 polish, 2026-12-04): a long label ("Share anonymous usage
    stats") pushed its switch onto a line of its own at 320px, under the words it answers. A switch
-   is small and fixed, so its label wraps inside the row instead and the switch keeps its place. */
-.row:has(> input[type='checkbox']) {
+   is small and fixed, so its label wraps inside the row instead and the switch keeps its place.
+   (The rows carry the class `switch-row`. Not `.row:has(> input[type='checkbox'])`: in Chrome that
+   selector made every card redraw re-check spans across the page, +23% style work in the effects
+   measurement; web/tests/settings-switch-row.test.ts keeps it out.) */
+.row.switch-row {
   flex-wrap: nowrap;
 }
-.row:has(> input[type='checkbox']) > span {
+.row.switch-row > span {
   flex: 1 1 0;
 }
 .row > .seg,

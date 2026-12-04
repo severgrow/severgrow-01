@@ -770,18 +770,18 @@
              controls stay in the markup but are never shown. -->
         <div id="sound-settings">
         <h3 data-copy="soundHeading"></h3>
-        <label class="row"><span data-copy="sound"></span><input type="checkbox" data-setting="sound" /></label>
+        <label class="row switch-row"><span data-copy="sound"></span><input type="checkbox" data-setting="sound" /></label>
         <div id="music-removed" hidden>
-        <label class="row" data-only="classic"><span data-copy="music"></span><input type="checkbox" data-setting="music" /></label>
+        <label class="row switch-row" data-only="classic"><span data-copy="music"></span><input type="checkbox" data-setting="music" /></label>
         </div><!-- /music-removed -->
         </div><!-- /sound-settings -->
-        <label class="row" id="vibration-row"><span id="vibration-label"></span><input type="checkbox" data-setting="vibration" /></label>
+        <label class="row switch-row" id="vibration-row"><span id="vibration-label"></span><input type="checkbox" data-setting="vibration" /></label>
         <h3 data-copy="motionHeading"></h3>
-        <label class="row"><span data-copy="reduceMotion"></span><input type="checkbox" data-setting="reduceMotion" /></label>
-        <label class="row"><span data-copy="largeText"></span><input type="checkbox" data-setting="largeText" /></label>
+        <label class="row switch-row"><span data-copy="reduceMotion"></span><input type="checkbox" data-setting="reduceMotion" /></label>
+        <label class="row switch-row"><span data-copy="largeText"></span><input type="checkbox" data-setting="largeText" /></label>
         <!-- ANONYMOUS USAGE STATS (launch readiness, 2026-11-23): on by default, off stops all counting on
              this device (web/src/online/activity-sync.ts). Not a game setting: its own key, its own row. -->
-        <label class="row" id="share-stats-row"><span data-copy="shareStats"></span><input type="checkbox" id="share-stats" /></label>
+        <label class="row switch-row" id="share-stats-row"><span data-copy="shareStats"></span><input type="checkbox" id="share-stats" /></label>
         <!-- THE TUTORIAL (owner, 2026-10-24): the first nine campaign levels, replayable from
              Settings. It is an ENTRY POINT to the same level objects the campaign plays, not a
              second copy: main.ts builds the tiles from `tutorialLevels()` and starts them through
@@ -794,13 +794,13 @@
         </button>
         <h3 data-copy="playingHeading" data-only="classic"></h3>
         <div class="row" data-only="classic"><span data-copy="confirmMoves"></span><div class="seg" role="radiogroup" aria-label="Confirm drawn moves" id="confirm-seg"></div></div>
-        <label class="row" data-only="classic"><span data-copy="autoSkip"></span><input type="checkbox" data-setting="autoSkip" /></label>
+        <label class="row switch-row" data-only="classic"><span data-copy="autoSkip"></span><input type="checkbox" data-setting="autoSkip" /></label>
         <details class="settings-lab" id="settings-look" data-only="classic">
           <summary><span><strong data-copy="lookGroup"></strong><small data-copy="lookGroupHint"></small></span><span class="lab-chevron" aria-hidden="true">⌄</span></summary>
           <div class="lab-inside">
             <div class="row"><span data-copy="materialDetail"></span><div class="seg" role="radiogroup" aria-label="Material detail" id="detail-seg"></div></div>
             <div class="row"><span data-copy="topGlow"></span><div class="seg" role="radiogroup" aria-label="Top-rank glow" id="glow-seg"></div></div>
-            <label class="row"><span data-copy="eyeCandy"></span><input type="checkbox" data-setting="eyeCandy" /></label>
+            <label class="row switch-row"><span data-copy="eyeCandy"></span><input type="checkbox" data-setting="eyeCandy" /></label>
             <!-- SPEED IS NOT OFFERED WHERE IT CANNOT BE KEPT (owner, 2026-11-15: "remove the Speed
                  control instead — don't show a setting that doesn't stick"). On the Futasaku channels
                  `speed` is a fixed default (logic/settings.ts, ESSENTIAL_SETTINGS), so this row is
@@ -827,9 +827,9 @@
           <summary><span><strong data-copy="helpGroup"></strong><small data-copy="helpGroupHint"></small></span><span class="lab-chevron" aria-hidden="true">⌄</span></summary>
           <div class="lab-inside">
             <!-- the Step guidance row is injected here by player/guide.ts -->
-            <label class="row"><span data-copy="placementList"></span><input type="checkbox" data-setting="placementList" /></label>
-            <label class="row"><span data-copy="weakSpots"></span><input type="checkbox" data-setting="weakSpots" /></label>
-            <label class="row"><span data-copy="weakPulse"></span><input type="checkbox" data-setting="weakPulse" /></label>
+            <label class="row switch-row"><span data-copy="placementList"></span><input type="checkbox" data-setting="placementList" /></label>
+            <label class="row switch-row"><span data-copy="weakSpots"></span><input type="checkbox" data-setting="weakSpots" /></label>
+            <label class="row switch-row"><span data-copy="weakPulse"></span><input type="checkbox" data-setting="weakPulse" /></label>
             <button id="restart-tutorial" class="btn ghost small" type="button" data-copy="restartTutorial"></button>
           </div>
         </details>
