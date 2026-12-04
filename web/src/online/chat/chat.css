@@ -14,8 +14,10 @@
    Absolute placement leaves the cockpit layout intact. */
 #smart-panel > #match-chat-toggle {left:0;right:auto;top:calc(-1 * (var(--control-size,44px) + var(--control-gap,4px)));width:var(--control-size,44px);height:var(--control-size,44px);min-width:var(--control-size,44px);min-height:var(--control-size,44px);margin:0;padding:0;box-sizing:border-box;border:0;border-radius:12px;background:transparent;color:var(--control-ivory,#f5edda);box-shadow:none;touch-action:manipulation;}
 #smart-panel > #match-chat-toggle svg {position:relative;width:21px;height:21px;z-index:1;opacity:.94;}
-#smart-panel > #match-chat-toggle:is(:hover,:focus-visible,[aria-expanded='true']) {color:#fff1cf;}
-#smart-panel > #match-chat-toggle:is(:hover,:focus-visible,[aria-expanded='true']) svg {filter:drop-shadow(0 0 5px var(--light-bloom,rgba(196,150,88,.45)));}
+#smart-panel > #match-chat-toggle:is(:focus-visible,[aria-expanded='true']) {color:#fff1cf;}
+@media (hover: hover) { #smart-panel > #match-chat-toggle:hover {color:#fff1cf;} }
+#smart-panel > #match-chat-toggle:is(:focus-visible,[aria-expanded='true']) svg {filter:drop-shadow(0 0 5px var(--light-bloom,rgba(196,150,88,.45)));}
+@media (hover: hover) { #smart-panel > #match-chat-toggle:hover svg {filter:drop-shadow(0 0 5px var(--light-bloom,rgba(196,150,88,.45)));} }
 #smart-panel > #match-chat-toggle:focus-visible {outline:none;}
 #smart-panel > .match-chat-preview {position:absolute;top:auto;left:0;right:auto;bottom:calc(100% + var(--control-size,44px) + var(--control-gap,4px) + 8px);color:#e8ddc5;box-sizing:border-box;}
 #match-chat-toggle[aria-expanded='true']{visibility:hidden;pointer-events:none;}
@@ -37,7 +39,7 @@
 .match-chat-head-keys{display:flex;flex:none;}
 .match-chat-head h2 {font:inherit;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin:0;}
 .match-chat button {font:inherit;color:inherit;border:1px solid #e8ddc529;background:transparent;border-radius:7px;min-height:44px;padding:6px 10px;cursor:pointer;touch-action:manipulation;}
-.match-chat button:hover {background:#e8ddc50c;}
+@media (hover: hover) { .match-chat button:hover {background:#e8ddc50c;} }
 .match-chat button:active:not([data-pressed='true']) {background:#e8ddc51a;}
 .match-chat button:focus-visible,.match-chat input:focus-visible,.match-chat select:focus-visible {outline:2px solid #e8ddc5;outline-offset:-3px;}
 .match-chat button:disabled {opacity:.36;cursor:default;transform:none;}

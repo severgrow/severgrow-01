@@ -230,7 +230,8 @@ html.futa04-tutorial .cam-fade { opacity: 0 !important; }
 #futasaku-glass .intel-tips, #futasaku-glass .intel-rules { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
 #futasaku-glass :is(.intel-tip, .intel-rule) { display:block; width:100%; box-sizing:border-box; margin:0; border:0; border-radius:11px; text-align:left;
   background:rgba(242, 237, 228,.045); color:#f0e9dc; cursor:pointer; transition:background-color 160ms ease; -webkit-tap-highlight-color:transparent; }
-#futasaku-glass :is(.intel-tip, .intel-rule):is(:hover,:focus-visible) { background:rgba(242, 237, 228,.08); outline:none; }
+#futasaku-glass :is(.intel-tip, .intel-rule):focus-visible { background:rgba(242, 237, 228,.08); outline:none; }
+@media (hover: hover) { #futasaku-glass :is(.intel-tip, .intel-rule):hover { background:rgba(242, 237, 228,.08); outline:none; } }
 #futasaku-glass :is(.intel-tip, .intel-rule):focus-visible { box-shadow:0 0 0 2px rgba(232,221,201,.7); }
 /* A tip is an INSTRUMENT readout: a verdict row, a headline, the decision it implies, and the
    facts behind it. Kind and severity are carried by the word, the glyph and the fill, never by a

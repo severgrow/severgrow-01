@@ -65,9 +65,12 @@ html.futa04-information .dock #futa04-box :is(#smart-context,#futa04-actions > .
 html.futa04-information #futa04-box #smart-context { grid-column:3; grid-row:1; cursor:pointer; }
 html.futa04-information #futa04-box #smart-context svg { width:21px; height:21px; }
 html.futa04-information .dock #futa04-box :is(#smart-context,#futa04-actions > .hand-slot) :is(svg,.i) { opacity:.94; }
-html.futa04-information #futa04-box #smart-context:is(:hover,:focus-visible,[aria-expanded='true']) {
+html.futa04-information #futa04-box #smart-context:is(:focus-visible,[aria-expanded='true']) {
   color:#fff1cf; box-shadow:0 0 9px var(--light-bloom,rgba(196,150,88,.22));
 }
+@media (hover: hover) { html.futa04-information #futa04-box #smart-context:hover {
+  color:#fff1cf; box-shadow:0 0 9px var(--light-bloom,rgba(196,150,88,.22));
+} }
 /* NO lit state on the Skip key (owner, 2026-10-15: "skip is highlighted on every grow — remove;
    i just wanted it to be possible during grow, but not extra highlighted"). Skip is therefore
    styled by the base key rule above, exactly like Draw/Grow/Blast, and no longer brightens its

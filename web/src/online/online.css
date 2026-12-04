@@ -274,7 +274,7 @@
   border: 1px solid transparent; box-shadow: inset 0 1px 0 rgb(255 255 255 / .05);
 }
 .online-row-key svg { width: 20px; height: 20px; }
-.online-row-key:hover { background: rgb(28 29 30 / .7); }
+@media (hover: hover) { .online-row-key:hover { background: rgb(28 29 30 / .7); } }
 .online-row-key:active { box-shadow: inset 0 2px 5px rgb(0 0 0 / .45); }
 .online-row-key:focus-visible { outline: 2px solid #ffe1a7; outline-offset: 2px; }
 /* The opponent already asked: the swords are gold and lit, waiting for this player. */

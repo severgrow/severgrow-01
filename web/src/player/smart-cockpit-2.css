@@ -216,7 +216,7 @@ html.futa04-information #smart-selector button {
 html.futa04-information #smart-selector button:first-child { background:rgba(196,150,88,.10); }
 /* No drawn contour on hover (owner, 2026-11-11: "no contours ... ever, except where specifically
    planned"): the key's surface brightens. A keyboard focus keeps its ring (accessibility). */
-html.futa04-information #smart-selector button:hover { background:rgba(196,150,88,.2); }
+@media (hover: hover) { html.futa04-information #smart-selector button:hover { background:rgba(196,150,88,.2); } }
 html.futa04-information #smart-selector button:focus-visible { background:rgba(196,150,88,.2); outline:2px solid #ffe1a7; outline-offset:2px; }
 html.futa04-information #smart-selector button svg { width:19px; height:19px; }
 html.futa04-information #smart-selector .futa04-combination { display:flex; flex-wrap:nowrap; gap:1px; max-width:40px; }
@@ -241,9 +241,12 @@ html.futa04-information #smart-bloom-button {
   /* The recipe is sized against the control it lives in (see the fit rules below). */
   container-type:inline-size;
 }
-html.futa04-information #smart-bloom-button:is(:hover,:focus-visible,[aria-expanded='true']) {
+html.futa04-information #smart-bloom-button:is(:focus-visible,[aria-expanded='true']) {
   filter:brightness(1.18);
 }
+@media (hover: hover) { html.futa04-information #smart-bloom-button:hover {
+  filter:brightness(1.18);
+} }
 html.futa04-information #smart-bloom-button:focus-visible { outline:2px solid #ffe1a7; outline-offset:2px; }
 /* Quiet TE-style corner ticks + soft brightness pulse on the recipe (button stays frameless). */
 html.futa04-information #smart-bloom-button::before,
@@ -323,7 +326,7 @@ html.futa04-information #smart-bloom-selector button {
   border:0; border-radius:0; padding:3px 6px;
   background:transparent; color:var(--control-ivory); touch-action:none;
 }
-html.futa04-information #smart-bloom-selector button:hover .futa04-combination { filter:brightness(1.2); }
+@media (hover: hover) { html.futa04-information #smart-bloom-selector button:hover .futa04-combination { filter:brightness(1.2); } }
 html.futa04-information #smart-bloom-selector button:focus-visible { outline:1px solid var(--control-amber); outline-offset:-2px; }
 html.futa04-information #futa04-box #smart-bloom-selector .futa04-combination { display:flex; flex-wrap:nowrap; gap:3px; }
 html.futa04-information #futa04-box #smart-bloom-selector .futa04-mini-card { flex:0 0 20px; width:20px; min-width:20px; height:34px; padding:2px; }

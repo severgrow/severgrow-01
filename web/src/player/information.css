@@ -54,8 +54,8 @@ html.futa04-information #hand .card.futa04-bloom-pick {
   color: var(--c-muted); background: transparent; border: 1px solid var(--c-line);
   opacity: .6; text-decoration: none;
 }
-.futa04-information #moves .futa04-skip:hover,
 .futa04-information #moves .futa04-skip:focus-visible { opacity: 1; }
+@media (hover: hover) { .futa04-information #moves .futa04-skip:hover { opacity: 1; } }
 .futa04-information .futa04-combination { display: inline-flex; align-items: center; gap: 2px; }
 .futa04-information .futa04-mini-card {
   display: grid; place-items: center; width: 14px; height: 28px; border: 1px solid currentColor;
@@ -537,9 +537,12 @@ html.futa04-information .dock #futa04-box :is(#futa04-actions > .hand-slot, #mov
 html.futa04-information .dock #futa04-box :is(#futa04-actions > .hand-slot, #moves .futa04-hardware-control) :is(svg,.i) {
   display: block; width: 21px; height: 21px;
 }
-html.futa04-information .dock #futa04-box :is(#futa04-actions > .hand-slot, #moves .futa04-hardware-control):is(:hover,:focus-visible,[aria-pressed='true'],.on) {
+html.futa04-information .dock #futa04-box :is(#futa04-actions > .hand-slot, #moves .futa04-hardware-control):is(:focus-visible,[aria-pressed='true'],.on) {
   color: #fff1cf; box-shadow: 0 0 9px rgba(196,150,88,.22);
 }
+@media (hover: hover) { html.futa04-information .dock #futa04-box :is(#futa04-actions > .hand-slot, #moves .futa04-hardware-control):hover {
+  color: #fff1cf; box-shadow: 0 0 9px rgba(196,150,88,.22);
+} }
 html.futa04-information .dock #futa04-box :is(#futa04-actions > .hand-slot, #moves .futa04-hardware-control):focus-visible {
   outline: 2px solid #ffe1a7; outline-offset: 2px;
 }
@@ -547,9 +550,12 @@ html.futa04-information .dock #futa04-box #moves .futa04-skip.futa04-hardware-co
   color: #c4c1b7; opacity: .77;
 }
 html.futa04-information .dock #futa04-box #moves .futa04-control-clear { color: #d38c7c; }
-html.futa04-information .dock #futa04-box #moves .futa04-control-clear:is(:hover,:focus-visible) {
+html.futa04-information .dock #futa04-box #moves .futa04-control-clear:focus-visible {
   color: #ed9b87; box-shadow: 0 0 9px rgba(201,110,92,.2);
 }
+@media (hover: hover) { html.futa04-information .dock #futa04-box #moves .futa04-control-clear:hover {
+  color: #ed9b87; box-shadow: 0 0 9px rgba(201,110,92,.2);
+} }
 html.futa04-information .dock #futa04-box :is(#futa04-actions > .hand-slot, #moves .futa04-hardware-control):disabled {
   opacity: .68;
 }

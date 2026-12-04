@@ -436,7 +436,7 @@
 }
 #replay .rp-icon svg { display: block; width: 17px; height: 17px; }
 #replay .rp-icon[hidden] { display: none !important; }
-#replay .rp-icon:hover { color: var(--rp-ink); }
+@media (hover: hover) { #replay .rp-icon:hover { color: var(--rp-ink); } }
 #replay .rp-icon:focus-visible { outline: 2px solid #e8ddc9; outline-offset: 2px; }
 #replay .rp-icon[aria-busy='true'] { opacity: .55; cursor: default; }
 #replay .rp-btn {

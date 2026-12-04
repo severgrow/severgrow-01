@@ -8484,9 +8484,9 @@ body.result .corner-tools {
   text-decoration: none;
   color: var(--fu-cream-55);
 }
-#gameover .go-buttons .btn.link:hover {
+@media (hover: hover) { #gameover .go-buttons .btn.link:hover {
   color: var(--fu-cream);
-}
+} }
 /* NO FRAME (house rule, 2026-11-11): a quiet key is a TONAL plate, never an outlined one. */
 #gameover .go-buttons .btn.ghost {
   border: 0;
