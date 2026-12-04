@@ -351,7 +351,8 @@ Full numbers are in `docs/PERFORMANCE-RELIABILITY-2026-11.md`, "0.9 pass 3".
 - **The first push to `/test` was held back by its own release gate** (nothing reached players: the
   publish waits for CI). `futa04-tutorial-intel` hit the Back module's history step (item 2, fixed
   and covered by new checks). `cold-start-slow-ios` read 1,744 ms against its 1,500 ms limit once.
-  The 21 release-gate suites and `cold-start-slow-ios` were then run by hand on the fixed code.
+  The 21 release-gate suites and `cold-start-slow-ios` were then run by hand on the fixed code, one
+  at a time on CI's three builds: 22 of 22 passed (cold start after 12 s on the menu: 349 ms here).
 - `match-chat` (scheduled extra workflow, not a release gate) timed out once on `/test`'s branch and
   once in 6 local runs of the new code, waiting for a chat message to arrive; 4 of 4 runs of the old
   code passed. The suite has failed in that workflow on most pushes since 2 December, at other
