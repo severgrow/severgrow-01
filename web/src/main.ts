@@ -73,7 +73,7 @@ import type { ActionKind, LessonTier, Mastery, PowerKind } from './lessons/maste
 import { createIdleWatch } from './lessons/idle.js';
 // Campaign mode (the primary offline experience). Progress and the campaign match save are separate
 // from the classic save; `overridesForMatch` is the offline-only seam that lets a level pass terrain.
-import { currentLevel, isUnlocked, parseProgress, serializeProgress, unlockedThrough, CAMPAIGN_PROGRESS_KEY } from '../../src/campaign/index.js';
+import { currentLevel, parseProgress, serializeProgress, unlockedThrough, CAMPAIGN_PROGRESS_KEY } from '../../src/campaign/index.js';
 import type { CampaignLevel, CampaignProgress } from '../../src/campaign/index.js';
 import { LAST_MODE_KEY, encodeCampaignSave, offlineSaveKey } from './logic/campaign.js';
 import { fetchServerFeatures, mergeFurtherAheadProgress, readAccountIdentity } from './logic/account-progress.js';
@@ -132,7 +132,7 @@ import { Sound, setHapticsGate, soundRemoved, soundTestMode } from './ui/sound.j
 import { RecordedFx } from './ui/recorded.js';
 import { TurnPill } from './ui/turnpill.js';
 import { bannerOpts, turnTone } from './logic/turnbanner.js';
-import { INSTALL, ONLINE, PAUSE, SHOW_MENU_TAGLINE } from '../../src/strings.js';
+import { INSTALL, ONLINE, SHOW_MENU_TAGLINE } from '../../src/strings.js';
 import { skipPlan } from './logic/emptyturn.js';
 // The finish card's leading action per mode (online rematch / next level / try again), decided in
 // one pure place so the whole matrix is unit-tested (owner direction, 2026-10-16).
@@ -174,6 +174,7 @@ import { mountStartGame } from './app/start-game.js';
 import { mountCameraFit } from './app/camera-fit.js';
 import { mountPlay } from './app/play.js';
 import { mountResult } from './app/result.js';
+import { mountRestart } from './app/restart.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -2004,69 +2005,21 @@ const bind = (id: string, fn: () => void) =>
 
 // ---------- the menus' keys, the key sounds, the pause menu and Restart (app/menu-keys.ts) ----------
 
-/**
- * Restart (owner brief, 2026-10-22). It resets the match the player is IN, instead of walking them
- * out to a level list:
- *   - a lesson (levels 1-10) reopens on its one authored opening; from level 11 a campaign level
- *     deals a fresh random hand (owner, 2026-11-01), counted by the restart rest (`campaignDealFor`);
- *   - a practice match restarts its same tier with a fresh deal;
- *   - a finished match is not pausable, so this only ever runs while a match is in progress.
- * A confirmation appears only when there is real progress to lose; a fresh turn restarts at once.
- * The restarting flag is released by `startGame` itself, so two quick taps cannot start two games.
- */
-function restartHasConsequence(): boolean {
-  if (!session) return false;
-  const st = session.state;
-  return st.turnNumber > 1 || (st.history?.length ?? 0) > 0;
-}
-
-function requestRestart(): void {
-  if (!session || restarting || isOnlineDuel() || $('game').hidden) return;
-  if (!restartHasConsequence()) {
-    void restartCurrentMatch();
-    return;
-  }
-  const campaign = !!campaignLevel;
-  $('restart-title').textContent = campaign ? PAUSE.restartLevelTitle : PAUSE.restartMatchTitle;
-  $('restart-body').textContent = campaign ? PAUSE.restartLevelBody : PAUSE.restartMatchBody;
-  $('restart-confirm').textContent = campaign ? PAUSE.restartLevel : PAUSE.restartMatch;
-  $('restart-cancel').textContent = PAUSE.keepPlaying;
-  sheet('sheet-restart');
-}
-
-async function restartCurrentMatch(): Promise<void> {
-  if (!session || restarting || isOnlineDuel()) return;
-  restarting = true;
-  // Close the plate first (the pause state is released), then take the board back to its opening.
-  closeAllSheets();
-  fastForward();
-  const campaign = campaignLevel;
-  const level = gameLevel;
-  const difficulty = gameDifficulty;
-  if (campaign) {
-    // The same order rule as the campaign's one entry point: a stale/edited save cannot skip ahead.
-    if (!isUnlocked(campaignProgress, campaign)) {
-      restarting = false;
-      showScreen('campaign');
-      return;
-    }
-    const deal = tutorialReplay ? campaign.seed : campaignDealFor(campaign);
-    if (deal === null) {
-      restarting = false;
-      return;
-    }
-    gameOverDismissed = true;
-    await startGame(deal, campaign.botLevel, null, campaign, null, tutorialReplay);
-    return;
-  }
-  // EXPERIMENTAL Blitz: "New game" opens a fresh Blitz match on a new random board, at the
-  // ladder's current bot level. Leaving a match unfinished records nothing.
-  if (blitzMatch && blitz) {
-    await startBlitzMatch(blitz.newMap());
-    return;
-  }
-  await startGame(randomSeed(), level, null, null, difficulty);
-}
+// ---------- Restart: restartHasConsequence, requestRestart, restartCurrentMatch (app/restart.ts) ----------
+const { requestRestart, restartCurrentMatch } = mountRestart({
+  campaignDealFor, closeAllSheets, fastForward, randomSeed, sheet, showScreen, startBlitzMatch,
+  startGame,
+  get blitz() { return blitz; },
+  get blitzMatch() { return blitzMatch; },
+  get campaignLevel() { return campaignLevel; },
+  get campaignProgress() { return campaignProgress; },
+  get gameDifficulty() { return gameDifficulty; },
+  get gameLevel() { return gameLevel; },
+  get gameOverDismissed() { return gameOverDismissed; }, set gameOverDismissed(v) { gameOverDismissed = v; },
+  get restarting() { return restarting; }, set restarting(v) { restarting = v; },
+  get session() { return session; },
+  get tutorialReplay() { return tutorialReplay; },
+});
 
 /** The open duel's chat (mounted by the online lobby below; tearDownOnlineDuel stops it). */
 let activeMatchChat: ReturnType<typeof mountMatchChat> | null = null;
