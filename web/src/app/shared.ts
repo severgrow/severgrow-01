@@ -57,6 +57,9 @@ export type DrawUi = {
   autoStart?: boolean;
 };
 
+/** One mark of the animation pump's timeline (main.ts keeps the live `animMarks`; see `animLog`). */
+export type AnimMark = { t: number; ev: string } & Record<string, number | string | boolean>;
+
 /**
  * The opponent's whole turn, worked out at its start (Step 2): each action is the same one the
  * bot would pick step by step (its View and seeded randomness only), so knowing them early only

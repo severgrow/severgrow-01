@@ -31,7 +31,6 @@ import type { ReplayHandle } from './replay/player.js';
 import type { DisplayEvent } from './player/display-readout.js';
 import { createTheirsDim } from './player/replay-display.js';
 import type { OutcomeLight } from './player/atmosphere.js';
-import { planetSnapshot } from './online/world-planet.js';
 import { heldMoveSign } from './logic/interaction.js';
 import type { Sel } from './logic/interaction.js';
 // The campaign's suggestion: a slight cream halo on PLAY and LEVEL <n> (menu/suggestion.ts).
@@ -39,12 +38,12 @@ import { DESK_IDLE } from './logic/draw.js';
 import { TIPS_KEY, parseTips } from './logic/tips.js';
 import type { TipId as FirstTip } from './logic/tips.js';
 import { REPLAY_SPEED, replayDurationScale } from './logic/opponent.js';
-import { feel, observeLongTasks } from './logic/perf.js';
+import { observeLongTasks } from './logic/perf.js';
 import { installPress } from './logic/press.js';
-import { attachSchedulerPause, scheduler } from './logic/scheduler.js';
+import { attachSchedulerPause } from './logic/scheduler.js';
 import { mountHiddenPause } from './ui/hidden-pause.js';
 import { mountViewportGuard } from './ui/viewport-guard.js';
-import { clearTiming, timingEnabled, timingLog } from './logic/timing.js';
+import { timingEnabled, timingLog } from './logic/timing.js';
 import { PINNED, motionAllowed } from './logic/motion.js';
 import { interfaceMotionAllowed } from './ui/interface-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
@@ -63,14 +62,13 @@ import type { BotLevel, Level } from '../../src/bots/levels.js';
 // the names for some future surface.
 import type { DifficultyId } from './logic/difficulty.js';
 import { encodeSave } from './logic/persist.js';
-import { suggestMove } from './lessons/lessons.js';
 import type { Beat, Lesson } from './lessons/lessons.js';
 import { LESSON_MASTERY_KEY, LESSON_VERSION, decodeMastery } from './lessons/mastery.js';
 import type { ActionKind, LessonTier, Mastery, PowerKind } from './lessons/mastery.js';
 import { createIdleWatch } from './lessons/idle.js';
 // Campaign mode (the primary offline experience). Progress and the campaign match save are separate
 // from the classic save; `overridesForMatch` is the offline-only seam that lets a level pass terrain.
-import { currentLevel, parseProgress, serializeProgress, unlockedThrough, CAMPAIGN_PROGRESS_KEY } from '../../src/campaign/index.js';
+import { parseProgress, serializeProgress, unlockedThrough, CAMPAIGN_PROGRESS_KEY } from '../../src/campaign/index.js';
 import type { CampaignLevel, CampaignProgress } from '../../src/campaign/index.js';
 import { LAST_MODE_KEY, encodeCampaignSave, offlineSaveKey } from './logic/campaign.js';
 import { fetchServerFeatures, mergeFurtherAheadProgress, readAccountIdentity } from './logic/account-progress.js';
@@ -143,10 +141,10 @@ import { settleQueuedSeedsOnBoot, warmSeedIdentity } from './online/seed-settle.
 import { openAsCompanionWindow } from './logic/companion-window.js';
 import { installStaleBuildReload } from './logic/stale-build.js';
 import { installFreshShellReload } from './logic/fresh-shell.js';
-import { mountSpaceBackdrop, spaceBackdrop } from './player/space-backdrop.js';
+import { mountSpaceBackdrop } from './player/space-backdrop.js';
 import { mountBackdropGate, onBackdropChange } from './ui/render-gate.js';
 import { $, HUMAN, freshCoach, store } from './app/shared.js';
-import type { BotPlan, CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
+import type { AnimMark, BotPlan, CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
 import { mountCampaignScreen } from './app/campaign-screen.js';
 import { mountFinish } from './app/finish.js';
 import { mountMenuKeys } from './app/menu-keys.js';
@@ -173,6 +171,7 @@ import { mountResult } from './app/result.js';
 import { mountRestart } from './app/restart.js';
 import { mountBloomStart } from './app/bloom-start.js';
 import { mountOnlineBoot } from './app/online-boot.js';
+import { mountTestHook } from './app/test-hook.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -407,7 +406,6 @@ let throwSwellHeld = false;
  * `performance.now()` stamp. It exists so a two-seat test can name the exact branch that leaked
  * instead of guessing (read it with `__severgrow.animLog()`). It never drives the game.
  */
-type AnimMark = { t: number; ev: string } & Record<string, number | string | boolean>;
 const animMarks: AnimMark[] = [];
 const ANIM_LOG_MAX = 4000;
 const animLog = (ev: string, data: Record<string, number | string | boolean> = {}): void => {
@@ -2118,194 +2116,47 @@ document.addEventListener('keydown', (e) => {
 
 /** Read-only hook for the automated browser test (nothing is sent anywhere). */
 let appReady = false;
-(window as unknown as Record<string, unknown>).__severgrow = {
-  state: () => session?.state ?? null,
-  pending: () => session?.pending ?? null,
-  /** The live tap selection (the same object offline uses), for interaction tests. */
-  sel: () => (session?.sel ? { ...session.sel } : null),
-  /** The Bloom being painted right now (the tentative shape, the same one the ghost paints). */
-  drawShape: () => ({ shape: [...draw.shape], reverse: draw.reverse, msg: draw.msg, desk: draw.desk.phase }),
-  /** The legal moves the page is offering right now (display coords), for interaction tests. */
-  legal: () => (session ? [...session.legal] : []),
-  // Online the source of truth is the OnlineSession's draft, not the offline Session the page
-  // rebuilds after every move (which never sees the online draft, so it always read false).
-  canUndo: () => (isOnlineDuel() ? !!getOnlineSession()?.canUndo : !!session?.canUndo),
-  /** tests only: pick this exact Bloom card group (the button picks its family's usual one) */
-  pickKind: (kind: string) => {
-    if (!session) return;
-    if (IS_FUTA04 && kind.startsWith('bloom-') && !kind.startsWith('bloom-mega-')) {
-      beginBloomKind(kind, session.sel.card);
-      render();
-      return;
-    }
-    session.sel = { ...session.sel, kind, ...(IS_FUTA04 ? { hex: null } : {}) };
-    render();
-  },
-  /** tests only (filmstrip): play this action for this player, as if chosen */
-  playFor: (a: Action, who: Player) => {
-    const p = session?.play(a, who);
-    if (p) afterPlay(p, who, null);
-    return !!p;
-  },
-  settings: () => ({ ...settings }),
-  /** THE PLANET (/test/ only): null when the Territory shows the flat map. */
-  planet: () => planetSnapshot(),
-  /** The space backdrop (0.75): whether its stars slide, how often it has redrawn, whether it shows. */
-  space: () => spaceBackdrop()?.snapshot() ?? null,
-  /** The campaign place the page is on, as the menu's LEVEL <n> reads it (tests/screenshots). */
-  campaignLevel: () => currentLevel(campaignProgress).number,
-  /**
-   * EXPERIMENTAL Blitz (/test/ only): null when the feature is off (futa04, the live root, any other
-   * channel). `active` marks the current offline match as a Blitz one, `map` is its campaign board
-   * (30-70), `botLevel` the level this match started at and `nextBotLevel` the ladder's next one.
-   */
-  blitz: () => (blitz ? {
-    active: blitzMatch,
-    map: blitzMap,
-    botLevel: gameLevel,
-    nextBotLevel: blitz.botLevel(),
-    ...blitz.status(),
-  } : null),
-  busy: () => busy(),
-  /** tests only: repaint the cockpit from the current step (no game input, no state change) */
-  cockpitSync: () => smartCockpit?.sync(),
-  /** Read-only sound diagnostics: the pre-rendered bank's size and the last cues played. */
-  soundBank: () => sound.bankStats(),
-  soundLog: () => [...sound.log()],
-  /** tests only: play a named cue through the real sound gate (never mutates the game) */
-  soundCue: (name: string) => sound.cue(name),
-  /** Test-only feel harness: press latency, frame gaps, long tasks, live animations, RAF jobs. */
-  feel: () => feel(scheduler.subscriberCount()),
-  particles: () => ({ alive: particles.alive, peak: particles.peak }),
-  world: () => board.worldStats,
-  /** Tests: the cold-first-visit art warm (null before the first lesson board has been asked for). */
-  warm: () => (warmDiag ? { ...warmDiag } : null),
-  /** tests: tutorial focus lock */
-  tutorialGate: () => tutorialGate ? {
-    active: tutorialGate.isActive(),
-    mode: tutorialGate.mode(),
-    allow: tutorialGate.allow(),
-    wouldBlock: (target: EventTarget | null) => tutorialGate!.wouldBlock(target),
-  } : null,
-  tutorial: () => coach.tutorial ? { ...coach.tutorial } : null,
-  /** tests: the lesson on screen (levels 1-10): its beat, what is lit, the answer showing */
-  lesson: () => {
-    const l = lessonActive();
-    return l ? {
-      level: l.level, beat: lessonBeatNow, answer: lessonAnswerText, answers: lessonAnswerSeq,
-      idle: lessonIdle, idleStage: lessonIdleStage, tier: lessonTierShown,
-      /** Tests: when this explanation first appeared — the start of its reading floor (LESSON_READ_MS). */
-      explainAt: lessonExplainAt,
-      /** Tests: taps the reading floor refused, each acknowledged on screen (lessonAckFloor). */
-      floorAcks: lessonFloorAcks,
-      stage: lessonStageActive(), stageLeft: Math.max(0, Math.round(lessonStageUntil - performance.now())),
-      handSettled, shownKey: lessonShownKey, seen: [...lessonSeen], powerSeen: [...lessonPowerSeen],
-    } : null;
-  },
-  /** tests: the lesson's own suggested move now (what the light would point at) */
-  lessonMove: () => {
-    const l = lessonActive();
-    return l && session ? suggestMove(l, session.state) : null;
-  },
-  tutorialNext: () => tutorialNext(),
-  exitTutorial: () => exitTutorial(),
-  /**
-   * ONLINE tests: the enemy-turn gate, read-only. `revealing` is true from the moment a completed
-   * enemy turn is detected until its animation has drained; `queued` is how much is still to play.
-   */
-  online: () => {
-    const os = getOnlineSession();
-    if (!os) return null;
-    const snap = os.driver.snapshot();
-    return {
-      matchId: snap.matchId,
-      revealing: os.isRevealing,
-      live: os.revealIsLive,
-      myTurn: os.myTurn,
-      /** The SERVER's actor/seat (never the gate): the test that both phones disagree. */
-      serverActor: snap.view.actor,
-      serverTurnPlayer: snap.view.turnPlayer,
-      serverTurn: snap.status !== 'active' || snap.view.phase === 'GAME_OVER'
-        ? 'closed'
-        : snap.view.actor === snap.seat
-          ? 'mine'
-          : 'theirs',
-      seat: os.seat,
-      finished: os.finished,
-      /** True when the local draft can be taken back (the source the Undo button's enable reads). */
-      canUndo: os.canUndo,
-      queued: queue.pending,
-      /** Diagnostics: the revision the page has applied, and the sync engine's link state. */
-      revision: snap.revision,
-      /** Diagnostics: the sync engine's own revision (what its next `?since=` will be). */
-      syncRevision: os.driver.sync().revision(),
-      connection: snap.connection,
-      /** Diagnostics: the pump's own state, so a test can prove nothing was left running. */
-      pumping,
-      watchdog: revealWatchdog !== 0,
-      progress: revealProgress,
-      /** The opponent's last completed turn, if a verified reconstruction of it is ready. */
-      replayTurn: (() => {
-        const t = os.opponentTurnReplay;
-        return t ? { steps: t.steps.length, scores: [...t.scores] } : null;
-      })(),
-      /** Why the Replay slot is (not) offered: ok | no-turn | unverified | pending. */
-      replayReason: os.turnReplayReason,
-    };
-  },
-  /** Tests only: the board on the screen right now (the AnimQueue's own board, never the state). */
-  shownBoard: () => queue.board,
-  /** Tests/diagnostics: the animation pump's timeline (see `animLog`). Never drives the game. */
-  animLog: () => animMarks.slice(),
-  clearAnimLog: () => {
-    animMarks.length = 0;
-  },
-  /** Diagnostics: how long each redraw path took (full page vs per-tile). */
-  renderCosts: () => renderCosts.slice(),
-  clearRenderCosts: () => {
-    renderCosts.length = 0;
-  },
-  /** Diagnostics: the `?debug=timing` segment trace (across two pages via `wall`). */
-  timing: () => timingLog(),
-  clearTiming: () => clearTiming(),
-  timingEnabled: () => timingEnabled(),
-  /** Test-only: make the NEXT pump wait on a promise that only `releaseStall()` resolves. */
-  injectStall: () => injectStall(),
-  releaseStall: () => {
-    const release = stallRelease;
-    stallRelease = null;
-    release?.();
-  },
-  /** Boot finished: every async UI mount is attached and the first screen is shown. */
-  ready: () => appReady,
-  /**
-   * Tests only: the replay player's own clock and frame (never drives it). Null when the replay is
-   * not mounted. `index` is the frame on screen, `total` the whole playback length in ms.
-   */
-  replay: () => replayPlayer?.now() ?? null,
-  /** Tests only: the replay's whole frame plan (times, seats, each frame's board signature). */
-  replayPlan: () => replayPlayer?.plan() ?? null,
-  /**
-   * Tests/screenshots only: one frame of the exported video (a step of its plan), painted by the
-   * recorder's own painter as a PNG data URL. It never drives the replay or starts a recording.
-   */
-  replayVideoFrame: (step = -1) => replayPlayer?.videoFrame(step) ?? null,
-  replayLastVideo: () => replayPlayer?.lastVideo() ?? null,
-  /** Tests/screenshots: the install invitation's memory (games counted) and a way to show it. */
-  install: () => installPrompt.memory(),
-  showInstall: () => installPrompt.showNow(),
-  /**
-   * Tests/screenshots only: pay an award on the finish card's own Seeds line, through the very
-   * paint path a win uses (so the suite measures what the player would get, not a copy of it).
-   */
-  seedReveal: (amount: number) => {
-    seedRewardMessage = `+${Math.max(0, Math.floor(amount))} Seeds`;
-    goSeedSettled = false;
-    goSeedShown = null; // a test may ask for the same award twice; each ask is a fresh paint
-    paintGoSeeds();
-    return seedRewardMessage;
-  },
-};
+// ---------- the read-only browser-test hook (window.__severgrow) (app/test-hook.ts) ----------
+mountTestHook({
+  afterPlay, animMarks, beginBloomKind, board, busy, exitTutorial, injectStall, lessonActive,
+  lessonStageActive, paintGoSeeds, particles, render, renderCosts, sound, tutorialNext,
+  get appReady() { return appReady; },
+  get blitz() { return blitz; },
+  get blitzMap() { return blitzMap; },
+  get blitzMatch() { return blitzMatch; },
+  get campaignProgress() { return campaignProgress; },
+  get coach() { return coach; },
+  get draw() { return draw; },
+  get gameLevel() { return gameLevel; },
+  get goSeedSettled() { return goSeedSettled; }, set goSeedSettled(v) { goSeedSettled = v; },
+  get goSeedShown() { return goSeedShown; }, set goSeedShown(v) { goSeedShown = v; },
+  get handSettled() { return handSettled; },
+  get installPrompt() { return installPrompt; },
+  get lessonAnswerSeq() { return lessonAnswerSeq; },
+  get lessonAnswerText() { return lessonAnswerText; },
+  get lessonBeatNow() { return lessonBeatNow; },
+  get lessonExplainAt() { return lessonExplainAt; },
+  get lessonFloorAcks() { return lessonFloorAcks; },
+  get lessonIdle() { return lessonIdle; },
+  get lessonIdleStage() { return lessonIdleStage; },
+  get lessonPowerSeen() { return lessonPowerSeen; },
+  get lessonSeen() { return lessonSeen; },
+  get lessonShownKey() { return lessonShownKey; },
+  get lessonStageUntil() { return lessonStageUntil; },
+  get lessonTierShown() { return lessonTierShown; },
+  get pumping() { return pumping; },
+  get queue() { return queue; },
+  get replayPlayer() { return replayPlayer; },
+  get revealProgress() { return revealProgress; },
+  get revealWatchdog() { return revealWatchdog; },
+  get seedRewardMessage() { return seedRewardMessage; }, set seedRewardMessage(v) { seedRewardMessage = v; },
+  get session() { return session; },
+  get settings() { return settings; },
+  get smartCockpit() { return smartCockpit; },
+  get stallRelease() { return stallRelease; }, set stallRelease(v) { stallRelease = v; },
+  get tutorialGate() { return tutorialGate; },
+  get warmDiag() { return warmDiag; },
+});
 
 // The product menu's own controls (PLAY, the world map, Tutorial, Settings and the saved-game
 // Continue) depend only on compile-time channel flags, strings and storage — never the network. Lay
