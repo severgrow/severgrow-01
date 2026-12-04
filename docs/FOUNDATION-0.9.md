@@ -304,6 +304,10 @@ its own.
    Chrome skips history entries a page adds before any tap. Module:
    `web/src/platform/back-closes-sheet.ts`; tests: `web/tests/back-closes-sheet.test.ts` and
    `web/e2e/back-gesture.ts` (+ `-ios` on WebKit), both now in CI.
+   **Fixed before release** (`1a794335`): the first version stepped back in history by itself when a
+   sheet closed by its own key, to tidy its extra entry away. The release gate caught that step
+   cancelling a page load that had just started (1 in 4 in a probe). The module now never moves
+   history by itself: the extra entry stays and is reused, and one Back still leaves at once.
 3. **One sign-in word** (`477dcedd`). The menu key said LOG IN while every sheet said Sign in. It
    now says SIGN IN everywhere; the tests that pinned LOG IN were rewritten to the new word.
 4. **"placed an 8"** (`f3967d6e`). The Planet's activity feed (server code, `src/server-core/
@@ -342,7 +346,16 @@ Full numbers are in `docs/PERFORMANCE-RELIABILITY-2026-11.md`, "0.9 pass 3".
   `accounts-google` runs in CI.
 - CI on the work branch, both browser tiers. Two checks failed once and passed on the next run with
   no change (the Google sign-in callback on WebKit, and the cold-start timing at 2,650 ms against
-  2,500); one job could not start because the runner failed to install WebKit's system packages.
+  2,500); two jobs could not start because the runner failed to install WebKit (one stuck for 30
+  minutes, re-run green).
+- **The first push to `/test` was held back by its own release gate** (nothing reached players: the
+  publish waits for CI). `futa04-tutorial-intel` hit the Back module's history step (item 2, fixed
+  and covered by new checks). `cold-start-slow-ios` read 1,744 ms against its 1,500 ms limit once.
+  The 21 release-gate suites and `cold-start-slow-ios` were then run by hand on the fixed code.
+- `match-chat` (scheduled extra workflow, not a release gate) timed out once on `/test`'s branch and
+  once in 6 local runs of the new code, waiting for a chat message to arrive; 4 of 4 runs of the old
+  code passed. The suite has failed in that workflow on most pushes since 2 December, at other
+  steps. Not settled whether today's step is new; recorded, not dismissed.
 - The performance probes for this pass's changes, before and after (above), and the server bundle
   rebuilt byte-identical.
 
