@@ -211,11 +211,13 @@ describe('the panel keeps the pause behaviour it borrowed', () => {
     expect(mainSource).not.toMatch(/Start a new game\? This one will be lost/);
     expect(mainSource).toMatch(/function requestRestart\(\)/);
     expect(mainSource).toMatch(/function restartHasConsequence\(\)/);
-    expect(mainSource).toMatch(/const deal = tutorialReplay \? campaign\.seed : campaignDealFor\(campaign\);/);
-    expect(mainSource).toMatch(/startGame\(deal, campaign\.botLevel, null, campaign, null, tutorialReplay\)/);
+    // (`tutorialReplay`, `session` and `restarting` are main.ts's live state; code moved to
+    // web/src/app/ reads and writes them as `app.<name>`)
+    expect(mainSource).toMatch(/const deal = (?:app\.)?tutorialReplay \? campaign\.seed : campaignDealFor\(campaign\);/);
+    expect(mainSource).toMatch(/startGame\(deal, campaign\.botLevel, null, campaign, null, (?:app\.)?tutorialReplay\)/);
     expect(mainSource).toMatch(/startGame\(randomSeed\(\), level, null, null, difficulty\)/);
     // Rapid taps are stopped by a state guard released by the new session, not by a timer.
-    expect(mainSource).toMatch(/if \(!session \|\| restarting \|\| isOnlineDuel\(\)\) return/);
+    expect(mainSource).toMatch(/if \(!(?:app\.)?session \|\| (?:app\.)?restarting \|\| isOnlineDuel\(\)\) return/);
     expect(mainSource).toMatch(/restarting = false;/);
     // A duel never offers Restart: it is hidden by the same paint that names the mode.
     // (`coach` is main.ts's live state, read as `app.coach` from code moved to web/src/app/)
