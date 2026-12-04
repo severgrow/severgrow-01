@@ -5,4 +5,4 @@
 export const PLANET_SPILL_BOX = { x0: -48.0, x1: 48.0, y0: -48.0, y1: 0.0 } as const;
 export const PLANET_SPILL_GRID = [4, 4] as const;
 export const PLANET_SPILL_MIN_RISE = 3.0;
-export const PLANET_SPILL_SLOTS: Readonly<Record<string, number>> = { 'cap-02': 0, 'dune-01': 1, 'dune-02': 2, 'dune-08': 3, 'sakura-02': 4, 'sakura-05': 5, 'sakura-07': 6, 'void-02': 7 };
+export const PLANET_SPILL_SLOTS: Readonly<Record<string, number>> = { 'cap-02': 0, 'sakura-02': 1, 'sakura-05': 2, 'sakura-07': 3 };

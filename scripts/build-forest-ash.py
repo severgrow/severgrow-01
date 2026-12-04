@@ -199,6 +199,60 @@ def hex_mask(shape: tuple[int, int], cx: float, cy: float, R: float, scale: floa
     return (y <= SQ3 / 2 * r) & (SQ3 * x + y <= SQ3 * r)
 
 
+# ---------------------------------------------------------------- tiles cut to their hex, a tidy rise
+
+# Ground tiles cut to their own hex, no spill (owner, 2026-12-04). Void's cloud burst: "just crop it to
+# hex identical to other tiles with no spill. It just looks too much". Dune's dust puff and two wind
+# streaks: "the sand storm spill ... looks messy and unprofessional". Like Garden, Volcano, Ocean and
+# Toxic, these sets' ground now stays in its hex; only the home picture rises.
+CROP_TO_HEX = {"void-02", "dune-01", "dune-02", "dune-08"}
+# Homes whose rise is kept tidy (see rise_only).
+RISE_ONLY = {"dune"}
+
+
+def hex_depth(shape: tuple[int, int], cx: float, cy: float, R: float) -> np.ndarray:
+    """Distance in px inside a flat-top hex's edge (negative outside)."""
+    h, w = shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    x = np.abs(xx + 0.5 - cx)
+    y = np.abs(yy + 0.5 - cy)
+    return np.minimum(SQ3 / 2 * R - y, (SQ3 * R - SQ3 * x - y) / 2.0)
+
+
+def cut_to_hex(rgba: np.ndarray, cx: float, cy: float, R: float) -> np.ndarray:
+    """Everything outside the hex is cleared, antialiased over the last pixel."""
+    out = rgba.copy()
+    out[..., 3] = out[..., 3] * np.clip(hex_depth(rgba.shape[:2], cx, cy, R) + 0.5, 0.0, 1.0)
+    return out
+
+
+def rise_only(rgba: np.ndarray, cx: float, cy: float, R: float) -> np.ndarray:
+    """A home's art outside its hex, kept as ONE soft cloud over its top (owner, 2026-12-04, the
+    sandstorm: "make the sand storm spill look better. It looks messy and unprofessional"). Outside
+    the hex only an oval centred on the hex's top side survives (1.2 R wide each way, 0.75 R tall
+    above it, a little below it at the top corners), with a smooth fade over its last fifth, so the
+    funnel's ring ends dissolve instead of trailing ragged dust over the neighbours. Never below the
+    hex's centre line (the three cells under a home stay untouched), and faint specks (under a fifth
+    opaque) outside the hex are dropped."""
+    h, w = rgba.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    x = xx + 0.5 - cx
+    y = yy + 0.5 - cy
+    inside = np.clip(hex_depth((h, w), cx, cy, R) + 0.5, 0.0, 1.0)
+    top = -SQ3 / 2 * R
+    ry = np.where(y < top, 0.75 * R, 0.32 * R)  # taller above the top side than below it
+    r = np.sqrt((x / (1.2 * R)) ** 2 + ((y - top) / ry) ** 2)
+    oval = np.clip((1.0 - r) / 0.2, 0.0, 1.0)
+    oval = oval * oval * (3 - 2 * oval)  # smoothstep: no visible line where the fade starts
+    oval = oval * np.clip(-y / 6.0, 0.0, 1.0)  # gone by the hex's centre line
+    keep = np.maximum(inside, oval)
+    a = rgba[..., 3].astype(np.float64) * keep
+    a = np.where((inside < 1.0) & (a < 0.2 * 255), 0.0, a)
+    out = rgba.copy()
+    out[..., 3] = np.clip(a, 0, 255)
+    return out
+
+
 # ---------------------------------------------------------------- the dark sheets' cut edges
 
 def blur(x: np.ndarray, sigma: float) -> np.ndarray:
@@ -791,16 +845,21 @@ def main(preview: Path | None):
             cx, cy, own_R = f
             if dark:
                 c = solid_body(c, cx, cy, own_R)
+            cut = f"{sheet}-{i + 1:02d}" in CROP_TO_HEX
+            if cut:
+                c = cut_to_hex(c, cx, cy, own_R)
             # Forest/Ash/Water/Toxic ground: their grass tips simply lie over the cell above; only the
             # homes are traced (owner, 2026-11-14: "they don't have to be included in the selection
             # trace - just home tiles"). The dark sets' ground art spills for real (owner, 2026-12-03:
             # "some of it spills out on top - we need to trace it, so legal tiles around"), so theirs is.
-            e, img = export(f"{sheet}-{i + 1:02d}", c, cx, cy, own_R, spill=dark, trace_alpha=TRACE_ALPHA_DARK if dark else 12,
+            e, img = export(f"{sheet}-{i + 1:02d}", c, cx, cy, own_R, spill=dark and not cut, trace_alpha=TRACE_ALPHA_DARK if dark else 12,
                             edge=DARK_EDGE.get(sheet))
             entries[f"{sheet}-{i + 1:02d}"] = e
             previews.append((f"{sheet}-{i + 1:02d}", img))
         cx, cy, _ = fit_iou(crops[9][..., 3] / 255.0, R, lower=True)
         hc = solid_body(crops[9], cx, cy, R) if dark else crops[9]
+        if sheet in RISE_ONLY:
+            hc = rise_only(hc, cx, cy, R)
         e, img = export(f"home-{home}", hc, cx, cy, R, quality=88, trace_alpha=TRACE_ALPHA_DARK if dark else 12,
                         edge=DARK_EDGE.get(sheet))
         entries[f"home-{home}"] = e
