@@ -169,7 +169,8 @@ describe('the campaign entry reads LEVEL <n> from the player progress', () => {
   it('is driven by the existing campaign progress getter', () => {
     // The label and the press now come from ONE decision: campaignEntry(progress, savedLevel). That
     // is what stops the old mismatch where the label said LEVEL 70 but the press resumed level 31.
-    expect(mainSource).toMatch(/\$\('menu-campaign'\)[\s\S]{0,900}const entry = campaignEntry\(campaignProgress, campaignResume\(\)\?\.level \?\? null\)/);
+    // (`campaignProgress` is main.ts's live state, read as `app.campaignProgress` from web/src/app/)
+    expect(mainSource).toMatch(/\$\('menu-campaign'\)[\s\S]{0,900}const entry = campaignEntry\((?:app\.)?campaignProgress, campaignResume\(\)\?\.level \?\? null\)/);
     // The level NUMBER on the entry is the campaign's next unfinished level, formatted by MENU.level.
     expect(mainSource).toMatch(/const current = entry\.kind === 'ask' \? entry\.next\.number : entry\.level\.number/);
     expect(mainSource).toMatch(/cmp\.textContent = MENU\.level\(current\)/);
@@ -234,8 +235,12 @@ describe('the Practice match entry opens the three tiers', () => {
 
   it('its heading is the practice-match title on a product channel and the legacy words elsewhere', () => {
     expect(MENU.trainingTitle).toBe('Practice match');
-    expect(mainSource).toMatch(/if \(FEATURES\.campaign\)[\s\S]*?\$\('levels-heading'\)\.textContent = MENU\.trainingTitle/);
-    expect(mainSource).toMatch(/else \{[\s\S]*?\$\('levels-heading'\)\.textContent = 'Choose difficulty'/);
+    // Read in layoutMenu's own source, where both branches are (a lazy span from the first
+    // `if (FEATURES.campaign)` / `else {` of the whole page source would otherwise start in whichever
+    // file comes first)
+    const layout = functionSource('layoutMenu');
+    expect(layout).toMatch(/if \(FEATURES\.campaign\)[\s\S]*?\$\('levels-heading'\)\.textContent = MENU\.trainingTitle/);
+    expect(layout).toMatch(/else \{[\s\S]*?\$\('levels-heading'\)\.textContent = 'Choose difficulty'/);
   });
 
   it('the picker renders exactly the three carry-over tiers', () => {

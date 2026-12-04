@@ -203,8 +203,10 @@ describe('the settle pays the identity that is actually playing', () => {
     // The wiring that makes the recovery real: without this line nothing moves a proof left behind
     // by a finish card that could not reach the server, until the player wins another game.
     const main = mainSource();
-    // (Name by name, so a later import from the same module never breaks the check.)
-    const settleImport = /import \{([^}]*)\} from '\.\/online\/seed-settle\.js';/.exec(main)?.[1] ?? '';
+    // (Name by name, so a later import from the same module never breaks the check; every import of
+    // it in the page's source counts, `./online/` from main.ts or `../online/` from a web/src/app/
+    // module.)
+    const settleImport = [...main.matchAll(/import \{([^}]*)\} from '\.\.?\/online\/seed-settle\.js';/g)].map((m) => m[1]).join(',');
     // (OWNER RULE CHANGE 2026-11-16: the Practice tap no longer waits on a ticket, so the wait-budget
     // helpers seedIdentityWarm / trainingTicketWaitMs are no longer wired into the start.)
     for (const name of ['requestTrainingTicket', 'settleQueuedSeedsOnBoot', 'warmSeedIdentity', 'settleSeedProof']) {

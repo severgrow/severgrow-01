@@ -193,7 +193,8 @@ describe('the panel keeps the pause behaviour it borrowed', () => {
 
   it('names the mode and the campaign level in the kicker over the title, never as a control', () => {
     expect(mainSource).toMatch(/function syncMenuMode\(\)/);
-    expect(mainSource).toMatch(/el\.textContent = campaignLevel\s*\n?\s*\? CAMPAIGN\.levelLabel\(campaignLevel\.number\)/);
+    // (`campaignLevel` is main.ts's live state, read as `app.campaignLevel` from web/src/app/)
+    expect(mainSource).toMatch(/el\.textContent = (?:app\.)?campaignLevel\s*\n?\s*\? CAMPAIGN\.levelLabel\((?:app\.)?campaignLevel\.number\)/);
     expect(mainSource).toMatch(/isOnlineDuel\(\) \? PAUSE\.duelMode : PAUSE\.practiceMode/);
     // The corner reads the campaign's own label, not a second "Campaign" word that would compete
     // with the level number the player actually needs.

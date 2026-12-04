@@ -27,7 +27,7 @@ import {
   writeCachedAccountClears,
 } from '../src/menu/account-clears.js';
 import { IDENTITY_STORAGE_KEY } from '../src/online/identity.js';
-import { mainSource as mainSourceText } from './helpers/main-source.js';
+import { functionSource, mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const mainSource = mainSourceText();
@@ -249,8 +249,9 @@ describe('the source keeps the efficiency promises', () => {
     expect(cachedAt).toBeGreaterThan(0);
     expect(firstMenu).toBeGreaterThan(cachedAt);
     // The menu pass itself stays synchronous: the paint is only a function call on that pass.
-    const layoutAt = mainSource.indexOf('function layoutMenu(');
-    const body = mainSource.slice(layoutAt, mainSource.indexOf('\nfunction showScreen(', layoutAt));
+    // layoutMenu's own source, cut out by name (it was the slice from `function layoutMenu(` to the
+    // `function showScreen(` that directly follows it, which only finds its end at main.ts's top level)
+    const body = functionSource('layoutMenu');
     expect(body).toContain('menuSuggestion.paint(campaignProgress, accountClears)');
     expect(body).not.toMatch(/\bawait\b|fetch\(/);
   });

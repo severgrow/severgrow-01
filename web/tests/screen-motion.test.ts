@@ -60,7 +60,8 @@ describe('a screen change has a direction', () => {
   });
 
   it('is wired in one place: showScreen asks for a direction and hands it to the primitives', () => {
-    expect(main).toMatch(/import \{ screenArrival \} from '\.\/ui\/screen-motion\.js'/);
+    // (`./ui/` from main.ts, `../ui/` from a web/src/app/ module)
+    expect(main).toMatch(/import \{ screenArrival \} from '\.\.?\/ui\/screen-motion\.js'/);
     expect(main).toMatch(/function arriveScreen\(/);
     expect(main).toMatch(/screenArrival\(from, to, !interfaceMotionAllowed\(\)\)/);
     // One head per screen, and it is the row the player reads first.

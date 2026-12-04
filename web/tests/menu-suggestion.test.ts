@@ -18,7 +18,7 @@ import { CAMPAIGN_CHAPTERS } from '../../src/campaign/index.js';
 import { MENU } from '../../src/strings.js';
 import { freshProgress } from '../src/logic/campaign.js';
 import { campaignSuggested, installMenuSuggestion } from '../src/menu/suggestion.js';
-import { mainSource as mainSourceText } from './helpers/main-source.js';
+import { functionSource, mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
@@ -117,8 +117,9 @@ describe('the paint is one class on the two keys, in the menu’s own pass', () 
   });
 
   it('is painted in the menu pass, built once, and the pass stays synchronous', () => {
-    const start = mainSource.indexOf('function layoutMenu(');
-    const body = mainSource.slice(start, mainSource.indexOf('\nfunction showScreen(', start));
+    // layoutMenu's own source, cut out by name (it was the slice from `function layoutMenu(` to the
+    // `function showScreen(` that directly follows it, which only finds its end at main.ts's top level)
+    const body = functionSource('layoutMenu');
     expect(body).toContain('menuSuggestion.paint(campaignProgress, accountClears)');
     expect(body).not.toMatch(/\bawait\b|fetch\(/);
     expect(mainSource.match(/installMenuSuggestion\(\)/g)).toHaveLength(1);
