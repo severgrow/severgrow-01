@@ -402,6 +402,8 @@ export const installProfileUI = (doc: Document = document): ProfileUI => {
       scrim!.hidden = true;
       back?.focus({ preventScroll: true });
     };
+    // The backdrop lifts with the sheet (as every other sheet's does) instead of blinking off.
+    exitSurface(scrim!, { travel: 0, scale: 1, onDone: () => { if (!opened) scrim!.hidden = true; } });
     if (!exitSurface(sheet, { onDone: done })) done();
   };
 
@@ -427,6 +429,7 @@ export const installProfileUI = (doc: Document = document): ProfileUI => {
     sheet!.hidden = false;
     scrim!.hidden = false;
     opened = true;
+    enterSurface(scrim!, { travel: 0, scale: 1, duration: 150 });
     enterSurface(sheet!);
     (sheet!.querySelector('[data-profile-close]') as HTMLElement | null)?.focus({ preventScroll: true });
   };

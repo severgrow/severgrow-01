@@ -181,7 +181,8 @@ const sheet = (id: string, label: string) => {
   const close = () => {
     if (panel.hidden) return;
     locked = false;
-    scrim.hidden = true;
+    // The backdrop lifts with the sheet (as every other sheet's does) instead of blinking off.
+    exitSurface(scrim, { travel: 0, scale: 1, onDone: () => { scrim.hidden = true; } });
     exitSurface(panel, { onDone: () => { panel.hidden = true; } });
     const f = onClose;
     onClose = null;
@@ -207,6 +208,7 @@ const sheet = (id: string, label: string) => {
       locked = options.locked === true;
       scrim.hidden = panel.hidden = false;
       viewport();
+      enterSurface(scrim, { travel: 0, scale: 1, duration: 150 });
       enterSurface(panel);
       (panel.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: true });
     },
