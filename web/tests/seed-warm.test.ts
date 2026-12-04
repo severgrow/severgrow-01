@@ -39,6 +39,8 @@ describe('wake the Seeds server before the game ends', () => {
     expect(play).toMatch(/!seedServerWarmed && onlineBuildEnabled\(\)/);
     expect(play).toMatch(/p\.after\.deck\.length <= WARM_SEED_SERVER_AT_DECK/);
     expect(play).toMatch(/void warmSeedServer\(\)/);
-    expect(main).toMatch(/let generation = \+\+startGameGeneration;\s*seedServerWarmed = false;/);
+    // (`startGameGeneration` and `seedServerWarmed` are main.ts's live state; code moved to
+    // web/src/app/ reads and writes them as `app.<name>`)
+    expect(main).toMatch(/let generation = \+\+(?:app\.)?startGameGeneration;\s*(?:app\.)?seedServerWarmed = false;/);
   });
 });
