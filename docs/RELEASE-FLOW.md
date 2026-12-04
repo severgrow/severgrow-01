@@ -194,7 +194,7 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
   a job-level `if`):
   - **`browser` (always):** futa04-critical, futa04-information, futa04-motion, lessons-3,
     territory-menu, territory-gestures, territory-gestures-ios, sphere-test, sphere-test-ios,
-    planet-matte, planet-login(-ios), cold-start-slow, cold-start-slow-ios.
+    planet-matte, planet-login(-ios), cold-start-slow, cold-start-slow-ios, back-gesture(-ios).
   - **`browser-release` (`futa0.5-online` push, PRs into it, or workflow_dispatch):** also
     futa04-tutorial-intel, futa04-tutorial-lock, futa04-lesson-9-free, cut-severe,
     territory-challenges, living-territory, living-territory-ios, territory-final-polish, and

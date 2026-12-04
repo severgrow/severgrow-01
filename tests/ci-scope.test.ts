@@ -183,7 +183,8 @@ describe('the workflows use it', () => {
     expect(job(ci, 'browser')).toContain('needs: [build-futa04, build-futa05-sphere, build-futa05-lessons]');
     expect(job(ci, 'browser-release')).toContain('needs: [build-futa04, build-futa05-challenges, build-futa05-sphere]');
     // no suite was taken out of either list to make this cheaper
-    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(23);
+    // 25 since 2026-12-04: back-gesture and back-gesture-ios joined (the phone's Back closes a sheet).
+    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(25);
     expect(job(ci, 'browser-release').match(/- \{ suite: /g)?.length).toBe(21);
   });
 
