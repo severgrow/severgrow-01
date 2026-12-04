@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { takeovers } from '../src/online/world-growth.js';
+import { worldViewSource } from './helpers/world-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
@@ -63,7 +64,7 @@ describe('the takeover diff', () => {
 
 describe('the takeover is wired to the map, not to a one-off DOM node', () => {
   it('is computed from the previous claims BEFORE the new world replaces them', () => {
-    const source = read('../src/online/world-view.ts');
+    const source = worldViewSource();
     expect(source).toContain('takeovers(this.world?.claims ?? null, map.world.claims, interfaceMotionAllowed())');
     // It is kept as DATA so a repaint inside the beat can redraw it (like fogAtLastLook/mistShift).
     expect(source).toMatch(/private takeoverShift: Takeover\[\]/);

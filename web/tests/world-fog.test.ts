@@ -9,10 +9,11 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { worldViewSource } from './helpers/world-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const onlineCss = read('../src/online/online.css');
-const worldView = read('../src/online/world-view.ts');
+const worldView = worldViewSource();
 
 /** The selector list of every flat rule, so a rule can be looked up by an EXACT selector. */
 const rules = (css: string): { prelude: string; body: string }[] =>

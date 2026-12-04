@@ -14,9 +14,10 @@ import { describe, expect, it } from 'vitest';
 import { TILE_BAR_ICONS } from '../src/online/tile-bar-icons.js';
 import { SWORD_PATH } from '../src/online/swords-glyph.js';
 import { ONLINE } from '../../src/strings.js';
+import { classMember, worldViewSource } from './helpers/world-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const source = read('../src/online/world-view.ts');
+const source = worldViewSource();
 const icons = read('../src/online/tile-bar-icons.ts');
 const css = read('../src/online/online.css');
 
@@ -95,7 +96,7 @@ describe('the keys speak, because their text is gone', () => {
   // OWNER CHANGED THE RULE (2026-11-04: "Replace the selling icon button with 'Sell'"): the SELL key
   // speaks in words; Sign in (guest grow gate, 2026-11-08) does too. Every other key stays an icon.
   it('only the sell and sign-in keys write visible text', () => {
-    const paint = source.slice(source.indexOf('private paintSelection()'), source.indexOf('private async claim()'));
+    const paint = classMember(source, 'paintSelection');
     expect(paint.match(/key\.(textContent|innerText)\s*=/g) ?? []).toHaveLength(2);
     expect(paint).toMatch(/if \(action\.kind === 'sell'\) \{[^}]*key\.textContent = /);
     expect(paint).toMatch(/action\.kind === 'signin'[\s\S]*key\.textContent = line/);
@@ -139,7 +140,8 @@ describe('the action set is the same one the bar already had, plus a rival’s p
   it('a rival’s tile offers See profile; your own never does', () => {
     expect(source).toMatch(/if \(!mine\) actions\.push\(\{\s*kind: 'profile',\s*label: ONLINE\.worldSeeProfile/);
     // No profile key is pushed on own ground (the menu's account key already opens that).
-    const ownBranch = source.slice(source.indexOf('} else if (mine && !this.busy'), source.indexOf('} else if (!mine && this.isFrontier'));
+    const paint = classMember(source, 'paintSelection');
+    const ownBranch = paint.slice(paint.indexOf('} else if (mine && !this.busy'), paint.indexOf('} else if (!mine && this.isFrontier'));
     expect(ownBranch).not.toContain("kind: 'profile'");
   });
 

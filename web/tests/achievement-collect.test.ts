@@ -21,10 +21,11 @@ import { describe, expect, it } from 'vitest';
 import type { AchievementView } from '../../server/src/seeds/achievements.js';
 import { collectableAchievements, filedAchievements, filedScrollBehavior } from '../src/online/achievement-collect.js';
 import { ACHIEVEMENTS_UI } from '../src/online/achievement-copy.js';
+import { classMember, worldViewSource } from './helpers/world-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const onlineCss = read('../src/online/online.css');
-const worldView = read('../src/online/world-view.ts');
+const worldView = worldViewSource();
 const page = read('../index.html');
 
 /** Every flat rule of a stylesheet, preludes tidied (comments removed, whitespace collapsed). */
@@ -148,7 +149,7 @@ describe('COLLECT is one honest press', () => {
   });
 
   it('the key is a native button, so Tab + Enter/Space reach it without any drag', () => {
-    const key = /private collectKey\([\s\S]*?\n  \}/.exec(worldView)?.[0] ?? '';
+    const key = classMember(worldView, 'collectKey');
     expect(key, 'collectKey must exist').not.toBe('');
     expect(key).toContain("document.createElement('button')");
     expect(key).toContain("key.type = 'button'");
@@ -159,7 +160,7 @@ describe('COLLECT is one honest press', () => {
   });
 
   it('collects through the server’s own claim, and reports the wallet it answered', () => {
-    const collect = /private async collectAchievement\([\s\S]*?\n  \}/.exec(worldView)?.[0] ?? '';
+    const collect = classMember(worldView, 'collectAchievement');
     expect(collect, 'collectAchievement must exist').not.toBe('');
     expect(collect).toContain('this.client.claimAchievement(identity.token, id)');
     expect(collect, 'the balance is the server answer, never a local addition').toContain('this.wallet = claim.wallet');

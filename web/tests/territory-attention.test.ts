@@ -17,6 +17,7 @@ import {
   waitingActionCount,
   waitingChallenges,
 } from '../src/online/territory-attention.js';
+import { classMember, worldViewSource } from './helpers/world-source.js';
 
 type Wire = WorldChallengeWire;
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -110,21 +111,21 @@ describe('the one decision: does this challenge wait for my move?', () => {
 });
 
 describe('every badge surface reads that ONE predicate', () => {
-  const view = read('../src/online/world-view.ts');
+  const view = worldViewSource();
   const menu = read('../src/online/menu-territory.ts');
   const lobbyUi = read('../src/online/lobby-ui.ts');
 
   it('the map\'s CHALLENGES key counts waiting actions, not every open challenge', () => {
     expect(view).toContain('waitingActionCount(this.challenges)');
     // The old, wider lamp count must be gone: it counted outgoing challenges and their-turn duels.
-    const paintPanel = view.slice(view.indexOf('private paintPanel()'), view.indexOf('private async loadAchievements'));
+    const paintPanel = classMember(view, 'paintPanel');
     expect(paintPanel).not.toContain('count.hidden = open.length');
     expect(paintPanel).not.toContain('String(open.length)');
     expect(paintPanel).not.toContain('open.length + ready');
   });
 
   it('the map\'s MENU key takes its challenge part from the same count', () => {
-    const paintPanel = view.slice(view.indexOf('private paintPanel()'), view.indexOf('private async loadAchievements'));
+    const paintPanel = classMember(view, 'paintPanel');
     expect(paintPanel).toMatch(/menuCount\.textContent = String\(waiting \+ ready\)/);
     expect(paintPanel).toMatch(/menuCount\.hidden = waiting \+ ready === 0/);
   });

@@ -2,10 +2,9 @@
 // opens, then replaced by the server's answer (owner, 2026-10-22: "make sure everything ... is
 // visible instantly"). Before this the screen stayed empty until /v1/world answered, which on a
 // cold Edge function can take a second or more.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { lastWorld, rememberWorld, WORLD_MEMORY_KEY } from '../src/online/world-memory.js';
+import { worldViewSource } from './helpers/world-source.js';
 
 const store = () => {
   const m = new Map<string, string>();
@@ -35,7 +34,7 @@ describe('the remembered Territory map', () => {
   });
 
   it('is drawn on open and always replaced by the first server answer', () => {
-    const view = readFileSync(fileURLToPath(new URL('../src/online/world-view.ts', import.meta.url)), 'utf8');
+    const view = worldViewSource();
     expect(view).toContain('lastWorld(');
     expect(view).toContain('rememberWorld(');
     // A remembered map may be NEWER-looking than the server (a database reset lowers the revision),

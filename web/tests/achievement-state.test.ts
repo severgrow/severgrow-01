@@ -21,8 +21,6 @@
 //
 // These are the decisions, pure. `web/src/online/world-view.ts` is the thin DOM apply; the second
 // half of this file asserts that wiring without needing a browser.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { AchievementView } from '../../server/src/seeds/achievements.js';
 import {
@@ -35,6 +33,7 @@ import {
   rememberAchievements,
   restoreAchievements,
 } from '../src/online/achievement-state.js';
+import { classMember, worldViewSource } from './helpers/world-source.js';
 
 const view = (over: Partial<AchievementView> = {}): AchievementView => ({
   id: 'roots',
@@ -202,7 +201,7 @@ describe('the remembered achievements list', () => {
 });
 
 describe('the world view applies the rule instead of making the key depend on a read', () => {
-  const source = readFileSync(fileURLToPath(new URL('../src/online/world-view.ts', import.meta.url)), 'utf8');
+  const source = worldViewSource();
 
   it('decides visibility with the pure rule, never `achievements === null`', () => {
     expect(source).toContain('achievementsVisible(this.achievements)');
@@ -210,10 +209,7 @@ describe('the world view applies the rule instead of making the key depend on a 
   });
 
   it('paints the panel after every outcome, and remembers a successful list', () => {
-    const load = source.slice(
-      source.indexOf('private async loadAchievements'),
-      source.indexOf('// ---- YOUR COLOUR'),
-    );
+    const load = classMember(source, 'loadAchievements');
     expect(load, 'the loader must exist').toContain('afterAchievementsRead(');
     expect(load).toContain('rememberAchievements(');
     // An empty body is the server's deadline fallback, so it must not overwrite the remembered list.
@@ -225,7 +221,10 @@ describe('the world view applies the rule instead of making the key depend on a 
     expect(load).toMatch(/this\.achievements = afterAchievementsRead\(this\.achievements, outcome\);/);
     expect(load.indexOf('this.achievements = afterAchievementsRead(this.achievements, outcome);'))
       .toBeLessThan(load.lastIndexOf('this.paintPanel();'));
+    // No early return skips the paint: not in the loader, nor anywhere the old window reached (from
+    // the loader to the end of the source).
     expect(load).not.toMatch(/else return;/);
+    expect(source.slice(source.indexOf('private async loadAchievements'))).not.toMatch(/else return;/);
   });
 
   it('lets the existing 12 s world poll retry, with no new timer or endpoint', () => {

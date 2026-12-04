@@ -19,13 +19,14 @@ import { MENU, ONLINE } from '../../src/strings.js';
 import { seedBalanceLabel } from '../src/online/seed-icon.js';
 import { territoryCounts } from '../src/online/menu-territory.js';
 import { mainSource as mainSourceText } from './helpers/main-source.js';
+import { worldViewSource } from './helpers/world-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
 const mainSource = mainSourceText();
 const lobbySource = read('../src/online/lobby-ui.ts');
 const moduleSource = read('../src/online/menu-territory.ts');
-const worldSource = read('../src/online/world-view.ts');
+const worldSource = worldViewSource();
 const stringsSource = read('../../src/strings.ts');
 const styleCss = read('../src/style.css');
 

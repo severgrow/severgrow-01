@@ -14,13 +14,11 @@
 //
 // The built page is measured by web/e2e/territory-prep.ts (duration, landing point, per-frame cost
 // against a pan, a mid-flight re-target that must not jump).
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { GLIDE_MS, glideProgress } from '../src/online/world-view.js';
+import { classMember, worldViewSource } from './helpers/world-source.js';
 
-const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const worldView = read('../src/online/world-view.ts');
+const worldView = worldViewSource();
 
 /** The curve the glide used before this pass: `1 - (1 - t)^3`, kept only as the thing to beat. */
 const oldEaseOutCubic = (t: number): number => 1 - (1 - t) ** 3;
@@ -85,7 +83,7 @@ describe('the glide duration', () => {
 
 describe('the glide frame cost', () => {
   it('writes the view without measuring it, once per frame, on the existing rAF', () => {
-    const flyTo = worldView.slice(worldView.indexOf('private flyTo('), worldView.indexOf('private stopGlide()'));
+    const flyTo = classMember(worldView, 'flyTo');
     expect(flyTo).toContain('requestAnimationFrame(step)');
     expect(flyTo).toContain('applyView(false)');
     // no per-frame layout read inside the glide
@@ -97,10 +95,10 @@ describe('the glide frame cost', () => {
   });
 
   it('still yields to a finger and to Reduce motion', () => {
-    const flyTo = worldView.slice(worldView.indexOf('private flyTo('), worldView.indexOf('private stopGlide()'));
+    const flyTo = classMember(worldView, 'flyTo');
     expect(flyTo).toContain('this.stopGlide()');
     expect(flyTo).toContain('interfaceMotionAllowed()');
-    const stop = worldView.slice(worldView.indexOf('private stopGlide()'), worldView.indexOf('private flyToOwner('));
+    const stop = classMember(worldView, 'stopGlide');
     expect(stop).toContain('cancelAnimationFrame');
   });
 });

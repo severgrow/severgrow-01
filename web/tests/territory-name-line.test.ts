@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { WorldMapPayload } from '../../server/src/protocol.js';
 import { meLine, ownerLine, ownerSpokenLine } from '../src/online/world-selection.js';
+import { classMember, worldViewSource } from './helpers/world-source.js';
 
 type Claim = WorldMapPayload['world']['claims'][number];
 
@@ -51,12 +52,12 @@ describe('the tapped tile line never prints the tag', () => {
   });
 
   it('the map paints the visible line and puts the spoken one in the title', () => {
-    const view = read('../src/online/world-view.ts');
+    const view = worldViewSource();
     expect(view).toContain('spoken = ownerSpokenLine(tile, mine, mine ? this.myLevel() : null)');
     expect(view).toMatch(/text\.textContent = line/);
     expect(view).toMatch(/text\.title = spoken/);
     // The visible line is built by `ownerLine` (tag-free); the map's hex aria-label keeps the tag.
-    const selection = view.slice(view.indexOf('private paintSelection()'), view.indexOf('private async claim()'));
+    const selection = classMember(view, 'paintSelection');
     expect(selection).not.toMatch(/#\$\{/);
   });
 });
@@ -72,8 +73,8 @@ describe('my name and level are always on the Territory screen', () => {
   });
 
   it('the wallet line paints it at every viewport, not inside a pane', () => {
-    const view = read('../src/online/world-view.ts');
-    const paint = view.slice(view.indexOf('private paintWallet()'), view.indexOf('private paintSignatureOf'));
+    const view = worldViewSource();
+    const paint = classMember(view, 'paintWallet');
     expect(paint).toContain('meLine(storedDisplayName(identity.playerId), this.myLevel())');
     expect(paint).toContain("who.className = 'world-me'");
     const css = read('../src/online/online.css');

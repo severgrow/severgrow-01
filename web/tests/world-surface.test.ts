@@ -20,14 +20,16 @@
 // that produces it, so a rename or a stray override fails `npm run check` immediately instead of
 // waiting for the next visual pass.
 import { readFileSync } from 'node:fs';
+import { dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { WORLD_CELLS } from '../../server/src/world.js';
+import { classMember, topLevelConst, worldFileWithMember, worldViewSource } from './helpers/world-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const styleCss = read('../src/style.css');
 const onlineCss = read('../src/online/online.css');
-const worldView = read('../src/online/world-view.ts');
+const worldView = worldViewSource();
 const swordGlyph = read('../src/online/swords-glyph.ts');
 const atmosphereTs = read('../src/player/atmosphere.ts');
 const html = read('../index.html');
@@ -181,9 +183,9 @@ describe('the world map rests on the ONE shared page surface', () => {
       .toMatch(/const aspect = rect[^;]*rect\.width \/ rect\.height/);
     // The step itself is pure now (`zoomedView`, web/tests/world-zoom.test.ts proves it as numbers);
     // the LIMIT it must never cross is still this one line, and it must stay exactly that.
-    const stepAt = worldView.indexOf('export const zoomedView');
-    expect(stepAt, 'the zoom step must have one home').toBeGreaterThan(-1);
-    const zoomStep = worldView.slice(stepAt, worldView.indexOf('export const clampedView'));
+    // `topLevelConst` throws unless there is exactly one declaration: the zoom step has one home.
+    const zoomStep = topLevelConst(worldView, 'zoomedView');
+    expect(zoomStep, 'the zoom step must have one home').toMatch(/^export const zoomedView = \(/);
     // Whole-map overview and readable interaction now have independent zoom limits (owner, Nov 3).
     expect(zoomStep, 'legacy callers retain the framed-quarter default').toContain('closestWidth = frame[2] / 4');
     expect(zoomStep, 'zoom stays between its readable floor and the whole-map frame')
@@ -312,8 +314,11 @@ describe('the world map rests on the ONE shared page surface', () => {
 
     // The reference already contains both swords crossing, so `makeMarker` draws SWORD_PATH once.
     // A future edit that reintroduces the old rotate(45)/rotate(-45) pair would draw two Xs.
-    expect(worldView, 'the marker imports the traced path').toContain("from './swords-glyph.js'");
-    const marker = /private makeMarker\([\s\S]*?\n  \}/.exec(worldView)?.[0] ?? '';
+    // The file that draws the marker imports the trace, by its own relative path.
+    const markerFile = worldFileWithMember('makeMarker');
+    const glyphPath = relative(dirname(markerFile), fileURLToPath(new URL('../src/online/swords-glyph.js', import.meta.url)));
+    expect(readFileSync(markerFile, 'utf8'), 'the marker imports the traced path').toContain(`from '${glyphPath.startsWith('.') ? glyphPath : `./${glyphPath}`}'`);
+    const marker = classMember(worldView, 'makeMarker');
     expect(marker, 'makeMarker must exist').not.toBe('');
     expect((marker.match(/createElementNS\(NS, 'path'\)/g) ?? []).length, 'the whole X is one path').toBe(1);
     expect(marker, 'no second rotated copy of the swords').not.toMatch(/rotate\(/);

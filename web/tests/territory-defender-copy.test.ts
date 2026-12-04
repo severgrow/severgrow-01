@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CHALLENGE } from '../src/online/challenge-copy.js';
 import { defendSheetCopy } from '../src/online/challenge-view.js';
+import { worldViewSource } from './helpers/world-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
@@ -143,7 +144,7 @@ describe('the defender’s countdown is live, and honest at zero', () => {
   });
 
   it('the world view uses that one function for both the open and the ticking sheet', () => {
-    const source = read('../src/online/world-view.ts');
+    const source = worldViewSource();
     // Two call sites: the sheet's first paint and the once-a-second clock. A third copy of the
     // sentence would let the two drift.
     expect(source.match(/defendSheetCopy\(/g)?.length).toBe(2);

@@ -28,10 +28,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { keyRowOrder } from '../src/online/world-view.js';
+import { classMember, worldViewSource } from './helpers/world-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const onlineCss = read('../src/online/online.css');
-const worldView = read('../src/online/world-view.ts');
+const worldView = worldViewSource();
 const html = read('../index.html');
 
 /** Every flat rule of a stylesheet, preludes tidied (comments removed, whitespace collapsed). */
@@ -215,7 +216,7 @@ describe('ONE delay formula, mirrored, and every key carries an index', () => { 
 });
 
 describe('the row opens on the next frame: the tap path writes, never measures', () => {
-  const setKeys = /private setKeys\([\s\S]*?\n  \}/.exec(worldView)?.[0] ?? '';
+  const setKeys = classMember(worldView, 'setKeys');
 
   it('setKeys still owns every state the rest of the screen reads', () => {
     expect(setKeys, 'setKeys must exist').not.toBe('');
@@ -243,9 +244,7 @@ describe('the row opens on the next frame: the tap path writes, never measures',
 
   it('Escape still folds the row, and the row is stamped before it can ever be opened', () => {
     expect(worldView).toContain('else if (this.keysOpen) this.setKeys(false)');
-    expect(worldView.indexOf("setProperty('--key-i'"), 'the index is stamped in the wiring, at construction').toBeLessThan(
-      worldView.indexOf('private setKeys'),
-    );
+    expect(classMember(worldView, 'constructor'), 'the index is stamped in the wiring, at construction').toContain("setProperty('--key-i'");
   });
 });
 
