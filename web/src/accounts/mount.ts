@@ -112,14 +112,14 @@ ${glassBaseCss('.acct-glass')}
 /* The first online welcome's ONE emphasis: Play as guest (owner, 2026-11-20). Cream fill, ink
    text — the same primary material as the menu's own key, never a second button system. */
 .acct-btn.primary { background:#f0e9dc; border-color:#f0e9dc; color:#12100e; }
-.acct-btn.primary:hover { background:#fff6e5; border-color:#fff6e5; }
+@media (hover: hover) { .acct-btn.primary:hover { background:#fff6e5; border-color:#fff6e5; } }
 .acct-btn.danger { border-color:rgba(224,115,92,.6); color:#f2b3a3; }
 .acct-btn.danger.solid { background:#c4553f; border-color:#c4553f; color:#fff6ef; }
 .acct-btn:disabled { opacity:.55; cursor:default; }
 /* Google's own dark sign-in button: #131314, grey outline, the four-colour G (branding guidelines). */
 .acct-google { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:48px; padding:0 18px; border-radius:999px;
   background:#131314; border:1px solid #8e918f; color:#e3e3e3; cursor:pointer; font:500 15px/1 Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing:.01em; }
-.acct-google:hover { background:#1d1d1f; }
+@media (hover: hover) { .acct-google:hover { background:#1d1d1f; } }
 .acct-google:disabled { opacity:.6; cursor:default; }
 .acct-google:focus-visible, .acct-btn:focus-visible, .acct-linkbtn:focus-visible { outline:2px solid #f0e9dc; outline-offset:2px; }
 .acct-legal { display:flex; gap:4px; align-self:center; }

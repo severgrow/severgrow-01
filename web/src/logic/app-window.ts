@@ -21,7 +21,8 @@ const CSS = `
   width:44px; height:44px; display:grid; place-items:center; padding:0; border-radius:999px; cursor:pointer;
   color:var(--fu-cream, #e8ddc5); background:transparent; border:1px solid var(--fu-cream-28, rgba(232,221,197,.28));
   opacity:.82; transition:opacity .16s ease, background-color .16s ease, border-color .16s ease, transform .16s ease; }
-#app-window:hover { opacity:1; background:var(--fu-cream-14, rgba(232,221,197,.14)); border-color:var(--fu-cream-55, rgba(232,221,197,.55)); }
+/* Hover only under a real pointer: on a phone a tap leaves :hover stuck, so the key stayed lit. */
+@media (hover: hover) { #app-window:hover { opacity:1; background:var(--fu-cream-14, rgba(232,221,197,.14)); border-color:var(--fu-cream-55, rgba(232,221,197,.55)); } }
 #app-window:focus-visible { outline:2px solid var(--fu-cream, #e8ddc5); outline-offset:2px; opacity:1; }
 #app-window[hidden] { display:none; }
 `;
@@ -32,7 +33,8 @@ const canFullscreen = (): boolean => typeof document.documentElement.requestFull
 const HUD_CSS = `
 #hud-window { order:1; width:44px; height:44px; display:grid; place-items:center end; padding:0; border:0; border-radius:10px; background:transparent;
   color:var(--c-text, #e8ddc5); opacity:.66; cursor:pointer; transition:opacity .16s ease; }
-#hud-window:hover, #hud-window:focus-visible { opacity:1; }
+#hud-window:focus-visible { opacity:1; }
+@media (hover: hover) { #hud-window:hover { opacity:1; } }
 #hud-window:focus-visible { outline:2px solid var(--c-text, #e8ddc5); outline-offset:-2px; }
 #hud-window svg { width:24px; height:24px; }
 #hud-window[hidden] { display:none; }

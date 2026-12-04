@@ -69,6 +69,18 @@ describe('hover looks show only under a real pointer', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('CSS written inside TypeScript follows the same rule', () => {
+    const tsFiles = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? tsFiles(join(dir, entry.name)) : entry.name.endsWith('.ts') ? [join(dir, entry.name)] : []);
+    const sources = tsFiles(SRC).map((file) => relative(ROOT, file)).filter((file) => !NOT_THE_GAME.some((p) => file.startsWith(p)));
+    expect(sources.length).toBeGreaterThan(100);
+    const offenders = sources.flatMap((file) => [...readFileSync(join(ROOT, file), 'utf8').matchAll(/`([^`]*)`/g)]
+      .map((m) => m[1]!.replace(/\$\{[^}]*\}/g, 'x'))
+      .filter((css) => css.includes(':hover') && css.includes('{'))
+      .flatMap((css) => unguardedHover(css).map((selector) => `${file}: ${selector}`)));
+    expect(offenders).toEqual([]);
+  });
+
   it('the named exceptions still exist (a stale entry would hide a new rule)', () => {
     const all = new Set(files.flatMap((file) => unguardedHover(readFileSync(join(ROOT, file), 'utf8'))));
     for (const selector of [...CANCELS_ONLY, ...TOUCH_MARKS]) expect(all.has(selector), selector).toBe(true);
