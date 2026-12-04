@@ -1,0 +1,56 @@
+name: Database
+
+# THE REAL-POSTGRES SUITES (server/tests/*postgres*.integration.test.ts) on throwaway databases.
+#
+# The unit tests in CI prove the server against an in-memory store. These prove what only a real
+# database can: transactions and row locks under racing requests, rollbacks, on-disk round trips,
+# the migrations applying in order, and RLS denying the public roles. Before 2026-12-04 they ran only
+# by hand, and had quietly fallen behind two owner rule changes (docs/FOUNDATION-0.9.md, pass 2).
+#
+# Deliberately its OWN workflow, not a job in ci.yml: the publish gate waits for ci.yml, so this
+# reports on every push without being able to hold a release. A red run here is still a real bug.
+#
+# NEVER THE REAL PROJECT, NEVER ONLINE: scripts/throwaway-db.sh starts both databases in Docker on an
+# internal network with no route to the internet, and switches pg_cron's job launching off before any
+# migration can schedule the jobs that call the live server. No secret is used or needed.
+on:
+  push:
+    branches-ignore: [dev, live]
+    paths:
+      - 'server/**'
+      - 'src/**'
+      - 'scripts/throwaway-db.sh'
+      - '.github/workflows/database.yml'
+      - 'package-lock.json'
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'src/**'
+      - 'scripts/throwaway-db.sh'
+      - '.github/workflows/database.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    name: real Postgres suites
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Throwaway databases (offline) and migrations
+        run: bash scripts/throwaway-db.sh up | tee db.env
+      - name: Real Postgres suites, one file at a time (they share the databases)
+        run: |
+          set -a; . ./db.env; set +a
+          npx vitest run --no-file-parallelism server/tests/*postgres*.integration.test.ts
+      - name: Remove the databases
+        if: always()
+        run: bash scripts/throwaway-db.sh down
