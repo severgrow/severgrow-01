@@ -40,8 +40,11 @@ import { vibrate } from '../ui/sound.js';
 import type { Sound } from '../ui/sound.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { CoachProgress } from './shared.js';
+import type { ReadableMoves } from '../readable/board-cues.js';
 
 export type StartGameHooks = {
+  /** Readable moves (/test only, web/src/readable/): null everywhere else. */
+  readonly readable: ReadableMoves | null;
   readonly announceTurn: (player: Player, label?: string, soundDelay?: number) => void;
   readonly beginSession: (state: State, c: CoachProgress | null, log?: readonly Action[], base?: State | null, holdForRitual?: boolean) => void;
   readonly blitz: BlitzPractice | null;
@@ -405,6 +408,7 @@ export function mountStartGame(app: StartGameHooks) {
       if (app.lessonNow) startLessonStage();
     }
     app.firstToolTips();
+    app.readable?.matchOpened();
     // the turn is announced once the deal's cards are scheduled, and its ring sounds after the last of them
     dealIn((dealSeconds) => announceTurn(state.turnPlayer, undefined, dealSeconds));
     // The bot was held while the cards were on screen; start its clock only now (live's rule), for

@@ -49,8 +49,11 @@ import { spinSelected, throwSpinKey } from '../ui/throw-boomerang.js';
 import type { Moment } from './anim-player.js';
 import { $, BOT, HUMAN } from './shared.js';
 import type { BotPlan } from './shared.js';
+import type { ReadableMoves } from '../readable/board-cues.js';
 
 export type StepPlayerHooks = {
+  /** Readable moves (/test only, web/src/readable/): null everywhere else. */
+  readonly readable: ReadableMoves | null;
   readonly animLog: (ev: string, data?: Record<string, number | string | boolean>) => void;
   readonly announceTurn: (player: Player, label?: string, soundDelay?: number) => void;
   readonly anticipate: (m: Moment, f: number, my: number) => Promise<void>;
@@ -334,6 +337,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         anim($('board-wrap'), [{ translate: '0 0' }, { translate: `${(n.x * w.width).toFixed(1)}px ${(n.y * w.height).toFixed(1)}px`, offset: 0.4 }, { translate: '0 0' }], { duration: 900 * f, easing: 'ease-in-out' });
       }
     } else if (actor !== null) board.focus(null);
+    app.readable?.step(step, app.queue.steps().slice(1), f);
     // Juice pass 2, item 18: the opponent's home lifts a hair as its move starts (the first step of the move only).
     if (IS_FUTA04 && actor === BOT && momentOf(step).first && (step.k === 'grow' || step.k === 'fruit' || step.k === 'megaBomb' || step.k === 'strengthen')) flourish.tell(board.homeEls[BOT], f);
     const show = () => {

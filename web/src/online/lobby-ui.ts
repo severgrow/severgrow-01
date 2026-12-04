@@ -2012,6 +2012,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
       },
       cachedWorld: () => worldSource.peek(),
       level,
+      cue: (name) => hooks.cue?.(name),
     });
 
   const seedBalance = async (): Promise<number | null> => {

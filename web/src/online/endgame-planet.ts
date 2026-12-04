@@ -26,6 +26,7 @@ import { ONLINE, PLANET, RESULT } from '../../../src/strings.js';
 import { INTERFACE_MOTION, interfaceMotionAllowed } from '../ui/interface-motion.js';
 import { isPlanetCell, worldNeighbours } from '../../../server/src/world.js';
 import type { Planet, PlanetInput } from '../sphere/planet.js';
+import { flyBoardToTile } from '../readable/tile-flight.js';
 import { PLANET_PANE, PLANET_TEACH, SEEDS_WORD, seedBalanceLabel, seedIcon } from './seed-icon.js';
 import { isIdentityStorageEvent, subscribeIdentityChanges } from './identity.js';
 import { STORAGE_PREFIX } from '../channel.js';
@@ -46,6 +47,8 @@ export type EndgamePlanetDeps = {
   level?: () => number | null;
   /** The wallet changed (the card's own wallet chip and anyone else listening). */
   onBalance?: (balance: number | null) => void;
+  /** A named sound from the page's one Sound (the lobby's `cue` hook); silent when absent. */
+  cue?: (name: string) => void;
 };
 
 export type EndgamePlanet = {
@@ -476,10 +479,20 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
       await deps.client.claimWorld(id.token, cellId, crypto.randomUUID());
       note.textContent = PLANET_PANE.grown;
       note.hidden = false;
-      planet?.grown(cellId);
+      // On /test the won board gathers into a tile and lands on the one just grown; the rings wait
+      // for the landing (readable/tile-flight.ts). null everywhere else: the rings fire at once.
+      const flight = flyBoardToTile(host, () => {
+        const view = planet?.snapshot();
+        const at = view?.screenOf(cellId) ?? null;
+        return view && at ? { x: at.x, y: at.y, tile: view.tilePx } : null;
+      }, deps.cue);
+      if (flight) void flight.then(() => { if (!disposed) planet?.grown(cellId); });
+      else planet?.grown(cellId);
       // Fresh (with the token): the server's anonymous cache could still hold the map from before.
       const map = await deps.client.worldMap(id.token).catch(() => null);
       const wallet = await deps.client.seedWallet(id.token).catch(() => null);
+      // The fresh map repaints the tile as mine: not before the flight has set down on it.
+      if (flight) await flight;
       if (!disposed) { applyRead(map, wallet); beatWallet(); }
     } catch {
       note.textContent = PLANET_PANE.growFailed;

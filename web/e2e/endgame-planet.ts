@@ -14,6 +14,9 @@
 //      the framed cell against three stubbed worlds (land, a tie, no land) and one slow world read
 //      (the timing race the owner saw): the expected focus cell must land on the pane's centre, and
 //      the cluster must fill a good part of the pane instead of sitting small in the middle.
+//   6. READABLE MOVES, cue 2 (/test only, web/src/readable/): a grow from the card flies the won board
+//      onto the grown tile, and the Planet's rings wait for the landing; nothing flies on the live
+//      address or with Reduce motion. FLIGHT_SHOTS=<dir> saves three pictures of the flight.
 //
 // Build the copy this suite needs (it never touches the live API: every call is stubbed):
 //   CHANNEL=futa05 VITE_DUEL_API_URL=https://duel-stub.invalid/v1 \
@@ -28,7 +31,8 @@ import { apply, coordKey, legalActions, newGame, viewFor } from '../../src/engin
 import type { State } from '../../src/engine/index.js';
 import { WORLD_CELLS, worldNeighbours } from '../../server/src/world.js';
 import { ONLINE } from '../../src/strings.js';
-import { SEEDS_WORD } from '../src/online/seed-icon.js';
+const PLANET_PANE_GROWN = PLANET_PANE.grown;
+import { PLANET_PANE, SEEDS_WORD } from '../src/online/seed-icon.js';
 import { focusCell } from '../src/online/world-planet.js';
 import { seedSettings, SETTINGS_PREFIXES } from './helpers/settings-seed.js';
 import { positionSave } from './position.js';
@@ -269,21 +273,28 @@ type Focus = {
 const browser = await chromium.launch(process.env.PW_CHROMIUM
   ? { executablePath: process.env.PW_CHROMIUM }
   : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const server = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' });
+const server = await preview({
+  configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error',
+  // The same build serves live (/) and /test/ in production; /test/... is rewritten to the build's
+  // root so a scenario can run at a /test/ address exactly as on futasaku.com/test/.
+  plugins: [{ name: 'serve-test-route', configurePreviewServer(srv) {
+    srv.middlewares.use((req, _res, next) => { if (req.url && /^\/test(\/|$)/.test(req.url)) req.url = req.url.replace(/^\/test/, '') || '/'; next(); });
+  } }],
+});
 const origin = server.resolvedUrls?.local?.[0]?.replace(/\/$/, '') ?? `http://127.0.0.1:${PORT}`;
 
 /** One finished game on one viewport, ready at the card, with its stubbed world. */
-const playToCard = async (vp: { width: number; height: number }, scenario: ScenarioKey, delayMs = 0) => {
+const playToCard = async (vp: { width: number; height: number }, scenario: ScenarioKey, delayMs = 0, at: { path?: string; reduceMotion?: boolean } = {}) => {
   const context = await browser.newContext({
     viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true,
   });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: true, autoSkip: false, confirmPolicy: 'always' });
+  await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: at.reduceMotion ?? true, autoSkip: false, confirmPolicy: 'always' });
   await stub(page, scenario, delayMs);
   await page.addInitScript(({save,prefixes}) => { (window as any).__name=(f:unknown)=>f; for(const prefix of prefixes){localStorage.setItem(prefix+'severgrow.save.v7',save);localStorage.setItem(prefix+'severgrow.install-prompt.v1',JSON.stringify({games:0,shown:true,never:true}));} },{save:positionSave({state:winningPosition(),coach:{step:99,taught:[],known:[],choice:0,summaryDone:true}}),prefixes:[...SETTINGS_PREFIXES]});
-  await page.goto(origin, { waitUntil: 'load' });
+  await page.goto(origin + (at.path ?? ''), { waitUntil: 'load' });
   await resumeSavedGame(page);
   await page.waitForFunction('(() => { const h = window.__severgrow; return !!h && !!h.state(); })()', undefined, { timeout: 40_000 });
   const ended = await toGameOver(page);
@@ -488,6 +499,101 @@ try {
       check('[signed-in] the key is the real GROW key', !!signed && signed.keyShown && signed.key === ONLINE.worldGrowKey, signed?.key);
     }
     await context.close();
+  }
+
+  // ---- READABLE MOVES, CUE 2 (web/src/readable/, owner 2026-12-04; /test only) ----
+  // A grow from the card: on /test/ the won board gathers into a tile, flies to The Planet and lands
+  // on the tile just grown, and the Planet's own rings wait for the landing. On the live address,
+  // and with Reduce motion, nothing flies and the rings fire at once, exactly as before.
+  const growFromCard = async (path: string, reduceMotion: boolean) => {
+    const { context, page, errors } = await playToCard({ width: 390, height: 844 }, 'none', 0, { path, reduceMotion });
+    await page.route('**/v1/world/claims', (r) => r.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, claim: { cellId: 'x', ownerId: 'stub', balance: 50, price: 100 } }),
+    }));
+    await page.evaluate((prefixes) => {
+      for (const prefix of prefixes) {
+        localStorage.setItem(prefix + 'severgrow.duel.identity.v1', JSON.stringify({ token: 'account-token', playerId: 'stub', displayName: 'StubPlayer', kind: 'account' }));
+        localStorage.setItem(prefix + 'severgrow.account.v1', JSON.stringify({ provider: 'email', email: 'stub@example.com', playerId: 'stub' }));
+      }
+      window.dispatchEvent(new Event('futasaku:identity'));
+    }, [...SETTINGS_PREFIXES]);
+    const centre = await page.evaluate(`(() => { const r = document.getElementById('go-world-surface').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`) as { x: number; y: number };
+    await page.mouse.click(centre.x, centre.y);
+    const ready = await page.waitForFunction(`(() => (document.getElementById('go-world-grow')?.textContent || '').trim() === ${JSON.stringify(ONLINE.worldGrowKey)})()`, undefined, { timeout: 10_000 }).then(() => true).catch(() => false);
+    await page.click('#go-world-grow'); // arms
+    await page.waitForFunction(() => document.getElementById('go-world-grow')?.dataset.armed === '1', undefined, { timeout: 5_000 }).catch(() => undefined);
+    // From the confirming press on, watch every frame: the flight's element and the Planet's ring.
+    const watch = page.evaluate(() => new Promise<{ flightAt: number | null; flightGone: number | null; ringAt: number | null; insideCard: boolean; tile: boolean; picture: boolean; start: number[] | null; pic: number[] | null; end: number[] | null; endScale: number | null; tilePx: number | null }>((resolve) => {
+      const t0 = performance.now();
+      let flightAt: number | null = null, flightGone: number | null = null, ringAt: number | null = null;
+      let insideCard = false, tile = false, picture = false, start: number[] | null = null, end: number[] | null = null, endScale: number | null = null;
+      const box = (el: Element | null) => { const r = el?.getBoundingClientRect(); return r ? [r.x + r.width / 2, r.y + r.height / 2, r.width].map(Math.round) : null; };
+      // where the flight should start: the board picture where the card shows it, else the middle
+      // of the card's Planet view (the Planet card keeps the picture for its RESULT window)
+      const shownPic = box(document.querySelector('#go-harvest .go-harvest-svg'));
+      const pic = shownPic && shownPic[2]! >= 24 ? shownPic : box(document.getElementById('go-world'));
+      const tilePx = ((window as any).__goPlanet?.()?.tilePx as number | undefined) ?? null;
+      const tick = (now: number) => {
+        const t = Math.round(now - t0);
+        const flight = document.getElementById('tile-flight');
+        if (flight && flightAt === null) {
+          flightAt = t;
+          insideCard = flight.parentElement?.id === 'gameover';
+          tile = !!flight.querySelector('.tf-tile');
+          picture = !!flight.querySelector('.tf-tile > svg');
+        }
+        if (flight) {
+          const m = new DOMMatrix(getComputedStyle(flight.querySelector('.tf-tile')!).transform);
+          endScale = Math.round(Math.hypot(m.a, m.b) * 1000) / 1000;
+          const b = box(flight.querySelector('.tf-tile'));
+          // the tile's box is its unscaled size; its first frames sit on the picture
+          if (!start && t - flightAt! < 40) start = b;
+          end = b;
+        }
+        if (!flight && flightAt !== null && flightGone === null) flightGone = t;
+        if (ringAt === null && document.querySelector('.planet-grown')) ringAt = t;
+        if (t < 4000) requestAnimationFrame(tick); else resolve({ flightAt, flightGone, ringAt, insideCard, tile, picture, start, pic, end, endScale, tilePx });
+      };
+      requestAnimationFrame(tick);
+    }));
+    await page.click('#go-world-grow'); // confirms: the stubbed server says yes
+    // FLIGHT_SHOTS=<dir>: three pictures of the flight for a person to look at (outside the repo).
+    const shots = process.env.FLIGHT_SHOTS;
+    if (shots && path === '/test/' && !reduceMotion) {
+      mkdirSync(shots, { recursive: true });
+      await page.waitForSelector('#tile-flight', { timeout: 3_000 }).catch(() => undefined);
+      for (const [name, ms] of [['1-gather', 300], ['2-fly', 850], ['3-land', 1300]] as const) {
+        await page.evaluate(() => document.querySelectorAll('#tile-flight .tf-tile').forEach((el) => el.getAnimations().forEach((a) => a.pause())));
+        await page.screenshot({ path: `${shots}/flight-${name}.png` });
+        await page.evaluate(() => document.querySelectorAll('#tile-flight .tf-tile').forEach((el) => el.getAnimations().forEach((a) => a.play())));
+        await page.waitForTimeout(ms === 300 ? 450 : 400); // the gaps between the three pictures
+      }
+    }
+    const seen = await watch;
+    const after = await page.evaluate(`(() => ({ note: (document.querySelector('#gameover .go-world-note')?.textContent || '').trim(), animating: document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#tile-flight')).length }))()`) as { note: string; animating: number };
+    await context.close();
+    return { ready, seen, after, errors };
+  };
+  {
+    const r = await growFromCard('/test/', false);
+    console.log(`\n--- /test/ grow: ${JSON.stringify(r.seen)} · note "${r.after.note}"`);
+    check('[flight] a signed-in player with Seeds reaches the GROW key on /test/', r.ready);
+    check('[flight] /test/: the board flies, from INSIDE the finish card, as a tile carrying the board picture', r.seen.flightAt !== null && r.seen.insideCard && r.seen.tile && r.seen.picture, JSON.stringify(r.seen));
+    check('[flight] it starts on the board picture (or, on the Planet card, over the middle of The Planet)', !!r.seen.start && !!r.seen.pic && Math.hypot(r.seen.start[0]! - r.seen.pic[0]!, r.seen.start[1]! - r.seen.pic[1]!) < 12, `${r.seen.start} vs ${r.seen.pic}`);
+    // It lands at the Planet's own tile size, then sets down to 80% as it fades.
+    const tilePx = r.seen.tilePx ?? 0;
+    check('[flight] it ends on the tile, at the tile\'s own size', !!r.seen.end && tilePx > 0 && r.seen.end[2]! >= tilePx * 0.5 && r.seen.end[2]! <= tilePx * 1.05, `${r.seen.end?.[2]}px vs a ${Math.round(tilePx)}px tile`);
+    check('[flight] it is gone within 2.5 s and leaves nothing animating', r.seen.flightGone !== null && r.seen.flightGone - r.seen.flightAt! < 2500 && r.after.animating === 0, `${r.seen.flightAt}-${r.seen.flightGone} ms`);
+    check('[flight] the Planet\'s rings wait for the landing (not in the first second of the flight)', r.seen.ringAt !== null && r.seen.ringAt - r.seen.flightAt! > 1000, `ring at ${r.seen.ringAt} ms`);
+    check('[flight] the pane still ends GROWN', r.after.note === PLANET_PANE_GROWN, r.after.note);
+    check('[flight] no page errors', r.errors.length === 0, r.errors.slice(0, 2).join(' | '));
+  }
+  for (const [path, reduce, why] of [['/', false, 'the live address'], ['/test/', true, 'Reduce motion on /test/']] as const) {
+    const r = await growFromCard(path, reduce);
+    check(`[flight] ${why}: nothing flies`, r.ready && r.seen.flightAt === null, JSON.stringify(r.seen));
+    if (!reduce) check(`[flight] ${why}: the Planet's rings fire at once, as before`, r.seen.ringAt !== null && r.seen.ringAt < 900, `ring at ${r.seen.ringAt} ms`);
+    check(`[flight] ${why}: the pane ends GROWN`, r.after.note === PLANET_PANE_GROWN, r.after.note);
   }
 } finally {
   await browser.close();

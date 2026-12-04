@@ -94,6 +94,7 @@ const theme = () => themeOf(settings.palette);
 const look = () => materialLook(settings.palette, settings.materialDetail, settings.reduceMotion);
 import { BoardView } from './ui/board.js';
 import { mountFlourish } from './ui/flourish-fx.js';
+import { mountReadableMoves } from './readable/board-cues.js';
 // BOTH boot modules start downloading together. They used to be two top-level awaits in a row, so
 // the second request did not even begin until the first had arrived: two round trips on the critical
 // path before the menu's first layout (measured 2026-11-02 on a throttled phone). Starting the
@@ -141,7 +142,7 @@ import { installStaleBuildReload } from './logic/stale-build.js';
 import { installFreshShellReload } from './logic/fresh-shell.js';
 import { mountSpaceBackdrop } from './player/space-backdrop.js';
 import { mountBackdropGate, onBackdropChange } from './ui/render-gate.js';
-import { $, HUMAN, freshCoach, store } from './app/shared.js';
+import { $, BOT, HUMAN, freshCoach, store } from './app/shared.js';
 import type { AnimMark, BotPlan, CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
 import { mountCampaignScreen } from './app/campaign-screen.js';
 import { mountFinish } from './app/finish.js';
@@ -495,6 +496,12 @@ const { flash, cutFlash, flinch, sparks, drift, dust, impactDim, ring, stream, s
 const skinFeel = mountSkinFeel({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay) => sound.accent(kind, delay), budget: particles });
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
 const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });
+// Readable moves, on /test only (readable/switch.ts): who is who as a match opens, and a red ring on
+// a tile the opponent is about to wipe out. null everywhere else, so every call to it is a no-op.
+const readable = mountReadableMoves({
+  board, motion: () => motion(), timeScale: () => timeScale(), me: HUMAN, opponent: BOT,
+  teaching: () => !!coach.tutorial || lessonActive(),
+});
 
 /** Pause and dim the ambient skin loops (lava, fireflies, sway) so a cut or blast reads. */
 function quietAmbient(on: boolean) {
@@ -818,6 +825,7 @@ let campaignAsk: { next: CampaignLevel; saved: CampaignLevel } | null = null;
 const {
   runStarterRitual, startGame, startCampaignLevel, startBlitzMatch, blitzTimeoutTurn, campaignDealFor,
 } = mountStartGame({
+  readable,
   announceTurn, beginSession, dealIn, defaultArt, humanPlay: (...a) => humanPlay(...a), motionOn, noteActivity, randomSeed,
   refillTicketShelf, save, scheduleBot: () => scheduleBot(), SEEN_KEY, sheet, showScreen, sound, TRAINING_REWARD_TICKET_KEY,
   cancelSel: () => cancelSel(),
@@ -1416,6 +1424,7 @@ let scoreUnsub: (() => void) | null = null;
 const {
   armRevealWatchdog, disarmRevealWatchdog, injectStall, playStep, setRace, showBreakdown, countScores,
 } = mountStepPlayer({
+  readable,
   animLog, announceTurn, anticipate, banner, beatHome, BLAST_MIN_MS, BLOOM_STAGGER_MS, bloomTuneNow,
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
   flyBack, flyCard, GROW_HOLD_MS, GROW_OVERLAP, impact, impactDim, momentOf, motion, motionOn,
@@ -2206,6 +2215,7 @@ let onlineResign: (() => void) | null = null;
 // (accounts/sign-in-gate.ts). Any other visit passes straight through.
 // ---------- the online start-up: the lobby, opening a duel, Resign, the starter lottery, live duels (app/online-boot.ts) ----------
 mountOnlineBoot({
+  readable,
   animLog, announceTurn, armRevealWatchdog, board, campaignResume, caption, continueCampaignMatch,
   continueGame, displaySteps, look, onlineEntryIntent, openPastReplay, outcomeSteps,
   paintOnlineHudFromSession, pump, randomSeed, render, runStarterRitual, showScreen, sound,

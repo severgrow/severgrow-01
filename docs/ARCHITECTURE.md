@@ -21,6 +21,7 @@ Updated for 0.9 (2026-12-04).
 | **Presentation** | `web/src/ui/` | Drawing the board, cards, effects, sound. |
 | | `web/src/player/` | The Futa04 product look: cockpit, glass surfaces, information, cards, branding. |
 | Features | `web/src/replay/`, `web/src/online/` (+ `chat/`, `live/`), `web/src/accounts/`, `web/src/lessons/`, `web/src/feedback/`, `web/src/lab-mode/` | Each is a self-contained feature with its own state, markup and styles. |
+| On /test only | `web/src/readable/` | Three cues that make a match easier to read (owner, 2026-12-04): a red ring on a tile the opponent is about to wipe out, one ring on each home as a match opens, and the won board flying to the tile grown from the finish card. One switch, `readableMoves()` in `switch.ts`: on under `/test/` only, off with `?plain` in the address. To remove them, delete the folder, the `readable` lines in `main.ts`, `app/start-game.ts`, `app/online-boot.ts` and `app/step-player.ts`, and the flight lines in `online/endgame-planet.ts` (`web/tests/readable-moves.test.ts` lists them). |
 | Player-facing words | `src/strings.ts` | Every sentence a player reads. Change copy here, not inline. |
 
 ## Adding a feature: the mount pattern

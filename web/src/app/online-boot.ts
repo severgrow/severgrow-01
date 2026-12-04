@@ -34,8 +34,11 @@ import type { BoardView } from '../ui/board.js';
 import type { Sound } from '../ui/sound.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { CoachProgress, OnlineLobbyCtl } from './shared.js';
+import type { ReadableMoves } from '../readable/board-cues.js';
 
 export type OnlineBootHooks = {
+  /** Readable moves (/test only, web/src/readable/): null everywhere else. */
+  readonly readable: ReadableMoves | null;
   readonly achievementToasts: AchievementToastController | null;
   activeMatchChat: ReturnType<typeof mountMatchChat> | null;
   readonly animLog: (ev: string, data?: Record<string, number | string | boolean>) => void;
@@ -337,6 +340,7 @@ export function mountOnlineBoot(app: OnlineBootHooks) {
                 // The match was prepared underneath; this is the one repaint that unlocks its input.
                 render();
                 paintOnlineHudFromSession();
+                app.readable?.matchOpened();
               })
               .catch(() => undefined);
           };
