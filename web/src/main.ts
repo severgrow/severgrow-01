@@ -40,17 +40,14 @@ import { AnimQueue } from './logic/anim.js';
 import type { Step } from './logic/anim.js';
 import type { ReplayHandle } from './replay/player.js';
 import { displayEventForPlay } from './player/display-readout.js';
-import { bloomNoRoom } from './logic/bloom-room.js';
-import { blastForPair } from './logic/blast-input.js';
 import type { DisplayEvent } from './player/display-readout.js';
 import { createTheirsDim, replayedByOpponent } from './player/replay-display.js';
 import { outcomeCue } from './player/outcome-light.js';
 import type { OutcomeLight } from './player/atmosphere.js';
 import { planetSnapshot } from './online/world-planet.js';
 import { SEED_BALANCE_KEY, parseBalance } from './logic/finish-window.js';
-import { EMPTY_SEL, futa04OneTap, heldMoveSign, kindCards, moveButtons, onlyChoice, playNow, playNowBlast, targetHexes } from './logic/interaction.js';
+import { EMPTY_SEL, heldMoveSign, kindCards, moveButtons, targetHexes } from './logic/interaction.js';
 import type { Sel } from './logic/interaction.js';
-import { fruitCardState } from './logic/fruitcard.js';
 // The campaign's suggestion: a slight cream halo on PLAY and LEVEL <n> (menu/suggestion.ts).
 import { installMenuSuggestion } from './menu/suggestion.js';
 import { DESK_IDLE, comboFor, naturalBloomStart, paintEnter } from './logic/draw.js';
@@ -91,7 +88,6 @@ import {
 import type { DifficultyId } from './logic/difficulty.js';
 import { describe, resultReason, resultTitle } from './logic/log.js';
 import { SAVE_KEY, decodeSave, encodeSave } from './logic/persist.js';
-import { tapAgainPlays } from './logic/throw-pile.js';
 import {
   lessonAllows, lessonFor, lessonOpening,
   suggestMove, LESSONS,
@@ -150,8 +146,6 @@ import { cancelStarterRitual, isStarterRitualPlaying, playStarterRitual } from '
 import { bloomMelody, melodyKey } from './logic/sound-play.js';
 import { offlineRitualKey, onlineRitualKey, playsStarterRitual, starterRitualView } from './logic/starter-ritual.js';
 import type { StarterRitualView } from './logic/starter-ritual.js';
-import { forecastMove, needsConfirm } from './logic/forecast.js';
-import { hapticFor, undoPitches } from './logic/feedback.js';
 import { Session } from './logic/session.js';
 import type { Played } from './logic/session.js';
 import { SETTINGS_KEY, chooseSound, parseSettings, saveableSettings, speedFactor } from './logic/settings.js';
@@ -192,7 +186,7 @@ mountCardTip();
 branding?.mountBranding();
 const defaultArt = defaultArtLoad ? await defaultArtLoad : null;
 import { askBot } from './ui/botClient.js';
-import { anim, createEffects, removeAfter } from './ui/effects.js';
+import { anim, createEffects } from './ui/effects.js';
 import { fillIcons } from './ui/icons.js';
 import { onPhotosReady } from './ui/photo.js';
 import { getOrient } from './logic/orient.js';
@@ -200,7 +194,7 @@ import { Sound, setHapticsGate, soundRemoved, soundTestMode, vibrate } from './u
 import { RecordedFx } from './ui/recorded.js';
 import { TurnPill } from './ui/turnpill.js';
 import { bannerOpts, turnTone } from './logic/turnbanner.js';
-import { CAMPAIGN, HELP, INSTALL, MENU, ONLINE, OPP, PAUSE, PLANET, SHOW_MENU_TAGLINE, TAP_WHY, TUTORIAL } from '../../src/strings.js';
+import { CAMPAIGN, HELP, INSTALL, MENU, ONLINE, OPP, PAUSE, PLANET, SHOW_MENU_TAGLINE, TUTORIAL } from '../../src/strings.js';
 import { opponentBeats, skipPlan } from './logic/emptyturn.js';
 // The finish card's leading action per mode (online rematch / next level / try again), decided in
 // one pure place so the whole matrix is unit-tested (owner direction, 2026-10-16).
@@ -242,6 +236,7 @@ import { mountAnimPlayer } from './app/anim-player.js';
 import { mountStepPlayer } from './app/step-player.js';
 import { mountRender } from './app/render.js';
 import { mountHand } from './app/hand.js';
+import { mountInput } from './app/input.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -3974,7 +3969,7 @@ const {
   hintCtx, tutorialSingleCardId, lessonSingleCardId, refreshBoardDrag, renderTooltip, installHandBreath,
 } = mountMatchRender({
   afterPlay, armTutorialIdle, armTutorialLookTap, beginBloomKind, blocking, bloomsShown, board, boardWrapPoint,
-  busy, cancelSel, canRepeatLesson, canReplayLastTurn, currentAdvice, discardEndsTurn, drawCombo,
+  busy, cancelSel: () => cancelSel(), canRepeatLesson, canReplayLastTurn, currentAdvice, discardEndsTurn, drawCombo,
   freeTurnGuideNow, guidanceOff, guidanceOwnsThisPosition, humanPlay, idle, LESSON_REPEAT_LABEL, lessonActive,
   lessonCtx, myTurn, noReplayTip, onboardingActive, paintLessonRepeatCue, randomSeed, releaseTutorialLock,
   render, REPLAY_BUTTON, REPLAY_TIP, sheet, showScreen, sound, startGame, syncTutorialGate,
@@ -4034,7 +4029,7 @@ let lastDeckSeen = -1;
 // ---------- the hand, the piles and the coach line (app/hand.ts) ----------
 const { renderHand, rememberCardRects, paintDiscardTop, renderPiles, renderCoach } = mountHand({
   alignDrawPiles, blocking, BLOOM_LIFT_WEIGHT, bloomsShown, busy, flourish, hiddenCards,
-  lessonSingleCardId, motion, motionOn, myTurn, onCardTap, plural, sound, syncBreathHold, timeScale,
+  lessonSingleCardId, motion, motionOn, myTurn, onCardTap: (...a) => onCardTap(...a), plural, sound, syncBreathHold, timeScale,
   tutorialSingleCardId,
   bloomKindsWith: (...a) => bloomKindsWith(...a),
   get bloomPick() { return bloomPick; }, set bloomPick(v) { bloomPick = v; },
@@ -4234,281 +4229,41 @@ const {
   get tutorialReplay() { return tutorialReplay; },
 });
 
-// ---------- history ----------
-
-function renderHistory() {
-  $('history').replaceChildren(
-    ...log.map((line) => {
-      const li = document.createElement('li');
-      li.textContent = line;
-      return li;
-    }),
-  );
-}
-
-// ---------- input ----------
-
-/** Drop bloom paint / menu chrome without touching session selection or undo history. */
-function clearBloomPaintUi() {
-  bloomMenu = false;
-  draw = { ...DRAW0 };
-  board.ghost(null);
-}
-
-/**
- * UNDO BRINGS THE LAST EXPLANATION BACK (owner, 2026-10-21: "after closing, clicking undo shows it
- * again" — and explicitly even if it had already been read). Taking a move back means the player is
- * about to redo it, so the sentence that taught it is worth re-reading; it is the same beat, so the
- * words are unchanged.
- *
- * Implemented by forgetting that this beat was read: `lessonSeen` is what suppresses it, so removing
- * the id re-opens the box on the next render. The read clock is reset too, so the fresh showing gets
- * its own full 3 s floor rather than inheriting an already-expired one.
- *
- * Levels 1-3 never reach here: there every non-lit control is refused, so Undo does not undo.
- */
-function lessonReopenExplanation() {
-  if (!lessonActive() || !lessonExplainId) return;
-  const opened = lessonSeen.delete(lessonExplainId);
-  if (!opened) return;
-  saveLessonMeta();
-  lessonShownKey = '';
-  lessonExplainId = '';
-  lessonExplainAt = 0;
-  render();
-}
-
-/** Takes back the player's last move of this turn (nothing hidden was revealed by it). */
-function undoMove() {
-  if (!session || blitzMatch) return; // Blitz has no Undo (owner, 2026-11-06)
-  note({ t: 'undo', at: Date.now() });
-  fastForward();
-  const before = session.state.board;
-  if (isOnlineDuel()) {
-    const os = getOnlineSession();
-    if (!os || !os.undo()) return;
-    syncSessionFromOnline(true);
-    paintOnlineHudFromSession();
-  } else if (!session.undo()) return;
-  // An undo inside a lesson re-opens the sentence that taught the move being taken back.
-  lessonReopenExplanation();
-  // Overhaul item 9: the move runs backwards (its tiles sink away, cut tiles come back),
-  // with a falling sound and a light double tap. The state itself is restored exactly.
-  const after = session.state.board;
-  const gone = Object.keys(before).filter((k) => before[k] && JSON.stringify(before[k]) !== JSON.stringify(after[k]));
-  const back = Object.keys(after).filter((k) => after[k] && JSON.stringify(before[k]) !== JSON.stringify(after[k]));
-  if (settings.sound) sound.undo(undoPitches(gone.length));
-  const hp = hapticFor('undo', settings);
-  if (hp) vibrate(true, hp as number | number[]);
-  const f = timeScale();
-  if (f > 0 && !settings.reduceMotion) {
-    for (const k of gone) {
-      const el = board.tile(k);
-      if (!el) continue;
-      const ghost = el.cloneNode(true) as SVGGElement;
-      ghost.classList.add('undo-ghost');
-      el.parentNode?.appendChild(ghost);
-      removeAfter(anim(ghost, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.55) translateY(4px)' }], { duration: 260 * f, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }), ghost, 320 * f);
-    }
-    requestAnimationFrame(() => {
-      for (const k of back) anim(board.tile(k), [{ opacity: 0, transform: 'scale(0.85)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 240 * f, delay: 120 * f, easing: 'ease-out', fill: 'backwards' });
-    });
-  }
-  queue.reset(session.state.board);
-  const v = session.view;
-  shownScores = [v.score, v.opponentScore];
-  scars = [];
-  // Same paint/menu chrome cancelSel clears — render's !many path alone leaves bloomMenu open.
-  clearBloomPaintUi();
-  inspectKey = null;
-  guideGoal = null;
-  log.unshift('You took back a move.');
-  save();
-  render();
-  smartCockpit?.hint('UNDONE');
-}
 
 /** Cards picked toward a Bloom by hand (BLOOM BY HAND in onCardTap); empty when nothing is held. */
 let bloomPick: number[] = [];
-
-function cancelSel() {
-  bloomPick = [];
-  clearBloomPaintUi();
-  session?.cancel();
-  inspectKey = null;
-  cardPinned = false;
-  render();
-}
-
-/** A clear choice (one move on the picked spot) plays at once: no Confirm, Undo can take it back. */
-function maybeAutoPlay() {
-  if (!session || !myTurn() || blocking()) return;
-  // Futa04 commits a complete card-and-target Sprout, including Strengthen. Blooms finish
-  // through the drawing path (a painted shape of any size), so an inferred placement never spends
-  // a partly chosen group. A Blast is a whole move at a target like a Sprout: it plays on the tap.
-  const sprout = IS_FUTA04 && (session.sel.kind === null || session.sel.kind === 'sprout') ? onlyChoice(session.view, session.legal, { ...session.sel, kind: 'sprout' }) : null;
-  // A Blast has no single card (it is a recipe), so it needs its own one-tap path: the tap on a
-  // legal target is the whole move, exactly like Grow. Without this the recipe fell through to
-  // the old "tap the tile again" confirmation (f24fdc8's intent, which never reached the board).
-  const blast = IS_FUTA04 ? playNowBlast(session.view, session.legal, session.sel) : null;
-  const a = blast ?? sprout ?? playNow(session.view, session.legal, session.sel) ?? (settings.confirmPolicy === 'never' ? onlyChoice(session.view, session.legal, session.sel) : null);
-  if (a && (!IS_FUTA04 || a.t !== 'Bloom') && !asksConfirm(a)) humanPlay(a);
-}
-
-/** Overhaul item 8: does this move wait for Confirm? (the "Confirm moves" setting and the forecast) */
-function asksConfirm(a: Action): boolean {
-  if (IS_FUTA04 && a.t === 'Discard') return true;
-  // Futa04's board moves are all one tap: Grow, Bloom, a Fruit card and now Blast place at once,
-  // and Undo is the safety net (owner's rule, 2026-10-14: Blast no longer asks for a second tap).
-  if (IS_FUTA04 && futa04OneTap(a)) return false;
-  return !!session && needsConfirm(settings.confirmPolicy, forecastMove(session.view, a));
-}
-
-function onCardTap(id: number) {
-  sound.unlock();
-  if (!session) return;
-  // Mid-reveal a tap must not skip the enemy's turn (and must not start mine early).
-  if (onlineGateShut()) return revealWaitNotice();
-  if (blocking()) fastForward();
-  if (!myTurn()) return;
-  // Before the draw a card cannot be used yet. It used to be selected silently, so the tap looked
-  // broken; now it says why, at the card.
-  if (IS_FUTA04 && !coach.tutorial && session.view.phase === 'DRAW') {
-    const card = document.querySelector<HTMLElement>(`.hand .card[data-card="${id}"]`);
-    const r = card?.getBoundingClientRect();
-    if (r) sayWhyAtPoint(r.left + r.width / 2, r.top + r.height / 2, TAP_WHY.draw, document.body);
-    return;
-  }
-  if (IS_FUTA04 && session.view.phase === 'ACT') {
-    const bomb = session.view.hand.find(c => c.id === id)?.suit === null;
-    if (bomb && session.sel.kind?.startsWith('bloom-mega-') && kindCards(session.sel.kind).includes(id)) {
-      session.cancel();
-      bloomPick = [];
-      render();
-      return;
-    }
-    const blast = blastForPair(session.legal, session.sel.card, id);
-    if (blast) {
-      session.cancel();
-      draw = { ...DRAW0 };
-      board.ghost(null);
-      bloomPick = [];
-      bloomMenu = false;
-      inspectKey = null;
-      session.tapKind(blast);
-      sound.cardSelect();
-      smartCockpit?.hint('BLAST');
-      render();
-      return;
-    }
-    const hasCombo = session.legal.some(a => a.t === 'Bloom' || a.t === 'MegaBomb');
-    const matchingBlooms = bloomKindsForCard(id);
-    const inBloomCard = matchingBlooms.length > 0;
-    const sameAgain = session.sel.card === id || (bloomPick.length === 1 && bloomPick[0] === id);
-    // NO ROOM (tester report, 2026-10-27): the card is part of a set or run in the hand, but the
-    // board has no room to grow it, so no Bloom is legal and the tap is an ordinary card pick. Say
-    // why on the display instead of leaving the player to read the silence as a bug. Words only:
-    // the tap itself does exactly what it did before.
-    if (!inBloomCard && bloomNoRoom(session.view, session.legal, id) !== null) smartCockpit?.hint('NO ROOM');
-    if (grewThisTurn() && hasCombo) {
-      // Bloom-related card: first tap stays on Bloom; tapping the same card again
-      // (or any non-Bloom card) moves to Throw select → next tap confirms.
-      if (!inBloomCard || sameAgain) {
-        const end = session.legal.find(a => a.t === 'EndAct');
-        if (end) {
-          humanPlay(end);
-          session.tapCard(id);
-          render();
-          return;
-        }
-      }
-    }
-    // BLOOM BY HAND (owner, 2026-10-23). A card that can bloom is first only PICKED (lifted, aqua):
-    //   - the same card again: it is played as a plain one-tile Grow;
-    //   - another card that blooms with it: both are held, and the player picks the rest from the
-    //     hand; the moment the picked cards ARE a Bloom, it is time to paint it on the board;
-    //   - while a Bloom is being painted, a card that makes it one longer extends it, a card of
-    //     the Bloom puts it down, and any other card is chosen as usual.
-    const painting = !!session.sel.kind?.startsWith('bloom-') && !session.sel.kind.startsWith('bloom-mega-');
-    const clearPaint = () => { session!.cancel(); draw = { ...DRAW0 }; board.ghost(null); bloomMenu = false; };
-    if (painting) {
-      const group = kindCards(session.sel.kind!);
-      if (group.includes(id)) {
-        clearPaint();
-        bloomPick = [];
-        render();
-        return;
-      }
-      const longer = bloomKindsWith([...group, id]).find((k) => kindCards(k.kind).length === group.length + 1);
-      if (longer) {
-        sound.cardSelect();
-        beginBloomKind(longer.kind, group[0] ?? id);
-        smartCockpit?.hint('BLOOM');
-        render();
-        return;
-      }
-      if (inBloomCard) {
-        clearPaint();
-        bloomPick = [id];
-        sound.cardSelect();
-        hintBloomPick();
-        render();
-        return;
-      }
-    }
-    if (bloomPick.length === 1 && bloomPick[0] === id) {
-      // The second tap on the same card: a plain one-tile Grow (chosen below, as any card is).
-      bloomPick = [];
-    } else if (bloomPick.includes(id)) {
-      bloomPick = bloomPick.filter((x) => x !== id);
-      hintBloomPick();
-      render();
-      return;
-    } else if (inBloomCard) {
-      const next = [...bloomPick, id];
-      const fits = bloomKindsWith(next);
-      // A card that does not bloom with the ones held starts a fresh pick of its own.
-      bloomPick = fits.length ? next : [id];
-      const exact = fits.length && next.length >= 3 ? fits.find((k) => kindCards(k.kind).length === next.length) : undefined;
-      sound.cardSelect();
-      clearPaint();
-      inspectKey = null;
-      if (exact) {
-        beginBloomKind(exact.kind, sameFaceIn(exact.kind, next[0]!));
-        bloomPick = [];
-        smartCockpit?.hint('BLOOM');
-      } else hintBloomPick();
-      render();
-      return;
-    } else if (bloomPick.length) {
-      // a card that cannot bloom ends the pick and is chosen as usual
-      bloomPick = [];
-    }
-  }
-  // The classic / test copies: no Confirm box, tapping a card of the waiting move again places it.
-  // The product Throw step is NOT in this path: a second tap on the picked card deselects, and a
-  // card tap never throws (owner, 2026-10-25). Throws are the swipe, the pile drop, or a pile tap.
-  if (FEATURES.tapAgain && session.pending && tapAgainPlays(session.pending, id, IS_FUTA04)) return humanPlay(session.pending);
-  sound.cardSelect();
-  pickFruit(id);
-  inspectKey = null;
-  // a Fruit card with nothing to do says why, in one line
-  if (session.view.hand.find((c) => c.id === id)?.suit === null) {
-    const why = fruitCardState(session.view, session.legal, id).reason;
-    if (why) caption(why, null, 'info');
-  }
-  // Classic only: tapping a card throws it directly (only the last card asks first, per "Confirm
-  // moves"). The product always selects first and throws by gesture, never by card tap.
-  if (!IS_FUTA04 && session.view.phase === 'DISCARD' && session.pending?.t === 'Discard' && !asksConfirm(session.pending)) return humanPlay(session.pending);
-  // A card with just one place to grow picks it at once: one tap plays it (Undo takes it back).
-  if (session.sel.card !== null && session.sel.hex === null && (!IS_FUTA04 || session.view.hand.find(c => c.id === session!.sel.card)?.suit !== null)) {
-    const only = [...targetHexes(session.view, session.legal, session.sel)];
-    if (only.length === 1) session.tapHex(only[0]!);
-  }
-  render();
-  maybeAutoPlay();
-}
-
+// ---------- the history list and input: undo, cancel, auto-play, confirm, card taps (app/input.ts) ----------
+const { renderHistory, undoMove, cancelSel, maybeAutoPlay, asksConfirm, onCardTap } = mountInput({
+  beginBloomKind, blocking, board, caption, fastForward, grewThisTurn, humanPlay, lessonActive, myTurn,
+  note, onlineGateShut, paintOnlineHudFromSession, render, revealWaitNotice, save, saveLessonMeta,
+  sound, syncSessionFromOnline, timeScale,
+  bloomKindsForCard: (...a) => bloomKindsForCard(...a),
+  bloomKindsWith: (...a) => bloomKindsWith(...a),
+  hintBloomPick: () => hintBloomPick(),
+  pickFruit: (...a) => pickFruit(...a),
+  sameFaceIn: (...a) => sameFaceIn(...a),
+  sayWhyAtPoint: (...a) => sayWhyAtPoint(...a),
+  get blitzMatch() { return blitzMatch; },
+  get bloomMenu() { return bloomMenu; }, set bloomMenu(v) { bloomMenu = v; },
+  get bloomPick() { return bloomPick; }, set bloomPick(v) { bloomPick = v; },
+  get cardPinned() { return cardPinned; }, set cardPinned(v) { cardPinned = v; },
+  get coach() { return coach; },
+  get draw() { return draw; }, set draw(v) { draw = v; },
+  get DRAW0() { return DRAW0; },
+  get guideGoal() { return guideGoal; }, set guideGoal(v) { guideGoal = v; },
+  get inspectKey() { return inspectKey; }, set inspectKey(v) { inspectKey = v; },
+  get lessonExplainAt() { return lessonExplainAt; }, set lessonExplainAt(v) { lessonExplainAt = v; },
+  get lessonExplainId() { return lessonExplainId; }, set lessonExplainId(v) { lessonExplainId = v; },
+  get lessonSeen() { return lessonSeen; },
+  get lessonShownKey() { return lessonShownKey; }, set lessonShownKey(v) { lessonShownKey = v; },
+  get log() { return log; },
+  get queue() { return queue; },
+  get scars() { return scars; }, set scars(v) { scars = v; },
+  get session() { return session; },
+  get settings() { return settings; },
+  get shownScores() { return shownScores; }, set shownScores(v) { shownScores = v; },
+  get smartCockpit() { return smartCockpit; },
+});
 // ---------- painting a Bloom (v0.7) ----------
 
 // (The painting's pointer and state types, Ptr and DrawUi, are in app/shared.ts.)
