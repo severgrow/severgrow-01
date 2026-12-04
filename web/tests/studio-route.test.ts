@@ -556,8 +556,8 @@ describe('the turn rim and the bloom light, as the game shows them', () => {
   });
 
   it("lights a Bloom card in the Bloom's own aqua, with no contour line", () => {
-    // the game's colour for a card picked toward a Bloom (player/information.ts)
-    expect(read('../src/player/information.ts')).toContain('rgba(143, 211, 201,');
+    // the game's colour for a card picked toward a Bloom (player/information.css)
+    expect(read('../src/player/information.css')).toContain('rgba(143, 211, 201,');
     expect(painter).toContain("const BLOOM_LIGHT = 'rgb(143,211,201)';");
     const glow = painter.slice(painter.indexOf('} else if (!lit && move.light > 0 && move.blooms.includes(card.id)'), painter.indexOf('} else if (lit) {'));
     expect(glow).toContain('g.fill();');

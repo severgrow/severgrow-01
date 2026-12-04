@@ -244,7 +244,8 @@ describe('the Blitz clock is the same device as the LED display above it (owner,
     const { BLITZ_CLOCK_CSS } = await import('../src/blitz/timer.js');
     const { LIGHT_TONES } = await import('../src/player/light.js');
     const { readFileSync } = await import('node:fs');
-    const cockpit = readFileSync(new URL('../src/player/smart-cockpit.ts', import.meta.url), 'utf8');
+    const cockpit = readFileSync(new URL('../src/player/smart-cockpit.css', import.meta.url), 'utf8') +
+      readFileSync(new URL('../src/player/smart-cockpit-2.css', import.meta.url), 'utf8');
     const glass = /#smart-led-window \{[^}]*background:(#[0-9a-f]{6})/.exec(cockpit)![1]!;
     expect(BLITZ_CLOCK_CSS).toMatch(new RegExp(`\\.bc-glass \\{[^}]*background:${glass}`));
     const grid = /#smart-led-window::before \{[^}]*background-image:(radial-gradient\([^;]*\));\s*background-size:([^;]*);/.exec(cockpit)!;

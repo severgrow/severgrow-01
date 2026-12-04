@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 import { FEEDBACK, PRIVACY } from '../src/strings.js';
 import { TERMS } from './src/terms.js';
 import { writePrivacyPage, writeTermsPage } from './build/privacy-page.js';
+import { inlineCss } from './build/inline-css.js';
 import { contentVersion, versionHeadAssets, versionManifestIcons } from './build-asset-versions.js';
 import { duelApiUrlFrom, duelRegionFrom } from './src/online/config.js';
 
@@ -46,7 +47,9 @@ export default defineConfig({
   base: './',
   // Default product build is Futasaku 0.4. `futa-test` is the experiment copy.
   define: { __CHANNEL__: JSON.stringify(buildChannel()) },
-  plugins: [{ name: 'futasaku-preview-icons', transformIndexHtml: { order: 'pre', handler(html) {
+  // Feature stylesheets (`import css from './x.css?inline'`): exact text in dev, minified with their
+  // vendor prefixes as written in the build (web/build/inline-css.ts).
+  plugins: [inlineCss(), { name: 'futasaku-preview-icons', transformIndexHtml: { order: 'pre', handler(html) {
     const modern = process.env.CHANNEL === 'futa04' || process.env.CHANNEL === 'futa-test'
       || process.env.CHANNEL === 'futa05' || !process.env.CHANNEL;
     // The product menu is now usable before the module runs (see the "FIRST PAINT" block in

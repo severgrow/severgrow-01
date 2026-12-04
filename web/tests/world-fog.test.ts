@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const onlineCss = read('../src/online/online-css.ts');
+const onlineCss = read('../src/online/online.css');
 const worldView = read('../src/online/world-view.ts');
 
 /** The selector list of every flat rule, so a rule can be looked up by an EXACT selector. */

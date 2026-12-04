@@ -90,7 +90,7 @@ describe('the dead header circles are gone for good', () => {
 
 // The lane's own stylesheet. A rule is only dead when the NODE it styles is gone, so the two rules
 // the deleted circles left behind were removed while the two live ones stayed.
-const cssSource = readFileSync(new URL('../src/online/online-css.ts', import.meta.url), 'utf8');
+const cssSource = readFileSync(new URL('../src/online/online.css', import.meta.url), 'utf8');
 
 describe('the lane hides only nodes that still exist', () => {
   it('no rule references the deleted clock dot', () => {

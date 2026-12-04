@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
-const playerCss = read('../src/player/player-css.ts');
+const playerCss = read('../src/player/player.css');
 /** The declaration text only — a comment may name a class or a selector without painting anything. */
 const cssOnly = playerCss.replace(/\/\*[\s\S]*?\*\//g, '');
 const atmosphere = read('../src/player/atmosphere.ts');

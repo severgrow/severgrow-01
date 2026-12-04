@@ -72,7 +72,7 @@ describe('the takeover is wired to the map, not to a one-off DOM node', () => {
   });
 
   it('pauses with the map and stops under both reduced-motion selector lists', () => {
-    const css = read('../src/online/online-css.ts');
+    const css = read('../src/online/online.css');
     expect(css).toMatch(/\.world-grid\.moving[^{]*\.world-takeover-was/);
     const reduceLists = css.match(/html\.reduce-motion :is\([^)]*world-takeover-was[^)]*\)/g) ?? [];
     expect(reduceLists.length).toBe(1);

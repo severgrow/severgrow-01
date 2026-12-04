@@ -62,7 +62,7 @@ describe('no frame around the glass, ever (owner, 2026-10-23)', () => {
 });
 
 describe('the dark glass is the lesson window\'s own recipe', () => {
-  const surface = readFileSync(fileURLToPath(new URL('../src/player/glass-surface.ts', import.meta.url)), 'utf8');
+  const surface = readFileSync(fileURLToPath(new URL('../src/player/glass-surface.css', import.meta.url)), 'utf8');
   it('the shared tokens match the glass surface the lessons and Match Intel use', () => {
     expect(surface).toMatch(/background:rgba\(8,10,10,\.42\)/);
     expect(surface).toMatch(/backdrop-filter:blur\(9px\) saturate\(1\.05\)/);
@@ -118,7 +118,7 @@ describe('the install invitation is a dialog on the glass, not a bottom sheet (o
 
 describe('Match Intel\'s own glass has no frame either', () => {
   it('blur, shade and a soft drop shadow; no border and no inset edge line', () => {
-    const surface = readFileSync(fileURLToPath(new URL('../src/player/glass-surface.ts', import.meta.url)), 'utf8');
+    const surface = readFileSync(fileURLToPath(new URL('../src/player/glass-surface.css', import.meta.url)), 'utf8');
     const base = /#futasaku-glass \{ position:fixed;[^}]*\}/.exec(surface)?.[0] ?? '';
     expect(base).toContain('border:none');
     expect(base).toContain('box-shadow:0 10px 28px rgba(0,0,0,.22)');
@@ -128,7 +128,7 @@ describe('Match Intel\'s own glass has no frame either', () => {
     // The reading surface keeps its documented density (0.86 + blur 16) because the hand's cards
     // showed through at 42%, but the 1px inset ivory hairline it used to add all round was a
     // frame contour drawn on the glass. The owner's rule is that no window has one.
-    const surface = readFileSync(fileURLToPath(new URL('../src/player/glass-surface.ts', import.meta.url)), 'utf8');
+    const surface = readFileSync(fileURLToPath(new URL('../src/player/glass-surface.css', import.meta.url)), 'utf8');
     // The variant is declared twice (layout, then material); read every block.
     const intelBlocks = [...surface.matchAll(/#futasaku-glass\[data-mode='intel'\] \{([^}]*)\}/g)].map((m) => m[1] ?? '');
     const intel = intelBlocks.find((block) => block.includes('background')) ?? '';
@@ -141,7 +141,7 @@ describe('Match Intel\'s own glass has no frame either', () => {
 describe('the online lobby card is dark glass with no green frame (owner, 2026-11-08)', () => {
   // Guest strip and "Opponent found" used the green-tinted #243024 mix with a stroked edge.
   // They now share the classic --dark-glass recipe; the how-duels explainer is gone.
-  const online = readFileSync(fileURLToPath(new URL('../src/online/online-css.ts', import.meta.url)), 'utf8');
+  const online = readFileSync(fileURLToPath(new URL('../src/online/online.css', import.meta.url)), 'utf8');
   const html = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
   const lobby = readFileSync(fileURLToPath(new URL('../src/online/lobby-ui.ts', import.meta.url)), 'utf8');
   it('online-card wears --dark-glass with no border contour', () => {
@@ -166,7 +166,7 @@ describe('the Territory challenge card is the same window as every other sheet (
   // territory challenge ... BOTH (and any other similar) should be using our classic dark glass
   // window style ... challenge and not now buttons should have a frame neither". The card used to be
   // #1c211edb with a 1px #d8cda557 outline, a 10px blur and a 20px/80px shadow of its own.
-  const online = readFileSync(fileURLToPath(new URL('../src/online/online-css.ts', import.meta.url)), 'utf8');
+  const online = readFileSync(fileURLToPath(new URL('../src/online/online.css', import.meta.url)), 'utf8');
   it('wears --dark-glass, the family corner and the one shadow, with no outline', () => {
     const card = /\.world-invitation-card \{([^}]*)\}/.exec(online)?.[1] ?? '';
     expect(card).toMatch(/background: var\(--dark-glass\);/);

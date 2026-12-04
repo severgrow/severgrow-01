@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const styleCss = read('../src/style.css');
-const onlineCss = read('../src/online/online-css.ts');
+const onlineCss = read('../src/online/online.css');
 // `fonts.ts` holds its CSS in a template literal, so drop the `${...}` placeholders before parsing.
 const fontsCss = read('../src/player/fonts.ts').replace(/\$\{[^}]*\}/g, '');
 

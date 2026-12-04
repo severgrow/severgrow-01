@@ -22,16 +22,18 @@ import { describe, expect, it } from 'vitest';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
 
-/** Every CSS-in-TS template plus the two stylesheets, with the file that holds it. */
+/** Every stylesheet the sweep covers (the two global ones, the feature .css files and the CSS still held in TS), with the file that holds it. */
 const styles: { path: string; text: string }[] = [
   { path: 'src/style.css', text: read('src/style.css') },
   { path: 'src/fonts-futa04.css', text: read('src/fonts-futa04.css') },
-  { path: 'src/online/online-css.ts', text: read('src/online/online-css.ts') },
-  { path: 'src/online/chat/style.ts', text: read('src/online/chat/style.ts') },
-  { path: 'src/replay/replay-css.ts', text: read('src/replay/replay-css.ts') },
+  { path: 'src/online/online.css', text: read('src/online/online.css') },
+  { path: 'src/online/chat/chat.css', text: read('src/online/chat/chat.css') },
+  { path: 'src/replay/replay.css', text: read('src/replay/replay.css') },
   { path: 'src/player/fonts.ts', text: read('src/player/fonts.ts') },
-  { path: 'src/player/information.ts', text: read('src/player/information.ts') },
+  { path: 'src/player/information.css', text: read('src/player/information.css') },
   { path: 'src/player/smart-cockpit.ts', text: read('src/player/smart-cockpit.ts') },
+  { path: 'src/player/smart-cockpit.css', text: read('src/player/smart-cockpit.css') },
+  { path: 'src/player/smart-cockpit-2.css', text: read('src/player/smart-cockpit-2.css') },
 ];
 
 /** The three system-monospace families a drifting rule reaches for. */
@@ -88,7 +90,7 @@ describe('one type system, one ink', () => {
     // and web/e2e/online-lobby-overlay.ts asserts the lobby is opaque. So this file does not demand
     // a change — it only fails if someone flips it WITHOUT updating that decision's owner-facing
     // note, so the drift cannot change hands silently.
-    const source = read('src/online/online-css.ts');
+    const source = read('src/online/online.css');
     const lobby = source.match(/\.online-hub,\s*\.online-waiting,\s*\.online-join\s*\{([^}]*)\}/);
     expect(lobby, 'the lobby screens must keep one shared rule').not.toBeNull();
     if (/background\s*:\s*var\(--c-bg\)/.test(lobby![1]!))
@@ -102,7 +104,7 @@ describe('44px, everywhere the thumb goes', () => {
     [...css.matchAll(new RegExp(`(${selector.source})\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[2]!);
 
   it('gives the replay plate 44px controls, scrub bar included', () => {
-    const css = read('src/replay/replay-css.ts');
+    const css = read('src/replay/replay.css');
     const buttons = blocks(css, /\.rp-btn/);
     expect(buttons.length, 'the replay still has its action button').toBeGreaterThan(0);
     for (const block of buttons) {
@@ -121,7 +123,7 @@ describe('44px, everywhere the thumb goes', () => {
   });
 
   it('gives the chat quick-phrase key a full 44px target, not a 36px one', () => {
-    const css = read('src/online/chat/style.ts');
+    const css = read('src/online/chat/chat.css');
     const toggle = css.match(/\.match-chat-phrase-toggle\s*\{([^}]*)\}/);
     expect(toggle, 'the quick-phrase key must keep its own rule').not.toBeNull();
     const width = toggle![1]!.match(/(?:^|;)\s*width:\s*(\d+(?:\.\d+)?)px/);

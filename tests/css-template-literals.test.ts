@@ -12,6 +12,10 @@
  * This test names the cause instead. It finds the literal by its real closing backtick - the first one
  * followed by `;` - so a stray backtick in the prose in between is detected rather than silently
  * ending the scan early.
+ *
+ * Fully static stylesheets now live in real .css files beside their feature, imported as a string
+ * with `?inline` (web/build/inline-css.ts); a backtick is harmless there. This guard keeps watching
+ * the stylesheets that still have to be template literals because they interpolate shared values.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,7 +45,7 @@ describe('stylesheets held in template literals contain no stray backtick', () =
     // A guard for the guard: if the naming convention changes, this fails rather than silently
     // checking nothing.
     expect(found.length, 'expected to find the *_CSS template literals').toBeGreaterThan(5);
-    expect(found.map((f) => f.name)).toContain('ONLINE_CSS');
+    expect(found.map((f) => f.name)).toContain('CARDS_CSS');
     expect(found.map((f) => f.name)).toContain('ATMOSPHERE_CSS');
   });
 

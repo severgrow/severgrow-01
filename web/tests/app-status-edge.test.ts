@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const branding = readFileSync(new URL('../src/player/branding.ts', import.meta.url), 'utf8');
-const online = readFileSync(new URL('../src/online/online-css.ts', import.meta.url), 'utf8');
+const online = readFileSync(new URL('../src/online/online.css', import.meta.url), 'utf8');
 
 describe('the installed app keeps its top keys clear of the status bar blur', () => {
   it('one clearance, only in the home-screen app', () => {

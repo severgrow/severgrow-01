@@ -30,7 +30,7 @@ import { describe, expect, it } from 'vitest';
 import { keyRowOrder } from '../src/online/world-view.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const onlineCss = read('../src/online/online-css.ts');
+const onlineCss = read('../src/online/online.css');
 const worldView = read('../src/online/world-view.ts');
 const html = read('../index.html');
 

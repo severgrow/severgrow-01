@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-const css=readFileSync(new URL('../src/player/smart-cockpit.ts',import.meta.url),'utf8');
+const css=readFileSync(new URL('../src/player/smart-cockpit.css',import.meta.url),'utf8')+readFileSync(new URL('../src/player/smart-cockpit-2.css',import.meta.url),'utf8');
 const rule=(selector:string)=>{const start=css.indexOf(selector);expect(start).toBeGreaterThanOrEqual(0);return css.slice(start,css.indexOf('}',start)+1);};
 describe('the owner removes pile contour frames',()=>{
   it('keeps Bloom gold as soft light with no hard rim',()=>{

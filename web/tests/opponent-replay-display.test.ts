@@ -61,7 +61,7 @@ describe('createTheirsDim — the "not ours" dim cannot get stuck', () => {
 
 describe('source wiring (the two-browser suite proves the runtime)', () => {
   const mainSource = read('../src/main.ts');
-  const cockpitSource = read('../src/player/smart-cockpit.ts');
+  const cockpitSource = read('../src/player/smart-cockpit.ts') + read('../src/player/smart-cockpit.css') + read('../src/player/smart-cockpit-2.css');
 
   it('the cockpit exposes an explicit dim and styles it', () => {
     expect(cockpitSource).toMatch(/dim\s*:\s*\(on\s*:\s*boolean\)/);

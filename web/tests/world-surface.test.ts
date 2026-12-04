@@ -26,7 +26,7 @@ import { WORLD_CELLS } from '../../server/src/world.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const styleCss = read('../src/style.css');
-const onlineCss = read('../src/online/online-css.ts');
+const onlineCss = read('../src/online/online.css');
 const worldView = read('../src/online/world-view.ts');
 const swordGlyph = read('../src/online/swords-glyph.ts');
 const atmosphereTs = read('../src/player/atmosphere.ts');
@@ -73,8 +73,8 @@ describe('the world map rests on the ONE shared page surface', () => {
   });
 
   it('the world map defines no grain of its own (there is ONE definition, on the film)', () => {
-    expect(onlineCss, 'online-css.ts must not carry a noise data-URI').not.toContain('feTurbulence');
-    expect(onlineCss, 'online-css.ts must not carry an inline SVG background').not.toContain('data:image/svg+xml');
+    expect(onlineCss, 'online.css must not carry a noise data-URI').not.toContain('feTurbulence');
+    expect(onlineCss, 'online.css must not carry an inline SVG background').not.toContain('data:image/svg+xml');
   });
 
   it('the grain lives ONCE, on the film above everything, and NOT on the background', () => {

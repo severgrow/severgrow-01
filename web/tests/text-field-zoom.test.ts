@@ -92,7 +92,7 @@ describe('no text field may make a phone zoom', () => {
 
   it('the fields that were caught are fixed at their own declaration', () => {
     // The match chat's composer was 16px — exactly on Apple's threshold, which is why it is 17px.
-    const chat = readFileSync(join(WEB, 'src/online/chat/style.ts'), 'utf8');
+    const chat = readFileSync(join(WEB, 'src/online/chat/chat.css'), 'utf8');
     const composer = chat.match(/^\.match-chat input \{([^}]*)\}/m)?.[1] ?? '';
     expect(Number(composer.match(/font-size:([\d.]+)px/)?.[1])).toBeGreaterThan(FLOOR);
     // The report reason (was 12px).

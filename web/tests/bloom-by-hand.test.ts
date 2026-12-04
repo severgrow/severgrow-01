@@ -9,8 +9,8 @@ import { describe, expect, it } from 'vitest';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const main = read('../src/main.ts');
-const cockpit = read('../src/player/smart-cockpit.ts');
-const info = read('../src/player/information.ts');
+const cockpit = read('../src/player/smart-cockpit.ts') + read('../src/player/smart-cockpit.css') + read('../src/player/smart-cockpit-2.css');
+const info = read('../src/player/information.css');
 
 describe('bloom by hand', () => {
   it('the first tap only picks; the same card again is a plain Grow', () => {

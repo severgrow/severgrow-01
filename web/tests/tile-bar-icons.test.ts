@@ -18,7 +18,7 @@ import { ONLINE } from '../../src/strings.js';
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const source = read('../src/online/world-view.ts');
 const icons = read('../src/online/tile-bar-icons.ts');
-const css = read('../src/online/online-css.ts');
+const css = read('../src/online/online.css');
 
 const NAMES = ['grow', 'sell', 'challenge', 'profile', 'confirm'] as const;
 

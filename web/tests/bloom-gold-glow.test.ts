@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 import { SMART_COCKPIT_CSS } from '../src/player/smart-cockpit.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const cockpit = read('../src/player/smart-cockpit.ts');
+const cockpit = read('../src/player/smart-cockpit.ts') + read('../src/player/smart-cockpit.css') + read('../src/player/smart-cockpit-2.css');
 
 const SELECTOR = "html.futa04-information[data-step='draw'] #discard.futa04-bloom-draw .pile-top.card {";
 const body = (): string => {

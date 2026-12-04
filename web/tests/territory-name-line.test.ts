@@ -76,7 +76,7 @@ describe('my name and level are always on the Territory screen', () => {
     const paint = view.slice(view.indexOf('private paintWallet()'), view.indexOf('private paintSignatureOf'));
     expect(paint).toContain('meLine(storedDisplayName(identity.playerId), this.myLevel())');
     expect(paint).toContain("who.className = 'world-me'");
-    const css = read('../src/online/online-css.ts');
+    const css = read('../src/online/online.css');
     expect(css).toMatch(/\.world-wallet\.has-me \{[^}]*justify-content: space-between/);
     expect(css).toMatch(/\.world-me \{[^}]*text-overflow: ellipsis/);
   });

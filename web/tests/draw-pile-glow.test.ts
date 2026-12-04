@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const cockpit = read('../src/player/smart-cockpit.ts');
-const info = read('../src/player/information.ts');
+const cockpit = read('../src/player/smart-cockpit.css') + read('../src/player/smart-cockpit-2.css');
+const info = read('../src/player/information.css');
 const rule = (src: string, selector: string) => {
   const i = src.indexOf(selector);
   expect(i, selector).toBeGreaterThanOrEqual(0);

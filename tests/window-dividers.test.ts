@@ -141,8 +141,8 @@ describe('windows have no interior hairline dividers', () => {
     // A guard for the guard: if the literal naming convention changes, fail rather than pass on
     // an empty list.
     expect(sheets.some((s) => s.file === 'style.css')).toBe(true);
-    expect(sheets.some((s) => s.file.startsWith('online/chat/style.ts'))).toBe(true);
-    expect(sheets.some((s) => s.file.startsWith('player/glass-surface.ts'))).toBe(true);
+    expect(sheets.some((s) => s.file.startsWith('online/chat/chat.css'))).toBe(true);
+    expect(sheets.some((s) => s.file.startsWith('player/glass-surface.css'))).toBe(true);
   });
 
   it('reports the four Profile rules that shipped before 2026-11-02 (the guard bites)', () => {
