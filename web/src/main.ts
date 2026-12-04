@@ -71,13 +71,13 @@ import type { Combo } from './logic/draw.js';
 import { TIPS_KEY, bloomHintGroups, parseTips } from './logic/tips.js';
 import type { TipId as FirstTip } from './logic/tips.js';
 import { breakdownOf, raceShare, raceWords } from './logic/race.js';
-import { REPLAY_BEAT_MS, REPLAY_SPEED, actorOf, involvedKeys, nudgeToward, replayDurationScale } from './logic/opponent.js';
+import { REPLAY_SPEED, actorOf, involvedKeys, nudgeToward, replayDurationScale } from './logic/opponent.js';
 import { playsThrough } from './logic/play-through.js';
 import { blitzTimeoutAction } from './logic/blitz.js';
 import { impactPlan } from './logic/impact.js';
 import type { ImpactKind } from './logic/impact.js';
-import { extrasOn, guardFrame } from './player/frame-guard.js';
-import { feel, observeLongTasks, perfStart, perfStep } from './logic/perf.js';
+import { extrasOn } from './player/frame-guard.js';
+import { feel, observeLongTasks } from './logic/perf.js';
 import { installPress } from './logic/press.js';
 import { attachSchedulerPause, scheduler } from './logic/scheduler.js';
 import { mountHiddenPause } from './ui/hidden-pause.js';
@@ -124,7 +124,6 @@ import {
 import type { Beat, Lesson } from './lessons/lessons.js';
 import { FINAL_LESSON } from './lessons/final.js';
 import { lessonOpponentAction } from './lessons/opponent.js';
-import { LESSON_BREATH_ID } from './player/lesson-breath.js';
 import { LESSON_META_KEY, decodeLessonMeta, lessonResumable } from './lessons/lesson-save.js';
 import {
   LESSON_MASTERY_KEY, LESSON_VERSION, actionKindOf, decodeMastery,
@@ -187,8 +186,7 @@ import { forecastMove, needsConfirm } from './logic/forecast.js';
 import { hapticFor, settleFor, undoPitches } from './logic/feedback.js';
 import { pileCountState, pileStates, stackLayers } from './logic/piles.js';
 import { renderPileMeter } from './player/pile-meter.js';
-import { effectBudget, idleTarget, moveTier, tierBanner } from './logic/juice.js';
-import type { Budget, Tier } from './logic/juice.js';
+import { effectBudget, idleTarget } from './logic/juice.js';
 import { Session } from './logic/session.js';
 import type { Played } from './logic/session.js';
 import { SETTINGS_KEY, chooseSound, parseSettings, saveableSettings, speedFactor } from './logic/settings.js';
@@ -243,7 +241,7 @@ import { bannerOpts, turnTone } from './logic/turnbanner.js';
 import { CAMPAIGN, FRUIT, HELP, INSTALL, MENU, ONLINE, OPP, PAUSE, PLANET, PILES, SHOW_MENU_TAGLINE, TAP_WHY, TUTORIAL } from '../../src/strings.js';
 import { strangleFinish } from './logic/landmark.js';
 import { pulseLandmark } from './ui/landmarks.js';
-import { NOTHING_TO_PLAY, opponentBeats, skipPlan } from './logic/emptyturn.js';
+import { opponentBeats, skipPlan } from './logic/emptyturn.js';
 // The finish card's leading action per mode (online rematch / next level / try again), decided in
 // one pure place so the whole matrix is unit-tested (owner direction, 2026-10-16).
 import type { Beats } from './logic/emptyturn.js';
@@ -266,7 +264,7 @@ import { openAsCompanionWindow } from './logic/companion-window.js';
 import { CURRENT_BOT_VERSION } from '../../src/bots/versions.js';
 import { installStaleBuildReload } from './logic/stale-build.js';
 import { installFreshShellReload } from './logic/fresh-shell.js';
-import { holdStars, mountSpaceBackdrop, spaceBackdrop } from './player/space-backdrop.js';
+import { mountSpaceBackdrop, spaceBackdrop } from './player/space-backdrop.js';
 import { mountBackdropGate, onBackdropChange, refreshBackdropGate } from './ui/render-gate.js';
 import { $, BOT, HUMAN, freshCoach, store } from './app/shared.js';
 import type { CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
@@ -280,6 +278,7 @@ import { mountMatchRender } from './app/match-render.js';
 import { mountLessons } from './app/lessons.js';
 import { mountSettingsSheet } from './app/settings-sheet.js';
 import { mountLook } from './app/look.js';
+import { mountAnimPlayer } from './app/anim-player.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -1396,7 +1395,7 @@ const {
   syncSettingsForm, applyLab, renderSettingsLab, renderTutorialSheet, restoreLab, applySettingsCopy,
   finishLabChange,
 } = mountSettingsSheet({
-  applyTheme, closeAllSheets, fastForward, LAB_ACTIVE_KEY, LAB_BASE_KEY, render, saveSettings, sound,
+  applyTheme, closeAllSheets, fastForward: () => fastForward(), LAB_ACTIVE_KEY, LAB_BASE_KEY, render, saveSettings, sound,
   startGame,
   get gameOverDismissed() { return gameOverDismissed; }, set gameOverDismissed(v) { gameOverDismissed = v; },
   get labActiveId() { return labActiveId; }, set labActiveId(v) { labActiveId = v; },
@@ -3676,18 +3675,6 @@ let guideGoal: Action | null = null;
 // ---------- the animation player ----------
 
 const waiters = new Set<() => void>();
-/** Waits ms, but returns at once if the animations are skipped (epoch changes). */
-const wait = (ms: number, my = epoch) =>
-  new Promise<void>((resolve) => {
-    if (ms <= 0 || my !== epoch) return resolve();
-    const done = () => {
-      clearTimeout(t);
-      waiters.delete(done);
-      resolve();
-    };
-    const t = setTimeout(done, ms);
-    waiters.add(done);
-  });
 // Step 7: the pause menu. While it is open the opponent's moves and the animations wait
 // (the step in progress finishes; the next one starts after "Back to the game").
 let paused = false;
@@ -3697,256 +3684,10 @@ let restarting = false;
 let resultAdvance = false;
 /** v0.7: the list of Bloom choices is open (when there are two or more) */
 let bloomMenu = false;
-let unpauseWaiters: (() => void)[] = [];
-const whilePaused = () => new Promise<void>((resolve) => (paused ? unpauseWaiters.push(resolve) : resolve()));
-function setPaused(on: boolean) {
-  if (paused === on) return;
-  paused = on;
-  document.body.classList.toggle('paused', on);
-  syncBreathHold();
-  if (!on) {
-    const w = unpauseWaiters;
-    unpauseWaiters = [];
-    for (const r of w) r();
-  }
-}
-let idleWaiters: (() => void)[] = [];
-const idle = () => new Promise<void>((resolve) => (queue.pending === 0 && !pumping ? resolve() : idleWaiters.push(resolve)));
-const flushIdle = () => {
-  const w = idleWaiters;
-  idleWaiters = [];
-  for (const r of w) r();
-};
-
-/** Hold the swollen Throw pile for the flight its selection started. */
-function holdThrowSwell(): void {
-  if (!IS_FUTA04) return;
-  throwSwellHeld = true;
-  document.getElementById('discard')?.classList.add('futa04-throw-target');
-}
-
-/** Let the Throw pile settle again. Safe to call anywhere, any number of times. */
-function releaseThrowSwell(): void {
-  throwSwellHeld = false;
-  document.getElementById('discard')?.classList.remove('futa04-throw-target');
-}
-
-/** Shows everything still queued at once and stops running effects. */
-function fastForward() {
-  if (queue.pending === 0 && !pumping) return;
-  animLog('fast-forward', { pending: queue.pending, pumping, epoch });
-  disarmRevealWatchdog();
-  epoch++;
-  // A skipped flight never plays the boomerang; forget its take-off with the animations it belonged to.
-  dragThrowFrom = null;
-  throwHeld = null;
-  releaseThrowSwell();
-  replaying = false;
-  liveReveal = false;
-  quietAmbient(false);
-  board.focus(null);
-  for (const w of [...waiters]) w();
-  // Finish our own one-off effects (never the endless CSS decorations like the root pulse, and
-  // never the lesson's lit breath, which must outlive the move it sits on).
-  for (const a of document.getAnimations()) {
-    if (typeof CSSAnimation !== 'undefined' && a instanceof CSSAnimation) continue;
-    if (a.id === LESSON_BREATH_ID) continue;
-    const t = a.effect instanceof KeyframeEffect ? a.effect.target : null;
-    if (!(t instanceof Element) || !t.closest('.l-fx, .l-tiles, .l-veins, .flyer, #board-wrap, #hand, .hud')) continue;
-    try {
-      a.finish();
-    } catch {
-      a.cancel();
-    }
-  }
-  board.fx.replaceChildren();
-  document.querySelectorAll('.flyer').forEach((f) => f.remove());
-  for (const s of queue.skipAll()) settleStep(s, false);
-  pumping = false;
-  if (getOnlineSession()) {
-    getOnlineSession()!.endReveal();
-    theirsDim.clear();
-    paintOnlineHudFromSession();
-  }
-  render();
-  flushIdle();
-  // A bot turn that was waiting on the animations carries on.
-  if (botBusy && !thinking) {
-    botBusy = false;
-    scheduleBot();
-  }
-}
-
-/** Book-keeping for a step that is shown (with or without animation). */
-function settleStep(s: Step, animated: boolean) {
-  revealProgress++; // one step really landed: the reveal watchdog must not treat this as a stall
-  markTiming('tile', { k: s.k, animated });
-  const displayEvent = displaySteps.get(s);
-  // A bot move's play fact must not replace a lesson's steady WAIT cue (see the helper).
-  if (displayEvent && animated && !lessonOpponentCueOwnsDisplay()) smartCockpit?.event(displayEvent);
-  displaySteps.delete(s);
-  const cue = outcomeSteps.get(s);
-  if (cue && animated) outcomeLight?.pulse(cue.tone, cue.strength);
-  outcomeSteps.delete(s);
-  if (s.k === 'draw' && s.card) hiddenCards.delete(s.card.id);
-  // The Throw pile advances on the discard's arrival (and the closing sync catches up a skipped
-  // flight to the true pile), never on the render that starts the throw.
-  if (s.k === 'discard') shownDiscard = discardArrival(shownDiscard, s.card);
-  if (s.k === 'draw' && s.from === 'discard') shownDiscard = shownDiscard.slice(0, -1);
-  if (s.k === 'sync' && session) shownDiscard = [...session.view.discard];
-  if (s.k === 'sever' || s.k === 'remove' || s.k === 'megaBomb') {
-    // Futa04: cut-off tiles leave no scar / remnant art — board shows live tiles only.
-    if (!IS_FUTA04) {
-      const former = removedTiles.get(s);
-      const keys = s.k === 'megaBomb' ? s.destroyed : s.keys;
-      for (const key of keys) {
-        const tile = former?.get(key);
-        if (!tile && s.k !== 'sever') continue;
-        scars = scars.filter(x => x.key !== key);
-        scars.push({ key, owner: tile?.owner ?? (s.k === 'remove' ? HUMAN : s.player), age: 0, ...(tile ? { tile } : {}) });
-      }
-    } else {
-      scars = [];
-    }
-    removedTiles.delete(s);
-  }
-  if (s.k === 'turn' && !IS_FUTA04) scars = scars.map((x) => ({ ...x, age: x.age + 1 })).filter((x) => x.age <= 1);
-  if (s.k === 'sync') {
-    if (animated) countScores(s.scores);
-    else shownScores = [s.scores[HUMAN], s.scores[BOT]];
-    smartCockpit?.score(s.scores[HUMAN],s.scores[BOT]);
-  }
-  if (!animated && s.k === 'sever') caption(captionFor(s, HUMAN)!, s.origin, s.player === HUMAN ? 'bad' : 'good');
-}
 
 /** The Grow step that auto-skip already skipped once (after an Undo it asks instead). */
 let skippedFrom: State | null = null;
-/**
- * Step 2: nothing can grow this turn. With "Auto-skip when nothing to play" on, skip the Grow
- * step and go straight to throwing (an empty turn is two taps: draw, throw). Off, the moves row
- * shows why and a Continue button (renderControls).
- */
-function autoAdvance() {
-  // The tutorial's free turn plays like a real game: once only "end" is left it goes on to Throw.
-  if (!session || (coach.tutorial && !tutorialFreePlayActive()) || !myTurn() || blocking() || session.view.phase !== 'ACT') return;
-  if (session.state === skippedFrom) return;
-  // Levels 1-10: an explanation on screen is read first; dismissing it redraws and comes back here.
-  if (lessonActive() && lessonBeatNow?.explain) return;
-  if (skipPlan(session.legal, session.view.hand.length, settings.autoSkip).kind !== 'auto') return;
-  const end = session.legal.find((a) => a.t === 'EndAct');
-  if (!end) return;
-  skippedFrom = session.state;
-  // v0.8: after a sprout or a Fruit card the turn was not empty: go on to the throw quietly
-  if (!grewThisTurn()) {
-    note({ t: 'empty', at: Date.now() });
-    caption(NOTHING_TO_PLAY, null, 'info');
-  }
-  // `auto`: like the board tap that skips an optional Bloom, this EndAct is the APP's own move to
-  // Throw, not one the player made. Without the flag it became its own undo stop, so the first
-  // Undo after a Grow returned to the position AFTER that Grow (and the `skippedFrom` guard then
-  // stopped the auto-skip re-firing), which is exactly the owner's "Undo did nothing" report —
-  // still present on any turn where nothing but EndAct is left.
-  humanPlay(end, { auto: true });
-}
-
-// ---------- the juice budget ----------
-
-/** `cut`: which cut of the move this is (0 = the first); only cuts count (juice pass 2, item 5). */
-type Moment = { tier: Tier; budget: Budget; banner: string | null; chain: number; first: boolean; cut: number };
-const moments = new WeakMap<Step, Moment>();
-
-/** Tags one action's steps with how big the moment is, and which effect in a chain each is. */
-function markMoment(steps: readonly Step[], before: State) {
-  const tier = moveTier(steps, (k) => before.terrain[k] === 'rich');
-  const budget = effectBudget(tier, settings.effects, settings.reduceMotion);
-  // Part 2: a cut has its own banner in its payoff (logic/cut.ts), so the move's banner stays quiet
-  // (a Fruit card shows its own "Fruited!" in its burst, mine only: the opponent's is calmer)
-  const banner = budget.banner && !steps.some((s) => s.k === 'sever' || s.k === 'fruit' || s.k === 'megaBomb') ? tierBanner(steps) : null;
-  let chain = 0;
-  let first = true;
-  let cut = 0;
-  for (const st of steps) {
-    if (st.k !== 'grow' && st.k !== 'sever' && st.k !== 'strangle' && st.k !== 'fruit' && st.k !== 'megaBomb' && st.k !== 'strengthen') continue;
-    moments.set(st, { tier, budget, banner, chain, first, cut });
-    if (st.k === 'sever') cut++;
-    chain++;
-    first = false;
-  }
-}
-const momentOf = (st: Step): Moment => moments.get(st) ?? { tier: 'none', budget: effectBudget('none', 'normal', false), banner: null, chain: 0, first: false, cut: 0 };
-
-/** The big-moment build-up: a short beat (the board draws in), then the impact. */
-async function anticipate(m: Moment, f: number, my: number) {
-  if (m.budget.anticipationMs <= 0 || !m.first) return;
-  anim($('board-wrap'), [{ transform: 'scale(1)' }, { transform: 'scale(0.985)' }, { transform: 'scale(1)' }], { duration: (m.budget.anticipationMs + 120) * f, easing: 'ease-in-out' });
-  await wait(m.budget.anticipationMs * f, my);
-}
-
-/** The impact of a big moment: shake, thud, banner, vibration, then a brief freeze (hit-stop). */
-async function impact(m: Moment, f: number, my: number) {
-  const b = m.budget;
-  if (b.shake > 0 && !IS_FUTA04) anim($('board-wrap'), shakeFrames(b.shake * motion()), { duration: 320 * Math.max(f, 0.5) });
-  if (b.thud) sound.thud(m.tier === 'severe' ? 0.72 : 1);
-  if (b.vibrate) vibrate(settings.vibration, b.vibrate);
-  if (m.banner && m.first) banner(m.banner, 'big');
-  if (b.hitStopMs > 0) await wait(b.hitStopMs * Math.max(f, 0.5), my);
-}
-
-/**
- * Part 4: Smoother mode. While moves animate, frame times are watched; under 50 fps for 3
- * seconds in a row, effects drop to Low (once per device) and a one-time note offers to undo it.
- */
-let perf = perfStart();
 let perfUnsub: (() => void) | null = null;
-let quietPerf = perfStart();
-let quietUnsub: (() => void) | null = null;
-function watchFrames() {
-  // Futasaku: no note and no saved downgrade. Only a phone that REALLY struggles quietly loses the
-  // decorative extras for this visit (player/frame-guard.ts, owner 2026-11-06).
-  if (IS_FUTA04) {
-    if (quietUnsub || !extrasOn() || settings.effects === 'low') return;
-    let last = performance.now();
-    quietUnsub = scheduler.subscribe(({ now }) => {
-      quietPerf = guardFrame(quietPerf, now - last);
-      last = now;
-      // (the slow time carries over to the next animation: only frames that play moves are judged)
-      if (!extrasOn() || !busy()) {
-        quietUnsub?.();
-        quietUnsub = null;
-      }
-    });
-    return;
-  }
-  if (perfUnsub || perf.done || settings.effects === 'low' || store.get(SMOOTH_KEY)) return;
-  let last = performance.now();
-  perfUnsub = scheduler.subscribe(({ now }) => {
-    const r = perfStep(perf, now - last);
-    perf = r.state;
-    last = now;
-    if (r.drop || !busy()) {
-      perfUnsub?.();
-      perfUnsub = null;
-      if (r.drop) smootherMode();
-    }
-  });
-}
-function smootherMode() {
-  const before = settings.effects;
-  settings = { ...settings, effects: 'low' };
-  sound.setEffects('low');
-  saveSettings();
-  store.set(SMOOTH_KEY, '1');
-  const note = $('smoother');
-  note.hidden = false;
-  $('smoother-undo').onclick = () => {
-    settings = { ...settings, effects: before };
-    sound.setEffects(before);
-    saveSettings();
-    note.hidden = true;
-    render();
-  };
-  $('smoother-keep').onclick = () => (note.hidden = true);
-}
 
 /**
  * The animation pump.
@@ -3976,125 +3717,55 @@ let pumpWanted = false;
 let currentStep: Step | null = null;
 /** True while the in-game replay holds the display sign (released on the same drain). */
 let replaySignHeld = false;
-/**
- * Steps that are an enemy ACTION: the in-game replay separates these with a quiet beat.
- *
- * A DRAW is deliberately NOT one (owner, 2026-11-12: the card dealt to the opponent at the end of a
- * replayed turn took too long and held up the hand-over). A draw is housekeeping, not something to
- * read: the quiet beat before it bought nothing and cost 160 ms at the very moment input reopens.
- * The deal keeps its own short beat (PINNED.oppDeal).
- */
-const replayActionStep = (s: Step): boolean =>
-  s.k === 'grow' || s.k === 'sever' || s.k === 'remove' || s.k === 'strengthen'
-  || s.k === 'fruit' || s.k === 'megaBomb' || s.k === 'discard';
-async function pump() {
-  if (pumping) {
-    pumpWanted = true;
-    animLog('pump:wake', { pending: queue.pending, epoch });
-    return;
-  }
-  pumping = true;
-  const run = ++pumpRun;
-  const my = epoch;
-  /** Actions already played in THIS pump: the first needs no leading beat. */
-  let actionsPlayed = 0;
-  animLog('pump:enter', { pending: queue.pending, epoch: my });
-  holdStars(true);
-  watchFrames();
-  try {
-    for (;;) {
-      pumpWanted = false;
-      while (queue.pending > 0) {
-        if (my !== epoch) return;
-        await whilePaused();
-        if (my !== epoch) return;
-        if (timeScale() === 0) {
-          animLog('pump:fast-forward', { epoch: my });
-          fastForward();
-          return;
-        }
-        const step = queue.peek()!;
-        // A readable beat BETWEEN the enemy's actions (in-game replay only): a Bloom or a Blast
-        // is one thing, then the next. Reduce motion and Speed off add nothing (motionOn()).
-        if (replayBeats && !liveReveal && actionsPlayed > 0 && motionOn() && replayActionStep(step)) {
-          await wait(REPLAY_BEAT_MS * Math.max(speedFactor(settings.speed), 0.35), my);
-          if (my !== epoch) return;
-        }
-        const stepStarted = performance.now();
-        // Published to the result gate: the board is still changing until this returns.
-        currentStep = step;
-        try {
-          await playStep(step, my);
-        } finally {
-          currentStep = null;
-        }
-        if (replayActionStep(step)) actionsPlayed += 1;
-        // Read-only timing for the motion audit (web/e2e/motion-audit.ts): what played, for how long.
-        animLog('step', { k: step.k, ms: Math.round(performance.now() - stepStarted), n: step.k === 'grow' ? step.tiles.length : step.k === 'sever' || step.k === 'remove' ? step.keys.length : step.k === 'megaBomb' ? step.destroyed.length : 0, who: 'player' in step ? step.player : -1 });
-      }
-      if (my !== epoch) return;
-      // A live enemy turn must be READABLE: even a turn that grew nothing (a hidden draw plus a
-      // discard) holds the gate for a beat, so the board never swaps in a single frame.
-      if (liveReveal && getOnlineSession()) {
-        const left = MIN_LIVE_REVEAL_MS - (performance.now() - revealStartedAt);
-        if (left > 0) {
-          await wait(left, my);
-          if (my !== epoch) return;
-        }
-      }
-      // A push that landed while we were finishing (during the hold, or between the loop and here)
-      // must still play. Without this the queue could hold steps and no pump would pick them up.
-      if (!pumpWanted && queue.pending === 0) break;
-    }
-  } catch (error) {
-    // A step failed mid-animation. Never leave the board half-applied and the gate shut: settle
-    // whatever is left to the TRUE final board, and make the failure loud so it is diagnosable.
-    animLog('pump:error', { message: String(error).slice(0, 300), pending: queue.pending, epoch: my });
-    console.error('[FUTASAKU] the animation pump threw; settling to the final board', error);
-    fastForward();
-  } finally {
-    if (pumpRun === run) {
-      pumping = false;
-      holdStars(false);
-      currentStep = null;
-      liveReveal = false;
-      replaying = false;
-      replayBeats = false;
-      if (replaySignHeld) {
-        replaySignHeld = false;
-        smartCockpit?.led(null);
-      }
-      board.focus(null);
-      animLog('pump:leave', {
-        epoch: my,
-        now: epoch,
-        pending: queue.pending,
-        revealing: !!getOnlineSession()?.isRevealing,
-      });
-      // The opponent's turn has fully played out (or was skipped): the player may act now.
-      markTiming('replay:end', { queued: queue.pending });
-      // The "not yours" dim belongs to the REPLAY, whichever mode started it (online reveal or the
-      // in-game Replay of the bot's turn). `clear()` is idempotent, so an offline pump that never
-      // dimmed costs nothing — and a begun dim can never outlive its replay.
-      theirsDim.clear();
-      if (getOnlineSession()) {
-        getOnlineSession()!.endReveal();
-        markTiming('input:open', { revealing: false });
-        paintOnlineHudFromSession();
-      }
-      if (reopenGameOver) {
-        reopenGameOver = false;
-        gameOverDismissed = false;
-      }
-      disarmRevealWatchdog();
-      render();
-      flushIdle();
-    } else {
-      animLog('pump:stale-return', { epoch: my, now: epoch, run, current: pumpRun });
-    }
-  }
-}
-
+// ---------- the animation player: waits, pause, fast-forward, the juice budget, frame watching, pump (app/anim-player.ts) ----------
+const {
+  wait, setPaused, idle, holdThrowSwell, releaseThrowSwell, fastForward, settleStep, autoAdvance,
+  markMoment, momentOf, anticipate, impact, pump,
+} = mountAnimPlayer({
+  animLog, banner, board, caption, countScores, disarmRevealWatchdog, displaySteps, hiddenCards,
+  humanPlay, MIN_LIVE_REVEAL_MS, motion, motionOn, outcomeSteps, paintOnlineHudFromSession, playStep,
+  quietAmbient, removedTiles, render, saveSettings, scheduleBot, SMOOTH_KEY, sound, theirsDim,
+  timeScale, tutorialFreePlayActive, waiters,
+  blocking: () => blocking(),
+  busy: () => busy(),
+  grewThisTurn: () => grewThisTurn(),
+  lessonActive: () => lessonActive(),
+  lessonOpponentCueOwnsDisplay: () => lessonOpponentCueOwnsDisplay(),
+  myTurn: () => myTurn(),
+  note: (...a) => note(...a),
+  syncBreathHold: () => syncBreathHold(),
+  get botBusy() { return botBusy; }, set botBusy(v) { botBusy = v; },
+  get coach() { return coach; },
+  get currentStep() { return currentStep; }, set currentStep(v) { currentStep = v; },
+  get dragThrowFrom() { return dragThrowFrom; }, set dragThrowFrom(v) { dragThrowFrom = v; },
+  get epoch() { return epoch; }, set epoch(v) { epoch = v; },
+  get gameOverDismissed() { return gameOverDismissed; }, set gameOverDismissed(v) { gameOverDismissed = v; },
+  get lessonBeatNow() { return lessonBeatNow; },
+  get liveReveal() { return liveReveal; }, set liveReveal(v) { liveReveal = v; },
+  get outcomeLight() { return outcomeLight; },
+  get paused() { return paused; }, set paused(v) { paused = v; },
+  get perfUnsub() { return perfUnsub; }, set perfUnsub(v) { perfUnsub = v; },
+  get pumping() { return pumping; }, set pumping(v) { pumping = v; },
+  get pumpRun() { return pumpRun; }, set pumpRun(v) { pumpRun = v; },
+  get pumpWanted() { return pumpWanted; }, set pumpWanted(v) { pumpWanted = v; },
+  get queue() { return queue; },
+  get reopenGameOver() { return reopenGameOver; }, set reopenGameOver(v) { reopenGameOver = v; },
+  get replayBeats() { return replayBeats; }, set replayBeats(v) { replayBeats = v; },
+  get replaying() { return replaying; }, set replaying(v) { replaying = v; },
+  get replaySignHeld() { return replaySignHeld; }, set replaySignHeld(v) { replaySignHeld = v; },
+  get revealProgress() { return revealProgress; }, set revealProgress(v) { revealProgress = v; },
+  get revealStartedAt() { return revealStartedAt; },
+  get scars() { return scars; }, set scars(v) { scars = v; },
+  get session() { return session; },
+  get settings() { return settings; }, set settings(v) { settings = v; },
+  get shownDiscard() { return shownDiscard; }, set shownDiscard(v) { shownDiscard = v; },
+  get shownScores() { return shownScores; }, set shownScores(v) { shownScores = v; },
+  get skippedFrom() { return skippedFrom; }, set skippedFrom(v) { skippedFrom = v; },
+  get smartCockpit() { return smartCockpit; },
+  get thinking() { return thinking; },
+  get throwHeld() { return throwHeld; }, set throwHeld(v) { throwHeld = v; },
+  get throwSwellHeld() { return throwSwellHeld; }, set throwSwellHeld(v) { throwSwellHeld = v; },
+});
 // ---------- the reveal safety net ----------
 
 /**
