@@ -86,6 +86,8 @@ describe('the board wears it in practice only', () => {
     // different one, `app.session = new Session(`, once an app/ module sorts before main.ts's).
     const fn = functionSource('beginSession');
     const begin = fn.slice(0, fn.indexOf('session = new Session('));
-    expect(begin).toContain('setPracticeOpponent(!campaignLevel && !tutorialReplay && !c?.tutorial && !watching ? state.seed : null);');
+    // (`campaignLevel`, `tutorialReplay` and `watching` are main.ts's live state; code moved to
+    // web/src/app/ reads them as `app.campaignLevel` / `app.tutorialReplay` / `app.watching`)
+    expect(begin).toMatch(/setPracticeOpponent\(!(?:app\.)?campaignLevel && !(?:app\.)?tutorialReplay && !c\?\.tutorial && !(?:app\.)?watching \? state\.seed : null\);/);
   });
 });

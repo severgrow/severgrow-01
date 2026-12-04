@@ -603,7 +603,9 @@ describe('the deal sounds like the hand it deals', () => {
   it('the page plays it card by card in dealIn, and the one-cue deal only when nothing animates', () => {
     const main = mainSource();
     expect(main).toMatch(/sound\.dealCard\(i, dealt\.length, /);
-    expect(main).toMatch(/handSettled = true; if \(settings\.sound\) sound\.shuffle\(\); afterScheduled\?\.\(0\.3\); return;/);
+    // (`handSettled` and `settings` are main.ts's live state; code moved to web/src/app/ reads and
+    // writes them as `app.handSettled` / `app.settings`)
+    expect(main).toMatch(/handSettled = true; if \((?:app\.)?settings\.sound\) sound\.shuffle\(\); afterScheduled\?\.\(0\.3\); return;/);
   });
 });
 

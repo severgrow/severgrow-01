@@ -111,6 +111,8 @@ describe('it speaks FUTASAKU', () => {
     const main = mainSource();
     expect(main).toMatch(/if \(advanced\) \{[\s\S]{0,600}unlockForLevel\(campaignLevel\.id\)[\s\S]{0,200}skinUnlock\?\.offer\(/);
     expect(main.match(/skinUnlock\?\.release\(\);/g)?.length).toBe(2);
-    expect(main).toContain('setCampaignSkins(campaignLevel && !watching ? campaignLevel.number : null);');
+    // (`campaignLevel` and `watching` are main.ts's live state, read as `app.campaignLevel` /
+    // `app.watching` from code moved to web/src/app/)
+    expect(main).toMatch(/setCampaignSkins\((?:app\.)?campaignLevel && !(?:app\.)?watching \? (?:app\.)?campaignLevel\.number : null\);/);
   });
 });

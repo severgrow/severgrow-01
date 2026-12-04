@@ -19,7 +19,9 @@ describe('the turn hand-off cue', () => {
     // (`turnWasMine` and `coach` are main.ts's live state; code moved to web/src/app/ reads them as
     // `app.turnWasMine` / `app.coach`)
     expect(fn).toMatch(/if \(was !== false \|\| !(?:app\.)?turnWasMine/);
-    expect(main).toMatch(/function beginSession\([^)]*\) \{\n  turnWasMine = null;/);
+    // beginSession's first statement, read from its own source (one line after the opening brace, at
+    // whatever indent the file it lives in gives its body)
+    expect(functionSource('beginSession')).toMatch(/^function beginSession\([^)]*\) \{\n *(?:app\.)?turnWasMine = null;/);
     // render() calls it right after syncFreePlayBulbNudge(), at the top level of its own body. Read
     // from render's own source, one indent step in from its closing brace (two spaces in main.ts,
     // four inside an app/ mount), so the promise does not depend on which file render lives in.

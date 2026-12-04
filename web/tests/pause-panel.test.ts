@@ -218,7 +218,8 @@ describe('the panel keeps the pause behaviour it borrowed', () => {
     expect(mainSource).toMatch(/if \(!session \|\| restarting \|\| isOnlineDuel\(\)\) return/);
     expect(mainSource).toMatch(/restarting = false;/);
     // A duel never offers Restart: it is hidden by the same paint that names the mode.
-    expect(mainSource).toMatch(/restart\.hidden = isOnlineDuel\(\) \|\| !!coach\.tutorial/);
+    // (`coach` is main.ts's live state, read as `app.coach` from code moved to web/src/app/)
+    expect(mainSource).toMatch(/restart\.hidden = isOnlineDuel\(\) \|\| !!(?:app\.)?coach\.tutorial/);
   });
 
   it('fills the read-out from the elements the slim header already updates', () => {
