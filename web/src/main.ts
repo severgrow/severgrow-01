@@ -34,7 +34,6 @@ import { createTheirsDim, replayedByOpponent } from './player/replay-display.js'
 import { outcomeCue } from './player/outcome-light.js';
 import type { OutcomeLight } from './player/atmosphere.js';
 import { planetSnapshot } from './online/world-planet.js';
-import { SEED_BALANCE_KEY, parseBalance } from './logic/finish-window.js';
 import { heldMoveSign, kindCards } from './logic/interaction.js';
 import type { Sel } from './logic/interaction.js';
 // The campaign's suggestion: a slight cream halo on PLAY and LEVEL <n> (menu/suggestion.ts).
@@ -50,7 +49,7 @@ import { mountHiddenPause } from './ui/hidden-pause.js';
 import { mountViewportGuard } from './ui/viewport-guard.js';
 import { clearTiming, mark as markTiming, timingEnabled, timingLog } from './logic/timing.js';
 import { PINNED, motionAllowed } from './logic/motion.js';
-import { enterSurface, interfaceMotionAllowed, resetSurface, INTERFACE_MOTION } from './ui/interface-motion.js';
+import { interfaceMotionAllowed } from './ui/interface-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
 import { setFixedBoardOrient } from './logic/layout.js';
 import { mountSkinSwitch } from './online/skin-switch.js';
@@ -142,12 +141,9 @@ import type { Beats } from './logic/emptyturn.js';
 // it from (the same predicate the lobby uses), so the entry can never open a dead screen.
 import { onlineBuildEnabled } from './online/config.js';
 import type { ActivityName } from './logic/activity-queue.js';
-import { settleQueuedSeedsOnBoot, warmSeedIdentity, settleSeedProof } from './online/seed-settle.js';
-import { SEEDS_IDENTITY_UNVERIFIED, SEEDS_NOT_VERIFIED } from './online/seed-icon.js';
+import { settleQueuedSeedsOnBoot, warmSeedIdentity } from './online/seed-settle.js';
 // THE PLANET ON THE FINISH CARD (owner brief, 2026-11-11): the pane itself is built by the lobby
 // (it owns the client and the identity), and this module only paints its one-off teaching band.
-import { settledSeedsMessage } from './ui/seed-reveal.js';
-import { noteSeedsPaid } from './logic/seed-forecast.js';
 import { openAsCompanionWindow } from './logic/companion-window.js';
 import { installStaleBuildReload } from './logic/stale-build.js';
 import { installFreshShellReload } from './logic/fresh-shell.js';
@@ -177,6 +173,7 @@ import { mountTutorial } from './app/tutorial.js';
 import { mountStartGame } from './app/start-game.js';
 import { mountCameraFit } from './app/camera-fit.js';
 import { mountPlay } from './app/play.js';
+import { mountResult } from './app/result.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -1068,7 +1065,7 @@ const {
   paintOnlineHudFromSession, posKey, scheduleBot, currentMatchLabel,
 } = mountPlay({
   board, caption, displaySteps, drawFlipCue, hiddenCards, noteActivity, noteInstallFinished,
-  outcomeSteps, pill, refillTicketShelf, removedTiles, revealWaitNotice, save, settleSeedsForCard,
+  outcomeSteps, pill, refillTicketShelf, removedTiles, revealWaitNotice, save, settleSeedsForCard: (...a) => settleSeedsForCard(...a),
   sound, syncAccountLevel, syncTurnRim, timeScale, tutorialAfterPlay, writeDifficultyStep,
   armRevealWatchdog: (...a) => armRevealWatchdog(...a),
   fastForward: () => fastForward(),
@@ -1809,127 +1806,22 @@ const { renderHand, rememberCardRects, paintDiscardTop, renderPiles, renderCoach
  * disclosure hides itself when nothing is behind it. Shared by all three modes, so they cannot drift.
  */
 let goExtrasOpen = false;
-/**
- * The finish card's Seeds, settled for real (owner report, 2026-10-25).
- *
- * The card used to be handed a "pending" line before any receipt existed, from an optional-chained
- * call into the online lobby. Every failure mode of that shape ended the same way — a claim with no
- * receipt behind it, left on screen for the whole session:
- *
- *   * a fetch that never settles (a backgrounded mobile tab, a captured connection) wedged the
- *     single-flight entry, so no later proof was ever settled;
- *   * the lobby module not being mounted yet made the optional chain do nothing at all;
- *   * a proof refused with HTTP 400 was removed from the queue and then reported as "nothing
- *     happened", so the Seeds were lost with no word;
- *   * a pass that had already drained did not cover a proof queued after it started.
- *
- * `settleSeedProof` (online/seed-settle.ts) owns those: a bounded deadline, a small retry, and a
- * fresh pass for anything the previous one could not see. What this function owns is the TRUTH on
- * the card: an award with its one moment, the calm limit line, an honest refusal, or NOTHING while
- * it is still unknown. It never writes "pending", and it never guesses a number.
- */
-function settleSeedsForCard(key: string, forecast = 0): void {
-  const run = ++goSeedsSettleRun;
-  // The award's line gets its SLOT now, while the result is still animating in, so the number can
-  // land without pushing the score and the keys down (the jump the owner saw). The slot is empty
-  // until a receipt exists — it never says "pending".
-  goSeedSlot = true;
-  const settling = settleSeedProof(key);
-  // The finish window chooses itself from the balance AFTER this payout (syncFinishWindow). With a
-  // forecast and a balance this device already knew, that balance is known now: the planet (a win
-  // with a tile's price) or the board appears at once instead of after the server's replay check.
-  const known = parseBalance(store.get(SEED_BALANCE_KEY));
-  finishPayout = forecast > 0 && known !== null
-    ? Promise.resolve(known + forecast)
-    : settling.then((report) => (report.kind === 'settled' ? report.reward.wallet.balance : null), () => null);
-  void settling.then((report) => {
-    // A newer game has started: its card is not this one's to paint.
-    if (run !== goSeedsSettleRun) return;
-    if (report.kind === 'settled') {
-      // `replayed` means this receipt existed already: the line stays empty rather than counting a
-      // second "+N" the wallet never received.
-      seedRewardMessage = settledSeedsMessage(report.reward);
-      // Today's tally for the next forecast; the wallet's real balance for the next card.
-      if (!report.reward.replayed) noteSeedsPaid(store, key, key.startsWith('campaign:') ? 'campaign' : 'training', report.reward.awarded);
-      rememberBalance(report.reward.wallet.balance);
-    } else if (report.kind === 'refused') {
-      // The server will never accept this replay, so those Seeds are gone. Say so, and log why.
-      console.warn('[FUTASAKU] Seeds refused for this game:', key, report.message);
-      seedRewardMessage = SEEDS_NOT_VERIFIED;
-    } else if (report.kind === 'unverified') {
-      // There is no usable identity on this device. The proof is STILL QUEUED (the next pass — a
-      // sign-in, a reload, a recovered guest — pays it), but the card says so instead of staying
-      // silent, which was the old silent deferral loop (owner report, 2026-10-25).
-      console.warn('[FUTASAKU] Seeds could not be settled: no usable identity:', report.message);
-      seedRewardMessage = SEEDS_IDENTITY_UNVERIFIED;
-    } else {
-      // Still unconfirmed and still queued: the next menu visit (or the next time this device is
-      // online) settles it. The forecast stays (it is what that settle will pay); without one, nothing.
-      seedRewardMessage = forecast > 0 ? `+${forecast} Seeds` : '';
-    }
-    // The reward can land while the finish card is already up: the SAME line repaints in place (no
-    // reflow), and the award gets its one moment here rather than a silent swap.
-    if (!$('gameover').hidden) paintGoSeeds();
-  });
-}
-/**
- * The finish plate's arrival (owner brief, 2026-10-22): the board settles and goes quiet, then the
- * plate becomes present. `wasHidden` is the state transition (not a timer): a re-render of a card
- * already on screen must not replay the entrance, while a genuinely new result always does.
- */
-/**
- * The result owns the screen. A duel can decide itself while a menu is open — the match clock keeps
- * running, and an opponent may resign or run out of time, so the finish lands on the next render —
- * and a match can end on the frame a plate is leaving. Either way the plate underneath showed its
- * header and its Settings key above the result card (owner's 2026-10-23 audit: "PAUSED" and
- * "Settings" floating over the loss plate at desktop size). So any open sheet is put away FIRST,
- * at once, and without handing the keyboard to a control the card now covers: the card is the only
- * surface left. The game is also un-paused, because a finished match is not a paused one.
- */
-function putAwaySheetsForResult(): void {
-  if (!openSheet && !closingSheet) return;
-  sheetExit++; // any pending close is now stale
-  sheetReturns.length = 0;
-  sheetOpener = null;
-  for (const el of [closingSheet, openSheet]) {
-    if (!el) continue;
-    resetSurface(el);
-    el.hidden = true;
-  }
-  closingSheet = null;
-  openSheet = null;
-  $('scrim').hidden = true;
-  setPaused(false);
-  if (IS_FUTA04) {
-    document.documentElement.classList.remove('futa04-information-blocked');
-    updateFuta04Help();
-  }
-}
-function presentResult(go: HTMLElement, wasHidden: boolean): void {
-  putAwaySheetsForResult();
-  // The result covers the board: a finger that was on it is released, as when a sheet opens.
-  camera?.release();
-  board.releasePress();
-  // A game reached its end on this device (once, as the result first appears): the guide's help key
-  // stops treating a signed-in player as new after their first finished game.
-  if (wasHidden) turnGuide?.reset();
-  document.body.classList.add('result');
-  syncVeil();
-  if (!wasHidden) return;
-  go.dataset.fresh = '1';
-  enterSurface(go, { travel: 0, scale: 1, duration: 150 });
-  const card = go.querySelector<HTMLElement>('.go-card');
-  if (card) {
-    // The result plate is the other full-height surface: it takes the same stronger arrival the
-    // sheets do, so the card is a plate landing, not a panel that was simply there. Its own title
-    // keeps the CSS reveal it already owns (`go-title-in`, 60ms later) — one choreography each.
-    resetSurface(card);
-    // The beat was already held on the last tile. The plate rises as soon as it is allowed to.
-    enterSurface(card, { travel: INTERFACE_MOTION.screen, scale: PLATE_SCALE, delay: 0 });
-  }
-  // the end screen is up: the invitation / sign-in prompt may open over it now
-  offerEndOfGamePrompts();
-}
+// ---------- the finish card's Seeds and presenting the result: settleSeedsForCard, presentResult (app/result.ts) ----------
+const { settleSeedsForCard, presentResult } = mountResult({
+  board, offerEndOfGamePrompts, PLATE_SCALE, setPaused, sheetReturns, syncVeil, updateFuta04Help,
+  paintGoSeeds: () => paintGoSeeds(),
+  rememberBalance: (...a) => rememberBalance(...a),
+  get camera() { return camera; },
+  get closingSheet() { return closingSheet; }, set closingSheet(v) { closingSheet = v; },
+  get finishPayout() { return finishPayout; }, set finishPayout(v) { finishPayout = v; },
+  get goSeedSlot() { return goSeedSlot; }, set goSeedSlot(v) { goSeedSlot = v; },
+  get goSeedsSettleRun() { return goSeedsSettleRun; }, set goSeedsSettleRun(v) { goSeedsSettleRun = v; },
+  get openSheet() { return openSheet; }, set openSheet(v) { openSheet = v; },
+  get seedRewardMessage() { return seedRewardMessage; }, set seedRewardMessage(v) { seedRewardMessage = v; },
+  get sheetExit() { return sheetExit; }, set sheetExit(v) { sheetExit = v; },
+  get sheetOpener() { return sheetOpener; }, set sheetOpener(v) { sheetOpener = v; },
+  get turnGuide() { return turnGuide; },
+});
 /** The RESULT window is up (the planet's paint loop is frozen while it is). */
 let finishResultOpen = false;
 /**
