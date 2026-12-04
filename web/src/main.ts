@@ -85,14 +85,12 @@ import { lessonFor, lessonOpening, suggestMove } from './lessons/lessons.js';
 import type { Beat, Lesson } from './lessons/lessons.js';
 import { FINAL_LESSON } from './lessons/final.js';
 import { lessonOpponentAction } from './lessons/opponent.js';
-import { LESSON_META_KEY, decodeLessonMeta, lessonResumable } from './lessons/lesson-save.js';
 import {
   LESSON_MASTERY_KEY, LESSON_VERSION, actionKindOf, decodeMastery,
   recordAction,
 } from './lessons/mastery.js';
 import type { ActionKind, LessonTier, Mastery, PowerKind } from './lessons/mastery.js';
 import { createIdleWatch } from './lessons/idle.js';
-import type { Loaded } from './logic/persist.js';
 // Campaign mode (the primary offline experience). Progress and the campaign match save are separate
 // from the classic save; `overridesForMatch` is the offline-only seam that lets a level pass terrain.
 import {
@@ -105,16 +103,7 @@ import {
   CAMPAIGN_PROGRESS_KEY,
 } from '../../src/campaign/index.js';
 import type { CampaignLevel, CampaignProgress } from '../../src/campaign/index.js';
-import {
-  LAST_MODE_KEY,
-  campaignEntry,
-  encodeCampaignSave,
-  isReplay,
-  offlineSaveKey,
-  overridesForMatch,
-  parseLastMode,
-  progressAfterMatch,
-} from './logic/campaign.js';
+import { LAST_MODE_KEY, campaignEntry, encodeCampaignSave, isReplay, offlineSaveKey, overridesForMatch, progressAfterMatch } from './logic/campaign.js';
 import type { CampaignMatchKind } from './logic/campaign.js';
 import { fetchServerFeatures, mergeFurtherAheadProgress, readAccountIdentity } from './logic/account-progress.js';
 import { syncAccountCampaignProgress } from './logic/account-campaign-sync.js';
@@ -125,7 +114,7 @@ import {
   loadAccountClears,
 } from './menu/account-clears.js';
 import { dealFor, finishDeal, markMoved, randomDealsEnabled, readRest, refreshRandomDeals, restLeftMs, startDeal, writeRest } from './logic/campaign-deals.js';
-import { migrateTutorialProgress, nextTutorialChapter, previousTutorialChapter, tutorialAccepts, tutorialChapter, tutorialFeedback, tutorialTrackFor, tutorialLesson, tutorialLessons, tutorialOpponentAction, tutorialStateAt, TUTORIAL_CHAPTER_COUNT } from './logic/tutorial-script.js';
+import { nextTutorialChapter, previousTutorialChapter, tutorialAccepts, tutorialChapter, tutorialFeedback, tutorialTrackFor, tutorialLesson, tutorialLessons, tutorialOpponentAction, tutorialStateAt, TUTORIAL_CHAPTER_COUNT } from './logic/tutorial-script.js';
 import {
   GATE_MENU_SELECTORS, GATE_SHEET_SELECTORS, GATE_WINDOW_SELECTORS,
   allowedSelectorsForLesson, mountTutorialGate,
@@ -226,6 +215,7 @@ import { mountHand } from './app/hand.js';
 import { mountInput } from './app/input.js';
 import { mountScreens } from './app/screens.js';
 import { mountSession } from './app/session.js';
+import { mountContinueGame } from './app/continue-game.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -1935,83 +1925,29 @@ function tutorialAfterPlay(p: Played, by: Player) {
   else advance();
 }
 
-/** Resumes a saved campaign match as the level it belongs to (its board comes from the save's base). */
-function continueCampaignMatch(r: { level: CampaignLevel; saved: Loaded<CoachProgress> }) {
-  // A lesson resumes only under the very lesson it was started with; a changed lesson starts over.
-  const lesson = lessonFor(r.level.number);
-  if (lesson) {
-    const meta = decodeLessonMeta(store.get(LESSON_META_KEY));
-    if (!lessonResumable(meta, lesson)) return startCampaignLevel(r.level);
-    lessonSeen = new Set(meta!.seen);
-  }
-  lessonNow = lesson;
-  lessonAnswerText = '';
-  lessonShownKey = '';
-  log = [CAMPAIGN.started(r.level.number)];
-  watching = null;
-  if (IS_TEST) {
-    document.body.classList.remove('lab-watching');
-    lab?.watchingChanged(null);
-  }
-  campaignLevel = r.level;
-  tutorialReplay = false;
-  campaignReplay = isReplay(campaignProgress, r.level);
-  gameLevel = r.saved.level;
-  gameDifficulty = null; // a campaign level is not a training tier: it never writes a carry-over
-  store.set(LAST_MODE_KEY, 'campaign');
-  beginSession(r.saved.state, r.saved.coach, r.saved.actions, r.saved.base ?? null);
-  if (lessonNow) startLessonStage();
-}
-
-function continueGame() {
-  // Continue resumes whichever offline match the player last played: the campaign match when one is
-  // unfinished and newer, otherwise the classic saved game (unchanged).
-  if (FEATURES.campaign && parseLastMode(store.get(LAST_MODE_KEY)) === 'campaign') {
-    const campaign = campaignResume();
-    if (campaign) return continueCampaignMatch(campaign);
-  }
-  const saved = decodeSave<CoachProgress>(store.get(SAVE_KEY));
-  if (!saved) return startGame(randomSeed());
-  const lesson = saved.coach?.tutorial;
-  if (lesson) {
-    if (lesson.version !== TUTORIAL_VERSION) {
-      // v3 split the tutorial into a core run and extra lessons and trimmed some steps:
-      // restart the saved chapter from its first step, in the track it now belongs to.
-      // Old 10-chapter saves map to the matching chapter by lesson family.
-      const chapter = lesson.version === 2 && tutorialLesson(lesson.chapter, 0)
-        ? lesson.chapter
-        : migrateTutorialProgress(lesson).chapter;
-      return advanceTutorialChapter(chapter, tutorialTrackFor(chapter));
-    }
-  }
-  log = ['Welcome back.'];
-  watching = null;
-  if (IS_TEST) {
-    document.body.classList.remove('lab-watching');
-    lab?.watchingChanged(null);
-  }
-  gameLevel = saved.level;
-  // A resumed training game keeps its tier, so finishing it still earns the one-game carry-over.
-  gameDifficulty = saved.difficulty ?? null;
-  // EXPERIMENTAL Blitz: a resumed Blitz match keeps its 15 s clock and its own ladder. The flag is
-  // inert on every channel the feature is off for, even if a save carried it.
-  blitzMatch = FEATURES.blitz && !!saved.blitz;
-  blitzMap = blitzMatch ? saved.map ?? null : null;
-  try {
-    const ticket = JSON.parse(store.get(TRAINING_REWARD_TICKET_KEY) ?? 'null') as { seed?: number; id?: string; deal?: { seed?: unknown; botLevel?: unknown } } | null;
-    trainingRewardTicketId = gameDifficulty && ticket?.seed === saved.seed && typeof ticket.id === 'string' ? ticket.id : null;
-    // A resumed game dealt without a ticket keeps its deal, so its win is still paid.
-    const d = ticket?.deal;
-    trainingRewardDeal = gameDifficulty && !trainingRewardTicketId && ticket?.seed === saved.seed && d
-      && typeof d.seed === 'number' && typeof d.botLevel === 'number' ? { seed: d.seed, botLevel: d.botLevel } : null;
-  } catch { trainingRewardTicketId = null; trainingRewardDeal = null; }
-  campaignLevel = null; // a resumed classic match is never a campaign match
-  tutorialReplay = false;
-  campaignReplay = false;
-  store.set(LAST_MODE_KEY, 'classic');
-  beginSession(saved.state, saved.coach, saved.actions, saved.base);
-}
-
+// ---------- continuing a saved match: continueCampaignMatch, continueGame (app/continue-game.ts) ----------
+const { continueCampaignMatch, continueGame } = mountContinueGame({
+  advanceTutorialChapter, beginSession, campaignResume, randomSeed, startCampaignLevel, startGame,
+  TRAINING_REWARD_TICKET_KEY, TUTORIAL_VERSION,
+  startLessonStage: () => startLessonStage(),
+  get blitzMap() { return blitzMap; }, set blitzMap(v) { blitzMap = v; },
+  get blitzMatch() { return blitzMatch; }, set blitzMatch(v) { blitzMatch = v; },
+  get campaignLevel() { return campaignLevel; }, set campaignLevel(v) { campaignLevel = v; },
+  get campaignProgress() { return campaignProgress; },
+  get campaignReplay() { return campaignReplay; }, set campaignReplay(v) { campaignReplay = v; },
+  get gameDifficulty() { return gameDifficulty; }, set gameDifficulty(v) { gameDifficulty = v; },
+  get gameLevel() { return gameLevel; }, set gameLevel(v) { gameLevel = v; },
+  get lab() { return lab; },
+  get lessonAnswerText() { return lessonAnswerText; }, set lessonAnswerText(v) { lessonAnswerText = v; },
+  get lessonNow() { return lessonNow; }, set lessonNow(v) { lessonNow = v; },
+  get lessonSeen() { return lessonSeen; }, set lessonSeen(v) { lessonSeen = v; },
+  get lessonShownKey() { return lessonShownKey; }, set lessonShownKey(v) { lessonShownKey = v; },
+  get log() { return log; }, set log(v) { log = v; },
+  get trainingRewardDeal() { return trainingRewardDeal; }, set trainingRewardDeal(v) { trainingRewardDeal = v; },
+  get trainingRewardTicketId() { return trainingRewardTicketId; }, set trainingRewardTicketId(v) { trainingRewardTicketId = v; },
+  get tutorialReplay() { return tutorialReplay; }, set tutorialReplay(v) { tutorialReplay = v; },
+  get watching() { return watching; }, set watching(v) { watching = v; },
+});
 // ---------- the coach ----------
 
 let adviceMemo: { key: string; state: State; advice: Advice | null } | null = null;
