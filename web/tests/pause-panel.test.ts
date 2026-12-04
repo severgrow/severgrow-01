@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, PAUSE } from '../../src/strings.js';
-import { mainSource as mainSourceText } from './helpers/main-source.js';
+import { functionSource, mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
@@ -239,9 +239,16 @@ describe('the panel keeps the pause behaviour it borrowed', () => {
     expect(mainSource).toMatch(/bind\('hud-history', \(\) => \{ if \(!matchIsFinished\(\)\) sheet\('sheet-history'\); \}\);/);
     // The result is the authority: it cannot be painted under a plate, whatever opened it.
     expect(mainSource).toMatch(/function putAwaySheetsForResult\(\): void \{/);
-    expect(mainSource).toMatch(/function presentResult\(go: HTMLElement, wasHidden: boolean\): void \{\n {2}putAwaySheetsForResult\(\);/);
-    // Putting the plate away also releases the pause it took (a finished match is not paused).
-    expect(mainSource).toMatch(/openSheet = null;\n {2}\$\('scrim'\)\.hidden = true;\n {2}setPaused\(false\);/);
+    // presentResult's first statement, read from its own source (the line after its opening brace,
+    // at whatever indent the file it lives in gives its body)
+    expect(functionSource('presentResult')).toMatch(/^function presentResult\(go: HTMLElement, wasHidden: boolean\): void \{\n *putAwaySheetsForResult\(\);/);
+    // Putting the plate away also releases the pause it took (a finished match is not paused): read in
+    // putAwaySheetsForResult's own body, at its top level (one indent step in from its closing brace;
+    // two spaces in main.ts). `openSheet` is main.ts's live state, written as `app.openSheet` from
+    // web/src/app/.
+    const putAway = functionSource('putAwaySheetsForResult');
+    const top = `${/\n( *)\}$/.exec(putAway)?.[1] ?? ''}  `;
+    expect(putAway).toMatch(new RegExp(`openSheet = null;\\n${top}\\$\\('scrim'\\)\\.hidden = true;\\n${top}setPaused\\(false\\);`));
   });
 });
 
