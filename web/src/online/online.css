@@ -1309,8 +1309,9 @@ html.reduce-motion .world-collect-glow { animation: none; opacity: .85; }
    press layer (.press-shade, web/src/logic/press.ts): made relative it became a second grid row and
    pushed every icon ~5px up after the first press. The glyph and the lamp place themselves. */
 .world-key > svg { position: relative; z-index: 1; }
-/* a row key presses with translate and scale, leaving transform to its slide */
-.world-key:active { filter: brightness(.96); }
+/* A row key presses with translate and scale (logic/press.ts), leaving transform to its slide. It
+   no longer also dims with a filter: a filter repainted the key on every press, and its opacity
+   already carries the staggered roll-out, so the press needs nothing more. */
 .world-grid > .world-corner:is(:focus-visible, .on, [aria-expanded='true']),
 .world-key:focus-visible {
   color: #fff1cf; box-shadow: 0 0 9px var(--light-bloom, rgba(196, 150, 88, .22)), 0 2px 8px #0007;

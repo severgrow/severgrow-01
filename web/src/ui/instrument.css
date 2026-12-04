@@ -7,10 +7,12 @@
 }
 /* Match the existing native keys' finite press; never change a control's hit box. */
 html.futasaku-product :is(.acct-btn,.world-corner,.world-chat-send,.world-chat-mod button,.match-chat button) {
-  transition: transform var(--ix-press) var(--ix-ease-open), filter var(--ix-press) var(--ix-ease-open);
+  transition: transform var(--ix-press) var(--ix-ease-open);
 }
+/* The pressed key loses 5% opacity, the same read as the old brightness(.96) without a filter on a
+   moving key (style.css: A KEY NEVER DIMS ITSELF WITH A `filter`). */
 html.futasaku-product :is(.acct-btn,.world-corner,.world-chat-send,.world-chat-mod button,.match-chat button):active:not(:disabled):not([data-pressed="true"]) {
-  filter: brightness(.96);
+  opacity: .95;
 }
 html.futasaku-product :is(.world-chat-who,.match-chat-meta,.match-chat-status,.world-chat-status) {
   font-size: var(--instrument-label-size);
