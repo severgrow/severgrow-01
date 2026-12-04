@@ -40,7 +40,7 @@ import { runRematch } from './online/rematch.js';
 import { allNeighbors, apply, bloomGroups, coordKey, hexDistance, homeCoord, isStrangled, legalActions, newGame, newMatch, parseKey, planMegaBomb, viewFor } from '../../src/engine/index.js';
 import type { Action, Card, Player, RulesConfig, State, Tile, View } from '../../src/engine/index.js';
 import { COACH_STEPS, TUTORIAL_SEED, coachActive, coachAdvice, coachSummary } from '../../src/playtest/coach.js';
-import type { Advice, TipId } from '../../src/playtest/coach.js';
+import type { Advice } from '../../src/playtest/coach.js';
 import { cutLoss } from './analysis.js';
 import { mistakeNudge } from './logic/mistakes.js';
 import type { UndoNudge } from './logic/mistakes.js';
@@ -181,13 +181,8 @@ import type { Loaded } from './logic/persist.js';
 // Campaign mode (the primary offline experience). Progress and the campaign match save are separate
 // from the classic save; `overridesForMatch` is the offline-only seam that lets a level pass terrain.
 import {
-  CAMPAIGN_CHAPTERS,
-  CAMPAIGN_LEVELS,
-  campaignLevelById,
-  completedCount,
   dealsRandomly,
   currentLevel,
-  isCompleted,
   isUnlocked,
   nextCampaignLevel,
   parseProgress,
@@ -197,17 +192,14 @@ import {
 } from '../../src/campaign/index.js';
 import type { CampaignLevel, CampaignProgress } from '../../src/campaign/index.js';
 import {
-  CAMPAIGN_SAVE_KEY,
   LAST_MODE_KEY,
   campaignEntry,
-  decodeCampaignSave,
   encodeCampaignSave,
   isReplay,
   offlineSaveKey,
   overridesForMatch,
   parseLastMode,
   progressAfterMatch,
-  resumeOffersPlace,
   tutorialLevels,
   TUTORIAL_LEVEL_COUNT,
 } from './logic/campaign.js';
@@ -343,6 +335,9 @@ import { installFreshShellReload } from './logic/fresh-shell.js';
 import { mountPlanetLockup } from './player/planet-lockup.js';
 import { holdStars, mountSpaceBackdrop, spaceBackdrop } from './player/space-backdrop.js';
 import { backdropHeld, mountBackdropGate, onBackdropChange, refreshBackdropGate } from './ui/render-gate.js';
+import { $, BOT, HUMAN, freshCoach, store } from './app/shared.js';
+import type { CoachProgress } from './app/shared.js';
+import { mountCampaignScreen } from './app/campaign-screen.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -361,34 +356,12 @@ installStaleBuildReload();
 // reloads once through `?_fresh=` when they differ.
 installFreshShellReload();
 
-const HUMAN: Player = 0;
-const BOT: Player = 1;
 if (IS_FUTA04) setFixedBoardOrient('flat');
 const BOOT_PARAMS = new URLSearchParams(location.search);
 
 // ---------- small helpers ----------
+// The seats, `$` and `store` live in app/shared.ts, shared with the app/ modules.
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const store = {
-  get(key: string): string | null {
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  },
-  set(key: string, value: string) {
-    try {
-      localStorage.setItem(key, value);
-      return true;
-    } catch {
-      return false;
-    }
-  },
-  remove(key: string) {
-    try { localStorage.removeItem(key); } catch { /* the in-memory Lab still works */ }
-  },
-};
 // First-session milestones (online/activity-sync.ts, mounted further down). Declared up here so no game
 // path can reach it before it exists; milestones noted before the module loads wait in the array.
 let activity: { note: (name: ActivityName) => void } | null = null;
@@ -524,8 +497,6 @@ function drawFlipCue(): void {
 
 // ---------- game state ----------
 
-type CoachProgress = { step: number; taught: TipId[]; known: string[]; choice: number; summaryDone: boolean; tutorial?: { chapter: number; step: number; version?: 2 | 3; track?: string } };
-const freshCoach = (): CoachProgress => ({ step: 0, taught: [], known: [], choice: 0, summaryDone: false });
 
 let session: Session | null = null;
 let coach: CoachProgress = freshCoach();
@@ -1592,120 +1563,12 @@ if (FEATURES.practiceStreaks) practiceStreaks().onChange(() => {
   }
 });
 
-// ---------- campaign screen ----------
+// ---------- campaign screen (app/campaign-screen.ts) ----------
 
-/** The saved unfinished campaign match: the level it belongs to and its replayed state, or null. */
-function campaignResume(): { level: CampaignLevel; saved: Loaded<CoachProgress> } | null {
-  const raw = decodeCampaignSave(store.get(CAMPAIGN_SAVE_KEY));
-  if (!raw) return null;
-  const level = campaignLevelById(raw.levelId);
-  if (!level) return null;
-  // A save can only resume a level the record actually opened. A stale or edited save pointing at a
-  // level the player has not reached is ignored, so it cannot become a shortcut past the order rule.
-  if (!isUnlocked(campaignProgress, level)) return null;
-  // ...and it can only be offered on the player's PLACE (owner, 2026-10-24). A save on a level
-  // behind progress is a replay in progress: offering it here is exactly how a replay of level 1
-  // used to make the campaign "resume" level 1 and strand the player behind their own progress.
-  if (!resumeOffersPlace(campaignProgress, level)) return null;
-  const saved = decodeSave<CoachProgress>(raw.match);
-  if (!saved || saved.state.phase === 'GAME_OVER') return null;
-  return { level, saved };
-}
-
-/** One level tile: completed, the current level, an unlocked level, or locked. */
-function campaignTile(level: CampaignLevel, currentId: string): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'campaign-tile';
-  b.dataset.level = level.id;
-  const unlocked = isUnlocked(campaignProgress, level);
-  const completed = isCompleted(campaignProgress, level.id);
-  b.dataset.state = completed ? 'completed' : !unlocked ? 'locked' : level.id === currentId ? 'current' : 'open';
-  b.disabled = !unlocked;
-  const num = document.createElement('span');
-  num.className = 'ct-num';
-  num.textContent = String(level.number).padStart(2, '0');
-  // Level NAMES are gone (owner, 2026-10-16: numbers only). The tile is the number alone; the name
-  // span is not created at all, so no empty node is left behind for CSS to size around.
-  b.append(num);
-  const label = CAMPAIGN.levelLabel(level.number);
-  if (completed) {
-    const mark = document.createElement('span');
-    mark.className = 'ct-mark';
-    mark.setAttribute('aria-hidden', 'true');
-    mark.textContent = '✓';
-    b.append(mark);
-    b.setAttribute('aria-label', `${label}. ${CAMPAIGN.completed}.`);
-  } else if (!unlocked) {
-    b.setAttribute('aria-label', `${label}. ${CAMPAIGN.locked}.`);
-  } else if (b.dataset.state === 'current') {
-    b.setAttribute('aria-label', `${label}. ${CAMPAIGN.current}.`);
-  } else {
-    b.setAttribute('aria-label', label);
-  }
-  b.addEventListener('click', () => {
-    sound.unlock();
-    startCampaignLevel(level);
-  });
-  return b;
-}
-
-/** The campaign screen: a compact chapter list drawn from the level data. Nothing here is static. */
-function renderCampaignScreen() {
-  $('campaign-heading').textContent = CAMPAIGN.heading;
-  const total = CAMPAIGN_LEVELS.length;
-  $('campaign-progress').textContent = CAMPAIGN.progress(completedCount(campaignProgress), total);
-  const resume = campaignResume();
-  const hint = $('campaign-resume-hint');
-  hint.hidden = !resume;
-  if (resume) hint.textContent = CAMPAIGN.resumeHint;
-  $('campaign-continue').textContent = resume ? CAMPAIGN.resume : CAMPAIGN.play;
-  const here = currentLevel(campaignProgress).id;
-  $('campaign-chapters').replaceChildren(
-    ...CAMPAIGN_CHAPTERS.map((chapter) => {
-      const block = document.createElement('section');
-      block.className = 'campaign-chapter';
-      block.dataset.chapter = chapter.id;
-      const head = document.createElement('div');
-      head.className = 'campaign-chapter-head';
-      const words = CAMPAIGN.chapters[chapter.id];
-      const name = document.createElement('h3');
-      name.className = 'campaign-chapter-name';
-      // Chapter TITLES are gone too (owner, 2026-10-16): the chapter number only. The subtitle keeps
-      // describing the ground ahead without naming it.
-      name.textContent = CAMPAIGN.chapterName(chapter.number);
-      const sub = document.createElement('p');
-      sub.className = 'campaign-chapter-sub';
-      sub.textContent = words?.subtitle ?? '';
-      head.append(name, sub);
-      const grid = document.createElement('div');
-      grid.className = 'campaign-grid';
-      grid.append(...chapter.levels.map((level) => campaignTile(level, here)));
-      block.append(head, grid);
-      return block;
-    }),
-  );
-  orientCampaignList();
-}
-
-/**
- * THE LIST OPENS ON THE PLAYER'S PLACE (owner, 2026-10-24). The current tile is painted already;
- * this brings it into view, so returning from a finished level always shows the level the player is
- * working on, not the top of chapter I. The chapters column is the scroller on the product screen
- * (the head's Back and Continue stay put); a channel where the column fits falls back to the screen.
- */
-function orientCampaignList() {
-  const chapters = $('campaign-chapters');
-  const tile = chapters.querySelector<HTMLElement>('.campaign-tile[data-state="current"]');
-  if (!tile) return;
-  const screen = $('campaign');
-  const scroller = chapters.scrollHeight > chapters.clientHeight + 1 ? chapters : screen;
-  const r = tile.getBoundingClientRect();
-  const box = scroller.getBoundingClientRect();
-  // Centre the tile in the visible column. Reading the rects first forces the layout, so this is
-  // exact even though the list was just rebuilt; the assignment is instant (no animation to outrun).
-  scroller.scrollTop += r.top - box.top - Math.max(0, (box.height - r.height) / 2);
-}
+const { campaignResume, renderCampaignScreen } = mountCampaignScreen({
+  sound, startCampaignLevel,
+  get campaignProgress() { return campaignProgress; },
+});
 
 // ---------- the Tutorial (Settings → Tutorial) ----------
 // Owner (2026-10-24): "the first 9 levels are replayable as 'Tutorial' - available in settings -
