@@ -58,6 +58,18 @@ describe('the board pictures are not on the menu\'s path', () => {
     expect(requested.length).toBeGreaterThan(10);
   });
 
+  // THE FIRST STONE APPEARED WITHOUT ITS PICTURE (performance pass, 2026-12-05). The strength stones
+  // are one 515 KB atlas that nothing asked for ahead of time: on a slow 4G link (9 Mbps / 85 ms) the
+  // first stone of a game was on the board 0.58-0.62 s before its picture arrived. It is part of what
+  // the first board draws, so it comes with the rest.
+  it('the strength stones come with the board\'s other pictures', async () => {
+    const mod = await load();
+    const { SEED_STONE_ATLAS } = await import('../src/ui/seedstone.js');
+    fire('severor-ready');
+    expect(requested).toContain(SEED_STONE_ATLAS);
+    expect(mod.BOARD_GROUND).toBeTruthy();
+  });
+
   it('a safety timer starts them when the app never reports ready', async () => {
     await load();
     expect(timers.length).toBeGreaterThan(0);

@@ -23,7 +23,7 @@ import { S, SQ3, cellScale, centerOf, el, flatCentreOf, hash, hexPath, latticeCe
 import { drawLandmark } from './landmarks.js';
 import { getOrient } from '../logic/orient.js';
 import { materialsOf } from '../logic/materials.js';
-import { drawSeedStone } from './seedstone.js';
+import { SEED_STONE_ATLAS, drawSeedStone } from './seedstone.js';
 import { noteGoldFrameArtFailure } from './goldframes.js';
 import { DEFAULT_ART_SPRITES } from './defaultArtSprites.js';
 import { FA_ALL_URLS, FA_ROCKS, faBaseColour, faGroundUrl, faRockSprite, faSetUrls, faSides, faTileSprite, faVariants, neighbourToward } from './forestAsh.js';
@@ -132,8 +132,10 @@ export const boardArtReady: Promise<void> = typeof Image === 'undefined'
       startPreload = null;
       // The look the first board draws: both default sides, the rocks, the gold frames, the empty
       // ground and the ground copy of the background this browser has chosen (its colour strength
-      // is baked in — no filter is drawn on the board).
-      for (const url of [...FA_ALL_URLS, groundUrl, faGroundUrl()]) requestArt(url);
+      // is baked in — no filter is drawn on the board). And the strength stones' atlas: nothing asked
+      // for it ahead of time, so on a slow link the first stone of a game stood on the board ~0.6 s
+      // before its picture arrived (performance pass, 2026-12-05).
+      for (const url of [...FA_ALL_URLS, groundUrl, faGroundUrl(), SEED_STONE_ATLAS]) requestArt(url);
       void Promise.all(artDecodes).then(() => resolve());
     };
   });
