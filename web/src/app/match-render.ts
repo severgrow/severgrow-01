@@ -314,16 +314,7 @@ export function mountMatchRender(app: MatchRenderHooks) {
       app.lastBoard = app.queue.board;
       app.lastOverlay = key;
     }
-    // Overhaul item 16: ambient life, quiet while moves animate (so cuts read clearly) and while a
-    // veil covers the board. MEASURED (docs/PERF-THERMAL.md): the ambient layer was invalidating SVG
-    // geometry ~120 times a second on the FINISH CARD, where the match behind the card is only a
-    // blurred light — pure heat for pixels no one can see.
-    const ambKey = busy() || backdropHeld() ? 'quiet' : `${app.settings.effects}|${app.settings.reduceMotion}`;
-    if (app.queue.board !== app.lastAmbBoard || ambKey !== app.lastAmbKey) {
-      app.lastAmbBoard = app.queue.board;
-      app.lastAmbKey = ambKey;
-      board.ambient(busy() || backdropHeld() ? null : ambientPlan({ board: app.queue.board, terrain: v.terrain, config: v.config, me: HUMAN, effects: app.settings.effects, reduceMotion: app.settings.reduceMotion }));
-    }
+    syncAmbient(v);
     document.getElementById('tool-weak')?.setAttribute('aria-pressed', String(app.settings.weakSpots));
     document.getElementById('tool-targets')?.setAttribute('aria-pressed', String(app.showOpps));
     $('tool-skip').hidden = !busy();
@@ -405,6 +396,21 @@ export function mountMatchRender(app: MatchRenderHooks) {
    * Pins the four corner buttons (weak spots, bot's weak links, replay, skip) to the corners
    * of the board as it is actually drawn (the board is centred inside a taller area).
    */
+  /**
+   * Overhaul item 16: ambient life, quiet while moves animate (so cuts read clearly) and while a
+   * veil covers the board. MEASURED (docs/PERF-THERMAL.md): the ambient layer was invalidating SVG
+   * geometry ~120 times a second on the FINISH CARD, where the match behind the card is only a
+   * blurred light — pure heat for pixels no one can see. Part of every board render; also called
+   * ALONE when a veil covers the board (main.ts): quieting it needs no other redraw.
+   */
+  function syncAmbient(v: View) {
+    const ambKey = busy() || backdropHeld() ? 'quiet' : `${app.settings.effects}|${app.settings.reduceMotion}`;
+    if (app.queue.board !== app.lastAmbBoard || ambKey !== app.lastAmbKey) {
+      app.lastAmbBoard = app.queue.board;
+      app.lastAmbKey = ambKey;
+      board.ambient(busy() || backdropHeld() ? null : ambientPlan({ board: app.queue.board, terrain: v.terrain, config: v.config, me: HUMAN, effects: app.settings.effects, reduceMotion: app.settings.reduceMotion }));
+    }
+  }
   function placeCorners() {
     // Product controls live in the cockpit, not the legacy .corner geometry. Measuring the
     // whole SVG here forced style/layout between the board writes and the hand writes on every
@@ -1079,5 +1085,5 @@ export function mountMatchRender(app: MatchRenderHooks) {
     });
     document.addEventListener('visibilitychange', syncBreathHold);
   }
-  return { showTip, syncBreathHold, grewThisTurn, renderBoard, renderControls, renderFirstTip, renderTutorial, hintCtx, tutorialSingleCardId, lessonSingleCardId, refreshBoardDrag, renderTooltip, installHandBreath };
+  return { showTip, syncAmbient, syncBreathHold, grewThisTurn, renderBoard, renderControls, renderFirstTip, renderTutorial, hintCtx, tutorialSingleCardId, lessonSingleCardId, refreshBoardDrag, renderTooltip, installHandBreath };
 }

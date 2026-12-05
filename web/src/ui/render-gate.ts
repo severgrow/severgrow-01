@@ -78,9 +78,14 @@ export const onBackdropChange = (fn: (held: boolean) => void): (() => void) => {
  * Recompute the gate. Called when a surface opens or closes (main.ts `syncVeil`, the one choke point
  * for every sheet and the finish card) and when the tab is shown again. Toggles the class the
  * stylesheet uses to pause every decorative animation behind the veil.
+ *
+ * `veilShowing`: the caller is showing a veil right now (a sheet it opens, or one still fading out),
+ * so the gate holds without reading the veils' boxes. That read forces a layout, and made mid-change
+ * (after the page-wide classes, before the sheet itself is shown) it cost a whole extra style pass
+ * (measured 2026-12-05). It can only HOLD the gate: whether any veil is left is always read.
  */
-export const refreshBackdropGate = (doc: Document | null = typeof document === 'undefined' ? null : document): boolean => {
-  const next = veilCovering(doc);
+export const refreshBackdropGate = (doc: Document | null = typeof document === 'undefined' ? null : document, veilShowing = false): boolean => {
+  const next = veilShowing || veilCovering(doc);
   if (doc?.documentElement) doc.documentElement.classList.toggle('backdrop-held', next);
   if (next === held) return held;
   held = next;

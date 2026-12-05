@@ -64,6 +64,40 @@ describe('the veil gate', () => {
   });
 });
 
+describe('a veil the caller is showing holds the gate without a layout read', () => {
+  // Opening the pause plate wrote the paused and veiled classes, then read the veils' boxes before
+  // the plate itself was shown: a whole-page style pass in the middle of the change, and a second one
+  // once the change was done (measured 2026-12-05, 4x CPU: 661 and 718 elements, 47 + 65 ms). The
+  // sheet code KNOWS a sheet is showing (opening, or still fading out), so it says so.
+  const counting = (visible: boolean) => {
+    let reads = 0;
+    const doc = {
+      querySelectorAll: () => [{ getClientRects: () => { reads++; return visible ? [{}] : []; } }],
+      documentElement: { classList: { toggle: () => undefined } },
+    } as unknown as Document;
+    return { doc, reads: () => reads };
+  };
+  it('holds with no read when told a veil is showing', () => {
+    const d = counting(false);
+    expect(refreshBackdropGate(d.doc, true)).toBe(true);
+    expect(d.reads()).toBe(0);
+    expect(backdropHeld()).toBe(true);
+  });
+  it('still reads when not told (another veil may be up)', () => {
+    const d = counting(true);
+    refreshBackdropGate(d.doc, false);
+    expect(d.reads()).toBe(1);
+    const none = counting(false);
+    expect(refreshBackdropGate(none.doc)).toBe(false);
+    expect(none.reads()).toBe(1);
+  });
+  it('the sheet code passes what it is showing, at the one place it opens and closes sheets', () => {
+    const screens = read('../src/app/screens.ts');
+    expect(screens).toContain('refreshBackdropGate(document, veilShowing)');
+    expect(screens).toMatch(/syncVeil\(!!next \|\| \(wasOpen && !!previous\)\)/);
+  });
+});
+
 describe('the gate re-reads layout only when a veil can have moved', () => {
   // Every veil is shown and hidden with the `hidden` attribute, so a veil's visibility changes only
   // when the veil itself, or an element around it, is toggled. A move toggles `hidden` on many small

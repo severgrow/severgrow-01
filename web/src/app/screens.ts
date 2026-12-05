@@ -502,13 +502,14 @@ export function mountScreens(app: ScreensHooks) {
    * opened) or the finish card is up over a match, the match is blurred and darkened beneath the dark
    * glass (html.game-veiled in style.css). Called wherever either of them opens or closes.
    */
-  function syncVeil() {
+  function syncVeil(veilShowing = false) {
     const inMatch = !$('game').hidden;
     const over = !!app.openSheet || !$('gameover').hidden;
     document.documentElement.classList.toggle('game-veiled', IS_FUTA04 && inMatch && over);
     // THE SAME MOMENT STOPS THE WORK BEHIND IT: a backdrop-filter over a moving layer is recomposited
     // every frame, and the planet's WebGL loop is not reachable from CSS. One call, at the edge only.
-    refreshBackdropGate();
+    // A sheet being opened (or still fading out) is a veil the gate need not measure (ui/render-gate.ts).
+    refreshBackdropGate(document, veilShowing);
     syncBrandMark();
   }
 
@@ -562,7 +563,8 @@ export function mountScreens(app: ScreensHooks) {
       if (FEATURES.slimHeader) fillMenuStatus();
     }
     else if (id === null) setPaused(false);
-    syncVeil();
+    // The sheet opening, or the one closing (it fades out first), covers the screen this frame.
+    syncVeil(!!next || (wasOpen && !!previous));
     if (next) {
       // A sheet now covers the board: any finger that was on it has stopped meaning anything there
       // (and on the iPhone its lift may never reach the board): release the map, the tile press and

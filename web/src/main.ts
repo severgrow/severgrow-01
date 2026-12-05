@@ -180,10 +180,11 @@ if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
 // docs/PERF-THERMAL.md). Mounted before any surface can open.
 mountBackdropGate();
-// The board's ambient life is part of what the veil silences, and it is chosen during a render: a
-// veil's edge re-renders the match so the plan is recomputed (null behind the glass, alive again
-// when it lifts). Never runs outside a match.
-onBackdropChange(() => { if (session && !$('game').hidden) render(); });
+// The board's ambient life is part of what the veil silences. When a veil COVERS the match only that
+// life is redrawn (quiet behind the glass): a whole match render here cost the pause plate a second
+// whole-page style pass (measured 2026-12-05). When it LIFTS the match re-renders, so whatever was
+// changed under the sheet (Settings) shows. Never runs outside a match.
+onBackdropChange((held) => { if (!session || $('game').hidden) return; if (held) syncAmbient(session.view); else render(); });
 
 // First thing: a page left open across a deploy reloads onto the new build instead of half-breaking.
 installStaleBuildReload();
@@ -1623,7 +1624,7 @@ let dragInv: DOMMatrix | null = null;
 
 // The board, the tooltip, the controls, the first tip and the Tutorial overlay (app/match-render.ts).
 const {
-  showTip, syncBreathHold, grewThisTurn, renderBoard, renderControls, renderFirstTip, renderTutorial,
+  showTip, syncAmbient, syncBreathHold, grewThisTurn, renderBoard, renderControls, renderFirstTip, renderTutorial,
   hintCtx, tutorialSingleCardId, lessonSingleCardId, refreshBoardDrag, renderTooltip, installHandBreath,
 } = mountMatchRender({
   afterPlay, armTutorialIdle, armTutorialLookTap, beginBloomKind: (...a) => beginBloomKind(...a), blocking, bloomsShown, board, boardWrapPoint,

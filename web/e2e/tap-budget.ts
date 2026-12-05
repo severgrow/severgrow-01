@@ -30,6 +30,10 @@ const BUDGET: Record<string, { renders: number; mutations: number }> = {
   'game: pick a card': { renders: 1, mutations: 250 }, // 199-218
   'game: grow on a tile': { renders: 5, mutations: 720 }, // 617-623
   'game: throw a card (and their turn)': { renders: 18, mutations: 2450 }, // 2113-2118
+  // The in-game menu (2026-12-05): opening it redrew the whole match only to quiet the board's idle
+  // life; now only that life is redrawn. Closing still redraws (changes made under the sheet).
+  'game: open the menu': { renders: 0, mutations: 200 },
+  'game: close the menu': { renders: 1, mutations: 200 },
 };
 
 const served = await servePreview(0, { logLevel: 'silent' });
@@ -123,6 +127,8 @@ const open = async (url: string) => {
   await page.waitForTimeout(1200);
   const phase = () => page.evaluate(() => (window as any).__severgrow.state().phase as string);
   console.log('first human phase:', await phase());
+  await measure(page, cdp, 'game: open the menu', () => tapAt(page, '#hud-menu'));
+  await measure(page, cdp, 'game: close the menu', async () => { await page.keyboard.press('Escape'); return true; });
   if ((await phase()) === 'DRAW') await measure(page, cdp, 'game: draw a card', () => tapAt(page, '#deck'), 1200);
   if ((await phase()) === 'ACT') {
     await measure(page, cdp, 'game: pick a card', () => tapAt(page, '#hand [data-card]'), 400);
