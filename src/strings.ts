@@ -1578,7 +1578,7 @@ export const PROFILE = Object.freeze({
  */
 export const PRIVACY = Object.freeze({
   title: 'Privacy',
-  updated: 'Last updated 27 November 2026',
+  updated: 'Last updated 5 December 2026',
   intro:
     'FUTASAKU is a small independent game. We collect as little as we can, we never sell data, and there are no ads and no third-party tracking.',
   sections: Object.freeze([
@@ -1596,6 +1596,15 @@ export const PRIVACY = Object.freeze({
         'On your first visit only, it also sends the tag in the link you followed (like ?from=playmygame) and the name of the website that sent you (like reddit.com, never the page itself). The tag is then removed from the address bar.',
         'This uses no cookies and no outside tools, is never shared or sold, and is deleted with your player.',
         'You can switch it off at any time: Settings → Share anonymous usage stats. Nothing more is sent from that device, and anything waiting to be sent is dropped.',
+      ]),
+    }),
+    Object.freeze({
+      heading: 'Speed reports',
+      lines: Object.freeze([
+        'So we can find and fix slow moments, when the game goes out of view it may send our own server a short note of how it ran: how many taps there were, how long the slowest ones took to show their result and what kind of button they were on (like "card"), how long the screen froze, and how long start-up took.',
+        'With it go the game version and a rough kind of device: the system and its main version (like iOS 18), the browser engine, phone, tablet or computer, the screen sharpness, the number of processor cores and the memory size the browser reports, and whether the game was opened from the home screen.',
+        'It carries no player id, no name, no email, nothing you typed, no cards and no game position. Your IP address is used only for the hourly spam counter (deleted after two days) and is never stored with the note. Notes are deleted after 90 days.',
+        'The same switch turns it off: Settings → Share anonymous usage stats.',
       ]),
     }),
     Object.freeze({
@@ -1626,7 +1635,7 @@ export const PRIVACY = Object.freeze({
     Object.freeze({
       heading: 'Problem reports',
       lines: Object.freeze([
-        'When you use Report a problem, or the game crashes, we receive your message, your player id, the app version, your device type, screen size, browser and language, your game settings, and the game position (turn and step). Never your cards, your email or your sign-in keys.',
+        'When you use Report a problem, or the game crashes, we receive your message, your player id, the app version, your device type, screen size, browser and language, your game settings, the game position (turn and step), and how quickly the game has responded so far (tap and freeze times). Never your cards, your email or your sign-in keys.',
       ]),
     }),
     Object.freeze({

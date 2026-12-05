@@ -36,6 +36,7 @@ import { natureName } from '../nature-names.js';
 import { SILENCE_FOREVER } from '../chat/silence.js';
 import { statusChecks } from './status.js';
 import { CURRENT_BOT_VERSION } from '../../../src/bots/versions.js';
+import { SPEED_SUMMARY_DAYS, shapeSpeed, type SpeedStore } from '../speed/speed.js';
 
 export type AdminOutcome = {
   status: number;
@@ -144,6 +145,8 @@ export type AdminRouterDeps = {
   sendEmail?: SendEmail | null;
   /** Owner switches (flags.ts); absent -> the global-chat switch answers 404. */
   flags?: ServerFlags | null;
+  /** Anonymous speed reports (speed/speed.ts); absent -> the speed summary answers 404. */
+  speed?: SpeedStore | null;
 };
 
 /** True when `playerId` is on the allow-list. Compared case-insensitively as a uuid. */
@@ -374,6 +377,13 @@ export const createAdminRouter = (deps: AdminRouterDeps): AdminRouter => {
     if (req.method === 'GET' && path === '/v1/admin/analytics') {
       const analytics = await deps.store.analytics(now);
       return { status: 200, body: { ok: true, ...analytics } };
+    }
+
+    // ANONYMOUS SPEED REPORTS (owner, 2026-12-05): how the game felt on real phones, per release.
+    if (req.method === 'GET' && path === '/v1/admin/speed') {
+      if (!deps.speed) throw new ApiError('NOT_FOUND', 'Speed reports are not stored here.');
+      const rows = await deps.speed.since(now - SPEED_SUMMARY_DAYS * 86_400_000, 5000);
+      return { status: 200, body: { ok: true, ...shapeSpeed(rows, now), serverNow: now } };
     }
 
     if (req.method === 'GET' && path === '/v1/admin/ops') {

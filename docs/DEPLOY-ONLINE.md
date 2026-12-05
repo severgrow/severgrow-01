@@ -118,6 +118,21 @@ Do **not** raise `EDGE_POOL_MAX` to "fix" 500s on the Session pooler: more conne
 makes the exhaustion worse. Switch to the Transaction pooler instead. Redeploy after changing a
 secret so a fresh isolate picks it up.
 
+## Anonymous speed reports: migration 0038 + bundle (2026-12-05)
+
+Additive and safe in either order (performance pass; privacy policy "Speed reports"):
+
+1. Apply `server/migrations/0038_speed_reports.sql` (one table `speed_reports`, RLS on, and the
+   nightly job `futasaku-speed-retention` that deletes rows after 90 days). `deploy-server.yml` does
+   it when the `DATABASE_URL` secret is set; otherwise `npm run server:migrate`.
+2. Deploy the rebuilt bundle. It adds `POST /v1/speed` (plain text from `navigator.sendBeacon`, no
+   token, 30 per IP per hour) and `GET /v1/admin/speed` (admin page: Health and ops → Speed).
+3. A page built before this sends nothing; a page built after it, talking to a server without the
+   route, gets a 404 it never reads. Nothing a player sees changes either way.
+
+Check: the admin page's "Speed on real devices" card lists the newest release once a phone has
+played and put the game in the background.
+
 ## Skin ownership: migration 0037 + bundle (2026-12-03)
 
 Additive and safe in either order (docs/SKINS.md "Ownership (server)"):

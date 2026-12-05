@@ -4,7 +4,7 @@
 // Every window shown is the window the SERVER actually enforces (read from its own config), not a
 // guess typed into a label.
 import type { AdminBuildRow, AdminFunnel, AdminStuck } from '../../../server/src/admin/types.js';
-import type { OpsResponse } from '../types.js';
+import type { OpsResponse, SpeedResponse } from '../types.js';
 import { formatAgo, formatDateTime, formatDuration, formatNumber, formatShare, percentOf, seriesMax } from '../format.js';
 import { bars, button, card, el, emptyBox, errorBox, honesty, loading, screenTitle, stat, table, type Ctx } from '../ui.js';
 
@@ -20,11 +20,17 @@ export const renderOps = async (host: HTMLElement, ctx: Ctx): Promise<void> => {
     return;
   }
   const data = result.data;
+  // Speed reports load on their own, so a slow summary never holds up the rest of the page.
+  const speedHost = el('div', {}, loading('the speed reports'));
+  void ctx.api.get<SpeedResponse>('/v1/admin/speed').then((r) => {
+    speedHost.replaceChildren(r.ok ? speedPanel(r.data) : emptyBox(r.status === 404 ? 'This server does not store speed reports yet.' : `Speed reports could not be read: ${r.message}`));
+  });
   body.replaceChildren(
     stuckPanel(data.stuck, ctx),
     driftPanel(data.rulesDrift, ctx),
     funnelPanel(data.funnel),
     buildPanel(data.builds),
+    speedHost,
     honesty('What this panel is', [
       'It reads the states the database holds right now. It is not a monitoring system and it cannot alert you: nothing here runs unless you open this page.',
       'Every window is the value the server enforces (`waitingExpireMs`, `turnTimeoutMs` and the sweeper\'s 30-day guest rule), read from its own config — so a label cannot drift from the rule.',
@@ -135,3 +141,30 @@ const buildPanel = (builds: readonly AdminBuildRow[]): Node =>
         )),
   ]);
 
+
+const ms = (n: number | null): string => (n === null ? '—' : `${formatNumber(n)} ms`);
+
+// ANONYMOUS SPEED REPORTS (owner, 2026-12-05): how the game felt on real phones, per release. A
+// "typical worst tap" is each visit's p98 tap (the web's INP); the column shows the 75th percentile of
+// those across visits, the web's own way to judge a site. Under 200 ms is good, over 500 ms is poor.
+const speedPanel = (data: SpeedResponse): Node =>
+  card(`Speed on real devices (${data.days} days)`, [
+    data.groups.length === 0
+      ? emptyBox('No speed reports yet. Phones send one when the game goes out of view, with "Share anonymous usage stats" on.')
+      : el('div', { class: 'table-wrap' }, table<SpeedResponse['groups'][number]>(
+          [
+            { label: 'Site', render: (row) => row.site },
+            { label: 'Release', render: (row) => el('code', { class: 'small', text: row.build ?? '(unknown)' }) },
+            { label: 'Reports', align: 'right', render: (row) => formatNumber(row.reports) },
+            { label: 'Taps', align: 'right', render: (row) => formatNumber(row.taps) },
+            { label: 'Typical worst tap', align: 'right', render: (row) => ms(row.inpP75) },
+            { label: 'Visits over 200 ms', align: 'right', render: (row) => (row.slowShare === null ? '—' : `${Math.round(row.slowShare * 100)}%`) },
+            { label: 'Menu shown', align: 'right', render: (row) => ms(row.visibleP75) },
+            { label: 'Freezes', align: 'right', render: (row) => formatNumber(row.freezes) },
+            { label: 'Slowest taps were on', render: (row) => el('span', { class: 'muted small', text: row.slowTargets.map((t) => `${t.target} ×${t.n}`).join(', ') || '—' }) },
+            { label: 'Devices', render: (row) => el('span', { class: 'muted small', text: row.devices.slice(0, 3).map((d) => `${d.os}/${d.engine} ${d.reports} · ${ms(d.inpP75)}`).join('; ') }) },
+          ],
+          data.groups,
+          { caption: 'Newest release first. "Typical worst tap" and "Menu shown" are 75th percentiles: three visits in four were at least this fast. Freezes are frames held over 200 ms (Chrome and Android only; iPhones cannot measure them).' },
+        )),
+  ]);

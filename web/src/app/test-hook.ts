@@ -17,6 +17,7 @@ import type { AnimQueue } from '../logic/anim.js';
 import type { InstallPromptHandle } from '../logic/install.js';
 import type { ParticleBudget } from '../logic/juice.js';
 import { feel } from '../logic/perf.js';
+import { speedSummary } from '../platform/speed-watch.js';
 import { scheduler } from '../logic/scheduler.js';
 import type { Played, Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
@@ -148,6 +149,8 @@ export function mountTestHook(app: TestHookHooks) {
     soundCue: (name: string) => sound.cue(name),
     /** Test-only feel harness: press latency, frame gaps, long tasks, live animations, RAF jobs. */
     feel: () => feel(scheduler.subscriberCount()),
+    /** The speed recorder's summary (platform/speed-watch.ts): taps, the typical worst tap, freezes, start-up. */
+    speed: () => speedSummary(),
     particles: () => ({ alive: particles.alive, peak: particles.peak }),
     world: () => board.worldStats,
     /** Tests: the cold-first-visit art warm (null before the first lesson board has been asked for). */

@@ -22,6 +22,7 @@ import type { MatchBroadcaster } from './broadcast.js';
 import { postgresStorage } from './storage/postgres.js';
 import { wireLiveEdge } from './live/runtime.js';
 import { chainRouters, createFeedbackRouter, postgresFeedbackStore } from './feedback/feedback.js';
+import { createSpeedRouter, postgresSpeedStore } from './speed/speed.js';
 import type { PgPool } from './storage/postgres.js';
 import { createAccountsRouter, postgresIdentityLinkStore, supabaseAuthProvider } from './accounts/accounts.js';
 import { postgresCountryStore } from './accounts/country.js';
@@ -185,11 +186,13 @@ const buildRuntime = async (): Promise<EdgeRuntime> => {
     country: countryStore,
     merge: (guestId, accountId) => mergeGuestIntoAccount(pool, { guestId, accountId, now: service.serverNow() }),
   });
+  // Anonymous speed reports (speed/speed.ts): one store for the route and the admin summary.
+  const speedStore = postgresSpeedStore(pool);
   const app = createFetchApp({ service, config: edgeConfig, logger: log, country: countryStore, card: {
     achievementsOf,
     onlineBlitzBest: async (id) => (await streakStore.onlineBlitz(id, service.serverNow())).best,
   }, live: chainRouters(live.router(service), createChatRouter({ store: postgresChatStore(pool), service, storage: live.storage,
-    ...(supaUrl && supaKey ? { notifier: chatNotifier(supaUrl, supaKey)! } : {}) }), createTerritoryChatRouter({ store: postgresTerritoryChatStore(pool), service, storage: live.storage, flags: serverFlags }), createWorldEconomyRouter({ economy, authenticate: (t) => service.authenticate(t), worldReadsPerIpPerHour: edgeConfig.rateLimits.worldPerIpPerHour }), createStreakRouter({ store: streakStore, authenticate: (t) => service.authenticate(t), now: () => service.serverNow(), achievementsOf }), createFeedbackRouter({ store: postgresFeedbackStore(pool), storage: live.storage, authenticate: (t) => service.authenticate(t), now: () => service.serverNow() }), accounts, createAdminRouter({ store: postgresAdminStore(pool), economy: economyStore, authenticate: (t) => service.authenticate(t), config: edgeConfig, now: () => service.serverNow(), rulesVersion: service.rulesVersion, storage: live.storage, pingDb: () => service.pingStorage(), log, sendEmail: edgeConfig.alertEmail?.key ? resendSender(edgeConfig.alertEmail.key) : null, flags: serverFlags })) });
+    ...(supaUrl && supaKey ? { notifier: chatNotifier(supaUrl, supaKey)! } : {}) }), createTerritoryChatRouter({ store: postgresTerritoryChatStore(pool), service, storage: live.storage, flags: serverFlags }), createWorldEconomyRouter({ economy, authenticate: (t) => service.authenticate(t), worldReadsPerIpPerHour: edgeConfig.rateLimits.worldPerIpPerHour }), createStreakRouter({ store: streakStore, authenticate: (t) => service.authenticate(t), now: () => service.serverNow(), achievementsOf }), createFeedbackRouter({ store: postgresFeedbackStore(pool), storage: live.storage, authenticate: (t) => service.authenticate(t), now: () => service.serverNow() }), createSpeedRouter({ store: speedStore, storage: live.storage, now: () => service.serverNow() }), accounts, createAdminRouter({ store: postgresAdminStore(pool), economy: economyStore, authenticate: (t) => service.authenticate(t), config: edgeConfig, now: () => service.serverNow(), rulesVersion: service.rulesVersion, storage: live.storage, pingDb: () => service.pingStorage(), log, sendEmail: edgeConfig.alertEmail?.key ? resendSender(edgeConfig.alertEmail.key) : null, flags: serverFlags, speed: speedStore })) });
   return { app, service, dbInfo: classifyDatabaseUrl(databaseUrl) };
 };
 

@@ -14,6 +14,7 @@ import type { FeedbackKind, FeedbackPayload, ScreenFit } from './core.js';
 import { paintBetaLine, replayEarlyTap } from './beta-line.js';
 import { ICONS } from '../ui/icons.js';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
+import { speedSummary } from '../platform/speed-watch.js';
 
 declare const __CHANNEL__: string;
 
@@ -68,7 +69,10 @@ const context = (): Record<string, unknown> => {
   } catch {
     recent = [];
   }
-  return buildContext({
+  // How the game has felt in this session (the speed recorder), so a "it lagged" report has numbers.
+  let speed: unknown = null;
+  try { speed = speedSummary(); } catch { speed = null; }
+  return { ...buildContext({
     channel: typeof __CHANNEL__ !== 'undefined' ? __CHANNEL__ : '',
     path: safePath(location.pathname),
     screen: visibleScreen(),
@@ -90,7 +94,7 @@ const context = (): Record<string, unknown> => {
     recent,
     errors: crashMessages,
     uptimeMs: performance.now() - started,
-  });
+  }), speed };
 };
 
 /** The page against the physical screen: what iOS reports, for the "does the game fill the screen" case. */

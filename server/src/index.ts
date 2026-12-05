@@ -33,6 +33,7 @@ import { postgresStreakStore } from './streaks/postgres.js';
 import { memoryChatStore } from './chat/memory.js';
 import { postgresChatStore } from './chat/postgres.js';
 import { adminRouterNode } from './admin/node.js';
+import { MemorySpeedStore, createSpeedRouter, postgresSpeedStore } from './speed/speed.js';
 
 const buildStorage = (): { storage: Storage; description: string } => {
   const url = databaseUrlFromEnv();
@@ -52,6 +53,8 @@ export const startServer = async (options: { port?: number } = {}): Promise<{ po
   const live = await wireLiveNode(storage, config, databaseUrlFromEnv()); // live duels: docs/LIVE.md
   const isMemory = storage instanceof MemoryStorage;
   const memoryFeedback = isMemory ? new MemoryFeedbackStore() : null;
+  // Anonymous speed reports (speed/speed.ts): one store shared by the route and the admin summary.
+  const speedStore = isMemory ? new MemorySpeedStore() : postgresSpeedStore(poolFromUrl(databaseUrlFromEnv()!));
   const memoryLinks = isMemory ? new MemoryIdentityLinkStore((p, k, n) => (storage as MemoryStorage).revokeTokensOfPlayer(p, k, n)) : null;
   // The memory store also serves the public profile's name + online-record halves, so it is given
   // the same storage the server uses (the Postgres store reads them in its one SQL statement).
@@ -79,6 +82,7 @@ export const startServer = async (options: { port?: number } = {}): Promise<{ po
     databaseUrl: databaseUrlFromEnv(),
     memory: { feedback: memoryFeedback, economy: economyStore instanceof MemoryWorldEconomyStore ? economyStore : null, links: memoryLinks },
     economyStore,
+    speedStore,
     note: description,
   });
   const chatNotifications = chatNotifier(process.env.SUPABASE_URL ?? '', process.env.SUPABASE_ANON_KEY ?? '');
@@ -98,6 +102,7 @@ export const startServer = async (options: { port?: number } = {}): Promise<{ po
       createStreakRouter({ authenticate: (t) => service.authenticate(t), now: () => service.serverNow(), achievementsOf, store: streakStore }),
       await feedbackRouterNode(storage, service, databaseUrlFromEnv(), memoryFeedback),
       await accountsRouterNode(storage, service, databaseUrlFromEnv(), process.env, memoryLinks, countryStore),
+      createSpeedRouter({ store: speedStore, storage: live.storage, now: () => service.serverNow() }),
       admin.router,
     ),
     country: countryStore,

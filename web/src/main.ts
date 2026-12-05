@@ -132,7 +132,7 @@ import { skipPlan } from './logic/emptyturn.js';
 import type { Beats } from './logic/emptyturn.js';
 // The product menu shows the world map only when this build really has an online endpoint to read
 // it from (the same predicate the lobby uses), so the entry can never open a dead screen.
-import { onlineBuildEnabled } from './online/config.js';
+import { duelApiUrl, onlineBuildEnabled } from './online/config.js';
 import type { ActivityName } from './logic/activity-queue.js';
 import { settleQueuedSeedsOnBoot, warmSeedIdentity } from './online/seed-settle.js';
 // THE PLANET ON THE FINISH CARD (owner brief, 2026-11-11): the pane itself is built by the lobby
@@ -174,6 +174,7 @@ import { mountTestHook } from './app/test-hook.js';
 import { mountEnhancements } from './app/enhancements.js';
 import { askForNewerWorker } from './platform/platform.js';
 import { mountBackClosesSheet } from './platform/back-closes-sheet.js';
+import { mountSpeedWatch, speedLine, startSpeedReports } from './platform/speed-watch.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -2017,6 +2018,8 @@ mountHiddenPause();
 // iOS can leave the page shifted after its keyboard closes: put it back (viewport-guard.ts).
 mountViewportGuard();
 observeLongTasks();
+// The speed recorder (platform/speed-watch.ts): what the browser measures of every tap and freeze.
+mountSpeedWatch();
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Tab' || e.key.startsWith('Arrow')) document.documentElement.classList.add('kbd');
 });
@@ -2272,7 +2275,7 @@ if (timingEnabled()) {
   const renderReadout = () => {
     const all = timingLog();
     const lines = all.slice(-16).map((m) => `${m.t.toFixed(0).padStart(7)}ms  ${m.ev}${m.d ? '  ' + JSON.stringify(m.d) : ''}`);
-    box.textContent = `timing (${all.length} marks)\n${lines.join('\n')}`;
+    box.textContent = `${speedLine()}\ntiming (${all.length} marks)\n${lines.join('\n')}`;
     window.setTimeout(renderReadout, 250);
   };
   renderReadout();
@@ -2301,9 +2304,12 @@ if (onlineBuildEnabled()) {
 }
 if (onlineBuildEnabled()) {
   void import('./online/activity-sync.js').then((a) => {
-    activity = a.mountActivity({ kv: () => store });
-    for (const name of activityEarly.splice(0)) activity.note(name);
+    const counting = a.mountActivity({ kv: () => store });
+    activity = counting;
+    for (const name of activityEarly.splice(0)) counting.note(name);
     a.bindShareStatsSwitch(document.getElementById('share-stats') as HTMLInputElement | null, () => store);
+    // ANONYMOUS SPEED REPORTS (owner, 2026-12-05): under the same switch as the counting above.
+    startSpeedReports({ url: duelApiUrl(), channel: typeof __CHANNEL__ !== 'undefined' ? __CHANNEL__ : '', allowed: counting.enabled });
   }).catch(() => undefined);
 }
 // Accounts: "Continue with Google" (docs/ACCOUNTS.md); shows nothing until Google is on in Supabase.

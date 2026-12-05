@@ -11,6 +11,7 @@ import type { AdminRouter } from './router.js';
 import type { AdminStore } from './types.js';
 import type { WorldEconomyStore } from '../seeds/types.js';
 import { memoryServerFlags, postgresServerFlags, type ServerFlags } from '../flags.js';
+import type { SpeedStore } from '../speed/speed.js';
 
 export type AdminWiring = { router: AdminRouter; store: AdminStore; kind: 'postgres' | 'memory'; flags: ServerFlags };
 
@@ -24,6 +25,8 @@ export const adminRouterNode = async (
     memory?: { feedback?: unknown; economy?: unknown; links?: unknown } | null;
     /** The Seeds/world store the server itself uses, for the owner's dashboard edits. */
     economyStore?: WorldEconomyStore | null;
+    /** The anonymous speed reports the server itself stores, for the admin summary. */
+    speedStore?: SpeedStore | null;
     note: string;
   },
 ): Promise<AdminWiring> => {
@@ -66,6 +69,7 @@ export const adminRouterNode = async (
     pingDb: () => deps.service.pingStorage(),
     log: (line) => console.log(line),
     flags,
+    speed: deps.speedStore ?? null,
   });
   return { router, store, kind, flags };
 };

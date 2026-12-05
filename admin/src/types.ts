@@ -55,6 +55,9 @@ export type OpsResponse = {
   serverNow: number;
 };
 
+/** Anonymous speed reports, last 7 days, per release (server/src/speed/speed.ts). */
+export type SpeedResponse = { ok: true; serverNow: number } & import('../../server/src/speed/speed.js').SpeedSummary;
+
 export type LedgerResponse = { ok: true; rows: AdminLedgerRow[]; total: number; nextCursor: string | null; serverNow: number };
 
 export type EconomyResponse = { ok: true; economy: AdminEconomy; serverNow: number };
