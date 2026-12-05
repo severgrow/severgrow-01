@@ -29,6 +29,7 @@ import type { Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
 import { STRIKE_TIMING } from '../logic/strike.js';
 import { throwFlight } from '../logic/throw-pile.js';
+import { redrawFollows } from '../logic/redraw-follows.js';
 import { mark as markTiming } from '../logic/timing.js';
 import { turnGlowMs, turnGlowPlan } from '../logic/turn-glow.js';
 import { getOnlineSession } from '../online/duel-runtime.js';
@@ -67,6 +68,8 @@ export type StepPlayerHooks = {
   readonly campaignLevel: CampaignLevel | null;
   readonly caption: (text: string, key: string | null, tone: string) => void;
   readonly cardRects: Map<number, DOMRect>;
+  /** The step the animation run is playing right now (anim-player.ts pump), or null. */
+  readonly currentStep: Step | null;
   readonly cutFlash: (key: string, ms: number, alpha: number, radius: number, linkTo?: string | readonly string[]) => void;
   dragThrowFrom: DOMRect | null;
   readonly drift: (key: string, delay: number, f: number, n?: number) => void;
@@ -934,9 +937,23 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         await wait(800 * f, my);
         return;
       }
-      case 'sync':
-        show();
+      case 'sync': {
+        // A settle redraws only when nothing else does at once: the run's closing redraw or a next
+        // step that redraws first thing would replace it before it reached the screen
+        // (logic/redraw-follows.ts; performance pass, 2026-12-05).
+        if (my !== app.epoch) return;
+        app.queue.next();
+        settleStep(step, true);
+        if (!redrawFollows({
+          inPump: app.pumping && app.currentStep === step,
+          next: app.queue.peek()?.k ?? null,
+          pumpWanted: app.pumpWanted,
+          liveReveal: app.liveReveal,
+          paused: app.paused || !!stallInject,
+          instant: timeScale() === 0,
+        })) render();
         return;
+      }
     }
   }
 

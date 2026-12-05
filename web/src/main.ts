@@ -1438,6 +1438,7 @@ const {
   get botPlan() { return botPlan; },
   get campaignLevel() { return campaignLevel; },
   get cardRects() { return cardRects; },
+  get currentStep() { return currentStep; },
   get dragThrowFrom() { return dragThrowFrom; }, set dragThrowFrom(v) { dragThrowFrom = v; },
   get epoch() { return epoch; },
   get liveReveal() { return liveReveal; },
@@ -1785,7 +1786,7 @@ const {
 /** Cards picked toward a Bloom by hand (BLOOM BY HAND in onCardTap); empty when nothing is held. */
 let bloomPick: number[] = [];
 // ---------- the history list and input: undo, cancel, auto-play, confirm, card taps (app/input.ts) ----------
-const { renderHistory, undoMove, cancelSel, maybeAutoPlay, asksConfirm, onCardTap } = mountInput({
+const { renderHistory, undoMove, cancelSel, renderThenAutoPlay, asksConfirm, onCardTap } = mountInput({
   beginBloomKind: (...a) => beginBloomKind(...a), blocking, board, caption, fastForward, grewThisTurn, humanPlay, lessonActive, myTurn,
   note, onlineGateShut, paintOnlineHudFromSession, render, revealWaitNotice, save, saveLessonMeta,
   sound, syncSessionFromOnline, timeScale,
@@ -1840,7 +1841,7 @@ const {
   replayLastTurn, trySkipBloomToThrow,
 } = mountBloomPaint({
   asksConfirm, banner, blocking, bloomTuneNow, board, boardWrapPoint, busy, DRAW0, drawCombo, fastForward,
-  grewThisTurn, humanPlay, lessonActive, maybeAutoPlay, myTurn, onlineGateShut, pump, refreshBoardDrag,
+  grewThisTurn, humanPlay, lessonActive, renderThenAutoPlay, myTurn, onlineGateShut, pump, refreshBoardDrag,
   rememberRemoved, render, renderBoard, renderTooltip, revealWaitNotice, sound, theirsDim,
   updateFuta04MoveActive,
   get anyNoteCard() { return anyNoteCard; }, set anyNoteCard(v) { anyNoteCard = v; },

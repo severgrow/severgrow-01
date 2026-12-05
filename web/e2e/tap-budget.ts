@@ -20,13 +20,16 @@ const SEED = 219682080;
  * work is removed; never raise one to make a change pass without saying why in the commit.
  */
 const BUDGET: Record<string, { renders: number; mutations: number }> = {
-  // Measured 2026-12-05 before the pass (three runs; page changes vary by a few per cent with timers).
+  // Measured 2026-12-05 (page changes vary by a few per cent with timers). Before the pass: draw 4
+  // redraws / 434 changes, grow 7 / 791-809, throw and their turn 23 / 2397-2471. Then a Grow that
+  // plays at once no longer draws the in-between picked tile first, and a settle step no longer
+  // redraws when another redraw follows at once (logic/redraw-follows.ts).
   'menu: open Settings': { renders: 0, mutations: 65 }, // 54
   'menu: close Settings': { renders: 0, mutations: 30 }, // 24
-  'game: draw a card': { renders: 4, mutations: 500 }, // 434
+  'game: draw a card': { renders: 3, mutations: 420 }, // 361-362
   'game: pick a card': { renders: 1, mutations: 250 }, // 199-218
-  'game: grow on a tile': { renders: 7, mutations: 930 }, // 791-809
-  'game: throw a card (and their turn)': { renders: 23, mutations: 2800 }, // 2397-2471
+  'game: grow on a tile': { renders: 5, mutations: 720 }, // 617-623
+  'game: throw a card (and their turn)': { renders: 18, mutations: 2450 }, // 2113-2118
 };
 
 const served = await servePreview(0, { logLevel: 'silent' });

@@ -55,7 +55,8 @@ export type BloomPaintHooks = {
   readonly humanPlay: (a: Action, opts?: { auto?: boolean; flightFrom?: DOMRect; }) => void;
   inspectKey: string | null;
   readonly lessonActive: () => Lesson | null;
-  readonly maybeAutoPlay: () => void;
+  /** The tap's redraw, then a clear choice plays (input.ts): one redraw when it plays offline. */
+  readonly renderThenAutoPlay: () => void;
   readonly myTurn: () => boolean;
   readonly onlineGateShut: () => boolean;
   readonly pump: () => Promise<void>;
@@ -83,7 +84,7 @@ export type BloomPaintHooks = {
 export function mountBloomPaint(app: BloomPaintHooks) {
   const {
     asksConfirm, banner, blocking, bloomTuneNow, board, boardWrapPoint, busy, DRAW0, drawCombo, fastForward,
-    grewThisTurn, humanPlay, lessonActive, maybeAutoPlay, myTurn, onlineGateShut, pump, refreshBoardDrag,
+    grewThisTurn, humanPlay, lessonActive, renderThenAutoPlay, myTurn, onlineGateShut, pump, refreshBoardDrag,
     rememberRemoved, render, renderBoard, renderTooltip, revealWaitNotice, sound, theirsDim,
     updateFuta04MoveActive,
   } = app;
@@ -639,8 +640,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
     if (app.session.sel.hex === key && app.session.pending && (!IS_FUTA04 || (app.session.pending.t !== 'Bloom' && app.session.pending.t !== 'Sprout'))) return humanPlay(app.session.pending);
     app.session.tapHex(key);
     app.inspectKey = app.session.pending ? null : key;
-    render();
-    maybeAutoPlay();
+    renderThenAutoPlay();
   }
 
   function onInspect(key: string | null) {
@@ -706,8 +706,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
     app.session.tapHex(key);
     app.inspectKey = null;
     app.cardPinned = false;
-    render();
-    maybeAutoPlay();
+    renderThenAutoPlay();
   }
 
   /** Picks a card in the hand; a Fruit card's first pick shows the "any strength" note once. */

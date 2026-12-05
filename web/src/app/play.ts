@@ -477,7 +477,11 @@ export function mountPlay(app: PlayHooks) {
     app.undoNudgeShown = { ...nudge, state: app.session.state };
   }
 
-  function humanPlay(a: Action, opts: { auto?: boolean; flightFrom?: DOMRect } = {}) {
+  /**
+   * Play the human's move. True when the move played here and redrew the page itself (offline):
+   * a caller that was about to redraw for the tap need not (input.ts `renderThenAutoPlay`).
+   */
+  function humanPlay(a: Action, opts: { auto?: boolean; flightFrom?: DOMRect } = {}): boolean {
     app.bloomPick = [];
 
     // Was this throw made from the picked card? Then the Throw pile is swollen right now, and the
@@ -486,16 +490,16 @@ export function mountPlay(app: PlayHooks) {
     // The » step, taken once in a lesson, is taught: from then on the game moves on by itself.
     if (isOnlineDuel()) {
       void humanPlayOnline(a, opts.flightFrom);
-      return;
+      return false;
     }
-    if (!app.session || (app.coach.tutorial && app.tutorialTransitionPending)) return;
+    if (!app.session || (app.coach.tutorial && app.tutorialTransitionPending)) return false;
     const lesson=app.coach.tutorial && tutorialLesson(app.coach.tutorial.chapter,app.coach.tutorial.step);
     if (lesson && lesson.action !== 'Next' && !tutorialAccepts(lesson,a,app.session.state)) {
       if (!app.settings.reduceMotion) app.glassSurface?.nudge();
       app.tutorialStatus = tutorialFeedback('wrong', lesson);
       app.tutorialDisplayKey = '';
       render();
-      return;
+      return true;
     }
     // My own move still showing: the new one queues behind it and the animation keeps playing.
     if (playThrough()) {
@@ -521,9 +525,9 @@ export function mountPlay(app: PlayHooks) {
       } else {
         caption("That move can't be placed", null, 'info');
       }
-      return;
+      return false;
     }
-    if (!p) return;
+    if (!p) return false;
     // The throw is already in the engine and the log; only now does the discard step learn which
     // flight it gets, and that it may continue from where the released ghost was.
     if (a.t === 'Discard' && p.steps.some((step) => step.k === 'discard' && step.player === HUMAN)) {
@@ -543,6 +547,7 @@ export function mountPlay(app: PlayHooks) {
         render();
       }
     }
+    return true;
   }
 
   /** Online: Draw commits, Grow drafts locally, Throw sends the batch. */

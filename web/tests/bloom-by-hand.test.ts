@@ -34,7 +34,7 @@ describe('bloom by hand', () => {
   it('nothing stays held after a move, a new game, the Bloom button, a cancel, or outside my Grow step', () => {
     // The signature gained `opts` on 2026-10-24 so the app's own end-of-Grow EndAct is not treated as
     // an undo stop; what this pins is unchanged — the held pick is dropped the moment a move is made.
-    expect(main).toMatch(/function humanPlay\(a: Action(?:, opts: \{[^}]*\} = \{\})?\) \{\s*(?:app\.)?bloomPick = \[\];/);
+    expect(main).toMatch(/function humanPlay\(a: Action(?:, opts: \{[^}]*\} = \{\})?\)(?:: boolean)? \{\s*(?:app\.)?bloomPick = \[\];/);
     expect(main).toMatch(/session = new Session\(state, HUMAN, log, base\);\s*(?:app\.)?bloomPick = \[\];/);
     expect(main).toMatch(/bloomMenu = false;\s*(?:app\.)?bloomPick = \[\];/);
     expect(main).toMatch(/function cancelSel\(\) \{\s*(?:app\.)?bloomPick = \[\];/);

@@ -1,5 +1,5 @@
 // The history list and the match's input: `renderHistory`, dropping the Bloom paint chrome, the
-// lesson explanation an undo re-opens, `undoMove`, `cancelSel`, `maybeAutoPlay`, `asksConfirm` and
+// lesson explanation an undo re-opens, `undoMove`, `cancelSel`, `renderThenAutoPlay`, `asksConfirm` and
 // `onCardTap` (picking, Bloom by hand, throwing by tap). Moved out of main.ts unchanged and mounted
 // where it used to run. `app` carries main.ts's functions and getters (setters where input writes)
 // for its live state; nothing here keeps a copy.
@@ -44,7 +44,8 @@ export type InputHooks = {
   readonly grewThisTurn: () => null | "sprout" | "fruit";
   guideGoal: Action | null;
   readonly hintBloomPick: () => void;
-  readonly humanPlay: (a: Action, opts?: { auto?: boolean; flightFrom?: DOMRect; }) => void;
+  /** True when the move played and redrew the page itself (offline). */
+  readonly humanPlay: (a: Action, opts?: { auto?: boolean; flightFrom?: DOMRect; }) => boolean;
   inspectKey: string | null;
   readonly lessonActive: () => Lesson | null;
   lessonExplainAt: number;
@@ -185,9 +186,12 @@ export function mountInput(app: InputHooks) {
     render();
   }
 
-  /** A clear choice (one move on the picked spot) plays at once: no Confirm, Undo can take it back. */
-  function maybeAutoPlay() {
-    if (!app.session || !myTurn() || blocking()) return;
+  /**
+   * A clear choice (one move on the picked spot) plays at once: no Confirm, Undo can take it back.
+   * True when it played and the move redrew the page itself.
+   */
+  function maybeAutoPlay(): boolean {
+    if (!app.session || !myTurn() || blocking()) return false;
     // Futa04 commits a complete card-and-target Sprout, including Strengthen. Blooms finish
     // through the drawing path (a painted shape of any size), so an inferred placement never spends
     // a partly chosen group. A Blast is a whole move at a target like a Sprout: it plays on the tap.
@@ -197,7 +201,19 @@ export function mountInput(app: InputHooks) {
     // the old "tap the tile again" confirmation (f24fdc8's intent, which never reached the board).
     const blast = IS_FUTA04 ? playNowBlast(app.session.view, app.session.legal, app.session.sel) : null;
     const a = blast ?? sprout ?? playNow(app.session.view, app.session.legal, app.session.sel) ?? (app.settings.confirmPolicy === 'never' ? onlyChoice(app.session.view, app.session.legal, app.session.sel) : null);
-    if (a && (!IS_FUTA04 || a.t !== 'Bloom') && !asksConfirm(a)) humanPlay(a);
+    return !!a && (!IS_FUTA04 || a.t !== 'Bloom') && !asksConfirm(a) && humanPlay(a);
+  }
+
+  /**
+   * A tap's redraw, then the clear choice. Offline, a move that plays redraws the page itself, so
+   * the in-between picture (the tile picked, the move not yet played) is not drawn first: it never
+   * reached the screen, and it cost a whole page redraw on every Grow tap (performance pass,
+   * 2026-12-05). Online the move waits for the server, so the picked tile shows at once as before.
+   */
+  function renderThenAutoPlay() {
+    if (!isOnlineDuel() && maybeAutoPlay()) return;
+    render();
+    if (isOnlineDuel()) maybeAutoPlay();
   }
 
   /** Overhaul item 8: does this move wait for Confirm? (the "Confirm moves" setting and the forecast) */
@@ -350,8 +366,7 @@ export function mountInput(app: InputHooks) {
       const only = [...targetHexes(app.session.view, app.session.legal, app.session.sel)];
       if (only.length === 1) app.session.tapHex(only[0]!);
     }
-    render();
-    maybeAutoPlay();
+    renderThenAutoPlay();
   }
-  return { renderHistory, undoMove, cancelSel, maybeAutoPlay, asksConfirm, onCardTap };
+  return { renderHistory, undoMove, cancelSel, renderThenAutoPlay, asksConfirm, onCardTap };
 }
