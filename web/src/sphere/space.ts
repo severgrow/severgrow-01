@@ -133,18 +133,33 @@ export const compileProgram = (gl: WebGLRenderingContext, vertex: string, fragme
 
 /**
  * SPACE ALONE: the shared pass on its own canvas, with no planet. Used behind the Play submenu, the
- * board in game and the menu until the planet is ready. One full-screen triangle per frame.
+ * board in game and the menu until the planet is ready (space-backdrop.ts: one renderer per star layer,
+ * drawing on the canvas that is on screen), and by the share card. One full-screen triangle per frame.
+ *
+ * `keep`: the canvas is ON SCREEN and drawn rarely (once per slide), so its picture must survive being
+ * hidden and shown again with no new drawing: the drawing buffer is preserved. A lost graphics context
+ * is then restored, and `onRestored` draws again.
  */
 export class SpaceRenderer {
   private gl: WebGLRenderingContext;
-  private pass: ReturnType<typeof spacePass>;
-  private triangle: WebGLBuffer;
+  private pass!: ReturnType<typeof spacePass>;
+  private triangle!: WebGLBuffer;
   private pixel = 1;
   frames = 0;
-  constructor(readonly canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power', preserveDrawingBuffer: false });
+  onRestored: (() => void) | null = null;
+  constructor(readonly canvas: HTMLCanvasElement, options: { keep?: boolean } = {}) {
+    const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power', preserveDrawingBuffer: !!options.keep });
     if (!gl) throw Error('WebGL unavailable');
     this.gl = gl;
+    this.build();
+    if (options.keep) {
+      // Without preventDefault a lost context is never given back (the stars would stay blank).
+      canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
+      canvas.addEventListener('webglcontextrestored', () => { this.build(); this.onRestored?.(); });
+    }
+  }
+  private build() {
+    const gl = this.gl;
     const triangle = gl.createBuffer();
     if (!triangle) throw Error('Graphics buffer unavailable');
     gl.bindBuffer(gl.ARRAY_BUFFER, triangle);
@@ -157,7 +172,8 @@ export class SpaceRenderer {
   get scale() { return this.pixel; }
   /**
    * Draw ONE star layer ('far' or 'near') at `drift` on a clear background, `width` x `height` CSS px,
-   * and return the canvas to copy from (copy it in the same task: the buffer is not preserved).
+   * onto this renderer's canvas (sized to fit) and return it. Without `keep`, copy it in the same
+   * task: the buffer is not preserved.
    */
   layer(which: 'far' | 'near', width: number, height: number, drift: readonly [number, number]) {
     const gl = this.gl;

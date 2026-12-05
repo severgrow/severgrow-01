@@ -222,6 +222,9 @@ jobs:
           # The phone's Back closes the open sheet first (owner, 2026-12-04).
           - { suite: back-gesture, artifact: futa05-sphere }
           - { suite: back-gesture-ios, artifact: futa05-sphere }
+          # Performance pass (2026-12-05): the stars behind the menus are drawn on screen, never copied.
+          - { suite: space-backdrop, artifact: futa05-sphere }
+          - { suite: space-backdrop-ios, artifact: futa05-sphere }
     # PINNED, not `ubuntu-latest`: GitHub moved `ubuntu-latest` to 26.04 during 2026-10-28, and
     # Playwright 1.56.1 refuses it ("Playwright does not support chromium on ubuntu26.04-x64"),
     # which failed EVERY browser job at `playwright-core install` before a single test ran. Pin the

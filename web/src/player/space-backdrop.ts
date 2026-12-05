@@ -10,9 +10,15 @@ import { spacePath } from './space-path.js';
 // redrawing the shader every frame behind an idle game, even at 10 frames a second, multiplied the
 // main thread's idle work ~45x on the 4x-CPU phone probe and stuttered a move (p95 33 -> 208 ms). So
 // the shader draws each star layer ONCE, onto a canvas a little larger than the screen, and the
-// compositor slides the cached sky (one near layer in game, two parallax layers in menus at the
-// menu pace). Every SLIDE_MS the layers are redrawn exactly one slide further on and the slide restarts,
-// so nothing jumps. Between redraws: no frames asked for, no main-thread work.
+// compositor slides the cached sky (two parallax layers, in menus and in game, at the menu pace).
+// Every SLIDE_MS the layers are redrawn exactly one slide further on and the slide restarts, so nothing
+// jumps. Between redraws: no frames asked for, no main-thread work.
+//
+// EACH LAYER DRAWS ON ITS OWN CANVAS, THE ONE ON SCREEN (performance pass, 2026-12-05). The layers
+// used to be drawn on one hidden graphics canvas and copied into two picture canvases: on the 4x-CPU
+// phone probe the two screen-sized copies were 166 ms of the PLAY tap's 192 ms of script (the planet
+// hands the sky back as PLAY opens), and the same again every slide. Now nothing is copied
+// (web/e2e/space-backdrop.ts); each canvas keeps its picture between draws.
 //
 // The sky's own colour is the page background beneath (html.space-backdrop), and the film grain is the
 // app's one grain above everything. Reduce motion = still stars. A hidden tab pauses the slide.
@@ -74,12 +80,19 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
     style.textContent = CSS;
     document.head.append(style);
   }
-  let renderer: SpaceRenderer;
-  try { renderer = new SpaceRenderer(document.createElement('canvas')); } catch { return null; }
+  const far = document.createElement('canvas'), near = document.createElement('canvas');
+  let farSky: SpaceRenderer | null = null, nearSky: SpaceRenderer;
+  try {
+    farSky = new SpaceRenderer(far, { keep: true });
+    nearSky = new SpaceRenderer(near, { keep: true });
+  } catch {
+    farSky?.dispose();
+    return null;
+  }
+  const skies = [farSky, nearSky] as const;
   const root = document.createElement('div');
   root.id = 'space-backdrop';
   root.setAttribute('aria-hidden', 'true');
-  const far = document.createElement('canvas'), near = document.createElement('canvas');
   root.append(far, near);
   host.prepend(root);
   document.documentElement.classList.add('space-backdrop');
@@ -106,15 +119,10 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
     root.style.backgroundImage = '';
     // Both layers on every screen, each on its own canvas at its own parallax speed. In game the near,
     // bigger stars used to be folded into the far canvas alone and were barely there (2026-11-17).
-    for (const [canvas, share, which] of [[far, FAR, 'far'], [near, 1, 'near']] as const) {
+    for (const [canvas, sky, share, which] of [[far, farSky, FAR, 'far'], [near, nearSky, 1, 'near']] as const) {
       const cw = w + mx * share, ch = h + my * share;
-      const source = renderer.layer(which, cw, ch, [base.x, base.y]);
-      if (canvas.width !== source.width || canvas.height !== source.height) { canvas.width = source.width; canvas.height = source.height; }
+      sky.layer(which, cw, ch, [base.x, base.y]);
       canvas.style.width = `${cw}px`; canvas.style.height = `${ch}px`; canvas.style.top = `${-my * share}px`;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) continue;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(source, 0, 0);
     }
     redraws++;
     root.classList.add('lit');
@@ -153,7 +161,7 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
     root.classList.toggle('in-game', !!game && !game.hidden);
     const visible = seen();
     root.hidden = !visible;
-    if (!visible || document.hidden || renderer.lost || backdropHeld()) {
+    if (!visible || document.hidden || skies.some((sky) => sky.lost) || backdropHeld()) {
       // A hidden tab, another screen, or a veil over the whole page: the slide stops where it is and
       // resumes from there. (The veil's own backdrop-filter is what makes this matter: a blur over a
       // sliding layer is recomposited every frame.)
@@ -182,6 +190,8 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
   spaceDrift.sync = () => { const at = now(); spaceDrift.x = at.x; spaceDrift.y = at.y; };
   onSpaceClaim(() => { halt(); wake(); });
   onSpaceFree(() => { halt(); base = { x: spaceDrift.x, y: spaceDrift.y }; size = ''; wake(); });
+  // A graphics context given back after a loss starts blank: draw both layers again (once both are back).
+  for (const sky of skies) sky.onRestored = () => { if (skies.every((s) => !s.lost)) { halt(); size = ''; wake(); } };
 
   onHold = () => {
     // Pause compositor motion during moves without re-reading layout.
