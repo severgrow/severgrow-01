@@ -124,7 +124,11 @@ try {
   assert(first.primed >= 1, 'the click is ready before the first gesture returns');
   assert.equal(first.state, 'running', 'the context runs after the gesture');
   const afterUnlock = await counters(page);
-  assert.equal(afterUnlock.buffers, first.samples, `createBuffer runs exactly once per voice at unlock (${afterUnlock.buffers})`);
+  // ...plus the recorded sounds' three rooms (warm ring, table, tail: ui/recorded.ts). Their echo
+  // buffers used to be made inside the first sound that used each room, during play; since the
+  // performance pass (2026-12-05) they are made at unlock and filled in while the page is idle.
+  const ROOM_ECHOES = 3;
+  assert.equal(afterUnlock.buffers, first.samples + ROOM_ECHOES, `createBuffer runs exactly once per voice (and once per room) at unlock (${afterUnlock.buffers})`);
 
   // Close Settings, start a game, draw.
   // The Settings button's click is wired after the first async mount, so a click fired the moment
@@ -168,6 +172,8 @@ try {
   });
   assert(grow, 'a legal Grow is offered after the draw');
   const beforePlay = await counters(page);
+  // Starting a match and the draw (the table room's first sound) allocate nothing either.
+  assert.equal(beforePlay.buffers, afterUnlock.buffers, `no createBuffer from unlock to the first Grow (${beforePlay.buffers - afterUnlock.buffers})`);
   await page.evaluate((a) => (window as any).__severgrow.playFor(a, 0), grow);
   await page.waitForFunction(() => !(window as any).__severgrow.busy(), undefined, { timeout: 30_000 });
   await page.waitForTimeout(400);
@@ -228,7 +234,7 @@ try {
   assert.deepEqual(await counters(off), { buffers: 0, sources: 0, starts: 0 }, 'Sound off starts nothing');
   await off.close();
 
-  console.log('Sound bank checks passed: 167 buffers baked once, 0 during play, recorded key click / silent lift / landing, Sound off silent, hidden suspended, 30 cues at 4x CPU with no long task');
+  console.log('Sound bank checks passed: 167 buffers baked once + 3 room echoes at unlock, 0 during play, recorded key click / silent lift / landing, Sound off silent, hidden suspended, 30 cues at 4x CPU with no long task');
 } finally {
   await browser.close();
   await server.close();

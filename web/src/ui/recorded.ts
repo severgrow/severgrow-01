@@ -276,6 +276,115 @@ const remember = (key: string, job: Promise<Loaded | null>): Promise<Loaded | nu
   return kept;
 };
 
+/**
+ * THE ROOMS' ECHOES, worked out in slices (performance pass, 2026-12-05). Each is a fixed-seed impulse
+ * response filled sample by sample; the tail's is 1.5 s of stereo, 70 ms of work at 4x CPU. Each
+ * builder fills the buffer it is given and pauses (yields) every `IMPULSE_SLICE` samples, so idle time
+ * can carry it (`RecordedFx.prepareRooms`); a sound that needs a room before it is ready runs the
+ * rest at once. The samples are exactly the ones worked out in one go (web/tests/sound-rooms.test.ts).
+ */
+const IMPULSE_SLICE = 4096;
+type Impulse = Generator<void, void, void>;
+
+/** The warm room's echo (mono, 0.7 s): a decaying noise. */
+function* warmImpulse(ir: AudioBuffer): Impulse {
+  const sr = ir.sampleRate;
+  const len = ir.length;
+  const data = ir.getChannelData(0);
+  let seed = 0x2f6b1d;
+  for (let i = 0; i < len; i++) {
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+    data[i] = ((seed / 0xffffffff) * 2 - 1) * Math.exp(-i / (sr * 0.16));
+    if (i % IMPULSE_SLICE === IMPULSE_SLICE - 1) yield;
+  }
+}
+
+/** Each channel scaled to unit energy. */
+function* normalise(data: Float32Array): Impulse {
+  let energy = 0;
+  for (let i = 0; i < data.length; i++) {
+    energy += data[i]! * data[i]!;
+    if (i % IMPULSE_SLICE === IMPULSE_SLICE - 1) yield;
+  }
+  const norm = 1 / Math.sqrt(energy || 1);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = data[i]! * norm;
+    if (i % IMPULSE_SLICE === IMPULSE_SLICE - 1) yield;
+  }
+}
+
+/** The table's room (see `ROOM`): early reflections, then a short tail fading in over 12 ms. */
+function* roomImpulse(ir: AudioBuffer): Impulse {
+  const sr = ir.sampleRate;
+  const len = ir.length;
+  const pre = Math.floor(sr * ROOM.predelay);
+  const tau = (sr * ROOM.seconds) / 6.9; // -60 dB at `seconds`
+  // early reflections (ms after the pre-delay, level): the table top, the near wall, the far one
+  const early: readonly (readonly [number, number])[] = [[0, 0.9], [4.3, 0.55], [9.1, 0.42], [14.7, 0.34], [22.3, 0.26]];
+  for (let ch = 0; ch < 2; ch++) {
+    const data = ir.getChannelData(ch);
+    let seed = ch === 0 ? 0x51a7e3 : 0x2c9b1f;
+    for (let i = pre; i < len; i++) {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      const k = i - pre;
+      // the tail fades in over its first 12 ms, so the reflections read before the wash
+      data[i] = ((seed / 0xffffffff) * 2 - 1) * Math.exp(-k / tau) * Math.min(1, k / (sr * 0.012)) * 0.5;
+      if (k % IMPULSE_SLICE === IMPULSE_SLICE - 1) yield;
+    }
+    for (const [ms, level] of early) {
+      const at = pre + Math.floor((sr * (ms + ch * 1.7)) / 1000);
+      if (at < len) data[at] = (data[at] ?? 0) + level * (ch === 0 || ms === 0 ? 1 : -1);
+    }
+    yield* normalise(data);
+  }
+}
+
+/** The tail (see `HALL`): a slow-starting dark wash, darker as it fades. */
+function* hallImpulse(ir: AudioBuffer): Impulse {
+  const sr = ir.sampleRate;
+  const len = ir.length;
+  const pre = Math.floor(sr * HALL.predelay);
+  const tau = (sr * HALL.seconds) / 6.9; // -60 dB at `seconds`
+  for (let ch = 0; ch < 2; ch++) {
+    const data = ir.getChannelData(ch);
+    let seed = ch === 0 ? 0x7d31c5 : 0x1e94ab;
+    let dark = 0;
+    for (let i = pre; i < len; i++) {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      const k = i - pre;
+      const white = (seed / 0xffffffff) * 2 - 1;
+      // a one-pole low-pass that closes as the tail fades: the end of the tail is its darkest part
+      const open = 0.5 * Math.exp(-k / (tau * 1.4)) + 0.06;
+      dark += open * (white - dark);
+      data[i] = dark * Math.exp(-k / tau) * Math.min(1, k / (sr * 0.03));
+      if (k % IMPULSE_SLICE === IMPULSE_SLICE - 1) yield;
+    }
+    yield* normalise(data);
+  }
+}
+
+type RoomName = 'warm' | 'room' | 'hall';
+const ROOM_SHAPE: Record<RoomName, (sr: number) => { channels: number; length: number; fill: (ir: AudioBuffer) => Impulse }> = {
+  warm: (sr) => ({ channels: 1, length: Math.floor(sr * 0.7), fill: warmImpulse }),
+  room: (sr) => ({ channels: 2, length: Math.floor(sr * ROOM.predelay) + Math.floor(sr * ROOM.seconds), fill: roomImpulse }),
+  hall: (sr) => ({ channels: 2, length: Math.floor(sr * HALL.predelay) + Math.floor(sr * HALL.seconds), fill: hallImpulse }),
+};
+/** The order idle time builds them in: the table's room plays from the deal, the tail from a Bloom. */
+const ROOM_ORDER: readonly RoomName[] = ['room', 'hall', 'warm'];
+
+/** Idle time: requestIdleCallback where there is one (not Safari), else a short timeout with a 4 ms budget. */
+const whenIdle = (work: (timeLeft: () => number) => void): void => {
+  const w = typeof window === 'undefined' ? undefined : (window as unknown as { requestIdleCallback?: (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number });
+  if (w?.requestIdleCallback) {
+    w.requestIdleCallback((d) => work(() => d.timeRemaining()), { timeout: 1000 });
+    return;
+  }
+  setTimeout(() => {
+    const until = performance.now() + 4;
+    work(() => until - performance.now());
+  }, 16);
+};
+
 type Ringing = { gain: GainNode; source: AudioBufferSourceNode; start: number; end: number; priority: Priority; big: boolean };
 
 export class RecordedFx {
@@ -291,6 +400,8 @@ export class RecordedFx {
   private dullIn: AudioNode | null = null;
   /** The room's input (see `ROOM`); `false` once a browser has refused to build it. */
   private roomIn: AudioNode | null | false = null;
+  /** Each room's echo, worked out (or being worked out) for the current context. */
+  private readonly impulses = new Map<RoomName, { ir: AudioBuffer; rest: Impulse; done: boolean }>();
   /** When each voice last started (context time), for `cooldown`. */
   private readonly lastAt = new Map<string, number>();
   /** How many times each voice has played: its place in the rotation of its near-twins. */
@@ -319,6 +430,8 @@ export class RecordedFx {
     this.dullIn = null;
     this.roomIn = null;
     this.hallIn = null;
+    this.impulses.clear();
+    this.prepareRooms(ctx);
     this.ringing.clear();
     this.lastAt.clear();
     // Whatever is decoded already (the warmed key takes) is playable on this very tap.
@@ -374,6 +487,51 @@ export class RecordedFx {
     await Promise.all(Array.from({ length: 4 }, worker));
   }
 
+  /** A room's echo for `ctx`, started (its buffer made, nothing worked out yet) on first ask. */
+  private impulseJob(ctx: AudioContext, name: RoomName): { ir: AudioBuffer; rest: Impulse; done: boolean } {
+    let job = this.impulses.get(name);
+    if (!job) {
+      const shape = ROOM_SHAPE[name](ctx.sampleRate);
+      const ir = ctx.createBuffer(shape.channels, shape.length, ctx.sampleRate);
+      job = { ir, rest: shape.fill(ir), done: false };
+      this.impulses.set(name, job);
+    }
+    return job;
+  }
+
+  /** A room's echo for `ctx`: what idle time has not worked out yet is worked out now. */
+  private impulse(ctx: AudioContext, name: RoomName): AudioBuffer {
+    const job = this.impulseJob(ctx, name);
+    while (!job.done) job.done = !!job.rest.next().done;
+    return job.ir;
+  }
+
+  /**
+   * Works the rooms' echoes out while the page is idle, a slice at a time, from the moment the
+   * sound starts (attach): their three buffers are made in the first idle moment, so nothing is
+   * allocated once play begins. Stops if the context changes; a browser that cannot make a buffer
+   * is left to the buses' own fallback (they play dry).
+   */
+  private prepareRooms(ctx: AudioContext): void {
+    let made = false;
+    const step = (timeLeft: () => number) => {
+      if (this.ctx !== ctx) return;
+      try {
+        // All three buffers at once, in the first slice (a fixed count, web/e2e/sound-bank.ts); only
+        // the filling-in is spread out.
+        if (!made) { for (const name of ROOM_ORDER) this.impulseJob(ctx, name); made = true; }
+        for (const name of ROOM_ORDER) {
+          const job = this.impulseJob(ctx, name);
+          while (!job.done) {
+            if (timeLeft() <= 1) return whenIdle(step);
+            job.done = !!job.rest.next().done;
+          }
+        }
+      } catch { /* no buffers here: the buses play dry, as before */ }
+    };
+    whenIdle(step);
+  }
+
   /**
    * THE WARM ROOM for the turn ring: a low-pass that takes the glassy edge off, then the dry signal
    * plus a short, soft room tail (a decaying noise impulse, built once, deterministic). Built on the
@@ -393,14 +551,7 @@ export class RecordedFx {
       const wet = ctx.createGain();
       wet.gain.value = 0.35;
       const room = ctx.createConvolver();
-      const len = Math.floor(ctx.sampleRate * 0.7);
-      const ir = ctx.createBuffer(1, len, ctx.sampleRate);
-      const data = ir.getChannelData(0);
-      let seed = 0x2f6b1d;
-      for (let i = 0; i < len; i++) {
-        seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-        data[i] = ((seed / 0xffffffff) * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.16));
-      }
+      const ir = this.impulse(ctx, 'warm');
       room.buffer = ir;
       lp.connect(dry).connect(out);
       lp.connect(room).connect(wet).connect(out);
@@ -440,32 +591,7 @@ export class RecordedFx {
     if (!ctx || !out || this.roomIn === false) return null;
     if (this.roomIn) return this.roomIn;
     try {
-      const sr = ctx.sampleRate;
-      const pre = Math.floor(sr * ROOM.predelay);
-      const len = pre + Math.floor(sr * ROOM.seconds);
-      const ir = ctx.createBuffer(2, len, sr);
-      const tau = (sr * ROOM.seconds) / 6.9; // -60 dB at `seconds`
-      // early reflections (ms after the pre-delay, level): the table top, the near wall, the far one
-      const early: readonly (readonly [number, number])[] = [[0, 0.9], [4.3, 0.55], [9.1, 0.42], [14.7, 0.34], [22.3, 0.26]];
-      for (let ch = 0; ch < 2; ch++) {
-        const data = ir.getChannelData(ch);
-        let seed = ch === 0 ? 0x51a7e3 : 0x2c9b1f;
-        let energy = 0;
-        for (let i = pre; i < len; i++) {
-          seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-          const k = i - pre;
-          // the tail fades in over its first 12 ms, so the reflections read before the wash
-          const v = ((seed / 0xffffffff) * 2 - 1) * Math.exp(-k / tau) * Math.min(1, k / (sr * 0.012)) * 0.5;
-          data[i] = v;
-        }
-        for (const [ms, level] of early) {
-          const at = pre + Math.floor((sr * (ms + ch * 1.7)) / 1000);
-          if (at < len) data[at] = (data[at] ?? 0) + level * (ch === 0 || ms === 0 ? 1 : -1);
-        }
-        for (let i = 0; i < len; i++) energy += data[i]! * data[i]!;
-        const norm = 1 / Math.sqrt(energy || 1);
-        for (let i = 0; i < len; i++) data[i] = data[i]! * norm;
-      }
+      const ir = this.impulse(ctx, 'room');
       const input = ctx.createGain();
       input.gain.value = 1;
       const room = ctx.createConvolver();
@@ -496,29 +622,7 @@ export class RecordedFx {
     if (!ctx || !out || this.hallIn === false) return null;
     if (this.hallIn) return this.hallIn;
     try {
-      const sr = ctx.sampleRate;
-      const pre = Math.floor(sr * HALL.predelay);
-      const len = pre + Math.floor(sr * HALL.seconds);
-      const ir = ctx.createBuffer(2, len, sr);
-      const tau = (sr * HALL.seconds) / 6.9; // -60 dB at `seconds`
-      for (let ch = 0; ch < 2; ch++) {
-        const data = ir.getChannelData(ch);
-        let seed = ch === 0 ? 0x7d31c5 : 0x1e94ab;
-        let energy = 0;
-        let dark = 0;
-        for (let i = pre; i < len; i++) {
-          seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-          const k = i - pre;
-          const white = (seed / 0xffffffff) * 2 - 1;
-          // a one-pole low-pass that closes as the tail fades: the end of the tail is its darkest part
-          const open = 0.5 * Math.exp(-k / (tau * 1.4)) + 0.06;
-          dark += open * (white - dark);
-          data[i] = dark * Math.exp(-k / tau) * Math.min(1, k / (sr * 0.03));
-        }
-        for (let i = 0; i < len; i++) energy += data[i]! * data[i]!;
-        const norm = 1 / Math.sqrt(energy || 1);
-        for (let i = 0; i < len; i++) data[i] = data[i]! * norm;
-      }
+      const ir = this.impulse(ctx, 'hall');
       const input = ctx.createGain();
       input.gain.value = 1;
       const hall = ctx.createConvolver();
