@@ -34,6 +34,7 @@ import { playStarterRitual } from '../player/starter-ritual.js';
 import { measureAtRest } from '../ui/at-rest.js';
 import { thudPile } from '../ui/feel.js';
 import { INTERFACE_MOTION } from '../ui/interface-motion.js';
+import { warmBot } from '../ui/botClient.js';
 import { preloadSets } from '../ui/skin-feel.js';
 import { boardSidesFor } from '../ui/skinChoice.js';
 import { vibrate } from '../ui/sound.js';
@@ -374,6 +375,9 @@ export function mountStartGame(app: StartGameHooks) {
     // LEVEL's config (its authored board), never under the default config. A Blitz match does the same
     // for its campaign board, so a reload replays the map, not a regenerated default one.
     beginSession(state, null, [], campaign || opponentStarts || blitzStart ? state : null, playRitual);
+    // The bot's worker starts now, while the opening plays, not on its first move (a scripted lesson
+    // opponent never asks it, so those levels leave it alone).
+    if (!app.lessonNow || !('script' in app.lessonNow.opponent)) warmBot();
     // A lesson's stage card waits for the ritual below: the ceremony owns the screen until it
     // resolves, and level 10's send-off is the last beat before the first move. Levels 1-8 have no
     // ritual, so their stage starts here, exactly as it always has.

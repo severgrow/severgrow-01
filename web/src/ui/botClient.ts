@@ -49,6 +49,16 @@ const getWorker = (): Worker | null => {
   }
 };
 
+/**
+ * Make the worker now, so the bot's first move does not also pay for downloading and starting it
+ * (performance pass, 2026-12-05). Called when an offline match begins, while its opening plays.
+ * Asks nothing; harmless where workers are missing.
+ */
+export const warmBot = (): void => {
+  if (typeof Worker === 'undefined') return;
+  getWorker();
+};
+
 /** The bot's move at `level`, with the game's seeded randomness (see botSeed). */
 export const askBot = (view: View, level: Level, seed: number): Promise<Action> =>
   new Promise((resolve) => {
