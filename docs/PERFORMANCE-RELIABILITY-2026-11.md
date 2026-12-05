@@ -1108,3 +1108,96 @@ in the same window. Level.
 
 Not re-run: `territory-smooth` (nothing on the Planet's gestures changed), the online soak, and
 anything on a real phone.
+
+## Performance pass, part 1: taps and start-up work (2026-12-05)
+
+What changed in or near the protected areas (`034d504c` = /test before the pass, then 16 commits):
+
+- **Fewer whole-page redraws per tap.** A Grow draws once; a settle that is followed by a redraw
+  skips its own (`2956e2ce`). The app's size is read once per frame, not per part (`7a9092fc`).
+  The score bar is re-fitted only when a flag that can change its width changes (`2c872e1b`;
+  `web/tests/score-fit-key.test.ts` also checks that the flags it ignores only touch animation,
+  opacity and pointer events).
+- **A step change no longer restyles the whole page** (`c6e19f9f`). One rule keyed on `<html>`'s
+  `data-step` ended in `> *`, so Chrome re-checked every element (674 on a Draw tap). It now names
+  the move bar's children inside `:where()`; the largest restyle on a Draw tap is 139 elements.
+  `web/tests/step-flag-restyle.test.ts` keeps play-time page flags off rules that end in `*`.
+- **Work moved out of taps.** The coach's advice (69 ms at 4x CPU, first 15 actions only) is worked
+  out in the bot's worker while the move animates (`4a677fc6`); an answer is used only if it is for
+  the exact position asked and nothing newer was asked. The sound's three room echoes (the tail's
+  was 70 ms at 4x CPU, inside the first Bloom) are built in idle slices after the sound starts
+  (`648bc2a3`; their samples are pinned bit for bit in `web/tests/sound-rooms.test.ts`). The audio
+  engine opens while the menu is idle (`4d13bea3`), the bot's worker starts during the opening
+  ritual (`b11f820d`), and the stones' picture loads with the board's other pictures (`97ba4abc`).
+- **The Bomb/Grow wording pass** walks each added part of the page once, skips the parts it must
+  not touch as whole subtrees, and only rewrites text that can contain an old word (`b7dcc3a6`).
+- **The API's preflight answer is cached for two hours** (`64584f45`, `Access-Control-Max-Age`).
+- **The game's own speed recorder** (`8a5edfd3`): tap-to-result and freeze times, kept in memory;
+  with usage stats on, one short anonymous note when the game goes out of view (`/v1/speed`,
+  migration `0038`; privacy page section "Speed reports"). It stays off under automation, so none
+  of the measurements below include it.
+- **New check: `web/e2e/tap-budget.ts`** counts whole-page redraws and page changes (mutation
+  records) for everyday taps on a `futa05` build, with fixed ceilings. Counts, not times, so it is
+  steady on any machine.
+
+Build size (`futa05`, files over 1 KB): JavaScript 3,095,859 → 3,167,433 bytes (+2.3%), but 55,512
+of the 71,574 are the bot's worker, which now carries the coach (it loads in the worker, off the main
+thread, during the opening ritual). Main-thread chunks +5 KB (main +2.2 KB, sound +1.4 KB, strings
++1.1 KB, offline worker +0.8 KB). CSS unchanged in size.
+
+`web/e2e/tap-budget.ts` (two runs, both pass; redraws / page changes):
+
+| tap | before the pass | after (run 1 / run 2) | ceiling |
+| --- | --- | --- | --- |
+| Draw | 4 / 434 | 3 / 359, 3 / 359 | 3 / 420 |
+| Pick a card | — | 1 / 206, 1 / 198 | 1 / 250 |
+| Grow | 7 / ~800 | 5 / 615, 5 / 611 | 5 / 720 |
+| Throw + their turn | 23 / ~2,430 | 18 / 2,070, 18 / 2,122 | 18 / 2,450 |
+| Settings open / close | — | 0 / 54, 0 / 24 (both runs) | 0 / 65, 0 / 30 |
+
+`web/e2e/motion-cost.ts` (`futa04`, 390×844, 4x CPU), 8 interleaved runs per build (4 with each
+build first), median main-thread ms summed over Blast + Bomb + Huge cut + Bloom; before `034d504c`,
+after `648bc2a3` (everything above except the wording pass):
+
+| | before | after |
+| --- | --- | --- |
+| all four effects (task ms) | 5,768 (5,070–6,305) | 5,519 (5,175–5,850), −4.3% |
+| style / layout / script | 1,497 / 204 / 502 | 1,394 / 193 / 484 |
+| longest task (median) | 227 ms | 201 ms |
+| worst p95 frame gap | 50 ms | 50 ms |
+| Blast / Bomb / Huge cut / Bloom | 1,395 / 1,532 / 1,891 / 843 | 1,294 / 1,497 / 1,896 / 802 |
+
+Better, mostly in style work, but inside this machine's spread (pass 3 above); the steady readings
+are the counts in the tap table and the restyled-element count.
+
+`web/e2e/performance-lifecycle.ts` (`futa05`, two runs per build, alternating; median task ms per
+second):
+
+| | before | after |
+| --- | --- | --- |
+| board idle, 390 / 1440 (task ms, rAF) | 6.0 / 5.1, 0 | 8.7 / 5.7, 0 |
+| menu asleep, 390 / 1440 (task ms, rAF) | 3.6 / 4.2, 0 | 4.8 / 4.3, 0 |
+| planet at rest, 390 (task ms, rAF) | 9.0, 0 | 9.2, 0 |
+| planet, 3,000 owned tiles, 390 (task ms, rAF) | 11.9, 0 | 10.0, 0 |
+| planet drag + zoom, 390 / 1440 | 813 / 984 | 822 / 996 |
+| planet 3,000 tiles drag, 390 | 663 | 631 |
+| hidden, 390 / 1440 (task ms, rAF) | 47.9 / 88.7, 0 | 68.4 / 30.5, 0 |
+| 10 navigations, 390 / 1440 (`/v1/` requests) | 107.5 / 115 | 107 / 116 |
+
+Level. No frame at rest or while hidden on either build. The hidden row moves both ways (worse at
+390, better at 1440) and the board-idle row's first window is always the high one: timing noise at
+a few ms per second. Listeners +5 to +10 at the menu and the board, fixed, not growing: the app-size
+memo (4), the speed recorder's visibility and page-hide listeners, and the sound's visibility pair
+now added at the menu instead of the first tap.
+
+`web/e2e/performance-offline-soak.ts` (3 games, forced collection): no errors; heap after game 1 / 2
+/ 3 12.97 / 13.76 / 14.02 MB before, 12.82 / 13.53 / 13.74 MB after; nodes 3,569 / 3,744 / 3,746 →
+3,580 / 3,755 / 3,757 and listeners 599 / 614 / 624 → 605 / 620 / 630 (the same fixed offset, the
+same growth per game).
+
+The wording pass (`b7dcc3a6`) was measured by count only: `web/tests/bomb-text.test.ts` checks that
+the quick path gives the same text as the full rewrite for every string in the game, and the
+browser suites below pass on it.
+
+Not re-run: the online soak, `territory-smooth` (nothing on the Planet changed), and anything on a
+real phone.
