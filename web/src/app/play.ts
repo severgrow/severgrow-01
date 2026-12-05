@@ -12,7 +12,7 @@ import type { CampaignLevel, CampaignProgress } from '../../../src/campaign/inde
 import { apply, legalActions, viewFor } from '../../../src/engine/index.js';
 import type { Action, Card, Player, RulesConfig, State, Tile } from '../../../src/engine/index.js';
 import { coachActive, coachAdvice } from '../../../src/playtest/coach.js';
-import type { Advice } from '../../../src/playtest/coach.js';
+import type { Advice, CoachInput } from '../../../src/playtest/coach.js';
 import { ONLINE } from '../../../src/strings.js';
 import type { BlitzPractice } from '../blitz/practice.js';
 import { FEATURES, IS_FUTA04, IS_TEST } from '../channel.js';
@@ -21,6 +21,7 @@ import type { Lesson } from '../lessons/lessons.js';
 import { actionKindOf, recordAction } from '../lessons/mastery.js';
 import type { ActionKind, LessonTier, Mastery, PowerKind } from '../lessons/mastery.js';
 import { lessonOpponentAction } from '../lessons/opponent.js';
+import { adviceMemo } from '../logic/advice-memo.js';
 import type { ActivityName } from '../logic/activity-queue.js';
 import type { AnimQueue, Step } from '../logic/anim.js';
 import { finishDeal, markMoved, readRest, writeRest } from '../logic/campaign-deals.js';
@@ -58,7 +59,7 @@ import { outcomeCue } from '../player/outcome-light.js';
 import type { SkinUnlockController } from '../player/skin-unlock.js';
 import { isStarterRitualPlaying } from '../player/starter-ritual.js';
 import type { BoardView } from '../ui/board.js';
-import { askBot } from '../ui/botClient.js';
+import { askAdvice, askBot } from '../ui/botClient.js';
 import type { ScreenName } from '../ui/screen-motion.js';
 import { skinsAllOwned } from '../ui/skinChoice.js';
 import { vibrate } from '../ui/sound.js';
@@ -182,17 +183,29 @@ export function mountPlay(app: PlayHooks) {
 
   // ---------- the coach ----------
 
-  let adviceMemo: { key: string; state: State; advice: Advice | null } | null = null;
-  function currentAdvice(): Advice | null {
+  // Worked out once per position; asked of the bot's worker while the move before it animates.
+  const advices = adviceMemo(coachAdvice, askAdvice);
+  /** Whether the coach has advice to give for the position on the table (and its input). */
+  function adviceInput(): CoachInput | null {
     if (isOnlineDuel()) return null; // tutorial coach / hidden-deck hints off online
     if (!app.session || app.coach.tutorial || app.session.state.actor !== HUMAN || app.session.state.phase === 'GAME_OVER') return null;
-    const key = `${app.coach.choice}|${app.coach.step}`;
-    if (adviceMemo && adviceMemo.state === app.session.state && adviceMemo.key === key) return adviceMemo.advice;
     // The coach is part of the teaching, not a preference (owner, 2026-10-17: "keep the advice
     // always on in Match Intel"). Its switch is gone from Settings, so nothing can turn it off.
-    const advice = coachAdvice({ view: app.session.view, step: app.coach.step, enabled: true, taught: app.coach.taught, known: app.coach.known }, app.coach.choice);
-    adviceMemo = { key, state: app.session.state, advice };
-    return advice;
+    return { view: app.session.view, step: app.coach.step, enabled: true, taught: app.coach.taught, known: app.coach.known };
+  }
+  function currentAdvice(): Advice | null {
+    const input = adviceInput();
+    return input && app.session ? advices.get(app.session.state, input, app.coach.choice) : null;
+  }
+  /**
+   * The coming turn's advice, asked early: called by the redraw that runs while a move animates
+   * (app/render.ts), when the next state is already the one the player will act in. Past the
+   * coach's first moves there is none to ask for.
+   */
+  function prefetchAdvice(): void {
+    if (!coachActive(app.coach.step, true)) return;
+    const input = adviceInput();
+    if (input && app.session) advices.prefetch(app.session.state, input, app.coach.choice);
   }
 
   // ---------- playing moves ----------
@@ -767,7 +780,7 @@ export function mountPlay(app: PlayHooks) {
     return matchLabel({ campaign: app.campaignLevel?.number ?? null, difficulty: app.gameDifficulty, botLevel: ladderLevel(app.gameLevel) });
   }
   return {
-    currentAdvice, rememberRemoved, afterPlay, drainInstallInvite, guidanceOwnsThisPosition, humanPlay,
+    currentAdvice, prefetchAdvice, rememberRemoved, afterPlay, drainInstallInvite, guidanceOwnsThisPosition, humanPlay,
     paintOnlineHudFromSession, posKey, scheduleBot, currentMatchLabel,
   };
 }

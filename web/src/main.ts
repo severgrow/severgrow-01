@@ -967,7 +967,7 @@ let gameLevel: BotLevel = 7;
 let gameDifficulty: DifficultyId | null = null;
 // ---------- the coach and playing moves: afterPlay, humanPlay, the online play, the bot, the match label (app/play.ts) ----------
 const {
-  currentAdvice, rememberRemoved, afterPlay, drainInstallInvite, guidanceOwnsThisPosition, humanPlay,
+  currentAdvice, prefetchAdvice, rememberRemoved, afterPlay, drainInstallInvite, guidanceOwnsThisPosition, humanPlay,
   paintOnlineHudFromSession, posKey, scheduleBot, currentMatchLabel,
 } = mountPlay({
   board, caption, displaySteps, drawFlipCue, hiddenCards, noteActivity, noteInstallFinished,
@@ -1477,7 +1477,7 @@ const {
   BLOOM_LIFT_WEIGHT, REPLAY_TIP, canReplayLastTurn, noReplayTip, render, tutorialFreePlayActive,
   freeTurnGuideNow, guidanceOff, onboardingActive, hideOnboardingWindow, theirHomeState,
 } = mountRender({
-  autoAdvance, board, checkOverlap, clearFreePlayBulbNudge, currentAdvice, drawCombo: () => drawCombo(), feedCamera,
+  autoAdvance, board, checkOverlap, clearFreePlayBulbNudge, currentAdvice, prefetchAdvice, drawCombo: () => drawCombo(), feedCamera,
   renderCoach: (...a) => renderCoach(...a), renderCosts, renderHand: (...a) => renderHand(...a), renderPiles: (...a) => renderPiles(...a), syncFreePlayBulbNudge, syncTurnRim,
   syncTutorialChrome, timeScale,
   alignDrawPiles: () => alignDrawPiles(),

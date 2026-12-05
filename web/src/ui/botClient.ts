@@ -4,6 +4,7 @@ import type { Action, Player, State, View } from '../../../src/engine/index.js';
 import { chooseBotAction } from '../../../src/bots/versions.js';
 import type { BotLevel as Level } from '../../../src/bots/levels.js';
 import type { TurningPoint } from '../../../src/bots/review.js';
+import type { Advice, CoachInput } from '../../../src/playtest/coach.js';
 
 type Job = { view: View; level: Level; seed: number; resolve: (a: Action) => void };
 let worker: Worker | null = null;
@@ -12,6 +13,8 @@ let nextId = 1;
 const jobs = new Map<number, Job>();
 /** Game reviews waiting on the worker. A review is a nicety: without a worker there is none. */
 const reviews = new Map<number, (p: TurningPoint | null) => void>();
+/** Coach advice asked ahead of time (logic/advice-memo.ts). Without a worker: undefined, the page works it out. */
+const advices = new Map<number, (a: Advice | null | undefined) => void>();
 
 const fallBack = () => {
   failed = true;
@@ -25,6 +28,10 @@ const fallBack = () => {
     reviews.delete(id);
     resolve(null);
   }
+  for (const [id, resolve] of advices) {
+    advices.delete(id);
+    resolve(undefined);
+  }
 };
 
 const getWorker = (): Worker | null => {
@@ -32,7 +39,12 @@ const getWorker = (): Worker | null => {
   if (worker) return worker;
   try {
     worker = new Worker(new URL('../bot.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<{ id: number; action: Action } | { id: number; point: TurningPoint | null }>) => {
+    worker.onmessage = (e: MessageEvent<{ id: number; action: Action } | { id: number; point: TurningPoint | null } | { id: number; advice: Advice | null }>) => {
+      if ('advice' in e.data) {
+        advices.get(e.data.id)?.(e.data.advice);
+        advices.delete(e.data.id);
+        return;
+      }
       if ('point' in e.data) {
         reviews.get(e.data.id)?.(e.data.point);
         reviews.delete(e.data.id);
@@ -80,4 +92,17 @@ export const askReview = (start: State, log: readonly Action[], me: Player, end:
     const id = nextId++;
     reviews.set(id, resolve);
     w.postMessage({ id, review: { start, log: [...log], me, end } });
+  });
+
+/**
+ * The coach's advice worked out in the worker (the same pure function the page runs: see
+ * logic/advice-memo.ts). Undefined where there is no worker: the page then works it out itself.
+ */
+export const askAdvice = (input: CoachInput, choice: number): Promise<Advice | null | undefined> =>
+  new Promise((resolve) => {
+    const w = getWorker();
+    if (!w) return resolve(undefined);
+    const id = nextId++;
+    advices.set(id, resolve);
+    w.postMessage({ id, advice: { input, choice } });
   });

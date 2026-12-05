@@ -49,6 +49,7 @@ export type RenderHooks = {
   readonly clearFreePlayBulbNudge: () => void;
   readonly coach: CoachProgress;
   readonly currentAdvice: () => Advice | null;
+  readonly prefetchAdvice: () => void;
   readonly currentStep: Step | null;
   draw: DrawUi;
   readonly DRAW0: DrawUi;
@@ -97,7 +98,7 @@ export type RenderHooks = {
 export function mountRender(app: RenderHooks) {
   const {
     alignDrawPiles, applyLayout, autoAdvance, board, centreSideDock, checkOverlap,
-    clearFreePlayBulbNudge, currentAdvice, drawCombo, feedCamera, grewThisTurn, intelModel,
+    clearFreePlayBulbNudge, currentAdvice, drawCombo, feedCamera, grewThisTurn, intelModel, prefetchAdvice,
     lessonActive, paintDraw, renderBoard, renderCoach, renderControls, renderCosts, renderFirstTip,
     renderGameOver, renderGuide, renderHand, renderHud, renderOnboardingGuide, renderPiles,
     renderTutorial, syncFreePlayBulbNudge, syncTurnRim, syncTutorialChrome, timeScale, updateFuta04Help,
@@ -285,6 +286,9 @@ export function mountRender(app: RenderHooks) {
     armIdle();
     const v = app.session.view;
     const advice = myTurn() && !busy() ? currentAdvice() : null;
+    // While a move animates, the position the player will act in is already known: the coach's
+    // advice for it is asked of the bot's worker now, so the hand-over finds it ready (app/play.ts).
+    if (busy()) prefetchAdvice();
     setStyle(document.documentElement,'--anim',String(timeScale()));
     renderHud();
     const combo = drawCombo();
