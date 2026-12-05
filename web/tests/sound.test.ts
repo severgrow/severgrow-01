@@ -384,3 +384,45 @@ describe('sound palette', () => {
     vi.unstubAllGlobals();
   });
 });
+
+// Performance pass (2026-12-05): building the audio engine took about 57 ms of a phone-speed CPU, and
+// it happened on the player's first touch, inside the tap. It is now built while the menu is idle
+// (the same moment the key recordings warm up), asleep, and the first touch only wakes it.
+describe('the audio engine is ready before the first touch', () => {
+  const fresh = () => {
+    visibility.length = 0;
+    fakeDocument.hidden = false;
+    lastCtx = null;
+    (globalThis as unknown as { window: unknown }).window = { AudioContext: FakeCtx };
+    (globalThis as unknown as { document: unknown }).document = fakeDocument;
+    return new Sound();
+  };
+  it('warming up builds the engine asleep; the first touch wakes the same engine', () => {
+    const s = fresh();
+    s.warm();
+    const ctx = lastCtx!;
+    expect(ctx).not.toBeNull();
+    expect(ctx.state).toBe('suspended');
+    s.unlock();
+    expect(lastCtx).toBe(ctx);
+    expect(ctx.resumeCalls).toBe(1);
+    expect(ctx.state).toBe('running');
+  });
+  it('nothing wakes it before the player has touched the page (returning to the tab included)', () => {
+    const s = fresh();
+    s.warm();
+    const ctx = lastCtx!;
+    fakeDocument.hidden = true;
+    for (const fn of visibility) fn();
+    fakeDocument.hidden = false;
+    for (const fn of visibility) fn();
+    expect(ctx.resumeCalls).toBe(0);
+    expect(ctx.state).toBe('suspended');
+  });
+  it('with sound off, warming up builds nothing', () => {
+    const s = fresh();
+    s.enabled = false;
+    s.warm();
+    expect(lastCtx).toBeNull();
+  });
+});

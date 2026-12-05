@@ -125,6 +125,8 @@ export class Sound {
   private belowBase = 1;
   private visibilityBound = false;
   private hidden = false;
+  /** The player has touched the page (unlock ran): only then may the engine wake by itself. */
+  private touched = false;
   /** deterministic counters: every voice wobbles a little, every repeated cue cycles its variants */
   private voices = 0;
   private counters: Record<string, number> = {};
@@ -144,47 +146,75 @@ export class Sound {
    */
   warm(): void {
     if (!this.enabled) return;
+    // The engine itself too, asleep (performance pass, 2026-12-05): opening it cost about 57 ms of a
+    // phone-speed CPU, inside the player's first touch. Opened here, while the menu is idle, the touch
+    // only wakes it. Nothing is allocated, attached or downloaded for it before that touch (unlock).
+    // A machine that cannot open one (no audio output) is simply tried again on the touch.
+    if (!this.ctx) {
+      try { this.open(); } catch { this.ctx = null; }
+    }
     this.rec?.warm();
   }
   unlock() {
     if (!this.enabled) return; // Sound off: do not even build a context (or a bank) in the background
+    this.touched = true;
     // A context iOS closed under us cannot come back: build a fresh one on this tap.
-    if (this.ctx && (this.ctx.state as string) === 'closed') this.ctx = null;
-    if (this.ctx) {
+    if (this.ctx && (this.ctx.state as string) === 'closed') {
+      this.ctx = null;
+      this.bank = null;
+    }
+    if (this.ctx && this.bank) {
       if (asleep(this.ctx) && !this.hidden) void Promise.resolve(this.ctx.resume()).catch(() => undefined);
       this.fillSoon();
       return;
     }
+    if (!this.ctx) {
+      if (!this.open()) return;
+    } else if (asleep(this.ctx) && !this.hidden) {
+      // Opened ahead of this touch (warm): wake it.
+      void Promise.resolve(this.ctx.resume()).catch(() => undefined);
+    }
+    const ctx = this.ctx!;
+    this.rec?.attach(ctx, this.sfx!);
+    // ONE buffer now (the click the first tap needs); the rest in idle slices.
+    this.bank = new SoundBank(ctx);
+    this.bank.prime();
+    this.fillSoon();
+  }
+
+  /**
+   * The context and its graph (master, limiter, buses). False without Web Audio. Opened before the
+   * player's first touch, it is put to sleep at once: nothing runs until that touch wakes it.
+   */
+  private open(): boolean {
     const win = typeof window === 'undefined' ? null : window;
     const AC = win?.AudioContext ?? (win as unknown as { webkitAudioContext?: typeof AudioContext } | null)?.webkitAudioContext;
-    if (!AC) return;
+    if (!AC) return false;
     // iPhone: play like a game's effects should: mix with the player's own music and follow the
     // silent switch. Asked BEFORE the context exists, so the context is born into that session (an
     // installed app's context made first could keep the old one). A browser without the API ignores it.
     try { (navigator as unknown as { audioSession?: { type: string } }).audioSession!.type = 'ambient'; } catch { /* not supported */ }
-    this.ctx = new AC();
-    this.master = this.ctx.createGain();
+    const ctx = new AC();
+    this.ctx = ctx;
+    this.master = ctx.createGain();
     // The recordings are level-matched by hand (quiet / medium / loud); the synth bank was not.
     this.master.gain.value = this.rec ? 0.9 : 0.38;
     // the limiter on the master: stacked effects never clip
-    const lim = this.ctx.createDynamicsCompressor();
+    const lim = ctx.createDynamicsCompressor();
     lim.threshold.value = LIMITER.threshold;
     lim.knee.value = LIMITER.knee;
     lim.ratio.value = LIMITER.ratio;
     lim.attack.value = LIMITER.attack;
     lim.release.value = LIMITER.release;
-    this.master.connect(lim).connect(this.ctx.destination);
-    this.sfx = this.ctx.createGain();
-    this.musicBus = this.ctx.createGain();
+    this.master.connect(lim).connect(ctx.destination);
+    this.sfx = ctx.createGain();
+    this.musicBus = ctx.createGain();
     this.sfx.connect(this.master);
     this.musicBus.connect(this.master);
     this.setMix(this.mix);
-    this.rec?.attach(this.ctx, this.sfx);
-    // ONE buffer now (the click the first tap needs); the rest in idle slices.
-    this.bank = new SoundBank(this.ctx);
-    this.bank.prime();
-    this.fillSoon();
     this.observeVisibility();
+    if (!this.touched && ctx.state === 'running') void Promise.resolve(ctx.suspend()).catch(() => undefined);
+    return true;
   }
 
   /** The bus volumes from the settings (sliders and toggles), smoothly. */
@@ -219,7 +249,8 @@ export class Sound {
     if (!ctx) return;
     if (hidden) {
       if (ctx.state === 'running') void Promise.resolve(ctx.suspend()).catch(() => undefined);
-    } else if (asleep(ctx)) {
+    } else if (asleep(ctx) && this.touched) {
+      // Never before the player's first touch: an engine built ahead of it stays asleep until then.
       void Promise.resolve(ctx.resume()).catch(() => undefined);
     }
   }
