@@ -185,7 +185,8 @@ describe('the workflows use it', () => {
     // no suite was taken out of either list to make this cheaper
     // 25 since 2026-12-04: back-gesture and back-gesture-ios joined (the phone's Back closes a sheet).
     expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(25);
-    expect(job(ci, 'browser-release').match(/- \{ suite: /g)?.length).toBe(21);
+    // 22 since 2026-12-05: tap-budget joined (redraws and page changes per tap, performance pass).
+    expect(job(ci, 'browser-release').match(/- \{ suite: /g)?.length).toBe(22);
   });
 
   it('the studio has a job of its own: the published build, what it ships, and its browser suite', () => {
