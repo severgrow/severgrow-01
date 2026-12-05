@@ -12,7 +12,7 @@ import type { MaterialLook } from '../logic/materials.js';
 import { getOrient, getRotation, homeRotation, setOrient, setRotation } from '../logic/orient.js';
 import type { Session } from '../logic/session.js';
 import type { Theme } from '../logic/themes.js';
-import { readAppViewport } from '../ui/app-viewport.js';
+import { forgetAppViewport, readAppViewport } from '../ui/app-viewport.js';
 import { measureAtRest } from '../ui/at-rest.js';
 import type { BoardView } from '../ui/board.js';
 import { setStyle } from '../ui/dom-update.js';
@@ -461,10 +461,13 @@ export function mountLayout(app: LayoutHooks) {
    */
   let settleTimers: number[] = [];
   function layoutSoon() {
+    // The size is remembered between redraws (ui/app-viewport.ts): each step here measures afresh.
+    forgetAppViewport();
     applyLayout();
     for (const t of settleTimers) clearTimeout(t);
     settleTimers = [80, 250, 600, 1200].map((ms) => window.setTimeout(() => {
       const before = app.layoutKey;
+      forgetAppViewport();
       applyLayout();
       if (app.layoutKey !== before && app.session) render();
       // THE DESKTOP QUARTERS ARE PLACED AGAIN ONCE THE SIZE HAS SETTLED (owner, 2026-11-17: "on desktop if
