@@ -80,7 +80,7 @@ const networkFirst = (req, key) =>
 // BUT A SAVED PAGE IS ONLY GOOD WHILE ITS OWN BUILD IS STILL ON THE SITE (owner, 2026-11-15: "after
 // opening /test on browser mobile - should never ever happen"; his phone ran a page from 2026-11-12,
 // 150 commits behind, with board and card pictures painted as the browser's broken-image placeholder).
-// The saved copy names the one code file it runs (`assets/index-<hash>.js` in its own HTML). A deploy
+// The saved copy names the one code file it runs (its module script, `assets/<name>-<hash>.js`). A deploy
 // replaces the whole directory, so ONE `HEAD` on that file settles it for the entire build: if it
 // answers 404/410 the saved page can no longer run — its own scripts, chunks and pictures are gone —
 // and this launch gets the deployed page instead. That is the only launch that pays the white flash,
@@ -90,11 +90,22 @@ const networkFirst = (req, key) =>
 // This test lives in the WORKER, not in the page, on purpose: a page from November cannot be fixed by
 // new page code it does not contain. The worker is replaced by the browser on its own schedule, so
 // this is the only place that can rescue a client which is already stuck.
-const ENTRY_FILE = /assets\/index-[A-Za-z0-9_-]+\.js/;
-/** The build's entry code file named by a page, e.g. `assets/index-BoVygnnJ.js`. */
+//
+// THE ENTRY IS THE PAGE'S MODULE SCRIPT, WHATEVER THE BUILD CALLS IT (2026-12-05). This used to look
+// for `assets/index-…`; a build with a second page (the clip studio on futa05) names its entry
+// `assets/main-…`, and the name pattern then found nothing, so this check and the update notice were
+// silently off on /test. Preload links can come before the script, so only a module script tag
+// counts. `web/src/logic/fresh-shell.ts` reads it the same way, and `scripts/check-channel-assets.mjs`
+// runs THIS function on every real build, so a renamed entry can never switch it off unnoticed again.
+/** The build's entry code file named by a page, e.g. `assets/main-Fz5h9OVc.js`. */
 const entryOf = (html) => {
-  const match = ENTRY_FILE.exec(html || '');
-  return match ? match[0] : null;
+  for (const tag of (html || '').match(/<script\b[^>]*>/gi) || []) {
+    if (!/\btype\s*=\s*["']?module\b/i.test(tag)) continue;
+    const src = /\bsrc\s*=\s*["']?([^"'\s>]+)/i.exec(tag);
+    const file = src && /(?:^|\/)(assets\/[A-Za-z0-9_.-]+\.js)$/.exec(src[1].split(/[?#]/)[0]);
+    if (file) return file[1];
+  }
+  return null;
 };
 /** The entry file of a stored page, or null when it names none / cannot be read. Never rejects. */
 const pageEntry = (res) => (res ? res.clone().text().then(entryOf, () => null) : Promise.resolve(null));

@@ -29,20 +29,35 @@
 
 import { STALE_RELOAD_KEY, STALE_RELOAD_WINDOW_MS } from './stale-build.js';
 
-/** The build's entry code file named by a page, e.g. `/test/assets/index-BoVygnnJ.js`. */
+/** `assets/<file>.js` out of a script address (`./assets/…`, `/test/assets/…` or a full URL). */
+const assetFile = (src: string): string | null => {
+  const match = /(?:^|\/)(assets\/[A-Za-z0-9_.-]+\.js)$/.exec(src.split(/[?#]/)[0] ?? '');
+  return match ? match[1]! : null;
+};
+
+/**
+ * The build's entry code file named by a page, e.g. `assets/main-Fz5h9OVc.js`.
+ *
+ * THE ENTRY IS THE PAGE'S MODULE SCRIPT, WHATEVER THE BUILD CALLS IT (2026-12-05). This used to look
+ * for `assets/index-…`, but a build with a second page (the clip studio on futa05) names its entry
+ * after its input, `assets/main-…`, and the name pattern then found nothing: the update notice and the
+ * stale-page rescue were silently off on /test. Preload links can come before the script, so only a
+ * `<script type="module" src>` tag counts. The worker (`public/futa04-sw.js`) reads it the same way.
+ */
 export const entryOf = (html: string): string | null => {
-  // The Vite entry is the page's module script; hashed chunks are quoted in `src`/`href`, and the
-  // preload links repeat the same set, so the first `assets/index-` reference is the entry.
-  const match = /assets\/index-[A-Za-z0-9_-]+\.js/.exec(html);
-  return match ? match[0] : null;
+  for (const tag of html.match(/<script\b[^>]*>/gi) ?? []) {
+    if (!/\btype\s*=\s*["']?module\b/i.test(tag)) continue;
+    const src = /\bsrc\s*=\s*["']?([^"'\s>]+)/i.exec(tag);
+    const file = src ? assetFile(src[1]!) : null;
+    if (file) return file;
+  }
+  return null;
 };
 
 /** The entry this page is actually running, or null when it cannot be read. */
 export const runningEntry = (doc: Document = document): string | null => {
   const script = doc.querySelector<HTMLScriptElement>('script[type="module"][src]');
-  const src = script?.src ?? '';
-  const match = /assets\/index-[A-Za-z0-9_-]+\.js/.exec(src);
-  return match ? match[0] : null;
+  return assetFile(script?.src ?? '');
 };
 
 /** An element that actually paints: `hidden` is only one of the ways these are taken off screen

@@ -45,6 +45,23 @@ describe('fresh shell: is this page running an older build than the one deployed
     expect(entryOf('<html>no build here</html>')).toBeNull();
   });
 
+  // THE ENTRY IS NOT ALWAYS CALLED index- (2026-12-05). A build with a second page (the clip studio on
+  // futa05) names its entry after its input, `assets/main-<hash>.js`. The old name pattern found
+  // nothing there, which silently switched the update notice off on /test. The entry is the page's
+  // module script, whatever the build calls it — and never a preload link that happens to come first.
+  it('reads the entry from the module script, whatever the build names it', () => {
+    const built = `<!doctype html><html><head>
+<link rel="modulepreload" href="./assets/planet-Cr_P3Mq2.js">
+<script type="module" crossorigin src="./assets/main-Fz5h9OVc.js"></script>
+<link rel="modulepreload" href="./assets/strings-DS-DgaSk.js">
+</head><body></body></html>`;
+    expect(entryOf(built)).toBe('assets/main-Fz5h9OVc.js');
+    expect(entryOf('<script src="/test/assets/main-AbC_12.js" type="module"></script>')).toBe('assets/main-AbC_12.js');
+    // an inline module or a classic script is not an entry
+    expect(entryOf('<script type="module">boot()</script><script src="./assets/x-1.js"></script>')).toBeNull();
+    expect(runningEntry(fakeDoc({ running: 'main-g3wD3rUS.js' }))).toBe('assets/main-g3wD3rUS.js');
+  });
+
   it('reads the entry this page is running', () => {
     expect(runningEntry(fakeDoc({ running: 'index-g3wD3rUS.js' }))).toBe('assets/index-g3wD3rUS.js');
     expect(runningEntry(fakeDoc({}))).toBeNull();

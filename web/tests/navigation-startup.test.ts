@@ -208,6 +208,30 @@ it('tells pages that are already running when a deploy replaced the saved page',
  expect(posted).toEqual([{type:'futa-shell',entry:'assets/index-NEW.js'}]);
 });
 
+// THE ENTRY IS NOT ALWAYS CALLED index- (2026-12-05): a build with a second page names it
+// `assets/main-<hash>.js`. The check and the notice must follow the module script, not a name.
+it('checks and announces an entry the build named main-, exactly as index-',async()=>{
+ const gone=routed({
+  'HEAD /assets/main-OLD.js':()=>new Response('',{status:404}),
+  'GET /':()=>page('main-NEW.js'),
+ });
+ const a=worker(gone,page('main-OLD.js'));
+ const n=a.navigate();
+ expect(await (await n.answer).text()).toContain('main-NEW.js');
+ await Promise.all(n.tasks);
+ const posted:any[]=[];
+ const clients={matchAll:async()=>[{postMessage:(m:any)=>posted.push(m)}]};
+ const still=routed({
+  'HEAD /assets/main-OLD.js':()=>new Response('',{status:200}),
+  'GET /':()=>page('main-NEW.js'),
+ });
+ const b=worker(still,page('main-OLD.js'),{clients});
+ const m=b.navigate();
+ expect(await (await m.answer).text()).toContain('main-OLD.js');
+ await Promise.all(m.tasks);await new Promise<void>(r=>setImmediate(r));
+ expect(posted).toEqual([{type:'futa-shell',entry:'assets/main-NEW.js'}]);
+});
+
 it('says nothing when the saved page was already the deployed one',async()=>{
  const posted:any[]=[];
  const clients={matchAll:async()=>[{postMessage:(m:any)=>posted.push(m)}]};

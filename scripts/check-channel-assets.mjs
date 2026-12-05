@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { runInNewContext } from 'node:vm';
 const channel = process.env.CHANNEL ?? 'futa04';
 const dir = process.env.BUILD_DIR ?? 'web/dist';
 const names = readdirSync(`${dir}/assets`);
@@ -106,6 +107,20 @@ if (channel === 'futa05') {
   for (const marker of ['functions/v1/duel', 'realtime/v1/websocket', host]) {
     assert(js.includes(marker), `futa05 build is missing "${marker}" — the online config did not reach the bundle`);
   }
+}
+
+// THE OFFLINE WORKER CAN READ THIS BUILD'S ENTRY (2026-12-05). The worker proves a saved page's build
+// is still on the site, and tells running pages about a new build, by reading the page's entry script.
+// It looked for `assets/index-…` while futa05 builds had been naming it `assets/main-…` since 28
+// November, so both were silently off on /test. Run the worker's OWN reader on the real page.
+if (channel === 'futa04' || channel === 'futa05') {
+  const worker = readFileSync(`${dir}/futa04-sw.js`, 'utf8');
+  const sandbox = { URL, Promise, setTimeout, clearTimeout, caches: {},
+    self: { registration: { scope: 'https://example.invalid/' }, addEventListener() {} } };
+  runInNewContext(`${worker}\n;globalThis.__entryOf = entryOf;`, sandbox);
+  const entry = sandbox.__entryOf(html);
+  assert(entry, 'the offline worker cannot find this build\'s entry script in index.html');
+  assert(existsSync(`${dir}/${entry}`), `the entry the offline worker reads (${entry}) is not in the build`);
 }
 
 console.log(`${channel}: asset isolation passed (${names.length} files)`);
