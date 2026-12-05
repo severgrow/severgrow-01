@@ -138,7 +138,7 @@ const open = async (url: string) => {
 }
 
 await browser.close();
-await closePreview(served);
+await closePreview(served.server);
 
 console.log('\nTAP BUDGET (counts gate; times at 4x slower CPU, for the record)');
 for (const r of rows) console.log(`  ${r.name.padEnd(36)} renders ${String(r.renders).padStart(2)} · mutations ${String(r.mutations).padStart(5)} · layouts ${String(r.layouts).padStart(3)} · style ${String(r.styles).padStart(3)} · tap ${r.tapMs ?? '—'} ms`);
