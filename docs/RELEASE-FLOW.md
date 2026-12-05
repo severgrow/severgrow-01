@@ -200,7 +200,8 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
     territory-challenges, living-territory, living-territory-ios, territory-final-polish, and
     (wired 2026-11-22, owner OK) undo-nudge, futa04-turn-rim, card-tip, cockpit-wait,
     cockpit-wait-ios, tab-icon, futa04-pile-back, profile-card, finish-altview, pile-spacing,
-    achievements-collect, pwa-launch.
+    achievements-collect, pwa-launch, activity-count, and (performance pass, 2026-12-05) tap-budget:
+    whole-page redraws and page changes per everyday tap, counted, with ceilings the pass lowers.
   The `-ios` suites use WebKit (the Safari engine), not physical-device automation. Promote still
   waits for CI on the `futa0.5-online` commit, which runs the **full** browser set.
 - `extra-regressions.yml`: admin-dashboard, online-stale-token-recovery, online-soak-teardown,
