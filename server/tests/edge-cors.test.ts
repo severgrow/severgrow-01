@@ -55,6 +55,21 @@ describe('CORS single source of truth', () => {
     expect(source).not.toContain("corsOrigin: PRODUCTION_CORS_ORIGIN");
   });
 
+  // EVERY ONLINE CALL PAID AN EXTRA ROUND TRIP (performance pass, 2026-12-05). Each request carries
+  // custom headers, so the browser asks permission (a preflight OPTIONS) before it — and with no
+  // max-age it may keep that answer for only 5 seconds, so nearly every call on a phone was two trips
+  // to the server. The permission now holds for two hours (Chromium's ceiling; other browsers cap it
+  // lower themselves). Both preflight paths share it through the one helper.
+  it('lets the browser remember a preflight answer for two hours, on both preflight paths', async () => {
+    const app = createFetchApp({
+      service: new MatchService({ storage: new MemoryStorage(), config: DEFAULT_SERVER_CONFIG }),
+      config: { ...DEFAULT_SERVER_CONFIG, corsOrigins: [PRODUCTION_CORS_ORIGIN] },
+    });
+    const fromApp = await app(new Request('https://duel.test/v1/world', { method: 'OPTIONS', headers: { origin: PRODUCTION_CORS_ORIGIN } }));
+    expect(fromApp.headers.get('access-control-max-age')).toBe('7200');
+    expect(corsPreflight(PRODUCTION_CORS_ORIGIN).headers.get('access-control-max-age')).toBe('7200');
+  });
+
   it('adds vary: origin for a locked origin but not for wildcard dev', () => {
     expect(corsHeaders('https://severgrow.github.io').vary).toBe('origin');
     expect(corsHeaders('*').vary).toBeUndefined();

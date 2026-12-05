@@ -36,11 +36,21 @@ export const corsOriginFor = (allowed: readonly string[], requestOrigin: string 
   return allowed[0] ?? PRODUCTION_CORS_ORIGIN;
 };
 
+/**
+ * How long a browser may reuse a preflight answer (seconds). Every duel request preflights (custom
+ * headers), and without this a browser keeps the answer for about 5 s, so almost every call from a
+ * phone cost two trips to the server (performance pass, 2026-12-05). Two hours is Chromium's
+ * ceiling; other browsers clamp it to their own. A request with a header the cached answer did not
+ * allow simply preflights again, so a later change to the lists above cannot be blocked by it.
+ */
+export const CORS_MAX_AGE_SECONDS = '7200';
+
 export const corsHeaders = (origin: string): Record<string, string> => {
   const headers: Record<string, string> = {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': CORS_ALLOWED_METHODS,
     'access-control-allow-headers': CORS_ALLOWED_HEADERS,
+    'access-control-max-age': CORS_MAX_AGE_SECONDS,
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
   };
