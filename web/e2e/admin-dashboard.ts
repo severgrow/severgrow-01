@@ -16,6 +16,7 @@ import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { createFetchApp } from '../../server/src/fetch-app.js';
 import { WORLD_CELLS } from '../../server/src/world.js';
 import { chainRouters, createFeedbackRouter, MemoryFeedbackStore } from '../../server/src/feedback/feedback.js';
+import { MemorySpeedStore } from '../../server/src/speed/speed.js';
 import { MemoryIdentityLinkStore } from '../../server/src/accounts/accounts.js';
 import { MatchService } from '../../server/src/service.js';
 import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
@@ -180,6 +181,9 @@ const startApi = async (): Promise<Seeded> => {
     pingDb: () => storage.ping(),
     log: (line) => logs.push(line),
     flags,
+    // The deployed server gives the Ops screen its speed reports (edge-entry.ts); without a store the
+    // summary answers 404 and the page logs it as a failed load (2026-12-05).
+    speed: new MemorySpeedStore(),
   });
   const app = createFetchApp({
     service,
@@ -563,6 +567,7 @@ const textOf = (page: Page): Promise<string> => page.evaluate(() => document.bod
   check('ops shows the overdue match', /most overdue/.test(opsText) && /Active, past deadline/.test(opsText));
   check('ops shows rules-version drift against the current rules', /Rules-version drift/.test(opsText));
   check('ops shows the guest-to-account funnel with its caveat', /Guest → account/.test(opsText));
+  check('ops reads the speed reports (none stored yet)', await settle(page, 'No speed reports yet'));
   await page.screenshot({ path: `${OUT}ops-desktop.png`, fullPage: true });
 
   // Live status (launch readiness, 2026-11-12): one line per check, the reason in words.
