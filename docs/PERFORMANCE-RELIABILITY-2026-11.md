@@ -1201,3 +1201,40 @@ browser suites below pass on it.
 
 Not re-run: the online soak, `territory-smooth` (nothing on the Planet changed), and anything on a
 real phone.
+
+### The room's light without a whole-page restyle (2026-12-05)
+
+**Found** with Chrome's style-invalidation trace of a Grow (`futa05`, 390, 4x CPU): the biggest
+style passes were 652 and 687 elements, 37–52 ms each, caused by "inline CSS style declaration was
+mutated" on `<html>`. The display's tone (amber at rest, green for a Grow's beat, red for a Bomb's)
+was published as four custom properties on `<html>`; custom properties are inherited, so every
+change restyled every element. Twice per Grow, four times per throw and the bot's turn.
+
+**Fix** (`28beba3e`, `player/light.ts`). The tone goes on `<html>` as `data-light-tone`; one
+generated rule gives its values only to the parts that read the light (`LIGHT_SCOPES`: the display's
+bloom, the chat and Match Intel keys, the board's target and painting layers, the outcome wash, the
+lesson pointer, the pause keys, the Planet's keys). Amber stays on `:root`. The same tone change now
+restyles 10–13 elements. `web/tests/light-scope.test.ts` reads every stylesheet and the CSS inside
+the modules and fails if a rule that reads `--light-*` is outside those parts. In the browser, every
+lit part shows each tone's exact values through a Grow, a Bomb and the bot's turn; `room-light`'s
+measured light is the same before and after (its seam check fails on both builds, as before).
+
+`web/e2e/motion-cost.ts` (`futa04`, 390×844, 4x CPU), 8 interleaved runs per build, before
+`29bb4856`, after `28beba3e`, median main-thread ms over Blast + Bomb + Huge cut + Bloom:
+
+| | before | after |
+| --- | --- | --- |
+| all four effects (task ms) | 5,978 (5,470–6,943) | 5,683 (5,487–6,296), −4.9% |
+| style / layout / script | 1,482 / 221 / 546 | 1,317 / 211 / 504 (style −11%) |
+| longest task (median) | 175 ms | 152 ms |
+| Blast / Bomb / Huge cut / Bloom | 1,509 / 1,668 / 1,919 / 921 | 1,383 / 1,630 / 1,854 / 859 |
+
+`web/e2e/tap-budget.ts` passes with the same counts (draw 3 / 359, grow 5 / 619, throw 18 / 2,144).
+
+**Checked, not a regression: `cold-start-slow` on CI.** The work branch's CI run of `29bb4856` failed
+it once ("after 12 s on the main menu: achievements took 2,576 ms, limit 2,500"); the same commit
+passed on `futa0.5-online`. The Planet's part of that visit read 383–819 ms in the 18 CI runs before
+it (722 and 751 ms on commits before this pass), and 1,207 ms in the failing run. Locally, 6 visits on
+each of 6 commits across the pass (4 cores): 608–703 ms, the same on every commit. Pinned to 2 cores
+(`taskset`), 15 visits each: median 717 ms before the pass and 742 ms after, ranges overlapping
+(519–851 and 365–891). One slow CI run, recorded rather than retried away: the limit stays.
