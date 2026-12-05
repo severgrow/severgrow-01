@@ -204,7 +204,11 @@ html.futa04-information[data-step='draw'] .dock #futa04-box > .piles {
 /* The Draw cockpit may visually overlap the empty Moves region on small phones.
    Its transparent group must not intercept the enlarged pile buttons. */
 html.futa04-information[data-step='draw'] .dock #futa04-box > .moves { pointer-events: none; }
-html.futa04-information[data-step='draw'] .dock #futa04-box > .moves > * { pointer-events: auto; }
+/* Its children by name, never `> *`: a rule keyed on the step that ends in "every element" made each
+   step change re-check the whole page (674 elements; web/tests/step-flag-restyle.test.ts). These are
+   all the move bar holds (app/match-render.ts): buttons, the empty-step note, the Bloom panel and
+   the placement list's counter. `:where()` keeps the old rule's weight. */
+html.futa04-information[data-step='draw'] .dock #futa04-box > .moves > :where(.btn, .note, .bloom-options, .list-pos) { pointer-events: auto; }
 html.futa04-information .dock #futa04-box > .piles > .pile {
   position: relative; inset: auto; grid-area: auto; width: var(--box-pile); height: 100%;
   margin: 0; flex: 0 0 var(--box-pile); min-width: 0;
