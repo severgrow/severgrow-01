@@ -1,5 +1,5 @@
 // Loaded only in Futa04. Rules, card identities and saved actions keep their existing names.
-import { bombText } from '../logic/bomb-text.js';
+import { renameText } from '../logic/bomb-text.js';
 import { CARD_FACES, cardArtUrl, cardArtUrls } from '../ui/card-art.js';
 import { CARD_STACK_SHADOW, cardStackPose } from '../ui/card-stack.js';
 import mossThrowInk from '../assets/cards/moss-throw-ink.webp?inline';
@@ -241,30 +241,39 @@ export function mountCards() {
   const attributes = ['aria-label', 'aria-description', 'title', 'alt'];
   // The board's SVG contains no Fruit wording. Its tiles are rebuilt during
   // play, so walking that entire subtree for text translation wastes work.
-  const excluded = (node: Node) => (node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement)?.closest('script, style, textarea, input, [contenteditable], #board, .match-chat, #match-chat-panel, #online-hub, #online-world-screen, #world-chat-list, [data-message-id], #profile-name, [data-player-text]');
+  const EXCLUDED = 'script, style, textarea, input, [contenteditable], #board, .match-chat, #match-chat-panel, #online-hub, #online-world-screen, #world-chat-list, [data-message-id], #profile-name, [data-player-text]';
+  const excluded = (node: Node) => (node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement)?.closest(EXCLUDED);
+  const renameAttributes = (element: Element) => {
+    if (!element.hasAttributes()) return;
+    for (const name of attributes) {
+      const before = element.getAttribute(name);
+      if (before !== null) { const after = renameText(before); if (after !== before) element.setAttribute(name, after); }
+    }
+  };
+  /**
+   * Many nodes are added on every tap (performance pass, 2026-12-05), so an added subtree is checked
+   * against the exclusions ONCE at its top (`closest`), then walked with every excluded element
+   * skipped along with everything inside it: the same nodes as checking each text's whole ancestry,
+   * at one `matches` per element. Texts without a word to rename are left at a glance (renameText).
+   */
   const translate = (node: Node) => {
     if (excluded(node)) return;
     if (node.nodeType === Node.TEXT_NODE) {
-      const before = node.nodeValue ?? '', after = bombText(before);
+      const before = node.nodeValue ?? '', after = renameText(before);
       if (after !== before) node.nodeValue = after;
       return;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
-    const element = node as Element;
-    for (const name of attributes) {
-      const before = element.getAttribute(name);
-      if (before !== null) { const after = bombText(before); if (after !== before) element.setAttribute(name, after); }
-    }
-    const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
-      acceptNode: text => excluded(text) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    const root = node as Element;
+    renameAttributes(root);
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.nodeType === Node.ELEMENT_NODE && (n as Element).matches(EXCLUDED) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
-    while (walk.nextNode()) translate(walk.currentNode);
-    for (const child of element.querySelectorAll('[aria-label], [aria-description], [title], [alt]')) {
-      if (excluded(child)) continue;
-      for (const name of attributes) {
-        const before = child.getAttribute(name);
-        if (before !== null) { const after = bombText(before); if (after !== before) child.setAttribute(name, after); }
-      }
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (n.nodeType === Node.TEXT_NODE) {
+        const before = n.nodeValue ?? '', after = renameText(before);
+        if (after !== before) n.nodeValue = after;
+      } else renameAttributes(n as Element);
     }
   };
   translate(document.body);
@@ -274,7 +283,7 @@ export function mountCards() {
       else if (record.type === 'characterData') translate(record.target);
       else if (record.type === 'attributes' && record.attributeName) {
         const node = record.target as Element, before = node.getAttribute(record.attributeName);
-        if (before !== null && !excluded(node)) { const after = bombText(before); if (after !== before) node.setAttribute(record.attributeName, after); }
+        if (before !== null && !excluded(node)) { const after = renameText(before); if (after !== before) node.setAttribute(record.attributeName, after); }
       }
     }
   }).observe(document.body, { subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:attributes });
