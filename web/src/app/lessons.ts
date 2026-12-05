@@ -34,6 +34,7 @@ import { EASE, MOTION } from '../logic/motion.js';
 import { guideKey, onboardGuide, revealTierFor } from '../logic/onboarding.js';
 import { NOTES_KEY, emptyNotes, noteEvent, notesSummary } from '../logic/playnotes.js';
 import type { NoteEvent, Notes } from '../logic/playnotes.js';
+import { scoreFitKey } from '../logic/score-fit-key.js';
 import type { Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
 import { throwPileAction } from '../logic/throw-pile.js';
@@ -1377,7 +1378,7 @@ export function mountLessons(app: LessonsHooks) {
     if (!busy()) app.smartCockpit?.score(app.session.view.score,app.session.view.opponentScore);
     $('score-you').textContent = String(app.shownScores[0]);
     $('score-bot').textContent = String(app.shownScores[1]);
-    const scoreKey = `${app.shownScores[0]}:${app.shownScores[1]}:${document.documentElement.className}`;
+    const scoreKey = scoreFitKey(app.shownScores, document.documentElement.className);
     if (scoreKey !== app.lastScoreFit) {
       app.lastScoreFit = scoreKey;
       app.fitHudNames();
