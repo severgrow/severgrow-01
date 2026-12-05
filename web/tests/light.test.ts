@@ -1,12 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   LIGHT_ANGLE,
   LIGHT_CAPS,
   LIGHT_TONES,
   bloomProfile,
   lightTone,
-  publishLight,
-  resetLightForTests,
   toneFor,
 } from '../src/player/light.js';
 import {
@@ -202,36 +200,5 @@ describe('the baked bloom geometry', () => {
   });
 });
 
-describe('publishing the tone on the root', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    resetLightForTests();
-  });
-
-  const fakeRoot = () => {
-    const values = new Map<string, string>();
-    const setProperty = vi.fn((name: string, value: string) => { values.set(name, value); });
-    vi.stubGlobal('document', { documentElement: { style: { setProperty } } });
-    return { setProperty, values };
-  };
-
-  it('writes core, bloom, angle and the capped rest opacity', () => {
-    const root = fakeRoot();
-    publishLight('green');
-    expect(root.values.get('--light-core')).toBe(LIGHT_TONES.green.core);
-    expect(root.values.get('--light-bloom')).toBe(LIGHT_TONES.green.bloom);
-    expect(root.values.get('--light-angle')).toBe(`${LIGHT_ANGLE}deg`);
-    expect(Number(root.values.get('--light-bloom-op'))).toBe(LIGHT_TONES.green.peak);
-  });
-
-  it('writes only when the tone changes, so the bloom cannot re-bake every frame', () => {
-    const root = fakeRoot();
-    publishLight('amber');
-    publishLight('amber');
-    publishLight('score'); // score is the same room colour as amber
-    expect(root.setProperty).toHaveBeenCalledTimes(4);
-    publishLight('red');
-    expect(root.setProperty).toHaveBeenCalledTimes(8);
-    expect(root.values.get('--light-core')).toBe(LIGHT_TONES.red.core);
-  });
-});
+// Publishing the tone (once per change, its exact values, only where the light is read):
+// web/tests/light-scope.test.ts.

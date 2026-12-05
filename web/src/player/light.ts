@@ -10,10 +10,12 @@
  *   bloom a LOW-ALPHA tint of that ink, for rims/shadows/halos — never a fill colour
  *   angle the direction of the soft falloff, degrees clockwise from +x
  *
- * `publishLight` puts the active tone on the root element as
- * `--light-core`, `--light-bloom`, `--light-angle` (and the capped rest opacity
- * `--light-bloom-op`). It writes only when the tone actually changes: the bloom must
- * never re-bake or change strength per frame.
+ * The active tone reaches CSS as `--light-core`, `--light-bloom`, `--light-angle` (and the
+ * capped rest opacity `--light-bloom-op`). `publishLight` names the tone on <html> as
+ * `data-light-tone`, and one generated rule (`lightToneCss`) gives its values to the parts of
+ * the page that read the light (`LIGHT_SCOPES`); amber, the resting tone, sits on :root. It
+ * writes only when the tone actually changes: the bloom must never re-bake or change strength
+ * per frame.
  *
  * Ownership colours are never replaced. The light only ever adds a low-alpha rim on top
  * of the owner's own material. A top-rank tile's glow is NOT part of this contract: it
@@ -120,23 +122,60 @@ export const bloomProfile = (t: number): number => {
   return Math.pow(1 - t, 1.5);
 };
 
+/**
+ * WHERE THE LIGHT IS READ. A custom property written on <html> is inherited by every element, so a
+ * tone change there made Chrome recompute the style of the WHOLE page (measured on a Grow at 4x CPU:
+ * a 652-element pass of 37-52 ms, twice per Grow and four times per throw and the opponent's turn).
+ * Only these parts read the light; each is small, and the tone's values are given to them alone:
+ *   #smart-led-bloom        the display's baked bloom (its rest, its alarm blink, its bezel catch)
+ *   #match-chat-toggle      the chat key's lit icon
+ *   #smart-context          the Match Intel key's lit ring
+ *   .l-over, .l-draw        the board's legal targets and the Bloom being painted
+ *   #futa04-outcome-light   the outcome's wash
+ *   #tutorial-focus         the lesson's pointer
+ *   #sheet-menu             the pause menu's lead keys
+ *   .world-grid, .world-key the Planet's keys
+ * Each is one id or class (so Chrome re-checks just those elements when the tone changes). A rule
+ * that reads `--light-*` anywhere else would stay amber during a beat: web/tests/light-scope.test.ts
+ * reads every stylesheet and fails on one.
+ */
+export const LIGHT_SCOPES = [
+  '#smart-led-bloom', '#match-chat-toggle', '#smart-context', '.l-over', '.l-draw', '#futa04-outcome-light', '#tutorial-focus',
+  '#sheet-menu', '.world-grid', '.world-key',
+] as const;
+
+const declarations = (spec: LightSpec): string =>
+  `--light-core:${spec.core};--light-bloom:${spec.bloom};--light-angle:${spec.angle}deg;--light-bloom-op:${spec.peak};`;
+
+/** The light as CSS: amber at rest on :root, every other tone on the lit parts only. */
+export const lightToneCss = (): string =>
+  [
+    `:root{${declarations(LIGHT_TONES.amber)}}`,
+    ...(Object.keys(LIGHT_TONES) as LightTone[]).filter((tone) => tone !== 'amber')
+      .map((tone) => `html[data-light-tone='${tone}'] :is(${LIGHT_SCOPES.join(',')}){${declarations(LIGHT_TONES[tone])}}`),
+  ].join('\n');
+
+const SHEET_ID = 'light-tones';
+
 let published: LightTone | null = null;
 /** The tone the DISPLAY owns. An outcome may borrow the room for its beat, then hand it back. */
 let displayTone: LightTone = 'amber';
 
 /**
- * Publish the active tone on the root element. Called when the display's mode (or an
- * outcome) changes — never per frame. Returns the contract it published.
+ * Publish the active tone. Called when the display's mode (or an outcome) changes — never per
+ * frame. The rule above is added with the first tone. Returns the contract it published.
  */
 export function publishLight(tone: LedTone | string): LightSpec {
   const key = toneFor(tone);
   const spec = LIGHT_TONES[key];
   if (published !== key && typeof document !== 'undefined') {
-    const root = document.documentElement;
-    root.style.setProperty('--light-core', spec.core);
-    root.style.setProperty('--light-bloom', spec.bloom);
-    root.style.setProperty('--light-angle', `${spec.angle}deg`);
-    root.style.setProperty('--light-bloom-op', String(spec.peak));
+    if (!document.getElementById(SHEET_ID)) {
+      const sheet = document.createElement('style');
+      sheet.id = SHEET_ID;
+      sheet.textContent = lightToneCss();
+      document.head.append(sheet);
+    }
+    document.documentElement.setAttribute('data-light-tone', key);
   }
   published = key;
   return spec;
