@@ -62,3 +62,27 @@ it('no module of the app imports the card styling directly (it stays out of the 
   walk(root);
   expect(offenders).toEqual([]);
 });
+
+it("the faces' classes land in a task of their own, and a match waits until they have", async () => {
+  // Once the faces loaded after the menu, the classes they switch on (a whole-page restyle) were added
+  // in the decode's continuation, which WebKit can run inside a rendering step while resize observers
+  // are delivered: the hand and the HUD resized where the browser could not report it, a page error
+  // ("ResizeObserver loop completed with undelivered notifications", art-lab-ios, 2026-12-06).
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  try {
+    const added: string[] = [];
+    vi.stubGlobal('Image', class { decoding = ''; src = ''; decode() { return Promise.resolve(); } });
+    vi.stubGlobal('window', { addEventListener: () => undefined, setTimeout: () => 0 });
+    vi.stubGlobal('document', { documentElement: { classList: { add: (...names: string[]) => { added.push(...names); } } } });
+    const { preloadCardArt } = await import('../src/player/card-art-load.js');
+    let settled = false;
+    void preloadCardArt().then(() => { settled = true; });
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(added, 'nothing is restyled in the decode continuation').toEqual([]);
+    expect(settled, 'a match does not deal before the faces are on').toBe(false);
+    vi.runAllTimers();
+    for (let i = 0; i < 3; i++) await Promise.resolve();
+    expect(added).toContain('futa04-card-art-ready');
+    expect(settled).toBe(true);
+  } finally { vi.useRealTimers(); }
+});
