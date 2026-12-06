@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  AWAKE_LOOPS, IDLE_SLEEP_MS, RESTING_LOOPS, loopName, mountIdleSleep, restsWhenIdle,
+  AWAKE_LOOPS, FINISH_LEAD_MS, IDLE_SLEEP_MS, RESTING_LOOPS, loopName, mountIdleSleep, restsWhenIdle,
 } from '../src/ui/idle-sleep.js';
 
 type Timing = { delay: number; duration: number; iterations: number; fill: string; direction: string };
@@ -19,7 +19,7 @@ class Loop {
   animationName?: string;
   id = '';
   playbackRate = 1;
-  startTime: number;
+  start: number;
   hold: number | null = null;
   cancelled = false;
   timing: Timing;
@@ -27,14 +27,16 @@ class Loop {
   constructor(name: string, t: Partial<Timing> & { startedAt?: number; css?: boolean } = {}) {
     if (t.css === false) this.id = name; else this.animationName = name;
     this.timing = { delay: t.delay ?? 0, duration: t.duration ?? 1000, iterations: t.iterations ?? Infinity, fill: t.fill ?? 'none', direction: t.direction ?? 'normal' };
-    this.startTime = t.startedAt ?? Date.now();
+    this.start = t.startedAt ?? Date.now();
   }
-  private raw() { return this.hold ?? Date.now() - this.startTime; }
+  private raw() { return this.hold ?? Date.now() - this.start; }
+  /** Empty while paused or cancelled, as in the browser. */
+  get startTime(): number | null { return this.cancelled || this.hold !== null ? null : this.start; }
   private get end() { return this.timing.delay + this.timing.iterations * this.timing.duration; }
   get currentTime(): number | null { return this.cancelled ? null : Math.min(this.raw(), this.end); }
   set currentTime(v: number | null) {
     if (v === null) return;
-    if (this.hold !== null) this.hold = v; else this.startTime = Date.now() - v;
+    if (this.hold !== null) this.hold = v; else this.start = Date.now() - v;
   }
   get playState() {
     if (this.cancelled) return 'idle';
@@ -44,8 +46,15 @@ class Loop {
   pause() { this.log.push('pause'); this.hold = this.currentTime; }
   play() {
     this.log.push('play');
-    if (this.hold !== null) { this.startTime = Date.now() - this.hold; this.hold = null; }
-    else if (this.raw() >= this.end) this.startTime = Date.now();
+    if (this.hold !== null) { this.start = Date.now() - this.hold; this.hold = null; }
+    else if (this.raw() >= this.end) this.start = Date.now();
+  }
+  /** Jump to the end and hold it (an endless loop cannot finish: the browser throws). */
+  finish() {
+    this.log.push('finish');
+    if (!Number.isFinite(this.end)) throw new Error('InvalidStateError: an endless animation cannot finish');
+    this.hold = null;
+    this.start = Date.now() - this.end;
   }
   /** Where in its beat the loop shows right now: 0 = the beat's own start (its resting pose). */
   phase() {
@@ -66,7 +75,11 @@ class Loop {
 const page = (loops: Loop[], onRest?: (resting: boolean) => void) => {
   const win = new EventTarget() as EventTarget & Window;
   Object.assign(win, { setTimeout: globalThis.setTimeout.bind(globalThis), clearTimeout: globalThis.clearTimeout.bind(globalThis) });
-  const doc = Object.assign(new EventTarget(), { hidden: false, defaultView: win, getAnimations: () => loops.filter((l) => !l.cancelled) });
+  const doc = Object.assign(new EventTarget(), {
+    hidden: false, defaultView: win, getAnimations: () => loops.filter((l) => !l.cancelled),
+    // The fake loops keep their start on the same clock as the page's timeline.
+    timeline: { get currentTime() { return Date.now(); } },
+  });
   const dispose = mountIdleSleep({ doc: doc as unknown as Document, win, now: () => Date.now(), onRest });
   const touch = (type = 'pointerdown') => win.dispatchEvent(new Event(type));
   return { win, doc, dispose, touch };
@@ -107,6 +120,69 @@ describe('idle sleep: the endless decoration rests when nobody is touching', () 
     expect(breath.phase()).toBe(0);
     expect(scroll.log).toEqual([]);
     expect(once.log).toEqual([]);
+    t.dispose();
+  });
+
+  // Chromium draws every frame for about 40 ms before a finite animation ends, restyling every
+  // animated element each time: measured (2026-12-06, board, 4x CPU) 4–6 frames for each loop that
+  // finishes its beat. Ending the beat in one step just before that costs one frame instead.
+  it('a loop ends its beat in one step just before the browser would start drawing for it', () => {
+    expect(FINISH_LEAD_MS).toBeGreaterThan(40);
+    expect(FINISH_LEAD_MS).toBeLessThanOrEqual(80);
+    const breath = new Loop('hand-breath-a6', { duration: 1000 });
+    const t = page([breath]);
+    vi.advanceTimersByTime(IDLE_SLEEP_MS + 249); // 20.249 s: the beat ends at 21 s
+    vi.advanceTimersByTime(1000 - 249 - FINISH_LEAD_MS - 1);
+    expect(breath.log).not.toContain('finish');
+    expect(breath.playState).toBe('running');
+    vi.advanceTimersByTime(1);
+    expect(breath.log.at(-1)).toBe('finish');
+    expect(breath.playState).toBe('finished');
+    expect(breath.phase()).toBe(0); // the beat's own end: the resting pose
+    t.touch(); // the old rhythm begins its next beat at 21 s: it comes back then, with no jump
+    vi.advanceTimersByTime(FINISH_LEAD_MS);
+    expect(breath.playState).toBe('running');
+    expect(breath.timing.iterations).toBe(Infinity);
+    expect(breath.phase()).toBe(0);
+    t.dispose();
+  });
+
+  it('a touch before the early end keeps the loop going, and nothing ends it later', () => {
+    const breath = new Loop('hand-breath-a6', { duration: 1000 });
+    const t = page([breath]);
+    vi.advanceTimersByTime(IDLE_SLEEP_MS + 249);
+    t.touch();
+    vi.advanceTimersByTime(5_000);
+    expect(breath.log).not.toContain('finish');
+    expect(breath.playState).toBe('running');
+    t.dispose();
+  });
+
+  it('on a hidden page a loop is left to end its beat by itself', () => {
+    const breath = new Loop('hand-breath-a6', { duration: 1000 });
+    const t = page([breath]);
+    vi.advanceTimersByTime(IDLE_SLEEP_MS + 249);
+    t.doc.hidden = true; t.doc.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(2_000);
+    expect(breath.log).not.toContain('finish');
+    expect(breath.playState).toBe('finished'); // it still ended its beat and holds it
+    t.dispose();
+  });
+
+  it('a loop someone else paused, removed or gave other timing is not ended early', () => {
+    const held = new Loop('hand-breath-a5', { duration: 1000 });
+    const gone = new Loop('hand-breath-a7', { duration: 1000 });
+    const retimed = new Loop('hand-breath-a8', { duration: 1000 });
+    const t = page([held, gone, retimed]);
+    vi.advanceTimersByTime(IDLE_SLEEP_MS + 249);
+    held.pause();
+    gone.cancelled = true;
+    retimed.timing.iterations = Infinity;
+    vi.advanceTimersByTime(2_000);
+    for (const loop of [held, gone]) expect(loop.log).not.toContain('finish');
+    expect(retimed.log).not.toContain('finish');
+    expect(held.playState).toBe('paused');
+    expect(retimed.playState).toBe('running');
     t.dispose();
   });
 
@@ -243,6 +319,40 @@ describe('idle sleep: the endless decoration rests when nobody is touching', () 
     expect(fresh.log).toEqual([]);
     vi.advanceTimersByTime(20);
     expect(fresh.log.length).toBe(1);
+    t.dispose();
+  });
+
+  it('a loop that starts late in another loop\'s twenty seconds still gets all of its own', () => {
+    const loops: Loop[] = [];
+    const t = page(loops);
+    vi.advanceTimersByTime(IDLE_SLEEP_MS + 100); // the page rests at 20 s
+    vi.advanceTimersByTime(4_900);
+    const first = new Loop('idle-urgency-draw', { duration: 1200 }); // 25 s
+    loops.push(first); t.doc.dispatchEvent(new Event('animationstart'));
+    vi.advanceTimersByTime(15_000);
+    const late = new Loop('cue-glow', { duration: 1200 }); // 40 s: the board came up without a touch
+    loops.push(late); t.doc.dispatchEvent(new Event('animationstart'));
+    vi.advanceTimersByTime(5_000 + 10); // 45 s: the first one has had its twenty seconds
+    expect(first.log.length).toBe(1);
+    expect(late.log).toEqual([]);
+    vi.advanceTimersByTime(15_000 - 20); // still under twenty seconds for the late one
+    expect(late.log).toEqual([]);
+    vi.advanceTimersByTime(20);
+    expect(late.log.length).toBe(1);
+    t.dispose();
+  });
+
+  it('a loop that began a few seconds before the page went quiet gets its twenty seconds too', () => {
+    const loops = [new Loop('hand-breath-a6', { startedAt: 0 })];
+    const t = page(loops);
+    vi.advanceTimersByTime(15_000);
+    const cue = new Loop('cue-glow', { duration: 1200 }); // my turn came round at 15 s, untouched
+    loops.push(cue);
+    vi.advanceTimersByTime(IDLE_SLEEP_MS - 15_000 + 10); // 20 s: the page rests
+    expect(loops[0]!.log.length).toBe(1);
+    expect(cue.log).toEqual([]);
+    vi.advanceTimersByTime(15_000);
+    expect(cue.log.length).toBe(1);
     t.dispose();
   });
 

@@ -4,8 +4,9 @@
  * board's glints and warm pass, the dust. Measured (2026-12-06, 390×844, board on my turn, 25 s with
  * no touch): 25 endless animations still running.
  *
- * After IDLE_SLEEP_MS with no touch, key, wheel or mouse move, every endless DECORATIVE loop finishes
- * the beat it is on and rests in that beat's own pose (nothing jumps, nothing freezes half-lit). The
+ * After IDLE_SLEEP_MS with no touch, key, wheel or mouse move, every endless DECORATIVE loop that has
+ * itself run that long (one that began later, say my turn came round untouched, waits for its own
+ * IDLE_SLEEP_MS) finishes the beat it is on and rests in that beat's own pose (nothing jumps, nothing freezes half-lit). The
  * first touch brings each back at the moment its old rhythm would begin a beat, so a staggered wave
  * stays staggered. Loops that CARRY INFORMATION never rest (AWAKE_LOOPS): the LED's scrolling text,
  * waiting dots, a key that is working, the live clock's last seconds, a recording dot.
@@ -16,7 +17,10 @@
  * Engine facts this relies on (measured in Chromium and WebKit, 2026-12-06): an endless CSS or script
  * animation given a finite `iterations` finishes and HOLDS its end with `fill: forwards`; given
  * `Infinity` back, it would jump to wherever its old start time says, so the wake puts its time
- * back to the held end itself.
+ * back to the held end itself. Chromium draws every frame for about 40 ms before a finite animation
+ * ends and restyles every animated element on each one (measured 2026-12-06, board, 4x CPU: 4–6
+ * frames for each loop finishing its beat), so each beat is ended in one step just before that
+ * (FINISH_LEAD_MS): one frame per loop instead.
  */
 
 export const IDLE_SLEEP_MS = 20_000;
@@ -24,6 +28,9 @@ export const IDLE_SLEEP_MS = 20_000;
  *  has 46–72 s beats; a slow drift held still does not read as a freeze, and finishing would keep the
  *  page painting for up to a minute). */
 export const LONGEST_FINISH_MS = 6_000;
+/** How early a beat is ended in one step: past Chromium's 40 ms of drawing before an animation ends,
+ *  and under four frames of the beat's very end, where the loops ease to rest. */
+export const FINISH_LEAD_MS = 60;
 
 /** Endless loops that carry information: they never rest. */
 export const AWAKE_LOOPS: ReadonlySet<string> = new Set([
@@ -79,16 +86,19 @@ type Timing = { delay?: number; duration?: number | string; iterations?: number;
 export type SleepyAnimation = {
   playState: string;
   currentTime: number | null | CSSNumberish;
+  /** Empty while paused or after the animation was removed. */
+  startTime?: number | null | CSSNumberish;
   playbackRate?: number;
   id?: string;
   animationName?: string;
   effect: {
     getTiming(): Timing;
-    getComputedTiming(): { currentIteration?: number | null };
+    getComputedTiming(): { currentIteration?: number | null; endTime?: number | CSSNumberish };
     updateTiming(timing: Partial<Timing>): void;
   } | null;
   pause(): void;
   play(): void;
+  finish(): void;
 };
 
 export const loopName = (a: Animation | SleepyAnimation): string => {
@@ -131,6 +141,9 @@ const settle = (a: SleepyAnimation, now: number): Rest => {
   };
 };
 
+/** The page time at which a settled beat ends. */
+const beatEnd = (rest: Extract<Rest, { kind: 'beat' }>): number => rest.at + rest.delay + rest.beats * rest.duration - rest.local;
+
 /** How long a rested loop waits for its old rhythm to begin a beat (an alternating loop waits for a
  *  beat that goes the same way as the one it will play). */
 const msToNextBeat = (rest: Extract<Rest, { kind: 'beat' }>, now: number): number => {
@@ -165,6 +178,7 @@ export const mountIdleSleep = (options: Options = {}): (() => void) => {
   const idleMs = options.idleMs ?? IDLE_SLEEP_MS;
   const resting = new Map<SleepyAnimation, Rest>();
   const returning = new Map<SleepyAnimation, number>();
+  const finishing = new Map<SleepyAnimation, number>();
   let asleep = false;
   let lastInput = now();
   let timer: number | null = null;
@@ -190,13 +204,41 @@ export const mountIdleSleep = (options: Options = {}): (() => void) => {
     for (const pending of returning.values()) win.clearTimeout(pending);
     returning.clear();
     const at = now();
+    const clock = time(doc.timeline?.currentTime);
+    let wait = Infinity;
     for (const animation of doc.getAnimations() as unknown as SleepyAnimation[]) {
       if (resting.has(animation) || !restsWhenIdle(animation)) continue;
-      resting.set(animation, settle(animation, at));
+      // Every loop gets IDLE_SLEEP_MS of its own: one that began after the last touch waits until it
+      // has had them (one that has not started yet counts as just begun).
+      const began = time(animation.startTime);
+      const age = clock === null ? Infinity : began === null ? 0 : clock - began;
+      if (age < idleMs) { wait = Math.min(wait, idleMs - age); continue; }
+      const rest = settle(animation, at);
+      resting.set(animation, rest);
+      if (rest.kind === 'beat') finishing.set(animation, win.setTimeout(() => finishEarly(animation, rest), Math.max(0, beatEnd(rest) - FINISH_LEAD_MS - at)));
     }
+    if (wait < Infinity) arm(wait);
+  };
+  /** End the beat in one step. A hidden page (the hidden-tab pause holds it), a loop someone else
+   *  paused or removed, or one given other timing is left alone. Reads only what does not make the
+   *  browser restyle the page first: on a CSS animation `playState` and `getTiming()` both do
+   *  (measured in Chromium, 2026-12-06), which would cost a restyle of every animated element. */
+  const finishEarly = (animation: SleepyAnimation, rest: Rest) => {
+    finishing.delete(animation);
+    if (doc.hidden || !asleep || resting.get(animation) !== rest || rest.kind !== 'beat') return;
+    if (time(animation.startTime) === null || !animation.effect) return;
+    const endTime = time(animation.effect.getComputedTiming().endTime);
+    const local = time(animation.currentTime);
+    if (endTime === null || local === null || local >= endTime) return;
+    try { animation.finish(); } catch { /* it cannot end early: it ends by itself */ }
+  };
+  const stopFinishing = () => {
+    for (const pending of finishing.values()) win.clearTimeout(pending);
+    finishing.clear();
   };
   const wake = () => {
     asleep = false;
+    stopFinishing();
     options.onRest?.(false);
     const at = now();
     for (const [animation, rest] of resting) {
@@ -219,7 +261,8 @@ export const mountIdleSleep = (options: Options = {}): (() => void) => {
     arm(idleMs);
   };
   // Something new began while the page rests (my turn came round, a lamp lit): it gets its own
-  // IDLE_SLEEP_MS before it rests too. CSS loops announce themselves; nothing ticks meanwhile.
+  // IDLE_SLEEP_MS before it rests too (sleep() checks each loop's age and comes back for the
+  // youngest). CSS loops announce themselves; nothing ticks meanwhile.
   const onStart = () => { if (asleep) arm(idleMs); };
   const onVisibility = () => {
     if (doc.hidden) { disarm(); return; }
@@ -239,6 +282,7 @@ export const mountIdleSleep = (options: Options = {}): (() => void) => {
     doc.removeEventListener('visibilitychange', onVisibility);
     win.removeEventListener('pageshow', onVisibility);
     disarm();
+    stopFinishing();
     for (const pending of returning.values()) win.clearTimeout(pending);
     returning.clear();
     for (const [animation, rest] of resting) resume(animation, rest);
