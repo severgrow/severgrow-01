@@ -10,12 +10,21 @@ import type { Platform } from './planner.js';
 
 export const SITE = 'futasaku.com';
 
+/**
+ * EACH APP GETS ITS OWN WORDS (owner, 2026-12-06). What is pasted under a clip on one app:
+ * `caption` without the hashtags, `full` with them, and the comment to pin first, if the app has a
+ * use for one.
+ */
+export type AppWords = { caption: string; hashtags: string[]; full: string; firstComment: string | null };
+
 export type PostKit = {
   caption: string;
   hashtags: string[];
-  /** The caption and hashtags together, ready to paste. */
+  /** The caption and hashtags together, ready to paste (TikTok's words). */
   full: string;
   pinnedComment: string;
+  /** The words for each app, ready to paste there. */
+  forApp: Record<Platform, AppWords>;
   /** For clips that ask a question: the answer, to reply with later. */
   answerReply: string | null;
   /** YouTube Shorts title (100 characters at most). */
@@ -28,6 +37,12 @@ export type PostKit = {
  * player's first visit, so the admin page's "New-player sources" shows `tiktok-p014`.
  */
 export const trackedLink = (platform: Platform, clipId: string): string => `https://${SITE}/?from=${platform}&c=${clipId}`;
+
+/**
+ * The one link for an app's PROFILE ("link in bio"). A caption's address cannot be tapped on
+ * Instagram or TikTok, so that is where a viewer really goes; the game stores it as the app's tag.
+ */
+export const bioLink = (platform: Platform): string => `https://${SITE}/?from=${platform}`;
 
 /** The source tag the game records for a tracked link (see web/src/logic/activity-queue.ts). */
 export const sourceTagFor = (platform: Platform, clipId: string): string => `${platform}-${clipId}`;
@@ -99,6 +114,45 @@ const captionFor = (s: ClipScript): string => {
   }
 };
 
+/** What the game is, in the words people type into a search box. One sentence, true of every clip. */
+const WHAT_IT_IS = 'FUTASAKU is a free strategy game of cards and tiles on a small hex board, played in the browser.';
+
+/** What this clip shows, in one plain sentence (Instagram reads the caption to decide who sees a clip). */
+const WHAT_IT_SHOWS: Readonly<Record<ClipScript['format'], string>> = Object.freeze({
+  spot: 'A real position from a real game: one move is clearly the best.',
+  flip: 'One real move, and most of the board changes hands.',
+  comeback: 'A real game that looked lost until the last move.',
+  emh: 'Three real positions, from easy to hard.',
+  ab: 'Two real moves from one position. Only one is right.',
+  blitz: 'A real 30 second turn, with the clock running.',
+  howto: 'The rules in 15 seconds: match cards, place tiles, bomb theirs.',
+  close: 'A real game where the perfect move was one card away.',
+  story: 'Two real turns in a row, exactly as they were played.',
+  saga: 'Three real turns in a row, exactly as they were played.',
+});
+
+/** The line that sends an Instagram viewer to the profile: an address in a caption there is dead text. */
+export const LINK_IN_BIO = 'Play free: link in bio.';
+
+const appWords = (caption: string, hashtags: string[], firstComment: string | null): AppWords => ({ caption, hashtags, full: `${caption}\n\n${hashtags.join(' ')}`, firstComment });
+
+/**
+ * The words for each app:
+ *   - TikTok: the question (comments are what its feed rewards) and the hashtags; the address goes
+ *     in a pinned first comment.
+ *   - Instagram: the question, then what the game is and what the clip shows in plain words (the
+ *     caption is what Instagram searches), then "link in bio". Never an address: it cannot be tapped.
+ *   - YouTube Shorts: the question and the address in words (a description shows it).
+ */
+const wordsFor = (s: ClipScript, caption: string, hashtags: string[], pinnedComment: string): Record<Platform, AppWords> => ({
+  tiktok: appWords(caption, hashtags, pinnedComment),
+  ig: appWords([caption, `${WHAT_IT_SHOWS[s.format]} ${WHAT_IT_IS}`, LINK_IN_BIO].join('\n\n'), hashtags, null),
+  yt: appWords(`${caption}\n\nPlay free: ${SITE}`, hashtags, pinnedComment),
+});
+
+/** What a tap copies: the words of the app that was tapped; "Save video" (no app) copies TikTok's. */
+export const wordsToCopy = (kit: PostKit, target: Platform | null): string => (target ? kit.forApp[target].full : kit.full);
+
 const titleFor = (s: ClipScript): string => {
   const pad = String(s.number).padStart(3, '0');
   const base: Record<ClipScript['format'], string> = {
@@ -128,16 +182,21 @@ export const postKit = (s: ClipScript): PostKit => {
       ? `Answers: ${s.facts.answer}. How many did you get?`
       : `Answer: ${s.facts.answer}${s.format === 'ab' ? '' : ` (${s.facts.wins ? 'it wins the game' : `the score goes from ${s.facts.scoreBefore.join(':')} to ${s.facts.scoreAfter.join(':')}`})`}. Did you see it?`;
   const links = Object.fromEntries(PLATFORMS.map((p) => [p, trackedLink(p, s.id)])) as Record<Platform, string>;
+  const pinnedComment = `Play it free: ${SITE}, no download`;
   return {
     caption,
     hashtags,
     full: `${caption}\n\n${hashtags.join(' ')}`,
-    pinnedComment: `Play it free: ${SITE}, no download`,
+    pinnedComment,
+    forApp: wordsFor(s, caption, hashtags, pinnedComment),
     answerReply,
     title: titleFor(s),
     links,
   };
 };
+
+/** The short name of each app, as the captions file and the post kit head its words. */
+export const APP_NAME: Readonly<Record<Platform, string>> = Object.freeze({ tiktok: 'TikTok', ig: 'Instagram', yt: 'Shorts' });
 
 /** One clip's lines in the batch's captions file. */
 export const captionsEntry = (s: ClipScript, kit: PostKit = postKit(s)): string =>
@@ -151,4 +210,5 @@ export const captionsEntry = (s: ClipScript, kit: PostKit = postKit(s)): string 
     `Link (TikTok):  ${kit.links.tiktok}`,
     `Link (Shorts):  ${kit.links.yt}`,
     `Link (Reels):   ${kit.links.ig}`,
+    ...PLATFORMS.flatMap((p) => [`For ${APP_NAME[p]}:`, ...kit.forApp[p].full.split('\n').map((line) => `  ${line}`)]),
   ].join('\n');

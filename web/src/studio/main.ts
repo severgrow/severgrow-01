@@ -20,10 +20,10 @@ import { FORMATS, FORMAT_INFO, FRAME, WIN_ENDING_FORMATS, buildAnswerScript, bui
 import type { ClipScript, FormatId } from '../../../src/studio/script.js';
 import { SPEEDS, cleanSpeed, playedMs, scriptTime, soundAtSpeed } from '../../../src/studio/speed.js';
 import {
-  PLATFORMS, PLATFORM_NAME, acceptPlan, logPost, momentsFor, parseState, planWeek, recommend, removePost, statsBy, usedMomentIds,
+  PLATFORMS, PLATFORM_NAME, acceptPlan, chooseHook, hookReport, logPost, momentsFor, parseState, planWeek, recommend, removePost, statsBy, usedMomentIds,
 } from '../../../src/studio/planner.js';
 import type { PlannedClip, Platform, StudioState } from '../../../src/studio/planner.js';
-import { captionsEntry, postKit, sharePlan, sourceTagFor } from '../../../src/studio/postkit.js';
+import { APP_NAME, bioLink, captionsEntry, postKit, sharePlan, sourceTagFor, wordsToCopy } from '../../../src/studio/postkit.js';
 import { SHARE_APP, SHARE_TARGETS, UPLOAD_URL, shareLabel, shareStatus } from '../../../src/studio/share.js';
 import type { ShareTarget, ShareView } from '../../../src/studio/share.js';
 import type { PostKit } from '../../../src/studio/postkit.js';
@@ -336,8 +336,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
           used.add(m.id);
           boards.add(String(m.level ?? 'practice'));
         }
-        const hooksCount = hooksFor(format, picks).length;
-        const clip: PlannedClip = { id: `${FORMAT_INFO[format].code}${String(number).padStart(3, '0')}`, format, number, momentIds: picks.map((m) => m.id), hookVariant: (number - 1) % hooksCount, hookText: '', difficulty: format === 'spot' || format === 'blitz' ? picks[0]!.difficulty : null, day: 0, made: todayText() };
+        // the posting log chooses the hook line, as for a generated week (chooseHook)
+        const hookVariant = chooseHook(state, format, hooksFor(format, picks), number).variant;
+        const clip: PlannedClip = { id: `${FORMAT_INFO[format].code}${String(number).padStart(3, '0')}`, format, number, momentIds: picks.map((m) => m.id), hookVariant, hookText: '', difficulty: format === 'spot' || format === 'blitz' ? picks[0]!.difficulty : null, day: 0, made: todayText() };
         drafts.push(makeItem(clip, picks, false));
         number++;
       }
@@ -389,7 +390,17 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const madeFor = (item: Item): Made | undefined => made.get(item.script)?.get(videoKey());
   /** The video being made now, for the buttons' progress. */
   let making: { item: Item; percent: number; step: string } | null = null;
-  const captionCopied = new WeakSet<ClipScript>();
+  // EACH APP GETS ITS OWN WORDS (owner, 2026-12-06): a tap copies the words of the app that was
+  // tapped ("Save video" copies TikTok's). Which app's words the clipboard holds is remembered per
+  // clip, so a message never says "paste it" about the other app's caption.
+  const captionCopied = new WeakMap<ClipScript, ShareTarget | null>();
+  const copyWords = async (item: Item, target: ShareTarget | null): Promise<boolean> => {
+    const ok = await copyQuietly(wordsToCopy(item.kit, target));
+    if (ok) captionCopied.set(item.script, target);
+    return ok;
+  };
+  /** True when the clipboard holds the words for this app (copied now, or by an earlier tap). */
+  const holdsWordsFor = (item: Item, target: ShareTarget): boolean => captionCopied.get(item.script) === target;
   const shareButtons = new Map<ShareTarget, HTMLButtonElement>();
   let saveButton: HTMLButtonElement | null = null;
 
@@ -399,6 +410,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     percent: making?.item === item ? making.percent : 0,
     ...(making?.item === item ? { step: making.step } : {}),
     copied: captionCopied.has(item.script),
+    ...(captionCopied.get(item.script) ? { copiedApp: SHARE_APP[captionCopied.get(item.script)!] } : {}),
   });
   /** Progress, written straight into the open panel's buttons and line (no repaint per frame). */
   const showProgress = (item: Item): void => {
@@ -419,7 +431,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   };
 
   /** Make the clip's video (the first tap). The tap itself copies the caption, while it still counts. */
-  const makeVideo = (item: Item, then: (have: Made) => void): void => {
+  const makeVideo = (item: Item, target: ShareTarget | null, then: (have: Made) => void): void => {
     if (busy) {
       note(making ? `Still making the video (${Math.round(making.percent)}%). Tap again when it is ready.` : 'Another export is running. Tap again when it has finished.');
       return;
@@ -428,9 +440,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       note(support.reason);
       return;
     }
-    void copyQuietly(item.kit.full).then((ok) => {
-      if (ok) captionCopied.add(item.script);
-    });
+    void copyWords(item, target);
     const key = videoKey();
     busy = true;
     making = { item, percent: 0, step: 'starting' };
@@ -466,7 +476,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const app = SHARE_APP[target];
     const have = madeFor(item);
     if (!have) {
-      makeVideo(item, (ready) => {
+      makeVideo(item, target, (ready) => {
         const plan = sharePlan(canShareVideo(), ready.sound);
         note(`${shareStatus({ ...viewOf(item), phase: 'ready' })}${plan.warning ? ` ${plan.warning}` : ''}`);
       });
@@ -477,12 +487,12 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const plan = sharePlan(canShareVideo(), have.sound);
     if (plan.way === 'sheet') {
       const sharing = navigator.share({ files: [have.file] });
-      const copying = copyQuietly(item.kit.full);
+      const copying = copyWords(item, target);
       sharing
         .then(async () => {
-          const copied = (await copying) || captionCopied.has(item.script);
+          const copied = (await copying) || holdsWordsFor(item, target);
           const logged = markPosted(item, target);
-          note(`Shared. ${copied ? `The caption is copied: paste it in ${app}.` : 'Copy the caption from the post kit.'}${logged ? ` Logged as posted on ${app} today in the Planner.` : ''}`);
+          note(`Shared. ${copied ? `The caption for ${app} is copied: paste it there.` : `Copy the caption for ${app} from the post kit.`}${logged ? ` Logged as posted on ${app} today in the Planner.` : ''}`);
           if (open === item) paintSide(item);
         })
         .catch((err: unknown) => note(err instanceof Error && err.name === 'AbortError'
@@ -492,10 +502,10 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     }
     download(`${item.clip.id}.mp4`, have.bytes, 'video/mp4');
     window.open(UPLOAD_URL[target], '_blank', 'noopener');
-    void copyQuietly(item.kit.full).then((ok) => {
+    void copyWords(item, target).then((ok) => {
       const logged = markPosted(item, target);
       const where = target === 'ig' ? 'Instagram is open: press Create and drop the file in.' : `${app}'s upload page is open: drop the file in.`;
-      note(`The video is saved and ${where} ${ok || captionCopied.has(item.script) ? 'The caption is copied: paste it there.' : 'Copy the caption from the post kit.'}${logged ? ` Logged as posted on ${app} today in the Planner; remove it there if you do not post.` : ''}`);
+      note(`The video is saved and ${where} ${ok || holdsWordsFor(item, target) ? `The caption for ${app} is copied: paste it there.` : `Copy the caption for ${app} from the post kit.`}${logged ? ` Logged as posted on ${app} today in the Planner; remove it there if you do not post.` : ''}`);
       if (open === item) paintSide(item);
     });
   };
@@ -508,7 +518,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     };
     const have = madeFor(item);
     if (have) save(have);
-    else makeVideo(item, save);
+    else makeVideo(item, null, save);
   };
 
   const exportBatch = async (chosen: Item[]): Promise<void> => {
@@ -518,7 +528,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     try {
       const files: { name: string; data: Uint8Array }[] = [];
       const lines: string[] = [];
-      const rows: string[] = ['file,format,caption,hashtags,shorts_title,pinned_comment,answer_reply,link_tiktok,link_shorts,link_reels'];
+      const rows: string[] = ['file,format,caption,hashtags,shorts_title,pinned_comment,answer_reply,link_tiktok,link_shorts,link_reels,for_tiktok,for_instagram,for_shorts'];
       for (const [n, item] of chosen.entries()) {
         const label = `Clip ${n + 1} of ${chosen.length} (${item.clip.id})`;
         const out = await exportOne(item.script, false, label);
@@ -531,7 +541,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
         }
         lines.push(captionsEntry(item.script, item.kit));
         const k = item.kit;
-        rows.push([`${item.clip.id}.mp4`, FORMAT_INFO[item.clip.format].name, k.caption, k.hashtags.join(' '), k.title, k.pinnedComment, k.answerReply ?? '', k.links.tiktok, k.links.yt, k.links.ig].map(csvCell).join(','));
+        rows.push([`${item.clip.id}.mp4`, FORMAT_INFO[item.clip.format].name, k.caption, k.hashtags.join(' '), k.title, k.pinnedComment, k.answerReply ?? '', k.links.tiktok, k.links.yt, k.links.ig, k.forApp.tiktok.full, k.forApp.ig.full, k.forApp.yt.full].map(csvCell).join(','));
         keep(item);
       }
       const text = new TextEncoder();
@@ -843,13 +853,18 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       item.clip.format === 'spot' ? h('p', { class: 'st-hint', text: 'The answer clip is a short follow-up to post as a reply when people ask for the answer.' }) : null,
       h('h3', { text: 'Post kit' }),
       puzzle ? fact : null,
-      copyRow('Caption', kit.caption),
-      copyRow('Hashtags', kit.hashtags.join(' ')),
-      copyRow('Caption + hashtags', kit.full),
-      copyRow('Pinned first comment', kit.pinnedComment),
+      h('p', { class: 'st-hint', text: 'Each app has its own words. The share buttons copy the right ones; these rows are for pasting by hand.' }),
+      copyRow(`For ${APP_NAME.tiktok}: caption + hashtags`, kit.forApp.tiktok.full),
+      copyRow(`For ${APP_NAME.tiktok}: pinned first comment`, kit.pinnedComment),
+      copyRow(`For ${APP_NAME.ig}: caption + hashtags`, kit.forApp.ig.full),
+      copyRow(`For ${APP_NAME.yt}: title`, kit.title),
+      copyRow(`For ${APP_NAME.yt}: description`, kit.forApp.yt.full),
       kit.answerReply ? copyRow('Answer, to reply with later', kit.answerReply) : null,
-      copyRow('Title for Shorts', kit.title),
-      ...PLATFORMS.map((p) => copyRow(`Link for ${PLATFORM_NAME[p]}`, kit.links[p])),
+      copyRow('Caption alone', kit.caption),
+      copyRow('Hashtags alone', kit.hashtags.join(' ')),
+      h('p', { class: 'st-hint', text: 'An address in a caption cannot be tapped on Instagram or TikTok. Put one link in each profile, once:' }),
+      ...PLATFORMS.map((p) => copyRow(`Profile link for ${PLATFORM_NAME[p]}`, bioLink(p))),
+      ...PLATFORMS.map((p) => copyRow(`This clip's own link for ${PLATFORM_NAME[p]}`, kit.links[p])),
       h('p', { class: 'st-hint', text: `New players from these links show on the admin page as "${sourceTagFor('tiktok', item.clip.id)}", "${sourceTagFor('yt', item.clip.id)}" and "${sourceTagFor('ig', item.clip.id)}".` }),
       shareBar,
     ));
@@ -934,7 +949,11 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       });
     });
     planView.replaceChildren(...kids(
-      h('div', { class: 'st-panel st-working' }, h('h2', { text: "What's working" }), h('p', { class: 'st-recommend', text: recommend(state) }), h('p', { class: 'st-hint', text: 'The next "Generate a week" leans toward the formats and difficulty that do best here.' })),
+      h('div', { class: 'st-panel st-working' }, h('h2', { text: "What's working" }), h('p', { class: 'st-recommend', text: recommend(state) }), h('p', { class: 'st-hint', text: 'The next "Generate a week" leans toward the formats and difficulty that do best here.' }),
+        // THE PLANNER LEARNS WHICH HOOKS WIN (owner, 2026-12-06): what it found, or how it gets there
+        ...(hookReport(state).length
+          ? hookReport(state).map((line) => h('p', { class: 'st-recommend st-hooks', text: line }))
+          : [h('p', { class: 'st-hint st-hooks', text: 'Hook lines: each format tries its two or three opening lines in turn. Once every line of a format has two posts with views logged and one clearly brings more visits to the game, two of every three new clips open with it and the third keeps testing the others.' })])),
       h('div', { class: 'st-panel' }, h('h2', { text: 'Generate a week' }), h('p', { class: 'st-hint', text: 'Spot the Move on most days, one satisfying loop, one comeback, one explainer, from eight clips up one longer Two Turns clip and from nine a Three Turns clip; mixed difficulty; never the same board or moment twice.' }),
         h('div', { class: 'st-controls' }, weekCount, button('Generate a week', () => {
           formatSelect.value = 'week';

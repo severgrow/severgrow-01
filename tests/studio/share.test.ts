@@ -49,6 +49,13 @@ describe('the line under the share buttons', () => {
     expect(shareStatus({ phase: 'ready', sheet: true, copied: false })).toMatch(/copy the caption/i);
   });
 
+  it('names the app whose words were copied, because each app has its own', () => {
+    // owner, 2026-12-06 (clip idea 2): Instagram's caption is not TikTok's
+    const line = shareStatus({ phase: 'ready', sheet: true, copied: true, copiedApp: 'Instagram' });
+    expect(line).toMatch(/caption for Instagram is copied/);
+    expect(line).toMatch(/other app's button copies its own/);
+  });
+
   it('carries the progress while making', () => {
     expect(shareStatus({ phase: 'making', sheet: true, percent: 7, step: 'Encoding frame 3 of 360' })).toBe('Making the video: Encoding frame 3 of 360 (7%)');
   });

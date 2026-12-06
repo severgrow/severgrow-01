@@ -798,6 +798,37 @@ export const clipId = (format: FormatId, number: number): string => `${FORMAT_IN
 // ---- hooks ----------------------------------------------------------------------------------
 
 /**
+ * EVERY SET OF HOOK LINES A FORMAT CAN OPEN WITH. A clip is offered exactly one set (which one is
+ * the engine's answer: a line that claims a win is only in the set for a move that wins). `#` is
+ * where the moment's own number goes. The Planner reads this table to compare the lines of one set
+ * with each other (`chooseHook`, src/studio/planner.ts).
+ */
+export const HOOK_SETS: Readonly<Record<FormatId, Readonly<Record<string, readonly (readonly string[])[]>>>> = Object.freeze({
+  spot: {
+    win: [['ONE MOVE', 'WINS THIS.'], ['WIN IT IN', 'ONE MOVE.'], ['ONE MOVE', 'ENDS IT.']],
+    best: [['ONE MOVE', 'IS BEST.'], ['FIND THE', 'BEST MOVE.'], ['CAN YOU', 'SEE IT?']],
+  },
+  flip: { all: [['WAIT FOR IT.'], ['ONE MOVE.', '# TILES.'], ['WATCH THE BOARD.']] },
+  comeback: {
+    lastTurn: [['DOWN #.', 'LAST TURN.'], ['# BEHIND.', 'ONE TURN LEFT.'], ['LAST TURN.', 'STILL LOSING.']],
+    oneMove: [['DOWN #.', 'ONE MOVE.'], ['# BEHIND.', 'NOW WATCH.'], ['LOSING.', 'UNTIL THIS MOVE.']],
+  },
+  emh: { all: [['HOW FAR CAN', 'YOU GET?'], ['EASY. MEDIUM.', 'HARD.'], ['THREE BOARDS.', 'HOW MANY?']] },
+  ab: { all: [['WOULD YOU', 'PLAY IT?'], ['A OR B?'], ['WHICH MOVE', 'IS BETTER?']] },
+  blitz: { all: [['30 SECONDS.', 'ONE TURN.'], ['THE CLOCK', 'IS RUNNING.'], ['30 SECONDS', 'TO MOVE.']] },
+  howto: { all: [['HOW TO PLAY.'], ['LEARN IT IN', '15 SECONDS.'], ['THREE IDEAS.', '15 SECONDS.']] },
+  close: { all: [['ONE CARD SHORT.'], ['SO CLOSE.'], ['ONE CARD AWAY.']] },
+  story: {
+    heartbreak: [['THIS LOOKED', 'SO GOOD.'], ['WATCH IT', 'GO WRONG.'], ['ONE TURN', 'TOO SOON.']],
+    strikeBack: [['THEY HIT', 'FIRST.'], ['WATCH THE', 'ANSWER.'], ['TWO TURNS.', 'ONE WINNER.']],
+  },
+  saga: {
+    lastWord: [['THEY GET THE', 'LAST WORD.'], ['HIT. ANSWER.', 'HIT.'], ['THREE TURNS.', 'ONE ENDING.']],
+    rally: [['AHEAD. BEHIND.', 'AHEAD.'], ['THREE TURNS.', 'WATCH THE LEAD.'], ['BACK AND', 'FORTH.']],
+  },
+});
+
+/**
  * The hook lines on offer for a format and a moment. A line that claims a win is only offered when
  * the engine says the move wins; numbers come from the moment.
  */
@@ -805,33 +836,21 @@ export const hooksFor = (format: FormatId, moments: readonly Moment[]): string[]
   const m = moments[0]!;
   const winning = m.metrics.wins || m.metrics.finalTurnWin;
   const deficit = m.metrics.scoreBefore[1] - m.metrics.scoreBefore[0];
+  const sets = HOOK_SETS[format];
+  const use = (name: string, number?: number): string[][] => sets[name]!.map((line) => line.map((row) => (number === undefined ? row : row.replace('#', String(number)))));
   switch (format) {
     case 'spot':
-      return winning ? [['ONE MOVE', 'WINS THIS.'], ['WIN IT IN', 'ONE MOVE.'], ['ONE MOVE', 'ENDS IT.']] : [['ONE MOVE', 'IS BEST.'], ['FIND THE', 'BEST MOVE.'], ['CAN YOU', 'SEE IT?']];
+      return use(winning ? 'win' : 'best');
     case 'flip':
-      return [['WAIT FOR IT.'], [`ONE MOVE.`, `${m.metrics.changed} TILES.`], ['WATCH THE BOARD.']];
+      return use('all', m.metrics.changed);
     case 'comeback':
-      return m.metrics.finalTurnWin
-        ? [[`DOWN ${deficit}.`, 'LAST TURN.'], [`${deficit} BEHIND.`, 'ONE TURN LEFT.'], ['LAST TURN.', 'STILL LOSING.']]
-        : [[`DOWN ${deficit}.`, 'ONE MOVE.'], [`${deficit} BEHIND.`, 'NOW WATCH.'], ['LOSING.', 'UNTIL THIS MOVE.']];
-    case 'emh':
-      return [['HOW FAR CAN', 'YOU GET?'], ['EASY. MEDIUM.', 'HARD.'], ['THREE BOARDS.', 'HOW MANY?']];
-    case 'ab':
-      return [['WOULD YOU', 'PLAY IT?'], ['A OR B?'], ['WHICH MOVE', 'IS BETTER?']];
-    case 'blitz':
-      return [['30 SECONDS.', 'ONE TURN.'], ['THE CLOCK', 'IS RUNNING.'], ['30 SECONDS', 'TO MOVE.']];
-    case 'howto':
-      return [['HOW TO PLAY.'], ['LEARN IT IN', '15 SECONDS.'], ['THREE IDEAS.', '15 SECONDS.']];
-    case 'close':
-      return [['ONE CARD SHORT.'], ['SO CLOSE.'], ['ONE CARD AWAY.']];
+      return use(m.metrics.finalTurnWin ? 'lastTurn' : 'oneMove', deficit);
     case 'story':
-      return m.story?.kind === 'heartbreak'
-        ? [['THIS LOOKED', 'SO GOOD.'], ['WATCH IT', 'GO WRONG.'], ['ONE TURN', 'TOO SOON.']]
-        : [['THEY HIT', 'FIRST.'], ['WATCH THE', 'ANSWER.'], ['TWO TURNS.', 'ONE WINNER.']];
+      return use(m.story?.kind === 'heartbreak' ? 'heartbreak' : 'strikeBack');
     case 'saga':
-      return m.story?.kind === 'lastWord'
-        ? [['THEY GET THE', 'LAST WORD.'], ['HIT. ANSWER.', 'HIT.'], ['THREE TURNS.', 'ONE ENDING.']]
-        : [['AHEAD. BEHIND.', 'AHEAD.'], ['THREE TURNS.', 'WATCH THE LEAD.'], ['BACK AND', 'FORTH.']];
+      return use(m.story?.kind === 'lastWord' ? 'lastWord' : 'rally');
+    default:
+      return use('all');
   }
 };
 

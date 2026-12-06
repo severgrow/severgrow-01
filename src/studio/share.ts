@@ -38,6 +38,8 @@ export type ShareView = {
   step?: string;
   /** The caption reached the clipboard on the first tap. */
   copied?: boolean;
+  /** Whose words the clipboard holds (each app has its own); absent after "Save video". */
+  copiedApp?: string;
 };
 
 /** The words on one share button. */
@@ -50,7 +52,11 @@ export const shareLabel = (target: ShareTarget, view: ShareView): string => {
 /** The line under the share buttons. */
 export const shareStatus = (view: ShareView): string => {
   if (view.phase === 'making') return `Making the video: ${view.step ?? 'starting'} (${Math.round(view.percent ?? 0)}%)`;
-  const caption = view.copied ? 'The caption is copied: paste it in the app.' : 'Copy the caption from the post kit above.';
+  const caption = !view.copied
+    ? 'Copy the caption from the post kit above.'
+    : view.copiedApp
+      ? `The caption for ${view.copiedApp} is copied: paste it there. The other app's button copies its own.`
+      : 'The caption is copied: paste it in the app.';
   if (view.phase === 'ready') {
     return view.sheet
       ? `The video is ready. Tap "Share now" and choose the app in your share sheet. ${caption}`

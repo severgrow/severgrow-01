@@ -1,6 +1,6 @@
 // CONTENT STUDIO — the PLANNER (pure): which clips to make this week, the posting log, and what
 // the numbers say. No clocks and no storage here; the page passes dates in and saves the result.
-import { FORMATS, FORMAT_INFO, fits, hooksFor } from './script.js';
+import { FORMATS, FORMAT_INFO, HOOK_SETS, fits, hooksFor } from './script.js';
 import type { FormatId } from './script.js';
 import { isBlitzBoard } from './finder.js';
 import { exciting } from './excitement.js';
@@ -295,6 +295,98 @@ export const difficultyWeights = (state: StudioState): Record<MomentDifficulty, 
   return out;
 };
 
+// ---- which hook line opens a clip ------------------------------------------------------------
+
+/**
+ * THE PLANNER LEARNS WHICH HOOKS WIN (owner, 2026-12-06). A format has two or three hook lines for
+ * a moment. They used to take turns for ever. Now the posting log decides, three rules in order:
+ *
+ *   1. A line nobody has numbers for yet cannot be judged. While any line of the set has fewer
+ *      than `ENOUGH_POSTS` posts with views, the lines not yet judged take the next turns, the
+ *      least tried first.
+ *   2. Once all are judged and one clearly wins (30% or more ahead of the rest together, the same
+ *      bar as "What's working"), it opens two of every three new clips of the format.
+ *   3. Every third clip (`HOOK_TEST_EVERY`) still opens with one of the others, in turn: a line that
+ *      lost on four posts may win on forty, and the log only stays honest while it is tested.
+ *
+ * What "wins" means: visits to the game per view, because that is what a clip is for. Where no
+ * visit has been logged for any line of the set, comments and shares per view decide instead.
+ * With nothing logged, the lines take turns by series number exactly as before.
+ */
+export const HOOK_TEST_EVERY = 3;
+export const HOOK_CLEAR_LEAD = 1.3;
+
+export type HookChoice = { variant: number; why: 'turn' | 'untested' | 'winner' | 'test' };
+
+/** A hook line's name in the log: its format and words, with any number written `#` ("DOWN #. LAST TURN."). */
+export const hookKey = (format: FormatId, line: readonly string[]): string => `${format}:${line.join(' ').replace(/\d+/g, '#')}`;
+
+type LineStats = { tried: number; views: number; visits: number; talk: number; latest: string };
+type Verdict = { stats: LineStats[]; winner: number; ratio: number; metric: 'visits' | 'talk' } | { stats: LineStats[]; winner: null };
+
+/** Read the log for one set of lines and say whether one of them clearly wins. */
+const judgeHooks = (state: StudioState, format: FormatId, lines: readonly (readonly string[])[]): Verdict => {
+  const at = new Map(lines.map((line, i) => [hookKey(format, line), i]));
+  const stats: LineStats[] = lines.map(() => ({ tried: 0, views: 0, visits: 0, talk: 0, latest: '' }));
+  const clipOf = new Map(state.clips.map((c) => [c.id, c]));
+  for (const post of state.posts) {
+    const clip = clipOf.get(post.clipId);
+    if (!clip || clip.format !== format || post.views <= 0) continue;
+    const i = at.get(hookKey(format, [clip.hookText]));
+    if (i === undefined) continue;
+    const s = stats[i]!;
+    s.tried++;
+    s.views += post.views;
+    s.visits += post.visits;
+    s.talk += post.comments + post.shares;
+    s.latest = clip.hookText;
+  }
+  if (lines.length < 2 || stats.some((s) => s.tried < ENOUGH_POSTS)) return { stats, winner: null };
+  const metric = stats.some((s) => s.visits > 0) ? 'visits' : 'talk';
+  const per = (s: Pick<LineStats, 'views' | 'visits' | 'talk'>): number => (metric === 'visits' ? s.visits : s.talk) / s.views;
+  let winner = 0;
+  stats.forEach((s, i) => {
+    if (per(s) > per(stats[winner]!)) winner = i;
+  });
+  const rest = stats.filter((_, i) => i !== winner).reduce((a, s) => ({ views: a.views + s.views, visits: a.visits + s.visits, talk: a.talk + s.talk }), { views: 0, visits: 0, talk: 0 });
+  const best = per(stats[winner]!);
+  const other = per(rest);
+  if (best <= 0 || (other > 0 && best / other < HOOK_CLEAR_LEAD)) return { stats, winner: null };
+  return { stats, winner, ratio: other > 0 ? best / other : Infinity, metric };
+};
+
+/** The hook line clip No. `number` of a format opens with, and why. Pure: the same log, the same answer. */
+export const chooseHook = (state: StudioState, format: FormatId, lines: readonly (readonly string[])[], number: number): HookChoice => {
+  const n = lines.length;
+  const turn = (((number - 1) % n) + n) % n;
+  if (n < 2) return { variant: 0, why: 'turn' };
+  const verdict = judgeHooks(state, format, lines);
+  if (verdict.winner !== null) {
+    if (number % HOOK_TEST_EVERY !== 0) return { variant: verdict.winner, why: 'winner' };
+    const others = lines.map((_, i) => i).filter((i) => i !== verdict.winner);
+    return { variant: others[(number / HOOK_TEST_EVERY - 1) % others.length]!, why: 'test' };
+  }
+  const untested = verdict.stats.map((s, i) => ({ i, tried: s.tried })).filter((x) => x.tried < ENOUGH_POSTS);
+  if (untested.length === 0 || verdict.stats.every((s) => s.tried === 0)) return { variant: turn, why: 'turn' };
+  untested.sort((a, b) => a.tried - b.tried || a.i - b.i);
+  return { variant: untested[(((number - 1) % untested.length) + untested.length) % untested.length]!.i, why: 'untested' };
+};
+
+/** What the Planner has learned about hooks, one plain line per set of lines with a clear winner. */
+export const hookReport = (state: StudioState): string[] => {
+  const out: string[] = [];
+  for (const format of FORMATS) {
+    for (const lines of Object.values(HOOK_SETS[format])) {
+      const verdict = judgeHooks(state, format, lines);
+      if (verdict.winner === null) continue;
+      const what = verdict.metric === 'visits' ? 'visits to the game' : 'comments and shares';
+      const lead = verdict.ratio === Infinity ? `brings ${what} where the other lines bring none` : `brings ${times(verdict.ratio, 1)} the ${what} of the other lines`;
+      out.push(`${FORMAT_INFO[format].name}: "${verdict.stats[verdict.winner]!.latest}" ${lead}. Two of every three new clips open with it; the third keeps testing the others.`);
+    }
+  }
+  return out;
+};
+
 // ---- generate a week ------------------------------------------------------------------------
 
 /** How many moves in a row a clip of a format shows: Two Turns two, Three Turns three, every other one. */
@@ -385,8 +477,8 @@ export const planWeek = (library: readonly Moment[], state: StudioState, count: 
     const number = counters[slot.format]++;
     const id = `${FORMAT_INFO[slot.format].code}${String(number).padStart(3, '0')}`;
     const hooks = hooksFor(slot.format, picks);
-    // hooks take turns, so each line gets a fair test
-    const hookVariant = (number - 1) % hooks.length;
+    // the log chooses the line (chooseHook); with nothing logged the lines take turns
+    const hookVariant = chooseHook(state, slot.format, hooks, number).variant;
     for (const m of picks) {
       used.add(m.id);
       boards.add(boardOf(m));

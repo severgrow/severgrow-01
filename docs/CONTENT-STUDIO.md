@@ -225,6 +225,23 @@ moves clips and to be able to control the speed"):
   browser suite checks all ten formats at all four). The pre-flight check gives the length as it
   will play. A slowed clip may run long, never past 42 s. Command line: `--speed=1.25`.
 
+**The Planner learns which hooks win** (owner, 2026-12-06, clip idea 3). A format has two or three
+opening lines for a moment (`HOOK_SETS` in `src/studio/script.ts`). They used to take turns for
+ever. Now the posting log decides (`chooseHook` in `src/studio/planner.ts`), three rules in order:
+
+1. A line nobody has numbers for cannot be judged. While any line of a set has fewer than two posts
+   with views logged, the lines not yet judged take the next turns, the least tried first.
+2. Once all are judged and one clearly wins (30% or more ahead of the others together, the same bar
+   as "What's working"), it opens two of every three new clips of that format.
+3. Every third clip still opens with one of the others, in turn: a line that lost on four posts may
+   win on forty, and the log only stays honest while every line is tested.
+
+"Wins" means visits to the game per view. Where no visit is logged for any line of a set, comments
+and shares per view decide instead. A line is the same line whatever number it carries ("DOWN 11.
+LAST TURN." and "DOWN 7. LAST TURN."). With nothing logged, nothing changes: lines take turns by
+series number. The Planner's "What's working" says what it found, one line per winner; a clip's own
+hook can still be changed by hand in its detail view.
+
 A week carries a lost game (owner, 2026-12-02: "a bit more losing clips too"): the seventh day of a
 week is a Two Turns clip, the first story a batch takes is one the player loses, and stories
 alternate lost and won from there (a fortnight tells three: lost, won, lost).
@@ -369,6 +386,22 @@ do anything. We also need an instagram button please"):
   `src/studio/share.ts`): two bytes fixed by the format the exporter asks for (AAC-LC, 48 kHz,
   stereo). WebKit's AudioEncoder has been reported to describe its own AAC wrongly, which would
   leave an iPhone's video with a sound track the apps cannot read. Chrome's bytes are the same.
+
+**Each app gets its own words** (owner, 2026-12-06, clip idea 2). A caption written for TikTok is
+wrong on Instagram: an address in an Instagram caption cannot be tapped, and Instagram reads the
+caption to decide who is shown a clip. So the post kit (`forApp` in `src/studio/postkit.ts`) writes:
+
+- **TikTok:** the question and the hashtags; the address goes in a pinned first comment.
+- **Instagram:** the question, one plain sentence on what the clip shows and what the game is (a free
+  strategy game of cards and tiles on a small hex board, played in the browser), then **"Play free:
+  link in bio."**, then the hashtags. Never an address.
+- **YouTube Shorts:** the title, and a description with the question and the address in words.
+
+A share button copies the words of the app that was tapped ("Save video" copies TikTok's), and the
+line under the buttons names the app whose words are on the clipboard. The post kit lists each
+app's words to paste by hand, and one **profile link** per app (`futasaku.com/?from=ig`), to put in
+each profile once: the game records it as that app's source tag. The captions file and the CSV
+carry all three.
 
 In multi-turn clips the opponent's moves use the game's own duller, softer version of each sound
 (the game plays the opponent that way), and a ring marks the home of the side about to move.

@@ -492,14 +492,24 @@ describe('sharing a clip', () => {
     const ask = share.indexOf('navigator.share({ files: [have.file] })');
     expect(ask).toBeGreaterThan(-1);
     const before = share.slice(share.indexOf('const plan = sharePlan(canShareVideo(), have.sound);'), ask);
-    expect(before).not.toMatch(/await |copyQuietly|clipboard/);
-    expect(share.indexOf('copyQuietly(item.kit.full)')).toBeGreaterThan(ask);
+    expect(before).not.toMatch(/await |copyQuietly|copyWords|clipboard/);
+    expect(share.indexOf('copyWords(item, target)')).toBeGreaterThan(ask);
   });
 
   it('copies the caption on the first tap, while the tap still counts', () => {
     const makeVideo = page.slice(page.indexOf('const makeVideo = '), page.indexOf('const share = (item: Item'));
-    expect(makeVideo.indexOf('copyQuietly(item.kit.full)')).toBeGreaterThan(-1);
-    expect(makeVideo.indexOf('copyQuietly(item.kit.full)')).toBeLessThan(makeVideo.indexOf('exportOne('));
+    expect(makeVideo.indexOf('copyWords(item, target)')).toBeGreaterThan(-1);
+    expect(makeVideo.indexOf('copyWords(item, target)')).toBeLessThan(makeVideo.indexOf('exportOne('));
+  });
+
+  it('copies the words of the app that was tapped (owner, 2026-12-06: each app gets its own words)', () => {
+    // the two tests above were written for one caption for every app (`copyQuietly(item.kit.full)`);
+    // the owner's change of 2026-12-06 gives each app its own, so the copy goes through `copyWords`
+    const copyWords = page.slice(page.indexOf('const copyWords = '), page.indexOf('const holdsWordsFor'));
+    expect(copyWords).toContain('copyQuietly(wordsToCopy(item.kit, target))');
+    expect(page).not.toContain('copyQuietly(item.kit.full)');
+    expect(share).toContain('makeVideo(item, target, ');
+    expect(page.slice(page.indexOf('const saveVideo'), page.indexOf('const exportBatch'))).toContain('makeVideo(item, null, save)');
   });
 
   it('on a computer saves the file and opens the app\'s own page', () => {
