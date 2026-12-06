@@ -543,8 +543,6 @@ html.futasaku-product #futa04-ambient-light {
   margin-top: var(--menu-head-gap);
 }
 #menu .menu-stack > .title + #menu-beta { margin-top: calc(var(--menu-head-gap) * 1.25); }
-/* The beta line itself: quiet cream, one size under the entries, and never a box of its own. Its
-   link's tap target and type live in feedback/mount.ts (that module owns the line). */
 #menu .menu-stack > #menu-beta + .menu-buttons { margin-top: calc(var(--menu-head-gap) * 1.25); }
 /* The step never drops under the 28px head gap where there is height for it (a short landscape
    phone still compresses it, like every other gap). */
@@ -552,6 +550,22 @@ html.futasaku-product #futa04-ambient-light {
   #menu .menu-stack > .title + #menu-beta,
   #menu .menu-stack > #menu-beta + .menu-buttons { margin-top: max(28px, calc(var(--menu-head-gap) * 1.25)); }
 }
+/* The beta line itself: quiet cream, one size under the entries, and never a box of its own. The
+   built page paints it (vite.config.ts), so its look is here, in the sheet of the first frame. It
+   lived in feedback/mount.ts, which loads after the menu: until then the link was a grey system
+   button and the line 28px tall instead of 18, and the whole column moved 12px when the module
+   arrived (2026-12-06). What the link opens is still the feedback module's. */
+#menu-beta { text-wrap: pretty; max-width: 44ch; margin: 0; color: var(--fu-cream-62);
+  /* one instrument label: the menu's small tracked uppercase, like the game's other captions */
+  font-family: var(--font-ui); font-size: 0.68rem; line-height: 1.35; letter-spacing: 0.16em; text-transform: uppercase; }
+/* A real 44px tap target that costs almost no column height: the box is 44px tall and the negative
+   block margins pull it back into the text line, so the version line stays ONE quiet line while the
+   link is comfortably tappable (owner, 2026-10-20). */
+#menu-beta button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+  padding: 0 4px; margin: -13px 0; border: 0; background: none; color: inherit;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; text-decoration: underline; text-underline-offset: 4px;
+  text-decoration-thickness: 1px; cursor: pointer; }
+#menu-beta button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 .title {
   font-size: clamp(2.6rem, 12vw, 3.6rem);
   font-weight: var(--w-num);
@@ -7800,10 +7814,6 @@ html.reduce-motion .undo-slot.mistake-nudge .nudge-halo {
   html.test-typography-v2 #menu .title,
   html.futa04-branding #menu .title {
     font-size: clamp(1.75rem, 6.2vh, 2.6rem);
-  }
-  #menu-beta {
-    font-size: 0.7rem;
-    line-height: 1.26;
   }
 }
 

@@ -173,6 +173,39 @@ try {
     await followsColumn(p, '/ (reduced motion)');
     await p.close();
   }
+  {
+    // THE BETA LINE WEARS ITS OWN LOOK FROM THE FIRST FRAME (2026-12-06). The built page paints the
+    // line (vite.config.ts) so the column's height is final from the start; its look came only with
+    // the feedback module, which loads after the menu. Until then its link was a grey system button
+    // and the line 28 px tall instead of 18: the whole column, and the globe framed on it, moved 12 px
+    // when that module arrived (CI caught the globe off the logo on /3/). The app's script is held
+    // back here, so what is measured first is the page as it paints before any module has run.
+    const p = await browser.newPage();
+    await seed(p);
+    let release = () => {};
+    const held = new Promise<void>((done) => { release = done; });
+    await p.route(/\/assets\/main-[^/]*\.js$/, async (route) => { await held; await route.continue(); });
+    await p.goto(fixture.origin + '/', { waitUntil: 'commit' });
+    await p.waitForSelector('#menu-beta button', { state: 'attached' });
+    const line = () => p.evaluate(async () => {
+      const beta = document.getElementById('menu-beta')!, link = beta.querySelector('button')!;
+      const b = getComputedStyle(beta), k = getComputedStyle(link);
+      // The line's own face (not `fonts.ready`: WebKit holds that until the page has loaded, and the
+      // page's script is held back here).
+      await document.fonts.load(`${b.fontWeight} ${b.fontSize} ${b.fontFamily}`, beta.textContent ?? '');
+      return { height: Math.round(beta.getBoundingClientRect().height * 10) / 10, link: Math.round(link.getBoundingClientRect().height * 10) / 10,
+        line: [b.fontSize, b.lineHeight, b.letterSpacing, b.textTransform, b.maxWidth, b.marginBottom, b.color].join(' '),
+        key: [k.fontSize, k.minHeight, k.margin, k.padding, k.display, k.textDecorationLine, k.borderTopWidth, k.backgroundColor].join(' ') };
+    });
+    const first = await line();
+    release();
+    await ready(p);
+    await p.waitForFunction(() => document.querySelector<HTMLElement>('#menu-beta button')?.dataset.owned === '1');
+    const settled = await line();
+    check('the beta line wears its own look from the first frame, before any module has run',
+      JSON.stringify(first) === JSON.stringify(settled), `first ${JSON.stringify(first)}; settled ${JSON.stringify(settled)}`);
+    await p.close();
+  }
 
   // ---- /test/: the planet in the Territory window --------------------------------------------
   for (const [width, height] of ios ? [[390, 844]] : [[390, 844], [320, 568], [844, 390], [1440, 1000]]) {

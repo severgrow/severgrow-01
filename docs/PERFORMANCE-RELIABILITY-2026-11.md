@@ -1401,10 +1401,24 @@ either build (menu asleep 5.0 / 6.2 → 3.7 / 3.3 ms of task, board idle 5.5 / 5
 1440), layout reads, long tasks and frame gaps; ~35 more animation-frame callbacks that draw nothing,
 which are the logo group's fit moved to the next frame (one per menu shown or hidden).
 
-**Still possible, not fixed: a one-frame lag at start-up.** A turning globe reads the group at the
-start of each frame; when the menu's layout changes later in the same frame, the globe is off for that
-one frame and right on the next (seen locally once in 12 route loads, 12 px for one frame, behind the
-start-up cover; not seen in CI). A globe at rest is covered by the re-frame above.
+**Then fixed at its cause: the beta line moved the whole menu after it showed** (CI, `sphere-test`
+on b9722d46: "/3/: the globe is centred on the logo group", 641.0,321.8 vs 641.0,333.6). The globe was
+12 px off the group for a moment after start-up: locally 4 of 24 route loads at the check (probe
+`menu-centre`, 8 rounds of `/`, `/2/`, `/3/`). Logging the column every frame showed what moved: the
+beta line under the wordmark went from 28 px to 18 px tall ~0.7 s in, the column shrank 23.6 px and,
+centred, moved 11.8 px. The built page paints that line from the first frame (vite.config.ts) so the
+column's height is final, but its look lived in `feedback/mount.ts`, a module that loads after the
+menu: until it came, the link was a grey system button (14.4 px type, a 2 px border) and the line had
+the plain tagline's 14 px margin. A person saw that too, the menu and its logo shifting 12 px.
+The line's rules now live in `style.css`, the sheet of the first frame. Measured with the app's script
+held back (so the page is as it paints before any module) and again once the feedback module owns the
+line, at 390×844, 1280×720, 844×390 and 320×568: the line is 18 px with its 44 px link in both, its
+type, colour and margins identical, and the settled menu is exactly what it was (column heights 396.5,
+461.9, 296.6, 356.5 px; wordmark tops 275.5, 209.7, 80, 148 px, before and after). The short-screen
+size the stylesheet gave the line (0.7rem) had never shown once the module's sheet arrived, so it is
+gone and the line keeps the size it always settled at. After: 24 of 24 route loads centred.
+`sphere-test` now holds the app's script back and checks the line's look on the first frame
+(Chromium and WebKit); `menu-beta.test.ts` keeps its rules out of the late module.
 
 **Also fixed: a cut name in Your matches** (extra regression checks, `your-matches-grid`). The server's
 widest name, WillowBadger, needs 114 px and the name column had 108 px on a 360 px phone; the run that

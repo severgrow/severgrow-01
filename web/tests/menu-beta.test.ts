@@ -14,16 +14,17 @@ import { mainSource as mainSourceText } from './helpers/main-source.js';
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
 const mountSource = read('../src/feedback/mount.ts');
+const styleCss = read('../src/style.css');
 /** The line's words and link are painted by ONE function, called from the menu's first layout. */
 const lineSource = read('../src/feedback/beta-line.ts');
 const mainSource = mainSourceText();
 
 const menuSection = html.slice(html.indexOf('<section id="menu"'), html.indexOf('</section>', html.indexOf('<section id="menu"')));
-/** The `#menu-beta` rule block from the feedback module's own CSS. */
+/** The `#menu-beta` rule block, in the stylesheet the menu's first frame is painted with. */
 const betaRules = (): string => {
-  const start = mountSource.indexOf('#menu-beta {');
-  expect(start, 'feedback/mount.ts must style #menu-beta').toBeGreaterThan(-1);
-  return mountSource.slice(start, mountSource.indexOf('#menu-beta button:focus-visible'));
+  const start = styleCss.indexOf('\n#menu-beta {');
+  expect(start, 'style.css must style #menu-beta').toBeGreaterThan(-1);
+  return styleCss.slice(start, styleCss.indexOf('#menu-beta button:focus-visible', start));
 };
 
 describe('the beta line is a quiet version line between the wordmark and the entries', () => {
@@ -101,5 +102,17 @@ describe('the beta line is a quiet version line between the wordmark and the ent
     expect(css).toMatch(/min-height: 44px/);
     expect(css).toMatch(/margin: -13px 0/);
     expect(css).toContain('text-decoration: underline');
+  });
+
+  it('wears that look from the first frame: its rules are not left to the feedback module', () => {
+    // The built page paints the line (vite.config.ts) so the column's height is final from the start.
+    // Its look lived in feedback/mount.ts, a module that loads after the menu: until it arrived the
+    // link was a grey system button and the line 28 px tall instead of 18, and the whole column (and
+    // the globe framed on it) moved 12 px when it came (2026-12-06; web/e2e/sphere-test.ts measures it).
+    expect(mountSource).not.toMatch(/#menu-beta( button)?\s*\{/);
+    expect(betaRules()).toContain('text-transform: uppercase');
+    // No later rule of the same weight in style.css changes the line's type (the module's sheet, added
+    // last, used to override the short-screen size; the line kept the module's size everywhere).
+    expect(styleCss.slice(styleCss.indexOf('#menu-beta button:focus-visible'))).not.toMatch(/\n\s*#menu-beta\s*\{/);
   });
 });
