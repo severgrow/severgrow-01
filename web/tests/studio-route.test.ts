@@ -481,17 +481,41 @@ describe('the film grain on a clip', () => {
 });
 
 describe('sharing a clip', () => {
-  it('opens the share sheet straight from the tap, with the video only, and copies the caption beside it', () => {
-    const page = read('../src/studio/main.ts');
-    const share = page.slice(page.indexOf('const share = (item: Item): void => {'), page.indexOf('const exportBatch'));
-    // the share sheet is asked for before anything is awaited: a browser only opens it from a tap
+  // owner, 2026-12-06: "taping export mp4 or share to TikTok doesn't do anything. We also need an
+  // instagram button please" — one video per clip, a button per app, every step shown in the panel.
+  const page = read('../src/studio/main.ts');
+  const share = page.slice(page.indexOf('const share = (item: Item, target: ShareTarget): void => {'), page.indexOf('const saveVideo'));
+
+  it('opens the share sheet straight from the tap, before anything else uses the tap', () => {
+    // the share sheet is asked for before anything is awaited, and before the clipboard: a browser
+    // only opens it from a tap, and may refuse it once something else has used the tap
     const ask = share.indexOf('navigator.share({ files: [have.file] })');
     expect(ask).toBeGreaterThan(-1);
-    expect(share.slice(share.indexOf('const plan = sharePlan(canShareVideo(), have.sound);'), ask)).not.toMatch(/await /);
-    // a computer without a share sheet: the file, the caption, TikTok's own upload page
-    expect(share).toContain("window.open(TIKTOK_UPLOAD_URL, '_blank', 'noopener');");
-    // and a shared clip is logged as posted once, never over numbers already typed in
-    expect(page).toContain("if (state.posts.some((p) => p.clipId === item.clip.id && p.platform === 'tiktok')) return false;");
+    const before = share.slice(share.indexOf('const plan = sharePlan(canShareVideo(), have.sound);'), ask);
+    expect(before).not.toMatch(/await |copyQuietly|clipboard/);
+    expect(share.indexOf('copyQuietly(item.kit.full)')).toBeGreaterThan(ask);
+  });
+
+  it('copies the caption on the first tap, while the tap still counts', () => {
+    const makeVideo = page.slice(page.indexOf('const makeVideo = '), page.indexOf('const share = (item: Item'));
+    expect(makeVideo.indexOf('copyQuietly(item.kit.full)')).toBeGreaterThan(-1);
+    expect(makeVideo.indexOf('copyQuietly(item.kit.full)')).toBeLessThan(makeVideo.indexOf('exportOne('));
+  });
+
+  it('on a computer saves the file and opens the app\'s own page', () => {
+    expect(share).toContain("window.open(UPLOAD_URL[target], '_blank', 'noopener');");
+  });
+
+  it('logs a shared clip as posted once per app, never over numbers already typed in', () => {
+    expect(page).toContain('if (state.posts.some((p) => p.clipId === item.clip.id && p.platform === platform)) return false;');
+    expect(share).toContain('markPosted(item, target)');
+  });
+
+  it('shows every message of an open clip in the clip\'s own panel, not behind it', () => {
+    const note = page.slice(page.indexOf('const note = (text: string): void => {'), page.indexOf('const tabMake'));
+    expect(note).toContain('panelLine.textContent = text;');
+    expect(page).toContain('noteTarget = item;');
+    expect(page).toContain('noteTarget = null;');
   });
 });
 

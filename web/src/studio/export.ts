@@ -14,6 +14,7 @@ import { MIX_SAMPLE_RATE, wavBytes } from '../../../src/studio/loudness.js';
 import { FRAME } from '../../../src/studio/script.js';
 import type { ClipScript } from '../../../src/studio/script.js';
 import { cleanSpeed, frameCount, frameTime, soundAtSpeed } from '../../../src/studio/speed.js';
+import { aacSpecificConfig } from '../../../src/studio/share.js';
 
 export type ExportOptions = {
   fps?: 30 | 60;
@@ -161,8 +162,12 @@ export const exportClip = async (script: ClipScript, o: ExportOptions = {}): Pro
 
   if (mixed && withAac) {
     progress(0.92, 'Adding the sound');
+    // The track's description is written here, not taken from the encoder: WebKit's AudioEncoder has
+    // been reported to describe its own AAC wrongly (src/studio/share.ts), and the bytes are fixed by
+    // the format asked for (AAC-LC, the mix rate, two channels). Chrome's are the same two bytes.
+    const description = aacSpecificConfig(MIX_SAMPLE_RATE, 2);
     const audio = new AudioEncoder({
-      output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+      output: (chunk, meta) => muxer.addAudioChunk(chunk, meta?.decoderConfig ? { ...meta, decoderConfig: { ...meta.decoderConfig, description } } : meta),
       error: (e) => {
         failed = e;
       },

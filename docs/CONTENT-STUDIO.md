@@ -340,20 +340,35 @@ first frame.
 | Three Turns | `r001` | The longest clip (about 30 to 35 s): three turns in a row. Either the player goes ahead, the opponent takes the lead, and the player's next turn takes it back; or the opponent hits, the player answers and leads, and the opponent's next turn ends the game ("YOU LOST."). The real score is read after each of the first two turns, then whose turn it is, with a ring on that side's home. A week of nine or more includes one. |
 | Two Turns | `t001` | The longer clip: two turns in a row, exactly as two Hard bots played them. Either the opponent hits first and the player's turn takes it back ("YOU 6. THEM 12." then "YOU 9. THEM 5."), or the player grows, the opponent cuts, and the game is lost ("YOU LOST."). The opponent's cards come down from above the board, a drawn card slides into the hand, a thrown one leaves it. Pick "Two Turns" in the format list; a week of 8 or more includes one. |
 
-## Share to TikTok
+## Share to TikTok or Instagram
 
-"Share to TikTok" sits at the foot of every clip's detail view, and stays there while the panel
-scrolls. A web page cannot post into a TikTok account by itself (that needs an app TikTok has
-approved and a server holding the sign-in), so the button does the most a page can:
+"Share to TikTok" and "Share to Instagram" sit side by side at the foot of every clip's detail view,
+with "Save video" under them, and stay there while the panel scrolls. A web page cannot post into an
+account by itself (that needs an app the platform has approved and a server holding the sign-in), so
+the buttons do the most a page can (owner, 2026-12-06: "taping export mp4 or share to TikTok doesn't
+do anything. We also need an instagram button please"):
 
-- **On a phone** (any browser with a share sheet for files): two taps. The first makes the video;
-  the second opens the phone's share sheet with it, where TikTok is one tap away. It has to be two:
-  a browser only opens its share sheet straight from a tap, and making the video takes longer than
-  a tap lasts. The caption and hashtags are copied at the same moment, to paste in TikTok.
+- **One video per clip.** The first tap on any of the three buttons makes the clip's video; every
+  button then uses that same file, so Instagram after TikTok is instant. It is kept per setting (frame
+  rate, speed, background notes): change the speed and the next tap makes a new one.
+- **Every step shows where you tapped.** The tapped button counts up ("Making the video… 42%") and
+  the line under the buttons says what is happening. While a clip is open, every message of the page
+  goes to that line: before 2026-12-06 they went to the page's own line, behind the open panel, so a
+  tap that started a minute of work on a phone looked like it did nothing.
+- **On a phone** (any browser with a share sheet for files): two taps. The first makes the video and
+  copies the caption and hashtags (while the tap still counts: a browser lets a page write the
+  clipboard only from a tap); the second opens the phone's share sheet with the video, where TikTok
+  and Instagram are one tap away. It has to be two: a browser only opens its share sheet straight
+  from a tap, and making the video takes longer than a tap lasts. The second tap asks for the share
+  sheet before anything else, so nothing can use up the tap first.
 - **On a computer** without a share sheet: the video is saved, the caption copied, and TikTok's
-  upload page opened in a new tab.
-- Either way the clip is kept in the plan and **logged as posted on TikTok today**, once, so the
-  Planner only needs its numbers later. It never overwrites numbers already typed in.
+  upload page or Instagram's home page (it has no upload address: press Create) opened in a new tab.
+- Either way the clip is kept in the plan and **logged as posted on that app today**, once per app,
+  so the Planner only needs its numbers later. It never overwrites numbers already typed in.
+- **The sound track's description is written by the page** (`aacSpecificConfig`,
+  `src/studio/share.ts`): two bytes fixed by the format the exporter asks for (AAC-LC, 48 kHz,
+  stereo). WebKit's AudioEncoder has been reported to describe its own AAC wrongly, which would
+  leave an iPhone's video with a sound track the apps cannot read. Chrome's bytes are the same.
 
 In multi-turn clips the opponent's moves use the game's own duller, softer version of each sound
 (the game plays the opponent that way), and a ring marks the home of the side about to move.

@@ -23,7 +23,9 @@ import {
   PLATFORMS, PLATFORM_NAME, acceptPlan, logPost, momentsFor, parseState, planWeek, recommend, removePost, statsBy, usedMomentIds,
 } from '../../../src/studio/planner.js';
 import type { PlannedClip, Platform, StudioState } from '../../../src/studio/planner.js';
-import { TIKTOK_UPLOAD_URL, captionsEntry, postKit, sharePlan, sourceTagFor } from '../../../src/studio/postkit.js';
+import { captionsEntry, postKit, sharePlan, sourceTagFor } from '../../../src/studio/postkit.js';
+import { SHARE_APP, SHARE_TARGETS, UPLOAD_URL, shareLabel, shareStatus } from '../../../src/studio/share.js';
+import type { ShareTarget, ShareView } from '../../../src/studio/share.js';
 import type { PostKit } from '../../../src/studio/postkit.js';
 import { botCheck, postingCalendar, runway, runwayLine } from '../../../src/studio/extras.js';
 import { zipStore } from '../../../src/studio/zip.js';
@@ -138,7 +140,19 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
 
   // ---- shell ---------------------------------------------------------------------------------
   const status = h('p', { class: 'st-status', role: 'status' });
+  // THE CLIP PANEL COVERS THE PAGE (owner, 2026-12-06: "taping export mp4 or share to TikTok doesn't
+  // do anything"): every message used to land in the page's line, behind the open panel, so a tap
+  // that started a minute of work showed nothing. While a clip is open its messages go to the line
+  // at the foot of its own panel, beside the buttons that were tapped.
+  const panelLine = h('p', { class: 'st-share-line', role: 'status' });
+  let panelNote: { item: Item; text: string } | null = null;
+  let noteTarget: Item | null = null;
   const note = (text: string): void => {
+    if (noteTarget) {
+      panelNote = { item: noteTarget, text };
+      panelLine.textContent = text;
+      return;
+    }
     status.textContent = text;
   };
   const tabMake = button('Make clips', () => show('make'), 'st-tab');
@@ -360,61 +374,141 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     );
   };
 
-  const exportOne = async (script: ClipScript, silent: boolean, label: string): Promise<ExportResult> =>
-    exportClip(script, { fps: Number(fpsSelect.value) === 60 ? 60 : 30, silent, bed: bedOn(), speed: speed(), onProgress: (p, what) => note(`${label}: ${what} (${Math.round(p * 100)}%)`) });
+  const exportOne = async (script: ClipScript, silent: boolean, label: string, onProgress?: (fraction: number, what: string) => void): Promise<ExportResult> =>
+    exportClip(script, { fps: Number(fpsSelect.value) === 60 ? 60 : 30, silent, bed: bedOn(), speed: speed(), onProgress: onProgress ?? ((p, what) => note(`${label}: ${what} (${Math.round(p * 100)}%)`)) });
 
-  // ---- share to TikTok ---------------------------------------------------------------------------
-  // A finished video is kept (in memory, per clip as it now stands) so the second tap can share it at
-  // once: a browser only opens its share sheet straight from a tap, and making the video takes longer
-  // than a tap lasts.
-  const made = new WeakMap<ClipScript, { file: File; bytes: Uint8Array; sound: ExportResult['sound'] }>();
-  const markPosted = (item: Item): boolean => {
+  // ---- share to TikTok or Instagram ------------------------------------------------------------
+  // ONE VIDEO PER CLIP, made once and used by every button (owner, 2026-12-06: "rethink how to do it
+  // smartly"). A browser opens its share sheet only straight from a tap, and making the video takes
+  // longer than a tap lasts, so the first tap makes it (and copies the caption while the tap still
+  // counts) and the second hands it over. The video is kept per clip and per setting (frame rate,
+  // speed, background notes), so a change of speed makes a new one instead of sharing the old.
+  type Made = { file: File; bytes: Uint8Array; sound: ExportResult['sound'] };
+  const made = new WeakMap<ClipScript, Map<string, Made>>();
+  const videoKey = (): string => `${Number(fpsSelect.value) === 60 ? 60 : 30}|${speed()}|${bedOn() ? 1 : 0}`;
+  const madeFor = (item: Item): Made | undefined => made.get(item.script)?.get(videoKey());
+  /** The video being made now, for the buttons' progress. */
+  let making: { item: Item; percent: number; step: string } | null = null;
+  const captionCopied = new WeakSet<ClipScript>();
+  const shareButtons = new Map<ShareTarget, HTMLButtonElement>();
+  let saveButton: HTMLButtonElement | null = null;
+
+  const viewOf = (item: Item): ShareView => ({
+    phase: making?.item === item ? 'making' : madeFor(item) ? 'ready' : 'idle',
+    sheet: canShareVideo(),
+    percent: making?.item === item ? making.percent : 0,
+    ...(making?.item === item ? { step: making.step } : {}),
+    copied: captionCopied.has(item.script),
+  });
+  /** Progress, written straight into the open panel's buttons and line (no repaint per frame). */
+  const showProgress = (item: Item): void => {
+    if (open !== item) return;
+    const view = viewOf(item);
+    for (const [target, b] of shareButtons) b.textContent = shareLabel(target, view);
+    if (saveButton) saveButton.textContent = view.phase === 'making' ? shareLabel('tiktok', view) : 'Save video';
+    panelNote = null;
+    panelLine.textContent = shareStatus(view);
+  };
+
+  const markPosted = (item: Item, platform: Platform): boolean => {
     keep(item);
-    if (state.posts.some((p) => p.clipId === item.clip.id && p.platform === 'tiktok')) return false;
-    state = logPost(state, { clipId: item.clip.id, platform: 'tiktok', date: todayText(), views: 0, likes: 0, comments: 0, shares: 0, visits: 0 });
+    if (state.posts.some((p) => p.clipId === item.clip.id && p.platform === platform)) return false;
+    state = logPost(state, { clipId: item.clip.id, platform, date: todayText(), views: 0, likes: 0, comments: 0, shares: 0, visits: 0 });
     persist();
     return true;
   };
-  const share = (item: Item): void => {
-    const have = made.get(item.script);
-    if (!have) {
-      if (busy) return;
-      busy = true;
-      exportOne(item.script, false, item.clip.id)
-        .then((out) => {
-          made.set(item.script, { file: new File([out.mp4 as Uint8Array<ArrayBuffer>], `${item.clip.id}.mp4`, { type: 'video/mp4' }), bytes: out.mp4, sound: out.sound });
-          keep(item);
-          const plan = sharePlan(canShareVideo(), out.sound);
-          note(`${item.clip.id} is ready. ${plan.way === 'sheet' ? 'Tap "Share now" and choose TikTok.' : 'Press "Post on TikTok".'}${plan.warning ? ` ${plan.warning}` : ''}`);
-        })
-        .catch((err: unknown) => note(`The export stopped: ${err instanceof Error ? err.message : String(err)}`))
-        .finally(() => {
-          busy = false;
-          if (open === item) paintSide(item);
-        });
+
+  /** Make the clip's video (the first tap). The tap itself copies the caption, while it still counts. */
+  const makeVideo = (item: Item, then: (have: Made) => void): void => {
+    if (busy) {
+      note(making ? `Still making the video (${Math.round(making.percent)}%). Tap again when it is ready.` : 'Another export is running. Tap again when it has finished.');
       return;
     }
-    // straight from the tap: the share sheet first (some browsers refuse it after any wait), the
-    // caption onto the clipboard beside it
+    if (!support.video) {
+      note(support.reason);
+      return;
+    }
+    void copyQuietly(item.kit.full).then((ok) => {
+      if (ok) captionCopied.add(item.script);
+    });
+    const key = videoKey();
+    busy = true;
+    making = { item, percent: 0, step: 'starting' };
+    showProgress(item);
+    exportOne(item.script, false, item.clip.id, (p, what) => {
+      if (making?.item !== item) return;
+      making.percent = Math.round(p * 100);
+      making.step = what;
+      showProgress(item);
+    })
+      .then((out) => {
+        const have: Made = { file: new File([out.mp4 as Uint8Array<ArrayBuffer>], `${item.clip.id}.mp4`, { type: 'video/mp4' }), bytes: out.mp4, sound: out.sound };
+        const byKey = made.get(item.script) ?? new Map<string, Made>();
+        byKey.set(key, have);
+        made.set(item.script, byKey);
+        keep(item);
+        busy = false;
+        making = null;
+        then(have);
+      })
+      .catch((err: unknown) => {
+        busy = false;
+        making = null;
+        note(`The video could not be made: ${err instanceof Error ? err.message : String(err)}`);
+      })
+      .finally(() => {
+        if (open === item) paintSide(item);
+      });
+  };
+
+  /** "Share to TikTok" / "Share to Instagram". */
+  const share = (item: Item, target: ShareTarget): void => {
+    const app = SHARE_APP[target];
+    const have = madeFor(item);
+    if (!have) {
+      makeVideo(item, (ready) => {
+        const plan = sharePlan(canShareVideo(), ready.sound);
+        note(`${shareStatus({ ...viewOf(item), phase: 'ready' })}${plan.warning ? ` ${plan.warning}` : ''}`);
+      });
+      return;
+    }
+    // straight from the tap: the share sheet FIRST (a browser may refuse it after anything else has
+    // used the tap), then the caption again as a second chance (the first tap already copied it)
     const plan = sharePlan(canShareVideo(), have.sound);
-    const copying = copyQuietly(item.kit.full);
     if (plan.way === 'sheet') {
-      navigator.share({ files: [have.file] })
+      const sharing = navigator.share({ files: [have.file] });
+      const copying = copyQuietly(item.kit.full);
+      sharing
         .then(async () => {
-          const logged = markPosted(item);
-          note(`Shared. ${(await copying) ? 'The caption is copied: paste it in TikTok.' : 'Copy the caption from the post kit.'}${logged ? ' Logged as posted today in the Planner.' : ''}`);
+          const copied = (await copying) || captionCopied.has(item.script);
+          const logged = markPosted(item, target);
+          note(`Shared. ${copied ? `The caption is copied: paste it in ${app}.` : 'Copy the caption from the post kit.'}${logged ? ` Logged as posted on ${app} today in the Planner.` : ''}`);
           if (open === item) paintSide(item);
         })
-        .catch((err: unknown) => note(err instanceof Error && err.name === 'AbortError' ? 'Not shared: the share sheet was closed.' : `The share sheet did not open: ${err instanceof Error ? err.message : String(err)}`));
+        .catch((err: unknown) => note(err instanceof Error && err.name === 'AbortError'
+          ? 'Not shared: the share sheet was closed.'
+          : `The share sheet did not open (${err instanceof Error ? err.message : String(err)}). "Save video" keeps it on this device, to post from there.`));
       return;
     }
     download(`${item.clip.id}.mp4`, have.bytes, 'video/mp4');
-    window.open(TIKTOK_UPLOAD_URL, '_blank', 'noopener');
-    void copying.then((ok) => {
-      const logged = markPosted(item);
-      note(`This browser cannot hand a video to TikTok, so the video is saved and TikTok's upload page is open: drop the file in. ${ok ? 'The caption is copied: paste it there.' : 'Copy the caption from the post kit.'}${logged ? ' Logged as posted today in the Planner; remove it there if you do not post.' : ''}`);
+    window.open(UPLOAD_URL[target], '_blank', 'noopener');
+    void copyQuietly(item.kit.full).then((ok) => {
+      const logged = markPosted(item, target);
+      const where = target === 'ig' ? 'Instagram is open: press Create and drop the file in.' : `${app}'s upload page is open: drop the file in.`;
+      note(`The video is saved and ${where} ${ok || captionCopied.has(item.script) ? 'The caption is copied: paste it there.' : 'Copy the caption from the post kit.'}${logged ? ` Logged as posted on ${app} today in the Planner; remove it there if you do not post.` : ''}`);
       if (open === item) paintSide(item);
     });
+  };
+
+  /** "Save video": the same video, kept on this device (made first when it does not exist yet). */
+  const saveVideo = (item: Item): void => {
+    const save = (have: Made): void => {
+      download(`${item.clip.id}.mp4`, have.bytes, 'video/mp4');
+      note(`${item.clip.id}.mp4 is saved.${have.sound === 'wav' ? ' This browser could not put the sound inside it.' : ''}${canShareVideo() ? ' To keep it in your photos, use "Share now" and choose Save Video.' : ''}`);
+    };
+    const have = madeFor(item);
+    if (have) save(have);
+    else makeVideo(item, save);
   };
 
   const exportBatch = async (chosen: Item[]): Promise<void> => {
@@ -639,7 +733,14 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     }
     const exportButton = (label: string, silent: boolean, answer: boolean): HTMLButtonElement => {
       const b = button(label, () => {
-        if (busy) return;
+        if (busy) {
+          note(making ? `Still making the video (${Math.round(making.percent)}%). Tap again when it is ready.` : 'Another export is running. Tap again when it has finished.');
+          return;
+        }
+        if (!support.video) {
+          note(support.reason);
+          return;
+        }
         busy = true;
         const script = answer ? buildAnswerScript(item.moments[0]!, item.clip.number) : item.script;
         const name = `${item.clip.id}${answer ? '-answer' : ''}${silent ? '-silent' : ''}`;
@@ -654,23 +755,29 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
           .finally(() => {
             busy = false;
           });
-      }, silent || answer ? '' : 'primary');
-      b.disabled = !support.video;
+      });
       return b;
     };
-    const ready = made.get(item.script);
-    const sheet = canShareVideo();
-    const shareButton = button(ready ? (sheet ? 'Share now' : 'Post on TikTok') : 'Share to TikTok', () => share(item), 'primary');
-    shareButton.classList.add('st-share');
-    shareButton.disabled = !support.video;
-    const posted = state.posts.some((p) => p.clipId === item.clip.id && p.platform === 'tiktok');
+    // THE SHARE BAR, at the foot of the panel under the thumb: one button per app, "Save video", and
+    // the panel's own line, where every step and every message of this clip shows.
+    const view = viewOf(item);
+    shareButtons.clear();
+    const shareRow = h('div', { class: 'st-share-row' });
+    for (const target of SHARE_TARGETS) {
+      const b = button(shareLabel(target, view), () => share(item, target), 'primary st-share');
+      b.dataset.target = target;
+      if (view.phase === 'ready') b.classList.add('ready');
+      shareButtons.set(target, b);
+      shareRow.append(b);
+    }
+    saveButton = button(view.phase === 'making' ? shareLabel('tiktok', view) : 'Save video', () => saveVideo(item), 'st-save');
+    const postedOn = SHARE_TARGETS.filter((t) => state.posts.some((p) => p.clipId === item.clip.id && p.platform === t)).map((t) => SHARE_APP[t]);
+    panelLine.textContent = panelNote?.item === item ? panelNote.text : !support.video ? support.reason : shareStatus(view);
     const shareBar = h('div', { class: 'st-sharebar' },
-      shareButton,
-      h('p', { class: 'st-hint', text: posted
-        ? 'Logged as posted on TikTok. Add its numbers in the Planner later.'
-        : ready
-          ? (sheet ? 'The video is ready. This tap opens your share sheet: choose TikTok. The caption is copied for you.' : 'The video is ready. This saves it, copies the caption and opens TikTok\'s upload page.')
-          : (sheet ? 'Two taps: the first makes the video, the second opens your share sheet with it.' : 'On a phone this opens the share sheet. On this computer it saves the video, copies the caption and opens TikTok\'s upload page.') }),
+      shareRow,
+      saveButton,
+      panelLine,
+      postedOn.length ? h('p', { class: 'st-hint', text: `Logged as posted on ${postedOn.join(' and ')}. Add its numbers in the Planner later.` }) : null,
     );
     side.replaceChildren(...kids(
       h('p', { class: 'st-side-facts', text: `On ${item.script.facts.board}. The move: ${item.script.facts.answer}. Score ${item.script.facts.scoreBefore.join(':')} → ${item.script.facts.scoreAfter.join(':')}. ${(item.script.durationMs / 1000).toFixed(1)} seconds.` }),
@@ -725,7 +832,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       h('h3', { text: 'Export' }),
       !support.video ? h('p', { class: 'st-warn', text: support.reason }) : null,
       h('div', { class: 'st-row' },
-        exportButton('Export MP4', false, false),
+        button('Export MP4', () => saveVideo(item)),
         exportButton('Silent copy', true, false),
         item.clip.format === 'spot' ? exportButton('Answer clip', false, true) : null,
         button('Cover picture', () => {
@@ -750,6 +857,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
 
   const openDetail = (item: Item): void => {
     open = item;
+    noteTarget = item;
+    if (panelNote?.item !== item) panelNote = null;
     bigArt = null;
     mixed = null;
     clipTime = 0;
@@ -765,6 +874,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     if (soundOn) void ensureMix(item).then(startVoice);
   };
   const closeDetail = (): void => {
+    noteTarget = null;
     stopVoice();
     open = null;
     bigArt = null;

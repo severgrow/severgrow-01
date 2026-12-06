@@ -745,7 +745,9 @@ try {
   for (const seam of seams) check(seam.worst === 0, `${seam.format}: the last frame is the first frame, pixel for pixel, at every speed (worst difference ${seam.worst})`);
   check(seams.length === 10, 'all ten formats were checked for their loop');
 
-  // ---- SHARE TO TIKTOK (owner: "so I can post straight away without downloading") -----------
+  // ---- SHARE TO TIKTOK OR INSTAGRAM (owner: "so I can post straight away without downloading";
+  // 2026-12-06: "taping export mp4 or share to TikTok doesn't do anything. We also need an instagram
+  // button") -----------------------------------------------------------------------------------------
   // A phone-sized page whose browser has a share sheet (stood in for here: the test machine has none).
   const phone = await browser.newContext({ viewport: { width: 420, height: 880 } });
   await phone.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -767,22 +769,40 @@ try {
   await sp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 1, null, { timeout: 120_000 });
   await sp.click('.st-card.ready canvas');
   await sp.waitForSelector('.st-share');
-  check((await sp.textContent('.st-share')) === 'Share to TikTok', 'the detail view has a Share to TikTok button');
+  check((await sp.textContent('.st-share[data-target="tiktok"]')) === 'Share to TikTok', 'the detail view has a Share to TikTok button');
+  check((await sp.textContent('.st-share[data-target="ig"]')) === 'Share to Instagram', 'and a Share to Instagram button beside it');
   check(await sp.locator('.st-sharebar').evaluate((el) => getComputedStyle(el).position === 'sticky'), 'on a phone the share bar stays at the foot of the screen');
-  await sp.click('.st-share');
-  await sp.waitForFunction(() => document.querySelector('.st-share')?.textContent === 'Share now', null, { timeout: 900_000 }).catch(async (err: unknown) => {
-    throw new Error(`the video was never ready to share (page says: ${await sp.textContent('.st-status')}): ${String(err)}`);
+  await sp.click('.st-share[data-target="tiktok"]');
+  // THE BUG THE OWNER MET: the first tap's work used to be reported behind the open panel. Within
+  // seconds the tapped button and the panel's own line say the video is being made, and the line is
+  // on screen, not covered.
+  await sp.waitForFunction(() => /Making the video/.test(document.querySelector('.st-share[data-target="tiktok"]')?.textContent ?? ''), null, { timeout: 20_000 });
+  const lineSeen = await sp.locator('.st-share-line').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { text: el.textContent ?? '', visible: r.height > 0 && r.bottom <= innerHeight && r.top >= 0 && !!hit && (hit === el || el.contains(hit)) };
   });
+  check(lineSeen.visible && /Making the video/.test(lineSeen.text), `the first tap shows its progress at once, in the panel, on screen ("${lineSeen.text}")`);
+  await sp.waitForFunction(() => document.querySelector('.st-share[data-target="tiktok"]')?.textContent === 'Share now: TikTok', null, { timeout: 900_000 }).catch(async (err: unknown) => {
+    throw new Error(`the video was never ready to share (panel says: ${await sp.textContent('.st-share-line')}): ${String(err)}`);
+  });
+  check((await sp.textContent('.st-share[data-target="ig"]')) === 'Share now: Instagram', 'the one video is ready for both apps');
   check((await sp.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared.length)) === 0, 'the first tap only makes the video');
-  await sp.click('.st-share');
+  check(/#futasaku/.test(await sp.evaluate(() => navigator.clipboard.readText())), 'the first tap copied the caption and hashtags, while the tap still counted');
+  await sp.click('.st-share[data-target="tiktok"]');
   await sp.waitForFunction(() => (window as unknown as { __shared: unknown[] }).__shared.length === 1, null, { timeout: 20_000 });
   const shared = await sp.evaluate(() => (window as unknown as { __shared: { keys: string[]; n: number; name: string; type: string; size: number }[] }).__shared[0]!);
   check(shared.n === 1 && /^f\d{3}\.mp4$/.test(shared.name) && shared.type === 'video/mp4' && shared.size > 500_000, `the second tap hands the share sheet one real MP4 (${shared.name}, ${shared.size} bytes)`);
   check(shared.keys.join() === 'files', 'and nothing but the video, so every app in the sheet accepts it');
   await sp.waitForFunction(() => /Logged as posted on TikTok/.test(document.querySelector('.st-sharebar')?.textContent ?? ''), null, { timeout: 10_000 });
-  check(/#futasaku/.test(await sp.evaluate(() => navigator.clipboard.readText())), 'the caption and hashtags are on the clipboard');
+  // Instagram takes the same video at once: nothing is made again
+  await sp.click('.st-share[data-target="ig"]');
+  await sp.waitForFunction(() => (window as unknown as { __shared: unknown[] }).__shared.length === 2, null, { timeout: 5_000 });
+  const sharedIg = await sp.evaluate(() => (window as unknown as { __shared: { name: string; size: number }[] }).__shared[1]!);
+  check(sharedIg.name === shared.name && sharedIg.size === shared.size, `Instagram is handed the same video, without making it again (${sharedIg.name})`);
+  await sp.waitForFunction(() => /Logged as posted on TikTok and Instagram/.test(document.querySelector('.st-sharebar')?.textContent ?? ''), null, { timeout: 10_000 });
   const log = await sp.evaluate(() => JSON.parse(localStorage['futasaku.studio.v1'] ?? '{}') as { posts?: { clipId: string; platform: string }[] });
-  check(log.posts?.length === 1 && log.posts[0]!.platform === 'tiktok' && log.posts[0]!.clipId + '.mp4' === shared.name, 'the clip is logged as posted on TikTok today');
+  check(log.posts?.length === 2 && log.posts.map((p) => p.platform).join() === 'tiktok,ig' && log.posts.every((p) => p.clipId + '.mp4' === shared.name), 'the clip is logged as posted on TikTok and on Instagram today');
   await phone.close();
 
   // a computer whose browser has no share sheet for files: the video is saved, the caption copied,
@@ -790,7 +810,7 @@ try {
   const desk = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
   await desk.grantPermissions(['clipboard-read', 'clipboard-write']);
   const asked: string[] = [];
-  await desk.route(/tiktok\.com/, (route) => {
+  await desk.route(/tiktok\.com|instagram\.com/, (route) => {
     asked.push(route.request().url());
     return route.abort();
   });
@@ -803,14 +823,19 @@ try {
   await dp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 1, null, { timeout: 120_000 });
   await dp.click('.st-card.ready canvas');
   await dp.waitForSelector('.st-share');
-  await dp.click('.st-share');
+  await dp.click('.st-share[data-target="tiktok"]');
   // (GitHub's small machine makes about one frame a second: the same generous wait as on the phone page)
-  await dp.waitForFunction(() => document.querySelector('.st-share')?.textContent === 'Post on TikTok', null, { timeout: 900_000 });
-  const [, saved] = await Promise.all([dp.waitForEvent('popup'), dp.waitForEvent('download'), dp.click('.st-share')]);
-  await dp.waitForFunction(() => /upload page is open/.test(document.querySelector('.st-status')?.textContent ?? ''), null, { timeout: 10_000 });
+  await dp.waitForFunction(() => document.querySelector('.st-share[data-target="tiktok"]')?.textContent === 'Post on TikTok', null, { timeout: 900_000 });
+  const [, saved] = await Promise.all([dp.waitForEvent('popup'), dp.waitForEvent('download'), dp.click('.st-share[data-target="tiktok"]')]);
+  await dp.waitForFunction(() => /upload page is open/.test(document.querySelector('.st-share-line')?.textContent ?? ''), null, { timeout: 10_000 });
   check(asked.some((u) => u.startsWith('https://www.tiktok.com/upload')), `without a share sheet, TikTok's upload page is opened in a new tab (${asked[0] ?? 'nothing asked'})`);
   check(/^f\d{3}\.mp4$/.test(saved.suggestedFilename()), `and the video is saved for it (${saved.suggestedFilename()})`);
   check(/#futasaku/.test(await dp.evaluate(() => navigator.clipboard.readText())), 'with the caption on the clipboard');
+  // Instagram on a computer: the same video saved again, and Instagram opened (it has no upload address)
+  const [, savedIg] = await Promise.all([dp.waitForEvent('popup'), dp.waitForEvent('download'), dp.click('.st-share[data-target="ig"]')]);
+  await dp.waitForFunction(() => /Instagram is open/.test(document.querySelector('.st-share-line')?.textContent ?? ''), null, { timeout: 10_000 });
+  check(asked.some((u) => u.startsWith('https://www.instagram.com/')), `Instagram is opened in a new tab (${asked.join(', ')})`);
+  check(savedIg.suggestedFilename() === saved.suggestedFilename(), 'with the same video saved for it');
   await desk.close();
 
   // ---- A REAL EXPORT, through the same door the command line uses ---------------------------
