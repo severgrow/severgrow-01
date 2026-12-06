@@ -83,17 +83,41 @@ export function mountEnhancements(app: EnhancementsHooks) {
     scheduleBot, sheet, sound, startBlitzMatch, startGame, toggleMatchIntel, tutorialTapAnywhere,
   } = app;
 
+  /** Start a download now and await it later: its failure still throws where it is awaited. */
+  const soon = <T,>(load: Promise<T>): Promise<T> => { load.catch(() => undefined); return load; };
+
   async function mountPlayerEnhancements() {
     const loads: Promise<unknown>[] = [];
-    // Card art: start decode before fonts/thumb/camera finish so the crossfade can land early.
+    // EVERY PART THE PLAYER MOUNTS IS ASKED FOR AT ONCE (performance pass, 2026-12-06). They were
+    // fetched in a chain: the teaching panel, then the camera, then the styles, the thumb and the
+    // fonts, then (after all of those) the cockpit, the glass and the guides; each link one more round
+    // trip on a phone link before the menu's cover could lift. The MOUNTS keep their order below; only
+    // the downloads start together (measured in docs/PERFORMANCE-RELIABILITY-2026-11.md).
+    const presentation = (typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05'))
+      ? soon(Promise.all([
+        import('../player/atmosphere.js'), import('../player/information.js'), import('../player/cards.js'),
+        import('../player/glass-surface.js'), import('../player/help.js'), import('../player/smart-cockpit.js'),
+        import('../player/lesson-breath.js'), import('../player/turn-guide.js'),
+      ])) : null;
+    const playerParts = (typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'test' || __CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05'))
+      ? {
+        overlay: soon(import('../player/overlay-placement.js')), camera: soon(import('../player/camera.js')),
+        playerCss: soon(import('../player/player-css.js')), onlineCss: soon(import('../online/online-css.js')),
+        thumb: soon(import('../player/thumb.js')), guide: soon(import('../player/guide.js')),
+      } : null;
+    const productFonts = (typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05'))
+      ? soon(import('../player/fonts.js')) : null;
+    // Practice Blitz. The channel guard keeps its module out of the futa04 product build entirely.
+    const blitzPractice = (typeof __CHANNEL__ !== 'undefined' && __CHANNEL__ === 'futa05') ? soon(import('../blitz/practice.js')) : null;
+    // The card styling (no pictures: those wait for the app's ready signal, player/cards.ts).
     if (typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05')) {
       void import('../player/cards.js').then((m) => m.mountCards());
     }
-    if (typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'test' || __CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05')) {
-      app.placeTeachingPanel = (await import('../player/overlay-placement.js')).placeTeachingPanel;
-      loads.push(import('../player/player-css.js').then(async (m) => {
+    if (playerParts) {
+      app.placeTeachingPanel = (await playerParts.overlay).placeTeachingPanel;
+      loads.push(playerParts.playerCss.then(async (m) => {
         const style = document.createElement('style'); style.id = 'player-styles'; style.textContent = m.PLAYER_CSS; document.head.append(style);
-        const onlineCss = await import('../online/online-css.js');
+        const onlineCss = await playerParts.onlineCss;
         if (!document.getElementById('online-styles')) {
           const os = document.createElement('style');
           os.id = 'online-styles';
@@ -102,7 +126,7 @@ export function mountEnhancements(app: EnhancementsHooks) {
         }
         app.layoutKey = ''; applyLayout(); if (app.session) render();
       }));
-      loads.push(import('../player/thumb.js').then((t) => {
+      loads.push(playerParts.thumb.then((t) => {
         app.thumbMod = t.mountThumb({
           relayout: () => {
             app.layoutKey = '';
@@ -115,12 +139,12 @@ export function mountEnhancements(app: EnhancementsHooks) {
         applyLayout();
         if (app.session) render();
         // the step guidance (its setting sits under the phone layout rows)
-        return import('../player/guide.js').then((g) => {
+        return playerParts.guide.then((g) => {
           app.guideMod = g.mountGuide({ reduceMotion: () => app.settings.reduceMotion });
           if (app.session) render();
         });
       }));
-      app.camera = (await import('../player/camera.js')).installCamera(board.svg, $('board-wrap'), {
+      app.camera = (await playerParts.camera).installCamera(board.svg, $('board-wrap'), {
         reduceMotion: () => app.settings.reduceMotion,
         changed: () => { app.smartCockpit?.sync(); if (lessonActive()) placeLessonPlate(); },
       });
@@ -145,14 +169,10 @@ export function mountEnhancements(app: EnhancementsHooks) {
       }));
     }
 
-    if (typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05')) {
-      loads.push(import('../player/fonts.js').then((f) => f.applyFont('new')));
-    }
+    if (productFonts) loads.push(productFonts.then((f) => f.applyFont('new')));
 
-
-    // Practice Blitz. The channel guard keeps its module out of the futa04 product build entirely.
-    if (typeof __CHANNEL__ !== 'undefined' && __CHANNEL__ === 'futa05') {
-      loads.push(import('../blitz/practice.js').then((m) => {
+    if (blitzPractice) {
+      loads.push(blitzPractice.then((m) => {
         app.blitz = m.mountBlitzPractice({
           store,
           randomSeed,
@@ -175,13 +195,9 @@ export function mountEnhancements(app: EnhancementsHooks) {
     }
 
     await Promise.all(loads);
-    if (typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa-test' || __CHANNEL__ === 'futa05')) {
-      // Fetch independent presentation modules together; keep their mount order unchanged.
-      const [atmosphere,information,cards,glass,help,cockpit,breath,turnGuideModule] = await Promise.all([
-        import('../player/atmosphere.js'),import('../player/information.js'),import('../player/cards.js'),
-        import('../player/glass-surface.js'),import('../player/help.js'),import('../player/smart-cockpit.js'),
-        import('../player/lesson-breath.js'),import('../player/turn-guide.js'),
-      ]);
+    if (presentation) {
+      // Fetched with everything else at the top; mounted here, in their unchanged order.
+      const [atmosphere,information,cards,glass,help,cockpit,breath,turnGuideModule] = await presentation;
       app.outcomeLight = atmosphere.mountAtmosphere();
       information.mountInformation();
       cards.mountCards();
