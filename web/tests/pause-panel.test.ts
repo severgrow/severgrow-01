@@ -67,7 +67,7 @@ describe('the pause panel: dark glass, one lead, one pair, one tool row', () => 
     expect(styleCss).toMatch(/html\.futasaku-product \.scrim,\s*html\.futasaku-product #gameover,\s*html\.futasaku-product \.install-prompt-scrim \{[^}]*backdrop-filter: var\(--veil\);/);
     expect(styleCss).toMatch(/--veil: blur\(7px\) brightness\(0\.58\) saturate\(0\.85\);/);
     expect(styleCss).not.toMatch(/#game \{\s*filter: blur/);
-    expect(mainSource).toMatch(/function syncVeil\(\)/);
+    expect(mainSource).toMatch(/function syncVeil\(veilShowing = false\)/);
     expect(mainSource).toMatch(/classList\.toggle\('game-veiled', IS_FUTA04 && inMatch && over\)/);
   });
 
