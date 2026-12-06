@@ -261,8 +261,8 @@ export const mountIdleSleep = (options: Options = {}): (() => void) => {
     arm(idleMs);
   };
   // Something new began while the page rests (my turn came round, a lamp lit): it gets its own
-  // IDLE_SLEEP_MS before it rests too (sleep() checks each loop's age and comes back for the
-  // youngest). CSS loops announce themselves; nothing ticks meanwhile.
+  // IDLE_SLEEP_MS before it rests too (sleep() checks each loop's age and comes back when the next
+  // one comes of age). CSS loops announce themselves; nothing ticks meanwhile.
   const onStart = () => { if (asleep) arm(idleMs); };
   const onVisibility = () => {
     if (doc.hidden) { disarm(); return; }

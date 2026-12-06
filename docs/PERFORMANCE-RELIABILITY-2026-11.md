@@ -1438,3 +1438,94 @@ read finish first), so the suite now holds the opening read until Enter is press
 message was never posted, after it it goes out at once (3 of 3 runs). Send is still closed until the
 chat's first read (the composer is too), and the controller already ordered a send against a read in
 flight: `match-chat.test.ts` now pins that a read begun before a send cannot undo it.
+
+## Performance pass, part 4: idle sleep and one long sitting (2026-12-06)
+
+**Asked** (owner, 2026-12-05, plan question 2: "yeah"): a phone left on the table with the game open
+kept its endless decoration going for ever. Plus one long sitting, to see that nothing grows.
+
+**Idle sleep** (`web/src/ui/idle-sleep.ts`, mounted once in `main.ts` beside the hidden-tab pause).
+After 20 s with no touch, key, wheel or mouse move, each endless decorative loop that has itself run
+20 s finishes the beat it is on and holds that beat's end pose; a loop with more than 6 s of its beat
+left (the background dust, 46–72 s beats) holds still where it is. The first touch brings each loop
+back at the moment its old rhythm would begin a beat, so the hand's staggered breathing wave stays
+staggered. The star background (a chain of 20 s slides, a redraw per slide) stops and slides on with
+it. Loops that carry information never rest: the LED's scrolling text, the Bloom key's recipe slides,
+waiting dots, a working key, the live clock's last five seconds, a recording dot, the duel bar's lane.
+`web/tests/idle-sleep.test.ts` sorts every endless loop in `web/src` into one list or the other, so a
+new loop is classified on purpose. The Planet keeps its own 45 s rest; the hidden-tab pause still owns
+hidden pages (idle sleep decides nothing while the page is hidden).
+
+Endless animations running with nobody touching (`futa05` built as CI builds it, 390×844, software
+GPU): board on my turn 25 → 0 (every animation 27 → 0 by 27 s), menu 7 → 0, Planet 7 → 0. Engine facts
+probed in Chromium and WebKit: a loop given finite iterations finishes and holds its end with
+`fill: forwards`; given `Infinity` back it would jump to its old timeline time, so the wake puts the
+held time back itself.
+
+**The wind-down, measured and cut.** Ending 13 loops' beats is work of its own, and the lifecycle
+measurement showed it. Traced on the board (4x CPU): Chromium draws every frame for ~40 ms before a
+finite animation ends, and each of those frames restyles every animated element on the page (62 at
+first), so each loop's end cost 4–6 frames. Each beat is now ended with one `finish()` 60 ms before
+its end (`FINISH_LEAD_MS`: the last few frames of a beat that eases to rest; the eased loops move ~0.1% of
+their range there, the few linear ones stop at that moment anyway): 2 frames per loop. The early end
+reads only `startTime`, `currentTime` and `getComputedTiming()`, because on a CSS animation `playState`
+and `getTiming()` make Chromium restyle every animated element first (probed: 40 of 40). A hidden
+page, or a loop someone else paused, removed or retimed, ends its beat by itself.
+
+Main-thread work after the last touch, board on my turn, 4x CPU, 2 s windows, two runs per build:
+
+| | before idle sleep (`41335f7f`) | idle sleep as first built (`b3de3da5`) | with the one-step end |
+| --- | --- | --- | --- |
+| 20–24 s | ~85 ms | ~375 ms | ~280 ms |
+| 18–28 s | ~590 ms | ~750 ms | ~605 ms |
+| every 2 s from 28 s on | ~30 ms, for ever | ~3 ms | ~3 ms |
+
+**A loop that began late got less than its 20 s.** The same measurement caught a second fault: every
+loop that started while the page rested shared the first one's 20 s count, so a board that came up
+without a touch (back from another app, an opponent's move) rested 7 s after it opened. Each loop now
+waits until it has run 20 s itself (its `startTime` against the document timeline), and the page comes
+back when the next one comes of age.
+
+**The lifecycle measurement** (`performance-lifecycle`, `futa05` built as CI builds it, 4x CPU, two
+runs per build alternated, before `41335f7f`, after `0ddbe177`). Level on every screen: the settled
+planet, the asleep menu, the hidden page and the idle board request no frames on either build (menu
+asleep 2.8 / 3.4 → 2.5 / 3.6 ms of task per second at 390 / 1440; ten menu ↔ window round trips 992 /
+1006 → 998 / 1006 with the same draws). Two differences, both understood:
+
+- *The idle board* (three 4 s samples, 6–18 s after a board that opened without a touch): median
+  5.5 / 4.8 → 11.1 / 11.3 ms per second. One sample of the three holds idle sleep's check at the
+  20 s mark: listing the page's animations makes the browser restyle every animated element once
+  (probed: `document.getAnimations()` itself does it), and here every loop was too young to rest, so
+  the check only re-arms. The other samples match the before build's (at 390, first run: 11.9 and
+  2.8 vs 13.6 and 2.5). Before the second fix
+  the window also held the wind-down of loops resting 7 s after they began. On a real phone the check
+  is a few milliseconds, once per quiet spell; the longer view is the table above (from 28 s on, a
+  tenth of the work).
+- *Event listeners*: +7 on every screen, constant (idle sleep's own: four kinds of input,
+  `animationstart`, `visibilitychange`, `pageshow`).
+
+**The offline soak** (`performance-offline-soak`, three games each, no touches at all, so idle sleep
+is live throughout): level. Game lengths 83.0 / 77.9 / 81.7 → 82.7 / 78.1 / 81.7 s, frames drawn
+during play 1292 / 1170 / 1464 → 1279 / 1165 / 1472, layout reads identical, heap at the end 13.77 →
+13.83 MB, DOM nodes identical, no page errors. Its 4 s idle windows swing between ~10 and ~150 ms on
+both builds (and on earlier runs), so they are not compared.
+
+**One long sitting** (`web/e2e/long-session.ts`, new, by hand: complete offline games through the
+real resume handler, each followed by a Planet visit, in one document with no reloads; collected and
+measured after every round). Twenty games on `2baee7fa`:
+
+| round | 1 | 2 | 5 | 10 | 12 | 15 | 20 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| JS heap (MB) | 13.59 | 14.33 | 14.99 | 16.08 | 16.41 | 16.35 | 16.83 |
+| DOM nodes | 3790 | 3796 | 3861 | 3844 | 3914 | 3557 | 3846 |
+| event listeners | 672 | 682 | 679 | 672 | 699 | 662 | 687 |
+
+Documents 4 and canvases 6 in every round; no browser errors. The heap grew 2.2 MB from rounds 2–4 to
+rounds 18–20, almost all of it in the first eleven games; rounds 12–20 stay within 16.28–16.83 MB,
+which reads as caches filling rather than a leak. Nodes and listeners do not grow. Then, left alone on
+the board: nothing running at 27 s, no frames asked for, and a mouse move brings the loops back. Six
+games on `0ddbe177` (both fixes): heap +0.41 MB, nodes +9, listeners −3, the same idle result (0
+running, 22 endless loops back after a move), no errors.
+
+**Not measured.** A real phone; WebKit for the one-step end (Safari has `finish()`, and a loop
+that cannot end early ends by itself, so the fallback is the first build's behaviour).
