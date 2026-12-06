@@ -24,12 +24,20 @@ export function preloadCardArt(): Promise<void> {
     image.decoding = 'async';
     image.src = url;
     try {await image.decode();return true;}catch{return false;}
-  })).then(ready => {
-    // Enable only decoded faces. A missing suit keeps its readable number and symbol.
-    const classes=ART_KINDS.filter((_,index)=>ready[index]).map(kind=>`futa04-card-art-${kind}-ready`);
-    if(ready.every(Boolean))classes.push('futa04-card-art-ready');
-    if(classes.length)document.documentElement.classList.add(...classes);
-  });
+  })).then(ready => new Promise<void>((done) => {
+    // The faces' classes restyle the whole page. They land in a task of their own, never in the
+    // continuation of a decode, which WebKit can run inside a rendering step while resize observers
+    // are being delivered: the restyle then resized the hand and the HUD where the browser could not
+    // report it ("ResizeObserver loop completed with undelivered notifications", art-lab-ios,
+    // 2026-12-06, once the faces loaded after the menu instead of during boot).
+    setTimeout(() => {
+      // Enable only decoded faces. A missing suit keeps its readable number and symbol.
+      const classes=ART_KINDS.filter((_,index)=>ready[index]).map(kind=>`futa04-card-art-${kind}-ready`);
+      if(ready.every(Boolean))classes.push('futa04-card-art-ready');
+      if(classes.length)document.documentElement.classList.add(...classes);
+      done();
+    }, 0);
+  }));
   return cardArtReady;
 }
 
