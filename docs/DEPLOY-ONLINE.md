@@ -114,6 +114,25 @@ and `server/migrations/` with the last successfully deployed commit and skips th
 are the same (a manual run always deploys). Every push used to restart the Edge function cold under
 live players, even for page-only changes.
 
+**Database migrations are applied on every server run (2026-12-06).** The step used to run only
+with a changed server and, without the `DATABASE_URL` repository secret, warned and passed: the runs
+of Dec 3 and Dec 5 were green while 0035-0038 were never applied. Now `deploy-server.yml` looks on
+every run (after CI, before the deploy) and applies what is pending:
+
+- with the `DATABASE_URL` repository secret: `npm run server:migrate` (a direct connection);
+- without it, through the access token the job already deploys with (owner, 2026-12-06):
+  `npm run server:migrate-api` (`server/scripts/migrate-over-api.ts`). Each migration goes to
+  Supabase's "run SQL" endpoint as one request (a one-transaction guard, the migration, its
+  `schema_migrations` record), so it is applied and recorded or not at all. It refuses, writing
+  nothing, when the record does not make sense: no or empty `schema_migrations`, a changed applied
+  migration, a gap, a database newer than the commit, or a connection that writes as another role
+  than the owner of the earlier tables.
+
+Same files, checksums and record either way. A failed or refused migration fails the job before the
+deploy. To look without changing anything, with a token in the environment:
+`PROJECT_REF=<ref> npm run server:migrate-api -- --status`. Proof of the one-request batch on a real
+Postgres: `server/tests/migrate-over-api-postgres.integration.test.ts` (`database.yml`).
+
 Do **not** raise `EDGE_POOL_MAX` to "fix" 500s on the Session pooler: more connections per isolate
 makes the exhaustion worse. Switch to the Transaction pooler instead. Redeploy after changing a
 secret so a fresh isolate picks it up.
@@ -124,7 +143,7 @@ Additive and safe in either order (performance pass; privacy policy "Speed repor
 
 1. Apply `server/migrations/0038_speed_reports.sql` (one table `speed_reports`, RLS on, and the
    nightly job `futasaku-speed-retention` that deletes rows after 90 days). `deploy-server.yml` does
-   it when the `DATABASE_URL` secret is set; otherwise `npm run server:migrate`.
+   it (see "Database migrations are applied on every server run"); by hand: `npm run server:migrate`.
 2. Deploy the rebuilt bundle. It adds `POST /v1/speed` (plain text from `navigator.sendBeacon`, no
    token, 30 per IP per hour) and `GET /v1/admin/speed` (admin page: Health and ops → Speed).
 3. A page built before this sends nothing; a page built after it, talking to a server without the
@@ -138,7 +157,7 @@ played and put the game in the background.
 Additive and safe in either order (docs/SKINS.md "Ownership (server)"):
 
 1. Apply `server/migrations/0037_skin_ownership.sql` (one new table, RLS on). `deploy-server.yml`
-   does it when the `DATABASE_URL` secret is set; otherwise `npm run server:migrate`.
+   does it (see "Database migrations are applied on every server run"); by hand: `npm run server:migrate`.
 2. Deploy the rebuilt bundle `supabase/functions/duel/bundle.ts` (`npm run server:build-edge`, then
    the steps below). It adds `GET /v1/world/skins/owned` and `POST /v1/admin/players/<id>/skins`.
 3. Leave the Edge secret `SKIN_OWNERSHIP_ENFORCED` **unset** until payments go live. Off, nothing a

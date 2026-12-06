@@ -6,9 +6,9 @@ name: Deploy the server (Supabase Edge function)
 # server. So once CI is green on futa0.5-online, this deploys the same commit's Edge bundle BEFORE
 # anyone promotes, and proves it with /v1/health.
 #
-# Needs the repository secret SUPABASE_ACCESS_TOKEN (Settings -> Secrets and variables -> Actions), and
-# DATABASE_URL to apply database migrations first (optional; skipped with a warning when absent).
-# Without it the job says so and skips; nothing fails. The live site keeps working on the old server
+# Needs the repository secret SUPABASE_ACCESS_TOKEN (Settings -> Secrets and variables -> Actions). It
+# deploys the function and, first, applies pending database migrations (through DATABASE_URL instead
+# when that optional secret exists). Without the token the job says so and skips; nothing fails. The live site keeps working on the old server
 # meanwhile, because the server always accepts the bot versions of older pages.
 
 # Triggered by the PUSH and gated on CI inside the job, exactly like the publish workflow: a
@@ -126,19 +126,30 @@ jobs:
             exit 1
           fi
       - name: Apply database migrations
-        if: ${{ steps.changed.outputs.deploy == '1' }}
-        # The same runner as `npm run server:migrate`: each pending migration in its own transaction,
-        # recorded with a checksum, an edited old migration refused. Needs the DATABASE_URL repository
-        # secret (Supabase -> Connect -> Session pooler URI). Without it this says so and skips; the
-        # server code tolerates a column that is not there yet.
+        # ON EVERY RUN, changed bundle or not (2026-12-06). This step used to run only with a changed
+        # server, and without the DATABASE_URL secret it warned and passed: the Dec 3 and Dec 5 runs
+        # were green with 0035-0038 never applied, and "unchanged since the last green run" then
+        # kept skipping them. Looking costs one small read; applying happens only when one is pending.
+        #
+        # Two ways in, the same files, checksums and `schema_migrations` record either way:
+        #   * DATABASE_URL (Supabase -> Connect -> Session pooler URI), if that secret exists:
+        #     `npm run server:migrate`, each migration in its own transaction on a direct connection;
+        #   * otherwise the access token this job deploys with (owner, 2026-12-06):
+        #     `npm run server:migrate-api`, each migration as one all-or-nothing request to
+        #     Supabase's "run SQL" endpoint. It refuses, writing nothing, when the record does not
+        #     make sense (server/scripts/migrate-over-api.ts).
+        # A migration that fails or is refused fails this job before the deploy: say so, never skip.
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::warning title=Migrations not applied::Add the DATABASE_URL repository secret to apply database migrations automatically (or run npm run server:migrate)."
-            exit 0
+          if [ -n "$DATABASE_URL" ]; then
+            npm run server:migrate
+          elif [ -n "$SUPABASE_ACCESS_TOKEN" ]; then
+            npm run -s server:migrate-api
+          else
+            echo "::warning title=Migrations not applied::Neither DATABASE_URL nor SUPABASE_ACCESS_TOKEN is set as a repository secret, so database migrations were not applied."
           fi
-          npm run server:migrate
       - name: Deploy
         if: ${{ steps.changed.outputs.deploy == '1' }}
         id: deploy

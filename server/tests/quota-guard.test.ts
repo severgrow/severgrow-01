@@ -198,6 +198,12 @@ const CLASSIFIED: Record<string, Protection> = {
   // deployment. It now reads DATABASE_URL (so the real-capable detector flags it) purely to mark the
   // rows it creates as test data; it stays out of every default npm script.
   'server/scripts/smoke.ts': 'explicit-command',
+  // Applies pending migrations through Supabase's Management API (added 2026-12-06, on the owner's
+  // word: "use the key GitHub already has"). It WRITES to the real database, so its signal is the
+  // strongest here: it needs SUPABASE_ACCESS_TOKEN and PROJECT_REF, exits 2 without them, and no
+  // `.env` is read for it (the token lives only in GitHub's secrets). Reachable only by running it
+  // on purpose (`npm run server:migrate-api`, the server deploy workflow) - never from check or test.
+  'server/scripts/migrate-over-api.ts': 'explicit-command',
 };
 
 describe('entry points cannot reach the real project by default', () => {
@@ -240,10 +246,15 @@ describe('entry points cannot reach the real project by default', () => {
       .map(([file]) => file)
       .filter((file) => {
         const src = source(join(ROOT, file));
-        const hasSignal = /(DATABASE_URL|LIVE_DATABASE_URL|--live|hasFlag\('live'\))/.test(src);
+        const hasSignal = /(process\.env\.SUPABASE_ACCESS_TOKEN|DATABASE_URL|LIVE_DATABASE_URL|--live|hasFlag\('live'\))/.test(src);
         return !hasSignal || defaultCommands.includes(file);
       });
     expect(offenders, 'these must require DATABASE_URL/--live and stay out of default npm scripts').toEqual([]);
+    // the one that writes through the Management API must refuse to start without its token
+    const overApi = source(join(ROOT, 'server/scripts/migrate-over-api.ts'));
+    expect(overApi).toMatch(/process\.env\.SUPABASE_ACCESS_TOKEN/);
+    expect(overApi).toMatch(/if \(token\.length === 0 \|\| projectRef\.length === 0\) \{[^}]*process\.exit\(2\)/s);
+    expect(scripts['server:migrate-api']).not.toMatch(/env-file/);
   });
 });
 

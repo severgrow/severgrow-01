@@ -33,6 +33,7 @@
     "server:dev": "node --env-file-if-exists=.env --import tsx server/src/index.ts",
     "server:smoke": "node --env-file-if-exists=.env --import tsx server/scripts/smoke.ts",
     "server:migrate": "node --env-file-if-exists=.env --import tsx server/scripts/migrate.ts",
+    "server:migrate-api": "node --import tsx server/scripts/migrate-over-api.ts",
     "server:db-test": "REQUIRE_DATABASE=1 node --env-file-if-exists=.env ./node_modules/vitest/vitest.mjs run server/tests/postgres.integration.test.ts",
     "server:live-db-test": "REQUIRE_DATABASE=1 node --env-file-if-exists=.env ./node_modules/vitest/vitest.mjs run server/tests/live-postgres.integration.test.ts",
     "server:accounts-db-test": "REQUIRE_DATABASE=1 node --env-file-if-exists=.env ./node_modules/vitest/vitest.mjs run server/tests/accounts-postgres.integration.test.ts",
