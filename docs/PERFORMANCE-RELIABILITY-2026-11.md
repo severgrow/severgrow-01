@@ -1370,6 +1370,23 @@ the 92 files a first visit loads), which the host can only serve through a proxy
 On a first visit with no service worker the fresh-page check (`logic/fresh-shell.ts`) downloads
 `index.html` again during boot (14 kB), for a page that just came from the network.
 
+**Two faults the earlier globe exposed (CI, `f181624c`), fixed before it reached /test.**
+- *The globe sat 12 px above the logo group* (`sphere-test`, every route, and on the iPhone engine).
+  The menu column re-centres by itself when the wordmark's font arrives or a key appears, with no
+  change of window size. A turning globe re-reads the group every frame; a globe at rest (reduced
+  motion, asleep, behind the start-up cover) kept the frame it took before the column settled. Once
+  the globe mounted sooner, CI caught it before the font. This was already true for reduced motion
+  before this pass. Fix: the group announces each re-fit (`LOCKUP_MOVED`, `player/planet-lockup.ts`)
+  and the globe frames on it again (`reframe`, `sphere/planet.ts`): one draw, and only when the frame
+  really changed, so the settled planet still requests no frames. `sphere-test` now moves the column
+  on purpose (a bigger wordmark) on every route and with reduced motion; with reduced motion it failed
+  (globe 55 px off, then 12 px off after the column moved back) and now passes.
+- *"ResizeObserver loop completed with undelivered notifications"* (`art-lab-ios`, a page error in
+  WebKit). The group's observer watches the wordmark and the column; when the font arrived it fitted
+  the logo inside the observer's callback, which resized the column it also watches. The fit now
+  lands in the next frame, once per frame however many reports arrive
+  (`web/tests/planet-lockup-observer.test.ts`). A window resize still fits at once.
+
 **Also fixed: a cut name in Your matches** (extra regression checks, `your-matches-grid`). The server's
 widest name, WillowBadger, needs 114 px and the name column had 108 px on a 360 px phone; the run that
 drew it failed, the others passed. The suite now tries that name on every run. On screens 380 px or
