@@ -1309,3 +1309,69 @@ now has one, as the deployed server does, and checks the empty speed summary.
 
 Not re-run for these two: `motion-cost` (`futa04` has no star backdrop and its effects do not open a
 sheet), the online soak, `territory-smooth`, and anything on a real phone.
+
+### A first visit on a slow phone: the menu arrives with its globe, ~5 s sooner (2026-12-06)
+
+**Measured how** (`futa05`, 390×844, Slow 4G = 1.6 Mbps and 150 ms, 4x CPU, software GPU, no service
+worker, the build served gzipped as the host does): the moments the page reaches, read in the page
+(the app's ready signal, the globe's first paint, the dark cover starting to fade and gone), plus a
+filmstrip and every request with what asked for it. The main thread was idle ~73% of the visit: on a
+slow link the first visit is decided by WHEN bytes are asked for, not by the phone's processor.
+
+**Found.**
+- The six card faces (~560 kB) downloaded from 3.8 s to 7.4 s, beside the in-game parts the app's
+  ready signal waits for. The cold-start pass had moved them after ready (`player/cards.ts`,
+  `warmCardArtWhenReady`), but `mountCards()`, which boot runs early, started them again.
+- The player's in-game parts were fetched as a chain: the teaching panel, then the camera, then the
+  styles, the thumb and the fonts, then the cockpit, the glass and the guides.
+- The menu's globe is drawn by the online lobby, whose code came as a second chain (the lobby, then the
+  online index, the server client, the endpoint config), started only after all of the above. The
+  globe painted at ~11 s; the cover had already lifted at ~9 s on its time limit, so the menu showed
+  without its globe and the globe appeared 2.4 s later.
+- `player/cards.ts` (the cards' stylesheet and four suit inks inlined as pictures, ~39 kB compressed)
+  was in the first download because the starter ritual imported one function from it.
+
+**Fix.**
+- `mountCards()` no longer asks for a picture (`web/tests/card-art-after-menu.test.ts`); the faces
+  start at the ready signal, and a match still awaits them before it deals.
+- Every in-game part is asked for at once at the top of `mountPlayerEnhancements`; the mounts keep
+  their order.
+- `app/online-code.ts` asks for the lobby's four modules together, before boot waits for anything; the
+  lobby's install awaits the same promise (`web/tests/online-code.test.ts`, which also checks those
+  modules do no work when they load).
+- The faces' loader moved to `player/card-art-load.ts`; no module of the app imports the card styling
+  directly any more (same test file), so it is no longer in the first download.
+
+Same probe, before (`c1e08d0a`) and after alternating, three runs each, with the unit tests running on
+the same machine (so both are slower than on a quiet one):
+
+| | before | after |
+| --- | --- | --- |
+| app ready | 7.47–7.54 s | 4.97–5.46 s |
+| globe painted | 11.29–11.49 s | 5.96–6.97 s |
+| cover starts to fade | 8.91–8.94 s, globe not there yet | 6.15–7.15 s, with the globe |
+| cover gone, menu complete | ~11.3 s (globe pops in) | 7.11–8.12 s |
+
+On a quiet machine the after build measured: ready 4.95–5.01 s, globe 5.97–6.02 s, cover fading
+6.09–6.14 s (3 runs). Nothing changes on a fast link or for a returning player (the service worker
+serves the saved build); first paint and the first dark frame are unchanged (~1.2–1.8 s).
+
+**Tried and not kept (measured).**
+- Not waiting for the in-game parts before the ready signal: no change (ready ~5.0 s), because the
+  link, not those parts, was the limit by then.
+- Asking for the boot's second wave of code from the page itself (`modulepreload` links for the 37
+  chunks boot imports): the cover faded ~0.3 s sooner (5.80–5.99 s). A candidate for later; it needs
+  a build step to list the chunks.
+- Starting the board's pictures after the globe instead of at ready: the board's pictures and the
+  globe barely overlap now; the instant-Continue reason in `ui/defaultArtBoard.ts` stands.
+
+**Noted for later.** The boot's code compresses ~13% smaller with Brotli than gzip (681 → 592 kB over
+the 92 files a first visit loads), which the host can only serve through a proxy such as Cloudflare.
+On a first visit with no service worker the fresh-page check (`logic/fresh-shell.ts`) downloads
+`index.html` again during boot (14 kB), for a page that just came from the network.
+
+**Also fixed: a cut name in Your matches** (extra regression checks, `your-matches-grid`). The server's
+widest name, WillowBadger, needs 114 px and the name column had 108 px on a 360 px phone; the run that
+drew it failed, the others passed. The suite now tries that name on every run. On screens 380 px or
+narrower the gaps between the columns (10 → 7 px) and the row's left inset (16 → 12 px) give the name
+10 px; the state column keeps its width, because "Their turn" fills it (a narrower one cut it).
