@@ -190,9 +190,10 @@ try {
     const line = () => p.evaluate(async () => {
       const beta = document.getElementById('menu-beta')!, link = beta.querySelector('button')!;
       const b = getComputedStyle(beta), k = getComputedStyle(link);
-      // The line's own face (not `fonts.ready`: WebKit holds that until the page has loaded, and the
-      // page's script is held back here).
-      await document.fonts.load(`${b.fontWeight} ${b.fontSize} ${b.fontFamily}`, beta.textContent ?? '');
+      // The line's own face, its first family only (not `fonts.ready`: WebKit holds that until the
+      // page has loaded, and the page's script is held back here; nor the whole list: the metric
+      // fallback after it is made from a device's own fonts, which a CI machine may not have).
+      await document.fonts.load(`${b.fontWeight} ${b.fontSize} ${b.fontFamily.split(',')[0]}`, beta.textContent ?? '');
       return { height: Math.round(beta.getBoundingClientRect().height * 10) / 10, link: Math.round(link.getBoundingClientRect().height * 10) / 10,
         line: [b.fontSize, b.lineHeight, b.letterSpacing, b.textTransform, b.maxWidth, b.marginBottom, b.color].join(' '),
         key: [k.fontSize, k.minHeight, k.margin, k.padding, k.display, k.textDecorationLine, k.borderTopWidth, k.backgroundColor].join(' ') };
