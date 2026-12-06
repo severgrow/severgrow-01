@@ -190,10 +190,13 @@ export const mountMatchChat = (o: {
     void ctl.send();
   };
   let composing = false;
+  // SEND IS NEVER HELD BY A READ (2026-12-06). Opening the chat and every message that arrives read
+  // the history again; Send used to be disabled for that read, and a browser ignores Enter in a form
+  // whose submit key is disabled, so a message typed at once was silently kept back. The composer is
+  // closed until the first read (`canSend`), and the controller orders a send against a read in flight.
   const updateDraft = () => {
     ctl.draft(input.value);
-    const s = ctl.state();
-    send.disabled = input.disabled || s.loading || !input.value.trim();
+    send.disabled = input.disabled || !input.value.trim();
   };
   input.addEventListener('compositionstart', () => {
     composing = true;
@@ -513,7 +516,7 @@ export const mountMatchChat = (o: {
     older.disabled = s.loading;
     if (input.value !== s.draft && !composing) input.value = s.draft;
     input.disabled = !s.canSend || s.outgoing !== null;
-    send.disabled = input.disabled || s.loading || !s.draft.trim();
+    send.disabled = input.disabled || !s.draft.trim();
     for (const b of phrases.querySelectorAll('button'))
       b.disabled = input.disabled;
     const snap = o.snapshot();

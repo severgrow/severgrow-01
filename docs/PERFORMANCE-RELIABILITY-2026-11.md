@@ -1425,3 +1425,16 @@ widest name, WillowBadger, needs 114 px and the name column had 108 px on a 360 
 drew it failed, the others passed. The suite now tries that name on every run. On screens 380 px or
 narrower the gaps between the columns (10 → 7 px) and the row's left inset (16 → 12 px) give the name
 10 px; the state column keeps its width, because "Their turn" fills it (a narrower one cut it).
+
+### Match chat: Enter is never swallowed while the chat catches up (2026-12-06)
+
+Extra regression checks failed in `match-chat` on 2026-12-04 and 2026-12-06 ("Sent on my own turn"
+never reached the opponent); locally 1 run in 3. The cause was in the page, not the test or the
+server: opening the chat, and every message that arrives, reads the history again, and the Send key
+was disabled for that read. A browser ignores Enter in a form whose submit key is disabled, so a
+message typed and sent at once (or while an opponent's message was arriving) was silently kept back in
+the box; a tap on Send did nothing either. Logging in the page hid it (the logging's own delay let the
+read finish first), so the suite now holds the opening read until Enter is pressed: before the fix the
+message was never posted, after it it goes out at once (3 of 3 runs). Send is still closed until the
+chat's first read (the composer is too), and the controller already ordered a send against a read in
+flight: `match-chat.test.ts` now pins that a read begun before a send cannot undo it.
