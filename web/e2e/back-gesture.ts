@@ -78,6 +78,18 @@ const until = async (fn: () => Promise<boolean>, ms = 8000) => {
   return false;
 };
 
+// A SOUND CUT OFF BY LEAVING THE PAGE IS NOT THE PAGE'S ERROR (2026-12-06). When a page is left while
+// it downloads, WebKit cancels the page's own requests and reports each as "Fetch API cannot load
+// <url> due to access control checks." on the channel Playwright reads page errors from. The game
+// catches those (a missing take is a quiet moment). Measured on a bare page with no game code that
+// downloads in a loop and is navigated away: 12 to 24 such lines per navigation, and as many when the
+// page aborts its downloads at pagehide (WebKit cancels them before pagehide). Step 6 leaves pages on
+// purpose while the first tap's sounds download (CI, back-gesture-ios, fc1d76a0 and 8de42298), so
+// exactly that line, for the page's own sound folder and on WebKit only, is not counted. Anything
+// else, a thrown error in the sound code included, still is.
+const cutByLeaving = (message: string) => ENGINE === 'webkit' &&
+  /^(?:\w*Error: )?Fetch API cannot load http:\s?\/\/?127\.0\.0\.1:\d+\/audio\/fx\/[\w-]+\.mp3 due to access control checks\.$/.test(message);
+
 const fresh = async (path = '/') => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
   // The online build points at a closed local port; WebKit reports each refused request as a page
@@ -87,7 +99,7 @@ const fresh = async (path = '/') => {
   }));
   const page = await context.newPage();
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (e) => { if (!cutByLeaving(String(e))) errors.push(String(e)); });
   await page.route('**/before-the-game.html', (route) => route.fulfill({ contentType: 'text/html', body: '<title>before</title><p>before</p>' }));
   await page.goto(before);
   await page.goto(`${origin}${path}`);
