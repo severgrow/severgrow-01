@@ -39,6 +39,8 @@ it('mounting the card styling asks for no picture; the ready signal does', async
   expect(requested, 'mounting the styling asks for nothing').toEqual([]);
   for (const fn of listeners['severor-ready'] ?? []) fn();
   expect(requested).toEqual([...cards.CARD_ART_URLS]);
+  // The faces' classes land in a task of their own (next test): let it run while this page exists.
+  await cards.preloadCardArt();
 });
 
 it('no module of the app imports the card styling directly (it stays out of the first download)', async () => {
