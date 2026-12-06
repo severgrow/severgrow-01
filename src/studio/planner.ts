@@ -1,5 +1,7 @@
 // CONTENT STUDIO — the PLANNER (pure): which clips to make this week, the posting log, and what
 // the numbers say. No clocks and no storage here; the page passes dates in and saves the result.
+import { clipSet, isClipSet } from './sets.js';
+import type { ClipSet } from './sets.js';
 import { FORMATS, FORMAT_INFO, HOOK_SETS, fits, hooksFor } from './script.js';
 import type { FormatId } from './script.js';
 import { isBlitzBoard } from './finder.js';
@@ -22,6 +24,8 @@ export type PlannedClip = {
   day: number;
   /** The date the clip was made (YYYY-MM-DD). */
   made: string;
+  /** The earned set you wear in it (src/studio/sets.ts). Absent: Garden. */
+  set?: ClipSet;
 };
 
 export type Post = {
@@ -66,6 +70,7 @@ export const parseState = (raw: unknown): StudioState => {
       out.clips.push({
         id: text(c.id, 8), format: c.format as FormatId, number: count(c.number), momentIds: c.momentIds.map((m) => text(m, 16)).slice(0, 3), hookVariant: count(c.hookVariant),
         hookText: text(c.hookText, 80), difficulty: c.difficulty === 'easy' || c.difficulty === 'medium' || c.difficulty === 'hard' ? c.difficulty : null, day: count(c.day), made: text(c.made, 10),
+        ...(isClipSet(c.set) ? { set: c.set } : {}),
       });
     }
   }
@@ -456,7 +461,7 @@ export type WeekPlan = { clips: PlannedClip[]; moments: Map<string, Moment[]>; s
  * "Generate a week": 7-14 clips in a sensible rotation, mixed difficulty, no moment used before
  * and no board twice in the week. The state is not changed; `acceptPlan` records the result.
  */
-export const planWeek = (library: readonly Moment[], state: StudioState, count: number, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean } = {}): WeekPlan => {
+export const planWeek = (library: readonly Moment[], state: StudioState, count: number, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean; /** Dress every third clip of a series in an earned set (src/studio/sets.ts). */ sets?: boolean } = {}): WeekPlan => {
   const rotation = weekRotation(count, formatWeights(state), difficultyWeights(state), o.moves);
   const used = usedMomentIds(state);
   const boards = new Set<string>();
@@ -486,6 +491,7 @@ export const planWeek = (library: readonly Moment[], state: StudioState, count: 
     clips.push({
       id, format: slot.format, number, momentIds: picks.map((m) => m.id), hookVariant, hookText: hooks[hookVariant]!.join(' '),
       difficulty: slot.format === 'spot' || slot.format === 'blitz' ? picks[0]!.difficulty : null, day: i + 1, made: today,
+      ...(o.sets && clipSet(number) ? { set: clipSet(number)! } : {}),
     });
     moments.set(id, picks);
   });

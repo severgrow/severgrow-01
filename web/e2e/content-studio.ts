@@ -147,12 +147,52 @@ try {
   await page.waitForFunction((was) => document.querySelector('.st-hooks .st-btn.on')?.textContent !== was, hookBefore);
   check((await page.locator('.st-checks li.ok').count()) >= 5 && (await page.locator('.st-checks li.bad').count()) === 0, 'the pre-flight check is all clear');
   const kit = await page.locator('.st-kit-label').allTextContents();
-  for (const row of ['Caption', 'Hashtags', 'Pinned first comment', 'Title for Shorts', 'Link for TikTok', 'Link for YouTube Shorts', 'Link for Instagram Reels']) check(kit.includes(row), `post kit: ${row}`);
-  const link = await page.locator('.st-kit-row', { hasText: 'Link for TikTok' }).locator('p').textContent();
-  check(/^https:\/\/futasaku\.com\/\?from=tiktok&c=[a-z]\d{3}$/.test(link ?? ''), `the tracked link is well formed (${link})`);
+  // EACH APP HAS ITS OWN WORDS (owner, 2026-12-06, clip idea 2)
+  for (const row of ['For TikTok: caption + hashtags', 'For TikTok: pinned first comment', 'For Instagram: caption + hashtags', 'For Shorts: title', 'For Shorts: description', 'Caption alone', 'Hashtags alone', 'Profile link for TikTok', 'Profile link for Instagram Reels', "This clip's own link for TikTok", "This clip's own link for YouTube Shorts", "This clip's own link for Instagram Reels"]) check(kit.includes(row), `post kit: ${row}`);
+  const kitText = async (label: string): Promise<string> => (await page.locator('.st-kit-row', { has: page.locator('.st-kit-label', { hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).locator('p').textContent()) ?? '';
+  const link = await kitText("This clip's own link for TikTok");
+  check(/^https:\/\/futasaku\.com\/\?from=tiktok&c=[a-z]\d{3}$/.test(link), `the tracked link is well formed (${link})`);
+  const forIg = await kitText('For Instagram: caption + hashtags');
+  const forTt = await kitText('For TikTok: caption + hashtags');
+  const forYt = await kitText('For Shorts: description');
+  check(/link in bio/i.test(forIg) && !/futasaku\.com/.test(forIg), 'Instagram\'s words send people to the link in bio and carry no address (a caption link cannot be tapped there)');
+  check(/futasaku\.com/.test(forYt) && forTt !== forIg && forTt !== forYt, 'TikTok, Instagram and Shorts each get words of their own');
+  check((await kitText('Profile link for Instagram Reels')) === 'https://futasaku.com/?from=ig', 'the profile link for Instagram counts its visits');
+
+  // THE COVER PICTURE (owner, 2026-12-06, clip idea 1): seen in the panel, saved from it
+  check((await page.locator('.st-checks li.ok', { hasText: 'Cover made for the profile grid' }).count()) === 1, 'the pre-flight check holds the cover to the profile grid');
+  await page.getByRole('button', { name: 'Show the cover' }).click();
+  await page.waitForTimeout(400);
+  const coverPixels = await page.evaluate(() => {
+    const c = document.querySelector<HTMLCanvasElement>('.st-big')!;
+    const g = c.getContext('2d')!;
+    const k = c.width / 1080;
+    // (the clip's display is lit from y 156; a cover's begins at 290, inside what the grid keeps)
+    // (no named helper in here: the page does not have the test runner's function wrapper)
+    const [above, hook, series, mark, below] = [[0, 0, 1080, 236], [134, 290, 812, 216], [54, 1540, 276, 88], [750, 1540, 276, 88], [0, 1684, 1080, 236]].map(([x, y, w, h]) => {
+      const d = g.getImageData(Math.round(x! * k), Math.round(y! * k), Math.round(w! * k), Math.round(h! * k)).data;
+      let lit = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i]! > 150) lit++;
+      return lit;
+    });
+    return { above: above!, hook: hook!, series: series!, mark: mark!, below: below! };
+  });
+  check(coverPixels.hook > 300 && coverPixels.series > 60 && coverPixels.mark > 60, `the cover preview shows the hook, the number and the mark (${JSON.stringify(coverPixels)})`);
+  check(coverPixels.above < 40 && coverPixels.below < 40, `and nothing lit above or below what a profile grid keeps (${coverPixels.above}, ${coverPixels.below})`);
+  const [coverFile] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), (async () => {
+    // (the picture is made when the panel's full-size art is in; until then the button says so)
+    for (let i = 0; i < 40; i++) {
+      await page.locator('.st-cover-save').click();
+      if (!/still being drawn/.test((await page.locator('.st-share-line').textContent()) ?? '')) return;
+      await page.waitForTimeout(500);
+    }
+  })()]);
+  check(/^[a-z]\d{3}-cover\.jpg$/.test(coverFile.suggestedFilename()), `"Save cover picture" saves it (${coverFile.suggestedFilename()})`);
+  await page.getByRole('button', { name: 'Show the clip' }).click();
   await page.click('.st-close');
   await page.click('.st-tab:nth-child(2)');
   check(/at least 3 posts/.test((await page.textContent('.st-recommend')) ?? ''), 'the planner says what to log first');
+  check(/Hook lines: each format tries/.test((await page.textContent('.st-hook-line')) ?? ''), 'and how it will learn which opening lines win');
   check(/saved in this browser on this device only/.test((await page.textContent('.st-view:not([hidden])')) ?? ''), 'the planner says where the log is kept');
 
   // ---- EVERY FORMAT LOOPS, to the pixel -----------------------------------------------------
@@ -838,6 +878,44 @@ try {
   check(savedIg.suggestedFilename() === saved.suggestedFilename(), 'with the same video saved for it');
   await desk.close();
 
+  // ---- CLIPS THAT SHOW OFF AN EARNED SET (owner, 2026-12-06, clip idea 4) --------------------
+  // The same clip twice: in Garden, and with you in Dune. The board must really change, and the end
+  // card's foot must say how the set is earned, at the same width as the foot it replaces.
+  check(!(await page.getByLabel('New sets').isChecked()), '"New sets" is off until the sets are live in the game');
+  const dressed = await page.evaluate(async (root) => {
+    const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
+    const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
+    const P = await import(/* @vite-ignore */ `/@fs${root}src/studio/planner.ts`);
+    const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
+    const moments = P.momentsFor('spot', lib.moments, new Set(), 0);
+    const boards: Uint8ClampedArray[] = [];
+    const feet: InkRow[][] = [];
+    for (const set of [null, 'dune']) {
+      const script = S.buildScript('spot', moments, { number: 3, planetEnding: false, set });
+      const art = await R.loadArt(script, 900);
+      const c = document.createElement('canvas');
+      c.width = 1080;
+      c.height = 1920;
+      const g = c.getContext('2d')!;
+      R.drawFrame(g, script, art, 0, { film: 0 });
+      boards.push(g.getImageData(40, 420, 1000, 1030).data);
+      R.drawFrame(g, script, art, Math.min(script.endCard.from + 1400, script.endCard.to - 400), { film: 0 });
+      feet.push((window as unknown as { __inkRows: (ctx: CanvasRenderingContext2D) => InkRow[] }).__inkRows(g));
+    }
+    let changed = 0;
+    for (let i = 0; i < boards[0]!.length; i += 4) if (Math.abs(boards[0]![i]! - boards[1]![i]!) + Math.abs(boards[0]![i + 1]! - boards[1]![i + 1]!) + Math.abs(boards[0]![i + 2]! - boards[1]![i + 2]!) > 90) changed++;
+    return { changed: changed / (boards[0]!.length / 4), plain: feet[0]!, set: feet[1]!, mode: S.buildScript('spot', moments, { number: 3, planetEnding: false }).endCard.mode as string, column: S.TEXT_COLUMN.width as number };
+  }, ROOT);
+  check(dressed.changed > 0.02, `with a set, your side of the board really wears it (${(dressed.changed * 100).toFixed(1)}% of the board's picture changes)`);
+  if (dressed.mode === 'full') {
+    const footPlain = dressed.plain.at(-1)!;
+    const footSet = dressed.set.at(-1)!;
+    check(dressed.plain.length === dressed.set.length, `the end card keeps its rows (${dressed.plain.length} and ${dressed.set.length})`);
+    check(Math.abs(footSet.right - footSet.left - (footPlain.right - footPlain.left)) <= 6 && Math.abs(footSet.right - footSet.left + 1 - dressed.column) <= 8, `the set's foot is as wide as the block, like the foot it replaces (${footSet.right - footSet.left + 1} px, ${footPlain.right - footPlain.left + 1} px)`);
+    check(Math.abs((footSet.top + footSet.bottom) / 2 - (footPlain.top + footPlain.bottom) / 2) <= 3 && Math.abs(footSet.bottom - footSet.top - (footPlain.bottom - footPlain.top)) <= 6, `and stands in the same place at about the same size (${footSet.top}-${footSet.bottom} against ${footPlain.top}-${footPlain.bottom})`);
+    for (const [i, row] of dressed.plain.slice(0, -1).entries()) check(Math.abs(row.top - dressed.set[i]!.top) <= 1 && Math.abs(row.bottom - dressed.set[i]!.bottom) <= 1, `row ${i + 1} of the card does not move for it`);
+  }
+
   // ---- A REAL EXPORT, through the same door the command line uses ---------------------------
   const made = await page.evaluate(async () => {
     const studio = (window as unknown as { __studio: Door & { plan: (n: number, s: unknown, d: string) => { clips: { format: string; momentIds: string[]; number: number; hookVariant: number }[] } } }).__studio;
@@ -846,12 +924,39 @@ try {
     const head = atob(studio.read(`${out.name}.mp4`, 0, 12));
     // the same clip again, faster and without sound: fewer frames of the same script
     const quick = await studio.run({ ...clip, fps: 30, speed: 1.5, silent: true });
-    return { ...out, head, size: studio.size(`${out.name}.mp4`), cover: atob(studio.read(`${out.name}.jpg`, 0, 3)).charCodeAt(0), quick: { frames: quick.frames, durationMs: quick.durationMs, ok: quick.checks.every((c) => c.ok) } };
+    // the cover picture and its 3:4 cut, decoded: their sizes, and where their light is
+    // (no named helper in here: the page does not have the test runner's function wrapper)
+    const [full, cut] = await Promise.all([`${out.name}.jpg`, `${out.name}-3x4.jpg`].map(async (name) => {
+      const size = studio.size(name);
+      const parts: string[] = [];
+      for (let o = 0; o < size; o += 300_000) parts.push(atob(studio.read(name, o, 300_000)));
+      const bytes = Uint8Array.from(parts.join(''), (ch) => ch.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+      const c = document.createElement('canvas');
+      c.width = bitmap.width;
+      c.height = bitmap.height;
+      const g = c.getContext('2d')!;
+      g.drawImage(bitmap, 0, 0);
+      return g.getImageData(0, 0, c.width, c.height);
+    }));
+    // above the grid's cut, below it, the hook, the number, the mark; and the same hook, 240 rows higher, in the cut
+    const [above, below, hook, series, mark, cutHook] = ([[full!, 0, 0, 1080, 240], [full!, 0, 1680, 1080, 240], [full!, 134, 290, 812, 216], [full!, 54, 1540, 276, 88], [full!, 750, 1540, 276, 88], [cut!, 134, 50, 812, 216]] as [ImageData, number, number, number, number][]).map(([img, x, y, w, h]) => {
+      let n = 0;
+      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (img.data[(yy * img.width + xx) * 4]! > 150) n++;
+      return n;
+    });
+    const coverShot = { size: [full!.width, full!.height, cut!.width, cut!.height], above: above!, below: below!, hook: hook!, series: series!, mark: mark!, cutHook: cutHook! };
+    return { ...out, head, size: studio.size(`${out.name}.mp4`), cover: atob(studio.read(`${out.name}.jpg`, 0, 3)).charCodeAt(0), coverShot, quick: { frames: quick.frames, durationMs: quick.durationMs, ok: quick.checks.every((c) => c.ok) } };
   });
   check(made.head.slice(4, 8) === 'ftyp', 'the export is an MP4 file');
   check(made.frames === Math.round((made.durationMs / 1000) * 30), `every frame was encoded (${made.frames})`);
   check(made.size > 500_000, `the file has real video in it (${made.size} bytes)`);
   check(made.cover === 0xff, 'the cover is a JPEG');
+  // THE COVER SURVIVES THE PROFILE GRID (owner, 2026-12-06): everything lit is inside the middle 3:4
+  check(made.coverShot.size.join('x') === '1080x1920x1080x1440', `the cover is 1080 x 1920 and its grid cut 1080 x 1440 (${made.coverShot.size.join(' x ')})`);
+  check(made.coverShot.hook > 3000 && made.coverShot.series > 400 && made.coverShot.mark > 400, `the exported cover carries the hook, the clip's number and the mark (${JSON.stringify(made.coverShot)})`);
+  check(made.coverShot.above < 150 && made.coverShot.below < 150, `nothing is lit in the parts a grid cuts away (${made.coverShot.above} above, ${made.coverShot.below} below)`);
+  check(Math.abs(made.coverShot.cutHook - made.coverShot.hook) < made.coverShot.hook * 0.05, 'and the 3:4 cut is that same middle');
   check(made.sound !== 'none' && made.lufs !== null && Math.abs(made.lufs + 14) <= 1.5 && made.peakDb !== null && made.peakDb <= -1.4, `the sound is at the social level without clipping (${made.lufs} LUFS, peak ${made.peakDb} dB)`);
   check(made.checks.every((c) => c.ok), 'the exported clip passes its own pre-flight check');
   check(made.quick.durationMs === Math.round(made.durationMs / 1.5) && made.quick.frames === Math.round((made.quick.durationMs / 1000) * 30) && made.quick.ok, `at 1.5× speed the same clip is ${(made.quick.durationMs / 1000).toFixed(1)} s instead of ${(made.durationMs / 1000).toFixed(1)} s, in ${made.quick.frames} frames, and passes its check`);

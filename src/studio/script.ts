@@ -9,6 +9,7 @@
 // THE ONE RULE: every board in a script is an engine state reached by legal moves from a moment
 // that `verifyMoment` accepts. A script never invents a tile, a card or a score; hooks that claim
 // a win are only offered when the engine says the move wins.
+import type { ClipSet } from './sets.js';
 import { apply, bloomChoices, coordKey, score, viewFor } from '../engine/index.js';
 import type { Action, Card, State } from '../engine/index.js';
 import { MISSING_CARD_ID, boardChange, moveCards, rebuildMoment, storyStates, storyTurns } from './moments.js';
@@ -274,6 +275,8 @@ export type ClipScript = {
   bars: { from: number; to: number }[];
   /** `out`: how long the card takes to lift at its end (it lifts onto the clip's own first frame). */
   endCard: { from: number; to: number; mode: 'full' | 'lower'; out: number; win?: WinEnding };
+  /** The earned set YOU wear in this clip (src/studio/sets.ts). Absent: Garden, as in the game. */
+  set?: ClipSet;
   /** Set on the short follow-up that shows a puzzle's answer (for replying to comments). */
   answerClip?: boolean;
   /** What the clip really shows, for the post kit and the report. */
@@ -885,7 +888,13 @@ export const fits = (format: FormatId, moments: readonly Moment[]): string | nul
   }
 };
 
-export type BuildOptions = { number?: number; hookVariant?: number; look?: Look; /** `false`: a won clip ends on the plain card, not on the planet. */ planetEnding?: boolean };
+export type BuildOptions = {
+  number?: number; hookVariant?: number; look?: Look;
+  /** `false`: a won clip ends on the plain card, not on the planet. */
+  planetEnding?: boolean;
+  /** The earned set you wear (the plan decides: src/studio/sets.ts). */
+  set?: ClipSet | null;
+};
 
 // ---- the formats ----------------------------------------------------------------------------
 
@@ -1333,6 +1342,7 @@ export const buildScript = (format: FormatId, moments: readonly Moment[], o: Bui
   const hook = hooks[variant]!;
   const b = new Builder(clipId(format, number), format, number, variant, o.look ?? DEFAULT_LOOK, o.planetEnding !== false);
   b.script.hookText = hook.join(' ');
+  if (o.set) b.script.set = o.set;
   const m = moments[0]!;
   switch (format) {
     case 'spot': return spot(b, m, hook);

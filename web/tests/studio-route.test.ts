@@ -98,9 +98,16 @@ describe('the Content Studio shows only the released game', () => {
     const capture = read('../src/studio/capture.ts');
     // OWNER CHANGED THE RULE (2026-12-03: "make it have random skins for the opponent, all clips --
     // player's always garden, opp always any random one"): this pinned Garden against Volcano.
-    expect(capture).toContain("setFaSides('forest', theirs);");
-    expect(capture).toContain("export const clipOpponentSkin = (seed: number): TerritoryId => practiceOpponentSkin('forest', seed);");
-    expect(read('../src/studio/render.ts')).toContain('const theirs = clipOpponentSkin(script.scenes[0]?.states[0]?.seed ?? 0);');
+    // OWNER CHANGED THE RULE AGAIN (2026-12-06, clip idea 4, "do all 1-4"): you are still Garden,
+    // except in a clip that shows off an earned set; the script names it, never the viewer's choice.
+    expect(capture).toContain('setFaSides(mine, theirs);');
+    expect(capture).toContain("export const captureBoard = async (states: readonly State[], pxWidth: number, theirs: TerritoryId = 'ash', mine: TerritoryId = 'forest'): Promise<BoardShots> => {");
+    expect(capture).toContain("export const clipOpponentSkin = (seed: number, mine: TerritoryId = 'forest'): TerritoryId => practiceOpponentSkin(mine, seed);");
+    const painter = read('../src/studio/render.ts');
+    expect(painter).toContain("const mine = script.set ?? 'forest';");
+    expect(painter).toContain('const theirs = clipOpponentSkin(script.scenes[0]?.states[0]?.seed ?? 0, mine);');
+    expect(painter).toContain('captureBoard(scene.states, boardPx, theirs, mine)');
+    expect(capture).not.toMatch(/skinChoice|localStorage|browserStorage/);
     // OWNER CHANGED THE RULE (2026-12-03): the recipe painter (ui/tileSkins.ts) is removed, so there is
     // nothing left to switch off; every skin is a picture set and the line above pins the released one.
     expect(capture).not.toContain('tileSkins');
@@ -125,11 +132,13 @@ describe('the background of a clip', () => {
     // the glow is worked out for every pixel of the whole frame from its distance to the board's
     // outline, in fractions of a level, and dithered: no gradient object, no clip, no band
     const backdrop = painter.slice(painter.indexOf('const drawBackdrop'), painter.indexOf('const drawFlare'));
-    expect(backdrop).toContain('const glow = glowAt(x + 0.5, y + 0.5);');
+    // (`dy`: the same picture is built once more for a cover, where the board stands lower)
+    expect(backdrop).toContain('const glow = glowAt(x + 0.5, y + 0.5, dy);');
     expect(backdrop).toContain('const grain = noise() - noise();');
     expect(backdrop).toContain('for (let y = 0, i = 0; y < FRAME.h; y++)');
     expect(backdrop).not.toMatch(/Gradient|\.clip\(|\.rect\(/);
-    expect(painter).toContain('const d = outsideBoard(x, y);');
+    // (the distance rule moved to src/studio/cover.ts, shared with the cover: tests/studio/cover.test.ts)
+    expect(painter).toContain('const d = boardDistance(x, y, dy);');
   });
 
   it('feels an impact in the light behind the board, never as a flash over the whole picture', () => {
@@ -253,7 +262,11 @@ describe('the words of the end card', () => {
   });
 
   it('sets the foot in the menu\'s own face, never in the display\'s dots', () => {
-    expect(foot).toContain('drawNameLine(g, END_LINES.beta, 0.035, COLUMN.centre,');
+    // (owner, 2026-12-06, clip idea 4: the foot is "OPEN BETA · SIGN UP NOW", or how an earned set
+    // is yours in a clip that shows one off; one line either way, the same face, the same width)
+    expect(foot).toContain('drawNameLine(g, text, 0.035, COLUMN.centre,');
+    expect(painter).toContain('const footOf = (script: ClipScript): string => (script.set ? setFoot(script.set).name : END_LINES.beta);');
+    expect(painter.match(/drawEndWords\(g, art, [^;]*, footOf\(script\)\);/g)).toHaveLength(2);
     expect(painter).toMatch(/const drawNameLine = [^]*?g\.font = `800 \$\{at\.size\.toFixed\(2\)\}px \$\{NAME_FACE\}`;/);
     expect(foot).not.toMatch(/drawLedLines|ledSprite/);
   });
@@ -476,7 +489,68 @@ describe('the film grain on a clip', () => {
     expect(exporter).toContain("import { matchReplayFilm } from '../replay/film-calibration.js';");
     expect(exporter).toContain('drawFrame(g, script, art, frameTime(script, speed, fps, i), { film: keyFrame ? film.key : film.frame });');
     // the cover picture and the preview carry the game's own strength, never a lifted one
-    expect(exporter.slice(exporter.indexOf('export const coverOf'), exporter.indexOf('export const exportClip'))).toContain('drawFrame(g, script, art, 0);');
+    // (owner, 2026-12-06: the cover is a picture of its own now, no longer the clip's first frame)
+    expect(exporter.slice(exporter.indexOf('const paintCover'), exporter.indexOf('const gridCut'))).toContain('drawCover(g, script, art);');
+  });
+});
+
+describe('the cover picture', () => {
+  // owner, 2026-12-06 (clip idea 1): "covers that survive the profile grid". The layout and its
+  // reasons are held by tests/studio/cover.test.ts; these hold the painter, the exporter and the page to it.
+  const painter = read('../src/studio/render.ts');
+  const cover = painter.slice(painter.indexOf('export const drawCover'), painter.indexOf('export const drawFrame'));
+  const exporter = read('../src/studio/export.ts');
+  const page = read('../src/studio/main.ts');
+
+  it('is painted from the clip\'s own parts, at the cover\'s layout', () => {
+    // the background's glow follows the board to where it stands on a cover
+    expect(cover).toContain('drawBackdrop(g, COVER.shift);');
+    // the whole board, at the clip's biggest moment, standing lower by the cover's shift
+    expect(cover).toContain('const t = coverMoment(script);');
+    expect(cover).toContain('drawBoard(lg, script, art, shot, t, true);');
+    expect(cover).toContain('g.drawImage(layer, 0, band.top + COVER.shift, FRAME.w, band.bottom - band.top);');
+    // the hook, on the same plate in the same dots, only bigger
+    expect(cover).toContain('drawPlate(g, COVER.hook, 3.2, 1);');
+    expect(cover).toContain('drawLedLines(g, hook.lines, hook.tone, COVER.hook, COVER.ledMax, 1, 1, 17, hook.tones);');
+    // nothing of a clip's page that a grid would cut: no top mark, no cards, no site name at the foot
+    expect(cover).not.toMatch(/drawTopMark|drawHand|drawWatermark|drawBars/);
+    // and the game's film grain last, like every frame
+    const grain = cover.indexOf('paintReplayFilm(g, FRAME.w, FRAME.h, o.film ?? 1);');
+    expect(grain).toBeGreaterThan(cover.indexOf('drawCoverMark(g, art);'));
+    expect(grain).toBeGreaterThan(cover.indexOf('drawCoverSeries(g, script);'));
+  });
+
+  it('has one rule for where the board\'s light falls, in a clip and on its cover', () => {
+    expect(painter).not.toContain('outsideBoard');
+    expect(painter).toContain('const d = boardDistance(x, y, dy);');
+  });
+
+  it('leaves the video alone: frame 0 of the clip is still the clip', () => {
+    const clip = exporter.slice(exporter.indexOf('export const exportClip'));
+    expect(clip).toContain('const coverCanvas = paintCover(script, art);');
+    expect(clip).toContain('drawFrame(g, script, art, frameTime(script, speed, fps, i)');
+    expect(clip).not.toContain('drawCover(');
+  });
+
+  it('goes out with every clip, whole and as the 3:4 a grid keeps', () => {
+    expect(exporter).toContain('const win = GRID_WINDOW.threeFour;');
+    expect(exporter).toContain('const coverGrid = await jpeg(gridCut(coverCanvas));');
+    expect(page).toContain('{ name: `covers/${item.clip.id}.jpg`, data: out.cover }, { name: `covers/${item.clip.id}-3x4.jpg`, data: out.coverGrid }');
+    expect(page).toContain('files.set(`${name}-3x4.jpg`, out.coverGrid);');
+    expect(read('../../scripts/studio-export.ts')).toContain('for (const cover of [`${made.name}.jpg`, `${made.name}-3x4.jpg`])');
+  });
+
+  it('can be seen and saved from the clip\'s panel, the share sheet straight from the tap', () => {
+    expect(page).toContain("button(showCover ? 'Show the clip' : 'Show the cover'");
+    expect(page).toContain("button('Save cover picture', () => saveCover(item), 'st-cover-save')");
+    // a still picture is painted once, not on every frame of the preview's loop
+    expect(page).toContain('if (coverPainted?.script === item.script && coverPainted.art === art && coverPainted.lines === safeZones) return;');
+    // the picture is made when the panel opens, so the tap itself can open the share sheet
+    const save = page.slice(page.indexOf('const saveCover = (item: Item): void => {'), page.indexOf('const rebuild = async'));
+    const ask = save.indexOf('navigator.share({ files: [have] })');
+    expect(ask).toBeGreaterThan(-1);
+    expect(save.slice(save.indexOf('if (!canSharePicture()) {'), ask)).not.toMatch(/await |coverOf\(/);
+    expect(page).toContain('warmCover(item);');
   });
 });
 
@@ -620,5 +694,35 @@ describe('the clip\'s opponent set', () => {
       seen.add(theirs);
     }
     expect(seen.size).toBe(6);
+  });
+});
+
+describe('clips that show off an earned set', () => {
+  // owner, 2026-12-06 (clip idea 4). The rule itself is held by tests/studio/clip-sets.test.ts.
+  it('use the game\'s own sets, names and levels', async () => {
+    const { EARNED_SKIN_LEVEL, SKIN_NAMES, SKINS_FOR_SALE, FREE_SKINS } = await import('../src/ui/skin-ids.js');
+    const { EARNED_SETS, setFoot } = await import('../../src/studio/sets.js');
+    expect(Object.fromEntries(EARNED_SETS.map((s) => [s.id, s.level]))).toEqual({ ...EARNED_SKIN_LEVEL });
+    for (const s of EARNED_SETS) {
+      expect(s.name).toBe(SKIN_NAMES[s.id]);
+      expect([...SKINS_FOR_SALE, ...FREE_SKINS] as string[]).not.toContain(s.id);
+      // "Level 30": the picker's own words for an earned set (src/strings.ts worldSkinAtLevel)
+      expect(setFoot(s.id).name).toContain(`LEVEL ${s.level}`);
+    }
+    expect(read('../../src/strings.ts')).toContain('worldSkinAtLevel: (level: number) => `Level ${level}`,');
+  });
+
+  it('are off until the sets are live: the page\'s box starts from the one switch', () => {
+    const page = read('../src/studio/main.ts');
+    expect(page).toContain('setsBox.checked = SETS_LIVE;');
+    expect(page).toContain('sets: setsBox.checked');
+    // a kept clip is rebuilt with the set its plan gave it, never by the box's state today
+    expect(page).toContain('set: clip.set ?? null });');
+    expect(page).toContain('set: item.clip.set ?? null });');
+  });
+
+  it('name the set on the loop\'s compact card too', () => {
+    const painter = read('../src/studio/render.ts');
+    expect(painter).toContain("drawLedLines(g, [script.set ? setFoot(script.set).led : END_LINES.betaLed], 'green',");
   });
 });

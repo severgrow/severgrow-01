@@ -403,12 +403,55 @@ app's words to paste by hand, and one **profile link** per app (`futasaku.com/?f
 each profile once: the game records it as that app's source tag. The captions file and the CSV
 carry all three.
 
+**The cover picture is made for the profile grid** (owner, 2026-12-06, clip idea 1). TikTok's and
+Instagram's profile grids show the middle of a 9:16 cover, full width: 3:4 of it (1080 x 1440; an
+Instagram feed preview shows 4:5). The cover used to be the clip's first frame, whose display begins
+156 px from the top: the grid cut the top row of the hook and the whole mark, and every cover was a
+board on which nothing had happened yet.
+
+The cover is now a picture of its own (`src/studio/cover.ts` for the layout, `drawCover` in
+`web/src/studio/render.ts`), built from the clip's own parts:
+
+- the **display**, a little taller, with the clip's hook in bigger dots;
+- the **board** at its own size, at the clip's **biggest moment**: the instant its largest count has
+  finished and still stands over its tiles. A clip that asks a question (Spot the Move, Would You
+  Play It, Easy/Medium/Hard, Blitz) keeps its first position: a cover never gives the answer away;
+- **No. 014**, the clip's place in its series, in the empty corner under the board on the left;
+- the **mark**, mirrored in the corner on the right.
+
+Everything the cover says is inside the 4:5 window, and the board is inside the 3:4 one; above and
+below there is only the background. `tests/studio/cover.test.ts` holds the layout to those windows,
+and the browser suite reads the finished JPEG and checks that nothing is lit in the parts a grid
+cuts away.
+
+**The video itself is unchanged**: its first frame is still the clip's first frame. The cover is a
+separate picture, so it has to be chosen when posting: in TikTok under "Edit cover", then "Upload"
+(before posting; TikTok does not let a cover be changed afterwards); in Instagram under "Edit cover",
+from the camera roll. In the clip's panel, **Show the cover** puts it on the big preview (with "Safe
+zones" on, the lines show what the grid keeps) and **Save cover picture** hands it to the phone's
+share sheet ("Save Image" keeps it in the photos) or downloads it on a computer. An export ZIP and
+the command line write `covers/<id>.jpg` (1080 x 1920) and `covers/<id>-3x4.jpg` (just the middle,
+for an upload box that asks for 3:4).
+
+**Clips that show off an earned set** (owner, 2026-12-06, clip idea 4). In a clip you wear Garden and
+the opponent a random set. With **New sets** ticked on the Make tab (`--sets` on the command line),
+every third clip of a series has YOU wear a set a player earns in the campaign instead: Dune, Ocean,
+Void, in turn (`src/studio/sets.ts`). The foot of that clip's end card then reads **UNLOCK DUNE ·
+LEVEL 30** (Ocean: level 60, Void: level 100) in place of "OPEN BETA · SIGN UP NOW", in the same
+face at the same width; the loop's compact card says the same in dots. Only earned sets are shown:
+a set that will be sold has no price yet, so a clip has nothing true to say about how to get it.
+The plan keeps the choice with the clip, so a kept clip looks the same when the page is opened again.
+
+**The box is OFF by default** (`SETS_LIVE = false`): the new sets are on futasaku.com/test/ only,
+and a clip must not promise a new player something the live game does not give yet. Flip `SETS_LIVE`
+in the release that takes the skins live, and not before.
+
 In multi-turn clips the opponent's moves use the game's own duller, softer version of each sound
 (the game plays the opponent that way), and a ring marks the home of the side about to move.
 
 ## Extras
 
-- **Pre-flight check** on every clip: hook on frame one, six words, length, the display clear of the
+- **Pre-flight check** on every clip: hook on frame one, the cover inside the profile grid's window, six words, length, the display clear of the
   platforms' caption and buttons, the engine
   re-checks the answer, the loop closes, the sound level. Shown as green ticks before export.
 - **Answer clip**: a short follow-up for any Spot the Move, to post as a reply when people ask.

@@ -6,12 +6,13 @@
 // (mp4-muxer, loaded only on this page) writes the file. The same code runs in desktop Chrome and
 // in the headless Chromium the command-line exporter drives.
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
-import { drawFrame, loadArt } from './render.js';
+import { drawCover, drawFrame, loadArt } from './render.js';
 import type { StudioArt } from './render.js';
 import { matchReplayFilm } from '../replay/film-calibration.js';
 import { mixSound } from './audio.js';
 import { MIX_SAMPLE_RATE, wavBytes } from '../../../src/studio/loudness.js';
 import { FRAME } from '../../../src/studio/script.js';
+import { GRID_WINDOW } from '../../../src/studio/cover.js';
 import type { ClipScript } from '../../../src/studio/script.js';
 import { cleanSpeed, frameCount, frameTime, soundAtSpeed } from '../../../src/studio/speed.js';
 import { aacSpecificConfig } from '../../../src/studio/share.js';
@@ -31,8 +32,10 @@ export type ExportOptions = {
 
 export type ExportResult = {
   mp4: Uint8Array;
-  /** The first frame, as a JPEG: the cover picture. */
+  /** The cover picture, as a JPEG: 1080 x 1920, made for the profile grid (src/studio/cover.ts). */
   cover: Uint8Array;
+  /** The middle 3:4 of it (1080 x 1440), exactly what a profile grid keeps, for an upload box that asks for 3:4. */
+  coverGrid: Uint8Array;
   frames: number;
   fps: number;
   /** 'aac' when the sound is in the file; 'none' for a silent export; 'wav' when this browser
@@ -84,15 +87,27 @@ const jpeg = (canvas: HTMLCanvasElement): Promise<Uint8Array> =>
     }, 'image/jpeg', 0.92);
   });
 
-/** Paint the cover (the clip's first frame) at full size. */
-export const coverOf = async (script: ClipScript, art: StudioArt): Promise<Uint8Array> => {
+/** Paint the cover at full size (the game's own grain strength: a still picture meets no video encoder). */
+const paintCover = (script: ClipScript, art: StudioArt): HTMLCanvasElement => {
   const canvas = document.createElement('canvas');
   canvas.width = FRAME.w;
   canvas.height = FRAME.h;
-  const g = canvas.getContext('2d')!;
-  drawFrame(g, script, art, 0);
-  return jpeg(canvas);
+  const g = canvas.getContext('2d', { alpha: false })!;
+  drawCover(g, script, art);
+  return canvas;
 };
+/** The rows of a cover a profile grid keeps, as a picture of their own. */
+const gridCut = (cover: HTMLCanvasElement): HTMLCanvasElement => {
+  const win = GRID_WINDOW.threeFour;
+  const canvas = document.createElement('canvas');
+  canvas.width = FRAME.w;
+  canvas.height = win.bottom - win.top;
+  canvas.getContext('2d', { alpha: false })!.drawImage(cover, 0, -win.top);
+  return canvas;
+};
+
+/** The cover picture: the clip's own parts, laid out for the profile grid (not its first frame). */
+export const coverOf = async (script: ClipScript, art: StudioArt): Promise<Uint8Array> => jpeg(paintCover(script, art));
 
 /** Make the MP4. Throws with a plain message when this browser cannot. */
 export const exportClip = async (script: ClipScript, o: ExportOptions = {}): Promise<ExportResult> => {
@@ -108,8 +123,9 @@ export const exportClip = async (script: ClipScript, o: ExportOptions = {}): Pro
   canvas.width = FRAME.w;
   canvas.height = FRAME.h;
   const g = canvas.getContext('2d', { alpha: false })!;
-  drawFrame(g, script, art, 0);
-  const cover = await jpeg(canvas);
+  const coverCanvas = paintCover(script, art);
+  const cover = await jpeg(coverCanvas);
+  const coverGrid = await jpeg(gridCut(coverCanvas));
 
   progress(0.02, o.silent ? 'Encoding' : 'Mixing the sound');
   const mixed = o.silent ? null : await mixSound(soundAtSpeed(script, speed), { bed: o.bed !== false });
@@ -193,6 +209,7 @@ export const exportClip = async (script: ClipScript, o: ExportOptions = {}): Pro
   return {
     mp4: new Uint8Array(target.buffer),
     cover,
+    coverGrid,
     frames,
     fps,
     sound: !mixed ? 'none' : withAac ? 'aac' : 'wav',

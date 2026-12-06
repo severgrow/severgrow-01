@@ -5,6 +5,7 @@
 import { verifyMoment } from '../../../src/studio/moments.js';
 import type { Moment } from '../../../src/studio/moments.js';
 import { LAYOUT, SAFE, poseAt, textAlpha, wordsOnScreen } from '../../../src/studio/script.js';
+import { COVER, GRID_WINDOW, coverLines, coverSeries } from '../../../src/studio/cover.js';
 import { lengthAtSpeed, playedMs } from '../../../src/studio/speed.js';
 import type { ClipScript } from '../../../src/studio/script.js';
 import { CEILING_DB, TARGET_LUFS } from '../../../src/studio/loudness.js';
@@ -14,7 +15,13 @@ export type Check = { ok: boolean; label: string; detail: string };
 export const preflight = (script: ClipScript, moments: readonly Moment[], sound?: { lufs: number; peakDb: number } | null, speed = 1): Check[] => {
   const checks: Check[] = [];
   const hook = script.texts.find((c) => c.slot === 'hook' && textAlpha(c, 0) === 1);
-  checks.push({ ok: !!hook, label: 'Hook on the first frame', detail: hook ? `"${hook.lines.join(' ')}" is lit at 0.0 s, so the cover picture carries it.` : 'No hook is lit on the first frame.' });
+  checks.push({ ok: !!hook, label: 'Hook on the first frame', detail: hook ? `"${hook.lines.join(' ')}" is lit at 0.0 s.` : 'No hook is lit on the first frame.' });
+  // THE COVER is a picture of its own (src/studio/cover.ts): what it says must be inside what a
+  // profile grid keeps of it, the narrower feed preview included, and the board inside the grid's cut.
+  const says = [COVER.hook, COVER.series, COVER.mark];
+  const kept = says.every((r) => r.y >= GRID_WINDOW.fourFive.top && r.y + r.h <= GRID_WINDOW.fourFive.bottom) && COVER.boardHead >= GRID_WINDOW.threeFour.top && COVER.boardFoot <= GRID_WINDOW.threeFour.bottom;
+  const series = coverSeries(script);
+  checks.push({ ok: kept && coverLines(script).length > 0, label: 'Cover made for the profile grid', detail: `"${coverLines(script).join(' ')}" and ${series.label} ${series.digits} sit in the middle 3:4 that TikTok's and Instagram's grids show. Choose it under "Edit cover" when you post.` });
   let most = 0;
   for (let t = 0; t <= script.durationMs; t += 50) most = Math.max(most, wordsOnScreen(script, t));
   checks.push({ ok: most <= 6, label: 'Six words or fewer at once', detail: `The most on screen at one time is ${most}.` });

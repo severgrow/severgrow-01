@@ -98,17 +98,21 @@ const applyTheme = (): void => {
  * all clips -- player's always garden, opp always any random one"). One set per clip, picked by the
  * clip's game seed, so a re-render shows the same; never Garden (that is you) and never Void (the
  * special one, as in practice: ui/practice-skin.ts).
+ *
+ * YOU ARE GARDEN, EXCEPT IN A CLIP THAT SHOWS OFF AN EARNED SET (owner, 2026-12-06, clip idea 4:
+ * src/studio/sets.ts). There `mine` is that set, and the opponent is still never the same one.
  */
-export const clipOpponentSkin = (seed: number): TerritoryId => practiceOpponentSkin('forest', seed);
+export const clipOpponentSkin = (seed: number, mine: TerritoryId = 'forest'): TerritoryId => practiceOpponentSkin(mine, seed);
 
 /** Photograph `states` (all from one game, so one board) at `pxWidth` pixels wide. */
-export const captureBoard = async (states: readonly State[], pxWidth: number, theirs: TerritoryId = 'ash'): Promise<BoardShots> => {
+export const captureBoard = async (states: readonly State[], pxWidth: number, theirs: TerritoryId = 'ash', mine: TerritoryId = 'forest'): Promise<BoardShots> => {
   const first = states[0];
   if (!first) throw new Error('nothing to capture');
   applyTheme();
-  // YOU ARE ALWAYS GARDEN; the opponent wears the clip's set (clipOpponentSkin). Never the viewer's
-  // own skin choice: a clip looks the same wherever this page is opened from.
-  setFaSides('forest', theirs);
+  // YOU ARE GARDEN (or the earned set this clip shows off: the script says which); the opponent wears
+  // the clip's set (clipOpponentSkin). Never the viewer's own skin choice: a clip looks the same
+  // wherever this page is opened from.
+  setFaSides(mine, theirs);
   setOrient('flat');
   setRotation(homeRotation('flat', first.config, 0));
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

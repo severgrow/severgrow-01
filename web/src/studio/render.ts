@@ -21,6 +21,8 @@ import {
   BOARD_FOOT, BOARD_HEAD, COLUMN, COUNT_LEAVE_MS, FRAME, LAYOUT, SAFE, TEXT_COLUMN, boardAtTime, cameraAt, clockAt, easeInOut, easeOut, shotAt, textAlpha, turnAt,
 } from '../../../src/studio/script.js';
 import { fanOf } from '../../../src/studio/fan.js';
+import { setFoot } from '../../../src/studio/sets.js';
+import { COVER, GRID_WINDOW, boardDistance, coverHook, coverMoment, coverSeries } from '../../../src/studio/cover.js';
 import type { ClipScript, Rect, Shot, TextCue, TileAnim, Tone } from '../../../src/studio/script.js';
 import type { Card } from '../../../src/engine/index.js';
 
@@ -91,9 +93,11 @@ const sharedArt = (): Promise<Omit<StudioArt, 'scenes'>> => {
 export const loadArt = async (script: ClipScript, boardPx: number): Promise<StudioArt> => {
   const base = await sharedArt();
   const scenes: BoardShots[] = [];
-  // One opponent set for the whole clip, from its first game's seed.
-  const theirs = clipOpponentSkin(script.scenes[0]?.states[0]?.seed ?? 0);
-  for (const scene of script.scenes) scenes.push(await captureBoard(scene.states, boardPx, theirs));
+  // You wear Garden, or the earned set the script names; one opponent set for the whole clip, from
+  // its first game's seed, and never the one you wear.
+  const mine = script.set ?? 'forest';
+  const theirs = clipOpponentSkin(script.scenes[0]?.states[0]?.seed ?? 0, mine);
+  for (const scene of script.scenes) scenes.push(await captureBoard(scene.states, boardPx, theirs, mine));
   return { ...base, scenes };
 };
 
@@ -454,10 +458,11 @@ const TONE_STROKE: Record<Tone, string> = { ivory: '#ffe9b6', amber: '#ffc368', 
  */
 export const RIM_REST = Object.freeze({ line: (0.1 * 0.88) / 0.95, glow: 0.0286 / 0.18 });
 
-const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, shot: Shot, t: number): { space: BoardSpace; view: View } => {
+const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, shot: Shot, t: number, whole = false): { space: BoardSpace; view: View } => {
   const shots = art.scenes[shot.scene]!;
   const space = boardSpace(shots);
-  const view = viewAt(script, shot, space, t);
+  // (`whole`: the cover shows the whole board at rest, whatever the clip's camera is doing then)
+  const view = whole ? { z: 1, tx: space.x, ty: space.y } : viewAt(script, shot, space, t);
   const { base, step } = boardAtTime(shot, t);
   g.save();
   g.translate(view.tx, view.ty);
@@ -1266,15 +1271,22 @@ const markInk = (img: HTMLImageElement): InkBox => {
   return box;
 };
 
-const drawEndFoot = (g: CanvasRenderingContext2D, since: number, alpha: number): void => {
+/**
+ * THE FOOT'S WORDS: "OPEN BETA · SIGN UP NOW", or, in a clip that shows off an earned set, how that
+ * set is yours (owner, 2026-12-06, clip idea 4: src/studio/sets.ts). One line either way, in the
+ * same face at the same width.
+ */
+const footOf = (script: ClipScript): string => (script.set ? setFoot(script.set).name : END_LINES.beta);
+
+const drawEndFoot = (g: CanvasRenderingContext2D, since: number, alpha: number, text: string): void => {
   // it arrives a beat after the block, rising a little into place
   const arrive = easeOut((since - 420) / 460);
   const a = alpha * arrive;
   if (a <= 0.01) return;
-  const cap = nameSize(g, END_LINES.beta, 0.035, END_BLOCK.width).cap;
+  const cap = nameSize(g, text, 0.035, END_BLOCK.width).cap;
   g.save();
   g.globalAlpha *= a;
-  drawNameLine(g, END_LINES.beta, 0.035, COLUMN.centre, END_FOOT.middle + cap / 2 + 14 * (1 - arrive), END_BLOCK.width);
+  drawNameLine(g, text, 0.035, COLUMN.centre, END_FOOT.middle + cap / 2 + 14 * (1 - arrive), END_BLOCK.width);
   g.restore();
 };
 
@@ -1302,7 +1314,7 @@ const drawPlanetShade = (g: CanvasRenderingContext2D, alpha: number): void => {
 };
 
 /** The card's words: the mark, the address under it, the line, the foot. `since` is ms since they began to arrive. */
-const drawEndWords = (g: CanvasRenderingContext2D, art: StudioArt, since: number, alpha: number): void => {
+const drawEndWords = (g: CanvasRenderingContext2D, art: StudioArt, since: number, alpha: number, foot: string): void => {
   if (alpha <= 0.004) return;
   const cx = COLUMN.centre;
   const W = END_BLOCK.width;
@@ -1380,7 +1392,7 @@ const drawEndWords = (g: CanvasRenderingContext2D, art: StudioArt, since: number
     }
     y += row + gap;
   }
-  drawEndFoot(g, since, alpha);
+  drawEndFoot(g, since, alpha, foot);
 };
 
 const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, t: number, a: { full: number; lower: number }): void => {
@@ -1390,7 +1402,7 @@ const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: Studi
     const hook = LAYOUT.slots.hook;
     const half = (hook.h - 40) / 2;
     drawLedLines(g, ['SMALL BOARD. BIG DECISIONS.'], 'ivory', { x: hook.x, y: hook.y + 20, w: hook.w, h: half }, 1.95, a.lower, 1, 8);
-    drawLedLines(g, [END_LINES.betaLed], 'green', { x: hook.x, y: hook.y + 20 + half, w: hook.w, h: half }, 1.95, a.lower, 1, 8);
+    drawLedLines(g, [script.set ? setFoot(script.set).led : END_LINES.betaLed], 'green', { x: hook.x, y: hook.y + 20 + half, w: hook.w, h: half }, 1.95, a.lower, 1, 8);
     return;
   }
   if (a.full <= 0) return;
@@ -1406,7 +1418,7 @@ const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: Studi
     art.planet.paint(g, { q: art.planet.menuQ(t - e.from), zoom: MENU_ZOOM, alpha: a.full * PLANET_LIGHT, mine: false, drift: t - e.from });
     drawPlanetShade(g, a.full);
   }
-  drawEndWords(g, art, t - e.from, a.full);
+  drawEndWords(g, art, t - e.from, a.full, footOf(script));
 };
 
 // ---- a won game's ending: the board becomes a tile, and the tile goes to the planet ---------------
@@ -1897,7 +1909,7 @@ const drawWinEnding = (g: CanvasRenderingContext2D, script: ClipScript, art: Stu
   // THE CARD'S WORDS, over the whole planet once the view has pulled back
   const words = Math.min(clamp01((u - w.words) / 420), down);
   drawPlanetShade(g, words);
-  drawEndWords(g, art, u - w.words, words);
+  drawEndWords(g, art, u - w.words, words, footOf(script));
 };
 
 const drawSafeZones = (g: CanvasRenderingContext2D): void => {
@@ -1925,23 +1937,6 @@ export const BACKGROUND = '#0a0a0b';
 const BASE = [10, 10, 11] as const;
 
 /**
- * How far a frame pixel is from the board's own outline (0 on it and inside it), in pixels. The
- * board is a hexagon of hexes standing on a point: this is the distance to that big hexagon.
- */
-const outsideBoard = (x: number, y: number): number => {
-  // the big hexagon's flat sides are left and right, just inside the tips of the outer tiles
-  const r = LAYOUT.board.w * 0.468;
-  let px = Math.abs(y - LAYOUT.board.cy);
-  let py = Math.abs(x - LAYOUT.board.cx);
-  const dot = Math.min(-0.8660254 * px + 0.5 * py, 0);
-  px -= 2 * dot * -0.8660254;
-  py -= 2 * dot * 0.5;
-  px -= Math.max(-0.57735027 * r, Math.min(0.57735027 * r, px));
-  py -= r;
-  return py <= 0 ? -Math.hypot(px, py) : Math.hypot(px, py);
-};
-
-/**
  * THE GLOW BEHIND THE BOARD (owner, 2026-12-02: "I miss the glow behind the board. But it was cut
  * to square rather than smooth. Bring it back but blur it nicely into whatever's around"). It is
  * light coming from behind the board, so it follows the board's own six-sided outline, is brightest
@@ -1950,8 +1945,9 @@ const outsideBoard = (x: number, y: number): number => {
  * edge, so nothing can cut it; and it is worked out in fractions of a level and dithered, so a dark
  * gradient this slow never shows steps, even after a platform compresses it.
  */
-const glowAt = (x: number, y: number): number => {
-  const d = outsideBoard(x, y);
+const glowAt = (x: number, y: number, dy: number): number => {
+  // (the distance to the board's big hexagon: src/studio/cover.ts, one rule for a clip and its cover)
+  const d = boardDistance(x, y, dy);
   // under the board it fades back down, so the seams between tiles stay dark
   if (d <= 0) return 9 + 21 * Math.exp(-((d / 70) ** 2));
   return 22 * Math.exp(-((d / 135) ** 2)) + 8 * Math.exp(-((d / 400) ** 2));
@@ -1959,12 +1955,15 @@ const glowAt = (x: number, y: number): number => {
 /** The glow leans a touch warm, like the display's light. */
 const GLOW_TINT = [1, 0.95, 0.86] as const;
 
-let backdrop: HTMLCanvasElement | null = null;
+/** The background picture, one per place the board stands: a clip's (0) and a cover's (COVER.shift). */
+const backdrops = new Map<number, HTMLCanvasElement>();
 let halo: HTMLCanvasElement | null = null;
 
-const drawBackdrop = (g: CanvasRenderingContext2D): void => {
+const drawBackdrop = (g: CanvasRenderingContext2D, dy = 0): void => {
+  let backdrop = backdrops.get(dy);
   if (!backdrop) {
     backdrop = document.createElement('canvas');
+    backdrops.set(dy, backdrop);
     backdrop.width = FRAME.w;
     backdrop.height = FRAME.h;
     const b = backdrop.getContext('2d')!;
@@ -1972,7 +1971,7 @@ const drawBackdrop = (g: CanvasRenderingContext2D): void => {
     const noise = rng(0x91f0a);
     for (let y = 0, i = 0; y < FRAME.h; y++) {
       for (let x = 0; x < FRAME.w; x++, i += 4) {
-        const glow = glowAt(x + 0.5, y + 0.5);
+        const glow = glowAt(x + 0.5, y + 0.5, dy);
         // one dither value for the three channels: the grain is grey, never coloured
         const grain = noise() - noise();
         img.data[i] = Math.round(BASE[0] + glow * GLOW_TINT[0] + grain);
@@ -2014,7 +2013,7 @@ const drawFlare = (g: CanvasRenderingContext2D, amount: number): void => {
     const img = b.createImageData(halo.width, halo.height);
     for (let y = 0, i = 0; y < halo.height; y++) {
       for (let x = 0; x < halo.width; x++, i += 4) {
-        const d = Math.max(0, outsideBoard((x + 0.5) * q, (y + 0.5) * q));
+        const d = Math.max(0, boardDistance((x + 0.5) * q, (y + 0.5) * q));
         img.data[i] = 255;
         img.data[i + 1] = 226;
         img.data[i + 2] = 184;
@@ -2045,6 +2044,99 @@ const boardLayer = (w: number, h: number): HTMLCanvasElement => {
     layers.set(key, layer);
   }
   return layer;
+};
+
+// ---- the cover ------------------------------------------------------------------------------------
+
+/** How tall the game's figures stand, as a share of their size (measured once). */
+let figureCap = 0;
+
+/** "No." over the clip's three figures, against the left and the foot of their corner. */
+const drawCoverSeries = (g: CanvasRenderingContext2D, script: ClipScript): void => {
+  const { label, digits } = coverSeries(script);
+  const box = COVER.series;
+  const spaced = g as CanvasRenderingContext2D & { letterSpacing?: string };
+  g.save();
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  if (!figureCap) {
+    g.font = `700 100px ${POINTS_FACE}`;
+    figureCap = g.measureText('0').actualBoundingBoxAscent / 100 || 0.7;
+  }
+  // the figures: their ink from the box's left edge, standing on its foot
+  spaced.letterSpacing = '0.03em';
+  g.font = `700 ${(COVER.figures / figureCap).toFixed(2)}px ${POINTS_FACE}`;
+  g.fillStyle = IVORY;
+  g.shadowColor = 'rgba(0,0,0,.55)';
+  g.shadowBlur = 10;
+  g.fillText(digits, box.x + g.measureText(digits).actualBoundingBoxLeft, box.y + box.h);
+  // the label: the site name's own face, its capitals against the top of the box
+  g.shadowBlur = 0;
+  const at = nameSize(g, 'F', 0, 1);
+  const size = (COVER.label / at.cap) * at.size;
+  spaced.letterSpacing = '0.16em';
+  g.font = `800 ${size.toFixed(2)}px ${NAME_FACE}`;
+  g.globalAlpha *= 0.78;
+  g.fillStyle = '#f2ede4';
+  g.fillText(label, box.x + g.measureText(label).actualBoundingBoxLeft, box.y + COVER.label);
+  g.restore();
+};
+
+/** The mark, by its ink, against the right and the foot of its corner. */
+const drawCoverMark = (g: CanvasRenderingContext2D, art: StudioArt): void => {
+  const img = art.wordmark;
+  if (!img) return;
+  const ink = markInk(img);
+  const box = COVER.mark;
+  const k = Math.min(box.h / ink.h, box.w / ink.w);
+  g.save();
+  g.globalAlpha *= 0.92;
+  g.drawImage(img, box.x + box.w - (ink.x + ink.w) * k, box.y + box.h - (ink.y + ink.h) * k, img.naturalWidth * k, img.naturalHeight * k);
+  g.restore();
+};
+
+/**
+ * THE COVER: the picture a clip wears on a profile grid (src/studio/cover.ts has the layout and the
+ * reasons). It is painted from the clip's own parts, by the same hands as a frame: the background
+ * and its glow, the game's board at the clip's biggest moment, the display with the hook, and the
+ * game's film grain last. `safeZones` draws what a grid keeps (3:4, and the 4:5 of a feed preview).
+ * The context must already map 1080 x 1920 onto its canvas.
+ */
+export const drawCover = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, o: DrawOptions = {}): void => {
+  const t = coverMoment(script);
+  const shot = shotAt(script, t);
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, FRAME.w, FRAME.h);
+  g.clip();
+  drawBackdrop(g, COVER.shift);
+  const band = LAYOUT.boardBand;
+  const m = g.getTransform();
+  const k = Math.hypot(m.a, m.b) || 1;
+  const layer = boardLayer(Math.round(FRAME.w * k), Math.round((band.bottom - band.top) * k));
+  const lg = layer.getContext('2d')!;
+  lg.setTransform(1, 0, 0, 1, 0, 0);
+  lg.globalCompositeOperation = 'source-over';
+  lg.globalAlpha = 1;
+  lg.clearRect(0, 0, layer.width, layer.height);
+  lg.setTransform(k, 0, 0, k, 0, -band.top * k);
+  drawBoard(lg, script, art, shot, t, true);
+  g.drawImage(layer, 0, band.top + COVER.shift, FRAME.w, band.bottom - band.top);
+  const hook = coverHook(script);
+  drawPlate(g, COVER.hook, 3.2, 1);
+  drawLedLines(g, hook.lines, hook.tone, COVER.hook, COVER.ledMax, 1, 1, 17, hook.tones);
+  drawCoverSeries(g, script);
+  drawCoverMark(g, art);
+  paintReplayFilm(g, FRAME.w, FRAME.h, o.film ?? 1);
+  if (o.safeZones) {
+    g.setLineDash([16, 10]);
+    g.lineWidth = 3;
+    for (const [win, ink] of [[GRID_WINDOW.threeFour, 'rgba(132,209,206,.9)'], [GRID_WINDOW.fourFive, 'rgba(234,68,48,.7)']] as const) {
+      g.strokeStyle = ink;
+      g.strokeRect(1.5, win.top, FRAME.w - 3, win.bottom - win.top);
+    }
+  }
+  g.restore();
 };
 
 /** Paint the frame at `t` ms. The context must already map 1080 x 1920 onto its canvas. */

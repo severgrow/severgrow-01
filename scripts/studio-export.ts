@@ -6,6 +6,7 @@
 //   npx tsx scripts/studio-export.ts --clip=spot:m992a818e:14 # one clip: format, moment id, number
 //   npx tsx scripts/studio-export.ts --week=7 --won           # won games first (they end on the planet)
 //   npx tsx scripts/studio-export.ts --week=7 --plain-ending  # won clips end on the plain card instead
+//   npx tsx scripts/studio-export.ts --week=7 --sets          # every third clip of a series shows an earned set (only once the sets are live)
 //   npx tsx scripts/studio-export.ts --week=7 --moves=2       # every clip shows 2 moves (1, 2 or 3)
 //   npx tsx scripts/studio-export.ts --week=7 --any-moves     # also games with small moves in them (the default is exciting moves only)
 //   npx tsx scripts/studio-export.ts --week=7 --speed=1.25    # every clip plays faster (0.75, 1, 1.25, 1.5)
@@ -17,7 +18,7 @@
 //
 // Output goes OUTSIDE the repository (default ../futasaku-content-output, or STUDIO_OUT):
 //   <id>.mp4            post-ready: 1080 x 1920, H.264, AAC, about -14 LUFS
-//   covers/<id>.jpg     the first frame
+//   covers/<id>.jpg     the cover picture, made for the profile grid (and <id>-3x4.jpg, its middle)
 //   silent/, answers/   with --silent and --answers
 //   captions.txt, captions.csv, posting-calendar.ics
 //   studio-plan.json    the plan so far: series numbers and used moments carry on next time, and
@@ -65,7 +66,7 @@ const launch = async (): Promise<Browser> => {
   throw last;
 };
 
-type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps: number; silent?: boolean; answer?: boolean; bed?: boolean; planetEnding?: boolean; speed?: number };
+type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps: number; silent?: boolean; answer?: boolean; bed?: boolean; planetEnding?: boolean; speed?: number; set?: string };
 type Made = {
   name: string; frames: number; fps: number; sound: 'aac' | 'none' | 'wav'; lufs: number | null; peakDb: number | null; durationMs: number; bytes: number;
   hook: string; facts: { answer: string; board: string; scoreBefore: [number, number]; scoreAfter: [number, number] }; kit: PostKit; captions: string;
@@ -74,7 +75,7 @@ type Made = {
 type Door = {
   ready: boolean;
   library: () => { moments: number; games: number; found: number };
-  plan: (count: number, saved: unknown, today: string, o?: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean }) => { clips: PlannedClip[]; skipped: string[] };
+  plan: (count: number, saved: unknown, today: string, o?: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean; sets?: boolean }) => { clips: PlannedClip[]; skipped: string[] };
   run: (spec: Spec) => Promise<Made>;
   size: (name: string) => number;
   read: (name: string, offset: number, length: number) => string;
@@ -103,8 +104,10 @@ const make = async (page: Page, spec: Spec, folder: string): Promise<Made> => {
   const video = resolve(OUT, '.work', `${made.name}.video.mp4`);
   const wav = resolve(OUT, '.work', `${made.name}.wav`);
   await pull(page, `${made.name}.mp4`, video);
-  if (!spec.answer && !spec.silent) await pull(page, `${made.name}.jpg`, resolve(OUT, 'covers', `${made.name}.jpg`));
-  else await page.evaluate((n) => window.__studio.drop(n), `${made.name}.jpg`);
+  for (const cover of [`${made.name}.jpg`, `${made.name}-3x4.jpg`]) {
+    if (!spec.answer && !spec.silent) await pull(page, cover, resolve(OUT, 'covers', cover));
+    else await page.evaluate((n) => window.__studio.drop(n), cover);
+  }
   mkdirSync(dirname(target), { recursive: true });
   if (made.sound === 'wav') {
     await pull(page, `${made.name}.wav`, wav);
@@ -148,7 +151,7 @@ const main = async (): Promise<void> => {
       const count = flag('examples') ? 14 : Math.max(1, Math.min(14, Number(arg('week') ?? 7)));
       const asked = Number(arg('moves'));
       const moves = asked === 1 || asked === 2 || asked === 3 ? asked : null;
-      const plan = await page.evaluate(([n, saved, day, won, m, exciting]) => window.__studio.plan(n, saved, day, m ? { won, exciting, moves: m } : { won, exciting }), [count, state, today(), flag('won'), moves, !flag('any-moves')] as const);
+      const plan = await page.evaluate(([n, saved, day, won, m, exciting, sets]) => window.__studio.plan(n, saved, day, m ? { won, exciting, sets, moves: m } : { won, exciting, sets }), [count, state, today(), flag('won'), moves, !flag('any-moves'), flag('sets')] as const);
       clips = plan.clips;
       skipped.push(...plan.skipped);
       if (flag('examples')) {
@@ -164,7 +167,7 @@ const main = async (): Promise<void> => {
     const calendar: Parameters<typeof postingCalendar>[0] = [];
     let failedChecks = 0;
     for (const clip of clips) {
-      const spec: Spec = { format: clip.format, momentIds: clip.momentIds, number: clip.number, hookVariant: clip.hookVariant, fps, bed: !flag('no-bed'), planetEnding: !flag('plain-ending'), speed: cleanSpeed(arg('speed')) };
+      const spec: Spec = { format: clip.format, momentIds: clip.momentIds, number: clip.number, hookVariant: clip.hookVariant, fps, bed: !flag('no-bed'), planetEnding: !flag('plain-ending'), speed: cleanSpeed(arg('speed')), ...(clip.set ? { set: clip.set } : {}) };
       const made = await make(page, spec, '.');
       const bad = made.checks.filter((c) => !c.ok);
       failedChecks += bad.length;

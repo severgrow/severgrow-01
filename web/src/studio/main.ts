@@ -5,7 +5,7 @@
 // Everything shown is painted by `drawFrame` from a script built on real engine states.
 import './studio.css';
 import { loadLibrary } from './library.js';
-import { drawFrame, loadArt } from './render.js';
+import { drawCover, drawFrame, loadArt } from './render.js';
 import type { StudioArt } from './render.js';
 import { coverOf, exportClip, exportSupport } from './export.js';
 import type { ExportResult, ExportSupport } from './export.js';
@@ -17,6 +17,8 @@ import { MIX_SAMPLE_RATE } from '../../../src/studio/loudness.js';
 import type { Moment, MomentDifficulty } from '../../../src/studio/moments.js';
 import { verifyMoment } from '../../../src/studio/moments.js';
 import { FORMATS, FORMAT_INFO, FRAME, WIN_ENDING_FORMATS, buildAnswerScript, buildScript, hooksFor } from '../../../src/studio/script.js';
+import { coverLines, coverMoment, coverSeries } from '../../../src/studio/cover.js';
+import { EARNED_SETS, SETS_LIVE, clipSet, isClipSet } from '../../../src/studio/sets.js';
 import type { ClipScript, FormatId } from '../../../src/studio/script.js';
 import { SPEEDS, cleanSpeed, playedMs, scriptTime, soundAtSpeed } from '../../../src/studio/speed.js';
 import {
@@ -91,6 +93,15 @@ const download = (name: string, data: Uint8Array | string, type: string): void =
 const canShareVideo = (): boolean => {
   try {
     return typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([new Uint8Array(8)], 'clip.mp4', { type: 'video/mp4' })] });
+  } catch {
+    return false;
+  }
+};
+
+/** Can this browser hand a picture to another app (a phone's share sheet, where "Save Image" keeps it in the photos)? */
+const canSharePicture = (): boolean => {
+  try {
+    return typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([new Uint8Array(8)], 'cover.jpg', { type: 'image/jpeg' })] });
   } catch {
     return false;
   }
@@ -205,7 +216,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const labelOf = (item: Item): string => `${item.clip.id.toUpperCase()} · ${FORMAT_INFO[item.clip.format].name}${item.clip.difficulty ? ` · ${item.clip.difficulty}` : ''}${item.script.endCard.win?.lost ? ' · lost, a tile is taken on the planet' : item.script.endCard.win ? ' · won, ends on the planet' : ''}`;
 
   const makeItem = (clip: PlannedClip, moments: Moment[], kept: boolean): Item => {
-    const script = buildScript(clip.format, moments, { number: clip.number, hookVariant: clip.hookVariant });
+    const script = buildScript(clip.format, moments, { number: clip.number, hookVariant: clip.hookVariant, set: clip.set ?? null });
     const canvas = h('canvas', { class: 'st-phone-screen', width: PREVIEW_W * 2, height: PREVIEW_W * 2 * (FRAME.h / FRAME.w) });
     const pick = h('input', { type: 'checkbox', class: 'st-pick', 'aria-label': `Select ${clip.id}` });
     const caption = h('p', { class: 'st-card-label' });
@@ -308,6 +319,11 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   // followed by a game changing move in either way"): see src/studio/excitement.ts
   const excitingBox = h('input', { type: 'checkbox', checked: true });
   excitingBox.checked = true;
+  // SHOW OFF THE EARNED SETS (owner, 2026-12-06, clip idea 4): every third clip of a series, you wear
+  // Dune, Ocean or Void and the end card says at which level it is yours. Off until they are live in
+  // the game (src/studio/sets.ts, SETS_LIVE).
+  const setsBox = h('input', { type: 'checkbox' });
+  setsBox.checked = SETS_LIVE;
   const empty = h('p', { class: 'st-empty', text: 'Press Generate. Every clip is a real position from a real game, with the correct answer.' });
 
   const generate = (): void => {
@@ -319,7 +335,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const skipped: string[] = [];
     if (format === 'week') {
       const moves = movesWanted();
-      const plan = planWeek(pool(), state, count, todayText(), moves ? { won: wonBox.checked, exciting: excitingBox.checked, moves } : { won: wonBox.checked, exciting: excitingBox.checked });
+      const plan = planWeek(pool(), state, count, todayText(), moves ? { won: wonBox.checked, exciting: excitingBox.checked, sets: setsBox.checked, moves } : { won: wonBox.checked, exciting: excitingBox.checked, sets: setsBox.checked });
       for (const clip of plan.clips) drafts.push(makeItem(clip, plan.moments.get(clip.id)!, false));
       skipped.push(...plan.skipped);
     } else {
@@ -338,7 +354,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
         }
         // the posting log chooses the hook line, as for a generated week (chooseHook)
         const hookVariant = chooseHook(state, format, hooksFor(format, picks), number).variant;
-        const clip: PlannedClip = { id: `${FORMAT_INFO[format].code}${String(number).padStart(3, '0')}`, format, number, momentIds: picks.map((m) => m.id), hookVariant, hookText: '', difficulty: format === 'spot' || format === 'blitz' ? picks[0]!.difficulty : null, day: 0, made: todayText() };
+        const clip: PlannedClip = { id: `${FORMAT_INFO[format].code}${String(number).padStart(3, '0')}`, format, number, momentIds: picks.map((m) => m.id), hookVariant, hookText: '', difficulty: format === 'spot' || format === 'blitz' ? picks[0]!.difficulty : null, day: 0, made: todayText(), ...(setsBox.checked && clipSet(number) ? { set: clipSet(number)! } : {}) };
         drafts.push(makeItem(clip, picks, false));
         number++;
       }
@@ -532,7 +548,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       for (const [n, item] of chosen.entries()) {
         const label = `Clip ${n + 1} of ${chosen.length} (${item.clip.id})`;
         const out = await exportOne(item.script, false, label);
-        files.push({ name: `${item.clip.id}.mp4`, data: out.mp4 }, { name: `covers/${item.clip.id}.jpg`, data: out.cover });
+        files.push({ name: `${item.clip.id}.mp4`, data: out.mp4 }, { name: `covers/${item.clip.id}.jpg`, data: out.cover }, { name: `covers/${item.clip.id}-3x4.jpg`, data: out.coverGrid });
         if (out.wav) files.push({ name: `sound/${item.clip.id}.wav`, data: out.wav });
         if (silentToo.checked) files.push({ name: `silent/${item.clip.id}-silent.mp4`, data: (await exportOne(item.script, true, `${label}, silent copy`)).mp4 });
         if (answersToo.checked && item.clip.format === 'spot') {
@@ -594,7 +610,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   });
 
   makeView.append(...kids(
-    h('div', { class: 'st-controls' }, formatSelect, countSelect, movesSelect, diffSelect, speedSelect, fpsSelect, h('label', { class: 'st-check', title: 'The game\'s own notes, an octave down, in a long room, very quiet under every clip' }, bedBox, h('span', { text: 'Background notes' })), h('label', { class: 'st-check', title: 'Pick won games first. A won clip ends on the planet: the board becomes a tile and lands there.' }, wonBox, h('span', { text: 'Won games first' })), h('label', { class: 'st-check', title: 'Only games where every move shown is a strong one. A small move (under 4 points and under 3 tiles) is allowed only when the very next move changes the game, for either side.' }, excitingBox, h('span', { text: 'Exciting moves only' })), button('Generate', generate, 'primary')),
+    h('div', { class: 'st-controls' }, formatSelect, countSelect, movesSelect, diffSelect, speedSelect, fpsSelect, h('label', { class: 'st-check', title: 'The game\'s own notes, an octave down, in a long room, very quiet under every clip' }, bedBox, h('span', { text: 'Background notes' })), h('label', { class: 'st-check', title: 'Pick won games first. A won clip ends on the planet: the board becomes a tile and lands there.' }, wonBox, h('span', { text: 'Won games first' })), h('label', { class: 'st-check', title: 'Only games where every move shown is a strong one. A small move (under 4 points and under 3 tiles) is allowed only when the very next move changes the game, for either side.' }, excitingBox, h('span', { text: 'Exciting moves only' })), h('label', { class: 'st-check', title: 'Every third clip of a series, you wear a set that is earned in the campaign (Dune, Ocean, Void, in turn) and the end card says at which level it is yours. Turn it on only once the new sets are live in the game.' }, setsBox, h('span', { text: 'New sets' })), button('Generate', generate, 'primary')),
     !support.video ? h('p', { class: 'st-warn', text: `${support.reason} You can still browse, pick clips and copy captions here.` }) : !support.aac ? h('p', { class: 'st-warn', text: support.reason }) : null,
     h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, findButton, selectAll),
     empty,
@@ -609,6 +625,11 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   let clipTime = 0;
   let lastNow = 0;
   let safeZones = false;
+  /** The big preview shows the cover picture instead of the clip (a still: painted once, not per frame). */
+  let showCover = false;
+  let coverPainted: { script: ClipScript; art: StudioArt; lines: boolean } | null = null;
+  /** Each clip's cover picture, made as soon as its panel is open, so one tap can hand it over. */
+  const covers = new WeakMap<ClipScript, File>();
   let audio: AudioContext | null = null;
   let voice: AudioBufferSourceNode | null = null;
   let soundOn = false;
@@ -652,7 +673,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const item = open;
     const dt = lastNow ? now - lastNow : 0;
     lastNow = now;
-    if (playing) {
+    if (playing && !showCover) {
       clipTime += dt * speed();
       const span = item.script.durationMs + (item.script.loop ? 0 : 600 * speed());
       if (clipTime >= span) {
@@ -666,11 +687,64 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const g = big.getContext('2d')!;
     const k = big.width / FRAME.w;
     g.setTransform(k, 0, 0, k, 0, 0);
+    if (showCover) {
+      if (coverPainted?.script === item.script && coverPainted.art === art && coverPainted.lines === safeZones) return;
+      // ("Safe zones" on a cover draws what a profile grid keeps of it)
+      drawCover(g, item.script, art, { safeZones });
+      coverPainted = { script: item.script, art, lines: safeZones };
+      return;
+    }
+    coverPainted = null;
     drawFrame(g, item.script, art, Math.min(clipTime, item.script.durationMs), { safeZones });
   };
 
+  /** Make the open clip's cover picture ahead of the tap (a share sheet only opens straight from one). */
+  const warmCover = (item: Item): void => {
+    const script = item.script;
+    const art = bigArt;
+    if (!art || open !== item || covers.has(script)) return;
+    void coverOf(script, art).then((jpg) => {
+      covers.set(script, new File([jpg as Uint8Array<ArrayBuffer>], `${item.clip.id}-cover.jpg`, { type: 'image/jpeg' }));
+    }).catch(() => undefined);
+  };
+  /** "Save cover picture": to the photos through the share sheet on a phone, a download elsewhere. */
+  const saveCover = (item: Item): void => {
+    const have = covers.get(item.script);
+    const name = `${item.clip.id}-cover.jpg`;
+    const keepFile = (file: File): void => {
+      void file.arrayBuffer().then((b) => download(name, new Uint8Array(b), 'image/jpeg'));
+      note(`${name} is saved. When you post, choose it as the cover.`);
+    };
+    if (!have) {
+      const art = bigArt;
+      if (!art) {
+        note('The cover is still being drawn. Tap again in a moment.');
+        return;
+      }
+      const script = item.script;
+      void coverOf(script, art).then((jpg) => {
+        const file = new File([jpg as Uint8Array<ArrayBuffer>], name, { type: 'image/jpeg' });
+        covers.set(script, file);
+        if (canSharePicture()) note('The cover is ready. Tap "Save cover picture" again to put it in your photos.');
+        else keepFile(file);
+      }).catch((err: unknown) => note(`The cover could not be made: ${err instanceof Error ? err.message : String(err)}`));
+      return;
+    }
+    if (!canSharePicture()) {
+      keepFile(have);
+      return;
+    }
+    // straight from the tap, before anything else uses it
+    navigator.share({ files: [have] })
+      .then(() => note('Cover handed over. "Save Image" keeps it in your photos; when you post, choose it as the cover.'))
+      .catch((err: unknown) => {
+        if (err instanceof Error && err.name === 'AbortError') note('Not saved: the share sheet was closed.');
+        else keepFile(have);
+      });
+  };
+
   const rebuild = async (item: Item, reloadArt: boolean): Promise<void> => {
-    item.script = buildScript(item.clip.format, item.moments, { number: item.clip.number, hookVariant: item.clip.hookVariant, planetEnding: item.planetEnding });
+    item.script = buildScript(item.clip.format, item.moments, { number: item.clip.number, hookVariant: item.clip.hookVariant, planetEnding: item.planetEnding, set: item.clip.set ?? null });
     item.clip = { ...item.clip, hookText: item.script.hookText, momentIds: item.moments.map((m) => m.id), difficulty: item.clip.format === 'spot' || item.clip.format === 'blitz' ? item.moments[0]!.difficulty : null };
     item.kit = postKit(item.script);
     refreshCard(item);
@@ -688,6 +762,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     if (item.kept) keep(item);
     clipTime = 0;
     if (open === item) {
+      warmCover(item);
       paintSide(item);
       if (soundOn) void ensureMix(item).then(startVoice);
     }
@@ -727,6 +802,13 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       safeZones = !safeZones;
       safeButton.textContent = safeZones ? 'Safe zones: on' : 'Safe zones: off';
     });
+    const coverButton = button(showCover ? 'Show the clip' : 'Show the cover', () => {
+      showCover = !showCover;
+      coverButton.textContent = showCover ? 'Show the clip' : 'Show the cover';
+      coverButton.classList.toggle('on', showCover);
+      if (showCover) stopVoice();
+      else startVoice();
+    }, showCover ? 'on' : '');
     const fact = h('p', { class: 'st-fact', text: 'Asking the Easy, Medium and Hard bots…' });
     const puzzle = item.clip.format === 'spot' || item.clip.format === 'ab' || item.clip.format === 'blitz';
     if (puzzle) {
@@ -791,6 +873,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     );
     side.replaceChildren(...kids(
       h('p', { class: 'st-side-facts', text: `On ${item.script.facts.board}. The move: ${item.script.facts.answer}. Score ${item.script.facts.scoreBefore.join(':')} → ${item.script.facts.scoreAfter.join(':')}. ${(item.script.durationMs / 1000).toFixed(1)} seconds.` }),
+      item.script.set ? h('p', { class: 'st-hint st-set-line', text: `You wear ${EARNED_SETS.find((s) => s.id === item.script.set)!.name} in this clip, and its end card says how the set is earned. Post it only once the new sets are live in the game.` }) : null,
       h('div', { class: 'st-row' }, playButton, soundButton, safeButton),
       h('h3', { text: 'Hook (pick one to test)' }),
       h('div', { class: 'st-hooks' }, ...hooks.map((lines, i) => {
@@ -845,12 +928,12 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
         button('Export MP4', () => saveVideo(item)),
         exportButton('Silent copy', true, false),
         item.clip.format === 'spot' ? exportButton('Answer clip', false, true) : null,
-        button('Cover picture', () => {
-          const art = bigArt ?? item.art;
-          if (art) void coverOf(item.script, art).then((jpg) => download(`${item.clip.id}-cover.jpg`, jpg, 'image/jpeg'));
-        }),
       ),
       item.clip.format === 'spot' ? h('p', { class: 'st-hint', text: 'The answer clip is a short follow-up to post as a reply when people ask for the answer.' }) : null,
+      h('h3', { text: 'Cover picture' }),
+      h('p', { class: 'st-hint st-cover-hint', text: 'A picture of its own, made for your profile grid: the hook, the board at the clip\'s biggest moment and the clip\'s number all sit in the middle part that TikTok and Instagram show. The video itself is unchanged.' }),
+      h('div', { class: 'st-row' }, coverButton, button('Save cover picture', () => saveCover(item), 'st-cover-save')),
+      h('p', { class: 'st-hint', text: 'When you post, choose it as the cover: in TikTok under "Edit cover", then "Upload"; in Instagram under "Edit cover", from your camera roll. With "Safe zones" on, the cover shows what the grid keeps.' }),
       h('h3', { text: 'Post kit' }),
       puzzle ? fact : null,
       h('p', { class: 'st-hint', text: 'Each app has its own words. The share buttons copy the right ones; these rows are for pasting by hand.' }),
@@ -879,12 +962,16 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     clipTime = 0;
     lastNow = 0;
     playing = true;
+    showCover = false;
+    coverPainted = null;
     detail.hidden = false;
     document.documentElement.classList.add('st-detail-open');
     detailTitle.textContent = labelOf(item);
     paintSide(item);
     void loadArt(item.script, 1300).then((art) => {
-      if (open === item) bigArt = art;
+      if (open !== item) return;
+      bigArt = art;
+      warmCover(item);
     });
     if (soundOn) void ensureMix(item).then(startVoice);
   };
@@ -952,8 +1039,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       h('div', { class: 'st-panel st-working' }, h('h2', { text: "What's working" }), h('p', { class: 'st-recommend', text: recommend(state) }), h('p', { class: 'st-hint', text: 'The next "Generate a week" leans toward the formats and difficulty that do best here.' }),
         // THE PLANNER LEARNS WHICH HOOKS WIN (owner, 2026-12-06): what it found, or how it gets there
         ...(hookReport(state).length
-          ? hookReport(state).map((line) => h('p', { class: 'st-recommend st-hooks', text: line }))
-          : [h('p', { class: 'st-hint st-hooks', text: 'Hook lines: each format tries its two or three opening lines in turn. Once every line of a format has two posts with views logged and one clearly brings more visits to the game, two of every three new clips open with it and the third keeps testing the others.' })])),
+          ? hookReport(state).map((line) => h('p', { class: 'st-recommend st-hook-line', text: line }))
+          : [h('p', { class: 'st-hint st-hook-line', text: 'Hook lines: each format tries its two or three opening lines in turn. Once every line of a format has two posts with views logged and one clearly brings more visits to the game, two of every three new clips open with it and the third keeps testing the others.' })])),
       h('div', { class: 'st-panel' }, h('h2', { text: 'Generate a week' }), h('p', { class: 'st-hint', text: 'Spot the Move on most days, one satisfying loop, one comeback, one explainer, from eight clips up one longer Two Turns clip and from nine a Three Turns clip; mixed difficulty; never the same board or moment twice.' }),
         h('div', { class: 'st-controls' }, weekCount, button('Generate a week', () => {
           formatSelect.value = 'week';
@@ -1034,22 +1121,30 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
 
   // ---- the command-line exporter's door (scripts/studio-export.ts drives this in headless Chromium)
   const files = new Map<string, Uint8Array>();
-  type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps?: 30 | 60; silent?: boolean; answer?: boolean; bed?: boolean; planetEnding?: boolean; speed?: number };
+  type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps?: 30 | 60; silent?: boolean; answer?: boolean; bed?: boolean; planetEnding?: boolean; speed?: number; set?: string };
   (window as unknown as { __studio: unknown }).__studio = {
     ready: true,
     library: () => ({ moments: pool().length, games: library.games, found: library.foundTotal }),
-    plan: (count: number, saved: unknown, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean } = {}) => {
+    plan: (count: number, saved: unknown, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean; sets?: boolean } = {}) => {
       const plan = planWeek(pool(), parseState(saved), count, today, o);
       return { clips: plan.clips, skipped: plan.skipped };
     },
+    /** Only the cover picture of a clip (no video): `<id>.jpg` in the files, and what it shows. */
+    cover: async (spec: Spec) => {
+      const moments = spec.momentIds.map(find).filter((m): m is Moment => !!m);
+      const script = buildScript(spec.format, moments, { number: spec.number, hookVariant: spec.hookVariant, planetEnding: spec.planetEnding !== false, set: isClipSet(spec.set) ? spec.set : null });
+      files.set(`${script.id}.jpg`, await coverOf(script, await loadArt(script, 1800)));
+      return { name: script.id, at: coverMoment(script), lines: coverLines(script), series: coverSeries(script) };
+    },
     run: async (spec: Spec) => {
       const moments = spec.momentIds.map(find).filter((m): m is Moment => !!m);
-      const script = spec.answer ? buildAnswerScript(moments[0]!, spec.number) : buildScript(spec.format, moments, { number: spec.number, hookVariant: spec.hookVariant, planetEnding: spec.planetEnding !== false });
+      const script = spec.answer ? buildAnswerScript(moments[0]!, spec.number) : buildScript(spec.format, moments, { number: spec.number, hookVariant: spec.hookVariant, planetEnding: spec.planetEnding !== false, set: isClipSet(spec.set) ? spec.set : null });
       const at = cleanSpeed(spec.speed);
       const out = await exportClip(script, { fps: spec.fps ?? 30, silent: !!spec.silent, bed: spec.bed !== false, speed: at });
       const name = `${script.id}${spec.answer ? '-answer' : ''}${spec.silent ? '-silent' : ''}`;
       files.set(`${name}.mp4`, out.mp4);
       files.set(`${name}.jpg`, out.cover);
+      files.set(`${name}-3x4.jpg`, out.coverGrid);
       if (out.wav) files.set(`${name}.wav`, out.wav);
       const checks = preflight(script, moments, out.lufs !== null && out.peakDb !== null ? { lufs: out.lufs, peakDb: out.peakDb } : null, at);
       return {
