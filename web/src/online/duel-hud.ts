@@ -168,6 +168,8 @@ export const tickLane = (viewport: HTMLElement, track: HTMLElement): void => {
     ],
     { duration: total, easing: 'linear', iterations: Infinity },
   );
+  // The lane scrolls a message too long for its bar: information, so idle sleep never rests it.
+  anim.id = 'duel-ticker';
   activeAnim.set(track, anim);
 };
 

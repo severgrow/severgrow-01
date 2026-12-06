@@ -41,6 +41,7 @@ import { observeLongTasks } from './logic/perf.js';
 import { installPress } from './logic/press.js';
 import { attachSchedulerPause } from './logic/scheduler.js';
 import { mountHiddenPause } from './ui/hidden-pause.js';
+import { mountIdleSleep } from './ui/idle-sleep.js';
 import { mountViewportGuard } from './ui/viewport-guard.js';
 import { timingEnabled, timingLog } from './logic/timing.js';
 import { PINNED, motionAllowed } from './logic/motion.js';
@@ -140,7 +141,7 @@ import { settleQueuedSeedsOnBoot, warmSeedIdentity } from './online/seed-settle.
 import { openAsCompanionWindow } from './logic/companion-window.js';
 import { installStaleBuildReload } from './logic/stale-build.js';
 import { installFreshShellReload } from './logic/fresh-shell.js';
-import { mountSpaceBackdrop } from './player/space-backdrop.js';
+import { mountSpaceBackdrop, restStars } from './player/space-backdrop.js';
 import { mountBackdropGate, onBackdropChange } from './ui/render-gate.js';
 import { $, BOT, HUMAN, freshCoach, store } from './app/shared.js';
 import type { AnimMark, BotPlan, CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
@@ -2018,6 +2019,8 @@ installHandBreath($('hand'));
 attachSchedulerPause($('game'), $('board-wrap'));
 // A hidden tab has nobody looking at it: park every playing animation until it is back.
 mountHiddenPause();
+// Nobody has touched it for 20 s: the endless decoration finishes its beat and rests (idle-sleep.ts).
+mountIdleSleep({ onRest: restStars });
 // iOS can leave the page shifted after its keyboard closes: put it back (viewport-guard.ts).
 mountViewportGuard();
 observeLongTasks();

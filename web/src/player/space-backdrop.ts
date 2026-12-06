@@ -65,8 +65,14 @@ let mounted: SpaceBackdrop | null = null;
  * fps on the 4x-CPU phone probe). The game holds the stars from the first step of a move to the
  * settled board; between moves, while the player thinks, they slide.
  */
-let held = false, onHold: (() => void) | null = null;
+let held = false, resting = false, onHold: (() => void) | null = null;
 export const holdStars = (on: boolean) => { if (held === on) return; held = on; onHold?.(); };
+/**
+ * IDLE SLEEP (ui/idle-sleep.ts, owner 2026-12-05): nobody has touched the game for a while, so the
+ * stars stop where they are, with no redraw; the first touch slides them on from there.
+ */
+export const restStars = (on: boolean) => { if (resting === on) return; resting = on; onHold?.(); };
+const still = () => held || resting;
 /** The test hook. */
 export const spaceBackdrop = () => mounted;
 
@@ -147,7 +153,7 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
       [0,.25,.5,.75,1].map(t => { const p = spacePath(t); return { offset: t, translate: `${-mx * (share as number) * p.x}px ${my * (share as number) * p.y}px` }; }),
       { duration: SLIDE_MS, easing: 'linear', fill: 'forwards' }));
     started = performance.now();
-    if (held) for (const a of anims) a.pause();
+    if (still()) for (const a of anims) a.pause();
     const last = anims.at(-1);
     if (!last) { started = 0; return; }
     last.onfinish = () => {
@@ -183,7 +189,7 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
       paint(); slideOnce(); return;
     }
     if (!anims.length) slideOnce();
-    else for (const a of anims) { if (held) a.pause(); else if (a.playState === 'paused') a.play(); }
+    else for (const a of anims) { if (still()) a.pause(); else if (a.playState === 'paused') a.play(); }
   };
   // The planet takes the sky from where the backdrop's stars are now; when it lets go, the backdrop
   // carries on from where the planet left them.
@@ -197,7 +203,7 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
     // Pause compositor motion during moves without re-reading layout.
     if (document.hidden) return;
     for (const animation of anims) {
-      if (held) animation.pause(); else if (animation.playState === 'paused') animation.play();
+      if (still()) animation.pause(); else if (animation.playState === 'paused') animation.play();
     }
   };
   wake();
