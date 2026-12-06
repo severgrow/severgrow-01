@@ -438,7 +438,21 @@ try {
     'ready chat has no redundant availability caption',
     await sender.locator('.match-chat-status').isHidden(),
   );
+  // ENTER SENDS EVEN WHILE THE CHAT CATCHES UP (2026-12-06). Opening the chat (and every message
+  // that arrives) reads the history again; the Send key used to be disabled for that read, and a
+  // browser ignores Enter in a form whose Send key is disabled, so a message typed at once was
+  // silently kept back (extra regression checks failed here on 2026-12-04 and 2026-12-06, ~1 run
+  // in 3). The opening read is held until Enter has been pressed.
+  let releaseRead = () => {};
+  const readHeld = new Promise<void>((done) => { releaseRead = done; });
+  const isRead = (url: URL) => /\/v1\/matches\/[^/]+\/chat$/.test(url.pathname);
+  await receiver.route(isRead, async (route) => {
+    if (route.request().method() === 'GET') await readHeld;
+    await route.continue();
+  });
+  const reading = receiver.waitForRequest((r) => r.method() === 'GET' && isRead(new URL(r.url())));
   await receiver.locator('#match-chat-toggle').click();
+  await reading;
   check(
     'on your own turn the composer and every quick phrase stay available',
     !(await input(receiver).isDisabled()) &&
@@ -448,7 +462,14 @@ try {
   // The rule the owner deleted: a message sent on the player's OWN turn must be accepted.
   now += 2000;
   await input(receiver).fill('Sent on my own turn');
+  const posted = receiver
+    .waitForRequest((r) => r.method() === 'POST' && isRead(new URL(r.url())), { timeout: 5000 })
+    .then(() => true, () => false);
   await input(receiver).press('Enter');
+  check('Enter sends while the chat is still reading its history', await posted);
+  releaseRead();
+  // Let the held read finish before the route goes (removing it mid-call answered that read twice).
+  await receiver.unrouteAll({ behavior: 'wait' });
   await sender
     .locator('.match-chat-log')
     .getByText('Sent on my own turn', { exact: true })

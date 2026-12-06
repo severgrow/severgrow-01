@@ -182,6 +182,30 @@ describe('match chat lifecycle', () => {
     expect(x.ctl.state().outgoing).toBeNull();
     x.ctl.stop();
   });
+  it('sends at once while a history read is in flight, and that read cannot undo the send', async () => {
+    // The chat view no longer holds Send for a read (2026-12-06: Enter was ignored while the chat
+    // re-read its history on opening or on an arriving message). The controller orders the two.
+    const x = setup();
+    x.ctl.start();
+    await tick();
+    let answer!: (r: ChatResult) => void;
+    x.client.chatHistory.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    x.ctl.setOpen(true);
+    await tick();
+    expect(x.ctl.state().loading).toBe(true);
+    x.ctl.draft('Sent while reading');
+    expect(x.ctl.state().canSend).toBe(true);
+    await x.ctl.send();
+    expect(x.client.chatSend).toHaveBeenCalledTimes(1);
+    expect(x.ctl.state().messages.map((m) => m.sequence)).toEqual([1]);
+    expect(x.ctl.state().draft).toBe('');
+    // The read began before the send: its (older, empty) answer must not replace what the send returned.
+    answer(page());
+    await tick();
+    expect(x.ctl.state().messages.map((m) => m.sequence)).toEqual([1]);
+    expect(x.ctl.state().outgoing).toBeNull();
+    x.ctl.stop();
+  });
   it('deduplicates simultaneous delivery, counts only unseen incoming messages, suppresses muted previews', async () => {
     const x = setup();
     x.ctl.start();
