@@ -74,6 +74,19 @@ try {
     assert(!rows.some((r) => /grace/i.test(r.text)), 'no grace words');
     // the server's names are two short words (up to ~11 letters): never cut, even at 360px
     assert(rows.every((r) => r.name && r.name.w <= r.name.cw + 1), `no name is cut (${size.tag}: ${rows.map((r) => `${r.name?.w}/${r.name?.cw}`).join(' ')})`);
+    // ...and the WIDEST name the server can give (server/src/nature-names.ts: Willow + Badger, 12
+    // letters) fits too, whatever this run's random names were: it was cut at 360px (114/108 px) on a
+    // run that happened to draw it (extra regression checks, 2026-12-06).
+    const widest = await p.evaluate(() => {
+      const b = document.querySelector<HTMLElement>('#online-matches li.online-row .online-row-name b');
+      if (!b) return null;
+      const before = b.textContent;
+      b.textContent = 'WillowBadger';
+      const fit = { w: b.scrollWidth, cw: b.clientWidth };
+      b.textContent = before;
+      return fit;
+    });
+    assert(widest && widest.w <= widest.cw + 1, `the widest server name fits (${size.tag}: ${widest?.w}/${widest?.cw}; states ${rows.map((r) => `${r.state?.w}/${r.state?.cw}`).join(' ')})`);
     await p.locator('#online-matches-panel').screenshot({ path: `${out}/${size.tag}.png` });
     await s.context.close();
   }
