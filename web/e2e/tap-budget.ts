@@ -32,8 +32,8 @@ const BUDGET: Record<string, { renders: number; mutations: number }> = {
   'game: throw a card (and their turn)': { renders: 18, mutations: 2450 }, // 2113-2118
   // The in-game menu (2026-12-05): opening it redrew the whole match only to quiet the board's idle
   // life; now only that life is redrawn. Closing still redraws (changes made under the sheet).
-  'game: open the menu': { renders: 0, mutations: 200 },
-  'game: close the menu': { renders: 1, mutations: 200 },
+  'game: open the menu': { renders: 0, mutations: 85 }, // 69
+  'game: close the menu': { renders: 1, mutations: 125 }, // 104
 };
 
 const served = await servePreview(0, { logLevel: 'silent' });

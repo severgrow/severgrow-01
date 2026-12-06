@@ -1238,3 +1238,74 @@ it (722 and 751 ms on commits before this pass), and 1,207 ms in the failing run
 each of 6 commits across the pass (4 cores): 608–703 ms, the same on every commit. Pinned to 2 cores
 (`taskset`), 15 visits each: median 717 ms before the pass and 742 ms after, ranges overlapping
 (519–851 and 365–891). One slow CI run, recorded rather than retried away: the limit stays.
+
+### Opening PLAY: the stars are drawn on screen, never copied (2026-12-05)
+
+**Found** with a CPU profile of the PLAY tap (`futa05`, 390, 4x CPU): 192 ms of script, 166 ms of it
+`drawImage`. Opening PLAY freezes the menu's planet, which hands the sky back to the star backdrop
+(`player/space-backdrop.ts`), and the backdrop redraws both star layers. Each layer was drawn on one
+hidden graphics canvas and then copied into a picture canvas on screen: two screen-sized copies out
+of the graphics context. The same redraw runs every 20 s slide while a menu or a game is open.
+
+**Fix** (`8c00d727`). Each layer has its own graphics canvas, the one on screen
+(`SpaceRenderer(canvas, { keep: true })`): the drawing buffer is preserved, so the picture survives
+being hidden and shown with no new drawing, and a lost graphics context is restored and drawn again.
+Nothing is copied. Same shader, same values: the stars shown on screen read 61–99 bright points before
+and after on Chromium (screenshot count, three runs each).
+
+New suite `web/e2e/space-backdrop.ts` (+ `space-backdrop-ios`, WebKit), in CI: opening PLAY copies no
+screen-sized picture; both layers are painted and cover the screen; the stars show in a screenshot
+after PLAY opens, after the backdrop is hidden and shown with no redraw, and on a second visit (a
+screenshot with the backdrop hidden is the blank control: 0 bright points).
+
+PLAY tap, 4x CPU, software GPU, six runs per build (before `790072a5`, after `8c00d727`):
+
+| | before | after |
+| --- | --- | --- |
+| longest frame after the tap | 188–275 ms | 0–77 ms |
+| script in the second after the tap | 282–351 ms | 150–249 ms |
+| main-thread task in that second | 1,074–1,321 ms | 936–1,112 ms |
+
+`performance-lifecycle` (2 runs per build, same two builds): level on every screen; the settled
+planet, the asleep menu, the hidden page and the idle board request no frames on either build
+(menu asleep 4.2 → 4.0 ms/s, board idle 6.6 / 10.1 → 5.7 / 7.4 ms/s at 390 / 1440).
+`performance-offline-soak` (3 games): no errors; nodes 3,582 / 3,757 at the ends of games 1 / 2 on
+both builds; listeners +4 (the two star canvases' context-lost and context-restored listeners),
+fixed; the first idle window of each game 120–137 → 50–77 ms of task (the stars' first paint).
+
+### The in-game menu: one whole-page restyle to open, not two (2026-12-05)
+
+**Found** with Chrome's style-invalidation trace and a log of page-wide class changes and forced
+reads (`futa05`, 390, 4x CPU). Opening the pause plate set `body.paused` and `html.game-veiled`, then
+the veil gate read the veils' boxes (a forced layout) BEFORE the plate itself was shown: a whole-page
+pass in the middle of the change. The gate's edge then re-rendered the whole match only to quiet the
+board's ambient life, and the HUD's name fit read layout again: a second whole-page pass. Removing the
+`backdrop-held` pause rule alone changed nothing (`body.paused` restyles the same elements), so the
+rule stays.
+
+**Fix** (`d3b90fad`). The sheet code tells the gate when it is showing a sheet (opening, or one still
+fading out) and the gate holds without reading layout; it can only hold on that word, and whether any
+veil is left is always read (`web/tests/render-gate.test.ts`). A veil covering the match redraws only
+the ambient life (`syncAmbient`); when it lifts, the match still re-renders in full, so changes made
+under the sheet (Settings) show.
+
+Whole-page style passes (Chrome trace, elements per pass; three runs each, before `8c00d727`, after
+`d3b90fad`):
+
+| | before | after |
+| --- | --- | --- |
+| open the in-game menu | 2 (661 + 718 el, 93–97 ms) | 1 (682–714 el, 58–83 ms) |
+| close it | 3 (713 + 112 + 658 el, 131–151 ms) | 2 (681–713 + 636–658 el, 95–156 ms) |
+
+Opening is one pass shorter every time. Closing loses its middle pass, but the times overlap: that
+part is fewer passes, not a measured saving. Total style time in the 0.8 s after the tap is too noisy
+at this size to show either (89–204 ms open on both builds). `web/e2e/tap-budget.ts` gains the two taps: opening the menu 0 whole-match redraws and
+69 page changes (ceiling 85), closing it 1 and 104 (ceiling 125).
+
+**Also fixed: the admin dashboard check** (extra regressions, `c631fa9d`). It failed on
+`futa0.5-online` since the speed reports landed: the Ops screen reads `/v1/admin/speed`, the suite's
+in-process server had no speed store, and the 404 was logged as two failed loads. The suite's server
+now has one, as the deployed server does, and checks the empty speed summary.
+
+Not re-run for these two: `motion-cost` (`futa04` has no star backdrop and its effects do not open a
+sheet), the online soak, `territory-smooth`, and anything on a real phone.
