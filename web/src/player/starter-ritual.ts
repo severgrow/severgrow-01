@@ -22,7 +22,7 @@ import { SUIT_NAMES } from '../../../src/engine/index.js';
 import type { Card } from '../../../src/engine/index.js';
 import { cardFace, suitClass } from '../ui/effects.js';
 import { cardStackPosePx } from '../ui/card-stack.js';
-import { preloadCardArt } from './cards.js';
+import { preloadCardArt } from './card-art-load.js';
 import type { RitualCard, StarterRitualView } from '../logic/starter-ritual.js';
 import { RITUAL_DECK_SIZE } from '../logic/starter-ritual.js';
 import { WORDMARK_URL as plainMarkUrl } from './branding.js';

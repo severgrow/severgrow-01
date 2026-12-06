@@ -30,59 +30,9 @@ const pileNear = cardStackPose(PILE_STACK_LAYERS, 1);
 const pileFar = cardStackPose(PILE_STACK_LAYERS, 2);
 const pileShadow = `0 calc(var(--pile-h, 71px) * ${CARD_STACK_SHADOW.y}) calc(var(--pile-h, 71px) * ${CARD_STACK_SHADOW.blur}) rgba(0,0,0,${CARD_STACK_SHADOW.alpha})`;
 
-let cardArtReady: Promise<void> | null = null;
-
-/** Start fetch/decode as soon as the module loads (menu still visible). Safe to call twice. */
-export function preloadCardArt(): Promise<void> {
-  if (cardArtReady) return cardArtReady;
-  if (typeof Image === 'undefined' || typeof document === 'undefined') {
-    cardArtReady = Promise.resolve();
-    return cardArtReady;
-  }
-  cardArtReady = Promise.all(cardArtUrls().map(async url => {
-    const image = new Image();
-    image.decoding = 'async';
-    image.src = url;
-    try {await image.decode();return true;}catch{return false;}
-  })).then(ready => {
-    // Enable only decoded faces. A missing suit keeps its readable number and symbol.
-    const classes=ART_KINDS.filter((_,index)=>ready[index]).map(kind=>`futa04-card-art-${kind}-ready`);
-    if(ready.every(Boolean))classes.push('futa04-card-art-ready');
-    if(classes.length)document.documentElement.classList.add(...classes);
-  });
-  return cardArtReady;
-}
-
-/**
- * WHEN THE FIRST HAND'S ART LOADS (measured; docs/PERF-COLDSTART.md).
- *
- * This used to start at module evaluation — i.e. while the menu was still assembling — and the six
- * faces are 424 kB together, more than half of the menu's whole image budget, for art the menu never
- * shows. On a good mobile link that competed directly with the lobby and planet chunks the first
- * reveal is actually waiting for.
- *
- * It now starts once the app is READY (the menu composed and revealed): measured at 4G, that is
- * ~2 s in, and the earliest a match can ask for a card is seconds after that — the starter ritual
- * alone takes over a second. A safety timer covers a boot that fails before `severor-ready`.
- *
- * `preloadCardArt()` itself is unchanged and still safe to call from anywhere: this only decides WHEN.
- */
-let cardArtScheduled = false;
-export function warmCardArtWhenReady(): void {
-  if (cardArtScheduled || typeof window === 'undefined') return;
-  cardArtScheduled = true;
-  const start = (): void => {
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
-    if (typeof w.requestIdleCallback === 'function') w.requestIdleCallback(() => { void preloadCardArt(); }, { timeout: 1500 });
-    else window.setTimeout(() => { void preloadCardArt(); }, 120);
-  };
-  // The listener is registered before main.ts dispatches the event (this module is in the entry).
-  window.addEventListener('severor-ready', start, { once: true });
-  window.setTimeout(start, 5000);
-}
-
-// Kick off once the menu is up — never before the first composed frame.
-warmCardArtWhenReady();
+// The faces' download and decode live in ./card-art-load.ts (no styling, no inlined pictures), so the
+// starter ritual can ask for them without putting this module in the menu's first download.
+export { preloadCardArt, warmCardArtWhenReady } from './card-art-load.js';
 
 /**
  * THE SUIT INK'S STEP (owner, 2026-11-20: "the color intensity of suits inside cards difference
@@ -236,8 +186,11 @@ export function mountCards() {
   document.documentElement.classList.add('futa04-cards');
   const style = document.createElement('style');
   style.id = 'futa04-cards-style'; style.textContent = CARDS_CSS; document.head.append(style);
-  // Decode may already be in flight from preloadCardArt(); class flips when ready.
-  void preloadCardArt();
+  // No picture is asked for here (performance pass, 2026-12-06): boot mounts this while the menu is
+  // still being composed, and starting the six faces here undid `warmCardArtWhenReady` (measured on a
+  // first visit at Slow 4G: ~560 kB from 3.8 s to 7.4 s, beside the parts the menu's reveal waits
+  // for). The faces start at `severor-ready`; a match awaits them before it deals (app/start-game.ts);
+  // the art classes flip whenever their decode lands (web/tests/card-art-after-menu.test.ts).
   const attributes = ['aria-label', 'aria-description', 'title', 'alt'];
   // The board's SVG contains no Fruit wording. Its tiles are rebuilt during
   // play, so walking that entire subtree for text translation wastes work.
