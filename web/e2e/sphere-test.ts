@@ -90,6 +90,36 @@ const check = (name: string, ok: boolean, note = '') => {
   }
 };
 
+// THE GLOBE FOLLOWS THE LOGO GROUP WHEN THE COLUMN MOVES BY ITSELF (2026-12-06). The column
+// re-centres when its fonts arrive or a key appears, with no change of window size; once the globe
+// mounted sooner on a first visit, CI caught it 12 px above the group it had framed before the
+// column settled. A bigger wordmark (as when its font arrives) moves the column here. A turning
+// globe re-reads the group every frame; a globe at rest (reduced motion, asleep, behind the start-up
+// cover) must be told.
+const followsColumn = async (p: Page, name: string) => {
+  const moved = await p.evaluate(async () => {
+    const group = () => {
+      const logo = document.getElementById('logo')!.getBoundingClientRect();
+      const range = document.createRange(); range.selectNodeContents(document.querySelector('#menu .title')!.firstChild!);
+      const ink = range.getBoundingClientRect();
+      return (logo.top + ink.bottom) / 2;
+    };
+    const disc = () => (window as unknown as { __severgrow: { planet: () => { disc: { y: number } } } }).__severgrow.planet().disc.y;
+    const frames = (n: number) => new Promise<void>((done) => { const step = () => (n-- > 0 ? requestAnimationFrame(step) : done()); step(); });
+    const before = group();
+    const title = document.querySelector<HTMLElement>('#menu .title')!;
+    title.style.fontSize = '1.3em';
+    await frames(4);
+    const after = { group: group(), disc: disc() };
+    title.style.fontSize = '';
+    await frames(4);
+    return { travel: after.group - before, off: after.disc - after.group, back: disc() - group() };
+  });
+  check(`${name}: the globe follows the logo group when the column moves by itself`,
+    Math.abs(moved.travel) > 10 && Math.abs(moved.off) < 3 && Math.abs(moved.back) < 3,
+    `column moved ${moved.travel.toFixed(1)} px; globe off by ${moved.off.toFixed(1)}, then ${moved.back.toFixed(1)} after it moved back`);
+};
+
 try {
   // ---- every route: THE PLANET, with the planet behind the menu --------------------------------
   for (const path of ['/', '/2/', '/3/']) {
@@ -130,6 +160,17 @@ try {
       Math.abs(box.w - box.iw) < 1 && Math.abs(box.h - box.ih) < 1 && Math.abs(box.aspect - box.drawn) < .01, JSON.stringify(box));
     check(`${path}: the menu stays on top and tappable`, await p.locator('#menu-play').isVisible() &&
       await p.locator('.planet-canvas').evaluate((el) => getComputedStyle(el).pointerEvents === 'none'));
+    await followsColumn(p, path);
+    await p.close();
+  }
+  {
+    // ...and with reduced motion, where the globe behind the menu stands still between draws.
+    const p = await browser.newPage();
+    await seed(p, true);
+    await p.goto(fixture.origin + '/');
+    await ready(p);
+    await p.waitForFunction(() => { const s = (window as unknown as { __severgrow: { planet: () => { ready: boolean; fallback: boolean } | null } }).__severgrow.planet(); return !!s && (s.ready || s.fallback); });
+    await followsColumn(p, '/ (reduced motion)');
     await p.close();
   }
 
