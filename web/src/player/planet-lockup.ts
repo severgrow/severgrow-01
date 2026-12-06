@@ -118,7 +118,14 @@ export const mountPlanetLockup = (): void => {
   both();
   window.addEventListener('resize', both, { passive: true });
   void document.fonts?.ready.then(both);
-  const watch = new ResizeObserver(both);
+  // A size the observer reports is acted on in the NEXT FRAME, never inside the observer (2026-12-06):
+  // fitting the logo to a wordmark whose font just arrived resizes the column this observer also
+  // watches, and a resize made inside the callback to an element no deeper than the one reported is
+  // one the browser cannot deliver in that pass (WebKit: "ResizeObserver loop completed with
+  // undelivered notifications", a page error). Any number of reports in a pass ask for one frame.
+  let queued = 0;
+  const soon = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; both(); }); };
+  const watch = new ResizeObserver(soon);
   watch.observe(title);
   watch.observe(stack);
 };
