@@ -1382,10 +1382,16 @@ On a first visit with no service worker the fresh-page check (`logic/fresh-shell
   on purpose (a bigger wordmark) on every route and with reduced motion; with reduced motion it failed
   (globe 55 px off, then 12 px off after the column moved back) and now passes.
 - *"ResizeObserver loop completed with undelivered notifications"* (`art-lab-ios`, a page error in
-  WebKit). The group's observer watches the wordmark and the column; when the font arrived it fitted
-  the logo inside the observer's callback, which resized the column it also watches. The fit now
-  lands in the next frame, once per frame however many reports arrive
-  (`web/tests/planet-lockup-observer.test.ts`). A window resize still fits at once.
+  WebKit, on every CI run after the loading fixes and never before). Bisected locally, 4 runs per
+  build: `c1e08d0a` 0 of 4 failed, the card step 4 of 4; that step with the faces loading during boot
+  again 0 of 4. When the faces finish decoding they switch on classes on `<html>` (a whole-page
+  restyle). Added in the decode's continuation, which WebKit can run inside a rendering step while
+  resize observers are being delivered, the restyle resized the hand and the HUD where the browser
+  could not report them. The classes now land in a task of their own, and a match still waits for them
+  (`web/tests/card-art-after-menu.test.ts`): 0 of 4 failed. Also tidied while tracing it: the logo
+  group's observer fits the logo in the next frame instead of inside its callback, since the fit
+  resizes the column the same observer watches (`web/tests/planet-lockup-observer.test.ts`); a window
+  resize still fits at once.
 
 **Also fixed: a cut name in Your matches** (extra regression checks, `your-matches-grid`). The server's
 widest name, WillowBadger, needs 114 px and the name column had 108 px on a 360 px phone; the run that
