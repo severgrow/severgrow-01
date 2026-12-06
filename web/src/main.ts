@@ -170,6 +170,7 @@ import { mountResult } from './app/result.js';
 import { mountRestart } from './app/restart.js';
 import { mountBloomStart } from './app/bloom-start.js';
 import { mountOnlineBoot } from './app/online-boot.js';
+import { warmOnlineCode } from './app/online-code.js';
 import { mountTestHook } from './app/test-hook.js';
 import { mountEnhancements } from './app/enhancements.js';
 import { askForNewerWorker } from './platform/platform.js';
@@ -2080,6 +2081,7 @@ mountTestHook({
 // the accounts module. Non-product channels keep their own flat menu (layoutMenu handles both).
 applySettingsCopy(); // the Settings sheet's words (src/strings.ts SETTINGS), before the first await
 layoutMenu(syncMenuResume());
+warmOnlineCode(); // the menu globe's lobby code downloads beside the player's parts (app/online-code.ts)
 await mountPlayerEnhancements();
 fillIcons();
 // The install invitation: a timed prompt after a played game (no menu button any more). The words

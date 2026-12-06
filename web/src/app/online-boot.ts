@@ -9,6 +9,7 @@ import { currentLevel } from '../../../src/campaign/index.js';
 import type { CampaignLevel, CampaignProgress } from '../../../src/campaign/index.js';
 import type { Player } from '../../../src/engine/index.js';
 import { signInGate } from '../accounts/sign-in-gate.js';
+import { warmOnlineCode } from './online-code.js';
 import { IS_FUTA04 } from '../channel.js';
 import { AnimQueue } from '../logic/anim.js';
 import type { Step } from '../logic/anim.js';
@@ -98,7 +99,9 @@ export function mountOnlineBoot(app: OnlineBootHooks) {
     tearDownOnlineDuel, theirsDim, theme,
   } = app;
 
-  void signInGate.settled.then(() => import('../online/lobby-ui.js')).then(async (m) => {
+  // The four modules arrive together (app/online-code.ts; boot already asked for them).
+  const onlineCode = warmOnlineCode();
+  void signInGate.settled.then(() => onlineCode).then(async ([m, online, client, config]) => {
     const {
       createOnlineDriver,
       OnlineSession,
@@ -106,9 +109,9 @@ export function mountOnlineBoot(app: OnlineBootHooks) {
       markStarterRevealed,
       shouldPlayStarterLottery,
       realtimeChannelFromEnv,
-    } = await import('../online/index.js');
-    const { DuelClient, browserStorage } = await import('../../../server/src/client.js');
-    const { duelApiUrl, duelRegion } = await import('../online/config.js');
+    } = online;
+    const { DuelClient, browserStorage } = client;
+    const { duelApiUrl, duelRegion } = config;
 
     // The lobby's own exits use the same one teardown as every in-game exit route.
     const leaveOnline = () => tearDownOnlineDuel();
