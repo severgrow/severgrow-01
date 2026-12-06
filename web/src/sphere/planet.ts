@@ -769,6 +769,18 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
       if (!motion()) { q = back; zoom = targetZoom = MENU_ZOOM; frameTween = null; frameNow = frameTarget(); cropNow = cropTarget(); light = MENU_LIGHT; paintFrame(); ask(); return; }
       flyTo(back, MENU_ZOOM, OUT_MS, easeInOut);
     },
+    /**
+     * The box behind the menu moved with no change of screen size (the logo group re-centring when
+     * its font arrives or a key appears). A turning planet re-reads it every frame; one at rest
+     * (reduced motion, asleep, behind the start-up cover or the veil) frames on it again here, with
+     * one draw and only when it really moved. In the window, or mid-flight, the frames read it anyway.
+     */
+    reframe() {
+      if (disposed || mode === 'world' || !renderer || !posed || flight || frameTween) return;
+      const target = frameTarget();
+      if (!differs(target, frameNow)) return;
+      frameNow = target; cropNow = cropTarget(); paintFrame(); ask();
+    },
     /** Retain the last painted planet during PLAY's compositor fade; hand the sky over once. */
     freeze(on: boolean) {
       if (frozen === on) return;

@@ -8,7 +8,7 @@
 import type { Planet, PlanetInput, PlanetMode } from '../sphere/planet.js';
 import { PLANET } from '../../../src/strings.js';
 import { isPlanetCell, worldNeighbours } from '../../../server/src/world.js';
-import { lockupBox } from '../player/planet-lockup.js';
+import { LOCKUP_MOVED, lockupBox } from '../player/planet-lockup.js';
 
 const CSS = `
 .world-grid.planet-on > .world-map-svg { visibility: hidden !important; pointer-events: none !important; }
@@ -234,6 +234,9 @@ export const mountWorldPlanet = async (grid: HTMLElement, onTile: (id: string | 
   try { module = await import('../sphere/planet.js'); } catch { return null; }
   const planet = module.mountPlanet(grid, { onTile, label: PLANET.controls, unavailable: PLANET.unavailable, mode, panel: () => grid.getBoundingClientRect(), enclose: lockupBox, ...(onBlocked ? { onBlocked } : {}) });
   grid.classList.add('planet-on');
+  // The logo group can move with no change of screen size; the globe centred on it follows.
+  const reframe = () => planet.reframe();
+  window.addEventListener(LOCKUP_MOVED, reframe);
   const screen = grid.closest('.online-world');
   screen?.classList.add('planet-screen');
   current = planet;
@@ -244,6 +247,7 @@ export const mountWorldPlanet = async (grid: HTMLElement, onTile: (id: string | 
     freeze: (on: boolean) => planet.freeze(on),
     grown: (id) => planet.grown(id),
     dispose: () => {
+      window.removeEventListener(LOCKUP_MOVED, reframe);
       planet.dispose();
       grid.classList.remove('planet-on');
       screen?.classList.remove('planet-screen');

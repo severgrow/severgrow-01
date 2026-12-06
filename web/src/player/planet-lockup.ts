@@ -40,6 +40,13 @@ const inkBox = (title: HTMLElement): DOMRect => {
 export const menuDiscRadius = (box: { width: number; height: number }, width: number, height: number): number =>
   Math.min(Math.hypot(box.width, box.height) / 2 * 1.12, Math.min(width, height) * .49);
 
+/**
+ * Sent on window after the group is fitted and centred again with no change of screen size (its font
+ * arrived, a key appeared): the globe behind the menu, centred on the group, frames on it again
+ * (online/world-planet.ts, sphere/planet.ts `reframe`).
+ */
+export const LOCKUP_MOVED = 'futasaku:lockup-moved';
+
 /** Keep the menu this far inside the screen even when the group is taller than it. */
 const EDGE = 8;
 
@@ -104,7 +111,10 @@ export const mountPlanetLockup = (): void => {
   // Measured as the menu will REST: its arrival animates the logo and the keys, and a reading taken
   // mid-arrival (on the way back from Play) left the whole column 14 px low, so the planet, which is
   // centred on the logo, jumped with it (owner, 2026-11-09).
-  const both = () => measureAtRestWithin(document.getElementById('menu'), () => { fit(); centre(); });
+  const both = () => {
+    measureAtRestWithin(document.getElementById('menu'), () => { fit(); centre(); });
+    window.dispatchEvent(new Event(LOCKUP_MOVED));
+  };
   both();
   window.addEventListener('resize', both, { passive: true });
   void document.fonts?.ready.then(both);
