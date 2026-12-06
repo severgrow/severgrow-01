@@ -210,6 +210,13 @@
   border-radius: 10px;
   cursor: pointer;
 }
+/* THE WIDEST NAME FITS ON A SMALL PHONE (2026-12-06). The server's widest name, WillowBadger
+   (server/src/nature-names.ts), needs 114px; at 360px the name column had 108 and cut it. The state
+   column has no room to give ("Their turn" fills it), so the gaps between the columns and the
+   row's left inset give 10px (web/e2e/your-matches-grid.ts measures both). */
+@media (max-width: 380px) {
+  .online-row { column-gap: 7px; padding-left: 12px; }
+}
 .online-row:focus-visible {
   outline: 2px solid #ffe1a7;
   outline-offset: 2px;
