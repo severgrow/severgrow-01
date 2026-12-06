@@ -1393,6 +1393,19 @@ On a first visit with no service worker the fresh-page check (`logic/fresh-shell
   resizes the column the same observer watches (`web/tests/planet-lockup-observer.test.ts`); a window
   resize still fits at once.
 
+**The planet re-measured for these fixes** (`performance-lifecycle`, `futa05` built as CI's planet
+suites build it, two runs per build alternated, before `c1e08d0a`, after `f6d76e00`). Level on every
+screen. The settled planet, the asleep menu, the hidden page and the idle board request no frames on
+either build (menu asleep 5.0 / 6.2 → 3.7 / 3.3 ms of task, board idle 5.5 / 5.7 → 4.6 / 4.8 ms, at
+390 / 1440). Ten menu ↔ window round trips: the same draws (458–474 → 464–484 at 390, 298–316 → 316 at
+1440), layout reads, long tasks and frame gaps; ~35 more animation-frame callbacks that draw nothing,
+which are the logo group's fit moved to the next frame (one per menu shown or hidden).
+
+**Still possible, not fixed: a one-frame lag at start-up.** A turning globe reads the group at the
+start of each frame; when the menu's layout changes later in the same frame, the globe is off for that
+one frame and right on the next (seen locally once in 12 route loads, 12 px for one frame, behind the
+start-up cover; not seen in CI). A globe at rest is covered by the re-frame above.
+
 **Also fixed: a cut name in Your matches** (extra regression checks, `your-matches-grid`). The server's
 widest name, WillowBadger, needs 114 px and the name column had 108 px on a 360 px phone; the run that
 drew it failed, the others passed. The suite now tries that name on every run. On screens 380 px or
