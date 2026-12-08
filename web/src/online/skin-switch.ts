@@ -27,7 +27,7 @@ import {
   skinRevision,
 } from '../ui/skinChoice.js';
 import type { SkinChoice } from '../ui/skinChoice.js';
-import { onTestRoute } from '../test-route.js';
+import { skinsOnRoute } from '../test-route.js';
 import { subscribeIdentityChanges } from './identity.js';
 import { ONLINE } from '../../../src/strings.js';
 import type { DuelClient } from '../../../server/src/client.js';
@@ -234,10 +234,10 @@ const build = (): void => {
 
   lockNote = document.createElement('p');
   lockNote.className = 'world-skin-locked';
-  lockNote.textContent = onTestRoute() ? ONLINE.worldSkinLocked : ONLINE.worldSkinsUnavailable;
+  lockNote.textContent = skinsOnRoute() ? ONLINE.worldSkinLocked : ONLINE.worldSkinsUnavailable;
 
-  // The public build never constructs experimental thumbnails or exposes any actions.
-  if (!onTestRoute()) {
+  // Where skins are off (web/src/test-route.ts) the pane builds no thumbnails and exposes no actions.
+  if (!skinsOnRoute()) {
     section.append(lockNote);
     paneEl.appendChild(section);
     return;

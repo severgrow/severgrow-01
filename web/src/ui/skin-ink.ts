@@ -1,7 +1,7 @@
 /**
  * EACH SET'S INK: the one colour a set is remembered by where a picture is too small for its art
  * (the finish card's FINAL BOARD, logic/harvest.ts). Garden and Volcano are exactly the board's own
- * `--c-you` / `--c-bot`, so a Garden-against-Volcano game (and the live address, where skins are off)
+ * `--c-you` / `--c-bot`, so a Garden-against-Volcano game (and a guest's, who has no skins)
  * looks as it always has. The others are their art's brightest mid-tone, light enough to read on the
  * dark plate; the final board still mixes each into its own dark ground and keeps the engraved edge
  * on the opponent's side, so the two never read apart by colour alone.

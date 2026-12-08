@@ -407,8 +407,10 @@ try {
   check('reloading also restores the Territory camera',await sameCamera(),JSON.stringify({before:cameraBefore,after:await page.getAttribute('.world-map-svg','viewBox')}));
   await page.click('#online-world-menu');await page.click('#world-key-colour');
   await page.waitForSelector('#world-skin-switch');
-  check('the public Skins pane says why choices are unavailable', (await page.textContent('.world-skin-locked')) === 'Skins are unavailable in this build.');
-  check('the pane has no palette or skin controls on the public build', (await page.locator('#world-colour-sheet, #world-skin-switch button').count()) === 0);
+  // OWNER CHANGED THE RULE (2026-12-08, the 0.9 release): skins are live, so this signed-in account
+  // gets the picker at the live address. Until then this pinned "Skins are unavailable in this build."
+  check('the Skins pane on the live address offers the eight sets to an account', (await page.locator('#world-skin-switch [data-group="planet"] .world-skin-tile:visible').count()) === 8, `${await page.locator('#world-skin-switch [data-group="planet"] .world-skin-tile:visible').count()} tiles; note: ${await page.locator('.world-skin-locked').isVisible() ? await page.textContent('.world-skin-locked') : 'hidden'}`);
+  check('the pane has no colour palette: skins only', (await page.locator('#world-colour-sheet').count()) === 0);
   await page.screenshot({path:`${SHOTS}/territory-skins-390.png`});
   await page.click('#online-world-menu');await page.waitForTimeout(250);
 

@@ -62,8 +62,10 @@ describe('the beta line is a quiet version line between the wordmark and the ent
     // 0.84 -> 0.85 (owner, 2026-11-12: "change version name to 0.85"): the sharpening batch — throw flick, opponent deal, Blitz key and guide, planet framing, share card, LESSON n LEARNED, Find Opponent resume, cold start.
     // 0.85 -> 0.86 (owner, 2026-11-14: "we changing beta name to 0.86"): cards, the Blast pass with its
     // board turn rim, the Forest & Ash default with Water and Toxic, backgrounds and the planet view.
-    expect(FEEDBACK.betaVersion).toBe('0.87');
-    expect(FEEDBACK.betaNote(FEEDBACK.betaVersion)).toBe('Open Beta 0.87 ·');
+    // 0.87 -> 0.9 (owner, 2026-12-08: "we release 0.9 today"; 2026-12-06: the number changes at the
+    // promote, on /test and live together): skins go live, with the speed and tidy-up passes.
+    expect(FEEDBACK.betaVersion).toBe('0.9');
+    expect(FEEDBACK.betaNote(FEEDBACK.betaVersion)).toBe('Open Beta 0.9 ·');
     // Owner (2026-10-31): one quiet line, not a sentence — "BETA 0.7 · FEEDBACK".
     expect(FEEDBACK.betaLink).toBe('Feedback');
     expect(lineSource).toContain('FEEDBACK.betaLink');

@@ -7,8 +7,8 @@
 // tiles over northern ones (the same rule, with the tile frame's "up" as the board's).
 //
 // Cheap by construction:
-//   * /test only: the pass exists only when the planet is handed the overhang atlas
-//     (ui/forestAsh.ts faPlanetSpill), so the live planet compiles, allocates and draws nothing new;
+//   * only where skins are on: the pass exists only when the planet is handed the overhang atlas
+//     (ui/forestAsh.ts faPlanetSpill), so a planet without skins compiles, allocates and draws nothing new;
 //   * three triangles per cell, built once; a cell whose picture has no overhang collapses them in
 //     the vertex shader (no fragments at all), so only the few overhanging tiles cost anything;
 //   * the atlas is uploaded once when it arrives, never while the planet rests; attribute locations

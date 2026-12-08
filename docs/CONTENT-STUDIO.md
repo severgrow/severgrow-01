@@ -442,9 +442,9 @@ face at the same width; the loop's compact card says the same in dots. Only earn
 a set that will be sold has no price yet, so a clip has nothing true to say about how to get it.
 The plan keeps the choice with the clip, so a kept clip looks the same when the page is opened again.
 
-**The box is OFF by default** (`SETS_LIVE = false`): the new sets are on futasaku.com/test/ only,
-and a clip must not promise a new player something the live game does not give yet. Flip `SETS_LIVE`
-in the release that takes the skins live, and not before.
+**The box is ON by default** (`SETS_LIVE = true`) since the 0.9 release (2026-12-08), when the
+skins went live at futasaku.com. It was off while they were on futasaku.com/test/ only: a clip must
+not promise a new player something the live game does not give.
 
 In multi-turn clips the opponent's moves use the game's own duller, softer version of each sound
 (the game plays the opponent that way), and a ring marks the home of the side about to move.

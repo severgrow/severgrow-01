@@ -26,9 +26,10 @@ describe('which set you wear in a clip', () => {
     for (const s of EARNED_SETS) expect(isClipSet(s.id)).toBe(true);
   });
 
-  it('is switched off until the sets are live in the game', () => {
-    // FLIP THIS AT THE PROMOTE THAT TAKES SKINS LIVE (and only then): the page's box starts from it.
-    expect(SETS_LIVE).toBe(false);
+  it('is switched on, now that the sets are live in the game', () => {
+    // FLIPPED AT THE 0.9 RELEASE (owner, 2026-12-08: skins go live). It was false, and pinned so,
+    // while the skins were on /test only. The page's box starts from it.
+    expect(SETS_LIVE).toBe(true);
   });
 });
 

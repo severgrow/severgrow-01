@@ -12,8 +12,8 @@
  * #9 Before a game's board shows, both sides' set pictures are decoded (`preloadSets`), capped at
  *    PRELOAD_CAP_MS so a slow network never holds the deal.
  *
- * ALL OF IT ONLY WHERE SKINS ARE ON (`skinPickerVisible`: the /test copy, a signed-in account). The
- * live address and guests keep the product Garden/Volcano board exactly as it was: no particle, no
+ * ALL OF IT ONLY WHERE SKINS ARE ON (`skinPickerVisible`: a signed-in account, on either
+ * address since skins went live). Guests keep the product Garden/Volcano board exactly as it was: no particle, no
  * accent, no extra download, not even the style sheet.
  */
 import { centerOf, el, star } from './geom.js';
@@ -198,7 +198,7 @@ export type SkinFeelHooks = {
   motion: () => number;
   /** The game's time scale (2 = half speed). */
   timeScale: () => number;
-  /** Are skins on for this page (the /test copy, a signed-in account)? */
+  /** Are skins on for this page (a signed-in account)? */
   skinsOn?: () => boolean;
   /** The board's two sides: [yours, the opponent's]. */
   sides?: () => readonly [TerritoryId, TerritoryId];

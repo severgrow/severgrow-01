@@ -62,9 +62,10 @@ describe('how a home is drawn', () => {
     expect(Math.max(...reach.slice(0, 9))).toBeGreaterThan(2);
     expect(Math.max(...reach.slice(9, 18))).toBeCloseTo(1, 6);
   });
-  it('the atlas is /test only, one slot per set, covering the hex and the art above it', () => {
-    expect(faPlanetHomes('/')).toBeNull();
-    expect(faPlanetHomes('/futa0.4/')).toBeNull();
+  // OWNER CHANGED THE RULE (2026-12-08, the 0.9 release): skins are live, so the live planet shows
+  // the homes too. Until then this pinned "null on the live address".
+  it('the atlas serves both addresses, one slot per set, covering the hex and the art above it', () => {
+    expect(faPlanetHomes('/')).not.toBeNull();
     expect(faPlanetHomes('/test/')).not.toBeNull();
     expect(PLANET_HOME_GRID[0] * PLANET_HOME_GRID[1]).toBe(TERRITORY_IDS.length);
     expect([...TERRITORY_IDS]).toEqual([...PLANET_TILE_SETS]);

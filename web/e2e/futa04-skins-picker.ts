@@ -174,13 +174,19 @@ try {
   live.on('pageerror', (e) => errors.push(`live: ${e.message}`));
   await init(live);
   await openSkins(live, '/');
-  assert.equal(await live.locator('#world-skin-switch .world-skin-locked').textContent(), 'Skins are unavailable in this build.');
-  assert.equal(await live.locator('#world-skin-switch button, #world-colour-sheet').count(), 0);
+  // OWNER CHANGED THE RULE (2026-12-08, the 0.9 release): skins are live. The live address shows the
+  // same picker as /test/. Until then this pinned "Skins are unavailable in this build." and no keys.
+  assert.equal(await live.locator('#world-skin-switch .world-skin-locked').isVisible(), false, 'an account on live gets no prompt');
+  assert.equal(await live.locator('#world-skin-switch [data-group="planet"] .world-skin-tile:visible').count(), 8, 'eight sets for the planet on live');
+  assert.equal(await live.locator('#world-skin-switch [data-group="game"] .world-skin-tile:visible').count(), 8, 'eight sets for a match on live');
+  assert.equal(await live.locator('#world-colour-sheet').count(), 0, 'no colour palette: skins only');
+  await live.locator('#world-skin-switch [data-group="planet"] .world-skin-tile[data-value="void"]').click();
+  assert.equal(await live.locator('#world-skin-switch [data-group="planet"] .world-skin-value').textContent(), 'Land: Void');
   await shot(live, `${OUT}/10-phone-live.png`);
   await live.close();
 
   assert.deepEqual(errors, [], errors.join('\n'));
-  console.log('PASS Skins pane: phone and desktop options on /test/, guest gate, and public availability');
+  console.log('PASS Skins pane: phone and desktop options on /test/, guest gate, and the same picker on the live address');
 } finally {
   await browser.close();
   await fixture.close();

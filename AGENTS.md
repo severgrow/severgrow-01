@@ -13,8 +13,10 @@ Full guide: [`docs/RELEASE-FLOW.md`](docs/RELEASE-FLOW.md).
 
 - **Push to `futa0.5-online`** → futasaku.com/**test/** in ~20 min (only after CI passes). This is the
   normal end of a task. The live site does not change.
-- **"Promote" means a clean live release.** Always exclude skins and experiments until the owner
-  explicitly says otherwise. Start from the current `live` commit, add the approved work, and
+- **"Promote" means a clean live release.** Always exclude experiments (the Experimental modes, the
+  readable-moves trial: everything behind `onTestRoute`) until the owner explicitly says otherwise.
+  Skins are live since 0.9 (owner, 2026-12-08; one switch, `SKINS_LIVE` in `web/src/test-route.ts`).
+  Start from the current `live` commit, add the approved work, and
   audit the exact commit's diff from `live`, including assets, server code, and migrations. Run
   `npm run promote -- <clean-sha>` with that tested SHA. `/test/` can contain experiments, so its
   current build is not a default promotion target. `npm run promote -- --status` shows both builds.

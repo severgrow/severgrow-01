@@ -324,12 +324,12 @@ export class PlanetRenderer {
   } | null = null;
   /** The last ground's homes (ground.ts homesOf), so a late-arriving home atlas can be filled in. */
   private lastHomes: readonly { cell: number; set: number }[] = [];
-  /** The homes pass (/test only): each skinned player's home picture on their home tile. */
+  /** The homes pass (where skins are on): each skinned player's home picture on their home tile. */
   private homes: {
     texture: WebGLTexture; mesh: WebGLBuffer; slots: WebGLBuffer; vertexCount: number;
     box: SpillBox; grid: readonly [number, number]; cells: Set<number>;
   } | null = null;
-  /** The overhang pass (sphere/overhang.ts): /test only, built when its atlas arrives. */
+  /** The overhang pass (sphere/overhang.ts): where skins are on, built when its atlas arrives. */
   private spill: {
     program: WebGLProgram; texture: WebGLTexture; mesh: WebGLBuffer; slots: WebGLBuffer;
     slotLook: Uint8Array; start: Int32Array; vertexCount: number; table: Int16Array;
@@ -518,7 +518,7 @@ export class PlanetRenderer {
     gl.activeTexture(gl.TEXTURE0);
   }
   /**
-   * THE HOMES ATLAS (/test only; owner, 2026-12-03). One slot per set; uploaded once when it arrives,
+   * THE HOMES ATLAS (where skins are on; owner, 2026-12-03). One slot per set; uploaded once when it arrives,
    * never while the planet rests. Each skinned player's home tile then wears its set's home picture.
    */
   setHomes(atlas: TexImageSource, box: SpillBox, grid: readonly [number, number]) {
@@ -555,7 +555,7 @@ export class PlanetRenderer {
   /** How many homes the planet draws (for tests). */
   get homeCount(): number { return this.homes ? this.homes.vertexCount / 18 : 0; }
   /**
-   * THE OVERHANG ATLAS (/test only; sphere/overhang.ts). `table[set * 9 + picture]` is the slot of
+   * THE OVERHANG ATLAS (where skins are on; sphere/overhang.ts). `table[set * 9 + picture]` is the slot of
    * that ground tile's art outside its hex, or -1 when it has none. Uploaded once, premultiplied and
    * mipmapped; the quads are built once here, never on the live planet.
    */
@@ -741,7 +741,7 @@ export class PlanetRenderer {
       gl.disableVertexAttribArray(sf);
       gl.disableVertexAttribArray(ss);
     }
-    // 4. The homes (/test only): each skinned player's home picture on their home tile, with the
+    // 4. The homes (where skins are on): each skinned player's home picture on their home tile, with the
     // overhang's own program. Drawn at every zoom: a home is its tile's own picture.
     const homes = this.homes;
     if (homes && homes.vertexCount > 0 && this.tileTexture) {

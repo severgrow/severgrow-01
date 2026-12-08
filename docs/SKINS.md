@@ -1,7 +1,9 @@
 # Skins: eight picture sets, the contrast rule, no owner frame
 
-Owner decisions, 2026-11-20, rewritten 2026-12-03 ("SKINS. we finish skins"). **/test only**: the live
-address keeps the product board (Garden against Volcano) and the four-set planet atlas.
+Owner decisions, 2026-11-20, rewritten 2026-12-03 ("SKINS. we finish skins"). **Live since 0.9**
+(owner, 2026-12-08: "promote /test (including skins but NOT the experiments)"): futasaku.com and
+/test/ show the same picker, boards and eight-set planet. They were /test only from 2026-11-23 until
+then; `SKINS_LIVE` in `web/src/test-route.ts` is the one switch that takes them back.
 
 ## The eight skins, plus Colour
 
@@ -74,7 +76,7 @@ one)". A practice game's computer opponent wears one of the other sets, never Vo
 (`web/src/ui/practice-skin.ts`). The game's seed decides, so a resumed game keeps its opponent and
 nothing reads a clock. `main.ts` hands the seed over in `beginSession` for a practice game only;
 campaign, tutorials and watched games keep the rival rule. Only where skins are on (a signed-in
-account on /test); guests and the live address keep Garden against Volcano. Pinned by
+account, on either address since 0.9); guests keep Garden against Volcano. Pinned by
 `web/tests/practice-skin.test.ts`.
 
 ## The choice model (two axes)
@@ -152,11 +154,12 @@ For **every** skin:
 - every tile wears its picture as drawn, flat side up: the view lands with the tile's picture-up
   (its flat north-west neighbour, `latticeUp`) straight up, with reduced motion too (`landingRoll` in
   `web/src/sphere/planet.ts`). Measured: lean under 0.002 rad at home and on a far tile;
-- /test reads the 4 × 2 atlas `planet-all-8.webp` (2048 × 1024, `scripts/build-planet-tiles.py`); the
-  live address keeps the 2 × 2 `planet-all.webp` (frozen: the script rewrites it only with `--live`),
-  and `planetSkinFor` never hands it a newer id.
+- the planet reads the 4 × 2 atlas `planet-all-8.webp` (2048 × 1024, `scripts/build-planet-tiles.py`)
+  on both addresses since 0.9. The 2 × 2 `planet-all.webp` (frozen: the script rewrites it only with
+  `--live`) is what a build with `SKINS_LIVE` off reads on the live address, where `planetSkinFor`
+  never hands it a newer id.
 
-**The overhang** (/test only). The ground tiles whose art rises over their hex (today Cap 02, Dune 01,
+**The overhang** (wherever skins are on). The ground tiles whose art rises over their hex (today Cap 02, Dune 01,
 02, 08, Sakura 02, 05, 07, Void 02) get a slot in `planet-spill-8.webp` (1024 × 512, slots listed in
 the generated `web/src/ui/planetSpillData.ts`): the art outside the hex, plus a thin strip of the
 tile's own edge where real art crosses it, so it joins seamlessly. Only real rising art counts: a
@@ -167,7 +170,7 @@ sector-by-sector fit as the ground picture (each of the three upper sectors exte
 art above a side lines up with the art below it on any tile, at exactly the ground's scale. Lower
 tiles cover upper ones (the board's rule): tiles are drawn in order of their height on the flat map
 along the picture's up, which holds everywhere except along the map's seams round the 12 pentagons
-(under 2% of neighbouring pairs, pinned by the tests). It is built only when that atlas arrives (never on the live address), a
+(under 2% of neighbouring pairs, pinned by the tests). It is built only when that atlas arrives (never where skins are off), a
 quad without an overhang is dropped before any pixel is shaded, and the settled planet still draws no
 frame and uploads no texture.
 

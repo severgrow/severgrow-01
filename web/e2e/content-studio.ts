@@ -881,7 +881,7 @@ try {
   // ---- CLIPS THAT SHOW OFF AN EARNED SET (owner, 2026-12-06, clip idea 4) --------------------
   // The same clip twice: in Garden, and with you in Dune. The board must really change, and the end
   // card's foot must say how the set is earned, at the same width as the foot it replaces.
-  check(!(await page.getByLabel('New sets').isChecked()), '"New sets" is off until the sets are live in the game');
+  check(await page.getByLabel('New sets').isChecked(), '"New sets" is on: the sets are live in the game (0.9, 2026-12-08)');
   const dressed = await page.evaluate(async (root) => {
     const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
     const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);

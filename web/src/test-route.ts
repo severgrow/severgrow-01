@@ -1,5 +1,13 @@
 // THE /TEST ROUTE, the one switch for features kept off live (owner, 2026-11-23: experimental modes
-// and skins stay on /test so a promote never brings them to futasaku.com). Live and /test are the
-// same build, published at two paths; only the path tells them apart.
+// stay on /test so a promote never brings them to futasaku.com). Live and /test are the same build,
+// published at two paths; only the path tells them apart.
 export const onTestRoute = (path: string = typeof location === 'undefined' ? '/' : location.pathname): boolean =>
   /^\/test(\/|$)/.test(path);
+
+// SKINS ARE LIVE (owner, 2026-12-08, the 0.9 release: "promote /test (including skins but NOT the
+// experiments)"). From 2026-11-23 until then they read `onTestRoute` like the experiments do.
+// Everything skin-related asks `skinsOnRoute`, so this ONE constant takes skins back to /test only
+// (the picker, a stored choice, and the planet's eight-set atlas, overhang and homes) if it is ever
+// needed: set it to false and rewrite web/tests/test-only-route.test.ts with the owner's word.
+export const SKINS_LIVE = true;
+export const skinsOnRoute = (path?: string): boolean => SKINS_LIVE || onTestRoute(path);

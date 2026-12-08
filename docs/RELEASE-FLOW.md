@@ -66,16 +66,23 @@ Check the admin page first. The frontend rollback starts from a checkout with th
   `https://wbfrbeedlvjercrukngn.supabase.co/functions/v1/duel/v1/health?db=1`. It answers 200 with
   `"ok":true` when the server and the database are up.
 
-**Keep experimental modes and tile skins out of the live release.** Preview-route gating in
+**Keep experimental modes out of the live release.** Preview-route gating in
 `web/src/test-route.ts` controls what players see. It does not remove experimental assets, server
 code or migrations from a commit. Audit those as well as the visible UI when choosing a release.
+The readable-moves trial (`web/src/readable/`) is behind the same gate.
+
+**Tile skins are live since 0.9** (owner, 2026-12-08: "promote /test (including skins but NOT the
+experiments)"). From 2026-11-23 until then they were /test only. One constant, `SKINS_LIVE` in
+`web/src/test-route.ts`, takes them back to /test only (picker, stored choices, and the planet's
+eight-set atlas, overhang and homes); `web/tests/test-only-route.test.ts` pins it.
 
 ## The words
 
 - **"push"** (to `futa0.5-online`): the change goes to **/test/** in about 20 minutes (CI first; a red
   CI publishes nothing). The live site does not change.
 - **"Promote"** (owner decision, 2026-11-26): release approved work to **live**, always excluding
-  skins and experiments until the owner explicitly says otherwise. Start from `live`, apply only
+  experiments until the owner explicitly says otherwise (skins are live since 0.9, owner
+  2026-12-08). Start from `live`, apply only
   the approved changes, audit the diff and run CI on the exact clean SHA. Keep that SHA in the
   `futa0.5-online` history and select it with `npm run promote -- <clean-sha>`. Avoid the bare
   command and the workflow's `promote` field, which select the published `/test/` commit.

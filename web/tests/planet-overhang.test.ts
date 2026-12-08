@@ -51,10 +51,12 @@ describe('the planet overhang atlas', () => {
     expect((PLANET_SPILL_BOX.y1 - PLANET_SPILL_BOX.y0) * 80 / 30).toBeCloseTo(512 / PLANET_SPILL_GRID[1]);
   });
 
-  it('is handed to the /test planet only, slot by set and picture in the planet\'s own set order', () => {
-    expect(faPlanetSpill('/')).toBeNull();
-    expect(faPlanetSpill('/futa0.4/')).toBeNull();
+  // OWNER CHANGED THE RULE (2026-12-08, the 0.9 release): skins are live, so the live planet gets the
+  // overhang too. Until then this pinned "null on the live address".
+  it('is handed to the planet on both addresses, slot by set and picture in the planet\'s own set order', () => {
+    expect(faPlanetSpill('/')).not.toBeNull();
     const spill = faPlanetSpill('/test/')!;
+    expect(faPlanetSpill('/')!.url).toBe(spill.url);
     expect([...TERRITORY_IDS]).toEqual([...PLANET_TILE_SETS]);
     expect(spill.table).toHaveLength(PLANET_TILE_SETS.length * 9);
     PLANET_TILE_SETS.forEach((set, s) => {

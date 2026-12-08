@@ -532,7 +532,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     tiles.src = faPlanetAllUrl();
     void tiles.decode().then(() => { if (renderer === made && !disposed) { made.setTiles(tiles); ask(); wearOverhang(made); } }).catch(() => undefined);
   };
-  /** /test only: the art that rises over a tile, laid over the tiles above it (sphere/overhang.ts). */
+  /** Where skins are on: the art that rises over a tile, laid over the tiles above it (sphere/overhang.ts). */
   const wearOverhang = (made: PlanetRenderer) => {
     const spill = faPlanetSpill();
     if (!spill) return;
@@ -541,7 +541,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     if (mode === 'menu') art.fetchPriority = 'low';
     art.src = spill.url;
     void art.decode().then(() => { if (renderer === made && !disposed) { made.setSpill(art, spill.table, spill.box, spill.grid); ask(); } }).catch(() => undefined);
-    // /test only: each skinned player's home picture on their home tile (sphere/ground.ts homesOf).
+    // Where skins are on: each skinned player's home picture on their home tile (sphere/ground.ts homesOf).
     const homes = faPlanetHomes();
     if (!homes) return;
     const homeArt = new Image();

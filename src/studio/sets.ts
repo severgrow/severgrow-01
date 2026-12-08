@@ -21,11 +21,12 @@ export type ClipSet = (typeof EARNED_SETS)[number]['id'];
 export const isClipSet = (value: unknown): value is ClipSet => EARNED_SETS.some((s) => s.id === value);
 
 /**
- * ARE THE SETS LIVE IN THE GAME? The page's "New sets" box starts from this. It is `false` until the
- * release that takes the skins live (they are on futasaku.com/test/ only): a clip must not promise a
- * new player something the game does not give yet. Flip it in that release, and not before.
+ * ARE THE SETS LIVE IN THE GAME? The page's "New sets" box starts from this. YES since the 0.9
+ * release (owner, 2026-12-08: skins go live at futasaku.com). It was `false` while the skins were on
+ * futasaku.com/test/ only: a clip must not promise a new player something the game does not give.
+ * If skins are ever taken back off live (web/src/test-route.ts SKINS_LIVE), set this back too.
  */
-export const SETS_LIVE = false;
+export const SETS_LIVE = true;
 
 /** One clip in this many wears an earned set; the others stay Garden, the look of the game. */
 export const SET_EVERY = 3;

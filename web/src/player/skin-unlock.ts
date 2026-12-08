@@ -9,7 +9,7 @@
 //     (`release`), so it never fights the result for attention.
 //   * One timeout closes it; a tap or any key closes it sooner. No loop, no listener left behind.
 //   * Reduced motion: the same picture, no travel and no scale; it simply appears and leaves.
-//   * Only where skins are on at all (`enabled`), so a guest and the live address never see it.
+//   * Only where skins are on at all (`enabled`), so a guest never sees it.
 //
 // Wired from web/src/main.ts: `offer` at a first clear, `release` where the finish card closes.
 import { INTERFACE_MOTION } from '../ui/interface-motion.js';

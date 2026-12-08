@@ -25,7 +25,7 @@ import { practiceOpponentSkin } from './practice-skin.js';
 import { campaignSkinsFor, unlockedByCampaign } from '../player/opponent-skin.js';
 import { skinLockKind } from './skin-ids.js';
 import type { SkinId, SkinLock } from './skin-ids.js';
-import { onTestRoute } from '../test-route.js';
+import { skinsOnRoute } from '../test-route.js';
 import { storedOnlineIdentity } from '../online/identity.js';
 import { browserStorage } from '../../../server/src/client.js';
 import { signedInNickname } from '../accounts/menu-key.js';
@@ -58,12 +58,12 @@ export const isSkinPickerAdmin = (): boolean =>
  * The gate the picker's section and its server sync stand behind: a SIGNED-IN ACCOUNT, not a guest.
  * To narrow it back to the owner, replace the body with `signedInNickname() === SKIN_PICKER_ADMIN`.
  */
-// SKINS ARE /TEST ONLY (owner, 2026-11-23): on the live root nobody gets the picker or a skin, so
-// every board wears the product look and a promote cannot bring them to futasaku.com.
-export const skinPickerVisible = (): boolean => onTestRoute() && storedOnlineIdentity()?.kind === 'account';
+// SKINS ARE LIVE (owner, 2026-12-08, the 0.9 release): the address no longer matters; the account
+// does. (2026-11-23 to 12-08 they were /test only; web/src/test-route.ts keeps the one switch.)
+export const skinPickerVisible = (): boolean => skinsOnRoute() && storedOnlineIdentity()?.kind === 'account';
 
 // The switch's PLUMBING (storage read, server sync, mount) exists everywhere the product UI does.
-// On /test/ a guest gets the account prompt. The public build shows availability instead.
+// A guest gets the account prompt.
 export const SKIN_SWITCH = true;
 
 /** The stored choice's shape. `background` is the board backdrop, deliberately independent. */
@@ -405,10 +405,10 @@ export const adoptServerSkin = (saved: TerritoryId | null, issued: number): bool
  */
 export const planetSkinFor = (_ownerId: string, _me: string | null, stored: TerritoryId | null | undefined): TerritoryId | null => {
   if (!stored || !TERRITORY_IDS.includes(stored)) return null;
-  // THE LIVE PLANET'S ATLAS HAS FOUR SETS (ui/forestAsh.ts faPlanetAllUrl). Once the server stores
-  // Cap, Dune, Sakura or Void, a live visitor still sees that land as plain colour: a slot past the
-  // live atlas would sample outside it. /test paints all eight.
-  if (isNewSkinId(stored) && !onTestRoute()) return null;
+  // Where skins are off (web/src/test-route.ts), the planet's atlas has only the four first sets
+  // (ui/forestAsh.ts faPlanetAllUrl): Cap, Dune, Sakura or Void land is plain colour there, because
+  // a slot past that atlas would sample outside it. With skins live every address paints all eight.
+  if (isNewSkinId(stored) && !skinsOnRoute()) return null;
   return stored;
 };
 

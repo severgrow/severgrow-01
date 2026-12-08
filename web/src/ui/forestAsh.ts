@@ -15,7 +15,7 @@ import { allNeighbors, coordKey, parseKey } from '../../../src/engine/index.js';
 import { BACKGROUND_NAMES, FOREST_ASH_GEOMETRY, GOLD_ATLAS_SIZE, GOLD_FRAME_HEX_BOXES, GOLD_LOOK_COUNT, GOLD_LOOKS_PER_DESIGN, GOLD_LOOK_ROTATIONS } from './forestAshData.js';
 import type { ForestAshName, ForestAshSprite, SpillDir } from './forestAshData.js';
 import { S, SQ3, hash } from './geom.js';
-import { onTestRoute } from '../test-route.js';
+import { skinsOnRoute } from '../test-route.js';
 import forest1 from '../assets/forest-ash/forest-01.webp?url';
 import forest2 from '../assets/forest-ash/forest-02.webp?url';
 import forest3 from '../assets/forest-ash/forest-03.webp?url';
@@ -142,11 +142,11 @@ export const FA_GOLD_BOXES = GOLD_FRAME_HEX_BOXES;
 
 /**
  * THE TERRITORY SETS. Each is nine plain grounds and a home. The board shows one set per side:
- * Forest ("Garden") against Ash ("Volcano") by default; on /test/ the Skins pane can swap them
+ * Forest ("Garden") against Ash ("Volcano") by default; the Skins pane can swap them
  * (ui/skinChoice.ts). Owner, 2026-11-14: Water ("Ocean") and Toxic. Owner, 2026-12-03: Cap, Dune,
  * Sakura and Void, painted on a dark ground, whose ordinary tiles may rise over the cell above (the
  * mushrooms, the sand plume, the blossoms, the nebula) and are traced like the homes; Kingdom and
- * Dungeon removed. Every skin is /test only (ui/skinChoice.ts), like before.
+ * Dungeon removed. Skins are live since 0.9 (owner, 2026-12-08; ui/skinChoice.ts).
  */
 export const TERRITORY_IDS = ['forest', 'ash', 'water', 'toxic', 'cap', 'dune', 'sakura', 'void'] as const;
 export type TerritoryId = (typeof TERRITORY_IDS)[number];
@@ -180,30 +180,31 @@ export const TERRITORY_BASE_COLOUR: Record<TerritoryId, string> = {
 export const faBaseColour = (owner: 0 | 1) => TERRITORY_BASE_COLOUR[sides[owner]];
 
 /**
- * The planet's tile atlas, uploaded once when the shared Planet opens. Live: the four first sets in
- * one 1024 px texture (2 x 2), unchanged. /test: all eight in a 2048 x 1024 texture (4 x 2);
- * sphere/renderer.ts reads the grid from the image's size.
+ * The planet's tile atlas, uploaded once when the shared Planet opens: all eight sets in a
+ * 2048 x 1024 texture (4 x 2), on the live address and /test alike since skins went live (owner,
+ * 2026-12-08). Where skins are off (web/src/test-route.ts) it is the four first sets in one 1024 px
+ * texture (2 x 2); sphere/renderer.ts reads the grid from the image's size.
  */
-export const faPlanetAllUrl = (path?: string): string => (onTestRoute(path) ? planetAll8 : planetAll);
+export const faPlanetAllUrl = (path?: string): string => (skinsOnRoute(path) ? planetAll8 : planetAll);
 
 /**
  * THE PLANET'S OVERHANG (owner, 2026-12-03: "try to respect the tiles spills even on the planet"),
- * /test only: the atlas of each overhanging ground tile's art outside its hex, and which slot each
- * set's picture wears (`table[set * 9 + picture]`, -1 for none, in TERRITORY_IDS order, which is the
- * planet's set order). Null on the live address: its planet stays as it is.
+ * wherever skins are on: the atlas of each overhanging ground tile's art outside its hex, and which
+ * slot each set's picture wears (`table[set * 9 + picture]`, -1 for none, in TERRITORY_IDS order,
+ * which is the planet's set order). Null where skins are off (web/src/test-route.ts).
  */
 export const faPlanetSpill = (path?: string) => {
-  if (!onTestRoute(path)) return null;
+  if (!skinsOnRoute(path)) return null;
   const table = TERRITORY_IDS.flatMap((set) => Array.from({ length: 9 }, (_, i) => PLANET_SPILL_SLOTS[`${set}-0${i + 1}`] ?? -1));
   return { url: planetSpill8, table, box: PLANET_SPILL_BOX, grid: PLANET_SPILL_GRID };
 };
 
 /**
- * THE PLANET'S HOMES (owner, 2026-12-03), /test only: each set's home picture, one slot per set in
- * TERRITORY_IDS order, laid on each skinned player's home tile. Null on the live address.
+ * THE PLANET'S HOMES (owner, 2026-12-03), wherever skins are on: each set's home picture, one slot
+ * per set in TERRITORY_IDS order, laid on each skinned player's home tile. Null where skins are off.
  */
 export const faPlanetHomes = (path?: string) =>
-  onTestRoute(path) ? { url: planetHomes8, box: PLANET_HOME_BOX, grid: PLANET_HOME_GRID } : null;
+  skinsOnRoute(path) ? { url: planetHomes8, box: PLANET_HOME_BOX, grid: PLANET_HOME_GRID } : null;
 
 /** The two sides on the board: [player 0's set, player 1's set]. */
 let sides: [TerritoryId, TerritoryId] = ['forest', 'ash'];

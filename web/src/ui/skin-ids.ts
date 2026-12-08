@@ -23,7 +23,7 @@ import type { TerritoryId } from './forestAsh.js';
 export const SKIN_IDS = TERRITORY_IDS;
 export type SkinId = TerritoryId;
 
-/** The four sets the live server accepted before migration 0036 (the newer four are /test only). */
+/** The four sets the live server accepted before migration 0036 (the newer four came with it). */
 export const LEGACY_SKIN_IDS = ['forest', 'ash', 'water', 'toxic'] as const satisfies readonly SkinId[];
 
 /** Slab: the plain owner colour. A planet appearance, never a game appearance. */

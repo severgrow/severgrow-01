@@ -1,13 +1,15 @@
-// NOTHING /TEST-ONLY ON LIVE (owner, 2026-11-23: experimental modes and the skins stay on /test, "so
-// this and skins don't get promoted at all - we're building only for the live version").
+// NOTHING EXPERIMENTAL ON LIVE, AND THE SKINS ON BOTH ADDRESSES.
 //
 // Live (futasaku.com/) and /test/ are the SAME build at two addresses, so a promote moves code, not a
 // switch: the route is the only gate (web/src/test-route.ts). This proves it on the built product:
-//   * the live address has no Experimental key, even with ?experimental;
-//   * a signed-in player whose stored choice names two of the newer skins (Sakura and Void, owner
-//     2026-12-03) gets the product board on live: no picture of theirs, only Garden/Volcano ones;
-//   * the same storage on /test/ DOES paint the skins, so the live check can see a leak if one ships.
-// Fails CI if any of it leaks. Run: CHANNEL=futa04 npm run web:build && node --import tsx web/e2e/live-leak.ts
+//   * the live address has no Experimental key, even with ?experimental (owner, 2026-11-23:
+//     experimental modes stay on /test, and 2026-12-08: "NOT the experiments");
+//   * OWNER CHANGED THE RULE (2026-12-08, the 0.9 release: "promote /test (including skins ...)"):
+//     SKINS ARE LIVE. A signed-in player whose stored choice names two of the earned sets (Dune and
+//     Void) gets the same skinned board on the live address as on /test/. Until that day this suite
+//     pinned the opposite: no skinned tile on live.
+// Fails CI if an experiment leaks or the skins go missing.
+// Run: CHANNEL=futa04 npm run web:build && node --import tsx web/e2e/live-leak.ts
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
@@ -18,8 +20,8 @@ import { allCoords, coordKey, newGame } from '../../src/engine/index.js';
 import type { Player, State, Tile } from '../../src/engine/index.js';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/levels.js';
 
-// Match sets are earned in the campaign on /test (owner, 2026-12-03). The /test control below must
-// paint both stored sets, so this account has cleared every level; live ignores the progress.
+// Match sets are earned in the campaign (owner, 2026-12-03). Both addresses must paint both stored
+// sets, so this account has cleared every level.
 const EVERY_CLEAR = CAMPAIGN_LEVELS.map((level) => level.id);
 
 const served = await servePreview(0, { logLevel: 'silent' });
@@ -54,8 +56,8 @@ const openWithSkins = async (path: string): Promise<{ page: Page; skinned: numbe
       localStorage.setItem(`${p}severgrow.save.v7`, save);
       localStorage.setItem(`${p}severgrow.settings.v1`, JSON.stringify({ coach: false, sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: true, speed: 'skip' }));
       localStorage.setItem(`${p}severgrow.duel.identity.v1`, JSON.stringify({ token: 'e2e', playerId: '11111111-1111-4111-8111-111111111111', displayName: 'Cedar', kind: 'account' }));
-      // Dune: a set the campaign gives (level 30), so the /test control paints it from local storage
-      // alone (owner, 2026-12-03: Sakura, Toxic and Cap are sold, so they need the account's answer).
+      // Dune: a set the campaign gives (level 30), so it paints from local storage alone (owner,
+      // 2026-12-03: Sakura, Toxic and Cap are sold, so they need the account's answer).
       localStorage.setItem(`${p}severgrow.board-skin.v1`, JSON.stringify({ mine: 'dune', theirs: 'void', mineGame: 'dune', theirsGame: 'void', background: 'slate' }));
       localStorage.setItem(`${p}severgrow.campaign.progress.v3`, JSON.stringify({ unlocked: 100, completed: clears, best: {} }));
     }
@@ -84,12 +86,13 @@ try {
   }
 
   const live = await openWithSkins('');
-  check(live.skinned === 0, 'live: a stored skin choice paints no skinned tile', `${live.skinned} skinned`);
-  check(live.pictures >= 30, 'live: every tile is the product Garden/Volcano picture', `${live.pictures} pictures`);
+  check(live.skinned >= 30, 'live: a stored skin choice paints the skinned board (skins are live)', `${live.skinned} skinned of ${live.pictures} pictures`);
+  check((await live.page.locator('#menu-experimental, #experimental [data-mode]').count()) === 0, 'live: still no Experimental key for a signed-in player in a match');
   await live.page.close();
 
   const test = await openWithSkins('test/');
-  check(test.skinned >= 30, '/test/: the same storage does paint the skins (the live check can see a leak)', `${test.skinned} skinned`);
+  check(test.skinned >= 30, '/test/: the same storage paints the same skins', `${test.skinned} skinned`);
+  check(Math.abs(test.skinned - live.skinned) <= 2, 'live and /test/ paint the same number of skinned tiles', `${live.skinned} and ${test.skinned}`);
   await test.page.close();
 
   console.log(`${checks} live-leak checks passed`);

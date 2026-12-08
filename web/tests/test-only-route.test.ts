@@ -1,9 +1,13 @@
-// /TEST-ONLY FEATURES (owner, 2026-11-23: experimental modes and skins "only on /test so this and
-// skins don't get promoted at all - we're building only for the live version"). Live and /test are
-// the same build; the ROUTE is the only thing that tells them apart, so it is the gate.
+// /TEST-ONLY FEATURES. Live and /test are the same build; the ROUTE is the only thing that tells them
+// apart, so it is the gate (owner, 2026-11-23: experimental modes and skins "only on /test").
+//
+// OWNER CHANGED THE RULE (2026-12-08, the 0.9 release: "promote /test (including skins but NOT the
+// experiments)"): SKINS ARE LIVE. The skins no longer read the route; the experimental modes and the
+// readable-moves trial still do. This file pinned "skins are /test only" until that day.
 import { describe, expect, it } from 'vitest';
-import { onTestRoute } from '../src/test-route.js';
+import { SKINS_LIVE, onTestRoute, skinsOnRoute } from '../src/test-route.js';
 import { experimentalVisible } from '../src/experimental/mount.js';
+import { readableMoves } from '../src/readable/switch.js';
 
 describe('features kept to /test', () => {
   it('knows the /test route and nothing else', () => {
@@ -20,5 +24,20 @@ describe('features kept to /test', () => {
     expect(experimentalVisible('/', '')).toBe(false);
     expect(experimentalVisible('/', '?experimental')).toBe(false);
     expect(experimentalVisible('/', '?experimental=1&x=2')).toBe(false);
+  });
+
+  it('keeps the readable-moves trial off live too', () => {
+    expect(readableMoves('/test/', '')).toBe(true);
+    expect(readableMoves('/', '')).toBe(false);
+    expect(readableMoves('/', '?readable')).toBe(false);
+  });
+});
+
+describe('skins are live (owner, 2026-12-08)', () => {
+  it('are on at the live address and on /test alike', () => {
+    expect(SKINS_LIVE, 'the one switch: false puts skins back on /test only').toBe(true);
+    expect(skinsOnRoute('/')).toBe(true);
+    expect(skinsOnRoute('/index.html')).toBe(true);
+    expect(skinsOnRoute('/test/')).toBe(true);
   });
 });
