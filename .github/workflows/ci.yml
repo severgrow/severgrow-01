@@ -208,6 +208,8 @@ jobs:
           - { suite: sphere-test, artifact: futa05-sphere }
           - { suite: sphere-test-ios, artifact: futa05-sphere }
           - { suite: planet-skins, artifact: futa05-sphere }
+          # Skins are live since 0.9: the same planet proof at the live address.
+          - { suite: planet-skins-live, artifact: futa05-sphere }
           - { suite: planet-matte, artifact: futa05-sphere }
           - { suite: blast-input, artifact: futa05-sphere }
           - { suite: blast-input-ios, artifact: futa05-sphere }

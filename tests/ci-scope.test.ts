@@ -185,7 +185,8 @@ describe('the workflows use it', () => {
     // no suite was taken out of either list to make this cheaper
     // 25 since 2026-12-04: back-gesture and back-gesture-ios joined (the phone's Back closes a sheet).
     // 27 since 2026-12-05: space-backdrop and space-backdrop-ios joined (the stars are never copied).
-    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(27);
+    // 28 since 2026-12-08: planet-skins-live joined (skins are live: the planet proof at the live address).
+    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(28);
     // 22 since 2026-12-05: tap-budget joined (redraws and page changes per tap, performance pass).
     expect(job(ci, 'browser-release').match(/- \{ suite: /g)?.length).toBe(22);
   });

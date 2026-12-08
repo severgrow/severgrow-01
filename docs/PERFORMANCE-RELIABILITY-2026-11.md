@@ -1529,3 +1529,75 @@ running, 22 endless loops back after a move), no errors.
 
 **Not measured.** A real phone; WebKit for the one-step end (Safari has `finish()`, and a loop
 that cannot end early ends by itself, so the fallback is the first build's behaviour).
+
+## 0.9 release: skins live at the live address (2026-12-08)
+
+What changed in or near the protected areas: no rendering code. One route test moved
+(`web/src/test-route.ts`, `SKINS_LIVE`): the live address now gets what /test has had since
+2026-12-03, the eight-set planet atlas (`planet-all-8.webp`, 2048 x 1024, 241 kB, in place of the
+four-set 1024 px one, 153 kB), the overhang pass (`planet-spill-8.webp`, 7 kB) and the homes pass
+(`planet-homes-8.webp`, 84 kB). They are still asked for only when a claim on screen wears a set (the
+menu) or the Planet is opened, at low priority on the menu, decoded off the main thread and uploaded
+once.
+
+Three builds, the same machine, one after another, each built the way CI builds `futa05`: **live**
+`c500d65c` (Beta 0.87 as players have it), **/test** `9dd86444`, **release** `d23a0243`.
+
+**The lifecycle measurement** (`performance-lifecycle`, Chromium software GPU, 4x CPU, three 4 s
+samples per screen, median main-thread task ms per second; the fixture is the live address):
+
+| screen (390 x 844) | live | /test | release |
+| --- | --- | --- | --- |
+| planet at rest | 9.6 | 11.7 | 11.3 |
+| planet at rest, 3,000 owned tiles | 10.4 | 14.0 | 41.8 |
+| menu asleep (47 s) | 5.4 | 2.2 | 3.3 |
+| page hidden | 56.7 | 76.2 | 73.6 |
+| idle board | 8.0 | 11.4 | 9.4 |
+| ten menu ↔ Planet round trips | 998.5 | 990.9 | 993.0 |
+
+No frame is requested by the settled planet, the asleep menu, the hidden page or the idle board on any
+of the three (0 animation frames in every such sample). The 3,000-tile row is one-off timers landing
+in a 4 s window, not drawing: its three samples are 9.1 / 10.4 / 56.1 on live, 9.8 / 14.0 / 42.7 on
+/test and 14.3 / 41.8 / 59.7 on the release, with 0 frames in all nine. At 1440 x 900 the planet is
+still inside its opening seconds when sampled on this machine (about 2.5 slow software frames a
+second on all three builds alike: 1,035 / 1,097 / 1,137 ms); asleep it is 4.9 / 4.3 / 3.0 and the
+idle board 6.4 / 9.1 / 12.6. No browser errors on any build.
+
+**The settled planet with skins, at the live address.** `web/e2e/planet-skins.ts` proved this on
+/test/ only. It now takes the address (`PLANET_ROUTE`), and `web/e2e/planet-skins-live.ts` runs it at
+`/` in CI. On the release build, both addresses alike: 7 skinned tiles with no owner colour, 3 tiles
+laying their overhang over the tiles above, and at rest **0 frames and 0 texture uploads in 2 s**.
+
+**A first visit on a slow phone** (the built files served gzipped, Slow 4G 1.6 Mbps / 150 ms, 4x CPU,
+no cache, no worker, five runs, medians):
+
+| | live | /test | release |
+| --- | --- | --- | --- |
+| first paint | 1,332 ms | 1,300 ms | 1,352 ms |
+| first content | 1,772 ms | 1,772 ms | 1,784 ms |
+| the game says ready | 8,130 ms | 5,344 ms | 5,382 ms |
+| transferred before ready + 4 s | 1,733 kB | 1,149 kB | 1,149 kB |
+| requests | 150 | 149 | 149 |
+| longest single task | 834 ms | 749 ms | 756 ms |
+
+The release is ready 2.7 s sooner than what is live today and moves a third less data; /test and the
+release are level, as they should be (the same code at that address until the Planet opens).
+
+**A returning player's update** (new probe, by hand: one https origin, one browser profile, the
+live build's files replaced by the release's underneath it, exactly as a deploy does; the offline
+worker only exists at the live address, so /test never exercises this). Chromium and WebKit alike:
+the first launch after the deploy shows Open Beta 0.9 with no page error, no missing file and no
+broken picture (the old worker's one `HEAD` for the old entry file answers 404 and it hands over the
+deployed page); saved data is kept; the next launch is the same. Offline after the update the saved
+page is 0.9 (Chromium; Playwright's WebKit cannot go offline for a navigation, so that one is not
+checked there). An app that is left OPEN across the deploy: on the release build a later release's
+worker takes over within 3 s. On today's live build (`c500d65c`) the new worker was still waiting
+after 90 s, so a player who has the game open during this release keeps 0.87 until they open it
+again; that is the build already on players' devices and nothing shipped now can change it. A
+minimal worker pair in the same harness hands over at once, so it is the old build, not the harness.
+
+**Not re-run:** `motion-cost` and the offline soak (no board, effect or timer code changed; the
+skin effects an account now gets at the live address were measured when they were added on /test),
+the online soak, and anything on a real phone. `sphere-test` fails four timing checks ("no jump"
+at both sizes and two desktop zoom checks) on this container for the release AND for `9dd86444`,
+which passed them in CI; CI on the pushed commit is the arbiter.

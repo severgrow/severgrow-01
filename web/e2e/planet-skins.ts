@@ -16,6 +16,10 @@
 //   * ORIENTATION: every skinned tile is compared with every other by turning one screen-space patch
 //     and keeping the best match. One tile a hex edge (60 degrees) round shows up as a 60 degree best
 //     turn; the shipped renderer must keep them all at ~0.
+//
+// BOTH ADDRESSES (0.9, 2026-12-08: skins are live). The live address now draws the same eight-set
+// atlas, overhang and homes as /test/, so the same proof runs there too: `planet-skins-live.ts` sets
+// PLANET_ROUTE=/ and runs this file. Each address keeps its own storage (web/src/channel.ts).
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
@@ -52,6 +56,8 @@ const claims = [
 ];
 const world = { version: WORLD_VERSION, revision: 1, cost: 100, challengeStake: 0,
   cells: seenWorld(claims.map(c => c.cellId)), claims };
+const ROUTE = process.env.PLANET_ROUTE === '/' ? '/' : '/test/';
+const PREFIX = ROUTE === '/' ? 'futa05:' : 'futa05-test:';
 const fixture = await productFixture({ offlineApiPort: 65530 });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -89,14 +95,14 @@ try {
   });
   await page.route(/\/v1\/world(\?|$)/, route => route.fulfill({ status: 200, contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, world }) }));
-  await page.addInitScript(({ world, me }) => {
+  await page.addInitScript(({ world, me, prefix }) => {
     // MOTION ON: the pose the player gets (the landing flight sets the roll).
-    localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: false }));
+    localStorage.setItem(prefix + 'severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: false }));
     // The picker is a signed-in account's (owner, 2026-11-20); this suite signs in so the SKINS
     // pane exists and can save. `kind: 'account'` is what the gate reads.
-    localStorage.setItem('futa05-test:severgrow.duel.identity.v1', JSON.stringify({ token: 'skin-token', playerId: me, displayName: 'RYK', kind: 'account' }));
-    localStorage.setItem('futa05-test:futasaku.world.last.v1', JSON.stringify(world));
-  }, { world, me });
+    localStorage.setItem(prefix + 'severgrow.duel.identity.v1', JSON.stringify({ token: 'skin-token', playerId: me, displayName: 'RYK', kind: 'account' }));
+    localStorage.setItem(prefix + 'futasaku.world.last.v1', JSON.stringify(world));
+  }, { world, me, prefix: PREFIX });
   // THE PIXELS THE PLANET ACTUALLY DREW. A WebGL canvas keeps its drawing buffer only for the frame it
   // drew, so the ground pass — the draw after which the whole picture is in the buffer — is wrapped,
   // and read back on the spot together with the pose of THAT frame.
@@ -141,7 +147,7 @@ try {
       return out;
     };
   }, mine);
-  await page.goto(fixture.origin + '/test/', { waitUntil: 'domcontentloaded' });
+  await page.goto(fixture.origin + ROUTE, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => (window as any).__severgrow?.ready?.());
   await page.waitForFunction(() => (window as any).__severgrow?.planet?.()?.frames > 0);
   assert.equal(await page.evaluate(() => (window as any).__severgrow.planet().tiles), false, 'cold Planet paints while the atlas is held');
@@ -330,7 +336,7 @@ try {
   assert.ok(repainted >= Math.ceil(moved.length * 0.7), `picking Water must repaint my land on the planet at once: ${moved.join(',')}`);
   const overhangs = await page.evaluate(() => (window as any).__severgrow.planet().overhangs as number);
   console.log(`Planet skins: ${overhangs} tiles lay their overhang over the tiles above`);
-  assert.ok(overhangs > 0, 'the Sakura holding\'s rising art is laid over its neighbours on /test');
+  assert.ok(overhangs > 0, `the Sakura holding's rising art is laid over its neighbours at ${ROUTE}`);
   // AT REST WITH THE OVERHANG ON (docs/PERFORMANCE-RELIABILITY-2026-11.md): once settled, the planet
   // requests no frame and uploads no texture, overhang pass included.
   await page.waitForFunction(() => !(window as any).__severgrow.planet().pendingFrame, undefined, { timeout: 10000 });
