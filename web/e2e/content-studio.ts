@@ -19,10 +19,38 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 // etc from the actual game"): each choice is a radiogroup of keys, not a dropdown, and the ones under
 // "More options" open that panel first, as a person would.
 const group = (label: string): string => `[role="radiogroup"][aria-label="${label}"]`;
+// THE FINAL PAGE (owner, 2026-12-09: "there's too much text ... make 'generate clips' be the first
+// visible thing"): the choices are folded away under "Change", so the suite opens them as a person would.
+const openRecipe = async (p: Page): Promise<void> => {
+  if (await p.locator('.st-recipe').isHidden()) await p.click('.st-change-key');
+};
 const choose = async (p: Page, label: string, value: string): Promise<void> => {
+  await openRecipe(p);
   const key = p.locator(`${group(label)} [data-value="${value}"]`);
-  if (!(await key.isVisible())) await p.locator('.st-more > summary').click();
+  if (!(await key.isVisible())) await p.locator('.st-recipe .st-more:not(.st-fold) > summary').first().click();
   await key.click();
+};
+// Only the clips near the screen are made; the rest wait for a scroll. So the suite scrolls.
+const allReady = async (p: Page, n: number, timeout = 240_000): Promise<void> => {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const made = await p.evaluate(() => {
+      document.querySelector('.st-card:not(.ready)')?.scrollIntoView({ block: 'center' });
+      return document.querySelectorAll('.st-card.ready').length;
+    });
+    if (made >= n) break;
+    if (Date.now() > end) throw new Error(`only ${made} of ${n} previews were ever ready`);
+    await p.waitForTimeout(250);
+  }
+  await p.evaluate(() => window.scrollTo(0, 0));
+};
+// An opened clip loads first (its art, its frames, its sound), then plays.
+const clipReady = (p: Page): Promise<unknown> =>
+  p.waitForFunction(() => (window as unknown as { __studio: { page: () => { clip: { ready: boolean } } } }).__studio.page().clip.ready, null, { timeout: 240_000 });
+// The clip's panel keeps its tools folded; each opens with a tap on its name.
+const openFold = async (p: Page, id: string): Promise<void> => {
+  const fold = p.locator(`.st-detail details[data-fold="${id}"]`);
+  if (!(await fold.evaluate((d) => (d as HTMLDetailsElement).open))) await fold.locator('> summary').click();
 };
 const chosen = (p: Page, label: string): Promise<string | null> => p.locator(`${group(label)} .on`).getAttribute('data-value');
 const offered = (p: Page, label: string): Promise<string[]> =>
@@ -114,7 +142,7 @@ try {
   await visitor.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
   check(await visitor.locator('#studio').isVisible(), 'a visitor with no sign-in gets the studio');
   check((await visitor.locator('#studio-boot').count()) === 0, 'and no message asking who they are');
-  check(!/Signed in|admin/i.test((await visitor.textContent('.st-sub')) ?? ''), 'the page does not talk about signing in');
+  check(!/Signed in|admin/i.test((await visitor.textContent('.st-head')) ?? ''), 'the page does not talk about signing in');
   check(!requested.some((u) => u.includes('/v1/admin/')), 'opening the page asks the admin server nothing');
   check((await visitor.locator('meta[name="robots"]').getAttribute('content'))?.includes('noindex'), 'the page is still hidden from search engines');
   await visitor.click('.st-tab:nth-child(2)');
@@ -136,8 +164,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`http://localhost:${port}/`);
   await page.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
-  await page.click('.st-controls .st-btn.primary');
-  await page.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 7, null, { timeout: 180_000 });
+  await page.click('.st-generate');
+  await allReady(page, 7);
   check((await page.locator('.st-card').count()) === 7, 'Generate makes a week of seven clips');
   const labels = await page.locator('.st-card-label').allTextContents();
   check(labels.filter((l) => /Spot the Move/.test(l)).length === 3 && labels.some((l) => /Satisfying Flip/.test(l)) && labels.some((l) => /Comeback/.test(l)) && labels.some((l) => /How to Play/.test(l)) && labels.some((l) => /Two Turns/.test(l)), 'the week is the planned rotation');
@@ -154,6 +182,7 @@ try {
 
   await page.click('.st-card.ready canvas');
   await page.waitForSelector('.st-detail-title');
+  await clipReady(page);
   check((await page.locator('.st-hooks .st-btn').count()) >= 2, 'the detail view offers two or three hooks');
   const hookBefore = await page.locator('.st-hooks .st-btn.on').textContent();
   await page.locator('.st-hooks .st-btn:not(.on)').first().click();
@@ -174,6 +203,8 @@ try {
 
   // THE COVER PICTURE (owner, 2026-12-06, clip idea 1): seen in the panel, saved from it
   check((await page.locator('.st-checks li.ok', { hasText: 'Cover made for the profile grid' }).count()) === 1, 'the pre-flight check holds the cover to the profile grid');
+  await clipReady(page);
+  await openFold(page, 'cover');
   await page.getByRole('button', { name: 'Show the cover' }).click();
   await page.waitForTimeout(400);
   const coverPixels = await page.evaluate(() => {
@@ -742,21 +773,25 @@ try {
   }, ROOT);
   check(thrill.on!.clips >= 12 && thrill.on!.weak === 0, `with it on, a two-week plan has ${thrill.on!.clips} clips and none of them shows a weak move left hanging (${thrill.on!.weak})`);
   check(thrill.off!.weak >= 1, `with it off the same plan would hold ${thrill.off!.weak} such clips: the filter does take something out`);
+  await openRecipe(wp);
   await wp.getByLabel('Won games first').check();
   await choose(wp, 'How many', '7');
-  await wp.click('.st-controls .st-btn.primary');
-  await wp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 7, null, { timeout: 180_000 });
-  const wonLabels = (await wp.locator('.st-card-label').allTextContents()).filter((l) => /ends on the planet/.test(l));
+  await wp.click('.st-generate');
+  await allReady(wp, 7);
+  // (the card says "won"; the open clip's own line says where it ends)
+  const wonLabels = (await wp.locator('.st-card-label').allTextContents()).filter((l) => /· won/.test(l));
   check(wonLabels.length >= 4, `with "Won games first" a week has ${wonLabels.length} clips that end on the planet`);
-  await wp.locator('.st-card.ready', { hasText: 'ends on the planet' }).first().locator('canvas').click();
+  await wp.locator('.st-card.ready', { hasText: '· won' }).first().locator('canvas').click();
   await wp.waitForSelector('.st-detail-title');
+  await clipReady(wp);
+  check(/ends on the planet/.test((await wp.textContent('.st-side-facts')) ?? ''), 'the open clip says in one line that it ends on the planet');
   const toggle = wp.getByRole('button', { name: /^Ending: / });
   check((await toggle.textContent()) === 'Ending: tile to the planet', 'a won clip says how it ends');
   await toggle.click();
-  await wp.waitForFunction(() => !/ends on the planet/.test(document.querySelector('.st-detail-title')?.textContent ?? ''), null, { timeout: 60_000 });
+  await wp.waitForFunction(() => !/ends on the planet/.test(document.querySelector('.st-side-facts')?.textContent ?? ''), null, { timeout: 60_000 });
   check((await wp.getByRole('button', { name: /^Ending: / }).textContent()) === 'Ending: plain card', 'one tap gives it the plain card instead');
   await wp.getByRole('button', { name: /^Ending: / }).click();
-  await wp.waitForFunction(() => /ends on the planet/.test(document.querySelector('.st-detail-title')?.textContent ?? ''), null, { timeout: 60_000 });
+  await wp.waitForFunction(() => /ends on the planet/.test(document.querySelector('.st-side-facts')?.textContent ?? ''), null, { timeout: 60_000 });
   check(true, 'and one more puts the planet ending back');
   // ---- THE SPEED OF A CLIP (owner, 2026-12-03: "to be able to control the speed")
   const speedButton = wp.getByRole('button', { name: /^Speed: / });
@@ -774,11 +809,12 @@ try {
   await choose(wp, 'Speed', '1');
   // ---- CLIPS OF ONE, TWO OR THREE MOVES (owner, 2026-12-03: "an option in studio to generate 1, 2 or 3 moves clips")
   check((await offered(wp, 'Moves in a clip')).join(' | ') === 'Any number of moves | 1 move | 2 moves | 3 moves', 'the page asks how many moves a clip shows');
+  await openRecipe(wp);
   await wp.getByLabel('Won games first').uncheck();
   for (const [moves, name] of [['3', 'Three Turns'], ['2', 'Two Turns']] as const) {
     await choose(wp, 'Moves in a clip', moves);
     await choose(wp, 'How many', '3');
-    await wp.click('.st-controls .st-btn.primary');
+    await wp.click('.st-generate');
     await wp.waitForFunction((want) => {
       const made = [...document.querySelectorAll('.st-card-label')].map((l) => l.textContent ?? '');
       return made.length === 3 && made.every((l) => l.includes(want)) && document.querySelectorAll('.st-card.ready').length === 3;
@@ -787,8 +823,8 @@ try {
   }
   await choose(wp, 'Moves in a clip', '1');
   await choose(wp, 'How many', '7');
-  await wp.click('.st-controls .st-btn.primary');
-  await wp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length === 7, null, { timeout: 180_000 });
+  await wp.click('.st-generate');
+  await allReady(wp, 7);
   const oneMove = await wp.locator('.st-card-label').allTextContents();
   check(oneMove.length === 7 && !oneMove.some((l) => /Two Turns|Three Turns/.test(l)), `"1 move" makes a mixed week with no Two Turns or Three Turns clip (${oneMove.length} clips)`);
   await choose(wp, 'Format', 'spot');
@@ -818,7 +854,7 @@ try {
   await sp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
   await choose(sp, 'Format', 'flip');
   await choose(sp, 'How many', '1');
-  await sp.click('.st-controls .st-btn.primary');
+  await sp.click('.st-generate');
   await sp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 1, null, { timeout: 120_000 });
   await sp.click('.st-card.ready canvas');
   await sp.waitForSelector('.st-share');
@@ -872,7 +908,7 @@ try {
   await dp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
   await choose(dp, 'Format', 'flip');
   await choose(dp, 'How many', '1');
-  await dp.click('.st-controls .st-btn.primary');
+  await dp.click('.st-generate');
   await dp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 1, null, { timeout: 120_000 });
   await dp.click('.st-card.ready canvas');
   await dp.waitForSelector('.st-share');
@@ -951,7 +987,10 @@ try {
     let seen = await now(hp);
     check(seen.plays === 0 && !seen.soundStarted, 'no sound before a tap, even with a link that sets things up');
 
-    // 2. THE FORMATS ARE A HAND OF THE GAME'S CARDS, each with its own face
+    // 2. THE FORMATS ARE A HAND OF THE GAME'S CARDS, each with its own face (under "Change")
+    check(await hp.locator('.st-recipe').isHidden(), 'the choices stay folded away, even for a shared recipe');
+    check(/Satisfying Flip/.test((await hp.textContent('.st-recipe-line')) ?? '') && (await hp.textContent('.st-generate')) === 'Generate 3 clips', 'one line and the key say what the recipe will make');
+    await openRecipe(hp);
     const faces = await hp.$$eval('.st-hand .st-card-key', (keys) => keys.map((k) => {
       const face = k.querySelector<HTMLElement>('.st-card-face');
       const css = face ? getComputedStyle(face) : null;
@@ -966,12 +1005,12 @@ try {
     const copied = await hp.evaluate(() => navigator.clipboard.readText());
     check(/[?&]make=flip(&|$)/.test(copied) && /[?&]n=3(&|$)/.test(copied) && /[?&]speed=1\.25(&|$)/.test(copied) && /[?&]won=1(&|$)/.test(copied), `"Copy recipe link" copies the recipe (${copied})`);
     seen = await now(hp);
-    check(seen.soundStarted && seen.plays >= 1, `the first tap opens the page's sounds and the key clicks (${seen.plays})`);
+    check(seen.soundStarted && seen.plays >= 1, `a tap opens the page's sounds and the keys click (${seen.plays})`);
 
     // 8. GENERATE DEALS THE CLIPS IN like a hand, and the dealing finishes
     await choose(hp, 'Format', 'comeback');
     const before = (await now(hp)).plays;
-    await hp.click('.st-controls .st-btn.primary');
+    await hp.click('.st-generate');
     await hp.waitForFunction(() => document.querySelectorAll('.st-card').length === 3, null, { timeout: 60_000 });
     await hp.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'), null, { timeout: 4_000 });
     check(true, 'the clips are dealt in and every deal animation ends (nothing keeps running)');
@@ -1048,6 +1087,188 @@ try {
     check(opened.reelOpen && opened.reel.format === 'howto' && opened.plays === 0, 'a link ending in ?show opens straight into the showcase, on How to Play, with no sound before a tap');
     check(handErrors.length === 0, `no page errors in the six additions (${handErrors.join(' | ')})`);
     await hand.close();
+  }
+
+  // ---- THE FINAL PAGE (owner, 2026-12-09: "when generating clip and previewing it's ultra laggy at
+  // first. Make it load intentionally to load it up until smooth 60 video. Make 'generate clips' be the
+  // first visible thing, but lowkey ... there's too much text") ------------------------------------
+  {
+    type Final = { loading: boolean; clockOn: boolean; gallery: { rate: number | null; cards: number; clock: number; made: number; of: number }; clip: { open: boolean; ready: boolean; playing: boolean; rate: number; width: number; time: number } };
+    const now = (p: Page): Promise<Final> => p.evaluate(() => (window as unknown as { __studio: { page: () => Final } }).__studio.page());
+    const opened = async (p: Page): Promise<void> => {
+      await p.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+    };
+    const sideways = (p: Page): Promise<number> => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const last = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const fp = await last.newPage();
+    const finalErrors: string[] = [];
+    fp.on('pageerror', (e) => finalErrors.push(e.message));
+    await fp.goto(`http://localhost:${port}/`);
+    await opened(fp);
+
+    // GENERATE FIRST, QUIET; almost no words; the choices folded away
+    const first = await fp.evaluate(() => {
+      const view = document.querySelector<HTMLElement>('.st-view:not([hidden])')!;
+      const keys = [...view.querySelectorAll<HTMLElement>('button')].filter((b) => b.offsetParent);
+      const g = document.querySelector<HTMLElement>('.st-generate')!;
+      return { firstKey: keys[0]?.className ?? '', primary: g.classList.contains('primary'), top: g.getBoundingClientRect().top, height: g.getBoundingClientRect().height, words: (document.querySelector<HTMLElement>('#studio')!.innerText.match(/\S+/g) ?? []).length, shown: keys.length };
+    });
+    check(/st-generate/.test(first.firstKey) && !first.primary, 'Generate is the first key of the page, and a quiet one (not the lit key)');
+    check(first.top < 844 / 3 && first.height >= 44, `it sits in the top third of a phone, a finger tall (${Math.round(first.top)} px down)`);
+    check(first.words <= 30, `the page opens with almost no words (${first.words})`);
+    check(first.shown === 2 && (await fp.locator('.st-recipe').isHidden()), 'under it, one line and "Change"; every choice stays folded away');
+    check((await sideways(fp)) === 0, 'nothing scrolls sideways');
+    check(!(await now(fp)).clockOn, 'with nothing to show, nothing ticks');
+    await fp.click('.st-change-key');
+    check(await fp.locator('.st-recipe').isVisible() && (await fp.textContent('.st-change-key')) === 'Done' && (await fp.getAttribute('.st-change-key', 'aria-expanded')) === 'true', '"Change" opens the choices, and says so');
+    await fp.click('.st-change-key');
+    check(await fp.locator('.st-recipe').isHidden(), 'and "Done" folds them away again');
+
+    // LOADING IS A STATE: the clips are dealt face down, made one by one, and nothing plays meanwhile
+    await choose(fp, 'How many', '14');
+    await fp.click('.st-change-key');
+    await fp.click('.st-generate');
+    await fp.waitForFunction(() => document.querySelectorAll('.st-card').length === 14, null, { timeout: 60_000 });
+    const dealt = await fp.evaluate(() => ({ busy: document.querySelectorAll('.st-card[aria-busy="true"]').length, ready: document.querySelectorAll('.st-card.ready').length, back: getComputedStyle(document.querySelector('.st-phone-open')!).backgroundImage }));
+    check(dealt.busy >= 13 && /url\(/.test(dealt.back), `the clips arrive face down, on the game's card back (${dealt.busy} waiting, ${dealt.ready} ready)`);
+    let moved = 0;
+    let sampled = 0;
+    let said = '';
+    for (;;) {
+      const at = await now(fp);
+      if (!at.loading && at.gallery.made >= 1) break;
+      if (at.loading) {
+        sampled++;
+        if (at.gallery.clock > 0) moved++;
+        said = (await fp.textContent('.st-generate')) ?? said;
+      }
+      await fp.waitForTimeout(150);
+    }
+    check(sampled >= 3 && moved === 0, `while clips are being made, no preview plays (${sampled} looks, ${moved} moving)`);
+    check(/^Dealing \d+ of \d+$/.test(said), `and the key says how far along it is ("${said}")`);
+    const after = await now(fp);
+    check(after.gallery.made >= 1 && after.gallery.made < 14, `only the clips near the screen were made (${after.gallery.made} of 14)`);
+    check((await fp.textContent('.st-generate')) === 'Generate 14 clips', 'when they are in, the key is Generate again');
+    await fp.waitForFunction(() => (window as unknown as { __studio: { page: () => Final } }).__studio.page().gallery.clock > 300, null, { timeout: 30_000 });
+    const playing = await now(fp);
+    check(playing.gallery.rate === 60 || playing.gallery.rate === 30, `then they play, at the rate this device holds (${playing.gallery.rate} a second, ${playing.gallery.cards} at once)`);
+    check((await sideways(fp)) === 0, 'the gallery does not scroll sideways');
+    // the ones further down are made when they come near
+    await fp.evaluate(() => document.querySelector('.st-card:last-child')!.scrollIntoView({ block: 'center' }));
+    await fp.waitForFunction(() => document.querySelector('.st-card:last-child')!.classList.contains('ready'), null, { timeout: 240_000 });
+    check(true, 'a clip further down is made when it is scrolled to');
+    await fp.evaluate(() => window.scrollTo(0, 0));
+    await fp.waitForFunction(() => !(window as unknown as { __studio: { page: () => Final } }).__studio.page().loading, null, { timeout: 240_000 });
+
+    // A CLIP OPENS ON ITS COVER, LOADS, THEN PLAYS
+    const firstCard = fp.locator('.st-card.ready .st-phone-open').first();
+    check((await firstCard.evaluate((b) => b.tagName)) === 'BUTTON' && /^Open [A-Z]\d{3}, /.test((await firstCard.getAttribute('aria-label')) ?? ''), 'a clip is a real key with a name');
+    await firstCard.click();
+    await fp.waitForSelector('.st-detail:not([hidden])');
+    const opening = await fp.evaluate(() => {
+      const d = document.querySelector<HTMLElement>('.st-detail')!;
+      const bar = d.querySelector<HTMLElement>('.st-load')!;
+      return { role: d.getAttribute('role'), modal: d.getAttribute('aria-modal'), loading: d.classList.contains('loading'), bar: bar.getAttribute('role'), focus: document.activeElement?.className ?? '' };
+    });
+    const early = await now(fp);
+    check(opening.role === 'dialog' && opening.modal === 'true', 'the open clip is a dialog');
+    check(opening.bar === 'progressbar' && (early.clip.ready || (opening.loading && early.clip.time === 0)), 'it shows that it is loading, and does not play yet');
+    check(/st-play-key/.test(opening.focus), 'the keyboard starts on Play');
+    await clipReady(fp);
+    const ready = await now(fp);
+    check(ready.clip.playing && (ready.clip.rate === 60 || ready.clip.rate === 30) && (ready.clip.width === 720 || ready.clip.width === 540), `once loaded it plays, at ${ready.clip.rate} a second and ${ready.clip.width} wide`);
+    check(!(await fp.locator('.st-detail').evaluate((d) => d.classList.contains('loading'))), 'and the loading line is gone');
+    const t1 = (await now(fp)).clip.time;
+    await fp.waitForTimeout(900);
+    const t2 = (await now(fp)).clip.time;
+    check(t2 > t1, `the clip moves (${Math.round(t1)} to ${Math.round(t2)} ms)`);
+    check((await fp.locator('.st-side-facts').textContent())!.split(' · ').length >= 3, 'what the clip is fits one line');
+    const folds = await fp.$$eval('.st-detail details.st-fold', (ds) => ds.map((d) => ({ id: d.getAttribute('data-fold'), open: (d as HTMLDetailsElement).open })));
+    check(folds.map((f) => f.id).join(',') === 'change,check,cover,words,files' && folds.filter((f) => f.open).map((f) => f.id).join(',') === 'change', `the rest is folded: ${folds.map((f) => f.id).join(', ')}`);
+    check(/^Check: all clear$/.test(((await fp.textContent('.st-detail details[data-fold="check"] > summary')) ?? '').trim()), 'the pre-flight check is one line when all is well');
+    check((await sideways(fp)) === 0, 'the open clip does not scroll sideways');
+
+    // Space or a tap pauses; then nothing ticks
+    await fp.keyboard.press('Space');
+    check(!(await now(fp)).clip.playing && (await fp.textContent('.st-play-key')) === 'Play', 'Space pauses');
+    await fp.waitForFunction(() => !(window as unknown as { __studio: { page: () => Final } }).__studio.page().clockOn, null, { timeout: 5_000 });
+    check(true, 'and a paused clip stops the clock: no frames are asked for');
+    await fp.locator('.st-big').click();
+    check((await now(fp)).clip.playing, 'a tap on the clip plays it again');
+    // ONE sound switch, wherever it is pressed
+    await fp.click('.st-clip-sound');
+    check((await fp.getAttribute('.st-sound-key', 'aria-pressed')) === 'false' && (await fp.textContent('.st-clip-sound')) === 'Muted', 'the clip\'s sound key is the page\'s sound key');
+    await fp.click('.st-clip-sound');
+    check((await fp.getAttribute('.st-sound-key', 'aria-pressed')) === 'true', 'and it turns back on');
+    // previous / next without going back to the gallery
+    const idBefore = await fp.textContent('.st-detail-id');
+    await fp.keyboard.press('ArrowRight');
+    await fp.waitForFunction((was) => document.querySelector('.st-detail-id')?.textContent !== was, idBefore, { timeout: 10_000 });
+    const idNext = await fp.textContent('.st-detail-id');
+    await clipReady(fp);
+    check(idNext !== idBefore && (await now(fp)).clip.playing, `the right arrow opens the next clip, which loads and plays (${idBefore} to ${idNext})`);
+    await fp.click('.st-step-keys .st-step:first-child');
+    await fp.waitForFunction((was) => document.querySelector('.st-detail-id')?.textContent === was, idBefore, { timeout: 10_000 });
+    check(true, 'and the "previous" key goes back');
+    await clipReady(fp);
+    await fp.keyboard.press('Escape');
+    await fp.waitForSelector('.st-detail', { state: 'hidden' });
+    check(await fp.evaluate((id) => document.activeElement?.getAttribute('aria-label')?.startsWith(`Open ${id},`) ?? false, idBefore), 'Escape closes it and the keyboard is back on that clip');
+
+    // LEFT ALONE, THE PREVIEWS REST (and the clock stops)
+    await fp.waitForFunction(() => (window as unknown as { __studio: { page: () => Final } }).__studio.page().clockOn, null, { timeout: 10_000 });
+    await fp.waitForFunction(() => !(window as unknown as { __studio: { page: () => Final } }).__studio.page().clockOn, null, { timeout: 70_000, polling: 500 });
+    check(true, 'after 45 seconds with no touch the previews rest: no frames are asked for');
+    await fp.mouse.move(120, 300);
+    await fp.waitForFunction(() => (window as unknown as { __studio: { page: () => Final } }).__studio.page().clockOn, null, { timeout: 5_000 });
+    check(true, 'and a touch wakes them');
+
+    // the library tools moved out of the way, into the Planner
+    check((await fp.locator('.st-view:not([hidden]) .st-library').count()) === 0, 'the library tools are not on the first page');
+    await fp.click('.st-tab:nth-child(2)');
+    check((await fp.locator('.st-view:not([hidden]) .st-library').count()) === 1 && (await fp.getByRole('button', { name: 'Find fresh moments' }).count()) === 1, 'they are in the Planner');
+    check(finalErrors.length === 0, `no page errors on the final page (${finalErrors.join(' | ')})`);
+    await last.close();
+
+    // THE SMALLEST PHONE: nothing scrolls sideways, at any stage
+    const tiny = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true });
+    const tp = await tiny.newPage();
+    await tp.goto(`http://localhost:${port}/`);
+    await opened(tp);
+    check((await sideways(tp)) === 0 && (await tp.locator('.st-generate').evaluate((g) => g.getBoundingClientRect().top)) < 568 / 2, 'at 320 px Generate is still in the top half and nothing scrolls sideways');
+    await tp.click('.st-change-key');
+    check((await sideways(tp)) === 0, 'nor with the choices open');
+    await choose(tp, 'How many', '3');
+    await tp.click('.st-generate');
+    await allReady(tp, 1);
+    check((await sideways(tp)) === 0, 'nor the gallery');
+    await tp.locator('.st-card.ready .st-phone-open').first().click();
+    await clipReady(tp);
+    check((await sideways(tp)) === 0, 'nor an open clip');
+    // (the showcase and the grid have bars of their own, closed here)
+    const keys = await tp.$$eval('.st-detail-bar button, .st-stage-keys button', (bs) => bs.filter((b) => (b as HTMLElement).offsetParent).map((b) => { const r = b.getBoundingClientRect(); return Math.min(r.width, r.height); }));
+    check(keys.length === 6, `the clip has its six keys: previous, next, Close, Play, Sound, Safe zones (${keys.length})`);
+    check(keys.every((k) => k >= 43.5), `and every key on the clip is a finger wide (smallest ${Math.min(...keys).toFixed(0)} px)`);
+    await tiny.close();
+
+    // REDUCED MOTION: stills, and a clip that waits for Play
+    const calm = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    const cp = await calm.newPage();
+    await cp.goto(`http://localhost:${port}/`);
+    await opened(cp);
+    await choose(cp, 'How many', '3');
+    await cp.click('.st-generate');
+    await allReady(cp, 1);
+    await cp.waitForFunction(() => !(window as unknown as { __studio: { page: () => Final } }).__studio.page().loading, null, { timeout: 240_000 });
+    await cp.waitForTimeout(1200);
+    const still = await now(cp);
+    check(still.gallery.clock === 0 && !still.clockOn, 'with reduced motion the previews are stills and nothing ticks');
+    await cp.locator('.st-card.ready .st-phone-open').first().click();
+    await clipReady(cp);
+    check(!(await now(cp)).clip.playing && (await cp.textContent('.st-play-key')) === 'Play', 'and an opened clip waits for Play');
+    await cp.click('.st-play-key');
+    check((await now(cp)).clip.playing, 'which still plays it when asked');
+    await calm.close();
   }
 
   // ---- A REAL EXPORT, through the same door the command line uses ---------------------------

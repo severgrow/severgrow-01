@@ -1,11 +1,14 @@
 // CONTENT STUDIO — the page (open to everyone; loaded by web/content/entry.ts).
 //
-// Generate -> a gallery of live previews in phone frames -> tap one to see it big, swap the hook,
-// re-roll the moment, check the safe zones -> Export and Post kit -> the Planner tab.
+// THE WHOLE PAGE IS ONE MOVE (owner, 2026-12-10: "make 'generate clips' be the first visible thing, but
+// lowkey - so it's easy to just tap and see what the engine does ... there's too much text"):
+// tap Generate -> real clips are dealt, turn over and play -> tap one -> post it. Everything else
+// (what to make, presets, the words to copy, the Planner) is folded away until it is wanted.
+// NOTHING PLAYS WHILE ANYTHING LOADS, and what plays is warmed first (src/studio/smooth.ts).
 // Everything shown is painted by `drawFrame` from a script built on real engine states.
 import './studio.css';
 import { loadLibrary } from './library.js';
-import { drawCover, drawFrame, loadArt } from './render.js';
+import { drawCover, drawFrame, loadArt, warmSharedArt } from './render.js';
 import type { StudioArt } from './render.js';
 import { coverOf, exportClip, exportSupport } from './export.js';
 import type { ExportResult, ExportSupport } from './export.js';
@@ -14,6 +17,8 @@ import { preflight } from './preflight.js';
 import { loadExtra, loadPageSounds, loadPrefs, loadState, saveExtra, savePageSounds, savePrefs, saveState } from './store.js';
 import { mountPageSound } from './page-sound.js';
 import { dealIn } from './deal.js';
+import { warmClip } from './warm.js';
+import { cardArtUrl } from '../ui/card-art.js';
 import { dressAsCard, fanOut } from './format-cards.js';
 import { mountGridPreview } from './grid-preview.js';
 import { mountReel } from './reel.js';
@@ -42,6 +47,8 @@ import { botCheck, postingCalendar, runway, runwayLine } from '../../../src/stud
 import { zipStore } from '../../../src/studio/zip.js';
 import { COUNTS, STARTERS, describePrefs, recipeFromQuery, recipeQuery, removePreset, savePreset, wantsShowcase, withLast } from '../../../src/studio/prefs.js';
 import type { PrefsBook, StudioPrefs } from '../../../src/studio/prefs.js';
+import { DRAW_BUDGET, FRAME_MS, artToRelease, bigPlan, fallingBehind, galleryPlan, resting, slowerBig, slowerGallery } from '../../../src/studio/smooth.js';
+import type { Rate } from '../../../src/studio/smooth.js';
 
 export type StudioHooks = {
   /** New players by link tag in the last 7 days, read from the admin page's data (null: no admin sign-in on this device). */
@@ -61,7 +68,14 @@ type Item = {
   reroll: number;
   /** A won clip ends on the planet (the board becomes a tile and lands there) unless this is off. */
   planetEnding: boolean;
+  /** On screen now (it may play), and near the screen (its boards are photographed). */
   visible: boolean;
+  near: boolean;
+  /** Its boards could not be photographed: the card offers "Try again". */
+  failed: boolean;
+  /** When its photographs were last made or shown: the longest unseen are let go first. */
+  seen: number;
+  /** Where on the gallery's own clock this clip began. */
   t0: number;
 };
 
@@ -186,17 +200,19 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   // THE GAME'S SOUNDS ON THE PAGE (owner, 2026-12-09, idea 5): page-sound.ts; one key turns them off
   let pageSounds = loadPageSounds();
   const sounds = mountPageSound(root, () => pageSounds);
-  const soundKey = h('button', { type: 'button', class: 'btn ghost st-btn small st-sound-key', 'aria-pressed': String(pageSounds), title: 'The game\'s own sounds on this page', text: pageSounds ? 'Sound on' : 'Sound off' });
+  const soundKey = h('button', { type: 'button', class: 'btn ghost st-btn small st-sound-key', 'aria-pressed': String(pageSounds), 'aria-label': 'Page sounds', title: 'The game\'s own sounds on this page', text: pageSounds ? 'Sound' : 'Muted' });
   const setPageSounds = (on: boolean): void => {
     pageSounds = on;
     savePageSounds(pageSounds);
-    soundKey.textContent = pageSounds ? 'Sound on' : 'Sound off';
+    soundKey.textContent = pageSounds ? 'Sound' : 'Muted';
     soundKey.setAttribute('aria-pressed', String(pageSounds));
+    paintStage();
   };
   soundKey.addEventListener('click', () => setPageSounds(!pageSounds));
   // "What is FUTASAKU?": the showcase reel, opening on How to Play (reel.ts, below)
-  const whatKey = h('button', { type: 'button', class: 'btn ghost st-btn small st-what-key', text: 'What is FUTASAKU?' });
-  const tabMake = h('button', { type: 'button', class: 'seg-btn st-tab', role: 'tab', text: 'Make clips' });
+  const whatKey = h('button', { type: 'button', class: 'btn ghost st-btn small st-what-key', 'aria-label': 'What is FUTASAKU?', title: 'What is FUTASAKU?' },
+    h('span', { class: 'st-what-long', text: 'What is FUTASAKU?' }), h('span', { class: 'st-what-short', 'aria-hidden': 'true', text: '?' }));
+  const tabMake = h('button', { type: 'button', class: 'seg-btn st-tab', role: 'tab', text: 'Clips' });
   const tabPlan = h('button', { type: 'button', class: 'seg-btn st-tab', role: 'tab', text: 'Planner' });
   tabMake.addEventListener('click', () => show('make'));
   tabPlan.addEventListener('click', () => show('plan'));
@@ -206,13 +222,13 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     h('div', { class: 'st-title' },
       h('img', { class: 'st-mark', src: WORDMARK_URL, alt: '', width: 96, height: 30 }),
       h('div', {}, h('h1', { class: 'st-word', text: 'FUTASAKU' }), h('p', { class: 'st-kicker', text: 'Content Studio' }))),
-    h('div', { class: 'st-head-keys' }, whatKey, soundKey, h('nav', { class: 'seg st-tabs', role: 'tablist', 'aria-label': 'Studio' }, tabMake, tabPlan)),
-    h('p', { class: 'st-sub', text: 'Real games, ready to post. Every clip is a real position from a real game, with the correct answer.' }),
+    h('div', { class: 'st-head-keys' }, h('nav', { class: 'seg st-tabs', role: 'tablist', 'aria-label': 'Studio' }, tabMake, tabPlan), soundKey, whatKey),
   );
   const makeView = h('section', { class: 'st-view' });
   const planView = h('section', { class: 'st-view', hidden: true });
-  const detail = h('section', { class: 'st-detail', hidden: true });
-  root.append(head, status, makeView, planView, detail);
+  const detail = h('section', { class: 'st-detail', hidden: true, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'One clip' });
+  root.append(head, makeView, planView, detail);
+  let placeStatus = (): void => {};
   const show = (which: 'make' | 'plan'): void => {
     makeView.hidden = which !== 'make';
     planView.hidden = which !== 'plan';
@@ -220,82 +236,150 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     tabPlan.classList.toggle('on', which === 'plan');
     tabMake.setAttribute('aria-selected', String(which === 'make'));
     tabPlan.setAttribute('aria-selected', String(which === 'plan'));
-    if (which === 'plan') paintPlanner();
+    if (which === 'plan') { planView.prepend(status); paintPlanner(); } else placeStatus();
+    wake();
   };
 
   // ---- the gallery ---------------------------------------------------------------------------
+  // A CLIP IS DEALT FACE DOWN, TURNS OVER, THEN PLAYS (owner, 2026-12-10: "ultra laggy at first. Make
+  // it load intentionally to load it up until smooth 60 video"). Only the clips near the screen are
+  // made: each one's boards are photographed and the clip is warmed (warm.ts) with nothing else
+  // moving, then its cover shows. When the last of them is ready they all play. The rest are made as
+  // they are scrolled to, and the ones longest out of sight are let go (src/studio/smooth.ts).
   let items: Item[] = [];
   const gallery = h('div', { class: 'st-gallery' });
-  const seen = new IntersectionObserver((entries) => {
+  const onScreen = new IntersectionObserver((entries) => {
     for (const e of entries) {
       const item = items.find((i) => i.card === e.target);
       if (item) item.visible = e.isIntersecting;
     }
-  }, { rootMargin: '120px' });
+    wake();
+  });
+  const nearScreen = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const item = items.find((i) => i.card === e.target);
+      if (item) item.near = e.isIntersecting;
+    }
+    void pump();
+  }, { rootMargin: '360px 0px' });
 
   const PREVIEW_W = 270;
-  const queue: Item[] = [];
+  const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Boards are being photographed for the gallery: nothing in it plays meanwhile. */
   let loading = false;
+  /** The deal's flight: no board is photographed under it. */
+  let dealt: Promise<void> = Promise.resolve();
+  let seenCount = 0;
+  /** What one preview frame costs on this device (ms), from the last clip warmed. */
+  let galleryCost: number = DRAW_BUDGET[60];
+  const paintCard = (item: Item, art: StudioArt): void => {
+    const g = item.canvas.getContext('2d')!;
+    const k = item.canvas.width / FRAME.w;
+    g.setTransform(k, 0, 0, k, 0, 0);
+    drawCover(g, item.script, art);
+  };
+  const letGo = (): void => {
+    const held = items.filter((i) => i.art).sort((x, y) => x.seen - y.seen);
+    const drop = new Set(artToRelease(held.map((i) => i.clip.id), new Set(items.filter((i) => i.near).map((i) => i.clip.id))));
+    for (const i of held) if (drop.has(i.clip.id) && i !== open) i.art = null;
+  };
   const pump = async (): Promise<void> => {
     if (loading) return;
     loading = true;
-    for (let item = queue.shift(); item; item = queue.shift()) {
-      if (!items.includes(item)) continue;
-      try {
-        item.art = await loadArt(item.script, 640);
-        item.card.classList.add('ready');
-      } catch (err) {
-        item.card.classList.add('failed');
-        note(`A preview could not be drawn: ${err instanceof Error ? err.message : String(err)}`);
+    let done = 0;
+    try {
+      await dealt;
+      for (;;) {
+        // an opened clip (or the showcase) loads alone; the gallery goes on when it closes
+        if (open || reel.isOpen) break;
+        const waiting = items.filter((i) => i.near && !i.art && !i.failed);
+        const item = waiting[0];
+        if (!item) break;
+        paintGenerate(`Dealing ${done + 1} of ${done + waiting.length}`);
+        try {
+          const art = await loadArt(item.script, 640);
+          if (!items.includes(item)) continue;
+          const cost = await warmClip(item.script, art, item.canvas.width, () => items.includes(item));
+          if (!items.includes(item)) continue;
+          galleryCost = cost;
+          item.art = art;
+          item.seen = ++seenCount;
+          item.t0 = galleryClock;
+          paintCard(item, art);
+          item.card.classList.add('ready');
+          item.card.removeAttribute('aria-busy');
+        } catch {
+          item.failed = true;
+          item.card.classList.add('failed');
+          item.card.removeAttribute('aria-busy');
+        }
+        done++;
       }
+    } finally {
+      loading = false;
+      paintGenerate();
+      letGo();
+      plan = null;
+      wake();
     }
-    loading = false;
   };
 
   // A CARD READS LIKE THE GAME (owner, 2026-12-09): the format's name in the menu's serif, then its
   // number and facts engraved small, as the game prints its quiet labels.
-  const tagsOf = (item: Item): string => [item.clip.id.toUpperCase(), item.clip.difficulty, item.script.endCard.win?.lost ? 'lost, a tile is taken on the planet' : item.script.endCard.win ? 'won, ends on the planet' : null, item.kept ? 'kept' : null].filter(Boolean).join(' · ');
+  const tagsOf = (item: Item): string => [item.clip.id.toUpperCase(), item.clip.difficulty, item.script.endCard.win?.lost ? 'lost' : item.script.endCard.win ? 'won' : null, item.kept ? 'kept' : null].filter(Boolean).join(' · ');
   const paintLabel = (el: Element, item: Item): void => {
     el.replaceChildren(h('span', { class: 'st-card-name', text: FORMAT_INFO[item.clip.format].name }), h('span', { class: 'st-card-tags', text: tagsOf(item) }));
   };
-  const labelOf = (item: Item): string => `${item.clip.id.toUpperCase()} · ${FORMAT_INFO[item.clip.format].name}${item.clip.difficulty ? ` · ${item.clip.difficulty}` : ''}${item.script.endCard.win?.lost ? ' · lost, a tile is taken on the planet' : item.script.endCard.win ? ' · won, ends on the planet' : ''}`;
 
   const makeItem = (clip: PlannedClip, moments: Moment[], kept: boolean): Item => {
     const script = buildScript(clip.format, moments, { number: clip.number, hookVariant: clip.hookVariant, set: clip.set ?? null });
     const canvas = h('canvas', { class: 'st-phone-screen', width: PREVIEW_W * 2, height: PREVIEW_W * 2 * (FRAME.h / FRAME.w) });
     const pick = h('input', { type: 'checkbox', class: 'st-pick', 'aria-label': `Select ${clip.id} for the ZIP` });
     const caption = h('p', { class: 'st-card-label' });
-    const hook = h('p', { class: 'st-card-hook' });
-    const card = h('article', { class: 'st-card' },
-      h('div', { class: 'st-phone' }, canvas, h('span', { class: 'st-phone-wait', text: 'Drawing…' }), h('label', { class: 'st-pick-wrap', title: 'Select for the ZIP' }, pick)),
-      h('div', { class: 'st-card-foot' }, h('div', { class: 'st-card-text' }, caption, hook)),
+    // the phone is a real key (the keyboard and a screen reader can open a clip); face down it shows
+    // the game's own card back, and the clip's picture comes over it when it is ready
+    const openKey = h('button', { type: 'button', class: 'st-phone-open', 'aria-label': `Open ${clip.id.toUpperCase()}, ${FORMAT_INFO[clip.format].name}`, 'data-sound': 'none' }, canvas);
+    openKey.style.setProperty('--st-back', `url("${cardArtUrl('back')}")`);
+    const retry = button('Try again', () => {
+      item.failed = false;
+      card.classList.remove('failed');
+      card.setAttribute('aria-busy', 'true');
+      void pump();
+    }, 'small st-retry');
+    const card = h('article', { class: 'st-card', 'aria-busy': 'true' },
+      h('div', { class: 'st-phone' }, openKey, retry, h('label', { class: 'st-pick-wrap', title: 'Select for the ZIP' }, pick)),
+      h('div', { class: 'st-card-foot' }, h('div', { class: 'st-card-text' }, caption)),
     );
-    const item: Item = { clip: { ...clip, hookText: script.hookText }, moments, script, kit: postKit(script), art: null, canvas, card, selected: false, kept, reroll: 0, planetEnding: true, visible: false, t0: performance.now() };
+    const item: Item = { clip: { ...clip, hookText: script.hookText }, moments, script, kit: postKit(script), art: null, canvas, card, selected: false, kept, reroll: 0, planetEnding: true, visible: false, near: false, failed: false, seen: 0, t0: 0 };
     paintLabel(caption, item);
-    hook.textContent = `"${script.hookText}"`;
     pick.addEventListener('change', () => {
       item.selected = pick.checked;
       card.classList.toggle('picked', pick.checked);
       paintBatchBar();
     });
-    canvas.addEventListener('click', () => openDetail(item));
-    seen.observe(card);
-    queue.push(item);
+    openKey.addEventListener('click', () => {
+      sounds.play('card');
+      openDetail(item);
+    });
+    onScreen.observe(card);
+    nearScreen.observe(card);
     return item;
   };
 
   const refreshCard = (item: Item): void => {
     paintLabel(item.card.querySelector('.st-card-label')!, item);
-    item.card.querySelector('.st-card-hook')!.textContent = `"${item.script.hookText}"`;
   };
 
   const setItems = (next: Item[]): void => {
-    for (const old of items) if (!next.includes(old)) seen.unobserve(old.card);
+    for (const old of items) {
+      if (next.includes(old)) continue;
+      onScreen.unobserve(old.card);
+      nearScreen.unobserve(old.card);
+    }
     items = next;
     gallery.replaceChildren(...items.map((i) => i.card));
-    empty.hidden = items.length > 0;
     paintBatchBar();
-    void pump();
+    plan = null;
   };
 
   /** Keep a clip: it joins the plan and its series number is spent. */
@@ -341,47 +425,137 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   };
   const reel = mountReel({
     clips: reelClips,
-    loadArt: (script) => loadArt(script, 1000),
+    // a showcase clip is warmed like any other before it plays, and the page learns its rate from it
+    loadArt: async (script) => {
+      const art = await loadArt(script, 1000);
+      const cost = await warmClip(script, art, 720, () => reel.isOpen);
+      bPlan = { ...bPlan, rate: bigPlan(cost).rate };
+      return art;
+    },
+    onPlay: () => wake(),
     soundOn: () => pageSounds,
     setSound: (on) => setPageSounds(on),
     bed: () => bedOn(),
-    onOpen: () => document.documentElement.classList.add('st-detail-open'),
-    onClose: () => document.documentElement.classList.remove('st-detail-open'),
+    onOpen: () => {
+      document.documentElement.classList.add('st-detail-open');
+      wake();
+    },
+    onClose: () => {
+      document.documentElement.classList.remove('st-detail-open');
+      void pump();
+      wake();
+    },
   });
   root.append(reel.el);
   whatKey.addEventListener('click', () => reel.open('starter'));
 
-  // one clock for every preview: only cards on screen are painted, at most 30 times a second
+  // ONE CLOCK, AND IT STOPS (owner, 2026-12-10: "smooth 60"; docs/VISUAL-CONVENTIONS.md: no idle
+  // loops). It runs only while something is moving: the showcase, an opened clip that is playing, or
+  // gallery clips on screen that are loaded, not resting and not waiting for a board. It plays at the
+  // rate the device holds (src/studio/smooth.ts): 60 where a frame fits, 30 where it does not, and it
+  // steps down by itself when frames come late. `wake()` starts it again; anything a person does wakes it.
+  let clockOn = false;
   let lastPaint = 0;
-  const tick = (now: number): void => {
+  let lastInput = performance.now();
+  /** The gallery's own clock (ms): it stands still while the gallery loads, rests or is covered. */
+  let galleryClock = 0;
+  let plan: { rate: Rate; cards: number; of: number } | null = null;
+  let bPlan: { rate: Rate; width: 720 | 540 } = { rate: 60, width: 720 };
+  const gaps: number[] = [];
+  let gapsOf = '';
+  const wake = (): void => {
+    if (clockOn) return;
+    clockOn = true;
     requestAnimationFrame(tick);
-    if (document.hidden || now - lastPaint < 33) return;
+  };
+  const galleryMoves = (now: number): boolean => !makeView.hidden && !loading && !reduced() && !resting(now, lastInput) && items.some((i) => i.visible && i.art);
+  const tick = (now: number): void => {
+    clockOn = false;
+    if (document.hidden) {
+      lastPaint = 0;
+      return;
+    }
+    const mode = reel.isOpen ? 'reel' : open ? 'clip' : 'gallery';
+    if (mode === 'gallery' && !galleryMoves(now)) {
+      lastPaint = 0;
+      return;
+    }
+    const showing = mode === 'gallery' ? items.filter((i) => i.visible && i.art) : [];
+    if (mode === 'gallery' && (!plan || plan.of !== showing.length)) plan = { ...galleryPlan(galleryCost, showing.length), of: showing.length };
+    const rate = mode === 'gallery' ? plan!.rate : bPlan.rate;
+    // not this frame: a 120 Hz screen, or a device playing at 30
+    if (lastPaint && now - lastPaint < FRAME_MS[rate] - 4) {
+      wake();
+      return;
+    }
+    const gap = lastPaint ? now - lastPaint : 0;
+    const dt = Math.min(gap, 100);
     lastPaint = now;
-    if (reel.isOpen) {
+    if (gapsOf !== mode) {
+      gapsOf = mode;
+      gaps.length = 0;
+    }
+    if (gap > 0 && gap < 400) gaps.push(gap);
+    if (gaps.length > 120) gaps.splice(0, 60);
+    if (mode === 'reel') {
       reel.paint(now);
+      if (bPlan.rate === 60 && fallingBehind(gaps, rate)) {
+        bPlan = { ...bPlan, rate: 30 };
+        gaps.length = 0;
+      }
+      wake();
       return;
     }
-    if (!detail.hidden) {
-      paintDetail(now);
+    if (mode === 'clip') {
+      paintDetail(dt);
+      if (!clipReady || !playing || showCover) {
+        lastPaint = 0;
+        return;
+      }
+      if (fallingBehind(gaps, rate)) {
+        const slower = slowerBig(bPlan);
+        if (slower) setBigPlan(slower);
+        gaps.length = 0;
+      }
+      wake();
       return;
     }
-    if (makeView.hidden) return;
-    for (const item of items) {
-      if (!item.visible || !item.art) continue;
+    galleryClock += dt;
+    for (const item of showing.slice(0, plan!.cards)) {
       const span = playedMs(item.script, speed()) + (item.script.loop ? 0 : 700);
-      const t = scriptTime(item.script, speed(), (now - item.t0) % span);
+      const t = scriptTime(item.script, speed(), Math.max(0, galleryClock - item.t0) % span);
       const g = item.canvas.getContext('2d')!;
       const k = item.canvas.width / FRAME.w;
       g.setTransform(k, 0, 0, k, 0, 0);
-      drawFrame(g, item.script, item.art, t);
+      drawFrame(g, item.script, item.art!, t);
+      item.seen = ++seenCount;
     }
+    if (fallingBehind(gaps, rate)) {
+      const slower = slowerGallery(plan!);
+      if (slower) {
+        plan = { ...slower, of: plan!.of };
+        // (so a new count of clips on screen is planned from what this device really held)
+        galleryCost = slower.rate === 30 && slower.cards === plan.of ? DRAW_BUDGET[60] / plan.of + 0.01 : DRAW_BUDGET[30] / slower.cards;
+      }
+      gaps.length = 0;
+    }
+    wake();
   };
-  requestAnimationFrame(tick);
+  // anything a person does wakes the clock, and counts as a touch for the gallery's rest
+  const touched = (): void => {
+    lastInput = performance.now();
+    wake();
+  };
+  for (const kind of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'input', 'click'] as const) root.addEventListener(kind, touched, { passive: true });
+  root.addEventListener('scroll', touched, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) wake();
+  });
 
   // ---- generate ------------------------------------------------------------------------------
   // WHAT TO MAKE, as the game's own choice keys (controls.ts): every format is one key, with the
   // thing it needs as its quiet line, so someone who has never seen the game can choose.
-  const WEEK_HINT = 'Spot the Move on most days, one satisfying loop, one comeback, one explainer; longer stories from eight clips up.';
+  const WEEK_HINT = 'A sensible mix for a week of posts.';
   const formatSelect = choice('Format', [{ value: 'week', text: 'Week mix', title: WEEK_HINT }, ...FORMATS.map((f) => ({ value: f, text: FORMAT_INFO[f].name, title: `Needs ${FORMAT_INFO[f].needs}.` }))], start.format, 'st-formats st-hand', dressAsCard);
   fanOut(formatSelect.el);
   const formatNote = h('p', { class: 'st-format-note' });
@@ -393,20 +567,20 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const movesWanted = (): 1 | 2 | 3 | undefined => (movesSelect.value === '1' ? 1 : movesSelect.value === '2' ? 2 : movesSelect.value === '3' ? 3 : undefined);
   // the four switches, the Settings sheet's own rows
   // the quiet background notes: on unless the owner turns them off (a clip mixed without them is re-mixed)
-  const bedRow = toggle('Background notes', "The game's own notes, very quiet under every clip.", start.bed);
+  const bedRow = toggle('Background notes', '', start.bed);
   const bedBox = bedRow.input;
   const bedOn = (): boolean => bedBox.checked;
   // won games first: their clips end on the planet (the board becomes a tile and lands there)
-  const wonRow = toggle('Won games first', 'A won clip ends on the planet: the board becomes a tile and lands there.', start.won);
+  const wonRow = toggle('Won games first', 'They end on the planet.', start.won);
   const wonBox = wonRow.input;
   // EXCITING MOVES ONLY, on unless the owner turns it off (owner, 2026-12-03: "a filter that will
   // narrow clips down to most exciting ones, so there's no wack weak moves on it -- unless they're
   // followed by a game changing move in either way"): see src/studio/excitement.ts
-  const excitingRow = toggle('Exciting moves only', 'No weak move, unless the very next one changes the game.', start.exciting);
+  const excitingRow = toggle('Exciting moves only', '', start.exciting);
   const excitingBox = excitingRow.input;
   // SHOW OFF THE EARNED SETS (owner, 2026-12-06, clip idea 4): every third clip of a series, you wear
   // Dune, Ocean or Void and the end card says at which level it is yours (src/studio/sets.ts).
-  const setsRow = toggle('New sets', 'Every third clip wears Dune, Ocean or Void, earned in the campaign.', start.sets);
+  const setsRow = toggle('New sets', 'Every third clip wears Dune, Ocean or Void.', start.sets);
   const setsBox = setsRow.input;
 
   const current = (): StudioPrefs => ({
@@ -421,8 +595,18 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     exciting: excitingBox.checked,
     sets: setsBox.checked,
   });
-  const generateKey = button('Generate', () => generate(), 'primary st-generate');
+  // GENERATE IS THE FIRST THING ON THE PAGE, AND QUIET (owner, 2026-12-10: "the first visible thing,
+  // but lowkey - so it's easy to just tap and see what the engine does"): the game's plain key, no
+  // glow, with what it will make in one line beside it and the recipe folded away under "Change".
+  const generateKey = button('Generate', () => generate(), 'st-generate');
   const recipeLine = h('p', { class: 'st-recipe-line', 'aria-live': 'polite' });
+  /** While boards are photographed the key says how far the deal is; otherwise what it will make. */
+  const paintGenerate = (dealing?: string): void => {
+    const n = Number(countSelect.value);
+    generateKey.textContent = dealing ?? `Generate ${n} clip${n === 1 ? '' : 's'}`;
+    if (dealing) generateKey.setAttribute('aria-busy', 'true');
+    else generateKey.removeAttribute('aria-busy');
+  };
   // the choices that do not apply are shown, but off: a week picks its own difficulty, and a single
   // format already says how many moves its clips show
   const paintRecipe = (): void => {
@@ -431,8 +615,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     diffSelect.disabled = week;
     formatNote.textContent = week ? WEEK_HINT : `Needs ${FORMAT_INFO[formatSelect.value as FormatId].needs}.`;
     const p = current();
-    generateKey.textContent = `Generate ${p.count} clip${p.count === 1 ? '' : 's'}`;
-    recipeLine.textContent = describePrefs(p);
+    if (!loading) paintGenerate();
+    // the count is on the key beside it
+    recipeLine.textContent = describePrefs(p).split(' · ').slice(1).join(' · ');
     paintPresets();
   };
   const remember = (): void => {
@@ -452,13 +637,13 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     wonBox.checked = p.won;
     excitingBox.checked = p.exciting;
     setsBox.checked = p.sets;
-    if (speed() !== speedWas) for (const i of items) i.t0 = performance.now();
+    if (speed() !== speedWas) for (const i of items) i.t0 = galleryClock;
     remember();
   };
   for (const c of [formatSelect, countSelect, movesSelect, diffSelect, fpsSelect]) c.onChange(remember);
   // how fast every clip plays, on the page and in the file (the same clip, only faster or slower)
   speedSelect.onChange(() => {
-    for (const i of items) i.t0 = performance.now();
+    for (const i of items) i.t0 = galleryClock;
     remember();
   });
   for (const box of [bedBox, wonBox, excitingBox, setsBox]) box.addEventListener('change', remember);
@@ -470,7 +655,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const recipeLink = (): string => `${location.origin}${location.pathname}?${recipeQuery(current())}`;
   const linkKey = button('Copy recipe link', () => {
     void copyText(recipeLink(), linkKey);
-    note(`The link opens the studio set to: ${describePrefs(current())}.`);
+    note('Link copied.');
   }, 'small st-link-key');
   const presetSave = h('form', { class: 'st-preset-save' }, presetName, h('button', { type: 'submit', class: 'btn ghost st-btn small', text: 'Save preset' }), linkKey);
   presetSave.addEventListener('submit', (e) => {
@@ -483,7 +668,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     book = savePreset(book, name, current());
     savePrefs(book);
     presetName.value = '';
-    note(`Saved "${name}" on this device: ${describePrefs(current())}.`);
+    note(`Saved "${name}" on this device.`);
     paintPresets();
   });
   const same = (a: StudioPrefs, b: StudioPrefs): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -495,7 +680,6 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       // a starting recipe sets what to make; it keeps the owner's own sound, speed, frame rate and sets
       use.addEventListener('click', () => {
         apply(kept ? prefs : { ...prefs, sets: now.sets, bed: now.bed, speed: now.speed, fps: now.fps });
-        note(`${name}: ${describePrefs(current())}.`);
       });
       if (!kept) return use;
       const drop = h('button', { type: 'button', class: 'btn ghost st-btn st-chip-drop', 'aria-label': `Remove the preset ${name}`, text: '×' });
@@ -509,8 +693,6 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     };
     presetRow.replaceChildren(...STARTERS.map((p) => chip(p.name, p.prefs, false)), ...book.presets.map((p) => chip(p.name, p.prefs, true)));
   }
-  const empty = h('p', { class: 'st-empty', text: 'Press Generate. Every clip is a real position from a real game, with the correct answer.' });
-
   const generate = (): void => {
     const format = formatSelect.value as FormatId | 'week';
     const count = Number(countSelect.value);
@@ -545,18 +727,22 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       }
     }
     setItems([...drafts, ...keptItems]);
-    // the new clips come into view: under the recipe they would wait off screen, and a clip is only
-    // drawn while it is on screen (the library line and its keys stay just above them)
-    if (drafts.length) (makeView.querySelector('.st-library') ?? gallery).scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    // and they are dealt from the Generate key as the game deals a hand (deal.ts), then "done"
-    if (drafts.length) void dealIn(drafts.map((d) => d.card), generateKey, sounds.play).then(() => sounds.play('done'));
-    note(skipped.length ? skipped.join(' ') : `${drafts.length} new clip${drafts.length === 1 ? '' : 's'}. Tap one to see it big. Nothing is saved until you export or keep it.`);
+    // the new clips come into view when the open recipe has pushed them off the screen
+    const top = tools.getBoundingClientRect().top;
+    if (drafts.length && top > innerHeight * 0.55) tools.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
+    // they are dealt from the Generate key as the game deals a hand (deal.ts), face down; only then
+    // are their boards photographed (the flight is never fought), and they turn over one by one
+    if (drafts.length) {
+      dealt = dealIn(drafts.map((d) => d.card), generateKey, sounds.play).then(() => sounds.play('done'));
+      void pump();
+    }
+    note(skipped.length ? skipped.join(' ') : drafts.length ? `${drafts.length} new clip${drafts.length === 1 ? '' : 's'}. Tap one.` : '');
   };
 
   // ---- batch export --------------------------------------------------------------------------
   const batchBar = h('div', { class: 'st-batch' });
-  const silentRow = toggle('Also a silent copy of each', '', false);
-  const answersRow = toggle('Also an answer clip for each Spot the Move', '', false);
+  const silentRow = toggle('Silent copies too', '', false);
+  const answersRow = toggle('Answer clips too', '', false);
   const silentToo = silentRow.input;
   const answersToo = answersRow.input;
   let busy = false;
@@ -568,26 +754,26 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       i.card.classList.toggle('picked', all);
     }
     paintBatchBar();
-  });
+  }, 'small');
   // THE PROFILE GRID BEFORE POSTING (owner, 2026-12-09, idea 7): grid-preview.ts
   const gridPreview = mountGridPreview(() => document.documentElement.classList.remove('st-detail-open'));
   root.append(gridPreview.el);
-  const showKey = button('Showcase', () => reel.open('page'), 'st-show-key');
+  const showKey = button('Showcase', () => reel.open('page'), 'small st-show-key');
   const gridKey = button('Grid preview', () => {
     document.documentElement.classList.add('st-detail-open');
-    gridPreview.open(items.map((i) => ({ id: i.clip.id, script: i.script, art: async () => (i.art ??= await loadArt(i.script, 640)) })));
-  }, 'st-grid-key');
+    gridPreview.open(items.map((i) => ({ id: i.clip.id, script: i.script, art: async () => i.art ?? (await loadArt(i.script, 640)) })));
+  }, 'small st-grid-key');
+  const tools = h('div', { class: 'st-tools', hidden: true }, showKey, gridKey);
   const paintBatchBar = (): void => {
     const chosen = items.filter((i) => i.selected);
     selectAll.textContent = items.length && chosen.length === items.length ? 'Select none' : 'Select all';
-    selectAll.hidden = items.length === 0;
-    gridKey.hidden = items.length === 0;
-    showKey.hidden = items.length === 0;
+    tools.hidden = items.length === 0;
     // the bar appears only when there is something to export, so it never sits over the previews
     batchBar.hidden = chosen.length === 0;
     const go = button(`Export ${chosen.length} as one ZIP`, () => void exportBatch(chosen), 'primary');
     go.disabled = !support.video || busy;
     batchBar.replaceChildren(
+      selectAll,
       silentRow.row,
       answersRow.row,
       go,
@@ -787,51 +973,60 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       worker.terminate();
       worker = null;
       findButton.textContent = 'Find fresh moments';
-      note('Stopped. What was found is kept on this device.');
+      note('Stopped. What was found is kept.');
       return;
     }
     worker = new Worker(new URL('./finder.worker.ts', import.meta.url), { type: 'module' });
     const request: FinderRequest = { firstSeed: Math.floor(Math.random() * 0xffffffff) >>> 0, games: 40 };
     let found = 0;
     findButton.textContent = 'Stop finding';
-    note('Playing 40 Hard-bot games in the background. You can keep working.');
+    note('Playing 40 games in the background.');
     worker.onmessage = (event: MessageEvent<FinderReply>): void => {
       const reply = event.data;
       const fresh = reply.moments.filter((m) => verifyMoment(m).ok && !find(m.id));
       found += fresh.length;
       if (fresh.length) extra = saveExtra([...extra, ...fresh]);
       paintRunway();
-      note(`Game ${reply.done} of ${reply.games}: ${reply.positions} positions scored, ${found} new moments so far.`);
+      note(`Game ${reply.done} of ${reply.games}: ${found} new moments.`);
       if (reply.done >= reply.games) {
         worker?.terminate();
         worker = null;
         findButton.textContent = 'Find fresh moments';
-        note(`Finished: ${found} new moments found and checked. The best are kept on this device.`);
+        note(`Finished: ${found} new moments.`);
       }
     };
     worker.postMessage(request);
-  });
+  }, 'small');
 
+  // WHAT IT MAKES, FOLDED AWAY: one dark-glass panel under "Change". What to make and how many, the
+  // four switches, the rarer choices, presets.
+  const recipe = h('section', { id: 'st-recipe', class: 'st-controls st-recipe', 'aria-label': 'What to make', hidden: true },
+    h('div', { class: 'st-group st-group-what' }, formatSelect.el, formatNote),
+    h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'How many' }), countSelect.el),
+    h('div', { class: 'st-switches' }, excitingRow.row, wonRow.row, setsRow.row, bedRow.row),
+    h('details', { class: 'st-more' }, h('summary', { text: 'More options' }),
+      h('div', { class: 'st-more-grid' },
+        h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Moves in a clip' }), movesSelect.el),
+        h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Difficulty' }), diffSelect.el),
+        h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Speed' }), speedSelect.el),
+        h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Frame rate' }), fpsSelect.el))),
+    h('div', { class: 'st-group st-group-presets' }, h('span', { class: 'st-label', text: 'Presets' }), presetRow, presetSave));
+  const changeKey = h('button', { type: 'button', class: 'btn ghost st-btn small st-change-key', 'aria-expanded': 'false', 'aria-controls': 'st-recipe', text: 'Change' });
+  changeKey.addEventListener('click', () => {
+    recipe.hidden = !recipe.hidden;
+    changeKey.setAttribute('aria-expanded', String(!recipe.hidden));
+    changeKey.textContent = recipe.hidden ? 'Change' : 'Done';
+    changeKey.classList.toggle('on', !recipe.hidden);
+  });
+  const startRow = h('div', { class: 'st-start' }, generateKey, h('div', { class: 'st-start-words' }, recipeLine, changeKey));
+  placeStatus = () => startRow.after(status);
   makeView.append(...kids(
-    // THE RECIPE (owner, 2026-12-09): one dark-glass panel. What to make and how many first, the four
-    // switches, the rarer choices folded away, presets, then the one key that makes the clips.
-    h('section', { class: 'st-controls st-recipe', 'aria-label': 'Make clips' },
-      h('div', { class: 'st-group st-group-what' }, h('span', { class: 'st-label', text: 'Make' }), formatSelect.el, formatNote),
-      h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'How many' }), countSelect.el),
-      h('div', { class: 'st-switches' }, excitingRow.row, wonRow.row, setsRow.row, bedRow.row),
-      h('details', { class: 'st-more' }, h('summary', { text: 'More options' }),
-        h('div', { class: 'st-more-grid' },
-          h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Moves in a clip' }), movesSelect.el),
-          h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Difficulty' }), diffSelect.el),
-          h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Speed' }), speedSelect.el),
-          h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Frame rate' }), fpsSelect.el))),
-      h('div', { class: 'st-group st-group-presets' }, h('span', { class: 'st-label', text: 'Presets' }), presetRow, presetSave),
-      h('div', { class: 'st-go' }, recipeLine, generateKey)),
-    // a browser that cannot make the video at all is told plainly; one that only writes the sound beside
-    // the video is told quietly, where the library's lines are (it still makes every clip)
-    !support.video ? h('p', { class: 'st-warn', text: `${support.reason} You can still browse, pick clips and copy captions here.` }) : null,
-    h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, support.video && !support.aac ? h('p', { class: 'st-hint st-sound-note', text: support.reason }) : null, h('div', { class: 'st-library-keys' }, findButton, showKey, gridKey, selectAll)),
-    empty,
+    startRow,
+    status,
+    recipe,
+    // a browser that cannot make the video at all is told plainly (it can still browse and copy)
+    !support.video ? h('p', { class: 'st-warn', text: support.reason }) : null,
+    tools,
     gallery,
     batchBar,
   ));
@@ -851,8 +1046,10 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   let bigArt: StudioArt | null = null;
   let playing = true;
   let clipTime = 0;
-  let lastNow = 0;
   let safeZones = false;
+  /** The open clip is ready to play: its big boards photographed, the clip warmed, its sound mixed. */
+  let clipReady = false;
+  let prepRun = 0;
   /** The big preview shows the cover picture instead of the clip (a still: painted once, not per frame). */
   let showCover = false;
   let coverPainted: { script: ClipScript; art: StudioArt; lines: boolean } | null = null;
@@ -860,7 +1057,6 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const covers = new WeakMap<ClipScript, File>();
   let audio: AudioContext | null = null;
   let voice: AudioBufferSourceNode | null = null;
-  let soundOn = false;
   let mixed: { script: ClipScript; buffer: AudioBuffer; lufs: number; peakDb: number; bed: boolean; speed: number } | null = null;
   const big = h('canvas', { class: 'st-big', width: 720, height: 1280 });
   const scrub = h('input', { type: 'range', class: 'st-scrub', min: 0, max: 1000, value: 0, 'aria-label': 'Time in the clip' });
@@ -876,7 +1072,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   };
   const startVoice = (): void => {
     stopVoice();
-    if (!soundOn || !audio || !mixed || !open || mixed.script !== open.script || !playing) return;
+    // ONE SOUND SWITCH for the whole page (owner, 2026-12-10, fewer things): the head's key, this
+    // panel's and the showcase's are the same switch
+    if (!pageSounds || !clipReady || !audio || !mixed || !open || mixed.script !== open.script || !playing || showCover) return;
     voice = audio.createBufferSource();
     voice.buffer = mixed.buffer;
     voice.connect(audio.destination);
@@ -896,11 +1094,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     if (open === item) mixed = { script: item.script, buffer, lufs: done.lufs, peakDb: done.peakDb, bed: withBed, speed: at };
   };
 
-  const paintDetail = (now: number): void => {
-    if (!open) return;
+  const paintDetail = (dt: number): void => {
+    if (!open || !clipReady) return;
     const item = open;
-    const dt = lastNow ? now - lastNow : 0;
-    lastNow = now;
     if (playing && !showCover) {
       clipTime += dt * speed();
       const span = item.script.durationMs + (item.script.loop ? 0 : 600 * speed());
@@ -924,6 +1120,79 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     }
     coverPainted = null;
     drawFrame(g, item.script, art, Math.min(clipTime, item.script.durationMs), { safeZones });
+  };
+  const setBigPlan = (next: { rate: Rate; width: 720 | 540 }): void => {
+    bPlan = next;
+    if (big.width === next.width) return;
+    big.width = next.width;
+    big.height = Math.round(next.width * (FRAME.h / FRAME.w));
+    coverPainted = null;
+  };
+
+  // AN OPENED CLIP LOADS ON PURPOSE, THEN PLAYS (owner, 2026-12-10: "load it up until smooth 60
+  // video"). Its cover shows at once, with a line of progress under it; behind that its boards are
+  // photographed big, the clip is warmed at the size it plays at (warm.ts) and its sound is mixed.
+  // Nothing moves meanwhile. Then it plays from its first frame, with its sound, at the rate this
+  // device holds.
+  const SOUND_WAIT_MS = 6000;
+  const loadFill = h('span', { class: 'st-load-fill' });
+  const loadBar = h('div', { class: 'st-load', role: 'progressbar', 'aria-label': 'Getting the clip ready', 'aria-valuemin': 0, 'aria-valuemax': 100 }, loadFill);
+  const setLoad = (p: number): void => {
+    loadFill.style.scale = `${p} 1`;
+    loadBar.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+  };
+  /** Who finds a puzzle clip's move (the bots are asked once per moment, inside the load, never while it plays). */
+  const botFacts = new Map<string, ReturnType<typeof botCheck>>();
+  const prepare = async (item: Item): Promise<void> => {
+    const run = ++prepRun;
+    const stale = (): boolean => run !== prepRun || open !== item;
+    clipReady = false;
+    stopVoice();
+    detail.classList.add('loading');
+    setLoad(0.06);
+    const g = big.getContext('2d')!;
+    const k = big.width / FRAME.w;
+    g.setTransform(k, 0, 0, k, 0, 0);
+    if (item.art) drawCover(g, item.script, item.art);
+    else {
+      g.fillStyle = '#07080a';
+      g.fillRect(0, 0, FRAME.w, FRAME.h);
+    }
+    if (pageSounds) {
+      audio ??= new AudioContext({ sampleRate: MIX_SAMPLE_RATE });
+      void audio.resume().catch(() => undefined);
+    }
+    // the sound is the slowest part (it is mixed on this thread), so its takes are fetched while the
+    // pictures load; it is waited for at the end, so that nothing heavy is left to run under the clip
+    const mix = pageSounds ? ensureMix(item).catch(() => undefined) : null;
+    try {
+      const art = await loadArt(item.script, 1300);
+      if (stale()) return;
+      setLoad(0.5);
+      const cost = await warmClip(item.script, art, 720, () => !stale(), (done, of) => setLoad(0.5 + 0.4 * (done / of)));
+      if (stale()) return;
+      bigArt = art;
+      setBigPlan(bigPlan(cost));
+      warmCover(item);
+      const first = item.moments[0];
+      if (first && (item.clip.format === 'spot' || item.clip.format === 'ab' || item.clip.format === 'blitz') && !botFacts.has(first.id)) botFacts.set(first.id, botCheck(first));
+      if (mix) await Promise.race([mix, new Promise((r) => setTimeout(r, SOUND_WAIT_MS))]);
+      if (stale()) return;
+    } catch (err) {
+      if (stale()) return;
+      note(`This clip could not be drawn: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    setLoad(1);
+    detail.classList.remove('loading');
+    clipReady = true;
+    clipTime = 0;
+    playing = !reduced();
+    lastPaint = 0;
+    gaps.length = 0;
+    paintSide(item);
+    paintStage();
+    startVoice();
+    wake();
   };
 
   /** Make the open clip's cover picture ahead of the tap (a share sheet only opens straight from one). */
@@ -976,23 +1245,32 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     item.clip = { ...item.clip, hookText: item.script.hookText, momentIds: item.moments.map((m) => m.id), difficulty: item.clip.format === 'spot' || item.clip.format === 'blitz' ? item.moments[0]!.difficulty : null };
     item.kit = postKit(item.script);
     refreshCard(item);
-    if (open === item) detailTitle.textContent = labelOf(item);
+    if (open === item) paintTitle(item);
     mixed = null;
     stopVoice();
+    if (item.kept) keep(item);
+    clipTime = 0;
     if (reloadArt) {
+      // another moment: its boards are photographed afresh, big ones now, the gallery's once the panel closes
       item.art = null;
       bigArt = null;
       item.card.classList.remove('ready');
-      item.art = await loadArt(item.script, 640);
-      item.card.classList.add('ready');
-      if (open === item) bigArt = await loadArt(item.script, 1300);
+      item.card.setAttribute('aria-busy', 'true');
+      if (open === item) {
+        paintSide(item);
+        await prepare(item);
+      } else void pump();
+      return;
     }
-    if (item.kept) keep(item);
-    clipTime = 0;
+    if (item.art) paintCard(item, item.art);
     if (open === item) {
       warmCover(item);
       paintSide(item);
-      if (soundOn) void ensureMix(item).then(startVoice);
+      if (pageSounds) void ensureMix(item).then(() => {
+        startVoice();
+        if (open === item) paintSide(item);
+      }, () => undefined);
+      wake();
     }
   };
 
@@ -1001,35 +1279,64 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     return h('div', { class: 'st-kit-row' }, h('div', { class: 'st-kit-text' }, h('span', { class: 'st-kit-label', text: label }), h('p', { text })), copy);
   };
 
+  // THE PANEL IS FOLDED (owner, 2026-12-10: "there's too much text. Simpler or less"): the clip, its
+  // few keys and the share bar are always there; everything else is a fold, closed until wanted
+  // (a fold remembers being opened while the page lives; the check opens by itself when a line is red).
+  const foldOpen: Record<string, boolean> = { change: true };
+  const fold = (id: string, title: string, ...children: Child[]): HTMLDetailsElement => {
+    const d = h('details', { class: 'st-more st-fold', 'data-fold': id }, h('summary', { text: title }), h('div', { class: 'st-fold-body' }, ...children));
+    d.open = foldOpen[id] ?? false;
+    d.addEventListener('toggle', () => {
+      foldOpen[id] = d.open;
+    });
+    return d;
+  };
+
+  // THE CLIP'S OWN KEYS, under it: play, sound, safe zones. Built once; `paintStage` writes their state.
+  const playKey = button('Pause', () => togglePlay(), 'small st-play-key');
+  const stageSound = button('Sound', () => {
+    setPageSounds(!pageSounds);
+    paintStage();
+    if (!pageSounds) {
+      stopVoice();
+      return;
+    }
+    const item = open;
+    if (!item) return;
+    audio ??= new AudioContext({ sampleRate: MIX_SAMPLE_RATE });
+    void audio.resume().catch(() => undefined);
+    void ensureMix(item).then(() => {
+      startVoice();
+      if (open === item) paintSide(item);
+    }, () => undefined);
+  }, 'small st-clip-sound');
+  stageSound.dataset.sound = 'none';
+  const safeKey = button('Safe zones', () => {
+    safeZones = !safeZones;
+    paintStage();
+  }, 'small st-safe-key');
+  const paintStage = (): void => {
+    playKey.textContent = playing ? 'Pause' : 'Play';
+    stageSound.textContent = pageSounds ? 'Sound' : 'Muted';
+    stageSound.setAttribute('aria-pressed', String(pageSounds));
+    safeKey.classList.toggle('on', safeZones);
+    safeKey.setAttribute('aria-pressed', String(safeZones));
+  };
+  /** Play or pause: the key, a tap on the clip itself, or the space bar. */
+  const togglePlay = (): void => {
+    if (!open || !clipReady) return;
+    playing = !playing;
+    paintStage();
+    if (playing) startVoice();
+    else stopVoice();
+    wake();
+  };
+
   const paintSide = (item: Item): void => {
     const hooks = hooksFor(item.clip.format, item.moments);
     const kit = item.kit;
     const checks = preflight(item.script, item.moments, mixed?.script === item.script && mixed.speed === speed() ? mixed : null, speed());
     const allGood = checks.every((c) => c.ok);
-    const playButton = button(playing ? 'Pause' : 'Play', () => {
-      playing = !playing;
-      playButton.textContent = playing ? 'Pause' : 'Play';
-      if (playing) startVoice();
-      else stopVoice();
-    });
-    const soundButton = button(soundOn ? 'Sound: on' : 'Sound: off', () => {
-      soundOn = !soundOn;
-      soundButton.textContent = soundOn ? 'Sound: on' : 'Sound: off';
-      if (!soundOn) {
-        stopVoice();
-        return;
-      }
-      audio ??= new AudioContext({ sampleRate: MIX_SAMPLE_RATE });
-      void audio.resume();
-      void ensureMix(item).then(() => {
-        startVoice();
-        if (open === item) paintSide(item);
-      });
-    });
-    const safeButton = button(safeZones ? 'Safe zones: on' : 'Safe zones: off', () => {
-      safeZones = !safeZones;
-      safeButton.textContent = safeZones ? 'Safe zones: on' : 'Safe zones: off';
-    });
     const coverButton = button(showCover ? 'Show the clip' : 'Show the cover', () => {
       showCover = !showCover;
       coverButton.textContent = showCover ? 'Show the clip' : 'Show the cover';
@@ -1037,19 +1344,16 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       if (showCover) stopVoice();
       else startVoice();
     }, showCover ? 'on' : '');
-    const fact = h('p', { class: 'st-fact', text: 'Asking the Easy, Medium and Hard bots…' });
     const puzzle = item.clip.format === 'spot' || item.clip.format === 'ab' || item.clip.format === 'blitz';
-    if (puzzle) {
-      setTimeout(() => {
-        if (open !== item) return;
-        const check = botCheck(item.moments[0]!);
-        const mark = (ok: boolean): string => (ok ? 'finds it' : 'misses it');
-        fact.replaceChildren(h('span', { text: `Who finds it: Easy bot ${mark(check.easy)} · Medium bot ${mark(check.medium)} · Hard bot ${mark(check.hard)}.` }));
-        if (check.line) {
-          const copy = button('Copy', () => void copyText(check.line!, copy), 'small');
-          fact.append(h('span', { class: 'st-fact-line', text: ` A true line for the caption: "${check.line}"` }), copy);
-        }
-      }, 60);
+    const found = puzzle ? botFacts.get(item.moments[0]!.id) : undefined;
+    const fact = h('p', { class: 'st-fact' });
+    if (found) {
+      const mark = (ok: boolean): string => (ok ? 'finds it' : 'misses it');
+      fact.append(h('span', { text: `Easy bot ${mark(found.easy)} · Medium bot ${mark(found.medium)} · Hard bot ${mark(found.hard)}.` }));
+      if (found.line) {
+        const copy = button('Copy', () => void copyText(found.line!, copy), 'small');
+        fact.append(h('span', { class: 'st-fact-line', text: ` "${found.line}"` }), copy);
+      }
     }
     const exportButton = (label: string, silent: boolean, answer: boolean): HTMLButtonElement => {
       const b = button(label, () => {
@@ -1069,13 +1373,13 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
             download(`${name}.mp4`, out.mp4, 'video/mp4');
             if (out.wav) download(`${name}.wav`, out.wav, 'audio/wav');
             if (!answer) keep(item);
-            note(`${name}.mp4 saved: ${out.frames} frames at ${out.fps} fps${out.lufs !== null ? `, sound at ${out.lufs} LUFS, peak ${out.peakDb} dB` : ', no sound'}.${out.sound === 'wav' ? ' The sound is in the WAV file beside it.' : ''}`);
+            note(`${name}.mp4 saved.${out.sound === 'wav' ? ' The sound is in the WAV file beside it.' : ''}`);
           })
           .catch((err: unknown) => note(`The export stopped: ${err instanceof Error ? err.message : String(err)}`))
           .finally(() => {
             busy = false;
           });
-      });
+      }, 'small');
       return b;
     };
     // THE SHARE BAR, at the foot of the panel under the thumb: one button per app, "Save video", and
@@ -1097,131 +1401,173 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       shareRow,
       saveButton,
       panelLine,
-      postedOn.length ? h('p', { class: 'st-hint', text: `Logged as posted on ${postedOn.join(' and ')}. Add its numbers in the Planner later.` }) : null,
+      postedOn.length ? h('p', { class: 'st-hint', text: `Logged as posted on ${postedOn.join(' and ')}.` }) : null,
     );
+    const facts = item.script.facts;
+    const ending = !item.script.endCard.win ? null : item.script.endCard.win.lost ? 'a tile is lost on the planet' : 'ends on the planet';
+    const wears = item.script.set ? `you wear ${EARNED_SETS.find((x) => x.id === item.script.set)!.name}` : null;
     side.replaceChildren(...kids(
-      h('p', { class: 'st-side-facts', text: `On ${item.script.facts.board}. The move: ${item.script.facts.answer}. Score ${item.script.facts.scoreBefore.join(':')} → ${item.script.facts.scoreAfter.join(':')}. ${(item.script.durationMs / 1000).toFixed(1)} seconds.` }),
-      item.script.set ? h('p', { class: 'st-hint st-set-line', text: `You wear ${EARNED_SETS.find((s) => s.id === item.script.set)!.name} in this clip, and its end card says how the set is earned. Post it only once the new sets are live in the game.` }) : null,
-      h('div', { class: 'st-row' }, playButton, soundButton, safeButton),
-      h('h3', { text: 'Hook (pick one to test)' }),
-      h('div', { class: 'st-hooks' }, ...hooks.map((lines, i) => {
-        const b = button(lines.join(' '), () => {
-          item.clip = { ...item.clip, hookVariant: i };
-          void rebuild(item, false);
-        }, i === item.script.hookVariant ? 'on' : '');
-        return b;
-      })),
-      h('div', { class: 'st-row' },
-        button('Re-roll the moment', () => {
-          item.reroll++;
-          const used = usedMomentIds(state);
-          for (const other of items) if (other !== item) for (const m of other.moments) used.add(m.id);
-          const picks = momentsFor(item.clip.format, pool(), used, item.reroll, item.clip.difficulty && item.clip.format === 'spot' ? { difficulty: item.clip.difficulty, exciting: excitingBox.checked } : { exciting: excitingBox.checked });
-          if (!picks) {
-            note(excitingBox.checked ? 'No other unused exciting moment fits this format. Turn off "Exciting moves only", or find fresh moments.' : 'No other unused moment fits this format. Find fresh moments.');
-            return;
-          }
-          item.moments = picks;
-          void rebuild(item, true);
-        }),
-        // the speed of every clip, here too: one tap steps to the next speed
-        button(`Speed: ${SPEEDS.find((sp) => sp.value === speed())!.name}`, () => {
-          const at = SPEEDS.findIndex((sp) => sp.value === speed());
-          speedSelect.value = String(SPEEDS[(at + 1) % SPEEDS.length]!.value);
-          remember();
-          stopVoice();
-          paintSide(item);
-          if (soundOn) void ensureMix(item).then(() => {
-            startVoice();
-            if (open === item) paintSide(item);
-          });
-        }, speed() === 1 ? '' : 'on'),
-        // a won game ends on the planet, and so does a lost one (there the tile is taken); one tap
-        // takes that ending off or puts it back
-        (item.script.facts.wins || item.script.facts.loses) && WIN_ENDING_FORMATS.includes(item.clip.format) ? button(!item.planetEnding ? 'Ending: plain card' : item.script.facts.loses ? 'Ending: tile lost on the planet' : 'Ending: tile to the planet', () => {
-          item.planetEnding = !item.planetEnding;
-          void rebuild(item, false);
-        }, item.planetEnding ? 'on' : '') : null,
-        item.kept ? null : button('Keep in the plan', () => {
-          keep(item);
-          paintSide(item);
-          note(`${item.clip.id} is kept. Its number will not be used again.`);
-        }),
-      ),
-      h('h3', { text: allGood ? 'Pre-flight check: all clear' : 'Pre-flight check: look at the red line' }),
-      h('ul', { class: 'st-checks' }, ...checks.map((c) => h('li', { class: c.ok ? 'ok' : 'bad' }, h('strong', { text: `${c.ok ? '✓' : '✗'} ${c.label}` }), h('span', { text: ` ${c.detail}` })))),
-      mixed?.script === item.script ? null : h('p', { class: 'st-hint', text: 'Turn the sound on to hear the mix and add the sound level to the check.' }),
-      h('h3', { text: 'Export' }),
-      !support.video ? h('p', { class: 'st-warn', text: support.reason }) : null,
-      h('div', { class: 'st-row' },
-        button('Export MP4', () => saveVideo(item)),
-        exportButton('Silent copy', true, false),
-        item.clip.format === 'spot' ? exportButton('Answer clip', false, true) : null,
-      ),
-      item.clip.format === 'spot' ? h('p', { class: 'st-hint', text: 'The answer clip is a short follow-up to post as a reply when people ask for the answer.' }) : null,
-      h('h3', { text: 'Cover picture' }),
-      h('p', { class: 'st-hint st-cover-hint', text: 'A picture of its own, made for your profile grid: the hook, the board at the clip\'s biggest moment and the clip\'s number all sit in the middle part that TikTok and Instagram show. The video itself is unchanged.' }),
-      h('div', { class: 'st-row' }, coverButton, button('Save cover picture', () => saveCover(item), 'st-cover-save')),
-      h('p', { class: 'st-hint', text: 'When you post, choose it as the cover: in TikTok under "Edit cover", then "Upload"; in Instagram under "Edit cover", from your camera roll. With "Safe zones" on, the cover shows what the grid keeps.' }),
-      h('h3', { text: 'Post kit' }),
-      puzzle ? fact : null,
-      h('p', { class: 'st-hint', text: 'Each app has its own words. The share buttons copy the right ones; these rows are for pasting by hand.' }),
-      copyRow(`For ${APP_NAME.tiktok}: caption + hashtags`, kit.forApp.tiktok.full),
-      copyRow(`For ${APP_NAME.tiktok}: pinned first comment`, kit.pinnedComment),
-      copyRow(`For ${APP_NAME.ig}: caption + hashtags`, kit.forApp.ig.full),
-      copyRow(`For ${APP_NAME.yt}: title`, kit.title),
-      copyRow(`For ${APP_NAME.yt}: description`, kit.forApp.yt.full),
-      kit.answerReply ? copyRow('Answer, to reply with later', kit.answerReply) : null,
-      copyRow('Caption alone', kit.caption),
-      copyRow('Hashtags alone', kit.hashtags.join(' ')),
-      h('p', { class: 'st-hint', text: 'An address in a caption cannot be tapped on Instagram or TikTok. Put one link in each profile, once:' }),
-      ...PLATFORMS.map((p) => copyRow(`Profile link for ${PLATFORM_NAME[p]}`, bioLink(p))),
-      ...PLATFORMS.map((p) => copyRow(`This clip's own link for ${PLATFORM_NAME[p]}`, kit.links[p])),
-      h('p', { class: 'st-hint', text: `New players from these links show on the admin page as "${sourceTagFor('tiktok', item.clip.id)}", "${sourceTagFor('yt', item.clip.id)}" and "${sourceTagFor('ig', item.clip.id)}".` }),
+      h('p', { class: 'st-side-facts', text: [facts.board, `${facts.scoreBefore.join(':')} → ${facts.scoreAfter.join(':')}`, `${(item.script.durationMs / 1000).toFixed(1)} s`, ending, wears].filter(Boolean).join(' · ') }),
+      fold('change', 'Change it',
+        h('div', { class: 'st-hooks', role: 'group', 'aria-label': 'Opening line' }, ...hooks.map((lines, i) => {
+          const b = button(lines.join(' '), () => {
+            item.clip = { ...item.clip, hookVariant: i };
+            void rebuild(item, false);
+          }, i === item.script.hookVariant ? 'on' : '');
+          return b;
+        })),
+        h('div', { class: 'st-row' },
+          button('Re-roll the moment', () => {
+            item.reroll++;
+            const used = usedMomentIds(state);
+            for (const other of items) if (other !== item) for (const m of other.moments) used.add(m.id);
+            const picks = momentsFor(item.clip.format, pool(), used, item.reroll, item.clip.difficulty && item.clip.format === 'spot' ? { difficulty: item.clip.difficulty, exciting: excitingBox.checked } : { exciting: excitingBox.checked });
+            if (!picks) {
+              note(excitingBox.checked ? 'No other exciting moment fits. Turn off "Exciting moves only", or find fresh moments in the Planner.' : 'No other moment fits. Find fresh moments in the Planner.');
+              return;
+            }
+            item.moments = picks;
+            void rebuild(item, true);
+          }, 'small'),
+          // the speed of every clip, here too: one tap steps to the next speed
+          button(`Speed: ${SPEEDS.find((sp) => sp.value === speed())!.name}`, () => {
+            const at = SPEEDS.findIndex((sp) => sp.value === speed());
+            speedSelect.value = String(SPEEDS[(at + 1) % SPEEDS.length]!.value);
+            remember();
+            stopVoice();
+            paintSide(item);
+            if (pageSounds) void ensureMix(item).then(() => {
+              startVoice();
+              if (open === item) paintSide(item);
+            }, () => undefined);
+          }, speed() === 1 ? 'small' : 'small on'),
+          // a won game ends on the planet, and so does a lost one (there the tile is taken); one tap
+          // takes that ending off or puts it back
+          (facts.wins || facts.loses) && WIN_ENDING_FORMATS.includes(item.clip.format) ? button(!item.planetEnding ? 'Ending: plain card' : facts.loses ? 'Ending: tile lost on the planet' : 'Ending: tile to the planet', () => {
+            item.planetEnding = !item.planetEnding;
+            void rebuild(item, false);
+          }, item.planetEnding ? 'small on' : 'small') : null,
+          item.kept ? null : button('Keep in the plan', () => {
+            keep(item);
+            paintSide(item);
+            note(`${item.clip.id} is kept.`);
+          }, 'small'),
+        )),
+      (() => {
+        // the check: one line when it is clear, open by itself when a line is red
+        const d = fold('check', allGood ? 'Check: all clear' : 'Check: look at the red line',
+          h('p', { class: 'st-hint', text: `The move: ${facts.answer}.` }),
+          h('ul', { class: 'st-checks' }, ...checks.map((c) => h('li', { class: c.ok ? 'ok' : 'bad' }, h('strong', { text: `${c.ok ? '✓' : '✗'} ${c.label}` }), h('span', { text: ` ${c.detail}` })))),
+          mixed?.script === item.script ? null : h('p', { class: 'st-hint', text: 'With the sound on, its level is checked too.' }));
+        if (!allGood) d.open = true;
+        return d;
+      })(),
+      fold('cover', 'Cover picture',
+        h('div', { class: 'st-row' }, coverButton, button('Save cover picture', () => saveCover(item), 'st-cover-save')),
+        h('p', { class: 'st-hint st-cover-hint', text: 'Made for your profile grid. When you post, choose it under "Edit cover".' })),
+      fold('words', 'Words to copy',
+        found ? fact : null,
+        copyRow(`For ${APP_NAME.tiktok}: caption + hashtags`, kit.forApp.tiktok.full),
+        copyRow(`For ${APP_NAME.tiktok}: pinned first comment`, kit.pinnedComment),
+        copyRow(`For ${APP_NAME.ig}: caption + hashtags`, kit.forApp.ig.full),
+        copyRow(`For ${APP_NAME.yt}: title`, kit.title),
+        copyRow(`For ${APP_NAME.yt}: description`, kit.forApp.yt.full),
+        kit.answerReply ? copyRow('Answer, to reply with later', kit.answerReply) : null,
+        copyRow('Caption alone', kit.caption),
+        copyRow('Hashtags alone', kit.hashtags.join(' ')),
+        h('p', { class: 'st-hint', text: 'A link in a caption cannot be tapped. Put one in each profile, once:' }),
+        ...PLATFORMS.map((p) => copyRow(`Profile link for ${PLATFORM_NAME[p]}`, bioLink(p))),
+        ...PLATFORMS.map((p) => copyRow(`This clip's own link for ${PLATFORM_NAME[p]}`, kit.links[p]))),
+      fold('files', 'More files',
+        !support.video ? h('p', { class: 'st-warn', text: support.reason }) : null,
+        h('div', { class: 'st-row' },
+          exportButton('Silent copy', true, false),
+          item.clip.format === 'spot' ? exportButton('Answer clip', false, true) : null),
+        item.clip.format === 'spot' ? h('p', { class: 'st-hint', text: 'The answer clip is a short reply for when people ask.' }) : null,
+        support.video && !support.aac ? h('p', { class: 'st-hint st-sound-note', text: support.reason }) : null),
       shareBar,
     ));
   };
 
   const openDetail = (item: Item): void => {
+    const first = !open;
     open = item;
     noteTarget = item;
     if (panelNote?.item !== item) panelNote = null;
     bigArt = null;
     mixed = null;
     clipTime = 0;
-    lastNow = 0;
     playing = true;
     showCover = false;
     coverPainted = null;
+    scrub.value = '0';
     detail.hidden = false;
     document.documentElement.classList.add('st-detail-open');
-    detailTitle.textContent = labelOf(item);
+    paintTitle(item);
+    stepKeys.hidden = items.length < 2;
     paintSide(item);
-    void loadArt(item.script, 1300).then((art) => {
-      if (open !== item) return;
-      bigArt = art;
-      warmCover(item);
-    });
-    if (soundOn) void ensureMix(item).then(startVoice);
+    paintStage();
+    // focus lands on Play, so Space pauses and Escape closes straight away
+    if (first) playKey.focus({ preventScroll: true });
+    void prepare(item);
   };
   const closeDetail = (): void => {
+    const was = open;
     noteTarget = null;
+    prepRun++;
+    clipReady = false;
     stopVoice();
+    void audio?.suspend().catch(() => undefined);
     open = null;
     bigArt = null;
     detail.hidden = true;
+    detail.classList.remove('loading');
     document.documentElement.classList.remove('st-detail-open');
-    for (const i of items) i.t0 = performance.now();
+    // back to where the person was, and the gallery goes on (a re-rolled clip is photographed now)
+    was?.card.querySelector<HTMLElement>('.st-phone-open')?.focus({ preventScroll: true });
+    void pump();
+    wake();
+  };
+  /** The clip before or after this one, without closing the panel. */
+  const step = (by: number): void => {
+    if (!open || items.length < 2) return;
+    const at = items.indexOf(open);
+    openDetail(items[(at + by + items.length) % items.length]!);
   };
   scrub.addEventListener('input', () => {
     if (!open) return;
     clipTime = (Number(scrub.value) / 1000) * open.script.durationMs;
     startVoice();
   });
+  big.addEventListener('click', () => togglePlay());
   const detailTitle = h('h2', { class: 'st-detail-title' });
-  detail.append(h('div', { class: 'st-detail-bar' }, detailTitle, button('Close', () => closeDetail(), 'st-close')), h('div', { class: 'st-stage' }, h('div', { class: 'st-phone big' }, big), scrub), side);
+  function paintTitle(item: Item): void {
+    detailTitle.replaceChildren(FORMAT_INFO[item.clip.format].name, h('span', { class: 'st-detail-id', text: item.clip.id.toUpperCase() }));
+  }
+  const closeKey = button('Close', () => closeDetail(), 'small st-close');
+  const stepKeys = h('div', { class: 'st-step-keys' },
+    h('button', { type: 'button', class: 'btn ghost st-btn small st-step', 'aria-label': 'Previous clip', text: '‹' }),
+    h('button', { type: 'button', class: 'btn ghost st-btn small st-step', 'aria-label': 'Next clip', text: '›' }));
+  stepKeys.children[0]!.addEventListener('click', () => step(-1));
+  stepKeys.children[1]!.addEventListener('click', () => step(1));
+  detail.append(
+    h('div', { class: 'st-detail-bar' }, detailTitle, h('div', { class: 'st-detail-keys' }, stepKeys, closeKey)),
+    h('div', { class: 'st-stage' }, h('div', { class: 'st-phone big' }, big, loadBar), scrub, h('div', { class: 'st-stage-keys' }, playKey, stageSound, safeKey)),
+    side);
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && open) closeDetail();
+    if (!open || reel.isOpen || gridPreview.isOpen) return;
+    const at = e.target as HTMLElement | null;
+    if (e.key === 'Escape') {
+      closeDetail();
+      return;
+    }
+    if (at?.closest('input, textarea, select')) return;
+    if (e.key === 'ArrowRight') step(1);
+    else if (e.key === 'ArrowLeft') step(-1);
+    else if (e.key === ' ' && !at?.closest('button, summary, a')) {
+      e.preventDefault();
+      togglePlay();
+    }
   });
 
   // ---- the planner ---------------------------------------------------------------------------
@@ -1265,20 +1611,19 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       });
     });
     planView.replaceChildren(...kids(
-      h('div', { class: 'st-panel st-working' }, h('h2', { text: "What's working" }), h('p', { class: 'st-recommend', text: recommend(state) }), h('p', { class: 'st-hint', text: 'The next "Generate a week" leans toward the formats and difficulty that do best here.' }),
+      h('div', { class: 'st-panel st-working' }, h('h2', { text: "What's working" }), h('p', { class: 'st-recommend', text: recommend(state) }),
         // THE PLANNER LEARNS WHICH HOOKS WIN (owner, 2026-12-06): what it found, or how it gets there
         ...(hookReport(state).length
           ? hookReport(state).map((line) => h('p', { class: 'st-recommend st-hook-line', text: line }))
-          : [h('p', { class: 'st-hint st-hook-line', text: 'Hook lines: each format tries its two or three opening lines in turn. Once every line of a format has two posts with views logged and one clearly brings more visits to the game, two of every three new clips open with it and the third keeps testing the others.' })])),
-      h('div', { class: 'st-panel' }, h('h2', { text: 'Generate a week' }), h('p', { class: 'st-hint', text: 'Spot the Move on most days, one satisfying loop, one comeback, one explainer, from eight clips up one longer Two Turns clip and from nine a Three Turns clip; mixed difficulty; never the same board or moment twice.' }),
+          : [h('p', { class: 'st-hint st-hook-line', text: 'Hook lines: each format tries its opening lines in turn. Once one clearly brings more visits, two of every three new clips open with it.' })])),
+      h('div', { class: 'st-panel' }, h('h2', { text: 'Generate a week' }),
         h('div', { class: 'st-row' }, weekCount.el, button('Generate a week', () => {
           formatSelect.value = 'week';
           countSelect.value = weekCount.value;
           remember();
           show('make');
           generate();
-        }, 'primary')),
-        h('p', { class: 'st-runway', text: runwayLine(runway(pool(), state)) })),
+        }, 'primary'))),
       h('div', { class: 'st-panel' }, h('h2', { text: 'Posting log' }),
         kept.length
           ? h('div', { class: 'st-log-form' }, clipSelect, platformSelect, dateField, ...Object.values(fields),
@@ -1287,9 +1632,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
               state = logPost(state, { clipId: clipSelect.value, platform: platformSelect.value as Platform, date: dateField.value || todayText(), views: n(fields.views), likes: n(fields.likes), comments: n(fields.comments), shares: n(fields.shares), visits: n(fields.visits) });
               persist();
               paintPlanner();
-              note('Saved. Type the newer numbers over the old ones any time.');
+              note('Saved.');
             }, 'primary'))
-          : h('p', { class: 'st-hint', text: 'Export or keep a clip first; then mark it as posted here.' }),
+          : h('p', { class: 'st-hint', text: 'Share or keep a clip first.' }),
         hooks.sources
           ? button('Fill in visits from the admin page', () => {
             void hooks.sources!().then((week) => {
@@ -1323,8 +1668,13 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
               }, 'small'))))))
           : null),
       h('div', { class: 'st-panel' }, table('By format', 'format'), table('By hook line', 'hook'), table('By difficulty', 'difficulty')),
+      // THE LIBRARY the clips come from, and more of it (moved here from the first screen, 2026-12-10)
+      h('div', { class: 'st-panel st-library' }, h('h2', { text: 'Library' }),
+        h('p', { class: 'st-hint st-library-line', text: `${pool().length} moments from ${library.games.toLocaleString('en')} games.` }),
+        runwayText,
+        h('div', { class: 'st-row' }, findButton)),
       h('div', { class: 'st-panel' }, h('h2', { text: 'Where this is kept' }),
-        h('p', { class: 'st-hint', text: 'The plan and the log are saved in this browser on this device only. Nothing about your posting is sent anywhere. Use Export to back it up or to move it to another device, and Import to load it there.' }),
+        h('p', { class: 'st-hint', text: 'The plan and the log are saved in this browser on this device only. Export backs them up; Import loads them.' }),
         h('div', { class: 'st-row' }, button('Export the plan', () => download(`futasaku-content-plan-${todayText()}.json`, JSON.stringify(state, null, 1), 'application/json')), h('label', { class: 'st-btn st-import' }, h('span', { text: 'Import a plan' }), importer))),
     ));
   };
@@ -1348,7 +1698,13 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   restoreKept();
   show('make');
   if (linked) note(`Opened with a shared recipe: ${describePrefs(current())}.`);
-  else note(state.clips.length ? `Welcome back: ${state.clips.length} kept clip${state.clips.length === 1 ? '' : 's'}. Press Generate for new ones.` : '');
+  // what every clip shares (cards, faces, grain, the planet) is made ready while the page is idle,
+  // so the first tap on Generate does not pay for it
+  const idle = (fn: () => void): void => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 2500 });
+    else setTimeout(fn, 600);
+  };
+  idle(() => void warmSharedArt());
   if (showOnLoad) {
     if (linked) generate();
     reel.open(linked ? 'page' : 'starter');
@@ -1360,7 +1716,12 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   (window as unknown as { __studio: unknown }).__studio = {
     ready: true,
     /** The page's own sounds and the showcase, for the browser suite. */
-    page: () => ({ plays: sounds.plays, soundStarted: sounds.started, reel: reel.now, reelOpen: reel.isOpen, gridOpen: gridPreview.isOpen }),
+    page: () => ({
+      plays: sounds.plays, soundStarted: sounds.started, reel: reel.now, reelOpen: reel.isOpen, gridOpen: gridPreview.isOpen,
+      // the loading and the clock (src/studio/smooth.ts)
+      loading, clockOn, gallery: { rate: plan?.rate ?? null, cards: plan?.cards ?? 0, clock: galleryClock, made: items.filter((i) => i.art).length, of: items.length },
+      clip: { open: !!open, ready: clipReady, playing, rate: bPlan.rate, width: big.width, time: clipTime },
+    }),
     library: () => ({ moments: pool().length, games: library.games, found: library.foundTotal }),
     plan: (count: number, saved: unknown, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean; sets?: boolean } = {}) => {
       const plan = planWeek(pool(), parseState(saved), count, today, o);

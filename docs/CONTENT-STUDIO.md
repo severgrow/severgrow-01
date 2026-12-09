@@ -364,6 +364,99 @@ changed; the clip engine is untouched.
   sound and closes its audio when closed, pauses while the tab is hidden; Escape and the arrow keys
   work. On a phone "Play FUTASAKU" sits on the first screen.
 
+## The final page: one move, loaded first, then smooth
+
+Owner, 2026-12-09: "when generating clip and previewing it's ultra laggy at first. Make it load
+intentionally to load it up until smooth 60 video. Make 'generate clips' be the first visible thing,
+but lowkey - so it's easy to just tap and see what the engine does. There's too much text. Simpler or
+less, optimise, narrow down a bit. Final version."
+
+**The vision.** The page is one move: tap **Generate**, real clips are dealt face down, turn over and
+play; tap one; post it. Everything else is folded away until asked for. Nothing plays while anything
+loads, what plays has been warmed first, and it plays at the rate the device actually holds. Only the
+page changed: the clip engine (`render.ts` `drawFrame`, capture, export) is untouched apart from one
+small export, `warmSharedArt`.
+
+**Why it was laggy.** Previews started playing while the other clips' boards were still being
+photographed on the same thread; an opened clip fetched its full-size art while it was already
+playing the small one; the painters' caches were cold for the first frames; three bots were asked
+about the clip on a timer just after it opened; and up to 28 kept clips were queued at page load.
+
+**Loading is a state** (`src/studio/smooth.ts`, pure and unit-tested; `web/src/studio/warm.ts`).
+
+- Generate deals every clip **face down** on the game's card back. Clips are then made one at a time,
+  and each is *warmed*: ten of its moments (three inside the ending, the costly part) are drawn into a
+  scratch canvas before it is shown. The key reads "Dealing 2 of 4" meanwhile. No preview moves until
+  the loading is done.
+- Only the clips **near the screen** are made; the rest are made when scrolled to, and the art of
+  clips far away is released (twelve are kept).
+- An opened clip shows its **cover** with a thin loading line, loads its full-size art, warms at the
+  size it will play, asks the bots, mixes its sound, and only then plays, picture and sound together
+  from the first frame.
+- **The rate is measured, not hoped for.** The warm-up's own frame times choose 60 a second at 720
+  wide, 30 at 720, or 30 at 540 (`bigPlan`), and how many previews move at once (`galleryPlan`). While
+  playing, a governor watches the last 45 frames; if a quarter arrive late it steps down once
+  (`fallingBehind`, `slowerBig`, `slowerGallery`). It never steps up mid-clip.
+- **One clock, and it stops.** One animation-frame loop drives the gallery, the open clip and the
+  showcase; it stops itself when nothing moves: paused clip, hidden tab, reduced motion, or 45 seconds
+  without a touch (`REST_AFTER_MS`). A touch wakes it.
+
+**Less on the page.**
+
+- Generate is the first key, in the quiet dark-glass finish (not the lit key). Under it one line says
+  what it will make, with "Change", which opens the whole recipe (formats, how many, switches, more
+  options, presets). The page opens with about twenty words.
+- The head is one row: Clips / Planner, Sound, and "?" for "What is FUTASAKU?" on a phone. The page's
+  message line sits under Generate, never above it.
+- A clip card is its picture, its name and one line (`P001 · easy · won`).
+- The open clip is the phone, Play / Sound / Safe zones, one line of facts, the share keys, and five
+  folds: Change it, Check ("Check: all clear" in one line, opened by itself when something is red),
+  Cover picture, Words to copy, More files. The page remembers which folds were open.
+- The library tools ("Find fresh moments", how many moments are left) moved to the Planner.
+
+**Ten more things, done on the way.**
+
+1. Clips are dealt face down and turn over as each is ready.
+2. An opened clip starts on its cover and plays in step with its sound once loaded.
+3. Only clips near the screen are made; far ones give their memory back.
+4. The 60 / 30 governor above.
+5. Previews rest after 45 seconds untouched, and the clock stops.
+6. The clip's panel is folded; the pre-flight check is one line when all is well.
+7. Tap the clip or press Space to pause; previous / next keys and the arrow keys step through clips.
+8. One Sound switch for the whole page (the clip's key and the head's key are the same switch).
+9. A clip is a real button with a name; the open clip is a dialog; focus goes in to Play and comes
+   back to the clip on Escape.
+10. "Try again" on a preview that failed; stills under reduced motion; the shared art is warmed while
+    the page is idle; the bots are asked inside the load, not on a timer after it.
+
+**Measured** (this container draws in software with no GPU, so every number is pessimistic; phone
+profile 390 x 844).
+
+| | Before | After |
+|---|---|---|
+| 4x slower CPU: first preview ready | 11.6 s | 14.8 s (warmed) |
+| 4x slower CPU: the page is settled | 121 s (all seven made at once) | 34 s (the four near the screen) |
+| 4x slower CPU: frames while clips are made | 4 a second, median 200 ms, 459 long tasks | nothing animates; median frame 17 ms, 109 long tasks |
+| Full speed: first preview, then the four near the screen | not measured | 4.1 s, 8.3 s |
+| Full speed: gallery playing | not measured | 59 frames a second, median 17 ms, worst 33 ms, no long task in 6 s |
+| Full speed: an opened clip's first 6 seconds | not measured | 57 frames a second, median 17 ms, worst 50 ms, one long task |
+| Full speed: an opened clip's loading | none (it played at once, and stuttered) | 4 to 8 s |
+| Idle page | clock always running | clock off |
+
+Notes on these numbers. In software the ending's planet costs 60 to 90 ms a frame, so here the plan
+settles on 30 a second at 540 wide; the 60-a-second plan needs a real GPU and has **not** been
+measured on a real phone. On the 4x-slowed profile the clip itself still cannot hold its rate (5 to 9
+frames a second): the loading removed the stalls, it cannot make the painter cheaper. Most of an
+opened clip's loading is its sound, which `audio.ts` mixes on the page's own thread (3 to 5 s here);
+its takes are fetched while the pictures load, and it is finished before the clip starts so that
+nothing heavy runs under it. Moving that mix to a worker is the next step if the wait is too long on
+a real phone.
+
+Tests rewritten for the owner's new layout: `web/e2e/content-studio.ts` (choices opened through
+"Change", folds opened before their keys, previews scrolled to) plus a new block for the final page;
+`tests/studio/smooth.test.ts`; one pinned line in `web/tests/studio-route.test.ts` ("New sets" hint
+shortened).
+
 ## Where it lives, and who can open it
 
 Owner, 2026-12-02: "it shouldn't even be on /test but separate page /content", and "make it

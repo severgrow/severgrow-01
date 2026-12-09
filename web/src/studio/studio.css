@@ -5,7 +5,10 @@
    menu's engraved Fragment Mono label; the one key that makes something (Generate, the app keys)
    keeps the game's "suggested" line and amber glow; a chosen key is pressed in, never ringed.
    Panels are the same dark glass with no frame and no inner dividers (docs/VISUAL-CONVENTIONS.md).
-   The backdrop is a still night sky: painted once, no animation, no filter. */
+   The backdrop is a still night sky: painted once, no animation, no filter.
+   ONE MOVE (owner, 2026-12-10: "generate clips be the first visible thing, but lowkey ... too much
+   text ... narrow down a bit"): a narrower page; the Generate key first and plain; what it makes, the
+   words to copy and the rest folded away until wanted. */
 html.st-detail-open { overflow: hidden; }
 .studio {
   --st-ink: #eeebe4;
@@ -28,7 +31,7 @@ html.st-detail-open { overflow: hidden; }
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
-  max-width: 1280px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: max(18px, env(safe-area-inset-top)) 20px 96px;
   color: var(--st-ink);
@@ -82,8 +85,17 @@ html.st-detail-open { overflow: hidden; }
 .studio .st-kicker {
   margin-top: 6px; font: var(--st-label); font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--st-amber);
 }
-.studio .st-sub { grid-column: 1 / -1; max-width: 44rem; color: var(--st-dim); font-size: .88rem; }
-.studio .st-status { min-height: 1.5em; margin: 12px 0 8px; color: var(--st-amber); font-size: .88rem; }
+.studio .st-status { margin: 0 0 12px; color: var(--st-amber); font-size: .84rem; }
+.studio .st-status:empty { display: none; }
+.studio .st-what-short { display: none; }
+.studio .st-detail-id { margin-left: .6em; font: var(--st-label); font-size: .7rem; letter-spacing: .12em; color: var(--st-dim); vertical-align: middle; }
+
+/* ---------- the first thing: Generate, quiet, and what it will make in one line ---------- */
+.studio .st-start { display: flex; gap: 12px 18px; align-items: center; margin: 18px 0 14px; }
+.studio .st-start-words { flex: 1 1 0; min-width: 0; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.studio .st-recipe-line { min-width: 0; color: var(--st-faint); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio .st-recipe[hidden], .studio .st-tools[hidden], .studio .st-step-keys[hidden] { display: none; }
+.studio .st-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: end; margin: 0 0 12px; }
 
 /* ---------- keys: the game's matte key, engraved ---------- */
 .studio .btn.st-btn {
@@ -110,7 +122,7 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
 .studio .btn.st-btn.primary:not(.link):active:not(:disabled) { box-shadow: var(--st-pressed), var(--st-glow) !important; }
 /* A chosen key is pressed into the glass: no ring, no other fill (owner, 2026-11-12: "no frame contour"). */
 .studio .btn.st-btn.on:not(.link) { box-shadow: var(--st-pressed) !important; color: var(--st-amber) !important; }
-.studio :is(.btn, .st-seg-btn, .st-field, .st-phone-screen, summary, .st-pick-wrap):focus-visible,
+.studio :is(.btn, .st-seg-btn, .st-field, .st-phone-open, .st-big, summary, .st-pick-wrap):focus-visible,
 .studio .st-switch input:focus-visible {
   outline: 2px solid var(--st-amber); outline-offset: 2px;
 }
@@ -175,7 +187,8 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
 
 /* ---------- switches: the Settings sheet's rows ---------- */
 .studio .st-switches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 28px; }
-.studio .row.switch-row.st-switch { min-height: 58px; gap: 14px; cursor: pointer; }
+.studio .row.switch-row.st-switch { min-height: 48px; gap: 14px; cursor: pointer; }
+.studio .st-switch-hint:empty { display: none; }
 .studio .st-switch-words { display: grid; gap: 1px; min-width: 0; }
 .studio .st-switch-name { color: var(--st-ink); font-size: .9rem; line-height: 1.3; }
 .studio .st-switch-hint { color: var(--st-faint); font-size: .75rem; line-height: 1.35; }
@@ -214,12 +227,7 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
 }
 .studio .st-preset-save { display: flex; flex-wrap: wrap; gap: 8px; }
 .studio .st-preset-name { flex: 1 1 12rem; min-width: 0; width: 12rem; max-width: 20rem; }
-.studio .st-go {
-  display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between;
-  padding-top: 4px;
-}
-.studio .st-recipe-line { flex: 1 1 18rem; min-width: 0; color: var(--st-dim); font-size: .82rem; }
-.studio .btn.st-btn.st-generate { min-height: 56px; padding: 0 30px; font-size: .95rem; letter-spacing: .14em; }
+.studio .btn.st-btn.st-generate { flex: none; min-height: 52px; min-width: 15.5rem; padding: 0 26px; font-size: .86rem; letter-spacing: .14em; }
 
 /* ---------- fields: a well pressed into the glass, no outline ---------- */
 .studio .st-field {
@@ -231,15 +239,7 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
 .studio .st-controls, .studio .st-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; align-items: center; }
 .studio .st-warn { margin: 8px 0; padding: 12px 16px; border-radius: 12px; background: rgba(60, 24, 18, .7); color: #ffc2ad; font-size: .88rem; }
 .studio .st-hint { color: var(--st-faint); font-size: .8rem; }
-.studio .st-library {
-  display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; justify-content: space-between; margin: 6px 0 16px;
-  color: var(--st-dim); font-size: .82rem;
-}
-.studio .st-library-line { flex: 1 1 20rem; }
-.studio .st-library-keys { display: flex; flex-wrap: wrap; gap: 8px; }
-.studio .st-sound-note { flex-basis: 100%; order: 3; }
 .studio .st-runway { color: var(--st-dim); font-size: .82rem; }
-.studio .st-empty { margin: 56px auto; max-width: 30rem; text-align: center; color: var(--st-dim); font-family: var(--st-serif); font-size: 1.05rem; }
 
 /* ---------- the gallery: each clip on a small phone ---------- */
 .studio .st-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 22px 16px; }
@@ -251,13 +251,21 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
   transition: box-shadow var(--ix-open, .15s);
 }
 .studio .st-card.picked .st-phone { box-shadow: 0 10px 28px rgba(0, 0, 0, .5), 0 0 0 2px #f5d8a466, var(--st-glow); }
-.studio .st-phone-screen, .studio .st-big { display: block; width: 100%; height: 100%; border-radius: 17px; background: #07080a; cursor: pointer; }
+/* A clip is dealt FACE DOWN: the phone shows the game's own card back until its boards are
+   photographed, then its picture comes over it (one short fade; nothing loops while it waits). */
+.studio .st-phone-open {
+  display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 17px; cursor: pointer;
+  background: var(--st-back, none) center / 46% auto no-repeat #07080a;
+}
+.studio .st-phone-screen { display: block; width: 100%; height: 100%; border-radius: 17px; background: #07080a; opacity: 0; transition: opacity .24s ease-out; }
+.studio .st-card.ready .st-phone-screen { opacity: 1; }
+.studio .st-big { display: block; width: 100%; height: 100%; border-radius: 17px; background: #07080a; cursor: pointer; }
+.studio .btn.st-btn.st-retry { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: none; }
+.studio .st-card.failed .btn.st-btn.st-retry { display: inline-flex; }
 .studio .st-phone-wait {
   position: absolute; inset: 0; display: grid; place-items: center; color: var(--st-faint); pointer-events: none;
   font: var(--st-label); letter-spacing: .1em; text-transform: uppercase;
 }
-.studio .st-card.ready .st-phone-wait { display: none; }
-.studio .st-card.failed .st-phone-wait { color: var(--st-red); }
 /* the ZIP tick: a round key in the phone's top corner */
 .studio .st-pick-wrap {
   position: absolute; top: 4px; right: 4px; z-index: 2; display: grid; place-items: center;
@@ -282,7 +290,6 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
   font: var(--st-label); font-size: .64rem; letter-spacing: .08em; text-transform: uppercase; color: var(--st-faint);
   overflow-wrap: anywhere;
 }
-.studio .st-card-hook { font-size: .76rem; color: var(--st-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- the batch bar ---------- */
 .studio .st-batch {
@@ -301,12 +308,24 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
 }
 .studio .st-detail[hidden], .studio .st-view[hidden], .studio .st-batch[hidden], .studio .st-btn[hidden] { display: none; }
 .studio .st-detail-bar { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
-.studio .st-detail-title { margin: 0; font-size: 1.15rem; }
+.studio .st-detail-title { margin: 0; min-width: 0; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio .st-detail-keys, .studio .st-step-keys { display: flex; gap: 6px; align-items: center; flex: none; }
+.studio .btn.st-btn.st-step { min-width: 44px; padding: 0; font-size: 1.25rem; letter-spacing: 0; line-height: 1; }
+/* THE CLIP LOADS ON PURPOSE: a hairline of progress across the foot of the phone, and its keys wait */
+.studio .st-load { position: absolute; left: 14%; right: 14%; bottom: 18px; height: 3px; border-radius: 2px; background: #f5edda24; overflow: hidden; display: none; }
+.studio .st-load-fill { display: block; width: 100%; height: 100%; background: var(--st-amber); transform-origin: 0 50%; scale: 0 1; transition: scale .2s ease-out; }
+.studio .st-detail.loading .st-load { display: block; }
+.studio .st-detail.loading :is(.st-scrub, .st-stage-keys) { opacity: .38; pointer-events: none; }
+.studio .st-stage-keys { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+/* the folds of the panel: the game's quiet row, closed until wanted */
+.studio .st-fold { margin: 8px 0; }
+.studio .st-fold-body { padding: 2px 14px 14px; }
+.studio .st-fold .st-kit-row { background: rgba(0, 0, 0, .22); }
 .studio .st-stage { display: flex; flex-direction: column; gap: 8px; align-items: center; min-height: 0; }
 .studio .st-phone.big { flex: 1 1 auto; min-height: 0; max-width: 100%; }
 .studio .st-scrub { width: 100%; max-width: 420px; min-height: 44px; accent-color: #f5d8a4; }
 .studio .st-side { overflow-y: auto; padding: 0 6px 0 2px; }
-.studio .st-side-facts { margin: 6px 0 12px; color: var(--st-dim); font-size: .84rem; }
+.studio .st-side-facts { margin: 4px 0 10px; color: var(--st-dim); font-size: .8rem; }
 .studio .st-hooks { display: grid; gap: 8px; }
 .studio .st-hooks .btn.st-btn {
   justify-content: start; text-align: left; white-space: normal; padding: 10px 14px; line-height: 1.3;
@@ -401,28 +420,30 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
 @media (max-width: 760px) {
   .studio { padding: max(14px, env(safe-area-inset-top)) 16px 96px; }
   .studio .st-head { grid-template-columns: minmax(0, 1fr); }
-  .studio .st-head-keys { flex-wrap: wrap; justify-content: stretch; }
+  .studio .st-head-keys { flex-wrap: nowrap; justify-content: stretch; }
+  .studio .st-what-long { display: none; }
+  .studio .st-what-short { display: inline; font-size: 1rem; }
+  .studio .btn.st-btn.st-what-key { flex: none; width: 44px; min-width: 44px; padding: 0; letter-spacing: 0; }
+  .studio .btn.st-btn.st-sound-key { flex: none; min-width: 0; padding: 0 12px; }
   .studio .st-reel { display: block; padding-top: 12px; }
   .studio .st-reel-phone { width: min(64vw, 300px, calc((100svh - 300px) * .5625)); min-width: 180px; }
   .studio .st-reel-about { max-width: none; margin-top: 14px; }
   .studio .btn.st-btn.st-reel-play { order: -1; }
   .studio .st-reel-brand { display: none; }
   .studio .btn.st-btn.st-reel-play { justify-self: stretch; }
-  .studio .st-head-keys .st-what-key { order: -1; flex-basis: 100%; }
-
-  .studio .seg.st-tabs { flex: 1 1 12rem; }
+  .studio .seg.st-tabs { flex: 1 1 0; min-width: 0; }
+  .studio .st-start { flex-direction: column; align-items: stretch; margin-top: 14px; }
+  .studio .btn.st-btn.st-generate { min-width: 0; }
   .studio .seg-btn.st-tab { flex: 1 1 0; min-width: 0; }
   .studio .st-hand .st-seg-btn.st-card-key { width: 80px; margin-left: -4px; rotate: calc(var(--fan) * 1deg); }
   .studio .st-recipe, .studio .st-panel { padding: 16px 14px; }
   .studio .st-switches { grid-template-columns: minmax(0, 1fr); }
-  .studio .st-go { flex-direction: column; align-items: stretch; }
-  .studio .st-recipe-line { flex: none; }
-  .studio .btn.st-btn.st-generate { width: 100%; }
   .studio .st-detail { display: block; overflow-y: auto; padding: 12px; }
   .studio .st-detail-bar { position: sticky; top: -12px; z-index: 2; margin: -12px -12px 10px; padding: 10px 12px; background: #070809; }
   .studio .st-stage { display: block; }
-  .studio .st-phone.big { width: min(72vw, 320px); margin: 0 auto; }
+  .studio .st-phone.big { width: min(72vw, 320px, calc((100svh - 250px) * .5625)); min-width: 200px; margin: 0 auto; }
   .studio .st-scrub { display: block; max-width: none; margin-top: 6px; }
+  .studio .st-stage-keys { margin: 2px 0 10px; }
   .studio .st-side { overflow: visible; padding-bottom: 0; }
   /* the phone's detail view scrolls as one page with 12 px of padding: the bar reaches the very foot */
   .studio .st-sharebar { bottom: -12px; margin-bottom: -12px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
@@ -435,6 +456,6 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
   .studio .st-mark { height: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .studio .st-seg-btn, .studio .st-phone, .studio .st-more > summary::before, .studio .st-card-face { transition: none; }
+  .studio .st-seg-btn, .studio .st-phone, .studio .st-more > summary::before, .studio .st-card-face, .studio .st-phone-screen, .studio .st-load-fill { transition: none; }
   .studio .btn.st-btn:active:not(:disabled) { translate: none; }
 }

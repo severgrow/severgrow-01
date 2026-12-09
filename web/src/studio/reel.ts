@@ -7,6 +7,10 @@
 // It paints from the page's one clock (main.ts `tick`), only while open and only while the tab is
 // shown; its sound is suspended with the tab and closed with the reel. Every clip is drawn by the
 // same `drawFrame` as the gallery: nothing here draws a board of its own.
+//
+// NOTHING LOADS WHILE A CLIP PLAYS (owner, 2026-12-10: "ultra laggy at first ... load it up until
+// smooth"): a clip is made ready whole (its boards, a warm-up, its sound) before its first frame, and
+// the next one is made ready only once this one has ended and stands still on its last frame.
 import { drawFrame } from './render.js';
 import type { StudioArt } from './render.js';
 import { mixSound } from './audio.js';
@@ -28,6 +32,8 @@ export type ReelHooks = {
   bed: () => boolean;
   onOpen: () => void;
   onClose: () => void;
+  /** A clip has just started (the page's clock is told, so it never sleeps through it). */
+  onPlay?: () => void;
 };
 export type Reel = {
   el: HTMLElement;
@@ -64,7 +70,7 @@ export const mountReel = (hooks: ReelHooks): Reel => {
   mark.alt = '';
   const word = el('h2', 'st-reel-word', 'FUTASAKU');
   const lines = el('ul', 'st-reel-lines');
-  for (const text of ['A card game for two, on a board of hexes.', 'Match cards. Place tiles. Bomb theirs.', 'Every clip here is a real game, played by the game.']) lines.append(el('li', '', text));
+  for (const text of ['A card game for two, on a board of hexes.', 'Every clip is a real game.']) lines.append(el('li', '', text));
   const play = el('a', 'btn st-btn primary st-reel-play', 'Play FUTASAKU');
   play.href = PLAY_URL;
   play.target = '_blank';
@@ -98,6 +104,9 @@ export const mountReel = (hooks: ReelHooks): Reel => {
   let index = 0;
   let art: StudioArt | null = null;
   let startAt: number | null = null;
+  /** The clip on screen has played to its end: its last frame stands, and the next is being made ready. */
+  let ended = false;
+  let waitTimer: ReturnType<typeof setTimeout> | null = null;
   let run = 0;
   let audio: AudioContext | null = null;
   let voice: AudioBufferSourceNode | null = null;
@@ -156,7 +165,12 @@ export const mountReel = (hooks: ReelHooks): Reel => {
     stopVoice();
     startAt = null;
     art = null;
-    wait.hidden = false;
+    ended = false;
+    // the last frame stands while the next clip is made; the wait is only said if it is a long one
+    if (waitTimer) clearTimeout(waitTimer);
+    waitTimer = setTimeout(() => {
+      if (mine === run && startAt === null) wait.hidden = false;
+    }, 700);
     label.textContent = `${index + 1} of ${list.length} · ${clip.label}`;
     canvas.setAttribute('aria-label', `${clip.label}, a real FUTASAKU game`);
     paintDots();
@@ -170,16 +184,13 @@ export const mountReel = (hooks: ReelHooks): Reel => {
       art = a;
       wait.hidden = true;
       startAt = performance.now();
+      hooks.onPlay?.();
       if (buffer && audio && hooks.soundOn()) {
         voice = audio.createBufferSource();
         voice.buffer = buffer;
         voice.connect(audio.destination);
         voice.start();
       }
-      // the next clip is made ready while this one plays
-      const after = list[(index + 1) % list.length]!.script;
-      void artOf(after);
-      if (hooks.soundOn()) void mixOf(after);
     }, () => {
       if (mine === run) label.textContent = `${clip.label} could not be drawn. Next one…`;
     });
@@ -247,14 +258,23 @@ export const mountReel = (hooks: ReelHooks): Reel => {
       if (root.hidden || startAt === null || !art) return;
       const clip = list[index]!;
       const elapsed = now - startAt;
-      if (elapsed >= playedMs(clip.script, 1) + BETWEEN_MS) {
+      const length = playedMs(clip.script, 1);
+      if (elapsed >= length + BETWEEN_MS) {
         go(index + 1);
         return;
+      }
+      if (ended) return;
+      if (elapsed >= length && list.length > 1) {
+        // the last frame is drawn once more and stands; only now is the next clip made ready
+        ended = true;
+        const after = list[(index + 1) % list.length]!.script;
+        void artOf(after).catch(() => undefined);
+        if (hooks.soundOn()) void mixOf(after);
       }
       const g = canvas.getContext('2d')!;
       const k = canvas.width / FRAME.w;
       g.setTransform(k, 0, 0, k, 0, 0);
-      drawFrame(g, clip.script, art, scriptTime(clip.script, 1, Math.min(elapsed, playedMs(clip.script, 1))));
+      drawFrame(g, clip.script, art, scriptTime(clip.script, 1, Math.min(elapsed, length)));
     },
     get isOpen() {
       return !root.hidden;

@@ -89,6 +89,9 @@ const sharedArt = (): Promise<Omit<StudioArt, 'scenes'>> => {
   return shared;
 };
 
+/** What every clip shares (the cards, the faces, the grain, the planet), made ready ahead of the first clip. */
+export const warmSharedArt = (): Promise<void> => sharedArt().then(() => undefined, () => undefined);
+
 /** Photograph every board a script needs. `boardPx` is the bitmap width (1800 for export). */
 export const loadArt = async (script: ClipScript, boardPx: number): Promise<StudioArt> => {
   const base = await sharedArt();
