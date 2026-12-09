@@ -452,6 +452,15 @@ its takes are fetched while the pictures load, and it is finished before the cli
 nothing heavy runs under it. Moving that mix to a worker is the next step if the wait is too long on
 a real phone.
 
+**The iPhone engine (WebKit), 2026-12-09.** The Linux WebKit build on the development machine
+aborts in its media library (GStreamer) as soon as the studio asks whether it can encode video; the
+version before this one dies the same way, so it is the build, not the page. With the media doors
+switched off in a throwaway script the page was walked by touch on the iPhone 13 profile: Generate,
+dealing, previews playing, a clip loading then playing, tap to pause, next clip, a fold, the choices;
+no sideways scroll anywhere and no page errors. That walk found one real fault, now fixed and held
+by a check: where the browser refuses a sound context, an opened clip stayed on its loading line for
+ever; it now plays silent. Sound, export and sharing have not been exercised on WebKit.
+
 Tests rewritten for the owner's new layout: `web/e2e/content-studio.ts` (choices opened through
 "Change", folds opened before their keys, previews scrolled to) plus a new block for the final page;
 `tests/studio/smooth.test.ts`; one pinned line in `web/tests/studio-route.test.ts` ("New sets" hint

@@ -1269,6 +1269,21 @@ try {
     await cp.click('.st-play-key');
     check((await now(cp)).clip.playing, 'which still plays it when asked');
     await calm.close();
+
+    // A BROWSER THAT REFUSES SOUND still shows the clip: it loads and plays silent (found on the
+    // iPhone engine, 2026-12-09: the clip used to stay on its loading line for ever)
+    const mute = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await mute.addInitScript(`window.AudioContext = function () { throw new Error('no sound here'); }; window.webkitAudioContext = window.AudioContext;`);
+    const mp = await mute.newPage();
+    await mp.goto(`http://localhost:${port}/`);
+    await opened(mp);
+    await choose(mp, 'How many', '1');
+    await mp.click('.st-generate');
+    await allReady(mp, 1);
+    await mp.locator('.st-card.ready .st-phone-open').first().click();
+    await clipReady(mp);
+    check((await now(mp)).clip.playing, 'a clip still loads and plays where the browser gives no sound');
+    await mute.close();
   }
 
   // ---- A REAL EXPORT, through the same door the command line uses ---------------------------

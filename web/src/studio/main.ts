@@ -1159,8 +1159,13 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       g.fillRect(0, 0, FRAME.w, FRAME.h);
     }
     if (pageSounds) {
-      audio ??= new AudioContext({ sampleRate: MIX_SAMPLE_RATE });
-      void audio.resume().catch(() => undefined);
+      // (a browser that will not give a sound context still shows the clip: it plays silent)
+      try {
+        audio ??= new AudioContext({ sampleRate: MIX_SAMPLE_RATE });
+        void audio.resume().catch(() => undefined);
+      } catch {
+        audio = null;
+      }
     }
     // the sound is the slowest part (it is mixed on this thread), so its takes are fetched while the
     // pictures load; it is waited for at the end, so that nothing heavy is left to run under the clip
