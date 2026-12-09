@@ -114,3 +114,45 @@ export const STARTERS: readonly Preset[] = Object.freeze([
   { name: 'Spot the move', prefs: { ...defaultPrefs(true), format: 'spot', count: 5 } },
   { name: 'Whole stories', prefs: { ...defaultPrefs(true), format: 'saga', count: 1, won: true } },
 ] satisfies Preset[]);
+
+// ---- A RECIPE IN A LINK (owner, 2026-12-09, idea 6) ------------------------------------------------
+// `?make=flip&n=3&won=1`: what to make and how many always, then only what differs from the page as
+// it first opens. Read field by field like a stored copy: a wrong value takes the default.
+const KEYS = ['make', 'n', 'moves', 'level', 'speed', 'fps', 'notes', 'won', 'exciting', 'sets'] as const;
+const bit = (on: boolean): string => (on ? '1' : '0');
+const valuesOf = (p: StudioPrefs): Record<(typeof KEYS)[number], string> => ({
+  make: p.format, n: String(p.count), moves: p.moves, level: p.difficulty, speed: String(p.speed), fps: String(p.fps),
+  notes: bit(p.bed), won: bit(p.won), exciting: bit(p.exciting), sets: bit(p.sets),
+});
+
+/** The query part of a recipe link (no "?"). */
+export const recipeQuery = (p: StudioPrefs): string => {
+  const mine = valuesOf(p);
+  const base = valuesOf(defaultPrefs(true));
+  return KEYS.filter((k) => k === 'make' || k === 'n' || mine[k] !== base[k]).map((k) => `${k}=${encodeURIComponent(mine[k])}`).join('&');
+};
+
+/** The recipe a page address carries, or null when it carries none (no `make`). */
+export const recipeFromQuery = (search: string, setsLive: boolean): StudioPrefs | null => {
+  const q = new URLSearchParams(search);
+  if (!q.has('make')) return null;
+  const flagOf = (k: string): boolean | undefined => (q.get(k) === '1' ? true : q.get(k) === '0' ? false : undefined);
+  return parsePrefs({
+    format: q.get('make'),
+    count: Number(q.get('n')),
+    moves: q.get('moves'),
+    difficulty: q.get('level'),
+    speed: Number(q.get('speed')),
+    fps: Number(q.get('fps')),
+    bed: flagOf('notes'),
+    won: flagOf('won'),
+    exciting: flagOf('exciting'),
+    sets: flagOf('sets'),
+  }, setsLive);
+};
+
+/** `?show` (or `show=1`) opens the showcase reel. */
+export const wantsShowcase = (search: string): boolean => {
+  const q = new URLSearchParams(search);
+  return q.has('show') && q.get('show') !== '0';
+};

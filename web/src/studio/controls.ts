@@ -12,12 +12,14 @@ export type Choice = {
 };
 
 export type ChoiceOption = { value: string; text: string; title?: string };
+/** Dresses one key after it is built (the format cards wear a game card's face: format-cards.ts). */
+export type Dress = (key: HTMLButtonElement, option: ChoiceOption) => void;
 
 /**
  * One radiogroup of keys. The keyboard works as a radiogroup does: one tab stop, the arrow keys
  * move the choice. `label` is its accessible name (the page's tests and screen readers find it so).
  */
-export const choice = (label: string, options: readonly ChoiceOption[], initial: string, cls = ''): Choice => {
+export const choice = (label: string, options: readonly ChoiceOption[], initial: string, cls = '', dress?: Dress): Choice => {
   const el = document.createElement('div');
   el.className = `seg st-seg ${cls}`.trim();
   el.setAttribute('role', 'radiogroup');
@@ -33,6 +35,7 @@ export const choice = (label: string, options: readonly ChoiceOption[], initial:
     b.dataset.value = o.value;
     b.textContent = o.text;
     if (o.title) b.title = o.title;
+    dress?.(b, o);
     b.addEventListener('click', () => pick(o.value, true));
     b.addEventListener('keydown', (e) => {
       const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;

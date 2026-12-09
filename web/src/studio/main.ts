@@ -11,7 +11,14 @@ import { coverOf, exportClip, exportSupport } from './export.js';
 import type { ExportResult, ExportSupport } from './export.js';
 import { mixSound } from './audio.js';
 import { preflight } from './preflight.js';
-import { loadExtra, loadPrefs, loadState, saveExtra, savePrefs, saveState } from './store.js';
+import { loadExtra, loadPageSounds, loadPrefs, loadState, saveExtra, savePageSounds, savePrefs, saveState } from './store.js';
+import { mountPageSound } from './page-sound.js';
+import { dealIn } from './deal.js';
+import { dressAsCard, fanOut } from './format-cards.js';
+import { mountGridPreview } from './grid-preview.js';
+import { mountReel } from './reel.js';
+import type { ReelClip, ReelMode } from './reel.js';
+import { SHOWCASE_FORMATS, reelOrder } from '../../../src/studio/showcase.js';
 import { choice, toggle } from './controls.js';
 import { WORDMARK_URL } from '../player/branding.js';
 import type { FinderReply, FinderRequest } from './finder.worker.js';
@@ -33,7 +40,7 @@ import type { ShareTarget, ShareView } from '../../../src/studio/share.js';
 import type { PostKit } from '../../../src/studio/postkit.js';
 import { botCheck, postingCalendar, runway, runwayLine } from '../../../src/studio/extras.js';
 import { zipStore } from '../../../src/studio/zip.js';
-import { COUNTS, STARTERS, describePrefs, removePreset, savePreset, withLast } from '../../../src/studio/prefs.js';
+import { COUNTS, STARTERS, describePrefs, recipeFromQuery, recipeQuery, removePreset, savePreset, wantsShowcase, withLast } from '../../../src/studio/prefs.js';
 import type { PrefsBook, StudioPrefs } from '../../../src/studio/prefs.js';
 
 export type StudioHooks = {
@@ -176,6 +183,19 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     }
     status.textContent = text;
   };
+  // THE GAME'S SOUNDS ON THE PAGE (owner, 2026-12-09, idea 5): page-sound.ts; one key turns them off
+  let pageSounds = loadPageSounds();
+  const sounds = mountPageSound(root, () => pageSounds);
+  const soundKey = h('button', { type: 'button', class: 'btn ghost st-btn small st-sound-key', 'aria-pressed': String(pageSounds), title: 'The game\'s own sounds on this page', text: pageSounds ? 'Sound on' : 'Sound off' });
+  const setPageSounds = (on: boolean): void => {
+    pageSounds = on;
+    savePageSounds(pageSounds);
+    soundKey.textContent = pageSounds ? 'Sound on' : 'Sound off';
+    soundKey.setAttribute('aria-pressed', String(pageSounds));
+  };
+  soundKey.addEventListener('click', () => setPageSounds(!pageSounds));
+  // "What is FUTASAKU?": the showcase reel, opening on How to Play (reel.ts, below)
+  const whatKey = h('button', { type: 'button', class: 'btn ghost st-btn small st-what-key', text: 'What is FUTASAKU?' });
   const tabMake = h('button', { type: 'button', class: 'seg-btn st-tab', role: 'tab', text: 'Make clips' });
   const tabPlan = h('button', { type: 'button', class: 'seg-btn st-tab', role: 'tab', text: 'Planner' });
   tabMake.addEventListener('click', () => show('make'));
@@ -186,7 +206,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     h('div', { class: 'st-title' },
       h('img', { class: 'st-mark', src: WORDMARK_URL, alt: '', width: 96, height: 30 }),
       h('div', {}, h('h1', { class: 'st-word', text: 'FUTASAKU' }), h('p', { class: 'st-kicker', text: 'Content Studio' }))),
-    h('nav', { class: 'seg st-tabs', role: 'tablist', 'aria-label': 'Studio' }, tabMake, tabPlan),
+    h('div', { class: 'st-head-keys' }, whatKey, soundKey, h('nav', { class: 'seg st-tabs', role: 'tablist', 'aria-label': 'Studio' }, tabMake, tabPlan)),
     h('p', { class: 'st-sub', text: 'Real games, ready to post. Every clip is a real position from a real game, with the correct answer.' }),
   );
   const makeView = h('section', { class: 'st-view' });
@@ -296,9 +316,40 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   // customisable"): the page opens as it was left on this device, and a set of settings can be kept
   // under a name (src/studio/prefs.ts). Nothing here changes how a clip is built.
   let book: PrefsBook = loadPrefs(SETS_LIVE);
-  const start = book.last;
+  // A RECIPE LINK (owner, 2026-12-09, idea 6): `?make=flip&n=3` opens the page set up so, on any device
+  const linked = recipeFromQuery(location.search, SETS_LIVE);
+  const start = linked ?? book.last;
   const speedSelect = choice('Speed', SPEEDS.map((sp) => ({ value: String(sp.value), text: `${sp.value}×`, title: sp.name })), String(start.speed));
   const speed = (): number => cleanSpeed(speedSelect.value);
+
+  // THE SHOWCASE REEL (owner, 2026-12-09, ideas 4 and 8): reel.ts. Its clips are real clips, built as
+  // the gallery builds them; they take no series number and are not kept in the plan.
+  const reelClip = (format: FormatId, used: Set<string>): ReelClip | null => {
+    const picks = momentsFor(format, pool(), used, 0, { won: format !== 'howto', exciting: true }) ?? momentsFor(format, pool(), used, 0, {});
+    if (!picks) return null;
+    for (const m of picks) used.add(m.id);
+    return { script: buildScript(format, picks, { number: 1, hookVariant: 0, set: null }), label: FORMAT_INFO[format].name };
+  };
+  const reelClips = (mode: ReelMode): ReelClip[] => {
+    const used = new Set<string>();
+    if (mode === 'page' && items.length) {
+      return reelOrder(items.map((i) => i.clip.format))
+        .map((i) => (i < 0 ? reelClip('howto', used) : { script: items[i]!.script, label: FORMAT_INFO[items[i]!.clip.format].name }))
+        .filter((c): c is ReelClip => !!c);
+    }
+    return SHOWCASE_FORMATS.map((f) => reelClip(f, used)).filter((c): c is ReelClip => !!c);
+  };
+  const reel = mountReel({
+    clips: reelClips,
+    loadArt: (script) => loadArt(script, 1000),
+    soundOn: () => pageSounds,
+    setSound: (on) => setPageSounds(on),
+    bed: () => bedOn(),
+    onOpen: () => document.documentElement.classList.add('st-detail-open'),
+    onClose: () => document.documentElement.classList.remove('st-detail-open'),
+  });
+  root.append(reel.el);
+  whatKey.addEventListener('click', () => reel.open('starter'));
 
   // one clock for every preview: only cards on screen are painted, at most 30 times a second
   let lastPaint = 0;
@@ -306,6 +357,10 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     requestAnimationFrame(tick);
     if (document.hidden || now - lastPaint < 33) return;
     lastPaint = now;
+    if (reel.isOpen) {
+      reel.paint(now);
+      return;
+    }
     if (!detail.hidden) {
       paintDetail(now);
       return;
@@ -327,7 +382,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   // WHAT TO MAKE, as the game's own choice keys (controls.ts): every format is one key, with the
   // thing it needs as its quiet line, so someone who has never seen the game can choose.
   const WEEK_HINT = 'Spot the Move on most days, one satisfying loop, one comeback, one explainer; longer stories from eight clips up.';
-  const formatSelect = choice('Format', [{ value: 'week', text: 'Week mix', title: WEEK_HINT }, ...FORMATS.map((f) => ({ value: f, text: FORMAT_INFO[f].name, title: `Needs ${FORMAT_INFO[f].needs}.` }))], start.format, 'st-formats');
+  const formatSelect = choice('Format', [{ value: 'week', text: 'Week mix', title: WEEK_HINT }, ...FORMATS.map((f) => ({ value: f, text: FORMAT_INFO[f].name, title: `Needs ${FORMAT_INFO[f].needs}.` }))], start.format, 'st-formats st-hand', dressAsCard);
+  fanOut(formatSelect.el);
   const formatNote = h('p', { class: 'st-format-note' });
   const countSelect = choice('How many', COUNTS.map((n) => ({ value: String(n), text: String(n) })), String(start.count));
   const diffSelect = choice('Difficulty', ['any', 'easy', 'medium', 'hard'].map((d) => ({ value: d, text: d === 'any' ? 'Any' : `${d[0]!.toUpperCase()}${d.slice(1)}` })), start.difficulty);
@@ -410,7 +466,13 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   // PRESETS: a few starting recipes, then the ones kept on this device under a name
   const presetRow = h('div', { class: 'st-presets', role: 'group', 'aria-label': 'Presets' });
   const presetName = h('input', { class: 'st-field st-preset-name', type: 'text', maxlength: 24, placeholder: 'Name these settings', 'aria-label': 'Preset name' });
-  const presetSave = h('form', { class: 'st-preset-save' }, presetName, h('button', { type: 'submit', class: 'btn ghost st-btn small', text: 'Save preset' }));
+  // the recipe as a link: the page's own address with these settings on it, nothing else
+  const recipeLink = (): string => `${location.origin}${location.pathname}?${recipeQuery(current())}`;
+  const linkKey = button('Copy recipe link', () => {
+    void copyText(recipeLink(), linkKey);
+    note(`The link opens the studio set to: ${describePrefs(current())}.`);
+  }, 'small st-link-key');
+  const presetSave = h('form', { class: 'st-preset-save' }, presetName, h('button', { type: 'submit', class: 'btn ghost st-btn small', text: 'Save preset' }), linkKey);
   presetSave.addEventListener('submit', (e) => {
     e.preventDefault();
     const name = presetName.value.trim();
@@ -486,6 +548,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     // the new clips come into view: under the recipe they would wait off screen, and a clip is only
     // drawn while it is on screen (the library line and its keys stay just above them)
     if (drafts.length) (makeView.querySelector('.st-library') ?? gallery).scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    // and they are dealt from the Generate key as the game deals a hand (deal.ts), then "done"
+    if (drafts.length) void dealIn(drafts.map((d) => d.card), generateKey, sounds.play).then(() => sounds.play('done'));
     note(skipped.length ? skipped.join(' ') : `${drafts.length} new clip${drafts.length === 1 ? '' : 's'}. Tap one to see it big. Nothing is saved until you export or keep it.`);
   };
 
@@ -505,10 +569,20 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     }
     paintBatchBar();
   });
+  // THE PROFILE GRID BEFORE POSTING (owner, 2026-12-09, idea 7): grid-preview.ts
+  const gridPreview = mountGridPreview(() => document.documentElement.classList.remove('st-detail-open'));
+  root.append(gridPreview.el);
+  const showKey = button('Showcase', () => reel.open('page'), 'st-show-key');
+  const gridKey = button('Grid preview', () => {
+    document.documentElement.classList.add('st-detail-open');
+    gridPreview.open(items.map((i) => ({ id: i.clip.id, script: i.script, art: async () => (i.art ??= await loadArt(i.script, 640)) })));
+  }, 'st-grid-key');
   const paintBatchBar = (): void => {
     const chosen = items.filter((i) => i.selected);
     selectAll.textContent = items.length && chosen.length === items.length ? 'Select none' : 'Select all';
     selectAll.hidden = items.length === 0;
+    gridKey.hidden = items.length === 0;
+    showKey.hidden = items.length === 0;
     // the bar appears only when there is something to export, so it never sits over the previews
     batchBar.hidden = chosen.length === 0;
     const go = button(`Export ${chosen.length} as one ZIP`, () => void exportBatch(chosen), 'primary');
@@ -756,12 +830,21 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     // a browser that cannot make the video at all is told plainly; one that only writes the sound beside
     // the video is told quietly, where the library's lines are (it still makes every clip)
     !support.video ? h('p', { class: 'st-warn', text: `${support.reason} You can still browse, pick clips and copy captions here.` }) : null,
-    h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, support.video && !support.aac ? h('p', { class: 'st-hint st-sound-note', text: support.reason }) : null, h('div', { class: 'st-library-keys' }, findButton, selectAll)),
+    h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, support.video && !support.aac ? h('p', { class: 'st-hint st-sound-note', text: support.reason }) : null, h('div', { class: 'st-library-keys' }, findButton, showKey, gridKey, selectAll)),
     empty,
     gallery,
     batchBar,
   ));
   paintRecipe();
+  if (linked) {
+    // a link's recipe becomes this device's settings; the address keeps only what is not the recipe
+    remember();
+    const rest = new URLSearchParams(location.search);
+    for (const k of ['make', 'n', 'moves', 'level', 'speed', 'fps', 'notes', 'won', 'exciting', 'sets']) rest.delete(k);
+    history.replaceState(history.state, '', `${location.pathname}${rest.toString() ? `?${rest.toString()}` : ''}${location.hash}`);
+  }
+  // `?show`: straight into the showcase; with a recipe, How to Play and then the recipe's own clips
+  const showOnLoad = wantsShowcase(location.search);
 
   // ---- the detail view -----------------------------------------------------------------------
   let open: Item | null = null;
@@ -1264,13 +1347,20 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   paintRunway();
   restoreKept();
   show('make');
-  note(state.clips.length ? `Welcome back: ${state.clips.length} kept clip${state.clips.length === 1 ? '' : 's'}. Press Generate for new ones.` : '');
+  if (linked) note(`Opened with a shared recipe: ${describePrefs(current())}.`);
+  else note(state.clips.length ? `Welcome back: ${state.clips.length} kept clip${state.clips.length === 1 ? '' : 's'}. Press Generate for new ones.` : '');
+  if (showOnLoad) {
+    if (linked) generate();
+    reel.open(linked ? 'page' : 'starter');
+  }
 
   // ---- the command-line exporter's door (scripts/studio-export.ts drives this in headless Chromium)
   const files = new Map<string, Uint8Array>();
   type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps?: 30 | 60; silent?: boolean; answer?: boolean; bed?: boolean; planetEnding?: boolean; speed?: number; set?: string };
   (window as unknown as { __studio: unknown }).__studio = {
     ready: true,
+    /** The page's own sounds and the showcase, for the browser suite. */
+    page: () => ({ plays: sounds.plays, soundStarted: sounds.started, reel: reel.now, reelOpen: reel.isOpen, gridOpen: gridPreview.isOpen }),
     library: () => ({ moments: pool().length, games: library.games, found: library.foundTotal }),
     plan: (count: number, saved: unknown, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean; sets?: boolean } = {}) => {
       const plan = planWeek(pool(), parseState(saved), count, today, o);

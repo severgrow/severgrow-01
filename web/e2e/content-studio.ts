@@ -929,6 +929,127 @@ try {
     for (const [i, row] of dressed.plain.slice(0, -1).entries()) check(Math.abs(row.top - dressed.set[i]!.top) <= 1 && Math.abs(row.bottom - dressed.set[i]!.bottom) <= 1, `row ${i + 1} of the card does not move for it`);
   }
 
+  // ---- SIX WAYS TO FEEL LIKE FUTASAKU (owner, 2026-12-09: "do 2, 4, 5, 6, 7 and 8"; defaults the
+  // owner agreed: page sounds on, "Play FUTASAKU" opens the game in a new tab, the showcase starts
+  // with How to Play) ---------------------------------------------------------------------------------
+  {
+    type PageNow = { plays: number; soundStarted: boolean; reel: { index: number; count: number; playing: boolean; format: string | null; sound: boolean }; reelOpen: boolean; gridOpen: boolean };
+    const now = (p: Page): Promise<PageNow> => p.evaluate(() => (window as unknown as { __studio: { page: () => PageNow } }).__studio.page());
+    const hand = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await hand.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const hp = await hand.newPage();
+    const handErrors: string[] = [];
+    hp.on('pageerror', (e) => handErrors.push(e.message));
+
+    // 6. A RECIPE LINK opens the studio with its choices, and then the address is tidy again
+    await hp.goto(`http://localhost:${port}/?make=flip&n=3&won=1&speed=1.25`);
+    await hp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+    check((await chosen(hp, 'Format')) === 'flip' && (await chosen(hp, 'How many')) === '3' && (await chosen(hp, 'Speed')) === '1.25', 'a recipe link sets the format, the count and the speed');
+    check(await hp.getByLabel('Won games first').isChecked(), 'and its switches');
+    check(new URL(hp.url()).search === '', `and the address keeps nothing of it once applied (${hp.url()})`);
+    check(/Opened with a shared recipe/.test((await hp.textContent('.st-status')) ?? ''), 'the page says it opened a shared recipe');
+    let seen = await now(hp);
+    check(seen.plays === 0 && !seen.soundStarted, 'no sound before a tap, even with a link that sets things up');
+
+    // 2. THE FORMATS ARE A HAND OF THE GAME'S CARDS, each with its own face
+    const faces = await hp.$$eval('.st-hand .st-card-key', (keys) => keys.map((k) => {
+      const face = k.querySelector<HTMLElement>('.st-card-face');
+      const css = face ? getComputedStyle(face) : null;
+      return { value: k.getAttribute('data-value'), role: k.getAttribute('role'), art: css ? `${css.backgroundImage} ${css.backgroundPosition}` : '', name: k.querySelector('.st-card-key-name')?.textContent ?? '', h: (k as HTMLElement).getBoundingClientRect().height };
+    }));
+    check(faces.length >= 10 && faces.every((f) => f.role === 'radio' && /url\(/.test(f.art) && f.name.length > 0), `every format is a card key with a picture and its name (${faces.length})`);
+    check(new Set(faces.map((f) => f.art)).size === faces.length, 'and no two formats wear the same card');
+    check(faces.every((f) => f.h >= 44), 'each card is at least a finger tall');
+
+    // 6. "Copy recipe link" copies exactly these choices
+    await hp.click('.st-link-key');
+    const copied = await hp.evaluate(() => navigator.clipboard.readText());
+    check(/[?&]make=flip(&|$)/.test(copied) && /[?&]n=3(&|$)/.test(copied) && /[?&]speed=1\.25(&|$)/.test(copied) && /[?&]won=1(&|$)/.test(copied), `"Copy recipe link" copies the recipe (${copied})`);
+    seen = await now(hp);
+    check(seen.soundStarted && seen.plays >= 1, `the first tap opens the page's sounds and the key clicks (${seen.plays})`);
+
+    // 8. GENERATE DEALS THE CLIPS IN like a hand, and the dealing finishes
+    await choose(hp, 'Format', 'comeback');
+    const before = (await now(hp)).plays;
+    await hp.click('.st-controls .st-btn.primary');
+    await hp.waitForFunction(() => document.querySelectorAll('.st-card').length === 3, null, { timeout: 60_000 });
+    await hp.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'), null, { timeout: 4_000 });
+    check(true, 'the clips are dealt in and every deal animation ends (nothing keeps running)');
+    seen = await now(hp);
+    check(seen.plays - before >= 4, `each dealt clip makes the game's deal sound, and a last "done" (${seen.plays - before} sounds)`);
+
+    // 5. "Sound off" means silence
+    await hp.click('.st-sound-key');
+    const quiet = (await now(hp)).plays;
+    await choose(hp, 'Format', 'flip');
+    await choose(hp, 'Format', 'comeback');
+    check((await now(hp)).plays === quiet && (await hp.getAttribute('.st-sound-key', 'aria-pressed')) === 'false', 'with Sound off the keys make no sound');
+    await hp.click('.st-sound-key');
+
+    // 7. THE PROFILE GRID: the newest clip top-left, each cut to the middle 3:4, blanks after
+    await hp.getByRole('button', { name: 'Grid preview' }).click();
+    await hp.waitForFunction(() => document.querySelectorAll('.st-grid-cell.ready').length === 3, null, { timeout: 60_000 });
+    const cells = await hp.$$eval('.st-grid-cell', (cs) => cs.map((c) => c.getAttribute('aria-label')));
+    check(JSON.stringify(cells) === JSON.stringify(['Cover of C003', 'Cover of C002', 'Cover of C001']), `the grid shows the newest clip first (${cells.join(', ')})`);
+    check((await hp.locator('.st-grid-blank').count()) === 0, 'three clips are one full row: no empty places (a short row would end in dark ones, as a profile shows it)');
+    const lit = await hp.$eval('.st-grid-cell', (c) => {
+      const cv = c as HTMLCanvasElement;
+      const d = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height).data;
+      const seen = new Set<number>();
+      for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
+      return seen.size;
+    });
+    check(lit > 200, `a grid cell is the real cover (${lit} colours sampled)`);
+    await hp.keyboard.press('Escape');
+    check(!(await now(hp)).gridOpen, 'Escape closes the grid');
+
+    // 4. THE SHOWCASE: How to Play first, playing, and a way into the game
+    await hp.getByRole('button', { name: 'Showcase' }).click();
+    await hp.waitForFunction(() => (window as unknown as { __studio: { page: () => PageNow } }).__studio.page().reel.playing, null, { timeout: 60_000 });
+    seen = await now(hp);
+    check(seen.reelOpen && seen.reel.format === 'howto' && seen.reel.count >= 2, `the showcase opens on How to Play (${seen.reel.format}, ${seen.reel.count} clips)`);
+    const play = hp.locator('.st-reel-play');
+    check((await play.getAttribute('href')) === 'https://futasaku.com/?from=studio' && (await play.getAttribute('target')) === '_blank' && /noopener/.test((await play.getAttribute('rel')) ?? ''), '"Play FUTASAKU" opens the game in a new tab, counted as a visit from the studio');
+    const box = await play.boundingBox();
+    check(!!box && box.y + box.height <= 844, `on a phone "Play FUTASAKU" is on the first screen (its bottom at ${box ? Math.round(box.y + box.height) : '?'} of 844)`);
+    const shown = await hp.$eval('.st-reel-screen', (c) => {
+      const cv = c as HTMLCanvasElement;
+      const d = cv.getContext('2d')!.getImageData(0, 0, cv.width, cv.height).data;
+      const seen = new Set<number>();
+      for (let i = 0; i < d.length; i += 4 * 97) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
+      return seen.size;
+    });
+    check(shown > 200, `the showcase's phone shows the clip (${shown} colours sampled)`);
+    await hp.keyboard.press('ArrowRight');
+    check((await now(hp)).reel.index === 1, 'the arrow keys move to the next clip');
+    await hp.keyboard.press('Escape');
+    check(!(await now(hp)).reelOpen, 'Escape closes the showcase');
+
+    // 8. "What is FUTASAKU?" opens the same showcase with the starter clips
+    await hp.click('.st-what-key');
+    await hp.waitForFunction(() => (window as unknown as { __studio: { page: () => PageNow } }).__studio.page().reel.playing, null, { timeout: 60_000 });
+    check((await now(hp)).reel.format === 'howto', '"What is FUTASAKU?" opens the showcase on How to Play');
+    await hp.click('.st-reel .st-close');
+    check(!(await now(hp)).reelOpen, 'its Close key closes it');
+
+    // the smallest phone: nothing sideways, on the page or in the showcase
+    await hp.setViewportSize({ width: 320, height: 640 });
+    check(await hp.evaluate(() => document.documentElement.scrollWidth <= 320), 'at 320 px wide the page does not scroll sideways');
+    await hp.click('.st-what-key');
+    check(await hp.evaluate(() => document.documentElement.scrollWidth <= 320 && document.querySelector('.st-reel')!.scrollWidth <= 320), 'nor does the showcase');
+    await hp.keyboard.press('Escape');
+
+    // 4. `?show`: straight into the showcase, still silent until a tap
+    const sh = await hand.newPage();
+    sh.on('pageerror', (e) => handErrors.push(e.message));
+    await sh.goto(`http://localhost:${port}/?show`);
+    await sh.waitForFunction(() => (window as unknown as { __studio?: { page?: () => PageNow } }).__studio?.page?.().reel.playing, null, { timeout: 90_000 });
+    const opened = await now(sh);
+    check(opened.reelOpen && opened.reel.format === 'howto' && opened.plays === 0, 'a link ending in ?show opens straight into the showcase, on How to Play, with no sound before a tap');
+    check(handErrors.length === 0, `no page errors in the six additions (${handErrors.join(' | ')})`);
+    await hand.close();
+  }
+
   // ---- A REAL EXPORT, through the same door the command line uses ---------------------------
   const made = await page.evaluate(async () => {
     const studio = (window as unknown as { __studio: Door & { plan: (n: number, s: unknown, d: string) => { clips: { format: string; momentIds: string[]; number: number; hookVariant: number }[] } } }).__studio;

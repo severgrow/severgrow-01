@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { FORMATS } from '../../src/studio/script.js';
 import { SPEEDS } from '../../src/studio/speed.js';
 import {
-  COUNTS, MAX_PRESETS, PRESET_NAME_MAX, STARTERS, defaultPrefs, describePrefs, emptyBook, parseBook, removePreset, savePreset, withLast,
+  COUNTS, MAX_PRESETS, PRESET_NAME_MAX, STARTERS, defaultPrefs, describePrefs, emptyBook, parseBook, recipeFromQuery, recipeQuery, removePreset, savePreset, wantsShowcase, withLast,
 } from '../../src/studio/prefs.js';
 
 describe('studio settings: what is remembered', () => {
@@ -75,5 +75,39 @@ describe('studio presets', () => {
       expect(s.name.length).toBeLessThanOrEqual(PRESET_NAME_MAX);
       expect(s.name).not.toMatch(/puzzle/i);
     }
+  });
+});
+
+// A RECIPE IN A LINK (owner, 2026-12-09, idea 6: "shareable recipe links"): the make-clips settings
+// ride on the page's address, so one link opens the studio set up exactly so, on any device.
+describe('studio recipe links', () => {
+  const flip = { ...defaultPrefs(true), format: 'flip' as const, count: 3, won: true, speed: 1.25 };
+
+  it('writes a short, readable query: what to make and how many, then only what differs', () => {
+    expect(recipeQuery(defaultPrefs(true))).toBe('make=week&n=7');
+    expect(recipeQuery(flip)).toBe('make=flip&n=3&speed=1.25&won=1');
+    expect(recipeQuery({ ...defaultPrefs(true), exciting: false, bed: false, sets: false, fps: 60, moves: '2' })).toBe('make=week&n=7&moves=2&fps=60&notes=0&exciting=0&sets=0');
+  });
+
+  it('reads back exactly what was written, for every choice the page has', () => {
+    for (const p of [defaultPrefs(true), flip, { ...defaultPrefs(true), format: 'spot' as const, count: 14, difficulty: 'hard' as const, fps: 60 as const, bed: false, exciting: false, sets: false }]) {
+      expect(recipeFromQuery(`?${recipeQuery(p)}`, true)).toEqual(p);
+    }
+    for (const f of FORMATS) expect(recipeFromQuery(`make=${f}`, true)?.format).toBe(f);
+  });
+
+  it('is only a recipe when it says what to make; anything unknown takes the default, field by field', () => {
+    expect(recipeFromQuery('', true)).toBeNull();
+    expect(recipeFromQuery('?show', true)).toBeNull();
+    expect(recipeFromQuery('?from=tiktok', true)).toBeNull();
+    expect(recipeFromQuery('?make=puzzle&n=999&speed=9&fps=24&won=yes&level=insane', false)).toEqual(defaultPrefs(false));
+    expect(recipeFromQuery('?make=comeback&exciting=0', false)).toEqual({ ...defaultPrefs(false), format: 'comeback', exciting: false });
+  });
+
+  it('can ask for the showcase', () => {
+    expect(wantsShowcase('?show')).toBe(true);
+    expect(wantsShowcase('?make=flip&show=1')).toBe(true);
+    expect(wantsShowcase('?make=flip')).toBe(false);
+    expect(wantsShowcase('?show=0')).toBe(false);
   });
 });

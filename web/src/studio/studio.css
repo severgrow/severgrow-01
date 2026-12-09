@@ -133,6 +133,45 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
 /* the two places sit in one glass well, the open one pressed in */
 .studio .seg.st-tabs { gap: 4px; padding: 4px; border-radius: 14px; background: var(--st-well); }
 .studio .seg-btn.st-tab { min-width: 7rem; font-size: .78rem; }
+.studio .st-head-keys { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: end; }
+
+/* ---------- the formats: a hand of game cards (format-cards.ts) ----------
+   Fanned about the middle like the hand in a match (--fan is each card's place from the middle, set
+   by fanOut); the chosen card lifts and takes the game's warm light. Too wide for a phone, the hand
+   slides sideways instead of squeezing. */
+.studio .seg.st-seg.st-hand {
+  flex-wrap: nowrap; justify-content: safe center; gap: 0; overflow-x: auto; overflow-y: visible; padding: 24px 26px 14px; margin: 0 -10px;
+  scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: #f5edda33 transparent;
+}
+.studio .st-hand .st-seg-btn.st-card-key {
+  --fan: 0;
+  flex: 0 0 auto; display: grid; gap: 7px; justify-items: center; align-content: start;
+  width: 94px; min-height: 0; margin-left: -8px; padding: 0; border-radius: 9px; scroll-snap-align: center;
+  background: none; box-shadow: none; color: var(--st-dim);
+  font-size: .6rem; letter-spacing: .08em; white-space: normal; text-align: center; line-height: 1.2;
+  transform-origin: 50% 130%;
+  rotate: calc(var(--fan) * 2deg);
+  translate: 0 calc(var(--fan) * var(--fan) * .7px);
+  transition: translate var(--ix-open, .15s) var(--ix-ease-open, ease-out), rotate var(--ix-open, .15s) var(--ix-ease-open, ease-out), color var(--ix-open, .15s);
+}
+.studio .st-hand .st-seg-btn.st-card-key:first-child { margin-left: 0; }
+.studio .st-card-face {
+  display: block; width: 100%; aspect-ratio: 256 / 356; border-radius: 7px; background-repeat: no-repeat;
+  box-shadow: inset 1px 1px 0 #ffffff1f, inset -1px -1.5px 0 #0007, 1px 4px 7px -3px #000c;
+  transition: box-shadow var(--ix-open, .15s);
+}
+.studio .st-card-key-name { min-height: 2.4em; padding: 0 2px; }
+.studio .st-hand .st-seg-btn.st-card-key.on {
+  translate: 0 calc(var(--fan) * var(--fan) * .7px - 16px); color: var(--st-amber); z-index: 1;
+  background: none; box-shadow: none;
+}
+.studio .st-hand .st-card-key.on .st-card-face {
+  box-shadow: inset 1px 1px 0 #ffffff1f, 3px 14px 16px -6px #000d, 0 0 22px color-mix(in srgb, #f5d8a4 46%, transparent);
+}
+@media (hover: hover) {
+  .studio .st-hand .st-seg-btn.st-card-key:not(.on):hover { translate: 0 calc(var(--fan) * var(--fan) * .7px - 6px); }
+}
+.studio .st-hand .st-seg-btn.st-card-key:active:not(:disabled) { box-shadow: none; }
 
 /* ---------- switches: the Settings sheet's rows ---------- */
 .studio .st-switches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 28px; }
@@ -320,14 +359,60 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
 .studio .st-sharebar .st-save { min-height: 44px; justify-content: center; }
 .studio .st-share-line { min-height: 1.4em; margin: 0; color: var(--st-amber); font-size: .86rem; text-align: center; }
 
+/* ---------- sheets over the page: the grid preview and the showcase ---------- */
+.studio .st-sheet {
+  position: fixed; inset: 0; z-index: 45; overflow-y: auto; padding: max(14px, env(safe-area-inset-top)) 18px 40px;
+  background: #070809;
+}
+.studio .st-sheet[hidden] { display: none; }
+.studio .st-grid-line { max-width: 30rem; margin: 6px auto 0; text-align: center; }
+.studio .st-profile {
+  max-width: min(560px, calc((100svh - 190px) * .75 + 20px)); margin: 16px auto 0; padding: 10px; border-radius: 26px; background: #000;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .5), inset 0 0 0 5px #1a1c1c;
+}
+.studio .st-profile-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; overflow: hidden; border-radius: 16px; }
+.studio .st-grid-cell, .studio .st-grid-blank { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; background: #101112; }
+
+/* the showcase: the phone on the left, the words and the way in on the right (stacked on a phone) */
+.studio .st-reel {
+  display: grid; grid-template-columns: minmax(0, auto) minmax(260px, 380px); gap: 20px 48px; align-items: center; justify-content: center;
+  background:
+    radial-gradient(70% 55% at 50% 110%, #3a2a1666 0%, transparent 70%),
+    #070809;
+}
+.studio .st-reel[hidden] { display: none; }
+.studio .st-reel-stage { display: grid; gap: 10px; justify-items: center; min-width: 0; }
+.studio .st-reel-phone { width: min(46vh, 380px); aspect-ratio: 9 / 16; }
+.studio .st-reel-screen { display: block; width: 100%; height: 100%; border-radius: 17px; background: #07080a; }
+.studio .st-reel-label { min-height: 1.4em; color: var(--st-dim); font-size: .8rem; letter-spacing: .06em; text-align: center; }
+.studio .st-reel-dots { display: flex; gap: 2px; }
+.studio .st-reel-dot { width: 28px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.studio .st-reel-dot::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #f5edda40; transition: background var(--ix-open, .15s); }
+.studio .st-reel-dot.on::after { background: var(--st-amber); box-shadow: var(--st-glow); }
+.studio .st-reel-keys { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.studio .st-reel-about { display: grid; gap: 18px; max-width: 380px; }
+.studio .st-reel-brand { display: flex; gap: 14px; align-items: center; }
+.studio .st-reel-mark { height: 40px; width: auto; }
+.studio .st-reel-word { font: 800 clamp(2rem, 3vw + 1rem, 3rem)/.92 var(--st-serif); letter-spacing: -.03em; text-transform: uppercase; color: var(--st-ivory); }
+.studio .st-reel-lines { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; color: var(--st-ink); font-size: .95rem; }
+.studio .st-reel-lines li:last-child { color: var(--st-dim); font-size: .82rem; }
+.studio .btn.st-btn.st-reel-play { min-height: 56px; font-size: .95rem; letter-spacing: .14em; text-decoration: none; justify-self: start; padding: 0 30px; }
+
 @media (max-width: 760px) {
   .studio { padding: max(14px, env(safe-area-inset-top)) 16px 96px; }
   .studio .st-head { grid-template-columns: minmax(0, 1fr); }
-  .studio .seg.st-tabs { justify-self: stretch; }
+  .studio .st-head-keys { flex-wrap: wrap; justify-content: stretch; }
+  .studio .st-reel { display: block; padding-top: 12px; }
+  .studio .st-reel-phone { width: min(64vw, 300px, calc((100svh - 300px) * .5625)); min-width: 180px; }
+  .studio .st-reel-about { max-width: none; margin-top: 14px; }
+  .studio .btn.st-btn.st-reel-play { order: -1; }
+  .studio .st-reel-brand { display: none; }
+  .studio .btn.st-btn.st-reel-play { justify-self: stretch; }
+  .studio .st-head-keys .st-what-key { order: -1; flex-basis: 100%; }
+
+  .studio .seg.st-tabs { flex: 1 1 12rem; }
   .studio .seg-btn.st-tab { flex: 1 1 0; min-width: 0; }
-  /* eleven formats as a tidy two-up grid, not nine ragged lines */
-  .studio .seg.st-seg.st-formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .studio .st-formats .st-seg-btn { padding: 8px 10px; white-space: normal; text-align: left; line-height: 1.25; font-size: .68rem; letter-spacing: .08em; }
+  .studio .st-hand .st-seg-btn.st-card-key { width: 80px; margin-left: -4px; rotate: calc(var(--fan) * 1deg); }
   .studio .st-recipe, .studio .st-panel { padding: 16px 14px; }
   .studio .st-switches { grid-template-columns: minmax(0, 1fr); }
   .studio .st-go { flex-direction: column; align-items: stretch; }
@@ -350,6 +435,6 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
   .studio .st-mark { height: 28px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .studio .st-seg-btn, .studio .st-phone, .studio .st-more > summary::before { transition: none; }
+  .studio .st-seg-btn, .studio .st-phone, .studio .st-more > summary::before, .studio .st-card-face { transition: none; }
   .studio .btn.st-btn:active:not(:disabled) { translate: none; }
 }

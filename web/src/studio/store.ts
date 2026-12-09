@@ -94,3 +94,21 @@ export const savePrefs = (book: PrefsBook): boolean => {
     return false;
   }
 };
+
+/** The "Page sounds" switch (on unless turned off): a page setting, not part of any recipe. */
+export const SOUNDS_KEY = 'futasaku.studio.sounds.v1';
+export const loadPageSounds = (): boolean => {
+  try {
+    return bag()?.[SOUNDS_KEY] !== 'off';
+  } catch {
+    return true;
+  }
+};
+export const savePageSounds = (on: boolean): void => {
+  try {
+    const store = bag();
+    if (store) store[SOUNDS_KEY] = on ? 'on' : 'off';
+  } catch {
+    /* storage blocked: the switch still works for this visit */
+  }
+};

@@ -332,6 +332,38 @@ export are untouched.
 - **Clips in the gallery** carry the format's name in Besley and a quiet engraved line of tags; the
   ZIP tick is a round key in the phone's top corner, and a picked clip glows.
 
+## Six ways the page feels like FUTASAKU
+
+Owner, 2026-12-09: "do 2, 4, 5, 6, 7 and 8". Defaults the owner agreed: page sounds on, "Play
+FUTASAKU" opens the game in a new tab, the showcase starts with How to Play. Again only the page
+changed; the clip engine is untouched.
+
+- **The formats are a hand of the game's cards** (`format-cards.ts`). Each format wears one card
+  face from the game's own card art (`card-art.ts`), fanned like a hand; the chosen one lifts with
+  the amber glow. On a phone the hand scrolls sideways inside its panel. Still a radiogroup, so the
+  keyboard, screen readers and the suite's `choose()` work as before.
+- **The game's sounds on the page** (`page-sound.ts`). The game's recorded takes (key, card, toggle,
+  close, deal, done) at a quieter level. Nothing sounds until a person taps or presses a key, the
+  sound sleeps after 4 s of quiet and whenever the tab is hidden, and the "Sound on/off" key in the
+  head turns it off (stored as `futasaku.studio.sounds.v1`).
+- **Recipe links** (`recipeQuery` / `recipeFromQuery` in `src/studio/prefs.ts`, pure). "Copy recipe
+  link" copies an address that holds the current recipe (`?make=flip&n=3&speed=1.25`); opening it sets
+  those choices, remembers them on that device, says "Opened with a shared recipe" and tidies the
+  address. Only values that differ from the defaults are written.
+- **Clips are dealt in** (`deal.ts`). After Generate the new clips fly in from the Generate key with
+  the game's deal timing and deal sound (`dealIn` in `app/session.ts`); with reduced motion they just
+  appear, with one deal sound. Every animation ends; nothing keeps running.
+- **Grid preview** (`grid-preview.ts`). Shows the kept clips as a TikTok/Instagram profile shows them
+  once posted in order: newest top-left, each cover cut to the middle 3:4 (`GRID_WINDOW.threeFour`),
+  up to nine, a short last row ending in dark places.
+- **The showcase and "What is FUTASAKU?"** (`reel.ts`, order in `src/studio/showcase.ts`). One big
+  phone plays real clips one after another with their sound, How to Play first, beside three short
+  lines and "Play FUTASAKU" (`https://futasaku.com/?from=studio`, new tab). "What is FUTASAKU?" in the
+  head opens it with starter clips; "Showcase" in the gallery opens it with the gallery's formats; an
+  address ending in `?show` opens straight into it. It paints from the page's one clock, stops its
+  sound and closes its audio when closed, pauses while the tab is hidden; Escape and the arrow keys
+  work. On a phone "Play FUTASAKU" sits on the first screen.
+
 ## Where it lives, and who can open it
 
 Owner, 2026-12-02: "it shouldn't even be on /test but separate page /content", and "make it
