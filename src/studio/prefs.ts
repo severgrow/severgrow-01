@@ -1,0 +1,116 @@
+// CONTENT STUDIO — the make-clips settings: what the page remembers and the presets kept by name
+// (owner, 2026-12-09: "make the menu more flexible and more customisable"). Pure: the page reads and
+// writes the stored copy (web/src/studio/store.ts) and passes it through here, so a broken or old copy
+// can never reach the clip builder. Nothing here changes how a clip is built.
+import { FORMATS, FORMAT_INFO } from './script.js';
+import type { FormatId } from './script.js';
+import { SPEEDS } from './speed.js';
+
+export const COUNTS = [1, 3, 5, 7, 10, 14] as const;
+export const MOVES = ['any', '1', '2', '3'] as const;
+export const DIFFICULTIES = ['any', 'easy', 'medium', 'hard'] as const;
+export const MAX_PRESETS = 8;
+export const PRESET_NAME_MAX = 24;
+
+export type StudioPrefs = {
+  format: FormatId | 'week';
+  count: number;
+  moves: (typeof MOVES)[number];
+  difficulty: (typeof DIFFICULTIES)[number];
+  speed: number;
+  fps: 30 | 60;
+  /** The quiet background notes under every clip. */
+  bed: boolean;
+  /** Won games first: their clips end on the planet. */
+  won: boolean;
+  exciting: boolean;
+  /** Every third clip wears an earned set. */
+  sets: boolean;
+};
+export type Preset = { name: string; prefs: StudioPrefs };
+export type PrefsBook = { last: StudioPrefs; presets: Preset[] };
+
+export const WEEK_NAME = 'A week (sensible mix)';
+
+/** The page as it always opened. `setsLive` is SETS_LIVE (src/studio/sets.ts). */
+export const defaultPrefs = (setsLive: boolean): StudioPrefs => ({
+  format: 'week', count: 7, moves: 'any', difficulty: 'any', speed: 1, fps: 30, bed: true, won: false, exciting: true, sets: setsLive,
+});
+export const emptyBook = (setsLive: boolean): PrefsBook => ({ last: defaultPrefs(setsLive), presets: [] });
+
+const record = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const oneOf = <T>(list: readonly T[], v: unknown, fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
+const flag = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+
+/** One stored set of settings, field by field: anything unknown takes the default. */
+export const parsePrefs = (raw: unknown, setsLive: boolean): StudioPrefs => {
+  const d = defaultPrefs(setsLive);
+  const r = record(raw);
+  if (!r) return d;
+  return {
+    format: oneOf<StudioPrefs['format']>(['week', ...FORMATS], r.format, d.format),
+    count: oneOf<number>(COUNTS, r.count, d.count),
+    moves: oneOf(MOVES, r.moves, d.moves),
+    difficulty: oneOf(DIFFICULTIES, r.difficulty, d.difficulty),
+    speed: oneOf<number>(SPEEDS.map((s) => s.value), r.speed, d.speed),
+    fps: oneOf<30 | 60>([30, 60], r.fps, d.fps),
+    bed: flag(r.bed, d.bed),
+    won: flag(r.won, d.won),
+    exciting: flag(r.exciting, d.exciting),
+    sets: flag(r.sets, d.sets),
+  };
+};
+
+const cleanName = (name: string): string => name.trim().replace(/\s+/g, ' ').slice(0, PRESET_NAME_MAX);
+
+export const parseBook = (raw: unknown, setsLive: boolean): PrefsBook => {
+  const r = record(raw);
+  if (!r) return emptyBook(setsLive);
+  const presets: Preset[] = [];
+  if (Array.isArray(r.presets)) {
+    for (const p of r.presets) {
+      const pr = record(p);
+      const name = typeof pr?.name === 'string' ? cleanName(pr.name) : '';
+      if (!name || presets.some((x) => x.name.toLowerCase() === name.toLowerCase())) continue;
+      presets.push({ name, prefs: parsePrefs(pr?.prefs, setsLive) });
+      if (presets.length >= MAX_PRESETS) break;
+    }
+  }
+  return { last: parsePrefs(r.last, setsLive), presets };
+};
+
+export const withLast = (book: PrefsBook, last: StudioPrefs): PrefsBook => ({ ...book, last: { ...last } });
+
+/** Keep these settings under a name: newest first, one per name (any case), at most MAX_PRESETS. */
+export const savePreset = (book: PrefsBook, name: string, prefs: StudioPrefs): PrefsBook => {
+  const clean = cleanName(name);
+  if (!clean) return book;
+  const rest = book.presets.filter((p) => p.name.toLowerCase() !== clean.toLowerCase());
+  return { ...book, presets: [{ name: clean, prefs: { ...prefs } }, ...rest].slice(0, MAX_PRESETS) };
+};
+
+export const removePreset = (book: PrefsBook, name: string): PrefsBook => ({
+  ...book, presets: book.presets.filter((p) => p.name.toLowerCase() !== cleanName(name).toLowerCase()),
+});
+
+export const formatName = (format: StudioPrefs['format']): string => (format === 'week' ? WEEK_NAME : FORMAT_INFO[format].name);
+
+/** One line a stranger can read: what this set of settings makes. */
+export const describePrefs = (p: StudioPrefs): string => {
+  const parts = [`${p.count} clip${p.count === 1 ? '' : 's'}`, formatName(p.format)];
+  if (p.format === 'week' && p.moves !== 'any') parts.push(`${p.moves} move${p.moves === '1' ? '' : 's'} each`);
+  if (p.difficulty !== 'any' && p.format !== 'week') parts.push(`${p.difficulty} only`);
+  if (p.won) parts.push('won games first');
+  if (p.exciting) parts.push('exciting moves only');
+  if (p.speed !== 1) parts.push(SPEEDS.find((s) => s.value === p.speed)!.name);
+  if (p.fps === 60) parts.push('60 fps');
+  return parts.join(' · ');
+};
+
+/** Starting recipes for someone who has never used the studio. Kept to real formats and plain words. */
+export const STARTERS: readonly Preset[] = Object.freeze([
+  { name: 'A week of posts', prefs: { ...defaultPrefs(true), format: 'week', count: 7 } },
+  { name: 'Big moments', prefs: { ...defaultPrefs(true), format: 'flip', count: 3, won: true } },
+  { name: 'Spot the move', prefs: { ...defaultPrefs(true), format: 'spot', count: 5 } },
+  { name: 'Whole stories', prefs: { ...defaultPrefs(true), format: 'saga', count: 1, won: true } },
+] satisfies Preset[]);

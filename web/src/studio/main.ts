@@ -11,7 +11,9 @@ import { coverOf, exportClip, exportSupport } from './export.js';
 import type { ExportResult, ExportSupport } from './export.js';
 import { mixSound } from './audio.js';
 import { preflight } from './preflight.js';
-import { loadExtra, loadState, saveExtra, saveState } from './store.js';
+import { loadExtra, loadPrefs, loadState, saveExtra, savePrefs, saveState } from './store.js';
+import { choice, toggle } from './controls.js';
+import { WORDMARK_URL } from '../player/branding.js';
 import type { FinderReply, FinderRequest } from './finder.worker.js';
 import { MIX_SAMPLE_RATE } from '../../../src/studio/loudness.js';
 import type { Moment, MomentDifficulty } from '../../../src/studio/moments.js';
@@ -31,6 +33,8 @@ import type { ShareTarget, ShareView } from '../../../src/studio/share.js';
 import type { PostKit } from '../../../src/studio/postkit.js';
 import { botCheck, postingCalendar, runway, runwayLine } from '../../../src/studio/extras.js';
 import { zipStore } from '../../../src/studio/zip.js';
+import { COUNTS, STARTERS, describePrefs, removePreset, savePreset, withLast } from '../../../src/studio/prefs.js';
+import type { PrefsBook, StudioPrefs } from '../../../src/studio/prefs.js';
 
 export type StudioHooks = {
   /** New players by link tag in the last 7 days, read from the admin page's data (null: no admin sign-in on this device). */
@@ -68,8 +72,11 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, 
   return node;
 };
 const kids = (...children: Child[]): (Node | string)[] => children.filter((c): c is Node | string => !!c);
+// EVERY KEY IS THE GAME'S KEY (owner, 2026-12-09: "reusing systems, buttons, dark glass etc from the
+// actual game"): `.btn` wears the live game's matte dark-glass key under `html.v075` (polish-075.css),
+// and the one key that leads a moment (`primary`) wears the game's suggested-key glow (studio.css).
 const button = (label: string, onClick: () => void, cls = ''): HTMLButtonElement => {
-  const b = h('button', { type: 'button', class: `st-btn ${cls}`.trim(), text: label });
+  const b = h('button', { type: 'button', class: `btn st-btn ${/\bprimary\b/.test(cls) ? '' : 'ghost '}${cls}`.trim(), text: label });
   b.addEventListener('click', onClick);
   return b;
 };
@@ -139,6 +146,9 @@ const csvCell = (text: string): string => `"${text.replace(/"/g, '""')}"`;
 
 export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promise<void> => {
   root.classList.add('studio');
+  // The live game's finish from the first paint: the clip capture writes these two classes on the
+  // page anyway when it draws its first board (capture.ts), and the page's keys are the game's keys.
+  document.documentElement.classList.add('v075', 'test-typography-v2');
   const library = await loadLibrary();
   let extra = loadExtra();
   let state: StudioState = loadState();
@@ -166,11 +176,18 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     }
     status.textContent = text;
   };
-  const tabMake = button('Make clips', () => show('make'), 'st-tab');
-  const tabPlan = button('Planner', () => show('plan'), 'st-tab');
+  const tabMake = h('button', { type: 'button', class: 'seg-btn st-tab', role: 'tab', text: 'Make clips' });
+  const tabPlan = h('button', { type: 'button', class: 'seg-btn st-tab', role: 'tab', text: 'Planner' });
+  tabMake.addEventListener('click', () => show('make'));
+  tabPlan.addEventListener('click', () => show('plan'));
+  // THE GAME'S OWN HEAD (owner, 2026-12-09: "very FUTASAKU"): the plain mark the game's menus use,
+  // the menu's Besley wordmark and an engraved label, then the two places as one segmented key.
   const head = h('header', { class: 'st-head' },
-    h('div', { class: 'st-title' }, h('h1', { text: 'Content Studio' }), h('p', { class: 'st-sub', text: 'Real games, ready to post.' })),
-    h('nav', { class: 'st-tabs' }, tabMake, tabPlan),
+    h('div', { class: 'st-title' },
+      h('img', { class: 'st-mark', src: WORDMARK_URL, alt: '', width: 96, height: 30 }),
+      h('div', {}, h('h1', { class: 'st-word', text: 'FUTASAKU' }), h('p', { class: 'st-kicker', text: 'Content Studio' }))),
+    h('nav', { class: 'seg st-tabs', role: 'tablist', 'aria-label': 'Studio' }, tabMake, tabPlan),
+    h('p', { class: 'st-sub', text: 'Real games, ready to post. Every clip is a real position from a real game, with the correct answer.' }),
   );
   const makeView = h('section', { class: 'st-view' });
   const planView = h('section', { class: 'st-view', hidden: true });
@@ -181,6 +198,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     planView.hidden = which !== 'plan';
     tabMake.classList.toggle('on', which === 'make');
     tabPlan.classList.toggle('on', which === 'plan');
+    tabMake.setAttribute('aria-selected', String(which === 'make'));
+    tabPlan.setAttribute('aria-selected', String(which === 'plan'));
     if (which === 'plan') paintPlanner();
   };
 
@@ -213,23 +232,30 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     loading = false;
   };
 
+  // A CARD READS LIKE THE GAME (owner, 2026-12-09): the format's name in the menu's serif, then its
+  // number and facts engraved small, as the game prints its quiet labels.
+  const tagsOf = (item: Item): string => [item.clip.id.toUpperCase(), item.clip.difficulty, item.script.endCard.win?.lost ? 'lost, a tile is taken on the planet' : item.script.endCard.win ? 'won, ends on the planet' : null, item.kept ? 'kept' : null].filter(Boolean).join(' · ');
+  const paintLabel = (el: Element, item: Item): void => {
+    el.replaceChildren(h('span', { class: 'st-card-name', text: FORMAT_INFO[item.clip.format].name }), h('span', { class: 'st-card-tags', text: tagsOf(item) }));
+  };
   const labelOf = (item: Item): string => `${item.clip.id.toUpperCase()} · ${FORMAT_INFO[item.clip.format].name}${item.clip.difficulty ? ` · ${item.clip.difficulty}` : ''}${item.script.endCard.win?.lost ? ' · lost, a tile is taken on the planet' : item.script.endCard.win ? ' · won, ends on the planet' : ''}`;
 
   const makeItem = (clip: PlannedClip, moments: Moment[], kept: boolean): Item => {
     const script = buildScript(clip.format, moments, { number: clip.number, hookVariant: clip.hookVariant, set: clip.set ?? null });
     const canvas = h('canvas', { class: 'st-phone-screen', width: PREVIEW_W * 2, height: PREVIEW_W * 2 * (FRAME.h / FRAME.w) });
-    const pick = h('input', { type: 'checkbox', class: 'st-pick', 'aria-label': `Select ${clip.id}` });
+    const pick = h('input', { type: 'checkbox', class: 'st-pick', 'aria-label': `Select ${clip.id} for the ZIP` });
     const caption = h('p', { class: 'st-card-label' });
     const hook = h('p', { class: 'st-card-hook' });
     const card = h('article', { class: 'st-card' },
-      h('div', { class: 'st-phone' }, canvas, h('span', { class: 'st-phone-wait', text: 'Drawing…' })),
-      h('div', { class: 'st-card-foot' }, h('label', { class: 'st-pick-wrap' }, pick, h('span', { text: 'Select' })), h('div', { class: 'st-card-text' }, caption, hook)),
+      h('div', { class: 'st-phone' }, canvas, h('span', { class: 'st-phone-wait', text: 'Drawing…' }), h('label', { class: 'st-pick-wrap', title: 'Select for the ZIP' }, pick)),
+      h('div', { class: 'st-card-foot' }, h('div', { class: 'st-card-text' }, caption, hook)),
     );
     const item: Item = { clip: { ...clip, hookText: script.hookText }, moments, script, kit: postKit(script), art: null, canvas, card, selected: false, kept, reroll: 0, planetEnding: true, visible: false, t0: performance.now() };
-    caption.textContent = `${labelOf(item)}${kept ? ' · kept' : ''}`;
+    paintLabel(caption, item);
     hook.textContent = `"${script.hookText}"`;
     pick.addEventListener('change', () => {
       item.selected = pick.checked;
+      card.classList.toggle('picked', pick.checked);
       paintBatchBar();
     });
     canvas.addEventListener('click', () => openDetail(item));
@@ -239,7 +265,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   };
 
   const refreshCard = (item: Item): void => {
-    item.card.querySelector('.st-card-label')!.textContent = `${labelOf(item)}${item.kept ? ' · kept' : ''}`;
+    paintLabel(item.card.querySelector('.st-card-label')!, item);
     item.card.querySelector('.st-card-hook')!.textContent = `"${item.script.hookText}"`;
   };
 
@@ -266,7 +292,12 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
 
   // THE SPEED every clip plays at, on the page and in the file (owner, 2026-12-03). The script is not
   // changed: the same clip is played faster or slower (src/studio/speed.ts).
-  const speedSelect = h('select', { class: 'st-field', 'aria-label': 'Speed', title: 'How fast every clip plays, here and in the exported file' }, ...SPEEDS.map((sp) => h('option', { value: sp.value, text: sp.name, selected: sp.value === 1 })));
+  // THE SETTINGS ARE REMEMBERED (owner, 2026-12-09: "make the menu more flexible and more
+  // customisable"): the page opens as it was left on this device, and a set of settings can be kept
+  // under a name (src/studio/prefs.ts). Nothing here changes how a clip is built.
+  let book: PrefsBook = loadPrefs(SETS_LIVE);
+  const start = book.last;
+  const speedSelect = choice('Speed', SPEEDS.map((sp) => ({ value: String(sp.value), text: `${sp.value}×`, title: sp.name })), String(start.speed));
   const speed = (): number => cleanSpeed(speedSelect.value);
 
   // one clock for every preview: only cards on screen are painted, at most 30 times a second
@@ -293,37 +324,129 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   requestAnimationFrame(tick);
 
   // ---- generate ------------------------------------------------------------------------------
-  const formatSelect = h('select', { class: 'st-field', 'aria-label': 'Format' }, h('option', { value: 'week', text: 'A week (sensible mix)' }), ...FORMATS.map((f) => h('option', { value: f, text: FORMAT_INFO[f].name })));
-  const countSelect = h('select', { class: 'st-field', 'aria-label': 'How many' }, ...[1, 3, 5, 7, 10, 14].map((n) => h('option', { value: n, text: `${n} clip${n === 1 ? '' : 's'}`, selected: n === 7 })));
-  const diffSelect = h('select', { class: 'st-field', 'aria-label': 'Difficulty' }, ...['any', 'easy', 'medium', 'hard'].map((d) => h('option', { value: d, text: d === 'any' ? 'Any difficulty' : `${d[0]!.toUpperCase()}${d.slice(1)} only` })));
-  const fpsSelect = h('select', { class: 'st-field', 'aria-label': 'Frames per second' }, h('option', { value: 30, text: '30 fps' }), h('option', { value: 60, text: '60 fps' }));
+  // WHAT TO MAKE, as the game's own choice keys (controls.ts): every format is one key, with the
+  // thing it needs as its quiet line, so someone who has never seen the game can choose.
+  const WEEK_HINT = 'Spot the Move on most days, one satisfying loop, one comeback, one explainer; longer stories from eight clips up.';
+  const formatSelect = choice('Format', [{ value: 'week', text: 'Week mix', title: WEEK_HINT }, ...FORMATS.map((f) => ({ value: f, text: FORMAT_INFO[f].name, title: `Needs ${FORMAT_INFO[f].needs}.` }))], start.format, 'st-formats');
+  const formatNote = h('p', { class: 'st-format-note' });
+  const countSelect = choice('How many', COUNTS.map((n) => ({ value: String(n), text: String(n) })), String(start.count));
+  const diffSelect = choice('Difficulty', ['any', 'easy', 'medium', 'hard'].map((d) => ({ value: d, text: d === 'any' ? 'Any' : `${d[0]!.toUpperCase()}${d.slice(1)}` })), start.difficulty);
+  const fpsSelect = choice('Frames per second', [{ value: '30', text: '30 fps' }, { value: '60', text: '60 fps' }], String(start.fps));
   // how many moves a clip shows (owner, 2026-12-03): a week of one-move clips, of Two Turns, or of Three Turns
-  const movesSelect = h('select', { class: 'st-field', 'aria-label': 'Moves in a clip', title: 'How many moves in a row each clip of the week shows' }, h('option', { value: 'any', text: 'Any number of moves' }), h('option', { value: 1, text: '1 move' }), h('option', { value: 2, text: '2 moves' }), h('option', { value: 3, text: '3 moves' }));
+  const movesSelect = choice('Moves in a clip', [{ value: 'any', text: 'Any', title: 'Any number of moves' }, { value: '1', text: '1', title: '1 move' }, { value: '2', text: '2', title: '2 moves' }, { value: '3', text: '3', title: '3 moves' }], start.moves);
   const movesWanted = (): 1 | 2 | 3 | undefined => (movesSelect.value === '1' ? 1 : movesSelect.value === '2' ? 2 : movesSelect.value === '3' ? 3 : undefined);
-  // (a single format already says how many moves its clips show)
-  formatSelect.addEventListener('change', () => {
-    movesSelect.disabled = formatSelect.value !== 'week';
-  });
-  // how fast every clip plays, on the page and in the file (the same clip, only faster or slower)
-  speedSelect.addEventListener('change', () => {
-    for (const i of items) i.t0 = performance.now();
-  });
+  // the four switches, the Settings sheet's own rows
   // the quiet background notes: on unless the owner turns them off (a clip mixed without them is re-mixed)
-  const bedBox = h('input', { type: 'checkbox', checked: true });
-  bedBox.checked = true;
+  const bedRow = toggle('Background notes', "The game's own notes, very quiet under every clip.", start.bed);
+  const bedBox = bedRow.input;
   const bedOn = (): boolean => bedBox.checked;
   // won games first: their clips end on the planet (the board becomes a tile and lands there)
-  const wonBox = h('input', { type: 'checkbox' });
+  const wonRow = toggle('Won games first', 'A won clip ends on the planet: the board becomes a tile and lands there.', start.won);
+  const wonBox = wonRow.input;
   // EXCITING MOVES ONLY, on unless the owner turns it off (owner, 2026-12-03: "a filter that will
   // narrow clips down to most exciting ones, so there's no wack weak moves on it -- unless they're
   // followed by a game changing move in either way"): see src/studio/excitement.ts
-  const excitingBox = h('input', { type: 'checkbox', checked: true });
-  excitingBox.checked = true;
+  const excitingRow = toggle('Exciting moves only', 'No weak move, unless the very next one changes the game.', start.exciting);
+  const excitingBox = excitingRow.input;
   // SHOW OFF THE EARNED SETS (owner, 2026-12-06, clip idea 4): every third clip of a series, you wear
-  // Dune, Ocean or Void and the end card says at which level it is yours. Off until they are live in
-  // the game (src/studio/sets.ts, SETS_LIVE).
-  const setsBox = h('input', { type: 'checkbox' });
-  setsBox.checked = SETS_LIVE;
+  // Dune, Ocean or Void and the end card says at which level it is yours (src/studio/sets.ts).
+  const setsRow = toggle('New sets', 'Every third clip wears Dune, Ocean or Void, earned in the campaign.', start.sets);
+  const setsBox = setsRow.input;
+
+  const current = (): StudioPrefs => ({
+    format: formatSelect.value as StudioPrefs['format'],
+    count: Number(countSelect.value),
+    moves: movesSelect.value as StudioPrefs['moves'],
+    difficulty: diffSelect.value as StudioPrefs['difficulty'],
+    speed: speed(),
+    fps: fpsSelect.value === '60' ? 60 : 30,
+    bed: bedBox.checked,
+    won: wonBox.checked,
+    exciting: excitingBox.checked,
+    sets: setsBox.checked,
+  });
+  const generateKey = button('Generate', () => generate(), 'primary st-generate');
+  const recipeLine = h('p', { class: 'st-recipe-line', 'aria-live': 'polite' });
+  // the choices that do not apply are shown, but off: a week picks its own difficulty, and a single
+  // format already says how many moves its clips show
+  const paintRecipe = (): void => {
+    const week = formatSelect.value === 'week';
+    movesSelect.disabled = !week;
+    diffSelect.disabled = week;
+    formatNote.textContent = week ? WEEK_HINT : `Needs ${FORMAT_INFO[formatSelect.value as FormatId].needs}.`;
+    const p = current();
+    generateKey.textContent = `Generate ${p.count} clip${p.count === 1 ? '' : 's'}`;
+    recipeLine.textContent = describePrefs(p);
+    paintPresets();
+  };
+  const remember = (): void => {
+    book = withLast(book, current());
+    savePrefs(book);
+    paintRecipe();
+  };
+  const apply = (p: StudioPrefs): void => {
+    const speedWas = speed();
+    formatSelect.value = p.format;
+    countSelect.value = String(p.count);
+    movesSelect.value = p.moves;
+    diffSelect.value = p.difficulty;
+    speedSelect.value = String(p.speed);
+    fpsSelect.value = String(p.fps);
+    bedBox.checked = p.bed;
+    wonBox.checked = p.won;
+    excitingBox.checked = p.exciting;
+    setsBox.checked = p.sets;
+    if (speed() !== speedWas) for (const i of items) i.t0 = performance.now();
+    remember();
+  };
+  for (const c of [formatSelect, countSelect, movesSelect, diffSelect, fpsSelect]) c.onChange(remember);
+  // how fast every clip plays, on the page and in the file (the same clip, only faster or slower)
+  speedSelect.onChange(() => {
+    for (const i of items) i.t0 = performance.now();
+    remember();
+  });
+  for (const box of [bedBox, wonBox, excitingBox, setsBox]) box.addEventListener('change', remember);
+
+  // PRESETS: a few starting recipes, then the ones kept on this device under a name
+  const presetRow = h('div', { class: 'st-presets', role: 'group', 'aria-label': 'Presets' });
+  const presetName = h('input', { class: 'st-field st-preset-name', type: 'text', maxlength: 24, placeholder: 'Name these settings', 'aria-label': 'Preset name' });
+  const presetSave = h('form', { class: 'st-preset-save' }, presetName, h('button', { type: 'submit', class: 'btn ghost st-btn small', text: 'Save preset' }));
+  presetSave.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = presetName.value.trim();
+    if (!name) {
+      presetName.focus();
+      return;
+    }
+    book = savePreset(book, name, current());
+    savePrefs(book);
+    presetName.value = '';
+    note(`Saved "${name}" on this device: ${describePrefs(current())}.`);
+    paintPresets();
+  });
+  const same = (a: StudioPrefs, b: StudioPrefs): boolean => JSON.stringify(a) === JSON.stringify(b);
+  function paintPresets(): void {
+    const now = current();
+    const chip = (name: string, prefs: StudioPrefs, kept: boolean): HTMLElement => {
+      const on = same(now, { ...prefs, sets: kept ? prefs.sets : now.sets, bed: kept ? prefs.bed : now.bed, speed: kept ? prefs.speed : now.speed, fps: kept ? prefs.fps : now.fps });
+      const use = h('button', { type: 'button', class: `btn ghost st-btn st-chip${on ? ' on' : ''}`, title: describePrefs(prefs), 'aria-pressed': String(on), text: name });
+      // a starting recipe sets what to make; it keeps the owner's own sound, speed, frame rate and sets
+      use.addEventListener('click', () => {
+        apply(kept ? prefs : { ...prefs, sets: now.sets, bed: now.bed, speed: now.speed, fps: now.fps });
+        note(`${name}: ${describePrefs(current())}.`);
+      });
+      if (!kept) return use;
+      const drop = h('button', { type: 'button', class: 'btn ghost st-btn st-chip-drop', 'aria-label': `Remove the preset ${name}`, text: '×' });
+      drop.addEventListener('click', () => {
+        book = removePreset(book, name);
+        savePrefs(book);
+        note(`Removed the preset "${name}".`);
+        paintPresets();
+      });
+      return h('span', { class: 'st-chip-kept' }, use, drop);
+    };
+    presetRow.replaceChildren(...STARTERS.map((p) => chip(p.name, p.prefs, false)), ...book.presets.map((p) => chip(p.name, p.prefs, true)));
+  }
   const empty = h('p', { class: 'st-empty', text: 'Press Generate. Every clip is a real position from a real game, with the correct answer.' });
 
   const generate = (): void => {
@@ -360,19 +483,25 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       }
     }
     setItems([...drafts, ...keptItems]);
+    // the new clips come into view: under the recipe they would wait off screen, and a clip is only
+    // drawn while it is on screen (the library line and its keys stay just above them)
+    if (drafts.length) (makeView.querySelector('.st-library') ?? gallery).scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     note(skipped.length ? skipped.join(' ') : `${drafts.length} new clip${drafts.length === 1 ? '' : 's'}. Tap one to see it big. Nothing is saved until you export or keep it.`);
   };
 
   // ---- batch export --------------------------------------------------------------------------
   const batchBar = h('div', { class: 'st-batch' });
-  const silentToo = h('input', { type: 'checkbox' });
-  const answersToo = h('input', { type: 'checkbox' });
+  const silentRow = toggle('Also a silent copy of each', '', false);
+  const answersRow = toggle('Also an answer clip for each Spot the Move', '', false);
+  const silentToo = silentRow.input;
+  const answersToo = answersRow.input;
   let busy = false;
   const selectAll = button('Select all', () => {
     const all = items.filter((i) => i.selected).length !== items.length;
     for (const i of items) {
       i.selected = all;
       (i.card.querySelector('.st-pick') as HTMLInputElement).checked = all;
+      i.card.classList.toggle('picked', all);
     }
     paintBatchBar();
   });
@@ -385,8 +514,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const go = button(`Export ${chosen.length} as one ZIP`, () => void exportBatch(chosen), 'primary');
     go.disabled = !support.video || busy;
     batchBar.replaceChildren(
-      h('label', { class: 'st-check' }, silentToo, h('span', { text: 'Also a silent copy of each' })),
-      h('label', { class: 'st-check' }, answersToo, h('span', { text: 'Also an answer clip for each Spot the Move' })),
+      silentRow.row,
+      answersRow.row,
       go,
     );
   };
@@ -610,13 +739,29 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   });
 
   makeView.append(...kids(
-    h('div', { class: 'st-controls' }, formatSelect, countSelect, movesSelect, diffSelect, speedSelect, fpsSelect, h('label', { class: 'st-check', title: 'The game\'s own notes, an octave down, in a long room, very quiet under every clip' }, bedBox, h('span', { text: 'Background notes' })), h('label', { class: 'st-check', title: 'Pick won games first. A won clip ends on the planet: the board becomes a tile and lands there.' }, wonBox, h('span', { text: 'Won games first' })), h('label', { class: 'st-check', title: 'Only games where every move shown is a strong one. A small move (under 4 points and under 3 tiles) is allowed only when the very next move changes the game, for either side.' }, excitingBox, h('span', { text: 'Exciting moves only' })), h('label', { class: 'st-check', title: 'Every third clip of a series, you wear a set that is earned in the campaign (Dune, Ocean, Void, in turn) and the end card says at which level it is yours. Turn it on only once the new sets are live in the game.' }, setsBox, h('span', { text: 'New sets' })), button('Generate', generate, 'primary')),
-    !support.video ? h('p', { class: 'st-warn', text: `${support.reason} You can still browse, pick clips and copy captions here.` }) : !support.aac ? h('p', { class: 'st-warn', text: support.reason }) : null,
-    h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, findButton, selectAll),
+    // THE RECIPE (owner, 2026-12-09): one dark-glass panel. What to make and how many first, the four
+    // switches, the rarer choices folded away, presets, then the one key that makes the clips.
+    h('section', { class: 'st-controls st-recipe', 'aria-label': 'Make clips' },
+      h('div', { class: 'st-group st-group-what' }, h('span', { class: 'st-label', text: 'Make' }), formatSelect.el, formatNote),
+      h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'How many' }), countSelect.el),
+      h('div', { class: 'st-switches' }, excitingRow.row, wonRow.row, setsRow.row, bedRow.row),
+      h('details', { class: 'st-more' }, h('summary', { text: 'More options' }),
+        h('div', { class: 'st-more-grid' },
+          h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Moves in a clip' }), movesSelect.el),
+          h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Difficulty' }), diffSelect.el),
+          h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Speed' }), speedSelect.el),
+          h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Frame rate' }), fpsSelect.el))),
+      h('div', { class: 'st-group st-group-presets' }, h('span', { class: 'st-label', text: 'Presets' }), presetRow, presetSave),
+      h('div', { class: 'st-go' }, recipeLine, generateKey)),
+    // a browser that cannot make the video at all is told plainly; one that only writes the sound beside
+    // the video is told quietly, where the library's lines are (it still makes every clip)
+    !support.video ? h('p', { class: 'st-warn', text: `${support.reason} You can still browse, pick clips and copy captions here.` }) : null,
+    h('div', { class: 'st-library' }, h('p', { class: 'st-library-line', text: `${library.moments.length} moments in the library, chosen from ${library.foundTotal.toLocaleString('en')} found in ${library.games.toLocaleString('en')} games.` }), runwayText, support.video && !support.aac ? h('p', { class: 'st-hint st-sound-note', text: support.reason }) : null, h('div', { class: 'st-library-keys' }, findButton, selectAll)),
     empty,
     gallery,
     batchBar,
   ));
+  paintRecipe();
 
   // ---- the detail view -----------------------------------------------------------------------
   let open: Item | null = null;
@@ -900,6 +1045,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
         button(`Speed: ${SPEEDS.find((sp) => sp.value === speed())!.name}`, () => {
           const at = SPEEDS.findIndex((sp) => sp.value === speed());
           speedSelect.value = String(SPEEDS[(at + 1) % SPEEDS.length]!.value);
+          remember();
           stopVoice();
           paintSide(item);
           if (soundOn) void ensureMix(item).then(() => {
@@ -998,7 +1144,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   // ---- the planner ---------------------------------------------------------------------------
   const paintPlanner = (): void => {
     const kept = [...state.clips].reverse();
-    const weekCount = h('select', { class: 'st-field', 'aria-label': 'Clips in the week' }, ...[7, 10, 14].map((n) => h('option', { value: n, text: `${n} clips` })));
+    const weekCount = choice('Clips in the week', [7, 10, 14].map((n) => ({ value: String(n), text: `${n} clips` })), '7');
     const clipSelect = h('select', { class: 'st-field', 'aria-label': 'Clip' }, ...kept.map((c) => h('option', { value: c.id, text: `${c.id.toUpperCase()} · ${FORMAT_INFO[c.format].name}` })));
     const platformSelect = h('select', { class: 'st-field', 'aria-label': 'Platform' }, ...PLATFORMS.map((p) => h('option', { value: p, text: PLATFORM_NAME[p] })));
     const dateField = h('input', { type: 'date', class: 'st-field', value: todayText(), 'aria-label': 'Date posted' });
@@ -1042,9 +1188,10 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
           ? hookReport(state).map((line) => h('p', { class: 'st-recommend st-hook-line', text: line }))
           : [h('p', { class: 'st-hint st-hook-line', text: 'Hook lines: each format tries its two or three opening lines in turn. Once every line of a format has two posts with views logged and one clearly brings more visits to the game, two of every three new clips open with it and the third keeps testing the others.' })])),
       h('div', { class: 'st-panel' }, h('h2', { text: 'Generate a week' }), h('p', { class: 'st-hint', text: 'Spot the Move on most days, one satisfying loop, one comeback, one explainer, from eight clips up one longer Two Turns clip and from nine a Three Turns clip; mixed difficulty; never the same board or moment twice.' }),
-        h('div', { class: 'st-controls' }, weekCount, button('Generate a week', () => {
+        h('div', { class: 'st-row' }, weekCount.el, button('Generate a week', () => {
           formatSelect.value = 'week';
           countSelect.value = weekCount.value;
+          remember();
           show('make');
           generate();
         }, 'primary')),

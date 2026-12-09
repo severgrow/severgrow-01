@@ -12,6 +12,8 @@ import { verifyMoment } from '../../../src/studio/moments.js';
 import type { Moment } from '../../../src/studio/moments.js';
 import { emptyState, parseState } from '../../../src/studio/planner.js';
 import type { StudioState } from '../../../src/studio/planner.js';
+import { emptyBook, parseBook } from '../../../src/studio/prefs.js';
+import type { PrefsBook } from '../../../src/studio/prefs.js';
 
 export const STATE_KEY = 'futasaku.studio.v1';
 export const EXTRA_KEY = 'futasaku.studio.moments.v1';
@@ -67,4 +69,28 @@ export const saveExtra = (moments: readonly Moment[]): Moment[] => {
     /* storage full or blocked: the moments stay for this visit only */
   }
   return kept;
+};
+
+// THE MAKE-CLIPS SETTINGS (owner, 2026-12-09: "more flexible and more customisable"): the last settings
+// and the presets kept by name, read through src/studio/prefs.ts so a broken copy cannot reach the page.
+export const PREFS_KEY = 'futasaku.studio.prefs.v1';
+
+export const loadPrefs = (setsLive: boolean): PrefsBook => {
+  try {
+    const text = bag()?.[PREFS_KEY];
+    return parseBook(text ? JSON.parse(text) : null, setsLive);
+  } catch {
+    return emptyBook(setsLive);
+  }
+};
+
+export const savePrefs = (book: PrefsBook): boolean => {
+  try {
+    const store = bag();
+    if (!store) return false;
+    store[PREFS_KEY] = JSON.stringify(book);
+    return true;
+  } catch {
+    return false;
+  }
 };

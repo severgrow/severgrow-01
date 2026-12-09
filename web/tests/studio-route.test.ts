@@ -714,7 +714,11 @@ describe('clips that show off an earned set', () => {
 
   it('are off until the sets are live: the page\'s box starts from the one switch', () => {
     const page = read('../src/studio/main.ts');
-    expect(page).toContain('setsBox.checked = SETS_LIVE;');
+    // the page remembers its settings (owner, 2026-12-09: "more flexible and more customisable"): the
+    // box starts from what was last chosen, and a first visit from the one switch
+    // (tests/studio/prefs.test.ts pins `defaultPrefs(setsLive).sets === setsLive`)
+    expect(page).toContain('loadPrefs(SETS_LIVE)');
+    expect(page).toContain("toggle('New sets', 'Every third clip wears Dune, Ocean or Void, earned in the campaign.', start.sets);");
     expect(page).toContain('sets: setsBox.checked');
     // a kept clip is rebuilt with the set its plan gave it, never by the box's state today
     expect(page).toContain('set: clip.set ?? null });');

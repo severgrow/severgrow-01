@@ -1601,3 +1601,47 @@ skin effects an account now gets at the live address were measured when they wer
 the online soak, and anything on a real phone. `sphere-test` fails four timing checks ("no jump"
 at both sizes and two desktop zoom checks) on this container for the release AND for `9dd86444`,
 which passed them in CI; CI on the pushed commit is the arbiter.
+
+## 0.9 live: soak pass (2026-12-09)
+
+**Asked** (owner, 2026-12-09: "run the soak tests why not"), the day after 0.9 went live. Every soak
+this doc relies on, re-run on the live build, **0.9** `7864993e`, beside the previous live build,
+**0.87** `c500d65c`, where a soak has two sides. The same machine, one suite at a time, each build
+made the way CI makes it. No code changed for this; it is a check, not a pass.
+
+**Offline soak** (`performance-offline-soak`, six games against the bot, heap read after a forced
+collection at the end of each game):
+
+| | game 1 | 2 | 3 | 4 | 5 | 6 | growth 1 → 6 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.9 heap (MB) | 13.54 | 14.29 | 14.50 | 14.66 | 14.86 | 15.04 | 1.50 |
+| 0.87 heap (MB) | 13.11 | 13.89 | 14.15 | 14.32 | 14.61 | 14.75 | 1.64 |
+
+0.9 sits a steady 0.3–0.4 MB above 0.87 from the first game and grows a little less over the six
+games (the offset is fixed, so it is something 0.9 holds from the start, not a leak; not traced). Page nodes are identical game by
+game; listeners a constant +23 (fixed, not traced). No browser error on either build.
+
+**Sound soak** (`audio-soak`): 240 cues, 14 audio nodes kept, level from the first cue to the last,
+as recorded before.
+
+**Online soak** (`online-soak-teardown`, 15 matches of 10 turns, every exit route): all PASS. After
+every exit 0 intervals, 0 animation frames and 0 sockets left; listener drift −4 to 22; page nodes
+grow 7.8 per match at the tail; a hidden tab makes 0 requests; the retained heap's tail drift is about
+157 kB per match (guard 1,024 kB; earlier records 134–271 kB). Heap 9.07 MB at start, 14.49 in the
+middle, 15.97 / 16.04 at the end; a reload gives back 9.17 MB. 10 storage keys. (The rising
+"detached" listener count is the probe's own bookkeeping: docs/ONLINE-POLISH.md.)
+
+**Effect cost** (`motion-cost`, 4x CPU, eight runs per build, the two builds alternating): summed
+main-thread median **5,791 ms on 0.9 against 6,031 ms on 0.87** (ranges 5,045–6,845 and
+5,530–6,675), level. Per move, 0.9 / 0.87 task ms: Blast 1,409.5 / 1,398, Bomb 1,585.5 / 1,668.5, the
+huge cut 1,848.5 / 1,997, Bloom 862.5 / 909.5.
+
+**One long sitting on 0.9** (`long-session`, 20 games without a reload, 390 x 844, software WebGL,
+sound off, idle sleep live): heap 13.64 MB after game 1, then 16.04 at game 9 and a plateau of
+16.38–16.92 MB from game 11 on (growth 2.24 MB, most of it in the first ten games). Page nodes
+3,558–4,061 with no trend (−80 from first to last), listeners 660–712 (−5), always 4 documents and 6
+canvases. After 27 s on the board with nobody touching, **0 animations running** (45 before); a mouse
+move brings the endless loops back. No browser error. The record of 2026-12-06 (`2baee7fa`): 13.59 →
+16.83 MB, plateau 16.28–16.83 from game 12, nodes about 3.5–3.9k, listeners about 660–700. Level.
+
+**Not checked:** a real phone, WebKit, and a sitting longer than 20 games.

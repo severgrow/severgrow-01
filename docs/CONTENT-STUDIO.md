@@ -302,6 +302,36 @@ What makes a move easy to read (all of it only in the studio, none of it in the 
 | Export | `web/src/studio/export.ts` | Frame by frame on a virtual clock into the browser's H.264 encoder (WebCodecs), muxed by `mp4-muxer` (a dev dependency loaded only on this page). |
 | Page | `web/src/studio/main.ts`, `web/content/` | Gallery, detail view, export, post kit, planner. |
 
+## The page: the game's own finish, settings that stay
+
+Owner, 2026-12-09: "clean up the interface of the content studio, reusing systems, buttons, dark
+glass etc from the actual game ... if someone who doesn't know the game will check it out i want it
+to look and feel good ... make the menu more flexible and more customisable - without changing the
+engine that's actually building the clips". Only the page changed; `render.ts`, the scripts and the
+export are untouched.
+
+- **The game's keys and glass.** Every key is the game's `.btn` in the matte dark-glass finish
+  (`polish-075.css`), engraved in Fragment Mono like the menu keys. The one key that makes something
+  (Generate, the app keys in a clip) keeps the menu's "suggested" line and amber glow; a chosen key is
+  pressed in, never ringed. Panels are the same dark glass, with no frame and no inner dividers. The
+  head is the game's mark, the Besley wordmark and an engraved "Content Studio". Behind the page is
+  a still night sky, painted once (no animation, no filter).
+- **Choices are rows of keys, not dropdowns** (`web/src/studio/controls.ts`): the game's segmented
+  control opened into a row, a radiogroup for the keyboard and screen readers. Switches are the
+  Settings sheet's own rows. What to make, how many and the four switches are always on show;
+  moves, difficulty, speed and frame rate sit under "More options". A choice that does not apply is
+  shown but off.
+- **The recipe in words.** The Generate key says how many clips it makes, and the line beside it
+  says the whole recipe ("7 clips · A week (sensible mix) · exciting moves only").
+- **Settings that stay, and presets** (`src/studio/prefs.ts`, pure; stored by `store.ts` under
+  `futasaku.studio.prefs.v1`). The page opens on the settings last used on this device. Four starting
+  recipes (A week of posts, Big moments, Spot the move, Whole stories) set what to make and keep the
+  owner's own sound, speed, frame rate and sets. "Save preset" keeps up to eight named recipes on
+  this device; each has its own remove key. A broken saved value falls back field by field to the
+  default, never to an error. A first visit starts with "New sets" from the one switch, as before.
+- **Clips in the gallery** carry the format's name in Besley and a quiet engraved line of tags; the
+  ZIP tick is a round key in the phone's top corner, and a picked clip glows.
+
 ## Where it lives, and who can open it
 
 Owner, 2026-12-02: "it shouldn't even be on /test but separate page /content", and "make it

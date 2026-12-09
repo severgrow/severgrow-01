@@ -10,10 +10,23 @@ import { createServer as createHttp } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import type { Browser } from 'playwright-core';
+import type { Browser, Page } from 'playwright-core';
 import { createServer } from 'vite';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
+// THE STUDIO'S CHOICES ARE THE GAME'S KEYS (owner, 2026-12-09: "reusing systems, buttons, dark glass
+// etc from the actual game"): each choice is a radiogroup of keys, not a dropdown, and the ones under
+// "More options" open that panel first, as a person would.
+const group = (label: string): string => `[role="radiogroup"][aria-label="${label}"]`;
+const choose = async (p: Page, label: string, value: string): Promise<void> => {
+  const key = p.locator(`${group(label)} [data-value="${value}"]`);
+  if (!(await key.isVisible())) await p.locator('.st-more > summary').click();
+  await key.click();
+};
+const chosen = (p: Page, label: string): Promise<string | null> => p.locator(`${group(label)} .on`).getAttribute('data-value');
+const offered = (p: Page, label: string): Promise<string[]> =>
+  p.locator(`${group(label)} [data-value]`).evaluateAll((keys) => keys.map((k) => k.getAttribute('title') ?? k.textContent ?? ''));
 const OWNER = 'owner-token-0123456789abcdef';
 
 let checks = 0;
@@ -730,7 +743,7 @@ try {
   check(thrill.on!.clips >= 12 && thrill.on!.weak === 0, `with it on, a two-week plan has ${thrill.on!.clips} clips and none of them shows a weak move left hanging (${thrill.on!.weak})`);
   check(thrill.off!.weak >= 1, `with it off the same plan would hold ${thrill.off!.weak} such clips: the filter does take something out`);
   await wp.getByLabel('Won games first').check();
-  await wp.selectOption('select[aria-label="How many"]', '7');
+  await choose(wp, 'How many', '7');
   await wp.click('.st-controls .st-btn.primary');
   await wp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 7, null, { timeout: 180_000 });
   const wonLabels = (await wp.locator('.st-card-label').allTextContents()).filter((l) => /ends on the planet/.test(l));
@@ -755,16 +768,16 @@ try {
   const faster = await lengthLine();
   check(/at 1\.25× speed/.test(faster) && Math.abs(Number(/([\d.]+) s(?:\.| at)/.exec(faster)?.[1]) - usual / 1.25) <= 0.11, `and the pre-flight check gives the clip's length at that speed (${faster.trim()}; it was ${usual} s)`);
   check((await wp.locator('.st-checks li.bad').count()) === 0, 'which is still all clear');
-  check((await wp.locator('select[aria-label="Speed"]').inputValue()) === '1.25', 'the same speed is set for every clip, in the row of options too');
+  check((await chosen(wp, 'Speed')) === '1.25', 'the same speed is set for every clip, in the row of options too');
   await wp.click('.st-close');
-  check((await wp.locator('select[aria-label="Speed"] option').allTextContents()).join(' | ') === 'Slower (0.75×) | Normal speed | Faster (1.25×) | Fastest (1.5×)', 'the page offers four speeds');
-  await wp.selectOption('select[aria-label="Speed"]', '1');
+  check((await offered(wp, 'Speed')).join(' | ') === 'Slower (0.75×) | Normal speed | Faster (1.25×) | Fastest (1.5×)', 'the page offers four speeds');
+  await choose(wp, 'Speed', '1');
   // ---- CLIPS OF ONE, TWO OR THREE MOVES (owner, 2026-12-03: "an option in studio to generate 1, 2 or 3 moves clips")
-  check((await wp.locator('select[aria-label="Moves in a clip"] option').allTextContents()).join(' | ') === 'Any number of moves | 1 move | 2 moves | 3 moves', 'the page asks how many moves a clip shows');
+  check((await offered(wp, 'Moves in a clip')).join(' | ') === 'Any number of moves | 1 move | 2 moves | 3 moves', 'the page asks how many moves a clip shows');
   await wp.getByLabel('Won games first').uncheck();
   for (const [moves, name] of [['3', 'Three Turns'], ['2', 'Two Turns']] as const) {
-    await wp.selectOption('select[aria-label="Moves in a clip"]', moves);
-    await wp.selectOption('select[aria-label="How many"]', '3');
+    await choose(wp, 'Moves in a clip', moves);
+    await choose(wp, 'How many', '3');
     await wp.click('.st-controls .st-btn.primary');
     await wp.waitForFunction((want) => {
       const made = [...document.querySelectorAll('.st-card-label')].map((l) => l.textContent ?? '');
@@ -772,14 +785,14 @@ try {
     }, name, { timeout: 180_000 });
     check(true, `"${moves} moves" makes every clip a ${name} clip`);
   }
-  await wp.selectOption('select[aria-label="Moves in a clip"]', '1');
-  await wp.selectOption('select[aria-label="How many"]', '7');
+  await choose(wp, 'Moves in a clip', '1');
+  await choose(wp, 'How many', '7');
   await wp.click('.st-controls .st-btn.primary');
   await wp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length === 7, null, { timeout: 180_000 });
   const oneMove = await wp.locator('.st-card-label').allTextContents();
   check(oneMove.length === 7 && !oneMove.some((l) => /Two Turns|Three Turns/.test(l)), `"1 move" makes a mixed week with no Two Turns or Three Turns clip (${oneMove.length} clips)`);
-  await wp.selectOption('select[aria-label="Format"]', 'spot');
-  check(await wp.locator('select[aria-label="Moves in a clip"]').isDisabled(), 'and where one format is chosen, the format says how many moves it is');
+  await choose(wp, 'Format', 'spot');
+  check((await wp.locator(group('Moves in a clip')).getAttribute('aria-disabled')) === 'true', 'and where one format is chosen, the format says how many moves it is');
   await wp.close();
 
   for (const seam of seams) check(seam.worst === 0, `${seam.format}: the last frame is the first frame, pixel for pixel, at every speed (worst difference ${seam.worst})`);
@@ -803,8 +816,8 @@ try {
   `);
   await sp.goto(`http://localhost:${port}/`);
   await sp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
-  await sp.selectOption('select[aria-label="Format"]', 'flip');
-  await sp.selectOption('select[aria-label="How many"]', '1');
+  await choose(sp, 'Format', 'flip');
+  await choose(sp, 'How many', '1');
   await sp.click('.st-controls .st-btn.primary');
   await sp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 1, null, { timeout: 120_000 });
   await sp.click('.st-card.ready canvas');
@@ -857,8 +870,8 @@ try {
   const dp = await desk.newPage();
   await dp.goto(`http://localhost:${port}/`);
   await dp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
-  await dp.selectOption('select[aria-label="Format"]', 'flip');
-  await dp.selectOption('select[aria-label="How many"]', '1');
+  await choose(dp, 'Format', 'flip');
+  await choose(dp, 'How many', '1');
   await dp.click('.st-controls .st-btn.primary');
   await dp.waitForFunction(() => document.querySelectorAll('.st-card.ready').length >= 1, null, { timeout: 120_000 });
   await dp.click('.st-card.ready canvas');

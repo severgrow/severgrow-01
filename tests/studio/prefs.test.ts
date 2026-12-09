@@ -1,0 +1,79 @@
+// THE STUDIO REMEMBERS HOW YOU LIKE IT (owner, 2026-12-09: "make the menu more flexible and more
+// customisable"). The make-clips settings survive a reload, and a set of them can be kept under a
+// name (a preset) and brought back with one tap. Nothing here changes how a clip is built.
+import { describe, expect, it } from 'vitest';
+import { FORMATS } from '../../src/studio/script.js';
+import { SPEEDS } from '../../src/studio/speed.js';
+import {
+  COUNTS, MAX_PRESETS, PRESET_NAME_MAX, STARTERS, defaultPrefs, describePrefs, emptyBook, parseBook, removePreset, savePreset, withLast,
+} from '../../src/studio/prefs.js';
+
+describe('studio settings: what is remembered', () => {
+  it('starts from the page as it always opened: a week of 7, exciting moves only, background notes on', () => {
+    const p = defaultPrefs(true);
+    expect(p).toEqual({ format: 'week', count: 7, moves: 'any', difficulty: 'any', speed: 1, fps: 30, bed: true, won: false, exciting: true, sets: true });
+    expect(defaultPrefs(false).sets).toBe(false);
+  });
+
+  it('reads back exactly what was saved', () => {
+    const last = { ...defaultPrefs(true), format: 'spot' as const, count: 3, difficulty: 'hard' as const, speed: 1.25, fps: 60 as const, won: true };
+    const book = savePreset(withLast(emptyBook(true), last), 'Hard Spots', last);
+    expect(parseBook(JSON.parse(JSON.stringify(book)), true)).toEqual(book);
+  });
+
+  it('never trusts the stored copy: anything unknown falls back to the default, field by field', () => {
+    const book = parseBook({ last: { format: 'nope', count: 999, moves: '7', difficulty: 'insane', speed: 9, fps: 24, bed: 'yes', won: 1, exciting: null, sets: true, extra: 1 }, presets: 'x' }, false);
+    expect(book.last).toEqual({ ...defaultPrefs(false), sets: true });
+    expect(book.presets).toEqual([]);
+    for (const junk of [null, undefined, 42, 'text', [], { last: [] }]) expect(parseBook(junk, true)).toEqual(emptyBook(true));
+  });
+
+  it('offers only choices the page really has', () => {
+    expect(COUNTS).toEqual([1, 3, 5, 7, 10, 14]);
+    for (const f of FORMATS) expect(parseBook({ last: { format: f } }, true).last.format).toBe(f);
+    for (const s of SPEEDS) expect(parseBook({ last: { speed: s.value } }, true).last.speed).toBe(s.value);
+  });
+});
+
+describe('studio presets', () => {
+  const a = { ...defaultPrefs(true), format: 'flip' as const, count: 3 };
+  const b = { ...defaultPrefs(true), format: 'story' as const, count: 1 };
+
+  it('keeps the newest first and replaces one of the same name (any case)', () => {
+    let book = savePreset(emptyBook(true), 'Big moments', a);
+    book = savePreset(book, 'Stories', b);
+    expect(book.presets.map((p) => p.name)).toEqual(['Stories', 'Big moments']);
+    book = savePreset(book, '  big MOMENTS ', b);
+    expect(book.presets.map((p) => p.name)).toEqual(['big MOMENTS', 'Stories']);
+    expect(book.presets[0]!.prefs).toEqual(b);
+  });
+
+  it('holds a few, with short names, and ignores an empty name', () => {
+    let book = emptyBook(true);
+    for (let i = 0; i < MAX_PRESETS + 3; i++) book = savePreset(book, `Preset ${i}`, a);
+    expect(book.presets).toHaveLength(MAX_PRESETS);
+    expect(book.presets[0]!.name).toBe(`Preset ${MAX_PRESETS + 2}`);
+    expect(savePreset(emptyBook(true), '   ', a).presets).toEqual([]);
+    expect(savePreset(emptyBook(true), 'x'.repeat(80), a).presets[0]!.name).toHaveLength(PRESET_NAME_MAX);
+  });
+
+  it('removes one by name and leaves the rest', () => {
+    const book = savePreset(savePreset(emptyBook(true), 'One', a), 'Two', b);
+    expect(removePreset(book, 'one').presets.map((p) => p.name)).toEqual(['Two']);
+  });
+
+  it('describes a preset in a stranger\'s words', () => {
+    expect(describePrefs(defaultPrefs(true))).toBe('7 clips · A week (sensible mix) · exciting moves only');
+    expect(describePrefs({ ...a, exciting: false, won: true, speed: 1.25 })).toBe('3 clips · Satisfying Flip · won games first · Faster (1.25×)');
+    expect(describePrefs({ ...b })).toBe('1 clip · Two Turns · exciting moves only');
+  });
+
+  it('comes with a few starting recipes for someone who has never used the studio', () => {
+    expect(STARTERS.length).toBeGreaterThanOrEqual(3);
+    for (const s of STARTERS) {
+      expect(parseBook({ last: s.prefs }, true).last).toEqual(s.prefs);
+      expect(s.name.length).toBeLessThanOrEqual(PRESET_NAME_MAX);
+      expect(s.name).not.toMatch(/puzzle/i);
+    }
+  });
+});
