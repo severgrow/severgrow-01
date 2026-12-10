@@ -11,6 +11,7 @@ import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import type { Browser, Page } from 'playwright-core';
+import { ESBUILD_SHIM, installEsbuildShim } from './helpers/esbuild-keep-names.js';
 import { createServer } from 'vite';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -1284,6 +1285,254 @@ try {
     await clipReady(mp);
     check((await now(mp)).clip.playing, 'a clip still loads and plays where the browser gives no sound');
     await mute.close();
+  }
+
+  // ---- EVERY TILE IN EVERY PICTURE (owner, 2026-12-10: "not all the skin tile actually load -
+  // sometimes the board is empty and only the tiles that grew show up on clips - fix this and see if
+  // there's any similar issues") ------------------------------------------------------------------
+  {
+    type Whole = { loading: boolean; clip: { open: boolean; ready: boolean; playing: boolean; failed: boolean }; photographs: { waiting: number; busy: boolean; repainted: number; paintCheck: string }; reelOpen: boolean; reel: { index: number; playing: boolean } };
+    const now = (p: Page): Promise<Whole> => p.evaluate(() => (window as unknown as { __studio: { page: () => Whole } }).__studio.page());
+    const opened = (p: Page): Promise<unknown> => p.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+
+    // (these checks name their helpers inside the page: see helpers/esbuild-keep-names.ts)
+    await page.evaluate(ESBUILD_SHIM);
+    // THE CAUSE: two boards photographed at once took the one hidden stage from each other. Asked for
+    // together (twice the same clip, another clip in another set, a larger size, one of them urgent),
+    // every picture must be the picture it is when asked for alone, to the pixel.
+    const together = await page.evaluate(async (root) => {
+      const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
+      const C = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/capture.ts`);
+      const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
+      const H = await import(/* @vite-ignore */ `/@fs${root}src/studio/shots.ts`);
+      const P = await import(/* @vite-ignore */ `/@fs${root}src/studio/planner.ts`);
+      const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
+      const a = S.buildScript('spot', P.momentsFor('spot', lib.moments, new Set(), 0), { number: 1 });
+      const b = S.buildScript('comeback', P.momentsFor('comeback', lib.moments, new Set(), 0), { number: 1, set: 'dune' });
+      type Scene = { shots: HTMLCanvasElement[]; empty: HTMLCanvasElement; hexes: Record<string, { r: number }>; checked: { tiles: number; shots: number } };
+      const differing = (x: HTMLCanvasElement, y: HTMLCanvasElement): number => {
+        if (x.width !== y.width || x.height !== y.height) return -1;
+        const p = x.getContext('2d')!.getImageData(0, 0, x.width, x.height).data;
+        const q = y.getContext('2d')!.getImageData(0, 0, y.width, y.height).data;
+        let n = 0;
+        for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) n++;
+        return n;
+      };
+      // (the very first photograph a page takes differs from every later one by about 20 colour values
+      // of at most 2 in 255, measured 2026-12-10: the browser's picture decoder warming up, nothing
+      // the eye sees. The comparison below is between warm photographs, so it can ask for exactly 0.)
+      await R.loadArt(a, 640);
+      const alone = { a: (await R.loadArt(a, 640)).scenes[0] as Scene, b: (await R.loadArt(b, 640)).scenes[0] as Scene };
+      const got = (await Promise.all([R.loadArt(a, 640), R.loadArt(b, 640), R.loadArt(a, 900), R.loadArt(b, 640, { urgent: true })])).map((art: { scenes: Scene[] }) => art.scenes[0]!);
+      const worst = Math.max(
+        differing(alone.a.empty, got[0]!.empty), ...alone.a.shots.map((shot, i) => differing(shot, got[0]!.shots[i]!)),
+        differing(alone.b.empty, got[1]!.empty), ...alone.b.shots.map((shot, i) => differing(shot, got[1]!.shots[i]!)),
+        ...alone.b.shots.map((shot, i) => differing(shot, got[3]!.shots[i]!)),
+      );
+      // a set of pictures with the tiles gone (every shot is the bare board) must be caught
+      const bare = { shots: alone.a.shots.map(() => alone.a.empty), empty: alone.a.empty, hexes: alone.a.hexes };
+      const boards = a.scenes[0].states.map((st: { board: unknown }) => st.board);
+      const caught = H.shotsVerdict({ cells: Object.keys(boards[0] as object).length, hexes: Object.values(bare.hexes), counts: C.checkShots(bare, boards) });
+      const whole = H.shotsVerdict({ cells: Object.keys(boards[0] as object).length, hexes: Object.values(alone.a.hexes), counts: C.checkShots(alone.a, boards) });
+      return { worst, sizes: got.map((sc) => Math.round(Object.values(sc.hexes)[0]!.r)), big: got[2]!.shots[0]!.width, checked: got[0]!.checked, caught, whole, idle: C.captureQueue() };
+    }, ROOT);
+    check(together.worst === 0, `boards photographed at the same time are the boards photographed alone, to the pixel (${together.worst} differing values)`);
+    check(together.sizes.every((r) => r > 0) && together.big === 900, `and every cell keeps its place and size (radius ${together.sizes.join(', ')} px)`);
+    check(together.checked.tiles >= 10 && together.checked.shots >= 1, `each set of pictures is looked at before a clip may use it (${together.checked.tiles} tiles in ${together.checked.shots} pictures)`);
+    check(!together.caught.ok && /tiles are not in the picture/.test(together.caught.why ?? '') && together.whole.ok, `a board whose tiles did not arrive is caught (${together.caught.why}); a whole one passes`);
+    check(together.idle.waiting === 0 && !together.idle.busy, 'and afterwards nothing is left waiting');
+
+    // A PICTURE THE BROWSER HAS NOT PAINTED YET. A board photograph is one picture with the tile
+    // sheets inside it, and a browser may paint it before those are ready (the iPhone's does) and
+    // say nothing: flat cells, no tiles. Each photograph now carries a small cell per picture under
+    // the board; an empty cell means "paint it again". Made to happen here by swallowing the first
+    // paints of a photograph.
+    check(together.idle.paintCheck === 'on', `this browser can be checked for pictures it left out (${together.idle.paintCheck})`);
+    const late = await page.evaluate(async (root) => {
+      const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
+      const C = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/capture.ts`);
+      const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
+      const P = await import(/* @vite-ignore */ `/@fs${root}src/studio/planner.ts`);
+      const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
+      const script = S.buildScript('spot', P.momentsFor('spot', lib.moments, new Set(), 0), { number: 1 });
+      type Scene = { shots: HTMLCanvasElement[]; empty: HTMLCanvasElement };
+      const differing = (x: HTMLCanvasElement, y: HTMLCanvasElement): number => {
+        if (x.width !== y.width || x.height !== y.height) return -1;
+        const p = x.getContext('2d')!.getImageData(0, 0, x.width, x.height).data;
+        const q = y.getContext('2d')!.getImageData(0, 0, y.width, y.height).data;
+        let n = 0;
+        for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) n++;
+        return n;
+      };
+      const whole = (await R.loadArt(script, 400)).scenes[0] as Scene;
+      const real = CanvasRenderingContext2D.prototype.drawImage;
+      let swallow = 0;
+      CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]): void {
+        const from = args[0];
+        if (swallow > 0 && from instanceof HTMLImageElement && from.src.startsWith('blob:')) {
+          swallow--;
+          return;
+        }
+        (real as (...a: unknown[]) => void).apply(this, args);
+      } as typeof real;
+      try {
+        const before = C.captureQueue().repainted as number;
+        swallow = 3;
+        const got = (await R.loadArt(script, 400)).scenes[0] as Scene;
+        const repainted = (C.captureQueue().repainted as number) - before;
+        const worst = Math.max(differing(whole.empty, got.empty), ...whole.shots.map((shot, i) => differing(shot, got.shots[i]!)));
+        swallow = Infinity;
+        let refused = '';
+        const t0 = performance.now();
+        try {
+          await R.loadArt(script, 400);
+        } catch (err) {
+          refused = err instanceof Error ? err.message : String(err);
+        }
+        return { repainted, worst, refused, ms: performance.now() - t0, idle: C.captureQueue() };
+      } finally {
+        CanvasRenderingContext2D.prototype.drawImage = real;
+      }
+    }, ROOT);
+    check(late.repainted === 3 && late.worst === 0, `a photograph whose pictures were not painted at first is painted again until they are (${late.repainted} more paints), and is then the photograph it always was (${late.worst} differing values)`);
+    check(/pictures were not painted/.test(late.refused) && late.ms < 5000, `one whose pictures never arrive is refused, not put in a clip (${late.refused}; ${Math.round(late.ms)} ms)`);
+    check(late.idle.waiting === 0 && !late.idle.busy, 'and the queue is free again');
+
+    // A HIDDEN TAB HAS NO FRAMES: a photograph must not wait for one
+    const hiddenMs = await page.evaluate(async (root) => {
+      const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
+      const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
+      const P = await import(/* @vite-ignore */ `/@fs${root}src/studio/planner.ts`);
+      const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
+      const script = S.buildScript('flip', P.momentsFor('flip', lib.moments, new Set(), 0), { number: 1 });
+      const raf = window.requestAnimationFrame;
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      window.requestAnimationFrame = () => 0; // (as in a tab nobody is looking at: no frame ever comes)
+      const t0 = performance.now();
+      try {
+        const art = await Promise.race([R.loadArt(script, 400), new Promise<null>((r) => setTimeout(() => r(null), 30_000))]);
+        return art ? performance.now() - t0 : -1;
+      } finally {
+        window.requestAnimationFrame = raf;
+        delete (document as unknown as { hidden?: boolean }).hidden;
+      }
+    }, ROOT);
+    check(hiddenMs >= 0, `a board is photographed in a tab nobody is looking at (${Math.round(hiddenMs)} ms; it used to wait for a frame that never comes)`);
+
+    // THE PLANET COMES BACK when the phone has taken its graphics context away
+    const planet = await page.evaluate(async (root) => {
+      const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
+      const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
+      const P = await import(/* @vite-ignore */ `/@fs${root}src/studio/planner.ts`);
+      const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
+      const script = S.buildScript('comeback', P.momentsFor('comeback', lib.moments, new Set(), 0, { won: true }), { number: 1 });
+      if (!script.endCard.win || script.endCard.win.lost) return { skipped: 'no won clip in the library' };
+      const art = await R.loadArt(script, 400);
+      if (!art.planet) return { skipped: 'no WebGL here' };
+      const at = script.endCard.to - 300;
+      const frameOf = (): Uint8ClampedArray => {
+        const c = document.createElement('canvas');
+        c.width = 270;
+        c.height = 480;
+        const g = c.getContext('2d')!;
+        g.scale(0.25, 0.25);
+        R.drawFrame(g, script, art, at, { film: 0 });
+        return g.getImageData(0, 0, 270, 480).data;
+      };
+      const far = (x: Uint8ClampedArray, y: Uint8ClampedArray): number => {
+        let n = 0;
+        for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i]! - y[i]!) + Math.abs(x[i + 1]! - y[i + 1]!) + Math.abs(x[i + 2]! - y[i + 2]!) > 48) n++;
+        return n / (x.length / 4);
+      };
+      const before = frameOf();
+      const canvas = art.planet.canvas as HTMLCanvasElement;
+      const gl = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as WebGLRenderingContext | null;
+      const ext = gl?.getExtension('WEBGL_lose_context');
+      if (!gl || !ext) return { skipped: 'this browser cannot take a context away' };
+      const lostEvent = new Promise<boolean>((r) => {
+        canvas.addEventListener('webglcontextlost', () => r(true), { once: true });
+        setTimeout(() => r(false), 10_000);
+      });
+      ext.loseContext();
+      if (!(await lostEvent)) return { skipped: 'the browser did not take the context away' };
+      const without = frameOf();
+      // (a browser allows the context back only once the "lost" event has been fully delivered)
+      await new Promise((r) => setTimeout(r, 0));
+      const back = new Promise<boolean>((r) => {
+        canvas.addEventListener('webglcontextrestored', () => r(true), { once: true });
+        setTimeout(() => r(false), 10_000);
+      });
+      ext.restoreContext();
+      if (!(await back)) return { skipped: 'the browser did not give the context back' };
+      await new Promise((r) => setTimeout(r, 50));
+      const after = frameOf();
+      return { gone: far(before, without), healed: far(before, after) };
+    }, ROOT);
+    check(!('skipped' in planet), `the planet's lost-context check ran (${'skipped' in planet ? planet.skipped : 'yes'})`);
+    if (!('skipped' in planet)) {
+      check(planet.gone > 0.01, `with its graphics context taken away the planet is not painted (${(planet.gone * 100).toFixed(1)}% of the ending differs)`);
+      check(planet.healed < 0.001, `and when the context returns the planet is there again (${(planet.healed * 100).toFixed(2)}% differs from before)`);
+    }
+
+    // A PICTURE THAT FAILS TO DOWNLOAD ONCE is asked for again, and nothing is remembered as broken
+    const net = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const np = await net.newPage();
+    await installEsbuildShim(np);
+    const netErrors: string[] = [];
+    np.on('pageerror', (e) => netErrors.push(e.message));
+    let dropping = false;
+    const dropped = new Set<string>();
+    // (the tile sheets and stones of the board: everything the photograph embeds by fetch)
+    await np.route((url) => /\.(png|webp|avif|jpg)(\?|$)/.test(url.pathname + url.search), async (route) => {
+      const req = route.request();
+      if (!dropping || dropped.has(req.url()) || (req.resourceType() !== 'fetch' && req.resourceType() !== 'xhr')) return route.continue();
+      dropped.add(req.url());
+      return route.abort('failed');
+    });
+    await np.goto(`http://localhost:${port}/`);
+    await opened(np);
+    await choose(np, 'How many', '3');
+    await np.click('.st-change-key');
+    dropping = true;
+    await np.click('.st-generate');
+    await allReady(np, 1);
+    await np.waitForFunction(() => !(window as unknown as { __studio: { page: () => Whole } }).__studio.page().loading, null, { timeout: 240_000 });
+    dropping = false;
+    check(dropped.size >= 1 && (await np.locator('.st-card.failed').count()) === 0 && (await np.locator('.st-card.ready').count()) === 3, `every board picture's first download was dropped (${dropped.size}) and all three clips still arrived: each picture is asked for a second time`);
+
+    // THE OWNER'S FAULT, MADE ON PURPOSE, ON THE PAGE: while a clip is opened the browser paints
+    // none of the board's pictures. The clip must not play flat, empty cells: it says so and offers
+    // another try.
+    await np.evaluate(() => {
+      const real = CanvasRenderingContext2D.prototype.drawImage;
+      const w = window as unknown as { __blind: boolean };
+      w.__blind = true;
+      CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]): void {
+        const from = args[0];
+        if (w.__blind && from instanceof HTMLImageElement && from.src.startsWith('blob:')) return;
+        (real as (...a: unknown[]) => void).apply(this, args);
+      } as typeof real;
+    });
+    await np.locator('.st-card.ready .st-phone-open').first().click();
+    await np.waitForFunction(() => (window as unknown as { __studio: { page: () => Whole } }).__studio.page().clip.failed, null, { timeout: 120_000 });
+    const failedNow = await now(np);
+    const said = (await np.textContent('.st-share-line')) ?? '';
+    check(!failedNow.clip.ready && !failedNow.clip.playing, 'a clip whose tile pictures were not painted is not marked ready and does not play');
+    check((await np.locator('.st-clip-retry').isVisible()) && /did not load/.test(said) && /pictures were not painted/.test(said), `it says so and offers "Try again" (${said.slice(0, 110)})`);
+    check(failedNow.photographs.waiting === 0 && !failedNow.photographs.busy, 'and the failure leaves nothing waiting behind it');
+    await np.evaluate(() => {
+      (window as unknown as { __blind: boolean }).__blind = false;
+    });
+    await np.click('.st-clip-retry');
+    await clipReady(np);
+    check((await now(np)).clip.playing && !(await now(np)).clip.failed && (await np.locator('.st-clip-retry').isHidden()), '"Try again" loads it once the pictures are painted: nothing was remembered as broken');
+    await openFold(np, 'check');
+    check((await np.locator('.st-checks li.ok', { hasText: 'Every tile is in the picture' }).count()) === 1, 'the pre-flight check says every tile is in the picture');
+    await np.keyboard.press('Escape');
+    await np.waitForSelector('.st-detail', { state: 'hidden' });
+
+    check(netErrors.length === 0, `no page errors through all of that (${netErrors.join(' | ')})`);
+    await net.close();
   }
 
   // ---- A REAL EXPORT, through the same door the command line uses ---------------------------

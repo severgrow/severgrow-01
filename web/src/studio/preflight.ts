@@ -12,7 +12,7 @@ import { CEILING_DB, TARGET_LUFS } from '../../../src/studio/loudness.js';
 
 export type Check = { ok: boolean; label: string; detail: string };
 
-export const preflight = (script: ClipScript, moments: readonly Moment[], sound?: { lufs: number; peakDb: number } | null, speed = 1): Check[] => {
+export const preflight = (script: ClipScript, moments: readonly Moment[], sound?: { lufs: number; peakDb: number } | null, speed = 1, pictures?: { tiles: number; shots: number } | null): Check[] => {
   const checks: Check[] = [];
   const hook = script.texts.find((c) => c.slot === 'hook' && textAlpha(c, 0) === 1);
   checks.push({ ok: !!hook, label: 'Hook on the first frame', detail: hook ? `"${hook.lines.join(' ')}" is lit at 0.0 s.` : 'No hook is lit on the first frame.' });
@@ -48,6 +48,12 @@ export const preflight = (script: ClipScript, moments: readonly Moment[], sound?
         ? 'Rebuilt from its seed and replayed by the engine just now: every turn is the real game, move for move.'
         : 'Rebuilt from its seed and re-checked by the engine just now: the move is legal and it is the best move.',
   });
+  // EVERY TILE IS IN THE PICTURE (owner, 2026-12-10: "sometimes the board is empty and only the tiles
+  // that grew show up"): the board's photographs are looked at before a clip may use them, and a set
+  // that is not whole is refused; this line says what was looked at.
+  if (pictures) {
+    checks.push({ ok: pictures.shots > 0, label: 'Every tile is in the picture', detail: `${pictures.tiles} tile${pictures.tiles === 1 ? '' : 's'} looked for across ${pictures.shots} board picture${pictures.shots === 1 ? '' : 's'}: none is missing.` });
+  }
   if (script.loop) {
     const loops = JSON.stringify(poseAt(script, 0)) === JSON.stringify(poseAt(script, script.durationMs));
     checks.push({ ok: loops, label: 'The loop closes', detail: loops ? 'The last frame is the first frame: board, cards, score, camera and words.' : 'The last frame differs from the first.' });

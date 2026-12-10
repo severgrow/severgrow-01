@@ -101,12 +101,14 @@ describe('the Content Studio shows only the released game', () => {
     // OWNER CHANGED THE RULE AGAIN (2026-12-06, clip idea 4, "do all 1-4"): you are still Garden,
     // except in a clip that shows off an earned set; the script names it, never the viewer's choice.
     expect(capture).toContain('setFaSides(mine, theirs);');
-    expect(capture).toContain("export const captureBoard = async (states: readonly State[], pxWidth: number, theirs: TerritoryId = 'ash', mine: TerritoryId = 'forest'): Promise<BoardShots> => {");
+    // (2026-12-10: the same line with one more argument, `urgent`, for the queue the photographs now
+    // wait in; who wears what is unchanged)
+    expect(capture).toContain("export const captureBoard = (states: readonly State[], pxWidth: number, theirs: TerritoryId = 'ash', mine: TerritoryId = 'forest', o: { urgent?: boolean } = {}): Promise<BoardShots> =>");
     expect(capture).toContain("export const clipOpponentSkin = (seed: number, mine: TerritoryId = 'forest'): TerritoryId => practiceOpponentSkin(mine, seed);");
     const painter = read('../src/studio/render.ts');
     expect(painter).toContain("const mine = script.set ?? 'forest';");
     expect(painter).toContain('const theirs = clipOpponentSkin(script.scenes[0]?.states[0]?.seed ?? 0, mine);');
-    expect(painter).toContain('captureBoard(scene.states, boardPx, theirs, mine)');
+    expect(painter).toContain('captureBoard(scene.states, boardPx, theirs, mine, o)');
     expect(capture).not.toMatch(/skinChoice|localStorage|browserStorage/);
     // OWNER CHANGED THE RULE (2026-12-03): the recipe painter (ui/tileSkins.ts) is removed, so there is
     // nothing left to switch off; every skin is a picture set and the line above pins the released one.
@@ -315,7 +317,10 @@ describe('the planet behind the end card', () => {
   it('is drawn by the game\'s own planet renderer, from the simulated world', () => {
     expect(planet).toContain("import { EYE, PlanetRenderer, discRadius, projection } from '../sphere/renderer.js';");
     expect(planet).toContain("import { groundOf } from '../sphere/ground.js';");
-    expect(planet).toContain('const renderer = new PlanetRenderer(canvas, sphere, north);');
+    // (2026-12-10: `let`, because it is built again, the same way, when a phone gives the graphics
+    // context back; see "one stage, one photograph at a time" below)
+    expect(planet).toContain('let renderer = new PlanetRenderer(canvas, sphere, north);');
+    expect(planet.match(/new PlanetRenderer\(canvas, sphere, north\)/g)).toHaveLength(2);
     expect(planet).toContain('const claims = simulateWorld({ sphere, map });');
     expect(planet).toContain('const before = groundOf(sphere, map, { cells: [], claims, me: null, growAnywhere: true });');
     // nothing of the planet is painted by hand: no 2D drawing of tiles, no shader of its own
@@ -728,5 +733,73 @@ describe('clips that show off an earned set', () => {
   it('name the set on the loop\'s compact card too', () => {
     const painter = read('../src/studio/render.ts');
     expect(painter).toContain("drawLedLines(g, [script.set ? setFoot(script.set).led : END_LINES.betaLed], 'green',");
+  });
+});
+
+describe('one stage, one photograph at a time', () => {
+  // owner, 2026-12-10: "not all the skin tile actually load - sometimes the board is empty and only the
+  // tiles that grew show up on clips - fix this and see if there's any similar issues". Every clip's
+  // board is photographed on ONE hidden stage; two photographs at once took it from each other. What
+  // the pictures look like is checked in the browser suite (content-studio.ts, "EVERY TILE IN EVERY
+  // PICTURE"); these lines pin that no door goes round the queue or the check.
+  const capture = read('../src/studio/capture.ts');
+  const page = read('../src/studio/main.ts');
+
+  it('every photograph waits its turn, is looked at, and is taken once more before it is refused', () => {
+    expect(capture).toContain('const lane = makeLane(STALL_MS);');
+    expect(capture).toContain('lane.run(async (turn) => {');
+    // the stage is touched by `photograph` alone, and `photograph` is called from inside the queue alone
+    expect(capture.match(/photograph\(/g)).toHaveLength(1);
+    expect(capture).toContain('const got = await photograph(states, pxWidth, theirs, mine, turn);');
+    expect(capture).toContain('for (let attempt = 0; attempt < 2; attempt++) {');
+    expect(capture).toContain('const verdict = shotsVerdict(');
+    expect(capture).toContain("throw new Error(`the board's pictures did not come out whole (${why})`);");
+  });
+
+  it('a photograph never waits for a frame a hidden tab will not give', () => {
+    expect(capture).toContain('if (document.hidden) {');
+    expect(capture).toContain('const late = setTimeout(resolve, FRAME_WAIT_MS);');
+    // the two bare waits this replaced must not come back
+    expect(capture).not.toMatch(/new Promise(<void>)?\(\(r\) => requestAnimationFrame/);
+  });
+
+  it('the clip you opened goes first, and the gallery and the grid preview share one request', () => {
+    expect(page).toContain('const art = await loadArt(item.script, 1300, { urgent: true });');
+    expect(page).toContain('const art = await smallArt(item);');
+    expect(page).toContain('art: () => smallArt(i) })));');
+    // nobody else on the page asks for the small pictures on their own
+    expect(page.match(/loadArt\([^)]*, 640\)/g)).toHaveLength(1);
+  });
+
+  it('a clip that did not load says so and offers another try; it is never shown as ready', () => {
+    expect(page).toContain("detail.classList.add('failed');");
+    expect(page).toContain('clipRetry.hidden = false;');
+    expect(page).toContain("class: 'btn ghost st-btn small st-clip-retry'");
+  });
+
+  it('a picture that failed to download is asked for again and never remembered as broken', () => {
+    const raster = read('../src/studio/raster.ts');
+    expect(raster).toContain('if (!res.ok) throw new Error(`a board picture did not download (${res.status})`);');
+    expect(raster).toContain('const mine = fetchPicture(key).catch(() => fetchPicture(key));');
+    expect(raster).toContain('if (dataUrls.get(key) === mine) dataUrls.delete(key);');
+    const painter = read('../src/studio/render.ts');
+    expect(painter).toContain('(await loadImageOnce(url)) ?? (await loadImageOnce(url));');
+    expect(painter).toContain('if (shared === mine) shared = null;');
+    const reel = read('../src/studio/reel.ts');
+    expect(reel).toContain('if (arts.get(script) === mine) arts.delete(script);');
+  });
+
+  it('a photograph is copied into a clip only once every picture in it was painted', () => {
+    const raster = read('../src/studio/raster.ts');
+    expect(raster).toContain('const unpainted = picturesUnpainted(sg.getImageData(0, pxHeight, pxWidth, strip).data, pxWidth, PROBE_PX, inks);');
+    expect(raster).toContain("if (wait === undefined) throw new Error(`${unpainted} of the board's ${inks.length} pictures were not painted`);");
+    // the board is copied from the checked sheet, after the loop, and from nowhere else
+    expect(raster.match(/g\.drawImage\(sheet, 0, 0\);/g)).toHaveLength(1);
+    // a browser that cannot paint the cells at all is not held to them
+    expect(raster).toContain('if (pictures.length === 0 || !(await cellsWork())) return');
+  });
+
+  it('the pre-flight check says how many tiles were looked for', () => {
+    expect(read('../src/studio/preflight.ts')).toContain("label: 'Every tile is in the picture'");
   });
 });

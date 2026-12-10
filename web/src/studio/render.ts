@@ -60,20 +60,27 @@ const IVORY = '#f1eadc';
 const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
 const lerp = (a: number, b: number, p: number): number => a + (b - a) * p;
 
-const loadImage = (url: string): Promise<HTMLImageElement | null> =>
+const loadImageOnce = (url: string): Promise<HTMLImageElement | null> =>
   new Promise((resolve) => {
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => resolve(img);
+    img.onload = () => resolve(img.naturalWidth > 0 ? img : null);
     img.onerror = () => resolve(null);
     img.src = url;
   });
+/** A picture every clip needs: asked for a second time before it counts as missing. */
+const loadImage = async (url: string): Promise<HTMLImageElement | null> => (await loadImageOnce(url)) ?? (await loadImageOnce(url));
 
 let shared: Promise<Omit<StudioArt, 'scenes'>> | null = null;
 const sharedArt = (): Promise<Omit<StudioArt, 'scenes'>> => {
   shared ??= (async () => {
     const faces: CardFace[] = ['s0', 's1', 's2', 's3', 'fruit', 'back'];
     const [word, ...sheets] = await Promise.all([loadImage(WORDMARK_URL), ...faces.map((f) => loadImage(cardArtUrl(f)))]);
+    // A CLIP WITH NO CARDS OR NO MARK IS NOT A CLIP (owner, 2026-12-10: "see if there's any similar
+    // issues"): a face that did not download used to be left out in silence, and the clip was shown,
+    // and could be exported, with blank cards. It is now a failure the page can offer to try again.
+    const lost = faces.filter((_, i) => !sheets[i]);
+    if (lost.length > 0 || !word) throw new Error(`the clip's own pictures did not download (${[...lost, ...(word ? [] : ['mark'])].join(', ')})`);
     const cards: Partial<Record<CardFace, HTMLImageElement>> = {};
     faces.forEach((f, i) => {
       const img = sheets[i];
@@ -86,6 +93,11 @@ const sharedArt = (): Promise<Omit<StudioArt, 'scenes'>> => {
     await warmReplayFilm();
     return { cards, wordmark: word ?? null, planet: await loadEndPlanet() };
   })();
+  // (and a failure is not kept: the next clip asks again)
+  const mine = shared;
+  mine.catch(() => {
+    if (shared === mine) shared = null;
+  });
   return shared;
 };
 
@@ -93,14 +105,14 @@ const sharedArt = (): Promise<Omit<StudioArt, 'scenes'>> => {
 export const warmSharedArt = (): Promise<void> => sharedArt().then(() => undefined, () => undefined);
 
 /** Photograph every board a script needs. `boardPx` is the bitmap width (1800 for export). */
-export const loadArt = async (script: ClipScript, boardPx: number): Promise<StudioArt> => {
+export const loadArt = async (script: ClipScript, boardPx: number, o: { urgent?: boolean } = {}): Promise<StudioArt> => {
   const base = await sharedArt();
   const scenes: BoardShots[] = [];
   // You wear Garden, or the earned set the script names; one opponent set for the whole clip, from
   // its first game's seed, and never the one you wear.
   const mine = script.set ?? 'forest';
   const theirs = clipOpponentSkin(script.scenes[0]?.states[0]?.seed ?? 0, mine);
-  for (const scene of script.scenes) scenes.push(await captureBoard(scene.states, boardPx, theirs, mine));
+  for (const scene of script.scenes) scenes.push(await captureBoard(scene.states, boardPx, theirs, mine, o));
   return { ...base, scenes };
 };
 

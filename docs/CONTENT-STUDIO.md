@@ -466,6 +466,107 @@ Tests rewritten for the owner's new layout: `web/e2e/content-studio.ts` (choices
 `tests/studio/smooth.test.ts`; one pinned line in `web/tests/studio-route.test.ts` ("New sets" hint
 shortened).
 
+## Every tile in every picture
+
+Owner, 2026-12-10: "not all the skin tile actually load - sometimes the board is empty and only the
+tiles that grew show up on clips - fix this and see if there's any similar issues. find 10 things that
+will improve it and do it."
+
+A clip does not draw its board; it photographs the game's real board on a hidden stage and plays the
+photographs. Two things could leave tiles out of a photograph, and neither said a word.
+
+**Cause 1, reproduced: two photographs at once.** There is one stage for the whole page, and nothing
+made the photographs wait for each other. Whenever two were asked for together (a preview still
+loading while a clip was opened, the grid preview opened during a deal, an export or the showcase
+started early) the second took the stage from under the first. The first then photographed a board
+with its tiles, stones and home tree gone, and its cells measured as size 0. Before the fix, two
+boards asked for at once differed from the same boards asked for in turn by 47,000 to 71,000 pixels
+per picture on Chromium and 8,000 to 33,000 on the iPhone engine. Asked for one at a time they were
+always identical, on both.
+
+**Cause 2, not reproducible here, closed anyway: a picture the browser has not painted yet.** A
+photograph is handed to the browser as one picture with the tile sheets, stones and homes inside it.
+A browser may paint that picture before the ones inside it are ready, and it reports nothing: the
+cells keep their flat colour and the skin tiles are simply not there. Safari on a phone is known for
+this with a freshly made picture; the Linux build of its engine used here does not do it, so this
+could only be made to happen artificially (by swallowing the first paints). It matches "not all the
+skin tile actually load" more closely than cause 1 does, so it was treated as real.
+
+**The fix, in three parts.**
+
+- **One photograph at a time** (`web/src/studio/lane.ts`, used by `captureBoard` in `capture.ts`).
+  Every photograph waits its turn. The clip you opened goes ahead of previews that are waiting, never
+  ahead of the one being taken. A photograph that makes no progress for 20 seconds is given up on and
+  the next one starts, so one stuck board cannot hold the page. After this, four boards asked for at
+  once (two clips, two sets, two sizes, one urgent) are the boards asked for alone to the pixel, on
+  Chromium and on the iPhone engine: 0 differing values.
+- **Every picture inside a photograph must have been painted** (`rasterizeSvg` in `raster.ts`,
+  arithmetic in `src/studio/shots.ts`). Under the board, cut off afterwards, each photograph carries
+  one 12-pixel cell per picture it is made of, painted from the very same picture the board uses. An
+  empty cell means that picture was not painted: the photograph is painted again after 50, 100, 200
+  and 400 ms, and if a picture is still missing it fails out loud ("8 of the board's 8 pictures were
+  not painted") instead of going into a clip. The page asks once whether the browser can paint such
+  cells at all; one that cannot is not held to them (`paintCheck()` is then `off` and photographs
+  are made as before).
+- **Every set of photographs is looked at before a clip may use it** (`checkShots` in `capture.ts`).
+  Each cell must have a place and a size, and every tile on the board must differ from the bare
+  board at one of three spots. A set that fails is taken once more; if it fails again the clip says
+  so. Measured over 120 clips (10 formats, Garden plus the three earned sets, 3 picks each): the
+  faintest real tile differs from the bare board by 16.3, a missing tile by 0, the line is at 6. This
+  part alone does not see a tile whose picture is missing but whose flat colour is there; that is
+  what the second part is for.
+
+**Ten things made sturdier on the way** (the similar issues):
+
+1. Photographs check themselves, twice over, and are painted or taken again (above).
+2. A board picture whose download failed was remembered as broken until the page was reloaded, and an
+   error page could be taken for a picture. It is now asked for a second time, a failed answer is
+   never kept, and an answer that is not a picture is refused (`raster.ts`).
+3. A card face or the wordmark that did not download was left out in silence and the gap was kept for
+   the whole visit. They are tried twice; if one is still missing the clip says so and the next clip
+   asks again (`render.ts`).
+4. The planet behind a won clip's ending did not come back after a phone took the graphics memory
+   away (the game's own planet does). It now rebuilds itself when the memory returns (`planet.ts`).
+5. An opened clip that failed to load was marked ready anyway and played over whatever was left. It
+   now stays on its cover, says why, and shows **Try again**.
+6. The showcase stopped for good on a clip that failed. It now says which one did not load and moves
+   to the next; if none load it says so. It also plays silent where the browser refuses sound.
+7. A photograph waited for a screen frame, which a tab in the background never gets, so a deal begun
+   before switching apps could hang. A hidden page is not waited for (`frame()` in `capture.ts`).
+8. The opened clip is photographed first, and a stalled photograph is given up on (above).
+9. The gallery and the grid preview asked for the same clip's pictures separately; they share one
+   request. One failed cell of the grid preview no longer stops the cells after it.
+10. The pre-flight check has a new line, **Every tile is in the picture**, with the count of tiles
+    and pictures that were looked at.
+
+**What it costs, measured 2026-12-10.** A board's photographs take about 10% longer on Chromium
+(a 640-pixel preview 690 to 830 ms before, 780 to 950 ms after; a 1300-pixel clip 1.0 to 1.2 s
+before, 1.1 to 1.4 s after) and no measurable amount on the iPhone engine (6.2 to 7.4 s either way
+in this machine's slow build). On the 4x-slowed phone profile the first preview is ready after 14.0 s
+(14.8 s before) and the page is settled after 33 s (34 s before), so the loading did not get longer.
+The photographs themselves are the same pictures: against the
+version before, a few hundred colour values in a picture of millions move by at most 8 in 255 (the
+board now sits in a frame of its own inside the picture), which the eye cannot see. The very first
+photograph a page takes differs from every later one by about 20 values of at most 2 in 255; that
+was so before as well.
+
+**Held by:** `web/tests/studio-lane.test.ts` (order, urgent, a failure does not block, a stall is
+given up), `tests/studio/shots.test.ts` (the two verdicts), `web/tests/studio-route.test.ts` ("one
+stage, one photograph at a time": no door round the queue or the checks) and a block in
+`web/e2e/content-studio.ts` ("EVERY TILE IN EVERY PICTURE"): boards together equal boards alone; a
+doctored set is refused; a photograph whose first three paints are swallowed is painted again and is
+then identical; one that is never painted is refused in under a second; a hidden tab still
+photographs; the planet returns after its context is taken; dropped downloads are asked for again; a
+clip whose pictures are not painted offers "Try again" and then plays. Three pinned source lines were
+updated for the new shape of the code, with the rule they hold unchanged: `captureBoard`'s signature
+(one more argument), its call in `render.ts`, and the planet's renderer (`let`, since it is built
+again).
+
+**Not tested:** a real phone, and Safari itself. Cause 2 is closed by a check that was proven with a
+made-up fault, not by seeing Safari do it. On Linux the iPhone engine cannot exercise sound, export
+or sharing. The showcase moving past a failed clip and the grid preview skipping a failed cell are
+held by reading the code and the type check, not by a browser check.
+
 ## Where it lives, and who can open it
 
 Owner, 2026-12-02: "it shouldn't even be on /test but separate page /content", and "make it

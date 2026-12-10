@@ -59,6 +59,8 @@ export type PlanetPose = {
 };
 
 export type EndPlanet = {
+  /** The planet's own drawing surface (for the browser suite, which takes its context away and gives it back). */
+  canvas: HTMLCanvasElement;
   /** Lay the planet (and the game's sky around it) over the whole frame. */
   paint: (g: CanvasRenderingContext2D, pose: PlanetPose) => void;
   /** The menu's pose, `since` ms into its slow turn. */
@@ -94,7 +96,27 @@ const build = async (): Promise<EndPlanet | null> => {
     const map = latticeMap(sphere);
     const north = unit(rotate(inverse(homeQuat(sphere, map, '0,0')), [0, 1, 0]));
     const canvas = document.createElement('canvas');
-    const renderer = new PlanetRenderer(canvas, sphere, north);
+    let renderer = new PlanetRenderer(canvas, sphere, north);
+    // THE PHONE TAKES THE PICTURE MEMORY BACK (owner, 2026-12-10: "see if there's any similar
+    // issues"): a phone that puts the page in the background may take its graphics context away. The
+    // game's own planet builds itself again when the context returns (sphere/planet.ts); this one did
+    // not, so every won clip after that ended on an empty sky until the page was reloaded. It now
+    // does what the game does. While the context is away the planet is simply not painted.
+    let away = false;
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault(); // (without this the browser never gives the context back)
+      away = true;
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      away = false;
+      try {
+        renderer.dispose();
+      } catch {
+        /* a renderer whose context went has nothing left to give back */
+      }
+      renderer = new PlanetRenderer(canvas, sphere, north);
+      shown = null;
+    });
     // COLOURS ONLY (owner, 2026-12-03: "on the planet, don't show skins, just do the colours"): no
     // tile atlas is loaded or given to the renderer, so it draws every land in its plain colour
     const claims = simulateWorld({ sphere, map });
@@ -142,8 +164,9 @@ const build = async (): Promise<EndPlanet | null> => {
     const takenTile = shoot(true);
 
     return {
+      canvas,
       paint(g, o) {
-        if (o.alpha <= 0.004 || renderer.disposed) return;
+        if (o.alpha <= 0.004 || away || renderer.disposed) return;
         show(!!o.mine, !!o.taken);
         // one renderer pixel per pixel of the picture being painted (a small preview costs little)
         const m = g.getTransform();

@@ -91,8 +91,13 @@ export const mountGridPreview = (onClose: () => void): GridPreview => {
     // one cover after another, so the first is there at once and the page stays answerable
     void (async () => {
       for (let i = 0; i < shown.length && i < GRID_CELLS; i++) {
-        const art = await shown[i]!.art();
+        // (one cover that fails to load leaves its place dark; the rest still arrive)
+        const art = await shown[i]!.art().catch(() => null);
         if (run !== opened) return;
+        if (!art) {
+          cells[i]!.classList.add('failed');
+          continue;
+        }
         paintCell(cells[i]!, shown[i]!.script, art);
         cells[i]!.classList.add('ready');
       }

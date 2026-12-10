@@ -9,6 +9,7 @@
 import './studio.css';
 import { loadLibrary } from './library.js';
 import { drawCover, drawFrame, loadArt, warmSharedArt } from './render.js';
+import { captureQueue } from './capture.js';
 import type { StudioArt } from './render.js';
 import { coverOf, exportClip, exportSupport } from './export.js';
 import type { ExportResult, ExportSupport } from './export.js';
@@ -283,6 +284,24 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const drop = new Set(artToRelease(held.map((i) => i.clip.id), new Set(items.filter((i) => i.near).map((i) => i.clip.id))));
     for (const i of held) if (drop.has(i.clip.id) && i !== open) i.art = null;
   };
+  // THE SAME CLIP IS NEVER PHOTOGRAPHED TWICE AT ONCE (owner, 2026-12-10): the gallery and the grid
+  // preview both want a clip's small pictures; they share the one request.
+  const smallJobs = new WeakMap<ClipScript, Promise<StudioArt>>();
+  const smallArt = (item: Item): Promise<StudioArt> => {
+    if (item.art) return Promise.resolve(item.art);
+    const script = item.script;
+    let job = smallJobs.get(script);
+    if (!job) {
+      const mine = loadArt(script, 640);
+      job = mine;
+      smallJobs.set(script, mine);
+      const done = (): void => {
+        if (smallJobs.get(script) === mine) smallJobs.delete(script);
+      };
+      mine.then(done, done);
+    }
+    return job;
+  };
   const pump = async (): Promise<void> => {
     if (loading) return;
     loading = true;
@@ -297,7 +316,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
         if (!item) break;
         paintGenerate(`Dealing ${done + 1} of ${done + waiting.length}`);
         try {
-          const art = await loadArt(item.script, 640);
+          const art = await smallArt(item);
           if (!items.includes(item)) continue;
           const cost = await warmClip(item.script, art, item.canvas.width, () => items.includes(item));
           if (!items.includes(item)) continue;
@@ -761,7 +780,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const showKey = button('Showcase', () => reel.open('page'), 'small st-show-key');
   const gridKey = button('Grid preview', () => {
     document.documentElement.classList.add('st-detail-open');
-    gridPreview.open(items.map((i) => ({ id: i.clip.id, script: i.script, art: async () => i.art ?? (await loadArt(i.script, 640)) })));
+    gridPreview.open(items.map((i) => ({ id: i.clip.id, script: i.script, art: () => smallArt(i) })));
   }, 'small st-grid-key');
   const tools = h('div', { class: 'st-tools', hidden: true }, showKey, gridKey);
   const paintBatchBar = (): void => {
@@ -1137,6 +1156,10 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const SOUND_WAIT_MS = 6000;
   const loadFill = h('span', { class: 'st-load-fill' });
   const loadBar = h('div', { class: 'st-load', role: 'progressbar', 'aria-label': 'Getting the clip ready', 'aria-valuemin': 0, 'aria-valuemax': 100 }, loadFill);
+  const clipRetry = h('button', { type: 'button', class: 'btn ghost st-btn small st-clip-retry', hidden: true, text: 'Try again' });
+  clipRetry.addEventListener('click', () => {
+    if (open) void prepare(open);
+  });
   const setLoad = (p: number): void => {
     loadFill.style.scale = `${p} 1`;
     loadBar.setAttribute('aria-valuenow', String(Math.round(p * 100)));
@@ -1148,6 +1171,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const stale = (): boolean => run !== prepRun || open !== item;
     clipReady = false;
     stopVoice();
+    detail.classList.remove('failed');
+    clipRetry.hidden = true;
     detail.classList.add('loading');
     setLoad(0.06);
     const g = big.getContext('2d')!;
@@ -1171,7 +1196,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     // pictures load; it is waited for at the end, so that nothing heavy is left to run under the clip
     const mix = pageSounds ? ensureMix(item).catch(() => undefined) : null;
     try {
-      const art = await loadArt(item.script, 1300);
+      // (an opened clip goes before the previews that are waiting to be photographed: lane.ts)
+      const art = await loadArt(item.script, 1300, { urgent: true });
       if (stale()) return;
       setLoad(0.5);
       const cost = await warmClip(item.script, art, 720, () => !stale(), (done, of) => setLoad(0.5 + 0.4 * (done / of)));
@@ -1185,7 +1211,20 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       if (stale()) return;
     } catch (err) {
       if (stale()) return;
-      note(`This clip could not be drawn: ${err instanceof Error ? err.message : String(err)}`);
+      // A CLIP THAT DID NOT LOAD IS NOT PLAYED (owner, 2026-12-10: "sometimes the board is empty"):
+      // it used to be marked ready all the same and played over whatever pictures were left. It now
+      // stays on its cover, says why at the foot of the panel, and offers to try again.
+      bigArt = null;
+      playing = false;
+      paintStage();
+      detail.classList.remove('loading');
+      detail.classList.add('failed');
+      clipRetry.hidden = false;
+      const was = noteTarget;
+      noteTarget = item;
+      note(`This clip did not load: ${err instanceof Error ? err.message : String(err)}. Tap "Try again".`);
+      noteTarget = was;
+      return;
     }
     setLoad(1);
     detail.classList.remove('loading');
@@ -1340,7 +1379,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const paintSide = (item: Item): void => {
     const hooks = hooksFor(item.clip.format, item.moments);
     const kit = item.kit;
-    const checks = preflight(item.script, item.moments, mixed?.script === item.script && mixed.speed === speed() ? mixed : null, speed());
+    // (what the photographs' own self-check looked at: capture.ts, src/studio/shots.ts)
+    const seen = (open === item && bigArt ? bigArt : item.art)?.scenes.reduce((n, sc) => ({ tiles: n.tiles + sc.checked.tiles, shots: n.shots + sc.checked.shots }), { tiles: 0, shots: 0 }) ?? null;
+    const checks = preflight(item.script, item.moments, mixed?.script === item.script && mixed.speed === speed() ? mixed : null, speed(), seen);
     const allGood = checks.every((c) => c.ok);
     const coverButton = button(showCover ? 'Show the clip' : 'Show the cover', () => {
       showCover = !showCover;
@@ -1521,6 +1562,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     noteTarget = null;
     prepRun++;
     clipReady = false;
+    detail.classList.remove('failed', 'loading');
+    clipRetry.hidden = true;
     stopVoice();
     void audio?.suspend().catch(() => undefined);
     open = null;
@@ -1557,7 +1600,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   stepKeys.children[1]!.addEventListener('click', () => step(1));
   detail.append(
     h('div', { class: 'st-detail-bar' }, detailTitle, h('div', { class: 'st-detail-keys' }, stepKeys, closeKey)),
-    h('div', { class: 'st-stage' }, h('div', { class: 'st-phone big' }, big, loadBar), scrub, h('div', { class: 'st-stage-keys' }, playKey, stageSound, safeKey)),
+    h('div', { class: 'st-stage' }, h('div', { class: 'st-phone big' }, big, loadBar, clipRetry), scrub, h('div', { class: 'st-stage-keys' }, playKey, stageSound, safeKey)),
     side);
   window.addEventListener('keydown', (e) => {
     if (!open || reel.isOpen || gridPreview.isOpen) return;
@@ -1725,7 +1768,8 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       plays: sounds.plays, soundStarted: sounds.started, reel: reel.now, reelOpen: reel.isOpen, gridOpen: gridPreview.isOpen,
       // the loading and the clock (src/studio/smooth.ts)
       loading, clockOn, gallery: { rate: plan?.rate ?? null, cards: plan?.cards ?? 0, clock: galleryClock, made: items.filter((i) => i.art).length, of: items.length },
-      clip: { open: !!open, ready: clipReady, playing, rate: bPlan.rate, width: big.width, time: clipTime },
+      clip: { open: !!open, ready: clipReady, playing, rate: bPlan.rate, width: big.width, time: clipTime, failed: detail.classList.contains('failed') },
+      photographs: captureQueue(),
     }),
     library: () => ({ moments: pool().length, games: library.games, found: library.foundTotal }),
     plan: (count: number, saved: unknown, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean; sets?: boolean } = {}) => {

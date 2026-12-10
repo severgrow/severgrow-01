@@ -106,6 +106,8 @@ export const mountReel = (hooks: ReelHooks): Reel => {
   let startAt: number | null = null;
   /** The clip on screen has played to its end: its last frame stands, and the next is being made ready. */
   let ended = false;
+  /** Clips in a row that failed to load (the showcase gives up when it has been round them all). */
+  let failedInARow = 0;
   let waitTimer: ReturnType<typeof setTimeout> | null = null;
   let run = 0;
   let audio: AudioContext | null = null;
@@ -116,7 +118,15 @@ export const mountReel = (hooks: ReelHooks): Reel => {
 
   const artOf = (script: ClipScript): Promise<StudioArt> => {
     let p = arts.get(script);
-    if (!p) arts.set(script, (p = hooks.loadArt(script)));
+    if (!p) {
+      const mine = hooks.loadArt(script);
+      p = mine;
+      arts.set(script, mine);
+      // (a clip that failed to load is asked for again the next time, not remembered as failed)
+      mine.catch(() => {
+        if (arts.get(script) === mine) arts.delete(script);
+      });
+    }
     return p;
   };
   const mixOf = (script: ClipScript): Promise<AudioBuffer | null> => {
@@ -175,13 +185,21 @@ export const mountReel = (hooks: ReelHooks): Reel => {
     canvas.setAttribute('aria-label', `${clip.label}, a real FUTASAKU game`);
     paintDots();
     const withSound = hooks.soundOn();
-    if (withSound) audio ??= new AudioContext({ sampleRate: MIX_SAMPLE_RATE });
+    if (withSound) {
+      // (a browser that will not give a sound context still shows the clips: they play silent)
+      try {
+        audio ??= new AudioContext({ sampleRate: MIX_SAMPLE_RATE });
+      } catch {
+        audio = null;
+      }
+    }
     const sounded = withSound
       ? Promise.race([mixOf(clip.script), new Promise<null>((r) => setTimeout(() => r(null), SOUND_WAIT_MS))])
       : Promise.resolve(null);
     void Promise.all([artOf(clip.script), sounded]).then(([a, buffer]) => {
       if (mine !== run || root.hidden) return;
       art = a;
+      failedInARow = 0;
       wait.hidden = true;
       startAt = performance.now();
       hooks.onPlay?.();
@@ -192,12 +210,25 @@ export const mountReel = (hooks: ReelHooks): Reel => {
         voice.start();
       }
     }, () => {
-      if (mine === run) label.textContent = `${clip.label} could not be drawn. Next one…`;
+      if (mine !== run || root.hidden) return;
+      // A CLIP THAT DOES NOT LOAD DOES NOT STOP THE SHOW (owner, 2026-12-10): it used to say "Next
+      // one…" and then wait for ever. It now really moves on; if none of them loads it says so.
+      failedInARow++;
+      wait.hidden = true;
+      if (failedInARow >= list.length) {
+        label.textContent = 'The showcase did not load. Close it and open it again.';
+        return;
+      }
+      label.textContent = `${clip.label} did not load. Next one…`;
+      setTimeout(() => {
+        if (mine === run && !root.hidden) go(index + 1);
+      }, 1200);
     });
   };
 
   const shut = (): void => {
     if (root.hidden) return;
+    failedInARow = 0;
     root.hidden = true;
     run++;
     stopVoice();
