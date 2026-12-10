@@ -498,8 +498,12 @@ skin tile actually load" more closely than cause 1 does, so it was treated as re
   Every photograph waits its turn. The clip you opened goes ahead of previews that are waiting, never
   ahead of the one being taken. A photograph that makes no progress for 20 seconds is given up on and
   the next one starts, so one stuck board cannot hold the page. After this, four boards asked for at
-  once (two clips, two sets, two sizes, one urgent) are the boards asked for alone to the pixel, on
-  Chromium and on the iPhone engine: 0 differing values.
+  once (two clips, two sets, two sizes, one urgent) are the boards asked for alone: 0 differing
+  colour values on this machine's Chromium and on the iPhone engine, 55 of 1.8 million on GitHub's
+  Chrome (its picture decoder rounds differently from one decode to the next), no pixel an eye could
+  tell apart on any of them. The browser check therefore asks that fewer than 1 pixel in 1000 looks
+  different, and that two different boards are told apart by the same measure; a mix-up changes 18
+  to 150 in 1000.
 - **Every picture inside a photograph must have been painted** (`rasterizeSvg` in `raster.ts`,
   arithmetic in `src/studio/shots.ts`). Under the board, cut off afterwards, each photograph carries
   one 12-pixel cell per picture it is made of, painted from the very same picture the board uses. An
@@ -553,9 +557,9 @@ was so before as well.
 **Held by:** `web/tests/studio-lane.test.ts` (order, urgent, a failure does not block, a stall is
 given up), `tests/studio/shots.test.ts` (the two verdicts), `web/tests/studio-route.test.ts` ("one
 stage, one photograph at a time": no door round the queue or the checks) and a block in
-`web/e2e/content-studio.ts` ("EVERY TILE IN EVERY PICTURE"): boards together equal boards alone; a
+`web/e2e/content-studio.ts` ("EVERY TILE IN EVERY PICTURE"): boards together look the same as boards alone; a
 doctored set is refused; a photograph whose first three paints are swallowed is painted again and is
-then identical; one that is never painted is refused in under a second; a hidden tab still
+then the same picture; one that is never painted is refused in under a second; a hidden tab still
 photographs; the planet returns after its context is taken; dropped downloads are asked for again; a
 clip whose pictures are not painted offers "Try again" and then plays. Three pinned source lines were
 updated for the new shape of the code, with the rule they hold unchanged: `captureBoard`'s signature

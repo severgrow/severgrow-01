@@ -1310,33 +1310,49 @@ try {
       const a = S.buildScript('spot', P.momentsFor('spot', lib.moments, new Set(), 0), { number: 1 });
       const b = S.buildScript('comeback', P.momentsFor('comeback', lib.moments, new Set(), 0), { number: 1, set: 'dune' });
       type Scene = { shots: HTMLCanvasElement[]; empty: HTMLCanvasElement; hexes: Record<string, { r: number }>; checked: { tiles: number; shots: number } };
-      const differing = (x: HTMLCanvasElement, y: HTMLCanvasElement): number => {
-        if (x.width !== y.width || x.height !== y.height) return -1;
+      // How far apart two pictures are: `values` colour values that are not identical, and `seen`,
+      // the share of pixels an eye could tell apart (more than 48 of 765 across the three colours, or
+      // a different opacity). Two photographs of one board are not always identical to the last bit
+      // (a browser's picture decoder is free to round differently from one decode to the next:
+      // GitHub's Chrome gives 55 differing values in 1.8 million here, this machine's gives 0), so
+      // the rule is on `seen`. Two boards mixed up differ in 18 to 150 pixels of every 1000.
+      const apart = (x: HTMLCanvasElement, y: HTMLCanvasElement): { values: number; seen: number } => {
+        if (x.width !== y.width || x.height !== y.height) return { values: -1, seen: 1 };
         const p = x.getContext('2d')!.getImageData(0, 0, x.width, x.height).data;
         const q = y.getContext('2d')!.getImageData(0, 0, y.width, y.height).data;
-        let n = 0;
-        for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) n++;
-        return n;
+        let values = 0;
+        let seen = 0;
+        for (let i = 0; i < p.length; i += 4) {
+          const d = Math.abs(p[i]! - q[i]!) + Math.abs(p[i + 1]! - q[i + 1]!) + Math.abs(p[i + 2]! - q[i + 2]!);
+          const da = Math.abs(p[i + 3]! - q[i + 3]!);
+          for (let c = 0; c < 4; c++) if (p[i + c] !== q[i + c]) values++;
+          if (d > 48 || da > 16) seen++;
+        }
+        return { values, seen: seen / (p.length / 4) };
       };
+      const worstOf = (pairs: { values: number; seen: number }[]): { values: number; seen: number } => ({ values: Math.max(...pairs.map((d) => d.values)), seen: Math.max(...pairs.map((d) => d.seen)) });
       // (the very first photograph a page takes differs from every later one by about 20 colour values
       // of at most 2 in 255, measured 2026-12-10: the browser's picture decoder warming up, nothing
-      // the eye sees. The comparison below is between warm photographs, so it can ask for exactly 0.)
+      // the eye sees. So one is taken first, and the comparison is between warm photographs.)
       await R.loadArt(a, 640);
       const alone = { a: (await R.loadArt(a, 640)).scenes[0] as Scene, b: (await R.loadArt(b, 640)).scenes[0] as Scene };
       const got = (await Promise.all([R.loadArt(a, 640), R.loadArt(b, 640), R.loadArt(a, 900), R.loadArt(b, 640, { urgent: true })])).map((art: { scenes: Scene[] }) => art.scenes[0]!);
-      const worst = Math.max(
-        differing(alone.a.empty, got[0]!.empty), ...alone.a.shots.map((shot, i) => differing(shot, got[0]!.shots[i]!)),
-        differing(alone.b.empty, got[1]!.empty), ...alone.b.shots.map((shot, i) => differing(shot, got[1]!.shots[i]!)),
-        ...alone.b.shots.map((shot, i) => differing(shot, got[3]!.shots[i]!)),
-      );
+      const worst = worstOf([
+        apart(alone.a.empty, got[0]!.empty), ...alone.a.shots.map((shot, i) => apart(shot, got[0]!.shots[i]!)),
+        apart(alone.b.empty, got[1]!.empty), ...alone.b.shots.map((shot, i) => apart(shot, got[1]!.shots[i]!)),
+        ...alone.b.shots.map((shot, i) => apart(shot, got[3]!.shots[i]!)),
+      ]);
+      // (and the measure itself must tell two different boards apart, or it proves nothing)
+      const others = apart(alone.a.shots[0]!, alone.b.shots[0]!).seen;
       // a set of pictures with the tiles gone (every shot is the bare board) must be caught
       const bare = { shots: alone.a.shots.map(() => alone.a.empty), empty: alone.a.empty, hexes: alone.a.hexes };
       const boards = a.scenes[0].states.map((st: { board: unknown }) => st.board);
       const caught = H.shotsVerdict({ cells: Object.keys(boards[0] as object).length, hexes: Object.values(bare.hexes), counts: C.checkShots(bare, boards) });
       const whole = H.shotsVerdict({ cells: Object.keys(boards[0] as object).length, hexes: Object.values(alone.a.hexes), counts: C.checkShots(alone.a, boards) });
-      return { worst, sizes: got.map((sc) => Math.round(Object.values(sc.hexes)[0]!.r)), big: got[2]!.shots[0]!.width, checked: got[0]!.checked, caught, whole, idle: C.captureQueue() };
+      return { worst, others, sizes: got.map((sc) => Math.round(Object.values(sc.hexes)[0]!.r)), big: got[2]!.shots[0]!.width, checked: got[0]!.checked, caught, whole, idle: C.captureQueue() };
     }, ROOT);
-    check(together.worst === 0, `boards photographed at the same time are the boards photographed alone, to the pixel (${together.worst} differing values)`);
+    check(together.worst.seen < 0.001, `boards photographed at the same time are the boards photographed alone (${(together.worst.seen * 1000).toFixed(2)} pixels in 1000 look different; ${together.worst.values} colour values are not identical)`);
+    check(together.others > 0.018, `while two different boards are told apart by the same measure (${(together.others * 1000).toFixed(0)} pixels in 1000)`);
     check(together.sizes.every((r) => r > 0) && together.big === 900, `and every cell keeps its place and size (radius ${together.sizes.join(', ')} px)`);
     check(together.checked.tiles >= 10 && together.checked.shots >= 1, `each set of pictures is looked at before a clip may use it (${together.checked.tiles} tiles in ${together.checked.shots} pictures)`);
     check(!together.caught.ok && /tiles are not in the picture/.test(together.caught.why ?? '') && together.whole.ok, `a board whose tiles did not arrive is caught (${together.caught.why}); a whole one passes`);
@@ -1356,14 +1372,27 @@ try {
       const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
       const script = S.buildScript('spot', P.momentsFor('spot', lib.moments, new Set(), 0), { number: 1 });
       type Scene = { shots: HTMLCanvasElement[]; empty: HTMLCanvasElement };
-      const differing = (x: HTMLCanvasElement, y: HTMLCanvasElement): number => {
-        if (x.width !== y.width || x.height !== y.height) return -1;
+      // How far apart two pictures are: `values` colour values that are not identical, and `seen`,
+      // the share of pixels an eye could tell apart (more than 48 of 765 across the three colours, or
+      // a different opacity). Two photographs of one board are not always identical to the last bit
+      // (a browser's picture decoder is free to round differently from one decode to the next:
+      // GitHub's Chrome gives 55 differing values in 1.8 million here, this machine's gives 0), so
+      // the rule is on `seen`. Two boards mixed up differ in 18 to 150 pixels of every 1000.
+      const apart = (x: HTMLCanvasElement, y: HTMLCanvasElement): { values: number; seen: number } => {
+        if (x.width !== y.width || x.height !== y.height) return { values: -1, seen: 1 };
         const p = x.getContext('2d')!.getImageData(0, 0, x.width, x.height).data;
         const q = y.getContext('2d')!.getImageData(0, 0, y.width, y.height).data;
-        let n = 0;
-        for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) n++;
-        return n;
+        let values = 0;
+        let seen = 0;
+        for (let i = 0; i < p.length; i += 4) {
+          const d = Math.abs(p[i]! - q[i]!) + Math.abs(p[i + 1]! - q[i + 1]!) + Math.abs(p[i + 2]! - q[i + 2]!);
+          const da = Math.abs(p[i + 3]! - q[i + 3]!);
+          for (let c = 0; c < 4; c++) if (p[i + c] !== q[i + c]) values++;
+          if (d > 48 || da > 16) seen++;
+        }
+        return { values, seen: seen / (p.length / 4) };
       };
+      const worstOf = (pairs: { values: number; seen: number }[]): { values: number; seen: number } => ({ values: Math.max(...pairs.map((d) => d.values)), seen: Math.max(...pairs.map((d) => d.seen)) });
       const whole = (await R.loadArt(script, 400)).scenes[0] as Scene;
       const real = CanvasRenderingContext2D.prototype.drawImage;
       let swallow = 0;
@@ -1380,7 +1409,7 @@ try {
         swallow = 3;
         const got = (await R.loadArt(script, 400)).scenes[0] as Scene;
         const repainted = (C.captureQueue().repainted as number) - before;
-        const worst = Math.max(differing(whole.empty, got.empty), ...whole.shots.map((shot, i) => differing(shot, got.shots[i]!)));
+        const worst = worstOf([apart(whole.empty, got.empty), ...whole.shots.map((shot, i) => apart(shot, got.shots[i]!))]);
         swallow = Infinity;
         let refused = '';
         const t0 = performance.now();
@@ -1394,7 +1423,7 @@ try {
         CanvasRenderingContext2D.prototype.drawImage = real;
       }
     }, ROOT);
-    check(late.repainted === 3 && late.worst === 0, `a photograph whose pictures were not painted at first is painted again until they are (${late.repainted} more paints), and is then the photograph it always was (${late.worst} differing values)`);
+    check(late.repainted === 3 && late.worst.seen < 0.001, `a photograph whose pictures were not painted at first is painted again until they are (${late.repainted} more paints), and is then the photograph it always was (${(late.worst.seen * 1000).toFixed(2)} pixels in 1000 look different; ${late.worst.values} colour values are not identical)`);
     check(/pictures were not painted/.test(late.refused) && late.ms < 5000, `one whose pictures never arrive is refused, not put in a clip (${late.refused}; ${Math.round(late.ms)} ms)`);
     check(late.idle.waiting === 0 && !late.idle.busy, 'and the queue is free again');
 
