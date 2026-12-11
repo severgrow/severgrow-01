@@ -1027,7 +1027,7 @@ try {
     await hp.click('.st-sound-key');
 
     // 7. THE PROFILE GRID: the newest clip top-left, each cut to the middle 3:4, blanks after
-    await hp.getByRole('button', { name: 'Grid preview' }).click();
+    await hp.getByRole('button', { name: 'Profile grid' }).click();
     await hp.waitForFunction(() => document.querySelectorAll('.st-grid-cell.ready').length === 3, null, { timeout: 60_000 });
     const cells = await hp.$$eval('.st-grid-cell', (cs) => cs.map((c) => c.getAttribute('aria-label')));
     check(JSON.stringify(cells) === JSON.stringify(['Cover of C003', 'Cover of C002', 'Cover of C001']), `the grid shows the newest clip first (${cells.join(', ')})`);
@@ -1044,7 +1044,7 @@ try {
     check(!(await now(hp)).gridOpen, 'Escape closes the grid');
 
     // 4. THE SHOWCASE: How to Play first, playing, and a way into the game
-    await hp.getByRole('button', { name: 'Showcase' }).click();
+    await hp.getByRole('button', { name: 'Play all' }).click();
     await hp.waitForFunction(() => (window as unknown as { __studio: { page: () => PageNow } }).__studio.page().reel.playing, null, { timeout: 60_000 });
     seen = await now(hp);
     check(seen.reelOpen && seen.reel.format === 'howto' && seen.reel.count >= 2, `the showcase opens on How to Play (${seen.reel.format}, ${seen.reel.count} clips)`);
@@ -1117,11 +1117,11 @@ try {
     check(/st-generate/.test(first.firstKey) && !first.primary, 'Generate is the first key of the page, and a quiet one (not the lit key)');
     check(first.top < 844 / 3 && first.height >= 44, `it sits in the top third of a phone, a finger tall (${Math.round(first.top)} px down)`);
     check(first.words <= 30, `the page opens with almost no words (${first.words})`);
-    check(first.shown === 2 && (await fp.locator('.st-recipe').isHidden()), 'under it, one line and "Change"; every choice stays folded away');
+    check(first.shown === 2 && (await fp.locator('.st-recipe').isHidden()), 'under it, one line and "Options"; every choice stays folded away');
     check((await sideways(fp)) === 0, 'nothing scrolls sideways');
     check(!(await now(fp)).clockOn, 'with nothing to show, nothing ticks');
     await fp.click('.st-change-key');
-    check(await fp.locator('.st-recipe').isVisible() && (await fp.textContent('.st-change-key')) === 'Done' && (await fp.getAttribute('.st-change-key', 'aria-expanded')) === 'true', '"Change" opens the choices, and says so');
+    check(await fp.locator('.st-recipe').isVisible() && (await fp.textContent('.st-change-key')) === 'Done' && (await fp.getAttribute('.st-change-key', 'aria-expanded')) === 'true', '"Options" opens the choices, and says so');
     await fp.click('.st-change-key');
     check(await fp.locator('.st-recipe').isHidden(), 'and "Done" folds them away again');
 
@@ -1149,7 +1149,9 @@ try {
     check(/^Dealing \d+ of \d+$/.test(said), `and the key says how far along it is ("${said}")`);
     const after = await now(fp);
     check(after.gallery.made >= 1 && after.gallery.made < 14, `only the clips near the screen were made (${after.gallery.made} of 14)`);
-    check((await fp.textContent('.st-generate')) === 'Generate 14 clips', 'when they are in, the key is Generate again');
+    // OWNER CHANGED THE PAGE (2026-12-11, "make it very easy to refresh the moments"): with clips on the
+    // page the key now offers NEW ones; it read "Generate 14 clips" here before.
+    check((await fp.textContent('.st-generate')) === 'Generate 14 new clips', 'when they are in, the key is Generate again, and offers new clips');
     await fp.waitForFunction(() => (window as unknown as { __studio: { page: () => Final } }).__studio.page().gallery.clock > 300, null, { timeout: 30_000 });
     const playing = await now(fp);
     check(playing.gallery.rate === 60 || playing.gallery.rate === 30, `then they play, at the rate this device holds (${playing.gallery.rate} a second, ${playing.gallery.cards} at once)`);
@@ -1186,7 +1188,8 @@ try {
     check((await fp.locator('.st-side-facts').textContent())!.split(' · ').length >= 3, 'what the clip is fits one line');
     const folds = await fp.$$eval('.st-detail details.st-fold', (ds) => ds.map((d) => ({ id: d.getAttribute('data-fold'), open: (d as HTMLDetailsElement).open })));
     check(folds.map((f) => f.id).join(',') === 'change,check,cover,words,files' && folds.filter((f) => f.open).map((f) => f.id).join(',') === 'change', `the rest is folded: ${folds.map((f) => f.id).join(', ')}`);
-    check(/^Check: all clear$/.test(((await fp.textContent('.st-detail details[data-fold="check"] > summary')) ?? '').trim()), 'the pre-flight check is one line when all is well');
+    // OWNER CHANGED THE PAGE (2026-12-11, "a bit confusing. make it more clear"): this line read "Check: all clear"
+    check(/^Ready to post: all checks passed$/.test(((await fp.textContent('.st-detail details[data-fold="check"] > summary')) ?? '').trim()), 'the pre-flight check is one line when all is well, and says the clip is ready to post');
     check((await sideways(fp)) === 0, 'the open clip does not scroll sideways');
 
     // Space or a tap pauses; then nothing ticks
@@ -1570,6 +1573,148 @@ try {
 
     check(netErrors.length === 0, `no page errors through all of that (${netErrors.join(' | ')})`);
     await net.close();
+  }
+
+  // ---- NEW MOMENTS ON EVERY PRESS, AND A CLEARER PAGE (owner, 2026-12-11: "the whole ui ux a bit
+  // confusing. make it more clear. also - the clips generate the same moments all the time - make it
+  // very easy to refresh the moments for completely new scenarios") --------------------------------
+  {
+    type Fresh = { loading: boolean; selecting: boolean; shown: number; unseen: number; clip: { open: boolean }; moments: { id: string; kept: boolean; moments: string[]; board: string[] }[] };
+    const now = (p: Page): Promise<Fresh> => p.evaluate(() => (window as unknown as { __studio: { page: () => Fresh } }).__studio.page());
+    const opened = (p: Page): Promise<unknown> => p.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+    const settled = (p: Page): Promise<unknown> => p.waitForFunction(() => !(window as unknown as { __studio: { page: () => Fresh } }).__studio.page().loading, null, { timeout: 240_000 });
+    const drafts = (f: Fresh): string[] => f.moments.filter((m) => !m.kept).flatMap((m) => m.moments);
+    const shared = (a: readonly string[], b: readonly string[]): number => a.filter((x) => b.includes(x)).length;
+    const again = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const rp = await again.newPage();
+    const freshErrors: string[] = [];
+    rp.on('pageerror', (e) => freshErrors.push(e.message));
+    await rp.goto(`http://localhost:${port}/`);
+    await opened(rp);
+
+    // BEFORE ANYTHING: what to do, in three steps; and the line under the key says what it is
+    check((await rp.locator('.st-steps').isVisible()) && (await rp.locator('.st-steps li').allTextContents()).join(' | ') === 'Generate | Tap a clip | Share or save', 'an empty page says what to do in three short steps');
+    check(/^Making\s+A week/.test((await rp.textContent('.st-recipe-line')) ?? '') && (await rp.textContent('.st-change-key')) === 'Options', 'the line under the key is labelled "Making", and its key is "Options"');
+    check(await rp.locator('.st-foot').isHidden(), 'nothing else is offered until there are clips');
+    const start = await now(rp);
+    check(start.shown === 0 && start.unseen > 300, `nothing has been shown yet (${start.unseen} moments in the library)`);
+
+    // THE FIRST PRESS
+    await rp.click('.st-generate');
+    const one = await now(rp);
+    await allReady(rp, 1);
+    await settled(rp);
+    check(one.moments.length === 7 && one.shown === 7 && one.unseen === start.unseen - 7, `a press deals seven clips and remembers their moments (${one.unseen} left)`);
+    check(await rp.locator('.st-steps').isHidden(), 'the steps go when there are clips');
+    check((await rp.textContent('.st-generate')) === 'Generate 7 new clips', 'the key now says a press makes NEW clips');
+    check(/^7 new clips\. Tap one to watch, share or save\.$/.test(((await rp.textContent('.st-status')) ?? '').trim()), 'and the page says what to do with them');
+    check((await rp.locator('.st-tools button').allTextContents()).join(' | ') === 'Play all | Profile grid | Select', 'the keys over the clips have plain names: Play all, Profile grid, Select');
+
+    // THE SECOND PRESS: nothing was kept, and still not one moment is the same
+    await rp.click('.st-generate');
+    const two = await now(rp);
+    check(two.moments.length === 7 && shared(drafts(two), drafts(one)) === 0, `a second press shows seven other moments (${shared(drafts(two), drafts(one))} the same)`);
+    const boardsOne = one.moments.flatMap((m) => m.board);
+    const sameBoards = two.moments.flatMap((m) => m.board).filter((b) => boardsOne.includes(b));
+    check(sameBoards.length <= 1, `on other boards too (${sameBoards.length} the same; the explainer has few boards to choose from)`);
+    check(two.shown === 14 && two.unseen === start.unseen - 14, `the page counts them (${two.unseen} left)`);
+
+    // THE SAME KEY AT THE FOOT OF THE CLIPS, with how many moments are left
+    await rp.evaluate(() => document.querySelector('.st-foot')!.scrollIntoView({ block: 'end' }));
+    check((await rp.locator('.st-again').isVisible()) && (await rp.textContent('.st-again')) === 'Generate 7 new clips', 'under the clips is the same key again');
+    check(((await rp.textContent('.st-left')) ?? '').includes(`${two.unseen} of ${start.unseen} left`), `beside it the page says how many moments are left (${(await rp.textContent('.st-left')) ?? ''})`);
+    await rp.click('.st-again');
+    const three = await now(rp);
+    check(shared(drafts(three), [...drafts(one), ...drafts(two)]) === 0, 'it deals seven more that were not shown');
+    check(await rp.locator('.st-generate').evaluate((g) => { const r = g.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'and brings the page back to the top, where they are dealt');
+    await allReady(rp, 1);
+    await settled(rp);
+
+    // A KEPT CLIP STAYS; its moment is never dealt again
+    await rp.locator('.st-card.ready .st-phone-open').first().click();
+    await clipReady(rp);
+    check((await rp.locator('.st-detail details[data-fold="change"] > summary').textContent())!.trim() === 'Edit this clip' && (await rp.locator('.st-detail details[data-fold="change"] .st-label').allTextContents()).join(' | ') === 'Opening line | Moment, speed, ending', 'in the open clip the choices are labelled: Opening line; Moment, speed, ending');
+    check((await rp.locator('.st-detail details[data-fold="words"] > summary').textContent())!.trim() === 'Captions and links to copy', 'and the fold with the words says what is in it');
+    check(/ · score \d+:\d+ → \d+:\d+ · /.test((await rp.textContent('.st-side-facts')) ?? ''), `the line of facts says which numbers are the score (${(await rp.textContent('.st-side-facts')) ?? ''})`);
+    const keptId = (await rp.textContent('.st-detail-id'))!.trim().toLowerCase();
+    const keptMoments = three.moments.find((m) => m.id === keptId)!.moments;
+    await rp.click('.st-keep');
+    check(/stays here when you generate new clips/.test((await rp.textContent('.st-share-line')) ?? '') && (await rp.locator('.st-keep').count()) === 0 && (await rp.locator('.st-kept-note').isVisible()), '"Keep this clip" says what keeping does');
+
+    // ANOTHER MOMENT: the next clip is swapped for a moment not shown before
+    await rp.keyboard.press('ArrowRight');
+    await rp.waitForFunction((was) => (document.querySelector('.st-detail-id')?.textContent ?? '').trim().toLowerCase() !== was, keptId, { timeout: 10_000 });
+    await clipReady(rp);
+    const swapId = (await rp.textContent('.st-detail-id'))!.trim().toLowerCase();
+    const before = await now(rp);
+    await rp.click('.st-swap');
+    const after = await now(rp);
+    const swapped = after.moments.find((m) => m.id === swapId)!.moments;
+    check(shared(swapped, [...drafts(one), ...drafts(two), ...drafts(three)]) === 0 && shared(swapped, after.moments.filter((m) => m.id !== swapId).flatMap((m) => m.moments)) === 0, '"Another moment" swaps the clip for a moment that has not been on the page');
+    check(after.shown === before.shown + swapped.length, 'and that one is remembered as shown too');
+    await clipReady(rp);
+    await rp.keyboard.press('Escape');
+    await rp.waitForSelector('.st-detail', { state: 'hidden' });
+    await rp.click('.st-generate');
+    const four = await now(rp);
+    check(four.moments.length === 8 && four.moments.filter((m) => m.kept).map((m) => m.id).join() === keptId, 'after the next press the kept clip is still there, with seven new ones');
+    check(shared(drafts(four), [...drafts(one), ...drafts(two), ...drafts(three), ...swapped, ...keptMoments]) === 0, 'and none of the seven was shown before');
+
+    // CHOOSING CLIPS FOR ONE ZIP IS A MODE: no unexplained circles on the clips
+    check((await rp.locator('.st-pick-wrap').evaluateAll((ws) => ws.filter((w) => (w as HTMLElement).offsetParent).length)) === 0 && (await rp.locator('.st-batch').isHidden()), 'the clips carry no select circles, and no export bar, until "Select"');
+    await rp.click('.st-select-key');
+    check((await rp.locator('.st-pick-wrap').evaluateAll((ws) => ws.filter((w) => (w as HTMLElement).offsetParent).length)) === 8 && (await rp.textContent('.st-select-key')) === 'Done' && /Tap the clips you want in one ZIP file/.test((await rp.textContent('.st-status')) ?? ''), '"Select" shows them and says what to do');
+    check((await rp.locator('.st-batch').isVisible()) && (await rp.locator('.st-batch .primary').isDisabled()), 'the export bar is there, its key waiting for a choice');
+    await rp.locator('.st-card .st-phone-open').first().click();
+    const picking = await now(rp);
+    check(!picking.clip.open && (await rp.locator('.st-card.picked').count()) === 1 && (await rp.textContent('.st-batch .primary')) === 'Export 1 as one ZIP', 'while selecting, a tap on a clip chooses it instead of opening it');
+    const circles = await rp.locator('.st-pick-wrap').evaluateAll((ws) => ws.map((w) => { const r = w.getBoundingClientRect(); return Math.min(r.width, r.height); }));
+    check(circles.every((c) => c >= 43.5), 'and each circle is a finger wide');
+    await rp.click('.st-select-key');
+    check((await rp.locator('.st-card.picked').count()) === 0 && (await rp.locator('.st-batch').isHidden()) && !(await now(rp)).selecting, '"Done" leaves the mode and clears the choice');
+    check((await rp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) === 0, 'nothing scrolls sideways');
+
+    // THE LIST SURVIVES A RELOAD: tomorrow's first press is new too
+    const shownBefore = (await now(rp)).shown;
+    await rp.reload();
+    await opened(rp);
+    check((await now(rp)).shown === shownBefore, `what was shown is remembered on this device (${shownBefore} moments)`);
+    await rp.click('.st-generate');
+    const five = await now(rp);
+    // (by now the four exciting explainer moments have all been shown: the page says how many came
+    // round again, and nothing else repeats)
+    const said = Number(/(\d+) (?:was|were) shown before/.exec((await rp.textContent('.st-status')) ?? '')?.[1] ?? 0);
+    const repeats = shared(drafts(five), [...drafts(one), ...drafts(two), ...drafts(three), ...swapped, ...drafts(four)]);
+    check(five.moments.filter((m) => !m.kept).length === 7 && repeats === said && said <= 1, `so the first press of a new visit shows new moments as well (${repeats} came round, the page says ${said})`);
+
+    // START OVER: the list is forgotten (a kept moment still never comes back)
+    await rp.evaluate(() => document.querySelector('.st-foot')!.scrollIntoView({ block: 'end' }));
+    await rp.click('.st-start-over');
+    check((await now(rp)).shown === 0 && (await rp.locator('.st-start-over').isHidden()) && /Starting again from the best moments/.test((await rp.textContent('.st-status')) ?? ''), '"Start over" forgets what was shown');
+    await rp.click('.st-again');
+    const six = await now(rp);
+    check(shared(drafts(six), drafts(one)) >= 5 && shared(drafts(six), keptMoments) === 0, `the next press deals from the best again (${shared(drafts(six), drafts(one))} of the first seven), never the kept one`);
+
+    // THE PLANNER NO LONGER HAS A SECOND GENERATE KEY
+    await rp.click('.st-tab:nth-child(2)');
+    check((await rp.locator('.st-view:not([hidden]) button', { hasText: /Generate/ }).count()) === 0, 'the Planner has no second Generate key: clips are made in one place');
+    check(freshErrors.length === 0, `no page errors (${freshErrors.join(' | ')})`);
+    await again.close();
+
+    // WHEN A KIND RUNS OUT (four exciting explainer moments, three at a time): the press is never
+    // short, the oldest come round, and the page says so
+    const few = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const op = await few.newPage();
+    await op.goto(`http://localhost:${port}/?make=howto&n=3`);
+    await opened(op);
+    await op.click('.st-generate');
+    const first = await now(op);
+    await op.click('.st-generate');
+    const second = await now(op);
+    check(first.moments.length === 3 && second.moments.length === 3, 'a press still deals a full three when its kind has only four moments');
+    check(shared(drafts(second), drafts(first)) === 2, `two of them come round again (${shared(drafts(second), drafts(first))})`);
+    check(/2 were shown before/.test((await op.textContent('.st-status')) ?? ''), `and the page says so (${((await op.textContent('.st-status')) ?? '').trim()})`);
+    await few.close();
   }
 
   // ---- A REAL EXPORT, through the same door the command line uses ---------------------------

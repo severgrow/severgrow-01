@@ -85,7 +85,8 @@ export const parseState = (raw: unknown): StudioState => {
 
 export const usedMomentIds = (state: StudioState): Set<string> => new Set(state.clips.flatMap((c) => c.momentIds));
 
-const boardOf = (m: Moment): string => `${m.level ?? 'practice'}`;
+/** The board a moment is played on (a level number, or the Practice board). */
+export const boardOf = (m: Moment): string => `${m.level ?? 'practice'}`;
 
 /** A moment whose game the engine says the player wins (its clip may end on the planet). */
 export const wonGame = (m: Moment): boolean => m.metrics.wins || m.metrics.finalTurnWin;
@@ -132,12 +133,7 @@ const poolFor = (format: FormatId, library: readonly Moment[], difficulty?: Mome
  * Pick the moment(s) for one clip: the best that fit, not used before, not on a board already in
  * this batch. `skip` passes over the first few candidates (the page's "re-roll").
  */
-export const momentsFor = (
-  format: FormatId,
-  library: readonly Moment[],
-  used: ReadonlySet<string>,
-  skip = 0,
-  o: {
+export type PickOptions = {
     boards?: ReadonlySet<string>;
     difficulty?: MomentDifficulty | undefined;
     /** How many stories this batch already holds. */
@@ -151,7 +147,14 @@ export const momentsFor = (
      * a format the answer is null; nothing weaker is picked in its place.
      */
     exciting?: boolean;
-  } = {},
+};
+
+export const momentsFor = (
+  format: FormatId,
+  library: readonly Moment[],
+  used: ReadonlySet<string>,
+  skip = 0,
+  o: PickOptions = {},
 ): Moment[] | null => {
   const free = (m: Moment): boolean => !used.has(m.id) && (!o.exciting || exciting(m, format));
   const offBoard = (m: Moment): boolean => !o.boards?.has(boardOf(m));
@@ -184,6 +187,78 @@ export const momentsFor = (
   const fresh = pool.filter(offBoard);
   const pick = (fresh.length > skip ? fresh : pool)[skip % Math.max(1, (fresh.length > skip ? fresh : pool).length)];
   return pick ? [pick] : null;
+};
+
+// ---- new moments every time -------------------------------------------------------------------
+//
+// OWNER, 2026-12-11: "the clips generate the same moments all the time - make it very easy to refresh
+// the moments for completely new scenarios". A pick used to pass over only the moments KEPT in the
+// plan, so until a clip was kept every press dealt the same best-ranked moments. The page now also
+// remembers what it has SHOWN, oldest first, and a pick passes over those too. When every moment a
+// format can use has been shown, the one shown longest ago comes round again (and the page says so);
+// a kept moment never does.
+
+/** The most moments the shown-list holds (the library is a few hundred; this only stops endless growth). */
+export const SEEN_CAP = 3000;
+
+/** Add moments just shown: each id is in the list once, the newest at the end. */
+export const markSeen = (seen: readonly string[], ids: readonly string[]): string[] => {
+  // an id given twice counts where it was given last
+  const now = [...new Set([...ids].reverse())].reverse();
+  const again = new Set(now);
+  return [...seen.filter((id) => !again.has(id)), ...now].slice(-SEEN_CAP);
+};
+
+/** Read a stored shown-list back; anything that is not a moment id is dropped. */
+export const parseSeen = (raw: unknown): string[] =>
+  Array.isArray(raw) ? markSeen([], raw.filter((v): v is string => typeof v === 'string' && v.length > 0 && v.length <= 16)) : [];
+
+/** How many of the library's moments are neither kept nor shown yet. */
+export const unseenCount = (library: readonly Moment[], used: ReadonlySet<string>, seen: readonly string[]): number => {
+  const shown = new Set(seen);
+  return library.filter((m) => !used.has(m.id) && !shown.has(m.id)).length;
+};
+
+export type FreshOptions = PickOptions & {
+  /** Boards of the press before: a new press moves to other boards where the library has them. */
+  avoid?: ReadonlySet<string> | undefined;
+};
+
+export type FreshPick = {
+  moments: Moment[] | null;
+  /** Every moment that fits had been shown, so the one shown longest ago came round again. */
+  recycled: boolean;
+};
+
+/** One pick that hides `hidden`, on a board other than the last press's where there is one. */
+const pickAway = (format: FormatId, library: readonly Moment[], hidden: ReadonlySet<string>, skip: number, o: FreshOptions): Moment[] | null => {
+  if (o.avoid?.size) {
+    const away = momentsFor(format, library, hidden, skip, { ...o, boards: new Set([...(o.boards ?? []), ...o.avoid]) });
+    // a pick that still landed on one of those boards means no other board was left: the usual rule decides
+    if (away && !away.some((m) => o.avoid!.has(boardOf(m)))) return away;
+  }
+  return momentsFor(format, library, hidden, skip, o);
+};
+
+/**
+ * Pick the moment(s) for one clip, never one kept in the plan (`used`) and, while any other fits,
+ * never one already shown (`seen`, oldest first).
+ */
+export const freshMomentsFor = (format: FormatId, library: readonly Moment[], used: ReadonlySet<string>, seen: readonly string[], skip = 0, o: FreshOptions = {}): FreshPick => {
+  /** The pick when only the newest `n` shown moments are hidden. Hiding fewer never loses a pick. */
+  const hiding = (n: number): Moment[] | null => pickAway(format, library, new Set([...used, ...seen.slice(seen.length - n)]), skip, o);
+  const unseen = hiding(seen.length);
+  if (unseen || seen.length === 0) return { moments: unseen, recycled: false };
+  if (!hiding(0)) return { moments: null, recycled: false };
+  // hide as many of the newest as still leaves a pick: what is left is what was shown longest ago
+  let can = 0;
+  let cannot = seen.length;
+  while (cannot - can > 1) {
+    const mid = (can + cannot) >> 1;
+    if (hiding(mid)) can = mid;
+    else cannot = mid;
+  }
+  return { moments: hiding(can), recycled: true };
 };
 
 // ---- what's working -------------------------------------------------------------------------
@@ -455,13 +530,23 @@ export const weekRotation = (count: number, weights: Record<FormatId, number>, d
   return days.slice(0, n).map((format) => (format === 'spot' ? { format, difficulty: cycle[spot++ % cycle.length]! } : { format }));
 };
 
-export type WeekPlan = { clips: PlannedClip[]; moments: Map<string, Moment[]>; skipped: string[] };
+export type WeekPlan = { clips: PlannedClip[]; moments: Map<string, Moment[]>; skipped: string[]; /** How many clips hold a moment that came round again (everything of its kind had been shown). */ recycled: number };
 
 /**
  * "Generate a week": 7-14 clips in a sensible rotation, mixed difficulty, no moment used before
  * and no board twice in the week. The state is not changed; `acceptPlan` records the result.
  */
-export const planWeek = (library: readonly Moment[], state: StudioState, count: number, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean; /** Dress every third clip of a series in an earned set (src/studio/sets.ts). */ sets?: boolean } = {}): WeekPlan => {
+export const planWeek = (library: readonly Moment[], state: StudioState, count: number, today: string, o: {
+  won?: boolean;
+  moves?: 1 | 2 | 3;
+  exciting?: boolean;
+  /** Dress every third clip of a series in an earned set (src/studio/sets.ts). */
+  sets?: boolean;
+  /** Moments the page has already shown, oldest first: passed over while anything else fits. */
+  seen?: readonly string[];
+  /** Boards of the press before. */
+  avoid?: ReadonlySet<string>;
+} = {}): WeekPlan => {
   const rotation = weekRotation(count, formatWeights(state), difficultyWeights(state), o.moves);
   const used = usedMomentIds(state);
   const boards = new Set<string>();
@@ -469,12 +554,21 @@ export const planWeek = (library: readonly Moment[], state: StudioState, count: 
   const clips: PlannedClip[] = [];
   const moments = new Map<string, Moment[]>();
   const skipped: string[] = [];
+  const seen = o.seen ?? [];
+  let recycled = 0;
   let tales = 0;
   rotation.forEach((slot, i) => {
     const tale = slot.format === 'story' || slot.format === 'saga' ? tales++ : 0;
     const won = !!o.won;
     const only = !!o.exciting;
-    const picks = momentsFor(slot.format, library, used, 0, { boards, difficulty: slot.difficulty, tale, won, exciting: only }) ?? momentsFor(slot.format, library, used, 0, { boards, tale, won, exciting: only });
+    const base: FreshOptions = { boards, tale, won, exciting: only, avoid: o.avoid };
+    // not shown before, of the wanted difficulty or else of any; only then one that comes round again
+    const hidden = new Set([...used, ...seen]);
+    let picks = pickAway(slot.format, library, hidden, 0, { ...base, difficulty: slot.difficulty }) ?? pickAway(slot.format, library, hidden, 0, base);
+    if (!picks && seen.length) {
+      picks = freshMomentsFor(slot.format, library, used, seen, 0, { ...base, difficulty: slot.difficulty }).moments ?? freshMomentsFor(slot.format, library, used, seen, 0, base).moments;
+      if (picks) recycled++;
+    }
     if (!picks) {
       skipped.push(`${FORMAT_INFO[slot.format].name}: no unused ${only ? 'exciting ' : ''}moment left (${FORMAT_INFO[slot.format].needs}). ${only ? 'Turn off "Exciting moves only", or find more moments.' : 'Find more moments.'}`);
       return;
@@ -495,7 +589,7 @@ export const planWeek = (library: readonly Moment[], state: StudioState, count: 
     });
     moments.set(id, picks);
   });
-  return { clips, moments, skipped };
+  return { clips, moments, skipped, recycled };
 };
 
 /** Record made clips: they join the list and their series numbers are spent. */

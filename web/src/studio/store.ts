@@ -10,7 +10,7 @@
 import { chooseLibrary } from '../../../src/studio/finder.js';
 import { verifyMoment } from '../../../src/studio/moments.js';
 import type { Moment } from '../../../src/studio/moments.js';
-import { emptyState, parseState } from '../../../src/studio/planner.js';
+import { emptyState, parseSeen, parseState } from '../../../src/studio/planner.js';
 import type { StudioState } from '../../../src/studio/planner.js';
 import { emptyBook, parseBook } from '../../../src/studio/prefs.js';
 import type { PrefsBook } from '../../../src/studio/prefs.js';
@@ -110,5 +110,26 @@ export const savePageSounds = (on: boolean): void => {
     if (store) store[SOUNDS_KEY] = on ? 'on' : 'off';
   } catch {
     /* storage blocked: the switch still works for this visit */
+  }
+};
+
+// THE MOMENTS ALREADY SHOWN (owner, 2026-12-11: "make it very easy to refresh the moments for
+// completely new scenarios"): their ids, oldest first, so the next press deals others. Kept apart
+// from the plan: it is about this device's screen, and an exported plan does not carry it.
+export const SEEN_KEY = 'futasaku.studio.seen.v1';
+export const loadSeen = (): string[] => {
+  try {
+    const text = bag()?.[SEEN_KEY];
+    return parseSeen(text ? JSON.parse(text) : null);
+  } catch {
+    return [];
+  }
+};
+export const saveSeen = (seen: readonly string[]): void => {
+  try {
+    const store = bag();
+    if (store) store[SEEN_KEY] = JSON.stringify(seen);
+  } catch {
+    /* storage full or blocked: the list still works for this visit */
   }
 };

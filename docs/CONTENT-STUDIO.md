@@ -204,9 +204,11 @@ unless they're followed by a game changing move in either way"):
   A near miss ("So close") counts the move the missing card would have made, which is the point of
   that clip, so all of those stay.
 - **Where it is.** The box **Exciting moves only** beside "Won games first", on from the start; it
-  also steers "Re-roll the moment". On the command line it is on unless you add `--any-moves`.
-- **It runs out honestly.** When no exciting game is left for a format, the page says so and makes
-  fewer clips; it never fills the gap with a weaker one. (A week of nothing but 3-move clips can ask
+  also steers "Another moment" (it was "Re-roll the moment"). On the command line it is on unless you add `--any-moves`.
+- **It runs out honestly.** When every exciting game of a format has been shown, the ones shown
+  longest ago come round again and the page says so (see "New moments on every press"). When none is
+  left at all (every one is kept in the plan), the page says so and makes fewer clips; it never fills
+  the gap with a weaker one. (A week of nothing but 3-move clips can ask
   for more than the 11 there are: turn the box off, or find more moments.)
 
 **How many moves, and how fast** (owner, 2026-12-03: "add an option in studio to generate 1, 2 or 3
@@ -321,8 +323,9 @@ export are untouched.
   Settings sheet's own rows. What to make, how many and the four switches are always on show;
   moves, difficulty, speed and frame rate sit under "More options". A choice that does not apply is
   shown but off.
-- **The recipe in words.** The Generate key says how many clips it makes, and the line beside it
-  says the whole recipe ("7 clips · A week (sensible mix) · exciting moves only").
+- **The recipe in words.** The Generate key says how many clips it makes, and the line beside it,
+  labelled "Making", says the rest of the recipe ("A week (sensible mix) · exciting moves only") in up
+  to two lines.
 - **Settings that stay, and presets** (`src/studio/prefs.ts`, pure; stored by `store.ts` under
   `futasaku.studio.prefs.v1`). The page opens on the settings last used on this device. Four starting
   recipes (A week of posts, Big moments, Spot the move, Whole stories) set what to make and keep the
@@ -353,13 +356,14 @@ changed; the clip engine is untouched.
 - **Clips are dealt in** (`deal.ts`). After Generate the new clips fly in from the Generate key with
   the game's deal timing and deal sound (`dealIn` in `app/session.ts`); with reduced motion they just
   appear, with one deal sound. Every animation ends; nothing keeps running.
-- **Grid preview** (`grid-preview.ts`). Shows the kept clips as a TikTok/Instagram profile shows them
+- **Profile grid** (`grid-preview.ts`; the key read "Grid preview" until 2026-12-11). Shows the kept clips as a TikTok/Instagram profile shows them
   once posted in order: newest top-left, each cover cut to the middle 3:4 (`GRID_WINDOW.threeFour`),
   up to nine, a short last row ending in dark places.
 - **The showcase and "What is FUTASAKU?"** (`reel.ts`, order in `src/studio/showcase.ts`). One big
   phone plays real clips one after another with their sound, How to Play first, beside three short
   lines and "Play FUTASAKU" (`https://futasaku.com/?from=studio`, new tab). "What is FUTASAKU?" in the
-  head opens it with starter clips; "Showcase" in the gallery opens it with the gallery's formats; an
+  head opens it with starter clips; "Play all" in the gallery (it read "Showcase" until 2026-12-11)
+  opens it with the gallery's formats; an
   address ending in `?show` opens straight into it. It paints from the page's one clock, stops its
   sound and closes its audio when closed, pauses while the tab is hidden; Escape and the arrow keys
   work. On a phone "Play FUTASAKU" sits on the first screen.
@@ -404,14 +408,16 @@ about the clip on a timer just after it opened; and up to 28 kept clips were que
 **Less on the page.**
 
 - Generate is the first key, in the quiet dark-glass finish (not the lit key). Under it one line says
-  what it will make, with "Change", which opens the whole recipe (formats, how many, switches, more
-  options, presets). The page opens with about twenty words.
+  what it will make, with "Options" ("Change" until 2026-12-11), which opens the whole recipe (formats,
+  how many, switches, more options, presets). The page opens with about twenty-five words, three
+  short steps among them.
 - The head is one row: Clips / Planner, Sound, and "?" for "What is FUTASAKU?" on a phone. The page's
   message line sits under Generate, never above it.
 - A clip card is its picture, its name and one line (`P001 · easy · won`).
 - The open clip is the phone, Play / Sound / Safe zones, one line of facts, the share keys, and five
-  folds: Change it, Check ("Check: all clear" in one line, opened by itself when something is red),
-  Cover picture, Words to copy, More files. The page remembers which folds were open.
+  folds: Edit this clip, the check ("Ready to post: all checks passed" in one line, opened by itself
+  when something is red), Cover picture, Captions and links to copy, More files. The page remembers
+  which folds were open. (Renamed on 2026-12-11; see "A clearer page".)
 - The library tools ("Find fresh moments", how many moments are left) moved to the Planner.
 
 **Ten more things, done on the way.**
@@ -571,6 +577,72 @@ made-up fault, not by seeing Safari do it. On Linux the iPhone engine cannot exe
 or sharing. The showcase moving past a failed clip and the grid preview skipping a failed cell are
 held by reading the code and the type check, not by a browser check.
 
+## New moments on every press, and a clearer page
+
+Owner, 2026-12-11: "okay looking good, but the whole ui ux a bit confusing. make it more clear. also -
+the clips generate the same moments all the time - make it very easy to refresh the moments for
+completely new scenarios please".
+
+### Why the clips were always the same
+
+A press of Generate took the best-ranked moments that were not **kept in the plan**. A clip is kept
+only by "Keep", a share or a save. So until one of those happened, every press dealt the identical
+clips (P001, F001, P002 ... from the same seven games), on every visit.
+
+### New moments on every press
+
+- **The page remembers what it has shown** (`shown` in `main.ts`; stored by `store.ts` under
+  `futasaku.studio.seen.v1`, ids only, oldest first, at most 3,000). It is about this device's screen:
+  an exported plan does not carry it.
+- **Every pick passes over shown moments as well as kept ones** (`freshMomentsFor`, and `seen` in
+  `planWeek`, in `src/studio/planner.ts`; pure, tested in `tests/studio/fresh.test.ts`). With the
+  library of 341 moments, eight presses of a week show 56 different moments.
+- **Other boards too.** A new press prefers boards the clips it replaces were not on (`avoid`).
+- **When a kind runs out, the oldest comes round.** A format with few moments (four exciting
+  explainers, eleven exciting three-move stories) is exhausted first. Then the moment shown longest
+  ago is dealt again, the press is never short, and the page says "2 were shown before: no other
+  moment of that kind is left." A **kept** moment never comes back.
+- **The key says it.** With clips on the page the key reads "Generate 7 new clips". The same key sits
+  under the last clip (on a phone the first one is a long scroll away), beside "Every press uses
+  moments you have not seen: 327 of 341 left." and **Start over**, which forgets the list.
+- **One clip at a time.** In an open clip, "Another moment" (it was "Re-roll the moment") swaps that
+  clip for a moment not shown before, by the same rule.
+- **Keeping.** "Keep this clip" (it was "Keep in the plan") says what it does: the clip stays on the
+  page when new ones are generated, and its moment is never dealt again.
+- "Find fresh moments" in the Planner still plays new games for moments beyond the library.
+
+### A clearer page
+
+What was confusing, and what changed (all in `main.ts` and `studio.css`):
+
+| Before | Now |
+| --- | --- |
+| An empty page with one key and a cut-off grey line | Three short steps where the clips will be: Generate, Tap a clip, Share or save. The line is labelled "Making" and wraps instead of being cut |
+| "Change" | "Options" |
+| "7 new clips. Tap one." | "7 new clips. Tap one to watch, share or save." |
+| "Showcase", "Grid preview" | "Play all", "Profile grid" |
+| An empty circle on every clip, unexplained | The circles show only after "Select". There a tap on a clip chooses it, the page says "Tap the clips you want in one ZIP file.", and "Done" leaves and clears the choice |
+| The export bar: four rows on a small phone | Two keys, and the two rarer switches in a fold ("Also put in the ZIP") |
+| Fold "Change it": three unlabelled lines, then keys | "Edit this clip", with labels: "Opening line"; "Moment, speed, ending" |
+| "Check: all clear" | "Ready to post: all checks passed" (or "Before you post: look at the red line") |
+| "Words to copy" | "Captions and links to copy" |
+| "the Practice board · 5:17 → 9:6 · 18.7 s" | "... · score 5:17 → 9:6 · ..." |
+| A second "Generate a week" key in the Planner | Removed: clips are made in one place |
+
+The page still opens with under thirty words (the owner's rule of 2026-12-10), Generate is still the
+first key and a quiet one, and nothing new animates or ticks.
+
+### Checked
+
+- `tests/studio/fresh.test.ts` (15 tests): the list; two presses share no moment; other boards; a
+  kept moment never returns; a format goes through all its moments before any repeats; the oldest
+  comes round; sixty presses in a row are each full and no two neighbours share a moment.
+- `web/e2e/content-studio.ts`, block "NEW MOMENTS ON EVERY PRESS, AND A CLEARER PAGE": the steps,
+  three presses with nothing in common, the key at the foot, keeping, "Another moment", Select mode,
+  a reload, Start over, the Planner without a second key, and a kind that runs out.
+- Three older checks were rewritten because the owner changed the page: the key after loading
+  ("Generate 14 new clips"), the check fold's line, and the two renamed keys.
+
 ## Where it lives, and who can open it
 
 Owner, 2026-12-02: "it shouldn't even be on /test but separate page /content", and "make it
@@ -727,7 +799,8 @@ In multi-turn clips the opponent's moves use the game's own duller, softer versi
 - **Who finds it**: the Easy, Medium and Hard bots are shown the position; a true line for a caption.
 - **Posting calendar**: the batch ZIP holds an `.ics` with one reminder per clip, caption inside.
 - **Runway**: how many unused positions are left, and "Find fresh moments" plays new games in the
-  background (a Web Worker) when it runs low.
+  background (a Web Worker) when it runs low. (The Planner's own "Generate a week" key is gone since
+  2026-12-11: clips are made in one place, the Clips tab, where "Week mix" is the first choice.)
 
 ## Commands
 

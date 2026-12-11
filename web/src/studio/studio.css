@@ -93,7 +93,30 @@ html.st-detail-open { overflow: hidden; }
 /* ---------- the first thing: Generate, quiet, and what it will make in one line ---------- */
 .studio .st-start { display: flex; gap: 12px 18px; align-items: center; margin: 18px 0 14px; }
 .studio .st-start-words { flex: 1 1 0; min-width: 0; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
-.studio .st-recipe-line { min-width: 0; color: var(--st-faint); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* what a press makes, said in full: up to two lines, never cut off mid-word */
+.studio .st-recipe-line {
+  min-width: 0; margin: 0; color: var(--st-dim); font-size: .8rem; line-height: 1.45; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.studio .st-recipe-label { font: var(--st-label); font-size: .64rem; letter-spacing: .14em; text-transform: uppercase; color: var(--st-amber); margin-right: .5em; }
+/* the three steps, where the clips will be */
+.studio .st-steps { list-style: none; counter-reset: st-step; margin: 22px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 26px; }
+.studio .st-steps[hidden], .studio .st-foot[hidden] { display: none; }
+.studio .st-steps li { counter-increment: st-step; display: flex; gap: 10px; align-items: center; color: var(--st-dim); font: var(--st-label); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.studio .st-steps li::before {
+  content: counter(st-step); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  font: var(--st-label); font-size: .74rem; color: var(--st-amber); box-shadow: inset 0 0 0 1px #f5edda33; background: rgba(0, 0, 0, .22);
+}
+/* under the clips: the same key again, and how many moments are still unseen */
+.studio .st-foot { display: grid; gap: 12px; justify-items: center; margin: 30px 0 8px; padding-top: 22px; border-top: 1px solid #f5edda14; }
+.studio .btn.st-btn.st-again { min-height: 52px; width: min(100%, 22rem); padding: 0 22px; font-size: .84rem; letter-spacing: .12em; }
+.studio .st-foot-words { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: center; }
+.studio .st-left { margin: 0; color: var(--st-faint); font-size: .8rem; text-align: center; }
+/* the ZIP circles show only while choosing */
+.studio .st-gallery:not(.selecting) .st-pick-wrap { display: none; }
+.studio .st-fold-body > .st-label { display: block; margin: 12px 0 6px; }
+.studio .st-fold-body > .st-label:first-child { margin-top: 2px; }
+.studio .st-kept-note { margin: 0; }
 .studio .st-recipe[hidden], .studio .st-tools[hidden], .studio .st-step-keys[hidden] { display: none; }
 .studio .st-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: end; margin: 0 0 12px; }
 
@@ -298,6 +321,10 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
   background: rgba(11, 12, 13, .97); box-shadow: 0 -8px 28px rgba(0, 0, 0, .45);
 }
 .studio .st-batch .row.switch-row.st-switch { min-height: 48px; }
+/* above the clips' own circles; the fold with the two switches takes the full row */
+.studio .st-batch { z-index: 3; }
+.studio .st-batch > .btn.st-btn.primary { flex: 1 1 12rem; }
+.studio .st-batch-more { flex: 1 1 100%; }
 .studio .st-check { display: flex; gap: 8px; align-items: center; min-height: 44px; font-size: .88rem; cursor: pointer; }
 .studio .st-check input { width: 20px; height: 20px; accent-color: #f5d8a4; }
 
@@ -453,6 +480,9 @@ html:not(.v075) .studio .btn.st-btn:not(.link) {
 }
 @media (max-width: 360px) {
   .studio { padding-left: 12px; padding-right: 12px; }
+  /* three keys in one row at 320 px */
+  .studio .st-tools { gap: 6px; }
+  .studio .st-tools .btn.st-btn.small { flex: 1 1 auto; padding: 0 8px; letter-spacing: .07em; }
   .studio .st-seg-btn { padding: 0 11px; }
   .studio .btn.st-btn.st-chip { white-space: normal; text-align: center; }
   .studio .st-mark { height: 28px; }

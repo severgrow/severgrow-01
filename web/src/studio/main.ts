@@ -15,7 +15,7 @@ import { coverOf, exportClip, exportSupport } from './export.js';
 import type { ExportResult, ExportSupport } from './export.js';
 import { mixSound } from './audio.js';
 import { preflight } from './preflight.js';
-import { loadExtra, loadPageSounds, loadPrefs, loadState, saveExtra, savePageSounds, savePrefs, saveState } from './store.js';
+import { loadExtra, loadPageSounds, loadPrefs, loadSeen, loadState, saveExtra, savePageSounds, savePrefs, saveSeen, saveState } from './store.js';
 import { mountPageSound } from './page-sound.js';
 import { dealIn } from './deal.js';
 import { warmClip } from './warm.js';
@@ -37,7 +37,7 @@ import { EARNED_SETS, SETS_LIVE, clipSet, isClipSet } from '../../../src/studio/
 import type { ClipScript, FormatId } from '../../../src/studio/script.js';
 import { SPEEDS, cleanSpeed, playedMs, scriptTime, soundAtSpeed } from '../../../src/studio/speed.js';
 import {
-  PLATFORMS, PLATFORM_NAME, acceptPlan, chooseHook, hookReport, logPost, momentsFor, parseState, planWeek, recommend, removePost, statsBy, usedMomentIds,
+  PLATFORMS, PLATFORM_NAME, acceptPlan, boardOf, chooseHook, freshMomentsFor, hookReport, logPost, markSeen, momentsFor, parseState, planWeek, recommend, removePost, statsBy, unseenCount, usedMomentIds,
 } from '../../../src/studio/planner.js';
 import type { PlannedClip, Platform, StudioState } from '../../../src/studio/planner.js';
 import { APP_NAME, bioLink, captionsEntry, postKit, sharePlan, sourceTagFor, wordsToCopy } from '../../../src/studio/postkit.js';
@@ -174,6 +174,10 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const library = await loadLibrary();
   let extra = loadExtra();
   let state: StudioState = loadState();
+  // NEW MOMENTS ON EVERY PRESS (owner, 2026-12-11: "the clips generate the same moments all the time -
+  // make it very easy to refresh the moments for completely new scenarios"): what this device has
+  // been shown, oldest first. Generate and "Another moment" deal around it (planner.ts).
+  let shown: string[] = loadSeen();
   const support: ExportSupport = await exportSupport();
   const pool = (): Moment[] => [...library.moments, ...extra.filter((m) => !library.moments.some((x) => x.id === m.id))];
   const find = (id: string): Moment | undefined => pool().find((m) => m.id === id);
@@ -249,6 +253,13 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   // they are scrolled to, and the ones longest out of sight are let go (src/studio/smooth.ts).
   let items: Item[] = [];
   const gallery = h('div', { class: 'st-gallery' });
+  // WHAT TO DO HERE, IN THREE STEPS (owner, 2026-12-11: "the whole ui ux a bit confusing. make it more
+  // clear"): shown where the clips will be, and gone as soon as there are clips.
+  const steps = h('ol', { class: 'st-steps', 'aria-label': 'How it works' },
+    // (a handful of words: the page still opens with almost none, the owner's rule of 2026-12-10)
+    h('li', { text: 'Generate' }),
+    h('li', { text: 'Tap a clip' }),
+    h('li', { text: 'Share or save' }));
   const onScreen = new IntersectionObserver((entries) => {
     for (const e of entries) {
       const item = items.find((i) => i.card === e.target);
@@ -378,6 +389,12 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     });
     openKey.addEventListener('click', () => {
       sounds.play('card');
+      // while choosing clips for the ZIP a tap on a clip chooses it
+      if (selecting) {
+        pick.checked = !pick.checked;
+        pick.dispatchEvent(new Event('change'));
+        return;
+      }
       openDetail(item);
     });
     onScreen.observe(card);
@@ -399,6 +416,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     gallery.replaceChildren(...items.map((i) => i.card));
     paintBatchBar();
     plan = null;
+    foot.hidden = items.length === 0;
+    steps.hidden = items.length > 0;
+    if (!loading) paintGenerate();
   };
 
   /** Keep a clip: it joins the plan and its series number is spent. */
@@ -622,9 +642,39 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   /** While boards are photographed the key says how far the deal is; otherwise what it will make. */
   const paintGenerate = (dealing?: string): void => {
     const n = Number(countSelect.value);
-    generateKey.textContent = dealing ?? `Generate ${n} clip${n === 1 ? '' : 's'}`;
+    // with clips on the page the key says what a press does now: NEW ones
+    const words = `Generate ${n} ${items.length ? 'new ' : ''}clip${n === 1 ? '' : 's'}`;
+    generateKey.textContent = dealing ?? words;
+    againKey.textContent = words;
     if (dealing) generateKey.setAttribute('aria-busy', 'true');
     else generateKey.removeAttribute('aria-busy');
+  };
+  // AT THE FOOT OF THE CLIPS, THE SAME KEY AGAIN and how many moments are still unseen: on a phone
+  // the first key is a long scroll away by then.
+  const againKey = button('Generate', () => {
+    // back to the top of the page, where the new clips are dealt from the first key
+    root.scrollTo({ top: 0, behavior: 'auto' });
+    generate();
+  }, 'st-again');
+  const leftLine = h('p', { class: 'st-left' });
+  const startOver = button('Start over', () => {
+    shown = [];
+    saveSeen(shown);
+    paintLeft();
+    note('Starting again from the best moments.');
+  }, 'small st-start-over');
+  const foot = h('div', { class: 'st-foot', hidden: true }, againKey, h('div', { class: 'st-foot-words' }, leftLine, startOver));
+  const paintLeft = (): void => {
+    const all = pool();
+    const left = unseenCount(all, usedMomentIds(state), shown);
+    leftLine.textContent = `Every press uses moments you have not seen: ${left} of ${all.length} left.`;
+    startOver.hidden = shown.length === 0;
+  };
+  /** These moments have been on the page. */
+  const sawMoments = (moments: readonly Moment[]): void => {
+    shown = markSeen(shown, moments.map((m) => m.id));
+    saveSeen(shown);
+    paintLeft();
   };
   // the choices that do not apply are shown, but off: a week picks its own difficulty, and a single
   // format already says how many moves its clips show
@@ -636,7 +686,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const p = current();
     if (!loading) paintGenerate();
     // the count is on the key beside it
-    recipeLine.textContent = describePrefs(p).split(' · ').slice(1).join(' · ');
+    recipeLine.replaceChildren(h('span', { class: 'st-recipe-label', text: 'Making' }), ` ${describePrefs(p).split(' · ').slice(1).join(' · ')}`);
     paintPresets();
   };
   const remember = (): void => {
@@ -719,24 +769,31 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const keptItems = items.filter((i) => i.kept);
     const drafts: Item[] = [];
     const skipped: string[] = [];
+    // a new press also moves to other boards than the clips it replaces
+    const avoid = new Set(items.filter((i) => !i.kept).flatMap((i) => i.moments.map(boardOf)));
+    let recycled = 0;
     if (format === 'week') {
       const moves = movesWanted();
-      const plan = planWeek(pool(), state, count, todayText(), moves ? { won: wonBox.checked, exciting: excitingBox.checked, sets: setsBox.checked, moves } : { won: wonBox.checked, exciting: excitingBox.checked, sets: setsBox.checked });
+      const o = { won: wonBox.checked, exciting: excitingBox.checked, sets: setsBox.checked, seen: shown, avoid };
+      const plan = planWeek(pool(), state, count, todayText(), moves ? { ...o, moves } : o);
       for (const clip of plan.clips) drafts.push(makeItem(clip, plan.moments.get(clip.id)!, false));
       skipped.push(...plan.skipped);
+      recycled = plan.recycled;
     } else {
       const used = usedMomentIds(state);
       const boards = new Set<string>();
       let number = state.counters[format];
       for (let i = 0; i < count; i++) {
-        const picks = momentsFor(format, pool(), used, 0, { boards, difficulty, tale: i, won: wonBox.checked, exciting: excitingBox.checked });
+        const pick = freshMomentsFor(format, pool(), used, shown, 0, { boards, difficulty, tale: i, won: wonBox.checked, exciting: excitingBox.checked, avoid });
+        const picks = pick.moments;
         if (!picks) {
           skipped.push(excitingBox.checked ? `${FORMAT_INFO[format].name}: no unused exciting moment left (${FORMAT_INFO[format].needs}). Turn off "Exciting moves only", or find more moments.` : `${FORMAT_INFO[format].name}: no unused moment left (${FORMAT_INFO[format].needs}).`);
           break;
         }
+        if (pick.recycled) recycled++;
         for (const m of picks) {
           used.add(m.id);
-          boards.add(String(m.level ?? 'practice'));
+          boards.add(boardOf(m));
         }
         // the posting log chooses the hook line, as for a generated week (chooseHook)
         const hookVariant = chooseHook(state, format, hooksFor(format, picks), number).variant;
@@ -746,6 +803,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       }
     }
     setItems([...drafts, ...keptItems]);
+    sawMoments(drafts.flatMap((d) => d.moments));
     // the new clips come into view when the open recipe has pushed them off the screen
     const top = tools.getBoundingClientRect().top;
     if (drafts.length && top > innerHeight * 0.55) tools.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' });
@@ -755,7 +813,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       dealt = dealIn(drafts.map((d) => d.card), generateKey, sounds.play).then(() => sounds.play('done'));
       void pump();
     }
-    note(skipped.length ? skipped.join(' ') : drafts.length ? `${drafts.length} new clip${drafts.length === 1 ? '' : 's'}. Tap one.` : '');
+    // said plainly when the library ran out of unseen moments of a kind and showed old ones again
+    const again = recycled ? ` ${recycled} ${recycled === 1 ? 'was' : 'were'} shown before: no other moment of that kind is left.` : '';
+    note(skipped.length ? skipped.join(' ') : drafts.length ? `${drafts.length} new clip${drafts.length === 1 ? '' : 's'}. Tap one to watch, share or save.${again}` : '');
   };
 
   // ---- batch export --------------------------------------------------------------------------
@@ -765,6 +825,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const silentToo = silentRow.input;
   const answersToo = answersRow.input;
   let busy = false;
+  let selecting = false;
   const selectAll = button('Select all', () => {
     const all = items.filter((i) => i.selected).length !== items.length;
     for (const i of items) {
@@ -777,26 +838,49 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   // THE PROFILE GRID BEFORE POSTING (owner, 2026-12-09, idea 7): grid-preview.ts
   const gridPreview = mountGridPreview(() => document.documentElement.classList.remove('st-detail-open'));
   root.append(gridPreview.el);
-  const showKey = button('Showcase', () => reel.open('page'), 'small st-show-key');
-  const gridKey = button('Grid preview', () => {
+  // PLAIN NAMES (owner, 2026-12-11): "Play all" was "Showcase", "Profile grid" was "Grid preview".
+  const showKey = button('Play all', () => reel.open('page'), 'small st-show-key');
+  const gridKey = button('Profile grid', () => {
     document.documentElement.classList.add('st-detail-open');
     gridPreview.open(items.map((i) => ({ id: i.clip.id, script: i.script, art: () => smallArt(i) })));
   }, 'small st-grid-key');
-  const tools = h('div', { class: 'st-tools', hidden: true }, showKey, gridKey);
+  // CHOOSING CLIPS FOR ONE ZIP IS A MODE (owner, 2026-12-11): every clip used to carry an unexplained
+  // empty circle. The circles now show only after "Select"; there a tap on a clip chooses it, and the
+  // bar at the foot says what to do. "Done" leaves and clears the choice.
+  const selectKey = button('Select', () => setSelecting(!selecting), 'small st-select-key');
+  selectKey.setAttribute('aria-pressed', 'false');
+  const setSelecting = (on: boolean): void => {
+    selecting = on;
+    gallery.classList.toggle('selecting', on);
+    selectKey.textContent = on ? 'Done' : 'Select';
+    selectKey.classList.toggle('on', on);
+    selectKey.setAttribute('aria-pressed', String(on));
+    note(on ? 'Tap the clips you want in one ZIP file.' : '');
+    if (!on) {
+      for (const i of items) {
+        i.selected = false;
+        (i.card.querySelector('.st-pick') as HTMLInputElement).checked = false;
+        i.card.classList.remove('picked');
+      }
+    }
+    paintBatchBar();
+  };
+  const tools = h('div', { class: 'st-tools', hidden: true }, showKey, gridKey, selectKey);
+  const batchMore = h('details', { class: 'st-more st-batch-more' }, h('summary', { text: 'Also put in the ZIP' }), h('div', { class: 'st-fold-body' }, silentRow.row, answersRow.row));
   const paintBatchBar = (): void => {
     const chosen = items.filter((i) => i.selected);
     selectAll.textContent = items.length && chosen.length === items.length ? 'Select none' : 'Select all';
     tools.hidden = items.length === 0;
-    // the bar appears only when there is something to export, so it never sits over the previews
-    batchBar.hidden = chosen.length === 0;
-    const go = button(`Export ${chosen.length} as one ZIP`, () => void exportBatch(chosen), 'primary');
-    go.disabled = !support.video || busy;
-    batchBar.replaceChildren(
-      selectAll,
-      silentRow.row,
-      answersRow.row,
-      go,
-    );
+    if (selecting && items.length === 0) {
+      setSelecting(false);
+      return;
+    }
+    // the bar is there only while choosing, so it never sits over the previews otherwise
+    batchBar.hidden = !selecting;
+    const go = button(chosen.length ? `Export ${chosen.length} as one ZIP` : 'Tap the clips to export', () => void exportBatch(chosen), 'primary');
+    go.disabled = !support.video || busy || chosen.length === 0;
+    // two keys in one row; the two rarer switches wait in a fold, so the bar stays low on a phone
+    batchBar.replaceChildren(selectAll, go, batchMore);
   };
 
   const exportOne = async (script: ClipScript, silent: boolean, label: string, onProgress?: (fraction: number, what: string) => void): Promise<ExportResult> =>
@@ -985,6 +1069,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const runwayText = h('p', { class: 'st-runway' });
   const paintRunway = (): void => {
     runwayText.textContent = runwayLine(runway(pool(), state));
+    paintLeft();
   };
   let worker: Worker | null = null;
   const findButton = button('Find fresh moments', () => {
@@ -1030,11 +1115,11 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
         h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Speed' }), speedSelect.el),
         h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Frame rate' }), fpsSelect.el))),
     h('div', { class: 'st-group st-group-presets' }, h('span', { class: 'st-label', text: 'Presets' }), presetRow, presetSave));
-  const changeKey = h('button', { type: 'button', class: 'btn ghost st-btn small st-change-key', 'aria-expanded': 'false', 'aria-controls': 'st-recipe', text: 'Change' });
+  const changeKey = h('button', { type: 'button', class: 'btn ghost st-btn small st-change-key', 'aria-expanded': 'false', 'aria-controls': 'st-recipe', text: 'Options' });
   changeKey.addEventListener('click', () => {
     recipe.hidden = !recipe.hidden;
     changeKey.setAttribute('aria-expanded', String(!recipe.hidden));
-    changeKey.textContent = recipe.hidden ? 'Change' : 'Done';
+    changeKey.textContent = recipe.hidden ? 'Options' : 'Done';
     changeKey.classList.toggle('on', !recipe.hidden);
   });
   const startRow = h('div', { class: 'st-start' }, generateKey, h('div', { class: 'st-start-words' }, recipeLine, changeKey));
@@ -1046,7 +1131,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     // a browser that cannot make the video at all is told plainly (it can still browse and copy)
     !support.video ? h('p', { class: 'st-warn', text: support.reason }) : null,
     tools,
+    steps,
     gallery,
+    foot,
     batchBar,
   ));
   paintRecipe();
@@ -1453,8 +1540,10 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     const ending = !item.script.endCard.win ? null : item.script.endCard.win.lost ? 'a tile is lost on the planet' : 'ends on the planet';
     const wears = item.script.set ? `you wear ${EARNED_SETS.find((x) => x.id === item.script.set)!.name}` : null;
     side.replaceChildren(...kids(
-      h('p', { class: 'st-side-facts', text: [facts.board, `${facts.scoreBefore.join(':')} → ${facts.scoreAfter.join(':')}`, `${(item.script.durationMs / 1000).toFixed(1)} s`, ending, wears].filter(Boolean).join(' · ') }),
-      fold('change', 'Change it',
+      h('p', { class: 'st-side-facts', text: [facts.board, `score ${facts.scoreBefore.join(':')} → ${facts.scoreAfter.join(':')}`, `${(item.script.durationMs / 1000).toFixed(1)} s`, ending, wears].filter(Boolean).join(' · ') }),
+      fold('change', 'Edit this clip',
+        // every choice says what it is (owner, 2026-12-11: "a bit confusing. make it more clear")
+        h('span', { class: 'st-label', text: 'Opening line' }),
         h('div', { class: 'st-hooks', role: 'group', 'aria-label': 'Opening line' }, ...hooks.map((lines, i) => {
           const b = button(lines.join(' '), () => {
             item.clip = { ...item.clip, hookVariant: i };
@@ -1462,19 +1551,25 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
           }, i === item.script.hookVariant ? 'on' : '');
           return b;
         })),
+        h('span', { class: 'st-label', text: 'Moment, speed, ending' }),
         h('div', { class: 'st-row' },
-          button('Re-roll the moment', () => {
+          // ANOTHER MOMENT: the same kind of clip from a game not shown before (it was "Re-roll the moment")
+          button('Another moment', () => {
             item.reroll++;
             const used = usedMomentIds(state);
             for (const other of items) if (other !== item) for (const m of other.moments) used.add(m.id);
-            const picks = momentsFor(item.clip.format, pool(), used, item.reroll, item.clip.difficulty && item.clip.format === 'spot' ? { difficulty: item.clip.difficulty, exciting: excitingBox.checked } : { exciting: excitingBox.checked });
-            if (!picks) {
+            const o = { exciting: excitingBox.checked, tale: item.reroll, avoid: new Set(item.moments.map(boardOf)) };
+            const pick = freshMomentsFor(item.clip.format, pool(), used, markSeen(shown, item.moments.map((m) => m.id)), 0, item.clip.difficulty && item.clip.format === 'spot' ? { ...o, difficulty: item.clip.difficulty } : o);
+            const picks = pick.moments;
+            if (!picks || picks.every((m, i) => m.id === item.moments[i]?.id)) {
               note(excitingBox.checked ? 'No other exciting moment fits. Turn off "Exciting moves only", or find fresh moments in the Planner.' : 'No other moment fits. Find fresh moments in the Planner.');
               return;
             }
             item.moments = picks;
+            sawMoments(picks);
+            if (pick.recycled) note('Every moment of this kind has been shown, so this one comes round again.');
             void rebuild(item, true);
-          }, 'small'),
+          }, 'small st-swap'),
           // the speed of every clip, here too: one tap steps to the next speed
           button(`Speed: ${SPEEDS.find((sp) => sp.value === speed())!.name}`, () => {
             const at = SPEEDS.findIndex((sp) => sp.value === speed());
@@ -1493,15 +1588,19 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
             item.planetEnding = !item.planetEnding;
             void rebuild(item, false);
           }, item.planetEnding ? 'small on' : 'small') : null,
-          item.kept ? null : button('Keep in the plan', () => {
-            keep(item);
-            paintSide(item);
-            note(`${item.clip.id} is kept.`);
-          }, 'small'),
-        )),
+        ),
+        // keeping: the clip stays when new ones are generated, and its moment is never dealt again
+        h('div', { class: 'st-row' },
+          item.kept
+            ? h('p', { class: 'st-hint st-kept-note', text: 'Kept: it stays here when you generate new clips.' })
+            : button('Keep this clip', () => {
+              keep(item);
+              paintSide(item);
+              note(`${item.clip.id.toUpperCase()} is kept: it stays here when you generate new clips.`);
+            }, 'small st-keep'))),
       (() => {
         // the check: one line when it is clear, open by itself when a line is red
-        const d = fold('check', allGood ? 'Check: all clear' : 'Check: look at the red line',
+        const d = fold('check', allGood ? 'Ready to post: all checks passed' : 'Before you post: look at the red line',
           h('p', { class: 'st-hint', text: `The move: ${facts.answer}.` }),
           h('ul', { class: 'st-checks' }, ...checks.map((c) => h('li', { class: c.ok ? 'ok' : 'bad' }, h('strong', { text: `${c.ok ? '✓' : '✗'} ${c.label}` }), h('span', { text: ` ${c.detail}` })))),
           mixed?.script === item.script ? null : h('p', { class: 'st-hint', text: 'With the sound on, its level is checked too.' }));
@@ -1511,7 +1610,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       fold('cover', 'Cover picture',
         h('div', { class: 'st-row' }, coverButton, button('Save cover picture', () => saveCover(item), 'st-cover-save')),
         h('p', { class: 'st-hint st-cover-hint', text: 'Made for your profile grid. When you post, choose it under "Edit cover".' })),
-      fold('words', 'Words to copy',
+      fold('words', 'Captions and links to copy',
         found ? fact : null,
         copyRow(`For ${APP_NAME.tiktok}: caption + hashtags`, kit.forApp.tiktok.full),
         copyRow(`For ${APP_NAME.tiktok}: pinned first comment`, kit.pinnedComment),
@@ -1621,7 +1720,6 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   // ---- the planner ---------------------------------------------------------------------------
   const paintPlanner = (): void => {
     const kept = [...state.clips].reverse();
-    const weekCount = choice('Clips in the week', [7, 10, 14].map((n) => ({ value: String(n), text: `${n} clips` })), '7');
     const clipSelect = h('select', { class: 'st-field', 'aria-label': 'Clip' }, ...kept.map((c) => h('option', { value: c.id, text: `${c.id.toUpperCase()} · ${FORMAT_INFO[c.format].name}` })));
     const platformSelect = h('select', { class: 'st-field', 'aria-label': 'Platform' }, ...PLATFORMS.map((p) => h('option', { value: p, text: PLATFORM_NAME[p] })));
     const dateField = h('input', { type: 'date', class: 'st-field', value: todayText(), 'aria-label': 'Date posted' });
@@ -1664,14 +1762,6 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
         ...(hookReport(state).length
           ? hookReport(state).map((line) => h('p', { class: 'st-recommend st-hook-line', text: line }))
           : [h('p', { class: 'st-hint st-hook-line', text: 'Hook lines: each format tries its opening lines in turn. Once one clearly brings more visits, two of every three new clips open with it.' })])),
-      h('div', { class: 'st-panel' }, h('h2', { text: 'Generate a week' }),
-        h('div', { class: 'st-row' }, weekCount.el, button('Generate a week', () => {
-          formatSelect.value = 'week';
-          countSelect.value = weekCount.value;
-          remember();
-          show('make');
-          generate();
-        }, 'primary'))),
       h('div', { class: 'st-panel' }, h('h2', { text: 'Posting log' }),
         kept.length
           ? h('div', { class: 'st-log-form' }, clipSelect, platformSelect, dateField, ...Object.values(fields),
@@ -1770,6 +1860,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       loading, clockOn, gallery: { rate: plan?.rate ?? null, cards: plan?.cards ?? 0, clock: galleryClock, made: items.filter((i) => i.art).length, of: items.length },
       clip: { open: !!open, ready: clipReady, playing, rate: bPlan.rate, width: big.width, time: clipTime, failed: detail.classList.contains('failed') },
       photographs: captureQueue(),
+      // new moments on every press: what is on the page, and how much of the library is still unseen
+      moments: items.map((i) => ({ id: i.clip.id, kept: i.kept, moments: i.moments.map((m) => m.id), board: i.moments.map(boardOf) })),
+      shown: shown.length, unseen: unseenCount(pool(), usedMomentIds(state), shown), selecting,
     }),
     library: () => ({ moments: pool().length, games: library.games, found: library.foundTotal }),
     plan: (count: number, saved: unknown, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean; sets?: boolean } = {}) => {
