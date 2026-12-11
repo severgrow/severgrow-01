@@ -11,8 +11,10 @@ import type { BotLevel } from '../bots/levels.js';
 import { campaignDeal } from '../campaign/play.js';
 import { CAMPAIGN_LEVELS } from '../campaign/levels.js';
 import { clipSeed } from '../clip/finder.js';
-import { MOMENT_KINDS, STORY_KINDS, momentAt, momentId, storyAt, storyId } from './moments.js';
+import { MOMENT_KINDS, STORY_KINDS, explainerId, momentId, momentsAt, storyAt, storyId } from './moments.js';
 import type { Moment, MomentDifficulty, MomentKind, StoryKind } from './moments.js';
+import { exciting, extremeOf } from './excitement.js';
+import type { FormatId } from './script.js';
 
 /**
  * The boards the finder mixes. Campaign levels 11-70 deal at random and play by the Practice rules
@@ -77,14 +79,13 @@ export const scanGame = (plan: GamePlan, look: 'all' | 'stories' = 'all'): GameS
       positions++;
       const first = s.turnNumber !== lastTurnLooked;
       lastTurnLooked = s.turnNumber;
-      const draft = momentAt(s, first);
-      if (draft) {
-        const id = momentId(plan.level, plan.seed, actions, draft.key);
-        if (!seen.has(id)) {
-          seen.add(id);
-          moments.push({ ...draft, id, level: plan.level, seed: plan.seed, actions: actions.map((a) => JSON.parse(JSON.stringify(a)) as Action) });
-        }
-      }
+      // (the second moment of a position, when there is one, is the explainer beside the first)
+      momentsAt(s, first).forEach((draft, n) => {
+        const id = n === 0 ? momentId(plan.level, plan.seed, actions, draft.key) : explainerId(plan.level, plan.seed, actions, draft.key);
+        if (seen.has(id)) return;
+        seen.add(id);
+        moments.push({ ...draft, id, level: plan.level, seed: plan.seed, actions: actions.map(copy) });
+      });
     }
     const bot = plan.bots[s.actor];
     const a = chooseLevelAction(viewFor(s, s.actor), bot, botSeed(s.seed, bot, s.turnNumber, s.history?.length ?? 0));
@@ -136,40 +137,66 @@ export const findMoments = (o: FinderOptions = {}): FinderRun => {
   return { moments, games, positions };
 };
 
-/** How many of each kind the saved library keeps. Puzzles are split evenly by difficulty. */
+/**
+ * How many of each kind the saved library keeps. Puzzles are split evenly by difficulty.
+ *
+ * OWNER, 2026-12-11: "it's still doing the same scenarios over and over again ... they should be
+ * more exciting, more extreme, and they always should be random, so there need to be more of them".
+ * The library was 341 moments from 1,500 games, the most "satisfying" of each kind. It is now
+ * several times that from 9,000 games, and what is kept of each kind is its MOST EXTREME END
+ * (`extremeOf`: the lead moved, the tiles changed, games ended, leads turned over), exciting ones
+ * first (`exciting`: no weak move in the clip).
+ */
 export const LIBRARY_QUOTA: Readonly<Record<MomentKind, number>> = Object.freeze({
-  puzzle: 150,
-  blast: 40,
-  bloom: 40,
-  bomb: 16,
-  goldChain: 24,
-  comeback: 30,
-  lastCard: 16,
-  nearMiss: 30,
-  fullFlip: 30,
-  howTo: 8,
-  story: 48,
+  puzzle: 450,
+  blast: 100,
+  bloom: 150,
+  bomb: 40,
+  goldChain: 100,
+  comeback: 110,
+  lastCard: 50,
+  nearMiss: 150,
+  fullFlip: 250,
+  howTo: 160,
+  story: 310,
 });
 
-/** How many of each story the library keeps. */
-export const STORY_SHARE: Readonly<Record<StoryKind, number>> = Object.freeze({ strikeBack: 24, heartbreak: 24, rally: 24, lastWord: 16 });
+/**
+ * How the stories are shared out. The two that end in a lost game are rare (about one game in a
+ * hundred holds one), so they get a smaller share: the top of what there is, not all of it.
+ */
+export const STORY_SHARE: Readonly<Record<StoryKind, number>> = Object.freeze({ strikeBack: 120, heartbreak: 30, rally: 120, lastWord: 40 });
+
+/** The clip a kind of moment is mostly filmed as: its moves are measured the way that clip shows them. */
+export const KIND_FORMAT: Readonly<Record<MomentKind, FormatId>> = Object.freeze({
+  puzzle: 'spot', blast: 'flip', bloom: 'flip', bomb: 'flip', goldChain: 'flip', comeback: 'comeback', lastCard: 'spot', nearMiss: 'close', fullFlip: 'flip', howTo: 'howto', story: 'story',
+});
 
 const boardKey = (m: Moment): string => `${m.level ?? 'practice'}`;
 
+/** At most this many of one kind from one board: a twelfth of the kind's share, and never fewer than four. */
+export const perBoardFor = (count: number): number => Math.max(4, Math.ceil(count / 12));
+
 /**
- * Choose the library from everything found: the most satisfying of each kind, at most `perBoard`
- * of one kind from one board (so the set is never one level repeated), puzzles spread across
- * easy / medium / hard. Deterministic: ties break on the id.
+ * Choose the library from everything found: THE MOST EXTREME of each kind, exciting ones first, at
+ * most `perBoardFor` of one kind from one board (so the set is never one level repeated), puzzles
+ * spread across easy / medium / hard and stories across their four kinds. Deterministic: ties
+ * break on the id.
  */
-export const chooseLibrary = (all: readonly Moment[], quota: Readonly<Record<MomentKind, number>> = LIBRARY_QUOTA, perBoard = 4): Moment[] => {
+export const chooseLibrary = (all: readonly Moment[], quota: Readonly<Record<MomentKind, number>> = LIBRARY_QUOTA): Moment[] => {
   const byId = new Map<string, Moment>();
   for (const m of all) if (!byId.has(m.id)) byId.set(m.id, m);
-  const ranked = [...byId.values()].sort((a, b) => b.satisfaction - a.satisfaction || a.id.localeCompare(b.id));
+  const found = [...byId.values()];
   const kept = new Map<string, Moment>();
   const take = (pool: readonly Moment[], count: number, kind: MomentKind): void => {
+    const format = KIND_FORMAT[kind];
+    const rank = new Map(pool.map((m) => [m.id, (exciting(m, format) ? 1e6 : 0) + extremeOf(m, format)]));
+    const ranked = [...pool].sort((a, b) => rank.get(b.id)! - rank.get(a.id)! || b.satisfaction - a.satisfaction || a.id.localeCompare(b.id));
+    // A rare kind (fewer found than wanted) is kept whole: there is nothing to spread.
+    const perBoard = pool.length <= count ? Number.POSITIVE_INFINITY : perBoardFor(count);
     const perBoardCount = new Map<string, number>();
     let n = 0;
-    for (const m of pool) {
+    for (const m of ranked) {
       if (n >= count) break;
       const used = perBoardCount.get(boardKey(m)) ?? 0;
       if (used >= perBoard) continue;
@@ -177,26 +204,31 @@ export const chooseLibrary = (all: readonly Moment[], quota: Readonly<Record<Mom
       kept.set(m.id, m);
       n++;
     }
-    void kind;
   };
   for (const kind of MOMENT_KINDS) {
-    const pool = ranked.filter((m) => m.kinds.includes(kind));
+    const pool = found.filter((m) => m.kinds.includes(kind));
     if (kind === 'puzzle') {
       const each = Math.ceil(quota.puzzle / 3);
       for (const d of ['easy', 'medium', 'hard'] as MomentDifficulty[]) take(pool.filter((m) => m.difficulty === d), each, kind);
     } else if (kind === 'story') {
-      // each story has its own share (the two-turn ones keep the share they always had)
-      for (const story of STORY_KINDS) take(pool.filter((m) => m.story?.kind === story), STORY_SHARE[story], kind);
-    } else if (kind === 'nearMiss') {
-      // a near miss is ranked by what the missing card would have been worth, not by the real move
-      const gap = (m: Moment): number => (m.missing?.swing ?? 0) - m.metrics.swing;
-      take([...pool].sort((a, b) => gap(b) - gap(a) || a.id.localeCompare(b.id)), quota[kind], kind);
-    } else if (kind === 'comeback') {
-      const deficit = (m: Moment): number => m.metrics.scoreBefore[1] - m.metrics.scoreBefore[0];
-      take([...pool].sort((a, b) => deficit(b) - deficit(a) || b.satisfaction - a.satisfaction || a.id.localeCompare(b.id)), quota[kind], kind);
+      // each story has its own share, in proportion when the whole is asked smaller or larger
+      const whole = STORY_KINDS.reduce((sum, k) => sum + STORY_SHARE[k], 0);
+      for (const story of STORY_KINDS) take(pool.filter((m) => m.story?.kind === story), Math.ceil((quota.story * STORY_SHARE[story]) / whole), kind);
     } else take(pool, quota[kind], kind);
   }
   return [...kept.values()].sort((a, b) => b.satisfaction - a.satisfaction || a.id.localeCompare(b.id));
+};
+
+/**
+ * THE MOMENTS OF THE LIBRARY BEFORE THAT WERE NOT CHOSEN AGAIN. They are saved apart (`retired` in
+ * the file): a plan, a kept clip or a recipe link made from the library before still finds its
+ * moment, and no new deal picks one (they are milder than what the library holds now).
+ */
+export const retiredOf = (before: readonly Moment[], library: readonly Moment[]): Moment[] => {
+  const live = new Set(library.map((m) => m.id));
+  const out = new Map<string, Moment>();
+  for (const m of before) if (!live.has(m.id) && !out.has(m.id)) out.set(m.id, m);
+  return [...out.values()];
 };
 
 export type LibraryIndexEntry = {

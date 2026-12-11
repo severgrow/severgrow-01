@@ -99,6 +99,19 @@ export type Story = {
   scoreMid2?: [number, number];
 };
 
+/** One move a clip shows, as the engine measures it (src/studio/excitement.ts). */
+export type Beat = {
+  who: 0 | 1;
+  /** How far it moves the lead (the player's points minus the opponent's): up is good for the player. */
+  lead: number;
+  /** Tiles that appear, vanish or change hands. */
+  tiles: number;
+  /** The game is over after it. */
+  ends: boolean;
+  /** The lead changes sides with it (or a tie is broken). */
+  turnsOver: boolean;
+};
+
 export type Moment = {
   version: typeof MOMENT_VERSION;
   id: string;
@@ -121,6 +134,11 @@ export type Moment = {
   /** 0-100: how good this looks on a phone (see `satisfactionOf`). */
   satisfaction: number;
   metrics: MomentMetrics;
+  /**
+   * The moves a clip of this moment shows, measured when the library was made (`measureBeats`), so
+   * the page does not replay every saved game to choose among them. A test holds them to the engine.
+   */
+  beats?: Beat[];
 };
 
 /** The id a hypothetical card carries inside a near miss; no real deck reaches it. */
@@ -208,6 +226,13 @@ const hashText = (text: string): string => {
 
 export const momentId = (level: number | null, seed: number, actions: readonly Action[], key: Action): string =>
   `m${hashText(`${level ?? 'c'}|${seed}|${actions.length}|${JSON.stringify(key)}`)}`;
+
+/**
+ * The id of an explainer found BESIDE another moment of the same position (see `momentsAt`). Its
+ * own letter and its own hash: the two may open with the very same Bloom.
+ */
+export const explainerId = (level: number | null, seed: number, actions: readonly Action[], key: Action): string =>
+  `h${hashText(`howTo|${level ?? 'c'}|${seed}|${actions.length}|${JSON.stringify(key)}`)}`;
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
@@ -298,14 +323,24 @@ export type MomentDraft = Omit<Moment, 'id' | 'level' | 'seed' | 'actions'>;
 
 /**
  * Everything worth filming in one position (the player's Grow step), or null. `firstOfTurn` limits
- * the expensive near-miss check to the first look of a turn.
+ * the expensive near-miss check to the first look of a turn. Where the position holds nothing but
+ * the explainer (a Bloom and a Blast in one turn), that is what comes back.
  */
-export const momentAt = (state: State, firstOfTurn = true): MomentDraft | null => {
-  if (state.phase !== 'ACT' || state.actor !== 0) return null;
-  if (!readablePosition(state)) return null;
+export const momentAt = (state: State, firstOfTurn = true): MomentDraft | null => momentsAt(state, firstOfTurn)[0] ?? null;
+
+/**
+ * EVERY MOMENT OF ONE POSITION: what `momentAt` gives, and after it THE EXPLAINER whenever a Bloom
+ * and a Blast are both playable in this one turn and the position is also worth filming for
+ * something else (owner, 2026-12-11: "there need to be more of them"; the explainer used to be kept
+ * only where nothing else qualified, 18 times in 1,500 games). The second moment takes its id from
+ * `explainerId`.
+ */
+export const momentsAt = (state: State, firstOfTurn = true): MomentDraft[] => {
+  if (state.phase !== 'ACT' || state.actor !== 0) return [];
+  if (!readablePosition(state)) return [];
   const ranked = rankMoves(state);
   const best = ranked[0];
-  if (!best || best.value <= 0) return null;
+  if (!best || best.value <= 0) return [];
   const second = ranked[1] ?? null;
   const after = apply(state, best.action);
   const change = boardChange(state, after);
@@ -359,9 +394,10 @@ export const momentAt = (state: State, firstOfTurn = true): MomentDraft | null =
     }
   }
 
-  // The explainer is kept on its own draft only when nothing else qualifies, because its key move
-  // is the Bloom, not necessarily the position's best move.
-  if (howToKey && then && kinds.length === 0) {
+  // The explainer is a draft of its own, because its key move is the Bloom, not necessarily the
+  // position's best move.
+  let explainer: MomentDraft | null = null;
+  if (howToKey && then) {
     const mid = apply(state, howToKey);
     const end = apply(mid, then);
     const total = boardChange(state, end);
@@ -375,9 +411,9 @@ export const momentAt = (state: State, firstOfTurn = true): MomentDraft | null =
       scoreBefore, scoreAfter: [score(end, 0), score(end, 1)],
       wins: end.result?.winner === 0, finalTurnWin: false, visual: ['bloom', 'blast'],
     };
-    return { version: MOMENT_VERSION, kinds: ['howTo'], key: howToKey, then, difficulty: 'easy', satisfaction: satisfactionOf(metrics, 2), metrics };
+    explainer = { version: MOMENT_VERSION, kinds: ['howTo'], key: howToKey, then, difficulty: 'easy', satisfaction: satisfactionOf(metrics, 2), metrics };
   }
-  if (kinds.length === 0) return null;
+  if (kinds.length === 0) return explainer ? [explainer] : [];
 
   const metrics: MomentMetrics = {
     best: best.value, second: second?.value ?? 0, margin, hand, tiles, choices: ranked.length, plausible,
@@ -393,7 +429,7 @@ export const momentAt = (state: State, firstOfTurn = true): MomentDraft | null =
   };
   if (second) draft.decoy = second.action;
   if (missing) draft.missing = missing;
-  return draft;
+  return explainer ? [draft, explainer] : [draft];
 };
 
 /** What one turn of a story did to the board, for the mover (`who`). */
@@ -601,7 +637,8 @@ export const verifyMoment = (m: Moment): MomentCheck => {
   }
   if (m.kinds.includes('story')) return fail('a story without its line');
   if (state.phase !== 'ACT' || state.actor !== 0) return fail('not the player\'s Grow step');
-  if (m.id !== momentId(m.level, m.seed, m.actions, m.key)) return fail('id does not match its position');
+  // (an explainer found beside another moment carries its own id)
+  if (m.id !== momentId(m.level, m.seed, m.actions, m.key) && !(m.kinds.length === 1 && m.kinds[0] === 'howTo' && m.id === explainerId(m.level, m.seed, m.actions, m.key))) return fail('id does not match its position');
   const legal = legalActionsForState(state);
   if (!legal.some((a) => same(a, m.key))) return fail('the key move is not legal here');
   const mid = apply(state, m.key);

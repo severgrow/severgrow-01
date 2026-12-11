@@ -10,6 +10,8 @@
 //   npx tsx scripts/studio-export.ts --week=7 --moves=2       # every clip shows 2 moves (1, 2 or 3)
 //   npx tsx scripts/studio-export.ts --week=7 --any-moves     # also games with small moves in them (the default is exciting moves only)
 //   npx tsx scripts/studio-export.ts --week=7 --speed=1.25    # every clip plays faster (0.75, 1, 1.25, 1.5)
+//   npx tsx scripts/studio-export.ts --week=7 --roll=12345    # the same week as the run that printed that roll (every run is a new deal)
+//   npx tsx scripts/studio-export.ts --week=7 --fixed         # the fixed order and the top-ranked moments, as before 2026-12-11
 //
 // It opens the SAME page the owner uses, in headless Chromium, and asks it to export: the same
 // renderer, the same virtual clock, the same sound mix. This browser build cannot write AAC, so
@@ -75,7 +77,7 @@ type Made = {
 type Door = {
   ready: boolean;
   library: () => { moments: number; games: number; found: number };
-  plan: (count: number, saved: unknown, today: string, o?: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean; sets?: boolean }) => { clips: PlannedClip[]; skipped: string[] };
+  plan: (count: number, saved: unknown, today: string, o?: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean; sets?: boolean; roll?: number }) => { clips: PlannedClip[]; skipped: string[] };
   run: (spec: Spec) => Promise<Made>;
   size: (name: string) => number;
   read: (name: string, offset: number, length: number) => string;
@@ -151,7 +153,12 @@ const main = async (): Promise<void> => {
       const count = flag('examples') ? 14 : Math.max(1, Math.min(14, Number(arg('week') ?? 7)));
       const asked = Number(arg('moves'));
       const moves = asked === 1 || asked === 2 || asked === 3 ? asked : null;
-      const plan = await page.evaluate(([n, saved, day, won, m, exciting, sets]) => window.__studio.plan(n, saved, day, m ? { won, exciting, sets, moves: m } : { won, exciting, sets }), [count, state, today(), flag('won'), moves, !flag('any-moves'), flag('sets')] as const);
+      // EVERY RUN IS A NEW DEAL (owner, 2026-12-11: "they always should be random"); the roll is
+      // printed so a run can be made again. The examples and --fixed keep the fixed order.
+      const asRoll = Number(arg('roll'));
+      const roll = flag('examples') || flag('fixed') ? null : Number.isFinite(asRoll) && arg('roll') !== null ? asRoll >>> 0 : Math.floor(Math.random() * 0xffffffff) >>> 0;
+      if (roll !== null) console.log(`studio export: roll ${roll} (add --roll=${roll} to deal the same week again)`);
+      const plan = await page.evaluate(([n, saved, day, won, m, exciting, sets, r]) => window.__studio.plan(n, saved, day, { won, exciting, sets, ...(m ? { moves: m } : {}), ...(r === null ? {} : { roll: r }) }), [count, state, today(), flag('won'), moves, !flag('any-moves'), flag('sets'), roll] as const);
       clips = plan.clips;
       skipped.push(...plan.skipped);
       if (flag('examples')) {

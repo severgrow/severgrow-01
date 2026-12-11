@@ -107,6 +107,26 @@ const launch = async (): Promise<Browser> => {
   throw last;
 };
 const browser = await launch();
+// EVERY PRESS OF GENERATE IS ROLLED (owner, 2026-12-11: "they always should be random"). This suite
+// FIXES the roll, so every run sees the same deals: the page reads `window.__studioRoll` and rolls
+// from that number. The block "A NEW DEAL ON EVERY PRESS" opens its pages through `freeContext`,
+// which leaves the page to roll for itself, and checks the chance itself.
+const SUITE_ROLL = 20261211;
+const freeContext = browser.newContext.bind(browser);
+{
+  const plainPage = browser.newPage.bind(browser);
+  const fixRoll = `window.__studioRoll = ${SUITE_ROLL};`;
+  (browser as unknown as { newContext: typeof freeContext }).newContext = async (o) => {
+    const c = await freeContext(o);
+    await c.addInitScript(fixRoll);
+    return c;
+  };
+  (browser as unknown as { newPage: typeof plainPage }).newPage = async (o) => {
+    const pg = await plainPage(o);
+    await pg.addInitScript(fixRoll);
+    return pg;
+  };
+}
 // THE BROWSER MUST BE ABLE TO MAKE THE VIDEO. Google Chrome can; the Chromium that Playwright
 // downloads cannot encode H.264, and then every export check below would fail for a reason that has
 // nothing to do with the studio. Say so at once, in plain words.
@@ -169,7 +189,10 @@ try {
   await allReady(page, 7);
   check((await page.locator('.st-card').count()) === 7, 'Generate makes a week of seven clips');
   const labels = await page.locator('.st-card-label').allTextContents();
-  check(labels.filter((l) => /Spot the Move/.test(l)).length === 3 && labels.some((l) => /Satisfying Flip/.test(l)) && labels.some((l) => /Comeback/.test(l)) && labels.some((l) => /How to Play/.test(l)) && labels.some((l) => /Two Turns/.test(l)), 'the week is the planned rotation');
+  // OWNER CHANGED THE RULE (2026-12-11, "they always should be random"): the week was three Spot the
+  // Move clips, a flip, a comeback, the explainer and a story, in that order. One of the three is now
+  // a wild card (any other kind) and the order is shuffled on every press.
+  check(labels.filter((l) => /Spot the Move/.test(l)).length >= 2 && labels.some((l) => /Satisfying Flip/.test(l)) && labels.some((l) => /Comeback/.test(l)) && labels.filter((l) => /How to Play/.test(l)).length === 1 && labels.some((l) => /Two Turns|Three Turns/.test(l)), `the week is two puzzles or more, a flip, a comeback, one explainer and a story, with one wild card (${labels.join(' | ')})`);
   check(!labels.join(' ').toLowerCase().includes('puzzle'), 'the page never says "puzzle"');
   await page.waitForTimeout(600);
   const painted = await page.evaluate(() => {
@@ -295,7 +318,14 @@ try {
     const P = await import(/* @vite-ignore */ `/@fs${root}src/studio/planner.ts`);
     const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
     // (the plain end card: a won game's own ending is looked at further down)
-    const script = S.buildScript('spot', P.momentsFor('spot', lib.moments, new Set(), 0), { number: 1, planetEnding: false });
+    // THE PICTURE IS MEASURED ON ONE FIXED CLIP. These checks read light, ink and grain at fixed
+    // places of the frame, and what is under those places is part of the measure (the grain is
+    // weaker over a different tile). It was "the first puzzle of the library"; the library was
+    // rebuilt on 2026-12-11, so the same puzzle is now named.
+    const fixedPuzzle = (lib.moments as { id: string }[]).find((m) => m.id === 'm992a818e');
+    if (!fixedPuzzle) throw new Error('the puzzle the picture checks measure (m992a818e) is no longer in the library');
+    void P;
+    const script = S.buildScript('spot', [fixedPuzzle], { number: 1, planetEnding: false });
     const art = await R.loadArt(script, 900);
     const c = document.createElement('canvas');
     c.width = 1080;
@@ -764,6 +794,10 @@ try {
     const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
     const door = (window as unknown as { __studio: { plan: (n: number, saved: unknown, day: string, o: { exciting?: boolean }) => { clips: { format: string; momentIds: string[] }[] } } }).__studio;
     const out: Record<string, { clips: number; weak: number }> = {};
+    const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
+    let before = 0;
+    for (const f of ['story', 'saga', 'howto']) for (const m of (lib.retired ?? []) as { id: string }[]) if (S.fits(f, [m]) === null && !X.exciting(m, f)) before++;
+    out.before = { clips: 0, weak: before };
     for (const [name, exciting] of [['on', true], ['off', false]] as const) {
       const plan = door.plan(14, null, '2026-12-03', { exciting });
       let weak = 0;
@@ -773,7 +807,12 @@ try {
     return out;
   }, ROOT);
   check(thrill.on!.clips >= 12 && thrill.on!.weak === 0, `with it on, a two-week plan has ${thrill.on!.clips} clips and none of them shows a weak move left hanging (${thrill.on!.weak})`);
-  check(thrill.off!.weak >= 1, `with it off the same plan would hold ${thrill.off!.weak} such clips: the filter does take something out`);
+  // OWNER CHANGED THE RULE (2026-12-11: "more exciting, more extreme"): the library now keeps the
+  // exciting moments first and holds enough of them, so a plan has no weak move left to take out
+  // even with the filter off. This used to say "with it off the same plan would hold some". That the
+  // filter removes real moments is shown on those of the library before (saved apart as `retired`).
+  check(thrill.off!.weak === 0, `with it off the plan holds ${thrill.off!.weak} such clips too: the library itself keeps none now`);
+  check(thrill.before!.weak >= 10, `and the filter still takes something out: ${thrill.before!.weak} of the moments retired from the library before would not pass it`);
   await openRecipe(wp);
   await wp.getByLabel('Won games first').check();
   await choose(wp, 'How many', '7');
@@ -1597,14 +1636,15 @@ try {
     check(/^Making\s+A week/.test((await rp.textContent('.st-recipe-line')) ?? '') && (await rp.textContent('.st-change-key')) === 'Options', 'the line under the key is labelled "Making", and its key is "Options"');
     check(await rp.locator('.st-foot').isHidden(), 'nothing else is offered until there are clips');
     const start = await now(rp);
-    check(start.shown === 0 && start.unseen > 300, `nothing has been shown yet (${start.unseen} moments in the library)`);
+    check(start.shown === 0 && start.unseen >= 1400, `nothing has been shown yet (${start.unseen} moments in the library)`);
 
     // THE FIRST PRESS
     await rp.click('.st-generate');
     const one = await now(rp);
     await allReady(rp, 1);
     await settled(rp);
-    check(one.moments.length === 7 && one.shown === 7 && one.unseen === start.unseen - 7, `a press deals seven clips and remembers their moments (${one.unseen} left)`);
+    // (a clip of three boards, Easy / Medium / Hard, holds three moments: the count is of moments)
+    check(one.moments.length === 7 && one.shown === drafts(one).length && one.unseen === start.unseen - drafts(one).length, `a press deals seven clips and remembers their moments (${one.unseen} left)`);
     check(await rp.locator('.st-steps').isHidden(), 'the steps go when there are clips');
     check((await rp.textContent('.st-generate')) === 'Generate 7 new clips', 'the key now says a press makes NEW clips');
     check(/^7 new clips\. Tap one to watch, share or save\.$/.test(((await rp.textContent('.st-status')) ?? '').trim()), 'and the page says what to do with them');
@@ -1616,8 +1656,8 @@ try {
     check(two.moments.length === 7 && shared(drafts(two), drafts(one)) === 0, `a second press shows seven other moments (${shared(drafts(two), drafts(one))} the same)`);
     const boardsOne = one.moments.flatMap((m) => m.board);
     const sameBoards = two.moments.flatMap((m) => m.board).filter((b) => boardsOne.includes(b));
-    check(sameBoards.length <= 1, `on other boards too (${sameBoards.length} the same; the explainer has few boards to choose from)`);
-    check(two.shown === 14 && two.unseen === start.unseen - 14, `the page counts them (${two.unseen} left)`);
+    check(sameBoards.length <= 1, `on other boards too (${sameBoards.length} the same)`);
+    check(two.shown === drafts(one).length + drafts(two).length && two.unseen === start.unseen - two.shown, `the page counts them (${two.unseen} left)`);
 
     // THE SAME KEY AT THE FOOT OF THE CLIPS, with how many moments are left
     await rp.evaluate(() => document.querySelector('.st-foot')!.scrollIntoView({ block: 'end' }));
@@ -1681,8 +1721,7 @@ try {
     check((await now(rp)).shown === shownBefore, `what was shown is remembered on this device (${shownBefore} moments)`);
     await rp.click('.st-generate');
     const five = await now(rp);
-    // (by now the four exciting explainer moments have all been shown: the page says how many came
-    // round again, and nothing else repeats)
+    // (the page says how many came round again, if any did, and nothing else repeats)
     const said = Number(/(\d+) (?:was|were) shown before/.exec((await rp.textContent('.st-status')) ?? '')?.[1] ?? 0);
     const repeats = shared(drafts(five), [...drafts(one), ...drafts(two), ...drafts(three), ...swapped, ...drafts(four)]);
     check(five.moments.filter((m) => !m.kept).length === 7 && repeats === said && said <= 1, `so the first press of a new visit shows new moments as well (${repeats} came round, the page says ${said})`);
@@ -1690,10 +1729,12 @@ try {
     // START OVER: the list is forgotten (a kept moment still never comes back)
     await rp.evaluate(() => document.querySelector('.st-foot')!.scrollIntoView({ block: 'end' }));
     await rp.click('.st-start-over');
-    check((await now(rp)).shown === 0 && (await rp.locator('.st-start-over').isHidden()) && /Starting again from the best moments/.test((await rp.textContent('.st-status')) ?? ''), '"Start over" forgets what was shown');
+    check((await now(rp)).shown === 0 && (await rp.locator('.st-start-over').isHidden()) && /Every moment is back in the draw/.test((await rp.textContent('.st-status')) ?? ''), '"Start over" forgets what was shown');
     await rp.click('.st-again');
     const six = await now(rp);
-    check(shared(drafts(six), drafts(one)) >= 5 && shared(drafts(six), keptMoments) === 0, `the next press deals from the best again (${shared(drafts(six), drafts(one))} of the first seven), never the kept one`);
+    // OWNER CHANGED THE RULE (2026-12-11): the press after "Start over" used to deal the first seven again
+    // (the best-ranked); a press is rolled now, so it deals from the whole library again
+    check(six.moments.filter((m) => !m.kept).length === 7 && six.shown === drafts(six).length && shared(drafts(six), keptMoments) === 0, `the next press deals from the whole library again (${six.unseen} left), never the kept one`);
 
     // THE PLANNER NO LONGER HAS A SECOND GENERATE KEY
     await rp.click('.st-tab:nth-child(2)');
@@ -1701,20 +1742,97 @@ try {
     check(freshErrors.length === 0, `no page errors (${freshErrors.join(' | ')})`);
     await again.close();
 
-    // WHEN A KIND RUNS OUT (four exciting explainer moments, three at a time): the press is never
-    // short, the oldest come round, and the page says so
+    // WHEN A KIND RUNS OUT: the press is never short, the ones shown longest ago come round, and the
+    // page says so. (The library held four exciting explainers before 2026-12-11 and ran out by
+    // itself; it holds far more now, so the page is told all but four have been shown.)
     const few = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const op = await few.newPage();
     await op.goto(`http://localhost:${port}/?make=howto&n=3`);
+    await opened(op);
+    await op.evaluate(ESBUILD_SHIM);
+    const leftOver = await op.evaluate(async (root) => {
+      const X = await import(/* @vite-ignore */ `/@fs${root}src/studio/excitement.ts`);
+      const lib = (await (await fetch(new URL(`/@fs${root}web/studio-data/moments.json`, location.href))).json()) as { moments: { id: string; kinds: string[]; then?: unknown }[] };
+      const lively = lib.moments.filter((m) => m.kinds.includes('howTo') && m.then && X.exciting(m, 'howto')).map((m) => m.id);
+      localStorage['futasaku.studio.seen.v1'] = JSON.stringify(lively.slice(4));
+      return { all: lively.length, left: lively.slice(0, 4) };
+    }, ROOT);
+    await op.reload();
     await opened(op);
     await op.click('.st-generate');
     const first = await now(op);
     await op.click('.st-generate');
     const second = await now(op);
-    check(first.moments.length === 3 && second.moments.length === 3, 'a press still deals a full three when its kind has only four moments');
-    check(shared(drafts(second), drafts(first)) === 2, `two of them come round again (${shared(drafts(second), drafts(first))})`);
-    check(/2 were shown before/.test((await op.textContent('.st-status')) ?? ''), `and the page says so (${((await op.textContent('.st-status')) ?? '').trim()})`);
+    check(leftOver.all > 40 && first.moments.length === 3 && drafts(first).every((id) => leftOver.left.includes(id)), `with all but four of the ${leftOver.all} exciting explainers shown, a press deals three of the four`);
+    check(second.moments.length === 3, 'the next press still deals a full three');
+    check(shared(drafts(second), drafts(first)) === 0 || /shown before/.test((await op.textContent('.st-status')) ?? ''), 'and what comes round again is said');
+    check(/2 were shown before/.test((await op.textContent('.st-status')) ?? '') && drafts(second).includes(leftOver.left.find((id) => !drafts(first).includes(id))!), `the one left over, and the two shown longest ago with it (${((await op.textContent('.st-status')) ?? '').trim()})`);
     await few.close();
+
+    // ---- A NEW DEAL ON EVERY PRESS (owner, 2026-12-11: "it's still doing the same scenarios over and
+    // over again on the /content --- they should be more exciting, more extreme, and they always
+    // should be random, so there need to be more of them --- rework"). These pages roll for
+    // themselves, as the owner's does. ---------------------------------------------------------
+    const kindsOf = (p: Page): Promise<string[]> => p.locator('.st-card-name').allTextContents();
+    const rolledPage = async (): Promise<{ page: Page; close: () => Promise<void> }> => {
+      const c = await freeContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+      const pg = await c.newPage();
+      await pg.goto(`http://localhost:${port}/`);
+      await opened(pg);
+      return { page: pg, close: () => c.close() };
+    };
+    const a = await rolledPage();
+    const b = await rolledPage();
+    const lib = await a.page.evaluate(() => (window as unknown as { __studio: { library: () => { moments: number; games: number } } }).__studio.library());
+    check(lib.moments >= 1400 && lib.games >= 9000, `the library holds ${lib.moments} moments from ${lib.games} games (it was 341 from 1,500)`);
+    await a.page.click('.st-generate');
+    await b.page.click('.st-generate');
+    const dealA = await now(a.page);
+    const dealB = await now(b.page);
+    check(shared(drafts(dealA), drafts(dealB)) <= 1, `two people pressing Generate for the first time get different clips (${shared(drafts(dealA), drafts(dealB))} moments the same)`);
+    await b.close();
+    const orders: string[] = [(await kindsOf(a.page)).join(' | ')];
+    const everything: string[] = [...drafts(dealA)];
+    let repeated = 0;
+    let wrongMix = 0;
+    for (let press = 2; press <= 6; press++) {
+      await a.page.click('.st-generate');
+      const deal = await now(a.page);
+      repeated += shared(drafts(deal), everything);
+      everything.push(...drafts(deal));
+      const labels = await kindsOf(a.page);
+      orders.push(labels.join(' | '));
+      if (labels.length !== 7 || labels.filter((l) => /Spot the Move/.test(l)).length < 2 || labels.filter((l) => /How to Play/.test(l)).length !== 1 || !labels.some((l) => /Satisfying Flip/.test(l)) || !labels.some((l) => /Comeback/.test(l)) || !labels.some((l) => /Two Turns|Three Turns/.test(l))) wrongMix++;
+    }
+    check(repeated === 0, `six presses in a row never show a moment twice (${everything.length} moments)`);
+    check(new Set(orders).size >= 5, `and the clips come in a different order each time (${new Set(orders).size} orders in 6 presses)`);
+    check(wrongMix === 0, 'every one of them is still a week: puzzles, a flip, a comeback, one explainer, a story');
+    check(/of \d{4,} left/.test((await a.page.textContent('.st-left')) ?? ''), `the page says how many are left (${((await a.page.textContent('.st-left')) ?? '').trim()})`);
+
+    // THE LIBRARY BEFORE IS NOT LOST. Its moments that were not chosen again are saved apart
+    // ("retired"): no press deals one, and a clip kept from the old library still opens.
+    const old = await a.page.evaluate(async (root) => {
+      const lib = (await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json()) as { retired?: { id: string; kinds: string[]; difficulty: string }[] };
+      const retired = lib.retired ?? [];
+      const puzzle = retired.find((m) => m.kinds.includes('puzzle'));
+      return { ids: retired.map((m) => m.id), puzzle: puzzle ? { id: puzzle.id, difficulty: puzzle.difficulty } : null };
+    }, ROOT);
+    check(old.ids.length > 0 && everything.filter((id) => old.ids.includes(id)).length === 0, `none of the ${old.ids.length} retired moments was dealt in those presses`);
+    check(!!old.puzzle, 'one of the retired moments is a Spot the Move position');
+    if (old.puzzle) {
+      // (written the way the page's own store writes it: as a property, not through setItem)
+      await a.page.evaluate((o) => {
+        localStorage['futasaku.studio.v1'] = JSON.stringify({ version: 1, clips: [{ id: 'p001', format: 'spot', number: 1, momentIds: [o.id], hookVariant: 0, hookText: '', difficulty: o.difficulty, day: 0, made: '2026-12-10' }], posts: [] });
+      }, old.puzzle);
+      await a.page.reload();
+      await opened(a.page);
+      const back = await now(a.page);
+      check(back.moments.some((m) => m.kept && m.moments.includes(old.puzzle!.id)), 'a clip kept from the library before is still on the page after a reload');
+      await a.page.click('.st-generate');
+      const after = await now(a.page);
+      check(after.moments.some((m) => m.kept && m.moments.includes(old.puzzle!.id)) && drafts(after).every((id) => !old.ids.includes(id)), 'and it stays through a new press, which deals none of the retired ones');
+    }
+    await a.close();
   }
 
   // ---- A MELODY OVER THE BED (owner, 2026-12-11: "see if we can have some melody on top of that,

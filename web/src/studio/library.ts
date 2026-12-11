@@ -9,6 +9,8 @@ export type Library = {
   found: Record<MomentKind, number>;
   foundTotal: number;
   moments: Moment[];
+  /** Moments of an earlier library that were not chosen again: found by id (a saved plan, a kept clip), never dealt. */
+  retired?: Moment[];
 };
 
 const LIBRARY_URL = new URL('../../studio-data/moments.json', import.meta.url).href;

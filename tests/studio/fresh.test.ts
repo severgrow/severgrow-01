@@ -140,13 +140,17 @@ describe('when everything of a kind has been shown', () => {
     expect(next.moments![0]!.id).toBe(all[1]);
   });
 
-  it('a week never comes back short: sixty presses in a row each deal seven clips, and no two neighbours share a moment', () => {
+  // OWNER CHANGED THE RULE (2026-12-11: "there need to be more of them"): the library is several
+  // times what it was, so sixty presses of a week (420 clips) no longer bring anything round. The
+  // check that used to end "some had to come round" now says none does; coming round, and saying
+  // so, is checked on a library cut down to the size the old one had.
+  const presses = (lib: typeof library, count: number): { recycled: number } => {
     const state = emptyState();
     let seen: string[] = [];
     let last: string[] = [];
     let recycled = 0;
-    for (let press = 0; press < 60; press++) {
-      const plan = planWeek(library, state, 7, '2026-12-11', { seen });
+    for (let press = 0; press < count; press++) {
+      const plan = planWeek(lib, state, 7, '2026-12-11', { seen });
       expect(plan.clips.length, `press ${press + 1}`).toBe(7);
       const ids = idsOf(plan);
       expect(new Set(ids).size, `press ${press + 1}: no moment twice in one press`).toBe(ids.length);
@@ -155,8 +159,17 @@ describe('when everything of a kind has been shown', () => {
       seen = markSeen(seen, ids);
       last = ids;
     }
-    // 420 clips from a library of a few hundred moments: some had to come round, and it was said
-    expect(recycled).toBeGreaterThan(0);
+    return { recycled };
+  };
+
+  it('a week never comes back short: sixty presses in a row each deal seven clips, no two neighbours share a moment, and nothing has to come round', () => {
+    expect(presses(library, 60).recycled).toBe(0);
+  });
+
+  it('a small library still never comes back short: its moments come round, and it is said', () => {
+    const small = library.filter((_, i) => i % 6 === 0);
+    expect(small.length).toBeLessThan(450);
+    expect(presses(small, 60).recycled).toBeGreaterThan(0);
   });
 
   it('says there is nothing only when nothing fits at all', () => {

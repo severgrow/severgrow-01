@@ -410,12 +410,23 @@ describe('every format', () => {
   });
 
   it('ends on the real result in plain words: the player in green over the opponent in red', () => {
-    for (const s of scripts.filter((x) => (x.format === 'spot' || x.format === 'comeback') && !x.scenes[0]!.states[1]!.result)) {
+    // (A puzzle whose answer wins the game says "YOU WIN." instead, also when the win only counts at
+    // the end of that last turn. The library of 2026-12-11 has such a puzzle among the first three;
+    // the library before did not, so this check used to look only at whether the game had ended.)
+    const scored = scripts.filter((x) => (x.format === 'comeback' && !x.scenes[0]!.states[1]!.result) || (x.format === 'spot' && !x.facts.wins));
+    expect(scored.some((x) => x.format === 'spot') && scored.some((x) => x.format === 'comeback')).toBe(true);
+    for (const s of scored) {
       const cue = s.texts.find((c) => /^YOU \d+\.$/.test(c.lines[0] ?? ''));
       expect(cue, s.id).toBeTruthy();
       expect(cue!.lines).toEqual([`YOU ${s.facts.scoreAfter[0]}.`, `THEM ${s.facts.scoreAfter[1]}.`]);
       expect(cue!.tones).toEqual(['green', 'red']);
       expect(cue!.from, s.id).toBeGreaterThan(s.shots[0]!.steps[0]!.settle - 400);
+    }
+    for (const s of scripts.filter((x) => x.format === 'spot' && x.facts.wins)) {
+      const cue = s.texts.find((c) => c.lines.join(' ') === 'YOU WIN.');
+      expect(cue, s.id).toBeTruthy();
+      expect(cue!.tone, s.id).toBe('green');
+      expect(s.texts.some((c) => /^YOU \d+\.$/.test(c.lines[0] ?? '')), s.id).toBe(false);
     }
   });
 

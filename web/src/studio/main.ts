@@ -37,7 +37,7 @@ import { EARNED_SETS, SETS_LIVE, clipSet, isClipSet } from '../../../src/studio/
 import type { ClipScript, FormatId } from '../../../src/studio/script.js';
 import { SPEEDS, cleanSpeed, playedMs, scriptTime, soundAtSpeed } from '../../../src/studio/speed.js';
 import {
-  PLATFORMS, PLATFORM_NAME, acceptPlan, boardOf, chooseHook, freshMomentsFor, hookReport, logPost, markSeen, momentsFor, parseState, planWeek, recommend, removePost, statsBy, unseenCount, usedMomentIds,
+  PLATFORMS, PLATFORM_NAME, acceptPlan, boardOf, chooseHook, freshMomentsFor, hookReport, logPost, markSeen, momentsFor, parseState, planWeek, recommend, removePost, roller, statsBy, unseenCount, usedMomentIds,
 } from '../../../src/studio/planner.js';
 import type { PlannedClip, Platform, StudioState } from '../../../src/studio/planner.js';
 import { APP_NAME, bioLink, captionsEntry, postKit, sharePlan, sourceTagFor, wordsToCopy } from '../../../src/studio/postkit.js';
@@ -178,9 +178,31 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   // make it very easy to refresh the moments for completely new scenarios"): what this device has
   // been shown, oldest first. Generate and "Another moment" deal around it (planner.ts).
   let shown: string[] = loadSeen();
+  // EVERY PRESS IS ROLLED (owner, 2026-12-11: "they always should be random"): the planner is given a
+  // new number each time and deals from it (src/studio/planner.ts, `roll`). The last one is kept for
+  // the door, so a test can say which deal it was looking at.
+  // (A test that must see the same deals every run sets `window.__studioRoll` before the page loads:
+  // the rolls then come from that number, in order. Nothing else sets it.)
+  let lastRoll = 0;
+  const fixedRoll = (window as unknown as { __studioRoll?: unknown }).__studioRoll;
+  const fixedRolls = typeof fixedRoll === 'number' ? roller(fixedRoll) : null;
+  const newRoll = (): number => {
+    let n = 0;
+    if (fixedRolls) n = Math.floor(fixedRolls() * 0xffffffff);
+    else {
+      try {
+        n = crypto.getRandomValues(new Uint32Array(1))[0]!;
+      } catch {
+        n = Math.floor(Math.random() * 0xffffffff);
+      }
+    }
+    lastRoll = n >>> 0;
+    return lastRoll;
+  };
   const support: ExportSupport = await exportSupport();
   const pool = (): Moment[] => [...library.moments, ...extra.filter((m) => !library.moments.some((x) => x.id === m.id))];
-  const find = (id: string): Moment | undefined => pool().find((m) => m.id === id);
+  /** A moment by its id: one that can be dealt, or a retired one (a clip kept from an earlier library still opens). */
+  const find = (id: string): Moment | undefined => pool().find((m) => m.id === id) ?? library.retired?.find((m) => m.id === id);
   const persist = (): void => {
     if (!saveState(state)) note('This browser is not saving the plan (storage is blocked). Use Export to keep it.');
   };
@@ -668,7 +690,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     shown = [];
     saveSeen(shown);
     paintLeft();
-    note('Starting again from the best moments.');
+    note('Every moment is back in the draw.');
   }, 'small st-start-over');
   const foot = h('div', { class: 'st-foot', hidden: true }, againKey, h('div', { class: 'st-foot-words' }, leftLine, startOver));
   const paintLeft = (): void => {
@@ -782,7 +804,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     let recycled = 0;
     if (format === 'week') {
       const moves = movesWanted();
-      const o = { won: wonBox.checked, exciting: excitingBox.checked, sets: setsBox.checked, seen: shown, avoid };
+      const o = { won: wonBox.checked, exciting: excitingBox.checked, sets: setsBox.checked, seen: shown, avoid, roll: newRoll() };
       const plan = planWeek(pool(), state, count, todayText(), moves ? { ...o, moves } : o);
       for (const clip of plan.clips) drafts.push(makeItem(clip, plan.moments.get(clip.id)!, false));
       skipped.push(...plan.skipped);
@@ -791,8 +813,9 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       const used = usedMomentIds(state);
       const boards = new Set<string>();
       let number = state.counters[format];
+      const rand = roller(newRoll());
       for (let i = 0; i < count; i++) {
-        const pick = freshMomentsFor(format, pool(), used, shown, 0, { boards, difficulty, tale: i, won: wonBox.checked, exciting: excitingBox.checked, avoid });
+        const pick = freshMomentsFor(format, pool(), used, shown, 0, { boards, difficulty, tale: i, won: wonBox.checked, exciting: excitingBox.checked, avoid, rand });
         const picks = pick.moments;
         if (!picks) {
           skipped.push(excitingBox.checked ? `${FORMAT_INFO[format].name}: no unused exciting moment left (${FORMAT_INFO[format].needs}). Turn off "Exciting moves only", or find more moments.` : `${FORMAT_INFO[format].name}: no unused moment left (${FORMAT_INFO[format].needs}).`);
@@ -1567,7 +1590,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
             item.reroll++;
             const used = usedMomentIds(state);
             for (const other of items) if (other !== item) for (const m of other.moments) used.add(m.id);
-            const o = { exciting: excitingBox.checked, tale: item.reroll, avoid: new Set(item.moments.map(boardOf)) };
+            const o = { exciting: excitingBox.checked, tale: item.reroll, avoid: new Set(item.moments.map(boardOf)), rand: roller(newRoll()) };
             const pick = freshMomentsFor(item.clip.format, pool(), used, markSeen(shown, item.moments.map((m) => m.id)), 0, item.clip.difficulty && item.clip.format === 'spot' ? { ...o, difficulty: item.clip.difficulty } : o);
             const picks = pick.moments;
             if (!picks || picks.every((m, i) => m.id === item.moments[i]?.id)) {
@@ -1871,10 +1894,10 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       photographs: captureQueue(),
       // new moments on every press: what is on the page, and how much of the library is still unseen
       moments: items.map((i) => ({ id: i.clip.id, kept: i.kept, moments: i.moments.map((m) => m.id), board: i.moments.map(boardOf) })),
-      shown: shown.length, unseen: unseenCount(pool(), usedMomentIds(state), shown), selecting,
+      shown: shown.length, unseen: unseenCount(pool(), usedMomentIds(state), shown), selecting, roll: lastRoll,
     }),
     library: () => ({ moments: pool().length, games: library.games, found: library.foundTotal }),
-    plan: (count: number, saved: unknown, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean; sets?: boolean } = {}) => {
+    plan: (count: number, saved: unknown, today: string, o: { won?: boolean; moves?: 1 | 2 | 3; exciting?: boolean; sets?: boolean; roll?: number } = {}) => {
       const plan = planWeek(pool(), parseState(saved), count, today, o);
       return { clips: plan.clips, skipped: plan.skipped };
     },

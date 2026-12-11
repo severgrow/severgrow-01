@@ -15,7 +15,7 @@ import { FORMATS, fits } from '../../src/studio/script.js';
 import type { FormatId } from '../../src/studio/script.js';
 import { emptyState, lostStory, momentsFor, planWeek } from '../../src/studio/planner.js';
 
-const library = JSON.parse(readFileSync(fileURLToPath(new URL('../../web/studio-data/moments.json', import.meta.url)), 'utf8')) as { moments: Moment[] };
+const library = JSON.parse(readFileSync(fileURLToPath(new URL('../../web/studio-data/moments.json', import.meta.url)), 'utf8')) as { moments: Moment[]; retired?: Moment[] };
 const poolOf = (format: FormatId): Moment[] => library.moments.filter((m) => (format === 'emh' ? m.kinds.includes('puzzle') : fits(format, [m]) === null));
 const beat = (o: Partial<Beat>): Beat => ({ who: 0, lead: 0, tiles: 1, ends: false, turnsOver: false, ...o });
 
@@ -88,8 +88,15 @@ describe('the filter narrows the library to the exciting moments', () => {
   it('leaves enough of every format to fill weeks, and takes real ones out', () => {
     const left = Object.fromEntries(FORMATS.map((f) => [f, poolOf(f).filter((m) => exciting(m, f)).length]));
     for (const f of FORMATS) expect(left[f], f).toBeGreaterThanOrEqual(f === 'howto' ? 3 : 10);
-    // the longer clips are where small moves creep in: fewer than two in three of them stay
-    for (const f of ['story', 'saga'] as FormatId[]) expect(left[f]! / poolOf(f).length, f).toBeLessThan(0.67);
+    // The longer clips are where small moves creep in, and the filter takes those out.
+    // OWNER CHANGED THE RULE (2026-12-11: "more exciting, more extreme"): the library now keeps the
+    // exciting stories first, and there are enough of them that every story it holds passes. This
+    // used to say "fewer than two in three stay". That the filter removes real stories is checked
+    // on the stories of the library before (they are saved apart as `retired`).
+    for (const f of ['story', 'saga'] as FormatId[]) {
+      const old = (library.retired ?? []).filter((m) => fits(f, [m]) === null);
+      expect(old.filter((m) => !exciting(m, f)).length, f).toBeGreaterThanOrEqual(10);
+    }
     // and both endings are still there to take turns: lost stories and won ones
     for (const f of ['story', 'saga'] as FormatId[]) {
       const kept = poolOf(f).filter((m) => exciting(m, f));
@@ -123,8 +130,18 @@ describe('the filter narrows the library to the exciting moments', () => {
   });
 
   it('runs out honestly: when no exciting moment is left for a format, it says so and picks nothing weaker', () => {
-    const used = new Set(poolOf('howto').filter((m) => exciting(m, 'howto')).map((m) => m.id));
-    expect(momentsFor('howto', library.moments, used, 0, { exciting: true })).toBeNull();
-    expect(momentsFor('howto', library.moments, used, 0)).not.toBeNull();
+    // OWNER CHANGED THE RULE (2026-12-11: "more exciting, more extreme"): the library keeps the
+    // exciting explainers first, so it holds no weak one to fall back on. This is checked on a
+    // library that does hold weak moments (today's, with those retired from the library before),
+    // for each of the longer formats that has one.
+    const whole = [...library.moments, ...(library.retired ?? [])];
+    const of = (f: FormatId): Moment[] => whole.filter((m) => fits(f, [m]) === null);
+    const withWeak = (['howto', 'story', 'saga'] as FormatId[]).filter((f) => of(f).some((m) => !exciting(m, f)));
+    expect(withWeak.length).toBeGreaterThan(0);
+    for (const f of withWeak) {
+      const used = new Set(of(f).filter((m) => exciting(m, f)).map((m) => m.id));
+      expect(momentsFor(f, whole, used, 0, { exciting: true }), f).toBeNull();
+      expect(momentsFor(f, whole, used, 0), f).not.toBeNull();
+    }
   });
 });

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { apply, legalActionsForState, score } from '../../src/engine/index.js';
 import type { State } from '../../src/engine/index.js';
 import { rankMoves, ANSWER_MARGIN_MIN } from '../../src/clip/puzzle.js';
-import { MOMENT_BAR, MOMENT_KINDS, MOMENT_VERSION, boardChange, difficultyFor, momentAt, rebuildMoment, satisfactionOf, storyAt, storyStates, storyTurns, verifyMoment } from '../../src/studio/moments.js';
+import { MOMENT_BAR, MOMENT_KINDS, MOMENT_VERSION, boardChange, difficultyFor, explainerId, momentAt, momentId, momentsAt, rebuildMoment, satisfactionOf, storyAt, storyStates, storyTurns, verifyMoment } from '../../src/studio/moments.js';
 import type { Moment } from '../../src/studio/moments.js';
 import { STUDIO_LEVELS, chooseLibrary, countKinds, gamePlan, isBlitzBoard, scanGame } from '../../src/studio/finder.js';
 
@@ -26,10 +26,10 @@ const freeze = <T>(value: T): T => {
 };
 
 describe('the saved moment library', () => {
-  it('is a real library: a few hundred moments, every kind present, unique ids', () => {
+  it('is a real library: well over a thousand moments, every kind present, unique ids', () => {
     expect(library.version).toBe(MOMENT_VERSION);
     expect(library.games).toBeGreaterThanOrEqual(1000);
-    expect(library.moments.length).toBeGreaterThanOrEqual(200);
+    expect(library.moments.length).toBeGreaterThanOrEqual(1400);
     expect(new Set(library.moments.map((m) => m.id)).size).toBe(library.moments.length);
     const counts = countKinds(library.moments);
     for (const kind of MOMENT_KINDS) expect(counts[kind], kind).toBeGreaterThan(0);
@@ -186,6 +186,46 @@ describe('the finder', () => {
     expect(JSON.stringify(scanGame(plan, 'stories').moments)).toBe(JSON.stringify(a.moments.filter((m) => m.story)));
   }, 120_000);
 
+  // OWNER, 2026-12-11: "it's still doing the same scenarios over and over again ... there need to be
+  // more of them". The explainer (a Bloom and a Blast in one turn) was only kept where NOTHING else
+  // was worth filming, which left 18 in 1,500 games. It is now found beside whatever else the
+  // position holds, as a moment of its own.
+  it('finds the explainer beside whatever else a position holds, as a moment of its own', () => {
+    let both = 0;
+    for (const m of library.moments.filter((x) => !x.story && !x.kinds.includes('howTo'))) {
+      const state = rebuildMoment(m);
+      if (state.hands[0].filter((c) => c.suit === null).length < 2) continue;
+      const drafts = momentsAt(state, true);
+      // the first is what `momentAt` has always returned for the position
+      expect(JSON.stringify(drafts[0]), m.id).toBe(JSON.stringify(momentAt(state, true)));
+      expect(drafts.length, m.id).toBeLessThanOrEqual(2);
+      const extra = drafts[1];
+      if (!extra) continue;
+      both++;
+      expect(extra.kinds, m.id).toEqual(['howTo']);
+      expect(extra.key.t, m.id).toBe('Bloom');
+      expect(extra.then?.t, m.id).toBe('MegaBomb');
+      // its own id, never the id of the position's other moment (even when both open with the same Bloom)
+      const id = explainerId(m.level, m.seed, m.actions, extra.key);
+      expect(id).not.toBe(momentId(m.level, m.seed, m.actions, extra.key));
+      expect(id).toMatch(/^h[0-9a-f]{8}$/);
+      const whole: Moment = { ...extra, id, level: m.level, seed: m.seed, actions: m.actions };
+      expect(verifyMoment(whole), m.id).toEqual({ ok: true, reason: 'ok' });
+      // and an id that is neither of the two is still refused
+      expect(verifyMoment({ ...whole, id: 'h00000000' }).ok, m.id).toBe(false);
+    }
+    expect(both).toBeGreaterThanOrEqual(1);
+  }, 120_000);
+
+  it('gives a position with nothing but the explainer the same single moment as before', () => {
+    for (const m of library.moments.filter((x) => x.kinds.includes('howTo') && x.id.startsWith('m'))) {
+      const drafts = momentsAt(rebuildMoment(m), true);
+      expect(drafts.length, m.id).toBe(1);
+      expect(drafts[0]!.kinds, m.id).toEqual(['howTo']);
+      expect(momentId(m.level, m.seed, m.actions, drafts[0]!.key), m.id).toBe(m.id);
+    }
+  }, 60_000);
+
   it('mixes the Practice board with campaign boards and swaps the two Hard bots', () => {
     const plans = Array.from({ length: 30 }, (_, i) => gamePlan(1, i));
     expect(plans.filter((p) => p.level === null).length).toBe(10);
@@ -232,11 +272,15 @@ describe('the finder', () => {
   });
 
   it('chooses a library without repeats and without one board taking over', () => {
+    // OWNER CHANGED THE RULE (2026-12-11, "there need to be more of them"): the library is several
+    // times larger, so one board may hold more of a kind than the four it was held to (a twelfth of
+    // the kind's share; tests/studio/random.test.ts has the rule itself). No board holds more than
+    // a tenth of the Blasts.
     const chosen = chooseLibrary(library.moments);
     expect(new Set(chosen.map((m) => m.id)).size).toBe(chosen.length);
     const blasts = chosen.filter((m) => m.kinds.includes('blast'));
     const perBoard = new Map<string, number>();
     for (const m of blasts) perBoard.set(String(m.level), (perBoard.get(String(m.level)) ?? 0) + 1);
-    expect(Math.max(...perBoard.values())).toBeLessThanOrEqual(12);
+    expect(Math.max(...perBoard.values())).toBeLessThanOrEqual(Math.max(12, Math.ceil(blasts.length / 10)));
   });
 });

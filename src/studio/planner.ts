@@ -5,7 +5,7 @@ import type { ClipSet } from './sets.js';
 import { FORMATS, FORMAT_INFO, HOOK_SETS, fits, hooksFor } from './script.js';
 import type { FormatId } from './script.js';
 import { isBlitzBoard } from './finder.js';
-import { exciting } from './excitement.js';
+import { exciting, extremeOf } from './excitement.js';
 import type { Moment, MomentDifficulty } from './moments.js';
 
 export const PLATFORMS = ['tiktok', 'yt', 'ig'] as const;
@@ -147,6 +147,38 @@ export type PickOptions = {
      * a format the answer is null; nothing weaker is picked in its place.
      */
     exciting?: boolean;
+    /**
+     * A ROLLED PICK (owner, 2026-12-11: "they always should be random"): with a source of numbers
+     * (`roller`) the pick is one of the moments that fit, chosen by chance and leaning to the most
+     * extreme (`rolled`), instead of the next in the fixed order. `skip` then means nothing.
+     */
+    rand?: (() => number) | undefined;
+};
+
+/**
+ * A source of numbers from 0 up to 1 for one press: the same seed gives the same run (mulberry32),
+ * so a rolled plan is still a pure function of what it is given. The page makes the seed.
+ */
+export const roller = (seed: number): (() => number) => {
+  let a = (seed >>> 0) ^ 0x9e3779b9;
+  return (): number => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+/**
+ * One of `list` by chance, LEANING TO THE MOST EXTREME: the list is put most extreme first and the
+ * chance is squared, so half the picks come from the top quarter, seven in ten from the top half,
+ * and the mildest still gets its turn.
+ */
+export const rolled = (list: readonly Moment[], format: FormatId, rand: () => number): Moment | undefined => {
+  if (list.length === 0) return undefined;
+  const ranked = [...list].sort((a, b) => extremeOf(b, format) - extremeOf(a, format) || a.id.localeCompare(b.id));
+  return ranked[Math.min(ranked.length - 1, Math.floor(ranked.length * rand() ** 2))];
 };
 
 export const momentsFor = (
@@ -158,17 +190,36 @@ export const momentsFor = (
 ): Moment[] | null => {
   const free = (m: Moment): boolean => !used.has(m.id) && (!o.exciting || exciting(m, format));
   const offBoard = (m: Moment): boolean => !o.boards?.has(boardOf(m));
+  const rand = o.rand;
+  /** By chance among `list`: on a board not yet in the batch where there is one. */
+  const chance = (list: readonly Moment[]): Moment | undefined => {
+    const away = list.filter(offBoard);
+    return rolled(away.length ? away : list, format, rand!);
+  };
   if (format === 'emh') {
     const picks: Moment[] = [];
     for (const d of ['easy', 'medium', 'hard'] as MomentDifficulty[]) {
       const pool = poolFor('emh', library, d).filter((m) => free(m) && !picks.some((p) => boardOf(p) === boardOf(m)));
-      const pick = pool.filter(offBoard)[skip] ?? pool[skip] ?? pool[0];
+      const pick = rand ? chance(pool) : pool.filter(offBoard)[skip] ?? pool[skip] ?? pool[0];
       if (!pick) return null;
       picks.push(pick);
     }
     return picks;
   }
   const ranked = poolFor(format, library, o.difficulty).filter(free);
+  if (rand) {
+    // won games first: while one is left, only they are in the draw
+    const won = o.won ? ranked.filter(wonGame) : [];
+    let draw = won.length ? won : ranked;
+    if ((format === 'story' || format === 'saga') && !won.length) {
+      // a lost game or a won one, a coin each time (owner, 2026-12-02: "a bit more losing clips too")
+      const wantLost = rand() < 0.5;
+      const side = draw.filter((m) => lostStory(m) === wantLost);
+      if (side.length) draw = side;
+    }
+    const pick = chance(draw);
+    return pick ? [pick] : null;
+  }
   // won games first, each group in its own order
   const pool = o.won ? [...ranked.filter(wonGame), ...ranked.filter((m) => !wonGame(m))] : ranked;
   if ((format === 'story' || format === 'saga') && !(o.won && pool.some(wonGame))) {
@@ -198,8 +249,8 @@ export const momentsFor = (
 // format can use has been shown, the one shown longest ago comes round again (and the page says so);
 // a kept moment never does.
 
-/** The most moments the shown-list holds (the library is a few hundred; this only stops endless growth). */
-export const SEEN_CAP = 3000;
+/** The most moments the shown-list holds (the library is a few thousand; this only stops endless growth). */
+export const SEEN_CAP = 12_000;
 
 /** Add moments just shown: each id is in the list once, the newest at the end. */
 export const markSeen = (seen: readonly string[], ids: readonly string[]): string[] => {
@@ -480,7 +531,7 @@ export const movesOf = (format: FormatId): 1 | 2 | 3 => (format === 'saga' ? 3 :
  * clip of the week one of that many moves: 2 is a week of Two Turns, 3 a week of Three Turns, and
  * 1 the usual mixed week without those two. Left out, the week is the usual one.
  */
-export const weekRotation = (count: number, weights: Record<FormatId, number>, diff: Record<MomentDifficulty, number> = { easy: 1, medium: 1, hard: 1 }, moves?: 1 | 2 | 3): { format: FormatId; difficulty?: MomentDifficulty }[] => {
+export const weekRotation = (count: number, weights: Record<FormatId, number>, diff: Record<MomentDifficulty, number> = { easy: 1, medium: 1, hard: 1 }, moves?: 1 | 2 | 3, rand?: () => number): { format: FormatId; difficulty?: MomentDifficulty }[] => {
   const n = Math.max(1, Math.min(14, Math.floor(count)));
   if (moves === 2 || moves === 3) return Array.from({ length: n }, () => ({ format: (moves === 2 ? 'story' : 'saga') as FormatId }));
   // (the seventh day was a fourth Spot the Move; it is a Two Turns clip now, so every week tells one
@@ -526,8 +577,57 @@ export const weekRotation = (count: number, weights: Record<FormatId, number>, d
   const ranked = (['easy', 'medium', 'hard'] as MomentDifficulty[]).sort((a, b) => diff[b] - diff[a] || 0);
   for (const d of ['easy', 'medium', 'hard'] as MomentDifficulty[]) cycle.push(d);
   if (diff[ranked[0]!] >= 1.3) cycle.push(ranked[0]!);
+  let week = days.slice(0, n);
   let spot = 0;
-  return days.slice(0, n).map((format) => (format === 'spot' ? { format, difficulty: cycle[spot++ % cycle.length]! } : { format }));
+  if (rand) {
+    week = shuffledWeek(week, weights, moves, rand);
+    // (the walk through easy / medium / hard starts somewhere else each time)
+    spot = Math.floor(rand() * cycle.length);
+  }
+  return week.map((format) => (format === 'spot' ? { format, difficulty: cycle[spot++ % cycle.length]! } : { format }));
+};
+
+/** The formats a wild card may be: anything but another puzzle and the explainer (one of those is plenty). */
+const WILD: readonly FormatId[] = ['flip', 'ab', 'close', 'blitz', 'emh', 'comeback', 'story', 'saga'];
+
+/**
+ * A ROLLED WEEK (owner, 2026-12-11: "they always should be random"). The week holds what it always
+ * held, with two changes that make no two presses alike:
+ *   - ONE WILD CARD: where the week has three or more Spot the Move clips, one of them becomes
+ *     another kind of clip, chosen by chance (by the log's weights);
+ *   - THE ORDER is shuffled, never the same kind twice running where that can be helped.
+ */
+const shuffledWeek = (days: readonly FormatId[], weights: Record<FormatId, number>, moves: 1 | 2 | 3 | undefined, rand: () => number): FormatId[] => {
+  const week = [...days];
+  if (week.filter((f) => f === 'spot').length >= 3) {
+    const wild = WILD.filter((f) => moves === undefined || movesOf(f) === moves);
+    const total = wild.reduce((sum, f) => sum + weights[f], 0);
+    let at = rand() * total;
+    let pick = wild[wild.length - 1]!;
+    for (const f of wild) {
+      at -= weights[f];
+      if (at < 0) {
+        pick = f;
+        break;
+      }
+    }
+    week[week.lastIndexOf('spot')] = pick;
+  }
+  const shuffle = (): FormatId[] => {
+    const out = [...week];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [out[i], out[j]] = [out[j]!, out[i]!];
+    }
+    return out;
+  };
+  const repeats = (list: readonly FormatId[]): number => list.filter((f, i) => i > 0 && f === list[i - 1]).length;
+  let best = shuffle();
+  for (let tries = 0; tries < 40 && repeats(best) > 0; tries++) {
+    const next = shuffle();
+    if (repeats(next) < repeats(best)) best = next;
+  }
+  return best;
 };
 
 export type WeekPlan = { clips: PlannedClip[]; moments: Map<string, Moment[]>; skipped: string[]; /** How many clips hold a moment that came round again (everything of its kind had been shown). */ recycled: number };
@@ -546,8 +646,15 @@ export const planWeek = (library: readonly Moment[], state: StudioState, count: 
   seen?: readonly string[];
   /** Boards of the press before. */
   avoid?: ReadonlySet<string>;
+  /**
+   * THE ROLL OF THIS PRESS (owner, 2026-12-11: "they always should be random"): any number. With
+   * it the week's order, its wild card and every moment are chosen by chance from that number
+   * (`roller`, `rolled`); the same number gives the same week. Left out, the week is the fixed one.
+   */
+  roll?: number;
 } = {}): WeekPlan => {
-  const rotation = weekRotation(count, formatWeights(state), difficultyWeights(state), o.moves);
+  const rand = o.roll === undefined ? undefined : roller(o.roll);
+  const rotation = weekRotation(count, formatWeights(state), difficultyWeights(state), o.moves, rand);
   const used = usedMomentIds(state);
   const boards = new Set<string>();
   const counters = { ...state.counters };
@@ -561,7 +668,7 @@ export const planWeek = (library: readonly Moment[], state: StudioState, count: 
     const tale = slot.format === 'story' || slot.format === 'saga' ? tales++ : 0;
     const won = !!o.won;
     const only = !!o.exciting;
-    const base: FreshOptions = { boards, tale, won, exciting: only, avoid: o.avoid };
+    const base: FreshOptions = { boards, tale, won, exciting: only, avoid: o.avoid, rand };
     // not shown before, of the wanted difficulty or else of any; only then one that comes round again
     const hidden = new Set([...used, ...seen]);
     let picks = pickAway(slot.format, library, hidden, 0, { ...base, difficulty: slot.difficulty }) ?? pickAway(slot.format, library, hidden, 0, base);

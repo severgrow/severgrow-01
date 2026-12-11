@@ -292,8 +292,8 @@ What makes a move easy to read (all of it only in the studio, none of it in the 
 
 | Part | Where | What it is |
 | --- | --- | --- |
-| Moments | `src/studio/moments.ts`, `finder.ts` | Hard bots (8 and 9) play each other on the Practice board and campaign boards 11-70. Every position is scored; the kinds are: one clear best move, big Blast / Bloom / Bomb, gold chain, comeback, last-card finish, near miss, full flip, "a Bloom and a Blast in one turn" (the explainer), and the story of two or three turns (every pair and every three turns in a row are read; one is kept when the lead really changes hands each time, or when a good turn is cut down and the game is lost). Each has a satisfaction score (swing, tiles changed, gold, readability, surprise, run-up) and a difficulty (how many wrong moves look plausible). |
-| Library | `web/studio-data/moments.json` | The best of each kind, as seed + action log + key move. Only the studio's own build reads it. |
+| Moments | `src/studio/moments.ts`, `finder.ts` | Hard bots (8 and 9) play each other on the Practice board and campaign boards 11-70. Every position is scored; the kinds are: one clear best move, big Blast / Bloom / Bomb, gold chain, comeback, last-card finish, near miss, full flip, "a Bloom and a Blast in one turn" (the explainer, saved beside any other moment of the same position), and the story of two or three turns (every pair and every three turns in a row are read; one is kept when the lead really changes hands each time, or when a good turn is cut down and the game is lost). Each has a satisfaction score (swing, tiles changed, gold, readability, surprise, run-up) and a difficulty (how many wrong moves look plausible). |
+| Library | `web/studio-data/moments.json` | The most extreme of each kind, as seed + action log + key move, with the moves its clip shows measured once (`beats`). Moments of an earlier library that were not chosen again are kept apart (`retired`): found by id, never dealt. Only the studio's own build reads it. |
 | Scripts | `src/studio/script.ts` | One timeline per format, at millisecond times, on real engine states only. Pure. |
 | Planner, post kit | `src/studio/planner.ts`, `postkit.ts`, `extras.ts` | Generate a week, the posting log, "what's working", captions, hashtags, tracked links, the posting calendar, the runway. Pure. |
 | Sound maths | `src/studio/loudness.ts`, `zip.ts` | BS.1770 loudness, a look-ahead limiter, WAV and ZIP writers. Pure. |
@@ -593,19 +593,22 @@ clips (P001, F001, P002 ... from the same seven games), on every visit.
 ### New moments on every press
 
 - **The page remembers what it has shown** (`shown` in `main.ts`; stored by `store.ts` under
-  `futasaku.studio.seen.v1`, ids only, oldest first, at most 3,000). It is about this device's screen:
+  `futasaku.studio.seen.v1`, ids only, oldest first, at most 12,000). It is about this device's screen:
   an exported plan does not carry it.
 - **Every pick passes over shown moments as well as kept ones** (`freshMomentsFor`, and `seen` in
   `planWeek`, in `src/studio/planner.ts`; pure, tested in `tests/studio/fresh.test.ts`). With the
-  library of 341 moments, eight presses of a week show 56 different moments.
+  library of 341 moments of that day, eight presses of a week showed 56 different moments (the
+  library is several times that now: see "More moments, more extreme, a different deal on every
+  press" below).
 - **Other boards too.** A new press prefers boards the clips it replaces were not on (`avoid`).
-- **When a kind runs out, the oldest comes round.** A format with few moments (four exciting
-  explainers, eleven exciting three-move stories) is exhausted first. Then the moment shown longest
+- **When a kind runs out, the oldest comes round.** A format with few moments (that day: four
+  exciting explainers, eleven exciting three-move stories) is exhausted first. Then the moment shown longest
   ago is dealt again, the press is never short, and the page says "2 were shown before: no other
   moment of that kind is left." A **kept** moment never comes back.
 - **The key says it.** With clips on the page the key reads "Generate 7 new clips". The same key sits
   under the last clip (on a phone the first one is a long scroll away), beside "Every press uses
-  moments you have not seen: 327 of 341 left." and **Start over**, which forgets the list.
+  moments you have not seen: 327 of 341 left." (the numbers of that day) and **Start over**, which
+  forgets the list ("Every moment is back in the draw.").
 - **One clip at a time.** In an open clip, "Another moment" (it was "Re-roll the moment") swaps that
   clip for a moment not shown before, by the same rule.
 - **Keeping.** "Keep this clip" (it was "Keep in the plan") says what it does: the clip stays on the
@@ -774,6 +777,146 @@ and the composer would hand it phrases as they come; neither exists yet, and the
   melody's plain-maths room would end it, and is not done yet.
 - **Not checked:** how it sounds to a person (nobody has listened); a real phone; Safari itself.
 
+## More moments, more extreme, a different deal on every press
+
+Owner, 2026-12-11: "it's still doing the same scenarios over and over again on the /content --- they
+should be more exciting, more extreme, and they always should be random, so there need to be more of
+them --- rework".
+
+### Why it still looked the same
+
+Measured on the library as it was (341 moments from 1,500 games):
+
+- **Too few of the rare kinds.** Four exciting explainers, 28 comebacks, 18 exciting two-turn
+  stories. A week takes one of each, so the explainer came round again **on the fifth press**, and in
+  thirty presses 40 clips were repeats.
+- **One fixed order.** Every press was puzzle, flip, puzzle, comeback, puzzle, explainer, story, and
+  every device walked the same list from the same first moment: best first, then steadily milder.
+  In the first eight presses a flip changed 11 tiles on average; over thirty presses, 9.5.
+- **The explainer could only be found where nothing else was.** A position was saved as one moment,
+  and "a Bloom and a Blast in one turn" lost to any other kind at the same position.
+
+### What changed
+
+**More of them.** The finder played 9,000 games instead of 1,500 and found 60,937 moments (it
+was 9,969). The library keeps 1,439 of them; it was 341.
+
+**More extreme.** Each moment now has one number for how extreme its clip is (`extremeOf` in
+`src/studio/excitement.ts`): 2 for every point the lead moves, 1.5 for every tile that appears,
+vanishes or changes hands, 10 for a move that ends the game, 6 for one that turns the lead over, and
+for a comeback 4 more for every point the player was behind ("DOWN 11. LAST TURN." is the clip). The library used to keep the most
+"satisfying" of each kind. It now keeps **the most extreme end** of each kind, exciting ones first
+(no weak move in the clip), still spread over the boards (`chooseLibrary`, `LIBRARY_QUOTA` and
+`perBoardFor` in `src/studio/finder.ts`): for example the top 250 of 3,700 full flips, the top 120
+of 2,757 exciting two-turn strike-backs, 110 of the 223 comebacks (the ones from furthest behind).
+
+What each clip can draw from (exciting moments only, the same measure on both libraries):
+
+| Clip | Moments before | Now | Average "extreme" before | Now |
+| --- | --- | --- | --- | --- |
+| Spot the Move | 168 | 479 | 34.1 | 42.8 |
+| Satisfying Flip | 182 | 775 | 37.5 | 46.3 |
+| Comeback | 28 | 114 | 46.6 | 61.4 |
+| Easy / Medium / Hard | 168 | 479 | 34.1 | 42.8 |
+| Would You Play It? | 161 | 478 | 34.4 | 42.8 |
+| 30-Second Blitz | 120 | 337 | 32.8 | 42.0 |
+| How to Play in 15 Seconds | 4 | 160 | 35.3 | 52.8 |
+| So Close | 30 | 150 | 57.5 | 60.6 |
+| Two Turns | 18 | 150 | 70.4 | 91.4 |
+| Three Turns | 11 | 160 | 102.9 | 117.3 |
+
+In the game's own terms: a flip now changes 8.1 tiles on average (6.4 before) and moves the lead by
+14.4 (11.8); a comeback starts 6.8 behind on average (5.3), and the biggest is "DOWN 17".
+
+What a press deals (average "extreme" of the clips, a week of seven, "Exciting moves only" on):
+
+| Clip | Before: first 8 presses | Before: 30 presses | Now: first 30 presses | Now: 150 presses |
+| --- | --- | --- | --- | --- |
+| Spot the Move | 45.5 | 37.9 | 45.6 | 43.6 |
+| Satisfying Flip | 52.8 (11.0 tiles) | 49.0 (9.5) | 54.6 (9.8) | 53.1 (9.5) |
+| Comeback | 63.9 (down by 7.6) | 48.7 (5.5) | 80.4 (8.9) | 65.7 (7.3) |
+| How to Play in 15 Seconds | 35.3 | 35.5 | 59.1 | 53.2 |
+| Two Turns | 60.8 | 68.4 | 80.9 | 89.4 |
+| Clips that had been shown before | 4 (from press 5) | 40 | none | 88 (from press 91: the comebacks) |
+
+Read plainly: the old library dealt its best first and then faded and repeated. Now comebacks,
+explainers and stories are well above the old library's best presses and stay there. **Puzzles and
+flips are level with its best presses, not above** (45.6 against 45.5, 54.6 against 52.8; the old
+first flips changed more tiles, 11.0 against 9.8), and they no longer fade (puzzles 43.6 over 150
+presses, where the old library was at 37.9 after 30). Raising puzzles further needs more games: the
+tooling for that is in place (`--from-raw`, below).
+
+**Random, every press.** The page rolls a number for each press (`newRoll` in `main.ts`, from the
+browser's `crypto.getRandomValues`) and hands it to the planner, which stays pure: the same number
+gives the same week (`roller`, `rolled`, `planWeek(..., { roll })` in `src/studio/planner.ts`).
+
+- **Every moment is drawn by chance, leaning to the most extreme**: the moments that fit are put
+  most extreme first and the chance is squared, so half the picks come from the top quarter and the
+  mildest still gets its turn.
+- **The order of the week is shuffled**, never the same kind twice running where that can be helped.
+- **One wild card.** A week with three or more Spot the Move clips turns one of them into another
+  kind of clip, chosen by chance (by the posting log's weights): a second flip or comeback, a Blitz,
+  So Close, Would You Play It?, Easy / Medium / Hard, Two Turns or Three Turns.
+- A lost story or a won one is a coin toss each time; the walk through easy, medium and hard starts
+  somewhere else each press.
+- "Another moment" in an open clip and a batch of one format are rolled the same way.
+- What does not change: a week is still puzzles, a flip, a comeback, exactly one explainer and a
+  story; nothing shown before is dealt again until its kind runs out; a kept clip never comes back;
+  "Exciting moves only" and "Won games first" still decide what may be drawn.
+- **Still repeatable where that matters.** The command line prints the roll it used and takes it
+  back (`--roll=<n>`); `--fixed` and `--examples` deal the old fixed order. The browser suite fixes
+  the roll (`window.__studioRoll`), so its checks see the same clips on every run.
+
+**The explainer is found beside other moments** (`momentsAt`, `explainerId` in
+`src/studio/moments.ts`): a position that is a great flip and also shows a Bloom and a Blast in one
+turn is saved as both. That is where the explainers came from: 1,006 found in 9,000 games, where the old
+rule found 8 in 1,500.
+
+**The library before is not lost.** Of its 341 moments 131 were chosen again on merit. The
+other 210 are saved apart in the file (`retired`): a plan, a kept clip or a recipe link made
+before today still opens, and no new press deals one.
+
+**The page does no more work for it.** The moves of every saved moment are measured once when the
+library is written (`beats`), so the page never replays a game to rank it. The file is 4.6 MB
+(about 360 KB as sent; it was 0.9 MB and 80 KB) and is still loaded only by the studio's own page.
+The list of moments already shown holds up to 12,000 (it was 3,000).
+
+### Checked
+
+On the final library (1,439 moments from 9,000 games), 2026-12-11:
+
+- `npm run check`: typecheck clean; 636 test files passed, 6,623 tests passed (the studio's own are
+  `tests/studio/random.test.ts`, `fresh.test.ts`, `excitement.test.ts`, `moments.test.ts`,
+  `script.test.ts`).
+- Both builds and their asset checks: `futa04` (202 files) and `futa05` (214 files, placeholder
+  online variables). The library ships only with the studio's page.
+- The whole browser suite, `web/e2e/content-studio.ts`: 336 checks passed. Its block "A NEW DEAL ON
+  EVERY PRESS" checks, on the real page: two first presses share no moment; six presses in a row
+  never repeat a moment and come in six different orders; every press is still a week (puzzles, a
+  flip, a comeback, one explainer, a story); none of the retired moments is dealt; a clip kept from
+  the library before is still on the page after a reload and through a new press.
+- The same block on the iPhone engine (WebKit): 10 checks passed.
+- Three dealt weeks were photographed and looked at: different boards, different order, different
+  clips each time (one opened on "DOWN 15. LAST TURN.").
+- Tests that pinned the small library were rewritten, because the owner changed the rule
+  (2026-12-11, "more exciting, more extreme ... always random ... more of them"): sixty presses now
+  recycle nothing; the library holds no weak moment in any format, so "the filter takes something
+  out" is proven on the retired moments; the first puzzle sample can now be a winning last move.
+  Each rewritten test says so where it stands.
+- The picture checks of the suite (film grain and the like) are pinned to one named puzzle, so a new
+  library cannot move them.
+
+### Not checked
+
+- Nobody has watched the new clips as videos: the numbers say they are more extreme, a person has
+  to say whether they feel more exciting.
+- A real phone, and Safari itself (only the WebKit engine on this machine).
+- Puzzles and flips are level with the best presses of the library before, not above them: what
+  changed there is that they no longer fade after the first week and no longer repeat.
+- 15 kept moments (a last card and nothing else) fit no format and are never dealt, so the "left"
+  counter cannot reach zero by itself. The library before had 4 of these.
+- The melody was not listened to by a person either (see its own section).
+
 ## Where it lives, and who can open it
 
 Owner, 2026-12-02: "it shouldn't even be on /test but separate page /content", and "make it
@@ -937,8 +1080,13 @@ In multi-turn clips the opponent's moves use the game's own duller, softer versi
 
 ```sh
 npm run studio:dev                               # the page at http://localhost:5173/
-npx tsx scripts/studio-find.ts --games=1500 --jobs=3   # rebuild the library (about 17 minutes)
-npx tsx scripts/studio-export.ts --week=7        # a week of clips, covers, captions, calendar
+npx tsx scripts/studio-find.ts --games=9000 --jobs=3   # rebuild the library (about 1 h 45 min on three cores)
+npx tsx scripts/studio-find.ts --games=40 --dry         # play and report, write nothing
+npx tsx scripts/studio-find.ts --from-raw=dir           # choose again from games already played (slice-*.json), no games
+npx tsx scripts/studio-find.ts --fresh                  # forget the library in place (no retired moments)
+npx tsx scripts/studio-export.ts --week=7        # a week of clips, covers, captions, calendar (a new roll each run; it is printed)
+npx tsx scripts/studio-export.ts --week=7 --roll=12345   # that roll again: the same week
+npx tsx scripts/studio-export.ts --week=7 --fixed        # the fixed order, no chance
 npx tsx scripts/studio-export.ts --week=14 --fps=60 --silent --answers
 npx tsx scripts/studio-export.ts --examples      # one of each of seven formats
 npx tsx scripts/studio-export.ts --week=7 --no-bed    # without the background notes
