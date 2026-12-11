@@ -66,7 +66,7 @@ const launch = async (): Promise<Browser> => {
   throw last;
 };
 
-type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps: number; silent?: boolean; answer?: boolean; bed?: boolean; planetEnding?: boolean; speed?: number; set?: string };
+type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps: number; silent?: boolean; answer?: boolean; bed?: boolean; melody?: boolean; planetEnding?: boolean; speed?: number; set?: string };
 type Made = {
   name: string; frames: number; fps: number; sound: 'aac' | 'none' | 'wav'; lufs: number | null; peakDb: number | null; durationMs: number; bytes: number;
   hook: string; facts: { answer: string; board: string; scoreBefore: [number, number]; scoreAfter: [number, number] }; kit: PostKit; captions: string;
@@ -167,7 +167,7 @@ const main = async (): Promise<void> => {
     const calendar: Parameters<typeof postingCalendar>[0] = [];
     let failedChecks = 0;
     for (const clip of clips) {
-      const spec: Spec = { format: clip.format, momentIds: clip.momentIds, number: clip.number, hookVariant: clip.hookVariant, fps, bed: !flag('no-bed'), planetEnding: !flag('plain-ending'), speed: cleanSpeed(arg('speed')), ...(clip.set ? { set: clip.set } : {}) };
+      const spec: Spec = { format: clip.format, momentIds: clip.momentIds, number: clip.number, hookVariant: clip.hookVariant, fps, bed: !flag('no-bed'), melody: flag('melody'), planetEnding: !flag('plain-ending'), speed: cleanSpeed(arg('speed')), ...(clip.set ? { set: clip.set } : {}) };
       const made = await make(page, spec, '.');
       const bad = made.checks.filter((c) => !c.ok);
       failedChecks += bad.length;

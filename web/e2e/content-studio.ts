@@ -1717,6 +1717,125 @@ try {
     await few.close();
   }
 
+  // ---- A MELODY OVER THE BED (owner, 2026-12-11: "see if we can have some melody on top of that,
+  // with a different sound ... same scale ... just 1 extra layer quietly going well with the dropped
+  // down by octave sounds we have now ... not too busy - always different notes and rhythm ...
+  // consider some sound effects on both sounds") ---------------------------------------------------
+  {
+    const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const mp = await mctx.newPage();
+    const melodyErrors: string[] = [];
+    mp.on('pageerror', (e) => melodyErrors.push(e.message));
+    await mp.goto(`http://localhost:${port}/`);
+    await mp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+    // THE SWITCH: in Options beside "Background notes", off until it is switched on, remembered after
+    await openRecipe(mp);
+    const melodySwitch = mp.getByLabel(/^Melody/);
+    check((await melodySwitch.count()) === 1 && !(await melodySwitch.isChecked()), 'Options has a "Melody" switch, and it is off until the owner turns it on');
+    const rowBox = await mp.locator('label.st-switch', { hasText: 'Melody' }).boundingBox();
+    check(!!rowBox && rowBox.height >= 44, `its row is a full touch target (${Math.round(rowBox?.height ?? 0)}px)`);
+    await mp.locator('label.st-switch', { hasText: 'Melody' }).click();
+    check(await melodySwitch.isChecked(), 'a tap turns it on');
+    check(/with melody/.test((await mp.textContent('.st-recipe-line')) ?? ''), 'and the line under the key says "with melody"');
+    await mp.reload();
+    await mp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+    await openRecipe(mp);
+    check(await mp.getByLabel(/^Melody/).isChecked(), 'the switch is remembered on the next visit');
+
+    // THE SOUND ITSELF, from the page's own mixer: one clip's worth of game sounds, with and without
+    await mp.evaluate(ESBUILD_SHIM);
+    const heard = await mp.evaluate(async (root) => {
+      const A = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/audio.ts`);
+      const L = await import(/* @vite-ignore */ `/@fs${root}src/studio/loudness.ts`);
+      const M = await import(/* @vite-ignore */ `/@fs${root}src/studio/melody.ts`);
+      const B = await import(/* @vite-ignore */ `/@fs${root}src/studio/ambience.ts`);
+      const SR = L.MIX_SAMPLE_RATE as number;
+      const clip = (number: number, durationMs: number, cues: number): { durationMs: number; number: number; loop: boolean; sounds: { name: string; at: number; step: number }[] } => ({
+        durationMs, number, loop: true, sounds: Array.from({ length: cues }, (_, i) => ({ name: 'paint', at: 900 + i * 2300, step: i % 5 })),
+      });
+      const one = clip(3, 12_000, 5);
+      const plain = await A.mixSound(one);
+      const tuned = await A.mixSound(one, { melody: true });
+      const again = await A.mixSound(one, { melody: true });
+      let same = true;
+      let added = 0;
+      for (let i = 0; i < tuned.channels[0].length; i++) {
+        if (tuned.channels[0][i] !== again.channels[0][i]) same = false;
+        added += (tuned.channels[0][i] - plain.channels[0][i]) ** 2;
+      }
+      // the lead alone, in its room: is its first long note in tune? (the strongest pitch within a
+      // quarter-tone of where the note should be, read 2 cents at a time)
+      const notes = M.leadNotes(one.durationMs, { seed: M.leadSeed(one), pick: one.number });
+      const lead = (await A.renderLeadLayer(one)) as Float32Array[];
+      const long = notes.find((n: { len: number }) => n.len >= 3) ?? notes[0];
+      const from = Math.round(((long.at + 150) / 1000) * SR);
+      const to = Math.round(((long.at + long.ms) / 1000) * SR);
+      let best = -Infinity;
+      let cents = 0;
+      for (let c = -50; c <= 50; c += 2) {
+        const hz = M.leadHz(long.step) * 2 ** (c / 1200);
+        let re = 0;
+        let im = 0;
+        for (let i = from; i < to; i++) {
+          const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i - from)) / (to - from));
+          re += lead[0]![i]! * w * Math.cos((2 * Math.PI * hz * i) / SR);
+          im += lead[0]![i]! * w * Math.sin((2 * Math.PI * hz * i) / SR);
+        }
+        if (re * re + im * im > best) {
+          best = re * re + im * im;
+          cents = c;
+        }
+      }
+      let leadPeak = 0;
+      for (const v of lead[0]!) leadPeak = Math.max(leadPeak, Math.abs(v));
+      // another clip: other notes; a clip too short for a phrase: no melody at all
+      const other = clip(4, 12_000, 7);
+      const otherNotes = M.leadNotes(other.durationMs, { seed: M.leadSeed(other), pick: other.number });
+      const tiny = clip(2, 2_600, 1);
+      const tinyPlain = await A.mixSound(tiny);
+      const tinyTuned = await A.mixSound(tiny, { melody: true });
+      let tinySame = true;
+      for (let i = 0; i < tinyPlain.channels[0].length; i++) if (tinyPlain.channels[0][i] !== tinyTuned.channels[0][i]) tinySame = false;
+      // a long clip's melody is worked out off the page's thread: the page never stands still for it
+      const lengthy = clip(5, 30_000, 9);
+      let stall = 0;
+      let last = performance.now();
+      const tick = setInterval(() => {
+        const now = performance.now();
+        stall = Math.max(stall, now - last);
+        last = now;
+      }, 5);
+      const began = performance.now();
+      await A.renderLeadLayer(lengthy);
+      const leadMs = performance.now() - began;
+      stall = Math.max(stall, performance.now() - last);
+      clearInterval(tick);
+      const bedAt = B.bedTempo(one.durationMs);
+      return {
+        stall, leadMs,
+        plain: { lufs: plain.lufs, peak: plain.peakDb }, tuned: { lufs: tuned.lufs, peak: tuned.peakDb }, same,
+        addedDb: 10 * Math.log10(added / tuned.channels[0].length + 1e-20), notes: notes.length, bars: bedAt.notes / 2,
+        steps: notes.map((n: { step: number }) => n.step), rhythm: notes.map((n: { slot: number; len: number }) => `${n.slot}:${n.len}`).join(' '),
+        otherSteps: otherNotes.map((n: { step: number }) => n.step), otherRhythm: otherNotes.map((n: { slot: number; len: number }) => `${n.slot}:${n.len}`).join(' '),
+        cents, seam: Math.abs(lead[0]![0]! - lead[0]![lead[0]!.length - 1]!) / leadPeak, leadLength: lead[0]!.length, clipLength: tuned.channels[0].length, tinySame,
+        leadLufs: M.LEAD.lufs, bedLufs: B.BED.lufs,
+      };
+    }, ROOT);
+    check(Math.abs(heard.tuned.lufs + 14) <= 0.5 && heard.tuned.peak <= -1.4, `with the melody the clip is still at the social level and under the ceiling (${heard.tuned.lufs.toFixed(2)} LUFS, peak ${heard.tuned.peak.toFixed(2)}; without: ${heard.plain.lufs.toFixed(2)})`);
+    // (everything the switch changes, measured as one: the melody, the bed's breathing and the stepping back)
+    check(heard.addedDb > -60 && heard.addedDb < -24, `the melody is really there, and quiet: what the switch adds sits ${Math.round(-heard.addedDb)} dB down`);
+    check(heard.leadLufs < heard.bedLufs && heard.bedLufs <= -26, `it is set under the bed on the meter (${heard.leadLufs} against ${heard.bedLufs}), and the bed far under the clip`);
+    check(heard.same, 'the same clip gets the same melody, sample for sample (the preview is the exported sound)');
+    check(Math.abs(heard.cents) <= 12, `its notes are in tune with the bed's key (${heard.cents} cents on a held note, vibrato and all)`);
+    check(heard.notes >= 3 && heard.notes <= heard.bars * 4 && heard.steps.every((s: number) => s >= 5 && s <= 12), `it is not busy: ${heard.notes} notes in ${heard.bars} bars, all between F#4 and B5`);
+    check(heard.steps.join() !== heard.otherSteps.join() && heard.rhythm !== heard.otherRhythm, `another clip gets other notes and another rhythm (${heard.steps.join(' ')} / ${heard.otherSteps.join(' ')})`);
+    check(heard.leadLength === heard.clipLength && heard.seam < 0.05, `its echoes and room are folded back onto the start, so a loop has no seam (${heard.seam.toFixed(3)})`);
+    check(heard.tinySame, 'a clip too short for a phrase is mixed exactly as with the melody off');
+    check(heard.stall < 300, `the page stays free while a 30-second clip's melody is worked out (longest pause ${Math.round(heard.stall)} ms of ${Math.round(heard.leadMs)} ms)`);
+    check(melodyErrors.length === 0, `no page errors (${melodyErrors.join(' | ')})`);
+    await mctx.close();
+  }
+
   // ---- A REAL EXPORT, through the same door the command line uses ---------------------------
   const made = await page.evaluate(async () => {
     const studio = (window as unknown as { __studio: Door & { plan: (n: number, s: unknown, d: string) => { clips: { format: string; momentIds: string[]; number: number; hookVariant: number }[] } } }).__studio;
@@ -1747,7 +1866,11 @@ try {
       return n;
     });
     const coverShot = { size: [full!.width, full!.height, cut!.width, cut!.height], above: above!, below: below!, hook: hook!, series: series!, mark: mark!, cutHook: cutHook! };
-    return { ...out, head, size: studio.size(`${out.name}.mp4`), cover: atob(studio.read(`${out.name}.jpg`, 0, 3)).charCodeAt(0), coverShot, quick: { frames: quick.frames, durationMs: quick.durationMs, ok: quick.checks.every((c) => c.ok) } };
+    const size = studio.size(`${out.name}.mp4`);
+    const cover = atob(studio.read(`${out.name}.jpg`, 0, 3)).charCodeAt(0);
+    // and once more with the melody on (owner, 2026-12-11): the same clip, the same checks
+    const tuned = await studio.run({ ...clip, fps: 30, melody: true });
+    return { ...out, head, size, cover, coverShot, tuned: { lufs: tuned.lufs, peakDb: tuned.peakDb, frames: tuned.frames, ok: tuned.checks.every((c) => c.ok), bytes: studio.size(`${tuned.name}.mp4`) }, quick: { frames: quick.frames, durationMs: quick.durationMs, ok: quick.checks.every((c) => c.ok) } };
   });
   check(made.head.slice(4, 8) === 'ftyp', 'the export is an MP4 file');
   check(made.frames === Math.round((made.durationMs / 1000) * 30), `every frame was encoded (${made.frames})`);
@@ -1761,6 +1884,7 @@ try {
   check(made.sound !== 'none' && made.lufs !== null && Math.abs(made.lufs + 14) <= 1.5 && made.peakDb !== null && made.peakDb <= -1.4, `the sound is at the social level without clipping (${made.lufs} LUFS, peak ${made.peakDb} dB)`);
   check(made.checks.every((c) => c.ok), 'the exported clip passes its own pre-flight check');
   check(made.quick.durationMs === Math.round(made.durationMs / 1.5) && made.quick.frames === Math.round((made.quick.durationMs / 1000) * 30) && made.quick.ok, `at 1.5× speed the same clip is ${(made.quick.durationMs / 1000).toFixed(1)} s instead of ${(made.durationMs / 1000).toFixed(1)} s, in ${made.quick.frames} frames, and passes its check`);
+  check(made.tuned.lufs !== null && Math.abs(made.tuned.lufs + 14) <= 1.5 && made.tuned.peakDb !== null && made.tuned.peakDb <= -1.4 && made.tuned.ok && made.tuned.frames === made.frames && made.tuned.bytes > 500_000, `exported with the melody on, the same clip is still ready to post (${made.tuned.lufs} LUFS, peak ${made.tuned.peakDb})`);
   check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   console.log(`content-studio: ${checks} checks passed`);
 } finally {

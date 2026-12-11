@@ -301,6 +301,7 @@ What makes a move easy to read (all of it only in the studio, none of it in the 
 | Painter | `web/src/studio/render.ts` | `drawFrame(script, art, t)`: one 1080 x 1920 frame for one time. No clock, no state between calls. |
 | Sound | `web/src/studio/audio.ts` | The game's own takes, played by the game's own `RecordedFx` into an OfflineAudioContext at exact cue times, then brought to about -14 LUFS with no sample over -1.5 dBFS. |
 | Background notes | `src/studio/ambience.ts`, `audio.ts` | The game's glass notes (its one key), an octave down, one every two beats at about 90 bpm, in a phrase that returns every four bars, played into a six-second dark room and laid well under the clip (about 13 dB under on a loudness meter, and more than 20 dB under between notes; `BED.lufs` is the one number to turn). The room's tail is folded back onto the start, so a looping clip's bed loops too. A switch on the page ("Background notes") and `--no-bed` leave it out. |
+| Melody | `src/studio/melody.ts`, `src/studio/synth.ts`, `src/studio/room.ts`, `lead.worker.ts`, `audio.ts` | Off unless switched on. One quiet lead over the background notes, composed for each clip on the bed's grid and key, played on an analog-style voice (two oscillators, ladder filter, tape echo) written in plain maths, set in the bed's room at -31 LUFS. See "A melody over the background notes". |
 | Export | `web/src/studio/export.ts` | Frame by frame on a virtual clock into the browser's H.264 encoder (WebCodecs), muxed by `mp4-muxer` (a dev dependency loaded only on this page). |
 | Page | `web/src/studio/main.ts`, `web/content/` | Gallery, detail view, export, post kit, planner. |
 
@@ -643,6 +644,136 @@ first key and a quiet one, and nothing new animates or ticks.
 - Three older checks were rewritten because the owner changed the page: the key after loading
   ("Generate 14 new clips"), the check fold's line, and the two renamed keys.
 
+## A melody over the background notes
+
+Owner, 2026-12-11: "research generative synth grooveboxes, inspect the low notes that are playing in
+the background now, and see if we can have some melody on top of that, with a different sound. it
+has to sound really good, same scale, moog quality synths, but organic sounding ... just 1 extra
+layer quietly going well with the dropped down by octave sounds we have now - counter melody or lead
+typa thing - not too busy - always different notes and rhythm --- do it only if can be done really
+really well. for content for now, but might make it into the game if it isn't too repetitive.
+consider some sound effects on both sounds etc so it sounds really finished designed composed but
+lowkey and not distracting."
+
+**It is a switch, "Melody", in Options beside "Background notes", and it is OFF until switched on.**
+Nobody has heard it but a measuring script: everything below was checked with numbers and pictures
+of the sound, and whether it sounds *really good* is the owner's ear to say. With the switch off,
+nothing about a clip's sound has changed. A recipe link carries it as `melody=1`.
+
+### What the background notes really are (measured)
+
+The bed plays the game's `glass.mp3` note set through the game's own sound engine. The file's nine
+notes were measured (decoded, then a spectrum of each): A4 440 Hz, C5, D5, E5, G5, A5, C6, D6, E6,
+all exact, each with one inharmonic partial 2.76 times above it at about -23 dB (the "glass"). The
+game plays everything three semitones down and the bed an octave more, so the bed sounds in
+**F sharp minor pentatonic: F#3 (185 Hz), A3, B3, C#4, E4, F#4**, one note every two beats at about
+90 a minute, almost all of it reverberation (a six-second room).
+
+### What was taken from generative sequencers
+
+| Idea | Where it comes from | What the melody does with it |
+|---|---|---|
+| A looping pattern that is copied with a small chance of change, instead of rolled again each time | The "Turing Machine" shift-register sequencer and its descendants; Mutable Instruments Marbles ("deja vu") | A two-bar figure is written once; the second phrase is that figure with a new ending (sometimes moved up or down the scale), the fourth is it again with a note taken out. |
+| Random voltages forced onto a scale | Quantizers after any random source | Every note is a step of the game's one key; nothing else can be played. |
+| Rhythm chosen from patterns that leave space, changed by shifting or dropping steps | Torso T-1 (Euclidean patterns, a fixed mask rather than a coin toss per step); Elektron conditional trigs | 16 one-bar figures, 8 ways to come to rest, a short form for an odd bar; an eighth-note push or a dropped note on the repeats. |
+| Layers that never line up the same way twice | Brian Eno's unequal loops | Every fourth phrase is new, every eighth phrase is only a breath of one or two notes. In four minutes no phrase returns note for note more than twice (tested). |
+
+### How it is written (`src/studio/melody.ts`)
+
+- **On the bed's grid.** Four eighth-notes to each bed note, eight to the bar, at the bed's own
+  tempo for that clip (the tempo bends so a clip holds a whole number of notes). The bed strikes on
+  the first and fifth eighth; fewer than 40% of the melody's notes start there: it answers in
+  between and holds across.
+- **Never busy.** A phrase is two bars: a figure of two to four notes, one long note, a rest. Never
+  more than four notes in a bar, about two a bar on average (well under one a second), silent for a
+  good third of every clip. It comes in after the clip has started and leaves two eighths of rest
+  before the end, so a loop never runs note into note.
+- **An octave above the bed.** F#4 to F#5, with a rare reach to B5 (under 4% of notes).
+- **Written like a tune.** Mostly by step (over 62% of moves), a leap turns back, never the same
+  note three times running. Long notes are chosen against the bed note under them: thirds, sixths
+  and fifths, a second under 10% of the time. Every clip's last note is F sharp or A (home); phrases
+  in the middle stop on the open notes.
+- **Different for every clip, the same for the same clip.** The seed is the clip's number and the
+  sounds it plays (not when they fall, so the melody is the same at every playing speed). 120 test
+  clips gave at least 114 different tunes and over 100 different rhythms.
+- Clips shorter than 3.2 seconds have no room for a phrase and get the bed alone.
+
+### The instrument (`src/studio/synth.ts`)
+
+Plain maths, no samples and no Web Audio, so it is tested in Node and could run in the game.
+
+- **Two sawtooth oscillators five cents apart and a triangle.** Each drifts in pitch on its own by a
+  cent or three, every struck note lands a hair off, a held note gains vibrato after a third of a
+  second. The second sawtooth is kept well under the first: two equal ones throb (the first version
+  swung 6 dB twice a second); this one shimmers.
+- **A ladder filter**: four saturating stages with feedback, the transistor-ladder shape (after
+  Huovilainen's non-linear model). It opens on every note and closes again, further when the note is
+  played harder, and follows the keyboard.
+- **A player**: a soft attack (no click), a long release, a glide between slurred notes.
+- **No digital fizz**: band-limited edges and twice the sample rate inside. Measured on the highest
+  note: nothing between the harmonics above -70 dB. Tuning: every note within 2 cents.
+- **A tape echo** on the bed's beat (a dotted eighth-note, about half a second): each repeat is
+  quieter, darker and thinner, wanders a few cents like tape, and falls left, then right.
+
+### The finish on both layers (`src/studio/room.ts`, `src/studio/ambience.ts`, `web/src/studio/audio.ts`)
+
+- **One room.** The melody is set in the same six-second room as the bed (the very same numbers,
+  `roomImpulse` in `room.ts`, which the bed's browser effect is now filled from; a test pins them),
+  so the two are heard in one space. Its echoes and room tail are folded back onto the start like
+  the bed's (no loop seam).
+- **The melody's room is plain maths, not a browser effect.** First it was a second browser render
+  beside the bed's. Measured on the iPhone's engine (WebKit), two such renders side by side did not
+  give the same samples twice (the bed came out 6 dB different), and one after the other they doubled
+  the wait. So the room is worked out directly: the melody's dark middle (under 3.2 kHz) is brought
+  down to a quarter of the sample rate, multiplied with the room in one long transform, and brought
+  back up. A test compares it with the slow sample-by-sample sum (within -40 dB). The same clip now
+  gives the same melody, sample for sample, in Chromium and in WebKit (same fingerprint in both).
+- **The bed breathes.** With the melody on, the bed's filter opens and closes a third of an octave,
+  once every four bars or so (measured: about 2 dB darker at the start, 2 dB brighter half-way).
+- **Both step back under the game's sounds.** The two layers lean back up to 3 dB while a hit plays
+  and come forward again over half a second (`SCORE` in `ambience.ts`).
+- **Levels.** The clip at -14 LUFS, the bed at -27, the melody at -31 (`LEAD.lufs`, one number to
+  turn). It is set under the bed on the meter because it lives an octave higher, where the ear and a
+  phone's speaker are far keener.
+- **Cost, and where it runs.** The melody is worked out on its own thread
+  (`web/src/studio/lead.worker.ts`), so the page never stands still for it (measured: longest pause
+  17 ms while a 30-second clip's melody took 1.6 s; done on the page itself it stood still for a
+  full second). It goes first, then the browser renders the game's sounds and the bed, one after
+  another: on the iPhone's engine the browser's own room effect changes when anything else is
+  working beside it (the same clip twice came out 18 dB apart with the melody's thread running
+  alongside). On the test machine the melody itself takes about 0.9 s for a 10.5-second clip and
+  1.5 s for a 27-second one; a clip's whole sound took 4.3 s with it against 2.6 s without, and
+  7.8 s against 5.2 s (these runs vary by a second either way). A phone will take a few times longer,
+  in the background.
+
+### For the game, later
+
+The composer and the instrument are pure functions of a seed and a length. A four-minute run was
+tested for repetition (above). To play live in the game the instrument would run in an audio worklet
+and the composer would hand it phrases as they come; neither exists yet, and the game is untouched.
+
+### Checked
+
+- **Unit tests** (Node): the composer (20: grid, range, density, steps and leaps, harmony against
+  the bed, endings, sameness per clip, variety over 120 clips, no repetition in four minutes), the
+  instrument (21: tuning, clean spectrum, soft attack, glide, vibrato, echo in time and decaying,
+  determinism), the room (16: the bed's numbers pinned, the transform, the fast room against the
+  slow sum, the melody set in it, a whole clip's layer, speed), the mix (6: levels, stepping back,
+  loop), the switch and its recipe link, and the key held to the game's own (`web/tests/studio-lead-key.test.ts`).
+- **In the browser** (Chromium, `web/e2e/content-studio.ts`, 16 checks in the block "A MELODY OVER
+  THE BED" and one on a real export): the switch (off at first, 52px row, remembered), a mixed clip
+  at -14.2 LUFS with its peak at -1.5, what the switch adds sitting 30 dB under the clip, the same
+  clip twice giving the same samples, a held note within 2 cents, not busy, another clip getting
+  other notes and rhythm, no loop seam, a too-short clip mixed exactly as before, the page staying
+  free, no page errors; and a real exported clip with the melody on passing every file check.
+- **On the iPhone's engine** (WebKit, by hand with the same block): the switch, loudness (-14.2),
+  tuning, variety, seam and layout at 390 and 320 px all pass, and the melody layer is identical to
+  Chromium's. Two checks do not hold there, and not because of the melody: WebKit's own room effect
+  does not render the BED the same way twice (two renders of the bed alone, melody off, differed by
+  anything from -156 dB to -6 dB). That was already so before the melody; giving the bed the
+  melody's plain-maths room would end it, and is not done yet.
+- **Not checked:** how it sounds to a person (nobody has listened); a real phone; Safari itself.
+
 ## Where it lives, and who can open it
 
 Owner, 2026-12-02: "it shouldn't even be on /test but separate page /content", and "make it
@@ -811,6 +942,7 @@ npx tsx scripts/studio-export.ts --week=7        # a week of clips, covers, capt
 npx tsx scripts/studio-export.ts --week=14 --fps=60 --silent --answers
 npx tsx scripts/studio-export.ts --examples      # one of each of seven formats
 npx tsx scripts/studio-export.ts --week=7 --no-bed    # without the background notes
+npx tsx scripts/studio-export.ts --week=7 --melody    # with the melody over them
 npx tsx scripts/studio-export.ts --week=7 --won       # won games first: more clips that end on the planet
 npx tsx scripts/studio-export.ts --week=7 --plain-ending   # every clip ends on the plain card
 npx tsx scripts/studio-export.ts --week=7 --moves=2   # every clip shows 2 moves (1, 2 or 3)

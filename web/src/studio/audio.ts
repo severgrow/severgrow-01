@@ -11,7 +11,12 @@ import { MIX_SAMPLE_RATE, fadeEdges, master } from '../../../src/studio/loudness
 import type { Mastered } from '../../../src/studio/loudness.js';
 import type { SoundCue } from '../../../src/studio/script.js';
 import type { SoundScript } from '../../../src/studio/speed.js';
-import { BED, bedNotes, foldTail, underlay } from '../../../src/studio/ambience.js';
+import { BED, bedNotes, bedTempo, foldTail, underlay, underscore } from '../../../src/studio/ambience.js';
+import type { ScoreLayer } from '../../../src/studio/ambience.js';
+import { LEAD, leadSeed } from '../../../src/studio/melody.js';
+import { LEAD_TAIL, leadLayer } from '../../../src/studio/synth.js';
+import type { LeadReply, LeadRequest } from './lead.worker.js';
+import { roomImpulse } from '../../../src/studio/room.js';
 
 export const isPaletteName = (name: string): name is PaletteName => Object.prototype.hasOwnProperty.call(PALETTE, name);
 
@@ -98,27 +103,14 @@ export const renderSound = async (script: SoundScript): Promise<Float32Array[]> 
 
 /**
  * THE LONG DARK ROOM the bed is played into: six seconds of decaying noise, a different run for each
- * ear, from fixed seeds, so the same clip always gets the same room.
+ * ear, from fixed seeds, so the same clip always gets the same room (src/studio/room.ts holds the
+ * numbers: the melody is set in the very same room).
  */
 const bedRoom = (ctx: Offline): AudioBuffer => {
-  const sr = ctx.sampleRate;
-  const len = Math.floor(sr * BED.roomSeconds);
-  const ir = ctx.createBuffer(2, len, sr);
-  const tau = len / 6.9; // -60 dB at the end
-  for (let ch = 0; ch < 2; ch++) {
-    const data = ir.getChannelData(ch);
-    let seed = ch === 0 ? 0x3d91c7 : 0x7a12e5;
-    let energy = 0;
-    for (let i = 0; i < len; i++) {
-      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-      // the wash swells in over a tenth of a second: a note is felt arriving, never heard struck
-      const v = ((seed / 0xffffffff) * 2 - 1) * Math.exp(-i / tau) * Math.min(1, i / (sr * 0.1));
-      data[i] = v;
-      energy += v * v;
-    }
-    const norm = 1 / Math.sqrt(energy || 1);
-    for (let i = 0; i < len; i++) data[i] = data[i]! * norm;
-  }
+  const [left, right] = roomImpulse(ctx.sampleRate, BED.roomSeconds);
+  const ir = ctx.createBuffer(2, left.length, ctx.sampleRate);
+  ir.getChannelData(0).set(left);
+  ir.getChannelData(1).set(right);
   return ir;
 };
 
@@ -127,16 +119,29 @@ const bedRoom = (ctx: Offline): AudioBuffer => {
  * Rendered on its own (so its level is set on its own), with the room's tail folded back onto the
  * start: when the clip loops, the bed loops with it.
  */
-export const renderBed = async (script: SoundScript): Promise<Float32Array[]> => {
+export const renderBed = async (script: SoundScript, o: { breathe?: boolean } = {}): Promise<Float32Array[]> => {
   await warmSounds();
   const loop = Math.ceil((script.durationMs / 1000) * MIX_SAMPLE_RATE);
-  const ctx: Offline = new OfflineAudioContext(2, loop + Math.ceil((BED.roomSeconds + 1.5) * MIX_SAMPLE_RATE), MIX_SAMPLE_RATE);
+  const ctx: Offline = new OfflineAudioContext(2, loop + Math.ceil(MUSIC_TAIL * MIX_SAMPLE_RATE), MIX_SAMPLE_RATE);
+  bedGraph(ctx, ctx.destination, script, o.breathe === true);
+  const buffer = await ctx.startRendering();
+  return foldTail([new Float32Array(buffer.getChannelData(0)), new Float32Array(buffer.getChannelData(1))], loop);
+};
+
+/** How long after the clip the music's render runs on: the room's six seconds and a little more (the lead's tail is the same). */
+const MUSIC_TAIL = LEAD_TAIL;
+
+/** The bed's own graph, playing into `out`. `breathe`: see `bedBreath`. */
+const bedGraph = (ctx: Offline, out: AudioNode, script: SoundScript, breathe: boolean): void => {
   const input = ctx.createGain();
   // dark and soft: the glass loses its edge before it reaches the room, and the room its rumble after
   const soften = ctx.createBiquadFilter();
   soften.type = 'lowpass';
   soften.frequency.value = 1500;
   soften.Q.value = 0.4;
+  // WITH THE MELODY ON the bed breathes: its filter opens and closes a third of an octave, slowly,
+  // once every four bars or so, in whole turns of the clip (so a loop still has no seam)
+  if (breathe) soften.frequency.setValueCurveAtTime(bedBreath(script.durationMs, ctx.length / MIX_SAMPLE_RATE), 0, ctx.length / MIX_SAMPLE_RATE);
   const room = ctx.createConvolver();
   room.normalize = false;
   room.buffer = bedRoom(ctx);
@@ -146,22 +151,79 @@ export const renderBed = async (script: SoundScript): Promise<Float32Array[]> =>
   const dry = ctx.createGain();
   dry.gain.value = 0.12;
   input.connect(soften);
-  soften.connect(room).connect(clear).connect(ctx.destination);
-  soften.connect(dry).connect(ctx.destination);
+  soften.connect(room).connect(clear).connect(out);
+  soften.connect(dry).connect(out);
   const fx = new RecordedFx();
   fx.attach(ctx as unknown as AudioContext, input);
   for (const note of bedNotes(script.durationMs, script.number)) fx.play(BED.voice, { delay: note.at / 1000, step: note.step, semis: BED.semis, gain: note.gain });
-  const buffer = await ctx.startRendering();
-  return foldTail([new Float32Array(buffer.getChannelData(0)), new Float32Array(buffer.getChannelData(1))], loop);
 };
 
-export type MixOptions = { /** Leave the quiet background notes out. */ bed?: boolean };
+/** The bed's filter cutoff over a whole render: a slow cosine around its resting 1500 Hz, darkest on the downbeat. */
+const bedBreath = (durationMs: number, seconds: number): Float32Array => {
+  const { notes } = bedTempo(durationMs);
+  const turns = Math.max(1, Math.round(notes / BED.notesPerPhrase));
+  const period = durationMs / 1000 / turns;
+  const points = Math.max(2, Math.ceil(seconds * 20));
+  return Float32Array.from({ length: points }, (_, i) => 1500 * 2 ** (-0.3 * Math.cos((2 * Math.PI * ((i / (points - 1)) * seconds)) / period)));
+};
 
-/** The finished sound: mixed, brought to the social loudness target, the bed laid under it, edges faded. */
+/**
+ * THE LEAD (owner, 2026-12-11): one quiet melody over the bed, composed for this clip
+ * (src/studio/melody.ts), played on the analog-style voice with its tape echo (src/studio/synth.ts)
+ * and set in the SAME long room as the bed (src/studio/room.ts), so the two are heard in one space.
+ * Null when the clip is too short to hold a phrase.
+ *
+ * All of it is plain maths, not a second browser render: two rooms rendering side by side do not
+ * give the same samples twice on the iPhone's engine (measured in WebKit: the bed came out 6 dB
+ * different), and one after the other they doubled the wait. This way the same clip gets the same
+ * melody, sample for sample, in every browser. It is worked out off the page's thread
+ * (lead.worker.ts), so the page stays free; where a worker cannot start, here on the page instead.
+ */
+export const renderLeadLayer = (script: SoundScript): Promise<Float32Array[] | null> => {
+  const request: LeadRequest = { durationMs: script.durationMs, seed: leadSeed(script), pick: script.number, sampleRate: MIX_SAMPLE_RATE };
+  const here = (): Float32Array[] | null => leadLayer(request.durationMs, { seed: request.seed, pick: request.pick }, request.sampleRate);
+  return new Promise((resolve) => {
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('./lead.worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      resolve(here());
+      return;
+    }
+    const end = (layer: Float32Array[] | null): void => {
+      worker.terminate();
+      resolve(layer);
+    };
+    worker.onmessage = (event: MessageEvent<LeadReply>): void => end(event.data.channels);
+    worker.onerror = (): void => end(here());
+    worker.postMessage(request);
+  });
+};
+
+export type MixOptions = {
+  /** Leave the quiet background notes out. */
+  bed?: boolean;
+  /** Add the melody over them (off unless asked for). */
+  melody?: boolean;
+};
+
+/** The finished sound: mixed, brought to the social loudness target, the bed (and the melody, when asked for) laid under it, edges faded. */
 export const mixSound = async (script: SoundScript, o: MixOptions = {}): Promise<Mastered> => {
+  // THE SCORE (the melody is on): bed and lead as one, each at its own level, both stepping back
+  // under the clip's sounds; the bed breathes. A clip too short for a phrase has no lead and is
+  // mixed as always. ONE THING AFTER ANOTHER, never side by side: on the iPhone's engine the
+  // browser's own render of a room changes when anything else is working at the same moment
+  // (measured in WebKit: the same clip twice came out 18 dB apart with the melody's thread running
+  // beside it, and identical to -130 dB in turn).
+  const lead = o.melody === true ? await renderLeadLayer(script) : null;
   const raw = await renderSound(script);
   let done = master(raw, MIX_SAMPLE_RATE);
-  if (o.bed !== false) done = underlay(done, await renderBed(script), MIX_SAMPLE_RATE);
+  if (lead) {
+    const layers: ScoreLayer[] = [];
+    if (o.bed !== false) layers.push({ channels: await renderBed(script, { breathe: true }), lufs: BED.lufs });
+    layers.push({ channels: lead, lufs: LEAD.lufs });
+    done = underscore(done, layers, MIX_SAMPLE_RATE, { loop: script.loop });
+  } else if (o.bed !== false) done = underlay(done, await renderBed(script), MIX_SAMPLE_RATE);
   fadeEdges(done.channels, MIX_SAMPLE_RATE, script.loop ? 20 : 10);
   return done;
 };

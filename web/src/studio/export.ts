@@ -23,6 +23,8 @@ export type ExportOptions = {
   silent?: boolean;
   /** Leave out the quiet background notes (the game's own notes, low, in a long room). */
   bed?: boolean;
+  /** Add the quiet melody over the background notes (owner, 2026-12-11). */
+  melody?: boolean;
   /** How fast the clip plays (src/studio/speed.ts): 1 is the usual speed. */
   speed?: number;
   onProgress?: (fraction: number, label: string) => void;
@@ -128,7 +130,7 @@ export const exportClip = async (script: ClipScript, o: ExportOptions = {}): Pro
   const coverGrid = await jpeg(gridCut(coverCanvas));
 
   progress(0.02, o.silent ? 'Encoding' : 'Mixing the sound');
-  const mixed = o.silent ? null : await mixSound(soundAtSpeed(script, speed), { bed: o.bed !== false });
+  const mixed = o.silent ? null : await mixSound(soundAtSpeed(script, speed), { bed: o.bed !== false, melody: o.melody === true });
   const withAac = !!mixed && support.aac;
 
   const target = new ArrayBufferTarget();

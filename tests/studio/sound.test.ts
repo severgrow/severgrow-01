@@ -3,7 +3,8 @@ import { crc32 as nodeCrc32 } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { CEILING_DB, TARGET_LUFS, fadeEdges, integratedLufs, limit, master, peakDb, wavBytes } from '../../src/studio/loudness.js';
 import { crc32, zipStore } from '../../src/studio/zip.js';
-import { BED, BED_PHRASES, bedNotes, bedTempo, foldTail, underlay } from '../../src/studio/ambience.js';
+import { BED, BED_PHRASES, SCORE, bedNotes, bedTempo, duckCurve, foldTail, underlay, underscore } from '../../src/studio/ambience.js';
+import { LEAD } from '../../src/studio/melody.js';
 
 const SR = 48_000;
 const sine = (hz: number, dbfs: number, seconds: number): Float32Array => {
@@ -192,3 +193,101 @@ describe('the bed: a few of the game\'s notes, low and far away', () => {
     expect(20 * Math.log10(rms)).toBeGreaterThan(BED.lufs - 9);
   });
 });
+
+describe('the score: bed and lead together, stepping back under the clip (owner, 2026-12-11)', () => {
+  const tone = (hz: number, dbfs: number, seconds: number): Float32Array => sine(hz, dbfs, seconds);
+
+  it('leaves the music alone in the gaps and takes it back about 3 dB under the clip\'s sounds', () => {
+    const quiet = new Float32Array(SR * 6);
+    // one second of loud sound in the middle
+    const loud = tone(300, -6, 1);
+    quiet.set(loud, SR * 2);
+    const curve = duckCurve([quiet, quiet], SR);
+    expect(curve.length).toBe(quiet.length);
+    expect(curve[SR]).toBe(1);
+    const under = 20 * Math.log10(curve[Math.round(SR * 2.8)]!);
+    expect(under).toBeLessThan(-SCORE.duckDb + 0.3);
+    expect(under).toBeGreaterThan(-SCORE.duckDb - 0.01);
+    // it comes forward again slowly: half a second later still partly back, three seconds later all the way
+    expect(curve[Math.round(SR * 3.4)]).toBeLessThan(0.97);
+    expect(curve[Math.round(SR * 5.9)]).toBeGreaterThan(0.985);
+    // and it never jumps: a gain change is spread over many samples
+    let step = 0;
+    for (let i = 1; i < curve.length; i++) step = Math.max(step, Math.abs(curve[i]! - curve[i - 1]!));
+    expect(step).toBeLessThan(0.002);
+    for (const v of curve) expect(v).toBeLessThanOrEqual(1);
+    expect(SCORE.duckDb).toBeLessThanOrEqual(4);
+  });
+
+  it('knows how a looping clip ends: the start of the curve joins its end', () => {
+    const clip = new Float32Array(SR * 4);
+    clip.set(tone(300, -6, 0.5), Math.round(SR * 3.5)); // loud right up to the loop point
+    const once = duckCurve([clip], SR, false);
+    const looped = duckCurve([clip], SR, true);
+    expect(once[0]).toBe(1);
+    expect(looped[0]).toBeLessThan(0.8);
+    expect(Math.abs(looped[0]! - looped[looped.length - 1]!)).toBeLessThan(0.01);
+    // nothing to duck under: nothing changes
+    expect(Array.from(duckCurve([new Float32Array(1000)], SR)).every((v) => v === 1)).toBe(true);
+    expect(Array.from(duckCurve([clip], SR, false, 0)).every((v) => v === 1)).toBe(true);
+  });
+
+  it('with no ducking and the bed alone, is the bed\'s own underlay', () => {
+    const main = master([hits(-6), hits(-6)], SR);
+    const wash = sine(110, -6, 10);
+    const a = underlay(main, [wash, wash], SR);
+    const b = underscore(main, [{ channels: [wash, wash], lufs: BED.lufs }], SR, { duckDb: 0 });
+    let apart = 0;
+    for (let i = 0; i < a.channels[0]!.length; i++) apart = Math.max(apart, Math.abs(a.channels[0]![i]! - b.channels[0]![i]!));
+    expect(apart).toBeLessThan(1e-5);
+    expect(b.lufs).toBeCloseTo(a.lufs, 3);
+    expect(b.gainDb).toBeCloseTo(a.gainDb, 3);
+  });
+
+  it('sets each layer at its own level: the lead a touch under the bed, both far under the clip', () => {
+    expect(LEAD.lufs).toBeLessThan(BED.lufs);
+    expect(LEAD.lufs).toBeGreaterThanOrEqual(BED.lufs - 8);
+    // a silent "clip" (one click, so there is a mix at all), a low layer and a high one at very different levels going in
+    const main: Float32Array[] = [new Float32Array(SR * 8), new Float32Array(SR * 8)];
+    const bed = tone(200, -3, 8);
+    const lead = tone(600, -30, 8);
+    const out = underscore({ channels: main, lufs: -Infinity, peakDb: -Infinity, gainDb: 0 }, [{ channels: [bed, bed], lufs: -27 }, { channels: [lead, lead], lufs: -29 }], SR, { duckDb: 0, targetLufs: -27 });
+    // read each back with a single-frequency probe: 2 dB apart on the meter, whatever they were going in
+    const probe = (hz: number): number => {
+      let re = 0;
+      let im = 0;
+      const c = out.channels[0]!;
+      for (let i = SR; i < SR * 7; i++) {
+        re += c[i]! * Math.cos((2 * Math.PI * hz * i) / SR);
+        im += c[i]! * Math.sin((2 * Math.PI * hz * i) / SR);
+      }
+      return 20 * Math.log10(Math.hypot(re, im));
+    };
+    const gap = probe(200) - probe(600);
+    // (the loudness meter weighs 600 Hz and 200 Hz slightly differently: within 1.5 dB of the 2 asked for)
+    expect(Math.abs(gap - 2)).toBeLessThan(1.5);
+  });
+
+  it('keeps the clip at the target and under the ceiling with both layers under it', () => {
+    const main = master([hits(-6), hits(-6)], SR);
+    const bed = sine(110, -6, 10);
+    const lead = sine(554, -12, 10);
+    const out = underscore(main, [{ channels: [bed, bed], lufs: BED.lufs }, { channels: [lead, lead], lufs: LEAD.lufs }], SR, { loop: true });
+    // (these hits are all peak: the limiter gives back a little less than is asked of it. Real clips
+    // are measured in the browser suite, where the finished sound must read -14 within half a dB.)
+    expect(Math.abs(out.lufs - TARGET_LUFS)).toBeLessThan(1);
+    expect(out.peakDb).toBeLessThanOrEqual(CEILING_DB + 0.05);
+    // between two hits the music is all there is, and it is quiet
+    const quiet = out.channels[0]!.slice(Math.round(9.6 * SR), Math.round(10 * SR));
+    const rms = Math.sqrt(quiet.reduce((n, v) => n + v * v, 0) / quiet.length);
+    expect(20 * Math.log10(rms)).toBeLessThan(-20);
+    expect(20 * Math.log10(rms)).toBeGreaterThan(-40);
+  });
+
+  it('skips a silent layer, and with nothing to lay returns the mix itself', () => {
+    const main = master([hits(-6), hits(-6)], SR);
+    expect(underscore(main, [], SR)).toBe(main);
+    expect(underscore(main, [{ channels: [new Float32Array(SR * 10)], lufs: -29 }], SR)).toBe(main);
+  });
+});
+

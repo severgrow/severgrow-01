@@ -11,7 +11,8 @@ import {
 describe('studio settings: what is remembered', () => {
   it('starts from the page as it always opened: a week of 7, exciting moves only, background notes on', () => {
     const p = defaultPrefs(true);
-    expect(p).toEqual({ format: 'week', count: 7, moves: 'any', difficulty: 'any', speed: 1, fps: 30, bed: true, won: false, exciting: true, sets: true });
+    // (the melody, added 2026-12-11, is off until the owner switches it on)
+    expect(p).toEqual({ format: 'week', count: 7, moves: 'any', difficulty: 'any', speed: 1, fps: 30, bed: true, melody: false, won: false, exciting: true, sets: true });
     expect(defaultPrefs(false).sets).toBe(false);
   });
 
@@ -81,6 +82,20 @@ describe('studio presets', () => {
 // A RECIPE IN A LINK (owner, 2026-12-09, idea 6: "shareable recipe links"): the make-clips settings
 // ride on the page's address, so one link opens the studio set up exactly so, on any device.
 describe('studio recipe links', () => {
+  it('remembers the melody switch, says so in the one-line summary, and carries it in a recipe link (owner, 2026-12-11)', () => {
+    const withMelody = { ...defaultPrefs(true), melody: true };
+    expect(parseBook(JSON.parse(JSON.stringify(withLast(emptyBook(true), withMelody))), true).last.melody).toBe(true);
+    // a copy stored before the switch existed opens with it off
+    const { melody: _gone, ...old } = defaultPrefs(true);
+    expect(parseBook({ last: old, presets: [] }, true).last.melody).toBe(false);
+    expect(parseBook({ last: { ...old, melody: 'yes' }, presets: [] }, true).last.melody).toBe(false);
+    expect(describePrefs(withMelody)).toContain('with melody');
+    expect(describePrefs(defaultPrefs(true))).not.toContain('melody');
+    expect(recipeQuery(withMelody)).toBe('make=week&n=7&melody=1');
+    expect(recipeFromQuery('?make=week&n=7&melody=1', true)).toEqual(withMelody);
+    expect(recipeFromQuery('?make=week&n=7', true)?.melody).toBe(false);
+  });
+
   const flip = { ...defaultPrefs(true), format: 'flip' as const, count: 3, won: true, speed: 1.25 };
 
   it('writes a short, readable query: what to make and how many, then only what differs', () => {
