@@ -1954,6 +1954,106 @@ try {
     await mctx.close();
   }
 
+  // ---- THE FULL MUSIC (owner, 2026-12-12: "Add more variations to the generative music engine ...
+  // Never too busy, but once in 30s or so the key changes, there is another 2 different sounding
+  // instruments inspired by different analog synthesisors ... Slight retro color style vinyl crack
+  // and very slight wobble on the master of the whole music") --------------------------------------
+  {
+    const sctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const sp = await sctx.newPage();
+    const scoreErrors: string[] = [];
+    sp.on('pageerror', (e) => scoreErrors.push(e.message));
+    await sp.goto(`http://localhost:${port}/`);
+    await sp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+    // THE SWITCH: in Options after "Melody", off until it is switched on, remembered after
+    await openRecipe(sp);
+    const scoreSwitch = sp.getByLabel(/^Full music/);
+    check((await scoreSwitch.count()) === 1 && !(await scoreSwitch.isChecked()), 'Options has a "Full music" switch, and it is off until the owner turns it on');
+    const scoreRowBox = await sp.locator('label.st-switch', { hasText: 'Full music' }).boundingBox();
+    check(!!scoreRowBox && scoreRowBox.height >= 44, `its row is a full touch target (${Math.round(scoreRowBox?.height ?? 0)}px)`);
+    await sp.locator('label.st-switch', { hasText: 'Full music' }).click();
+    check(await scoreSwitch.isChecked(), 'a tap turns it on');
+    check(/full music/.test((await sp.textContent('.st-recipe-line')) ?? ''), 'and the line under the key says "full music"');
+    await sp.reload();
+    await sp.waitForFunction(() => !!(window as unknown as { __studio?: Door }).__studio?.ready, null, { timeout: 90_000 });
+    await openRecipe(sp);
+    check(await sp.getByLabel(/^Full music/).isChecked(), 'the switch is remembered on the next visit');
+
+    // THE SOUND ITSELF, from the page's own mixer
+    await sp.evaluate(ESBUILD_SHIM);
+    const full = await sp.evaluate(async (root) => {
+      const A = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/audio.ts`);
+      const M = await import(/* @vite-ignore */ `/@fs${root}src/studio/melody.ts`);
+      const S = await import(/* @vite-ignore */ `/@fs${root}src/music/score.ts`);
+      const K = await import(/* @vite-ignore */ `/@fs${root}src/music/keys.ts`);
+      const clip = (number: number, durationMs: number, cues: number): { durationMs: number; number: number; loop: boolean; sounds: { name: string; at: number; step: number }[] } => ({
+        durationMs, number, loop: true, sounds: Array.from({ length: cues }, (_, i) => ({ name: 'paint', at: 900 + i * 2300, step: i % 5 })),
+      });
+      const one = clip(3, 12_000, 5);
+      const plain = await A.mixSound(one);
+      const music = await A.mixSound(one, { score: true });
+      const again = await A.mixSound(one, { score: true });
+      // with both switches on, the full music wins: there is one music, never two
+      const both = await A.mixSound(one, { score: true, melody: true });
+      let same = true;
+      let bothSame = true;
+      let added = 0;
+      for (let i = 0; i < music.channels[0].length; i++) {
+        if (music.channels[0][i] !== again.channels[0][i]) same = false;
+        if (music.channels[0][i] !== both.channels[0][i]) bothSame = false;
+        added += (music.channels[0][i] - plain.channels[0][i]) ** 2;
+      }
+      const layer = (await A.renderScoreLayer(one)) as Float32Array[];
+      let layerPeak = 0;
+      for (const v of layer[0]!) layerPeak = Math.max(layerPeak, Math.abs(v));
+      // what is in it: the notes of each instrument, and the keys it passes through
+      const plan = S.planClip(one.durationMs, M.leadSeed(one), true);
+      const parts = S.partsOf(plan);
+      const other = clip(4, 12_000, 7);
+      const otherParts = S.partsOf(S.planClip(other.durationMs, M.leadSeed(other), true));
+      const tell = (ps: { bed: { semis: number }[]; lead: { semis: number }[]; pad: { semis: number }[]; pluck: { semis: number }[] }): string =>
+        [ps.bed, ps.lead, ps.pad, ps.pluck].map((p) => p.map((t) => t.semis).join(' ')).join(' / ');
+      // a clip long enough for a key change (owner: "once in 30s or so the key changes")
+      const lengthy = clip(5, 30_000, 9);
+      const longPlan = S.planClip(lengthy.durationMs, M.leadSeed(lengthy), true);
+      let stall = 0;
+      let last = performance.now();
+      const tick = setInterval(() => {
+        const now = performance.now();
+        stall = Math.max(stall, now - last);
+        last = now;
+      }, 5);
+      const began = performance.now();
+      const longLayer = (await A.renderScoreLayer(lengthy)) as Float32Array[];
+      const layerMs = performance.now() - began;
+      stall = Math.max(stall, performance.now() - last);
+      clearInterval(tick);
+      const voices = (ps: { lead: unknown[]; pad: unknown[]; pluck: unknown[] }): number => [ps.lead, ps.pad, ps.pluck].filter((p) => p.length > 0).length;
+      return {
+        stall, layerMs, same, bothSame,
+        plain: { lufs: plain.lufs, peak: plain.peakDb }, music: { lufs: music.lufs, peak: music.peakDb },
+        addedDb: 10 * Math.log10(added / music.channels[0].length + 1e-20),
+        bed: parts.bed.length, voices: voices(parts), notes: parts.lead.length + parts.pluck.length + parts.pad.length, seconds: one.durationMs / 1000,
+        told: tell(parts), otherTold: tell(otherParts),
+        keys: longPlan.sections.map((s: { key: unknown }) => K.keyName(s.key)), scenes: longPlan.sections.map((s: { scene: string }) => s.scene), shortKeys: plan.sections.map((s: { key: unknown }) => K.keyName(s.key)),
+        seam: Math.abs(layer[0]![0]! - layer[0]![layer[0]!.length - 1]!) / layerPeak, layerLength: layer[0]!.length, clipLength: music.channels[0].length,
+        longLength: longLayer[0]!.length, stereo: layer.length,
+      };
+    }, ROOT);
+    check(Math.abs(full.music.lufs + 14) <= 0.5 && full.music.peak <= -1.4, `with the full music the clip is still at the social level and under the ceiling (${full.music.lufs.toFixed(2)} LUFS, peak ${full.music.peak.toFixed(2)}; without: ${full.plain.lufs.toFixed(2)})`);
+    check(full.addedDb > -60 && full.addedDb < -20, `the music is really there, and stays behind the game's own sounds: what the switch changes sits ${Math.round(-full.addedDb)} dB down`);
+    check(full.same, 'the same clip gets the same music, sample for sample (the preview is the exported sound)');
+    check(full.bothSame, 'with "Melody" on as well there is still one music, not two');
+    check(full.bed >= 6 && full.voices >= 1 && full.notes <= full.seconds, `it is not busy: the bed's ${full.bed} notes and ${full.notes} more from ${full.voices} other instrument${full.voices === 1 ? '' : 's'} in ${full.seconds} s`);
+    check(full.told !== full.otherTold, 'another clip gets other notes');
+    check(full.shortKeys.length === 1 && full.shortKeys[0] === 'F# minor', `a short clip stays in the home key (${full.shortKeys.join(', ')})`);
+    check(full.keys.length === 2 && full.keys[0] === 'F# minor' && full.keys[1] !== full.keys[0] && full.scenes[0] !== full.scenes[1], `a 30-second clip changes key once, and hands over to another instrument (${full.keys.join(' → ')}; ${full.scenes.join(' → ')})`);
+    check(full.stereo === 2 && full.layerLength === full.clipLength && full.longLength === Math.round((30_000 / 1000) * (full.clipLength / 12)) && full.seam < 0.05, `its echoes, room and crackle are folded back onto the start, so a loop has no seam (${full.seam.toFixed(3)})`);
+    check(full.stall < 300, `the page stays free while a 30-second clip's music is worked out (longest pause ${Math.round(full.stall)} ms of ${Math.round(full.layerMs)} ms)`);
+    check(scoreErrors.length === 0, `no page errors (${scoreErrors.join(' | ')})`);
+    await sctx.close();
+  }
+
   // ---- A REAL EXPORT, through the same door the command line uses ---------------------------
   const made = await page.evaluate(async () => {
     const studio = (window as unknown as { __studio: Door & { plan: (n: number, s: unknown, d: string) => { clips: { format: string; momentIds: string[]; number: number; hookVariant: number }[] } } }).__studio;
@@ -1988,7 +2088,9 @@ try {
     const cover = atob(studio.read(`${out.name}.jpg`, 0, 3)).charCodeAt(0);
     // and once more with the melody on (owner, 2026-12-11): the same clip, the same checks
     const tuned = await studio.run({ ...clip, fps: 30, melody: true });
-    return { ...out, head, size, cover, coverShot, tuned: { lufs: tuned.lufs, peakDb: tuned.peakDb, frames: tuned.frames, ok: tuned.checks.every((c) => c.ok), bytes: studio.size(`${tuned.name}.mp4`) }, quick: { frames: quick.frames, durationMs: quick.durationMs, ok: quick.checks.every((c) => c.ok) } };
+    // and with the full music (owner, 2026-12-12)
+    const scored = await studio.run({ ...clip, fps: 30, score: true });
+    return { ...out, head, size, cover, coverShot, scored: { lufs: scored.lufs, peakDb: scored.peakDb, frames: scored.frames, ok: scored.checks.every((c) => c.ok), bytes: studio.size(`${scored.name}.mp4`) }, tuned: { lufs: tuned.lufs, peakDb: tuned.peakDb, frames: tuned.frames, ok: tuned.checks.every((c) => c.ok), bytes: studio.size(`${tuned.name}.mp4`) }, quick: { frames: quick.frames, durationMs: quick.durationMs, ok: quick.checks.every((c) => c.ok) } };
   });
   check(made.head.slice(4, 8) === 'ftyp', 'the export is an MP4 file');
   check(made.frames === Math.round((made.durationMs / 1000) * 30), `every frame was encoded (${made.frames})`);
@@ -2003,6 +2105,7 @@ try {
   check(made.checks.every((c) => c.ok), 'the exported clip passes its own pre-flight check');
   check(made.quick.durationMs === Math.round(made.durationMs / 1.5) && made.quick.frames === Math.round((made.quick.durationMs / 1000) * 30) && made.quick.ok, `at 1.5× speed the same clip is ${(made.quick.durationMs / 1000).toFixed(1)} s instead of ${(made.durationMs / 1000).toFixed(1)} s, in ${made.quick.frames} frames, and passes its check`);
   check(made.tuned.lufs !== null && Math.abs(made.tuned.lufs + 14) <= 1.5 && made.tuned.peakDb !== null && made.tuned.peakDb <= -1.4 && made.tuned.ok && made.tuned.frames === made.frames && made.tuned.bytes > 500_000, `exported with the melody on, the same clip is still ready to post (${made.tuned.lufs} LUFS, peak ${made.tuned.peakDb})`);
+  check(made.scored.lufs !== null && Math.abs(made.scored.lufs + 14) <= 1.5 && made.scored.peakDb !== null && made.scored.peakDb <= -1.4 && made.scored.ok && made.scored.frames === made.frames && made.scored.bytes > 500_000, `exported with the full music, the same clip is still ready to post (${made.scored.lufs} LUFS, peak ${made.scored.peakDb})`);
   check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   console.log(`content-studio: ${checks} checks passed`);
 } finally {

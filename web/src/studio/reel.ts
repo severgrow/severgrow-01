@@ -31,6 +31,7 @@ export type ReelHooks = {
   setSound: (on: boolean) => void;
   bed: () => boolean;
   melody: () => boolean;
+  score: () => boolean;
   onOpen: () => void;
   onClose: () => void;
   /** A clip has just started (the page's clock is told, so it never sleeps through it). */
@@ -133,7 +134,7 @@ export const mountReel = (hooks: ReelHooks): Reel => {
   const mixOf = (script: ClipScript): Promise<AudioBuffer | null> => {
     let p = mixes.get(script);
     if (!p) {
-      p = mixSound(script, { bed: hooks.bed(), melody: hooks.melody() }).then((done) => {
+      p = mixSound(script, { bed: hooks.bed(), melody: hooks.melody(), score: hooks.score() }).then((done) => {
         if (!audio) return null;
         const buffer = audio.createBuffer(2, done.channels[0]!.length, MIX_SAMPLE_RATE);
         buffer.copyToChannel(done.channels[0] as Float32Array<ArrayBuffer>, 0);

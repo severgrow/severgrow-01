@@ -205,7 +205,7 @@ export const roomWet = (send: Float32Array, sampleRate: number, seconds: number)
 export const LEAD_ROOM = Object.freeze({ send: 0.5, sendLowpass: 3200, highpass: 150, seconds: 6 });
 
 /** A second-order filter (the usual "cookbook" low-pass or high-pass, no peak at the corner), run over `x`. */
-const secondOrder = (x: Float32Array, kind: 'lowpass' | 'highpass', hz: number, sampleRate: number): Float32Array => {
+export const secondOrder = (x: Float32Array, kind: 'lowpass' | 'highpass', hz: number, sampleRate: number): Float32Array => {
   const w = (2 * Math.PI * Math.min(hz, sampleRate * 0.45)) / sampleRate;
   const cos = Math.cos(w);
   const alpha = Math.sin(w) / (2 * Math.SQRT1_2);

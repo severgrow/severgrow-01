@@ -129,8 +129,8 @@ const SHORTS: readonly Cell[] = Object.freeze([
 const BLEND: Readonly<Record<number, number>> = Object.freeze({ 0: 0.7, 2: 0.1, 3: 1.35, 4: 1.35, 5: 0.85, 7: 1.1, 8: 1.25, 9: 1.25, 10: 0.14 });
 
 /** Where a phrase may stop: home (F sharp, A) or open (B, C sharp, E), as places in the five-note scale. */
-const HOME: readonly number[] = [0, 1];
-const OPEN: readonly number[] = [3, 4, 2];
+const HOME_PLACES: readonly number[] = [0, 1];
+const OPEN_PLACES: readonly number[] = [3, 4, 2];
 
 const rng = (seed: number): (() => number) => {
   let a = seed >>> 0;
@@ -183,6 +183,18 @@ export type LeadOptions = {
   seed?: number;
   /** Which of the bed's phrases plays under it (the clip's number, as `bedNotes` takes it). */
   pick?: number;
+  /**
+   * FOR THE SCORE (src/music/): another key and another bed. `scale` is the key's five notes as
+   * semitones above the root, rising; `home` and `open` are the places in it a phrase may stop on;
+   * `bed` is the bed's own steps under this stretch (-1 a rest), one per bed note; `grid` fixes the
+   * number of bed notes and their length instead of working them out from the duration. Left out,
+   * everything is the game's one key and the clip's own bed, exactly as before.
+   */
+  scale?: readonly number[];
+  home?: readonly number[];
+  open?: readonly number[];
+  bed?: readonly number[];
+  grid?: { notes: number; noteMs: number };
 };
 
 /**
@@ -190,8 +202,16 @@ export type LeadOptions = {
  * two always fall together.
  */
 export const leadNotes = (durationMs: number, o: LeadOptions = {}): LeadNote[] => {
-  const { notes: bedCount, noteMs } = bedTempo(durationMs);
+  const { notes: bedCount, noteMs } = o.grid ?? bedTempo(durationMs);
   const total = bedCount * LEAD.slots;
+  const scale = o.scale ?? LEAD.key;
+  const HOME: readonly number[] = o.home ?? HOME_PLACES;
+  const OPEN: readonly number[] = o.open ?? OPEN_PLACES;
+  /** Semitones of scale step `n` above the root, in this stretch's key. */
+  const leadSemis = (n: number): number => {
+    const i = Math.round(n);
+    return 12 * Math.floor(i / 5) + scale[((i % 5) + 5) % 5]!;
+  };
   if (durationMs < LEAD.minMs || bedCount < 3) return [];
   const rand = rng((o.seed ?? 1) ^ 0x51ed270b);
   const slotMs = noteMs / LEAD.slots;
@@ -203,7 +223,7 @@ export const leadNotes = (durationMs: number, o: LeadOptions = {}): LeadNote[] =
     const i = Math.floor(slot / LEAD.slots);
     for (let back = 0; back < BED.notesPerPhrase * 2; back++) {
       const k = (((i - back) % bedCount) + bedCount) % bedCount;
-      const step = bedPhrase[k % BED.notesPerPhrase]!;
+      const step = o.bed ? (o.bed[k % o.bed.length] ?? -1) : bedPhrase[k % BED.notesPerPhrase]!;
       if (step >= 0) return step;
     }
     return 0;

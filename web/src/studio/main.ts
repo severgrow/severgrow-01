@@ -498,6 +498,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     setSound: (on) => setPageSounds(on),
     bed: () => bedOn(),
     melody: () => melodyOn(),
+    score: () => scoreOn(),
     onOpen: () => {
       document.documentElement.classList.add('st-detail-open');
       wake();
@@ -637,6 +638,11 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const melodyRow = toggle('Melody', 'A quiet tune on top, new for every clip.', start.melody);
   const melodyBox = melodyRow.input;
   const melodyOn = (): boolean => melodyBox.checked;
+  // THE FULL MUSIC (owner, 2026-12-12): the whole score of src/music in place of those two: more
+  // instruments taking turns, a key change in the longer clips, a record's crackle and wobble
+  const scoreRow = toggle('Full music', 'More instruments, key changes, a record\'s crackle. Replaces the two above.', start.score);
+  const scoreBox = scoreRow.input;
+  const scoreOn = (): boolean => scoreBox.checked;
   // won games first: their clips end on the planet (the board becomes a tile and lands there)
   const wonRow = toggle('Won games first', 'They end on the planet.', start.won);
   const wonBox = wonRow.input;
@@ -659,6 +665,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     fps: fpsSelect.value === '60' ? 60 : 30,
     bed: bedBox.checked,
     melody: melodyBox.checked,
+    score: scoreBox.checked,
     won: wonBox.checked,
     exciting: excitingBox.checked,
     sets: setsBox.checked,
@@ -733,6 +740,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     fpsSelect.value = String(p.fps);
     bedBox.checked = p.bed;
     melodyBox.checked = p.melody;
+    scoreBox.checked = p.score;
     wonBox.checked = p.won;
     excitingBox.checked = p.exciting;
     setsBox.checked = p.sets;
@@ -745,7 +753,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     for (const i of items) i.t0 = galleryClock;
     remember();
   });
-  for (const box of [bedBox, melodyBox, wonBox, excitingBox, setsBox]) box.addEventListener('change', remember);
+  for (const box of [bedBox, melodyBox, scoreBox, wonBox, excitingBox, setsBox]) box.addEventListener('change', remember);
 
   // PRESETS: a few starting recipes, then the ones kept on this device under a name
   const presetRow = h('div', { class: 'st-presets', role: 'group', 'aria-label': 'Presets' });
@@ -774,11 +782,11 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   function paintPresets(): void {
     const now = current();
     const chip = (name: string, prefs: StudioPrefs, kept: boolean): HTMLElement => {
-      const on = same(now, { ...prefs, sets: kept ? prefs.sets : now.sets, bed: kept ? prefs.bed : now.bed, melody: kept ? prefs.melody : now.melody, speed: kept ? prefs.speed : now.speed, fps: kept ? prefs.fps : now.fps });
+      const on = same(now, { ...prefs, sets: kept ? prefs.sets : now.sets, bed: kept ? prefs.bed : now.bed, melody: kept ? prefs.melody : now.melody, score: kept ? prefs.score : now.score, speed: kept ? prefs.speed : now.speed, fps: kept ? prefs.fps : now.fps });
       const use = h('button', { type: 'button', class: `btn ghost st-btn st-chip${on ? ' on' : ''}`, title: describePrefs(prefs), 'aria-pressed': String(on), text: name });
       // a starting recipe sets what to make; it keeps the owner's own sound, speed, frame rate and sets
       use.addEventListener('click', () => {
-        apply(kept ? prefs : { ...prefs, sets: now.sets, bed: now.bed, melody: now.melody, speed: now.speed, fps: now.fps });
+        apply(kept ? prefs : { ...prefs, sets: now.sets, bed: now.bed, melody: now.melody, score: now.score, speed: now.speed, fps: now.fps });
       });
       if (!kept) return use;
       const drop = h('button', { type: 'button', class: 'btn ghost st-btn st-chip-drop', 'aria-label': `Remove the preset ${name}`, text: '×' });
@@ -915,7 +923,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   };
 
   const exportOne = async (script: ClipScript, silent: boolean, label: string, onProgress?: (fraction: number, what: string) => void): Promise<ExportResult> =>
-    exportClip(script, { fps: Number(fpsSelect.value) === 60 ? 60 : 30, silent, bed: bedOn(), melody: melodyOn(), speed: speed(), onProgress: onProgress ?? ((p, what) => note(`${label}: ${what} (${Math.round(p * 100)}%)`)) });
+    exportClip(script, { fps: Number(fpsSelect.value) === 60 ? 60 : 30, silent, bed: bedOn(), melody: melodyOn(), score: scoreOn(), speed: speed(), onProgress: onProgress ?? ((p, what) => note(`${label}: ${what} (${Math.round(p * 100)}%)`)) });
 
   // ---- share to TikTok or Instagram ------------------------------------------------------------
   // ONE VIDEO PER CLIP, made once and used by every button (owner, 2026-12-06: "rethink how to do it
@@ -925,7 +933,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   // speed, background notes), so a change of speed makes a new one instead of sharing the old.
   type Made = { file: File; bytes: Uint8Array; sound: ExportResult['sound'] };
   const made = new WeakMap<ClipScript, Map<string, Made>>();
-  const videoKey = (): string => `${Number(fpsSelect.value) === 60 ? 60 : 30}|${speed()}|${bedOn() ? 1 : 0}${melodyOn() ? 'm' : ''}`;
+  const videoKey = (): string => `${Number(fpsSelect.value) === 60 ? 60 : 30}|${speed()}|${bedOn() ? 1 : 0}${melodyOn() ? 'm' : ''}${scoreOn() ? 's' : ''}`;
   const madeFor = (item: Item): Made | undefined => made.get(item.script)?.get(videoKey());
   /** The video being made now, for the buttons' progress. */
   let making: { item: Item; percent: number; step: string } | null = null;
@@ -1138,7 +1146,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const recipe = h('section', { id: 'st-recipe', class: 'st-controls st-recipe', 'aria-label': 'What to make', hidden: true },
     h('div', { class: 'st-group st-group-what' }, formatSelect.el, formatNote),
     h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'How many' }), countSelect.el),
-    h('div', { class: 'st-switches' }, excitingRow.row, wonRow.row, setsRow.row, bedRow.row, melodyRow.row),
+    h('div', { class: 'st-switches' }, excitingRow.row, wonRow.row, setsRow.row, bedRow.row, melodyRow.row, scoreRow.row),
     h('details', { class: 'st-more' }, h('summary', { text: 'More options' }),
       h('div', { class: 'st-more-grid' },
         h('div', { class: 'st-group' }, h('span', { class: 'st-label', text: 'Moves in a clip' }), movesSelect.el),
@@ -1194,7 +1202,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
   const covers = new WeakMap<ClipScript, File>();
   let audio: AudioContext | null = null;
   let voice: AudioBufferSourceNode | null = null;
-  let mixed: { script: ClipScript; buffer: AudioBuffer; lufs: number; peakDb: number; bed: boolean; melody: boolean; speed: number } | null = null;
+  let mixed: { script: ClipScript; buffer: AudioBuffer; lufs: number; peakDb: number; bed: boolean; melody: boolean; score: boolean; speed: number } | null = null;
   const big = h('canvas', { class: 'st-big', width: 720, height: 1280 });
   const scrub = h('input', { type: 'range', class: 'st-scrub', min: 0, max: 1000, value: 0, 'aria-label': 'Time in the clip' });
   const side = h('div', { class: 'st-side' });
@@ -1219,17 +1227,18 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
     voice.start(0, Math.min(mixed.buffer.duration - 0.01, clipTime / mixed.speed / 1000));
   };
   const ensureMix = async (item: Item): Promise<void> => {
-    if (mixed?.script === item.script && mixed.bed === bedOn() && mixed.melody === melodyOn() && mixed.speed === speed()) return;
+    if (mixed?.script === item.script && mixed.bed === bedOn() && mixed.melody === melodyOn() && mixed.score === scoreOn() && mixed.speed === speed()) return;
     const withBed = bedOn();
     const withMelody = melodyOn();
+    const withScore = scoreOn();
     const at = speed();
-    const done = await mixSound(soundAtSpeed(item.script, at), { bed: withBed, melody: withMelody });
+    const done = await mixSound(soundAtSpeed(item.script, at), { bed: withBed, melody: withMelody, score: withScore });
     const ctx = audio ?? new AudioContext({ sampleRate: MIX_SAMPLE_RATE });
     audio = ctx;
     const buffer = ctx.createBuffer(2, done.channels[0]!.length, MIX_SAMPLE_RATE);
     buffer.copyToChannel(done.channels[0] as Float32Array<ArrayBuffer>, 0);
     buffer.copyToChannel(done.channels[1] as Float32Array<ArrayBuffer>, 1);
-    if (open === item) mixed = { script: item.script, buffer, lufs: done.lufs, peakDb: done.peakDb, bed: withBed, melody: withMelody, speed: at };
+    if (open === item) mixed = { script: item.script, buffer, lufs: done.lufs, peakDb: done.peakDb, bed: withBed, melody: withMelody, score: withScore, speed: at };
   };
 
   const paintDetail = (dt: number): void => {
@@ -1882,7 +1891,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
 
   // ---- the command-line exporter's door (scripts/studio-export.ts drives this in headless Chromium)
   const files = new Map<string, Uint8Array>();
-  type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps?: 30 | 60; silent?: boolean; answer?: boolean; bed?: boolean; melody?: boolean; planetEnding?: boolean; speed?: number; set?: string };
+  type Spec = { format: FormatId; momentIds: string[]; number: number; hookVariant: number; fps?: 30 | 60; silent?: boolean; answer?: boolean; bed?: boolean; melody?: boolean; score?: boolean; planetEnding?: boolean; speed?: number; set?: string };
   (window as unknown as { __studio: unknown }).__studio = {
     ready: true,
     /** The page's own sounds and the showcase, for the browser suite. */
@@ -1912,7 +1921,7 @@ export const mountStudio = async (root: HTMLElement, hooks: StudioHooks): Promis
       const moments = spec.momentIds.map(find).filter((m): m is Moment => !!m);
       const script = spec.answer ? buildAnswerScript(moments[0]!, spec.number) : buildScript(spec.format, moments, { number: spec.number, hookVariant: spec.hookVariant, planetEnding: spec.planetEnding !== false, set: isClipSet(spec.set) ? spec.set : null });
       const at = cleanSpeed(spec.speed);
-      const out = await exportClip(script, { fps: spec.fps ?? 30, silent: !!spec.silent, bed: spec.bed !== false, melody: spec.melody === true, speed: at });
+      const out = await exportClip(script, { fps: spec.fps ?? 30, silent: !!spec.silent, bed: spec.bed !== false, melody: spec.melody === true, score: spec.score === true, speed: at });
       const name = `${script.id}${spec.answer ? '-answer' : ''}${spec.silent ? '-silent' : ''}`;
       files.set(`${name}.mp4`, out.mp4);
       files.set(`${name}.jpg`, out.cover);

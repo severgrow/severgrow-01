@@ -17,6 +17,8 @@ import { LEAD, leadSeed } from '../../../src/studio/melody.js';
 import { LEAD_TAIL, leadLayer } from '../../../src/studio/synth.js';
 import type { LeadReply, LeadRequest } from './lead.worker.js';
 import { roomImpulse } from '../../../src/studio/room.js';
+import { SCORE_LUFS, clipScore } from '../../../src/music/render.js';
+import type { ScoreReply, ScoreRequest } from './score.worker.js';
 
 export const isPaletteName = (name: string): name is PaletteName => Object.prototype.hasOwnProperty.call(PALETTE, name);
 
@@ -200,11 +202,40 @@ export const renderLeadLayer = (script: SoundScript): Promise<Float32Array[] | n
   });
 };
 
+/**
+ * THE FULL MUSIC (owner, 2026-12-12): the score of src/music for this clip: its own bed, the melody,
+ * a pad and a pluck taking turns, a key change when the clip is long enough, and the record's
+ * finish over all of it. Plain maths, worked out off the page's thread (score.worker.ts); where a
+ * worker cannot start, here on the page instead. The same clip always gets the same music.
+ */
+export const renderScoreLayer = (script: SoundScript): Promise<Float32Array[]> => {
+  const request: ScoreRequest = { durationMs: script.durationMs, seed: leadSeed(script), loop: script.loop !== false, sampleRate: MIX_SAMPLE_RATE };
+  const here = (): Float32Array[] => clipScore(request.durationMs, request.seed, request.sampleRate, { loop: request.loop });
+  return new Promise((resolve) => {
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('./score.worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      resolve(here());
+      return;
+    }
+    const end = (layer: Float32Array[]): void => {
+      worker.terminate();
+      resolve(layer);
+    };
+    worker.onmessage = (event: MessageEvent<ScoreReply>): void => end(event.data.channels);
+    worker.onerror = (): void => end(here());
+    worker.postMessage(request);
+  });
+};
+
 export type MixOptions = {
   /** Leave the quiet background notes out. */
   bed?: boolean;
   /** Add the melody over them (off unless asked for). */
   melody?: boolean;
+  /** The full music instead of those two (off unless asked for). */
+  score?: boolean;
 };
 
 /** The finished sound: mixed, brought to the social loudness target, the bed (and the melody, when asked for) laid under it, edges faded. */
@@ -215,10 +246,14 @@ export const mixSound = async (script: SoundScript, o: MixOptions = {}): Promise
   // browser's own render of a room changes when anything else is working at the same moment
   // (measured in WebKit: the same clip twice came out 18 dB apart with the melody's thread running
   // beside it, and identical to -130 dB in turn).
-  const lead = o.melody === true ? await renderLeadLayer(script) : null;
+  // THE FULL MUSIC takes the place of both: one layer, already balanced and finished, laid under the
+  // clip's sounds at its own level and stepping back under them like the score above.
+  const score = o.score === true ? await renderScoreLayer(script) : null;
+  const lead = !score && o.melody === true ? await renderLeadLayer(script) : null;
   const raw = await renderSound(script);
   let done = master(raw, MIX_SAMPLE_RATE);
-  if (lead) {
+  if (score) done = underscore(done, [{ channels: score, lufs: SCORE_LUFS }], MIX_SAMPLE_RATE, { loop: script.loop });
+  else if (lead) {
     const layers: ScoreLayer[] = [];
     if (o.bed !== false) layers.push({ channels: await renderBed(script, { breathe: true }), lufs: BED.lufs });
     layers.push({ channels: lead, lufs: LEAD.lufs });

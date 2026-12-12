@@ -23,6 +23,12 @@ export type StudioPrefs = {
   bed: boolean;
   /** A quiet melody over those notes, composed afresh for each clip (owner, 2026-12-11). Off until switched on. */
   melody: boolean;
+  /**
+   * THE FULL MUSIC (owner, 2026-12-12): the score of src/music: the bed, the melody, a pad and a
+   * pluck taking turns, a key change in the longer clips, and a record's crackle and wobble over
+   * all of it. It takes the place of the two above. Off until switched on.
+   */
+  score: boolean;
   /** Won games first: their clips end on the planet. */
   won: boolean;
   exciting: boolean;
@@ -36,7 +42,7 @@ export const WEEK_NAME = 'A week (sensible mix)';
 
 /** The page as it always opened. `setsLive` is SETS_LIVE (src/studio/sets.ts). */
 export const defaultPrefs = (setsLive: boolean): StudioPrefs => ({
-  format: 'week', count: 7, moves: 'any', difficulty: 'any', speed: 1, fps: 30, bed: true, melody: false, won: false, exciting: true, sets: setsLive,
+  format: 'week', count: 7, moves: 'any', difficulty: 'any', speed: 1, fps: 30, bed: true, melody: false, score: false, won: false, exciting: true, sets: setsLive,
 });
 export const emptyBook = (setsLive: boolean): PrefsBook => ({ last: defaultPrefs(setsLive), presets: [] });
 
@@ -58,6 +64,7 @@ export const parsePrefs = (raw: unknown, setsLive: boolean): StudioPrefs => {
     fps: oneOf<30 | 60>([30, 60], r.fps, d.fps),
     bed: flag(r.bed, d.bed),
     melody: flag(r.melody, d.melody),
+    score: flag(r.score, d.score),
     won: flag(r.won, d.won),
     exciting: flag(r.exciting, d.exciting),
     sets: flag(r.sets, d.sets),
@@ -107,7 +114,8 @@ export const describePrefs = (p: StudioPrefs): string => {
   if (p.exciting) parts.push('exciting moves only');
   if (p.speed !== 1) parts.push(SPEEDS.find((s) => s.value === p.speed)!.name);
   if (p.fps === 60) parts.push('60 fps');
-  if (p.melody) parts.push('with melody');
+  if (p.score) parts.push('full music');
+  else if (p.melody) parts.push('with melody');
   return parts.join(' · ');
 };
 
@@ -122,11 +130,11 @@ export const STARTERS: readonly Preset[] = Object.freeze([
 // ---- A RECIPE IN A LINK (owner, 2026-12-09, idea 6) ------------------------------------------------
 // `?make=flip&n=3&won=1`: what to make and how many always, then only what differs from the page as
 // it first opens. Read field by field like a stored copy: a wrong value takes the default.
-const KEYS = ['make', 'n', 'moves', 'level', 'speed', 'fps', 'notes', 'melody', 'won', 'exciting', 'sets'] as const;
+const KEYS = ['make', 'n', 'moves', 'level', 'speed', 'fps', 'notes', 'melody', 'score', 'won', 'exciting', 'sets'] as const;
 const bit = (on: boolean): string => (on ? '1' : '0');
 const valuesOf = (p: StudioPrefs): Record<(typeof KEYS)[number], string> => ({
   make: p.format, n: String(p.count), moves: p.moves, level: p.difficulty, speed: String(p.speed), fps: String(p.fps),
-  notes: bit(p.bed), melody: bit(p.melody), won: bit(p.won), exciting: bit(p.exciting), sets: bit(p.sets),
+  notes: bit(p.bed), melody: bit(p.melody), score: bit(p.score), won: bit(p.won), exciting: bit(p.exciting), sets: bit(p.sets),
 });
 
 /** The query part of a recipe link (no "?"). */
@@ -150,6 +158,7 @@ export const recipeFromQuery = (search: string, setsLive: boolean): StudioPrefs 
     fps: Number(q.get('fps')),
     bed: flagOf('notes'),
     melody: flagOf('melody'),
+    score: flagOf('score'),
     won: flagOf('won'),
     exciting: flagOf('exciting'),
     sets: flagOf('sets'),

@@ -96,17 +96,17 @@ export const ECHO = Object.freeze({
   /** How much of the left repeat is heard on the right and the other way: 0 is hard left and right. */
   cross: 0.3,
 });
-export type Echo = typeof ECHO;
+export type Echo = { readonly [K in keyof typeof ECHO]: number };
 
 /** A cheap, exactly repeatable tanh: the same bits in every engine (Math.tanh is not promised to be). */
-const soft = (x: number): number => {
+export const soft = (x: number): number => {
   if (x >= 3) return 1;
   if (x <= -3) return -1;
   const x2 = x * x;
   return (x * (27 + x2)) / (27 + 9 * x2);
 };
 
-const lcg = (seed: number): (() => number) => {
+export const lcg = (seed: number): (() => number) => {
   let s = (seed ^ 0x2545f491) >>> 0 || 1;
   return () => {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
@@ -134,7 +134,7 @@ const HALF: Float64Array = (() => {
 const LIVE: number[] = Array.from(HALF, (t, i) => (Math.abs(t) > 1e-12 ? i : -1)).filter((i) => i >= 0);
 
 /** The step a sawtooth takes at its wrap, smoothed over one sample either side (polyBLEP). */
-const blep = (t: number, dt: number): number => {
+export const blep = (t: number, dt: number): number => {
   if (t < dt) {
     const x = t / dt;
     return x + x - x * x - 1;

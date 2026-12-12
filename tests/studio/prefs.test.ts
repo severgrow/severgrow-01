@@ -12,7 +12,8 @@ describe('studio settings: what is remembered', () => {
   it('starts from the page as it always opened: a week of 7, exciting moves only, background notes on', () => {
     const p = defaultPrefs(true);
     // (the melody, added 2026-12-11, is off until the owner switches it on)
-    expect(p).toEqual({ format: 'week', count: 7, moves: 'any', difficulty: 'any', speed: 1, fps: 30, bed: true, melody: false, won: false, exciting: true, sets: true });
+    // (and so is the full music, added 2026-12-12: one more switch, the page still opens as it did)
+    expect(p).toEqual({ format: 'week', count: 7, moves: 'any', difficulty: 'any', speed: 1, fps: 30, bed: true, melody: false, score: false, won: false, exciting: true, sets: true });
     expect(defaultPrefs(false).sets).toBe(false);
   });
 
@@ -94,6 +95,22 @@ describe('studio recipe links', () => {
     expect(recipeQuery(withMelody)).toBe('make=week&n=7&melody=1');
     expect(recipeFromQuery('?make=week&n=7&melody=1', true)).toEqual(withMelody);
     expect(recipeFromQuery('?make=week&n=7', true)?.melody).toBe(false);
+  });
+
+  it('remembers the full-music switch, says so in the summary, and carries it in a recipe link (owner, 2026-12-12)', () => {
+    const withScore = { ...defaultPrefs(true), score: true };
+    expect(parseBook(JSON.parse(JSON.stringify(withLast(emptyBook(true), withScore))), true).last.score).toBe(true);
+    // a copy stored before the switch existed opens with it off
+    const { score: _gone, ...old } = defaultPrefs(true);
+    expect(parseBook({ last: old, presets: [] }, true).last.score).toBe(false);
+    expect(parseBook({ last: { ...old, score: 1 }, presets: [] }, true).last.score).toBe(false);
+    expect(describePrefs(withScore)).toContain('full music');
+    // (it takes the melody's place, so the line says one or the other)
+    expect(describePrefs({ ...withScore, melody: true })).not.toContain('with melody');
+    expect(describePrefs(defaultPrefs(true))).not.toContain('music');
+    expect(recipeQuery(withScore)).toBe('make=week&n=7&score=1');
+    expect(recipeFromQuery('?make=week&n=7&score=1', true)).toEqual(withScore);
+    expect(recipeFromQuery('?make=week&n=7', true)?.score).toBe(false);
   });
 
   const flip = { ...defaultPrefs(true), format: 'flip' as const, count: 3, won: true, speed: 1.25 };
