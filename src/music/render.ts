@@ -8,13 +8,13 @@
 // The levels between the voices are fixed numbers (`MIX`), set by measurement and pinned by a test,
 // so the endless score in the game keeps one balance from section to section. Everything here is
 // plain maths: the same seed gives the same samples in Node, in Chromium and on the iPhone's engine.
-import { foldTail } from '../studio/ambience.js';
-import { LEAD } from '../studio/melody.js';
-import { ECHO, renderVoice, tapeEcho } from '../studio/synth.js';
-import type { Echo } from '../studio/synth.js';
-import { roomWet, secondOrder } from '../studio/room.js';
+import { foldTail } from './bed.js';
+import { LEAD } from './melody.js';
+import { ECHO, renderVoice, tapeEcho } from './synth.js';
+import type { Echo } from './synth.js';
+import { roomWet, secondOrder } from './room.js';
 import { partsOf, planClip, planStream } from './score.js';
-import type { PartName, Parts, Plan, Tone } from './score.js';
+import type { PartName, Parts, Plan, Style, Tone } from './score.js';
 import { colour, crackle, wobble } from './vinyl.js';
 import { renderGlass, renderPad, renderPluck } from './voices.js';
 import type { VoiceNote } from './voices.js';
@@ -25,12 +25,15 @@ export const MIX = Object.freeze({
   lead: 0.164,
   pad: 0.0443,
   pluck: 0.229,
+  /** The arp is the pluck's voice played softly, a little under the pluck. */
+  arp: 0.165,
   /** How much of the bed is heard directly; the rest of it is the room. */
   bedDry: 0.12,
   /** How much of each other voice is played into the room. */
   leadSend: 0.5,
   padSend: 0.55,
   pluckSend: 0.5,
+  arpSend: 0.45,
   /** The bed's soft low-pass, and how far it breathes (octaves, once every four bars). */
   bedLowpassHz: 1500,
   bedBreath: 0.3,
@@ -46,7 +49,7 @@ export const MIX = Object.freeze({
 });
 
 /** How loud each voice sits beside the bed, in dB (LUFS, measured over a long stretch of each alone). */
-export const LEVELS = Object.freeze({ bed: 0, lead: -4, pad: -7, pluck: -6 });
+export const LEVELS = Object.freeze({ bed: 0, lead: -4, pad: -7, pluck: -6, /** (while it plays: a few bars in a section) */ arp: -7.5 });
 
 /**
  * How loud the whole score sits in a finished clip (the clip is at about -14 LUFS). The bed alone
@@ -54,8 +57,18 @@ export const LEVELS = Object.freeze({ bed: 0, lead: -4, pad: -7, pluck: -6 });
  */
 export const SCORE_LUFS = -26.5;
 
+/**
+ * IN THE GAME (owner, 2026-12-12: "leaving space for fx sounds ... The music shouldn't be too loud
+ * too, background"): the voices that carry a tune step back from the bed and the pad, the band
+ * the game's taps sound in (their notes lie between about 400 and 1200 Hz) is dipped a little, and
+ * the top is rolled off lower, so a tap or a click is always the brightest and nearest thing.
+ */
+export const GAME = Object.freeze({ lead: 0.8, pluck: 0.75, arp: 0.85, dipHz: 900, dipDb: -3, dipQ: 0.7, lowpassHz: 5200 });
+
 /** The pluck's echo: one whole beat, more repeats than the lead's, thinner, further to the sides. */
 export const PLUCK_ECHO: Echo = Object.freeze({ ...ECHO, beats: 1, feedback: 0.46, wet: 0.42, lowpassHz: 2900, highpassHz: 380, cross: 0.15 });
+/** The arp's echo: a dotted eighth, few repeats and quiet, so its rhythm stays clear. */
+export const ARP_ECHO: Echo = Object.freeze({ ...ECHO, beats: 0.75, feedback: 0.3, wet: 0.24, lowpassHz: 2600, highpassHz: 400, cross: 0.2 });
 
 export type RenderOptions = {
   seed?: number;
@@ -69,6 +82,33 @@ export type RenderOptions = {
 
 const hzOf = (semis: number): number => LEAD.rootHz * 2 ** (semis / 12);
 const voiceNotes = (tones: readonly Tone[]): VoiceNote[] => tones.map((t) => ({ at: t.at / 1000, dur: t.ms / 1000, hz: hzOf(t.semis), vel: t.vel }));
+
+/** A bell-shaped cut or lift around `hz`, `db` deep, in place. */
+const bell = (x: Float32Array, hz: number, db: number, q: number, sampleRate: number): void => {
+  const a = 10 ** (db / 40);
+  const w = (2 * Math.PI * hz) / sampleRate;
+  const alpha = Math.sin(w) / (2 * q);
+  const cos = Math.cos(w);
+  const a0 = 1 + alpha / a;
+  const b0 = (1 + alpha * a) / a0;
+  const b1 = (-2 * cos) / a0;
+  const b2 = (1 - alpha * a) / a0;
+  const a2 = (1 - alpha / a) / a0;
+  let x1 = 0;
+  let x2 = 0;
+  let y1 = 0;
+  let y2 = 0;
+  for (let i = 0; i < x.length; i++) {
+    const v = x[i]!;
+    let y = b0 * v + b1 * x1 + b2 * x2 - b1 * y1 - a2 * y2;
+    if (Math.abs(y) < 1e-20) y = 0;
+    x2 = x1;
+    x1 = v;
+    y2 = y1;
+    y1 = y;
+    x[i] = y;
+  }
+};
 
 /** Two one-pole low-passes in a row whose corner moves slowly (the bed's breath). */
 const breathe = (x: Float32Array, sampleRate: number, restHz: number, octaves: number, periodSeconds: number, startSeconds: number): Float32Array => {
@@ -100,6 +140,7 @@ export const renderParts = (parts: Parts, plan: Plan, sampleRate: number, o: Ren
   const n = Math.ceil(seconds * sampleRate);
   const beatMs = plan.noteMs / 2;
   const on = (name: PartName): boolean => o.solo === undefined || o.solo === name;
+  const game = plan.style === 'game';
   const left = new Float32Array(n);
   const right = new Float32Array(n);
   const send = new Float32Array(n);
@@ -131,11 +172,15 @@ export const renderParts = (parts: Parts, plan: Plan, sampleRate: number, o: Ren
   if (on('lead') && parts.lead.length > 0) {
     const played = parts.lead.map((t) => ({ at: t.at / 1000, dur: t.ms / 1000, hz: hzOf(t.semis), vel: t.vel, slide: t.slide === true }));
     const [l, r] = tapeEcho(renderVoice(played, seconds, sampleRate, seed), sampleRate, beatMs * ECHO.beats, seed);
-    add(l, r, MIX.lead, MIX.leadSend, MIX.leadHighpassHz);
+    add(l, r, MIX.lead * (game ? GAME.lead : 1), MIX.leadSend, MIX.leadHighpassHz);
   }
   if (on('pluck') && parts.pluck.length > 0) {
     const [l, r] = tapeEcho(renderPluck(voiceNotes(parts.pluck), seconds, sampleRate, seed), sampleRate, beatMs * PLUCK_ECHO.beats, seed ^ 0x5eed, PLUCK_ECHO);
-    add(l, r, MIX.pluck, MIX.pluckSend, MIX.pluckHighpassHz);
+    add(l, r, MIX.pluck * (game ? GAME.pluck : 1), MIX.pluckSend, MIX.pluckHighpassHz);
+  }
+  if (on('arp') && parts.arp.length > 0) {
+    const [l, r] = tapeEcho(renderPluck(voiceNotes(parts.arp), seconds, sampleRate, seed ^ 0xa49), sampleRate, beatMs * ARP_ECHO.beats, seed ^ 0xa49e, ARP_ECHO);
+    add(l, r, MIX.arp * (game ? GAME.arp : 1), MIX.arpSend, MIX.pluckHighpassHz);
   }
   if (on('pad') && parts.pad.length > 0) {
     const [l, r] = renderPad(voiceNotes(parts.pad), seconds, sampleRate, seed);
@@ -148,6 +193,14 @@ export const renderParts = (parts: Parts, plan: Plan, sampleRate: number, o: Ren
   for (let i = 0; i < n; i++) {
     left[i] = left[i]! + cl[i]!;
     right[i] = right[i]! + cr[i]!;
+  }
+  if (game) {
+    bell(left, GAME.dipHz, GAME.dipDb, GAME.dipQ, sampleRate);
+    bell(right, GAME.dipHz, GAME.dipDb, GAME.dipQ, sampleRate);
+    const dl = secondOrder(left, 'lowpass', GAME.lowpassHz, sampleRate);
+    const dr = secondOrder(right, 'lowpass', GAME.lowpassHz, sampleRate);
+    left.set(dl);
+    right.set(dr);
   }
   if (o.vinyl === false) return [left, right];
   colour([left, right], sampleRate);
@@ -190,8 +243,8 @@ export type StreamSection = {
  * `seconds` after the one before, so a tail rings under the start of the next: echoes, the room and
  * the pad's pivot chord carry straight across. A pure function of the seed and the section's number.
  */
-export const streamSection = (seed: number, index: number, sampleRate: number, o: { vinyl?: boolean; solo?: PartName } = {}): StreamSection => {
-  const plan = planStream(seed, index, 1);
+export const streamSection = (seed: number, index: number, sampleRate: number, o: { vinyl?: boolean; solo?: PartName; style?: Style } = {}): StreamSection => {
+  const plan = planStream(seed, index, 1, o.style ?? 'full');
   const seconds = (plan.notes * plan.noteMs) / 1000;
   const vinyl = o.vinyl !== false;
   const [l, r] = renderParts(partsOf(plan), plan, sampleRate, { seed, vinyl, ...(o.solo ? { solo: o.solo } : {}) });

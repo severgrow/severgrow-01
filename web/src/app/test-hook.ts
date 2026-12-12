@@ -145,8 +145,10 @@ export function mountTestHook(app: TestHookHooks) {
     /** Read-only sound diagnostics: the pre-rendered bank's size and the last cues played. */
     soundBank: () => sound.bankStats(),
     soundLog: () => [...sound.log()],
+    /** Read-only: the game's music (music/player.ts): running, sections alive, the furthest asked for. */
+    music: () => sound.musicStats(),
     /** tests only: play a named cue through the real sound gate (never mutates the game) */
-    soundCue: (name: string) => sound.cue(name),
+    soundCue: (name: string, ...args: unknown[]) => sound.cue(name, ...args),
     /** Test-only feel harness: press latency, frame gaps, long tasks, live animations, RAF jobs. */
     feel: () => feel(scheduler.subscriberCount()),
     /** The speed recorder's summary (platform/speed-watch.ts): taps, the typical worst tap, freezes, start-up. */

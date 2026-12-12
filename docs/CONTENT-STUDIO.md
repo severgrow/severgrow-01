@@ -301,7 +301,8 @@ What makes a move easy to read (all of it only in the studio, none of it in the 
 | Painter | `web/src/studio/render.ts` | `drawFrame(script, art, t)`: one 1080 x 1920 frame for one time. No clock, no state between calls. |
 | Sound | `web/src/studio/audio.ts` | The game's own takes, played by the game's own `RecordedFx` into an OfflineAudioContext at exact cue times, then brought to about -14 LUFS with no sample over -1.5 dBFS. |
 | Background notes | `src/studio/ambience.ts`, `audio.ts` | The game's glass notes (its one key), an octave down, one every two beats at about 90 bpm, in a phrase that returns every four bars, played into a six-second dark room and laid well under the clip (about 13 dB under on a loudness meter, and more than 20 dB under between notes; `BED.lufs` is the one number to turn). The room's tail is folded back onto the start, so a looping clip's bed loops too. A switch on the page ("Background notes") and `--no-bed` leave it out. |
-| Melody | `src/studio/melody.ts`, `src/studio/synth.ts`, `src/studio/room.ts`, `lead.worker.ts`, `audio.ts` | Off unless switched on. One quiet lead over the background notes, composed for each clip on the bed's grid and key, played on an analog-style voice (two oscillators, ladder filter, tape echo) written in plain maths, set in the bed's room at -31 LUFS. See "A melody over the background notes". |
+| Melody | `src/music/melody.ts`, `src/music/synth.ts`, `src/music/room.ts` (the files of those names in `src/studio/` hand them on), `lead.worker.ts`, `audio.ts` | Off unless switched on. One quiet lead over the background notes, composed for each clip on the bed's grid and key, played on an analog-style voice (two oscillators, ladder filter, tape echo) written in plain maths, set in the bed's room at -31 LUFS. See "A melody over the background notes". |
+| Full music | `src/music/` (`render.ts`: `clipScore`), `score.worker.ts`, `audio.ts` | Off unless switched on. The whole score in place of the bed and the melody: more instruments, a key change in a long clip, a record's crackle and wobble. [`MUSIC-ENGINE.md`](MUSIC-ENGINE.md). |
 | Export | `web/src/studio/export.ts` | Frame by frame on a virtual clock into the browser's H.264 encoder (WebCodecs), muxed by `mp4-muxer` (a dev dependency loaded only on this page). |
 | Page | `web/src/studio/main.ts`, `web/content/` | Gallery, detail view, export, post kit, planner. |
 
@@ -777,6 +778,38 @@ and the composer would hand it phrases as they come; neither exists yet, and the
   melody's plain-maths room would end it, and is not done yet.
 - **Not checked:** how it sounds to a person (nobody has listened); a real phone; Safari itself.
 
+## The full music
+
+Owner, 2026-12-12: "Add more variations to the generative music engine we have. Never too busy, but
+once in 30s or so the key changes, there is another 2 different sounding instruments inspired by
+different analog synthesisors ... Slight retro color style vinyl crack and very slight wobble on the
+master of the whole music." The whole design, its ten ideas and the game's side are in
+[`MUSIC-ENGINE.md`](MUSIC-ENGINE.md); this is what the studio got.
+
+**It is a switch, "Full music", in Options after "Melody", and it is OFF until switched on.** On, it
+takes the place of the background notes and the melody (with all three on there is still one music).
+It is remembered, shown in the line under the key ("full music"), carried by a recipe link as
+`score=1` and by the command line as `--score`.
+
+- **What a clip gets:** the bed's glass notes (rebuilt in plain maths from a measurement of the
+  game's recording), and one scene of the score over it: the melody, the melody and the plucked
+  voice taking turns, the pluck alone, or held string-machine chords. A clip of about 19 seconds or
+  more has two scenes and changes key once, at the bar line nearest its middle; a looping clip
+  leads back to the key it started in. Short clips stay in F sharp minor.
+- **The record's finish** is on the music only, never on the game's own sounds: a wobble that fits
+  the loop a whole number of times, the top rolled off, and crackle that loops with the clip.
+- **Level:** the music is laid at -26.5 LUFS under the clip's -14 (`SCORE_LUFS`), and steps back
+  under the clip's own sounds like the bed does.
+- **Worked out in a worker** (`web/src/studio/score.worker.ts`), a couple of seconds for a long
+  clip. All of it is plain maths, so it is the same sample for sample in Chromium and on the iPhone
+  engine (measured: identical), and the same clip always gets the same music.
+
+**Checked** (2026-12-12): `tests/music/` (43 tests: keys, the conductor's rules, each instrument, the
+record, the mix) and the studio's browser suite (17 checks: the switch, 44 px, remembered, the clip
+still at -14 LUFS under -1.5 dB, the same samples twice, one music with every switch on, another
+clip another music, a 30-second clip changes key once, no seam in a loop, the page never stalls
+over 300 ms, a real export with it on). **Not checked:** how it sounds to a person; a real phone.
+
 ## More moments, more extreme, a different deal on every press
 
 Owner, 2026-12-11: "it's still doing the same scenarios over and over again on the /content --- they
@@ -952,6 +985,12 @@ Art Lab is built. The game's bundle never imports it (`web/tests/studio-route.te
 - `web/public/futa04-sw.js`: the game's offline worker steps aside for `/content/` and `/clip/`, as it
   already does for `/art/` (the published root worker gets the same rule from the publisher, above).
 
+The music maths the studio and the game both use (the bed's notes, the melody's composer and voice,
+the room, and the full score) lives in `src/music/`, outside the studio's folders, since 2026-12-12:
+the game's own music is built from it. A change there runs every check, the game's included
+(`scripts/ci-scope.mjs`); `src/studio/melody.ts`, `synth.ts`, `room.ts` and `ambience.ts` hand the
+moved parts on, so the studio's own code reads as before.
+
 ## The formats
 
 Each is 8 to 24 seconds (Two Turns: 12 to 36; Three Turns: 16 to 42; owner, 2026-12-03: "it's okay
@@ -1091,6 +1130,7 @@ npx tsx scripts/studio-export.ts --week=14 --fps=60 --silent --answers
 npx tsx scripts/studio-export.ts --examples      # one of each of seven formats
 npx tsx scripts/studio-export.ts --week=7 --no-bed    # without the background notes
 npx tsx scripts/studio-export.ts --week=7 --melody    # with the melody over them
+npx tsx scripts/studio-export.ts --week=7 --score     # with the full music instead (docs/MUSIC-ENGINE.md)
 npx tsx scripts/studio-export.ts --week=7 --won       # won games first: more clips that end on the planet
 npx tsx scripts/studio-export.ts --week=7 --plain-ending   # every clip ends on the plain card
 npx tsx scripts/studio-export.ts --week=7 --moves=2   # every clip shows 2 moves (1, 2 or 3)

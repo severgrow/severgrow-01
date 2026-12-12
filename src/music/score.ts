@@ -25,10 +25,23 @@
 // FU-TA-SA-KU). It opens the music and comes back, in the key of the moment, when the music
 // returns home.
 //
+// THE ARP (owner, 2026-12-12: "very occasional arp very tasteful all rhythmical in jazzy way
+// almost"): about one section in five, never two running, a figure of two bars (now and then
+// four) on the pluck's quiet side: the key's notes stacked in fourths, walked up and down, on a
+// syncopated rhythm with the off-beats late (swing) and louder than the beats, a ghost note here
+// and there, ending on a note of the key's chord and left to ring. While it plays, the melody and
+// the pluck are silent: it takes their place, it is never added on top.
+//
+// IN THE GAME (style 'game'; owner, 2026-12-12: "slightly different mode for music in game,
+// leaving space for fx sounds and going very well with it") the music keeps to the five notes the
+// game's taps play and moves between their five homes (keys.ts), and it is sparser: the melody
+// rests for a third of its section, the pluck plays fewer groups, and there are more sections of
+// held chords and of breath.
+//
 // Pure and deterministic. This file writes notes; src/music/render.ts plays them.
-import { BED, bedTempo } from '../studio/ambience.js';
-import { LEAD, leadNotes } from '../studio/melody.js';
-import { HOME_KEY, journey, keyClasses, keyPlaces, keyScale, keySemis, reseed, rng, sameKey, sharedClasses, tonicClass } from './keys.js';
+import { BED, bedTempo } from './bed.js';
+import { LEAD, leadNotes } from './melody.js';
+import { HOME_KEY, journey, keyChord, keyClasses, keyPlaces, keyScale, keySemis, reseed, rng, sameKey, sharedClasses, tonicClass } from './keys.js';
 import type { Key } from './keys.js';
 
 export const SCORE = Object.freeze({
@@ -44,7 +57,19 @@ export const SCORE = Object.freeze({
   /** The pad's range, in semitones above F#3: A3 to G#4. */
   padLow: 3,
   padHigh: 14,
+  /** THE ARP. How often a section of the endless score has one (never two sections running); a clip with room for one. */
+  arpChance: 0.22,
+  arpClipChance: 0.2,
+  /** How late its off-beat notes fall, as a share of an eighth-note (a third would be full swing). */
+  arpSwing: 0.24,
+  /** Its lowest note is this many scale steps above the bed's lowest, give or take the key's home. */
+  arpBase: 5,
+  /** The endless score brings the signature back this often when the music is home. */
+  signatureChance: 0.5,
 });
+
+/** 'full': clips and the score as written. 'game': the taps' five notes only, and sparser. */
+export type Style = 'full' | 'game';
 
 export type Scene = 'lead' | 'duet' | 'pluck' | 'pad' | 'still';
 export const SCENES: readonly Scene[] = ['lead', 'duet', 'pluck', 'pad', 'still'];
@@ -64,6 +89,8 @@ export type Section = {
   seed: number;
   /** Does the pluck open this section with the signature? */
   signature: boolean;
+  /** The arp, when this section has one: its first two-bar window and how many windows it lasts. */
+  arp: { window: number; windows: number } | null;
 };
 
 export type Plan = {
@@ -75,11 +102,12 @@ export type Plan = {
   loop: boolean;
   /** Seconds of music before this plan on the endless score's clock (0 for a clip). */
   origin: number;
+  style: Style;
 };
 
 /** A written note: ms from the start of the plan, ms held, semitones above F#3, how hard. */
 export type Tone = { at: number; ms: number; semis: number; vel: number; slide?: boolean };
-export type Parts = { bed: Tone[]; lead: Tone[]; pad: Tone[]; pluck: Tone[] };
+export type Parts = { bed: Tone[]; lead: Tone[]; pad: Tone[]; pluck: Tone[]; arp: Tone[] };
 export type PartName = keyof Parts;
 
 const pick = <T>(rand: () => number, items: readonly T[], weights: readonly number[]): T => {
@@ -94,9 +122,13 @@ const pick = <T>(rand: () => number, items: readonly T[], weights: readonly numb
 };
 
 /** The scene of every section, `count` of them. No scene follows itself; a breath is followed by a voice. */
-export const scenes = (seed: number, count: number, clip: boolean): Scene[] => {
+export const scenes = (seed: number, count: number, clip: boolean, style: Style = 'full'): Scene[] => {
   const rand = rng(reseed(seed, 0x5343454e));
-  const base: Record<Scene, number> = clip ? { lead: 0.4, duet: 0.3, pluck: 0.25, pad: 0.05, still: 0 } : { lead: 0.3, duet: 0.26, pluck: 0.2, pad: 0.16, still: 0.08 };
+  const base: Record<Scene, number> = clip
+    ? { lead: 0.4, duet: 0.3, pluck: 0.25, pad: 0.05, still: 0 }
+    : style === 'game'
+      ? { lead: 0.24, duet: 0.2, pluck: 0.18, pad: 0.24, still: 0.14 }
+      : { lead: 0.3, duet: 0.26, pluck: 0.2, pad: 0.16, still: 0.08 };
   const out: Scene[] = [];
   for (let i = 0; i < count; i++) {
     // the endless score opens quietly: the pad, and the signature on the pluck
@@ -115,6 +147,28 @@ export const scenes = (seed: number, count: number, clip: boolean): Scene[] => {
   return out;
 };
 
+/**
+ * Which sections of the endless score have an arp, and where: never the first section, never a
+ * breath, never two sections running; in the middle of the section (not its first two bars, where
+ * the music arrives, nor its last two, which lead to the next key).
+ */
+export const arps = (seed: number, kinds: readonly Scene[]): Section['arp'][] => {
+  const rand = rng(reseed(seed, 0x415250));
+  const out: Section['arp'][] = [];
+  for (let i = 0; i < kinds.length; i++) {
+    const chance = rand();
+    const where = rand();
+    const long = rand();
+    if (i === 0 || kinds[i] === 'still' || out[i - 1] || chance >= SCORE.arpChance) {
+      out.push(null);
+      continue;
+    }
+    const window = 2 + Math.floor(where * 3);
+    out.push({ window, windows: window <= 3 && long < 0.3 ? 2 : 1 });
+  }
+  return out;
+};
+
 /** THE PLAN OF A CLIP: one section, or two (a key change half-way) when it is long enough. */
 export const planClip = (durationMs: number, seed: number, loop: boolean): Plan => {
   const { notes, noteMs } = bedTempo(durationMs);
@@ -124,21 +178,27 @@ export const planClip = (durationMs: number, seed: number, loop: boolean): Plan 
   // one clip in four that has the pluck opens with the signature
   const signature = (reseed(seed, 0x5167) & 3) === 0;
   const first = two ? Math.round(notes / 4) * 2 : notes;
-  const sections: Section[] = [{ index: 0, key: keys[0]!, next: two ? keys[1]! : null, prev: two && loop ? keys[1]! : null, from: 0, notes: first, scene: kinds[0]!, seed: reseed(seed, 1), signature }];
-  if (two) sections.push({ index: 1, key: keys[1]!, next: loop ? keys[0]! : null, prev: keys[0]!, from: first, notes: notes - first, scene: kinds[1]!, seed: reseed(seed, 2), signature: false });
-  return { noteMs, notes, sections, loop, origin: 0 };
+  // a clip with at least three two-bar windows in one key has room for an arp in the middle one
+  const windows = Math.floor(first / 4);
+  const arp = !two && windows >= 3 && rng(reseed(seed, 0x415250))() < SCORE.arpClipChance ? { window: 1, windows: 1 } : null;
+  const sections: Section[] = [{ index: 0, key: keys[0]!, next: two ? keys[1]! : null, prev: two && loop ? keys[1]! : null, from: 0, notes: first, scene: kinds[0]!, seed: reseed(seed, 1), signature, arp }];
+  if (two) sections.push({ index: 1, key: keys[1]!, next: loop ? keys[0]! : null, prev: keys[0]!, from: first, notes: notes - first, scene: kinds[1]!, seed: reseed(seed, 2), signature: false, arp: null });
+  return { noteMs, notes, sections, loop, origin: 0, style: 'full' };
 };
 
 /** THE PLAN OF THE ENDLESS SCORE: sections `from` to `from + count - 1`, each of twelve bars. */
-export const planStream = (seed: number, from: number, count = 1): Plan => {
-  const keys = journey(seed, from + count + 1);
-  const kinds = scenes(seed, from + count, false);
+export const planStream = (seed: number, from: number, count = 1, style: Style = 'full'): Plan => {
+  const keys = journey(seed, from + count + 1, { stay: style === 'game' });
+  const kinds = scenes(seed, from + count, false, style);
+  const figures = arps(seed, kinds);
   const sections: Section[] = [];
   for (let i = from; i < from + count; i++) {
     const home = sameKey(keys[i]!, HOME_KEY);
-    sections.push({ index: i, key: keys[i]!, next: keys[i + 1]!, prev: i > 0 ? keys[i - 1]! : null, from: (i - from) * SCORE.sectionNotes, notes: SCORE.sectionNotes, scene: kinds[i]!, seed: reseed(seed, i + 1), signature: i === 0 || (home && kinds[i] !== 'lead' && kinds[i] !== 'still') });
+    // the signature opens the music, and comes back about every other time the music is home
+    const returns = home && kinds[i] !== 'lead' && kinds[i] !== 'still' && rng(reseed(seed, 0x5167 + i))() < SCORE.signatureChance;
+    sections.push({ index: i, key: keys[i]!, next: keys[i + 1]!, prev: i > 0 ? keys[i - 1]! : null, from: (i - from) * SCORE.sectionNotes, notes: SCORE.sectionNotes, scene: kinds[i]!, seed: reseed(seed, i + 1), signature: i === 0 || returns, arp: figures[i]! });
   }
-  return { noteMs: SCORE.noteMs, notes: count * SCORE.sectionNotes, sections, loop: false, origin: (from * SCORE.sectionNotes * SCORE.noteMs) / 1000 };
+  return { noteMs: SCORE.noteMs, notes: count * SCORE.sectionNotes, sections, loop: false, origin: (from * SCORE.sectionNotes * SCORE.noteMs) / 1000, style };
 };
 
 // ── the bed ─────────────────────────────────────────────────────────────────────────────────────
@@ -267,6 +327,76 @@ const pluckGroup = (rand: () => number, key: Key, before: Group | null): Group =
   return { slots, steps };
 };
 
+// ── the arp ─────────────────────────────────────────────────────────────────────────────────────
+
+/** One bar of the arp's rhythm, in eighth-notes (0..7): off the beat more often than on it, with air. */
+export const ARP_CELLS: readonly (readonly number[])[] = Object.freeze([
+  [0, 3, 4, 6],
+  [1, 3, 6],
+  [0, 2, 3, 5, 7],
+  [0, 3, 6, 7],
+  [2, 3, 5],
+  [1, 2, 4, 7],
+  [0, 1, 3, 6],
+  [3, 4, 6, 7],
+  [0, 2, 5, 6],
+  [1, 4, 5, 7],
+  [0, 3, 5],
+  [1, 3, 4, 7],
+]);
+
+/**
+ * An arp figure of `bars` bars: for each note its eighth-note (from the start of the figure), its
+ * scale step and how hard it is played. The chord is the key's notes taken every other one (fourths
+ * and thirds stacked from the home note or its fifth); the line walks it by step, turning at the
+ * ends; no bar repeats the rhythm of the bar before; the last beat is left empty.
+ */
+export const arpFigure = (seed: number, key: Key, bars: number): { slot: number; step: number; vel: number; last: boolean }[] => {
+  const rand = rng(reseed(seed, 0xa49e));
+  const places = keyPlaces(key);
+  const chordSteps = new Set([places.tonic, places.third, places.fifth]);
+  const root = rand() < 0.6 ? places.tonic : places.fifth;
+  // (its lowest note: the home note or the fifth nearest to `arpBase` steps up)
+  const base = SCORE.arpBase + root - (root > 2 ? 5 : 0);
+  const tones = [0, 2, 4, 6, 8].map((d) => base + d);
+  const out: { slot: number; step: number; vel: number; last: boolean }[] = [];
+  let at = rand() < 0.7 ? 0 : 1;
+  let dir = 1;
+  let cell = -1;
+  for (let bar = 0; bar < bars; bar++) {
+    let next = Math.floor(rand() * ARP_CELLS.length) % ARP_CELLS.length;
+    if (next === cell) next = (next + 1 + Math.floor(rand() * (ARP_CELLS.length - 1))) % ARP_CELLS.length;
+    cell = next;
+    // (the figure's last bar stops before its last beat: the echo has that)
+    const slots = ARP_CELLS[cell]!.filter((x) => bar < bars - 1 || x < 6);
+    for (const slot of slots) {
+      const first = out.length === 0;
+      if (!first) {
+        const r = rand();
+        const move = r < 0.62 ? dir : r < 0.8 ? -dir : r < 0.92 ? 2 * dir : -2 * dir;
+        let to = at + move;
+        if (to < 0 || to > 4) {
+          dir = -dir;
+          to = at - move;
+        }
+        at = Math.max(0, Math.min(4, to === at ? at + dir : to));
+      }
+      const off = slot % 2 === 1;
+      const ghost = !first && rand() < 0.2;
+      const vel = ghost ? 0.24 : (first ? 0.56 : off ? 0.5 : 0.38) + (rand() - 0.5) * 0.08;
+      out.push({ slot: bar * 8 + slot, step: tones[at]!, vel, last: false });
+    }
+  }
+  // it ends on a note of the key's chord, the nearest one that is not the note before it
+  const end = out[out.length - 1]!;
+  const before = out[out.length - 2]?.step;
+  const resting = tones.filter((t) => chordSteps.has(((t % 5) + 5) % 5) && t !== before);
+  if (resting.length > 0) end.step = resting.reduce((best, t) => (Math.abs(t - end.step) < Math.abs(best - end.step) ? t : best), resting[0]!);
+  end.vel = Math.max(end.vel, 0.44);
+  end.last = true;
+  return out;
+};
+
 // ── the pad ─────────────────────────────────────────────────────────────────────────────────────
 
 /** A pitch class set in the pad's range: semitones above F#3. */
@@ -298,7 +428,8 @@ export const partsOf = (plan: Plan): Parts => {
   const { noteMs } = plan;
   const slotMs = noteMs / LEAD.slots;
   const totalMs = plan.notes * noteMs;
-  const parts: Parts = { bed: [], lead: [], pad: [], pluck: [] };
+  const parts: Parts = { bed: [], lead: [], pad: [], pluck: [], arp: [] };
+  const game = plan.style === 'game';
   const many = plan.sections.length > 1 || plan.origin > 0 || plan.sections[0]?.next !== null;
 
   for (const s of plan.sections) {
@@ -313,8 +444,13 @@ export const partsOf = (plan: Plan): Parts => {
       parts.bed.push({ at: t0 + i * noteMs, ms: noteMs, semis: keySemis(s.key, step), vel: i % 2 === 0 ? 1 : 0.78 });
     });
 
+    // THE ARP takes these two-bar windows for itself
+    const arpIn = (w: number): boolean => s.arp !== null && w >= s.arp.window && w < s.arp.window + s.arp.windows;
+    // (in the game the melody rests for one phrase in three, to leave the taps room)
+    const rests = game ? 1 + (reseed(s.seed, 0x4e57) & 1) : -1;
     // THE LEAD: written against this section's bed, in this section's key
-    const leadSpeaks = (phrase: number): boolean => s.scene === 'lead' || (s.scene === 'duet' && Math.floor(phrase / 2) % 2 === 0);
+    const leadSpeaks = (phrase: number): boolean =>
+      !arpIn(phrase) && (s.scene === 'lead' ? phrase % 3 !== rests : s.scene === 'duet' && Math.floor(phrase / 2) % 2 === 0);
     if (s.scene === 'lead' || s.scene === 'duet') {
       const written = leadNotes(s.notes * noteMs, { seed: reseed(s.seed, 0x1ead), scale: keyScale(s.key), home: places.home, open: places.open, bed: steps, grid: { notes: s.notes, noteMs } });
       // a note still sounding in the last bar before a key change is one the next key has too
@@ -335,11 +471,13 @@ export const partsOf = (plan: Plan): Parts => {
     for (let w = 0; w < windows; w++) {
       let plays = false;
       const sign = s.signature && w === (s.scene === 'pad' ? 1 : 0) && s.scene !== 'lead' && s.scene !== 'still';
-      if (s.scene === 'pluck') plays = w === 0 || silent || rand() < 0.74;
-      else if (s.scene === 'duet') plays = !leadSpeaks(w);
+      if (s.scene === 'pluck') plays = w === 0 || silent || rand() < (game ? 0.55 : 0.74);
+      else if (s.scene === 'duet') plays = Math.floor(w / 2) % 2 === 1;
       else if (s.scene === 'pad') plays = sign || (w % 2 === 1 && w > 1 && rand() < 0.5);
       // the last window before a key change is left to the pad
       if (s.next && !sameKey(s.next, s.key) && w === windows - 1 && windows > 2) plays = false;
+      // (the signature keeps its window; otherwise the arp has it to itself)
+      if (arpIn(w) && !sign) plays = false;
       silent = !plays;
       if (!plays) continue;
       let group: Group;
@@ -360,24 +498,45 @@ export const partsOf = (plan: Plan): Parts => {
       });
     }
 
+    // THE ARP
+    if (s.arp && !(s.signature && arpIn(s.scene === 'pad' ? 1 : 0))) {
+      const loose = rng(reseed(s.seed, 0xa49f));
+      // (a window is two bars)
+      const figure = arpFigure(s.seed, s.key, s.arp.windows * 2);
+      for (const n of figure) {
+        const swing = n.slot % 2 === 1 ? SCORE.arpSwing * slotMs : 0;
+        const at = t0 + (s.arp.window * 16 + n.slot) * slotMs + swing + (loose() - 0.5) * 10;
+        parts.arp.push({ at, ms: n.last ? 900 : 200, semis: keySemis(s.key, n.step), vel: n.vel });
+      }
+    }
+
     // THE PAD
     const chordAt = (note: number, length: number, classes: readonly number[], vel: number): void => {
       if (length < 2) return;
       for (const c of classes) parts.pad.push({ at: t0 + note * noteMs, ms: length * noteMs, semis: padVoice(c), vel: vel + (rand() - 0.5) * 0.08 });
     };
-    const tonic = tonicClass(s.key);
-    const fifth = (tonic + 7) % 12;
-    const third = keyClasses(s.key).find((c) => c === (tonic + (s.key.mode === 'major' ? 4 : 3)) % 12);
+    const { tonic, fifth, third } = keyChord(s.key);
+    // (a colour for a chord with no third in it: the note of the key just above the home note)
+    const second = keyClasses(s.key).find((c) => c === (tonic + 2) % 12) ?? null;
+    const look = rng(reseed(s.seed, 0x9ad));
     const changing = s.next !== null && !sameKey(s.next, s.key);
     // (the pivot from the section before holds for this section's first bar)
     const arrived = many && (s.index > 0 || plan.loop);
     const end = changing ? s.notes - 2 : s.notes;
     if (s.scene === 'pad' || s.scene === 'still') {
-      // slow chords: the key's home and fifth, then with its third, and so on, each held four bars
-      const starts = s.scene === 'still' ? [arrived ? 2 : 1] : [arrived ? 2 : 0, 10, 18];
+      // slow chords: first the key's home and fifth (it names the key), then fuller ones; where
+      // they fall, how long they are held and what is added differ from section to section
+      const first = arrived ? 2 : s.scene === 'still' ? 1 : 0;
+      const layout = pick(look, [[10, 18], [8, 16], [12], [9, 17]], [1, 1, 0.6, 0.8]);
+      const starts = s.scene === 'still' ? [first] : [first, ...layout];
       starts.forEach((at, i) => {
-        const classes = i % 2 === 0 || third === undefined ? [tonic, fifth] : [tonic, third, fifth];
-        chordAt(at, Math.min(s.scene === 'still' ? 8 : 6, end - at), classes, 0.6);
+        const fuller: number[][] = [[tonic, fifth]];
+        if (third !== null) fuller.push([tonic, third, fifth], [tonic, third, fifth]);
+        if (second !== null) fuller.push([tonic, second, fifth]);
+        const classes = i === 0 ? [tonic, fifth] : fuller[Math.floor(look() * fuller.length) % fuller.length]!;
+        const until = starts[i + 1] ?? end;
+        const hold = s.scene === 'still' ? 8 : Math.min(until - at - 1, layout.length === 1 ? 8 : 6 + Math.floor(look() * 2));
+        chordAt(at, Math.min(hold, end - at), classes, 0.6);
       });
     } else if (arrived && rand() < 0.6) chordAt(2, Math.min(4, end - 2), [tonic, fifth], 0.55);
     else if (!many && rand() < 0.3) chordAt(2, Math.min(4, end - 3), [tonic, fifth], 0.5);

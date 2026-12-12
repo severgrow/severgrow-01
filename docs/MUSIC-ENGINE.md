@@ -7,18 +7,26 @@ clips. Find best 10 ideas how to do it and plan it all. How in game, etc etc, mu
 intruiguing but relaxing, creating signature unique FUTASAKU sound. Slight retro color style vinyl
 crack and very slight wobble on the master of the whole music."
 
-**Nobody has heard any of this but a measuring script.** Every rule below is checked with numbers;
-whether it sounds good is the owner's ear to say. Demos were sent on 2026-12-12 (three minutes of
-the endless score twice, each new instrument alone, the same piece without the record finish, and
-a looping clip).
+Owner, later the same day, after the first demos: "Include very occasional arp very tasteful all
+rhythmical in jazzy way almost. I like that. Make sure it never/rarely repeats, keeps it fresh, /
+have slightly different mode for music in game, leaving space for fx sounds and going very well
+with it. The music shouldn't be too loud too, background. Look at the sound fx and see what to
+improve too. 10 things". That is ideas 11 to 13 and the last section of this page.
+
+**Nobody has heard the newest parts but a measuring script.** Every rule below is checked with
+numbers; whether it sounds good is the owner's ear to say. Demos sent on 2026-12-12: first round
+(three minutes of the endless score twice, each new instrument alone, the same piece without the
+record finish, a looping clip; the owner: "I like that"); second round (the arp in the full score,
+the in-game mode twice, and a recording of the real game on /test with Music on and its own sounds
+playing).
 
 ## What there was
 
 - **Clips** (Content Studio): the bed (the game's glass notes an octave down, one every two beats
   at about 90 a minute, in a six-second room) and, behind a switch, one melody on a ladder-filter
   voice with a tape echo. One key, for ever: F sharp minor pentatonic (F# A B C# E).
-- **The game**: no music at all. Its Music switch and volume slider exist and its sound engine has
-  a music channel, but nothing plays into it.
+- **The game**: no music at all. Its sound engine had a music channel and the hooks for "final
+  turns" and "a cut is happening", but nothing played into it; the Music switch was hidden.
 
 ## The ten ideas
 
@@ -31,18 +39,24 @@ a looping clip).
 | 5 | **The record.** On the music only: a wobble once per turn of a 33 1/3 record (about 2 cents), a slower wander and a tiny fast shiver; the top rolled off and the rumble out; dust (4 to 5 small ticks a second, most barely there, a pop now and then) and scratches that come round again on the next turns, as on a real record. | The asked-for retro colour. Tying both the wobble and the scratches to the turn of the record is what makes it sound like a record and not like an effect. The game's own taps stay clean and on time. | Built |
 | 6 | **The signature.** Four notes on the pluck: home, up a fourth, back to the third, up to the fifth (FU-TA-SA-KU). It opens the music and returns, in the key of the moment, when the music comes home; about one clip in four with the pluck opens with it. | A sound people can recognise the game by in two seconds. | Built |
 | 7 | **One room, and an echo of its own for each voice.** Everything is played into the bed's six-second room; the melody echoes on a dotted eighth, the pluck on a whole beat, further to the sides; the bed breathes (its filter opens and closes once every four bars). | One space makes separate synths one piece of music. | Built |
-| 8 | **In the game: written ahead, never computed while you play.** Each 32-second section is worked out on a background thread and handed to the sound engine as one finished recording; sections overlap so tails ring across. Nothing runs when Music is off or the page is hidden. | A phone must never spend frame time on music. This is the same way the game already plays its effects. | Stage 5 |
-| 9 | **Music that listens to the match.** It steps back under a cut or a Blast, warms in the final turns, and settles on the home note at the end of a match. | Makes it the game's music and not a radio. The hooks for the first two already exist in the game. | Stage 5 (step back, warm); the ending is proposed |
+| 8 | **In the game: written ahead, never computed while you play.** Each 32-second section is worked out on a background thread and handed to the sound engine as one finished recording; sections overlap so tails ring across. Nothing runs when Music is off or the page is hidden. | A phone must never spend frame time on music. This is the same way the game already plays its effects. | Built, on /test only |
+| 9 | **Music that listens to the match.** It steps back under a cut or a Blast, warms in the final turns, and settles on the home note at the end of a match. | Makes it the game's music and not a radio. The hooks for the first two already exist in the game. | Step back and warm: built. The ending: proposed |
 | 10 | **The board follows the key.** The game's own glass taps (placing, Bloom, counting) are tuned to F# minor. They could move with the music, so the whole table changes key every 32 seconds. | The strongest "signature" idea, and it removes the last way a tap can sound slightly against the music. | **Proposed only: needs the owner's word**, it changes how the game's own sounds are pitched |
+
+| 11 | **The arp.** About one section in six (never two running, never the first, never a breath) the pluck's voice plays a figure of two bars, now and then four: the key's notes stacked in fourths and thirds, walked up and down, on a syncopated rhythm with the off-beats late (swing, 0.24 of an eighth) and louder than the beats, a ghost note here and there, ending on a note of the key's chord and left to ring. It takes the place of the melody and the pluck for those bars; it is never added on top. Quieter than the pluck, with a short echo of its own. | The asked-for "very occasional, tasteful, rhythmical, almost jazzy" colour: it arrives about every three minutes, lasts five seconds, and is gone. | Built, counted by tests |
+| 12 | **It does not come back.** Every line is written from the piece's seed and the section's number: over 1,600 sections (40 pieces of 20 sections, in each mode) no bed line, melody, arp or whole section is the same as another. The pad lays its chords out four ways and colours them differently; the signature returns only about every other time the music is home. Every visit to the game is another piece. | "Make sure it never/rarely repeats, keeps it fresh." | Built, counted by tests |
+| 13 | **An in-game mode** (see "In the game"): only the five notes the game's own sounds play, sparser, the tune further back, quieter, and it makes room for every sound. | "Leaving space for fx sounds and going very well with it ... background." | Built, on /test only |
 
 On the bench, not planned: both players in an online duel hearing the same music (the match as the
 seed); a palette per place (menu, match, Planet); a tint per skin; a tint by time of day.
 
 ## How it is built
 
-All of it is plain maths in `src/music/` (pure: no clock, no randomness, no browser), on top of the
-melody's composer and voice in `src/studio/`. The same seed gives the same samples in Node, in
-Chromium and on the iPhone's engine.
+All of it is plain maths in `src/music/` (pure: no clock, no randomness, no browser). The melody's
+composer and voice, the room and the bed's notes were the Content Studio's; they moved here
+(`melody.ts`, `synth.ts`, `room.ts`, `bed.ts`) because the game's music is built from them and the
+game never imports the studio's files. The same seed gives the same samples in Node, in Chromium
+and on the iPhone's engine.
 
 | File | What it is |
 |---|---|
@@ -53,18 +67,102 @@ Chromium and on the iPhone's engine.
 | `src/music/render.ts` | Everything played together: `clipScore` (a clip, looped without a seam) and `streamSection` (one section of the endless score). |
 
 Numbers to turn, one place each: the balance (`MIX` in `render.ts`; the melody 4 dB, the pluck 6 dB
-and the pad 7 dB under the bed), the record (`VINYL` in `vinyl.ts`: `wowCents`, `tick`,
+and the pad 7 dB under the bed, the arp 7.5 dB under it while it plays), the arp (`SCORE.arpChance`,
+`arpSwing` and `ARP_CELLS`, its twelve one-bar rhythms, in `score.ts`), the in-game mix (`GAME` in
+`render.ts`), the record (`VINYL` in `vinyl.ts`: `wowCents`, `tick`,
 `ticksPerSecond`, `hiss`), the instruments (`PAD`, `PLUCK` in `voices.ts`), how far the music
 travels (`FARTHEST` in `keys.ts`), the section length (`SCORE.sectionNotes` in `score.ts`).
 
-Cost, measured on the test machine: one 32-second section takes about 1.9 seconds to work out.
+Cost, measured on the test machine: one 32-second section takes about 2 seconds to work out at
+the clips' 48 kHz and 0.9 to 1.6 seconds at the game's 32 kHz (the room 0.3 s, the wobble 0.2 s, the
+voices the rest).
+
+## In clips (Content Studio)
+
+Options has a **Full music** switch after "Melody": off until switched on, remembered, carried in a
+recipe link (`score=1`) and on the command line (`--score`). On, it replaces the bed and the melody
+(there is one music, never two). A clip of about 19 seconds or more changes key once, at the bar
+line nearest its middle, and a looping clip leads back to its first key. The music sits at
+`SCORE_LUFS` (-26.5) under the clip's -14. It is worked out in a worker
+(`web/src/studio/score.worker.ts`); the samples are the same in Chromium and on the iPhone engine.
+
+## In the game
+
+**On /test only** (`web/src/music/switch.ts`), like the other trials, so a promote cannot bring it
+to futasaku.com before the owner has heard it. Settings there has a **Music** row under Sound: off
+until the player turns it on, remembered in its own key.
+
+- **The in-game mode** (`style: 'game'`), so the music and the game's sounds are one thing:
+  - *It plays only the five notes the game's sounds play* (F# A B C# E: the tiles, the glass taps,
+    the turn, win, lose, Bloom and match-found sounds were all measured on those notes). Instead of
+    travelling by fifths, which brings in other notes, it moves between the five homes those notes
+    have: F# minor (home, at least every fourth section), A major, B suspended, C# dusk, E open.
+    The key still changes every 32 seconds and the change is still prepared, and no tap can ever
+    sound against the music.
+  - *Sparser:* the melody rests for a third of its section, the pluck plays fewer groups, and more
+    sections are held chords or a breath. Under half a note a second, all speaking voices together.
+  - *Further back:* the melody, the pluck and the arp are 2 to 2.5 dB lower against the bed, the
+    band the taps sound in is dipped 3 dB around 900 Hz, and the top is rolled off at 5.2 kHz.
+  - *It makes room:* every game sound makes the music dip about 2 dB as the sound begins and come
+    back within a second (`nudge`); under a win, a loss, a draw, a Bloom of five and a Blast it
+    steps back to half for as long as they sound, as it already did under a cut.
+- `web/src/music/music.worker.ts` writes one section (`streamSection`, in-game mode) at 32 kHz: the record's
+  finish leaves nothing above 7.2 kHz, and measured band by band it is the same sound as at 48 kHz
+  for a little over half the work and two thirds of the memory.
+- `web/src/music/player.ts` hands each section to the audio clock, which starts it exactly 32
+  seconds after the one before; a section's tail (9 s) rings under the next. **It has no timers:**
+  a section's own ending asks for the one after next. So with the page hidden (the sound engine is
+  put to sleep) nothing runs, and with Music off there is no worker and no audio node. Never more
+  than two sections are held (about 21 MB of sound), never more than one is being written.
+- Every visit is another piece (a random seed); switching off and on carries on with the same piece.
+- It plays everywhere on the page once on (menu, a match, the Planet), also with the game's own
+  sounds switched off; it starts with the player's first touch, like every sound.
+- **It listens to the match:** in the final turns its filter closes to 1.5 kHz (warm and far), and
+  under a cut it steps back to half for as long as the cut lasts (`MUSIC` in `player.ts`; the hooks
+  are the sound engine's `setCalm` and `duck`, which were already called by the game).
+- **Background level.** Measured at the game's own output on 2026-12-12 (recorded through its
+  limiter, default volumes): the music about -37 dB with peaks at -25 in the stretch measured,
+  against a placed tile's peak of -19, a drawn card's -13 and a key press's -8. (The first trial
+  sat at -32 dB with peaks at -17, above a tile.)
+- Numbers to turn: `MUSIC.trim` (its level; 0.85 now, was 1.25), `nudgeTo` (the dip under a sound),
+  `calmHz`, `duckTo`, `fadeIn`; and `STEP_BACK` in `web/src/ui/sound.ts` (which sounds the music
+  steps back under, and for how long).
+
+To take it live: `musicOnRoute` returns true, and the tests that pin "/test only" are rewritten
+with the owner's word. Not done yet for the game: the ending on the home note (idea 9), a Music
+volume slider. Idea 10 (the taps following the key) is no longer needed for the game: the in-game
+mode goes the other way and keeps the music on the taps' notes.
 
 ## The plan
 
 1. **The engine** (`src/music/`), with tests. Done.
 2. **Demos for the owner's ear.** Sent.
-3. **Clips**: a switch in the Content Studio's Options, off until switched on, like Melody.
-4. **The game**: the Music switch plays the endless score. Off by default, as it is today.
-5. **After the owner has listened**: turn the numbers; decide ideas 9 (the ending) and 10.
+3. **Clips**: a switch in the Content Studio's Options, off until switched on, like Melody. Done.
+4. **The game**: a Music switch plays the endless score, off by default, on /test only. Done.
+5. **The arp, freshness, the in-game mode, quieter** (the owner's second message). Done.
+6. **After the owner has listened**: turn the numbers; decide idea 9's ending; decide which of the
+   sound improvements below to make; decide when the game's music goes live.
 
-{{STATE}}
+## The game's sound effects: ten improvements (audit, 2026-12-12)
+
+Every one of the 55 recordings was measured (peak, loudness the way the ear weighs it, pitch of its
+strongest tones, how much is lost on a phone speaker) and every cue was followed from the game to
+the output. Two things were plain defects or part of the music work and are **done**; the rest
+change how the owner's palette sounds and wait for the owner's word.
+
+| # | What | Evidence | State |
+|---|---|---|---|
+| 1 | **Two skin accents were out of the game's key.** Sakura's pluck played a C and Void's chime G-D-G; nothing else in the game plays those notes. They were written before the game's sounds were tuned down three semitones and were left behind. Now A, and E-B-E. | `web/src/ui/skin-accent.ts`; the game's key is F# A B C# E. | **Done** (test: `skin-feel.test.ts`) |
+| 2 | **Sounds and music share the air.** The music dips under every sound and steps back under the big moments (above), and plays only the sounds' own five notes. | Win, lose, draw, turn, Bloom, lead, notify, match found, the tiles and the glass all measured on those five notes. | **Done** (/test only, with the music) |
+| 3 | **"Not allowed" is the quietest touch sound**, 7 dB under a key press, and its body is a low E (164 Hz): a phone speaker loses another 7 dB of it. On a phone a refused move is close to silent. Raise it about 4 dB and give it a higher overtone. | Loudest 60 ms: -35.6 against a key's -28.5. | Proposed |
+| 4 | **The biggest moments are the weakest on a phone.** Bomb, Blast, the big and huge cuts and "my tiles are cut" carry their weight at 40 to 95 Hz, which a phone speaker does not play: they lose 6 to 8 dB there, so a Blast comes out no louder than a drawn card. Add body between 300 and 800 Hz when they are next rendered. | Phone loss 6.2 to 7.9 dB against 0.2 to 0.4 for a draw. | Proposed |
+| 5 | **A draw is the loudest sound in the game**, louder than a grand win and 1.5 to 3 dB louder than a win; a loss is 5.5 dB quieter than a win. Bring the draw down about 3 dB. | Loudest 400 ms: draw -22.3, grand win -23.2, win -25.3, loss -30.4. | Proposed |
+| 6 | **The first beat of a Seeds payout has the hottest peak in the game**: -4.3 dB, 13 dB above a placed tile and 2.5 above the next loudest. Lower it or soften its front. | `coins.mp3` peaks at -2.4 dB in the file. | Proposed |
+| 7 | **Bomb, Blast and the huge cut ring a semitone off the key** (strong tones at D and G, against the key's C# and F#); the small cut is 30 cents flat; the big cut and "my tiles are cut" are 33 to 40 cents sharp at the bottom. With music in the same key these are the only sounds that rub. It may be wanted for a bomb; the cuts read as mistuned. | Tones at 588 Hz (-4 dB) and 792 Hz (-7 dB); cut at C#5 -30 cents. | Proposed |
+| 8 | **Two warnings are quiet**: the Blitz clock's last five ticks (-33.3) and "your turn" (-30.4, and it loses 3.5 dB more on a phone). Raise each 2 to 3 dB. | Against a key press at -28.5. | Proposed |
+| 9 | **The takes that are meant to vary hardly do.** The three wood takes (and the two capture takes, and the three keys) are 96 to 99 percent the same waveform, and "your turn" is one take played up to fifty times a match. A small change of level and brightness from play to play (never of pitch) would keep them alive. | Correlation 0.96 to 0.99 between takes. | Proposed |
+| 10 | **Three finished sounds never play**: closing a sheet, "done" (saved, copied, signed in) and the online-error sound have no caller anywhere in the game. Use them (closing a sheet is the obvious one) or drop the two files. | No call to `close()`, `done()` or `onlineError()` in `web/src`. | Proposed |
+
+Smaller: the ritual's "rise" starts 52 ms late (its quiet start is not trimmed like the other
+files'); every recording is mono and plays in the middle, so a landing could lean a little toward
+its side of the board, with the stereo music around it.

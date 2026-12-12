@@ -11,7 +11,7 @@
 // The look in a real browser (and a picture of each effect mid-flight) is web/e2e/skin-feel.ts's job.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { ACCENT_GAIN, ACCENT_KINDS, ACCENT_MAX_MS, ACCENT_PEAK, accentFor, renderAccent } from '../src/ui/skin-accent.js';
+import { ACCENT_GAIN, ACCENT_KINDS, ACCENT_MAX_MS, ACCENT_NOTES, ACCENT_PEAK, accentFor, renderAccent } from '../src/ui/skin-accent.js';
 import { FEEL_MAX_PARTICLES, FEEL_REACH, FEEL_SIZE, PRELOAD_CAP_MS, SKIN_FEEL, SKIN_FEEL_CSS, feelGradients, feelParticles, mountSkinFeel, preloadSets } from '../src/ui/skin-feel.js';
 import { TERRITORY_IDS, faSetUrls } from '../src/ui/forestAsh.js';
 import type { TerritoryId } from '../src/ui/forestAsh.js';
@@ -208,5 +208,38 @@ describe('#9 the opponent\'s pictures are ready before the board shows', () => {
     // A campaign level's chapter pair is preloaded too (owner, 2026-12-03: the campaign's own pairs).
     expect(start).toContain('preloadSets(boardSidesFor(!campaign && !tutorial && !watch ? seed : null, campaign && !watch ? campaign.number : null))');
     expect(start).toMatch(/await setsReady;/);
+  });
+});
+
+// Found by the sound audit of 2026-12-12: when the game's sounds were tuned down three semitones
+// (ui/recorded.ts SOUND_TUNE) these two synthesized accents stayed where they were, so Sakura's
+// pluck played C and Void's chime G-D-G over tiles, taps and music that only ever play F# A B C# E.
+describe('the accents that have a pitch are in the game\'s key', () => {
+  const power = (x: Float32Array, hz: number, rate: number): number => {
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < x.length; i++) {
+      re += x[i]! * Math.cos((2 * Math.PI * hz * i) / rate);
+      im += x[i]! * Math.sin((2 * Math.PI * hz * i) / rate);
+    }
+    return re * re + im * im;
+  };
+  /** Cents from the nearest of the game's five notes (F# A B C# E, any octave). */
+  const off = (hz: number): number => {
+    const semis = 12 * Math.log2(hz / 369.994);
+    return Math.min(...[0, 3, 5, 7, 10].map((n) => { const d = (((semis - n) % 12) + 12) % 12; return Math.min(d, 12 - d) * 100; }));
+  };
+  it('Sakura\'s pluck is an A and Void\'s chime is E-B-E, to the cent', () => {
+    expect(Object.keys(ACCENT_NOTES).sort()).toEqual(['chime', 'pluck']);
+    for (const [kind, notes] of Object.entries(ACCENT_NOTES)) for (const hz of notes) expect(off(hz), `${kind} ${hz} Hz`).toBeLessThan(3);
+    expect(ACCENT_NOTES.pluck[0]).toBeCloseTo(880, 0);
+  });
+  it('and that is what sounds: the energy is at those notes, none is left at the old ones', () => {
+    const rate = 48_000;
+    const pluck = renderAccent('pluck', rate);
+    expect(power(pluck, ACCENT_NOTES.pluck[0]!, rate)).toBeGreaterThan(power(pluck, 1046.5, rate) * 200);
+    const chime = renderAccent('chime', rate);
+    const old = [1568, 2349.3, 3136];
+    ACCENT_NOTES.chime.forEach((hz, i) => expect(power(chime, hz, rate), `${hz}`).toBeGreaterThan(power(chime, old[i]!, rate) * 200));
   });
 });

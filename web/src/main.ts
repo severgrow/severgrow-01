@@ -96,6 +96,7 @@ const look = () => materialLook(settings.palette, settings.materialDetail, setti
 import { BoardView } from './ui/board.js';
 import { mountFlourish } from './ui/flourish-fx.js';
 import { mountReadableMoves } from './readable/board-cues.js';
+import { mountMusic } from './music/mount.js';
 // BOTH boot modules start downloading together. They used to be two top-level awaits in a row, so
 // the second request did not even begin until the first had arrived: two round trips on the critical
 // path before the menu's first layout (measured 2026-11-02 on a throttled phone). Starting the
@@ -2165,6 +2166,12 @@ liftBootCover({ reduceMotion: settings.reduceMotion });
 sound.setEffects(settings.effects);
 sound.setMix(settings);
 sound.musicOn = settings.music;
+// The game's music, on /test only (music/switch.ts): a Music switch in the Sound group, off until the
+// player turns it on. null everywhere else: no row, no player, nothing asked of the sound engine.
+mountMusic({
+  sound, host: soundRemoved() ? null : document.getElementById('sound-settings'),
+  flicked: (on) => { if (settings.sound) { sound.unlock(); sound.toggle(on); } },
+});
 applyTheme();
 if (!IS_FUTA04) showSplash();
 const params = BOOT_PARAMS;

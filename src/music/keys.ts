@@ -12,9 +12,20 @@
 // one octave from that root: so every key sits in the same register, and a note two keys share is
 // the very same pitch in both.
 //
+// IN THE GAME the music never leaves the five notes the taps play (owner, 2026-12-12: "slightly
+// different mode for music in game, leaving space for fx sounds and going very well with it"). There
+// the journey is through the five HOMES those same notes can have: F sharp (minor, the taps' own),
+// A (major), B (suspended: no third, open), C sharp (dusk: the darkest, its fifth missing) and E
+// (open: bright and bare). The home note, the bed's phrases and the pad's chord all move; not one
+// note ever disagrees with a tap.
+//
 // Pure and deterministic.
 
-export type Mode = 'minor' | 'major';
+export type Mode = 'minor' | 'major' | 'sus' | 'dusk' | 'open';
+/** Each mode's home note, in semitones above the key's minor home; and what it is called. */
+const HOME_OF: Record<Mode, number> = { minor: 0, major: 3, sus: 5, dusk: 7, open: 10 };
+const WORD: Record<Mode, string> = { minor: 'minor', major: 'major', sus: 'suspended', dusk: 'dusk', open: 'open' };
+export const MODES: readonly Mode[] = ['minor', 'major', 'sus', 'dusk', 'open'];
 export type Key = { /** Fifths above home (F sharp): -2 .. 2. */ fifths: number; mode: Mode };
 
 export const HOME_KEY: Key = Object.freeze({ fifths: 0, mode: 'minor' as Mode });
@@ -28,8 +39,19 @@ const pc = (n: number): number => ((n % 12) + 12) % 12;
 /** The key's five notes as pitch classes (semitones above F sharp, 0..11). */
 export const keyClasses = (k: Key): number[] => MINOR.map((s) => pc(7 * k.fifths + s));
 /** Its home note, as a pitch class. */
-export const tonicClass = (k: Key): number => pc(7 * k.fifths + (k.mode === 'major' ? 3 : 0));
-export const keyName = (k: Key): string => `${NAMES[tonicClass(k)]!}${k.mode === 'minor' ? ' minor' : ' major'}`;
+export const tonicClass = (k: Key): number => pc(7 * k.fifths + HOME_OF[k.mode]);
+export const keyName = (k: Key): string => `${NAMES[tonicClass(k)]!} ${WORD[k.mode]}`;
+
+/**
+ * The key's chord, as pitch classes: its home note; its third (minor or major), where it has one;
+ * and its fifth, or its fourth where the five notes have no fifth above that home.
+ */
+export const keyChord = (k: Key): { tonic: number; third: number | null; fifth: number } => {
+  const has = new Set(keyClasses(k));
+  const tonic = tonicClass(k);
+  const up = (semis: number): number | null => (has.has(pc(tonic + semis)) ? pc(tonic + semis) : null);
+  return { tonic, third: up(3) ?? up(4), fifth: up(7) ?? up(5) ?? tonic };
+};
 export const sameKey = (a: Key, b: Key): boolean => a.fifths === b.fifths && a.mode === b.mode;
 
 /** The key's five notes in semitones above F#3, rising, inside the octave from F#3. */
@@ -48,11 +70,11 @@ export const keySemis = (k: Key, n: number): number => {
  */
 export const keyPlaces = (k: Key): { tonic: number; third: number; fifth: number; home: number[]; open: number[] } => {
   const scale = keyScale(k);
-  const t = tonicClass(k);
-  const at = (semis: number): number => scale.indexOf(pc(t + semis));
-  const tonic = at(0);
-  const third = at(k.mode === 'major' ? 4 : 3);
-  const fifth = at(7);
+  const chord = keyChord(k);
+  const tonic = scale.indexOf(chord.tonic);
+  const fifth = scale.indexOf(chord.fifth);
+  // (a home with no third rests on the note above its home note that is not its fifth)
+  const third = chord.third !== null ? scale.indexOf(chord.third) : [1, 2, 3, 4].map((d) => (tonic + d) % 5).find((i) => i !== fifth)!;
   const rest = [0, 1, 2, 3, 4].filter((i) => i !== tonic && i !== third && i !== fifth);
   return { tonic, third, fifth, home: [tonic, third], open: [fifth, ...rest] };
 };
@@ -89,7 +111,8 @@ export const reseed = (seed: number, n: number): number => {
  * does not rock back and forth between the same two keys; two fifths out is rare and is always
  * followed by a step back.
  */
-export const journey = (seed: number, count: number): Key[] => {
+export const journey = (seed: number, count: number, o: { stay?: boolean } = {}): Key[] => {
+  if (o.stay) return homes(seed, count);
   const rand = rng(reseed(seed, 0x4b455953));
   const out: Key[] = [];
   let cur: Key = HOME_KEY;
@@ -129,6 +152,47 @@ export const journey = (seed: number, count: number): Key[] => {
     cur = chosen;
     away = sameKey(cur, HOME_KEY) ? 0 : away + 1;
     out.push(cur);
+  }
+  return out;
+};
+
+/**
+ * THE JOURNEY THAT STAYS (the game): every section keeps the taps' five notes and moves to another
+ * of their five homes. It starts at F sharp minor, is back there at least every fourth section,
+ * never stays where it is, and does not rock between the same two homes.
+ */
+const homes = (seed: number, count: number): Key[] => {
+  const rand = rng(reseed(seed, 0x484f4d45));
+  const weight: Record<Mode, number> = { minor: 1, major: 0.8, sus: 0.6, open: 0.6, dusk: 0.4 };
+  const out: Key[] = [];
+  let away = 0;
+  for (let i = 0; i < count; i++) {
+    if (i === 0) {
+      out.push(HOME_KEY);
+      continue;
+    }
+    const cur = out[i - 1]!;
+    const before = out[i - 2];
+    let chosen: Mode = 'minor';
+    if (away < 3) {
+      let sum = 0;
+      const ws = MODES.map((m) => {
+        let w = m === cur.mode ? 0 : weight[m];
+        if (m !== 'minor' && before && before.mode === m) w *= 0.25;
+        sum += w;
+        return w;
+      });
+      let x = rand() * sum;
+      for (let j = 0; j < MODES.length; j++) {
+        x -= ws[j]!;
+        if (x < 0) {
+          chosen = MODES[j]!;
+          break;
+        }
+      }
+    }
+    away = chosen === 'minor' ? 0 : away + 1;
+    out.push({ fifths: 0, mode: chosen });
   }
   return out;
 };

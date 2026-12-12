@@ -1645,3 +1645,62 @@ move brings the endless loops back. No browser error. The record of 2026-12-06 (
 16.83 MB, plateau 16.28–16.83 from game 12, nodes about 3.5–3.9k, listeners about 660–700. Level.
 
 **Not checked:** a real phone, WebKit, and a sitting longer than 20 games.
+
+## The game's music, on /test only (2026-12-12)
+
+**Asked** (owner, 2026-12-12: "Music engine expansion and implementing it in game as well as
+clips"; later "have slightly different mode for music in game, leaving space for fx sounds ... The
+music shouldn't be too loud too, background"). The plan and the design are in
+[`docs/MUSIC-ENGINE.md`](MUSIC-ENGINE.md). What matters here: the music is offered on the /test
+route only and is off until the player turns it on; with it off there is no worker, no audio node
+and no download. With it on:
+
+- **No timer and no frame is added.** A worker (`web/src/music/music.worker.ts`) writes one
+  32-second section at a time; the audio clock starts each one, and a section's own ending is what
+  asks for the one after next (`web/src/music/player.ts`). Making room for a game sound (a small dip,
+  or a step back under a big moment) is two scheduled changes of one gain, set when the sound plays.
+- **Hidden means asleep.** The sound engine suspends the audio clock when the page is hidden, so no
+  section ends and none is asked for.
+- Never more than two sections are held (about 21 MB of sound at 32 kHz), never more than one is
+  being written.
+
+**Music on, measured** the way `performance-lifecycle` measures (same fixture and probe, 4x CPU,
+390 x 844, the CI-style futa05 build, the game's own sounds off, on /test with Settings open; a
+separate probe, not a CI suite). Median main-thread task ms per second, three 4-second windows
+unless one is given:
+
+| State | Task ms / s | Frames | Sections asked |
+| --- | --- | --- | --- |
+| Music off (before) | 2.3 | 0 | 0 |
+| The first 4 s after switching on (first section written, in the worker) | 21.8 (one window; no long task) | 0 | 2 |
+| Playing, nothing being written | 2.2 (2.2 / 4.8 / 1.1) | 0 | 2 |
+| Page hidden, Music on | 1.2 (1.2 / 1.0 / 1.2), 0 timers | 0 | 2 |
+| Hidden for 45 s more | | | 2 → 2 (nothing written while hidden) |
+| Shown again, playing | 0.9 | 0 | 2 |
+| Music off again | 0.6 | 0 | 2 |
+
+No page error. A first run of the same probe earlier that day, before the in-game mode and the dip
+under sounds were added, read 1.2 / 21.0 / 1.3 / 0.7 / 0.8 / 0.6: level. (One or two of the app's own
+timers fired in the windows that follow a click; the player has none. Not traced.) In real time,
+unthrottled, over 112 s the page's thread used 66 ms per 20 s with music on against 84 ms with it
+off, both polled the same way: no measurable cost while it plays. Sections started exactly 32.000 s
+apart; the longest page pause when a section arrived was 21 ms.
+
+**The standard lifecycle run** (`web/e2e/performance-lifecycle.ts`, same build, Music off as every
+player starts): no browser error, 0 frames at rest everywhere. 390 x 844, median task ms per second,
+this run / the run earlier the same day / the 0.9 release record: Planet at rest 8.6 / 7.6 / 11.3;
+3,000 owned tiles 10.1 / 8.7 / 41.8; menu asleep 2.8 / 2.3 / 3.3; page hidden 38.3 / 35.1 / 73.6; ten
+round trips 994.2 / 993.2 / 993.0; idle board 10.8 / 12.2 / 9.4 (windows 10.8, 4.7, 10.9 and 13.5,
+12.2, 5.1: 0 frames, 0 recalcs in the low windows, the same timers as before; the music adds nothing
+on this route, so this is read as the spread between windows, not as a change). 1440 x 900: Planet
+"at rest" 1,049 (inside its opening seconds, as recorded), menu asleep 2.6, page hidden 34.7, idle
+board 10.0.
+
+**Browser suites** `music` (Chromium) and `music-ios` (WebKit), 28 checks each, are in CI: live has
+no switch, no player and no worker; on /test the row is 44 px and off; switched on, a 41-second
+stereo section at 32 kHz arrives, the longest page pause under 200 ms, the second section starts
+exactly 32 s after the first, two are held, a hidden page puts the engine to sleep, and a reload
+writes nothing before the player's first touch.
+
+**Not checked:** a real phone (speed of writing a section there, battery), and the app's stray
+timers named above.

@@ -1,8 +1,8 @@
 // THE SCORE (owner, 2026-12-12): the keys it travels through and what every voice is given to play.
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { bedTempo } from '../../src/studio/ambience.js';
-import { LEAD } from '../../src/studio/melody.js';
+import { bedTempo } from '../../src/music/bed.js';
+import { LEAD } from '../../src/music/melody.js';
 import { HOME_KEY, journey, keyClasses, keyName, keyPlaces, keyScale, keySemis, sameKey, sharedClasses, tonicClass } from '../../src/music/keys.js';
 import type { Key } from '../../src/music/keys.js';
 import { SCORE, bedSteps, partsOf, pivot, planClip, planStream, scenes } from '../../src/music/score.js';

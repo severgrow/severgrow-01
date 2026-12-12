@@ -1,6 +1,6 @@
 // THE SCORE (owner, 2026-12-12): the two new instruments, the bed's glass, and the record's finish.
 import { describe, expect, it } from 'vitest';
-import { fft } from '../../src/studio/room.js';
+import { fft } from '../../src/music/room.js';
 import { GLASS, renderGlass, renderPad, renderPluck } from '../../src/music/voices.js';
 import { VINYL, colour, crackle, wobble } from '../../src/music/vinyl.js';
 

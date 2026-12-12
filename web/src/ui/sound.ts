@@ -81,12 +81,34 @@ const asleep = (ctx: AudioContext): boolean => ctx.state === 'suspended' || (ctx
 
 export const soundRemoved = (): boolean => SOUND_REMOVED && soundTestMode() === 'off';
 
+/**
+ * THE BIG MOMENTS: the music steps back under them for about as long as they sound (ms), the way
+ * it does under a cut. Every other sound gets a small dip (music/player.ts `nudge`).
+ */
+const STEP_BACK: Partial<Record<PaletteName, number>> = { win: 1300, winGrand: 1500, lose: 1200, drawGame: 1000, bloomGrand: 1200, blast: 1200 };
+
+/**
+ * The game's music, as this engine sees it (music/player.ts; docs/MUSIC-ENGINE.md). The engine only
+ * tells it where to play, whether to, and what the match is doing; without one, Music does nothing.
+ */
+export type MusicLayer = {
+  attach: (ctx: AudioContext, out: AudioNode) => void;
+  set: (on: boolean) => void;
+  setCalm: (on: boolean) => void;
+  duck: (ms: number) => void;
+  /** A game sound begins `delay` seconds from now: the music makes a little room for it. */
+  nudge?: (delay: number) => void;
+  /** Read-only, for the browser suites. */
+  stats?: () => unknown;
+};
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  /** The effects bus: every voice goes through it. The music bus stays wired but silent. */
+  /** The effects bus: every voice goes through it. The music bus carries the music layer, if there is one. */
   private sfx: GainNode | null = null;
   private musicBus: GainNode | null = null;
+  private music: MusicLayer | null = null;
   private bank: SoundBank | null = null;
   /** How many gold hexes have sounded: which of the three figures comes next. */
   private golds = 0;
@@ -156,16 +178,20 @@ export class Sound {
     this.rec?.warm();
   }
   unlock() {
-    if (!this.enabled) return; // Sound off: do not even build a context (or a bank) in the background
+    // Sound off: do not even build a context (or a bank) in the background. Music alone (the
+    // player switched the game's sounds off and Music on) opens the engine, and nothing else.
+    const musicOnly = !this.enabled;
+    if (musicOnly && !this.musicWanted) return;
     this.touched = true;
     // A context iOS closed under us cannot come back: build a fresh one on this tap.
     if (this.ctx && (this.ctx.state as string) === 'closed') {
       this.ctx = null;
       this.bank = null;
     }
-    if (this.ctx && this.bank) {
+    if (this.ctx && (this.bank || musicOnly)) {
       if (asleep(this.ctx) && !this.hidden) void Promise.resolve(this.ctx.resume()).catch(() => undefined);
-      this.fillSoon();
+      if (this.bank) this.fillSoon();
+      this.syncMusic();
       return;
     }
     if (!this.ctx) {
@@ -174,6 +200,8 @@ export class Sound {
       // Opened ahead of this touch (warm): wake it.
       void Promise.resolve(this.ctx.resume()).catch(() => undefined);
     }
+    this.syncMusic();
+    if (musicOnly) return;
     const ctx = this.ctx!;
     this.rec?.attach(ctx, this.sfx!);
     // ONE buffer now (the click the first tap needs); the rest in idle slices.
@@ -213,8 +241,30 @@ export class Sound {
     this.musicBus.connect(this.master);
     this.setMix(this.mix);
     this.observeVisibility();
+    this.music?.attach(ctx, this.musicBus);
     if (!this.touched && ctx.state === 'running') void Promise.resolve(ctx.suspend()).catch(() => undefined);
     return true;
+  }
+
+  /** The music layer (music/mount.ts gives it; without one the Music setting plays nothing). */
+  useMusic(layer: MusicLayer) {
+    this.music = layer;
+    if (this.ctx && this.musicBus) layer.attach(this.ctx, this.musicBus);
+    this.syncMusic();
+  }
+
+  /** Music is asked for, there is something to play it, and the engine is not removed. */
+  private get musicWanted(): boolean {
+    return !this.removed && this.musicOn && !!this.music;
+  }
+
+  /**
+   * The music plays when it is wanted and the player has touched the page (an engine opened ahead
+   * of that touch is asleep, and nothing is worked out for it). It needs no word about hidden tabs:
+   * its timing is the audio clock, which stands still while the engine sleeps (setHidden).
+   */
+  private syncMusic() {
+    this.music?.set(this.musicWanted && this.touched && !!this.ctx && (this.ctx.state as string) !== 'closed');
   }
 
   /** The bus volumes from the settings (sliders and toggles), smoothly. */
@@ -262,19 +312,20 @@ export class Sound {
     this.wave = wave;
   }
 
-  /** The music toggle stays, but there is no bed: nothing plays. */
+  /** The Music switch. It plays the music layer (useMusic); without one nothing plays. */
   setMusic(on: boolean) {
     this.musicOn = on;
+    this.syncMusic();
   }
 
-  /** The final-turns shade used to warm the bed; there is no bed now. */
-  setCalm(_on: boolean) {
-    /* no ambient bed to warm */
+  /** The final turns: the music goes warm and far (music/player.ts). */
+  setCalm(on: boolean) {
+    this.music?.setCalm(on);
   }
 
-  /** The bed used to duck under a cut; there is no bed now. */
-  duck(_ms: number) {
-    /* no ambient bed to duck */
+  /** The music steps back under a cut for as long as it lasts. */
+  duck(ms: number) {
+    this.music?.duck(ms);
   }
 
   /** Restart the variation counters so a replay sounds exactly like the first play. */
@@ -287,15 +338,20 @@ export class Sound {
     this.cueLog = [];
   }
 
+  /** Read-only: what the music layer is doing (null without one). */
+  musicStats(): unknown {
+    return this.music?.stats?.() ?? null;
+  }
+
   /** Read-only diagnostics for the browser suite (never drives the game). */
   bankStats(): BankStats | null {
     return this.bank?.stats() ?? null;
   }
 
   /** Test-only: play a named cue through the real gate. It never mutates the game. */
-  cue(name: string): void {
+  cue(name: string, ...args: unknown[]): void {
     const fn = (this as unknown as Record<string, unknown>)[name];
-    if (typeof fn === 'function') (fn as () => void).call(this);
+    if (typeof fn === 'function') (fn as (...a: unknown[]) => void).apply(this, args);
   }
 
   /** The last cues played, newest last. Read-only, capped, and only filled when a voice plays. */
@@ -449,6 +505,10 @@ export class Sound {
     if (!rec || !this.allowed(cue)) return;
     const ctx = this.ctx;
     if (!ctx || !rec.play(name, opts)) return;
+    // the music makes room: a small dip for a sound, a step back for the length of a big moment
+    const back = STEP_BACK[name];
+    if (back) this.music?.duck(back);
+    else this.music?.nudge?.(opts.delay ?? 0);
     const entry = { cue, layer: 'recorded', variant: 0, rate: 1, gain: opts.gain ?? 1, voices: 1, at: ctx.currentTime };
     this.cueLog.push(entry);
     if (this.cueLog.length > 200) this.cueLog.splice(0, this.cueLog.length - 200);

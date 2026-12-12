@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { SKINS_LIVE, onTestRoute, skinsOnRoute } from '../src/test-route.js';
 import { experimentalVisible } from '../src/experimental/mount.js';
 import { readableMoves } from '../src/readable/switch.js';
+import { musicOnRoute } from '../src/music/switch.js';
 
 describe('features kept to /test', () => {
   it('knows the /test route and nothing else', () => {
@@ -30,6 +31,15 @@ describe('features kept to /test', () => {
     expect(readableMoves('/test/', '')).toBe(true);
     expect(readableMoves('/', '')).toBe(false);
     expect(readableMoves('/', '?readable')).toBe(false);
+  });
+
+  // Owner, 2026-12-12: "Music engine expansion and implementing it in game as well as clips". The
+  // game's music is built and plays behind a Music switch, on /test until the owner has heard it.
+  it('keeps the game\'s music off live until the owner says so', () => {
+    expect(musicOnRoute('/test/')).toBe(true);
+    expect(musicOnRoute('/test')).toBe(true);
+    expect(musicOnRoute('/')).toBe(false);
+    expect(musicOnRoute('/testing/')).toBe(false);
   });
 });
 

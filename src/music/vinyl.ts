@@ -16,7 +16,7 @@
 //     does on a record; and under it the faint hiss of the groove.
 //
 // Pure and deterministic: the same seed gives the same record.
-import { lcg, soft } from '../studio/synth.js';
+import { lcg, soft } from './synth.js';
 
 export const VINYL = Object.freeze({
   /** Turns a minute. */

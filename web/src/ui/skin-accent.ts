@@ -31,6 +31,19 @@ export const ACCENT_PEAK = 0.35;
 /** The gain an accent plays at on the effects bus (quiet: the landing sound stays in front). */
 export const ACCENT_GAIN = 0.2; // owner, 2026-12-03: "not trying to be too loud" (was 0.32)
 
+/**
+ * THE ACCENTS THAT HAVE A PITCH play notes of the game's key (F sharp minor pentatonic: F# A B C# E,
+ * the notes of every tile, tap and of the music). They were written a minor third higher, for the
+ * key the game had before its sounds were tuned down (ui/recorded.ts SOUND_TUNE), and were left
+ * there: a C and a G-D-G that no other sound in the game plays (sound audit, 2026-12-12).
+ */
+export const ACCENT_NOTES = Object.freeze({
+  /** Sakura's pluck: A5. */
+  pluck: [880] as readonly number[],
+  /** Void's chime: E6, B6, E7. */
+  chime: [1318.51, 1975.53, 2637.02] as readonly number[],
+});
+
 /** A seeded LCG giving -1..1. */
 const noise = (seed: number) => {
   let s = seed >>> 0;
@@ -117,17 +130,18 @@ const RECIPES: Readonly<Record<AccentKind, Recipe>> = {
   // Sakura: a soft pluck — a high triangle-like tone with a faint octave.
   pluck: { ms: 230, level: 0.6, fill: (out, rate) => {
     for (let i = 0; i < out.length; i++) {
-      const t = i / rate, w = 2 * Math.PI * 1046.5 * t;
+      const t = i / rate, w = 2 * Math.PI * ACCENT_NOTES.pluck[0]! * t;
       out[i] = (Math.sin(w) + Math.sin(3 * w) / 9 + 0.25 * Math.sin(2 * w)) * env(t, 0.004, 0.055);
     }
   } },
   // Void: a small glassy chime — three high partials ringing out.
   chime: { ms: 310, level: 0.55, fill: (out, rate) => {
-    const partials = [[1568, 1], [2349.3, 0.5], [3136, 0.3]] as const;
+    const [low, mid, high] = ACCENT_NOTES.chime as [number, number, number];
+    const partials = [[low, 1], [mid, 0.5], [high, 0.3]] as const;
     for (let i = 0; i < out.length; i++) {
       const t = i / rate;
       let v = 0;
-      for (const [f, g] of partials) v += g * Math.sin(2 * Math.PI * f * t) * env(t, 0.003, 0.09 / (f / 1568));
+      for (const [f, g] of partials) v += g * Math.sin(2 * Math.PI * f * t) * env(t, 0.003, 0.09 / (f / low));
       out[i] = v;
     }
   } },

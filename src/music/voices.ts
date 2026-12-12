@@ -22,7 +22,7 @@
 //     quarter-second ring): so the whole score is plain maths and the same on every engine.
 //
 // Pure and deterministic: the same notes and seed give the same samples.
-import { blep, lcg } from '../studio/synth.js';
+import { blep, lcg } from './synth.js';
 
 /** A note for a voice: seconds from the start, seconds held, pitch, how hard (0..1). */
 export type VoiceNote = { at: number; dur: number; hz: number; vel: number };

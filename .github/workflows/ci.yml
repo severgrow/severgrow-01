@@ -227,6 +227,10 @@ jobs:
           # Performance pass (2026-12-05): the stars behind the menus are drawn on screen, never copied.
           - { suite: space-backdrop, artifact: futa05-sphere }
           - { suite: space-backdrop-ios, artifact: futa05-sphere }
+          # The game's music (owner, 2026-12-12): no trace of it on the live address; on /test/ the
+          # switch, a real section written in a worker, the hidden page, off and on, remembered.
+          - { suite: music, artifact: futa04 }
+          - { suite: music-ios, artifact: futa04 }
     # PINNED, not `ubuntu-latest`: GitHub moved `ubuntu-latest` to 26.04 during 2026-10-28, and
     # Playwright 1.56.1 refuses it ("Playwright does not support chromium on ubuntu26.04-x64"),
     # which failed EVERY browser job at `playwright-core install` before a single test ran. Pin the
