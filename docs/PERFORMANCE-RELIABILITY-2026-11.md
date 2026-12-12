@@ -1704,3 +1704,22 @@ writes nothing before the player's first touch.
 
 **Not checked:** a real phone (speed of writing a section there, battery), and the app's stray
 timers named above.
+
+## 2026-12-12: the game's sounds varied by a hand (re-measured)
+
+The ten sound fixes (`docs/MUSIC-ENGINE.md`, "The ten, fixed") changed sound files and one thing in
+the sound engine: the nine most frequent voices are played a little under their level and a touch
+brighter or softer from play to play (`VARY` in `web/src/ui/recorded.ts`). Brighter and softer are
+TWO SHARED filters for the whole engine, built once on first use; no sound gets a filter of its
+own, nothing ticks, nothing is random. No timer, socket, rendering or lifecycle code was touched.
+
+`web/e2e/audio-resource-soak.ts` (sound on, 240 cues, CI-style futa05 build): **16 audio nodes
+retained and level across the run** (120, 160, 200 and 240 cues all read 16), 499 created / 483
+destroyed. Last recorded: 14 retained, 497 / 483. The two more are the two shared shelves, exactly
+as designed; the count does not grow with play.
+
+`web/e2e/sound-bank.ts`: passed (167 buffers baked once, 0 during play, 30 cues at 4x CPU with no
+long task). The palette is 57 files, 431 kB (was 55, 417; limit 64, 440); nothing is fetched while
+sound is off, as before.
+
+Not measured: a whole match with sound on, on a real phone.

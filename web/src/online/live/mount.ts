@@ -180,7 +180,7 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): void => {
       },
       onLiveStarted: (matchId, via) => void liveStarted(matchId, via),
       onError: () => undefined,
-      onActionError: () => note(LIVE.failed),
+      onActionError: () => { sound.onlineError(); note(LIVE.failed); },
     },
   });
   center = makeCenter(playerId);

@@ -33,6 +33,9 @@ def note(step, octave=0):
     n = len(KEY['steps'])
     semis = 12 * (step // n) + KEY['steps'][step % n] + 12 * octave
     return KEY['root_hz'] * 2 ** (semis / 12)
+def nearest_note(f):
+    """The note of the key (in any octave) nearest to `f` Hz."""
+    return min((note(i, o) for o in range(-4, 6) for i in range(len(KEY['steps']))), key=lambda n: abs(np.log2(n / f)))
 
 # ---- small DSP kit (numpy only) ---------------------------------------------------------------
 def t_axis(dur): return np.arange(int(round(dur * SR))) / SR
@@ -123,31 +126,79 @@ def loudest(x):
 
 def phone_loss(x): return round(float(loudest(x) - loudest(phone(x))), 1)
 
+# THE GAME PLAYS EVERY SOUND THREE SEMITONES DOWN (web/src/ui/recorded.ts SOUND_TUNE; a test holds the
+# two numbers together). A file is slowed to 0.841 of its speed, so what a phone speaker loses is
+# what sits under 420 Hz AS PLAYED: under 499 Hz in the file. `phone_loss_played_db` in the manifest
+# is that measure, and it is the one that says what a player with a phone hears (2026-12-12: the
+# file-pitch measure passed Bomb, Blast and the cuts at 5 to 6 dB; as played they lost 6 to 8).
+PLAYED_TUNE = -3
+PLAYED = 2 ** (PLAYED_TUNE / 12)
+def phone_loss_played(x): return round(float(loudest(x) - loudest(phone(x, 420.0 / PLAYED))), 1)
+
+def tame_peaks(x, over_db=13.0, look_ms=1.0, release_ms=25.0):
+    """A look-ahead limiter for a real recording with a spike on its front (the coins: one sample
+    21 dB over the sound's own loudness). Nothing is left standing more than `over_db` above the
+    loudest 60 ms; the gain comes down `look_ms` before the spike and lets go over `release_ms`, so
+    the front is rounder, not clipped, and everything after it is untouched."""
+    for _ in range(6):                                 # taming the spike lowers the loudness it is measured against: settle
+        if 20 * np.log10(np.abs(x).max() + 1e-12) - loudest(x) <= over_db + 0.2: break
+        x = _tame_once(x, over_db, look_ms, release_ms)
+    return x
+
+def _tame_once(x, over_db, look_ms, release_ms):
+    ceiling = np.sqrt(10 ** (loudest(x) / 10)) * db(over_db)
+    want = np.minimum(1.0, ceiling / np.maximum(np.abs(x), 1e-12))
+    look = max(1, int(look_ms * SR / 1000))
+    held = want.copy()
+    for k in range(1, look + 1):                       # the lowest gain wanted in the next `look` samples
+        held[:-k] = np.minimum(held[:-k], want[k:])
+    k = 1 - np.exp(-1 / (release_ms * SR / 1000)); g = np.empty_like(held); cur = 1.0
+    for i, h in enumerate(held):
+        cur = h if h < cur else cur + (1.0 - cur) * k
+        g[i] = cur
+    g = np.minimum(g, np.convolve(g, np.ones(look) / look, 'same'))   # no step in the gain itself
+    return x * g
+
 # dB applied to every generated sound, and the files that are the owner's own recordings instead
 SYNTH_TRIM = -5.0
 REAL_TAKES = ('key', 'card', 'hex', 'toggle', 'close', 'done', 'draw', 'deal', 'throw', 'shuffle', 'coins', 'flip', 'deck')
+def is_real(name):
+    """One of the owner's own recordings (left at its level) or a generated sound (down SYNTH_TRIM).
+    By the family, EXCEPT the draw's motif: `draw-game` is generated glass and wood, and for ten days
+    its name alone ('draw', like the real card draws) kept it 5 dB above every other result."""
+    return name != 'draw-game' and name.split('-')[0] in REAL_TAKES
 
 # layer loudness (the loudest 60 ms): Touch sits about 12 dB under Moments, Growth between
 TOUCH, GROWTH, MOMENT = -27.0, -21.0, -15.0
 
 # ---- the instrument ---------------------------------------------------------------------------
-def wood(f0, dur=0.38, seed=11, hard=1.0):
+def wood(f0, dur=0.38, seed=11, hard=1.0, spot=0.0):
     """A soft mallet on a short hardwood bar. Marimba-like tuning (the 2nd partial two octaves up),
     short and round: dense wood does not ring.
     PHONES FIRST (2026-12-02): a low bar's fundamental does not come out of a phone, so the lower the
     note, the more of its octave and twelfth it carries (a real rosewood bar over a resonator has
     them too). The ear still hears the low note; the phone has something to play. The mallet's
-    contact is softer on low notes, so what a phone plays is the note, never a scratch."""
-    tau = 0.085 + 0.06 * (220.0 / f0) ** 0.6
+    contact is softer on low notes, so what a phone plays is the note, never a scratch.
+    `spot`: WHERE THE MALLET LANDS (0 the usual place; +1 nearer the middle of the bar: rounder, a
+    little longer; -1 nearer its end: more of the high mode, a little shorter). The note, its octave
+    (what a phone plays of a low bar) and its loudness do not change; it is the same bar, struck by
+    a hand and not by a machine. Before this the "three mallets" differed only in their click."""
+    tau = (0.085 + 0.06 * (220.0 / f0) ** 0.6) * (1.0 + 0.08 * spot)
     low = float(np.clip(np.log2(560.0 / f0), 0.0, 1.35))
-    body = modal(f0, [(1, 1.0, tau), (2.0, 0.10 + 0.62 * low, tau * 0.8), (3.0, 0.30 * low, tau * 0.62), (3.98, 0.42 + 0.10 * low, tau * 0.40), (9.3, 0.10 * hard, tau * 0.12)], dur, bend=0.006, seed=seed)
+    body = modal(f0, [(1, 1.0, tau), (2.0, 0.10 + 0.62 * low, tau * 0.8), (3.0, 0.30 * low * (1.0 + 0.45 * spot), tau * 0.62), (3.98, (0.42 + 0.10 * low) * (1.0 - 0.45 * spot), tau * 0.40), (9.3, 0.10 * hard * (1.0 - 0.5 * spot), tau * 0.12)], dur, bend=0.006, seed=seed)
     tok = burst(5, 500, 3600 - 700 * min(low, 1.0), 2.2, seed + 1) * 0.5 * hard * (1.0 - 0.3 * min(low, 1.0))
     y = mix((body, 0, 1.0), (tok, 0, 0.6))
     return fade(shape(y, 90, 6500), 1.2, 30)
 
-def knock(seed=21):
-    """A dry low wood-block knock (the capture): no pitch of its own, 70 ms."""
-    y = mix((modal(196, [(1, 1.0, 0.030), (2.4, 0.95, 0.022), (4.1, 0.5, 0.013)], 0.12, bend=0.02, seed=seed), 0, 1.0),
+def knock(seed=21, f0=196.0, mid=1.0, tuned=False, top=None):
+    """A dry low wood-block knock (the capture): no pitch of its own, 70 ms. `mid` lifts and lengthens
+    its two upper modes (what a phone plays of it); 1.0 is the knock every other sound uses.
+    `tuned`: once those modes are lifted they are heard as notes, so each moves to the nearest note
+    of the key (a wood block's 2.4 and 4.1 land between notes) and the knock starts 0.8% sharp, not 2%.
+    `top` lifts the highest mode on its own (default: as `mid`): the part a phone is sure to play."""
+    top = mid if top is None else top
+    m2, m3 = (nearest_note(f0 * 2.4) / f0, nearest_note(f0 * 4.1) / f0) if tuned else (2.4, 4.1)
+    y = mix((modal(f0, [(1, 1.0, 0.030), (m2, 0.95 * mid, 0.022 * (0.5 + 0.5 * mid)), (m3, 0.5 * top, 0.013 * (0.5 + 0.5 * top))], 0.12, bend=0.008 if tuned else 0.02, seed=seed), 0, 1.0),
             (burst(6, 350, 2400, 3.0, seed + 1), 0, 0.7))
     return fade(shape(y, 110, 4500), 0.8, 20)
 
@@ -159,17 +210,51 @@ def glass(f0, dur=0.50, seed=31, ring=1.0):
     y = mix((body, 0, 1.0), (tick, 0, 1.0))
     return fade(tilt(shape(y, 150, 9500), 2500, -1.5), 0.8, 40)
 
+# The plate's seven modes, as semitones over its root: A E C D E G A. They used to be a free plate's
+# ratios (1.59, 2.14, 2.65, 3.16, 3.5, 4.06), which put its two strongest overtones a semitone
+# outside the key: the Bomb, the Blast and the Huge cut rang against the game's own notes (and
+# against its music). Each mode moved to the nearest note of the key. `f0` must be the root (A).
+PLATE_SEMIS = (0, 7, 15, 17, 19, 22, 24)
+PLATE_AMPS = (1.0, 0.7, 0.55, 0.4, 0.3, 0.22, 0.15)
+PLATE_BEAT_CENTS = 5.0
 def plate(f0, dur, tau, seed=41):
-    """A small machined metal plate ringing quietly under a hit (inharmonic, soft)."""
-    ratios = [(1, 1.0), (1.59, 0.7), (2.14, 0.55), (2.65, 0.4), (3.16, 0.3), (3.5, 0.22), (4.06, 0.15)]
-    y = modal(f0, [(r, a, tau * (1.0 - 0.09 * i)) for i, (r, a) in enumerate(ratios)], dur, seed=seed)
+    """A small machined metal plate ringing quietly under a hit, TUNED: every mode is a note of the
+    key. Each mode is a close pair, 5 cents apart (a real plate's modes come in pairs), so it still
+    shimmers like metal instead of holding still like an organ."""
+    half = 2 ** (PLATE_BEAT_CENTS / 2400)
+    parts = []
+    for i, (semis, a) in enumerate(zip(PLATE_SEMIS, PLATE_AMPS)):
+        r = 2 ** (semis / 12); t = tau * (1.0 - 0.09 * i)
+        parts += [(r / half, a * 0.62, t), (r * half, a * 0.62, t * 0.92)]
+    y = modal(f0, parts, dur, seed=seed)
     return fade(tilt(shape(y, 180, 7000), 1800, -2.5), 4, 80)
 
-def thump(f_hi, f_lo, tau, dur, seed=51):
-    """A dense low hit: a tone that drops from f_hi to f_lo in ~50 ms, with its octave so a phone speaker carries it."""
-    t = t_axis(dur); f = f_lo + (f_hi - f_lo) * np.exp(-t / 0.045)
+# Where a small speaker starts to play, in the file (the game slows every file to 0.841 of its speed).
+SPEAK_BAND = (470.0, 760.0, 1250.0)
+def thump(f_hi, f_lo, tau, dur, seed=51, drop=0.045, speak=0.0):
+    """A dense low hit: a tone that drops from f_hi to f_lo, with its octave and twelfth.
+    `drop` is how fast it falls (seconds to cover 63% of the way). At 0.045 most of the hit is heard
+    30 to 40 cents above the note it lands on; the tuned hits use 0.016, so the note it lands on is
+    the note that is heard (and the hit is tighter).
+    `speak`: WHAT A SMALL SPEAKER CANNOT PLAY IS GIVEN OVERTONES IT CAN (the idea behind every "bass
+    on a phone" processor, done here at the source). The hit's own higher overtones, the ones that
+    fall between 470 and 1250 Hz, are added at `speak` times the low tone's strength. They follow
+    the same fall in pitch and die a little sooner, so the ear hears them as the same hit: a phone
+    plays its body, and on headphones the low end is exactly what it was."""
+    t = t_axis(dur); f = f_lo + (f_hi - f_lo) * np.exp(-t / drop)
     ph = 2 * np.pi * np.cumsum(f) / SR
     y = np.sin(ph) * np.exp(-t / tau) + 0.45 * np.sin(2 * ph + 0.3) * np.exp(-t / (tau * 0.7)) + 0.18 * np.sin(3 * ph) * np.exp(-t / (tau * 0.45))
+    if speak:
+        lo, mid, hi = SPEAK_BAND; r = rng(seed + 7); width = np.log2(hi / lo) / 2
+        ks = [k for k in range(4, 41) if lo < k * f_lo < hi]
+        weight = lambda fk: np.cos(0.5 * np.pi * np.clip(np.log2(np.maximum(fk, 1.0) / mid) / width, -1, 1)) ** 2
+        norm = np.sqrt(sum(float(weight(k * f_lo)) ** 2 for k in ks)) or 1.0
+        body = np.zeros_like(t)
+        for k in range(4, 41):
+            w = weight(k * f)                         # by where the overtone IS at each instant, so nothing sweeps through the band loudly
+            if not w.any(): continue
+            body += w * np.sin(k * ph + r.uniform(0, 2 * np.pi))
+        y = y + speak * body / norm * np.exp(-t / (tau * 0.6))
     return fade(y, 1.0, 40)
 
 def take(name, max_ms, hp=120, lp=None, tame=-2.5, start_pad_ms=2):
@@ -222,7 +307,7 @@ GLASS_NOTES = [note(i, 1) for i in range(9)]        # an octave up: counts and t
 def sprite(sounds):
     return np.concatenate([pad(s, int(SLOT * SR))[:int(SLOT * SR)] for s in sounds])
 
-def build():
+def build(BIG=1.0, HUGE=0.8, ME=1.8, BOMB=1.5, BLAST=0.6, NO_TOP=2.6, DECK_W=0.55, DECK_C=0.6):
     S = {}
     # ---- TOUCH: the owner's own clicks, cleaned -------------------------------------------------
     # ROTATION (owner, 2026-12-01: "rotation of similar sounds for actions that are used often"): the
@@ -238,9 +323,12 @@ def build():
     S['toggle-off'] = (loud(take('ui_flick_02.mp3', 60), TOUCH), 'touch')
     S['close'] = (loud(take('ui_tape_close_04.mp3', 140, lp=7000), TOUCH), 'touch')
     S['done'] = (loud(take('wood_click_01.mp3', 110), TOUCH + 1), 'touch')
-    # the one "no": a dull, soft double knock (no buzzer, no alarm)
-    no = mix((knock(61), 0, 1.0), (knock(62), 0.072, 0.7))
-    S['no'] = (loud(shape(no, 100, 2200), TOUCH + 1), 'touch')
+    # the one "no": a dull, soft double knock (no buzzer, no alarm). It was the quietest touch sound in
+    # the game (7 dB under a key to the ear, and most of it under what a phone plays), so a refused
+    # move could pass unheard. Now: as loud as a key; its upper wood modes lifted, so a phone plays the
+    # knock and not its scratch; and the second knock falls a third (G to E), the shape of "uh-uh".
+    no = mix((knock(61, f0=note(4) / 2, mid=1.3, top=NO_TOP, tuned=True), 0, 1.0), (knock(62, f0=note(3) / 2, mid=1.3, top=NO_TOP, tuned=True), 0.072, 0.72))
+    S['no'] = (loud(shape(no, 100, 3000), TOUCH + 5), 'touch')
 
     # ---- GROWTH: cards ----------------------------------------------------------------------------
     # CARDS SOUND LIKE CARDS (owner, 2026-12-02: "shuffling should sound more like shuffling, cards
@@ -278,7 +366,7 @@ def build():
     # the turn-over; who starts; the mark rising into its lock. The small in-between movements (the
     # gather, the stream to the pile) are left quiet so these can be heard.
     # the deck is set down (and, at the end, lands on the draw pile): the pack's weight and its card edge
-    S['deck-down'] = (loud(room(mix((table(301), 0, 1.0), (card(4, 70, lp=4200, tame=-3.0), 0.002, 0.35)), 0.10), GROWTH - 1), 'growth')
+    S['deck-down'] = (loud(room(mix((table(301, weight=DECK_W), 0, 1.0), (card(4, 70, lp=4200, tame=-3.0), 0.002, DECK_C)), 0.10), GROWTH - 1), 'growth')
     # THE SHUFFLE: the owner's own recording of a riffle shuffle. Its hand rumble (96% of the take's
     # energy sat under 300 Hz) is taken out, which leaves the cards: the riffle swelling as the two
     # packets weave, then the taps of the deck being squared. 0.70 s, the length of the cut, the
@@ -292,9 +380,10 @@ def build():
     start = seq([(E5s, 0.85), (G5s, 1.0)], 0.135, lambda f, i, last: mix((glass(f, dur=1.05 if last else 0.4, seed=371 + i, ring=2.0 if last else 0.8), 0, 1.0), (wood(f / 2, dur=0.4, seed=375 + i), 0, 0.4)))
     S['start'] = (loud(room(start, 0.12), MOMENT - 5), 'moment')
     # the mark rises out of the deck: a soft glass bowl swelling on the root and fifth (no attack at
-    # all: it is light, not an object), so the lock that ends it is the first hard edge
+    # all: it is light, not an object), so the lock that ends it is the first hard edge. (The swell now
+    # begins where it is first heard: its first 45 ms were under hearing, so it trailed the mark.)
     t = t_axis(0.62)
-    swell = (np.sin(2 * np.pi * note(5) * t) + 0.55 * np.sin(2 * np.pi * note(8) * 1.002 * t + 0.4) + 0.22 * np.sin(2 * np.pi * note(10) * t + 1.1) + 0.10 * np.sin(2 * np.pi * note(5) * 2 * t)) * np.minimum(1.0, (t / 0.50) ** 1.6) * np.minimum(1.0, (0.62 - t) / 0.09)
+    swell = (np.sin(2 * np.pi * note(5) * t) + 0.55 * np.sin(2 * np.pi * note(8) * 1.002 * t + 0.4) + 0.22 * np.sin(2 * np.pi * note(10) * t + 1.1) + 0.10 * np.sin(2 * np.pi * note(5) * 2 * t)) * np.minimum(1.0, ((t + 0.045) / 0.545) ** 1.6) * np.minimum(1.0, (0.62 - t) / 0.09)
     S['rise'] = (loud(room(fade(shape(swell, 250, 4200), 20, 60), 0.12), GROWTH - 5), 'growth')
     # the lock: the hex turns flat onto its tile and seats: a precise small wood click, and one glass
     # note that is left to ring
@@ -303,11 +392,12 @@ def build():
 
     # ---- GROWTH: the board --------------------------------------------------------------------------
     # three mallets on the same bar: the same nine notes, a slightly softer or harder contact each
-    for v, (tag, hard) in enumerate(zip('abc', (1.0, 0.82, 1.18))):
-        S['wood-' + tag] = (sprite([loud(room(wood(f, seed=101 + i + 40 * v, hard=hard), 0.06), GROWTH) for i, f in enumerate(WOOD_NOTES)]), 'growth')
+    # (2026-12-12: and a slightly different place on the bar, `spot`; the three were 98% the same sound)
+    for v, (tag, hard, spot) in enumerate(zip('abc', (1.0, 0.82, 1.18), (0.0, 0.8, -0.8))):
+        S['wood-' + tag] = (sprite([loud(room(wood(f, seed=101 + i + 40 * v, hard=hard, spot=spot), 0.06), GROWTH) for i, f in enumerate(WOOD_NOTES)]), 'growth')
     # taking an enemy tile: the same note with a dry knock under it (two near-twins)
     for v, tag in enumerate('ab'):
-        S['take-' + tag] = (sprite([loud(room(mix((wood(f, seed=101 + i + 40 * v, hard=1.25 - 0.1 * v), 0.004, 1.0), (knock(121 + i + 30 * v), 0, 0.55)), 0.06), GROWTH + 1.5) for i, f in enumerate(WOOD_NOTES)]), 'growth')
+        S['take-' + tag] = (sprite([loud(room(mix((wood(f, seed=101 + i + 40 * v, hard=1.25 - 0.1 * v, spot=0.9 * v), 0.004, 1.0), (knock(121 + i + 30 * v), 0, 0.55)), 0.06), GROWTH + 1.5) for i, f in enumerate(WOOD_NOTES)]), 'growth')
     # SPECIAL: a top-rank tile lands. The highest wood note with a glass sparkle an octave above it.
     top = mix((wood(WOOD_NOTES[8], seed=109, hard=1.1), 0, 1.0), (glass(WOOD_NOTES[8] * 2, dur=0.68, seed=148, ring=1.5), 0.012, 0.42), (glass(WOOD_NOTES[8] * 3, dur=0.4, seed=149, ring=0.7), 0.07, 0.16))
     S['land-top'] = (loud(room(top, 0.08), GROWTH + 1), 'growth')
@@ -317,13 +407,23 @@ def build():
     # something arrived: two quick rising taps
     S['notify'] = (loud(room(mix((glass(note(3, 1), seed=151), 0, 0.9), (glass(note(5, 1), seed=152), 0.10, 1.0)), 0.08), GROWTH - 2), 'growth')
     # the owner: "maybe use coins": his take, shortened and with the hiss off
-    S['coins'] = (loud(take('coins_04.mp3', 300, hp=400, lp=9000, tame=-3.0), GROWTH + 1), 'growth')
+    # Its first sample stood 21 dB over the sound itself: the hottest peak in the game, on the first
+    # beat of every payout. The front is rounded (`tame_peaks`), so it sits where the card draws sit.
+    S['coins'] = (loud(tame_peaks(take('coins_04.mp3', 300, hp=400, lp=9000, tame=-3.0), over_db=11.0), GROWTH - 4), 'growth')
 
     # ---- MOMENTS ------------------------------------------------------------------------------------
     # a turn starts: a soft glass bowl, the root and its fifth, slow attack, very gentle
-    bowl = mix((modal(note(5), [(1, 1.0, 0.24), (2.0, 0.12, 0.12)], 0.6, seed=161), 0, 1.0),
-               (modal(note(8) * 1.002, [(1, 0.55, 0.20), (2.0, 0.06, 0.10)], 0.6, seed=162), 0.012, 1.0))
-    S['turn'] = (loud(room(fade(shape(bloom_lp(bowl), 180, 5000), 9, 120), 0.10), MOMENT - 7), 'moment')
+    # "Your turn" is the sound a player must not miss and it was one of the quietest (and the same
+    # take up to fifty times a match). It is 2.5 dB louder, carries a little more of its octave (the
+    # root is under what a phone plays), and is THREE STRIKES OF THE SAME BOWL, played in turn: the
+    # same two notes at the same loudness, struck a little nearer the rim or the middle each time.
+    def bowl(fifth, octave, attack, seed):
+        b = mix((modal(note(5), [(1, 1.0, 0.24), (2.0, octave, 0.12)], 0.6, seed=seed), 0, 1.0),
+                (modal(note(8) * 1.002, [(1, fifth, 0.20), (2.0, octave * 0.5, 0.10)], 0.6, seed=seed + 1), 0.012, 1.0))
+        return loud(room(fade(shape(bloom_lp(b), 180, 5000), attack, 120), 0.10), MOMENT - 4.5)
+    S['turn'] = (bowl(0.55, 0.20, 9, 161), 'moment')
+    S['turn-b'] = (bowl(0.44, 0.28, 11, 163), 'moment')
+    S['turn-c'] = (bowl(0.68, 0.14, 8, 165), 'moment')
     # a Bloom completes: the run resolves on a two-note glass ring over a soft wood root
     ring = mix((glass(note(8, 1), dur=0.95, seed=171, ring=1.5), 0, 0.8), (glass(note(10, 1), dur=1.25, seed=172, ring=2.0), 0.055, 1.0), (wood(note(5), dur=0.4, seed=173), 0.055, 0.5))
     S['bloom'] = (loud(room(ring, 0.10), MOMENT - 1), 'moment')
@@ -337,24 +437,33 @@ def build():
     lead = mix((glass(note(8, 1), dur=0.3, seed=187, ring=0.6), 0, 0.85), (glass(note(10, 1), dur=0.45, seed=188, ring=0.9), 0.085, 1.0))
     S['lead'] = (loud(room(lead, 0.08), MOMENT - 6), 'moment')
     # a cut: a dry wood snap. The falling glass steps (the glass sprite, stepping down) carry the rest.
-    snap = mix((burst(3, 1400, 7000, 1.1, 181), 0, 0.8), (modal(640, [(1, 1.0, 0.022), (2.1, 0.5, 0.012), (3.3, 0.25, 0.007)], 0.09, bend=0.03, seed=182), 0, 1.0))
+    # (its body was 640 Hz, a number, not a note: half a semitone under E. It is E now, and it starts
+    # 1% sharp, not 3%, so the note that is heard is the note.)
+    snap = mix((burst(3, 1400, 7000, 1.1, 181), 0, 0.8), (modal(note(8), [(1, 1.0, 0.022), (2.1, 0.5, 0.012), (3.3, 0.25, 0.007)], 0.09, bend=0.01, seed=182), 0, 1.0))
     S['cut'] = (loud(room(fade(shape(snap, 200, 7500), 0.5, 18), 0.08), MOMENT - 3), 'moment')
     # a Big or Huge cut: the snap on a low wooden body tuned to the root
-    big = mix((snap, 0, 0.8), (thump(190, note(0) / 2, 0.11, 0.42, seed=183), 0.002, 1.0), (modal(note(0), [(1, 0.5, 0.10), (2.0, 0.5, 0.08), (3.0, 0.3, 0.06), (3.98, 0.35, 0.05)], 0.4, seed=184), 0.002, 1.0))
+    # PHONES (2026-12-12): the big hits carried their weight at 40 to 95 Hz as played, where a phone
+    # plays nothing: a Blast on a phone was no louder than a drawn card. Each keeps its low end and
+    # gains a body a phone can play: the low part's own overtones (`speak`) and more of the wooden
+    # body's upper modes. And each thump now lands ON its note (`drop`), not 30 to 40 cents above it.
+    big = mix((snap, 0, 0.8), (thump(190, note(0) / 2, 0.11, 0.42, seed=183, drop=0.016, speak=BIG), 0.002, 1.0), (modal(note(0), [(1, 0.5, 0.10), (2.0, 0.6, 0.085), (3.0, 0.5, 0.07), (3.98, 0.5, 0.06)], 0.4, seed=184), 0.002, 1.0))
     S['cut-big'] = (loud(room(shape(big, 60, 7000), 0.09), MOMENT - 1), 'moment')
     # SPECIAL: a Huge cut (eight tiles or half their network): the big cut with a darker plate ringing under it
-    huge = mix((big, 0, 1.0), (thump(150, note(0) / 4 * 1.5, 0.2, 0.7, seed=185), 0.004, 0.4), (plate(note(0) * 2, 1.3, 0.42, seed=186), 0.01, 0.34))
+    huge = mix((big, 0, 1.0), (thump(150, note(3) / 4, 0.2, 0.7, seed=185, drop=0.016, speak=HUGE), 0.004, 0.4), (plate(note(0) * 2, 1.3, 0.42, seed=186), 0.01, 0.34))
     S['cut-huge'] = (loud(room(soft(shape(huge, 45, 7000), 1.2), 0.11), MOMENT), 'moment')
     # they cut me: one low, dull knock; no drama
-    S['cut-me'] = (loud(room(shape(mix((thump(140, note(0) / 2, 0.07, 0.3, seed=191), 0, 0.55), (knock(193), 0.002, 1.1), (modal(note(0) * 2, [(1, 0.6, 0.05), (1.5, 0.3, 0.035)], 0.3, bend=0.01, seed=194), 0.002, 0.5), (burst(8, 250, 1100, 5, 192), 0, 0.35)), 60, 1800), 0.06), MOMENT - 5), 'moment')
+    cut_me = mix((thump(140, note(0) / 2, 0.07, 0.3, seed=191, drop=0.016, speak=ME), 0, 0.8), (knock(193, mid=1.4, tuned=True), 0.002, 1.0), (modal(note(0) * 2, [(1, 0.8, 0.055), (1.5, 0.6, 0.045), (2.0, 0.35, 0.035)], 0.3, bend=0.01, seed=194), 0.002, 0.7), (burst(8, 250, 1100, 5, 192), 0, 0.35))
+    S['cut-me'] = (loud(room(shape(cut_me, 60, 2000), 0.06), MOMENT - 5), 'moment')
     # the Bomb: a dense low thump, a mid body a phone can play, a short metal ring
-    bomb = mix((thump(210, 62, 0.15, 0.6, seed=201), 0, 0.8), (burst(40, 300, 3200, 16, 202), 0, 0.8),
-               (modal(note(0), [(1, 0.6, 0.12), (1.5, 0.35, 0.10), (2.0, 0.55, 0.10), (3.0, 0.45, 0.08), (4.0, 0.25, 0.06)], 0.5, bend=0.02, seed=203), 0, 1.0), (plate(note(5), 1.1, 0.36, seed=204), 0.008, 0.30))
+    # (its thump landed on 62 Hz, the Blast's on 46 and 92: numbers, not notes. Each is now the nearest
+    # note of the key: C under the Bomb, G and its octave under the Blast.)
+    bomb = mix((thump(210, note(1) / 4, 0.15, 0.6, seed=201, drop=0.016, speak=BOMB), 0, 0.8), (burst(40, 300, 3200, 16, 202), 0, 0.8),
+               (modal(note(0), [(1, 0.6, 0.12), (1.5, 0.35, 0.10), (2.0, 0.6, 0.10), (3.0, 0.75, 0.09), (4.0, 0.5, 0.07)], 0.5, bend=0.02, seed=203), 0, 1.0), (plate(note(5), 1.1, 0.36, seed=204), 0.008, 0.30))
     S['bomb'] = (loud(room(soft(shape(bomb, 45, 6500), 1.2), 0.10), MOMENT), 'moment')
     # the Blast: two Bombs' worth. Lower, longer, a wider burst, a darker plate that rings a second.
-    blast = mix((thump(170, 46, 0.30, 1.1, seed=211), 0, 0.8), (thump(260, 92, 0.16, 0.7, seed=212), 0.012, 0.6),
+    blast = mix((thump(170, note(4) / 8, 0.30, 1.1, seed=211, drop=0.016, speak=BLAST), 0, 0.8), (thump(260, note(4) / 4, 0.16, 0.7, seed=212, drop=0.016), 0.012, 0.6),
                 (burst(120, 260, 2800, 45, 213), 0, 0.95), (burst(260, 1500, 6000, 110, 214), 0.02, 0.10),
-                (modal(note(0), [(1, 0.5, 0.2), (1.5, 0.4, 0.16), (2.0, 0.6, 0.16), (3.0, 0.5, 0.12), (4.0, 0.3, 0.09)], 0.8, bend=0.03, seed=215), 0, 1.0), (plate(note(0) * 2, 1.42, 0.55, seed=216), 0.01, 0.34))
+                (modal(note(0), [(1, 0.5, 0.2), (1.5, 0.4, 0.16), (2.0, 0.65, 0.16), (3.0, 0.65, 0.13), (4.0, 0.45, 0.10)], 0.8, bend=0.03, seed=215), 0, 1.0), (plate(note(0) * 2, 1.42, 0.55, seed=216), 0.01, 0.34))
     S['blast'] = (loud(room(soft(shape(blast, 38, 6000), 1.5), 0.12), MOMENT + 1), 'moment')
 
     # THE MOTIF "fu-ta-sa-ku": four glass notes over wood. A minor pentatonic is also C major
@@ -386,7 +495,7 @@ def build():
     # metal, the hits, the motifs) comes down by SYNTH_TRIM; the owner's own recordings (keys, picks,
     # cards, the shuffle, the coins) stay where they were.
     for name in S:
-        if name.split('-')[0] not in REAL_TAKES:
+        if not is_real(name):
             S[name] = (S[name][0] * db(SYNTH_TRIM), S[name][1])
     return S
 
@@ -407,6 +516,33 @@ def measure(x):
             'loud_db': round(10 * np.log10(p.max() + 1e-12), 1), 'peak_db': round(20 * np.log10(np.abs(x).max() + 1e-12), 1),
             'centroid_hz': int((sp * fr).sum() / (sp.sum() + 1e-9))}
 
+TWIN_BANDS = (150, 300, 600, 1200, 2400, 4800, 9600)
+def bands(x):
+    """Energy in six octave bands (150 Hz to 9.6 kHz), in dB under the whole."""
+    sp = np.abs(np.fft.rfft(x)) ** 2; fr = np.fft.rfftfreq(len(x), 1 / SR); total = sp.sum() + 1e-20
+    return [10 * np.log10(sp[(fr >= a) & (fr < b)].sum() / total + 1e-12) for a, b in zip(TWIN_BANDS, TWIN_BANDS[1:])]
+def twin_diff(a, b):
+    """How different two takes of the same sound are: the largest difference in any octave band that
+    carries part of the sound (within 25 dB of the whole). 0 is the same take twice."""
+    A, B = bands(a), bands(b)
+    return max([abs(p - q) for p, q in zip(A, B) if max(p, q) > -25.0] or [0.0])
+
+def ring(x, start, lo, hi, within_db=16.0, most=6):
+    """The notes a sound rings on: its strongest partials between `lo` and `hi` Hz from `start`
+    seconds on (each within `within_db` of the strongest), lowest first."""
+    y = x[int(start * SR):]; n = 1 << 18
+    sp = np.abs(np.fft.rfft(y * np.hanning(len(y)), n)); fr = np.fft.rfftfreq(n, 1 / SR)
+    m = (fr > lo) & (fr < hi); sp = sp[m].copy(); fr = fr[m]; top = sp.max(); out = []
+    while len(out) < most:
+        i = int(np.argmax(sp))
+        if sp[i] < top * db(-within_db): break
+        out.append(round(float(fr[i]), 1)); sp[(fr > fr[i] / 1.045) & (fr < fr[i] * 1.045)] = 0
+    return sorted(out)
+
+# What each tuned hit is measured on: (where its ring is read from, the band) and where its low note is.
+RINGS = {'bomb': (0.15, 180, 3000), 'blast': (0.15, 180, 3000), 'cut-huge': (0.15, 180, 3000), 'cut': (0.0, 300, 3000)}
+LOWS = ('bomb', 'blast', 'cut-big', 'cut-huge', 'cut-me')
+
 def pitch_of(x):
     n = 1 << 16; sp = np.abs(np.fft.rfft(pad(x[:int(0.25 * SR)] * np.hanning(min(len(x), int(0.25 * SR))), n)))
     fr = np.fft.rfftfreq(n, 1 / SR); m = (fr > 80) & (fr < 3000); return float(fr[m][np.argmax(sp[m])])
@@ -417,18 +553,26 @@ def main():
     masters = os.path.abspath(a.masters)
     if masters.startswith(ROOT + os.sep): sys.exit('--masters must be outside the repo: WAV masters are never committed')
     os.makedirs(masters, exist_ok=True); os.makedirs(OUT, exist_ok=True)
-    S = build(); manifest = {'key': KEY['name'], 'root_hz': KEY['root_hz'], 'slot_seconds': SLOT, 'sounds': {}}
+    S = build(); manifest = {'key': KEY['name'], 'root_hz': KEY['root_hz'], 'slot_seconds': SLOT, 'played_tune': PLAYED_TUNE, 'sounds': {}}
     for name, (x, layer) in sorted(S.items()):
         wav = os.path.join(masters, name + '.wav'); write_wav(wav, x)
         mp3 = os.path.join(OUT, name + '.mp3')
         rate = '64k' if name.split('-')[0] in ('wood', 'take', 'glass') else '80k'  # note sets are dark and long: 64k is clean and a fifth smaller
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', rate, '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-write_xing', '0', mp3], check=True)
-        m = measure(x); m['layer'] = layer; m['kb'] = round(os.path.getsize(mp3) / 1024, 1); m['phone_loss_db'] = phone_loss(x)
+        m = measure(x); m['layer'] = layer; m['kb'] = round(os.path.getsize(mp3) / 1024, 1); m['phone_loss_db'] = phone_loss(x); m['phone_loss_played_db'] = phone_loss_played(x)
+        if name in RINGS: m['ring_hz'] = ring(x, *RINGS[name])
+        if name in LOWS: m['low_hz'] = ring(x, 0.08, 35, 140, within_db=0.0, most=1)[0]
+        first = S.get(name[:-1] + 'a', S.get(name[:-2]))     # the family's first take: `x-a`, or `x` for `x-b`
+        if len(name) > 2 and name[-2] == '-' and name[-1] in 'bcd' and first is not None:
+            slot_n = int(SLOT * SR); y = first[0]
+            cuts = [(i * slot_n, (i + 1) * slot_n) for i in range(9)] if name.split('-')[0] in ('wood', 'take') else [(0, max(len(x), len(y)))]
+            m['twin_diff_db'] = round(float(np.mean([twin_diff(x[a:b], y[a:b]) for a, b in cuts])), 1)
         if name.split('-')[0] in ('wood', 'take', 'glass') and name != 'take':
             slot = int(SLOT * SR); want = WOOD_NOTES if name != 'glass' else GLASS_NOTES
             m['notes_hz'] = [round(f, 2) for f in want]
             m['measured_hz'] = [round(pitch_of(x[i * slot:(i + 1) * slot]), 2) for i in range(9)]
             m['phone_loss_notes'] = [phone_loss(x[i * slot:(i + 1) * slot]) for i in range(9)]; m['phone_loss_db'] = max(m['phone_loss_notes'])
+            m['phone_loss_played_notes'] = [phone_loss_played(x[i * slot:(i + 1) * slot]) for i in range(9)]; m['phone_loss_played_db'] = max(m['phone_loss_played_notes'])
         manifest['sounds'][name] = m
     with open(MANIFEST, 'w') as fh: json.dump(manifest, fh, indent=1, sort_keys=True); fh.write('\n')
     print(f"{'sound':13} layer   seconds audible  loud  peak  centroid  kB")

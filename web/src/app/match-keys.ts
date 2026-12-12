@@ -620,13 +620,15 @@ export function mountMatchKeys(app: MatchKeysHooks) {
     });
   }
 
+  // Escape (and the phone's Back, which asks the same way) presses no key: the sheet closes with its own sound.
+  const closeSheetAloud = () => { if (app.openSheet && app.settings.sound) sound.close(); sheet(null); };
   // Keyboard: arrows move over the board, Enter picks, Esc cancels or closes; 1-9 pick cards.
   const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   document.addEventListener('keydown', (e) => {
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape') {
       if (app.finishResultOpen) closeFinishResult();
-      else if (app.openSheet) sheet(null);
+      else if (app.openSheet) closeSheetAloud();
       else if (app.lessonRepeatOpen) toggleLessonRepeat();
       // Esc skips an animation, but never the enemy's turn: that is the Skip control's job alone.
       else if (onlineReveal()) revealWaitNotice();

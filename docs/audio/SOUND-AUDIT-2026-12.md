@@ -725,3 +725,20 @@ players". This ends the rule in "Sound is still OFF for players" above.
 Checked: unit tests for the default, the saved choice, the Lab recipes and the account sync (old
 "off" ignored, a new "off" crossing devices); a real page at the plain address with nothing saved.
 Not checked: by ear; on a real phone; an existing player's real saved settings on a real device.
+
+## Ten fixes after the full audit (2026-12-12)
+
+The owner, after reading the ten findings of the audit made with the music work: "Fix all 10. Find
+the best solutions." The findings, the measurements and what was done to each are in
+[`docs/MUSIC-ENGINE.md`](../MUSIC-ENGINE.md) ("The game's sound effects: ten improvements" and "The
+ten, fixed"). What changes for the rules written in this file:
+
+- **Rotation is now also a hand.** The owner's rule of 2026-12-01 (near-twins in turn for the
+  sounds used often) stands. On top of it the nine most frequent voices vary a little in level and
+  brightness from play to play (`VARY`), by play count: never the pitch, never a random pick, and a
+  replay is identical to the first play.
+- **The phone rule is measured as played** (three semitones down): `phone_loss_played_db`.
+- **The "no"** is still the one dull double knock, never a buzzer; it is as loud as a key now and
+  its second knock is a third lower.
+- **Close, done and the online "no" are wired**; the palette has no sound without a caller.
+- **57 files, 431 kB** (was 55 and 417; the limit of 2026-12-02 is 64 and 440).

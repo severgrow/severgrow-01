@@ -15,6 +15,7 @@ import { experimentalVisible, mountExperimental } from '../experimental/mount.js
 import type { ExperimentalHandle } from '../experimental/mount.js';
 import type { Lesson } from '../lessons/lessons.js';
 import { readAccountIdentity } from '../logic/account-progress.js';
+import { isCloseKey } from '../logic/close-key.js';
 import type { DifficultyId } from '../logic/difficulty.js';
 import { proximity } from '../logic/draw.js';
 import { hapticFor } from '../logic/feedback.js';
@@ -238,7 +239,8 @@ export function mountMenuKeys(app: MenuKeysHooks) {
       // Every key is one click (owner, 2026-11-05: one sound per kind of button, the planet's keys and
       // sheets included). Cards and board tiles answer with their own pick instead.
       if (app.settings.sound) {
-        if (anyKey(el)) sound.press();
+        // A Close key speaks with the close sound in place of the click (logic/close-key.ts).
+        if (anyKey(el)) { if (isCloseKey(el)) sound.close(); else sound.press(); }
         else sound.tick();
       }
       soundPress = { el, x: e.clientX, y: e.clientY, id: e.pointerId, cancelled: false };
@@ -443,7 +445,10 @@ export function mountMenuKeys(app: MenuKeysHooks) {
     sheet(null);
     startTutorial();
   });
-  bind('scrim', () => sheet(null));
+  // The dimmed backdrop presses no key, so the sheet's own close is its sound (Escape and the phone's
+  // Back do the same in match-keys.ts). The backdrop is only there while a sheet is.
+  const closeSheetAloud = () => { if (app.settings.sound) sound.close(); sheet(null); };
+  bind('scrim', () => closeSheetAloud());
   for (const b of document.querySelectorAll<HTMLElement>('[data-close]')) b.addEventListener('click', () => sheet(null));
 
   bind('confirm-play', () => {

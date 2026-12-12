@@ -1510,6 +1510,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     }
     try {
       await navigator.clipboard.writeText(link);
+      hooks.cue?.('done');
       notice('online-waiting-notice', ONLINE.copied);
     } catch {
       notice('online-waiting-notice', link);
@@ -1541,6 +1542,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     const link = inviteLink(waiting.inviteCode);
     try {
       await navigator.clipboard.writeText(link);
+      hooks.cue?.('done'); // "copied": the small wood click that says it worked
       sayCopied();
       notice('online-waiting-notice', ONLINE.copied);
     } catch {
@@ -1557,6 +1559,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     const code = waiting.inviteCode;
     try {
       await navigator.clipboard.writeText(code);
+      hooks.cue?.('done');
       notice('online-waiting-notice', ONLINE.codeCopied);
     } catch {
       // Clipboard blocked: show the code so it can still be read out.

@@ -102,6 +102,8 @@ export type Voice = {
    * random pick, and never a different sound.
    */
   also?: readonly string[];
+  /** Played by a hand (see `VARY`): each play a little under this level and a touch brighter or softer. */
+  vary?: true;
 };
 /**
  * THE WHOLE GAME'S TUNING (owner, 2026-12-01, after hearing the set: "Can you pitch every sound
@@ -133,6 +135,32 @@ export const scaleSemis = (n: number): number => {
 export const THEIRS = Object.freeze({ gain: 10 ** (-3 / 20), lowpass: 1800 });
 
 /**
+ * A HAND, NOT A MACHINE (owner, 2026-12-12: "Fix all 10"; the audit's ninth finding: the takes meant
+ * to vary were 96 to 99% the same, and "your turn" was one take played up to fifty times a match).
+ * The sounds heard all match long (`vary` in the palette) are played the way a hand plays them: each
+ * play sits a little UNDER the sound's own level and is a touch brighter or softer. Both come from
+ * the voice's own play count, so it is a pattern, never a dice roll: a replay sounds exactly like
+ * the first play (`reset`). The pitch never moves, and a rare, designed sound (a win, the Bomb) is
+ * never touched. The two pattern lengths share no factor with each other or with a family of two,
+ * three or four takes: with three takes the whole pattern is 105 plays long, and the same take at
+ * the same level and brightness never comes back within forty plays.
+ * No filter per sound: brighter and softer are two shared shelves, built once on first use.
+ */
+export const VARY = Object.freeze({
+  /** dB under the voice's own level, by play count. The first play is the sound exactly as made. */
+  level: Object.freeze([0, -0.6, -0.2, -1.0, -0.4, -0.8, -0.1]) as readonly number[],
+  /** Brightness by play count: 0 as made, 1 a touch brighter, -1 a touch softer. */
+  tone: Object.freeze([0, 1, -1, 1, -1]) as readonly number[],
+  /** The touch: a high shelf above `hz`, `db` up or down. */
+  shelf: Object.freeze({ hz: 2600, db: 1.5 }),
+});
+/** The hand's level (a gain) and brightness (-1, 0, 1) for a voice's `turn`-th play (0 the first). */
+export const varyOf = (turn: number): { gain: number; tone: number } => ({
+  gain: 10 ** (VARY.level[turn % VARY.level.length]! / 20),
+  tone: VARY.tone[turn % VARY.tone.length]!,
+});
+
+/**
  * THE ROOM: one short, dark room for everything that happens on the table (tiles, cards, the
  * ceremony). A send, not a replacement: the dry sound is untouched and the tail rings on under the
  * next sound, the way a real note does, so a run of tiles overlaps like a played instrument instead
@@ -151,41 +179,42 @@ export const HALL = Object.freeze({ seconds: 1.5, predelay: 0.022, lowpass: 2600
 export const PALETTE = Object.freeze({
   // ---- TOUCH: the owner's own clicks, cleaned; one sound per kind of control -----------------------
   /** Every key: menu, submenus, sheets, the planet's buttons, PLAY, Back. */
-  key: { file: 'key-a.mp3', also: ['key-b.mp3', 'key-c.mp3'], volume: 0.9, priority: 1, layer: 'touch' },
+  key: { file: 'key-a.mp3', also: ['key-b.mp3', 'key-c.mp3'], volume: 0.9, priority: 1, layer: 'touch', vary: true },
   /** A card in your hand picked. */
-  card: { file: 'card-a.mp3', also: ['card-b.mp3'], volume: 0.8, priority: 1, layer: 'touch' },
+  card: { file: 'card-a.mp3', also: ['card-b.mp3'], volume: 0.8, priority: 1, layer: 'touch', vary: true },
   /** A hex picked. */
-  hex: { file: 'hex-a.mp3', also: ['hex-b.mp3', 'hex-c.mp3'], volume: 0.8, priority: 1, layer: 'touch' },
+  hex: { file: 'hex-a.mp3', also: ['hex-b.mp3', 'hex-c.mp3'], volume: 0.8, priority: 1, layer: 'touch', vary: true },
   toggleOn: { file: 'toggle-on.mp3', volume: 0.9, priority: 1, layer: 'touch' },
   toggleOff: { file: 'toggle-off.mp3', volume: 0.9, priority: 1, layer: 'touch' },
-  /** A sheet or panel closes (the owner's favourite tape take, trimmed). */
-  close: { file: 'close.mp3', volume: 0.8, priority: 1, layer: 'touch' },
+  /** A sheet or panel closes (the owner's favourite tape take, trimmed): a Close key, the backdrop, Escape, the phone's Back. */
+  close: { file: 'close.mp3', volume: 0.8, priority: 1, layer: 'touch', cooldown: 250 },
   undo: { file: 'toggle-off.mp3', volume: 0.7, priority: 1, layer: 'touch' },
-  /** The one "no" sound: a dull, soft double knock. Never a buzzer. */
-  illegal: { file: 'no.mp3', volume: 0.8, priority: 1, layer: 'touch', cooldown: 250 },
+  /** The one "no" sound: a dull, soft double knock, the second a third lower. Never a buzzer. As loud as a key (2026-12-12: it was the quietest touch sound, and a refused move could pass unheard). */
+  illegal: { file: 'no.mp3', volume: 0.9, priority: 1, layer: 'touch', cooldown: 250 },
   /** Saved, copied, signed in. */
   done: { file: 'done.mp3', volume: 0.8, priority: 1, layer: 'touch' },
   // ---- GROWTH: cards and the board, in key ---------------------------------------------------------
-  draw: { file: 'draw-a.mp3', also: ['draw-b.mp3', 'draw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', room: 0.12 },
+  draw: { file: 'draw-a.mp3', also: ['draw-b.mp3', 'draw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', room: 0.12, vary: true },
   /** From the Throw pile: the draw's own sound, a third lower (one family, not a second sound). */
-  drawPile: { file: 'draw-a.mp3', also: ['draw-b.mp3', 'draw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', semis: -4, room: 0.12 },
+  drawPile: { file: 'draw-a.mp3', also: ['draw-b.mp3', 'draw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', semis: -4, room: 0.12, vary: true },
   /** One card of the opening deal landing in the hand: as many as the hand holds, four near-twins in turn. */
   dealCard: { file: 'deal-a.mp3', also: ['deal-b.mp3', 'deal-c.mp3', 'deal-d.mp3'], volume: 0.9, priority: 2, layer: 'growth', room: 0.12 },
   /** The hand arriving at once (no deal animation: Reduce motion or Speed off): three cards, one cue. */
   deal: { file: 'deal.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.12 },
   /** A card lands on the pile. */
-  throw: { file: 'throw-a.mp3', also: ['throw-b.mp3', 'throw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', room: 0.15 },
+  throw: { file: 'throw-a.mp3', also: ['throw-b.mp3', 'throw-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', room: 0.15, vary: true },
   /** A tile lands: a soft mallet on a wood bar, nine notes for card values 1-9. Theirs: the same, duller. */
-  land: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.45 },
+  land: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.45, vary: true },
   /** SPECIAL: a top-rank tile lands: the highest note with a glass sparkle above it. */
   landTop: { file: 'land-top.mp3', volume: 0.95, priority: 2, layer: 'growth', room: 0.48, tail: 0.26 },
   /** A tile lands ON an enemy tile: the same note with a dry knock under it. */
-  landTake: { file: 'take-a.mp3', also: ['take-b.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.45 },
+  landTake: { file: 'take-a.mp3', also: ['take-b.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.45, vary: true },
   /** A gold hex taken: one high glass tap after the tile's note. */
   gold: { file: 'glass.mp3', volume: 0.55, priority: 2, layer: 'growth', pitch: 'countDown', notes: 9, at: 8, room: 0.3, over: true },
   /** Strengthen: the new value on glass (the tile was wood; the upgrade is brighter). */
   strengthen: { file: 'glass.mp3', volume: 0.9, priority: 2, layer: 'growth', pitch: 'value', notes: 9, room: 0.42 },
-  timer: { file: 'glass.mp3', volume: 0.6, priority: 2, layer: 'growth', notes: 9, at: 5 },
+  /** The Blitz clock's last five seconds: one glass tap a second. (2026-12-12: 0.6 to 0.8; it was the quietest sound that carries news.) */
+  timer: { file: 'glass.mp3', volume: 0.8, priority: 2, layer: 'growth', notes: 9, at: 5 },
   finalTurns: { file: 'final-turns.mp3', volume: 0.9, priority: 2, layer: 'growth', room: 0.3, tail: 0.24 },
   notify: { file: 'notify.mp3', volume: 0.9, priority: 2, layer: 'growth', cooldown: 1000 },
   /** A chat message arrives: one very soft tap, at most one every three seconds. */
@@ -196,7 +225,7 @@ export const PALETTE = Object.freeze({
   cutTick: { file: 'glass.mp3', volume: 0.75, priority: 2, layer: 'growth', pitch: 'countDown', notes: 9, at: 7, room: 0.28 },
   /** The tiles closing around a strangled home: rising wood taps. */
   closing: { file: 'wood-a.mp3', also: ['wood-b.mp3', 'wood-c.mp3'], volume: 0.9, priority: 2, layer: 'growth', pitch: 'count', notes: 9, at: 2, room: 0.4 },
-  /** The owner: "maybe use coins" (2026-12-01): his take, shortened. The first beat of a Seeds payout. */
+  /** The owner: "maybe use coins" (2026-12-01): his take, shortened, its front rounded (it held the hottest peak in the game). The first beat of a Seeds payout. */
   coins: { file: 'coins.mp3', volume: 0.8, priority: 2, layer: 'growth', room: 0.12 },
   /** Painting a Bloom: each hex chosen is a light glass tap, one step of the key up per hex (a sketch; the wood is the landing). */
   paint: { file: 'glass.mp3', volume: 0.5, priority: 2, layer: 'growth', pitch: 'count', notes: 9, room: 0.3 },
@@ -229,8 +258,8 @@ export const PALETTE = Object.freeze({
   cutMe: { file: 'cut-me.mp3', volume: 0.9, priority: 3, layer: 'moment', room: 0.25, tail: 0.2 },
   bomb: { file: 'bomb.mp3', volume: 0.95, priority: 3, layer: 'moment', room: 0.3, tail: 0.34 },
   blast: { file: 'blast.mp3', volume: 1, priority: 3, layer: 'moment', room: 0.34, tail: 0.42 },
-  /** A turn starts: a soft glass bowl. Theirs is this same sound, duller. */
-  turn: { file: 'turn.mp3', volume: 0.9, priority: 3, layer: 'moment', room: 0.35, tail: 0.26 },
+  /** A turn starts: a soft glass bowl. Theirs is this same sound, duller. Three strikes of the same bowl, in turn (it is heard up to fifty times a match). */
+  turn: { file: 'turn.mp3', also: ['turn-b.mp3', 'turn-c.mp3'], volume: 0.9, priority: 3, layer: 'moment', room: 0.35, tail: 0.26, vary: true },
   /** Who starts: the motif's first two notes, asked as a question (the win answers it). Theirs: duller. */
   start: { file: 'start.mp3', volume: 0.9, priority: 3, layer: 'moment', room: 0.28, tail: 0.38 },
   matchFound: { file: 'match-found.mp3', volume: 0.9, priority: 3, layer: 'moment', room: 0.3, tail: 0.3 },
@@ -398,6 +427,9 @@ export class RecordedFx {
   /** The tail's input (see `HALL`); `false` once a browser has refused to build it. */
   private hallIn: AudioNode | null | false = null;
   private dullIn: AudioNode | null = null;
+  /** The two shared shelves of `VARY`: a touch brighter, a touch softer. Built on first use. */
+  private brightIn: AudioNode | null = null;
+  private softIn: AudioNode | null = null;
   /** The room's input (see `ROOM`); `false` once a browser has refused to build it. */
   private roomIn: AudioNode | null | false = null;
   /** Each room's echo, worked out (or being worked out) for the current context. */
@@ -428,6 +460,8 @@ export class RecordedFx {
     this.out = out;
     this.warmIn = null;
     this.dullIn = null;
+    this.brightIn = null;
+    this.softIn = null;
     this.roomIn = null;
     this.hallIn = null;
     this.impulses.clear();
@@ -581,6 +615,29 @@ export class RecordedFx {
   }
 
   /**
+   * THE HAND's two shelves (see `VARY`): one a touch brighter, one a touch softer, each a single
+   * filter into the output that every varied voice shares. A browser that cannot build one plays
+   * the voice as made.
+   */
+  private toneBus(tone: number): AudioNode | null {
+    const ctx = this.ctx, out = this.out;
+    if (!ctx || !out || tone === 0) return null;
+    const made = tone > 0 ? this.brightIn : this.softIn;
+    if (made) return made;
+    let node: AudioNode = out;
+    try {
+      const shelf = ctx.createBiquadFilter();
+      shelf.type = 'highshelf';
+      shelf.frequency.value = VARY.shelf.hz;
+      shelf.gain.value = (tone > 0 ? 1 : -1) * VARY.shelf.db;
+      shelf.connect(out);
+      node = shelf;
+    } catch { /* no shelf here: as made */ }
+    if (tone > 0) this.brightIn = node; else this.softIn = node;
+    return node;
+  }
+
+  /**
    * THE ROOM's bus: a few early reflections off the table and a short dark tail, in stereo (the two
    * sides are different, so on headphones the table has width), high-passed so it never muddies and
    * low-passed so it never hisses. One impulse response, built once from a fixed seed. A browser
@@ -695,7 +752,9 @@ export class RecordedFx {
     const begin = loaded.offset + (set ? index * NOTE_SLOT : 0);
     const dur = (set ? Math.min(NOTE_SLOT - 0.012, loaded.buffer.duration - begin) : loaded.buffer.duration - loaded.offset) / rate;
     if (dur <= 0) return false;
-    const peak = Math.max(0, Math.min(1, voice.volume * (opts.gain ?? 1) * (opts.theirs ? THEIRS.gain : 1)));
+    // The hand (see `VARY`): this play's level and brightness, by the voice's own play count.
+    const hand = voice.vary ? varyOf(turn) : null;
+    const peak = Math.max(0, Math.min(1, voice.volume * (opts.gain ?? 1) * (opts.theirs ? THEIRS.gain : 1) * (hand?.gain ?? 1)));
     const src = ctx.createBufferSource();
     src.buffer = loaded.buffer;
     src.playbackRate.value = rate;
@@ -719,7 +778,8 @@ export class RecordedFx {
       send.gain.value = voice.tail! * (opts.theirs ? 0.7 : 1);
       g.connect(send).connect(hallIn);
     }
-    g.connect((opts.theirs ? this.dullBus() : voice.warm ? this.warmBus() : null) ?? out);
+    // Theirs keeps its one filter (dull); a varied voice of mine goes through the hand's shelf, if any.
+    g.connect((opts.theirs ? this.dullBus() : voice.warm ? this.warmBus() : hand ? this.toneBus(hand.tone) : null) ?? out);
     src.start(t0, begin);
     src.stop(t0 + dur + 0.01);
     if (!voice.over) this.ringing.set(voice.priority, { gain: g, source: src, start: t0, end: t0 + dur, priority: voice.priority, big: (voice.tail ?? 0) >= BIG_TAIL });
@@ -728,7 +788,7 @@ export class RecordedFx {
     return true;
   }
 
-  /** Restart the rotations, so a replay sounds exactly like the first play. */
+  /** Restart the rotations and the hand (`VARY`), so a replay sounds exactly like the first play. */
   reset(): void {
     this.turns.clear();
   }

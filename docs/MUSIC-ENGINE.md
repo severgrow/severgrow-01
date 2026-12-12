@@ -147,22 +147,54 @@ mode goes the other way and keeps the music on the taps' notes.
 
 Every one of the 55 recordings was measured (peak, loudness the way the ear weighs it, pitch of its
 strongest tones, how much is lost on a phone speaker) and every cue was followed from the game to
-the output. Two things were plain defects or part of the music work and are **done**; the rest
-change how the owner's palette sounds and wait for the owner's word.
+the output. Two things were plain defects or part of the music work and were done at once; the owner
+then said "Fix all 10. Find the best solutions" (2026-12-12), and **all ten are done**: see
+"The ten, fixed" below the table.
 
 | # | What | Evidence | State |
 |---|---|---|---|
 | 1 | **Two skin accents were out of the game's key.** Sakura's pluck played a C and Void's chime G-D-G; nothing else in the game plays those notes. They were written before the game's sounds were tuned down three semitones and were left behind. Now A, and E-B-E. | `web/src/ui/skin-accent.ts`; the game's key is F# A B C# E. | **Done** (test: `skin-feel.test.ts`) |
 | 2 | **Sounds and music share the air.** The music dips under every sound and steps back under the big moments (above), and plays only the sounds' own five notes. | Win, lose, draw, turn, Bloom, lead, notify, match found, the tiles and the glass all measured on those five notes. | **Done** (/test only, with the music) |
-| 3 | **"Not allowed" is the quietest touch sound**, 7 dB under a key press, and its body is a low E (164 Hz): a phone speaker loses another 7 dB of it. On a phone a refused move is close to silent. Raise it about 4 dB and give it a higher overtone. | Loudest 60 ms: -35.6 against a key's -28.5. | Proposed |
-| 4 | **The biggest moments are the weakest on a phone.** Bomb, Blast, the big and huge cuts and "my tiles are cut" carry their weight at 40 to 95 Hz, which a phone speaker does not play: they lose 6 to 8 dB there, so a Blast comes out no louder than a drawn card. Add body between 300 and 800 Hz when they are next rendered. | Phone loss 6.2 to 7.9 dB against 0.2 to 0.4 for a draw. | Proposed |
-| 5 | **A draw is the loudest sound in the game**, louder than a grand win and 1.5 to 3 dB louder than a win; a loss is 5.5 dB quieter than a win. Bring the draw down about 3 dB. | Loudest 400 ms: draw -22.3, grand win -23.2, win -25.3, loss -30.4. | Proposed |
-| 6 | **The first beat of a Seeds payout has the hottest peak in the game**: -4.3 dB, 13 dB above a placed tile and 2.5 above the next loudest. Lower it or soften its front. | `coins.mp3` peaks at -2.4 dB in the file. | Proposed |
-| 7 | **Bomb, Blast and the huge cut ring a semitone off the key** (strong tones at D and G, against the key's C# and F#); the small cut is 30 cents flat; the big cut and "my tiles are cut" are 33 to 40 cents sharp at the bottom. With music in the same key these are the only sounds that rub. It may be wanted for a bomb; the cuts read as mistuned. | Tones at 588 Hz (-4 dB) and 792 Hz (-7 dB); cut at C#5 -30 cents. | Proposed |
-| 8 | **Two warnings are quiet**: the Blitz clock's last five ticks (-33.3) and "your turn" (-30.4, and it loses 3.5 dB more on a phone). Raise each 2 to 3 dB. | Against a key press at -28.5. | Proposed |
-| 9 | **The takes that are meant to vary hardly do.** The three wood takes (and the two capture takes, and the three keys) are 96 to 99 percent the same waveform, and "your turn" is one take played up to fifty times a match. A small change of level and brightness from play to play (never of pitch) would keep them alive. | Correlation 0.96 to 0.99 between takes. | Proposed |
-| 10 | **Three finished sounds never play**: closing a sheet, "done" (saved, copied, signed in) and the online-error sound have no caller anywhere in the game. Use them (closing a sheet is the obvious one) or drop the two files. | No call to `close()`, `done()` or `onlineError()` in `web/src`. | Proposed |
+| 3 | **"Not allowed" is the quietest touch sound**, 7 dB under a key press, and its body is a low E (164 Hz): a phone speaker loses another 7 dB of it. On a phone a refused move is close to silent. Raise it about 4 dB and give it a higher overtone. | Loudest 60 ms: -35.6 against a key's -28.5. | **Done**: as loud as a key (it was 7 dB under), its upper wood notes lifted and tuned so a phone plays it (phone loss 6.7 → 3.3 dB), and the second knock falls a third, the shape of "uh-uh". |
+| 4 | **The biggest moments are the weakest on a phone.** Bomb, Blast, the big and huge cuts and "my tiles are cut" carry their weight at 40 to 95 Hz, which a phone speaker does not play: they lose 6 to 8 dB there, so a Blast comes out no louder than a drawn card. Add body between 300 and 800 Hz when they are next rendered. | Phone loss 6.2 to 7.9 dB against 0.2 to 0.4 for a draw. | **Done**: each hit keeps its low end and gains its own overtones between 400 and 1,050 Hz as played (`thump(speak=)`), plus more of its wooden body. Phone loss as played: Bomb 6.2 → 3.9, Blast 6.2 → 3.0, big cut 6.8 → 4.0, huge cut 6.3 → 3.8, cut on me 7.9 → 3.8. |
+| 5 | **A draw is the loudest sound in the game**, louder than a grand win and 1.5 to 3 dB louder than a win; a loss is 5.5 dB quieter than a win. Bring the draw down about 3 dB. | Loudest 400 ms: draw -22.3, grand win -23.2, win -25.3, loss -30.4. | **Done, at the root**: the draw's file is named `draw-game`, and the foundry kept every file whose name starts with "draw" at full level, taking it for a recording of a card. It is generated, so it now comes down 5 dB with every other generated sound: 3 dB under a win, 1 dB over a loss. |
+| 6 | **The first beat of a Seeds payout has the hottest peak in the game**: -4.3 dB, 13 dB above a placed tile and 2.5 above the next loudest. Lower it or soften its front. | `coins.mp3` peaks at -2.4 dB in the file. | **Done**: the front of the take is rounded by a look-ahead limiter (`tame_peaks`); the file's peak is -10 dB (was -1.5), under every key press, and its loudness is where it was. |
+| 7 | **Bomb, Blast and the huge cut ring a semitone off the key** (strong tones at D and G, against the key's C# and F#); the small cut is 30 cents flat; the big cut and "my tiles are cut" are 33 to 40 cents sharp at the bottom. With music in the same key these are the only sounds that rub. It may be wanted for a bomb; the cuts read as mistuned. | Tones at 588 Hz (-4 dB) and 792 Hz (-7 dB); cut at C#5 -30 cents. | **Done**: the plate's seven tones moved to the nearest notes of the key (A E C D E G A), each a close pair so it still shimmers like metal; the small cut's body is E; every low thump lands on a note (C under the Bomb, G under the Blast, A and E under the cuts) and reaches it in 16 ms, not 45. Measured: every ringing tone within 4 cents of a note of the key. |
+| 8 | **Two warnings are quiet**: the Blitz clock's last five ticks (-33.3) and "your turn" (-30.4, and it loses 3.5 dB more on a phone). Raise each 2 to 3 dB. | Against a key press at -28.5. | **Done**: the clock's tick 0.6 → 0.8 (+2.5 dB); the turn ring +2.5 dB in the file, with a little more of its octave for phones. |
+| 9 | **The takes that are meant to vary hardly do.** The three wood takes (and the two capture takes, and the three keys) are 96 to 99 percent the same waveform, and "your turn" is one take played up to fifty times a match. A small change of level and brightness from play to play (never of pitch) would keep them alive. | Correlation 0.96 to 0.99 between takes. | **Done, two ways**. The foundry's takes now differ like strikes on different spots of the same bar (2 to 3.5 dB in one octave band; they were 0.1 dB apart), and "your turn" is three strikes of the same bowl. And the engine plays the frequent sounds like a hand (`VARY` in `web/src/ui/recorded.ts`): each play up to 1 dB under its level and a touch brighter or softer, by play count, never pitch, never random. |
+| 10 | **Three finished sounds never play**: closing a sheet, "done" (saved, copied, signed in) and the online-error sound have no caller anywhere in the game. Use them (closing a sheet is the obvious one) or drop the two files. | No call to `close()`, `done()` or `onlineError()` in `web/src`. | **Done**: a Close key plays the close sound in place of the key click, and so do the backdrop, Escape and the phone's Back; "copied" plays the done sound (invite link or code); a live action the server refuses plays the "no". |
 
-Smaller: the ritual's "rise" starts 52 ms late (its quiet start is not trimmed like the other
-files'); every recording is mono and plays in the middle, so a landing could lean a little toward
-its side of the board, with the stereo music around it.
+Smaller: the ritual's "rise" started 52 ms late (**done**: the swell begins where it is first
+heard); every recording is mono and plays in the middle, so a landing could lean a little toward
+its side of the board, with the stereo music around it (**not done**: it needs a pan control on
+every sound played, and nobody has asked for stereo effects).
+
+### The ten, fixed (owner, 2026-12-12: "Fix all 10. Find the best solutions")
+
+Where the work is, for the next person:
+
+- **The foundry** (`scripts/sound-foundry/foundry.py`) made 15 files again and two new ones
+  (`turn-b`, `turn-c`); the other 40 came out bit for bit the same. New tools in it: `PLAYED_TUNE`
+  and `phone_loss_played` (below), `tame_peaks` (a look-ahead limiter for a recording with a spike),
+  `thump(speak=, drop=)` (a low hit's own overtones for small speakers; how fast it falls to its
+  note), a tuned `plate`, `knock(tuned=, top=)`, `wood(spot=)` (where the mallet lands), `is_real`
+  (which files are the owner's recordings, by exact family and never by a shared prefix).
+- **The phone is measured as the game plays.** The game slows every file three semitones, so a
+  phone loses what is under 499 Hz *in the file*, not 420. The old measure passed the Bomb at 5.5 dB;
+  as played it lost 6.2. The manifest now carries `phone_loss_played_db` for every sound and the
+  tests hold all 57 files to 6 dB and the big hits to 4.5. The lowest tile notes sit at 5.9 (they
+  were not part of this work and are unchanged).
+- **The manifest** (`web/src/ui/fx-manifest.json`) also records, for the tuned hits, the notes they
+  ring on (`ring_hz`) and land on (`low_hz`), and for every near-twin how far it is from the first
+  take (`twin_diff_db`). `web/tests/sound-table.test.ts` ("the ten sound fixes") reads them.
+- **The hand** (`VARY`, `varyOf`, `vary: true` on nine palette rows in `web/src/ui/recorded.ts`):
+  seven levels (0 to -1 dB) and five brightness steps (a shared high shelf, 1.5 dB up or down above
+  2.6 kHz) by the voice's own play count. Two filters for the whole engine, none per sound. `reset()`
+  restarts it, so a replay sounds exactly like the first play. Theirs keeps its one dull filter.
+- **The wiring**: `web/src/logic/close-key.ts` (what a Close key is), `web/src/app/menu-keys.ts`
+  and `match-keys.ts` (close), `web/src/online/lobby-ui.ts` (copied), `web/src/online/live/mount.ts`
+  (a refused live action). `web/src/ui/sound-moments.ts` lists them as wired.
+- **Budget**: 57 files, 431 kB (the limit is 64 files and 440 kB).
+
+These files are the live game's palette too: the change reaches live at the next promote.
+Not checked: by ear (the owner has before/after files); on a real phone.

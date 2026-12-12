@@ -35,7 +35,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { HALL, NOTE_SLOT, PALETTE, RELEASE, RecordedFx, SAME_INSTANT, SOUND_TUNE, THEIRS, YIELD_FOR, clearSharedTakes, noteIndex, onsetOf, semitones } from '../src/ui/recorded.js';
+import { HALL, NOTE_SLOT, PALETTE, RELEASE, RecordedFx, SAME_INSTANT, SOUND_TUNE, THEIRS, VARY, YIELD_FOR, clearSharedTakes, noteIndex, onsetOf, semitones } from '../src/ui/recorded.js';
 
 /** The playback speed of a sound with no pitch of its own: the whole game's tuning (owner: "pitch every sound -1"). */
 const TUNED = semitones(SOUND_TUNE);
@@ -46,7 +46,7 @@ import { mainSource } from './helpers/main-source.js';
 const root = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const FOLDER = root('../public/audio/fx/');
 
-type Played = { file: string; at: number; offset: number; rate: number; peak: number; warm: boolean; dull: boolean; stoppedAt: number | null };
+type Played = { file: string; at: number; offset: number; rate: number; peak: number; warm: boolean; dull: boolean; /** dB of the brightness shelf this voice went through (0: none). */ tone: number; stoppedAt: number | null };
 const played: Played[] = [];
 
 class Param {
@@ -61,6 +61,9 @@ class Param {
 /** Every low-pass the engine built, with the cut-off it was given (2200 the turn's room, 1800 theirs). */
 const filters = new Map<object, Param>();
 const cutoffOf = (node: unknown): number | null => (node && filters.has(node as object) ? filters.get(node as object)!.value : null);
+/** Every filter's own gain (only a shelf uses it: the touch of brightness of `VARY`). */
+const shelves = new Map<object, { type: string; gain: Param }>();
+const toneOf = (node: unknown): number => { const f = node ? shelves.get(node as object) : undefined; return f && f.type === 'highshelf' ? f.gain.value : 0; };
 class Node_ {
   to: unknown = null;
   connect<T>(d: T) { this.to = d; return d; }
@@ -82,7 +85,7 @@ class Source extends Node_ {
   override connect<T>(d: T) { this.gainNode = d as unknown as Gain; return d; }
   start(at: number, offset = 0) {
     const g = this.gainNode!;
-    this.rec = { file: this.buffer!.file, at, offset, rate: this.playbackRate.value, peak: g.gain.peak, warm: cutoffOf(g.to) === 2200, dull: cutoffOf(g.to) === THEIRS.lowpass, stoppedAt: null };
+    this.rec = { file: this.buffer!.file, at, offset, rate: this.playbackRate.value, peak: g.gain.peak, warm: cutoffOf(g.to) === 2200, dull: cutoffOf(g.to) === THEIRS.lowpass, tone: toneOf(g.to), stoppedAt: null };
     played.push(this.rec);
   }
   stop(t: number) { if (this.rec && (this.rec.stoppedAt === null || t < this.rec.stoppedAt)) this.rec.stoppedAt = t; }
@@ -94,7 +97,7 @@ class Ctx {
   destination = new Node_();
   createGain() { return new Gain(); }
   createBufferSource() { return new Source(); }
-  createBiquadFilter() { const n = new Node_() as Node_ & { type: string; frequency: Param; Q: Param }; n.frequency = new Param(); n.Q = new Param(); filters.set(n, n.frequency); return n; }
+  createBiquadFilter() { const n = new Node_() as Node_ & { type: string; frequency: Param; Q: Param; gain: Param }; n.frequency = new Param(); n.Q = new Param(); n.gain = new Param(); filters.set(n, n.frequency); shelves.set(n, n); return n; }
   createConvolver() { return new Node_(); }
   createDynamicsCompressor() { return Object.assign(new Node_(), { threshold: new Param(), knee: new Param(), ratio: new Param(), attack: new Param(), release: new Param() }); }
   createBuffer(_c: number, len: number) { return new Buf('ir', len); }
@@ -148,6 +151,80 @@ describe('the palette: short, fixed takes only', () => {
     const b = new Buf('x', 4410);
     b.data.fill(0, 0, 1000);
     expect(onsetOf(b as unknown as AudioBuffer)).toBeCloseTo((1000 - 8) / 44100, 5);
+  });
+});
+
+// OWNER (2026-12-12: "Fix all 10"; finding 9 of the sound audit: the takes meant to vary hardly did, and
+// "your turn" was one take played up to fifty times a match). The sounds heard all match long are
+// played by a hand: each play sits a little under the sound's own level and is a touch brighter or
+// softer, by the voice's own play count. Never the pitch, never a dice roll.
+describe('a hand, not a machine', () => {
+  const dB = (v: number) => 20 * Math.log10(v);
+
+  it('the first play is the sound exactly as made; the next ones sit a little under it, each a little different', async () => {
+    const { s, ctx } = await engine();
+    for (let i = 0; i < 14; i++) { ctx.currentTime += 1; s.press(); }
+    const peaks = played.map((p) => p.peak);
+    expect(peaks[0]).toBeCloseTo(PALETTE.key.volume, 9);
+    for (const [i, v] of peaks.entries()) {
+      expect(dB(v / PALETTE.key.volume), `play ${i + 1}`).toBeLessThanOrEqual(1e-9);
+      expect(dB(v / PALETTE.key.volume), `play ${i + 1}`).toBeGreaterThanOrEqual(-1.2 - 1e-9);
+      expect(dB(v / PALETTE.key.volume)).toBeCloseTo(VARY.level[i % VARY.level.length]!, 6);
+    }
+    expect(new Set(peaks.slice(0, VARY.level.length).map((v) => v.toFixed(5))).size).toBeGreaterThanOrEqual(5);
+    // never the pitch
+    expect(new Set(played.map((p) => p.rate))).toEqual(new Set([TUNED]));
+  });
+
+  it('a touch brighter, a touch softer: one shared shelf each way, built once, never a filter per sound', async () => {
+    const { s, ctx } = await engine();
+    const before = shelves.size;
+    for (let i = 0; i < 15; i++) { ctx.currentTime += 1; s.press(); }
+    expect(played.map((p) => p.tone)).toEqual(Array.from({ length: 15 }, (_, i) => VARY.tone[i % VARY.tone.length]! * VARY.shelf.db));
+    expect(played[0]!.tone).toBe(0);
+    expect(shelves.size - before).toBe(2);
+    for (const p of played) { expect(p.warm).toBe(false); expect(p.dull).toBe(false); }
+  });
+
+  it('the same take at the same level and brightness never comes back within forty plays; the pattern is 105 plays long', async () => {
+    const { s, ctx } = await engine();
+    const seen: string[] = [];
+    for (let i = 0; i < 210; i++) { ctx.currentTime += 1; s.press(); const p = played.at(-1)!; seen.push(`${p.file}|${p.peak.toFixed(5)}|${p.tone}`); }
+    const lastAt = new Map<string, number>();
+    let nearest = Infinity;
+    seen.forEach((k, i) => { if (lastAt.has(k)) nearest = Math.min(nearest, i - lastAt.get(k)!); lastAt.set(k, i); });
+    expect(nearest).toBeGreaterThanOrEqual(40);
+    expect(seen.slice(105)).toEqual(seen.slice(0, 105));
+    for (let period = 1; period < 105; period++) expect(seen.slice(period, 105).join() === seen.slice(0, 105 - period).join(), `repeats every ${period}`).toBe(false);
+  });
+
+  it('a replay sounds exactly like the first play: a reset restarts the hand', async () => {
+    const { s, ctx } = await engine();
+    const run = () => { const out: string[] = []; for (let i = 0; i < 9; i++) { ctx.currentTime += 1; s.turnFor(true); const p = played.at(-1)!; out.push(`${p.file}|${p.peak.toFixed(6)}|${p.tone}`); } return out; };
+    const first = run();
+    expect(new Set(first).size).toBe(9);
+    s.reset();
+    expect(run()).toEqual(first);
+  });
+
+  it('theirs keeps its one filter (dull, never the shelf); the rare, designed sounds never vary', async () => {
+    const { s, ctx } = await engine();
+    for (let i = 0; i < 6; i++) { ctx.currentTime += 1; s.rustle(); }
+    for (const p of played) { expect(p.dull).toBe(true); expect(p.tone).toBe(0); }
+    played.length = 0;
+    for (let i = 0; i < 4; i++) { ctx.currentTime += 3; s.win(); }
+    expect(new Set(played.map((p) => p.peak)).size).toBe(1);
+    expect(new Set(played.map((p) => p.tone))).toEqual(new Set([0]));
+    played.length = 0;
+    for (let i = 0; i < 4; i++) { ctx.currentTime += 3; s.megaBomb(); }
+    expect(new Set(played.map((p) => p.peak)).size).toBe(1);
+  });
+
+  it('"your turn" is three strikes of the same bowl, in turn', async () => {
+    const { s, ctx } = await engine();
+    for (let i = 0; i < 6; i++) { ctx.currentTime += 2; s.turnFor(true); }
+    expect(played.map((p) => p.file)).toEqual(['turn.mp3', 'turn-b.mp3', 'turn-c.mp3', 'turn.mp3', 'turn-b.mp3', 'turn-c.mp3']);
+    expect(new Set(played.map((p) => p.rate))).toEqual(new Set([TUNED]));
   });
 });
 
@@ -349,6 +426,9 @@ describe('the opponent: the same sound, duller and 3 dB softer, never another pi
       fn(s, true);
       const mine = played.at(-1)!;
       ctx.currentTime += 2;
+      // (2026-12-12: a frequent sound's level now varies a little from play to play, `VARY`; the
+      // 3 dB is between the SAME play, mine and theirs, so the hand starts again before theirs)
+      s.reset();
       fn(s, false);
       const theirs = played.at(-1)!;
       // the same sound: one of the same family of near-twins
@@ -505,8 +585,9 @@ describe('the turn ring', () => {
     ctx.currentTime += 3;
     s.turnFor(true);
     const mine = played.at(-1)!;
-    expect(theirs.file).toBe(PALETTE.turn.file);
-    expect(mine.file).toBe(PALETTE.turn.file);
+    // (2026-12-12: the ring is three strikes of the same bowl, played in turn)
+    expect(family('turn')).toContain(theirs.file);
+    expect(family('turn')).toContain(mine.file);
     expect(theirs.rate).toBeCloseTo(mine.rate, 6);
     expect(theirs.dull).toBe(true);
     expect(theirs.peak).toBeLessThan(mine.peak);
@@ -538,7 +619,8 @@ describe('the page', () => {
   it('every key is the same click, the planet\'s and every sheet\'s included (not cards or tiles)', () => {
     const main = mainSource();
     expect(main).toContain(`const anyKey = (el: Element): boolean => !!el.closest(BUTTON_SELECTOR)`);
-    expect(main).toMatch(/if \(anyKey\(el\)\) sound\.press\(\);/);
+    // (2026-12-12: a Close key answers with the close sound in place of the click; every other key is the click)
+    expect(main).toMatch(/if \(anyKey\(el\)\) \{ if \(isCloseKey\(el\)\) sound\.close\(\); else sound\.press\(\); \}/);
   });
 
   it('muted: nothing plays', async () => {

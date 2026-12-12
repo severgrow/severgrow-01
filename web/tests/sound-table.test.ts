@@ -255,6 +255,137 @@ describe('the foundry\'s files', () => {
   });
 });
 
+// OWNER (2026-12-12, after the audit of the game's sounds): "Fix all 10. Find the best solutions."
+// Each finding of docs/MUSIC-ENGINE.md ("The game's sound effects: ten improvements") is held here by
+// what the foundry measured (web/src/ui/fx-manifest.json) and by the palette.
+describe('the ten sound fixes (owner, 2026-12-12)', () => {
+  type Row = { layer: string; seconds: number; loud_db: number; peak_db: number; phone_loss_db: number; phone_loss_played_db: number; phone_loss_played_notes?: number[]; twin_diff_db?: number; ring_hz?: number[]; low_hz?: number; centroid_hz: number };
+  const manifest = JSON.parse(readFileSync(root('../src/ui/fx-manifest.json'), 'utf8')) as { played_tune: number; root_hz: number; sounds: Record<string, Row> };
+  const m = manifest.sounds;
+  const foundry = readFileSync(root('../../scripts/sound-foundry/foundry.py'), 'utf8');
+  /** How far `hz` is from the nearest note of the key, in cents. */
+  const offKey = (hz: number): number => {
+    const semis = 12 * Math.log2(hz / manifest.root_hz);
+    return Math.min(...[-48, -36, -24, -12, 0, 12, 24, 36, 48].flatMap((o) => SOUND_KEY.steps.map((st) => Math.abs(semis - (st + o))))) * 100;
+  };
+
+  it('the phone is measured AS PLAYED: the foundry knows the game slows every file three semitones', async () => {
+    const { SOUND_TUNE } = await import('../src/ui/recorded.js');
+    expect(manifest.played_tune).toBe(SOUND_TUNE);
+    expect(foundry).toContain(`PLAYED_TUNE = ${SOUND_TUNE}`);
+  });
+
+  it('4. every sound is still itself on a phone as played: at most 6 dB lost; the big hits and the "no" at most 4.5', () => {
+    for (const [name, r] of Object.entries(m)) {
+      expect(r.phone_loss_played_db, name).toBeLessThanOrEqual(6);
+      for (const [i, loss] of (r.phone_loss_played_notes ?? []).entries()) expect(loss, `${name} note ${i + 1}`).toBeLessThanOrEqual(6);
+    }
+    // they lost 6.2 to 7.9 dB (a Blast on a phone was no louder than a drawn card)
+    for (const name of ['bomb', 'blast', 'cut-big', 'cut-huge', 'cut-me', 'no']) expect(m[name]!.phone_loss_played_db, name).toBeLessThanOrEqual(4.5);
+  });
+
+  it('3. "not allowed" is as loud as a key, and never quieter in the palette', () => {
+    expect(Math.abs(m.no!.loud_db - m['key-a']!.loud_db)).toBeLessThanOrEqual(0.5);
+    expect(PALETTE.illegal.volume).toBeGreaterThanOrEqual(PALETTE.key.volume);
+    expect(m.no!.seconds).toBeLessThanOrEqual(0.2);
+  });
+
+  it('5. a draw sits between a win and a loss (its name had kept it 5 dB above every other result)', () => {
+    expect(m['draw-game']!.loud_db).toBeLessThanOrEqual(m.win!.loud_db - 2);
+    expect(m['draw-game']!.loud_db).toBeLessThanOrEqual(m['win-grand']!.loud_db - 2);
+    expect(m['draw-game']!.loud_db).toBeGreaterThanOrEqual(m.lose!.loud_db);
+    // the generated sounds are named one by one, never by a prefix they share with a recording
+    expect(foundry).toMatch(/def is_real\(name\):[\s\S]{0,400}name != 'draw-game'/);
+    expect(foundry).not.toMatch(/if name\.split\('-'\)\[0\] not in REAL_TAKES/);
+  });
+
+  it('6. the coins no longer hold the hottest peak in the game: under the keys, near the card draws', () => {
+    expect(m.coins!.peak_db).toBeLessThanOrEqual(-9);
+    expect(m.coins!.peak_db).toBeLessThan(Math.min(m['key-a']!.peak_db, m['key-b']!.peak_db, m['key-c']!.peak_db));
+    expect(m.coins!.loud_db).toBeLessThanOrEqual(m['draw-a']!.loud_db);
+  });
+
+  it('7. the Bomb, the Blast and the cuts ring on notes of the key, and land on one', () => {
+    for (const name of ['bomb', 'blast', 'cut-huge', 'cut']) {
+      expect(m[name]!.ring_hz!.length, name).toBeGreaterThanOrEqual(1);
+      for (const hz of m[name]!.ring_hz!) expect(offKey(hz), `${name} rings at ${hz} Hz`).toBeLessThanOrEqual(10);
+    }
+    for (const name of ['bomb', 'blast', 'cut-big', 'cut-huge', 'cut-me']) expect(offKey(m[name]!.low_hz!), `${name} lands at ${m[name]!.low_hz} Hz`).toBeLessThanOrEqual(10);
+    // the plate's modes are notes of the key, by construction
+    const semis = /PLATE_SEMIS = \(([^)]+)\)/.exec(foundry)![1]!.split(',').map((x) => Number(x.trim()));
+    expect(semis.length).toBe(7);
+    for (const n of semis) expect(SOUND_KEY.steps, `plate mode +${n}`).toContain(((n % 12) + 12) % 12);
+    expect(foundry).not.toMatch(/\(1\.59, 0\.7\)|\(2\.14, 0\.55\)/);
+    expect(foundry).not.toMatch(/modal\(640,/);
+  });
+
+  it('8. the Blitz clock and "your turn" are louder: the clock at 0.8, the ring 2.5 dB up', () => {
+    expect(PALETTE.timer.volume).toBeGreaterThanOrEqual(0.8);
+    expect(m.turn!.loud_db).toBeGreaterThanOrEqual(-24.5);
+    expect(m.turn!.loud_db).toBeLessThanOrEqual(m.win!.loud_db - 3);
+  });
+
+  it('9. the takes that take turns really differ: a different strike, the same note and loudness', () => {
+    // made by the foundry: the wood bar, the capture, the turn ring (they were 0.1 dB apart: one sound)
+    for (const name of ['wood-b', 'wood-c', 'take-b', 'turn-b', 'turn-c']) expect(m[name]!.twin_diff_db, name).toBeGreaterThanOrEqual(2);
+    for (const name of ['wood-b', 'wood-c', 'take-b', 'turn-b', 'turn-c']) expect(m[name]!.twin_diff_db, name).toBeLessThanOrEqual(5);
+    expect((PALETTE.turn as Voice).also).toEqual(['turn-b.mp3', 'turn-c.mp3']);
+    for (const name of ['turn-b', 'turn-c']) expect(Math.abs(m[name]!.loud_db - m.turn!.loud_db), name).toBeLessThanOrEqual(0.5);
+  });
+
+  it('9. the sounds heard all match long are played by a hand: level and brightness vary a little, never pitch', async () => {
+    const { VARY, varyOf } = await import('../src/ui/recorded.js');
+    for (const name of ['key', 'card', 'hex', 'draw', 'drawPile', 'throw', 'land', 'landTake', 'turn'] as const) expect((PALETTE[name] as Voice).vary, name).toBe(true);
+    // rare and designed sounds are never varied
+    for (const name of ['win', 'bomb', 'blast', 'bloom', 'illegal', 'coins', 'timer'] as const) expect((PALETTE[name] as Voice).vary, name).toBeUndefined();
+    expect(varyOf(0)).toEqual({ gain: 1, tone: 0 });
+    for (const db of VARY.level) { expect(db).toBeLessThanOrEqual(0); expect(db).toBeGreaterThanOrEqual(-1.2); }
+    expect(new Set(VARY.level).size).toBeGreaterThanOrEqual(5);
+    expect(new Set(VARY.tone)).toEqual(new Set([-1, 0, 1]));
+    expect(VARY.shelf.db).toBeLessThanOrEqual(2);
+    // the pattern lengths share no factor with a family of two, three or four takes: the same take at the
+    // same level and brightness comes round only after a hundred plays
+    const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+    expect(gcd(VARY.level.length, VARY.tone.length)).toBe(1);
+    for (const n of [2, 3, 4]) { expect(gcd(VARY.level.length, n)).toBe(1); expect(gcd(VARY.tone.length, n)).toBe(1); }
+    expect(readFileSync(root('../src/ui/recorded.ts'), 'utf8')).not.toMatch(/Math\.random/);
+  });
+
+  it('10. the three finished sounds that never played are wired: closing a sheet, "copied", an online action that failed', () => {
+    for (const id of ['sheet.close', 'done', 'online.error']) {
+      const row = SOUND_MOMENTS.find((r) => r.id === id);
+      expect(row, id).toBeDefined();
+      expect(row!.wired, id).not.toBe(false);
+    }
+    const src = (p: string) => readFileSync(root(`../src/${p}`), 'utf8');
+    // a Close key speaks with the close sound IN PLACE of the key click (one sound per key, never two)
+    expect(src('app/menu-keys.ts')).toMatch(/if \(anyKey\(el\)\) \{ if \(isCloseKey\(el\)\) sound\.close\(\); else sound\.press\(\); \}/);
+    // the ways out that press no key (the dimmed backdrop, Escape, the phone's Back) close with the same sound
+    expect(src('app/menu-keys.ts')).toMatch(/bind\('scrim', \(\) => closeSheetAloud\(\)\);/);
+    expect(src('app/match-keys.ts')).toMatch(/else if \(app\.openSheet\) closeSheetAloud\(\);/);
+    expect(src('online/lobby-ui.ts').match(/hooks\.cue\?\.\('done'\)/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(src('online/live/mount.ts')).toMatch(/onActionError: \(\) => \{ sound\.onlineError\(\); note\(LIVE\.failed\); \}/);
+  });
+
+  it('10. a Close key is any key that says so: data-close or the label "Close"', async () => {
+    const { CLOSE_KEY_SELECTOR, isCloseKey } = await import('../src/logic/close-key.js');
+    const el = (hit: boolean) => ({ closest: (sel: string) => (sel === CLOSE_KEY_SELECTOR && hit ? {} : null) });
+    expect(isCloseKey(el(true))).toBe(true);
+    expect(isCloseKey(el(false))).toBe(false);
+    expect(CLOSE_KEY_SELECTOR).toContain('[data-close]');
+    expect(CLOSE_KEY_SELECTOR).toContain('[aria-label="Close"]');
+    // every Close key in the page carries one of the two
+    const page = readFileSync(root('../index.html'), 'utf8');
+    const closers = page.match(/<button[^>]*data-icon="close"[^>]*>|<button[^>]*>\s*<span class="i" data-icon="close">/g) ?? [];
+    expect(closers.length).toBeGreaterThanOrEqual(10);
+    for (const tag of closers) expect(/data-close|aria-label="Close"/.test(tag), tag).toBe(true);
+  });
+
+  it('extras: the mark\'s swell starts where it is first heard', () => {
+    expect(foundry).toMatch(/\(\(t \+ 0\.045\) \/ 0\.545\) \*\* 1\.6/);
+  });
+});
+
 describe('the sound lab (test copy only)', () => {
   it('?sound=lab opens it on /test and never at the live address', () => {
     const kept = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
@@ -289,7 +420,7 @@ describe('rotation and specials', () => {
   it('the frequent sounds are families of near-twins: the same layer, loudness within 1 dB, similar brightness', () => {
     type Row = { layer: string; loud_db: number; centroid_hz: number };
     const m = (JSON.parse(readFileSync(root('../src/ui/fx-manifest.json'), 'utf8')) as { sounds: Record<string, Row> }).sounds;
-    for (const name of ['key', 'card', 'hex', 'draw', 'throw', 'dealCard', 'land', 'landTake'] as const) {
+    for (const name of ['key', 'card', 'hex', 'draw', 'throw', 'dealCard', 'land', 'landTake', 'turn'] as const) {
       const v = PALETTE[name] as Voice;
       expect(v.also?.length ?? 0, name).toBeGreaterThanOrEqual(1);
       const rows = [v.file, ...v.also!].map((f) => m[f.replace('.mp3', '')]!);
