@@ -97,6 +97,7 @@ import { BoardView } from './ui/board.js';
 import { mountFlourish } from './ui/flourish-fx.js';
 import { mountReadableMoves } from './readable/board-cues.js';
 import { mountMusic } from './music/mount.js';
+import { otherAudio } from './music/other-audio.js';
 // BOTH boot modules start downloading together. They used to be two top-level awaits in a row, so
 // the second request did not even begin until the first had arrived: two round trips on the critical
 // path before the menu's first layout (measured 2026-11-02 on a throttled phone). Starting the
@@ -2188,6 +2189,7 @@ sound.musicOn = settings.music;
 music = mountMusic({
   sound, host: soundRemoved() ? null : document.getElementById('sound-settings'),
   soundOn: () => settings.sound,
+  otherAudio: otherAudio(),
   flicked: (on) => {
     if (settings.sound) { sound.unlock(); sound.toggle(on); }
     // (the player's own choice in Settings: the menu's key shows it and no longer holds the music)

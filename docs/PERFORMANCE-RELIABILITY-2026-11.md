@@ -2178,3 +2178,66 @@ there; loops that begin together share one frame and one look (seven writes per 
 70 in 10 deals). No timer and nothing while the hand waits. Pinned by
 `web/tests/loop-handback.test.ts`; the budget stays at 50. `tap-budget` then passed three times in
 a row on the final build (after the deal: 20, 16, 18).
+
+## 2026-12-13: music on quietly by default (measured)
+
+**Asked** (owner, 2026-12-13: "On quietly by default yeah"). Until now the music cost nothing for
+most players because hardly anyone had it on. A player who has never chosen now hears it at level
+45 from their first touch, as long as the game's own sounds are on (docs/MUSIC-ENGINE.md). So the
+music's cost, measured on 2026-12-12 for a player who switched it on, is now every new player's.
+
+**The same probe, music taken down against music on by default** (`performance-lifecycle`'s
+fixture and steps with the game's sounds on in both, CI-style futa05 build of `db3556e8`, 4x CPU,
+two runs each, alternated). A separate probe confirmed the music really plays in these steps (two
+sections held four seconds after the first click, none with it down). Median main-thread task ms
+per second over three 4-second windows, frames in brackets:
+
+| State (390x844) | music down | music on (default) |
+| --- | --- | --- |
+| Planet at rest | 11.3, 7.7 (0 frames) | 10.2, 12.7 (0 frames) |
+| The first 4 s after the first touch | 14.4, 7.7 | 87.9, 58.4 (script 65, 41) |
+| Menu asleep | 2.6, 2.8 (0) | 2.2, 2.9 (0) |
+| Left through pagehide | 5.1, 2.6 (0) | 2.6, 3.5 (0) |
+| Page hidden | 57.6, 59.9 (1 frame, 3 timers) | 75.5, 77.2 (1 frame, 3 timers) |
+| Idle board | 11.4, 9.7 (0) | 8.3, 12.0 (0) |
+| Ten menu and Planet round trips | 993, 998 (291, 289 frames) | 997, 998 (276, 275 frames) |
+
+At 1440x900: menu asleep 2.9, 2.5 against 2.0, 2.6; idle board 14.0, 10.3 against 8.8, 8.6; page
+hidden 47.7, 86.4 against 39.6, 31.5; 0 frames at rest in all of them.
+
+Read: nothing new runs while the game rests. No frame and no timer is added in any state (the
+timers counted are the app's own, the same on both sides). What the default adds is one-time work:
+the first window after the first touch (the audio engine waking, the worker starting, the first
+section arriving), and the first of the three idle-board windows, which read 49.2 and 66.9 with
+music on against 12.4 and 16.5 with it down, almost none of it script (probably a section arriving
+or the memory of the one before being freed; not traced. The next two windows are level). The hidden page reads about
+17 ms/s higher at 390 with music on in both runs and lower at 1440 in both, with the same single
+frame and the same three timers: not explained, and inside the spread this row has shown before
+(38 to 74 in earlier records). The first run with music down shared the machine with another
+browser job for part of its time; its counts are unaffected and its times agree with the second.
+
+**Other measurements on the same build, music on by default as a new player has it:**
+- `tap-budget`: all budgets hold. Open Settings 60 page changes, draw 359, pick 206, grow 632,
+  throw and their turn 2,141 with 18 whole-page redraws; waiting 12 and 16 style passes in 2 s
+  (budget 50).
+- `audio-resource-soak`: 21 audio nodes held, flat at 40, 80, 120, 160, 200 and 240 cues (16 before:
+  the music's own five, one of them the shared room).
+- Sound held by default: at most two 32-second sections, about 21 MB, as recorded on 2026-12-12.
+- `performance-lifecycle` itself keeps the game's sounds off in its fixture, so the music stays off
+  there and it measures what it always did.
+
+**Also in this pass, with no cost at rest:**
+- *The music steps aside for the player's own* (owner, 2026-12-13). Only an app shell can say that
+  the phone is already playing something; on the website nothing is asked and no listener is added
+  (`web/src/music/other-audio.ts`, `web/tests/music-other-audio.test.ts`: no timer, no frame). In a
+  shell: one question at the start and one each time the player comes back.
+- *The menu's globe dims behind the open profile* (`web/src/online/world-planet.ts`): one opacity on
+  the globe's container while the profile is open over the menu. No layer or filter is added and
+  the globe is asked for no frame; the settled Planet's rule (zero frames, zero uploads) is
+  untouched. It brought the ground behind "MATCHES WON" from 11.4/255 of unevenness to 4.0 (limit
+  8, `web/e2e/menu-profile.ts`, which is now in CI's extra regression checks).
+
+**Not checked:** a real phone. In particular how long the first section takes to write on a slow
+one, while the player's first tap is also opening a screen; here the worker is not slowed by the
+4x CPU setting, only the page is.
+

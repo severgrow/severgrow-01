@@ -33,6 +33,13 @@ const CSS = `
 #online-world-screen[data-living-territory="menu"] .world-grid > .planet-canvas {
   visibility: visible; pointer-events: none; background: transparent;
 }
+/* A READOUT OVER THE MENU takes the eye (the profile): the planet steps back with the menu's ink.
+   Through the profile's glass its dark disc and lit rim made the ground behind "MATCHES WON" uneven
+   (owner's rule, 2026-11-02: no band across that line; measured 11.4/255 against a limit of 8 in
+   web/e2e/menu-profile.ts). On the canvas's parent, because the planet writes its own light on the
+   canvas (an inline opacity). No new layer or filter, and the planet is asked for no frame. Over
+   the Planet window (a visitor's profile) nothing changes. */
+html.has-sheet-profile #online-world-screen[data-living-territory="menu"] .world-grid { opacity: .3; }
 .world-grid > .planet-canvas:focus-visible { outline: 2px solid #e8ddc5; outline-offset: -3px; }
 /* Status changes must never change the camera's viewport. On phones the old flex footer
    could grow by several lines during a gesture. Share the map's grid cell instead, leaving

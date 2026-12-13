@@ -11,6 +11,13 @@
 // game silent is not given music, and gets it with the sounds if they switch those on. Taking it
 // down (the fader, or the menu's key) is a choice, and is kept.
 //
+// IT STEPS ASIDE FOR THE PLAYER'S OWN MUSIC (owner, 2026-12-13: "If possible detect if device is
+// playing music from different apps and then auto turn off the music-- smart"). Where the phone can
+// say that it is already playing something (an app shell: other-audio.ts; a browser cannot know),
+// the music waits. Nothing is switched or saved and the fader stays where the player left it; the
+// music comes back by itself once theirs has stopped. The player's own hand on the Music fader
+// outranks the phone: raised while it waits, both play until theirs has stopped once.
+//
 // With the fader down nothing is built: no worker, no audio node, no download (the worker's code is
 // fetched the first time the music starts, which is never before the player's first touch).
 import { browserStorage } from '../../../server/src/client.js';
@@ -48,6 +55,12 @@ export type MusicSound = {
   setMusicLevel: (level: number) => void;
   unlock: () => void;
 };
+/** The phone's word on its own music (other-audio.ts). null: it cannot say. */
+export type OtherAudio = {
+  playing: () => Promise<boolean | null>;
+  /** Call `ask` whenever the answer may have changed. */
+  changed: (ask: () => void) => void;
+};
 export type MusicHooks = {
   sound: MusicSound;
   /** The Settings group the fader joins (the Sound group); null: no fader, no music. */
@@ -56,6 +69,8 @@ export type MusicHooks = {
   flicked?: (on: boolean) => void;
   /** The game's own sounds are on (music that was never chosen starts only with them). */
   soundOn?: () => boolean;
+  /** Whether the phone is already playing something of the player's own (an app shell only). */
+  otherAudio?: OtherAudio | undefined;
   /** For the tests: the route, the store and the worker. */
   path?: string;
   store?: { get: (key: string) => string | null; set: (key: string, value: string) => void } | null;
@@ -95,6 +110,10 @@ export const mountMusic = (hooks: MusicHooks): Music | null => {
   let chosen = false;
   try { if (store) ({ on, level, chosen } = savedMusic((key) => store.get(key))); } catch { /* private mode: never chosen */ }
   if (!chosen) on = hooks.soundOn?.() ?? true;
+  // The phone is playing something of the player's own: the music is set as it is, and waits.
+  let aside = false;
+  // The player raised the Music fader while it waited: they want both, until theirs stops once.
+  let insisted = false;
   const player = new MusicPlayer({
     port: hooks.port ?? workerPort,
     // every visit is another piece
@@ -126,9 +145,14 @@ export const mountMusic = (hooks: MusicHooks): Music | null => {
       // (heard at once. The bottom is "off": the level from before the drag is kept, not the last
       // quiet step the cap passed on its way down)
       if (to > 0) { level = to; hooks.sound.setMusicLevel(to); } else level = rest;
-      if (to > 0 === on) return;
-      on = to > 0;
-      hooks.flicked?.(on);
+      // (their own hand on this fader outranks the phone's other music)
+      const waited = aside && to > 0;
+      if (waited) { aside = false; insisted = true; }
+      if (to > 0 === on && !waited) return;
+      if (to > 0 !== on) {
+        on = to > 0;
+        hooks.flicked?.(on);
+      }
       // (the move is the player's own touch: the audio engine may wake on it)
       if (on) hooks.sound.unlock();
       hooks.sound.setMusic(on);
@@ -149,9 +173,9 @@ export const mountMusic = (hooks: MusicHooks): Music | null => {
     if (on) {
       hooks.sound.setMusicLevel(level);
       // (the key's press, or the Sound fader's move, is the player's own touch)
-      hooks.sound.unlock();
+      if (!aside) hooks.sound.unlock();
     }
-    hooks.sound.setMusic(on);
+    hooks.sound.setMusic(on && !aside);
   };
   const setOn = (want: boolean) => {
     if (want === on) return;
@@ -160,5 +184,24 @@ export const mountMusic = (hooks: MusicHooks): Music | null => {
   };
   // (a default is not a choice: nothing is saved, so it stays "never chosen")
   const withSound = () => { if (!chosen && !on) turn(true); };
+  const other = hooks.otherAudio;
+  if (other) {
+    let asked = 0;
+    const ask = () => {
+      const mine = ++asked;
+      void other.playing().then((playing) => {
+        // (an old answer that arrives late, or a phone that cannot say: the last word stands)
+        if (mine !== asked || playing === null) return;
+        if (!playing) insisted = false;
+        const wait = playing && !insisted;
+        if (wait === aside) return;
+        aside = wait;
+        // (not a touch: nothing is woken. Music that is coming back starts as every sound does)
+        if (on) hooks.sound.setMusic(!aside);
+      }, () => undefined);
+    };
+    ask();
+    other.changed(ask);
+  }
   return { on: () => on, setOn, withSound, player };
 };

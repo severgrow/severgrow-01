@@ -3088,7 +3088,8 @@ html.futasaku-product #profile-scrim { background: color-mix(in srgb, var(--c-bg
   display: none;
 }
 
-/* Short screens (320x568, 360x640): the air comes out first; every row stays at least 44px. */
+/* Short screens (320x568, 360x640): the air comes out first; every row stays at least 44px here
+   (the very shortest take 40px text lines further down: see SEVEN LINES ON THE SMALLEST SCREENS). */
 @media (max-height: 700px) {
   #sheet-profile {
     --sp-pad: 14px;
@@ -9382,8 +9383,17 @@ body.result .corner-tools {
 #sheet-profile .sp-tile.sp-tile-key { background: color-mix(in srgb, var(--c-gold) 11%, transparent); }
 #sheet-profile .sp-tile.sp-tile-key dd { font-size: 1.3rem; font-weight: var(--w-ui-medium, 500); color: var(--c-text); }
 #sheet-profile .sp-tile.sp-tile-key dt { color: var(--c-text); }
+/* SEVEN LINES ON THE SMALLEST SCREENS (2026-12-13). The Skin line (owner, 2026-12-03) made the
+   profile seven lines, and on the three smallest screens it ran over its plate and scrolled: 12px
+   at 320x568, 31px there with Large text, 28px on a phone held sideways. The lines are text: nothing
+   in them is pressed, so each gives up 4px here (44 -> 40) and the record sits a little closer. The
+   close key, the sheet's one control, keeps its 44px. web/e2e/menu-profile.ts measures the result. */
 @media (max-height: 600px) and (max-width: 559px) {
-  #sheet-profile .sp-play { margin-top: 6px; padding-top: 7px; }
+  #sheet-profile {
+    --sp-row: 40px;
+    --sp-row-pad: 8px;
+  }
+  #sheet-profile .sp-play { margin-top: 4px; padding-top: 5px; }
   #sheet-profile .sp-play-title { margin-bottom: 6px; }
   #sheet-profile .sp-play-row + .sp-play-row { margin-top: 4px; padding-top: 4px; }
 }
@@ -9404,6 +9414,12 @@ body.result .corner-tools {
   #sheet-profile .sp-play {
     margin-top: 0;
     padding-top: 6px;
+  }
+}
+/* The same seven lines on a phone held sideways (see the short upright rule above). */
+@media (max-height: 520px) and (min-width: 560px) {
+  #sheet-profile {
+    --sp-row: 40px;
   }
 }
 

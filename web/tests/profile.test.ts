@@ -512,3 +512,54 @@ describe('the profile UI opens, updates and closes without trapping focus', () =
     expect(ui.isOpen()).toBe(false);
   });
 });
+
+// SEVEN LINES FIT THE SMALLEST SCREENS AGAIN (2026-12-13). The Skin line (owner, 2026-12-03) made
+// the profile seven lines; on the three smallest screens it then ran over its plate and scrolled
+// (measured: 12px at 320x568, 31px there with Large text, 28px on a phone held sideways). The lines
+// are text, not keys: nothing in them is pressed. So on those screens each line gives up 4px, and
+// the close key, the only control, keeps its 44px.
+describe('seven lines on the smallest screens', () => {
+  const css = styleCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (media: string): string => {
+    const at = css.lastIndexOf(`@media ${media} {\n  #sheet-profile {\n    --sp-row: 40px;`);
+    expect(at, media).toBeGreaterThan(-1);
+    return css.slice(at, css.indexOf('\n}\n', at));
+  };
+  it('a short upright phone: 40px lines with 8px of air, and the record sits a little closer', () => {
+    const short = rule('(max-height: 600px) and (max-width: 559px)');
+    expect(short).toContain('--sp-row-pad: 8px;');
+    expect(short).toMatch(/#sheet-profile \.sp-play \{ margin-top: 4px; padding-top: 5px; \}/);
+  });
+  it('a phone held sideways: 40px lines', () => {
+    rule('(max-height: 520px) and (min-width: 560px)');
+  });
+  it('the taller phones keep the lines they had (46px, and 44px under 700px)', () => {
+    expect(css).toMatch(/#sheet-profile \{\s*--sp-pad: 16px;\s*--sp-row: 46px;/);
+    expect(css).toMatch(/@media \(max-height: 700px\) \{\s*#sheet-profile \{\s*--sp-pad: 14px;\s*--sp-row: 44px;/);
+  });
+  it('no page-wide :has() rule was added for it, and nothing pressable shrinks', () => {
+    for (const media of ['(max-height: 600px) and (max-width: 559px)', '(max-height: 520px) and (min-width: 560px)']) {
+      const block = rule(media).slice(`@media ${media} {`.length);
+      expect(block).not.toContain(':has(');
+      expect(block).not.toMatch(/sp-close|min-width|button/);
+    }
+  });
+});
+
+// THE MENU'S GLOBE STEPS BACK BEHIND THE OPEN PROFILE (2026-12-13). The owner's rule (2026-11-02)
+// is that no brighter band may cross the MATCHES WON line; the menu's ink is dimmed for it. The
+// globe behind the menu is not part of that ink, and through the glass its dark disc and lit rim
+// made the line's ground uneven again (web/e2e/menu-profile.ts measured 11.4/255 against a limit
+// of 8). It now dims with the menu while the profile is open; over the Planet window (a visitor's
+// profile) nothing changes.
+describe('the menu globe behind the profile', () => {
+  const planetCss = read('../src/online/world-planet.ts');
+  it('dims behind the profile on the menu only, with no new layer or filter', () => {
+    // On the canvas's PARENT: the planet writes its own light on the canvas itself (an inline
+    // opacity, sphere/planet.ts paintFrame), which a rule on the canvas would lose to.
+    const rule = /html\.has-sheet-profile #online-world-screen\[data-living-territory="menu"\] \.world-grid \{ opacity: \.3; \}/;
+    expect(planetCss).toMatch(rule);
+    const block = planetCss.slice(planetCss.search(rule), planetCss.search(rule) + 160);
+    expect(block.split('}')[0]).not.toMatch(/filter|backdrop|:has\(/);
+  });
+});

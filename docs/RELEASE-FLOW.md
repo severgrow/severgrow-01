@@ -229,7 +229,10 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
   The `-ios` suites use WebKit (the Safari engine), not physical-device automation. Promote still
   waits for CI on the `futa0.5-online` commit, which runs the **full** browser set.
 - `extra-regressions.yml`: admin-dashboard, online-stale-token-recovery, online-soak-teardown,
-  settings-visual, accounts-email, pwa-viewport-layout.
+  settings-visual, accounts-email, pwa-viewport-layout, and (2026-12-13) menu-profile: the profile
+  sheet at eight sizes. It was run by hand only, and had gone out of date without anyone noticing
+  (it still expected six lines after the Skin line made seven, while the sheet had started to scroll
+  on the smallest phones).
 
 ### A push that changes only Content Studio files runs only the studio's checks (owner, 2026-12-03)
 

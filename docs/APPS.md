@@ -25,6 +25,7 @@ inside a Play Store app needs Google's own payments either way, so Capacitor for
 | Invite and share links | `shareBase()` (used by `publicAppOrigin`) | Done: the website shares its own route; an app always shares `https://www.futasaku.com`. |
 | Offline cache (service worker) | `serviceWorkerAllowed()` | Done (2026-12-13): the boot asks it before registering, so only the website over https gets a worker. An app shell never registers one, the Android shell's `https://localhost` included. |
 | Server accepts the app | `server/src/config.ts` CORS parser | Done: `capacitor://localhost` is accepted when listed in `CORS_ORIGINS` (not by default). The Android shell uses an https origin, which already works the same way. |
+| The music steps aside for the player's own | `otherAudioPlaying()`, `web/src/music/other-audio.ts` | Web side done (2026-12-13): in a shell the game asks the phone whether it is already playing something, and its music waits while it is (docs/MUSIC-ENGINE.md). Needs the small native plugin in step 7; without it the answer is "cannot know" and nothing changes. |
 | Page code without Node | `web/tsconfig.browser.json` | Done: a stray `process`/`Buffer` in page code fails the type check, not the app. |
 | Launch screens | `web/build/splash.ts`, `web/public/splash/` | Reusable as the app's launch images. |
 | Account deletion, report and block in chat | Settings, chat | Already built. Both stores require these for apps with accounts and chat. |
@@ -62,6 +63,14 @@ bridge (the table above, all covered by `web/tests/platform.test.ts`) and the **
    the page has to keep checking for invitations; a push wakes the app only when needed.
 7. **Native touches:** haptics on Blast and Bomb, status bar colour, keep the screen awake during a
    match, Android back button closes sheets.
+   **The player's own music** (owner, 2026-12-13): a plugin named `FutasakuAudio` with one method,
+   `otherAudioPlaying()`, answering `{ playing: true | false }`, and a `futasaku:audio` event fired
+   on `window` when the answer may have changed. iPhone: the answer is
+   `AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint`, and the event follows
+   `AVAudioSession.silenceSecondaryAudioHintNotification` (Apple's own rule for a game's
+   soundtrack). Android: `AudioManager.isMusicActive()`, taken at launch and in `onResume` before
+   the game's own sound restarts, because that call also counts the game's own sound. The page side
+   and its rules are already built and tested; none of the native part exists or has been tried.
 8. **Builds.** Android builds on Linux CI. iPhone builds need a Mac: GitHub Actions' macOS runners
    (or a cloud Mac service) build, sign and upload to TestFlight.
 9. **Store listing:** privacy labels (what PRIVACY already says), age rating 13+, screenshots (the

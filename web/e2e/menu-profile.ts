@@ -7,7 +7,7 @@
 //   1. signed out, the bottom row is SIGN IN (left) and Settings (right), both the owner's 50px key;
 //   2. signed in (a local fixture: identity + Google account record), the SAME left key carries the
 //      player's name, and its spoken label says whose profile it opens;
-//   3. pressing that key opens the profile sheet with six identity rows, and — with no reachable
+//   3. pressing that key opens the profile sheet with seven identity rows (the last is Skin), and — with no reachable
 //      API in this build — Seeds, tiles and matches won are em dashes, never a fake 0;
 //   4. the profile closes on Escape and hands focus back to the key, and it is reachable by
 //      keyboard (focus the key, press Enter);
@@ -374,7 +374,7 @@ try {
       const tiles = (id) => [...(document.getElementById(id)?.querySelectorAll('.sp-tile') ?? [])]
         .map((t) => [t.querySelector('dt')?.textContent.trim(), t.querySelector('dd')?.textContent.trim()]);
       return {
-        // Rows the player can SEE: the Skin line (owner, 2026-12-03) is hidden where skins are off.
+        // Rows the player can SEE (a line that is switched off has no box).
         n: [...sheet.querySelectorAll('.sp-row')].filter((r) => r.getClientRects().length).length,
         labels: [...sheet.querySelectorAll('.sp-row')].filter((r) => r.getClientRects().length).map((r) => r.querySelector('dt').textContent.trim()),
         skinShown: !!sheet.querySelector('.sp-row-skin')?.getClientRects().length,
@@ -607,10 +607,12 @@ try {
       rootFont: string; titleFont: string; labelFont: string; nameFont: string; largeText: boolean;
       tileOverflow: number; rowRightSpread: number;
     };
-    check(`${label}: the identity block includes all six profile rows`, rows.n === 6, String(rows.n));
-    check(`${label}: no Skin line where skins are off (this build)`, !rows.skinShown);
-    check(`${label}: the identity rows include achievements`,
-      JSON.stringify(rows.labels) === JSON.stringify([PROFILE.nameTag, SEEDS_WORD, PROFILE.connectedTiles, PROFILE.tiles, PROFILE.matchesWon, PROFILE.achievements]), rows.labels.join(' | '));
+    // SEVEN LINES since skins went live (0.9, owner 2026-12-08): the Skin line closes the block on
+    // the player's own profile. This suite still said six and "no Skin line" until 2026-12-13.
+    check(`${label}: the identity block includes all seven profile rows`, rows.n === 7, String(rows.n));
+    check(`${label}: the Skin line is shown (skins are live)`, rows.skinShown);
+    check(`${label}: the identity rows include achievements and end on the Skin line`,
+      JSON.stringify(rows.labels) === JSON.stringify([PROFILE.nameTag, SEEDS_WORD, PROFILE.connectedTiles, PROFILE.tiles, PROFILE.matchesWon, PROFILE.achievements, PROFILE.skin]), rows.labels.join(' | '));
     check(`${label}: the first row is the player's name`, rows.values[0] === 'Ann', rows.values[0] ?? '');
     // No API in this build: all three numbers are unknown, so all three are em dashes — never 0.
     check(`${label}: unknown Seeds are an em dash`, rows.values[1] === PROFILE.unknown, rows.values[1] ?? '');

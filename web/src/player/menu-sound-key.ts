@@ -4,6 +4,8 @@
 // A quiet speaker in the menu's top corner: crossed out while sound is off, plain while it is on.
 // It mirrors the fullscreen key (top right, 14px in). One tap switches sound through the page's one settings path (the same as Settings' switch). It is a
 // real 44px button with a label and a focus ring; it has no animation of its own.
+// In the installed app it starts a little below the status bar, like every other top key (the
+// status bar's own blur: player/branding.css --app-edge-clear, web/tests/app-status-edge.test.ts).
 import { browserStorage } from '../../../server/src/client.js';
 import { soundRemoved } from '../ui/sound.js';
 import { ICONS } from '../ui/icons.js';
@@ -15,6 +17,7 @@ export const MENU_SOUND_CSS = `
   display: grid; place-items: center; background: transparent; color: #e8ddc5; opacity: .3;
   cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
+html.home-screen-app #menu-sound { top: max(14px, calc(env(safe-area-inset-top, 0px) + var(--app-edge-clear))); }
 #menu-sound[aria-pressed="true"] { opacity: .55; }
 #menu-sound > svg { width: 20px; height: 20px; }
 #menu-sound:focus-visible { outline: 2px solid #e8ddc5; outline-offset: 2px; opacity: .8; }

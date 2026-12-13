@@ -104,6 +104,30 @@ that it was down until the player raised it). A player who has never chosen hear
 - A default is not a choice: nothing is saved for it. Taking the music down (the fader, or the
   menu's key) is a choice, is saved, and is kept on every later visit.
 
+**It steps aside for the player's own music, where the phone can say so** (owner, 2026-12-13: "If
+possible detect if device is playing music from different apps and then auto turn off the music--
+smart"). What is possible, plainly:
+
+- **On the website (a browser tab or the Home Screen app): not possible.** No browser tells a page
+  what other apps are playing; that is deliberate (privacy), on iPhone and Android alike. What the
+  page does instead is play *with* the player's music rather than over it: on iPhone the game's
+  audio is an "ambient" session (`web/src/ui/sound.ts`), which mixes with other apps and follows the
+  silent switch; on Android a page's Web Audio does not take the phone's audio focus. So a player
+  with their own music on hears the game's quiet music under it until they take it down once (the
+  menu's key or the Music fader), which is then kept. Neither phone behaviour has been checked on a
+  real phone from here.
+- **In the iPhone and Android apps (docs/APPS.md; not built yet): possible, and the game's side is
+  done.** Each phone answers the question directly. The page asks through
+  `otherAudioPlaying()` (`web/src/platform/platform.ts`; null means "cannot know") when there is a
+  reason to (`web/src/music/other-audio.ts`): at the start, when the player comes back to the game,
+  and when the shell fires `futasaku:audio`. Never on a timer; on the website nothing is asked and
+  no listener is added.
+- The rules (`mount.ts`, pinned in `web/tests/music-mount.test.ts`): while the phone plays, the
+  game's music waits. Nothing is switched or saved, the fader stays where the player left it, and
+  the game's own sound effects carry on. When theirs has stopped, the music comes back by itself.
+  The player's own hand on the Music fader outranks the phone: raised while it waits, both play,
+  until theirs has stopped once. Music the player took down stays down whatever the phone says.
+
 - **The in-game mode** (`style: 'game'`), so the music and the game's sounds are one thing:
   - *It starts on the five notes the game's sounds play* (F# A B C# E: the tiles, the glass taps,
     the turn, win, lose, Bloom and match-found sounds were all measured on those notes), and inside

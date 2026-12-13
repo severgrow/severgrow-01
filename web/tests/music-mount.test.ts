@@ -30,7 +30,25 @@ const fakeSound = () => {
 };
 /** A player who took the music down (before the fader kept a level). */
 const down = () => memory({ [MUSIC_KEY]: '0' });
-const mount = (o: { path?: string; store?: ReturnType<typeof memory> | null; host?: El | null; soundOn?: boolean } = {}) => {
+/** The phone's answer about its own music, as an app shell gives it (the tests settle it by hand). */
+const phone = () => {
+  const waiting: ((playing: boolean | null) => void)[] = [];
+  const failing: (() => void)[] = [];
+  let again: () => void = () => undefined;
+  return {
+    hook: {
+      playing: () => new Promise<boolean | null>((resolve, reject) => { waiting.push(resolve); failing.push(() => reject(new Error('no answer'))); }),
+      changed: (ask: () => void) => { again = ask; },
+    },
+    asked: () => waiting.length,
+    /** The phone answers the question numbered `at` (the latest by default). */
+    says: async (playing: boolean | null, at = waiting.length - 1) => { waiting[at]!(playing); await Promise.resolve(); await Promise.resolve(); },
+    fails: async (at = failing.length - 1) => { failing[at]!(); await Promise.resolve(); await Promise.resolve(); },
+    /** The player comes back to the game, or the shell says the answer may have changed. */
+    again: () => again(),
+  };
+};
+const mount = (o: { path?: string; store?: ReturnType<typeof memory> | null; host?: El | null; soundOn?: boolean; phone?: ReturnType<typeof phone> } = {}) => {
   const host = o.host === undefined ? new Doc().createElement('div') : o.host;
   const sound = fakeSound();
   const store = o.store === undefined ? memory() : o.store;
@@ -39,6 +57,7 @@ const mount = (o: { path?: string; store?: ReturnType<typeof memory> | null; hos
   const music = mountMusic({
     sound, host: host as unknown as HTMLElement, path: o.path ?? '/test/', store, flicked: (on) => void flicks.push(on),
     soundOn: () => o.soundOn ?? true,
+    ...(o.phone ? { otherAudio: o.phone.hook } : {}),
     port: () => { ports++; return { ask: () => undefined, close: () => undefined }; }, seed: () => 7,
   });
   const row = host?.children[0] ?? null;
@@ -420,5 +439,139 @@ describe('the sound engine and the music', () => {
     plain.useMusic(layer());
     withWindow(new Ctx(), () => plain.unlock());
     expect(() => plain.press()).not.toThrow();
+  });
+});
+
+// THE MUSIC STEPS ASIDE FOR THE PLAYER'S OWN (owner, 2026-12-13: "If possible detect if device is
+// playing music from different apps and then auto turn off the music-- smart"). Where the phone can
+// say that it is already playing something (an app shell; a browser cannot know), the game's music
+// waits: nothing is switched or saved, the fader stays where the player left it, and the music
+// comes back by itself when theirs has stopped. The player's own hand on the Music fader outranks
+// the phone: raise it, and both play.
+describe('the music steps aside while the phone plays something of the player\'s own', () => {
+  it('where nobody can be asked (the website) nothing is different', () => {
+    const m = mount();
+    expect(m.sound.calls).toEqual(['use', 'level:45', 'music:true']);
+  });
+
+  it('asks once at the start; a phone that is playing makes the music wait, and nothing is switched or saved', async () => {
+    const p = phone();
+    const m = mount({ phone: p });
+    expect(p.asked()).toBe(1);
+    expect(m.sound.calls).toEqual(['use', 'level:45', 'music:true']);
+    await p.says(true);
+    expect(m.sound.calls.slice(3)).toEqual(['music:false']);
+    expect(m.music!.on(), 'the setting is still the player\'s').toBe(true);
+    expect(m.input!.value, 'the fader stays where it was').toBe('45');
+    expect(m.flicks).toEqual([]);
+    expect([...m.store!.data.keys()]).toEqual([]);
+    expect(m.ports()).toBe(0);
+  });
+
+  it('comes back by itself when the phone has stopped, without waking anything', async () => {
+    const p = phone();
+    const m = mount({ phone: p });
+    await p.says(true);
+    p.again();
+    expect(p.asked()).toBe(2);
+    await p.says(true);
+    expect(m.sound.calls.slice(3), 'the same answer changes nothing').toEqual(['music:false']);
+    p.again();
+    await p.says(false);
+    expect(m.sound.calls.slice(4)).toEqual(['music:true']);
+    expect([...m.store!.data.keys()]).toEqual([]);
+  });
+
+  it('a quiet phone, or one that cannot say, changes nothing', async () => {
+    for (const answer of [false, null]) {
+      const p = phone();
+      const m = mount({ phone: p });
+      await p.says(answer);
+      expect(m.sound.calls, String(answer)).toEqual(['use', 'level:45', 'music:true']);
+    }
+    const p = phone();
+    const m = mount({ phone: p });
+    await p.fails();
+    expect(m.sound.calls).toEqual(['use', 'level:45', 'music:true']);
+    // (and a phone that stops saying keeps the last thing it said)
+    p.again();
+    await p.says(true);
+    p.again();
+    await p.says(null);
+    expect(m.sound.calls.slice(3)).toEqual(['music:false']);
+  });
+
+  it('an old answer that arrives late is not believed', async () => {
+    const p = phone();
+    const m = mount({ phone: p });
+    p.again();
+    await p.says(false, 1);
+    await p.says(true, 0);
+    expect(m.sound.calls).toEqual(['use', 'level:45', 'music:true']);
+  });
+
+  it('the player\'s own hand on the Music fader outranks the phone: both play, until theirs has stopped once', async () => {
+    const p = phone();
+    const m = mount({ phone: p });
+    await p.says(true);
+    m.drag(60);
+    expect(m.sound.calls.slice(4)).toEqual(['level:60', 'unlock', 'music:true', 'unlock']);
+    expect(m.flicks, 'it was never off: no toggle sound').toEqual([]);
+    expect(m.store!.data.get(MUSIC_KEY)).toBe('1');
+    // still playing when they come back: the music they asked for is not taken away again
+    p.again();
+    await p.says(true);
+    expect(m.sound.calls.slice(8)).toEqual([]);
+    // theirs stops, and starts again another day: the music steps aside as before
+    p.again();
+    await p.says(false);
+    p.again();
+    await p.says(true);
+    expect(m.sound.calls.slice(8)).toEqual(['music:false']);
+  });
+
+  it('music the player took down stays down whatever the phone says', async () => {
+    const p = phone();
+    const m = mount({ phone: p, store: down() });
+    await p.says(true);
+    p.again();
+    await p.says(false);
+    expect(m.sound.calls).toEqual(['use', 'music:false']);
+    expect(m.music!.on()).toBe(false);
+  });
+
+  it('taken down while it waits: off, saved, and it does not come back when the phone stops', async () => {
+    const p = phone();
+    const m = mount({ phone: p });
+    await p.says(true);
+    m.drag(0);
+    expect(m.music!.on()).toBe(false);
+    expect(m.flicks).toEqual([false]);
+    expect(m.store!.data.get(MUSIC_KEY)).toBe('0');
+    const before = m.sound.calls.length;
+    p.again();
+    await p.says(false);
+    expect(m.sound.calls.slice(before)).toEqual([]);
+  });
+
+  it('the menu\'s key and the Sound fader keep their meaning: the music they bring waits too', async () => {
+    const p = phone();
+    const m = mount({ phone: p, soundOn: false });
+    await p.says(true);
+    expect(m.sound.calls, 'it was off anyway').toEqual(['use', 'music:false']);
+    m.music!.withSound();
+    expect(m.music!.on()).toBe(true);
+    expect(m.input!.value).toBe('45');
+    expect(m.sound.calls.slice(2), 'set, but waiting').toEqual(['level:45', 'music:false']);
+    p.again();
+    await p.says(false);
+    expect(m.sound.calls.slice(4)).toEqual(['music:true']);
+    // and the key: off is off, on again while the phone plays waits
+    m.music!.setOn(false);
+    p.again();
+    await p.says(true);
+    const before = m.sound.calls.length;
+    m.music!.setOn(true);
+    expect(m.sound.calls.slice(before)).toEqual(['level:45', 'music:false']);
   });
 });

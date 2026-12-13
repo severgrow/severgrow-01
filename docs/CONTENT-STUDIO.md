@@ -776,6 +776,15 @@ and the composer would hand it phrases as they come; neither exists yet, and the
   does not render the BED the same way twice (two renders of the bed alone, melody off, differed by
   anything from -156 dB to -6 dB). That was already so before the melody; giving the bed the
   melody's plain-maths room would end it, and is not done yet.
+- **Measured again, 2026-12-13 (WebKit and Chromium, the bed alone, clips of 12 s and 30 s):** the
+  bed rendered twice in a row, two renders side by side, and one render beside the full score's
+  worker with the page's thread kept busy for 1.5 s. In every case the two came out at the same
+  level (-43.3 and -42.4 dB) and differed by -134 dB at most, usually not at all: far below
+  anything that can be heard. The 6 dB case came from the design that was dropped that week (a
+  second browser render running beside the bed's). So the bed keeps the browser's room effect;
+  the plain-maths room would change its sound a little in every browser for no audible gain. If a
+  real iPhone ever shows a bed that is clearly louder or quieter from one clip to the next, that
+  is the fix to make.
 - **Not checked:** how it sounds to a person (nobody has listened); a real phone; Safari itself.
 
 ## The full music

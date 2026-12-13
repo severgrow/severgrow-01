@@ -22,6 +22,32 @@ export const platformKind = (scope: object = globalThis): PlatformKind => {
 /** True inside the iPhone or Android app shell. */
 export const isAppShell = (scope: object = globalThis): boolean => platformKind(scope) !== 'web';
 
+/**
+ * The event an app shell fires on `window` when its answer to `otherAudioPlaying` may have changed
+ * (iPhone: the system's "silence secondary audio" hint; Android: coming back to the foreground).
+ */
+export const OTHER_AUDIO_EVENT = 'futasaku:audio';
+
+type ShellAudio = { otherAudioPlaying?: () => Promise<{ playing?: unknown } | undefined> };
+
+/**
+ * Is the phone already playing something of the player's own (their music, a podcast)? (owner,
+ * 2026-12-13: "If possible detect if device is playing music from different apps".) A browser never
+ * tells a page what other apps are doing, so the website's answer is null: cannot know. An app
+ * shell answers through its own small plugin, `FutasakuAudio.otherAudioPlaying()` (docs/APPS.md
+ * says what each phone asks). No plugin, a failure or a strange answer is also "cannot know".
+ */
+export const otherAudioPlaying = async (scope: object = globalThis): Promise<boolean | null> => {
+  if (!isAppShell(scope)) return null;
+  try {
+    const plugins = (scope as { Capacitor?: { Plugins?: { FutasakuAudio?: ShellAudio } } }).Capacitor?.Plugins;
+    const answer = await plugins?.FutasakuAudio?.otherAudioPlaying?.();
+    return typeof answer?.playing === 'boolean' ? answer.playing : null;
+  } catch {
+    return null;
+  }
+};
+
 /** The public website every shared link points at (an app's own address means nothing to a friend). */
 export const PUBLIC_ORIGIN = 'https://www.futasaku.com';
 
