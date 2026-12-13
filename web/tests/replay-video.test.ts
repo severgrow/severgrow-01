@@ -237,9 +237,10 @@ describe('the moving video (fast .mp4 export)', () => {
     expect(end.board).toEqual(beat.board);
   });
 
-  // (Owner, 2026-12-13: the replay moves like a content clip, camera included, so a match is filmed
-  // at the full rate nearly all the way through; the old "under 60% of 30 a second" cap went with it.
-  // What still holds: never more than 30 pictures a second, and a moment nothing moves in is one still.)
+  // (Owner, 2026-12-13: the replay moves like a content clip, with its impacts, glints and counts,
+  // so a match is filmed at the full rate for most of its length; the old "under 60% of 30 a second"
+  // cap went with it. What still holds: never more than 30 pictures a second, and a moment nothing
+  // moves in is one still.)
   it('a quiet stretch is one long still, and nothing is ever drawn faster than thirty a second', async () => {
     const { motionFrames, VIDEO_FPS } = await import('../src/replay/frames.js');
     const frames = motionFrames(model);

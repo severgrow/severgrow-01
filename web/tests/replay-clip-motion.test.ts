@@ -11,7 +11,7 @@ import { CURRENT_RULES_VERSION, rulesConfig } from '../../src/engine/versions.js
 import { fanSeats } from '../../src/cliplook/layout.js';
 import { buildReplay, openingOf } from '../src/replay/timeline.js';
 import type { ReplayInput, ReplayModel } from '../src/replay/timeline.js';
-import { busySpans, cameraAt, clipMotion, COUNT_HOLD_MS } from '../src/replay/clip-motion.js';
+import { busySpans, clipMotion, COUNT_HOLD_MS } from '../src/replay/clip-motion.js';
 import { motionFrames } from '../src/replay/frames.js';
 
 const CONFIG = rulesConfig(CURRENT_RULES_VERSION)!;
@@ -287,61 +287,13 @@ describe('the score rolls as the tiles land, as in a clip', () => {
   });
 });
 
-// The content engine's camera and impacts (owner, 2026-12-13: "I'd like to see the zoom in and
-// similar effects from the content engine too"): the camera punches in on a move as its tiles
-// start, drifts across the change, and pulls back to the whole board when the turn changes hands
-// and for the final position; an impact presses the board a hair, the light behind it flares, a
+// The content engine's impacts (owner, 2026-12-13: "I'd like to see the zoom in and similar effects
+// from the content engine too"; then "revert the zoom in effect specifically, it's too messy": the
+// camera went, the impacts stay): an impact presses the board a hair, the light behind it flares, a
 // gold hex throws glints and a Bomb throws embers.
-describe('the camera and the impacts, as the content engine stages them', () => {
+describe('the impacts, as the content engine stages them', () => {
   const model = buildReplay(input());
   const m = clipMotion(model);
-
-  it('the camera is close on every move by the time its tiles land, and looks at them', () => {
-    let seen = 0;
-    for (const [i, stage] of m.stages) {
-      const first = Math.min(...stage.tiles.map((t) => t.at));
-      const pose = cameraAt(m, first + 1);
-      expect(pose.zoom).toBeGreaterThan(1.1);
-      const keys = new Set(stage.tiles.map((t) => t.key));
-      expect(pose.focus.length).toBeGreaterThan(0);
-      for (const k of pose.focus) expect(keys.has(k) || (model.frames[i]!.strike?.area ?? []).includes(k)).toBe(true);
-      seen++;
-    }
-    expect(seen).toBeGreaterThan(10);
-  });
-
-  it('it steps back when the turn changes hands (to the whole board when there is room), and ends whole', () => {
-    let whole = 0;
-    let breaths = 0;
-    for (const beat of model.frames.filter((f) => f.kind === 'turn')) {
-      const prev = [...model.frames.slice(0, beat.index)].reverse().find((f) => m.stages.has(f.index));
-      const next = model.frames.slice(beat.index + 1).find((f) => m.stages.has(f.index));
-      if (!prev || !next) continue;
-      const from = Math.max(...m.stages.get(prev.index)!.tiles.map((t) => t.at + t.ms));
-      const to = Math.min(...m.stages.get(next.index)!.tiles.map((t) => t.at));
-      let lowest = Infinity;
-      for (let t = from; t < to; t += 5) lowest = Math.min(lowest, cameraAt(m, t).zoom);
-      expect(lowest).toBeLessThan(cameraAt(m, from).zoom - 0.05);
-      breaths++;
-      if (to - from >= 1000) {
-        expect(lowest).toBeCloseTo(1, 3);
-        whole++;
-      }
-    }
-    expect(breaths).toBeGreaterThan(5);
-    expect(whole).toBeGreaterThan(0);
-    expect(cameraAt(m, model.totalMs - 1).zoom).toBe(1);
-    expect(cameraAt(m, 0).zoom).toBe(1);
-  });
-
-  it('the camera never jumps: it glides between its poses', () => {
-    let last = cameraAt(m, 0).zoom;
-    for (let t = 0; t <= model.totalMs; t += 1000 / 30) {
-      const z = cameraAt(m, t).zoom;
-      expect(Math.abs(z - last)).toBeLessThan(0.08);
-      last = z;
-    }
-  });
 
   it('impacts: a press for every move that lands or cuts, a flare for every landing and strike', () => {
     for (const f of model.frames) {
@@ -359,19 +311,5 @@ describe('the camera and the impacts, as the content engine stages them', () => 
     const gold = model.frames.flatMap((f) => f.changed.filter((k) => model.terrain[k] === 'rich').map((k) => ({ f, k })));
     expect(gold.length).toBeGreaterThan(0);
     for (const { f, k } of gold) expect(m.bursts.some((b) => b.kind === 'gold' && b.key === k && b.at >= f.at)).toBe(true);
-  });
-});
-
-describe('the video moves with the camera', () => {
-  const model = buildReplay(input());
-  const frames = motionFrames(model);
-  const m = clipMotion(model);
-  it('while the camera moves, it is drawn at the full frame rate', () => {
-    for (let i = 1; i < frames.length - 1; i++) {
-      const f = frames[i]!;
-      const a = cameraAt(m, f.t).zoom;
-      const b = cameraAt(m, f.t + f.duration - 1).zoom;
-      if (Math.abs(a - b) > 0.002) expect(f.duration).toBeLessThanOrEqual(34);
-    }
   });
 });

@@ -15,7 +15,7 @@ import type { ReplayModel, Strike } from './timeline.js';
 import { LAYOUT } from '../../../src/cliplook/layout.js';
 import { paintStrike, STRIKE_TIMING } from './strike.js';
 import { busySpans, clipMotion, POP_MS } from './clip-motion.js';
-import { cameraView, meltEdges, paintBoardCues, paintFlare, paintFlightCues, paintSpotlight } from './clip-paint.js';
+import { paintBoardCues, paintFlare, paintFlightCues, paintSpotlight, pressView } from './clip-paint.js';
 import { BOMB_FACE, cardArtUrl } from '../ui/card-art.js';
 import { decodedPicture, hexCorner } from './board-canvas.js';
 import type { Player, Tile } from '../../../src/engine/index.js';
@@ -238,9 +238,9 @@ const onGrid = (frames: MotionFrame[], tick: number, totalMs: number): MotionFra
 
 /**
  * What the video painter keeps between pictures (`encode.ts` owns one per export). The page is
- * painted in the content engine's layers: the night (`back`), the board through the camera
- * (`layer`, from a sharper picture of the beat's still board, `art`), and everything over the board
- * (`canvas`: names, display, hand, site name), each repainted only when what it shows changes.
+ * painted in the content engine's layers: the night (`back`), the board (`layer`, from a picture of
+ * the beat's still board, `art`), and everything over the board (`canvas`: names, display, hand,
+ * site name), each repainted only when what it shows changes.
  */
 export type FrameCache = {
   canvas: HTMLCanvasElement;
@@ -251,8 +251,8 @@ export type FrameCache = {
   layer?: HTMLCanvasElement;
 };
 
-/** The board's still picture is painted this much sharper, so a close-up stays crisp. */
-const ART_SCALE = 1.5;
+/** The board's still picture is painted at the frame's own size. */
+const ART_SCALE = 1;
 
 const sized = (c: HTMLCanvasElement | undefined, w: number, h: number): HTMLCanvasElement => {
   const out = c ?? document.createElement('canvas');
@@ -263,9 +263,9 @@ const sized = (c: HTMLCanvasElement | undefined, w: number, h: number): HTMLCanv
 
 /**
  * Paint one video picture, as the content engine composes a clip frame: the night, the light behind
- * the board, the board filmed through the camera (its moving cells, the spotlight, the strike and the
- * cues on it, melting away at the band's edges in a close-up), then the page over it, the cards in
- * the air, and the film. Each layer is repainted only when what it shows changes.
+ * the board, the board (its moving cells, the spotlight, the strike and the cues on it, pressed a
+ * hair by an impact), then the page over it, the cards in the air, and the film. Each layer is
+ * repainted only when what it shows changes.
  */
 export const paintMotionFrameCached = (
   canvas: HTMLCanvasElement,
@@ -299,9 +299,9 @@ export const paintMotionFrameCached = (
     paintPosterBoard({ ...data, board: bare }, ag);
     cache.artKey = artKey;
   }
-  // THE BOARD THROUGH THE CAMERA, on its own clear layer the size of its band
+  // THE BOARD, on its own clear layer the size of its band
   const L = posterLayout(data).board;
-  const view = cameraView(L, model, f.t);
+  const view = pressView(model, f.t);
   cache.layer = sized(cache.layer, W, bandH);
   const lg = cache.layer.getContext('2d')!;
   lg.setTransform(1, 0, 0, 1, 0, 0);
@@ -314,7 +314,6 @@ export const paintMotionFrameCached = (
   paintSpotlight(lg, L, model, f.t);
   if (f.strike) paintStrike(lg, L, f.strike.s, f.strike.p, decodedPicture(cardArtUrl(BOMB_FACE)), hexCorner);
   paintBoardCues(lg, L, model, f.t, view);
-  meltEdges(lg, view.z);
 
   if (canvas.width !== W) canvas.width = W;
   if (canvas.height !== VIDEO_H) canvas.height = VIDEO_H;

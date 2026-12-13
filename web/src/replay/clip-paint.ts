@@ -4,12 +4,12 @@
 // the game's numerals), redrawn for the replay's still board: no camera, the board where the clip
 // puts it. Nothing here runs unless a cue is on screen.
 import type { Card } from '../../../src/engine/index.js';
-import { BOARD_FOOT, BOARD_HEAD, COLUMN, FRAME, LAYOUT, easeInOut, easeOut, fanSeats } from '../../../src/cliplook/layout.js';
+import { BOARD_FOOT, BOARD_HEAD, COLUMN, LAYOUT, easeInOut, easeOut, fanSeats } from '../../../src/cliplook/layout.js';
 import { COUNT_INK, POINTS_FACE, drawCardFace, drawFlare, rng, roundRect } from '../cliplook/paint.js';
 import { CUT_NUMBER_PX } from '../ui/cut-number.js';
 import { hexCorner } from './board-canvas.js';
 import type { BoardCell, BoardLayout } from './board-canvas.js';
-import { BURST_MS, cameraAt, clipMotion, COUNT_ARRIVE_MS, COUNT_TICK_MS, flareAt, pressAt, SPOT_FALL_MS, SPOT_RISE_MS } from './clip-motion.js';
+import { BURST_MS, clipMotion, COUNT_ARRIVE_MS, COUNT_TICK_MS, flareAt, pressAt, SPOT_FALL_MS, SPOT_RISE_MS } from './clip-motion.js';
 import type { BurstCue, CountCue } from './clip-motion.js';
 import { handFaces } from './poster.js';
 import type { ReplayModel } from './timeline.js';
@@ -51,69 +51,28 @@ export const paintSpotlight = (g: CanvasRenderingContext2D, L: BoardLayout, mode
 };
 
 /**
- * The camera as a plain map from the board's own picture to the frame: x' = z·x + tx, y' = z·y + ty
- * (the content engine's `View`, in frame pixels).
+ * How the board is drawn on the frame at `t`: x' = z·x + tx, y' = z·y + ty. The board holds still,
+ * except that an impact presses it a hair, like a key going down, and it comes back on one damped
+ * swing (the content engine's press, web/src/studio/render.ts `viewAt`; its camera zoom is not used:
+ * owner, 2026-12-13, "revert the zoom in effect specifically, it's too messy").
  */
-export type CamView = { z: number; tx: number; ty: number };
+export type BoardView = { z: number; tx: number; ty: number };
 
-/**
- * Where the camera is at `t`: the content engine's view (web/src/studio/render.ts `viewAt`), for the
- * replay's board. It zooms about its focus and brings the focus most of the way to the middle of the
- * board; an impact presses the board a hair, like a key going down.
- */
-export const cameraView = (L: BoardLayout, model: ReplayModel, t: number): CamView => {
-  const m = clipMotion(model);
-  const cam = cameraAt(m, t);
-  const cells = cellsOf(L);
-  const C = { x: LAYOUT.board.cx, y: LAYOUT.board.cy };
-  const centre = (keys: readonly string[]) => {
-    const pts = keys.map((k) => cells.get(k)).filter((c): c is BoardCell => !!c);
-    return pts.length ? { x: pts.reduce((n, p) => n + p.x, 0) / pts.length, y: pts.reduce((n, p) => n + p.y, 0) / pts.length } : C;
-  };
-  const a = centre(cam.from);
-  const b = centre(cam.focus);
-  const F = { x: lerp(a.x, b.x, cam.mix), y: lerp(a.y, b.y, cam.mix) };
-  const z = cam.zoom;
-  const pull = clamp01((z - 1) * 2.4) * 0.72;
-  const view = { z, tx: F.x * (1 - z) + (C.x - F.x) * pull, ty: F.y * (1 - z) + (C.y - F.y) * pull };
-  const press = pressAt(m, t);
-  if (press === 0) return view;
+export const pressView = (model: ReplayModel, t: number): BoardView => {
+  const press = pressAt(clipMotion(model), t);
+  if (press === 0) return { z: 1, tx: 0, ty: 0 };
   const s = 1 - 0.0007 * press;
-  return { z: view.z * s, tx: C.x * (1 - s) + view.tx * s, ty: C.y * (1 - s) + view.ty * s + 0.45 * press };
+  return { z: s, tx: LAYOUT.board.cx * (1 - s), ty: LAYOUT.board.cy * (1 - s) + 0.45 * press };
 };
 
 /** The light behind the board at `t` (drawn before the board, so it rims it). */
 export const paintFlare = (g: CanvasRenderingContext2D, model: ReplayModel, t: number): void => drawFlare(g, flareAt(clipMotion(model), t));
 
 /**
- * In a close-up the board is bigger than its band, and it MELTS away inside it (true transparency,
- * never a hard edge): upward behind the display, downward behind the cards. `g` is the board's own
- * layer, with the band's top at its y = 0.
- */
-export const meltEdges = (g: CanvasRenderingContext2D, z: number): void => {
-  const close = clamp01((z - 1) * 4);
-  if (close <= 0) return;
-  const band = LAYOUT.boardBand;
-  g.save();
-  g.setTransform(1, 0, 0, 1, 0, -band.top);
-  g.globalCompositeOperation = 'destination-out';
-  for (const [gone, whole] of [[band.top, BOARD_HEAD + 6], [band.bottom, BOARD_FOOT + 6]] as const) {
-    const fade = g.createLinearGradient(0, gone, 0, whole);
-    for (let i = 0; i <= 8; i++) {
-      const u = i / 8;
-      fade.addColorStop(u, `rgba(0,0,0,${close * (1 - u * u * (3 - 2 * u))})`);
-    }
-    g.fillStyle = fade;
-    g.fillRect(0, Math.min(gone, whole), FRAME.w, Math.abs(whole - gone));
-  }
-  g.restore();
-};
-
-/**
- * The cues that sit ON the board (drawn through the camera): the red ring before a wipe, a landing
+ * The cues that sit ON the board (drawn as the board is): the red ring before a wipe, a landing
  * tile's ring, gold glints and embers, and the counts (kept inside the band, as the clip keeps them).
  */
-export const paintBoardCues = (g: CanvasRenderingContext2D, L: BoardLayout, model: ReplayModel, t: number, view: CamView = { z: 1, tx: 0, ty: 0 }): void => {
+export const paintBoardCues = (g: CanvasRenderingContext2D, L: BoardLayout, model: ReplayModel, t: number, view: BoardView = { z: 1, tx: 0, ty: 0 }): void => {
   const m = clipMotion(model);
   const cells = cellsOf(L);
   const k = L.hex / CLIP_HEX;
@@ -146,11 +105,11 @@ export const paintBoardCues = (g: CanvasRenderingContext2D, L: BoardLayout, mode
   for (const c of m.counts) paintCount(g, cells, L.hex, c, m.counts, t, view);
 };
 
-/** The cards in the air (over everything: they leave the hand and land on the board as it is filmed). */
-export const paintFlightCues = (g: CanvasRenderingContext2D, L: BoardLayout, model: ReplayModel, t: number, handSize: number, view: CamView = { z: 1, tx: 0, ty: 0 }): void => {
+/** The cards in the air (over everything: they leave the hand and land on the board where it is drawn). */
+export const paintFlightCues = (g: CanvasRenderingContext2D, L: BoardLayout, model: ReplayModel, t: number, handSize: number, view: BoardView = { z: 1, tx: 0, ty: 0 }): void => {
   const flights = clipMotion(model).flights.filter((f) => t >= f.at && t < f.at + f.ms);
   if (!flights.length) return;
-  // the hexes where the camera shows them now
+  // the hexes where the board is drawn now
   const seen = new Map([...cellsOf(L)].map(([key, c]) => [key, { ...c, x: c.x * view.z + view.tx, y: c.y * view.z + view.ty }]));
   paintFlights(g, seen, flights, t, L.hex * view.z, handSize);
 };
@@ -273,7 +232,7 @@ const paintFlights = (
  * no box, no bounce, no line under them. It comes up a few pixels, steps once per tile, holds, and
  * leaves upward. Green when it is good for the viewer, the game's warm red when it is not.
  */
-const paintCount = (g: CanvasRenderingContext2D, cells: Map<string, BoardCell>, hex: number, c: CountCue, all: readonly CountCue[], t: number, view: CamView): void => {
+const paintCount = (g: CanvasRenderingContext2D, cells: Map<string, BoardCell>, hex: number, c: CountCue, all: readonly CountCue[], t: number, view: BoardView): void => {
   const first = c.ticks[0]!.at;
   if (t < first || t >= c.gone) return;
   const placed = countCell(cells, c, all);
@@ -302,7 +261,7 @@ const paintCount = (g: CanvasRenderingContext2D, cells: Map<string, BoardCell>, 
   }
   const text = `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
   let y = placed.below ? placed.cell.y + hex * 0.66 + size * 0.74 : placed.cell.y - hex * 0.66;
-  // never where a close-up melts away (under the display, behind the cards)
+  // never under the display or behind the cards
   y = Math.max((BOARD_HEAD - 4 - view.ty) / view.z + size * 0.8, Math.min((BOARD_FOOT - 2 - view.ty) / view.z, y));
   const x = placed.cell.x;
   g.save();
