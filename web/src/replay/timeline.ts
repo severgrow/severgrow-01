@@ -18,7 +18,8 @@
 // blur and a very long match under a sensible ceiling, and the relative weighting is never
 // flattened — a cut or a Blast is still held longer than an ordinary Grow at every scale.
 import { allNeighbors, apply, coordKey, mirror, parseKey, scores, stateFromSetup } from '../../../src/engine/index.js';
-import type { Action, Player, RulesConfig, State, Terrain, Tile } from '../../../src/engine/index.js';
+import type { Action, Card, Player, RulesConfig, State, Terrain, Tile } from '../../../src/engine/index.js';
+import { sortHand } from '../../../src/cliplook/layout.js';
 import { CURRENT_RULES_VERSION } from '../../../src/engine/versions.js';
 import { applyStep, buildSteps } from '../logic/anim.js';
 import type { Board, Step } from '../logic/anim.js';
@@ -119,6 +120,11 @@ export type ReplayFrame = {
   board: Board;
   /** The score read-out after this beat, in screen order [me, opponent]. */
   scores: [number, number];
+  /**
+   * The viewer's own hand after this beat's action, smallest number first (owner, 2026-12-13: the
+   * replay shows the hand the way a clip does). Only the viewer's: the opponent's cards stay hidden.
+   */
+  hand: Card[];
   /** Tiles this beat changed (for the one short crossfade). */
   changed: string[];
   /** Tiles this beat removed (for the quiet ghost fade). */
@@ -247,13 +253,15 @@ export type ReplayModel = {
   /** The scale the weights were multiplied by (1 = natural speed). */
   scale: number;
   /** The first paint: the opening board before any action. */
-  from: { board: Board; scores: [number, number]; turn: Player };
+  from: { board: Board; scores: [number, number]; turn: Player; hand: Card[] };
   config: RulesConfig;
   terrain: Record<string, Terrain>;
   /** Display names in SCREEN order: [me, opponent]. */
   names: readonly [string, string];
   me: Player;
   result: ReplayResult | null;
+  /** How a match that ended WITHOUT a last move ended (the server's word: 'resigned', 'timeout'). */
+  ending?: string;
   /**
    * The match's biggest cut (the game review's `biggestCut`, computed from the same steps), or
    * null when nothing was cut or there is only one beat. The replay's own story.
@@ -435,6 +443,7 @@ type Pending = {
   weight: number;
   board: Board;
   scores: [number, number];
+  hand: Card[];
   /** A Grow's tiles in reveal order (screen keys): the wave the live board shows. */
   order?: string[];
   strike?: Strike;
@@ -495,6 +504,7 @@ export const buildReplay = (input: ReplayInput): ReplayModel => {
         weight,
         board,
         scores: me === 0 ? [sc[0], sc[1]] : [sc[1], sc[0]],
+        hand: sortHand(state.hands[me]),
         ...(shownStep.k === 'grow' ? { order: shownStep.tiles.map((t) => t.key) } : {}),
         ...(shownStep.k === 'fruit' ? { strike: { target: shownStep.target, area: [shownStep.target], cards: 1 as const } } : {}),
         ...(shownStep.k === 'megaBomb'
@@ -535,6 +545,7 @@ export const buildReplay = (input: ReplayInput): ReplayModel => {
       duration,
       board: p.board,
       scores: p.scores,
+      hand: p.hand,
       changed,
       removed,
       ...(p.strike ? { strike: p.strike } : {}),
@@ -606,12 +617,14 @@ export const buildReplay = (input: ReplayInput): ReplayModel => {
       board: screenBoard(opening.board, me),
       scores: fromScores,
       turn: mapSeat(firstTurn, me),
+      hand: sortHand(opening.hands[me]),
     },
     config: opening.config,
     terrain: screenTerrain(opening.terrain, me),
     names: screenNames,
     me,
     result,
+    ...(result && !engineResult && recorded?.reason ? { ending: recorded.reason } : {}),
     turningPoint,
     highlights,
     endHold: REPLAY_PACING.endHold,

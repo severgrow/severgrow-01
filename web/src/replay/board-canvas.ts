@@ -90,6 +90,8 @@ export const warmBoardArt = (art: BoardArt | null = null): Promise<void> => {
     WORDMARK,
     ledFrameUrl(),
     cardArtUrl(BOMB_FACE),
+    // the four suits' faces, for the viewer's hand under the board (the clip's fan)
+    ...(['s0', 's1', 's2', 's3'] as const).map(cardArtUrl),
     ...(source?.sprites ?? []),
     source?.ground ?? '',
     ...(source?.rocks ?? []),

@@ -82,37 +82,25 @@ describe('the replay poster', () => {
   });
 });
 
+// The frame was re-laid on the clip's page (owner, 2026-12-13: "start making replays look like current
+// content clips"); the old score row, result line and tagline went with it. The clip page itself is
+// pinned in replay-clip-look.test.ts; what the 2026-10-30 brief asked for still holds here.
 describe('the video frame: a full phone screen, a big board, a small score (owner, 2026-10-30)', () => {
-  it('is portrait 9:16, the board nearly edge to edge, the score row small', () => {
+  it('is portrait 9:16, the board nearly edge to edge, the names small', () => {
     const L = posterLayout(posterFor(buildReplay(input())));
     expect([L.width, L.height]).toEqual([1080, 1920]);
     const xs = L.board.cells.map((c) => c.x);
     const span = Math.max(...xs) - Math.min(...xs) + 2 * L.board.hex;
     expect(span).toBeGreaterThan(L.width * 0.85);
-    expect(L.score.plate.h).toBeLessThanOrEqual(110);
-    // the plate is centred on the frame, between the two names
-    expect(L.score.plate.x + L.score.plate.w / 2).toBe(L.width / 2);
-    expect(L.names[0].x + L.names[0].w).toBeLessThan(L.score.plate.x);
-    expect(L.names[1].x).toBeGreaterThan(L.score.plate.x + L.score.plate.w);
     expect(L.names[0].size).toBeLessThanOrEqual(32);
   });
 
-  it('FUTASAKU.COM sits centred, with the same space above it (from the board) as below it (to the edge)', async () => {
-    const { boardBottom, boardTop } = await import('../src/replay/board-canvas.js');
+  it('FUTASAKU.COM sits centred on the frame, under the board and the hand', async () => {
+    const { boardBottom } = await import('../src/replay/board-canvas.js');
     const L = posterLayout(posterFor(buildReplay(input())));
-    const ink = (t: { y: number; h: number; size: number }, side: -1 | 1) => t.y + t.h / 2 + side * 0.36 * t.size;
-    const above = L.wordmark.y - boardBottom(L.board);
-    const below = L.height - ink(L.tagline, 1);
-    expect(Math.abs(above - below)).toBeLessThanOrEqual(3);
     expect(L.mark.x + L.mark.w / 2).toBe(L.width / 2);
-    expect(L.wordmark.x).toBe(L.width / 2);
-    // the gap above the score row and between it and the board are the same size too
-    const top = L.score.plate.y;
-    const between = boardTop(L.board) - (L.score.plate.y + L.score.plate.h);
-    expect(Math.abs(top - between)).toBeLessThanOrEqual(3);
-    expect(Math.abs(top - above)).toBeLessThanOrEqual(3);
-    // the result line sits inside the gap between the score row and the board
-    expect(L.turn.y).toBeGreaterThan(L.score.plate.y + L.score.plate.h);
-    expect(L.turn.y + L.turn.h).toBeLessThan(boardTop(L.board));
+    expect(L.wordmark.x + L.wordmark.w / 2).toBe(L.width / 2);
+    expect(L.mark.y).toBeGreaterThan(boardBottom(L.board));
+    for (const c of L.hand.cards) expect(c.y + L.hand.h / 2).toBeLessThan(L.mark.y);
   });
 });

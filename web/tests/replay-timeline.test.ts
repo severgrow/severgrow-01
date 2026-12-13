@@ -7,7 +7,8 @@
 //     quiet grow, at EVERY scale (the weighting is never flattened, and big moments are held a
 //     little longer than ordinary grows so the replay feels dynamic rather than merely sped up);
 //   * the turn boundary is DATA (who moved, whose turn it is, where it changes);
-//   * a board-only replay: draws and discards take no screen time, so no frame ever carries a card.
+//   * draws and discards take no screen time, and no frame's BOARD ever carries a card (the viewer's
+//     hand rides beside it, owner 2026-12-13: replays show the hand the way the clips do).
 import { describe, expect, it } from 'vitest';
 import { apply, legalActions, mulberry32, newGame, viewFor } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';

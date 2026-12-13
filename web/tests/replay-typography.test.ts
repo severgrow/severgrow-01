@@ -17,7 +17,7 @@ describe('replay labels use the actual game UI typography',()=>{
   const model=buildReplay({seed:2,rulesVersion:CURRENT_RULES_VERSION,config:rulesConfig(CURRENT_RULES_VERSION)!,startingPlayer:0,actions:[],names:['YOU','OPPONENT']});
   const layout=posterLayout(posterFor(model));
   expect(layout.names.map(n=>n.weight)).toEqual([400,400]);
-  expect(layout.turn.weight).toBe(400);expect(layout.tagline.weight).toBe(400);
+  // (the result line and the tagline are gone: the display says the result, as a clip does; owner 2026-12-13)
   expect(layout.mark.weight).toBe(800);
  });
 });

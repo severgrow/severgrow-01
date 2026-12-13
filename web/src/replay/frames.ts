@@ -64,14 +64,19 @@ export const videoPlan = (model: ReplayModel): VideoPlan => {
   return { width: VIDEO_W, height: VIDEO_H, totalMs: model.totalMs, steps };
 };
 
-/** The position a step paints: the beat's board and score, or the opening for an empty replay. */
-export const videoFrameData = (model: ReplayModel, index: number): PosterData => {
+/**
+ * The position a step paints: the beat's board, score and hand, or the opening for an empty replay.
+ * `end` is the final hold, where the display gives the verdict over the score (as the still does).
+ */
+export const videoFrameData = (model: ReplayModel, index: number, end = false): PosterData => {
   const base = posterFor(model);
   const frame = index >= 0 ? model.frames[index] : undefined;
   return {
     ...base,
     board: frame?.board ?? model.from.board,
     score: frame?.scores ?? model.from.scores,
+    hand: frame?.hand ?? model.from.hand,
+    final: end ? base.final : null,
   };
 };
 
@@ -90,7 +95,7 @@ export const videoMoment = (model: ReplayModel, step: VideoStep): { live: Player
 });
 
 /** A pure, testable description of one video frame (identical geometry to the still poster). */
-export const videoLayoutAt = (model: ReplayModel, step: VideoStep): PosterLayout => posterLayout(videoFrameData(model, step.index));
+export const videoLayoutAt = (model: ReplayModel, step: VideoStep): PosterLayout => posterLayout(videoFrameData(model, step.index, step.end));
 
 /** Paint one video frame onto a canvas. The same painter the still poster uses, by construction. */
 export const paintVideoFrame = (
@@ -98,7 +103,7 @@ export const paintVideoFrame = (
   model: ReplayModel,
   step: VideoStep,
   filmGain = 1,
-): HTMLCanvasElement => drawReplayPoster(videoFrameData(model, step.index), canvas, videoTurn(model, step), undefined, { ...videoMoment(model, step), filmGain });
+): HTMLCanvasElement => drawReplayPoster(videoFrameData(model, step.index, step.end), canvas, videoTurn(model, step), undefined, { ...videoMoment(model, step), filmGain });
 
 // ---------- THE MOVING VIDEO (owner, 2026-10-30: "finish the replays … find a smart way to do it
 // super nice") ----------
@@ -152,7 +157,7 @@ export const motionFrames = (model: ReplayModel, fps = VIDEO_FPS): MotionFrame[]
   const out: MotionFrame[] = [];
   for (const step of plan.steps) {
     const frame = step.index >= 0 && !step.end ? model.frames[step.index] : undefined;
-    const after = videoFrameData(model, step.index).board;
+    const after = videoFrameData(model, step.index, step.end).board;
     const still = (at: number, duration: number) => out.push({ step, at, duration, board: after, motion: {} });
     if (!frame || (!frame.changed.length && !frame.removed.length && !frame.strike)) {
       still(step.at, step.duration);
@@ -226,7 +231,7 @@ export const paintMotionFrameCached = (
   filmGain = 1,
 ): HTMLCanvasElement => {
   if (!f.keys?.length) return paintMotionFrame(canvas, model, f, filmGain);
-  const data = { ...videoFrameData(model, f.step.index), board: f.board };
+  const data = { ...videoFrameData(model, f.step.index, f.step.end), board: f.board };
   if (cache.index !== f.step.index) {
     const bare = { ...f.board };
     for (const key of f.keys) bare[key] = null;
@@ -250,7 +255,7 @@ const paintStrikeOver = (g: CanvasRenderingContext2D, data: PosterData, strike: 
 
 /** Paint one moving frame (the same painter as every other picture of the match). */
 export const paintMotionFrame = (canvas: HTMLCanvasElement, model: ReplayModel, f: MotionFrame, filmGain = 1): HTMLCanvasElement => {
-  const data = { ...videoFrameData(model, f.step.index), board: f.board };
+  const data = { ...videoFrameData(model, f.step.index, f.step.end), board: f.board };
   drawReplayPoster(data, canvas, videoTurn(model, f.step), f.motion, { ...videoMoment(model, f.step), filmGain }, !f.strike);
   if (f.strike) {
     const g = canvas.getContext('2d')!;

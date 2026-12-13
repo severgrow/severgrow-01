@@ -9,49 +9,32 @@
 // nothing else (no ids, no tokens, no hidden player records).
 import { FILM_GRAIN_OPACITY, FILM_GRAIN_URL } from '../player/atmosphere.js';
 import { replayUIFamily } from './typography.js';
-import { ledFrameUrl, ledPlateLayout, paintLedScore } from './led-plate.js';
-import type { LedPlateLayout } from './led-plate.js';
-import type { Player, Terrain, Tile } from '../../../src/engine/index.js';
+import type { Card, Player, Terrain, Tile } from '../../../src/engine/index.js';
+import { BAND, BOARD_FOOT, BOARD_HEAD, FRAME, LAYOUT, fanSeats } from '../../../src/cliplook/layout.js';
+import type { Rect, Tone } from '../../../src/cliplook/layout.js';
+import { drawBackdrop, drawCardFace, drawLedLines, drawPlate, drawTopMark, drawWatermark, roundRect } from '../cliplook/paint.js';
+import type { CardFaces } from '../cliplook/paint.js';
+import { BOMB_FACE, cardArtUrl } from '../ui/card-art.js';
+import { WORDMARK_URL } from '../player/branding.js';
 import { REPLAY } from '../../../src/strings.js';
 import { fit } from '../logic/share.js';
 import type { TextBox } from '../logic/share.js';
-import {
-  boardBottom,
-  decodedPicture,
-  brandWordmark,
-  boardTop,
-  layoutBoard,
-  paintBoard,
-  screenCoordsOf,
-  SIGNATURE_FONT,
-  warmBoardArt,
-} from './board-canvas.js';
+import { decodedPicture, layoutBoard, paintBoard, screenCoordsOf, warmBoardArt } from './board-canvas.js';
 import type { BoardArt, BoardCell, BoardLayout, TileMotion } from './board-canvas.js';
 import type { ReplayModel } from './timeline.js';
 
-// THE FRAME (owner, 2026-10-30: "board as big as in the game, scoring small, the space between the
-// board and FUTASAKU.COM the same as between FUTASAKU.COM and the bottom edge … clean and elegant,
-// but also free advertisement"). A full phone screen, portrait 9:16 — what Stories, Reels, TikTok and
-// a phone's own player fill edge to edge — so a shared replay never sits in black bars.
-export const POSTER_W = 1080;
-export const POSTER_H = 1920;
-/** The side margin of the score row; the board itself runs nearly edge to edge. */
-const M = 64;
-const BOARD_SIDE = 28;
-const BOARD_MAX_H = 1140;
-/** The slim score row: names at the edges, the score in the middle, all small. */
-const NAME_SIZE = 26;
-/** The score is the cockpit's own dot-matrix display (led-plate.ts), this tall. */
-const PLATE_H = 104;
-/** The sign-off lockup: the 双サク mark, the address, and one line that says what the game is. */
-const WORDMARK_H = 62;
-const SITE_SIZE = 44;
-const TAG_SIZE = 22;
-/** Half a capital's height, as a share of its font size (the gaps are measured to the ink). */
-const CAP = 0.36;
-
-/** The one extra line a video frame carries (centred in the gap between the score and the board). */
-export const TURN_H = 40;
+// THE FRAME (owner, 2026-12-13: "start making replays look like current content clips"): the clip's
+// own page (src/cliplook/layout.ts), 9:16, so a shared replay looks like a FUTASAKU clip. From the
+// top: the kanji mark in its band with the two names either side of it, the dot display with the
+// words, the board nearly as wide as the frame, the viewer's hand straight under it, and
+// FUTASAKU.COM in the band at the foot, all on one centre line.
+export const POSTER_W = FRAME.w;
+export const POSTER_H = FRAME.h;
+/** The names either side of the mark: the game's label face, small, in each side's ink. */
+const NAME_SIZE = 28;
+/** The air between a name and the mark, and between a name and the frame's edge. */
+const NAME_AIR = 24;
+const NAME_EDGE = 54;
 
 /** The board's own pictures, handed over by the module the on-screen board already loaded. */
 export type PosterArt = BoardArt;
@@ -72,25 +55,57 @@ export type PosterData = {
   me: Player;
   /** The one brand word the picture carries. */
   mark: string;
+  /** The viewer's hand, smallest number first (the clip's fan under the board). */
+  hand: readonly Card[];
+  /**
+   * The match's end, when the picture shows it (the still, and the video's final hold): the display
+   * then gives the verdict over the score. Null while the match plays.
+   */
+  final: { winner: Player | null; reason?: string } | null;
 };
 
 export type PosterCell = BoardCell;
 
 export type PosterLayout = {
-  /** The result line's box (the video's end hold), centred in the gap under the score row. */
-  turn: TextBox;
   width: number;
   height: number;
+  /** The two names, either side of the mark in the top band. */
   names: readonly [TextBox, TextBox];
-  /** The cockpit's score display: where it sits, and the two numbers it shows. */
-  score: { plate: LedPlateLayout; value: readonly [number, number] };
-  /** FUTASAKU.COM. */
+  /** The two numbers the display shows. */
+  score: { value: readonly [number, number] };
+  /** The dot display (the clip's), and the words lit on it. */
+  display: Rect;
+  words: DisplayWords;
+  /** FUTASAKU.COM, its capitals filling this box, in the band at the foot. */
   mark: TextBox;
-  /** The 双サク mark above it: its top-centre point and height. */
-  wordmark: { x: number; y: number; h: number };
-  /** One quiet line under the address that says what the game is. */
-  tagline: TextBox;
+  /** The 双サク mark's box in the top band (it is centred in it by its ink). */
+  wordmark: Rect;
   board: BoardLayout;
+  /** The viewer's hand, fanned the way a clip fans it: each card's centre and turn, and one size. */
+  hand: { w: number; h: number; cards: { card: Card; x: number; y: number; rot: number }[] };
+};
+
+export type DisplayWords = { lines: string[]; tones: Tone[] };
+
+/**
+ * WHAT THE DISPLAY SAYS, IN THE CLIP'S WORDS (src/studio/script.ts: "YOU 9." in green over "THEM 6."
+ * in red). While the match plays it holds the score; at the end the verdict stands over it, in the
+ * winner's light. A match that ended without a last move says how, honestly.
+ */
+export const displayLines = (score: readonly [number, number], final: { winner: Player | null; reason?: string } | null): DisplayWords => {
+  const lines = [`YOU ${score[0]}.`, `THEM ${score[1]}.`];
+  const tones: Tone[] = ['green', 'red'];
+  if (!final) return { lines, tones };
+  const won = final.winner === 0;
+  const verdict =
+    final.winner === null
+      ? 'DRAW.'
+      : final.reason === 'resigned'
+        ? won ? 'THEY RESIGNED.' : 'YOU RESIGNED.'
+        : final.reason === 'timeout'
+          ? won ? 'WON ON TIME.' : 'LOST ON TIME.'
+          : won ? 'YOU WIN.' : 'YOU LOST.';
+  return { lines: [verdict, ...lines], tones: [final.winner === null ? 'amber' : won ? 'green' : 'red', ...tones] };
 };
 
 /** Everything the poster paints, taken from the replay and nothing else. */
@@ -107,54 +122,40 @@ export const posterFor = (model: ReplayModel): PosterData => {
     terrain: model.terrain,
     me: model.me,
     mark: REPLAY.mark,
+    hand: final?.hand ?? model.from.hand,
+    final: model.result ? { winner: model.result.winner, ...(model.ending ? { reason: model.ending } : {}) } : null,
   };
 };
 
-/** A pure, testable description of the poster's text and hexes. */
+/** A pure, testable description of the poster's text, hexes and cards. */
 export const posterLayout = (d: PosterData): PosterLayout => {
-  const inner = POSTER_W - 2 * M;
-  // The board first, as large as the frame allows (the game's own size: nearly edge to edge).
-  const fitted = layoutBoard(d, { w: POSTER_W - 2 * BOARD_SIDE, h: BOARD_MAX_H, cx: POSTER_W / 2, cy: POSTER_H / 2 });
-  const hexTop = fitted.cells.length ? boardTop(fitted) : POSTER_H / 2 - BOARD_MAX_H / 2;
-  const hexBottom = fitted.cells.length ? boardBottom(fitted) : POSTER_H / 2 + BOARD_MAX_H / 2;
-  const boardInk = hexBottom - hexTop;
-  // The inks, top to bottom: the score row, the board, the sign-off lockup. The free height is
-  // shared in FOUR equal gaps — above the score row, score row to board, board to the lockup, and
-  // the lockup to the bottom edge — so the address sits exactly between the board and the edge.
-  const rowInk = PLATE_H;
-  const lockInk = WORDMARK_H + 22 + 2 * SITE_SIZE * CAP + 20 + 2 * TAG_SIZE * CAP;
-  const gap = Math.max(40, (POSTER_H - rowInk - boardInk - lockInk) / 4);
-  const rowMid = gap + rowInk / 2;
-  const shift = gap + rowInk + gap - hexTop;
-  const board = { ...fitted, cells: fitted.cells.map((c) => ({ ...c, y: c.y + shift })) };
-  const line = (y: number, size: number, text: string, weight: 400 | 600 | 700 | 800, align: 'left' | 'center' | 'right', x = M, w = inner): TextBox => ({
-    x,
-    y: Math.round(y - size * 0.6),
-    w,
-    h: Math.round(size * 1.2),
-    text,
-    size,
-    weight,
-    align,
-  });
-  // The score row: each name at its edge in the game's label type, the cockpit's score display in
-  // the middle — the same instrument the player watched during the match.
-  const plate = ledPlateLayout(POSTER_W / 2, rowMid, PLATE_H);
-  const nameW = (POSTER_W - 2 * M - plate.w) / 2 - 28;
+  // The board on the clip's board: as wide as the clip's (36 px of air each side) and no taller than
+  // its edge, centred on its middle.
+  const board = layoutBoard(d, { w: LAYOUT.board.w, h: BOARD_FOOT - BOARD_HEAD, cx: LAYOUT.board.cx, cy: LAYOUT.board.cy });
+  // The names, either side of the mark on its band's middle line, mirrored about the centre line.
+  const mark = LAYOUT.slots.mark;
+  const nameW = mark.x - NAME_AIR - NAME_EDGE;
+  const nameH = Math.round(NAME_SIZE * 1.2);
+  const nameY = Math.round(BAND / 2 - nameH / 2);
+  const name = (text: string, x: number, align: 'left' | 'right'): TextBox => ({ x, y: nameY, w: nameW, h: nameH, text, size: NAME_SIZE, weight: 400, align });
   const names: readonly [TextBox, TextBox] = [
-    line(rowMid, NAME_SIZE, fit(d.names[0].toUpperCase(), 14), 400, 'left', M, nameW),
-    line(rowMid, NAME_SIZE, fit(d.names[1].toUpperCase(), 14), 400, 'right', POSTER_W - M - nameW, nameW),
+    name(fit(d.names[0].toUpperCase(), 14), NAME_EDGE, 'left'),
+    name(fit(d.names[1].toUpperCase(), 14), POSTER_W - NAME_EDGE - nameW, 'right'),
   ];
-  const score = { plate, value: [d.score[0], d.score[1]] as const };
-  // The lockup, centred under the board: the mark, the address, one line of what the game is.
-  const lockTop = hexBottom + shift + gap;
-  const wordmark = { x: POSTER_W / 2, y: Math.round(lockTop), h: WORDMARK_H };
-  const siteMid = lockTop + WORDMARK_H + 22 + SITE_SIZE * CAP;
-  const mark = line(siteMid, SITE_SIZE, d.mark, 800, 'center');
-  const tagMid = siteMid + SITE_SIZE * CAP + 20 + TAG_SIZE * CAP;
-  const tagline = line(tagMid, TAG_SIZE, REPLAY.tagline, 400, 'center');
-  const turn = line(gap + rowInk + gap / 2, 30, '', 400, 'center');
-  return { width: POSTER_W, height: POSTER_H, names, score, mark, wordmark, tagline, turn, board };
+  const site = LAYOUT.slots.watermark;
+  const fan = fanSeats(d.hand.length);
+  return {
+    width: POSTER_W,
+    height: POSTER_H,
+    names,
+    score: { value: [d.score[0], d.score[1]] as const },
+    display: { ...LAYOUT.slots.hook },
+    words: displayLines(d.score, d.final),
+    mark: { ...site, text: d.mark, size: site.h, weight: 800, align: 'center' },
+    wordmark: { ...mark },
+    board,
+    hand: { w: fan.w, h: fan.h, cards: d.hand.map((card, i) => ({ card, ...fan.seats[i]! })) },
+  };
 };
 
 /** `futasaku-<winner>-<score>` — the winner's own name, made safe for a file. */
@@ -260,11 +261,38 @@ export const paintReplayFilm = (g: CanvasRenderingContext2D, width: number, heig
   g.restore();
 };
 
+/** The card art the hand needs, as the warm-up decoded it (the faces the game's own hand wears). */
+const handFaces = (): CardFaces => ({
+  suits: (['s0', 's1', 's2', 's3'] as const).map((face) => decodedPicture(cardArtUrl(face))),
+  bomb: decodedPicture(cardArtUrl(BOMB_FACE)),
+});
+
+/** The viewer's hand, fanned under the board the way a clip fans it: each card on its own shadow. */
+const paintHand = (g: CanvasRenderingContext2D, hand: PosterLayout['hand']): void => {
+  const faces = handFaces();
+  const { w, h } = hand;
+  for (const seat of hand.cards) {
+    g.save();
+    g.translate(seat.x, seat.y);
+    g.rotate(seat.rot);
+    g.shadowColor = 'rgba(0,0,0,.55)';
+    g.shadowBlur = 14;
+    g.shadowOffsetY = 6;
+    roundRect(g, -w / 2, -h / 2, w, h, w * 0.06);
+    g.fillStyle = '#101211';
+    g.fill();
+    g.shadowColor = 'transparent';
+    drawCardFace(g, faces, seat.card, w, h);
+    g.restore();
+  }
+};
+
 /** Paint the poster on a canvas. The one impure call; the layout above is pure. */
 export const drawReplayPoster = (
   d: PosterData,
   canvas: HTMLCanvasElement = document.createElement('canvas'),
-  turn?: PosterTurn,
+  /** (kept for callers; the display now says the result itself, from `d.final`) */
+  _turn?: PosterTurn,
   motion?: Readonly<Record<string, TileMotion>>,
   /** The video's moment: whose move it is, and whether this is the final hold. */
   opts?: { live?: Player | null; end?: boolean; filmGain?: number },
@@ -279,22 +307,13 @@ export const drawReplayPoster = (
   // The game's UI face (Fragment Mono), the one every label in the game is set in.
   const font = replayUIFamily();
   const col = {
-    bg: '#070908',
-    ink: css('--rp-ink', '#f0e9dc'),
-    dim: css('--rp-dim', 'rgba(240, 233, 220, .62)'),
     line: css('--rp-line', 'rgba(233, 216, 173, .16)'),
     you: css('--c-you', '#7fcf8d'),
     opp: css('--c-bot', '#ff6b4a'),
   };
 
-  g.fillStyle = col.bg;
-  g.fillRect(0, 0, L.width, L.height);
-  const light = g.createRadialGradient(L.width * 0.5, 0, 40, L.width * 0.5, 0, L.height * 0.9);
-  light.addColorStop(0, 'rgba(52, 58, 44, .55)');
-  light.addColorStop(0.58, 'rgba(12, 15, 13, .25)');
-  light.addColorStop(1, 'rgba(0, 0, 0, .35)');
-  g.fillStyle = light;
-  g.fillRect(0, 0, L.width, L.height);
+  // THE CLIP'S NIGHT: near-black, faint stars, and the light from behind the board.
+  drawBackdrop(g);
 
   const text = (t: TextBox, color: string, spacing = 0) => {
     g.font = `${t.weight} ${t.size}px ${font}`;
@@ -308,21 +327,11 @@ export const drawReplayPoster = (
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   };
 
-  // A soft light behind the board: the picture's subject, lifted off the dark (the menu's own glow).
-  {
-    const ys = L.board.cells.map((c) => c.y);
-    const cy = ys.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : L.height / 2;
-    const glow = g.createRadialGradient(L.width / 2, cy, 40, L.width / 2, cy, L.width * 0.62);
-    glow.addColorStop(0, 'rgba(70, 82, 56, .26)');
-    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    g.fillStyle = glow;
-    g.fillRect(0, 0, L.width, L.height);
-  }
-
-  // THE SCORE ROW: small, the way the replay screen sets it — each name at its edge in its own ink,
-  // the score in the middle. While the match plays, a pip marks whose move it is; at the end the
-  // winner's side is lit and the other steps back.
-  const ended = opts?.end === true;
+  // THE TOP BAND: the kanji mark in its middle, as a clip has it, and the two names either side of
+  // it, each in its own ink. While the match plays a pip marks whose move it is; at the end the
+  // winner's name stays lit and the other steps back.
+  drawTopMark(g, decodedPicture(WORDMARK_URL), 1);
+  const ended = d.final !== null || opts?.end === true;
   const seatInk = (seat: Player) => (seat === 0 ? col.you : col.opp);
   const quiet = (seat: Player) => ended && d.winner !== null && d.winner !== seat;
   const withAlpha = (seat: Player, draw: () => void) => {
@@ -333,10 +342,9 @@ export const drawReplayPoster = (
   };
   withAlpha(0, () => text(L.names[0], seatInk(0), 5));
   withAlpha(1, () => text(L.names[1], seatInk(1), 5));
-  paintLedScore(g, L.score.plate, L.score.value, decodedPicture(ledFrameUrl()));
   const live = opts?.live;
   if (!ended && (live === 0 || live === 1)) {
-    // the pip sits on the inner side of the mover's name, toward the score
+    // the pip sits on the inner side of the mover's name, toward the mark
     g.font = `${L.names[live].weight} ${L.names[live].size}px ${font}`;
     const ctx = g as CanvasRenderingContext2D & { letterSpacing?: string };
     if ('letterSpacing' in ctx) ctx.letterSpacing = '5px';
@@ -354,47 +362,15 @@ export const drawReplayPoster = (
     g.restore();
   }
 
-  // The end hold's one line: the result, in the winner's ink, in the gap above the board.
-  if (turn) {
-    text({ ...L.turn, text: turn.text.toUpperCase() }, d.winner === null || d.winner === undefined ? col.ink : seatInk(d.winner), 8);
-  }
+  // THE DISPLAY: the clip's glass, and its words (the score; the verdict over it at the end).
+  drawPlate(g, L.display, 3.2, 1);
+  drawLedLines(g, L.words.lines, L.words.tones[0]!, L.display, 4.4, 1, 1, 17, L.words.tones);
 
   paintBoard(g, L.board, { me: d.me, line: col.line, font, motion });
+  paintHand(g, L.hand);
 
-  // THE SIGN-OFF LOCKUP, centred under the board: the 双サク mark, FUTASAKU.COM in Besley and the
-  // game's cream with the replay footer's low carved edge, and one quiet line of what the game is.
-  const mark = brandWordmark(col.ink, L.wordmark.h);
-  if (mark) {
-    g.save();
-    g.globalAlpha = 0.9;
-    g.drawImage(mark, Math.round(L.wordmark.x - mark.width / 2), L.wordmark.y);
-    g.restore();
-  }
-  {
-    const t = L.mark;
-    const ctx = g as CanvasRenderingContext2D & { letterSpacing?: string };
-    g.font = `${t.weight} ${t.size}px ${SIGNATURE_FONT}`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = `${(t.size * 0.1).toFixed(1)}px`;
-    // tracking also adds space after the last letter; this pulls the word back to true centre
-    const x = t.x + t.w / 2 + t.size * 0.05;
-    const y = t.y + t.h / 2;
-    const k = t.size / 11.5 / 2.4; // the footer's carved edge, kept low at poster size
-    g.save();
-    g.shadowColor = 'rgba(0, 0, 0, .55)';
-    g.shadowBlur = 6 * k;
-    g.shadowOffsetY = 3 * k;
-    g.fillStyle = 'rgba(40, 33, 24, .7)';
-    g.fillText(t.text, x, y + 2 * k, t.w);
-    g.restore();
-    g.fillStyle = 'rgba(92, 78, 56, .95)';
-    g.fillText(t.text, x, y + k, t.w);
-    g.fillStyle = col.ink;
-    g.fillText(t.text, x, y, t.w);
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-  }
-  text({ ...L.tagline, text: L.tagline.text.toUpperCase(), x: L.tagline.x + 2 }, col.dim, 4);
+  // FUTASAKU.COM in the band at the foot, in the menu's face, as a clip writes it.
+  drawWatermark(g, 1);
   if (withFilm) paintReplayFilm(g, L.width, L.height, opts?.filmGain);
   return canvas;
 };
