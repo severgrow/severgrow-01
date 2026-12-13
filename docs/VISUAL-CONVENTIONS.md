@@ -211,6 +211,50 @@ A moving PART of a control (the switch cap, the selector plate) may seat with on
 that is a part clicking home, not a surface bouncing. Surfaces (sheets, screens, cards) still never
 bounce. With Reduce motion on, none of the eight moves: the new state is simply there.
 
+## Shadow and light — 13 December 2026
+
+Owner: "shadow and light pass ... slight shadow to quite a lot things, slight light on some elements
+to make it feel more hardware like and modern ... Smart cheap".
+
+**What the audit found.** The match controls, the Planet's keys, the cards, the piles and the new
+Settings switches already read as hardware: they wear the supplied bezel or their own bevels. The
+menus and windows did not: a key was a flat patch of glass with a 6% hairline, words sat on it with
+no depth, text fields were lighter rectangles, and a few bars ("Your matches", the invite code) had
+no finish at all. The whole game also had no single statement of where the light comes from.
+
+**The rule: one lamp, above.** `web/src/ui/light-kit.css` (loaded by `polish-075.css`) says how a
+part sits in that light, and a part is one of five things:
+
+- **Raised** (`--lk-raise-1` small parts, `--lk-raise-2` full keys): the top edge catches the light,
+  the bottom edge is in shade, the part casts downwards. Every matte key takes it through the one
+  existing token `--matte-key-shadow`, so every menu, window, dialog and chat key changed at once.
+  A key's body (light spilling down from the top, shade gathering at the bottom) is the gradient
+  `--lk-sheen`, not a blurred inner shadow.
+- **Pressed** (`--lk-pressed`): only shade, inside. The pressed key and the chosen difficulty.
+- **Well** (`--lk-well`): everything you type into is a slot: shade under the top edge, a catch of
+  light on the lower lip. Invite code, account fields, both chats, feedback.
+- **Ink** (`--lk-ink`, `--lk-ink-title`): the word on a key and the title of a window or screen are
+  printed: a hair of shade below them.
+- **Lamp** (`--lk-lamp`): words that are a light already (whose turn it is, on the pause window)
+  glow in their own colour; the "something is waiting" dot is a small lit lens.
+
+**What may not be done with it.**
+
+- **A window gets nothing.** The glass keeps its one soft shadow and no edge ("No frame contour",
+  above). The kit never names a window; the test checks that.
+- **Only the off-white, and only slightly.** An edge catches at most 12% of `242, 237, 228`; the
+  sheen starts at no more than 9%.
+- **Still pictures only.** No filter, no blur layer, no animation or transition, no `:has()`, no new
+  element, picture or pseudo-element, nothing softer than 12px, no blurred inner shadow on a raised
+  part. It sets `box-shadow` and `text-shadow` and nothing else, so nothing moves or changes size.
+- **New parts take a token.** A new key, field or title uses one of the five; it does not write its
+  own shadow. The match controls and the Planet's keys keep their supplied hardware and are the
+  reference, not a target.
+
+Proof: `web/tests/light-kit.test.ts` (the kit's own text) and `web/e2e/light-kit.ts` (the built
+game, CI; also run on the iPhone engine with `PW_ENGINE=webkit`). Paint cost against the old finish
+is recorded in `docs/PERFORMANCE-RELIABILITY-2026-11.md`.
+
 ## Motion — what the numbers are now
 
 The earlier note in this file (150/100ms, 4px travel, .996 start scale) describes a SHEET's arrival

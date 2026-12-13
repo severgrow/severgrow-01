@@ -1,0 +1,68 @@
+/* ================================================================================================
+   THE LIGHT KIT (owner, 2026-12-13: "shadow and light pass ... slight shadow to quite a lot things,
+   slight light on some elements to make it feel more hardware like ... Smart cheap").
+
+   ONE LAMP, ABOVE. Every part of the game sits on the same dark hardware under the same light, so a
+   part is one of five things, and each is one token:
+
+     raised   a key or a small part that stands off the surface: its top edge catches the light, its
+              bottom edge is in shade, and it casts a tight shadow downwards;
+     pressed  a key pushed in, or the chosen one: only shade, inside;
+     well     a slot you type into: shade under its top edge, a catch of light on its lower lip;
+     ink      words printed on a part: a hair of shade below them;
+     lamp     words that are themselves a light: a short glow of their own colour.
+
+   CHEAP, AND KEPT CHEAP BY web/tests/light-kit.test.ts: still pictures only. Nothing here animates
+   or transitions, nothing is a filter or a blur layer, nothing is softer than 12px, and there is no
+   new element, picture or pseudo-element. The light is the game's off-white and never more than 12%
+   of it on an edge.
+
+   A WINDOW GETS NOTHING FROM THIS FILE. The glass keeps its one soft shadow and no edge at all
+   (docs/VISUAL-CONVENTIONS.md, "No frame contour"). The match controls, the Planet's keys, the cards
+   and the piles already wear their own hardware and are the reference, not a target.
+
+   Loaded by polish-075.css, so it is the live game's only (html.v075) and the 0.4 line never sees it.
+   ================================================================================================ */
+html.v075 {
+  --lk-light: 242, 237, 228;
+  --lk-raise-1: inset 0 1px 0 rgba(var(--lk-light), .1), inset 0 -1px 0 rgba(0, 0, 0, .45), 0 1px 2px rgba(0, 0, 0, .4);
+  /* A full key stands further off the surface, so it casts a second, longer shadow. Its BODY (the
+     light spilling a little way down from the top edge, the shade gathering above the bottom edge) is
+     painted by --lk-sheen, a gradient, and not by blurred inner shadows: the same look for almost
+     nothing, since a gradient costs no blur. Seen on the page's own dark ground it is the lit edge
+     that reads; the cast shows over the Planet, over a lighter screen and over a window. */
+  --lk-raise-2: inset 0 1px 0 rgba(var(--lk-light), .12), inset 0 -1px 0 rgba(0, 0, 0, .55), 0 2px 3px rgba(0, 0, 0, .5), 0 8px 12px -6px rgba(0, 0, 0, .9);
+  --lk-pressed: inset 0 2px 4px rgba(0, 0, 0, .53), inset 0 0 0 1px rgba(0, 0, 0, .2);
+  --lk-well: inset 0 2px 4px rgba(0, 0, 0, .6), inset 0 -1px 0 rgba(var(--lk-light), .06), 0 1px 0 rgba(var(--lk-light), .04);
+  --lk-ink: 0 1px 0 rgba(0, 0, 0, .8);
+  --lk-ink-title: 0 1px 0 rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .3);
+  --lk-lamp: 0 0 10px color-mix(in srgb, currentColor 36%, transparent);
+  --lk-sheen: linear-gradient(180deg, rgba(var(--lk-light), .085), rgba(var(--lk-light), .03) 24%, transparent 56%, rgba(0, 0, 0, .16) 82%, rgba(0, 0, 0, .32));
+}
+
+/* RAISED. Every matte key takes --lk-raise-2 through --matte-key-shadow (polish-075.css). These are
+   the few keys that are the same glass but were left flat. */
+html.v075 .online-matches-toggle,
+html.v075 .online-code,
+html.v075 #keep-progress button { box-shadow: var(--lk-raise-1); }
+
+/* WELLS. Everything you type into is a slot in the surface, not a patch on it. The Planet chat
+   field keeps its own focus line. */
+html.v075 .online-field input,
+html.v075 .online-link-block input,
+html.v075 .acct-input,
+html.v075 .acct-email-form input,
+html.v075 .match-chat input,
+html.v075 .world-chat-input:not(:focus),
+html.v075 .fb-glass textarea { box-shadow: var(--lk-well); }
+
+/* INK. The word on a key is printed on it. */
+html.v075 :is(.btn:not(.link), .difficulty-tile, .campaign-tile, .online-matches-toggle, .online-code) { text-shadow: var(--lk-ink); }
+/* A window's title and a screen's title stand a little prouder than the words under them. */
+html.v075 :is(.sheet-head h2, #gm-title, #profile-title, .levels-inner h2, .screen h2, .go-title, .world-panel-title),
+html.v075 #sheet-menu .gm-scores .num { text-shadow: var(--lk-ink-title); }
+
+/* LAMPS. Words that are a light already (whose turn it is) glow in their own colour; the "something
+   is waiting" dot is a small lit lens. */
+html.v075 #gm-turn { text-shadow: var(--lk-lamp); }
+html.v075 .online-attention-badge { box-shadow: inset 0 1px 0 rgba(var(--lk-light), .12), 0 0 8px color-mix(in srgb, var(--c-danger, #ff6b4a) 45%, transparent); }

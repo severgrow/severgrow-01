@@ -1787,3 +1787,46 @@ be far lower than on the software renderer used here, but that is an expectation
 fail here, and fail identically on the commit before this work (`bb4b1978`, where CI ran them
 green): the first on a software-renderer timing check, the other two because accounts never switch
 on in this container. They are read from CI for this change, not from this machine.
+
+## 2026-12-13: the shadow and light pass (measured)
+
+Owner: "shadow and light pass ... Smart cheap". `web/src/ui/light-kit.css` gives every matte key a lit
+top edge, a shaded bottom edge and two cast shadows, text fields an inner shade, and key words and
+titles a 1px shade. It is CSS only: no element, picture, pseudo-element, filter, blur layer, animation
+or transition is added (`web/tests/light-kit.test.ts`). What it can cost is paint and raster time
+when a screen with keys is drawn, so that is what was measured.
+
+**Paint cost, the pass against the old key finish.** Same build, same page, the old finish restored
+by overriding the kit's tokens. Chromium, software raster, 390x844 at 3x, CPU slowed 4x, four rounds
+each, means (range):
+
+| Taps per round | Finish | Frames | Frames over 34 ms | Paints | Paint ms | Raster tasks | Raster ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Menu: open and close Play and Settings, 4 times (16 windows) | old | 489 | 80 | 249 | 120 (107-133) | 321 | 303 (273-363) |
+| | light kit | 487 | 73 | 248 | 111 (101-118) | 320 | 340 (330-358) |
+| Match: open and close the pause window, 6 times | old | 418 | 46 | 662 | 404 (363-454) | 1,459 | 2,944 (2,655-3,142) |
+| | light kit | 410 | 51 | 649 | 424 (402-454) | 1,455 | 3,035 (2,842-3,349) |
+
+The number of paints and raster tasks is the same, so the pass causes no extra drawing. Time is inside
+the spread between rounds everywhere except the menu's raster time, whose mean is about 12% higher
+(37 ms over 16 window openings on a 4x-slowed CPU, about 2 ms per opening there).
+
+**How it was kept cheap.** The first cut gave a key its body with two blurred inner shadows (six
+shadow layers). The body is now the key's existing gradient (`--lk-sheen`), which costs no blur, and
+a raised part has no blurred inner shadow at all (four layers on a key, three on a small part; the
+test pins this). The look is the same.
+
+**Unchanged, re-run on this build.**
+
+- Tap budget (`web/e2e/tap-budget.ts`): open Settings 0 renders / 2 layouts; open the in-game menu
+  0 renders / 4 layouts; the same counts as before the pass on all eight taps.
+- Lifecycle (`web/e2e/performance-lifecycle.ts`, 390x844, median task ms/s): Planet at rest 9.5
+  (windows 24.3 / 6.9 / 9.5; 7.1 before) with 0 frames, 3,000 owned tiles 43.5 (9.5 / 43.5 / 59.7; 40.3
+  before) with 0 frames, menu asleep 2.5 (2.0), idle board 9.2 (10.9) with 0 frames, ten round trips
+  996.0 (997.9). At 1440x900: menu asleep 4.0 (3.6), idle board 9.6 (9.3). Every rest state still
+  requests zero frames. The single-sample "page hidden" reading moved both ways (390: 51.6 to 34.2;
+  1440: 55.5 to 104.7, one frame in the window) and is noise: nothing in the pass can run.
+
+**Not measured.** A real phone. `web/e2e/motion-cost.ts` was not re-run: it runs on the 0.4 channel
+build, which does not load the kit.
+

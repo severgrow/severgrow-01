@@ -209,7 +209,10 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
     far fuller than it will ever be), eight-details(-ios) (owner, 2026-12-13: the Settings slide switch and
     travelling selector plate, the turn lamp's strike and afterglow, the Blitz clock's light-only tick,
     keys dealt onto a sheet, the Planet's SCANNING / NO MAP display with its Try again key, the rolling
-    Seeds balance and the grain's one frame per cut; and that none of them moves under Reduce motion).
+    Seeds balance and the grain's one frame per cut; and that none of them moves under Reduce motion),
+    light-kit (owner, 2026-12-13: every menu and window key is lit on its top edge, shaded below and
+    casts downwards; a pressed key is only shade; key words and titles are printed; text fields are
+    slots; a window still has its one soft shadow and no edge; none of it is a filter or an animation).
   - **`browser-release` (`futa0.5-online` push, PRs into it, or workflow_dispatch):** also
     futa04-tutorial-intel, futa04-tutorial-lock, futa04-lesson-9-free, cut-severe,
     territory-challenges, living-territory, living-territory-ios, territory-final-polish, and

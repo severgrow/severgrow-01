@@ -1,3 +1,4 @@
+@import "./ui/light-kit.css";
 /* ================================================================================================
    0.75 — THE PLANET STANDARD (owner-approved polish pass, 2026-11-04)
    "The planet sets the new standard: modern, sharp, smooth, while staying true to the tactile,
@@ -23,9 +24,10 @@ html.v075 :is(.sheet, #sheet-menu, #gameover .go-card, #play-menu .levels-inner,
 /* One matte key material. Recommendation is a quiet amber halo, never a different fill,
    outline or weight. Semantic primary classes still describe actions to the application. */
 html.v075 {
-  --matte-key: linear-gradient(180deg, #ffffff06, transparent 48%, #00000016) var(--dark-glass);
+  /* The sheen and the seat of a key come from the light kit (ui/light-kit.css): one lamp, above. */
+  --matte-key: var(--lk-sheen) var(--dark-glass);
   --matte-key-line: color-mix(in srgb, var(--fu-cream, #e8ddc5) 22%, transparent);
-  --matte-key-shadow: inset 0 1px 0 #ffffff10, inset 0 -1px 0 #0005, 0 1px 2px #0004;
+  --matte-key-shadow: var(--lk-raise-2);
 }
 html.v075 :is(.btn:not(.link), .difficulty-tile, .campaign-tile, .world-invitation-card button,
   .world-chat-send, .world-chat-mod button, :where(.world-key.world-key-text.armed)) {
@@ -73,7 +75,7 @@ html.v075 :is(#menu,#play-menu) .btn[data-pressed='true'],
 html.v075 :is(.btn:not(.link), .difficulty-tile, .campaign-tile, .world-invitation-card button,
   .world-chat-send, .world-chat-mod button)[data-pressed='true'],
 html.v075 #levels .difficulty-tile.on {
-  box-shadow: inset 0 2px 4px #0008, inset 0 0 0 1px #0003 !important;
+  box-shadow: var(--lk-pressed) !important;
 }
 html.v075 .campaign-tile[data-state='current'] * { color: inherit; }
 /* Compact actions keep their scale, with the same material and quiet ivory engraving. */
@@ -81,7 +83,7 @@ html.v075 :is(.world-invitation-card button,.world-chat-send,.world-chat-mod but
   font-weight: var(--w-ui-regular,400); border-radius: 10px; filter: none;
 }
 html.v075 .world-colour-swatch.current {
-  background: var(--dark-glass); box-shadow: inset 0 2px 4px #0008, inset 0 0 0 1px #0003;
+  background: var(--dark-glass); box-shadow: var(--lk-pressed);
 }
 html.v075 :is(.world-challenge-meta,.world-challenge-notice) {
   font-size: var(--instrument-label-size); letter-spacing: var(--instrument-tracking);

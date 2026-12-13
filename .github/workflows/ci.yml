@@ -228,6 +228,7 @@ jobs:
           - { suite: notch-clearance, artifact: futa05-sphere }
           - { suite: eight-details, artifact: futa05-sphere }
           - { suite: eight-details-ios, artifact: futa05-sphere }
+          - { suite: light-kit, artifact: futa05-sphere }
           # Performance pass (2026-12-05): the stars behind the menus are drawn on screen, never copied.
           - { suite: space-backdrop, artifact: futa05-sphere }
           - { suite: space-backdrop-ios, artifact: futa05-sphere }

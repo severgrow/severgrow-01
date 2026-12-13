@@ -164,6 +164,12 @@ row of choice buttons in place; `ui/counter-drum.ts` (`renderCounterDrum`) rolls
 text; `ui/dealt-keys.ts` deals a sheet's keys (`data-ix-deal`); `onSurfaceEnter` in
 `ui/interface-motion.ts` tells a module that a surface has arrived.
 
+How a part sits in the light is one small kit, `ui/light-kit.css` (owner, 2026-12-13; loaded by
+`polish-075.css`, so the live game only): `--lk-raise-1/2` (raised), `--lk-pressed`, `--lk-well`
+(recessed), `--lk-ink` / `--lk-ink-title` (printed words), `--lk-lamp` (words that glow) and
+`--lk-sheen` (a key's body). A new key, field or title takes one of these; it does not write its own
+shadow. `web/tests/light-kit.test.ts` keeps the kit a still picture with one light, above.
+
 Use `ui/dom-update.ts` for frequently published root data/style values: unchanged root attributes
 wake observers and can invalidate inherited styles across the game. Keep layout reads out of
 intermediate board writes. The product cockpit does not consume the legacy `.corner` measurements.
