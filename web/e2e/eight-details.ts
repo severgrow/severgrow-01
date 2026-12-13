@@ -48,10 +48,21 @@ const ENGINE = process.env.PW_ENGINE === 'webkit' ? 'webkit' : 'chromium';
 const browser: Browser = ENGINE === 'webkit' ? await webkit.launch() : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
+// A REQUEST CUT OFF BY LEAVING THE PAGE IS NOT THE PAGE'S ERROR (the rule web/e2e/back-gesture.ts set
+// on 2026-12-06). When a page is left while one of its own requests is in flight, WebKit cancels the
+// request and reports "Fetch API cannot load <url> due to access control checks." on the channel
+// Playwright reads page errors from. The reduce-motion pass leaves the open Planet, which polls its
+// server, to go back to the menu (CI, eight-details-ios, 40f651c4: /v1/players/me/challenges). So
+// exactly that line, for this suite's own API address, on WebKit, and only while the suite is
+// leaving a page on purpose, is not counted. Anything else still is.
+let leaving = false;
+const cutByLeaving = (message: string) => leaving && ENGINE === 'webkit' &&
+  /^(?:\w*Error: )?Fetch API cannot load http:\s?\/\/?127\.0\.0\.1:65530\/functions\/v1\/duel\/[\w./-]+ due to access control checks\.$/.test(message);
+
 const open = async (settings: Record<string, unknown>, route?: (page: Page) => Promise<void>) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (e) => { if (!cutByLeaving(String(e))) errors.push(String(e)); });
   if (route) await route(page);
   await page.addInitScript((stored) => {
     (window as unknown as Record<string, unknown>).__name = (f: unknown) => f;
@@ -421,9 +432,11 @@ const walletOf = (page: Page) => page.evaluate(() => {
   await page.waitForFunction(() => /^135 SEEDS$/.test((document.querySelector('#online-world-wallet .world-seeds')?.textContent ?? '').trim()), null, { timeout: 30_000 }).catch(() => undefined);
   const w = await walletOf(page);
   check('reduce motion, 7: the new balance is simply there', w.text === '135 SEEDS' && w.turning === 0 && (await askedOf(page)).filter((a) => /count-drum-drum/.test(a.on)).length === 0, JSON.stringify(w));
+  leaving = true;
   await page.goto(fixture.origin + '/');
   await page.waitForFunction('window.__severgrow?.ready()');
   await page.waitForTimeout(500);
+  leaving = false;
   const grain0 = await page.evaluate(() => getComputedStyle(document.getElementById('futa04-film-grain')!).backgroundPosition);
   await page.click('#menu-settings');
   await page.waitForSelector('#sheet-settings', { state: 'visible' });
