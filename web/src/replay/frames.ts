@@ -14,7 +14,7 @@ import type { PosterData, PosterLayout, PosterTurn } from './poster.js';
 import type { ReplayModel, Strike } from './timeline.js';
 import { LAYOUT } from '../../../src/cliplook/layout.js';
 import { paintStrike, STRIKE_TIMING } from './strike.js';
-import { busySpans, clipMotion, POP_MS } from './clip-motion.js';
+import { busySpans, clipMotion, flareAt, POP_MS } from './clip-motion.js';
 import { paintBoardCues, paintFlare, paintFlightCues, paintSpotlight, pressView } from './clip-paint.js';
 import { BOMB_FACE, cardArtUrl } from '../ui/card-art.js';
 import { decodedPicture, hexCorner } from './board-canvas.js';
@@ -249,10 +249,21 @@ export type FrameCache = {
   art?: HTMLCanvasElement;
   artKey?: string | null;
   layer?: HTMLCanvasElement;
+  /** The night and the beat's still board as one picture (for every picture without an impact). */
+  still?: HTMLCanvasElement;
+  stillKey?: string | null;
 };
 
-/** The board's still picture is painted at the frame's own size. */
-const ART_SCALE = 1;
+
+/**
+ * Where the page over the board has anything on it: the top band, names and display (with the glow
+ * under the display's glass), and the hand (its highest card, turned, with its shadow, reaches no
+ * higher than y 1480), the site name and the foot. Pinned by replay-clip-look.test.ts.
+ */
+export const FRONT_STRIPS: readonly (readonly [number, number])[] = [
+  [0, LAYOUT.slots.hook.y + LAYOUT.slots.hook.h + 58],
+  [LAYOUT.slots.hand.y - 88, VIDEO_H],
+];
 
 const sized = (c: HTMLCanvasElement | undefined, w: number, h: number): HTMLCanvasElement => {
   const out = c ?? document.createElement('canvas');
@@ -288,40 +299,62 @@ export const paintMotionFrameCached = (
   if (!cache.back) cache.back = drawReplayPoster(data, sized(undefined, W, VIDEO_H), undefined, undefined, { layer: 'back' }, false);
   // the beat's board, still, with its moving cells bare
   const artKey = `${f.step.index}|${f.step.end}|${[...keys].join(' ')}`;
-  if (cache.artKey !== artKey || !cache.art) {
-    cache.art = sized(cache.art, Math.round(W * ART_SCALE), Math.round(bandH * ART_SCALE));
-    const ag = cache.art.getContext('2d')!;
-    ag.setTransform(1, 0, 0, 1, 0, 0);
-    ag.clearRect(0, 0, cache.art.width, cache.art.height);
-    ag.setTransform(ART_SCALE, 0, 0, ART_SCALE, 0, -band.top * ART_SCALE);
-    const bare = { ...f.board };
-    for (const k of keys) bare[k] = null;
-    paintPosterBoard({ ...data, board: bare }, ag);
-    cache.artKey = artKey;
-  }
-  // THE BOARD, on its own clear layer the size of its band
+  const bare = (): PosterData => {
+    const board = { ...f.board };
+    for (const k of keys) board[k] = null;
+    return { ...data, board };
+  };
   const L = posterLayout(data).board;
   const view = pressView(model, f.t);
-  cache.layer = sized(cache.layer, W, bandH);
-  const lg = cache.layer.getContext('2d')!;
-  lg.setTransform(1, 0, 0, 1, 0, 0);
-  lg.clearRect(0, 0, W, bandH);
-  lg.setTransform(view.z, 0, 0, view.z, view.tx, view.ty - band.top);
-  lg.imageSmoothingEnabled = true;
-  lg.imageSmoothingQuality = 'high';
-  lg.drawImage(cache.art, 0, band.top, W, bandH);
-  if (keys.size) paintPosterBoard(data, lg, keys, f.motion);
-  paintSpotlight(lg, L, model, f.t);
-  if (f.strike) paintStrike(lg, L, f.strike.s, f.strike.p, decodedPicture(cardArtUrl(BOMB_FACE)), hexCorner);
-  paintBoardCues(lg, L, model, f.t, view);
-
   if (canvas.width !== W) canvas.width = W;
   if (canvas.height !== VIDEO_H) canvas.height = VIDEO_H;
   const g = canvas.getContext('2d')!;
-  g.drawImage(cache.back, 0, 0);
-  paintFlare(g, model, f.t);
-  g.drawImage(cache.layer, 0, band.top);
-  g.drawImage(cache.canvas, 0, 0);
+
+  if (view.z === 1 && view.ty === 0 && flareAt(clipMotion(model), f.t) <= 0.004) {
+    // MOST PICTURES: the board holds still and nothing lights it from behind, so the night and the
+    // beat's still board are one cached picture, and the frame is that plus what moves on it
+    if (cache.stillKey !== artKey || !cache.still) {
+      cache.still = sized(cache.still, W, VIDEO_H);
+      const sg = cache.still.getContext('2d')!;
+      sg.drawImage(cache.back, 0, 0);
+      paintPosterBoard(bare(), sg);
+      cache.stillKey = artKey;
+    }
+    g.drawImage(cache.still, 0, 0);
+    if (keys.size) paintPosterBoard(data, g, keys, f.motion);
+    paintSpotlight(g, L, model, f.t);
+    if (f.strike) paintStrike(g, L, f.strike.s, f.strike.p, decodedPicture(cardArtUrl(BOMB_FACE)), hexCorner);
+    paintBoardCues(g, L, model, f.t, view);
+  } else {
+    // AN IMPACT: the board is pressed a hair and the light flares behind it, so the board is drawn
+    // on its own clear layer the size of its band, over the night and the flare
+    if (cache.artKey !== artKey || !cache.art) {
+      cache.art = sized(cache.art, W, bandH);
+      const ag = cache.art.getContext('2d')!;
+      ag.setTransform(1, 0, 0, 1, 0, 0);
+      ag.clearRect(0, 0, W, bandH);
+      ag.setTransform(1, 0, 0, 1, 0, -band.top);
+      paintPosterBoard(bare(), ag);
+      cache.artKey = artKey;
+    }
+    cache.layer = sized(cache.layer, W, bandH);
+    const lg = cache.layer.getContext('2d')!;
+    lg.setTransform(1, 0, 0, 1, 0, 0);
+    lg.clearRect(0, 0, W, bandH);
+    lg.setTransform(view.z, 0, 0, view.z, view.tx, view.ty - band.top);
+    lg.imageSmoothingEnabled = true;
+    lg.imageSmoothingQuality = 'high';
+    lg.drawImage(cache.art, 0, band.top, W, bandH);
+    if (keys.size) paintPosterBoard(data, lg, keys, f.motion);
+    paintSpotlight(lg, L, model, f.t);
+    if (f.strike) paintStrike(lg, L, f.strike.s, f.strike.p, decodedPicture(cardArtUrl(BOMB_FACE)), hexCorner);
+    paintBoardCues(lg, L, model, f.t, view);
+    g.drawImage(cache.back, 0, 0);
+    paintFlare(g, model, f.t);
+    g.drawImage(cache.layer, 0, band.top);
+  }
+  // the page over the board is empty across the board's middle: only its two strips are laid on
+  for (const [y0, y1] of FRONT_STRIPS) g.drawImage(cache.canvas, 0, y0, W, y1 - y0, 0, y0, W, y1 - y0);
   paintFlightCues(g, L, model, f.t, data.hand.length, view);
   paintReplayFilm(g, W, VIDEO_H, filmGain);
   return canvas;

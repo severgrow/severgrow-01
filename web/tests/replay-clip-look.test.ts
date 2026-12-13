@@ -174,3 +174,19 @@ describe('the display speaks the clip’s words', () => {
     expect(posterLayout(posterFor(model)).words.lines[0]).toBe('YOU RESIGNED.');
   });
 });
+
+describe('the video lays the page over the board in two strips', () => {
+  it('the strips hold everything over the board: the display and names above, every card of any hand below', async () => {
+    const { FRONT_STRIPS } = await import('../src/replay/frames.js');
+    const [top, foot] = FRONT_STRIPS;
+    expect(top![0]).toBe(0);
+    expect(foot![1]).toBe(FRAME.h);
+    expect(top![1]).toBeGreaterThanOrEqual(LAYOUT.slots.hook.y + LAYOUT.slots.hook.h + 40);
+    for (let n = 1; n <= 12; n++) {
+      const fan = fanSeats(n);
+      const reach = Math.hypot(fan.w, fan.h) / 2 + 20;
+      for (const seat of fan.seats) expect(seat.y - reach).toBeGreaterThanOrEqual(foot![0]);
+    }
+    expect(foot![0]).toBeGreaterThan(top![1]);
+  });
+});
