@@ -6,6 +6,7 @@ import { FEEDBACK, PRIVACY } from '../src/strings.js';
 import { TERMS } from './src/terms.js';
 import { writePrivacyPage, writeTermsPage } from './build/privacy-page.js';
 import { inlineCss } from './build/inline-css.js';
+import { launchPreloads } from './build/launch-preload.js';
 import { contentVersion, versionHeadAssets, versionManifestIcons } from './build-asset-versions.js';
 import { duelApiUrlFrom, duelRegionFrom } from './src/online/config.js';
 
@@ -97,11 +98,10 @@ export default defineConfig({
       .replace(/<link rel="preload" href="[^"]*(?:besley|commissioner|fragment-mono)[^"]*"[^>]*>/g, '');
   } } }, { name: 'planet-launch-preload', transformIndexHtml: { order:'post', handler(html,context) {
     if(process.env.CHANNEL!=='futa05')return html;
-    const tags: {tag:string;attrs:Record<string,string>;injectTo:'head'}[] = [];
-    // The menu needs these two dynamic modules at first paint, not after all game UI mounts.
-    for(const chunk of Object.values(context.bundle??{}))if(chunk.type==='chunk'&&
-      /\/(?:sphere\/planet|online\/lobby-ui)\.ts$/.test(chunk.facadeModuleId??'')&&
-      !html.includes(`href="./${chunk.fileName}"`))tags.push({tag:'link',attrs:{rel:'modulepreload',href:`./${chunk.fileName}`},injectTo:'head'});
+    // The menu needs these two dynamic modules at first paint, not after all game UI mounts: their
+    // files and everything those import at once (build/launch-preload.ts says why that matters).
+    const tags = launchPreloads(context.bundle??{}, /\/(?:sphere\/planet|online\/lobby-ui)\.ts$/, file=>html.includes(`href="./${file}"`))
+      .map(file=>({tag:'link',attrs:{rel:'modulepreload',href:`./${file}`},injectTo:'head' as const}));
     return {html,tags};
   } } }, { name: 'strip-html-comments', transformIndexHtml: { order:'post', handler(html) {
     // THE SHIPPED DOCUMENT IS ~30 KB OF COMMENTS (29% of the file: 104 comments, 28,681 bytes). The

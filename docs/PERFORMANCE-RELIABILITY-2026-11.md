@@ -2241,3 +2241,48 @@ browser job for part of its time; its counts are unaffected and its times agree 
 one, while the player's first tap is also opening a screen; here the worker is not slowed by the
 4x CPU setting, only the page is.
 
+
+## 2026-12-13: first visit, the lobby asked for early again (measured)
+
+**Found while measuring.** The page asks early for the planet and the lobby, so the menu's globe does
+not wait for a second round of downloads (the `planet-launch-preload` step of the build). Since a
+bundler change that step had been naming a 75-byte file that only points at the lobby's real code
+(215 kB, 66 kB over the wire). The real code came with the second round, after the main script had
+arrived and run.
+
+**Fixed** in `web/build/launch-preload.ts` (pure, `web/tests/launch-preload.test.ts`): the step now
+names the lobby's file and every file it imports at once. `scripts/check-channel-assets.mjs` reads
+the built page and fails when a file asked for early leaves one of its own imports for later, or
+when the lobby's early file is only a pointer (shown to fail on a page with the lobby's real file
+taken out of the list).
+
+**Measured** as on 2026-12-08 (the built files gzipped, Slow 4G 1.6 Mbps / 150 ms, 4x CPU, no cache,
+no worker, 390×844; three runs each, same machine, same hour):
+
+| | before | after |
+| --- | --- | --- |
+| first paint | 1,184 / 1,208 / 1,276 ms | 1,168 / 1,352 / 1,356 ms |
+| first content | 1,728 / 1,744 / 1,764 ms | 1,748 / 1,764 / 1,764 ms |
+| the game says ready | 5,292 / 5,308 / 5,335 ms | **4,991 / 5,080 / 5,096 ms** |
+| transferred, requests | 1,161 kB, 150 | 1,161 kB, 150 |
+| longest single task | 717–755 ms | 689–735 ms |
+
+Ready about a quarter of a second sooner for the same bytes. First content is level. First paint
+read 1.35 s in two of the three runs after and in none before; the 2026-12-08 table has 1.30–1.35 s
+for the same page, so this is taken as the spread of the measurement, not as a cost. It is the one
+number here to look at again if the first picture ever seems late.
+
+**Tried and taken back:** asking early for the match screen's parts as well (cards, cockpit, camera,
+guide, styles, fonts: the sixteen lazy files `mountPlayerEnhancements` waits for). Five runs: ready
+5,183–5,380 ms, slower than before the repair, because they share the line with the main script and
+push it back. Not kept.
+
+**Looked at, not done:**
+
+- *A menu-first split of the main script* (190 kB over the wire; it carries the lessons, the step
+  player, the match renderer, the starter ritual and the chat, none of which the menu needs). The
+  largest win left on a first visit, and the riskiest change: those parts are wired together in
+  `main.ts` and reach each other at once. Not a change to make at the end of a pass without its own
+  measurements and a full walk of every screen.
+- *The page fetching itself a second time on a first visit* (the fresh-shell check, 13.7 kB). It
+  shares the line with the second round for about 70 ms. Left alone.

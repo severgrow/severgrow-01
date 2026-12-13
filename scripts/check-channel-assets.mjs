@@ -123,4 +123,25 @@ if (channel === 'futa04' || channel === 'futa05') {
   assert(existsSync(`${dir}/${entry}`), `the entry the offline worker reads (${entry}) is not in the build`);
 }
 
+// WHAT THE PAGE ASKS FOR EARLY IS REAL CODE, AND ALL OF IT (2026-12-13). The page asks early for the
+// planet and the lobby so the menu's globe does not wait for a second round of downloads. After a
+// bundler change the lobby's early file was a 75-byte pointer at the real code, which then came late
+// and nobody saw (web/build/launch-preload.ts). So on the real page: every file asked for early
+// brings the files it imports at once, and on the live game's channel the lobby is among them.
+{
+  const early = new Set([...html.matchAll(/<link rel="modulepreload"[^>]*href="\.\/assets\/([^"]+\.js)"/g)].map(m => m[1]));
+  const entryFile = html.match(/<script type="module"[^>]*src="\.\/assets\/([^"]+\.js)"/)?.[1];
+  for (const file of early) {
+    const code = readFileSync(`${dir}/assets/${file}`, 'utf8');
+    for (const m of code.matchAll(/(?:\bfrom|\bimport)\s*"\.\/([\w.-]+\.js)"/g)) {
+      assert(early.has(m[1]) || m[1] === entryFile, `${file} is asked for early but ${m[1]}, which it imports at once, is not`);
+    }
+  }
+  if (channel === 'futa05') {
+    const lobby = [...early].filter(n => /^lobby-ui-/.test(n)).map(n => readFileSync(`${dir}/assets/${n}`).length);
+    assert(lobby.length > 0, 'the page no longer asks early for the lobby');
+    assert(Math.max(...lobby) > 20_000, 'the page asks early only for a pointer at the lobby, not for its code');
+  }
+}
+
 console.log(`${channel}: asset isolation passed (${names.length} files)`);
