@@ -8,7 +8,7 @@
 // THE OWNER CHANGED THE CONTROL (2026-12-13): the checks below pinned a checkbox switch
 // (`#music-switch`, "a flick turns it on"). They now pin the fader (`#music-fader`).
 import { afterEach, describe, expect, it } from 'vitest';
-import { MUSIC_KEY, MUSIC_LEVEL, MUSIC_LEVEL_KEY, mountMusic, savedMusicLevel } from '../src/music/mount.js';
+import { MUSIC_KEY, MUSIC_LEVEL, MUSIC_LEVEL_KEY, mountMusic, savedMusic } from '../src/music/mount.js';
 import { Sound } from '../src/ui/sound.js';
 import { Doc, El } from './helpers/fader-dom.js';
 
@@ -85,11 +85,16 @@ describe('the Music fader', () => {
     expect(m.input!.value).toBe('70');
     expect(m.slot!.vars['--fader']).toBe('0.7');
     expect(m.sound.calls, 'a remembered level starts at that level').toEqual(['use', 'level:70', 'music:true']);
+    // (a cap dragged down passes the quiet levels on its way)
+    m.drag(40, false);
+    m.drag(5, false);
     m.drag(0);
-    expect(m.sound.calls.slice(3)).toEqual(['music:false']);
+    expect(m.sound.calls.slice(3)).toEqual(['level:40', 'level:5', 'music:false']);
     expect(m.flicks).toEqual([false]);
     expect(m.music!.on()).toBe(false);
-    expect(m.store!.data.get(MUSIC_LEVEL_KEY)).toBe('0');
+    // OWNER (2026-12-13): the menu's sound key brings the music back, so "off" keeps the level it
+    // had before the drag (it was saved as 0 for one day, 2026-12-13).
+    expect(m.store!.data.get(MUSIC_LEVEL_KEY)).toBe('70');
     expect(m.store!.data.get(MUSIC_KEY)).toBe('0');
     // the next visit: down, and nothing plays
     const again = mount({ store: m.store! });
@@ -97,15 +102,52 @@ describe('the Music fader', () => {
     expect(again.sound.calls).toEqual(['use', 'music:false']);
   });
 
+  // THE MENU'S SOUND KEY SWITCHES THE MUSIC TOO (owner, 2026-12-13: "should switch off both fx and music")
+  it('the menu\'s sound key switches it off and back on at the level it had', () => {
+    const m = mount({ store: memory({ [MUSIC_LEVEL_KEY]: '70', [MUSIC_KEY]: '1' }) });
+    m.music!.setOn(false);
+    expect(m.music!.on()).toBe(false);
+    expect(m.sound.calls.slice(3)).toEqual(['music:false']);
+    expect(m.input!.value, 'the fader shows it: down').toBe('0');
+    expect(m.slot!.classList.contains('is-off')).toBe(true);
+    expect(m.store!.data.get(MUSIC_KEY)).toBe('0');
+    expect(m.store!.data.get(MUSIC_LEVEL_KEY), 'the level is kept').toBe('70');
+    expect(m.flicks, 'the key has its own sound: no toggle sound from the fader').toEqual([]);
+    m.music!.setOn(true);
+    expect(m.music!.on()).toBe(true);
+    expect(m.sound.calls.slice(4)).toEqual(['level:70', 'unlock', 'music:true']);
+    expect(m.input!.value).toBe('70');
+    expect(m.store!.data.get(MUSIC_KEY)).toBe('1');
+    // asking for what it already is does nothing
+    const before = m.sound.calls.length;
+    m.music!.setOn(true);
+    expect(m.sound.calls.length).toBe(before);
+    // on a later visit too: off by the key, then on again at the old level
+    const later = mount({ store: memory({ [MUSIC_LEVEL_KEY]: '35', [MUSIC_KEY]: '0' }) });
+    expect(later.input!.value).toBe('0');
+    later.music!.setOn(true);
+    expect(later.input!.value).toBe('35');
+    expect(later.sound.calls.slice(2)).toEqual(['level:35', 'unlock', 'music:true']);
+  });
+
+  it('music that was never raised comes on at the loudness it always played at', () => {
+    const m = mount();
+    m.music!.setOn(true);
+    expect(m.input!.value).toBe(String(MUSIC_LEVEL));
+  });
+
   it('a player who had the old switch on finds the fader at the loudness it played at', () => {
     expect(MUSIC_LEVEL).toBe(60);
     const m = mount({ store: memory({ [MUSIC_KEY]: '1' }) });
     expect(m.input!.value).toBe('60');
     expect(m.sound.calls).toEqual(['use', 'level:60', 'music:true']);
-    expect(savedMusicLevel(() => null)).toBe(0);
-    expect(savedMusicLevel((k) => (k === MUSIC_KEY ? '0' : null))).toBe(0);
-    expect(savedMusicLevel((k) => (k === MUSIC_LEVEL_KEY ? '35' : '1')), 'the fader\'s own key wins').toBe(35);
-    expect(savedMusicLevel((k) => (k === MUSIC_LEVEL_KEY ? 'loud' : '1')), 'a broken level: the old switch decides').toBe(60);
+    expect(savedMusic(() => null)).toEqual({ on: false, level: 60 });
+    expect(savedMusic((k) => (k === MUSIC_KEY ? '0' : null))).toEqual({ on: false, level: 60 });
+    expect(savedMusic((k) => (k === MUSIC_LEVEL_KEY ? '35' : '1')), 'the fader\'s own level').toEqual({ on: true, level: 35 });
+    expect(savedMusic((k) => (k === MUSIC_LEVEL_KEY ? '35' : '0')), 'off, and the level is kept').toEqual({ on: false, level: 35 });
+    expect(savedMusic((k) => (k === MUSIC_LEVEL_KEY ? 'loud' : '1')), 'a broken level: the old loudness').toEqual({ on: true, level: 60 });
+    // (for one day, 2026-12-13, "off" was saved as level 0)
+    expect(savedMusic((k) => (k === MUSIC_LEVEL_KEY ? '0' : '0'))).toEqual({ on: false, level: 60 });
   });
 
   it('works without storage (private mode): the level lasts for the visit', () => {

@@ -4,6 +4,7 @@
 // A quiet speaker in the menu's top corner: crossed out while sound is off, plain while it is on.
 // It mirrors the fullscreen key (top right, 14px in). One tap switches sound through the page's one settings path (the same as Settings' switch). It is a
 // real 44px button with a label and a focus ring; it has no animation of its own.
+import { browserStorage } from '../../../server/src/client.js';
 import { soundRemoved } from '../ui/sound.js';
 import { ICONS } from '../ui/icons.js';
 
@@ -27,18 +28,55 @@ export const menuSoundKeyState = (on: boolean): MenuSoundKeyState => on
   ? { icon: 'sound', label: 'Sound on. Tap to turn sound off', pressed: true }
   : { icon: 'mute', label: 'Sound off. Tap to turn sound on', pressed: false };
 
-export type MenuSoundKeyHooks = {
-  /** Is sound on now? */
-  isOn: () => boolean;
-  /** Turn sound on or off (the page saves it and syncs Settings). */
-  setSound: (on: boolean) => void;
+// THE KEY SWITCHES EVERYTHING (owner, 2026-12-13: "The sound toggle in main menu top left corner
+// should switch off both fx and music"). Until then it switched the game's own sounds only.
+//
+// While anything plays, a press silences all of it and remembers what that was. While nothing
+// plays, a press brings back exactly what the key silenced; if it silenced nothing (the player took
+// the faders down in Settings), it turns the game's sounds on, so a press always does something.
+
+/** The two things a player can hear: the game's own sounds and the music. */
+export type Audible = { sound: boolean; music: boolean };
+const NOTHING: Audible = { sound: false, music: false };
+
+export const pressSoundKey = (now: Audible, held: Audible): { next: Audible; held: Audible } => {
+  if (now.sound || now.music) return { next: { ...NOTHING }, held: { sound: now.sound, music: now.music } };
+  if (held.sound || held.music) return { next: { sound: held.sound, music: held.music }, held: { ...NOTHING } };
+  return { next: { sound: true, music: false }, held: { ...NOTHING } };
 };
 
-/** Mounts the key in the menu; returns `refresh` for when sound changes elsewhere (Settings). */
-export const mountMenuSoundKey = (hooks: MenuSoundKeyHooks): { refresh: () => void } => {
+/** What the key silenced is remembered across a visit, in its own key. */
+export const HELD_KEY = 'audio.held';
+export const heldText = (held: Audible): string => `${held.sound ? 's' : ''}${held.music ? 'm' : ''}`;
+export const heldFrom = (raw: string | null): Audible => (raw !== null && /^s?m?$/.test(raw) ? { sound: raw.includes('s'), music: raw.includes('m') } : { ...NOTHING });
+
+export type MenuSoundKeyHooks = {
+  /** What plays now. */
+  now: () => Audible;
+  /** Switch the game's sounds and the music (the page saves both and syncs Settings). */
+  set: (next: Audible) => void;
+  /** For the tests: the store what the key silenced is kept in. */
+  store?: { get: (key: string) => string | null; set: (key: string, value: string) => void } | null;
+};
+export type MenuSoundKey = {
+  /** Sound or music changed elsewhere (Settings): show it. */
+  refresh: () => void;
+  /** The player set this part themselves in Settings: the key no longer holds it. */
+  chose: (part: keyof Audible) => void;
+};
+
+/** Mounts the key in the menu. */
+export const mountMenuSoundKey = (hooks: MenuSoundKeyHooks): MenuSoundKey => {
   const menu = document.getElementById('menu');
   // No key at all while sound is removed (ui/sound.ts SOUND_REMOVED; lifted 2026-12-02).
-  if (!menu || soundRemoved()) return { refresh: () => undefined };
+  if (!menu || soundRemoved()) return { refresh: () => undefined, chose: () => undefined };
+  const store = hooks.store === undefined ? browserStorage() : hooks.store;
+  let held: Audible = { ...NOTHING };
+  try { held = heldFrom(store?.get(HELD_KEY) ?? null); } catch { /* private mode: nothing held */ }
+  const keep = (next: Audible) => {
+    held = next;
+    try { store?.set(HELD_KEY, heldText(held)); } catch { /* private mode: this visit only */ }
+  };
   if (!document.getElementById('menu-sound-css')) {
     const style = document.createElement('style');
     style.id = 'menu-sound-css';
@@ -49,17 +87,20 @@ export const mountMenuSoundKey = (hooks: MenuSoundKeyHooks): { refresh: () => vo
   key.id = 'menu-sound';
   key.type = 'button';
   const refresh = () => {
-    const st = menuSoundKeyState(hooks.isOn());
+    const now = hooks.now();
+    const st = menuSoundKeyState(now.sound || now.music);
     key.innerHTML = ICONS[st.icon] ?? '';
     key.setAttribute('aria-label', st.label);
     key.setAttribute('aria-pressed', String(st.pressed));
     key.title = st.label;
   };
   key.addEventListener('click', () => {
-    hooks.setSound(!hooks.isOn());
+    const pressed = pressSoundKey(hooks.now(), held);
+    keep(pressed.held);
+    hooks.set(pressed.next);
     refresh();
   });
   menu.append(key);
   refresh();
-  return { refresh };
+  return { refresh, chose: (part) => { if (held[part]) keep({ ...held, [part]: false }); } };
 };

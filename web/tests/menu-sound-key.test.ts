@@ -1,7 +1,7 @@
 // THE MENU'S SOUND KEY (owner, 2026-11-05: "make sound disabled by default but on main menu in corner
 // make a low opacity cream icon with the sound showing that its disabled").
 import { describe, expect, it } from 'vitest';
-import { MENU_SOUND_CSS, menuSoundKeyState } from '../src/player/menu-sound-key.js';
+import { HELD_KEY, MENU_SOUND_CSS, heldFrom, heldText, menuSoundKeyState, pressSoundKey } from '../src/player/menu-sound-key.js';
 import { mainSource } from './helpers/main-source.js';
 
 const main = mainSource();
@@ -31,5 +31,58 @@ describe('the menu\'s sound key', () => {
   it('is mounted by the page and turns sound on and off through the one settings path', () => {
     expect(main).toContain('mountMenuSoundKey(');
     expect(main).toMatch(/setSound\(/);
+  });
+});
+
+// THE KEY SWITCHES EVERYTHING (owner, 2026-12-13: "The sound toggle in main menu top left corner
+// should switch off both fx and music"). Until then it switched the game's own sounds only, and the
+// music played on.
+describe('the key switches off both the game\'s sounds and the music', () => {
+  const none = { sound: false, music: false };
+
+  it('while anything plays, a press silences all of it and remembers what that was', () => {
+    expect(pressSoundKey({ sound: true, music: true }, none)).toEqual({ next: none, held: { sound: true, music: true } });
+    expect(pressSoundKey({ sound: true, music: false }, none)).toEqual({ next: none, held: { sound: true, music: false } });
+    // music alone (the player took the sounds down in Settings): the key still silences it
+    expect(pressSoundKey({ sound: false, music: true }, none)).toEqual({ next: none, held: { sound: false, music: true } });
+    // (what it held before is forgotten: only this press counts)
+    expect(pressSoundKey({ sound: true, music: false }, { sound: false, music: true }).held).toEqual({ sound: true, music: false });
+  });
+
+  it('while nothing plays, a press brings back exactly what the key silenced', () => {
+    expect(pressSoundKey(none, { sound: true, music: true })).toEqual({ next: { sound: true, music: true }, held: none });
+    expect(pressSoundKey(none, { sound: false, music: true })).toEqual({ next: { sound: false, music: true }, held: none });
+    expect(pressSoundKey(none, { sound: true, music: false })).toEqual({ next: { sound: true, music: false }, held: none });
+  });
+
+  it('with nothing to bring back it turns the game\'s sounds on, so a press always does something', () => {
+    expect(pressSoundKey(none, none)).toEqual({ next: { sound: true, music: false }, held: none });
+  });
+
+  it('shows "on" while anything plays', () => {
+    expect(main).toMatch(/now: \(\) => \(\{ sound: settings\.sound, music: music\?\.on\(\) \?\? false \}\)/);
+  });
+
+  it('remembers what it silenced across a visit, in its own key', () => {
+    expect(HELD_KEY).toBe('audio.held');
+    for (const held of [none, { sound: true, music: false }, { sound: false, music: true }, { sound: true, music: true }]) expect(heldFrom(heldText(held))).toEqual(held);
+    expect(heldFrom(null)).toEqual(none);
+    expect(heldFrom('nonsense')).toEqual(none);
+  });
+
+  it('the page sets both through their own paths: the one sound switch and the Music fader', () => {
+    expect(main).toMatch(/if \(next\.sound !== settings\.sound\) setSound\(next\.sound\);/);
+    expect(main).toMatch(/if \(music && next\.music !== music\.on\(\)\) music\.setOn\(next\.music\);/);
+  });
+
+  it('a fader moved in Settings is the player\'s own choice: the key no longer holds that part', () => {
+    expect(main).toMatch(/app\.menuSoundKey\.chose\('sound'\);/);
+    expect(main).toMatch(/menuSoundKey\.chose\('music'\);/);
+  });
+
+  it('settings that arrive from the account on another device show on the key at once', () => {
+    const at = main.indexOf('PREFS_APPLIED_EVENT, () => {');
+    expect(at).toBeGreaterThan(-1);
+    expect(main.slice(at, at + 400)).toMatch(/finishLabChange\(\);\s+menuSoundKey\.refresh\(\);/);
   });
 });

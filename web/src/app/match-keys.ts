@@ -629,6 +629,8 @@ export function mountMatchKeys(app: MatchKeysHooks) {
       },
       released: () => {
         rest = null;
+        // (the player's own choice in Settings: the menu's key no longer holds the game's sounds)
+        app.menuSoundKey.chose('sound');
         saveSettings();
         // (an iPhone lets a page start sound only as a touch ENDS, never mid-drag: wake it again here)
         if (app.settings.sound) sound.unlock();

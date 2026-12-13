@@ -189,6 +189,23 @@ const openPractice = async (page: Page) => {
   check('fader: all the way down is off; the lamp goes dark and the level is kept for next time', off.value === 0 && off.off && off.lamp.opacity === 0 && savedOff.on === false && savedOff.level === 55,
     `level ${off.value}, lamp ${off.lamp.opacity}, saved ${JSON.stringify(savedOff)}`);
   check('fader: the menu\'s speaker follows it', await page.evaluate(() => document.getElementById('menu-sound')?.getAttribute('aria-pressed') === 'false'));
+  // The menu's corner key at the live address (owner, 2026-12-13: it switches everything; here there
+  // is no music, so everything is the game's sounds). Settings lies over the menu, so the key is
+  // pressed through the page: its own click handler, the same one a finger reaches.
+  const pressKey = () => page.evaluate(() => { const key = document.getElementById('menu-sound')!; key.click(); return key.getAttribute('aria-pressed'); });
+  const keyOn = await pressKey();
+  await page.waitForTimeout(200);
+  const keyedOn = await faderNow(page, 'sound-fader');
+  const savedKeyOn = await savedSound();
+  check('key: with nothing playing a press turns the game\'s sounds on, at the level the player left', keyOn === 'true' && keyedOn.value === 55 && savedKeyOn.on === true && savedKeyOn.level === 55,
+    `pressed ${keyOn}, fader ${keyedOn.value}, saved ${JSON.stringify(savedKeyOn)}`);
+  const keyOff = await pressKey();
+  await page.waitForTimeout(200);
+  const keyedOff = await faderNow(page, 'sound-fader');
+  const savedKeyOff = await savedSound();
+  check('key: pressed again it silences them, and Settings shows it', keyOff === 'false' && keyedOff.value === 0 && keyedOff.off && savedKeyOff.on === false && savedKeyOff.level === 55,
+    `pressed ${keyOff}, fader ${keyedOff.value}, saved ${JSON.stringify(savedKeyOff)}`);
+  check('key: at the live address there is no music for it to switch', await page.evaluate(() => document.getElementById('music-fader') === null && localStorage.getItem('music.on') === null));
 
   // 2: the two-way selector.
   const segOf = () => page.evaluate(() => {

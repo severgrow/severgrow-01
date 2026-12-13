@@ -2063,3 +2063,62 @@ level from before the drag is kept now (`chooseSoundLevel`, `web/tests/fader.tes
 faders wake the audio engine again when they are let go; that rule is in the unit tests, and the
 iPhone engine in CI cannot prove it the way a real iPhone can.
 
+
+## 2026-12-13: the menu's sound key switches everything; soak before the release (measured)
+
+Owner: "The sound toggle in main menu top left corner should switch off both fx and music. Check
+additional issues, quick improvements, quick soak test, and then promote."
+
+**What the key adds.** One click handler, as before. A press reads what plays (the game's sounds,
+and the music where it exists), silences or restores both through their own paths (`setSound`, the
+Music fader's `setOn`), and saves one short word of what it silenced (`audio.held`). No timer, no
+listener outside its own button, no audio node, nothing running at rest
+(`web/src/player/menu-sound-key.ts`, `web/tests/menu-sound-key.test.ts`).
+
+**Soak on this build** (CI-style futa05 build, 390 x 844 unless said):
+
+- `audio-resource-soak` (sound on, 240 cues): **16 audio nodes retained**, 499 created and 483
+  destroyed. The same 16 as the last record.
+- `performance-offline-soak` (four games against the bot, heap after a forced collection at the end
+  of each game): 13.65 / 14.45 / 14.72 / 14.90 MB, no page errors. 0.9 read 13.54 / 14.29 / 14.50 /
+  14.66; the 5 December build read 14.73 after game 3 on this machine. The page has gained modules
+  since 0.9 (the fader, the light kit, the eight details); growth from game 1 to game 4 is 1.25 MB
+  (1.12 on 0.9).
+- `long-session` (six games, no reload): passes. Heap 13.83 / 14.59 / 14.91 / 14.99 / 15.28 /
+  15.48 MB; nodes 3,870 to 3,996 and listeners 679 to 695 with no steady climb; 4 documents and 6
+  canvases throughout; the suite's own leak gate reads heap growth 0.42 MB, nodes +9, listeners -3.
+- `tap-budget` passes its gates (8 taps).
+
+**`performance-lifecycle`, live build and this build back to back.** The first run on this build
+read higher rest numbers than the fader record above (Planet at rest 14.0 against 7.2; 3,000 owned
+tiles 50.6 against 11.1), with 0 frames and no repeating timer behind them: script time was 2 to 4
+ms/s and the rest was unattributed task time. So the live build (`7864993e`) and this build were
+measured alternately on the same quiet machine, twice each (ms of main-thread work per second, 4x
+CPU, median of three samples; live / live / this build / this build):
+
+| 390 x 844 | live | live | this | this |
+| --- | --- | --- | --- | --- |
+| Planet at rest | 9.8 | 9.8 | 8.6 | 10.7 |
+| 3,000 owned tiles | 9.8 | 34.3 | 11.2 | 49.6 |
+| menu asleep | 2.7 | 2.8 | 1.9 | 2.9 |
+| idle board | 12.2 | 12.1 | 9.1 | 13.7 |
+| ten round trips | 988.9 | 995.8 | 999.4 | 994.6 |
+| hidden | 60.2 | 76.7 | 40.0 | 94.8 |
+
+At 1440 x 900: menu asleep 2.1 / 4.6 (live) and 3.1 / 3.5 (this build); idle board 10.6 / 10.3 and
+11.9 / 11.2. Every rest state requests **0 frames** on both builds. Single samples of 33 to 53 ms/s
+turn up in "3,000 owned tiles" and "idle board" on the live build and on this one alike (live:
+33.1, 34.3, 45.9, 24.6; this build: 48.5, 49.6, 52.7, 45.8, 47.1), so they belong to this machine
+on this day, not to the change. No regression against the live build.
+
+**Found and fixed in this pass:** settings that arrive from the player's account on another device
+turned sound on or off without the menu's key showing it until it was next pressed. The key is
+refreshed when synced settings are applied (`web/tests/menu-sound-key.test.ts`).
+
+**Found, not changed in this pass:** `web/e2e/menu-profile.ts` (by hand, not in CI) fails 34 checks
+on the live build and on this one alike. It was written while skins were off the live address: with
+the Skin line (live since 0.9) the profile has seven rows, and on a 320 x 568 phone it scrolls by
+12px (31px with Large text), and by 28px on a phone held sideways. Nothing is unreachable, but the
+profile no longer fits one screen there, and the suite needs to follow the Skin line.
+
+**Not measured:** a real phone, and the online soak (no server change in this release).

@@ -19,11 +19,15 @@ export const MUSIC_LEVEL_KEY = 'music.level';
 /** The loudness the music had while it was a switch: where a player who had it on finds the fader. */
 export const MUSIC_LEVEL = 60;
 
-/** The remembered level: the fader's own key, or the old switch's "on" at the level it played at. */
-export const savedMusicLevel = (get: (key: string) => string | null): number => {
-  const level = get(MUSIC_LEVEL_KEY);
-  if (level !== null && level.trim() !== '' && Number.isFinite(Number(level))) return faderLevel(level);
-  return get(MUSIC_KEY) === '1' ? MUSIC_LEVEL : 0;
+/**
+ * What is remembered: whether the music is on, and its level. The level is kept while the music is
+ * off, so the menu's sound key (or the fader) brings it back as it was. A player who had the old
+ * switch on has no level yet: they get the loudness it played at.
+ */
+export const savedMusic = (get: (key: string) => string | null): { on: boolean; level: number } => {
+  const raw = get(MUSIC_LEVEL_KEY);
+  const level = raw !== null && raw.trim() !== '' && Number.isFinite(Number(raw)) ? faderLevel(raw) : 0;
+  return { on: get(MUSIC_KEY) === '1', level: level > 0 ? level : MUSIC_LEVEL };
 };
 
 /** What the fader needs of the game's sound engine (ui/sound.ts). */
@@ -59,18 +63,32 @@ const workerPort: MusicDeps['port'] = (onReply) => {
   }
 };
 
-export const mountMusic = (hooks: MusicHooks): { on: () => boolean; player: MusicPlayer } | null => {
+export type Music = {
+  on: () => boolean;
+  /** The menu's sound key (player/menu-sound-key.ts): off, or back on at the level it had. */
+  setOn: (on: boolean) => void;
+  player: MusicPlayer;
+};
+
+export const mountMusic = (hooks: MusicHooks): Music | null => {
   if (!musicOnRoute(hooks.path) || !hooks.host) return null;
   const store = hooks.store === undefined ? browserStorage() : hooks.store;
-  let level = 0;
-  try { if (store) level = savedMusicLevel((key) => store.get(key)); } catch { /* private mode: off */ }
-  let on = level > 0;
+  let on = false;
+  // The level the music has when it is on (never 0: the fader's bottom is "off").
+  let level = MUSIC_LEVEL;
+  try { if (store) ({ on, level } = savedMusic((key) => store.get(key))); } catch { /* private mode: off */ }
   const player = new MusicPlayer({
     port: hooks.port ?? workerPort,
     // every visit is another piece
     seed: hooks.seed ?? (() => Math.floor(Math.random() * 0x1_0000_0000) >>> 0),
   });
   hooks.sound.useMusic(player);
+  const save = () => {
+    try {
+      store?.set(MUSIC_LEVEL_KEY, String(level));
+      store?.set(MUSIC_KEY, on ? '1' : '0');
+    } catch { /* private mode: this visit only */ }
+  };
 
   const doc = hooks.host.ownerDocument;
   const row = doc.createElement('label');
@@ -80,12 +98,15 @@ export const mountMusic = (hooks: MusicHooks): { on: () => boolean; player: Musi
   name.textContent = SETTINGS.music;
   row.append(name);
   hooks.host.append(row);
-  mountFader(row, {
-    id: 'music-fader', label: SETTINGS.musicVolume, level,
+  // The level the music had when the player took hold of the cap (null: nobody is holding it).
+  let rest: number | null = null;
+  const fader = mountFader(row, {
+    id: 'music-fader', label: SETTINGS.musicVolume, level: on ? level : 0,
     moved: (to) => {
-      level = to;
-      // (heard at once; the bottom is "off", so the bus keeps the last level while it fades out)
-      if (to > 0) hooks.sound.setMusicLevel(to);
+      rest ??= level;
+      // (heard at once. The bottom is "off": the level from before the drag is kept, not the last
+      // quiet step the cap passed on its way down)
+      if (to > 0) { level = to; hooks.sound.setMusicLevel(to); } else level = rest;
       if (to > 0 === on) return;
       on = to > 0;
       hooks.flicked?.(on);
@@ -94,16 +115,26 @@ export const mountMusic = (hooks: MusicHooks): { on: () => boolean; player: Musi
       hooks.sound.setMusic(on);
     },
     released: () => {
+      rest = null;
       // (an iPhone lets a page start sound only as a touch ENDS, never mid-drag: wake it again here)
       if (on) hooks.sound.unlock();
-      try {
-        store?.set(MUSIC_LEVEL_KEY, String(level));
-        store?.set(MUSIC_KEY, on ? '1' : '0');
-      } catch { /* private mode: this visit only */ }
+      save();
     },
   });
   // A remembered level starts with the player's first touch, like every sound (ui/sound.ts).
   if (on) hooks.sound.setMusicLevel(level);
   hooks.sound.setMusic(on);
-  return { on: () => on, player };
+  const setOn = (want: boolean) => {
+    if (want === on) return;
+    on = want;
+    fader.show(on ? level : 0);
+    if (on) {
+      hooks.sound.setMusicLevel(level);
+      // (the key's press is the player's own touch)
+      hooks.sound.unlock();
+    }
+    hooks.sound.setMusic(on);
+    save();
+  };
+  return { on: () => on, setOn, player };
 };

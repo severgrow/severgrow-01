@@ -2161,7 +2161,17 @@ function setSound(on: boolean) {
     sound.press();
   }
 }
-const menuSoundKey = mountMenuSoundKey({ isOn: () => settings.sound, setSound });
+// The game's music (on /test only; mounted below, null everywhere else).
+let music: ReturnType<typeof mountMusic> = null;
+// THE KEY SWITCHES EVERYTHING (owner, 2026-12-13: "should switch off both fx and music"): it reads
+// and sets the game's sounds and the music, each through its own path.
+const menuSoundKey = mountMenuSoundKey({
+  now: () => ({ sound: settings.sound, music: music?.on() ?? false }),
+  set: (next) => {
+    if (next.sound !== settings.sound) setSound(next.sound);
+    if (music && next.music !== music.on()) music.setOn(next.music);
+  },
+});
 // While sound is removed (ui/sound.ts SOUND_REMOVED) its Settings rows are not shown either.
 if (soundRemoved()) for (const id of ['sound-settings', 'sound-volume']) { const el = document.getElementById(id); if (el) el.hidden = true; }
 // The page's first paint is a dark cover (index.html); it lifts once the menu is composed.
@@ -2171,10 +2181,16 @@ sound.setMix(settings);
 sound.musicOn = settings.music;
 // The game's music, on /test only (music/switch.ts): a Music switch in the Sound group, off until the
 // player turns it on. null everywhere else: no row, no player, nothing asked of the sound engine.
-mountMusic({
+music = mountMusic({
   sound, host: soundRemoved() ? null : document.getElementById('sound-settings'),
-  flicked: (on) => { if (settings.sound) { sound.unlock(); sound.toggle(on); } },
+  flicked: (on) => {
+    if (settings.sound) { sound.unlock(); sound.toggle(on); }
+    // (the player's own choice in Settings: the menu's key shows it and no longer holds the music)
+    menuSoundKey.chose('music');
+    menuSoundKey.refresh();
+  },
 });
+menuSoundKey.refresh();
 applyTheme();
 if (!IS_FUTA04) showSplash();
 const params = BOOT_PARAMS;
@@ -2309,6 +2325,7 @@ if (onlineBuildEnabled()) {
     window.addEventListener(p.PREFS_APPLIED_EVENT, () => {
       settings = parseSettings(store.get(SETTINGS_KEY), systemReduce(), IS_FUTA04);
       finishLabChange();
+      menuSoundKey.refresh();
     });
   }).catch(() => undefined);
 }

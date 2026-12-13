@@ -173,7 +173,7 @@ try {
     // off, and on again
     await dragFader(page, 'music-fader', 0);
     await page.waitForTimeout(300);
-    check((await level()) === 0 && (await saved()) === '0', 'all the way down is off, and remembered');
+    check((await level()) === 0 && (await page.evaluate(() => localStorage.getItem('music.on'))) === '0', 'all the way down is off, and remembered');
     const off = await stats(page);
     const offWatch = await watched(page);
     check(!!off && !off.running && off.alive === 0 && offWatch.workers[0]!.closed, 'off: the sections are let go and the worker is gone');
@@ -198,6 +198,44 @@ try {
     await page.waitForFunction(() => !!(window as unknown as { __severgrow: Hook }).__severgrow.music()?.running, undefined, { timeout: 10_000 });
     check(true, 'the first touch starts the music');
     check(errors.length === 0, 'no page errors after the reload', errors.slice(0, 3).join(' | '));
+
+    // ---- 7. the menu's sound key switches off both the game's sounds and the music (owner,
+    // 2026-12-13: "The sound toggle in main menu top left corner should switch off both fx and music")
+    const running = () => page.evaluate(() => !!(window as unknown as { __severgrow: Hook }).__severgrow.music()?.running);
+    const pressed = () => page.locator('#menu-sound').getAttribute('aria-pressed');
+    const levels = async () => ({ sound: Number(await page.locator('#sound-fader').inputValue()), music: Number(await page.locator('#music-fader').inputValue()) });
+    const closeSettings = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(500); };
+    const both = await levels();
+    check(both.sound > 0 && both.music === 40, 'both play: the game\'s sounds and the music', JSON.stringify(both));
+    await closeSettings();
+    check((await pressed()) === 'true', 'the key shows sound on');
+    await page.click('#menu-sound');
+    await page.waitForFunction(() => !(window as unknown as { __severgrow: Hook }).__severgrow.music()?.running, undefined, { timeout: 10_000 });
+    check((await pressed()) === 'false', 'one press: the key shows off, and the music has stopped');
+    await openSettings(page);
+    const muted = await levels();
+    check(muted.sound === 0 && muted.music === 0, 'Settings shows both faders down', JSON.stringify(muted));
+    await closeSettings();
+    await page.click('#menu-sound');
+    await page.waitForFunction(() => !!(window as unknown as { __severgrow: Hook }).__severgrow.music()?.running, undefined, { timeout: 10_000 });
+    check((await pressed()) === 'true', 'pressed again: the music plays again');
+    await openSettings(page);
+    const back = await levels();
+    check(back.sound === both.sound && back.music === 40, 'both are back at the levels they had', JSON.stringify(back));
+    // music alone: the player takes the game's sounds down in Settings and keeps the music
+    await dragFader(page, 'sound-fader', 0);
+    await page.waitForTimeout(300);
+    await closeSettings();
+    check((await pressed()) === 'true' && (await running()), 'with only the music playing the key still shows on');
+    await page.click('#menu-sound');
+    await page.waitForFunction(() => !(window as unknown as { __severgrow: Hook }).__severgrow.music()?.running, undefined, { timeout: 10_000 });
+    check((await pressed()) === 'false', 'and a press silences it');
+    await page.click('#menu-sound');
+    await page.waitForFunction(() => !!(window as unknown as { __severgrow: Hook }).__severgrow.music()?.running, undefined, { timeout: 10_000 });
+    await openSettings(page);
+    const alone = await levels();
+    check(alone.sound === 0 && alone.music === 40, 'pressed again: the music is back, and the sounds stay off as the player left them', JSON.stringify(alone));
+    check(errors.length === 0, 'no page errors with the key', errors.slice(0, 3).join(' | '));
     await close();
   }
   console.log(`${checks} music checks passed (${ENGINE})`);
