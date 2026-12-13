@@ -271,13 +271,17 @@ levels of music and sound fx."
 - **Sound** (every channel): the fader replaces the Sound switch and the old effects slider. The
   level is heard while it moves and saved when the player lets go, with one click at that level.
   Down is off; the menu's speaker key turns sound back on at the level it had.
-- **Music** (on /test only, `web/src/music/mount.ts`): the same fader, with its own remembered level.
+- **Music** (live since 2026-12-13, `web/src/music/mount.ts`): the same fader, with its own remembered level.
   A player who had the old Music switch on finds it at 60, the loudness it played at.
 - **The menu's sound key switches both** (owner, 2026-12-13: "should switch off both fx and music";
   `web/src/player/menu-sound-key.ts`). While anything plays, a press silences the game's sounds and
   the music and both faders go down. Pressed again, it brings back exactly what it silenced, at the
   levels they had. If the player took a fader down themselves in Settings, the key leaves that one
   off.
+- **Two faders on the shortest screens** (2026-12-13, when Music went live): on a phone held
+  sideways Sound and Music share one line; on a short upright phone (320x568) the "Phone" heading
+  goes and the other headings sit closer. Hand side stays in view when Settings opens, and no row
+  gives up its touch target (`web/tests/settings-short-screens.test.ts`, `web/e2e/settings-visual.ts`).
 - **It rests for free:** no animation, no timer, no blur, no `:has()`. The one easing is the lamp's
   opacity as it goes dark. To add a fader: `mountFader(row, { id, label, level, moved, released })`
   on a `label.row.fader-row` that already holds its name.

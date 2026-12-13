@@ -1,7 +1,7 @@
 // THE GAME'S MUSIC: the "Music" fader in Settings and the player behind it (owner, 2026-12-12; a
 // fader since 2026-12-13: "Sound and music should be faders in settings in style of toggles, so
 // people can adjust levels of music and sound fx").
-// On the /test route only (switch.ts). All the way down is off, and it is off until the player
+// Wherever the game is (switch.ts; live since 2026-12-13). All the way down is off, and it is off until the player
 // raises it; the level is remembered in its own key, because Settings on the Futasaku channels
 // keeps only its essentials (logic/settings.ts) and this is a trial beside them.
 //

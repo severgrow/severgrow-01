@@ -5,7 +5,7 @@
 // raises it. Everything about the game's music lives in this folder and asks THIS function.
 //
 // THE MUSIC IS LIVE (owner, 2026-12-13, after the release that left it out: "No music tho on live
-// .com"). From 2026-12-12 until then it was offered on the /test route only (live and /test are the
+// .com", then "Yes put music live"). From 2026-12-12 until then it was offered on the /test route only (live and /test are the
 // same build, so the route was the gate). This ONE constant takes it back to /test only if that is
 // ever needed: set it to false and rewrite the tests that pin "live" (web/tests/test-only-route.test.ts,
 // web/tests/music-player.test.ts, web/tests/music-mount.test.ts, section 1 of web/e2e/music.ts) with

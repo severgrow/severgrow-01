@@ -76,13 +76,18 @@ experiments)"). From 2026-11-23 until then they were /test only. One constant, `
 `web/src/test-route.ts`, takes them back to /test only (picker, stored choices, and the planet's
 eight-set atlas, overhang and homes); `web/tests/test-only-route.test.ts` pins it.
 
+**The game's Music is live since 2026-12-13** (owner, after the release that left it out: "No music
+tho on live .com", then "Yes put music live"). From 2026-12-12 until then it was /test only. One
+constant, `MUSIC_LIVE` in `web/src/music/switch.ts`, takes it back to /test only; the same test file
+pins it. It is a fader under Sound in Settings, down (off) until the player raises it.
+
 ## The words
 
 - **"push"** (to `futa0.5-online`): the change goes to **/test/** in about 20 minutes (CI first; a red
   CI publishes nothing). The live site does not change.
 - **"Promote"** (owner decision, 2026-11-26): release approved work to **live**, always excluding
   experiments until the owner explicitly says otherwise (skins are live since 0.9, owner
-  2026-12-08). Start from `live`, apply only
+  2026-12-08; the game's Music since 2026-12-13). Start from `live`, apply only
   the approved changes, audit the diff and run CI on the exact clean SHA. Keep that SHA in the
   `futa0.5-online` history and select it with `npm run promote -- <clean-sha>`. Avoid the bare
   command and the workflow's `promote` field, which select the published `/test/` commit.

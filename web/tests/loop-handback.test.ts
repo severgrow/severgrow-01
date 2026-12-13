@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { handBackLoops, handBackLoopsAfter, letGoWhenDone } from '../src/ui/loop-handback.js';
+import { handBackLoops, handBackLoopsAfter, handBackLoopsThatBegin, letGoWhenDone } from '../src/ui/loop-handback.js';
 
 class Loop {
   writes: number[] = [];
@@ -168,6 +168,104 @@ describe('after the slide', () => {
   });
 });
 
+// THE PULSE THAT BEGINS LATER (2026-12-13, found before Music went live). The hand-back after the
+// slide runs once. On a busy phone the cards' pulse often begins a moment AFTER it (recorded: the
+// slides ended, the hand-back found no loop, the pulse began 60 to 125 ms later and was drawn by
+// the page: 37 to 92 style passes in 2 s against a budget of 50, in 2 to 4 deals of 6; doing the
+// hand-back by hand afterwards cured every one, 5 to 14). So a loop that begins under the hand is
+// handed back when it begins, whenever that is.
+describe('a loop that begins later', () => {
+  const settle = () => { let done!: () => void; const finished = new Promise<void>((yes) => { done = yes; }); return { finished, done }; };
+  const turn = () => new Promise((r) => setTimeout(r, 0));
+  const frames = () => { const queue: (() => void)[] = []; return { next: (f: () => void) => { queue.push(f); }, draw: () => { for (const f of queue.splice(0)) f(); }, waiting: () => queue.length }; };
+  const listening = (loops: Loop[]) => {
+    const heard: { type: string; run: () => void; options: unknown }[] = [];
+    return {
+      ...rootOf(loops), heard,
+      addEventListener: (type: string, run: () => void, options?: unknown) => { heard.push({ type, run, options }); },
+      begins: () => { for (const h of heard) if (h.type === 'animationstart') h.run(); },
+    };
+  };
+  it('is handed back in the frame after it begins', async () => {
+    const loops: Loop[] = [];
+    const root = listening(loops);
+    const frame = frames();
+    handBackLoopsThatBegin(root as never, frame.next);
+    expect(root.heard.map((h) => h.type)).toEqual(['animationstart']);
+    expect(root.asked).toEqual([]);
+    const breathe = new Loop('running', Infinity, 0);
+    loops.push(breathe);
+    root.begins();
+    expect(breathe.writes).toEqual([]);
+    expect(frame.waiting()).toBe(1);
+    frame.draw(); await turn();
+    expect(breathe.writes).toEqual([0]);
+    expect(frame.waiting()).toBe(0);
+  });
+  it('seven that begin together make one frame, one look and one hand-back each', async () => {
+    const loops = Array.from({ length: 7 }, () => new Loop('running', Infinity, 0));
+    const root = listening(loops);
+    const frame = frames();
+    handBackLoopsThatBegin(root as never, frame.next);
+    for (let i = 0; i < 7; i++) root.begins();
+    expect(frame.waiting()).toBe(1);
+    frame.draw(); await turn();
+    expect(root.asked.length).toBe(1);
+    for (const loop of loops) expect(loop.writes).toEqual([0]);
+  });
+  it('one that begins while a card still slides waits for the slide, like the rest', async () => {
+    const breathe = new Loop('running', Infinity, 20);
+    const slide = new Loop('running', 1, 10);
+    const landing = settle();
+    slide.finished = landing.finished;
+    const root = listening([breathe, slide]);
+    const frame = frames();
+    handBackLoopsThatBegin(root as never, frame.next);
+    root.begins();
+    frame.draw(); await turn();
+    expect(breathe.writes).toEqual([]);
+    slide.playState = 'finished'; landing.done(); await turn(); frame.draw();
+    expect(breathe.writes).toEqual([20]);
+  });
+  it('a slide that starts after it takes over, and the hand is still handed back once', async () => {
+    const breathe = new Loop('running', Infinity, 20);
+    const root = listening([breathe]);
+    const frame = frames();
+    handBackLoopsThatBegin(root as never, frame.next);
+    root.begins();
+    const slide = settle();
+    handBackLoopsAfter([slide] as never, root as never, frame.next);
+    frame.draw(); await turn();
+    expect(breathe.writes).toEqual([]);
+    slide.done(); await turn(); frame.draw();
+    expect(breathe.writes).toEqual([20]);
+    // and the next loop to begin is heard again
+    root.begins();
+    expect(frame.waiting()).toBe(1);
+    frame.draw(); await turn();
+    expect(breathe.writes).toEqual([20, 20]);
+  });
+  it('listens once however often it is asked, and only listens: no timer, nothing until a loop begins', async () => {
+    const root = listening([new Loop('running', Infinity, 20)]);
+    const frame = frames();
+    handBackLoopsThatBegin(root as never, frame.next);
+    handBackLoopsThatBegin(root as never, frame.next);
+    handBackLoopsThatBegin(root as never, frame.next);
+    expect(root.heard.length).toBe(1);
+    expect(root.heard[0]!.options).toEqual({ passive: true });
+    await turn();
+    expect(frame.waiting()).toBe(0);
+    expect(root.asked).toEqual([]);
+    const source = readFileSync(join(__dirname, '../src/ui/loop-handback.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(source).not.toMatch(/setInterval/);
+    expect(source.match(/addEventListener\(/g)?.length).toBe(1);
+  });
+  it('a root that cannot listen is left alone', () => {
+    expect(() => handBackLoopsThatBegin({} as never)).not.toThrow();
+    expect(() => handBackLoopsThatBegin(rootOf([]) as never)).not.toThrow();
+  });
+});
+
 describe('a finished one-shot lets go of its element', () => {
   const turn = () => new Promise((r) => setTimeout(r, 0));
   it('its effect is removed when it finishes, and nothing else about it changes', async () => {
@@ -206,8 +304,13 @@ describe('a finished one-shot lets go of its element', () => {
 describe('the hand uses it for its settle', () => {
   it('the cards that slide into the fan hand their loops back when they land', () => {
     const hand = readFileSync(join(__dirname, '../src/app/hand.ts'), 'utf8');
-    expect(hand).toMatch(/import \{ handBackLoopsAfter \} from '\.\.\/ui\/loop-handback\.js';/);
+    expect(hand).toMatch(/import \{ handBackLoopsAfter, handBackLoopsThatBegin \} from '\.\.\/ui\/loop-handback\.js';/);
     expect(hand).toMatch(/handBackLoopsAfter\(slides, hand\)/);
     expect(hand.match(/slides\.push\(anim\(/g)?.length).toBe(2);
+  });
+  it('and a pulse that begins on a card at any other moment is handed back when it begins', () => {
+    const hand = readFileSync(join(__dirname, '../src/app/hand.ts'), 'utf8');
+    expect(hand).toMatch(/import \{ handBackLoopsAfter, handBackLoopsThatBegin \} from '\.\.\/ui\/loop-handback\.js';/);
+    expect(hand).toMatch(/const hand = \$\('hand'\);\n(?:\s*\/\/.*\n)*\s*handBackLoopsThatBegin\(hand\);/);
   });
 });

@@ -88,9 +88,10 @@ line nearest its middle, and a looping clip leads back to its first key. The mus
 
 ## In the game
 
-**On /test only** (`web/src/music/switch.ts`), like the other trials, so a promote cannot bring it
-to futasaku.com before the owner has heard it. Settings there has a **Music** row under Sound: off
-until the player turns it on, remembered in its own key.
+**Live since 2026-12-13** (owner: "Yes put music live"; `MUSIC_LIVE` in `web/src/music/switch.ts`).
+From 2026-12-12 until then it was on /test only, like the trials, so a promote could not bring it to
+futasaku.com before the owner had heard it. Settings has a **Music** row under Sound: down (off)
+until the player raises it, remembered in its own key.
 
 - **The in-game mode** (`style: 'game'`), so the music and the game's sounds are one thing:
   - *It starts on the five notes the game's sounds play* (F# A B C# E: the tiles, the glass taps,
@@ -161,7 +162,7 @@ until the player turns it on, remembered in its own key.
   2026-12-13): median 1,047 ms in drift, 923 mist, 929 rain, 1,190 song, 915 night; the slowest
   1,352 ms against 1,349 in drift. Written in the worker, one per 32 seconds, as before.
 
-To take it live: `musicOnRoute` returns true, and the tests that pin "/test only" are rewritten
+It is live (2026-12-13): `MUSIC_LIVE` is true, and the tests that pinned "/test only" were rewritten
 with the owner's word. Not done yet for the game: the ending on the home note (idea 9), a Music
 volume slider. Idea 10 (the taps following the key) is no longer needed for the game: the in-game
 mode goes the other way and keeps the music in keys the taps' notes belong to.
@@ -171,7 +172,7 @@ mode goes the other way and keeps the music in keys the taps' notes belong to.
 1. **The engine** (`src/music/`), with tests. Done.
 2. **Demos for the owner's ear.** Sent.
 3. **Clips**: a switch in the Content Studio's Options, off until switched on, like Melody. Done.
-4. **The game**: a Music switch plays the endless score, off by default, on /test only. Done.
+4. **The game**: a Music fader plays the endless score, off by default. Done; live since 2026-12-13.
    (A fader since 2026-12-13: its level is the music's volume, and all the way down is off.)
 5. **The arp, freshness, the in-game mode, quieter** (the owner's second message). Done.
 6. **After the owner has listened**: turn the numbers; decide idea 9's ending; decide which of the

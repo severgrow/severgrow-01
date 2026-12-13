@@ -9758,6 +9758,24 @@ html.futasaku-product #sheet-settings::-webkit-scrollbar-thumb {
      fit without a scroll, and it takes nothing from any control. */
   html.futasaku-product #sheet-settings h3 { display: none; }
 }
+/* MUSIC IS LIVE (owner, 2026-12-13: "Yes put music live"): one more row in the Sound group, and on
+   the two shortest screens the Hand side pair ended under the plate's bottom edge again
+   (settings-visual: 38px at 844x390, 32px at 320x568 with Large text). No space is left to take
+   from margins on a phone held sideways, so there Sound and Music share one line: two faders side
+   by side, on a plate 40px wider so both names fit with Large text. Where there is no Music row
+   the Sound row keeps the whole line. Never from a 44px target. */
+@media (orientation: landscape) and (max-height: 470px) {
+  html.futasaku-product #sheet-settings { width: min(500px, 100% - 32px); }
+  html.futasaku-product #sheet-settings #sound-settings { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+  html.futasaku-product #sheet-settings #sound-settings > #sound-fader-row:last-of-type { grid-column: 1 / -1; }
+}
+/* A short upright phone (320x568): the same reasoning as sideways, one step milder. "Phone" labels
+   a group of exactly one row, and that row says "Hand side" itself, so that heading goes; the other
+   headings sit a little closer. Every row keeps its height. */
+@media (orientation: portrait) and (max-height: 600px) {
+  html.futasaku-product #sheet-settings h3 { margin: 6px 0 2px; }
+  html.futasaku-product #sheet-settings .thumb-settings-last > h3 { display: none; }
+}
 
 /* THE BOARD WINDOW (owner, 2026-11-12): the planet window's frame, light and size, holding the final
    board RESULT shows. The board is centred and fitted inside the window's head and foot bands. */
