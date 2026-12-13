@@ -1,5 +1,7 @@
 // THE MENU'S SOUND KEY (owner, 2026-11-05: "make sound disabled by default but on main menu in corner
 // make a low opacity cream icon with the sound showing that its disabled").
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HELD_KEY, MENU_SOUND_CSS, heldFrom, heldText, menuSoundKeyState, pressSoundKey } from '../src/player/menu-sound-key.js';
 import { mainSource } from './helpers/main-source.js';
@@ -73,6 +75,17 @@ describe('the key switches off both the game\'s sounds and the music', () => {
   it('the page sets both through their own paths: the one sound switch and the Music fader', () => {
     expect(main).toMatch(/if \(next\.sound !== settings\.sound\) setSound\(next\.sound\);/);
     expect(main).toMatch(/if \(music && next\.music !== music\.on\(\)\) music\.setOn\(next\.music\);/);
+  });
+  // OWNER (2026-12-13: "On quietly by default yeah"): music a player never chose plays quietly while
+  // the game's sounds are on, and comes with them when the player switches them on (the key, or the
+  // Sound fader in Settings). It is never given to a player who keeps the game silent.
+  it('music that was never chosen follows the game\'s sounds on, by the key and by the Sound fader', () => {
+    const main = mainSource();
+    expect(main).toMatch(/soundOn: \(\) => settings\.sound,/);
+    expect(main).toMatch(/const cameOn = next\.sound && !settings\.sound;\n\s*if \(next\.sound !== settings\.sound\) setSound\(next\.sound\);\n\s*if \(music && next\.music !== music\.on\(\)\) music\.setOn\(next\.music\);\n\s*else if \(cameOn\) music\?\.withSound\(\);/);
+    expect(main).toMatch(/get music\(\) \{ return music; \},/);
+    const keys = readFileSync(join(__dirname, '../src/app/match-keys.ts'), 'utf8');
+    expect(keys).toMatch(/if \(app\.settings\.sound\) app\.music\?\.withSound\(\);/);
   });
 
   it('a fader moved in Settings is the player\'s own choice: the key no longer holds that part', () => {

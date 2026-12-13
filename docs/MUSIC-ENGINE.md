@@ -90,8 +90,19 @@ line nearest its middle, and a looping clip leads back to its first key. The mus
 
 **Live since 2026-12-13** (owner: "Yes put music live"; `MUSIC_LIVE` in `web/src/music/switch.ts`).
 From 2026-12-12 until then it was on /test only, like the trials, so a promote could not bring it to
-futasaku.com before the owner had heard it. Settings has a **Music** row under Sound: down (off)
-until the player raises it, remembered in its own key.
+futasaku.com before the owner had heard it. Settings has a **Music** row under Sound, remembered in
+its own key.
+
+**On quietly by default** (owner, 2026-12-13: "On quietly by default yeah"; for the few hours before
+that it was down until the player raised it). A player who has never chosen hears it at level 45
+(`MUSIC_FIRST_LEVEL` in `web/src/music/mount.ts`; the fader's curve is squared, so that is about
+5 dB under the 60 it played at as a switch). The rules, all in `mount.ts` and its tests:
+
+- It starts with the player's first touch, like every sound; nothing is built before it.
+- A player who keeps the game's own sounds off is not given music. If they switch the sounds on
+  (the menu's key, or the Sound fader), the music they never chose comes with them.
+- A default is not a choice: nothing is saved for it. Taking the music down (the fader, or the
+  menu's key) is a choice, is saved, and is kept on every later visit.
 
 - **The in-game mode** (`style: 'game'`), so the music and the game's sounds are one thing:
   - *It starts on the five notes the game's sounds play* (F# A B C# E: the tiles, the glass taps,

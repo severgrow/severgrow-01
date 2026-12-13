@@ -7,8 +7,13 @@
 //
 // THE OWNER CHANGED THE CONTROL (2026-12-13): the checks below pinned a checkbox switch
 // (`#music-switch`, "a flick turns it on"). They now pin the fader (`#music-fader`).
+//
+// THE OWNER CHANGED THE START (2026-12-13: "On quietly by default yeah"): the checks below pinned
+// "down (off) until the player raises it". A player who has never chosen now hears the music at a
+// quiet level, as long as the game's own sounds are on; one who took it down keeps it down. The
+// checks that are about the fader itself now say whose fader it is (a player who took it down).
 import { afterEach, describe, expect, it } from 'vitest';
-import { MUSIC_KEY, MUSIC_LEVEL, MUSIC_LEVEL_KEY, mountMusic, savedMusic } from '../src/music/mount.js';
+import { MUSIC_FIRST_LEVEL, MUSIC_KEY, MUSIC_LEVEL, MUSIC_LEVEL_KEY, mountMusic, savedMusic } from '../src/music/mount.js';
 import { Sound } from '../src/ui/sound.js';
 import { Doc, El } from './helpers/fader-dom.js';
 
@@ -23,7 +28,9 @@ const fakeSound = () => {
     setMusicLevel: (level: number) => void calls.push(`level:${level}`), unlock: () => void calls.push('unlock'),
   };
 };
-const mount = (o: { path?: string; store?: ReturnType<typeof memory> | null; host?: El | null } = {}) => {
+/** A player who took the music down (before the fader kept a level). */
+const down = () => memory({ [MUSIC_KEY]: '0' });
+const mount = (o: { path?: string; store?: ReturnType<typeof memory> | null; host?: El | null; soundOn?: boolean } = {}) => {
   const host = o.host === undefined ? new Doc().createElement('div') : o.host;
   const sound = fakeSound();
   const store = o.store === undefined ? memory() : o.store;
@@ -31,6 +38,7 @@ const mount = (o: { path?: string; store?: ReturnType<typeof memory> | null; hos
   let ports = 0;
   const music = mountMusic({
     sound, host: host as unknown as HTMLElement, path: o.path ?? '/test/', store, flicked: (on) => void flicks.push(on),
+    soundOn: () => o.soundOn ?? true,
     port: () => { ports++; return { ask: () => undefined, close: () => undefined }; }, seed: () => 7,
   });
   const row = host?.children[0] ?? null;
@@ -42,21 +50,80 @@ const mount = (o: { path?: string; store?: ReturnType<typeof memory> | null; hos
 };
 
 describe('the Music fader', () => {
-  // THE OWNER CHANGED THE RULE (2026-12-13: "No music tho on live .com"): this pinned "is not
-  // there at the live address: no row, no player, nothing asked of the sound engine".
-  it('is there at the live address too, down until the player raises it, and asks nothing of the sound engine yet', () => {
-    for (const path of ['/', '/index.html']) {
+  // THE OWNER CHANGED THE RULE twice (2026-12-13). "No music tho on live .com": this pinned "is not
+  // there at the live address". Then "On quietly by default yeah": it pinned "down until the player
+  // raises it, and asks nothing of the sound engine yet".
+  it('is there at every address, and a player who has never chosen hears it quietly', () => {
+    expect(MUSIC_FIRST_LEVEL).toBe(45);
+    expect(MUSIC_FIRST_LEVEL, 'quieter than the level it had as a switch').toBeLessThan(MUSIC_LEVEL);
+    expect(MUSIC_FIRST_LEVEL % 5, 'a step of the fader').toBe(0);
+    for (const path of ['/', '/index.html', '/test/']) {
       const m = mount({ path });
       expect(m.music, path).not.toBeNull();
       expect(m.host!.children, path).toHaveLength(1);
-      expect(m.input!.value, path).toBe('0');
-      expect(m.music!.on(), path).toBe(false);
-      expect(m.sound.calls.filter((call) => call === 'music:true' || call === 'unlock'), path).toEqual([]);
+      expect(m.input!.value, path).toBe('45');
+      expect(m.slot!.classList.contains('is-off'), path).toBe(false);
+      expect(m.music!.on(), path).toBe(true);
+      // It starts with the player's first touch, like every sound (ui/sound.ts): nothing wakes the
+      // audio engine here, and no worker is opened by the fader.
+      expect(m.sound.calls, path).toEqual(['use', 'level:45', 'music:true']);
+      expect(m.ports(), path).toBe(0);
+      expect([...m.store!.data.keys()], 'a default is not a choice: nothing is saved').toEqual([]);
     }
   });
 
-  it('on /test it is one more row in the Sound group, named Music, down until the player raises it', () => {
+  it('a player who has the game\'s sounds off is not given music: down, and nothing is saved', () => {
+    const m = mount({ soundOn: false });
+    expect(m.input!.value).toBe('0');
+    expect(m.music!.on()).toBe(false);
+    expect(m.sound.calls).toEqual(['use', 'music:false']);
+    expect([...m.store!.data.keys()]).toEqual([]);
+  });
+
+  it('when that player switches the sounds on, the music they never chose comes with them, quietly', () => {
+    const m = mount({ soundOn: false });
+    m.music!.withSound();
+    expect(m.music!.on()).toBe(true);
+    expect(m.input!.value).toBe('45');
+    expect(m.sound.calls.slice(2)).toEqual(['level:45', 'unlock', 'music:true']);
+    expect(m.flicks, 'no toggle sound of its own').toEqual([]);
+    expect([...m.store!.data.keys()], 'still not a choice').toEqual([]);
+    // once is enough
+    const before = m.sound.calls.length;
+    m.music!.withSound();
+    expect(m.sound.calls.length).toBe(before);
+  });
+
+  it('a player who took the music down keeps it down: on later visits, and when the sounds come on', () => {
     const m = mount();
+    m.drag(0);
+    expect(m.music!.on()).toBe(false);
+    expect(m.store!.data.get(MUSIC_KEY)).toBe('0');
+    expect(m.store!.data.get(MUSIC_LEVEL_KEY), 'the quiet level is kept for the key').toBe('45');
+    m.music!.withSound();
+    expect(m.music!.on()).toBe(false);
+    const again = mount({ store: m.store! });
+    expect(again.input!.value).toBe('0');
+    expect(again.sound.calls).toEqual(['use', 'music:false']);
+    again.music!.withSound();
+    expect(again.music!.on()).toBe(false);
+    // the menu's key brings it back as it was
+    again.music!.setOn(true);
+    expect(again.input!.value).toBe('45');
+  });
+
+  it('the menu\'s key silences music that was never chosen, and that is remembered as the player\'s choice', () => {
+    const m = mount();
+    m.music!.setOn(false);
+    expect(m.store!.data.get(MUSIC_KEY)).toBe('0');
+    expect(mount({ store: m.store! }).music!.on()).toBe(false);
+    m.music!.setOn(true);
+    expect(m.input!.value).toBe('45');
+    expect(m.store!.data.get(MUSIC_KEY)).toBe('1');
+  });
+
+  it('it is one more row in the Sound group, named Music; down for a player who took it down', () => {
+    const m = mount({ store: down() });
     expect(m.host!.children).toHaveLength(1);
     expect(m.row).toMatchObject({ className: 'row fader-row', id: 'music-row' });
     expect(m.row!.children[0]!.textContent).toBe('Music');
@@ -69,7 +136,7 @@ describe('the Music fader', () => {
   });
 
   it('raising it turns the music on with the player\'s touch and the toggle sound, at that level', () => {
-    const m = mount();
+    const m = mount({ store: down() });
     m.drag(40, false);
     expect(m.sound.calls.slice(2)).toEqual(['level:40', 'unlock', 'music:true']);
     expect(m.flicks).toEqual([true]);
@@ -134,8 +201,8 @@ describe('the Music fader', () => {
     expect(later.sound.calls.slice(2)).toEqual(['level:35', 'unlock', 'music:true']);
   });
 
-  it('music that was never raised comes on at the loudness it always played at', () => {
-    const m = mount();
+  it('music that was taken down before the fader kept a level comes back at the loudness it always played at', () => {
+    const m = mount({ store: down() });
     m.music!.setOn(true);
     expect(m.input!.value).toBe(String(MUSIC_LEVEL));
   });
@@ -145,34 +212,36 @@ describe('the Music fader', () => {
     const m = mount({ store: memory({ [MUSIC_KEY]: '1' }) });
     expect(m.input!.value).toBe('60');
     expect(m.sound.calls).toEqual(['use', 'level:60', 'music:true']);
-    expect(savedMusic(() => null)).toEqual({ on: false, level: 60 });
-    expect(savedMusic((k) => (k === MUSIC_KEY ? '0' : null))).toEqual({ on: false, level: 60 });
-    expect(savedMusic((k) => (k === MUSIC_LEVEL_KEY ? '35' : '1')), 'the fader\'s own level').toEqual({ on: true, level: 35 });
-    expect(savedMusic((k) => (k === MUSIC_LEVEL_KEY ? '35' : '0')), 'off, and the level is kept').toEqual({ on: false, level: 35 });
-    expect(savedMusic((k) => (k === MUSIC_LEVEL_KEY ? 'loud' : '1')), 'a broken level: the old loudness').toEqual({ on: true, level: 60 });
+    expect(savedMusic(() => null), 'never chosen: the quiet level, and the page decides').toEqual({ on: false, level: 45, chosen: false });
+    expect(savedMusic((k) => (k === MUSIC_KEY ? '0' : null))).toEqual({ on: false, level: 60, chosen: true });
+    expect(savedMusic((k) => (k === MUSIC_LEVEL_KEY ? '35' : '1')), 'the fader\'s own level').toEqual({ on: true, level: 35, chosen: true });
+    expect(savedMusic((k) => (k === MUSIC_LEVEL_KEY ? '35' : '0')), 'off, and the level is kept').toEqual({ on: false, level: 35, chosen: true });
+    expect(savedMusic((k) => (k === MUSIC_LEVEL_KEY ? 'loud' : '1')), 'a broken level: the old loudness').toEqual({ on: true, level: 60, chosen: true });
     // (for one day, 2026-12-13, "off" was saved as level 0)
-    expect(savedMusic((k) => (k === MUSIC_LEVEL_KEY ? '0' : '0'))).toEqual({ on: false, level: 60 });
+    expect(savedMusic((k) => (k === MUSIC_LEVEL_KEY ? '0' : '0'))).toEqual({ on: false, level: 60, chosen: true });
   });
 
   it('works without storage (private mode): the level lasts for the visit', () => {
     const m = mount({ store: null });
+    expect(m.music!.on(), 'nothing can be remembered: the quiet start').toBe(true);
+    m.drag(0, false);
     expect(m.music!.on()).toBe(false);
     m.drag(50, false);
     expect(m.music!.on()).toBe(true);
-    expect(m.sound.calls.slice(2)).toEqual(['level:50', 'unlock', 'music:true']);
+    expect(m.sound.calls.slice(4)).toEqual(['level:50', 'unlock', 'music:true']);
   });
 
   it('letting go wakes the audio engine once more (an iPhone starts sound only as a touch ends)', () => {
-    const m = mount();
+    const m = mount({ store: down() });
     m.drag(50, false);
     const before = m.sound.calls.length;
     m.input!.fire('change');
     expect(m.sound.calls.slice(before)).toEqual(['unlock']);
     // ...and never for a fader that was let go at the bottom
     m.drag(0, false);
-    const down = m.sound.calls.length;
+    const atBottom = m.sound.calls.length;
     m.input!.fire('change');
-    expect(m.sound.calls.slice(down)).toEqual([]);
+    expect(m.sound.calls.slice(atBottom)).toEqual([]);
   });
 });
 

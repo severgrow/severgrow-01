@@ -79,7 +79,8 @@ eight-set atlas, overhang and homes); `web/tests/test-only-route.test.ts` pins i
 **The game's Music is live since 2026-12-13** (owner, after the release that left it out: "No music
 tho on live .com", then "Yes put music live"). From 2026-12-12 until then it was /test only. One
 constant, `MUSIC_LIVE` in `web/src/music/switch.ts`, takes it back to /test only; the same test file
-pins it. It is a fader under Sound in Settings, down (off) until the player raises it.
+pins it. It is a fader under Sound in Settings, on quietly for a player who has never chosen
+(owner, 2026-12-13: "On quietly by default yeah"; `docs/MUSIC-ENGINE.md`).
 
 ## The words
 

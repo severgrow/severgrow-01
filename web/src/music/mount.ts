@@ -1,12 +1,18 @@
 // THE GAME'S MUSIC: the "Music" fader in Settings and the player behind it (owner, 2026-12-12; a
 // fader since 2026-12-13: "Sound and music should be faders in settings in style of toggles, so
 // people can adjust levels of music and sound fx").
-// Wherever the game is (switch.ts; live since 2026-12-13). All the way down is off, and it is off until the player
-// raises it; the level is remembered in its own key, because Settings on the Futasaku channels
-// keeps only its essentials (logic/settings.ts) and this is a trial beside them.
+// Wherever the game is (switch.ts; live since 2026-12-13). All the way down is off; the level is
+// remembered in its own key, because Settings on the Futasaku channels keeps only its essentials
+// (logic/settings.ts) and this is a trial beside them.
+//
+// ON QUIETLY BY DEFAULT (owner, 2026-12-13: "On quietly by default yeah"; until then it was down
+// until the player raised it, and hardly anyone would have found it). A player who has never chosen
+// hears it at MUSIC_FIRST_LEVEL, as long as the game's own sounds are on: a player who keeps the
+// game silent is not given music, and gets it with the sounds if they switch those on. Taking it
+// down (the fader, or the menu's key) is a choice, and is kept.
 //
 // With the fader down nothing is built: no worker, no audio node, no download (the worker's code is
-// fetched the first time the music starts).
+// fetched the first time the music starts, which is never before the player's first touch).
 import { browserStorage } from '../../../server/src/client.js';
 import { SETTINGS } from '../../../src/strings.js';
 import { faderLevel, mountFader } from '../ui/fader.js';
@@ -18,16 +24,21 @@ export const MUSIC_KEY = 'music.on';
 export const MUSIC_LEVEL_KEY = 'music.level';
 /** The loudness the music had while it was a switch: where a player who had it on finds the fader. */
 export const MUSIC_LEVEL = 60;
+/** The level the music has for a player who has never chosen: about 5 dB under MUSIC_LEVEL. */
+export const MUSIC_FIRST_LEVEL = 45;
 
 /**
  * What is remembered: whether the music is on, and its level. The level is kept while the music is
  * off, so the menu's sound key (or the fader) brings it back as it was. A player who had the old
- * switch on has no level yet: they get the loudness it played at.
+ * switch on has no level yet: they get the loudness it played at. `chosen` is false for a player
+ * who has never switched it either way: the page then decides (mountMusic), at the quiet level.
  */
-export const savedMusic = (get: (key: string) => string | null): { on: boolean; level: number } => {
+export const savedMusic = (get: (key: string) => string | null): { on: boolean; level: number; chosen: boolean } => {
   const raw = get(MUSIC_LEVEL_KEY);
   const level = raw !== null && raw.trim() !== '' && Number.isFinite(Number(raw)) ? faderLevel(raw) : 0;
-  return { on: get(MUSIC_KEY) === '1', level: level > 0 ? level : MUSIC_LEVEL };
+  const said = get(MUSIC_KEY);
+  const chosen = said === '1' || said === '0';
+  return { on: said === '1', level: level > 0 ? level : chosen ? MUSIC_LEVEL : MUSIC_FIRST_LEVEL, chosen };
 };
 
 /** What the fader needs of the game's sound engine (ui/sound.ts). */
@@ -43,6 +54,8 @@ export type MusicHooks = {
   host: HTMLElement | null;
   /** The player switched the music on or off with the fader (the game's own toggle sound). */
   flicked?: (on: boolean) => void;
+  /** The game's own sounds are on (music that was never chosen starts only with them). */
+  soundOn?: () => boolean;
   /** For the tests: the route, the store and the worker. */
   path?: string;
   store?: { get: (key: string) => string | null; set: (key: string, value: string) => void } | null;
@@ -67,6 +80,8 @@ export type Music = {
   on: () => boolean;
   /** The menu's sound key (player/menu-sound-key.ts): off, or back on at the level it had. */
   setOn: (on: boolean) => void;
+  /** The player switched the game's sounds on: music they never chose comes with them, quietly. */
+  withSound: () => void;
   player: MusicPlayer;
 };
 
@@ -75,8 +90,11 @@ export const mountMusic = (hooks: MusicHooks): Music | null => {
   const store = hooks.store === undefined ? browserStorage() : hooks.store;
   let on = false;
   // The level the music has when it is on (never 0: the fader's bottom is "off").
-  let level = MUSIC_LEVEL;
-  try { if (store) ({ on, level } = savedMusic((key) => store.get(key))); } catch { /* private mode: off */ }
+  let level = MUSIC_FIRST_LEVEL;
+  // The player has switched it themselves, on this visit or an earlier one.
+  let chosen = false;
+  try { if (store) ({ on, level, chosen } = savedMusic((key) => store.get(key))); } catch { /* private mode: never chosen */ }
+  if (!chosen) on = hooks.soundOn?.() ?? true;
   const player = new MusicPlayer({
     port: hooks.port ?? workerPort,
     // every visit is another piece
@@ -84,6 +102,7 @@ export const mountMusic = (hooks: MusicHooks): Music | null => {
   });
   hooks.sound.useMusic(player);
   const save = () => {
+    chosen = true;
     try {
       store?.set(MUSIC_LEVEL_KEY, String(level));
       store?.set(MUSIC_KEY, on ? '1' : '0');
@@ -124,17 +143,22 @@ export const mountMusic = (hooks: MusicHooks): Music | null => {
   // A remembered level starts with the player's first touch, like every sound (ui/sound.ts).
   if (on) hooks.sound.setMusicLevel(level);
   hooks.sound.setMusic(on);
-  const setOn = (want: boolean) => {
-    if (want === on) return;
+  const turn = (want: boolean) => {
     on = want;
     fader.show(on ? level : 0);
     if (on) {
       hooks.sound.setMusicLevel(level);
-      // (the key's press is the player's own touch)
+      // (the key's press, or the Sound fader's move, is the player's own touch)
       hooks.sound.unlock();
     }
     hooks.sound.setMusic(on);
+  };
+  const setOn = (want: boolean) => {
+    if (want === on) return;
+    turn(want);
     save();
   };
-  return { on: () => on, setOn, player };
+  // (a default is not a choice: nothing is saved, so it stays "never chosen")
+  const withSound = () => { if (!chosen && !on) turn(true); };
+  return { on: () => on, setOn, withSound, player };
 };

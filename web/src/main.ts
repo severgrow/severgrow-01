@@ -1947,6 +1947,7 @@ mountMatchKeys({
   get inspectKey() { return inspectKey; }, set inspectKey(v) { inspectKey = v; },
   get lessonRepeatOpen() { return lessonRepeatOpen; },
   get menuSoundKey() { return menuSoundKey; },
+  get music() { return music; },
   get onlineLobbyCtl() { return onlineLobbyCtl; },
   get openSheet() { return openSheet; },
   get queue() { return queue; },
@@ -2168,8 +2169,10 @@ let music: ReturnType<typeof mountMusic> = null;
 const menuSoundKey = mountMenuSoundKey({
   now: () => ({ sound: settings.sound, music: music?.on() ?? false }),
   set: (next) => {
+    const cameOn = next.sound && !settings.sound;
     if (next.sound !== settings.sound) setSound(next.sound);
     if (music && next.music !== music.on()) music.setOn(next.music);
+    else if (cameOn) music?.withSound();
   },
 });
 // While sound is removed (ui/sound.ts SOUND_REMOVED) its Settings rows are not shown either.
@@ -2179,10 +2182,12 @@ liftBootCover({ reduceMotion: settings.reduceMotion });
 sound.setEffects(settings.effects);
 sound.setMix(settings);
 sound.musicOn = settings.music;
-// The game's music (music/switch.ts; live since 2026-12-13): a Music fader in the Sound group, down until the
-// player turns it on. null everywhere else: no row, no player, nothing asked of the sound engine.
+// The game's music (music/switch.ts; live since 2026-12-13): a Music fader in the Sound group. On
+// quietly for a player who has never chosen, while the game's sounds are on (owner, 2026-12-13).
+// null where sound is removed: no row, no player, nothing asked of the sound engine.
 music = mountMusic({
   sound, host: soundRemoved() ? null : document.getElementById('sound-settings'),
+  soundOn: () => settings.sound,
   flicked: (on) => {
     if (settings.sound) { sound.unlock(); sound.toggle(on); }
     // (the player's own choice in Settings: the menu's key shows it and no longer holds the music)

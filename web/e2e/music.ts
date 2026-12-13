@@ -1,10 +1,13 @@
 // THE GAME'S MUSIC, in a real browser against the built page (owner, 2026-12-12: "Music engine
 // expansion and implementing it in game as well as clips"; docs/MUSIC-ENGINE.md).
-//   1. The live address has the Music fader too (owner, 2026-12-13: "No music tho on live .com";
-//      until then this pinned "the live address has no Music switch, no player, no worker"): down
-//      until the player raises it, nothing built while it is down, and raised it plays.
-//   2. On /test/ Settings has a "Music" row in the Sound group, off; while it is off nothing of the
-//      music exists.
+//   1. ON QUIETLY BY DEFAULT (owner, 2026-12-13: "On quietly by default yeah"; before that this
+//      pinned "down until the player raises it", and before "No music tho on live .com" it pinned
+//      "the live address has no Music switch"). A player who has never chosen: the fader stands at
+//      the quiet level, nothing is built before their first touch, that touch starts the music,
+//      taking it down is kept. A player who keeps the game's sounds off is not given music, and
+//      gets it with the sounds when they switch those on.
+//   2. For a player who took the music down, Settings has the "Music" row in the Sound group, off;
+//      while it is off nothing of the music exists.
 //   3. A tap turns it on: the first 32-second section is written in a worker (the page stays free),
 //      arrives as 41 seconds of quiet stereo sound, and the next section is placed exactly 32
 //      seconds after it on the audio clock.
@@ -35,11 +38,23 @@ type Watch = { workers: { url: string; closed: boolean }[]; starts: Started[]; s
 type Stats = { running: boolean; alive: number; asked: number; next: number; seed: number | null } | null;
 type Hook = { ready?: () => boolean; music: () => Stats };
 
-const open = async (path: string) => {
+/** What a player has saved before the page opens (once per visit: a reload keeps what the page saved). */
+type Before = { musicDown?: boolean; soundOff?: boolean };
+const open = async (path: string, before: Before = {}) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  await page.addInitScript((b: Before) => {
+    if (sessionStorage.getItem('music-e2e-seeded')) return;
+    sessionStorage.setItem('music-e2e-seeded', '1');
+    // (every channel's prefix: the page adds its own, channel.ts)
+    for (const prefix of ['', 'main2:', 'futa04:', 'futa05:', 'futa05-test:', 'futa-test:']) {
+      if (b.musicDown) localStorage.setItem(`${prefix}music.on`, '0');
+      // (the sound choice is saved under its own name with the moment it was made, logic/settings.ts)
+      if (b.soundOff) localStorage.setItem(`${prefix}severgrow.settings.v1`, JSON.stringify({ soundOn: false, soundChosenAt: Date.now() }));
+    }
+  }, before);
   await page.addInitScript(() => {
     (window as unknown as { __name: unknown }).__name = (f: unknown) => f;
     let ctx: BaseAudioContext | null = null;
@@ -96,33 +111,83 @@ const openSettings = async (page: Page): Promise<void> => {
 };
 
 try {
-  // ---- 1. the live address ----
+  // ---- 1. on quietly by default, at the live address ----
   {
     const { page, errors, close } = await open('');
-    await openSettings(page);
-    // THE OWNER CHANGED THE RULE (2026-12-13: "No music tho on live .com"). These four checks pinned
-    // "live: Settings has no Music fader / no music player / no music worker, nothing played".
-    const row = page.locator('#sound-settings #music-row');
-    check((await row.count()) === 1 && (await row.isVisible()) && (await page.locator('#music-row .fader.is-off').count()) === 1, 'live: Settings has the Music fader, down until the player raises it');
+    // THE OWNER CHANGED THE RULE (2026-12-13: "On quietly by default yeah"). These checks pinned
+    // "live: Settings has the Music fader, down until the player raises it / while it is down there
+    // is no music worker / raised, the first section arrives / down again, the sections are let go".
+    const fresh = await page.evaluate(() => ({
+      level: (document.getElementById('music-fader') as HTMLInputElement | null)?.value ?? null,
+      off: document.querySelectorAll('#music-row .fader.is-off').length,
+      on: localStorage.getItem('music.on'), saved: localStorage.getItem('music.level'),
+    }));
+    check(fresh.level === '45' && fresh.off === 0, 'a new player: the Music fader stands at the quiet level', JSON.stringify(fresh));
+    check(fresh.on === null && fresh.saved === null, 'a default is not a choice: nothing is saved for it');
     await page.waitForTimeout(1500);
-    const w = await watched(page);
+    const untouched = await watched(page);
     const idle = await stats(page);
-    check(w.workers.length === 0 && w.starts.length === 0 && idle !== null && !idle.running && idle.alive === 0, 'live: while it is down there is no music worker and nothing is played');
-    await dragFader(page, 'music-fader', 60);
+    check(untouched.workers.length === 0 && untouched.starts.length === 0 && idle !== null && !idle.running && idle.alive === 0, 'before the first touch there is no music worker and nothing is played');
+    await openSettings(page);
     await page.waitForFunction(() => (window as unknown as { __musicWatch: Watch }).__musicWatch.starts.length >= 1, undefined, { timeout: 90_000 });
     const first = (await watched(page)).starts[0]!;
-    check(Math.abs(first.duration - 41) < 0.05 && first.rms > 0.004 && first.rms < 0.2, 'live: raised, the first section arrives and is real, quiet sound', `${first.duration.toFixed(2)} s, level ${(20 * Math.log10(first.rms)).toFixed(1)} dB`);
+    check(Math.abs(first.duration - 41) < 0.05 && first.rms > 0.004 && first.rms < 0.2, 'the first touch starts it: the first section arrives and is real, quiet sound', `${first.duration.toFixed(2)} s, level ${(20 * Math.log10(first.rms)).toFixed(1)} dB`);
     await dragFader(page, 'music-fader', 0);
     await page.waitForTimeout(400);
     const stopped = await stats(page);
-    check(!!stopped && !stopped.running && stopped.alive === 0, 'live: down again, the sections are let go');
-    check(errors.length === 0, 'live: no page errors', errors.slice(0, 3).join(' | '));
+    check(!!stopped && !stopped.running && stopped.alive === 0, 'taken down, the sections are let go');
+    check((await page.evaluate(() => localStorage.getItem('music.on'))) === '0', 'and that is the player\'s choice now: saved');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!(window as unknown as { __severgrow?: Hook }).__severgrow?.ready?.(), undefined, { timeout: 60_000 });
+    await page.waitForSelector('#menu:not([hidden])', { timeout: 30_000 });
+    await openSettings(page);
+    await page.waitForTimeout(1500);
+    const later = await watched(page);
+    check(Number(await page.locator('#music-fader').inputValue()) === 0 && later.workers.length === 0, 'on the next visit it stays down, and nothing is built');
+    check(errors.length === 0, 'default: no page errors', errors.slice(0, 3).join(' | '));
+    await close();
+  }
+  // ---- 1b. a player who keeps the game silent is not given music ----
+  {
+    const { page, errors, close } = await open('', { soundOff: true });
+    await openSettings(page);
+    await page.waitForTimeout(1500);
+    const silent = await watched(page);
+    check(Number(await page.locator('#music-fader').inputValue()) === 0 && Number(await page.locator('#sound-fader').inputValue()) === 0 && silent.workers.length === 0,
+      'a player with the game\'s sounds off: both faders down, no music worker');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+    check((await page.locator('#menu-sound').getAttribute('aria-pressed')) === 'false', 'the menu\'s key shows off');
+    await page.click('#menu-sound');
+    await page.waitForFunction(() => !!(window as unknown as { __severgrow: Hook }).__severgrow.music()?.running, undefined, { timeout: 10_000 });
+    await openSettings(page);
+    check(Number(await page.locator('#music-fader').inputValue()) === 45 && Number(await page.locator('#sound-fader').inputValue()) > 0, 'they switch the sounds on: the music comes with them, quietly');
+    check(errors.length === 0, 'silent player: no page errors', errors.slice(0, 3).join(' | '));
+    await close();
+  }
+  // ---- 1c. the same player raises the Sound fader in Settings instead ----
+  {
+    const { page, errors, close } = await open('', { soundOff: true });
+    await openSettings(page);
+    await dragFader(page, 'sound-fader', 60);
+    await page.waitForFunction(() => !!(window as unknown as { __severgrow: Hook }).__severgrow.music()?.running, undefined, { timeout: 10_000 });
+    check(Number(await page.locator('#music-fader').inputValue()) === 45 && (await page.locator('#music-row .fader.is-off').count()) === 0, 'raising Sound from off brings the music they never chose, and the Music fader shows it');
+    check((await page.evaluate(() => localStorage.getItem('music.on'))) === null, 'still not saved as their choice');
+    await dragFader(page, 'music-fader', 0);
+    await page.waitForTimeout(400);
+    await dragFader(page, 'sound-fader', 0);
+    await page.waitForTimeout(300);
+    await dragFader(page, 'sound-fader', 60);
+    await page.waitForTimeout(600);
+    check(Number(await page.locator('#music-fader').inputValue()) === 0 && !(await page.evaluate(() => !!(window as unknown as { __severgrow: Hook }).__severgrow.music()?.running)), 'once they have taken the music down it does not come back with the sounds');
+    check(errors.length === 0, 'Sound fader: no page errors', errors.slice(0, 3).join(' | '));
     await close();
   }
 
   // ---- 2-5. /test/ ----
   {
-    const { page, errors, close } = await open('test/');
+    // (a player who took the music down: the checks from here on are about the fader itself)
+    const { page, errors, close } = await open('test/', { musicDown: true });
     await openSettings(page);
     const row = page.locator('#sound-settings #music-row');
     check((await row.count()) === 1 && (await row.isVisible()), '/test/: the Sound group has a Music row');
@@ -135,7 +200,7 @@ try {
     const level = async () => Number(await fader.inputValue());
     // (read by the page's own name for it: the page adds the channel's prefix itself, channel.ts)
     const saved = () => page.evaluate(() => localStorage.getItem('music.level'));
-    check((await level()) === 0 && (await page.locator('#music-row .fader.is-off').count()) === 1, 'the fader is down (off) until the player raises it');
+    check((await level()) === 0 && (await page.locator('#music-row .fader.is-off').count()) === 1, 'the fader is down (off) for a player who took it down');
     const touch = await fader.boundingBox();
     check(!!touch && touch.height >= 44, 'the fader gives a thumb 44px to hold', `${Math.round(touch?.height ?? 0)}px`);
     await page.waitForTimeout(1500);

@@ -84,6 +84,7 @@ export type MatchKeysHooks = {
   inspectKey: string | null;
   readonly lessonRepeatOpen: boolean;
   readonly menuSoundKey: ReturnType<typeof mountMenuSoundKey>;
+  readonly music: { withSound: () => void } | null;
   readonly motion: () => number;
   readonly myTurn: () => boolean;
   readonly onCardTap: (id: number) => void;
@@ -625,6 +626,8 @@ export function mountMatchKeys(app: MatchKeysHooks) {
           app.menuSoundKey.refresh();
           // (the game's own toggle sound, as the switch made it; turning sound off is silent)
           sound.toggle(app.settings.sound);
+          // (music the player never chose comes with the sounds, quietly: music/mount.ts)
+          if (app.settings.sound) app.music?.withSound();
         }
       },
       released: () => {

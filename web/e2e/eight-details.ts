@@ -68,6 +68,10 @@ const open = async (settings: Record<string, unknown>, route?: (page: Page) => P
   await page.addInitScript((stored) => {
     (window as unknown as Record<string, unknown>).__name = (f: unknown) => f;
     localStorage.setItem('futa05:severgrow.settings.v1', JSON.stringify({ soundOn: false, soundChosenAt: 4102444800000, ...stored }));
+    // This player took the music down. (Since 2026-12-13 music a player never chose is on quietly
+    // and comes with the game's sounds, owner: "On quietly by default yeah"; web/e2e/music.ts has
+    // that. The checks here are about the Sound fader and the menu's key on their own.)
+    localStorage.setItem('futa05:music.on', '0');
     const asked: unknown[] = [];
     (window as unknown as { __asked: unknown[] }).__asked = asked;
     const real = Element.prototype.animate;
@@ -189,8 +193,8 @@ const openPractice = async (page: Page) => {
   check('fader: all the way down is off; the lamp goes dark and the level is kept for next time', off.value === 0 && off.off && off.lamp.opacity === 0 && savedOff.on === false && savedOff.level === 55,
     `level ${off.value}, lamp ${off.lamp.opacity}, saved ${JSON.stringify(savedOff)}`);
   check('fader: the menu\'s speaker follows it', await page.evaluate(() => document.getElementById('menu-sound')?.getAttribute('aria-pressed') === 'false'));
-  // The menu's corner key (owner, 2026-12-13: it switches everything). The music was never raised
-  // here, so everything is the game's sounds. Settings lies over the menu, so the key is pressed
+  // The menu's corner key (owner, 2026-12-13: it switches everything). This player took the music
+  // down, so everything is the game's sounds. Settings lies over the menu, so the key is pressed
   // through the page: its own click handler, the same one a finger reaches.
   const pressKey = () => page.evaluate(() => { const key = document.getElementById('menu-sound')!; key.click(); return key.getAttribute('aria-pressed'); });
   const keyOn = await pressKey();
@@ -205,8 +209,9 @@ const openPractice = async (page: Page) => {
   const savedKeyOff = await savedSound();
   check('key: pressed again it silences them, and Settings shows it', keyOff === 'false' && keyedOff.value === 0 && keyedOff.off && savedKeyOff.on === false && savedKeyOff.level === 55,
     `pressed ${keyOff}, fader ${keyedOff.value}, saved ${JSON.stringify(savedKeyOff)}`);
-  // (music is live since 2026-12-13; this pinned "at the live address there is no music for it to switch")
-  check('key: music the player never raised stays down, and nothing is saved for it', await page.evaluate(() => (document.getElementById('music-fader') as HTMLInputElement | null)?.value === '0' && localStorage.getItem('music.on') === null));
+  // (THE OWNER CHANGED THE START, 2026-12-13: this pinned "music the player never raised stays down,
+  // and nothing is saved for it". Never-chosen music now plays quietly; a player's own "down" is kept.)
+  check('key: music the player took down stays down through all of it', await page.evaluate(() => (document.getElementById('music-fader') as HTMLInputElement | null)?.value === '0' && localStorage.getItem('music.on') === '0'));
 
   // 2: the two-way selector.
   const segOf = () => page.evaluate(() => {

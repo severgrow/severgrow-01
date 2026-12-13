@@ -272,7 +272,9 @@ levels of music and sound fx."
   level is heard while it moves and saved when the player lets go, with one click at that level.
   Down is off; the menu's speaker key turns sound back on at the level it had.
 - **Music** (live since 2026-12-13, `web/src/music/mount.ts`): the same fader, with its own remembered level.
-  A player who had the old Music switch on finds it at 60, the loudness it played at.
+  A player who had the old Music switch on finds it at 60, the loudness it played at. A player who
+  has never chosen finds it at 45 and playing (owner, 2026-12-13: "On quietly by default yeah"),
+  unless they keep the game's sounds off; one who took it down finds it down.
 - **The menu's sound key switches both** (owner, 2026-12-13: "should switch off both fx and music";
   `web/src/player/menu-sound-key.ts`). While anything plays, a press silences the game's sounds and
   the music and both faders go down. Pressed again, it brings back exactly what it silenced, at the
