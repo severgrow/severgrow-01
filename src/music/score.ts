@@ -33,15 +33,22 @@
 // the pluck are silent: it takes their place, it is never added on top.
 //
 // IN THE GAME (style 'game'; owner, 2026-12-12: "slightly different mode for music in game,
-// leaving space for fx sounds and going very well with it") the music keeps to the five notes the
-// game's taps play and moves between their five homes (keys.ts), and it is sparser: the melody
+// leaving space for fx sounds and going very well with it") the music keeps to keys the game's
+// taps belong to and moves between their homes (keys.ts), and it is sparser: the melody
 // rests for a third of its section, the pluck plays fewer groups, and there are more sections of
 // held chords and of breath.
+//
+// MOODS (owner, 2026-12-13: "find ways how to always keep it fresh ... changing moods a bit more
+// than now"). In the game the music is written in CHAPTERS of four sections (keys.ts: each chapter
+// is another key area). Every chapter also has a MOOD, never the same twice running, which leans
+// the whole chapter one way: who speaks, how often the bed rests, how often the arp comes, and how
+// it is played (render.ts: how near, how bright, who is forward). The first chapter is `drift`,
+// which is the music as it was. A mood costs nothing to work out: it changes numbers, not the work.
 //
 // Pure and deterministic. This file writes notes; src/music/render.ts plays them.
 import { BED, bedTempo } from './bed.js';
 import { LEAD, leadNotes } from './melody.js';
-import { HOME_KEY, journey, keyChord, keyClasses, keyPlaces, keyScale, keySemis, reseed, rng, sameKey, sharedClasses, tonicClass } from './keys.js';
+import { CHAPTER_SECTIONS, HOME_KEY, journey, keyChord, keyClasses, keyPlaces, keyScale, keySemis, reseed, rng, sameKey, sharedClasses, tonicClass } from './keys.js';
 import type { Key } from './keys.js';
 
 export const SCORE = Object.freeze({
@@ -68,11 +75,71 @@ export const SCORE = Object.freeze({
   signatureChance: 0.5,
 });
 
-/** 'full': clips and the score as written. 'game': the taps' five notes only, and sparser. */
+/** 'full': clips and the score as written. 'game': keys the taps belong to, chapters and moods, and sparser. */
 export type Style = 'full' | 'game';
 
 export type Scene = 'lead' | 'duet' | 'pluck' | 'pad' | 'still';
 export const SCENES: readonly Scene[] = ['lead', 'duet', 'pluck', 'pad', 'still'];
+
+/** THE MOODS of the game's music: one for each chapter. */
+export type Mood = 'drift' | 'mist' | 'rain' | 'song' | 'night';
+export const MOOD_NAMES: readonly Mood[] = ['drift', 'mist', 'rain', 'song', 'night'];
+export type MoodSpec = {
+  /** How much likelier each scene is in this mood (1: as written). */
+  scenes: Record<Scene, number>;
+  /** The arp's chance, times this. */
+  arp: number;
+  /** How often the bed rests on an ordinary note (0.1 as written). */
+  bedRest: number;
+  /** Of every three phrases of a melody section, how many the melody rests. */
+  leadRests: 1 | 2;
+  /** In a section the pluck has to itself, how often a pair of bars is played. */
+  pluck: number;
+  /** PLAYED (render.ts): each voice's level against the written balance, how much room, where the top ends. */
+  lead: number;
+  pluckLevel: number;
+  pad: number;
+  room: number;
+  lowpassHz: number;
+};
+/**
+ *   drift   the music as it was: every voice in turn
+ *   mist    held chords and air: the pad forward, far away, the top soft
+ *   rain    the pluck and the arp: nearer, brighter, more rhythm
+ *   song    the melody leads and the pluck answers
+ *   night   the least of everything: breath, long rests, the darkest
+ */
+export const MOODS: Readonly<Record<Mood, MoodSpec>> = Object.freeze({
+  drift: { scenes: { lead: 1, duet: 1, pluck: 1, pad: 1, still: 1 }, arp: 1, bedRest: 0.1, leadRests: 1, pluck: 0.55, lead: 1, pluckLevel: 1, pad: 1, room: 1, lowpassHz: 5200 },
+  mist: { scenes: { lead: 0.5, duet: 0.6, pluck: 0.6, pad: 2.2, still: 1.6 }, arp: 0.4, bedRest: 0.2, leadRests: 2, pluck: 0.45, lead: 0.9, pluckLevel: 0.9, pad: 1.3, room: 1.25, lowpassHz: 4200 },
+  rain: { scenes: { lead: 0.6, duet: 1.3, pluck: 2.2, pad: 0.6, still: 0.4 }, arp: 2.2, bedRest: 0.08, leadRests: 1, pluck: 0.68, lead: 0.95, pluckLevel: 1.1, pad: 0.9, room: 0.85, lowpassHz: 6000 },
+  song: { scenes: { lead: 2.2, duet: 1.5, pluck: 0.5, pad: 0.6, still: 0.5 }, arp: 0.7, bedRest: 0.1, leadRests: 1, pluck: 0.5, lead: 1.1, pluckLevel: 0.95, pad: 0.85, room: 1, lowpassHz: 5600 },
+  night: { scenes: { lead: 0.5, duet: 0.4, pluck: 0.7, pad: 1.6, still: 2.4 }, arp: 0.5, bedRest: 0.3, leadRests: 2, pluck: 0.4, lead: 0.85, pluckLevel: 0.85, pad: 1.1, room: 1.15, lowpassHz: 3600 },
+});
+
+/** The mood of every chapter, `count` of them: `drift` first, then never the same twice running. */
+export const moods = (seed: number, count: number): Mood[] => {
+  const rand = rng(reseed(seed, 0x4d4f4f44));
+  const out: Mood[] = [];
+  for (let i = 0; i < count; i++) {
+    const x = rand();
+    if (i === 0) {
+      out.push('drift');
+      continue;
+    }
+    const prev = out[i - 1]!;
+    const before = out[i - 2];
+    // (not back to the one before last either, while there are others to go to)
+    const options = MOOD_NAMES.filter((m) => m !== prev && m !== before);
+    out.push(options[Math.floor(x * options.length) % options.length]!);
+  }
+  return out;
+};
+/** The mood of each section of the game's music. */
+const sectionMoods = (seed: number, count: number): Mood[] => {
+  const chapters = moods(seed, Math.ceil(count / CHAPTER_SECTIONS) + 1);
+  return Array.from({ length: count }, (_, i) => chapters[Math.floor(i / CHAPTER_SECTIONS)]!);
+};
 
 export type Section = {
   /** Its number in the score (the endless score counts from 0). */
@@ -91,6 +158,8 @@ export type Section = {
   signature: boolean;
   /** The arp, when this section has one: its first two-bar window and how many windows it lasts. */
   arp: { window: number; windows: number } | null;
+  /** The mood of its chapter (the game's music; everything else is `drift`, the music as written). */
+  mood: Mood;
 };
 
 export type Plan = {
@@ -129,6 +198,7 @@ export const scenes = (seed: number, count: number, clip: boolean, style: Style 
     : style === 'game'
       ? { lead: 0.24, duet: 0.2, pluck: 0.18, pad: 0.24, still: 0.14 }
       : { lead: 0.3, duet: 0.26, pluck: 0.2, pad: 0.16, still: 0.08 };
+  const mood = !clip && style === 'game' ? sectionMoods(seed, count) : null;
   const out: Scene[] = [];
   for (let i = 0; i < count; i++) {
     // the endless score opens quietly: the pad, and the signature on the pluck
@@ -140,7 +210,7 @@ export const scenes = (seed: number, count: number, clip: boolean, style: Style 
     const weights = SCENES.map((s) => {
       if (s === prev) return 0;
       if ((prev === 'pad' || prev === 'still') && (s === 'pad' || s === 'still')) return 0;
-      return base[s];
+      return base[s] * (mood ? MOODS[mood[i]!].scenes[s] : 1);
     });
     out.push(pick(rand, SCENES, weights));
   }
@@ -152,14 +222,14 @@ export const scenes = (seed: number, count: number, clip: boolean, style: Style 
  * breath, never two sections running; in the middle of the section (not its first two bars, where
  * the music arrives, nor its last two, which lead to the next key).
  */
-export const arps = (seed: number, kinds: readonly Scene[]): Section['arp'][] => {
+export const arps = (seed: number, kinds: readonly Scene[], mood: readonly Mood[] | null = null): Section['arp'][] => {
   const rand = rng(reseed(seed, 0x415250));
   const out: Section['arp'][] = [];
   for (let i = 0; i < kinds.length; i++) {
     const chance = rand();
     const where = rand();
     const long = rand();
-    if (i === 0 || kinds[i] === 'still' || out[i - 1] || chance >= SCORE.arpChance) {
+    if (i === 0 || kinds[i] === 'still' || out[i - 1] || chance >= SCORE.arpChance * (mood ? MOODS[mood[i]!].arp : 1)) {
       out.push(null);
       continue;
     }
@@ -181,8 +251,8 @@ export const planClip = (durationMs: number, seed: number, loop: boolean): Plan 
   // a clip with at least three two-bar windows in one key has room for an arp in the middle one
   const windows = Math.floor(first / 4);
   const arp = !two && windows >= 3 && rng(reseed(seed, 0x415250))() < SCORE.arpClipChance ? { window: 1, windows: 1 } : null;
-  const sections: Section[] = [{ index: 0, key: keys[0]!, next: two ? keys[1]! : null, prev: two && loop ? keys[1]! : null, from: 0, notes: first, scene: kinds[0]!, seed: reseed(seed, 1), signature, arp }];
-  if (two) sections.push({ index: 1, key: keys[1]!, next: loop ? keys[0]! : null, prev: keys[0]!, from: first, notes: notes - first, scene: kinds[1]!, seed: reseed(seed, 2), signature: false, arp: null });
+  const sections: Section[] = [{ index: 0, key: keys[0]!, next: two ? keys[1]! : null, prev: two && loop ? keys[1]! : null, from: 0, notes: first, scene: kinds[0]!, seed: reseed(seed, 1), signature, arp, mood: 'drift' }];
+  if (two) sections.push({ index: 1, key: keys[1]!, next: loop ? keys[0]! : null, prev: keys[0]!, from: first, notes: notes - first, scene: kinds[1]!, seed: reseed(seed, 2), signature: false, arp: null, mood: 'drift' });
   return { noteMs, notes, sections, loop, origin: 0, style: 'full' };
 };
 
@@ -190,13 +260,14 @@ export const planClip = (durationMs: number, seed: number, loop: boolean): Plan 
 export const planStream = (seed: number, from: number, count = 1, style: Style = 'full'): Plan => {
   const keys = journey(seed, from + count + 1, { stay: style === 'game' });
   const kinds = scenes(seed, from + count, false, style);
-  const figures = arps(seed, kinds);
+  const mood = style === 'game' ? sectionMoods(seed, from + count) : null;
+  const figures = arps(seed, kinds, mood);
   const sections: Section[] = [];
   for (let i = from; i < from + count; i++) {
     const home = sameKey(keys[i]!, HOME_KEY);
     // the signature opens the music, and comes back about every other time the music is home
     const returns = home && kinds[i] !== 'lead' && kinds[i] !== 'still' && rng(reseed(seed, 0x5167 + i))() < SCORE.signatureChance;
-    sections.push({ index: i, key: keys[i]!, next: keys[i + 1]!, prev: i > 0 ? keys[i - 1]! : null, from: (i - from) * SCORE.sectionNotes, notes: SCORE.sectionNotes, scene: kinds[i]!, seed: reseed(seed, i + 1), signature: i === 0 || returns, arp: figures[i]! });
+    sections.push({ index: i, key: keys[i]!, next: keys[i + 1]!, prev: i > 0 ? keys[i - 1]! : null, from: (i - from) * SCORE.sectionNotes, notes: SCORE.sectionNotes, scene: kinds[i]!, seed: reseed(seed, i + 1), signature: i === 0 || returns, arp: figures[i]!, mood: mood ? mood[i]! : 'drift' });
   }
   return { noteMs: SCORE.noteMs, notes: count * SCORE.sectionNotes, sections, loop: false, origin: (from * SCORE.sectionNotes * SCORE.noteMs) / 1000, style };
 };
@@ -225,7 +296,7 @@ export const bedSteps = (s: Section): number[] => {
     }
     const inPhrase = i % BED.notesPerPhrase;
     const rested = out[i - 1] === -1;
-    const rest = !rested && i !== s.notes - 1 && rand() < (inPhrase === 3 || inPhrase === 7 ? 0.7 : 0.1);
+    const rest = !rested && i !== s.notes - 1 && rand() < (inPhrase === 3 || inPhrase === 7 ? 0.7 : MOODS[s.mood].bedRest);
     if (rest) {
       out.push(-1);
       continue;
@@ -446,11 +517,13 @@ export const partsOf = (plan: Plan): Parts => {
 
     // THE ARP takes these two-bar windows for itself
     const arpIn = (w: number): boolean => s.arp !== null && w >= s.arp.window && w < s.arp.window + s.arp.windows;
-    // (in the game the melody rests for one phrase in three, to leave the taps room)
+    const mood = MOODS[s.mood];
+    // (in the game the melody rests for one phrase in three, to leave the taps room; two in a quiet mood)
     const rests = game ? 1 + (reseed(s.seed, 0x4e57) & 1) : -1;
+    const sings = (phrase: number): boolean => (game && mood.leadRests === 2 ? phrase % 3 === 0 : phrase % 3 !== rests);
     // THE LEAD: written against this section's bed, in this section's key
     const leadSpeaks = (phrase: number): boolean =>
-      !arpIn(phrase) && (s.scene === 'lead' ? phrase % 3 !== rests : s.scene === 'duet' && Math.floor(phrase / 2) % 2 === 0);
+      !arpIn(phrase) && (s.scene === 'lead' ? sings(phrase) : s.scene === 'duet' && Math.floor(phrase / 2) % 2 === 0);
     if (s.scene === 'lead' || s.scene === 'duet') {
       const written = leadNotes(s.notes * noteMs, { seed: reseed(s.seed, 0x1ead), scale: keyScale(s.key), home: places.home, open: places.open, bed: steps, grid: { notes: s.notes, noteMs } });
       // a note still sounding in the last bar before a key change is one the next key has too
@@ -471,7 +544,7 @@ export const partsOf = (plan: Plan): Parts => {
     for (let w = 0; w < windows; w++) {
       let plays = false;
       const sign = s.signature && w === (s.scene === 'pad' ? 1 : 0) && s.scene !== 'lead' && s.scene !== 'still';
-      if (s.scene === 'pluck') plays = w === 0 || silent || rand() < (game ? 0.55 : 0.74);
+      if (s.scene === 'pluck') plays = w === 0 || silent || rand() < (game ? mood.pluck : 0.74);
       else if (s.scene === 'duet') plays = Math.floor(w / 2) % 2 === 1;
       else if (s.scene === 'pad') plays = sign || (w % 2 === 1 && w > 1 && rand() < 0.5);
       // the last window before a key change is left to the pad

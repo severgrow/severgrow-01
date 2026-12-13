@@ -3,8 +3,9 @@
 // record's finish). A section is a second or two of plain maths, several on a phone; the page never
 // waits for it.
 //
-// The game gets the score's in-game mode (style 'game'; owner, 2026-12-12): only the five notes the
-// game's taps play, sparser, the tune further back, so the game's own sounds have the room.
+// The game gets the score's in-game mode (style 'game'; owner, 2026-12-12): keys the game's taps
+// belong to, sparser, the tune further back, so the game's own sounds have the room; and a new key
+// area and mood every chapter of four sections (owner, 2026-12-13).
 import { streamSection } from '../../../src/music/render.js';
 
 /** `run` is handed back unchanged: the player throws away answers to a run it has left. */

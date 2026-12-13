@@ -93,12 +93,41 @@ to futasaku.com before the owner has heard it. Settings there has a **Music** ro
 until the player turns it on, remembered in its own key.
 
 - **The in-game mode** (`style: 'game'`), so the music and the game's sounds are one thing:
-  - *It plays only the five notes the game's sounds play* (F# A B C# E: the tiles, the glass taps,
-    the turn, win, lose, Bloom and match-found sounds were all measured on those notes). Instead of
-    travelling by fifths, which brings in other notes, it moves between the five homes those notes
-    have: F# minor (home, at least every fourth section), A major, B suspended, C# dusk, E open.
-    The key still changes every 32 seconds and the change is still prepared, and no tap can ever
-    sound against the music.
+  - *It starts on the five notes the game's sounds play* (F# A B C# E: the tiles, the glass taps,
+    the turn, win, lose, Bloom and match-found sounds were all measured on those notes), and inside
+    a chapter it moves between the five homes those notes have: F# minor, A major, B suspended,
+    C# dusk, E open. The home still changes every 32 seconds and the change is still prepared.
+  - *CHAPTERS: every two minutes the key moves* (owner, 2026-12-13: "it's still repetitive ...
+    maybe every 2 mins it changes key? And we have few keys that work for Futasaku?"). Five notes
+    for a whole sitting was the sameness. A chapter is four sections (2 min 8 s). Every chapter
+    moves the whole key one fifth, between three key areas: home (F# A B C# E), one fifth down
+    (B D E F# A) and two fifths down (E G A B D). They are the keys that work for FUTASAKU by a
+    rule, not by taste: in none of them does a note of the music lie a semitone below a note the
+    taps play (`tapRubs`), so a tap is always a soft colour over the music and never a clash. All
+    three, with the taps, are the seven notes of one scale (D major). One step the other way puts
+    a G sharp under the taps' A, so the music never goes there. One fifth at a time means four of
+    the five notes stay and one turns: heard as a lift or a settling, never a jump. The route is
+    random per sitting: home first, never staying, home again at least every fourth chapter
+    (`areas` in `src/music/keys.ts`). A chapter opens by naming its key (F# minor at home;
+    B minor or D major; E minor or G major).
+  - *MOODS: every chapter leans another way* ("changing moods a bit more than now"). Five moods,
+    never the same twice running nor the one before last (`MOODS`, `moods` in
+    `src/music/score.ts`):
+
+    | Mood | What it is | Written | Played |
+    | --- | --- | --- | --- |
+    | drift | the music as it was; always the first chapter | as before | as before |
+    | mist | held chords and air | more pad and breath sections, fewer arps, the bed rests more, the melody sings one phrase in three | pad forward, more room, top at 4.2 kHz |
+    | rain | the pluck and the arp | more pluck sections, arps twice as often, the bed rests less | pluck forward, less room, top at 6 kHz |
+    | song | the melody leads | more melody and duet sections | melody forward, top at 5.6 kHz |
+    | night | the least of everything | mostly breath and held chords, the bed rests three times as often | everything back, top at 3.6 kHz |
+
+    A mood changes numbers, not the work: a section costs the same to write in every mood
+    (measured below), and the limits hold in all of them (under 0.6 of a note a second in any
+    mood, under half over all; no voice more than a tenth louder than written; never brighter
+    than 6 kHz; no mood more than 2 LU from another on the same notes).
+  - *What did not change:* clips and the full score are note-for-note the same (108 of 108
+    compared), and so are the game's first three sections; the fourth now leads into the new key.
   - *Sparser:* the melody rests for a third of its section, the pluck plays fewer groups, and more
     sections are held chords or a breath. Under half a note a second, all speaking voices together.
   - *Further back:* the melody, the pluck and the arp are 2 to 2.5 dB lower against the bed, the
@@ -128,10 +157,14 @@ until the player turns it on, remembered in its own key.
   `calmHz`, `duckTo`, `fadeIn`; and `STEP_BACK` in `web/src/ui/sound.ts` (which sounds the music
   steps back under, and for how long).
 
+- **Cost of a section** (Node on the build machine, 32 kHz, 84 sections of three sittings,
+  2026-12-13): median 1,047 ms in drift, 923 mist, 929 rain, 1,190 song, 915 night; the slowest
+  1,352 ms against 1,349 in drift. Written in the worker, one per 32 seconds, as before.
+
 To take it live: `musicOnRoute` returns true, and the tests that pin "/test only" are rewritten
 with the owner's word. Not done yet for the game: the ending on the home note (idea 9), a Music
 volume slider. Idea 10 (the taps following the key) is no longer needed for the game: the in-game
-mode goes the other way and keeps the music on the taps' notes.
+mode goes the other way and keeps the music in keys the taps' notes belong to.
 
 ## The plan
 

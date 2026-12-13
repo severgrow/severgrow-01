@@ -3,7 +3,7 @@
 // / have slightly different mode for music in game, leaving space for fx sounds and going very well
 // with it. The music shouldn't be too loud too, background.")
 import { describe, expect, it } from 'vitest';
-import { HOME_KEY, MODES, journey, keyChord, keyClasses, keyName, keyPlaces, sameKey, tonicClass } from '../../src/music/keys.js';
+import { CHAPTER_SECTIONS, GAME_AREAS, HOME_KEY, MODES, journey, keyChord, keyClasses, keyName, keyPlaces, sameKey, tonicClass } from '../../src/music/keys.js';
 import { ARP_CELLS, SCORE, arpFigure, arps, partsOf, planClip, planStream, scenes } from '../../src/music/score.js';
 import type { Parts, Plan, Style, Tone } from '../../src/music/score.js';
 import { GAME, LEVELS, MIX, renderParts, streamSection } from '../../src/music/render.js';
@@ -150,27 +150,44 @@ describe('the arp', () => {
 });
 
 describe('the in-game mode', () => {
-  it('plays only the five notes the game\'s taps play, in every voice, always', () => {
+  // REWRITTEN 2026-12-13 (owner: "it's still repetitive ... maybe every 2 mins it changes key? And we
+  // have few keys that work for Futasaku?"). These two used to pin "the taps' five notes, always" and
+  // "fifths 0, home at least every fourth section". The music now moves by chapters between three key
+  // areas (tests/music/chapters.test.ts); what is kept is what the old rule was FOR: nothing the
+  // music plays can rub against a tap.
+  it('plays only the five notes of its chapter\'s key, in every voice, and none of them rubs against a tap', () => {
     for (const seed of SEEDS.slice(0, 24)) for (const { plan, parts } of sections(seed, 12, 'game')) {
       expect(plan.style).toBe('game');
-      expect(plan.sections[0]!.key.fifths).toBe(0);
-      for (const name of ['bed', 'lead', 'pad', 'pluck', 'arp'] as const) for (const t of parts[name]) expect(TAPS.has(pc(t.semis)), `seed ${seed} section ${plan.sections[0]!.index}: ${name} plays ${t.semis}`).toBe(true);
+      const s = plan.sections[0]!;
+      expect(GAME_AREAS).toContain(s.key.fifths);
+      // the first chapter is the music as it was: the taps' own five notes
+      if (s.index < CHAPTER_SECTIONS) expect(s.key.fifths).toBe(0);
+      const own = new Set(keyClasses(s.key));
+      const withNext = new Set([...own, ...keyClasses(s.next ?? s.key)]);
+      for (const name of ['bed', 'lead', 'pad', 'pluck', 'arp'] as const) for (const t of parts[name]) {
+        const where = `seed ${seed} section ${s.index}: ${name} plays ${t.semis}`;
+        // (the pad also holds the note that leads into the next key, which both keys have)
+        expect((name === 'pad' ? withNext : own).has(pc(t.semis)), where).toBe(true);
+        if (s.key.fifths === 0 && (s.next ?? s.key).fifths === 0) expect(TAPS.has(pc(t.semis)), where).toBe(true);
+        // never the note a semitone under a tap: the one clash a tap cannot sit on
+        expect(TAPS.has(pc(t.semis + 1)), `${where}, a semitone under a tap`).toBe(false);
+      }
     }
   });
 
-  it('moves between the five homes of those notes: a new one every section, home at least every fourth, all five visited', () => {
+  it('moves between the five homes of its chapter\'s notes: a new one every section, all five visited', () => {
     const names = new Set<string>();
     for (const seed of SEEDS) {
       const keys = journey(seed, 40, { stay: true });
       expect(sameKey(keys[0]!, HOME_KEY)).toBe(true);
-      let away = 0;
       for (let i = 0; i < keys.length; i++) {
         const k = keys[i]!;
-        expect(k.fifths).toBe(0);
-        names.add(keyName(k));
+        expect(GAME_AREAS).toContain(k.fifths);
+        if (i < CHAPTER_SECTIONS) expect(k.fifths).toBe(0);
+        if (k.fifths === 0) names.add(keyName(k));
         if (i > 0) expect(sameKey(k, keys[i - 1]!), `seed ${seed} section ${i} stays in ${keyName(k)}`).toBe(false);
-        away = sameKey(k, HOME_KEY) ? 0 : away + 1;
-        expect(away).toBeLessThanOrEqual(3);
+        // the key area only changes where a chapter begins
+        if (i % CHAPTER_SECTIONS !== 0) expect(k.fifths).toBe(keys[i - 1]!.fifths);
       }
       expect(journey(seed, 40, { stay: true })).toEqual(keys);
     }

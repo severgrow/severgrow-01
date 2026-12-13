@@ -1999,3 +1999,26 @@ size with "getComputedStyle: parameter 1 is not of type 'Element'", identically 
 
 **Not measured.** A real phone. WebKit's cost per second (Safari was checked for the same picture
 and behaviour). A skinned board on a large screen.
+
+## 2026-12-13: the game's music in chapters (on /test only; measured)
+
+Owner: "it's still repetitive ... maybe every 2 mins it changes key? ... Still cheap to run tho,
+generative, random, changing moods a bit more than now". The design is in
+[`docs/MUSIC-ENGINE.md`](MUSIC-ENGINE.md) ("CHAPTERS", "MOODS"). For this record: **nothing on the
+page changed.** The player, its timing, the worker's messages, what is held and what sleeps are the
+same code as measured on 2026-12-12 above; the change is inside what the worker writes
+(`src/music/keys.ts`, `score.ts`, `render.ts`).
+
+- **A section costs the same to write** in every mood (Node on the build machine, 32 kHz, 84
+  sections of three sittings): median 1,047 ms in the mood that is the music as it was, 923 / 929 /
+  1,190 / 915 in the other four; slowest section 1,352 ms against 1,349. Still one section per 32
+  seconds, in the worker.
+- **No new timer, frame, node or download.** A chapter and its mood are worked out from the seed
+  and the section's number when the section is written; nothing counts time.
+- Clips and the full score are note-for-note unchanged (108 of 108 compared), so the Content
+  Studio's cost is unchanged.
+- Browser suites `music` (Chromium) and `music-ios` (WebKit), 28 checks each, pass on this build:
+  sections arrive, start exactly 32 s apart, two are held, a hidden page sleeps.
+
+**Not measured again:** the music-on lifecycle table above (the page code is unchanged), and a real
+phone.

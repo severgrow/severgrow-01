@@ -1175,12 +1175,17 @@ try {
     let sampled = 0;
     let said = '';
     for (;;) {
-      const at = await now(fp);
+      // one look reads both "is it loading" and the key's words: read in two steps, the page could
+      // finish between them and the words of the finished page were taken for the loading ones
+      const at = await fp.evaluate(() => ({
+        ...(window as unknown as { __studio: { page: () => Final } }).__studio.page(),
+        key: document.querySelector('.st-generate')?.textContent ?? '',
+      }));
       if (!at.loading && at.gallery.made >= 1) break;
       if (at.loading) {
         sampled++;
         if (at.gallery.clock > 0) moved++;
-        said = (await fp.textContent('.st-generate')) ?? said;
+        said = at.key || said;
       }
       await fp.waitForTimeout(150);
     }

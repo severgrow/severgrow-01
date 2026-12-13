@@ -13,7 +13,7 @@ import { LEAD } from './melody.js';
 import { ECHO, renderVoice, tapeEcho } from './synth.js';
 import type { Echo } from './synth.js';
 import { roomWet, secondOrder } from './room.js';
-import { partsOf, planClip, planStream } from './score.js';
+import { MOODS, partsOf, planClip, planStream } from './score.js';
 import type { PartName, Parts, Plan, Style, Tone } from './score.js';
 import { colour, crackle, wobble } from './vinyl.js';
 import { renderGlass, renderPad, renderPluck } from './voices.js';
@@ -141,6 +141,8 @@ export const renderParts = (parts: Parts, plan: Plan, sampleRate: number, o: Ren
   const beatMs = plan.noteMs / 2;
   const on = (name: PartName): boolean => o.solo === undefined || o.solo === name;
   const game = plan.style === 'game';
+  // (the game's music is played a section at a time, so a plan has one mood; `drift` changes nothing)
+  const mood = MOODS[(game && plan.sections[0]?.mood) || 'drift'];
   const left = new Float32Array(n);
   const right = new Float32Array(n);
   const send = new Float32Array(n);
@@ -172,33 +174,33 @@ export const renderParts = (parts: Parts, plan: Plan, sampleRate: number, o: Ren
   if (on('lead') && parts.lead.length > 0) {
     const played = parts.lead.map((t) => ({ at: t.at / 1000, dur: t.ms / 1000, hz: hzOf(t.semis), vel: t.vel, slide: t.slide === true }));
     const [l, r] = tapeEcho(renderVoice(played, seconds, sampleRate, seed), sampleRate, beatMs * ECHO.beats, seed);
-    add(l, r, MIX.lead * (game ? GAME.lead : 1), MIX.leadSend, MIX.leadHighpassHz);
+    add(l, r, MIX.lead * (game ? GAME.lead * mood.lead : 1), MIX.leadSend, MIX.leadHighpassHz);
   }
   if (on('pluck') && parts.pluck.length > 0) {
     const [l, r] = tapeEcho(renderPluck(voiceNotes(parts.pluck), seconds, sampleRate, seed), sampleRate, beatMs * PLUCK_ECHO.beats, seed ^ 0x5eed, PLUCK_ECHO);
-    add(l, r, MIX.pluck * (game ? GAME.pluck : 1), MIX.pluckSend, MIX.pluckHighpassHz);
+    add(l, r, MIX.pluck * (game ? GAME.pluck * mood.pluckLevel : 1), MIX.pluckSend, MIX.pluckHighpassHz);
   }
   if (on('arp') && parts.arp.length > 0) {
     const [l, r] = tapeEcho(renderPluck(voiceNotes(parts.arp), seconds, sampleRate, seed ^ 0xa49), sampleRate, beatMs * ARP_ECHO.beats, seed ^ 0xa49e, ARP_ECHO);
-    add(l, r, MIX.arp * (game ? GAME.arp : 1), MIX.arpSend, MIX.pluckHighpassHz);
+    add(l, r, MIX.arp * (game ? GAME.arp * mood.pluckLevel : 1), MIX.arpSend, MIX.pluckHighpassHz);
   }
   if (on('pad') && parts.pad.length > 0) {
     const [l, r] = renderPad(voiceNotes(parts.pad), seconds, sampleRate, seed);
-    add(l, r, MIX.pad, MIX.padSend, 0);
+    add(l, r, MIX.pad * mood.pad, MIX.padSend, 0);
   }
   // one room for everything
   const [wl, wr] = roomWet(send, sampleRate, MIX.roomSeconds);
   const cl = secondOrder(wl, 'highpass', MIX.roomHighpassHz, sampleRate);
   const cr = secondOrder(wr, 'highpass', MIX.roomHighpassHz, sampleRate);
   for (let i = 0; i < n; i++) {
-    left[i] = left[i]! + cl[i]!;
-    right[i] = right[i]! + cr[i]!;
+    left[i] = left[i]! + cl[i]! * mood.room;
+    right[i] = right[i]! + cr[i]! * mood.room;
   }
   if (game) {
     bell(left, GAME.dipHz, GAME.dipDb, GAME.dipQ, sampleRate);
     bell(right, GAME.dipHz, GAME.dipDb, GAME.dipQ, sampleRate);
-    const dl = secondOrder(left, 'lowpass', GAME.lowpassHz, sampleRate);
-    const dr = secondOrder(right, 'lowpass', GAME.lowpassHz, sampleRate);
+    const dl = secondOrder(left, 'lowpass', mood.lowpassHz, sampleRate);
+    const dr = secondOrder(right, 'lowpass', mood.lowpassHz, sampleRate);
     left.set(dl);
     right.set(dr);
   }

@@ -12,12 +12,23 @@
 // one octave from that root: so every key sits in the same register, and a note two keys share is
 // the very same pitch in both.
 //
-// IN THE GAME the music never leaves the five notes the taps play (owner, 2026-12-12: "slightly
-// different mode for music in game, leaving space for fx sounds and going very well with it"). There
-// the journey is through the five HOMES those same notes can have: F sharp (minor, the taps' own),
+// IN THE GAME the music began as only the five notes the taps play (owner, 2026-12-12: "slightly
+// different mode for music in game, leaving space for fx sounds and going very well with it"), and
+// inside a chapter (below) it still keeps to five notes. There the journey is through the five HOMES
+// those notes can have: F sharp (minor, the taps' own),
 // A (major), B (suspended: no third, open), C sharp (dusk: the darkest, its fifth missing) and E
-// (open: bright and bare). The home note, the bed's phrases and the pad's chord all move; not one
-// note ever disagrees with a tap.
+// (open: bright and bare). The home note, the bed's phrases and the pad's chord all move.
+//
+// CHAPTERS (owner, 2026-12-13: "it's still repetitive ... maybe every 2 mins it changes key? And we
+// have few keys that work for Futasaku? ... changing moods a bit more than now"). Five notes for a
+// whole sitting was the sameness. The game's music is now written in chapters of four sections
+// (a little over two minutes). Every chapter moves the whole key one fifth, between three KEY AREAS:
+// home (F# A B C# E), one fifth down (B D E F# A) and two fifths down (E G A B D). Those are the keys
+// that work with the game's sounds, by a rule and not by taste: in each of them no note of the music
+// lies a semitone BELOW a note the taps play. A tap then sounds as a seventh or a ninth over the
+// music (the soft colours), never as the note a chord cannot take. On the sharp side the very first
+// step (C# E F# G# B) puts a G sharp under the taps' A, so the music never goes there. Inside a
+// chapter the sections still move between the five homes of that chapter's notes, as before.
 //
 // Pure and deterministic.
 
@@ -156,29 +167,73 @@ export const journey = (seed: number, count: number, o: { stay?: boolean } = {})
   return out;
 };
 
+/** The five notes the game's own sounds play (F# A B C# E), as pitch classes above F sharp. */
+export const TAPS: readonly number[] = Object.freeze([0, 3, 5, 7, 10]);
+/** A chapter of the game's music: this many sections in one key area (4 x 32 s). */
+export const CHAPTER_SECTIONS = 4;
+/** The key areas the game's music visits, in fifths from home. All on the flat side (see the top). */
+export const GAME_AREAS: readonly number[] = Object.freeze([0, -1, -2]);
+
 /**
- * THE JOURNEY THAT STAYS (the game): every section keeps the taps' five notes and moves to another
- * of their five homes. It starts at F sharp minor, is back there at least every fourth section,
- * never stays where it is, and does not rock between the same two homes.
+ * The taps that would rub in a key area: those with a note of the area a semitone below them. A
+ * note a semitone above a held note is the one a chord cannot take; a semitone below it (a major
+ * seventh above) is a colour. Empty for every area the game uses.
+ */
+export const tapRubs = (fifths: number): number[] => {
+  const has = new Set(keyClasses({ fifths, mode: 'minor' }));
+  return TAPS.filter((t) => has.has(pc(t - 1)));
+};
+
+/**
+ * THE KEY AREA OF EVERY CHAPTER, `count` of them. The first is home; every chapter moves one fifth
+ * (four of the five notes stay, one turns); it never stays; from the furthest area it comes straight
+ * back, so home returns at least every fourth chapter.
+ */
+export const areas = (seed: number, count: number): number[] => {
+  const rand = rng(reseed(seed, 0x41524541));
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const x = rand();
+    if (i === 0) out.push(0);
+    else {
+      const cur = out[i - 1]!;
+      const before = out[i - 2];
+      // from the middle area: home, or (not straight after having been there) one step further out
+      out.push(cur === 0 ? -1 : cur === -2 ? -1 : before === -2 ? 0 : x < 0.38 ? -2 : 0);
+    }
+  }
+  return out;
+};
+
+/**
+ * THE JOURNEY THAT STAYS CLOSE (the game). Chapters of four sections, each in one key area
+ * (`areas`); inside a chapter every section moves to another of the five homes of that area's
+ * notes, never staying where it is and not rocking between the same two. A chapter opens by naming
+ * its key: the home chapter on F sharp minor, the others on their minor or major home.
  */
 const homes = (seed: number, count: number): Key[] => {
   const rand = rng(reseed(seed, 0x484f4d45));
   const weight: Record<Mode, number> = { minor: 1, major: 0.8, sus: 0.6, open: 0.6, dusk: 0.4 };
+  const area = areas(seed, Math.ceil(count / CHAPTER_SECTIONS) + 1);
   const out: Key[] = [];
-  let away = 0;
   for (let i = 0; i < count; i++) {
     if (i === 0) {
       out.push(HOME_KEY);
       continue;
     }
+    const fifths = area[Math.floor(i / CHAPTER_SECTIONS)]!;
+    const opens = i % CHAPTER_SECTIONS === 0;
     const cur = out[i - 1]!;
-    const before = out[i - 2];
+    const before = opens ? undefined : out[i - 2];
     let chosen: Mode = 'minor';
-    if (away < 3) {
+    if (opens) {
+      const x = rand();
+      chosen = fifths === 0 || x < 0.55 ? 'minor' : 'major';
+    } else {
       let sum = 0;
       const ws = MODES.map((m) => {
         let w = m === cur.mode ? 0 : weight[m];
-        if (m !== 'minor' && before && before.mode === m) w *= 0.25;
+        if (m !== 'minor' && before && before.fifths === fifths && before.mode === m) w *= 0.25;
         sum += w;
         return w;
       });
@@ -191,8 +246,7 @@ const homes = (seed: number, count: number): Key[] => {
         }
       }
     }
-    away = chosen === 'minor' ? 0 : away + 1;
-    out.push({ fifths: 0, mode: chosen });
+    out.push({ fifths, mode: chosen });
   }
   return out;
 };
