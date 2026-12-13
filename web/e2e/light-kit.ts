@@ -80,7 +80,9 @@ check('menu: a key has a body, painted as a gradient (lit at the top, shaded at 
 check('menu: every ordinary key wears the same seat', world?.raw === settings?.raw);
 check('menu: the suggested key is the same seat plus its halo', raised(play) && (play?.box.length ?? 0) === (world?.box.length ?? 0) + 1 && play!.raw.startsWith(world!.raw.slice(0, 60)), `${play?.box.length} layers`);
 check('menu: no key is a filter or an animation, and the light is slight', cheap(world) && cheap(settings) && !!play && play.filter === 'none' && play.running === 0);
-check('menu: keys kept their size (50px)', world?.h === 50 && settings?.h === 50 && play?.h === 50, `${play?.h}/${world?.h}/${settings?.h}`);
+// Half a pixel of tolerance: the browser reports 50.00003 on some machines (the same rounding the other suites allow).
+const fifty = (s: Seen | null) => !!s && Math.abs(s.h - 50) < 0.5;
+check('menu: keys kept their size (50px)', fifty(world) && fifty(settings) && fifty(play), `${play?.h}/${world?.h}/${settings?.h}`);
 check('menu: the word on a key is printed', printed(settings) && printed(await look(page, '#menu-world-label')) , JSON.stringify(settings?.text));
 await page.screenshot({ path: `${SHOTS}/menu.png` });
 {
