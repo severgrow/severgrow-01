@@ -14,6 +14,7 @@
 import { loadBoardArtUrls, warmBoardArt } from './board-canvas.js';
 import type { BoardArt } from './board-canvas.js';
 import { motionFrames, paintMotionFrameCached, VIDEO_H, VIDEO_W } from './frames.js';
+import type { FrameCache } from './frames.js';
 import { muxMp4 } from './mp4.js';
 import { warmReplayFilm } from './poster.js';
 import { matchReplayFilm } from './film-calibration.js';
@@ -87,7 +88,7 @@ export const encodeReplayMp4 = async (o: EncodeOptions): Promise<RecordedVideo |
   canvas.width = VIDEO_W;
   canvas.height = VIDEO_H;
   // The beat's still picture, painted once and reused under each moving frame of that beat.
-  const cache = { canvas: document.createElement('canvas'), key: null as string | null };
+  const cache: FrameCache = { canvas: document.createElement('canvas'), key: null };
   cache.canvas.width = VIDEO_W;
   cache.canvas.height = VIDEO_H;
   const filmGain = await matchReplayFilm(canvas, config(codec) as VideoEncoderConfig,

@@ -9,12 +9,13 @@
 //
 // The layout is a pure function of the model and a frame index, so a test can prove the frame at
 // index N carries frame N's board — and that the timing matches `ReplayModel.totalMs` exactly.
-import { drawReplayPoster, paintPosterCells, paintReplayFilm, posterFor, posterLayout, POSTER_H, POSTER_W } from './poster.js';
+import { drawReplayPoster, paintPosterBoard, paintReplayFilm, posterFor, posterLayout, POSTER_H, POSTER_W } from './poster.js';
 import type { PosterData, PosterLayout, PosterTurn } from './poster.js';
 import type { ReplayModel, Strike } from './timeline.js';
+import { LAYOUT } from '../../../src/cliplook/layout.js';
 import { paintStrike, STRIKE_TIMING } from './strike.js';
 import { busySpans, clipMotion, POP_MS } from './clip-motion.js';
-import { clipCuesAt, paintClipCues, paintSpotlight } from './clip-paint.js';
+import { cameraView, meltEdges, paintBoardCues, paintFlare, paintFlightCues, paintSpotlight } from './clip-paint.js';
 import { BOMB_FACE, cardArtUrl } from '../ui/card-art.js';
 import { decodedPicture, hexCorner } from './board-canvas.js';
 import type { Player, Tile } from '../../../src/engine/index.js';
@@ -236,55 +237,97 @@ const onGrid = (frames: MotionFrame[], tick: number, totalMs: number): MotionFra
 };
 
 /**
- * Paint one moving frame fast: the beat's still picture (every moving cell bare) is painted once
- * into `cache`, then each frame is that picture plus only the cells in motion and the clip's cues
- * (`clip-paint.ts`). The result is the same picture `paintMotionFrame` paints, for a fraction of the work.
+ * What the video painter keeps between pictures (`encode.ts` owns one per export). The page is
+ * painted in the content engine's layers: the night (`back`), the board through the camera
+ * (`layer`, from a sharper picture of the beat's still board, `art`), and everything over the board
+ * (`canvas`: names, display, hand, site name), each repainted only when what it shows changes.
+ */
+export type FrameCache = {
+  canvas: HTMLCanvasElement;
+  key: string | null;
+  back?: HTMLCanvasElement;
+  art?: HTMLCanvasElement;
+  artKey?: string | null;
+  layer?: HTMLCanvasElement;
+};
+
+/** The board's still picture is painted this much sharper, so a close-up stays crisp. */
+const ART_SCALE = 1.5;
+
+const sized = (c: HTMLCanvasElement | undefined, w: number, h: number): HTMLCanvasElement => {
+  const out = c ?? document.createElement('canvas');
+  if (out.width !== w) out.width = w;
+  if (out.height !== h) out.height = h;
+  return out;
+};
+
+/**
+ * Paint one video picture, as the content engine composes a clip frame: the night, the light behind
+ * the board, the board filmed through the camera (its moving cells, the spotlight, the strike and the
+ * cues on it, melting away at the band's edges in a close-up), then the page over it, the cards in
+ * the air, and the film. Each layer is repainted only when what it shows changes.
  */
 export const paintMotionFrameCached = (
   canvas: HTMLCanvasElement,
   model: ReplayModel,
   f: MotionFrame,
-  cache: { canvas: HTMLCanvasElement; key: string | null },
+  cache: FrameCache,
   filmGain = 1,
 ): HTMLCanvasElement => {
-  const cues = clipCuesAt(model, f.t);
-  if (!f.keys?.length && !cues) return paintMotionFrame(canvas, model, f, filmGain);
+  const W = VIDEO_W;
+  const band = LAYOUT.boardBand;
+  const bandH = band.bottom - band.top;
   const data = { ...videoFrameData(model, f.step.index, f.step.end), board: f.board, score: f.score };
-  const key = `${f.step.index}|${f.step.end}|${f.score.join(':')}|${(f.keys ?? []).join(' ')}`;
-  if (cache.key !== key) {
-    const bare = { ...f.board };
-    for (const k of f.keys ?? []) bare[k] = null;
-    drawReplayPoster({ ...data, board: bare }, cache.canvas, videoTurn(model, f.step), undefined, videoMoment(model, f.step), false);
-    cache.key = key;
+  const keys = new Set(f.keys ?? []);
+  // the page over the board (and the night under it, once)
+  const front = `${f.step.index}|${f.step.end}|${f.score.join(':')}`;
+  if (cache.key !== front) {
+    drawReplayPoster(data, sized(cache.canvas, W, VIDEO_H), videoTurn(model, f.step), undefined, { ...videoMoment(model, f.step), layer: 'front' }, false);
+    cache.key = front;
   }
-  if (canvas.width !== cache.canvas.width) canvas.width = cache.canvas.width;
-  if (canvas.height !== cache.canvas.height) canvas.height = cache.canvas.height;
+  if (!cache.back) cache.back = drawReplayPoster(data, sized(undefined, W, VIDEO_H), undefined, undefined, { layer: 'back' }, false);
+  // the beat's board, still, with its moving cells bare
+  const artKey = `${f.step.index}|${f.step.end}|${[...keys].join(' ')}`;
+  if (cache.artKey !== artKey || !cache.art) {
+    cache.art = sized(cache.art, Math.round(W * ART_SCALE), Math.round(bandH * ART_SCALE));
+    const ag = cache.art.getContext('2d')!;
+    ag.setTransform(1, 0, 0, 1, 0, 0);
+    ag.clearRect(0, 0, cache.art.width, cache.art.height);
+    ag.setTransform(ART_SCALE, 0, 0, ART_SCALE, 0, -band.top * ART_SCALE);
+    const bare = { ...f.board };
+    for (const k of keys) bare[k] = null;
+    paintPosterBoard({ ...data, board: bare }, ag);
+    cache.artKey = artKey;
+  }
+  // THE BOARD THROUGH THE CAMERA, on its own clear layer the size of its band
+  const L = posterLayout(data).board;
+  const view = cameraView(L, model, f.t);
+  cache.layer = sized(cache.layer, W, bandH);
+  const lg = cache.layer.getContext('2d')!;
+  lg.setTransform(1, 0, 0, 1, 0, 0);
+  lg.clearRect(0, 0, W, bandH);
+  lg.setTransform(view.z, 0, 0, view.z, view.tx, view.ty - band.top);
+  lg.imageSmoothingEnabled = true;
+  lg.imageSmoothingQuality = 'high';
+  lg.drawImage(cache.art, 0, band.top, W, bandH);
+  if (keys.size) paintPosterBoard(data, lg, keys, f.motion);
+  paintSpotlight(lg, L, model, f.t);
+  if (f.strike) paintStrike(lg, L, f.strike.s, f.strike.p, decodedPicture(cardArtUrl(BOMB_FACE)), hexCorner);
+  paintBoardCues(lg, L, model, f.t, view);
+  meltEdges(lg, view.z);
+
+  if (canvas.width !== W) canvas.width = W;
+  if (canvas.height !== VIDEO_H) canvas.height = VIDEO_H;
   const g = canvas.getContext('2d')!;
+  g.drawImage(cache.back, 0, 0);
+  paintFlare(g, model, f.t);
+  g.drawImage(cache.layer, 0, band.top);
   g.drawImage(cache.canvas, 0, 0);
-  if (f.keys?.length) paintPosterCells(data, canvas, new Set(f.keys), f.motion);
-  finishFrame(g, model, data, f, filmGain);
+  paintFlightCues(g, L, model, f.t, data.hand.length, view);
+  paintReplayFilm(g, W, VIDEO_H, filmGain);
   return canvas;
 };
 
-/** Everything over the board: the spotlight, the clip's cues, a strike, then the film. */
-const finishFrame = (g: CanvasRenderingContext2D, model: ReplayModel, data: PosterData, f: MotionFrame, filmGain: number): void => {
-  const board = posterLayout(data).board;
-  paintSpotlight(g, board, model, f.t);
-  if (f.strike) paintStrikeOver(g, data, f.strike);
-  paintClipCues(g, board, model, f.t, data.hand.length);
-  paintReplayFilm(g, g.canvas.width, g.canvas.height, filmGain);
-};
-
-/** The Bomb card(s) and burst over a painted frame (the same layout as the board under it). */
-const paintStrikeOver = (g: CanvasRenderingContext2D, data: PosterData, strike: { s: Strike; p: number }): void => {
-  paintStrike(g, posterLayout(data).board, strike.s, strike.p, decodedPicture(cardArtUrl(BOMB_FACE)), hexCorner);
-};
-
-/** Paint one moving frame (the same painter as every other picture of the match). */
-export const paintMotionFrame = (canvas: HTMLCanvasElement, model: ReplayModel, f: MotionFrame, filmGain = 1): HTMLCanvasElement => {
-  const data = { ...videoFrameData(model, f.step.index, f.step.end), board: f.board, score: f.score };
-  const plain = !f.strike && !clipCuesAt(model, f.t);
-  drawReplayPoster(data, canvas, videoTurn(model, f.step), f.motion, { ...videoMoment(model, f.step), filmGain }, plain);
-  if (!plain) finishFrame(canvas.getContext('2d')!, model, data, f, filmGain);
-  return canvas;
-};
+/** Paint one moving frame (the same layered painter, with a cache of its own). */
+export const paintMotionFrame = (canvas: HTMLCanvasElement, model: ReplayModel, f: MotionFrame, filmGain = 1): HTMLCanvasElement =>
+  paintMotionFrameCached(canvas, model, f, { canvas: document.createElement('canvas'), key: null }, filmGain);

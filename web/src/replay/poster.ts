@@ -295,7 +295,17 @@ export const drawReplayPoster = (
   _turn?: PosterTurn,
   motion?: Readonly<Record<string, TileMotion>>,
   /** The video's moment: whose move it is, and whether this is the final hold. */
-  opts?: { live?: Player | null; end?: boolean; filmGain?: number },
+  opts?: {
+    live?: Player | null;
+    end?: boolean;
+    filmGain?: number;
+    /**
+     * Which layer to paint (the video films the board through a camera, so it paints the page in
+     * layers): `back` is the night alone, `front` is everything over the board (names, display, hand,
+     * site name) on a clear canvas, `all` (the default) the whole poster.
+     */
+    layer?: 'all' | 'back' | 'front';
+  },
   /** Cache painters add the film after drawing their moving cells, never twice. */
   withFilm = true,
 ): HTMLCanvasElement => {
@@ -312,8 +322,11 @@ export const drawReplayPoster = (
     opp: css('--c-bot', '#ff6b4a'),
   };
 
+  const layer = opts?.layer ?? 'all';
+  if (layer === 'front') g.clearRect(0, 0, canvas.width, canvas.height);
   // THE CLIP'S NIGHT: near-black, faint stars, and the light from behind the board.
-  drawBackdrop(g);
+  else drawBackdrop(g);
+  if (layer === 'back') return canvas;
 
   const text = (t: TextBox, color: string, spacing = 0) => {
     g.font = `${t.weight} ${t.size}px ${font}`;
@@ -366,7 +379,7 @@ export const drawReplayPoster = (
   drawPlate(g, L.display, 3.2, 1);
   drawLedLines(g, L.words.lines, L.words.tones[0]!, L.display, 4.4, 1, 1, 17, L.words.tones);
 
-  paintBoard(g, L.board, { me: d.me, line: col.line, font, motion });
+  if (layer === 'all') paintBoard(g, L.board, { me: d.me, line: col.line, font, motion });
   paintHand(g, L.hand);
 
   // FUTASAKU.COM in the band at the foot, in the menu's face, as a clip writes it.
@@ -376,19 +389,17 @@ export const drawReplayPoster = (
 };
 
 /**
- * Repaint just these cells of a poster already on the canvas (the video's moving tiles over a
- * picture of everything that holds still). Same layout and painter as the whole poster.
+ * Paint the poster's board (or only some of its cells) onto any context, whatever transform it has:
+ * the video's camera draws the board through a zoom, with the very painter the poster uses.
  */
-export const paintPosterCells = (
+export const paintPosterBoard = (
   d: PosterData,
-  canvas: HTMLCanvasElement,
-  keys: ReadonlySet<string>,
+  g: CanvasRenderingContext2D,
+  keys?: ReadonlySet<string>,
   motion?: Readonly<Record<string, TileMotion>>,
 ): void => {
   const L = posterLayout(d);
-  const g = canvas.getContext('2d')!;
-  const font = getComputedStyle(document.body).fontFamily || 'ui-monospace, monospace';
-  paintBoard(g, L.board, { me: d.me, line: css('--rp-line', 'rgba(233, 216, 173, .16)'), font, motion, only: keys });
+  paintBoard(g, L.board, { me: d.me, line: css('--rp-line', 'rgba(233, 216, 173, .16)'), font: replayUIFamily(), motion, ...(keys ? { only: keys } : {}) });
 };
 
 export const posterBlob = (canvas: HTMLCanvasElement): Promise<Blob | null> =>

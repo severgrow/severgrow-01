@@ -11,7 +11,7 @@
 // beats after it (as in a clip), and it is gone before the next move's count arrives.
 // The painters are in `clip-paint.ts`.
 import type { Card, Player, Tile } from '../../../src/engine/index.js';
-import { fanSeats } from '../../../src/cliplook/layout.js';
+import { easeInOut, fanSeats } from '../../../src/cliplook/layout.js';
 import type { Seat } from '../../../src/cliplook/layout.js';
 import { STRIKE_TIMING } from './strike.js';
 import type { ReplayModel } from './timeline.js';
@@ -46,12 +46,25 @@ export type CountCue = {
 export type RingCue = { key: string; at: number; ms: number; kind: 'warn' | 'land' };
 export type SpotCue = { beat: number; from: number; to: number; keys: string[] };
 
+/** One camera pose: how close (1 = the whole board) and which hexes it looks at ([] = the middle). */
+export type CamKey = { at: number; zoom: number; focus: string[] };
+/** An impact: the board dips a hair, like a key going down, and comes back on one damped swing. */
+export type PressCue = { at: number; ms: number; amp: number };
+/** The light behind the board flares for a moment. */
+export type FlashCue = { at: number; ms: number; alpha: number };
+/** Gold catching the light (a tile landing on a gold hex), or embers from a Bomb or a Blast. */
+export type BurstCue = { at: number; key: string; kind: 'gold' | 'ember'; count: number };
+
 export type ClipMotion = {
   stages: Map<number, BeatStage>;
   flights: FlightCue[];
   counts: CountCue[];
   rings: RingCue[];
   spots: SpotCue[];
+  camera: CamKey[];
+  presses: PressCue[];
+  flashes: FlashCue[];
+  bursts: BurstCue[];
 };
 
 /** One tile's landing (a little longer than the screen's 210 ms crossfade: a video has no second look). */
@@ -78,6 +91,21 @@ export const COUNT_ARRIVE_MS = 160;
 export const COUNT_TICK_MS = 130;
 export const COUNT_HOLD_MS = 620;
 export const COUNT_LEAVE_MS = 450;
+/**
+ * THE CAMERA (src/studio/script.ts `play`): a move's push-in is 1.42 (a Bomb's 1.5), of which the
+ * board, already the frame's width, makes 70% (web/src/studio/render.ts `PUSH_IN`). It never takes
+ * less than `PUNCH_MS` to get there, and it pulls back to the whole board when the turn changes
+ * hands, and for the final position.
+ */
+const PUSH_IN = 0.7;
+const ZOOM = { move: 1.42, strike: 1.5 } as const;
+const PUNCH_MS = 440;
+/** The fastest the camera's zoom changes: per 100 ms of an eased move (a clip's push-in is ~0.07). */
+const MAX_ZOOM_STEP = 0.07;
+/** The clip's camera settles 260 ms after a move's last tile and is back 500 ms later. */
+const BACK_MS = 760;
+/** How long a particle can live (the clip's longest glint). */
+export const BURST_MS = 1300;
 
 /** What a tile is worth to a side (the scoring rule: 1, 2 on gold, a home only when homes score). */
 const worth = (tile: Tile | null | undefined, rich: boolean, side: Player, rootsScore: boolean): number =>
@@ -89,8 +117,10 @@ const plans = new WeakMap<ReplayModel, ClipMotion>();
 export const clipMotion = (model: ReplayModel): ClipMotion => {
   const known = plans.get(model);
   if (known) return known;
-  const plan: ClipMotion = { stages: new Map(), flights: [], counts: [], rings: [], spots: [] };
+  const plan: ClipMotion = { stages: new Map(), flights: [], counts: [], rings: [], spots: [], camera: [], presses: [], flashes: [], bursts: [] };
   const rootsScore = !!model.config.rootsScore;
+  /** Each move, for the camera: when it begins, when its first and last tiles land, where it is. */
+  const moves: { beat: number; B: number; first: number; last: number; zoom: number; lead: string[]; all: string[] }[] = [];
 
   model.frames.forEach((frame, i) => {
     if (!frame.changed.length && !frame.removed.length) return;
@@ -137,6 +167,39 @@ export const clipMotion = (model: ReplayModel): ClipMotion => {
 
     // a landing tile's thin ring (it never keeps the beat moving long after its last tile)
     const lastTile = tiles.reduce((n, t) => Math.max(n, t.at + t.ms), B);
+
+    // IMPACTS: the board presses when a move lands, when a cut goes and when a Bomb hits; the light
+    // behind it flares when cards land and when a Bomb hits; gold throws glints, a Bomb throws embers
+    const pops = tiles.filter((t) => t.kind === 'pop');
+    const leaves = tiles.filter((t) => t.kind === 'leave');
+    if (frame.strike) {
+      const at = Math.round(B + D * STRIKE_TIMING.burst);
+      const blast = frame.strike.cards === 2;
+      plan.presses.push({ at, ms: blast ? 520 : 340, amp: blast ? 16 : 9 });
+      plan.flashes.push({ at, ms: 150, alpha: blast ? 0.5 : 0.3 });
+      plan.bursts.push({ at, key: frame.strike.target, kind: 'ember', count: blast ? 46 : 22 });
+    } else {
+      if (pops.length) {
+        const at = Math.round(pops[0]!.at + pops[0]!.ms * 0.6);
+        plan.presses.push({ at, ms: 220, amp: frame.play ? 4 : 2.5 });
+        if (frame.play) plan.flashes.push({ at, ms: 110, alpha: 0.14 });
+      }
+      if (leaves.length) plan.presses.push({ at: leaves[0]!.at, ms: 300, amp: 7 });
+    }
+    for (const t of pops) {
+      if (model.terrain[t.key] === 'rich') plan.bursts.push({ at: Math.round(t.at + t.ms * 0.6), key: t.key, kind: 'gold', count: 26 });
+    }
+    const named = frame.play ? frame.play.cards.map((c) => c.to) : frame.strike ? [frame.strike.target] : [];
+    const all = [...new Set([...named, ...tiles.map((t) => t.key)])];
+    moves.push({
+      beat: i, B,
+      first: frame.strike ? Math.round(B + D * 0.3) : Math.min(...tiles.map((t) => t.at)),
+      last: lastTile,
+      zoom: frame.strike ? ZOOM.strike : ZOOM.move,
+      lead: all.slice(0, 3),
+      all: all.slice(0, 12),
+    });
+
     for (const t of tiles) {
       if (t.kind !== 'pop') continue;
       const at = Math.round(t.at + t.ms * 0.6);
@@ -181,6 +244,8 @@ export const clipMotion = (model: ReplayModel): ClipMotion => {
     }
   });
 
+  plan.camera = cameraPlan(model, moves);
+
   // A count rests into the next beats, but the next move's count never meets it: it leaves sooner.
   const counts = plan.counts;
   for (const c of counts) {
@@ -196,6 +261,91 @@ export const clipMotion = (model: ReplayModel): ClipMotion => {
   return plan;
 };
 
+/** What the camera's push-in really is on this board (see `PUSH_IN`). */
+const close = (zoom: number): number => 1 + (zoom - 1) * PUSH_IN;
+
+/**
+ * The camera, move by move, as the content engine moves it: in on the move as its tiles land, across
+ * the change while they land, and back out when the turn changes hands. A replay is much quicker than
+ * a clip, so the camera never moves faster than a clip's push-in does (`rate`): where a hand-over is
+ * too short to show the whole board, it steps back as far as it can and goes in again; within one
+ * turn it glides from move to move. The final position is always shown whole.
+ */
+const cameraPlan = (model: ReplayModel, moves: { beat: number; B: number; first: number; last: number; zoom: number; lead: string[]; all: string[] }[]): CamKey[] => {
+  const keys: CamKey[] = [{ at: 0, zoom: 1, focus: [] }];
+  const push = (k: CamKey) => {
+    const last = keys.at(-1)!;
+    if (k.at > last.at) keys.push(k);
+  };
+  /** The most the zoom may change over `ms` (a clip's push-in, 0.29 in 440 ms, with its easing). */
+  const rate = (ms: number) => Math.max(0, (MAX_ZOOM_STEP * ms) / 100);
+  const toward = (from: number, to: number, ms: number) => from + Math.sign(to - from) * Math.min(Math.abs(to - from), rate(ms));
+  const handOver = (from: number, to: number) => model.frames.some((f) => f.kind === 'turn' && f.index > from && f.index < to);
+  moves.forEach((mv, j) => {
+    const now = keys.at(-1)!;
+    const target = close(mv.zoom);
+    const window = mv.first - now.at;
+    const prev = moves[j - 1];
+    if (window > 0 && now.zoom > 1.001 && (!prev || handOver(prev.beat, mv.beat))) {
+      if (window >= 2 * PUNCH_MS) {
+        // room for the whole board: out, a breath, and in
+        push({ at: now.at + Math.min(BACK_MS, window - PUNCH_MS), zoom: 1, focus: [] });
+        push({ at: mv.first - PUNCH_MS, zoom: 1, focus: [] });
+        push({ at: mv.first, zoom: target, focus: mv.lead });
+      } else {
+        // a quick hand-over: step back as far as there is time for, then in on the new move
+        const half = window / 2;
+        const out = Math.max(1, now.zoom - rate(half));
+        push({ at: now.at + half, zoom: out, focus: [] });
+        push({ at: mv.first, zoom: toward(out, target, half), focus: mv.lead });
+      }
+    } else if (window > 0) push({ at: mv.first, zoom: toward(now.zoom, target, window), focus: mv.lead });
+    const here = keys.at(-1)!;
+    const drift = Math.max(here.at + 1, mv.last);
+    push({ at: drift, zoom: toward(here.zoom, close(mv.zoom * 0.96), drift - here.at), focus: mv.all });
+  });
+  // the final position, whole
+  const last = keys.at(-1)!;
+  if (last.zoom !== 1 || last.focus.length) {
+    const at = Math.min(Math.max(last.at, 0), model.totalMs - BACK_MS - 1);
+    push({ at: Math.max(at, last.at), zoom: last.zoom, focus: last.focus });
+    push({ at: Math.max(at, last.at) + BACK_MS, zoom: 1, focus: [] });
+  }
+  return keys;
+};
+
+/** The camera at replay time `t`: where it looks (eased between two poses) and how close it is. */
+export const cameraAt = (m: ClipMotion, t: number): { zoom: number; focus: string[]; from: string[]; mix: number } => {
+  const keys = m.camera;
+  let i = 0;
+  while (i + 1 < keys.length && keys[i + 1]!.at <= t) i++;
+  const a = keys[i]!;
+  const next = keys[i + 1];
+  if (!next || t < a.at) return { zoom: a.zoom, focus: a.focus, from: a.focus, mix: 1 };
+  const p = easeInOut((t - a.at) / Math.max(1, next.at - a.at));
+  return { zoom: a.zoom + (next.zoom - a.zoom) * p, focus: next.focus, from: a.focus, mix: p };
+};
+
+/** The press of every impact at `t`, summed (the clip's damped swing). */
+export const pressAt = (m: ClipMotion, t: number): number => {
+  let press = 0;
+  for (const sh of m.presses) {
+    const dt = t - sh.at;
+    if (dt >= 0 && dt < sh.ms) press += (1 - dt / sh.ms) ** 2 * sh.amp * Math.cos(dt / 44);
+  }
+  return press;
+};
+
+/** The light behind the board at `t` (the clip's flashes). */
+export const flareAt = (m: ClipMotion, t: number): number => {
+  let flare = 0;
+  for (const f of m.flashes) {
+    const dt = t - f.at;
+    if (dt >= 0 && dt < f.ms * 2.4) flare += f.alpha * 1.1 * (1 - dt / (f.ms * 2.4)) ** 2;
+  }
+  return flare;
+};
+
 /**
  * The stretches in which something on screen changes (replay ms, [from, to)), so the video samples
  * those at its frame rate and holds everything else as one long still.
@@ -208,5 +358,13 @@ export const busySpans = (model: ReplayModel): [number, number][] => {
     for (const t of c.ticks) spans.push([t.at, t.at + COUNT_ARRIVE_MS]);
     spans.push([c.out, c.gone]);
   }
+  for (let i = 1; i < m.camera.length; i++) {
+    const a = m.camera[i - 1]!;
+    const b = m.camera[i]!;
+    if (a.zoom !== b.zoom || a.focus.join() !== b.focus.join()) spans.push([a.at, b.at]);
+  }
+  for (const p of m.presses) spans.push([p.at, p.at + p.ms]);
+  for (const f of m.flashes) spans.push([f.at, f.at + f.ms * 2.4]);
+  for (const b of m.bursts) spans.push([b.at, b.at + BURST_MS]);
   return spans;
 };

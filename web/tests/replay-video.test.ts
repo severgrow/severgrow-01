@@ -237,10 +237,13 @@ describe('the moving video (fast .mp4 export)', () => {
     expect(end.board).toEqual(beat.board);
   });
 
-  it('a quiet stretch is one long still, not thirty pictures a second', async () => {
+  // (Owner, 2026-12-13: the replay moves like a content clip, camera included, so a match is filmed
+  // at the full rate nearly all the way through; the old "under 60% of 30 a second" cap went with it.
+  // What still holds: never more than 30 pictures a second, and a moment nothing moves in is one still.)
+  it('a quiet stretch is one long still, and nothing is ever drawn faster than thirty a second', async () => {
     const { motionFrames, VIDEO_FPS } = await import('../src/replay/frames.js');
     const frames = motionFrames(model);
-    expect(frames.length).toBeLessThan((model.totalMs / 1000) * VIDEO_FPS * 0.6);
+    expect(frames.length).toBeLessThanOrEqual(Math.ceil((model.totalMs / 1000) * VIDEO_FPS));
     expect(frames.some((f) => f.duration > 400)).toBe(true);
   });
 });

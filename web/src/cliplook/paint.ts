@@ -474,4 +474,4 @@ export const drawCardFace = (g: CanvasRenderingContext2D, faces: CardFaces, card
 /** The mark band's middle (for a line set beside the mark). */
 export const MARK_BAND_MIDDLE = BAND / 2;
 
-export { NAME_FACE, POINTS_FACE, NEUTRAL_INK, SHEEN, roundRect, drawLedLines, drawPlate, drawSheen, drawSiteName, drawWatermark, drawBackdrop, drawFlare, fitScale };
+export { NAME_FACE, POINTS_FACE, NEUTRAL_INK, SHEEN, rng, roundRect, drawLedLines, drawPlate, drawSheen, drawSiteName, drawWatermark, drawBackdrop, drawFlare, fitScale };
