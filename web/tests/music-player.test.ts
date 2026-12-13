@@ -2,7 +2,8 @@
 // as clips ... musical but lowkey, intruiguing but relaxing"). docs/MUSIC-ENGINE.md, idea 8: the
 // score is written one 32-second section ahead, off the page's thread, and the audio clock itself
 // places each section exactly after the one before. This file pins how that is driven:
-//   - nothing exists while Music is off (no worker, no audio nodes), and it is offered on /test only;
+//   - nothing exists while Music is off (no worker, no audio nodes), and it is offered wherever the game is
+//     (live since 2026-12-13);
 //   - no timers at all: a section's own ending asks for the one after next;
 //   - never more than two sections alive, never more than one being written;
 //   - a late section starts now and the rest follow it (a breath, never an overlap);
@@ -83,11 +84,13 @@ const setup = (o: { noWorker?: boolean } = {}) => {
 
 afterEach(() => { vi.restoreAllMocks(); });
 
-describe('the game\'s music is on /test only until the owner says otherwise', () => {
-  it('reads the route, like the other trials', () => {
+// THE OWNER CHANGED THE RULE (2026-12-13: "No music tho on live .com"): this pinned "on /test only
+// until the owner says otherwise". The music is offered everywhere the game is.
+describe('the game\'s music is live', () => {
+  it('no longer reads the route', () => {
     expect(musicOnRoute('/test/')).toBe(true);
-    expect(musicOnRoute('/')).toBe(false);
-    expect(musicOnRoute('/index.html')).toBe(false);
+    expect(musicOnRoute('/')).toBe(true);
+    expect(musicOnRoute('/index.html')).toBe(true);
   });
 });
 

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { SKINS_LIVE, onTestRoute, skinsOnRoute } from '../src/test-route.js';
 import { experimentalVisible } from '../src/experimental/mount.js';
 import { readableMoves } from '../src/readable/switch.js';
-import { musicOnRoute } from '../src/music/switch.js';
+import { MUSIC_LIVE, musicOnRoute } from '../src/music/switch.js';
 
 describe('features kept to /test', () => {
   it('knows the /test route and nothing else', () => {
@@ -33,13 +33,18 @@ describe('features kept to /test', () => {
     expect(readableMoves('/', '?readable')).toBe(false);
   });
 
-  // Owner, 2026-12-12: "Music engine expansion and implementing it in game as well as clips". The
-  // game's music is built and plays behind a Music switch, on /test until the owner has heard it.
-  it('keeps the game\'s music off live until the owner says so', () => {
+});
+
+// OWNER CHANGED THE RULE (2026-12-13, after the release that left it out: "No music tho on live
+// .com"): THE GAME'S MUSIC IS LIVE. Until that day this file pinned "the game's music stays off live
+// until the owner says so" (it read the route, like the trials above still do).
+describe('the game\'s music is live (owner, 2026-12-13)', () => {
+  it('is offered at the live address and on /test alike', () => {
+    expect(MUSIC_LIVE, 'the one switch: false puts the music back on /test only').toBe(true);
+    expect(musicOnRoute('/')).toBe(true);
+    expect(musicOnRoute('/index.html')).toBe(true);
     expect(musicOnRoute('/test/')).toBe(true);
     expect(musicOnRoute('/test')).toBe(true);
-    expect(musicOnRoute('/')).toBe(false);
-    expect(musicOnRoute('/testing/')).toBe(false);
   });
 });
 

@@ -1,6 +1,6 @@
 // THE GAME'S MUSIC FADER (owner, 2026-12-12 as a switch; 2026-12-13: "Sound and music should be
 // faders in settings in style of toggles, so people can adjust levels of music and sound fx").
-// On /test only, down (off) until the player raises it, remembered in its own key; with it down
+// Wherever the game is (live since 2026-12-13), down (off) until the player raises it, remembered in its own key; with it down
 // nothing is built. And the sound engine's side of it: the music starts with the player's first
 // touch, also with the game's own sounds switched off, never on an engine that is removed, the
 // fader's level is the music bus's volume, and the final turns and cuts reach it.
@@ -42,12 +42,16 @@ const mount = (o: { path?: string; store?: ReturnType<typeof memory> | null; hos
 };
 
 describe('the Music fader', () => {
-  it('is not there at the live address: no row, no player, nothing asked of the sound engine', () => {
-    for (const path of ['/', '/index.html', '/content/']) {
+  // THE OWNER CHANGED THE RULE (2026-12-13: "No music tho on live .com"): this pinned "is not
+  // there at the live address: no row, no player, nothing asked of the sound engine".
+  it('is there at the live address too, down until the player raises it, and asks nothing of the sound engine yet', () => {
+    for (const path of ['/', '/index.html']) {
       const m = mount({ path });
-      expect(m.music, path).toBeNull();
-      expect(m.host!.children, path).toHaveLength(0);
-      expect(m.sound.calls, path).toEqual([]);
+      expect(m.music, path).not.toBeNull();
+      expect(m.host!.children, path).toHaveLength(1);
+      expect(m.input!.value, path).toBe('0');
+      expect(m.music!.on(), path).toBe(false);
+      expect(m.sound.calls.filter((call) => call === 'music:true' || call === 'unlock'), path).toEqual([]);
     }
   });
 

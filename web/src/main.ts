@@ -2161,7 +2161,7 @@ function setSound(on: boolean) {
     sound.press();
   }
 }
-// The game's music (on /test only; mounted below, null everywhere else).
+// The game's music (mounted below; null only where sound is removed).
 let music: ReturnType<typeof mountMusic> = null;
 // THE KEY SWITCHES EVERYTHING (owner, 2026-12-13: "should switch off both fx and music"): it reads
 // and sets the game's sounds and the music, each through its own path.
@@ -2179,7 +2179,7 @@ liftBootCover({ reduceMotion: settings.reduceMotion });
 sound.setEffects(settings.effects);
 sound.setMix(settings);
 sound.musicOn = settings.music;
-// The game's music, on /test only (music/switch.ts): a Music switch in the Sound group, off until the
+// The game's music (music/switch.ts; live since 2026-12-13): a Music fader in the Sound group, down until the
 // player turns it on. null everywhere else: no row, no player, nothing asked of the sound engine.
 music = mountMusic({
   sound, host: soundRemoved() ? null : document.getElementById('sound-settings'),
