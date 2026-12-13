@@ -224,6 +224,8 @@ jobs:
           # The phone's Back closes the open sheet first (owner, 2026-12-04).
           - { suite: back-gesture, artifact: futa05-sphere }
           - { suite: back-gesture-ios, artifact: futa05-sphere }
+          # The way out of a window is never under the notch or the logo (owner, 2026-12-12).
+          - { suite: notch-clearance, artifact: futa05-sphere }
           # Performance pass (2026-12-05): the stars behind the menus are drawn on screen, never copied.
           - { suite: space-backdrop, artifact: futa05-sphere }
           - { suite: space-backdrop-ios, artifact: futa05-sphere }

@@ -187,7 +187,8 @@ describe('the workflows use it', () => {
     // 27 since 2026-12-05: space-backdrop and space-backdrop-ios joined (the stars are never copied).
     // 28 since 2026-12-08: planet-skins-live joined (skins are live: the planet proof at the live address).
     // 30 since 2026-12-12: music and music-ios joined (the game's music, on /test only: owner, 2026-12-12).
-    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(30);
+    // 31 since 2026-12-12: notch-clearance joined (a window's Close key is never under the notch or the logo).
+    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(31);
     // 22 since 2026-12-05: tap-budget joined (redraws and page changes per tap, performance pass).
     expect(job(ci, 'browser-release').match(/- \{ suite: /g)?.length).toBe(22);
   });

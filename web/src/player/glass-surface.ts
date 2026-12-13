@@ -7,6 +7,7 @@ import { cardFace, suitClass } from '../ui/effects.js';
 import { INTEL, RESULT } from '../../../src/strings.js';
 import glassCss from './glass-surface.css?inline';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
+import { belowTheMark } from './clear-of-mark.js';
 
 export type FocusShape = 'hex' | 'card' | 'pill' | 'none';
 export type TutorialWindowButtons = {
@@ -503,11 +504,20 @@ export const mountGlassSurface = (onClose: () => void) => {
     clearTutorialReserve();
     const d = rectOf(dock);
     const lift = mode === 'intel' ? Math.min(INTEL_LIFT, Math.max(0, Math.round(d.top - 8))) : 0;
-    styleIfChanged(panel, 'left', `${Math.max(6, d.left + 6)}px`);
-    styleIfChanged(panel, 'width', `${Math.max(0, Math.min(innerWidth - 12, d.width - 12))}px`);
+    const wanted = {
+      left: Math.max(6, d.left + 6), width: Math.max(0, Math.min(innerWidth - 12, d.width - 12)),
+      top: Math.max(6, d.top + 4 - lift),
+      height: Math.max(140, Math.min(innerHeight - d.top - 8 + lift, d.height - 8 + lift, innerHeight - 12)),
+    };
+    // The reading sheet carries a Close key in its top corner. With the phone on its side the
+    // cockpit fills the right-hand column, whose top corner is the logo's: the key was drawn under
+    // it. Read with the dock's box, before anything is written.
+    const box = mode === 'intel' ? belowTheMark(wanted, document.getElementById('hud-brand')?.getBoundingClientRect()) : wanted;
+    styleIfChanged(panel, 'left', `${box.left}px`);
+    styleIfChanged(panel, 'width', `${box.width}px`);
     styleIfChanged(panel, 'max-width', '');
-    styleIfChanged(panel, 'top', `${Math.max(6, d.top + 4 - lift)}px`);
-    styleIfChanged(panel, 'height', `${Math.max(140, Math.min(innerHeight - d.top - 8 + lift, d.height - 8 + lift, innerHeight - 12))}px`);
+    styleIfChanged(panel, 'top', `${box.top}px`);
+    styleIfChanged(panel, 'height', `${box.height}px`);
     styleIfChanged(panel, 'bottom', '');
     styleIfChanged(panel, 'transform', '');
   };

@@ -9,6 +9,25 @@
      tint, a light blur. Every panel that floats over the game or a menu uses these two tokens. */
   --dark-glass: rgba(8, 10, 10, 0.42);
   --dark-glass-blur: blur(9px) saturate(1.05);
+  /* THE WAY OUT IS NEVER UNDER THE NOTCH (owner, 2026-12-12: "x button that closes current window
+     ... on iPhone 15 pro it could be behind the notch and not visible - player is stuck"). Floating
+     windows used to be capped at "the screen minus 20px", which forgets that a notched phone's
+     installed app keeps them above the home bar (34px) and below the Dynamic Island (59px): a
+     window with a lot in it (a long history, Settings in large text) grew past the top of the
+     screen and took its Close key with it. Every window's height cap now comes from these two:
+     --window-max-h for a plate that stands on the bottom edge, --dialog-max-h for one centred on
+     the screen (it gives up the larger inset on BOTH sides, since centring cannot favour one).
+     Under a notch the window also keeps 8px of air below it: a 44px Close key stands a little
+     proud of its title bar, and a plate flush against the Dynamic Island reads as a mistake.
+     With no notch they are exactly the old 20px / 32px. Never cap a window with a bare
+     "100dvh - Npx" again (web/tests/window-safe-area.test.ts, web/e2e/notch-clearance.ts). */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* --window-top-clear is the corner logo's foot plus 8px, set only while the logo shows
+     (player/branding.css): the logo is drawn above every window and takes no taps, so a full-width
+     plate that climbed into its corner had a Close key that worked but could not be seen. */
+  --window-max-h: calc(100dvh - max(10px, var(--safe-top) + 8px, var(--window-top-clear, 0px)) - max(10px, var(--safe-bottom)));
+  --dialog-max-h: calc(100dvh - 2 * max(16px, var(--safe-top) + 8px, var(--safe-bottom)));
   /* What a panel's backdrop does to the screen behind it: blurred, darkened, a touch less colour. */
   --veil: blur(7px) brightness(0.58) saturate(0.85);
   /* The invitations (install / its own window, keep your progress): the game behind them is only a
@@ -2331,7 +2350,7 @@ html.backdrop-held :is(#game, #menu, #texture, #spores, #futa04-ambient-light) *
   -webkit-backdrop-filter: var(--dark-glass-blur);
   backdrop-filter: var(--dark-glass-blur);
   /* A pause panel is brief by design: let it use the screen rather than scroll. */
-  max-height: 94dvh;
+  max-height: min(94dvh, var(--window-max-h));
   /* The panel rises in on the acknowledgement beat; translate and opacity only. */
   animation: gm-panel-in var(--dur-quick) var(--ease-standard) both;
 }
@@ -2682,7 +2701,8 @@ html.backdrop-held :is(#game, #menu, #texture, #spores, #futa04-ambient-light) *
 @media (max-height: 520px) and (min-width: 560px) {
   #sheet-menu {
     --gm-pad: 18px;
-    max-height: 94dvh;
+    /* centred here: it must clear the larger inset on both sides (94dvh when there is no notch) */
+    max-height: min(94dvh, calc(100dvh - 2 * max(var(--safe-top), var(--safe-bottom))));
     padding-top: 10px;
   }
   /* Wide screens turn every sheet into a centred dialog; the pause panel keeps its own top edge. */
@@ -2790,7 +2810,7 @@ html.futasaku-product #profile-scrim { background: color-mix(in srgb, var(--c-bg
      now the same three values as the pause plate and the challenge card. */
   background: var(--dark-glass);
   /* Five short lines always fit; the cap is honesty about being a brief sheet, not a scroll area. */
-  max-height: 94dvh;
+  max-height: min(94dvh, var(--window-max-h));
   animation: gm-panel-in var(--dur-quick) var(--ease-standard) both;
 }
 .reduce-motion #sheet-profile,
@@ -8123,7 +8143,7 @@ body.paused .corner-tools {
   bottom: max(10px, env(safe-area-inset-bottom));
   width: min(400px, calc(100vw - 20px));
   transform: translateX(-50%);
-  max-height: calc(100dvh - 20px);
+  max-height: var(--window-max-h);
   border: 1px solid color-mix(in srgb, var(--c-line) 90%, transparent);
   border-radius: 14px;
   padding: 4px 16px max(14px, env(safe-area-inset-bottom));
@@ -8182,7 +8202,7 @@ body.result .corner-tools {
 #gameover .go-card {
   position: relative;
   width: min(440px, 100%);
-  max-height: calc(100dvh - 24px);
+  max-height: calc(100dvh - max(12px, var(--safe-top)) - max(12px, var(--safe-bottom)));
   /* The lockup's own air, above and below (owner review, 2026-10-23). The plate used to give the
      words 20px above and then run straight into a five-key column, so the result read as sitting
      high inside its own frame. It now takes a little more air above the lockup and a little more
@@ -8536,7 +8556,7 @@ body.result .corner-tools {
     column-gap: 20px;
     align-items: start;
     width: min(720px, 100%);
-    max-height: calc(100dvh - 16px);
+    max-height: calc(100dvh - max(8px, var(--safe-top)) - max(8px, var(--safe-bottom)));
     padding: 14px 16px 12px;
   }
   #gameover .go-summary {
@@ -9328,7 +9348,7 @@ html.futasaku-product .sheet:not(#sheet-menu):not(.confirm-sheet) {
   left: 10px;
   right: 10px;
   bottom: max(10px, env(safe-area-inset-bottom));
-  max-height: calc(100dvh - 20px);
+  max-height: var(--window-max-h);
   /* The corner is the family's, and only the family's (see the "NO FRAME" rule below): a floating
      plate earns its edge clearance from `left/right/bottom`, never from a second, rounder corner.
      This rule used to set `calc(var(--radius) * 2)` (32px at the product's 16px radius) and so beat
@@ -9346,7 +9366,7 @@ html.futasaku-product .sheet::before {
     left: 50%;
     right: auto;
     bottom: auto;
-    max-height: calc(100dvh - 32px);
+    max-height: var(--dialog-max-h);
   }
 }
 /* Let reading and records use a desktop window without stretching the compact action dialogs. */
@@ -9509,7 +9529,7 @@ html.futasaku-product #install-prompt .install-sheet .btn.ghost {
 @media (orientation: landscape) and (max-height: 560px) {
   html.futasaku-product #install-prompt > .install-sheet.sheet {
     padding: 16px 18px;
-    max-height: calc(100dvh - 20px);
+    max-height: calc(100dvh - 2 * max(10px, var(--safe-top), var(--safe-bottom)));
     overflow-y: auto;
   }
   html.futasaku-product #install-prompt .sheet-body { margin-top: 10px; gap: 10px; }
@@ -9639,7 +9659,7 @@ html.futasaku-product #sheet-settings::-webkit-scrollbar-thumb {
        margin around the plate (16px above and below becomes 8px), never from a target. */
   }
   /* (the same weight as the shared dialog rule that sets `100dvh - 32px`, and after it) */
-  html.futasaku-product #sheet-settings.sheet:not(#sheet-menu):not(.confirm-sheet) { max-height: calc(100dvh - 16px); }
+  html.futasaku-product #sheet-settings.sheet:not(#sheet-menu):not(.confirm-sheet) { max-height: calc(100dvh - 2 * max(8px, var(--safe-top), var(--safe-bottom))); }
   /* Every row in this sheet already names itself ("Sound", "Large text", "Hand side"), so the
      group headings are pure overhead at 390px tall. Dropping them is what makes the whole plate
      fit without a scroll, and it takes nothing from any control. */

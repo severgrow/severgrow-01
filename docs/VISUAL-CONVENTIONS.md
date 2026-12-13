@@ -154,6 +154,29 @@ anywhere else) - id remove and not add in new windoows iin future"*.
   through the glass) survives this rule; re-measure that defect before making such a surface
   translucent again.
 
+## The way out is never hidden — 12 December 2026
+
+Owner: "Make sure x button that closes current window is visible on all phones, on iPhone 15 pro it
+could be behind the notch and not visible - player is stuck can't go back - should never happen."
+
+- Never cap a window with a bare `100dvh - Npx`. Use `--window-max-h` (a plate that stands on the
+  bottom edge) or `--dialog-max-h` (a plate centred on the screen), both in `style.css`. They give
+  up the notch, the home bar and, while the corner logo shows, the logo's corner
+  (`--window-top-clear`, `player/branding.css`). Without a notch they equal the old 20px / 32px.
+- A window that can scroll keeps its Close key in a sticky title bar, or keeps its action row in
+  view (the report form on a phone held sideways).
+- The corner logo is drawn above every window and takes no taps. Nothing a player must press may sit
+  under it.
+- A window PLACED BY SCRIPT (the in-match Rules sheet, `player/glass-surface.ts`) asks
+  `belowTheMark()` (`player/clear-of-mark.ts`) where to stand: with the phone on its side that sheet
+  shared the logo's corner and its Close key was drawn under the logo.
+- Proof: `web/e2e/notch-clearance.ts` gives Chromium an iPhone 15 Pro notch (upright: 59px above,
+  34px below; on its side: 59px each side, 21px below) and also runs a small phone with no notch
+  (360x640). It opens every window the offline game can reach, overfills it, and requires a Close or
+  Back key that is inside the safe area, hittable and not under the logo.
+  `web/tests/window-safe-area.test.ts` keeps the bare cap out of every stylesheet and
+  `web/tests/clear-of-mark.test.ts` pins the script-placed rule. A new window joins that suite.
+
 ## Motion — what the numbers are now
 
 The earlier note in this file (150/100ms, 4px travel, .996 start scale) describes a SHEET's arrival

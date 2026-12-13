@@ -203,7 +203,10 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
     territory-menu, territory-gestures, territory-gestures-ios, sphere-test, sphere-test-ios,
     planet-matte, planet-login(-ios), cold-start-slow, cold-start-slow-ios, back-gesture(-ios),
     space-backdrop(-ios) (performance pass, 2026-12-05: opening PLAY copies no screen-sized picture,
-    and the stars show on screen).
+    and the stars show on screen), notch-clearance (owner, 2026-12-12: with a simulated iPhone 15 Pro
+    notch, upright and on its side, and on a small phone with no notch, every window keeps a Close
+    or Back key inside the safe area and out from under the corner logo, even when the window is
+    far fuller than it will ever be).
   - **`browser-release` (`futa0.5-online` push, PRs into it, or workflow_dispatch):** also
     futa04-tutorial-intel, futa04-tutorial-lock, futa04-lesson-9-free, cut-severe,
     territory-challenges, living-territory, living-territory-ios, territory-final-polish, and

@@ -84,7 +84,7 @@ const G_LOGO = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 4
 const CSS = `
 ${glassBaseCss('.acct-glass')}
 .acct-glass { font-size:.8125rem; z-index:95; left:50%; top:50%; transform:translate(-50%,-50%); width:min(400px, calc(100vw - 32px));
-  max-height:calc(100dvh - 32px); overflow:auto; padding:18px 16px 16px; background:rgba(8,10,10,.88); display:flex; flex-direction:column; gap:12px; }
+  max-height:var(--dialog-max-h, calc(100dvh - 32px)); overflow:auto; padding:18px 16px 16px; background:rgba(8,10,10,.88); display:flex; flex-direction:column; gap:12px; }
 .acct-glass[hidden], .acct-scrim[hidden], .acct-toast[hidden], [data-acct][hidden] { display:none !important; }
 .acct-scrim { position:fixed; inset:0; z-index:94; background:rgba(4,6,5,.5); }
 #acct-google-return { z-index:97; }

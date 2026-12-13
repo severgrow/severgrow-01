@@ -48,6 +48,16 @@ html.futa04-branding #hud-brand {
   pointer-events: none;
   user-select: none;
 }
+/* A WINDOW NEVER CLIMBS ONTO THE CORNER MARK (owner, 2026-12-12: "x button that closes current
+   window ... not visible - player is stuck"). The mark sits above every window on purpose (it stays
+   sharp over the veiled match), so a window tall enough to reach this corner drew its Close key
+   underneath it. While the mark shows, the windows' shared height cap (--window-max-h, style.css)
+   stops them 8px below the mark's foot: the same clearance the chat panel measures for itself. */
+html.futa04-branding.brand-mark {
+  --window-top-clear: calc(var(--futasaku-logo-top, 16px) + var(--futasaku-logo-height, 22px) + 8px);
+}
+html.futa04-branding.brand-mark.has-online-screen,
+html.futa04-branding.brand-mark.has-install-prompt { --window-top-clear: 0px; }
 html.futa04-branding:not(.brand-mark) #hud-brand { display: none; }
 html.futa04-branding.has-online-screen:not(#no-has):not(.no-has) #hud-brand { display:none !important; }
 html.futa04-branding.has-install-prompt:not(#no-has) #hud-brand { display: none; }

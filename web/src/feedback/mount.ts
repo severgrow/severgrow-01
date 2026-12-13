@@ -163,7 +163,7 @@ const send = async (api: string, p: FeedbackPayload): Promise<'ok' | 'retry' | '
 const CSS = `
 ${glassBaseCss('.fb-glass')}
 .fb-glass { z-index:95; left:50%; top:50%; transform:translate(-50%,-50%); width:min(420px, calc(100vw - 32px));
-  max-height:calc(100dvh - 32px); overflow:auto; padding:16px; background:rgba(8,10,10,.86); display:flex; flex-direction:column; gap:10px; }
+  max-height:var(--dialog-max-h, calc(100dvh - 32px)); overflow:auto; padding:16px; background:rgba(8,10,10,.86); display:flex; flex-direction:column; gap:10px; }
 .fb-glass[hidden], .fb-scrim[hidden] { display:none !important; }
 .fb-scrim { position:fixed; inset:0; z-index:94; background:rgba(4,6,5,.45); }
 .fb-glass h2 { margin:0; font:700 17px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.04em; color:#f6ecd8; }
@@ -179,6 +179,10 @@ ${glassBaseCss('.fb-glass')}
      keyboard closes. Every text-entry control in this app must therefore be at least 16px. */
   font:400 16px/1.4 var(--font-ui,'Fragment Mono',ui-monospace,monospace); }
 .fb-glass .fb-actions { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+/* On a phone held sideways the form is taller than the screen and scrolls: Cancel and Send stay in
+   view at its foot instead of waiting below the fold (owner, 2026-12-12: a window's way out must
+   never be hidden). Same box as at rest: the negative margin and the padding cancel out. */
+@media (max-height:520px) { .fb-glass .fb-actions { position:sticky; bottom:0; margin:-8px -16px -16px; padding:8px 16px 16px; background:#0b0d0d; } }
 .fb-glass .fb-actions button, .fb-glass .fb-link { min-height:44px; min-width:44px; padding:0 14px; border-radius:10px; cursor:pointer;
   border:1px solid rgba(214,204,177,.25); background:rgba(242, 237, 228,.04); color:#f0e9dc; font:700 14px/1 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.06em; }
 .fb-glass .fb-actions button.primary { background:#8fbf6a; border-color:#8fbf6a; color:#0d100d; }
