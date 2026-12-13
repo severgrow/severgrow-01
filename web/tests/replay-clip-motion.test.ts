@@ -247,3 +247,40 @@ describe('the video moves only while something moves', () => {
     }
   });
 });
+
+describe('the score rolls as the tiles land, as in a clip', () => {
+  const model = buildReplay(input());
+  const frames = motionFrames(model);
+  const m = clipMotion(model);
+  const between = (x: number, a: number, b: number) => Math.min(Math.max(x, Math.min(a, b)), Math.max(a, b));
+
+  it('a move’s last picture shows the score after it (the replay’s own score for that beat)', () => {
+    for (const beat of model.frames) {
+      const pics = frames.filter((f) => f.step.index === beat.index && !f.step.end);
+      if (pics.length) expect(pics.at(-1)!.score).toEqual(beat.scores);
+    }
+  });
+
+  it('it steps with the count, one tile at a time, and never past the move’s real score', () => {
+    let rolled = 0;
+    for (const f of frames) {
+      if (f.step.end || f.step.index < 0) continue;
+      const beat = model.frames[f.step.index]!;
+      const stage = m.stages.get(beat.index);
+      // (only the pictures of a move in motion: the settled picture shows the beat's own score)
+      if (!stage || !f.keys) continue;
+      const before = beat.index > 0 ? model.frames[beat.index - 1]!.scores : model.from.scores;
+      for (const side of [0, 1] as const) {
+        const count = m.counts.find((c) => c.beat === beat.index && c.side === side);
+        if (!count) {
+          expect(f.score[side]).toBe(beat.scores[side]);
+          continue;
+        }
+        const counted = count.ticks.filter((k) => k.at <= f.t).at(-1)?.n ?? 0;
+        expect(f.score[side]).toBe(between(before[side] + counted, before[side], beat.scores[side]));
+        if (f.score[side] !== before[side] && f.score[side] !== beat.scores[side]) rolled++;
+      }
+    }
+    expect(rolled).toBeGreaterThan(0);
+  });
+});

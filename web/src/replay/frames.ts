@@ -130,6 +130,8 @@ export type MotionFrame = {
   t: number;
   /** The board to paint: tiles not yet arrived still show what was there before. */
   board: Record<string, Tile | null>;
+  /** The score on the display: it rolls with the count while a move lands (as a clip's does). */
+  score: [number, number];
   motion: Record<string, TileMotion>;
   /** A moving picture: the cells that change during its beat (the rest of the beat holds still). */
   keys?: string[];
@@ -176,11 +178,22 @@ export const motionFrames = (model: ReplayModel, fps = VIDEO_FPS): MotionFrame[]
     const moments = [...times].filter((t) => t < slot(s1) || t === slot(s0)).sort((x, y) => x - y);
     const movingTo = stage ? s0 + stage.moving : s0;
     const keys = stage ? [...new Set([...stage.tiles.map((x) => x.key), ...(frame!.strike?.area ?? [])])] : [];
+    const settled = videoFrameData(model, step.index, step.end).score;
+    const was = step.index > 0 ? model.frames[step.index - 1]!.scores : model.from.scores;
+    const counts = stage ? cues.counts.filter((c) => c.beat === frame!.index) : [];
     for (const at of moments) {
       const t = Math.max(at, s0);
-      if (!stage || t >= movingTo) {
-        out.push({ step, at, duration: 0, t: at, board: after, motion: {} });
+      // (the slot the motion ends on is the beat's settled picture, even when it rounds a hair early)
+      if (!stage || t >= movingTo || at >= slot(movingTo)) {
+        out.push({ step, at, duration: 0, t: at, board: after, score: [settled[0], settled[1]], motion: {} });
         continue;
+      }
+      // the display counts with the tiles: the score before the move plus what has landed so far,
+      // never past the beat's own score (a side the beat does not count shows that score at once)
+      const score: [number, number] = [settled[0], settled[1]];
+      for (const c of counts) {
+        const n = was[c.side] + (c.ticks.filter((k) => k.at <= t).at(-1)?.n ?? 0);
+        score[c.side] = Math.min(Math.max(n, Math.min(was[c.side], settled[c.side])), Math.max(was[c.side], settled[c.side]));
       }
       const board: Record<string, Tile | null> = { ...after };
       const motion: Record<string, TileMotion> = {};
@@ -197,7 +210,7 @@ export const motionFrames = (model: ReplayModel, fps = VIDEO_FPS): MotionFrame[]
       }
       const strikeP = (t - s0) / step.duration;
       out.push({
-        step, at, duration: 0, t: at, board, motion, keys,
+        step, at, duration: 0, t: at, board, score, motion, keys,
         ...(frame!.strike && strikeP < STRIKE_TIMING.burstEnd ? { strike: { s: frame!.strike, p: strikeP } } : {}),
       });
     }
@@ -236,8 +249,8 @@ export const paintMotionFrameCached = (
 ): HTMLCanvasElement => {
   const cues = clipCuesAt(model, f.t);
   if (!f.keys?.length && !cues) return paintMotionFrame(canvas, model, f, filmGain);
-  const data = { ...videoFrameData(model, f.step.index, f.step.end), board: f.board };
-  const key = `${f.step.index}|${f.step.end}|${(f.keys ?? []).join(' ')}`;
+  const data = { ...videoFrameData(model, f.step.index, f.step.end), board: f.board, score: f.score };
+  const key = `${f.step.index}|${f.step.end}|${f.score.join(':')}|${(f.keys ?? []).join(' ')}`;
   if (cache.key !== key) {
     const bare = { ...f.board };
     for (const k of f.keys ?? []) bare[k] = null;
@@ -269,7 +282,7 @@ const paintStrikeOver = (g: CanvasRenderingContext2D, data: PosterData, strike: 
 
 /** Paint one moving frame (the same painter as every other picture of the match). */
 export const paintMotionFrame = (canvas: HTMLCanvasElement, model: ReplayModel, f: MotionFrame, filmGain = 1): HTMLCanvasElement => {
-  const data = { ...videoFrameData(model, f.step.index, f.step.end), board: f.board };
+  const data = { ...videoFrameData(model, f.step.index, f.step.end), board: f.board, score: f.score };
   const plain = !f.strike && !clipCuesAt(model, f.t);
   drawReplayPoster(data, canvas, videoTurn(model, f.step), f.motion, { ...videoMoment(model, f.step), filmGain }, plain);
   if (!plain) finishFrame(canvas.getContext('2d')!, model, data, f, filmGain);
