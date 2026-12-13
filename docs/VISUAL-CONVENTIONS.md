@@ -255,6 +255,52 @@ Proof: `web/tests/light-kit.test.ts` (the kit's own text) and `web/e2e/light-kit
 game, CI; also run on the iPhone engine with `PW_ENGINE=webkit`). Paint cost against the old finish
 is recorded in `docs/PERFORMANCE-RELIABILITY-2026-11.md`.
 
+## Light, not ink — 13 December 2026
+
+Owner: "Red outline around a tile that bomb is about to be used for - and any similar 2d lines ---
+looks to cheap - has to be more modern, more elegant", and of the Territory heartbeat: "looks like a
+2d snake painted in paint ms".
+
+**The rule.** Nothing on the board is drawn as a flat line of one colour and one width. What the
+board points at, and what moves across it, is light: it has a bright side and a quiet side, and it
+fades out instead of ending.
+
+**A tile the board points at** (`web/src/ui/tile-cue.ts`, styles in the "TILE CUES" block of
+`web/src/player/smart-cockpit-2.css`) wears, in the colour its meaning already had (cream grow,
+green strengthen, aqua Bloom, ember take, cut, Bomb and Blast):
+
+- a **well**: colour pooled at the tile's edge and empty in the middle, so the picture and the
+  number stay clear;
+- a **rim lit from above**: brightest at the top, deeper at the foot, the same lamp as every key
+  (Shadow and light, above);
+- on the one chosen tile, a **halo** behind it and, when the move destroys what is there, **corner
+  brackets** that close in once. "This will be destroyed" is a shape as well as a colour.
+
+The same light is used by: legal tiles, the tile a card is held over, previews, the tiles a cut or a
+Blast would take, a Bloom while it is being painted, the Blast's own target (ember, never the
+Bloom's aqua, whether it is hovered or carried) and the keyboard's place on the board (a lit rim
+with a halo, no dashes).
+
+**What moves** (`web/src/ui/territory-pulse.ts`, `web/src/style.css`): the Territory heartbeat is a
+small seed of light with a bright head and a tail that fades to nothing, stretching as it travels
+and gathering as it arrives. The idle glint on a tile is a fine four-point sparkle; the Bomb's
+ember is a soft mote. None of them has an outline.
+
+**How it stays cheap.**
+
+- The gradients are built once per board (`mountCueDefs`, and one per owner for the heartbeat) and
+  handed to the styles by name. A cue is a fill and a stroke on a path that was there already.
+- A halo is three stacked strokes. **No filter, no blur, no shadow** on anything on the board.
+- Motion is `transform` and `opacity` only, with the same keyframes for every element, so it runs
+  off the page; a moving light's colour never changes while it moves.
+- New cues take a kind from `tile-cue.ts`; they do not write their own colour or dash.
+
+Dashes are left only where they mean "not yet": the loss badge's ring in the base look and the
+first-lesson ring were not restyled in this pass.
+
+Proof: `web/tests/tile-cue.test.ts`, `web/tests/territory-pulse.test.ts`. Cost while waiting is
+recorded in `docs/PERFORMANCE-RELIABILITY-2026-11.md`.
+
 ## Motion — what the numbers are now
 
 The earlier note in this file (150/100ms, 4px travel, .996 start scale) describes a SHEET's arrival

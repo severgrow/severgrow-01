@@ -7,14 +7,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  BRANCH_DASH, BRANCH_UNITS, LIGHT_GLOW, TERRITORY_LIGHT_ID, branchFrame, lightKeyframes, lightLeadMs, startTerritoryLight,
+  BRANCH_UNITS, HEARTBEAT_FOCUS, LIGHT_GLOW, SEED, TERRITORY_LIGHT_ID, branchFrame, heartbeatStops, lightKeyframes, lightLeadMs, startTerritoryLight,
 } from '../src/ui/territory-pulse.js';
 import { RESTING_LOOPS } from '../src/ui/idle-sleep.js';
 
 const SRC = join(__dirname, '../src');
 const read = (path: string) => readFileSync(join(SRC, path), 'utf8');
 
-describe('heartbeat branch: a short dash that slides, in a frame laid along the branch', () => {
+describe('heartbeat branch: a seed of light that glides, in a frame laid along the branch', () => {
   it('the frame starts at the first tile, points at the second and makes the branch 100 units long', () => {
     const a = { x: 10, y: 20 };
     const b = { x: 10 + 30, y: 20 + 40 }; // 50 long
@@ -22,9 +22,43 @@ describe('heartbeat branch: a short dash that slides, in a frame laid along the 
     expect(frame.scale).toBeCloseTo(50 / BRANCH_UNITS, 6);
     expect(frame.transform).toBe('translate(10.00,20.00) rotate(53.13) scale(0.5000)');
   });
-  it('the dash is the same share of the branch as before (13 of 100)', () => {
-    expect(BRANCH_DASH).toBe(13);
+  // Owner, 2026-12-13: the travelling dash "looks like a 2d snake painted in paint ms ... Make it look
+  // beautiful". It is no longer a stroke at all (this test pinned "13 of 100, a dash" before).
+  it('THE HEARTBEAT IS LIGHT: a soft seed, longer than it is wide, never a drawn line', () => {
     expect(BRANCH_UNITS).toBe(100);
+    expect(SEED.reach).toBeGreaterThanOrEqual(12);
+    expect(SEED.reach).toBeLessThanOrEqual(20);
+    expect(SEED.halfWidth).toBeGreaterThanOrEqual(2.4);
+    expect(SEED.halfWidth).toBeLessThanOrEqual(4.5);
+    // On the board a branch is about 52 units long: the seed is at least twice as long as wide.
+    expect((SEED.reach * 0.52) / SEED.halfWidth).toBeGreaterThanOrEqual(2);
+  });
+  it('bright in the middle and gone at the edge, in the colour of the land it runs through', () => {
+    const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    for (const owner of [0, 1] as const) {
+      const stops = heartbeatStops(owner);
+      expect(stops[0]!.offset).toBe(0);
+      expect(stops[0]!.opacity).toBeGreaterThanOrEqual(0.85);
+      expect(stops.at(-1)!.offset).toBe(1);
+      expect(stops.at(-1)!.opacity).toBe(0);
+      for (let i = 1; i < stops.length; i++) expect(stops[i]!.opacity).toBeLessThan(stops[i - 1]!.opacity);
+      for (const stop of stops) {
+        expect(stop.colour).toMatch(/^#[0-9a-f]{6}$/);
+        expect(stop.colour).not.toBe('#ffffff');
+      }
+    }
+    // the tree's land is green-cream, the volcano's is ember
+    const [gr, gg, gb] = channels(heartbeatStops(0).at(-1)!.colour);
+    expect(gg!).toBeGreaterThan(gr!);
+    expect(gg!).toBeGreaterThan(gb!);
+    const [er, eg, eb] = channels(heartbeatStops(1).at(-1)!.colour);
+    expect(er!).toBeGreaterThan(eg!);
+    expect(eg!).toBeGreaterThan(eb!);
+  });
+  it('is brightest toward the way it travels, with the longer fade behind it', () => {
+    expect(HEARTBEAT_FOCUS.fx).toBeGreaterThan(HEARTBEAT_FOCUS.cx);
+    expect(HEARTBEAT_FOCUS.cx).toBeGreaterThanOrEqual(0.5);
+    expect(HEARTBEAT_FOCUS.fx).toBeLessThan(0.85);
   });
   it('a branch of no length still gives a usable frame (never a division by zero)', () => {
     const frame = branchFrame({ x: 5, y: 5 }, { x: 5, y: 5 });
@@ -105,7 +139,23 @@ describe('the board draws both effects in the cheap form', () => {
     expect(body).toMatch(/translateX\(100px\)/);
     const rule = css.slice(css.indexOf('.territory-branch {'), at);
     expect(rule).not.toMatch(/stroke-dasharray|stroke-dashoffset/);
-    expect(rule).toMatch(/stroke-width:\s*calc\(1\.8px \/ var\(--k, 1\)\)/);
-    expect(rule).toMatch(/stroke-width:\s*calc\(1\.55px \/ var\(--k, 1\)\)/);
+    // no line is drawn any more: nothing to give a width, a cap or a colour to
+    expect(rule).toMatch(/stroke:\s*none/);
+    expect(rule).not.toMatch(/stroke-width|stroke-linecap|filter:/);
+  });
+  it('the seed stretches as it glides and gathers as it lands (still transform and opacity only)', () => {
+    const css = read('style.css');
+    const at = css.indexOf('@keyframes territory-heartbeat');
+    const body = css.slice(at, css.indexOf('\n}', at));
+    const scales = [...body.matchAll(/translateX\((\d+)(?:px)?\) scaleX\(([\d.]+)\)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    expect(scales.map((x) => x[0])).toEqual([0, 50, 100]);
+    expect(scales[0]![1]).toBeLessThan(1);
+    expect(scales[1]![1]).toBeGreaterThan(1);
+    expect(scales[2]![1]).toBeLessThan(1);
+  });
+  it('the board draws each branch as a filled ellipse wearing that light', () => {
+    expect(pulses).toMatch(/el\('ellipse',\s*\{[^}]*rx:\s*SEED\.reach[^}]*class:\s*`territory-branch p\$\{owner\}`/);
+    expect(pulses).toMatch(/heartbeatStops\(owner\)/);
+    expect(pulses).not.toMatch(/M0,0L/);
   });
 });

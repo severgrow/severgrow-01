@@ -461,69 +461,108 @@ html.futa04-information #board .l-over .target-invite:is(.kind-replace,.kind-fru
 }
 @media (prefers-reduced-motion:reduce) { html.futa04-information #board .l-over .target-invite { animation:none; opacity:0; } }
 html.futa04-information.reduce-motion #board .l-over .target-invite { animation:none; opacity:0; }
+/* TILE CUES ARE LIGHT, NOT INK (owner, 2026-12-13: the flat one-colour outline around a tile a Bomb
+   is about to be used on "looks too cheap ... more modern, more elegant"). One family for every
+   tile the board points at, in the colour its meaning already has (cream a one-tile Grow, green
+   yours, aqua a Bloom, ember a take, a cut or a Bomb):
+   - the WELL is a glow pooled at the tile's edge and empty in the middle (--cue-well-*), so the
+     picture and its number stay clear;
+   - the RIM is a hairline lit from above (--cue-rim-*), round at the corners, never dashed;
+   - the ONE chosen tile also gets a soft halo behind it (.cue-halo, three stacked strokes) and,
+     when the move destroys what is there, corner brackets (.cue-brackets) that lock on once.
+   The gradients are built per board by ui/tile-cue.ts; the flat colour before each var() is what a
+   board without them would show. */
 html.futa04-information #board .l-over .target.kind-grow {
-  fill:#ded6bd; fill-opacity:calc(.10 + var(--near,0) * .22);
-  stroke:color-mix(in srgb,#d8c8a5 76%,var(--light-core,#f5d8a4) 24%);
-  stroke-width:1.45; stroke-opacity:calc(.42 + var(--near,0) * .4);
+  fill:#ded6bd; fill:var(--cue-well-grow,#ded6bd); fill-opacity:calc(.32 + var(--near,0) * .46);
+  stroke:var(--cue-rim-grow,#d8c8a5);
+  stroke-width:.9; stroke-opacity:calc(.5 + var(--near,0) * .45); stroke-linejoin:round;
   stroke-dasharray:none; animation:target-in .2s ease-out both;
   transition:fill-opacity .14s ease,stroke-opacity .14s ease;
 }
 html.futa04-information #board .l-over .target:is(.kind-strengthen,.kind-bloom,.kind-replace,.kind-fruit) {
-  stroke-dasharray:none; stroke-width:1.45;
-  fill-opacity:calc(.10 + var(--near,0) * .22);
-  stroke-opacity:calc(.42 + var(--near,0) * .4);
+  stroke-dasharray:none; stroke-width:.9; stroke-linejoin:round;
+  fill-opacity:calc(.32 + var(--near,0) * .46);
+  stroke-opacity:calc(.5 + var(--near,0) * .45);
   animation:target-in .2s ease-out both;
   transition:fill-opacity .14s ease,stroke-opacity .14s ease;
 }
-html.futa04-information #board .l-over .target.kind-strengthen { fill:#a6d49b; stroke:color-mix(in srgb,#a5d294 76%,var(--light-core,#f5d8a4) 24%); }
-html.futa04-information #board .l-over .target.kind-bloom { fill:#9adbd2; stroke:color-mix(in srgb,#8fd3c9 80%,var(--light-core,#f5d8a4) 20%); }
-html.futa04-information #board .l-over .target:is(.kind-replace,.kind-fruit) { fill:#e5a18b; stroke:color-mix(in srgb,#db917a 76%,var(--light-core,#f5d8a4) 24%); }
-html.futa04-information #board .l-over .target:is(.kind-strengthen,.kind-bloom,.kind-replace,.kind-fruit):hover { fill-opacity:.23; stroke-opacity:.74; }
-html.futa04-information #board .l-over .will-cut,
-html.futa04-information #board .l-over .blast-affected {
-  fill:#db806e; fill-opacity:.12; stroke:#d99179; stroke-width:1.15; stroke-opacity:.58;
-  stroke-dasharray:none; pointer-events:none;
+html.futa04-information #board .l-over .target.kind-strengthen { fill:#a6d49b; fill:var(--cue-well-strengthen,#a6d49b); stroke:var(--cue-rim-strengthen,#a5d294); }
+html.futa04-information #board .l-over .target.kind-bloom { fill:#9adbd2; fill:var(--cue-well-bloom,#9adbd2); stroke:var(--cue-rim-bloom,#8fd3c9); }
+html.futa04-information #board .l-over .target:is(.kind-replace,.kind-fruit) { fill:#e5a18b; fill:var(--cue-well-take,#e5a18b); stroke:var(--cue-rim-take,#db917a); }
+html.futa04-information #board .l-over .target:is(.kind-strengthen,.kind-bloom,.kind-replace,.kind-fruit):hover { fill-opacity:.62; stroke-opacity:.9; }
+html.futa04-information #board .l-over :is(.will-cut,.blast-affected) {
+  fill:#db806e; fill:var(--cue-well-take,#db806e); fill-opacity:.5; stroke:var(--cue-rim-take,#d99179); stroke-width:.8; stroke-opacity:.5;
+  stroke-linejoin:round; stroke-dasharray:none; pointer-events:none;
 }
 /* A Blast reads as its target first (owner, 2026-10-23): the tile it lands on is the strongest
    mark, the neighbours it also destroys clearly fainter, so the eye finds the middle at once. */
-html.futa04-information #board .l-over .blast-affected { fill-opacity:.09; stroke-opacity:.46; }
-html.futa04-information #board .l-over .selected.blast-selected { fill:#e5a18b; fill-opacity:.30; stroke:#e5aa90; stroke-width:1.6; stroke-opacity:.95; pointer-events:none; }
+html.futa04-information #board .l-over .blast-affected { fill-opacity:.3; stroke-opacity:.4; }
 html.futa04-information #board .l-over .target.kind-grow:hover {
-  fill-opacity:.24; stroke-opacity:.72;
+  fill-opacity:.64; stroke-opacity:.9;
 }
 html.futa04-information #board .l-over .selected.receptive-active {
-  fill:#e2d7ba; fill-opacity:.20; stroke:#e1d0a9; stroke-opacity:.70; stroke-width:1.35;
+  fill:#e2d7ba; fill:var(--cue-well-grow,#e2d7ba); fill-opacity:.6; stroke:var(--cue-rim-grow,#e1d0a9); stroke-opacity:1; stroke-width:1.35;
   pointer-events:none;
 }
-/* Selected and previewed tiles use the same flat hex well as a legal move. */
+/* The chosen tile and a previewed tile: the same well and rim as a legal tile, stronger. */
 html.futa04-information #board .l-over :is(.selected,.ghost-tile) {
-  stroke-dasharray:none; stroke-width:1.2; fill-opacity:.19; stroke-opacity:.74; pointer-events:none;
+  stroke-dasharray:none; stroke-width:1.35; fill-opacity:.6; stroke-opacity:1; stroke-linejoin:round; pointer-events:none;
 }
 html.futa04-information #board .l-over :is(.selected,.ghost-tile):is(.kind-strengthen,.kind-grow) {
-  fill:#a6d49b; stroke:#a5d294;
+  fill:#a6d49b; fill:var(--cue-well-strengthen,#a6d49b); stroke:var(--cue-rim-strengthen,#a5d294);
 }
 html.futa04-information #board .l-over :is(.selected,.ghost-tile).kind-bloom {
-  fill:#9adbd2; stroke:#8fd3c9;
+  fill:#9adbd2; fill:var(--cue-well-bloom,#9adbd2); stroke:var(--cue-rim-bloom,#8fd3c9);
 }
-html.futa04-information #board .l-over :is(.selected,.ghost-tile).kind-replace {
-  fill:#e5a18b; stroke:#db917a;
+/* A move that destroys: the rim steps back to a hairline and the corner brackets carry the mark. */
+html.futa04-information #board .l-over :is(.selected,.ghost-tile):is(.kind-replace,.kind-fruit) {
+  fill:#e5a18b; fill:var(--cue-well-take,#e5a18b); stroke:var(--cue-rim-take,#db917a); stroke-width:.9; stroke-opacity:.7;
 }
-/* The hexes being painted: the same flat grid, green ink and stroke as a legal well, so the
-   shape you draw reads as one family with the legal-move highlights. The stroke is the SAME
-   light-warmed mix the well uses (#a5d294 76% + the light core), not the flat green: the two
-   have to compute to one value or the first painted hex reads as a different green from the
-   well it grew out of. Each hex pops softly as it joins the shape (the group holds the ink and
-   its stone, so both arrive together). */
+html.futa04-information #board .l-over .cue-halo {
+  fill:none; stroke:var(--cue-glow-strengthen,#a9dc9c); stroke-linejoin:round; pointer-events:none;
+}
+html.futa04-information #board .l-over .cue-halo.kind-bloom { stroke:var(--cue-glow-bloom,#98ded4); }
+html.futa04-information #board .l-over .cue-halo:is(.kind-replace,.kind-fruit) { stroke:var(--cue-glow-take,#f08c69); }
+html.futa04-information #board .l-over .cue-brackets {
+  fill:none; stroke:#fbe3d4; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; pointer-events:none;
+  transform-box:fill-box; transform-origin:center;
+}
+html.futa04-information #board .l-over .cue-brackets.arrive { animation:cue-lock 160ms cubic-bezier(.2,.8,.3,1) both; }
+@keyframes cue-lock {
+  from { transform:scale(1.14); opacity:0; }
+  to { transform:scale(1); opacity:1; }
+}
+html.futa04-information.reduce-motion #board .l-over :is(.cue-brackets,.cue-halo) { animation:none; }
+@media (prefers-reduced-motion:reduce) { html.futa04-information #board .l-over :is(.cue-brackets,.cue-halo) { animation:none; } }
+/* A Blast's target. Two Bombs are picked the way a Bloom is, so this tile also carries the Bloom's
+   kind: this rule has to come after that one, or the strongest mark on the board turns aqua. */
+html.futa04-information #board .l-over .selected.blast-selected {
+  fill:#e5a18b; fill:var(--cue-well-take,#e5a18b); fill-opacity:.8;
+  stroke:var(--cue-rim-take,#e5aa90); stroke-width:.9; stroke-opacity:.9; pointer-events:none;
+}
+/* The tile the keyboard is on: the clearest mark on the board, a solid lit rim over its halo. */
+html.futa04-information #board .l-over .focus {
+  fill:none; stroke:#f2e5c5; stroke:var(--cue-rim-grow,#f2e5c5); stroke-width:1.7; stroke-opacity:1;
+  stroke-dasharray:none; stroke-linejoin:round; pointer-events:none;
+}
+html.futa04-information #board .l-over .cue-halo.kind-focus { stroke:#e3d9ba; stroke:var(--cue-glow-grow,#e3d9ba); }
+/* END TILE CUES */
+/* The hexes being painted: the same flat grid and the same light as a legal well (the Bloom well
+   and rim of ui/tile-cue.ts), so the shape you draw reads as one family with the legal-move
+   highlights. Fill, stroke and stroke width have to compute to the SAME values as the well, or
+   the first painted hex reads as a different tile from the well it grew out of; only the strength
+   differs, because a painted hex is chosen. Each hex pops softly as it joins the shape (the group
+   holds the light and its stone, so both arrive together). */
 html.futa04-information #board .l-draw .ghost-tile {
-  fill:#9adbd2; fill-opacity:.19;
-  stroke:color-mix(in srgb,#8fd3c9 80%,var(--light-core,#f5d8a4) 20%); stroke-width:1.45; stroke-opacity:.74;
+  fill:#9adbd2; fill:var(--cue-well-bloom,#9adbd2); fill-opacity:.62;
+  stroke:var(--cue-rim-bloom,#8fd3c9); stroke-width:.9; stroke-opacity:.95; stroke-linejoin:round;
   stroke-dasharray:none; animation:none;
   transition:fill-opacity .18s ease-out, stroke-opacity .18s ease-out, stroke .18s ease-out;
 }
 html.futa04-information #board .l-draw .ghost.cant .ghost-tile {
-  fill:#e5a18b; stroke:#db917a;
+  fill:#e5a18b; fill:var(--cue-well-take,#e5a18b); stroke:var(--cue-rim-take,#db917a);
 }
-html.futa04-information #board .l-draw .ghost.blocked:not(.cant) .ghost-tile { fill-opacity:.11; }
+html.futa04-information #board .l-draw .ghost.blocked:not(.cant) .ghost-tile { fill-opacity:.32; }
 html.futa04-information #board .l-draw .ghost {
   transform-box:fill-box; transform-origin:center;
   animation:draw-hex-pop 260ms cubic-bezier(.2,.9,.32,1.12) both;

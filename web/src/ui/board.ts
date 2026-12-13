@@ -34,7 +34,8 @@ import { faGoldLooks } from './forestAsh.js';
 import type { GoldLook } from './forestAsh.js';
 import { hexAtPoint } from '../logic/draw.js';
 import { EASE, MOTION } from '../logic/motion.js';
-import { BRANCH_DASH, branchFrame, startTerritoryLight } from './territory-pulse.js';
+import { CUE_HALO, cornerBrackets, cueKind, glint, mountCueDefs } from './tile-cue.js';
+import { HEARTBEAT_FOCUS, SEED, branchFrame, heartbeatStops, startTerritoryLight } from './territory-pulse.js';
 
 export { FULL_LOOK, S, centerOf, el, noiseTile, star };
 
@@ -181,6 +182,8 @@ export class BoardView {
   protected veinEls: { a: string; b: string; owner: Player; el: SVGElement }[] = [];
   /** The travelling lights of the living territories (ui/territory-pulse.ts), stopped on each rebuild. */
   private territoryLights: Animation[] = [];
+  /** The tile the lock-on last played on, so a redraw of the same chosen tile does not replay it. */
+  private cueKey: string | null = null;
   protected shownVeins = new Set<string>(); // veins on screen last time, to draw new ones on
   private pressTimer: ReturnType<typeof setTimeout> | undefined;
   private pressed: string | null = null;
@@ -353,6 +356,8 @@ export class BoardView {
       el('stop', { offset: '45%', 'stop-color': '#e8ddc5', 'stop-opacity': .55 }, dust);
       el('stop', { offset: '100%', 'stop-color': '#e8ddc5', 'stop-opacity': 0 }, dust);
       svg.style.setProperty('--fx-dust', this.url('fx-dust'));
+      // The light every pointed-at tile wears (ui/tile-cue.ts): a well, a lit rim and a halo per kind.
+      mountCueDefs(defs, svg, this.id, this.url);
     }
     // Bot fill patterns (colour-blind safe: the bot's tiles always carry a pattern).
     const hatch = el('pattern', { id: this.id('pat-hatch'), width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
@@ -826,16 +831,28 @@ export class BoardView {
     }
     if (o.selectedHex) {
       const selectedKind = o.selectedKind ?? o.targetKinds?.[o.selectedHex] ?? 'grow';
+      // Two Bombs are picked the way a Bloom is, but what they do to this tile is destroy it.
+      const cue = o.blastTarget === o.selectedHex ? 'replace' : selectedKind;
       if (IS_FUTA04 && !o.targets?.has(o.selectedHex)) this.hl(el('path', { d: hexPath(o.selectedHex, S - 5, 'flat'), class: `receptive-well kind-${selectedKind}` }, over), o.selectedHex);
+      // The chosen tile is lit, not outlined (ui/tile-cue.ts): a soft halo behind it, its rim on top,
+      // and corner brackets when the move destroys what is there. The lock-on plays once per tile.
+      const arriving = this.cueKey !== o.selectedHex;
+      this.cueKey = o.selectedHex;
+      if (IS_FUTA04) for (const step of CUE_HALO) this.hl(el('path', { d: hexPath(o.selectedHex, S - 3, 'flat'), class: `cue-halo kind-${cue}`, 'aria-hidden': 'true', style: `stroke-width:${step.width};stroke-opacity:${step.opacity}` }, over), o.selectedHex);
       this.hl(el('path', { d: hexPath(o.selectedHex, IS_FUTA04 ? S - 3 : S - 2, IS_FUTA04 ? 'flat' : st.tileShape), class: `selected kind-${selectedKind}${IS_FUTA04 && o.targets?.has(o.selectedHex) && !board[o.selectedHex] ? ' receptive-active' : ''}${o.blastTarget===o.selectedHex ? ' blast-selected' : ''}` }, over), o.selectedHex);
-    }
+      if (IS_FUTA04) if (cueKind(cue) === 'take') this.hl(el('path', { d: cornerBrackets(cornerPts(o.selectedHex, S - 3)), class: 'cue-brackets' + (arriving ? ' arrive' : ''), 'aria-hidden': 'true' }, over), o.selectedHex);
+    } else this.cueKey = null;
     // overhaul item 10: "−N" on my tile the move leaves weakest, and on the opponent tiles it cuts
     if (o.atRisk) this.badge(over, o.atRisk.key, `−${o.atRisk.loss}`, 'weak at-risk');
     if (o.cutKeys.length > 0 && o.ghosts.length > 0) this.badge(over, [...o.cutKeys].sort()[0]!, `−${o.cutKeys.length}`, 'opp cut-gain');
     for (const w of o.weak) this.badge(over, w.key, `−${w.loss}`, 'weak');
     if (o.pulse && !o.weak.some((w) => w.key === o.pulse!.key)) this.badge(over, o.pulse.key, `−${o.pulse.loss}`, 'weak pulse');
     for (const w of o.opps) this.badge(over, w.key, `−${w.loss}`, 'opp');
-    if (o.focusKey) this.hl(el('path', { d: hexPath(o.focusKey, S - 1, this.shape()), class: 'focus' }, over), o.focusKey);
+    // The tile the keys are on: the same lit rim and halo as a chosen tile, never a dashed line.
+    if (o.focusKey) {
+      for (const step of CUE_HALO) this.hl(el('path', { d: hexPath(o.focusKey, S - 1, this.shape()), class: 'cue-halo kind-focus', 'aria-hidden': 'true', style: `stroke-width:${step.width};stroke-opacity:${step.opacity * 1.4}` }, over), o.focusKey);
+      this.hl(el('path', { d: hexPath(o.focusKey, S - 1, this.shape()), class: 'focus' }, over), o.focusKey);
+    }
     // UX pass: what the opponent changed last turn: a small spark at the top of each hex
     for (const key of IS_FUTA04 ? [] : (o.fresh ?? [])) {
       if (!board[key]) continue;
@@ -1093,11 +1110,11 @@ export class BoardView {
     }
     for (const gl of plan.glints) {
       const { x, y } = centerOf(gl.key);
-      el('path', { d: star(x - S * 0.3, y - S * 0.35, 5), class: 'amb-glint', style: `animation-delay:${gl.delay}s` }, g);
+      el('path', { d: glint(x - S * 0.3, y - S * 0.35, 6), class: 'amb-glint', style: `animation-delay:${gl.delay}s` }, g);
     }
     for (const b of plan.bubbles) {
       const { x, y } = centerOf(b.key);
-      el('circle', { cx: (x + b.dx * S).toFixed(1), cy: (y + b.dy * S).toFixed(1), r: 2.2, class: 'amb-bubble', style: `animation-delay:${b.delay}s` }, g);
+      el('circle', { cx: (x + b.dx * S).toFixed(1), cy: (y + b.dy * S).toFixed(1), r: 2.8, class: 'amb-bubble', style: `animation-delay:${b.delay}s` }, g);
     }
     for (const e of IS_FUTA04 ? [] : plan.embers) {
       const { x, y } = centerOf(e.key);
@@ -1135,6 +1152,12 @@ export class BoardView {
         el('stop', { offset: '48%', 'stop-color': owner === 0 ? '#cfffaa' : '#ff913f', 'stop-opacity': owner === 0 ? .11 : .14 }, gradient);
         el('stop', { offset: '100%', 'stop-color': owner === 0 ? '#cfffaa' : '#ff782f', 'stop-opacity': 0 }, gradient);
       }
+      // The heartbeat's seed of light (ui/territory-pulse.ts): one gradient for each side of the board.
+      const seedId = this.id(`territory-seed-${owner}`);
+      if (!defs.querySelector(`#${seedId}`)) {
+        const seed = el('radialGradient', { id: seedId, cx: HEARTBEAT_FOCUS.cx, cy: 0.5, r: 0.5, fx: HEARTBEAT_FOCUS.fx, fy: 0.5 }, defs);
+        for (const stop of heartbeatStops(owner)) el('stop', { offset: stop.offset, 'stop-color': stop.colour, 'stop-opacity': stop.opacity }, seed);
+      }
       const clip = el('clipPath', { id: clipId, clipPathUnits: 'userSpaceOnUse' }, defs);
       for (const key of joined) el('path', { d: hexPath(key, S * 1.01, this.shape()) }, clip);
       const surface = el('g', { class: `territory-pulse p${owner}`, 'clip-path': `url(#${clipId})` }, layer);
@@ -1147,11 +1170,11 @@ export class BoardView {
         const from = queue.shift()!;
         for (const to of allNeighbors(parseKey(from)).map(coordKey).filter(key=>joined.has(key) && !distances.has(key)).sort()) {
           distances.set(to,distances.get(from)!+1); queue.push(to);
-          // A short dash in a frame laid along the branch: it slides and fades, which the browser
-          // runs without the page (ui/territory-pulse.ts).
+          // A seed of light in a frame laid along the branch: it glides and fades, which the browser
+          // runs without the page (ui/territory-pulse.ts). Light, never a drawn line.
           const frame = branchFrame(centerOf(from), centerOf(to));
-          el('path',{d:`M0,0L${BRANCH_DASH},0`,class:`territory-branch p${owner}`,
-            style:`--k:${frame.scale.toFixed(4)};animation-delay:${(distances.get(from)!*.54).toFixed(2)}s`},
+          el('ellipse', { cx: 0, cy: 0, rx: SEED.reach, ry: (SEED.halfWidth / frame.scale).toFixed(2), class: `territory-branch p${owner}`,
+            fill: this.url(`territory-seed-${owner}`), style: `animation-delay:${(distances.get(from)!*.54).toFixed(2)}s` },
             el('g',{transform:frame.transform},surface));
         }
       }

@@ -280,7 +280,8 @@ export function mountMatchRender(app: MatchRenderHooks) {
         usable: true,
       };
       if (sel.kind?.startsWith('bloom-mega-')) {
-        const target = pending?.t === 'MegaBomb' ? coordKey(pending.target) : app.blastHoverKey;
+        // (a phone cannot hover: there the Blast is carried over the tile, and that is its preview)
+        const target = pending?.t === 'MegaBomb' ? coordKey(pending.target) : app.blastHoverKey ?? app.dragHoverKey;
         const action = target ? app.session.legal.find(a=>a.t==='MegaBomb' && coordKey(a.target)===target) : undefined;
         if (action?.t === 'MegaBomb') {
           const blast = planMegaBomb(app.session.state,HUMAN,v.hand,action.cards,action.target);

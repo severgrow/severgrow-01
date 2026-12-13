@@ -1940,3 +1940,62 @@ breathe" on this build and identically on the build before it.
 **Not measured.** A real phone (the saving is in page work, which a phone pays in battery and heat as
 well as in frames; the size of it there is an expectation). WebKit's own cost: Safari was checked for
 the same picture and behaviour, not for work per second.
+
+## 2026-12-13: tile cues and the heartbeat as light (measured)
+
+Owner: the flat outline on a tile a Bomb is about to be used on "looks too cheap", and the Territory
+heartbeat "looks like a 2d snake painted in paint ms". The look is described in
+`docs/VISUAL-CONVENTIONS.md` ("Light, not ink"). What it may cost is recorded here, because it
+touches the two things the pass above had just made free: the board while waiting, and the heartbeat.
+
+**What changed in the drawing.** Tile cues take their fill and rim from gradients built once per
+board (66 more nodes in the board's `<defs>`, 269 instead of 203; the same count after any number of
+redraws, so nothing is rebuilt). The chosen tile gains three halo strokes, and corner brackets when
+the move destroys. Each heartbeat branch is still ONE element in the same frame group, moved by the
+same shared `transform` + `opacity` keyframes; it is now a filled ellipse with a gradient instead of
+a dashed stroke, and it also stretches (`scaleX`) as it travels. The idle glint and ember keep their
+elements and keyframes and take a gradient fill. No filter, blur or shadow was added anywhere.
+
+**Waiting is still free.** `web/e2e/tap-budget.ts` (sphere build, the CI gate, budget 50 style passes
+in each 2 s wait): "my turn, territory joined" 13, "after the deal" 18 (12 and 18, 13 and 13 on two
+earlier runs of this work; 15 and 16, range 14-20, before it). Nothing animates under a hidden
+element. So the gradient-filled heartbeat still runs off the page.
+
+**Taps.** Whole-match redraws are unchanged: draw 3, pick 1, grow 5, throw 18, Settings 0, in-game
+menu 0, close 1. Page changes: draw 359 (359), pick 206, grow 632 (619), throw and their turn 2,197
+(2,144): the halo's strokes and the brackets on the chosen tile.
+
+**Effects** (`web/e2e/motion-cost.ts`, futa04 build, 4x CPU, the build before this work and this one
+run in turn; ms of page work while the effect plays, median):
+
+| Effect | before | after | plays each |
+| --- | --- | --- | --- |
+| Bloom | 762 | 762 | 24 |
+| Huge cut | 1,606 (1,539-1,682) | 1,636 (1,576-1,719) | 18 |
+| Blast | 1,370 | 1,328 | 6 |
+| Bomb | 1,396 (1,333-1,575) | 1,414 (1,324-1,576) | 18 |
+
+Style passes are the same on both builds (Bloom 87 and 87, cut 135 and 135). The cut reads about 2%
+dearer (30 ms over a 2.5 s effect at 4x) and the Bomb 1%, both with the per-run medians overlapping
+(cut 1,574-1,636 before, 1,628-1,650 after; Bomb 1,384-1,446 and 1,364-1,432). The Blast's six plays
+were taken while the machine drifted by 25% between rounds (the same build read 1,153 and 1,709);
+that row is recorded for completeness and is not evidence either way.
+
+**Unchanged, re-run on this build.**
+
+- Lifecycle (`performance-lifecycle`, median task ms/s at 390x844; the record above in brackets):
+  Planet at rest 7.9 (12.3) with 0 frames, 3,000 owned tiles 11.3 (52.2) with 0 frames, menu asleep
+  2.8 (2.7), idle board 10.1 (11.6) with 0 frames, ten round trips 997.4 (988.1), hidden 35.3
+  (59.1). At 1440x900: menu asleep 2.7 (2.8), idle board 8.6 (10.5). No rest state requests a frame.
+- Long sitting (`long-session`): passes; heap 14.78 and 14.89 MB after games 3 and 4 (14.76 and
+  14.87), 17.05 MB after round 20, growth over the sitting 2.27 MB, nodes and listeners not growing.
+- Browser suites: `tap-budget`, `blast-input`, `blast-input-ios` (sphere build); `living-territory`,
+  `living-territory-ios`, `futa04-motion`, `cockpit-wait`, `cockpit-wait-ios`,
+  `futa04-smart-cockpit`, `mega-bomb`, `bloom-order` (0.4 build). The pictures were compared by eye
+  in Chromium and in WebKit (the iPhone engine).
+
+**Found, not caused by this work.** The by-hand suite `futa04-board-turn-polish` fails at every
+size with "getComputedStyle: parameter 1 is not of type 'Element'", identically on the build before.
+
+**Not measured.** A real phone. WebKit's cost per second (Safari was checked for the same picture
+and behaviour). A skinned board on a large screen.

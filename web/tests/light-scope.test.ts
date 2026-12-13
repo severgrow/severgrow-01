@@ -124,8 +124,10 @@ const lit = (selector: string): boolean => {
 describe('every rule that reads the light is inside a lit part of the page', () => {
   it('the stylesheets and the modules were read', () => {
     expect(sheets.length).toBeGreaterThan(50);
-    // the LED's bloom, the legal targets, the outcome wash, the lesson pointer, the keys
-    expect(uses.length).toBeGreaterThanOrEqual(20);
+    // the LED's bloom, the outcome wash, the lesson pointer, the keys, the experimental boards.
+    // (19 on 2026-12-13: the legal tiles left the list when they became lit gradients of their own,
+    // ui/tile-cue.ts. This floor only proves the scanner still finds the readers.)
+    expect(uses.length).toBeGreaterThanOrEqual(15);
     expect([...keyframes.keys()].sort()).toEqual(['futa04-hardware-reflect', 'smart-led-alarm-bloom']);
   });
 

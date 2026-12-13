@@ -6353,25 +6353,27 @@ html.final-turns .game::after {
 }
 .territory-pulse { pointer-events: none; }
 .territory-branch {
-  /* A short dash in a frame laid along its branch (ui/territory-pulse.ts): `--k` is that frame's
-     scale, so the stroke is drawn that much thinner and stays the same width on the board. */
-  fill:none; stroke:#dcf3b7; stroke-width:calc(1.8px / var(--k, 1)); stroke-linecap:round;
+  /* THE HEARTBEAT IS LIGHT (owner, 2026-12-13: the dash "looks like a 2d snake painted in paint
+     ms"). A seed of light in a frame laid along its branch (ui/territory-pulse.ts): a filled
+     ellipse whose gradient is bright in the middle and gone at the edge. No line is drawn. */
+  stroke: none;
   opacity:0;
-  /* TRANSFORM AND OPACITY ONLY (2026-12-13). The dash used to travel by its dash offset and fade by
-     its stroke opacity, which only the page can draw: with any joined territory the page restyled
-     every animated element on every frame of every waiting screen. Sliding and fading the dash is
-     the same picture, and the browser runs it without the page. Constant keyframes on purpose: one
+  /* TRANSFORM AND OPACITY ONLY (2026-12-13). The heartbeat used to travel by a dash offset and
+     fade by a stroke opacity, which only the page can draw: with any joined territory the page
+     restyled every animated element on every frame of every waiting screen. Gliding and fading
+     the seed is something the browser runs without the page. Constant keyframes on purpose: one
      that reads a custom property cannot leave the page either.
-     NO `filter: blur()`: a blur here re-rasterised the stroke every frame — the same cost the
-     Territory fog and the surrounded-home glow lost. The pulse's own softness comes from its low
-     opacity and round cap. */
+     NO blur: a blur here re-rasterised the shape every frame, the same cost the Territory fog and
+     the surrounded-home glow lost. The seed's softness is its gradient. */
   animation:territory-heartbeat 10s linear infinite;
 }
-.territory-branch.p1 { stroke:#ffd090; stroke-width:calc(1.55px / var(--k, 1)); }
+/* It gathers on the tile it leaves, stretches as it glides, and gathers again where it lands. */
 @keyframes territory-heartbeat {
-  0%,8% { transform:translateX(0); opacity:0; }
-  12% { opacity:.24; }
-  21%,100% { transform:translateX(100px); opacity:0; }
+  0%,8% { transform:translateX(0) scaleX(.55); opacity:0; }
+  11% { opacity:.8; }
+  14.5% { transform:translateX(50px) scaleX(1.2); }
+  17.5% { opacity:.8; }
+  21%,100% { transform:translateX(100px) scaleX(.55); opacity:0; }
 }
 .amb-pulse {
   fill: none;
@@ -6401,7 +6403,9 @@ html.final-turns .game::after {
   }
 }
 .amb-glint {
+  /* A point of light, bright in the middle and gone at the tips (ui/tile-cue.ts), not a flat star. */
   fill: #f2ede4;
+  fill: var(--cue-mote-glint, #f2ede4);
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
@@ -6420,9 +6424,11 @@ html.final-turns .game::after {
   }
 }
 .amb-bubble {
-  fill: none;
-  stroke: var(--m-fireTip, #ffd27a);
-  stroke-width: 0.9;
+  /* A soft mote of the fire's own colour (ui/tile-cue.ts). It was a thin ring, which read as a
+     stray mark beside the tile's number. */
+  fill: var(--m-fireTip, #ffd27a);
+  fill: var(--cue-mote-ember, var(--m-fireTip, #ffd27a));
+  stroke: none;
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;

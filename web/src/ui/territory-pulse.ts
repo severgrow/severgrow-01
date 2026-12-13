@@ -10,9 +10,9 @@
  * board where nothing was happening (docs/PERFORMANCE-RELIABILITY-2026-11.md, 2026-12-13).
  *
  * Here both move with `transform` and `opacity` only, which the browser's compositor runs alone:
- *  - a branch is a short dash inside a frame laid along the branch (start at the first tile, x axis
- *    toward the second, 100 units long), so ONE set of constant keyframes slides every dash, however
- *    long its branch (a keyframe that reads a custom property cannot leave the page: style.css,
+ *  - a branch is a small seed of light inside a frame laid along the branch (start at the first tile,
+ *    x axis toward the second, 100 units long), so ONE set of constant keyframes slides every seed,
+ *    however long its branch (a keyframe that reads a custom property cannot leave the page: style.css,
  *    "FIVE BAKED AMPLITUDES");
  *  - the light is one script animation, so idle sleep rests it like any other loop (the SVG motion
  *    element never rested).
@@ -26,10 +26,39 @@ export const TERRITORY_LIGHT_ID = 'territory-light';
 
 /** A branch is this long in its own frame, whatever its length on the board. */
 export const BRANCH_UNITS = 100;
-/** The heartbeat's dash, in the same units: 13% of the branch, as the dash pattern was. */
-export const BRANCH_DASH = 13;
 
-/** The frame of one branch: `transform` goes on its group, `scale` tells the stroke how much thinner
+/**
+ * THE HEARTBEAT IS LIGHT (owner, 2026-12-13: the travelling dash "looks like a 2d snake painted in
+ * paint ms ... Make it look beautiful"). It was a short flat stroke with a round cap. It is now a
+ * SEED OF LIGHT: a filled ellipse with no stroke at all, bright in the middle and gone at its edge,
+ * a little brighter toward the way it travels with the longer fade behind it, in the colour of the
+ * land it runs through. It stretches as it glides and gathers as it lands (the keyframes in
+ * style.css). Still one element a branch, still moved by transform and opacity only.
+ *
+ * `reach` is half its length in the branch's frame (100 = the whole branch); `halfWidth` is half its
+ * width on the board, in board units (a tile is 30 from centre to corner).
+ */
+export const SEED = Object.freeze({ reach: 15, halfWidth: 3.7 });
+
+export type LightStop = { offset: number; colour: string; opacity: number };
+const HEARTBEAT_INK: Record<0 | 1, { core: string; glow: string; edge: string }> = {
+  0: { core: '#f4ffe0', glow: '#d5f7b0', edge: '#b9ec8e' },
+  1: { core: '#fff0d2', glow: '#ffc27a', edge: '#ff9a4d' },
+};
+/** The seed's light from its middle (0) to its edge (1). */
+export const heartbeatStops = (owner: 0 | 1): LightStop[] => {
+  const { core, glow, edge } = HEARTBEAT_INK[owner];
+  return [
+    { offset: 0, colour: core, opacity: 0.95 },
+    { offset: 0.26, colour: glow, opacity: 0.55 },
+    { offset: 0.58, colour: glow, opacity: 0.17 },
+    { offset: 1, colour: edge, opacity: 0 },
+  ];
+};
+/** Where the light's middle sits in the seed (0..1 along it): ahead of centre, so it leads. */
+export const HEARTBEAT_FOCUS = Object.freeze({ cx: 0.56, fx: 0.7 });
+
+/** The frame of one branch: `transform` goes on its group, `scale` tells the seed how much thinner
  *  to be drawn so it is the same width on the board. */
 export const branchFrame = (a: Point, b: Point): { scale: number; transform: string } => {
   const scale = Math.max(Math.hypot(b.x - a.x, b.y - a.y), 0.01) / BRANCH_UNITS;
