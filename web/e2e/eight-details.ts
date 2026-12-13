@@ -121,8 +121,18 @@ const openPractice = async (page: Page) => {
     const cap = getComputedStyle(box, '::after'), lamp = getComputedStyle(box, '::before');
     const shift = cap.transform === 'none' ? 0 : new DOMMatrixReadOnly(cap.transform).m41;
     return { count: boxes.length, w: r.width, h: r.height, on: box.checked, shift, capRadius: cap.borderTopLeftRadius, capW: parseFloat(cap.width), capH: parseFloat(cap.height),
-      lamp: parseFloat(lamp.opacity), slot: getComputedStyle(box).backgroundColor, capMove: cap.transitionDuration, row: (box.closest('.row')?.textContent ?? '').trim().slice(0, 24) };
+      lamp: parseFloat(lamp.opacity), slot: getComputedStyle(box).backgroundColor, capMove: cap.transitionDuration, row: (box.closest('.row')?.textContent ?? '').trim().slice(0, 24),
+      // The longest "delay + duration" each part is told to take, in ms.
+      told: [cap, lamp].map((part) => { const ms = (list: string) => list.split(',').map((v) => parseFloat(v) * (v.trim().endsWith('ms') ? 1 : 1000));
+        const d = ms(part.transitionDuration), w = ms(part.transitionDelay); return Math.max(...d.map((v, k) => v + (w[k % w.length] ?? 0))); }) };
   }, index);
+  // THE SWITCH IS WAITED FOR, NOT A CLOCK. The checks used to look a fixed 650 ms after the tap. On
+  // CI (67c1ae18, one run of two) the machine drew no frame for about 0.7 s, so the slide had not
+  // begun when they looked: checked, cap at 0, both transitions still waiting. The slide is now
+  // waited for until it has ended (eight seconds at most), and how long it MAY take is pinned by
+  // what the parts are told ("seat within 400 ms"), which no machine's mood can change.
+  const switchSeated = () => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || !/::(before|after)/.test((a.effect as KeyframeEffect | null)?.pseudoElement ?? '')),
+    undefined, { timeout: 8000 }).then(() => true, () => false);
   const before = await switchOf(0);
   check('1: a Settings switch is a 52 x 28 slot', before.w === 52 && before.h === 28, `${before.w} x ${before.h}, ${before.count} switches`);
   check('1: its cap is a squared block, not a round dot', before.capRadius === '5px' && before.capW === 24 && before.capH === 22, `${before.capW} x ${before.capH}, radius ${before.capRadius}`);
@@ -133,16 +143,18 @@ const openPractice = async (page: Page) => {
   await page.waitForTimeout(60);
   const moving = await page.evaluate(() => document.getAnimations().filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement === '::after' || (a.effect as KeyframeEffect | null)?.pseudoElement === '::before').length);
   check('1: the cap slides and the lamp lights as transitions of the switch itself', moving >= 1, `${moving} running`);
-  await page.waitForTimeout(650);
+  const seated = await switchSeated();
   const lit = await switchOf(0);
-  check('1: on: the cap has travelled 22px and the lamp is fully lit', lit.on && near(lit.shift, 22, 0.01) && lit.lamp === 1, `shift ${lit.shift}, lamp ${lit.lamp}`);
+  check('1: on: the cap has travelled 22px and the lamp is fully lit', lit.on && near(lit.shift, 22, 0.01) && lit.lamp === 1, `${lit.on ? 'on' : 'off'}, shift ${lit.shift}, lamp ${lit.lamp}`);
   check('1: the slot keeps its colour on and off (the lamp says it, not a fill)', lit.slot === before.slot, `${before.slot} / ${lit.slot}`);
-  check('1: nothing is left running once the switch has seated', await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && /::(before|after)/.test((a.effect as KeyframeEffect | null)?.pseudoElement ?? '')).length === 0));
+  check('1: the cap and the lamp are told to seat within 400 ms, on and off', [...before.told, ...lit.told].every((ms) => ms > 0 && ms <= 400), `off ${before.told.join(' / ')} ms, on ${lit.told.join(' / ')} ms`);
+  check('1: nothing is left running once the switch has seated', seated && await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && /::(before|after)/.test((a.effect as KeyframeEffect | null)?.pseudoElement ?? '')).length === 0));
   await page.screenshot({ path: `${SHOTS}/1-switch-on.png` });
   await firstSwitch.click();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(60);
+  const returned = await switchSeated();
   const dark = await switchOf(0);
-  check('1: off again: the cap returns and the lamp goes dark', !dark.on && dark.shift === 0 && dark.lamp < 0.1, `shift ${dark.shift}, lamp ${dark.lamp}`);
+  check('1: off again: the cap returns and the lamp goes dark', returned && !dark.on && dark.shift === 0 && dark.lamp < 0.1, `shift ${dark.shift}, lamp ${dark.lamp}`);
 
   // 2: the two-way selector.
   const segOf = () => page.evaluate(() => {
