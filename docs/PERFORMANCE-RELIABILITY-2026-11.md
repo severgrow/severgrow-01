@@ -1723,3 +1723,67 @@ long task). The palette is 57 files, 431 kB (was 55, 417; limit 64, 440); nothin
 sound is off, as before.
 
 Not measured: a whole match with sound on, on a real phone.
+
+## 2026-12-13: eight details of feel (re-measured)
+
+**Asked** (owner, 2026-12-13: "Do all 8 of the ideas"). The eight are listed in
+[`docs/VISUAL-CONVENTIONS.md`](VISUAL-CONVENTIONS.md), "Eight details". What they touch here: the
+board's turn rim, the Blitz clock, the film grain, the Planet's status line and wallet, and every
+sheet's arrival. No timer, socket, heartbeat or render loop was added. Each effect is a CSS
+transition, a counted CSS animation or a short script animation that ends by itself.
+
+**What each costs, and when**
+
+- **Turn lamp** (the only one on the board). Twelve turn changes on an idle practice board, 4x CPU,
+  390 x 844 at 3x, software drawing, three rounds (a one-off probe, not a CI suite):
+
+  | | Draw tasks / total | Frames in 700 ms | Frame gaps over 20 ms |
+  | --- | --- | --- | --- |
+  | Before: the rim switches in one frame | 72 / 430 ms | 42-44 | 0 |
+  | First cut: the haloed line fades | 324 / 1,275 ms | 42-44 | 0-2 |
+  | As shipped: the halo is off while the line fades | 324 / 1,035 ms | 42-44 | 0 |
+
+  So a turn change now draws the board's edge for about 28 frames instead of one: roughly 50 ms more
+  drawing per turn change on this software renderer, spread over the 460 ms fade, with the frame
+  rate held. The first cut animated a filtered element, which the visual conventions forbid; taking
+  the halo off for the fade removed a fifth of the cost and the rule is now pinned
+  (`web/tests/turn-rim.test.ts`, `web/e2e/eight-details.ts`). Rounds 2 and 3 are quoted; round 1 ran
+  while the match was still dealing and is noisier in all three rows.
+- **Blitz clock**: one 330 ms opacity animation of one element per final-second tick (three a turn).
+  No scale, so the clock's box is never re-laid-out. Segments fade 110 ms when they go out.
+- **Film grain**: one new background position per arriving surface, at most four a second. The
+  layer is never animated and its opacity never moves.
+- **Dealt keys**: at most six 150 ms opacity/translate animations per arriving sheet.
+- **Planet status**: one small canvas drawn once per change of state. SCANNING blinks through a CSS
+  animation counted to 24, so it ends by itself; NO MAP does not blink.
+- **Seeds balance**: nothing at rest; one transform animation per changed digit, then plain text.
+- **Settings switch and selector plate**: transitions of the control's own pseudo-elements.
+
+**The standard lifecycle run** (`web/e2e/performance-lifecycle.ts`, CI-style futa05 build, 4x CPU):
+no browser error, 0 frames at rest in every phone window. 390 x 844, median task ms per second, this
+run / the 2026-12-12 record: Planet at rest 7.1 / 8.6; 3,000 owned tiles 40.3 / 10.1 (windows 9.4,
+40.3, 42.7; the 0.9 release recorded 41.8 for the same row, so this is the spread already on
+record); menu asleep 2.0 / 2.8; page hidden 51.6 / 38.3 (0.9 release: 73.6); ten round trips 997.9
+/ 994.2; idle board 10.9 / 10.8 (windows 11.4, 3.5, 10.9; 0 frames). 1440 x 900: Planet "at rest"
+1,197 (inside its opening seconds, as recorded before: 1,049), menu asleep 3.6, page hidden 55.5,
+idle board 9.3.
+
+**Tap budget** (`web/e2e/tap-budget.ts`, same build): passed, 8 taps. Opening Settings 0 redraws,
+2 layouts; opening the in-game menu 0 redraws, 4 layouts.
+
+**Browser suites** `eight-details` (Chromium) and `eight-details-ios` (WebKit), 77 checks each, are
+in CI: each detail in the built game, nothing left running after it arrives, and none of them moves
+with Reduce motion on.
+
+**Effect cost** (`web/e2e/motion-cost.ts`, futa04 build, 4x CPU, one run): main-thread task ms
+Blast 1,377, Bomb 1,638, the huge cut 1,944, Bloom 773; summed 5,732 against the 0.9 record's median
+5,791 (range 5,045-6,845). Level: the lamp's fade is drawing, not script, and these effects do not
+change whose turn it is while they play.
+
+**Not measured:** a real phone (the lamp's drawing cost on a phone's graphics chip is expected to
+be far lower than on the software renderer used here, but that is an expectation, not a number).
+
+**On this machine, not in CI:** `sphere-test` (Chromium), `planet-login` and `practice-streaks`
+fail here, and fail identically on the commit before this work (`bb4b1978`, where CI ran them
+green): the first on a software-renderer timing check, the other two because accounts never switch
+on in this container. They are read from CI for this change, not from this machine.

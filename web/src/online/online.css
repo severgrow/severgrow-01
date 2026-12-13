@@ -1597,3 +1597,33 @@ html.reduce-motion :is(.world-spore, .world-ripples) { display: none; }
 .world-grid.moving .world-map-svg .world-hex-face.mine { filter: none !important; }
 .world-grid.moving .world-map-svg :is(.world-fog-ring, .world-fog-shift-was, .world-fog-shift-now, .world-hex-face.mine, .world-halo, .world-border-glow, .world-spore, .world-takeover-was, .world-takeover-edge, .world-takeover-label) { animation-play-state: paused; }
 .world-grid.moving .world-map-svg .world-accent-line { filter: none; }
+
+/* ---- THE PLANET'S STATUS ON THE DOT DISPLAY (owner, 2026-12-13, detail 6 of the "Eight details") ----
+   Loading and failure are drawn by world/status-led.ts: the sentence stays in the notice for screen
+   readers (hidden from sight here), a small dot display says SCANNING or NO MAP, and a failure adds
+   a real key. The blink is the display's own alarm (dark for 200ms of each second, 1 Hz) and has a
+   count, so it stops by itself. The notice is still a readout, not a control: only the key takes a
+   press. */
+#online-world-notice[data-led] { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-height: none; overflow: visible; }
+#online-world-notice[data-led] .world-notice-words { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#online-world-notice .world-notice-led {
+  display: block; padding: 6px 8px; border-radius: 7px; background: #090c0b; line-height: 0;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, .9), 0 1px 0 rgba(242, 237, 228, .05);
+}
+#online-world-notice .world-notice-led canvas { display: block; }
+#online-world-notice[data-led='scanning'] .world-notice-led canvas { animation: world-led-scan 1000ms steps(1, end) 24; }
+@keyframes world-led-scan { 0%, 80% { opacity: 1; } 80.01%, 100% { opacity: .12; } }
+.reduce-motion #online-world-notice .world-notice-led canvas { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #online-world-notice .world-notice-led canvas { animation: none; }
+}
+#online-world-notice .world-notice-retry {
+  pointer-events: auto; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; cursor: pointer;
+  color: #e8ddc5; background: linear-gradient(#1d1e1f, #121314);
+  box-shadow: inset 0 1px 0 rgba(242, 237, 228, .07), inset 0 -2px 0 rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .5);
+  font: 600 .72rem/1 var(--font-ui, 'Fragment Mono', ui-monospace, monospace); letter-spacing: .16em; text-transform: uppercase;
+  touch-action: manipulation;
+}
+#online-world-notice .world-notice-retry::after { content: attr(data-label); }
+#online-world-notice .world-notice-retry:focus-visible { outline: 2px solid #e8ddc5; outline-offset: 2px; }
+

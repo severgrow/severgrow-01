@@ -194,3 +194,52 @@ describe('active-turn board contour (0.83 polish)', () => {
     expect(widths.at(-1)).toBe('1.15');
   });
 });
+
+// THE RIM BEHAVES LIKE A LAMP (owner, 2026-12-13: "Do all 8 of the ideas", detail 3 of the "Eight
+// details"). It used to switch on and off in a single frame. Now it strikes fast with a brief bloom
+// when the turn becomes yours, and leaves an afterglow when it passes. Transitions only: a keyframe
+// animation would replay every time the board is redrawn, and a transition ends by itself.
+describe('the turn rim strikes and leaves an afterglow (detail 3)', () => {
+  const css = readFileSync(join(fileURLToPath(new URL('..', import.meta.url)), 'src/polish-075.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const ms = (pattern: RegExp): number => Number(css.match(pattern)?.[1] ?? NaN);
+
+  it('goes out slowly: the afterglow is the resting transition of the rim and its glow', () => {
+    const after = ms(/html\.v075 #board :is\(\.planet-turn-rim, \.planet-turn-glow\) \{ transition: opacity (\d+)ms cubic-bezier\(\.2, \.6, \.3, 1\); \}/);
+    expect(after).toBeGreaterThanOrEqual(300);
+    expect(after).toBeLessThanOrEqual(600);
+  });
+
+  it('strikes fast: the line is lit within 90ms of the turn becoming yours', () => {
+    const strike = ms(/html\.v075 body\[data-turn='you'\] #board \.planet-turn-rim \{ transition: opacity (\d+)ms linear; \}/);
+    expect(strike).toBeLessThanOrEqual(90);
+    expect(strike).toBeGreaterThan(0);
+  });
+
+  it('blooms once: the glow overshoots its resting strength on the way up and settles', () => {
+    const bloom = css.match(/html\.v075 body\[data-turn='you'\] #board \.planet-turn-glow \{ transition: opacity (\d+)ms cubic-bezier\(([^)]*)\); \}/);
+    expect(bloom).not.toBeNull();
+    expect(Number(bloom![1])).toBeLessThanOrEqual(320);
+    const [, y1] = bloom![2]!.split(',').map(Number);
+    expect(y1).toBeGreaterThan(1); // past rest on the way: the bloom
+    expect(y1).toBeLessThanOrEqual(2.4);
+  });
+
+  it('is never a loop, and reduce motion makes it a plain switch again', () => {
+    expect(css).not.toMatch(/planet-turn-(rim|glow|line)[^}]*\{[^}]*animation\s*:/);
+    expect(css).toMatch(/\.reduce-motion #board :is\(\.planet-turn-rim, \.planet-turn-glow, \.planet-turn-line\) \{ transition: none !important; \}/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*#board :is\(\.planet-turn-rim, \.planet-turn-glow, \.planet-turn-line\) \{ transition: none !important; \}/);
+  });
+
+  // VISUAL-CONVENTIONS: never a filter on an animating element. The line's halo is a drop-shadow,
+  // so it is taken off for the whole of the fade and only put back once the strike has finished.
+  it('nothing with a filter fades: the halo is off while the line dims, and returns after the strike', () => {
+    expect(css).toMatch(/html\.v075 body:not\(\[data-turn='you'\]\) #board \.planet-turn-line \{ filter: none; \}/);
+    const back = css.match(/html\.v075 body\[data-turn='you'\] #board \.planet-turn-line \{ transition: filter 0s linear (\d+)ms; \}/);
+    expect(back).not.toBeNull();
+    const strike = ms(/html\.v075 body\[data-turn='you'\] #board \.planet-turn-rim \{ transition: opacity (\d+)ms linear; \}/);
+    expect(Number(back![1])).toBeGreaterThanOrEqual(strike); // never while the line is still changing
+    // The glow group itself is painted strokes: no filter anywhere on it.
+    expect(css).not.toMatch(/planet-turn-glow[^{}]*\{[^}]*filter\s*:/);
+    expect(css).not.toMatch(/planet-turn-rim[^{}]*\{[^}]*filter\s*:/);
+  });
+});

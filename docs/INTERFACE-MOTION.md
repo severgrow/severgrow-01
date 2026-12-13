@@ -25,6 +25,10 @@ instrument moving*, not a new page arriving. Concretely:
 
 No bounce, no zoom, no long fade, no slide across the screen, no constant glow.
 
+That sentence is about SURFACES. A moving part of a control (the Settings switch's cap, a two-way
+selector's plate; owner, 2026-12-13) may seat with one small overshoot, the way a part clicks home.
+Nothing larger than a control part does.
+
 ## Tokens
 
 The numbers live in one JavaScript object and one block of CSS custom properties. A unit test
@@ -67,6 +71,7 @@ tokens (`ack`, `consequence`); interface motion is a separate, quieter family.
 | Menu ↔ Territory (the map) | the camera's own handoff (`living-territory.ts`): the SAME SVG continues from the menu's pixels, the frame's skin fades in and the map's light comes up after the geometry has landed — see below |
 | Backdrop / scrim | opacity only, 150ms, no travel |
 | Buttons, keys, utilities, icon controls | CSS `:active` with `--ix-press`; `press()` only for custom controls |
+| The keys ON a sheet (levels, tutorial list, match list, achievements) | dealt by `ui/dealt-keys.ts`: the surface carries `data-ix-deal="<selector of its keys>"` and, when it arrives through `enterSurface`, up to six keys follow it 45ms apart (opacity and 5px, `--ix-open` each). Paint only: a key is tappable throughout. Other modules that need to know a surface has arrived subscribe with `onSurfaceEnter` (the film grain does) instead of wrapping `enterSurface` |
 | Result heading / hairline | one timed reveal on the first showing (`data-fresh="1"`) |
 | Starter lottery, card ritual, gameplay effects | their own choreography — do not wrap them in this layer |
 

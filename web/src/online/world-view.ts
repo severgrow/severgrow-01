@@ -5,7 +5,8 @@ import { connectSkinSwitch, disconnectSkinSwitch } from './skin-switch.js';
 import { planetSkinFor } from '../ui/skinChoice.js';
 import type { SeedWallet, WorldChallengeWire, WorldChallengesPayload, WorldDispute } from '../../../server/src/seeds/types.js';
 import { threatenedCell } from './challenge-view.js';
-import { seedBalanceLabel, seedIcon } from './seed-icon.js';
+import { paintSeedBalance, seedBalanceLabel, seedIcon } from './seed-icon.js';
+import { paintWorldNotice } from './world/status-led.js';
 import { ACHIEVEMENTS_UI } from './achievement-copy.js';
 import {
   afterAchievementsRead,
@@ -1063,7 +1064,13 @@ export class WorldView {
   /** Same-revision cosmetics can change. The later request wins if responses arrive out of order. */
   private publicReadVersion = 0;
   private appliedPublicReadVersion = 0;
-  private notice(text: string) { document.getElementById('online-world-notice')!.textContent = text; }
+  /** The Planet's one status line. Loading and failure are drawn on the dot display (world/status-led.ts). */
+  private notice(text: string) {
+    paintWorldNotice(document.getElementById('online-world-notice')!, text, () => {
+      this.notice(ONLINE.worldLoading);
+      void this.refresh(true);
+    });
+  }
   private schedule() {
     if (this.timer) clearTimeout(this.timer);
     // The map keeps its 12 s pace after a failure too: a sooner re-read repaints the planet under the
@@ -1247,6 +1254,7 @@ export class WorldView {
     return (this.challenges.serverNow || Date.now()) + Math.max(0, Date.now() - this.challengeReceivedAt);
   }
     private walletSignature = '';
+  private seedsNode: HTMLElement | null = null;
   private paintWallet() {
     const node = document.getElementById('online-world-wallet')!;
     // THE ALWAYS-ON NAME AND LEVEL (owner, 2026-10-30): "make sure in territory the name and level
@@ -1280,8 +1288,17 @@ export class WorldView {
         seeds.type = 'button';
         seeds.onclick = () => (document.getElementById('menu-login') as HTMLButtonElement | null)?.click();
         seeds.textContent = line;
-      } else seeds.append(seedIcon(22), document.createTextNode(line));
-      node.append(seeds);
+        node.append(seeds);
+      } else if (this.wallet) {
+        // The balance keeps ONE element for the life of the screen, so its number can roll from
+        // the old value to the new on the game's counter drum instead of swapping its text.
+        const kept = this.seedsNode ??= seeds;
+        node.append(kept);
+        paintSeedBalance(kept, this.wallet.balance, 22);
+      } else {
+        seeds.append(seedIcon(22), document.createTextNode(line));
+        node.append(seeds);
+      }
     }
   }
   /** Everything `paint` draws from: the ground, its owners, who is looking and whether they can grow. */

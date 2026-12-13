@@ -2,6 +2,7 @@
 // (Thumb layout, Hand side) and the idle tip shown faintly over the board. The layout itself is
 // computed by the one layout engine (logic/layout.ts, computeLayout's `thumb` variant).
 import { IS_FUTA04 } from '../channel.js';
+import { syncSeg } from '../ui/seg.js';
 
 export type ThumbPrefs = { thumb: boolean; side: 'right' | 'left'; idleTip: boolean };
 
@@ -51,25 +52,12 @@ export const mountThumb = (hooks: { relayout: () => void; reduceMotion: () => bo
     row.className = 'row';
     row.innerHTML = `<span>${label}</span><div class="seg" role="radiogroup" aria-label="${label}" id="${id}"></div>`;
     const g = row.querySelector('.seg')!;
-    const paint = () => {
-      g.replaceChildren(
-        ...options.map(([v, text]) => {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = `seg-btn${current() === v ? ' on' : ''}`;
-          b.setAttribute('role', 'radio');
-          b.setAttribute('aria-checked', String(current() === v));
-          b.textContent = text;
-          b.addEventListener('click', () => {
-            pick(v);
-            save();
-            paintAll();
-            hooks.relayout();
-          });
-          return b;
-        }),
-      );
-    };
+    const paint = () => syncSeg(g, options.map(([value, text]) => ({ value, text, on: current() === value })), (v) => {
+      pick(v);
+      save();
+      paintAll();
+      hooks.relayout();
+    });
     painters.push(paint);
     return row;
   };

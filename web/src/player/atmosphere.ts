@@ -3,6 +3,7 @@
 import { cornerPts, S } from '../ui/geom.js';
 import { mountAmbientLight } from '../ui/ambient-light.js';
 import { publishLight, restoreDisplayLight } from './light.js';
+import { onSurfaceEnter } from '../ui/interface-motion.js';
 
 export const ATMOSPHERE_CSS = `
 /* THE ANALOGUE FILM GRAIN. This is the ONE grain in the app, and it goes on top of EVERYTHING,
@@ -94,6 +95,18 @@ export const FILM_GRAIN_URL: string = /#futa04-film-grain \{[^}]*background-imag
 export const FILM_GRAIN_OPACITY: number = Number(/#futa04-film-grain \{[^}]*opacity: ([.\d]+);/.exec(ATMOSPHERE_CSS)![1]);
 
 
+/**
+ * THE FILM ADVANCES ONE FRAME PER CUT (owner, 2026-12-13, detail 8 of the "Eight details"). The grain
+ * was one frozen frame, so it could read as dust on the screen. Where frame `n` of the film sits: a
+ * whole number of pixels inside one 1024px tile (never blurred, never stretched), always the same
+ * place for the same frame, and never near the frame before it. Frame 0 is the grain as it always was.
+ */
+export const grainFrameOffset = (n: number): { x: number; y: number } => {
+  const frame = Math.max(0, Math.floor(n));
+  // Two steps that share no factor with the tile: every frame lands somewhere new for 1024 cuts.
+  return { x: (frame * 397) % 1024, y: (frame * 613) % 1024 };
+};
+
 export type OutcomeLight = { pulse: (tone: 'good' | 'bad', strength: number) => void; reset: () => void };
 let mounted: OutcomeLight | null = null;
 
@@ -123,6 +136,18 @@ export function mountAtmosphere(): OutcomeLight {
   };
   pinGrain();
   new MutationObserver(schedulePinGrain).observe(document.body, { childList: true });
+  // One frame of film per cut: a screen change or a sheet opening (every surface that arrives with
+  // motion). A screen and its head arrive together, so cuts closer than a quarter of a second are
+  // one cut. One repaint of the grain per cut; nothing runs between cuts, and the opacity never moves.
+  let grainFrame = 0;
+  let lastCut = -Infinity;
+  onSurfaceEnter(() => {
+    const now = performance.now();
+    if (now - lastCut < 250) return;
+    lastCut = now;
+    const { x, y } = grainFrameOffset(++grainFrame);
+    grain.style.backgroundPosition = `${x}px ${y}px`;
+  });
   const backdrop = document.createElement('div');
   backdrop.id = 'futa04-board-backdrop';
   backdrop.setAttribute('aria-hidden', 'true');

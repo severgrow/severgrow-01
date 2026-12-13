@@ -255,3 +255,50 @@ describe('the Blitz clock is the same device as the LED display above it (owner,
     expect(BLITZ_CLOCK_CSS).toContain(`--bc-ink:${LIGHT_TONES.red.core}`);
   });
 });
+
+// A DISPLAY CANNOT GROW (owner, 2026-12-13: "Do all 8 of the ideas", detail 4 of the "Eight
+// details"). In the final seconds the whole readout used to grow to 106% and shrink on each tick.
+// Now each tick drives the glass brighter for a moment, and a segment that switches off fades like
+// warm phosphor instead of vanishing. The old rule (a scale pulse) is gone, and so is its test.
+describe('the Blitz clock ticks with light, not size (detail 4)', () => {
+  it('a final-second tick is a short glow on the glass, inside the game\'s light limits', async () => {
+    const { BLITZ_TICK_GLOW } = await import('../src/blitz/timer.js');
+    const { LIGHT_CAPS } = await import('../src/player/light.js');
+    // The rise to the peak is the "flash": never longer than 60ms.
+    expect(BLITZ_TICK_GLOW.ms * BLITZ_TICK_GLOW.peakAt).toBeLessThanOrEqual(LIGHT_CAPS.flashMs);
+    expect(BLITZ_TICK_GLOW.ms).toBeLessThanOrEqual(400); // over long before the next second
+    expect(BLITZ_TICK_GLOW.peak).toBeGreaterThan(0);
+    expect(BLITZ_TICK_GLOW.peak).toBeLessThanOrEqual(1);
+  });
+
+  it('the glow is the clock\'s own ink at low strength, never white', async () => {
+    const { BLITZ_CLOCK_CSS } = await import('../src/blitz/timer.js');
+    const { LIGHT_CAPS } = await import('../src/player/light.js');
+    const flare = /#blitz-clock \.bc-flare \{([^}]*)\}/.exec(BLITZ_CLOCK_CSS);
+    expect(flare).not.toBeNull();
+    expect(flare![1]).toMatch(/opacity:0/);
+    expect(flare![1]).toMatch(/pointer-events:none/);
+    const strengths = [...flare![1]!.matchAll(/var\(--bc-ink\) (\d+)%/g)].map((m) => Number(m[1]) / 100);
+    expect(strengths.length).toBeGreaterThan(0);
+    for (const strength of strengths) expect(strength).toBeLessThanOrEqual(LIGHT_CAPS.flashWhite);
+    expect(flare![1]).not.toMatch(/#fff|white/);
+  });
+
+  it('a segment that switches off fades like phosphor; one that switches on is instant', async () => {
+    const { BLITZ_CLOCK_CSS } = await import('../src/blitz/timer.js');
+    const off = /#blitz-clock polygon \{([^}]*)\}/.exec(BLITZ_CLOCK_CSS)![1]!;
+    const on = /#blitz-clock polygon\.on \{([^}]*)\}/.exec(BLITZ_CLOCK_CSS)![1]!;
+    const fade = /transition:opacity (\d+)ms linear/.exec(off);
+    expect(fade).not.toBeNull();
+    expect(Number(fade![1])).toBeGreaterThanOrEqual(80);
+    expect(Number(fade![1])).toBeLessThanOrEqual(160);
+    expect(on).toMatch(/transition:none/);
+  });
+
+  it('nothing on the clock is scaled any more', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('../src/blitz/timer.ts', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(source).not.toMatch(/scale\(/);
+    expect(source).not.toMatch(/transform:/);
+  });
+});

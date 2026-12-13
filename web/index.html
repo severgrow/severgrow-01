@@ -400,7 +400,7 @@
           <span id="online-matches-attention" class="online-attention-badge" aria-hidden="true" hidden>!</span>
           <span class="online-matches-caret" aria-hidden="true"></span>
         </button>
-        <div id="online-matches-panel" class="online-matches-panel" hidden>
+        <div id="online-matches-panel" class="online-matches-panel" data-ix-deal="#online-matches > li" hidden>
           <p id="online-matches-empty" class="muted" hidden>No online matches yet.</p>
           <ul id="online-matches" class="online-matches" aria-live="polite"></ul>
         </div>
@@ -442,13 +442,13 @@
             <button id="online-world-chat" class="world-key world-chat-key" type="button" aria-expanded="false" aria-controls="online-world-chat-panel"></button>
           </nav>
           <!-- THE WINDOW: one dark glass drawer under the key row, showing whichever key is lit. -->
-          <section id="online-world-panel" data-back-closes class="world-panel" role="dialog" aria-modal="false" aria-labelledby="world-panel-title" hidden>
+          <section id="online-world-panel" data-back-closes class="world-panel" data-ix-deal=".world-achievement" role="dialog" aria-modal="false" aria-labelledby="world-panel-title" hidden>
             <header class="world-panel-head">
               <span class="world-panel-spacer" aria-hidden="true"></span>
               <h3 id="world-panel-title" class="world-panel-title"></h3>
               <button id="world-panel-close" class="world-panel-close" type="button" aria-label="Close"><span class="i" data-icon="close"></span></button>
             </header>
-            <div class="world-panel-body">
+            <div class="world-panel-body" data-ix-deal=".world-achievement">
               <div class="world-pane" data-pane="challenges">
                 <p class="world-pane-label" id="world-current-label"></p>
                 <!-- The challenge lists (world-view.ts): each chip carries a small copy of the map's
@@ -592,7 +592,7 @@
     </section>
 
     <!-- ===== Pick a level (Classic vs AI, unchanged) ===== -->
-    <section id="levels" class="screen levels" aria-label="Pick a level" hidden>
+    <section id="levels" class="screen levels" data-ix-deal="#level-grid > *" aria-label="Pick a level" hidden>
       <div class="levels-inner">
         <header class="levels-head">
           <button id="levels-back" class="icon-only" type="button" aria-label="Back to the menu"><span class="i" data-icon="back"></span></button>
@@ -868,7 +868,7 @@
          same seed, bot and config the campaign uses; the match itself is inert (no completion, no
          unlock, no resume save, no Seeds). Dark glass on the shared sheet surface, like every
          other sheet. -->
-    <section id="sheet-tutorial" data-back-closes class="sheet" data-ix-surface role="dialog" aria-modal="true" aria-labelledby="tutorial-title" hidden>
+    <section id="sheet-tutorial" data-back-closes class="sheet" data-ix-surface data-ix-deal="#tutorial-levels > *" role="dialog" aria-modal="true" aria-labelledby="tutorial-title" hidden>
       <header class="sheet-head"><h2 id="tutorial-title"></h2><button class="icon-only" data-close type="button" aria-label="Close"><span class="i" data-icon="close"></span></button></header>
       <div class="sheet-body">
         <p id="tutorial-hint" class="muted small"></p>

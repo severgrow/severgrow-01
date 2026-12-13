@@ -18,6 +18,7 @@ import { THEMES, THEME_IDS } from '../logic/themes.js';
 import { GLOW_SETTINGS } from '../logic/topglow.js';
 import type { Sound } from '../ui/sound.js';
 import { $, store } from './shared.js';
+import { syncSeg } from '../ui/seg.js';
 
 export type SettingsSheetHooks = {
   readonly applyTheme: () => void;
@@ -263,23 +264,11 @@ export function mountSettingsSheet(app: SettingsSheetHooks) {
 
   /** A row of radio-like buttons for one setting; picking one saves and redraws the form. */
   function segmented<T extends string>(id: string, values: readonly T[], current: T, label: (v: T) => string, pick: (v: T) => void) {
-    $(id).replaceChildren(
-      ...values.map((val) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = `seg-btn${current === val ? ' on' : ''}`;
-        b.dataset.value = val;
-        b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', String(current === val));
-        b.textContent = label(val);
-        b.addEventListener('click', () => {
-          pick(val);
-          saveSettings();
-          syncSettingsForm();
-        });
-        return b;
-      }),
-    );
+    syncSeg($(id), values.map((val) => ({ value: val, text: label(val), on: current === val })), (val) => {
+      pick(val as T);
+      saveSettings();
+      syncSettingsForm();
+    });
   }
   return { syncSettingsForm, applyLab, renderSettingsLab, renderTutorialSheet, restoreLab, applySettingsCopy, finishLabChange };
 }

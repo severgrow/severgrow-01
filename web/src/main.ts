@@ -118,6 +118,7 @@ if (branding && (window.matchMedia('(display-mode: standalone)').matches ||
 // whole page for every element added while a game opened).
 mountRootFlags();
 mountCardTip();
+mountDealtKeys();
 branding?.mountBranding();
 const defaultArt = defaultArtLoad ? await defaultArtLoad : null;
 import { anim, createEffects } from './ui/effects.js';
@@ -177,6 +178,7 @@ import { mountTestHook } from './app/test-hook.js';
 import { mountEnhancements } from './app/enhancements.js';
 import { askForNewerWorker } from './platform/platform.js';
 import { mountBackClosesSheet } from './platform/back-closes-sheet.js';
+import { mountDealtKeys } from './ui/dealt-keys.js';
 import { mountSpeedWatch, speedLine, startSpeedReports } from './platform/speed-watch.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();

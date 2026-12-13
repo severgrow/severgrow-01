@@ -177,6 +177,40 @@ could be behind the notch and not visible - player is stuck can't go back - shou
   `web/tests/window-safe-area.test.ts` keeps the bare cap out of every stylesheet and
   `web/tests/clear-of-mark.test.ts` pins the script-placed rule. A new window joins that suite.
 
+## Eight details — 13 December 2026
+
+Owner: "Do all 8 of the ideas" (the "Eight details" demo). Each is a small piece of feel with a rule
+that keeps it cheap. Proof for all eight, in the built game, on Chromium and the iPhone engine:
+`web/e2e/eight-details.ts` and `eight-details-ios.ts` (CI).
+
+1. **A Settings switch is a slide switch** (`style.css`, `.row input[type='checkbox']`): a 52x28 slot,
+   a ridged cap that slides 22px, and an amber lamp that lights 110ms after the cap starts and fades
+   out slowly. The slot does not change colour: the lamp and the cap's side say on or off.
+2. **A two-way selector moves one plate** (`ui/seg.ts`, `.seg[data-plate]`). The buttons are painted
+   in place, never rebuilt, so focus stays on the pressed side. Selectors with three or more choices
+   keep the old per-button fill.
+3. **The turn lamp strikes and leaves an afterglow** (`polish-075.css`): 90ms on when the turn becomes
+   mine, the glow a little later (300ms), 460ms off. Opacity only, and nothing with a filter fades:
+   the line's halo (a drop-shadow) is off for the whole fade and returns 90ms after the strike.
+4. **The Blitz clock ticks with light** (`blitz/timer.ts`, `BLITZ_TICK_GLOW`): a glow behind the digits
+   rises and falls in 330ms; the clock never changes size. A segment that goes out fades for 110ms.
+5. **Keys are dealt onto a sheet** (`ui/dealt-keys.ts`): a surface names its keys with
+   `data-ix-deal="<selector>"` and they arrive one after another, 45ms apart, six at most. Paint only:
+   every key is tappable from the first frame.
+6. **The Planet's status is on the dot display** (`online/world/status-led.ts`): SCANNING while the
+   map loads, NO MAP in red when it cannot be read, with a real 44px Try again key. The sentence is
+   still the notice's only text. The blink is a counted CSS animation, so it stops by itself.
+7. **One counter for the whole game** (`ui/counter-drum.ts`): a Seeds balance rolls from the old
+   number to the new on the pile counter's drum (same beat: `DRUM`). Only wheels whose digit changed
+   turn, one face each. `paintSeedBalance` (`online/seed-icon.ts`) is the way to write a balance; the
+   host element must be kept between paints.
+8. **The grain steps one frame per cut** (`player/atmosphere.ts`, `grainFrameOffset`): when a surface
+   arrives the grain's tile moves to a new offset, at most four times a second. It is never animated.
+
+A moving PART of a control (the switch cap, the selector plate) may seat with one small overshoot;
+that is a part clicking home, not a surface bouncing. Surfaces (sheets, screens, cards) still never
+bounce. With Reduce motion on, none of the eight moves: the new state is simply there.
+
 ## Motion — what the numbers are now
 
 The earlier note in this file (150/100ms, 4px travel, .996 start scale) describes a SHEET's arrival

@@ -113,7 +113,7 @@ try {
     assert(switches.length >= 4, `the sheet has its switch rows (${switches.length})`);
     for (const s of switches) {
       assert(s.beside, `${s.name}: the switch sits beside its label, not under it (${JSON.stringify(s)})`);
-      assert(s.right === switches[0]!.right && s.right >= 0 && s.right <= 4 && s.w === 48 && s.h === 28, `${s.name}: the switch keeps its column and size (${JSON.stringify(s)})`);
+      assert(s.right === switches[0]!.right && s.right >= 0 && s.right <= 4 && s.w === 52 && s.h === 28, `${s.name}: the switch keeps its column and size (${JSON.stringify(s)})`); // 52 since 2026-12-13: the slide switch (owner, "Do all 8 of the ideas")
     }
     // SPEED IS NOT OFFERED WHERE IT CANNOT BE KEPT (owner, 2026-11-15: "remove the Speed control
     // instead — don't show a setting that doesn't stick"). `speed` is a fixed default on these

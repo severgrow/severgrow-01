@@ -113,6 +113,18 @@ const settle = (el: HTMLElement, state: SurfaceState): void => {
 
 const isElement = (el: HTMLElement | null | undefined): el is HTMLElement => !!el && el.nodeType === 1;
 
+type EnterListener = (surface: HTMLElement, delay: number) => void;
+const enterListeners: EnterListener[] = [];
+/**
+ * Be told when a surface starts to ARRIVE WITH MOTION (never under reduce motion): the surface and
+ * the delay it was given. For the small, finite accents that belong to an arrival and nowhere else:
+ * the keys dealt onto a sheet (`ui/dealt-keys.ts`) and the film grain's next frame
+ * (`player/atmosphere.ts`). A listener must not start a loop or touch the surface's own animation.
+ */
+export const onSurfaceEnter = (listener: EnterListener): void => {
+  enterListeners.push(listener);
+};
+
 /**
  * Show a surface. Call it AFTER `hidden = false`; it never changes `hidden` itself (the caller owns
  * visibility, focus and state). Returns the running Animation, or null when motion is off.
@@ -157,6 +169,7 @@ export function enterSurface(el: HTMLElement | null | undefined, options: Surfac
   running.set(el, a);
   stateOf.set(el, 'opening');
   el.dataset.ixState = 'opening';
+  for (const listener of enterListeners) listener(el, delay);
   a.finished
     .then(() => {
       if (running.get(el) !== a) return;

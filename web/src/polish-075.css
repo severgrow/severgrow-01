@@ -113,6 +113,25 @@ html.v075 #board .planet-turn-line { fill: none; stroke: var(--turn-rim-ink); st
 html.v075 #board .planet-turn-rim { opacity: .1; }
 html.v075 body[data-turn='you'] #board .planet-turn-rim { opacity: 1; }
 html.v075 body[data-turn='you'] #board .planet-turn-glow { opacity: .13; }
+/* THE RIM IS A LAMP (owner, 2026-12-13, detail 3 of the "Eight details"). It used to switch in one
+   frame. When the turn becomes yours the line strikes in 90ms and the soft glow blooms once past
+   its resting strength (the curve's overshoot) before it settles; when the turn passes, both die
+   away as an afterglow. Transitions only: a keyframe animation would replay whenever the board is
+   redrawn, and a transition ends by itself. Still state paint, never a loop. */
+html.v075 #board :is(.planet-turn-rim, .planet-turn-glow) { transition: opacity 460ms cubic-bezier(.2, .6, .3, 1); }
+html.v075 body[data-turn='you'] #board .planet-turn-rim { transition: opacity 90ms linear; }
+html.v075 body[data-turn='you'] #board .planet-turn-glow { transition: opacity 300ms cubic-bezier(.2, 2.2, .4, 1); }
+/* NOTHING WITH A FILTER FADES (VISUAL-CONVENTIONS: never a filter on an animating element). The
+   line's soft halo is a drop-shadow (the LED strip block below). So the halo is only worn while the
+   lamp is lit and still: it goes out the instant the turn passes, the bare line does the fading,
+   and it comes back on 90ms after the strike, once the line has stopped changing. The dim trace
+   on their turn never had a visible halo (a tenth of the line's light). */
+html.v075 body:not([data-turn='you']) #board .planet-turn-line { filter: none; }
+html.v075 body[data-turn='you'] #board .planet-turn-line { transition: filter 0s linear 90ms; }
+.reduce-motion #board :is(.planet-turn-rim, .planet-turn-glow, .planet-turn-line) { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #board :is(.planet-turn-rim, .planet-turn-glow, .planet-turn-line) { transition: none !important; }
+}
 
 /* ---- A. SEAMLESS MENU -> GAME ------------------------------------------------------------------
    The stars carry on (one shared offset, web/src/sphere/space.ts); the board rises into the place the

@@ -159,6 +159,11 @@ clears these caches when geometry/materials change. Never cache authoritative ru
 `WorldLayer.dispose()` cancels queued work and invalidates asynchronous image publication; call it
 before replacing the layer. Old canvases and texture URLs must not survive a replacement board.
 
+Small shared parts to reuse rather than rebuild (owner, 2026-12-13): `ui/seg.ts` (`syncSeg`) paints a
+row of choice buttons in place; `ui/counter-drum.ts` (`renderCounterDrum`) rolls any number in running
+text; `ui/dealt-keys.ts` deals a sheet's keys (`data-ix-deal`); `onSurfaceEnter` in
+`ui/interface-motion.ts` tells a module that a surface has arrived.
+
 Use `ui/dom-update.ts` for frequently published root data/style values: unchanged root attributes
 wake observers and can invalidate inherited styles across the game. Keep layout reads out of
 intermediate board writes. The product cockpit does not consume the legacy `.corner` measurements.

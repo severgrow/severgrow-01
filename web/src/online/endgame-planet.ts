@@ -27,7 +27,7 @@ import { INTERFACE_MOTION, interfaceMotionAllowed } from '../ui/interface-motion
 import { isPlanetCell, worldNeighbours } from '../../../server/src/world.js';
 import type { Planet, PlanetInput } from '../sphere/planet.js';
 import { flyBoardToTile } from '../readable/tile-flight.js';
-import { PLANET_PANE, PLANET_TEACH, SEEDS_WORD, seedBalanceLabel, seedIcon } from './seed-icon.js';
+import { PLANET_PANE, PLANET_TEACH, SEEDS_WORD, paintSeedBalance } from './seed-icon.js';
 import { isIdentityStorageEvent, subscribeIdentityChanges } from './identity.js';
 import { STORAGE_PREFIX } from '../channel.js';
 import { homeTile } from './world-planet.js';
@@ -279,10 +279,11 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
   const level = () => deps.level?.() ?? null;
 
   const paintWallet = (): void => {
-    wallet.replaceChildren();
-    if (!walletNow) { wallet.hidden = true; deps.onBalance?.(null); return; }
+    if (!walletNow) { wallet.replaceChildren(); wallet.hidden = true; deps.onBalance?.(null); return; }
     wallet.hidden = false;
-    wallet.append(seedIcon(14), document.createTextNode(seedBalanceLabel(walletNow.balance)));
+    // Built once, then only the number moves: it rolls on the game's counter drum when Seeds are
+    // earned or spent on this card.
+    paintSeedBalance(wallet, walletNow.balance, 14);
     deps.onBalance?.(walletNow.balance);
   };
 

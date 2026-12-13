@@ -1,6 +1,26 @@
+import { renderCounterDrum } from '../ui/counter-drum.js';
 /** The ONE way a Seeds balance is written for the player ("128 SEEDS"), shared by the Territory
  *  wallet and the menu's read-out so the two can never drift apart. */
 export const seedBalanceLabel = (balance: number): string => `${balance} SEEDS`;
+
+/**
+ * The same balance on screen, with a number that ROLLS when it changes (owner, 2026-12-13, detail 7
+ * of the "Eight details": "one counter for the whole game"). `host` must be the same element between
+ * paints: it is built once (icon, number, word) and afterwards only the number is touched, on the
+ * shared counter drum (ui/counter-drum.ts). Its text stays exactly `seedBalanceLabel(balance)`.
+ */
+export const paintSeedBalance = (host: HTMLElement, balance: number, iconSize: number): void => {
+  let number = host.querySelector<HTMLElement>(':scope > .seed-balance > .seed-balance-number');
+  if (!number) {
+    const words = document.createElement('span');
+    words.className = 'seed-balance';
+    number = document.createElement('span');
+    number.className = 'seed-balance-number';
+    words.append(number, document.createTextNode(seedBalanceLabel(0).slice(1)));
+    host.replaceChildren(seedIcon(iconSize), words);
+  }
+  renderCounterDrum(number, balance);
+};
 
 /**
  * The economy's own noun, for surfaces that need the word on its own (the profile's Seeds line,

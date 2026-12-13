@@ -5,6 +5,7 @@
 // keeps a separate idea of the step.
 import { STEP_CUE } from '../../../src/strings.js';
 import { IS_FUTA04 } from '../channel.js';
+import { syncSeg } from '../ui/seg.js';
 
 export type Step = 'draw' | 'grow' | 'throw' | 'opp';
 export type GuideMode = 'full' | 'subtle' | 'off';
@@ -47,30 +48,18 @@ export const mountGuide = (hooks: { reduceMotion: () => boolean }) => {
   row.className = 'row';
   row.innerHTML = '<span>Step guidance</span><div class="seg" role="radiogroup" aria-label="Step guidance" id="guide-seg"></div>';
   const seg = row.querySelector('.seg')!;
-  const paint = () =>
-    seg.replaceChildren(
-      ...([['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']] as const).map(([v, t]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = `seg-btn${mode === v ? ' on' : ''}`;
-        b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', String(mode === v));
-        b.textContent = t;
-        b.addEventListener('click', () => {
-          mode = v;
-          root.dataset.guide = mode;
-          try {
-            localStorage.setItem(KEY, mode);
-          } catch {
-            /* storage blocked: lasts until reload */
-          }
-          paint();
-          key = '';
-          level('off');
-        });
-        return b;
-      }),
-    );
+  const paint = (): void => syncSeg(seg, ([['full', 'Full'], ['subtle', 'Subtle'], ['off', 'Off']] as const).map(([value, text]) => ({ value, text, on: mode === value })), (v) => {
+    mode = v as typeof mode;
+    root.dataset.guide = mode;
+    try {
+      localStorage.setItem(KEY, mode);
+    } catch {
+      /* storage blocked: lasts until reload */
+    }
+    paint();
+    key = '';
+    level('off');
+  });
   paint();
   // A setting synced from the account (accounts/prefs-sync.ts) is taken at once.
   window.addEventListener('futasaku:prefs-applied', () => {

@@ -95,6 +95,11 @@ export const ONLINE = Object.freeze({
   worldYou: 'You',
   worldHeld: (filled: number, cells: number) => `${filled} of ${cells} tiles grown`,
   worldError: 'Could not read the map. Try again.',
+  // The same two states on the Planet's dot display (owner, 2026-12-13): short words the display can
+  // draw. The sentences above stay as the text a screen reader hears.
+  worldLedLoading: 'SCANNING',
+  worldLedError: 'NO MAP',
+  worldRetry: 'Try again',
   worldRanking: 'Ranking',
   worldChallenges: 'Challenges',
   worldCurrent: 'Current',

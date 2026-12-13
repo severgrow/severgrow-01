@@ -3,17 +3,25 @@
 // milliseconds too) ... same style glow as led display but with no dots".
 //
 // One LED frame (the display's own frame art) spanning the two key slots, with a 7-segment clock in
-// it: MM:SS (owner, 2026-11-06: "00:21 showing only seconds"). Pressure: calm ivory, amber from 5 s, red from 3 s; the last three seconds pulse once
-// each. On the opponent's turn it shows THEIR clock, dimmer, so you watch their pressure too.
+// it: MM:SS (owner, 2026-11-06: "00:21 showing only seconds"). Pressure: calm ivory, amber from 5 s, red from 3 s; the last three seconds light up the
+// glass once each (a glow, never a change of size: BLITZ_TICK_GLOW). On the opponent's turn it shows THEIR clock, dimmer, so you watch their pressure too.
 //
 // Cost: it draws only while a clock is running and the page is visible (one rAF), touches only the
 // segments that changed, and its glow is a static drop-shadow on a small box. Nothing runs when idle.
+// A segment that switches off fades for 110ms (seven small shapes, at most once a second) and a
+// final-second tick raises one wash for a third of a second; both end by themselves.
 import { blitzClockText, blitzNextFlipIn, blitzStage, blitzTick } from '../logic/blitz.js';
 import type { BlitzStage } from '../logic/blitz.js';
-import { EASE, MOTION } from '../logic/motion.js';
+import { EASE } from '../logic/motion.js';
 import { LIGHT_TONES } from '../player/light.js';
 import { BLITZ_CLOCK_EVENT } from '../logic/blitz-clock-event.js';
 import type { BlitzClockSignal } from '../logic/blitz-clock-event.js';
+
+/**
+ * A final-second tick's glow on the glass: `ms` long, at its `peak` strength after `peakAt` of that
+ * time. The rise (ms x peakAt) stays inside the game's 60ms flash limit (player/light.ts).
+ */
+export const BLITZ_TICK_GLOW = Object.freeze({ ms: 330, peakAt: 0.18, peak: 0.9 });
 
 /** Which segments light for each digit (a b c d e f g, the usual 7-segment order). */
 const DIGITS: Record<string, string> = {
@@ -63,8 +71,11 @@ html.blitz-match #blitz-clock::before {
   filter:drop-shadow(0 0 1px color-mix(in srgb, currentColor 75%, transparent)); }
 #blitz-clock[data-side='theirs'] svg { opacity:.6; }
 #blitz-clock[data-side='theirs'] .bc-glass::before { opacity:.5; }
-#blitz-clock polygon { fill:currentColor; opacity:0; }
-#blitz-clock polygon.on { opacity:.94; }
+/* WARM PHOSPHOR (owner, 2026-12-13, detail 4 of the "Eight details"): a segment that switches off
+   fades over a few frames instead of vanishing; one that switches on is instant, as a lamp is. Seven
+   small shapes, once a second at most, and it ends by itself. */
+#blitz-clock polygon { fill:currentColor; opacity:0; transition:opacity 110ms linear; }
+#blitz-clock polygon.on { opacity:.94; transition:none; }
 #blitz-clock .bc-glass::before {
   content:''; position:absolute; inset:0; pointer-events:none; border-radius:inherit; z-index:0;
   /* owner, 2026-11-08: "too much light glow in the very middle" — a soft even wash across the digits */
@@ -80,6 +91,12 @@ html.blitz-match #blitz-clock::before {
     linear-gradient(rgb(12 11 10 / .32), rgb(12 11 10 / .22));
 }
 #blitz-clock .bc-colon { fill:currentColor; opacity:.94; }
+/* THE TICK'S LIGHT (detail 4 of the "Eight details", owner 2026-12-13): "a display cannot grow". The readout used to scale to 106% on each
+   final second. Now the glass itself is driven brighter for a moment: this wash rests at nothing and
+   is raised once per tick by the clock (BLITZ_TICK_GLOW). The clock's own ink at low strength and
+   nothing brighter; opacity only, so nothing is laid out or re-drawn around it. */
+#blitz-clock .bc-flare { position:absolute; inset:0; z-index:0; pointer-events:none; border-radius:inherit; opacity:0;
+  background:radial-gradient(ellipse 70% 64% at 50% 50%, color-mix(in srgb, var(--bc-ink) 30%, transparent), color-mix(in srgb, var(--bc-ink) 14%, transparent) 55%, transparent 94%); }
 /* YOU and OPP (owner, 2026-11-06): both printed on the screen like an old LCD's legends, under the glass.
    The idle one is a dark cut-out, barely there (black on black); the side whose clock runs lights up in
    the clock's own ink. YOU keeps its place on the left (reading up); OPP mirrors it on the right. */
@@ -186,7 +203,10 @@ export const mountBlitzClock = (host: HTMLElement, hooks: BlitzClockHooks): Blit
     dot.setAttribute('class', 'bc-colon');
     svg.append(dot);
   }
-  glass.append(you, svg, opp);
+  const flare = document.createElement('span');
+  flare.className = 'bc-flare';
+  flare.setAttribute('aria-hidden', 'true');
+  glass.append(flare, you, svg, opp);
   root.append(glass);
   host.append(root);
 
@@ -224,9 +244,10 @@ export const mountBlitzClock = (host: HTMLElement, hooks: BlitzClockHooks): Blit
     }
   };
 
+  /** One final-second tick: the glass brightens and settles. Finite; skipped under reduce motion. */
   const pulse = () => {
     if (hooks.reduceMotion()) return;
-    svg.animate([{ transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: MOTION.move, easing: EASE.out });
+    flare.animate([{ opacity: 0 }, { opacity: BLITZ_TICK_GLOW.peak, offset: BLITZ_TICK_GLOW.peakAt }, { opacity: 0 }], { duration: BLITZ_TICK_GLOW.ms, easing: EASE.out });
   };
 
   const loop = () => {
