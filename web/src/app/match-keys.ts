@@ -11,7 +11,7 @@ import type { CampaignLevel } from '../../../src/campaign/index.js';
 import { parseKey, viewFor } from '../../../src/engine/index.js';
 import type { Action, State } from '../../../src/engine/index.js';
 import type { Advice } from '../../../src/playtest/coach.js';
-import { GAME_TITLE, ONLINE, OPP } from '../../../src/strings.js';
+import { GAME_TITLE, ONLINE, OPP, SETTINGS } from '../../../src/strings.js';
 import type { BlitzPractice } from '../blitz/practice.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
 import type { AnimQueue, Step } from '../logic/anim.js';
@@ -25,7 +25,7 @@ import { gameHighlights } from '../logic/highlights.js';
 import { EMPTY_SEL } from '../logic/interaction.js';
 import type { Sel } from '../logic/interaction.js';
 import type { Session } from '../logic/session.js';
-import { chooseSound } from '../logic/settings.js';
+import { chooseSoundLevel, soundLevel } from '../logic/settings.js';
 import type { Settings } from '../logic/settings.js';
 import { undoIntent } from '../logic/undo.js';
 import { hexName } from '../names.js';
@@ -34,6 +34,7 @@ import { runRematch } from '../online/rematch.js';
 import type { mountMenuSoundKey } from '../player/menu-sound-key.js';
 import type { BoardView } from '../ui/board.js';
 import { mountDragLayer } from '../ui/drag-layer.js';
+import { mountFader } from '../ui/fader.js';
 import { shareCard } from '../ui/sharecard.js';
 import { vibrate } from '../ui/sound.js';
 import type { Sound } from '../ui/sound.js';
@@ -591,10 +592,9 @@ export function mountMatchKeys(app: MatchKeysHooks) {
   for (const input of document.querySelectorAll<HTMLInputElement>('[data-setting]')) {
     input.addEventListener('change', () => {
       const k = input.dataset.setting as keyof Settings;
-      app.settings = k === 'sound' ? chooseSound(app.settings, input.checked) : { ...app.settings, [k]: input.checked };
+      app.settings = { ...app.settings, [k]: input.checked };
       saveSettings();
-      if (k === 'sound') { sound.enabled = app.settings.sound; app.menuSoundKey.refresh(); }
-      // Every switch flicks (the owner's ui.toggle_on / ui.toggle_off), sound itself only when turned on.
+      // Every switch flicks (the owner's ui.toggle_on / ui.toggle_off).
       if (app.settings.sound) { sound.unlock(); sound.toggle(input.checked); }
       if (k === 'music') {
         sound.unlock();
@@ -606,7 +606,39 @@ export function mountMatchKeys(app: MatchKeysHooks) {
     });
   }
 
-  // Step 7: the effects and music volume sliders (each its own bus; the limiter is on the master)
+  // SOUND IS A FADER (owner, 2026-12-13; ui/fader.ts). All the way down is off; anything else is the
+  // level, heard at once. The level is saved when the player lets go, with a click at that level.
+  const soundRow = document.getElementById('sound-fader-row');
+  if (soundRow) {
+    // The level sound had when the player took hold of the cap (null: nobody is holding it).
+    let rest: number | null = null;
+    mountFader(soundRow, {
+      id: 'sound-fader', label: SETTINGS.soundVolume, level: soundLevel(app.settings),
+      moved: (level) => {
+        const was = app.settings.sound;
+        rest ??= app.settings.sfxVolume;
+        app.settings = chooseSoundLevel(app.settings, level, rest);
+        sound.enabled = app.settings.sound;
+        if (app.settings.sound) sound.unlock();
+        sound.setMix(app.settings);
+        if (was !== app.settings.sound) {
+          app.menuSoundKey.refresh();
+          // (the game's own toggle sound, as the switch made it; turning sound off is silent)
+          sound.toggle(app.settings.sound);
+        }
+      },
+      released: () => {
+        rest = null;
+        saveSettings();
+        // (an iPhone lets a page start sound only as a touch ENDS, never mid-drag: wake it again here)
+        if (app.settings.sound) sound.unlock();
+        if (app.settings.sound) sound.click();
+        render();
+      },
+    });
+  }
+
+  // Step 7: the music volume slider of the classic line (its own bus; the limiter is on the master)
   for (const input of document.querySelectorAll<HTMLInputElement>('[data-volume]')) {
     input.addEventListener('input', () => {
       const k = input.dataset.volume as 'sfxVolume' | 'musicVolume';

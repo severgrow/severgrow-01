@@ -770,7 +770,9 @@
              controls stay in the markup but are never shown. -->
         <div id="sound-settings">
         <h3 data-copy="soundHeading"></h3>
-        <label class="row switch-row"><span data-copy="sound"></span><input type="checkbox" data-setting="sound" /></label>
+        <!-- SOUND IS A FADER (owner, 2026-12-13): ui/fader.ts adds the control to this row. All the
+             way down is off. -->
+        <label class="row fader-row" id="sound-fader-row"><span data-copy="sound"></span></label>
         <div id="music-removed" hidden>
         <label class="row switch-row" data-only="classic"><span data-copy="music"></span><input type="checkbox" data-setting="music" /></label>
         </div><!-- /music-removed -->
@@ -811,7 +813,6 @@
             <div class="row" data-only="classic"><span data-copy="speed"></span><div class="seg" role="radiogroup" aria-label="Animation speed" id="speed-seg"></div></div>
             <div class="row"><span data-copy="effects"></span><div class="seg" role="radiogroup" aria-label="Effects intensity" id="effects-seg"></div></div>
             <div id="sound-volume">
-            <label class="row slider"><span data-copy="sfxVolume"></span><input type="range" min="0" max="100" step="5" data-volume="sfxVolume" aria-label="Effects volume" /></label>
             <div id="music-volume-removed" hidden>
             <label class="row slider"><span data-copy="musicVolume"></span><input type="range" min="0" max="100" step="5" data-volume="musicVolume" aria-label="Music volume" /></label>
             </div><!-- /music-volume-removed -->

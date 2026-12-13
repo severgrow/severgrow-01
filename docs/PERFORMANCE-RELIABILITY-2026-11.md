@@ -2022,3 +2022,44 @@ same code as measured on 2026-12-12 above; the change is inside what the worker 
 
 **Not measured again:** the music-on lifecycle table above (the page code is unchanged), and a real
 phone.
+
+## 2026-12-13: Sound and Music faders (measured)
+
+Owner: "Sound and music should be faders in settings in style of toggles, so people can adjust
+levels of music and sound fx." The Sound switch is a fader on every channel; the Music switch (on
+/test only) is the same fader. The control is `web/src/ui/fader.ts` and `fader.css`.
+
+**What it adds, and what it does not.**
+
+- Per fader: one range input, one slot and two small parts (4 elements). No animation, no timer, no
+  blur, no `:has()`; the only easing is the lamp's opacity as it goes dark. Nothing in it is running
+  once it rests (`eight-details`, both engines: 0 running).
+- Audio: no new node. A level only sets the volume of a bus that already exists (the effects bus for
+  Sound, the music bus for Music), with the same 50 ms glide the old slider used. The Music fader's
+  level is kept by the sound engine (`Sound.setMusicLevel`), so the settings' fixed music volume can
+  never move it back (`web/tests/music-mount.test.ts`). With the Music fader down nothing is built:
+  no worker, no section (`music`, both engines).
+- Storage: the level is saved once, when the player lets go, never on each step of a drag.
+
+**Measured on this build** (futa05, 4x CPU, main-thread work in ms per second; the tile-cue build
+above in brackets):
+
+- `performance-lifecycle` passes. At 390x844: Planet at rest 7.2 (7.9) with 0 frames, 3,000 owned
+  tiles 11.1 (11.3) with 0 frames, menu asleep 2.6 (2.8), idle board 7.5 (10.1) with 0 frames, ten
+  round trips 995.3 (997.4), hidden 50.5 (35.3; one sample each, 34-64 on earlier builds). At
+  1440x900: menu asleep 3.6 (2.7), idle board 10.8 (8.6); both inside the spread of earlier runs
+  (2.7-4.0 and 8.6-10.5). No rest state requests a frame.
+- `tap-budget` passes its gates: opening Settings is not one of its taps, and the taps it counts
+  are unchanged in kind (grow on a tile 5 renders, a throw 18).
+- `music` and `music-ios` (31 checks each; three more than before, for the fader): sections arrive,
+  start exactly 32 s apart, two are held, a hidden page sleeps, the level is saved and remembered.
+
+**Found by the new browser check and fixed before it shipped:** a cap dragged down to "off" passes
+every quiet level on its way, and the last one (10) was remembered instead of the level sound had
+before the drag (55), so the menu's speaker key would have brought sound back almost silent. The
+level from before the drag is kept now (`chooseSoundLevel`, `web/tests/fader.test.ts`).
+
+**Not measured:** a real phone. An iPhone lets a page start sound only as a touch ends, so both
+faders wake the audio engine again when they are let go; that rule is in the unit tests, and the
+iPhone engine in CI cannot prove it the way a real iPhone can.
+

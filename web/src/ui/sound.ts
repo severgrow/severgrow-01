@@ -113,6 +113,8 @@ export class Sound {
   /** How many gold hexes have sounded: which of the three figures comes next. */
   private golds = 0;
   private mix: Mix = { sound: true, music: false, sfxVolume: 80, musicVolume: 60 };
+  /** The Music fader's level (music/mount.ts); null: the settings' own music volume. */
+  private musicLevel: number | null = null;
   /**
    * SOUND IS REMOVED FOR NOW (owner, 2026-10-27). Every play path and `unlock` reads this one gate,
    * so forcing it off is the whole switch: nothing plays and no AudioContext is ever built.
@@ -275,7 +277,7 @@ export class Sound {
     const g = busGains({ ...m, sound: true });
     for (const [bus, v] of [
       [this.sfx, g.sfx],
-      [this.musicBus, busGains({ ...m, music: true }).music],
+      [this.musicBus, busGains({ ...m, music: true, musicVolume: this.musicLevel ?? m.musicVolume }).music],
     ] as const) {
       bus.gain.cancelScheduledValues(ctx.currentTime);
       bus.gain.setTargetAtTime(v, ctx.currentTime, 0.05);
@@ -312,10 +314,19 @@ export class Sound {
     this.wave = wave;
   }
 
-  /** The Music switch. It plays the music layer (useMusic); without one nothing plays. */
+  /** Music on or off (the Music fader). It plays the music layer (useMusic); without one nothing plays. */
   setMusic(on: boolean) {
     this.musicOn = on;
     this.syncMusic();
+  }
+
+  /**
+   * The Music fader's level, 0 to 100 (music/mount.ts). It is the music bus's volume from then on,
+   * whatever the settings say: Settings on the Futasaku channels keeps no music volume of its own.
+   */
+  setMusicLevel(level: number) {
+    this.musicLevel = level;
+    this.setMix(this.mix);
   }
 
   /** The final turns: the music goes warm and far (music/player.ts). */

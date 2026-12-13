@@ -206,7 +206,7 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
     and the stars show on screen), notch-clearance (owner, 2026-12-12: with a simulated iPhone 15 Pro
     notch, upright and on its side, and on a small phone with no notch, every window keeps a Close
     or Back key inside the safe area and out from under the corner logo, even when the window is
-    far fuller than it will ever be), eight-details(-ios) (owner, 2026-12-13: the Settings slide switch and
+    far fuller than it will ever be), eight-details(-ios) (owner, 2026-12-13: the Settings slide switch, the Sound fader and
     travelling selector plate, the turn lamp's strike and afterglow, the Blitz clock's light-only tick,
     keys dealt onto a sheet, the Planet's SCANNING / NO MAP display with its Try again key, the rolling
     Seeds balance and the grain's one frame per cut; and that none of them moves under Reduce motion),

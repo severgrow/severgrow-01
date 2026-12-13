@@ -14,6 +14,7 @@
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright-core';
 import type { Page } from 'playwright-core';
+import { dragFader } from './helpers/fader.js';
 import { servePreview, closePreview } from './helpers/preview-port.js';
 
 const ENGINE = process.env.PW_ENGINE === 'webkit' ? 'webkit' : 'chromium';
@@ -98,7 +99,7 @@ try {
   {
     const { page, errors, close } = await open('');
     await openSettings(page);
-    check((await page.locator('#music-row, #music-switch').count()) === 0, 'live: Settings has no Music switch');
+    check((await page.locator('#music-row, #music-fader').count()) === 0, 'live: Settings has no Music fader');
     check((await stats(page)) === null, 'live: there is no music player');
     await page.waitForTimeout(1500);
     const w = await watched(page);
@@ -113,10 +114,18 @@ try {
     await openSettings(page);
     const row = page.locator('#sound-settings #music-row');
     check((await row.count()) === 1 && (await row.isVisible()), '/test/: the Sound group has a Music row');
-    check(((await row.locator('span').textContent()) ?? '').trim() === 'Music', 'it is named Music');
+    check(((await row.locator('span').first().textContent()) ?? '').trim() === 'Music', 'it is named Music');
     const box = await row.boundingBox();
     check(!!box && box.height >= 44, 'the row is a full touch target', `${Math.round(box?.height ?? 0)}px`);
-    check(!(await page.locator('#music-switch').isChecked()), 'it is off until the player turns it on');
+    // OWNER CHANGED THE CONTROL (2026-12-13: "Sound and music should be faders in settings in style of
+    // toggles"): this was a switch that a tap turned on. It is a fader now; all the way down is off.
+    const fader = page.locator('#music-fader');
+    const level = async () => Number(await fader.inputValue());
+    // (read by the page's own name for it: the page adds the channel's prefix itself, channel.ts)
+    const saved = () => page.evaluate(() => localStorage.getItem('music.level'));
+    check((await level()) === 0 && (await page.locator('#music-row .fader.is-off').count()) === 1, 'the fader is down (off) until the player raises it');
+    const touch = await fader.boundingBox();
+    check(!!touch && touch.height >= 44, 'the fader gives a thumb 44px to hold', `${Math.round(touch?.height ?? 0)}px`);
     await page.waitForTimeout(1500);
     const idle = await watched(page);
     const before = await stats(page);
@@ -134,8 +143,9 @@ try {
       }, 5);
     });
     const began = Date.now();
-    await row.click();
-    check(await page.locator('#music-switch').isChecked(), 'a tap turns it on');
+    await dragFader(page, 'music-fader', 60);
+    check((await level()) === 60 && (await page.locator('#music-row .fader.is-off').count()) === 0, 'dragging the cap up turns it on, at that level', `level ${await level()}`);
+    check((await saved()) === '60', 'the level is saved when the player lets go');
     await page.waitForFunction(() => (window as unknown as { __musicWatch: Watch }).__musicWatch.starts.length >= 1, undefined, { timeout: 90_000 });
     const firstMs = Date.now() - began;
     const stall = await page.evaluate(() => { const w = window as unknown as { __stall: number; __stallTick: number }; clearInterval(w.__stallTick); return w.__stall; });
@@ -161,12 +171,13 @@ try {
     check(true, 'shown again: it wakes');
 
     // off, and on again
-    await row.click();
+    await dragFader(page, 'music-fader', 0);
     await page.waitForTimeout(300);
+    check((await level()) === 0 && (await saved()) === '0', 'all the way down is off, and remembered');
     const off = await stats(page);
     const offWatch = await watched(page);
     check(!!off && !off.running && off.alive === 0 && offWatch.workers[0]!.closed, 'off: the sections are let go and the worker is gone');
-    await row.click();
+    await dragFader(page, 'music-fader', 40);
     await page.waitForFunction(() => (window as unknown as { __musicWatch: Watch }).__musicWatch.starts.length >= 3, undefined, { timeout: 90_000 });
     const again = await stats(page);
     const againWatch = await watched(page);
@@ -183,7 +194,7 @@ try {
     const coldWatch = await watched(page);
     check(!!cold && !cold.running && coldWatch.workers.length === 0, 'after a reload nothing is written before the player touches the page');
     await openSettings(page);
-    check(await page.locator('#music-switch').isChecked(), 'the switch is remembered');
+    check(Number(await page.locator('#music-fader').inputValue()) === 40, 'the level is remembered', await page.locator('#music-fader').inputValue());
     await page.waitForFunction(() => !!(window as unknown as { __severgrow: Hook }).__severgrow.music()?.running, undefined, { timeout: 10_000 });
     check(true, 'the first touch starts the music');
     check(errors.length === 0, 'no page errors after the reload', errors.slice(0, 3).join(' | '));

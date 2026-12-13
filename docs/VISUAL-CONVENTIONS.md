@@ -255,6 +255,33 @@ Proof: `web/tests/light-kit.test.ts` (the kit's own text) and `web/e2e/light-kit
 game, CI; also run on the iPhone engine with `PW_ENGINE=webkit`). Paint cost against the old finish
 is recorded in `docs/PERFORMANCE-RELIABILITY-2026-11.md`.
 
+## Faders — 13 December 2026
+
+Owner: "Sound and music should be faders in settings in style of toggles, so people can adjust
+levels of music and sound fx."
+
+- **A fader is the slide switch made long** (`web/src/ui/fader.ts`, `fader.css`): the same dark slot
+  (28px high, 148px long), the same ridged 24x22 cap, the same amber lamp. The lamp is one strip from
+  the slot's left end to the middle of the cap, so its length is the level. All the way down is off,
+  and the lamp goes dark. `web/tests/fader.test.ts` keeps the two controls alike.
+- **The cap is a real range input's thumb.** Dragging, the arrow keys (steps of 5) and what a screen
+  reader says ("60%", "Off") are the browser's own. The input is 44px tall for a thumb, taller than
+  the slot it draws in, and takes sideways drags only (`touch-action: pan-y`), so the sheet still
+  scrolls under a finger that starts on it.
+- **Sound** (every channel): the fader replaces the Sound switch and the old effects slider. The
+  level is heard while it moves and saved when the player lets go, with one click at that level.
+  Down is off; the menu's speaker key turns sound back on at the level it had.
+- **Music** (on /test only, `web/src/music/mount.ts`): the same fader, with its own remembered level.
+  A player who had the old Music switch on finds it at 60, the loudness it played at.
+- **It rests for free:** no animation, no timer, no blur, no `:has()`. The one easing is the lamp's
+  opacity as it goes dark. To add a fader: `mountFader(row, { id, label, level, moved, released })`
+  on a `label.row.fader-row` that already holds its name.
+- A switch and a fader end on the same line: the switch's right margin is named (3px) because the
+  engines' own checkbox margins differ.
+
+Proof in the built game, on Chromium and the iPhone engine: `web/e2e/eight-details.ts` (Sound) and
+`web/e2e/music.ts` (Music), with their `-ios` twins.
+
 ## Light, not ink — 13 December 2026
 
 Owner: "Red outline around a tile that bomb is about to be used for - and any similar 2d lines ---

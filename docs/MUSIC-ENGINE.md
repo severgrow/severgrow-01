@@ -172,6 +172,7 @@ mode goes the other way and keeps the music in keys the taps' notes belong to.
 2. **Demos for the owner's ear.** Sent.
 3. **Clips**: a switch in the Content Studio's Options, off until switched on, like Melody. Done.
 4. **The game**: a Music switch plays the endless score, off by default, on /test only. Done.
+   (A fader since 2026-12-13: its level is the music's volume, and all the way down is off.)
 5. **The arp, freshness, the in-game mode, quieter** (the owner's second message). Done.
 6. **After the owner has listened**: turn the numbers; decide idea 9's ending; decide which of the
    sound improvements below to make; decide when the game's music goes live.

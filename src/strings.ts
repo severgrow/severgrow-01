@@ -1405,6 +1405,7 @@ export const SETTINGS = Object.freeze({
   vibration: 'Vibration',
   vibrationOff: 'Vibration (not available on this phone)',
   sfxVolume: 'Effects volume',
+  soundVolume: 'Sound volume',
   musicVolume: 'Music volume',
   testSound: 'Test sound',
   testVibration: 'Test vibration',

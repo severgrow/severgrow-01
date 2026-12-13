@@ -20,6 +20,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit } from 'playwright-core';
 import type { Browser, Page } from 'playwright-core';
+import { dragFader, faderNow } from './helpers/fader.js';
 import { productFixture } from './helpers/product-fixture.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
@@ -114,18 +115,22 @@ const openPractice = async (page: Page) => {
     && getComputedStyle(document.getElementById('futa04-film-grain')!).transitionDuration.split(',').every((d) => parseFloat(d) === 0)));
 
   // 1: the slide switch.
-  const switchOf = (index: number) => page.evaluate((i) => {
+  // OWNER CHANGED THE CONTROL (2026-12-13: "Sound and music should be faders in settings in style of
+  // toggles"): "Sound" was the first switch and these checks tapped it. Sound is a fader now (checked
+  // below), so the switch they tap is "Large text", which is there on every phone and starts off.
+  const SWITCH = '#sheet-settings [data-setting="largeText"]';
+  const switchOf = () => page.evaluate((selector) => {
     const boxes = [...document.querySelectorAll<HTMLInputElement>('#sheet-settings .row input[type="checkbox"]')].filter((b) => b.getClientRects().length > 0);
-    const box = boxes[i]!;
+    const box = document.querySelector<HTMLInputElement>(selector)!;
     const r = box.getBoundingClientRect();
     const cap = getComputedStyle(box, '::after'), lamp = getComputedStyle(box, '::before');
     const shift = cap.transform === 'none' ? 0 : new DOMMatrixReadOnly(cap.transform).m41;
-    return { count: boxes.length, w: r.width, h: r.height, on: box.checked, shift, capRadius: cap.borderTopLeftRadius, capW: parseFloat(cap.width), capH: parseFloat(cap.height),
+    return { count: boxes.length, w: r.width, h: r.height, right: r.right, on: box.checked, shift, capRadius: cap.borderTopLeftRadius, capW: parseFloat(cap.width), capH: parseFloat(cap.height),
       lamp: parseFloat(lamp.opacity), slot: getComputedStyle(box).backgroundColor, capMove: cap.transitionDuration, row: (box.closest('.row')?.textContent ?? '').trim().slice(0, 24),
       // The longest "delay + duration" each part is told to take, in ms.
       told: [cap, lamp].map((part) => { const ms = (list: string) => list.split(',').map((v) => parseFloat(v) * (v.trim().endsWith('ms') ? 1 : 1000));
         const d = ms(part.transitionDuration), w = ms(part.transitionDelay); return Math.max(...d.map((v, k) => v + (w[k % w.length] ?? 0))); }) };
-  }, index);
+  }, SWITCH);
   // THE SWITCH IS WAITED FOR, NOT A CLOCK. The checks used to look a fixed 650 ms after the tap. On
   // CI (67c1ae18, one run of two) the machine drew no frame for about 0.7 s, so the slide had not
   // begun when they looked: checked, cap at 0, both transitions still waiting. The slide is now
@@ -133,18 +138,18 @@ const openPractice = async (page: Page) => {
   // what the parts are told ("seat within 400 ms"), which no machine's mood can change.
   const switchSeated = () => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || !/::(before|after)/.test((a.effect as KeyframeEffect | null)?.pseudoElement ?? '')),
     undefined, { timeout: 8000 }).then(() => true, () => false);
-  const before = await switchOf(0);
+  const before = await switchOf();
   check('1: a Settings switch is a 52 x 28 slot', before.w === 52 && before.h === 28, `${before.w} x ${before.h}, ${before.count} switches`);
   check('1: its cap is a squared block, not a round dot', before.capRadius === '5px' && before.capW === 24 && before.capH === 22, `${before.capW} x ${before.capH}, radius ${before.capRadius}`);
   check('1: off: the cap rests left and the lamp is dark', !before.on && before.shift === 0 && before.lamp < 0.1, `shift ${before.shift}, lamp ${before.lamp}`);
-  // "Sound" is the first switch; it starts off here. Tap it the way a thumb does.
-  const firstSwitch = page.locator('#sheet-settings .row input[type="checkbox"]:visible').first();
+  // It starts off here. Tap it the way a thumb does.
+  const firstSwitch = page.locator(SWITCH);
   await firstSwitch.click();
   await page.waitForTimeout(60);
   const moving = await page.evaluate(() => document.getAnimations().filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement === '::after' || (a.effect as KeyframeEffect | null)?.pseudoElement === '::before').length);
   check('1: the cap slides and the lamp lights as transitions of the switch itself', moving >= 1, `${moving} running`);
   const seated = await switchSeated();
-  const lit = await switchOf(0);
+  const lit = await switchOf();
   check('1: on: the cap has travelled 22px and the lamp is fully lit', lit.on && near(lit.shift, 22, 0.01) && lit.lamp === 1, `${lit.on ? 'on' : 'off'}, shift ${lit.shift}, lamp ${lit.lamp}`);
   check('1: the slot keeps its colour on and off (the lamp says it, not a fill)', lit.slot === before.slot, `${before.slot} / ${lit.slot}`);
   check('1: the cap and the lamp are told to seat within 400 ms, on and off', [...before.told, ...lit.told].every((ms) => ms > 0 && ms <= 400), `off ${before.told.join(' / ')} ms, on ${lit.told.join(' / ')} ms`);
@@ -153,8 +158,37 @@ const openPractice = async (page: Page) => {
   await firstSwitch.click();
   await page.waitForTimeout(60);
   const returned = await switchSeated();
-  const dark = await switchOf(0);
+  const dark = await switchOf();
   check('1: off again: the cap returns and the lamp goes dark', returned && !dark.on && dark.shift === 0 && dark.lamp < 0.1, `shift ${dark.shift}, lamp ${dark.lamp}`);
+
+  // 1, made long: the Sound fader (owner, 2026-12-13). The same slot, cap and lamp; the lamp's
+  // length is the level, and all the way down is off. Sound starts off here.
+  // (read by the page's own name for it: the page adds the channel's prefix itself, channel.ts)
+  const savedSound = () => page.evaluate(() => { const s = JSON.parse(localStorage.getItem('severgrow.settings.v1') ?? '{}') as { soundOn?: boolean; sfxVolume?: number }; return { on: s.soundOn, level: s.sfxVolume }; });
+  const down = await faderNow(page, 'sound-fader');
+  check('fader: Sound is a 148 x 28 slot of the switch\'s own colour, ending where the switches end', down.slot.width === 148 && down.slot.height === 28 && down.slot.colour === before.slot && near(down.slot.right, before.right, 0.5),
+    `${down.slot.width} x ${down.slot.height}, right edge ${down.slot.right} / ${before.right}`);
+  check('fader: a thumb has 44px to hold it', down.touch.height === 44 && down.touch.width >= 140, `${down.touch.width} x ${down.touch.height}`);
+  check('fader: sound off: the cap rests at the bottom and the lamp is dark', down.value === 0 && down.off && down.lamp.opacity === 0 && down.said === 'Off', `level ${down.value}, lamp ${down.lamp.opacity}, "${down.said}"`);
+  await dragFader(page, 'sound-fader', 60);
+  await page.waitForTimeout(450);
+  const up = await faderNow(page, 'sound-fader');
+  check('fader: dragging the cap up turns sound on at that level', up.value === 60 && !up.off && up.said === '60%', `level ${up.value}, "${up.said}"`);
+  check('fader: the lamp is lit from the left end to the middle of the cap', up.lamp.opacity === 1 && near(up.lamp.width, 10 + 118 * 0.6, 0.6), `${up.lamp.width.toFixed(1)}px, opacity ${up.lamp.opacity}`);
+  const savedUp = await savedSound();
+  check('fader: the choice and the level are saved when the player lets go', savedUp.on === true && savedUp.level === 60, JSON.stringify(savedUp));
+  check('fader: nothing is left running once it rests', up.running === 0, `${up.running} running`);
+  await page.screenshot({ path: `${SHOTS}/1-fader-60.png` });
+  await page.locator('#sound-fader').press('ArrowLeft');
+  const stepped = await faderNow(page, 'sound-fader');
+  check('fader: an arrow key moves it one step of 5', stepped.value === 55 && (await savedSound()).level === 55, `level ${stepped.value}`);
+  await dragFader(page, 'sound-fader', 0);
+  await page.waitForTimeout(450);
+  const off = await faderNow(page, 'sound-fader');
+  const savedOff = await savedSound();
+  check('fader: all the way down is off; the lamp goes dark and the level is kept for next time', off.value === 0 && off.off && off.lamp.opacity === 0 && savedOff.on === false && savedOff.level === 55,
+    `level ${off.value}, lamp ${off.lamp.opacity}, saved ${JSON.stringify(savedOff)}`);
+  check('fader: the menu\'s speaker follows it', await page.evaluate(() => document.getElementById('menu-sound')?.getAttribute('aria-pressed') === 'false'));
 
   // 2: the two-way selector.
   const segOf = () => page.evaluate(() => {

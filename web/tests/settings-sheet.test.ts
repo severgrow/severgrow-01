@@ -38,9 +38,13 @@ describe('Settings sheet: essentials on the surface, everything else in two grou
   it('the Coach switch is gone (its advice is always on), every other setting stays', () => {
     expect(settingIds).toEqual([
       // OWNER CHANGED THE RULE (2026-11-11): no Guide switch (the "?" is in the context key).
+      // OWNER CHANGED THE CONTROL (2026-12-13: "Sound and music should be faders in settings in style
+      // of toggles"): 'sound' was a switch in this list. It is a fader now (web/tests/fader.test.ts),
+      // and the setting stays: its row is still here.
       'autoSkip', 'eyeCandy', 'largeText', 'music',
-      'placementList', 'reduceMotion', 'sound', 'vibration', 'weakPulse', 'weakSpots',
+      'placementList', 'reduceMotion', 'vibration', 'weakPulse', 'weakSpots',
     ]);
+    expect(section, 'Sound stays, as a fader').toContain('<label class="row fader-row" id="sound-fader-row"><span data-copy="sound"></span></label>');
     expect(section, 'no Coach row may come back').not.toContain('data-setting="coach"');
   });
 
@@ -52,7 +56,9 @@ describe('Settings sheet: essentials on the surface, everything else in two grou
   });
 
   it('Sound, Music and Vibration stay visible (the basics every game has)', () => {
-    for (const id of ['sound', 'music', 'vibration']) expect(folded.has(id), id).toBe(false);
+    for (const id of ['music', 'vibration']) expect(folded.has(id), id).toBe(false);
+    // (Sound is a fader since 2026-12-13: its row must not be inside a folded group either)
+    for (const group of section.matchAll(/<details\b[^>]*>([\s\S]*?)<\/details>/g)) expect(group[1], 'the Sound fader is never folded away').not.toContain('id="sound-fader-row"');
   });
 
   it('Confirm moves and Auto-skip stay on the surface (the two playing choices)', () => {

@@ -29,7 +29,8 @@ describe('Settings switch rows', () => {
   it('every row that holds a switch is a switch-row, and no other row is', () => {
     const all = rows();
     const switches = all.filter((r) => /<input\b[^>]*type="checkbox"/.test(r.body));
-    expect(switches.length).toBeGreaterThanOrEqual(11);
+    // (11 until 2026-12-13, when the owner made Sound a fader: web/tests/fader.test.ts)
+    expect(switches.length).toBeGreaterThanOrEqual(10);
     for (const r of all) {
       const holdsSwitch = switches.includes(r);
       expect(r.classes.includes('switch-row'), r.tag).toBe(holdsSwitch);

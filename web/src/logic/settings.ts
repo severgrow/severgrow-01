@@ -94,10 +94,11 @@ export const SETTINGS_KEY = 'severgrow.settings.v1';
 
 /**
  * The fields a player still sets on the Futasaku channels (owner, 2026-10-23: "settings is just
- * essentials"): the four switches in Settings, the bot level (chosen by the level, not in Settings)
- * and the hand order (switched by the game's own Sort key). Hand side lives in player/thumb.ts.
+ * essentials"): the Sound fader (on or off, and its level: owner, 2026-12-13) and the three switches
+ * in Settings, the bot level (chosen by the level, not in Settings) and the hand order (switched by
+ * the game's own Sort key). Hand side lives in player/thumb.ts.
  */
-export const ESSENTIAL_SETTINGS = ['level', 'handSort', 'sound', 'vibration', 'reduceMotion', 'largeText'] as const;
+export const ESSENTIAL_SETTINGS = ['level', 'handSort', 'sound', 'sfxVolume', 'vibration', 'reduceMotion', 'largeText'] as const;
 
 /**
  * Settings from a saved string; `systemReduce` is the device's reduce-motion wish. With
@@ -111,6 +112,8 @@ export const parseSettings = (raw: string | null, systemReduce = false, essentia
     const out: Settings = { ...DEFAULT_SETTINGS, reduceMotion: systemReduce };
     for (const k of ESSENTIAL_SETTINGS) (out as Record<string, unknown>)[k] = all[k];
     out.soundChosenAt = all.soundChosenAt;
+    // The fader's bottom is "off", so a level is never 0 here (a saved 0 is from the old slider).
+    if (out.sfxVolume <= 0) out.sfxVolume = DEFAULT_SETTINGS.sfxVolume;
     return out;
   }
   const out: Settings = { ...DEFAULT_SETTINGS, reduceMotion: systemReduce };
@@ -157,3 +160,24 @@ export const speedFactor = (s: Speed): number => ({ slow: 1.6, normal: 1, fast: 
 
 /** The player turned sound on or off just now: the choice and the moment it was made. */
 export const chooseSound = (s: Settings, on: boolean, now: number = Date.now()): Settings => ({ ...s, sound: on, soundChosenAt: Math.max(SOUND_SINCE, Math.floor(now)) });
+
+/**
+ * SOUND IS A FADER (owner, 2026-12-13: "Sound and music should be faders in settings"). What the
+ * fader shows: the level while sound is on, the bottom while it is off.
+ */
+export const soundLevel = (s: Settings): number => (s.sound ? s.sfxVolume : 0);
+
+/**
+ * The player moved the Sound fader. All the way down switches sound off and keeps the level it had
+ * BEFORE this drag (`rest`), so the menu's sound key brings it back as it was: a cap dragged down
+ * passes every quiet level on its way, and the last of those is not what the player chose.
+ * Anything else is the level, and switches sound on if it was off. Only an on/off change is a
+ * sound CHOICE (chooseSound).
+ */
+export const chooseSoundLevel = (s: Settings, level: number, rest: number = s.sfxVolume, now: number = Date.now()): Settings => {
+  if (level <= 0) {
+    if (!s.sound && s.sfxVolume === rest) return s;
+    return { ...(s.sound ? chooseSound(s, false, now) : s), sfxVolume: rest };
+  }
+  return { ...(s.sound ? s : chooseSound(s, true, now)), sfxVolume: Math.min(100, Math.round(level)) };
+};

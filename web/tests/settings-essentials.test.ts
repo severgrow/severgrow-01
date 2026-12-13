@@ -1,6 +1,7 @@
 // SETTINGS ARE ESSENTIALS ON THE FUTASAKU CHANNELS (owner, 2026-10-23: "settings is just
-// essentials ... I want it to be minimal"). There the sheet is Sound, Vibration (only where the phone
-// can vibrate), Reduce motion, Large text, Hand side and the Account group; every other option is a
+// essentials ... I want it to be minimal"). There the sheet is Sound (a fader since 2026-12-13),
+// Vibration (only where the phone can vibrate), Reduce motion, Large text, Hand side and the Account
+// group; every other option is a
 // FIXED default, so a value saved before this change can never leave a player stuck on an option they
 // can no longer reach. The classic line, which shares this page, keeps its own full Settings.
 import { readFileSync } from 'node:fs';
@@ -38,9 +39,13 @@ const essentialSheet = (() => {
 describe('the Futasaku Settings sheet holds the essentials only', () => {
   // OWNER CHANGED THE RULE (2026-11-11): the guide is the "?" in the context key, for everyone, so
   // its Settings switch is gone.
-  it('its own switches are Sound, Vibration, Reduce motion and Large text', () => {
+  // OWNER CHANGED THE CONTROL (2026-12-13: "Sound and music should be faders in settings in style of
+  // toggles"): Sound was the first of four switches here; it is a fader now, above the three left.
+  it('it holds the Sound fader, and its own switches are Vibration, Reduce motion and Large text', () => {
     const keys = [...essentialSheet.matchAll(/data-setting="([a-zA-Z]+)"/g)].map((m) => m[1]);
-    expect(keys).toEqual(['sound', 'vibration', 'reduceMotion', 'largeText']);
+    expect(keys).toEqual(['vibration', 'reduceMotion', 'largeText']);
+    expect(essentialSheet).toContain('id="sound-fader-row"');
+    expect(essentialSheet.indexOf('id="sound-fader-row"')).toBeLessThan(essentialSheet.indexOf('data-setting="vibration"'));
   });
 
   it('colours, music, the playing options, the folded groups, the link code and the Lab are classic-only', () => {
@@ -97,8 +102,9 @@ describe('every retired option is a fixed default on the Futasaku channels', () 
   it('the essentials, the level and the hand order are kept', () => {
     // OWNER (2026-12-02): "Sound on for players". The bare `sound: false` saved above is from before
     // the rework (the default of its day), so it is not kept; a choice made since is.
+    // (the Sound fader's level is one of them since 2026-12-13: the saved 10 is kept)
     expect(parseSettings(saved, false, true)).toMatchObject({
-      sound: true, vibration: false, reduceMotion: true, largeText: true, handSort: 'number', level: 4,
+      sound: true, sfxVolume: 10, vibration: false, reduceMotion: true, largeText: true, handSort: 'number', level: 4,
     });
     const since = JSON.stringify({ ...JSON.parse(saved), soundOn: false, soundChosenAt: SOUND_SINCE + 1 });
     expect(parseSettings(since, false, true).sound).toBe(false);

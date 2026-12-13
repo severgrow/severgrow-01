@@ -12,10 +12,11 @@ import { CONFIRM_MODES } from '../logic/forecast.js';
 import { LAB_CATEGORIES, LAB_PRESETS, withLabPreset } from '../logic/lab-presets.js';
 import type { LabCategory, LabPreset } from '../logic/lab-presets.js';
 import { DETAILS } from '../logic/materials.js';
-import { EFFECTS, SPEEDS, saveableSettings } from '../logic/settings.js';
+import { EFFECTS, SPEEDS, saveableSettings, soundLevel } from '../logic/settings.js';
 import type { Settings } from '../logic/settings.js';
 import { THEMES, THEME_IDS } from '../logic/themes.js';
 import { GLOW_SETTINGS } from '../logic/topglow.js';
+import { showFader } from '../ui/fader.js';
 import type { Sound } from '../ui/sound.js';
 import { $, store } from './shared.js';
 import { syncSeg } from '../ui/seg.js';
@@ -142,6 +143,9 @@ export function mountSettingsSheet(app: SettingsSheetHooks) {
       input.checked = !!app.settings[input.dataset.setting as keyof Settings];
     }
     for (const input of document.querySelectorAll<HTMLInputElement>('[data-volume]')) input.value = String(app.settings[input.dataset.volume as 'sfxVolume' | 'musicVolume']);
+    // (the Sound fader: the menu's sound key or another device may have changed it since)
+    const soundFader = document.querySelector<HTMLInputElement>('#sound-fader');
+    if (soundFader) showFader(soundFader, soundLevel(app.settings));
     segmented('speed-seg', SPEEDS, app.settings.speed, (sp) => (sp === 'skip' ? 'Off' : cap(sp)), (sp) => {
       app.settings.speed = sp;
       if (sp === 'skip') fastForward();

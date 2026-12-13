@@ -1,47 +1,47 @@
-// THE GAME'S MUSIC SWITCH (owner, 2026-12-12). On /test only, off until the player turns it on,
-// remembered in its own key; with it off nothing is built. And the sound engine's side of it:
-// the music starts with the player's first touch, also with the game's own sounds switched off,
-// never on an engine that is removed, and the final turns and cuts reach it.
+// THE GAME'S MUSIC FADER (owner, 2026-12-12 as a switch; 2026-12-13: "Sound and music should be
+// faders in settings in style of toggles, so people can adjust levels of music and sound fx").
+// On /test only, down (off) until the player raises it, remembered in its own key; with it down
+// nothing is built. And the sound engine's side of it: the music starts with the player's first
+// touch, also with the game's own sounds switched off, never on an engine that is removed, the
+// fader's level is the music bus's volume, and the final turns and cuts reach it.
+//
+// THE OWNER CHANGED THE CONTROL (2026-12-13): the checks below pinned a checkbox switch
+// (`#music-switch`, "a flick turns it on"). They now pin the fader (`#music-fader`).
 import { afterEach, describe, expect, it } from 'vitest';
-import { MUSIC_KEY, mountMusic } from '../src/music/mount.js';
+import { MUSIC_KEY, MUSIC_LEVEL, MUSIC_LEVEL_KEY, mountMusic, savedMusicLevel } from '../src/music/mount.js';
 import { Sound } from '../src/ui/sound.js';
+import { Doc, El } from './helpers/fader-dom.js';
 
-class El {
-  children: El[] = [];
-  className = '';
-  id = '';
-  type = '';
-  textContent = '';
-  checked = false;
-  listeners: Record<string, (() => void)[]> = {};
-  ownerDocument = { createElement: (_tag: string) => new El() };
-  append(...kids: El[]) { this.children.push(...kids); }
-  addEventListener(name: string, fn: () => void) { (this.listeners[name] ??= []).push(fn); }
-}
 const memory = (first: Record<string, string> = {}) => {
   const data = new Map(Object.entries(first));
   return { data, get: (k: string) => data.get(k) ?? null, set: (k: string, v: string) => void data.set(k, v) };
 };
 const fakeSound = () => {
   const calls: string[] = [];
-  return { calls, useMusic: () => void calls.push('use'), setMusic: (on: boolean) => void calls.push(`music:${on}`), unlock: () => void calls.push('unlock') };
+  return {
+    calls, useMusic: () => void calls.push('use'), setMusic: (on: boolean) => void calls.push(`music:${on}`),
+    setMusicLevel: (level: number) => void calls.push(`level:${level}`), unlock: () => void calls.push('unlock'),
+  };
 };
-const mount = (o: { path?: string; store?: ReturnType<typeof memory>; host?: El | null } = {}) => {
-  const host = o.host === undefined ? new El() : o.host;
+const mount = (o: { path?: string; store?: ReturnType<typeof memory> | null; host?: El | null } = {}) => {
+  const host = o.host === undefined ? new Doc().createElement('div') : o.host;
   const sound = fakeSound();
-  const store = o.store ?? memory();
+  const store = o.store === undefined ? memory() : o.store;
   const flicks: boolean[] = [];
   let ports = 0;
   const music = mountMusic({
     sound, host: host as unknown as HTMLElement, path: o.path ?? '/test/', store, flicked: (on) => void flicks.push(on),
     port: () => { ports++; return { ask: () => undefined, close: () => undefined }; }, seed: () => 7,
   });
-  const input = host?.children[0]?.children[1] ?? null;
-  const flick = (checked: boolean) => { input!.checked = checked; for (const fn of input!.listeners['change'] ?? []) fn(); };
-  return { host, sound, store, music, input, flick, flicks, ports: () => ports };
+  const row = host?.children[0] ?? null;
+  const slot = row?.children[1] ?? null;
+  const input = slot?.children[1] ?? null;
+  /** The player drags the cap to a level (and lets go, unless told otherwise). */
+  const drag = (level: number, letGo = true) => { input!.value = String(level); input!.fire('input'); if (letGo) input!.fire('change'); };
+  return { host, sound, store, music, row, slot, input, drag, flicks, ports: () => ports };
 };
 
-describe('the Music switch', () => {
+describe('the Music fader', () => {
   it('is not there at the live address: no row, no player, nothing asked of the sound engine', () => {
     for (const path of ['/', '/index.html', '/content/']) {
       const m = mount({ path });
@@ -51,47 +51,89 @@ describe('the Music switch', () => {
     }
   });
 
-  it('on /test it is one more row in the Sound group, named Music, off until the player turns it on', () => {
+  it('on /test it is one more row in the Sound group, named Music, down until the player raises it', () => {
     const m = mount();
     expect(m.host!.children).toHaveLength(1);
-    const row = m.host!.children[0]!;
-    expect(row.className).toBe('row switch-row');
-    expect(row.children[0]!.textContent).toBe('Music');
-    expect(m.input).toMatchObject({ type: 'checkbox', checked: false });
+    expect(m.row).toMatchObject({ className: 'row fader-row', id: 'music-row' });
+    expect(m.row!.children[0]!.textContent).toBe('Music');
+    expect(m.slot!.className.split(' ')).toEqual(expect.arrayContaining(['fader', 'is-off']));
+    expect(m.input).toMatchObject({ type: 'range', id: 'music-fader', value: '0', min: '0', max: '100' });
+    expect(m.input!.attrs['aria-label']).toBe('Music volume');
     expect(m.music!.on()).toBe(false);
     expect(m.sound.calls).toEqual(['use', 'music:false']);
-    expect(m.ports(), 'no worker while it is off').toBe(0);
+    expect(m.ports(), 'no worker while it is down').toBe(0);
   });
 
-  it('a flick turns it on with the player\'s touch, plays the toggle sound, and is remembered', () => {
+  it('raising it turns the music on with the player\'s touch and the toggle sound, at that level', () => {
     const m = mount();
-    m.flick(true);
-    expect(m.sound.calls.slice(2)).toEqual(['unlock', 'music:true']);
+    m.drag(40, false);
+    expect(m.sound.calls.slice(2)).toEqual(['level:40', 'unlock', 'music:true']);
     expect(m.flicks).toEqual([true]);
-    expect(m.store.data.get(MUSIC_KEY)).toBe('1');
-    m.flick(false);
-    expect(m.sound.calls.slice(4)).toEqual(['music:false']);
-    expect(m.store.data.get(MUSIC_KEY)).toBe('0');
-    // the next visit
-    const again = mount({ store: memory({ [MUSIC_KEY]: '1' }) });
-    expect(again.input!.checked).toBe(true);
-    expect(again.sound.calls).toEqual(['use', 'music:true']);
+    expect(m.music!.on()).toBe(true);
+    // further up: only the level moves (no second toggle sound, no restart)
+    m.drag(70, false);
+    expect(m.sound.calls.slice(5)).toEqual(['level:70']);
+    expect(m.flicks).toEqual([true]);
+    expect(m.store!.data.has(MUSIC_LEVEL_KEY), 'nothing is saved mid-drag').toBe(false);
+    m.input!.fire('change');
+    expect(m.store!.data.get(MUSIC_LEVEL_KEY)).toBe('70');
+    expect(m.store!.data.get(MUSIC_KEY)).toBe('1');
   });
 
-  it('works without storage (private mode): the choice lasts for the visit', () => {
-    const host = new El();
-    const sound = fakeSound();
-    const music = mountMusic({ sound, host: host as unknown as HTMLElement, path: '/test/', store: null });
-    expect(music!.on()).toBe(false);
-    const input = host.children[0]!.children[1]!;
-    input.checked = true;
-    for (const fn of input.listeners['change']!) fn();
-    expect(music!.on()).toBe(true);
+  it('all the way down turns it off, and that is remembered too', () => {
+    const m = mount({ store: memory({ [MUSIC_LEVEL_KEY]: '70', [MUSIC_KEY]: '1' }) });
+    expect(m.input!.value).toBe('70');
+    expect(m.slot!.vars['--fader']).toBe('0.7');
+    expect(m.sound.calls, 'a remembered level starts at that level').toEqual(['use', 'level:70', 'music:true']);
+    m.drag(0);
+    expect(m.sound.calls.slice(3)).toEqual(['music:false']);
+    expect(m.flicks).toEqual([false]);
+    expect(m.music!.on()).toBe(false);
+    expect(m.store!.data.get(MUSIC_LEVEL_KEY)).toBe('0');
+    expect(m.store!.data.get(MUSIC_KEY)).toBe('0');
+    // the next visit: down, and nothing plays
+    const again = mount({ store: m.store! });
+    expect(again.input!.value).toBe('0');
+    expect(again.sound.calls).toEqual(['use', 'music:false']);
+  });
+
+  it('a player who had the old switch on finds the fader at the loudness it played at', () => {
+    expect(MUSIC_LEVEL).toBe(60);
+    const m = mount({ store: memory({ [MUSIC_KEY]: '1' }) });
+    expect(m.input!.value).toBe('60');
+    expect(m.sound.calls).toEqual(['use', 'level:60', 'music:true']);
+    expect(savedMusicLevel(() => null)).toBe(0);
+    expect(savedMusicLevel((k) => (k === MUSIC_KEY ? '0' : null))).toBe(0);
+    expect(savedMusicLevel((k) => (k === MUSIC_LEVEL_KEY ? '35' : '1')), 'the fader\'s own key wins').toBe(35);
+    expect(savedMusicLevel((k) => (k === MUSIC_LEVEL_KEY ? 'loud' : '1')), 'a broken level: the old switch decides').toBe(60);
+  });
+
+  it('works without storage (private mode): the level lasts for the visit', () => {
+    const m = mount({ store: null });
+    expect(m.music!.on()).toBe(false);
+    m.drag(50, false);
+    expect(m.music!.on()).toBe(true);
+    expect(m.sound.calls.slice(2)).toEqual(['level:50', 'unlock', 'music:true']);
+  });
+
+  it('letting go wakes the audio engine once more (an iPhone starts sound only as a touch ends)', () => {
+    const m = mount();
+    m.drag(50, false);
+    const before = m.sound.calls.length;
+    m.input!.fire('change');
+    expect(m.sound.calls.slice(before)).toEqual(['unlock']);
+    // ...and never for a fader that was let go at the bottom
+    m.drag(0, false);
+    const down = m.sound.calls.length;
+    m.input!.fire('change');
+    expect(m.sound.calls.slice(down)).toEqual([]);
   });
 });
 
 // ---- the sound engine's side ----------------------------------------------------------------
-class Param { value = 0; setValueAtTime() {} linearRampToValueAtTime() {} setTargetAtTime() {} cancelScheduledValues() {} exponentialRampToValueAtTime() {} }
+/** Every volume a bus was asked to go to, in order (setMix asks the effects bus, then the music bus). */
+let asked: number[] = [];
+class Param { value = 0; setValueAtTime() {} linearRampToValueAtTime() {} setTargetAtTime(v: number) { asked.push(v); } cancelScheduledValues() {} exponentialRampToValueAtTime() {} }
 class Node_ { connect<T>(d: T) { return d; } disconnect() {} }
 class Ctx {
   currentTime = 0;
@@ -162,6 +204,36 @@ describe('the sound engine and the music', () => {
     withWindow(none, () => quiet.unlock());
     expect(none.made).toBe(0);
     expect(q.calls.filter((c) => c === 'attach')).toHaveLength(0);
+  });
+
+  it('the Music fader\'s level is the music bus\'s volume, and the settings never move it back', () => {
+    const s = new Sound(false, null);
+    s.useMusic(layer());
+    s.setMusic(true);
+    const ctx = new Ctx();
+    withWindow(ctx, () => s.unlock());
+    const made = ctx.made;
+    asked = [];
+    s.setMusicLevel(100);
+    expect(asked.at(-1), 'the top is full volume').toBe(1);
+    s.setMusicLevel(50);
+    expect(asked.at(-1), 'the squared curve of every volume in the game').toBeCloseTo(0.25, 6);
+    // Settings (which keeps a fixed music volume of 60 on the Futasaku channels) sets the mix again:
+    s.setMix({ sound: true, music: false, sfxVolume: 80, musicVolume: 60 });
+    expect(asked.slice(-2)[0], 'the effects bus follows the settings').toBeCloseTo(0.64, 6);
+    expect(asked.at(-1), 'the music bus keeps the fader\'s level').toBeCloseTo(0.25, 6);
+    expect(ctx.made, 'a level builds no audio node').toBe(made);
+  });
+
+  it('without a Music fader the settings\' own music volume applies, as before', () => {
+    const s = new Sound(false, null);
+    s.useMusic(layer());
+    s.setMusic(true);
+    const ctx = new Ctx();
+    withWindow(ctx, () => s.unlock());
+    asked = [];
+    s.setMix({ sound: true, music: true, sfxVolume: 80, musicVolume: 60 });
+    expect(asked.at(-1)).toBeCloseTo(0.36, 6);
   });
 
   it('a removed engine never plays music', () => {

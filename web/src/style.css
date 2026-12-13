@@ -3182,6 +3182,9 @@ html.futasaku-product #profile-scrim { background: color-mix(in srgb, var(--c-bg
   appearance: none;
   width: 52px;
   height: 28px;
+  /* A checkbox keeps its browser's own outer margin, and the engines differ (3px in Chrome, 2px in
+     Safari). Named here, so a switch and a fader (ui/fader.css) end on the same line in both. */
+  margin-right: 3px;
   border-radius: 7px;
   background: color-mix(in srgb, var(--c-bg) 35%, #000);
   box-shadow:

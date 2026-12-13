@@ -637,8 +637,10 @@ describe('the page', () => {
     const closed = Math.max(before.lastIndexOf('</div><!-- /music-removed -->'), before.lastIndexOf('</div><!-- /music-volume-removed -->'));
     return opened > closed;
   };
-  it('Settings shows the sound switch, the effects volume and Test sound; music stays hidden', () => {
-    for (const m of ['data-setting="sound"', 'data-volume="sfxVolume"', 'id="test-sound"']) expect(hiddenBlock(m), m).toBe(false);
+  // OWNER CHANGED THE CONTROL (2026-12-13): the sound switch and the effects volume slider are one
+  // Sound fader now (web/tests/fader.test.ts).
+  it('Settings shows the Sound fader and Test sound; music stays hidden', () => {
+    for (const m of ['id="sound-fader-row"', 'id="test-sound"']) { expect(html, m).toContain(m); expect(hiddenBlock(m), m).toBe(false); }
     for (const m of ['data-setting="music"', 'data-volume="musicVolume"']) expect(hiddenBlock(m), m).toBe(true);
   });
 });
