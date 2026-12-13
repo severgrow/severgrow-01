@@ -1830,3 +1830,113 @@ test pins this). The look is the same.
 **Not measured.** A real phone. `web/e2e/motion-cost.ts` was not re-run: it runs on the 0.4 channel
 build, which does not load the kit.
 
+
+## 2026-12-13: waiting screens cost nothing (performance pass, measured)
+
+Owner: "Perf optimisation pass ... everything is smooth and cheap to run". The taps, the first load
+and the rest states were already measured and cut (parts 1-4 above). What had never been measured is
+the board while the player is only LOOKING at it: their turn, cards in hand, nothing pressed.
+
+**What was found.** `futa05` built as CI builds it, 390x844, CPU slowed 4x, per second of waiting:
+the page restyled 48-60 times and spent 540-960 ms of every second working, on the draw, grow and
+throw waits alike, for as long as the player waited (measured to 22 s; idle sleep could not rest it).
+Chromium restyles every animated element on the page (about 70 on a board) in each frame in which
+ANY animation has to be drawn by the page instead of by the graphics layer. Three things kept one on
+the page:
+
+1. *The joined-territory effects* (`drawTerritoryPulses`): each branch's heartbeat animated a dash
+   offset, and the travelling light was an SVG `animateMotion`. Neither can run off the page, and the
+   SVG one is invisible to idle sleep, so it never rested.
+2. *The hand's pulse after each deal*: a card's endless CSS pulse cannot start on the graphics layer
+   while a script animation of the same kind is on that card, and Chromium counts a FINISHED script
+   animation as still there until it happens to clean up. The settle slide (`anim()`) left one on
+   every card, so the pulse was page-drawn for about four seconds after every deal, sometimes longer.
+3. *The weakest-link ring* (0.4 information look): hidden with `display: none`, still animating.
+   From the turn it appears, about 36 style passes and 850 ms of work a second, for nothing on screen.
+
+**What was changed** (the picture is the same; compared below).
+
+- Branch heartbeat: a fixed dash moved with `transform` inside a group that carries the branch's
+  position, angle and length; the light: one script animation of `transform` + `opacity`
+  (`web/src/ui/territory-pulse.ts`, id `territory-light`, sorted into idle sleep's resting list).
+- `web/src/ui/loop-handback.ts`: a finished one-shot that holds nothing gives up its element
+  (`letGoWhenDone`, inside `anim()`), and one frame after the hand has settled each endless loop
+  under it is set to the time it already has, which starts it again on the graphics layer. Everything
+  is read first and written afterwards (a write between two reads is a restyle each time).
+- The hidden ring no longer animates; `breathe` and `weak-pulse` animate `opacity`, not
+  `stroke-opacity`.
+- `web/tests/loop-cost.test.ts` lists every endless loop that is still page-drawn, each with its
+  reason (13: the Planet's lamps, lessons and the coach, the live clock's last seconds, the older
+  board looks' flowing strokes, two skin effects), so a new one is added on purpose.
+
+**Waiting, before and after** (same conditions; style passes per second / ms of main-thread work per
+second; before `de5e96b6`):
+
+| Waiting to | before | after |
+| --- | --- | --- |
+| grow (1.5 s after the tap) | 60 / 542-922 | 9 / 124-151 |
+| throw | 48 / 964 | 0 / 2-5 |
+| draw, second turn | 59 / 902 | 7 / 158-180 |
+| discard | 53 / 782 | 3-6 / 53-121 |
+| any of them, 4-22 s in | 688-940 ms, never resting | 1-35 ms (0-12 passes); one 363 ms sample |
+| weakest-link ring shown (turn 3 of seed 219682080, 0.4 look) | 36 / 845-867 | 0 / 13 |
+
+"Their turn, right after my throw" is unchanged at 55-60 passes: the opponent is playing. The menu is
+unchanged (the globe draws until its 45 s rest, by design). What is left on a waiting board is short
+bursts averaging about 4 passes a second.
+
+**Now a gate.** `web/e2e/tap-budget.ts` (in CI) counts style passes in two 2 s waits, budget 50, and
+fails if anything animates under a `display: none` element. The build before the pass fails it with
+159; this build reads 15 and 16 (14-20 over three runs). The eight tap counts are unchanged (draw 3
+renders, pick 1, grow 5, throw 18, Settings 0, in-game menu 0, close 1).
+
+**Same picture.** Heartbeat dashes: frozen frames of both builds match in Chromium and WebKit (a
+12-pixel difference in the volcano crop). The light: position and brightness equal at 13 sampled
+moments in Chromium (one 0.1 px rounding) and 7 in WebKit.
+
+**Effect cost** (`web/e2e/motion-cost.ts`, futa04 build, 4x CPU, both builds run in turn on this
+machine, which is slower today than when the 0.9 record was taken; task ms, median and range of seven
+runs each):
+
+| | before `de5e96b6` | after |
+| --- | --- | --- |
+| Blast | 1,605 (1,492-1,647) | 1,663 (1,445-2,237) |
+| Bomb | 1,810 (1,694-1,981) | 1,813 (1,668-2,047) |
+| Huge cut | 2,237 (2,118-2,370) | 2,122 (1,798-2,520) |
+| Bloom | 1,019 (953-1,046) | 1,068 (952-1,109) |
+| Sum | 6,590 (6,433-6,984) | 6,766 (5,983-7,597) |
+
+Level within the spread. The first comparison (four runs each, before the hand-back read everything
+first) had the Bomb 8% higher on the new build in all four; after that change the Bomb is level, and
+switching the hand-back or the let-go off in the page (three runs per variant) moved nothing beyond
+the spread, so the earlier 8% is not explained with certainty. Style passes per frame are the same or
+lower on the new build (Bomb 1.17-1.19 both; Bloom 1.14-1.16 before, 1.12-1.14 after). Bloom alone,
+18 plays per build in turn: median 916 (780-1,064) before, 955 (776-1,198) after, 87 and 85 passes.
+
+**Unchanged, re-run on this build.**
+
+- Lifecycle (`performance-lifecycle`, median task ms/s at 390x844; earlier record in brackets):
+  Planet at rest 12.3 (9.5) with 0 frames, 3,000 owned tiles 52.2 (43.5) with 0 frames, menu asleep
+  2.7 (2.5), idle board 11.6 (9.2) with 0 frames, ten round trips 988.1 (996.0), hidden 59.1 (one
+  sample; 34-64 on earlier builds). At 1440x900: menu asleep 2.8 (4.0), idle board 10.5 (9.6). The
+  three-sample medians move with which sample holds a timer; no rest state requests a frame.
+- Offline soak (three games, no touches): 82.9 / 77.9 / 81.5 s (82.7 / 78.3 / 81.5 on the
+  5 December build as measured on this machine), heap at the end 14.55 MB (14.73), no page errors.
+- Long sitting (`long-session`, four games): passes; heap 14.76 and 14.87 MB after games 3 and 4;
+  on the board at 27 s nothing is running, and a mouse move brings 23 endless loops back.
+- Browser suites on this build: `tap-budget`, `pwa-launch`, `eight-details`, `eight-details-ios`
+  (sphere build); `futa04-motion`, `living-territory`, `living-territory-ios`, `undo-nudge`,
+  `card-tip`, `cockpit-wait`, `cockpit-wait-ios`, `futa04-smart-cockpit` (0.4 build).
+
+**Left alone, on purpose.** The skins' butterflies and falling leaf (`SkinBoardView.drawLife`) are
+still SVG motion and the skins' flowing lines (`skin-flow`) still animate a dash offset; the first
+exist only where a tile is 40 px or more across and the second at 64 px or more, larger than the
+phone board measured here. A skinned board on a large screen was not measured in this pass. Loading
+was not changed.
+
+**Found, not caused by this pass.** The by-hand suite `hand-life` fails "speed off: the hand does not
+breathe" on this build and identically on the build before it.
+
+**Not measured.** A real phone (the saving is in page work, which a phone pays in battery and heat as
+well as in frames; the size of it there is an expectation). WebKit's own cost: Safari was checked for
+the same picture and behaviour, not for work per second.

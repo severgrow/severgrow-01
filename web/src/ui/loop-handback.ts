@@ -45,22 +45,30 @@ export const letGoWhenDone = <A extends { finished?: Promise<unknown>; effect?: 
 const loopsOf = (root: Root): Loop[] => (typeof root.getAnimations === 'function' ? (root.getAnimations({ subtree: true }) as Loop[]) : []);
 const endless = (loop: Loop): boolean => loop.effect?.getTiming().iterations === Infinity;
 
-/** Returns how many loops were handed back. */
-export const handBackLoops = (root: Root): number => {
-  let handed = 0;
-  for (const loop of loopsOf(root)) {
-    if (loop.playState !== 'running' || loop.pending || !endless(loop)) continue;
-    const at = loop.currentTime;
-    if (typeof at !== 'number') continue;
-    loop.currentTime = at;
-    handed++;
+/** What is under the root right now, read in one go: the endless loops that could be handed back
+ *  (each with the time it has), and the one-shots still moving. READ ONLY: on a CSS animation a read
+ *  makes the browser bring styles up to date first, so a write between two reads costs a whole
+ *  restyle each time. Everything is read here, and written afterwards. */
+const look = (root: Root): { loops: { loop: Loop; at: number }[]; moving: Promise<unknown>[] } => {
+  const loops: { loop: Loop; at: number }[] = [];
+  const moving: Promise<unknown>[] = [];
+  for (const animation of loopsOf(root)) {
+    if (animation.playState !== 'running' || animation.effect === null) continue;
+    if (!endless(animation)) { if (animation.finished) moving.push(animation.finished); continue; }
+    if (animation.pending) continue;
+    const at = animation.currentTime;
+    if (typeof at === 'number') loops.push({ loop: animation, at });
   }
-  return handed;
+  return { loops, moving };
 };
 
-/** One-shots still moving under the root (another module's flight onto a card, say). */
-const stillMoving = (root: Root): Promise<unknown>[] =>
-  loopsOf(root).filter((a) => a.playState === 'running' && a.effect !== null && !endless(a) && a.finished).map((a) => a.finished!);
+const write = (loops: readonly { loop: Loop; at: number }[]): number => {
+  for (const { loop, at } of loops) loop.currentTime = at;
+  return loops.length;
+};
+
+/** Returns how many loops were handed back. */
+export const handBackLoops = (root: Root): number => write(look(root).loops);
 
 /** How many times a hand-back waits again for one-shots that began meanwhile. */
 const MAX_WAITS = 4;
@@ -87,9 +95,9 @@ export const handBackLoopsAfter = (oneShots: readonly (Pick<Animation, 'finished
       if (!current()) return;
       frame(() => {
         if (!current()) return;
-        const more = waitsLeft > 0 ? stillMoving(root) : [];
-        if (more.length) after(more, waitsLeft - 1);
-        else handBackLoops(root);
+        const now = look(root);
+        if (waitsLeft > 0 && now.moving.length) after(now.moving, waitsLeft - 1);
+        else write(now.loops);
       });
     });
   };

@@ -42,6 +42,23 @@ describe('handing loops back', () => {
     expect(handBackLoops(rootOf([oneShot, paused, rested, unstarted, starting, gone]))).toBe(0);
     for (const loop of [oneShot, paused, rested, unstarted, starting, gone]) expect(loop.writes).toEqual([]);
   });
+  it('reads every loop before it writes any (a write between two reads makes the browser restyle again)', () => {
+    // Reading a CSS animation's time makes the browser bring styles up to date first; a write just
+    // before it makes that a full restyle. Seven loops read and written one by one is seven of them.
+    const order: string[] = [];
+    const watched = (name: string) => {
+      const loop = new Loop('running', Infinity, 10);
+      return new Proxy(loop, {
+        get: (target, key) => { if (key === 'playState' || key === 'currentTime') order.push(`read ${name}`); return Reflect.get(target, key); },
+        set: (target, key, value) => { if (key === 'currentTime') order.push(`write ${name}`); return Reflect.set(target, key, value); },
+      });
+    };
+    expect(handBackLoops(rootOf([watched('a'), watched('b'), watched('c')]))).toBe(3);
+    const firstWrite = order.findIndex((step) => step.startsWith('write'));
+    expect(firstWrite).toBeGreaterThan(0);
+    expect(order.slice(firstWrite).every((step) => step.startsWith('write'))).toBe(true);
+    expect(order.filter((step) => step.startsWith('write'))).toEqual(['write a', 'write b', 'write c']);
+  });
   it('a browser that cannot list animations is left alone', () => {
     expect(handBackLoops({} as never)).toBe(0);
   });
@@ -130,6 +147,16 @@ describe('after the slide', () => {
     for (let i = 0; i < 8; i++) { await turn(); frame.draw(); }
     expect(breathe.writes).toEqual([40]);
     expect(frame.waiting()).toBe(0);
+  });
+  it('asks the browser for the animations once per frame it looks (the question itself is not free)', async () => {
+    const breathe = new Loop('running', Infinity, 40);
+    const root = rootOf([breathe]);
+    const frame = frames();
+    const slide = settle();
+    handBackLoopsAfter([slide] as never, root as never, frame.next);
+    slide.done(); await turn(); frame.draw();
+    expect(breathe.writes).toEqual([40]);
+    expect(root.asked.length).toBe(1);
   });
   it('no slide, no work', async () => {
     const root = rootOf([new Loop('running', Infinity, 40)]);
