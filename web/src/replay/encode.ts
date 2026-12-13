@@ -87,7 +87,7 @@ export const encodeReplayMp4 = async (o: EncodeOptions): Promise<RecordedVideo |
   canvas.width = VIDEO_W;
   canvas.height = VIDEO_H;
   // The beat's still picture, painted once and reused under each moving frame of that beat.
-  const cache = { canvas: document.createElement('canvas'), index: null as number | null };
+  const cache = { canvas: document.createElement('canvas'), key: null as string | null };
   cache.canvas.width = VIDEO_W;
   cache.canvas.height = VIDEO_H;
   const filmGain = await matchReplayFilm(canvas, config(codec) as VideoEncoderConfig,

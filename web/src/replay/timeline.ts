@@ -18,7 +18,7 @@
 // blur and a very long match under a sensible ceiling, and the relative weighting is never
 // flattened — a cut or a Blast is still held longer than an ordinary Grow at every scale.
 import { allNeighbors, apply, coordKey, mirror, parseKey, scores, stateFromSetup } from '../../../src/engine/index.js';
-import type { Action, Card, Player, RulesConfig, State, Terrain, Tile } from '../../../src/engine/index.js';
+import type { Action, Card, Coord, Player, RulesConfig, State, Terrain, Tile } from '../../../src/engine/index.js';
 import { sortHand } from '../../../src/cliplook/layout.js';
 import { CURRENT_RULES_VERSION } from '../../../src/engine/versions.js';
 import { applyStep, buildSteps } from '../logic/anim.js';
@@ -135,9 +135,22 @@ export type ReplayFrame = {
    * its six neighbours) and how many Bomb cards it took (1, or 2 for a Blast).
    */
   strike?: Strike;
+  /**
+   * The cards this beat puts on the board (the first beat of a Grow, a Bloom, a Bomb or a Blast), so
+   * the replay can fly them in as a clip does (owner, 2026-12-13): which card went to which hex.
+   */
+  play?: ReplayPlay;
 };
 
 export type Strike = { target: string; area: string[]; cards: 1 | 2 };
+
+/** A move's cards: the seat that played them, each card and its hex (screen keys). */
+export type ReplayPlay = {
+  seat: Player;
+  cards: { card: Card; to: string }[];
+  /** The viewer's hand just before the move (sorted as shown), when the viewer played it. */
+  handBefore?: Card[];
+};
 
 export type ReplayResult = {
   /** Winner in SCREEN seats (0 = the phone's owner), or null for a draw. */
@@ -447,6 +460,29 @@ type Pending = {
   /** A Grow's tiles in reveal order (screen keys): the wave the live board shows. */
   order?: string[];
   strike?: Strike;
+  play?: ReplayPlay;
+};
+
+/** Which cards a move puts on the board, and where (null for a move that plays no card). */
+const playOf = (action: Action, before: State, me: Player): ReplayPlay | null => {
+  const actor = before.actor;
+  const hand = before.hands[actor];
+  const pairs: { id: number; at: Coord }[] =
+    action.t === 'Sprout'
+      ? [{ id: action.card, at: action.coord }]
+      : action.t === 'Bloom'
+        ? action.cards.map((id, i) => ({ id, at: action.hexes[i]! }))
+        : action.t === 'PlayFruit'
+          ? [{ id: action.card, at: action.target }]
+          : action.t === 'MegaBomb'
+            ? action.cards.map((id) => ({ id, at: action.target }))
+            : [];
+  const cards = pairs.flatMap(({ id, at }) => {
+    const card = hand.find((c) => c.id === id);
+    return card ? [{ card, to: mapKeyOf(coordKey(at), me) }] : [];
+  });
+  if (!cards.length) return null;
+  return { seat: mapSeat(actor, me), cards, ...(actor === me ? { handBefore: sortHand(before.hands[me]) } : {}) };
 };
 
 /**
@@ -514,6 +550,8 @@ export const buildReplay = (input: ReplayInput): ReplayModel => {
     });
     // The last beat of an action ends on the engine's own board (the step accumulation can differ
     // mid-action — a tile can be grown and cut inside one move — but never at the end of it).
+    const play = pending.length > firstPending ? playOf(action, before, me) : null;
+    if (play) pending[firstPending]!.play = play;
     const last = pending.at(-1);
     if (last && pending.length > firstPending) {
       board = screenBoard(state.board, me);
@@ -549,6 +587,7 @@ export const buildReplay = (input: ReplayInput): ReplayModel => {
       changed,
       removed,
       ...(p.strike ? { strike: p.strike } : {}),
+      ...(p.play ? { play: p.play } : {}),
     });
     previous = p.board;
     at += duration;

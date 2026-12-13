@@ -262,7 +262,7 @@ export const paintReplayFilm = (g: CanvasRenderingContext2D, width: number, heig
 };
 
 /** The card art the hand needs, as the warm-up decoded it (the faces the game's own hand wears). */
-const handFaces = (): CardFaces => ({
+export const handFaces = (): CardFaces => ({
   suits: (['s0', 's1', 's2', 's3'] as const).map((face) => decodedPicture(cardArtUrl(face))),
   bomb: decodedPicture(cardArtUrl(BOMB_FACE)),
 });
