@@ -20,6 +20,14 @@
  *    it already has (`handBackLoopsAfter`). The browser then starts it again where it is, and this
  *    time nothing stands in the way. A resting loop (idle sleep, a hidden page) is not running and
  *    is left as it is.
+ *
+ * A third (same day, found before Music went live): the hand-back after a slide runs ONCE, and on a
+ * busy phone the cards' pulse often begins a moment after it. Recorded at 4x CPU: the slides ended,
+ * the hand-back found no loop yet, the pulse began 60 to 125 ms later and was drawn by the page (37
+ * to 92 style passes in 2 s, in 2 to 4 deals of 6, in the build that was live too). So:
+ *  - a loop that BEGINS under a watched root is handed back in the frame after it begins
+ *    (`handBackLoopsThatBegin`): one listener on the root, which the browser calls only when an
+ *    animation begins there. No timer; nothing runs while the hand only waits.
  */
 
 type Loop = {
@@ -30,6 +38,8 @@ type Loop = {
   finished?: Promise<unknown>;
 };
 type Root = { getAnimations?: (options?: { subtree?: boolean }) => readonly unknown[] };
+type Listening = Root & { addEventListener?: (type: string, run: () => void, options?: { passive: boolean }) => void };
+type Frame = (run: () => void) => void;
 
 /** A one-shot whose fill does not hold its last frame shows nothing once it has finished: it then
  *  gives up its element (its effect is removed; its state and its `finished` promise stay as they
@@ -79,27 +89,51 @@ const nextFrame = (run: () => void): void => {
   else setTimeout(run, 16);
 };
 
+/** A newer hand-back for the same root takes over from an older one that is still waiting: a hand
+ *  that settles twice in a row, or whose pulse begins while it settles, is handed back once.
+ *  `inFrame` looks in the next frame: if a one-shot is still moving under the root it waits for it
+ *  (`after`) and looks again, otherwise it hands the loops back. */
+const takeOver = (root: Root, frame: Frame) => {
+  const wave = (waves.get(root) ?? 0) + 1;
+  waves.set(root, wave);
+  const current = () => waves.get(root) === wave;
+  const inFrame = (waitsLeft: number, first?: () => void): void => frame(() => {
+    first?.();
+    if (!current()) return;
+    const now = look(root);
+    if (waitsLeft > 0 && now.moving.length) after(now.moving, waitsLeft - 1);
+    else write(now.loops);
+  });
+  const after = (ended: readonly Promise<unknown>[], waitsLeft: number): void => {
+    void Promise.allSettled(ended).then(() => { if (current()) inFrame(waitsLeft); });
+  };
+  return { inFrame, after };
+};
+
 /** Hand the loops under `root` back once these one-shots have ended (finished or cut short), in the
  *  frame AFTER the last one ends: in the frame it ends, the browser still counts it as moving and a
  *  hand-back is wasted. If another one-shot is still moving under the root by then, it waits for
  *  that one too. A newer call for the same root takes over, so a hand that settles twice in a row
  *  hands back once. */
-export const handBackLoopsAfter = (oneShots: readonly (Pick<Animation, 'finished'> | null)[], root: Root, frame: (run: () => void) => void = nextFrame): void => {
+export const handBackLoopsAfter = (oneShots: readonly (Pick<Animation, 'finished'> | null)[], root: Root, frame: Frame = nextFrame): void => {
   const running = oneShots.filter((a): a is Pick<Animation, 'finished'> => a !== null);
   if (!running.length) return;
-  const wave = (waves.get(root) ?? 0) + 1;
-  waves.set(root, wave);
-  const current = () => waves.get(root) === wave;
-  const after = (ended: readonly Promise<unknown>[], waitsLeft: number) => {
-    void Promise.allSettled(ended).then(() => {
-      if (!current()) return;
-      frame(() => {
-        if (!current()) return;
-        const now = look(root);
-        if (waitsLeft > 0 && now.moving.length) after(now.moving, waitsLeft - 1);
-        else write(now.loops);
-      });
-    });
-  };
-  after(running.map((a) => a.finished), MAX_WAITS);
+  takeOver(root, frame).after(running.map((a) => a.finished), MAX_WAITS);
+};
+
+const watched = new WeakSet<object>();
+const beginning = new WeakSet<object>();
+
+/** From now on, hand back every loop that BEGINS under `root`, in the frame after it begins (and
+ *  after any one-shot still moving there, as above). Loops that begin together share one frame and
+ *  one look. Asking again for the same root does nothing, so a part that is drawn again and again
+ *  may simply ask each time. */
+export const handBackLoopsThatBegin = (root: Listening, frame: Frame = nextFrame): void => {
+  if (typeof root.addEventListener !== 'function' || watched.has(root)) return;
+  watched.add(root);
+  root.addEventListener('animationstart', () => {
+    if (beginning.has(root)) return;
+    beginning.add(root);
+    takeOver(root, frame).inFrame(MAX_WAITS, () => { beginning.delete(root); });
+  }, { passive: true });
 };

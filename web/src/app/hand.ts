@@ -25,7 +25,7 @@ import { bloomHintGroups } from '../logic/tips.js';
 import { cardName, moveCards } from '../names.js';
 import { renderPileMeter } from '../player/pile-meter.js';
 import { anim, cardFace, suitClass } from '../ui/effects.js';
-import { handBackLoopsAfter } from '../ui/loop-handback.js';
+import { handBackLoopsAfter, handBackLoopsThatBegin } from '../ui/loop-handback.js';
 import type { Sound } from '../ui/sound.js';
 import { $ } from './shared.js';
 import type { CoachProgress } from './shared.js';
@@ -76,6 +76,9 @@ export function mountHand(app: HandHooks) {
     // A pick toward a Bloom only lives in my own Grow step, and only while it can still bloom.
     if (app.bloomPick.length && !(IS_FUTA04 && myTurn() && !blocking() && v.phase === 'ACT' && bloomKindsWith(app.bloomPick).length)) app.bloomPick = [];
     const hand = $('hand');
+    // A card's pulse often begins a moment after the cards have landed: whenever one begins it is
+    // handed to the graphics layer (ui/loop-handback.ts). Asked once; later asks do nothing.
+    handBackLoopsThatBegin(hand);
     const sel = app.session.sel;
     const legal = myTurn() && !blocking() ? app.session.legal : [];
     const usable = legal.length ? usableCards(v, legal, { ...sel, card: null }) : new Set<number>();

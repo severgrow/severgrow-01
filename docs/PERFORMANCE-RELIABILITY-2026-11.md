@@ -2122,3 +2122,59 @@ the Skin line (live since 0.9) the profile has seven rows, and on a 320 x 568 ph
 profile no longer fits one screen there, and the suite needs to follow the Skin line.
 
 **Not measured:** a real phone, and the online soak (no server change in this release).
+
+## 2026-12-13: the game's Music goes live (measured)
+
+Owner, after the release above left it out: "No music tho on live .com", then "Yes put music
+live". One switch, `MUSIC_LIVE` in `web/src/music/switch.ts`: the Music fader is offered wherever
+the game is, down (off) until the player raises it.
+
+**What it costs a player who never raises it: nothing.** No worker, no section, no audio node, no
+timer (`web/tests/music-player.test.ts`; `music` and `music-ios` at the live address: no music
+worker and nothing played while the fader is down, 42 checks each). With it raised, the numbers
+are the ones recorded for /test above (it is the same build): one worker, one 32-second section
+written at a time, two held, a hidden page sleeps.
+
+**Measured at the live address with the Music row there** (CI-style futa05 build, 4x CPU, ms of
+main-thread work per second, median of three; the live build as measured earlier the same day in
+brackets):
+
+- `performance-lifecycle` passes. At 390x844: Planet at rest 10.5 (9.8 / 9.8) with 0 frames, menu
+  asleep 2.5 (2.7 / 2.8), idle board 11.7 (12.2 / 12.1) with 0 frames, ten round trips 995.9
+  (988.9 / 995.8). "3,000 owned tiles" read 48.1 with samples of 13.2, 54.8 and 48.1 and 0 frames:
+  the same scattered single samples the live build showed that day (9.8 / 34.3). At 1440x900: menu
+  asleep 3.8, idle board 7.0.
+- `audio-resource-soak` (240 cues): 16 audio nodes retained, as before.
+- `eight-details` and `eight-details-ios` (90 checks each), `menu-audit`: pass.
+
+**Settings on the two shortest screens.** One more row pushed the Hand side pair under the plate's
+bottom edge (`settings-visual`: by 38px at 844x390, by 32px at 320x568 with Large text). Fixed
+without taking from any touch target: on a phone held sideways Sound and Music share one line; on
+a short upright phone the "Phone" heading goes and the other headings sit closer
+(`web/tests/settings-short-screens.test.ts`). `settings-visual` passes at all six sizes; the same
+layout was measured on the iPhone engine.
+
+**Found and fixed: the hand's pulse was sometimes still drawn by the page after a deal.**
+`tap-budget` failed twice in four full runs on this build ("waiting: after the deal": 89 and 92
+style passes in 2 s, budget 50; the other runs read 12 to 19). It was not the music: the fader was
+down, and the build that was live (`2e4e0e48`) did the same, 2 deals of 6 (55 and 65).
+
+Recorded with a probe that logs every animation on the hand (390x844, 4x CPU, busy machine): the
+cards' slides end, the hand-back of that morning (`handBackLoopsAfter`) runs once in the next
+frame and finds no loop, and the pulse (`futa04-card-breathe`) begins 60 to 125 ms later, drawn by
+the page. In the fast deals the pulse had begun before the hand-back looked, or happened to start
+on the graphics layer by itself. Doing the hand-back by hand after a slow deal cured every one:
+
+| Deal after a throw, style passes in 2 s | slow deals | slow | after a hand-back by hand |
+| --- | --- | --- | --- |
+| live build `2e4e0e48` (6 deals) | 2 | 55, 65 | 14, 14 |
+| Music build before the fix (6 deals) | 4 | 37, 38, 45, 53 | 5, 7, 11, 14 |
+| with the fix (10 deals) | 0 | 13 to 25 | not needed |
+
+The fix (`handBackLoopsThatBegin` in `web/src/ui/loop-handback.ts`, asked for by the hand): a loop
+that begins under the hand is handed back in the frame after it begins, after any one-shot still
+moving there. One listener on the hand, called by the browser only when an animation begins
+there; loops that begin together share one frame and one look (seven writes per deal, counted:
+70 in 10 deals). No timer and nothing while the hand waits. Pinned by
+`web/tests/loop-handback.test.ts`; the budget stays at 50. `tap-budget` then passed three times in
+a row on the final build (after the deal: 20, 16, 18).

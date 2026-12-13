@@ -1,7 +1,8 @@
 // THE GAME'S MUSIC, in a real browser against the built page (owner, 2026-12-12: "Music engine
 // expansion and implementing it in game as well as clips"; docs/MUSIC-ENGINE.md).
-//   1. The live address has no Music switch, no music player and no music worker (it is a /test
-//      trial: live and /test are the same build, the route is the gate).
+//   1. The live address has the Music fader too (owner, 2026-12-13: "No music tho on live .com";
+//      until then this pinned "the live address has no Music switch, no player, no worker"): down
+//      until the player raises it, nothing built while it is down, and raised it plays.
 //   2. On /test/ Settings has a "Music" row in the Sound group, off; while it is off nothing of the
 //      music exists.
 //   3. A tap turns it on: the first 32-second section is written in a worker (the page stays free),
@@ -99,11 +100,22 @@ try {
   {
     const { page, errors, close } = await open('');
     await openSettings(page);
-    check((await page.locator('#music-row, #music-fader').count()) === 0, 'live: Settings has no Music fader');
-    check((await stats(page)) === null, 'live: there is no music player');
+    // THE OWNER CHANGED THE RULE (2026-12-13: "No music tho on live .com"). These four checks pinned
+    // "live: Settings has no Music fader / no music player / no music worker, nothing played".
+    const row = page.locator('#sound-settings #music-row');
+    check((await row.count()) === 1 && (await row.isVisible()) && (await page.locator('#music-row .fader.is-off').count()) === 1, 'live: Settings has the Music fader, down until the player raises it');
     await page.waitForTimeout(1500);
     const w = await watched(page);
-    check(w.workers.length === 0 && w.starts.length === 0, 'live: no music worker, nothing played');
+    const idle = await stats(page);
+    check(w.workers.length === 0 && w.starts.length === 0 && idle !== null && !idle.running && idle.alive === 0, 'live: while it is down there is no music worker and nothing is played');
+    await dragFader(page, 'music-fader', 60);
+    await page.waitForFunction(() => (window as unknown as { __musicWatch: Watch }).__musicWatch.starts.length >= 1, undefined, { timeout: 90_000 });
+    const first = (await watched(page)).starts[0]!;
+    check(Math.abs(first.duration - 41) < 0.05 && first.rms > 0.004 && first.rms < 0.2, 'live: raised, the first section arrives and is real, quiet sound', `${first.duration.toFixed(2)} s, level ${(20 * Math.log10(first.rms)).toFixed(1)} dB`);
+    await dragFader(page, 'music-fader', 0);
+    await page.waitForTimeout(400);
+    const stopped = await stats(page);
+    check(!!stopped && !stopped.running && stopped.alive === 0, 'live: down again, the sections are let go');
     check(errors.length === 0, 'live: no page errors', errors.slice(0, 3).join(' | '));
     await close();
   }
