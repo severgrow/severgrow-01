@@ -438,7 +438,7 @@ describe('idle sleep: every endless loop is sorted', () => {
     expect([...AWAKE_LOOPS].filter((n) => RESTING_LOOPS.has(n))).toEqual([]);
   });
   it('the lists name only loops that exist', () => {
-    const scripted = new Set(['duel-ticker', 'lesson-beat-breath']);
+    const scripted = new Set(['duel-ticker', 'lesson-beat-breath', 'territory-light']);
     const stale = [...AWAKE_LOOPS, ...RESTING_LOOPS].filter((n) => !keyframes.has(n) && !scripted.has(n));
     expect(stale).toEqual([]);
   });
@@ -447,11 +447,14 @@ describe('idle sleep: every endless loop is sorted', () => {
       path: path.slice(SRC.length + 1),
       ids: [...text.matchAll(/\.id\s*=\s*['"]([\w-]+)['"]|_ID\s*=\s*['"]([\w-]+)['"]/g)].map((m) => m[1] ?? m[2]),
     }));
-    expect(scripted.map((s) => s.path).sort()).toEqual(['online/duel-hud.ts', 'player/lesson-breath.ts', 'ui/idle-sleep.ts']);
+    expect(scripted.map((s) => s.path).sort()).toEqual(['online/duel-hud.ts', 'player/lesson-breath.ts', 'ui/idle-sleep.ts', 'ui/territory-pulse.ts']);
     expect(scripted.find((s) => s.path === 'online/duel-hud.ts')!.ids).toContain('duel-ticker');
     expect(AWAKE_LOOPS.has('duel-ticker')).toBe(true);
     expect(scripted.find((s) => s.path === 'player/lesson-breath.ts')!.ids).toContain('lesson-beat-breath');
     expect(RESTING_LOOPS.has('lesson-beat-breath')).toBe(true);
+    // The board's travelling light (2026-12-13: a script animation where an SVG motion element was).
+    expect(scripted.find((s) => s.path === 'ui/territory-pulse.ts')!.ids).toContain('territory-light');
+    expect(RESTING_LOOPS.has('territory-light')).toBe(true);
   });
 });
 

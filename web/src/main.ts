@@ -176,7 +176,7 @@ import { mountOnlineBoot } from './app/online-boot.js';
 import { warmOnlineCode } from './app/online-code.js';
 import { mountTestHook } from './app/test-hook.js';
 import { mountEnhancements } from './app/enhancements.js';
-import { askForNewerWorker } from './platform/platform.js';
+import { askForNewerWorker, serviceWorkerAllowed } from './platform/platform.js';
 import { mountBackClosesSheet } from './platform/back-closes-sheet.js';
 import { mountDealtKeys } from './ui/dealt-keys.js';
 import { mountSpeedWatch, speedLine, startSpeedReports } from './platform/speed-watch.js';
@@ -1979,7 +1979,8 @@ window.addEventListener('offline', () => getOnlineSession()?.driver.sync().setOn
 
 // Install as an app and play offline (the service worker caches the page's own files).
 // the test copy (/test/) works online only: no worker of its own (main's worker skips it too)
-if (!IS_TEST && 'serviceWorker' in navigator && location.protocol === 'https:') {
+// An app shell bundles every file already and registers none (platform.ts decides, in one place).
+if (!IS_TEST && serviceWorkerAllowed()) {
   const registerOffline = () => {
     navigator.serviceWorker
       .register(typeof __CHANNEL__ !== 'undefined' && (__CHANNEL__ === 'futa04' || __CHANNEL__ === 'futa05') ? './futa04-sw.js' : './sw.js')

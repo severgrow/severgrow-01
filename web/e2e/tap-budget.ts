@@ -7,6 +7,8 @@
 // performance pass lowers them as it removes work (docs/PERFORMANCE-RELIABILITY-2026-11.md).
 // Needs a futa05 build (CI's futa05-sphere):
 //   node --import tsx web/e2e/tap-budget.ts          (TAP_BUDGET_REPORT=1 prints without gating)
+// It also counts the style passes of two WAITING screens (2026-12-13): a board that only waits for
+// the player must not be redrawn by the page at all.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import type { CDPSession, Page } from 'playwright-core';
@@ -34,6 +36,18 @@ const BUDGET: Record<string, { renders: number; mutations: number }> = {
   // life; now only that life is redrawn. Closing still redraws (changes made under the sheet).
   'game: open the menu': { renders: 0, mutations: 85 }, // 69
   'game: close the menu': { renders: 1, mutations: 125 }, // 104
+};
+
+/**
+ * WAITING COSTS NOTHING (2026-12-13). Style passes in two seconds while the game only waits for the
+ * player. An endless loop the browser cannot run on its graphics layer makes the page restyle every
+ * animated element on every frame: about 120 passes in two seconds, however fast the machine. Before
+ * the pass: 90-120 (the territory heartbeat and travelling light, and a card pulse that began while
+ * its card was still sliding). After: 0-21 (a few passes when a one-shot starts or ends).
+ */
+const WAIT_BUDGET: Record<string, number> = {
+  'waiting: my turn, territory joined': 50, // 0-21
+  'waiting: after the deal': 50, // 9-20
 };
 
 const served = await servePreview(0, { logLevel: 'silent' });
@@ -96,6 +110,28 @@ const measure = async (page: Page, cdp: CDPSession, name: string, act: () => Pro
   return true;
 };
 
+const waits: { name: string; styles: number; layouts: number }[] = [];
+const waiting = async (page: Page, cdp: CDPSession, name: string): Promise<void> => {
+  const before = await metric(cdp);
+  await page.waitForTimeout(2000);
+  const after = await metric(cdp);
+  const row = { name, styles: after.RecalcStyleCount! - before.RecalcStyleCount!, layouts: after.LayoutCount! - before.LayoutCount! };
+  waits.push(row);
+  // Nothing animates where nothing is shown (2026-12-13: a hidden ring kept pulsing, and cost the
+  // page a redraw on every frame).
+  const unseen = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').map((a) => {
+    const effect = a.effect as KeyframeEffect | null;
+    const target = effect?.target;
+    if (!target || effect.pseudoElement) return null;
+    for (let node: Element | null = target; node; node = node.parentElement) {
+      if (getComputedStyle(node).display === 'none') return `${(a as CSSAnimation).animationName ?? a.id} on ${target.tagName}.${target.getAttribute('class') ?? ''}`;
+    }
+    return null;
+  }).filter(Boolean));
+  assert.deepEqual(unseen, [], `${name}: animations running on elements that are not shown`);
+  console.log(`MEASURE ${name}: style passes ${row.styles} · layouts ${row.layouts} in 2 s`);
+};
+
 const open = async (url: string) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block' });
   await context.addInitScript(COUNTER);
@@ -143,6 +179,17 @@ const open = async (url: string) => {
       page.waitForFunction(() => { const h = (window as any).__severgrow; const s = h.state(); return s.actor === 0 && s.turnPlayer === 0 && s.phase === 'DRAW' && !h.busy(); }, undefined, { timeout: 60_000 }));
   }
   console.log('phase after:', await phase());
+  // ---- waiting: the second turn, with territory joined on both sides, then the hand after the deal
+  if ((await phase()) === 'DRAW') {
+    const branches = await page.locator('.territory-branch').count();
+    assert(branches > 0, 'the second turn of this game should have joined territory (the heartbeat is what is measured)');
+    await page.waitForTimeout(1500);
+    await waiting(page, cdp, 'waiting: my turn, territory joined');
+    await tapAt(page, '#deck');
+    await page.waitForFunction(() => { const h = (window as any).__severgrow; const s = h.state(); return s.actor === 0 && s.phase === 'ACT' && !h.busy(); }, undefined, { timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await waiting(page, cdp, 'waiting: after the deal');
+  }
   await context.close();
 }
 
@@ -151,6 +198,7 @@ await closePreview(served.server);
 
 console.log('\nTAP BUDGET (counts gate; times at 4x slower CPU, for the record)');
 for (const r of rows) console.log(`  ${r.name.padEnd(36)} renders ${String(r.renders).padStart(2)} · mutations ${String(r.mutations).padStart(5)} · layouts ${String(r.layouts).padStart(3)} · style ${String(r.styles).padStart(3)} · tap ${r.tapMs ?? '—'} ms`);
+for (const w of waits) console.log(`  ${w.name.padEnd(36)} style ${String(w.styles).padStart(3)} · layouts ${String(w.layouts).padStart(3)} in 2 s`);
 if (!REPORT_ONLY) {
   for (const r of rows) {
     const b = BUDGET[r.name];
@@ -159,6 +207,8 @@ if (!REPORT_ONLY) {
     assert(r.mutations <= b.mutations, `${r.name}: ${r.mutations} page changes, budget ${b.mutations}`);
   }
   assert(rows.length >= 4, `only ${rows.length} taps were measured`);
+  for (const w of waits) assert(w.styles <= WAIT_BUDGET[w.name]!, `${w.name}: ${w.styles} style passes in 2 s, budget ${WAIT_BUDGET[w.name]} (an endless loop is being drawn by the page)`);
+  assert(waits.length === Object.keys(WAIT_BUDGET).length, `only ${waits.length} waiting states were measured`);
   console.log(`PASS  tap budget (${rows.length} taps)`);
 }
 process.exit(0);

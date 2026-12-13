@@ -25,6 +25,7 @@ import { bloomHintGroups } from '../logic/tips.js';
 import { cardName, moveCards } from '../names.js';
 import { renderPileMeter } from '../player/pile-meter.js';
 import { anim, cardFace, suitClass } from '../ui/effects.js';
+import { handBackLoopsAfter } from '../ui/loop-handback.js';
 import type { Sound } from '../ui/sound.js';
 import { $ } from './shared.js';
 import type { CoachProgress } from './shared.js';
@@ -203,6 +204,7 @@ export function mountHand(app: HandHooks) {
       const settlingCards = [...hand.querySelectorAll<HTMLElement>('[data-card]')];
       // All final positions before any animation writes: one layout, rather than a flush per card.
       const settlingRects = settlingCards.map(b => b.getBoundingClientRect());
+      const slides: (Animation | null)[] = [];
       settlingCards.forEach((b, i) => {
         const was = before.get(Number(b.dataset.card));
         const now = settlingRects[i]!;
@@ -216,7 +218,7 @@ export function mountHand(app: HandHooks) {
             // Continue a touch past the landing spot, then settle back into the fan.
             const ox = (-dx / len) * over;
             const oy = (-dy / len) * over;
-            anim(b, [
+            slides.push(anim(b, [
               { translate: `${dx}px ${dy}px` },
               { translate: `${ox.toFixed(2)}px ${oy.toFixed(2)}px`, offset: 0.74 },
               { translate: '0 0' },
@@ -224,15 +226,18 @@ export function mountHand(app: HandHooks) {
               duration: settleMs,
               delay: Math.min(Math.abs(i - centre), 3) * stagger,
               easing: EASE.settle,
-            });
+            }));
           } else {
-            anim(b, [{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], {
+            slides.push(anim(b, [{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], {
               duration: 280 * timeScale(),
               easing: 'cubic-bezier(.2,.9,.3,1.25)',
-            });
+            }));
           }
         }
       });
+      // A pulse that began while its card was sliding is drawn by the page for as long as it runs:
+      // when the slide ends it is handed back to the graphics layer (ui/loop-handback.ts).
+      handBackLoopsAfter(slides, hand);
     }
     // Juice pass 2, items 6 and 9: the cards that have just become a playable Bloom (the pick is a
     // whole set or run) or a Blast (two Bombs with a target) hop together once.

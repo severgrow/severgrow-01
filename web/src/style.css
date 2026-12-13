@@ -1532,13 +1532,15 @@ html.reduce-motion .available,
     transform: scale(0.8);
   }
 }
+/* `opacity`, not `stroke-opacity` (2026-12-13): the ring is a stroke with no fill, so it is the
+   same picture, and the browser can run it without the page (web/tests/loop-cost.test.ts). */
 @keyframes breathe {
   0%,
   100% {
-    stroke-opacity: 1;
+    opacity: 1;
   }
   50% {
-    stroke-opacity: 0.45;
+    opacity: 0.45;
   }
 }
 .selected {
@@ -1636,12 +1638,12 @@ html[data-onboard].reduce-motion .coach-pool { animation: none; opacity: 0.24; }
 }
 @keyframes weak-pulse {
   0% {
-    stroke-opacity: 0.9;
+    opacity: 0.9;
     transform: scale(0.9);
   }
   70%,
   100% {
-    stroke-opacity: 0;
+    opacity: 0;
     transform: scale(1.18);
   }
 }
@@ -6351,19 +6353,25 @@ html.final-turns .game::after {
 }
 .territory-pulse { pointer-events: none; }
 .territory-branch {
-  fill:none; stroke:#dcf3b7; stroke-width:1.8; stroke-linecap:round;
-  stroke-dasharray:13 87; stroke-dashoffset:100; stroke-opacity:0;
-  /* NO `filter: blur()`: the branch animates its dash offset forever, so a blur here re-rasterised
-     the stroke every frame — the same cost the Territory fog and the surrounded-home glow lost. The
-     pulse's own softness comes from its low stroke-opacity and round cap. */
+  /* A short dash in a frame laid along its branch (ui/territory-pulse.ts): `--k` is that frame's
+     scale, so the stroke is drawn that much thinner and stays the same width on the board. */
+  fill:none; stroke:#dcf3b7; stroke-width:calc(1.8px / var(--k, 1)); stroke-linecap:round;
+  opacity:0;
+  /* TRANSFORM AND OPACITY ONLY (2026-12-13). The dash used to travel by its dash offset and fade by
+     its stroke opacity, which only the page can draw: with any joined territory the page restyled
+     every animated element on every frame of every waiting screen. Sliding and fading the dash is
+     the same picture, and the browser runs it without the page. Constant keyframes on purpose: one
+     that reads a custom property cannot leave the page either.
+     NO `filter: blur()`: a blur here re-rasterised the stroke every frame — the same cost the
+     Territory fog and the surrounded-home glow lost. The pulse's own softness comes from its low
+     opacity and round cap. */
   animation:territory-heartbeat 10s linear infinite;
 }
-.territory-branch.p1 { stroke:#ffd090; stroke-width:1.55; }
+.territory-branch.p1 { stroke:#ffd090; stroke-width:calc(1.55px / var(--k, 1)); }
 @keyframes territory-heartbeat {
-  0%,8% { stroke-dashoffset:100; stroke-opacity:0; }
-  12% { stroke-opacity:.24; }
-  21% { stroke-dashoffset:0; stroke-opacity:0; }
-  100% { stroke-dashoffset:0; stroke-opacity:0; }
+  0%,8% { transform:translateX(0); opacity:0; }
+  12% { opacity:.24; }
+  21%,100% { transform:translateX(100px); opacity:0; }
 }
 .amb-pulse {
   fill: none;

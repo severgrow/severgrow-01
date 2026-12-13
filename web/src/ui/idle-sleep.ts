@@ -64,7 +64,7 @@ export const RESTING_LOOPS: ReadonlySet<string> = new Set([
   'ghost-breathe',
   // The board: light, glints, roots, veins, homes and ambience.
   'futasaku-warm-pass', 'glow-breathe', 'pulse', 'flicker', 'breathing', 'breathe', 'weak-pulse',
-  'root-beat', 'joined-home-breathe', 'territory-heartbeat', 'amb-pulse', 'amb-glint', 'amb-bubble',
+  'root-beat', 'joined-home-breathe', 'territory-heartbeat', 'territory-light', 'amb-pulse', 'amb-glint', 'amb-bubble',
   'amb-ember', 'amb-sway', 'tr-sway', 'tr-glow', 'tr-float', 'lm-constrict', 'lm-sway', 'lm-leaf',
   'lm-smoke', 'lm-breathe', 'lm-ember', 'lm-tremble', 'lm-rumble', 'lava-breathe', 'lava-heat',
   'lava-streaks', 'lava-rafts', 'smoke-rise', 'shimmer',

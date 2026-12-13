@@ -1,5 +1,7 @@
 // The platform seam (0.9, docs/APPS.md): the website answers exactly as before; an app shell is
 // recognised from the global it injects, shares public links and never registers a service worker.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PUBLIC_ORIGIN, isAppShell, platformKind, serviceWorkerAllowed, shareBase } from '../src/platform/platform.js';
 
@@ -41,6 +43,17 @@ describe('the platform seam', () => {
     expect(serviceWorkerAllowed(app('ios'))).toBe(false);
     expect(serviceWorkerAllowed(app('android', 'https://localhost/'))).toBe(false);
     expect(serviceWorkerAllowed({ location: { origin: 'https://x', pathname: '/', protocol: 'https:' } })).toBe(false);
+  });
+});
+
+describe('the boot asks the platform before it registers the offline worker', () => {
+  it('main.ts registers only where serviceWorkerAllowed() says so (never inside an app shell)', () => {
+    // Until 2026-12-13 the boot had its own copy of the rule (https and a browser that has workers),
+    // which an Android app shell also satisfies: its pages are served from https://localhost.
+    const main = readFileSync(join(__dirname, '../src/main.ts'), 'utf8');
+    expect(main).toMatch(/if \(!IS_TEST && serviceWorkerAllowed\(\)\) \{\n  const registerOffline = /);
+    expect(main).not.toMatch(/'serviceWorker' in navigator && location\.protocol/);
+    expect(main).toMatch(/import \{ askForNewerWorker, serviceWorkerAllowed \} from '\.\/platform\/platform\.js';/);
   });
 });
 

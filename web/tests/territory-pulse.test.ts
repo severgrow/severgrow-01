@@ -1,0 +1,111 @@
+// THE LIVING TERRITORY RUNS ON THE GRAPHICS LAYER (performance pass, 2026-12-13).
+// The heartbeat lines and the travelling pool of light used to be the two things on the board the
+// page itself had to redraw every frame (a dash offset, and an SVG motion element). Once any
+// territory was joined, every waiting screen cost the phone most of a processor core at 4x slowdown.
+// Both now move with `transform` and `opacity` only, which the browser runs without the page.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  BRANCH_DASH, BRANCH_UNITS, LIGHT_GLOW, TERRITORY_LIGHT_ID, branchFrame, lightKeyframes, lightLeadMs, startTerritoryLight,
+} from '../src/ui/territory-pulse.js';
+import { RESTING_LOOPS } from '../src/ui/idle-sleep.js';
+
+const SRC = join(__dirname, '../src');
+const read = (path: string) => readFileSync(join(SRC, path), 'utf8');
+
+describe('heartbeat branch: a short dash that slides, in a frame laid along the branch', () => {
+  it('the frame starts at the first tile, points at the second and makes the branch 100 units long', () => {
+    const a = { x: 10, y: 20 };
+    const b = { x: 10 + 30, y: 20 + 40 }; // 50 long
+    const frame = branchFrame(a, b);
+    expect(frame.scale).toBeCloseTo(50 / BRANCH_UNITS, 6);
+    expect(frame.transform).toBe('translate(10.00,20.00) rotate(53.13) scale(0.5000)');
+  });
+  it('the dash is the same share of the branch as before (13 of 100)', () => {
+    expect(BRANCH_DASH).toBe(13);
+    expect(BRANCH_UNITS).toBe(100);
+  });
+  it('a branch of no length still gives a usable frame (never a division by zero)', () => {
+    const frame = branchFrame({ x: 5, y: 5 }, { x: 5, y: 5 });
+    expect(frame.scale).toBeGreaterThan(0);
+    expect(frame.transform).not.toMatch(/NaN|Infinity/);
+  });
+});
+
+describe('travelling light: one script animation of transform and opacity', () => {
+  const route = [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 90 }, { x: 0, y: 0 }];
+  const frames = lightKeyframes(route);
+  it('visits every stop of the route in order, at a steady speed', () => {
+    const moves = frames.filter((f) => f.transform !== undefined);
+    expect(moves.map((f) => f.transform)).toEqual(['translate(0.00px, 0.00px)', 'translate(30.00px, 0.00px)', 'translate(30.00px, 90.00px)', 'translate(0.00px, 0.00px)']);
+    const total = 30 + 90 + Math.hypot(30, 90);
+    expect(moves.map((f) => f.offset)).toEqual([0, 30 / total, 120 / total, 1].map((n) => expect.closeTo(n, 6)));
+  });
+  it('glows as before: faint on the home tile, full for most of the walk, gone at the end', () => {
+    expect(LIGHT_GLOW).toEqual([[0, 0.12], [0.08, 0.53], [0.88, 0.53], [1, 0]]);
+    const glow = frames.filter((f) => f.opacity !== undefined).map((f) => [f.offset, f.opacity]);
+    expect(glow).toEqual([[0, 0.12], [0.08, 0.53], [0.88, 0.53], [1, 0]]);
+  });
+  it('the stops are in time order, from 0 to 1, and animate nothing but transform and opacity', () => {
+    const offsets = frames.map((f) => f.offset as number);
+    expect(offsets[0]).toBe(0);
+    expect(offsets[offsets.length - 1]).toBe(1);
+    for (let i = 1; i < offsets.length; i++) expect(offsets[i]!).toBeGreaterThanOrEqual(offsets[i - 1]!);
+    for (const f of frames) expect(Object.keys(f).filter((k) => !['offset', 'transform', 'opacity'].includes(k))).toEqual([]);
+  });
+  it('a route that does not move anywhere still gives valid stops', () => {
+    const still = lightKeyframes([{ x: 4, y: 4 }, { x: 4, y: 4 }]);
+    expect(still[0]!.offset).toBe(0);
+    expect(still[still.length - 1]!.offset).toBe(1);
+    for (const f of still) expect(Number.isFinite(f.offset as number)).toBe(true);
+  });
+  it('a rebuilt light carries on from where the clock says it is (the volcano 3.2 s ahead, as before)', () => {
+    expect(lightLeadMs(0, 9000, 0)).toBe(0);
+    expect(lightLeadMs(0, 9000, 1)).toBe(3200);
+    expect(lightLeadMs(20_500, 9000, 0)).toBe(2500);
+    expect(lightLeadMs(20_500, 9000, 1)).toBe(5700);
+    expect(lightLeadMs(Number.NaN, 9000, 1)).toBe(3200);
+  });
+  it('starts an endless animation that idle sleep knows by name', () => {
+    const calls: { frames: unknown; timing: KeyframeAnimationOptions }[] = [];
+    const animation = { id: '' };
+    const light = { animate: (f: unknown, timing: KeyframeAnimationOptions) => { calls.push({ frames: f, timing }); return animation; } } as unknown as SVGElement;
+    expect(startTerritoryLight(light, route, 9000, 1, 20_500)).toBe(animation);
+    expect(animation.id).toBe(TERRITORY_LIGHT_ID);
+    expect(calls[0]!.timing).toEqual({ duration: 9000, iterations: Infinity, delay: -5700 });
+    expect(RESTING_LOOPS.has(TERRITORY_LIGHT_ID)).toBe(true);
+  });
+  it('does nothing where the browser cannot animate from script (the light simply stays off)', () => {
+    expect(startTerritoryLight({} as SVGElement, route, 9000, 0, 0)).toBeNull();
+    expect(startTerritoryLight({ animate: () => { throw new Error('no'); } } as unknown as SVGElement, route, 9000, 0, 0)).toBeNull();
+  });
+});
+
+describe('the board draws both effects in the cheap form', () => {
+  const board = read('ui/board.ts');
+  const pulses = board.slice(board.indexOf('private drawTerritoryPulses'), board.indexOf('veinsTouching('));
+  it('no SVG motion elements: they redraw on the page every frame and idle sleep cannot rest them', () => {
+    expect(pulses.length).toBeGreaterThan(500);
+    expect(pulses).not.toMatch(/animateMotion|'animate'|animateTransform/);
+    expect(pulses).toMatch(/startTerritoryLight\(/);
+    expect(pulses).toMatch(/branchFrame\(/);
+  });
+  it('a rebuilt layer stops the lights it replaces', () => {
+    const ambient = board.slice(board.indexOf('  ambient(plan: AmbientPlan | null)'), board.indexOf('private drawTerritoryPulses'));
+    expect(ambient).toMatch(/territoryLights\) light\.cancel\(\)/);
+  });
+  it('the heartbeat keyframes move and fade only (no dash offset, no stroke opacity, no custom property)', () => {
+    const css = read('style.css');
+    const at = css.indexOf('@keyframes territory-heartbeat');
+    const body = css.slice(at, css.indexOf('\n}', at));
+    const properties = [...body.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+    expect(new Set(properties)).toEqual(new Set(['transform', 'opacity']));
+    expect(body).not.toMatch(/var\(/);
+    expect(body).toMatch(/translateX\(100px\)/);
+    const rule = css.slice(css.indexOf('.territory-branch {'), at);
+    expect(rule).not.toMatch(/stroke-dasharray|stroke-dashoffset/);
+    expect(rule).toMatch(/stroke-width:\s*calc\(1\.8px \/ var\(--k, 1\)\)/);
+    expect(rule).toMatch(/stroke-width:\s*calc\(1\.55px \/ var\(--k, 1\)\)/);
+  });
+});

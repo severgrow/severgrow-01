@@ -1,0 +1,186 @@
+// HAND ENDLESS LOOPS BACK TO THE GRAPHICS LAYER (performance pass, 2026-12-13).
+// A card's pulse that begins while the card is still sliding into the fan cannot start on the
+// browser's graphics layer (two moving parts of one transform), and it then stays on the page for
+// its whole life: after every deal the page redrew ~60 times a second for about four seconds
+// (320-440 ms of style work per second at 4x CPU slowdown). When the slide ends, each endless loop
+// on those cards is set to the time it already has, which makes the browser start it again in
+// place, this time on the graphics layer. Nothing moves or restarts.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { handBackLoops, handBackLoopsAfter, letGoWhenDone } from '../src/ui/loop-handback.js';
+
+class Loop {
+  writes: number[] = [];
+  pending = false;
+  finished?: Promise<unknown>;
+  constructor(public playState: string, private iterations: number, private at: number | null) {}
+  effect: { getTiming(): { iterations: number } } | null = { getTiming: () => ({ iterations: this.iterations }) };
+  get currentTime() { return this.at; }
+  set currentTime(value: number | null) { this.writes.push(value as number); this.at = value; }
+}
+const rootOf = (loops: Loop[]) => {
+  const asked: unknown[] = [];
+  return { asked, getAnimations: (options?: unknown) => { asked.push(options); return loops; } };
+};
+
+describe('handing loops back', () => {
+  it('each endless running loop is set to the time it already has', () => {
+    const breathe = new Loop('running', Infinity, 812.5);
+    const root = rootOf([breathe]);
+    expect(handBackLoops(root)).toBe(1);
+    expect(breathe.writes).toEqual([812.5]);
+    expect(root.asked).toEqual([{ subtree: true }]);
+  });
+  it('a one-shot, a paused or resting loop, one not started yet and one without an effect are left alone', () => {
+    const oneShot = new Loop('running', 1, 100);
+    const paused = new Loop('paused', Infinity, 100);
+    const rested = new Loop('finished', Infinity, 100);
+    const unstarted = new Loop('running', Infinity, null);
+    const starting = new Loop('running', Infinity, 100); starting.pending = true;
+    const gone = new Loop('running', Infinity, 100); gone.effect = null;
+    expect(handBackLoops(rootOf([oneShot, paused, rested, unstarted, starting, gone]))).toBe(0);
+    for (const loop of [oneShot, paused, rested, unstarted, starting, gone]) expect(loop.writes).toEqual([]);
+  });
+  it('a browser that cannot list animations is left alone', () => {
+    expect(handBackLoops({} as never)).toBe(0);
+  });
+});
+
+describe('after the slide', () => {
+  const settle = () => { let done!: () => void; let fail!: (e: unknown) => void; const finished = new Promise<void>((yes, no) => { done = yes; fail = no; }); finished.catch(() => undefined); return { finished, done, fail }; };
+  const turn = () => new Promise((r) => setTimeout(r, 0));
+  /** The browser's next frame, by hand. */
+  const frames = () => { const queue: (() => void)[] = []; return { next: (f: () => void) => { queue.push(f); }, draw: () => { for (const f of queue.splice(0)) f(); }, waiting: () => queue.length }; };
+  it('waits for every sliding card and then for the next frame, and hands the loops back once', async () => {
+    const breathe = new Loop('running', Infinity, 40);
+    const root = rootOf([breathe]);
+    const frame = frames();
+    const a = settle(), b = settle();
+    handBackLoopsAfter([a, null, b] as never, root as never, frame.next);
+    a.done(); await turn();
+    expect(frame.waiting()).toBe(0);
+    b.done(); await turn();
+    // In the frame a slide ends the browser still counts it as moving: a hand-back there is wasted
+    // (measured 2026-12-13: the pulse stayed on the page until it was replaced four seconds later).
+    expect(breathe.writes).toEqual([]);
+    expect(frame.waiting()).toBe(1);
+    frame.draw();
+    expect(breathe.writes).toEqual([40]);
+  });
+  it('a slide that is cut short counts as ended', async () => {
+    const breathe = new Loop('running', Infinity, 40);
+    const root = rootOf([breathe]);
+    const frame = frames();
+    const a = settle();
+    handBackLoopsAfter([a] as never, root as never, frame.next);
+    a.fail(new Error('AbortError')); await turn();
+    frame.draw();
+    expect(breathe.writes).toEqual([40]);
+  });
+  it('a newer slide on the same hand takes over: one hand-back, after the last one', async () => {
+    const breathe = new Loop('running', Infinity, 40);
+    const root = rootOf([breathe]);
+    const frame = frames();
+    const first = settle(), second = settle();
+    handBackLoopsAfter([first] as never, root as never, frame.next);
+    handBackLoopsAfter([second] as never, root as never, frame.next);
+    first.done(); await turn(); frame.draw();
+    expect(breathe.writes).toEqual([]);
+    second.done(); await turn(); frame.draw();
+    expect(breathe.writes).toEqual([40]);
+  });
+  it('a slide that begins while the frame is awaited takes over too', async () => {
+    const breathe = new Loop('running', Infinity, 40);
+    const root = rootOf([breathe]);
+    const frame = frames();
+    const first = settle(), second = settle();
+    handBackLoopsAfter([first] as never, root as never, frame.next);
+    first.done(); await turn();
+    handBackLoopsAfter([second] as never, root as never, frame.next);
+    frame.draw();
+    expect(breathe.writes).toEqual([]);
+    second.done(); await turn(); frame.draw();
+    expect(breathe.writes).toEqual([40]);
+  });
+  it('another one-shot still moving on a card (a flight from another module) is waited for too', async () => {
+    const breathe = new Loop('running', Infinity, 40);
+    const flight = new Loop('running', 1, 10);
+    const landing = settle();
+    flight.finished = landing.finished;
+    const loops = [breathe, flight];
+    const root = rootOf(loops);
+    const frame = frames();
+    const slide = settle();
+    handBackLoopsAfter([slide] as never, root as never, frame.next);
+    slide.done(); await turn(); frame.draw();
+    expect(breathe.writes).toEqual([]);
+    flight.playState = 'finished'; landing.done(); await turn(); frame.draw();
+    expect(breathe.writes).toEqual([40]);
+  });
+  it('it does not wait for ever on one-shots that keep coming', async () => {
+    const breathe = new Loop('running', Infinity, 40);
+    const busy = new Loop('running', 1, 10);
+    busy.finished = Promise.resolve();
+    const root = rootOf([breathe, busy]);
+    const frame = frames();
+    const slide = settle();
+    handBackLoopsAfter([slide] as never, root as never, frame.next);
+    slide.done();
+    for (let i = 0; i < 8; i++) { await turn(); frame.draw(); }
+    expect(breathe.writes).toEqual([40]);
+    expect(frame.waiting()).toBe(0);
+  });
+  it('no slide, no work', async () => {
+    const root = rootOf([new Loop('running', Infinity, 40)]);
+    const frame = frames();
+    handBackLoopsAfter([null, null] as never, root as never, frame.next);
+    await turn();
+    expect(frame.waiting()).toBe(0);
+    expect(root.asked).toEqual([]);
+  });
+});
+
+describe('a finished one-shot lets go of its element', () => {
+  const turn = () => new Promise((r) => setTimeout(r, 0));
+  it('its effect is removed when it finishes, and nothing else about it changes', async () => {
+    let done!: () => void;
+    const animation = { finished: new Promise<void>((yes) => { done = yes; }), effect: {} as unknown, playState: 'running' };
+    expect(letGoWhenDone(animation, 'backwards')).toBe(animation);
+    await turn();
+    expect(animation.effect).not.toBeNull();
+    done(); await turn();
+    expect(animation.effect).toBeNull();
+    expect(animation.playState).toBe('running');
+  });
+  it('one that holds its last frame keeps its effect (it is still showing something)', async () => {
+    for (const fill of ['forwards', 'both']) {
+      const animation = { finished: Promise.resolve(), effect: {} as unknown };
+      letGoWhenDone(animation, fill);
+      await turn();
+      expect(animation.effect).not.toBeNull();
+    }
+  });
+  it('one that is cut short, a missing one and a stand-in without a promise are all fine', async () => {
+    const cut = { finished: Promise.reject(new Error('AbortError')), effect: {} as unknown };
+    letGoWhenDone(cut, 'backwards');
+    await turn();
+    expect(cut.effect).not.toBeNull();
+    expect(letGoWhenDone(null, 'backwards')).toBeNull();
+    const standIn = { effect: {} as unknown };
+    expect(letGoWhenDone(standIn, undefined)).toBe(standIn);
+  });
+  it('every animation made with anim() does this, with the fill it was really given', () => {
+    const effects = readFileSync(join(__dirname, '../src/ui/effects.ts'), 'utf8');
+    expect(effects).toMatch(/return letGoWhenDone\(target\.animate\(frames, \{ fill: 'backwards', \.\.\.opts \}\), opts\.fill \?\? 'backwards'\);/);
+  });
+});
+
+describe('the hand uses it for its settle', () => {
+  it('the cards that slide into the fan hand their loops back when they land', () => {
+    const hand = readFileSync(join(__dirname, '../src/app/hand.ts'), 'utf8');
+    expect(hand).toMatch(/import \{ handBackLoopsAfter \} from '\.\.\/ui\/loop-handback\.js';/);
+    expect(hand).toMatch(/handBackLoopsAfter\(slides, hand\)/);
+    expect(hand.match(/slides\.push\(anim\(/g)?.length).toBe(2);
+  });
+});

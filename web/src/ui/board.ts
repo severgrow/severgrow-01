@@ -34,6 +34,7 @@ import { faGoldLooks } from './forestAsh.js';
 import type { GoldLook } from './forestAsh.js';
 import { hexAtPoint } from '../logic/draw.js';
 import { EASE, MOTION } from '../logic/motion.js';
+import { BRANCH_DASH, branchFrame, startTerritoryLight } from './territory-pulse.js';
 
 export { FULL_LOOK, S, centerOf, el, noiseTile, star };
 
@@ -178,6 +179,8 @@ export class BoardView {
   private richSignature = '';
   private warmTimer: ReturnType<typeof setTimeout> | undefined;
   protected veinEls: { a: string; b: string; owner: Player; el: SVGElement }[] = [];
+  /** The travelling lights of the living territories (ui/territory-pulse.ts), stopped on each rebuild. */
+  private territoryLights: Animation[] = [];
   protected shownVeins = new Set<string>(); // veins on screen last time, to draw new ones on
   private pressTimer: ReturnType<typeof setTimeout> | undefined;
   private pressed: string | null = null;
@@ -1075,6 +1078,9 @@ export class BoardView {
   /** Overhaul item 16: ambient life (pure CSS animations of a few small shapes; see logic/ambient.ts). */
   ambient(plan: AmbientPlan | null) {
     const g = this.layers.amb;
+    // A light whose element is about to go must not keep running for nothing.
+    for (const light of this.territoryLights) light.cancel();
+    this.territoryLights = [];
     g.replaceChildren();
     this.svg.classList.toggle('sway', !!plan?.sway);
     if (!plan) return;
@@ -1141,9 +1147,12 @@ export class BoardView {
         const from = queue.shift()!;
         for (const to of allNeighbors(parseKey(from)).map(coordKey).filter(key=>joined.has(key) && !distances.has(key)).sort()) {
           distances.set(to,distances.get(from)!+1); queue.push(to);
-          const a=centerOf(from), b=centerOf(to);
-          el('path',{d:`M${a.x.toFixed(2)},${a.y.toFixed(2)}L${b.x.toFixed(2)},${b.y.toFixed(2)}`,pathLength:100,
-            class:`territory-branch p${owner}`,style:`animation-delay:${(distances.get(from)!*.54).toFixed(2)}s`},surface);
+          // A short dash in a frame laid along the branch: it slides and fades, which the browser
+          // runs without the page (ui/territory-pulse.ts).
+          const frame = branchFrame(centerOf(from), centerOf(to));
+          el('path',{d:`M0,0L${BRANCH_DASH},0`,class:`territory-branch p${owner}`,
+            style:`--k:${frame.scale.toFixed(4)};animation-delay:${(distances.get(from)!*.54).toFixed(2)}s`},
+            el('g',{transform:frame.transform},surface));
         }
       }
       const light = el('g', { opacity: 0 }, surface);
@@ -1151,13 +1160,11 @@ export class BoardView {
       // A narrower magma glint gives the volcano a little more bite, but it still
       // appears only while the travelling pool of light is on that tile's surface.
       if (owner === 1) el('circle', { cx: 0, cy: 0, r: S * .3, fill: `url(#${glowId})`, opacity: .62 }, light);
-      const points = route.map(key => centerOf(key));
-      const path = points.map((point, index) => `${index ? 'L' : 'M'}${point.x.toFixed(2)},${point.y.toFixed(2)}`).join('');
-      const duration = `${Math.min(28, Math.max(9, route.length * .50)).toFixed(1)}s`;
-      const begin = owner ? '-3.2s' : '0s';
-      el('animateMotion', { path, dur: duration, begin, repeatCount: 'indefinite', calcMode: 'linear' }, light);
-      // The first glimmer is already present on the home tile, where the route begins.
-      el('animate', { attributeName: 'opacity', values: '.12;.53;.53;0', keyTimes: '0;.08;.88;1', dur: duration, begin, repeatCount: 'indefinite' }, light);
+      // One script animation of transform and opacity, where an SVG motion element was: the page no
+      // longer draws its frames, and idle sleep rests it with the other loops.
+      const seconds = Math.min(28, Math.max(9, route.length * .50));
+      const lightWalk = startTerritoryLight(light, route.map(key => centerOf(key)), seconds * 1000, owner, Number(document.timeline?.currentTime ?? 0));
+      if (lightWalk) this.territoryLights.push(lightWalk);
     }
   }
   veinsTouching(keys: Set<string>) {

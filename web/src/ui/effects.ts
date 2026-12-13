@@ -15,6 +15,7 @@ import { STRIKE_TIMING, fitStrikeLanding, strikeCardSize, strikeFlightFrames } f
 import { planBoomerang } from './throw-boomerang.js';
 import { dustSpecks } from '../logic/impact.js';
 import { CUT_NUMBER_CSS } from './cut-number.js';
+import { letGoWhenDone } from './loop-handback.js';
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 
@@ -43,7 +44,9 @@ const flightViewport = (): FlightBox => {
 export const anim = (target: Element | null | undefined, frames: Keyframe[], opts: KeyframeAnimationOptions) => {
   if (!target) return null;
   try {
-    return target.animate(frames, { fill: 'backwards', ...opts });
+    // A finished one-shot gives up its element, so an endless loop that begins there afterwards
+    // can run on the graphics layer (ui/loop-handback.ts).
+    return letGoWhenDone(target.animate(frames, { fill: 'backwards', ...opts }), opts.fill ?? 'backwards');
   } catch {
     return null;
   }

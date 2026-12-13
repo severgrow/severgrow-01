@@ -342,6 +342,10 @@ html.futa04-information[data-cockpit='left'] .dock #futa04-box #moves .bloom-opt
   left: 6px;
 }
 html.futa04-information #board .badge.weak { display: none !important; }
+/* A hidden ring must not keep pulsing: its animation ran on although nothing was drawn, and made the
+   page redraw every frame of every waiting screen (measured 2026-12-13, ~850 ms of work a second at
+   4x CPU from the moment a weak link existed). */
+html.futa04-information #board .badge.weak .badge-ring { animation: none !important; }
 html.futa04-information #board .futa04-boink { transform-box: fill-box; transform-origin: center; }
 html.futa04-information[data-step='throw'] #futa04-box #deck {
   opacity: .48; filter: grayscale(.7); transition: opacity var(--ix-open) ease, filter var(--ix-open) ease;

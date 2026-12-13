@@ -23,11 +23,20 @@ inside a Play Store app needs Google's own payments either way, so Capacitor for
 | --- | --- | --- |
 | One place where web and app differ | `web/src/platform/platform.ts` | Done: knows web / iOS / Android from the shell's own `Capacitor` global, with no dependency. |
 | Invite and share links | `shareBase()` (used by `publicAppOrigin`) | Done: the website shares its own route; an app always shares `https://www.futasaku.com`. |
-| Offline cache (service worker) | `serviceWorkerAllowed()` | Ready: true only for the website over https. To wire into the boot when the app build exists. |
+| Offline cache (service worker) | `serviceWorkerAllowed()` | Done (2026-12-13): the boot asks it before registering, so only the website over https gets a worker. An app shell never registers one, the Android shell's `https://localhost` included. |
 | Server accepts the app | `server/src/config.ts` CORS parser | Done: `capacitor://localhost` is accepted when listed in `CORS_ORIGINS` (not by default). The Android shell uses an https origin, which already works the same way. |
 | Page code without Node | `web/tsconfig.browser.json` | Done: a stray `process`/`Buffer` in page code fails the type check, not the app. |
 | Launch screens | `web/build/splash.ts`, `web/public/splash/` | Reusable as the app's launch images. |
 | Account deletion, report and block in chat | Settings, chat | Already built. Both stores require these for apps with accounts and chat. |
+
+## Where this stands (checked 2026-12-13)
+
+There are **no app projects yet**: no `apps/` folder, no Xcode or Android Studio project, nothing
+submitted to either store. Step 1 below (the two developer accounts) is the owner's and has not been
+done, and every later step waits on it. What exists and is kept current is the web side of the
+bridge (the table above, all covered by `web/tests/platform.test.ts`) and the **Home Screen app**
+(the website installed from the browser's Share menu): its manifest, icons, 40 launch images
+(every current iPhone size, 440x956 included) and offline worker ship with every release.
 
 ## Steps (in order)
 
