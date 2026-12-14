@@ -8,7 +8,8 @@ import { INTEL, RESULT } from '../../../src/strings.js';
 import glassCss from './glass-surface.css?inline';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 import { belowTheMark } from './clear-of-mark.js';
-import { createGlances, createStillness, focusSignature } from './focus-rest.js';
+import { createGlances, createStillness, focusSignature, wakesFocus } from './focus-rest.js';
+import { RESTING_LOOPS } from '../ui/idle-sleep.js';
 
 export type FocusShape = 'hex' | 'card' | 'pill' | 'none';
 export type TutorialWindowButtons = {
@@ -502,8 +503,11 @@ export const mountGlassSurface = (onClose: () => void) => {
   const stillness = createStillness();
   let resting = false;
   const ownNode = (node: Node) => focus.contains(node) || panel.contains(node);
+  // The star background behind the game is scenery no step can point at; it marks itself when the
+  // idle sleep stops its slide, which woke the highlight for a third of a second (2026-12-14).
+  const scenery = (node: Node) => !!(node instanceof Element ? node : node.parentElement)?.closest('#space-backdrop');
   const pageWatch = typeof MutationObserver === 'function'
-    ? new MutationObserver((records) => { if (records.some((record) => !ownNode(record.target))) stir(); })
+    ? new MutationObserver((records) => { if (records.some((record) => !ownNode(record.target) && !scenery(record.target))) stir(); })
     : null;
   // A few looks after coming to rest, for what moves without the page saying so (focus-rest.ts).
   const glances = createGlances();
@@ -538,8 +542,12 @@ export const mountGlassSurface = (onClose: () => void) => {
   // `load` is a picture (or a stylesheet) arriving anywhere in the page: it does not bubble, but it
   // is seen on the way down. A font arriving can move every word, and says so on `document.fonts`.
   for (const type of ['pointerdown', 'pointerup', 'keydown', 'scroll', 'transitionrun', 'transitionend', 'animationstart', 'animationend', 'load'] as const) {
-    // The highlight's own pointer and glow animate too; those say nothing about the target.
-    document.addEventListener(type, (event) => { if (!(event.target instanceof Node) || !ownNode(event.target)) stir(); }, { capture: true, passive: true });
+    // The highlight's own pointer and glow animate too; those say nothing about the target. Nor
+    // does a decorative loop the idle sleep has just let finish its beat (focus-rest.ts).
+    document.addEventListener(type, (event) => {
+      if (event.target instanceof Node && ownNode(event.target)) return;
+      if (wakesFocus(type, (event as AnimationEvent).animationName, RESTING_LOOPS)) stir();
+    }, { capture: true, passive: true });
   }
   document.fonts?.addEventListener?.('loadingdone', stir);
   const stopLoop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; unrest(); };

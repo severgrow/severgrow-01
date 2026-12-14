@@ -2323,9 +2323,17 @@ over five seconds, and frames asked for counted second by second):
 `tap-budget` now reads this screen too ("waiting: the first lesson, reading", budget 50 style passes
 in two seconds, measured 0; about 106 before), so the loop cannot come back unnoticed.
 
-**What still costs, and why it is left.** Twenty seconds without a touch, the decorative loops go to
-sleep one by one as each finishes its turn (idle sleep, 2026-12-05). Each ending wakes the highlight
-for a third of a second: about 147 frames in all, once, over six seconds, then nothing again.
+**The hand-over to the idle sleep (fixed the same day).** Twenty seconds without a touch, the
+decorative loops go to sleep one by one as each finishes its turn (idle sleep, 2026-12-05). Each
+ending, and the star background stopping its slide, woke the highlight for a third of a second:
+126 frames asked for and 176 style passes, once, over about seven seconds. A decorative loop only
+ever ends because the idle sleep ended it, and it ran the whole time the highlight rested, so its
+end says nothing about the target; the highlight now sleeps through those (`wakesFocus`,
+`focus-rest.ts`) and through the star background's own mark. Measured after (first lesson, 390x844):
+**0 frames asked for**, 50–55 style passes (the idle sleep's own work: a pass or two for each of the
+20 loops it ends). `tap-budget` gates it ("the first lesson, falling asleep": at most 6 frames and
+110 style passes in the twelve seconds around the mark, and the loops must really have gone to
+sleep inside the window, or the check fails as "nothing was measured").
 
 **The limit, stated plainly.** A target moved by the browser's own animation engine, with no change
 in the page, more than about three seconds after the screen last stirred, is not followed until the

@@ -5,7 +5,8 @@
 // page restyle every animation on the screen, and the measuring forces it to. The loop now stops
 // once what it measures and what it has drawn have both held still, and starts again on any change.
 import { describe, expect, it } from 'vitest';
-import { createStillness, focusSignature, STILL_FRAMES, GLANCES_MS, createGlances } from '../src/player/focus-rest.js';
+import { createStillness, focusSignature, STILL_FRAMES, GLANCES_MS, createGlances, wakesFocus } from '../src/player/focus-rest.js';
+import { AWAKE_LOOPS, RESTING_LOOPS } from '../src/ui/idle-sleep.js';
 
 const box = (left: number, top = 10) => ({ left, top, right: left + 40, bottom: top + 60 });
 
@@ -81,5 +82,35 @@ describe('the looks a resting loop still takes', () => {
     glances.next();
     glances.reset();
     expect(glances.next()).toBe(400);
+  });
+});
+
+// THE HAND-OVER TO IDLE SLEEP (2026-12-14). Twenty seconds after the last touch the idle sleep
+// (ui/idle-sleep.ts) lets every endless decorative loop finish the beat it is on, one after the
+// other over about six seconds. Each one ending woke the resting highlight for a third of a second:
+// about 150 frames, once, on a lesson nobody was touching. A decorative loop only ever ends because
+// the idle sleep ended it, and it had been running the whole time the highlight rested, so its end
+// says nothing about where the target is.
+describe('what wakes a resting highlight', () => {
+  it('a decorative loop finishing its beat does not', () => {
+    for (const name of ['hand-breath-a5', 'tutorial-glow-pulse', 'v075-dust', 'joined-home-breathe', 'lesson-beat-breath']) {
+      expect(RESTING_LOOPS.has(name), name).toBe(true);
+      expect(wakesFocus('animationend', name, RESTING_LOOPS), name).toBe(false);
+    }
+  });
+  it('any other animation ending does: a card that has just landed may be the target', () => {
+    expect(wakesFocus('animationend', 'card-deal-in', RESTING_LOOPS)).toBe(true);
+    expect(wakesFocus('animationend', undefined, RESTING_LOOPS)).toBe(true);
+    expect(wakesFocus('animationend', '', RESTING_LOOPS)).toBe(true);
+    for (const name of AWAKE_LOOPS) expect(wakesFocus('animationend', name, RESTING_LOOPS), name).toBe(true);
+  });
+  it('a decorative loop STARTING still does: it starts because the game changed', () => {
+    expect(wakesFocus('animationstart', 'hand-breath-a5', RESTING_LOOPS)).toBe(true);
+  });
+  it('a touch, a key, a scroll, a transition and a picture arriving always do', () => {
+    for (const type of ['pointerdown', 'pointerup', 'keydown', 'scroll', 'transitionrun', 'transitionend', 'load']) {
+      expect(wakesFocus(type, undefined, RESTING_LOOPS), type).toBe(true);
+      expect(wakesFocus(type, 'hand-breath-a5', RESTING_LOOPS), type).toBe(true);
+    }
   });
 });

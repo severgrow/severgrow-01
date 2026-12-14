@@ -57,3 +57,14 @@ export const createGlances = (waits: readonly number[] = GLANCES_MS) => {
     reset(): void { at = 0; },
   };
 };
+
+/**
+ * DOES THIS PAGE EVENT WAKE A RESTING HIGHLIGHT? Almost everything does. The one thing that does
+ * not: an endless DECORATIVE loop finishing its beat. Such a loop only ever ends because the idle
+ * sleep ended it (ui/idle-sleep.ts, twenty seconds after the last touch, one loop after the other
+ * over about six seconds), and it had been running the whole time the highlight rested, so its end
+ * says nothing about the target. Each of those ends used to wake the highlight for a third of a
+ * second: about 150 frames, once, on a lesson nobody was touching (measured 2026-12-14).
+ */
+export const wakesFocus = (type: string, animationName: string | undefined, decorative: ReadonlySet<string>): boolean =>
+  !(type === 'animationend' && !!animationName && decorative.has(animationName));

@@ -65,6 +65,17 @@ const DEALS = 3;
  */
 const LESSON_WAIT = 'waiting: the first lesson, reading';
 const LESSON_BUDGET = 50; // 0-10
+/**
+ * THE LESSON'S HAND-OVER TO THE IDLE SLEEP (2026-12-14). Twenty seconds after the last touch the
+ * idle sleep lets each endless decorative loop finish its beat, one after the other. Every one of
+ * those ends, and the star background stopping, woke the resting highlight for a third of a second:
+ * 126 frames asked for and 176 style passes, once, on a lesson nobody was touching. The highlight
+ * now sleeps through it (focus-rest.ts `wakesFocus`); what is left is the idle sleep's own work,
+ * a pass or two for each loop it ends. Read over the twelve seconds around the twenty-second mark.
+ */
+const LESSON_HANDOVER = 'waiting: the first lesson, falling asleep';
+const HANDOVER_FRAMES = 6; // seen: 0
+const HANDOVER_STYLES = 110; // seen: 50-55 (was 176)
 
 const served = await servePreview(0, { logLevel: 'silent' });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
@@ -74,7 +85,9 @@ const rows: Row[] = [];
 
 const COUNTER = `(() => {
   window.__name = (f) => f;
-  window.__tb = { muts: 0, taps: [] };
+  window.__tb = { muts: 0, taps: [], frames: 0 };
+  const frame = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (cb) => { window.__tb.frames += 1; return frame(cb); };
   new MutationObserver((rs) => { window.__tb.muts += rs.length; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   try {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.interactionId) window.__tb.taps.push({ at: e.startTime, ms: e.duration }); })
@@ -130,6 +143,7 @@ const measure = async (page: Page, cdp: CDPSession, name: string, act: () => Pro
 };
 
 const waits: { name: string; styles: number; layouts: number }[] = [];
+let handover: { frames: number; styles: number; loopsBefore: number; loopsAfter: number } | null = null;
 const waiting = async (page: Page, cdp: CDPSession, name: string): Promise<void> => {
   const before = await metric(cdp);
   await page.waitForTimeout(2000);
@@ -225,6 +239,19 @@ for (let deal = 0; deal < DEALS; deal++) {
   // last looks at it) is over.
   await page.waitForTimeout(6000);
   await waiting(page, cdp, LESSON_WAIT);
+  // ---- and as the idle sleep takes over. The idle clock is started here, by a mouse move (which
+  // the lesson ignores), so that the twenty-second mark falls inside the window on any machine.
+  const endless = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && (a.effect?.getTiming().iterations ?? 1) === Infinity).length);
+  await page.mouse.move(6, 6);
+  await page.waitForTimeout(17_000);
+  const framesAsked = () => page.evaluate(() => (window as any).__tb.frames as number);
+  const loopsBefore = await endless();
+  const before = await metric(cdp);
+  const framesBefore = await framesAsked();
+  await page.waitForTimeout(12_000);
+  const after = await metric(cdp);
+  handover = { frames: (await framesAsked()) - framesBefore, styles: after.RecalcStyleCount! - before.RecalcStyleCount!, loopsBefore, loopsAfter: await endless() };
+  console.log(`MEASURE ${LESSON_HANDOVER}: frames asked ${handover.frames} · style passes ${handover.styles} in 12 s · endless loops running ${handover.loopsBefore} -> ${handover.loopsAfter}`);
   await context.close();
 }
 
@@ -247,6 +274,10 @@ if (!REPORT_ONLY) {
   const games = waits.filter((w) => w.name !== LESSON_WAIT).length;
   assert(games === Object.keys(WAIT_BUDGET).length * DEALS, `only ${games} waiting states were measured, of ${Object.keys(WAIT_BUDGET).length} on each of ${DEALS} games`);
   assert(waits.length === games + 1, 'the first lesson was not measured');
+  assert(handover, 'the lesson falling asleep was not measured');
+  assert(handover.loopsAfter < handover.loopsBefore, `${LESSON_HANDOVER}: ${handover.loopsBefore} endless loops before and ${handover.loopsAfter} after: the idle sleep did not take over inside the window, so nothing was measured`);
+  assert(handover.frames <= HANDOVER_FRAMES, `${LESSON_HANDOVER}: ${handover.frames} frames asked for in 12 s, budget ${HANDOVER_FRAMES} (something wakes the resting highlight as the idle sleep ends each loop)`);
+  assert(handover.styles <= HANDOVER_STYLES, `${LESSON_HANDOVER}: ${handover.styles} style passes in 12 s, budget ${HANDOVER_STYLES}`);
   console.log(`PASS  tap budget (${rows.length} taps, ${games} waiting screens on ${DEALS} games, and the first lesson)`);
 }
 process.exit(0);
