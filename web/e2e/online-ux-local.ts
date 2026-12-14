@@ -16,7 +16,18 @@ const apiBase = `http://127.0.0.1:${API_PORT}`;
 console.log(`building futa05 for ${apiBase} …`);
 await new Promise<void>((resolve, reject) => {
   const child = spawn(process.execPath, ['./node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.ts'], {
-    env: { ...process.env, CHANNEL: 'futa05', VITE_FIND_OPPONENT: '1', VITE_DUEL_API_URL: apiBase },
+    // The futa05 build refuses to start without its three online addresses. This walk only talks to
+    // the local API, so the other two get the same local placeholders `helpers/local-duel.ts` uses
+    // (a closed port: nothing answers, nothing real is reached). It used to fail here unless the
+    // person running it knew to pass them in.
+    env: {
+      ...process.env,
+      CHANNEL: 'futa05',
+      VITE_FIND_OPPONENT: '1',
+      VITE_DUEL_API_URL: apiBase,
+      VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL || 'http://127.0.0.1:9',
+      VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY || 'local-e2e-anon-key',
+    },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`build failed (${code})`))));
