@@ -1397,7 +1397,7 @@ export const SETTINGS = Object.freeze({
 
 /** What Delete my account (or Delete my data) erases with the player (server/src/accounts/erase.ts). */
 const DELETED_WITH_THE_PLAYER =
-  'Your name, country, chat messages, saved progress and settings, Practice results, Seeds and Planet land are deleted too.';
+  'Your name, country, chat messages, saved progress and settings, Practice results, wallet and Planet land are deleted too.';
 
 const FINISHED_MATCH_HISTORY_AFTER_DELETION =
   'Finished matches stay in your opponents’ history, under the name “Deleted”.';
@@ -1602,7 +1602,7 @@ export const PRIVACY = Object.freeze({
     Object.freeze({
       heading: 'Your progress',
       lines: Object.freeze([
-        'With your player we keep your Seeds and a record of what you earned and spent, the Planet land you hold and your challenges for it, your streaks and achievements, and your campaign and Practice results.',
+        'With your player we keep your wallet balance and a record of what you earned and spent, the Planet land you hold and your challenges for it, your streaks and achievements, and your campaign and Practice results.',
         'When you are signed in, your settings, lesson and tip progress and skin choices are saved too, so they follow you to your other devices.',
       ]),
     }),
@@ -1644,7 +1644,7 @@ export const PRIVACY = Object.freeze({
     Object.freeze({
       heading: 'Deleting your data',
       lines: Object.freeze([
-        'Settings → Delete my account (Delete my data, for a guest) works at once: your sign-in and your email address are deleted, and so are your name, country, chat messages, saved progress and settings, Practice results and streaks, Seeds, Planet land and the visit counts kept for your player. Every device signed in as you is signed out.',
+        'Settings → Delete my account (Delete my data, for a guest) works at once: your sign-in and your email address are deleted, and so are your name, country, chat messages, saved progress and settings, Practice results and streaks, wallet, Planet land and the visit counts kept for your player. Every device signed in as you is signed out.',
         FINISHED_MATCH_HISTORY_AFTER_DELETION,
         'Problem reports you sent are kept without your player id, and deleted after 12 months.',
         'If you cannot open the game, futasaku.com/delete-account says how to ask us instead. To ask what we hold about you, email info@futasaku.com.',

@@ -46,14 +46,14 @@ describe('/privacy static page', () => {
   // OFFICIAL LAUNCH (owner, 2026-12-14: "do all" to the launch plan). The store privacy forms are
   // filled from this policy, so it must name everything the server keeps (audit of server/src,
   // 2026-12-14): the country noted at sign-in and shown on profiles, a name the player chose,
-  // progress and settings saved with the account, Seeds, Planet land, and what a problem report
+  // progress and settings saved with the account, wallet (the player's currency, named only in the economy's own wording), Planet land, and what a problem report
   // carries, with how long reports are kept. Deletion says what goes and where to ask without the game.
   it('names everything the server keeps about a player, and for how long', () => {
     const all = PRIVACY.sections.flatMap((s) => s.lines).join(' ');
     expect(all).toMatch(/country[^.]*profile/i);
     expect(all).toMatch(/name[^.]*you choose/i);
     expect(all).toMatch(/settings, lesson and tip progress/i);
-    expect(all).toMatch(/Seeds[^.]*earned and spent/i);
+    expect(all).toMatch(/wallet[^.]*earned and spent/i);
     expect(all).toMatch(/Planet land/);
     expect(all).toMatch(/user agent/i);
     expect(all).toMatch(/deleted after 12 months/);
@@ -63,7 +63,7 @@ describe('/privacy static page', () => {
 
   it('says what Delete my account deletes, the same in the policy and the confirmation', () => {
     const deleting = PRIVACY.sections.find((s) => s.heading === 'Deleting your data')!.lines.join(' ');
-    for (const word of ['email', 'name', 'country', 'chat messages', 'progress', 'Seeds', 'Planet land']) {
+    for (const word of ['email', 'name', 'country', 'chat messages', 'progress', 'wallet', 'Planet land']) {
       expect(deleting, word).toContain(word);
       expect(ACCOUNT.deleteLines.join(' '), word).toContain(word);
     }

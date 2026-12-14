@@ -100,7 +100,7 @@ describe('six discoverability extras (owner, 2026-11-13)', () => {
   });
   it('the page says what it is without JavaScript, and the sitemap carries dates', () => {
     expect(html).toMatch(/<noscript>\s*<h1>Futasaku<\/h1>/);
-    expect(read('../public/sitemap.xml').match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g)).toHaveLength(3);
+    expect(read('../public/sitemap.xml').match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g)).toHaveLength(4);
   });
 });
 
