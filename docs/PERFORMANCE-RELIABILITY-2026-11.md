@@ -2286,3 +2286,61 @@ push it back. Not kept.
   measurements and a full walk of every screen.
 - *The page fetching itself a second time on a first visit* (the fresh-shell check, 13.7 kB). It
   shares the line with the second round for about 70 ms. Left alone.
+
+## 2026-12-14: a lesson waits for nothing while the player reads (measured)
+
+**The weakest spot found by walking every screen as a player** (both engines, three phone sizes):
+the first lesson. A new player's first minute is spent reading a lesson's sentence, and that was the
+one waiting screen that kept a slow phone busy for almost the whole of every second.
+
+**Cause.** The lesson's highlight (`web/src/player/glass-surface.ts`) kept its glow and pointer on
+their target by measuring the target on every frame for as long as the lesson stood. A frame asked
+for on every frame makes the page restyle every animation on the screen, and the measuring forces
+it to. So the dust, the breathing hand and the pile glow, each cheap on its own, cost a style pass
+sixty times a second.
+
+**Change.** The loop rests once what it measures and what it has drawn have both held still for 20
+frames (`web/src/player/focus-rest.ts`, pure, `web/tests/focus-rest.test.ts`). While it rests the
+page itself says when to look again: a new step, any change outside the highlight's own elements,
+a touch, a key, a scroll, a transition or an animation starting or ending, a picture or a font
+arriving, a resize, the page coming back from hidden. For what moves without saying so (a flight run
+by the browser's own animation engine) it looks three more times after coming to rest, 0.4, 1.2 and
+2.8 seconds in, and then asks for nothing at all. Nothing is watched while the loop runs, outside a
+lesson, or while the page is hidden.
+
+**Measured** on the first lesson's opening step, 390×844, 4x slower CPU (`Performance.getMetrics`
+over five seconds, and frames asked for counted second by second):
+
+| | before | after |
+| --- | --- | --- |
+| frames the highlight asks for, per second, while the player reads | 60 | **0** |
+| style passes in five seconds, right after the lesson arrives | 266 | 23–32 |
+| style passes in five seconds after that | 266 | **0** |
+| page work per second, right after the lesson arrives | 820–952 ms | 85–91 ms |
+| page work per second after that | 820–952 ms | **2–3 ms** |
+| of that, restyling | 643 ms | 0 ms |
+
+`tap-budget` now reads this screen too ("waiting: the first lesson, reading", budget 50 style passes
+in two seconds, measured 0; about 106 before), so the loop cannot come back unnoticed.
+
+**What still costs, and why it is left.** Twenty seconds without a touch, the decorative loops go to
+sleep one by one as each finishes its turn (idle sleep, 2026-12-05). Each ending wakes the highlight
+for a third of a second: about 147 frames in all, once, over six seconds, then nothing again.
+
+**The limit, stated plainly.** A target moved by the browser's own animation engine, with no change
+in the page, more than about three seconds after the screen last stirred, is not followed until the
+next stir. Probe: such a move 0.7 s and 1.8 s after a stir was followed within a second on both
+engines; the same move eleven seconds after was not, until a key was pressed. Nothing in the lessons
+does this today: every flight the game starts also changes the page. All ten lessons were played
+through on the resting highlight (`lessons-3`, `campaign-levels`: no wrong taps, every caption clear
+of its target).
+
+**The iPhone engine** (WebKit on this machine): at rest the highlight asks for 0 frames in three
+seconds, and follows a silent move inside the three looks. Style passes cannot be counted there from
+outside the page, so the table above is Chromium's.
+
+**Swept for the same fault elsewhere** (who asks for frames or timers on a screen at rest, three
+seconds each): the PLAY list 0, Settings 0, Paused 0, Play online with no server 0, a practice match
+on the player's turn 16 frames and 18 style passes (the known 0–21). The menu's Planet turns on its
+50 ms timer for its first 45 seconds and then rests, as recorded on 2026-11-13; unchanged.
+

@@ -11,10 +11,13 @@
 // the player must not be redrawn by the page at all. Those two are read on several games, each a
 // fresh page: whether a loop is handed to the graphics layer can depend on what else was moving
 // when it began, so one lucky deal proves nothing.
+// And a third (2026-12-14): the first lesson while the player only reads. Its highlight used to
+// measure its target on every frame for as long as the lesson stood (about 106 passes in 2 s).
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import type { CDPSession, Page } from 'playwright-core';
 import { servePreview, closePreview } from './helpers/preview-port.js';
+import { openMenuEntry } from './helpers/menu-nav.js';
 
 const REPORT_ONLY = process.env.TAP_BUDGET_REPORT === '1';
 const SEED = 219682080;
@@ -53,6 +56,15 @@ const WAIT_BUDGET: Record<string, number> = {
 };
 /** How many games the two waiting screens are read on. The taps are counted on the first only. */
 const DEALS = 3;
+/**
+ * THE FIRST LESSON WAITS TOO (2026-12-14). A lesson is where a new player sits longest without
+ * touching anything: they are reading. Its highlight followed its target by measuring it on every
+ * frame, which also made every animation on the screen cost a style pass per frame: 266 passes in
+ * five seconds and 820-952 ms of page work per second at 4x slower CPU. It now rests once its
+ * target has stood still (web/src/player/focus-rest.ts): 0-23 passes in five seconds, 3-85 ms/s.
+ */
+const LESSON_WAIT = 'waiting: the first lesson, reading';
+const LESSON_BUDGET = 50; // 0-10
 
 const served = await servePreview(0, { logLevel: 'silent' });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
@@ -201,6 +213,21 @@ for (let deal = 0; deal < DEALS; deal++) {
   await context.close();
 }
 
+// ---- the first lesson, while the player reads its first step
+{
+  const { context, page, cdp } = await open(served.url);
+  await page.waitForTimeout(1500);
+  await tapAt(page, '#menu-play');
+  await page.waitForTimeout(400);
+  await openMenuEntry(page, 'menu-campaign');
+  await page.waitForFunction(() => document.documentElement.classList.contains('tutorial-mode') || document.body.classList.contains('tutorial-mode') || !!document.querySelector('#glass-focus, .glass-focus'), undefined, { timeout: 30_000 }).catch(() => undefined);
+  // The lesson's arrival (its sheet, the board's deal, the highlight easing to its target and its
+  // last looks at it) is over.
+  await page.waitForTimeout(6000);
+  await waiting(page, cdp, LESSON_WAIT);
+  await context.close();
+}
+
 await browser.close();
 await closePreview(served.server);
 
@@ -215,8 +242,11 @@ if (!REPORT_ONLY) {
     assert(r.mutations <= b.mutations, `${r.name}: ${r.mutations} page changes, budget ${b.mutations}`);
   }
   assert(rows.length >= 4, `only ${rows.length} taps were measured`);
-  for (const w of waits) assert(w.styles <= WAIT_BUDGET[w.name]!, `${w.name}: ${w.styles} style passes in 2 s, budget ${WAIT_BUDGET[w.name]} (an endless loop is being drawn by the page)`);
-  assert(waits.length === Object.keys(WAIT_BUDGET).length * DEALS, `only ${waits.length} waiting states were measured, of ${Object.keys(WAIT_BUDGET).length} on each of ${DEALS} games`);
-  console.log(`PASS  tap budget (${rows.length} taps, ${waits.length} waiting screens on ${DEALS} games)`);
+  const budgetFor = (name: string) => (name === LESSON_WAIT ? LESSON_BUDGET : WAIT_BUDGET[name]!);
+  for (const w of waits) assert(w.styles <= budgetFor(w.name), `${w.name}: ${w.styles} style passes in 2 s, budget ${budgetFor(w.name)} (an endless loop is being drawn by the page)`);
+  const games = waits.filter((w) => w.name !== LESSON_WAIT).length;
+  assert(games === Object.keys(WAIT_BUDGET).length * DEALS, `only ${games} waiting states were measured, of ${Object.keys(WAIT_BUDGET).length} on each of ${DEALS} games`);
+  assert(waits.length === games + 1, 'the first lesson was not measured');
+  console.log(`PASS  tap budget (${rows.length} taps, ${games} waiting screens on ${DEALS} games, and the first lesson)`);
 }
 process.exit(0);

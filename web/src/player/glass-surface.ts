@@ -8,6 +8,7 @@ import { INTEL, RESULT } from '../../../src/strings.js';
 import glassCss from './glass-surface.css?inline';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 import { belowTheMark } from './clear-of-mark.js';
+import { createGlances, createStillness, focusSignature } from './focus-rest.js';
 
 export type FocusShape = 'hex' | 'card' | 'pill' | 'none';
 export type TutorialWindowButtons = {
@@ -495,7 +496,53 @@ export const mountGlassSurface = (onClose: () => void) => {
   };
 
 
-  const stopLoop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; };
+  // THE LOOP RESTS WHEN ITS TARGET IS STILL (2026-12-14, ./focus-rest.ts). While it rests, the page
+  // itself says when to look again: any change outside the highlight's own elements, a touch, a
+  // key, a motion starting or ending. Nothing is watched while the loop runs or outside a lesson.
+  const stillness = createStillness();
+  let resting = false;
+  const ownNode = (node: Node) => focus.contains(node) || panel.contains(node);
+  const pageWatch = typeof MutationObserver === 'function'
+    ? new MutationObserver((records) => { if (records.some((record) => !ownNode(record.target))) stir(); })
+    : null;
+  // A few looks after coming to rest, for what moves without the page saying so (focus-rest.ts).
+  const glances = createGlances();
+  let glanceTimer = 0;
+  let restReading: string | null = null;
+  const planGlance = () => {
+    const wait = glances.next();
+    if (wait !== null) glanceTimer = window.setTimeout(glance, wait);
+  };
+  const glance = () => {
+    glanceTimer = 0;
+    if (!resting || mode !== 'tutorial' || lightOff || document.hidden) return;
+    if (focusSignature(measureTarget(targetSelector, targetShape, lessonFocus), smooth, false) !== restReading) startLoop();
+    else planGlance();
+  };
+  const unrest = () => {
+    if (!resting) return;
+    resting = false;
+    pageWatch?.disconnect();
+    if (glanceTimer) { clearTimeout(glanceTimer); glanceTimer = 0; }
+  };
+  const rest = (reading: string | null) => {
+    if (resting) return;
+    resting = true;
+    restReading = reading;
+    pageWatch?.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    glances.reset();
+    planGlance();
+  };
+  /** Something moved or may have: a resting loop looks again. A no-op at any other time. */
+  const stir = () => { if (resting && mode === 'tutorial' && !lightOff && !document.hidden) startLoop(); };
+  // `load` is a picture (or a stylesheet) arriving anywhere in the page: it does not bubble, but it
+  // is seen on the way down. A font arriving can move every word, and says so on `document.fonts`.
+  for (const type of ['pointerdown', 'pointerup', 'keydown', 'scroll', 'transitionrun', 'transitionend', 'animationstart', 'animationend', 'load'] as const) {
+    // The highlight's own pointer and glow animate too; those say nothing about the target.
+    document.addEventListener(type, (event) => { if (!(event.target instanceof Node) || !ownNode(event.target)) stir(); }, { capture: true, passive: true });
+  }
+  document.fonts?.addEventListener?.('loadingdone', stir);
+  const stopLoop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; unrest(); };
   /** How far a READING Intel sheet may rise above the cockpit: 112px, bounded by the screen.
    *  The docked cockpit keeps about half the map visible while the Tips/Rules copy is read; the
    *  one-line guidance bulb never grows (it is not a reading surface). */
@@ -868,10 +915,15 @@ export const mountGlassSurface = (onClose: () => void) => {
       if (!cockpitLesson) placeTutorialPanel(null);
       paintFocus(null);
     }
+    // The target and its glow have both held still: stop asking for frames until something changes.
+    const reading = focusSignature(measured, smooth, !measured && !!smooth);
+    if (stillness.seen(reading)) { rest(reading); return; }
     raf = requestAnimationFrame(tick);
   };
 
   const startLoop = () => {
+    stillness.wake();
+    unrest();
     if (raf || mode !== 'tutorial') return;
     raf = requestAnimationFrame(tick);
   };
@@ -1325,7 +1377,7 @@ export const mountGlassSurface = (onClose: () => void) => {
     focusCentre: () => smooth ? { x: smooth.cx, y: smooth.cy } : null,
     /** Test hook: whether the hand pointer is currently drawn. */
     pointerVisible: () => focus.dataset.pointer === '1',
-    setIdleHard: (hard: boolean) => { idleHard = hard; },
+    setIdleHard: (hard: boolean) => { if (idleHard !== hard) { idleHard = hard; stir(); } },
     /** Hide glow + pointer (busy / opponent / between steps) while keeping the window. */
     hideFocus: () => {
       showFocus(false); stopLoop(); smooth = null; targetSelector = '';
