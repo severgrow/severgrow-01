@@ -142,6 +142,17 @@ const openPractice = async (page: Page) => {
   // what the parts are told ("seat within 400 ms"), which no machine's mood can change.
   const switchSeated = () => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || !/::(before|after)/.test((a.effect as KeyframeEffect | null)?.pseudoElement ?? '')),
     undefined, { timeout: 8000 }).then(() => true, () => false);
+  // THE WINDOW IS WAITED FOR TOO. The switch is measured to the exact pixel, and the window it sits
+  // in arrives with a small scale. The checks above leave 700 ms for that; on CI (iPhone engine,
+  // 5ab18a6f, once) the machine stalled and the switch was read a hair before the window had
+  // landed: 52.004 x 28.002. Whatever is still carrying the switch is waited for until it has ended
+  // (eight seconds at most); the size asked for is the same exact 52 x 28.
+  await page.evaluate((selector) => {
+    const box = document.querySelector(selector)!;
+    const carrying = document.getAnimations().filter((a) => { const target = (a.effect as KeyframeEffect | null)?.target;
+      return !!target && target !== box && target.contains(box) && Number.isFinite(a.effect?.getComputedTiming().iterations ?? Infinity); });
+    return Promise.race([Promise.all(carrying.map((a) => a.finished.catch(() => undefined))), new Promise((done) => setTimeout(done, 8000))]).then(() => undefined);
+  }, SWITCH);
   const before = await switchOf();
   check('1: a Settings switch is a 52 x 28 slot', before.w === 52 && before.h === 28, `${before.w} x ${before.h}, ${before.count} switches`);
   check('1: its cap is a squared block, not a round dot', before.capRadius === '5px' && before.capW === 24 && before.capH === 22, `${before.capW} x ${before.capH}, radius ${before.capRadius}`);
