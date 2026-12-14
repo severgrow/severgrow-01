@@ -25,6 +25,7 @@ import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
+import { placedByABlur } from './helpers/blur-frame.js';
 
 const SHOTS = process.env.SHOTS ?? 'docs/screens/notch-clearance';
 mkdirSync(SHOTS, { recursive: true });
@@ -120,6 +121,12 @@ for (const phone of PHONES) {
         exits.filter((e) => e.underMark).map((e) => `${e.name} [${e.box.join(',')}]`).join('; '));
       check(tag(`${label} (${pass}) hides no exit key under the notch or an edge`), hidden.length === 0,
         hidden.map((e) => `${e.name} [${e.box.join(',')}]`).join('; '));
+      // ...and nothing in it owes its place to a blur: on a browser that cannot blur, such a key
+      // lands somewhere else (helpers/blur-frame.ts; the Paused window's Close did, 2026-12-14).
+      if (pass === 'as it opens') {
+        const loose = await page.evaluate(placedByABlur);
+        check(tag(`${label}: nothing is placed by a blur`), loose.length === 0, loose.join('; '));
+      }
     }
     await page.screenshot({ path: `${SHOTS}/${phone.name}-${label.replace(/[^a-z0-9]+/gi, '-')}.png` });
   };

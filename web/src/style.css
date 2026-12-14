@@ -30,6 +30,9 @@
   --dialog-max-h: calc(100dvh - 2 * max(16px, var(--safe-top) + 8px, var(--safe-bottom)));
   /* What a panel's backdrop does to the screen behind it: blurred, darkened, a touch less colour. */
   --veil: blur(7px) brightness(0.58) saturate(0.85);
+  /* ...and the shade the veil lays over it. A token so that a browser with no blur can be given a
+     darker one (the block after this one). */
+  --veil-shade: 24%;
   /* The invitations (install / its own window, keep your progress): the game behind them is only a
      soft dark light, never readable shapes (owner, 2026-11-11: "blur the background behind it way
      more, now it looks messy with everything behind it"). Shared by both. */
@@ -73,6 +76,22 @@
   --ch: calc(var(--cw) * 1.42);
   --gap: 10px;
   color-scheme: dark;
+}
+
+/* WHERE NOTHING CAN BE BLURRED (2026-12-14). The glass is a 42% tint over a blur, and the veil
+   darkens the page through the same filter (brightness 0.58; 0.34 for the invitations). A browser
+   that cannot blur what is behind an element draws none of it: a window's words sat on a sharp,
+   almost undimmed game. There the tokens every window already reads carry the shade the filter
+   would have given: nearly solid glass, and veils as dark as the filtered ones (0.58 under 24%
+   leaves 44% of the light, so 60% shade; 0.34 under 58% leaves 14%, so 88%). Asked in both
+   spellings: an iPhone that only knows the prefixed word can blur, and is not sent here. Nothing
+   changes on a browser that can blur (web/tests/glass-without-blur.test.ts). */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --dark-glass: rgba(8, 10, 10, 0.88);
+    --veil-shade: 60%;
+    --invite-shade: 88%;
+  }
 }
 html.large-text {
   font-size: 118%;
@@ -2261,7 +2280,7 @@ html[data-onboard].reduce-motion .coach-pool { animation: none; opacity: 0.24; }
 html.futasaku-product .scrim,
 html.futasaku-product #gameover,
 html.futasaku-product .install-prompt-scrim {
-  background: color-mix(in srgb, var(--c-bg) 24%, transparent);
+  background: color-mix(in srgb, var(--c-bg) var(--veil-shade), transparent);
   -webkit-backdrop-filter: var(--veil);
   backdrop-filter: var(--veil);
 }
@@ -2397,7 +2416,10 @@ html.backdrop-held :is(#game, #menu, #texture, #spores, #futa04-ambient-light) *
   align-items: center;
   min-height: 52px;
   padding: 0 0 4px;
-  position: static;
+  /* Not sticky like the other windows' heads, but still the frame its Close key is placed in. It
+     was `static`, and framed the key only by blurring: on a browser with no blur the key landed
+     beside RESUME (2026-12-14, web/e2e/helpers/blur-frame.ts). */
+  position: relative;
   background: transparent;
 }
 #sheet-menu .gm-name {

@@ -134,6 +134,17 @@ anywhere else) - id remove and not add in new windoows iin future"*.
   `web/src/player/glass-surface.ts`). A window that needs a feature-specific readability adjustment
   keeps it and says why in a comment — the match-chat blur is the documented example. There is no
   third material and no per-window tint.
+- **Where the browser cannot blur (2026-12-14).** The glass is a 42% tint over a blur and the veil
+  darkens the page through the same filter, so a browser with no backdrop blur drew windows whose
+  words sat on a sharp, undimmed game. One `@supports not (...)` block beside the tokens in
+  `web/src/style.css` gives such a browser nearly solid glass (`--dark-glass` .88) and veils as dark
+  as the filtered ones (`--veil-shade`, `--invite-shade`). Use the tokens and a new window gets
+  this for nothing (`web/tests/glass-without-blur.test.ts`). It cannot help a browser that says it
+  can blur and then does not draw it (headless WebKit on the test machine).
+- **Never let a blur be a frame.** A blurring element also becomes the box its absolutely placed
+  children are placed in, and stops being one where there is no blur: the Paused window's Close key
+  landed beside RESUME. Give the framing element `position: relative` itself.
+  `web/e2e/notch-clearance.ts` checks every window (`helpers/blur-frame.ts`).
 - **No frame contour.** Do not stroke an outline, inner border or ring around a window to define it.
   A window is separated from the board by its material (blur, depth, shadow) and its position, never
   by a drawn frame. This includes a 1px "instrument" border that follows the window's own edge.
