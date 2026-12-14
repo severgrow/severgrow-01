@@ -2352,3 +2352,72 @@ seconds each): the PLAY list 0, Settings 0, Paused 0, Play online with no server
 on the player's turn 16 frames and 18 style passes (the known 0–21). The menu's Planet turns on its
 50 ms timer for its first 45 seconds and then rests, as recorded on 2026-11-13; unchanged.
 
+
+## 2026-12-14: first visit, the menu-first split looked at properly (measured)
+
+**The question.** The 2026-12-13 pass left "a menu-first split of the main script" as the largest
+win left on a first visit. This pass measured what such a split is made of before cutting anything.
+Same method as before (the built files gzipped, Slow 4G 1.6 Mbps / 150 ms, 4x CPU, no cache, no
+worker, 390×844), plus two moments read in the page: the globe's first paint and the dark cover
+starting to fade, because that, not the ready signal, is when a first-time player sees the menu.
+
+**Where a first visit goes today** (medians of three): first paint 1.34 s; the main script and the
+62 files beside it arrive by 3.9 s (650 kB, the link is the limit); boot then WAITS 0.95 s for the
+in-game parts (cards, cockpit, camera, guides: 105 kB in 16 files); ready 4.96 s; only then is the
+lobby installed and the globe built (1.3 s of processor at 4x, with the software graphics of this
+machine); the globe paints at 6.31 s and the cover starts to fade at 6.45 s.
+
+**Kept: two things the menu was carrying for nothing (27 kB of the first download).**
+- *Seven board pictures baked into a script as text.* The bundler turns any file under 4 kB into
+  text inside the script that names it; seven of the eighteen ground pictures are 3.8–4.0 kB, so
+  they rode in a script the menu waits for, while the other eleven were files. The board's pictures
+  are now always files (`web/build/inline-assets.ts`, `web/tests/inline-assets.test.ts`); the board
+  asks for them with the rest when it needs them.
+- *The whole lesson highlight, for one rule of its stylesheet.* The lobby's windows, sign-in and
+  Report a problem wear the highlight's dark glass and took it by importing one function from the
+  highlight's module (63 kB, 17 kB over the wire). The function now lives beside the stylesheet
+  (`player/glass-base.ts`, `web/tests/glass-base.test.ts`); the highlight itself arrives with the
+  in-game parts, where it is used.
+- `scripts/check-channel-assets.mjs` now fails a build whose first download carries pictures baked
+  in as text or the lesson highlight (shown to fail on the build before this change).
+
+Measured, alternating old and new on the same machine (two rounds of three, medians): before the
+ready signal 789 → 762 kB; ready 5,139 / 5,028 → 5,040 / 4,947 ms; the globe 6,742 / 6,815 →
+6,460 / 6,394 ms. About a tenth of a second on ready, as 27 kB at this speed should give; the
+globe's larger gain is partly the spread of its one long task (0.8–1.2 s between runs) and is not
+claimed.
+
+**Tried and not kept: composing the menu before the in-game parts arrive** (no code split, only
+the order: the lobby installs at once, the parts mount once the globe has painted). Three variants,
+three runs each, at 4x processor and again at 1x (a good phone on a bad link):
+
+| | globe paints (4x) | ready (4x) | globe paints (1x) | ready (1x) |
+| --- | --- | --- | --- | --- |
+| today | 6,312 ms | 4,955 ms | 5,341 ms | 4,738 ms |
+| parts fetched after the globe | 5,590 | 6,586 | 4,723 | 5,612 |
+| parts fetched at once, mounted after the menu | 6,071 | 6,473 | 4,774 | 5,171 |
+| the same, mounted after the globe | 5,985 | 6,387 | 4,749 | 5,032 |
+
+The menu comes 0.3–0.7 s sooner and the ready signal 0.3–1.6 s later, because the processor is one
+queue: the globe's build and the parts' mounting take the same two seconds in either order, and the
+only real saving is the 0.3–0.6 s in which the parts download while the globe builds. The board's
+pictures and the card faces start at ready, so a first match would wait longer for them. Not kept.
+
+**Not done, and why: the split itself.** What a real menu-first split would buy, from the numbers
+above: about 145 kB less before the menu can be composed (the match half of the main script, the
+board, the effects: 0.7 s of this link) and about 0.3 s less to run at 4x, plus the 0.3–0.6 s above
+once the menu no longer waits for anything in-game. An estimate, not a measurement: **the menu
+1 to 1.5 s sooner on a slow first visit**, and less to run on every launch. It carries the same
+trade as the table above: the menu's work goes first, so the ready signal, and with it the first
+match's pictures, come later than today (0.3–0.9 s by the same sums). That trade is the owner's to
+make. What it costs:
+`main.ts` is one closure of 2,400 lines that mounts some thirty-five parts in an order where the
+menu's and the match's are interleaved and share state (the board is built at line 455 and handed
+to the look, the layout and the screens); the menu's own keys call straight into the match's
+functions. A split means two halves with a narrow, explicit seam between them, the match half
+loaded after the menu is up, and every start of a game (a level, a lesson, Continue, a duel, a
+replay, the test hook) waiting for it. That is a restructuring of the game's composition with its
+own walk of every screen and suite, not a change to slip in beside others. A second route to most
+of the same gain was found and not taken for the same reason: building the globe WHILE the game's
+code downloads (the processor is idle for most of that time), which means mounting the Planet
+before the lobby that owns it, inside the protected Planet code.

@@ -25,7 +25,7 @@ import { STORAGE_PREFIX } from '../channel.js';
 import { clearAccountBoundProgress } from './signout-reset.js';
 import { DISPLAY_NAME_MAX } from '../../../server/src/display-name.js';
 import { cachedTerritory, readTerritoryWallet } from '../online/territory-cache.js';
-import { glassBaseCss } from '../player/glass-surface.js';
+import { glassBaseCss } from '../player/glass-base.js';
 import { ICONS } from '../ui/icons.js';
 import { installProfileUI, profileColour } from './profile.js';
 import { ownSkinName, skinPickerVisible } from '../ui/skinChoice.js';

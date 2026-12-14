@@ -223,7 +223,7 @@ Each is a small hook (≤ 10 lines per file), listed so the smoothness work can 
 | `server/src/edge-entry.ts` | 1 import, 2 changed lines, 1 added | wire the live layer (Edge) |
 | `web/src/main.ts` | 6 lines after the lobby is installed: dynamic `import()` of the live module, with three ways back (open a match, continue the computer game, menu) | the only mount point |
 | `web/src/online/lobby-ui.ts` | expose the existing `openMatch` on the controller (2 lines) | open the live match from anywhere |
-| `web/src/player/glass-surface.ts` | `export const glassBaseCss` (3 lines, appended) | the challenge window wears the same glass; intel/tutorial modes untouched |
+| `web/src/player/glass-base.ts` | `export const glassBaseCss` (beside the stylesheet since 2026-12-14, so a window does not bring the whole highlight with it) | the challenge window wears the same glass; intel/tutorial modes untouched |
 | `src/strings.ts` | `LIVE` word list (appended) | all player words live in one file |
 | `package.json` | `"e2e:live"` script | run the browser proof |
 

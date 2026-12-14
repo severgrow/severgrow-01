@@ -64,7 +64,9 @@ describe('no frame around the glass, ever (owner, 2026-10-23)', () => {
 describe('the dark glass is the lesson window\'s own recipe', () => {
   const surface = readFileSync(fileURLToPath(new URL('../src/player/glass-surface.css', import.meta.url)), 'utf8');
   it('the shared tokens match the glass surface the lessons and Match Intel use', () => {
-    expect(surface).toMatch(/background:rgba\(8,10,10,\.42\)/);
+    // (2026-12-14: the surface wears the shared token itself, so it darkens with every other sheet
+    // where the browser cannot blur; the value it falls back to is still the token's own.)
+    expect(surface).toMatch(/background:var\(--dark-glass, rgba\(8,10,10,\.42\)\)/);
     expect(surface).toMatch(/backdrop-filter:blur\(9px\) saturate\(1\.05\)/);
     expect(css).toMatch(/--dark-glass: rgba\(8, 10, 10, 0\.42\);\s*--dark-glass-blur: blur\(9px\) saturate\(1\.05\);/);
     expect(css).not.toMatch(/color-mix\(in srgb, var\(--c-surface\) 72%, transparent\)/);

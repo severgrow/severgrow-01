@@ -8,7 +8,7 @@ import { CURRENT_RULES_VERSION } from '../../../src/engine/index.js';
 import { duelApiUrl, duelRegion } from '../online/config.js';
 import { getOnlineSession } from '../online/duel-runtime.js';
 import { IDENTITY_STORAGE_KEY } from '../online/identity.js';
-import { glassBaseCss } from '../player/glass-surface.js';
+import { glassBaseCss } from '../player/glass-base.js';
 import { buildContext, cleanStack, createCrashGate, createQueue, iosVersion, safePath } from './core.js';
 import type { FeedbackKind, FeedbackPayload, ScreenFit } from './core.js';
 import { paintBetaLine, replayEarlyTap } from './beta-line.js';

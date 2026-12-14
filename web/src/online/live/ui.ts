@@ -2,7 +2,7 @@
 // Everything is created here and appended to existing containers; no shared markup is edited.
 import type { BoltLook } from './bolt.js';
 import { LIVE } from '../../../../src/strings.js';
-import { glassBaseCss } from '../../player/glass-surface.js';
+import { glassBaseCss } from '../../player/glass-base.js';
 import type { ChallengeWire } from './api.js';
 import type { PopupPort } from './center.js';
 import { WAIT_DOTS_CSS, waitDots } from './wait-dots.js';

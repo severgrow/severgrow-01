@@ -5,7 +5,7 @@ import { drawLedCells, ledMessageWidth } from './led-cells.js';
 import { enterSurface, exitSurface, resetSurface } from '../ui/interface-motion.js';
 import { cardFace, suitClass } from '../ui/effects.js';
 import { INTEL, RESULT } from '../../../src/strings.js';
-import glassCss from './glass-surface.css?inline';
+import { GLASS_CSS } from './glass-base.js';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 import { belowTheMark } from './clear-of-mark.js';
 import { createGlances, createStillness, focusSignature, wakesFocus } from './focus-rest.js';
@@ -103,7 +103,7 @@ export type IntelOptions = {
   onTab?: (tab: IntelTabId) => void;
 };
 
-const CSS = glassCss;
+const CSS = GLASS_CSS;
 
 /** Authored demo faces for bloom explain — set (3s) and run (4-5-6). Labels stay BLOOM. */
 const BLOOM_DEMO_SET: readonly Card[] = Object.freeze([
@@ -1393,7 +1393,3 @@ export const mountGlassSurface = (onClose: () => void) => {
     },
   };
 };
-
-/** Live duels (web/src/online/live/): the challenge window wears this same glass under its own
- *  selector, so the intel/tutorial modes above are never touched. Base rule only. */
-export const glassBaseCss = (selector: string): string => CSS.slice(0, CSS.indexOf('#futasaku-glass[hidden]')).split('#futasaku-glass').join(selector);

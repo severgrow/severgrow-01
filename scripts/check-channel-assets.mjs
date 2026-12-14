@@ -137,6 +137,15 @@ if (channel === 'futa04' || channel === 'futa05') {
       assert(early.has(m[1]) || m[1] === entryFile, `${file} is asked for early but ${m[1]}, which it imports at once, is not`);
     }
   }
+  // ...AND NOTHING THE MENU DOES NOT SHOW (first-visit pass, 2026-12-14). Two things had crept into the
+  // first download: board pictures baked into a script as text (web/build/inline-assets.ts), and the
+  // whole lesson highlight, brought along for one rule of its stylesheet (player/glass-base.ts).
+  for (const file of [...early, ...(entryFile ? [entryFile] : [])]) {
+    const code = readFileSync(`${dir}/assets/${file}`, 'utf8');
+    const baked = [...code.matchAll(/data:image\/(?:webp|png|jpeg|avif);base64,[A-Za-z0-9+/=]+/g)].reduce((sum, m) => sum + m[0].length, 0);
+    assert(baked < 2_000, `${file} is in the first download and carries ${baked} bytes of pictures baked in as text`);
+    assert(!code.includes('futasaku-glass-style'), `${file} is in the first download and carries the lesson highlight`);
+  }
   if (channel === 'futa05') {
     const lobby = [...early].filter(n => /^lobby-ui-/.test(n)).map(n => readFileSync(`${dir}/assets/${n}`).length);
     assert(lobby.length > 0, 'the page no longer asks early for the lobby');

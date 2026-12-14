@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { resolve, sep } from 'node:path';
+import { resolve } from 'node:path';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { FEEDBACK, PRIVACY } from '../src/strings.js';
@@ -7,6 +7,7 @@ import { TERMS } from './src/terms.js';
 import { writePrivacyPage, writeTermsPage } from './build/privacy-page.js';
 import { inlineCss } from './build/inline-css.js';
 import { launchPreloads } from './build/launch-preload.js';
+import { inlineAsset } from './build/inline-assets.js';
 import { contentVersion, versionHeadAssets, versionManifestIcons } from './build-asset-versions.js';
 import { duelApiUrlFrom, duelRegionFrom } from './src/online/config.js';
 
@@ -183,15 +184,9 @@ export default defineConfig({
     ...(clipBuild
       ? { rollupOptions: { input: { main: fileURLToPath(new URL('index.html', import.meta.url)), clip: fileURLToPath(new URL('clip/index.html', import.meta.url)) } } }
       : {}),
-    // Never inline brand SVGs (PLAIN is ~2.5KB and would otherwise become an anonymous data: URI,
-    // which breaks the branding e2e "plain-wordmark" identity check and makes HUD marks harder to
-    // cache/debug). On futa05 also keep .woff2 as real files: WebKit logs a spurious CORS error for
-    // fonts loaded from data: URIs.
-    assetsInlineLimit: (filePath: string): boolean | undefined => {
-      if (filePath.includes(`${sep}brand${sep}`) && filePath.endsWith('.svg')) return false;
-      if (process.env.CHANNEL === 'futa05' && filePath.endsWith('.woff2')) return false;
-      return undefined;
-    },
+    // Which files may be baked into code as text: build/inline-assets.ts (brand marks, fonts on the
+    // live game and the board's pictures never are).
+    assetsInlineLimit: (filePath: string): boolean | undefined => inlineAsset(filePath, process.env.CHANNEL),
   },
 });
 

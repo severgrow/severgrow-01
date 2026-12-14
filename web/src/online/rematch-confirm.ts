@@ -5,7 +5,7 @@
 // Resolves true on Challenge, false on Not now, Escape or a tap outside. Focus returns to the key
 // that asked. No timers.
 import { ONLINE } from '../../../src/strings.js';
-import { glassBaseCss } from '../player/glass-surface.js';
+import { glassBaseCss } from '../player/glass-base.js';
 import { enterSurface, exitSurface } from '../ui/interface-motion.js';
 import { SWORD_PATH } from './swords-glyph.js';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
