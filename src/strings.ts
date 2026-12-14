@@ -1285,8 +1285,9 @@ export const LIVE = Object.freeze({
 });
 
 /**
- * Beta feedback (web/src/feedback/): "Report a problem" (pause menu and Settings) and the tester
- * guide at futasaku.com/#beta. Plain words; promise only what is true.
+ * Report a problem (web/src/feedback/): the pause menu, Settings and the menu's version line. Plain
+ * words; promise only what is true. (The beta tester guide at #beta was retired at the official
+ * launch, owner 2026-12-14.)
  */
 export const FEEDBACK = Object.freeze({
   open: 'Report a problem',
@@ -1303,55 +1304,18 @@ export const FEEDBACK = Object.freeze({
   queued: 'Saved. It will send when you are back online.',
   failed: 'Could not send. Please try again in a minute.',
   empty: 'Please write a few words first.',
-  guideLink: 'Tester guide',
   close: 'Close',
-  betaVersion: '0.9',
+  /** The version a player sees. 1.0 is the official launch with the apps (owner, 2026-12-14). */
+  betaVersion: '1.0',
   /**
-   * The beta line on the main menu, between the wordmark and the buttons: ONE quiet instrument
-   * label — the version, then the way to say something (owner, 2026-10-31: minimal; the four-line
-   * sentence was the heaviest thing on the menu). Owner (2026-10-27): no date or time stamp.
+   * The version line on the main menu, between the wordmark and the buttons: ONE quiet instrument
+   * label: the version, then the way to say something (owner, 2026-10-31: minimal). Owner
+   * (2026-10-27): no date or time stamp. Launch (2026-12-14): "FUTASAKU 1.0 · Report a problem".
    */
-  betaNote: (version: string) => `Open Beta ${version} ·`,
-  betaLink: 'Feedback',
-});
-
-/** The one-page tester guide (futasaku.com/#beta). Each section: a heading and a few lines. */
-export const BETA_GUIDE = Object.freeze({
-  title: 'Welcome, tester',
-  intro: `Welcome to FUTASAKU Open Beta ${FEEDBACK.betaVersion}. Here’s how to get started.`,
-  sections: Object.freeze([
-    Object.freeze({
-      heading: 'Learn the game',
-      lines: Object.freeze([
-        'Choose Play, then Level 1. Follow the lit cards and tiles.',
-        `Choose Play, then ${MENU.training} to play against the computer.`,
-      ]),
-    }),
-    Object.freeze({
-      heading: 'Put it on your home screen',
-      lines: Object.freeze([
-        'iPhone (Safari): tap Share (under ⋯ on iOS 26), then Add to Home Screen.',
-        'Android (Chrome): tap the ⋮ menu, then Install app or Add to Home screen.',
-        'It then opens full-screen like an app, and works offline for games against the computer.',
-      ]),
-    }),
-    Object.freeze({
-      heading: 'Play a friend online',
-      lines: Object.freeze([
-        `Choose Play, then Play online. Select ${ONLINE.create} and share the link or code.`,
-        'Each turn can take up to 24 hours. There are no notifications yet, so tell your opponent when you have moved, or agree a time to play together.',
-        'When you both have the match open, you can play Blitz: 30 seconds a turn, every move seen as it happens. Running out of time ends your turn; leaving loses the match.',
-      ]),
-    }),
-    Object.freeze({
-      heading: 'Tell us what you find',
-      lines: Object.freeze([
-        'Anything odd, confusing, slow or broken: open the menu (☰) and tap Report a problem.',
-        'Say what you did and what happened. Screenshots help too - send them to whoever invited you.',
-        'Crashes are reported automatically, without your cards or your name.',
-      ]),
-    }),
-  ]),
+  betaNote: (version: string) => `FUTASAKU ${version} ·`,
+  /** The same line on a build with no server (nowhere to send a report): the version alone. */
+  versionOnly: (version: string) => `FUTASAKU ${version}`,
+  betaLink: 'Report a problem',
 });
 
 /**

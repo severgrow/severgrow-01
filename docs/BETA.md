@@ -1,5 +1,11 @@
 # Beta testing kit
 
+> **Official launch, 2026-12-14 (owner: "do all" to the launch plan).** The menu line now reads
+> "FUTASAKU 1.0 · Report a problem" and the tester guide (section 3, `#beta`) is retired: it spoke to
+> beta testers (home-screen steps, "no notifications yet"). Report a problem and silent crash
+> reports (sections 1 and 2) are unchanged. On a build with no server the line shows the version
+> alone. Inside the apps, sets only the shop will sell are hidden instead of "Coming soon".
+
 Three small things for the first 5–10 testers. Code: `web/src/feedback/`, `server/src/feedback/`,
 migration `server/migrations/0009_feedback.sql`. Tests: `server/tests/feedback.test.ts`,
 `web/tests/feedback-core.test.ts`, `web/e2e/beta-feedback.ts` (local API only, never Supabase).

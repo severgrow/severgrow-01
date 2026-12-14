@@ -126,6 +126,38 @@ describe('the picker shows the locks, and says how to get each set', () => {
     expect(locks(box, 'game').water).toBeNull();
     expect(tags(box, 'game').water).toBe(tags(box, 'game').forest);
   });
+  // OFFICIAL LAUNCH, THE APPS (owner, 2026-12-14: "do all" to the launch plan). Nothing can be bought
+  // yet, and a store reviewer reads "Coming soon" as an unfinished app: inside the iPhone and Android
+  // apps a set that only the shop will sell is not shown at all. The website keeps its padlock.
+  it('inside an app, a set only the shop sells is not shown; one the account owns is', async () => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true, getPlatform: () => 'ios' });
+    try {
+      const { switchModule, model } = await load();
+      const box = pane();
+      switchModule.mountSkinSwitch(box as unknown as HTMLElement);
+      const shown = (group: 'planet' | 'game') => box.querySelector(`[data-group="${group}"]`)!
+        .querySelectorAll('.world-skin-tile').filter((t) => !t.hidden).map((t) => t.dataset.value);
+      for (const group of ['planet', 'game'] as const) {
+        expect(shown(group), group).not.toContain('sakura');
+        expect(shown(group), group).not.toContain('cap');
+        expect(shown(group), `${group}: an earned set keeps its padlock and level`).toContain('water');
+      }
+      model.setSkinOwnership({ owned: ['forest', 'ash', 'cap'], enforced: false });
+      expect(shown('game')).toContain('cap');
+      expect(shown('game')).not.toContain('sakura');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.stubGlobal('location', { pathname: '/test/', hostname: 'futasaku.com', search: '', href: 'https://futasaku.com/test/' });
+      vi.stubGlobal('localStorage', { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); }, removeItem: (k: string) => { data.delete(k); } });
+    }
+  });
+  it('on the website, the sold sets keep their padlock and "Coming soon" (not hidden)', async () => {
+    const { switchModule } = await load();
+    const box = pane();
+    switchModule.mountSkinSwitch(box as unknown as HTMLElement);
+    const sakura = box.querySelector('[data-group="game"]')!.querySelector('[data-value="sakura"]')!;
+    expect(sakura.hidden).toBeFalsy();
+  });
   it('an owned set opens in both rows when the server says so', async () => {
     const { switchModule, model } = await load();
     const box = pane();

@@ -1,5 +1,5 @@
 // Beta feedback in a real browser, against a local API (never the real Supabase project):
-// Report a problem from the pause menu, a silent crash report, the #beta tester guide, and a report
+// Report a problem from the pause menu, a silent crash report, the retired #beta link, and a report
 // written offline that goes out when the connection returns. Waits on state, never fixed sleeps.
 //
 //   PW_CHROMIUM=/opt/pw-browsers/chromium-1194/chrome-linux/chrome npx tsx web/e2e/beta-feedback.ts
@@ -78,6 +78,10 @@ try {
     check(`${label}: it sits between the title and the buttons, inside the screen`, order);
     check(`${label}: every menu button stays on screen`, (await page.evaluate(`[...document.querySelectorAll('#menu .menu-buttons .btn')].filter(b => b.offsetParent).every(b => b.getBoundingClientRect().bottom <= innerHeight)`)) as boolean);
     check(`${label}: it says the current version (${FEEDBACK.betaVersion})`, (await page.locator('#menu-beta').innerText()).includes(FEEDBACK.betaVersion));
+    const lineText = await page.locator('#menu-beta').innerText();
+    check(`${label}: the line reads "${FEEDBACK.betaNote(FEEDBACK.betaVersion)} ${FEEDBACK.betaLink}", with no beta wording`, lineText.toUpperCase().startsWith(`${FEEDBACK.betaNote(FEEDBACK.betaVersion)} ${FEEDBACK.betaLink}`.toUpperCase()) && !/beta/i.test(lineText), lineText);
+    const lineHeight = (await page.evaluate(`document.getElementById('menu-beta').getBoundingClientRect().height`)) as number;
+    check(`${label}: the line stays one line (${Math.round(lineHeight)}px)`, lineHeight < 30, String(lineHeight));
     // Seen order is DOM order, and tab order follows DOM order: the line's link comes before every
     // menu entry, so a keyboard user meets it right after the wordmark.
     const seen = (await page.evaluate(`[...document.querySelectorAll('#menu .menu-buttons .btn')].filter(b => b.offsetParent).map(b => b.id)`)) as string[];
@@ -91,7 +95,7 @@ try {
     check(`${label}: Tab goes from the beta link straight to the first entry (${nextFocus || 'nothing'})`, nextFocus === seen[0]);
     await shot(page, `menu-${label}`);
     await page.locator('#menu-beta button').click();
-    check(`${label}: the beta line's Feedback link opens Report a problem`, await waitFor(() => page.locator('#fb-report').isVisible()));
+    check(`${label}: the line's Report a problem link opens the form`, await waitFor(() => page.locator('#fb-report').isVisible()));
     await page.locator('#fb-report button', { hasText: 'Cancel' }).click();
     await page.goto(`${origin}/?seed=4242`);
     await page.waitForSelector('#game:not([hidden])');
@@ -134,14 +138,10 @@ try {
     await page.evaluate("window.dispatchEvent(new Event('online'))");
     check(`${label}: back online, the saved report is sent`, await waitFor(() => rows().some((x) => x.message === 'Written on the train.')));
 
-    // 4. The tester guide at #beta.
+    // 4. The tester guide was retired at the launch (2026-12-14): an old #beta link opens nothing.
     await page.goto(`${origin}/#beta`);
-    check(`${label}: futasaku.com/#beta opens the tester guide`, await waitFor(() => page.locator('#fb-guide').isVisible(), 20_000));
-    await shot(page, `guide-${label}`);
-    const fits = (await page.evaluate(`(() => { const r = document.getElementById('fb-guide').getBoundingClientRect(); const b = [...document.querySelectorAll('#fb-guide button')].every(x => x.getBoundingClientRect().height >= 44); return r.left >= 0 && r.right <= innerWidth && b && document.documentElement.scrollWidth <= innerWidth; })()`)) as boolean;
-    check(`${label}: the guide fits the screen with 44px buttons`, fits);
-    await page.locator('#fb-guide button').last().click();
-    check(`${label}: closing the guide clears the #beta link`, await waitFor(async () => !(await page.locator('#fb-guide').isVisible()) && !(await page.evaluate('location.hash'))));
+    await page.waitForSelector('#menu-beta:not([hidden])', { timeout: 20_000 });
+    check(`${label}: an old #beta link opens no tester guide`, (await page.locator('#fb-guide').count()) === 0 && !(await page.locator('#fb-report').isVisible()));
     await context.close();
   }
 } finally {

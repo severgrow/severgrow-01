@@ -7,6 +7,7 @@
 // Static DOM, no timers; built once and re-marked by the ONE change notification in
 // ui/skinChoice.ts (a tap here, the account's own answer, or another tab), so a tile never marks a
 // skin the board is not wearing.
+import { isAppShell } from '../platform/platform.js';
 import { BACKGROUNDS, TERRITORIES, TERRITORY_IDS } from '../ui/forestAsh.js';
 import type { TerritoryId } from '../ui/forestAsh.js';
 import { SKIN_IDS, SKIN_NAMES, isNewSkinId, skinPreviewCss } from '../ui/skin-catalogue.js';
@@ -132,6 +133,9 @@ const markLock = (button: HTMLButtonElement, id: SkinId, lock: SkinLock | null):
     : lock === 'campaign' ? ONLINE.worldSkinAtLevel(EARNED_SKIN_LEVEL[id] ?? 100) : own;
   if (tag) tag.textContent = why;
   button.setAttribute('aria-label', why ? `${name}. ${why}` : name);
+  // In the iPhone and Android apps a set only the shop will sell is not shown at all: nothing can be
+  // bought yet, and "Coming soon" reads as an unfinished app (official launch, owner, 2026-12-14).
+  button.hidden = lock === 'paid' && isAppShell();
   if (lock) { button.dataset.lock = lock; button.setAttribute('aria-disabled', 'true'); }
   else { delete button.dataset.lock; button.removeAttribute('aria-disabled'); }
 };

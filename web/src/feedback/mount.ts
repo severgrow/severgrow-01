@@ -1,8 +1,8 @@
-// Beta feedback — the DOM side, mounted once from main.ts. Adds "Report a problem" to the pause
-// menu and Settings, reports crashes silently, and opens the tester guide at futasaku.com/#beta.
+// Report a problem — the DOM side, mounted once from main.ts. Adds "Report a problem" to the pause
+// menu, Settings and the menu's version line, and reports crashes silently.
 // It only reads the page (the existing read-only `window.__severgrow` hooks); it never changes the
 // game, and a failure here can never break play (every path is caught).
-import { BETA_GUIDE, FEEDBACK } from '../../../src/strings.js';
+import { FEEDBACK } from '../../../src/strings.js';
 import { DUEL_CLIENT_VERSION, browserStorage } from '../../../server/src/client.js';
 import { CURRENT_RULES_VERSION } from '../../../src/engine/index.js';
 import { duelApiUrl, duelRegion } from '../online/config.js';
@@ -291,52 +291,22 @@ export const mountFeedback = (): void => {
   flush();
   window.addEventListener('online', flush);
 
-  // ---- the tester guide (futasaku.com/#beta) ----
-  const guide = sheet('fb-guide', BETA_GUIDE.title, () => {
-    if (location.hash === '#beta') history.replaceState(history.state, '', location.pathname + location.search);
-  });
-  const fillGuide = () => {
-    guide.panel.textContent = '';
-    guide.panel.append(el('h2', '', BETA_GUIDE.title), el('p', '', BETA_GUIDE.intro));
-    for (const s of BETA_GUIDE.sections) {
-      guide.panel.append(el('h3', '', s.heading));
-      const ul = el('ul');
-      for (const line of s.lines) ul.append(el('li', '', line));
-      guide.panel.append(ul);
-    }
-    const actions = el('div', 'fb-actions');
-    const close = el('button', 'primary', FEEDBACK.close);
-    close.type = 'button';
-    close.addEventListener('click', guide.close);
-    actions.append(close);
-    guide.panel.append(actions);
-  };
-  const openGuide = () => {
-    fillGuide();
-    guide.open();
-    (guide.panel.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: true });
-  };
-  const checkHash = () => {
-    if (location.hash === '#beta') openGuide();
-  };
-  checkHash();
-  window.addEventListener('hashchange', checkHash);
-
   // ---- the beta line on the main menu (between the wordmark and the buttons) ----
   // The element is in the markup in source order (logo → beta line → PLAY …), so its seen, tab and
   // screen-reader order is right before any JS runs. It is a quiet version line, not a fourth button
   // (owner, 2026-10-20), on every channel. The menu's first layout has normally painted it already
   // (./beta-line.ts); this paints it through the same function if not, and gives the link its sheet.
   let betaLink = paintBetaLine(document.getElementById('menu-beta'));
-  if (betaLink) {
-    betaLink.dataset.owned = '1';
-    betaLink.addEventListener('click', () => openGuide()); // replaced by the report form below when a server exists
-  }
+  if (betaLink) betaLink.dataset.owned = '1';
 
   // ---- "Report a problem" ----
   if (!api) {
-    replayEarlyTap(betaLink); // offline-only builds: the link opens the tester guide
-    return; // a build with no server (offline only) has nowhere to send a report
+    // A build with no server (offline only) has nowhere to send a report: the line keeps only the
+    // version (the beta tester guide this link once opened was retired at the launch, 2026-12-14).
+    // The faint publish number (build-tag.ts) stays where it is.
+    const text = [...(betaLink?.parentElement?.childNodes ?? [])].find((n) => n.nodeType === 3);
+    if (betaLink && text) { text.textContent = FEEDBACK.versionOnly(FEEDBACK.betaVersion); betaLink.remove(); }
+    return;
   }
   const report = sheet('fb-report', FEEDBACK.title);
   const status = el('p', 'fb-status');
@@ -347,11 +317,10 @@ export const mountFeedback = (): void => {
   area.setAttribute('aria-label', FEEDBACK.prompt);
   const sendBtn = el('button', 'primary', FEEDBACK.send);
   const cancelBtn = el('button', '', FEEDBACK.cancel);
-  const guideBtn = el('button', 'fb-link', FEEDBACK.guideLink);
-  for (const b of [sendBtn, cancelBtn, guideBtn]) b.type = 'button';
+  for (const b of [sendBtn, cancelBtn]) b.type = 'button';
   sendBtn.dataset.fb = 'send';
   const actions = el('div', 'fb-actions');
-  actions.append(guideBtn, cancelBtn, sendBtn);
+  actions.append(cancelBtn, sendBtn);
   report.panel.append(el('h2', '', FEEDBACK.title), el('p', '', FEEDBACK.prompt), area, el('p', 'fb-small', FEEDBACK.attached), status, actions);
   cancelBtn.addEventListener('click', () => report.close());
   area.addEventListener('input', () => {
@@ -359,10 +328,6 @@ export const mountFeedback = (): void => {
       status.textContent = '';
       status.dataset.tone = '';
     }
-  });
-  guideBtn.addEventListener('click', () => {
-    report.close();
-    openGuide();
   });
   let busy = false;
   sendBtn.addEventListener('click', () => {

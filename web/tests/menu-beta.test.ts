@@ -8,7 +8,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BETA_GUIDE, FEEDBACK, MENU, ONLINE } from '../../src/strings.js';
+import * as STRINGS from '../../src/strings.js';
+import { FEEDBACK } from '../../src/strings.js';
 import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -64,10 +65,13 @@ describe('the beta line is a quiet version line between the wordmark and the ent
     // board turn rim, the Forest & Ash default with Water and Toxic, backgrounds and the planet view.
     // 0.87 -> 0.9 (owner, 2026-12-08: "we release 0.9 today"; 2026-12-06: the number changes at the
     // promote, on /test and live together): skins go live, with the speed and tidy-up passes.
-    expect(FEEDBACK.betaVersion).toBe('0.9');
-    expect(FEEDBACK.betaNote(FEEDBACK.betaVersion)).toBe('Open Beta 0.9 ·');
-    // Owner (2026-10-31): one quiet line, not a sentence — "BETA 0.7 · FEEDBACK".
-    expect(FEEDBACK.betaLink).toBe('Feedback');
+    // 0.9 -> 1.0, OFFICIAL LAUNCH (owner, 2026-12-14: the apps go to the stores; "do all" to the
+    // launch plan: the menu says "FUTASAKU 1.0 · Report a problem", no beta wording anywhere).
+    expect(FEEDBACK.betaVersion).toBe('1.0');
+    expect(FEEDBACK.betaNote(FEEDBACK.betaVersion)).toBe('FUTASAKU 1.0 ·');
+    expect(FEEDBACK.versionOnly(FEEDBACK.betaVersion)).toBe('FUTASAKU 1.0');
+    // Owner (2026-10-31): one quiet line, not a sentence. The link says what it does (launch, 2026-12-14).
+    expect(FEEDBACK.betaLink).toBe('Report a problem');
     expect(lineSource).toContain('FEEDBACK.betaLink');
     // No second copy of the sentence in the markup or the modules.
     expect(html).not.toContain('This is a beta version');
@@ -79,21 +83,26 @@ describe('the beta line is a quiet version line between the wordmark and the ent
   // from 2026-10-22; the owner took it off.) 0.9 removed the unused build-time stamp itself, which
   // also makes two builds of the same commit byte-identical.
   it('shows no date or time on the main menu', () => {
-    expect(FEEDBACK.betaNote('0.7')).toBe('Open Beta 0.7 ·');
+    expect(FEEDBACK.betaNote('0.7')).toBe('FUTASAKU 0.7 ·');
     expect(FEEDBACK.betaNote('0.7')).not.toMatch(/last update|\d{1,2}:\d{2}|\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/);
     expect(lineSource).not.toMatch(/deployLabel|DEPLOYED_AT/);
   });
 
-  it('opens its sheet: the tester guide before a server, the report form once there is one', () => {
-    expect(mountSource).toMatch(/betaLink\.addEventListener\('click', \(\) => openGuide\(\)\)/);
+  it('opens the report form; a build with no server shows the version alone', () => {
     expect(mountSource).toMatch(/if \(betaLink\) \{[\s\S]{0,240}openReport/);
+    // No server, nowhere to send: the link goes and the line keeps only the version.
+    expect(mountSource).toMatch(/if \(!api\) \{[\s\S]{0,800}versionOnly\(FEEDBACK\.betaVersion\)/);
   });
 
-  it('names the current Level 1, Practice and duel entry points in the tester guide', () => {
-    const lines = BETA_GUIDE.sections.flatMap((section) => section.lines).join(' ');
-    expect(lines).toContain('Choose Play, then Level 1.');
-    expect(lines).toContain(`Choose Play, then ${MENU.training}`);
-    expect(lines).toContain(`Choose Play, then Play online. Select ${ONLINE.create}`);
+  // OFFICIAL LAUNCH (owner, 2026-12-14). The tester guide (futasaku.com/#beta, "Welcome, tester")
+  // spoke to beta testers: home-screen steps that make no sense inside an app, "no notifications
+  // yet", "send screenshots to whoever invited you". It is retired, with its link in Report a problem.
+  it('has no tester guide and no beta wording a player can read', () => {
+    expect('BETA_GUIDE' in STRINGS).toBe(false);
+    expect(mountSource).not.toMatch(/openGuide|fb-guide|#beta/);
+    expect(Object.keys(FEEDBACK)).not.toContain('guideLink');
+    const words = Object.values(FEEDBACK).map((v) => (typeof v === 'function' ? (v as (s: string) => string)('1.0') : String(v))).join(' | ');
+    expect(words).not.toMatch(/\bbeta\b|tester/i);
   });
 
   it('is legible but secondary, and its link is a full 44px tap target', () => {
