@@ -282,6 +282,8 @@ const hasMatches = async (token: string): Promise<boolean | null> => {
 const apiPatch = (path: string, body: unknown, token: string | null) => apiRequest('PATCH', path, body, token);
 
 const SETTINGS_CACHE = 'futasaku.auth.google.v1';
+/** Carries "Deleted." across the reload that follows an erase (deleteAccount / deleteGuestData). */
+const ERASED_NOTE_KEY = 'futasaku.auth.erased.v1';
 /**
  * Is "Continue with Google" switched on in the Supabase dashboard? The answer is REMEMBERED on the
  * device (GOOGLE_ON_KEY) so the menu can paint its account key with the other keys on the next
@@ -1208,25 +1210,51 @@ export const mountAccounts = async (): Promise<void> => {
       return true;
     });
 
+  /**
+   * DELETE MY ACCOUNT / DELETE MY DATA (official launch, owner 2026-12-14). The server erases the
+   * player (server/src/accounts/erase.ts) and every token of it stops working, this device's too, so
+   * the device then forgets the identity exactly like Sign out and reloads as a new guest. The note
+   * survives the reload in sessionStorage. A server from before the erase route answers 404: a
+   * signed-in player then gets the old unlink, so the key never stops working mid-deploy.
+   */
+  const erase = async (token: string): Promise<boolean> => {
+    let res = await apiPost('/v1/me/erase', {}, token);
+    const provider = readAccount(kv)?.provider;
+    if (res.status === 404 && provider) res = await apiPost(`/v1/auth/${provider}/delete`, {}, token);
+    if (!res.ok) return false;
+    try {
+      kv?.remove(IDENTITY_STORAGE_KEY);
+      kv?.remove('severgrow.duel.session.v1');
+      kv?.remove(WELCOME_KEY);
+    } catch {
+      /* storage blocked */
+    }
+    clearAccount(kv);
+    clearAccountBoundProgress(kv);
+    try {
+      sessionStorage.setItem(ERASED_NOTE_KEY, '1');
+    } catch {
+      /* no session storage: the reload simply shows no note */
+    }
+    location.reload();
+    return true;
+  };
+  const eraseWith = (token: () => string | null) => async (status: HTMLElement) => {
+    const t = token();
+    if (!t) return true;
+    try {
+      if (await erase(t)) return true;
+    } catch {
+      /* offline or the server is away: said below */
+    }
+    status.textContent = navigator.onLine ? ACCOUNT.unavailable : ACCOUNT.offline;
+    status.dataset.tone = 'bad';
+    return false;
+  };
   const deleteAccount = () =>
-    ask(ACCOUNT.deleteTitle, ACCOUNT.deleteLines, ACCOUNT.deleteConfirm, true, async (status) => {
-      const s = signedIn();
-      if (!s) return true;
-      try {
-        const res = await apiPost(`/v1/auth/${readAccount(kv)?.provider ?? 'google'}/delete`, {}, s.identity.token);
-        if (!res.ok) throw new Error(String(res.status));
-        clearAccount(kv);
-        writeIdentity(kv, { ...s.identity, kind: 'guest' });
-        renderSettings();
-        refresh();
-        say(ACCOUNT.deleted);
-        return true;
-      } catch {
-        status.textContent = navigator.onLine ? ACCOUNT.unavailable : ACCOUNT.offline;
-        status.dataset.tone = 'bad';
-        return false;
-      }
-    });
+    ask(ACCOUNT.deleteTitle, ACCOUNT.deleteLines, ACCOUNT.deleteConfirm, true, eraseWith(() => signedIn()?.identity.token ?? null));
+  const deleteGuestData = () =>
+    ask(ACCOUNT.deleteGuestTitle, ACCOUNT.deleteGuestLines, ACCOUNT.deleteConfirm, true, eraseWith(() => readIdentity(kv)?.token ?? null));
 
   /**
    * Choose a name. AFTER THE SIGN-IN THAT FORMED THE ACCOUNT it is required (owner, 2026-10-28: "if
@@ -1363,6 +1391,14 @@ export const mountAccounts = async (): Promise<void> => {
       const g = googleButton('settings-google'); g.hidden=!available;
       g.addEventListener('click', () => void start('settings', g, status));
       box.append(el('p', 'muted small', ACCOUNT.guestNote), emailButton('settings'), g, status);
+      // A guest that has been online holds data on the server too: its own way to delete it.
+      if (id?.token) {
+        const row = el('div', 'acct-actions row');
+        const del = button('acct-btn danger', ACCOUNT.deleteGuestData, 'delete-data');
+        del.addEventListener('click', deleteGuestData);
+        row.append(del);
+        box.append(row);
+      }
     }
     const p = privacyLink();
     p.style.alignSelf = 'flex-start';
@@ -1392,6 +1428,14 @@ export const mountAccounts = async (): Promise<void> => {
   };
   renderSettings();
   refresh();
+  try {
+    if (sessionStorage.getItem(ERASED_NOTE_KEY)) {
+      sessionStorage.removeItem(ERASED_NOTE_KEY);
+      say(ACCOUNT.deleted);
+    }
+  } catch {
+    /* no session storage */
+  }
   // A tap on the early-painted key, made before this module arrived, is honoured now.
   if (menuLogin?.dataset.earlyClick) {
     delete menuLogin.dataset.earlyClick;

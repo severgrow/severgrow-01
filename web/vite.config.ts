@@ -2,9 +2,9 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
-import { FEEDBACK, PRIVACY } from '../src/strings.js';
+import { FEEDBACK, DELETE_ACCOUNT, PRIVACY } from '../src/strings.js';
 import { TERMS } from './src/terms.js';
-import { writePrivacyPage, writeTermsPage } from './build/privacy-page.js';
+import { writeDeleteAccountPage, writePrivacyPage, writeTermsPage } from './build/privacy-page.js';
 import { inlineCss } from './build/inline-css.js';
 import { entryFile, inlineStarter, launchPreloads } from './build/launch-preload.js';
 import { inlineAsset } from './build/inline-assets.js';
@@ -135,6 +135,7 @@ export default defineConfig({
     // (one source of truth) and carries no external script or stylesheet.
     writePrivacyPage(PRIVACY, output);
     writeTermsPage(TERMS, output);
+    writeDeleteAccountPage(DELETE_ACCOUNT, output);
     if (channel === 'futa04' || channel === 'futa-test' || channel === 'futa05') {
       const path = resolve(output, 'manifest.webmanifest');
       const manifest = JSON.parse(readFileSync(path, 'utf8'));

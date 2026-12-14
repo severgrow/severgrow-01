@@ -317,7 +317,9 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = Object.freeze({
   // are the real anti-abuse control because they cannot be shared between players. Every value is
   // overridable at runtime with the RATE_* environment variable named next to it.
   rateLimits: Object.freeze({
-    guestPerIpPerHour: envInt('RATE_GUEST_PER_IP_PER_HOUR', 200),
+    // 600 since the official launch (owner 2026-12-14): a school, an office or a phone network handing one
+    // address to many new players on launch day. A guest is a cheap row the sweeper removes when unused.
+    guestPerIpPerHour: envInt('RATE_GUEST_PER_IP_PER_HOUR', 600),
     joinPerPlayerPerHour: envInt('RATE_JOIN_PER_PLAYER_PER_HOUR', 60),
     cancelSearchPerPlayerPerHour: envInt('RATE_CANCEL_SEARCH_PER_PLAYER_PER_HOUR', 120),
     joinPerIpPerHour: envInt('RATE_JOIN_PER_IP_PER_HOUR', 400),

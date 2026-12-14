@@ -197,7 +197,7 @@ brackets. Set only the ones you want to change:
 
 | Secret / env var | Default | Meaning |
 | --- | --- | --- |
-| `RATE_GUEST_PER_IP_PER_HOUR` | `200` | Guest creations per IP per hour |
+| `RATE_GUEST_PER_IP_PER_HOUR` | `600` | Guest creations per IP per hour |
 | `RATE_JOIN_PER_PLAYER_PER_HOUR` | `60` | Joins per **player** per hour (anti-abuse) |
 | `RATE_JOIN_PER_IP_PER_HOUR` | `400` | Joins per IP per hour |
 | `RATE_LINK_CODE_PER_PLAYER_PER_HOUR` | `10` | Link codes per player per hour |
@@ -212,7 +212,7 @@ housekeeping budget. Without it, sweeps use the normal per-IP bucket.
 
 ```sh
 # Optional: set one or more overrides (never print the values afterwards)
-npx supabase secrets set --project-ref wbfrbeedlvjercrukngn RATE_GUEST_PER_IP_PER_HOUR=200
+npx supabase secrets set --project-ref wbfrbeedlvjercrukngn RATE_GUEST_PER_IP_PER_HOUR=600
 # Then redeploy so a fresh isolate picks them up.
 ```
 

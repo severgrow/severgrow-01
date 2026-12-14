@@ -1395,8 +1395,12 @@ export const SETTINGS = Object.freeze({
   restartTutorial: 'Restart the guided run with a new game',
 });
 
+/** What Delete my account (or Delete my data) erases with the player (server/src/accounts/erase.ts). */
+const DELETED_WITH_THE_PLAYER =
+  'Your name, country, chat messages, saved progress and settings, Practice results, Seeds and Planet land are deleted too.';
+
 const FINISHED_MATCH_HISTORY_AFTER_DELETION =
-  'Finished matches stay in your opponents’ history and may still show the name you used in the game.';
+  'Finished matches stay in your opponents’ history, under the name “Deleted”.';
 
 /** Accounts: "Continue with Google" (web/src/accounts/, docs/ACCOUNTS.md). */
 export const ACCOUNT = Object.freeze({
@@ -1440,13 +1444,21 @@ export const ACCOUNT = Object.freeze({
   deleteTitle: 'Delete your account?',
   deleteLines: Object.freeze([
     'Your sign-in and your email address are deleted from FUTASAKU.',
-    'Every other phone or computer signed in to this account is signed out.',
-    'This device keeps playing as a guest.',
+    DELETED_WITH_THE_PLAYER,
+    'Every phone or computer signed in as you is signed out, this one too. FUTASAKU then starts again as a new guest.',
+    FINISHED_MATCH_HISTORY_AFTER_DELETION,
+  ]),
+  /** A guest's own way out (official launch, 2026-12-14): the same erase, without a sign-in to remove. */
+  deleteGuestData: 'Delete my data',
+  deleteGuestTitle: 'Delete your data?',
+  deleteGuestLines: Object.freeze([
+    DELETED_WITH_THE_PLAYER,
+    'This device then starts again as a new guest.',
     FINISHED_MATCH_HISTORY_AFTER_DELETION,
   ]),
   deleteConfirm: 'Delete',
   cancel: 'Cancel',
-  deleted: 'Your account is deleted. You are now playing as a guest.',
+  deleted: 'Deleted. FUTASAKU starts again as a new guest.',
   working: 'One moment…',
   opening: 'Opening Google…',
   // Choosing a name — asked once, right after the first Google sign-in, and changeable in Settings.
@@ -1550,14 +1562,14 @@ export const PROFILE = Object.freeze({
  */
 export const PRIVACY = Object.freeze({
   title: 'Privacy',
-  updated: 'Last updated 5 December 2026',
+  updated: 'Last updated 14 December 2026',
   intro:
     'FUTASAKU is a small independent game. We collect as little as we can, we never sell data, and there are no ads and no third-party tracking.',
   sections: Object.freeze([
     Object.freeze({
       heading: 'Playing against the computer',
       lines: Object.freeze([
-        'Your settings and saved game are kept in your browser.',
+        'Your settings and saved game are kept on your device (in your browser, or inside the app).',
         'If this device has a player (a guest or an account), the result of each Practice game (win, loss or draw, and which Practice key) is kept with that player, so your Practice streaks show on every device you sign in on.',
       ]),
     }),
@@ -1582,9 +1594,16 @@ export const PRIVACY = Object.freeze({
     Object.freeze({
       heading: 'Playing online as a guest',
       lines: Object.freeze([
-        'We store a random player id, your generated name (like MapleFox #7QK2), your online matches (the moves, the result and the times), and sign-in keys that only work from your device (stored scrambled).',
+        'We store a random player id, your name (a generated one like MapleFox #7QK2, or one you choose after signing in), your online matches (the moves, the result and the times), and sign-in keys that only work from your device (stored scrambled).',
         'Your IP address is used for a short time to stop spam (counting requests per hour). Those counters are deleted after two days.',
         'A guest with no matches is deleted after 30 days.',
+      ]),
+    }),
+    Object.freeze({
+      heading: 'Your progress',
+      lines: Object.freeze([
+        'With your player we keep your Seeds and a record of what you earned and spent, the Planet land you hold and your challenges for it, your streaks and achievements, and your campaign and Practice results.',
+        'When you are signed in, your settings, lesson and tip progress and skin choices are saved too, so they follow you to your other devices.',
       ]),
     }),
     Object.freeze({
@@ -1594,6 +1613,7 @@ export const PRIVACY = Object.freeze({
         'For Google sign-in, Supabase Auth receives from Google your email address, your name, your profile picture link and your Google account id.',
         'We use them only to recognise you when you sign in again. Our game database keeps just a link between your sign-in and your player. Your email is shown only to you, in Settings.',
         'We never see your Google password, and we never post anything or read anything else from your Google account.',
+        'When you sign in, we note the country your connection comes from (worked out from the network, never your exact location) and show it on your profile.',
       ]),
     }),
     Object.freeze({
@@ -1607,7 +1627,8 @@ export const PRIVACY = Object.freeze({
     Object.freeze({
       heading: 'Problem reports',
       lines: Object.freeze([
-        'When you use Report a problem, or the game crashes, we receive your message, your player id, the app version, your device type, screen size, browser and language, your game settings, the game position (turn and step), and how quickly the game has responded so far (tap and freeze times). Never your cards, your email or your sign-in keys.',
+        'When you use Report a problem, or the game crashes, we receive your message, your player id, the app version, your device type, screen size, browser and language (the browser’s user agent), your game settings, the game position (turn and step), the online match id if you are in one, the last few animation steps, the error details of a crash, and how quickly the game has responded so far (tap and freeze times). Never your cards, your email or your sign-in keys.',
+        'Problem reports, and the copies of chat messages kept with a report, are deleted after 12 months.',
       ]),
     }),
     Object.freeze({
@@ -1615,7 +1636,7 @@ export const PRIVACY = Object.freeze({
       lines: Object.freeze([
         'FUTASAKU is run by Patryk Socha, who is responsible for the data described here.',
         'Supabase runs our game server and database, in the EU (Ireland).',
-        'GitHub Pages delivers the website itself.',
+        'GitHub Pages delivers the website itself. Apple’s App Store and Google Play deliver the apps.',
         'Google handles signing in with Google.',
         'Each of them may keep short technical logs, such as IP addresses, under their own privacy policies.',
       ]),
@@ -1623,9 +1644,10 @@ export const PRIVACY = Object.freeze({
     Object.freeze({
       heading: 'Deleting your data',
       lines: Object.freeze([
-        'Settings → Delete my account removes your sign-in and your email from FUTASAKU at once, and signs out your other devices.',
+        'Settings → Delete my account (Delete my data, for a guest) works at once: your sign-in and your email address are deleted, and so are your name, country, chat messages, saved progress and settings, Practice results and streaks, Seeds, Planet land and the visit counts kept for your player. Every device signed in as you is signed out.',
         FINISHED_MATCH_HISTORY_AFTER_DELETION,
-        'To have everything removed, matches included, or to ask what we hold about you, use Report a problem and say so, or email info@futasaku.com.',
+        'Problem reports you sent are kept without your player id, and deleted after 12 months.',
+        'If you cannot open the game, futasaku.com/delete-account says how to ask us instead. To ask what we hold about you, email info@futasaku.com.',
         'You can also remove FUTASAKU from your Google account at myaccount.google.com/permissions.',
       ]),
     }),
@@ -1649,6 +1671,50 @@ export const PRIVACY = Object.freeze({
     }),
   ]),
   close: 'Close',
+});
+
+/**
+ * The page futasaku.com/delete-account (official launch, owner 2026-12-14). Google Play asks every app
+ * with accounts for a web address where a player can ask for deletion without the app. Rendered like
+ * /privacy (web/build/privacy-page.ts); web/tests/delete-account-page.test.ts keeps it true.
+ */
+export const DELETE_ACCOUNT = Object.freeze({
+  title: 'Delete your account',
+  updated: PRIVACY.updated,
+  intro: 'How to delete your FUTASAKU account, or your data as a guest, and what happens to it.',
+  sections: Object.freeze([
+    Object.freeze({
+      heading: 'In the game',
+      lines: Object.freeze([
+        'Open FUTASAKU (the app, or futasaku.com) and go to Settings.',
+        `Signed in: tap ${ACCOUNT.deleteAccount}, then ${ACCOUNT.deleteConfirm}.`,
+        `Playing as a guest: tap ${ACCOUNT.deleteGuestData}, then ${ACCOUNT.deleteConfirm}.`,
+        'It happens at once, and FUTASAKU starts again as a new guest.',
+      ]),
+    }),
+    Object.freeze({
+      heading: 'If you cannot open the game',
+      lines: Object.freeze([
+        'Email info@futasaku.com from the address you sign in with, and ask for your account to be deleted. We do it within 30 days and tell you when it is done.',
+      ]),
+    }),
+    Object.freeze({
+      heading: 'What is deleted',
+      lines: Object.freeze([
+        'Your sign-in and your email address.',
+        DELETED_WITH_THE_PLAYER,
+        'Your Practice streaks, achievements, skin choices and the visit counts kept for your player.',
+      ]),
+    }),
+    Object.freeze({
+      heading: 'What is kept',
+      lines: Object.freeze([
+        FINISHED_MATCH_HISTORY_AFTER_DELETION,
+        'Problem reports you sent are kept without your player id, and deleted after 12 months.',
+        'Our hosting providers may keep short technical logs (such as IP addresses) under their own privacy policies.',
+      ]),
+    }),
+  ]),
 });
 
 /**

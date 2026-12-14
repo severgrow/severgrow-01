@@ -70,7 +70,7 @@ export const TERMS = Object.freeze({
     Object.freeze({
       heading: 'Leaving',
       lines: Object.freeze([
-        'You can stop playing at any time. Settings → Delete my account removes your sign-in and your email at once.',
+        'You can stop playing at any time. Settings → Delete my account deletes your account and its data at once (futasaku.com/delete-account says how, also without the game).',
         'We may suspend or close an account that seriously or repeatedly breaks these rules.',
       ]),
     }),

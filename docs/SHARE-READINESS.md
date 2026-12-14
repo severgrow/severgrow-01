@@ -40,7 +40,7 @@ in. What still gates a public post is capacity and alerting, not identity.
 | Limit | Value | Where |
 | --- | --- | --- |
 | Open matches per player | **10** | `maxOpenMatchesPerPlayer` |
-| Guest creation | **200 / IP / hour** | `RATE_GUEST_PER_IP_PER_HOUR` |
+| Guest creation | **600 / IP / hour** | `RATE_GUEST_PER_IP_PER_HOUR` |
 | Joins | **60 / player / hour**, **400 / IP / hour** | `RATE_JOIN_*` |
 | Actions | **120 / player / minute** | `RATE_ACTIONS_PER_PLAYER_PER_MINUTE` |
 | Link codes | **10 / player / hour** create; **20 / IP / hour** redeem; **10-min** life; single-use | `RATE_LINK_*`, `linkCodeTtlMs` |

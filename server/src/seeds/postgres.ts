@@ -82,7 +82,8 @@ const challengeFromRow = (r: Record<string, unknown>): WorldChallenge => ({
  * wallet row is created lazily, so a defender who has never earned Seeds can still be paid a stake.
  * Lifetime counters are deliberately untouched: this is a transfer, not an earning.
  */
-const creditWallet = async (
+/** Pays Seeds back inside a held transaction (also used by accounts/erase.ts for a refunded escrow). */
+export const creditWallet = async (
   client: PgClient,
   playerId: string,
   amount: number,

@@ -11,6 +11,7 @@ export const accountsRouterNode = async (storage: Storage, service: MatchService
   const { MemoryStorage } = await import('../storage/memory.js');
   let links: IdentityLinkStore;
   let merge: ((guestId: string, accountId: string) => Promise<{ seeds: number; tiles: number; levels: number } | null>) | undefined;
+  let erase: ((playerId: string) => Promise<unknown>) | undefined;
   if (injectedLinks) links = injectedLinks;
   else if (storage instanceof MemoryStorage || !databaseUrl) {
     links = new MemoryIdentityLinkStore(storage instanceof MemoryStorage ? (p, k, n) => storage.revokeTokensOfPlayer(p, k, n) : undefined);
@@ -20,6 +21,12 @@ export const accountsRouterNode = async (storage: Storage, service: MatchService
     const pool = poolFromUrl(databaseUrl);
     links = postgresIdentityLinkStore(pool);
     merge = (guestId, accountId) => mergeGuestIntoAccount(pool, { guestId, accountId, now: service.serverNow() });
+    const { erasePlayerData } = await import('./erase.js');
+    erase = (playerId) => erasePlayerData(pool, { playerId, now: service.serverNow() });
+  }
+  // The dev server's memory store erases what it holds (erase-memory.ts), injected links or not.
+  if (!erase && storage instanceof MemoryStorage && links instanceof MemoryIdentityLinkStore) {
+    erase = (await import('./erase-memory.js')).memoryErase(storage, links, () => service.serverNow());
   }
   // THE STORED COUNTRY (migration 0031): the dev server keeps it in memory, a real database in the
   // new table. Either way a sign-in records the edge's answer once; a missing table is a no-op.
@@ -30,5 +37,5 @@ export const accountsRouterNode = async (storage: Storage, service: MatchService
   const url = env.SUPABASE_URL?.trim();
   const anonKey = (env.SUPABASE_ANON_KEY ?? env.VITE_SUPABASE_ANON_KEY)?.trim();
   const auth = url && anonKey ? supabaseAuthProvider({ url, anonKey, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY ?? null }) : null;
-  return createAccountsRouter({ links, storage, auth, country, emailEnabled: env.EMAIL_ACCOUNTS_ENABLED === 'true', authenticate: (t) => service.authenticate(t), now: () => service.serverNow(), ...(merge ? { merge } : {}) });
+  return createAccountsRouter({ links, storage, auth, country, emailEnabled: env.EMAIL_ACCOUNTS_ENABLED === 'true', authenticate: (t) => service.authenticate(t), now: () => service.serverNow(), ...(merge ? { merge } : {}), ...(erase ? { erase } : {}) });
 };

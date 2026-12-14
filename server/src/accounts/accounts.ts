@@ -133,7 +133,12 @@ export const supabaseAuthProvider = (opts: { url: string; anonKey: string; servi
   };
 };
 
-export const ACCOUNT_LIMITS = { signInPerIpPerHour: 30, unlinkPerPlayerPerHour: 10 } as const;
+/**
+ * Sign-ins from ONE address per hour (official launch, owner 2026-12-14): 30 was a beta number that a
+ * school, an office or a phone network sharing one address could reach on launch day. 120 still stops
+ * a script hammering Supabase from one place.
+ */
+export const ACCOUNT_LIMITS = { signInPerIpPerHour: 120, unlinkPerPlayerPerHour: 10 } as const;
 
 export type AccountsRouter = (req: Request, path: string) => Promise<{ status: number; body: unknown } | null>;
 
@@ -164,6 +169,12 @@ export const createAccountsRouter = (deps: {
    * the flag is simply unknown — the profile renders nothing rather than a guess.
    */
   country?: CountryStore;
+  /**
+   * DELETE MY ACCOUNT / DELETE MY DATA (official launch, owner 2026-12-14): erases everything held for
+   * the player in one transaction and signs out every device, this one too (erase.ts). Absent on a
+   * server that cannot: POST /v1/me/erase then answers "not available" and changes nothing.
+   */
+  erase?: (playerId: string) => Promise<unknown>;
 }): AccountsRouter => {
   const limits = deps.limits ?? ACCOUNT_LIMITS;
   const hour = 60 * 60 * 1000;
@@ -285,12 +296,36 @@ export const createAccountsRouter = (deps: {
     return { status: 200, body: { ok: true, player: playerSummary(guest), unlinked: removed !== null, emailDeleted, signedOut, serverNow: deps.now() } };
   };
 
+  /**
+   * The real deletion (erase.ts): the sign-in goes first — if the identity service cannot delete it,
+   * nothing else is touched and the player is told to try again — then all of the player's data, in
+   * one transaction. A guest has no sign-in, so only the second step runs. Afterwards no token of
+   * this player works anywhere: the device starts again as a new guest.
+   */
+  const erase = async (req: Request) => {
+    const player = await deps.authenticate(bearer(req));
+    if (!deps.erase) throw new ApiError('FORBIDDEN', 'Deleting is not available right now.');
+    await limit(`auth:unlink:player:${player.id}`, limits.unlinkPerPlayerPerHour);
+    const existing = await deps.links.byPlayer(player.id, 'google');
+    if (existing) {
+      const gone = deps.auth ? await deps.auth.deleteUser(existing.subject) : false;
+      if (!gone) throw new ApiError('INTERNAL', 'Your account could not be deleted. Please try again.');
+    }
+    try {
+      await deps.erase(player.id);
+    } catch {
+      throw new ApiError('DB_UNAVAILABLE', 'Your data could not be deleted. Please try again in a moment.');
+    }
+    return { status: 200, body: { ok: true, erased: true, serverNow: deps.now() } };
+  };
+
   return async (req, path) => {
     if (path === '/v1/auth/methods' && req.method === 'GET') return { status: 200, body: { email: deps.auth !== null && deps.emailEnabled === true } };
     if (path === '/v1/auth/google' && req.method === 'POST') return signIn(req, 'google');
     if (path === '/v1/auth/email' && req.method === 'POST') return signIn(req, 'email');
     // POST, not DELETE: the API's CORS allow-list is GET/POST/PATCH (server/src/cors.ts).
     if ((path === '/v1/auth/google/delete' || path === '/v1/auth/email/delete') && req.method === 'POST') return unlink(req);
+    if (path === '/v1/me/erase' && req.method === 'POST') return erase(req);
     return null;
   };
 };

@@ -18,6 +18,7 @@ import { createHttpServer } from '../../server/src/http.js';
 import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { MemoryIdentityLinkStore, createAccountsRouter, supabaseAuthProvider } from '../../server/src/accounts/accounts.js';
+import { memoryErase } from '../../server/src/accounts/erase-memory.js';
 import { playerTag } from '../../src/player-tag.js';
 import { CHROME } from './helpers/local-duel.js';
 import { openMenuEntry, waitMenuEntry } from './helpers/menu-nav.js';
@@ -121,6 +122,7 @@ const accounts = createAccountsRouter({
   emailEnabled: CALLBACK_ONLY,
   authenticate: (t) => service.authenticate(t),
   now: () => Date.now(),
+  erase: memoryErase(storage, links, () => Date.now()),
 });
 const apiServer = createHttpServer({ service, config, live: accounts });
 await new Promise<void>((resolve) => apiServer.listen(0, '127.0.0.1', resolve));
@@ -568,22 +570,32 @@ try {
   await openMenuEntry(d3.page, 'menu-online');
   check('signed out: the welcome offers Google again', await waitFor(() => d3.page.locator('#acct-welcome').isVisible()));
 
+  // Since the official launch (owner 2026-12-14) Delete my account ERASES the player: every device is
+  // signed out, this one too, and the phone starts again as a new guest. Before, this phone kept
+  // playing as the same guest; these checks pinned that and were rewritten with the owner's change.
+  const rejected = async (token: string) => service.authenticate(token).then(() => false, () => true);
   await d1.page.click('[data-acct="delete"]');
   check('delete asks first, and says what happens', await waitFor(async () => (await d1.page.locator('#acct-confirm').innerText()).includes('signed out')));
   await shot(d1.page, 'delete-confirm-390x844');
   await d1.page.click('[data-acct="confirm-yes"]');
-  check('deleted: a clear message', await waitFor(async () => (await d1.page.locator('.acct-toast').innerText().catch(() => '')).includes('account is deleted')));
+  check('deleted: a clear message after the restart', await waitFor(async () => (await d1.page.locator('.acct-toast').innerText().catch(() => '')).includes('starts again as a new guest'), 25_000));
   check('deleted: the Supabase user (the email) is deleted too', fake.deleted.includes('uid-alice'));
-  const after1 = (await identity(d1.page))!;
-  check('deleted: this phone keeps playing as a guest, same player', after1.kind === 'guest' && after1.playerId === guest1.playerId && (await service.authenticate(after1.token)).id === guest1.playerId);
-  let p2Out = false;
-  try {
-    await service.authenticate(acct2.token);
-  } catch {
-    p2Out = true;
-  }
-  check('deleted: phone 2 is signed out', p2Out);
+  check('deleted: this phone forgot the player', (await identity(d1.page))?.playerId !== guest1.playerId);
+  check('deleted: no token of the player works, this phone\'s included', (await rejected(acct1.token)) && (await rejected(acct2.token)));
+  check('deleted: the player is now "Deleted" in its opponents\' history', (await storage.playerById(guest1.playerId))?.displayName === 'Deleted');
+  await d1.page.click('#menu-settings');
   check('deleted: Settings offers Google again', await waitFor(() => d1.page.locator('[data-acct="settings-google"]').isVisible()));
+
+  // A guest deletes their data too (Delete my data): the cancelled-sign-in phone is still a guest.
+  await d4.page.goto(`${origin}/`);
+  await waitMenuEntry(d4.page, 'menu-online', { timeout: 40_000 });
+  await d4.page.click('#menu-settings');
+  check('guest: Settings offers Delete my data', await waitFor(() => d4.page.locator('[data-acct="delete-data"]').isVisible()));
+  await d4.page.click('[data-acct="delete-data"]');
+  check('guest: it asks first', await waitFor(async () => (await d4.page.locator('#acct-confirm').innerText()).includes('new guest')));
+  await d4.page.click('[data-acct="confirm-yes"]');
+  check('guest: deleted, with a clear message', await waitFor(async () => (await d4.page.locator('.acct-toast').innerText().catch(() => '')).includes('starts again as a new guest'), 25_000));
+  check('guest: the old guest is erased and its token is dead', (await rejected(guest4.token)) && (await storage.playerById(guest4.playerId))?.displayName === 'Deleted');
 
   // ---- 7. the privacy policy ----
   await d1.page.goto(`${origin}/#privacy`);

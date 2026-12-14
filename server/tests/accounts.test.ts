@@ -8,7 +8,8 @@ import { MemoryStorage } from '../src/storage/memory.js';
 import { DEFAULT_SERVER_CONFIG } from '../src/config.js';
 import { createFetchApp } from '../src/fetch-app.js';
 import { chainRouters } from '../src/feedback/feedback.js';
-import { MemoryIdentityLinkStore, createAccountsRouter, supabaseAuthProvider } from '../src/accounts/accounts.js';
+import { ACCOUNT_LIMITS, MemoryIdentityLinkStore, createAccountsRouter, supabaseAuthProvider } from '../src/accounts/accounts.js';
+import { memoryErase } from '../src/accounts/erase-memory.js';
 import type { AuthProvider, AuthUser } from '../src/accounts/accounts.js';
 
 type Json = Record<string, unknown> & { player?: { id: string; kind: string; displayName: string }; token?: string; code?: string };
@@ -35,7 +36,7 @@ const fakeAuth = () => {
   return { auth, google, deleted };
 };
 
-const setup = (opts: { auth?: AuthProvider | null; limits?: { signInPerIpPerHour: number; unlinkPerPlayerPerHour: number }; merge?: (guestId: string, accountId: string) => Promise<{ seeds: number; tiles: number; levels: number } | null> } = {}) => {
+const setup = (opts: { auth?: AuthProvider | null; limits?: { signInPerIpPerHour: number; unlinkPerPlayerPerHour: number }; merge?: (guestId: string, accountId: string) => Promise<{ seeds: number; tiles: number; levels: number } | null>; erase?: ((playerId: string) => Promise<unknown>) | null } = {}) => {
   const storage = new MemoryStorage();
   const config = { ...DEFAULT_SERVER_CONFIG, corsOrigin: '*' };
   const service = new MatchService({ storage, config });
@@ -50,6 +51,7 @@ const setup = (opts: { auth?: AuthProvider | null; limits?: { signInPerIpPerHour
     now: () => Date.now(),
     ...(opts.limits ? { limits: opts.limits } : {}),
     ...(opts.merge ? { merge: opts.merge } : {}),
+    ...(opts.erase === null ? {} : { erase: (id: string) => (opts.erase ?? memoryErase(storage, links, () => Date.now()))(id) }),
   });
   const app = createFetchApp({ service, config, live: chainRouters(async () => null, accounts) });
   const call = async (method: string, path: string, body: unknown, token?: string, ip = '8.8.8.8'): Promise<{ status: number; json: Json }> => {
@@ -303,6 +305,88 @@ describe('POST /v1/auth/google/delete (delete my account)', () => {
     const res = await t.call('POST', '/v1/auth/google/delete', {}, g.token);
     expect(res.json).toMatchObject({ unlinked: false, emailDeleted: false });
     expect(t.fake.deleted).toEqual([]);
+  });
+});
+
+describe('POST /v1/me/erase (Delete my account / Delete my data, official launch 2026-12-14)', () => {
+  it('a signed-in player: the email goes, the data goes, EVERY device is signed out, finished matches stay under "Deleted"', async () => {
+    const t = setup();
+    const { a, b, matchId } = await t.pair();
+    const phone1 = await t.signIn(t.fake.google('g-erin'), a.token);
+    const phone2 = await t.signIn(t.fake.google('g-erin'));
+    const res = await t.call('POST', '/v1/me/erase', {}, phone1.json.token);
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject({ ok: true, erased: true });
+    expect(t.fake.deleted).toEqual(['g-erin']);
+    expect(t.links.rows).toHaveLength(0);
+    // No token of this player works anywhere, this device included.
+    for (const token of [phone1.json.token!, phone2.json.token!, a.token]) {
+      await expect(t.service.authenticate(token)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    }
+    const erased = await t.storage.playerById(a.player.id);
+    expect(erased).toMatchObject({ kind: 'guest', displayName: 'Deleted', upgradedAt: null });
+    // The opponent keeps the match, now against "Deleted".
+    const theirs = await t.service.listMyMatches(await t.service.authenticate(b.token));
+    expect(theirs.map((m) => m.matchId)).toEqual([matchId]);
+    // Signing in with that Google again starts a brand-new player.
+    const later = await t.signIn(t.fake.google('g-erin'));
+    expect(later.json.outcome).toBe('created');
+    expect(later.json.player!.id).not.toBe(a.player.id);
+  });
+
+  it('a guest can delete their data too: no sign-in to remove, the same erase', async () => {
+    const erased: string[] = [];
+    const t = setup({ erase: async (id) => { erased.push(id); } });
+    const g = await t.service.createGuest();
+    const res = await t.call('POST', '/v1/me/erase', {}, g.token);
+    expect(res.status).toBe(200);
+    expect(erased).toEqual([g.player.id]);
+    expect(t.fake.deleted).toEqual([]);
+  });
+
+  it('when the sign-in cannot be deleted, NOTHING is erased and the player is told to try again', async () => {
+    const erased: string[] = [];
+    const auth: AuthProvider = { user: async () => ({ id: 'g-x', email: 'x@gmail.com', providers: ['google'] }), deleteUser: async () => false };
+    const t = setup({ auth, erase: async (id) => { erased.push(id); } });
+    const g = await t.service.createGuest();
+    const signed = await t.signIn('access-token-x-xxxxxxxxxxxxxxxx', g.token);
+    const res = await t.call('POST', '/v1/me/erase', {}, signed.json.token);
+    expect(res.status).toBe(500);
+    expect(erased).toEqual([]);
+    expect(t.links.rows).toHaveLength(1);
+    expect((await t.service.authenticate(signed.json.token!)).id).toBe(g.player.id);
+  });
+
+  it('a database failure answers "try again" (503), never a false "deleted"', async () => {
+    const t = setup({ erase: async () => { throw new Error('db down'); } });
+    const g = await t.service.createGuest();
+    const res = await t.call('POST', '/v1/me/erase', {}, g.token);
+    expect(res.status).toBe(503);
+    expect(res.json.ok).not.toBe(true);
+  });
+
+  it('needs a valid device token; a server that cannot erase says so and changes nothing', async () => {
+    const t = setup();
+    expect((await t.call('POST', '/v1/me/erase', {})).status).toBe(401);
+    expect((await t.call('POST', '/v1/me/erase', {}, 'nope-nope-nope-nope-nope')).status).toBe(401);
+    const off = setup({ erase: null });
+    const g = await off.service.createGuest();
+    expect((await off.call('POST', '/v1/me/erase', {}, g.token)).status).toBe(403);
+    expect((await off.service.authenticate(g.token)).id).toBe(g.player.id);
+  });
+
+  it('is rate limited per player', async () => {
+    const t = setup({ limits: { signInPerIpPerHour: 100, unlinkPerPlayerPerHour: 1 }, erase: async () => undefined });
+    const g = await t.service.createGuest();
+    expect((await t.call('POST', '/v1/me/erase', {}, g.token)).status).toBe(200);
+    expect((await t.call('POST', '/v1/me/erase', {}, g.token)).status).toBe(429);
+  });
+});
+
+describe('launch limits (owner 2026-12-14)', () => {
+  it('sign-ins from one address: 120 an hour, so a shared school or phone network is not locked out on launch day', () => {
+    expect(ACCOUNT_LIMITS.signInPerIpPerHour).toBe(120);
+    expect(DEFAULT_SERVER_CONFIG.rateLimits.guestPerIpPerHour).toBe(600);
   });
 });
 

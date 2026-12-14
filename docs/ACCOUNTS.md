@@ -52,12 +52,20 @@ browser ──(1) PKCE: verifier stays on the device──▶ Supabase /auth/v1/
 - **Racing first sign-ins** (two devices at once) end on one player: the loser of the insert re-reads.
 - **What we store:** a row `(provider 'google', Supabase user id, player id)`. No email, name or photo
   in our tables; the email stays in Supabase Auth and on the player's device (Settings).
-- **Delete my account:** removes the link, deletes the Supabase Auth user (the email), signs out every
-  other device, and leaves this device playing as a guest. POST `/v1/auth/google/delete` (POST because
-  the API's CORS list has no DELETE).
+- **Delete my account / Delete my data** (official launch, owner 2026-12-14): POST `/v1/me/erase`.
+  The Supabase Auth user (the email) is deleted first; if that fails nothing else changes. Then
+  `server/src/accounts/erase.ts` erases the player's data in one transaction: sign-in links, every
+  token (this device too), country, settings, progress, streaks, visit counts, Seeds (wallet, ledger,
+  receipts, tickets), Planet land (open challenges closed, another player's escrowed Seeds refunded,
+  world revision moved), chat messages, blocks, own reports, waiting lobbies and invitations. Problem
+  reports stay without the player id. The players row stays as "Deleted" so finished matches remain in
+  opponents' histories; a match in progress times out. The device then starts as a new guest. Guests
+  get the same erase as **Delete my data**. The old POST `/v1/auth/google/delete` (unlink only) stays
+  for pages from before.
+- **12 months:** the sweeper deletes problem reports and reported Territory chat copies after 365 days.
 - **Sign out:** this device forgets the account and starts as a fresh guest next time; the account and
   its matches are untouched.
-- **Rate limits:** sign-in 30/h per IP, delete 10/h per player.
+- **Rate limits:** sign-in 120/h per IP (30 until the official launch), delete 10/h per player.
 - **Privacy housekeeping:** 0010 also adds a nightly pg_cron job that deletes rate-limit rows (keyed by
   IP) older than 2 days — the privacy policy promises it.
 
@@ -208,7 +216,7 @@ want shown and it will add them. This policy was written to match the code; it i
 | Email shown only to the player | `futasaku.account.v1` in the browser; never sent to our API |
 | Report contents | `web/src/feedback/core.ts` `buildContext`, server `cleanContext` |
 | Supabase EU (Ireland), GitHub Pages, Google | `docs/DEPLOY-ONLINE.md` (eu-west-1) |
-| Delete my account | `POST /v1/auth/google/delete` |
+| Delete my account / Delete my data | `POST /v1/me/erase` (`server/src/accounts/erase.ts`) |
 
 ## Testing tips
 

@@ -12,6 +12,7 @@
 // Row Level Security: the migrations enable RLS with no anon/authenticated policies, so only the
 // service role (the API server) can read authoritative state. This adapter must be given a
 // service-role connection; never a client-side key.
+import { REPORT_RETENTION_MS } from '../report-retention.js';
 import { sha256Hex } from '../sha256.js';
 import { foldOnlineBlitz } from '../streaks/postgres.js';
 import type { Action, Event, Player, RulesConfig, State } from '../../../src/engine/index.js';
@@ -1193,6 +1194,12 @@ export const postgresStorage = (pool: PgPool): Storage => ({
       await pool.query('delete from players where id = $1', [asString(row.id)]);
       deletedGuests += 1;
     }
+    // TWELVE MONTHS (privacy policy, official launch 2026-12-14): problem reports and the copies of
+    // reported Territory chat lines are deleted a year after they arrived. Both deletes use the
+    // created_at bound only, so a sweep with nothing that old touches no row.
+    const reportCutoff = now - REPORT_RETENTION_MS;
+    await pool.query('delete from feedback_reports where created_at < $1', [reportCutoff]);
+    await pool.query('delete from territory_chat_reports where created_at < $1', [reportCutoff]);
     // Housekeeping also trims finished matches — never a player's newest ten, and never one younger
     // than the age floor (server/src/retention.ts owns the rule for both stores).
     const prunedMatches = await pruneFinishedMatches(pool, now);

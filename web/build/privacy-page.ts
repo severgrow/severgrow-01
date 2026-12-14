@@ -79,7 +79,22 @@ export function writeTermsPage(terms: PrivacyPolicy, distDir: string): string {
   return file;
 }
 
-function renderLegalPage(privacy: PrivacyPolicy, path: 'privacy' | 'terms', footer: string): string {
+/**
+ * The deletion page at futasaku.com/delete-account (official launch, 2026-12-14): Google Play asks every
+ * app with accounts for a web address where a player can ask for deletion without the app.
+ */
+export const DELETE_ACCOUNT_PAGE_PATH = 'delete-account/index.html';
+export function renderDeleteAccountPage(page: PrivacyPolicy): string {
+  return renderLegalPage(page, 'delete-account', 'In the game: Settings → Delete my account. This page is the same steps at futasaku.com/delete-account.');
+}
+export function writeDeleteAccountPage(page: PrivacyPolicy, distDir: string): string {
+  const file = join(distDir, DELETE_ACCOUNT_PAGE_PATH);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, renderDeleteAccountPage(page), 'utf8');
+  return file;
+}
+
+function renderLegalPage(privacy: PrivacyPolicy, path: 'privacy' | 'terms' | 'delete-account', footer: string): string {
   const sections = privacy.sections
     .map(
       (section) => `      <section>

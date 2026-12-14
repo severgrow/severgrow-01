@@ -187,7 +187,7 @@ tests and local dev, where a single process is the whole world.
 
 | Bucket (default window) | Default | Environment variable |
 | --- | --- | --- |
-| Guest creation, per IP per hour | `200` | `RATE_GUEST_PER_IP_PER_HOUR` |
+| Guest creation, per IP per hour | `600` | `RATE_GUEST_PER_IP_PER_HOUR` |
 | Match **creation**, per **player** per hour | `30` | `RATE_CREATE_PER_PLAYER_PER_HOUR` |
 | Match **creation**, per IP per hour | `120` | `RATE_CREATE_PER_IP_PER_HOUR` |
 | Match join, per **player** per hour | `60` | `RATE_JOIN_PER_PLAYER_PER_HOUR` |

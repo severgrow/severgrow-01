@@ -37,9 +37,37 @@ describe('/privacy static page', () => {
   });
 
   it('makes the same match-history disclosure in the privacy page and deletion confirmation', () => {
-    const disclosure = 'Finished matches stay in your opponents’ history and may still show the name you used in the game.';
+    // Launch (2026-12-14): deletion now erases the name too; the match stays under "Deleted".
+    const disclosure = 'Finished matches stay in your opponents’ history, under the name “Deleted”.';
     expect(html).toContain(disclosure);
     expect(ACCOUNT.deleteLines.join(' ')).toContain(disclosure);
+  });
+
+  // OFFICIAL LAUNCH (owner, 2026-12-14: "do all" to the launch plan). The store privacy forms are
+  // filled from this policy, so it must name everything the server keeps (audit of server/src,
+  // 2026-12-14): the country noted at sign-in and shown on profiles, a name the player chose,
+  // progress and settings saved with the account, Seeds, Planet land, and what a problem report
+  // carries, with how long reports are kept. Deletion says what goes and where to ask without the game.
+  it('names everything the server keeps about a player, and for how long', () => {
+    const all = PRIVACY.sections.flatMap((s) => s.lines).join(' ');
+    expect(all).toMatch(/country[^.]*profile/i);
+    expect(all).toMatch(/name[^.]*you choose/i);
+    expect(all).toMatch(/settings, lesson and tip progress/i);
+    expect(all).toMatch(/Seeds[^.]*earned and spent/i);
+    expect(all).toMatch(/Planet land/);
+    expect(all).toMatch(/user agent/i);
+    expect(all).toMatch(/deleted after 12 months/);
+    expect(all).toContain('futasaku.com/delete-account');
+    expect(all).toMatch(/inside the app/i);
+  });
+
+  it('says what Delete my account deletes, the same in the policy and the confirmation', () => {
+    const deleting = PRIVACY.sections.find((s) => s.heading === 'Deleting your data')!.lines.join(' ');
+    for (const word of ['email', 'name', 'country', 'chat messages', 'progress', 'Seeds', 'Planet land']) {
+      expect(deleting, word).toContain(word);
+      expect(ACCOUNT.deleteLines.join(' '), word).toContain(word);
+    }
+    expect(deleting).toMatch(/Delete my data/);
   });
 
   it('has a real title and meta description', () => {
