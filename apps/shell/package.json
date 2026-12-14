@@ -1,0 +1,21 @@
+{
+  "name": "futasaku-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FUTASAKU for iPhone and Android: the live web game inside a Capacitor shell (docs/APPS.md).",
+  "license": "UNLICENSED",
+  "scripts": {
+    "sync": "cap sync",
+    "android:debug": "cap sync android && cd android && ./gradlew assembleDebug",
+    "android:release": "cap sync android && cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0",
+    "futasaku-audio": "file:../futasaku-audio"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}

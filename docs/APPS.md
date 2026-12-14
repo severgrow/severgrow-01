@@ -30,28 +30,35 @@ inside a Play Store app needs Google's own payments either way, so Capacitor for
 | Launch screens | `web/build/splash.ts`, `web/public/splash/` | Reusable as the app's launch images. |
 | Account deletion, report and block in chat | Settings, chat | Already built. Both stores require these for apps with accounts and chat. |
 
-## Where this stands (checked 2026-12-13)
+## Where this stands (2026-12-14, official launch)
 
-There are **no app projects yet**: `apps/` holds only the audio plugin (`apps/futasaku-audio/`,
-2026-12-14), with no Capacitor project, no Xcode or Android Studio project, and nothing submitted
-to either store. Step 1 below (the two developer accounts) is the owner's and has not been
-done, and every later step waits on it. What exists and is kept current is the web side of the
-bridge (the table above, all covered by `web/tests/platform.test.ts`) and the **Home Screen app**
-(the website installed from the browser's Share menu): its manifest, icons, 40 launch images
-(every current iPhone size, 440x956 included) and offline worker ship with every release.
+- **`apps/shell/`** is the Capacitor project for both apps (README there says how to build). App id
+  `com.futasaku.app`, name FUTASAKU, version 1.0.0, Capacitor 9.2.0 pinned, the music plugin
+  installed, icons and launch screens made from the HEX emblem.
+- **Android** builds here (`assembleDebug`, SDK 37); it has not been opened on a phone or emulator yet.
+- **iPhone**: the Xcode project is generated but never compiled (needs a Mac).
+- **`npm run app:build`** makes the app's copy of the game: the live `futa05` build with the website's
+  three public online values, without the website's marketing tools. No separate channel: what
+  differs in an app is decided while it runs (`web/src/platform/platform.ts`).
+- **Sign-in in the apps is the email code only** (`googleSignInAllowed()`); the website keeps Google.
+- **No "add to Home Screen" invitation** inside an app.
+- **Delete my account** really erases the player now, and guests have **Delete my data**; the page
+  futasaku.com/delete-account explains both (Google Play asks for that page).
+- Still the owner's: the two developer accounts, `CORS_ORIGINS` gaining `capacitor://localhost` and
+  `https://localhost`, signing keys, store listings, and trying both apps on real phones.
 
 ## Steps (in order)
 
 1. **Accounts (owner).** Apple Developer Program (about £79 a year) and Google Play Console (about
    £20 once). App name, bundle id `com.futasaku.app`.
-2. **`CHANNEL=app` build.** Same game, bundled files, no service worker, saves under their own prefix,
-   links through `platform.ts`. Capacitor project in `apps/` (`ios/`, `android/`), versions pinned.
+2. **The app build.** Done 2026-12-14: `npm run app:build` and `apps/shell/` (see above). An app's
+   WebView keeps its own storage, so no separate save prefix was needed.
 3. **Sign-in.** Google blocks sign-in inside app WebViews. Two choices:
    - email code only inside the apps (simplest; it already works; Apple then needs no "Sign in with
      Apple"), or
    - Google and Apple sign-in through the system browser, returning to the app by a deep link
      (Apple requires "Sign in with Apple" whenever Google sign-in is offered in an iPhone app).
-   Recommended: email code first, add the others later.
+   Recommended: email code first, add the others later. Done 2026-12-14: email code only in the apps.
 4. **Deep links.** `apple-app-site-association` and `assetlinks.json` on futasaku.com, so an invite
    link opens the app when it is installed and the website when it is not.
 5. **Buying skins in the apps.** Apple and Google require their own payment system for digital items

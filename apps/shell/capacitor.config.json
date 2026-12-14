@@ -1,0 +1,16 @@
+{
+  "appId": "com.futasaku.app",
+  "appName": "FUTASAKU",
+  "webDir": "www",
+  "backgroundColor": "#0e0f10",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}
