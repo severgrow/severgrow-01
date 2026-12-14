@@ -1,0 +1,4 @@
+// Only used when this folder is built on its own (`npm install` here first, then run Gradle in
+// this folder). Inside an app, the app's own settings file includes this module instead.
+include ':capacitor-android'
+project(':capacitor-android').projectDir = new File('../node_modules/@capacitor/android/capacitor')

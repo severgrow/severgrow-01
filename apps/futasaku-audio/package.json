@@ -1,0 +1,41 @@
+{
+  "name": "futasaku-audio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FUTASAKU app shells: is the phone already playing the player's own music?",
+  "license": "UNLICENSED",
+  "files": [
+    "android/src/main/",
+    "android/build.gradle",
+    "android/proguard-rules.pro",
+    "ios/Sources",
+    "ios/Tests",
+    "Package.swift",
+    "FutasakuAudio.podspec"
+  ],
+  "keywords": [
+    "capacitor",
+    "plugin",
+    "native"
+  ],
+  "scripts": {
+    "verify:android": "cd android && gradle clean testDebugUnitTest assembleDebug",
+    "verify:ios": "xcodebuild -scheme FutasakuAudio -destination generic/platform=iOS"
+  },
+  "peerDependencies": {
+    "@capacitor/core": "^9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0"
+  },
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    },
+    "android": {
+      "src": "android"
+    }
+  }
+}

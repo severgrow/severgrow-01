@@ -25,15 +25,16 @@ inside a Play Store app needs Google's own payments either way, so Capacitor for
 | Invite and share links | `shareBase()` (used by `publicAppOrigin`) | Done: the website shares its own route; an app always shares `https://www.futasaku.com`. |
 | Offline cache (service worker) | `serviceWorkerAllowed()` | Done (2026-12-13): the boot asks it before registering, so only the website over https gets a worker. An app shell never registers one, the Android shell's `https://localhost` included. |
 | Server accepts the app | `server/src/config.ts` CORS parser | Done: `capacitor://localhost` is accepted when listed in `CORS_ORIGINS` (not by default). The Android shell uses an https origin, which already works the same way. |
-| The music steps aside for the player's own | `otherAudioPlaying()`, `web/src/music/other-audio.ts` | Web side done (2026-12-13): in a shell the game asks the phone whether it is already playing something, and its music waits while it is (docs/MUSIC-ENGINE.md). Needs the small native plugin in step 7; without it the answer is "cannot know" and nothing changes. |
+| The music steps aside for the player's own | `otherAudioPlaying()`, `web/src/music/other-audio.ts`, `apps/futasaku-audio/` | Web side done (2026-12-13): in a shell the game asks the phone whether it is already playing something, and its music waits while it is (docs/MUSIC-ENGINE.md). Native plugin written (2026-12-14) as a local Capacitor 9 plugin in `apps/futasaku-audio/`: the Android half compiles and passes its unit tests, the iPhone half is written but has never been compiled (needs a Mac), and neither has run on a phone. Until an app installs it the answer is "cannot know" and nothing changes. `web/tests/app-audio-plugin.test.ts` keeps the names in step. |
 | Page code without Node | `web/tsconfig.browser.json` | Done: a stray `process`/`Buffer` in page code fails the type check, not the app. |
 | Launch screens | `web/build/splash.ts`, `web/public/splash/` | Reusable as the app's launch images. |
 | Account deletion, report and block in chat | Settings, chat | Already built. Both stores require these for apps with accounts and chat. |
 
 ## Where this stands (checked 2026-12-13)
 
-There are **no app projects yet**: no `apps/` folder, no Xcode or Android Studio project, nothing
-submitted to either store. Step 1 below (the two developer accounts) is the owner's and has not been
+There are **no app projects yet**: `apps/` holds only the audio plugin (`apps/futasaku-audio/`,
+2026-12-14), with no Capacitor project, no Xcode or Android Studio project, and nothing submitted
+to either store. Step 1 below (the two developer accounts) is the owner's and has not been
 done, and every later step waits on it. What exists and is kept current is the web side of the
 bridge (the table above, all covered by `web/tests/platform.test.ts`) and the **Home Screen app**
 (the website installed from the browser's Share menu): its manifest, icons, 40 launch images
@@ -70,7 +71,15 @@ bridge (the table above, all covered by `web/tests/platform.test.ts`) and the **
    `AVAudioSession.silenceSecondaryAudioHintNotification` (Apple's own rule for a game's
    soundtrack). Android: `AudioManager.isMusicActive()`, taken at launch and in `onResume` before
    the game's own sound restarts, because that call also counts the game's own sound. The page side
-   and its rules are already built and tested; none of the native part exists or has been tried.
+   and its rules are built and tested. The native part is written as a local Capacitor 9 plugin in
+   `apps/futasaku-audio/` (2026-12-14; its README says how an app adds it). The Android half
+   compiles against Capacitor 9.2.0, passes its 25 unit tests, and a throwaway Capacitor app built
+   with it inside. The iPhone half has only been syntax-checked, never compiled against Apple's
+   SDK. Nothing has been tried on a phone. On Android the plugin reads `isMusicActive()` at launch
+   and on the way back from a real stop (not after a mere pause, nor a stop under 2 seconds) and
+   answers from memory in between, so music started while the game stays on screen is noticed on
+   the next return. On iPhone the event is also sent each time the app comes back to the front
+   (the system's own notice may not reach a WebView app; only a phone can show).
 8. **Builds.** Android builds on Linux CI. iPhone builds need a Mac: GitHub Actions' macOS runners
    (or a cloud Mac service) build, sign and upload to TestFlight.
 9. **Store listing:** privacy labels (what PRIVACY already says), age rating 13+, screenshots (the

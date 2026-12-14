@@ -1,0 +1,29 @@
+# Nothing built or downloaded is ever committed from this folder.
+node_modules/
+dist/
+
+# Android
+build/
+.gradle/
+.idea/
+*.iml
+local.properties
+*.apk
+*.aar
+*.class
+*.log
+captures/
+.externalNativeBuild/
+.cxx/
+
+# iPhone
+.build/
+.swiftpm/
+Pods/
+Podfile.lock
+Package.resolved
+DerivedData/
+xcuserdata/
+/Packages
+
+.DS_Store
