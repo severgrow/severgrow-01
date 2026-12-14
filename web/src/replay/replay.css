@@ -236,10 +236,13 @@
 #replay .rp-notch,
 #replay .rp-moment {
   position: absolute;
-  /* the lane: from 14px above the bar's box to 7px above its centre line */
-  top: -14px;
-  height: 29px;
-  width: 24px;
+  /* A 44px key (a finger's size): from 29px above the bar's box to 7px above its centre line. The
+     ink (the diamond and its hairline) hangs from the key's foot, so it sits where it always did;
+     only the room a finger has grew, upward and sideways. Two neighbours may overlap: the player
+     gives a press to the pin whose ink is nearest (nearest-pin.ts). */
+  top: -29px;
+  height: 44px;
+  width: 44px;
   translate: -50% 0;
   padding: 0;
   border: 0;

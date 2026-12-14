@@ -20,6 +20,7 @@ import type { Player } from '../../../src/engine/index.js';
 import type { ReplayHighlight, ReplayModel, ReplayTurningPoint, Strike } from './timeline.js';
 import { boardAtIndex, frameAtTime, seekTo } from './seek.js';
 import { REPLAY_CSS } from './replay-css.js';
+import { nearestPin } from './nearest-pin.js';
 import { posterFor, warmReplayFilm } from './poster.js';
 import { ledFrameUrl, ledPlateLayout, paintLedScore } from './led-plate.js';
 import { paintStrike, STRIKE_TIMING } from './strike.js';
@@ -239,7 +240,7 @@ export const mountReplay = (deps: ReplayDeps): ReplayHandle => {
   scrub.append(track, knob);
   // THE TURNING POINT: one small notch where the biggest cut landed (a sibling of the slider, so
   // it is its own button and does not fight the drag). Its tick is drawn at the exact percent; the
-  // pseudo-element widens the touch target to 44px without moving the ink.
+  // key around it is 44px, and where two keys overlap `pinForPress` gives the press to the nearer.
   const turnMark = document.createElement('button');
   turnMark.type = 'button';
   turnMark.className = 'rp-notch';
@@ -813,9 +814,26 @@ export const mountReplay = (deps: ReplayDeps): ReplayHandle => {
 
   // THE TURNING POINT: seek to the biggest cut and pause there, so the player is looking at the
   // moment it turned. A second press carries on from that beat (the replay's own clock).
+  /**
+   * The pins are 44px keys and may overlap. A finger's or a mouse's press belongs to the pin whose
+   * ink is nearest, whichever key the browser handed it to; a keyboard's press (no position) and
+   * the press this passes on stay with their own key. True when the press was passed on.
+   */
+  const pinForPress = (event: MouseEvent, pressed: HTMLElement): boolean => {
+    if (event.detail === 0) return false;
+    const pins = [...moments.children, ...(turnMark.hidden ? [] : [turnMark])] as HTMLElement[];
+    const centre = (pin: HTMLElement) => {
+      const box = pin.getBoundingClientRect();
+      return box.left + box.width / 2;
+    };
+    const meant = pins[nearestPin(event.clientX, pins.map(centre))];
+    if (!meant || meant === pressed) return false;
+    meant.click();
+    return true;
+  };
   turnMark.addEventListener('click', (event) => {
     event.stopPropagation();
-    if (!model?.turningPoint) return;
+    if (!model?.turningPoint || pinForPress(event, turnMark)) return;
     jumpTo(model.turningPoint.frame, turnMark);
   });
 
@@ -1116,6 +1134,7 @@ export const mountReplay = (deps: ReplayDeps): ReplayHandle => {
       mark.title = label;
       mark.addEventListener('click', (event) => {
         event.stopPropagation();
+        if (pinForPress(event, mark)) return;
         jumpTo(moment.frame, mark);
       });
       moments.append(mark);
@@ -1307,7 +1326,20 @@ export const mountReplay = (deps: ReplayDeps): ReplayHandle => {
     hexUnits = null;
     layoutStage();
   };
-  const brandWatch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => layoutStage());
+  // A size the observer reports is acted on in the NEXT FRAME, never inside the observer: laying the
+  // stage out moves and resizes the board this observer watches, and a resize made inside the
+  // callback is one the browser cannot deliver in that pass (WebKit: "ResizeObserver loop completed
+  // with undelivered notifications", a page error on iPhones; seen on the Replay 2026-12-14). Any
+  // number of reports in a pass ask for one frame, and a closed Replay asks for none.
+  let stageQueued = 0;
+  const stageSoon = (): void => {
+    if (stageQueued || root.hidden) return;
+    stageQueued = requestAnimationFrame(() => {
+      stageQueued = 0;
+      layoutStage();
+    });
+  };
+  const brandWatch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(stageSoon);
   brandWatch?.observe(boardBox);
 
   const close = (): void => {
