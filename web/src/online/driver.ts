@@ -17,6 +17,7 @@ import { createNoopChannel } from './channel.js';
 import { onlinePerspective } from './perspective.js';
 import type { Perspective } from './perspective.js';
 import { newRequestId, submitWithRetries } from './retries.js';
+import { playerWords } from './error-words.js';
 import { createSyncEngine } from './sync.js';
 import { subscribeOpponentStatus } from './live/opponent-status.js';
 import type { SyncEngine, ViewReason } from './sync.js';
@@ -460,7 +461,7 @@ export const createOnlineDriver = (options: OnlineDriverOptions): OnlineDriver =
         }
         return { ok: true };
       } catch (error) {
-        const message = error instanceof Error ? error.message : ONLINE.errResignFailed;
+        const message = playerWords(error, ONLINE.errResignFailed);
         return { ok: false, message };
       }
     },

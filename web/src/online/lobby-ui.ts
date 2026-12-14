@@ -46,7 +46,7 @@ import type { SeedWallet } from '../../../server/src/seeds/types.js';
 
 import {
   findTap,
-  friendlyJoinError,
+  joinErrorWords,
   matchPollVerdict,
   inviteLink,
   continuedMatchAfterSearch,
@@ -1469,7 +1469,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
           await reloadMatches();
           return;
         }
-        notice('online-join-notice', error instanceof DuelError ? friendlyJoinError(error.code) : errorMessage(error));
+        notice('online-join-notice', errorMessage(error));
       }
     });
   };
@@ -2034,8 +2034,4 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const errorMessage = (error: unknown) => {
-  if (error instanceof DuelError) return friendlyJoinError(error.code) || error.message;
-  if (error instanceof Error) return error.message;
-  return ONLINE.errGeneric;
-};
+const errorMessage = (error: unknown) => joinErrorWords(error);

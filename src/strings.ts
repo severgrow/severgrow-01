@@ -322,6 +322,8 @@ export const ONLINE = Object.freeze({
   errDbBusy: 'The duel service is briefly busy. Try again in a moment.',
   errClientTooOld: 'Reload to update FUTASAKU.',
   errGeneric: 'Something went wrong. Try again.',
+  /** The server gave no answer a player could read: a dead connection, or a gateway's bare status. */
+  errNoAnswer: 'The FUTASAKU server did not answer just now. Try again in a moment.',
   errNoApi: 'Online play is not configured in this build.',
   errStorage: 'This browser blocked storage. Online matches cannot be kept here.',
   /** Score bar: the same two words offline and online read (You : Opponent). */

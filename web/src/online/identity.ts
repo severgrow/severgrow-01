@@ -2,6 +2,7 @@
 import { DuelClient, DuelError, browserStorage } from '../../../server/src/client.js';
 import type { KeyValue } from '../../../server/src/client.js';
 import type { OnlineIdentityRecord } from './types.js';
+import { bareAnswer, playerWords } from './error-words.js';
 
 export const IDENTITY_STORAGE_KEY = 'severgrow.duel.identity.v1';
 /** Storage events expose the raw prefixed key; unrelated writes must never trigger a storage probe. */
@@ -151,9 +152,11 @@ export const createIdentityStore = (options: {
   const createGuest = async (): Promise<IdentityStatus> => {
     try {
       // A guest creation that got NO answer (the real server sometimes leaves one silent; measured
-      // 2026-11-18) is tried once more before the player hears about it. A real answer is final.
+      // 2026-11-18) is tried once more before the player hears about it. So is a gateway's bare
+      // 5xx, which is the server away for a moment and not a refusal (2026-12-13). A real answer
+      // is final.
       const created = await client.createGuest().catch((error: unknown) => {
-        if (error instanceof DuelError) throw error;
+        if (error instanceof DuelError && !(bareAnswer(error) && error.status >= 500)) throw error;
         return client.createGuest();
       });
       const current = peek();
@@ -165,7 +168,7 @@ export const createIdentityStore = (options: {
         kind: created.player.kind,
       });
     } catch (error) {
-      const message = error instanceof DuelError ? error.message : CREATE_FAILED_MESSAGE;
+      const message = playerWords(error, CREATE_FAILED_MESSAGE);
       return { ok: false, reason: 'create_failed', message };
     }
   };

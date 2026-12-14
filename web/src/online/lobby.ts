@@ -5,6 +5,8 @@ export type { MatchStatus };
 import { formatRemaining } from './clock.js';
 import { PARKED_OFFER_MS, publicAppOrigin } from './config.js';
 import { ONLINE } from '../../../src/strings.js';
+import { DuelError } from '../../../server/src/client.js';
+import { bareAnswer } from './error-words.js';
 
 export const WARN_LAST_MS = 2 * 3_600_000; // last 2 hours (P-12)
 
@@ -290,6 +292,17 @@ export const friendlyJoinError = (code: string): string => {
     default:
       return ONLINE.errGeneric;
   }
+};
+
+/**
+ * What the lobby says for any failed tap: the line for a code it knows, "no answer" for a dead
+ * connection or an answer that carried no sentence, the plain line for anything else. Never an
+ * error's own text (web/tests/error-words.test.ts).
+ */
+export const joinErrorWords = (error: unknown): string => {
+  if (bareAnswer(error) || (error instanceof Error && !(error instanceof DuelError))) return ONLINE.errNoAnswer;
+  if (error instanceof DuelError) return friendlyJoinError(error.code);
+  return ONLINE.errGeneric;
 };
 
 export const matchStatusLabel = (status: MatchStatus): string => {

@@ -4,6 +4,8 @@ import { DuelClient, DuelError } from '../../../server/src/client.js';
 import type { Action } from '../../../src/engine/index.js';
 import type { MatchViewPayload, SubmitActionResponse } from '../../../server/src/protocol.js';
 import { CURRENT_RULES_VERSION } from '../../../src/engine/index.js';
+import { ONLINE } from '../../../src/strings.js';
+import { bareAnswer } from './error-words.js';
 
 export type SubmitOutcome =
   | { ok: true; response: SubmitActionResponse }
@@ -141,7 +143,9 @@ export const submitWithRetries = async (options: RetrySubmitOptions): Promise<Su
     return {
       ok: false,
       code: lastError.code,
-      message: lastError.message,
+      // An answer with no sentence from the server is never shown raw: the server away for a
+      // moment reads as the dead connection does, anything else as a turn that did not go through.
+      message: bareAnswer(lastError) ? (isTransient(lastError) ? 'Reconnecting' : ONLINE.errTurnFailed) : lastError.message,
       keepDraft: isTransient(lastError),
     };
   }
