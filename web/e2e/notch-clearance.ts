@@ -153,7 +153,7 @@ for (const phone of PHONES) {
   await open('Settings', '#sheet-settings', () => page.click('#menu-settings'));
   await open('Tutorial list', '#sheet-tutorial', async () => { await page.evaluate(() => { document.getElementById('sheet-settings')!.scrollTop = 0; }); await page.click('#settings-tutorial'); });
   await home();
-  await open('Report a problem (menu)', '.fb-glass:not([hidden])', () => page.locator('text=FEEDBACK').first().click());
+  await open('Report a problem (menu)', '.fb-glass:not([hidden])', () => page.locator('#menu-beta button').click());
   await home();
   await open('PLAY menu', '#play-menu', () => page.click('#menu-play'));
   await open('Practice match', '#levels', () => openMenuEntry(page, 'menu-new'));
