@@ -228,6 +228,11 @@ jobs:
           - { suite: notch-clearance, artifact: futa05-sphere }
           - { suite: eight-details, artifact: futa05-sphere }
           - { suite: eight-details-ios, artifact: futa05-sphere }
+          # First-visit pass (2026-12-14): on a slow connection the planet's ground is worked out in a
+          # worker while the game downloads; on a fast one, or when that cannot happen, the globe is
+          # drawn exactly as before.
+          - { suite: sphere-warm, artifact: futa05-sphere }
+          - { suite: sphere-warm-ios, artifact: futa05-sphere }
           - { suite: light-kit, artifact: futa05-sphere }
           # Performance pass (2026-12-05): the stars behind the menus are drawn on screen, never copied.
           - { suite: space-backdrop, artifact: futa05-sphere }

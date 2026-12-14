@@ -6,7 +6,7 @@ import { FEEDBACK, PRIVACY } from '../src/strings.js';
 import { TERMS } from './src/terms.js';
 import { writePrivacyPage, writeTermsPage } from './build/privacy-page.js';
 import { inlineCss } from './build/inline-css.js';
-import { launchPreloads } from './build/launch-preload.js';
+import { entryFile, inlineStarter, launchPreloads } from './build/launch-preload.js';
 import { inlineAsset } from './build/inline-assets.js';
 import { contentVersion, versionHeadAssets, versionManifestIcons } from './build-asset-versions.js';
 import { duelApiUrlFrom, duelRegionFrom } from './src/online/config.js';
@@ -103,7 +103,15 @@ export default defineConfig({
     // files and everything those import at once (build/launch-preload.ts says why that matters).
     const tags = launchPreloads(context.bundle??{}, /\/(?:sphere\/planet|online\/lobby-ui)\.ts$/, file=>html.includes(`href="./${file}"`))
       .map(file=>({tag:'link',attrs:{rel:'modulepreload',href:`./${file}`},injectTo:'head' as const}));
-    return {html,tags};
+    // On a slow connection the planet's ground is worked out in a worker while the game's files
+    // are still arriving (src/sphere/warm-entry.ts starts it; src/sphere/sphere-warm.ts tells the
+    // whole story). Its code is written into the end of the document and its file is dropped:
+    // build/launch-preload.ts says why it must not be one more download.
+    const warm = context.path==='/index.html' ? entryFile(context.bundle??{}, /\/sphere\/warm-entry\.ts$/) : null;
+    const starter = warm ? context.bundle?.[warm] : undefined;
+    const page = starter?.type==='chunk' ? inlineStarter(html, starter.code) : html;
+    if (warm && starter?.type==='chunk') delete context.bundle![warm];
+    return {html:page,tags};
   } } }, { name: 'strip-html-comments', transformIndexHtml: { order:'post', handler(html) {
     // THE SHIPPED DOCUMENT IS ~30 KB OF COMMENTS (29% of the file: 104 comments, 28,681 bytes). The
     // HTML is the one resource every visitor waits for before any script, style or font can start,
@@ -182,7 +190,10 @@ export default defineConfig({
     // THE CLIP STUDIO is a hidden /test marketing surface: its own page and its own entry, built
     // only on the staging channels. The live root and the locked 0.4 line never contain it.
     ...(clipBuild
-      ? { rollupOptions: { input: { main: fileURLToPath(new URL('index.html', import.meta.url)), clip: fileURLToPath(new URL('clip/index.html', import.meta.url)) } } }
+      ? { rollupOptions: { input: { main: fileURLToPath(new URL('index.html', import.meta.url)), clip: fileURLToPath(new URL('clip/index.html', import.meta.url)),
+          // The live game's page also carries one small starter of its own (sphere/warm-entry.ts):
+          // built as an entry here, written into the document and dropped as a file (see above).
+          ...(process.env.CHANNEL === 'futa05' ? { 'sphere-warm': fileURLToPath(new URL('src/sphere/warm-entry.ts', import.meta.url)) } : {}) } } }
       : {}),
     // Which files may be baked into code as text: build/inline-assets.ts (brand marks, fonts on the
     // live game and the board's pictures never are).

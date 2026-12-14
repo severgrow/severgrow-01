@@ -16,8 +16,12 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
-/** The pages' own scripts (web/index.html, web/art/index.html, web/content/index.html, web/clip/index.html). */
-const ENTRIES = ['web/src/main.ts', 'web/src/art-lab/main.ts', 'web/content/entry.ts', 'web/src/clip/main.ts'];
+/**
+ * The pages' own scripts (web/index.html, web/art/index.html, web/content/index.html, web/clip/index.html),
+ * and the live game's starter: an entry of its own in the build, whose code is written into the end
+ * of the game's document (web/vite.config.ts, web/build/launch-preload.ts). The game never imports it.
+ */
+const ENTRIES = ['web/src/main.ts', 'web/src/art-lab/main.ts', 'web/content/entry.ts', 'web/src/clip/main.ts', 'web/src/sphere/warm-entry.ts'];
 
 /** Files that may stay unreachable from a page, each with its reason. */
 const ALLOWED: Record<string, string> = {
@@ -76,6 +80,12 @@ describe('every module under web/src is loaded by a page', () => {
     for (const e of ENTRIES) expect(existsSync(resolve(ROOT, e)), e).toBe(true);
   });
 
+  it('the starter is an entry because the build makes it one, not because this list says so', () => {
+    const config = readFileSync(resolve(ROOT, 'web/vite.config.ts'), 'utf8');
+    expect(config).toMatch(/'sphere-warm': fileURLToPath\(new URL\('src\/sphere\/warm-entry\.ts', import\.meta\.url\)\)/);
+    expect(config).toMatch(/inlineStarter\(html, starter\.code\)/);
+  });
+
   it('no file is kept alive only by its tests', () => {
     const seen = reachable();
     const orphans = walk(resolve(ROOT, 'web/src'))
@@ -95,5 +105,8 @@ describe('every module under web/src is loaded by a page', () => {
     expect(reachedFrom(file, "new Worker(new URL('../bot.worker.ts', import.meta.url))")).toEqual([resolve(ROOT, 'web/src/bot.worker.ts')]);
     expect(reachedFrom(file, "const m = await import('./sound.js');")).toEqual([resolve(ROOT, 'web/src/ui/sound.ts')]);
     expect(reachedFrom(file, "import type { X } from './sound.js';")).toEqual([resolve(ROOT, 'web/src/ui/sound.ts')]);
+    // a worker whose code rides inside the file that starts it
+    const starter = resolve(ROOT, 'web/src/sphere/warm-entry.ts');
+    expect(reachedFrom(starter, "import SphereWorker from './sphere.worker.ts?worker&inline';")).toEqual([resolve(ROOT, 'web/src/sphere/sphere.worker.ts')]);
   });
 });

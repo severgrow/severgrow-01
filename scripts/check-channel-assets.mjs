@@ -151,6 +151,33 @@ if (channel === 'futa04' || channel === 'futa05') {
     assert(lobby.length > 0, 'the page no longer asks early for the lobby');
     assert(Math.max(...lobby) > 20_000, 'the page asks early only for a pointer at the lobby, not for its code');
   }
+  // THE PLANET'S GROUND IS STARTED BY THE PAGE ITSELF (first-visit pass, 2026-12-14). On a slow
+  // connection a worker lays out the planet's tiles while the game's files are still arriving
+  // (web/src/sphere/warm-entry.ts; the story is in web/src/sphere/sphere-warm.ts). On the built page:
+  // the starter is there on the live game's channel and nowhere else; it is WRITTEN INTO THE
+  // DOCUMENT, never a file of its own (one more early download reorders every other one: on a
+  // server that shares a slow link evenly the first paint came 0.45 s later for a 2 kB file) and
+  // never a second `<script type="module" src>` (the first such tag is how the page, the offline
+  // worker and this check name the build); it is the LAST thing in the body, so no byte and no
+  // download before it moves; it carries the worker's code inside it; and it stands alone.
+  const moduleScripts = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="[^"]+"/g)];
+  assert(moduleScripts.length === 1, `index.html has ${moduleScripts.length} module scripts with a src: the build is named by exactly one`);
+  const starters = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].filter(m => m[1].includes('__futasakuGround'));
+  const strayFiles = names.filter(n => /sphere-warm|sphere\.worker|warm-entry/.test(n));
+  if (channel === 'futa05') {
+    assert(starters.length === 1, `index.html carries the planet's ground starter ${starters.length} times, not once`);
+    const [tag, starter] = starters[0];
+    assert(strayFiles.length === 0 && !/sphere-warm|warm-entry/.test(html), `the planet's ground starter became a file to download again (${strayFiles.join(', ') || 'named in index.html'})`);
+    assert(/^\s*<\/body>\s*<\/html>\s*$/.test(html.slice(starters[0].index + tag.length)), 'the planet\'s ground starter is not the last thing in the body: something now waits behind it');
+    assert(/new Worker\(/.test(starter) && /Blob\(/.test(starter), 'the planet\'s ground starter does not carry its worker\'s code inside it');
+    assert(starter.length < 12_000, `the planet's ground starter is ${starter.length} bytes: it must stay small`);
+    assert(!/\bimport\s*[({"'.]|\bexport\s*[{*]/.test(starter), 'the planet\'s ground starter imports or exports: it must stand alone');
+    assert(starter.startsWith('(function(){"use strict";') && starter.endsWith('})()'), 'the planet\'s ground starter is not closed in a function of its own: its names would leak onto the page');
+    const planet = names.filter(n => /^planet-[\w-]+\.js$/.test(n)).map(n => readFileSync(`${dir}/assets/${n}`, 'utf8'));
+    assert(planet.some(code => code.includes('__futasakuGround')), 'the planet no longer looks for the ground the starter leaves');
+  } else {
+    assert(starters.length === 0 && strayFiles.length === 0, `${channel} has no planet: it must not carry the planet's ground starter`);
+  }
 }
 
 console.log(`${channel}: asset isolation passed (${names.length} files)`);

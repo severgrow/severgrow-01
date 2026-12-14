@@ -216,6 +216,10 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
     travelling selector plate, the turn lamp's strike and afterglow, the Blitz clock's light-only tick,
     keys dealt onto a sheet, the Planet's SCANNING / NO MAP display with its Try again key, the rolling
     Seeds balance and the grain's one frame per cut; and that none of them moves under Reduce motion),
+    sphere-warm(-ios) (first-visit pass, 2026-12-14: on a slow connection the planet's ground is
+    worked out in a worker while the game downloads, the globe is drawn from it and the worker is
+    ended; on a fast connection no worker is started; and the globe is drawn exactly as before when
+    the worker's file cannot be fetched or answers late),
     light-kit (owner, 2026-12-13: every menu and window key is lit on its top edge, shaded below and
     casts downwards; a pressed key is only shade; key words and titles are printed; text fields are
     slots; a window still has its one soft shadow and no edge; none of it is a filter or an animation).

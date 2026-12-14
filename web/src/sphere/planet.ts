@@ -24,6 +24,7 @@ import { latticeUp, tileFace } from './tile-face.js';
 import { menuDiscRadius } from '../player/planet-lockup.js';
 import { claimSpace, DRIFT_PX_PER_MS, DRIFT_Y_SHARE, freeSpace, spaceDrift } from './space.js';
 import { buildSphere, homeQuat, latticeMap, pickCell, unit, type Sphere, type V3 } from './geometry.js';
+import { takeWarmedSphere } from './sphere-warm.js';
 import { arcQuat, inverse, multiply, rotate, slerp, type Quat } from './rotation.js';
 import { groundOf, KIND, tileForCell, type Ground, type GroundInput } from './ground.js';
 import { PlanetRenderer, EYE, discRadius, projection, type Frame } from './renderer.js';
@@ -134,6 +135,9 @@ const easeInOut = (t: number) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
+  // The ground a worker laid out while the page was starting, when it has arrived (sphere-warm.ts);
+  // `buildSphere` then hands that one over, and builds it here exactly as before when it has not.
+  takeWarmedSphere();
   const sphere: Sphere = buildSphere();
   const map = latticeMap(sphere);
   // THE VIEW'S UP: the home cell's own north, so a drag feels aligned with the map's rows. It is also

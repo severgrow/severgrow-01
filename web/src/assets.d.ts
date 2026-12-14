@@ -21,3 +21,9 @@ declare module '*.webp' {
 }
 
 declare module '*.css' {}
+
+// A worker whose code rides inside the file that starts it (import W from './x.worker.ts?worker&inline')
+declare module '*?worker&inline' {
+  const WorkerConstructor: new () => Worker;
+  export default WorkerConstructor;
+}

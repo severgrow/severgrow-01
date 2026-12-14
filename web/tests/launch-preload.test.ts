@@ -7,7 +7,7 @@
 // nobody noticed. The choice is now a function with a test: the wanted modules' files AND
 // everything those files import at once.
 import { describe, expect, it } from 'vitest';
-import { launchPreloads } from '../build/launch-preload.js';
+import { entryFile, inlineStarter, launchPreloads } from '../build/launch-preload.js';
 
 const chunk = (fileName: string, facadeModuleId: string | null, imports: string[] = []) =>
   ({ type: 'chunk' as const, fileName, facadeModuleId, imports });
@@ -49,5 +49,69 @@ describe('what the built page asks for early', () => {
   it('a file named in an import that the bundle does not hold is skipped, not invented', () => {
     const odd = { a: chunk('assets/planet-1.js', '/repo/web/src/sphere/planet.ts', ['assets/gone.js']) };
     expect(launchPreloads(odd, WANTED, () => false)).toEqual(['assets/planet-1.js']);
+  });
+});
+
+// THE PAGE'S OWN STARTER (first-visit pass, 2026-12-14): on a slow connection the planet's ground is
+// worked out in a worker while the game downloads (src/sphere/warm-entry.ts). The build finds that
+// entry's code and writes it into the end of the document; it is never one more file to download.
+describe('the page\'s own starter: found in the build', () => {
+  const WARM = /\/sphere\/warm-entry\.ts$/;
+  it('is the chunk that stands for the starter', () => {
+    expect(entryFile({
+      a: chunk('assets/main-1.js', '/repo/web/src/main.ts'),
+      b: chunk('assets/sphere-warm-1.js', '/repo/web/src/sphere/warm-entry.ts', ['assets/geom-1.js']),
+      c: chunk('assets/geom-1.js', null),
+      d: { type: 'asset' as const, fileName: 'assets/style-1.css' },
+    }, WARM)).toBe('assets/sphere-warm-1.js');
+  });
+  it('is nothing on a build without it', () => {
+    expect(entryFile({ a: chunk('assets/main-1.js', '/repo/web/src/main.ts') }, WARM)).toBeNull();
+    expect(entryFile({}, WARM)).toBeNull();
+  });
+});
+
+describe('the page\'s own starter: written into the end of the document', () => {
+  const PAGE = '<!doctype html>\n<html>\n  <head>\n    <script type="module" src="./assets/main-1.js"></script>\n  </head>\n  <body>\n    <div id="app"></div>\n  </body>\n</html>\n';
+  const CODE = 'const s=`x`;setTimeout(()=>{globalThis.__futasakuGround={}},400);\n';
+
+  it('goes last in the body, as a plain script of its own that leaks no names', () => {
+    const page = inlineStarter(PAGE, CODE);
+    expect(page).toBe(PAGE.replace('  </body>', '  <script>(function(){"use strict";const s=`x`;setTimeout(()=>{globalThis.__futasakuGround={}},400);})()</script>\n  </body>'));
+  });
+
+  it('changes nothing before it: every byte of the page up to the end of the body is as it was', () => {
+    const page = inlineStarter(PAGE, CODE);
+    const upTo = PAGE.lastIndexOf('</body>');
+    expect(page.slice(0, upTo)).toBe(PAGE.slice(0, upTo));
+    expect(page.endsWith(PAGE.slice(upTo))).toBe(true);
+    // The page still names its build by its one module script.
+    expect(page.match(/<script\b[^>]*type="module"/g)).toHaveLength(1);
+  });
+
+  it('keeps `$` and backticks in the code as written', () => {
+    const code = 'const a=`${1}$&$1`;';
+    expect(inlineStarter(PAGE, code)).toContain('"use strict";const a=`${1}$&$1`;})()');
+  });
+
+  it('refuses code that could end its own tag, or that does not stand alone', () => {
+    expect(() => inlineStarter(PAGE, 'const a="</script>";')).toThrow(/end its own script tag/);
+    expect(() => inlineStarter(PAGE, 'const a="</SCRIPT >";')).toThrow(/end its own script tag/);
+    expect(() => inlineStarter(PAGE, 'const a="<!--";')).toThrow(/end its own script tag/);
+    expect(() => inlineStarter(PAGE, 'import{a}from"./geom-1.js";a()')).toThrow(/stand alone/);
+    expect(() => inlineStarter(PAGE, 'import"./geom-1.js";')).toThrow(/stand alone/);
+    expect(() => inlineStarter(PAGE, 'const m=import("./x.js");')).toThrow(/stand alone/);
+    expect(() => inlineStarter(PAGE, 'const u=import.meta.url;')).toThrow(/stand alone/);
+    expect(() => inlineStarter(PAGE, 'const a=1;export{a};')).toThrow(/stand alone/);
+    expect(() => inlineStarter(PAGE, 'export default 1;')).toThrow(/stand alone/);
+    expect(() => inlineStarter(PAGE, '  \n')).toThrow(/empty/);
+  });
+
+  it('refuses a page with nowhere to put it', () => {
+    expect(() => inlineStarter('<html><head></head></html>', CODE)).toThrow(/no <\/body>/);
+  });
+
+  it('words like "imported" or "exports" inside the code are not imports', () => {
+    expect(() => inlineStarter(PAGE, 'const imported=1,exports_=2,important="export";')).not.toThrow();
   });
 });

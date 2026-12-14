@@ -50,9 +50,16 @@ const FACES = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5,
 /** The face the world sits on (owner: "a random spot of the sphere"). Fixed, so it never moves. */
 const HOME_FACE = 13;
 
-const built = new Map<number, Sphere>();
+/**
+ * The grounds this thread already holds, by size: `buildSphere` reads and fills it. Exported for ONE
+ * caller, the page (web/src/sphere/geometry.ts, `adoptSphere`), which may be handed a ground that a
+ * worker built with this same function while the game's files were still arriving (measured
+ * 2026-12-14). Nothing else may write here: every entry must be exactly `buildSphere`'s own answer
+ * for its number, because the tiles, ids and neighbours are the ones the server's rules use.
+ */
+export const builtSpheres = new Map<number, Sphere>();
 export const buildSphere = (n = PLANET_FREQUENCY): Sphere => {
-  const cached = built.get(n);
+  const cached = builtSpheres.get(n);
   if (cached) return cached;
   const points: V3[] = [], keys: string[] = [], ids = new Map<string, number>(), triangles: number[][] = [];
   const vertex = (p: V3, key: string) => {
@@ -140,7 +147,7 @@ export const buildSphere = (n = PLANET_FREQUENCY): Sphere => {
     if (edge) edge[3] = cell.index; else shared.set(key, [a, b, cell.index, -1]);
   }
   const sphere = { frequency: n, cells, corners, edges: [...shared.values()] };
-  built.set(n, sphere);
+  builtSpheres.set(n, sphere);
   return sphere;
 };
 

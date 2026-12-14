@@ -2421,3 +2421,122 @@ own walk of every screen and suite, not a change to slip in beside others. A sec
 of the same gain was found and not taken for the same reason: building the globe WHILE the game's
 code downloads (the processor is idle for most of that time), which means mounting the Planet
 before the lobby that owns it, inside the protected Planet code.
+
+## 2026-12-14: first visit, the planet's ground worked out while the game downloads (on /test only; measured)
+
+**The question.** The pass above ended on a second route that was not taken: use the seconds in
+which a slow connection is still delivering the game's code, and the processor has nothing to do,
+for the globe. The owner asked for it as a trial on /test, to be kept only if the cover lifts
+sooner and nothing else gets slower. Same method as above (the built files gzipped, Slow 4G
+1.6 Mbps / 150 ms, 4x CPU and 1x, no cache, no service worker, 390×844, software graphics);
+every comparison below alternates the two builds on the same machine (A B B A), medians of five
+visits per cell, the mean of the cells shown.
+
+**Where the time between "ready" and the globe goes** (a processor profile of that second, 4x):
+mounting the Planet is 0.98 s, and 0.52 s of it is `buildSphere()`, the layout of the 5,762 tiles
+(forty rounds of springs over the whole sphere), in one stall of the page's own thread; the
+renderer's set-up is 0.39 s. `buildSphere()` needs no page, no network and no player, only its own
+number, and its answer crosses between threads unchanged (188 ms to build in Node on this machine,
+14 ms to unpack a copy, 1.6 MB packed).
+
+**What is on /test now.** A few lines at the very end of the document (4.1 kB, 2.1 kB over the
+wire; `web/src/sphere/warm-entry.ts`, `warm-slot.ts`) look once, 0.4 s after they run: has the
+game's main script arrived? If it has (a fast connection, a return visit with the files saved),
+nothing is started and nothing differs from before. If it has not, one worker lays out the ground
+and leaves its answer, still packed, in one named place; the worker is ended at once. When the
+globe mounts, `takeWarmedSphere()` (`web/src/sphere/sphere-warm.ts`) unpacks it into the same
+memory `buildSphere()` reads (`adoptSphere`, `web/src/sphere/geometry.ts`), and the globe's own
+`buildSphere()` then costs nothing. The server is built from the same geometry file, so the
+hand-over lives on the page's side: that file only exports the memory `buildSphere()` already
+kept, and the server's bundle (`supabase/functions/duel/bundle.ts`) rebuilds byte for byte the
+same, so nothing is redeployed. Nothing waits for the worker: no answer yet, a browser that
+starts no workers, or an answer that is not this build's ground, and the globe builds its ground
+exactly as before; an answer that arrives late is dropped unread, and one that no globe ever takes
+is let go after five minutes. Only the live game's channel carries the starter; the locked 0.4
+line has none.
+
+**Measured, this design against the build before it:**
+
+| Slow 4G, first visit | globe paints | cover starts to fade | cover gone | ready | first paint |
+| --- | --- | --- | --- | --- | --- |
+| slow phone (4x), files in priority order | 6,794 → 6,321 ms | 6,902 → 6,513 | 7,961 → 7,617 | 5,084 → 5,117 | 1,380 → 1,372 |
+| normal phone (1x), files in priority order | 5,198 → 5,116 | 5,348 → 5,283 | 6,422 → 6,298 | 4,626 → 4,631 | 1,144 → 1,146 |
+| slow phone (4x), one connection, link shared evenly | 6,813 → 6,537 | 6,982 → 6,740 | 8,042 → 7,768 | 5,382 → 5,432 | 3,117 → 2,874 |
+| normal phone (1x), one connection, link shared evenly | 5,644 → 5,413 | 5,793 → 5,555 | 6,808 → 6,599 | 4,991 → 4,952 | 3,038 → 2,872 |
+
+- The menu's globe paints 0.08–0.47 s sooner and the cover is gone 0.12–0.34 s sooner; the longest
+  single stall of the page on the way to the menu falls from 959 to 543 ms (4x).
+- Ready and first paint do not move beyond the spread between cells (ready ±0.1 s at 4x; first
+  paint in the last two rows lands at either 2.6 or 3.1 s in BOTH builds, see the second model
+  below). The document is 2.1 kB longer, which is 0.01 s of this link.
+- **A fast connection** (no throttling, 1x, seven visits per cell): no worker was started in any
+  visit; ready 370 → 372 ms, cover gone 393 → 393, globe 962 → 958. Nothing differs.
+- **The code as committed**, measured once more after the hand-over moved to the page's side (the
+  page's starter is byte for byte the measured one; first row's set-up, old new new old, five
+  visits a cell): globe 6,823 → 6,286 ms, cover starts to fade 6,933 → 6,482, cover gone
+  8,059 → 7,577, ready 5,161 → 5,073, first paint 1,372 → 1,376, longest stall 976 → 529.
+- "Files in priority order" is the local server over HTTP/1.1, where the browser's six connections
+  deliver the stylesheet first. "One connection, link shared evenly" is the same files over HTTP/2
+  from a server that ignores the browser's priorities (`H2=<cert dir>` in the probe): the real
+  site speaks HTTP/2 from a host that is reported to honour priorities, so it should sit near the
+  first model, with the second as the unfavourable case. Neither is the real site.
+
+**Four designs tried before this one, and what each taught:**
+
+1. *Worker started by the game's own code, as a file of its own.* The globe 0.5 s sooner at 4x, but
+   the worker's file queued behind the game's downloads: in one visit of five it started at 5.2 s.
+   So the worker's code rides inside the starter.
+2. *A starter that shares the geometry file with the game.* It could not run until that file and
+   its neighbours had arrived (3.7 s), and handed its answer over in the busiest moment of
+   start-up: ready 0.1 s later. So the starter imports nothing and leaves its answer in a named
+   place.
+3. *The same, started on every visit, the answer unpacked on arrival.* On a fast connection the
+   worker ran beside the game starting and the game was ready 0.05 s LATER (402 / 385 / 351 →
+   437 / 461 / 415 ms). So it starts only while the page is still waiting for the main script, and
+   the answer stays packed until the globe mounts.
+4. *The same as a 2 kB file of its own, asked for first.* With files in priority order: ready
+   0.03 s later at 1x and 0.07 s at 4x (one more request in the queue). With the link shared
+   evenly: the stylesheet arrived 0.5 s later (2,502 → 3,006 ms; the lobby's 66 kB script was now
+   delivered ahead of it) and first paint went from 2,596 to 3,046 ms at 1x and 2,680 to 3,164 ms
+   at 4x, in every cell. One more early download changes the order of all the others. So the
+   starter is written into the END of the document: no file, and no byte or download before it
+   moves.
+
+**What holds it in place.**
+- `web/tests/sphere-warm.test.ts` (30 tests): the ground that crosses threads is exactly
+  `buildSphere()`'s; once taken it is the page's ground (the same object for every caller); a late,
+  wrong-sized or unreadable answer is never taken; the answer is unpacked once, where the globe
+  mounts, and not at all when the page already has its ground; no worker when the main script has
+  arrived; the worker is always ended; an untaken answer is let go; the game's code never starts
+  the worker and shares no file with the starter. Shown to fail with each of the three behaviours
+  broken.
+- `web/tests/launch-preload.test.ts`: the starter goes last in the body, changes no byte before
+  it, and the build refuses one that imports, exports or could end its own tag.
+- `scripts/check-channel-assets.mjs`: the live game's page carries the starter exactly once, as the
+  last thing in the body, with the worker's code inside it and under 12 kB; no starter or worker
+  file exists; the page still has exactly one module script (how the page, the offline worker and
+  the build check name the build); the 0.4 line carries none of it. Shown to fail with the starter
+  missing, no longer last in the body, back as a file, beside a second module script, or not closed
+  in a function of its own.
+- `web/e2e/sphere-warm.ts` and `sphere-warm-ios.ts` (30 checks each, Chromium and WebKit, in CI): a
+  slow connection (the main script held until the answer is in): the globe is drawn from the
+  worker's ground, one worker, ended; a fast connection (the stylesheet held until the main script
+  is listed): no worker ever; a browser that refuses workers; the globe mounting before the answer
+  (the answer held back by the test, then let through late): drawn as before, the late answer not
+  taken. Nothing in it depends on the machine's speed.
+
+**The protected numbers, this build and the one before it back to back** (`performance-lifecycle`
+passes on both; median task ms/s at 390x844, the build before in brackets): Planet at rest 8.5
+(12.2) with 0 frames, 3,000 owned tiles 12.3 (14.1) with 0 frames, menu asleep 4.0 (2.7), idle
+board 10.9 (12.5) with 0 frames, ten round trips 995.8 (995.2). At 1440x900: menu asleep 2.0 (5.7),
+idle board 13.6 (12.4). On a fast connection, which is how every suite loads the game, no worker
+exists at any point, so nothing new can tick, hold a frame or keep a socket; on a slow one the
+worker is ended when it answers (checked in both engines by `sphere-warm`).
+
+**Not known.** No real phone and no real network: the gain on a device is the 0.5 s of
+`buildSphere()` at that device's speed, less 14 ms to unpack. The probe slows only the page's own
+thread, so its worker ran at full speed (0.15 s); on a phone four times slower it would need about
+0.6 s, and the globe does not ask for its ground until the game is ready, three seconds later on
+this link. A connection of middling speed, where the main script lands just after the starter's one look, runs the worker
+beside the game starting: design 3 measured that case as about even (ready 0.05 s later, globe
+0.06 s sooner).
