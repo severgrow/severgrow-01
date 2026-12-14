@@ -147,6 +147,17 @@ try {
       const now=await rects(page);aligned(now,`${name} sort ${i+1}`);
       check(Math.abs(now.piles[0]!.pile.x-x)<1&&Math.abs(now.piles[1]!.pile.x-start.piles[1]!.pile.x)<1,`${name}: sorting keeps both piles anchored`);
     }
+    // The sign's words are written down from BEFORE the draw, so the Grow check below reads what
+    // happened instead of racing it. Measured 2026-12-14: GROW! lights 20-180 ms after the draw and
+    // holds 1.2 s, the score rests for 2.2 s, then the idle re-prompt says GROW! again. The old
+    // check waited for the score and then read it a second time: on a slow CI runner the wait could
+    // see the score left over from Draw, or the second read could land on the re-prompt (CI, once).
+    await page.evaluate(() => {
+      const el = document.getElementById('smart-led-text')!;
+      const seen: string[] = [el.textContent?.trim() ?? '']; (window as any).__ledSeen = seen;
+      new MutationObserver(() => { const now = el.textContent?.trim() ?? ''; if (seen[seen.length - 1] !== now) seen.push(now); })
+        .observe(el, { childList: true, characterData: true, subtree: true });
+    });
     await page.locator('#deck').evaluate(el=>(el as HTMLButtonElement).click()); await waitPhase(page,'ACT');
     await page.locator('#futa04-box > .piles').evaluate(element=>Promise.all(element.getAnimations().map(animation=>animation.finished)));
     const grow=await rects(page);aligned(grow,`${name} Grow`);
@@ -163,8 +174,11 @@ try {
     check(await page.locator('#deck-count,#discard-count').evaluateAll(nodes=>nodes.every(node=>{
       const style=getComputedStyle(node);return style.width==='34px'&&style.height==='18px';
     })),`${name}: counter shells keep the 34×18px coded footprint through Draw transitions`);
-    await page.waitForFunction(()=>document.getElementById('smart-led-text')?.textContent?.trim()==='0:0',undefined,{timeout:4000});
-    check(await page.locator('#smart-led-text').innerText()==='0:0',`${name}: score rests in the LED during Grow`);
+    // Asks for MORE than the old pair of reads: the step word must have shown, and the score must
+    // have come back after it, inside the same four seconds.
+    const restedAfterWord = () => { const seen = (window as any).__ledSeen as string[]; const word = seen.findIndex(value => value !== '0:0'); return word >= 0 && seen.indexOf('0:0', word) > word; };
+    const ledRested = await page.waitForFunction(restedAfterWord,undefined,{timeout:4000}).then(()=>true,()=>false);
+    check(ledRested,`${name}: score rests in the LED during Grow (${JSON.stringify(await page.evaluate(()=>(window as any).__ledSeen))})`);
     if (mobile && height >= 800) {
       // Owner, 2026-11-11: smaller side margins — the camera frames the board's DRAWN rim, so on a tall
       // phone the map reaches within a few px of both screen edges.
