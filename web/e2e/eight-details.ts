@@ -188,6 +188,10 @@ const openPractice = async (page: Page) => {
   check('fader: an arrow key moves it one step of 5', stepped.value === 55 && (await savedSound()).level === 55, `level ${stepped.value}`);
   await dragFader(page, 'sound-fader', 0);
   await page.waitForTimeout(450);
+  // The lamp dies away over 320 ms of the page's own frames. A loaded machine can hold those frames
+  // back (CI 77b65180, the iPhone engine: still fully lit at 450 ms, with the fader already off and
+  // saved), so wait for the dark itself, for at most two seconds, then read everything as before.
+  await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('#sound-fader')!.parentElement!.querySelector('.fader-lamp')!).opacity) === 0, undefined, { timeout: 2000 }).catch(() => undefined);
   const off = await faderNow(page, 'sound-fader');
   const savedOff = await savedSound();
   check('fader: all the way down is off; the lamp goes dark and the level is kept for next time', off.value === 0 && off.off && off.lamp.opacity === 0 && savedOff.on === false && savedOff.level === 55,
