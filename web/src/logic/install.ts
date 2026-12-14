@@ -14,6 +14,7 @@
 // When the game already runs installed (standalone / minimal-ui / iOS standalone) the invitation
 // is never offered.
 
+import { isAppShell } from '../platform/platform.js';
 import { INSTALL_PROMPT_KEY, InstallInvitation, installCopyFor, installVariant } from './install-prompt.js';
 import type { GameOutcome, InstallDesktopCopy, InstallVariant } from './install-prompt.js';
 import { enterSurface, exitSurface } from '../ui/interface-motion.js';
@@ -27,6 +28,8 @@ type NavigatorWithStandalone = Navigator & { standalone?: boolean };
 
 export const isStandalone = (): boolean => {
   const nav = navigator as NavigatorWithStandalone;
+  // An app from the store is already installed: never invite it to add itself to the Home Screen.
+  if (isAppShell()) return true;
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
     window.matchMedia('(display-mode: minimal-ui)').matches ||

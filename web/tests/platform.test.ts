@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { OTHER_AUDIO_EVENT, PUBLIC_ORIGIN, isAppShell, otherAudioPlaying, platformKind, serviceWorkerAllowed, shareBase } from '../src/platform/platform.js';
+import { OTHER_AUDIO_EVENT, PUBLIC_ORIGIN, googleSignInAllowed, isAppShell, otherAudioPlaying, platformKind, serviceWorkerAllowed, shareBase } from '../src/platform/platform.js';
 
 const web = (href: string) => {
   const url = new URL(href);
@@ -35,6 +35,19 @@ describe('the platform seam', () => {
     expect(shareBase(app('ios'))).toBe(PUBLIC_ORIGIN);
     expect(shareBase(app('android', 'https://localhost/'))).toBe(PUBLIC_ORIGIN);
     expect(shareBase({})).toBe(PUBLIC_ORIGIN);
+  });
+
+  it('inside the apps sign-in is by email code only; the website keeps Google (owner 2026-12-14)', () => {
+    expect(googleSignInAllowed(web('https://www.futasaku.com/'))).toBe(true);
+    expect(googleSignInAllowed(app('ios'))).toBe(false);
+    expect(googleSignInAllowed(app('android', 'https://localhost/'))).toBe(false);
+    const mount = readFileSync(join(__dirname, '../src/accounts/mount.ts'), 'utf8');
+    expect(mount).toMatch(/const available = googleOn && googleSignInAllowed\(\);/);
+  });
+
+  it('an app from the store never invites itself onto the Home Screen', () => {
+    const install = readFileSync(join(__dirname, '../src/logic/install.ts'), 'utf8');
+    expect(install).toMatch(/export const isStandalone = \(\): boolean => \{[\s\S]{0,200}if \(isAppShell\(\)\) return true;/);
   });
 
   it('only the website over https registers the service worker', () => {

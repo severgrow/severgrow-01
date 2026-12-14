@@ -199,7 +199,18 @@ try {
   await desktop.screenshot({path:'/tmp/account-polish-shots/email-desktop.png'});
   await desktop.keyboard.press('Escape');await desktop.waitForSelector('#acct-email',{state:'hidden'});
   check('Escape closes and restores keyboard focus',await desktop.locator('#menu-login').evaluate(e=>e===document.activeElement));
-  await desktop.close();googleOn=false;
+  await desktop.close();
+  // INSIDE THE APPS (owner 2026-12-14): Google is on for the website, yet an iPhone or Android app
+  // shell offers the email code only, and never invites itself onto the Home Screen.
+  const shell=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+  // A string, not a function: the test runner's compiled functions call a helper the page lacks.
+  await shell.addInitScript("window.Capacitor={isNativePlatform:function(){return true},getPlatform:function(){return 'ios'}};");
+  const inApp=await shell.newPage();await inApp.goto(origin);await inApp.waitForSelector('#menu-login[data-owned="1"]');await inApp.click('#menu-login');
+  check('in the app: sign-in is the email code, with no Google button',await inApp.locator('#acct-email').isVisible()&&!(await inApp.locator('[data-acct="email-google"]').isVisible())&&(await inApp.locator('.acct-google:visible').count())===0);
+  await inApp.keyboard.press('Escape');await inApp.waitForSelector('#acct-email',{state:'hidden'});
+  await inApp.click('#menu-settings');
+  check('in the app: Settings offers email, not Google',await inApp.locator('[data-acct="settings-email"]').isVisible().catch(()=>false)&&!(await inApp.locator('[data-acct="settings-google"]').isVisible()));
+  await shell.close();googleOn=false;
   enabled=false;const old=await browser.newPage();await old.goto(origin);
   await old.waitForFunction(()=>document.querySelector('#menu-login')?.getAttribute('data-owned')==='1');
   check('old server hides unavailable email option',!(await old.locator('#menu-login').isVisible()));

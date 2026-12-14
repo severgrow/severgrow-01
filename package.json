@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run test",
     "web:dev": "vite --config web/vite.config.ts",
+    "app:build": "node scripts/build-app.mjs",
     "web:build": "vite build --config web/vite.config.ts && node scripts/build-art-lab.mjs && node scripts/build-studio.mjs",
     "admin:dev": "vite --config admin/vite.config.ts",
     "admin:build": "vite build --config admin/vite.config.ts",

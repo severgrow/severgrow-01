@@ -1,4 +1,5 @@
 import { FEATURES } from '../channel.js';
+import { googleSignInAllowed } from '../platform/platform.js';
 import { SIGN_IN_RESUME_KEY, signInGate } from './sign-in-gate.js';
 import { mountSheetViewport } from '../ui/sheet-viewport.js';
 import { authJson } from './email-auth.js';
@@ -715,7 +716,9 @@ export const mountAccounts = async (): Promise<void> => {
   // A verified Google return already has a usable account. Capability discovery can finish later.
   let rememberedEmail = false;
   try { rememberedEmail = kv?.get(EMAIL_ON_KEY) === '1'; } catch { /* blocked storage */ }
-  const [available, emailAvailable] = bootSignIn ? [true, rememberedEmail] : await methods;
+  const [googleOn, emailAvailable] = bootSignIn ? [true, rememberedEmail] : await methods;
+  // Inside the iPhone and Android apps only the email code is offered (platform.ts says why).
+  const available = googleOn && googleSignInAllowed();
   const flash = takeFlash(kv);
   if (flash) {
     say(flash.text, flash.kind === 'failed');

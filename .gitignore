@@ -44,3 +44,16 @@ docs/screens/
 # Local agent worktrees (Claude Code and friends)
 .claude/worktrees/
 __pycache__/
+
+# The app shells (apps/shell): the game copy `npm run app:build` writes, and native build output.
+apps/shell/www/
+apps/shell/node_modules/
+apps/shell/android/app/build/
+apps/shell/android/.gradle/
+apps/shell/android/build/
+apps/shell/android/local.properties
+apps/shell/android/app/src/main/assets/public/
+apps/shell/ios/App/App/public/
+apps/shell/ios/App/Pods/
+apps/shell/android/capacitor-cordova-android-plugins/
+apps/shell/ios/capacitor-cordova-ios-plugins/

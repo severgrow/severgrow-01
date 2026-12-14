@@ -23,6 +23,13 @@ export const platformKind = (scope: object = globalThis): PlatformKind => {
 export const isAppShell = (scope: object = globalThis): boolean => platformKind(scope) !== 'web';
 
 /**
+ * Whether "Continue with Google" may be offered (official launch, owner 2026-12-14: email code only
+ * inside the apps). Google refuses sign-in inside an app's WebView, and an iPhone app that offers
+ * Google must also offer Sign in with Apple. The website keeps Google; the apps sign in by email code.
+ */
+export const googleSignInAllowed = (scope: object = globalThis): boolean => !isAppShell(scope);
+
+/**
  * The event an app shell fires on `window` when its answer to `otherAudioPlaying` may have changed
  * (iPhone: the system's "silence secondary audio" hint; Android: coming back to the foreground).
  */
