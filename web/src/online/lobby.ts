@@ -305,6 +305,16 @@ export const joinErrorWords = (error: unknown): string => {
   return ONLINE.errGeneric;
 };
 
+
+/**
+ * WHERE A NAME MAY FOLD (2026-12-14). A guest's name is two words run together (MapleFox ...
+ * WillowBadger, server/src/nature-names.ts). On a 320px phone the name column of Your matches holds
+ * eight letters, and more than half of those names are longer, so there the name may fold between
+ * its words (online.css). The parts, in order; joined they are the name, letter for letter.
+ * No look-behind: iPhones before iOS 16.4 cannot read one and would fail to load this file.
+ */
+export const nameParts = (name: string): string[] => name.replace(/([a-z])([A-Z])/g, '$1\u0000$2').split('\u0000');
+
 /**
  * The notice line of the online screen the player is looking at. What the game says before an
  * action (making sure of an identity, and failing to) belongs where the pressed key is; the hub's

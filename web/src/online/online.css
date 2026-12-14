@@ -242,6 +242,24 @@
   letter-spacing: .01em;
   color: var(--control-ivory, #f5edda);
 }
+/* ON THE SMALLEST PHONES A LONG NAME FOLDS (2026-12-14). At 320px the name column is 78px: eight
+   letters. The server's guest names run to twelve (more than half are nine or longer) and were cut
+   to "RiverMo...". Nothing can give way: "Their turn" fills the state column and the right slot is
+   two 44px keys. So here, and only here, a name that does not fit folds between its two words
+   (lobby.ts `nameParts` marks the place): Willow over Badger, inside the same 48px row, on the same
+   grid, at the same size. A name with no second word still ends in an ellipsis, now on its
+   second line. web/e2e/your-matches-grid.ts measures it at 320px. */
+@media (max-width: 340px) {
+  .online-row-name b {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+  }
+}
 /* The state column: one word, one place, one weight. Colour says how much it matters to you. */
 .online-row-status {
   white-space: nowrap;

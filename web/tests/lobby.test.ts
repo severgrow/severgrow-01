@@ -21,6 +21,7 @@ import {
   trimLobbyList,
   yourTurnCount,
   noticeLineFor,
+  nameParts,
 } from '../src/online/lobby.js';
 import { ONLINE, REPLAY } from '../../src/strings.js';
 import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
@@ -379,5 +380,32 @@ describe('where an online screen speaks', () => {
       const id = noticeLineFor({ hub: false, waiting: false, join: false, ...open });
       expect(html).toContain(`id="${id}"`);
     }
+  });
+});
+
+// A LONG NAME ON THE SMALLEST PHONE (2026-12-14). In Your matches the name column of a 320px phone
+// holds eight letters. The server's own guest names are two words of up to six letters each
+// (MapleFox ... WillowBadger); more than half of them are nine letters or longer and were cut to
+// "RiverMo...". The row keeps its one height; on that phone the name may fold between its two
+// words, so the row is told where the words are.
+describe('where a name may fold', () => {
+  it('is between the two words of a guest name', () => {
+    expect(nameParts('WillowBadger')).toEqual(['Willow', 'Badger']);
+    expect(nameParts('RiverMole')).toEqual(['River', 'Mole']);
+    expect(nameParts('OakFox')).toEqual(['Oak', 'Fox']);
+  });
+  it('is nowhere in a name with no second word', () => {
+    expect(nameParts('RYK')).toEqual(['RYK']);
+    expect(nameParts('shana')).toEqual(['shana']);
+    expect(nameParts('Baxter')).toEqual(['Baxter']);
+    expect(nameParts('')).toEqual(['']);
+  });
+  it('never loses or changes a letter, whatever the name', () => {
+    for (const name of ['AmberWillowfield', 'aB', 'ABc', 'x9Y', 'Ångström', 'a<b>C&d', 'MapleFoxOwl']) expect(nameParts(name).join('')).toBe(name);
+    expect(nameParts('MapleFoxOwl')).toEqual(['Maple', 'Fox', 'Owl']);
+  });
+  it('is written without a look-behind: iPhones before iOS 16.4 cannot read one, and would not start', () => {
+    const here = fileURLToPath(new URL('.', import.meta.url));
+    expect(readFileSync(join(here, '../src/online/lobby.ts'), 'utf8')).not.toMatch(/\(\?<[=!]/);
   });
 });

@@ -48,6 +48,7 @@ import {
   findTap,
   joinErrorWords,
   noticeLineFor,
+  nameParts,
   matchPollVerdict,
   inviteLink,
   continuedMatchAfterSearch,
@@ -733,7 +734,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
         const stateWord = row.statusWord === ONLINE.statusTheirTurn ? ONLINE.rowTheirTurn : row.statusWord;
         const stateClass = finished ? `result-${row.statusWord.toLowerCase()}`
           : row.statusWord === ONLINE.statusYourTurn ? 'state-yours' : 'state-theirs';
-        li.innerHTML = `<span class="online-row-name">${needsResponse ? '<span class="online-row-attention" aria-hidden="true"></span>' : ''}<b>${escapeHtml(row.opponentName)}</b></span>
+        li.innerHTML = `<span class="online-row-name">${needsResponse ? '<span class="online-row-attention" aria-hidden="true"></span>' : ''}<b>${nameParts(row.opponentName).map(escapeHtml).join('<wbr>')}</b></span>
         <span class="online-row-status ${stateClass}">${escapeHtml(stateWord)}</span>
         ${finished ? '' : `<span class="online-row-time${row.warnLastTwoHours ? ' is-warn' : ''}">${row.timeLeft ? escapeHtml(row.timeLeft) : ''}${row.warnLastTwoHours ? `<small class="online-sr">${escapeHtml(ONLINE.warnLastTwoHours)}</small>` : ''}</span>`}`;
         if (finished) {
