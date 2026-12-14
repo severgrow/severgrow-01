@@ -82,7 +82,7 @@
 .match-chat-phrase-toggle{position:relative;flex:none;width:44px;padding:0!important;border:0!important;display:grid;place-items:center;}
 .match-chat-phrase-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;}
 .match-chat-phrase-toggle[aria-expanded='true']{color:#b8c8ad;background:#728b681a;}
-.match-chat-phrases {position:absolute;right:12px;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:2px;width:min(240px,calc(100% - 24px));padding:6px;box-sizing:border-box;max-height:max(56px,calc(var(--chat-height,500px) - 164px));overflow:auto;overscroll-behavior:contain;background:rgba(12,15,14,.94);backdrop-filter:var(--dark-glass-blur);border:0;border-radius:9px;box-shadow:0 8px 24px #0005;z-index:2;}
+.match-chat-phrases {position:absolute;right:12px;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:2px;width:min(240px,calc(100% - 24px));padding:6px;box-sizing:border-box;max-height:max(56px,calc(var(--chat-height,500px) - 164px));overflow:auto;overscroll-behavior:contain;background:rgba(12,15,14,.94);-webkit-backdrop-filter:var(--dark-glass-blur);backdrop-filter:var(--dark-glass-blur);border:0;border-radius:9px;box-shadow:0 8px 24px #0005;z-index:2;}
 
 .match-chat-phrases button {font-size:15px;text-align:left;border:0;padding:6px 12px;}
 /* The report reason window (owner, 2026-10-26): the ··· drawer that used to hold it is gone, so it
@@ -96,7 +96,7 @@
 .match-chat-status {flex:1;margin:0;}
 /* Block stays reachable without a menu: a quiet word beside the status, only once the opponent has
    written something. It keeps the shared 44px touch target. */
-.match-chat-preview {position:fixed;z-index:30;left:calc(54px + env(safe-area-inset-left));top:52px;max-width:min(240px,calc(100vw - 24px));padding:8px 11px;background:var(--dark-glass);backdrop-filter:var(--dark-glass-blur);border:1px solid #e8ddc51a;border-radius:8px;font:12px/1.4 var(--font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;}
+.match-chat-preview {position:fixed;z-index:30;left:calc(54px + env(safe-area-inset-left));top:52px;max-width:min(240px,calc(100vw - 24px));padding:8px 11px;background:var(--dark-glass);-webkit-backdrop-filter:var(--dark-glass-blur);backdrop-filter:var(--dark-glass-blur);border:1px solid #e8ddc51a;border-radius:8px;font:12px/1.4 var(--font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;}
 .match-chat-newer {position:absolute;top:55px;left:50%;transform:translateX(-50%);background:#171b18!important;font-size:10px!important;box-shadow:0 3px 15px #0004;}
 .match-chat-outgoing {font-size:11px;line-height:1.5;padding:6px 0;color:#e8ddc5a6;}
 .match-chat-outgoing button {min-height:44px;font-size:10px;margin-left:6px;}
