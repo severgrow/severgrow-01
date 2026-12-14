@@ -8,7 +8,9 @@
 // Needs a futa05 build (CI's futa05-sphere):
 //   node --import tsx web/e2e/tap-budget.ts          (TAP_BUDGET_REPORT=1 prints without gating)
 // It also counts the style passes of two WAITING screens (2026-12-13): a board that only waits for
-// the player must not be redrawn by the page at all.
+// the player must not be redrawn by the page at all. Those two are read on several games, each a
+// fresh page: whether a loop is handed to the graphics layer can depend on what else was moving
+// when it began, so one lucky deal proves nothing.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import type { CDPSession, Page } from 'playwright-core';
@@ -49,6 +51,8 @@ const WAIT_BUDGET: Record<string, number> = {
   'waiting: my turn, territory joined': 50, // 0-21
   'waiting: after the deal': 50, // 9-20
 };
+/** How many games the two waiting screens are read on. The taps are counted on the first only. */
+const DEALS = 3;
 
 const served = await servePreview(0, { logLevel: 'silent' });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
@@ -83,6 +87,8 @@ const tapAt = async (page: Page, selector: string): Promise<boolean> => {
 const idle = (page: Page) =>
   page.waitForFunction(() => { const h = (window as any).__severgrow; return !!h && !h.busy(); }, undefined, { timeout: 30_000 }).catch(() => undefined);
 
+/** `counted` false: the same tap and the same waits, to reach the same place, with nothing recorded. */
+let counted = true;
 const measure = async (page: Page, cdp: CDPSession, name: string, act: () => Promise<boolean>, settleMs = 900, until?: () => Promise<unknown>): Promise<boolean> => {
   await page.evaluate(() => { const h = (window as any).__severgrow; h.clearRenderCosts(); (window as any).__tb.muts = 0; });
   const before = await metric(cdp);
@@ -95,6 +101,7 @@ const measure = async (page: Page, cdp: CDPSession, name: string, act: () => Pro
   if (until) await until();
   await idle(page);
   await page.waitForTimeout(settleMs);
+  if (!counted) return true;
   const after = await metric(cdp);
   const r = await page.evaluate(() => {
     const h = (window as any).__severgrow;
@@ -154,15 +161,16 @@ const open = async (url: string) => {
   await context.close();
 }
 
-// ---- a Practice game, the human's first turn
-{
+// ---- a Practice game, the human's first turn (the same seed every time: the same deal)
+for (let deal = 0; deal < DEALS; deal++) {
+  counted = deal === 0;
   const { context, page, cdp } = await open(`${served.url}?seed=${SEED}`);
   await page.waitForFunction(() => { const h = (window as any).__severgrow; return !!h?.state?.(); }, undefined, { timeout: 30_000 });
   await page.waitForFunction(() => { const r = document.getElementById('starter-lottery'); return !r || r.hidden || !r.getClientRects().length; }, undefined, { timeout: 30_000 }).catch(() => undefined);
   await page.waitForFunction(() => { const h = (window as any).__severgrow; const s = h.state(); return s.actor === 0 && s.phase !== 'GAME_OVER' && !h.busy(); }, undefined, { timeout: 60_000 });
   await page.waitForTimeout(1200);
   const phase = () => page.evaluate(() => (window as any).__severgrow.state().phase as string);
-  console.log('first human phase:', await phase());
+  console.log(`game ${deal + 1} of ${DEALS}, first human phase:`, await phase());
   await measure(page, cdp, 'game: open the menu', () => tapAt(page, '#hud-menu'));
   await measure(page, cdp, 'game: close the menu', async () => { await page.keyboard.press('Escape'); return true; });
   if ((await phase()) === 'DRAW') await measure(page, cdp, 'game: draw a card', () => tapAt(page, '#deck'), 1200);
@@ -208,7 +216,7 @@ if (!REPORT_ONLY) {
   }
   assert(rows.length >= 4, `only ${rows.length} taps were measured`);
   for (const w of waits) assert(w.styles <= WAIT_BUDGET[w.name]!, `${w.name}: ${w.styles} style passes in 2 s, budget ${WAIT_BUDGET[w.name]} (an endless loop is being drawn by the page)`);
-  assert(waits.length === Object.keys(WAIT_BUDGET).length, `only ${waits.length} waiting states were measured`);
-  console.log(`PASS  tap budget (${rows.length} taps)`);
+  assert(waits.length === Object.keys(WAIT_BUDGET).length * DEALS, `only ${waits.length} waiting states were measured, of ${Object.keys(WAIT_BUDGET).length} on each of ${DEALS} games`);
+  console.log(`PASS  tap budget (${rows.length} taps, ${waits.length} waiting screens on ${DEALS} games)`);
 }
 process.exit(0);
