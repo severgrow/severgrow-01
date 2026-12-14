@@ -3,7 +3,7 @@ import { poolFromUrl } from '../src/storage/pg-pool.js';
 import { postgresStorage } from '../src/storage/postgres.js';
 import { postgresWorldEconomyStore } from '../src/seeds/postgres.js';
 import { WORLD_CELLS, worldNeighbours } from '../src/world.js';
-import { BETA_PAYOUT_MULTIPLIER, SEED_ECONOMY, campaignSeedReward } from '../src/seeds/config.js';
+import { LAUNCH_BONUS_MULTIPLIER, SEED_ECONOMY, campaignSeedReward } from '../src/seeds/config.js';
 import type { PgPool } from '../src/storage/postgres.js';
 import type { WorldSnapshot } from '../src/seeds/types.js';
 
@@ -31,10 +31,10 @@ describe.skipIf(!enabled)('Seeds and claims on real Postgres', () => {
   });
   /**
    * What one Campaign level-1 first clear pays. RULE CHANGE (owner, 2026-10-26): the beta doubles
-   * every payout, so this is 100 while `BETA_PAYOUT_MULTIPLIER` is 2 and 50 once it is reverted to 1.
+   * every payout, so this is 100 while `LAUNCH_BONUS_MULTIPLIER` is 2 and 50 once it is reverted to 1.
    */
   const levelOne = campaignSeedReward(1)!;
-  const LEVEL_ONE_PAYS = (levelOne.firstWin + levelOne.chapter) * BETA_PAYOUT_MULTIPLIER;
+  const LEVEL_ONE_PAYS = (levelOne.firstWin + levelOne.chapter) * LAUNCH_BONUS_MULTIPLIER;
   /**
    * Credit level-1 clears until the wallet holds one tile's price, and prove it holds EXACTLY that,
    * whatever the payout per clear is (one clear during the beta doubling, two without it).

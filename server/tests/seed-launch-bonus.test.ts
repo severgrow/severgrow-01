@@ -1,4 +1,5 @@
-// THE BETA PAYOUT DOUBLING (owner, 2026-10-26): "temporarily until i say to revert - lets keep the
+// THE LAUNCH BONUS (owner, 2026-12-14): the beta's doubling stays on at launch as a "launch bonus".
+// It began as THE BETA PAYOUT DOUBLING (owner, 2026-10-26): "temporarily until i say to revert - lets keep the
 // same seeds payout system we have already, but make it pay double - twice as much as currently -
 // so all beta testers are encouraged more to get involved properly in the territory side of the
 // game. including bonuses and all".
@@ -13,7 +14,7 @@
 //   * prices did NOT move, which is the whole point: the payout rises and Territory stays affordable.
 import { describe, expect, it } from 'vitest';
 import {
-  BETA_PAYOUT_MULTIPLIER,
+  LAUNCH_BONUS_MULTIPLIER,
   LESSON_SEED_REWARD,
   SEED_ECONOMY,
   campaignSeedReward,
@@ -32,9 +33,9 @@ const duel = (mode: 'queue' | 'friend' | 'training', outcome: 'win' | 'loss' | '
   now: 0,
 });
 
-describe('the beta payout doubling', () => {
+describe('the launch bonus (the beta payout doubling, kept at launch)', () => {
   it('is exactly 2, and is one constant so it can be reverted alone', () => {
-    expect(BETA_PAYOUT_MULTIPLIER).toBe(2);
+    expect(LAUNCH_BONUS_MULTIPLIER).toBe(2);
   });
 
   it('doubles every duel and training outcome', () => {
@@ -42,7 +43,7 @@ describe('the beta payout doubling', () => {
       for (const outcome of ['win', 'loss', 'draw'] as const) {
         const base = SEED_ECONOMY.online[mode][outcome];
         const planned = planSeedReward(duel(mode, outcome), clean).amount;
-        expect(planned, `${mode} ${outcome}`).toBe(base * BETA_PAYOUT_MULTIPLIER);
+        expect(planned, `${mode} ${outcome}`).toBe(base * LAUNCH_BONUS_MULTIPLIER);
       }
     }
   });
@@ -57,7 +58,7 @@ describe('the beta payout doubling', () => {
       { playerId: 'p1', sourceKey: 'campaign:c2-20', mode: 'campaign', outcome: 'win', opponentId: null, now: 0, campaignLevel: 20 },
       clean,
     );
-    expect(planned.amount).toBe((reward.firstWin + reward.chapter) * BETA_PAYOUT_MULTIPLIER);
+    expect(planned.amount).toBe((reward.firstWin + reward.chapter) * LAUNCH_BONUS_MULTIPLIER);
   });
 
   it('doubles level 10, the final lesson', () => {
@@ -65,7 +66,7 @@ describe('the beta payout doubling', () => {
       { playerId: 'p1', sourceKey: 'lesson:10', mode: 'campaign', outcome: 'win', opponentId: null, now: 0, lessonLevel: 10 },
       clean,
     );
-    expect(planned.amount).toBe(LESSON_SEED_REWARD.seeds * BETA_PAYOUT_MULTIPLIER);
+    expect(planned.amount).toBe(LESSON_SEED_REWARD.seeds * LAUNCH_BONUS_MULTIPLIER);
   });
 
   it('moves the daily ceiling with the awards, or the doubling is taken back at the top', () => {
@@ -77,20 +78,20 @@ describe('the beta payout doubling', () => {
       totalEarned: SEED_ECONOMY.utcDailyRepeatableCap,
     });
     expect(atBaseCeiling.reason).toBeNull();
-    expect(atBaseCeiling.amount).toBe(SEED_ECONOMY.online.friend.win * BETA_PAYOUT_MULTIPLIER);
+    expect(atBaseCeiling.amount).toBe(SEED_ECONOMY.online.friend.win * LAUNCH_BONUS_MULTIPLIER);
 
     // At the DOUBLED ceiling the day really is closed.
     const atDoubledCeiling = planSeedReward(duel('friend', 'win'), {
       modePaid: 0,
       pairPaid: 0,
-      totalEarned: SEED_ECONOMY.utcDailyRepeatableCap * BETA_PAYOUT_MULTIPLIER,
+      totalEarned: SEED_ECONOMY.utcDailyRepeatableCap * LAUNCH_BONUS_MULTIPLIER,
     });
     expect(atDoubledCeiling).toEqual({ amount: 0, reason: 'global_daily_limit' });
   });
 
   it('never pays past the doubled ceiling, even when a single award would overshoot it', () => {
     // One Seed short of the new ceiling: the award is trimmed to fit rather than refused.
-    const ceiling = SEED_ECONOMY.utcDailyRepeatableCap * BETA_PAYOUT_MULTIPLIER;
+    const ceiling = SEED_ECONOMY.utcDailyRepeatableCap * LAUNCH_BONUS_MULTIPLIER;
     const planned = planSeedReward(duel('queue', 'win'), { modePaid: 0, pairPaid: 0, totalEarned: ceiling - 1 });
     expect(planned).toEqual({ amount: 1, reason: null });
   });
@@ -104,7 +105,7 @@ describe('the beta payout doubling', () => {
     expect(refused).toEqual({ amount: 0, reason: 'mode_daily_limit' });
     // ...and the last allowed one still pays, doubled.
     const allowed = planSeedReward(duel('friend', 'win'), { modePaid: limit - 1, pairPaid: 0, totalEarned: 0 });
-    expect(allowed.amount).toBe(SEED_ECONOMY.online.friend.win * BETA_PAYOUT_MULTIPLIER);
+    expect(allowed.amount).toBe(SEED_ECONOMY.online.friend.win * LAUNCH_BONUS_MULTIPLIER);
   });
 
   it('does NOT touch prices - a tile still costs 100, and a challenge costs nothing', () => {

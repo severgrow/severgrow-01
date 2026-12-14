@@ -143,7 +143,7 @@ tapping empty tile should NOT open the menu and still have option to grow/sell/c
   The server decides (`server/src/seeds/achievements.ts`, routes `GET /v1/seeds/achievements` and
   `POST /v1/seeds/achievements/claim`) from the map and the player's own challenge rows, and pays through
   the ordinary settlement under `achievement:<id>`: one receipt per player, so a retry replays it. No
-  migration. The amounts are fixed (not doubled by the beta multiplier) and sit outside the daily cap.
+  migration. The amounts are fixed (not doubled by the launch bonus multiplier) and sit outside the daily cap.
   **Rollout:** deploy the `duel` function (bundle rebuilt in this change). Until then the page keeps the
   key hidden (the route answers 404), so /test/ and the live site are safe either way.
 - **One tile backs one stake.** A tile already staked in one of your open challenges, or contested by an

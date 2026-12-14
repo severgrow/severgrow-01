@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLANET_GROWTH, WORLD_CELLS, WORLD_CELL_IDS, WORLD_LIMIT, WORLD_REACH, hexDistance, isPlanetCell, legacyWorldCell, parseWorldCell, seenCellIds, seenWorld, worldAround, worldNeighbours } from '../src/world.js';
 import { MemoryWorldEconomyStore } from '../src/seeds/memory.js';
-import { CAMPAIGN_LEVEL_REWARD_MAX, SEED_ECONOMY, BETA_PAYOUT_MULTIPLIER, campaignLevelOfSourceKey, campaignSeedReward } from '../src/seeds/config.js';
+import { CAMPAIGN_LEVEL_REWARD_MAX, SEED_ECONOMY, LAUNCH_BONUS_MULTIPLIER, campaignLevelOfSourceKey, campaignSeedReward } from '../src/seeds/config.js';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/index.js';
 
 /**
@@ -11,7 +11,7 @@ import { CAMPAIGN_LEVELS } from '../../src/campaign/index.js';
  * itself is the BASE price list and stays unscaled (the "matches all first-clear and chapter reward
  * values" case below still pins the owner's numbers).
  */
-const M = BETA_PAYOUT_MULTIPLIER;
+const M = LAUNCH_BONUS_MULTIPLIER;
 /** What ONE level-1 clear actually credits: base (50) plus its chapter bonus (0), doubled. */
 const CLEAR_1 = (campaignSeedReward(1)!.firstWin + campaignSeedReward(1)!.chapter) * M;
 

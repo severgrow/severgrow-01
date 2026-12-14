@@ -95,7 +95,7 @@ export type AchievementFacts = {
 export type AchievementDef = {
   id: AchievementId;
   group: AchievementGroup;
-  /** Fixed, one-time Seeds paid on claim. Never multiplied by the beta payout. */
+  /** Fixed, one-time Seeds paid on claim. Never multiplied by the launch bonus (LAUNCH_BONUS_MULTIPLIER). */
   seeds: number;
   goal: number;
   /** The table this condition actually reads (asserted by the tests). */

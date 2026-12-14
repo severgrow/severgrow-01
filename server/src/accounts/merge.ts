@@ -23,7 +23,7 @@
 // once, whichever device or retry asks) and its tokens are revoked. Only a guest is ever merged, and
 // only into a different player. A server without migration 0029 merges nothing (today's behaviour).
 import { newId } from '../ids.js';
-import { BETA_PAYOUT_MULTIPLIER, SEED_ECONOMY } from '../seeds/config.js';
+import { LAUNCH_BONUS_MULTIPLIER, SEED_ECONOMY } from '../seeds/config.js';
 import type { PgClient, PgPool } from '../storage/postgres.js';
 import type { AccountCampaignBest, AccountCampaignProgressWire } from '../account-campaign-progress.js';
 import { mergeAccountGuide } from '../account-guide.js';
@@ -92,7 +92,7 @@ export const mergeGuestIntoAccount = async (
       const plan = seedsCarriedByMerge({
         balance: num(gw.balance), duplicatePaid: num(paid?.duplicate), repeatablePaid: num(paid?.repeatable),
         repeatableMergedToday: num(today?.used),
-        dailyRepeatableCap: Math.round(SEED_ECONOMY.utcDailyRepeatableCap * BETA_PAYOUT_MULTIPLIER),
+        dailyRepeatableCap: Math.round(SEED_ECONOMY.utcDailyRepeatableCap * LAUNCH_BONUS_MULTIPLIER),
       });
       seeds = plan.carried;
       repeatable = plan.repeatable;

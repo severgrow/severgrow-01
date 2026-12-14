@@ -1,13 +1,13 @@
-import { BETA_PAYOUT_MULTIPLIER, LESSON_SEED_REWARD, SEED_ECONOMY, campaignSeedReward } from './config.js';
+import { LAUNCH_BONUS_MULTIPLIER, LESSON_SEED_REWARD, SEED_ECONOMY, campaignSeedReward } from './config.js';
 import type { RewardInput } from './types.js';
 
 /**
- * Every award is multiplied by `BETA_PAYOUT_MULTIPLIER` HERE, at the one place an amount is
+ * Every award is multiplied by `LAUNCH_BONUS_MULTIPLIER` HERE, at the one place an amount is
  * decided, so no paying path can be forgotten and reverting the beta is one constant (see its note
  * in `config.ts`). `Math.round` keeps a future fractional multiplier from producing a fraction of a
  * Seed; with the current 2 it is a no-op.
  */
-const pay = (seeds: number): number => Math.round(seeds * BETA_PAYOUT_MULTIPLIER);
+const pay = (seeds: number): number => Math.round(seeds * LAUNCH_BONUS_MULTIPLIER);
 
 /** Called inside a locked settlement transaction using server-owned completed match facts. */
 export const planSeedReward = (input: RewardInput, day: {

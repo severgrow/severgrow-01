@@ -33,7 +33,7 @@ import type { Action, State } from '../../src/engine/index.js';
 import { botSeed, chooseLevelAction } from '../../src/bots/levels.js';
 import { CURRENT_BOT_VERSION } from '../../src/bots/versions.js';
 import { verifyCampaignProof } from '../../server/src/seeds/verify.js';
-import { BETA_PAYOUT_MULTIPLIER, campaignSeedReward } from '../../server/src/seeds/config.js';
+import { LAUNCH_BONUS_MULTIPLIER, campaignSeedReward } from '../../server/src/seeds/config.js';
 import { SEEDS_IDENTITY_UNVERIFIED } from '../src/online/seed-icon.js';
 
 const OUT = process.env.SEEDS_SHOTS ?? '/tmp/seeds33';
@@ -61,7 +61,7 @@ const PROGRESS_KEY = 'futa05:severgrow.campaign.progress.v3';
 const PENDING_KEY = 'futa05:severgrow.seeds.pending.v1';
 const LEVEL = CAMPAIGN_LEVELS.find((level) => level.number === 33)!;
 // What the server pays, multiplier included (owner, 2026-10-26: the beta pays double).
-const REWARD = campaignSeedReward(LEVEL.number)!.firstWin * BETA_PAYOUT_MULTIPLIER;
+const REWARD = campaignSeedReward(LEVEL.number)!.firstWin * LAUNCH_BONUS_MULTIPLIER;
 const WALLET = { balance: 0, lifetimeEarned: 0, lifetimeSpent: 0, worldInvitationSeen: true };
 /** Everything before level 33, so the campaign's Continue opens level 33 itself. */
 const BEFORE_33 = JSON.stringify({
@@ -220,7 +220,7 @@ const stubSeeds = async (page: Page, options: { blockTraining: boolean }): Promi
         return route.fulfill({ status: 400, json: { ok: false, code: 'INVALID_REQUEST', message: 'That Campaign result could not be verified.' } });
       }
       const levelNumber = Number(body.levelId.split('-')[1]);
-      const awarded = verified.winner === 0 ? (campaignSeedReward(levelNumber)?.firstWin ?? 0) * BETA_PAYOUT_MULTIPLIER : 0;
+      const awarded = verified.winner === 0 ? (campaignSeedReward(levelNumber)?.firstWin ?? 0) * LAUNCH_BONUS_MULTIPLIER : 0;
       stub.awards.push(awarded);
       return route.fulfill({ json: { reward: { awarded, reason: null, wallet: WALLET, replayed: false } } });
     }

@@ -13,7 +13,7 @@ import { hashToken, newId, newToken } from '../src/ids.js';
 import type { PlayerRecord } from '../src/storage/types.js';
 import { MatchService } from '../src/service.js';
 import { MemoryStorage } from '../src/storage/memory.js';
-import { BETA_PAYOUT_MULTIPLIER, SEED_ECONOMY, campaignSeedReward } from '../src/seeds/config.js';
+import { LAUNCH_BONUS_MULTIPLIER, SEED_ECONOMY, campaignSeedReward } from '../src/seeds/config.js';
 import { createFetchApp } from '../src/fetch-app.js';
 import { MemoryFeedbackStore, chainRouters } from '../src/feedback/feedback.js';
 import { createFeedbackRouter } from '../src/feedback/feedback.js';
@@ -476,12 +476,12 @@ describe('the metric shapes report what the data supports', () => {
     const earned = ledger.rows.filter((row) => row.delta > 0).reduce((sum, row) => sum + row.delta, 0);
     const spent = ledger.rows.filter((row) => row.delta < 0).reduce((sum, row) => sum - row.delta, 0);
 
-    // The figures below are derived, not typed: the BETA multiplier scales every award at the
+    // The figures below are derived, not typed: the launch bonus multiplier scales every award at the
     // settlement decision, so a hardcoded total would break the moment the beta is reverted (and
     // would under-test the live figure while it lasts). What matters here is that the dashboard
     // RECONCILES with the wallet, which is why the sums are computed from the same config the
     // server pays from.
-    const M = BETA_PAYOUT_MULTIPLIER;
+    const M = LAUNCH_BONUS_MULTIPLIER;
     const queueTotal = 3 * SEED_ECONOMY.online.queue.win * M;
     const campaignTotal = (campaignSeedReward(1)!.firstWin + campaignSeedReward(1)!.chapter) * M;
     const earnedExpected = queueTotal + campaignTotal;

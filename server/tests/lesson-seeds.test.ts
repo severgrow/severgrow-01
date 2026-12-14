@@ -8,7 +8,7 @@ import { botSeed } from '../../src/bots/levels.js';
 import { CURRENT_BOT_VERSION, chooseBotAction } from '../../src/bots/versions.js';
 import { FINAL_LESSON, finalLessonLegacyOpening, finalLessonOpening } from '../../web/src/lessons/final.js';
 import { LESSONS, lessonOpening } from '../../web/src/lessons/lessons.js';
-import { BETA_PAYOUT_MULTIPLIER, LESSON_SEED_REWARD } from '../src/seeds/config.js';
+import { LAUNCH_BONUS_MULTIPLIER, LESSON_SEED_REWARD } from '../src/seeds/config.js';
 import { MemoryWorldEconomyStore } from '../src/seeds/memory.js';
 import { planSeedReward } from '../src/seeds/rewards.js';
 import { WorldEconomyService } from '../src/seeds/service.js';
@@ -79,11 +79,11 @@ describe('the final lesson pays 100 Seeds once', () => {
     const economy = new WorldEconomyService(store, matches);
     const actions = genuineWin();
     const first = await economy.campaign(player, FINAL_LESSON.id, actions, CURRENT_BOT_VERSION);
-    // The owner's figure is 100; the BETA multiplier scales what is actually credited (see
-    // `BETA_PAYOUT_MULTIPLIER`). Pinning both keeps the owner's number honest while letting the
+    // The owner's figure is 100; the launch bonus multiplier scales what is actually credited (see
+    // `LAUNCH_BONUS_MULTIPLIER`). Pinning both keeps the owner's number honest while letting the
     // temporary doubling be reverted by one constant.
     expect(LESSON_SEED_REWARD.seeds).toBe(100);
-    const paid = 100 * BETA_PAYOUT_MULTIPLIER;
+    const paid = 100 * LAUNCH_BONUS_MULTIPLIER;
     expect(first.awarded).toBe(paid);
     expect(first.wallet.balance).toBe(paid);
     const again = await economy.campaign(player, FINAL_LESSON.id, actions, CURRENT_BOT_VERSION);
@@ -102,6 +102,6 @@ describe('the final lesson pays 100 Seeds once', () => {
     const base = { playerId: player.id, sourceKey: 'lesson:9', mode: 'campaign' as const, outcome: 'win' as const, opponentId: null, now: 0 };
     expect(planSeedReward({ ...base, lessonLevel: 9 }, { modePaid: 0, pairPaid: 0, totalEarned: 0 }).amount).toBe(0);
     expect(planSeedReward({ ...base, lessonLevel: 10 }, { modePaid: 0, pairPaid: 0, totalEarned: 0 }).amount)
-      .toBe(100 * BETA_PAYOUT_MULTIPLIER);
+      .toBe(100 * LAUNCH_BONUS_MULTIPLIER);
   });
 });

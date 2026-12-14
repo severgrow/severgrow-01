@@ -18,7 +18,7 @@ import { MatchService } from '../src/service.js';
 import { MemoryStorage } from '../src/storage/memory.js';
 import { MemoryWorldEconomyStore } from '../src/seeds/memory.js';
 import { WorldEconomyService } from '../src/seeds/service.js';
-import { BETA_PAYOUT_MULTIPLIER, SEED_ECONOMY } from '../src/seeds/config.js';
+import { LAUNCH_BONUS_MULTIPLIER, SEED_ECONOMY } from '../src/seeds/config.js';
 import type { PlayerRecord } from '../src/storage/types.js';
 
 const config = (): ServerConfig => ({
@@ -110,8 +110,8 @@ describe('a finished duel reports what each seat was paid', () => {
     // than a second table written into the payload.
     const seen = [winnerView.seeds?.awarded, loserView.seeds?.awarded].sort((x, y) => (y ?? 0) - (x ?? 0));
     expect(seen).toEqual([
-      SEED_ECONOMY.online.friend.win * BETA_PAYOUT_MULTIPLIER,
-      SEED_ECONOMY.online.friend.loss * BETA_PAYOUT_MULTIPLIER,
+      SEED_ECONOMY.online.friend.win * LAUNCH_BONUS_MULTIPLIER,
+      SEED_ECONOMY.online.friend.loss * LAUNCH_BONUS_MULTIPLIER,
     ]);
     expect(winnerView.seeds?.reason).toBeNull();
     expect(loserView.seeds?.reason).toBeNull();
@@ -166,14 +166,14 @@ describe('a finished duel reports what each seat was paid', () => {
     const winnerView = await h.service.viewPayload(a, matchId);
     const quitterView = await h.service.viewPayload(b, matchId);
     expect(winnerView.result?.reason).toBe('resigned');
-    expect(winnerView.seeds).toEqual({ awarded: SEED_ECONOMY.online.friend.win * BETA_PAYOUT_MULTIPLIER, reason: null });
+    expect(winnerView.seeds).toEqual({ awarded: SEED_ECONOMY.online.friend.win * LAUNCH_BONUS_MULTIPLIER, reason: null });
     expect(quitterView.seeds).toBeUndefined();
-    expect((await h.wallet(a.id)).balance).toBe(SEED_ECONOMY.online.friend.win * BETA_PAYOUT_MULTIPLIER);
+    expect((await h.wallet(a.id)).balance).toBe(SEED_ECONOMY.online.friend.win * LAUNCH_BONUS_MULTIPLIER);
     expect((await h.wallet(b.id)).balance).toBe(0);
 
     // Viewing it again pays nothing more.
     await h.service.viewPayload(a, matchId);
-    expect((await h.wallet(a.id)).balance).toBe(SEED_ECONOMY.online.friend.win * BETA_PAYOUT_MULTIPLIER);
+    expect((await h.wallet(a.id)).balance).toBe(SEED_ECONOMY.online.friend.win * LAUNCH_BONUS_MULTIPLIER);
   });
 
   it('a resignation BEFORE the duel was really played still pays nobody (no instant-quit farming)', async () => {
@@ -204,7 +204,7 @@ describe('a finished duel reports what each seat was paid', () => {
     expect(view.result?.reason).toBe('timeout');
     const record = await h.storage.matchById(matchId);
     const [winner, loser] = record!.result!.winner === 0 ? [a, b] : [b, a];
-    const win = SEED_ECONOMY.online.friend.win * BETA_PAYOUT_MULTIPLIER;
+    const win = SEED_ECONOMY.online.friend.win * LAUNCH_BONUS_MULTIPLIER;
     expect((await h.service.viewPayload(winner, matchId)).seeds).toEqual({ awarded: win, reason: null });
     expect((await h.service.viewPayload(loser, matchId)).seeds).toBeUndefined();
     expect((await h.wallet(winner.id)).balance).toBe(win);

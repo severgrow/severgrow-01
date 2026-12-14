@@ -1,5 +1,8 @@
 /**
- * BETA PAYOUT MULTIPLIER (owner, 2026-10-26): "temporarily until i say to revert - lets keep the
+ * LAUNCH BONUS (owner, 2026-12-14, at the official 1.0 launch): the beta's double payout stays on
+ * as a "launch bonus" until the owner says to end it. Ending it is this number back to 1.
+ *
+ * Started as the BETA PAYOUT MULTIPLIER (owner, 2026-10-26): "temporarily until i say to revert - lets keep the
  * same seeds payout system we have already, but make it pay double - twice as much as currently -
  * so all beta testers are encouraged more to get involved properly in the territory side of the
  * game. including bonuses and all".
@@ -20,7 +23,7 @@
  * Receipts are idempotent and store the amount actually paid, so anything settled before this keeps
  * its old figure and a replayed clear returns that old figure. Only NEW settlements are doubled.
  */
-export const BETA_PAYOUT_MULTIPLIER = 2;
+export const LAUNCH_BONUS_MULTIPLIER = 2;
 
 /** Economy v1. Only the server decides an award; previously settled entries keep their amount. */
 export const SEED_ECONOMY = Object.freeze({

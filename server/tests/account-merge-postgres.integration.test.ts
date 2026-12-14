@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { poolFromUrl } from '../src/storage/pg-pool.js';
 import type { PgPool } from '../src/storage/postgres.js';
 import { mergeGuestIntoAccount } from '../src/accounts/merge.js';
-import { BETA_PAYOUT_MULTIPLIER, SEED_ECONOMY } from '../src/seeds/config.js';
+import { LAUNCH_BONUS_MULTIPLIER, SEED_ECONOMY } from '../src/seeds/config.js';
 
 const url = process.env.DATABASE_URL;
 const enabled = process.env.REQUIRE_DATABASE === '1' && !!url;
@@ -150,7 +150,7 @@ describe.skipIf(!enabled)('guest merged into an existing account (real Postgres)
       await receipt(guest, `duel:${randomUUID()}`, 'queue', seeds);
       return (await mergeGuestIntoAccount(pool, { guestId: guest, accountId: account, now }))!.seeds;
     };
-    const cap = Math.round(SEED_ECONOMY.utcDailyRepeatableCap * BETA_PAYOUT_MULTIPLIER);
+    const cap = Math.round(SEED_ECONOMY.utcDailyRepeatableCap * LAUNCH_BONUS_MULTIPLIER);
     expect(await farm(7 * DAY + 1, cap - 200)).toBe(cap - 200);
     expect(await farm(7 * DAY + 2, 500)).toBe(200);
     expect(await farm(7 * DAY + 3, 500)).toBe(0);
