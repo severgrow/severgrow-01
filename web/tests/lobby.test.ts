@@ -20,6 +20,7 @@ import {
   toLobbyRow,
   trimLobbyList,
   yourTurnCount,
+  noticeLineFor,
 } from '../src/online/lobby.js';
 import { ONLINE, REPLAY } from '../../src/strings.js';
 import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
@@ -355,5 +356,28 @@ describe('sortLobbyEntries stable buckets', () => {
     const a = entry({ matchId: 'a', lastActivityAt: 10, turnPlayer: 0, turnDeadlineAt: 100 });
     const b = entry({ matchId: 'b', lastActivityAt: 20, turnPlayer: 0, turnDeadlineAt: 100 });
     expect(sortLobbyEntries([a, b]).map((e) => e.matchId)).toEqual(['b', 'a']);
+  });
+});
+
+// A KEY IS NEVER SILENT. Before any online action the game makes sure the player has an identity,
+// and says so while it waits and when it fails. It said both on the hub's line, whatever screen
+// was open: on "Join a duel" (where a friend's invite lands a brand-new player) that line is not on
+// screen, so with the server failing the Join key did nothing the player could see (found
+// 2026-12-14). The words now go to the line of the screen the player is looking at.
+describe('where an online screen speaks', () => {
+  it('on the line of the screen that is open', () => {
+    expect(noticeLineFor({ hub: true, waiting: false, join: false })).toBe('online-hub-notice');
+    expect(noticeLineFor({ hub: false, waiting: true, join: false })).toBe('online-waiting-notice');
+    expect(noticeLineFor({ hub: false, waiting: false, join: true })).toBe('online-join-notice');
+  });
+  it('on the hub line when none of them is (the Planet, a match): as it always did', () => {
+    expect(noticeLineFor({ hub: false, waiting: false, join: false })).toBe('online-hub-notice');
+  });
+  it('every line it can name is in the page', () => {
+    const html = readFileSync(join(fileURLToPath(new URL('..', import.meta.url)), 'index.html'), 'utf8');
+    for (const open of [{ hub: true }, { waiting: true }, { join: true }]) {
+      const id = noticeLineFor({ hub: false, waiting: false, join: false, ...open });
+      expect(html).toContain(`id="${id}"`);
+    }
   });
 });

@@ -305,6 +305,18 @@ export const joinErrorWords = (error: unknown): string => {
   return ONLINE.errGeneric;
 };
 
+/**
+ * The notice line of the online screen the player is looking at. What the game says before an
+ * action (making sure of an identity, and failing to) belongs where the pressed key is; the hub's
+ * line when no lobby screen is open, as before.
+ */
+export const noticeLineFor = (open: { hub: boolean; waiting: boolean; join: boolean }): string => {
+  if (open.hub) return 'online-hub-notice';
+  if (open.waiting) return 'online-waiting-notice';
+  if (open.join) return 'online-join-notice';
+  return 'online-hub-notice';
+};
+
 export const matchStatusLabel = (status: MatchStatus): string => {
   if (status === 'waiting') return ONLINE.statusWaitingFriend;
   if (status === 'active') return ONLINE.statusActive;

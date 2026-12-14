@@ -225,7 +225,9 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
     (wired 2026-11-22, owner OK) undo-nudge, futa04-turn-rim, card-tip, cockpit-wait,
     cockpit-wait-ios, tab-icon, futa04-pile-back, profile-card, finish-altview, pile-spacing,
     achievements-collect, pwa-launch, activity-count, and (performance pass, 2026-12-05) tap-budget:
-    whole-page redraws and page changes per everyday tap, counted, with ceilings the pass lowers.
+    whole-page redraws and page changes per everyday tap, counted, with ceilings the pass lowers;
+    and (2026-12-14) online-no-answer: with the server failing, every way into an online game
+    leaves a plain sentence on the screen the player is looking at, never a status code.
   The `-ios` suites use WebKit (the Safari engine), not physical-device automation. Promote still
   waits for CI on the `futa0.5-online` commit, which runs the **full** browser set.
 - `extra-regressions.yml`: admin-dashboard, online-stale-token-recovery, online-soak-teardown,

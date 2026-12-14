@@ -47,6 +47,7 @@ import type { SeedWallet } from '../../../server/src/seeds/types.js';
 import {
   findTap,
   joinErrorWords,
+  noticeLineFor,
   matchPollVerdict,
   inviteLink,
   continuedMatchAfterSearch,
@@ -789,15 +790,21 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
   const ensureIdentity = async () => {
     // A first-time guest can take a few seconds when the server is slow (owner screenshot,
     // 2026-11-18): say so on the hub instead of leaving the tapped key silent, and clear it after.
+    // Said on the line of the screen the player is looking at (2026-12-14). It was always the hub's
+    // line: on "Join a duel" that line is not on screen, so with the server failing the Join key did
+    // nothing a player could see.
+    const openLine = () => noticeLineFor({ hub: !hub.hidden, waiting: !waitingEl.hidden, join: !joinEl.hidden });
     const minting = !identity.peek();
-    const hubNotice = document.getElementById('online-hub-notice');
-    if (minting && hubNotice && !hubNotice.textContent) noticeWithDots('online-hub-notice', ONLINE.worldChatLoading.replace(/…$/, ''));
+    const connecting = ONLINE.worldChatLoading.replace(/…$/, '');
+    const saidOn = openLine();
+    const line = document.getElementById(saidOn);
+    if (minting && line && !line.textContent) noticeWithDots(saidOn, connecting);
     const status = await identity.ensure();
+    if (minting && line?.firstChild?.textContent === connecting) notice(saidOn, '');
     if (!status.ok) {
-      notice('online-hub-notice', status.message || ONLINE.errStorage);
+      notice(openLine(), status.message || ONLINE.errStorage);
       return null;
     }
-    if (minting && hubNotice?.firstChild?.textContent === ONLINE.worldChatLoading.replace(/…$/, '')) notice('online-hub-notice', '');
     return status.identity;
   };
   // Seeds settle through the ONE path that also serves the finish card (online/seed-settle.ts).

@@ -338,6 +338,9 @@ jobs:
           - { suite: activity-count, artifact: futa05-sphere }
           # Performance pass (2026-12-05): whole-page redraws and page changes per everyday tap.
           - { suite: tap-budget, artifact: futa05-sphere }
+          # With the server failing, every way into an online game leaves a plain sentence on
+          # the screen the player is looking at (2026-12-14: Join with a code was silent).
+          - { suite: online-no-answer, artifact: futa05-sphere }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
