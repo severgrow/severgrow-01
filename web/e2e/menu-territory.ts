@@ -5,7 +5,8 @@
 //
 // What this proves, against a stubbed duel API (no network, no quota):
 //   1. with a wallet and a map, the entry shows the balance on the LEFT and the player's OWN tiles on
-//      the RIGHT, both in the game's glyphs, wrapped around one centred "TERRITORY" label;
+//      the RIGHT, both in the game's glyphs, wrapped around one centred "THE PLANET" label (the
+//      entry's name since the owner's 2026-11-04 Planet; it was TERRITORY);
 //   2. the two halves are symmetric: equal outer inset from the entry's edges, equal distance from
 //      the label, one shared baseline, and the label still geometrically centred in the button;
 //   3. the button keeps its 100%-width click target and its >= 44px height (the same frame as the
@@ -21,7 +22,7 @@ import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { serveStaticDist } from './helpers/preview-port.js';
-import { MENU, ONLINE } from '../../src/strings.js';
+import { ONLINE, PLANET } from '../../src/strings.js';
 
 const SHOTS = process.env.SHOTS ?? '';
 const DIST = resolve(process.env.FUTA_DIST ?? 'web/dist');
@@ -135,8 +136,18 @@ const MEASURE = `(() => {
     padL: cs ? Number.parseFloat(cs.paddingLeft) : 0,
     padR: cs ? Number.parseFloat(cs.paddingRight) : 0,
     inner: ib, logo: lgb, wordmark: wb,
-    menuScroll: menu ? Math.max(0, menu.scrollHeight - menu.clientHeight) : 0,
-    innerScroll: inner ? Math.max(0, inner.scrollHeight - inner.clientHeight) : 0,
+    // THE GROUP IS CENTRED BY ONE TRANSLATE (owner, 2026-11-04: "logo together with the buttons and
+    // globe should be centered vertically"; player/planet-lockup.ts). It moves the column's box, so the
+    // box's empty lower part can reach past the screen while every key stays inside (checked one by
+    // one). The column's OWN fit is measured as laid out, with that move set aside for the reading.
+    ...(() => {
+      if (!inner) return { menuScroll: 0, innerScroll: 0 };
+      const saved = inner.style.translate;
+      inner.style.translate = '0px 0px';
+      const out = { menuScroll: Math.max(0, menu.scrollHeight - menu.clientHeight), innerScroll: Math.max(0, inner.scrollHeight - inner.clientHeight) };
+      inner.style.translate = saved;
+      return out;
+    })(),
     docScroll: Math.max(0, document.documentElement.scrollHeight - innerHeight),
     docWide: Math.max(0, document.documentElement.scrollWidth - innerWidth),
     overflowY: menu ? getComputedStyle(menu).overflowY : '',
@@ -205,6 +216,19 @@ const open = async (page: Page, mode: Mode, largeText = false) => {
 
 const measure = (page: Page) => page.evaluate(MEASURE) as Promise<Measure>;
 
+/** Focus every visible menu key in turn: the largest scroll that moved the menu (0 = it never scrolled). */
+const focusScroll = (page: Page) => page.evaluate(() => {
+  const menu = document.getElementById('menu')!;
+  let most = menu.scrollTop;
+  for (const key of document.querySelectorAll<HTMLElement>('#menu button')) {
+    if (!key.getClientRects().length || key.hidden) continue;
+    key.focus();
+    most = Math.max(most, menu.scrollTop);
+  }
+  (document.activeElement as HTMLElement | null)?.blur();
+  return most;
+});
+
 try {
   // ---- 1. A KNOWN PAIR: the numbers, in the game's glyphs, either side of a centred label ----
   console.log('\nknown wallet + map (390x844):');
@@ -217,14 +241,15 @@ try {
       const m = await measure(page);
       check(m.button !== null && m.button.h >= 44, `the entry keeps its tap height (${m.button?.h}px)`);
       check(m.button!.w > 260, `the entry keeps the column's full width (${m.button!.w}px)`);
-      check(!m.labelHidden && m.labelText === MENU.world, `the label is intact and centred in source ("${m.labelText}")`);
+      // The entry's name since THE PLANET went live (owner, 2026-11-04): PLANET.title, spoken as PLANET.menu.
+      check(!m.labelHidden && m.labelText === PLANET.title, `the label is intact and centred in source ("${m.labelText}")`);
       const [seeds, tiles] = m.sides;
       check(seeds!.shown && tiles!.shown, 'both read-outs are shown for a known pair');
       check(seeds!.text === '128', `Seeds shows the server balance (${seeds!.text})`);
       check(tiles!.text === '2', `tiles shows only MY claims (${tiles!.text} of 5 filled)`);
       check((m.aria ?? '').includes('128 SEEDS') && (m.aria ?? '').includes(ONLINE.worldHeld(2, 12)),
         `the spoken line reuses the game's own words ("${m.aria}")`);
-      check((m.aria ?? '').startsWith(MENU.world), 'the spoken line still names Territory first');
+      check((m.aria ?? '').startsWith(PLANET.menu), `the spoken line still names the Planet first ("${m.aria}")`);
       check(m.territoryIcon.seed !== null && m.territoryIcon.seed.w >= 12, `Seeds carries the authored seed glyph (${m.territoryIcon.seed?.w}px)`);
       check(m.territoryIcon.tile !== null && m.territoryIcon.tile.w >= 12, `tiles carries the board's hexagon (${m.territoryIcon.tile?.w}px)`);
 
@@ -276,9 +301,9 @@ try {
       const m = await measure(page);
       const [seeds, tiles] = m.sides;
       check(!seeds!.shown && !tiles!.shown, `${mode}: BOTH numbers are hidden (no half pair)`);
-      check(!m.labelHidden && m.labelText === MENU.world, `${mode}: the label is intact ("${m.labelText}")`);
+      check(!m.labelHidden && m.labelText === PLANET.title, `${mode}: the label is intact ("${m.labelText}")`);
       check(m.button!.h >= 44, `${mode}: the entry stays a full tap target (${m.button!.h}px)`);
-      check(m.aria === MENU.world, `${mode}: the spoken label is just Territory ("${m.aria}")`);
+      check(m.aria === PLANET.menu, `${mode}: the spoken label is just the Planet ("${m.aria}")`);
       // The label keeps the button's centre line with both sides hidden.
       check(Math.abs(m.label!.cx - m.button!.cx) <= 0.75, `${mode}: the label is still centred (${m.label!.cx} vs ${m.button!.cx})`);
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `territory-${mode}-360x640.png`) });
@@ -317,6 +342,7 @@ try {
       const tag = `${size.w}x${size.h}`;
       check(m.overflowY === 'hidden', `${tag}: the menu cannot scroll`);
       check(m.menuScroll <= 1 && m.innerScroll <= 1, `${tag}: no menu overflow (${m.menuScroll}/${m.innerScroll})`);
+      check((await focusScroll(page)) === 0, `${tag}: moving through the keys never scrolls the menu`);
       check(m.docScroll <= 1, `${tag}: no page scroll (${m.docScroll}px)`);
       check(m.docWide <= 1, `${tag}: nothing runs off the side (${m.docWide}px)`);
       check(!!m.logo && m.logo.y >= -0.5 && m.logo.bottom <= m.vh + 0.5, `${tag}: the logo is fully on screen`);
@@ -376,13 +402,23 @@ try {
       // OWNER CHANGED THE RULE (2026-11-10): PLAY ONLINE keeps its words; a gold marker on its side
       // counts the matches waiting for my move (never the words "your move" in place of the name).
       const onlineText = () => page.evaluate(() => document.querySelector('#menu-online .menu-online-label')?.textContent ?? '');
-      const turns = () => page.evaluate(() => {
-        const side = document.querySelector<HTMLElement>('#menu-online .menu-online-turns');
-        return side && !side.hidden && side.getClientRects().length ? side.textContent ?? '' : null;
-      });
+      // Play online is an entry of the PLAY screen (PLAY_MENU_ENTRIES), so the marker is read where the
+      // player sees it: PLAY is opened, the marker read, and the screen closed again by its own back key.
+      const turns = async () => {
+        await page.click('#menu-play');
+        await page.waitForSelector('#menu-online', { state: 'visible', timeout: 8_000 });
+        const value = await page.evaluate(() => {
+          const side = document.querySelector<HTMLElement>('#menu-online .menu-online-turns');
+          return side && !side.hidden && side.getClientRects().length ? side.textContent ?? '' : null;
+        });
+        await page.locator('#play-menu button:has(> [data-icon="back"]), #play-menu #go-menu').first().click();
+        await page.waitForSelector('#menu:not([hidden]) .menu-inner', { timeout: 8_000 });
+        await page.waitForTimeout(300);
+        return value;
+      };
 
       check((await sideText()) === '2', `with no challenge the tile count is back (${await sideText()})`);
-      check((await onlineText()) === ONLINE.playOnline && (await turns()) === '1', `a duel on my turn: the name stays, the marker counts 1 (${await onlineText()} / ${await turns()})`);
+      { const t = await turns(); check((await onlineText()) === ONLINE.playOnline && t === '1', `a duel on my turn: the name stays, the marker counts 1 (${await onlineText()} / ${t})`); }
 
       // APPEARS: the countdown replaces the count, and nothing else in the entry moves.
       challengeWire = [liveChallenge('pending', 2 * 3_600_000 + 5 * 60_000 + 30_000)];
@@ -439,13 +475,13 @@ try {
       // THE TURN PASSES, THEN THE MATCH ENDS: the generic label comes back.
       matchWire = [liveMatch(1)];
       await refresh();
-      check((await onlineText()) === ONLINE.playOnline && (await turns()) === null, `their turn: no marker (${await turns()})`);
+      { const t = await turns(); check((await onlineText()) === ONLINE.playOnline && t === null, `their turn: no marker (${t})`); }
       matchWire = [liveMatch(0, 'finished')];
       await refresh();
-      check((await onlineText()) === ONLINE.playOnline && (await turns()) === null, `a finished match: no marker (${await turns()})`);
+      { const t = await turns(); check((await onlineText()) === ONLINE.playOnline && t === null, `a finished match: no marker (${t})`); }
       matchWire = [liveMatch(0)];
       await refresh();
-      check((await onlineText()) === ONLINE.playOnline && (await turns()) === '1', `a new turn brings the marker back (${await turns()})`);
+      { const t = await turns(); check((await onlineText()) === ONLINE.playOnline && t === '1', `a new turn brings the marker back (${t})`); }
 
       // NO OVERLAP: inside PLAY, the live key stays its own 50px row, clear of its neighbours.
       await page.click('#menu-play');

@@ -5,8 +5,9 @@
 //
 // For each size the test reads the REAL menu: the logo, the wordmark and every visible button must
 // be fully inside the screen, every menu key is the owner's 50px (2026-10-21), with no page or menu
-// scrolling. Tall screens must SPREAD (the free height is shared, not clustered in the middle)
-// without stretching into a sparse ladder; short screens compress the gaps first. Large text is
+// scrolling. The group (globe, logo, wordmark, keys) sits in the MIDDLE, with the same space above
+// and below (owner, 2026-11-04; this replaced the 2026-10-19 rule that spread the free height into
+// every gap), never stretched into a sparse ladder; short screens compress the gaps first. Large text is
 // checked on the smallest phone. The bottom row (account key | Settings) must stay one row, below
 // the beta line and the logo, with Settings as the last control.
 import assert from 'node:assert/strict';
@@ -57,8 +58,41 @@ const MEASURE = `(() => {
   const ib = box(inner), lb = box(logo), wb = box(wordmark), fb = box(foot);
   const bb = buttons.map((b) => ({ id: b.id, ...box(b), label: (b.textContent || '').trim().slice(0, 24) }));
   const visible = buttons.length;
+  // THE GROUP IS CENTRED BY ONE TRANSLATE (owner, 2026-11-04: "the same amount of space on top and
+  // bottom ... logo together with the buttons and globe should be centered vertically";
+  // player/planet-lockup.ts). It moves the column's box, so the box's empty lower part can reach past
+  // the screen while every key stays inside (checked one by one below). The column's OWN fit — its
+  // overflow and its box — is read as laid out, with that move set aside for the reading.
+  const shiftY = (() => { const t = getComputedStyle(inner).translate.split(' '); return t.length > 1 ? parseFloat(t[1]) || 0 : 0; })();
+  const savedTranslate = inner.style.translate;
+  inner.style.translate = '0px 0px';
   const menuScroll = Math.max(0, menu.scrollHeight - menu.clientHeight);
   const innerScroll = Math.max(0, inner.scrollHeight - inner.clientHeight);
+  const restInner = box(inner);
+  inner.style.translate = savedTranslate;
+  // The group as planet-lockup.ts centres it: the globe (menuDiscRadius around the logo and the
+  // wordmark's INK box) and every drawn part of the menu stack, read where they rest now.
+  const centring = (() => {
+    const stack = document.querySelector('#menu .menu-stack');
+    const title = document.querySelector('#menu .title');
+    if (!stack || !title || !logo) return null;
+    const ink = (() => {
+      const t = title.firstChild;
+      if (!t || t.nodeType !== 3) return title.getBoundingClientRect();
+      const range = document.createRange(); range.selectNodeContents(t);
+      const r = range.getBoundingClientRect();
+      const spacing = parseFloat(getComputedStyle(title).letterSpacing) || 0;
+      return { left: r.left, right: r.left + Math.max(0, r.width - spacing), top: r.top, bottom: r.bottom };
+    })();
+    const a = logo.getBoundingClientRect();
+    const left = Math.min(a.left, ink.left), right = Math.max(a.right, ink.right), top = Math.min(a.top, ink.top), bottom = Math.max(a.bottom, ink.bottom);
+    const w = right - left, h = bottom - top;
+    const r = Math.min(Math.hypot(w, h) / 2 * 1.12, Math.min(innerWidth, innerHeight) * .49);
+    const cy = top + h / 2;
+    const parts = [...stack.querySelectorAll('*')].map((el) => el.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
+    const contentTop = Math.min(top, ...parts.map((b) => b.top)), contentBottom = Math.max(...parts.map((b) => b.bottom));
+    return { above: +Math.min(cy - r, contentTop).toFixed(1), below: +(innerHeight - Math.max(cy + r, contentBottom)).toFixed(1), contentTop: +contentTop.toFixed(1), contentBottom: +contentBottom.toFixed(1) };
+  })();
   // The owner's rule (2026-10-21): every key on the menu is the same distance from the next. Measure
   // the space between CONSECUTIVE visible keys, including the footer row, in visual (y) order.
   const keyGaps = (() => {
@@ -93,7 +127,7 @@ const MEASURE = `(() => {
     seen: [...(betaVisible ? ['menu-beta'] : []), ...buttons.map((b) => b.id)],
     gaps,
     keyGaps,
-    menuScroll, innerScroll,
+    menuScroll, innerScroll, shiftY, restInner, centring,
     docScroll: Math.max(0, document.documentElement.scrollHeight - innerHeight),
     docWide: Math.max(0, document.documentElement.scrollWidth - innerWidth),
     justify: inner ? getComputedStyle(inner).justifyContent : '',
@@ -119,6 +153,8 @@ type Measure = {
    *  rule, 2026-10-21). Same-row pairs (the footer's two keys) are not vertical gaps. */
   keyGaps: number[];
   menuScroll: number; innerScroll: number; docScroll: number; docWide: number;
+  /** The centring translate (px, down is positive), the column's box without it, and the group's free space above/below. */
+  shiftY: number; restInner: Box | null; centring: { above: number; below: number; contentTop: number; contentBottom: number } | null;
   justify: string; overflowY: string; visible: number; allIds: string[];
 };
 
@@ -140,6 +176,19 @@ const openMenu = async (page: Page, largeText = false) => {
   // The menu only ever deals with the settled layout; two frames is enough.
   await page.waitForTimeout(400);
 };
+
+/** Focus every visible menu key in turn: the largest scroll that moved the menu (0 = it never scrolled). */
+const focusScroll = (page: Page) => page.evaluate(() => {
+  const menu = document.getElementById('menu')!;
+  let most = menu.scrollTop;
+  for (const key of document.querySelectorAll<HTMLElement>('#menu button')) {
+    if (!key.getClientRects().length || key.hidden) continue;
+    key.focus();
+    most = Math.max(most, menu.scrollTop);
+  }
+  (document.activeElement as HTMLElement | null)?.blur();
+  return most;
+});
 
 const checkFit = (m: Measure, tag: string, tall: boolean) => {
   check(m.overflowY === 'hidden', `${tag}: the menu cannot scroll (overflow-y: ${m.overflowY})`);
@@ -198,14 +247,22 @@ const checkFit = (m: Measure, tag: string, tall: boolean) => {
     check(Math.abs(b.h - 50) <= 0.5, `${tag}: ${b.id} is the owner's 50px key (${b.h})`);
     check(b.w > 120, `${tag}: ${b.id} keeps a comfortable width (${b.w})`);
   }
-  check(!!m.inner && m.inner.y >= -0.5 && m.inner.bottom <= m.vh + 0.5, `${tag}: the column is inside the safe area`);
+  check(!!m.restInner && m.restInner.y >= -0.5 && m.restInner.bottom <= m.vh + 0.5, `${tag}: the column is inside the safe area`);
   // No bigger than the screen: the column is the thing that fits, not a scroll.
   check(!!m.inner && m.inner.h <= m.vh + 0.5, `${tag}: the column is no taller than the screen`);
+  // THE OWNER'S CENTRING (2026-11-04): the space above the group (globe or content, whichever is
+  // higher) equals the space below it — unless a key would then come closer than 8px to an edge, in
+  // which case the keys win and stay 8px inside (planet-lockup.ts EDGE).
+  {
+    const c = m.centring;
+    const pinned = !!c && (c.contentBottom >= m.vh - 8 - 1 || c.contentTop <= 8 + 1);
+    check(!!c && (pinned || Math.abs(c.above - c.below) <= 1.5), `${tag}: the group sits in the middle (${c?.above} above, ${c?.below} below${pinned ? ', keys pinned 8px inside' : ''})`);
+  }
   if (tall) {
     // SPREAD, not clustered: real air above the logo and under the last button, in every gap.
-    const tiny = m.gaps.filter((g) => g < 24).length;
-    check(tiny === 0, `${tag}: every gap uses the spare height (${m.gaps.join('/')}px)`);
-    // …but never stretched into a sparse ladder.
+    // (The older rule here, 2026-10-19, spread the free height into every gap; the owner replaced it
+    // on 2026-11-04 with ONE centred group, checked above. The gaps inside the group stay calm and even.)
+    // Never stretched into a sparse ladder.
     check(Math.max(...m.gaps) <= 220, `${tag}: the spread stays calm (max ${Math.max(...m.gaps)}px)`);
     // And the rhythm is even (the head gap may stand one step proud, never a chasm). Since the owner's
     // 2026-10-31 call ("the space under and above the beta text is too large, equal spacing") the
@@ -217,7 +274,6 @@ const checkFit = (m: Measure, tag: string, tall: boolean) => {
     check(spread <= 60, `${tag}: the rhythm is even (spread ${spread}px)`);
     if (beta.length) {
       check(Math.abs(beta[0]! - beta[1]!) <= 1, `${tag}: the beta line sits one equal step from the wordmark and the entries (${beta.join('/')}px)`);
-      check(Math.max(...beta) < Math.min(...outer), `${tag}: the beta steps are tighter than the column's gaps (${beta.join('/')} vs ${outer.join('/')}px)`);
     }
   }
 };
@@ -234,6 +290,7 @@ try {
       await openMenu(page);
       const m = (await page.evaluate(MEASURE)) as Measure;
       checkFit(m, tag, size.h >= 780);
+      check((await focusScroll(page)) === 0, `${tag}: moving through the keys never scrolls the menu`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/menu-${tag}.png` });
       results.push(`${tag}: ${m.visible} entries, gaps ${m.gaps.join('/')}px, tallest ${Math.max(...m.buttons.map((b) => b.h))}px`);
       assert.deepEqual(errors, [], `${tag}: no page errors: ${errors.join(' | ')}`);
