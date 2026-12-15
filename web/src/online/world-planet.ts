@@ -61,12 +61,14 @@ html.has-sheet-profile #online-world-screen[data-living-territory="menu"] .world
     background: rgba(10,13,11,.5); text-align: left; pointer-events: none;
   }
   .online-world.planet-screen:not([data-living-territory="menu"]) #online-world-notice:empty { display: none; }
-  /* THE DOT DISPLAY SITS IN THE MIDDLE OF THE FRAME (owner, 2026-12-15: NO MAP and its key were
-     "crammed at the top-left"). SCANNING and NO MAP are the whole message of an empty frame, so the
-     display and the TRY AGAIN key stand centred in it, one above the other. Every other notice (the
-     pentagon line, an empty map) keeps its quiet place under the key row. Same grid cell, no
-     measuring: the frame's size and the camera never move for it. */
-  .online-world.planet-screen:not([data-living-territory="menu"]) #online-world-notice[data-led] {
+  /* THE DOT DISPLAY SITS IN THE MIDDLE OF AN EMPTY FRAME (owner, 2026-12-15: NO MAP and its key were
+     "crammed at the top-left"). With no map to show, SCANNING and NO MAP are the frame's whole
+     message, so the display and the TRY AGAIN key stand centred in it, one above the other
+     (world/status-led.ts marks that case \`data-frame="empty"\`). Over a remembered map it keeps its
+     corner, so its key never sits on the land the window centres on. Every other notice (the pentagon
+     line, an empty map) keeps its quiet place under the key row. Same grid cell, no measuring: the
+     frame's size and the camera never move for it. */
+  .online-world.planet-screen:not([data-living-territory="menu"]) #online-world-notice[data-led][data-frame="empty"] {
     align-self: center; justify-self: center; margin: 0; max-width: calc(var(--world-w) - 40px);
     align-items: center;
   }

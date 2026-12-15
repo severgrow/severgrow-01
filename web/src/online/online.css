@@ -1610,9 +1610,10 @@ html.reduce-motion :is(.world-spore, .world-ripples) { display: none; }
     background: rgba(10, 13, 11, .5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   }
   .online-world #online-world-notice:empty { display: none; }
-  /* The dot display (SCANNING, NO MAP and its key) stands in the middle of the stage, as on a phone
-     (owner, 2026-12-15); the sentence notices keep their place above the selection bar. */
-  .online-world #online-world-notice[data-led] { align-self: center; justify-self: center; margin-bottom: 0; align-items: center; }
+  /* The dot display (SCANNING, NO MAP and its key) stands in the middle of an EMPTY stage, as on a
+     phone (owner, 2026-12-15; world/status-led.ts); over a map, and for the sentence notices, it
+     keeps its place above the selection bar. */
+  .online-world #online-world-notice[data-led][data-frame="empty"] { align-self: center; justify-self: center; margin-bottom: 0; align-items: center; }
   /* A READOUT IS NOT A CONTROL (owner report, 2026-10-29: "wasnt able to zoom at some point
      randomly"). The wallet pill and the notice are pure display, but they sit INSIDE the map's
      stage, so a wheel over them was swallowed: measured, the wallet at 136x38 and the notice at

@@ -73,7 +73,7 @@ describe('13: the menu row says what each key is', () => {
 
 describe('14: SCANNING / NO MAP and its key stand in the middle of the map frame', () => {
   it('on a phone: centred both ways in the frame\'s own grid cell, the display above its key', () => {
-    const led = rule(planetCss, '.online-world.planet-screen:not([data-living-territory="menu"]) #online-world-notice[data-led]');
+    const led = rule(planetCss, '.online-world.planet-screen:not([data-living-territory="menu"]) #online-world-notice[data-led][data-frame="empty"]');
     expect(led).not.toBeNull();
     expect(led!).toMatch(/align-self: center; justify-self: center; margin: 0;/);
     expect(led!).toMatch(/align-items: center/);
@@ -81,8 +81,21 @@ describe('14: SCANNING / NO MAP and its key stand in the middle of the map frame
 
   it('on the wide stage too; every other notice keeps its place', () => {
     const wide = onlineCss.slice(onlineCss.indexOf('@media (min-width: 960px) and (min-height: 560px) and (min-aspect-ratio: 5/4)'));
-    expect(wide).toMatch(/\.online-world #online-world-notice\[data-led\] \{ align-self: center; justify-self: center; margin-bottom: 0; align-items: center; \}/);
+    expect(wide).toMatch(/\.online-world #online-world-notice\[data-led\]\[data-frame="empty"\] \{ align-self: center; justify-self: center; margin-bottom: 0; align-items: center; \}/);
     expect(rule(planetCss, '.online-world.planet-screen:not([data-living-territory="menu"]) #online-world-notice')).toMatch(/align-self: start; justify-self: start;/);
+  });
+});
+
+describe('14: only an EMPTY frame centres it; over a map it keeps its corner (its key must not take the land\'s taps)', () => {
+  const led = read('../src/online/world/status-led.ts');
+  it('the notice is marked empty only for the dot display with no map behind it, and unmarked otherwise', () => {
+    expect(led).toMatch(/export function paintWorldNotice\(notice: HTMLElement, text: string, retry: \(\) => void, mapShown = true\): void \{\n\s*const kind = worldStatusKind\(text\);\n\s*if \(kind && !mapShown\) notice\.dataset\.frame = 'empty';\n\s*else delete notice\.dataset\.frame;/);
+  });
+  it('the view says whether a map is drawn: the planet\'s world, or the flat map\'s svg', () => {
+    expect(view).toMatch(/void this\.refresh\(true\);\n\s*\}, !!\(FEATURES\.planet \? this\.world : this\.svg\)\);/);
+    // Nothing else centres the dot display.
+    expect(planetCss).not.toMatch(/#online-world-notice\[data-led\] \{/);
+    expect(onlineCss).not.toMatch(/\.online-world #online-world-notice\[data-led\] \{/);
   });
 });
 

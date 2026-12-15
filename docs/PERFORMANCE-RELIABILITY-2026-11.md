@@ -2540,3 +2540,33 @@ thread, so its worker ran at full speed (0.15 s); on a phone four times slower i
 this link. A connection of middling speed, where the main script lands just after the starter's one look, runs the worker
 beside the game starting: design 3 measured that case as about even (ready 0.05 s later, globe
 0.06 s sooner).
+
+## 2026-12-15: the Planet's crop rounds with its frame (measured)
+
+**What changed in the protected area.** The planet canvas's crop (`paintFrame`, `sphere/planet.ts`)
+rounded its corners by a fixed 14px. The wide stage's frame rounds at 20px, so a crescent of planet
+showed outside each of its corners (owner's Planet audit, item 15). The crop string now says
+`round var(--world-frame-radius, 14px)`, and `.world-grid` names that variable beside its own
+`border-radius` (14px phone, 20px wide stage; pinned equal by `web/tests/planet-polish.test.ts`).
+The browser resolves it: no read, no frame, no texture, no change to the scissor, the viewport or
+when the string is written (still only when it changes). On a phone 14 = 14, so nothing moves there;
+the finish card's pane declares no variable and keeps 14px. The same pass adds CSS only around the
+Planet (labels under the MENU row keys, the dot display centred): nothing that ticks or draws.
+
+**`performance-lifecycle`, this build and the one before it, alternating (before, after, before,
+after), futa05 as CI builds it, 4x CPU; median task ms/s at 390x844, the two runs of the build
+before in brackets:** Planet at rest 7.8, 7.7 (6.4, 7.8) with 0 frames and the same 3,577,362 bytes
+in every sample (no upload), 3,000 owned tiles 8.5, 14.8 (9.7, 9.6) with 0 frames and no upload,
+menu asleep 2.4, 3.5 (2.7, 1.9), idle board 10.9, 11.5 (11.5, 10.0) with 0 frames, ten round trips
+995.3, 998.4 (998.2, 995.8), recalcs per second level (0.25 / 0.5 at rest in both). At 1440x900:
+menu asleep 3.6, 2.2 (2.5, 2.6), idle board 9.9, 6.7 (9.3, 9.8). All inside the spread of the
+builds before (the 14.8 is one window on a shared machine; the other run of the same build is 8.5,
+and earlier records sit at 11-14). Measured on a machine other sessions were also using.
+The 1440 Planet "at rest" row is still inside its opening seconds on this machine, as recorded
+before: 1,031, 1,118 (1,020, 1,210).
+
+**Final build** (the same, plus the dot display centring only in an empty frame, so that over a
+remembered map its TRY AGAIN key no longer catches taps in the middle of the land; `sphere-test`
+found that): one more run, 390x844: Planet at rest 6.8 with 0 frames and 3,577,362 bytes in every
+sample, 3,000 owned tiles 10.2, menu asleep 2.6, idle board 10.4, ten round trips 995.8; 1440x900:
+menu asleep 2.3, idle board 10.9, Planet in its opening seconds 1,129.

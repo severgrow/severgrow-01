@@ -1077,7 +1077,7 @@ export class WorldView {
     paintWorldNotice(document.getElementById('online-world-notice')!, text, () => {
       this.notice(ONLINE.worldLoading);
       void this.refresh(true);
-    });
+    }, !!(FEATURES.planet ? this.world : this.svg));
   }
   private schedule() {
     if (this.timer) clearTimeout(this.timer);

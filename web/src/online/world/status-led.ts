@@ -25,9 +25,19 @@ export const WORLD_STATUS: Readonly<Record<WorldStatusKind, { word: string; tone
 export const worldStatusKind = (text: string): WorldStatusKind | null =>
   text === ONLINE.worldLoading ? 'scanning' : text === ONLINE.worldError ? 'nomap' : null;
 
-/** Write `text` into the Planet's notice. Loading and failure are drawn on the dot display; `retry` runs from the key. */
-export function paintWorldNotice(notice: HTMLElement, text: string, retry: () => void): void {
+/**
+ * Write `text` into the Planet's notice. Loading and failure are drawn on the dot display; `retry` runs
+ * from the key. `mapShown`: a map (a remembered one, say) is drawn in the frame behind the notice.
+ *
+ * ALONE IN AN EMPTY FRAME, THE DISPLAY STANDS IN ITS MIDDLE (owner, 2026-12-15: NO MAP and its key were
+ * "crammed at the top-left"). `data-frame="empty"` is what centres it (world-planet.ts, online.css).
+ * Over a map it keeps its corner: in the middle its key would sit on the player's own land, which the
+ * window opens centred on, and catch the taps meant for it.
+ */
+export function paintWorldNotice(notice: HTMLElement, text: string, retry: () => void, mapShown = true): void {
   const kind = worldStatusKind(text);
+  if (kind && !mapShown) notice.dataset.frame = 'empty';
+  else delete notice.dataset.frame;
   if (!kind) {
     delete notice.dataset.led;
     if (notice.textContent !== text || notice.childElementCount) notice.textContent = text;
