@@ -703,6 +703,11 @@ export class Sound {
     this.play('place', { rate: 0.8 + 0.05 * Math.max(0, index), gain: 0.5 });
   }
 
+  /** juice-plus 8 (/test only): the painted shape is complete: one note a third above, just after. */
+  paintDone(step: number, delay = 0.07, gain = 1.1) {
+    if (this.rec) this.ev('tick', 'paint', { step: Math.max(0, Math.min(8, step)), delay, gain });
+  }
+
   /**
    * THE CEREMONY before a match: one movement starts now and takes `seconds` on screen. Each sound is
    * placed inside that movement on the AUDIO clock, where the eye sees the contact: the deck touches

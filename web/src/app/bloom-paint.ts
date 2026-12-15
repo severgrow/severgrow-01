@@ -9,6 +9,8 @@ import type { Action, Player, State, View } from '../../../src/engine/index.js';
 import type { Advice } from '../../../src/playtest/coach.js';
 import { BLOOM, OPP } from '../../../src/strings.js';
 import { IS_FUTA04 } from '../channel.js';
+import { PAINT_RESOLVE, paintResolve } from '../juice-plus/paint-resolve.js';
+import { juicePlusOn } from '../juice-plus/switch.js';
 import type { Lesson } from '../lessons/lessons.js';
 import type { AnimQueue, Step } from '../logic/anim.js';
 import { bloomEndpoints, deskClick, deskHover, deskShape, deskTrace, drawNext, drawStarts, endpointBloom, hexAtPoint, hexesAlong, paintDragBegin, paintEnter, paintGhost, paintMatch, paintProblem, paintRetarget, paintTap, suggestBloom, unavailable } from '../logic/draw.js';
@@ -204,8 +206,12 @@ export function mountBloomPaint(app: BloomPaintHooks) {
     // the sketch hums the tune this Bloom will play when it lands (logic/sound-play.ts)
     const tiles = drawCombo()?.n ?? i + 1;
     const settings = app.settings;
-    if (settings.sound) sound.paint(i, bloomTuneNow(HUMAN, tiles)[i]);
-    vibrate(settings.vibration, 6);
+    const tune = bloomTuneNow(HUMAN, tiles);
+    if (settings.sound) sound.paint(i, tune[i]);
+    // juice-plus 8 (/test only): the hex that completes the shape resolves it (juice-plus/paint-resolve.ts)
+    const done = juicePlusOn() ? paintResolve(i, tiles, tune) : null;
+    if (done && settings.sound) sound.paintDone(done.step, PAINT_RESOLVE.delayS, PAINT_RESOLVE.gain);
+    vibrate(settings.vibration, done ? PAINT_RESOLVE.buzz : 6);
   }
 
   function cancelDraw(msg: string | null = null) {
