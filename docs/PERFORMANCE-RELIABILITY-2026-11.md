@@ -2570,3 +2570,24 @@ remembered map its TRY AGAIN key no longer catches taps in the middle of the lan
 found that): one more run, 390x844: Planet at rest 6.8 with 0 frames and 3,577,362 bytes in every
 sample, 3,000 owned tiles 10.2, menu asleep 2.6, idle board 10.4, ten round trips 995.8; 1440x900:
 menu asleep 2.3, idle board 10.9, Planet in its opening seconds 1,129.
+
+## 2026-12-15: the juice pass, test path only (measured)
+
+**What changed.** Fifteen small feel additions (docs/JUICE-PLUS.md), all behind `juicePlusOn()`: on for
+/test, off on the live path. Each is finite (one Web Animation, one timeout or one sound) and starts
+only from a player action or a turn change. Nothing ticks at rest, and nothing runs while hidden
+(the opponent's breath is a one-shot timer that checks `document.hidden` before it plays). The
+suites below load the root path, where every addition is off, so the build was ALSO made with
+`VITE_JUICE_PLUS=1` (every addition on everywhere) and measured against the plain build.
+
+**`performance-lifecycle`, plain build then juice-on build, futa05 as CI builds it, 4x CPU; median
+task ms/s at 390x844, plain in brackets:** Planet at rest 11.7 (9.0) with 0 frames, 3,000 owned tiles
+10.8 (39.9) with 0 frames, menu asleep 2.1 (2.8), idle board 8.1 (9.8) with 0 frames, ten round trips
+993.2 (998.1), hidden 62.6 (57.6). At 1440x900: menu asleep 4.2 (5.2), idle board 10.8 (9.7), hidden
+87.7 (46.1). Every rest state requests 0 frames on both builds. The 1440 hidden row is not the juice:
+its window caught the Planet's last frame as the page went hidden (one rAF, 2 draws, the same one
+both 390 runs show), with the same three timers as the plain run; the plain 1440 window missed it.
+All other rows sit inside the spread of earlier records. Measured on a machine other sessions also used.
+
+**Not measured.** `motion-cost` was not re-run: it plays effects on the futa04 root path, where all of
+this is off, and the additions run beside existing effects rather than inside them. A real phone.
