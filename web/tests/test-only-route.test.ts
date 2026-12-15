@@ -56,3 +56,17 @@ describe('skins are live (owner, 2026-12-08)', () => {
     expect(skinsOnRoute('/test/')).toBe(true);
   });
 });
+
+// THE JUICE PASS (owner, 2026-12-15: "Make sure everything what we have is locked in as 1.0 ... and
+// work on those 15 on /test"). Fifteen game-feel improvements are built after the 1.0 lock, so they
+// read the route: on /test, never on live, until the owner says otherwise.
+import { JUICE_PLUS_LIVE, juicePlusOn } from '../src/juice-plus/switch.js';
+
+describe('the juice pass stays on /test after the 1.0 lock', () => {
+  it('is off on live and on for /test', () => {
+    expect(JUICE_PLUS_LIVE).toBe(false);
+    expect(juicePlusOn('/test/')).toBe(true);
+    expect(juicePlusOn('/')).toBe(false);
+    expect(juicePlusOn('/index.html')).toBe(false);
+  });
+});
