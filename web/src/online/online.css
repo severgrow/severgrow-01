@@ -660,6 +660,11 @@ html.slim-hud .game > .hud:has(> .live-pill:not([hidden])) + .duel-hud { padding
   /* A gesture that runs out of map can never chain to the page behind it, and touch-action: none
      means a drag is always the map's own (owner, 2026-10-21: the page must never scroll). */
   overscroll-behavior: contain; touch-action: none;
+  /* ONE RADIUS FOR THE FRAME AND THE PLANET'S CROP (owner, 2026-12-15: tile drawing showed past the
+     frame's rounded corner). The planet's canvas is a fixed sheet clipped to this window; its clip
+     rounds by this variable (sphere/planet.ts paintFrame), which always names the same number as
+     border-radius here and on the wide stage (pinned by web/tests/planet-polish.test.ts). */
+  --world-frame-radius: 14px;
   border-radius: 14px; background: radial-gradient(ellipse at 50% 44%, #232721 0, #171b18 55%, #101412 100%);
   box-shadow: inset 0 1px 0 #e8ddc50b, inset 0 0 0 1px rgba(232,221,190,.04), inset 0 20px 65px #090c0b69;
 }
@@ -1372,6 +1377,23 @@ html.reduce-motion .world-collect-glow { animation: none; opacity: .85; }
 .world-key-icon .fill { fill: currentColor; }
 .world-key-icon text { fill: currentColor; font: 700 5.6px/1 system-ui, sans-serif; }
 .world-key .world-deck-count { position: absolute; z-index: 2; top: -6px; right: -6px; }
+/* THE KEYS SAY WHAT THEY ARE (owner, 2026-12-15: the row showed "icons with no words"). A small, quiet
+   label hangs under each key in the instrument's label voice (its tracking and muted ink, at three
+   quarters of its size). It is positioned out of the key, so the key stays exactly 44px and its icon
+   stays centred; it rides the key's own roll-out (transform and opacity), so it costs no animation of
+   its own. The full names do not fit one key's pitch at 320px (the keys touch there, 44px apart, and
+   "ACHIEVEMENTS" is ~69px), so neighbouring labels sit on two lines, alternating along the row:
+   each label then has two pitches (88px) of its own line and no two ever touch. While a page is open
+   its title names it and the lit key shows which, so the labels step aside for the window below. */
+.world-key-label {
+  position: absolute; z-index: 1; top: calc(100% + 5px); left: 50%; translate: -50% 0;
+  white-space: nowrap; pointer-events: none;
+  font: 400 calc(var(--instrument-label-size, .6875rem) * .75)/1 var(--font-ui, 'Fragment Mono', ui-monospace, monospace);
+  letter-spacing: var(--instrument-tracking, .08em); text-transform: uppercase;
+  color: var(--instrument-muted, #e8ddc5b3); text-shadow: 0 1px 2px #000, 0 0 5px #000;
+}
+.world-keys .world-key:nth-child(even of .world-key:not([hidden])) .world-key-label { top: calc(100% + 17px); }
+.world-keys:has(.world-key[aria-expanded='true']) .world-key-label { opacity: 0; }
 /* THE ROW: the keys to MENU's left, on the same 10px edge, 8px apart. At rest they are tucked
    behind MENU (transparent, inert); MENU rolls them out one after another, nearest first, on the
    compositor only (transform + opacity), and folds them back with the SAME gesture mirrored.
@@ -1566,7 +1588,7 @@ html.reduce-motion :is(.world-spore, .world-ripples) { display: none; }
   .online-world .online-head { grid-row: 1; width: var(--world-w); max-width: var(--world-w); }
   .online-world .world-grid {
     grid-row: 2; align-self: stretch; height: auto; max-height: none; margin: 0;
-    width: var(--world-w); max-width: var(--world-w); border-radius: 20px;
+    width: var(--world-w); max-width: var(--world-w); --world-frame-radius: 20px; border-radius: 20px;
     box-shadow: inset 0 0 0 1px rgba(232, 221, 190, .05), inset 0 30px 90px #090c0b80, 0 30px 80px #0006;
   }
   /* a deeper vignette: the stage's edges fall away into the dark, the centre holds the light */
@@ -1588,6 +1610,9 @@ html.reduce-motion :is(.world-spore, .world-ripples) { display: none; }
     background: rgba(10, 13, 11, .5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   }
   .online-world #online-world-notice:empty { display: none; }
+  /* The dot display (SCANNING, NO MAP and its key) stands in the middle of the stage, as on a phone
+     (owner, 2026-12-15); the sentence notices keep their place above the selection bar. */
+  .online-world #online-world-notice[data-led] { align-self: center; justify-self: center; margin-bottom: 0; align-items: center; }
   /* A READOUT IS NOT A CONTROL (owner report, 2026-10-29: "wasnt able to zoom at some point
      randomly"). The wallet pill and the notice are pure display, but they sit INSIDE the map's
      stage, so a wheel over them was swallowed: measured, the wallet at 136x38 and the notice at

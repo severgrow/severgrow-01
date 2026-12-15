@@ -55,11 +55,21 @@ html.has-sheet-profile #online-world-screen[data-living-territory="menu"] .world
   .online-world.planet-screen:not([data-living-territory="menu"]) #online-world-notice {
     grid-row: 3; align-self: start; justify-self: start; z-index: 5; box-sizing: border-box;
     width: fit-content; max-width: calc(var(--world-w) - 100px); min-height: 0; max-height: 6em;
-    /* Keep loading/offline copy below the 44px MENU row, even when all five keys unfold. */
-    margin: 70px 0 0 calc((100% - var(--world-w)) / 2 + 12px); padding: 7px 10px; border-radius: 10px; overflow: hidden;
+    /* Keep loading/offline copy below the 44px MENU row and the keys' two label lines, even when
+       all five keys unfold (10px edge + 44px key + labels to 79px, then the same 7px of air). */
+    margin: 86px 0 0 calc((100% - var(--world-w)) / 2 + 12px); padding: 7px 10px; border-radius: 10px; overflow: hidden;
     background: rgba(10,13,11,.5); text-align: left; pointer-events: none;
   }
   .online-world.planet-screen:not([data-living-territory="menu"]) #online-world-notice:empty { display: none; }
+  /* THE DOT DISPLAY SITS IN THE MIDDLE OF THE FRAME (owner, 2026-12-15: NO MAP and its key were
+     "crammed at the top-left"). SCANNING and NO MAP are the whole message of an empty frame, so the
+     display and the TRY AGAIN key stand centred in it, one above the other. Every other notice (the
+     pentagon line, an empty map) keeps its quiet place under the key row. Same grid cell, no
+     measuring: the frame's size and the camera never move for it. */
+  .online-world.planet-screen:not([data-living-territory="menu"]) #online-world-notice[data-led] {
+    align-self: center; justify-self: center; margin: 0; max-width: calc(var(--world-w) - 40px);
+    align-items: center;
+  }
 }
 /* A TILE WAS JUST GROWN (planet.ts \`grown\`): two rings leave it and fade. Ends by itself. */
 .world-grid > .planet-grown {

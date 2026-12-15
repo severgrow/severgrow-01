@@ -77,7 +77,13 @@ const MENU_LIGHT = .9;
 /** A tapped tile below this share of the window (the tile bar's band), or this near an edge, comes clear. */
 const CLEAR_FOOT = .7;
 const CLEAR_EDGE = .1;
-/** The window's corner radius, matching `.world-grid`. */
+/**
+ * The window's corner radius. The crop rounds by the frame's OWN `--world-frame-radius` (online.css:
+ * 14px on a phone, 20px on the wide stage), which the canvas inherits from `.world-grid`; this number
+ * is only the fallback where no frame declares one (the finish card's pane). A fixed 14px left a
+ * crescent of planet outside the wide stage's 20px corner (owner, 2026-12-15). Resolved by CSS: no
+ * read, no extra frame.
+ */
 const FRAME_RADIUS = 14;
 
 export type PlanetInput = GroundInput & { selected: string | null; home: string | null };
@@ -464,7 +470,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
   const paintFrame = () => {
     const c = cropNow;
     const whole = c.x <= .5 && c.y <= .5 && c.width >= view.width - .5 && c.height >= view.height - .5;
-    const clip = whole ? 'none' : `inset(${c.y.toFixed(1)}px ${(view.width - c.x - c.width).toFixed(1)}px ${(view.height - c.y - c.height).toFixed(1)}px ${c.x.toFixed(1)}px round ${FRAME_RADIUS}px)`;
+    const clip = whole ? 'none' : `inset(${c.y.toFixed(1)}px ${(view.width - c.x - c.width).toFixed(1)}px ${(view.height - c.y - c.height).toFixed(1)}px ${c.x.toFixed(1)}px round var(--world-frame-radius, ${FRAME_RADIUS}px))`;
     if (clip !== shownClip) { shownClip = clip; canvas.style.clipPath = clip; canvas.style.setProperty('-webkit-clip-path', clip); }
     const lit = light.toFixed(3);
     if (lit !== shownLight) { shownLight = lit; canvas.style.opacity = lit; }

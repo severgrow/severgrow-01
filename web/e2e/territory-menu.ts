@@ -120,6 +120,25 @@ const iconOffsets = (p: Page) => p.evaluate(() => [...document.querySelectorAll<
   const cx = ox + (ink.x - vb.x + ink.width / 2) * scale, cy = oy + (ink.y - vb.y + ink.height / 2) * scale;
   return { id: key.id, dx: +(cx - (k.left + k.width / 2)).toFixed(1), dy: +(cy - (k.top + k.height / 2)).toFixed(1) };
 }));
+/**
+ * THE ROW'S LABELS (owner, 2026-12-15: the row showed "icons with no words"). Each visible key's small
+ * label: its words, its box, and whether any two labels overlap or one leaves the map frame. Only
+ * keys that are shown count (Achievements is hidden until a player has some).
+ */
+const rowLabels = (p: Page) => p.evaluate(() => {
+  const g = document.getElementById('online-world-grid')!.getBoundingClientRect();
+  const labels = [...document.querySelectorAll<HTMLElement>('#online-world-keys .world-key:not([hidden])')].map((key) => {
+    const label = key.querySelector<HTMLElement>('.world-key-label');
+    const r = label?.getBoundingClientRect();
+    return { name: key.getAttribute('aria-label'), text: label?.textContent ?? null, hidden: label?.getAttribute('aria-hidden'),
+      opacity: label ? Number(getComputedStyle(label).opacity) : 0, size: label ? parseFloat(getComputedStyle(label).fontSize) : 0,
+      box: r ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null };
+  });
+  const boxes = labels.flatMap((l) => (l.box ? [l.box] : []));
+  const overlaps = boxes.some((a, i) => boxes.some((b, j) => j > i && a.l < b.r - .5 && b.l < a.r - .5 && a.t < b.b - .5 && b.t < a.b - .5));
+  const inside = boxes.length === labels.length && boxes.every((b) => b.l >= g.left && b.r <= g.right && b.t >= g.top && b.b <= g.bottom);
+  return { labels, overlaps, inside };
+});
 // The bar's keys are ICON ONLY (owner, 2026-11-01), so each key's SPOKEN label is its name.
 const barKey = (p: Page) => p.evaluate(() => {
   const bar = document.getElementById('online-world-selection')!;
@@ -171,7 +190,12 @@ try {
     });
   });
   check('five keys: ranking, challenges, achievements, colour, chat (LATEST removed)', row.map((k) => k.id).join(',') === 'world-key-ranking,world-key-challenges,world-key-achievements,world-key-colour,online-world-chat' && (await count(page, '#world-key-latest, #online-world-activity')) === 0, JSON.stringify(row.map((k) => k.id)));
-  check('each key is an icon only, with a spoken name', row.every((k) => k.icon && !k.text && !!k.label), JSON.stringify(row.map((k) => [k.label, k.text])));
+  // OWNER CHANGED THE RULE (2026-12-15): the keys were icon-only (2026-10-28); each now also shows a
+  // small label in the words it is spoken with. The icon and the spoken name are unchanged.
+  check('each key shows its icon and a small label in the words it is spoken with', row.every((k) => k.icon && !!k.label && k.text === k.label), JSON.stringify(row.map((k) => [k.label, k.text])));
+  const labels390 = await rowLabels(page);
+  check('the labels are hidden from screen readers (the key\'s name already says it) and small', labels390.labels.every((l) => l.hidden === 'true' && l.size > 0 && l.size < 10), JSON.stringify(labels390.labels.map((l) => [l.text, l.size])));
+  check('at 390px no two labels touch and every label stays inside the map', !labels390.overlaps && labels390.inside, JSON.stringify(labels390.labels.map((l) => l.box && [l.box.l, l.box.t, l.box.r, l.box.b].map(Math.round))));
   check('the row sits on MENU\'s line, every key 44px', row.every((k) => k.top === 0 && k.w === 44 && k.h === 44), JSON.stringify(row.map((k) => [k.top, k.w, k.h])));
   check('the row runs left to right in order and ends at MENU', row.every((k, i) => i === 0 || k.left > row[i - 1]!.right) && row[row.length - 1]!.right < row[row.length - 1]!.menuL && row[0]!.left >= row[0]!.gridL, JSON.stringify(row.map((k) => Math.round(k.left))));
   check('the podium icon carries 1, 2, 3', await page.evaluate(() => [...document.querySelectorAll('#world-key-ranking text')].map((t) => t.textContent).join('') === '123'));
@@ -192,6 +216,7 @@ try {
   const under = await page.evaluate(() => { const p = document.getElementById('online-world-panel')!.getBoundingClientRect(); const k = document.getElementById('online-world-menu')!.getBoundingClientRect(); return p.top - k.bottom; });
   check('the window hangs under the key row, so the keys stay in reach', under >= 4 && under <= 12, String(under));
   check('the keys stay out while a page is open', (await visible(page, '#online-world-keys .world-key')) === 5);
+  check('while a page is open the labels step aside (its title names it)', (await rowLabels(page)).labels.every((l) => l.opacity === 0));
   await page.screenshot({ path: `${SHOTS}/territory-ranking-390.png` });
   await page.click('#world-key-challenges');
   await page.waitForTimeout(200);
@@ -423,6 +448,13 @@ try {
     return [...document.querySelectorAll('#online-world-keys .world-key')].every((k) => { const r = k.getBoundingClientRect(); return r.left >= g.left + 4 && r.right <= g.right; });
   });
   check('on a 320px phone the whole row fits inside the map', narrow);
+  const labels320 = await rowLabels(page);
+  check('on a 320px phone no two labels touch and every label stays inside the map', !labels320.overlaps && labels320.inside && labels320.labels.every((l) => l.opacity === 1 && l.text === l.name), JSON.stringify(labels320.labels.map((l) => [l.text, l.box && [l.box.l, l.box.t, l.box.r, l.box.b].map(Math.round)])));
+  await page.screenshot({ path: `${SHOTS}/territory-keys-320.png` });
+  await page.setViewportSize({ width: 360, height: 640 }); await page.waitForTimeout(200);
+  const labels360 = await rowLabels(page);
+  check('on a 360px phone no two labels touch and every label stays inside the map', !labels360.overlaps && labels360.inside && labels360.labels.every((l) => l.opacity === 1), JSON.stringify(labels360.labels.map((l) => [l.text, l.box && [l.box.l, l.box.t, l.box.r, l.box.b].map(Math.round)])));
+  await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(200);
   await page.click('#world-key-ranking'); await page.waitForTimeout(200);
   check('narrow phone window stays within the viewport', await page.locator('#online-world-panel').evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
   await page.screenshot({ path: `${SHOTS}/territory-ranking-320.png` });
@@ -443,6 +475,8 @@ try {
   const glyph2 = await page.evaluate(() => { const k = document.getElementById('online-world-menu')!.getBoundingClientRect(); const g = document.querySelector('#online-world-menu .world-menu-glyph')!.getBoundingClientRect(); const c = document.querySelector('#world-key-challenges .world-deck-count') as HTMLElement; return { dx: Math.round((g.left + g.width / 2) - (k.left + k.width / 2)), dy: Math.round((g.top + g.height / 2) - (k.top + k.height / 2)), countPos: getComputedStyle(c).position }; });
   check('after many presses MENU\'s mark is still centred and the lamp still rides the corner', Math.abs(glyph2.dx) <= 1 && Math.abs(glyph2.dy) <= 1 && glyph2.countPos === 'absolute', JSON.stringify(glyph2));
   check('on desktop too every icon is centred in its key', deskOffsets.every((o) => Math.abs(o.dx) <= .75 && Math.abs(o.dy) <= .75), JSON.stringify(deskOffsets));
+  const labelsDesk = await rowLabels(page);
+  check('on desktop no two labels touch and every label stays inside the map', !labelsDesk.overlaps && labelsDesk.inside, JSON.stringify(labelsDesk.labels.map((l) => [l.text, l.box && [l.box.l, l.box.t, l.box.r, l.box.b].map(Math.round)])));
   await page.click('#world-key-ranking'); await page.waitForTimeout(200);
   await page.screenshot({ path: `${SHOTS}/territory-ranking-desktop.png` });
   await context.close();

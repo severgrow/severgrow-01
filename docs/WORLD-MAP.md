@@ -101,7 +101,10 @@ tapping empty tile should NOT open the menu and still have option to grow/sell/c
   out to its left: RANKING (a 1-2-3 podium), CHALLENGES (the map's traced swords, carrying the open-
   challenge lamp), CHAT (LATEST, an open book, was removed in v3.5.1). MENU's grille folds into a close mark. Each key opens its
   own page of one window that hangs under the row; the lit key gets a lamp, pressing it again shuts the
-  page, and MENU folds everything away. Fit map and My land are gone.
+  page, and MENU folds everything away. Fit map and My land are gone. *Since 2026-12-15 (owner: the row
+  showed "icons with no words")* each key also carries a small quiet label under it in the words it is
+  spoken with (instrument tracking and muted ink, 3/4 of the label size; neighbours alternate between
+  two lines so the full names fit at 320px; hidden while a page is open). The tile bar stays icon-only.
 - **A tap only selects.** The tile bar floats at the map's foot: free ground's GROW sprout key, your
   ground's SELL coin (both arm to a tick and confirm on the second press), a rival tile beside yours
   CHALLENGE (the map's crossed swords, opens the offer), contested ground VIEW CHALLENGE, and any

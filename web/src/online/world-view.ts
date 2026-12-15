@@ -416,6 +416,14 @@ export class WorldView {
       key.insertAdjacentHTML('afterbegin', WORLD_KEY_ICONS[pane ?? 'chat']);
       key.setAttribute('aria-label', names[pane ?? 'chat']);
       key.title = names[pane ?? 'chat'];
+      // THE KEYS SAY WHAT THEY ARE (owner, 2026-12-15: the row showed "icons with no words"). A small,
+      // quiet label under the icon, in the SAME words the key is spoken with, so what a player reads
+      // is what a screen reader says (the key's name stays its aria-label; this copy is hidden from it).
+      const label = document.createElement('span');
+      label.className = 'world-key-label';
+      label.setAttribute('aria-hidden', 'true');
+      label.textContent = names[pane ?? 'chat'];
+      key.append(label);
       // The chat key is TerritoryChat's own; the other three open their page of the window.
       if (pane) key.addEventListener('click', () => this.setPane(this.pane === pane ? null : pane));
     }
