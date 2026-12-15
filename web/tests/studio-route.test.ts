@@ -255,7 +255,9 @@ describe('the words of the end card', () => {
   it('has no "free, no download", no em dash and no hairline', () => {
     expect(painter).not.toMatch(/NO DOWNLOAD|free:/);
     const lines = painter.slice(painter.indexOf('export const END_LINES'), painter.indexOf('export const END_BLOCK'));
-    expect(lines).toContain("beta: 'OPEN BETA · SIGN UP NOW',");
+    // Launch 1.0 (owner, 2026-12-15): the beta foot is retired; the game is out.
+    expect(lines).toContain("foot: 'OUT NOW · PLAY TODAY',");
+    expect(lines.replace(/\/\*\*?[^]*?\*\//g, '')).not.toMatch(/BETA|SIGN UP/);
     expect(lines.replace(/\/\*\*[^]*?\*\//g, '')).not.toMatch(/[—–]/);
     expect(foot).not.toMatch(/fillRect|lineTo|stroke\(/);
     expect(words).not.toMatch(/fillRect\(cx|lineTo|stroke\(/);
@@ -267,7 +269,7 @@ describe('the words of the end card', () => {
     // (owner, 2026-12-06, clip idea 4: the foot is "OPEN BETA · SIGN UP NOW", or how an earned set
     // is yours in a clip that shows one off; one line either way, the same face, the same width)
     expect(foot).toContain('drawNameLine(g, text, 0.035, COLUMN.centre,');
-    expect(painter).toContain('const footOf = (script: ClipScript): string => (script.set ? setFoot(script.set).name : END_LINES.beta);');
+    expect(painter).toContain('const footOf = (script: ClipScript): string => (script.set ? setFoot(script.set).name : END_LINES.foot);');
     expect(painter.match(/drawEndWords\(g, art, [^;]*, footOf\(script\)\);/g)).toHaveLength(2);
     expect(painter).toMatch(/const drawNameLine = [^]*?g\.font = `800 \$\{at\.size\.toFixed\(2\)\}px \$\{NAME_FACE\}`;/);
     expect(foot).not.toMatch(/drawLedLines|ledSprite/);
@@ -732,7 +734,7 @@ describe('clips that show off an earned set', () => {
 
   it('name the set on the loop\'s compact card too', () => {
     const painter = read('../src/studio/render.ts');
-    expect(painter).toContain("drawLedLines(g, [script.set ? setFoot(script.set).led : END_LINES.betaLed], 'green',");
+    expect(painter).toContain("drawLedLines(g, [script.set ? setFoot(script.set).led : END_LINES.footLed], 'green',");
   });
 });
 

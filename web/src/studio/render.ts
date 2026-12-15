@@ -1160,17 +1160,19 @@ const drawTopMark = (g: CanvasRenderingContext2D, art: StudioArt, alpha: number)
 
 export const END_LINES = Object.freeze({
   tagline: ['SMALL BOARD.', 'BIG DECISIONS.'], site: 'FUTASAKU.COM',
-  /** The foot of the end card, in the menu's face (the separator is the menu's own middle dot). */
-  beta: 'OPEN BETA · SIGN UP NOW',
+  /** The foot of the end card, in the menu's face (the separator is the menu's own middle dot).
+   *  Launch 1.0 (owner, 2026-12-15): the old foot is retired; the game is out. */
+  foot: 'OUT NOW · PLAY TODAY',
   /** The same words for the loop's compact card, in the display's alphabet. */
-  betaLed: 'OPEN BETA • SIGN UP NOW',
+  footLed: 'OUT NOW • PLAY TODAY',
 });
 
 /**
  * THE END CARD'S WORDS, ONE COLUMN (owner, 2026-12-03: "make sure the end screen is always nicely
  * spaced out and aligned and look very designed"). From the top: the kanji mark, FUTASAKU.COM
  * straight under it in the menu's own face, the line in the display's dots, and at the foot
- * "OPEN BETA · SIGN UP NOW" (owner, 2026-12-02; no "free, no download", no dash, no hairline).
+ * "OUT NOW · PLAY TODAY" (launch 1.0, owner 2026-12-15; it was "OPEN BETA · SIGN UP NOW", owner
+ * 2026-12-02; no "free, no download", no dash, no hairline).
  *
  * It is set like a title block, by three rules that hold on every clip:
  *   - ONE WIDTH. The ink of the mark, of the address, of the line's longer row and of the foot is
@@ -1287,11 +1289,11 @@ const markInk = (img: HTMLImageElement): InkBox => {
 };
 
 /**
- * THE FOOT'S WORDS: "OPEN BETA · SIGN UP NOW", or, in a clip that shows off an earned set, how that
+ * THE FOOT'S WORDS: "OUT NOW · PLAY TODAY", or, in a clip that shows off an earned set, how that
  * set is yours (owner, 2026-12-06, clip idea 4: src/studio/sets.ts). One line either way, in the
  * same face at the same width.
  */
-const footOf = (script: ClipScript): string => (script.set ? setFoot(script.set).name : END_LINES.beta);
+const footOf = (script: ClipScript): string => (script.set ? setFoot(script.set).name : END_LINES.foot);
 
 const drawEndFoot = (g: CanvasRenderingContext2D, since: number, alpha: number, text: string): void => {
   // it arrives a beat after the block, rising a little into place
@@ -1417,7 +1419,7 @@ const drawEndCard = (g: CanvasRenderingContext2D, script: ClipScript, art: Studi
     const hook = LAYOUT.slots.hook;
     const half = (hook.h - 40) / 2;
     drawLedLines(g, ['SMALL BOARD. BIG DECISIONS.'], 'ivory', { x: hook.x, y: hook.y + 20, w: hook.w, h: half }, 1.95, a.lower, 1, 8);
-    drawLedLines(g, [script.set ? setFoot(script.set).led : END_LINES.betaLed], 'green', { x: hook.x, y: hook.y + 20 + half, w: hook.w, h: half }, 1.95, a.lower, 1, 8);
+    drawLedLines(g, [script.set ? setFoot(script.set).led : END_LINES.footLed], 'green', { x: hook.x, y: hook.y + 20 + half, w: hook.w, h: half }, 1.95, a.lower, 1, 8);
     return;
   }
   if (a.full <= 0) return;
