@@ -183,6 +183,27 @@ describe('the record: wobble, colour, crackle', () => {
     expect(Math.abs(20 * Math.log10(rms(moved, SR, 19 * SR) / rms(tone(20, 1000), SR, 19 * SR)))).toBeLessThan(0.05);
   });
 
+  it('each ear reads exactly what it would alone (the delay curve is worked out once for both: battery pass, 2026-12-15)', () => {
+    const n = SR;
+    const l = new Float32Array(n);
+    const r = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      l[i] = Math.sin(i * 0.031) * 0.4;
+      r[i] = Math.sin(i * 0.017 + 1) * 0.3;
+    }
+    const both = wobble([l, r], SR, { seed: 6, startSeconds: 37 });
+    const leftAlone = wobble([l], SR, { seed: 6, startSeconds: 37 })[0]!;
+    const rightAlone = wobble([r], SR, { seed: 6, startSeconds: 37 })[0]!;
+    expect(both).toHaveLength(2);
+    expect(Buffer.from(both[0]!.buffer).equals(Buffer.from(leftAlone.buffer))).toBe(true);
+    expect(Buffer.from(both[1]!.buffer).equals(Buffer.from(rightAlone.buffer))).toBe(true);
+    // channels of different lengths each keep their own length
+    const [long, short] = wobble([l, r.subarray(0, n / 2)], SR, { seed: 6 });
+    expect(long!.length).toBe(n);
+    expect(short!.length).toBe(n / 2);
+    expect(Buffer.from(short!.buffer).equals(Buffer.from(wobble([r.subarray(0, n / 2)], SR, { seed: 6 })[0]!.buffer))).toBe(true);
+  });
+
   it('both ears move together (it is the record that wobbles, not the room)', () => {
     const x = tone(4, 600);
     const [l, r] = wobble([x, x], SR, { seed: 9 });

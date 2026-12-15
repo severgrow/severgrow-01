@@ -36,6 +36,13 @@ export const POLL_PUSHED_MS = 8_000;
  * is lost on a phone that slept or changed network can never cost more than this.
  */
 export const POLL_PUSHED_WAITING_MS = 3_000;
+/**
+ * A FINISHED match changes no more: the result screen kept the waiting cadence above (it is never
+ * "my turn" on a finished match), so it asked the server about once a second for as long as the
+ * player looked at the result (battery pass, 2026-12-15). It rests like a hidden tab instead: still
+ * a safety net, never a stream of requests.
+ */
+export const POLL_FINISHED_MS = 30_000;
 
 /**
  * Why a view was fetched. The driver uses this to tell the LIVE enemy turn (a poll or ping while
@@ -116,6 +123,8 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
   let waiting = false;
   /** The match's Realtime topic is joined: pings carry the news and the poll can rest. */
   let pushed = false;
+  /** The server said the match is over: nothing more will change, so the poll rests. */
+  let over = false;
 
   const setConnection = (status: ConnectionStatus, nextNotice: string | null = null) => {
     connection = status;
@@ -125,6 +134,7 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
 
   const applyPayload = (player: MatchViewPayload, serverNow: number, reason: ViewReason) => {
     revision = player.revision;
+    over = player.status === 'finished';
     clock = noteServerNow(clock, serverNow, now());
     options.onView?.(player, serverNow, reason);
   };
@@ -191,6 +201,7 @@ export const createSyncEngine = (options: SyncEngineOptions): SyncEngine => {
   };
 
   const pollMs = (): number => {
+    if (over) return POLL_FINISHED_MS;
     if (!visible) return POLL_HIDDEN_MS;
     if (pushed) return waiting ? POLL_PUSHED_WAITING_MS : POLL_PUSHED_MS;
     return waiting ? POLL_WAITING_MS : POLL_ACTIVE_MS;

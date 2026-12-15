@@ -23,6 +23,7 @@ import {
   fruitKnownFromView,
   noteServerNow,
   POLL_ACTIVE_MS,
+  POLL_FINISHED_MS,
   POLL_HIDDEN_MS,
   POLL_PUSHED_MS,
   POLL_PUSHED_WAITING_MS,
@@ -462,6 +463,34 @@ describe('sync engine (poll + ping)', () => {
     reconnect!(); // a rejoin catches up once
     await new Promise((r) => setTimeout(r, 0));
     expect(fetches).toBe(before + 1);
+    sync.stop();
+  });
+
+  it('a finished match rests its poll: the result screen does not ask the server every second (battery pass, 2026-12-15)', async () => {
+    const active = samplePayload({ revision: 1 });
+    const over = samplePayload({ revision: 2, status: 'finished' });
+    const { fetchImpl } = makeFetch({
+      'GET /v1/matches/m1/view?since=0': { status: 200, body: { ok: true, player: active, serverNow: 1 } },
+      'GET /v1/matches/m1/view?since=1': { status: 200, body: { ok: true, player: over, serverNow: 2 } },
+    });
+    const timers: number[] = [];
+    const sync = createSyncEngine({
+      client: new DuelClient({ baseUrl: 'https://api.example', fetch: fetchImpl, storage: memoryStore() }),
+      token: 'tok', matchId: 'm1', channel: createFakeChannel().channel, isVisible: () => true,
+      setTimer: (_fn, ms) => { timers.push(ms); return timers.length; }, clearTimer: () => undefined,
+    });
+    await sync.start();
+    sync.setWaiting(true);
+    expect(timers.at(-1)).toBe(POLL_WAITING_MS);
+    await sync.refresh(); // the view that says the match is over
+    // the page still says "waiting" (it is not this player's turn on a finished match)
+    sync.setWaiting(false);
+    sync.setWaiting(true);
+    expect(timers.at(-1)).toBe(POLL_FINISHED_MS);
+    // a slow safety net only, never faster than a hidden tab's
+    expect(POLL_FINISHED_MS).toBeGreaterThanOrEqual(POLL_HIDDEN_MS);
+    sync.setVisible(false);
+    expect(timers.at(-1)).toBe(POLL_FINISHED_MS);
     sync.stop();
   });
 

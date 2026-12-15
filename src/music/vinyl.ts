@@ -70,25 +70,30 @@ export const wobble = (channels: readonly Float32Array[], sampleRate: number, o:
   // a speed that moves by c cents at f Hz is a delay that swings by c / (2 pi f)
   const swing = parts.map((p) => ((p.cents * CENT) / (TWO_PI * p.hz)) * sampleRate);
   const centre = swing.reduce((a, b) => a + b, 0) + 3;
-  return channels.map((c) => {
-    const n = c.length;
-    const out = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const t = t0 + i / sampleRate;
-      let d = centre;
-      for (let k = 0; k < parts.length; k++) d += swing[k]! * Math.cos(TWO_PI * parts[k]!.hz * t + parts[k]!.phase);
-      const pos = i - d;
-      const i0 = Math.floor(pos);
-      if (i0 < 1 || i0 + 2 >= n) continue;
-      const f = pos - i0;
+  // The delay curve is the same for every channel (the record turns once for both), so it is
+  // worked out ONCE per sample and read for each channel: the cosines were most of this step's cost,
+  // paid twice (battery pass, 2026-12-15; the same sums, so the same samples bit for bit).
+  const outs = channels.map((c) => new Float32Array(c.length));
+  const longest = channels.reduce((m, c) => Math.max(m, c.length), 0);
+  for (let i = 0; i < longest; i++) {
+    const t = t0 + i / sampleRate;
+    let d = centre;
+    for (let k = 0; k < parts.length; k++) d += swing[k]! * Math.cos(TWO_PI * parts[k]!.hz * t + parts[k]!.phase);
+    const pos = i - d;
+    const i0 = Math.floor(pos);
+    const f = pos - i0;
+    for (let ch = 0; ch < channels.length; ch++) {
+      const c = channels[ch]!;
+      const n = c.length;
+      if (i >= n || i0 < 1 || i0 + 2 >= n) continue;
       const a = c[i0 - 1]!;
       const b = c[i0]!;
       const cc = c[i0 + 1]!;
       const dd = c[i0 + 2]!;
-      out[i] = b + 0.5 * f * (cc - a + f * (2 * a - 5 * b + 4 * cc - dd + f * (3 * (b - cc) + dd - a)));
+      outs[ch]![i] = b + 0.5 * f * (cc - a + f * (2 * a - 5 * b + 4 * cc - dd + f * (3 * (b - cc) + dd - a)));
     }
-    return out;
-  });
+  }
+  return outs;
 };
 
 /** THE COLOUR: rumble out, top off, the peaks leaning into saturation. In place. */
