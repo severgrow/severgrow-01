@@ -8,6 +8,8 @@
 // AudioBufferSourceNode + one GainNode per voice. There is no createBuffer, oscillator or filter
 // while playing, so a five-tile Bloom costs a few buffer sources instead of ten buffers and ten
 // live voices. Volume, the limiter, the sfx bus and the deterministic variation are unchanged.
+import { lightPattern } from '../juice-plus/haptic-rules.js';
+import { juicePlusOn } from '../juice-plus/switch.js';
 import { pitchJitter } from '../logic/feedback.js';
 import { countFigure, goldFigure } from '../logic/sound-play.js';
 import { LIMITER, busGains } from '../logic/audio.js';
@@ -983,11 +985,12 @@ const rankWeight = (strength: number, maxRank: number): { k: number; rate: numbe
  */
 let hapticsFollowSound: (() => boolean) | null = null;
 export const setHapticsGate = (soundOn: (() => boolean) | null): void => { hapticsFollowSound = soundOn; };
-export const vibrate = (on: boolean, pattern: number | number[]) => {
+export const vibrate = (on: boolean, pattern: number | readonly number[]) => {
   if (hapticsFollowSound && !hapticsFollowSound()) return;
   if (on && 'vibrate' in navigator) {
     try {
-      navigator.vibrate(pattern);
+      // juice-plus 2 (/test only): the one door keeps every buzz LIGHT (juice-plus/haptic-rules.ts)
+      navigator.vibrate(juicePlusOn() ? lightPattern(pattern) : (pattern as number | number[]));
     } catch {
       /* not supported: fine */
     }

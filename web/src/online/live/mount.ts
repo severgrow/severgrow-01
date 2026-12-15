@@ -8,7 +8,8 @@ import { coordKey, homeCoord } from '../../../../src/engine/index.js';
 import type { Player } from '../../../../src/engine/index.js';
 import { LIVE } from '../../../../src/strings.js';
 import { browserStorage } from '../../../../server/src/client.js';
-import { Sound, soundRemoved } from '../../ui/sound.js';
+import { Sound, soundRemoved, vibrate } from '../../ui/sound.js';
+import { juicePlusOn } from '../../juice-plus/switch.js';
 import { RecordedFx } from '../../ui/recorded.js';
 import { duelApiUrl, duelRegion, onlineBuildEnabled } from '../config.js';
 import { getOnlineMatchId, getOnlineSession, subscribeOnlineSession } from '../duel-runtime.js';
@@ -107,8 +108,10 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): void => {
     if (s) sound.setMix(s);
   };
   document.addEventListener('pointerdown', () => sound.unlock(), { once: true, capture: true });
-  const haptic = (ms = 12) => {
-    if (settings()?.vibration && 'vibrate' in navigator) navigator.vibrate(ms);
+  // juice-plus 2 (/test only): through the one door, so the sound gate and the light rule hold here too
+  const haptic = (ms = 12): void => {
+    const on = !!settings()?.vibration;
+    void (juicePlusOn() ? vibrate(on, ms) : on && 'vibrate' in navigator && navigator.vibrate(ms));
   };
 
   // ---- what the screen is doing ----
