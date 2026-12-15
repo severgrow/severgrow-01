@@ -11,6 +11,8 @@ import { CAMPAIGN, LESSON, ONBOARD, ONLINE, OPP, REPLAY, RESULT, TUTORIAL_REPLAY
 import { signedInNickname } from '../accounts/menu-key.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
 import { FINAL_LESSON } from '../lessons/final.js';
+import { COUNT_TICK, countTicker } from '../juice-plus/count-ticks.js';
+import { juicePlusOn } from '../juice-plus/switch.js';
 import type { Lesson } from '../lessons/lessons.js';
 import type { ActivityName } from '../logic/activity-queue.js';
 import type { AnimQueue, Step } from '../logic/anim.js';
@@ -980,12 +982,17 @@ export function mountFinish(app: FinishHooks) {
       const els = [$('go-score').querySelector('.you')!, $('go-score').querySelector('.bot')!];
       const to = [r.scores[HUMAN], r.scores[BOT]];
       const t0 = performance.now();
+      // juice-plus 9 (/test only): a soft wood tick follows the count, thinned (juice-plus/count-ticks.ts)
+      const ticker = juicePlusOn() && app.settings.sound ? countTicker() : null;
       const tick = ({ now }: { now: number }) => {
         const k = Math.min(1, (now - t0) / 900);
         // Juice pass 2, item 3: the two numbers race. The loser's is home first; the winner's lands
         // last and takes the one click. A draw counts together, as before.
         const lead = r.winner === null ? null : r.winner === HUMAN ? 0 : 1;
-        els.forEach((el, i) => (el.textContent = String(Math.round(to[i]! * resultCount(k, lead === null || lead === i)))));
+        const shown = to.map((v, i) => Math.round(v * resultCount(k, lead === null || lead === i)));
+        els.forEach((el, i) => (el.textContent = String(shown[i])));
+        const step = ticker?.(now, shown[0]! + shown[1]!, k) ?? null;
+        if (step !== null) sound.scoreTick(step, COUNT_TICK.gain);
         if (k < 1) scheduler.request('result-score', tick);
         else if (lead !== null) anim(els[lead], [{ transform: 'scale(1)' }, { transform: `scale(${JUICE.winnerPopScale})`, offset: 0.35 }, { transform: 'scale(1)' }], { duration: JUICE.winnerPopMs, easing: EASE.settle });
       };

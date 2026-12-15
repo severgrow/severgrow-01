@@ -755,6 +755,12 @@ export class Sound {
     this.play('tick', { rate, gain: last ? 1.25 : 0.8 });
   }
 
+  /** scoreTick: the result score counting (/test only, juice-plus 9): a soft wood tick up the key. */
+  scoreTick(step = 0, gain = 0.45) {
+    if (this.rec) return this.ev('count', 'land', { step: Math.max(0, Math.min(8, step)), gain });
+    this.play('tick', { gain });
+  }
+
   /** cascadePop: the chain of a cut. Silent with the recordings (the cut has its one sound). */
   cascadePop(step = 0) {
     // their tiles falling in my cut: one soft tap per ring, stepping DOWN the key
