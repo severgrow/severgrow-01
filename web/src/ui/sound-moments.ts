@@ -81,6 +81,7 @@ export const SOUND_MOMENTS: readonly SoundMoment[] = Object.freeze([
   sound('ritual.filed', 'main.ts runStarterRitual onFiled', 'deckDown', 'the deck lands on the pile'),
   sound('bloom.paint', 'main.ts drawTick', 'paint', 'each hex chosen: a light glass tap, one step up per hex; never the landing note'),
   sound('bloom.paint-done', 'app/bloom-paint.ts drawTick (test only, juice-plus 8)', 'paint', 'the hex that completes the shape: one note a third above, 70 ms after'),
+  sound('combo.step', 'app/step-player.ts comboAfter (test only, juice-plus 7)', 'paint', 'a second good turn in a row and on: one glass note a step higher each, capped; never the landing note'),
   silent('grow.sweep', 'playStep grow (thud, sparks)', 'the tile note is the sound'),
   silent('key.lift', 'main.ts click', 'one sound per key, never two'),
   // ---- outside a match ----------------------------------------------------------------------------

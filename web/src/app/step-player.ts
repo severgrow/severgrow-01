@@ -19,6 +19,8 @@ import { hapticFor, settleFor } from '../logic/feedback.js';
 import { chainShake, cutCountTicks, JUICE, leadChange, narrowWin } from '../logic/flourish.js';
 import { impactPlan } from '../logic/impact.js';
 import type { ImpactKind } from '../logic/impact.js';
+import { COMBO, comboStep, comboTracker, goodStep } from '../juice-plus/combo.js';
+import { juicePlusOn } from '../juice-plus/switch.js';
 import { effectBudget } from '../logic/juice.js';
 import { strangleFinish } from '../logic/landmark.js';
 import { EASE, MOTION, PINNED } from '../logic/motion.js';
@@ -157,6 +159,15 @@ export function mountStepPlayer(app: StepPlayerHooks) {
    * short, while still being far shorter than a real stall.
    */
   const REVEAL_MAX_UNIT_MS = 1_000;
+
+  // juice-plus 7 (/test only): good moves in a row build up (juice-plus/combo.ts). One note per good
+  // turn of mine, from the second in a row; the landing's own note is never moved.
+  const combo = comboTracker();
+  const comboAfter = (step: Step, delayS: number): void => {
+    if (!juicePlusOn() || !app.session || !goodStep(step, HUMAN)) return;
+    const note = comboStep(combo.good(app.session.state.turnNumber));
+    if (note !== null && app.settings.sound) sound.combo(note, delayS + COMBO.delayS, COMBO.gain);
+  };
 
   /** The replay's own designed length (ms) from its work units, used for the absolute budget. */
   const estimateReplayMs = (units: number): number =>
@@ -478,6 +489,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           if (bloom && !b.fadeOnly) flourish.bow(step.tiles.map((t) => t.key), f);
           // the run resolves: the Bloom's ring lands with the bow
           if (bloom) sound.bloom(step.tiles.length, by === HUMAN);
+          comboAfter(step, 0);
           if (bloom && by === HUMAN) {
             const hp = hapticFor('bloomFinish', app.settings);
             if (hp) vibrate(true, hp as number | number[]);
@@ -551,6 +563,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         });
         if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false);
         if (bloom) sound.bloom(step.tiles.length, by === HUMAN, stagger / Math.max(f, 0.01));
+        comboAfter(step, last / 1000);
         if (app.settings.eyeCandy && by === HUMAN && m > 0 && b.particles > 0) {
           const homeKeys = sporesHome(step.tiles.map((t) => t.key), board.rootKey(HUMAN));
           if (homeKeys.length) setTimeout(() => stream(homeKeys.map((s) => s.from), board.rootKey(HUMAN), f, Math.min(6, homeKeys.length + 2)), last + 380 * f);
@@ -574,6 +587,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         if (IS_FUTA04 && step.keys.some((k) => hexDistance(parseKey(k), parseKey(board.rootKey(step.player))) === 1)) flourish.homeShiver(board.homeEls[step.player], f);
         await playCut({ origin: step.origin, keys: step.keys, victimTiles: victim, mine }, mo.first || mo.chain === 0, mo.cut, f, my);
         if (my !== app.epoch) return;
+        comboAfter(step, 0);
         show();
         return;
       }

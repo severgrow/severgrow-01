@@ -703,6 +703,12 @@ export class Sound {
     this.play('place', { rate: 0.8 + 0.05 * Math.max(0, index), gain: 0.5 });
   }
 
+  /** juice-plus 7 (/test only): good turns in a row: one glass note, a step higher each (a count). */
+  combo(step: number, delay = 0.14, gain = 1.2) {
+    // 'chime': dropped with Effects Low and with Reduce motion, like the other extra flourishes
+    if (this.rec) this.ev('chime', 'paint', { step: Math.max(0, Math.min(8, step)), delay, gain });
+  }
+
   /** juice-plus 8 (/test only): the painted shape is complete: one note a third above, just after. */
   paintDone(step: number, delay = 0.07, gain = 1.1) {
     if (this.rec) this.ev('tick', 'paint', { step: Math.max(0, Math.min(8, step)), delay, gain });
