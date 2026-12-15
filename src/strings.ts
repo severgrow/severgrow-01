@@ -234,6 +234,8 @@ export const ONLINE = Object.freeze({
   join: 'Join with a code',
   joinTitle: 'Join a duel',
   joinPrompt: 'Enter the invite code',
+  /** a greyed example in the empty code box, as long as a real code (polish, 2026-12-15) */
+  joinPlaceholder: `e.g. ${'K7Q2MX8R'.slice(0, INVITE_CODE_LENGTH)}`,
   joinConfirm: (name: string) => `Join a duel against ${name}?`,
   joinConfirmUnknown: 'Join this duel?',
   joinSubmit: 'Join',
@@ -1326,9 +1328,9 @@ export const FEEDBACK = Object.freeze({
 export const TUTORIAL_REPLAY = Object.freeze({
   title: 'Tutorial',
   /** the Settings row's short value, beside the entry */
-  levelsWord: 'Levels 1–9',
+  levelsWord: 'Lessons 1–9',
   /** what the sheet says the replay is, in one line */
-  hint: 'Play the first nine levels again. Your place in the campaign stays where it is.',
+  hint: 'Play the first nine lessons again. Your place in the campaign stays where it is.',
   /**
    * A tutorial tile's spoken label. The tile carries its number and, from level 1 to 9, the
    * lesson's name (the visible `.ct-name`); both are in the spoken label, because the name is
@@ -1379,7 +1381,7 @@ export const SETTINGS = Object.freeze({
   reduceMotion: 'Reduce motion',
   largeText: 'Large text',
   /** Launch readiness (2026-11-23; owner chose a notice plus an opt-out): the visitor counting. */
-  shareStats: 'Share anonymous usage stats',
+  shareStats: 'Share anonymous stats',
   /** The in-game guide's switch (owner, 2026-11-09). */
   eyeCandy: 'Decorative effects',
   speed: 'Speed',

@@ -447,7 +447,16 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
   const challengeHandoff=mountChallengeHandoff(worldEl);
   const notice = (id: string, text: string) => {
     const el = document.getElementById(id);
-    if (el) el.textContent = text;
+    if (!el) return;
+    // The SAME line said again (a second tap that failed the same way) used to change nothing on
+    // screen, so the tap looked ignored (polish, 2026-12-15). It fades back in once instead.
+    const again = text !== '' && el.textContent === text;
+    el.removeAttribute('data-again');
+    el.textContent = text;
+    if (again) {
+      void el.offsetWidth; // restart the one short fade
+      el.setAttribute('data-again', '');
+    }
   };
   /**
    * The same notice line, but ending in the SHARED animated ellipsis. The dots node is rebuilt
@@ -608,6 +617,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     $('online-cancel-match').textContent = ONLINE.cancelMatch;
     $('online-join-title').textContent = ONLINE.joinTitle;
     $('online-join-prompt').textContent = ONLINE.joinPrompt;
+    ($('online-join-code') as HTMLInputElement).placeholder = ONLINE.joinPlaceholder;
     $('online-join-submit').textContent = ONLINE.joinSubmit;
     const joinCancel = document.getElementById('online-join-cancel');
     if (joinCancel) joinCancel.textContent = ONLINE.cancel;
@@ -799,7 +809,8 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     const connecting = ONLINE.worldChatLoading.replace(/…$/, '');
     const saidOn = openLine();
     const line = document.getElementById(saidOn);
-    if (minting && line && !line.textContent) noticeWithDots(saidOn, connecting);
+    // Also over a line left by an earlier failed try: a second tap must visibly start a new attempt.
+    if (minting && line) noticeWithDots(saidOn, connecting);
     const status = await identity.ensure();
     if (minting && line?.firstChild?.textContent === connecting) notice(saidOn, '');
     if (!status.ok) {
@@ -1501,6 +1512,12 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     if (cancel) cancel.hidden = !viaLink;
     input.value = viaLink ? code : '';
     notice('online-join-notice', '');
+    syncJoinKey();
+  };
+  /** Join reads as waiting (dimmed, still tappable: a tap says what to type) until a code is typed. */
+  const syncJoinKey = () => {
+    const input = $('online-join-code') as HTMLInputElement;
+    $('online-join-submit').toggleAttribute('data-empty', joinMode === 'typed' && !input.value.trim());
   };
 
   const shareInvite = async () => {
@@ -1878,6 +1895,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     show('join');
     setJoinMode('typed');
   });
+  $('online-join-code').addEventListener('input', syncJoinKey);
   $('online-join-submit').addEventListener('click', () => {
     const input = $('online-join-code') as HTMLInputElement;
     void joinWithCode(joinMode === 'link' && linkCode ? linkCode : input.value);

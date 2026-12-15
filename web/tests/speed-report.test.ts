@@ -1,7 +1,7 @@
 // ANONYMOUS SPEED REPORTS (owner, 2026-12-05: "yes"). When the game goes out of view, a phone sends
 // one small note of how the last stretch of play felt: the tap and freeze numbers from the speed
 // recorder, the release, and a coarse kind of device. No player id, no name, no address, no settings,
-// no game position, nothing typed. Off with Settings > "Share anonymous usage stats", like the visit
+// no game position, nothing typed. Off with Settings > "Share anonymous stats", like the visit
 // counting. These tests pin what may be in it.
 import { describe, expect, it } from 'vitest';
 import { deviceFacts, siteOf, speedReport, shouldSendSpeed, SPEED_REPORTS_PER_PAGE } from '../src/logic/speed-report.js';
@@ -77,7 +77,7 @@ describe('when a phone sends one', () => {
   const ok = { allowed: true, automated: false, canBeacon: true, sent: 0, hasUrl: true };
   it('only with the stats switch on, a server to send to, and a real person playing', () => {
     expect(shouldSendSpeed(ok)).toBe(true);
-    expect(shouldSendSpeed({ ...ok, allowed: false }), 'Settings > Share anonymous usage stats is off').toBe(false);
+    expect(shouldSendSpeed({ ...ok, allowed: false }), 'Settings > Share anonymous stats is off').toBe(false);
     expect(shouldSendSpeed({ ...ok, hasUrl: false }), 'an offline-only build').toBe(false);
     expect(shouldSendSpeed({ ...ok, automated: true }), 'a test robot').toBe(false);
     expect(shouldSendSpeed({ ...ok, canBeacon: false })).toBe(false);

@@ -551,7 +551,7 @@
           <h2 id="online-join-title">Join a duel</h2>
         </header>
         <label class="online-field" for="online-join-code"><span id="online-join-prompt">Enter the invite code</span>
-          <input id="online-join-code" type="text" inputmode="text" autocomplete="off" maxlength="16" spellcheck="false" />
+          <input id="online-join-code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="16" spellcheck="false" />
         </label>
         <p id="online-join-confirm" class="online-confirm" hidden></p>
         <div class="online-actions menu-buttons">
@@ -1179,7 +1179,7 @@
           <button id="go-other" class="btn ghost" type="button" hidden></button>
           <button id="go-more" class="btn link" type="button" aria-expanded="false">More</button>
           <button id="go-share" class="btn ghost" type="button" data-go-extra hidden>Share</button>
-          <button id="go-cut" class="btn ghost" type="button" data-go-extra hidden>Replay the biggest cut</button>
+          <button id="go-cut" class="btn ghost" type="button" data-go-extra hidden>Replay the cut</button>
           <p id="go-stats" class="muted small stats-line" data-go-extra hidden></p>
         </div>
         <!-- /go-buttons -->
@@ -1207,7 +1207,7 @@
             <p id="go-result-stats" class="go-result-line"></p>
             <div class="go-result-keys">
               <button id="go-result-share" class="btn ghost" type="button">Share</button>
-              <button id="go-result-cut" class="btn ghost" type="button" hidden>Replay the biggest cut</button>
+              <button id="go-result-cut" class="btn ghost" type="button" hidden>Replay the cut</button>
               <button id="go-result-difficulty" class="btn ghost" type="button" hidden>Change difficulty</button>
             </div>
           </div>

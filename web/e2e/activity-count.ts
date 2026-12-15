@@ -1,7 +1,7 @@
 // COUNTING EVERY NEW PLAYER, in a real browser (launch readiness, 2026-11-23).
 // A first visit from a Reddit link: the ?from= tag is read and taken out of the address bar, and one
 // batch reaches the server with today, "opened", the tag and the referring DOMAIN only (never the
-// Reddit page). With Settings > Share anonymous usage stats off, nothing is sent at all.
+// Reddit page). With Settings > Share anonymous stats off, nothing is sent at all.
 // Needs a futa05 build (an online build): see /home/user/builds/build.sh or CI's futa05-sphere.
 //   node --import tsx web/e2e/activity-count.ts
 import assert from 'node:assert/strict';
@@ -75,7 +75,7 @@ try {
   {
     const { page, sent } = await visit({ statsOff: true });
     await page.waitForTimeout(12_000);
-    check(sent.length === 0, 'with "Share anonymous usage stats" off, nothing is sent', `${sent.length} sent`);
+    check(sent.length === 0, 'with "Share anonymous stats" off, nothing is sent', `${sent.length} sent`);
     check(!(await page.evaluate(() => location.search)).includes('from='), 'the tag is still taken out of the address bar');
     await page.context().close();
   }

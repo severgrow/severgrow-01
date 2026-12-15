@@ -86,6 +86,13 @@
   background: var(--rp-me);
   box-shadow: 0 0 8px color-mix(in srgb, var(--rp-me) 70%, transparent);
 }
+/* The smallest phones (polish, 2026-12-15): "OPPONENT" was cut to "OPPONE…" at 360px. A tighter
+   track and a closer pip give both names their whole word without moving the score. */
+@media (max-width: 400px) {
+  #replay .rp-name { letter-spacing: .04em; font-size: 12px; }
+  #replay .rp-name[data-seat='0'][data-live='1']::after,
+  #replay .rp-name[data-seat='1'][data-live='1']::before { margin: 0 5px; }
+}
 #replay .rp-name[data-seat='1'][data-live='1']::before {
   background: var(--rp-opp);
   box-shadow: 0 0 8px color-mix(in srgb, var(--rp-opp) 70%, transparent);

@@ -379,6 +379,16 @@
   min-height: 1.2em;
   margin: 0;
 }
+/* The same line said again after a tap (polish, 2026-12-15): it fades back in once, so the player
+   sees the tap was answered instead of an unchanged sentence. One short fade, nothing repeats. */
+.online-notice[data-again] { animation: online-notice-again 260ms ease-out; }
+@keyframes online-notice-again { from { opacity: 0.15; } to { opacity: 1; } }
+.reduce-motion .online-notice[data-again] { animation: none; }
+@media (prefers-reduced-motion: reduce) { .online-notice[data-again] { animation: none; } }
+/* Join waits for a code: dimmed, but still a 44px key that answers a tap with what to type. */
+#online-join-submit[data-empty] { opacity: 0.5; }
+/* The example reads as an example: lower-case "e.g.", letters spaced like the code they stand for. */
+#online-join-code::placeholder { text-transform: none; opacity: 0.55; }
 .online-field {
   display: flex;
   flex-direction: column;
