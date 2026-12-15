@@ -20,6 +20,7 @@ import { chainShake, cutCountTicks, JUICE, leadChange, narrowWin } from '../logi
 import { impactPlan } from '../logic/impact.js';
 import type { ImpactKind } from '../logic/impact.js';
 import { COMBO, comboStep, comboTracker, goodStep } from '../juice-plus/combo.js';
+import { LEAD_POP, leadPopFrames, leadPopTarget } from '../juice-plus/lead-pop.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
 import { effectBudget } from '../logic/juice.js';
 import { strangleFinish } from '../logic/landmark.js';
@@ -1158,8 +1159,11 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     if (start[0] === target[0] && start[1] === target[1]) return;
     // Juice pass 2, items 16 / 11 / 19: the lead changing hands. The display rises (taken) or dips
     // (lost), the new leader's home perks up, and taking it buzzes once (Effects High only).
+    // juice-plus 13 (/test only): the number that takes the lead pops as its count lands
+    let leadPop: 'score-you' | 'score-bot' | null = null;
     if (IS_FUTA04 && app.session && app.session.state.phase !== 'GAME_OVER') {
       const lead = leadChange(start, target);
+      if (juicePlusOn() && motion() !== 0 && !app.settings.reduceMotion) leadPop = leadPopTarget(lead ?? null, start);
       if (lead) {
         flourish.lead(lead, timeScale());
         flourish.homePerk(board.homeEls[lead === 'taken' ? HUMAN : BOT], timeScale());
@@ -1193,8 +1197,10 @@ export function mountStepPlayer(app: StepPlayerHooks) {
       { transform: 'translateY(0) scale(1)' },
     ];
     const popDelay = scorePopDelay(dur);
-    if (target[0] !== start[0]) anim($('score-you'), pop, { duration: SCORE_BEAT.popMs, delay: popDelay, easing: EASE.settle });
-    if (target[1] !== start[1]) anim($('score-bot'), pop, { duration: SCORE_BEAT.popMs, delay: popDelay, easing: EASE.settle });
+    // juice-plus 13: the number that takes the lead snaps in with the bigger lead pop instead
+    const click = (id: 'score-you' | 'score-bot') => anim($(id), id === leadPop ? leadPopFrames() : pop, { duration: id === leadPop ? LEAD_POP.ms : SCORE_BEAT.popMs, delay: popDelay, easing: EASE.settle });
+    if (target[0] !== start[0]) click('score-you');
+    if (target[1] !== start[1]) click('score-bot');
   }
   return {
     armRevealWatchdog, disarmRevealWatchdog, injectStall, playStep, setRace, showBreakdown, countScores,
