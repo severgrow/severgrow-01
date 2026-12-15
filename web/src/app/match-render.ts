@@ -32,6 +32,8 @@ import { landmarkMotion } from '../logic/landmark.js';
 import type { UndoNudge } from '../logic/mistakes.js';
 import { SAVE_KEY } from '../logic/persist.js';
 import { previewMove } from '../logic/preview.js';
+import { dragPreview } from '../juice-plus/drag-preview.js';
+import { juicePlusOn } from '../juice-plus/switch.js';
 import type { Played, Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
 import { TIPS } from '../logic/tips.js';
@@ -249,7 +251,9 @@ export function mountMatchRender(app: MatchRenderHooks) {
     if (myTurn() && !blocking()) {
       const sel = app.dragSel ?? app.session.sel;
       const pending = app.dragSel ? null : app.session.pending;
-      const pv = pending ? previewMove(v, pending) : null;
+      // Juice pass 5 (/test): a dragged card over a legal hex previews the move its release plays.
+      const pv = pending ? previewMove(v, pending)
+        : app.dragSel && juicePlusOn() ? dragPreview(v, app.session.legal, app.session.sel, app.dragSel.card, app.dragHoverKey) : null;
       const anySel = sel.card !== null || sel.kind !== null || sel.hex !== null;
       const kinds = !pending && (sel.card !== null || sel.kind !== null) && !drawCombo() ? targetKinds(v, app.session.legal, sel) : null;
       const targets = !pending && (sel.card !== null || sel.kind !== null) ? targetHexes(v, app.session.legal, sel) : null;
