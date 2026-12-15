@@ -27,6 +27,17 @@ pages' bot versions, so the live site keeps working while /test/ runs ahead of i
 it the job warns and skips; run `npm run server:migrate` by hand. Server code must stay safe before its
 migration lands (0025 is: a missing `chat_silenced_until` column reads as "chat open").
 
+## FUTASAKU 1.0 is locked (owner, 2026-12-15)
+
+"Make sure everything what we have is locked in as 1.0." The official launch build is the branch
+**`release/futasaku-1.0`** = `fe36cbb7a4b5f7bca9a6a404136230902742aa37`, the exact commit futasaku.com
+served that day (`BUILD_SHA`), with its server deployed and no database migration pending. Nobody
+moves that branch. To put 1.0 back on the site: `npm run promote -- fe36cbb7a4b5f7bca9a6a404136230902742aa37`,
+then the publish run (see HOTFIX below). Work after 1.0 ships to /test first as always; the juice pass
+that followed (2026-12-15 onwards) is behind its own switch so a promote cannot carry it live by
+accident. (A git tag was the first choice; this environment may not create tags, so the lock is a
+branch, like the earlier `release/*` anchors.)
+
 ## HOTFIX: something is broken on the live site (2026-11-23)
 
 Check the admin page first. The frontend rollback starts from a checkout with the GitHub remote.
