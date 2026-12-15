@@ -1,0 +1,82 @@
+# THE ANDROID APP, BUILT AND OPENED ON AN ANDROID EMULATOR (owner, 2026-12-15: "do all").
+# Builds the app copy of the game and the Android debug app, boots an Android 15 emulator, installs the
+# app and drives it (apps/shell/scripts/emulator-check.mjs): it starts, reaches the menu, keeps clear of
+# the status bar, and Android's Back key behaves. Pictures are kept as the artifact "android-app".
+#
+# The app copy talks to no server here (placeholder addresses): nothing reaches the live game.
+# It runs when the app projects or the code they depend on change, and by hand (Actions, Run workflow).
+name: Android app (emulator)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/**'
+      - 'web/src/platform/**'
+      - 'scripts/build-app.mjs'
+      - '.github/workflows/apps.yml'
+
+concurrency:
+  group: android-app-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android app on an emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Build the app copy of the game (placeholder server addresses)
+        run: npm run app:build
+        env:
+          VITE_DUEL_API_URL: https://ci.invalid/functions/v1/duel
+          VITE_SUPABASE_URL: https://ci.invalid
+          VITE_SUPABASE_ANON_KEY: ci-placeholder
+      - name: Let this check inspect the app's WebView (this build only; the committed config keeps it off)
+        working-directory: apps/shell
+        run: node -e "const f='capacitor.config.json',c=JSON.parse(require('fs').readFileSync(f));c.android.webContentsDebuggingEnabled=true;require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
+      - name: Sync the Android project
+        working-directory: apps/shell
+        run: npm ci && npx cap sync android
+      - name: Android SDK pieces this project compiles against
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0" > /dev/null
+      - name: Build the debug app
+        working-directory: apps/shell/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Let the emulator use the machine's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open the app on an Android 15 emulator and drive it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r apps/shell/android/app/build/outputs/apk/debug/app-debug.apk
+            node apps/shell/scripts/emulator-check.mjs android-app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-app
+          path: android-app/
+          if-no-files-found: ignore
+          retention-days: 14

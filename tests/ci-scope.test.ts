@@ -191,7 +191,8 @@ describe('the workflows use it', () => {
     // 33 since 2026-12-13: eight-details and eight-details-ios joined (the eight details of feel, each proven in the built game).
     // 34 since 2026-12-13: light-kit joined (the shadow and light pass: keys lit from above, fields recessed, windows untouched).
     // 36 since 2026-12-14: sphere-warm and sphere-warm-ios joined (the planet's ground worked out while the game downloads).
-    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(36);
+    // 37 since 2026-12-15: app-back joined (Android's Back button inside the app).
+    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(37);
     // 22 since 2026-12-05: tap-budget joined (redraws and page changes per tap, performance pass).
     // 23 since 2026-12-14: online-no-answer joined (no online key is silent when the server fails).
     expect(job(ci, 'browser-release').match(/- \{ suite: /g)?.length).toBe(23);

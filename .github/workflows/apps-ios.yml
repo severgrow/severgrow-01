@@ -1,0 +1,66 @@
+# THE IPHONE APP, COMPILED ON A GITHUB MAC (owner, 2026-12-15: "do all"). Only by hand: Actions,
+# "iPhone app (compile check)", Run workflow. A GitHub Mac uses the monthly free minutes about ten
+# times faster than Linux, so this never runs on its own.
+#
+# It builds the app copy of the game (placeholder server addresses: nothing reaches the live game),
+# compiles the iPhone app for the Simulator WITHOUT signing (no Apple account needed), opens it on an
+# iPhone Simulator and takes a picture (artifact "iphone-app"). Sending it to the App Store still needs
+# the owner's Apple Developer account and signing, on a Mac or a build service.
+name: iPhone app (compile check)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iPhone app on a Simulator
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build the app copy of the game (placeholder server addresses)
+        run: npm run app:build
+        env:
+          VITE_DUEL_API_URL: https://ci.invalid/functions/v1/duel
+          VITE_SUPABASE_URL: https://ci.invalid
+          VITE_SUPABASE_ANON_KEY: ci-placeholder
+      - name: Sync the iPhone project
+        working-directory: apps/shell
+        run: npm ci && npx cap sync ios
+      - name: Xcode in use
+        run: xcodebuild -version
+      - name: Compile for the iPhone Simulator, unsigned
+        working-directory: apps/shell/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -n 40
+          test "${PIPESTATUS[0]}" = 0
+      - name: Open it on an iPhone Simulator and take a picture
+        run: |
+          mkdir -p iphone-app
+          APP=$(find apps/shell/ios/App/build/Build/Products -name 'App.app' -maxdepth 3 | head -1)
+          DEVICE=$(xcrun simctl list devices available -j | node -e "let j='';process.stdin.on('data',d=>j+=d).on('end',()=>{const d=Object.values(JSON.parse(j).devices).flat().find(x=>/^iPhone/.test(x.name));console.log(d?d.udid:'')})")
+          test -n "$APP" && test -n "$DEVICE"
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl launch "$DEVICE" com.futasaku.app
+          sleep 25
+          xcrun simctl io "$DEVICE" screenshot iphone-app/main-menu.png
+          xcrun simctl spawn "$DEVICE" launchctl list | grep -q com.futasaku.app && echo "the app is running"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-app
+          path: iphone-app/
+          if-no-files-found: ignore
+          retention-days: 14
