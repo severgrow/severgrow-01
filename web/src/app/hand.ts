@@ -8,6 +8,8 @@ import { COACH_STEPS, coachSummary } from '../../../src/playtest/coach.js';
 import type { Advice } from '../../../src/playtest/coach.js';
 import { PILES } from '../../../src/strings.js';
 import { IS_FUTA04, IS_TEST } from '../channel.js';
+import { deckTension } from '../juice-plus/deck-tension.js';
+import { juicePlusOn } from '../juice-plus/switch.js';
 import { DECK_BEAT, deckMoment } from '../logic/candy.js';
 import { liftOf, settleOvershootOf, shadowOf, weightOf } from '../logic/card-weight.js';
 import { fruitCardState } from '../logic/fruitcard.js';
@@ -26,6 +28,7 @@ import { cardName, moveCards } from '../names.js';
 import { renderPileMeter } from '../player/pile-meter.js';
 import { anim, cardFace, suitClass } from '../ui/effects.js';
 import { handBackLoopsAfter, handBackLoopsThatBegin } from '../ui/loop-handback.js';
+import { vibrate } from '../ui/sound.js';
 import type { Sound } from '../ui/sound.js';
 import { $ } from './shared.js';
 import type { CoachProgress } from './shared.js';
@@ -323,6 +326,12 @@ export function mountHand(app: HandHooks) {
         anim($('deck'), [{ transform: 'scale(1)' }, { transform: `scale(${DECK_BEAT.lastScale})`, offset: 0.45 }, { transform: 'scale(1)' }], { duration: DECK_BEAT.ms * df, easing: EASE.settle });
         if (app.settings.sound) sound.chime();
       } else anim($('deck'), [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0.4, transform: 'scale(0.9) translateY(4px)' }], { duration: DECK_BEAT.ms * df, easing: EASE.out });
+    }
+    // juice-plus 14 (/test only): the last cards tap on the closing-in voice (juice-plus/deck-tension.ts)
+    const tense = juicePlusOn() && v.phase !== 'GAME_OVER' ? deckTension(app.lastDeckSeen, v.deckCount) : null;
+    if (tense) {
+      if (app.settings.sound) sound.deckTick(tense.step, tense.gain);
+      if (tense.buzz) vibrate(app.settings.vibration, tense.buzz);
     }
     app.lastDeckSeen = v.deckCount;
     // overhaul item 6: the stacks are as thick as the piles are big; the last card stands alone

@@ -30,6 +30,7 @@ export const SOUND_MOMENTS: readonly SoundMoment[] = Object.freeze([
   sound('undo', 'main.ts undo', 'undo', ''),
   sound('not-allowed', 'main.ts illegal', 'illegal', 'the one "no" sound; 250 ms cooldown'),
   sound('draw.deck', 'playStep draw', 'draw', ''),
+  sound('deck.last-ticks', 'app/hand.ts renderPiles (test only, juice-plus 14)', 'closing', 'a draw leaving 3, 2 or 0 cards: higher and louder each; 1 left keeps its chime'),
   sound('draw.throw-pile', 'playStep draw', 'drawPile', 'the draw, a third lower'),
   sound('draw.theirs', 'playStep draw (rustle)', 'draw', 'theirs: duller, -3 dB (owner: "make them have sound too")'),
   sound('throw', 'playStep discard', 'throw', 'theirs: duller'),

@@ -622,6 +622,11 @@ export class Sound {
     this.tick();
   }
 
+  /** juice-plus 14 (/test only): one of the deck's last draws: the closing-in wood, higher each time. */
+  deckTick(step: number, gain = 1) {
+    if (this.rec) this.ev('tick', 'closing', { step: Math.max(0, Math.min(8, step)), gain });
+  }
+
   /** An opponent was found / a duel starts. */
   matchFound() {
     if (this.rec) return this.ev('chime', 'matchFound');
