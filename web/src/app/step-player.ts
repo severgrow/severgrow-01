@@ -21,6 +21,7 @@ import { impactPlan } from '../logic/impact.js';
 import type { ImpactKind } from '../logic/impact.js';
 import { COMBO, comboStep, comboTracker, goodStep } from '../juice-plus/combo.js';
 import { LEAD_POP, leadPopFrames, leadPopTarget } from '../juice-plus/lead-pop.js';
+import { riseHand } from '../juice-plus/hand-rise.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
 import { effectBudget } from '../logic/juice.js';
 import { strangleFinish } from '../logic/landmark.js';
@@ -299,6 +300,8 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     hand.style.setProperty('--turn-glow-tail', `${plan.tailMs}ms`);
     requestAnimationFrame(() => {
       hand.classList.add('turn-glow');
+      // juice-plus 11 (/test only): the playable cards rise a hair in the same wave (juice-plus/hand-rise.ts)
+      if (juicePlusOn()) riseHand(hand, plan);
       handGlowTimer = setTimeout(() => hand.classList.remove('turn-glow'), ms + 50);
     });
   }
