@@ -1,6 +1,6 @@
-# THE IPHONE APP, COMPILED ON A GITHUB MAC (owner, 2026-12-15: "do all"). Only by hand: Actions,
-# "iPhone app (compile check)", Run workflow. A GitHub Mac uses the monthly free minutes about ten
-# times faster than Linux, so this never runs on its own.
+# THE IPHONE APP, COMPILED ON A GITHUB MAC (owner, 2026-12-15: "do all"). A GitHub Mac uses the
+# monthly free minutes about ten times faster than Linux, so this runs only when the iPhone project
+# itself changes (rare), or by hand (Actions, "iPhone app (compile check)", Run workflow).
 #
 # It builds the app copy of the game (placeholder server addresses: nothing reaches the live game),
 # compiles the iPhone app for the Simulator WITHOUT signing (no Apple account needed), opens it on an
@@ -10,6 +10,11 @@ name: iPhone app (compile check)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'apps/shell/ios/**'
+      - 'apps/futasaku-audio/ios/**'
+      - '.github/workflows/apps-ios.yml'
 
 permissions:
   contents: read

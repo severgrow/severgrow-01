@@ -52,7 +52,7 @@ jobs:
         working-directory: apps/shell
         run: npm ci && npx cap sync android
       - name: Android SDK pieces this project compiles against
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
       - name: Build the debug app
         working-directory: apps/shell/android
         run: ./gradlew assembleDebug --no-daemon
