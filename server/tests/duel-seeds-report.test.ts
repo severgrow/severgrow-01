@@ -80,11 +80,12 @@ const playToEnd = async (h: ReturnType<typeof harness>, matchId: string, a: Play
   throw new Error('the duel did not finish within 500 moves');
 };
 
-/** Plays real moves, both seats, until the engine's turn counter reaches `turnNumber`. */
+/** Plays real moves, both seats, until the engine's turn counter reaches `turnNumber`. Returns null
+ *  when this deal's game ends sooner: every match gets a random deal, and a few end early. */
 const playUntilTurn = async (h: ReturnType<typeof harness>, matchId: string, a: PlayerRecord, b: PlayerRecord, turnNumber: number) => {
   for (let i = 0; i < 500; i += 1) {
     const record = await h.storage.matchById(matchId);
-    if (!record || record.status === 'finished') throw new Error('the duel finished before the turn asked for');
+    if (!record || record.status === 'finished') return null;
     if (record.state.turnNumber >= turnNumber) return record;
     const actor = record.state.actor;
     await h.service.submitAction(actor === 0 ? a : b, matchId, {
@@ -94,6 +95,16 @@ const playUntilTurn = async (h: ReturnType<typeof harness>, matchId: string, a: 
     });
   }
   throw new Error('the duel did not reach that turn within 500 moves');
+};
+
+/** A fresh ACTIVE duel whose real play has reached `turnNumber`. A deal whose game ends before that
+ *  turn is set aside (it would test nothing) and another duel is dealt, up to 20 times. */
+const duelAtTurn = async (h: ReturnType<typeof harness>, turnNumber: number) => {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const d = await duel(h);
+    if (await playUntilTurn(h, d.matchId, d.a, d.b, turnNumber)) return d;
+  }
+  throw new Error('twenty deals in a row finished before the turn asked for');
 };
 
 describe('a finished duel reports what each seat was paid', () => {
@@ -159,8 +170,7 @@ describe('a finished duel reports what each seat was paid', () => {
   // NOTHING" and was rewritten for the new rule.
   it('a resignation after real play pays the WINNER the normal win and the quitter nothing', async () => {
     const h = harness();
-    const { a, b, matchId } = await duel(h);
-    await playUntilTurn(h, matchId, a, b, SEED_ECONOMY.forfeitPaysFromTurn);
+    const { a, b, matchId } = await duelAtTurn(h, SEED_ECONOMY.forfeitPaysFromTurn);
     await h.service.resign(b, matchId);
 
     const winnerView = await h.service.viewPayload(a, matchId);
@@ -178,8 +188,7 @@ describe('a finished duel reports what each seat was paid', () => {
 
   it('a resignation BEFORE the duel was really played still pays nobody (no instant-quit farming)', async () => {
     const h = harness();
-    const { a, b, matchId } = await duel(h);
-    await playUntilTurn(h, matchId, a, b, SEED_ECONOMY.forfeitPaysFromTurn - 1);
+    const { a, b, matchId } = await duelAtTurn(h, SEED_ECONOMY.forfeitPaysFromTurn - 1);
     await h.service.resign(b, matchId);
 
     const winnerView = await h.service.viewPayload(a, matchId);
@@ -192,8 +201,7 @@ describe('a finished duel reports what each seat was paid', () => {
 
   it('running out of time after real play pays the WINNER and not the player who left', async () => {
     const h = harness();
-    const { a, b, matchId } = await duel(h);
-    await playUntilTurn(h, matchId, a, b, SEED_ECONOMY.forfeitPaysFromTurn);
+    const { a, b, matchId } = await duelAtTurn(h, SEED_ECONOMY.forfeitPaysFromTurn);
     // Nobody moves again: the clock runs past every deadline and grace period.
     let view = await h.service.viewPayload(a, matchId);
     for (let i = 0; i < 10 && view.status !== 'finished'; i += 1) {

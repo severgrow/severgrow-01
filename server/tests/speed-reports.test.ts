@@ -32,7 +32,7 @@ const setup = (perHour: number = SPEED_LIMITS.perIpPerHour) => {
     app(new Request('http://x/v1/speed', {
       method: 'POST',
       // What navigator.sendBeacon sends for a string: plain text, so the browser skips the preflight.
-      headers: { 'content-type': 'text/plain;charset=UTF-8', 'x-forwarded-for': ip, 'user-agent': 'Mozilla/5.0 (iPhone) Secret/1', authorization: 'Bearer abc' },
+      headers: { 'content-type': 'text/plain;charset=UTF-8', 'x-forwarded-for': ip, 'user-agent': 'Mozilla/5.0 (iPhone) Secret/1', authorization: 'Bearer quokka-bearer-token' },
       body: raw ?? JSON.stringify(body),
     }));
   return { store, post };
@@ -52,7 +52,7 @@ describe('POST /v1/speed', () => {
     const t = setup();
     await t.post(report({ playerId: 'p-1', token: 'SECRET', device: { ...report().device, userAgent: 'Mozilla/5.0 Secret', ip: '1.2.3.4' } }));
     const text = JSON.stringify(t.store.rows);
-    for (const leak of ['p-1', 'SECRET', 'Mozilla', '8.8.8.8', '1.2.3.4', 'abc']) expect(text.includes(leak), leak).toBe(false);
+    for (const leak of ['p-1', 'SECRET', 'Mozilla', '8.8.8.8', '1.2.3.4', 'quokka-bearer-token']) expect(text.includes(leak), leak).toBe(false);
   });
 
   it('keeps each number in the range it can have, and each label to its plain letters', async () => {
