@@ -60,6 +60,11 @@ export type DragLayerHooks = {
    * (and flew the card home itself); false leaves the plain silent flight home.
    */
   refused?: (from: HTMLElement, to: HTMLElement) => boolean;
+  /**
+   * Juice pass 6 (/test): a drop that is about to commit. The page may fly a copy of the released
+   * ghost the last bit into its hex; the ghost itself is removed here as always.
+   */
+  land?: (action: Action, from: HTMLElement) => void;
 };
 
 const DRAG_CSS = dragCss;
@@ -404,7 +409,10 @@ export function mountDragLayer(hooks: DragLayerHooks) {
     armClickGuard();
     hooks.onDragEnd?.();
     if (commit) {
-      if (res.commit) hooks.commit(res.commit, res.mode, from?.getBoundingClientRect());
+      if (res.commit) {
+        if (from) hooks.land?.(res.commit, from);
+        hooks.commit(res.commit, res.mode, from?.getBoundingClientRect());
+      }
       else if (res.openOptions && res.hoverKey && a.source.kind === 'hand') hooks.openBloom(a.source.cardId, res.hoverKey);
       else if (res.asTap && a.source.kind === 'hand') hooks.tap?.(a.source.cardId);
       else if (from && dropRefused(res, true) && hooks.refused?.(from, a.sourceEl)) { /* answered */ }

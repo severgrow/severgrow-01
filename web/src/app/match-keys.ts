@@ -8,7 +8,7 @@
 import type { BotLevel, Level } from '../../../src/bots/levels.js';
 import { nextCampaignLevel } from '../../../src/campaign/index.js';
 import type { CampaignLevel } from '../../../src/campaign/index.js';
-import { parseKey, viewFor } from '../../../src/engine/index.js';
+import { coordKey, parseKey, viewFor } from '../../../src/engine/index.js';
 import type { Action, State } from '../../../src/engine/index.js';
 import type { Advice } from '../../../src/playtest/coach.js';
 import { GAME_TITLE, ONLINE, OPP, SETTINGS } from '../../../src/strings.js';
@@ -38,6 +38,7 @@ import { mountFader } from '../ui/fader.js';
 import { shareCard } from '../ui/sharecard.js';
 import { vibrate } from '../ui/sound.js';
 import { canBuzz } from '../juice-plus/native-haptics.js';
+import { DROP_LAND, flyLanding } from '../juice-plus/drop-landing.js';
 import { REFUSED, flyRefused } from '../juice-plus/refused-drop.js';
 import { MOTION } from '../logic/motion.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
@@ -282,6 +283,12 @@ export function mountMatchKeys(app: MatchKeysHooks) {
     },
     reducedMotion: () => app.settings.reduceMotion || motion() === 0,
     flyBack: (from, to) => flyBack(from, to, timeScale(), true),
+    land: (a, from) => {
+      // Juice pass 6: a single-card Grow that plays now lands from the finger (juice-plus/drop-landing.ts).
+      if (!juicePlusOn() || a.t !== 'Sprout' || asksConfirm(a) || motion() === 0 || app.settings.reduceMotion) return;
+      const hex = document.querySelector(`#board .hex-cell[data-key="${coordKey(a.coord)}"] > path.hex`);
+      if (hex) flyLanding(from, hex, DROP_LAND.ms * timeScale());
+    },
     refused: (from, to) => {
       if (!juicePlusOn()) return false;
       // Juice pass 4: the same "no" a refused move gives (app/play.ts), plus the card's head-shake.
