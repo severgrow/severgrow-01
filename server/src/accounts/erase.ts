@@ -18,7 +18,8 @@
 //   reports         problem reports kept WITHOUT the player id (deleted after 12 months by the sweeper)
 //
 // What stays: the players row itself, renamed "Deleted", and the finished matches it played, so an
-// opponent's history is never rewritten. A match still in progress simply times out. Copies of chat
+// opponent's history is never rewritten. A game still being played was already ended by the route,
+// just before this runs (forfeit.ts: the opponent wins at once). Copies of chat
 // lines OTHER players reported stay with their report until the 12-month sweep (moderation).
 import { creditWallet } from '../seeds/postgres.js';
 import type { PgClient, PgPool } from '../storage/postgres.js';

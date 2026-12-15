@@ -28,6 +28,7 @@ import { createAccountsRouter, postgresIdentityLinkStore, supabaseAuthProvider }
 import { postgresCountryStore } from './accounts/country.js';
 import { mergeGuestIntoAccount } from './accounts/merge.js';
 import { erasePlayerData } from './accounts/erase.js';
+import { forfeitOpenMatches } from './accounts/forfeit.js';
 import { poolFromPostgresJs } from './storage/postgres-js-pool.js';
 import { createRecyclingPool, queryStallMs } from './storage/stall-guard.js';
 import { achievementsCount, createStreakRouter } from './streaks/router.js';
@@ -187,6 +188,7 @@ const buildRuntime = async (): Promise<EdgeRuntime> => {
     country: countryStore,
     merge: (guestId, accountId) => mergeGuestIntoAccount(pool, { guestId, accountId, now: service.serverNow() }),
     erase: (playerId) => erasePlayerData(pool, { playerId, now: service.serverNow() }),
+    forfeit: forfeitOpenMatches({ service, storage: live.storage, live: live.service }),
   });
   // Anonymous speed reports (speed/speed.ts): one store for the route and the admin summary.
   const speedStore = postgresSpeedStore(pool);

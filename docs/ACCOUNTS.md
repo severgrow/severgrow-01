@@ -59,7 +59,10 @@ browser ──(1) PKCE: verifier stays on the device──▶ Supabase /auth/v1/
   receipts, tickets), Planet land (open challenges closed, another player's escrowed Seeds refunded,
   world revision moved), chat messages, blocks, own reports, waiting lobbies and invitations. Problem
   reports stay without the player id. The players row stays as "Deleted" so finished matches remain in
-  opponents' histories; a match in progress times out. The device then starts as a new guest. Guests
+  opponents' histories. Just before the erase, every game still being played ends at once, the way
+  the player could have ended it: a live duel is left, any other game is resigned, so the opponent wins
+  straight away instead of waiting for the turn clock (`server/src/accounts/forfeit.ts`, owner
+  2026-12-14). The device then starts as a new guest. Guests
   get the same erase as **Delete my data**. The old POST `/v1/auth/google/delete` (unlink only) stays
   for pages from before.
 - **12 months:** the sweeper deletes problem reports and reported Territory chat copies after 365 days.

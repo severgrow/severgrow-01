@@ -8,7 +8,8 @@
 // as "Deleted", the finished/active match seats, a challenge it lost, a report OTHERS made about it);
 // every token is dead; land is released and the world revision moves; another player's escrowed
 // Seeds come back; a waiting lobby is gone; the opponent still sees the match, against "Deleted";
-// and the sweeper deletes reports older than 12 months.
+// the account-deletion route ends the games still being played first (forfeit.ts), so the opponent
+// wins at once; and the sweeper deletes reports older than 12 months.
 import { randomUUID } from 'node:crypto';
 import { copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,6 +22,9 @@ import type { PgPool } from '../src/storage/postgres.js';
 import { MatchService } from '../src/service.js';
 import { DEFAULT_SERVER_CONFIG } from '../src/config.js';
 import { erasePlayerData } from '../src/accounts/erase.js';
+import { forfeitOpenMatches } from '../src/accounts/forfeit.js';
+import { postgresLiveStore } from '../src/live/postgres.js';
+import { createLiveRuntime } from '../src/live/runtime.js';
 import { REPORT_RETENTION_MS } from '../src/report-retention.js';
 import { migrate } from '../scripts/migrate.js';
 
@@ -140,6 +144,30 @@ describe.skipIf(!enabled)('erase a player (real Postgres)', () => {
     // A second erase finds nothing more to do and does not fail.
     expect(await erasePlayerData(pool, { playerId: E, now: CLOCK })).toEqual({ tiles: 0 });
     expect(await erasePlayerData(pool, { playerId: randomUUID(), now: CLOCK })).toBeNull();
+  });
+
+  it('the games still being played end first: the opponent wins at once (resigned), through the real live service', async () => {
+    const config = { ...DEFAULT_SERVER_CONFIG, corsOrigin: '*', rateLimits: { ...DEFAULT_SERVER_CONFIG.rateLimits, guestPerIpPerHour: 1e6, createPerPlayerPerHour: 1e6, createPerIpPerHour: 1e6, joinPerPlayerPerHour: 1e6, joinPerIpPerHour: 1e6 } };
+    const rt = createLiveRuntime({ storage: postgresStorage(pool), live: postgresLiveStore(pool), server: config, now: () => CLOCK });
+    const svc = new MatchService({ storage: rt.storage, config, now: () => CLOCK });
+    const e = await svc.createGuest();
+    const o = await svc.createGuest();
+    const E = await svc.authenticate(e.token);
+    const active = await svc.createMatch(E);
+    await svc.joinMatch(await svc.authenticate(o.token), active.match.inviteCode);
+    const lobby = await svc.createMatch(E);
+
+    expect(await forfeitOpenMatches({ service: svc, storage: rt.storage, live: rt.service })(E)).toBe(1);
+    const row = await postgresStorage(pool).matchById(active.match.matchId);
+    expect(row?.status).toBe('finished');
+    expect(row?.result).toMatchObject({ winner: 1, reason: 'resigned' });
+    // The lobby is left for the erase, which deletes it.
+    expect((await q('select status from matches where id = $1', [lobby.match.matchId])).rows[0]!.status).toBe('waiting');
+    await erasePlayerData(pool, { playerId: E.id, now: CLOCK });
+    expect((await q('select 1 from matches where id = $1', [lobby.match.matchId])).rows).toHaveLength(0);
+    // O keeps the finished match, against "Deleted".
+    const theirs = await svc.listMyMatches(await svc.authenticate(o.token));
+    expect(theirs.find((m) => m.matchId === active.match.matchId)).toMatchObject({ status: 'finished', opponentName: 'Deleted' });
   });
 
   it('the sweeper deletes problem reports and reported chat copies older than 12 months', async () => {

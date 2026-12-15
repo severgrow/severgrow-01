@@ -175,6 +175,11 @@ export const createAccountsRouter = (deps: {
    * server that cannot: POST /v1/me/erase then answers "not available" and changes nothing.
    */
   erase?: (playerId: string) => Promise<unknown>;
+  /**
+   * Ends the player's unfinished games just before the erase, so the opponent wins at once instead of
+   * waiting for the turn clock (forfeit.ts). Best effort: it never blocks the deletion.
+   */
+  forfeit?: (player: PlayerRecord) => Promise<number>;
 }): AccountsRouter => {
   const limits = deps.limits ?? ACCOUNT_LIMITS;
   const hour = 60 * 60 * 1000;
@@ -311,6 +316,8 @@ export const createAccountsRouter = (deps: {
       const gone = deps.auth ? await deps.auth.deleteUser(existing.subject) : false;
       if (!gone) throw new ApiError('INTERNAL', 'Your account could not be deleted. Please try again.');
     }
+    // Only now that the sign-in is gone (nothing can be half-done before this point): the games end.
+    if (deps.forfeit) await deps.forfeit(player).catch(() => 0);
     try {
       await deps.erase(player.id);
     } catch {

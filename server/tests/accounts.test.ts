@@ -10,6 +10,9 @@ import { createFetchApp } from '../src/fetch-app.js';
 import { chainRouters } from '../src/feedback/feedback.js';
 import { ACCOUNT_LIMITS, MemoryIdentityLinkStore, createAccountsRouter, supabaseAuthProvider } from '../src/accounts/accounts.js';
 import { memoryErase } from '../src/accounts/erase-memory.js';
+import { forfeitOpenMatches } from '../src/accounts/forfeit.js';
+import { LiveError } from '../src/live/errors.js';
+import type { PlayerRecord } from '../src/storage/types.js';
 import type { AuthProvider, AuthUser } from '../src/accounts/accounts.js';
 
 type Json = Record<string, unknown> & { player?: { id: string; kind: string; displayName: string }; token?: string; code?: string };
@@ -36,7 +39,7 @@ const fakeAuth = () => {
   return { auth, google, deleted };
 };
 
-const setup = (opts: { auth?: AuthProvider | null; limits?: { signInPerIpPerHour: number; unlinkPerPlayerPerHour: number }; merge?: (guestId: string, accountId: string) => Promise<{ seeds: number; tiles: number; levels: number } | null>; erase?: ((playerId: string) => Promise<unknown>) | null } = {}) => {
+const setup = (opts: { auth?: AuthProvider | null; limits?: { signInPerIpPerHour: number; unlinkPerPlayerPerHour: number }; merge?: (guestId: string, accountId: string) => Promise<{ seeds: number; tiles: number; levels: number } | null>; erase?: ((playerId: string) => Promise<unknown>) | null; forfeit?: ((player: PlayerRecord) => Promise<number>) | null } = {}) => {
   const storage = new MemoryStorage();
   const config = { ...DEFAULT_SERVER_CONFIG, corsOrigin: '*' };
   const service = new MatchService({ storage, config });
@@ -52,6 +55,7 @@ const setup = (opts: { auth?: AuthProvider | null; limits?: { signInPerIpPerHour
     ...(opts.limits ? { limits: opts.limits } : {}),
     ...(opts.merge ? { merge: opts.merge } : {}),
     ...(opts.erase === null ? {} : { erase: (id: string) => (opts.erase ?? memoryErase(storage, links, () => Date.now()))(id) }),
+    ...(opts.forfeit === null ? {} : { forfeit: (p: PlayerRecord) => (opts.forfeit ?? forfeitOpenMatches({ service, storage }))(p) }),
   });
   const app = createFetchApp({ service, config, live: chainRouters(async () => null, accounts) });
   const call = async (method: string, path: string, body: unknown, token?: string, ip = '8.8.8.8'): Promise<{ status: number; json: Json }> => {
@@ -332,6 +336,58 @@ describe('POST /v1/me/erase (Delete my account / Delete my data, official launch
     const later = await t.signIn(t.fake.google('g-erin'));
     expect(later.json.outcome).toBe('created');
     expect(later.json.player!.id).not.toBe(a.player.id);
+  });
+
+  it('a game still being played ends at once: the opponent wins (resigned), never left waiting for the clock', async () => {
+    const t = setup();
+    const { a, b, matchId } = await t.pair();
+    const before = await t.service.listMyMatches(await t.service.authenticate(b.token));
+    expect(before.find((m) => m.matchId === matchId)?.status).toBe('active');
+    const res = await t.call('POST', '/v1/me/erase', {}, a.token);
+    expect(res.status).toBe(200);
+    const match = await t.storage.matchById(matchId);
+    expect(match?.status).toBe('finished');
+    // Seat 0 created the match (a), seat 1 joined (b): b wins.
+    expect(match?.result).toMatchObject({ winner: 1, reason: 'resigned' });
+    expect(match?.turnDeadlineAt).toBeNull();
+  });
+
+  it('the games end only once the sign-in is gone: a failed sign-in deletion leaves them running', async () => {
+    const auth: AuthProvider = { user: async () => ({ id: 'g-y', email: 'y@gmail.com', providers: ['google'] }), deleteUser: async () => false };
+    const forfeited: string[] = [];
+    const t = setup({ auth, forfeit: async (p) => { forfeited.push(p.id); return 0; } });
+    const { a } = await t.pair();
+    const signed = await t.signIn('access-token-y-xxxxxxxxxxxxxxxx', a.token);
+    expect((await t.call('POST', '/v1/me/erase', {}, signed.json.token)).status).toBe(500);
+    expect(forfeited).toEqual([]);
+  });
+
+  it('a game that cannot be ended never blocks the deletion (the turn clock still ends it)', async () => {
+    const erased: string[] = [];
+    const t = setup({ forfeit: async () => { throw new Error('db hiccup'); }, erase: async (id) => { erased.push(id); } });
+    const g = await t.service.createGuest();
+    expect((await t.call('POST', '/v1/me/erase', {}, g.token)).status).toBe(200);
+    expect(erased).toEqual([g.player.id]);
+  });
+
+  it('a live duel is left the live way (frees both players); a match that is not live is resigned', async () => {
+    const t = setup({ forfeit: null });
+    const { a, matchId } = await t.pair();
+    const second = await t.pair();
+    const player = await t.service.authenticate(a.token);
+    const left: string[] = [];
+    const live = {
+      leave: async (_p: PlayerRecord, id: string) => {
+        if (id !== matchId) throw new LiveError('NOT_LIVE');
+        left.push(id);
+        await t.service.resign(player, id);
+      },
+    };
+    expect(await forfeitOpenMatches({ service: t.service, storage: t.storage, live })(player)).toBe(1);
+    expect(left).toEqual([matchId]);
+    expect((await t.storage.matchById(matchId))?.status).toBe('finished');
+    // Another player's match is untouched.
+    expect((await t.storage.matchById(second.matchId))?.status).toBe('active');
   });
 
   it('a guest can delete their data too: no sign-in to remove, the same erase', async () => {

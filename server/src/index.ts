@@ -101,7 +101,7 @@ export const startServer = async (options: { port?: number } = {}): Promise<{ po
       createWorldEconomyRouter({ economy, authenticate: (t) => service.authenticate(t), worldReadsPerIpPerHour: config.rateLimits.worldPerIpPerHour }),
       createStreakRouter({ authenticate: (t) => service.authenticate(t), now: () => service.serverNow(), achievementsOf, store: streakStore }),
       await feedbackRouterNode(storage, service, databaseUrlFromEnv(), memoryFeedback),
-      await accountsRouterNode(storage, service, databaseUrlFromEnv(), process.env, memoryLinks, countryStore),
+      await accountsRouterNode(storage, service, databaseUrlFromEnv(), process.env, memoryLinks, countryStore, live.service),
       createSpeedRouter({ store: speedStore, storage: live.storage, now: () => service.serverNow() }),
       admin.router,
     ),
