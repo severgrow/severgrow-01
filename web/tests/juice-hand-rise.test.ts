@@ -1,6 +1,7 @@
 // JUICE PASS 11: YOUR TURN ARRIVES IN THE HAND (owner, 2026-12-15; docs/JUICE-PLUS.md). The turn-start
 // light travels across the fan; on /test the cards you can play also rise a hair in the same wave
-// (each on its own light's beat), and the ones you can't stay down. It spends the glow's own time,
+// (each on its own light's beat), the first time the turn shows them playable (after the draw), and
+// the ones you can't stay down. It spends the glow's own time,
 // runs once, moves only `translate` (added on top of a press), and is nothing with motion off.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -42,12 +43,14 @@ describe('the rise', () => {
 });
 
 describe('wiring', () => {
-  it('glowHand starts the rise on /test only, after its motion check', () => {
-    const src = read('../src/app/step-player.ts');
-    const body = src.slice(src.indexOf('function glowHand'), src.indexOf('/** Beta 0.8: the effect settings'));
-    expect(body.indexOf('if (!plan) return;')).toBeGreaterThan(-1);
-    expect(body.indexOf('riseHand(')).toBeGreaterThan(body.indexOf('if (!plan) return;'));
-    expect(body).toMatch(/juicePlusOn\(\)/);
+  it('the hand starts the rise once per turn, when it first shows playable cards (after the draw)', () => {
+    // At the turn glow itself the turn is still in its Draw step and the board is busy, so no card
+    // is playable yet: measured in the browser, the rise never fired there.
+    const src = read('../src/app/hand.ts');
+    expect(src).toMatch(/if \(juicePlusOn\(\) && usable\.size && !blocking\(\)\) \{/);
+    expect(src).toMatch(/if \(turn !== riseTurn\) \{\s*riseTurn = turn;/);
+    expect(src).toMatch(/turnGlowPlan\(turnGlowMs\(app\.timeScale\(\)\), n, motionOn\(\)\)/);
+    expect(read('../src/app/step-player.ts')).not.toMatch(/riseHand/);
   });
   it('the rise adds to the press instead of replacing it', () => {
     expect(read('../src/juice-plus/hand-rise.ts')).toMatch(/composite: 'add'/);

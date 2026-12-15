@@ -9,6 +9,7 @@ import type { Advice } from '../../../src/playtest/coach.js';
 import { PILES } from '../../../src/strings.js';
 import { IS_FUTA04, IS_TEST } from '../channel.js';
 import { deckTension } from '../juice-plus/deck-tension.js';
+import { riseHand } from '../juice-plus/hand-rise.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
 import { DECK_BEAT, deckMoment } from '../logic/candy.js';
 import { liftOf, settleOvershootOf, shadowOf, weightOf } from '../logic/card-weight.js';
@@ -19,6 +20,7 @@ import { fanSlots, THUMB } from '../logic/layout.js';
 import type { Thumb } from '../logic/layout.js';
 import { BREATH, breathAmpStep, breathPeriodOf, breathPhaseOf, EASE, MOTION } from '../logic/motion.js';
 import { throwPileCompletesBloom } from '../logic/pile-glow.js';
+import { turnGlowMs, turnGlowPlan } from '../logic/turn-glow.js';
 import { pileCountState, pileStates, stackLayers } from '../logic/piles.js';
 import type { Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
@@ -68,6 +70,8 @@ export type HandHooks = {
 };
 
 export function mountHand(app: HandHooks) {
+  /** juice-plus 11: the turn (seed:turn) whose playable cards already rose. */
+  let riseTurn = '';
   const {
     alignDrawPiles, blocking, BLOOM_LIFT_WEIGHT, bloomKindsWith, bloomsShown, busy, flourish,
     hiddenCards, lessonSingleCardId, motion, motionOn, myTurn, onCardTap, plural, sound, syncBreathHold,
@@ -200,6 +204,16 @@ export function mountHand(app: HandHooks) {
       if (hand.children[i] !== b) hand.insertBefore(b, hand.children[i] ?? null);
     });
     for (const b of existing.values()) b.remove();
+    // juice-plus 11 (/test only): the first time this turn shows cards you can play (after the draw),
+    // those cards rise a hair in the turn glow's wave; the rest stay down (juice-plus/hand-rise.ts).
+    if (juicePlusOn() && usable.size && !blocking()) {
+      const turn = `${app.session.state.seed}:${app.session.state.turnNumber}`;
+      if (turn !== riseTurn) {
+        riseTurn = turn;
+        const plan = turnGlowPlan(turnGlowMs(app.timeScale()), n, motionOn());
+        if (plan) requestAnimationFrame(() => riseHand(hand, plan));
+      }
+    }
     if (flip) {
       // Phase 4: a change in membership or order settles card by card, outward from the middle,
       // with a small weight-scaled overshoot. This is the existing FLIP condition, never a
