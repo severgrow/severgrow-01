@@ -179,6 +179,7 @@ import { mountTestHook } from './app/test-hook.js';
 import { mountEnhancements } from './app/enhancements.js';
 import { askForNewerWorker, serviceWorkerAllowed } from './platform/platform.js';
 import { mountBackClosesSheet } from './platform/back-closes-sheet.js';
+import { mountAppBack } from './platform/app-back.js';
 import { mountDealtKeys } from './ui/dealt-keys.js';
 import { mountSpeedWatch, speedLine, startSpeedReports } from './platform/speed-watch.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
@@ -2290,6 +2291,8 @@ mountOnlineBoot({
 // The phone's Back closes an open sheet first (owner, 2026-12-04; web/src/platform/back-closes-sheet.ts).
 // Its own history steps are not a Back out of the tutorial.
 const backClosesSheet = mountBackClosesSheet();
+// Inside the Android app the Back button reaches the page through the App plugin (web/src/platform/app-back.ts).
+mountAppBack();
 window.addEventListener('popstate', (event) => {
   if (coach.tutorial && !backClosesSheet.ownsPop(event)) exitTutorial();
 });

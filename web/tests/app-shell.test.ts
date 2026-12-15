@@ -24,9 +24,19 @@ describe('the app projects (apps/shell)', () => {
   });
 
   it('pin one Capacitor version everywhere, and include the music plugin', () => {
-    const versions = new Set(Object.entries({ ...shell.dependencies, ...shell.devDependencies }).filter(([name]) => name.startsWith('@capacitor/')).map(([, v]) => v));
-    expect([...versions]).toEqual(['9.2.0']);
+    const all = { ...shell.dependencies, ...shell.devDependencies };
+    const runtime = ['@capacitor/android', '@capacitor/core', '@capacitor/ios', '@capacitor/cli'];
+    expect(runtime.map((name) => all[name])).toEqual(runtime.map(() => '9.2.0'));
+    // Official plugins carry their own numbers; each is pinned exactly, on Capacitor 9's major.
+    for (const [name, version] of Object.entries(all).filter(([name]) => name.startsWith('@capacitor/') && !runtime.includes(name))) {
+      expect(version, name).toMatch(/^9\.\d+\.\d+$/);
+    }
     expect(shell.dependencies['futasaku-audio']).toBe('file:../futasaku-audio');
+  });
+
+  it("carry the Android Back button's plugin (web/src/platform/app-back.ts listens to it)", () => {
+    expect(shell.dependencies['@capacitor/app']).toBe('9.0.2');
+    expect(read('apps/shell/android/capacitor.settings.gradle')).toContain(':capacitor-app');
   });
 
   it('take the dark backdrop of the game, so launch hands over without a flash', () => {

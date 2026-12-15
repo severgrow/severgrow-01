@@ -226,6 +226,8 @@ jobs:
           - { suite: back-gesture-ios, artifact: futa05-sphere }
           # The way out of a window is never under the notch or the logo (owner, 2026-12-12).
           - { suite: notch-clearance, artifact: futa05-sphere }
+          # Android's Back button inside the app closes windows first, leaves only from the menu (owner, 2026-12-15).
+          - { suite: app-back, artifact: futa05-sphere }
           - { suite: eight-details, artifact: futa05-sphere }
           - { suite: eight-details-ios, artifact: futa05-sphere }
           # First-visit pass (2026-12-14): on a slow connection the planet's ground is worked out in a
