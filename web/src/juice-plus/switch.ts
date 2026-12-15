@@ -8,4 +8,17 @@
 import { onTestRoute } from '../test-route.js';
 
 export const JUICE_PLUS_LIVE = false;
-export const juicePlusOn = (path?: string): boolean => JUICE_PLUS_LIVE || onTestRoute(path);
+
+/**
+ * A TEST app build (juice pass 1): an iPhone or Android app has no /test path, so
+ * `VITE_JUICE_PLUS=1 npm run app:build` turns the pass on for that whole build. The website's
+ * publish never sets it; a store build made without it keeps the 1.0 feel.
+ */
+type Env = Record<string, string | undefined>;
+const juicePlusBuild = (): boolean => {
+  // the build bakes import.meta.env in; the unit tests (Node) read the process's own variables
+  const flag = (env?: Env) => env?.VITE_JUICE_PLUS?.trim() === '1';
+  return flag((import.meta as { env?: Env }).env) || flag((globalThis as { process?: { env?: Env } }).process?.env);
+};
+
+export const juicePlusOn = (path?: string): boolean => JUICE_PLUS_LIVE || juicePlusBuild() || onTestRoute(path);

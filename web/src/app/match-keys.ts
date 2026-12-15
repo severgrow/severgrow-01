@@ -37,6 +37,7 @@ import { mountDragLayer } from '../ui/drag-layer.js';
 import { mountFader } from '../ui/fader.js';
 import { shareCard } from '../ui/sharecard.js';
 import { vibrate } from '../ui/sound.js';
+import { canBuzz } from '../juice-plus/native-haptics.js';
 import { REFUSED, flyRefused } from '../juice-plus/refused-drop.js';
 import { MOTION } from '../logic/motion.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
@@ -577,7 +578,7 @@ export function mountMatchKeys(app: MatchKeysHooks) {
     render();
   });
   // Sound and vibration can't be checked from a computer: let the player test them here.
-  const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
+  const canVibrate = canBuzz();
   bind('test-sound', () => {
     sound.unlock();
     const was = sound.enabled;

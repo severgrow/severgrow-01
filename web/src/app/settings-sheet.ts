@@ -6,6 +6,7 @@ import type { BotLevel, Level } from '../../../src/bots/levels.js';
 import type { CampaignLevel } from '../../../src/campaign/index.js';
 import { LESSON, SETTINGS, TUTORIAL_REPLAY } from '../../../src/strings.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
+import { canBuzz } from '../juice-plus/native-haptics.js';
 import { TUTORIAL_LEVEL_COUNT, tutorialLevels } from '../logic/campaign.js';
 import type { DifficultyId } from '../logic/difficulty.js';
 import { CONFIRM_MODES } from '../logic/forecast.js';
@@ -135,7 +136,7 @@ export function mountSettingsSheet(app: SettingsSheetHooks) {
     $('settings-tutorial').hidden = !FEATURES.campaign;
     // Phones whose browser cannot vibrate (all iPhones) get an honest label, not a dead switch.
     const vib = document.querySelector<HTMLInputElement>('[data-setting="vibration"]')!;
-    vib.disabled = !('vibrate' in navigator);
+    vib.disabled = !canBuzz(); // juice-plus 1: an iPhone app with haptics can buzz too
     $('vibration-label').textContent = vib.disabled ? SETTINGS.vibrationOff : SETTINGS.vibration;
     // On the Futasaku channels a phone that cannot vibrate does not show the row at all (owner, 2026-10-23).
     $('vibration-row').hidden = IS_FUTA04 && vib.disabled;

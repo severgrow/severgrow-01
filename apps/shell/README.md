@@ -10,8 +10,8 @@ differs). App id `com.futasaku.app`, name **FUTASAKU**, version = the game's (`p
 | `www/` | The game copy, made by `npm run app:build` at the repository root. Git-ignored. |
 | `scripts/native-art.py` | Remakes the app icons and launch screens from the HEX emblem. |
 
-The music plugin (`../futasaku-audio`, "is the phone already playing the player's own music?") is
-installed in both projects.
+The music plugin (`../futasaku-audio`, "is the phone already playing the player's own music?") and
+Capacitor's Haptics plugin (`@capacitor/haptics` 9.0.0) are installed in both projects.
 
 ## Make a build
 
@@ -21,6 +21,11 @@ installed in both projects.
    ```bash
    VITE_DUEL_API_URL=https://wbfrbeedlvjercrukngn.supabase.co/functions/v1/duel VITE_SUPABASE_URL=https://wbfrbeedlvjercrukngn.supabase.co VITE_SUPABASE_ANON_KEY=<the anon key> npm run app:build
    ```
+
+   **A test app with the juice pass** (docs/JUICE-PLUS.md; the website has it on /test only, and an
+   app has no /test address): add `VITE_JUICE_PLUS=1` in front of the same command. Among other
+   things it makes every buzz the phone's own haptic tap (Capacitor's Haptics plugin, installed in
+   both projects). Never upload a build made with it to the stores until the owner makes the pass live.
 
 2. Copy it into both projects (Node 24, which the Capacitor CLI needs):
 

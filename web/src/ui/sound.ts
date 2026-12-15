@@ -9,6 +9,7 @@
 // while playing, so a five-tile Bloom costs a few buffer sources instead of ten buffers and ten
 // live voices. Volume, the limiter, the sfx bus and the deterministic variation are unchanged.
 import { lightPattern } from '../juice-plus/haptic-rules.js';
+import { playNative } from '../juice-plus/native-haptics.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
 import { pitchJitter } from '../logic/feedback.js';
 import { countFigure, goldFigure } from '../logic/sound-play.js';
@@ -987,10 +988,15 @@ let hapticsFollowSound: (() => boolean) | null = null;
 export const setHapticsGate = (soundOn: (() => boolean) | null): void => { hapticsFollowSound = soundOn; };
 export const vibrate = (on: boolean, pattern: number | readonly number[]) => {
   if (hapticsFollowSound && !hapticsFollowSound()) return;
-  if (on && 'vibrate' in navigator) {
+  if (!on) return;
+  // juice-plus 2 (/test only): the one door keeps every buzz LIGHT (juice-plus/haptic-rules.ts);
+  // juice-plus 1: inside an app it is the phone's own tap (juice-plus/native-haptics.ts)
+  const juice = juicePlusOn();
+  const p = juice ? lightPattern(pattern) : (pattern as number | number[]);
+  if (juice && playNative(p)) return;
+  if ('vibrate' in navigator) {
     try {
-      // juice-plus 2 (/test only): the one door keeps every buzz LIGHT (juice-plus/haptic-rules.ts)
-      navigator.vibrate(juicePlusOn() ? lightPattern(pattern) : (pattern as number | number[]));
+      navigator.vibrate(p);
     } catch {
       /* not supported: fine */
     }

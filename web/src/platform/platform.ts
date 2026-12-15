@@ -55,6 +55,19 @@ export const otherAudioPlaying = async (scope: object = globalThis): Promise<boo
   }
 };
 
+/** Capacitor's official Haptics plugin (`@capacitor/haptics`, installed in apps/shell). */
+export type ShellHaptics = { impact: (o: { style: 'LIGHT' | 'MEDIUM' | 'HEAVY' }) => Promise<unknown> };
+
+/**
+ * The phone's own haptics, inside an app shell that carries the plugin (juice pass 1). The website,
+ * and an app without the plugin, has none: null.
+ */
+export const shellHaptics = (scope: object = globalThis): ShellHaptics | null => {
+  if (!isAppShell(scope)) return null;
+  const h = (scope as { Capacitor?: { Plugins?: { Haptics?: Partial<ShellHaptics> } } }).Capacitor?.Plugins?.Haptics;
+  return h && typeof h.impact === 'function' ? (h as ShellHaptics) : null;
+};
+
 /** The public website every shared link points at (an app's own address means nothing to a friend). */
 export const PUBLIC_ORIGIN = 'https://www.futasaku.com';
 
