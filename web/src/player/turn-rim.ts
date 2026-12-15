@@ -58,10 +58,13 @@ export const turnRimState = (turn: Turn | null, me: Player, tappable: boolean): 
   !turn || turn.phase === 'GAME_OVER' ? 'none' : turn.turnPlayer !== me ? 'opponent' : tappable ? 'you' : 'none';
 
 /** One style publication on mount; subsequent updates write only when the rim's state changes. */
-export function mountTurnRim(target: { dataset: { turn?: string }; style: Pick<CSSStyleDeclaration, 'setProperty'> }) {
+/** `onChange` (optional) hears the same one answer, only when it changes (juice-plus/opponent-breath.ts). */
+export function mountTurnRim(target: { dataset: { turn?: string }; style: Pick<CSSStyleDeclaration, 'setProperty'> }, onChange?: (state: TurnRimState) => void) {
   target.style.setProperty('--turn-rim-ink', LIGHT_TONES.amber.core);
   return (turn: Turn | null, me: Player, tappable: boolean): void => {
     const next = turnRimState(turn, me, tappable);
-    if (target.dataset.turn !== next) target.dataset.turn = next;
+    if (target.dataset.turn === next) return;
+    target.dataset.turn = next;
+    onChange?.(next);
   };
 }

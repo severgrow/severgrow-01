@@ -2,6 +2,8 @@
 import { signInGate } from './accounts/sign-in-gate.js';
 import { IS_TEST, IS_FUTA04, FEATURES } from './channel.js';
 import { confirmedTurn, moveTappable, mountTurnRim } from './player/turn-rim.js';
+import { mountOpponentBreath } from './juice-plus/opponent-breath.js';
+import { juicePlusOn } from './juice-plus/switch.js';
 import { mountStartupReveal } from './player/startup.js';
 import { mountMenuZoomLock } from './player/menu-zoom-lock.js';
 import { mountAchievementToast } from './player/achievement-toast.js';
@@ -456,7 +458,10 @@ const board = defaultArt ? new defaultArt.DefaultArtBoardView(boardSvg, boardHan
   : new BoardView(boardSvg, boardHandlers);
 /** Material pass 2: the "Your turn" / "Bot's turn" pill and its faint edge wash. */
 const pill = new TurnPill($('turn-pill'), $('edge-wash'));
-const publishTurnRim = mountTurnRim(document.body);
+// juice-plus 10 (/test only): a long opponent turn settles their home once (juice-plus/opponent-breath.ts).
+// Online the opponent is whichever seat I am not.
+const opponentHome = () => board.homeEls[isOnlineDuel() ? 1 - (getOnlineSession()?.seat ?? HUMAN) : BOT];
+const publishTurnRim = mountTurnRim(document.body, juicePlusOn() ? mountOpponentBreath({ home: opponentHome, motionOn, hidden: () => document.hidden }) : undefined);
 /**
  * Would a tap play MY move right now? The page's own input gates, composed into the one predicate
  * (`player/turn-rim.ts`) instead of a second opinion. Offline `blocking()` is the gate the tap
