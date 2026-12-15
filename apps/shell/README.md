@@ -32,12 +32,39 @@ installed in both projects.
    Capacitor copy. That edit is for the local build only: don't commit it.
 
 3. **Android:** `npm run android:debug` (a test APK in `android/app/build/outputs/apk/debug/`), or open
-   `android/` in Android Studio. For Google Play: `npm run android:release` makes the `.aab`, signed with
-   the upload key set up in Android Studio (Build, Generate Signed Bundle). Keep that key safe and out
-   of the repository.
+   `android/` in Android Studio. For Google Play: `npm run android:release` makes the `.aab` in
+   `android/app/build/outputs/bundle/release/`, signed with your upload key (below).
 
 4. **iPhone (on a Mac with Xcode):** `npx cap open ios`, choose the team (the Apple Developer account)
    under Signing & Capabilities, then Product, Archive, and upload to App Store Connect / TestFlight.
+
+## Signing for Google Play (once)
+
+Google Play holds the key that finally signs the app for phones ("Play App Signing", on by default).
+You sign each upload with your own **upload key**. If it is ever lost, Play support can reset it, but
+keep it safe anyway, and never put it in the repository (git ignores the files below).
+
+1. Make the key, once. Any computer with Java or Android Studio has `keytool`:
+   ```bash
+   keytool -genkeypair -v -keystore futasaku-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   It asks for a password and a name. Keep the `.jks` file and the password together somewhere safe
+   (a password manager), outside this repository.
+2. Tell the build where it is: create `apps/shell/android/keystore.properties` with
+   ```
+   storeFile=/full/path/to/futasaku-upload.jks
+   storePassword=YOUR_PASSWORD
+   keyAlias=upload
+   keyPassword=YOUR_PASSWORD
+   ```
+   (A build machine can set `FUTASAKU_UPLOAD_STORE_FILE`, `FUTASAKU_UPLOAD_STORE_PASSWORD`,
+   `FUTASAKU_UPLOAD_KEY_ALIAS` and `FUTASAKU_UPLOAD_KEY_PASSWORD` instead.)
+3. `npm run android:release`. Upload the `.aab` in Play Console. Without step 2 the build still
+   works, but the `.aab` is unsigned and Play refuses it.
+
+Every upload needs a higher `versionCode` (`android/app/build.gradle`): it follows the version,
+major x 10000 + minor x 100 + patch, so 1.0.0 is 10000 and 1.0.1 is 10001.
+`web/tests/app-shell.test.ts` keeps the two in step.
 
 ## Before the apps can talk to the server
 

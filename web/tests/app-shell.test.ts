@@ -21,6 +21,16 @@ describe('the app projects (apps/shell)', () => {
     expect(shell.version).toBe(game.version);
     expect(read('apps/shell/android/app/build.gradle')).toContain(`versionName "${game.version}"`);
     expect(read('apps/shell/ios/App/App.xcodeproj/project.pbxproj')).toContain(`MARKETING_VERSION = ${game.version};`);
+    // Google Play needs a higher versionCode on every upload: it follows the version.
+    const [major, minor, patch] = game.version.split('.').map(Number) as [number, number, number];
+    expect(read('apps/shell/android/app/build.gradle')).toContain(`versionCode ${major * 10000 + minor * 100 + patch}\n`);
+  });
+
+  it('sign a Play upload with a key that never enters git', () => {
+    const gradle = read('apps/shell/android/app/build.gradle');
+    expect(gradle).toContain("rootProject.file('keystore.properties')");
+    expect(gradle).toContain('if (uploadStore) signingConfig signingConfigs.upload');
+    expect(read('apps/shell/android/.gitignore')).toMatch(/^keystore\.properties$[^]*^\*\.jks$/m);
   });
 
   it('pin one Capacitor version everywhere, and include the music plugin', () => {

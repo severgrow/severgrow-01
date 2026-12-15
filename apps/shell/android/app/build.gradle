@@ -7,13 +7,23 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// THE UPLOAD KEY (Google Play). Never in git: read from android/keystore.properties (git-ignored), or
+// from FUTASAKU_UPLOAD_* environment variables (a build machine). Without either, a release build is
+// simply left unsigned. How to make the key: apps/shell/README.md, "Signing for Google Play".
+def uploadKey = new Properties()
+def uploadKeyFile = rootProject.file('keystore.properties')
+if (uploadKeyFile.exists()) uploadKeyFile.withInputStream { uploadKey.load(it) }
+def uploadValue = { String name, String env -> uploadKey.getProperty(name) ?: System.getenv(env) }
+def uploadStore = uploadValue('storeFile', 'FUTASAKU_UPLOAD_STORE_FILE')
+
 android {
     namespace = "com.futasaku.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.futasaku.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
+        // Every Play upload needs a higher versionCode: major*10000 + minor*100 + patch (1.0.0 -> 10000).
+        versionCode 10000
         versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -22,8 +32,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (uploadStore) {
+            upload {
+                storeFile rootProject.file(uploadStore)
+                storePassword uploadValue('storePassword', 'FUTASAKU_UPLOAD_STORE_PASSWORD')
+                keyAlias uploadValue('keyAlias', 'FUTASAKU_UPLOAD_KEY_ALIAS')
+                keyPassword uploadValue('keyPassword', 'FUTASAKU_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (uploadStore) signingConfig signingConfigs.upload
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
