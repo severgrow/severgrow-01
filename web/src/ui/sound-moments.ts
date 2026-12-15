@@ -101,7 +101,7 @@ export const SOUND_MOMENTS: readonly SoundMoment[] = Object.freeze([
   sound('chat.in', 'online/chat/controller.ts onIncoming', 'chatIn', 'only while the chat is closed; one per 3 s'),
   silent('planet.spin-zoom', 'sphere/planet.ts', 'continuous gestures were the "rubbing" sounds'),
   sound('planet.pick', 'online/world-view.ts', 'hex', '', false),
-  sound('planet.grow', 'online/world-view.ts', 'land', 'plus one Seeds tick', false),
+  sound('planet.grow', 'online/world/tile-bar.ts + endgame-planet.ts (test only, juice-plus 12)', 'land', 'your own grow: a bright landing note and a light buzz'),
   sound('planet.sell', 'online/world-view.ts', 'seedTick', '', false),
   sound('online.error', 'online/live/mount.ts onActionError', 'illegal', 'a live action the server refused; never an alarm'),
   silent('online.reconnected', 'online/driver.ts', ''),

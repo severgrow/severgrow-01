@@ -10,6 +10,7 @@
 // live voices. Volume, the limiter, the sfx bus and the deterministic variation are unchanged.
 import { lightPattern } from '../juice-plus/haptic-rules.js';
 import { playNative } from '../juice-plus/native-haptics.js';
+import { PLANET_GROW } from '../juice-plus/planet-grow.js';
 import { TOUCH, touchOnce } from '../juice-plus/touch-sound.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
 import { pitchJitter } from '../logic/feedback.js';
@@ -620,6 +621,11 @@ export class Sound {
   timerTick() {
     if (this.rec) return this.ev('tick', 'timer');
     this.tick();
+  }
+
+  /** juice-plus 12 (/test only): your tile grown on the Planet: the landing wood, a bright note. */
+  planetGrow() {
+    if (this.rec) this.ev('place', 'land', { step: PLANET_GROW.step, gain: PLANET_GROW.gain });
   }
 
   /** juice-plus 14 (/test only): one of the deck's last draws: the closing-in wood, higher each time. */

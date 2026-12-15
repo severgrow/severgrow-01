@@ -33,6 +33,9 @@ import { outcomeCue } from '../player/outcome-light.js';
 import { replayedByOpponent } from '../player/replay-display.js';
 import type { BoardView } from '../ui/board.js';
 import type { Sound } from '../ui/sound.js';
+import { vibrate } from '../ui/sound.js';
+import { juicePlusOn } from '../juice-plus/switch.js';
+import { CUE_BUZZ } from '../juice-plus/planet-grow.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { CoachProgress, OnlineLobbyCtl } from './shared.js';
 import type { ReadableMoves } from '../readable/board-cues.js';
@@ -125,7 +128,12 @@ export function mountOnlineBoot(app: OnlineBootHooks) {
       onAchievementsDone: (doneIds) => app.achievementToasts?.note(doneIds),
       // The Territory is part of the same instrument as the board, so its keys speak in the same
       // voice. It reuses the bank's existing cues; it never ships a second sound system.
-      cue: (name: string) => sound.cue(name),
+      cue: (name: string) => {
+        sound.cue(name);
+        // juice-plus: a cue that carries a light buzz (juice-plus/planet-grow.ts), through the one door
+        const buzz = juicePlusOn() ? CUE_BUZZ[name] : undefined;
+        if (buzz) vibrate(app.settings.vibration, buzz);
+      },
       showMenu: () => {
         leaveOnline();
         showScreen('menu');

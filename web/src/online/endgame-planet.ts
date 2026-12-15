@@ -19,6 +19,7 @@
 // ONE ACTION, DELIBERATELY: a free tile can be GROWN. Your own land and a rival's land are read-outs
 // here (who holds it, which level), never a SELL or a CHALLENGE key — a stray tap on a result screen
 // must never give away land. The full set stays on the Planet page.
+import { juicePlusOn } from '../juice-plus/switch.js';
 import type { DuelClient } from '../../../server/src/client.js';
 import type { WorldMapPayload } from '../../../server/src/protocol.js';
 import type { SeedWallet } from '../../../server/src/seeds/types.js';
@@ -487,8 +488,10 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
         const at = view?.screenOf(cellId) ?? null;
         return view && at ? { x: at.x, y: at.y, tile: view.tilePx } : null;
       }, deps.cue);
-      if (flight) void flight.then(() => { if (!disposed) planet?.grown(cellId); });
-      else planet?.grown(cellId);
+      // juice-plus 12 (/test only): the grow is heard and felt as it lands (juice-plus/planet-grow.ts)
+      const landed = () => { planet?.grown(cellId); if (juicePlusOn()) deps.cue?.('planetGrow'); };
+      if (flight) void flight.then(() => { if (!disposed) landed(); });
+      else landed();
       // Fresh (with the token): the server's anonymous cache could still hold the map from before.
       const map = await deps.client.worldMap(id.token).catch(() => null);
       const wallet = await deps.client.seedWallet(id.token).catch(() => null);

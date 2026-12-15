@@ -10,6 +10,7 @@ import { TILE_BAR_ICONS } from '../tile-bar-icons.js';
 import { ownerLine, ownerSpokenLine } from '../world-selection.js';
 import { ONLINE } from '../../../../src/strings.js';
 import { INTERFACE_MOTION, interfaceMotionAllowed } from '../../ui/interface-motion.js';
+import { juicePlusOn } from '../../juice-plus/switch.js';
 import type { WorldLens, WorldView, Pane, TileBarAction } from '../world-view.js';
 
 /** The selected tile and its bar of keys (see the file header). */
@@ -285,6 +286,8 @@ export class TileBar {
       await this.refresh(true, true);
       this.ripple(cellId);
       this.planet?.grown(cellId);
+      // juice-plus 12 (/test only): the grow is heard and felt (juice-plus/planet-grow.ts)
+      if (juicePlusOn()) this.view.cue('planetGrow');
     } catch {
       this.notice('That tile may have changed. The map has refreshed; no Seeds were taken.');
       this.pendingRequest = null;
