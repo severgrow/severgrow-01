@@ -37,6 +37,9 @@ import { mountDragLayer } from '../ui/drag-layer.js';
 import { mountFader } from '../ui/fader.js';
 import { shareCard } from '../ui/sharecard.js';
 import { vibrate } from '../ui/sound.js';
+import { REFUSED, flyRefused } from '../juice-plus/refused-drop.js';
+import { MOTION } from '../logic/motion.js';
+import { juicePlusOn } from '../juice-plus/switch.js';
 import type { Sound } from '../ui/sound.js';
 import type { TurnPill } from '../ui/turnpill.js';
 import { $, BOT, HUMAN, store } from './shared.js';
@@ -278,6 +281,14 @@ export function mountMatchKeys(app: MatchKeysHooks) {
     },
     reducedMotion: () => app.settings.reduceMotion || motion() === 0,
     flyBack: (from, to) => flyBack(from, to, timeScale(), true),
+    refused: (from, to) => {
+      if (!juicePlusOn()) return false;
+      // Juice pass 4: the same "no" a refused move gives (app/play.ts), plus the card's head-shake.
+      if (app.settings.sound) sound.illegal();
+      vibrate(app.settings.vibration, REFUSED.buzzMs);
+      if (motion() !== 0 && !app.settings.reduceMotion) flyRefused(from, to, MOTION.move * timeScale());
+      return true;
+    },
   });
   dragLayer.attachHand($('hand'));
   dragLayer.attachDeck($('deck'));

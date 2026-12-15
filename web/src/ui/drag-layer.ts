@@ -3,6 +3,7 @@
 // the short haptic tick. It never decides legality: `logic/drag.ts` reads the engine's legal
 // actions and this file only plays the exact action it returns. Taps, buttons and the
 // existing board painting are untouched.
+import { dropRefused } from '../juice-plus/refused-drop.js';
 import { liftAfterCancel } from './lift-after-cancel.js';
 import type { Action, View } from '../../../src/engine/index.js';
 import type { Sel } from '../logic/interaction.js';
@@ -54,6 +55,11 @@ export type DragLayerHooks = {
   reducedMotion: () => boolean;
   /** Returns a cancelled ghost to its source. */
   flyBack: (from: HTMLElement, to: HTMLElement) => void;
+  /**
+   * Juice pass 4 (/test): a release on a hex that takes nothing. Return true when the page answered it
+   * (and flew the card home itself); false leaves the plain silent flight home.
+   */
+  refused?: (from: HTMLElement, to: HTMLElement) => boolean;
 };
 
 const DRAG_CSS = dragCss;
@@ -401,6 +407,7 @@ export function mountDragLayer(hooks: DragLayerHooks) {
       if (res.commit) hooks.commit(res.commit, res.mode, from?.getBoundingClientRect());
       else if (res.openOptions && res.hoverKey && a.source.kind === 'hand') hooks.openBloom(a.source.cardId, res.hoverKey);
       else if (res.asTap && a.source.kind === 'hand') hooks.tap?.(a.source.cardId);
+      else if (from && dropRefused(res, true) && hooks.refused?.(from, a.sourceEl)) { /* answered */ }
       else if (from) hooks.flyBack(from, a.sourceEl);
     } else if (from) {
       hooks.flyBack(from, a.sourceEl);
