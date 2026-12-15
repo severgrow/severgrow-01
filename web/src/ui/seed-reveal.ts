@@ -19,6 +19,7 @@
 import { EASE } from '../logic/motion.js';
 import { seedCapNotice } from '../logic/seed-cap.js';
 import { seedIcon } from '../online/seed-icon.js';
+import { SEED_CATCH, catchDropFrames, catchPopFrames, walletVisible } from '../juice-plus/seed-catch.js';
 
 export type SeedReward =
   | { kind: 'none' }
@@ -102,6 +103,8 @@ export type SeedRevealOptions = {
   tick?: (step: number, last: boolean) => void;
   /** Juice pass 2, item 20: where the wallet is on this card, if it is shown; one seed flies there as the count lands. */
   wallet?: () => Element | null;
+  /** Juice-plus 15 (/test only): when the wallet is absent or off screen, the line catches the seed itself. */
+  catchHere?: boolean;
 };
 
 /** One line, in place — and a handful of transform/opacity beats. Nothing here changes layout. */
@@ -254,12 +257,16 @@ export function paintSeedReward(host: HTMLElement, reward: SeedReward, opts: See
   // Juice pass 2, item 20: SEEDS LAND IN THE WALLET. As the count lands, one seed leaves the emblem
   // and arrives on the card's wallet, which takes it with a small pop. One element, removed at once.
   // Only a card that named a wallet schedules this at all: the plain reveal keeps its timer count.
-  if (opts.wallet) ids.push(window.setTimeout(() => {
-    const wallet = opts.wallet?.();
-    if (!wallet) return;
-    const to = wallet.getBoundingClientRect();
+  // Juice-plus 15 (/test only, `catchHere`): with no wallet in sight, the Seeds line catches the seed.
+  if (opts.wallet || opts.catchHere) ids.push(window.setTimeout(() => {
+    const wallet = opts.wallet?.() ?? null;
     const from = emblem.getBoundingClientRect();
-    if (to.width < 1 || from.width < 1) return;
+    if (from.width < 1) return;
+    const to = wallet?.getBoundingClientRect();
+    if (!wallet || !to || to.width < 1 || (opts.catchHere && !walletVisible(to, window.innerWidth, window.innerHeight))) {
+      if (opts.catchHere) catchSeed(row, from, scale);
+      return;
+    }
     const seed = document.createElement('span');
     seed.className = 'seed-gain-flight';
     seed.setAttribute('aria-hidden', 'true');
@@ -281,4 +288,19 @@ export function paintSeedReward(host: HTMLElement, reward: SeedReward, opts: See
     flight.finished.then(done, () => seed.remove());
   }, landed));
   pendingCount.set(host, ids);
+}
+
+/** Juice-plus 15: one seed drops into the emblem at `from`, then the line pops once. */
+function catchSeed(row: HTMLElement, from: DOMRect, scale: number): void {
+  const seed = document.createElement('span');
+  seed.className = 'seed-gain-flight';
+  seed.setAttribute('aria-hidden', 'true');
+  seed.append(seedIcon(16));
+  Object.assign(seed.style, { position: 'fixed', left: `${from.left + from.width / 2 - 8}px`, top: `${from.top + from.height / 2 - 8}px`, zIndex: '20', pointerEvents: 'none', color: '#e8ddc5' });
+  document.body.appendChild(seed);
+  const drop = seed.animate(catchDropFrames(), { duration: SEED_CATCH.ms * scale, easing: EASE.out, fill: 'forwards' });
+  drop.finished.then(() => {
+    seed.remove();
+    row.animate(catchPopFrames(), { duration: SEED_CATCH.popMs * scale, easing: EASE.spring });
+  }, () => seed.remove());
 }

@@ -169,6 +169,8 @@ export function mountFinish(app: FinishHooks) {
       scale: Math.max(timeScale(), 0.35),
       tick: (step, last) => { if (app.settings.sound) sound.seedTick(step, last); },
       wallet: () => document.querySelector<HTMLElement>('#gameover .go-world-wallet:not([hidden])'),
+      // juice-plus 15 (/test only): no wallet in sight, so the line catches the seed (juice-plus/seed-catch.ts)
+      catchHere: juicePlusOn(),
     });
     // A real change means the wallet may have moved (an award settling after the card appeared).
     syncEndgameWallet();
