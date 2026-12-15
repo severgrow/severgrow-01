@@ -12,5 +12,10 @@
     "contentInset": "never",
     "scrollEnabled": false,
     "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
   }
 }

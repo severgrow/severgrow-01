@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The game's backdrop (capacitor.config.json backgroundColor, the web manifest's colours). -->
+    <color name="futasaku_window">#0E0F10</color>
+</resources>

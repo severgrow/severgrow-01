@@ -54,4 +54,16 @@ describe('the app projects (apps/shell)', () => {
     expect(config.backgroundColor).toBe('#0e0f10');
     expect(manifest.toLowerCase()).toContain('#0e0f10');
   });
+
+  it("draw the phone's top and bottom strips in the game's dark, with light icons", () => {
+    // The Android emulator check (2026-12-15) showed WHITE strips above and below the game: on a
+    // WebView older than 140 Capacitor pads the window instead of drawing under the bars, and the
+    // padding showed the theme's light window colour. The window is the game's dark now, and the
+    // bars' icons are light (Capacitor's SystemBars style DARK: light content on a dark background).
+    expect((config.plugins as Record<string, Record<string, unknown>> | undefined)?.SystemBars?.style).toBe('DARK');
+    const styles = read('apps/shell/android/app/src/main/res/values/styles.xml');
+    const theme = styles.slice(styles.indexOf('name="AppTheme.NoActionBar"'));
+    expect(theme.slice(0, theme.indexOf('</style>'))).toContain('<item name="android:windowBackground">@color/futasaku_window</item>');
+    expect(read('apps/shell/android/app/src/main/res/values/futasaku_colors.xml')).toContain('<color name="futasaku_window">#0E0F10</color>');
+  });
 });

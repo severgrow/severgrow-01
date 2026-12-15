@@ -2,7 +2,8 @@
 // a phone emulator in GitHub's checks"). Run by .github/workflows/apps.yml inside a booted emulator,
 // on a debug build whose WebView can be inspected. It drives the installed app as a player would:
 //   - the app starts and the game reaches its main menu, with no page errors;
-//   - nothing is drawn under the status bar (Android 15+ draws apps edge to edge);
+//   - nothing is drawn under the status bar (Android 15+ draws apps edge to edge), and the strips
+//     above and below the game are its dark, never white;
 //   - Android's own Back key closes a window, then from the main menu sends the app to the background;
 //   - pictures of each step for the owner (artifact "android-app").
 // Usage: node apps/shell/scripts/emulator-check.mjs <out-dir>
@@ -69,6 +70,28 @@ const belowBar = geometry.insetTop > 0
   : geometry.innerHeight < geometry.screenHeight - 16;
 check('nothing on the main menu is drawn under the status bar', belowBar,
   `inset top ${geometry.insetTop}px, highest item ${geometry.highest}px, page ${geometry.innerHeight}px of ${geometry.screenHeight}px`);
+
+// THE STRIPS ABOVE AND BELOW THE GAME ARE THE GAME'S DARK (2026-12-15: the first run showed them
+// white). Read from the screen itself: `screencap` without -p is raw RGBA after a small header. The
+// median of a pixel row inside the status bar and inside the navigation bar must be dark (icons are
+// a few light pixels; the median is the bar's own colour).
+{
+  const raw = Buffer.from(await device.shell('screencap'));
+  const w = raw.readUInt32LE(0), h = raw.readUInt32LE(4);
+  const header = raw.length - w * h * 4;
+  const rowMedian = (y) => {
+    const lum = [];
+    for (let x = 0; x < w; x += 1) {
+      const i = header + (y * w + x) * 4;
+      lum.push(0.2126 * raw[i] + 0.7152 * raw[i + 1] + 0.0722 * raw[i + 2]);
+    }
+    lum.sort((a, b) => a - b);
+    return Math.round(lum[lum.length >> 1]);
+  };
+  const top = rowMedian(Math.round(h * 0.01)), bottom = rowMedian(h - 1 - Math.round(h * 0.006));
+  check('the status bar strip is the game\'s dark, not white', top < 60, `median brightness ${top} of 255`);
+  check('the navigation bar strip is the game\'s dark, not white', bottom < 60, `median brightness ${bottom} of 255`);
+}
 
 // Android's real Back key (KEYCODE_BACK = 4), through Capacitor's App plugin to the page.
 await page.locator('#menu-settings').click();

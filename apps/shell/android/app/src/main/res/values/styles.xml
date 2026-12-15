@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- The game's dark behind the status and navigation bars (web/tests/app-shell.test.ts). -->
+        <item name="android:windowBackground">@color/futasaku_window</item>
     </style>
 
 
