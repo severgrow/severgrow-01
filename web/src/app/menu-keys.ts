@@ -13,6 +13,8 @@ import { CAMPAIGN, ONLINE } from '../../../src/strings.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
 import { experimentalVisible, mountExperimental } from '../experimental/mount.js';
 import type { ExperimentalHandle } from '../experimental/mount.js';
+import { juicePlusOn } from '../juice-plus/switch.js';
+import { touchKind } from '../juice-plus/touch-sound.js';
 import type { Lesson } from '../lessons/lessons.js';
 import { readAccountIdentity } from '../logic/account-progress.js';
 import { isCloseKey } from '../logic/close-key.js';
@@ -241,7 +243,15 @@ export function mountMenuKeys(app: MenuKeysHooks) {
       if (app.settings.sound) {
         // A Close key speaks with the close sound in place of the click (logic/close-key.ts).
         if (anyKey(el)) { if (isCloseKey(el)) sound.close(); else sound.press(); }
-        else sound.tick();
+        else if (juicePlusOn()) {
+          // juice-plus 3: a live card or pile answers the finger itself (juice-plus/touch-sound.ts)
+          const phase = app.session?.view.phase;
+          const mine = !!app.session && myTurn() && !blocking();
+          const kind = touchKind(el, { cards: mine && (phase === 'ACT' || phase === 'DISCARD'), piles: mine });
+          if (kind === 'card') sound.cardTouch();
+          else if (kind === 'pile') sound.pileTouch();
+          else sound.tick();
+        } else sound.tick();
       }
       soundPress = { el, x: e.clientX, y: e.clientY, id: e.pointerId, cancelled: false };
       const b = el.closest(BUTTON_SELECTOR);

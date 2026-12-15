@@ -23,6 +23,8 @@ const silent = (id: string, where: string, note: string): SoundMoment => ({ id, 
 export const SOUND_MOMENTS: readonly SoundMoment[] = Object.freeze([
   // ---- in a match ---------------------------------------------------------------------------------
   sound('card.pick', 'main.ts onCardTap', 'card', 'on the tap'),
+  sound('card.touch', 'app/menu-keys.ts touch-down (test only, juice-plus 3)', 'card', 'the pick on the finger; the click after it is silent'),
+  sound('pile.touch', 'app/menu-keys.ts touch-down (test only, juice-plus 3)', 'card', 'a usable pile: a soft card tap, -5 dB'),
   sound('hex.pick', 'main.ts board tap', 'hex', 'on the tap; a home tapped is the same pick'),
   sound('key.any', 'main.ts anyKey', 'key', 'every key in the game, PLAY and Back included'),
   sound('undo', 'main.ts undo', 'undo', ''),

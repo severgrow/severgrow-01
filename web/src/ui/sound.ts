@@ -10,6 +10,7 @@
 // live voices. Volume, the limiter, the sfx bus and the deterministic variation are unchanged.
 import { lightPattern } from '../juice-plus/haptic-rules.js';
 import { playNative } from '../juice-plus/native-haptics.js';
+import { TOUCH, touchOnce } from '../juice-plus/touch-sound.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
 import { pitchJitter } from '../logic/feedback.js';
 import { countFigure, goldFigure } from '../logic/sound-play.js';
@@ -28,6 +29,7 @@ export type SoundCueLog = { cue: string; layer: string; variant: number; rate: n
 export const VOICE_CAP = 8;
 /** Repeated selection ticks inside this window collapse into one. */
 export const TICK_COALESCE_MS = 30;
+const nowMs = (): number => (typeof performance === 'undefined' ? Date.now() : performance.now());
 /** The short fade on every voice, so a trimmed sample never clicks. */
 const FADE = 0.005;
 
@@ -115,6 +117,8 @@ export class Sound {
   private bank: SoundBank | null = null;
   /** How many gold hexes have sounded: which of the three figures comes next. */
   private golds = 0;
+  /** juice-plus 3: a card's touch-down pick, so its click does not play it twice */
+  private readonly touch = touchOnce();
   private mix: Mix = { sound: true, music: false, sfxVolume: 80, musicVolume: 60 };
   /** The Music fader's level (music/mount.ts); null: the settings' own music volume. */
   private musicLevel: number | null = null;
@@ -570,8 +574,22 @@ export class Sound {
 
   /** A card in your hand picked or lifted. */
   cardSelect() {
+    // juice-plus 3: the touch-down already played this gesture's pick (juice-plus/touch-sound.ts)
+    if (this.touch.consume(nowMs())) return;
     if (this.rec) return this.ev('tick', 'card');
     this.play('press');
+  }
+
+  /** juice-plus 3 (/test only): a hand card touched; its pick plays on the finger, not the lift. */
+  cardTouch() {
+    if (!this.rec) return;
+    this.ev('tick', 'card');
+    this.touch.touched(nowMs());
+  }
+
+  /** juice-plus 3 (/test only): a pile you can use, touched: a soft card tap. */
+  pileTouch() {
+    if (this.rec) this.ev('tick', 'card', { gain: TOUCH.pileGain });
   }
 
   /** A hex picked. */
