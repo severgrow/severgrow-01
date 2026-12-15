@@ -206,10 +206,9 @@ export function mountBloomPaint(app: BloomPaintHooks) {
     // the sketch hums the tune this Bloom will play when it lands (logic/sound-play.ts)
     const tiles = drawCombo()?.n ?? i + 1;
     const settings = app.settings;
-    const tune = bloomTuneNow(HUMAN, tiles);
-    if (settings.sound) sound.paint(i, tune[i]);
+    if (settings.sound) sound.paint(i, bloomTuneNow(HUMAN, tiles)[i]);
     // juice-plus 8 (/test only): the hex that completes the shape resolves it (juice-plus/paint-resolve.ts)
-    const done = juicePlusOn() ? paintResolve(i, tiles, tune) : null;
+    const done = juicePlusOn() ? paintResolve(i, tiles, bloomTuneNow(HUMAN, tiles)) : null;
     if (done && settings.sound) sound.paintDone(done.step, PAINT_RESOLVE.delayS, PAINT_RESOLVE.gain);
     vibrate(settings.vibration, done ? PAINT_RESOLVE.buzz : 6);
   }

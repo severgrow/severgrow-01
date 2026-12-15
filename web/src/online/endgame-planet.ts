@@ -488,10 +488,13 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
         const at = view?.screenOf(cellId) ?? null;
         return view && at ? { x: at.x, y: at.y, tile: view.tilePx } : null;
       }, deps.cue);
+      if (flight) void flight.then(() => { if (!disposed) planet?.grown(cellId); });
+      else planet?.grown(cellId);
       // juice-plus 12 (/test only): the grow is heard and felt as it lands (juice-plus/planet-grow.ts)
-      const landed = () => { planet?.grown(cellId); if (juicePlusOn()) deps.cue?.('planetGrow'); };
-      if (flight) void flight.then(() => { if (!disposed) landed(); });
-      else landed();
+      if (juicePlusOn()) {
+        if (flight) void flight.then(() => { if (!disposed) deps.cue?.('planetGrow'); });
+        else deps.cue?.('planetGrow');
+      }
       // Fresh (with the token): the server's anonymous cache could still hold the map from before.
       const map = await deps.client.worldMap(id.token).catch(() => null);
       const wallet = await deps.client.seedWallet(id.token).catch(() => null);
