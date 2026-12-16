@@ -2591,3 +2591,100 @@ All other rows sit inside the spread of earlier records. Measured on a machine o
 
 **Not measured.** `motion-cost` was not re-run: it plays effects on the futa04 root path, where all of
 this is off, and the additions run beside existing effects rather than inside them. A real phone.
+
+## 2026-12-15: battery and CPU over time (measured)
+
+**How it was measured.** A new probe counts CPU seconds per minute of wall time over EVERY browser
+process (page, GPU, audio service), read from `/proc`, on the futa05 suite build at 390x844, DPR 2,
+software GL (so GPU work shows up as CPU; a phone's GPU does it for less, but the ranking holds).
+Each screen was held 30 s, before and after the 20 s idle sleep, with sound off and with sound and
+music on. It also listed every running animation and, on the expensive screens, hid one layer at a
+time to see what each frame was paying for.
+
+**What it found (before this work, CPU-s per minute).**
+
+| Screen | Sound off | Sound + music |
+| --- | ---: | ---: |
+| Menu, first minute (planet drifting) | 76 | 75 |
+| Menu asleep | 0.1 | 0.1 |
+| Match, my turn, awake | 47 to 55 | 48 |
+| Match, my turn, asleep | 0 | 6.9 |
+| Result card | 0.2 | 8.5 |
+| Result card asleep | 0.04 | 6.2 |
+| Hidden | 0.1 | n/a |
+
+- **Asleep and hidden cost nothing.** The idle sleep, the veil gate and the hidden-page rules hold.
+- **Awake, the cost is "is anything moving", not "how much".** In a match, pausing any one decorative
+  loop saved nothing, and pausing all of them but the star slide saved nothing either. Only pausing
+  everything brought the GPU to 0. So the bill is what EACH FRAME costs, and the fix is to make
+  each frame cheaper, not to remove motion.
+- **Music is the only steady cost while asleep:** about 6 CPU-s per minute (the worker writing a
+  32 s section in about 1.5 s on this machine, plus the audio service at 0.6). No other cost
+  remained once the screen was asleep.
+- **A finished online match kept polling.** The result card is never "my turn", so `setWaiting(true)`
+  kept the waiting cadence: a request every 0.9 s (3 s with the channel joined) for as long as the
+  player looked at the result. On a phone this keeps the radio awake.
+
+**What changed (each measured; no visual change).**
+
+1. **In-game dimming without a full-screen filter.** `#texture` holds the page background and the
+   sliding star canvases, and in a match it wore `filter: brightness(.92)`. On every frame anything
+   moved, the compositor drew the whole background into an extra screen-sized picture and dimmed it.
+   It is now the same 8% as an inset black layer on `#texture::after` (the vignette under it is black
+   too, so it multiplies exactly as the filter did). Pixel check, animations paused: no channel moved
+   by more than 2 of 255.
+2. **Keys on a glass panel blur once.** On the PLAY menu and the practice levels the keys sit on a
+   glass panel with the stars sliding behind both, so each key re-blurred the panel's blurred glass
+   every frame. The panel keeps its blur and the keys no longer blur again (`polish-075.css`). Pixel
+   check: PLAY max 3/255, levels max 16/255 on 6 edge pixels.
+3. **A finished match rests its poll** at 30 s (`POLL_FINISHED_MS`), like a hidden tab, whatever
+   the page says about waiting (`web/src/online/sync.ts`).
+4. **The record wobble works out its delay curve once** for both channels (`src/music/vinyl.ts`).
+   Output is bit-identical (sha256 of four sections before and after), and it costs about 60 ms less
+   per 32 s section (wobble 150-170 ms to 97-99 ms).
+
+**Before and after, the old and new styles alternated three times each in one browser**
+(`.tmp-probe/frame-ab.ts`; awake, CPU-s per minute, mean of three 15 s windows):
+
+| Screen | Before | After |
+| --- | ---: | ---: |
+| PLAY menu | 45.6 | 32.2 (-29%) |
+| Practice levels | 37.1 | 18.7 (-50%) |
+| Match, my turn | 55.1 | 35.1 (-36%) |
+
+**Looked at and left alone.**
+- *The main menu's keys over the planet:* hiding their blur saved about 3 CPU-s per minute out of 82
+  (inside the noise) and changes pixels. The planet's 20 fps drift is the menu's cost, and it is
+  already capped and rests after 45 s.
+- *The film grain* (about 7 CPU-s per minute on top of each frame) is the owner's look.
+- *The live duel ring* runs a 60 fps loop with a layout read for the whole live duel. It follows its
+  tile, so resting it needs care in a protected area. It is listed for a later pass.
+- *The challenge centre's 20 s presence beat* is tied to the server's 45 s staleness window, so it
+  stays.
+- *Music:* the rest of its cost is spread over the voices, the echo and the room. Cheaper versions
+  (a lower sample rate, or letting it rest after a long time without a touch) change what is heard,
+  so they wait for the owner.
+
+**The protected suites on this build** (futa05 suite build, 4x CPU where the suite sets it):
+- `performance-lifecycle` passes. Median task ms/s at 390x844: Planet at rest 7.6 with 0 frames,
+  3,000 owned tiles 38.2 with 0 frames, menu asleep 2.0, idle board 10.4 with 0 frames, hidden 35.8.
+  At 1440x900: menu asleep 2.1, idle board 11.0 with 0 frames, hidden 87.0 (the Planet's last frame
+  as the page hid, one rAF, as in the previous record). All inside the spread of earlier records.
+- `performance-offline-soak` (six games): heap 13.04 / 13.85 / 14.05 / 14.22 / 14.42 / 14.59 MB,
+  no page errors.
+- `long-session` (six games): passes. Heap 13.84 / 14.63 / 14.92 / 15.02 / 15.33 / 15.52 MB (record:
+  13.83 / 14.59 / 14.91 / 14.99 / 15.28 / 15.48); leak gate: heap growth 0.43 MB, nodes +9,
+  listeners -3, 4 documents and 6 canvases throughout. A first run at the suite's default 20 games
+  was cut by the runner's time limit at game 17 (heap 16.93 MB, still a gentle slope).
+- `audio-resource-soak` (240 cues): 21 audio nodes held, flat from 40 to 240 cues, as before.
+- `online-rematch-key` passes. `online-finish-parity` (manual, not in CI) stops at "finish Back to
+  menu" waiting for `#menu`. A checkout from before this work stops at the same step, so the suite
+  is out of date, not broken by this.
+- `motion-cost` (report only), the build from before this pass (db9ea05e) against this one, run in
+  turn three times on the same machine. Main-thread task ms per effect, before | after:
+  Blast 1,318 / 1,197 / 1,336 | 1,193 / 1,162 / 1,328; Bomb 1,403 / 1,284 / 1,365 | 1,354 / 1,460 /
+  1,483; huge cut 2,011 / 1,594 / 1,690 | 1,715 / 1,780 / 2,013; Bloom 764 / 783 / 734 | 717 / 805 /
+  926. The two sets overlap on every effect, and frame p95 is 33-50 ms in both, so the pass did not
+  make effects dearer. Both sides sit above the 0.9 record because this machine is slower today. That
+  is why the comparison was made in turn and not against the old numbers.
+- Asset isolation: futa04 (217 files) and futa05 (229 files) pass.
