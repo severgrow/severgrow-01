@@ -107,7 +107,10 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): void => {
     sound.enabled = !!s?.sound;
     if (s) sound.setMix(s);
   };
-  document.addEventListener('pointerdown', () => sound.unlock(), { once: true, capture: true });
+  // Read the Sound switch BEFORE unlocking (desktop pass D7, 2026-12-16): a fresh engine is "wanted"
+  // until told otherwise, so with Sound off the first touch used to open a silent engine that kept
+  // running for the whole visit (about 1.7 CPU-seconds a minute). Sound off now builds none.
+  document.addEventListener('pointerdown', () => { syncSound(); sound.unlock(); }, { once: true, capture: true });
   // juice-plus 2 (/test only): through the one door, so the sound gate and the light rule hold here too
   const haptic = (ms = 12): void => {
     const on = !!settings()?.vibration;

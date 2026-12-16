@@ -13,6 +13,7 @@
 // The stars slide slowly while any space is on screen (owner: "deep space subtle + space with slow
 // slide"); that loop runs on a deliberate ~20 fps budget and stops when the planet fills the window,
 // the page is hidden, a veil covers it, or reduced motion is on.
+import { planetQuality } from './pixel-budget.js';
 import { interfaceMotionAllowed } from '../ui/interface-motion.js';
 import { backdropHeld, onBackdropChange } from '../ui/render-gate.js';
 import { isDoubleTap, type TapPoint } from '../logic/double-tap.js';
@@ -490,7 +491,8 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     canvas.style.width = `${view.width}px`;
     canvas.style.height = `${view.height}px`;
     if (!renderer) return;
-    renderer.resize(view.width, view.height);
+    // Never more pixels than a 4K screen has (./pixel-budget.ts): only 5K/6K-class screens change.
+    renderer.resize(view.width, view.height, planetQuality(view.width, view.height, devicePixelRatio));
     if (!flight && !frameTween) {
       frameNow = frameTarget();
       cropNow = cropTarget();

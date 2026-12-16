@@ -228,8 +228,11 @@ describe('the emblem is on the middle tile the whole time (owner, 2026-11-08)', 
     expect(full.indexOf('this.followTile()')).toBeLessThan(full.indexOf('await this.arrival()'));
     const follow = src.slice(src.indexOf('private followTile(): void {'), src.indexOf('private followTile(): void {') + 1400);
     expect(follow).toContain('requestAnimationFrame');
-    // finite: it stops once the tile has been still, and never outlives the ritual or the exit
-    expect(follow).toMatch(/still >= /);
+    // finite: it stops once the tile has been still, and never outlives the ritual or the exit.
+    // Still by the clock, not by frames (desktop pass D7): 8 frames at 60 a second, at any rate.
+    expect(follow).toMatch(/still\.seen\([^)]*, now\)/);
+    expect(src).toMatch(/const FOLLOW_STILL_MS = 8 \* \(1000 \/ 60\)/);
+    expect(follow).not.toMatch(/still\+\+|still >= \d/);
     expect(follow).toMatch(/this\.exiting|this\.finished/);
     // starts from where the deck is: a NaN start never counts as a move, and the follow gave up at once
     expect(follow).not.toContain('NaN');

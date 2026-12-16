@@ -205,6 +205,29 @@ PLAY, Settings, a match and the pause menu, every key reached with Tab):
   key back to its first, Shift+Tab the other way (`desk-keys.ts tabWrap`, after every other listener,
   so a window with its own ring keeps it; `desk-keys.test.ts`, `desktop-input`).
 
+**D7 (2026-12-16): speed and battery on computer screens, measured.** Numbers and method are in
+`docs/PERFORMANCE-RELIABILITY-2026-11.md` ("computer screens"). In short:
+- **Resting costs nothing at any size.** Menu asleep, page hidden, the board waiting for a move and
+  the Planet after its sleep ask for 0 frames at 1440x900 (2x), 2560x1440, 4K and a 5K-class screen.
+  `performance-lifecycle` now takes `VIEWPORTS=` (computer sizes, with a mouse) to show it.
+- **The Planet never draws more pixels than a 4K screen has** (queued item 2, done here). 4K and
+  everything smaller is untouched; a 5K-class screen draws the Planet at 3840x2160 instead of
+  5120x2880 and the browser scales it up (`sphere/pixel-budget.ts`). On the test machine the same
+  Planet drag took 56 s instead of 89 s; side by side at true pixel size the two pictures are hard
+  to tell apart.
+- **144 Hz monitors.** The test browser cannot run faster than 60 frames a second, so every
+  animation that runs from code was read instead: the Planet, the board camera, card drag, the
+  turn banner and the LED already go by the clock. Two lesson details counted frames and would have
+  run 2.4x faster on a 144 Hz monitor: the lesson glow's glide and its rest (`focus-rest.ts
+  glideShare`, `STILL_MS`), and the opening deck's follow of the middle tile. Both now go by the clock.
+- **Found and fixed while measuring: a silent sound engine (all sizes, phones too).** With Sound
+  off, the live-duel part of the game still started its own sound engine on the first touch, and it
+  ran silent for the whole visit. The resting Planet and a waiting match now cost about 0.2-0.4
+  CPU seconds a minute instead of about 1.7-2.0 (`online/live/mount.ts`, `live-sound-gate.test.ts`).
+- **Kept as designed:** on a wide window, stars show around the Planet, so they keep their slow
+  20-frames-a-second slide until the 45-second idle sleep (on a phone the planet usually fills the
+  window and rests at once).
+
 ## For the owner to decide (not started)
 
 - **Controller and Steam Deck.** A game pad needs its own focus model (move between keys with the
@@ -221,7 +244,7 @@ PLAY, Settings, a match and the pause menu, every key reached with Tab):
 Twelve finishing touches, to start once D6, D7 and the final checks are done:
 
 1. Stereo sound: a sound comes from where it happens on the board.
-2. Smooth on 4K and 144 Hz: the Planet's drawing pixels get a cap (fits D7).
+2. Smooth on 4K and 144 Hz: the Planet's drawing pixels get a cap. **Done in D7.**
 3. One light for everything: shadows and highlights agree on one direction.
 4. A card lifts with a real shadow when picked.
 5. Light moving over a card under the mouse (foil sheen; hover only).

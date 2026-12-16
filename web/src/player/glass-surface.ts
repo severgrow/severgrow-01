@@ -8,7 +8,7 @@ import { INTEL, RESULT } from '../../../src/strings.js';
 import { GLASS_CSS } from './glass-base.js';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 import { belowTheMark } from './clear-of-mark.js';
-import { createGlances, createStillness, focusSignature, wakesFocus } from './focus-rest.js';
+import { createGlances, createStillness, focusSignature, glideShare, wakesFocus } from './focus-rest.js';
 import { RESTING_LOOPS } from '../ui/idle-sleep.js';
 
 export type FocusShape = 'hex' | 'card' | 'pill' | 'none';
@@ -894,9 +894,14 @@ export const mountGlassSurface = (onClose: () => void) => {
     setIfChanged(focus, 'data-pointer', pose ? '1' : '0');
   };
 
+  // The glide goes by the clock (focus-rest.ts glideShare): the same on a 60 and a 144 Hz screen.
+  // The first frame after the loop starts counts as one 60 Hz frame.
+  let tickAt = 0;
   const tick = (now: number) => {
     raf = 0;
     if (mode !== 'tutorial' || document.hidden) return;
+    const dt = tickAt ? Math.min(100, Math.max(0, now - tickAt)) : 1000 / 60;
+    tickAt = now;
     const measured = measureTarget(targetSelector, targetShape, lessonFocus);
     if (measured) {
       holdUntil = now + 280;
@@ -905,7 +910,7 @@ export const mountGlassSurface = (onClose: () => void) => {
         // Outlines glide point by point to the same shape; a different shape arrives at once.
         const same = smooth.polys && smooth.polys.length === measured.polys.length
           && smooth.polys.every((p, i) => p.length === measured.polys![i]!.length);
-        const t = reduceMotion ? 1 : 0.24;
+        const t = reduceMotion ? 1 : glideShare(0.24, dt);
         smooth = same
           ? geometryFromPolys(measured.polys.map((poly, i) => poly.map((p, j) => {
             const q = smooth!.polys![i]![j]!;
@@ -916,7 +921,7 @@ export const mountGlassSurface = (onClose: () => void) => {
         // Soft ease toward a new target; unscaled measure already ignores breathe jitter.
         const drift = Math.hypot(smooth.cx - measured.cx, smooth.cy - measured.cy)
           + Math.abs(smooth.w - measured.w) + Math.abs(smooth.h - measured.h);
-        const t = reduceMotion ? 1 : drift < 2.5 ? 0.08 : 0.22;
+        const t = reduceMotion ? 1 : glideShare(drift < 2.5 ? 0.08 : 0.22, dt);
         const left = lerp(smooth.left, measured.left, t);
         const top = lerp(smooth.top, measured.top, t);
         const right = lerp(smooth.right, measured.right, t);
@@ -935,7 +940,7 @@ export const mountGlassSurface = (onClose: () => void) => {
     }
     // The target and its glow have both held still: stop asking for frames until something changes.
     const reading = focusSignature(measured, smooth, !measured && !!smooth);
-    if (stillness.seen(reading)) { rest(reading); return; }
+    if (stillness.seen(reading, now)) { rest(reading); tickAt = 0; return; }
     raf = requestAnimationFrame(tick);
   };
 
@@ -943,6 +948,7 @@ export const mountGlassSurface = (onClose: () => void) => {
     stillness.wake();
     unrest();
     if (raf || mode !== 'tutorial') return;
+    tickAt = 0;
     raf = requestAnimationFrame(tick);
   };
 

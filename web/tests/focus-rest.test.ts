@@ -5,36 +5,84 @@
 // page restyle every animation on the screen, and the measuring forces it to. The loop now stops
 // once what it measures and what it has drawn have both held still, and starts again on any change.
 import { describe, expect, it } from 'vitest';
-import { createStillness, focusSignature, STILL_FRAMES, GLANCES_MS, createGlances, wakesFocus } from '../src/player/focus-rest.js';
+import { createStillness, focusSignature, STILL_MS, STILL_MIN_FRAMES, GLANCES_MS, createGlances, wakesFocus, glideShare } from '../src/player/focus-rest.js';
 import { AWAKE_LOOPS, RESTING_LOOPS } from '../src/ui/idle-sleep.js';
 
 const box = (left: number, top = 10) => ({ left, top, right: left + 40, bottom: top + 60 });
 
+// TIME, NOT FRAMES (desktop pass D7, 2026-12-16). The rest used to wait 20 frames: a third of a
+// second at 60 a second, but a seventh of a second on a 144 Hz monitor. It now waits a third of a
+// second at any refresh rate, and never on fewer than STILL_MIN_FRAMES frames.
+const run = (still: ReturnType<typeof createStillness>, hz: number, frames: number, reading = 'a') => {
+  const out: boolean[] = [];
+  for (let i = 0; i < frames; i++) out.push(still.seen(reading, i * (1000 / hz)));
+  return out;
+};
+
 describe('stillness', () => {
-  it('asks for rest only after the same reading on enough frames in a row', () => {
+  it('asks for rest only after the same reading has held for a third of a second', () => {
+    expect(STILL_MS).toBeGreaterThanOrEqual(330);
+    expect(STILL_MS).toBeLessThanOrEqual(340);
+    const out = run(createStillness(), 60, 40);
+    expect(out.indexOf(true)).toBe(Math.ceil(STILL_MS / (1000 / 60)));
+  });
+  it('holds as long on a 144 Hz monitor as at 60 a second', () => {
+    for (const hz of [60, 120, 144, 240]) {
+      const first = run(createStillness(), hz, 200).indexOf(true);
+      const ms = first * (1000 / hz);
+      expect(ms).toBeGreaterThanOrEqual(STILL_MS);
+      expect(ms).toBeLessThan(STILL_MS + 1000 / hz);
+    }
+  });
+  it('one slow frame is not enough: it waits for a few frames as well', () => {
+    expect(STILL_MIN_FRAMES).toBeGreaterThanOrEqual(3);
     const still = createStillness();
-    const out: boolean[] = [];
-    for (let i = 0; i < STILL_FRAMES + 2; i++) out.push(still.seen('a'));
-    expect(out.indexOf(true)).toBe(STILL_FRAMES);
+    expect(still.seen('a', 0)).toBe(false);
+    for (let f = 2; f < STILL_MIN_FRAMES; f++) expect(still.seen('a', 2000 + f)).toBe(false);
+    expect(still.seen('a', 2000 + STILL_MIN_FRAMES)).toBe(true);
   });
   it('any change starts the count again', () => {
-    const still = createStillness(3);
-    expect([still.seen('a'), still.seen('a'), still.seen('a'), still.seen('b'), still.seen('b'), still.seen('b'), still.seen('b')])
-      .toEqual([false, false, false, false, false, false, true]);
+    const still = createStillness(30);
+    expect([still.seen('a', 0), still.seen('a', 16), still.seen('a', 33), still.seen('b', 50), still.seen('b', 66), still.seen('b', 75), still.seen('b', 83)])
+      .toEqual([false, false, true, false, false, false, true]);
   });
   it('waking forgets what was seen, so the same reading must hold again', () => {
-    const still = createStillness(2);
-    still.seen('a'); still.seen('a');
-    expect(still.seen('a')).toBe(true);
+    const still = createStillness(20);
+    still.seen('a', 0); still.seen('a', 10);
+    expect(still.seen('a', 20)).toBe(true);
     still.wake();
-    expect(still.seen('a')).toBe(false);
-    expect(still.seen('a')).toBe(false);
-    expect(still.seen('a')).toBe(true);
+    expect(still.seen('a', 30)).toBe(false);
+    expect(still.seen('a', 40)).toBe(false);
+    expect(still.seen('a', 50)).toBe(true);
   });
   it('holds long enough to outlast a slide between two renders', () => {
-    // 20 frames is a third of a second at 60 a second: longer than the 280 ms the glow is held
-    // for a target that blinks out of the page between two steps.
-    expect(STILL_FRAMES * (1000 / 60)).toBeGreaterThan(280);
+    // Longer than the 280 ms the glow is held for a target that blinks out between two steps.
+    expect(STILL_MS).toBeGreaterThan(280);
+  });
+});
+
+describe('the glow glides the same at any refresh rate', () => {
+  const glide = (share: number, hz: number, ms: number) => {
+    let at = 0;
+    for (let i = 0; i < Math.round((ms * hz) / 1000); i++) at += (100 - at) * glideShare(share, 1000 / hz);
+    return at;
+  };
+  it('one 60 Hz frame takes exactly the share it names', () => {
+    expect(glideShare(0.24, 1000 / 60)).toBeCloseTo(0.24, 10);
+    expect(glideShare(0.08, 1000 / 60)).toBeCloseTo(0.08, 10);
+  });
+  it('a quarter of a second covers the same ground at 60, 144 and 240 Hz', () => {
+    const at60 = glide(0.22, 60, 250);
+    expect(Math.abs(glide(0.22, 144, 250) - at60)).toBeLessThan(0.01);
+    expect(Math.abs(glide(0.22, 240, 250) - at60)).toBeLessThan(0.01);
+    // Counted per frame instead, 144 Hz would have glided much further:
+    expect(100 - 100 * 0.78 ** 36).toBeGreaterThan(at60 + 2);
+  });
+  it('a stalled frame catches up without overshooting, and no time is no move', () => {
+    expect(glideShare(0.24, 500)).toBeLessThanOrEqual(1);
+    expect(glideShare(0.24, 500)).toBeGreaterThan(0.99);
+    expect(glideShare(0.24, 0)).toBe(0);
+    expect(glideShare(1, 7)).toBe(1);
   });
 });
 
@@ -59,7 +107,7 @@ describe('what counts as the same reading', () => {
   it('no target is a reading of its own, and a target being held for a moment is never still', () => {
     expect(focusSignature(null, null, false)).toBe(focusSignature(null, null, false));
     expect(focusSignature(null, box(100), true)).toBeNull();
-    expect(createStillness(1).seen(null)).toBe(false);
+    expect(createStillness(1).seen(null, 0)).toBe(false);
   });
 });
 

@@ -27,7 +27,11 @@ import type { RitualCard, StarterRitualView } from '../logic/starter-ritual.js';
 import { RITUAL_DECK_SIZE } from '../logic/starter-ritual.js';
 import { WORDMARK_URL as plainMarkUrl } from './branding.js';
 import backFrameUrl from '../assets/cards/back-frame.webp?url';
+import { createStillness } from './focus-rest.js';
 import { RING_LOCK_AT, emblemParts, ringFitScale, ringReturnFrames, ringRippleFrames, ringTurnFrames } from './ritual-emblem.js';
+
+/** How long the middle tile must hold still before the deck stops following it. */
+const FOLLOW_STILL_MS = 8 * (1000 / 60);
 
 /**
  * The kanji leaving the card (owner, 2026-11-08: "make it look like it's actually coming from the card
@@ -921,25 +925,25 @@ class StarterRitual {
    */
   private followTile(): void {
     if (typeof requestAnimationFrame !== 'function' || !this.options.centerTile) return;
-    let still = 0;
+    // Still for 8 frames at 60 a second, by the clock: as long on a 144 Hz monitor (D7, 2026-12-16).
+    const still = createStillness(FOLLOW_STILL_MS, 3);
     // Start from where the deck actually is, so the first frame that differs counts as a move.
     let lastX = parseFloat(this.refs.deckAnchor.style.left) || 0;
     let lastY = parseFloat(this.refs.deckAnchor.style.top) || 0;
     const started = performance.now();
-    const step = (): void => {
+    const step = (now: number): void => {
       if (this.cancelled || this.finished || this.exiting) return;
       const p = this.centerPoint();
       if (p) {
         const moved = Math.abs(p.x - lastX) > 0.5 || Math.abs(p.y - lastY) > 0.5;
         if (moved) {
-          still = 0;
           lastX = p.x;
           lastY = p.y;
           // the whole composition moves with the board: deck on the tile, cards on their homes
           this.layout();
-        } else still++;
+        }
       }
-      if (still >= 8 || performance.now() - started > 2500) return;
+      if (still.seen(p ? `${lastX},${lastY}` : null, now) || now - started > 2500) return;
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);

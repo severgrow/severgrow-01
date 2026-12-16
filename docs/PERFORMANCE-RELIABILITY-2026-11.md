@@ -2712,3 +2712,105 @@ left meanwhile and brought back from the back-forward cache recovers on `pagesho
 exist only after a failure and remove themselves; nothing runs on a healthy page, and the page's own
 pagehide/pageshow pause ownership is untouched. A real stale build still reloads once, 0.6 s later.
 Pinned by `web/tests/stale-build.test.ts`.
+
+## 2026-12-16: computer screens, 4K, 5K-class and 144 Hz (desktop pass D7, measured)
+
+**How it was measured.** `web/e2e/performance-lifecycle.ts` takes a new `VIEWPORTS=` option
+(`1440x900@2,2560x1440@1,3840x2160@1`): those sizes with a mouse and no touch, so the page wears its
+computer layout. Unset, it measures the two recorded sizes exactly as before. Same conditions as the
+rows above: futa05 suite build, Chromium, software GL, 4x slower CPU, 4 s windows. Two probes in
+`.tmp-probe/`: `planet-settle.ts` (how long the Planet takes to ask for no frame at all, normal CPU)
+and `cpu-over-time.ts` with `VIEWPORT=` and `PLANET=1` (CPU seconds per minute over every browser
+process; on software GL the GPU's work shows up as CPU).
+
+**Rest states ask for nothing at any size** (median task ms per second; 0 animation frames in every
+window listed):
+
+| | 1440x900 @2 | 2560x1440 @1 | 3840x2160 @1 | 2560x1440 @2 (5K-class) |
+| --- | ---: | ---: | ---: | ---: |
+| menu asleep | 3.4 | 2.8 | 4.2 | 6.7 |
+| after `pagehide` | 3.7 | 5.5 | 4.1 | 4.1 |
+| page hidden | 98.8 (1 frame, see below) | 34.0 | 49.7 | 155.8 |
+| idle board (3 windows) | 15.5 / 15.0 / 4.5 | 14.0 / 13.1 / 2.7 | 11.5 / 26.5 / 3.8 | 18.0 / 16.1 / 4.6 |
+
+The single "page hidden" window moves both ways between runs, as recorded before (1440: 55.5 and
+104.7 on earlier days); the 1440 one caught the one frame already queued when the page hid, and the
+5K-class one ran no frame at all. No browser error at any size.
+
+**The Planet rests fully, after its idle sleep.** At every computer size the Planet window shows
+space around the globe, so the stars keep their slow slide on the deliberate 20 fps budget
+(`sphere/planet.ts`, `IDLE_DRIFT_MS`) until the 45 s idle sleep; on a phone the globe usually fills
+the window and it rests at once. `planet-settle.ts`, normal CPU: the Planet stopped asking for frames
+46.2-46.6 s after opening at 1440x900 @2, 2560x1440, 4K and 5K-class, then drew 0 frames in the next
+5 s on all four. The rows called "planet at rest" above are therefore still inside the slide at these
+sizes, as the 1440 rows always were.
+
+**The Planet never draws more pixels than a 4K screen has** (`sphere/pixel-budget.ts`,
+`web/tests/planet-pixel-budget.test.ts`). Its canvas is the whole window and is redrawn every frame
+while it turns, glides or its stars slide. Phones, laptops, 1080p, 1440p and 4K keep their canvas
+exactly as before; a 2560x1440 window at 2x (5120x2880, 14.7 million pixels) now draws 3840x2160 (8.3
+million) and the browser scales it up. Tile picking does not read pixels, and a click in the middle
+still selects the home tile at both sizes (`planet-look.ts`). 5K-class, before / after:
+
+| 2560x1440 @2 | before | after |
+| --- | ---: | ---: |
+| Planet canvas | 5120x2880 | 3840x2160 |
+| Planet drag + zoom (the same moves), wall time | 88.8 s | 56.5 s |
+| median gap between Planet frames while dragging | 850 ms | 533 ms |
+| ten menu ↔ Planet round trips, wall time | 90.3 s | 56.2 s |
+| 3,000-tile drag, wall time | 29.6 s | 18.1 s |
+| Planet frames drawn in its first 20 s (`cpu-over-time`, same CPU, 100 / 100 CPU-s per minute) | 33 | 58 |
+| menu asleep / Planet asleep / match asleep / hidden (CPU-s per minute) | 0.27 / 2.13 / 1.77 / 0.12 | 0.24 / 1.83 / 1.77 / 0.06 |
+
+The software renderer is slow at every size, so these are a ratio, not real frame rates: a real GPU
+draws the same frames many times faster. Side by side at true pixel size the two Planet pictures are
+hard to tell apart.
+
+**144 Hz.** Headless Chromium runs animation frames at 60 a second whatever the flags (61 and 59 a
+second with and without `--disable-frame-rate-limit --disable-gpu-vsync`), so a 144 Hz monitor could
+not be simulated. Every animation that runs from code was read instead. Already timed by the clock:
+the Planet (flight, spin, coast, zoom, star slide), the board camera, card drag, the turn banner, the
+frame scheduler's jobs, the LED and the opening emblem. Two counted frames and would have run 2.4x
+faster on a 144 Hz screen, now timed by the clock: the lesson glow's glide toward its target (a fixed
+share per frame, now `glideShare`) and its rest after 20 still frames (now `STILL_MS`, 333 ms, at least
+3 frames) in `player/focus-rest.ts`; and the opening deck's follow of the middle tile, which stopped
+after 8 still frames (now 8 frames' worth of time). Pinned by `focus-rest.test.ts` and
+`starter-ritual.test.ts`.
+
+**Found and fixed: a silent sound engine left running after the first touch (every size, phones
+too).** Over time the rest states above looked clean in frames but not in CPU: after a Planet visit
+(the online layer loads with it), the asleep Planet, an asleep match and the asleep menu cost about
+1.7-2.0 CPU seconds a minute instead of about 0.2-0.3, with Sound and Music off. Per thread, the cost
+was the renderer's `ThreadPoolSingleThread` and `ThreadPoolServiceThread`, which is Chromium feeding a
+running AudioContext that plays silence. Cause: the live-duel layer (`online/live/mount.ts`) builds its
+own sound engine, which counts as wanted until it is told the player's Sound switch, and its
+first-touch listener unlocked it before reading that switch. So the player's first touch opened and
+woke a second engine that then ran silent for the whole visit. Now the listener reads the switch
+first (`syncSound(); sound.unlock();`), so Sound off builds no engine at all; pinned by
+`web/tests/live-sound-gate.test.ts`. `after-planet.ts` (a probe that records every AudioContext)
+shows no context after a Planet visit with Sound off at 390x844 and 1440x900 @2; with Sound on, both
+engines still open on the first touch as before.
+
+CPU seconds per minute (`cpu-over-time.ts`, `PLANET=1`, Sound and Music off, normal CPU, software GL,
+30 s windows), before / after the fix:
+
+| | 1440x900 @2 | 2560x1440 @2 | 3840x2160 @1 |
+| --- | ---: | ---: | ---: |
+| menu, first 30 s (opening, stars sliding) | 99.3 / 90.0 | 108.9 / 95.7 | 105.7 / 97.4 |
+| menu asleep | 0.21 / 0.28 | 0.24 / 0.26 | 0.18 / 0.30 |
+| Planet, first 30 s | 80.4 / 74.6 | 99.9 / 87.9 | 105.0 / 94.1 |
+| **Planet asleep** | **2.01 / 0.38** | **1.83 / 0.38** | **1.77 / 0.44** |
+| match, my turn (first 30 s) | 64.5 / 49.2 | 63.0 / 48.7 | 67.2 / 50.5 |
+| **match asleep** | **1.74 / 0.34** | **1.77 / 0.22** | **1.62 / 0.24** |
+| page hidden | 0.06 / 0.08 | 0.06 / 0.06 | 0.03 / 0.04 |
+
+At phone size (390x844 @2) the asleep menu after a Planet visit measured 0.26 with the fix. The busy
+first-30-second rows move with the software renderer and are not a comparison; the asleep rows are.
+No browser error in any run.
+
+**Not changed (a question for the owner):** with Sound on, both engines stay running after the first
+touch, so a player with Sound on and Music off still pays about 1.7 CPU seconds a minute of silence
+while nothing plays. Letting an idle engine sleep and wake on the next sound needs care on iPhones
+(waking may need a touch there) and a first sound that is not late; it is left for a decision.
+
+**Not measured.** A real GPU, a real 144 Hz display, WebKit at these sizes.
