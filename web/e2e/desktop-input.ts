@@ -151,7 +151,21 @@ const shownRows = () => p.evaluate(() => [...document.querySelectorAll<HTMLEleme
 const deskRows = await shownRows();
 check('Settings on a computer: no Vibration, no PHONE group', !deskRows.includes('vibration-row') && !deskRows.some((r) => /^phone/i.test(r)), deskRows.join(','));
 check('Settings on a computer: a Display group with Full screen and Keys', deskRows.includes('fullscreen-row') && deskRows.includes('settings-keys') && deskRows.some((r) => /^display$/i.test(r)), deskRows.join(','));
+// A sheet's close key sits on its title's centre line (D5): the glyph's ink against the title's box.
+const closeOnTitle = (sheet: string) => p.evaluate((sheet) => {
+  const s = document.querySelector(sheet)!;
+  const title = s.querySelector('.sheet-head > h2')!.getBoundingClientRect();
+  let t = Infinity, b = -Infinity;
+  for (const path of s.querySelectorAll<SVGGraphicsElement>('.sheet-head > .icon-only:last-child path')) {
+    const r = path.getBoundingClientRect(); t = Math.min(t, r.top); b = Math.max(b, r.bottom);
+  }
+  return (t + b) / 2 - (title.top + title.height / 2);
+}, sheet);
+const settingsClose = await closeOnTitle('#sheet-settings');
+check('Settings: the close key sits on the title\'s centre line', Math.abs(settingsClose) <= 1, settingsClose.toFixed(2));
 await p.click('#settings-keys'); await p.waitForTimeout(900);
+const keysClose = await closeOnTitle('#sheet-keys');
+check('Keys: the close key sits on the title\'s centre line', Math.abs(keysClose) <= 1, keysClose.toFixed(2));
 const keysSheet = await p.evaluate(() => {
   const s = document.getElementById('sheet-keys')!;
   const r = s.getBoundingClientRect();
@@ -381,6 +395,10 @@ await p.keyboard.press('Escape'); await p.waitForTimeout(700);
 await p.keyboard.press('Escape'); await p.waitForTimeout(800);
 const legend = await p.evaluate(() => document.querySelector<HTMLElement>('#sheet-menu .gm-keys')?.innerText.replace(/\s+/g, ' ') ?? '');
 check('the pause menu\'s key legend shows H and Esc', /\bH\b/.test(legend) && /\bESC\b/i.test(legend), legend);
+// The pause title row is the plate's own glass (D5): no second blur of its own at rest, which in
+// Chromium laid the plate's tint over itself again as a hard-edged darker band.
+const pauseHead = await p.evaluate(() => { const h = document.querySelector('#sheet-menu .sheet-head')!; const cs = getComputedStyle(h); return `${cs.backdropFilter || (cs as unknown as { webkitBackdropFilter: string }).webkitBackdropFilter || 'none'}`; });
+check('the pause title row has no blur of its own at rest (no double glass)', pauseHead === 'none', pauseHead);
 const pauseKey = await visibleId('#sheet-menu .btn:not(.link)');
 if (pauseKey) {
   await hoverSettled(pauseKey);

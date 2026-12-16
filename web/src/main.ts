@@ -45,6 +45,7 @@ import { attachSchedulerPause } from './logic/scheduler.js';
 import { mountHiddenPause } from './ui/hidden-pause.js';
 import { mountIdleSleep } from './ui/idle-sleep.js';
 import { mountViewportGuard } from './ui/viewport-guard.js';
+import { mountSheetHeadGlass } from './ui/sheet-head-glass.js';
 import { timingEnabled, timingLog } from './logic/timing.js';
 import { PINNED, motionAllowed } from './logic/motion.js';
 import { interfaceMotionAllowed } from './ui/interface-motion.js';
@@ -2049,6 +2050,7 @@ mountHiddenPause();
 mountIdleSleep({ onRest: restStars });
 // iOS can leave the page shifted after its keyboard closes: put it back (viewport-guard.ts).
 mountViewportGuard();
+mountSheetHeadGlass();
 observeLongTasks();
 // The speed recorder (platform/speed-watch.ts): what the browser measures of every tap and freeze.
 mountSpeedWatch();

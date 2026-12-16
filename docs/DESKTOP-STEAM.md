@@ -159,6 +159,17 @@ in `main.ts`; checked by `web/tests/desk-settings.test.ts` and `desktop-input(-i
   (top right) now match: no ring on either, the same quiet rest and the same warmer hover, the same
   14 px insets, and on a computer both grow by the header's factor (55, 66 and 83 px at laptop, 1920
   and 2560; 44 px on a phone). `desktop-input` checks that the two keys mirror each other.
+- **A sheet's close key sits on its title's line.** The head keeps 6 px of air above its title, and
+  the key was centred on the whole head, so it sat 3 px high on every phone and 3.6 px high on a
+  1920 monitor (Settings, Keys, Tutorial, How to play...). It now centres on the title: 0.0 px in
+  Chromium, 0.5 px in WebKit (`centred-menus.test.ts`, `desktop-input`).
+- **No dark band across a sheet's title row (every Chromium: Chrome, Edge, Android, a desktop
+  build).** The title row blurred what scrolls under it, but a blur inside the sheet's own blur sees
+  only the sheet, so at rest it laid the sheet's tint over itself again: a hard-edged darker band
+  wherever the board behind was bright, up to 118 of 255 per channel under the pause title
+  (measured by photographing the row with and without its blur). WebKit drew none. The row now
+  blurs only once rows have scrolled under it (`ui/sheet-head-glass.ts`, one passive listener;
+  `sheet-head-glass.test.ts`, `desktop-input`); at rest it is the sheet's own glass, 0 difference.
 - **Sharper tile art on sharp screens.** `scripts/build-forest-ash.py --sharp` cuts a second set of
   every sprite (tiles, homes, stones) at 1.5x from the same source art, never past the source (Water
   is 1.44x), and the five grounds up to 1.5x where the source has the pixels (Cocoa's source allows

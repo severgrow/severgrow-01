@@ -9647,9 +9647,14 @@ html.futasaku-product :is(.sheet, #sheet-menu, #gameover .go-card, #play-menu .l
   color: #f0e9dc;
 }
 /* A sheet's title bar is part of the same glass, not a lighter band on top of it: it stays
-   see-through, and blurs whatever scrolls under it instead of covering it with a solid strip. */
+   see-through, and blurs whatever scrolls under it instead of covering it with a solid strip.
+   Only once something HAS scrolled under it (ui/sheet-head-glass.ts sets `data-under`): a blur
+   inside the sheet's own blur sees only the sheet, and at rest it laid the sheet's tint over itself
+   a second time, a darker hard-edged band in Chromium wherever the board behind was bright. */
 html.futasaku-product .sheet .sheet-head {
   background: transparent;
+}
+html.futasaku-product .sheet[data-under='1'] .sheet-head {
   -webkit-backdrop-filter: var(--dark-glass-blur);
   backdrop-filter: var(--dark-glass-blur);
 }
@@ -9828,7 +9833,10 @@ html.futasaku-product .sheet .sheet-head > h2 {
   flex: 1; min-width: 0; text-align: center; padding-inline: 44px;
   white-space: normal; overflow-wrap: anywhere; text-wrap: balance;
 }
-html.futasaku-product .sheet .sheet-head > .icon-only:last-child { position: absolute; right: 0; top: 50%; translate: 0 -50%; }
+/* On the title's line (Steam pass D5, owner 2026-12-16: "everything looks intentional"): the head
+   keeps 6px of air above its title, so the head's middle is 3px above the title's and a key centred
+   on the head sat high. It centres on the title. */
+html.futasaku-product .sheet .sheet-head > .icon-only:last-child { position: absolute; right: 0; top: calc(50% + 3px); translate: 0 -50%; }
 /* Calm, legible settings glass: a lit key behind the sheet must not become a bright stripe
    through the comfort controls. Keep the shared frameless surface and its organic shadow. */
 /* The Tutorial sheet opens FROM Settings and gets the same dense glass (2026-10-27): at the shared

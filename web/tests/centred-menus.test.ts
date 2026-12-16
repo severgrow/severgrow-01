@@ -23,6 +23,13 @@ describe('centred menus', () => {
     expect(tail).toMatch(/\.sheet \.sheet-head > h2 \{[^}]*text-align: center;/);
     expect(tail).toMatch(/\.sheet \.sheet-head > \.icon-only:last-child \{ position: absolute; right: 0;/);
   });
+  // The head carries 6px of air above its title, so its middle is 3px above the title's: a close key
+  // centred on the head sat 3px high on every phone and 3.6px high on a 1920 monitor (Steam pass D5,
+  // owner 2026-12-16: "everything looks intentional"). It centres on the title's line instead.
+  it('the close key sits on the title\'s centre line, not on the head\'s', () => {
+    expect(css).toMatch(/\.sheet-head \{\n  display: flex;[^}]*padding-top: 6px;/);
+    expect(tail).toMatch(/\.sheet \.sheet-head > \.icon-only:last-child \{ position: absolute; right: 0; top: calc\(50% \+ 3px\); translate: 0 -50%; \}/);
+  });
   it('the pause turn line has no frame, ever (owner, 2026-10-24)', () => {
     expect(tail).toMatch(/#sheet-menu \.gm-turn \{[^}]*border: 0;[^}]*background: none;/);
   });
