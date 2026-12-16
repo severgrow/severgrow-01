@@ -27,3 +27,9 @@ declare module '*?worker&inline' {
   const WorkerConstructor: new () => Worker;
   export default WorkerConstructor;
 }
+
+// Vite's file lists, resolved at build time (ui/sharp-art.ts:
+// import.meta.glob<string>('../assets/x/*.webp', { eager: true, query: '?url', import: 'default' })).
+interface ImportMeta {
+  glob<T = unknown>(pattern: string, options: { eager: true; query?: string; import?: string }): Record<string, T>;
+}

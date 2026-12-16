@@ -25,3 +25,33 @@ html[data-big-ui] #gameover[data-anatomy='planet'] .go-card {
 html[data-big-ui] #gameover .go-world-surface > .planet-canvas {
   zoom: calc(1 / var(--big-ui));
 }
+
+/* THE MATCH HEADER (Steam pass D5, 2026-12-16): the menu key, the full-screen key under the corner
+   mark, and the mark itself grow by one factor, --head-k, as SIZES rather than zoomed. The mark
+   (branding.ts), the rail (hud-rail.ts), the chat and the match plate all measure the header, so its
+   boxes must be what they look like. The mark is drawn from the menu key's ink (branding.ts), so
+   growing the menu key's glyph grows the mark; only its width cap needs the factor.
+   A big screen: the screen's factor (--big-size, published in every engine). The desktop quarters
+   (a computer, owner 2026-12-16: "on desktop logo, menu button, etc could be bigger"): a quarter
+   more on top of it, at every size. A phone keeps 1. */
+html[data-big-size] { --head-k: var(--big-size); }
+html[data-quad='1'] { --head-k: calc(var(--big-size, 1) * 1.25); }
+html:is([data-big-size], [data-quad='1']) #hud-menu {
+  width: calc(var(--h-btn, 44px) * var(--head-k));
+  height: calc(var(--h-btn, 44px) * var(--head-k));
+  font-size: calc(1.3rem * var(--head-k));
+}
+html.futa04-branding.slim-hud:is([data-big-size], [data-quad='1']) .game > .hud {
+  grid-template-columns: calc(44px * var(--head-k)) minmax(0, 1fr) auto;
+}
+html.futa04-branding:is([data-big-size], [data-quad='1']) #hud-brand {
+  max-width: calc(90px * var(--head-k));
+}
+html:is([data-big-size], [data-quad='1']) #hud-window {
+  width: calc(44px * var(--head-k));
+  height: calc(44px * var(--head-k));
+}
+html:is([data-big-size], [data-quad='1']) #hud-window svg {
+  width: calc(24px * var(--head-k));
+  height: calc(24px * var(--head-k));
+}

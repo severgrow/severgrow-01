@@ -2690,3 +2690,25 @@ pins, and CI failed on it. So it was taken back out and waits for the owner's ye
   make effects dearer. Both sides sit above the 0.9 record because this machine is slower today. That
   is why the comparison was made in turn and not against the old numbers.
 - Asset isolation: futa04 (217 files) and futa05 (229 files) pass.
+
+## 2026-12-16: leaving the page is not a failed load (measured)
+
+Found by the desktop suite `desktop-input-ios`, which leaves the menu for a seeded match. WebKit
+cancels a page's loads the moment the player navigates away and reports each cancelled lazy part
+(`vite:preloadError`, "Importing a module script failed.") BEFORE the page is hidden. Both recoveries
+(index.html's startup recovery and `logic/stale-build.ts`) reloaded at once through `?_fresh=`, and
+that reload took the player's navigation over: Safari's Back, or a link out, could land on the game
+again. Measured with a WebKit probe, six menu -> match navigations per timing, the cancelled load
+reported every time:
+
+| leave after ready | before: navigation taken over | after |
+| --- | --- | --- |
+| 0 ms | 0 of 6 | 0 of 6 |
+| 300 ms | 3 of 6 | 0 of 6 |
+| 700 ms | 2 of 6 | 0 of 6 |
+
+Now both recoveries wait `LEAVE_GRACE_MS` (600 ms) and reload only if the page is still here; a page
+left meanwhile and brought back from the back-forward cache recovers on `pageshow`. The listeners
+exist only after a failure and remove themselves; nothing runs on a healthy page, and the page's own
+pagehide/pageshow pause ownership is untouched. A real stale build still reloads once, 0.6 s later.
+Pinned by `web/tests/stale-build.test.ts`.

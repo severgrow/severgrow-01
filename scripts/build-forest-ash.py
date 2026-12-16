@@ -1,6 +1,7 @@
 """Cut the Forest & Ash skin out of its original green-screen sheets.
 
 Usage: python3 scripts/build-forest-ash.py [--preview DIR]
+       python3 scripts/build-forest-ash.py --sharp      (only the sharp set, see SHARP_R)
 
 Sources (kept, never edited): art/forest-ash/source/*.jpg
 Outputs (committed, shipped):  web/src/assets/forest-ash/*.webp
@@ -43,6 +44,15 @@ S = 30.0  # the board's hex radius in board units (web/src/ui/geom.ts)
 GOLD_R = 300  # gold frames: a 600 px hex in their atlas
 TRACE_ALPHA_DARK = 90  # the dark sets' soft glows count as spill only where they are this opaque
 OUT_R = 96  # exported pixels per hex radius: a hex is 192 px wide (phones show ~50 CSS px x DPR 3)
+# THE SHARP SET (desktop pass D5, 2026-12-16): Retina laptops and 4K monitors draw a hex at 215-300
+# device px, past the 192 px of the shipped set. `--sharp` cuts every sprite again from its sheet at
+# 1.5x (or at the sheet's own size where that is smaller: never upscaled by a program) into
+# assets/forest-ash/sharp/. Each sharp picture covers EXACTLY the source box of its shipped twin, so
+# the placements and traced spills in forestAshData.ts hold for both; only big, dense screens load it
+# (ui/sharp-art.ts). The shipped set, the data file and the grounds are not touched by this mode.
+SHARP_R = 144
+SHARP_OUT = OUT / "sharp"
+SHARP_GROUND_MAX = 1.5  # the sharp grounds: up to 1.5x BG_W, never past the painting's own pixels
 SQ3 = math.sqrt(3)
 
 
@@ -270,7 +280,7 @@ def spread_rgb(rgb: np.ndarray, known: np.ndarray, n: int) -> np.ndarray:
     return np.dstack([spread(rgb[..., i], known, n) for i in range(3)])
 
 
-def clean_edge(out: np.ndarray, ocx: float, ocy: float, soft: bool) -> np.ndarray:
+def clean_edge(out: np.ndarray, ocx: float, ocy: float, soft: bool, f: float = 1.0) -> np.ndarray:
     """The dark sheets' cut-outs, cleaned where their art leaves the hex (owner, 2026-12-03: "the
     sandstorm cutout looks messy - blur it or something, find the best way. the pink tree also seem
     to have a very tiny black outline").
@@ -283,35 +293,38 @@ def clean_edge(out: np.ndarray, ocx: float, ocy: float, soft: bool) -> np.ndarra
         as clear as it was dark (near-black paint too, whatever its alpha); solid shading of the
         art's own (the funnel's folds) is kept. Then the dust's edge is softened, colour and alpha,
         everywhere clear of the hex, whose sides stay crisp.
-    Only pixels outside the tile's own hexagon change.
+    Only pixels outside the tile's own hexagon change. `f` is the picture's scale against the shipped
+    set (1.5 for the sharp set): the hex and every pixel distance grow with it, so both sets get the
+    same cleaning.
     """
+    px = lambda n: max(1, round(n * f))  # noqa: E731 - a pixel distance at this scale
     rgb = out[..., :3].astype(np.float64)
     a = out[..., 3].astype(np.float64) / 255.0
     lum = rgb @ [0.3, 0.59, 0.11]
-    body = hex_mask(a.shape, ocx, ocy, OUT_R, 0.985)
+    body = hex_mask(a.shape, ocx, ocy, OUT_R * f, 0.985)
     free = ~body
     clear = a < 0.5
-    deep = (a > 0.94) & ~dilate(clear, 3)
+    deep = (a > 0.94) & ~dilate(clear, px(3))
     if soft:
         firm = deep & free if (deep & free).any() else deep
         trusted = deep & (lum > 0.6 * np.median(lum[firm]))
         ref = spread_rgb(rgb, trusted, 60)
         d = np.clip(lum / np.maximum(ref @ [0.3, 0.59, 0.11], 1.0), 0.0, 1.0)
         region = free & (a > 0)
-        t = np.clip((0.92 - d) / 0.5, 0.0, 1.0) * ((a < 0.95) | dilate(clear, 3) | (d < 0.7))
+        t = np.clip((0.92 - d) / 0.5, 0.0, 1.0) * ((a < 0.95) | dilate(clear, px(3)) | (d < 0.7))
         rgb = np.where(region[..., None], rgb * (1 - t[..., None]) + ref * t[..., None], rgb)
         a = np.where(region, a * (1 - 0.9 * t), a)
-        crisp = hex_mask(a.shape, ocx, ocy, OUT_R, 1.03)
-        w = blur((~dilate(crisp, 2)).astype(np.float64), 1.0) * (~crisp)
+        crisp = hex_mask(a.shape, ocx, ocy, OUT_R * f, 1.03)
+        w = blur((~dilate(crisp, px(2))).astype(np.float64), 1.0 * f) * (~crisp)
         pm = rgb * a[..., None]
-        smooth_rgb = np.dstack([blur(pm[..., i], 0.9) for i in range(3)]) / np.maximum(blur(a, 0.9), 1e-3)[..., None]
-        a = a * (1 - w) + blur(a, 1.4) * w
+        smooth_rgb = np.dstack([blur(pm[..., i], 0.9 * f) for i in range(3)]) / np.maximum(blur(a, 0.9 * f), 1e-3)[..., None]
+        a = a * (1 - w) + blur(a, 1.4 * f) * w
         rgb = rgb * (1 - w[..., None]) + np.clip(smooth_rgb, 0, 255) * w[..., None]
         known = out[..., 3] > 8
-        rgb = np.where(known[..., None], rgb, spread_rgb(rgb, known, 4))
+        rgb = np.where(known[..., None], rgb, spread_rgb(rgb, known, px(4)))
     else:
-        band = (a > 0) & dilate(clear, 2) & free
-        ref = spread_rgb(rgb, deep, 6)
+        band = (a > 0) & dilate(clear, px(2)) & free
+        ref = spread_rgb(rgb, deep, px(6))
         rl = ref @ [0.3, 0.59, 0.11]
         t = np.clip((0.9 * rl - lum) / np.maximum(0.45 * rl, 1.0), 0.0, 1.0) * band
         rgb = rgb * (1 - t[..., None]) + ref * t[..., None]
@@ -704,8 +717,12 @@ def crop(rgba, box, pad=6):
 
 def export(name: str, rgba: np.ndarray, cx: float, cy: float, R: float, quality: int = 86,
            spill: bool = True, min_spill_area_px: float = 6.0, out_r: int = OUT_R, write: bool = True,
-           trace_alpha: int = 12, edge: str | None = None):
-    """Scale so R -> out_r, write webp, return placement + spill outline in board units."""
+           trace_alpha: int = 12, edge: str | None = None, sharp: float | None = None):
+    """Scale so R -> out_r, write webp, return placement + spill outline in board units.
+
+    With `sharp` (a factor > 1): write only the sharp twin, into SHARP_OUT. It is the SAME source box
+    as the shipped picture, resized to the shipped size times the factor, so it lands exactly on the
+    shipped picture's placement; nothing else is returned."""
     k = out_r / R
     a = rgba[..., 3]
     ys, xs = np.nonzero(a > 3)
@@ -724,11 +741,20 @@ def export(name: str, rgba: np.ndarray, cx: float, cy: float, R: float, quality:
     pm[..., :3] *= pm[..., 3:4] / 255.0
     W = max(1, round((x1 - x0) * k))
     H = max(1, round((y1 - y0) * k))
+    if sharp:
+        W1, H1 = W, H
+        W, H = round(W1 * sharp), round(H1 * sharp)
     chans = [Image.fromarray(pm[..., i].astype(np.float32), mode="F").resize((W, H), Image.LANCZOS) for i in range(4)]
     res = np.dstack([np.asarray(c) for c in chans])
     al = np.clip(res[..., 3], 0, 255)
     rgb = np.where(al[..., None] > 0.5, res[..., :3] * 255.0 / np.maximum(al[..., None], 1e-3), 0)
     out = np.dstack([np.clip(rgb, 0, 255), al]).round().astype(np.uint8)
+    if sharp:
+        if edge:
+            out = clean_edge(out, (cx - x0) * k * W / W1, (cy - y0) * k * H / H1, soft=edge == "soft", f=sharp)
+        SHARP_OUT.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(out, "RGBA").save(SHARP_OUT / f"{name}.webp", "WEBP", quality=quality, method=6, exact=False)
+        return None, out
     if edge:
         out = clean_edge(out, (cx - x0) * k, (cy - y0) * k, soft=edge == "soft")
     OUT.mkdir(parents=True, exist_ok=True)
@@ -807,9 +833,17 @@ def export(name: str, rgba: np.ndarray, cx: float, cy: float, R: float, quality:
     return {"file": path.name, **place, "spill": "".join(spill_paths), "reach": reach}, out
 
 
-def main(preview: Path | None):
+def sharp_factor(R: float) -> float:
+    """The sharp set's scale for a sprite whose sheet draws its hex at radius R: 1.5x, or the sheet's
+    own size where that is smaller (Water's sheet holds 1.44x)."""
+    return min(SHARP_R, math.floor(R)) / OUT_R
+
+
+def main(preview: Path | None, sharp: bool = False):
+    """The whole skin; with `sharp`, only the sharp twins of the tiles, homes and rocks."""
     entries: dict[str, dict] = {}
     previews: list[tuple[str, np.ndarray]] = []
+    made: list[tuple[str, float]] = []
 
     # Forest + Ash: 9 ground variations and the home (last in the second row) each.
     for sheet, home in (("forest", "tree"), ("ash", "volcano"), ("water", "whirlpool"), ("toxic", "reactor"),
@@ -852,6 +886,10 @@ def main(preview: Path | None):
             # homes are traced (owner, 2026-11-14: "they don't have to be included in the selection
             # trace - just home tiles"). The dark sets' ground art spills for real (owner, 2026-12-03:
             # "some of it spills out on top - we need to trace it, so legal tiles around"), so theirs is.
+            if sharp:
+                export(f"{sheet}-{i + 1:02d}", c, cx, cy, own_R, spill=False, edge=DARK_EDGE.get(sheet), sharp=sharp_factor(own_R))
+                made.append((f"{sheet}-{i + 1:02d}", sharp_factor(own_R)))
+                continue
             e, img = export(f"{sheet}-{i + 1:02d}", c, cx, cy, own_R, spill=dark and not cut, trace_alpha=TRACE_ALPHA_DARK if dark else 12,
                             edge=DARK_EDGE.get(sheet))
             entries[f"{sheet}-{i + 1:02d}"] = e
@@ -860,6 +898,10 @@ def main(preview: Path | None):
         hc = solid_body(crops[9], cx, cy, R) if dark else crops[9]
         if sheet in RISE_ONLY:
             hc = rise_only(hc, cx, cy, R)
+        if sharp:
+            export(f"home-{home}", hc, cx, cy, R, quality=88, spill=False, edge=DARK_EDGE.get(sheet), sharp=sharp_factor(R))
+            made.append((f"home-{home}", sharp_factor(R)))
+            continue
         e, img = export(f"home-{home}", hc, cx, cy, R, quality=88, trace_alpha=TRACE_ALPHA_DARK if dark else 12,
                         edge=DARK_EDGE.get(sheet))
         entries[f"home-{home}"] = e
@@ -877,10 +919,20 @@ def main(preview: Path | None):
         R = w / (2 * 1.02)
         cx = (xs.min() + xs.max() + 1) / 2.0
         cy = (ys.min() + ys.max() + 1) / 2.0 + 0.04 * R  # a touch low: the clusters read as sitting
+        if sharp:
+            export(f"rock-{i + 1:02d}", c, cx, cy, R, spill=False, sharp=sharp_factor(R))
+            made.append((f"rock-{i + 1:02d}", sharp_factor(R)))
+            continue
         e, img = export(f"rock-{i + 1:02d}", c, cx, cy, R, spill=False)
         entries[f"rock-{i + 1:02d}"] = e
         previews.append((f"rock-{i + 1:02d}", img))
 
+    if sharp:
+        # The gold frames already ship a 600 px hex (GOLD_R), past what any screen draws: no twin.
+        for name, f in made:
+            print(f"  sharp/{name}: x{f:.2f}")
+        build_sharp_grounds()
+        return
     # Gold frames: the outer edge of the solid frame (not its glow) is fitted to the hex. Exported
     # larger (a 600 px hex) into one atlas: the board stretches its crop by ~2% (a 6 px pad), as before.
     golds = []
@@ -1072,6 +1124,33 @@ def build_backgrounds() -> list[str]:
     return names
 
 
+def build_sharp_grounds() -> None:
+    """The sharp twins of the board's ground copies: the same cut as build_backgrounds (the same
+    outline box, so the board lays them exactly where the shipped ground lies), resized to up to 1.5x
+    BG_W but never past the painting's own width, then the board's colour strength baked in as in
+    build_grounds. Lossy at a high quality: at this size a lossless ground would weigh over a MB."""
+    for name in BACKGROUNDS:
+        src = SRC / "backgrounds" / f"{name}.webp"
+        if not src.exists():
+            continue
+        rgba = key_sheet(np.asarray(Image.open(src).convert("RGB")), 3, foliage=True)
+        a = rgba[..., 3] > 128
+        ys, xs = np.nonzero(a)
+        x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+        c = rgba[y0:y1, x0:x1]
+        shipped = Image.open(OUT / f"bg-{name}-ground.webp").size
+        f = min(SHARP_GROUND_MAX, (x1 - x0) / BG_W)
+        W, H = round(shipped[0] * f), round(shipped[1] * f)
+        big = np.dstack([np.asarray(Image.fromarray(c[..., i].astype(np.float32), mode="F").resize((W, H), Image.LANCZOS)) for i in range(4)])
+        known = big[..., 3] > 250
+        rgb = np.dstack([spread(big[..., i], known, round(60 * f)) for i in range(3)])
+        out = saturate_srgb(np.clip(rgb, 0, 255).round().astype(np.uint8), GROUND_SATURATION)
+        SHARP_OUT.mkdir(parents=True, exist_ok=True)
+        path = SHARP_OUT / f"bg-{name}-ground.webp"
+        Image.fromarray(out).save(path, "WEBP", quality=90, method=6)
+        print(f"  sharp/bg-{name}-ground: {W}x{H} (x{f:.2f}) {path.stat().st_size // 1024} KiB")
+
+
 def write_data(entries: dict[str, dict], gold: dict, backgrounds: list[str]):
     lines = [
         "// GENERATED by scripts/build-forest-ash.py from art/forest-ash/source/*.jpg. Do not edit.",
@@ -1162,6 +1241,10 @@ if __name__ == "__main__":
         # is untouched (running it would rewrite every other picture for no reason).
         print(f"baking the board's ground pictures at s = {GROUND_SATURATION}")
         build_grounds()
+        raise SystemExit(0)
+    if "--sharp" in args:
+        print(f"cutting the sharp set into {SHARP_OUT.relative_to(ROOT)} (the shipped set is not touched)")
+        main(None, sharp=True)
         raise SystemExit(0)
     prev = Path(args[args.index("--preview") + 1]) if "--preview" in args else None
     main(prev)

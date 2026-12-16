@@ -113,3 +113,35 @@ describe('big-screen zoom only where boxes are measured as drawn', () => {
     expect(src).toMatch(/bigUiFactor\(innerWidth, innerHeight, zoomMeasuredAsDrawn\(\)\)/);
   });
 });
+
+// THE MATCH HEADER GROWS WITH THE SCREEN TOO (Steam pass D5, 2026-12-16; docs/DESKTOP-STEAM.md). At
+// 2560x1440 the menu key, the corner mark and the full-screen key were laptop-sized in the corners.
+// They take the same factor, as SIZES (not zoom): the logo, the rail, the chat and the plate measure
+// the header, so its boxes must be what they look like, in every engine (Safari included).
+describe('the match header on a big screen', () => {
+  const src = readFileSync(new URL('../src/player/big-ui.ts', import.meta.url), 'utf8');
+  it('publishes the size factor in every engine, apart from the zoom', () => {
+    expect(src).toMatch(/const size = bigUiScale\(innerWidth, innerHeight\);/);
+    expect(src).toContain("root.style.setProperty('--big-size', String(size))");
+    expect(src).toContain('root.dataset.bigSize');
+  });
+  // Owner, 2026-12-16: "on desktop logo, menu button, etc could be bigger".
+  it('one header factor: the screen\'s on a big screen, a quarter more on a computer\'s quarters, 1 on a phone', () => {
+    expect(css).toMatch(/html\[data-big-size\] \{ --head-k: var\(--big-size\); \}/);
+    expect(css).toMatch(/html\[data-quad='1'\] \{ --head-k: calc\(var\(--big-size, 1\) \* 1\.25\); \}/);
+    // the computer's rule comes later, so with both it wins
+    expect(css.indexOf("html[data-quad='1'] { --head-k")).toBeGreaterThan(css.indexOf('html[data-big-size] { --head-k'));
+  });
+  it('sizes the menu key and its glyph, the full-screen key and its icon, and lets the mark follow', () => {
+    const on = String.raw`:is\(\[data-big-size\], \[data-quad='1'\]\)`;
+    const has = (pattern: string) => expect(css).toMatch(new RegExp(pattern));
+    has(String.raw`html${on} #hud-menu \{\s*width: calc\(var\(--h-btn, 44px\) \* var\(--head-k\)\);\s*height: calc\(var\(--h-btn, 44px\) \* var\(--head-k\)\);\s*font-size: calc\(1\.3rem \* var\(--head-k\)\);`);
+    has(String.raw`html\.futa04-branding\.slim-hud${on} \.game > \.hud \{\s*grid-template-columns: calc\(44px \* var\(--head-k\)\) minmax\(0, 1fr\) auto;`);
+    has(String.raw`html${on} #hud-window \{\s*width: calc\(44px \* var\(--head-k\)\);\s*height: calc\(44px \* var\(--head-k\)\);`);
+    has(String.raw`html${on} #hud-window svg \{\s*width: calc\(24px \* var\(--head-k\)\);\s*height: calc\(24px \* var\(--head-k\)\);`);
+    // The mark is sized from the menu key's ink (branding.ts), so only its width cap needs the factor.
+    has(String.raw`html\.futa04-branding${on} #hud-brand \{\s*max-width: calc\(90px \* var\(--head-k\)\);`);
+    const branding = readFileSync(new URL('../src/player/branding.ts', import.meta.url), 'utf8');
+    expect(branding).toMatch(/new ResizeObserver\(align\)\.observe\(menuIcon\)/);
+  });
+});

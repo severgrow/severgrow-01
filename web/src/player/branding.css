@@ -58,6 +58,24 @@ html.futa04-branding.brand-mark {
 }
 html.futa04-branding.brand-mark.has-online-screen,
 html.futa04-branding.brand-mark.has-install-prompt { --window-top-clear: 0px; }
+/* THE DESKTOP HEADER (Steam pass D5, owner 2026-12-16: "a lot of amazing alignment and symmetry
+   wherever possible, everything looks intentional"). On a computer the two corner marks mirror each
+   other: the wordmark's ink ends as far from the right edge as the menu glyph's ink starts from the
+   left, and both inks share one centre line (branding.ts publishes the glyph's ink and puts the
+   mark's top on that line). The wordmark's own ink is inset 56/662 of its height on the right and
+   sits in the middle of its box (plain-wordmark.svg: viewBox -28 11 2106 662, ink x 27..2022,
+   y 59..624), so its box is placed from those. Its full height always: the short-window cut below
+   is a phone's. */
+html.futa04-branding[data-quad='1'] #hud-brand {
+  height: var(--futasaku-logo-height, 22px);
+  right: calc(var(--futasaku-menu-ink-left, 20px) - var(--futasaku-logo-height, 22px) * 0.0846);
+}
+/* The full-screen key under the mark (hud-rail.ts puts the rail's right edge on the mark's box):
+   its glyph's ink ends on the mark's ink. The glyph sits at the key's right end and its strokes stop
+   3.2 of its 24 units short of that end (app-window.ts ICON_EXPAND / ICON_COLLAPSE, stroke 1.6). */
+html.futa04-branding[data-quad='1'] #hud-window {
+  margin-right: calc(var(--futasaku-logo-height, 22px) * 0.0846 - 3.2px * var(--head-k, 1));
+}
 html.futa04-branding:not(.brand-mark) #hud-brand { display: none; }
 html.futa04-branding.has-online-screen:not(#no-has):not(.no-has) #hud-brand { display:none !important; }
 html.futa04-branding.has-install-prompt:not(#no-has) #hud-brand { display: none; }

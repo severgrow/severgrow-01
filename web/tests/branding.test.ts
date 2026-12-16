@@ -182,3 +182,70 @@ describe('the home PAINT mark cannot come apart (owner, 2026-11-08)', () => {
     expect(branding).toContain('img.src = paintMenuUrl;');
   });
 });
+
+// The desktop header mirrors (owner, 2026-12-16: "logo, menu button, etc could be bigger ... a lot of
+// amazing alignment and symmetry wherever possible, everything looks intentional"). On the desktop
+// quarters layout the mark's INK ends as far from the right edge as the menu glyph's ink starts from
+// the left, both share one centre line, and the full-screen glyph under the mark ends on the same
+// line. web/e2e/desktop-input.ts measures it on the picture; this pins the source of each number.
+describe('the desktop header mirrors (owner, 2026-12-16)', () => {
+  const css = brandingCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  const wordmark = read('src/assets/brand/plain-wordmark.svg');
+  const inkOf = (svg: string) => {
+    const ds = [...svg.matchAll(/<path[^>]* d="([^"]+)"/g)].map((m) => m[1]!);
+    const n = ds.flatMap((d) => [...d.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0])));
+    const xs = n.filter((_, i) => i % 2 === 0), ys = n.filter((_, i) => i % 2 === 1);
+    return { ds, l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
+  };
+
+  it('0.0846 is the wordmark\'s right bearing over its height, and its ink is centred in the box', () => {
+    const [vx, vy, vw, vh] = wordmark.match(/viewBox="([^"]+)"/)![1]!.split(/\s+/).map(Number) as [number, number, number, number];
+    const ink = inkOf(wordmark);
+    // Straight lines only (M, L, Z, absolute), filled with no stroke: the corner points ARE the ink.
+    expect(ink.ds.join('').replace(/[-\d.\s]/g, '')).toMatch(/^[MLZ]+$/);
+    expect(wordmark).not.toMatch(/stroke-width/);
+    expect(((vx + vw) - ink.r) / vh).toBeCloseTo(0.0846, 4);
+    expect(Math.abs((ink.t - vy) - (vy + vh - ink.b))).toBeLessThanOrEqual(1);
+    expect(css).toMatch(/html\.futa04-branding\[data-quad='1'\] #hud-brand \{[^}]*right: calc\(var\(--futasaku-menu-ink-left, 20px\) - var\(--futasaku-logo-height, 22px\) \* 0\.0846\);/);
+  });
+
+  it('the full-screen glyph steps out by the difference between the two bearings', () => {
+    // app-window.ts: the expand / collapse corners end at x = 20 of 24 with a round 1.6 stroke, so
+    // their ink stops 24 - 20 - 0.8 = 3.2 units short of the key's right end.
+    const icons = read('src/logic/app-window.ts');
+    for (const name of ['ICON_EXPAND', 'ICON_COLLAPSE']) {
+      const svg = icons.match(new RegExp(`const ${name} = \`([^\`]+)\``))![1]!;
+      expect(svg).toContain('viewBox="0 0 24 24"');
+      expect(svg).toContain('stroke-width="1.6"');
+      expect(svg).toContain('stroke-linecap="round"');
+      // Walk the corner paths (M, H, V and their relative forms) to their right-most point.
+      let right = 0;
+      for (const [, d] of svg.matchAll(/<path d="([^"]+)"/g)) {
+        let x = 0, y = 0;
+        for (const [, cmd, args] of d!.matchAll(/([MLHVmlhv])([^MLHVmlhv]*)/g)) {
+          const n = (args!.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+          if (cmd === 'M' || cmd === 'L') { x = n[0]!; y = n[1]!; } else if (cmd === 'm' || cmd === 'l') { x += n[0]!; y += n[1]!; }
+          else if (cmd === 'H') x = n[0]!; else if (cmd === 'h') x += n[0]!; else if (cmd === 'V') y = n[0]!; else y += n[0]!;
+          right = Math.max(right, x);
+        }
+        expect(y).toBeGreaterThanOrEqual(0);
+      }
+      expect(right).toBe(20);
+      expect(24 - (right + 0.8)).toBeCloseTo(3.2, 6);
+    }
+    expect(css).toMatch(/html\.futa04-branding\[data-quad='1'\] #hud-window \{[^}]*margin-right: calc\(var\(--futasaku-logo-height, 22px\) \* 0\.0846 - 3\.2px \* var\(--head-k, 1\)\);/);
+  });
+
+  it('branding.ts centres the mark on the glyph on a computer, publishes the glyph\'s left ink, and re-measures when the layout flips', () => {
+    expect(branding).toMatch(/const mirrored = document\.documentElement\.dataset\.quad === '1';/);
+    expect(branding).toMatch(/const top = mirrored \? box\.top \+ box\.height \/ 2 - height \/ 2 : box\.top - half;/);
+    expect(branding).toMatch(/root\.setProperty\('--futasaku-menu-ink-left', `\$\{Math\.max\(0, box\.left - half\)\}px`\);/);
+    expect(branding).toMatch(/new MutationObserver\(align\)\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['data-quad'\] \}\);/);
+  });
+
+  it('the phone header is untouched: every mirror rule is behind the desktop layout', () => {
+    for (const rule of css.match(/[^{}]*\{[^}]*--futasaku-menu-ink-left[^}]*\}|[^{}]*\{[^}]*3\.2px \* var\(--head-k[^}]*\}/g) ?? []) {
+      expect(rule.trim()).toMatch(/^html\.futa04-branding\[data-quad='1'\]/);
+    }
+  });
+});

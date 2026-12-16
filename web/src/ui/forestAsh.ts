@@ -16,6 +16,7 @@ import { BACKGROUND_NAMES, FOREST_ASH_GEOMETRY, GOLD_ATLAS_SIZE, GOLD_FRAME_HEX_
 import type { ForestAshName, ForestAshSprite, SpillDir } from './forestAshData.js';
 import { S, SQ3, hash } from './geom.js';
 import { skinsOnRoute } from '../test-route.js';
+import { sharpOr } from './sharp-art.js';
 import forest1 from '../assets/forest-ash/forest-01.webp?url';
 import forest2 from '../assets/forest-ash/forest-02.webp?url';
 import forest3 from '../assets/forest-ash/forest-03.webp?url';
@@ -125,7 +126,8 @@ import bg_slate_ground from '../assets/forest-ash/bg-slate-ground.webp?url';
 export type { SpillDir };
 export type FaSprite = ForestAshSprite & { url: string; name: ForestAshName };
 
-const sprite = (name: ForestAshName, url: string): FaSprite => ({ ...FOREST_ASH_GEOMETRY[name], url, name });
+// On a big, dense screen each picture is its sharp twin (ui/sharp-art.ts): same placement, 1.5x pixels.
+const sprite = (name: ForestAshName, url: string): FaSprite => ({ ...FOREST_ASH_GEOMETRY[name], url: sharpOr(name, url), name });
 
 /** Nine Forest grounds (player 0's territory), nine Ash grounds (player 1's). */
 export const FA_FOREST: readonly FaSprite[] = [forest1, forest2, forest3, forest4, forest5, forest6, forest7, forest8, forest9]
@@ -230,7 +232,7 @@ const BG_GROUND_URLS: Record<(typeof BACKGROUND_NAMES)[number], string> = {
 };
 export const BACKGROUNDS: readonly { id: BackgroundId; url: string | null; groundUrl: string | null }[] = [
   { id: 'classic', url: null, groundUrl: null },
-  ...BACKGROUND_NAMES.map((id) => ({ id, url: BG_URLS[id], groundUrl: BG_GROUND_URLS[id] })),
+  ...BACKGROUND_NAMES.map((id) => ({ id, url: BG_URLS[id], groundUrl: sharpOr(`bg-${id}-ground`, BG_GROUND_URLS[id]) })),
 ];
 let background: BackgroundId = 'slate';
 export const faBackground = () => background;

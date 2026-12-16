@@ -310,7 +310,9 @@ export class DefaultArtBoardView extends BoardView {
     if (artUnavailable(sprite.url)) return null;
     return el('image', {
       href: sprite.url, x: f(x + sprite.x * k), y: f(y + sprite.y * k),
-      width: f(sprite.w * k), height: f(sprite.h * k), class: `fa-art ${cls}`,
+      // Stretched onto its placement: a sharp twin (ui/sharp-art.ts) can differ from its shipped
+      // picture's shape by a fraction of a pixel, and must still land exactly where it lies.
+      width: f(sprite.w * k), height: f(sprite.h * k), preserveAspectRatio: 'none', class: `fa-art ${cls}`,
     }, parent);
   }
 

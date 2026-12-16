@@ -56,7 +56,14 @@
           } catch (_) { return; }
           var r = new URL(location.href);
           r.searchParams.set('_fresh', String(Date.now()));
-          location.replace(r.href);
+          // LEAVING IS NOT A FAILURE (logic/stale-build.ts, LEAVE_GRACE_MS): WebKit reports the loads
+          // it cancels when the player navigates away as failures, before the page is hidden. So wait
+          // a beat and reload only if the page is still here; a left page brought back from the
+          // back-forward cache recovers then.
+          var left = false;
+          window.addEventListener('pagehide', function () { left = true; });
+          window.addEventListener('pageshow', function (e) { if (left && e.persisted) location.replace(r.href); });
+          setTimeout(function () { if (!left) location.replace(r.href); }, 600);
         }
         window.addEventListener('error', function (e) {
           var t = e.target;

@@ -14,7 +14,7 @@
 //   CHANNEL=futa05 VITE_FIND_OPPONENT=1 VITE_DUEL_API_URL=http://127.0.0.1:65530/functions/v1/duel \
 //     VITE_SUPABASE_URL=http://127.0.0.1:65530 VITE_SUPABASE_ANON_KEY=local npm run web:build
 //   PW_CHROMIUM=/opt/pw-browsers/chromium node --import tsx web/e2e/desktop-input.ts     (PW_ENGINE=webkit for the iPhone engine)
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
@@ -33,8 +33,22 @@ const browser = ENGINE === 'webkit' ? await webkit.launch() : await chromium.lau
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const SETTINGS = JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', autoSkip: false, confirmPolicy: 'always' });
 const errors: string[] = [];
+// A REQUEST CUT OFF BY LEAVING THE PAGE IS NOT THE PAGE'S ERROR (the rule web/e2e/back-gesture.ts
+// set on 2026-12-06, as eight-details.ts uses it). When a page is left while one of its own requests
+// is in flight, WebKit cancels it and reports "Fetch API cannot load <url> due to access control
+// checks." as a page error. This suite leaves the menu on purpose for a seeded match while the menu
+// asks the offline server for a guest (desktop-input-ios, 2026-12-16: /v1/guests). So exactly that
+// line, for this suite's own API address, on WebKit, and only while leaving on purpose, is not
+// counted. Anything else still is.
+let leaving = false;
+const cutByLeaving = (message: string) => leaving && ENGINE === 'webkit' &&
+  /^(?:\w*Error: )?Fetch API cannot load http:\s?\/\/?127\.0\.0\.1:65530\/functions\/v1\/duel\/[\w./-]+ due to access control checks\.$/.test(message);
+const leaveFor = async (q: Page, url: string) => {
+  leaving = true;
+  try { await q.goto(url); await q.waitForTimeout(300); } finally { leaving = false; }
+};
 const open = async (p: Page) => {
-  p.on('pageerror', (e) => errors.push(String(e)));
+  p.on('pageerror', (e) => { if (!cutByLeaving(String(e))) errors.push(String(e)); });
   await p.addInitScript((settings) => {
     (window as unknown as Record<string, unknown>).__name = (f: unknown) => f;
     localStorage.setItem('futa05:severgrow.settings.v1', settings);
@@ -54,8 +68,20 @@ const visibleId = (sel: string) => p.evaluate((s) => {
   return e ? `#${e.id}` : null;
 }, sel);
 
+/**
+ * Rest the mouse on a key and let its warm-up land. The wash glides in on the key's own 90ms
+ * box-shadow transition; WebKit sometimes starts it a few frames late, and read mid-way the shadow
+ * list is still interpolating (measured: 1 of 6 reads 300ms after the hover, desktop-input-ios). So
+ * the read waits for the key's own transitions to finish (bounded), as a player's eye would.
+ */
+const hoverSettled = async (sel: string) => {
+  await p.hover(sel);
+  await p.waitForTimeout(300);
+  await p.waitForFunction((s) => document.querySelector(s)!.getAnimations().every((a) => a.playState !== 'running'), sel, { timeout: 3000 }).catch(() => undefined);
+};
+
 const rest = await shadow('#menu-play');
-await p.hover('#menu-play'); await p.waitForTimeout(300);
+await hoverSettled('#menu-play');
 check('a menu key warms under the mouse (the same material, one more wash of light)', rest !== await shadow('#menu-play') && (await shadow('#menu-play')).includes('999px'));
 const plain = await visibleId('#menu .btn:not(.suggest):not(.link)');
 if (plain) {
@@ -222,6 +248,107 @@ check('back on my turn the plate says so', after.side === 'you', after.turn);
 check('after the opponent\'s turn the plate\'s scores still agree with the match', after.you === after.scoreYou && after.bot === after.scoreBot, `${after.you}:${after.bot} vs ${after.scoreYou}:${after.scoreBot}`);
 await p.screenshot({ path: `${SHOTS}/match-plate.png` });
 
+// THE DESKTOP HEADER (D5): the menu key, the corner mark and the full-screen key grow by one factor,
+// the screen's (--big-size) and a quarter more on a computer (owner, 2026-12-16: "logo, menu button,
+// etc could be bigger"); the mark still drawn from the menu key's ink, the rail still under it. And the
+// two corners mirror each other (owner: "alignment and symmetry ... everything looks intentional"):
+// the mark's ink ends as far from the right edge as the menu glyph's ink starts from the left, both
+// inks share one centre line, and the full-screen glyph's ink ends on the mark's ink.
+const header = (q: Page) => q.evaluate(() => {
+  const b = (s: string) => { const e = document.querySelector<HTMLElement>(s); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; };
+  /** The painted extent of an SVG's strokes (their boxes, widened by half the stroke). */
+  const inkOf = (svg: Element | null | undefined) => {
+    const parts = svg ? [...svg.querySelectorAll<SVGGraphicsElement>('path, rect')] : [];
+    if (!parts.length) return null;
+    const boxes = parts.map((el) => { const r = el.getBoundingClientRect(); const m = el.getScreenCTM(); const half = (parseFloat(getComputedStyle(el).strokeWidth) || 0) * (m ? Math.hypot(m.a, m.b) : 1) / 2; return { l: r.left - half, t: r.top - half, r: r.right + half, b: r.bottom + half }; });
+    return { l: Math.min(...boxes.map((x) => x.l)), t: Math.min(...boxes.map((x) => x.t)), r: Math.max(...boxes.map((x) => x.r)), b: Math.max(...boxes.map((x) => x.b)) };
+  };
+  const menu = b('#hud-menu'), brand = b('#hud-brand'), win = b('#hud-window'), rail = b('#hud-rail');
+  const menuInk = inkOf(document.querySelector('#hud-menu .i svg') ?? document.querySelector('#hud-menu .i'));
+  const winInk = inkOf(document.querySelector('#hud-window svg'));
+  // plain-wordmark.svg: the ink is inset 56/662 of the mark's height on the right and centred in its box
+  const brandInkRight = brand ? brand.right - brand.height * (56 / 662) : 0;
+  return { big: parseFloat(document.documentElement.style.getPropertyValue('--big-size')) || 1, quad: document.documentElement.dataset.quad === '1', w: innerWidth,
+    menu: menu?.width ?? 0, menuH: menu?.height ?? 0, brand: brand?.height ?? 0, brandBottom: brand?.bottom ?? 0, win: win?.width ?? null, railTop: rail?.top ?? null,
+    menuInkLeft: menuInk?.l ?? 0, menuInkMid: menuInk ? (menuInk.t + menuInk.b) / 2 : 0, brandInkRight, brandMid: brand ? brand.top + brand.height / 2 : 0,
+    winInkRight: winInk?.r ?? null };
+});
+const headerChecks = (at: string, hd: Awaited<ReturnType<typeof header>>, big: number) => {
+  const k = big * 1.25;
+  check(`${at}: the header grows by the screen's factor ${big}, and a quarter more on a computer`, hd.quad && Math.abs(hd.big - big) < 0.01, `${hd.big} quad ${hd.quad}`);
+  check(`${at}: the menu key is ${Math.round(44 * k)}px square`, Math.abs(hd.menu - 44 * k) <= 1 && Math.abs(hd.menuH - 44 * k) <= 1, `${hd.menu}x${hd.menuH}`);
+  // branding.ts draws the mark from the glyph's measured ink, which comes out at half the menu key's
+  // height on a laptop (22 of 44 px at 1440 x 900): the same half at every size means it followed.
+  check(`${at}: the corner mark grows with the menu key`, hd.brand > 0 && Math.abs(hd.brand / hd.menuH - 0.5) < 0.03, `${hd.brand} / ${hd.menuH}`);
+  check(`${at}: the full-screen key grows with it`, hd.win === null || Math.abs(hd.win - 44 * k) <= 1, String(hd.win));
+  check(`${at}: the rail still starts under the mark`, hd.railTop === null || hd.railTop >= hd.brandBottom - 1, `${hd.railTop} vs ${hd.brandBottom}`);
+  check(`${at}: the mark ends as far from the right edge as the menu glyph starts from the left`, hd.menuInkLeft > 0 && Math.abs((hd.w - hd.brandInkRight) - hd.menuInkLeft) <= 1, `${(hd.w - hd.brandInkRight).toFixed(1)} vs ${hd.menuInkLeft.toFixed(1)}`);
+  check(`${at}: the mark and the menu glyph share one centre line`, Math.abs(hd.brandMid - hd.menuInkMid) <= 1, `${hd.brandMid.toFixed(1)} vs ${hd.menuInkMid.toFixed(1)}`);
+  check(`${at}: the full-screen glyph ends on the mark`, hd.winInkRight === null || Math.abs(hd.winInkRight - hd.brandInkRight) <= 1, `${hd.winInkRight?.toFixed(1)} vs ${hd.brandInkRight.toFixed(1)}`);
+};
+/**
+ * The same mirror read off the PICTURE, so it does not lean on the wordmark's measured bearing: in
+ * each corner's box, the columns and rows where the glyph is at least half as bright as its own
+ * brightest pixels (half coverage, so the dim menu glyph and the cream mark are judged alike). The
+ * backdrop's stars can sit inside a key's box, as bright as the dim menu glyph: "brightest" is the
+ * 12th brightest pixel (no star is that big), and only patches of 12 pixels or more are ink.
+ */
+const paintedInk = async (q: Page) => {
+  const boxes = await q.evaluate(() => {
+    const b = (s: string) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; };
+    return { menu: b('#hud-menu'), brand: b('#hud-brand'), win: b('#hud-window') };
+  });
+  const bottom = Math.ceil(Math.max(...[boxes.menu, boxes.brand, boxes.win].map((r) => (r ? r.y + r.h : 0)))) + 2;
+  const png = await q.screenshot({ clip: { x: 0, y: 0, width: q.viewportSize()!.width, height: bottom } });
+  writeFileSync(`${SHOTS}/header-ink-${q.viewportSize()!.width}.png`, png);
+  const shot = png.toString('base64');
+  return q.evaluate(async ({ shot, boxes }) => {
+    const image = new Image(); image.src = `data:image/png;base64,${shot}`; await image.decode();
+    const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true })!; context.drawImage(image, 0, 0);
+    const scale = image.width / innerWidth;
+    const ink = (box: { x: number; y: number; w: number; h: number } | null) => {
+      if (!box) return null;
+      const x0 = Math.round(box.x * scale), y0 = Math.round(box.y * scale), w = Math.round(box.w * scale), h = Math.round(box.h * scale);
+      const d = context.getImageData(x0, y0, w, h).data;
+      const lum = (i: number) => Math.max(d[i]!, d[i + 1]!, d[i + 2]!);
+      const all: number[] = [];
+      for (let i = 0; i < d.length; i += 4) all.push(lum(i));
+      const sorted = [...all].sort((a, b) => a - b);
+      const min = Math.round(12 * scale * scale);
+      const lo = sorted[0]!, hi = sorted[Math.max(0, sorted.length - min)]!;
+      if (hi - lo < 20) return null;
+      const cut = lo + (hi - lo) / 2;
+      // Label the bright patches (4-connected) and keep the ones of glyph size.
+      const seen = new Uint8Array(w * h);
+      let l = w, r = -1, t = h, bt = -1;
+      for (let start = 0; start < w * h; start++) {
+        if (seen[start] || all[start]! < cut) continue;
+        const patch: number[] = [start]; seen[start] = 1;
+        for (let k = 0; k < patch.length; k++) {
+          const at = patch[k]!, x = at % w, y = (at - x) / w;
+          for (const n of [x > 0 ? at - 1 : -1, x < w - 1 ? at + 1 : -1, y > 0 ? at - w : -1, y < h - 1 ? at + w : -1]) {
+            if (n >= 0 && !seen[n] && all[n]! >= cut) { seen[n] = 1; patch.push(n); }
+          }
+        }
+        if (patch.length < min) continue;
+        for (const at of patch) { const x = at % w, y = (at - x) / w; l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); bt = Math.max(bt, y); }
+      }
+      if (r < 0) return null;
+      return { l: (x0 + l) / scale, r: (x0 + r + 1) / scale, mid: (y0 + (t + bt + 1) / 2) / scale };
+    };
+    return { w: innerWidth, menu: ink(boxes.menu), brand: ink(boxes.brand), win: ink(boxes.win) };
+  }, { shot, boxes });
+};
+const paintedChecks = (at: string, ink: Awaited<ReturnType<typeof paintedInk>>) => {
+  const { menu, brand, win } = ink;
+  check(`${at}: (picture) the mark's ink ends as far from the right edge as the menu glyph's starts from the left`, !!menu && !!brand && Math.abs((ink.w - brand.r) - menu.l) <= 1.5, `${brand ? (ink.w - brand.r).toFixed(1) : '?'} vs ${menu?.l.toFixed(1)}`);
+  check(`${at}: (picture) the mark and the menu glyph share one centre line`, !!menu && !!brand && Math.abs(brand.mid - menu.mid) <= 1.5, `${brand?.mid.toFixed(1)} vs ${menu?.mid.toFixed(1)}`);
+  check(`${at}: (picture) the full-screen glyph ends on the mark`, !win || (!!brand && Math.abs(win.r - brand.r) <= 1.5), `${win?.r.toFixed(1)} vs ${brand?.r.toFixed(1)}`);
+};
+headerChecks('1920 x 1080', await header(p), 1.2);
+paintedChecks('1920 x 1080', await paintedInk(p));
+
 await p.keyboard.press('h'); await p.waitForTimeout(700);
 check('H opens How to play', await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.sheet, #futasaku-glass')].some((s) => !s.hidden && s.getClientRects().length)));
 await p.keyboard.press('Escape'); await p.waitForTimeout(700);
@@ -230,11 +357,35 @@ const legend = await p.evaluate(() => document.querySelector<HTMLElement>('#shee
 check('the pause menu\'s key legend shows H and Esc', /\bH\b/.test(legend) && /\bESC\b/i.test(legend), legend);
 const pauseKey = await visibleId('#sheet-menu .btn:not(.link)');
 if (pauseKey) {
-  await p.hover(pauseKey); await p.waitForTimeout(300);
+  await hoverSettled(pauseKey);
   check('a pause menu key warms under the mouse', (await shadow(pauseKey)).includes('999px'), pauseKey);
 }
 await p.screenshot({ path: `${SHOTS}/pause.png` });
 await p.close();
+
+// ---------------------------------------------------------------- a 2560 x 1440 monitor: the header at full size
+const big = await browser.newPage({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 1 });
+await open(big);
+await leaveFor(big, `${fixture.origin}/?seed=219682080`);
+await big.waitForFunction(() => document.querySelector('#hand [data-card]'), null, { timeout: 30000 });
+await big.waitForTimeout(1500);
+const bigHead = await header(big);
+headerChecks('2560 x 1440', bigHead, 1.5);
+paintedChecks('2560 x 1440', await paintedInk(big));
+// The bigger keys never sit on the board: neither the menu key nor the full-screen key overlaps the
+// tiles' box (the menu key is now taller than the gap above the board, so it sits BESIDE the board).
+const clash = await big.evaluate(() => {
+  const tiles = document.querySelector('#board-wrap .l-base')?.getBoundingClientRect();
+  if (!tiles) return 'no tiles';
+  return ['#hud-menu', '#hud-window'].map((s) => {
+    const k = document.querySelector(s)?.getBoundingClientRect();
+    const hit = !!k && k.width > 0 && k.left < tiles.right - 0.5 && k.right > tiles.left + 0.5 && k.top < tiles.bottom - 0.5 && k.bottom > tiles.top + 0.5;
+    return hit ? `${s} [${Math.round(k!.left)},${Math.round(k!.top)},${Math.round(k!.right)},${Math.round(k!.bottom)}] on tiles [${Math.round(tiles.left)},${Math.round(tiles.top)},${Math.round(tiles.right)},${Math.round(tiles.bottom)}]` : '';
+  }).filter(Boolean).join('; ');
+});
+check('2560 x 1440: the bigger header keys sit clear of the board', clash === '', clash);
+await big.screenshot({ path: `${SHOTS}/header-2560.png`, clip: { x: 0, y: 0, width: 2560, height: 240 } });
+await big.close();
 
 // ---------------------------------------------------------------- a phone: nothing changed
 const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
@@ -248,7 +399,7 @@ check('phone: keys keep their look', !phoneRest.includes('999px'));
 const phoneRows = await phone.evaluate(() => [...document.querySelectorAll<HTMLElement>('#sheet-settings .sheet-body h3, #sheet-settings .sheet-body .row')]
   .filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none').map((e) => e.id || e.textContent!.trim()));
 check('phone: Settings keeps its PHONE group and shows no Display group', phoneRows.some((r) => /^phone/i.test(r)) && !phoneRows.includes('settings-keys') && !phoneRows.includes('fullscreen-row'), phoneRows.join(','));
-await phone.goto(`${fixture.origin}/?seed=219682080`);
+await leaveFor(phone, `${fixture.origin}/?seed=219682080`);
 await phone.waitForFunction(() => document.querySelector('#hand [data-card]'), null, { timeout: 30000 });
 check('phone: a match shows no plate', await phone.evaluate(() => { const el = document.getElementById('match-plate'); return !el || getComputedStyle(el).display === 'none'; }));
 await phone.close();

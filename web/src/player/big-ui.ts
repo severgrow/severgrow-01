@@ -59,7 +59,22 @@ export const zoomOf = (el: Element): number => {
 export const mountBigUi = (): void => {
   const root = document.documentElement;
   let last = 0;
+  let lastSize = 0;
   const apply = () => {
+    // THE SIZE FACTOR (Steam pass D5): the same number, published in every engine, for things sized
+    // in pixels rather than zoomed (the match header, big-ui.css). Sizes are measured as drawn
+    // everywhere, Safari included, so this one needs no engine check.
+    const size = bigUiScale(innerWidth, innerHeight);
+    if (size !== lastSize) {
+      lastSize = size;
+      if (size > 1) {
+        root.style.setProperty('--big-size', String(size));
+        root.dataset.bigSize = '';
+      } else {
+        root.style.removeProperty('--big-size');
+        delete root.dataset.bigSize;
+      }
+    }
     const k = bigUiFactor(innerWidth, innerHeight, zoomMeasuredAsDrawn());
     if (k === last) return;
     last = k;

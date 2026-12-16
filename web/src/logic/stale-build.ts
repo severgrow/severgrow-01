@@ -25,6 +25,39 @@ export const shouldReloadForStaleBuild = (store: SessionLike | null, now: number
   }
 };
 
+/**
+ * LEAVING IS NOT A FAILURE (desktop pass, 2026-12-16). WebKit cancels a page's loads the moment the
+ * player navigates away and reports each cancelled lazy part as a failed load, BEFORE the page is
+ * hidden; an immediate reload then took the navigation over (measured on WebKit: 2 of 8 menu ->
+ * match navigations ended on `?_fresh=`, so Safari's Back could land on the game again). So a
+ * recovery waits this long and only happens if the page is still here. index.html's startup
+ * recovery keeps the same rule in ES5 (it runs before any module).
+ */
+export const LEAVE_GRACE_MS = 600;
+
+/**
+ * Run `go` after the grace unless the page is left meanwhile (pagehide). A page that was left and
+ * comes back from the back-forward cache recovers then (its failed part is still missing). Runs at
+ * most once and removes its listeners when it does.
+ */
+export const reloadUnlessLeaving = (win: Window, go: () => void, grace = LEAVE_GRACE_MS): void => {
+  let left = false;
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    win.clearTimeout(timer);
+    win.removeEventListener('pagehide', onHide);
+    win.removeEventListener('pageshow', onShow);
+    go();
+  };
+  const onHide = () => { left = true; };
+  const onShow = (event: Event) => { if (left && (event as PageTransitionEvent).persisted) finish(); };
+  win.addEventListener('pagehide', onHide);
+  win.addEventListener('pageshow', onShow);
+  const timer = win.setTimeout(() => { if (!left) finish(); }, grace);
+};
+
 /** Listen for a stale build's failed lazy load and recover by reloading once. */
 export const installStaleBuildReload = (win: Window = window): void => {
   win.addEventListener('vite:preloadError', (event) => {
@@ -36,6 +69,6 @@ export const installStaleBuildReload = (win: Window = window): void => {
     // saved page that named the missing files (public/futa04-sw.js).
     const next = new URL(win.location.href);
     next.searchParams.set('_fresh', String(Date.now()));
-    win.location.replace(next.href);
+    reloadUnlessLeaving(win, () => win.location.replace(next.href));
   });
 };

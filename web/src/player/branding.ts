@@ -177,14 +177,26 @@ export function mountBranding() {
     const stroke = parseFloat(getComputedStyle(path).strokeWidth) || 0;
     const ink = (path.getBBox().height + stroke) * Math.hypot(matrix.c, matrix.d);
     if (!(ink > 8)) return;
-    root.setProperty('--futasaku-logo-height', `${ink * 1.82}px`);
-    const inkTop = path.getBoundingClientRect().top - stroke * Math.hypot(matrix.c, matrix.d) / 2;
-    root.setProperty('--futasaku-logo-top', `${Math.max(0, inkTop)}px`);
+    const height = ink * 1.82;
+    root.setProperty('--futasaku-logo-height', `${height}px`);
+    const half = stroke * Math.hypot(matrix.c, matrix.d) / 2;
+    const box = path.getBoundingClientRect();
+    // THE DESKTOP HEADER (Steam pass D5, owner 2026-12-16: "everything looks intentional"): on a
+    // computer the mark mirrors the menu glyph, its ink on the glyph's centre line (the wordmark's ink
+    // sits in the middle of its box) and as far from the right edge as the glyph's ink is from the
+    // left (branding.css). Elsewhere its top stays on the glyph's ink top, as it always was. Whatever
+    // lines up with the mark reads this one top.
+    const mirrored = document.documentElement.dataset.quad === '1';
+    const top = mirrored ? box.top + box.height / 2 - height / 2 : box.top - half;
+    root.setProperty('--futasaku-logo-top', `${Math.max(0, top)}px`);
+    root.setProperty('--futasaku-menu-ink-left', `${Math.max(0, box.left - half)}px`);
   };
   alignBrand = align;
   if (menuIcon) {
     new ResizeObserver(align).observe(menuIcon);
     new MutationObserver(align).observe(menuIcon, { childList: true, subtree: true });
+    // Into or out of the desktop quarters: the mark changes how it lines up (above).
+    new MutationObserver(align).observe(document.documentElement, { attributes: true, attributeFilter: ['data-quad'] });
   }
   window.addEventListener('resize', align);
   requestAnimationFrame(align);

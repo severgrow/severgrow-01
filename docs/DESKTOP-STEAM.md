@@ -137,6 +137,33 @@ in `main.ts`; checked by `web/tests/desk-settings.test.ts` and `desktop-input(-i
 - The key list lives in `src/strings.ts` (`KEYS_SHEET`); a test fails if a match key is added to
   `play-keys.ts` without a line here.
 
+**D5 (2026-12-16): sharp at any size.** Checked by `web/tests/big-ui.test.ts`, `branding.test.ts`,
+`sharp-art.test.ts` and `desktop-input(-ios)`.
+- **The header grows, and mirrors** (owner: "on desktop logo, menu button, etc could be bigger ...
+  a lot of amazing alignment and symmetry wherever possible, everything looks intentional"). One
+  factor, `--head-k`: the screen's big-screen factor in every engine (`big-ui.ts` publishes
+  `--big-size` even where Safari keeps the zoom off), a quarter more on a computer. The menu key is
+  55 px on a laptop, 66 px at 1920 x 1080 and 82 px at 2560 x 1440 and 4K (44 px before); the logo
+  follows the menu glyph's ink (27, 33 and 41 px tall) and the full-screen key grows with them.
+  On a computer the two corners mirror: the logo's INK ends as far from the right edge as the menu
+  glyph's ink starts from the left, both share one centre line, and the full-screen glyph under the
+  logo ends on the same line as the logo. `desktop-input` measures all three on the picture itself
+  (within 1.5 px) at 1920 and 2560, in Chromium and WebKit, and checks that the bigger keys sit clear
+  of the board. A phone's header is unchanged: every rule is behind the desktop layout.
+- **Sharper tile art on sharp screens.** `scripts/build-forest-ash.py --sharp` cuts a second set of
+  every sprite (tiles, homes, stones) at 1.5x from the same source art, never past the source (Water
+  is 1.44x), and the five grounds up to 1.5x where the source has the pixels (Cocoa's source allows
+  only 1.06x). 90 files, 1.9 MB, used only when the SCREEN has at least 1600 device pixels on its
+  short side (a Retina laptop, a 1440p or 4K monitor): `ui/sharp-art.ts` picks once per page. A
+  phone and a 1080p monitor load exactly the files they loaded before. The board places them in the
+  same boxes (`preserveAspectRatio: 'none'`), so nothing moves; only the detail improves.
+
+**Found on the way: in Safari, leaving the game could bounce back to it.** WebKit reports the
+downloads it cancels when the player navigates away as failed loads, and the game's "reload once onto
+the current build" recovery then took the navigation over (2 or 3 of 6 times in a probe). The recovery
+now waits 0.6 s and only reloads if the page is still here (`logic/stale-build.ts`, index.html;
+measured in the performance doc, 2026-12-16).
+
 **Found on the way: Safari measures zoomed boxes differently.** WebKit reports a box inside a
 CSS-zoomed surface divided by the zoom (a 44px key in a 1.2 column reads 44px, drawn 53px), where
 Chromium and Firefox report it as drawn. The big-screen zoom (`big-ui.ts`, Final-20) measures and
@@ -154,3 +181,20 @@ zoom. The check is made by measuring, so it switches on by itself when WebKit ch
   Steamworks. That needs a Steamworks account (USD 100 per game) and decisions on price and
   store page. Nothing here does that yet; everything above makes the game ready for it.
 - **A soft hover sound** on keys, as many PC games have. Off unless you want it.
+
+## Queued after this pass (owner, 2026-12-16: "queue those yeah")
+
+Twelve finishing touches, to start once D6, D7 and the final checks are done:
+
+1. Stereo sound: a sound comes from where it happens on the board.
+2. Smooth on 4K and 144 Hz: the Planet's drawing pixels get a cap (fits D7).
+3. One light for everything: shadows and highlights agree on one direction.
+4. A card lifts with a real shadow when picked.
+5. Light moving over a card under the mouse (foil sheen; hover only).
+6. The Planet's sun follows the real clock.
+7. Never lose a tap: check what already exists, Blitz first.
+8. A small move before and after: card dip, tile bounce, a tree's single sway.
+9. Hand-drawn Bomb and Blast frames: needs new art, the owner's call.
+10. One colour grade across all eight sets.
+11. Readability check in greyscale, on a phone and at 4K, with the colour-blind board.
+12. Optional evening warmth.
