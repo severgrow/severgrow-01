@@ -7,6 +7,7 @@
 // whatever the font, the screen or the text size. The gap between them is a fixed share of that
 // width. The planet module reads `lockupBox()` and centres its globe on the pair.
 import { measureAtRestWithin } from '../ui/at-rest.js';
+import { zoomOf } from './big-ui.js';
 
 const GAP_SHARE = .075;
 /** The home PAINT viewBox, cropped to `#approved-geometry` (x 27..2022, y 59..624). The brush fills the box. */
@@ -80,10 +81,13 @@ export const mountPlanetLockup = (): void => {
   const fit = () => {
     const box = inkBox(title);
     if (!(box.width > 0)) return;
-    logo.style.setProperty('--lockup-w', `${box.width.toFixed(2)}px`);
+    // Measured in screen pixels, written inside the menu column: on a big monitor that column is
+    // zoomed (player/big-ui.ts), so the lengths are divided back by its factor.
+    const z = zoomOf(logo);
+    logo.style.setProperty('--lockup-w', `${(box.width / z).toFixed(2)}px`);
     logo.style.translate = '0 0';
     const at = logo.getBoundingClientRect();
-    const shift = box.left - at.left;
+    const shift = (box.left - at.left) / z;
     logo.style.translate = `${shift.toFixed(2)}px 0`;
   };
   // THE WHOLE GROUP SITS IN THE MIDDLE (owner, 2026-11-04: "There should be the same amount of space on
@@ -106,7 +110,8 @@ export const mountPlanetLockup = (): void => {
     next = Math.max(EDGE - contentTop, Math.min(vh - EDGE - contentBottom, next));
     if (!Number.isFinite(next) || Math.abs(next - shift) < .5) return;
     shift = next;
-    inner.style.translate = `0 ${shift.toFixed(1)}px`;
+    // `shift` is in screen pixels; the column's own translate is drawn at its zoom (big-ui.ts).
+    inner.style.translate = `0 ${(shift / zoomOf(inner)).toFixed(1)}px`;
   };
   // Measured as the menu will REST: its arrival animates the logo and the keys, and a reading taken
   // mid-arrival (on the way back from Play) left the whole column 14 px low, so the planet, which is

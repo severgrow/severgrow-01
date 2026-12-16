@@ -10,6 +10,7 @@
 import type { PracticeStreaks, PracticeTier } from '../../../server/src/streaks/rules.js';
 import { isStreakTier } from '../../../server/src/streaks/rules.js';
 import css from './practice-streak-keys.css?inline';
+import { zoomOf } from '../player/big-ui.js';
 
 const CSS = css;
 
@@ -112,7 +113,8 @@ export const paintPracticeStreakKeys = (grid: HTMLElement, streaks: PracticeStre
   // Measured on every paint (the screen opening, a streak changing) and once the fonts settle.
   const fit = () => {
     const words = legend.querySelectorAll<HTMLElement>(':scope > span');
-    const width = Math.max(0, ...Array.from(words, (w) => w.getBoundingClientRect().width));
+    // Screen pixels, written inside the (big-monitor zoomed) levels column: divide the zoom back out.
+    const width = Math.max(0, ...Array.from(words, (w) => w.getBoundingClientRect().width)) / zoomOf(grid);
     if (width > 0) grid.style.setProperty('--streak-col', `${Math.ceil(width * 100) / 100}px`);
   };
   fit();

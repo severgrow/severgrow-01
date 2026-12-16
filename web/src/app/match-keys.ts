@@ -28,7 +28,7 @@ import type { Session } from '../logic/session.js';
 import { chooseSoundLevel, soundLevel } from '../logic/settings.js';
 import type { Settings } from '../logic/settings.js';
 import { undoIntent } from '../logic/undo.js';
-import { labelPlayKeys, playKeyAction, pressPlayKey } from './play-keys.js';
+import { escapeOpensMenu, labelPlayKeys, playKeyAction, pressPlayKey } from './play-keys.js';
 import { hexName } from '../names.js';
 import { getOnlineSession, isOnlineDuel } from '../online/duel-runtime.js';
 import { runRematch } from '../online/rematch.js';
@@ -57,6 +57,7 @@ export type MatchKeysHooks = {
   readonly blitzMatch: boolean;
   readonly bloomKindsForCard: (id: number) => { kinds: string[]; kind: string; label: string; count: number; }[];
   bloomMenu: boolean;
+  readonly bloomPick: readonly number[];
   readonly bloomStepBack: () => boolean;
   readonly board: BoardView;
   readonly busy: () => boolean;
@@ -65,6 +66,7 @@ export type MatchKeysHooks = {
   readonly cancelDraw: (msg?: string | null) => void;
   readonly cancelSel: () => void;
   readonly canReplayLastTurn: () => boolean;
+  readonly cardPinned: boolean;
   readonly closeFinishResult: (instant?: boolean) => void;
   readonly coach: CoachProgress;
   coachWhyOpen: boolean;
@@ -692,7 +694,11 @@ export function mountMatchKeys(app: MatchKeysHooks) {
       else if (busy()) fastForward();
       // Esc first stops the shape being painted; again, it cancels the bloom
       else if (drawCombo() && (app.draw.shape.length || app.draw.desk.phase === 'live' || app.draw.ptr)) cancelDraw();
-      else cancelSel();
+      // Nothing left to cancel: Esc opens the match menu, as the phone's Back does (app-back.ts).
+      else if (app.session && !$('game').hidden && !e.defaultPrevented && escapeOpensMenu({ sel: app.session.sel, bloomPick: app.bloomPick, inspectKey: app.inspectKey, cardPinned: app.cardPinned })) {
+        labelPlayKeys();
+        $('hud-menu').click();
+      } else cancelSel();
       return;
     }
     if (app.openSheet || !app.session || $('game').hidden) return;

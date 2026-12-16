@@ -3,7 +3,7 @@
 // that every cockpit key says its shortcut to the browser and to screen readers.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PLAY_KEYS, playKeyAction } from '../src/app/play-keys';
+import { escapeOpensMenu, PLAY_KEYS, playKeyAction } from '../src/app/play-keys';
 
 const plain = { ctrlKey: false, metaKey: false, altKey: false };
 
@@ -38,4 +38,25 @@ describe('play keys', () => {
     expect(src).toContain('playKeyAction(');
     expect(src).toContain('labelPlayKeys(');
   });
+
+  // Desktop: Esc with nothing left to cancel opens the match menu, as the phone's Back already does
+  // (platform/app-back.ts presses #hud-menu). Anything picked is cancelled first.
+  it('Esc opens the match menu only when nothing is picked', () => {
+    const clear = { sel: { card: null, hex: null, kind: null }, bloomPick: [], inspectKey: null, cardPinned: false };
+    expect(escapeOpensMenu(clear)).toBe(true);
+    expect(escapeOpensMenu({ ...clear, sel: { ...clear.sel, card: 2 } })).toBe(false);
+    expect(escapeOpensMenu({ ...clear, sel: { ...clear.sel, hex: '0,0' } })).toBe(false);
+    expect(escapeOpensMenu({ ...clear, sel: { ...clear.sel, kind: 'sprout' } })).toBe(false);
+    expect(escapeOpensMenu({ ...clear, bloomPick: ['0,0'] })).toBe(false);
+    expect(escapeOpensMenu({ ...clear, inspectKey: '1,2' })).toBe(false);
+    expect(escapeOpensMenu({ ...clear, cardPinned: true })).toBe(false);
+  });
+
+  it('the match menu key says Escape, and the match uses the rule', () => {
+    const src = readFileSync(new URL('../src/app/match-keys.ts', import.meta.url), 'utf8');
+    expect(src).toContain('escapeOpensMenu(');
+    const keys = readFileSync(new URL('../src/app/play-keys.ts', import.meta.url), 'utf8');
+    expect(keys).toMatch(/#hud-menu[^\n]*Escape|Escape[^\n]*#hud-menu/);
+  });
 });
+

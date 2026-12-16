@@ -14,6 +14,22 @@ export const bigUiScale = (w: number, h: number): number => {
   return k <= 1 ? 1 : Math.floor(k * 50 + 1e-9) / 50;
 };
 
+/** The surfaces big-ui.css zooms. */
+export const BIG_UI_SURFACES = '.menu-inner, .levels-inner, .sheet, #gameover .go-card';
+
+/**
+ * How much `el` is zoomed by the big-monitor factor: 1 everywhere else. Code that MEASURES on screen
+ * (getBoundingClientRect: screen pixels) and WRITES a length back inside a zoomed surface must divide
+ * by this, or the zoom is applied twice (the menu's logo came out 1.44x too wide and the column sat
+ * low on a 2560x1300 window). `currentCSSZoom` where the browser has it, else the published factor.
+ */
+export const zoomOf = (el: Element): number => {
+  const own = (el as Element & { currentCSSZoom?: number }).currentCSSZoom;
+  if (typeof own === 'number' && own > 0) return own;
+  if (typeof el.closest !== 'function' || !el.closest(BIG_UI_SURFACES)) return 1;
+  return Number(document.documentElement.style.getPropertyValue('--big-ui')) || 1;
+};
+
 export const mountBigUi = (): void => {
   const root = document.documentElement;
   let last = 0;

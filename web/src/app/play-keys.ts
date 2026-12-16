@@ -27,7 +27,21 @@ export const pressPlayKey = (action: PlayKeyAction, root: ParentNode = document)
   return true;
 };
 
+/**
+ * Esc with nothing left to cancel opens the match menu, as the phone's Back already does
+ * (platform/app-back.ts presses #hud-menu). Anything picked, pinned or inspected is cancelled first.
+ */
+export const escapeOpensMenu = (s: {
+  sel: { card: unknown; hex: unknown; kind: unknown };
+  bloomPick: readonly unknown[];
+  inspectKey: unknown;
+  cardPinned: boolean;
+}): boolean => s.sel.card == null && s.sel.hex == null && s.sel.kind == null && !s.bloomPick.length && s.inspectKey == null && !s.cardPinned;
+
+/** The match menu key and the key that opens it from the keyboard. */
+const MENU_KEY = { selector: '#hud-menu', keys: ['Escape'] } as const;
+
 /** Announce each control's keys (aria-keyshortcuts). Cards 1-9 are numbered by the hand itself. */
 export const labelPlayKeys = (root: ParentNode = document): void => {
-  for (const { keys, selector } of PLAY_KEYS) root.querySelector(selector)?.setAttribute('aria-keyshortcuts', keys.join(' '));
+  for (const { keys, selector } of [...PLAY_KEYS, MENU_KEY]) root.querySelector(selector)?.setAttribute('aria-keyshortcuts', keys.join(' '));
 };

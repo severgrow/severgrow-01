@@ -66,3 +66,28 @@ describe('big-screen scale for menus, sheets and the result card', () => {
     expect(paneTilePx(660, 1060)).toBe(136);
   });
 });
+
+// Lengths measured on screen and written back inside a zoomed surface are divided by its zoom
+// (the menu lockup and the practice streak column were drawn 1.44x too big at 2560x1300 without it).
+describe('zoomOf', () => {
+  it('reads the browser\'s own effective zoom when it has one', async () => {
+    const { zoomOf } = await import('../src/player/big-ui');
+    expect(zoomOf({ currentCSSZoom: 1.44 } as unknown as Element)).toBe(1.44);
+  });
+  it('is 1 outside the zoomed surfaces, and for stand-ins without closest()', async () => {
+    const { zoomOf } = await import('../src/player/big-ui');
+    expect(zoomOf({ closest: () => null } as unknown as Element)).toBe(1);
+    expect(zoomOf({} as Element)).toBe(1);
+  });
+  it('falls back to --big-ui inside a zoomed surface', async () => {
+    const { zoomOf, BIG_UI_SURFACES } = await import('../src/player/big-ui');
+    const seen: string[] = [];
+    const prev = (globalThis as { document?: unknown }).document;
+    (globalThis as { document?: unknown }).document = { documentElement: { style: { getPropertyValue: () => '1.2' } } };
+    try {
+      expect(zoomOf({ closest: (s: string) => (seen.push(s), {}) } as unknown as Element)).toBe(1.2);
+      expect(seen).toEqual([BIG_UI_SURFACES]);
+    } finally { (globalThis as { document?: unknown }).document = prev; }
+  });
+});
+
