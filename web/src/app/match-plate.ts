@@ -15,6 +15,7 @@
 // up. At rest it is still text; a change rolls one drum wheel per changed digit and stops.
 import { CAMPAIGN, HEADER, OPP, PAUSE } from '../../../src/strings.js';
 import { renderCounterDrum } from '../ui/counter-drum.js';
+import { CHAT_COLUMN_EVENT, PLATE_RAISED_VAR, plateBesideChat, raisedPlateTop, type ChatColumn } from '../logic/desk-column.js';
 import './match-plate.css';
 
 export type TurnSide = 'you' | 'bot' | 'over';
@@ -96,10 +97,18 @@ export const mountMatchPlate = (): MatchPlate => {
   };
   const setText = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
 
+  /** The bottom of the raised place last published for the docked chat ('' = none). */
+  let raisedSaid = '';
+  const publishRaised = (value: string) => {
+    if (value === raisedSaid) return;
+    raisedSaid = value;
+    if (value) root.style.setProperty(PLATE_RAISED_VAR, value);
+    else root.style.removeProperty(PLATE_RAISED_VAR);
+  };
   let placing = 0;
   const place = () => {
     placing = 0;
-    if (!up()) return;
+    if (!up()) { publishRaised(''); return; }
     if (stale && last) { stale = false; match = undefined; paint(last); }
     // Read first, then write (one layout read per resize or cockpit move, never per frame).
     const box = document.getElementById('futa04-box')?.getBoundingClientRect();
@@ -114,13 +123,24 @@ export const mountMatchPlate = (): MatchPlate => {
     plate.removeAttribute('data-fit');
     const height = plate.offsetHeight;
     const fits = plateFits({ top, bottom }, height, AIR);
+    // THE COLUMN IS SHARED WITH THE OPEN MATCH CHAT (logic/desk-column.ts): above it the plate rises
+    // to the top of the column; the chat reads that raised place and starts under it.
+    const raised = raisedPlateTop(top);
+    const y = plate.dataset.chat === 'raised' ? raised + height / 2 : (top + bottom) / 2;
     plate.style.setProperty('--mp-x', `${Math.round(innerWidth * 0.75)}px`);
-    plate.style.setProperty('--mp-y', `${Math.round((top + bottom) / 2)}px`);
+    plate.style.setProperty('--mp-y', `${Math.round(y)}px`);
     if (!fits) plate.dataset.fit = '0';
+    publishRaised(fits ? `${Math.round(raised + height)}px` : '');
   };
   const schedule = () => { if (!placing) placing = requestAnimationFrame(place); };
   window.addEventListener('resize', schedule);
   window.addEventListener('futasaku:cockpit-moved', schedule);
+  window.addEventListener(CHAT_COLUMN_EVENT, (event) => {
+    const where = plateBesideChat((event as CustomEvent<ChatColumn>).detail);
+    if (where) plate.dataset.chat = where;
+    else plate.removeAttribute('data-chat');
+    schedule();
+  });
 
   function paint(p: PlatePaint): void {
     last = p;

@@ -151,6 +151,57 @@ check('a right-click cancels what is picked', was && !(await picked()), `picked 
 await p.mouse.click(side.x, side.y, { button: 'right' }); await p.waitForTimeout(400);
 check('a right-click never opens the match menu', await p.evaluate(() => !document.querySelector('#sheet-menu:not([hidden])')));
 
+// THE MATCH PLATE (D1): the right column's read-out, on the cockpit's axis, above the cockpit.
+type PlateRead = { shown: boolean; x: number; y: number; w: number; h: number; border: string; kicker: string;
+  you: string; bot: string; turn: string; side: string; cockpitTop: number; hudBottom: number; scoreYou: string; scoreBot: string };
+const plate = () => p.evaluate((): PlateRead => {
+  const el = document.getElementById('match-plate');
+  const r = el?.getBoundingClientRect();
+  const cs = el ? getComputedStyle(el) : null;
+  const t = (s: string) => el?.querySelector<HTMLElement>(s)?.textContent?.trim() ?? '';
+  return {
+    shown: !!el && cs!.display !== 'none' && !!r && r.width > 0,
+    x: r?.left ?? 0, y: r?.top ?? 0, w: r?.width ?? 0, h: r?.height ?? 0,
+    border: cs ? `${cs.borderTopWidth} ${cs.outlineStyle}` : '',
+    kicker: t('.mp-kicker'), you: t('.mp-you .mp-num'), bot: t('.mp-bot .mp-num'),
+    turn: el?.querySelector<HTMLElement>('.mp-turn')?.hidden ? '' : t('.mp-turn'),
+    side: el?.querySelector<HTMLElement>('.mp-turn')?.dataset.side ?? '',
+    cockpitTop: document.getElementById('futa04-box')?.getBoundingClientRect().top ?? 0,
+    hudBottom: Math.max(...['#hud', '#hud-rail', '#hud-brand'].map((q) => document.querySelector(q)?.getBoundingClientRect().bottom ?? 0)),
+    scoreYou: document.getElementById('score-you')?.textContent?.trim() ?? '',
+    scoreBot: document.getElementById('score-bot')?.textContent?.trim() ?? '',
+  };
+});
+const pl = await plate();
+check('the match plate shows on a 1920 x 1080 computer', pl.shown, JSON.stringify(pl));
+check('the plate sits in the right half, on the cockpit\'s axis', pl.x >= W / 2 && Math.abs(pl.x + pl.w / 2 - W * 0.75) <= 2, `${pl.x}+${pl.w}`);
+check('the plate is clear of the header and of the cockpit', pl.y >= pl.hudBottom && pl.y + pl.h <= pl.cockpitTop, `${pl.y}..${pl.y + pl.h} between ${pl.hudBottom} and ${pl.cockpitTop}`);
+check('the plate wears no frame', pl.border === '0px none', pl.border);
+check('the plate names the kind of match', /^Practice\b/.test(pl.kicker), pl.kicker);
+check('the plate says it is your turn, in your colour', pl.turn === 'Your turn' && pl.side === 'you', `${pl.turn} ${pl.side}`);
+check('the plate shows the match\'s scores', pl.you === pl.scoreYou && pl.bot === pl.scoreBot, `${pl.you}:${pl.bot} vs ${pl.scoreYou}:${pl.scoreBot}`);
+
+// A whole turn of mine, then the opponent's: the turn word follows, and the scores still agree.
+const idle = () => p.waitForFunction(() => { const h = (window as any).__severgrow; return h && !h.busy() && h.state()?.actor === 0; }, undefined, { timeout: 60_000 });
+const play = (code: string) => p.evaluate((c) => {
+  const h = (window as any).__severgrow;
+  const a = h.legal().find(new Function('a', `return ${c}`));
+  if (a) h.playFor(a, 0);
+  return !!a;
+}, code);
+await idle();
+for (const code of ["a.t==='Draw'", "a.t==='Sprout'", "a.t==='EndAct'", "a.t==='Discard'"]) {
+  await play(code); await p.waitForTimeout(400);
+  if (code !== "a.t==='Discard'") await idle();
+}
+const theirs = await p.waitForFunction(() => document.querySelector<HTMLElement>('#match-plate .mp-turn')?.dataset.side === 'bot', undefined, { timeout: 15_000 }).then(() => true, () => false);
+check('on the opponent\'s turn the plate says so, in their colour', theirs, (await plate()).turn);
+await idle(); await p.waitForTimeout(1500);
+const after = await plate();
+check('back on my turn the plate says so', after.side === 'you', after.turn);
+check('after the opponent\'s turn the plate\'s scores still agree with the match', after.you === after.scoreYou && after.bot === after.scoreBot, `${after.you}:${after.bot} vs ${after.scoreYou}:${after.scoreBot}`);
+await p.screenshot({ path: `${SHOTS}/match-plate.png` });
+
 await p.keyboard.press('h'); await p.waitForTimeout(700);
 check('H opens How to play', await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.sheet, #futasaku-glass')].some((s) => !s.hidden && s.getClientRects().length)));
 await p.keyboard.press('Escape'); await p.waitForTimeout(700);
@@ -174,6 +225,9 @@ await phone.tap('#menu-settings').catch(() => 0);
 await phone.waitForTimeout(900);
 check('phone: a tap shows no tooltip', await phone.evaluate(() => !document.querySelector('#desk-tip')));
 check('phone: keys keep their look', !phoneRest.includes('999px'));
+await phone.goto(`${fixture.origin}/?seed=219682080`);
+await phone.waitForFunction(() => document.querySelector('#hand [data-card]'), null, { timeout: 30000 });
+check('phone: a match shows no plate', await phone.evaluate(() => { const el = document.getElementById('match-plate'); return !el || getComputedStyle(el).display === 'none'; }));
 await phone.close();
 
 check('no page error', errors.length === 0, errors.join(' | ').slice(0, 300));

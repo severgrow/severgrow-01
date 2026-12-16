@@ -15,6 +15,9 @@
 #match-plate { display: none; }
 html.slim-hud[data-layout='side'][data-quad='1'] #match-plate:not([data-fit='0']) { display: grid; }
 html.futa04-tutorial #match-plate { display: none !important; }
+/* Beside the open match chat (logic/desk-column.ts): raised to the column's top (app/match-plate.ts
+   sets --mp-y), or, where the chat needs the whole column, out of sight but still measurable. */
+#match-plate[data-chat='away'] { visibility: hidden; }
 
 #match-plate {
   --mp-u: var(--q-control, 72px);
@@ -38,6 +41,8 @@ html.futa04-tutorial #match-plate { display: none !important; }
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
+  /* It glides up when the chat opens and back when it closes (one move, then still). */
+  transition: top var(--ix-open, 150ms) var(--ix-ease-open, ease-out);
 }
 #match-plate p { margin: 0; }
 #match-plate .mp-kicker,
@@ -88,6 +93,8 @@ html.futa04-tutorial #match-plate { display: none !important; }
 #match-plate .mp-turn[data-side='over'] { color: var(--c-muted, #aaa8a3); }
 
 @media (prefers-reduced-motion: reduce) {
+  #match-plate { transition: none; }
   #match-plate .mp-turn { transition: none; }
 }
+html.reduce-motion #match-plate { transition: none; }
 html.reduce-motion #match-plate .mp-turn { transition: none; }

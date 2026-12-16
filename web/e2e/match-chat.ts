@@ -828,7 +828,7 @@ try {
     // (A string, so the runner's name helpers never reach the page.)
     const settledMs = await visual.evaluate<number>(`new Promise((done) => {
       const t0 = performance.now();
-      const read = () => ['.match-chat-panel', '#futa04-box', '#match-chat-toggle'].map((s) => {
+      const read = () => ['.match-chat-panel', '#futa04-box', '#match-chat-toggle', '#match-plate'].map((s) => {
         const r = document.querySelector(s)?.getBoundingClientRect();
         return r ? [r.left, r.top, r.width, r.height].map(Math.round).join(',') : '-';
       }).join('|');
@@ -916,6 +916,20 @@ try {
         }),
         glass: getComputedStyle(document.querySelector('.match-chat-panel')!)
           .backgroundColor,
+        // THE COLUMN IS SHARED WITH THE MATCH PLATE (owner, 2026-12-16; logic/desk-column.ts): the
+        // open docked chat sits under the raised plate, or the plate steps aside. Never on top of it.
+        plateShown: (() => {
+          const el = document.getElementById('match-plate');
+          const cs = el ? getComputedStyle(el) : null;
+          return !!el && cs!.display !== 'none' && cs!.visibility !== 'hidden';
+        })(),
+        plateClear: (() => {
+          const el = document.getElementById('match-plate');
+          const cs = el ? getComputedStyle(el) : null;
+          if (!el || cs!.display === 'none' || cs!.visibility === 'hidden') return true;
+          const r = el.getBoundingClientRect();
+          return r.bottom <= p.top - 7 && r.top >= 0;
+        })(),
       };
     });
     if (Object.values(geometry).some((v) => v === false)) {
@@ -955,6 +969,10 @@ try {
         geometry.cockpitKey &&
         geometry.hardware &&
         geometry.targets,
+    );
+    check(
+      `${width}×${height}: the open chat never covers the match plate${width === 1920 ? ' (which stays in view, above it)' : ''}`,
+      geometry.plateClear && (width !== 1920 || geometry.plateShown),
     );
     check(
       `${width}×${height}: actual shared dark-glass recipe`,

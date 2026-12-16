@@ -14,6 +14,7 @@ import { chatDraftStore } from './draft-store.js';
 import { CHAT_CSS } from './style.js';
 import { ICONS } from '../../ui/icons.js';
 import { createChatMotion } from './motion.js';
+import { CHAT_COLUMN_EVENT, PLATE_RAISED_VAR, dockedChatTop, type ChatColumn } from '../../logic/desk-column.js';
 
 /** Nonmodal instrument panel: board remains playable. No document scroll or focus steal on arrival. */
 export const mountMatchChat = (o: {
@@ -313,6 +314,17 @@ export const mountMatchChat = (o: {
   let panelOpen = false,
     lastUnread = 0,
     lastSequence = 0;
+  // Where the open docked chat sits beside the match plate (logic/desk-column.ts): told only on a change.
+  let underPlate = false,
+    columnSaid = 'false|false';
+  function announceColumn(closing = false) {
+    const open = !closing && panelOpen && root.dataset.desktopDocked === 'true';
+    const detail: ChatColumn = { open, underPlate: open && underPlate };
+    const said = `${detail.open}|${detail.underPlate}`;
+    if (said === columnSaid) return;
+    columnSaid = said;
+    window.dispatchEvent(new CustomEvent(CHAT_COLUMN_EVENT, { detail }));
+  }
   let lastPreview = '',
     lastMessages = '',
     lastAnnouncement = '',
@@ -349,6 +361,7 @@ export const mountMatchChat = (o: {
       panel.inert = !s.open;
       panel.setAttribute('aria-hidden', String(!s.open));
       motion.visible(panel, s.open);
+      announceColumn();
     }
     toggle.setAttribute('aria-expanded', String(s.open));
     dot.hidden = s.unread === 0 || s.muted || s.blocked;
@@ -714,11 +727,17 @@ export const mountMatchChat = (o: {
       horizontalRoom >= 260 &&
       cockpitTop - desktopTop - 8 >= 180;
     root.dataset.desktopDocked = String(Boolean(docked));
+    underPlate = false;
     if (docked && area) {
       const center = area.left + area.width / 2;
       const width = Math.min(480, area.width, horizontalRoom);
       const left = center - width / 2;
-      top = desktopTop;
+      // THE COLUMN IS SHARED WITH THE MATCH PLATE (logic/desk-column.ts, owner 2026-12-16): the chat
+      // starts under the plate's raised place when it still keeps its reading room.
+      const raised = parseFloat(document.documentElement.style.getPropertyValue(PLATE_RAISED_VAR));
+      const column = dockedChatTop(desktopTop, cockpitTop, Number.isFinite(raised) ? raised : null);
+      top = column.top;
+      underPlate = column.underPlate;
       available = cockpitTop - top - 8;
       root.style.setProperty('--chat-left', `${left}px`);
       root.style.setProperty('--chat-width', `${width}px`);
@@ -761,6 +780,7 @@ export const mountMatchChat = (o: {
     root.dataset.keyboard = String(keyboard);
     root.style.setProperty('--chat-top', `${offset + top}px`);
     root.style.setProperty('--chat-height', `${Math.max(120, available)}px`);
+    announceColumn();
     if (followLatest && ctl.state().open) log.scrollTop = log.scrollHeight;
     refreshCaret();
   };
@@ -779,7 +799,7 @@ export const mountMatchChat = (o: {
       page.dataset.layout,
       page.dataset.thumb,
       // The corner badge's own box is part of the chat's placement now: the panel starts below it.
-      ...['--side-dock-shift', '--dock-w', '--dock-h', '--futasaku-logo-top', '--futasaku-logo-height'].map((k) =>
+      ...['--side-dock-shift', '--dock-w', '--dock-h', '--futasaku-logo-top', '--futasaku-logo-height', PLATE_RAISED_VAR].map((k) =>
         page.style.getPropertyValue(k),
       ),
     ].join('|');
@@ -823,6 +843,7 @@ export const mountMatchChat = (o: {
       if (layoutFrame !== null) cancelAnimationFrame(layoutFrame);
       window.visualViewport?.removeEventListener('resize', viewport);
       window.visualViewport?.removeEventListener('scroll', viewport);
+      announceColumn(true);
       root.remove();
       preview.remove();
       toggle.remove();
