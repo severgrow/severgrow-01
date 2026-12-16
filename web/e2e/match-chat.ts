@@ -932,7 +932,8 @@ try {
         })(),
       };
     });
-    if (Object.values(geometry).some((v) => v === false)) {
+    // (plateShown is false wherever no plate belongs, a phone among them: not an alignment failure.)
+    if (Object.entries(geometry).some(([k, v]) => k !== 'plateShown' && v === false)) {
       console.log('CHAT_GEOMETRY', width, height, geometry);
       await visual.screenshot({
         path: `${out}/alignment-failure-${width}.png`,
