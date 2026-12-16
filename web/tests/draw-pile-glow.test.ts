@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { desktopInstrument } from '../src/logic/layout.js';
 import { mainSource } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -78,14 +79,20 @@ describe('the drawn piles are 8% bigger, without eating the middle control colum
     expect(clearance(128)).toBeLessThan(4);
   });
 
+  // The desktop's cockpit is no longer one 1500 px step (232 px for 88 px piles) but the desktop
+  // instrument, sized with the screen (Final-20, owner 2026-12-16: big screens; logic/layout.ts
+  // desktopInstrument). The promise is the same at every size: the drawn piles keep the desktop's own
+  // larger margin from the middle column, and the plain pile pair could not.
   it('the wide desktop reserves it too, and keeps its own larger margin', () => {
-    const slot = Number(/\[data-layout='side'\]\[data-step='draw'\] \.dock > #futa04-box \{[^}]*--box-piles:([\d.]+)px/.exec(cockpit)?.[1]);
-    const widePile = Number(/--box-pile:(\d+)px/.exec(cockpit)?.[1]);
-    expect(slot).toBe(232);
-    expect(widePile).toBe(88);
-    const wide = (boxPiles: number) => boxPiles - widePile - 18 + 6 - widePile * scale;
-    expect(wide(slot)).toBeGreaterThanOrEqual(21);
-    expect(wide(224)).toBeLessThan(16);
+    expect(cockpit).toMatch(/\[data-quad='1'\]\[data-step='draw'\] \.dock > #futa04-box \{[^}]*--box-piles:var\(--q-piles-draw/);
+    expect(cockpit).toMatch(/--box-pile:var\(--q-pile/);
+    const wide = (boxPiles: number, widePile: number) => boxPiles - widePile - 18 + 6 - widePile * scale;
+    expect(wide(232, 88)).toBeGreaterThanOrEqual(21);
+    for (const [w, h] of [[1024, 768], [1280, 720], [1440, 900], [1536, 864], [1920, 1080], [2560, 1440], [3840, 2160]] as const) {
+      const k = desktopInstrument({ w, h });
+      expect(wide(k.pilesDraw, k.pile), `${w}x${h}`).toBeGreaterThanOrEqual(21);
+      expect(wide(2 * k.pile + 8, k.pile), `${w}x${h} without the reservation`).toBeLessThan(16);
+    }
   });
 
   it('the hand-alignment travel reserves the swell it now has', () => {

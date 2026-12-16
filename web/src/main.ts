@@ -2244,11 +2244,11 @@ else if (params.get('tutorial') === '1' || params.get('tutorial') === 'pro') {
     : 0;
   startTutorial(chapter);
 } else if (Number.isSafeInteger(urlSeed) && urlSeed > 0) startGame(urlSeed);
-else {
-  showScreen('menu');
-  // The installed app's icon shortcuts (./?open=practice|online|planet; app/launch-shortcuts.ts).
+else showScreen('menu');
+// Only when the boot painted the menu: the installed app's icon shortcuts (./?open=practice|online|planet;
+// app/launch-shortcuts.ts) and the winter touch, 1 December to 6 January (player/winter.ts).
+if (!$('menu').hidden) {
   mountLaunchShortcuts(params);
-  // The winter touch, 1 December to 6 January (player/winter.ts): one light snowfall, a frost light.
   mountWinter(params);
 }
 // One background read on boot: a signed-in account's place comes from the server (a guest never

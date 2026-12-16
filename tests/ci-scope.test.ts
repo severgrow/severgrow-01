@@ -192,7 +192,8 @@ describe('the workflows use it', () => {
     // 34 since 2026-12-13: light-kit joined (the shadow and light pass: keys lit from above, fields recessed, windows untouched).
     // 36 since 2026-12-14: sphere-warm and sphere-warm-ios joined (the planet's ground worked out while the game downloads).
     // 37 since 2026-12-15: app-back joined (Android's Back button inside the app).
-    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(37);
+    // 39 since 2026-12-16: desktop-input and desktop-input-ios joined (the desktop's mouse and keys).
+    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(39);
     // 22 since 2026-12-05: tap-budget joined (redraws and page changes per tap, performance pass).
     // 23 since 2026-12-14: online-no-answer joined (no online key is silent when the server fails).
     expect(job(ci, 'browser-release').match(/- \{ suite: /g)?.length).toBe(23);

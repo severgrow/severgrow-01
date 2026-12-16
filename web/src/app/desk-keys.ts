@@ -61,9 +61,16 @@ export const typingTarget = (t: FocusDesc): boolean =>
 export const deskEscapeGoesBack = (s: { inMatch: boolean; layerOpen: boolean; handled: boolean; typing: boolean }): boolean =>
   !s.inMatch && !s.layerOpen && !s.handled && !s.typing;
 
-/** A change that cannot be a window answering Esc: decoration (inside an aria-hidden part, such as the
- *  board's idle tip, which reacts to every key) changing anything but its own visibility. */
-export const decorativeChange = (attr: string | null, insideHidden: boolean): boolean => insideHidden && attr !== 'aria-hidden';
+/** What a window, a card or a list answering Esc changes: how many parts are hidden, open or expanded,
+ *  and which windows and screens are shown. Taken when Esc is pressed and again once every listener
+ *  has had it. (Not a page-wide watcher: two readings, only on Esc. Decoration that reacts to every
+ *  key, such as the board's idle tip changing its class, changes none of these.) */
+export type Scene = { readonly marks: readonly number[]; readonly shown: readonly unknown[] };
+
+/** Something on the page answered the key: a count moved, or another window or screen is up. */
+export const sceneChanged = (a: Scene, b: Scene): boolean =>
+  a.marks.length !== b.marks.length || a.marks.some((n, i) => n !== b.marks[i])
+  || a.shown.length !== b.shown.length || a.shown.some((el, i) => el !== b.shown[i]);
 
 export type DeskKeyAction = 'fullscreen';
 
@@ -119,25 +126,23 @@ export type DeskKeysHooks = {
   inMatch(): boolean;
 };
 
-const meaningful = (r: MutationRecord): boolean => {
-  const el = r.target instanceof Element ? r.target : r.target.parentElement;
-  return !decorativeChange(r.attributeName, !!el?.closest('[aria-hidden="true"]'));
-};
+// Parts inside decoration (aria-hidden) never count: they may show or hide with any key.
+const MARKS = ['[hidden]', '[open]', '[aria-expanded="true"]']
+  .map((m) => `${m}:not([aria-hidden="true"]):not([aria-hidden="true"] *)`);
+const scene = (): Scene => ({
+  marks: MARKS.map((m) => document.querySelectorAll(m).length),
+  shown: [...document.querySelectorAll(`${LAYERS}, section.screen`)].filter(shownOnScreen),
+});
 
 export const mountDeskKeys = (hooks: DeskKeysHooks): void => {
   // Esc: what was open when it was pressed, and whether anything on the page answered it, decide.
   // Noted in the capture phase, before any window's own Esc can close itself.
   let layerAtKey = false;
-  let answered = false;
-  let watch: MutationObserver | null = null;
+  let before: Scene | null = null;
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.isComposing) return;
     layerAtKey = !!openLayer();
-    answered = false;
-    watch?.disconnect();
-    watch = new MutationObserver((records) => { if (records.some(meaningful)) answered = true; });
-    // (not `style`: a drift or a counter may write styles at any moment; closing never does only that)
-    watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class', 'aria-expanded', 'aria-hidden', 'aria-selected', 'aria-pressed'] });
+    before = scene();
   }, true);
 
   document.addEventListener('keydown', (e) => {
@@ -147,9 +152,8 @@ export const mountDeskKeys = (hooks: DeskKeysHooks): void => {
     if (e.key === 'Escape') {
       // Decided once every listener has had the key (a window that closes on this Esc has answered it).
       setTimeout(() => {
-        if (watch?.takeRecords().some(meaningful)) answered = true;
-        watch?.disconnect();
-        watch = null;
+        const answered = !before || sceneChanged(before, scene());
+        before = null;
         if (!deskEscapeGoesBack({ inMatch: hooks.inMatch(), layerOpen: layerAtKey || !!openLayer(), handled: e.defaultPrevented || answered, typing })) return;
         screenBackKey()?.click();
       }, 0);

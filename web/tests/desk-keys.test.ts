@@ -3,7 +3,7 @@
 // desk-keys proves them on the page.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { arrowDir, decorativeChange, deskEscapeGoesBack, deskKeyAction, nextInDirection, typingTarget } from '../src/app/desk-keys.js';
+import { arrowDir, deskEscapeGoesBack, deskKeyAction, nextInDirection, sceneChanged, typingTarget } from '../src/app/desk-keys.js';
 
 const box = (x: number, y: number, w = 100, h = 40) => ({ left: x, top: y, right: x + w, bottom: y + h });
 
@@ -103,11 +103,18 @@ describe('wiring', () => {
 
   // Found in the browser: the board's idle tip (aria-hidden) changes its class on every key, which
   // read as "a window answered Esc" and kept Esc from leaving PLAY.
-  it('decoration reacting to a key never counts as a window answering Esc', () => {
-    expect(decorativeChange('class', true)).toBe(true);
-    expect(decorativeChange(null, true)).toBe(true);
-    expect(decorativeChange('aria-hidden', true)).toBe(false);
-    expect(decorativeChange('hidden', false)).toBe(false);
-    expect(decorativeChange('class', false)).toBe(false);
+  it('a window closing, a card hiding or another screen coming up counts as answering Esc', () => {
+    const menu = {}, play = {}, sheet = {};
+    const at = (marks: number[], shown: unknown[]) => ({ marks, shown });
+    expect(sceneChanged(at([40, 0, 0], [menu, play]), at([40, 0, 0], [menu, play]))).toBe(false);
+    expect(sceneChanged(at([40, 0, 0], [menu, play, sheet]), at([41, 0, 0], [menu, play]))).toBe(true);
+    expect(sceneChanged(at([40, 0, 0], [play]), at([40, 0, 0], [menu]))).toBe(true);
+    expect(sceneChanged(at([40, 1, 0], [menu]), at([40, 0, 0], [menu]))).toBe(true);
+    expect(sceneChanged(at([40, 0, 1], [menu]), at([40, 0, 0], [menu]))).toBe(true);
+  });
+  it('decoration reacting to a key never counts: parts inside aria-hidden are not counted, and no page watcher', () => {
+    const src = readFileSync(new URL('../src/app/desk-keys.ts', import.meta.url), 'utf8');
+    expect(src).toContain(':not([aria-hidden="true"] *)');
+    expect(src).not.toContain('MutationObserver');
   });
 });

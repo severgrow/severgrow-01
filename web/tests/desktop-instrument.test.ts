@@ -44,8 +44,8 @@ describe('desktop instrument: one scale for the cockpit and the hand', () => {
       expect(k.card / k.control).toBeLessThan(2.0);
       // the pile on the line between the phone instrument (44 -> 50) and the desktop one (72 -> 88)
       expect(Math.abs(k.pile - (50 + ((k.control - 44) * 38) / 28))).toBeLessThanOrEqual(1);
-      // the Draw swell's reservation keeps at least the phone's 8 px clear of the middle column
-      expect(k.pilesDraw - k.pile - 18 + 6 - k.pile * 1.2532).toBeGreaterThanOrEqual(8);
+      // the Draw swell's reservation keeps the desktop's own 21 px clear of the middle column
+      expect(k.pilesDraw - k.pile - 18 + 6 - k.pile * 1.2532).toBeGreaterThanOrEqual(21);
       expect(k.ledScale).toBeCloseTo(1 + ((k.control - 44) * 0.32) / 28, 3);
     }
   });

@@ -344,7 +344,7 @@ const isQuad = (v: Viewport) => !(v.w > v.h && v.h <= 560) && v.w >= 1000 && v.h
  *
  * `air`: the even space kept round the board inside its half (it used to run off the left edge).
  * `control`: a cockpit key. `pile`: a pile column. `pilesDraw`: the pile pair's reservation while
- * Draw swells the piles (the phone's own rule: 8 px clear of the middle column). `card`: the
+ * Draw swells the piles (21 px clear of the middle column: the desktop's own margin). `card`: the
  * hand's card. `dockW`: the instrument's width, inside the right half with the same air.
  */
 export const desktopInstrument = (v: Viewport) => {
@@ -354,7 +354,9 @@ export const desktopInstrument = (v: Viewport) => {
   const air = Math.round(clamp(24, Math.min(W * 0.035, H * 0.055), 72));
   const control = Math.round(clamp(48, Math.min(H * 0.075, W * 0.042), 84));
   const pile = Math.round(50 + ((control - 44) * 38) / 28);
-  const pilesDraw = Math.ceil(pile * 2.2532 + 20);
+  // The drawn piles swell 8% more (info.css --draw-pile-scale); the reservation keeps the desktop's own
+  // 21 px of air from the middle column, as the 1500 px instrument did (232 px for 88 px piles).
+  const pilesDraw = Math.ceil(pile * 2.2532 + 33);
   const wanted = Math.round(control * 1.9);
   const dockW = Math.round(Math.min(W / 2 - 2 * air, wanted * 5.4 + 2 * (HAND_EDGE + SORT_W)));
   const card = Math.min(wanted, Math.floor(dockW * 0.2), Math.floor(dockW - 2 * (HAND_EDGE + SORT_W) - (MAX_HAND - 1) * MIN_SLICE));
