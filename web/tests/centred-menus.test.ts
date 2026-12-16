@@ -30,6 +30,14 @@ describe('centred menus', () => {
     expect(css).toMatch(/\.sheet-head \{\n  display: flex;[^}]*padding-top: 6px;/);
     expect(tail).toMatch(/\.sheet \.sheet-head > \.icon-only:last-child \{ position: absolute; right: 0; top: calc\(50% \+ 3px\); translate: 0 -50%; \}/);
   });
+  // The Profile's nameplate has no air above its title (its own `padding: 0 0 2px`): its title is
+  // the head's middle, so its close key stays on the head's middle, on one row with the player
+  // card's Share key (menu-profile, found on /test 2026-12-16: the shared +3px put Close 3px low).
+  it('the Profile\'s close key and Share key share one row, centred on its title', () => {
+    expect(css).toMatch(/#sheet-profile \.sp-head \{[^}]*padding: 0 0 2px;/);
+    expect(css).toMatch(/#sheet-profile \.sp-share \{[^}]*top: 50%;[^}]*translate: 0 -50%;/);
+    expect(css).toMatch(/#sheet-profile \.sp-close \{[^}]*top: 50%;[^}]*translate: 0 -50%;/);
+  });
   it('the pause turn line has no frame, ever (owner, 2026-10-24)', () => {
     expect(tail).toMatch(/#sheet-menu \.gm-turn \{[^}]*border: 0;[^}]*background: none;/);
   });

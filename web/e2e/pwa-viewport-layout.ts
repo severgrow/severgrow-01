@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { servePreview } from './helpers/preview-port.js';
+import { desktopInstrument } from '../src/logic/layout.js';
 
 // A FREE port (helpers/preview-port.ts): two concurrent runs can never collide.
 const { server, url: BASE } = await servePreview(4199, { logLevel: 'silent' });
@@ -93,7 +94,13 @@ try {
   assert(wide.dockWidth>=750,'the cards keep a generous right-hand area');
   assert(wide.deckLeft>wide.boardRight && wide.cockpitLeft>wide.boardRight,'deck and cockpit sit clear of the board');
   assert.equal(wide.covered,0,'no board tile sits under a card');
-  assert.equal(wide.control,72,'cockpit uses larger full-desktop controls');
+  // OWNER CHANGED THE RULE (Final-20 item 1, big screens, 2026-12-16): the cockpit grows smoothly with
+  // the screen (logic/layout.ts desktopInstrument) instead of one jump from 44 to 72 px at 1500 wide,
+  // so a 1920x1080 window draws 81 px keys. The promise kept: larger than the phone's 44, and exactly
+  // the instrument's own size.
+  const instrument=desktopInstrument({w:1920,h:1080});
+  assert(wide.control>44,'cockpit uses larger full-desktop controls');
+  assert.equal(wide.control,instrument.control,'cockpit keys are the desktop instrument\'s size');
   assert(wide.card>=110,'cards are visibly larger on full desktop');
   await desktop.close();
   console.log('Standalone viewport, Safari isolation, resize and desktop composition passed.');

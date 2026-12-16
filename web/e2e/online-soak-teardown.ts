@@ -607,6 +607,14 @@ try {
           await sleep(150);
           if (!(await paintGrow(acting, 2))) {
             await acting.page.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+            // Esc cancels a half-painted Bloom; with nothing left to cancel it opens the match menu
+            // (Final-20 keyboard play, owner-approved 2026-12-16), and Esc again closes it. The old
+            // step assumed a spare Esc did nothing, so the open menu kept the turn from ending.
+            await sleep(250);
+            if (await acting.page.locator('#sheet-menu').isVisible()) {
+              await acting.page.keyboard.press('Escape');
+              await acting.page.locator('#sheet-menu').waitFor({ state: 'hidden', timeout: 5_000 });
+            }
           }
         }
         if (!drew) {

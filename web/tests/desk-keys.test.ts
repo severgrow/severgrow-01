@@ -136,12 +136,40 @@ describe('wiring', () => {
   // read as "a window answered Esc" and kept Esc from leaving PLAY.
   it('a window closing, a card hiding or another screen coming up counts as answering Esc', () => {
     const menu = {}, play = {}, sheet = {};
-    const at = (marks: number[], shown: unknown[]) => ({ marks, shown });
-    expect(sceneChanged(at([40, 0, 0], [menu, play]), at([40, 0, 0], [menu, play]))).toBe(false);
-    expect(sceneChanged(at([40, 0, 0], [menu, play, sheet]), at([41, 0, 0], [menu, play]))).toBe(true);
-    expect(sceneChanged(at([40, 0, 0], [play]), at([40, 0, 0], [menu]))).toBe(true);
-    expect(sceneChanged(at([40, 1, 0], [menu]), at([40, 0, 0], [menu]))).toBe(true);
-    expect(sceneChanged(at([40, 0, 1], [menu]), at([40, 0, 0], [menu]))).toBe(true);
+    // Each mark is the list of parts wearing it (hidden, open, expanded), in page order.
+    const parts = (n: number) => Array.from({ length: n }, () => ({}));
+    const forty = parts(40), card = {}, menuKey = {};
+    const at = (marks: unknown[][], shown: unknown[]) => ({ marks, shown });
+    expect(sceneChanged(at([forty, [], []], [menu, play]), at([forty, [], []], [menu, play]))).toBe(false);
+    expect(sceneChanged(at([forty, [], []], [menu, play, sheet]), at([[...forty, card], [], []], [menu, play]))).toBe(true);
+    expect(sceneChanged(at([forty, [], []], [play]), at([forty, [], []], [menu]))).toBe(true);
+    expect(sceneChanged(at([forty, [card], []], [menu]), at([forty, [], []], [menu]))).toBe(true);
+    expect(sceneChanged(at([forty, [], [menuKey]], [menu]), at([forty, [], []], [menu]))).toBe(true);
+  });
+  // Found by territory-challenges on /test (2026-12-16): Esc closed the Planet's challenge window,
+  // which hid that window and showed the tile bar in the same moment. The COUNT of hidden parts did
+  // not move, so Esc also read as Back and left the Planet. Which parts are hidden is what counts.
+  it('one part hiding while another shows still counts as answering Esc (same count, other parts)', () => {
+    const planet = {}, challengeSheet = {}, tileBar = {}, rest = [{}, {}, {}];
+    const before = { marks: [[...rest, tileBar], [], []], shown: [planet] };
+    const after = { marks: [[...rest, challengeSheet], [], []], shown: [planet] };
+    expect(before.marks[0]!.length).toBe(after.marks[0]!.length);
+    expect(sceneChanged(before, after)).toBe(true);
+  });
+  it('the scene reads the parts themselves, not how many there are', () => {
+    const src = readFileSync(new URL('../src/app/desk-keys.ts', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/querySelectorAll\(m\)\.length/);
+    expect(src).toMatch(/marks: MARKS\.map\(\(m\) => \[\.\.\.document\.querySelectorAll\(m\)\]\)/);
+  });
+  // Found by the release-gate Planet suite (2026-12-16): Esc on the Planet put down the selected tile
+  // and, in the same press, Esc = Back left the Planet. A step back that only clears a selection
+  // changes no window, so the page cannot see it: the part that answers Esc must say so itself.
+  it('a part that answers Esc on its own marks the key answered (the Planet step back, its chat)', () => {
+    const world = readFileSync(new URL('../src/online/world-view.ts', import.meta.url), 'utf8');
+    const stepBack = world.slice(world.indexOf('// Escape steps back one layer'));
+    expect(stepBack).toMatch(/else if \(this\.selected\) this\.deselect\(\);\s*else return;\s*event\.preventDefault\(\);\s*event\.stopPropagation\(\);/);
+    const chat = readFileSync(new URL('../src/online/territory-chat.ts', import.meta.url), 'utf8');
+    expect(chat).toMatch(/event\.key === 'Escape' && this\.open\) \{ event\.preventDefault\(\); this\.setOpen\(false\);/);
   });
   it('decoration reacting to a key never counts: parts inside aria-hidden are not counted, and no page watcher', () => {
     const src = readFileSync(new URL('../src/app/desk-keys.ts', import.meta.url), 'utf8');

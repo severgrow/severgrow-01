@@ -97,7 +97,7 @@ export class TerritoryChat {
     document.getElementById('world-chat-form')?.addEventListener('submit', (event) => { event.preventDefault(); void this.send(); });
     document.addEventListener('keydown', (event) => {
       if (event.isComposing || event.keyCode === 229) return;
-      if (event.key === 'Escape' && this.open) { this.setOpen(false); event.stopImmediatePropagation(); }
+      if (event.key === 'Escape' && this.open) { event.preventDefault(); this.setOpen(false); event.stopImmediatePropagation(); }
     });
   }
 

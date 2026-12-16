@@ -228,6 +228,22 @@ PLAY, Settings, a match and the pause menu, every key reached with Tab):
   20-frames-a-second slide until the 45-second idle sleep (on a phone the planet usually fills the
   window and rests at once).
 
+**D-END (2026-12-16): what the full /test checks found.** The checks that only run on a /test push
+(release gate, extra regressions) found four things the desktop pass had changed:
+- **Esc on the Planet left it.** Esc puts down the selected tile; in the same press, Esc = Back saw
+  no window close and pressed the Planet's Back key too. Since the "did anything answer Esc?" check
+  stopped watching every page change (8bb0f263, so decoration never counts), a step that changes no
+  window must say so itself: the Planet's step back and its chat now mark the key answered
+  (`world-view.ts`, `territory-chat.ts`; `desk-keys.test.ts`). The check also compares the parts
+  themselves now, not just how many there are, so one part hiding while another shows still counts.
+- **Profile: Close sat 3 px below Share.** The D5 rule that lowers a window's close key to its
+  title's middle also caught the Profile, whose nameplate has no air above the title. Both keys now
+  share one row (`style.css`, `centred-menus.test.ts`, `menu-profile`).
+- **Two checks pinned the old behaviour** (owner-approved changes, Final-20): the installed-app
+  layout check expected the big-screen keys to jump to 72 px, and the online soak sent a spare Esc
+  that now opens the match menu. Both were rewritten to the new rules (`pwa-viewport-layout`,
+  `online-soak-teardown`).
+
 ## For the owner to decide (not started)
 
 - **Controller and Steam Deck.** A game pad needs its own focus model (move between keys with the

@@ -2926,6 +2926,10 @@ html.futasaku-product #profile-scrim { background: color-mix(in srgb, var(--c-bg
   grid-row: 1;
   justify-self: end;
   color: var(--c-muted);
+  /* The nameplate has no air above its title, so its title IS the head's middle: Close stays there,
+     on one row with Share (the shared sheet rule's +3px is for heads with 6px of air on top). */
+  top: 50%;
+  translate: 0 -50%;
 }
 /* The player card's Share key sits one key-width left of the close key, placed exactly as the close
    key is (out of the row's flow, centred on it), so the nameplate keeps its height and its three

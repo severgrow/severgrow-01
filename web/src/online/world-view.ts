@@ -430,13 +430,15 @@ export class WorldView {
     document.getElementById('world-panel-close')?.addEventListener('click', () => this.setPane(null));
     const labels: [string, string][] = [['world-current-label', ONLINE.worldCurrent], ['world-history-label', ONLINE.worldHistory]];
     for (const [id, text] of labels) { const node = document.getElementById(id); if (node) node.textContent = text; }
-    // Escape steps back one layer: the window, then the row of keys, then the tile.
+    // Escape steps back one layer: the window, then the row of keys, then the tile. A step it takes
+    // answers the key (preventDefault), so the desktop's Esc = Back does not also leave the Planet.
     document.addEventListener('keydown', (event) => {
       if (event.isComposing || event.keyCode === 229 || event.key !== 'Escape' || !this.active || (this.sheet && !this.sheet.root.hidden)) return;
       if (this.pane) this.setPane(null);
       else if (this.keysOpen) this.setKeys(false);
       else if (this.selected) this.deselect();
       else return;
+      event.preventDefault();
       event.stopPropagation();
     });
   }

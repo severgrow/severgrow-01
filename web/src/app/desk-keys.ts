@@ -61,16 +61,22 @@ export const typingTarget = (t: FocusDesc): boolean =>
 export const deskEscapeGoesBack = (s: { inMatch: boolean; layerOpen: boolean; handled: boolean; typing: boolean }): boolean =>
   !s.inMatch && !s.layerOpen && !s.handled && !s.typing;
 
-/** What a window, a card or a list answering Esc changes: how many parts are hidden, open or expanded,
+/** What a window, a card or a list answering Esc changes: WHICH parts are hidden, open or expanded,
  *  and which windows and screens are shown. Taken when Esc is pressed and again once every listener
  *  has had it. (Not a page-wide watcher: two readings, only on Esc. Decoration that reacts to every
- *  key, such as the board's idle tip changing its class, changes none of these.) */
-export type Scene = { readonly marks: readonly number[]; readonly shown: readonly unknown[] };
+ *  key, such as the board's idle tip changing its class, changes none of these.)
+ *  The parts themselves, not their count (found 2026-12-16): closing the Planet's challenge window
+ *  hides it and shows the tile bar at once, so the count stays put while the page plainly answered. */
+export type Scene = { readonly marks: readonly (readonly unknown[])[]; readonly shown: readonly unknown[] };
 
-/** Something on the page answered the key: a count moved, or another window or screen is up. */
+const sameParts = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a.length === b.length && a.every((el, i) => el === b[i]);
+
+/** Something on the page answered the key: another part is hidden, open or expanded, or another
+ *  window or screen is up. */
 export const sceneChanged = (a: Scene, b: Scene): boolean =>
-  a.marks.length !== b.marks.length || a.marks.some((n, i) => n !== b.marks[i])
-  || a.shown.length !== b.shown.length || a.shown.some((el, i) => el !== b.shown[i]);
+  a.marks.length !== b.marks.length || a.marks.some((parts, i) => !sameParts(parts, b.marks[i] ?? []))
+  || !sameParts(a.shown, b.shown);
 
 /**
  * Tab inside an open modal window (D6 audit, 2026-12-16: with Settings open, Tab walked out onto the
@@ -154,7 +160,7 @@ export type DeskKeysHooks = {
 const MARKS = ['[hidden]', '[open]', '[aria-expanded="true"]']
   .map((m) => `${m}:not([aria-hidden="true"]):not([aria-hidden="true"] *)`);
 const scene = (): Scene => ({
-  marks: MARKS.map((m) => document.querySelectorAll(m).length),
+  marks: MARKS.map((m) => [...document.querySelectorAll(m)]),
   shown: [...document.querySelectorAll(`${LAYERS}, section.screen`)].filter(shownOnScreen),
 });
 
