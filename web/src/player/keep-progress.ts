@@ -176,7 +176,9 @@ export const mountKeepProgress = (hooks: KeepProgressHooks): KeepProgressControl
   });
   // Escape puts it away like Not now.
   root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') no.click();
+    if (event.key !== 'Escape') return;
+    event.preventDefault(); // handled here: the match's Esc does not also open its menu
+    no.click();
   });
 
   return {

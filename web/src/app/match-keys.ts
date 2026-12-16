@@ -681,6 +681,7 @@ export function mountMatchKeys(app: MatchKeysHooks) {
 
   // Escape (and the phone's Back, which asks the same way) presses no key: the sheet closes with its own sound.
   const closeSheetAloud = () => { if (app.openSheet && app.settings.sound) sound.close(); sheet(null); };
+  const escapeState = () => ({ sel: app.session?.sel ?? EMPTY_SEL, bloomPick: app.bloomPick, inspectKey: app.inspectKey, cardPinned: app.cardPinned });
   // Keyboard: arrows move over the board, Enter picks, Esc cancels or closes; 1-9 pick cards.
   const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   document.addEventListener('keydown', (e) => {
@@ -695,9 +696,14 @@ export function mountMatchKeys(app: MatchKeysHooks) {
       // Esc first stops the shape being painted; again, it cancels the bloom
       else if (drawCombo() && (app.draw.shape.length || app.draw.desk.phase === 'live' || app.draw.ptr)) cancelDraw();
       // Nothing left to cancel: Esc opens the match menu, as the phone's Back does (app-back.ts).
-      else if (app.session && !$('game').hidden && !e.defaultPrevented && escapeOpensMenu({ sel: app.session.sel, bloomPick: app.bloomPick, inspectKey: app.inspectKey, cardPinned: app.cardPinned })) {
-        labelPlayKeys();
-        $('hud-menu').click();
+      // Decided once every listener has had the key: a drawer or prompt that closes on this Esc
+      // marks it handled (the cockpit's Bloom recipes listen after this one).
+      else if (app.session && !$('game').hidden && escapeOpensMenu(escapeState())) {
+        setTimeout(() => {
+          if (e.defaultPrevented || app.openSheet || !app.session || $('game').hidden || !escapeOpensMenu(escapeState())) return;
+          labelPlayKeys();
+          $('hud-menu').click();
+        }, 0);
       } else cancelSel();
       return;
     }

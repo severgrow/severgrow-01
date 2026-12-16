@@ -114,7 +114,14 @@ for (const [w, h] of [[360,640],[390,664],[390,844],[430,932],[768,1024],[1280,8
   check(await page.locator('#board .mark-line,#board .mark-ink').count() === 0, `${w}: artwork communicates ownership without shapes`);
   await page.click('#tool-undo'); await idle(page);
   check(JSON.stringify(await state(page)) === JSON.stringify(grown), `${w}: Undo restores exact state`);
+  // Esc clears a pick; with nothing picked it opens the match menu (Final-20 keyboard play,
+  // owner-approved 2026-12-16), and Esc again closes it.
   await page.keyboard.press('Escape');
+  await page.waitForTimeout(250);
+  if (await page.locator('#sheet-menu').isVisible()) {
+    await page.keyboard.press('Escape');
+    await page.locator('#sheet-menu').waitFor({ state: 'hidden' });
+  }
   await page.locator('#smart-context').click();
   if (await page.locator('#smart-selector').isVisible()) await page.locator('#smart-selector button[data-action^="skip:"]').first().click();
   await idle(page);
