@@ -64,7 +64,9 @@ try {
         alpha: Number(getComputedStyle(panel).backgroundColor.match(/[\d.]+/g)?.[3] ?? 1),
         controls: controls.map((e) => {
           // The stats switch has a 28px face inside a separately clickable native label.
-          const target = e.id === 'share-stats' ? e.closest('label') ?? e : e;
+          // A switch row (Full screen on a computer, and the rest) is pressed by its whole label row.
+          const target = e.id === 'share-stats' ? e.closest('label') ?? e
+            : e.matches('.switch-row > input') ? e.closest('label') ?? e : e;
           return { id: e.id || e.getAttribute('data-setting') || e.textContent, box: target.getBoundingClientRect().toJSON() };
         }),
         hand: document.getElementById('hand-side-seg')!.getBoundingClientRect().toJSON(),

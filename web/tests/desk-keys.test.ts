@@ -3,7 +3,7 @@
 // desk-keys proves them on the page.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { arrowDir, deskEscapeGoesBack, deskKeyAction, nextInDirection, sceneChanged, typingTarget } from '../src/app/desk-keys.js';
+import { arrowDir, deskEscapeGoesBack, deskKeyAction, nextInDirection, sceneChanged, tabWrap, typingTarget } from '../src/app/desk-keys.js';
 
 const box = (x: number, y: number, w = 100, h = 40) => ({ left: x, top: y, right: x + w, bottom: y + h });
 
@@ -84,6 +84,37 @@ describe('the single-letter desktop keys', () => {
     expect(deskKeyAction(k('f', { ctrlKey: true }))).toBeNull();
     expect(deskKeyAction(k('f', { metaKey: true }))).toBeNull();
     expect(deskKeyAction(k('d'))).toBeNull();
+  });
+});
+
+// Found in the D6 audit (2026-12-16): with Settings open, Tab walked out of the window onto the home
+// menu's keys behind it. A window that says it is modal keeps Tab inside: past its last key Tab comes
+// back to its first, Shift+Tab the other way, and a focus outside it (the page, a click on the glass)
+// starts at its first key. Inside, the browser's own order stands.
+describe('Tab stays inside an open window', () => {
+  const [close, sound, keys] = ['close', 'sound', 'keys'];
+  const stops = [close, sound, keys];
+  it('past the last key, back to the first; before the first, round to the last', () => {
+    expect(tabWrap(stops, keys, true, false)).toBe(close);
+    expect(tabWrap(stops, close, true, true)).toBe(keys);
+  });
+  it('inside, between keys, the browser moves focus as always', () => {
+    expect(tabWrap(stops, close, true, false)).toBeNull();
+    expect(tabWrap(stops, keys, true, true)).toBeNull();
+    expect(tabWrap(stops, sound, true, false)).toBeNull();
+  });
+  it('focus outside the window (or on the page itself) comes in at the first key, or the last with Shift', () => {
+    expect(tabWrap(stops, 'menu-play', false, false)).toBe(close);
+    expect(tabWrap(stops, null, false, true)).toBe(keys);
+  });
+  it('a window with no keys leaves Tab alone', () => {
+    expect(tabWrap([], null, false, false)).toBeNull();
+  });
+  it('only a modal window, the topmost; after every other listener (a window with its own ring wins)', () => {
+    const src = readFileSync(new URL('../src/app/desk-keys.ts', import.meta.url), 'utf8');
+    expect(src).toMatch(/const MODAL = '\[role="dialog"\]\[aria-modal="true"\]';/);
+    expect(src).toMatch(/window\.addEventListener\('keydown', \(e\) => \{\s*if \(e\.key !== 'Tab'/);
+    expect(src).toMatch(/if \(e\.defaultPrevented\) return;/);
   });
 });
 

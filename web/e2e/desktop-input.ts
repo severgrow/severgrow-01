@@ -161,6 +161,14 @@ const closeOnTitle = (sheet: string) => p.evaluate((sheet) => {
   }
   return (t + b) / 2 - (title.top + title.height / 2);
 }, sheet);
+// Tab stays inside the open window (D6): it never walks out onto the menu behind Settings.
+const outside: string[] = [];
+for (let i = 0; i < 24; i++) {
+  await p.keyboard.press(i % 7 === 6 ? 'Shift+Tab' : 'Tab');
+  const where = await p.evaluate(() => { const a = document.activeElement; return a && document.getElementById('sheet-settings')!.contains(a) ? '' : `${a?.tagName.toLowerCase()}#${a?.id}`; });
+  if (where) outside.push(where);
+}
+check('Tab and Shift+Tab stay inside Settings (never the menu behind it)', outside.length === 0, outside.slice(0, 4).join(', '));
 const settingsClose = await closeOnTitle('#sheet-settings');
 check('Settings: the close key sits on the title\'s centre line', Math.abs(settingsClose) <= 1, settingsClose.toFixed(2));
 await p.click('#settings-keys'); await p.waitForTimeout(900);

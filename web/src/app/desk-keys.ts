@@ -7,8 +7,8 @@
 //     the open window if there is one, else on the screen. Enter and Space press, as always.
 //   - F toggles full screen (the same as the full-screen key, logic/app-window.ts).
 // A field, a fader, a two-way selector and the planet keep their own arrows and letters. In a
-// match the arrows stay the board's and Esc stays match-keys'. Cost: two listeners; nothing runs
-// until a key is pressed.
+// match the arrows stay the board's and Esc stays match-keys'. Tab stays inside an open window
+// (tabWrap). Cost: three listeners; nothing runs until a key is pressed.
 import { canFullscreen, toggleFullscreen } from '../logic/app-window.js';
 import { screenBackKey } from '../platform/app-back.js';
 import { BACK_CLOSES, shownOnScreen } from '../platform/back-closes-sheet.js';
@@ -72,6 +72,23 @@ export const sceneChanged = (a: Scene, b: Scene): boolean =>
   a.marks.length !== b.marks.length || a.marks.some((n, i) => n !== b.marks[i])
   || a.shown.length !== b.shown.length || a.shown.some((el, i) => el !== b.shown[i]);
 
+/**
+ * Tab inside an open modal window (D6 audit, 2026-12-16: with Settings open, Tab walked out onto the
+ * home menu's keys behind it). Where focus goes when it would leave the window: past the last key back
+ * to the first, before the first round to the last, and from outside the window (or from no key) in at
+ * the first (the last with Shift). Null when the browser's own order inside the window is right.
+ */
+export const tabWrap = <T>(stops: readonly T[], active: T | null, inside: boolean, back: boolean): T | null => {
+  if (!stops.length) return null;
+  const first = stops[0]!;
+  const last = stops[stops.length - 1]!;
+  const at = active === null ? -1 : stops.indexOf(active);
+  if (!inside || at < 0) return back ? last : first;
+  if (back && at === 0) return last;
+  if (!back && at === stops.length - 1) return first;
+  return null;
+};
+
 export type DeskKeyAction = 'fullscreen';
 
 /** The single-letter desktop keys (none collides with a match key, play-keys.ts). */
@@ -88,6 +105,13 @@ const describe = (el: Element): FocusDesc => ({
 });
 
 const LAYERS = `[${BACK_CLOSES}], [role="dialog"][aria-modal="true"]`;
+const MODAL = '[role="dialog"][aria-modal="true"]';
+const TABBABLE = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [tabindex], [contenteditable="true"]';
+
+/** The keys Tab visits in a window, in the browser's order: shown, enabled, not taken out of the order. */
+const tabStops = (root: Element): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) =>
+  el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && !el.closest('[hidden], [inert]')
+  && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
 const KEYS = 'button, a[href], [role="button"], [role="switch"], input[type="checkbox"], summary, [tabindex="0"]';
 
 const openLayer = (): Element | null => [...document.querySelectorAll(LAYERS)].filter(shownOnScreen).at(-1) ?? null;
@@ -169,5 +193,19 @@ export const mountDeskKeys = (hooks: DeskKeysHooks): void => {
       e.preventDefault();
       toggleFullscreen();
     }
+  });
+
+  // Tab stays inside the open modal window (tabWrap). On the window, after the document's listeners,
+  // so a window that keeps its own ring (the Planet's challenge card) has already answered.
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (e.defaultPrevented) return;
+    const layer = [...document.querySelectorAll(MODAL)].filter(shownOnScreen).at(-1);
+    if (!layer) return;
+    const active = document.activeElement as HTMLElement | null;
+    const target = tabWrap(tabStops(layer), active, !!active && layer.contains(active), e.shiftKey);
+    if (!target) return;
+    e.preventDefault();
+    target.focus();
   });
 };

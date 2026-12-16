@@ -191,6 +191,20 @@ hit-tests inside those surfaces, so in WebKit it is now off: Safari on a big mon
 it had before. Chrome, Edge, Firefox and a desktop (Steam) build, which runs Chromium, keep the
 zoom. The check is made by measuring, so it switches on by itself when WebKit changes.
 
+**D6 (2026-12-16): the quieter details, audited at 1920 x 1080** (a browser walk over the menu,
+PLAY, Settings, a match and the pause menu, every key reached with Tab):
+- **Focus rings:** none is the browser's blue. Keys take the game's cream double ring; the switches
+  and the Sound and Music faders light their own knob (1,711 pixels change on focus). Nothing to fix.
+- **Cursors:** every pressable thing shows the hand (0 of 59 without it), and no game text shows the
+  text cursor (0 selectable). Nothing to fix.
+- **The wheel:** over the board it is the board camera's own zoom (it snaps back to the whole view on
+  the next turn), and a trackpad pinch there zooms the board, never the page; the menu refuses page
+  zoom (`menu-zoom-lock.ts`). Lists scroll. Kept as designed.
+- **Fixed: Tab walked out of an open window.** With Settings open, Tab went past the last row onto the
+  home menu's keys behind it. Every window that says it is modal now keeps Tab inside: past its last
+  key back to its first, Shift+Tab the other way (`desk-keys.ts tabWrap`, after every other listener,
+  so a window with its own ring keeps it; `desk-keys.test.ts`, `desktop-input`).
+
 ## For the owner to decide (not started)
 
 - **Controller and Steam Deck.** A game pad needs its own focus model (move between keys with the
