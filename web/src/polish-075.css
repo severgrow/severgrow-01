@@ -39,14 +39,6 @@ html.v075 :is(.btn:not(.link), .difficulty-tile, .campaign-tile, .world-invitati
   box-shadow: var(--matte-key-shadow) !important;
   -webkit-backdrop-filter: var(--dark-glass-blur) !important; backdrop-filter: var(--dark-glass-blur) !important;
 }
-/* ONE BLUR, NOT TWO (battery pass, 2026-12-15). On the PLAY menu and the practice levels the keys
-   sit on a glass panel and the stars slide behind both, so a key's own blur re-blurred the panel's
-   already-blurred glass on every frame the stars moved (~30% of the PLAY menu's frame cost) for a
-   picture that does not change (pixel check: no channel moved by more than 3 of 255). The panel
-   keeps its glass; the keys on it keep their matte material and shadow, and blur once. */
-html.v075 :is(#play-menu, #levels) .levels-inner :is(.btn:not(.link), .difficulty-tile, .campaign-tile) {
-  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-}
 /* Cream-filled legacy primaries used dark ink. Their new matte surface needs the same ivory. */
 html.v075 :is(.btn.primary, #levels .difficulty-tile.on, .campaign-tile[data-state='current'],
   .world-invitation-card button, .world-chat-send, .world-chat-mod button,

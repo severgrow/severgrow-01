@@ -37,24 +37,3 @@ describe('the in-game background dims without a full-screen filter', () => {
     expect(ink).toMatch(/background:\s*none/);
   });
 });
-
-// The PLAY menu and the practice levels: the keys sit on a glass panel, and the stars slide behind
-// both. A key's own blur then re-blurs the panel's already-blurred glass on every frame the stars
-// move (measured: ~30% of the PLAY menu's frame cost) for a picture that does not change (pixel
-// check: no channel moved by more than 3 of 255). The panel keeps its glass; the keys on it do not
-// blur twice.
-const polish = readFileSync(new URL('../src/polish-075.css', import.meta.url), 'utf8');
-describe('keys on a glass panel over the moving stars blur once (the panel), not twice', () => {
-  it('the levels panels keep their glass', () => {
-    expect(polish).toMatch(/#play-menu \.levels-inner, #levels \.levels-inner/);
-  });
-  it('the keys inside them carry no backdrop blur of their own', () => {
-    const at = polish.indexOf('html.v075 :is(#play-menu, #levels) .levels-inner :is(');
-    expect(at).toBeGreaterThan(-1);
-    const body = polish.slice(polish.indexOf('{', at) + 1, polish.indexOf('}', at));
-    expect(body).toMatch(/-webkit-backdrop-filter:\s*none !important/);
-    expect(body).toMatch(/(^|[^-])backdrop-filter:\s*none !important/);
-    const selector = polish.slice(at, polish.indexOf('{', at));
-    for (const key of ['.btn', '.difficulty-tile', '.campaign-tile']) expect(selector).toContain(key);
-  });
-});

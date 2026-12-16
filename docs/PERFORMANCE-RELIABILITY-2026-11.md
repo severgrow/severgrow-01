@@ -2633,13 +2633,9 @@ time to see what each frame was paying for.
    It is now the same 8% as an inset black layer on `#texture::after` (the vignette under it is black
    too, so it multiplies exactly as the filter did). Pixel check, animations paused: no channel moved
    by more than 2 of 255.
-2. **Keys on a glass panel blur once.** On the PLAY menu and the practice levels the keys sit on a
-   glass panel with the stars sliding behind both, so each key re-blurred the panel's blurred glass
-   every frame. The panel keeps its blur and the keys no longer blur again (`polish-075.css`). Pixel
-   check: PLAY max 3/255, levels max 16/255 on 6 edge pixels.
-3. **A finished match rests its poll** at 30 s (`POLL_FINISHED_MS`), like a hidden tab, whatever
+2. **A finished match rests its poll** at 30 s (`POLL_FINISHED_MS`), like a hidden tab, whatever
    the page says about waiting (`web/src/online/sync.ts`).
-4. **The record wobble works out its delay curve once** for both channels (`src/music/vinyl.ts`).
+3. **The record wobble works out its delay curve once** for both channels (`src/music/vinyl.ts`).
    Output is bit-identical (sha256 of four sections before and after), and it costs about 60 ms less
    per 32 s section (wobble 150-170 ms to 97-99 ms).
 
@@ -2648,9 +2644,15 @@ time to see what each frame was paying for.
 
 | Screen | Before | After |
 | --- | ---: | ---: |
-| PLAY menu | 45.6 | 32.2 (-29%) |
-| Practice levels | 37.1 | 18.7 (-50%) |
 | Match, my turn | 55.1 | 35.1 (-36%) |
+
+**Measured, then held back for the owner: keys on a glass panel blurring once.** On the PLAY menu
+and the practice levels, the keys sit on a glass panel with the stars sliding behind both, so each
+key re-blurs the panel's already blurred glass on every frame. Taking the key blur off (the panel
+keeps its own) measured PLAY menu 45.6 to 32.2 CPU-s per minute (-29%) and practice levels 37.1 to
+18.7 (-50%), with almost no visible change (PLAY max 3/255; levels max 16/255 on 6 edge pixels).
+It breaks the owner's rule "the same material on every key" (2026-11-11), which `planet-matte`
+pins, and CI failed on it. So it was taken back out and waits for the owner's yes.
 
 **Looked at and left alone.**
 - *The main menu's keys over the planet:* hiding their blur saved about 3 CPU-s per minute out of 82
