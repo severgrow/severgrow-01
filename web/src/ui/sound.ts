@@ -30,6 +30,16 @@ export type SoundCueLog = { cue: string; layer: string; variant: number; rate: n
 export const VOICE_CAP = 8;
 /** Repeated selection ticks inside this window collapse into one. */
 export const TICK_COALESCE_MS = 30;
+/**
+ * THE ENGINE SLEEPS WHEN NOTHING SOUNDS (owner, 2026-12-16: "yes sleep it"). A running audio engine
+ * feeds the speakers even when it is silent: about 1.7 CPU-seconds a minute on a computer (desktop
+ * pass D7, docs/PERFORMANCE-RELIABILITY-2026-11.md). With Sound on and no music playing, after this
+ * long without a sound it sleeps; the next sound, or the next tap, wakes it. Music playing keeps it
+ * awake: the music IS sound.
+ */
+export const QUIET_SLEEP_MS = 15_000;
+/** The longest echo (the hall, 1.5 s) rings on after its voice ends: never cut it. */
+const ECHO_S = 2;
 const nowMs = (): number => (typeof performance === 'undefined' ? Date.now() : performance.now());
 /** The short fade on every voice, so a trimmed sample never clicks. */
 const FADE = 0.005;
@@ -159,6 +169,12 @@ export class Sound {
   private hidden = false;
   /** The player has touched the page (unlock ran): only then may the engine wake by itself. */
   private touched = false;
+  /** Asleep because nothing sounded for `QUIET_SLEEP_MS` (not because the page is hidden). */
+  private napping = false;
+  /** When the last sound (or tap, or the music stopping) happened, on the page clock. */
+  private lastSoundAt = 0;
+  /** The one quiet-spell timer: armed while awake and Sound is on, never while asleep or hidden. */
+  private quietTimer: ReturnType<typeof setTimeout> | null = null;
   /** deterministic counters: every voice wobbles a little, every repeated cue cycles its variants */
   private voices = 0;
   private counters: Record<string, number> = {};
@@ -199,7 +215,8 @@ export class Sound {
       this.bank = null;
     }
     if (this.ctx && (this.bank || musicOnly)) {
-      if (asleep(this.ctx) && !this.hidden) void Promise.resolve(this.ctx.resume()).catch(() => undefined);
+      // A tap wakes a sleeping engine (inside the gesture, which an iPhone asks for) before its sound.
+      this.stir();
       if (this.bank) this.fillSoon();
       this.syncMusic();
       return;
@@ -210,6 +227,7 @@ export class Sound {
       // Opened ahead of this touch (warm): wake it.
       void Promise.resolve(this.ctx.resume()).catch(() => undefined);
     }
+    this.stir();
     this.syncMusic();
     if (musicOnly) return;
     const ctx = this.ctx!;
@@ -274,7 +292,52 @@ export class Sound {
    * its timing is the audio clock, which stands still while the engine sleeps (setHidden).
    */
   private syncMusic() {
-    this.music?.set(this.musicWanted && this.touched && !!this.ctx && (this.ctx.state as string) !== 'closed');
+    const play = this.musicWanted && this.touched && !!this.ctx && (this.ctx.state as string) !== 'closed';
+    const was = this.musicPlaying;
+    this.musicPlaying = play;
+    if (play && !was) this.stir();
+    this.music?.set(play);
+    // The music stopping is the last sound so far: its fade-out rings on, then the spell is counted.
+    if (was && !play) this.stir();
+  }
+  private musicPlaying = false;
+
+  /**
+   * Something sounds now (a cue, a tap, the music starting or stopping): wake a sleeping engine and
+   * start the quiet spell again. Cheap: a timestamp, and a timer only if none is armed.
+   */
+  private stir(): void {
+    this.lastSoundAt = nowMs();
+    const ctx = this.ctx;
+    if (!ctx || !this.touched || this.hidden) return;
+    if (this.napping || asleep(ctx)) {
+      this.napping = false;
+      void Promise.resolve(ctx.resume()).catch(() => undefined);
+    }
+    this.armQuiet(QUIET_SLEEP_MS);
+  }
+
+  private armQuiet(ms: number): void {
+    if (this.quietTimer !== null || typeof setTimeout === 'undefined') return;
+    const timer = setTimeout(() => {
+      this.quietTimer = null;
+      this.restIfQuiet();
+    }, ms);
+    (timer as { unref?: () => void }).unref?.();
+    this.quietTimer = timer;
+  }
+
+  /** The quiet spell is up: sleep, unless music plays, a sound is still ringing, or one came since. */
+  private restIfQuiet(): void {
+    const ctx = this.ctx;
+    // Hidden (the page put it to sleep already), music playing, or nothing to sleep: no new timer.
+    if (!ctx || this.hidden || this.musicPlaying || ctx.state !== 'running') return;
+    const since = nowMs() - this.lastSoundAt;
+    if (since < QUIET_SLEEP_MS) return this.armQuiet(QUIET_SLEEP_MS - since);
+    const ringing = Math.max(0, ...this.active, ...this.accentEnds, this.rec?.until() ?? 0) + ECHO_S;
+    if (ctx.currentTime < ringing) return this.armQuiet(Math.ceil((ringing - ctx.currentTime) * 1000) + 50);
+    this.napping = true;
+    void Promise.resolve(ctx.suspend()).catch(() => undefined);
   }
 
   /** The bus volumes from the settings (sliders and toggles), smoothly. */
@@ -308,10 +371,15 @@ export class Sound {
     const ctx = this.ctx;
     if (!ctx) return;
     if (hidden) {
+      // Nothing ticks while hidden: the quiet-spell timer goes too.
+      if (this.quietTimer !== null) { clearTimeout(this.quietTimer); this.quietTimer = null; }
       if (ctx.state === 'running') void Promise.resolve(ctx.suspend()).catch(() => undefined);
-    } else if (asleep(ctx) && this.touched) {
+    } else if (asleep(ctx) && this.touched && !this.napping) {
       // Never before the player's first touch: an engine built ahead of it stays asleep until then.
+      // One that was asleep for quiet stays asleep: the next sound or tap wakes it.
       void Promise.resolve(ctx.resume()).catch(() => undefined);
+      this.lastSoundAt = nowMs();
+      this.armQuiet(QUIET_SLEEP_MS);
     }
   }
 
@@ -399,6 +467,8 @@ export class Sound {
     if (!this.enabled || this.hidden) return false;
     if (this.effects === 'low' && LOW_DROPS.has(cue)) return false;
     if (this.reducedMotion && MOTION_ONLY.has(cue)) return false;
+    // A sound is about to be scheduled: a sleeping engine wakes for it (it starts on waking).
+    this.stir();
     return true;
   }
 

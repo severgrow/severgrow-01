@@ -2814,3 +2814,53 @@ while nothing plays. Letting an idle engine sleep and wake on the next sound nee
 (waking may need a touch there) and a first sound that is not late; it is left for a decision.
 
 **Not measured.** A real GPU, a real 144 Hz display, WebKit at these sizes.
+
+## 2026-12-16: the sound engine sleeps after a quiet spell (measured)
+
+**The question left open above, answered by the owner: "yes sleep it".** With Sound on, an
+AudioContext that runs costs CPU even in silence (the audio service renders silence for it). Now,
+when nothing has sounded for `QUIET_SLEEP_MS` (15 s, `web/src/ui/sound.ts`), no voice, accent or
+recorded take is still ringing (plus 2 s for the longest echo, the 1.5 s hall) and Music is not
+playing, the engine suspends. The next sound wakes it (every cue passes the one gate, `allowed()`,
+which now stirs it), and so does the next touch (the main `pointerdown` already unlocked on every
+touch; the live duel's engine did so only on the first touch and now does on every touch too,
+`web/tests/live-sound-gate.test.ts` rewritten for this rule change). A cue asked for while asleep is
+scheduled on the stopped audio clock and plays the moment the clock runs again, so nothing is lost.
+
+**What keeps the protected rules.** One timer at most, never an interval; armed only by a sound,
+a touch or the page coming back; cleared when the page hides (nothing ticks while hidden). A page
+that comes back to an engine that was asleep for quiet leaves it asleep (the next sound wakes it).
+Music playing arms nothing at all. Unit tests (`web/tests/sound.test.ts`, fake timers) pin each of
+these: asleep with no timer left; the next sound wakes it and still plays; a tap wakes it; every
+sound postpones the sleep with at most one timer; a ringing win is never cut; Music on keeps it
+awake with no timer; hidden runs no timer.
+
+**In a real browser.** `web/e2e/sound-bank.ts` now waits out a quiet spell (the context reads
+`suspended`), plays a cue (it wakes and the cue is logged), waits again, and taps (it wakes). The
+suite had gone out of date when Music became on by default (its first two sections were counted as
+two stray buffers); it now switches Music off through Music's own switch, as it meant to. On the
+iPhone engine (WebKit, `.tmp-probe/sleep-webkit.ts`): asleep 15.1 s after the last sound, woken in
+18 ms by a sound with no tap (an opponent's move is such a sound), and by a tap; no page error. The
+same no-gesture resume is what already brings the engine back when a hidden page returns.
+
+CPU seconds per minute (`cpu-over-time.ts`, 1440x900 @2, `PLANET=1`, Sound on, normal CPU,
+software GL, 30 s windows), before / after:
+
+| | Music off | Music on |
+| --- | ---: | ---: |
+| menu asleep | 0.32 / 0.32 | 0.28 / 0.32 |
+| **Planet asleep** | **2.24 / 0.30** | 6.60 / 6.62 |
+| **match, my turn, asleep** | **2.50 / 0.20** | 6.06 / 5.44 |
+| page hidden | 0.12 / 0.04 | 0.12 / 0.04 |
+
+Music on is unchanged on purpose (Music keeps the engine awake; a first "after" hidden window read
+0.38 and the re-measure read 0.04, against 0.12 before). The menu asleep row was already low: the
+menu's engine had not been woken in that window. No browser error in any run.
+
+**The protected suites on this build** (futa05 suite build, 4x CPU where the suite sets it):
+`performance-lifecycle` passes. Median task ms per second, 390x844: menu asleep 3.5, after
+`pagehide` 2.8, idle board 13.2 / 4.7 / 12.1 with 0 frames, hidden 52.8 (the one frame already
+queued as the page hid, as in earlier records); 1440x900: menu asleep 2.9, after `pagehide` 2.4,
+idle board 14.1 / 14.8 / 3.4 with 0 frames, hidden 84.4 (one queued frame). All inside the spread of
+the D7 record above. `audio-resource-soak` (240 cues): 20-21 audio nodes held, flat, as before.
+`sound-bank`, `music` (53 checks) and `tap-budget` pass on the futa04 build.

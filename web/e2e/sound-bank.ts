@@ -15,7 +15,7 @@ import { servePreview } from './helpers/preview-port.js';
 import { assertDistChannel } from './helpers/dist-channel.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
 
-const { server, url: BASE } = await servePreview(4197, { logLevel: 'silent' });
+const { server, url: BASE } = await servePreview(4197, { logLevel: 'silent', build: { outDir: process.env.FUTA04_DIST ?? 'dist' } });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
 
 type Counters = { buffers: number; sources: number; starts: number };
@@ -66,6 +66,11 @@ const seeded = (sound: boolean) => async (page: Page) => {
   await page.addInitScript((settings) => {
     localStorage.clear();
     localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify(settings));
+    // Music is on quietly by default since 2026-12-13 and has its own switch (music/mount.ts), which
+    // the settings' `music: false` no longer reaches: switch it off here, every channel's prefix, so
+    // this suite measures the effects alone (its sections are buffers too, and Music keeps the engine
+    // awake on purpose).
+    for (const prefix of ['', 'main2:', 'futa04:', 'futa05:']) localStorage.setItem(`${prefix}music.on`, '0');
   }, { sound, soundOn: sound, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false } as const);
 };
 
@@ -217,6 +222,26 @@ try {
   const tasks = (await longTasks(page)).filter((t) => t.duration >= 50);
   assert.equal(tasks.length, 0, `no audio long task at 4x CPU (${tasks.map((t) => `${Math.round(t.duration)}ms`).join(', ')})`);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+
+  // Quiet spell -> the engine sleeps (owner, 2026-12-16: "yes sleep it"). A running AudioContext
+  // costs CPU even in silence; after QUIET_SLEEP_MS (15 s) with nothing playing and no Music it
+  // suspends, and the next sound or tap wakes it with nothing lost.
+  const state = async () => (await bank(page))?.state;
+  const asleep = () => page.waitForFunction(() => (window as any).__severgrow.soundBank()?.state === 'suspended', undefined, { timeout: 40_000, polling: 500 });
+  await asleep();
+  const beforeWake = (await log(page)).length;
+  await page.evaluate(() => (window as any).__severgrow.soundCue('press'));
+  await page.waitForFunction(() => (window as any).__severgrow.soundBank()?.state === 'running', undefined, { timeout: 5_000 });
+  const woke = await log(page);
+  assert.equal(woke.length, beforeWake + 1, 'the sound that wakes the engine still plays');
+  assert.equal(woke.at(-1)?.cue, 'press', 'the waking cue is the one asked for');
+  await asleep();
+  // A tap on an empty edge wakes it too (the press under the finger is then ready at once).
+  await page.mouse.move(2, 422);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForFunction(() => (window as any).__severgrow.soundBank()?.state === 'running', undefined, { timeout: 5_000 });
+  assert.equal(await state(), 'running', 'a tap wakes the sleeping engine');
   await page.close();
 
   // ---- Sound off: no context, no bank, no voices ----
@@ -234,7 +259,7 @@ try {
   assert.deepEqual(await counters(off), { buffers: 0, sources: 0, starts: 0 }, 'Sound off starts nothing');
   await off.close();
 
-  console.log('Sound bank checks passed: 167 buffers baked once + 3 room echoes at unlock, 0 during play, recorded key click / silent lift / landing, Sound off silent, hidden suspended, 30 cues at 4x CPU with no long task');
+  console.log('Sound bank checks passed: 167 buffers baked once + 3 room echoes at unlock, 0 during play, recorded key click / silent lift / landing, Sound off silent, hidden suspended, 30 cues at 4x CPU with no long task, sleeps after a quiet spell and wakes on a sound or tap');
 } finally {
   await browser.close();
   await server.close();

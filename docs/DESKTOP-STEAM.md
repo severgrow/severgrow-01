@@ -243,6 +243,11 @@ PLAY, Settings, a match and the pause menu, every key reached with Tab):
   layout check expected the big-screen keys to jump to 72 px, and the online soak sent a spare Esc
   that now opens the match menu. Both were rewritten to the new rules (`pwa-viewport-layout`,
   `online-soak-teardown`).
+- **The idle sound engine sleeps** (owner, 2026-12-16: "yes sleep it"). With Sound on and Music
+  off, after 15 s with nothing sounding the engine suspends, and the next sound or tap wakes it with
+  nothing lost (checked on Chromium and the iPhone engine). Planet asleep 2.24 to 0.30 and a match
+  asleep 2.5 to 0.2 CPU seconds a minute; Music on keeps it awake as before. Numbers in
+  `PERFORMANCE-RELIABILITY-2026-11.md`.
 
 ## For the owner to decide (not started)
 

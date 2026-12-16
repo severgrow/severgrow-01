@@ -10,14 +10,18 @@ import { describe, expect, it } from 'vitest';
 const src = readFileSync(fileURLToPath(new URL('../src/online/live/mount.ts', import.meta.url)), 'utf8');
 
 describe('the live sound engine follows the Sound switch from the first touch', () => {
-  it('the first-touch listener reads the settings before it unlocks', () => {
-    const listener = src.match(/document\.addEventListener\('pointerdown', ([\s\S]*?), \{ once: true, capture: true \}\);/);
-    expect(listener, 'one first-touch listener').not.toBeNull();
+  // Every touch, not only the first (owner, 2026-12-16: "yes sleep it"): an engine asleep after a
+  // quiet spell wakes on a tap, inside the gesture an iPhone asks for, and a player who switches
+  // Sound on later gets the live sounds from their next touch.
+  it('the touch listener reads the settings before it unlocks, on every touch', () => {
+    const listener = src.match(/document\.addEventListener\('pointerdown', ([\s\S]*?), \{ capture: true \}\);/);
+    expect(listener, 'one touch listener').not.toBeNull();
     const body = listener?.[1] ?? '';
     const sync = body.indexOf('syncSound()');
     const unlock = body.indexOf('sound.unlock()');
     expect(sync, 'syncSound() in the listener').toBeGreaterThanOrEqual(0);
     expect(unlock, 'sound.unlock() in the listener').toBeGreaterThan(sync);
+    expect(src).not.toMatch(/'pointerdown', [\s\S]{0,120}once: true/);
   });
 
   it('no other path unlocks the live engine before the settings are read', () => {

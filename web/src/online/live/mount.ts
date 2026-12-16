@@ -110,7 +110,9 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): void => {
   // Read the Sound switch BEFORE unlocking (desktop pass D7, 2026-12-16): a fresh engine is "wanted"
   // until told otherwise, so with Sound off the first touch used to open a silent engine that kept
   // running for the whole visit (about 1.7 CPU-seconds a minute). Sound off now builds none.
-  document.addEventListener('pointerdown', () => { syncSound(); sound.unlock(); }, { once: true, capture: true });
+  // Every touch (owner, 2026-12-16: "yes sleep it"): the engine sleeps after a quiet spell, and a tap
+  // wakes it inside the gesture an iPhone asks for. A player who turns Sound on later is heard too.
+  document.addEventListener('pointerdown', () => { syncSound(); sound.unlock(); }, { capture: true });
   // juice-plus 2 (/test only): through the one door, so the sound gate and the light rule hold here too
   const haptic = (ms = 12): void => {
     const on = !!settings()?.vibration;

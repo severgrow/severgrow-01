@@ -783,10 +783,17 @@ export class RecordedFx {
     src.start(t0, begin);
     src.stop(t0 + dur + 0.01);
     if (!voice.over) this.ringing.set(voice.priority, { gain: g, source: src, start: t0, end: t0 + dur, priority: voice.priority, big: (voice.tail ?? 0) >= BIG_TAIL });
+    this.lastEnd = Math.max(this.lastEnd, t0 + dur);
     this.lastAt.set(name, t0);
     this.turns.set(name, turn + 1);
     return true;
   }
+
+  /** When the last voice played so far ends, on the audio clock (its echo rings a little longer). */
+  until(): number {
+    return this.lastEnd;
+  }
+  private lastEnd = 0;
 
   /** Restart the rotations and the hand (`VARY`), so a replay sounds exactly like the first play. */
   reset(): void {

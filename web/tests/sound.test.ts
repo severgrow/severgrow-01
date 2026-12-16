@@ -2,8 +2,8 @@
 // Audio context records every voice that is scheduled, so we can check mute, the short durations,
 // the fades, and the deterministic variation, without playing anything. The bank is built once,
 // then every cue must play from buffers only.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Sound } from '../src/ui/sound.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QUIET_SLEEP_MS, Sound } from '../src/ui/sound.js';
 
 type Played = { start: number; end: number; rate: number; length: number; hash: number };
 
@@ -424,5 +424,132 @@ describe('the audio engine is ready before the first touch', () => {
     s.enabled = false;
     s.warm();
     expect(lastCtx).toBeNull();
+  });
+});
+
+// THE ENGINE SLEEPS WHEN NOTHING SOUNDS (owner, 2026-12-16: "yes sleep it"). With Sound on and no
+// music, the audio engine used to run for the whole visit, feeding silence to the speakers: about
+// 1.7 CPU-seconds a minute (desktop pass D7). After a quiet spell it now sleeps; the next sound, or
+// the next tap, wakes it. Music playing keeps it awake (the music IS sound), and nothing still
+// ringing is ever cut. One timer at most while awake, none while asleep or hidden.
+describe('the engine sleeps when nothing has sounded for a while', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const awake = () => {
+    const s = makeSound();
+    const ctx = lastCtx!;
+    ctx.currentTime = 100;
+    return { s, ctx };
+  };
+  const quiet = (s: Sound, ctx: FakeCtx) => {
+    s.press();
+    ctx.currentTime = 200;
+    vi.advanceTimersByTime(QUIET_SLEEP_MS + 100);
+  };
+
+  it('after a quiet spell with no music it sleeps, and leaves no timer behind', () => {
+    const { s, ctx } = awake();
+    s.press();
+    ctx.currentTime = 200;
+    vi.advanceTimersByTime(QUIET_SLEEP_MS - 1000);
+    expect(ctx.state).toBe('running');
+    vi.advanceTimersByTime(1100);
+    expect(ctx.state).toBe('suspended');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('the next sound wakes it, and that sound still plays', () => {
+    const { s, ctx } = awake();
+    quiet(s, ctx);
+    expect(ctx.state).toBe('suspended');
+    const resumes = ctx.resumeCalls;
+    expect(run(() => s.press()).length).toBeGreaterThan(0);
+    expect(ctx.resumeCalls).toBe(resumes + 1);
+    expect(ctx.state).toBe('running');
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('a tap wakes it before anything sounds', () => {
+    const { s, ctx } = awake();
+    quiet(s, ctx);
+    s.unlock();
+    expect(ctx.state).toBe('running');
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('every sound pushes the sleep back, with never more than one timer', () => {
+    const { s, ctx } = awake();
+    for (let i = 0; i < 6; i++) {
+      s.press();
+      ctx.currentTime += 50;
+      vi.advanceTimersByTime(QUIET_SLEEP_MS / 2);
+      expect(vi.getTimerCount()).toBeLessThanOrEqual(1);
+    }
+    expect(ctx.state).toBe('running');
+    expect(ctx.suspendCalls).toBe(0);
+  });
+
+  it('never cuts a sound still ringing: it waits for the last voice and its echo', () => {
+    const { s, ctx } = awake();
+    s.win();
+    ctx.currentTime = 100.2; // the audio clock is still inside the sound
+    vi.advanceTimersByTime(QUIET_SLEEP_MS + 100);
+    expect(ctx.state).toBe('running');
+    ctx.currentTime = 200;
+    vi.advanceTimersByTime(10_000);
+    expect(ctx.state).toBe('suspended');
+  });
+
+  it('while Music plays it never sleeps, and no timer runs; Music off lets it sleep, Music on wakes it', () => {
+    const { s, ctx } = awake();
+    const layer = { attach: vi.fn(), set: vi.fn(), setCalm: vi.fn(), duck: vi.fn() };
+    s.useMusic(layer);
+    s.setMusic(true);
+    ctx.currentTime = 500;
+    vi.advanceTimersByTime(QUIET_SLEEP_MS * 4);
+    expect(ctx.state).toBe('running');
+    expect(vi.getTimerCount()).toBe(0);
+    s.setMusic(false);
+    vi.advanceTimersByTime(QUIET_SLEEP_MS - 100);
+    expect(ctx.state, 'the music fading out counts as sound').toBe('running');
+    vi.advanceTimersByTime(200);
+    expect(ctx.state).toBe('suspended');
+    s.setMusic(true);
+    expect(ctx.state).toBe('running');
+  });
+
+  it('a hidden page runs no timer, and coming back does not wake a sleeping engine', () => {
+    const { s, ctx } = awake();
+    quiet(s, ctx);
+    fakeDocument.hidden = true;
+    for (const fn of visibility) fn();
+    expect(vi.getTimerCount()).toBe(0);
+    fakeDocument.hidden = false;
+    for (const fn of visibility) fn();
+    expect(ctx.state).toBe('suspended');
+    expect(vi.getTimerCount()).toBe(0);
+    expect(run(() => s.press()).length).toBeGreaterThan(0);
+    expect(ctx.state).toBe('running');
+  });
+
+  it('hidden while awake: the spell stops counting, and starts again on return', () => {
+    const { s, ctx } = awake();
+    s.press();
+    ctx.currentTime = 200;
+    fakeDocument.hidden = true;
+    for (const fn of visibility) fn();
+    vi.advanceTimersByTime(QUIET_SLEEP_MS * 3);
+    expect(vi.getTimerCount()).toBe(0);
+    fakeDocument.hidden = false;
+    for (const fn of visibility) fn();
+    expect(ctx.state).toBe('running');
+    vi.advanceTimersByTime(QUIET_SLEEP_MS - 500);
+    expect(ctx.state).toBe('running');
+    vi.advanceTimersByTime(1000);
+    expect(ctx.state).toBe('suspended');
   });
 });
