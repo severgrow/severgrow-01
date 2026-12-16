@@ -1,0 +1,37 @@
+/* THE WINTER TOUCH (player/winter.ts; 1 December to 6 January). Scoped under #menu and html.winter. */
+
+/* A faint frost light along the top of the menu: one static gradient, no layer of its own. */
+html.winter #menu {
+  background-image: radial-gradient(130% 42% at 50% -12%, rgba(214, 230, 244, 0.07), rgba(214, 230, 244, 0.02) 46%, transparent 70%);
+}
+
+/* One light snowfall. Each flake is a soft dot (a gradient, not a blur) that falls once and fades. */
+#winter-snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+  contain: strict;
+}
+#winter-snow > i {
+  position: absolute;
+  top: -12px;
+  left: var(--x);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(244, 248, 252, var(--alpha)) 0 45%, rgba(244, 248, 252, 0) 72%);
+  opacity: 0;
+  animation: winter-fall 10s cubic-bezier(.33, .1, .55, 1) 1 both;
+}
+@keyframes winter-fall {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  12% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: translate3d(var(--drift), 104vh, 0); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #winter-snow { display: none; }
+}
+.reduce-motion #winter-snow { display: none; }

@@ -186,6 +186,7 @@ import { mountDealtKeys } from './ui/dealt-keys.js';
 import { mountSpeedWatch, speedLine, startSpeedReports } from './platform/speed-watch.js';
 import { mountWakeLock } from './platform/wake-lock.js';
 import { mountLaunchShortcuts } from './app/launch-shortcuts.js';
+import { mountWinter } from './player/winter.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -2236,6 +2237,8 @@ else {
   showScreen('menu');
   // The installed app's icon shortcuts (./?open=practice|online|planet; app/launch-shortcuts.ts).
   mountLaunchShortcuts(params);
+  // The winter touch, 1 December to 6 January (player/winter.ts): one light snowfall, a frost light.
+  mountWinter(params);
 }
 // One background read on boot: a signed-in account's place comes from the server (a guest never
 // asks). It repaints the menu if it moves; the first paint is already usable without it.

@@ -6,6 +6,7 @@ import { buildSteps } from '../logic/anim.js';
 import type { Step } from '../logic/anim.js';
 import type { Played } from '../logic/session.js';
 import { breakdownPart } from '../logic/endgame.js';
+import { lossTip } from '../logic/loss-tip.js';
 import { gameHighlights } from '../logic/highlights.js';
 import { harvestFigure } from '../logic/harvest.js';
 import type { HarvestFigure } from '../logic/harvest.js';
@@ -55,6 +56,8 @@ export type FinishInfo = {
   breakdown: string;
   /** Already mapped to display seats (0 = me), ready for the shared highlight list. */
   highlights: Highlight[];
+  /** The one coaching line after a loss, the same rule as offline (logic/loss-tip.ts). */
+  tip: string | null;
   /**
    * THE DOUBLE HARVEST: the final position as one small figure, once the duel's public record has
    * loaded (null until then). The one-line summary that sat beside it was removed (owner, 2026-10-30).
@@ -511,7 +514,7 @@ export class OnlineSession {
     const sub = snap.opponentName ? ONLINE.finishSubOpponent(snap.opponentName) : ONLINE.finishSubFallback;
     const breakdown = RESULT.breakdown(breakdownPart(this.state, 0), breakdownPart(this.state, 1));
     const r = snap.result;
-    if (!r) return { title: ONLINE.finishedFallback, reason: '', sub, opponentName: snap.opponentName, scores, breakdown, highlights: [], harvest: null };
+    if (!r) return { title: ONLINE.finishedFallback, reason: '', sub, opponentName: snap.opponentName, scores, breakdown, highlights: [], tip: null, harvest: null };
     const history = this.historyEvents;
     const highlights = gameHighlights(history, snap.seat).map((h) => ({
       ...h,
@@ -527,6 +530,8 @@ export class OnlineSession {
       scores,
       breakdown,
       highlights,
+      // Engine seats and keys throughout: the rule only counts, it never draws.
+      tip: lossTip({ result: r, viewer: snap.seat, history, board: snap.view.board, terrain: snap.view.terrain })?.text ?? null,
       // `snap.view` is the engine's own seat view: engine coords; the figure turns it into the
       // reading seat's perspective itself.
       harvest: record ? harvestFigure(snap.view.board, snap.view.config, snap.seat, snap.view.terrain) : null,

@@ -1120,6 +1120,9 @@
         </div>
         <p id="go-score" class="go-score num"></p>
         <p id="go-reason" class="muted"></p>
+        <!-- ONE COACHING TIP AFTER A LOSS (logic/loss-tip.ts): the one thing to do differently, read
+             from this match. Losses only; the planet card keeps it in RESULT with the other details. -->
+        <p id="go-tip" class="go-tip" hidden><span class="go-tip-k"></span><span class="go-tip-t"></span></p>
         <!-- THE DOUBLE HARVEST (surprise, 2026-10-29): one small stamp of the final position, the two
              joined networks in their own inks and the sides where they strangle each other. It is the
              final board, so it shows on every finished match whose board is known (owner, 2026-10-30).
@@ -1204,6 +1207,7 @@
             <p id="go-result-outcome" class="go-result-outcome"></p>
             <p id="go-result-score" class="go-result-score num"></p>
             <p id="go-result-reason" class="go-result-reason"></p>
+            <p id="go-result-tip" class="go-tip" hidden><span class="go-tip-k"></span><span class="go-tip-t"></span></p>
             <figure id="go-result-board" class="go-result-board" hidden></figure>
             <p id="go-result-break" class="go-result-line"></p>
             <ul id="go-result-highlights" class="highlights"></ul>

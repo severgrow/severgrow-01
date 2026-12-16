@@ -24,6 +24,7 @@ import { JUICE, resultCount } from '../logic/flourish.js';
 import { harvestFigure, harvestSvg } from '../logic/harvest.js';
 import type { HarvestFigure } from '../logic/harvest.js';
 import { gameHighlights } from '../logic/highlights.js';
+import { TIP, lossTip } from '../logic/loss-tip.js';
 import { resultReason, resultTitle } from '../logic/log.js';
 import type { MaterialLook } from '../logic/materials.js';
 import { EASE } from '../logic/motion.js';
@@ -51,7 +52,7 @@ import type { mountFlourish } from '../ui/flourish-fx.js';
 import { faSides } from '../ui/forestAsh.js';
 import { INTERFACE_MOTION, enterSurface, exitSurface, interfaceMotionAllowed, resetSurface } from '../ui/interface-motion.js';
 import { duelSeedsMessage, paintSeedReward, seedReward } from '../ui/seed-reveal.js';
-import { finishInks } from '../ui/skin-ink.js';
+import { finishInks, finishThemInk } from '../ui/skin-ink.js';
 import { skinPickerVisible } from '../ui/skinChoice.js';
 import type { Sound } from '../ui/sound.js';
 import { $, BOT, HUMAN, store } from './shared.js';
@@ -197,6 +198,8 @@ export function mountFinish(app: FinishHooks) {
     breakdown: string;
     stats: string;
     highlights: { title: string; by: Player | null; value: number; text: string }[];
+    /** The one coaching line after a loss (logic/loss-tip.ts); null on a win, a draw or a lesson. */
+    tip: string | null;
     harvest: HarvestFigure | null;
     share: boolean;
     cut: boolean;
@@ -216,6 +219,13 @@ export function mountFinish(app: FinishHooks) {
     );
   }
 
+  /** Paint the coaching tip into the card's or the result's own line; hidden when there is none. */
+  function paintTip(el: HTMLElement, tip: string | null): void {
+    el.hidden = !tip;
+    el.querySelector('.go-tip-k')!.textContent = tip ? TIP.kicker : '';
+    el.querySelector('.go-tip-t')!.textContent = tip ?? '';
+  }
+
   /** Open RESULT: the final board, the reason and the record line, on the app's dark glass. */
   function openFinishResult(): void {
     const pane = $('go-result-pane');
@@ -225,6 +235,7 @@ export function mountFinish(app: FinishHooks) {
     $('go-result-score').innerHTML =
       `<span class="you">${m.score[0]}</span><span class="dash">–</span><span class="bot">${m.score[1]}</span>`;
     $('go-result-reason').textContent = m.reason;
+    paintTip($('go-result-tip'), m.tip);
     $('go-result-break').textContent = m.breakdown;
     $('go-result-stats').textContent = m.stats;
     $('go-result-break').hidden = !m.breakdown;
@@ -321,9 +332,11 @@ export function mountFinish(app: FinishHooks) {
           const ink = finishInks(faSides());
           board.style.setProperty('--c-you', ink.you);
           board.style.setProperty('--c-bot', ink.bot);
+          board.style.setProperty('--hv-them-ink', `${finishThemInk(ink.you, ink.bot)}%`);
         } else {
           board.style.removeProperty('--c-you');
           board.style.removeProperty('--c-bot');
+          board.style.removeProperty('--hv-them-ink');
         }
       }
       const title = document.getElementById('go-boardview-title');
@@ -799,6 +812,7 @@ export function mountFinish(app: FinishHooks) {
       // Context only — never a repeat of the reason (offline shows the level line here).
       $('go-sub').textContent = info.sub;
       $('go-reason').textContent = info.reason;
+      paintTip($('go-tip'), info.tip);
       $('go-score').innerHTML = `<span class="you">${info.scores[0]}</span><span class="dash">–</span><span class="bot">${info.scores[1]}</span>`;
       // THE DOUBLE HARVEST: the duel's final board. A pruned or refused history never withholds it
       // (owner, 2026-10-30): the position on screen is the match's own final board.
@@ -840,6 +854,7 @@ export function mountFinish(app: FinishHooks) {
         breakdown: info.breakdown,
         stats: '',
         highlights: info.highlights,
+        tip: info.tip,
         harvest,
         share: true,
         cut: false,
@@ -1006,6 +1021,8 @@ export function mountFinish(app: FinishHooks) {
     setReplayAvailable(!!app.session && app.session.log.length > 0 && !app.blitzMatch);
     $('go-share').textContent = RESULT.share;
     $('go-reason').textContent = taught ? '' : resultReason(r, HUMAN);
+    const tip = taught ? null : (lossTip({ result: r, viewer: HUMAN, history: st.history ?? [], board: st.board, terrain: st.terrain })?.text ?? null);
+    paintTip($('go-tip'), tip);
     // The Blitz TEMPO line was removed (owner, 2026-11-13: remove "TEMPO 19.8 s left a turn · fastest
     // 3.9 s" from Blitz). The tempo is still measured (logic/blitz.ts) but never shown.
     if (taught) $('go-sub').hidden = true;
@@ -1033,6 +1050,7 @@ export function mountFinish(app: FinishHooks) {
       breakdown,
       stats: record,
       highlights,
+      tip,
       // The board window shows the board as it stands even without a result: never an empty window.
       harvest: offlineVerdict(st) ?? harvestFigure(st.board, st.config, HUMAN, st.terrain),
       share: true,

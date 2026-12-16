@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core';
 import { servePreview } from './helpers/preview-port.js';
 import type { Page } from 'playwright-core';
 import { hexDistance, legalActions, newGame, viewFor } from '../../src/engine/index.js';
+import { desktopInstrument } from '../src/logic/layout.js';
 import type { State, Tile } from '../../src/engine/index.js';
 import { hexCenter } from './drawing.js';
 import { positionSave } from './position.js';
@@ -45,8 +46,12 @@ const rects = (page:Page) => page.evaluate(() => {
   return { panel,led,context,undo,tips,sort,piles,box:r('futa04-box') };
 });
 const aligned = (r:Awaited<ReturnType<typeof rects>>,label:string) => {
-  const width = Number.parseInt(label,10);
-  const size = width >= 1500 ? 72 : 44;
+  const [width,height] = label.split(' ')[0]!.split('x').map(Number) as [number,number];
+  // THE DESKTOP INSTRUMENT (2026-12-16): on laptops, desktops and a sideways iPad the cockpit grows
+  // with the screen (logic/layout.ts desktopInstrument), no longer in one step at 1500 px. Phones
+  // and the portrait iPad keep the 44 px cockpit exactly.
+  const quad = !(width > height && height <= 560) && width >= 1000 && height >= 650;
+  const size = quad ? desktopInstrument({ w:width, h:height }).control : 44;
   check(near(r.led.y,r.context.y)&&near(r.undo.y,r.tips.y)&&near(r.tips.y,r.sort.y),`${label}: exactly two aligned rows`);
   // The bottom row follows the tools' side (owner, 2026-11-11: replay on the outer edge), so the LED
   // spans whichever two bottom keys sit under it: the bulb and its left neighbour.

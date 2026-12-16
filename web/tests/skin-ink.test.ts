@@ -36,3 +36,30 @@ describe('the final board wears the sets that were played', () => {
     expect(body).toMatch(/style\.removeProperty\('--c-you'\)/);
   });
 });
+
+// "Final 20" item 19 (2026-12-16): the FINAL BOARD reads apart for colour-blind players with every
+// pair of sets, not only Garden against Volcano. The opponent's tiles go darker only where needed.
+import { CVD_KINDS, deltaE, simulate } from '../src/logic/colorcheck.js';
+import { finishThemInk } from '../src/ui/skin-ink.js';
+describe('final board for colour-blind players', () => {
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const mix = (a: string, pa: number, b: string) => '#' + rgb(a).map((v, i) => Math.round(v * pa + rgb(b)[i]! * (1 - pa)).toString(16).padStart(2, '0')).join('');
+  const ids = Object.keys(SKIN_INK) as (keyof typeof SKIN_INK)[];
+  it('every pair stays at least 12 apart (CIE76) under deuteranopia, protanopia and tritanopia', () => {
+    for (const a of ids) for (const b of ids) {
+      if (a === b) continue;
+      const you = mix(SKIN_INK[a], 0.46, '#28351a');
+      const them = mix(SKIN_INK[b], finishThemInk(SKIN_INK[a], SKIN_INK[b]) / 100, '#0e0f10');
+      for (const k of CVD_KINDS) expect(deltaE(simulate(you, k), simulate(them, k)), `${a} vs ${b}, ${k}`).toBeGreaterThanOrEqual(12);
+    }
+  });
+  it('Garden against Volcano keeps its signed-off look (58%)', () => {
+    expect(finishThemInk(SKIN_INK.forest, SKIN_INK.ash)).toBe(58);
+  });
+  it('the finish card hands the amount to the board', () => {
+    const body = readFileSync(new URL('../src/app/finish.ts', import.meta.url), 'utf8');
+    expect(body).toContain("'--hv-them-ink'");
+    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.hv-them path \{(?:\s*\/\*[\s\S]*?\*\/)?\s*fill: color-mix\(in srgb, var\(--c-bot\) var\(--hv-them-ink, 58%\), #0e0f10\);/);
+  });
+});

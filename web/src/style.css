@@ -8584,7 +8584,9 @@ body.result .corner-tools {
 /* The other network: a deep ember, darker than the reader's, with an engraved inner edge, so the
    two read apart by lightness and by that edge as well as by ink — never by colour alone. */
 #gameover .go-harvest-svg .hv-them path {
-  fill: color-mix(in srgb, var(--c-bot) 58%, #0e0f10);
+  /* --hv-them-ink: darker only for the pairs of sets a colour-blind player could confuse
+     (ui/skin-ink.ts finishThemInk; app/finish.ts sets it) */
+  fill: color-mix(in srgb, var(--c-bot) var(--hv-them-ink, 58%), #0e0f10);
   stroke: color-mix(in srgb, var(--c-bot) 64%, #3e2c24);
 }
 #gameover .go-harvest-svg .hv-them-edge path {
@@ -9012,6 +9014,7 @@ body.result .corner-tools {
 
 /* THE DETAILS LIVE IN RESULT: on the planet card none of them is painted twice. */
 #gameover[data-anatomy='planet'] #go-reason,
+#gameover[data-anatomy='planet'] #go-tip,
 #gameover[data-anatomy='planet'] #go-verdict,
 #gameover[data-anatomy='planet'] #go-break,
 #gameover[data-anatomy='planet'] #go-highlights,
@@ -9291,6 +9294,37 @@ body.result .corner-tools {
   line-height: 1.45;
   color: var(--fu-cream-70);
 }
+/* ONE COACHING TIP AFTER A LOSS (logic/loss-tip.ts), on the classic card and in RESULT: the menu's
+   small tracked caption between two hairlines, then one line of advice a step brighter than the
+   reason above it, because it is the line to take away. Static: nothing moves, nothing loops. */
+.go-tip {
+  margin: 10px auto 0;
+  max-width: 36ch;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  text-wrap: balance;
+}
+.go-tip[hidden] { display: none; }
+.go-tip-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  line-height: 1.2;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fu-cream-55);
+}
+.go-tip-k::before, .go-tip-k::after { content: ''; width: 14px; height: 1px; background: var(--fu-cream-28); }
+.go-tip-t {
+  font-family: var(--font-ui);
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--fu-cream);
+}
 /* THE FINAL BOARD, LARGE: the same stamped figure, with room to read the two networks. */
 .go-result-board {
   margin: 2px auto 0;
@@ -9343,8 +9377,10 @@ body.result .corner-tools {
   .go-result-sheet { width: min(620px, 100%); }
   .go-result-body { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); column-gap: 18px; text-align: left; }
   .go-result-outcome, .go-result-score { grid-column: 2; }
-  .go-result-board { grid-column: 1; grid-row: 1 / span 6; align-self: start; width: min(256px, 100%); }
-  .go-result-reason, .go-result-line, .go-result-body .highlights { grid-column: 2; text-align: left; }
+  .go-result-board { grid-column: 1; grid-row: 1 / span 7; align-self: start; width: min(256px, 100%); }
+  .go-result-reason, .go-result-line, .go-result-body .highlights, .go-result-body .go-tip { grid-column: 2; text-align: left; }
+  .go-result-body .go-tip { justify-items: start; margin-inline: 0; }
+  .go-result-body .go-tip-k::before { display: none; }
   .go-result-reason { margin-inline: 0; }
   .go-result-score { justify-content: flex-start; }
   .go-result-keys { grid-column: 1 / -1; }
