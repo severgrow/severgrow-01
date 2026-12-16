@@ -5,6 +5,7 @@
 // bundles that must not carry it. Moved out of main.ts unchanged and mounted where it used to run.
 // `app` carries main.ts's functions and getters (setters where these write) for its live state;
 // nothing here keeps a copy.
+import { labelPlayKeys } from './play-keys.js';
 import type { BotLevel, Level } from '../../../src/bots/levels.js';
 import type { CampaignLevel } from '../../../src/campaign/index.js';
 import type { RulesConfig, State } from '../../../src/engine/index.js';
@@ -212,6 +213,8 @@ export function mountEnhancements(app: EnhancementsHooks) {
       });
       // The bulb is Match Intel, always (owner, 2026-11-11: "match intel stays match intel").
       app.futa04Help = help.mountHelp({ sheet, onBulb: () => toggleMatchIntel() });
+      // The Intel key exists only now: announce its key (I) with the others (play-keys.ts).
+      labelPlayKeys();
       // THE TURN GUIDE (owner, 2026-11-11): "?" in the context key for everyone, every turn; pressed, it
       // lights the rest of the turn one step at a time with the levels' glow — no window, no words.
       app.turnGuide = turnGuideModule.mountTurnGuide({

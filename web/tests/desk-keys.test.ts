@@ -1,0 +1,113 @@
+// The desktop keyboard (Steam pass D3, docs/DESKTOP-STEAM.md): Esc is Back on every screen, arrows
+// move between keys by where they sit, F toggles full screen. The rules are pure; the browser suite
+// desk-keys proves them on the page.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { arrowDir, decorativeChange, deskEscapeGoesBack, deskKeyAction, nextInDirection, typingTarget } from '../src/app/desk-keys.js';
+
+const box = (x: number, y: number, w = 100, h = 40) => ({ left: x, top: y, right: x + w, bottom: y + h });
+
+describe('nextInDirection: the key the arrow points at', () => {
+  // a menu column: PLAY, THE PLANET, SETTINGS
+  const column = [box(0, 0), box(0, 60), box(0, 120)];
+  it('down and up walk a column', () => {
+    expect(nextInDirection(column[0]!, column, 'down')).toBe(1);
+    expect(nextInDirection(column[1]!, column, 'down')).toBe(2);
+    expect(nextInDirection(column[2]!, column, 'up')).toBe(1);
+  });
+  it('nothing further that way: no move (the column does not wrap)', () => {
+    expect(nextInDirection(column[2]!, column, 'down')).toBe(-1);
+    expect(nextInDirection(column[0]!, column, 'up')).toBe(-1);
+    expect(nextInDirection(column[0]!, column, 'left')).toBe(-1);
+  });
+  it('a grid: right stays on the row, down stays in the column', () => {
+    const grid = [box(0, 0), box(120, 0), box(240, 0), box(0, 60), box(120, 60), box(240, 60)];
+    expect(nextInDirection(grid[0]!, grid, 'right')).toBe(1);
+    expect(nextInDirection(grid[1]!, grid, 'down')).toBe(4);
+    expect(nextInDirection(grid[5]!, grid, 'left')).toBe(4);
+    expect(nextInDirection(grid[4]!, grid, 'up')).toBe(1);
+  });
+  it('prefers a key in line over a nearer one off to the side', () => {
+    // from a wide key at the top, down: the wide key straight below, not the small one off the edge
+    const from = box(0, 0, 300, 40);
+    const keys = [from, box(320, 50, 40, 40), box(0, 110, 300, 40)];
+    expect(nextInDirection(from, keys, 'down')).toBe(2);
+  });
+  it('two keys side by side under one: down goes to the one most in line', () => {
+    const keys = [box(100, 0, 200, 40), box(0, 60, 190, 40), box(210, 60, 190, 40)];
+    expect(nextInDirection(keys[0]!, keys, 'down')).toBe(1); // overlaps 90px vs 90px: the first wins ties
+    const shifted = [box(160, 0, 200, 40), keys[1]!, keys[2]!];
+    expect(nextInDirection(shifted[0]!, shifted, 'down')).toBe(2);
+  });
+});
+
+describe('arrowDir and typing targets', () => {
+  it('reads the four arrows; nothing else', () => {
+    expect(arrowDir({ key: 'ArrowDown', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false })).toBe('down');
+    expect(arrowDir({ key: 'ArrowLeft', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false })).toBe('left');
+    expect(arrowDir({ key: 'Tab', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false })).toBeNull();
+    // chords stay the browser's
+    expect(arrowDir({ key: 'ArrowDown', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false })).toBeNull();
+    expect(arrowDir({ key: 'ArrowDown', ctrlKey: false, metaKey: false, altKey: false, shiftKey: true })).toBeNull();
+  });
+  it('a field, a fader, a selector or the planet keep their own arrows and letters', () => {
+    expect(typingTarget({ tagName: 'INPUT', type: 'text', role: null, inGroup: false, editable: false })).toBe(true);
+    expect(typingTarget({ tagName: 'INPUT', type: 'range', role: null, inGroup: false, editable: false })).toBe(true);
+    expect(typingTarget({ tagName: 'TEXTAREA', type: '', role: null, inGroup: false, editable: false })).toBe(true);
+    expect(typingTarget({ tagName: 'CANVAS', type: '', role: null, inGroup: false, editable: false })).toBe(true);
+    expect(typingTarget({ tagName: 'DIV', type: '', role: 'slider', inGroup: false, editable: false })).toBe(true);
+    expect(typingTarget({ tagName: 'BUTTON', type: 'button', role: 'radio', inGroup: true, editable: false })).toBe(true);
+    expect(typingTarget({ tagName: 'DIV', type: '', role: null, inGroup: false, editable: true })).toBe(true);
+    expect(typingTarget({ tagName: 'BUTTON', type: 'button', role: null, inGroup: false, editable: false })).toBe(false);
+    expect(typingTarget({ tagName: 'INPUT', type: 'checkbox', role: null, inGroup: false, editable: false })).toBe(false);
+  });
+});
+
+describe('Esc as Back outside a match', () => {
+  const calm = { inMatch: false, layerOpen: false, handled: false, typing: false };
+  it('presses the screen back key when nothing else took the key', () => {
+    expect(deskEscapeGoesBack(calm)).toBe(true);
+  });
+  it('never in a match (match-keys owns Esc there), never over an open window, never twice', () => {
+    expect(deskEscapeGoesBack({ ...calm, inMatch: true })).toBe(false);
+    expect(deskEscapeGoesBack({ ...calm, layerOpen: true })).toBe(false);
+    expect(deskEscapeGoesBack({ ...calm, handled: true })).toBe(false);
+    expect(deskEscapeGoesBack({ ...calm, typing: true })).toBe(false);
+  });
+});
+
+describe('the single-letter desktop keys', () => {
+  const k = (key: string, extra: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, ...extra });
+  it('F toggles full screen; chords and other letters do nothing here', () => {
+    expect(deskKeyAction(k('f'))).toBe('fullscreen');
+    expect(deskKeyAction(k('F'))).toBe('fullscreen');
+    expect(deskKeyAction(k('f', { ctrlKey: true }))).toBeNull();
+    expect(deskKeyAction(k('f', { metaKey: true }))).toBeNull();
+    expect(deskKeyAction(k('d'))).toBeNull();
+  });
+});
+
+describe('wiring', () => {
+  const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const back = readFileSync(new URL('../src/platform/app-back.ts', import.meta.url), 'utf8');
+  const mod = readFileSync(new URL('../src/app/desk-keys.ts', import.meta.url), 'utf8');
+  it('main.ts mounts it; it reuses the Android Back key finder (one rule for Back)', () => {
+    expect(main).toMatch(/mountDeskKeys\(/);
+    expect(back).toMatch(/export const screenBackKey/);
+    expect(mod).toMatch(/screenBackKey/);
+  });
+  it('F does not collide with a match key', () => {
+    const play = readFileSync(new URL('../src/app/play-keys.ts', import.meta.url), 'utf8');
+    expect(play).not.toMatch(/keys: \[[^\]]*'F'/);
+  });
+
+  // Found in the browser: the board's idle tip (aria-hidden) changes its class on every key, which
+  // read as "a window answered Esc" and kept Esc from leaving PLAY.
+  it('decoration reacting to a key never counts as a window answering Esc', () => {
+    expect(decorativeChange('class', true)).toBe(true);
+    expect(decorativeChange(null, true)).toBe(true);
+    expect(decorativeChange('aria-hidden', true)).toBe(false);
+    expect(decorativeChange('hidden', false)).toBe(false);
+    expect(decorativeChange('class', false)).toBe(false);
+  });
+});

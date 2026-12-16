@@ -4,6 +4,7 @@
 // `--big-ui` on <html>, zooms those surfaces (big-ui.css). It is exactly 1 up to a 1440x900 laptop,
 // grows with the SMALLER of the two ratios (so an ultrawide is decided by its height), moves in 0.02
 // steps and stops at 1.5. Set on resize only: no loop, no observer, nothing while the window rests.
+// Off in an engine that measures zoomed boxes unzoomed (WebKit, see zoomMeasuredAsDrawn).
 import './big-ui.css';
 
 export const BIG_UI_BASE = { w: 1440, h: 900 } as const;
@@ -12,6 +13,31 @@ export const BIG_UI_MAX = 1.5;
 export const bigUiScale = (w: number, h: number): number => {
   const k = Math.min(w / BIG_UI_BASE.w, h / BIG_UI_BASE.h, BIG_UI_MAX);
   return k <= 1 ? 1 : Math.floor(k * 50 + 1e-9) / 50;
+};
+
+/** The factor to use: the screen's, where the engine measures zoomed boxes as drawn; else 1. */
+export const bigUiFactor = (w: number, h: number, measuredAsDrawn: boolean): number => (measuredAsDrawn ? bigUiScale(w, h) : 1);
+
+/**
+ * Whether getBoundingClientRect reports a box inside a CSS-zoomed surface as it is drawn. Chromium
+ * and Firefox do (standardized zoom); WebKit, the engine of Safari, reports it divided by the zoom
+ * (measured 2026-12-16: a 44px key in a zoom 1.2 column reads 44px, drawn 53px, and its reported
+ * middle hits the column, not the key). Code here measures boxes and writes lengths back (the menu
+ * lockup, the streak column) and hit-tests keys (the screen's Back key, desktop arrows and
+ * tooltips), so where boxes are not measured as drawn the zoom stays off. Asked once.
+ */
+let asDrawn: boolean | null = null;
+export const zoomMeasuredAsDrawn = (): boolean => {
+  if (asDrawn !== null) return asDrawn;
+  const outer = document.createElement('div');
+  outer.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;zoom:2';
+  const inner = document.createElement('div');
+  inner.style.cssText = 'width:10px;height:10px';
+  outer.append(inner);
+  document.body.append(outer);
+  asDrawn = inner.getBoundingClientRect().width > 15;
+  outer.remove();
+  return asDrawn;
 };
 
 /** The surfaces big-ui.css zooms. */
@@ -34,7 +60,7 @@ export const mountBigUi = (): void => {
   const root = document.documentElement;
   let last = 0;
   const apply = () => {
-    const k = bigUiScale(innerWidth, innerHeight);
+    const k = bigUiFactor(innerWidth, innerHeight, zoomMeasuredAsDrawn());
     if (k === last) return;
     last = k;
     if (k > 1) {

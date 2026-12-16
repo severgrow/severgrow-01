@@ -27,7 +27,7 @@ const CSS = `
 #app-window[hidden] { display:none; }
 `;
 
-const canFullscreen = (): boolean => typeof document.documentElement.requestFullscreen === 'function' && document.fullscreenEnabled !== false;
+export const canFullscreen = (): boolean => typeof document.documentElement.requestFullscreen === 'function' && document.fullscreenEnabled !== false;
 
 /** In a game: a plain icon under the wordmark, in the header's own quiet style (like the ☰). */
 const HUD_CSS = `
@@ -40,7 +40,7 @@ const HUD_CSS = `
 #hud-window[hidden] { display:none; }
 `;
 
-const toggleFullscreen = () => {
+export const toggleFullscreen = () => {
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
   else void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => undefined);
 };

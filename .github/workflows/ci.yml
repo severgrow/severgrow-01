@@ -236,6 +236,10 @@ jobs:
           - { suite: sphere-warm, artifact: futa05-sphere }
           - { suite: sphere-warm-ios, artifact: futa05-sphere }
           - { suite: light-kit, artifact: futa05-sphere }
+          # The desktop pass (2026-12-16): one hover language, right-click and Esc, arrows, H, the
+          # tooltip with its key cap; phones untouched. -ios is WebKit, the engine of Safari on a Mac.
+          - { suite: desktop-input, artifact: futa05-sphere }
+          - { suite: desktop-input-ios, artifact: futa05-sphere }
           # Performance pass (2026-12-05): the stars behind the menus are drawn on screen, never copied.
           - { suite: space-backdrop, artifact: futa05-sphere }
           - { suite: space-backdrop-ios, artifact: futa05-sphere }

@@ -233,7 +233,13 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
     the worker's file cannot be fetched or answers late),
     light-kit (owner, 2026-12-13: every menu and window key is lit on its top edge, shaded below and
     casts downwards; a pressed key is only shade; key words and titles are printed; text fields are
-    slots; a window still has its one soft shadow and no edge; none of it is a filter or an animation).
+    slots; a window still has its one soft shadow and no edge; none of it is a filter or an animation),
+    desktop-input(-ios) (desktop pass, 2026-12-16, docs/DESKTOP-STEAM.md: at 1920x1080 with a mouse
+    every key warms under the pointer with no frame, nothing is text-selected, a right-click never
+    opens the browser's menu and cancels a pick in a match without opening the match menu, icon keys
+    and the piles show the FUTASAKU tooltip with their key cap, Esc leaves PLAY and the levels, the
+    arrows walk the menu, H opens How to play, the pause legend shows H and Esc; on WebKit the
+    big-screen zoom stays off; on a phone none of it applies).
   - **`browser-release` (`futa0.5-online` push, PRs into it, or workflow_dispatch):** also
     futa04-tutorial-intel, futa04-tutorial-lock, futa04-lesson-9-free, cut-severe,
     territory-challenges, living-territory, living-territory-ios, territory-final-polish, and

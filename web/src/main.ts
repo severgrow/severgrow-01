@@ -188,6 +188,8 @@ import { mountWakeLock } from './platform/wake-lock.js';
 import { mountLaunchShortcuts } from './app/launch-shortcuts.js';
 import { mountWinter } from './player/winter.js';
 import { mountBigUi } from './player/big-ui.js';
+import { mountDeskKeys } from './app/desk-keys.js';
+import { mountDeskMouse } from './app/desk-mouse.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -2048,6 +2050,10 @@ mountSpeedWatch();
 mountWakeLock();
 // Big monitors: menus, sheets and the result card grow with the screen (player/big-ui.ts).
 mountBigUi();
+// The desktop keyboard (app/desk-keys.ts): Esc is Back on every screen, arrows move between keys, F full screen.
+mountDeskKeys({ inMatch: () => !$('game').hidden });
+// The desktop mouse (app/desk-mouse.ts): one hover language, no browser menu on a right-click, tooltips with key caps.
+mountDeskMouse();
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Tab' || e.key.startsWith('Arrow')) document.documentElement.classList.add('kbd');
 });

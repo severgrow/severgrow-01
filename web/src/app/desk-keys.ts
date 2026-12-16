@@ -1,0 +1,169 @@
+// THE DESKTOP KEYBOARD (Steam pass D3, 2026-12-16; docs/DESKTOP-STEAM.md). A match already plays
+// from the keys (match-keys.ts, play-keys.ts). Everywhere else, until now, only Tab moved:
+//   - Esc is Back on every screen. It closes the open window first (each window's own Esc), and
+//     with none open it presses the screen's own back key: the same key the Android app's Back
+//     button presses (platform/app-back.ts screenBackKey), so there is one rule for Back.
+//   - The arrow keys move between the keys on screen by where they sit (left, right, up, down), in
+//     the open window if there is one, else on the screen. Enter and Space press, as always.
+//   - F toggles full screen (the same as the full-screen key, logic/app-window.ts).
+// A field, a fader, a two-way selector and the planet keep their own arrows and letters. In a
+// match the arrows stay the board's and Esc stays match-keys'. Cost: two listeners; nothing runs
+// until a key is pressed.
+import { canFullscreen, toggleFullscreen } from '../logic/app-window.js';
+import { screenBackKey } from '../platform/app-back.js';
+import { BACK_CLOSES, shownOnScreen } from '../platform/back-closes-sheet.js';
+
+export type Dir = 'left' | 'right' | 'up' | 'down';
+type Box = { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+type KeyLike = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean };
+
+const ARROWS: Readonly<Record<string, Dir>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+
+/** The direction an arrow key asks for, or null. Chords (Shift, Ctrl, Cmd, Alt) stay the browser's. */
+export const arrowDir = (e: KeyLike & { shiftKey: boolean }): Dir | null =>
+  e.ctrlKey || e.metaKey || e.altKey || e.shiftKey ? null : ARROWS[e.key] ?? null;
+
+/**
+ * The key an arrow points at: the nearest box ahead in that direction, where a box in line (sharing
+ * some of the same rows or columns) beats one off to the side. Returns its index, or -1 when there
+ * is nothing further that way (no wrapping: the edge of a menu feels like an edge).
+ */
+export const nextInDirection = (from: Box, boxes: readonly Box[], dir: Dir): number => {
+  const across = dir === 'left' || dir === 'right';
+  const sign = dir === 'right' || dir === 'down' ? 1 : -1;
+  let best = -1;
+  let bestScore = Infinity;
+  boxes.forEach((b, i) => {
+    if (b === from || (b.left === from.left && b.top === from.top && b.right === from.right && b.bottom === from.bottom)) return;
+    const ahead = across ? sign * (b.left + b.right - from.left - from.right) : sign * (b.top + b.bottom - from.top - from.bottom);
+    if (ahead <= 1) return;
+    const gap = across ? (sign > 0 ? b.left - from.right : from.left - b.right) : (sign > 0 ? b.top - from.bottom : from.top - b.bottom);
+    const overlap = across ? Math.min(from.bottom, b.bottom) - Math.max(from.top, b.top) : Math.min(from.right, b.right) - Math.max(from.left, b.left);
+    const score = Math.max(0, gap) + (overlap > 0 ? -overlap / 2 : -overlap * 3);
+    if (score < bestScore) { bestScore = score; best = i; }
+  });
+  return best;
+};
+
+/** What the focused element is, enough to know whether it keeps the keys for itself. */
+export type FocusDesc = { tagName: string; type: string; role: string | null; inGroup: boolean; editable: boolean };
+
+const OWN_INPUTS = new Set(['checkbox', 'button', 'submit', 'reset', 'image']);
+const OWN_ROLES = new Set(['slider', 'spinbutton', 'textbox', 'combobox', 'searchbox']);
+
+/** A field, a fader, a selector's choice, a canvas (the planet) or editable text: its keys are its own. */
+export const typingTarget = (t: FocusDesc): boolean =>
+  t.editable || t.inGroup || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.tagName === 'CANVAS'
+  || (t.tagName === 'INPUT' && !OWN_INPUTS.has(t.type)) || (t.role !== null && OWN_ROLES.has(t.role));
+
+/** Esc presses the screen's back key only outside a match, with no window open when it was pressed,
+ *  when no other listener took it, and not while typing. */
+export const deskEscapeGoesBack = (s: { inMatch: boolean; layerOpen: boolean; handled: boolean; typing: boolean }): boolean =>
+  !s.inMatch && !s.layerOpen && !s.handled && !s.typing;
+
+/** A change that cannot be a window answering Esc: decoration (inside an aria-hidden part, such as the
+ *  board's idle tip, which reacts to every key) changing anything but its own visibility. */
+export const decorativeChange = (attr: string | null, insideHidden: boolean): boolean => insideHidden && attr !== 'aria-hidden';
+
+export type DeskKeyAction = 'fullscreen';
+
+/** The single-letter desktop keys (none collides with a match key, play-keys.ts). */
+export const deskKeyAction = (e: KeyLike): DeskKeyAction | null =>
+  e.ctrlKey || e.metaKey || e.altKey ? null : e.key === 'f' || e.key === 'F' ? 'fullscreen' : null;
+
+const GROUPS = '[role="radiogroup"], [role="tablist"], [role="listbox"], [role="menu"], [role="grid"], [role="slider"]';
+const describe = (el: Element): FocusDesc => ({
+  tagName: el.tagName,
+  type: (el as HTMLInputElement).type ?? '',
+  role: el.getAttribute('role'),
+  inGroup: !!el.parentElement?.closest(GROUPS),
+  editable: (el as HTMLElement).isContentEditable === true,
+});
+
+const LAYERS = `[${BACK_CLOSES}], [role="dialog"][aria-modal="true"]`;
+const KEYS = 'button, a[href], [role="button"], [role="switch"], input[type="checkbox"], summary, [tabindex="0"]';
+
+const openLayer = (): Element | null => [...document.querySelectorAll(LAYERS)].filter(shownOnScreen).at(-1) ?? null;
+const surface = (): Element | null => openLayer() ?? [...document.querySelectorAll('section.screen')].filter(shownOnScreen).at(-1) ?? null;
+
+/** A key the player could press now: shown, enabled, and the topmost thing at its middle. */
+const pressable = (el: HTMLElement): boolean => {
+  if ((el as HTMLButtonElement).disabled || el.closest('[hidden], [inert], [aria-hidden="true"]') || !el.getClientRects().length) return false;
+  const r = el.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return false;
+  const hit = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)));
+  return !!hit && (hit === el || el.contains(hit) || hit.contains(el));
+};
+
+const moveFocus = (dir: Dir): boolean => {
+  const root = surface();
+  if (!root) return false;
+  const keys = [...root.querySelectorAll<HTMLElement>(KEYS)].filter(pressable);
+  if (!keys.length) return false;
+  const active = document.activeElement as HTMLElement | null;
+  const at = active ? keys.indexOf(active) : -1;
+  let next: HTMLElement | undefined;
+  if (at < 0) next = keys.find((k) => k.classList.contains('primary')) ?? keys[0];
+  else {
+    const boxes = keys.map((k) => k.getBoundingClientRect());
+    const i = nextInDirection(boxes[at]!, boxes, dir);
+    next = i >= 0 ? keys[i] : undefined;
+  }
+  if (!next) return false;
+  next.focus();
+  return true;
+};
+
+export type DeskKeysHooks = {
+  /** A match (or its result) is on screen: match-keys.ts owns Esc and the arrows there. */
+  inMatch(): boolean;
+};
+
+const meaningful = (r: MutationRecord): boolean => {
+  const el = r.target instanceof Element ? r.target : r.target.parentElement;
+  return !decorativeChange(r.attributeName, !!el?.closest('[aria-hidden="true"]'));
+};
+
+export const mountDeskKeys = (hooks: DeskKeysHooks): void => {
+  // Esc: what was open when it was pressed, and whether anything on the page answered it, decide.
+  // Noted in the capture phase, before any window's own Esc can close itself.
+  let layerAtKey = false;
+  let answered = false;
+  let watch: MutationObserver | null = null;
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.isComposing) return;
+    layerAtKey = !!openLayer();
+    answered = false;
+    watch?.disconnect();
+    watch = new MutationObserver((records) => { if (records.some(meaningful)) answered = true; });
+    // (not `style`: a drift or a counter may write styles at any moment; closing never does only that)
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class', 'aria-expanded', 'aria-hidden', 'aria-selected', 'aria-pressed'] });
+  }, true);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    const focused = document.activeElement;
+    const typing = !!focused && focused !== document.body && typingTarget(describe(focused));
+    if (e.key === 'Escape') {
+      // Decided once every listener has had the key (a window that closes on this Esc has answered it).
+      setTimeout(() => {
+        if (watch?.takeRecords().some(meaningful)) answered = true;
+        watch?.disconnect();
+        watch = null;
+        if (!deskEscapeGoesBack({ inMatch: hooks.inMatch(), layerOpen: layerAtKey || !!openLayer(), handled: e.defaultPrevented || answered, typing })) return;
+        screenBackKey()?.click();
+      }, 0);
+      return;
+    }
+    if (e.defaultPrevented || typing) return;
+    const dir = arrowDir(e);
+    if (dir) {
+      if (!hooks.inMatch() && moveFocus(dir)) e.preventDefault();
+      return;
+    }
+    if (deskKeyAction(e) === 'fullscreen' && canFullscreen()) {
+      e.preventDefault();
+      toggleFullscreen();
+    }
+  });
+};

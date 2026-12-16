@@ -2,7 +2,7 @@
 // match-keys.ts listens through playKeyAction; labelPlayKeys tells the browser and screen readers
 // (aria-keyshortcuts) so the keys are discoverable without a tooltip on every control.
 
-export type PlayKeyAction = 'deck' | 'discard' | 'undo' | 'sort' | 'intel';
+export type PlayKeyAction = 'deck' | 'discard' | 'undo' | 'sort' | 'intel' | 'howto';
 
 export const PLAY_KEYS: readonly { action: PlayKeyAction; keys: readonly string[]; selector: string }[] = [
   { action: 'deck', keys: ['D'], selector: '#deck' },
@@ -10,6 +10,8 @@ export const PLAY_KEYS: readonly { action: PlayKeyAction; keys: readonly string[
   { action: 'undo', keys: ['U', 'Z'], selector: '#tool-undo' },
   { action: 'sort', keys: ['S'], selector: '#hand-sort' },
   { action: 'intel', keys: ['I'], selector: '#futa04-help-button' },
+  // How to play: the pause menu's Rules key, pressed straight from the match (desktop pass D3).
+  { action: 'howto', keys: ['H', '?'], selector: '#gm-howto' },
 ];
 
 const BY_KEY = new Map(PLAY_KEYS.flatMap((k) => k.keys.map((key) => [key.toLowerCase(), k.action] as const)));

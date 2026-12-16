@@ -74,6 +74,10 @@ const tappable = (el: Element): boolean => {
 /** The screen's back keys: an icon key showing the back arrow, or the finish card's Back to menu. */
 const BACK_KEYS = 'button:has(> [data-icon="back"]), #go-menu';
 
+/** The screen's own back key the player could tap now, topmost, or null. One rule for Back: the
+ *  Android button and the desktop's Esc (app/desk-keys.ts) both press this key. */
+export const screenBackKey = (): HTMLElement | null => [...document.querySelectorAll<HTMLElement>(BACK_KEYS)].filter(tappable).at(-1) ?? null;
+
 const androidEnv = (scope: typeof globalThis = globalThis): AppBackEnv | null => {
   if (platformKind(scope) !== 'android') return null;
   const app = (scope as { Capacitor?: { Plugins?: { App?: AppPlugin } } }).Capacitor?.Plugins?.App;
@@ -87,7 +91,7 @@ const androidEnv = (scope: typeof globalThis = globalThis): AppBackEnv | null =>
       (focus && sheet.contains(focus) ? focus : sheet).dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true, composed: true }));
     },
-    backKey: () => [...document.querySelectorAll<HTMLElement>(BACK_KEYS)].filter(tappable).at(-1) ?? null,
+    backKey: screenBackKey,
     matchMenu: () => {
       const key = document.getElementById('hud-menu');
       return key && !document.getElementById('game')?.hidden && tappable(key) ? key : null;

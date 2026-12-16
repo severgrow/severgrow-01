@@ -1,0 +1,91 @@
+/* ================================================================================================
+   THE DESKTOP MOUSE (Steam pass D2, 2026-12-16; app/desk-mouse.ts, docs/DESKTOP-STEAM.md).
+   Everything here is for a mouse only: `(hover: hover) and (pointer: fine)`. A phone, a tablet and a
+   touch screen see none of it.
+   ================================================================================================ */
+
+/* The warm step a key's glass takes under the pointer: a thin wash of the lamp's own light over the
+   whole key. One inset layer with no blur (the cheapest shadow there is), added to the key's own,
+   so it glides in on the key's existing box-shadow transition (INTERFACE_MOTION press, 90ms). */
+html.v075 { --lk-warm: inset 0 0 0 999px rgba(var(--lk-light), .07); }
+
+@media (hover: hover) and (pointer: fine) {
+  /* ONE HOVER LANGUAGE. Every matte key (the menus, the sheets, the levels, the Planet's cards)
+     keeps its one material and gains the warm step; no frame, no new fill, no glow. A key that is
+     pressed, chosen or switched off stays as it is. */
+  html.v075 :is(.btn:not(.link), .difficulty-tile, .campaign-tile, .world-invitation-card button,
+    .world-chat-send, .world-chat-mod button):hover:not(:disabled, [aria-disabled='true'], [data-pressed='true'], .on) {
+    --matte-key-shadow: var(--lk-raise-2), var(--lk-warm);
+  }
+  /* Icon keys (the header, the cockpit, a window's close and back): the glyph comes up to ivory. */
+  html.v075 :is(.icon-only, .hand-slot, .gm-tool):hover:not(:disabled, [aria-disabled='true']) {
+    color: var(--control-ivory, #f5edda);
+  }
+
+  /* NO STRAY SELECTION. Dragging across the menus or the match paints no text selection. What a
+     player might copy stays selectable: fields, editable text and chat messages (the invite code
+     keeps its own select-the-whole-code rule, online.css). */
+  body { -webkit-user-select: none; user-select: none; }
+  :is(input, textarea, [contenteditable]:not([contenteditable='false']), .match-chat-text, .world-chat-text) {
+    -webkit-user-select: text; user-select: text;
+  }
+}
+
+/* THE TOOLTIP: the key's words and its key caps, on the game's dark glass. Solid enough to read over
+   the board without a blur layer of its own; grows with the big-screen factor (big-ui.ts). It is
+   only ever made by a mouse (desk-mouse.ts), so it needs no media query. */
+#desk-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  gap: .55em;
+  max-width: 34em;
+  text-wrap: balance;
+  padding: .5em .7em;
+  border-radius: 8px;
+  background: rgba(8, 10, 10, .9);
+  box-shadow: inset 0 1px 0 rgba(242, 237, 228, .08), 0 2px 3px rgba(0, 0, 0, .5), 0 8px 12px -6px rgba(0, 0, 0, .9);
+  font-family: var(--font-ui, ui-monospace, monospace);
+  font-size: calc(.72rem * var(--big-ui, 1));
+  line-height: 1.35;
+  letter-spacing: .04em;
+  color: var(--control-ivory, #f5edda);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .8);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 4px;
+  transition: opacity var(--ix-close) var(--ix-ease-close), translate var(--ix-close) var(--ix-ease-close), visibility 0s linear var(--ix-close);
+}
+#desk-tip[data-side='above'] { translate: 0 -4px; }
+#desk-tip[data-on] {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  transition: opacity var(--ix-open) var(--ix-ease-open), translate var(--ix-open) var(--ix-ease-open), visibility 0s;
+}
+#desk-tip .desk-tip-words { min-width: 0; }
+/* The same key cap as the pause menu's key legend. */
+#desk-tip kbd {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.9em;
+  height: 1.9em;
+  padding: 0 .35em;
+  border: 1px solid color-mix(in srgb, var(--c-line, #3a3a36) 85%, var(--c-text, #eeebe4));
+  border-radius: 5px;
+  box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, .45), inset 0 1px 0 rgba(242, 237, 228, .06);
+  font: inherit;
+  font-size: .9em;
+  letter-spacing: 0;
+  color: var(--c-text, #eeebe4);
+}
+#desk-tip kbd + kbd { margin-left: -.25em; }
+@media (prefers-reduced-motion: reduce) {
+  #desk-tip, #desk-tip[data-on] { translate: none; transition: none; }
+}
+.reduce-motion #desk-tip, .reduce-motion #desk-tip[data-on] { translate: none; transition: none; }

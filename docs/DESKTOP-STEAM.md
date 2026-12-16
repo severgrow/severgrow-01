@@ -1,0 +1,128 @@
+# The desktop pass: "almost Steam-ready" (owner, 2026-12-16)
+
+> "We plan a big pass for desktop - using what we have we make the desktop version be almost Steam
+> ready ---- super properly, stylish, elegant, modern, FUTASAKU - so it's ready for Steam and people
+> would happily pay $30 for it (it'll be free, but im just setting the bar really high u get me)"
+> Later: "you can plan it all ... doing the big screens have steam and super high standards in mind".
+
+The bar: a player on a laptop or a desktop monitor should feel the game was **made** for a mouse, a
+keyboard and a big screen, not carried over from a phone. Nothing on screen is empty by accident,
+nothing is tiny, every control answers the mouse, every screen answers the keyboard, and the art is
+sharp on a 4K monitor. All of it within the rules that already bind the game: the dark-glass look,
+`INTERFACE_MOTION`, 44px targets, reduced motion, no idle loops, the performance doc, phones first
+(nothing here may change a phone).
+
+Everything below is **desktop only**: it applies where the pointer is a mouse
+(`(hover: hover) and (pointer: fine)`) or the window is the laptop/monitor layout (`isQuad`). Phones
+and tablets held upright look and behave exactly as today.
+
+## What was measured (2026-12-16, futa05 build, Chromium)
+
+Sizes: 1440x900 at 2x (a 14" laptop), 1920x1080 at 1x (a common monitor), 2560x1440 and
+2560x1300 at 1x, 3840x2160 at 1x (a 4K monitor with no OS scaling). Probes: `.tmp-probe/big-walk.ts`
+(every view fits), `.tmp-probe/desk-audit.ts` (mouse, keys, art), pictures in the owner's report.
+
+Already good (the Final-20 work):
+- Every view fits at all five sizes: menu, Settings, PLAY, Play online, levels, match, pause menu,
+  Match Intel, history, the Planet, the result card. Menus, sheets and the result card grow with the
+  screen (`big-ui.ts`, up to 1.5x).
+- The match board keeps even air and stays on screen; the cockpit grows with the screen.
+- Keys in a match: 1-9 cards, D draw, T throw, U/Z undo, S sort, I intel; Esc clears a pick, then
+  opens the match menu, and closes it again. The pause menu shows the keys.
+- Cards lift on hover with a pointer cursor. A visible focus ring follows Tab.
+- No page errors at any size.
+
+What falls short of the bar:
+
+| # | Finding | Evidence |
+| --- | --- | --- |
+| 1 | **The match's top-right quarter is empty** at every desktop size, and the score is not on screen during a match (only in the pause menu). | Pictures 1440, 1920, 2560; the only score-like text visible is the LED's "DRAW!". |
+| 2 | **Menu keys do not answer the mouse**: no change on hover. Only 35 `:hover` rules exist in the whole game, each for one control. | Computed style of `#menu-play` identical before and after hover, all sizes. |
+| 3 | **Right-click opens the browser's menu** on the board, the hand and the rest of the match. | `contextmenu` not prevented on `#board`, `#hand`, `#game`. |
+| 4 | **Text can be selected** by dragging or double-clicking across the menu and the match. | `user-select: auto` on `body` and `.menu-inner`. |
+| 5 | **Esc does nothing outside a match**: PLAY, the levels and Play online stay open. | Esc on `#play-menu` and `#levels`: still open. |
+| 6 | **Arrow keys do nothing** on the menus; only Tab moves. | ArrowDown twice: focus stays on `BODY`. |
+| 7 | **Icon keys explain themselves only with the browser's plain tooltip** (a grey box after a second): Sort, Hint, Undo, How to play, Match Intel. The Intel key's `I` is not announced (labelled before the key exists). | `title` set, `aria-keyshortcuts` missing on `#futa04-help-button`. |
+| 8 | **Settings shows phone rows on a computer**: Vibration (a desktop browser says it can vibrate) and the PHONE group with Hand side. There is no Display group (full screen) and no list of keys. | Settings picture, 1920. |
+| 9 | **The match header stays phone-sized**: the menu key, the logo and the full-screen key are 44px at every size, top-left at (6, 0) even on a 4K monitor. | `#hud-menu` 44x44 at 1440, 1920 and 3840. |
+| 10 | **Tile art is drawn bigger than it was made** on Retina laptops and 4K monitors, so it is a little soft there. | Ground 1100x1213 source drawn at 1282-1365 device px (1440@2x) and 1721-1832 (4K); rocks 199x186 drawn at 219 (1440@2x) and 293-300 (4K); gold frames up to 533 px from about 250 px cells. At 1920@1x they are drawn at or below their size. |
+
+## The plan
+
+Each step is its own module where it adds code (`mountX(hooks)`), tests first, desktop-only by a
+media query or `isQuad`, and checked on the phone sizes to prove nothing moved there.
+
+**D1. The match plate (top-right).** One dark-glass plate in the empty quarter: the mode and level
+in small caps, the two scores as big numerals with YOU / the opponent's name under them, and whose
+turn it is in the turn colour. It reads the same numbers the pause menu's score row already paints
+(no second source of truth), updates on the same render, and counts the change on the LED drum
+(`Detail 7`). No animation at rest. It replaces nothing on the phone.
+
+**D2. The mouse.** One hover language for every key in the game (menu keys, sheet keys, cockpit
+keys, rows): the glass warms a step and its rim catches light, in `INTERFACE_MOTION`'s quick
+duration, only on hover-capable pointers. Right-click cancels a pick or a drawn path (as Esc
+does) and never opens the browser's menu inside the game; text fields and the chat keep it.
+`user-select: none` on the game's chrome (chat, codes and fields stay selectable). A FUTASAKU
+tooltip for icon keys: the key's name and its key cap (`Sort  S`), dark glass, shown after a short
+hover delay, gone on leave, one element reused.
+
+**D3. The keyboard everywhere.** Esc is Back on every screen: it closes the top sheet, else presses
+the screen's own back key (the same rule the Android Back button already uses, `app-back.ts`),
+else in a match opens the match menu. Arrow keys move between the keys of a menu, a sheet and the
+level grid; Enter presses. Missing match keys: H (or ?) How to play, the Intel key announced.
+F toggles full screen where the browser allows it. The pause menu's key legend gains Esc.
+
+**D4. Settings for a computer.** On a mouse-and-keyboard computer: no Vibration row and no PHONE
+group. A DISPLAY group with a Full screen switch (the existing full-screen key's logic). A KEYS row
+that opens a small sheet listing every key, in the same key caps as the pause legend.
+
+**D5. Sharp at any size.** The match header (menu key, logo, full-screen key) scales with the same
+big-screen factor as the menus. The tile art: find the highest-resolution source each sprite was
+cut from (the art sheets) and cut a 2x set used only where it would be upscaled (Retina and 4K),
+so phones download nothing more. If a source is no larger than what ships, that sprite is listed
+for the owner instead of being upscaled by a program.
+
+**D6. Quieter details.** Focus ring in the game's own light instead of the browser blue where it
+still shows; the cursor is a pointer on everything that can be pressed and the default arrow on
+everything that cannot; scroll wheels scroll lists and never zoom the board by accident.
+
+**D7. Performance at desktop sizes.** Re-run `performance-lifecycle` and the CPU-over-time probe at
+1440x900@2, 2560x1440 and 3840x2160, and at a 144 Hz frame rate. Record in the performance doc. The
+rest states must still request 0 frames; a regression is fixed, not accepted.
+
+## Done so far
+
+**D2 + D3 (2026-12-16).** `app/desk-mouse.ts` (+ `desk-mouse.css`) and `app/desk-keys.ts`, wired in
+`main.ts`; checked by `web/tests/desk-mouse.test.ts`, `desk-keys.test.ts`, `play-keys.test.ts` and
+the browser suite `desktop-input(-ios)`.
+- Every matte key warms under the mouse: one more wash of the lamp's light over the key (7%, one
+  inset layer with no blur), gliding in on the key's own 90ms box-shadow transition. No frame, no
+  new fill; a pressed or chosen key stays as it is. Icon keys bring their glyph up to ivory.
+- No text selection on the game's chrome; fields, chat messages and the invite code stay selectable.
+- Right-click: never the browser's menu in the game (fields and links keep it). In a match it
+  cancels a drawn path or what is picked, as Esc does, and never opens the match menu.
+- The tooltip: the key's own words (with "Tap" read as "Click") and its key caps, on solid dark
+  glass with no blur layer, after the pointer rests 450ms (at once when moving along a row), gone on
+  leave, a press, a key, a wheel or a scroll. The browser's grey title box is held back while it
+  shows, and taken back if the game rewrites the title meanwhile.
+- Esc is Back on every screen (the Android Back button's own rule); arrows walk the keys of the
+  open window or screen by where they sit; F full screen; H (or ?) How to play in a match; the pause
+  legend shows H and Esc.
+
+**Found on the way: Safari measures zoomed boxes differently.** WebKit reports a box inside a
+CSS-zoomed surface divided by the zoom (a 44px key in a 1.2 column reads 44px, drawn 53px), where
+Chromium and Firefox report it as drawn. The big-screen zoom (`big-ui.ts`, Final-20) measures and
+hit-tests inside those surfaces, so in WebKit it is now off: Safari on a big monitor keeps the menus
+it had before. Chrome, Edge, Firefox and a desktop (Steam) build, which runs Chromium, keep the
+zoom. The check is made by measuring, so it switches on by itself when WebKit changes.
+
+## For the owner to decide (not started)
+
+- **Controller and Steam Deck.** A game pad needs its own focus model (move between keys with the
+  stick, A to press, B to go back) and the Deck's 1280x800 screen. It is a project of its own,
+  worth doing before a real Steam release. Say if you want it.
+- **The Steam build itself.** The game would run inside a desktop shell (Electron or Tauri),
+  with Steam's overlay, achievements (the game already has them) and cloud saves wired to
+  Steamworks. That needs a Steamworks account (USD 100 per game) and decisions on price and
+  store page. Nothing here does that yet; everything above makes the game ready for it.
+- **A soft hover sound** on keys, as many PC games have. Off unless you want it.

@@ -16,6 +16,9 @@ describe('play keys', () => {
     expect(playKeyAction({ key: 'z', ...plain })).toBe('undo');
     expect(playKeyAction({ key: 's', ...plain })).toBe('sort');
     expect(playKeyAction({ key: 'i', ...plain })).toBe('intel');
+    // Desktop pass D3: H (or ?) opens How to play, the pause menu's Rules key.
+    expect(playKeyAction({ key: 'h', ...plain })).toBe('howto');
+    expect(playKeyAction({ key: '?', ...plain })).toBe('howto');
   });
 
   it('leaves the browser its own shortcuts (Ctrl/Cmd/Alt) and unknown keys alone', () => {
@@ -58,5 +61,14 @@ describe('play keys', () => {
     const keys = readFileSync(new URL('../src/app/play-keys.ts', import.meta.url), 'utf8');
     expect(keys).toMatch(/#hud-menu[^\n]*Escape|Escape[^\n]*#hud-menu/);
   });
-});
 
+  // The pause menu's key legend (mouse-and-keyboard computers only) lists every key the match
+  // listens to, Esc included, so nothing is a secret.
+  it('the pause legend shows every play key and Esc', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const legend = html.match(/<p class="gm-keys"[^]*?<\/p>/)?.[0] ?? '';
+    const caps = [...legend.matchAll(/<kbd>([^<]+)<\/kbd>/g)].map((m) => m[1]);
+    for (const { keys } of PLAY_KEYS) expect(caps).toContain(keys[0]);
+    expect(caps).toContain('Esc');
+  });
+});

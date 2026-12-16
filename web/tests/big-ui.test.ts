@@ -91,3 +91,25 @@ describe('zoomOf', () => {
   });
 });
 
+
+// Found by the desktop pass (2026-12-16) in WebKit, the engine of Safari: inside a CSS-zoomed
+// surface it reports every box divided by the zoom (Chromium and Firefox report the box as drawn),
+// so the code that measures and writes back (the menu lockup, the streak column, the screen's Back
+// key under the pointer) would be wrong there. Where boxes are measured that way the big-screen
+// zoom stays off: Safari keeps the laptop-sized menus it had before, and nothing is mis-measured.
+describe('big-screen zoom only where boxes are measured as drawn', () => {
+  it('zooms in an engine that measures zoomed boxes as drawn', async () => {
+    const { bigUiFactor } = await import('../src/player/big-ui');
+    expect(bigUiFactor(2560, 1440, true)).toBe(1.5);
+    expect(bigUiFactor(1920, 1080, true)).toBe(1.2);
+  });
+  it('stays at 1 where the engine reports zoomed boxes unzoomed', async () => {
+    const { bigUiFactor } = await import('../src/player/big-ui');
+    expect(bigUiFactor(2560, 1440, false)).toBe(1);
+    expect(bigUiFactor(1920, 1080, false)).toBe(1);
+  });
+  it('the mount asks the engine once, before it zooms anything', () => {
+    const src = readFileSync(new URL('../src/player/big-ui.ts', import.meta.url), 'utf8');
+    expect(src).toMatch(/bigUiFactor\(innerWidth, innerHeight, zoomMeasuredAsDrawn\(\)\)/);
+  });
+});

@@ -751,6 +751,19 @@ export function mountMatchKeys(app: MatchKeysHooks) {
     }
   });
 
+  // Right-click with a mouse (desktop pass D2): cancel a drawn path or what is picked, as Esc does,
+  // but never open the match menu with it. The board cancels its own drawing first (ui/board.ts);
+  // app/desk-mouse.ts keeps the browser's menu away. A long press on a touch screen is not this.
+  let lastPointer = 'mouse';
+  $('game').addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; }, { capture: true, passive: true });
+  $('game').addEventListener('contextmenu', (e) => {
+    if (e.defaultPrevented || lastPointer !== 'mouse' || !app.session || app.openSheet) return;
+    if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) return;
+    e.preventDefault();
+    if (drawCombo() && (app.draw.shape.length || app.draw.desk.phase === 'live' || app.draw.ptr)) cancelDraw();
+    else if (!escapeOpensMenu(escapeState())) cancelSel();
+  });
+
   labelPlayKeys();
 
   function describeHex(key: string) {
