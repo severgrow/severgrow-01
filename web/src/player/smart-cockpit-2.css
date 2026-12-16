@@ -172,30 +172,28 @@ html.futa04-information.reduce-motion #smart-panel.hardware-reflect #smart-led-b
 @media (prefers-reduced-motion:reduce) {
   html.futa04-information #smart-panel.hardware-reflect #smart-led-bloom { animation:none; }
 }
-/* On a wide desktop the cockpit and its piles grow as one instrument. Phone
-   controls retain their exact existing footprint. */
-@media (min-width:1500px) {
-  html.futa04-information[data-layout='side'] .dock > #futa04-box {
-    width:min(560px,100%); justify-self:end;
-  }
-  /* No --slice here any more (0.86): the 54px pinned the fan's step to 54px against 167px cards,
-     which put card 15's face over card 13's centre on a 1920px screen. The layout's own slice (95px
-     for a full hand of 167px cards) is the designed spread and it fits this row. */
-  html.futa04-information[data-layout='side'] .dock .hand-row > #hand {
-    justify-content:flex-end;
-  }
-  html.futa04-information[data-layout='side'] #futa04-box {
-    --control-size:72px; --box-tools:224px; --box-pile:88px; --box-piles:184px;
-    height:160px; grid-template-rows:72px 72px;
-  }
-  html.futa04-information[data-layout='side'] #futa04-box .pile-card {
-    --pile-h:125px; --cw:88px; --ch:125px; width:88px; height:125px;
-  }
-  html.futa04-information[data-layout='side'][data-step='draw'] .dock > #futa04-box {
-    /* The same reservation the phone cockpit makes (information.ts): keep the middle control column
-       the same 22px clear of the 8% bigger drawn pile (--draw-pile-scale). */
-    --box-piles:232px;
-  }
+/* THE DESKTOP INSTRUMENT (2026-12-16). On laptops, desktops and a sideways iPad (data-quad) the
+   cockpit and its piles grow as one instrument, sized continuously from the screen by
+   logic/layout.ts desktopInstrument (--q-*). It replaced a single 1500px step, which left every
+   laptop with the phone's 44px cockpit beside a 1000px board. Phone controls keep their exact
+   footprint: none of this applies outside data-quad. */
+html.futa04-information[data-layout='side'][data-quad='1'] .dock > #futa04-box {
+  width:100%; justify-self:center;
+}
+/* No --slice here (0.86): the layout's own slice is the designed spread and it fits this row. */
+html.futa04-information[data-layout='side'][data-quad='1'] #futa04-box {
+  --control-size:var(--q-control, 72px); --box-tools:calc(3 * var(--q-control, 72px) + 2 * var(--control-gap, 8px));
+  --box-pile:var(--q-pile, 88px); --box-piles:calc(2 * var(--q-pile, 88px) + 8px);
+  height:calc(2 * var(--q-control, 72px) + 16px); grid-template-rows:var(--q-control, 72px) var(--q-control, 72px);
+}
+html.futa04-information[data-layout='side'][data-quad='1'] #futa04-box .pile-card {
+  --pile-h:calc(var(--q-pile, 88px) * 1.42); --cw:var(--q-pile, 88px); --ch:calc(var(--q-pile, 88px) * 1.42);
+  width:var(--q-pile, 88px); height:calc(var(--q-pile, 88px) * 1.42);
+}
+html.futa04-information[data-layout='side'][data-quad='1'][data-step='draw'] .dock > #futa04-box {
+  /* The same reservation the phone cockpit makes (information.ts): keep the middle control column
+     clear of the 8% bigger drawn pile (--draw-pile-scale). */
+  --box-piles:var(--q-piles-draw, 232px);
 }
 html.futa04-information #smart-selector {
   position:absolute; right:0; top:0; z-index:10;

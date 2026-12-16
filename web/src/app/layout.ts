@@ -6,7 +6,7 @@
 import { newGame } from '../../../src/engine/index.js';
 import type { State } from '../../../src/engine/index.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
-import { BOARD_MARGIN, HEIGHTS, LIVE_CARD_CEILING, SLIM_HUD, computeLayout, setBoardShape } from '../logic/layout.js';
+import { BOARD_MARGIN, HEIGHTS, LIVE_CARD_CEILING, SLIM_HUD, computeLayout, desktopInstrument, setBoardShape } from '../logic/layout.js';
 import type { Thumb } from '../logic/layout.js';
 import type { MaterialLook } from '../logic/materials.js';
 import { getOrient, getRotation, homeRotation, setOrient, setRotation } from '../logic/orient.js';
@@ -445,6 +445,19 @@ export function mountLayout(app: LayoutHooks) {
     // desktop quarters (owner, 2026-11-08): board in the left half, cockpit + hand on the bottom-right quarter
     if (l.quad) document.documentElement.dataset.quad = '1';
     else delete document.documentElement.dataset.quad;
+    // THE DESKTOP INSTRUMENT (2026-12-16): the board's air and the cockpit's sizes, one scale with the
+    // screen (logic/layout.ts desktopInstrument). Only the quarters read them; elsewhere they are gone.
+    const instrument = l.quad ? desktopInstrument({ w, h, ...safeArea() }) : null;
+    for (const [name, value] of [
+      ['--q-air', instrument && px(instrument.air)],
+      ['--q-control', instrument && px(instrument.control)],
+      ['--q-pile', instrument && px(instrument.pile)],
+      ['--q-piles-draw', instrument && px(instrument.pilesDraw)],
+      ['--q-led-scale', instrument && instrument.ledScale.toFixed(3)],
+    ] as const) {
+      if (value) root.setProperty(name, value);
+      else root.removeProperty(name);
+    }
     board.svg.setAttribute('preserveAspectRatio', (l.thumb && !tutorialOnEarly) ? 'xMidYMax meet' : 'xMidYMid meet');
     fitHudNames();
     if (IS_FUTA04) requestAnimationFrame(alignDrawPiles);

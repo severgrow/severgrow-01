@@ -184,6 +184,8 @@ import { mountBackClosesSheet } from './platform/back-closes-sheet.js';
 import { mountAppBack } from './platform/app-back.js';
 import { mountDealtKeys } from './ui/dealt-keys.js';
 import { mountSpeedWatch, speedLine, startSpeedReports } from './platform/speed-watch.js';
+import { mountWakeLock } from './platform/wake-lock.js';
+import { mountLaunchShortcuts } from './app/launch-shortcuts.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -2038,6 +2040,8 @@ mountViewportGuard();
 observeLongTasks();
 // The speed recorder (platform/speed-watch.ts): what the browser measures of every tap and freeze.
 mountSpeedWatch();
+// The screen stays awake while a Blitz clock runs (practice Blitz and live duels; platform/wake-lock.ts).
+mountWakeLock();
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Tab' || e.key.startsWith('Arrow')) document.documentElement.classList.add('kbd');
 });
@@ -2228,7 +2232,11 @@ else if (params.get('tutorial') === '1' || params.get('tutorial') === 'pro') {
     : 0;
   startTutorial(chapter);
 } else if (Number.isSafeInteger(urlSeed) && urlSeed > 0) startGame(urlSeed);
-else showScreen('menu');
+else {
+  showScreen('menu');
+  // The installed app's icon shortcuts (./?open=practice|online|planet; app/launch-shortcuts.ts).
+  mountLaunchShortcuts(params);
+}
 // One background read on boot: a signed-in account's place comes from the server (a guest never
 // asks). It repaints the menu if it moves; the first paint is already usable without it.
 // ...then the fresh read: the cached answer painted first, the server's (higher) answer follows.

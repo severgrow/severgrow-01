@@ -326,6 +326,10 @@ export const ONLINE = Object.freeze({
   errGeneric: 'Something went wrong. Try again.',
   /** The server gave no answer a player could read: a dead connection, or a gateway's bare status. */
   errNoAnswer: 'The FUTASAKU server did not answer just now. Try again in a moment.',
+  /** Play online with no network at all (2026-12-16): says so, and that it comes back by itself. */
+  hubOffline: 'No connection. FUTASAKU reconnects by itself when you are back online.',
+  /** Play online while the server is silent: the hub asks again on its own every few seconds. */
+  hubRetrying: 'The FUTASAKU server did not answer. Trying again by itself.',
   errNoApi: 'Online play is not configured in this build.',
   errStorage: 'This browser blocked storage. Online matches cannot be kept here.',
   /** Score bar: the same two words offline and online read (You : Opponent). */

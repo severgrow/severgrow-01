@@ -2687,6 +2687,37 @@ html.backdrop-held :is(#game, #menu, #texture, #spores, #futa04-ambient-light) *
   outline-offset: 2px;
 }
 
+/* The keys legend: a quiet row of key caps under the tools, for a mouse and keyboard only. */
+#sheet-menu .gm-keys { display: none; }
+@media (hover: hover) and (pointer: fine) and (min-width: 900px) and (min-height: 650px) {
+  #sheet-menu .gm-keys {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 14px;
+    margin: 10px 0 0;
+    font-family: var(--font-ui);
+    font-size: 0.56rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--c-muted);
+  }
+  #sheet-menu .gm-keys > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  #sheet-menu .gm-keys kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.9em;
+    height: 1.9em;
+    padding: 0 0.35em;
+    border: 1px solid color-mix(in srgb, var(--c-line) 85%, var(--c-text));
+    border-radius: 5px;
+    box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(242, 237, 228, 0.06);
+    font: inherit;
+    letter-spacing: 0;
+    color: var(--c-text);
+  }
+}
+
 /* Short screens (320x568, 360x640): the air comes out first; every target stays 44px. */
 @media (max-height: 700px) {
   #sheet-menu {
@@ -8034,6 +8065,13 @@ html[data-layout='side'][data-quad='1'] .board-wrap {
   position: relative;
   left: var(--quad-board-x, 0px);
   top: var(--quad-board-y, 0px);
+  /* THE BOARD'S AIR (2026-12-16): the camera frames the map in this box, so the box keeps the
+     instrument's even air on the left, above and below (logic/layout.ts desktopInstrument). Filling
+     the half edge to edge ran the map off the screen's left side on laptops. The top rises into the
+     header band like every wide board: the menu key and wordmark sit in corners the hexagon leaves
+     empty. The right side stays 0: the board's right edge meets the middle (owner, 2026-11-08). */
+  margin: var(--q-air, 24px) 0 var(--q-air, 24px) var(--q-air, 24px);
+  margin-top: calc(var(--q-air, 24px) - var(--hud-h, 44px));
 }
 html[data-layout='side'][data-quad='1'] .dock {
   justify-self: center;

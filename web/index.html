@@ -929,6 +929,9 @@
           <button id="gm-history" class="gm-tool" type="button" aria-label="What happened" hidden><span class="i" data-icon="history"></span><span class="gm-tool-word">History</span></button>
           <button id="gm-settings" class="gm-tool" type="button" aria-label="Settings"><span class="i" data-icon="gear"></span><span class="gm-tool-word">Settings</span></button>
         </nav>
+        <!-- Mouse and keyboard (2026-12-16): the match's own keys, shown only with a fine pointer and
+             room to spare. Screen readers get them from each control's aria-keyshortcuts instead. -->
+        <p class="gm-keys" aria-hidden="true"><span><kbd>1</kbd>–<kbd>9</kbd>card</span><span><kbd>D</kbd>draw</span><span><kbd>T</kbd>throw</span><span><kbd>U</kbd>undo</span><span><kbd>S</kbd>sort</span><span><kbd>I</kbd>intel</span></p>
       </div>
     </section>
 

@@ -331,6 +331,36 @@ const shapeUnits = (sh: Shape, orient: Orient, m: number) => {
 
 const isSide = (v: Viewport) => (v.w >= 760 && v.w >= v.h) || (v.w > v.h && v.h <= 560);
 
+/** Desktop quarters apply from this size up (owner, 2026-11-08); smaller landscape keeps its old fit. */
+const isQuad = (v: Viewport) => !(v.w > v.h && v.h <= 560) && v.w >= 1000 && v.h >= 650;
+
+/**
+ * THE DESKTOP INSTRUMENT (2026-12-16). On the desktop quarters the cockpit and the hand grow as ONE
+ * instrument with the screen, smoothly. Before, laptops kept the phone cockpit (44 px keys) up to
+ * 1499 px wide and jumped to the big one (72 px keys) at 1500, so a 1440 laptop had a tiny cockpit
+ * in a big empty quarter. Every size here is on the line between the two instruments the owner
+ * already signed off (44 -> 72 px keys, 50 -> 88 px piles, the score's 1 -> 1.32 dots), and the
+ * hand's card keeps the same size against the keys as on both (84/44, 137/72: about 1.9).
+ *
+ * `air`: the even space kept round the board inside its half (it used to run off the left edge).
+ * `control`: a cockpit key. `pile`: a pile column. `pilesDraw`: the pile pair's reservation while
+ * Draw swells the piles (the phone's own rule: 8 px clear of the middle column). `card`: the
+ * hand's card. `dockW`: the instrument's width, inside the right half with the same air.
+ */
+export const desktopInstrument = (v: Viewport) => {
+  const W = v.w - (v.safeLeft ?? 0) - (v.safeRight ?? 0);
+  const H = v.h - (v.safeTop ?? 0) - (v.safeBottom ?? 0);
+  const clamp = (lo: number, x: number, hi: number) => Math.min(hi, Math.max(lo, x));
+  const air = Math.round(clamp(24, Math.min(W * 0.035, H * 0.055), 72));
+  const control = Math.round(clamp(48, Math.min(H * 0.075, W * 0.042), 84));
+  const pile = Math.round(50 + ((control - 44) * 38) / 28);
+  const pilesDraw = Math.ceil(pile * 2.2532 + 20);
+  const wanted = Math.round(control * 1.9);
+  const dockW = Math.round(Math.min(W / 2 - 2 * air, wanted * 5.4 + 2 * (HAND_EDGE + SORT_W)));
+  const card = Math.min(wanted, Math.floor(dockW * 0.2), Math.floor(dockW - 2 * (HAND_EDGE + SORT_W) - (MAX_HAND - 1) * MIN_SLICE));
+  return { air, control, pile, pilesDraw, card, dockW, ledScale: 1 + ((control - 44) * 0.32) / 28 };
+};
+
 /** The card size for a full hand in `width` px: big numerals, at least MIN_SLICE of each card. */
 export const cardSize = (width: number, maxHand = MAX_HAND, cap = 76) => {
   const avail = width - 2 * (HAND_EDGE + SORT_W); // the fan sits between the two fixed end slots
@@ -403,6 +433,37 @@ const toolsIn = (zone: Box): Layout['tools'] => {
 };
 
 /**
+ * DESKTOP QUARTERS (owner, 2026-11-08: "if you divide screen into 4 equal parts - [hand and cockpit]
+ * should be roughly centred in the bottom right corner of 4 rectangles"; the board "centred in left
+ * half"). The board fits its half with the instrument's even `air` round it (2026-12-16: it used to
+ * fill the half edge to edge and run off the left side); the cockpit + hand are one instrument
+ * (desktopInstrument) on the bottom-right quarter's middle, never off the bottom of the screen.
+ */
+const quadLayout = (v: Viewport, header: Box, radius: number, maxHand: number): Layout => {
+  const sl = v.safeLeft ?? 0;
+  const st = v.safeTop ?? 0;
+  const sb = v.safeBottom ?? 0;
+  const W = v.w - sl - (v.safeRight ?? 0);
+  const k = desktopInstrument(v);
+  const half = W / 2;
+  const zone: Box = { x: sl + k.air, y: st + k.air, w: half - k.air, h: v.h - st - sb - 2 * k.air };
+  const fit = bestFit(zone.w, zone.h, radius);
+  const u = boardUnits(radius, fit.orient);
+  const bw = u.w * fit.scale;
+  const bh = u.h * fit.scale;
+  const board: Box = { x: zone.x + (zone.w - bw) / 2, y: zone.y + (zone.h - bh) / 2, w: bw, h: bh };
+  const card = cardSize(k.dockW, maxHand, k.card);
+  const rows = { table: Math.max(HEIGHTS.table, 2 * k.control + 16, Math.round(k.pile * 1.42) + PILE_LABEL), hand: card.h + HEIGHTS.handPad };
+  const dockH = rows.table + rows.hand + SIDE_GAP + HEIGHTS.bottomPad;
+  const dock: Box = {
+    x: sl + Math.round(half + half / 2 - k.dockW / 2),
+    y: Math.round(Math.max(st + header.h, Math.min(v.h * 0.75 - dockH / 2, v.h - sb - BOARD_MARGIN - dockH))),
+    w: k.dockW, h: dockH,
+  };
+  return { mode: 'side', quad: true, orient: fit.orient, header, zone, board, dock, rows, card, parts: partsIn(dock, rows, card, 'side', maxHand), hexPx: u.hexW * fit.scale, scale: fit.scale, tools: toolsIn(zone) };
+};
+
+/**
  * `cardCeiling` rebuilds the cockpit with the hand's cards capped at that width (the size ladder is
  * filtered, nothing else changes). It exists for ONE caller use: `main.ts` builds the cockpit the
  * live build had (`LIVE_CARD_CEILING`) and publishes its dock height as the board's window
@@ -422,6 +483,8 @@ export const computeLayout = (v: Viewport, radius = 3, maxHand = MAX_HAND, thumb
     // Full desktops give the board a left-side stage and the cards a generous
     // right instrument area. Compact landscape screens keep their old fit.
     const wideDesktop = W >= 1500;
+    // DESKTOP QUARTERS (owner, 2026-11-08): full desktops split the screen in halves (quadLayout).
+    if (isQuad(v)) return quadLayout(v, header, radius, maxHand);
     const dockW = wideDesktop ? Math.min(950, Math.round(W * 0.47))
       : Math.min(420, Math.max(340, Math.round(W * 0.32)));
     // Card caps (owner, 2026-11-14: "Make the cards a bit bigger"): the compact dock's cap rose
@@ -434,28 +497,15 @@ export const computeLayout = (v: Viewport, radius = 3, maxHand = MAX_HAND, thumb
     // board has no tiles. Desktops keep the board under the header.
     const phoneSide = v.w > v.h && v.h <= 560;
     const zoneTop = phoneSide ? st + BOARD_MARGIN : top;
-    // DESKTOP QUARTERS (owner, 2026-11-08: "if you divide screen into 4 equal parts - [hand and cockpit]
-    // should be roughly centred in the bottom right corner of 4 rectangles"; the board "centred in left
-    // half"). Full desktops split the screen in halves; compact landscape keeps its old fit.
-    const quad = !phoneSide && v.w >= 1000 && v.h >= 650;
-    const half = Math.round(W / 2);
-    const zone: Box = quad
-      ? { x: sl + BOARD_MARGIN, y: zoneTop, w: half - 2 * BOARD_MARGIN, h: v.h - zoneTop - sb - BOARD_MARGIN }
-      : { x: sl + BOARD_MARGIN, y: zoneTop, w: W - dockW - 3 * BOARD_MARGIN, h: v.h - zoneTop - sb - BOARD_MARGIN };
+    const zone: Box = { x: sl + BOARD_MARGIN, y: zoneTop, w: W - dockW - 3 * BOARD_MARGIN, h: v.h - zoneTop - sb - BOARD_MARGIN };
     const fit = bestFit(zone.w, zone.h, radius);
     const u = boardUnits(radius, fit.orient);
     const bw = u.w * fit.scale;
     const bh = u.h * fit.scale;
     const board: Box = { x: zone.x + (zone.w - bw) / 2, y: zone.y + (zone.h - bh) / 2, w: bw, h: bh };
     const dockH = rows.table + rows.hand + SIDE_GAP + HEIGHTS.bottomPad;
-    const dock: Box = quad
-      ? {
-          x: sl + Math.round(W * 0.75 - dockW / 2),
-          y: Math.round(Math.max(top, Math.min(v.h * 0.75 - dockH / 2, v.h - sb - BOARD_MARGIN - dockH))),
-          w: dockW, h: dockH,
-        }
-      : { x: sl + W - dockW - BOARD_MARGIN, y: top + Math.max(0, (zone.h - dockH) / 2), w: dockW, h: dockH };
-    return { mode: 'side', quad, orient: fit.orient, header, zone, board, dock, rows, card, parts: partsIn(dock, rows, card, 'side', maxHand), hexPx: u.hexW * fit.scale, scale: fit.scale, tools: toolsIn(zone) };
+    const dock: Box = { x: sl + W - dockW - BOARD_MARGIN, y: top + Math.max(0, (zone.h - dockH) / 2), w: dockW, h: dockH };
+    return { mode: 'side', quad: false, orient: fit.orient, header, zone, board, dock, rows, card, parts: partsIn(dock, rows, card, 'side', maxHand), hexPx: u.hexW * fit.scale, scale: fit.scale, tools: toolsIn(zone) };
   }
 
   if (thumb) {

@@ -32,7 +32,11 @@ export const BRANDING_CSS = brandingCss;
 
 /** Presentation-only boxes. Card sizes, hand order, tile coordinates and inputs are unchanged. */
 export function polishLayout(layout: Layout, v: Viewport, radius: number): Layout {
-  const l = { ...layout, dock: { ...layout.dock }, zone: { ...layout.zone }, rows: { ...layout.rows }, parts: { ...layout.parts } };
+  // The desktop quarters are already the finished layout (logic/layout.ts quadLayout). Refitting the
+  // board to "everything left of the dock" here sized it for ~70% of the screen, and the quarters'
+  // "right edge on the middle" then slid it off the left edge (2026-12-16).
+  if (layout.quad) return layout;
+  const l ={ ...layout, dock: { ...layout.dock }, zone: { ...layout.zone }, rows: { ...layout.rows }, parts: { ...layout.parts } };
   const bottom = v.safeBottom ?? 0, left = v.safeLeft ?? 0, right = v.safeRight ?? 0;
   if (layout.thumb) {
     const old = layout.thumb;

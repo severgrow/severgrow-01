@@ -135,12 +135,11 @@ html.futa04-information #smart-led-window.scrolling #smart-led-ink { position:ab
 html.futa04-information #futa04-box #smart-led-cells {
   display:block; flex:none; width:auto; height:26px; position:relative;
 }
-@media (min-width:1500px) {
-  html.futa04-information #smart-led[data-mode='score'] #smart-led-cells { scale:1.32; }
-  /* The bloom is baked from the same dots, so a scaled strip needs the same scale or the
-     halo would sit inside the glyphs on a wide desktop. */
-  html.futa04-information #smart-led[data-mode='score'] #smart-led-bloom { scale:1.32; }
-}
+/* On the desktop instrument (data-quad) the score grows with the cockpit (desktopInstrument
+   ledScale: 1.32 at the 72px cockpit). The bloom is baked from the same dots, so it takes the same
+   scale or the halo would sit inside the glyphs. */
+html.futa04-information[data-layout='side'][data-quad='1'] #smart-led[data-mode='score'] #smart-led-cells { scale:var(--q-led-scale, 1.32); }
+html.futa04-information[data-layout='side'][data-quad='1'] #smart-led[data-mode='score'] #smart-led-bloom { scale:var(--q-led-scale, 1.32); }
 html.futa04-information #smart-led-cells.scrolling { position:absolute; left:0; }
 @keyframes smart-led-scroll { from { transform:translateX(0); } to { transform:translateX(calc(-1 * var(--led-travel,0px))); } }
 html.futa04-information #smart-led-cells.scrolling { animation:smart-led-scroll var(--led-duration,8s) linear infinite; }

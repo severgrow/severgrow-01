@@ -1,5 +1,7 @@
 // Phase 4 — online menu / lobby screens. Duel play opens in Phase 5.
 
+import { createTurnBadge } from '../platform/app-badge.js';
+import { connectionLine } from './connection-line.js';
 import { DuelClient, DuelError, browserStorage } from '../../../server/src/client.js';
 import type { MatchListEntry, MatchSummary, MatchViewPayload, ReplayPayload, WorldMapPayload } from '../../../server/src/protocol.js';
 import { ONLINE, PLANET, REPLAY } from '../../../src/strings.js';
@@ -644,8 +646,11 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     }
   };
 
+  const turnBadge = createTurnBadge();
   const refreshTitle = () => {
     document.title = pageTitleForLobby(yourTurnCount(matches));
+    // the installed app's icon says the same count (platform/app-badge.ts)
+    turnBadge(yourTurnCount(matches));
   };
 
   /**
@@ -814,7 +819,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     const status = await identity.ensure();
     if (minting && line?.firstChild?.textContent === connecting) notice(saidOn, '');
     if (!status.ok) {
-      notice(openLine(), status.message || ONLINE.errStorage);
+      notice(openLine(), status.reason === 'create_failed' ? connectionLine(status.message, navigator.onLine) : status.message || ONLINE.errStorage);
       return null;
     }
     return status.identity;
@@ -887,7 +892,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
         notice('online-hub-notice', '');
         flashIdentityReplaced();
       } catch (error) {
-        if (identity.peek()?.token === id.token) notice('online-hub-notice', errorMessage(error));
+        if (identity.peek()?.token === id.token) notice('online-hub-notice', connectionLine(errorMessage(error), navigator.onLine));
       }
     } finally {
       reloadInFlight = false;
@@ -896,6 +901,8 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
   };
   // A turn the player just committed: the list (and the PLAY ONLINE marker) re-read at once.
   window.addEventListener(TURN_COMMITTED_EVENT, () => { void reloadMatches(); });
+  // Back online: Play online reads its list at once instead of waiting for the next poll.
+  window.addEventListener('online', () => { if (!hub.hidden) void reloadMatches(); });
 
   /**
    * A quiet list refresh while the hub is the visible screen. The red "!" lives on a COLLAPSED

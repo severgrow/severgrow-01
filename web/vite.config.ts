@@ -144,6 +144,8 @@ export default defineConfig({
         { src: 'futasaku-icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
         { src: 'futasaku-icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       ];
+      // the icon shortcuts (app/launch-shortcuts.ts) wear the same icon as the app
+      for (const shortcut of manifest.shortcuts ?? []) shortcut.icons = [{ src: 'futasaku-icon-192.png', sizes: '192x192', type: 'image/png' }];
       if (channel === 'futa-test') {
         manifest.name = 'Futasaku TEST';
         manifest.short_name = 'Futa TEST';

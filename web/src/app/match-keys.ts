@@ -28,6 +28,7 @@ import type { Session } from '../logic/session.js';
 import { chooseSoundLevel, soundLevel } from '../logic/settings.js';
 import type { Settings } from '../logic/settings.js';
 import { undoIntent } from '../logic/undo.js';
+import { labelPlayKeys, playKeyAction, pressPlayKey } from './play-keys.js';
 import { hexName } from '../names.js';
 import { getOnlineSession, isOnlineDuel } from '../online/duel-runtime.js';
 import { runRematch } from '../online/rematch.js';
@@ -700,12 +701,13 @@ export function mountMatchKeys(app: MatchKeysHooks) {
       document.querySelectorAll<HTMLButtonElement>('#hand [data-card]')[Number(e.key) - 1]?.click();
       return;
     }
-    // Step 7: whole turns from the keyboard: D draws from the deck, T takes the throw pile, U undoes
-    if (target.tagName !== 'INPUT' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      const k = e.key.toLowerCase();
-      if (k === 'd') return void $('deck').click();
-      if (k === 't') return void $('discard').click();
-      if (k === 'u' && !($('tool-undo') as HTMLButtonElement).disabled) return void $('tool-undo').click();
+    // Step 7: whole turns from the keyboard (play-keys.ts): D draws from the deck, T takes the throw
+    // pile, U or Z undoes, S sorts the hand, I opens Match Intel. Ctrl/Cmd chords stay the browser's.
+    const playKey = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' ? null : playKeyAction(e);
+    if (playKey) {
+      labelPlayKeys();
+      pressPlayKey(playKey);
+      return;
     }
     if (target.id !== 'board') return;
     const dir = ARROWS[e.key];
@@ -736,6 +738,8 @@ export function mountMatchKeys(app: MatchKeysHooks) {
       paintDraw();
     }
   });
+
+  labelPlayKeys();
 
   function describeHex(key: string) {
     const v = app.session!.view;
