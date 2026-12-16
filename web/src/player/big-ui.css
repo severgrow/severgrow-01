@@ -1,0 +1,20 @@
+/* BIG MONITORS (big-ui.ts). The menu columns, every sheet and the result card take the same zoom,
+   so the type, the keys and the glass keep their proportions and simply grow with the screen. */
+html[data-big-ui] :is(.menu-inner, .levels-inner, .sheet, #gameover .go-card) {
+  zoom: var(--big-ui);
+}
+/* CSS zoom multiplies viewport units as well (86dvh at 1.44 drew 1783px on a 1440px screen), so each
+   screen-height cap a scaled surface uses is divided by the same factor: the sheets still stop at the
+   window's edges and the result card is still exactly the screen's height. */
+html[data-big-ui] .sheet {
+  --window-max-h: calc((100dvh - max(10px, var(--safe-top) + 8px, var(--window-top-clear, 0px)) - max(10px, var(--safe-bottom))) / var(--big-ui));
+  --dialog-max-h: calc((100dvh - 2 * max(16px, var(--safe-top) + 8px, var(--safe-bottom))) / var(--big-ui));
+}
+html[data-big-ui] #gameover .go-card {
+  max-height: calc((100dvh - max(12px, var(--safe-top)) - max(12px, var(--safe-bottom))) / var(--big-ui));
+}
+html[data-big-ui] #gameover[data-anatomy='planet'] .go-card {
+  height: calc((100dvh - max(var(--go-inset-top), env(safe-area-inset-top)) - max(var(--go-inset-bottom), env(safe-area-inset-bottom))) / var(--big-ui));
+  /* The plate IS the screen: no cap on this one (style.css says the same at factor 1). */
+  max-height: none;
+}

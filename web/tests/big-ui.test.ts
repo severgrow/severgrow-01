@@ -1,0 +1,55 @@
+// "Final 20" item 2 (owner, 2026-12-16): on a big monitor the menus, the sheets and the result card
+// grow with the screen, the way the match's instrument already does (desktopInstrument). They are
+// laptop-sized today: a 420px column in the middle of a 2560x1440 screen. Phones, tablets and
+// laptops (up to 1440x900) are untouched; the factor only starts above that and stops at 1.5.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { bigUiScale } from '../src/player/big-ui';
+
+const css = readFileSync(new URL('../src/player/big-ui.css', import.meta.url), 'utf8');
+
+describe('big-screen scale for menus, sheets and the result card', () => {
+  it('is exactly 1 on phones, tablets and laptops', () => {
+    for (const [w, h] of [[320, 568], [390, 844], [844, 390], [1024, 768], [1180, 820], [1366, 1024], [1376, 1032], [1280, 800], [1440, 900], [1536, 864], [1920, 900]]) {
+      expect(bigUiScale(w!, h!), `${w}x${h}`).toBe(1);
+    }
+  });
+
+  it('grows with the smaller of width and height on big monitors, in 0.02 steps', () => {
+    expect(bigUiScale(1920, 1080)).toBe(1.2);
+    expect(bigUiScale(1920, 960)).toBe(1.06);
+    expect(bigUiScale(2560, 1440)).toBe(1.5);
+    expect(bigUiScale(2560, 1300)).toBe(1.44);
+    expect(bigUiScale(3440, 1300)).toBe(1.44); // ultrawide: the height decides
+    for (let w = 1000; w <= 4000; w += 37) for (let h = 600; h <= 2400; h += 41) {
+      const k = bigUiScale(w, h);
+      expect(Math.abs(Math.round(k * 50) - k * 50)).toBeLessThan(1e-9);
+      expect(k).toBeGreaterThanOrEqual(1);
+      expect(k).toBeLessThanOrEqual(1.5);
+    }
+  });
+
+  it('never makes a scaled surface wider or taller than the screen it scales for', () => {
+    // The widest scaled surface is a 550px sheet; the tallest is the full-height result card.
+    for (let w = 1000; w <= 4000; w += 50) for (let h = 600; h <= 2400; h += 50) {
+      const k = bigUiScale(w, h);
+      expect(550 * k).toBeLessThanOrEqual(w);
+      expect(900 * k).toBeLessThanOrEqual(Math.max(900, h) + 1e-9);
+    }
+  });
+
+  it('scales the menu columns, every sheet and the result card, and nothing else', () => {
+    expect(css).toMatch(/html\[data-big-ui\] :is\(\.menu-inner, \.levels-inner, \.sheet, #gameover \.go-card\) \{\s*zoom: var\(--big-ui\);/);
+    expect(css.match(/zoom:/g)?.length).toBe(1);
+  });
+
+  it('gives back the screen heights zoom would otherwise multiply', () => {
+    // CSS zoom scales viewport units too (86dvh at 1.44 drew 1783px on a 1440px screen), so every
+    // screen-height cap on a scaled surface is divided by the same factor.
+    expect(css).toMatch(/--dialog-max-h: calc\(\(100dvh[^;]*\) \/ var\(--big-ui\)\)/);
+    expect(css).toMatch(/--window-max-h: calc\(\(100dvh[^;]*\) \/ var\(--big-ui\)\)/);
+    expect(css).toMatch(/#gameover\[data-anatomy='planet'\] \.go-card \{\s*height: calc\(\(100dvh[^;]*\) \/ var\(--big-ui\)\)/);
+    // ...and the result card keeps no cap of its own: it is exactly the screen's height (finish-fit).
+    expect(css).toMatch(/#gameover\[data-anatomy='planet'\] \.go-card \{[^}]*max-height: none;/);
+  });
+});

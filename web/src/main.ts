@@ -187,6 +187,7 @@ import { mountSpeedWatch, speedLine, startSpeedReports } from './platform/speed-
 import { mountWakeLock } from './platform/wake-lock.js';
 import { mountLaunchShortcuts } from './app/launch-shortcuts.js';
 import { mountWinter } from './player/winter.js';
+import { mountBigUi } from './player/big-ui.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -2043,6 +2044,8 @@ observeLongTasks();
 mountSpeedWatch();
 // The screen stays awake while a Blitz clock runs (practice Blitz and live duels; platform/wake-lock.ts).
 mountWakeLock();
+// Big monitors: menus, sheets and the result card grow with the screen (player/big-ui.ts).
+mountBigUi();
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Tab' || e.key.startsWith('Arrow')) document.documentElement.classList.add('kbd');
 });

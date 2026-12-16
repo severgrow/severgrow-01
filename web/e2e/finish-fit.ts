@@ -53,6 +53,11 @@ const VIEWPORTS = ([
   // taller one is proven to give the planet MORE room (never a second column, never a max-width spread).
   { key: '1280x800', width: 1280, height: 800 },
   { key: '1440x900', width: 1440, height: 900 },
+  // BIG MONITORS (owner, 2026-12-16, "Final 20" item 2): the same centred card, zoomed by the screen's
+  // own factor (player/big-ui.ts: 1.2 here, 1.5 at 2560x1440). Every measured size below is that
+  // factor times the laptop's, and the card must still be exactly the screen's height.
+  { key: '1920x1080', width: 1920, height: 1080 },
+  { key: '2560x1440', width: 2560, height: 1440 },
   // A landscape phone: the planet page beside the read-out and the keys (a single centred column
   // would waste the width here), with the read-out centred above the keys.
   { key: '844x390', width: 844, height: 390 },
@@ -143,6 +148,7 @@ const MEASURE = `(() => {
     kids: card ? [...card.children].map((c) => (c.className || c.id) + ':' + Math.round(c.getBoundingClientRect().height) + ':' + getComputedStyle(c).display) : [],
     summaryFlex: (() => { const s = card && card.querySelector('.go-summary'); return s ? getComputedStyle(s).flex : ''; })(),
     canvas: !!document.querySelector('#go-world-surface > .planet-canvas'),
+    canvasPx: (() => { const c = document.querySelector('#go-world-surface > .planet-canvas'); if (!c) return null; const r = c.getBoundingClientRect(); return r.width ? +(c.width / (r.width * devicePixelRatio)).toFixed(3) : null; })(),
     window: id('go-boardview') && shown(id('go-boardview')) ? 'board' : 'planet',
     // THE FINAL BOARD FITS ITS WINDOW (0.9 polish, 2026-12-04): how far the drawn board reaches past
     // the figure that frames it, on each side (0 or less = inside).
@@ -190,6 +196,7 @@ const MEASURE = `(() => {
       return { order: boxes.map((b) => b.at).join(''), gaps };
     })(),
     viewportH: window.innerHeight,
+    big: Number(getComputedStyle(document.documentElement).getPropertyValue('--big-ui')) || 1,
     gridRows: card ? getComputedStyle(card).gridTemplateRows : '',
     paneRect: pane ? { top: Math.round(pane.getBoundingClientRect().top), h: Math.round(pane.getBoundingClientRect().height), disp: getComputedStyle(pane).display, grid: getComputedStyle(pane).gridRowStart + '/' + getComputedStyle(pane).gridRowEnd, align: getComputedStyle(pane).alignSelf, cardAlign: card ? getComputedStyle(card).alignItems : '', pos: getComputedStyle(pane).position, contain: getComputedStyle(pane).contain, ar: getComputedStyle(pane).aspectRatio } : null,
     cardTop: card ? Math.round(card.getBoundingClientRect().top) : 0,
@@ -238,6 +245,7 @@ const measure = (page: Page) => page.evaluate(MEASURE) as Promise<{
   kids: string[];
   tierGaps: { order: string; gaps: { pair: string; px: number }[] };
   viewportH: number;
+  big: number;
   cardTop: number;
   titleTop: number;
   column: { w: number; left: number; right: number } | null;
@@ -248,6 +256,7 @@ const measure = (page: Page) => page.evaluate(MEASURE) as Promise<{
   worldStyle: { flex: string; grow: string; basis: string; h: string; mh: string; align: string; gap: string; justify: string; cardH: string } | null;
   summaryFlex: string;
   canvas: boolean;
+  canvasPx: number | null;
   window: 'planet' | 'board';
   boardFit: { top: number; bottom: number; left: number; right: number; h: number; w: number } | null;
   highlights: number;
@@ -539,6 +548,7 @@ const report = async (mode: string, vp: string, page: Page, errors: string[], ex
   if (planet) console.log(`    tiers  : ${m.tierGaps.order} -> ${m.tierGaps.gaps.map((g) => `${g.pair}=${g.px}px`).join(' · ')}`);
   if (planet && m.column) console.log(`    column : ${m.column.w}px wide, ${m.column.left}px air left / ${m.column.right}px air right`);
   if (planet && m.centre) console.log(`    centre : read-out ${m.centre.summary}px · planet ${m.centre.planet}px · delta ${m.centre.delta}px`);
+  if (m.canvasPx !== null) console.log(`    planet : ${m.canvasPx} drawn pixels per screen pixel at x${m.big}`);
   console.log(`    card overflow ${m.card?.overflow}px (${m.card?.h}px tall), screen overflow ${m.screen?.overflow}px`);
   check(`${mode} ${vp}: the finish card does not scroll`, (m.card?.overflow ?? 1) <= 0, `overflow ${m.card?.overflow}px`);
   check(`${mode} ${vp}: the screen behind it does not scroll either`, (m.screen?.overflow ?? 1) <= 0, `overflow ${m.screen?.overflow}px`);
@@ -592,16 +602,16 @@ const report = async (mode: string, vp: string, page: Page, errors: string[], ex
     const landscape = vp === '844x390';
     check(`${mode} ${vp}: ${landscape ? 'the stacked' : 'all three'} tier gaps are measured`,
       gaps.length === (landscape ? 2 : 3), m.tierGaps.gaps.map((g) => g.pair).join(','));
-    check(`${mode} ${vp}: the rhythm is the declared token (12px, 10px on a short plate)`,
-      gaps.every((g) => g === (vp === '320x568' || vp === '360x640' || vp === '844x390' ? 10 : 12)),
-      gaps.join(','));
+    check(`${mode} ${vp}: the rhythm is the declared token (12px, 10px on a short plate; times the big-screen factor)`,
+      gaps.every((g) => Math.abs(g - (vp === '320x568' || vp === '360x640' || vp === '844x390' ? 10 : 12) * m.big) <= (m.big > 1 ? 1 : 0)),
+      `${gaps.join(',')} at x${m.big}`);
     // DESKTOP IS THE PHONE CARD, CENTRED (owner review, 2026-11-11). No two-page spread: the card is
     // one phone-measured column, CENTRED, with the negative space the owner explicitly accepted on
     // either side. Asserted on the boxes, not on the CSS text: a phone's measure (<= 440px), equal
     // margins either side (<= 1px), and a column — never a grid with a second page.
     if ((m.viewport?.w ?? 0) >= 760 && !landscape) {
       check(`${mode} ${vp}: the card is a phone-measured column, not a spread`,
-        (m.column?.w ?? 0) <= 440, `column ${m.column?.w}px`);
+        (m.column?.w ?? 0) <= Math.round(440 * m.big), `column ${m.column?.w}px at x${m.big}`);
       check(`${mode} ${vp}: that column is CENTRED with equal air either side`,
         Math.abs((m.column?.left ?? 0) - (m.column?.right ?? 1)) <= 1,
         `air ${m.column?.left}px left / ${m.column?.right}px right`);
@@ -646,8 +656,8 @@ const report = async (mode: string, vp: string, page: Page, errors: string[], ex
       JSON.stringify([row1, row2]));
     const halves = m.buttons.filter((b) => ['go-rematch', 'go-result', 'go-replay', 'go-menu'].includes(b.id));
     const widths = new Set(halves.map((b) => b.w));
-    check(`${mode} ${vp}: the four keys are equal halves`, widths.size === 1 && [...widths][0]! >= 120, [...widths].join(','));
-    check(`${mode} ${vp}: every key is the one 46px height`, m.buttons.every((b) => b.h === 46), m.buttons.map((b) => `${b.id}:${b.h}`).join(' '));
+    check(`${mode} ${vp}: the four keys are equal halves`, widths.size === 1 && [...widths][0]! >= 120 * m.big, [...widths].join(','));
+    check(`${mode} ${vp}: every key is the one 46px height (times the big-screen factor)`, m.buttons.every((b) => Math.abs(b.h - Math.round(46 * m.big)) <= (m.big > 1 ? 1 : 0)), m.buttons.map((b) => `${b.id}:${b.h}`).join(' '));
   }
   if (expectLead) check(`${mode} ${vp}: the leading button reads "${expectLead}"`, leadLabel === expectLead, leadLabel);
   check(`${mode} ${vp}: no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
@@ -934,10 +944,10 @@ check(
   portrait.length < 2 || portrait.every((k, i) => i === 0 || planetHeights[k]! > planetHeights[portrait[i - 1]!]!),
   portrait.map((k) => `${k}:${planetHeights[k]}px`).join(' '),
 );
-const desk = ['1280x800', '1440x900'].filter((k) => planetHeights[k] !== undefined);
+const desk = ['1280x800', '1440x900', '1920x1080', '2560x1440'].filter((k) => planetHeights[k] !== undefined);
 check(
   'a taller desktop gives the centred column MORE planet',
-  desk.length < 2 || planetHeights[desk[1]!]! > planetHeights[desk[0]!]!,
+  desk.length < 2 || desk.every((k, i) => i === 0 || planetHeights[k]! > planetHeights[desk[i - 1]!]!),
   desk.map((k) => `${k}:${planetHeights[k]}px`).join(' '),
 );
 console.log(`\n${failed === 0 ? 'ALL PASS' : `${failed} FAILED`} — shots in docs/screens/finish/`);
