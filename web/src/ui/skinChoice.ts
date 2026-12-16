@@ -239,11 +239,14 @@ export const gameSkinOpen = (id: SkinId): boolean => ownsSkin(id);
 export const planetSkinOpen = (id: PlanetSkin): boolean => id === SKIN_COLOUR || ownsSkin(id as SkinId);
 
 /** The name of the set you wear, for the profile: your Planet set, else the one your board wears. */
-export const ownSkinName = (): string => {
-  const planetSet = current.mine !== SKIN_COLOUR && planetSkinOpen(current.mine) ? current.mine : null;
+/** The set this player wears, as an id: the planet set when it is a real one, else the match set. */
+export const ownSkinId = (): SkinId => {
+  const planetSet = current.mine !== SKIN_COLOUR && planetSkinOpen(current.mine) ? (current.mine as SkinId) : null;
   const picked = gameSkinFor(current, 'mine');
-  return SKIN_NAMES[planetSet ?? (gameSkinOpen(picked) ? picked : 'forest')];
+  return planetSet ?? (gameSkinOpen(picked) ? picked : 'forest');
 };
+
+export const ownSkinName = (): string => SKIN_NAMES[ownSkinId()];
 
 /**
  * The board's two sides, from the MATCH appearance (never the planet's 'colour').

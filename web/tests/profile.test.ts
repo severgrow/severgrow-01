@@ -84,7 +84,12 @@ describe('the identity block is four lines, in the owner’s order', () => {
     }
     expect(profileSection).not.toMatch(/<input|<textarea|<select|contenteditable/i);
     expect(profileSection).not.toMatch(/sign out|delete|avatar|upload/i);
-    expect(profileSection.match(/<button/g) ?? []).toHaveLength(1);
+    // OWNER RULE CHANGE (2026-12-16, final-20 item 12: "a shareable player card"): the close key and
+    // the one Share key that draws the player card. Still no editing, no sign-out, no other control.
+    const buttons = profileSection.match(/<button[^>]*>/g) ?? [];
+    expect(buttons).toHaveLength(2);
+    expect(buttons.filter((b) => b.includes('id="profile-share"'))).toHaveLength(1);
+    expect(buttons.filter((b) => b.includes('data-profile-close'))).toHaveLength(1);
   });
 });
 

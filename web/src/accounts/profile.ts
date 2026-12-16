@@ -286,7 +286,31 @@ export const installProfileUI = (doc: Document = document): ProfileUI => {
     setText('profile-skin', name ?? PROFILE.unknown);
   };
 
+  /**
+   * THE PLAYER CARD (final-20, item 12): the Share key draws the facts this sheet is showing into
+   * one picture. The drawing code loads only when the key is pressed; a second press while it draws
+   * is ignored. Own mode only: a visitor's sheet hides the key and clears the facts.
+   */
+  const shareKey = doc.getElementById('profile-share') as HTMLButtonElement | null;
+  let cardFacts: ProfileFacts | null = null;
+  shareKey?.addEventListener('click', () => {
+    const f = cardFacts;
+    if (!f || shareKey.getAttribute('aria-busy') === 'true') return;
+    shareKey.setAttribute('aria-busy', 'true');
+    void Promise.all([import('../ui/player-card.js'), import('../ui/skinChoice.js')])
+      .then(([card, skins]) =>
+        card.sharePlayerCard(
+          { name: f.name ?? '', skin: f.skin ?? null, wins: f.matchesWon, tiles: f.tiles, achievements: f.achievements ?? null },
+          skins.ownSkinId(),
+        ),
+      )
+      .catch(() => undefined)
+      .finally(() => shareKey.removeAttribute('aria-busy'));
+  });
+
   const fill = (facts: ProfileFacts) => {
+    cardFacts = facts;
+    if (shareKey) shareKey.hidden = false;
     const rows = profileRows(facts);
     nameText!.textContent = rows[0]!.value;
     // Own mode has no level line (the sheet never had one): clear any visitor leftover.
@@ -352,6 +376,8 @@ export const installProfileUI = (doc: Document = document): ProfileUI => {
    * simply absent rather than a made-up 1.
    */
   const fillVisitor = (facts: VisitorFacts | null) => {
+    cardFacts = null;
+    if (shareKey) shareKey.hidden = true;
     nameText!.textContent = facts?.name && facts.name.trim() ? facts.name : PROFILE.unknown;
     tilesValue!.textContent = count(facts?.tiles ?? null);
     setText('profile-connected', count(facts?.connectedTiles));

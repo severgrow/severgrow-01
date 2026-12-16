@@ -31,6 +31,8 @@ export const ICONS: Record<string, string> = {
   // A territory tile: the board's own hexagon, flat and quiet. Used by the Territory menu entry
   // next to the player's tile count (owner brief, 2026-10-20); the shape is the game's tile, not a
   // new illustration.
+  // Share: a box with an arrow rising out of it, the platforms' own share mark in the line set.
+  share: wrap('<path d="M12 3.5v11M8 7l4-3.5L16 7"/><path d="M8.5 10H6.5A1.5 1.5 0 0 0 5 11.5v7A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-2"/>'),
   tile: wrap('<path d="M12 3.4 19.6 8v8L12 20.6 4.4 16V8z" fill="currentColor" fill-opacity=".14"/>'),
 };
 

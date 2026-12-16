@@ -23,7 +23,7 @@ const css = (name: string, fallback: string) => getComputedStyle(document.docume
  * THE FACES THE CARD PAINTS WITH, from the product's own tokens (`--font-display`, `--font-ui`) with
  * the declared stacks as the fallback — never a family typed into this module.
  */
-const families = () => ({
+export const families = () => ({
   display: css('--font-display', SHARE_FONTS.display),
   ui: css('--font-ui', SHARE_FONTS.ui),
 });
@@ -70,7 +70,7 @@ const TONE: Record<ShareText['tone'], string> = {
 };
 
 /** The shader's sky at `w` x `h`, 1:1. Falls back to a still field of the SAME stars if WebGL is off. */
-const skyCanvas = (w: number, h: number): HTMLCanvasElement => {
+export const skyCanvas = (w: number, h: number): HTMLCanvasElement => {
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
@@ -224,7 +224,7 @@ const paintPlanet = (g: CanvasRenderingContext2D, p: SharePlanet, me: ShareData[
 };
 
 /** Paint one line of type, exactly inside its box (the box IS the promise the layout tests). */
-const paintText = (g: CanvasRenderingContext2D, t: ShareText, fonts: { display: string; ui: string }) => {
+export const paintText = (g: CanvasRenderingContext2D, t: ShareText, fonts: { display: string; ui: string }) => {
   const family = t.family === 'display' ? fonts.display : fonts.ui;
   const size = fittedSize(t.text, t.w, t.size, t.min, t.family, t.tracking);
   // THE FACE'S OWN WEIGHT OR NOTHING: Fragment Mono ships 400 only, and `font-synthesis: none` in
@@ -276,18 +276,19 @@ export const drawShareCard = async (d: ShareData, layout: ShareLayoutId = SHARE_
 /** The official address (index.html's canonical). */
 export const GAME_URL = 'https://www.futasaku.com/';
 
-/** Shares the card (Web Share with a file), or saves it when sharing files isn't possible. */
-export const shareCard = async (d: ShareData): Promise<'shared' | 'saved' | 'cancelled'> => {
-  const canvas = await drawShareCard(d);
+/**
+ * Hands a finished picture to the phone's share sheet (Web Share with a file), or saves it when
+ * sharing files isn't possible. The result card and the player card both leave through here.
+ */
+export const sharePicture = async (canvas: HTMLCanvasElement, name: string, title: string): Promise<'shared' | 'saved' | 'cancelled'> => {
   const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png'));
   if (!blob) return 'cancelled';
-  const name = `${d.game.toLowerCase()}-result.png`;
   const file = new File([blob], name, { type: 'image/png' });
   const nav = navigator as Navigator & { canShare?: (x: { files: File[] }) => boolean };
   if (nav.share && nav.canShare?.({ files: [file] })) {
     try {
-      // The game's address travels with every shared result (a caption in most messengers).
-      await nav.share({ files: [file], title: d.game, text: GAME_URL });
+      // The game's address travels with every shared picture (a caption in most messengers).
+      await nav.share({ files: [file], title, text: GAME_URL });
       return 'shared';
     } catch {
       return 'cancelled';
@@ -301,3 +302,7 @@ export const shareCard = async (d: ShareData): Promise<'shared' | 'saved' | 'can
   setTimeout(() => URL.revokeObjectURL(url), 2000);
   return 'saved';
 };
+
+/** Shares the result card. */
+export const shareCard = async (d: ShareData): Promise<'shared' | 'saved' | 'cancelled'> =>
+  sharePicture(await drawShareCard(d), `${d.game.toLowerCase()}-result.png`, d.game);

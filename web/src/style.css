@@ -2927,6 +2927,19 @@ html.futasaku-product #profile-scrim { background: color-mix(in srgb, var(--c-bg
   justify-self: end;
   color: var(--c-muted);
 }
+/* The player card's Share key sits one key-width left of the close key, placed exactly as the close
+   key is (out of the row's flow, centred on it), so the nameplate keeps its height and its three
+   balanced things: the mark, the centred word, the keys. */
+#sheet-profile .sp-share {
+  position: absolute;
+  right: 44px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--c-muted);
+}
+#sheet-profile .sp-share[hidden],
+#sheet-profile[data-mode='visitor'] .sp-share { display: none; }
+#sheet-profile .sp-share:focus-visible,
 #sheet-profile .sp-close:focus-visible,
 .go-result-head .icon-only:focus-visible {
   outline: 2px solid var(--fu-cream, var(--c-accent));

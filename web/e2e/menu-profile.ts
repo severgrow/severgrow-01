@@ -461,6 +461,17 @@ try {
           const r = sheet.querySelector('.sp-close').getBoundingClientRect();
           return { left: +r.left.toFixed(1), right: +r.right.toFixed(1), top: +r.top.toFixed(1), bottom: +r.bottom.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1) };
         })(),
+        // THE PLAYER CARD KEY (final-20 item 12): beside the close key in the nameplate's right cell.
+        share: (() => {
+          const k = sheet.querySelector('#profile-share');
+          const r = k.getBoundingClientRect();
+          const t = document.getElementById('profile-title');
+          const tn = [...t.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+          const rg = document.createRange();
+          rg.selectNodeContents(tn);
+          const g = (k.querySelector('.i svg') ?? k).getBoundingClientRect();
+          return { shown: !k.hidden && getComputedStyle(k).display !== 'none', left: +r.left.toFixed(1), right: +r.right.toFixed(1), top: +r.top.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1), glyphLeft: +g.left.toFixed(1), titleInkRight: +rg.getBoundingClientRect().right.toFixed(1), label: k.getAttribute('aria-label') };
+        })(),
         // ONE BASELINE for the name, the flag and the tile. A zero-size inline-block appended inside
         // an element rests its bottom edge exactly on that element's text baseline, so it measures
         // the line the eye reads along; a baseline-aligned <svg> rests its box's bottom edge there.
@@ -595,6 +606,7 @@ try {
       bottomBlocks: { left: number; right: number; bottom: number }[];
       titleInkLeft: number; titleCentre: number; headH: number;
       close: { left: number; right: number; top: number; bottom: number; w: number; h: number };
+      share: { shown: boolean; left: number; right: number; top: number; w: number; h: number; glyphLeft: number; titleInkRight: number; label: string | null };
       nameBaseline: number; flagBaseline: number; flagShown: boolean;
       flagTop: number; flagBottom: number; nameTop: number; nameBottom: number;
       hex: {
@@ -697,6 +709,13 @@ try {
       `${rows.brandMark.right} + 8 ≤ ${rows.titleInkLeft}`);
     check(`${label}: the wordmark clears the close key`, rows.brandMark.right + 8 <= rows.close.left,
       `${rows.brandMark.right} + 8 ≤ ${rows.close.left}`);
+    check(`${label}: the player card's Share key is shown on the own profile, named`, rows.share.shown && rows.share.label === 'Share your player card', JSON.stringify(rows.share));
+    check(`${label}: the Share key is a 44px target on the close key's row`,
+      rows.share.w >= 44 && rows.share.h >= 44 && Math.abs(rows.share.top - rows.close.top) <= 0.5, JSON.stringify(rows.share));
+    // The 44px target may come close to the word, never over it; the drawn glyph keeps 8px of air.
+    check(`${label}: the Share key clears the close key and the title's ink`,
+      rows.share.right <= rows.close.left + 0.5 && rows.share.left >= rows.share.titleInkRight && rows.share.glyphLeft >= rows.share.titleInkRight + 8,
+      `${rows.share.left}..${rows.share.right} (glyph ${rows.share.glyphLeft}) vs close ${rows.close.left}, title ink ${rows.share.titleInkRight}`);
     check(`${label}: the nameplate keeps its 44/46px row and its centred title`,
       rows.headH >= 43.5 && rows.headH <= 46.5 && Math.abs(rows.titleCentre) <= 0.5, `${rows.headH}/${rows.titleCentre}`);
     // THE MARKS ARE CENTRED ON THE NAME (owner, 2026-11-02: "the color hex is aligned by bottom edge -
@@ -912,6 +931,7 @@ try {
           label: document.getElementById('profile-colour').getAttribute('aria-label'),
         },
         buttons: sheet.querySelectorAll('button:not([disabled])').length,
+        buttonIds: [...sheet.querySelectorAll('button:not([disabled])')].map((b) => b.id || (b.hasAttribute('data-profile-close') ? 'close' : '?')),
         focusOnClose: document.activeElement?.hasAttribute('data-profile-close') === true,
       };
     })()`)) as {
@@ -921,7 +941,7 @@ try {
       records: { offH: number; onH: number; offGridH: number; onGridH: number; offTileW: number[]; onTileW: number[]; tileH: number[]; gap: string; valueFont: string };
       five: { rows: { clientW: number; scrollW: number }[]; rights: number[]; overflow: number[]; hBefore: number[]; hAfter: number[] };
       dash: { code: number; inkDash: { w: number; h: number; pixels: number }; inkZero: { w: number; h: number; pixels: number } };
-      decorative: string[]; buttons: number; focusOnClose: boolean;
+      decorative: string[]; buttons: number; buttonIds: string[]; focusOnClose: boolean;
       swatchAria: { hidden: string | null; role: string | null; label: string | null };
     };
     // Q11: the one control is a >=44px target, wholly inside the viewport (safe insets are 0 here).
@@ -952,9 +972,11 @@ try {
     check('audit 320x568: the unknown value is a real em dash, not a 0',
       a.dash.code === 0x2014 && a.dash.inkDash.h <= 4 && a.dash.inkZero.h >= 9 && a.dash.inkDash.h < a.dash.inkZero.h / 2,
       `U+${a.dash.code.toString(16)} ink ${a.dash.inkDash.w}x${a.dash.inkDash.h} vs 0 at ${a.dash.inkZero.w}x${a.dash.inkZero.h}`);
-    // Q15: one control, focused on open, nothing trapped (the sheet is not aria-modal).
-    check('audit 320x568: the only control is Close, and it takes focus on open',
-      a.buttons === 1 && a.focusOnClose, `${a.buttons} button(s), focused=${a.focusOnClose}`);
+    // Q15: focused on open, nothing trapped (the sheet is not aria-modal). OWNER RULE CHANGE
+    // (2026-12-16, final-20 item 12: "a shareable player card"): Close and the one Share key are the
+    // only two controls; Close still takes focus on open.
+    check('audit 320x568: the controls are Share and Close, and Close takes focus on open',
+      a.buttons === 2 && [...a.buttonIds].sort().join(',') === 'close,profile-share' && a.focusOnClose, `${a.buttonIds.join(',')}, focused=${a.focusOnClose}`);
     // Q19: what is purely decorative is declared to assistive tech as such — and the ONE colour,
     // which is information, is named instead of hidden (the markup's aria-hidden must be cleared
     // when the swatch becomes an img).
