@@ -284,7 +284,12 @@ export function mountLayout(app: LayoutHooks) {
       const wantTop = cards.length
         ? Math.min(boardBottom - handGap, innerHeight - 12 - dock.height)
         : Math.min(innerHeight * 0.75 - dock.height / 2, innerHeight - 12 - dock.height);
-      root.style.setProperty('--side-dock-shift', `${Math.round(wantX - restX)}px`);
+      // The instrument's box never leaves the screen (Final-20: with the desktop instrument it fills
+      // the right half less its air, and centring what is seen could push the box, and the lesson
+      // glass that shares its column, 17 px past a 1440 laptop's right edge, under the full-screen key).
+      const air = parseFloat(root.style.getPropertyValue('--q-air')) || 24;
+      const shiftX = Math.min(wantX - restX, innerWidth - air - (dock.right - sx));
+      root.style.setProperty('--side-dock-shift', `${Math.round(shiftX)}px`);
       root.style.setProperty('--side-dock-shift-y', `${Math.round(Math.max(wantTop, 8) - restTop)}px`);
     }
   }

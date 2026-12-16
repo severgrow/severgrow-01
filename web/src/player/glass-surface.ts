@@ -598,6 +598,12 @@ export const mountGlassSurface = (onClose: () => void) => {
 
   /** The game's header row (menu + logo); the tutorial band starts under it. */
   const hudRect = () => document.querySelector('#game > .hud')?.getBoundingClientRect();
+  /** An element's top on screen where layout puts it: offsets ignore transforms and animations. */
+  const restTop = (el: HTMLElement): number => {
+    let y = el.offsetTop;
+    for (let p = el.offsetParent as HTMLElement | null; p; p = p.offsetParent as HTMLElement | null) y += p.offsetTop + p.clientTop;
+    return y - (document.scrollingElement?.scrollTop ?? 0);
+  };
 
   const placeTutorialPanel = (_tracked: Tracked | null) => {
     // Keep the glass docked (never follows the moving highlight).
@@ -623,7 +629,11 @@ export const mountGlassSurface = (onClose: () => void) => {
         styleIfChanged(panel, 'width', `${width}px`);
         styleIfChanged(panel, 'max-width', `${width}px`);
         styleIfChanged(panel, 'left', `${left}px`);
-        styleIfChanged(panel, 'top', `${underBar}px`);
+        // Its top on the board's top line when the board starts lower than the header (the desktop
+        // instrument lifts the board into the header band, so "under the bar" was 3 px above it).
+        // Read where the board RESTS (offsets ignore its entrance lift), so the glass never slides.
+        const wrap = document.getElementById('board-wrap');
+        styleIfChanged(panel, 'top', `${Math.max(underBar, wrap ? Math.round(restTop(wrap)) : 0)}px`);
         // Override stylesheet `translateX(-50%)` (used for phone centering).
         styleIfChanged(panel, 'transform', 'none');
         clearTutorialPads();
