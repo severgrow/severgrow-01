@@ -1,0 +1,93 @@
+/* THE MATCH PLATE (Steam pass D1, 2026-12-16; app/match-plate.ts). A read-out in the desktop match's
+   empty top-right quarter: the kind of match, the two scores, whose turn it is.
+
+   - Desktop quarters only (data-quad, the product's slim header): a phone and a sideways phone never
+     show it. Not in the tutorial, whose glass takes this same column. Not when the band between the
+     header rail and the cockpit cannot hold it with air (data-fit="0").
+   - A WINDOW: the game's one window glass (--dark-glass, --dark-glass-blur) and its one soft
+     shadow. No frame contour, no divider, no new blur of its own (docs/VISUAL-CONVENTIONS.md).
+   - The type is the pause panel's read-out, larger: the numerals in the game's number face, labels
+     in small capitals, the turn word a lamp in its side's colour (light kit: "words that are
+     themselves a light").
+   - It grows with the cockpit: every size is a share of the desktop instrument's key (--q-control).
+   - Still at rest. A score change rolls the counter drum (ui/counter-drum.ts); the turn word's colour
+     changes over the shared open time, and not at all with reduced motion. */
+#match-plate { display: none; }
+html.slim-hud[data-layout='side'][data-quad='1'] #match-plate:not([data-fit='0']) { display: grid; }
+html.futa04-tutorial #match-plate { display: none !important; }
+
+#match-plate {
+  --mp-u: var(--q-control, 72px);
+  position: fixed;
+  z-index: 3;
+  left: var(--mp-x, 75vw);
+  top: var(--mp-y, 30vh);
+  translate: -50% -50%;
+  box-sizing: border-box;
+  justify-items: center;
+  row-gap: calc(var(--mp-u) * .16);
+  min-width: calc(var(--mp-u) * 3.9);
+  padding: calc(var(--mp-u) * .26) calc(var(--mp-u) * .44) calc(var(--mp-u) * .24);
+  border-radius: calc(var(--mp-u) * .22);
+  background: var(--dark-glass, rgba(8, 10, 10, .42));
+  -webkit-backdrop-filter: var(--dark-glass-blur, blur(9px) saturate(1.05));
+  backdrop-filter: var(--dark-glass-blur, blur(9px) saturate(1.05));
+  box-shadow: 0 12px 36px #0004;
+  color: var(--c-text, #eeebe4);
+  font-family: var(--font-ui);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#match-plate p { margin: 0; }
+#match-plate .mp-kicker,
+#match-plate small,
+#match-plate .mp-turn {
+  /* Never under 10 px: on a 1280 x 720 window the key is 54 px, and .15 of it would be 8. */
+  font-size: max(10px, calc(var(--mp-u) * .15));
+  line-height: 1.2;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#match-plate .mp-kicker,
+#match-plate small {
+  color: var(--c-muted, #aaa8a3);
+  text-shadow: var(--lk-ink, none);
+}
+/* The two sides mirror across the middle (the pause read-out's layout): your score right-aligned
+   on the left, theirs left-aligned on the right, the gap between them the only structure. */
+#match-plate .mp-scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: calc(var(--mp-u) * .62);
+  align-items: end;
+}
+#match-plate .mp-side { display: grid; row-gap: calc(var(--mp-u) * .06); }
+#match-plate .mp-you { justify-items: end; text-align: right; }
+#match-plate .mp-bot { justify-items: start; text-align: left; }
+#match-plate .mp-bot small { max-width: 12em; overflow: hidden; text-overflow: ellipsis; }
+#match-plate .mp-num {
+  font-family: var(--font-num);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: var(--w-num, 700);
+  font-size: calc(var(--mp-u) * .66);
+  line-height: 1;
+  letter-spacing: .01em;
+  color: var(--c-text, #eeebe4);
+  text-shadow: var(--lk-ink, none);
+}
+#match-plate .mp-turn {
+  margin-top: calc(var(--mp-u) * .04);
+  color: var(--c-text, #eeebe4);
+  transition: color var(--ix-open, 150ms) var(--ix-ease-open, ease-out), text-shadow var(--ix-open, 150ms) var(--ix-ease-open, ease-out);
+}
+#match-plate .mp-turn[hidden] { display: none; }
+#match-plate .mp-turn[data-side='you'] { color: var(--c-you, #7fcf8d); text-shadow: var(--lk-lamp, none); }
+#match-plate .mp-turn[data-side='bot'] { color: var(--c-bot, #ff6b4a); text-shadow: var(--lk-lamp, none); }
+#match-plate .mp-turn[data-side='over'] { color: var(--c-muted, #aaa8a3); }
+
+@media (prefers-reduced-motion: reduce) {
+  #match-plate .mp-turn { transition: none; }
+}
+html.reduce-motion #match-plate .mp-turn { transition: none; }

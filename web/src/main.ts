@@ -190,6 +190,7 @@ import { mountWinter } from './player/winter.js';
 import { mountBigUi } from './player/big-ui.js';
 import { mountDeskKeys } from './app/desk-keys.js';
 import { mountDeskMouse } from './app/desk-mouse.js';
+import { mountMatchPlate } from './app/match-plate.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -1441,11 +1442,14 @@ let finalShown = false;
 let finalSoundOn = false;
 
 let scoreUnsub: (() => void) | null = null;
+// The desktop match plate (app/match-plate.ts): the score and the turn in the match's empty top-right
+// quarter on a laptop or monitor. The product channels only (their slim header hides the score row).
+const matchPlate = FEATURES.slimHeader ? mountMatchPlate() : null;
 // ---------- the reveal safety net and the step player: playStep, cuts, the score count (app/step-player.ts) ----------
 const {
   armRevealWatchdog, disarmRevealWatchdog, injectStall, playStep, setRace, showBreakdown, countScores,
 } = mountStepPlayer({
-  readable,
+  readable, matchPlate,
   animLog, announceTurn, anticipate, banner, beatHome, BLAST_MIN_MS, BLOOM_STAGGER_MS, bloomTuneNow,
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
   flyBack, flyCard, GROW_HOLD_MS, GROW_OVERLAP, impact, impactDim, momentOf, motion, motionOn,
@@ -1550,6 +1554,7 @@ const {
   bloomsShown, canRepeatLesson, discardEndsTurn, LESSON_REPEAT_LABEL, lessonCtx, paintLessonRepeatCue,
   openHowToReference, toggleLessonRepeat,
 } = mountLessons({
+  matchPlate,
   banner, board, busy, currentMatchLabel, guidanceOff, hideOnboardingWindow, LESSON_READ_MS, lessonAckFloor,
   lessonEndsByItself, lessonIdleWatch, motionOn, myTurn, noteFreePlayBulbInteraction, onboardingActive, render,
   setRace, sheet, sound, startCampaignLevel, theirHomeState, timeScale, tutorialFreePlayActive,
