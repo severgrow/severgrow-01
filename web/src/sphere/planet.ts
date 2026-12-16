@@ -102,6 +102,9 @@ export type PlanetHooks = {
    * compact pane stays honest rather than guessing which tile a finger meant.
    */
   openTilePx?: number;
+  /** The closest this window may zoom, as a tile's width in px (default 84). The result card raises it
+   *  by the big-monitor factor (player/big-ui.ts) so its planet grows with the card; nothing else asks. */
+  maxTilePx?: number;
   /** The Territory window's panel, in viewport px: the planet's frame while in the window. */
   panel?: () => DOMRect | null;
   /**
@@ -252,7 +255,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
   };
   const tilePx = (z = zoom, f: Frame = frameNow) => discRadius(f.width, f.height, z) * TILE_AT_ZOOM_1(sphere.frequency);
   const zoomFor = (px: number, f: Frame = frameTarget()) => px / Math.max(1e-6, tilePx(1, f));
-  const clampZoom = (z: number) => Math.min(zoomFor(MAX_TILE_PX), Math.max(mode === 'menu' ? MENU_ZOOM : MIN_ZOOM, z));
+  const clampZoom = (z: number) => Math.min(zoomFor(hooks.maxTilePx ?? MAX_TILE_PX), Math.max(mode === 'menu' ? MENU_ZOOM : MIN_ZOOM, z));
   const spaceVisible = () => discRadius(frameNow.width, frameNow.height, zoom) < Math.hypot(frameNow.width, frameNow.height) / 2;
   const cancelDrift=()=>{clearTimeout(driftTimer);driftTimer=0;};
   /** The last touch, key or wheel anywhere on the page, and whether the drift has gone to rest. */

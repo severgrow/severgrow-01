@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bigUiScale } from '../src/player/big-ui';
+import { paneTilePx } from '../src/online/endgame-planet';
 
 const css = readFileSync(new URL('../src/player/big-ui.css', import.meta.url), 'utf8');
 
@@ -40,7 +41,9 @@ describe('big-screen scale for menus, sheets and the result card', () => {
 
   it('scales the menu columns, every sheet and the result card, and nothing else', () => {
     expect(css).toMatch(/html\[data-big-ui\] :is\(\.menu-inner, \.levels-inner, \.sheet, #gameover \.go-card\) \{\s*zoom: var\(--big-ui\);/);
-    expect(css.match(/zoom:/g)?.length).toBe(1);
+    // ...and the result card's planet canvas undoes it: it measures itself in screen pixels.
+    expect(css).toMatch(/#gameover \.go-world-surface > \.planet-canvas \{\s*zoom: calc\(1 \/ var\(--big-ui\)\);/);
+    expect(css.match(/zoom:/g)?.length).toBe(2);
   });
 
   it('gives back the screen heights zoom would otherwise multiply', () => {
@@ -51,5 +54,15 @@ describe('big-screen scale for menus, sheets and the result card', () => {
     expect(css).toMatch(/#gameover\[data-anatomy='planet'\] \.go-card \{\s*height: calc\(\(100dvh[^;]*\) \/ var\(--big-ui\)\)/);
     // ...and the result card keeps no cap of its own: it is exactly the screen's height (finish-fit).
     expect(css).toMatch(/#gameover\[data-anatomy='planet'\] \.go-card \{[^}]*max-height: none;/);
+  });
+
+  it('the result card\'s planet opens with your land filling the same share of every pane', () => {
+    // Phones are exactly as before: 76 px on the 390x844 pane it was tuned on, and on anything smaller.
+    expect(paneTilePx(370, 592)).toBe(76);
+    expect(paneTilePx(340, 410)).toBe(76);
+    expect(paneTilePx(560, 300)).toBe(76); // a landscape phone's short pane
+    // A laptop's 440 px column and a zoomed 2560x1440 card grow the tile with the pane.
+    expect(paneTilePx(440, 642)).toBe(91);
+    expect(paneTilePx(660, 1060)).toBe(136);
   });
 });

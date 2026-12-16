@@ -43,6 +43,11 @@ const PORT = Number(process.env.PORT ?? 4319);
 const VIEWPORTS = [
   { key: '360x640', width: 360, height: 640 },
   { key: '390x844', width: 390, height: 844 },
+  // A laptop and a big monitor (owner, 2026-12-16, "Final 20" item 2): the big card is zoomed by
+  // player/big-ui.ts, and on both the planet must fill its pane exactly, draw at the screen's own
+  // pixels (never stretched) and open with your land filling as much of the pane as on a phone.
+  { key: '1440x900', width: 1440, height: 900 },
+  { key: '2560x1440', width: 2560, height: 1440 },
 ] as const;
 
 let failed = 0;
@@ -199,6 +204,7 @@ const MEASURE = `(() => {
     worldShown: shown(pane),
     worldHeight: pane ? Math.round(pane.getBoundingClientRect().height) : 0,
     surfaceHeight: id('go-world-surface') ? Math.round(id('go-world-surface').getBoundingClientRect().height) : 0,
+    surfaceWidth: id('go-world-surface') ? Math.round(id('go-world-surface').getBoundingClientRect().width) : 0,
     canvas: !!canvas && canvas.width > 0,
     canvasReady: canvas ? canvas.dataset.planetReady === 'true' : false,
     canvasOpacity: canvas ? getComputedStyle(canvas).opacity : '',
@@ -212,6 +218,11 @@ const MEASURE = `(() => {
       const a = canvas.getBoundingClientRect(), b = pane.getBoundingClientRect();
       return Math.abs(a.width - b.width) <= 2 && Math.abs(a.height - b.height) <= 2;
     })(),
+    canvasPx: (() => {
+      if (!canvas) return 0;
+      const a = canvas.getBoundingClientRect();
+      return a.width ? +(canvas.width / (a.width * devicePixelRatio)).toFixed(3) : 0;
+    })(),
     wallet: (id('go-world-wallet')?.textContent || '').trim(),
     bar: (id('go-world-line')?.textContent || '').trim(),
     keys: keys.map((b) => ({ id: b.id, label: (b.textContent || '').replace(/\\s+/g, ' ').trim(), primary: b.classList.contains('primary'), inside: inside(b) })),
@@ -224,9 +235,9 @@ const MEASURE = `(() => {
 })()`;
 
 type Card = {
-  anatomy: string; worldShown: boolean; worldHeight: number; surfaceHeight: number; canvas: boolean;
+  anatomy: string; worldShown: boolean; worldHeight: number; surfaceHeight: number; surfaceWidth: number; canvas: boolean;
   canvasReady: boolean; canvasOpacity: string; canvasClip: string; fallback: string;
-  canvasSameBox: boolean; wallet: string; bar: string;
+  canvasSameBox: boolean; canvasPx: number; wallet: string; bar: string;
   keys: { id: string; label: string; primary: boolean; inside: boolean }[];
   overflow: number | null; screenOverflow: number | null; pageWide: boolean; resultShown: boolean; title: string;
 };
@@ -286,7 +297,7 @@ const origin = server.resolvedUrls?.local?.[0]?.replace(/\/$/, '') ?? `http://12
 /** One finished game on one viewport, ready at the card, with its stubbed world. */
 const playToCard = async (vp: { width: number; height: number }, scenario: ScenarioKey, delayMs = 0, at: { path?: string; reduceMotion?: boolean } = {}) => {
   const context = await browser.newContext({
-    viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true,
+    viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.width < 800, isMobile: vp.width < 800,
   });
   const page = await context.newPage();
   const errors: string[] = [];
@@ -311,7 +322,7 @@ try {
     const { context, page, errors } = await playToCard(vp, 'land');
     const m = await page.evaluate(MEASURE) as Card;
     console.log(`\n--- ${vp.key}: "${m.title}" · anatomy ${m.anatomy}`);
-    console.log(`    pane ${m.worldHeight}px · surface ${m.surfaceHeight}px · wallet "${m.wallet}" · bar "${m.bar}"`);
+    console.log(`    pane ${m.worldHeight}px · surface ${m.surfaceWidth}x${m.surfaceHeight}px · wallet "${m.wallet}" · bar "${m.bar}"`);
     console.log(`    canvas ready ${m.canvasReady} · opacity ${m.canvasOpacity} · clip ${m.canvasClip || '(none)'} · fallback "${m.fallback}"`);
     console.log(`    planet: ${JSON.stringify(await page.evaluate(() => ((globalThis as unknown as Record<string, unknown>).__goPlanet as (() => unknown) | undefined)?.() ?? null))}`);
     console.log(`    keys: ${m.keys.map((k) => `${k.label}${k.primary ? '*' : ''}`).join(' | ')}`);
@@ -319,6 +330,9 @@ try {
     check(`[${vp.key}] the planet pane is on the card and has real height`, m.worldShown && m.worldHeight >= 100, `${m.worldHeight}px`);
     check(`[${vp.key}] the shared planet renderer drew into it`, m.canvas, 'no canvas');
     check(`[${vp.key}] the planet's canvas IS the pane (not a sheet over the screen)`, m.canvasSameBox);
+    // Sharp at every size: the canvas holds (about) one drawn pixel per screen pixel. A zoomed card that
+    // sized it from the wrong coordinate space would stretch a smaller picture (owner: crisp, never soft).
+    check(`[${vp.key}] the planet is drawn at the screen's own pixels`, m.canvasPx >= 0.95 && m.canvasPx <= 1.05, `${m.canvasPx} drawn per screen px`);
     check(`[${vp.key}] the wallet is the server's number`, /150\s+SEEDS/.test(m.wallet), m.wallet);
     check(`[${vp.key}] the bar offers the grow hint before a tile is chosen`, m.bar.length > 0, m.bar);
     check(`[${vp.key}] four keys in the product's order`,

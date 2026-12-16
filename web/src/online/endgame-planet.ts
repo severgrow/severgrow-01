@@ -134,6 +134,18 @@ export const canGrowAt = (
  *  to say where on the planet you are; it is still above the 30 px tap threshold, so a tap on a tile
  *  is a tap on that tile. */
 const PANE_TILE_PX = 76;
+/** The pane 76 px was tuned on: a 390x844 phone's, 370 px across its shorter side. */
+const PANE_REF_PX = 370;
+/** The planet's own closest zoom (sphere/planet.ts). */
+const PLANET_MAX_TILE_PX = 84;
+/** YOUR LAND TAKES THE SAME SHARE OF EVERY PANE (owner, 2026-12-16: desktop to the "Steam" bar). On a
+ *  laptop the card's column is wider than a phone's, and on a big monitor it is zoomed as well
+ *  (player/big-ui.ts), but the planet works in screen pixels: at a fixed 76 px the land shrank to a
+ *  third of a laptop pane and a fifth of a 2560x1440 one. The tile now grows with the pane's shorter
+ *  side, past a phone's (never below 76 px), so the land fills the same part of the window everywhere;
+ *  the closest zoom grows with it. Phones are exactly as before. */
+export const paneTilePx = (w: number, h: number): number =>
+  Math.ceil(PANE_TILE_PX * Math.max(1, Math.min(w, h) / PANE_REF_PX) - 1e-9);
 
 const CSS = css;
 
@@ -400,7 +412,11 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
         // its own close tile size; a tap that lands on a tile too small to hit still flies in AND
         // chooses it, so one tap is one gesture.
         pickTiny: true,
-        openTilePx: PANE_TILE_PX,
+        ...(() => {
+          const r = box();
+          const open = paneTilePx(r.width, r.height);
+          return { openTilePx: open, maxTilePx: Math.max(PLANET_MAX_TILE_PX, open) };
+        })(),
       });
       if (frozen) planet.freeze(true);
       pushPlanet();

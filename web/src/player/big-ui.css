@@ -18,3 +18,10 @@ html[data-big-ui] #gameover[data-anatomy='planet'] .go-card {
   /* The plate IS the screen: no cap on this one (style.css says the same at factor 1). */
   max-height: none;
 }
+/* THE ONE THING THAT STAYS OUT OF THE ZOOM: the planet's canvas on the result card. The renderer sizes
+   it from what it measures on screen (planet.ts `contained`, in screen pixels), so inside a zoomed
+   card it would come out `--big-ui` times too big and drawn at too few pixels. Undoing the zoom on the
+   canvas alone puts it back in screen pixels: it fills its pane exactly and stays sharp. */
+html[data-big-ui] #gameover .go-world-surface > .planet-canvas {
+  zoom: calc(1 / var(--big-ui));
+}
