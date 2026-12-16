@@ -190,6 +190,7 @@ import { mountWinter } from './player/winter.js';
 import { mountBigUi } from './player/big-ui.js';
 import { mountDeskKeys } from './app/desk-keys.js';
 import { mountDeskMouse } from './app/desk-mouse.js';
+import { mountDeskSettings } from './app/desk-settings.js';
 import { mountMatchPlate } from './app/match-plate.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
@@ -2059,6 +2060,8 @@ mountBigUi();
 mountDeskKeys({ inMatch: () => !$('game').hidden });
 // The desktop mouse (app/desk-mouse.ts): one hover language, no browser menu on a right-click, tooltips with key caps.
 mountDeskMouse();
+// Settings on a computer (app/desk-settings.ts): a Display group (Full screen, Keys) instead of the phone's rows.
+mountDeskSettings({ sheet });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Tab' || e.key.startsWith('Arrow')) document.documentElement.classList.add('kbd');
 });

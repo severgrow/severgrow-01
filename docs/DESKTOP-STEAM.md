@@ -109,6 +109,34 @@ the browser suite `desktop-input(-ios)`.
   open window or screen by where they sit; F full screen; H (or ?) How to play in a match; the pause
   legend shows H and Esc.
 
+**D1 (2026-12-16): the match plate.** `app/match-plate.ts` (+ `match-plate.css`), wired in
+`main.ts` for the slim-header channels; painted by `renderHud` (lessons.ts) and rolled by the
+per-frame score count (step-player.ts). Checked by `web/tests/match-plate.test.ts` and the browser
+suites `desktop-input(-ios)` and `match-chat`.
+- In the desktop quarters layout only: the kind of match (Practice · Medium, Level 7, Duel), both
+  scores in the game's number face (rolling on the counter drum), and whose turn it is as a lamp in
+  that side's colour. One window glass and one soft shadow, no frame; sized from the cockpit's key,
+  small text never under 10 px; on the cockpit's axis, centred between the header and the cockpit,
+  and hidden where that band cannot hold it with air, on phones and in the tutorial.
+- **It shares the column with the open match chat** (owner: "take into account the chat in online
+  games above cockpit and cards"; `logic/desk-column.ts`, one rule for both). The plate publishes
+  its raised place; the docked chat starts under it when it keeps its 180 px of reading room, and
+  the plate glides up while the chat is open. Where the room is not there, the plate steps aside
+  until the chat closes. `match-chat` checks at nine window sizes that the chat never covers it.
+- No observer and no timer: it moves only on a resize, a cockpit move, a new match or the chat.
+
+**D4 (2026-12-16): Settings for a computer.** `app/desk-settings.ts` (+ `desk-settings.css`), wired
+in `main.ts`; checked by `web/tests/desk-settings.test.ts` and `desktop-input(-ios)`.
+- With a mouse and a keyboard: no Vibration row and no PHONE group (neither does anything on a
+  computer). A DISPLAY group instead: **Full screen**, a switch over the window's real state with
+  the header key's own logic (F and the browser's Esc move it too; not saved, since the browser
+  decides each visit), and **Keys**, a sheet listing every key the game answers in the pause
+  legend's key caps. It opens from Settings and Esc returns to Settings on the Keys row.
+- Decided by the pointer alone in CSS (two complementary media queries, no `:has()`): a phone,
+  a tablet or a pen sees exactly the sheet it had.
+- The key list lives in `src/strings.ts` (`KEYS_SHEET`); a test fails if a match key is added to
+  `play-keys.ts` without a line here.
+
 **Found on the way: Safari measures zoomed boxes differently.** WebKit reports a box inside a
 CSS-zoomed surface divided by the zoom (a 44px key in a 1.2 column reads 44px, drawn 53px), where
 Chromium and Firefox report it as drawn. The big-screen zoom (`big-ui.ts`, Final-20) measures and

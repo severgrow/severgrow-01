@@ -777,7 +777,7 @@
         <label class="row switch-row" data-only="classic"><span data-copy="music"></span><input type="checkbox" data-setting="music" /></label>
         </div><!-- /music-removed -->
         </div><!-- /sound-settings -->
-        <label class="row switch-row" id="vibration-row"><span id="vibration-label"></span><input type="checkbox" data-setting="vibration" /></label>
+        <label class="row switch-row" id="vibration-row" data-phone-only><span id="vibration-label"></span><input type="checkbox" data-setting="vibration" /></label>
         <h3 data-copy="motionHeading"></h3>
         <label class="row switch-row"><span data-copy="reduceMotion"></span><input type="checkbox" data-setting="reduceMotion" /></label>
         <label class="row switch-row"><span data-copy="largeText"></span><input type="checkbox" data-setting="largeText" /></label>
@@ -792,6 +792,16 @@
         <button id="settings-tutorial" class="row settings-tutorial" type="button" aria-haspopup="dialog" hidden>
           <span data-copy="tutorial"></span>
           <small class="muted" data-copy="tutorialLevels"></small>
+          <span class="st-go" aria-hidden="true">›</span>
+        </button>
+        <!-- A COMPUTER'S OWN ROWS (Steam pass D4, 2026-12-16; app/desk-settings.ts). With a mouse and a
+             keyboard only, the way Vibration and the PHONE group show on a phone only (app/desk-settings.css).
+             Full screen is not a saved setting: it reads and sets the window itself, like the header key. -->
+        <h3 data-copy="displayHeading" data-desk-only></h3>
+        <label class="row switch-row" id="fullscreen-row" data-desk-only hidden><span data-copy="fullScreen"></span><input type="checkbox" id="set-fullscreen" /></label>
+        <button id="settings-keys" class="row settings-tutorial" type="button" aria-haspopup="dialog" data-desk-only>
+          <span data-copy="keys"></span>
+          <small class="muted" data-copy="keysHint"></small>
           <span class="st-go" aria-hidden="true">›</span>
         </button>
         <h3 data-copy="playingHeading" data-only="classic"></h3>
@@ -861,6 +871,15 @@
            disappears into it instead of looking like the last row. main.ts turns it on only while
            there is more below. -->
       <div class="sheet-fade" aria-hidden="true"></div>
+    </section>
+
+    <!-- ===== Keys (Settings → Keys, a computer only; app/desk-settings.ts fills the list) ===== -->
+    <section id="sheet-keys" data-back-closes class="sheet" data-ix-surface role="dialog" aria-modal="true" aria-labelledby="keys-title" hidden>
+      <header class="sheet-head"><h2 id="keys-title"></h2><button class="icon-only" data-close type="button" aria-label="Close"><span class="i" data-icon="close"></span></button></header>
+      <div class="sheet-body">
+        <p id="keys-hint" class="muted small"></p>
+        <div id="keys-list"></div>
+      </div>
     </section>
 
     <!-- ===== Tutorial (Settings → Tutorial) ===== -->

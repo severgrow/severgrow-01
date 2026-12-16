@@ -47,6 +47,8 @@ export const mountThumb = (hooks: { relayout: () => void; reduceMotion: () => bo
   const body = document.querySelector('#sheet-settings .sheet-body');
   const box = document.createElement('div');
   box.className = 'thumb-settings';
+  // A phone's group: hidden with a mouse and a keyboard (app/desk-settings.css), where it does nothing.
+  box.setAttribute('data-phone-only', '');
   const seg = (label: string, id: string, options: [string, string][], current: () => string, pick: (v: string) => void) => {
     const row = document.createElement('div');
     row.className = 'row';

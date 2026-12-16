@@ -1,0 +1,61 @@
+/* SETTINGS FOR A COMPUTER (Steam pass D4, 2026-12-16; app/desk-settings.ts). Each set of rows shows
+   only on its own kind of device, decided by the pointer alone (no script, no :has()):
+   - a mouse and a keyboard ("hover: hover" and "pointer: fine"): no Vibration, no PHONE group;
+   - anything else (a phone, a tablet, a pen): no DISPLAY group, exactly the sheet it had before.
+   The two media queries are each other's complement, so every device sees one set, never both. */
+@media (hover: hover) and (pointer: fine) {
+  #sheet-settings [data-phone-only] { display: none; }
+}
+@media (hover: none), (pointer: coarse), (pointer: none) {
+  #sheet-settings [data-desk-only] { display: none; }
+}
+
+/* THE KEYS SHEET: the Tutorial sheet's dense glass and width (it opens from Settings, over the menu's
+   lit keys), the pause legend's key caps, one line per key: caps on the left, what they do after. */
+html.futasaku-product #sheet-keys {
+  width: min(550px, 100% - 32px);
+  background: rgba(8, 10, 10, 0.88);
+}
+#sheet-keys #keys-hint { margin: 10px 0 4px; }
+#sheet-keys h3 { margin: 18px 0 6px; }
+#sheet-keys .keys-group { margin: 0; }
+#sheet-keys .keys-row {
+  display: grid;
+  grid-template-columns: minmax(9.5em, auto) 1fr;
+  align-items: center;
+  column-gap: 18px;
+  min-height: 40px;
+}
+#sheet-keys dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  color: var(--c-muted);
+}
+#sheet-keys dd {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--c-text);
+}
+#sheet-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.1em;
+  height: 2.1em;
+  padding: 0 0.45em;
+  border: 1px solid color-mix(in srgb, var(--c-line) 85%, var(--c-text));
+  border-radius: 6px;
+  box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(242, 237, 228, 0.06);
+  font: inherit;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+/* A short window (1280 x 720): the rows close up so the whole list fits without scrolling; every
+   key cap keeps its size. */
+@media (max-height: 760px) {
+  #sheet-keys h3 { margin: 12px 0 4px; }
+  #sheet-keys .keys-row { min-height: 34px; }
+}

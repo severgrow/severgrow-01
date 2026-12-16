@@ -1399,7 +1399,49 @@ export const SETTINGS = Object.freeze({
   weakSpots: 'Show weak spots',
   weakPulse: 'Pulse my weakest link',
   restartTutorial: 'Restart the guided run with a new game',
+  /** A computer's own group (Steam pass D4, 2026-12-16; app/desk-settings.ts): shown with a mouse and a keyboard only. */
+  displayHeading: 'Display',
+  fullScreen: 'Full screen',
+  keys: 'Keys',
+  keysHint: 'Every shortcut',
 });
+
+/**
+ * Settings → Keys (Steam pass D4, 2026-12-16; app/desk-settings.ts): every key the game answers, on a
+ * computer. The match keys are play-keys.ts and match-keys.ts; the others desk-keys.ts. A test checks
+ * that every key of PLAY_KEYS is listed here.
+ */
+export const KEYS_SHEET = Object.freeze({
+  title: 'Keys',
+  hint: 'Everything also works with the mouse.',
+  groups: [
+    {
+      heading: 'In a match',
+      keys: [
+        { caps: ['1', '9'], range: true, does: 'Pick a card from your hand' },
+        { caps: ['D'], does: 'Draw' },
+        { caps: ['T'], does: 'Take the throw pile' },
+        { caps: ['U', 'Z'], does: 'Undo' },
+        { caps: ['S'], does: 'Sort your hand' },
+        { caps: ['I'], does: 'Match intel' },
+        { caps: ['H', '?'], does: 'How to play' },
+        { caps: ['←', '↑', '→', '↓'], does: 'Move over the board' },
+        { caps: ['Enter'], does: 'Play there' },
+        { caps: ['Esc'], does: 'Skip, cancel, then the match menu' },
+        { caps: ['Right-click'], does: 'Cancel' },
+      ],
+    },
+    {
+      heading: 'Everywhere',
+      keys: [
+        { caps: ['Esc'], does: 'Back' },
+        { caps: ['←', '↑', '→', '↓'], does: 'Move between keys' },
+        { caps: ['Enter'], does: 'Press' },
+        { caps: ['F'], does: 'Full screen', fullscreen: true },
+      ],
+    },
+  ],
+} as const);
 
 /** What Delete my account (or Delete my data) erases with the player (server/src/accounts/erase.ts). */
 const DELETED_WITH_THE_PLAYER =

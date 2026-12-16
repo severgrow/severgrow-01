@@ -105,6 +105,26 @@ await p.keyboard.press('ArrowUp');
 check('ArrowUp walks back', await p.evaluate(() => document.activeElement?.id ?? '') === f1);
 await p.screenshot({ path: `${SHOTS}/menu-arrows.png` });
 
+// SETTINGS FOR A COMPUTER (D4): no phone rows, a Display group, and a Keys sheet that returns to Settings.
+await p.click('#menu-settings'); await p.waitForTimeout(900);
+const shownRows = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('#sheet-settings .sheet-body h3, #sheet-settings .sheet-body .row')]
+  .filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none').map((e) => e.id || e.textContent!.trim()));
+const deskRows = await shownRows();
+check('Settings on a computer: no Vibration, no PHONE group', !deskRows.includes('vibration-row') && !deskRows.some((r) => /^phone/i.test(r)), deskRows.join(','));
+check('Settings on a computer: a Display group with Full screen and Keys', deskRows.includes('fullscreen-row') && deskRows.includes('settings-keys') && deskRows.some((r) => /^display$/i.test(r)), deskRows.join(','));
+await p.click('#settings-keys'); await p.waitForTimeout(900);
+const keysSheet = await p.evaluate(() => {
+  const s = document.getElementById('sheet-keys')!;
+  const r = s.getBoundingClientRect();
+  return { open: !s.hidden, rows: s.querySelectorAll('.keys-row').length, inside: r.top >= 0 && r.bottom <= innerHeight };
+});
+check('Keys opens a sheet listing every key, inside the window', keysSheet.open && keysSheet.rows >= 14 && keysSheet.inside, JSON.stringify(keysSheet));
+await p.screenshot({ path: `${SHOTS}/keys.png` });
+await p.keyboard.press('Escape'); await p.waitForTimeout(900);
+check('Esc on Keys goes back to Settings, on the Keys row', await p.evaluate(() => !document.getElementById('sheet-settings')!.hidden && document.getElementById('sheet-keys')!.hidden === true && document.activeElement?.id === 'settings-keys'));
+await p.keyboard.press('Escape'); await p.waitForTimeout(900);
+check('Esc again closes Settings', await p.evaluate(() => document.getElementById('sheet-settings')!.hidden === true));
+
 // A match.
 await p.mouse.move(5, H - 5);
 await p.click('#menu-play'); await p.waitForTimeout(400);
@@ -225,6 +245,9 @@ await phone.tap('#menu-settings').catch(() => 0);
 await phone.waitForTimeout(900);
 check('phone: a tap shows no tooltip', await phone.evaluate(() => !document.querySelector('#desk-tip')));
 check('phone: keys keep their look', !phoneRest.includes('999px'));
+const phoneRows = await phone.evaluate(() => [...document.querySelectorAll<HTMLElement>('#sheet-settings .sheet-body h3, #sheet-settings .sheet-body .row')]
+  .filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none').map((e) => e.id || e.textContent!.trim()));
+check('phone: Settings keeps its PHONE group and shows no Display group', phoneRows.some((r) => /^phone/i.test(r)) && !phoneRows.includes('settings-keys') && !phoneRows.includes('fullscreen-row'), phoneRows.join(','));
 await phone.goto(`${fixture.origin}/?seed=219682080`);
 await phone.waitForFunction(() => document.querySelector('#hand [data-card]'), null, { timeout: 30000 });
 check('phone: a match shows no plate', await phone.evaluate(() => { const el = document.getElementById('match-plate'); return !el || getComputedStyle(el).display === 'none'; }));
