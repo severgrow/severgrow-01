@@ -89,6 +89,19 @@ if (plain) {
   check('a hovered key wears no frame', await p.evaluate((s) => getComputedStyle(document.querySelector(s)!).borderTopColor, plain) === 'rgba(0, 0, 0, 0)', plain);
 }
 await p.screenshot({ path: `${SHOTS}/menu-hover.png` });
+// The menu's corners are one pair (D5, owner: "alignment and symmetry ... everything looks
+// intentional"): the sound key top left and the full-screen key top right share one size (the
+// header's factor: 44 x 1.2 x 1.25 = 66px here) and one inset, and neither wears a ring.
+const corners = await p.evaluate(() => {
+  const s = document.getElementById('menu-sound'), w = document.getElementById('app-window');
+  if (!s || !w || !s.getClientRects().length || !w.getClientRects().length) return null;
+  const a = s.getBoundingClientRect(), b = w.getBoundingClientRect();
+  return { sound: [a.left, a.top, a.width, a.height].map(Math.round), win: [innerWidth - b.right, b.top, b.width, b.height].map(Math.round), ring: getComputedStyle(w).borderTopWidth };
+});
+if (corners) {
+  check('the menu\'s corner keys are one pair: one size, one inset, mirrored', JSON.stringify(corners.sound) === JSON.stringify(corners.win) && corners.sound[2] === 66, JSON.stringify(corners));
+  check('the menu\'s full-screen key wears no ring', corners.ring === '0px', corners.ring);
+} else console.log('(no full-screen key on this engine\'s menu: the corner pair is not compared)');
 
 const selectable = (page: Page) => page.evaluate(() => { const c = getComputedStyle(document.body) as CSSStyleDeclaration & { webkitUserSelect?: string }; return c.userSelect || c.webkitUserSelect || ''; });
 check('the game\'s words are not selectable', await selectable(p) === 'none');
@@ -154,6 +167,16 @@ check('Esc again closes Settings', await p.evaluate(() => document.getElementByI
 // A match.
 await p.mouse.move(5, H - 5);
 await p.click('#menu-play'); await p.waitForTimeout(400);
+// THE MARK STAYS PUT (D5): the corner mark on PLAY is the match header's mark, same size, same place.
+const markBox = () => p.evaluate(() => {
+  const e = document.getElementById('hud-brand');
+  if (!e || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden' || getComputedStyle(e).display === 'none') return null;
+  const r = e.getBoundingClientRect();
+  return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+});
+await p.waitForTimeout(400);
+const playMark = await markBox();
+await p.screenshot({ path: `${SHOTS}/play-mark.png`, clip: { x: 0, y: 0, width: W, height: 160 } });
 await p.click('#menu-new'); await p.waitForTimeout(500);
 await p.locator('.difficulty-tile').first().click();
 await p.waitForFunction(() => document.querySelector('#hand [data-card]'), null, { timeout: 30000 });
@@ -348,6 +371,9 @@ const paintedChecks = (at: string, ink: Awaited<ReturnType<typeof paintedInk>>) 
 };
 headerChecks('1920 x 1080', await header(p), 1.2);
 paintedChecks('1920 x 1080', await paintedInk(p));
+const matchMark = await markBox();
+const markMoved = playMark && matchMark ? Math.max(...(['l', 't', 'r', 'b'] as const).map((k) => Math.abs(playMark[k] - matchMark[k]))) : Infinity;
+check('the corner mark on PLAY is the match header\'s: same size, same place', markMoved <= 1, `PLAY ${JSON.stringify(playMark)} match ${JSON.stringify(matchMark)}`);
 
 await p.keyboard.press('h'); await p.waitForTimeout(700);
 check('H opens How to play', await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('.sheet, #futasaku-glass')].some((s) => !s.hidden && s.getClientRects().length)));

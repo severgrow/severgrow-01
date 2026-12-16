@@ -16,13 +16,18 @@ const ICON_WINDOW = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden
 const ICON_EXPAND = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg>`;
 const ICON_COLLAPSE = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4"/><path d="M15 4v5h5"/><path d="M9 20v-5H4"/><path d="M15 20v-5h5"/></svg>`;
 
+// THE MENU'S CORNERS ARE ONE PAIR (owner, 2026-12-16: "a lot of amazing alignment and symmetry
+// wherever possible, everything looks intentional"). This key wore a ring and a brighter light than
+// the sound key in the opposite corner (player/menu-sound-key.ts). Now both are a bare cream glyph at
+// the same inset: this one at the sound key's lit level (.55), both .85 under the mouse. On a big
+// screen both grow by the header's factor (player/big-ui.css).
 const CSS = `
 #app-window { position:absolute; z-index:3; top:calc(env(safe-area-inset-top, 0px) + 14px); right:calc(env(safe-area-inset-right, 0px) + 14px);
   width:44px; height:44px; display:grid; place-items:center; padding:0; border-radius:999px; cursor:pointer;
-  color:var(--fu-cream, #e8ddc5); background:transparent; border:1px solid var(--fu-cream-28, rgba(232,221,197,.28));
-  opacity:.82; transition:opacity .16s ease, background-color .16s ease, border-color .16s ease, transform .16s ease; }
+  color:var(--fu-cream, #e8ddc5); background:transparent; border:0;
+  opacity:.55; transition:opacity .16s ease; }
 /* Hover only under a real pointer: on a phone a tap leaves :hover stuck, so the key stayed lit. */
-@media (hover: hover) { #app-window:hover { opacity:1; background:var(--fu-cream-14, rgba(232,221,197,.14)); border-color:var(--fu-cream-55, rgba(232,221,197,.55)); } }
+@media (hover: hover) { #app-window:hover { opacity:.85; } }
 #app-window:focus-visible { outline:2px solid var(--fu-cream, #e8ddc5); outline-offset:2px; opacity:1; }
 #app-window[hidden] { display:none; }
 `;

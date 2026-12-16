@@ -21,7 +21,7 @@ html.home-screen-app #menu-sound { top: max(14px, calc(env(safe-area-inset-top, 
 #menu-sound[aria-pressed="true"] { opacity: .55; }
 #menu-sound > svg { width: 20px; height: 20px; }
 #menu-sound:focus-visible { outline: 2px solid #e8ddc5; outline-offset: 2px; opacity: .8; }
-@media (hover: hover) { #menu-sound:hover { opacity: .6; } }
+@media (hover: hover) { #menu-sound:hover { opacity: .85; } }
 `;
 
 export type MenuSoundKeyState = { icon: 'mute' | 'sound'; label: string; pressed: boolean };

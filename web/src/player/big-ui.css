@@ -55,3 +55,13 @@ html:is([data-big-size], [data-quad='1']) #hud-window svg {
   width: calc(24px * var(--head-k));
   height: calc(24px * var(--head-k));
 }
+/* The menu's own corners, the sound key and the full-screen key, grow with the match header: one
+   size and one inset for the pair (player/menu-sound-key.ts, logic/app-window.ts). */
+html:is([data-big-size], [data-quad='1']) :is(#menu-sound, #app-window) {
+  width: calc(44px * var(--head-k));
+  height: calc(44px * var(--head-k));
+}
+html:is([data-big-size], [data-quad='1']) :is(#menu-sound, #app-window) > svg {
+  width: calc(20px * var(--head-k));
+  height: calc(20px * var(--head-k));
+}

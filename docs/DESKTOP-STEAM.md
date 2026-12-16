@@ -150,6 +150,15 @@ in `main.ts`; checked by `web/tests/desk-settings.test.ts` and `desktop-input(-i
   logo ends on the same line as the logo. `desktop-input` measures all three on the picture itself
   (within 1.5 px) at 1920 and 2560, in Chromium and WebKit, and checks that the bigger keys sit clear
   of the board. A phone's header is unchanged: every rule is behind the desktop layout.
+- **The mark stays put between the menus and a match.** On the menus the match header is hidden, so
+  its glyph could not be measured and the corner mark kept the phone's 22 px until a first match,
+  then jumped to 33 px (1920 x 1080). On a computer the menus now take the header's own numbers from
+  the same factor (`branding.ts`, `HEADER_MARK`: per unit of `--head-k`, as the match measures them).
+  `desktop-input` compares the mark on PLAY with the mark in the match (within 1 px).
+- **The home's two corner keys are one pair.** The sound key (top left) and the full-screen key
+  (top right) now match: no ring on either, the same quiet rest and the same warmer hover, the same
+  14 px insets, and on a computer both grow by the header's factor (55, 66 and 83 px at laptop, 1920
+  and 2560; 44 px on a phone). `desktop-input` checks that the two keys mirror each other.
 - **Sharper tile art on sharp screens.** `scripts/build-forest-ash.py --sharp` cuts a second set of
   every sprite (tiles, homes, stones) at 1.5x from the same source art, never past the source (Water
   is 1.44x), and the five grounds up to 1.5x where the source has the pixels (Cocoa's source allows

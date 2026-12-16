@@ -99,3 +99,24 @@ describe('the key switches off both the game\'s sounds and the music', () => {
     expect(main.slice(at, at + 400)).toMatch(/finishLabChange\(\);\s+menuSoundKey\.refresh\(\);/);
   });
 });
+
+// THE MENU'S CORNERS ARE ONE PAIR (owner, 2026-12-16: "a lot of amazing alignment and symmetry
+// wherever possible, everything looks intentional"). The full-screen key (top right, computers only)
+// wore a ring the sound key (top left) never had, and a brighter light. Now both are a bare cream
+// glyph at the same inset: the full-screen key at the sound key's lit level, both brighter under
+// the mouse by the same step.
+describe('the menu\'s corner keys match', () => {
+  it('the full-screen key has no ring, the sound key\'s lit level, and the same hover step', async () => {
+    const { readFileSync } = await import('node:fs');
+    const win = readFileSync(new URL('../src/logic/app-window.ts', import.meta.url), 'utf8');
+    const block = win.slice(win.indexOf('const CSS = `'), win.indexOf('`;', win.indexOf('const CSS = `')));
+    expect(block).toMatch(/#app-window \{[^}]*border:0;[^}]*opacity:\.55;/);
+    expect(block).not.toMatch(/fu-cream-28/);
+    expect(block).toMatch(/@media \(hover: hover\) \{ #app-window:hover \{ opacity:\.85; \} \}/);
+    expect(MENU_SOUND_CSS).toMatch(/#menu-sound\[aria-pressed="true"\] \{ opacity: \.55; \}/);
+    expect(MENU_SOUND_CSS).toMatch(/@media \(hover: hover\) \{ #menu-sound:hover \{ opacity: \.85; \} \}/);
+    // the same inset from their own corners
+    expect(block).toMatch(/top:calc\(env\(safe-area-inset-top, 0px\) \+ 14px\); right:calc\(env\(safe-area-inset-right, 0px\) \+ 14px\);/);
+    expect(MENU_SOUND_CSS).toMatch(/top: max\(14px, env\(safe-area-inset-top\)\); left: max\(14px, env\(safe-area-inset-left\)\);/);
+  });
+});

@@ -149,6 +149,9 @@ export function createWordmarkMark(id = 'futasaku-wordmark-plain'): SVGSVGElemen
 /** The badge is measured from the HUD's own menu ink; main.ts asks for a re-measure on screen change. */
 let alignBrand: (() => void) | null = null;
 
+/** The desktop match header's mark, per unit of its factor (--head-k), as the match measures it. */
+const HEADER_MARK = { height: 21.76, top: 11.12, inkLeft: 13.03, pad: 6 };
+
 export function mountBranding() {
   document.documentElement.classList.add('futa04-branding');
   document.documentElement.classList.remove('brand-mark');
@@ -169,8 +172,32 @@ export function mountBranding() {
   document.querySelector('#gameover .go-summary')?.prepend(cap);
   const menuIcon = document.querySelector<HTMLElement>('#hud-menu .i');
   const root = document.documentElement.style;
+  // THE MENUS' MARK (Steam pass D5, owner 2026-12-16: "everything looks intentional"): on the menus
+  // the match header is hidden and its glyph cannot be measured, so the mark kept the phone's size
+  // there and jumped to the header's on the first match. On a computer the header is sized by one
+  // factor (big-ui.css --head-k), so the menus take the header's numbers from that factor and the
+  // mark stays put between the menus and a match. A phone's menus keep what they had. Leaving the
+  // computer layout on a menu (a window made narrow) hands the mark back to the CSS's own values.
+  let menusSet = false;
+  const alignMenus = () => {
+    if (!document.getElementById('game')?.hidden) return;
+    if (document.documentElement.dataset.quad !== '1') {
+      if (menusSet) {
+        menusSet = false;
+        root.removeProperty('--futasaku-logo-height');
+        root.removeProperty('--futasaku-logo-top');
+        root.removeProperty('--futasaku-menu-ink-left');
+      }
+      return;
+    }
+    const k = (parseFloat(document.documentElement.style.getPropertyValue('--big-size')) || 1) * 1.25;
+    root.setProperty('--futasaku-logo-height', `${HEADER_MARK.height * k}px`);
+    root.setProperty('--futasaku-logo-top', `${HEADER_MARK.top * k}px`);
+    root.setProperty('--futasaku-menu-ink-left', `${HEADER_MARK.pad + HEADER_MARK.inkLeft * k}px`);
+    menusSet = true;
+  };
   const align = () => {
-    if (document.getElementById('game')?.hidden) return;
+    if (document.getElementById('game')?.hidden) { requestAnimationFrame(alignMenus); return; }
     const path = menuIcon?.querySelector<SVGGraphicsElement>('path');
     const matrix = path?.getScreenCTM();
     if (!path || !matrix) return;

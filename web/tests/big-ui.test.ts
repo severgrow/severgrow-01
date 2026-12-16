@@ -144,4 +144,12 @@ describe('the match header on a big screen', () => {
     const branding = readFileSync(new URL('../src/player/branding.ts', import.meta.url), 'utf8');
     expect(branding).toMatch(/new ResizeObserver\(align\)\.observe\(menuIcon\)/);
   });
+  // The menu's own corners grow with the match header (owner, 2026-12-16: "logo, menu button, etc
+  // could be bigger"): the sound key top left and the full-screen key top right, one size, one inset.
+  it('the menu\'s two corner keys grow by the same factor, as one pair', () => {
+    const on = String.raw`:is\(\[data-big-size\], \[data-quad='1'\]\)`;
+    const has = (pattern: string) => expect(css).toMatch(new RegExp(pattern));
+    has(String.raw`html${on} :is\(#menu-sound, #app-window\) \{\s*width: calc\(44px \* var\(--head-k\)\);\s*height: calc\(44px \* var\(--head-k\)\);`);
+    has(String.raw`html${on} :is\(#menu-sound, #app-window\) > svg \{\s*width: calc\(20px \* var\(--head-k\)\);\s*height: calc\(20px \* var\(--head-k\)\);`);
+  });
 });

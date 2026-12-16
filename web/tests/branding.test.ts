@@ -243,6 +243,25 @@ describe('the desktop header mirrors (owner, 2026-12-16)', () => {
     expect(branding).toMatch(/new MutationObserver\(align\)\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['data-quad'\] \}\);/);
   });
 
+  // The menus show the same mark (PLAY, Settings...), but there the match header is hidden and its
+  // ink cannot be measured: the mark kept the phone's 22px until a first match, then jumped to the
+  // header's size (33px at 1920 x 1080). On a computer the menus now take the header's own numbers,
+  // per unit of the header factor (measured: height 21.76, top 11.12, ink 6 + 13.03 at every size).
+  it('on a computer\'s menus the mark takes the header\'s size and place from the header factor', () => {
+    expect(branding).toMatch(/const HEADER_MARK = \{ height: 21\.76, top: 11\.12, inkLeft: 13\.03, pad: 6 \};/);
+    expect(branding).toMatch(/if \(document\.getElementById\('game'\)\?\.hidden\) \{ requestAnimationFrame\(alignMenus\); return; \}/);
+    const menus = branding.slice(branding.indexOf('const alignMenus = '), branding.indexOf('const align = '));
+    // only on a computer: a phone's menus keep what they had (the last match's numbers, or the CSS's)
+    expect(menus).toMatch(/if \(document\.documentElement\.dataset\.quad !== '1'\) \{/);
+    expect(menus).toMatch(/--futasaku-logo-height', `\$\{HEADER_MARK\.height \* k\}px`/);
+    expect(menus).toMatch(/--futasaku-logo-top', `\$\{HEADER_MARK\.top \* k\}px`/);
+    expect(menus).toMatch(/--futasaku-menu-ink-left', `\$\{HEADER_MARK\.pad \+ HEADER_MARK\.inkLeft \* k\}px`/);
+    // the header factor, the same as big-ui.css: the screen's factor and a quarter more on a computer
+    expect(menus).toMatch(/const k = \(parseFloat\(document\.documentElement\.style\.getPropertyValue\('--big-size'\)\) \|\| 1\) \* 1\.25;/);
+    const bigUi = read('src/player/big-ui.css');
+    expect(bigUi).toMatch(/html\[data-quad='1'\] \{ --head-k: calc\(var\(--big-size, 1\) \* 1\.25\); \}/);
+  });
+
   it('the phone header is untouched: every mirror rule is behind the desktop layout', () => {
     for (const rule of css.match(/[^{}]*\{[^}]*--futasaku-menu-ink-left[^}]*\}|[^{}]*\{[^}]*3\.2px \* var\(--head-k[^}]*\}/g) ?? []) {
       expect(rule.trim()).toMatch(/^html\.futa04-branding\[data-quad='1'\]/);
