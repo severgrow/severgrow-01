@@ -1,0 +1,134 @@
+// PACT mode (docs/PACT.md): the plain-JSON types. Nothing here is a class, a Map or a Set, so a
+// pact match saves, reloads and replays exactly like the engine's own state.
+import type { Player } from '../engine/index.js';
+
+/** A pact's kind decides WHEN it is judged (docs/PACT.md, "Pact types"). */
+export type PactKind = 'goal' | 'end' | 'vow';
+
+/** What a pact asks for, so a deal of three overlaps a little and a reader has something to read. */
+export type PactTag = 'attack' | 'defence' | 'home' | 'centre' | 'gold' | 'bloom' | 'strength' | 'spread' | 'cards' | 'score' | 'early';
+
+/** A week of the ISO calendar, e.g. "2026-W51". Page and server compute it the same way. */
+export type WeekKey = `${number}-W${string}`;
+
+/** A pact as the player sees it: a tree, a two-word goal, a value. */
+export type PactInfo = {
+  readonly id: string;
+  /** The tree the pact is made with (the plate's leaf pictogram). */
+  readonly tree: string;
+  /** The pact's name, engraved on the plate. */
+  readonly name: string;
+  /** The goal on the plate: at most two words and a number. */
+  readonly goal: string;
+  readonly kind: PactKind;
+  /** V: completed pays V (gold 2V); failed or broken pays 0 (gold -V). */
+  readonly value: number;
+  readonly tags: readonly PactTag[];
+};
+
+/** Everything the rules know about one seat's play so far. Public facts only (both seats can see them). */
+export type SeatLedger = {
+  /** Turns this seat has started. */
+  turns: number;
+  blooms: number;
+  /** Most cards in one Bloom. */
+  bloomMax: number;
+  /** Most cards in one Bloom of one number (a set). */
+  setBloomMax: number;
+  /** The own turn of the last Bloom and how many Blooms that turn has had. */
+  bloomTurn: number;
+  bloomsThatTurn: number;
+  twinBloom: boolean;
+  /** Own turn of the first Bloom (null: none yet). */
+  firstBloomTurn: number | null;
+  strengthens: number;
+  /** Bomb cards played one at a time. */
+  bombs: number;
+  /** Blasts (two Bomb cards together). */
+  blasts: number;
+  /** Their tiles overgrown (taken). */
+  takes: number;
+  /** The strongest of their tiles this seat has overgrown (0: none). */
+  takeHighest: number;
+  /** Their tiles removed by one move of this seat: overgrown, bombed, blasted and cut off. */
+  mostCutInOneMove: number;
+  /** Own turn this seat first removed or took a tile of theirs (null: never). */
+  firstHitTurn: number | null;
+  /** This seat's tiles lost to the other side (taken, bombed, blasted, cut off). */
+  tilesLost: number;
+  /** Most gold hexes one move of this seat newly claimed. */
+  goldInOneMove: number;
+  throwPileDraws: number;
+  /** The highest number this seat has put on the board (a Grow, a Bloom or a Strengthen). */
+  highestCardPlayed: number;
+  /** Ever an enemy tile on a hex next to this seat's home. */
+  enemyNextToHomeEver: boolean;
+  /** This seat's base score minus theirs when its 5th turn ended (null: not yet). */
+  diffAfterTurn5: number | null;
+};
+
+/** Where a seat's plate is. */
+export type PactStatus =
+  /** Picked, unfinished, face down. */
+  | 'sealed'
+  /** A goal met during play: punched, flipped face up, points counted at once. */
+  | 'punched'
+  /** A vow broken during play: cracked, flipped face up. */
+  | 'broken'
+  /** Called correctly by the other seat: no score, no gold penalty. */
+  | 'burned'
+  /** Judged at a score ending: an end pact held, or a vow kept to the end. */
+  | 'kept'
+  /** Judged at a score ending: not met. */
+  | 'failed';
+
+export type PactPick = { pact: string; gold: boolean };
+
+export type PactSeat = {
+  pick: PactPick | null;
+  status: PactStatus;
+  /** Engine turn number when the status last changed (null: never). */
+  at: number | null;
+};
+
+export type CallRecord = {
+  caller: Player;
+  /** The pact the caller named. */
+  named: string;
+  right: boolean;
+  /** Points to the caller: +V (x2 gold) when right, -V of the named pact (x2 gold) when wrong. */
+  points: number;
+  /** Engine turn number of the call. */
+  turn: number;
+};
+
+export type PactEnding =
+  | {
+      kind: 'score';
+      /** The engine's own score (tiles). */
+      base: [number, number];
+      /** Each seat's pact points: its own plate plus its Call It. */
+      pact: [number, number];
+      totals: [number, number];
+      /** Totals, then the engine's tile-strength tie-break, then a real draw (null). */
+      winner: Player | null;
+    }
+  | {
+      /** Strangle (or both): the engine's winner stands; pacts do not count. */
+      kind: 'strangle';
+      winner: Player | null;
+      /** What the plates would have paid, for the short look at both plates. Never counted. */
+      pact: [number, number];
+    };
+
+export type PactState = {
+  /** The pact layer's own rules version (the engine keeps its own). */
+  rules: string;
+  week: WeekKey;
+  /** The three pacts dealt face up for both seats. */
+  offer: [string, string, string];
+  seats: [PactSeat, PactSeat];
+  ledger: [SeatLedger, SeatLedger];
+  calls: CallRecord[];
+  ended: PactEnding | null;
+};

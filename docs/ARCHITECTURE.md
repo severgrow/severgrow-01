@@ -10,6 +10,7 @@ Updated for 0.9 (2026-12-04).
 | --- | --- | --- |
 | **Engine** | `src/engine/` | The rules: legal actions, `apply`, score, results, Sever/Strangle, deal. Pure and deterministic — no `Math.random`, clocks, DOM or I/O. Anything a player can be rewarded or punished for is decided here (see `docs/ENGINE-UI-BOUNDARY.md`). |
 | Bots, campaign | `src/bots/`, `src/campaign/` | Computer opponents; the campaign's levels and openings. |
+| PACT mode rules | `src/pact/` | The pact layer on top of an unchanged match ([`PACT.md`](PACT.md)): weekly pool, deal, plates, Call It, endings, replay records. Pure like the engine; it only watches engine steps and never changes them. |
 | Shared server logic | `src/server-core/`, `server/src/` | Match service, storage adapters, the duel client the web app also imports (`server/src/client.ts`). |
 | Edge deploy | `supabase/` | The bundled Edge function (`supabase/functions/duel/bundle.ts` is generated — rebuild, don't hand-edit). |
 | Tools | `src/cli/`, `src/sim/`, `src/playtest/` | Command-line tools and simulations (npm scripts). Not part of the web app. |
