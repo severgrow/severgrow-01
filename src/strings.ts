@@ -108,6 +108,16 @@ export const ONLINE = Object.freeze({
   worldNoHistory: 'No past challenges yet.',
   worldMenu: 'Planet menu',
   /**
+   * THE KEYS' CAPTIONS (owner, 2026-12-17: the full names hung on two staggered lines and "that
+   * doesn't look good"). One short word under each Planet key, all on one line; the key's full name
+   * above stays what a screen reader says and what the pointer's title shows.
+   */
+  worldKeyRanking: 'Ranking',
+  worldKeyChallenges: 'Duels',
+  worldKeyAchievements: 'Medals',
+  worldKeySkins: 'Skins',
+  worldKeyChat: 'Chat',
+  /**
    * SKINS (owner, 2026-11-20: "'COLOUR' in submenu is renamed to 'SKINS'"). The key and the panel
    * title are the same word; the pane holds the PLANET and MATCH rows, and the twenty colours live
    * in a dark-glass sheet over it. `worldSkin*` are the picker's own copy, kept beside the others

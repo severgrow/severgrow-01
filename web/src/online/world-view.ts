@@ -411,18 +411,23 @@ export class WorldView {
       ranking: ONLINE.worldRanking, challenges: ONLINE.worldChallenges,
       achievements: ACHIEVEMENTS_UI.title, colour: ONLINE.worldSkins, chat: ONLINE.worldChat,
     };
+    const captions: Record<Pane | 'chat', string> = {
+      ranking: ONLINE.worldKeyRanking, challenges: ONLINE.worldKeyChallenges,
+      achievements: ONLINE.worldKeyAchievements, colour: ONLINE.worldKeySkins, chat: ONLINE.worldKeyChat,
+    };
     for (const key of rowKeys) {
       const pane = key.dataset.pane as Pane | undefined;
       key.insertAdjacentHTML('afterbegin', WORLD_KEY_ICONS[pane ?? 'chat']);
       key.setAttribute('aria-label', names[pane ?? 'chat']);
       key.title = names[pane ?? 'chat'];
       // THE KEYS SAY WHAT THEY ARE (owner, 2026-12-15: the row showed "icons with no words"). A small,
-      // quiet label under the icon, in the SAME words the key is spoken with, so what a player reads
-      // is what a screen reader says (the key's name stays its aria-label; this copy is hidden from it).
+      // quiet caption under the icon: ONE short word, so the whole row reads on one line (owner,
+      // 2026-12-17: the full names hung on two staggered lines). The key's full name stays its
+      // aria-label and title; this copy is hidden from screen readers.
       const label = document.createElement('span');
       label.className = 'world-key-label';
       label.setAttribute('aria-hidden', 'true');
-      label.textContent = names[pane ?? 'chat'];
+      label.textContent = captions[pane ?? 'chat'];
       key.append(label);
       // The chat key is TerritoryChat's own; the other three open their page of the window.
       if (pane) key.addEventListener('click', () => this.setPane(this.pane === pane ? null : pane));

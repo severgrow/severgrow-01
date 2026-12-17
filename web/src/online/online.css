@@ -1378,21 +1378,20 @@ html.reduce-motion .world-collect-glow { animation: none; opacity: .85; }
 .world-key-icon text { fill: currentColor; font: 700 5.6px/1 system-ui, sans-serif; }
 .world-key .world-deck-count { position: absolute; z-index: 2; top: -6px; right: -6px; }
 /* THE KEYS SAY WHAT THEY ARE (owner, 2026-12-15: the row showed "icons with no words"). A small, quiet
-   label hangs under each key in the instrument's label voice (its tracking and muted ink, at three
+   caption hangs under each key in the instrument's label voice (its tracking and muted ink, at three
    quarters of its size). It is positioned out of the key, so the key stays exactly 44px and its icon
    stays centred; it rides the key's own roll-out (transform and opacity), so it costs no animation of
-   its own. The full names do not fit one key's pitch at 320px (the keys touch there, 44px apart, and
-   "ACHIEVEMENTS" is ~69px), so neighbouring labels sit on two lines, alternating along the row:
-   each label then has two pitches (88px) of its own line and no two ever touch. While a page is open
-   its title names it and the lit key shows which, so the labels step aside for the window below. */
+   its own. ONE LINE (owner, 2026-12-17: the full names, staggered on two alternating lines, "doesn't
+   look good"): each caption is one short word (src/strings.ts, worldKey*), so even at 320px, where
+   the keys are 44px apart, every caption sits on the same line with clear air between neighbours.
+   While a page is open its title names it and the lit key shows which, so the captions step aside. */
 .world-key-label {
-  position: absolute; z-index: 1; top: calc(100% + 5px); left: 50%; translate: -50% 0;
+  position: absolute; z-index: 1; top: calc(100% + 6px); left: 50%; translate: -50% 0;
   white-space: nowrap; pointer-events: none;
   font: 400 calc(var(--instrument-label-size, .6875rem) * .75)/1 var(--font-ui, 'Fragment Mono', ui-monospace, monospace);
   letter-spacing: var(--instrument-tracking, .08em); text-transform: uppercase;
   color: var(--instrument-muted, #e8ddc5b3); text-shadow: 0 1px 2px #000, 0 0 5px #000;
 }
-.world-keys .world-key:nth-child(even of .world-key:not([hidden])) .world-key-label { top: calc(100% + 17px); }
 .world-keys:has(.world-key[aria-expanded='true']) .world-key-label { opacity: 0; }
 /* THE ROW: the keys to MENU's left, on the same 10px edge, 8px apart. At rest they are tucked
    behind MENU (transparent, inert); MENU rolls them out one after another, nearest first, on the

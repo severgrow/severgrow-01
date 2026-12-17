@@ -137,7 +137,9 @@ const rowLabels = (p: Page) => p.evaluate(() => {
   const boxes = labels.flatMap((l) => (l.box ? [l.box] : []));
   const overlaps = boxes.some((a, i) => boxes.some((b, j) => j > i && a.l < b.r - .5 && b.l < a.r - .5 && a.t < b.b - .5 && b.t < a.b - .5));
   const inside = boxes.length === labels.length && boxes.every((b) => b.l >= g.left && b.r <= g.right && b.t >= g.top && b.b <= g.bottom);
-  return { labels, overlaps, inside };
+  const tops = boxes.map((b) => b.t);
+  const oneLine = tops.length > 0 && Math.max(...tops) - Math.min(...tops) < .5;
+  return { labels, overlaps, inside, oneLine };
 });
 // The bar's keys are ICON ONLY (owner, 2026-11-01), so each key's SPOKEN label is its name.
 const barKey = (p: Page) => p.evaluate(() => {
@@ -191,11 +193,17 @@ try {
   });
   check('five keys: ranking, challenges, achievements, colour, chat (LATEST removed)', row.map((k) => k.id).join(',') === 'world-key-ranking,world-key-challenges,world-key-achievements,world-key-colour,online-world-chat' && (await count(page, '#world-key-latest, #online-world-activity')) === 0, JSON.stringify(row.map((k) => k.id)));
   // OWNER CHANGED THE RULE (2026-12-15): the keys were icon-only (2026-10-28); each now also shows a
-  // small label in the words it is spoken with. The icon and the spoken name are unchanged.
-  check('each key shows its icon and a small label in the words it is spoken with', row.every((k) => k.icon && !!k.label && k.text === k.label), JSON.stringify(row.map((k) => [k.label, k.text])));
+  // small label. OWNER CHANGED IT AGAIN (2026-12-17): the full names hung on two staggered lines, so
+  // each label is now ONE short word on ONE line. The icon and the spoken (full) name are unchanged.
+  const captions: Record<string, string> = {
+    'world-key-ranking': ONLINE.worldKeyRanking, 'world-key-challenges': ONLINE.worldKeyChallenges,
+    'world-key-achievements': ONLINE.worldKeyAchievements, 'world-key-colour': ONLINE.worldKeySkins, 'online-world-chat': ONLINE.worldKeyChat,
+  };
+  check('each key shows its icon and a short caption; its spoken name stays the full name', row.every((k) => k.icon && !!k.label && k.text === captions[k.id] && k.label !== ''), JSON.stringify(row.map((k) => [k.label, k.text])));
   const labels390 = await rowLabels(page);
   check('the labels are hidden from screen readers (the key\'s name already says it) and small', labels390.labels.every((l) => l.hidden === 'true' && l.size > 0 && l.size < 10), JSON.stringify(labels390.labels.map((l) => [l.text, l.size])));
-  check('at 390px no two labels touch and every label stays inside the map', !labels390.overlaps && labels390.inside, JSON.stringify(labels390.labels.map((l) => l.box && [l.box.l, l.box.t, l.box.r, l.box.b].map(Math.round))));
+  check('at 390px no two labels touch, all sit on one line, and every label stays inside the map', !labels390.overlaps && labels390.inside && labels390.oneLine, JSON.stringify(labels390.labels.map((l) => l.box && [l.box.l, l.box.t, l.box.r, l.box.b].map(Math.round))));
+  await page.screenshot({ path: `${SHOTS}/territory-keys-390.png`, clip: { x: 0, y: Math.max(0, menuRect.y - 14), width: 390, height: 104 } });
   check('the row sits on MENU\'s line, every key 44px', row.every((k) => k.top === 0 && k.w === 44 && k.h === 44), JSON.stringify(row.map((k) => [k.top, k.w, k.h])));
   check('the row runs left to right in order and ends at MENU', row.every((k, i) => i === 0 || k.left > row[i - 1]!.right) && row[row.length - 1]!.right < row[row.length - 1]!.menuL && row[0]!.left >= row[0]!.gridL, JSON.stringify(row.map((k) => Math.round(k.left))));
   check('the podium icon carries 1, 2, 3', await page.evaluate(() => [...document.querySelectorAll('#world-key-ranking text')].map((t) => t.textContent).join('') === '123'));
@@ -449,11 +457,11 @@ try {
   });
   check('on a 320px phone the whole row fits inside the map', narrow);
   const labels320 = await rowLabels(page);
-  check('on a 320px phone no two labels touch and every label stays inside the map', !labels320.overlaps && labels320.inside && labels320.labels.every((l) => l.opacity === 1 && l.text === l.name), JSON.stringify(labels320.labels.map((l) => [l.text, l.box && [l.box.l, l.box.t, l.box.r, l.box.b].map(Math.round)])));
+  check('on a 320px phone no two labels touch, all sit on one line, and every label stays inside the map', !labels320.overlaps && labels320.inside && labels320.oneLine && labels320.labels.every((l) => l.opacity === 1 && !!l.text && l.text.length <= 7), JSON.stringify(labels320.labels.map((l) => [l.text, l.box && [l.box.l, l.box.t, l.box.r, l.box.b].map(Math.round)])));
   await page.screenshot({ path: `${SHOTS}/territory-keys-320.png` });
   await page.setViewportSize({ width: 360, height: 640 }); await page.waitForTimeout(200);
   const labels360 = await rowLabels(page);
-  check('on a 360px phone no two labels touch and every label stays inside the map', !labels360.overlaps && labels360.inside && labels360.labels.every((l) => l.opacity === 1), JSON.stringify(labels360.labels.map((l) => [l.text, l.box && [l.box.l, l.box.t, l.box.r, l.box.b].map(Math.round)])));
+  check('on a 360px phone no two labels touch, all sit on one line, and every label stays inside the map', !labels360.overlaps && labels360.inside && labels360.oneLine && labels360.labels.every((l) => l.opacity === 1), JSON.stringify(labels360.labels.map((l) => [l.text, l.box && [l.box.l, l.box.t, l.box.r, l.box.b].map(Math.round)])));
   await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(200);
   await page.click('#world-key-ranking'); await page.waitForTimeout(200);
   check('narrow phone window stays within the viewport', await page.locator('#online-world-panel').evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
@@ -476,7 +484,7 @@ try {
   check('after many presses MENU\'s mark is still centred and the lamp still rides the corner', Math.abs(glyph2.dx) <= 1 && Math.abs(glyph2.dy) <= 1 && glyph2.countPos === 'absolute', JSON.stringify(glyph2));
   check('on desktop too every icon is centred in its key', deskOffsets.every((o) => Math.abs(o.dx) <= .75 && Math.abs(o.dy) <= .75), JSON.stringify(deskOffsets));
   const labelsDesk = await rowLabels(page);
-  check('on desktop no two labels touch and every label stays inside the map', !labelsDesk.overlaps && labelsDesk.inside, JSON.stringify(labelsDesk.labels.map((l) => [l.text, l.box && [l.box.l, l.box.t, l.box.r, l.box.b].map(Math.round)])));
+  check('on desktop no two labels touch, all sit on one line, and every label stays inside the map', !labelsDesk.overlaps && labelsDesk.inside && labelsDesk.oneLine, JSON.stringify(labelsDesk.labels.map((l) => [l.text, l.box && [l.box.l, l.box.t, l.box.r, l.box.b].map(Math.round)])));
   await page.click('#world-key-ranking'); await page.waitForTimeout(200);
   await page.screenshot({ path: `${SHOTS}/territory-ranking-desktop.png` });
   await context.close();

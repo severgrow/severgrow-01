@@ -25,17 +25,35 @@ const rule = (css: string, selector: string): string | null => {
 };
 
 describe('13: the menu row says what each key is', () => {
-  it('each key carries a small label in the SAME words it is spoken with, hidden from screen readers', () => {
+  // OWNER CHANGED THE RULE (2026-12-17, a screenshot: "that doesn't look good"): the full names
+  // (RANKING, CHALLENGES, ACHIEVEMENTS, SKINS, GLOBAL CHAT) did not fit one key's pitch, so they hung
+  // on two alternating lines. Each key now carries ONE short word on ONE line; its full name is still
+  // what a screen reader says (aria-label) and what the pointer's title shows.
+  const captions = [ONLINE.worldKeyRanking, ONLINE.worldKeyChallenges, ONLINE.worldKeyAchievements, ONLINE.worldKeySkins, ONLINE.worldKeyChat];
+
+  it('each key carries a short caption, hidden from screen readers; its full name stays its spoken name', () => {
     const loop = view.slice(view.indexOf('for (const key of rowKeys)'), view.indexOf("document.getElementById('world-panel-close')"));
     expect(loop).toMatch(/label\.className = 'world-key-label'/);
     expect(loop).toMatch(/label\.setAttribute\('aria-hidden', 'true'\)/);
-    // The words are the key's aria-label itself, so what is read and what is heard never differ.
     expect(loop).toMatch(/key\.setAttribute\('aria-label', names\[pane \?\? 'chat'\]\)/);
-    expect(loop).toMatch(/label\.textContent = names\[pane \?\? 'chat'\]/);
+    expect(loop).toMatch(/label\.textContent = captions\[pane \?\? 'chat'\]/);
     expect(loop).toMatch(/key\.append\(label\)/);
-    // The names it shows are the product's own words.
+    // The spoken names are the product's own words; the captions are the product's short words.
     expect(view).toMatch(/ranking: ONLINE\.worldRanking, challenges: ONLINE\.worldChallenges,/);
+    expect(view).toMatch(/ranking: ONLINE\.worldKeyRanking, challenges: ONLINE\.worldKeyChallenges,/);
     expect([ONLINE.worldRanking, ONLINE.worldChallenges, ONLINE.worldSkins, ONLINE.worldChat, ACHIEVEMENTS_UI.title].every(Boolean)).toBe(true);
+  });
+
+  it('every caption is one short word, so the whole row reads on one line even at 320px', () => {
+    // At 320px the keys are 44px apart and a caption letter is ~5.6px: two neighbours of 13 letters
+    // together leave a clear gap; one word each, never more than 7 letters.
+    for (const c of captions) {
+      expect(c).toMatch(/^[A-Za-z]+$/);
+      expect(c.length).toBeLessThanOrEqual(7);
+    }
+    for (let i = 1; i < captions.length; i++) expect(captions[i - 1]!.length + captions[i]!.length).toBeLessThanOrEqual(12);
+    // Achievements is hidden until a player has some: its neighbours then meet.
+    expect(ONLINE.worldKeyChallenges.length + ONLINE.worldKeySkins.length).toBeLessThanOrEqual(12);
   });
 
   it('is quiet: the instrument label voice (its tracking and muted ink), smaller than body text', () => {
@@ -51,20 +69,17 @@ describe('13: the menu row says what each key is', () => {
   it('hangs OUTSIDE the key, so the key stays 44px and its icon stays centred', () => {
     const label = rule(onlineCss, '.world-key-label')!;
     expect(label).toMatch(/position: absolute/);
-    expect(label).toMatch(/top: calc\(100% \+ 5px\)/);
+    expect(label).toMatch(/top: calc\(100% \+ 6px\)/);
     expect(label).toMatch(/left: 50%; translate: -50% 0/);
     expect(onlineCss).toMatch(/\.world-grid > \.world-corner, \.world-key \{[^}]*width: 44px; height: 44px; min-width: 44px; min-height: 44px/);
   });
 
-  it('neighbouring labels sit on two alternating lines, so no two ever touch at 320px', () => {
-    // Visible keys only (Achievements is hidden until a player has some), alternating along the row.
-    // (`:nth-child`, not `:nth-last-child`: territory-keys-motion.test.ts bans the latter's fixed lists.)
-    const second = rule(onlineCss, '.world-keys .world-key:nth-child(even of .world-key:not([hidden])) .world-key-label');
-    expect(second).not.toBeNull();
-    expect(second!).toMatch(/top: calc\(100% \+ 17px\)/);
+  it('all captions share ONE line: no key moves its caption down', () => {
+    expect(onlineCss).not.toMatch(/\.world-key[^{]*:nth-child\([^)]*\)[^{]*\.world-key-label\s*\{/);
+    expect(onlineCss).not.toMatch(/\.world-key-label\s*\{[^}]*top: calc\(100% \+ 17px\)/);
   });
 
-  it('steps aside while a page is open (its title names it), and the notice below clears both lines', () => {
+  it('steps aside while a page is open (its title names it), and the notice below clears the line', () => {
     expect(rule(onlineCss, ".world-keys:has(.world-key[aria-expanded='true']) .world-key-label")).toMatch(/opacity: 0/);
     const notice = rule(planetCss, '.online-world.planet-screen:not([data-living-territory="menu"]) #online-world-notice')!;
     expect(notice).toMatch(/margin: 86px 0 0 /);
