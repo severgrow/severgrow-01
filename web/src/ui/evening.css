@@ -1,0 +1,11 @@
+/* EVENING WARMTH (AAA item 12; see evening.ts). The match's table takes a faint amber in the evening.
+   One still colour under the felt's existing layer: nothing moves, no blend mode, no extra layer.
+   `--evening` (0 by day, 1 in the evening) is set on <html> by evening.ts. The Ink theme stays plain
+   (player.css resets its background). Keep `--evening-light` in step with EVENING.colour. */
+:root {
+  --evening-alpha: .04;
+  --evening-light: 255, 172, 96;
+}
+html.futa04-information.has-game:not(#no-has) #texture::after {
+  background-color: rgba(var(--evening-light), calc(var(--evening, 0) * var(--evening-alpha)));
+}

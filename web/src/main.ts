@@ -19,6 +19,7 @@ import { browserStorage } from '../../server/src/client.js';
 import type { BlitzPractice } from './blitz/practice.js';
 import { mountRootFlags } from './ui/root-flags.js';
 import { mountCardTip } from './ui/card-tip.js';
+import { mountEveningWarmth } from './ui/evening.js';
 import { mountMatchChat } from './online/chat/view.js';
 import { getOnlineSession, isOnlineDuel } from './online/duel-runtime.js';
 // Futasaku in the browser. You (player 1) against the computer. All rules come from the
@@ -123,6 +124,7 @@ if (branding && (window.matchMedia('(display-mode: standalone)').matches ||
 mountRootFlags();
 mountCardTip();
 mountDealtKeys();
+mountEveningWarmth();
 branding?.mountBranding();
 const defaultArt = defaultArtLoad ? await defaultArtLoad : null;
 import { anim, createEffects } from './ui/effects.js';
