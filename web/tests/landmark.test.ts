@@ -192,6 +192,24 @@ describe('no frame around a home that is being surrounded', () => {
     }
   });
 
+  it('AAA 8: the sway has a wrapper of its own, under the hand-off beat, holding only the art', () => {
+    const restore = installDocument();
+    try {
+      for (const kind of ['tree', 'volcano'] as const) {
+        const parent = new StubNode('g');
+        const g = drawLandmark(parent as unknown as SVGGElement, kind, '0,0', { x: 0, y: 0 }, 'flat', COLORS, FULL_LOOK) as unknown as StubNode;
+        const handoff = g.children.filter((c) => c.attrs.get('class') === 'lm-handoff');
+        expect(handoff, `${kind} hand-off`).toHaveLength(1);
+        const sway = handoff[0]!.children;
+        expect(sway.map((c) => c.attrs.get('class')), `${kind}: the hand-off holds the sway alone`).toEqual(['lm-sway']);
+        expect(sway[0]!.children.map((c) => c.attrs.get('class')), `${kind}: the sway holds the art alone`).toEqual(['lm-art']);
+        expect(sway[0]!.attrs.has('transform'), 'the sway wrapper rests untransformed').toBe(false);
+      }
+    } finally {
+      restore();
+    }
+  });
+
   it('sets only idle/danger/worried/constricted/strangled/won: no ring classes, no data-blocked, no geometry', () => {
     const g = new StubNode('g');
     const before = g.children.length;

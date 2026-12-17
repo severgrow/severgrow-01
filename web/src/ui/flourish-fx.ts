@@ -12,6 +12,8 @@ import { anim, removeAfter } from './effects.js';
 import { FLOURISH, JUICE, bloomPeak, closingOrder, fuseSegments, groupClick, nearestEdge, pulseHome, recoilOffset, surgePlan, wavePlan } from '../logic/flourish.js';
 import type { ParticleBudget } from '../logic/juice.js';
 import { EASE, MOTION } from '../logic/motion.js';
+import { HOME_SWAY, swayFrames, swayLean, swaysFor } from '../logic/home-sway.js';
+import { faSides } from './forestAsh.js';
 import { glintSeedStone } from './seedstone.js';
 
 type BoardTiles = Readonly<Record<string, Tile | null | undefined>>;
@@ -54,6 +56,9 @@ export const mountFlourish = (h: FlourishHooks) => {
       { translate: '0 0' },
     ], { duration: ms, delay, easing: EASE.out });
   };
+
+  /** The sway now running on each home's sway wrapper, so a new one replaces it instead of stacking. */
+  const swaying = new WeakMap<Element, Animation>();
 
   const stoneOf = (key: string): SVGGElement | null => h.board.tile(key)?.querySelector<SVGGElement>('.seed-stone') ?? null;
 
@@ -304,6 +309,25 @@ export const mountFlourish = (h: FlourishHooks) => {
         ? [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-2px) scale(1.035)', offset: 0.3 }, { transform: 'translateY(0.5px) scale(0.997)', offset: 0.7 }, { transform: 'translateY(0) scale(1)' }]
         : [{ transform: 'translateY(0) scale(1)', opacity: 1 }, { transform: 'translateY(2px) scale(0.985)', opacity: 0.82, offset: 0.35 }, { transform: 'translateY(0) scale(1)', opacity: 1 }],
       { duration: JUICE.leadMs * speed(f), easing: up ? EASE.settle : EASE.out });
+    },
+
+    /**
+     * AAA 8. THE TREE'S SINGLE SWAY (logic/home-sway.ts): a plant home leans once away from a tile
+     * that lands right beside it, gives a hair back, and is still. The live game's look only; a
+     * rigid home (volcano, whirlpool, reactor, dune, void) stays as it is.
+     */
+    homeSway(side: Player, tile: string, f: number, delay = 0) {
+      if (!on() || typeof document === 'undefined' || !document.documentElement.classList.contains('v075')) return;
+      if (!swaysFor(faSides()[side])) return;
+      const wrap = h.board.homeEls[side]?.querySelector('.lm-sway');
+      if (!wrap) return;
+      const home = centerOf(h.board.rootKey(side));
+      const at = centerOf(tile);
+      const lean = swayLean(at.x - home.x, at.y - home.y, tile);
+      if (!lean) return;
+      swaying.get(wrap)?.cancel();
+      const run = anim(wrap, swayFrames(lean), { duration: HOME_SWAY.ms * speed(f), delay, easing: 'linear' });
+      if (run) swaying.set(wrap, run);
     },
 
     /** 18. THE TELL: the opponent's home lifts a hair as its move starts. */

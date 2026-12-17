@@ -271,7 +271,7 @@ Twelve finishing touches, to start once D6, D7 and the final checks are done:
 5. Light moving over a card under the mouse (foil sheen; hover only). **Done** (below).
 6. The Planet's sun follows the real clock.
 7. Never lose a tap: check what already exists, Blitz first. **Done** (below).
-8. A small move before and after: card dip, tile bounce, a tree's single sway.
+8. A small move before and after: card dip, tile bounce, a tree's single sway. **Done** (below).
 9. Hand-drawn Bomb and Blast frames: needs new art, the owner's call.
 10. One colour grade across all eight sets.
 11. Readability check in greyscale, on a phone and at 4K, with the colour-blind board.
@@ -329,6 +329,39 @@ lift). The band sat at 22%, 47% and 80% across the card with the mouse at 20%, 5
 the art of a resting card by about 12 levels at most on average (26 at its brightest pixel). On the iPhone engine
 (WebKit, 390x844) a tap picks a card and its shadow reaches full strength. `card-light.test.ts`
 pins all of it.
+
+### Item 8, a small move before and after (done 2026-12-17)
+
+What we found first: two of the three were already in the game and tuned by you.
+
+- **Card dip.** A card already sinks under your finger as you press it (1.5 to 3px, deeper for a
+  heavier card). The throw is a flick that is fastest as it leaves the hand, as you asked ("snappy");
+  a wind-up in front of it would only make it slower, so nothing was added there.
+- **Tile bounce.** A grown tile already lands a touch over size and gives one pixel before it rests,
+  a Bloom's tiles land a little bigger one after another and bow together, and the hand closes the
+  gap after a card leaves with a small overshoot by the card's weight. Nothing was added.
+- **A tree's sway** was missing: a tile landing right next to a home moved nothing at the home.
+
+What it does now (`web/src/logic/home-sway.ts`, `web/src/ui/flourish-fx.ts` `homeSway`,
+`web/src/ui/home-sway.css`): when a tile lands right next to a home that is a plant (the Garden and
+Sakura trees, the Cap mushrooms), the plant leans once away from it, gives a hair back and is still.
+It is a lean from the base, like the grass, so the ground stays put and only the top moves: at most
+2.4 degrees (about 2 to 3px at the top of the tree), over 220 ms, starting as the tile arrives and
+ending inside the grow step, so no move is a millisecond longer. Your tiles and the opponent's both
+do it; a Bloom sways a home once, not once per tile. The volcano, whirlpool, reactor, dune and void
+do not sway. It is the live game's look only (not the locked 0.4 copy). Reduce motion and Speed off
+turn it off; on Effects Low it stays, like the tile's own landing.
+
+Cost: one short animation of one picture, only when a tile lands beside a plant home (a handful of
+times a game). Measured on a quiet board it costs about 20 ms of page work over its 220 ms, less than
+the existing lift a home gets when its side takes the lead (`docs/PERFORMANCE-RELIABILITY-2026-11.md`,
+2026-12-17). Nothing runs at rest.
+
+Checked: practice matches on the built game (Chromium 1440x900): a grow beside the Garden tree swayed
+it once, away from the tile, for about 200 ms, and left no animation behind; a Strengthen on a tile
+already there did not; with Reduce motion five grows beside the tree swayed nothing. The pivot sits
+on the picture's base (the art ends 25.8 units below the hex centre; the pivot is at 26).
+`home-sway.test.ts` and `landmark.test.ts` pin it.
 
 ### Item 7, never lose a tap (done 2026-12-17)
 

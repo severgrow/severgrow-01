@@ -1,0 +1,20 @@
+/* ================================================================================================
+   THE TREE'S SINGLE SWAY (AAA item 8; owner, 2026-12-16: "queue those yeah").
+
+   A plant home (the Garden and Sakura trees, the Cap mushrooms) leans once away from a tile that
+   lands right beside it, gives a hair back, and is still (logic/home-sway.ts, played by
+   ui/flourish-fx.ts `homeSway` as one short Web Animation of `transform` on this wrapper).
+
+   This sheet only places the pivot. `.lm-sway` is the landmark's own wrapper between the hand-off
+   beat and the art (ui/landmarks.ts), so the sway shares no transform and no pivot with the turn
+   beat (`.lm-handoff`, scaled about the hex centre), the tremble (`.lm-art`) or the joined breath
+   (the picture itself). The pivot is the base of the home's hex: the landmark is translated onto
+   the hex centre, so in its own user space the base sits half a hex height (26 board units for the
+   30-unit hex) below 0,0. A skew about that point keeps the ground planted and moves the top.
+
+   No animation lives here: nothing runs until a tile lands beside a plant home.
+   ================================================================================================ */
+html.v075 .landmark > .lm-handoff > .lm-sway {
+  transform-box: view-box;
+  transform-origin: 0 var(--home-base, 26px);
+}

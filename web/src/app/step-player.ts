@@ -25,6 +25,7 @@ import { LEAD_POP, leadPopFrames, leadPopTarget } from '../juice-plus/lead-pop.j
 import { juicePlusOn } from '../juice-plus/switch.js';
 import { effectBudget } from '../logic/juice.js';
 import { strangleFinish } from '../logic/landmark.js';
+import { HOME_SWAY, homesBeside } from '../logic/home-sway.js';
 import { EASE, MOTION, PINNED } from '../logic/motion.js';
 import { actorOf, involvedKeys, nudgeToward } from '../logic/opponent.js';
 import { breakdownOf, raceShare, raceWords } from '../logic/race.js';
@@ -87,7 +88,7 @@ export type StepPlayerHooks = {
   readonly flinch: (key: string, origin: string, ms: number) => void;
   readonly floatCount: (ticks: readonly { at: number; n: number; }[], key: string, tone: string, f: number, payoffAt: number, stamp: boolean, alive: () => boolean) => void;
   readonly floatText: (text: string, key: string, tone: string, f: number, force?: boolean, stamp?: boolean) => void;
-  readonly flourish: { fuse(origin: string, tiles: readonly { key: string; at: number; }[], f: number): void; blade(origin: string, f: number): void; surge(blade: string, who: Player, f: number): void; bloomPeak: (index: number, count: number) => number; bow(keys: readonly string[], f: number): void; gold(key: string, f: number, delay?: number): void; shove(key: string, by: Player, f: number, delay?: number): void; topRank(key: string, delay?: number): void; pressure(target: string, destroyed: readonly string[], blast: boolean, f: number, delay?: number): void; closing(home: string, around: readonly string[], beatMs: number, pull: number): boolean; victory(home: string, who: Player, f: number): void; cardsClick(ids: readonly number[], f: number): void; bloomReady: (ids: readonly number[] | null) => readonly number[]; blastReady: (ids: readonly number[] | null) => readonly number[]; link(from: { x: number; y: number; }, key: string, f: number): void; homeShiver(home: Element | null | undefined, f: number): void; homePerk(home: Element | null | undefined, f: number, px?: number): void; goldHint(keys: readonly string[], f: number): void; homePulse(from: string, home: string, who: Player, f: number): void; edge(target: string, f: number): void; lead(kind: "taken" | "lost", f: number): void; tell(home: Element | null | undefined, f: number): void; };
+  readonly flourish: { fuse(origin: string, tiles: readonly { key: string; at: number; }[], f: number): void; blade(origin: string, f: number): void; surge(blade: string, who: Player, f: number): void; bloomPeak: (index: number, count: number) => number; bow(keys: readonly string[], f: number): void; gold(key: string, f: number, delay?: number): void; shove(key: string, by: Player, f: number, delay?: number): void; topRank(key: string, delay?: number): void; pressure(target: string, destroyed: readonly string[], blast: boolean, f: number, delay?: number): void; closing(home: string, around: readonly string[], beatMs: number, pull: number): boolean; victory(home: string, who: Player, f: number): void; cardsClick(ids: readonly number[], f: number): void; bloomReady: (ids: readonly number[] | null) => readonly number[]; blastReady: (ids: readonly number[] | null) => readonly number[]; link(from: { x: number; y: number; }, key: string, f: number): void; homeShiver(home: Element | null | undefined, f: number): void; homePerk(home: Element | null | undefined, f: number, px?: number): void; goldHint(keys: readonly string[], f: number): void; homePulse(from: string, home: string, who: Player, f: number): void; edge(target: string, f: number): void; lead(kind: "taken" | "lost", f: number): void; tell(home: Element | null | undefined, f: number): void; homeSway(side: Player, tile: string, f: number, delay?: number): void; };
   readonly flyBack: (from: HTMLElement, to: HTMLElement, f: number, home?: boolean) => void;
   readonly flyCard: (c: Card, from: DOMRect, to: DOMRect, f: number, onLand?: () => void, boardTarget?: boolean, beatMs?: number) => number | undefined;
   readonly GROW_HOLD_MS: 120;
@@ -174,6 +175,18 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     if (!juicePlusOn() || !app.session || !goodStep(step, HUMAN)) return;
     const note = comboStep(combo.good(app.session.state.turnNumber));
     if (note !== null && app.settings.sound) sound.combo(note, delayS + COMBO.delayS, COMBO.gain);
+  };
+
+  // AAA 8 (logic/home-sway.ts): a plant home sways once when a tile lands right beside it. Once per
+  // home per step: a Bloom that lands three tiles around a home sways it on the first of them.
+  const swayBeside = (key: string, delay: number, done: Set<Player>, f: number): void => {
+    const homes = homesBeside(key, [board.rootKey(HUMAN), board.rootKey(BOT)]);
+    for (const i of homes) {
+      const side = (i === 0 ? HUMAN : BOT) as Player;
+      if (done.has(side)) continue;
+      done.add(side);
+      flourish.homeSway(side, key, f, delay);
+    }
   };
 
   /** The replay's own designed length (ms) from its work units, used for the absolute budget. */
@@ -443,6 +456,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           const home = parseKey(board.rootKey(by));
           // this Bloom's own tune: half climb the key, half play a tune of their own (owner, 2026-12-02)
           const tune = bloom ? bloomTuneNow(by, step.tiles.length) : [];
+          const swayed = new Set<Player>();
           for (let i = 0; i < step.tiles.length; i++) {
             if (my !== app.epoch) return;
             const t = step.tiles[i]!;
@@ -484,6 +498,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             if (st.heavy) sound.from(pan, () => sound.placeTop(str, maxRank, 0, by === HUMAN, t.replaced));
             else sound.from(pan, () => sound.place(str, maxRank, 0, by === HUMAN, t.replaced));
             skinFeel.landed(t.key, by === HUMAN, 0, !b.fadeOnly);
+            if (!b.fadeOnly) swayBeside(t.key, MOTION.move * f * HOME_SWAY.startAt, swayed, f);
             if (app.session?.state.terrain[t.key] === 'rich') {
               sound.from(pan, () => sound.chime(0.08));
               if (!b.fadeOnly) flourish.gold(t.key, f);
@@ -522,6 +537,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         let last = 0;
         let anchor: string | null = null;
         let anchorDist = Infinity;
+        const swayed = new Set<Player>();
         step.tiles.forEach((t, i) => {
           const tileEl = board.tile(t.key);
           // Stereo (ui/stereo.ts): each tile is heard from where it lands on the board.
@@ -571,6 +587,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             if (IS_FUTA04 && !b.fadeOnly) flourish.gold(t.key, f, delay);
           }
           if (IS_FUTA04 && st.heavy && !b.fadeOnly) flourish.topRank(t.key, delay + MOTION.move * f * 0.6);
+          if (m > 0 && !b.fadeOnly) swayBeside(t.key, delay + MOTION.move * f * HOME_SWAY.startAt, swayed, f);
         });
         if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false);
         if (bloom) sound.from(boardPanOf(board.boardKeys, step.tiles.map((t) => t.key)), () => sound.bloom(step.tiles.length, by === HUMAN, stagger / Math.max(f, 0.01)));

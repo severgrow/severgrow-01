@@ -2898,3 +2898,32 @@ today, alternating runs: this change 46.3 / 51.4 / 50.6 / 54.5; the build before
 was recorded on, 51.1 / 47.5. In one 0b1c92a5 run the same piece landed in window 2 instead (47.5 /
 11.0 / 4.3). So the earlier records caught the low value; it is not a regression from today's work,
 and windows 2 and 3 agree with every earlier record. What that piece of work is stays open.
+
+## 2026-12-17: the plant home's single sway (AAA item 8, measured)
+
+**What changed for the browser.** Each home on the board has one more group, `g.lm-sway`, between
+the hand-off beat and the art (`web/src/ui/landmarks.ts`). When a Grow lands right beside a tree,
+blossom or mushroom home, that group plays one Web Animation: a `skewX` of 2.4 degrees at most,
+220 ms, pivoting on the home's base (`web/src/logic/home-sway.ts`, `ui/flourish-fx.ts homeSway`).
+One run per home per step; a new one cancels the old. No loop, filter, shadow or layout property.
+Off under Reduce motion and Speed off. Only the live look (`html.v075`) plays it; the 0.4 build
+carries the empty group and a few-microsecond distance check per grow, nothing else.
+
+**Cost of one sway** (CDP TaskDuration over the sway's window, median of 12, the home's existing
+lead lift `homePerk` alongside for scale): 390x844 @3: nothing 8.2 ms, sway 28.0, lift 107.5;
+1440x900 @2: nothing 6.6, sway 30.7, lift 45.7. So a sway is about 20 ms of work once, less than
+the lift the same home already does.
+
+**The effects that run around it** (`motion-cost`, 0.4 build, before / after, alternating, ms task):
+13 runs each, Bloom 984 / 984 and the huge cut 2010 / 2063 (+2.6%). Blast and Bomb, 9 runs each in
+the second round: 1516 / 1538 and 1677 / 1824; in the first round (4 each) they read 1618 / 1564
+and 1783 / 1666. The direction flips from one round to the next, which is noise: the 0.4 build
+never runs a sway.
+
+**Protected suites on this build** (futa05 suite build). `performance-lifecycle` passes. Median
+task ms per second, 390x844: menu asleep 3.1, after `pagehide` 3.2, hidden 68.4 (the one queued
+frame), idle board 52.1 / 12.9 / 3.3 with 0 frames (the first window is the two-valued one
+recorded above); 1440x900: menu asleep 3.5, after `pagehide` 4.5, hidden 34.6, idle board 14.6 /
+13.1 / 3.7 with 0 frames. `tap-budget` passes with its counts unchanged; `board-impact-motion`
+passes (18 checks). In a real practice match the sway ran 4 moving frames over about 200 ms and
+left 0 animations behind; with Reduce motion, 5 grows beside the tree moved it 0 frames.

@@ -293,6 +293,22 @@ Proof: `web/tests/card-light.test.ts` (the file's own rules, the layer's one cal
 mouse-only handler) and the light census in the built game: 0 sideways shadow layers on the hand at
 rest and with a card picked, desktop and phone, Chromium and the iPhone engine.
 
+### A plant home sways once (17 December 2026, AAA item 8)
+
+When a tile lands right next to a home that is a plant (Garden and Sakura trees, Cap mushrooms), the
+plant leans once away from it, gives a hair back and is still (`web/src/logic/home-sway.ts`). Rules
+for anything that joins it:
+
+- **A lean from the base, never a turn.** The sway is a `skewX` about the bottom of the home's hex,
+  the same gesture as the grass (`amb-sway`) and the terrarium moss (`tr-sway`): the ground stays
+  planted and only the top moves. A rotation would tip the hex ground with it.
+- **Its own wrapper.** The landmark is `g.landmark > g.lm-handoff > g.lm-sway > g.lm-art`. The sway
+  animates only `.lm-sway`; the turn beat keeps `.lm-handoff`, the tremble `.lm-art`, the joined
+  breath the picture. None of them shares a transform or a pivot.
+- **Inside the beat.** It starts as the tile arrives and ends before the grow step does; it never
+  lengthens a move. Once per home per step, a new sway replaces one still running, nothing loops.
+- **Rigid homes stay still.** Volcano, whirlpool, reactor, dune and void do not sway.
+
 ## Faders — 13 December 2026
 
 Owner: "Sound and music should be faders in settings in style of toggles, so people can adjust

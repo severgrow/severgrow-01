@@ -165,7 +165,10 @@ export const drawLandmark = (parent: SVGGElement, kind: LandmarkKind, key: strin
   const g = el('g', { class: `landmark lm-${kind}`, 'data-key': key, transform: `translate(${f(at.x)},${f(at.y)})` }, parent);
   // Handoffs and the home's ambient motion have separate transforms and lifetimes.
   const handoff = el('g', { class: 'lm-handoff' }, g);
-  const art = el('g', { class: 'lm-art' }, handoff);
+  // AAA 8: the tree's single sway (logic/home-sway.ts) has a wrapper of its own, pivoting on the
+  // home's base, so it never shares a transform or a pivot with the hand-off beat or the tremble.
+  const sway = el('g', { class: 'lm-sway' }, handoff);
+  const art = el('g', { class: 'lm-art' }, sway);
   const body = el('g', { class: 'lm-body', transform: `scale(${fitScale(kind, orient).toFixed(3)})` }, art);
   const inner = el('g', { class: 'lm-sprite' }, body);
   (kind === 'tree' ? tree : volcano)(inner, colors, look, key);
