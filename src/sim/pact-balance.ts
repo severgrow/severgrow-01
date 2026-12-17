@@ -3,13 +3,13 @@
 //   (every job takes --bot=7|8|9|10|11|12: both seats play that bot; the chaser is built on it)
 //   npx tsx src/sim/pact-balance.ts --job=plain --games=200 [--from=0]
 //       plain level 7 vs 7: for both seats, which of the pacts would have paid without chasing them.
-//   npx tsx src/sim/pact-balance.ts --job=chase --pact=thief [--gold=1] --games=200 [--from=0]
+//   npx tsx src/sim/pact-balance.ts --job=chase --pact=harden [--gold=1] --games=200 [--from=0]
 //       one seat (alternating) chases the pact, the other plays plain level 7. Same seeds as plain,
 //       so every chased game has a plain twin. Also records what the other seat could read before
 //       each of its turns (for the Call It analysis).
 //   npx tsx src/sim/pact-balance.ts --job=duel --games=200 [--from=0]
-//       both seats pick from a real deal and chase their picks (a quarter of picks gold).
-//   npx tsx src/sim/pact-balance.ts --job=list   (the pact ids)
+//       both seats pick from a real deal and chase their picks (a quarter of goal and end picks gold).
+//   npx tsx src/sim/pact-balance.ts --job=list [--kind=goal,end]   (the pact ids)
 //   npx tsx src/sim/pact-balance.ts --job=report --dir=<folder of .jsonl files>
 //       the table (see src/sim/pact-report.ts).
 //
@@ -182,7 +182,7 @@ const duelGame = (g: number, bot: BotLevel) => {
   const picks: [PactPick, PactPick] = [
     { pact: ps.offer[Math.floor(h(seed * 2 + 1) * 3)]!, gold: h(seed * 2 + 7) < 0.25 },
     { pact: ps.offer[Math.floor(h(seed * 2 + 2) * 3)]!, gold: h(seed * 2 + 9) < 0.25 },
-  ];
+  ].map((p) => ({ ...p, gold: p.gold && pactById(p.pact).kind !== 'vow' })) as [PactPick, PactPick]; // a vow is never gold
   ps = { ...ps, seats: [{ pick: picks[0], status: 'sealed', at: null }, { pick: picks[1], status: 'sealed', at: null }] };
   let s: State = { ...newMatch(seed), history: [] };
   const deckStart = s.deck.length;
@@ -200,7 +200,9 @@ const duelGame = (g: number, bot: BotLevel) => {
 const main = async () => {
   const job = arg('job', 'plain');
   if (job === 'list') {
-    console.log(PACTS.map((p) => p.id).join(' '));
+    // --kind=goal,end lists only those kinds (the runner's gold games: a vow is never gold)
+    const kinds = arg('kind', 'goal,end,vow').split(',');
+    console.log(PACTS.filter((p) => kinds.includes(p.kind)).map((p) => p.id).join(' '));
     return;
   }
   if (job === 'report') {
@@ -212,7 +214,7 @@ const main = async () => {
   const from = Number(arg('from', '0'));
   const bot = Number(arg('bot', '7')) as BotLevel;
   for (let g = from; g < from + games; g++) {
-    const line = job === 'plain' ? plainGame(g, bot) : job === 'chase' ? chaseGame(g, arg('pact', 'thief'), arg('gold', '0') === '1', bot) : duelGame(g, bot);
+    const line = job === 'plain' ? plainGame(g, bot) : job === 'chase' ? chaseGame(g, arg('pact', 'harden'), arg('gold', '0') === '1', bot) : duelGame(g, bot);
     process.stdout.write(JSON.stringify(line) + '\n');
   }
 };

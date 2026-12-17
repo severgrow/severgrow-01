@@ -13,10 +13,9 @@ const LEVELS = [3, 5] as const;
 
 const playPact = (seed: number) => {
   const offer = newPact(WEEK, seed).offer;
-  const picks: [PactPick, PactPick] = [
-    { pact: offer[seed % 3]!, gold: seed % 2 === 0 },
-    { pact: offer[(seed + 1) % 3]!, gold: seed % 3 === 0 },
-  ];
+  // a vow is never gold (owner, 2026-12-17)
+  const pick = (pact: string, gold: boolean): PactPick => ({ pact, gold: gold && pactById(pact).kind !== 'vow' });
+  const picks: [PactPick, PactPick] = [pick(offer[seed % 3]!, seed % 2 === 0), pick(offer[(seed + 1) % 3]!, seed % 3 === 0)];
   let m = openPactMatch(seed, WEEK, picks);
   const log: PactLogEntry[] = [];
   const plain: State[] = [m.state];

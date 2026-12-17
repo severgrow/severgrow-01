@@ -3,8 +3,8 @@
 PACT is a separate duel mode played on top of an unchanged FUTASAKU match. `docs/SPEC.md` still
 decides every move, every score and every normal ending; this file only adds the pact layer. Code:
 `src/pact/` (pure, deterministic, no clocks or randomness; checked by `tests/hygiene-pure.test.ts`).
-Tests: `tests/pact/`. Rules version: `pact-0.6` (`PACT_RULES_VERSION`). The pool was tuned by the
-balance pass (Phase 1b, section 11) and waits for the owner's look at the table.
+Tests: `tests/pact/`. Rules version: `pact-0.7` (`PACT_RULES_VERSION`). The pool was tuned by the
+balance pass (Phase 1b, section 11) and reworked on the owner's decisions of 2026-12-17.
 
 ## 1. The deal
 
@@ -12,7 +12,8 @@ balance pass (Phase 1b, section 11) and waits for the owner's look at the table.
   VOW, drawn from this week's active pool. The three always share at least one tag (attack, bloom,
   gold, home …), so the choice is between related plans.
 - Each player **secretly picks one**. Both may pick the same pact.
-- A pick can be made **gold**. The other player sees that a plate is gold, never which pact it is.
+- A GOAL or END pick can be made **gold** (never a VOW). The other player sees that a plate is
+  gold, never which pact it is (a gold plate is a goal or an end pact, and that is all it tells).
 - The deal comes from the week and the match seed only (`dealOffer(week, seed)`), so a replay or
   the server can rebuild it.
 
@@ -24,7 +25,11 @@ balance pass (Phase 1b, section 11) and waits for the owner's look at the table.
 | Failed / broken   | 0      | −V   |
 | Burned (Call It)  | 0      | 0    |
 
-V is the pact's value, 3 to 5, printed on the plate.
+V is the pact's value, 6 to 10, printed on the plate.
+
+**Only a GOAL or an END pact can be gold** (owner, 2026-12-17). A vow is kept by doing nothing, so
+a gold vow was close to free points: when the bots committed to one they kept it 83-100% of the
+time.
 
 ## 3. The three kinds
 
@@ -65,44 +70,41 @@ numbers on the plates are sized to that, not to longer games.
 
 ## 7. The weekly pool
 
-- The full pool has 24 pacts: 8 GOAL, 8 END, 8 VOW (`pact-0.6`).
+- The full pool has 18 pacts: 5 GOAL, 5 END, 8 VOW (`pact-0.7`). Owner, 2026-12-17: the six pacts
+  that barely answered to trying were cut, and "a pool of 18 is fine".
 - Each ISO week (Monday to Sunday, e.g. `2026-W51`) has **12 active**: 4 of each kind, a seeded
   shuffle of the pool by the week key (`activePacts(week)`). Over a year every pact comes round.
-- Plates read at most two words plus a number (`TAKE 10`, `NO BOMBS`, `3 GUARDS 8+`).
+- Plates say it in plain player words (owner, 2026-12-17: "NO 1s OR 2s", not "MIN CARD 3"), short
+  enough for one plate (at most 24 characters).
 - No pact depends on luck alone: every one has a plan a player can steer towards.
 
-## 8. Pool in pact-0.6
+## 8. Pool in pact-0.7
 
-Own-turn numbers; "ring" = the open, non-rock cells next to a home; "gold" = rich hexes (the centre
-and two pairs). The numbers live in one place (`PACT_NUMBERS`, `src/pact/pool.ts`), so a plate and
-its rule cannot disagree. V is set from the balance pass (section 11).
+Own-turn numbers; "home ring" = the open, non-rock cells next to a home; "gold" = rich hexes (the
+centre and two pairs). The numbers live in one place (`PACT_NUMBERS`, `src/pact/pool.ts`), so a
+plate and its rule cannot disagree. V is set from the balance pass (section 11); the values were
+doubled in pact-0.7 (owner, 2026-12-17: pacts should decide more score endings).
 
-| Tree       | Plate        | Says            | Kind | V | Done when |
-| ---------- | ------------ | --------------- | ---- | - | --------- |
-| Elm        | THIEF        | TAKE 10         | GOAL | 5 | you have taken (overgrown) 10 of their tiles |
-| Walnut     | TWIN BLOOM   | 2 PER TURN      | GOAL | 5 | two Blooms in one turn |
-| Chestnut   | HARDEN       | STRENGTHEN 3    | GOAL | 4 | three Strengthens |
-| Blackthorn | ONSLAUGHT    | TAKE STREAK 4   | GOAL | 4 | you take a tile on 4 of your turns in a row |
-| Cedar      | GOLD VEIN    | HOLD 4 GOLD     | GOAL | 4 | you hold 4 gold hexes at once |
-| Rowan      | CROWN        | CENTRE 5 TURNS  | GOAL | 3 | 5 of your turns in a row end with the centre yours |
-| Acacia     | INVADER      | THEIR SIDE 6    | GOAL | 4 | 6 of your tiles at once nearer their home than yours |
-| Larch      | HEARTH       | CLOSE RING      | GOAL | 3 | every open cell next to your home is yours at once |
-| Oak        | HEARTWOOD    | CENTRE          | END  | 3 | you own the centre |
-| Willow     | HOARD        | GOLD 3          | END  | 4 | three gold hexes are yours |
-| Alder      | STRONGHOLD   | FULL RING       | END  | 4 | every ring cell of your home is yours |
-| Juniper    | TIGHT KNOT   | ALL WITHIN 2    | END  | 5 | 6+ tiles, all within 2 of your home |
-| Cypress    | COMPASS      | 2 CORNERS       | END  | 5 | two of the four side corners (not the two next to a home) |
-| Redwood    | BASTION      | 3 GUARDS 8+     | END  | 3 | three tiles of strength 8+ in your ring |
-| Teak       | HARDWOOD     | MIN 4           | END  | 4 | 5+ tiles, none below strength 4 |
-| Hornbeam   | NINE LIVES   | 3 NINES         | END  | 4 | three of your tiles are 9s |
-| Yew        | PATIENCE     | BLOOM AFTER 4   | VOW  | 4 | no Bloom before your turn 4 |
-| Olive      | PACIFIST     | NO BOMBS        | VOW  | 4 | no Bomb or Blast |
-| Lime       | GENTLE       | TAKE MAX 5      | VOW  | 3 | never more than 5 takes |
-| Sycamore   | TRUCE        | HIT AFTER 4     | VOW  | 3 | no take, Bomb, Blast or cut before your turn 4 |
-| Beech      | LOW HAND     | NINES MAX 2     | VOW  | 3 | never more than two 9s put on the board (a Strengthen to 9 counts) |
-| Maple      | HUMBLE       | GOLD MAX 1      | VOW  | 3 | never hold more than one gold hex at once |
-| Spruce     | HIGH HAND    | MIN CARD 3      | VOW  | 3 | never put a 1 or a 2 on the board |
-| Birch      | MERCY        | CUT MAX 2       | VOW  | 3 | never cut off more than 2 of their tiles from their home |
+| Tree       | Name         | Plate says              | Kind | V  | Done when |
+| ---------- | ------------ | ----------------------- | ---- | -- | --------- |
+| Chestnut   | HARDEN       | STRENGTHEN 3 TIMES      | GOAL | 8  | three Strengthens |
+| Blackthorn | ONSLAUGHT    | TAKE 4 TURNS IN A ROW   | GOAL | 8  | you take a tile on 4 of your turns in a row |
+| Rowan      | CROWN        | CENTRE FOR 5 TURNS      | GOAL | 6  | 5 of your turns in a row end with the centre yours |
+| Acacia     | INVADER      | 6 ON THEIR SIDE         | GOAL | 8  | 6 of your tiles at once nearer their home than yours |
+| Larch      | HEARTH       | SURROUND YOUR HOME      | GOAL | 6  | every open cell next to your home is yours at once |
+| Alder      | STRONGHOLD   | HOME SURROUNDED         | END  | 8  | every open cell next to your home is yours |
+| Juniper    | TIGHT KNOT   | ALL WITHIN 2 OF HOME    | END  | 10 | 6+ tiles, all within 2 of your home |
+| Redwood    | BASTION      | THREE 8s OR 9s BY HOME  | END  | 6  | three tiles of strength 8+ next to your home |
+| Teak       | HARDWOOD     | NO TILE UNDER 4         | END  | 8  | 5+ tiles, none below strength 4 |
+| Hornbeam   | NINE LIVES   | HOLD THREE 9s           | END  | 8  | three of your tiles are 9s |
+| Yew        | PATIENCE     | NO BLOOM BEFORE TURN 4  | VOW  | 8  | no Bloom before your turn 4 |
+| Olive      | PACIFIST     | NO BOMBS                | VOW  | 8  | no Bomb or Blast |
+| Lime       | GENTLE       | TAKE 5 AT MOST          | VOW  | 6  | never more than 5 takes |
+| Sycamore   | TRUCE        | NO ATTACK BEFORE TURN 4 | VOW  | 6  | no take, Bomb, Blast or cut before your turn 4 |
+| Beech      | LOW HAND     | TWO 9s AT MOST          | VOW  | 6  | never more than two 9s put on the board (a Strengthen to 9 counts) |
+| Maple      | HUMBLE       | ONE GOLD AT MOST        | VOW  | 6  | never hold more than one gold hex at once |
+| Spruce     | HIGH HAND    | NO 1s OR 2s             | VOW  | 6  | never put a 1 or a 2 on the board |
+| Birch      | MERCY        | CUT OFF 2 AT MOST       | VOW  | 6  | never cut off more than 2 of their tiles from their home |
 
 ## 9. Decisions behind the rules (and why)
 

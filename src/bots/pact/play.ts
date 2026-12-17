@@ -10,14 +10,14 @@
 // (both ledgers, who started, the deck's final turns). To try a move it rebuilds a game from that
 // view with blank cards standing in for the other hand and the deck (`stateFromView`), so a move's
 // worth can never depend on a hidden card. Pure and deterministic: the same inputs, the same move.
-import { apply, bestMeldPartition, hexDistance, homeCoord, legalActions, parseKey } from '../../engine/index.js';
+import { apply, hexDistance, homeCoord, legalActions, parseKey } from '../../engine/index.js';
 import type { Action, Card, Player, State, View } from '../../engine/index.js';
 import { WEIGHTS, rankActions, scoreBoardMove } from '../GreedyBot.js';
 import type { Scored, Weights } from '../GreedyBot.js';
 import { NEVER } from '../tactics.js';
 import { configFor, decideLevelAction, decideWithConfig } from '../levels.js';
 import type { BotLevel, LevelConfig } from '../levels.js';
-import { PACT_NUMBERS as N, pactById, ringKeys, sideCorners, stepLedger, tilesOf } from '../../pact/index.js';
+import { PACT_NUMBERS as N, pactById, ringKeys, stepLedger, tilesOf } from '../../pact/index.js';
 import type { PactDef, PactPick, PactStatus, SeatLedger } from '../../pact/index.js';
 
 /** What a pact bot knows besides its View: its own pick and the public pact facts. */
@@ -94,9 +94,7 @@ const nearestTo = (s: State, seat: Player, target: string): number => {
 export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): number => {
   const tiles = tilesOf(s, seat);
   switch (id) {
-    case 'thief': return clamp01(me.takes / N.thief);
     case 'harden': return clamp01(me.strengthens / N.harden);
-    case 'gold-vein': return clamp01(tiles.filter(([k]) => s.terrain[k] === 'rich').length / N.goldVein);
     case 'crown': {
       const c = s.board[CENTRE];
       if (c?.owner !== seat) return 0.2 * (1 - Math.min(3, nearestTo(s, seat, CENTRE)) / 3);
@@ -106,13 +104,11 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
     case 'gentle': return 1 - me.takes / (N.gentle + 1);
     case 'mercy': return 1 - me.cutsMade / (N.mercy + 1);
     case 'low-hand': return 1 - me.ninesPlaced / (N.lowHand + 1);
-    case 'hoard': return clamp01(tiles.filter(([k]) => s.terrain[k] === 'rich').length / N.hoard);
     case 'invader': {
       const own = homeCoord(seat, s.config);
       const theirs = homeCoord(other(seat), s.config);
       return clamp01(tiles.filter(([k]) => hexDistance(parseKey(k), theirs) < hexDistance(parseKey(k), own)).length / N.invader);
     }
-    case 'heartwood': return s.board[CENTRE]?.owner === seat ? 1 : 0.3 * (1 - nearestTo(s, seat, CENTRE) / 6);
     case 'hardwood': {
       const low = tiles.filter(([, st]) => st < N.hardwood).length;
       return 0.5 * clamp01((tiles.length - low) / N.hardwoodTiles) + 0.5 * (low === 0 ? 1 : clamp01(1 - low / 3));
@@ -129,14 +125,6 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
       const inside = tiles.length - out;
       return 0.5 * clamp01(inside / N.knotTiles) + 0.5 * (out === 0 ? 1 : clamp01(1 - out / 3));
     }
-    case 'compass': {
-      const corners = sideCorners(s);
-      const held = corners.filter((k) => s.board[k]?.owner === seat).length;
-      const near = corners.filter((k) => s.board[k]?.owner !== seat).map((k) => nearestTo(s, seat, k)).sort((x, y) => x - y);
-      const missing = Math.max(0, N.corners - held);
-      const reach = missing ? near.slice(0, missing).reduce((x, d) => x + (1 - d / 6), 0) / missing : 1;
-      return 0.8 * clamp01(held / N.corners) + 0.2 * reach;
-    }
     default: return 0;
   }
 };
@@ -145,28 +133,25 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
 export const handShapeOf = (id: string, hand: readonly Card[]): number => {
   const suited = hand.filter((c) => c.suit !== null);
   switch (id) {
-    case 'twin-bloom': return clamp01(bestMeldPartition(hand).melds.length / 2);
-    case 'thief':
     case 'onslaught': return clamp01(suited.filter((c) => c.rank >= 7).length / 3);
     case 'harden':
     case 'bastion': return clamp01(suited.filter((c) => c.rank >= N.guardStrength).length / 3);
     case 'nine-lives': return clamp01(suited.filter((c) => c.rank === 9).length / 2);
     case 'hardwood': return clamp01(suited.filter((c) => c.rank >= N.hardwood).length / 5) - 0.2 * suited.filter((c) => c.rank < N.hardwood).length;
     case 'high-hand': return clamp01(suited.filter((c) => c.rank >= N.highHand).length / 5) - 0.2 * suited.filter((c) => c.rank < N.highHand).length;
-    case 'gold-vein': return clamp01(bestMeldPartition(hand).melds.length);
     default: return 0;
   }
 };
 
 /** Pacts that change how much the bot cares about its weak spots or the other side's. */
 const weightsFor = (id: string): Weights => {
-  if (id === 'stronghold' || id === 'tight-knot' || id === 'bastion' || id === 'crown' || id === 'hearth' || id === 'hoard') return { ...WEIGHTS, exposure: WEIGHTS.exposure * 2.5 };
-  if (id === 'invader' || id === 'thief' || id === 'onslaught') return { ...WEIGHTS, pressure: WEIGHTS.pressure * 3 };
+  if (id === 'stronghold' || id === 'tight-knot' || id === 'bastion' || id === 'crown' || id === 'hearth') return { ...WEIGHTS, exposure: WEIGHTS.exposure * 2.5 };
+  if (id === 'invader' || id === 'onslaught') return { ...WEIGHTS, pressure: WEIGHTS.pressure * 3 };
   return WEIGHTS;
 };
 
-/** Pacts that need Blooms the quick shortlist may leave out (a 5-card one, a set of 4, two gold hexes). */
-const BLOOM_PACTS = new Set(['twin-bloom', 'gold-vein', 'invader']);
+/** Pacts that need Blooms the quick shortlist may leave out (a long reach onto their side). */
+const BLOOM_PACTS = new Set(['invader']);
 
 const SHAPE_W = 0.35;
 const HAND_W = 0.3;

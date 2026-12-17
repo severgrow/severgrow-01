@@ -11,6 +11,7 @@ import type { CallRecord, PactEnding, PactPick, PactSeat, PactState, PactStatus,
 
 export type PactErrorCode =
   | 'NOT_OFFERED'
+  | 'GOLD_VOW'
   | 'ALREADY_PICKED'
   | 'PICKS_MISSING'
   | 'GAME_OVER'
@@ -42,9 +43,11 @@ export const newPact = (week: WeekKey, matchSeed: number): PactState => ({
   ended: null,
 });
 
-/** A seat's secret pick (during the Who-starts ritual): one of the three, normal or gold. */
+/** A seat's secret pick (during the Who-starts ritual): one of the three, normal or gold (a goal or an end pact only). */
 export const pickPact = (ps: PactState, seat: Player, pact: string, gold: boolean): PactState => {
   if (!ps.offer.includes(pact)) fail('NOT_OFFERED', `"${pact}" is not on the table`);
+  // owner, 2026-12-17: a vow is kept by doing nothing, so it is never gold
+  if (gold && pactById(pact).kind === 'vow') fail('GOLD_VOW', `"${pact}" is a vow: only a goal or an end pact can be gold`);
   if (ps.seats[seat].pick) fail('ALREADY_PICKED', `seat ${seat} has already picked`);
   const seats: [PactSeat, PactSeat] = [ps.seats[0], ps.seats[1]];
   seats[seat] = { pick: { pact, gold }, status: 'sealed', at: null };

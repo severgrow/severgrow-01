@@ -1,11 +1,12 @@
-// PACT (docs/PACT.md): the shape of the pool. Plates say at most two words and a number; every pact
-// has a tree, a kind and a value in the documented range; the kinds are balanced for the rotation.
+// PACT (docs/PACT.md): the shape of the pool. Plates say it in plain player words (owner,
+// 2026-12-17: "NO 1s OR 2s", not "MIN CARD 3"); every pact has a tree, a kind and a value in the
+// documented range; there are enough of each kind for the weekly rotation.
 import { describe, expect, it } from 'vitest';
 import { PACTS, isPactId, pactById } from '../../src/pact/index.js';
 
 describe('the pact pool', () => {
-  it('has about two dozen pacts, at least four of each kind', () => {
-    expect(PACTS.length).toBeGreaterThanOrEqual(24);
+  it('has at least 18 pacts (owner, 2026-12-17: a pool of 18 is fine), at least four of each kind', () => {
+    expect(PACTS.length).toBeGreaterThanOrEqual(18);
     for (const k of ['goal', 'end', 'vow'] as const) expect(PACTS.filter((p) => p.kind === k).length, k).toBeGreaterThanOrEqual(4);
   });
 
@@ -16,20 +17,20 @@ describe('the pact pool', () => {
     expect(() => pactById('no-such-pact')).toThrow();
   });
 
-  it('plates: the goal is at most two words and a number; names at most two words', () => {
+  it('plates: plain player words that fit one plate, no shorthand; names at most two words', () => {
     for (const p of PACTS) {
-      const words = p.goal.split(' ').filter((w) => !/^[0-9]+\+?$/.test(w));
-      expect(words.length, `${p.id}: "${p.goal}"`).toBeLessThanOrEqual(2);
-      expect(p.goal.split(' ').length, `${p.id}: "${p.goal}"`).toBeLessThanOrEqual(3);
+      expect(p.goal.length, `${p.id}: "${p.goal}"`).toBeLessThanOrEqual(24);
+      expect(p.goal, p.id).not.toMatch(/\b(MIN|MAX|STREAK|RING|GUARDS?)\b|\+/);
       expect(p.name.split(' ').length, p.id).toBeLessThanOrEqual(2);
-      expect(p.goal).toBe(p.goal.toUpperCase());
+      // capitals, apart from the plural after a number, as the owner wrote it: "NO 1s OR 2s"
+      expect(p.goal.replace(/([0-9])s\b/g, '$1S')).toBe(p.goal.toUpperCase());
       expect(p.name).toBe(p.name.toUpperCase());
     }
   });
 
-  it('values are 3 to 5 and every pact names what it wants', () => {
+  it('values are 6 to 10 (owner, 2026-12-17: pacts should decide more endings) and every pact names what it wants', () => {
     for (const p of PACTS) {
-      expect([3, 4, 5], p.id).toContain(p.value);
+      expect([6, 7, 8, 9, 10], p.id).toContain(p.value);
       expect(p.tags.length, p.id).toBeGreaterThan(0);
       if (p.kind === 'goal') expect(typeof p.met).toBe('function');
       if (p.kind === 'vow') expect(typeof p.broken).toBe('function');

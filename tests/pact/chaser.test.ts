@@ -26,7 +26,7 @@ describe('the pact chaser (balance tool)', () => {
   it('with its plate face up it plays exactly like level 7', () => {
     for (const seed of [3, 4]) {
       const plain = walk(seed, (s, _L, i) => chooseLevelAction(viewFor(s, s.actor), 7, botSeed(s.seed, 7, s.turnNumber, i)));
-      const chased = walk(seed, (s, L) => chaseAction(s, s.actor, L, 'punched', { pact: 'thief', gold: false }, 60));
+      const chased = walk(seed, (s, L) => chaseAction(s, s.actor, L, 'punched', { pact: 'invader', gold: false }, 60));
       expect(chased).toEqual(plain);
     }
   });
