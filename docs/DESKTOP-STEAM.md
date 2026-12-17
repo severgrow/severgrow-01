@@ -274,8 +274,8 @@ Twelve finishing touches, to start once D6, D7 and the final checks are done:
 8. A small move before and after: card dip, tile bounce, a tree's single sway. **Done** (below).
 9. Hand-drawn Bomb and Blast frames: needs new art, the owner's call.
 10. One colour grade across all eight sets.
-11. Readability check in greyscale, on a phone and at 4K, with the colour-blind board.
-12. Optional evening warmth.
+11. Readability check in greyscale, on a phone and at 4K, with the colour-blind board. **Done** (below).
+12. Optional evening warmth. **Done** (below).
 
 ### Item 1, stereo sound (done 2026-12-17)
 
@@ -420,3 +420,68 @@ Checked: practice Blitz, a tap in the hand-over drew exactly one card at the mom
 and a live Blitz duel each drew once from a tap made during the reveal. A permanent check is in the
 `blitz` browser suite. No timers or loops were added: the tap is settled at the next redraw of the
 piles and the light is a one-shot CSS fade.
+
+### Item 11, the readability check (done 2026-12-17)
+
+How it was looked at (`.tmp-probe/readability.ts` and `.tmp-probe/readability.py`, both git-ignored):
+a signed-in player's mid-game board for every set as "mine" and every non-Void set as "theirs", at a
+phone (390x844 at 3x) and at 4K (3840x2160), each photographed three times: as dealt, with a Grow
+card picked (targets lit), and after the opponent's reply. Every tile was measured in its ring (the
+part around the number stone) as colour difference (CIE76), under the three kinds of colour
+blindness (Machado 2009, full strength) and in black and white (lightness L* only).
+
+What it found:
+
+- **Yours against theirs**: clear in every pairing, in colour (at least 27 apart, Garden against
+  Volcano 60) and under red-green colour blindness (at least 20). In black and white the common
+  board (Garden against Volcano, every guest's) is far apart (30); three rare pairings of bought or
+  earned sets are close in black and white only (Toxic against Cap 8, Dune against Sakura 12, Ocean
+  against Toxic 15). Phone and 4K read the same.
+- **Targets**: clear. A picked card dims every other cell and the targets keep a lit rim.
+- **Empty cells against dark sets: the weak spot.** An opponent's Volcano tile and an empty cell were
+  only about 4 apart in black and white (Void about 6), so only the number stone told them apart.
+  On the Clay board the empty cells were even lighter than Volcano.
+- **The last move**: it is shown while it happens (the landing) and by the "Replay their last turn"
+  key; the board keeps no lasting mark. Left as it is (a lasting mark would be a new look on the
+  board; the owner's call).
+- On the way, the check found that a bought set was not worn in matches (fixed, below).
+
+What changed: **every board ground now sits at one depth.** The five painted boards and Classic are
+each scaled (in their pixels, `scripts/build-forest-ash.py --grounds`, `GROUND_TONE` = L* 9) so empty
+cells read as a recess below the darkest set. Slate, the default, is about 40% darker; Clay about
+64%; Classic about 15%. Each painting keeps its hue and grain, and the chooser still shows the
+paintings themselves. It is baked, so it costs nothing while playing. Classic's original is kept in
+`art/board/source/` so the bake can be run again from it.
+
+Checked: `board-readability` (new, in CI) reads the built pictures in a real browser: every ground at
+L* 9.0, every set at least 9 above the lightest ground, Volcano 12.9. On screen, Volcano against an
+empty cell went from 4 to 12 apart in black and white.
+
+### Found by item 11: a bought set was not worn in matches (fixed 2026-12-17)
+
+A signed-in player who bought Sakura, Toxic or Cap and chose it got Garden in practice matches. The
+menu's Planet reads what the account owns; closing it (which starting a match does) forgot it, so
+the board fell back to the free set. The same code is on the live site. Two smaller faults were in
+the same place: a board drew its homes from one choice and later tiles from another (a Dune home
+with Garden tiles), and an online duel could keep the last practice opponent's set.
+
+Now closing the Planet keeps what the account owns (only a different account or a sign-out clears
+it), a board keeps the pair of sets it was set up with for every tile it draws, and an online duel
+clears the practice choice first (`web/src/online/skin-switch.ts`, `web/src/ui/defaultArtBoard.ts`,
+`web/src/app/online-boot.ts`). Checked by `skin-locks` and `board-one-set` (unit) and the new
+`owned-set-match` browser suite (in CI): a Sakura owner's home and every tile are Sakura, the
+opponent's tiles match its home, a guest still gets Garden.
+
+### Item 12, evening warmth (done 2026-12-17)
+
+In the evening the match's table (the darker felt behind the board) takes a faint amber, by the
+player's own clock: none by day, rising from five, full from half past seven, gone again by midnight.
+Only the felt warms; the board, the cards and the interface do not. The Ink theme stays plain.
+
+How (`web/src/ui/evening.ts`, `evening.css`): one CSS number, `--evening` (0 to 1), on the page,
+written when the page opens, when it comes back, and on a tap when it has moved. The tint is a still
+background colour on the felt layer that already exists, at most 4% amber: no animation, no extra
+layer, no timer. Browser checks keep it off unless they ask, with the Planet sun's own switch
+(`?sun=20` shows the evening at any time, `?sun=clock` follows the clock), so pictures never change
+with the time of day. To switch it off for good, set `--evening-alpha` to 0 in `evening.css`.
+

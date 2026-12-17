@@ -1061,6 +1061,43 @@ BACKGROUNDS = ("cocoa", "lichen", "cinder", "clay", "slate")
 # chooser show the saturated painting.
 GROUND_SATURATION = 0.4
 
+# ONE DEPTH FOR EVERY GROUND (readability check, AAA item 11, 2026-12-17). Seen in black and white,
+# an empty cell and an opponent's Volcano tile sat about 4 lightness steps apart (CIE L*), so only the
+# number stone told them apart; on Clay the empty cells were lighter than Volcano. Every ground copy
+# is now scaled (in sRGB, exactly what CSS `brightness()` does) until its painted pixels average this
+# L*, so empty cells read as a recess below the darkest set on every board. The hue and the texture
+# of each painting stay; the chooser still shows the paintings themselves. Guarded by
+# web/e2e/board-readability.ts.
+GROUND_TONE = 9.0
+CLASSIC_SRC = ROOT / "art" / "board" / "source" / "empty_ground_01.webp"
+CLASSIC_OUT = ROOT / "web" / "src" / "assets" / "board" / "empty_ground_01.webp"
+
+
+def tone(rgb: np.ndarray) -> float:
+    """Mean CIE L* of a picture's painted pixels (the black grout between hexes left out), the same
+    reading as web/e2e/board-readability.ts."""
+    c = rgb.astype(np.float64) / 255.0
+    lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    y = lin @ np.array([0.2126, 0.7152, 0.0722])
+    L = np.where(y > 0.008856, 116 * np.cbrt(y) - 16, 903.3 * y)
+    return float(L[L > 2].mean())
+
+
+def deepen(rgb: np.ndarray, target: float = GROUND_TONE) -> tuple[np.ndarray, float]:
+    """The picture scaled until its tone is `target` (never brightened), and the factor used."""
+    px = rgb.astype(np.float64)
+    at = lambda k: np.clip(np.round(px * k), 0, 255).astype(np.uint8)
+    if tone(rgb) <= target:
+        return rgb.astype(np.uint8), 1.0
+    lo, hi = 0.0, 1.0
+    for _ in range(32):
+        mid = (lo + hi) / 2
+        if tone(at(mid)) > target:
+            hi = mid
+        else:
+            lo = mid
+    return at(lo), lo
+
 
 def saturate_srgb(rgb: np.ndarray, s: float) -> np.ndarray:
     """The exact `feColorMatrix type="saturate"` transform, in sRGB (gamma-encoded) space, which is
@@ -1087,14 +1124,14 @@ def build_grounds() -> list[str]:
         if not src.exists():
             continue
         rgb = np.asarray(Image.open(src).convert("RGB"))
-        out = saturate_srgb(rgb, GROUND_SATURATION)
+        out, k = deepen(saturate_srgb(rgb, GROUND_SATURATION))
         path = OUT / f"bg-{name}-ground.webp"
         Image.fromarray(out).save(path, "WEBP", lossless=True, method=6)
         # Read the file back: the encoder round trip must be exact, or the ground is not the filter's
         # result any more.
         back = np.asarray(Image.open(path).convert("RGB")).astype(np.int16)
         drift = int(np.abs(back - out.astype(np.int16)).max())
-        print(f"  bg-{name}-ground: {out.shape[1]}x{out.shape[0]} {path.stat().st_size // 1024} KiB, round-trip drift {drift}/255")
+        print(f"  bg-{name}-ground: {out.shape[1]}x{out.shape[0]} {path.stat().st_size // 1024} KiB, depth x{k:.3f} -> L* {tone(out):.1f}, round-trip drift {drift}/255")
         names.append(name)
     return names
 
@@ -1144,11 +1181,19 @@ def build_sharp_grounds() -> None:
         big = np.dstack([np.asarray(Image.fromarray(c[..., i].astype(np.float32), mode="F").resize((W, H), Image.LANCZOS)) for i in range(4)])
         known = big[..., 3] > 250
         rgb = np.dstack([spread(big[..., i], known, round(60 * f)) for i in range(3)])
-        out = saturate_srgb(np.clip(rgb, 0, 255).round().astype(np.uint8), GROUND_SATURATION)
+        out, k = deepen(saturate_srgb(np.clip(rgb, 0, 255).round().astype(np.uint8), GROUND_SATURATION))
         SHARP_OUT.mkdir(parents=True, exist_ok=True)
         path = SHARP_OUT / f"bg-{name}-ground.webp"
         Image.fromarray(out).save(path, "WEBP", quality=90, method=6)
-        print(f"  sharp/bg-{name}-ground: {W}x{H} (x{f:.2f}) {path.stat().st_size // 1024} KiB")
+        print(f"  sharp/bg-{name}-ground: {W}x{H} (x{f:.2f}) {path.stat().st_size // 1024} KiB, depth x{k:.3f} -> L* {tone(out):.1f}")
+
+
+def build_classic_ground() -> None:
+    """The Classic board's tiled ground, from its kept original (art/board/source), at the same depth."""
+    rgb = np.asarray(Image.open(CLASSIC_SRC).convert("RGB"))
+    out, k = deepen(rgb)
+    Image.fromarray(out).save(CLASSIC_OUT, "WEBP", quality=90, method=6)
+    print(f"  board/empty_ground_01: {out.shape[1]}x{out.shape[0]} {CLASSIC_OUT.stat().st_size // 1024} KiB, depth x{k:.3f} -> L* {tone(out):.1f}")
 
 
 def write_data(entries: dict[str, dict], gold: dict, backgrounds: list[str]):
@@ -1239,8 +1284,10 @@ if __name__ == "__main__":
     if "--grounds" in args:
         # Only the board's ground copies, from the committed bg-<name>.webp files. The sprite pipeline
         # is untouched (running it would rewrite every other picture for no reason).
-        print(f"baking the board's ground pictures at s = {GROUND_SATURATION}")
+        print(f"baking the board's ground pictures at s = {GROUND_SATURATION}, tone L* {GROUND_TONE}")
         build_grounds()
+        build_sharp_grounds()
+        build_classic_ground()
         raise SystemExit(0)
     if "--sharp" in args:
         print(f"cutting the sharp set into {SHARP_OUT.relative_to(ROOT)} (the shipped set is not touched)")

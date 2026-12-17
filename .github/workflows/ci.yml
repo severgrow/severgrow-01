@@ -212,6 +212,8 @@ jobs:
           - { suite: planet-skins-live, artifact: futa05-sphere }
           # A bought set is worn in the match, homes and tiles from one choice (2026-12-17).
           - { suite: owned-set-match, artifact: futa05-sphere }
+          # Empty ground sits deeper than every set, on every board (readability, 2026-12-17).
+          - { suite: board-readability, artifact: futa05-sphere }
           - { suite: planet-matte, artifact: futa05-sphere }
           - { suite: blast-input, artifact: futa05-sphere }
           - { suite: blast-input-ios, artifact: futa05-sphere }
