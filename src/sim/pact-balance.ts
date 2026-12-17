@@ -66,6 +66,8 @@ export const featuresOf = (L: SeatLedger, s: State, seat: Player): number[] => {
     cap(L.goldClaimed, 3),
     cap(Math.floor(L.tilesByTurn3 / 2), 3),
     cap(sideCorners(s).filter((k) => s.board[k]?.owner === seat).length, 2),
+    cap(L.bestTakeStreak, 4),
+    cap(L.farthestPlaced, 5),
   ];
 };
 

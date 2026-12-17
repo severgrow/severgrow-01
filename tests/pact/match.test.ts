@@ -58,7 +58,7 @@ const codeOf = (f: () => unknown): string | undefined => {
   }
   return undefined;
 };
-const OFFER: [string, string, string] = ['gold-thief', 'heartwood', 'pacifist'];
+const OFFER: [string, string, string] = ['sprint', 'heartwood', 'pacifist'];
 /** A pact's value V (the values are tuned by the balance pass; the rules here hold for any). */
 const V = (id: string) => pactById(id).value;
 
@@ -66,25 +66,25 @@ describe('picking', () => {
   it('each seat picks one of the three, once; nothing is played before both have', () => {
     const ps = { ...newPact('2026-W51', 1), offer: OFFER };
     expect(codeOf(() => pickPact(ps, 0, 'grand-bloom', false))).toBe('NOT_OFFERED');
-    const one = pickPact(ps, 0, 'gold-thief', true);
+    const one = pickPact(ps, 0, 'sprint', true);
     expect(codeOf(() => pickPact(one, 0, 'heartwood', false))).toBe('ALREADY_PICKED');
     const s = position({ tiles: { '-1,1': [0, 3] }, hand: [4] });
     const a: Action = { t: 'Sprout', card: cardOf(s, 0, 4), coord: { q: -1, r: 2 } };
     expect(codeOf(() => observe(one, s, a, apply(s, a)))).toBe('PICKS_MISSING');
     // both seats may hold the same pact
-    expect(pickPact(one, 1, 'gold-thief', false).seats[1].pick).toEqual({ pact: 'gold-thief', gold: false });
+    expect(pickPact(one, 1, 'sprint', false).seats[1].pick).toEqual({ pact: 'sprint', gold: false });
   });
 });
 
 describe('during play', () => {
-  it('a goal is punched the moment it is met (GOLD THIEF: take their tile on gold)', () => {
-    const s = position({ tiles: { '-1,1': [0, 3], '1,-1': [1, 2], '0,0': [1, 7] }, rich: ['0,0'], hand: [9, 1, 2] });
-    const ps = pact(OFFER, ['gold-thief', true], ['pacifist', false]);
-    const out = step(s, ps, { t: 'Sprout', card: cardOf(s, 0, 9), coord: { q: 0, r: 0 } });
+  it('a goal is punched the moment it is met (SPRINT: 7 tiles in the first three turns)', () => {
+    const ring: Record<string, [Player, number]> = { '-1,1': [0, 3], '-1,2': [0, 3], '-2,3': [0, 3], '-3,3': [0, 3], '-3,2': [0, 3], '-2,1': [0, 3], '1,-1': [1, 2] };
+    const s = position({ tiles: ring, hand: [4, 1, 2] });
+    const ps = pact(OFFER, ['sprint', true], ['pacifist', false]);
+    const out = step(s, ps, { t: 'Sprout', card: cardOf(s, 0, 4), coord: { q: 0, r: 1 } });
     expect(out.ps.seats[0]).toMatchObject({ status: 'punched', at: 1 });
-    expect(out.ps.ledger[0]).toMatchObject({ takes: 1, goldTakes: 1, goldClaimed: 1 });
-    expect(out.ps.ledger[1].tilesLost).toBe(1);
-    expect(pactPoints(out.ps)).toEqual([2 * V('gold-thief'), 0]); // gold pays 2V; the vow is still sealed
+    expect(out.ps.ledger[0]).toMatchObject({ tilesByTurn3: 7, farthestPlaced: 2 });
+    expect(pactPoints(out.ps)).toEqual([2 * V('sprint'), 0]); // gold pays 2V; the vow is still sealed
   });
 
   it('a vow is broken the moment it is broken (PACIFIST: a Bomb)', () => {
@@ -97,7 +97,7 @@ describe('during play', () => {
 
   it('a pact that is not met yet stays sealed, and the engine state is never touched', () => {
     const s = position({ tiles: { '-1,1': [0, 3] }, hand: [4, 5] });
-    const ps = pact(OFFER, ['gold-thief', false], ['pacifist', false]);
+    const ps = pact(OFFER, ['sprint', false], ['pacifist', false]);
     const frozen = JSON.stringify(s);
     const out = step(s, ps, { t: 'Sprout', card: cardOf(s, 0, 4), coord: { q: -1, r: 2 } });
     expect(JSON.stringify(s)).toBe(frozen);
@@ -121,7 +121,7 @@ describe('endings', () => {
     // the cheapest vow, so a gold HEARTWOOD can outscore a 2-point lead plus a kept vow
     const vow = [...PACTS].filter((d) => d.kind === 'vow').sort((a, b) => a.value - b.value)[0]!.id;
     expect(2 * V('heartwood')).toBeGreaterThan(2 + V(vow));
-    const ps = pact(['gold-thief', 'heartwood', vow], ['heartwood', true], [vow, false]);
+    const ps = pact(['sprint', 'heartwood', vow], ['heartwood', true], [vow, false]);
     const out = step(s, ps, { t: 'Discard', card: cardOf(s, 0, 5) });
     expect(out.s.result).toMatchObject({ reason: 'deck_exhaustion', winner: 1, scores: [2, 4] });
     expect(out.ps.seats.map((x) => x.status)).toEqual(['kept', 'kept']);
@@ -131,10 +131,10 @@ describe('endings', () => {
 
   it('an unmet goal fails at a score ending; a failed gold plate costs V', () => {
     const s = ending();
-    const ps = pact(OFFER, ['gold-thief', true], ['heartwood', false]);
+    const ps = pact(OFFER, ['sprint', true], ['heartwood', false]);
     const out = step(s, ps, { t: 'Discard', card: cardOf(s, 0, 5) });
     expect(out.ps.seats.map((x) => x.status)).toEqual(['failed', 'failed']);
-    expect(out.ps.ended).toMatchObject({ kind: 'score', pact: [-V('gold-thief'), 0], totals: [2 - V('gold-thief'), 4], winner: 1 });
+    expect(out.ps.ended).toMatchObject({ kind: 'score', pact: [-V('sprint'), 0], totals: [2 - V('sprint'), 4], winner: 1 });
   });
 
   it('equal totals fall to the engine tie-break (tile strengths), then a real draw', () => {
@@ -161,7 +161,7 @@ describe('endings', () => {
     const tiles: Record<string, [Player, number]> = {};
     for (const k of ['-1,1', '0,0', '1,-1', '2,-1', '1,-2', '2,-3', '3,-3']) tiles[k] = [0, 3];
     const s = position({ tiles, hand: [4] });
-    const ps = pact(OFFER, ['gold-thief', true], ['pacifist', true]);
+    const ps = pact(OFFER, ['heartwood', true], ['pacifist', true]);
     const out = step(s, ps, { t: 'Sprout', card: cardOf(s, 0, 4), coord: { q: 3, r: -2 } });
     expect(out.s.result).toMatchObject({ reason: 'strangle', winner: 0 });
     expect(out.ps.ended).toEqual({ kind: 'strangle', winner: 0, pact: [0, 0] });
@@ -173,27 +173,27 @@ describe('Call It', () => {
   const s = position({ tiles: { '-1,1': [0, 3] }, hand: [4] });
 
   it('right: their plate burns and the caller gains its value (2V when gold)', () => {
-    const ps = callIt(pact(OFFER, ['gold-thief', false], ['heartwood', true]), s, 0, 'heartwood');
+    const ps = callIt(pact(OFFER, ['sprint', false], ['heartwood', true]), s, 0, 'heartwood');
     expect(ps.calls).toEqual([{ caller: 0, named: 'heartwood', right: true, points: 2 * V('heartwood'), turn: 1 }]);
     expect(ps.seats[1].status).toBe('burned');
     expect(pactPoints(ps)).toEqual([2 * V('heartwood'), 0]); // a burned plate pays nothing and costs nothing
   });
 
   it('wrong: the caller loses the value of the pact they named (doubled when their plate is gold)', () => {
-    const ps = callIt(pact(OFFER, ['gold-thief', false], ['heartwood', true]), s, 0, 'gold-thief');
-    expect(ps.calls[0]).toMatchObject({ right: false, points: -2 * V('gold-thief') });
+    const ps = callIt(pact(OFFER, ['sprint', false], ['heartwood', true]), s, 0, 'sprint');
+    expect(ps.calls[0]).toMatchObject({ right: false, points: -2 * V('sprint') });
     expect(ps.seats[1].status).toBe('sealed');
-    const plain = callIt(pact(OFFER, ['gold-thief', false], ['heartwood', false]), s, 0, 'pacifist');
+    const plain = callIt(pact(OFFER, ['sprint', false], ['heartwood', false]), s, 0, 'pacifist');
     expect(plain.calls[0]!.points).toBe(-V('pacifist'));
   });
 
   it('once per match, on your own turn, at a sealed plate, naming one of the three', () => {
-    const ps = pact(OFFER, ['gold-thief', false], ['heartwood', false]);
+    const ps = pact(OFFER, ['sprint', false], ['heartwood', false]);
     expect(canCall(ps, s, 0)).toBe(true);
     expect(canCall(ps, s, 1)).toBe(false);
-    expect(codeOf(() => callIt(ps, s, 1, 'gold-thief'))).toBe('NOT_YOUR_TURN');
+    expect(codeOf(() => callIt(ps, s, 1, 'sprint'))).toBe('NOT_YOUR_TURN');
     expect(codeOf(() => callIt(ps, s, 0, 'grand-bloom'))).toBe('NOT_OFFERED');
-    const once = callIt(ps, s, 0, 'gold-thief');
+    const once = callIt(ps, s, 0, 'sprint');
     expect(codeOf(() => callIt(once, s, 0, 'heartwood'))).toBe('ALREADY_CALLED');
     const faceUp: PactState = { ...ps, seats: [ps.seats[0], { ...ps.seats[1], status: 'punched' }] };
     expect(canCall(faceUp, s, 0)).toBe(false);
@@ -203,11 +203,11 @@ describe('Call It', () => {
 
 describe('what the other seat sees', () => {
   it('only the plate back (sealed or gold) until it turns face up', () => {
-    const ps = pact(OFFER, ['gold-thief', true], ['heartwood', false]);
+    const ps = pact(OFFER, ['sprint', true], ['heartwood', false]);
     expect(plateFor(ps, 0, 1)).toEqual({ face: 'down', gold: true });
     expect(plateFor(ps, 1, 0)).toEqual({ face: 'down', gold: false });
-    expect(plateFor(ps, 0, 0)).toEqual({ face: 'up', pact: 'gold-thief', gold: true, status: 'sealed' });
+    expect(plateFor(ps, 0, 0)).toEqual({ face: 'up', pact: 'sprint', gold: true, status: 'sealed' });
     const punched: PactState = { ...ps, seats: [{ ...ps.seats[0], status: 'punched' }, ps.seats[1]] };
-    expect(plateFor(punched, 0, 1)).toEqual({ face: 'up', pact: 'gold-thief', gold: true, status: 'punched' });
+    expect(plateFor(punched, 0, 1)).toEqual({ face: 'up', pact: 'sprint', gold: true, status: 'punched' });
   });
 });

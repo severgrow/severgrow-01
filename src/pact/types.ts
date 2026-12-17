@@ -48,6 +48,12 @@ export type SeatLedger = {
   takes: number;
   /** Their tiles on gold hexes this seat has overgrown. */
   goldTakes: number;
+  /** Own turns in a row (up to now) with a take, the own turn of the last take, and the longest run. */
+  takeStreak: number;
+  lastTakeTurn: number;
+  bestTakeStreak: number;
+  /** The farthest from its own home this seat has put a tile (0: none yet). */
+  farthestPlaced: number;
   /** Their tiles removed by one move of this seat: overgrown, bombed, blasted and cut off. */
   mostCutInOneMove: number;
   /** Own turn this seat first removed or took a tile of theirs (null: never). */

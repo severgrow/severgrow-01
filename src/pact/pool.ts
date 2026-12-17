@@ -48,6 +48,8 @@ export const sideCorners = (s: State): string[] => {
   const homes = [homeCoord(0, s.config), homeCoord(1, s.config)];
   return corners.filter((c) => homes.every((h) => hexDistance(c, h) > 1)).map(coordKey);
 };
+/** A seat's tiles of the guard strength or more next to its own home. */
+const guards = (s: State, seat: Player): number => ringKeys(s, seat).filter((k) => s.board[k]?.owner === seat && s.board[k]!.strength >= PACT_NUMBERS.guardStrength).length;
 const cornersHeld = (s: State, seat: Player): number => sideCorners(s).filter((k) => s.board[k]?.owner === seat).length;
 
 // ---- the numbers each rule uses (one place, so the plates and the rules can never disagree) ----
@@ -57,21 +59,23 @@ export const PACT_NUMBERS = {
   grandBloom: 4,
   harden: 3,
   goldRush: 2,
-  sprintTiles: 6,
+  sprintTiles: 7,
   sprintTurn: 3,
   lowRoad: 6,
   lowRoadTiles: 4,
   highGround: 8,
   highGroundTiles: 4,
   siege: 2,
-  reach: 5,
   knot: 2,
   knotTiles: 6,
   corners: 2,
   patience: 4,
   lowHand: 7,
-  miser: 4,
   truce: 4,
+  streak: 4,
+  guards: 3,
+  guardStrength: 7,
+  range: 3,
 } as const;
 const N = PACT_NUMBERS;
 
@@ -115,9 +119,9 @@ export const PACTS: readonly PactDef[] = [
     progress: (me) => upTo(me.tilesByTurn3, N.sprintTiles),
   },
   {
-    id: 'gold-thief', tree: 'Hornbeam', name: 'GOLD THIEF', goal: 'TAKE GOLD', kind: 'goal', value: 4, tags: ['gold', 'attack'],
-    met: (me) => me.goldTakes >= 1,
-    progress: (me) => upTo(me.goldTakes, 1),
+    id: 'onslaught', tree: 'Blackthorn', name: 'ONSLAUGHT', goal: `TAKE STREAK ${N.streak}`, kind: 'goal', value: 4, tags: ['attack', 'strength'],
+    met: (me) => me.bestTakeStreak >= N.streak,
+    progress: (me) => upTo(me.takeStreak, N.streak),
   },
   // ------------------------------------------------------------------ END: judged at a score ending
   {
@@ -149,11 +153,6 @@ export const PACTS: readonly PactDef[] = [
     progress: (_me, s, seat) => ({ have: inRing(s, seat, seat), need: ringKeys(s, seat).length }),
   },
   {
-    id: 'far-reach', tree: 'Larch', name: 'FAR REACH', goal: `REACH ${N.reach}`, kind: 'end', value: 4, tags: ['spread', 'attack'],
-    held: (_me, s, seat) => farthest(s, seat) >= N.reach,
-    progress: (_me, s, seat) => upTo(farthest(s, seat), N.reach),
-  },
-  {
     id: 'tight-knot', tree: 'Juniper', name: 'TIGHT KNOT', goal: `ALL WITHIN ${N.knot}`, kind: 'end', value: 5, tags: ['defence', 'home'],
     held: (_me, s, seat) => {
       const t = tilesOf(s, seat);
@@ -165,6 +164,11 @@ export const PACTS: readonly PactDef[] = [
     id: 'compass', tree: 'Cypress', name: 'COMPASS', goal: `${N.corners} CORNERS`, kind: 'end', value: 4, tags: ['spread', 'centre'],
     held: (_me, s, seat) => cornersHeld(s, seat) >= N.corners,
     progress: (_me, s, seat) => upTo(cornersHeld(s, seat), N.corners),
+  },
+  {
+    id: 'bastion', tree: 'Redwood', name: 'BASTION', goal: `${N.guards} GUARDS ${N.guardStrength}+`, kind: 'end', value: 4, tags: ['defence', 'home', 'strength'],
+    held: (_me, s, seat) => guards(s, seat) >= N.guards,
+    progress: (_me, s, seat) => upTo(guards(s, seat), N.guards),
   },
   // ------------------------------------------------------------------ VOW: broken at once
   {
@@ -192,12 +196,12 @@ export const PACTS: readonly PactDef[] = [
     broken: (me) => me.throwPileDraws > 0,
   },
   {
-    id: 'miser', tree: 'Poplar', name: 'MISER', goal: `THROW MAX ${N.miser}`, kind: 'vow', value: 3, tags: ['cards', 'strength'],
-    broken: (me) => me.highestThrown > N.miser,
-  },
-  {
     id: 'humble', tree: 'Maple', name: 'HUMBLE', goal: 'NO GOLD', kind: 'vow', value: 4, tags: ['gold', 'centre'],
     broken: (me) => me.goldClaimed > 0,
+  },
+  {
+    id: 'homebody', tree: 'Elder', name: 'HOMEBODY', goal: `RANGE ${N.range}`, kind: 'vow', value: 4, tags: ['home', 'spread'],
+    broken: (me) => me.farthestPlaced > N.range,
   },
 ];
 

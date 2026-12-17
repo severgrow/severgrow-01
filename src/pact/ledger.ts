@@ -1,13 +1,13 @@
 // The public ledger: what each seat has done so far, read from the engine's own events (eventsOf).
 // It never changes the engine's state and needs nothing the engine does not already report.
-import { coordKey, eventsOf, homeCoord } from '../engine/index.js';
+import { coordKey, eventsOf, hexDistance, homeCoord } from '../engine/index.js';
 import type { Action, Player, State } from '../engine/index.js';
 import { PACT_NUMBERS, tilesOf } from './pool.js';
 import type { SeatLedger } from './types.js';
 
 export const emptyLedger = (): SeatLedger => ({
   turns: 0, blooms: 0, bloomMax: 0, bloomTurn: 0, bloomsThatTurn: 0, twinBloom: false, firstBloomTurn: null,
-  strengthens: 0, bombs: 0, blasts: 0, takes: 0, goldTakes: 0, mostCutInOneMove: 0, firstHitTurn: null, tilesLost: 0,
+  strengthens: 0, bombs: 0, blasts: 0, takes: 0, goldTakes: 0, takeStreak: 0, lastTakeTurn: 0, bestTakeStreak: 0, farthestPlaced: 0, mostCutInOneMove: 0, firstHitTurn: null, tilesLost: 0,
   goldInOneMove: 0, goldClaimed: 0, tilesByTurn3: 0, throwPileDraws: 0, highestCardPlayed: 0, highestThrown: 0,
 });
 
@@ -53,11 +53,13 @@ export const stepLedger = (ledger: readonly [SeatLedger, SeatLedger], before: St
         if (me.bloomsThatTurn >= 2) me.twinBloom = true;
         if (me.firstBloomTurn === null) me.firstBloomTurn = turn;
         for (const h of e.hexes) if (before.terrain[coordKey(h)] === 'rich' && before.board[coordKey(h)]?.owner !== p) gold++;
+        for (const h of e.hexes) me.farthestPlaced = Math.max(me.farthestPlaced, hexDistance(h, homeCoord(p, before.config)));
         break;
       }
       case 'Sprout': {
         me.highestCardPlayed = Math.max(me.highestCardPlayed, rankOf(before, e.player, e.card));
         if (before.terrain[coordKey(e.coord)] === 'rich' && before.board[coordKey(e.coord)]?.owner !== p) gold++;
+        me.farthestPlaced = Math.max(me.farthestPlaced, hexDistance(e.coord, homeCoord(p, before.config)));
         break;
       }
       case 'Strengthen':
@@ -67,6 +69,11 @@ export const stepLedger = (ledger: readonly [SeatLedger, SeatLedger], before: St
       case 'Overgrow':
         me.takes++;
         if (before.terrain[coordKey(e.coord)] === 'rich') me.goldTakes++;
+        if (me.lastTakeTurn !== turn) {
+          me.takeStreak = me.lastTakeTurn === turn - 1 ? me.takeStreak + 1 : 1;
+          me.lastTakeTurn = turn;
+          me.bestTakeStreak = Math.max(me.bestTakeStreak, me.takeStreak);
+        }
         L[e.oldOwner].tilesLost++;
         cut++;
         hit();

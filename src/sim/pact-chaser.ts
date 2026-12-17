@@ -60,7 +60,8 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
       const ring = ringKeys(s, seat);
       return ring.length ? ring.filter((k) => s.board[k]?.owner === seat).length / ring.length : 1;
     }
-    case 'far-reach': return clamp01(Math.max(0, ...tiles.map(([k]) => homeDist(s, seat, k))) / N.reach);
+    case 'onslaught': return me.lastTakeTurn >= ownTurn(s, seat) - 1 ? clamp01(me.takeStreak / N.streak) : 0;
+    case 'bastion': return clamp01(ringKeys(s, seat).filter((k) => s.board[k]?.owner === seat && s.board[k]!.strength >= N.guardStrength).length / N.guards);
     case 'tight-knot': {
       const out = tiles.filter(([k]) => homeDist(s, seat, k) > N.knot).length;
       const inside = tiles.length - out;
@@ -101,8 +102,9 @@ export const handShapeOf = (id: string, hand: readonly Card[]): number => {
     case 'grand-bloom': return clamp01(Math.max(maxSet, longestRun()) / N.grandBloom);
     case 'twin-bloom': return clamp01(bestMeldPartition(hand).melds.length / 2);
     case 'thief':
-    case 'gold-thief': return clamp01(suited.filter((c) => c.rank >= 7).length / 3);
+    case 'onslaught': return clamp01(suited.filter((c) => c.rank >= 7).length / 3);
     case 'harden':
+    case 'bastion':
     case 'high-ground': return clamp01(suited.filter((c) => c.rank >= N.highGround).length / 3);
     case 'gold-rush':
     case 'sprint': return clamp01(bestMeldPartition(hand).melds.length);
@@ -115,8 +117,8 @@ export const handShapeOf = (id: string, hand: readonly Card[]): number => {
 
 /** Pacts that change how much the bot cares about its weak spots or the other side's. */
 const weightsFor = (id: string): Weights => {
-  if (id === 'stronghold' || id === 'tight-knot') return { ...WEIGHTS, exposure: WEIGHTS.exposure * 2.5 };
-  if (id === 'root-cutter' || id === 'siege' || id === 'thief') return { ...WEIGHTS, pressure: WEIGHTS.pressure * 3 };
+  if (id === 'stronghold' || id === 'tight-knot' || id === 'bastion') return { ...WEIGHTS, exposure: WEIGHTS.exposure * 2.5 };
+  if (id === 'root-cutter' || id === 'siege' || id === 'thief' || id === 'onslaught') return { ...WEIGHTS, pressure: WEIGHTS.pressure * 3 };
   return WEIGHTS;
 };
 
