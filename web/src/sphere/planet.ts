@@ -27,6 +27,7 @@ import { claimSpace, DRIFT_PX_PER_MS, DRIFT_Y_SHARE, freeSpace, spaceDrift } fro
 import { buildSphere, homeQuat, latticeMap, pickCell, unit, type Sphere, type V3 } from './geometry.js';
 import { takeWarmedSphere } from './sphere-warm.js';
 import { arcQuat, inverse, multiply, rotate, slerp, type Quat } from './rotation.js';
+import { SUN_NOON, sunAt, sunClock, sunHold, sunPlanFrom } from './sun.js';
 import { groundOf, KIND, tileForCell, type Ground, type GroundInput } from './ground.js';
 import { PlanetRenderer, EYE, discRadius, projection, type Frame } from './renderer.js';
 
@@ -235,6 +236,28 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
   let drift: [number, number] = [0, 0], introduced = false, posed = false, mode: PlanetMode = hooks.mode ?? 'world';
   let frameNow: Frame = { x: 0, y: 0, width: 1, height: 1 }, light = mode === 'menu' ? MENU_LIGHT : 1;
   let shownClip = '', shownLight = '';
+  // THE SUN FOLLOWS YOUR CLOCK (sun.ts, AAA item 6). Worked out on the frames the planet already
+  // draws: the light never asks for a frame, a timer or a listener of its own. Behind the menu the
+  // globe is lit as your land is lit right now; in the window the light stays on the ground, so the
+  // day and the night turn with the planet. The flight between the two hands one over to the other.
+  const sunPlan = sunPlanFrom(new URLSearchParams(location.search), !!navigator.webdriver);
+  const hoursNow = sunClock();
+  let sunHome: { key: string; pose: Quat } | null = null;
+  const sunView = (): V3 => {
+    if (sunPlan === 'still') return SUN_NOON;
+    const at = sunAt(sunPlan === 'clock' ? hoursNow(Date.now()) : sunPlan);
+    const hold = sunHold(light, MENU_LIGHT);
+    if (hold <= 0) return at;
+    // Your land exactly as the window lands on it (north up, then its flat-side-up roll): where `sunAt`
+    // stands the sun, so a noon visit is lit precisely as the planet always was.
+    const key = input?.home ?? '0,0';
+    if (sunHome?.key !== key) {
+      const up = northUpDrag(homeQuat(sphere, map, key), north, 0, 0, 1);
+      sunHome = { key, pose: multiply(rz(landingRoll(up)), up) };
+    }
+    const carrier = hold >= 1 ? q : slerp(sunHome.pose, q, hold);
+    return rotate(multiply(carrier, inverse(sunHome.pose)), at);
+  };
   const pointers = new Map<number, { x: number; y: number }>();
   let start: { x: number; y: number } | null = null, dragged = false, multi = false, pinch = 0;
   let lastTap: TapPoint|null = null;
@@ -455,7 +478,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     const pulse = pulseUntil > now ? Math.sin(Math.PI * (1 - (pulseUntil - now) / 420)) : 0;
     paintFrame();
     const offset: [number, number] = [drift[0] + turn[0] * 40, drift[1] + turn[1] * 40];
-    renderer.render(q, zoom, pulse, offset, frameNow, cropNow);
+    renderer.render(q, zoom, pulse, offset, frameNow, cropNow, sunView());
     if(input&&ground)announcePaint();
     spaceDrift.x = offset[0]; spaceDrift.y = offset[1];
     const coasting = (Math.abs(coastVel.x) + Math.abs(coastVel.y)) > .02;

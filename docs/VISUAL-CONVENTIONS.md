@@ -309,6 +309,35 @@ for anything that joins it:
   lengthens a move. Once per home per step, a new sway replaces one still running, nothing loops.
 - **Rigid homes stay still.** Volcano, whirlpool, reactor, dune and void do not sway.
 
+### The Planet's sun is the player's clock (17 December 2026, AAA item 6)
+
+The Planet is lit by one sun, and it belongs to the ground: when the camera looks straight down at
+your land (the pose the window lands on), the sun stands where your local hour puts it
+(`web/src/sphere/sun.ts`). Rules for anything that draws on the Planet:
+
+- **One sun, one place.** Shaders read it from the `uSun` uniform and light with the shared
+  `sunlight()` (`SUN_GLSL`). No shader keeps a sun direction of its own; the ground, the overhang
+  and the homes light the same way, so the art carries on across a tile's edge.
+- **Lit once per corner, not per pixel.** `sunlight()` runs in the vertex shaders (ground, overhang,
+  homes) and the result is carried across the tile; the light barely changes over one tile, so the
+  picture is the same. The chamfer's sun direction across the screen is worked out once per frame
+  (`sunFlat`, the `uSunFlat` uniform). Lighting every pixel was measured first and cost about one
+  frame step on the slow (software) graphics path; do not move it back into the pixel shader.
+- **Noon is the old light.** At noon over your land the sun stands exactly where the old fixed light
+  stood (the picture matches it to within a few shades at the far dusk edge, from the per-corner
+  lighting). Full day (the sun well up) is the old grey ramp, unchanged; only the evening gold and
+  the night's moonlight are new.
+- **Night stays readable.** The night side is moonlit (cool, at least about 0.3 of full light), never
+  the old near-black, and owned ground keeps its faint glow there. Brightness never rises toward the
+  dark: no bright line at dusk.
+- **Behind the menu it is a backdrop.** The menu's globe is lit as your land is lit right now, from
+  the view; in the window the light stays on the ground. The flight between them hands one over to
+  the other over its own length, so nothing jumps.
+- **It never asks for a frame.** The hour is read on frames the planet already draws. A resting
+  planet stays at rest; the light catches up on the next frame anything else asks for.
+- **Browser checks see the old light** unless they ask (`?sun=HH`, `?sun=clock`), so pixel checks
+  read the same at any time of day. The Content Studio and the Art Lab keep the fixed light.
+
 ## Faders — 13 December 2026
 
 Owner: "Sound and music should be faders in settings in style of toggles, so people can adjust

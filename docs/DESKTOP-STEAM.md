@@ -269,7 +269,7 @@ Twelve finishing touches, to start once D6, D7 and the final checks are done:
 3. One light for everything: shadows and highlights agree on one direction. **Done** (below).
 4. A card lifts with a real shadow when picked. **Done** (below).
 5. Light moving over a card under the mouse (foil sheen; hover only). **Done** (below).
-6. The Planet's sun follows the real clock.
+6. The Planet's sun follows the real clock. **Done** (below).
 7. Never lose a tap: check what already exists, Blitz first. **Done** (below).
 8. A small move before and after: card dip, tile bounce, a tree's single sway. **Done** (below).
 9. Hand-drawn Bomb and Blast frames: needs new art, the owner's call.
@@ -329,6 +329,44 @@ lift). The band sat at 22%, 47% and 80% across the card with the mouse at 20%, 5
 the art of a resting card by about 12 levels at most on average (26 at its brightest pixel). On the iPhone engine
 (WebKit, 390x844) a tap picks a card and its shadow reaches full strength. `card-light.test.ts`
 pins all of it.
+
+### Item 6, the Planet's sun follows your clock (done 2026-12-17)
+
+Before, the Planet was lit by one fixed lamp in front of the camera: wherever you looked, it was late
+morning. Now the sun belongs to the world and follows your own clock (`web/src/sphere/sun.ts`):
+
+- **Your land at your hour.** The sun rises at six from the east (the right of the map), stands
+  where the old lamp was at noon, and sets at six in the west. At noon your land looks as it always
+  did. At night your side faces away from the sun.
+- **The world turns with it.** Drag the planet and the day and the night stay on the ground: other
+  lands are at other hours, and you can see the line where evening falls.
+- **Golden evenings.** As the sun nears the horizon its light warms to gold (late afternoon, from
+  about half past four), then cools into dusk.
+- **Moonlit nights.** The night side gets a cool moonlight instead of the old near-black, so every
+  tile, colour and picture stays readable; owned land keeps its faint glow there.
+- **Behind the menu** the globe is lit the way your land is lit right now. Opening the Planet hands
+  the light over to the world during the flight in, so nothing jumps.
+
+Cost: none at rest. The light is one number the Planet already sends with each frame it draws; no
+new frame, timer or listener. A resting planet stays asleep and picks up the new hour on its next
+frame. While it moves, the light is worked out once per tile corner rather than once per pixel: the
+first version lit every pixel and measured about one frame step slower on the slow graphics path,
+so it was moved before shipping (numbers in `docs/PERFORMANCE-RELIABILITY-2026-11.md`).
+
+Browser checks keep the old fixed light (so pixel checks read the same at any hour) unless they add
+`?sun=21` (any hour) or `?sun=clock`. You can use the same to look at any hour yourself, for example
+futasaku.com/test/?sun=18.
+
+Checked: 19 unit tests (`web/tests/planet-sun.test.ts`: noon is the old light, the sun rises in the
+east at six and sets in the west at six, golden evenings, readable moonlit nights, no bright line at
+dusk, one sun shared by every shader, looked up once, no timer). Pictures at noon, 9:00, 16:30,
+17:30, 18:30, 21:00 and midnight in Chromium, and noon, 18:00 and 22:00 on the iPhone engine (no
+fallback). `performance-lifecycle` before and after, alternating runs: same frame times, every rest
+state 0 frames. Planet suites on the same CI build with and without the sun: `planet-matte`,
+`planet-skins`, `sphere-warm`, `sphere-test-ios`, `globe-camera`, `planet-login` (both engines)
+pass; `sphere-test` and `dynamic-globe`'s throttled-drag frame check fail the same way with and
+without the sun on this machine's slow software graphics (CI runs `sphere-test` on faster
+hardware and passed it on the last two builds; `dynamic-globe` is not a CI suite).
 
 ### Item 8, a small move before and after (done 2026-12-17)
 

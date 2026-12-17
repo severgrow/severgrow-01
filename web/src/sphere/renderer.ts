@@ -1,10 +1,12 @@
 import { CHALLENGE_STAMP_GLSL } from './challenge-stamp.js';
 import { latticePicture, pictureSides, tileFace, tileVariants } from './tile-face.js';
 import type { V3 } from './geometry.js';
+import { SUN_GLSL, SUN_NOON, sunFlat } from './sun.js';
 // THE PLANET IN SPACE. Two passes, no textures, no post-processing, no dependency:
 //   1. SPACE: one full-screen triangle draws the sky, a slowly sliding star field (two parallax
 //      layers, procedural), the atmosphere halo around the planet and a still film grain;
-//   2. GROUND: the planet's tiles as fans, lit by a low sun with a soft day/night line, an
+//   2. GROUND: the planet's tiles as fans, lit by a sun that follows the player's clock (sun.ts) with a
+//      soft day/night line, golden near it and moonlit beyond it, an
 //      atmospheric rim, chunky bevelled tiles separated by fine grout, owner borders, the selection
 //      ring, a hatch on disputed ground, owned ground glowing faintly on the night side, and glossy
 //      black pentagons.
@@ -55,6 +57,12 @@ attribute vec4 aPosition; attribute vec4 aLook; attribute vec2 aTile; attribute 
 uniform vec4 uRotation; uniform float uAspect; uniform float uFocal; uniform vec2 uShift;
 varying vec3 vNormal; varying vec3 vColour; varying float vEdge; varying float vFlags; varying float vSeed; varying vec3 vLocal;
 varying vec2 vTile; varying float vSkin; varying float vSides;
+// THE SUN FOLLOWS THE CLOCK (sun.ts): its direction in view space, a unit vector set per frame. The
+// light is worked out here, once per corner, and carried across the tile: it changes so slowly over a
+// tile that the picture is the same as lighting every pixel, for a fraction of the work.
+uniform vec3 uSun;
+varying vec3 vLit; varying vec2 vSun;
+${SUN_GLSL}
 void main(){
   vTile = aTile * 1.27;
   // The skin's set, and the tile's border sides in picture order (bit j: picture side j).
@@ -67,6 +75,12 @@ void main(){
   gl_Position = vec4(p.x * uFocal / uAspect - uShift.x * z, p.y * uFocal - uShift.y * z, 0.0, -z);
   vNormal = p; vColour = aLook.rgb; vFlags = aLook.a * 255.0;
   vEdge = fract(aPosition.w); vSeed = floor(aPosition.w) / 4096.0;
+  float ndl = dot(normalize(p), uSun);
+  vLit = sunlight(ndl);
+  // x: the day (a long, soft falloff: even a close view across a few dozen tiles shows the light
+  // rolling over the curve, and the night side fades through a broad dusk instead of a hard line);
+  // y: whether the sun is up over this tile, for the chamfer's catch-light.
+  vSun = vec2(smoothstep(-.32, 1.0, ndl), smoothstep(-.12, .25, ndl));
 }`;
 const groundFragment = (derivatives: boolean) => `
 ${derivatives ? '#extension GL_OES_standard_derivatives : enable' : ''}
@@ -74,6 +88,7 @@ precision highp float;
 varying vec3 vNormal; varying vec3 vColour; varying float vEdge; varying float vFlags; varying float vSeed; varying vec3 vLocal;
 varying vec2 vTile; varying float vSkin; varying float vSides; uniform sampler2D uTiles; uniform float uTilesOn; uniform vec2 uTileGrid;
 uniform float uPulse; uniform float uPixel;
+uniform vec3 uSun; uniform vec2 uSunFlat; varying vec3 vLit; varying vec2 vSun;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 // Value noise fixed to the planet (not the screen), so the grain turns with the ground.
 float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -111,11 +126,10 @@ void main(){
   float e = vEdge / .999;
   float w = ${derivatives ? 'max(fwidth(e), 1e-4)' : 'uPixel'};
   vec3 n = normalize(vNormal), v = normalize(vec3(0.0, 0.0, ${EYE.toFixed(1)}) - vNormal);
-  vec3 sun = normalize(vec3(-.52, .58, .63));
-  float ndl = dot(n, sun);
-  // A long, soft falloff: even a close view across a few dozen tiles shows the light rolling over
-  // the curve, and the night side fades through a broad dusk instead of a hard line.
-  float day = smoothstep(-.32, 1.0, ndl);
+  // THE SUN FOLLOWS THE CLOCK (sun.ts): at noon over your land it is the old fixed light. The light
+  // itself comes from the corners (GROUND_VERTEX); only the glints below need the direction.
+  vec3 sun = uSun;
+  float day = vSun.x;
   vec3 c = vColour;
   // THE SKIN IS ONE SURFACE, AND IT WEARS ONE PICTURE (owner, 2026-11-15: "it looks like it puts color
   // on tiles and skin on top -- looking ugly", and — about the art — "the rotation of tiles there is
@@ -176,7 +190,10 @@ void main(){
   float rise = (owned > .5 ? 1.0 : landish > .5 ? .5 : .15) * (1.0 - skinned); // no chamfer on a picture
   float lip = smoothstep(.8, .975, e);
 ${derivatives ? `  vec2 grad = vec2(dFdx(e), dFdy(e));
-  float toSun = dot(grad, grad) > 1e-12 ? dot(normalize(grad), normalize(vec2(-.52, .58))) : 0.0;
+  // The chamfer catches the sun only while the sun is up over this tile (fully from a little above
+  // its horizon, so a noon tile is lit exactly as before); on the night side the edges stay matte.
+  float sunUp = vSun.y;
+  float toSun = dot(grad, grad) > 1e-12 ? dot(normalize(grad), uSunFlat) * sunUp : 0.0;
   c *= 1.0 + rise * lip * (.34 * toSun - .07);
   // A RAISED NEIGHBOUR CASTS A SHADOW: lower ground beside an owned slab darkens toward that side
   // when the slab stands between it and the sun. Soft, short, and only where it is true.
@@ -192,7 +209,8 @@ ${derivatives ? `  vec2 grad = vec2(dFdx(e), dFdy(e));
     c = mix(c, stamp, coverage * .73);
   }
   if (kin > .5 && selected < .5) c = mix(c, vec3(.95, .92, .82), .07);
-  float lit = .13 + .95 * day;
+  // The old grey ramp by day; gold as the sun nears the horizon; cool moonlight on the night side.
+  vec3 lit = vLit;
   vec3 colour = c * lit;
   // Owned ground keeps a little of its colour on the night side, like lights across a dark world.
   if (kind > 2.5 && kind < 4.5) colour += c * .2 * (1.0 - day);
@@ -343,7 +361,7 @@ export class PlanetRenderer {
     this.north = north;
     this.derivatives = !!gl.getExtension('OES_standard_derivatives');
     this.ground = this.program(GROUND_VERTEX, opts.textures ? texturedFragment(this.derivatives) : groundFragment(this.derivatives));
-    for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uPulse', 'uPixel', 'uTiles', 'uTilesOn', 'uTileGrid', ...(opts.textures ? ['uAtlas', 'uStrA', 'uStrB', 'uRepeat'] : [])]) this.u[name] = gl.getUniformLocation(this.ground, name);
+    for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uPulse', 'uPixel', 'uSun', 'uSunFlat', 'uTiles', 'uTilesOn', 'uTileGrid', ...(opts.textures ? ['uAtlas', 'uStrA', 'uStrB', 'uRepeat'] : [])]) this.u[name] = gl.getUniformLocation(this.ground, name);
     this.triangle = this.buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]));
     this.space = spacePass(gl, (v, f) => this.program(v, f), this.triangle);
     // Fans: centre, corner i, corner i+1 for every side of every tile. A cell's `w` packs its seed
@@ -493,7 +511,7 @@ export class PlanetRenderer {
       const gl = this.gl;
       const program = this.program(overhangVertex(EYE), overhangFragment(EYE));
       const u: Record<string, WebGLUniformLocation | null> = {};
-      for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uSpill', 'uSpillGrid', 'uSpillBox', 'uSelected', 'uSelectedReach']) u[name] = gl.getUniformLocation(program, name);
+      for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uSun', 'uSpill', 'uSpillGrid', 'uSpillBox', 'uSelected', 'uSelectedReach']) u[name] = gl.getUniformLocation(program, name);
       this.overhangProgram = {
         program, u,
         a: { position: gl.getAttribLocation(program, 'aPosition'), frame: gl.getAttribLocation(program, 'aFrame'), slot: gl.getAttribLocation(program, 'aSlot') },
@@ -633,7 +651,8 @@ export class PlanetRenderer {
     if (this.canvas.width !== w) this.canvas.width = w;
     if (this.canvas.height !== h) this.canvas.height = h;
   }
-  render(q: Quat, zoom: number, pulse: number, drift: readonly [number, number], frame?: Frame, crop?: Frame) {
+  /** `sun`: where the sun stands in view space (sun.ts); the old fixed light unless a caller sets it. */
+  render(q: Quat, zoom: number, pulse: number, drift: readonly [number, number], frame?: Frame, crop?: Frame, sun: V3 = SUN_NOON) {
     const gl = this.gl;
     if (this.disposed || gl.isContextLost()) return;
     this.frames++;
@@ -656,6 +675,9 @@ export class PlanetRenderer {
     gl.uniform1f(this.u.uFocal!, at.f);
     gl.uniform2f(this.u.uShift!, at.ox, at.oy);
     gl.uniform1f(this.u.uPulse!, pulse);
+    gl.uniform3f(this.u.uSun!, sun[0], sun[1], sun[2]);
+    const flat = sunFlat(sun);
+    gl.uniform2f(this.u.uSunFlat!, flat[0], flat[1]);
     if (this.u.uAtlas && this.atlas) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.atlas);
@@ -712,6 +734,7 @@ export class PlanetRenderer {
       gl.uniform1f(spill.u.uAspect!, at.aspect);
       gl.uniform1f(spill.u.uFocal!, at.f);
       gl.uniform2f(spill.u.uShift!, at.ox, at.oy);
+      gl.uniform3f(spill.u.uSun!, sun[0], sun[1], sun[2]);
       gl.uniform2f(spill.u.uSpillGrid!, spill.grid[0], spill.grid[1]);
       gl.uniform4f(spill.u.uSpillBox!, spill.box.x0, spill.box.y0, spill.box.x1, spill.box.y1);
       // The selected tile: its centre and how far its corners reach (0 with nothing selected).
@@ -751,6 +774,7 @@ export class PlanetRenderer {
       gl.uniform1f(u.uAspect!, at.aspect);
       gl.uniform1f(u.uFocal!, at.f);
       gl.uniform2f(u.uShift!, at.ox, at.oy);
+      gl.uniform3f(u.uSun!, sun[0], sun[1], sun[2]);
       gl.uniform2f(u.uSpillGrid!, homes.grid[0], homes.grid[1]);
       gl.uniform4f(u.uSpillBox!, homes.box.x0, homes.box.y0, homes.box.x1, homes.box.y1);
       const picked = this.selected === null ? null : this.sphere.cells[this.selected]!;

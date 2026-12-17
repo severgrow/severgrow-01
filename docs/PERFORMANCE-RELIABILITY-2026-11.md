@@ -2927,3 +2927,45 @@ recorded above); 1440x900: menu asleep 3.5, after `pagehide` 4.5, hidden 34.6, i
 13.1 / 3.7 with 0 frames. `tap-budget` passes with its counts unchanged; `board-impact-motion`
 passes (18 checks). In a real practice match the sway ran 4 moving frames over about 200 ms and
 left 0 animations behind; with Reduce motion, 5 grows beside the tree moved it 0 frames.
+
+## 2026-12-17: the Planet's sun follows the clock (AAA item 6, measured)
+
+**What changed for the browser.** The Planet's light used to be a constant inside the shaders. Now
+it is one `uSun` direction, sent with each frame the Planet already draws (`web/src/sphere/sun.ts`,
+`planet.ts sunView`). The hour is read from the clock once a minute at most, and only inside a
+frame that is being drawn anyway: no timer, no listener, no extra frame. The ground, the overhang
+and the homes light with the same `sunlight()`: the old grey ramp by day, gold near the horizon,
+moonlight on the night side. Browser checks get the old fixed light unless they ask (`?sun=HH`).
+
+**A regression found and fixed before shipping.** The first version worked the light out for
+every pixel. `performance-lifecycle` (futa05 suite build, software graphics) caught it: median gap
+between frames while the menu globe drifts at 390x844 went from 100 to 133 ms, the Planet window at
+1440x900 from about 417 to 483-583 ms, dragging 3,000 owned tiles at 390 from 117 to 150 ms. The
+light changes too slowly across one tile to need per-pixel work, so it moved into the vertex
+shaders (once per tile corner, carried across the tile), and the chamfer's sun direction across
+the screen is worked out once per frame on the CPU (`sunFlat`, the `uSunFlat` uniform, looked up
+with the others at build time). Side by side with per-pixel light the picture differs by a few
+shades at the far dusk edge only (at most 12 levels, mean 0.5).
+
+**After the fix**, alternating runs (before: three runs of the build without the sun; after: two
+runs of the final build), mean median frame gap in ms, before / after:
+
+| row | 390x844 | 1440x900 |
+| --- | --- | --- |
+| menu globe drifting (3 windows) | 101.9 / 100.0 | 253.7 / 252.8 |
+| Planet window, drag and zoom | 116.7 / 116.7 | 416.6 / 416.6 |
+| ten round trips menu - Planet | 111.2 / 116.7 | 377.8 / 333.3 |
+| 3,000 owned tiles, dragging | 116.7 / 116.7 | 416.7 / 416.6 |
+| 3,000 owned tiles, settling (3 windows) | 0 frames / 0 frames | 418.5 / 411.1 |
+| Planet settling (3 windows) | 0 frames / 0 frames | 418.5 / 436.1 |
+| menu after coming back | 105.6 / 100.0 | 261.1 / 266.6 |
+
+Every row sits inside the spread of the before runs (1440 Planet settling: before 400-450, after
+417-450; 1440 3,000 owned: before 400-433, after 400-433). Main-thread task ms per second agrees
+(1440 Planet settling 1056 / 1042, 390 drag and zoom 842 / 848). Every rest state still requests 0
+frames: Planet at rest, 3,000 owned tiles at rest, menu asleep, idle board, after `pagehide`. The
+1440 "hidden" window caught the Planet's last frame in one of the two after runs (95.1, one rAF),
+the known two-valued window recorded above; the other read 35.3 with no frame.
+
+**On the iPhone engine** (WebKit, 390x844 @2) the shaders compile and draw at noon, 18:00 and 22:00
+with no fallback.

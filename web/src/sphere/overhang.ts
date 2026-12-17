@@ -16,6 +16,7 @@
 // No owner colour here either (owner, 2026-12-03): the overhang is the picture alone.
 import { latticePicture } from './tile-face.js';
 import { latticeMap, type Sphere, type V3 } from './geometry.js';
+import { SUN_GLSL } from './sun.js';
 
 /** The box of board units every atlas slot covers (hex centre 0, circumradius 30, y down). */
 export type SpillBox = { readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number };
@@ -148,16 +149,23 @@ export const overhangVertex = (eye: number) => `
 attribute vec3 aPosition; attribute vec2 aFrame; attribute float aSlot;
 uniform vec4 uRotation; uniform float uAspect; uniform float uFocal; uniform vec2 uShift;
 varying vec3 vNormal; varying vec2 vFrame; varying float vSlot; varying vec3 vLocal;
+// The sun (sphere/sun.ts), lit per corner exactly as the ground is (renderer.ts GROUND_VERTEX), plus
+// owned ground's faint glow on the night side, so the art carries on seamlessly from its own tile.
+uniform vec3 uSun;
+varying vec3 vLight;
+${SUN_GLSL}
 void main(){
   vFrame = aFrame; vSlot = aSlot - 1.0; vLocal = aPosition;
   // A cell whose picture has no overhang (or no skin) puts its quad outside the clip volume: no
   // fragment is shaded for it.
-  if (aSlot < .5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vNormal = vec3(0.0); vLocal = vec3(0.0); return; }
+  if (aSlot < .5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vNormal = vec3(0.0); vLocal = vec3(0.0); vLight = vec3(0.0); return; }
   vec3 t = 2.0 * cross(uRotation.xyz, aPosition);
   vec3 p = aPosition + uRotation.w * t + cross(uRotation.xyz, t);
   float z = p.z - ${eye.toFixed(1)};
   gl_Position = vec4(p.x * uFocal / uAspect - uShift.x * z, p.y * uFocal - uShift.y * z, 0.0, -z);
   vNormal = p;
+  float ndl = dot(normalize(p), uSun);
+  vLight = sunlight(ndl) + .2 * (1.0 - smoothstep(-.32, 1.0, ndl));
 }`;
 
 export const overhangFragment = (eye: number) => `
@@ -165,6 +173,7 @@ precision highp float;
 varying vec3 vNormal; varying vec2 vFrame; varying float vSlot; varying vec3 vLocal;
 uniform sampler2D uSpill; uniform vec2 uSpillGrid; uniform vec4 uSpillBox;
 uniform vec3 uSelected; uniform float uSelectedReach;
+varying vec3 vLight;
 // The ground's own grain (renderer.ts, copied exactly; a test keeps the two the same).
 float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise3(vec3 x){
@@ -183,8 +192,7 @@ void main(){
   vec3 n = normalize(vNormal), v = normalize(vec3(0.0, 0.0, ${eye.toFixed(1)}) - vNormal);
   // Lit and matted exactly as an owned ground tile (sphere/renderer.ts), so the art carries on
   // seamlessly from its own tile. The atlas is premultiplied, and all of this is linear in colour.
-  float day = smoothstep(-.32, 1.0, dot(n, normalize(vec3(-.52, .58, .63))));
-  float light = .13 + .95 * day + .2 * (1.0 - day);
+  vec3 light = vLight;
   vec3 c = mix(t.rgb, vec3(dot(t.rgb, vec3(.3, .59, .11))), .14) * .93 * light;
   // The ground's grain at these very points, so the art carries on from its tile with no change of
   // texture (the ground applies it to every tile, pictures included).
