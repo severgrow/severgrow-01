@@ -187,6 +187,10 @@ const openPractice = async (page: Page) => {
   check('fader: sound off: the cap rests at the bottom and the lamp is dark', down.value === 0 && down.off && down.lamp.opacity === 0 && down.said === 'Off', `level ${down.value}, lamp ${down.lamp.opacity}, "${down.said}"`);
   await dragFader(page, 'sound-fader', 60);
   await page.waitForTimeout(450);
+  // The lamp lights over the page's own frames, like its fade to dark below. A loaded machine can
+  // hold those frames back (CI f32640d0, the iPhone engine: opacity 0.53 at 450 ms, the level already
+  // set), so wait for the full light itself, for at most two seconds, then read everything as before.
+  await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('#sound-fader')!.parentElement!.querySelector('.fader-lamp')!).opacity) === 1, undefined, { timeout: 2000 }).catch(() => undefined);
   const up = await faderNow(page, 'sound-fader');
   check('fader: dragging the cap up turns sound on at that level', up.value === 60 && !up.off && up.said === '60%', `level ${up.value}, "${up.said}"`);
   check('fader: the lamp is lit from the left end to the middle of the cap', up.lamp.opacity === 1 && near(up.lamp.width, 10 + 118 * 0.6, 0.6), `${up.lamp.width.toFixed(1)}px, opacity ${up.lamp.opacity}`);
