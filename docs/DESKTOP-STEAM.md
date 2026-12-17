@@ -266,9 +266,9 @@ Twelve finishing touches, to start once D6, D7 and the final checks are done:
 
 1. Stereo sound: a sound comes from where it happens on the board. **Done** (below).
 2. Smooth on 4K and 144 Hz: the Planet's drawing pixels get a cap. **Done in D7.**
-3. One light for everything: shadows and highlights agree on one direction.
-4. A card lifts with a real shadow when picked.
-5. Light moving over a card under the mouse (foil sheen; hover only).
+3. One light for everything: shadows and highlights agree on one direction. **Done** (below).
+4. A card lifts with a real shadow when picked. **Done** (below).
+5. Light moving over a card under the mouse (foil sheen; hover only). **Done** (below).
 6. The Planet's sun follows the real clock.
 7. Never lose a tap: check what already exists, Blitz first. **Done** (below).
 8. A small move before and after: card dip, tile bounce, a tree's single sway.
@@ -297,6 +297,38 @@ sounds, spread from -0.35 to +0.35 over 22 positions; menu sounds made none. Aud
 each quiet moment: 32 to 34, the same as before stereo (33), and every stereo node was released. The
 iPhone engine (WebKit) made them the same way. `audio-resource-soak` stays flat at 20 to 21 nodes;
 `sound-bank`, `music`, `tap-budget` and the full unit run pass.
+
+### Items 3, 4 and 5, one light, the lifted card's shadow, the foil sheen (done 2026-12-17)
+
+What we found first (`.tmp-probe/light-census.ts`, every shadow on screen read from the built game):
+keys, piles, the match plate and the light kit all cast straight down, but the cards in the hand
+were lit from the top left (light on the top and left edges, a shadow thrown down and to the right),
+and so were the lesson's target card and a ready Bomb card. A playable card cast straight down, so
+one hand mixed two lamps. The Bloom recipe's glow was nudged a quarter pixel sideways too.
+
+What it does now (`web/src/ui/card-light.css`, `web/src/ui/card-light.ts`; the rules are in
+`docs/VISUAL-CONVENTIONS.md`, "Cards under the same lamp"):
+
+- Every card has its light on the top edge, shade on the bottom lip, and a short shadow straight
+  down, like every key. The recipe's glow is centred.
+- A picked card leaves a real shadow on the table: wider and softer the higher it rises, so a
+  light card (22px lift) throws a bigger shadow than a heavy one (16px), and the phone fan's small
+  lift a small one. It fades in with the lift itself and nothing else moves.
+- With a mouse, a faint band of light sits where the mouse is on a card and travels with it, like
+  foil under a lamp. Touch screens never show it; reduced motion turns it off.
+
+Cost: one extra element per hand card, made once with the card; a touch screen does not even build
+the band. The shadow and the band are painted once; only their opacity changes. No loop, no filter,
+no blend mode, no box-shadow animation. Picking cards costs the same style work with and without it
+(measured in `docs/PERFORMANCE-RELIABILITY-2026-11.md`, 2026-12-17).
+
+Checked: the built game (Chromium, 1440x900 and 390x844): 0 sideways shadow layers on the hand at
+rest and with a card picked; one layer per card. The picked card's far shadow fades from 0 to 1 in
+about 0.15 s with the lift (desktop: shadow 15.4px down for a 22px lift; phone: 5.8px for the fan's
+lift). The band sat at 22%, 47% and 80% across the card with the mouse at 20%, 50% and 80%, brightening
+the art of a resting card by about 12 levels at most on average (26 at its brightest pixel). On the iPhone engine
+(WebKit, 390x844) a tap picks a card and its shadow reaches full strength. `card-light.test.ts`
+pins all of it.
 
 ### Item 7, never lose a tap (done 2026-12-17)
 

@@ -2864,3 +2864,37 @@ queued as the page hid, as in earlier records); 1440x900: menu asleep 2.9, after
 idle board 14.1 / 14.8 / 3.4 with 0 frames, hidden 84.4 (one queued frame). All inside the spread of
 the D7 record above. `audio-resource-soak` (240 cues): 20-21 audio nodes held, flat, as before.
 `sound-bank`, `music` (53 checks) and `tap-budget` pass on the futa04 build.
+
+## 2026-12-17: the cards under the one lamp (AAA items 3-5, measured)
+
+**What changed for the browser.** Each card in the hand carries one more element, `span.card-light`
+(`web/src/ui/card-light.ts`, made once when the card is made). Its `::before` is the picked card's
+far shadow, painted once; only its opacity changes, on the lift's own curve. Its `::after` is the
+mouse sheen, and it is built only for a real mouse (`(hover: hover) and (pointer: fine)`): a touch
+screen's hand has one pseudo-element per card, not two. The resting light is the same box-shadow
+the card already had, re-aimed (no sideways layer). No animation, loop, filter, blend mode or
+box-shadow transition. The 0.4 line is untouched (`html.v075` only; its build has no `card-light`).
+
+**Style work.** Forcing a full style pass of the hand 150 times in a row (an inherited custom property
+changed on `#hand`), layers attached against the same game with the layers taken out, alternating 16
+times: +18% to +44% at 1440x900, +18% to +27% at 390x844. Most of it is the extra element, not its
+light (the same pass with both pseudo-elements turned off: +13% to +32%). That is the worst case:
+every element of the hand recalculated. In real picks it does not show: 6 picks with layers, 6
+without, alternating 8 times in one game, style ms per pick (median): 390x844 28.7 / 27.8 and 38.8 /
+45.0; 1440x900 21.7 / 22.1 and 33.6 / 31.4 (with / without), both directions, inside the noise.
+`tap-budget` passes with its counts unchanged.
+
+**Protected suites on this build.** `performance-lifecycle` passes. Median task ms per second,
+390x844: menu asleep 2.6-2.8, after `pagehide` 2.6-4.9, hidden 52-56 (the one queued frame), idle
+board windows 2 and 3: 4.6-5.5 and 10.2-13.4 with 0 frames; 1440x900: menu asleep 2.2-2.8, after
+`pagehide` 2.9-3.4, hidden 31-33, idle board 13.1-16.1 / 9.8-12.3 / 3.0-3.3 with 0 frames.
+
+**Found on the way, not caused by this change: the first idle-board window at 390x844 is two-valued.**
+It reads either about 11 or about 46-54 ms/s, with 0 frames, flat heap (no garbage collection) and
+script and style no higher than the low reading, so it is one piece of other main-thread work (about
+150-200 ms) landing inside the window or just before it. It does this on every build measured
+today, alternating runs: this change 46.3 / 51.4 / 50.6 / 54.5; the build before it (stereo) 11.6 /
+45.7 / 45.6; 7a5df42c (never lose a tap) 51.8 / 11.3; and 0b1c92a5, the very build the 13.2 above
+was recorded on, 51.1 / 47.5. In one 0b1c92a5 run the same piece landed in window 2 instead (47.5 /
+11.0 / 4.3). So the earlier records caught the low value; it is not a regression from today's work,
+and windows 2 and 3 agree with every earlier record. What that piece of work is stays open.

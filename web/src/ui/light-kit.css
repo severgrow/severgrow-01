@@ -18,8 +18,9 @@
    of it on an edge.
 
    A WINDOW GETS NOTHING FROM THIS FILE. The glass keeps its one soft shadow and no edge at all
-   (docs/VISUAL-CONVENTIONS.md, "No frame contour"). The match controls, the Planet's keys, the cards
-   and the piles already wear their own hardware and are the reference, not a target.
+   (docs/VISUAL-CONVENTIONS.md, "No frame contour"). The match controls, the Planet's keys and the
+   piles already wear their own hardware and are the reference, not a target. The hand's cards follow
+   the same lamp from their own file, web/src/ui/card-light.css (AAA items 3-5).
 
    Loaded by polish-075.css, so it is the live game's only (html.v075) and the 0.4 line never sees it.
    ================================================================================================ */

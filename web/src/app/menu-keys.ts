@@ -335,11 +335,16 @@ export function mountMenuKeys(app: MenuKeysHooks) {
     const r = card.getBoundingClientRect();
     card.style.setProperty('--tilt-x', `${(((e.clientX - r.left) / r.width - 0.5) * 8).toFixed(1)}deg`);
     card.style.setProperty('--tilt-y', `${(((e.clientY - r.top) / r.height - 0.5) * -6).toFixed(1)}deg`);
+    // AAA 5 (ui/card-light.css): the lamp's sheen sits where the pointer is on the face (0..1).
+    card.style.setProperty('--sheen-x', ((e.clientX - r.left) / r.width).toFixed(3));
+    card.style.setProperty('--sheen-y', ((e.clientY - r.top) / r.height).toFixed(3));
   });
   $('hand').addEventListener('pointerout', (e) => {
     const card = (e.target as HTMLElement).closest<HTMLElement>('.card');
     card?.style.removeProperty('--tilt-x');
     card?.style.removeProperty('--tilt-y');
+    card?.style.removeProperty('--sheen-x');
+    card?.style.removeProperty('--sheen-y');
   });
   /**
    * The ONE way out of an online duel. Every exit route — the pause menu's Main menu and New game,

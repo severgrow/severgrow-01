@@ -262,7 +262,7 @@ html.futa04-information #smart-bloom-button::after { right:6px; bottom:7px; bord
    re-rasterised every frame while Bloom was available. */
 html.futa04-information #smart-bloom-button .futa04-combination {
   animation:futa04-recipe-projector 7.3s steps(1,end) infinite;
-  filter:drop-shadow(.25px .2px 1.2px rgba(244,227,186,.38));
+  filter:drop-shadow(0 0 1.2px rgba(244,227,186,.38)); /* a glow, centred: the one lamp casts nothing sideways (AAA-3) */
 }
 html.futa04-information #smart-bloom-button .futa04-combination .futa04-mini-card {
   animation:futa04-bloom-ready 2.6s ease-in-out infinite;

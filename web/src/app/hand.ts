@@ -29,6 +29,7 @@ import { bloomHintGroups } from '../logic/tips.js';
 import { cardName, moveCards } from '../names.js';
 import { renderPileMeter } from '../player/pile-meter.js';
 import { anim, cardFace, suitClass } from '../ui/effects.js';
+import { addCardLight } from '../ui/card-light.js';
 import { handBackLoopsAfter, handBackLoopsThatBegin } from '../ui/loop-handback.js';
 import { vibrate } from '../ui/sound.js';
 import type { Sound } from '../ui/sound.js';
@@ -127,6 +128,7 @@ export function mountHand(app: HandHooks) {
         b.type = 'button';
         b.dataset.card = String(c.id);
         b.innerHTML = cardFace(c);
+        addCardLight(b);
         b.addEventListener('click', () => onCardTap(c.id));
       }
       // Phase 1: the card's weight (0 light .. 1 heavy). Drives the press, the lift, the settle,

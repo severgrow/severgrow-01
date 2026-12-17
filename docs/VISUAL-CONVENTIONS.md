@@ -266,6 +266,33 @@ Proof: `web/tests/light-kit.test.ts` (the kit's own text) and `web/e2e/light-kit
 game, CI; also run on the iPhone engine with `PW_ENGINE=webkit`). Paint cost against the old finish
 is recorded in `docs/PERFORMANCE-RELIABILITY-2026-11.md`.
 
+### Cards under the same lamp (17 December 2026, AAA items 3-5)
+
+Before this the hand's cards were lit from the top left (a rim on the top and left edges, a shadow
+thrown down and to the right) while the playable and throw-step cards, every key and every pile cast
+straight down: two lamps in one picture. `web/src/ui/card-light.css` (loaded by `polish-075.css`, so
+the live game only) puts the cards under the one lamp:
+
+- **At rest** a card's top edge catches the off-white (`inset 0 1px 0`, as strong as the material's
+  own rim token), its bottom lip is in shade (`inset 0 -1.5px 0`) and it casts a short shadow
+  straight down. Same for the picked card, the lesson's target card and a Bomb card that is ready;
+  their own glows stay, centred. No layer of any card's shadow moves sideways.
+- **A picked card leaves a shadow on the table.** Each hand card carries one quiet layer,
+  `span.card-light` (made once, when the card is made: `addCardLight` in `web/src/ui/card-light.ts`).
+  Its `::before` is a far shadow sized from the card's own lift (`--lift`: a light card rises 22px and
+  throws a wider, softer shadow than a heavy one at 16px; the phone fan's 10px lift scales it by
+  10/22). It is painted once and only its OPACITY moves, on the card's own lift curve (.18s; the
+  phone fan's `--ix-open`). Box-shadow is never transitioned.
+- **The foil catches the mouse.** The layer's `::after` is a faint diagonal band (never more than 14%
+  of the off-white) that sits where the mouse is on the card. It is built and shown only for a
+  real mouse (`(hover: hover) and (pointer: fine)`; a touch screen's hand never carries it), follows the hand's existing mouse-only tilt handler
+  (`--sheen-x`/`--sheen-y` in `web/src/app/menu-keys.ts`), fades by opacity, and is gone under
+  reduced motion. No blend mode, no filter.
+
+Proof: `web/tests/card-light.test.ts` (the file's own rules, the layer's one call site, the sheen's
+mouse-only handler) and the light census in the built game: 0 sideways shadow layers on the hand at
+rest and with a card picked, desktop and phone, Chromium and the iPhone engine.
+
 ## Faders — 13 December 2026
 
 Owner: "Sound and music should be faders in settings in style of toggles, so people can adjust
