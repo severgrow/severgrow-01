@@ -6,7 +6,7 @@
 //   VOW   the move breaks it: - the stake.
 // The stake is what the plate swings: V for a normal plate, 3V for gold (+2V kept against -V lost).
 // With its plate no longer sealed it plays plain level 7. Deterministic: no randomness at all.
-import { apply, bestMeldPartition, coordKey, hexDistance, homeCoord, legalActions, parseKey, viewFor } from '../engine/index.js';
+import { apply, bestMeldPartition, hexDistance, homeCoord, legalActions, parseKey, viewFor } from '../engine/index.js';
 import type { Action, Card, Player, State } from '../engine/index.js';
 import { WEIGHTS, rankActions, scoreBoardMove } from '../bots/GreedyBot.js';
 import type { Scored, Weights } from '../bots/GreedyBot.js';
@@ -52,6 +52,7 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
     case 'gentle': return 1 - me.takes / (N.gentle + 1);
     case 'mercy': return 1 - me.cutsMade / (N.mercy + 1);
     case 'low-hand': return 1 - me.ninesPlaced / (N.lowHand + 1);
+    case 'hoard': return clamp01(tiles.filter(([k]) => s.terrain[k] === 'rich').length / N.hoard);
     case 'invader': {
       const own = homeCoord(seat, s.config);
       const theirs = homeCoord(other(seat), s.config);
@@ -61,10 +62,6 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
     case 'hardwood': {
       const low = tiles.filter(([, st]) => st < N.hardwood).length;
       return 0.5 * clamp01((tiles.length - low) / N.hardwoodTiles) + 0.5 * (low === 0 ? 1 : clamp01(1 - low / 3));
-    }
-    case 'siege': {
-      const inRing = ringKeys(s, other(seat)).filter((k) => s.board[k]?.owner === seat).length;
-      return 0.85 * clamp01(inRing / N.siege) + 0.15 * (1 - nearestTo(s, seat, coordKey(homeCoord(other(seat), s.config))) / 6);
     }
     case 'hearth':
     case 'stronghold': {
@@ -109,8 +106,8 @@ export const handShapeOf = (id: string, hand: readonly Card[]): number => {
 
 /** Pacts that change how much the bot cares about its weak spots or the other side's. */
 const weightsFor = (id: string): Weights => {
-  if (id === 'stronghold' || id === 'tight-knot' || id === 'bastion' || id === 'crown' || id === 'hearth') return { ...WEIGHTS, exposure: WEIGHTS.exposure * 2.5 };
-  if (id === 'siege' || id === 'invader' || id === 'thief' || id === 'onslaught') return { ...WEIGHTS, pressure: WEIGHTS.pressure * 3 };
+  if (id === 'stronghold' || id === 'tight-knot' || id === 'bastion' || id === 'crown' || id === 'hearth' || id === 'hoard') return { ...WEIGHTS, exposure: WEIGHTS.exposure * 2.5 };
+  if (id === 'invader' || id === 'thief' || id === 'onslaught') return { ...WEIGHTS, pressure: WEIGHTS.pressure * 3 };
   return WEIGHTS;
 };
 

@@ -1,5 +1,5 @@
 // PACT (docs/PACT.md, "The pool"): the rules of the pacts added or changed by the balance pass
-// (pact-0.3 and pact-0.4), each pinned on a small position read through the public ledger exactly
+// (pact-0.3 to pact-0.6), each pinned on a small position read through the public ledger exactly
 // as a match reads it.
 import { describe, expect, it } from 'vitest';
 import { apply, createCards, legalActions, newGame, viewFor } from '../../src/engine/index.js';
@@ -162,5 +162,17 @@ describe('the pact-0.3 pacts', () => {
     const four = { ...tiles };
     delete four['-1,0'];
     expect(end('hardwood').held(emptyLedger(), position({ tiles: four, hand: [5] }), 0)).toBe(false);
+  });
+
+  it(`HOARD: ${PACT_NUMBERS.hoard} gold hexes yours on the final board`, () => {
+    const gold = ['0,0', '-1,0', '0,1'];
+    const mine = (n: number): Record<string, [Player, number]> =>
+      Object.fromEntries([['-1,1', [0, 3]], ...gold.slice(0, n).map((k) => [k, [0, 3]])]);
+    const at = (n: number) => position({ tiles: mine(n), rich: gold, hand: [5] });
+    expect(end('hoard').held(emptyLedger(), at(PACT_NUMBERS.hoard), 0)).toBe(true);
+    expect(end('hoard').held(emptyLedger(), at(PACT_NUMBERS.hoard - 1), 0)).toBe(false);
+    expect(end('hoard').progress(emptyLedger(), at(PACT_NUMBERS.hoard - 1), 0)).toEqual({ have: PACT_NUMBERS.hoard - 1, need: PACT_NUMBERS.hoard });
+    // gold held earlier and lost does not count: only the final board
+    expect(end('hoard').held({ ...emptyLedger(), goldHeldMax: 5 }, at(PACT_NUMBERS.hoard - 1), 0)).toBe(false);
   });
 });

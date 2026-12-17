@@ -2,7 +2,7 @@
 // (src/sim/pact-balance.ts); a change here is a rules change and bumps PACT_RULES_VERSION.
 
 /** The pact layer's rules version. A pact match records it beside the engine's own rules version. */
-export const PACT_RULES_VERSION = 'pact-0.5';
+export const PACT_RULES_VERSION = 'pact-0.6';
 
 export const PACT_CONFIG = {
   /** A gold plate that is completed pays this many times V. */

@@ -60,7 +60,7 @@ export const PACT_NUMBERS = {
   goldVein: 4,
   crown: 5,
   invader: 6,
-  siege: 2,
+  hoard: 3,
   knot: 2,
   knotTiles: 6,
   corners: 2,
@@ -86,6 +86,8 @@ const theirSide = (s: State, seat: Player): number => {
   const theirs = homeCoord(other(seat), s.config);
   return tilesOf(s, seat).filter(([k]) => hexDistance(parseKey(k), theirs) < hexDistance(parseKey(k), own)).length;
 };
+/** A seat's gold (rich) hexes. */
+const goldOf = (s: State, seat: Player): number => tilesOf(s, seat).filter(([k]) => s.terrain[k] === 'rich').length;
 /** A seat's 9s on the board. */
 const ninesOf = (s: State, seat: Player): number => tilesOf(s, seat).filter(([, st]) => st === 9).length;
 
@@ -127,7 +129,7 @@ export const PACTS: readonly PactDef[] = [
     progress: (_me, s, seat) => upTo(theirSide(s, seat), N.invader),
   },
   {
-    id: 'hearth', tree: 'Larch', name: 'HEARTH', goal: 'CLOSE RING', kind: 'goal', value: 4, tags: ['home', 'defence'],
+    id: 'hearth', tree: 'Larch', name: 'HEARTH', goal: 'CLOSE RING', kind: 'goal', value: 3, tags: ['home', 'defence'],
     met: (me) => me.ringClosed,
     progress: (_me, s, seat) => ({ have: inRing(s, seat, seat), need: ringKeys(s, seat).length }),
   },
@@ -138,9 +140,9 @@ export const PACTS: readonly PactDef[] = [
     progress: (_me, s, seat) => ({ have: s.board[CENTRE]?.owner === seat ? 1 : 0, need: 1 }),
   },
   {
-    id: 'siege', tree: 'Willow', name: 'SIEGE', goal: `THEIR RING ${N.siege}`, kind: 'end', value: 5, tags: ['attack', 'home'],
-    held: (_me, s, seat) => inRing(s, other(seat), seat) >= N.siege,
-    progress: (_me, s, seat) => upTo(inRing(s, other(seat), seat), N.siege),
+    id: 'hoard', tree: 'Willow', name: 'HOARD', goal: `GOLD ${N.hoard}`, kind: 'end', value: 4, tags: ['gold', 'centre'],
+    held: (_me, s, seat) => goldOf(s, seat) >= N.hoard,
+    progress: (_me, s, seat) => upTo(goldOf(s, seat), N.hoard),
   },
   {
     id: 'stronghold', tree: 'Alder', name: 'STRONGHOLD', goal: 'FULL RING', kind: 'end', value: 4, tags: ['defence', 'home'],
