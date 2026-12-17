@@ -825,6 +825,10 @@ try {
     // a fixed 150 ms wait measured mid-move on a slow CI machine, so this check passed or failed by
     // luck. Wait until the panel, the cockpit and the key hold still for three frames in a row (at
     // most 3 s), then measure exactly as before: the rules below are unchanged.
+    // The layout also settles on its own timers after a resize (app/layout.ts layoutSoon: passes at
+    // 80, 250, 600 and 1200 ms). Three still frames can fall between two of those passes, and the next
+    // pass can still re-dock the panel (CI 7a5df42c, 1024x768: measured undocked, docked a moment
+    // later). So stillness only counts once the last pass has run: 1300 ms, at most 4 s in all.
     // (A string, so the runner's name helpers never reach the page.)
     const settledMs = await visual.evaluate<number>(`new Promise((done) => {
       const t0 = performance.now();
@@ -837,7 +841,8 @@ try {
         const now = read();
         still = now === last ? still + 1 : 0;
         last = now;
-        if (still >= 3 || performance.now() - t0 > 3000) done(Math.round(performance.now() - t0));
+        const since = performance.now() - t0;
+        if ((still >= 3 && since >= 1300) || since > 4000) done(Math.round(since));
         else requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
