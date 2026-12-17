@@ -7,7 +7,7 @@ import type { SeatLedger } from './types.js';
 
 export const emptyLedger = (): SeatLedger => ({
   turns: 0, blooms: 0, bloomMax: 0, bloomTurn: 0, bloomsThatTurn: 0, twinBloom: false, firstBloomTurn: null,
-  strengthens: 0, bombs: 0, blasts: 0, takes: 0, goldTakes: 0, takeStreak: 0, lastTakeTurn: 0, bestTakeStreak: 0, farthestPlaced: 0, centreTurn: null, nineOnGold: false, lowestCardPlayed: 0, cutsMade: 0, mostCutInOneMove: 0, firstHitTurn: null, tilesLost: 0,
+  strengthens: 0, bombs: 0, blasts: 0, takes: 0, goldTakes: 0, takeStreak: 0, lastTakeTurn: 0, bestTakeStreak: 0, farthestPlaced: 0, centreRun: 0, centreBest: 0, goldHeldMax: 0, tilesMax: 0, ninesPlaced: 0, lowestCardPlayed: 0, cutsMade: 0, mostCutInOneMove: 0, firstHitTurn: null, tilesLost: 0,
   goldInOneMove: 0, goldClaimed: 0, tilesByTurn3: 0, throwPileDraws: 0, highestCardPlayed: 0, highestThrown: 0,
 });
 
@@ -22,11 +22,11 @@ export const ownTurnOf = (s: State, seat: Player): number => {
 const rankOf = (s: State, seat: Player, id: number): number => s.hands[seat].find((c) => c.id === id)?.rank ?? 0;
 const CENTRE = '0,0';
 
-/** A number put on the board: the lowest so far, and a 9 on gold. */
-const played = (me: SeatLedger, s: State, rank: number, key: string) => {
+/** A number put on the board: the lowest so far, and the 9s. */
+const played = (me: SeatLedger, rank: number) => {
   if (rank <= 0) return;
   me.lowestCardPlayed = me.lowestCardPlayed === 0 ? rank : Math.min(me.lowestCardPlayed, rank);
-  if (rank === 9 && s.terrain[key] === 'rich') me.nineOnGold = true;
+  if (rank === 9) me.ninesPlaced++;
 };
 
 /**
@@ -62,20 +62,20 @@ export const stepLedger = (ledger: readonly [SeatLedger, SeatLedger], before: St
         if (me.firstBloomTurn === null) me.firstBloomTurn = turn;
         for (const h of e.hexes) if (before.terrain[coordKey(h)] === 'rich' && before.board[coordKey(h)]?.owner !== p) gold++;
         for (const h of e.hexes) me.farthestPlaced = Math.max(me.farthestPlaced, hexDistance(h, homeCoord(p, before.config)));
-        e.hexes.forEach((h, i) => played(me, before, ranks[i] ?? 0, coordKey(h)));
+        for (const r of ranks) played(me, r);
         break;
       }
       case 'Sprout': {
         me.highestCardPlayed = Math.max(me.highestCardPlayed, rankOf(before, e.player, e.card));
         if (before.terrain[coordKey(e.coord)] === 'rich' && before.board[coordKey(e.coord)]?.owner !== p) gold++;
         me.farthestPlaced = Math.max(me.farthestPlaced, hexDistance(e.coord, homeCoord(p, before.config)));
-        played(me, before, rankOf(before, e.player, e.card), coordKey(e.coord));
+        played(me, rankOf(before, e.player, e.card));
         break;
       }
       case 'Strengthen':
         me.strengthens++;
         me.highestCardPlayed = Math.max(me.highestCardPlayed, e.newStrength);
-        played(me, before, e.newStrength, coordKey(e.coord));
+        played(me, e.newStrength);
         break;
       case 'Overgrow':
         me.takes++;
@@ -117,7 +117,14 @@ export const stepLedger = (ledger: readonly [SeatLedger, SeatLedger], before: St
   me.mostCutInOneMove = Math.max(me.mostCutInOneMove, cut);
   me.goldInOneMove = Math.max(me.goldInOneMove, gold);
   me.goldClaimed += gold;
-  if (me.centreTurn === null && after.board[CENTRE]?.owner === p) me.centreTurn = turn;
+  const mine = tilesOf(after, p);
+  me.tilesMax = Math.max(me.tilesMax, mine.length);
+  me.goldHeldMax = Math.max(me.goldHeldMax, mine.filter(([k]) => after.terrain[k] === 'rich').length);
+  if (after.turnPlayer !== p || after.phase === 'GAME_OVER') {
+    // the mover's turn has ended: did it end holding the centre?
+    me.centreRun = after.board[CENTRE]?.owner === p ? me.centreRun + 1 : 0;
+    me.centreBest = Math.max(me.centreBest, me.centreRun);
+  }
   if (turn <= PACT_NUMBERS.sprintTurn) me.tilesByTurn3 = Math.max(me.tilesByTurn3, tilesOf(after, p).length);
   return L;
 };

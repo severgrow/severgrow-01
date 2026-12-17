@@ -3,8 +3,8 @@
 PACT is a separate duel mode played on top of an unchanged FUTASAKU match. `docs/SPEC.md` still
 decides every move, every score and every normal ending; this file only adds the pact layer. Code:
 `src/pact/` (pure, deterministic, no clocks or randomness; checked by `tests/hygiene-pure.test.ts`).
-Tests: `tests/pact/`. Rules version: `pact-0.1` (`PACT_RULES_VERSION`), the pool numbers are
-provisional until the balance pass (Phase 1b) is done and the owner has seen the table.
+Tests: `tests/pact/`. Rules version: `pact-0.3` (`PACT_RULES_VERSION`). The pool was tuned by the
+balance pass (Phase 1b, section 11) and waits for the owner's look at the table.
 
 ## 1. The deal
 
@@ -65,43 +65,44 @@ numbers on the plates are sized to that, not to longer games.
 
 ## 7. The weekly pool
 
-- The full pool has 24–25 pacts (8 GOAL, 9 END, 8 VOW in `pact-0.1`).
+- The full pool has 24 pacts: 8 GOAL, 8 END, 8 VOW (`pact-0.3`).
 - Each ISO week (Monday to Sunday, e.g. `2026-W51`) has **12 active**: 4 of each kind, a seeded
   shuffle of the pool by the week key (`activePacts(week)`). Over a year every pact comes round.
-- Plates read at most two words plus a number (`CUT 6`, `NO BOMBS`, `4 TILES 8+`).
+- Plates read at most two words plus a number (`TAKE 10`, `NO BOMBS`, `3 GUARDS 8+`).
 - No pact depends on luck alone: every one has a plan a player can steer towards.
 
-## 8. Pool in pact-0.1 (before balance)
+## 8. Pool in pact-0.3
 
-Own-turn numbers; "ring" = the open, non-rock cells next to a home; "gold" = rich hexes.
+Own-turn numbers; "ring" = the open, non-rock cells next to a home; "gold" = rich hexes. The numbers
+live in one place (`PACT_NUMBERS`, `src/pact/pool.ts`), so a plate and its rule cannot disagree.
+V is set from the balance pass (section 11).
 
-| Tree     | Plate         | Says              | Kind | V | Done when |
-| -------- | ------------- | ----------------- | ---- | - | --------- |
-| Ash      | ROOT CUTTER   | CUT 6             | GOAL | 4 | one move cuts off 6+ of their tiles |
-| Elm      | THIEF         | TAKE A 7+         | GOAL | 4 | you take (overgrow) a tile of strength 7+ |
-| Pine     | GRAND BLOOM   | BLOOM 5           | GOAL | 5 | one Bloom of 5 cards |
-| Spruce   | FOUR KIND     | SET OF 4          | GOAL | 4 | one Bloom of four cards of a rank |
-| Walnut   | TWIN BLOOM    | 2 PER TURN        | GOAL | 4 | two Blooms in one turn |
-| Chestnut | HARDEN        | STRENGTHEN 3      | GOAL | 3 | three Strengthens |
-| Hawthorn | FIRST STRIKE  | HIT BY 3          | GOAL | 3 | you take, Bomb, Blast or cut their tiles by your turn 3 |
-| Magnolia | GOLD RUSH     | 2 GOLD ONCE       | GOAL | 4 | one move claims 2 gold hexes |
-| Oak      | HEARTWOOD     | CENTRE            | END  | 3 | you own the centre |
-| Birch    | LOW ROAD      | MAX 5             | END  | 4 | 5+ tiles, none above strength 5 |
-| Holly    | HIGH GROUND   | 4 TILES 8+        | END  | 4 | four tiles of strength 8+ |
-| Willow   | SIEGE         | THEIR RING 3      | END  | 4 | three tiles in their ring |
-| Alder    | STRONGHOLD    | FULL RING         | END  | 4 | every ring cell of your home is yours |
-| Cedar    | GOLD VEIN     | 3 GOLD            | END  | 4 | three gold hexes |
-| Larch    | FAR REACH     | REACH 5           | END  | 3 | a tile 5 steps from your home |
-| Fig      | COMEBACK      | BEHIND AT 5       | END  | 5 | behind after your turn 5, ahead on base score at the end |
-| Juniper  | TIGHT KNOT    | ALL WITHIN 2      | END  | 4 | 6+ tiles, all within 2 of your home |
-| Yew      | PATIENCE      | BLOOM AFTER 6     | VOW  | 3 | no Bloom before your turn 6 |
-| Olive    | PACIFIST      | NO BOMBS          | VOW  | 3 | no Bomb or Blast |
-| Lime     | GENTLE        | NO TAKING         | VOW  | 5 | never take a tile |
-| Rowan    | WARD          | HOME CLEAR        | VOW  | 4 | their tile never stands in your ring |
-| Baobab   | UNTOUCHED     | MAX LOSS 4        | VOW  | 5 | lose at most 4 tiles |
-| Beech    | LOW HAND      | MAX CARD 6        | VOW  | 4 | never play a card above 6 |
-| Plane    | DECK ONLY     | NO PILE           | VOW  | 3 | never draw from the throw pile |
-| Aspen    | QUIET ROOTS   | NO STRENGTHEN     | VOW  | 3 | never Strengthen |
+| Tree       | Plate        | Says            | Kind | V | Done when |
+| ---------- | ------------ | --------------- | ---- | - | --------- |
+| Elm        | THIEF        | TAKE 10         | GOAL | 4 | you have taken (overgrown) 10 of their tiles |
+| Walnut     | TWIN BLOOM   | 2 PER TURN      | GOAL | 4 | two Blooms in one turn |
+| Chestnut   | HARDEN       | STRENGTHEN 3    | GOAL | 4 | three Strengthens |
+| Magnolia   | GOLD RUSH    | 3 GOLD ONCE     | GOAL | 4 | one move claims 3 gold hexes |
+| Hazel      | SPRINT       | 7 TILES EARLY   | GOAL | 4 | 7 tiles by the end of your turn 3 |
+| Blackthorn | ONSLAUGHT    | TAKE STREAK 4   | GOAL | 4 | you take a tile on 4 of your turns in a row |
+| Rowan      | FIRST LIGHT  | CENTRE BY 2     | GOAL | 4 | you hold the centre by the end of your turn 2 |
+| Ash        | GOLDEN NINE  | 9 ON GOLD       | GOAL | 4 | you put a 9 on a gold hex (grow, Bloom or Strengthen) |
+| Oak        | HEARTWOOD    | CENTRE          | END  | 3 | you own the centre |
+| Willow     | SIEGE        | THEIR RING 2    | END  | 5 | two of your tiles in their ring |
+| Alder      | STRONGHOLD   | FULL RING       | END  | 4 | every ring cell of your home is yours |
+| Juniper    | TIGHT KNOT   | ALL WITHIN 2    | END  | 5 | 6+ tiles, all within 2 of your home |
+| Cypress    | COMPASS      | 2 CORNERS       | END  | 5 | two of the four side corners (not the two next to a home) |
+| Redwood    | BASTION      | 3 GUARDS 8+     | END  | 4 | three tiles of strength 8+ in your ring |
+| Teak       | HARDWOOD     | MIN 4           | END  | 4 | 5+ tiles, none below strength 4 |
+| Ginkgo     | SANCTUARY    | HOME CLEAR 2    | END  | 4 | none of their tiles within 2 of your home |
+| Yew        | PATIENCE     | BLOOM AFTER 4   | VOW  | 4 | no Bloom before your turn 4 |
+| Olive      | PACIFIST     | NO BOMBS        | VOW  | 4 | no Bomb or Blast |
+| Lime       | GENTLE       | NO TAKING       | VOW  | 5 | never take a tile |
+| Sycamore   | TRUCE        | HIT AFTER 4     | VOW  | 3 | no take, Bomb, Blast or cut before your turn 4 |
+| Beech      | LOW HAND     | MAX CARD 8      | VOW  | 4 | never put a card above 8 on the board |
+| Maple      | HUMBLE       | NO GOLD         | VOW  | 5 | never claim a gold hex |
+| Spruce     | HIGH HAND    | MIN CARD 3      | VOW  | 4 | never put a 1 or a 2 on the board |
+| Birch      | MERCY        | NO CUTS         | VOW  | 4 | never cut their tiles off from their home |
 
 ## 9. Decisions behind the rules (and why)
 
@@ -110,7 +111,11 @@ Own-turn numbers; "ring" = the open, non-rock cells next to a home; "gold" = ric
 - **Thresholds rescaled to the real match length.** The brief's examples ("turn 12", "lose no
   tile", "5 of 6 around their home") assumed longer games; measured games are ~10 own turns each and
   a player loses ~14 tiles on average, so those would be near-impossible.
-- **"None next to your home" was dropped from GOLD VEIN**: there is never gold next to a home.
+- **Every pact must cost something.** A pact is cut when the bots made it as often without trying
+  as when going for it (nothing to steer), when going for it cost nothing (free points), when it cost
+  more than it paid, or when it was never made. Section 11 lists each cut and its numbers.
+- **A goal tied to an early turn** (SPRINT, FIRST LIGHT) simply fails if it is not met by then; the
+  plate stays face down until the end, so the other player cannot tell it is dead.
 - **Strangle stays absolute**: pacts never undo a Strangle.
 - **Tie-break unchanged**: tile strengths, as in the normal game.
 - **Gold failure costs V (not 2V)**: so gold is worth it exactly when you complete more than half

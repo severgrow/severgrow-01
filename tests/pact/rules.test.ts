@@ -1,7 +1,8 @@
-// PACT (docs/PACT.md, "The pool"): the rules of the pacts added in pact-0.3, each pinned on a small
-// position read through the public ledger exactly as a match reads it.
+// PACT (docs/PACT.md, "The pool"): the rules of the pacts added or changed by the balance pass
+// (pact-0.3 and pact-0.4), each pinned on a small position read through the public ledger exactly
+// as a match reads it.
 import { describe, expect, it } from 'vitest';
-import { apply, createCards, newGame } from '../../src/engine/index.js';
+import { apply, createCards, legalActions, newGame, viewFor } from '../../src/engine/index.js';
 import type { Action, Card, Player, State } from '../../src/engine/index.js';
 import { PACT_NUMBERS, emptyLedger, pactById, stepLedger } from '../../src/pact/index.js';
 import type { SeatLedger } from '../../src/pact/index.js';
@@ -30,10 +31,23 @@ const grow = (s: State, rank: number, key: string): Action => {
   const [q, r] = key.split(',').map(Number) as [number, number];
   return { t: 'Sprout', card: cardOf(s, rank), coord: { q, r } };
 };
-/** P0's ledger after one move from a fresh ledger. */
-const after = (s: State, a: Action): { L: SeatLedger; n: State } => {
+/** P0's ledger after one move (from a fresh ledger, or from `from`). */
+const after = (s: State, a: Action, from: Partial<SeatLedger> = {}): { L: SeatLedger; n: State } => {
   const n = apply(s, a);
-  return { L: stepLedger([emptyLedger(), emptyLedger()], s, a, n)[0], n };
+  return { L: stepLedger([{ ...emptyLedger(), ...from }, emptyLedger()], s, a, n)[0], n };
+};
+/** P0 ends its turn quietly (no move on the board), its ledger stepped all the way. */
+const endTurn = (s: State, from: Partial<SeatLedger>): SeatLedger => {
+  let L: [SeatLedger, SeatLedger] = [{ ...emptyLedger(), ...from }, emptyLedger()];
+  const order = ['EndAct', 'Discard', 'Continue', 'RotPick'];
+  while (s.turnPlayer === 0 && s.phase !== 'GAME_OVER') {
+    const legal = legalActions(viewFor(s, s.actor));
+    const a = order.map((t) => legal.find((x) => x.t === t)).find(Boolean) ?? legal.find((x) => x.t !== 'Knock')!;
+    const n = apply(s, a);
+    L = stepLedger(L, s, a, n);
+    s = n;
+  }
+  return L[0];
 };
 const goal = (id: string) => {
   const d = pactById(id);
@@ -52,26 +66,61 @@ const end = (id: string) => {
 };
 
 describe('the pact-0.3 pacts', () => {
-  it(`FIRST LIGHT: holding the centre by your own turn ${PACT_NUMBERS.centreBy} punches it; later does not`, () => {
-    const early = position({ tiles: { '-1,1': [0, 3] }, hand: [5, 6, 7], turn: PACT_NUMBERS.centreBy });
-    const { L, n } = after(early, grow(early, 5, '0,0'));
-    expect(L.centreTurn).toBe(PACT_NUMBERS.centreBy);
-    expect(goal('first-light').met(L, n, 0)).toBe(true);
-    const late = position({ tiles: { '-1,1': [0, 3] }, hand: [5, 6, 7], turn: PACT_NUMBERS.centreBy + 1 });
-    const b = after(late, grow(late, 5, '0,0'));
-    expect(b.L.centreTurn).toBe(PACT_NUMBERS.centreBy + 1);
-    expect(goal('first-light').met(b.L, b.n, 0)).toBe(false);
+  it(`GOLD VEIN: holding ${PACT_NUMBERS.goldVein} gold hexes at once punches it`, () => {
+    const tiles: Record<string, [Player, number]> = { '-1,0': [0, 3], '0,1': [0, 3], '-2,1': [0, 3], '-1,1': [0, 3] };
+    const four = position({ tiles, rich: ['-1,0', '0,1', '-2,1', '0,0'], hand: [5, 6, 7] });
+    const a = after(four, grow(four, 5, '0,0'));
+    expect(a.L.goldHeldMax).toBe(4);
+    expect(goal('gold-vein').met(a.L, a.n, 0)).toBe(true);
+    const three = position({ tiles, rich: ['-1,0', '0,1', '0,0'], hand: [5, 6, 7] });
+    expect(goal('gold-vein').met(after(three, grow(three, 5, '0,0')).L, three, 0)).toBe(false);
   });
 
-  it('GOLDEN NINE: a 9 grown or strengthened onto gold punches it; a 9 on plain ground or an 8 on gold does not', () => {
-    const s = position({ tiles: { '-1,1': [0, 3] }, rich: ['0,0'], hand: [9, 8, 9] });
-    expect(goal('golden-nine').met(after(s, grow(s, 9, '0,0')).L, s, 0)).toBe(true);
-    expect(goal('golden-nine').met(after(s, grow(s, 8, '0,0')).L, s, 0)).toBe(false);
-    expect(goal('golden-nine').met(after(s, grow(s, 9, '-1,0')).L, s, 0)).toBe(false);
-    const own = position({ tiles: { '-1,1': [0, 3], '0,0': [0, 5] }, rich: ['0,0'], hand: [9, 8, 7] });
-    const st = after(own, grow(own, 9, '0,0'));
-    expect(st.n.board['0,0']).toMatchObject({ owner: 0, strength: 9 });
-    expect(goal('golden-nine').met(st.L, st.n, 0)).toBe(true);
+  it(`CROWN: the centre held at the end of ${PACT_NUMBERS.crown} of your turns in a row`, () => {
+    const holding = position({ tiles: { '-1,1': [0, 3], '0,0': [0, 6] }, hand: [5, 6, 7] });
+    const L = endTurn(holding, { centreRun: PACT_NUMBERS.crown - 1, centreBest: PACT_NUMBERS.crown - 1 });
+    expect(L.centreRun).toBe(PACT_NUMBERS.crown);
+    expect(goal('crown').met(L, holding, 0)).toBe(true);
+    const lost = position({ tiles: { '-1,1': [0, 3], '0,0': [1, 6] }, hand: [5, 6, 7] });
+    const M = endTurn(lost, { centreRun: PACT_NUMBERS.crown - 1, centreBest: PACT_NUMBERS.crown - 1 });
+    expect(M.centreRun).toBe(0);
+    expect(goal('crown').met(M, lost, 0)).toBe(false);
+  });
+
+  it(`CANOPY: ${PACT_NUMBERS.canopy} tiles of yours on the board at once punches it`, () => {
+    const keys = ['-1,2', '-1,1', '-2,1', '-3,2', '-3,3', '-2,3', '-1,3', '-3,1', '-2,0', '-1,0', '0,1'];
+    expect(keys).toHaveLength(PACT_NUMBERS.canopy - 1);
+    const s = position({ tiles: Object.fromEntries(keys.map((k) => [k, [0, 3] as [Player, number]])), hand: [5, 6, 7] });
+    expect(goal('canopy').met(emptyLedger(), s, 0)).toBe(false);
+    const a = after(s, grow(s, 5, '0,2'));
+    expect(a.L.tilesMax).toBe(PACT_NUMBERS.canopy);
+    expect(goal('canopy').met(a.L, a.n, 0)).toBe(true);
+  });
+
+  it(`NINE LIVES: ${PACT_NUMBERS.nineLives} of your tiles are 9s on the final board`, () => {
+    const nines: Record<string, [Player, number]> = { '-1,1': [0, 9], '-1,2': [0, 9], '-2,1': [0, 9] };
+    expect(end('nine-lives').held(emptyLedger(), position({ tiles: nines, hand: [5] }), 0)).toBe(true);
+    expect(end('nine-lives').held(emptyLedger(), position({ tiles: { ...nines, '-2,1': [0, 8] }, hand: [5] }), 0)).toBe(false);
+  });
+
+  it(`GENTLE: take at most ${PACT_NUMBERS.gentle}; the next take breaks it`, () => {
+    const s = position({ tiles: { '-1,1': [0, 3], '0,0': [1, 1], '1,-1': [1, 1] }, hand: [5, 6, 7] });
+    expect(vow('gentle').broken(after(s, grow(s, 5, '0,0'), { takes: PACT_NUMBERS.gentle - 1 }).L, s, 0)).toBe(false);
+    expect(vow('gentle').broken(after(s, grow(s, 5, '0,0'), { takes: PACT_NUMBERS.gentle }).L, s, 0)).toBe(true);
+  });
+
+  it(`HUMBLE: holding more than ${PACT_NUMBERS.humble} gold hex at once breaks it`, () => {
+    const s = position({ tiles: { '-1,1': [0, 3], '-1,0': [0, 3] }, rich: ['-1,0', '0,0'], hand: [5, 6, 7] });
+    expect(vow('humble').broken(emptyLedger(), s, 0)).toBe(false);
+    expect(vow('humble').broken(after(s, grow(s, 5, '0,1')).L, s, 0)).toBe(false);
+    expect(vow('humble').broken(after(s, grow(s, 5, '0,0')).L, s, 0)).toBe(true);
+  });
+
+  it(`LOW HAND: at most ${PACT_NUMBERS.lowHand} 9s put on the board; the next breaks it`, () => {
+    const s = position({ tiles: { '-1,1': [0, 3] }, hand: [9, 8, 7] });
+    expect(vow('low-hand').broken(after(s, grow(s, 9, '0,0'), { ninesPlaced: PACT_NUMBERS.lowHand - 1 }).L, s, 0)).toBe(false);
+    expect(vow('low-hand').broken(after(s, grow(s, 9, '0,0'), { ninesPlaced: PACT_NUMBERS.lowHand }).L, s, 0)).toBe(true);
+    expect(vow('low-hand').broken(after(s, grow(s, 8, '0,0'), { ninesPlaced: PACT_NUMBERS.lowHand }).L, s, 0)).toBe(false);
   });
 
   it(`HIGH HAND: putting a card below ${PACT_NUMBERS.highHand} on the board breaks it`, () => {
@@ -81,15 +130,16 @@ describe('the pact-0.3 pacts', () => {
     expect(vow('high-hand').broken(emptyLedger(), s, 0)).toBe(false);
   });
 
-  it('MERCY: cutting their tiles off from their home breaks it; a take that cuts nothing does not', () => {
+  it(`MERCY: cut off at most ${PACT_NUMBERS.mercy} of their tiles; a take that cuts nothing costs nothing`, () => {
     // their arm (1,-1)-(0,0)-(-1,0): taking (0,0) cuts (-1,0) off
     const s = position({ tiles: { '-1,1': [0, 3], '0,0': [1, 1], '1,-1': [1, 1], '-1,0': [1, 1] }, hand: [5, 6, 7] });
     const cut = after(s, grow(s, 5, '0,0'));
     expect(cut.n.board['-1,0']).toBeNull();
     expect(cut.L.cutsMade).toBe(1);
-    expect(vow('mercy').broken(cut.L, cut.n, 0)).toBe(true);
+    expect(vow('mercy').broken(cut.L, cut.n, 0)).toBe(false);
+    expect(vow('mercy').broken(after(s, grow(s, 5, '0,0'), { cutsMade: PACT_NUMBERS.mercy }).L, cut.n, 0)).toBe(true);
     const plain = position({ tiles: { '-1,1': [0, 3], '0,0': [1, 1], '1,-1': [1, 1] }, hand: [5, 6, 7] });
-    const take = after(plain, grow(plain, 5, '0,0'));
+    const take = after(plain, grow(plain, 5, '0,0'), { cutsMade: PACT_NUMBERS.mercy });
     expect(take.L.takes).toBe(1);
     expect(vow('mercy').broken(take.L, take.n, 0)).toBe(false);
   });
@@ -101,11 +151,5 @@ describe('the pact-0.3 pacts', () => {
     const four = { ...tiles };
     delete four['-1,0'];
     expect(end('hardwood').held(emptyLedger(), position({ tiles: four, hand: [5] }), 0)).toBe(false);
-  });
-
-  it(`SANCTUARY: none of their tiles within ${PACT_NUMBERS.sanctuary} of your home`, () => {
-    const mine: Record<string, [Player, number]> = { '-1,1': [0, 4] };
-    expect(end('sanctuary').held(emptyLedger(), position({ tiles: { ...mine, '1,0': [1, 5] }, hand: [5] }), 0)).toBe(true);
-    expect(end('sanctuary').held(emptyLedger(), position({ tiles: { ...mine, '0,0': [1, 5] }, hand: [5] }), 0)).toBe(false);
   });
 });

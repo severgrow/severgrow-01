@@ -54,10 +54,14 @@ export type SeatLedger = {
   bestTakeStreak: number;
   /** The farthest from its own home this seat has put a tile (0: none yet). */
   farthestPlaced: number;
-  /** The own turn this seat first held the centre after its own move (null: not yet). */
-  centreTurn: number | null;
-  /** This seat has put a 9 on a gold hex (a Grow, a Bloom card or a Strengthen). */
-  nineOnGold: boolean;
+  /** Own turns in a row (up to now) that ended with this seat holding the centre, and the longest run. */
+  centreRun: number;
+  centreBest: number;
+  /** Most gold hexes this seat has held at once, and most tiles. */
+  goldHeldMax: number;
+  tilesMax: number;
+  /** 9s this seat has put on the board (a Grow, a Bloom card or a Strengthen to 9). */
+  ninesPlaced: number;
   /** The lowest number this seat has put on the board (0: none yet). */
   lowestCardPlayed: number;
   /** Their tiles this seat has cut off from their home (severed). */
