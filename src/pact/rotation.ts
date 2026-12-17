@@ -3,6 +3,7 @@
 // seed give the same three.
 import { deriveSeed, mulberry32, shuffle } from '../engine/index.js';
 import { PACT_CONFIG, PACT_DEAL_STREAM, PACT_WEEK_STREAM } from './config.js';
+import { LOOK_ALIKE } from './lookalike.js';
 import { PACTS } from './pool.js';
 import type { PactDef } from './pool.js';
 import type { PactKind, WeekKey } from './types.js';
@@ -19,29 +20,87 @@ const hash = (text: string): number => {
 /** The pool in id order, by kind (the shuffles start from a fixed order, never from source order). */
 const byKind = (kind: PactKind): PactDef[] => PACTS.filter((p) => p.kind === kind).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-/** The pacts active in a week: an equal share of goals, end pacts and vows, in a seeded order. */
+/**
+ * The pacts active in a week: up to an equal share of goals, end pacts and vows, in a seeded order.
+ * Each kind always rests at least one, so every week differs from the last.
+ */
 export const activePacts = (week: WeekKey): PactDef[] => {
   const each = Math.floor(PACT_CONFIG.activePerWeek / KINDS.length);
   const rng = mulberry32(deriveSeed(hash(week), PACT_WEEK_STREAM));
-  return KINDS.flatMap((k) => shuffle(byKind(k), rng).slice(0, each));
+  return KINDS.flatMap((k) => {
+    const all = byKind(k);
+    return shuffle(all, rng).slice(0, Math.min(each, all.length - 1));
+  });
 };
 
-const shares = (a: PactDef, b: PactDef): boolean => a.tags.some((t) => b.tags.includes(t));
+const ALIKE = new Set(LOOK_ALIKE.map(([a, b]) => (a < b ? `${a}|${b}` : `${b}|${a}`)));
+
+/** Two pacts the other player could hardly tell apart from the board (the bots' reader, `LOOK_ALIKE`). */
+export const looksAlike = (a: string, b: string): boolean => ALIKE.has(a < b ? `${a}|${b}` : `${b}|${a}`);
+
+/** How many pairs on a table look alike. */
+const alikePairs = (ids: readonly string[]): number => {
+  let n = 0;
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (looksAlike(ids[i]!, ids[j]!)) n++;
+  return n;
+};
+
+/** Each look-alike pair on a table makes it this much rarer before the shares are evened out. */
+const ALIKE_PENALTY = 1 / 32;
+/** Rounds of evening out; the shares settle long before this. */
+const BALANCE_ROUNDS = 60;
+
+/**
+ * How often each of the week's tables is dealt (weights, not yet summed to one). Every active pact
+ * is dealt its even share of its kind; within that, tables with look-alike pairs are as rare as the
+ * shares allow. A table starts at ALIKE_PENALTY per look-alike pair, then each pact's tables are
+ * scaled in turn until every pact holds its share (iterative proportional fitting).
+ */
+export const tableWeights = (tables: readonly (readonly [string, string, string])[]): number[] => {
+  const w = tables.map((t) => {
+    let x = 1;
+    for (let k = alikePairs(t); k > 0; k--) x *= ALIKE_PENALTY;
+    return x;
+  });
+  const slots = [0, 1, 2].map((s) => [...new Set(tables.map((t) => t[s]!))]);
+  for (let round = 0; round < BALANCE_ROUNDS; round++)
+    for (let s = 0; s < 3; s++)
+      for (const id of slots[s]!) {
+        let sum = 0;
+        for (let i = 0; i < tables.length; i++) if (tables[i]![s] === id) sum += w[i]!;
+        const scale = 1 / slots[s]!.length / sum;
+        for (let i = 0; i < tables.length; i++) if (tables[i]![s] === id) w[i]! *= scale;
+      }
+  return w;
+};
+
+/** The week's tables: every goal x end pact x vow of the active pacts, in id order. */
+export const weekTables = (week: WeekKey): [string, string, string][] => {
+  const active = activePacts(week);
+  const ids = (k: PactKind) => active.filter((p) => p.kind === k).map((p) => p.id).sort();
+  const tables: [string, string, string][] = [];
+  for (const g of ids('goal')) for (const e of ids('end')) for (const v of ids('vow')) tables.push([g, e, v]);
+  return tables;
+};
 
 /**
  * The three pacts on the table for one match: one goal, one end pact and one vow from this week's
- * twelve, chosen so at least two of them want something in common (a good player can read them, a
- * clever one can feint). Seeded by the week and the match seed.
+ * active pacts. The owner's rule (2026-12-17): the three should look different on the board, so
+ * reading the other player's play for Call It pays. Every active pact still gets its even share of
+ * deals (a pact that looks like many others is never quietly dropped); within that, tables with two
+ * look-alike pacts are as rare as possible (see `tableWeights`). Seeded by the week and match seed.
  */
 export const dealOffer = (week: WeekKey, matchSeed: number): [string, string, string] => {
   if (!Number.isSafeInteger(matchSeed)) throw new Error(`seed must be an integer, got ${matchSeed}`);
-  const active = activePacts(week);
+  const tables = weekTables(week);
+  const w = tableWeights(tables);
+  let total = 0;
+  for (const x of w) total += x;
   const rng = mulberry32(deriveSeed((hash(week) ^ (matchSeed >>> 0)) >>> 0, PACT_DEAL_STREAM));
-  const [goals, ends, vows] = KINDS.map((k) => shuffle(active.filter((p) => p.kind === k), rng)) as [PactDef[], PactDef[], PactDef[]];
-  let first: [string, string, string] | null = null;
-  for (const g of goals) for (const e of ends) for (const v of vows) {
-    first ??= [g.id, e.id, v.id];
-    if (shares(g, e) || shares(g, v) || shares(e, v)) return [g.id, e.id, v.id];
+  let r = rng() * total;
+  for (let i = 0; i < tables.length; i++) {
+    r -= w[i]!;
+    if (r < 0) return tables[i]!;
   }
-  return first!;
+  return tables[tables.length - 1]!;
 };

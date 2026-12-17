@@ -4,6 +4,7 @@ export * from './types.js';
 export * from './config.js';
 export * from './calendar.js';
 export * from './pool.js';
+export * from './lookalike.js';
 export * from './rotation.js';
 export * from './ledger.js';
 export * from './match.js';

@@ -37,7 +37,6 @@ export type PactSeen = {
 };
 
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
-const CENTRE = '0,0';
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
 /** Blank cards for what the bot cannot see (ids below zero never clash with a real card). */
@@ -81,11 +80,6 @@ export const stakeOf = (def: PactDef, gold: boolean): number => def.value * (gol
 
 const ownTurn = (s: State, seat: Player) => Math.floor((s.turnNumber + (seat === (s.startingPlayer ?? 0) ? 1 : 0)) / 2);
 const homeDist = (s: State, seat: Player, k: string) => hexDistance(parseKey(k), homeCoord(seat, s.config));
-const nearestTo = (s: State, seat: Player, target: string): number => {
-  let best = 6;
-  for (const [k] of tilesOf(s, seat)) best = Math.min(best, hexDistance(parseKey(k), parseKey(target)));
-  return best;
-};
 
 /**
  * How close the seat is to its pact, 0..1 (1 = done / held). Public facts only: the ledger and the
@@ -95,12 +89,6 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
   const tiles = tilesOf(s, seat);
   switch (id) {
     case 'harden': return clamp01(me.strengthens / N.harden);
-    case 'crown': {
-      const c = s.board[CENTRE];
-      if (c?.owner !== seat) return 0.2 * (1 - Math.min(3, nearestTo(s, seat, CENTRE)) / 3);
-      return 0.4 + 0.4 * clamp01(me.centreRun / N.crown) + 0.2 * (c.strength / 9);
-    }
-    case 'nine-lives': return clamp01(tiles.filter(([, st]) => st === 9).length / N.nineLives);
     case 'gentle': return 1 - me.takes / (N.gentle + 1);
     case 'mercy': return 1 - me.cutsMade / (N.mercy + 1);
     case 'low-hand': return 1 - me.ninesPlaced / (N.lowHand + 1);
@@ -115,6 +103,8 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
     }
     case 'hearth':
     case 'stronghold': {
+      // past its turn, HEARTH can no longer be met: nothing left to steer for
+      if (id === 'hearth' && me.ringClosedTurn === null && ownTurn(s, seat) > N.hearthBy) return 0;
       const ring = ringKeys(s, seat);
       return ring.length ? ring.filter((k) => s.board[k]?.owner === seat).length / ring.length : 1;
     }
@@ -136,7 +126,6 @@ export const handShapeOf = (id: string, hand: readonly Card[]): number => {
     case 'onslaught': return clamp01(suited.filter((c) => c.rank >= 7).length / 3);
     case 'harden':
     case 'bastion': return clamp01(suited.filter((c) => c.rank >= N.guardStrength).length / 3);
-    case 'nine-lives': return clamp01(suited.filter((c) => c.rank === 9).length / 2);
     case 'hardwood': return clamp01(suited.filter((c) => c.rank >= N.hardwood).length / 5) - 0.2 * suited.filter((c) => c.rank < N.hardwood).length;
     case 'high-hand': return clamp01(suited.filter((c) => c.rank >= N.highHand).length / 5) - 0.2 * suited.filter((c) => c.rank < N.highHand).length;
     default: return 0;
@@ -145,7 +134,7 @@ export const handShapeOf = (id: string, hand: readonly Card[]): number => {
 
 /** Pacts that change how much the bot cares about its weak spots or the other side's. */
 const weightsFor = (id: string): Weights => {
-  if (id === 'stronghold' || id === 'tight-knot' || id === 'bastion' || id === 'crown' || id === 'hearth') return { ...WEIGHTS, exposure: WEIGHTS.exposure * 2.5 };
+  if (id === 'stronghold' || id === 'tight-knot' || id === 'bastion' || id === 'hearth') return { ...WEIGHTS, exposure: WEIGHTS.exposure * 2.5 };
   if (id === 'invader' || id === 'onslaught') return { ...WEIGHTS, pressure: WEIGHTS.pressure * 3 };
   return WEIGHTS;
 };

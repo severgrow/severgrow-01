@@ -9,7 +9,10 @@ export const PACT_CONFIG = {
   goldWin: 2,
   /** A gold plate that fails or breaks costs this many times V. */
   goldLoss: 1,
-  /** Pacts active in one week (the rest of the pool rests). Equal parts goal, end and vow. */
+  /**
+   * Pacts active in one week, at most (the rest of the pool rests): equal parts goal, end and vow,
+   * and every kind rests at least one pact each week (a kind of four plays three).
+   */
   activePerWeek: 12,
 } as const;
 

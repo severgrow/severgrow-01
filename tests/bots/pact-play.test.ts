@@ -84,7 +84,7 @@ describe('PACT bots play their own bot', () => {
         const bs = botSeed(s.seed, level, s.turnNumber, i);
         const plain = decideLevelAction(viewFor(s, s.actor), level, bs).action;
         for (const status of ['punched', 'kept', 'broken', 'burned'] as const) {
-          expect(pactAction(viewFor(s, s.actor), level, bs, seenFor(s, { pact: 'crown', gold: false }, status, L))).toEqual(plain);
+          expect(pactAction(viewFor(s, s.actor), level, bs, seenFor(s, { pact: 'hearth', gold: false }, status, L))).toEqual(plain);
         }
         const n = apply(s, plain);
         L = stepLedger(L, s, plain, n);

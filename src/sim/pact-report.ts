@@ -22,25 +22,28 @@ const scoreEnd = (reason: string) => reason !== 'strangle' && reason !== 'double
 const winVal = (w: 0 | 1 | null, seat: 0 | 1) => (w === null ? 0.5 : w === seat ? 1 : 0);
 const done = (status: string) => status === 'punched' || status === 'kept';
 
-/** The difficulty band a pact's value promises (the brief: easy 50-60%, harder 30-40%, hardest 15-20%). */
-export const BAND: Record<number, [number, number]> = { 3: [0.5, 0.6], 4: [0.3, 0.4], 5: [0.15, 0.2] };
+/**
+ * The difficulty band a pact's value promises (the brief: easy 50-60%, harder 30-40%, hardest
+ * 15-20%), at the doubled values of pact-0.7 (6, 8, 10; 7 and 9 sit between).
+ */
+export const BAND: Record<number, [number, number]> = { 6: [0.5, 0.6], 7: [0.4, 0.5], 8: [0.3, 0.4], 9: [0.2, 0.3], 10: [0.15, 0.2] };
 /** The value whose band a completion rate falls in (or the nearest). */
-export const valueFor = (p: number): number => (p >= 0.45 ? 3 : p >= 0.25 ? 4 : 5);
+export const valueFor = (p: number): number => (p >= 0.5 ? 6 : p >= 0.4 ? 7 : p >= 0.3 ? 8 : p >= 0.2 ? 9 : 10);
+/** The completion rate a value is set from (owner-approved bands, docs/PACT.md section 11). */
+export const committedRate = (kind: string, normal: number, gold: number): number => (kind === 'vow' || Number.isNaN(gold) ? normal : (normal + gold) / 2);
 
 // ---------- Call It: a blind caller and a reading caller ----------
 
 const OTHER_KINDS: Record<string, [string, string]> = { goal: ['end', 'vow'], end: ['goal', 'vow'], vow: ['goal', 'end'] };
-const sharesTag = (ids: string[]) => {
-  const tags = ids.map((id) => new Set(pactById(id).tags));
-  return ids.some((_, i) => ids.some((__, j) => i < j && [...tags[i]!].some((t) => tags[j]!.has(t))));
-};
-/** Every deal that holds this pact: one of each kind, two of the three sharing a tag. */
-const offersWith = (id: string): string[][] => {
+/** Every deal that holds this pact: one of each kind (`allowed` narrows it, e.g. to the deal rule). */
+const offersWith = (id: string, allowed: (ids: string[]) => boolean = () => true): string[][] => {
   const [k1, k2] = OTHER_KINDS[pactById(id).kind]!;
   const out: string[][] = [];
-  for (const a of PACTS.filter((p) => p.kind === k1)) for (const b of PACTS.filter((p) => p.kind === k2)) if (sharesTag([id, a.id, b.id])) out.push([id, a.id, b.id]);
+  for (const a of PACTS.filter((p) => p.kind === k1)) for (const b of PACTS.filter((p) => p.kind === k2)) if (allowed([id, a.id, b.id])) out.push([id, a.id, b.id]);
   return out;
 };
+/** What a caller may name: a gold plate is never a vow (pact-0.7), so a gold plate leaves two. */
+const nameable = (offer: readonly string[], gold: boolean) => offer.filter((q) => !gold || pactById(q).kind !== 'vow');
 
 type Model = { counts: Map<string, number>; totals: Map<string, number>; card: number[] };
 const tb = (t: number) => Math.min(t, 8);
@@ -64,6 +67,7 @@ const train = (games: readonly Chased[]): Model => {
 const posterior = (m: Model, offer: string[], gold: boolean, s: Snap, tau: number): number[] => {
   const logs = offer.map((q) => {
     if (s.up.includes(q)) return -Infinity; // it would be face up already
+    if (gold && pactById(q).kind === 'vow') return -Infinity; // a vow is never gold
     const k = `${q}|${+gold}|${tb(s.t)}`;
     const n = m.totals.get(k) ?? 0;
     let l = 0;
@@ -94,7 +98,7 @@ const NO_CALL: CallOutcome = { called: false, right: false, points: 0, margin: 0
 const blindEV = (g: Chased, offer: string[]): CallOutcome => {
   const sealed = g.snaps.filter((s) => s.sealed);
   if (!sealed.length) return NO_CALL;
-  const outs = offer.map((q) => payoff(g, q));
+  const outs = nameable(offer, g.gold).map((q) => payoff(g, q));
   return { called: true, right: false, points: mean(outs.map((o) => o.points)), margin: mean(outs.map((o) => o.margin)) };
 };
 
@@ -208,16 +212,19 @@ export const report = (dir: string) => {
   out.push('');
   out.push(`pact            kind V  free  chase  band     gold  gold-EV  normal-EV  cost  win(plain>pact)  lift   chase by bot ${bots.join('/')}   free by bot`);
   for (const r of rows) {
-    const band = BAND[r.value]!;
-    const inBand = r.normal.p >= band[0] - 0.03 && r.normal.p <= band[1] + 0.03 ? 'ok ' : r.normal.p > band[1] ? 'EASY' : 'HARD';
+    const band = BAND[r.value];
+    // the rate a value is set from: goals and end pacts the midpoint of normal and gold (a person who
+    // plans commits more than the bots at the normal stake), vows their normal rate (no gold vows)
+    const rate = committedRate(r.kind, r.normal.p, r.gold.p);
+    const inBand = !band ? '?   ' : rate >= band[0] - 0.03 && rate <= band[1] + 0.03 ? 'ok ' : rate > band[1] ? 'EASY' : 'HARD';
     const goldEV = 2 * r.value * r.gold.p - r.value * (1 - r.gold.p) - r.gold.cost;
     const normEV = r.value * r.normal.p - r.normal.cost;
     out.push(
-      `${r.id.padEnd(15)} ${r.kind.padEnd(4)} ${r.value}  ${pct(r.notPursued)}  ${pct(r.normal.p)}  ${inBand.padEnd(4)}(${valueFor(r.normal.p)})  ${pct(r.gold.p)}  ${num(goldEV).padStart(6)}  ${num(normEV).padStart(8)}  ${num(-r.normal.cost).padStart(5)}  ${pct(r.normal.winPlain)}>${pct(r.normal.win)}  ${num((r.normal.win - r.normal.winPlain) * 100, 0).padStart(4)}pt   ${r.normal.perBot.map(pct).join('/')}   ${r.freeBot.map(pct).join('/')}`,
+      `${r.id.padEnd(15)} ${r.kind.padEnd(4)} ${String(r.value).padStart(2)}  ${pct(r.notPursued)}  ${pct(r.normal.p)}  ${inBand.padEnd(4)}(${valueFor(rate)})  ${pct(r.gold.p)}  ${num(goldEV).padStart(6)}  ${num(normEV).padStart(8)}  ${num(-r.normal.cost).padStart(5)}  ${pct(r.normal.winPlain)}>${pct(r.normal.win)}  ${num((r.normal.win - r.normal.winPlain) * 100, 0).padStart(4)}pt   ${r.normal.perBot.map(pct).join('/')}   ${r.freeBot.map(pct).join('/')}`,
     );
   }
   out.push('');
-  out.push('free = made without trying (plain play); chase = made when chasing it; band = target for its V (value it fits in brackets)');
+  out.push('free = made without trying (plain play); chase = made when chasing it; band = target for its V, judged on the midpoint of chase and gold for goals and end pacts (value it fits in brackets)');
   out.push('gold-EV / normal-EV = plate points minus base points given up, per match; cost = change in base-score margin');
   out.push('');
   out.push(`Call It (judged on ${testSet.length} games the reader never trained on, every deal holding the pact):`);
@@ -225,7 +232,7 @@ export const report = (dir: string) => {
   out.push(`  reading caller: calls in ${pct(reader.callRate)} of matches, right ${pct(reader.accuracy)}, per call ${num(reader.perCall, 2)} pts (${num(reader.perCallMargin, 2)} with the burned plate), per match ${num(reader.perMatch, 2)}`);
   out.push(`                  (reads from own turn ${bestCfg.from}, calls at ${Math.round(bestCfg.theta * 100)}% sure, tau ${bestCfg.tau})`);
   out.push('');
-  out.push(`Full PACT duels (both chase, 1 in 4 plates gold; ${ds.length} score endings, Strangle ${pct(duel.strangle)}):`);
+  out.push(`Full PACT duels (both chase, 1 in 4 goal or end plates gold; ${ds.length} score endings, Strangle ${pct(duel.strangle)}):`);
   out.push(`  per player: base ${duel.base.toFixed(1)}, pact ${num(duel.pact)} (size ${duel.absPact.toFixed(1)}), final ${duel.total.toFixed(1)}; winner final ${duel.winnerTotal.toFixed(1)} of which pact ${num(duel.winnerPact)}`);
   out.push(`  pact share of a final score: ${pct(duel.absPact / duel.total)}; pacts changed the winner in ${pct(duel.flipped)} of score endings`);
   const text = out.join('\n');

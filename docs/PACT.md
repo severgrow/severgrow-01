@@ -9,8 +9,12 @@ balance pass (Phase 1b, section 11) and reworked on the owner's decisions of 202
 ## 1. The deal
 
 - During the Who-starts ritual both players see the same **three pacts**: one GOAL, one END and one
-  VOW, drawn from this week's active pool. The three always share at least one tag (attack, bloom,
-  gold, home …), so the choice is between related plans.
+  VOW, drawn from this week's active pool. The three **look different on the board** as often as
+  fairness allows: a pair the bots' reader tells apart less than 60% of the time from the other
+  player's play (`LOOK_ALIKE` in `src/pact/lookalike.ts`, measured in section 11) shares a table
+  only when needed to give every active pact its even share of deals. About three deals in four have
+  no such pair (a plain even draw: about three in five). GENTLE looks like every goal, so a strict
+  "never" would never deal it; the fair deal keeps it in play.
 - Each player **secretly picks one**. Both may pick the same pact.
 - A GOAL or END pick can be made **gold** (never a VOW). The other player sees that a plate is
   gold, never which pact it is (a gold plate is a goal or an end pact, and that is all it tells).
@@ -108,8 +112,10 @@ doubled in pact-0.7 (owner, 2026-12-17: pacts should decide more score endings).
 
 ## 9. Decisions behind the rules (and why)
 
-- **One GOAL, one END and one VOW per deal**, sharing a tag: three different shapes of plan, and a
-  caller has real tells to read (does their play look like a hunt, a hold or a restraint?).
+- **One GOAL, one END and one VOW per deal, looking different on the board** (owner, 2026-12-17):
+  three different shapes of plan, and a caller has real tells to read (does their play look like a
+  hunt, a hold or a restraint?). Earlier deals only had to share a tag; that often put two pacts on
+  the table that play the same way, which made Call It a coin toss.
 - **Thresholds rescaled to the real match length.** The brief's examples ("turn 12", "lose no
   tile", "5 of 6 around their home") assumed longer games; measured games are ~10 own turns each and
   a player loses ~14 tiles on average, so those would be near-impossible.

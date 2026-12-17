@@ -64,6 +64,8 @@ export type SeatLedger = {
   theirSideMax: number;
   /** Every open cell next to this seat's home has been its own at once. */
   ringClosed: boolean;
+  /** The own turn the ring round its home was first all its own (null: never yet). */
+  ringClosedTurn: number | null;
   /** 9s this seat has put on the board (a Grow, a Bloom card or a Strengthen to 9). */
   ninesPlaced: number;
   /** The lowest number this seat has put on the board (0: none yet). */

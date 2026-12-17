@@ -7,7 +7,7 @@ import type { SeatLedger } from './types.js';
 
 export const emptyLedger = (): SeatLedger => ({
   turns: 0, blooms: 0, bloomMax: 0, bloomTurn: 0, bloomsThatTurn: 0, twinBloom: false, firstBloomTurn: null,
-  strengthens: 0, bombs: 0, blasts: 0, takes: 0, goldTakes: 0, takeStreak: 0, lastTakeTurn: 0, bestTakeStreak: 0, farthestPlaced: 0, centreRun: 0, centreBest: 0, goldHeldMax: 0, tilesMax: 0, theirSideMax: 0, ringClosed: false, ninesPlaced: 0, lowestCardPlayed: 0, cutsMade: 0, mostCutInOneMove: 0, firstHitTurn: null, tilesLost: 0,
+  strengthens: 0, bombs: 0, blasts: 0, takes: 0, goldTakes: 0, takeStreak: 0, lastTakeTurn: 0, bestTakeStreak: 0, farthestPlaced: 0, centreRun: 0, centreBest: 0, goldHeldMax: 0, tilesMax: 0, theirSideMax: 0, ringClosed: false, ringClosedTurn: null, ninesPlaced: 0, lowestCardPlayed: 0, cutsMade: 0, mostCutInOneMove: 0, firstHitTurn: null, tilesLost: 0,
   goldInOneMove: 0, goldClaimed: 0, throwPileDraws: 0, highestCardPlayed: 0, highestThrown: 0,
 });
 
@@ -123,7 +123,10 @@ export const stepLedger = (ledger: readonly [SeatLedger, SeatLedger], before: St
   const ownHome = homeCoord(p, after.config);
   const theirHome = homeCoord(other(p), after.config);
   me.theirSideMax = Math.max(me.theirSideMax, mine.filter(([k]) => hexDistance(parseKey(k), theirHome) < hexDistance(parseKey(k), ownHome)).length);
-  if (ringKeys(after, p).every((k) => after.board[k]?.owner === p)) me.ringClosed = true;
+  if (ringKeys(after, p).every((k) => after.board[k]?.owner === p)) {
+    me.ringClosed = true;
+    me.ringClosedTurn ??= turn;
+  }
   if (after.turnPlayer !== p || after.phase === 'GAME_OVER') {
     // the mover's turn has ended: did it end holding the centre?
     me.centreRun = after.board[CENTRE]?.owner === p ? me.centreRun + 1 : 0;

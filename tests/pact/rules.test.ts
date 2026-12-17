@@ -2,7 +2,7 @@
 // (pact-0.3 to pact-0.7), each pinned on a small position read through the public ledger exactly
 // as a match reads it.
 import { describe, expect, it } from 'vitest';
-import { apply, createCards, legalActions, newGame, viewFor } from '../../src/engine/index.js';
+import { apply, createCards, newGame } from '../../src/engine/index.js';
 import type { Action, Card, Player, State } from '../../src/engine/index.js';
 import { PACT_NUMBERS, emptyLedger, pactById, stepLedger } from '../../src/pact/index.js';
 import type { SeatLedger } from '../../src/pact/index.js';
@@ -36,19 +36,6 @@ const after = (s: State, a: Action, from: Partial<SeatLedger> = {}): { L: SeatLe
   const n = apply(s, a);
   return { L: stepLedger([{ ...emptyLedger(), ...from }, emptyLedger()], s, a, n)[0], n };
 };
-/** P0 ends its turn quietly (no move on the board), its ledger stepped all the way. */
-const endTurn = (s: State, from: Partial<SeatLedger>): SeatLedger => {
-  let L: [SeatLedger, SeatLedger] = [{ ...emptyLedger(), ...from }, emptyLedger()];
-  const order = ['EndAct', 'Discard', 'Continue', 'RotPick'];
-  while (s.turnPlayer === 0 && s.phase !== 'GAME_OVER') {
-    const legal = legalActions(viewFor(s, s.actor));
-    const a = order.map((t) => legal.find((x) => x.t === t)).find(Boolean) ?? legal.find((x) => x.t !== 'Knock')!;
-    const n = apply(s, a);
-    L = stepLedger(L, s, a, n);
-    s = n;
-  }
-  return L[0];
-};
 const goal = (id: string) => {
   const d = pactById(id);
   if (d.kind !== 'goal') throw new Error(id);
@@ -67,17 +54,6 @@ const end = (id: string) => {
 
 describe('the pact-0.3 pacts', () => {
 
-  it(`CROWN: the centre held at the end of ${PACT_NUMBERS.crown} of your turns in a row`, () => {
-    const holding = position({ tiles: { '-1,1': [0, 3], '0,0': [0, 6] }, hand: [5, 6, 7] });
-    const L = endTurn(holding, { centreRun: PACT_NUMBERS.crown - 1, centreBest: PACT_NUMBERS.crown - 1 });
-    expect(L.centreRun).toBe(PACT_NUMBERS.crown);
-    expect(goal('crown').met(L, holding, 0)).toBe(true);
-    const lost = position({ tiles: { '-1,1': [0, 3], '0,0': [1, 6] }, hand: [5, 6, 7] });
-    const M = endTurn(lost, { centreRun: PACT_NUMBERS.crown - 1, centreBest: PACT_NUMBERS.crown - 1 });
-    expect(M.centreRun).toBe(0);
-    expect(goal('crown').met(M, lost, 0)).toBe(false);
-  });
-
   it(`INVADER: ${PACT_NUMBERS.invader} of your tiles at once nearer their home than yours`, () => {
     // a chain from home through the centre; five tiles already on their side
     const tiles: Record<string, [Player, number]> = { '-1,1': [0, 3], '0,0': [0, 3], '1,-1': [0, 3], '1,0': [0, 3], '0,-1': [0, 3], '1,-2': [0, 3], '0,-2': [0, 3] };
@@ -90,19 +66,23 @@ describe('the pact-0.3 pacts', () => {
     expect(goal('invader').met(home.L, home.n, 0)).toBe(false);
   });
 
-  it('HEARTH: every open cell next to your home yours at once punches it', () => {
+  it(`HEARTH: every open cell next to your home yours by your turn ${PACT_NUMBERS.hearthBy} punches it; later does not`, () => {
     const five: Record<string, [Player, number]> = { '-1,1': [0, 3], '-1,2': [0, 3], '-2,3': [0, 3], '-3,3': [0, 3], '-3,2': [0, 3] };
-    const s = position({ tiles: five, hand: [5, 6, 7] });
+    const s = position({ tiles: five, hand: [5, 6, 7], turn: PACT_NUMBERS.hearthBy });
     expect(goal('hearth').met(after(s, grow(s, 5, '0,1')).L, s, 0)).toBe(false);
     const a = after(s, grow(s, 5, '-2,1'));
     expect(a.L.ringClosed).toBe(true);
+    expect(a.L.ringClosedTurn).toBe(PACT_NUMBERS.hearthBy);
     expect(goal('hearth').met(a.L, a.n, 0)).toBe(true);
-  });
-
-  it(`NINE LIVES: ${PACT_NUMBERS.nineLives} of your tiles are 9s on the final board`, () => {
-    const nines: Record<string, [Player, number]> = { '-1,1': [0, 9], '-1,2': [0, 9], '-2,1': [0, 9] };
-    expect(end('nine-lives').held(emptyLedger(), position({ tiles: nines, hand: [5] }), 0)).toBe(true);
-    expect(end('nine-lives').held(emptyLedger(), position({ tiles: { ...nines, '-2,1': [0, 8] }, hand: [5] }), 0)).toBe(false);
+    const late = position({ tiles: five, hand: [5, 6, 7], turn: PACT_NUMBERS.hearthBy + 1 });
+    const b = after(late, grow(late, 5, '-2,1'));
+    expect(b.L.ringClosed).toBe(true);
+    expect(b.L.ringClosedTurn).toBe(PACT_NUMBERS.hearthBy + 1);
+    expect(goal('hearth').met(b.L, b.n, 0)).toBe(false);
+    // the first time it closed is what counts: closed early, opened, closed again later still punched
+    const again = after(late, grow(late, 5, '-2,1'), { ringClosed: true, ringClosedTurn: 2 });
+    expect(again.L.ringClosedTurn).toBe(2);
+    expect(goal('hearth').met(again.L, again.n, 0)).toBe(true);
   });
 
   it(`GENTLE: take at most ${PACT_NUMBERS.gentle}; the next take breaks it`, () => {

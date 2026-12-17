@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { PACTS, isPactId, pactById } from '../../src/pact/index.js';
 
 describe('the pact pool', () => {
-  it('has at least 18 pacts (owner, 2026-12-17: a pool of 18 is fine), at least four of each kind', () => {
-    expect(PACTS.length).toBeGreaterThanOrEqual(18);
+  // owner, 2026-12-17: cut the pacts where trying barely helps; "a pool of 18 is fine". The same rule
+  // later cut CROWN and OUTPOST (docs/PACT.md section 11), leaving 16.
+  it('has at least 16 pacts, at least four of each kind (so every kind can rest one a week)', () => {
+    expect(PACTS.length).toBeGreaterThanOrEqual(16);
     for (const k of ['goal', 'end', 'vow'] as const) expect(PACTS.filter((p) => p.kind === k).length, k).toBeGreaterThanOrEqual(4);
   });
 
