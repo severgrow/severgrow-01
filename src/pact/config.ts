@@ -2,7 +2,7 @@
 // (src/sim/pact-balance.ts); a change here is a rules change and bumps PACT_RULES_VERSION.
 
 /** The pact layer's rules version. A pact match records it beside the engine's own rules version. */
-export const PACT_RULES_VERSION = 'pact-0.1';
+export const PACT_RULES_VERSION = 'pact-0.2';
 
 export const PACT_CONFIG = {
   /** A gold plate that is completed pays this many times V. */
@@ -11,8 +11,6 @@ export const PACT_CONFIG = {
   goldLoss: 1,
   /** Pacts active in one week (the rest of the pool rests). Equal parts goal, end and vow. */
   activePerWeek: 12,
-  /** The turn whose end the COMEBACK pact looks at (each seat's own turn count). */
-  comebackTurn: 5,
 } as const;
 
 /** Seed streams (deriveSeed salts) of the pact layer, apart from every engine stream. */

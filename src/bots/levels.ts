@@ -444,7 +444,13 @@ const usesAny = (a: Action, ids: readonly number[]) =>
 /** A move for any knob settings (used by the levels and by the ladder's tuning runs). */
 export const chooseWithConfig = (v: View, c: LevelConfig, seed: number): Action => decideWithConfig(v, c, seed).action;
 
-export const decideWithConfig = (v: View, c: LevelConfig, seed: number): Decision => {
+/**
+ * An outside term (in points) added to every Grow-step move before the turn search: PACT's chasing
+ * bots use it for their pact (docs/PACT.md). Absent, the bot is exactly as before.
+ */
+export type ExtraTerm = (r: Scored) => number;
+
+export const decideWithConfig = (v: View, c: LevelConfig, seed: number, extra?: ExtraTerm): Decision => {
   const legal = legalActions(v);
   if (legal.length === 0) throw new Error('Bot: no legal actions');
   if (legal.length === 1) return { action: legal[0]! };
@@ -473,6 +479,7 @@ export const decideWithConfig = (v: View, c: LevelConfig, seed: number): Decisio
   let ranked: Scored[] = rankActions(v, { weights, strengthenTier: c.strengthenTier, fruitTier: c.fruitTier });
   // Rivals: their way of playing, added to every growing move before the turn search.
   if (c.style && v.phase === 'ACT') ranked = withStyle(v, c, ranked);
+  if (extra && v.phase === 'ACT') ranked = withExtra(ranked, extra);
 
   // Look one move further inside its own turn, and (level 9) at the opponent's reply.
   if ((c.lookahead > 0 || c.searchIterations > 0) && v.phase === 'ACT' && ranked[0]!.score < WEIGHTS.win / 2) {
@@ -621,6 +628,13 @@ export const styleTerm = (v: View, c: LevelConfig, r: Scored): number => {
   const f = c.style === 'siege' ? siege : fortress;
   return f(v, sim.board) - f(v, v.board);
 };
+
+/** The ranking with an outside term added to every move (decisive moves and ruled-out moves untouched). */
+const withExtra = (ranked: readonly Scored[], extra: ExtraTerm): Scored[] =>
+  ranked
+    .map((r, i) => ({ r: r.score <= NEVER / 2 || r.score >= WEIGHTS.win / 2 ? r : { ...r, score: r.score + extra(r) }, i }))
+    .sort((x, y) => y.r.score - x.r.score || x.i - y.i)
+    .map((x) => x.r);
 
 /** The ranking with each growing move's style term added (decisive moves and ruled-out moves untouched). */
 const withStyle = (v: View, c: LevelConfig, ranked: readonly Scored[]): Scored[] =>

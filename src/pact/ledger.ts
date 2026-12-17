@@ -1,15 +1,14 @@
 // The public ledger: what each seat has done so far, read from the engine's own events (eventsOf).
 // It never changes the engine's state and needs nothing the engine does not already report.
-import { coordKey, eventsOf, homeCoord, score } from '../engine/index.js';
+import { coordKey, eventsOf, homeCoord } from '../engine/index.js';
 import type { Action, Player, State } from '../engine/index.js';
-import { PACT_CONFIG } from './config.js';
-import { ringKeys } from './pool.js';
+import { PACT_NUMBERS, tilesOf } from './pool.js';
 import type { SeatLedger } from './types.js';
 
 export const emptyLedger = (): SeatLedger => ({
-  turns: 0, blooms: 0, bloomMax: 0, setBloomMax: 0, bloomTurn: 0, bloomsThatTurn: 0, twinBloom: false, firstBloomTurn: null,
-  strengthens: 0, bombs: 0, blasts: 0, takes: 0, takeHighest: 0, mostCutInOneMove: 0, firstHitTurn: null, tilesLost: 0,
-  goldInOneMove: 0, throwPileDraws: 0, highestCardPlayed: 0, enemyNextToHomeEver: false, diffAfterTurn5: null,
+  turns: 0, blooms: 0, bloomMax: 0, bloomTurn: 0, bloomsThatTurn: 0, twinBloom: false, firstBloomTurn: null,
+  strengthens: 0, bombs: 0, blasts: 0, takes: 0, goldTakes: 0, mostCutInOneMove: 0, firstHitTurn: null, tilesLost: 0,
+  goldInOneMove: 0, goldClaimed: 0, tilesByTurn3: 0, throwPileDraws: 0, highestCardPlayed: 0, highestThrown: 0,
 });
 
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
@@ -45,7 +44,6 @@ export const stepLedger = (ledger: readonly [SeatLedger, SeatLedger], before: St
         const ranks = e.cards.map((id) => rankOf(before, e.player, id));
         me.blooms++;
         me.bloomMax = Math.max(me.bloomMax, e.cards.length);
-        if (ranks.every((r) => r === ranks[0])) me.setBloomMax = Math.max(me.setBloomMax, e.cards.length);
         me.highestCardPlayed = Math.max(me.highestCardPlayed, ...ranks);
         if (me.bloomTurn === turn) me.bloomsThatTurn++;
         else {
@@ -68,7 +66,7 @@ export const stepLedger = (ledger: readonly [SeatLedger, SeatLedger], before: St
         break;
       case 'Overgrow':
         me.takes++;
-        me.takeHighest = Math.max(me.takeHighest, e.oldStrength);
+        if (before.terrain[coordKey(e.coord)] === 'rich') me.goldTakes++;
         L[e.oldOwner].tilesLost++;
         cut++;
         hit();
@@ -96,15 +94,11 @@ export const stepLedger = (ledger: readonly [SeatLedger, SeatLedger], before: St
         break;
     }
   }
+  if (action.t === 'Discard') me.highestThrown = Math.max(me.highestThrown, rankOf(before, p, action.card));
   me.mostCutInOneMove = Math.max(me.mostCutInOneMove, cut);
   me.goldInOneMove = Math.max(me.goldInOneMove, gold);
-  for (const seat of [0, 1] as const) {
-    if (!L[seat].enemyNextToHomeEver && ringKeys(after, seat).some((k) => after.board[k]?.owner === other(seat))) L[seat].enemyNextToHomeEver = true;
-  }
-  // The comeback snapshot: when this seat's COMEBACK turn ends (the turn passes, or the game ends).
-  if (turn === PACT_CONFIG.comebackTurn && me.diffAfterTurn5 === null && (after.turnPlayer !== p || after.phase === 'GAME_OVER')) {
-    me.diffAfterTurn5 = score(after, p) - score(after, other(p));
-  }
+  me.goldClaimed += gold;
+  if (turn <= PACT_NUMBERS.sprintTurn) me.tilesByTurn3 = Math.max(me.tilesByTurn3, tilesOf(after, p).length);
   return L;
 };
 

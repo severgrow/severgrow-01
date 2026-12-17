@@ -33,8 +33,6 @@ export type SeatLedger = {
   blooms: number;
   /** Most cards in one Bloom. */
   bloomMax: number;
-  /** Most cards in one Bloom of one number (a set). */
-  setBloomMax: number;
   /** The own turn of the last Bloom and how many Blooms that turn has had. */
   bloomTurn: number;
   bloomsThatTurn: number;
@@ -48,8 +46,8 @@ export type SeatLedger = {
   blasts: number;
   /** Their tiles overgrown (taken). */
   takes: number;
-  /** The strongest of their tiles this seat has overgrown (0: none). */
-  takeHighest: number;
+  /** Their tiles on gold hexes this seat has overgrown. */
+  goldTakes: number;
   /** Their tiles removed by one move of this seat: overgrown, bombed, blasted and cut off. */
   mostCutInOneMove: number;
   /** Own turn this seat first removed or took a tile of theirs (null: never). */
@@ -58,13 +56,15 @@ export type SeatLedger = {
   tilesLost: number;
   /** Most gold hexes one move of this seat newly claimed. */
   goldInOneMove: number;
+  /** Gold hexes this seat has newly claimed in all (a Grow, a Bloom or a take onto gold). */
+  goldClaimed: number;
+  /** Most tiles this seat has had on the board during its first three own turns. */
+  tilesByTurn3: number;
+  /** The highest number this seat has thrown away (0: none yet, or only Bomb cards). */
+  highestThrown: number;
   throwPileDraws: number;
   /** The highest number this seat has put on the board (a Grow, a Bloom or a Strengthen). */
   highestCardPlayed: number;
-  /** Ever an enemy tile on a hex next to this seat's home. */
-  enemyNextToHomeEver: boolean;
-  /** This seat's base score minus theirs when its 5th turn ended (null: not yet). */
-  diffAfterTurn5: number | null;
 };
 
 /** Where a seat's plate is. */

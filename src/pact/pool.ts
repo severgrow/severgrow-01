@@ -4,9 +4,8 @@
 //
 // Thresholds and values are tuned by the balance simulator (src/sim/pact-balance.ts); turns are
 // each seat's OWN turns (a match is about ten each).
-import { allNeighbors, coordKey, hexDistance, homeCoord, onBoard, parseKey, score } from '../engine/index.js';
+import { allNeighbors, coordKey, hexDistance, homeCoord, onBoard, parseKey } from '../engine/index.js';
 import type { Player, State } from '../engine/index.js';
-import { PACT_CONFIG } from './config.js';
 import type { PactInfo, SeatLedger } from './types.js';
 
 export type Progress = { have: number; need: number };
@@ -35,7 +34,6 @@ export const ringKeys = (s: State, seat: Player): string[] =>
   allNeighbors(homeCoord(seat, s.config)).filter((c) => onBoard(c, s.config)).map(coordKey).filter((k) => s.terrain[k] !== 'rock');
 
 const inRing = (s: State, ringOf: Player, owner: Player): number => ringKeys(s, ringOf).filter((k) => s.board[k]?.owner === owner).length;
-const goldHeld = (s: State, seat: Player): number => tilesOf(s, seat).filter(([k]) => s.terrain[k] === 'rich').length;
 const farthest = (s: State, seat: Player): number => {
   const home = homeCoord(seat, s.config);
   let best = 0;
@@ -43,71 +41,83 @@ const farthest = (s: State, seat: Player): number => {
   return best;
 };
 
+/** The four corner hexes between the homes (the two corners next to a home are left out). */
+export const sideCorners = (s: State): string[] => {
+  const R = s.config.boardRadius;
+  const corners = [[R, 0], [-R, 0], [0, R], [0, -R], [R, -R], [-R, R]].map(([q, r]) => ({ q: q!, r: r! }));
+  const homes = [homeCoord(0, s.config), homeCoord(1, s.config)];
+  return corners.filter((c) => homes.every((h) => hexDistance(c, h) > 1)).map(coordKey);
+};
+const cornersHeld = (s: State, seat: Player): number => sideCorners(s).filter((k) => s.board[k]?.owner === seat).length;
+
 // ---- the numbers each rule uses (one place, so the plates and the rules can never disagree) ----
 export const PACT_NUMBERS = {
   rootCutter: 6,
-  thief: 7,
-  grandBloom: 5,
-  setOf: 4,
+  thief: 10,
+  grandBloom: 4,
   harden: 3,
-  firstStrike: 3,
   goldRush: 2,
-  lowRoad: 5,
-  lowRoadTiles: 5,
+  sprintTiles: 6,
+  sprintTurn: 3,
+  lowRoad: 6,
+  lowRoadTiles: 4,
   highGround: 8,
   highGroundTiles: 4,
-  siege: 3,
-  goldVein: 3,
+  siege: 2,
   reach: 5,
   knot: 2,
   knotTiles: 6,
-  patience: 6,
-  shield: 4,
-  lowHand: 6,
+  corners: 2,
+  patience: 4,
+  lowHand: 7,
+  miser: 4,
+  truce: 4,
 } as const;
 const N = PACT_NUMBERS;
+
+const upTo = (have: number, need: number): Progress => ({ have: Math.min(have, need), need });
 
 export const PACTS: readonly PactDef[] = [
   // ------------------------------------------------------------------ GOAL: met at once
   {
     id: 'root-cutter', tree: 'Ash', name: 'ROOT CUTTER', goal: `CUT ${N.rootCutter}`, kind: 'goal', value: 4, tags: ['attack'],
     met: (me) => me.mostCutInOneMove >= N.rootCutter,
-    progress: (me) => ({ have: Math.min(me.mostCutInOneMove, N.rootCutter), need: N.rootCutter }),
+    progress: (me) => upTo(me.mostCutInOneMove, N.rootCutter),
   },
   {
-    id: 'thief', tree: 'Elm', name: 'THIEF', goal: `TAKE A ${N.thief}+`, kind: 'goal', value: 4, tags: ['attack', 'strength'],
-    met: (me) => me.takeHighest >= N.thief,
-    progress: (me) => ({ have: me.takeHighest >= N.thief ? 1 : 0, need: 1 }),
+    id: 'thief', tree: 'Elm', name: 'THIEF', goal: `TAKE ${N.thief}`, kind: 'goal', value: 4, tags: ['attack', 'strength'],
+    met: (me) => me.takes >= N.thief,
+    progress: (me) => upTo(me.takes, N.thief),
   },
   {
-    id: 'grand-bloom', tree: 'Pine', name: 'GRAND BLOOM', goal: `BLOOM ${N.grandBloom}`, kind: 'goal', value: 5, tags: ['bloom'],
+    id: 'grand-bloom', tree: 'Pine', name: 'GRAND BLOOM', goal: `BLOOM ${N.grandBloom}`, kind: 'goal', value: 3, tags: ['bloom'],
     met: (me) => me.bloomMax >= N.grandBloom,
-    progress: (me) => ({ have: Math.min(me.bloomMax, N.grandBloom), need: N.grandBloom }),
+    progress: (me) => upTo(me.bloomMax, N.grandBloom),
   },
   {
-    id: 'set-of-four', tree: 'Spruce', name: 'FOUR KIND', goal: `SET OF ${N.setOf}`, kind: 'goal', value: 4, tags: ['bloom', 'cards'],
-    met: (me) => me.setBloomMax >= N.setOf,
-    progress: (me) => ({ have: Math.min(me.setBloomMax, N.setOf), need: N.setOf }),
-  },
-  {
-    id: 'twin-bloom', tree: 'Walnut', name: 'TWIN BLOOM', goal: '2 PER TURN', kind: 'goal', value: 4, tags: ['bloom', 'cards'],
+    id: 'twin-bloom', tree: 'Walnut', name: 'TWIN BLOOM', goal: '2 PER TURN', kind: 'goal', value: 5, tags: ['bloom', 'cards'],
     met: (me) => me.twinBloom,
     progress: (me) => ({ have: me.twinBloom ? 2 : 0, need: 2 }),
   },
   {
-    id: 'harden', tree: 'Chestnut', name: 'HARDEN', goal: `STRENGTHEN ${N.harden}`, kind: 'goal', value: 3, tags: ['strength', 'defence'],
+    id: 'harden', tree: 'Chestnut', name: 'HARDEN', goal: `STRENGTHEN ${N.harden}`, kind: 'goal', value: 4, tags: ['strength', 'defence'],
     met: (me) => me.strengthens >= N.harden,
-    progress: (me) => ({ have: Math.min(me.strengthens, N.harden), need: N.harden }),
+    progress: (me) => upTo(me.strengthens, N.harden),
   },
   {
-    id: 'first-strike', tree: 'Hawthorn', name: 'FIRST STRIKE', goal: `HIT BY ${N.firstStrike}`, kind: 'goal', value: 3, tags: ['attack', 'early'],
-    met: (me) => me.firstHitTurn !== null && me.firstHitTurn <= N.firstStrike,
-    progress: (me) => ({ have: me.firstHitTurn !== null && me.firstHitTurn <= N.firstStrike ? 1 : 0, need: 1 }),
-  },
-  {
-    id: 'gold-rush', tree: 'Magnolia', name: 'GOLD RUSH', goal: `${N.goldRush} GOLD ONCE`, kind: 'goal', value: 4, tags: ['gold', 'bloom'],
+    id: 'gold-rush', tree: 'Magnolia', name: 'GOLD RUSH', goal: `${N.goldRush} GOLD ONCE`, kind: 'goal', value: 3, tags: ['gold', 'bloom'],
     met: (me) => me.goldInOneMove >= N.goldRush,
-    progress: (me) => ({ have: Math.min(me.goldInOneMove, N.goldRush), need: N.goldRush }),
+    progress: (me) => upTo(me.goldInOneMove, N.goldRush),
+  },
+  {
+    id: 'sprint', tree: 'Hazel', name: 'SPRINT', goal: `${N.sprintTiles} TILES EARLY`, kind: 'goal', value: 4, tags: ['early', 'spread'],
+    met: (me) => me.tilesByTurn3 >= N.sprintTiles,
+    progress: (me) => upTo(me.tilesByTurn3, N.sprintTiles),
+  },
+  {
+    id: 'gold-thief', tree: 'Hornbeam', name: 'GOLD THIEF', goal: 'TAKE GOLD', kind: 'goal', value: 4, tags: ['gold', 'attack'],
+    met: (me) => me.goldTakes >= 1,
+    progress: (me) => upTo(me.goldTakes, 1),
   },
   // ------------------------------------------------------------------ END: judged at a score ending
   {
@@ -121,17 +131,17 @@ export const PACTS: readonly PactDef[] = [
       const t = tilesOf(s, seat);
       return t.length >= N.lowRoadTiles && t.every(([, st]) => st <= N.lowRoad);
     },
-    progress: (_me, s, seat) => ({ have: tilesOf(s, seat).filter(([, st]) => st > N.lowRoad).length, need: 0 }),
+    progress: (_me, s, seat) => ({ have: tilesOf(s, seat).filter(([, st]) => st <= N.lowRoad).length, need: N.lowRoadTiles }),
   },
   {
     id: 'high-ground', tree: 'Holly', name: 'HIGH GROUND', goal: `${N.highGroundTiles} TILES ${N.highGround}+`, kind: 'end', value: 4, tags: ['strength', 'defence'],
     held: (_me, s, seat) => tilesOf(s, seat).filter(([, st]) => st >= N.highGround).length >= N.highGroundTiles,
-    progress: (_me, s, seat) => ({ have: Math.min(N.highGroundTiles, tilesOf(s, seat).filter(([, st]) => st >= N.highGround).length), need: N.highGroundTiles }),
+    progress: (_me, s, seat) => upTo(tilesOf(s, seat).filter(([, st]) => st >= N.highGround).length, N.highGroundTiles),
   },
   {
     id: 'siege', tree: 'Willow', name: 'SIEGE', goal: `THEIR RING ${N.siege}`, kind: 'end', value: 4, tags: ['attack', 'home'],
     held: (_me, s, seat) => inRing(s, other(seat), seat) >= N.siege,
-    progress: (_me, s, seat) => ({ have: Math.min(N.siege, inRing(s, other(seat), seat)), need: N.siege }),
+    progress: (_me, s, seat) => upTo(inRing(s, other(seat), seat), N.siege),
   },
   {
     id: 'stronghold', tree: 'Alder', name: 'STRONGHOLD', goal: 'FULL RING', kind: 'end', value: 4, tags: ['defence', 'home'],
@@ -139,27 +149,22 @@ export const PACTS: readonly PactDef[] = [
     progress: (_me, s, seat) => ({ have: inRing(s, seat, seat), need: ringKeys(s, seat).length }),
   },
   {
-    id: 'gold-vein', tree: 'Cedar', name: 'GOLD VEIN', goal: `${N.goldVein} GOLD`, kind: 'end', value: 4, tags: ['gold', 'centre'],
-    held: (_me, s, seat) => goldHeld(s, seat) >= N.goldVein,
-    progress: (_me, s, seat) => ({ have: Math.min(N.goldVein, goldHeld(s, seat)), need: N.goldVein }),
-  },
-  {
-    id: 'far-reach', tree: 'Larch', name: 'FAR REACH', goal: `REACH ${N.reach}`, kind: 'end', value: 3, tags: ['spread', 'attack'],
+    id: 'far-reach', tree: 'Larch', name: 'FAR REACH', goal: `REACH ${N.reach}`, kind: 'end', value: 4, tags: ['spread', 'attack'],
     held: (_me, s, seat) => farthest(s, seat) >= N.reach,
-    progress: (_me, s, seat) => ({ have: Math.min(N.reach, farthest(s, seat)), need: N.reach }),
+    progress: (_me, s, seat) => upTo(farthest(s, seat), N.reach),
   },
   {
-    id: 'comeback', tree: 'Fig', name: 'COMEBACK', goal: `BEHIND AT ${PACT_CONFIG.comebackTurn}`, kind: 'end', value: 5, tags: ['score'],
-    held: (me, s, seat) => me.diffAfterTurn5 !== null && me.diffAfterTurn5 < 0 && score(s, seat) > score(s, other(seat)),
-    progress: (me) => ({ have: me.diffAfterTurn5 !== null && me.diffAfterTurn5 < 0 ? 1 : 0, need: 1 }),
-  },
-  {
-    id: 'tight-knot', tree: 'Juniper', name: 'TIGHT KNOT', goal: `ALL WITHIN ${N.knot}`, kind: 'end', value: 4, tags: ['defence', 'home'],
+    id: 'tight-knot', tree: 'Juniper', name: 'TIGHT KNOT', goal: `ALL WITHIN ${N.knot}`, kind: 'end', value: 5, tags: ['defence', 'home'],
     held: (_me, s, seat) => {
       const t = tilesOf(s, seat);
       return t.length >= N.knotTiles && farthest(s, seat) <= N.knot;
     },
-    progress: (_me, s, seat) => ({ have: Math.min(N.knotTiles, tilesOf(s, seat).length), need: N.knotTiles }),
+    progress: (_me, s, seat) => upTo(tilesOf(s, seat).length, N.knotTiles),
+  },
+  {
+    id: 'compass', tree: 'Cypress', name: 'COMPASS', goal: `${N.corners} CORNERS`, kind: 'end', value: 4, tags: ['spread', 'centre'],
+    held: (_me, s, seat) => cornersHeld(s, seat) >= N.corners,
+    progress: (_me, s, seat) => upTo(cornersHeld(s, seat), N.corners),
   },
   // ------------------------------------------------------------------ VOW: broken at once
   {
@@ -175,13 +180,8 @@ export const PACTS: readonly PactDef[] = [
     broken: (me) => me.takes > 0,
   },
   {
-    id: 'ward', tree: 'Rowan', name: 'WARD', goal: 'HOME CLEAR', kind: 'vow', value: 4, tags: ['defence', 'home'],
-    broken: (me) => me.enemyNextToHomeEver,
-  },
-  {
-    id: 'untouched', tree: 'Baobab', name: 'UNTOUCHED', goal: `MAX LOSS ${N.shield}`, kind: 'vow', value: 5, tags: ['defence'],
-    broken: (me) => me.tilesLost > N.shield,
-    progress: (me) => ({ have: me.tilesLost, need: N.shield }),
+    id: 'truce', tree: 'Sycamore', name: 'TRUCE', goal: `HIT AFTER ${N.truce}`, kind: 'vow', value: 3, tags: ['attack', 'early'],
+    broken: (me) => me.firstHitTurn !== null && me.firstHitTurn < N.truce,
   },
   {
     id: 'low-hand', tree: 'Beech', name: 'LOW HAND', goal: `MAX CARD ${N.lowHand}`, kind: 'vow', value: 4, tags: ['strength', 'cards'],
@@ -192,8 +192,12 @@ export const PACTS: readonly PactDef[] = [
     broken: (me) => me.throwPileDraws > 0,
   },
   {
-    id: 'quiet-roots', tree: 'Aspen', name: 'QUIET ROOTS', goal: 'NO STRENGTHEN', kind: 'vow', value: 3, tags: ['strength'],
-    broken: (me) => me.strengthens > 0,
+    id: 'miser', tree: 'Poplar', name: 'MISER', goal: `THROW MAX ${N.miser}`, kind: 'vow', value: 3, tags: ['cards', 'strength'],
+    broken: (me) => me.highestThrown > N.miser,
+  },
+  {
+    id: 'humble', tree: 'Maple', name: 'HUMBLE', goal: 'NO GOLD', kind: 'vow', value: 4, tags: ['gold', 'centre'],
+    broken: (me) => me.goldClaimed > 0,
   },
 ];
 
