@@ -42,6 +42,8 @@ let account: { client: DuelClient; token: string; refresh: () => void } | null =
  * older save — a success or a refusal — is out of date and can never move the choice.
  */
 let saveSeq = 0;
+/** The account (token) whose owned sets the board knows, so another account never inherits them. */
+let ownedFor: string | null = null;
 
 /** The token comes from the signed-in Planet view, never from a tile or a browser-supplied owner. */
 export async function connectSkinSwitch(client: DuelClient, token: string, refresh?: () => void): Promise<void> {
@@ -59,6 +61,8 @@ export async function connectSkinSwitch(client: DuelClient, token: string, refre
     current = account = { client, token, refresh: refresh ?? (() => undefined) };
     saveSeq++;  // a save from the previous account (or session) can no longer own this switch
   }
+  // Another account never wears what the previous one owned, not even until its own answer.
+  if (ownedFor !== null && ownedFor !== token) { ownedFor = null; setSkinOwnership(null); }
   // The switch marks, and the board wears, THIS browser's own choice while the account's answer is
   // on its way, never a default that would undo a local choice the server has not stored.
   const issued = skinRevision();
@@ -76,13 +80,23 @@ export async function connectSkinSwitch(client: DuelClient, token: string, refre
   try {
     const owned = await client.ownedWorldSkins(token);
     if (account !== current || !current) return;
+    ownedFor = token;
     setSkinOwnership(owned);
   } catch {
     /* No answer: keep what we knew. */
   }
 }
 
-export function disconnectSkinSwitch(): void { account = null; saveSeq++; setSkinOwnership(null); }
+/**
+ * THE PLANET CLOSED (a match starting, the menu): its connection ends, so an answer still on its way
+ * or a save from it can no longer move the choice, but what the account OWNS stays known. Owner bug
+ * found 2026-12-17: closing the Planet used to forget it, so a bought set fell back to Garden in
+ * every match. Ownership belongs to the account; only a sign-out (below) forgets it.
+ */
+export function releaseSkinSwitch(): void { account = null; saveSeq++; }
+
+/** Signed out, or a guest: nothing paid is known to be this player's. */
+export function disconnectSkinSwitch(): void { releaseSkinSwitch(); ownedFor = null; setSkinOwnership(null); }
 
 // ---- the pane ---------------------------------------------------------------------------------
 let paneEl: HTMLElement | null = null;
