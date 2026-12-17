@@ -273,7 +273,7 @@ Twelve finishing touches, to start once D6, D7 and the final checks are done:
 7. Never lose a tap: check what already exists, Blitz first. **Done** (below).
 8. A small move before and after: card dip, tile bounce, a tree's single sway. **Done** (below).
 9. Hand-drawn Bomb and Blast frames: needs new art, the owner's call.
-10. One colour grade across all eight sets.
+10. One colour grade across all eight sets. **Tried, not shipped** (below; the owner's call).
 11. Readability check in greyscale, on a phone and at 4K, with the colour-blind board. **Done** (below).
 12. Optional evening warmth. **Done** (below).
 
@@ -420,6 +420,23 @@ Checked: practice Blitz, a tap in the hand-over drew exactly one card at the mom
 and a live Blitz duel each drew once from a tap made during the reveal. A permanent check is in the
 `blitz` browser suite. No timers or loops were added: the tap is settled at the next redraw of the
 piles and the light is a one-shot CSS fade.
+
+### Item 10, one colour grade (tried 2026-12-17, not shipped)
+
+What was tried (`.tmp-probe/grade.py`, git-ignored, run on a copy of a build, never on the source
+pictures): one adjustment for all eight sets' tiles and homes, in CIE Lab. Deep shadows lean toward
+one shared warm charcoal (the table's), the brightest tones roll off and lean toward the one warm
+light (item 3), and the loudest colours are eased by a soft knee on colour strength. Mid-tone
+lightness is untouched, so black and white reads exactly as before.
+
+What it did: little you can see. Garden's green and Void's purple calm down a little (colour
+strength 59 to 53 and 47 to 38); the other six barely move, because the sets already share one
+painter, one light and one frame. And it costs colour separation: yours against theirs dropped from
+60 to 54 (Garden against Volcano), 91 to 79 (Void against Garden), 71 to 65 (Sakura against
+Garden). A small gain in unity for a measurable loss in readability, across about 160 approved
+pictures and the Planet's atlases, so it is not baked. Pictures went to the owner. If it is wanted
+after all, the grade moves into `scripts/build-forest-ash.py` and the Planet's atlases are rebuilt
+with `scripts/build-planet-tiles.py`.
 
 ### Item 11, the readability check (done 2026-12-17)
 
