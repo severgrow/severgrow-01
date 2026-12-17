@@ -65,7 +65,7 @@ const V = (id: string) => pactById(id).value;
 describe('picking', () => {
   it('each seat picks one of the three, once; nothing is played before both have', () => {
     const ps = { ...newPact('2026-W51', 1), offer: OFFER };
-    expect(codeOf(() => pickPact(ps, 0, 'grand-bloom', false))).toBe('NOT_OFFERED');
+    expect(codeOf(() => pickPact(ps, 0, 'thief', false))).toBe('NOT_OFFERED');
     const one = pickPact(ps, 0, 'sprint', true);
     expect(codeOf(() => pickPact(one, 0, 'heartwood', false))).toBe('ALREADY_PICKED');
     const s = position({ tiles: { '-1,1': [0, 3] }, hand: [4] });
@@ -192,7 +192,7 @@ describe('Call It', () => {
     expect(canCall(ps, s, 0)).toBe(true);
     expect(canCall(ps, s, 1)).toBe(false);
     expect(codeOf(() => callIt(ps, s, 1, 'sprint'))).toBe('NOT_YOUR_TURN');
-    expect(codeOf(() => callIt(ps, s, 0, 'grand-bloom'))).toBe('NOT_OFFERED');
+    expect(codeOf(() => callIt(ps, s, 0, 'thief'))).toBe('NOT_OFFERED');
     const once = callIt(ps, s, 0, 'sprint');
     expect(codeOf(() => callIt(once, s, 0, 'heartwood'))).toBe('ALREADY_CALLED');
     const faceUp: PactState = { ...ps, seats: [ps.seats[0], { ...ps.seats[1], status: 'punched' }] };

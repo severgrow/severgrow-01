@@ -28,7 +28,7 @@ const arg = (name: string, fallback: string): string => process.argv.find((a) =>
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
 export const SEED0 = 70_000;
 
-/** What one seat's public play looks like (for reading their plate). Small whole numbers. */
+/** What one seat's public play looks like (for reading their plate). Small whole numbers (35 of them). */
 export const featuresOf = (L: SeatLedger, s: State, seat: Player): number[] => {
   const tiles = tilesOf(s, seat);
   const home = (k: string) => {
@@ -68,6 +68,17 @@ export const featuresOf = (L: SeatLedger, s: State, seat: Player): number[] => {
     cap(sideCorners(s).filter((k) => s.board[k]?.owner === seat).length, 2),
     cap(L.bestTakeStreak, 4),
     cap(L.farthestPlaced, 5),
+    L.centreTurn === null ? 0 : L.centreTurn <= 2 ? 1 : 2,
+    L.nineOnGold ? 1 : 0,
+    L.lowestCardPlayed === 0 ? 0 : L.lowestCardPlayed <= 2 ? 1 : L.lowestCardPlayed <= 3 ? 2 : 3,
+    L.cutsMade >= 3 ? 2 : L.cutsMade >= 1 ? 1 : 0,
+    cap(tiles.filter(([, st]) => st < 4).length, 3),
+    cap(tilesOf(s, other(seat)).filter(([k]) => {
+      const [q, r] = k.split(',').map(Number) as [number, number];
+      const h = seat === 0 ? [-2, 2] : [2, -2];
+      const dq = q - h[0]!, dr = r - h[1]!;
+      return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2 <= 2;
+    }).length, 3),
   ];
 };
 
