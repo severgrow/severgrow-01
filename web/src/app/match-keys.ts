@@ -116,6 +116,8 @@ export type MatchKeysHooks = {
   replaySpeed: number;
   resultAdvance: boolean;
   readonly revealWaitNotice: () => void;
+  /** Keep a D/T press on a shut pile while the opponent's turn is on screen (app/held-tap.ts). */
+  readonly holdTap: (pile: 'deck' | 'discard') => boolean;
   readonly save: () => boolean | undefined;
   readonly saveSettings: () => boolean;
   readonly session: Session | null;
@@ -718,7 +720,8 @@ export function mountMatchKeys(app: MatchKeysHooks) {
     const playKey = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' ? null : playKeyAction(e);
     if (playKey) {
       labelPlayKeys();
-      pressPlayKey(playKey);
+      // A shut pile during the opponent's turn keeps the key press for a moment (app/held-tap.ts).
+      if (!pressPlayKey(playKey) && !e.repeat && (playKey === 'deck' || playKey === 'discard')) app.holdTap(playKey);
       return;
     }
     if (target.id !== 'board') return;

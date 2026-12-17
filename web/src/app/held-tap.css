@@ -1,0 +1,30 @@
+/* NEVER LOSE A TAP (app/held-tap.ts, owner 2026-12-16). A pile tapped while the opponent's turn is
+   still on screen answers "heard you": it lifts out of its dim and wears the cockpit's own light
+   (--fa-light, the same light the Draw step's piles wear), and both fade on their own over the hold
+   (HELD_TAP_MS, 1.5 s). If the turn opens inside the hold, the draw plays and the pile's usual Draw
+   light takes over; if not, the light has already gone. OPACITY only: the shadow is painted once on
+   its own layer and never animated, nothing moves (so Reduce motion keeps it), and nothing loops.
+   Two keyframe names for one light: a second tap swaps the name, which restarts the fade. Each is
+   written in full (a name set on its own could inherit an endless count: web/tests/idle-sleep.test.ts). */
+:is(#deck, #discard)[data-tap-held] .pile-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 5.9% / 4.2%;
+  pointer-events: none;
+  box-shadow:
+    0 0 12px 2px color-mix(in srgb, var(--fa-light, #f2ede4) 48%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--fa-light, #f2ede4) 36%, transparent);
+  opacity: 0;
+  animation: held-tap-light-a 1500ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+:is(#deck, #discard)[data-tap-held='b'] .pile-card::after { animation: held-tap-light-b 1500ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
+@keyframes held-tap-light-a { from { opacity: 1; } to { opacity: 0; } }
+@keyframes held-tap-light-b { from { opacity: 1; } to { opacity: 0; } }
+
+/* The dimmed pile comes up to meet the tap and settles back to its own dim (the open keyframe ends
+   on whatever the pile's opacity is in that layout). */
+:is(#deck, #discard)[data-tap-held].dim { animation: held-tap-lift-a 1500ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
+:is(#deck, #discard)[data-tap-held='b'].dim { animation: held-tap-lift-b 1500ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
+@keyframes held-tap-lift-a { from { opacity: 0.92; } }
+@keyframes held-tap-lift-b { from { opacity: 0.92; } }

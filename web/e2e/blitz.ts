@@ -218,6 +218,72 @@ try {
   }, undefined, { timeout: 30000 });
   check(true, 'the next turn starts with a fresh 21 s');
   check(JSON.stringify(await page.evaluate(() => localStorage.getItem('severgrow.blitz.v1'))) === 'null', 'a timeout records nothing on the ladder');
+
+  // NEVER LOSE A TAP (AAA pass item 7, owner 2026-12-16; app/held-tap.ts). The Draw pile tapped ONCE
+  // while the bot's last move is still on screen (the turn is already mine, the pile still shut):
+  // the pile answers at once, and the draw plays by itself the instant the turn opens. Exactly one
+  // card, never two. A tap made long before the turn opens is let go: the turn waits for me.
+  {
+    const g = (fn: string) => page.evaluate(fn);
+    const myTurnBy = async () => {
+      await g(`(() => { const g = window.__severgrow; const d = g.legal().find(a => a.t === 'Draw'); return d && g.playFor(d, 0); })()`);
+      await page.waitForFunction(() => !(window as any).__severgrow.busy(), undefined, { timeout: 20000 });
+      for (let k = 0; k < 4; k++) {
+        const step = await g(`(() => { const g = window.__severgrow; const t = g.legal().find(a => a.t === 'Discard') ?? g.legal().find(a => a.t === 'EndAct'); return t ? (g.playFor(t, 0), t.t) : null; })()`);
+        if (step === 'Discard') return;
+        await page.waitForFunction(() => !(window as any).__severgrow.busy(), undefined, { timeout: 20000 });
+      }
+      throw new Error('could not finish my turn');
+    };
+    const hand = () => page.evaluate(() => (window as any).__severgrow.state().hands[0].length as number);
+    const tapDeck = async () => {
+      const box = (await page.locator('#deck').boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    await page.waitForFunction(() => { const g = (window as any).__severgrow; const s = g.state(); return s.actor === 0 && s.phase === 'DRAW' && !g.busy(); }, undefined, { timeout: 30000 });
+    await myTurnBy();
+    await page.waitForFunction(() => { const g = (window as any).__severgrow; const s = g.state(); return s.actor === 0 && s.phase === 'DRAW' && g.busy(); }, undefined, { timeout: 30000, polling: 16 });
+    const before = await hand();
+    const shut = await page.evaluate(() => (document.getElementById('deck') as HTMLButtonElement).disabled);
+    await tapDeck();
+    const lit = await page.evaluate(() => document.getElementById('deck')!.dataset.tapHeld ?? null);
+    check(shut && lit !== null, `a Draw-pile tap during the hand-over is heard: the shut pile lights (${lit})`);
+    await page.waitForFunction(() => { const s = (window as any).__severgrow.state(); return s.actor === 0 && s.phase !== 'DRAW'; }, undefined, { timeout: 3000 });
+    await page.waitForFunction(() => !(window as any).__severgrow.busy(), undefined, { timeout: 20000 });
+    const after = await page.evaluate(() => ({ hand: (window as any).__severgrow.state().hands[0].length as number, lit: document.getElementById('deck')!.dataset.tapHeld ?? null, b: (window as any).__severgrow.blitz() }));
+    check(after.hand === before + 1, `the held tap draws exactly one card when the turn opens (${before} -> ${after.hand})`);
+    check(after.lit === null && after.b.side === 'mine' && after.b.clock?.running, 'the light is gone and my clock runs from the opening, as before');
+
+    // Early: a tap right after my throw, while the bot is still to move. The page itself notes when
+    // the tap landed and when the pile opened; the rule is exact either way: the draw plays when the
+    // pile opened inside the hold (the bot moved fast) and the turn waits for me when it did not.
+    await myTurnBy();
+    await page.evaluate(() => {
+      const w = window as any;
+      const deck = document.getElementById('deck') as HTMLButtonElement;
+      w.__heldEarly = { tap: -1, open: -1 };
+      document.addEventListener('pointerdown', () => { w.__heldEarly.tap = performance.now(); }, { capture: true, once: true });
+      const watch = new MutationObserver(() => {
+        if (!deck.disabled && w.__heldEarly.open < 0) { w.__heldEarly.open = performance.now(); watch.disconnect(); }
+      });
+      watch.observe(deck, { attributes: true, attributeFilter: ['disabled'] });
+    });
+    const handBefore = await hand();
+    await tapDeck();
+    const earlyLit = await page.evaluate(() => document.getElementById('deck')!.dataset.tapHeld ?? null);
+    check(earlyLit !== null, 'an early tap lights the pile too');
+    await page.waitForFunction(() => (window as any).__heldEarly.open >= 0, undefined, { timeout: 30000, polling: 16 });
+    await page.waitForTimeout(400);
+    const early = await page.evaluate(() => {
+      const w = window as any;
+      const s = w.__severgrow.state();
+      return { waited: Math.round(w.__heldEarly.open - w.__heldEarly.tap), actor: s.actor as number, phase: s.phase as string, hand: s.hands[0].length as number };
+    });
+    const drew = early.actor === 0 && early.phase !== 'DRAW';
+    if (Math.abs(early.waited - 1500) < 60) console.log(`  (the pile opened ${early.waited} ms after the tap, on the edge of the hold: not checked)`);
+    else if (early.waited > 1500) check(!drew && early.hand === handBefore, `a tap ${early.waited} ms before the turn opened is let go: the turn waits for me`);
+    else check(drew && early.hand === handBefore + 1, `the bot moved fast (${early.waited} ms): the early tap was inside the hold and drew exactly one card`);
+  }
   noErrors(page);
   await page.close();
 

@@ -270,9 +270,29 @@ Twelve finishing touches, to start once D6, D7 and the final checks are done:
 4. A card lifts with a real shadow when picked.
 5. Light moving over a card under the mouse (foil sheen; hover only).
 6. The Planet's sun follows the real clock.
-7. Never lose a tap: check what already exists, Blitz first.
+7. Never lose a tap: check what already exists, Blitz first. **Done** (below).
 8. A small move before and after: card dip, tile bounce, a tree's single sway.
 9. Hand-drawn Bomb and Blast frames: needs new art, the owner's call.
 10. One colour grade across all eight sets.
 11. Readability check in greyscale, on a phone and at 4K, with the colour-blind board.
 12. Optional evening warmth.
+
+### Item 7, never lose a tap (done 2026-12-17)
+
+What we found first (practice Blitz, 390x844, `.tmp-probe/tap-audit.ts`): a tap on the Draw pile
+while the opponent's turn was still on screen did nothing at all, with no sign it was heard. The
+worst moment was the hand-over: for about 1.2 s the turn is already yours but the board is still
+showing their last move, and the pile ignored you. Online it is the same while their turn is
+revealed, and in a live Blitz duel that time is on your own clock.
+
+What it does now (`web/src/logic/held-tap.ts`, `web/src/app/held-tap.ts`): a tap on either pile in
+that window is kept for 1.5 s. The pile lights softly to say "heard you" (the Draw step's own light,
+fading by itself), and the draw plays the instant your turn opens. Their turn is never cut short. A
+tap made earlier than that is let go and the turn waits for you as before. The D and T keys work the
+same way. Lessons, watching a game, an open sheet, a pause and the opening ritual are left alone.
+
+Checked: practice Blitz, a tap in the hand-over drew exactly one card at the moment the clock started
+(4 of 4 turns, touch and the D key); early taps lit the pile and drew nothing; online, an async duel
+and a live Blitz duel each drew once from a tap made during the reveal. A permanent check is in the
+`blitz` browser suite. No timers or loops were added: the tap is settled at the next redraw of the
+piles and the light is a one-shot CSS fade.

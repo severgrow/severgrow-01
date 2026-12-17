@@ -1,7 +1,7 @@
 // first: the release channel (the test copy keeps its own storage)
 import { signInGate } from './accounts/sign-in-gate.js';
 import { IS_TEST, IS_FUTA04, FEATURES } from './channel.js';
-import { confirmedTurn, moveTappable, mountTurnRim } from './player/turn-rim.js';
+import { confirmedTurn, moveTappable, mountTurnRim, type TapAvailability } from './player/turn-rim.js';
 import { mountOpponentBreath } from './juice-plus/opponent-breath.js';
 import { juicePlusOn } from './juice-plus/switch.js';
 import { mountStartupReveal } from './player/startup.js';
@@ -152,6 +152,7 @@ import { mountBackdropGate, onBackdropChange } from './ui/render-gate.js';
 import { $, BOT, HUMAN, freshCoach, store } from './app/shared.js';
 import type { AnimMark, BotPlan, CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
 import { mountCampaignScreen } from './app/campaign-screen.js';
+import { mountHeldTap } from './app/held-tap.js';
 import { mountFinish } from './app/finish.js';
 import { mountMenuKeys } from './app/menu-keys.js';
 import { mountMatchKeys } from './app/match-keys.js';
@@ -478,10 +479,10 @@ const publishTurnRim = mountTurnRim(document.body, juicePlusOn() ? mountOpponent
  * `onlineGateShut()` is the reveal gate (`isRevealing && !finished`), which is already closed the
  * instant an enemy turn's events land. It is called only from state transitions, never a timer.
  */
-function moveTappableNow(): boolean {
+function tapAvailability(): TapAvailability {
   const os = isOnlineDuel() ? getOnlineSession() : null;
   const snap = os?.driver.snapshot() ?? null;
-  return moveTappable({
+  return {
     // `actor`, not `turnPlayer`: ROT_PICK hands the tap to the other seat.
     actor: snap ? snap.view.actor : session?.state.actor ?? null,
     me: snap ? snap.seat : HUMAN,
@@ -491,8 +492,27 @@ function moveTappableNow(): boolean {
     ritualHold: pregameHold || isStarterRitualPlaying(),
     covered: !!openSheet || tutorialGate?.mode() === 'busy',
     paused,
-  });
+  };
 }
+function moveTappableNow(): boolean {
+  return moveTappable(tapAvailability());
+}
+// Never lose a tap (app/held-tap.ts): a pile tapped while the opponent's turn is still on screen is
+// held for a moment and plays the instant the turn opens. It reads the same answer as the rim above.
+const heldTap = mountHeldTap({
+  // Online the page rebuilds its Session at every server update; the duel itself is the match.
+  match: () => (isOnlineDuel() ? getOnlineSession() : session),
+  moment: () => {
+    const a = tapAvailability();
+    return {
+      playing: !!session && !$('game').hidden && a.phase !== null && a.phase !== 'GAME_OVER',
+      lesson: !!coach.tutorial || !!lessonActive(),
+      watching: !!watching,
+      covered: a.covered || a.paused || a.ritualHold,
+      theirTurnShowing: a.actor !== a.me || !a.inputOpen,
+    };
+  },
+});
 /**
  * ONE publication of the board rim for every mode (offline practice/campaign/lessons, online
  * duels, online Blitz, live duels — they all run this page and this board). Offline reads the live
@@ -1503,7 +1523,7 @@ const {
   freeTurnGuideNow, guidanceOff, onboardingActive, hideOnboardingWindow, theirHomeState,
 } = mountRender({
   autoAdvance, board, checkOverlap, clearFreePlayBulbNudge, currentAdvice, prefetchAdvice, drawCombo: () => drawCombo(), feedCamera,
-  renderCoach: (...a) => renderCoach(...a), renderCosts, renderHand: (...a) => renderHand(...a), renderPiles: (...a) => renderPiles(...a), syncFreePlayBulbNudge, syncTurnRim,
+  renderCoach: (...a) => renderCoach(...a), renderCosts, renderHand: (...a) => renderHand(...a), renderPiles: (...a) => { renderPiles(...a); heldTap.settle(); }, syncFreePlayBulbNudge, syncTurnRim,
   syncTutorialChrome, timeScale,
   alignDrawPiles: () => alignDrawPiles(),
   applyLayout: () => applyLayout(),
@@ -1944,7 +1964,7 @@ mountMatchKeys({
   flyBack, hideGameOver, humanPlay, motion, myTurn, onCardTap, onHexTap, onlineReveal, openFinishResult,
   openReplayForFinish, paintDraw, pill, pump, randomSeed, refreshBoardDrag, rememberRemoved, render,
   replayLastTurn, revealWaitNotice, save, saveSettings, setGoExtrasOpen, sheet, showScreen, sound,
-  startBlitzMatch, startCampaignLevel, startGame, tearDownOnlineDuel, timeScale, toggleLessonRepeat,
+  holdTap: (pile) => heldTap.hold(pile), startBlitzMatch, startCampaignLevel, startGame, tearDownOnlineDuel, timeScale, toggleLessonRepeat,
   trySkipBloomToThrow, undoMove,
   get blitz() { return blitz; },
   get blitzMatch() { return blitzMatch; },
