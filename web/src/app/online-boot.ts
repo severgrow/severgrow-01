@@ -33,6 +33,7 @@ import { outcomeCue } from '../player/outcome-light.js';
 import { replayedByOpponent } from '../player/replay-display.js';
 import type { BoardView } from '../ui/board.js';
 import type { Sound } from '../ui/sound.js';
+import { setCampaignSkins, setPracticeOpponent } from '../ui/skinChoice.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { CoachProgress, OnlineLobbyCtl } from './shared.js';
 import type { ReadableMoves } from '../readable/board-cues.js';
@@ -273,6 +274,10 @@ export function mountOnlineBoot(app: OnlineBootHooks) {
         app.campaignLevel = null;
         app.tutorialReplay = false;
         app.campaignReplay = false;
+        // Nor a practice game: its opponent wears your set's rival, never the last practice game's
+        // random set (ui/practice-skin.ts; web/tests/board-one-set.test.ts).
+        setPracticeOpponent(null);
+        setCampaignSkins(null);
         syncSessionFromOnline(true);
         if (app.session) {
           board.setup(app.session.state.config, app.session.state.terrain, theme().style, look(), theme().id);

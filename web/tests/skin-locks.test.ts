@@ -187,6 +187,39 @@ describe('the picker shows the locks, and says how to get each set', () => {
     switchModule.disconnectSkinSwitch();
     expect(model.planetSkinOpen('cap'), 'signed out: the account\'s sets are not known here').toBe(false);
   });
+  // FOUND BY THE READABILITY CHECK (AAA item 11, 2026-12-17): leaving the Planet used to sign the
+  // switch out, which forgot what the account owns, so a player who bought Sakura started every match
+  // on Garden. Ownership belongs to the account, not to the Planet being open.
+  it('closing the Planet keeps the account\'s sets: the next match wears them', async () => {
+    const { switchModule, model } = await load();
+    const client = { worldSkin: vi.fn(async () => null), ownedWorldSkins: vi.fn(async () => ({ owned: ['forest', 'ash', 'sakura'], enforced: false })) };
+    model.chooseSkin({ mine: 'sakura' });
+    await switchModule.connectSkinSwitch(client as unknown as Parameters<typeof switchModule.connectSkinSwitch>[0], 'tok');
+    expect(model.gameSkinOpen('sakura')).toBe(true);
+    switchModule.releaseSkinSwitch();
+    expect(model.gameSkinOpen('sakura'), 'the Planet closed, the account did not change').toBe(true);
+    expect(model.boardSidesFor(null)[0], 'the board wears the bought set').toBe('sakura');
+    switchModule.disconnectSkinSwitch();
+    expect(model.gameSkinOpen('sakura'), 'signed out: forgotten').toBe(false);
+  });
+  it('another account never wears the previous account\'s sets, even before its own answer', async () => {
+    const { switchModule, model } = await load();
+    const owner = { worldSkin: vi.fn(async () => null), ownedWorldSkins: vi.fn(async () => ({ owned: ['forest', 'ash', 'cap'], enforced: false })) };
+    await switchModule.connectSkinSwitch(owner as unknown as Parameters<typeof switchModule.connectSkinSwitch>[0], 'tok');
+    switchModule.releaseSkinSwitch();
+    expect(model.gameSkinOpen('cap')).toBe(true);
+    // The next account's answers never arrive: what it owns is unknown, so nothing paid is open.
+    const pending = { worldSkin: vi.fn(() => new Promise<null>(() => {})), ownedWorldSkins: vi.fn(() => new Promise<null>(() => {})) };
+    void switchModule.connectSkinSwitch(pending as unknown as Parameters<typeof switchModule.connectSkinSwitch>[0], 'other-tok');
+    expect(model.gameSkinOpen('cap')).toBe(false);
+  });
+  it('the Planet closing releases the switch; only a sign-out forgets ownership', async () => {
+    const { readFileSync } = await import('node:fs');
+    const view = readFileSync(new URL('../src/online/world-view.ts', import.meta.url), 'utf8');
+    const close = view.slice(view.indexOf('  close(instant = false) {'), view.indexOf('  close(instant = false) {') + 400);
+    expect(close).toContain('releaseSkinSwitch();');
+    expect(close).not.toContain('disconnectSkinSwitch();');
+  });
 });
 
 describe('the profile says "Skin: Sakura"', () => {

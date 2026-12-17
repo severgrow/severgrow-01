@@ -177,7 +177,8 @@ export const TERRITORY_BASE_COLOUR: Record<TerritoryId, string> = {
   forest: '#315321', ash: '#302c2c', water: '#173a52', toxic: '#2b2a1c',
   cap: '#1e4a43', dune: '#c47a35', sakura: '#9a3a52', void: '#2a1650',
 };
-export const faBaseColour = (owner: 0 | 1) => TERRITORY_BASE_COLOUR[sides[owner]];
+/** A board passes the pair it was set up with (ui/defaultArtBoard.ts), so it never mixes two choices. */
+export const faBaseColour = (owner: 0 | 1, pair: readonly [TerritoryId, TerritoryId] = sides) => TERRITORY_BASE_COLOUR[pair[owner]];
 
 /**
  * The planet's tile atlas, uploaded once when the shared Planet opens: all eight sets in a
@@ -284,8 +285,8 @@ export const faVariants = (keys: Iterable<string>): FaVariants => {
 };
 
 /** The picture for a tile: its home, or its owner's ground in the cell's variant. */
-export const faTileSprite = (v: FaVariants, key: string, owner: 0 | 1, root: boolean): FaSprite => {
-  const t = TERRITORIES[sides[owner]];
+export const faTileSprite = (v: FaVariants, key: string, owner: 0 | 1, root: boolean, pair: readonly [TerritoryId, TerritoryId] = sides): FaSprite => {
+  const t = TERRITORIES[pair[owner]];
   if (root) return t.home;
   return t.tiles[v.tile.get(key) ?? 0]!;
 };

@@ -1,7 +1,7 @@
 import type { DuelClient } from '../../../server/src/client.js';
 import { shouldReportFailure } from './blips.js';
 import type { WorldMapPayload } from '../../../server/src/protocol.js';
-import { connectSkinSwitch, disconnectSkinSwitch } from './skin-switch.js';
+import { connectSkinSwitch, disconnectSkinSwitch, releaseSkinSwitch } from './skin-switch.js';
 import { planetSkinFor } from '../ui/skinChoice.js';
 import type { SeedWallet, WorldChallengeWire, WorldChallengesPayload, WorldDispute } from '../../../server/src/seeds/types.js';
 import { threatenedCell } from './challenge-view.js';
@@ -1026,7 +1026,8 @@ export class WorldView {
   freezeMenuPreview(on: boolean) { if (this.menuPreview) this.planet?.freeze(on); }
 
   close(instant = false) {
-    disconnectSkinSwitch();
+    // The Planet's connection ends here; what the account owns does not (online/skin-switch.ts).
+    releaseSkinSwitch();
     // A tile selection belongs to this visit. Clear both the retained globe highlight and its
     // action bar before handing the planet back to the menu; camera memory is independent.
     if (this.selected !== null) this.deselect();
