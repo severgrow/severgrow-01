@@ -441,7 +441,9 @@ transition and the hand's designed Throw breath are reported, not changed.
 `web/e2e/online-lobby-check.ts` measured the wordmark→buttons slot on `.menu-inner` after that group
 moved into `.menu-stack`, so it could not see the beta line it exists to guard. Both now measure the
 current structure (the same intent, stronger). `hand-life`'s final Speed Off assertion remains the
-documented pre-existing failure; every breath/reduce-motion check before it passes.
+documented pre-existing failure; every breath/reduce-motion check before it passes. (2026-12-17: it
+expected Speed, removed from Settings on 2026-10-23, to still work; it now pins that a saved Speed Off
+is ignored.)
 
 ## 2026-11-02 — Transactional mail wears the brand, and lives in the repo
 

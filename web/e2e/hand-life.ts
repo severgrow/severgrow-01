@@ -7,7 +7,8 @@
 //   it adds no layout shift (the hand's box and the page's scroll size never change),
 //   it starts no requestAnimationFrame loop while idle,
 //   it pauses under a finger and when the tab is hidden, and resumes in place,
-//   and Reduce motion / Speed Off leave the hand completely still.
+//   Reduce motion leaves the hand completely still,
+//   and an old saved Speed Off is ignored: Speed left the player's Settings (owner, 2026-10-23).
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
@@ -223,12 +224,18 @@ try {
     await page.close();
   }
 
-  console.log('\nSpeed Off — no motion at all:');
+  // Speed left the player's Settings on 2026-10-23 (owner: "settings is just essentials"); on these
+  // channels parseSettings keeps only the essentials, so a Speed Off saved before then can never
+  // leave a player on an option they cannot reach. The hand then breathes as at normal speed.
+  // Reduce motion, above, is the player's way to keep it still. (This check used to expect the
+  // removed option to still work, and was recorded as a known failure until 2026-12-17.)
+  console.log('\nAn old saved Speed Off is ignored (Speed is not a player setting here):');
   {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await installSettings(page, settings(false, 'skip'));
     await startGame(page);
-    check(!(await breath(page)).breathing, 'speed off: the hand does not breathe');
+    const b = await breath(page);
+    check(b.breathing && b.running > 0, 'old speed off: ignored, the hand breathes as at normal speed');
     await page.close();
   }
 

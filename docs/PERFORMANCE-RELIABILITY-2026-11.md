@@ -1936,6 +1936,10 @@ was not changed.
 
 **Found, not caused by this pass.** The by-hand suite `hand-life` fails "speed off: the hand does not
 breathe" on this build and identically on the build before it.
+*Resolved 2026-12-17:* not a game fault. Speed left the player's Settings on 2026-10-23 (owner:
+"settings is just essentials"), so a saved Speed Off is ignored on these channels and the hand
+breathes as at normal speed; the check expected the removed option. It now pins that rule (52 checks
+pass). Reduce motion, the setting players have, still leaves the hand completely still.
 
 **Not measured.** A real phone (the saving is in page work, which a phone pays in battery and heat as
 well as in frames; the size of it there is an expectation). WebKit's own cost: Safari was checked for
