@@ -186,6 +186,22 @@ export class Sound {
   private fillScheduled = false;
   /** `?sound=debug`: told about every cue as it plays (ui/sound-debug.ts). Nothing listens otherwise. */
   onCue: ((entry: SoundCueLog & { name?: string; theirs?: boolean }) => void) | null = null;
+  /** Where the cues played right now come from, left to right (ui/stereo.ts; 0 is the centre). */
+  private spot = 0;
+
+  /**
+   * STEREO (AAA pass item 1): the cues `play` makes are heard from `pan` (ui/stereo.ts), and only
+   * those: the place belongs to this one call and comes back afterwards, even if `play` throws.
+   */
+  from<T>(pan: number, play: () => T): T {
+    const was = this.spot;
+    this.spot = Number.isFinite(pan) ? pan : 0;
+    try {
+      return play();
+    } finally {
+      this.spot = was;
+    }
+  }
 
   /** Call from a user gesture: creates the audio context, bakes the first click, fills the bank. */
   /**
@@ -593,7 +609,7 @@ export class Sound {
     const rec = this.rec;
     if (!rec || !this.allowed(cue)) return;
     const ctx = this.ctx;
-    if (!ctx || !rec.play(name, opts)) return;
+    if (!ctx || !rec.play(name, this.spot && opts.pan === undefined ? { ...opts, pan: this.spot } : opts)) return;
     // the music makes room: a small dip for a sound, a step back for the length of a big moment
     const back = STEP_BACK[name];
     if (back) this.music?.duck(back);

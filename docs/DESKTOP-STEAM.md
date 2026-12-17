@@ -264,7 +264,7 @@ PLAY, Settings, a match and the pause menu, every key reached with Tab):
 
 Twelve finishing touches, to start once D6, D7 and the final checks are done:
 
-1. Stereo sound: a sound comes from where it happens on the board.
+1. Stereo sound: a sound comes from where it happens on the board. **Done** (below).
 2. Smooth on 4K and 144 Hz: the Planet's drawing pixels get a cap. **Done in D7.**
 3. One light for everything: shadows and highlights agree on one direction.
 4. A card lifts with a real shadow when picked.
@@ -276,6 +276,27 @@ Twelve finishing touches, to start once D6, D7 and the final checks are done:
 10. One colour grade across all eight sets.
 11. Readability check in greyscale, on a phone and at 4K, with the colour-blind board.
 12. Optional evening warmth.
+
+### Item 1, stereo sound (done 2026-12-17)
+
+A sound now comes from where it happens. A tile growing on the left of the board is heard a little
+to the left; Bomb and Blast come from their target; a Bloom's ring comes from the middle of its
+shape; each hex you paint is heard from that hex; your draw comes from the pile you took it from,
+and your throw lands on the discard pile's side. The opponent's throw uses the same place. Keys,
+menus, cards in the hand and the music stay in the middle.
+
+How (`web/src/ui/stereo.ts`, `Sound.from`, `RecordedFx.play`): the position on the board, or on
+the screen for the piles, becomes a pan of at most 0.35 either way, so it is a hint rather than a
+jump, and on a phone held close it never pulls a sound fully into one ear. The board position comes
+from the board's own sums, so no layout is read. A centred sound builds nothing extra; a placed one
+adds one small stereo node in front of its usual path, released when the sound ends. Where a browser
+has no stereo node, sounds simply play centred.
+
+Checked: a practice match with sound on (`.tmp-probe/stereo-probe.ts`, 13 turns): 121 placed
+sounds, spread from -0.35 to +0.35 over 22 positions; menu sounds made none. Audio nodes left after
+each quiet moment: 32 to 34, the same as before stereo (33), and every stereo node was released. The
+iPhone engine (WebKit) made them the same way. `audio-resource-soak` stays flat at 20 to 21 nodes;
+`sound-bank`, `music`, `tap-budget` and the full unit run pass.
 
 ### Item 7, never lose a tap (done 2026-12-17)
 

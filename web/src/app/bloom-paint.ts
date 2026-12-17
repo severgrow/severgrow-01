@@ -28,6 +28,7 @@ import { getOnlineSession, isOnlineDuel } from '../online/duel-runtime.js';
 import type { createTheirsDim } from '../player/replay-display.js';
 import { S } from '../ui/board.js';
 import type { BoardView } from '../ui/board.js';
+import { boardPan } from '../ui/stereo.js';
 import { anim } from '../ui/effects.js';
 import { pulseLandmark } from '../ui/landmarks.js';
 import { vibrate } from '../ui/sound.js';
@@ -202,11 +203,12 @@ export function mountBloomPaint(app: BloomPaintHooks) {
   }
 
   /** A soft rising tick and a light haptic for each hex added (Sound and Vibration toggles). */
-  function drawTick(i: number) {
+  function drawTick(i: number, key?: string) {
     // the sketch hums the tune this Bloom will play when it lands (logic/sound-play.ts)
     const tiles = drawCombo()?.n ?? i + 1;
     const settings = app.settings;
-    if (settings.sound) sound.paint(i, bloomTuneNow(HUMAN, tiles)[i]);
+    // Stereo (ui/stereo.ts): the hex just painted is heard from where it sits on the board.
+    if (settings.sound) sound.from(key ? boardPan(board.boardKeys, key) : 0, () => sound.paint(i, bloomTuneNow(HUMAN, tiles)[i]));
     // juice-plus 8 (/test only): the hex that completes the shape resolves it (juice-plus/paint-resolve.ts)
     const done = juicePlusOn() ? paintResolve(i, tiles, bloomTuneNow(HUMAN, tiles)) : null;
     if (done && settings.sound) sound.paintDone(done.step, PAINT_RESOLVE.delayS, PAINT_RESOLVE.gain);
@@ -280,7 +282,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
       if (app.draw.desk.phase === 'live' && r.desk.phase === 'live' && key !== app.draw.desk.start && drawStarts(c, app.draw.reverse).has(key) && !deskShape(v, c, r.desk, app.draw.reverse).action) {
         app.draw = { ...app.draw, desk: { phase: 'live', start: key, hover: key }, shape: [] };
       } else app.draw = { ...app.draw, desk: r.desk, shape: [] };
-      if (r.desk.phase === 'live' && app.draw.desk.phase === 'live') { app.draw.mouseLast = app.draw.ptr?.start ?? null; drawTick(0); }
+      if (r.desk.phase === 'live' && app.draw.desk.phase === 'live') { app.draw.mouseLast = app.draw.ptr?.start ?? null; drawTick(0, app.draw.desk.start); }
       paintDraw();
       return;
     }
@@ -291,7 +293,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
       return;
     }
     const next = paintTap(c, app.draw.shape, key, app.draw.reverse);
-    if (next.length > app.draw.shape.length) drawTick(next.length - 1);
+    if (next.length > app.draw.shape.length) drawTick(next.length - 1, next.at(-1));
     else if (next.length === app.draw.shape.length && !app.draw.shape.includes(key)) {
       // The shape did not change. Say why (or at least that this hex cannot come next) — a finger
       // that gets no answer reads as "painting is broken", which is exactly what the two-phone
@@ -392,7 +394,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
         // Legal start under the finger replaces any auto-planted natural start so the drag path
         // is not backtracked when it crosses that planted hex (board touch-drag Bloom commit).
         const next = paintDragBegin(c, app.draw.shape, ptr.downKey, app.draw.reverse);
-        if (next.length && next.join('|') !== app.draw.shape.join('|')) drawTick(next.length - 1);
+        if (next.length && next.join('|') !== app.draw.shape.join('|')) drawTick(next.length - 1, next.at(-1));
         app.draw = { ...app.draw, shape: next, msg: null };
       }
       // only hexes the finger moves INTO count (fast swipes are sampled so none is skipped)
@@ -409,7 +411,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
       for (const k of entered) {
         const next = paintEnter(c, shape, k, app.draw.reverse);
         if (next.length > shape.length) {
-          drawTick(next.length - 1);
+          drawTick(next.length - 1, next.at(-1));
           msg = null;
           shape = next;
           continue;
@@ -633,7 +635,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
       pinCard(app.inspectKey === key && app.cardPinned ? null : key);
       return;
     }
-    sound.hexSelect();
+    sound.from(boardPan(board.boardKeys, key), () => sound.hexSelect());
     // An opponent tile the picked card cannot take (or any opponent tile with nothing picked)
     // opens its tile card, which offers "Use Fruit card". The picked card stays picked.
     if (app.session.view.phase === 'ACT' && hexTapIntent(app.session.view, app.session.legal, app.session.sel, key) === 'tilecard') {
@@ -663,7 +665,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
   /** Futa04 idle touch response. Never select a tile or change the session. */
   function boinkTile(key: string) {
     if (!app.session?.view.board[key]) return;
-    sound.hexSelect();
+    sound.from(boardPan(board.boardKeys, key), () => sound.hexSelect());
     if (document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const tile = app.session.view.board[key]?.root
       ? board.homeEls.find(home=>home.dataset.key === key) : board.tile(key);
@@ -688,8 +690,8 @@ export function mountBloomPaint(app: BloomPaintHooks) {
     if (p < 0 || board.homeEls[p]!.classList.contains('strangled')) return;
     if (!app.settings.reduceMotion) pulseLandmark(board.homeEls[p]!, 'tapped');
     // a home tapped: the hex pick (it was `rustle`, which is the opponent's draw since the sound rework)
-    if (p === HUMAN) sound.hexSelect();
-    else sound.rumble();
+    if (p === HUMAN) sound.from(boardPan(board.boardKeys, key), () => sound.hexSelect());
+    else sound.from(boardPan(board.boardKeys, key), () => sound.rumble());
   }
 
   /** Opens (and keeps open) the tile card for `key`, or closes it (null). Long-press does the same. */

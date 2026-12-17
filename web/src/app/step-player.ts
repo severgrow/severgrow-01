@@ -50,6 +50,7 @@ import { showLiveStrike } from '../ui/live-strike.js';
 import { glintSeedStone, setSeedStoneStrength } from '../ui/seedstone.js';
 import { vibrate } from '../ui/sound.js';
 import type { Sound } from '../ui/sound.js';
+import { boardPan, boardPanOf, panOnScreen } from '../ui/stereo.js';
 import { spinSelected, throwSpinKey } from '../ui/throw-boomerang.js';
 import type { Moment } from './anim-player.js';
 import { $, BOT, HUMAN } from './shared.js';
@@ -148,6 +149,8 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     sparks, stream, theirsDim, throwBoomerang, timeScale, TURN_HANDOVER_MS, wait,
   } = app;
 
+  /** Where the Throw pile was heard from at my last throw (stereo, ui/stereo.ts); theirs lands there too. */
+  let lastThrowPan = 0;
   let revealWatchSeen = -1;
   let revealWatchSince = 0;
   let revealDeadline = 0;
@@ -392,7 +395,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             // Juice pass 2, item 17: the Draw pile's last cards leave it with a bigger give.
             if (IS_FUTA04 && m > 0) (step.from === 'deck' ? $('deck') : $('discard')).animate(step.from === 'deck' && (app.session?.view.deckCount ?? 99) <= JUICE.lastDraws ? drawPileGive(JUICE.lastDrawGive) : DRAW_PILE_GIVE, { duration: DRAW_PILE_GIVE_MS * f, easing: EASE.out });
           }
-          sound.draw(step.from !== 'deck');
+          sound.from(panOnScreen(sourceRect.left + sourceRect.width / 2, innerWidth), () => sound.draw(step.from !== 'deck'));
           await wait((IS_FUTA04 ? PINNED.humanDraw : 240) * f, my);
           // Juice pass 2, item 12: gold hexes I can take with this hand glint once as my Grow step opens.
           if (IS_FUTA04 && my === app.epoch && app.session && myTurn()) {
@@ -446,7 +449,9 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             app.queue.placeGrowTile(by, t);
             app.revealProgress++; // a tile really landed: the reveal watchdog must not treat this as a stall
             renderRevealTile();
-            if (bloom) sound.bloomTile(i, step.tiles.length, by === HUMAN, tune[i]);
+            // Stereo (ui/stereo.ts): each tile is heard from where it lands on the board.
+            const pan = boardPan(board.boardKeys, t.key);
+            if (bloom) sound.from(pan, () => sound.bloomTile(i, step.tiles.length, by === HUMAN, tune[i]));
             const d = hexDistance(home, parseKey(t.key));
             if (d < anchorDist) { anchorDist = d; anchor = t.key; }
             const tileEl = board.tile(t.key);
@@ -468,7 +473,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
               const narrow = narrowWin(t.strength, t.replacedStrength);
               sparks(t.key, by === HUMAN ? 'bot' : 'you', 0, f, narrow ? 4 : Math.max(4, Math.round(b.particles / Math.max(step.tiles.length, 1))));
               if (narrow) ring(t.key, f, false);
-              sound.sparks();
+              sound.from(pan, () => sound.sparks());
               flourish.shove(t.key, by, f);
             } else if (m > 0 && !b.fadeOnly) {
               ring(t.key, f, st.heavy);
@@ -476,11 +481,11 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             if (st.heavy) flourish.topRank(t.key, MOTION.move * f * 0.6);
             const str = t.strength ?? 1;
             const maxRank = app.session?.state.config.maxRank ?? 9;
-            if (st.heavy) sound.placeTop(str, maxRank, 0, by === HUMAN, t.replaced);
-            else sound.place(str, maxRank, 0, by === HUMAN, t.replaced);
+            if (st.heavy) sound.from(pan, () => sound.placeTop(str, maxRank, 0, by === HUMAN, t.replaced));
+            else sound.from(pan, () => sound.place(str, maxRank, 0, by === HUMAN, t.replaced));
             skinFeel.landed(t.key, by === HUMAN, 0, !b.fadeOnly);
             if (app.session?.state.terrain[t.key] === 'rich') {
-              sound.chime(0.08);
+              sound.from(pan, () => sound.chime(0.08));
               if (!b.fadeOnly) flourish.gold(t.key, f);
             }
             const hp = hapticFor(st.heavy ? 'placeTop' : 'place', app.settings);
@@ -492,7 +497,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false);
           if (bloom && !b.fadeOnly) flourish.bow(step.tiles.map((t) => t.key), f);
           // the run resolves: the Bloom's ring lands with the bow
-          if (bloom) sound.bloom(step.tiles.length, by === HUMAN);
+          if (bloom) sound.from(boardPanOf(board.boardKeys, step.tiles.map((t) => t.key)), () => sound.bloom(step.tiles.length, by === HUMAN));
           comboAfter(step, 0);
           if (bloom && by === HUMAN) {
             const hp = hapticFor('bloomFinish', app.settings);
@@ -519,6 +524,8 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         let anchorDist = Infinity;
         step.tiles.forEach((t, i) => {
           const tileEl = board.tile(t.key);
+          // Stereo (ui/stereo.ts): each tile is heard from where it lands on the board.
+          const pan = boardPan(board.boardKeys, t.key);
           const d = hexDistance(home,parseKey(t.key));
           if (d < anchorDist) { anchorDist = d; anchor = t.key; }
           const delay = bloom ? Math.min((d - firstDistance) * stagger, staggerCap) : 0;
@@ -543,7 +550,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           if (t.replaced) {
             if (m > 0) {
               sparks(t.key, by === HUMAN ? 'bot' : 'you', delay, f, narrowWin(t.strength, t.replacedStrength) ? 4 : Math.max(4, Math.round(b.particles / Math.max(step.tiles.length, 1))));
-              setTimeout(() => sound.sparks(), delay);
+              setTimeout(() => sound.from(pan, () => sound.sparks()), delay);
               if (!b.fadeOnly) flourish.shove(t.key, by, f, delay);
             }
             if (m > 0 && !b.fadeOnly && !bloom) ring(t.key, f, st.heavy);
@@ -555,18 +562,18 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           if (!bloom) {
             const str = t.strength ?? 1;
             const maxRank = app.session?.state.config.maxRank ?? 9;
-            if (st.heavy) sound.placeTop(str, maxRank, delay / 1000, by === HUMAN, t.replaced);
-            else sound.place(str, maxRank, delay / 1000, by === HUMAN, t.replaced);
+            if (st.heavy) sound.from(pan, () => sound.placeTop(str, maxRank, delay / 1000, by === HUMAN, t.replaced));
+            else sound.from(pan, () => sound.place(str, maxRank, delay / 1000, by === HUMAN, t.replaced));
             skinFeel.landed(t.key, by === HUMAN, delay, !b.fadeOnly);
           }
           if (app.session?.state.terrain[t.key] === 'rich') {
-            sound.chime(delay / 1000 + 0.08);
+            sound.from(pan, () => sound.chime(delay / 1000 + 0.08));
             if (IS_FUTA04 && !b.fadeOnly) flourish.gold(t.key, f, delay);
           }
           if (IS_FUTA04 && st.heavy && !b.fadeOnly) flourish.topRank(t.key, delay + MOTION.move * f * 0.6);
         });
         if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false);
-        if (bloom) sound.bloom(step.tiles.length, by === HUMAN, stagger / Math.max(f, 0.01));
+        if (bloom) sound.from(boardPanOf(board.boardKeys, step.tiles.map((t) => t.key)), () => sound.bloom(step.tiles.length, by === HUMAN, stagger / Math.max(f, 0.01)));
         comboAfter(step, last / 1000);
         if (app.settings.eyeCandy && by === HUMAN && m > 0 && b.particles > 0) {
           const homeKeys = sporesHome(step.tiles.map((t) => t.key), board.rootKey(HUMAN));
@@ -615,7 +622,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         const hold = Math.max(BLAST_MIN_MS, Math.min(IS_FUTA04 ? PINNED.blastMax : 840, fallStart + lastRing * ringMs + MOTION.move * 1.15 + (IS_FUTA04 ? 120 : 0))) * f;
         if (IS_FUTA04 && !mine) showLiveStrike(board.fx, step, hold, m === 0);
         else flash(step.target, f, false, { dark: true, ms: MOTION.quick * 1.25 * f, radius: Math.min(4.4, lastRing + 1.15) });
-        if (app.settings.sound) sound.megaBomb(mine);
+        if (app.settings.sound) sound.from(boardPan(board.boardKeys, step.target), () => sound.megaBomb(mine));
         if (mine) vibrate(app.settings.vibration, IS_FUTA04 ? ip.buzzMs : 22);
         if (IS_FUTA04) heavyImpact('blast', step.target, step.destroyed.length, f);
         else if (m > 0 && step.destroyed.length >= 1) anim($('board-wrap'), shakeFrames(3), { duration: MOTION.move * Math.max(f, 0.5), easing: EASE.out });
@@ -680,7 +687,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           for (let i = 1; i <= n; i++) setTimeout(() => setShown(step.from + i), (i * MOTION.quick * f) / n);
           setShown(step.from);
         }
-        if (app.settings.sound) sound.strengthen(step.to, step.player === HUMAN);
+        if (app.settings.sound) sound.from(boardPan(board.boardKeys, step.key), () => sound.strengthen(step.to, step.player === HUMAN));
         if (top && mo.budget.particles > 0) sparks(step.key, step.player === HUMAN ? 'you' : 'bot', 120 * f, f, Math.min(8, mo.budget.particles));
         vibrate(app.settings.vibration && app.settings.effects !== 'low', 12);
         const cap = captionFor(step, HUMAN);
@@ -736,7 +743,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         // `burstEnd`, exactly the replay's window — instead of outliving the card by half a beat.
         if (b.particles > 0) sparks(step.target, mine ? 'you' : 'bot', 0, f, Math.max(6, Math.round(b.particles / (mine ? 2 : 3))));
         if (!IS_FUTA04 || mine) flash(step.target, f, false, IS_FUTA04 ? { ms: PINNED.bombBeat * (STRIKE_TIMING.burstEnd - STRIKE_TIMING.burst) * f } : {});
-        if (app.settings.sound) sound.fruit(mine);
+        if (app.settings.sound) sound.from(boardPan(board.boardKeys, step.target), () => sound.fruit(mine));
         {
           const hp = hapticFor('throw', app.settings);
           if (hp && mine) vibrate(true, hp as number | number[]);
@@ -799,6 +806,9 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           let caughtHaptic = false;
           if (from) {
             const to = ($('discard').querySelector<HTMLElement>('.pile-card') ?? $('discard')).getBoundingClientRect();
+            // Stereo (ui/stereo.ts): the throw is heard from the Throw pile, from the box just measured.
+            const throwPan = panOnScreen(to.left + to.width / 2, innerWidth);
+            lastThrowPan = throwPan;
             const source = document.querySelector<HTMLElement>(`#hand [data-card="${step.card.id}"]`);
             if (source) source.style.visibility = 'hidden';
             if (flight === 'boomerang') {
@@ -822,7 +832,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
                 land();
                 thudPile(pileEl, f, motionOn(), INTERFACE_MOTION.easeOpen);
                 // my card pats the pile as it is caught (measured 2026-12-02: my own throw was silent)
-                if (app.settings.sound) sound.throw(true);
+                if (app.settings.sound) sound.from(throwPan, () => sound.throw(true));
                 // 0.85: felt at the catch, in sync with the thud (it used to buzz after the fade).
                 const hp = hapticFor('throw', app.settings);
                 if (hp) vibrate(true, hp as number | number[]);
@@ -837,12 +847,12 @@ export function mountStepPlayer(app: StepPlayerHooks) {
               });
               await wait(Math.max(PINNED.throw * f, flightMs), my);
             } else if (flight === 'ordinary') {
-              flyCard(step.card, from, to, f, () => { land(); if (app.settings.sound) sound.throw(true); });
+              flyCard(step.card, from, to, f, () => { land(); if (app.settings.sound) sound.from(throwPan, () => sound.throw(true)); });
               await wait(IS_FUTA04 ? PINNED.throw * f : 320 * f, my);
             } else {
               // Reduce motion / Speed off: no lift, no spin, no flyer — the card is simply on the pile.
               land();
-              if (app.settings.sound) sound.throw(true);
+              if (app.settings.sound) sound.from(throwPan, () => sound.throw(true));
               await wait(0, my);
             }
           } else {
@@ -867,7 +877,8 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             });
             await wait(ms, my);
             if (my !== app.epoch) return;
-            if (app.settings.sound) sound.throw(step.player === HUMAN);
+            // Their card lands on the same pile: heard from where my last throw measured it.
+            if (app.settings.sound) sound.from(lastThrowPan, () => sound.throw(step.player === HUMAN));
           } else {
             // No flight layer (the material lab): keep the old pile-only beat.
             await wait(app.quickShow ? app.quickShow.show.discard : 320 * f, my);

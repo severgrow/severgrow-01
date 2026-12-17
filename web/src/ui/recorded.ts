@@ -289,6 +289,8 @@ export type PlayOpts = {
   step?: number;
   /** The opponent's version of this sound: duller and 3 dB softer (`THEIRS`). */
   theirs?: boolean;
+  /** Where the sound sits, left (-1) to right (1); ui/stereo.ts keeps it subtle. Centre when left out. */
+  pan?: number;
 };
 
 type Loaded = { buffer: AudioBuffer; offset: number };
@@ -779,7 +781,15 @@ export class RecordedFx {
       g.connect(send).connect(hallIn);
     }
     // Theirs keeps its one filter (dull); a varied voice of mine goes through the hand's shelf, if any.
-    g.connect((opts.theirs ? this.dullBus() : voice.warm ? this.warmBus() : hand ? this.toneBus(hand.tone) : null) ?? out);
+    const dry = (opts.theirs ? this.dullBus() : voice.warm ? this.warmBus() : hand ? this.toneBus(hand.tone) : null) ?? out;
+    // STEREO (AAA item 1): a sound from a place on the board goes through its own panner on the dry
+    // path (the rooms stay in the middle, as a real room would). The centre builds nothing.
+    const pan = opts.pan ? Math.max(-1, Math.min(1, opts.pan)) : 0;
+    if (pan && typeof ctx.createStereoPanner === 'function') {
+      const p = ctx.createStereoPanner();
+      p.pan.value = pan;
+      g.connect(p).connect(dry);
+    } else g.connect(dry);
     src.start(t0, begin);
     src.stop(t0 + dur + 0.01);
     if (!voice.over) this.ringing.set(voice.priority, { gain: g, source: src, start: t0, end: t0 + dur, priority: voice.priority, big: (voice.tail ?? 0) >= BIG_TAIL });

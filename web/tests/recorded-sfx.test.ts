@@ -46,7 +46,7 @@ import { mainSource } from './helpers/main-source.js';
 const root = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const FOLDER = root('../public/audio/fx/');
 
-type Played = { file: string; at: number; offset: number; rate: number; peak: number; warm: boolean; dull: boolean; /** dB of the brightness shelf this voice went through (0: none). */ tone: number; stoppedAt: number | null };
+type Played = { file: string; at: number; offset: number; rate: number; peak: number; warm: boolean; dull: boolean; /** dB of the brightness shelf this voice went through (0: none). */ tone: number; /** The voice's stereo place (null: no panner, the centre). */ pan: number | null; stoppedAt: number | null };
 const played: Played[] = [];
 
 class Param {
@@ -68,6 +68,9 @@ class Node_ {
   to: unknown = null;
   connect<T>(d: T) { this.to = d; return d; }
 }
+/** Every stereo panner the engine built (AAA item 1), with its pan. */
+const pans = new Map<object, Param>();
+class Panner extends Node_ { pan = new Param(); constructor() { super(); pans.set(this, this.pan); } }
 class Buf {
   data: Float32Array;
   // long enough to hold a nine-note set (9 x NOTE_SLOT)
@@ -85,7 +88,10 @@ class Source extends Node_ {
   override connect<T>(d: T) { this.gainNode = d as unknown as Gain; return d; }
   start(at: number, offset = 0) {
     const g = this.gainNode!;
-    this.rec = { file: this.buffer!.file, at, offset, rate: this.playbackRate.value, peak: g.gain.peak, warm: cutoffOf(g.to) === 2200, dull: cutoffOf(g.to) === THEIRS.lowpass, tone: toneOf(g.to), stoppedAt: null };
+    // A placed sound goes through its panner first; the bus after it is what the voice sounds like.
+    const panner = g.to && pans.has(g.to as object) ? (g.to as Panner) : null;
+    const dry = panner ? panner.to : g.to;
+    this.rec = { file: this.buffer!.file, at, offset, rate: this.playbackRate.value, peak: g.gain.peak, warm: cutoffOf(dry) === 2200, dull: cutoffOf(dry) === THEIRS.lowpass, tone: toneOf(dry), pan: panner ? panner.pan.value : null, stoppedAt: null };
     played.push(this.rec);
   }
   stop(t: number) { if (this.rec && (this.rec.stoppedAt === null || t < this.rec.stoppedAt)) this.rec.stoppedAt = t; }
@@ -97,6 +103,7 @@ class Ctx {
   destination = new Node_();
   createGain() { return new Gain(); }
   createBufferSource() { return new Source(); }
+  createStereoPanner() { return new Panner(); }
   createBiquadFilter() { const n = new Node_() as Node_ & { type: string; frequency: Param; Q: Param; gain: Param }; n.frequency = new Param(); n.Q = new Param(); n.gain = new Param(); filters.set(n, n.frequency); shelves.set(n, n); return n; }
   createConvolver() { return new Node_(); }
   createDynamicsCompressor() { return Object.assign(new Node_(), { threshold: new Param(), knee: new Param(), ratio: new Param(), attack: new Param(), release: new Param() }); }
@@ -158,6 +165,41 @@ describe('the palette: short, fixed takes only', () => {
 // "your turn" was one take played up to fifty times a match). The sounds heard all match long are
 // played by a hand: each play sits a little under the sound's own level and is a touch brighter or
 // softer, by the voice's own play count. Never the pitch, never a dice roll.
+describe('a sound comes from where it happens (stereo, AAA item 1)', () => {
+  it('a sound played from a spot on the board is placed there; everything else stays in the centre', async () => {
+    const { s, ctx } = await engine();
+    ctx.currentTime += 1; s.from(-0.3, () => s.place(4, 9, 0, true));
+    ctx.currentTime += 1; s.place(4, 9, 0, true);
+    ctx.currentTime += 1; s.press();
+    expect(played.map((p) => p.pan)).toEqual([-0.3, null, null]);
+  });
+
+  it('the spot belongs to the one call: nested spots come back, and an error does not leave it set', async () => {
+    const { s, ctx } = await engine();
+    s.from(0.2, () => { ctx.currentTime += 1; s.from(-0.25, () => s.place(4, 9, 0, true)); ctx.currentTime += 1; s.throw(true); });
+    expect(() => s.from(0.3, () => { throw new Error('boom'); })).toThrow('boom');
+    ctx.currentTime += 1; s.throw(true);
+    expect(played.map((p) => p.pan)).toEqual([-0.25, 0.2, null]);
+  });
+
+  it('the centre builds no panner, and a placed sound keeps its own colour (theirs stays dull)', async () => {
+    const { s, ctx } = await engine();
+    const before = pans.size;
+    ctx.currentTime += 1; s.from(0, () => s.place(4, 9, 0, true));
+    expect(pans.size).toBe(before);
+    ctx.currentTime += 1; s.from(0.3, () => s.place(4, 9, 0, false));
+    expect(played.at(-1)).toMatchObject({ pan: 0.3, dull: true });
+  });
+
+  it('an engine with no stereo (an old browser) still plays every sound, in the centre', async () => {
+    const { s, ctx } = await engine();
+    (ctx as unknown as { createStereoPanner?: unknown }).createStereoPanner = undefined;
+    ctx.currentTime += 1; s.from(0.3, () => s.place(4, 9, 0, true));
+    expect(played).toHaveLength(1);
+    expect(played[0]!.pan).toBeNull();
+  });
+});
+
 describe('a hand, not a machine', () => {
   const dB = (v: number) => 20 * Math.log10(v);
 
@@ -788,7 +830,8 @@ describe('the ceremony, the paint tap and the first turn', () => {
     expect(family('throw')).toContain(played[0]!.file);
     const main = mainSource();
     // (`settings` is main.ts's live state; code moved to web/src/app/ reads it as `app.settings`)
-    expect(main).toMatch(/thudPile\(pileEl, f, motionOn\(\), INTERFACE_MOTION\.easeOpen\);\n[^\n]*\n\s*if \((?:app\.)?settings\.sound\) sound\.throw\(true\);/);
+    // (heard from the Throw pile since the stereo pass, AAA item 1: `sound.from(throwPan, ...)`)
+    expect(main).toMatch(/thudPile\(pileEl, f, motionOn\(\), INTERFACE_MOTION\.easeOpen\);\n[^\n]*\n\s*if \((?:app\.)?settings\.sound\) sound\.from\(throwPan, \(\) => sound\.throw\(true\)\);/);
     expect(main).not.toMatch(/sound\.throwStart/);
   });
 

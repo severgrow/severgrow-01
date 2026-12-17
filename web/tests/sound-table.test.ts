@@ -497,7 +497,8 @@ describe('the ceremony before a match: every movement has its sound', () => {
 describe('painting a Bloom is a sketch, not a landing', () => {
   it('each hex painted is a light rising tap, never the tile\'s own landing note', () => {
     const main = mainSource();
-    expect(main).toMatch(/function drawTick\(i: number\) \{\n[^}]*if \(settings\.sound\) sound\.paint\(i, /);
+    // stereo (AAA item 1) wraps the tap in sound.from(pan, ...): still the paint tap, heard from its hex
+    expect(main).toMatch(/function drawTick\(i: number, key\?: string\) \{\n[^}]*if \(settings\.sound\) sound\.from\([^\n]*\(\) => sound\.paint\(i, /);
     expect(main).not.toMatch(/sound\.grow\(\[pitchLadder/);
     const landing = new Set([PALETTE.land.file, ...(PALETTE.land.also ?? [])]);
     expect(landing.has(PALETTE.paint.file)).toBe(false);
