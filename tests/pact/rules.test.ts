@@ -87,14 +87,25 @@ describe('the pact-0.3 pacts', () => {
     expect(goal('crown').met(M, lost, 0)).toBe(false);
   });
 
-  it(`CANOPY: ${PACT_NUMBERS.canopy} tiles of yours on the board at once punches it`, () => {
-    const keys = ['-1,2', '-1,1', '-2,1', '-3,2', '-3,3', '-2,3', '-1,3', '-3,1', '-2,0', '-1,0', '0,1'];
-    expect(keys).toHaveLength(PACT_NUMBERS.canopy - 1);
-    const s = position({ tiles: Object.fromEntries(keys.map((k) => [k, [0, 3] as [Player, number]])), hand: [5, 6, 7] });
-    expect(goal('canopy').met(emptyLedger(), s, 0)).toBe(false);
-    const a = after(s, grow(s, 5, '0,2'));
-    expect(a.L.tilesMax).toBe(PACT_NUMBERS.canopy);
-    expect(goal('canopy').met(a.L, a.n, 0)).toBe(true);
+  it(`INVADER: ${PACT_NUMBERS.invader} of your tiles at once nearer their home than yours`, () => {
+    // a chain from home through the centre; five tiles already on their side
+    const tiles: Record<string, [Player, number]> = { '-1,1': [0, 3], '0,0': [0, 3], '1,-1': [0, 3], '1,0': [0, 3], '0,-1': [0, 3], '1,-2': [0, 3], '0,-2': [0, 3] };
+    const s = position({ tiles, hand: [5, 6, 7] });
+    expect(goal('invader').progress(emptyLedger(), s, 0)).toEqual({ have: PACT_NUMBERS.invader - 1, need: PACT_NUMBERS.invader });
+    const a = after(s, grow(s, 5, '2,-1'));
+    expect(a.L.theirSideMax).toBe(PACT_NUMBERS.invader);
+    expect(goal('invader').met(a.L, a.n, 0)).toBe(true);
+    const home = after(s, grow(s, 5, '-1,2'));
+    expect(goal('invader').met(home.L, home.n, 0)).toBe(false);
+  });
+
+  it('HEARTH: every open cell next to your home yours at once punches it', () => {
+    const five: Record<string, [Player, number]> = { '-1,1': [0, 3], '-1,2': [0, 3], '-2,3': [0, 3], '-3,3': [0, 3], '-3,2': [0, 3] };
+    const s = position({ tiles: five, hand: [5, 6, 7] });
+    expect(goal('hearth').met(after(s, grow(s, 5, '0,1')).L, s, 0)).toBe(false);
+    const a = after(s, grow(s, 5, '-2,1'));
+    expect(a.L.ringClosed).toBe(true);
+    expect(goal('hearth').met(a.L, a.n, 0)).toBe(true);
   });
 
   it(`NINE LIVES: ${PACT_NUMBERS.nineLives} of your tiles are 9s on the final board`, () => {

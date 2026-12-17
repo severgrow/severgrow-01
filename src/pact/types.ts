@@ -60,6 +60,10 @@ export type SeatLedger = {
   /** Most gold hexes this seat has held at once, and most tiles. */
   goldHeldMax: number;
   tilesMax: number;
+  /** Most of this seat's tiles at once on their side of the board (nearer their home than its own). */
+  theirSideMax: number;
+  /** Every open cell next to this seat's home has been its own at once. */
+  ringClosed: boolean;
   /** 9s this seat has put on the board (a Grow, a Bloom card or a Strengthen to 9). */
   ninesPlaced: number;
   /** The lowest number this seat has put on the board (0: none yet). */
@@ -76,8 +80,6 @@ export type SeatLedger = {
   goldInOneMove: number;
   /** Gold hexes this seat has newly claimed in all (a Grow, a Bloom or a take onto gold). */
   goldClaimed: number;
-  /** Most tiles this seat has had on the board during its first three own turns. */
-  tilesByTurn3: number;
   /** The highest number this seat has thrown away (0: none yet, or only Bomb cards). */
   highestThrown: number;
   throwPileDraws: number;

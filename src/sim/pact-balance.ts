@@ -28,7 +28,7 @@ const arg = (name: string, fallback: string): string => process.argv.find((a) =>
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
 export const SEED0 = 70_000;
 
-/** What one seat's public play looks like (for reading their plate). Small whole numbers (37 of them). */
+/** What one seat's public play looks like (for reading their plate). Small whole numbers (38 of them). */
 export const featuresOf = (L: SeatLedger, s: State, seat: Player): number[] => {
   const tiles = tilesOf(s, seat);
   const home = (k: string) => {
@@ -64,7 +64,8 @@ export const featuresOf = (L: SeatLedger, s: State, seat: Player): number[] => {
     L.tilesLost >= 5 ? 2 : L.tilesLost >= 1 ? 1 : 0,
     L.highestThrown >= 7 ? 3 : L.highestThrown >= 5 ? 2 : L.highestThrown >= 1 ? 1 : 0,
     cap(L.goldClaimed, 3),
-    cap(Math.floor(L.tilesByTurn3 / 2), 3),
+    cap(L.theirSideMax, 6),
+    L.ringClosed ? 1 : 0,
     cap(sideCorners(s).filter((k) => s.board[k]?.owner === seat).length, 2),
     cap(L.bestTakeStreak, 4),
     cap(L.farthestPlaced, 5),

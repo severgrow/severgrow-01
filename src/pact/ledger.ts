@@ -1,14 +1,14 @@
 // The public ledger: what each seat has done so far, read from the engine's own events (eventsOf).
 // It never changes the engine's state and needs nothing the engine does not already report.
-import { coordKey, eventsOf, hexDistance, homeCoord } from '../engine/index.js';
+import { coordKey, eventsOf, hexDistance, homeCoord, parseKey } from '../engine/index.js';
 import type { Action, Player, State } from '../engine/index.js';
-import { PACT_NUMBERS, tilesOf } from './pool.js';
+import { ringKeys, tilesOf } from './pool.js';
 import type { SeatLedger } from './types.js';
 
 export const emptyLedger = (): SeatLedger => ({
   turns: 0, blooms: 0, bloomMax: 0, bloomTurn: 0, bloomsThatTurn: 0, twinBloom: false, firstBloomTurn: null,
-  strengthens: 0, bombs: 0, blasts: 0, takes: 0, goldTakes: 0, takeStreak: 0, lastTakeTurn: 0, bestTakeStreak: 0, farthestPlaced: 0, centreRun: 0, centreBest: 0, goldHeldMax: 0, tilesMax: 0, ninesPlaced: 0, lowestCardPlayed: 0, cutsMade: 0, mostCutInOneMove: 0, firstHitTurn: null, tilesLost: 0,
-  goldInOneMove: 0, goldClaimed: 0, tilesByTurn3: 0, throwPileDraws: 0, highestCardPlayed: 0, highestThrown: 0,
+  strengthens: 0, bombs: 0, blasts: 0, takes: 0, goldTakes: 0, takeStreak: 0, lastTakeTurn: 0, bestTakeStreak: 0, farthestPlaced: 0, centreRun: 0, centreBest: 0, goldHeldMax: 0, tilesMax: 0, theirSideMax: 0, ringClosed: false, ninesPlaced: 0, lowestCardPlayed: 0, cutsMade: 0, mostCutInOneMove: 0, firstHitTurn: null, tilesLost: 0,
+  goldInOneMove: 0, goldClaimed: 0, throwPileDraws: 0, highestCardPlayed: 0, highestThrown: 0,
 });
 
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
@@ -120,12 +120,15 @@ export const stepLedger = (ledger: readonly [SeatLedger, SeatLedger], before: St
   const mine = tilesOf(after, p);
   me.tilesMax = Math.max(me.tilesMax, mine.length);
   me.goldHeldMax = Math.max(me.goldHeldMax, mine.filter(([k]) => after.terrain[k] === 'rich').length);
+  const ownHome = homeCoord(p, after.config);
+  const theirHome = homeCoord(other(p), after.config);
+  me.theirSideMax = Math.max(me.theirSideMax, mine.filter(([k]) => hexDistance(parseKey(k), theirHome) < hexDistance(parseKey(k), ownHome)).length);
+  if (ringKeys(after, p).every((k) => after.board[k]?.owner === p)) me.ringClosed = true;
   if (after.turnPlayer !== p || after.phase === 'GAME_OVER') {
     // the mover's turn has ended: did it end holding the centre?
     me.centreRun = after.board[CENTRE]?.owner === p ? me.centreRun + 1 : 0;
     me.centreBest = Math.max(me.centreBest, me.centreRun);
   }
-  if (turn <= PACT_NUMBERS.sprintTurn) me.tilesByTurn3 = Math.max(me.tilesByTurn3, tilesOf(after, p).length);
   return L;
 };
 
