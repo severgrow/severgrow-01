@@ -47,13 +47,21 @@ const leaveFor = async (q: Page, url: string) => {
   leaving = true;
   try { await q.goto(url); await q.waitForTimeout(300); } finally { leaving = false; }
 };
+// Re-opening the menu on a page that is already showing the game leaves that page on purpose, so it
+// is the same rule (desktop-input-ios, CI e7f6b031: a re-open cut the menu's own /v1/world request,
+// and the one page error was counted once per listener, three times). A page is watched once.
+const watched = new WeakSet<Page>();
 const open = async (p: Page) => {
-  p.on('pageerror', (e) => { if (!cutByLeaving(String(e))) errors.push(String(e)); });
-  await p.addInitScript((settings) => {
-    (window as unknown as Record<string, unknown>).__name = (f: unknown) => f;
-    localStorage.setItem('futa05:severgrow.settings.v1', settings);
-  }, SETTINGS);
-  await p.goto(fixture.origin + '/');
+  if (!watched.has(p)) {
+    watched.add(p);
+    p.on('pageerror', (e) => { if (!cutByLeaving(String(e))) errors.push(String(e)); });
+    await p.addInitScript((settings) => {
+      (window as unknown as Record<string, unknown>).__name = (f: unknown) => f;
+      localStorage.setItem('futa05:severgrow.settings.v1', settings);
+    }, SETTINGS);
+  }
+  if (p.url().startsWith(fixture.origin)) await leaveFor(p, fixture.origin + '/');
+  else await p.goto(fixture.origin + '/');
   await p.waitForFunction('window.__severgrow?.ready()', null, { timeout: 40000 });
   await p.waitForTimeout(1200);
 };
@@ -77,8 +85,19 @@ const visibleId = (sel: string) => p.evaluate((s) => {
 const hoverSettled = async (sel: string) => {
   await p.hover(sel);
   await p.waitForTimeout(300);
-  await p.waitForFunction((s) => document.querySelector(s)!.getAnimations().every((a) => a.playState !== 'running'), sel, { timeout: 3000 }).catch(() => undefined);
+  // On a busy runner WebKit can start that transition later still: twice in CI the pause key (hovered
+  // while the match is running) was read at rest with nothing running yet (7a5df42c, e7f6b031; never
+  // locally in 26 tries, even with the suite's waits cut to a fifth). So the read waits, bounded, for
+  // the warm step itself to land and its transition to end. A key that never warms still fails.
+  await p.waitForFunction((s) => {
+    const e = document.querySelector(s)!;
+    return getComputedStyle(e).boxShadow.includes('999px') && e.getAnimations().every((a) => a.playState !== 'running');
+  }, sel, { timeout: 3000 }).catch(() => undefined);
 };
+const hoverNote = (sel: string) => p.evaluate((s) => {
+  const e = document.querySelector(s)!;
+  return `${s} hover ${e.matches(':hover')} pressed ${e.getAttribute('data-pressed') ?? '-'} running ${e.getAnimations().length}`;
+}, sel);
 
 const rest = await shadow('#menu-play');
 await hoverSettled('#menu-play');
@@ -410,7 +429,7 @@ check('the pause title row has no blur of its own at rest (no double glass)', pa
 const pauseKey = await visibleId('#sheet-menu .btn:not(.link)');
 if (pauseKey) {
   await hoverSettled(pauseKey);
-  check('a pause menu key warms under the mouse', (await shadow(pauseKey)).includes('999px'), pauseKey);
+  check('a pause menu key warms under the mouse', (await shadow(pauseKey)).includes('999px'), await hoverNote(pauseKey));
 }
 await p.screenshot({ path: `${SHOTS}/pause.png` });
 await p.close();
