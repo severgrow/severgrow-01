@@ -2973,3 +2973,23 @@ the known two-valued window recorded above; the other read 35.3 with no frame.
 
 **On the iPhone engine** (WebKit, 390x844 @2) the shaders compile and draw at noon, 18:00 and 22:00
 with no fallback.
+
+## 2026-12-18: PACT on /test (Phase 3, measured)
+
+**What changed for the browser.** Every visit loads only PACT's doorway (`web/src/pact-mode/index.ts`:
+the PLAY key and a few "is this a PACT match?" answers, inside the main chunk). The mode itself
+(`mode` chunk, 10.2 kB gzip, plus 3.4 kB of styles) and the rules with the PACT bots (`pact` chunk,
+17.3 kB gzip) are dynamic imports, fetched only when a PACT match starts or resumes: a normal match
+downloads none of it. In a PACT match the plates are plain DOM; each moment (punch, break, call, the
+reveal) is a finite Web Animation, or a fade with Reduce motion, and nothing runs while the match
+waits (the browser suite checks `document.getAnimations()` inside the plates at the player's second
+turn). Holding their plate while a move lands waits for it with a few animation frames, at most 4 s,
+then stops. `placeOppSeat` reads the rectangle of any `[data-seat-clear]` element; outside a PACT
+match on an upright phone there is none.
+
+**Protected suites on this build** (futa05 suite build, one run). `performance-lifecycle` passes.
+Median task ms per second, 390x844: menu asleep 3.2, after `pagehide` 3.1, hidden 68.5 (the one
+queued frame), idle board 13.3 / 12.9 / 3.5 with 0 frames; 1440x900: menu asleep 2.2, after
+`pagehide` 2.9, hidden 83.2 (the one queued frame; 31-87 on earlier builds), idle board 11.1 / 9.3 /
+2.5 with 0 frames. Median frame gap, menu globe drifting: 100 ms at 390, 233-250 at 1440; Planet
+window drag and zoom: 116.6 / 366.7. All inside the spread recorded above.
