@@ -440,10 +440,12 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     snd((s) => s.press());
     pop.querySelector<HTMLElement>('.pact-fan .pact-plate')?.focus();
   };
+  let pressedAt = 0;
   theirsEl.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     held = false;
     clearTimeout(holdTimer);
+    pressedAt = e.timeStamp;
     theirsEl.dataset.pressing = '1';
     holdTimer = window.setTimeout(() => {
       held = true;
@@ -455,7 +457,13 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     clearTimeout(holdTimer);
     delete theirsEl.dataset.pressing;
   };
-  theirsEl.addEventListener('pointerup', release);
+  theirsEl.addEventListener('pointerup', (e) => {
+    // A press as long as the hold IS a hold, even when a busy page handles the lift before the hold's
+    // timer runs (CI's WebKit did, 2026-12-18): the input's own timestamps measure the press.
+    const timing = theirsEl.dataset.pressing === '1';
+    release();
+    if (timing && !held && e.timeStamp - pressedAt >= HOLD_MS) { held = true; openCall(); }
+  });
   theirsEl.addEventListener('pointercancel', release);
   theirsEl.addEventListener('pointerleave', release);
   theirsEl.addEventListener('contextmenu', (e) => e.preventDefault());

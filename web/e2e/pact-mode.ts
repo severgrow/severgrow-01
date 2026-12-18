@@ -289,6 +289,30 @@ const noIdleMotion = async (p: Page, when: string) => {
   assert.equal(running, 0, `nothing in PACT animates while settled (${when})`);
 };
 
+/**
+ * A HOLD COUNTS EVEN WHEN THE PAGE IS TOO BUSY TO TIME IT (2026-12-18). CI's WebKit once handled the
+ * lift before the hold's own timer, so a 650 ms press read as a tap (the "SEALED · GOLD" note instead
+ * of the fan). A busy phone does the same. Here the page is kept busy past the hold while the finger
+ * is down, so the lift arrives first: the press's own length (from the input's timestamps) decides.
+ */
+const holdThroughBusyPage = async (p: Page) => {
+  const got = await p.evaluate(`(() => {
+    const el = document.getElementById('pact-theirs');
+    const r = el.getBoundingClientRect();
+    const at = { bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 };
+    el.dispatchEvent(new PointerEvent('pointerdown', at));
+    const until = performance.now() + 520;
+    while (performance.now() < until) { /* busy: the hold's timer cannot run before the lift */ }
+    el.dispatchEvent(new PointerEvent('pointerup', { ...at, buttons: 0 }));
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: at.clientX, clientY: at.clientY }));
+    const pop = document.getElementById('pact-pop');
+    return { for: pop.dataset.for || null, hidden: pop.hidden };
+  })()`) as { for: string | null; hidden: boolean };
+  assert.deepEqual(got, { for: 'call', hidden: false }, 'a press as long as the hold opens Call It, even when the page was too busy to time it');
+  await p.click('.pact-call-x');
+  await p.waitForFunction(`document.getElementById('pact-pop').hidden`, undefined, { timeout: WAIT });
+};
+
 const callIt = async (p: Page, right: boolean, k: Snapshot) => {
   const run = (await storedRun(p))!;
   const theirs = run.picks[1]!.pact;
@@ -396,6 +420,7 @@ for (const plan of PLANS) {
   let called = false;
   let reloaded = false;
   let idleChecked = false;
+  let busyHoldChecked = false;
   const t0 = Date.now();
   for (let i = 0; i < 6000; i++) {
     await settled(p);
@@ -413,6 +438,7 @@ for (const plan of PLANS) {
       lastTurn = st.turnNumber;
       myTurns++;
       if (!idleChecked && myTurns === 2) { await noIdleMotion(p, 'my second turn'); idleChecked = true; }
+      if (!busyHoldChecked && myTurns === plan.callAt - 1 && k.plates[1]?.face === 'sealed') { await holdThroughBusyPage(p); busyHoldChecked = true; }
       if (!called && myTurns >= plan.callAt && k.plates[1]?.face === 'sealed') {
         await callIt(p, plan.callRight, k);
         called = true;
@@ -429,6 +455,7 @@ for (const plan of PLANS) {
     await playMine(p, st, cache, plan.plain);
   }
   assert.ok(called, `${plan.label}: I called`);
+  assert.ok(busyHoldChecked, `${plan.label}: a hold through a busy page was tried`);
   if (plan.reloadAt !== null) assert.ok(reloaded, `${plan.label}: reloaded mid-match`);
   const st = (await state(p))!;
   assert.equal(st.phase, 'GAME_OVER', `${plan.label}: the match ended`);

@@ -228,8 +228,33 @@ check('right-click on the hand: no browser menu', await noBrowserMenu('#hand'));
 
 const key = (await p.locator('#hand-sort').isVisible()) ? '#hand-sort' : '#futa04-help-button';
 const title = await p.evaluate((s) => document.querySelector(s)!.getAttribute('title'), key);
+// THE REST IS MEASURED ON THE PAGE'S OWN CLOCK (2026-12-18). This check read "no tip 150 ms after the
+// hover" from the test's clock, so a CI runner that stalled the page for ~300 ms let the 450 ms rest
+// run out before the look arrived (desktop-input, CI 50278125083). Now: start cold (the pointer on no
+// key and the 600 ms warm window closed), then the tip must appear no sooner than the rest after the
+// pointer reached the key, by the page's clock, whatever the runner's speed.
+const quiet = await p.evaluate(`(() => {
+  const hosts = '[title]:not([title=""]), [aria-keyshortcuts]';
+  for (let y = 20; y < innerHeight; y += 40) for (let x = 20; x < innerWidth; x += 40) {
+    const el = document.elementFromPoint(x, y);
+    if (el && !el.closest(hosts)) return { x, y };
+  }
+  return null;
+})()`) as { x: number; y: number } | null;
+if (quiet) { await p.mouse.move(quiet.x, quiet.y); await p.waitForTimeout(700); }
+await p.evaluate(`(() => {
+  const key = ${JSON.stringify(key)};
+  window.__tipOver = null; window.__tipShown = null;
+  document.addEventListener('pointerover', (e) => {
+    if (window.__tipOver === null && e.target instanceof Element && e.target.closest(key)) window.__tipOver = performance.now();
+  }, { capture: true });
+  new MutationObserver(() => {
+    if (window.__tipShown === null && document.querySelector('#desk-tip[data-on]')) window.__tipShown = performance.now();
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-on'] });
+})()`);
 await p.hover(key); await p.waitForTimeout(150);
-check('no tooltip before the pointer rests', await p.evaluate(() => !document.querySelector('#desk-tip[data-on]')));
+const arrival = await p.evaluate(`({ over: window.__tipOver, shown: window.__tipShown })`) as { over: number | null; shown: number | null };
+check('no tooltip before the pointer rests', !!quiet && arrival.over !== null && (arrival.shown === null || arrival.shown - arrival.over >= 400), JSON.stringify({ quiet, ...arrival }));
 check('the browser\'s own title is held back while the pointer is on the key', await p.evaluate((s) => !document.querySelector(s)!.hasAttribute('title'), key));
 await p.waitForTimeout(750);
 const tip = await p.evaluate(() => {

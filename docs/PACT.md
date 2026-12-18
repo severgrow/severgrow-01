@@ -377,7 +377,8 @@ word). Code: `web/src/pact-mode/`.
   lined up with the header; on wider screens they sit above the score display. A plate says at most
   two words. Tap yours for its goal and progress. The opponent's drawn cards land below their plate.
 - **The moments.** PUNCH (a goal met), BREAK (a vow broken), CALL IT: press and hold their plate
-  on your turn (even while your last move is still landing), the three plates on the table fan out
+  on your turn (even while your last move is still landing; the press's own length decides, so a
+  busy phone never turns a hold into a tap), the three plates on the table fan out
   in a column with each name whole, name one, confirm. Right: their plate is BURNED and you gain its points.
   Wrong: MISS, you lose them. Each moment is one sound and one movement; with Reduce motion it is a
   fade. Nothing moves while you wait.
