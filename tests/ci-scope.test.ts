@@ -195,7 +195,8 @@ describe('the workflows use it', () => {
     // 39 since 2026-12-16: desktop-input and desktop-input-ios joined (the desktop's mouse and keys).
     // 41 since 2026-12-17: owned-set-match (a bought set is worn in the match) and board-readability
     // (empty ground sits deeper than every set) joined.
-    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(41);
+    // 43 since 2026-12-18: pact-mode and pact-mode-ios joined (PACT, the playable mode on /test).
+    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(43);
     // 22 since 2026-12-05: tap-budget joined (redraws and page changes per tap, performance pass).
     // 23 since 2026-12-14: online-no-answer joined (no online key is silent when the server fails).
     expect(job(ci, 'browser-release').match(/- \{ suite: /g)?.length).toBe(23);

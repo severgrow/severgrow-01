@@ -278,6 +278,9 @@ export function mountPlay(app: PlayHooks) {
       const {flavour: _flavour,...quiet}=displayEvent;
       displayEvent=quiet;
     }
+    // PACT (/test only): the board's result is not the match's result until the pacts are counted, so
+    // the display waits for the reveal, which says the real one (web/src/pact-mode/mode.ts).
+    if (p.after.phase === 'GAME_OVER' && app.pact?.active()) displayEvent = null;
     app.log.unshift(describe(p.before, p.action, p.after, HUMAN));
     noteCampaignDealPlay(by, p.after);
     // The last turns of a game that can pay Seeds: wake the server now, so the finish card's Seeds land

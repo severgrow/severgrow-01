@@ -376,13 +376,16 @@ word). Code: `web/src/pact-mode/`.
   phone they hang under the menu key and the logo, in the space beside the board, a matched pair
   lined up with the header; on wider screens they sit above the score display. A plate says at most
   two words. Tap yours for its goal and progress. The opponent's drawn cards land below their plate.
-- **The moments.** PUNCH (a goal met), BREAK (a vow broken), CALL IT: press and hold their plate,
-  three choices fan out, name one, confirm. Right: their plate is BURNED and you gain its points.
+- **The moments.** PUNCH (a goal met), BREAK (a vow broken), CALL IT: press and hold their plate
+  on your turn (even while your last move is still landing), the three plates on the table fan out
+  in a column with each name whole, name one, confirm. Right: their plate is BURNED and you gain its points.
   Wrong: MISS, you lose them. Each moment is one sound and one movement; with Reduce motion it is a
   fade. Nothing moves while you wait.
 - **The reveal.** At a score ending the title says REVEAL, the sealed plates turn over and the pact
   points are counted into the totals on the finish card. At a Strangle the title says STRANGLE, the
-  plates turn over and no points are counted (section 5).
+  plates turn over and no points are counted (section 5). The score display says the match's result
+  (WIN, LOSS, DRAW) only once the reveal has counted it, never the board's result alone: pacts can
+  turn a lost board into a win.
 - **Saved like any match.** Only the run (seed, week, bot, the table, both picks, the calls) is
   stored (`severgrow.pact.run.v1`); the plates are rebuilt from the match's own moves, so undo, a
   reload and the finish card agree with the rules. A reload mid-match comes back with the same

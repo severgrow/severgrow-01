@@ -86,12 +86,16 @@ const visit = async (o: { w: number; h: number; lessons?: number; firstVisit?: b
       return animate.call(this, k, t);
     };
     window.__pactRevealSeen = false;
+    // what the display says from the reveal on (its title is the word on the glass)
+    window.__pactLedEnd = [];
     document.addEventListener('DOMContentLoaded', () => {
       new MutationObserver(() => {
         const veil = !window.__pactRevealSeen && document.getElementById('pact-reveal');
         if (veil) { window.__pactRevealSeen = true; window.__pactRevealWord = veil.querySelector('.pr-word')?.textContent ?? ''; }
+        const said = window.__pactRevealSeen && document.getElementById('smart-led')?.title;
+        if (said && window.__pactLedEnd.at(-1) !== said) window.__pactLedEnd.push(said);
       })
-        .observe(document.body, { childList: true, subtree: true });
+        .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
     });
   })()`);
   const p = await ctx.newPage();
@@ -300,6 +304,19 @@ const callIt = async (p: Page, right: boolean, k: Snapshot) => {
     const why = await p.evaluate(`JSON.stringify({ led: document.querySelector('#display, .display-readout, [data-led]')?.textContent?.trim()?.slice(0, 40) ?? null, busy: window.__severgrow.busy(), pact: window.__severgrow.pact(), pop: document.getElementById('pact-pop')?.outerHTML?.slice(0, 200) ?? null })`);
     assert.fail(`press and hold on their plate opens Call It (${why})`);
   }
+  const cut = await p.evaluate(`(() => {
+    const pop = document.getElementById('pact-pop').getBoundingClientRect();
+    const out = [];
+    if (pop.left < -0.5 || pop.right > innerWidth + 0.5) out.push('the fan runs off the screen');
+    for (const body of document.querySelectorAll('.pact-fan .pp-body')) {
+      const name = body.querySelector('.pp-name').getBoundingClientRect();
+      const screws = body.querySelectorAll('.pp-screw');
+      const end = screws[screws.length - 1].getBoundingClientRect();
+      if (body.scrollWidth > body.clientWidth + 1 || name.right > end.left + 0.5) out.push(body.textContent.trim());
+    }
+    return out;
+  })()`) as string[];
+  assert.deepEqual(cut, [], 'every name in the Call It fan shows whole, on screen');
   const fan = await p.$$eval('.pact-fan .pact-plate', (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
   assert.deepEqual([...fan].sort(), [...run.offer].sort(), 'Call It fans out the three pacts on the table');
   for (let i = 0; i < 3; i++) await at44(p, `.pact-fan .pact-plate >> nth=${i}`, `fan plate ${i + 1}`);
@@ -427,6 +444,15 @@ for (const plan of PLANS) {
   await p.waitForFunction(`(() => { const s = document.querySelector('#go-score'); return !!s && s.querySelector('.you')?.textContent?.trim() === '${totals[0]}' && s.querySelector('.bot')?.textContent?.trim() === '${totals[1]}'; })()`, undefined, { timeout: WAIT })
     .catch(async () => assert.fail(`${plan.label}: the finish card shows ${totals.join('–')}, got "${await p.locator('#go-score').innerText()}"`));
   assert.equal((await p.locator('#go-sub').innerText()).trim(), 'PACT', 'the finish card names PACT');
+  // The display says the match's result (with the pacts at a score ending), never the board's alone.
+  const won = plan.ending === 'score' ? Math.sign(totals[0]! - totals[1]!) : st.result!.winner === null ? 0 : st.result!.winner === 0 ? 1 : -1;
+  const WORDS = { 1: /^(YOU )?WIN$/, '-1': /^(LOSS|OPP WINS)$/, 0: /^DRAW( GAME)?$/ } as Record<string, RegExp>;
+  await p.waitForFunction(`(window.__pactLedEnd || []).some((w) => ${WORDS[String(won)]}.test(w))`, undefined, { timeout: WAIT })
+    .catch(async () => assert.fail(`${plan.label}: the display says the result after the reveal (saw ${JSON.stringify(await p.evaluate('window.__pactLedEnd'))})`));
+  const ledEnd = await p.evaluate('window.__pactLedEnd') as string[];
+  for (const other of Object.keys(WORDS).filter((k) => k !== String(won))) {
+    assert.ok(!ledEnd.some((w) => WORDS[other]!.test(w)), `${plan.label}: the display never contradicts the result (${JSON.stringify(ledEnd)})`);
+  }
   const motion = await p.evaluate('window.__pactMotion') as { moves: number; fades: number };
   if (plan.reduce) {
     assert.equal(motion.moves, 0, `${plan.label}: with Reduce motion nothing in PACT moves`);

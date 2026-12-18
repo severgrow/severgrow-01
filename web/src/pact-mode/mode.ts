@@ -188,6 +188,9 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
 
   const led = (message: string, mode: DisplayEvent['mode'] = 'amber', duration = 1500) =>
     hooks.led({ message, priority: 85, duration, mode });
+  /** The same words and colours as a normal match's result (the display shortens them to WIN, LOSS, DRAW). */
+  const resultLed = (winner: Player | null): [string, DisplayEvent['mode'], number] =>
+    winner === null ? ['DRAW GAME', 'ivory', 1700] : winner === HUMAN ? ['YOU WIN', 'green', 1700] : ['OPP WINS', 'red', 1700];
   const snd = (f: (s: Sound) => void) => { if (hooks.soundOn()) try { f(hooks.sound); } catch { /* sound is a nicety */ } };
   const motion = () => !hooks.reduceMotion();
 
@@ -410,9 +413,9 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     const theirGold = shown!.seats[BOT].pick?.gold ?? false;
     pop.dataset.for = 'call';
     theirsEl.setAttribute('aria-expanded', 'true');
-    const fan = run!.offer.map((id, i) => {
+    const fan = run!.offer.map((id) => {
       const def = pactById(id);
-      return `<button type="button" class="pact-plate mini" role="radio" aria-checked="false" data-pact="${id}" style="--fan:${i - 1}" aria-label="${def.name.toLowerCase()}: ${def.goal.toLowerCase()}"><span class="pp-body">${plateBody({ face: 'up', gold: false, status: 'sealed', tree: def.tree, name: def.name, pact: id })}</span></button>`;
+      return `<button type="button" class="pact-plate mini" role="radio" aria-checked="false" data-pact="${id}" aria-label="${def.name.toLowerCase()}: ${def.goal.toLowerCase()}"><span class="pp-body">${plateBody({ face: 'up', gold: false, status: 'sealed', tree: def.tree, name: def.name, pact: id })}</span></button>`;
     }).join('');
     pop.innerHTML = `<p class="pp-line">CALL IT</p><div class="pact-fan" role="radiogroup" aria-label="Their pact is">${fan}</div>` +
       `<div class="pact-call-keys"><button type="button" class="btn ghost pact-call-x" aria-label="Cancel">\u00d7</button><button type="button" class="btn primary pact-call-go" disabled>CALL</button></div>`;
@@ -614,6 +617,8 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
       snd((s) => (ending.winner === HUMAN ? s.win(false) : ending.winner === null ? s.drawGame() : s.lose()));
       await beat(1100);
     } else await beat(700);
+    // the display says the match's result: the totals' at a score ending, the Strangle's otherwise
+    led(...resultLed(ending.winner));
     veil.classList.remove('on');
     await beat(240);
     veil.remove();
