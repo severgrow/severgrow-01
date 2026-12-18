@@ -394,6 +394,14 @@ word). Code: `web/src/pact-mode/`.
   two words. Tap yours for its goal and progress. The opponent's drawn cards land below their plate.
   A gold pact is the same dark plate inlaid with gold (a fine gold edge, gold lettering, a ring round
   its mark), never a bright gold bar (owner, 2026-12-18: "not a fan of the gold buttons").
+- **The plate under its lamp** (owner, 2026-12-18: "make it quietly special. Like light and glow or
+  shadows but matt and flattish ... Memorable simplicity"). A plate is a matte slab, no grain and no
+  bevel, under the game's one lamp above: the light pools at its top centre, its top edge catches the
+  light and fades out to the corners, and it casts a short shadow straight down. The engraving is
+  itself a soft light: lit while the pact is live, out when the plate is face down to you, broken,
+  failed or burned. A punched plate lets the lamp through its hole, so a met goal shows a small point
+  of light. A burned plate goes dark under a clean red line. A hover brings the lamp a little closer;
+  a press sinks the plate 1px. Nothing moves at rest (web/tests/pact-plate-light.test.ts).
 - **The table** (2026-12-18; owner: "there is no way to look up what the pact options are"). Tap
   their sealed plate at any time: ON THE TABLE lists the three pacts that were dealt, each as a plate
   with its goal in words and what it pays ("GOAL +7"). A pact the board has already ruled out (a goal

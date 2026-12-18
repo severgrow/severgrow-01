@@ -1,13 +1,21 @@
-/* PACT on /test (docs/PACT.md, Phase 3). A pact is a machined METAL PLATE, never a card: brushed
-   dark metal, one engraved leaf, at most two words. Gold is an inlay in the same dark plate: a gold
-   edge, the engraving in gold and a ring round the mark (so gold never rests on colour alone). Every
-   rule is scoped to a PACT id or the `pact-` prefix; nothing here touches an ordinary match.
-   Nothing animates at rest. */
+/* PACT on /test (docs/PACT.md, Phase 3). A pact is a PLATE, never a card: one engraved leaf, at most
+   two words, two screws. Gold is an inlay in the same plate: a gold catch on its top edge, the
+   engraving in gold and a ring round the mark (so gold never rests on colour alone). Every rule is
+   scoped to a PACT id or the `pact-` prefix; nothing here touches an ordinary match.
+   Nothing animates at rest.
+
+   THE PLATE UNDER ITS LAMP (owner, 2026-12-18: "make it quietly special. Like light and glow or
+   shadows but matt and flattish ... Memorable simplicity"; pinned by web/tests/pact-plate-light.test.ts).
+   A matte slab, no grain and no bevel, under the game's one lamp above: the light pools at the top
+   centre, the top edge catches it and fades out to the corners, and the plate casts a short shadow
+   straight down. The engraving is itself a light (the kit's lamp, web/src/ui/light-kit.css): lit
+   while the pact is live, out when the plate is face down to you, broken, failed or burned. A punched
+   plate lets the lamp through its hole. */
 
 :root {
-  --pact-metal-1: #34322f;
-  --pact-metal-2: #1e1d1b;
-  --pact-engrave: #b9b2a6;
+  --pact-face-1: #2c2b28;
+  --pact-face-2: #22211f;
+  --pact-engrave: #d6d0c4;
   --pact-inlay: #d9b45e;
   --pact-burn: #ff3b30;
 }
@@ -26,6 +34,9 @@
   color: var(--pact-engrave);
   font: inherit;
   cursor: pointer;
+  /* the lamp above: the catch on the top edge and the pool of light on the face */
+  --pp-catch: rgba(242, 237, 228, .12);
+  --pp-pool: rgba(242, 237, 228, .085);
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   user-select: none;
@@ -41,47 +52,63 @@
   padding: 0 11px;
   border-radius: 4px;
   background:
-    repeating-linear-gradient(90deg, rgba(242, 237, 228, .035) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, var(--pact-metal-1), var(--pact-metal-2));
+    linear-gradient(90deg, transparent 6%, var(--pp-catch) 50%, transparent 94%) top / 100% 1px no-repeat,
+    radial-gradient(90% 130% at 50% -30%, var(--pp-pool), transparent 72%),
+    linear-gradient(180deg, var(--pact-face-1), var(--pact-face-2));
   box-shadow:
-    inset 0 1px 0 rgba(242, 237, 228, .14),
-    inset 0 -1px 0 rgba(0, 0, 0, .6),
-    0 1px 0 rgba(0, 0, 0, .55),
-    0 3px 6px -2px rgba(0, 0, 0, .75);
+    inset 0 -1px 0 rgba(0, 0, 0, .38),
+    0 1px 0 rgba(0, 0, 0, .5),
+    0 7px 10px -7px rgba(0, 0, 0, .9);
   overflow: hidden;
   backface-visibility: hidden;
 }
 .pact-plate .pp-mark { display: inline-flex; position: relative; }
-.pact-plate .pact-leaf { width: 18px; height: 18px; display: block; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .7)); }
+.pact-plate .pact-leaf { width: 18px; height: 18px; display: block; filter: drop-shadow(0 0 3px color-mix(in srgb, currentColor 34%, transparent)); }
 .pact-plate .pp-name {
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: .14em;
   line-height: 1;
   white-space: nowrap;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, .8), 0 -1px 0 rgba(242, 237, 228, .05);
+  text-shadow: var(--lk-lamp, 0 0 10px color-mix(in srgb, currentColor 36%, transparent));
 }
-/* two machined screws hold the plate in its slot */
+/* two screws hold the plate in its slot: small matte wells, a hair of light on the lower lip */
 .pact-plate .pp-screw {
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #8c867c, #2a2825 70%);
-  box-shadow: 0 0 0 .5px rgba(0, 0, 0, .7);
+  background: #141312;
+  box-shadow: inset 0 1px 1px #000, 0 .5px 0 rgba(242, 237, 228, .09);
   flex: none;
+}
+/* the lamp is out: face down to you (the seal is unlit metal), broken, failed or burned */
+.pact-plate:is([data-face='sealed'], [data-status='broken'], [data-status='failed'], [data-status='burned']) .pp-name { text-shadow: none; }
+.pact-plate:is([data-face='sealed'], [data-status='broken'], [data-status='failed'], [data-status='burned']) .pact-leaf { filter: none; }
+/* a hover brings the lamp a little closer; a press sinks the plate into its slot */
+@media (hover: hover) {
+  button.pact-plate:not(:disabled):hover { --pp-pool: rgba(242, 237, 228, .12); }
+  button.pact-plate[data-gold='1']:not(:disabled):hover { --pp-pool: rgba(217, 180, 94, .13); }
+}
+button.pact-plate:active .pp-body {
+  transform: translateY(1px);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .38), 0 1px 0 rgba(0, 0, 0, .5), 0 4px 6px -5px rgba(0, 0, 0, .9);
 }
 .pact-plate .pp-hole, .pact-plate .pp-crack, .pact-plate .pp-burn { display: none; position: absolute; pointer-events: none; }
 
-/* GOLD (owner, 2026-12-18: "not a fan of the gold buttons"): no brass bar. The same dark plate,
-   inlaid: a fine gold edge, the leaf and the name engraved in gold, a gold ring round the mark. */
-.pact-plate[data-gold='1'] { color: var(--pact-inlay); }
+/* GOLD (owner, 2026-12-18: "not a fan of the gold buttons"): no brass bar. The same plate, inlaid:
+   the lamp catches its top edge in gold, a faint gold rim, the leaf and the name engraved in gold,
+   a gold ring round the mark. */
+.pact-plate[data-gold='1'] {
+  color: var(--pact-inlay);
+  --pp-catch: rgba(217, 180, 94, .5);
+  --pp-pool: rgba(217, 180, 94, .085);
+}
 .pact-plate[data-gold='1'] .pp-body {
   box-shadow:
-    inset 0 0 0 1px rgba(217, 180, 94, .42),
-    inset 0 1px 0 rgba(242, 237, 228, .12),
-    inset 0 -1px 0 rgba(0, 0, 0, .6),
-    0 1px 0 rgba(0, 0, 0, .55),
-    0 3px 6px -2px rgba(0, 0, 0, .75);
+    inset 0 0 0 1px rgba(217, 180, 94, .16),
+    inset 0 -1px 0 rgba(0, 0, 0, .38),
+    0 1px 0 rgba(0, 0, 0, .5),
+    0 7px 10px -7px rgba(0, 0, 0, .9);
 }
 .pact-plate[data-gold='1'] .pp-mark::after {
   content: '';
@@ -89,11 +116,13 @@
   inset: -4px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px currentColor;
-  opacity: .8;
+  opacity: .55;
 }
 .pact-plate[data-gold='1'] .pp-mark { margin: 0 4px; }
 
-/* SEALED (their view): plain brushed metal and the seal mark */
+/* SEALED (their view): the plate and its seal, the engraving unlit */
+.pact-plate[data-face='sealed'] { color: #8d887e; }
+.pact-plate[data-face='sealed'][data-gold='1'] { color: #a3884f; }
 .pact-plate[data-face='sealed'] .pp-body { padding: 0 14px; }
 
 /* PUNCHED / KEPT: a ticket-punch hole through the plate */
@@ -102,17 +131,18 @@
   display: block;
   right: 5px;
   top: 50%;
-  width: 7px;
-  height: 7px;
-  margin-top: -3.5px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
   border-radius: 50%;
-  background: #08080a;
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, .9), 0 1px 0 rgba(242, 237, 228, .18);
+  /* the lamp behind the plate shows through the punch */
+  background: radial-gradient(circle, #f6ecd8 0 35%, currentColor 78%);
+  box-shadow: 0 0 6px 1px color-mix(in srgb, currentColor 50%, transparent);
 }
 .pact-plate[data-status='punched'] .pp-body,
 .pact-plate[data-status='kept'] .pp-body { padding-right: 17px; }
 
-/* BROKEN / FAILED: cracked across */
+/* BROKEN / FAILED: cracked across, the lamp out, no light pooled on it */
 .pact-plate[data-status='broken'] .pp-crack,
 .pact-plate[data-status='failed'] .pp-crack {
   display: block;
@@ -121,11 +151,17 @@
     linear-gradient(118deg, transparent 47%, rgba(0, 0, 0, .85) 48%, rgba(242, 237, 228, .22) 49.5%, transparent 50.5%) no-repeat,
     linear-gradient(64deg, transparent 58%, rgba(0, 0, 0, .7) 59%, transparent 60%) no-repeat;
 }
+.pact-plate[data-status='broken'],
+.pact-plate[data-status='failed'] { --pp-catch: rgba(242, 237, 228, .06); --pp-pool: transparent; }
 .pact-plate[data-status='broken'] .pp-body,
 .pact-plate[data-status='failed'] .pp-body { filter: saturate(.55) brightness(.82); }
+.pact-plate:is([data-status='broken'], [data-status='failed']) :is(.pp-mark, .pp-name) { opacity: .6; }
 
-/* BURNED: dark, a red LED line scored across, pushed down out of its slot */
-.pact-plate[data-status='burned'] .pp-body { filter: brightness(.42) saturate(.4); transform: translateY(3px); }
+/* BURNED: dark (no filter, so the red line burns clean), a red LED line scored across, pushed down
+   out of its slot */
+.pact-plate[data-status='burned'] { --pact-face-1: #1b1a19; --pact-face-2: #141312; --pp-catch: rgba(242, 237, 228, .05); --pp-pool: transparent; }
+.pact-plate[data-status='burned'] .pp-body { transform: translateY(3px); }
+.pact-plate[data-status='burned'] :is(.pp-mark, .pp-name, .pp-screw) { opacity: .4; }
 .pact-plate[data-status='burned'] .pp-burn {
   display: block;
   left: 4px;
@@ -133,12 +169,11 @@
   top: 50%;
   height: 2px;
   margin-top: -1px;
+  border-radius: 1px;
   background: var(--pact-burn);
-  box-shadow: 0 0 6px var(--pact-burn);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--pact-burn) 70%, transparent);
   transform-origin: left center;
 }
-.pact-plate[data-status='burned'] { filter: none; }
-.pact-plate[data-status='burned'] .pp-burn { filter: brightness(2.4); }
 
 /* the points a turned plate paid, beside it */
 .pact-plate .pp-pts {
@@ -201,9 +236,9 @@
   justify-content: flex-start;
   border-radius: 3px;
   box-shadow:
-    inset 0 1px 0 rgba(242, 237, 228, .1),
-    inset 0 -1px 0 rgba(0, 0, 0, .55),
-    0 1px 2px rgba(0, 0, 0, .6);
+    inset 0 -1px 0 rgba(0, 0, 0, .38),
+    0 1px 0 rgba(0, 0, 0, .5),
+    0 5px 8px -6px rgba(0, 0, 0, .85);
 }
 .pact-top > .pact-plate.theirs .pp-body { flex-direction: row-reverse; }
 .pact-top > .pact-plate .pact-leaf { width: 15px; height: 15px; }
@@ -215,10 +250,10 @@
 .pact-top > .pact-plate.theirs .pp-screw:last-of-type { margin-right: auto; }
 .pact-top > .pact-plate[data-gold='1'] .pp-body {
   box-shadow:
-    inset 0 0 0 1px rgba(217, 180, 94, .38),
-    inset 0 1px 0 rgba(242, 237, 228, .08),
-    inset 0 -1px 0 rgba(0, 0, 0, .55),
-    0 1px 2px rgba(0, 0, 0, .6);
+    inset 0 0 0 1px rgba(217, 180, 94, .14),
+    inset 0 -1px 0 rgba(0, 0, 0, .38),
+    0 1px 0 rgba(0, 0, 0, .5),
+    0 5px 8px -6px rgba(0, 0, 0, .85);
 }
 .pact-top > .pact-plate[data-gold='1'] .pp-mark { margin: 0 3px; }
 .pact-top > .pact-plate[data-gold='1'] .pp-mark::after { inset: -3px; }
@@ -588,8 +623,9 @@ button.pact-row:disabled { cursor: default; }
 #pact-reveal .pact-plate.big .pact-leaf { width: 24px; height: 24px; }
 #pact-reveal .pact-plate.big .pp-name { font-size: 12px; }
 #pact-reveal .pact-plate.big .pp-pts, #pact-reveal .pact-plate.big .pp-call { display: none; }
-/* a burned plate still reads at the reveal: dimmed, its name legible under the red line */
-#pact-reveal .pact-plate[data-status='burned'] .pp-body { filter: brightness(.66) saturate(.45); transform: none; }
+/* a burned plate still reads at the reveal: dark, its name legible under the red line */
+#pact-reveal .pact-plate[data-status='burned'] .pp-body { transform: none; }
+#pact-reveal .pact-plate[data-status='burned'] :is(.pp-mark, .pp-name, .pp-screw) { opacity: .62; }
 #pact-reveal .pr-pts { min-height: 22px; font-size: 18px; letter-spacing: .04em; }
 #pact-reveal .pr-pts[data-sign='up'] { color: #b9e88a; }
 #pact-reveal .pr-pts[data-sign='down'] { color: #ff8a7a; }
@@ -601,6 +637,7 @@ button.pact-row:disabled { cursor: default; }
 .reduce-motion #pact-pick .pact-choice { animation: none; }
 .reduce-motion #pact-pick, .reduce-motion #pact-reveal { transition-duration: 1ms; }
 .reduce-motion .pact-plate.theirs[data-pressing='1'] .pp-body { transform: none; }
+.reduce-motion button.pact-plate:active .pp-body { transform: none; }
 @media (prefers-reduced-motion: reduce) {
   #pact-pick .pact-choice { animation: none; }
   #pact-pick, #pact-reveal { transition-duration: 1ms; }

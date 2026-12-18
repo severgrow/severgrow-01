@@ -2,7 +2,7 @@
 // doorway is ./index.ts). Everything a PACT match adds to an ordinary offline match lives here:
 //   the PICK      after the Who-starts ritual: three plates slide out of a slot, one is chosen,
 //                 a GOLD switch, SEAL (LED: PICK A PACT, GOLD?, SEALED)
-//   the PLATES    one machined metal plate per seat, yours on the left, theirs on the right: under
+//   the PLATES    one matte plate per seat, yours on the left, theirs on the right: under
 //                 the menu key and the logo on an upright phone, just above the score display on
 //                 wider screens. Tap yours for its goal and progress. Tap theirs (or press and hold
 //                 it) for THE TABLE: the three pacts it can be, in plain words, the ones it cannot be
