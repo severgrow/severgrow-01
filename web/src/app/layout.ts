@@ -313,7 +313,13 @@ export function mountLayout(app: LayoutHooks) {
     const side = document.documentElement.dataset.layout === 'side';
     // Clear of the header, the map's right edge and (on a wide screen) the cockpit beside it.
     const left = Math.max(wrap.left + 4, wrap.right - cw - (side ? 18 : 10));
-    const top = Math.max(wrap.top + 6, wrap.top + (side ? 18 : 8));
+    let top = Math.max(wrap.top + 6, wrap.top + (side ? 18 : 8));
+    // Header furniture that hangs over that corner (`data-seat-clear`: PACT's plate under the logo on
+    // an upright phone) keeps their card below it, so a drawn card never lands on top of it.
+    for (const el of document.querySelectorAll<HTMLElement>('[data-seat-clear]')) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.left < left + cw && r.right > left) top = Math.max(top, r.bottom + 8);
+    }
     const g = game.getBoundingClientRect();
     const key = `${g.left},${g.top},${left.toFixed(1)},${top.toFixed(1)},${cw.toFixed(1)},${ch.toFixed(1)}`;
     if (key === oppSeatCache) return;

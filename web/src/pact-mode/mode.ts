@@ -16,7 +16,7 @@ import { viewFor } from '../../../src/engine/index.js';
 import type { Action, GameResult, Player, State } from '../../../src/engine/index.js';
 import type { BotLevel } from '../../../src/bots/levels.js';
 import { pactCall } from '../../../src/bots/pact/index.js';
-import { pactById, plateFor } from '../../../src/pact/index.js';
+import { isWeekKey, pactById, plateFor } from '../../../src/pact/index.js';
 import type { PactState } from '../../../src/pact/index.js';
 import type { FinishResult } from '../logic/log.js';
 import type { Session } from '../logic/session.js';
@@ -50,6 +50,8 @@ export type ModeHooks = {
   readonly countScores: (to: [number, number]) => void;
   readonly scheduleBot: () => void;
   readonly setPregameHold: (on: boolean) => void;
+  /** Places the opponent's card seat again (their plate under the logo pushes it down). */
+  readonly placeSeat?: () => void;
 };
 
 type Store = { save: (run: PactRun) => void };
@@ -79,7 +81,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '
 const plateBody = (look: PlateLook | null): string => {
   if (!look) return '';
   const mark = look.face === 'up' && look.tree ? leafSvg(look.tree) : SEAL_SVG;
-  const words = look.face === 'up' && look.name ? `<span class="pp-name">${look.name}</span>` : '';
+  // A sealed plate says so in words only where the plates hang from the header as a matched pair.
+  const words = look.face === 'up' && look.name ? `<span class="pp-name">${look.name}</span>` : '<span class="pp-name pp-sealed-word">SEALED</span>';
   return `<i class="pp-screw" aria-hidden="true"></i><span class="pp-mark">${mark}</span>${words}<i class="pp-hole" aria-hidden="true"></i><i class="pp-crack" aria-hidden="true"></i><i class="pp-burn" aria-hidden="true"></i><i class="pp-screw" aria-hidden="true"></i>`;
 };
 
@@ -142,17 +145,46 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     rail.style.setProperty('--pact-lift', `${Math.max(0, Math.ceil(over))}px`);
   };
   let sized: ResizeObserver | null = null;
+  // WHERE THE PLATES LIVE (owner, 2026-12-18: "on mobile it should be on top using the space the board
+  // leaves on right and left, below the menu button and top right logo"). On a phone or tablet held
+  // upright they hang from the header: yours under the menu key, theirs under the logo, mirrored.
+  // Wider screens keep them just above the score display, beside the cockpit.
+  const upright = typeof matchMedia === 'function' ? matchMedia('(orientation: portrait) and (max-width: 900px)') : null;
   const attachRail = () => {
-    const host = document.querySelector<HTMLElement>('#dock .table-row');
-    if (host && rail.parentElement !== host) {
-      host.classList.add('pact-host');
-      host.prepend(rail);
-      sized?.disconnect();
-      sized = typeof ResizeObserver === 'function' ? new ResizeObserver(lift) : null;
-      sized?.observe(host);
-      lift();
+    const top = !!upright?.matches;
+    const host = top ? document.querySelector<HTMLElement>('#game .hud') : document.querySelector<HTMLElement>('#dock .table-row');
+    if (!host || rail.parentElement === host) return;
+    rail.classList.toggle('pact-top', top);
+    pop.hidden = true;
+    mineEl.setAttribute('aria-expanded', 'false');
+    theirsEl.setAttribute('aria-expanded', 'false');
+    sized?.disconnect();
+    sized = null;
+    if (top) {
+      host.append(rail);
+      return;
     }
+    host.classList.add('pact-host');
+    host.prepend(rail);
+    sized = typeof ResizeObserver === 'function' ? new ResizeObserver(lift) : null;
+    sized?.observe(host);
+    lift();
   };
+  // Their card's seat sits in the same corner as their plate: while the plate hangs there, the seat
+  // moves below it (layout's `data-seat-clear`), and back when the plate goes.
+  let seatClear = false;
+  const clearSeat = (on: boolean) => {
+    if (on === seatClear) return;
+    seatClear = on;
+    theirsEl.toggleAttribute('data-seat-clear', on);
+    hooks.placeSeat?.();
+  };
+  // Turning the phone moves the plates (an event, never a poll).
+  upright?.addEventListener('change', () => {
+    if (rail.hidden) return;
+    attachRail();
+    clearSeat(rail.classList.contains('pact-top'));
+  });
 
   const led = (message: string, mode: DisplayEvent['mode'] = 'amber', duration = 1500) =>
     hooks.led({ message, priority: 85, duration, mode });
@@ -169,10 +201,12 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   const paint = () => {
     if (!shown) {
       rail.hidden = true;
+      clearSeat(false);
       return;
     }
     attachRail();
     rail.hidden = false;
+    clearSeat(rail.classList.contains('pact-top'));
     const [a, b] = looks(shown);
     const key = JSON.stringify([a, b, pointsOf(shown, HUMAN), pointsOf(shown, BOT)]);
     if (key === lastPaint) return;
@@ -713,10 +747,13 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     document.getElementById('pact-reveal')?.remove();
     closePop();
     rail.hidden = true;
+    clearSeat(false);
   };
 
   return {
-    newRun: (seed: number, bot: number): PactRun => newPactRun(seed, pactWeekOf(new Date()), bot),
+    /** `week`: a /test link may name the week (`?pactweek=2026-W51`) so a check gets the same deal. */
+    newRun: (seed: number, bot: number, week?: string): PactRun =>
+      newPactRun(seed, week && isWeekKey(week) ? week : pactWeekOf(new Date()), bot),
     open(r: PactRun, opts: { fresh: boolean }) {
       reset();
       if (!isPactRun(r)) return;

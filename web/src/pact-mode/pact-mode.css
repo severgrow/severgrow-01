@@ -178,6 +178,82 @@
 }
 #pact-rail[hidden] { display: none; }
 #pact-rail > .pact-plate { pointer-events: auto; }
+.pact-plate .pp-sealed-word { display: none; }
+
+/* ---------- upright phones and tablets: the plates hang from the header ----------
+   (owner, 2026-12-18: "on top using the space the board leaves on right and left, below the menu
+   button and top right logo ... lowkey, elegant, aligned, symmetric"). A matched pair, mirrored:
+   the same plate, the same height, one rule apart from the header. Yours starts where the menu
+   key's glyph starts; theirs ends where the logo ends. Quieter than the dock plates: a slimmer
+   body, a softer shadow, a darker brass for gold. */
+#pact-rail.pact-top {
+  top: calc(100% + 2px);
+  bottom: auto;
+  left: 18px;
+  right: 7px;
+  padding: 0;
+  align-items: flex-start;
+}
+#pact-rail.pact-top > .pact-plate.mine { justify-content: flex-start; }
+#pact-rail.pact-top > .pact-plate.theirs { justify-content: flex-end; }
+.pact-top .pact-plate .pp-body {
+  height: 26px;
+  width: 122px;
+  padding: 0 7px;
+  gap: 5px;
+  justify-content: flex-start;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 1px 0 rgba(242, 237, 228, .1),
+    inset 0 -1px 0 rgba(0, 0, 0, .55),
+    0 1px 2px rgba(0, 0, 0, .6);
+}
+.pact-top .pact-plate.theirs .pp-body { flex-direction: row-reverse; }
+.pact-top .pact-plate .pact-leaf { width: 15px; height: 15px; }
+.pact-top .pact-plate .pp-name { font-size: 9.5px; letter-spacing: .12em; opacity: .88; }
+.pact-top .pact-plate[data-face='sealed'] .pp-body { padding: 0 7px; }
+.pact-top .pact-plate[data-face='sealed'] .pp-sealed-word { display: inline; opacity: .55; }
+/* the second screw closes the plate at its far end */
+.pact-top .pact-plate.mine .pp-screw:last-of-type { margin-left: auto; }
+.pact-top .pact-plate.theirs .pp-screw:last-of-type { margin-right: auto; }
+.pact-top .pact-plate[data-gold='1'] .pp-body {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #bd9a50, #7f6024);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, .34),
+    inset 0 -1px 0 rgba(60, 38, 4, .5),
+    0 1px 2px rgba(0, 0, 0, .6);
+}
+.pact-top .pact-plate[data-gold='1'] .pp-mark { margin: 0 3px; }
+.pact-top .pact-plate[data-gold='1'] .pp-mark::after { inset: -3px; }
+.pact-top .pact-plate[data-status='punched'] .pp-body,
+.pact-top .pact-plate[data-status='kept'] .pp-body { padding-right: 7px; }
+.pact-top .pact-plate.mine[data-status='punched'] .pp-hole,
+.pact-top .pact-plate.mine[data-status='kept'] .pp-hole { right: 14px; }
+.pact-top .pact-plate.theirs[data-status='punched'] .pp-hole,
+.pact-top .pact-plate.theirs[data-status='kept'] .pp-hole { right: auto; left: 14px; }
+/* points: under the plate, on its outer edge */
+.pact-top .pact-plate .pp-pts { top: calc(50% + 15px); font-size: 10px; }
+.pact-top .pact-plate.mine .pp-pts { left: 1px; }
+.pact-top .pact-plate.theirs .pp-pts { right: 1px; }
+/* the goal panel and Call It open below the pair */
+.pact-top #pact-pop { top: calc(100% + 2px); bottom: auto; }
+.pact-top #pact-pop[data-for='mine'] { left: 0; }
+.pact-top #pact-pop[data-for='theirs'], .pact-top #pact-pop[data-for='call'] { right: 0; }
+/* Shorter phones (the board reaches the header): the leaf alone, the name on a tap */
+@media (orientation: portrait) and (max-width: 600px) and (min-aspect-ratio: 1/2) {
+  .pact-top .pact-plate .pp-body,
+  .pact-top .pact-plate[data-face='sealed'] .pp-body { width: 40px; padding: 0; justify-content: center; }
+  .pact-top .pact-plate .pp-name, .pact-top .pact-plate .pp-screw,
+  .pact-top .pact-plate[data-face='sealed'] .pp-sealed-word { display: none; }
+  .pact-top .pact-plate[data-status='punched'] .pp-hole,
+  .pact-top .pact-plate[data-status='kept'] .pp-hole { top: 4px; margin-top: 0; width: 5px; height: 5px; }
+  .pact-top .pact-plate.mine[data-status='punched'] .pp-hole,
+  .pact-top .pact-plate.mine[data-status='kept'] .pp-hole { right: 3px; }
+  .pact-top .pact-plate.theirs[data-status='punched'] .pp-hole,
+  .pact-top .pact-plate.theirs[data-status='kept'] .pp-hole { left: 3px; }
+}
 
 /* tap a plate: its goal and progress, in one small glass panel above it */
 #pact-pop {

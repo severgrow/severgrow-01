@@ -1984,6 +1984,7 @@ pact = mountPactMode({
   countScores: (to) => countScores(to),
   scheduleBot: () => scheduleBot(),
   setPregameHold: (on) => { pregameHold = on; },
+  placeSeat: () => placeOppSeat(),
   startGame: (seed, level) => startGame(seed, level),
   randomSeed,
   closePlayMenu: () => closePlayMenu(),

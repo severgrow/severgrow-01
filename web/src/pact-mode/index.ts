@@ -104,14 +104,16 @@ export function mountPactMode(hooks: PactHooks): PactMode | null {
     syncKey();
     window.addEventListener('futasaku:screen', (e) => { if ((e as CustomEvent).detail === 'play-menu') syncKey(); });
   }
-  // A /test link may name the first seed (`?pactseed=123`), so a browser check replays the same match.
+  // A /test link may name the first seed and the week (`?pactseed=123&pactweek=2026-W51`), so a
+  // browser check replays the same deal and the same match whatever the date.
   let forced = /[?&]pactseed=(\d{1,9})(?:&|$)/.exec(location.search)?.[1] ?? null;
+  const week = /[?&]pactweek=(\d{4}-W\d{2})(?:&|$)/.exec(location.search)?.[1];
   const startPact = async () => {
     const m = await load();
     const seed = forced !== null ? Number(forced) : hooks.randomSeed();
     forced = null;
     const level = HARD_TOP_ROTATION[(seed >>> 0) % HARD_TOP_ROTATION.length]!;
-    armed = { run: m.newRun(seed, level), fresh: true };
+    armed = { run: m.newRun(seed, level, week), fresh: true };
     await hooks.startGame(seed, level);
   };
   key.addEventListener('click', () => {
