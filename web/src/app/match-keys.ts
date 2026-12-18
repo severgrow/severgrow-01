@@ -55,6 +55,8 @@ export type MatchKeysHooks = {
   readonly bind: (id: string, fn: () => void) => void;
   readonly blitz: BlitzPractice | null;
   readonly blitzMatch: boolean;
+  /** PACT (/test only): Try again opens another PACT match. */
+  readonly pact: import('../pact-mode/index.js').PactMode | null;
   readonly bloomKindsForCard: (id: number) => { kinds: string[]; kind: string; label: string; count: number; }[];
   bloomMenu: boolean;
   readonly bloomPick: readonly number[];
@@ -460,6 +462,13 @@ export function mountMatchKeys(app: MatchKeysHooks) {
       hideGameOver();
       app.resultAdvance = false;
       void startBlitzMatch(app.blitz.newMap());
+      return;
+    }
+    // PACT (/test only): another PACT match — a new deal, a new pick, the next bot of the rotation.
+    if (app.pact?.active()) {
+      hideGameOver();
+      app.resultAdvance = false;
+      app.pact.again();
       return;
     }
     startGame(randomSeed(), app.gameLevel);

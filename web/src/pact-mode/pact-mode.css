@@ -1,0 +1,328 @@
+/* PACT on /test (docs/PACT.md, Phase 3). A pact is a machined METAL PLATE, never a card: brushed
+   dark metal, one engraved leaf, at most two words. Gold is the gold tiles' gold, anodised, with an
+   engraved ring (so gold never rests on colour alone). Every rule is scoped to a PACT id or the
+   `pact-` prefix; nothing here touches an ordinary match. Nothing animates at rest. */
+
+:root {
+  --pact-metal-1: #34322f;
+  --pact-metal-2: #1e1d1b;
+  --pact-engrave: #b9b2a6;
+  --pact-gold-1: #f2cd6a;
+  --pact-gold-2: #b88624;
+  --pact-gold-ink: #3d2a06;
+  --pact-burn: #ff3b30;
+}
+
+/* ---------- the plate ---------- */
+.pact-plate {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 7px 0;
+  border: 0;
+  background: none;
+  color: var(--pact-engrave);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.pact-plate .pp-body {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .035) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, var(--pact-metal-1), var(--pact-metal-2));
+  box-shadow:
+    inset 0 1px 0 rgba(242, 237, 228, .14),
+    inset 0 -1px 0 rgba(0, 0, 0, .6),
+    0 1px 0 rgba(0, 0, 0, .55),
+    0 3px 6px -2px rgba(0, 0, 0, .75);
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.pact-plate .pp-mark { display: inline-flex; position: relative; }
+.pact-plate .pact-leaf { width: 18px; height: 18px; display: block; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .7)); }
+.pact-plate .pp-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .8), 0 -1px 0 rgba(255, 255, 255, .05);
+}
+/* two machined screws hold the plate in its slot */
+.pact-plate .pp-screw {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #8c867c, #2a2825 70%);
+  box-shadow: 0 0 0 .5px rgba(0, 0, 0, .7);
+  flex: none;
+}
+.pact-plate .pp-hole, .pact-plate .pp-crack, .pact-plate .pp-burn { display: none; position: absolute; pointer-events: none; }
+
+/* GOLD: anodised in the gold tiles' gold, and an engraved ring round the mark */
+.pact-plate[data-gold='1'] { color: var(--pact-gold-ink); }
+.pact-plate[data-gold='1'] .pp-body {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .09) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, var(--pact-gold-1), var(--pact-gold-2));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 246, 214, .6),
+    inset 0 -1px 0 rgba(70, 44, 4, .55),
+    0 1px 0 rgba(0, 0, 0, .55),
+    0 3px 6px -2px rgba(0, 0, 0, .75);
+}
+.pact-plate[data-gold='1'] .pp-name { text-shadow: 0 1px 0 rgba(255, 240, 200, .45); }
+.pact-plate[data-gold='1'] .pp-mark::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.25px currentColor, 0 1px 0 rgba(255, 240, 200, .5);
+}
+.pact-plate[data-gold='1'] .pp-mark { margin: 0 4px; }
+.pact-plate[data-gold='1'] .pact-leaf { filter: drop-shadow(0 1px 0 rgba(255, 240, 200, .45)); }
+
+/* SEALED (their view): plain brushed metal and the seal mark */
+.pact-plate[data-face='sealed'] .pp-body { padding: 0 14px; }
+
+/* PUNCHED / KEPT: a ticket-punch hole through the plate */
+.pact-plate[data-status='punched'] .pp-hole,
+.pact-plate[data-status='kept'] .pp-hole {
+  display: block;
+  right: 5px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: #08080a;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, .9), 0 1px 0 rgba(242, 237, 228, .18);
+}
+.pact-plate[data-status='punched'] .pp-body,
+.pact-plate[data-status='kept'] .pp-body { padding-right: 17px; }
+
+/* BROKEN / FAILED: cracked across */
+.pact-plate[data-status='broken'] .pp-crack,
+.pact-plate[data-status='failed'] .pp-crack {
+  display: block;
+  inset: 0;
+  background:
+    linear-gradient(118deg, transparent 47%, rgba(0, 0, 0, .85) 48%, rgba(242, 237, 228, .22) 49.5%, transparent 50.5%) no-repeat,
+    linear-gradient(64deg, transparent 58%, rgba(0, 0, 0, .7) 59%, transparent 60%) no-repeat;
+}
+.pact-plate[data-status='broken'] .pp-body,
+.pact-plate[data-status='failed'] .pp-body { filter: saturate(.55) brightness(.82); }
+
+/* BURNED: dark, a red LED line scored across, pushed down out of its slot */
+.pact-plate[data-status='burned'] .pp-body { filter: brightness(.42) saturate(.4); transform: translateY(3px); }
+.pact-plate[data-status='burned'] .pp-burn {
+  display: block;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--pact-burn);
+  box-shadow: 0 0 6px var(--pact-burn);
+  transform-origin: left center;
+}
+.pact-plate[data-status='burned'] { filter: none; }
+.pact-plate[data-status='burned'] .pp-burn { filter: brightness(2.4); }
+
+/* the points a turned plate paid, beside it */
+.pact-plate .pp-pts {
+  position: absolute;
+  top: -2px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  color: var(--c-text, #f2ede4);
+  text-shadow: 0 1px 0 #000;
+}
+.pact-plate.mine .pp-pts { left: calc(100% - 10px); }
+.pact-plate.theirs .pp-pts { right: calc(100% - 10px); }
+.pact-plate .pp-pts[data-sign='down'] { color: #ff8a7a; }
+.pact-plate .pp-pts[data-sign='up'] { color: #b9e88a; }
+
+.pact-plate:focus-visible { outline: none; }
+.pact-plate:focus-visible .pp-body { box-shadow: 0 0 0 2px var(--c-bg, #111), 0 0 0 4px var(--c-focus, #f5d8a4); }
+.pact-plate.theirs[data-pressing='1'] .pp-body { transform: translateY(1px) scale(.97); transition: transform 380ms ease-out; }
+
+/* ---------- the rail: the two plates just above the score display ---------- */
+.pact-host { position: relative; }
+#pact-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 2px + var(--pact-lift, 0px));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 6px;
+  pointer-events: none;
+  z-index: 6;
+}
+#pact-rail[hidden] { display: none; }
+#pact-rail > .pact-plate { pointer-events: auto; }
+
+/* tap a plate: its goal and progress, in one small glass panel above it */
+#pact-pop {
+  position: absolute;
+  bottom: calc(100% - 2px);
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(16, 16, 18, .94);
+  box-shadow: inset 0 1px 0 rgba(242, 237, 228, .08), 0 10px 24px -8px rgba(0, 0, 0, .9);
+  color: var(--c-text, #f2ede4);
+  pointer-events: auto;
+  text-align: left;
+}
+#pact-pop[data-for='mine'] { left: 6px; }
+#pact-pop[data-for='theirs'], #pact-pop[data-for='call'] { right: 6px; }
+#pact-pop .pp-line { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .14em; }
+#pact-pop .pp-leaf-big { width: 22px; height: 22px; color: var(--pact-engrave); }
+#pact-pop .pp-goal { margin: 6px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; }
+#pact-pop .pp-sub { display: flex; gap: 10px; align-items: baseline; margin: 6px 0 0; font-size: 11px; letter-spacing: .1em; opacity: .78; }
+/* progress: a still meter (nothing moves; it is repainted when the pop opens) */
+#pact-pop .pp-meter { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; }
+#pact-pop .pp-meter i { position: relative; flex: 1; min-width: 64px; height: 3px; border-radius: 2px; background: rgba(242, 237, 228, .14); overflow: hidden; }
+#pact-pop .pp-meter i::after { content: ''; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--f, 0)); background: var(--pact-engrave); }
+#pact-pop .pp-meter b { font-size: 13px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+
+/* Call It: three mini plates, fanned, then the key with the stake */
+#pact-pop .pact-fan { display: flex; gap: 4px; margin: 6px 0 4px; }
+#pact-pop .pact-fan .pact-plate { transform: rotate(calc(var(--fan) * 4deg)) translateY(calc(var(--fan) * var(--fan) * 3px)); }
+#pact-pop .pact-fan .pact-plate .pp-body { padding: 0 8px; }
+#pact-pop .pact-fan .pact-plate[aria-checked='true'] .pp-body { box-shadow: 0 0 0 2px var(--c-focus, #f5d8a4), 0 3px 6px -2px rgba(0, 0, 0, .75); }
+#pact-pop .pact-call-keys { display: flex; gap: 8px; justify-content: flex-end; }
+#pact-pop .pact-call-keys .btn { min-height: 44px; min-width: 44px; }
+.pact-plate.mini .pp-name { font-size: 9.5px; letter-spacing: .1em; }
+
+/* ---------- the PICK ---------- */
+#pact-pick, #pact-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: rgba(6, 6, 8, .8);
+  opacity: 0;
+  transition: opacity 240ms ease-out;
+}
+#pact-pick { background: rgba(6, 6, 8, .93); }
+#pact-pick.on, #pact-reveal.on { opacity: 1; }
+#pact-pick.sealing { opacity: 0; transition-duration: 300ms; }
+#pact-pick .pk-inner { width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; }
+#pact-pick .pk-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#pact-pick .pk-readout {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .22em;
+  color: #ffc36a;
+  text-shadow: 0 0 8px rgba(255, 170, 60, .45);
+}
+#pact-pick .pk-help { min-width: 44px; min-height: 44px; }
+#pact-pick .pk-slot {
+  height: 6px;
+  margin: 0 10%;
+  border-radius: 3px;
+  background: #050506;
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, .95), 0 1px 0 rgba(242, 237, 228, .06);
+}
+#pact-pick .pk-offer { display: flex; flex-direction: column; gap: 8px; margin-top: -4px; }
+#pact-pick .pact-choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 12px 8px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(242, 237, 228, .04);
+  box-shadow: inset 0 1px 0 rgba(242, 237, 228, .06), inset 0 0 0 1px rgba(242, 237, 228, .06);
+  color: var(--c-text, #f2ede4);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  animation: pact-out-of-slot 300ms cubic-bezier(.2, .8, .3, 1) backwards;
+  animation-delay: calc(var(--i) * 80ms + 60ms);
+}
+#pact-pick .pact-choice .pact-plate { grid-row: 1 / 3; padding: 0; min-height: 0; pointer-events: none; }
+#pact-pick .pact-choice .pc-goal { font-size: 13px; font-weight: 700; letter-spacing: .04em; }
+#pact-pick .pact-choice .pc-kind { font-size: 10.5px; letter-spacing: .14em; opacity: .7; }
+#pact-pick .pact-choice .pc-kind b { opacity: 1; color: var(--c-text, #f2ede4); }
+#pact-pick .pact-choice[aria-checked='true'] {
+  background: rgba(242, 237, 228, .09);
+  box-shadow: inset 0 0 0 2px var(--c-focus, #f5d8a4);
+}
+#pact-pick .pact-choice:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--c-focus, #f5d8a4); }
+@keyframes pact-out-of-slot {
+  from { transform: translateY(-16px) scaleY(.86); opacity: 0; }
+}
+#pact-pick .pk-gold { margin: 4px 0 0; padding: 6px 4px 6px 12px; min-height: 44px; }
+#pact-pick .pk-gold b { letter-spacing: .2em; }
+#pact-pick .pk-gold small { margin-left: 8px; font-size: 11px; letter-spacing: .08em; opacity: .75; }
+#pact-pick .pk-gold input::before { background: var(--pact-gold-1); box-shadow: 0 0 8px rgba(242, 193, 78, .6); }
+#pact-pick .pk-gold input:disabled { opacity: .45; cursor: not-allowed; }
+#pact-pick .pk-seal { letter-spacing: .24em; }
+
+/* the explainer, once (and on the "?" key) */
+.pact-help {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px max(20px, calc(50% - 170px));
+  background: rgba(6, 6, 8, .96);
+}
+.pact-help h2 { margin: 0; font-size: 20px; letter-spacing: .3em; }
+.pact-help ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.35; }
+.pact-help .btn { align-self: stretch; min-height: 48px; }
+
+/* ---------- the REVEAL ---------- */
+#pact-reveal { flex-direction: column; gap: 18px; background: rgba(4, 4, 6, .84); }
+#pact-reveal .pr-word { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .3em; color: #ffc36a; }
+#pact-reveal .pr-plates { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+#pact-reveal .pr-seat { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 120px; }
+#pact-reveal .pr-who { font-size: 11px; letter-spacing: .24em; opacity: .7; }
+#pact-reveal .pact-plate.big .pp-body { height: 40px; padding: 0 14px; gap: 8px; }
+#pact-reveal .pact-plate.big .pact-leaf { width: 24px; height: 24px; }
+#pact-reveal .pact-plate.big .pp-name { font-size: 12px; }
+#pact-reveal .pact-plate.big .pp-pts { display: none; }
+#pact-reveal .pr-pts { min-height: 22px; font-size: 18px; letter-spacing: .04em; }
+#pact-reveal .pr-pts[data-sign='up'] { color: #b9e88a; }
+#pact-reveal .pr-pts[data-sign='down'] { color: #ff8a7a; }
+#pact-reveal .pr-total { display: flex; gap: 10px; align-items: baseline; font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#pact-reveal .pr-total .dash { opacity: .5; }
+#pact-reveal .pr-total[data-winner='you'] .you, #pact-reveal .pr-total[data-winner='bot'] .bot { color: #ffe3a8; }
+
+/* Reduce motion: answers, never movement (flips are fades in the code; here the slides go) */
+.reduce-motion #pact-pick .pact-choice { animation: none; }
+.reduce-motion #pact-pick, .reduce-motion #pact-reveal { transition-duration: 1ms; }
+.reduce-motion .pact-plate.theirs[data-pressing='1'] .pp-body { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  #pact-pick .pact-choice { animation: none; }
+  #pact-pick, #pact-reveal { transition-duration: 1ms; }
+}

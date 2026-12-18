@@ -143,6 +143,14 @@ export class Session {
     return this.state.actor === this.viewer && this.state.phase !== 'GAME_OVER' && this.state.turnNumber > 1 && this.log.length > 0;
   }
 
+  /**
+   * Makes every move so far final: nothing before this point can be taken back (a PACT Call It is
+   * final, so the moves it was made after are too; web/src/pact-mode/). The position is unchanged.
+   */
+  settle(): void {
+    this.undoStack = [];
+  }
+
   /** Takes back the player's last move of this turn. Returns false if there is none. */
   undo(): boolean {
     if (!this.canUndo) return false;

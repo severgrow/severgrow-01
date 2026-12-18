@@ -17,8 +17,11 @@ import type { Loaded } from '../logic/persist.js';
 import { migrateTutorialProgress, tutorialLesson, tutorialTrackFor } from '../logic/tutorial-script.js';
 import { store } from './shared.js';
 import type { CoachProgress } from './shared.js';
+import type { PactMode } from '../pact-mode/index.js';
 
 export type ContinueGameHooks = {
+  /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
+  readonly pact: PactMode | null;
   readonly advanceTutorialChapter: (chapter: number | null, track?: string) => void;
   readonly beginSession: (state: State, c: CoachProgress | null, log?: readonly Action[], base?: State | null, holdForRitual?: boolean) => void;
   blitzMap: number | null;
@@ -132,6 +135,8 @@ export function mountContinueGame(app: ContinueGameHooks) {
     app.tutorialReplay = false;
     app.campaignReplay = false;
     store.set(LAST_MODE_KEY, 'classic');
+    // PACT (/test only): a PACT match comes back with its secret picks and its calls
+    app.pact?.armResume(saved.seed, saved.level);
     beginSession(saved.state, saved.coach, saved.actions, saved.base);
   }
   return { continueCampaignMatch, continueGame };

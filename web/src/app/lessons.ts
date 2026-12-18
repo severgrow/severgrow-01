@@ -51,8 +51,11 @@ import { INTERFACE_MOTION, enterSurface } from '../ui/interface-motion.js';
 import type { Sound } from '../ui/sound.js';
 import { $, HUMAN, store } from './shared.js';
 import type { CoachProgress, DrawUi } from './shared.js';
+import type { PactMode } from '../pact-mode/index.js';
 
 export type LessonsHooks = {
+  /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
+  readonly pact: PactMode | null;
   readonly banner: (text: string, tone?: "you" | "bot" | "big" | "calm") => void;
   readonly blitzMatch: boolean;
   readonly board: BoardView;
@@ -1378,8 +1381,10 @@ export function mountLessons(app: LessonsHooks) {
     if (!app.session) return;
     const st = app.session.state;
     renderDebug(st);
-    if (!busy()) app.shownScores = [app.session.view.score, app.session.view.opponentScore];
-    if (!busy()) app.smartCockpit?.score(app.session.view.score,app.session.view.opponentScore);
+    // PACT (/test only): pact points already turned over count on the score shown
+    const bonus = app.pact?.scoreBonus() ?? [0, 0];
+    if (!busy()) app.shownScores = [app.session.view.score + bonus[0], app.session.view.opponentScore + bonus[1]];
+    if (!busy()) app.smartCockpit?.score(app.session.view.score + bonus[0], app.session.view.opponentScore + bonus[1]);
     $('score-you').textContent = String(app.shownScores[0]);
     $('score-bot').textContent = String(app.shownScores[1]);
     const scoreKey = scoreFitKey(app.shownScores, document.documentElement.className);

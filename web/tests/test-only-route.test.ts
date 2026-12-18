@@ -70,3 +70,17 @@ describe('the juice pass stays on /test after the 1.0 lock', () => {
     expect(juicePlusOn('/index.html')).toBe(false);
   });
 });
+
+// PACT (docs/PACT.md, Phase 3; owner's brief: "behind a test-only switch so a promote never shows
+// it"). The PLAY key, the mode and its bots read this one switch.
+import { PACT_LIVE, pactOnRoute } from '../src/test-route.js';
+
+describe('PACT stays on /test until the owner says otherwise', () => {
+  it('is off on live and on for /test', () => {
+    expect(PACT_LIVE).toBe(false);
+    expect(pactOnRoute('/test/')).toBe(true);
+    expect(pactOnRoute('/test')).toBe(true);
+    expect(pactOnRoute('/')).toBe(false);
+    expect(pactOnRoute('/index.html')).toBe(false);
+  });
+});

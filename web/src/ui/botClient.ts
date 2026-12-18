@@ -5,8 +5,14 @@ import { chooseBotAction } from '../../../src/bots/versions.js';
 import type { BotLevel as Level } from '../../../src/bots/levels.js';
 import type { TurningPoint } from '../../../src/bots/review.js';
 import type { Advice, CoachInput } from '../../../src/playtest/coach.js';
+import type { PactSeen } from '../../../src/bots/pact/index.js';
 
-type Job = { view: View; level: Level; seed: number; resolve: (a: Action) => void };
+type Job = { view: View; level: Level; seed: number; pact?: PactSeen; resolve: (a: Action) => void };
+
+/** The move on this thread (no worker): a PACT match's bot is loaded on first use, like the worker's. */
+const moveHere = (job: Omit<Job, 'resolve'>): Promise<Action> => job.pact
+  ? import('../../../src/bots/pact/index.js').then((m) => m.pactAction(job.view, job.level, job.seed, job.pact!))
+  : Promise.resolve(chooseBotAction(job.view, job.level, job.seed));
 let worker: Worker | null = null;
 let failed = false;
 let nextId = 1;
@@ -22,7 +28,7 @@ const fallBack = () => {
   worker = null;
   for (const [id, job] of jobs) {
     jobs.delete(id);
-    setTimeout(() => job.resolve(chooseBotAction(job.view, job.level, job.seed)), 0);
+    setTimeout(() => void moveHere(job).then(job.resolve), 0);
   }
   for (const [id, resolve] of reviews) {
     reviews.delete(id);
@@ -71,17 +77,20 @@ export const warmBot = (): void => {
   getWorker();
 };
 
-/** The bot's move at `level`, with the game's seeded randomness (see botSeed). */
-export const askBot = (view: View, level: Level, seed: number): Promise<Action> =>
+/**
+ * The bot's move at `level`, with the game's seeded randomness (see botSeed). With `pact` (a PACT
+ * match, /test only) the PACT bot plays it, going for its own sealed pact (src/bots/pact).
+ */
+export const askBot = (view: View, level: Level, seed: number, pact?: PactSeen): Promise<Action> =>
   new Promise((resolve) => {
     const w = getWorker();
     if (!w) {
-      setTimeout(() => resolve(chooseBotAction(view, level, seed)), 0);
+      setTimeout(() => void moveHere({ view, level, seed, ...(pact ? { pact } : {}) }).then(resolve), 0);
       return;
     }
     const id = nextId++;
-    jobs.set(id, { view, level, seed, resolve });
-    w.postMessage({ id, view, level, seed });
+    jobs.set(id, { view, level, seed, ...(pact ? { pact } : {}), resolve });
+    w.postMessage(pact ? { id, view, level, seed, pact } : { id, view, level, seed });
   });
 
 /** The finished game's turning point for `me` (see src/bots/review.ts), worked out off the main thread. */

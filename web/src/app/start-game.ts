@@ -42,8 +42,11 @@ import type { Sound } from '../ui/sound.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { CoachProgress } from './shared.js';
 import type { ReadableMoves } from '../readable/board-cues.js';
+import type { PactMode } from '../pact-mode/index.js';
 
 export type StartGameHooks = {
+  /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
+  readonly pact: PactMode | null;
   /** Readable moves (/test only, web/src/readable/): null everywhere else. */
   readonly readable: ReadableMoves | null;
   readonly announceTurn: (player: Player, label?: string, soundDelay?: number) => void;
@@ -394,6 +397,8 @@ export function mountStartGame(app: StartGameHooks) {
       );
       try {
         await runStarterRitual(view);
+        // PACT (/test only): both secret picks, after Who-starts and before the hand is dealt
+        if (generation === app.startGameGeneration) await app.pact?.pickAfterRitual();
       } catch {
         /* presentation can never hold the match */
       } finally {

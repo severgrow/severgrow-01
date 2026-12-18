@@ -8,8 +8,10 @@ import type { BotLevel as Level } from '../../src/bots/levels.js';
 import { findTurningPoint } from '../../src/bots/review.js';
 import { coachAdvice } from '../../src/playtest/coach.js';
 import type { CoachInput } from '../../src/playtest/coach.js';
+import type { PactSeen } from '../../src/bots/pact/index.js';
 
-type Ask = { id: number; view: View; level: Level; seed: number };
+/** `pact`: a PACT match (/test only, web/src/pact-mode/): the PACT bot moves, loaded on first use. */
+type Ask = { id: number; view: View; level: Level; seed: number; pact?: PactSeen };
 type Review = { id: number; review: { start: State; log: Action[]; me: Player; end: State } };
 type AdviceAsk = { id: number; advice: { input: CoachInput; choice: number } };
 
@@ -24,6 +26,11 @@ self.onmessage = (e: MessageEvent<Ask | Review | AdviceAsk>) => {
     post({ id: e.data.id, point: findTurningPoint(start, log, me, { end }) });
     return;
   }
-  const action: Action = chooseBotAction(e.data.view, e.data.level, e.data.seed);
-  post({ id: e.data.id, action });
+  const { id, view, level, seed, pact } = e.data;
+  if (pact) {
+    void import('../../src/bots/pact/index.js').then((m) => post({ id, action: m.pactAction(view, level, seed, pact) }));
+    return;
+  }
+  const action: Action = chooseBotAction(view, level, seed);
+  post({ id, action });
 };

@@ -67,8 +67,11 @@ import type { Sound } from '../ui/sound.js';
 import type { TurnPill } from '../ui/turnpill.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { BotPlan, CoachProgress, DrawUi } from './shared.js';
+import type { PactMode } from '../pact-mode/index.js';
 
 export type PlayHooks = {
+  /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
+  readonly pact: PactMode | null;
   readonly armRevealWatchdog: (steps?: readonly Step[]) => void;
   readonly blitz: BlitzPractice | null;
   readonly blitzMatch: boolean;
@@ -288,7 +291,8 @@ export function mountPlay(app: PlayHooks) {
     }
     if (p.after.phase === 'GAME_OVER' && p.after.result) {
       app.log.unshift(`${resultTitle(p.after.result, HUMAN)}. ${resultReason(p.after.result, HUMAN)}`);
-      const counts = countsTowardRecord({
+      // A PACT match (/test only) is its own mode: it never moves the record, streaks or the tier.
+      const counts = !app.pact?.active() && countsTowardRecord({
         watching: !!app.watching,
         tutorial: !!app.coach.tutorial,
         campaign: app.campaignLevel !== null,
@@ -680,7 +684,9 @@ export function mountPlay(app: PlayHooks) {
 
   /** Where a game is: the same turn, phase and number of events means the same position. */
   const posKey = (s: State) => `${s.seed}|${s.turnNumber}|${s.phase}|${s.actor}|${s.history?.length ?? 0}`;
-  const askFor = (st: State) => {
+  const askFor = (st: State, planned: readonly Action[] = []) => {
+    // PACT (/test only): the PACT bot, going for its own sealed pact (src/bots/pact)
+    if (app.pact?.active()) return app.pact.botMove(st, planned, app.gameLevel, botSeed(st.seed, app.gameLevel, st.turnNumber, st.history?.length ?? 0));
     const taught = lessonActive();
     if (taught) {
       // A script: the lesson's own opponent, here and in the tests alike (lessonOpponentAction).
@@ -704,7 +710,7 @@ export function mountPlay(app: PlayHooks) {
     const actions: Action[] = [];
     let s = from;
     while (s.phase !== 'GAME_OVER' && s.actor === BOT && s.turnPlayer === BOT && actions.length < 40) {
-      const a = await askFor(s);
+      const a = await askFor(s, actions);
       keys.push(posKey(s));
       actions.push(a);
       s = apply(s, a);
@@ -725,6 +731,11 @@ export function mountPlay(app: PlayHooks) {
     void (async () => {
       await idle();
       if (my !== app.epoch || !app.session) return;
+      // PACT (/test only): the plates finish turning, and at its turn's start the bot may Call It
+      if (app.pact?.active()) {
+        try { await app.pact.beforeBotStep(app.session.state); } catch { /* a call is a nicety of the bot's */ }
+        if (my !== app.epoch || !app.session) return;
+      }
       const started = performance.now();
       app.thinking = true;
       if (IS_TEST) app.lab?.thinking(true);

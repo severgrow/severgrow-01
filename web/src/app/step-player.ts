@@ -57,8 +57,11 @@ import type { Moment } from './anim-player.js';
 import { $, BOT, HUMAN } from './shared.js';
 import type { BotPlan } from './shared.js';
 import type { ReadableMoves } from '../readable/board-cues.js';
+import type { PactMode } from '../pact-mode/index.js';
 
 export type StepPlayerHooks = {
+  /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
+  readonly pact: PactMode | null;
   /** The desktop match plate (app/match-plate.ts): it rolls in step with the board's count. */
   readonly matchPlate: MatchPlate | null;
   /** Readable moves (/test only, web/src/readable/): null everywhere else. */
@@ -963,6 +966,8 @@ export function mountStepPlayer(app: StepPlayerHooks) {
       }
       case 'end': {
         if (!show()) return;
+        // PACT (/test only): at a score ending the reveal lands the result with the motif
+        if (app.pact?.ownsEndMotif()) return;
         const won = step.result.winner === HUMAN;
         // the motif: bright on a win, left hanging on a draw, softly falling on a loss
         // SPECIAL: a home surrounded, or a chapter's last level, plays the motif in octaves
@@ -1185,7 +1190,9 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     quietAmbient(false);
   }
   function countScores(to: [number, number]) {
-    const target: [number, number] = [to[HUMAN], to[BOT]];
+    // PACT (/test only): the pact points already turned over ride on the engine's score
+    const bonus = app.pact?.scoreBonus() ?? [0, 0];
+    const target: [number, number] = [to[HUMAN] + bonus[0], to[BOT] + bonus[1]];
     const start: [number, number] = [...app.shownScores];
     if (start[0] === target[0] && start[1] === target[1]) return;
     app.matchPlate?.count(app.session, target);
