@@ -195,7 +195,8 @@ import { mountBigUi } from './player/big-ui.js';
 import { mountDeskKeys } from './app/desk-keys.js';
 import { mountDeskMouse } from './app/desk-mouse.js';
 import { mountDeskSettings } from './app/desk-settings.js';
-import { mountMatchPlate } from './app/match-plate.js';
+import { mountDeskWindow, type DeskPaneMount } from './app/desk-window.js';
+import type { DeskPaneId } from './logic/desk-window-plan.js';
 import { mountPactMode } from './pact-mode/index.js';
 import type { PactMode } from './pact-mode/index.js';
 import { campaignSuggested } from './menu/suggestion.js';
@@ -1475,15 +1476,31 @@ let finalShown = false;
 let finalSoundOn = false;
 
 let scoreUnsub: (() => void) | null = null;
-// The desktop match plate (app/match-plate.ts): the score and the turn in the match's empty top-right
-// quarter on a laptop or monitor. The product channels only (their slim header hides the score row).
-const matchPlate = FEATURES.slimHeader ? mountMatchPlate() : null;
+// THE DESK WINDOW (app/desk-window.ts, owner 2026-12-18): on a laptop or monitor, one window above
+// the cockpit holds the pacts, the match chat, the Planet and the global chat; the score and the turn
+// stay on the cockpit's LED. The product channels only. Its panes are asked for once per match, and
+// each pane is its own feature's.
+const deskWindow = FEATURES.slimHeader ? mountDeskWindow({ panes: () => deskPanesForMatch() }) : null;
+/** The online lobby (mounted below) and the open duel's chat (tearDownOnlineDuel stops it). Declared
+ *  above their first reader: the desk window asks for its panes on any paint. */
+let onlineLobbyCtl: OnlineLobbyCtl | null = null;
+let activeMatchChat: ReturnType<typeof mountMatchChat> | null = null;
+/** The desk window's panes for the match on screen: each one its own feature's (asked on every paint). */
+function deskPanesForMatch(): Partial<Record<DeskPaneId, DeskPaneMount | null>> {
+  const lobby = onlineLobbyCtl;
+  return {
+    pact: pact?.sealed() ? (host) => pact?.deskPane(host) ?? null : null,
+    chat: activeMatchChat ? (host) => activeMatchChat?.deskPane(host) ?? null : null,
+    planet: lobby?.mountDeskPlanet ? (host) => lobby.mountDeskPlanet?.(host, () => campaignLevel?.number ?? null) ?? null : null,
+    world: lobby?.mountDeskWorld ? (host) => lobby.mountDeskWorld?.(host) ?? null : null,
+  };
+}
 // ---------- the reveal safety net and the step player: playStep, cuts, the score count (app/step-player.ts) ----------
 const {
   armRevealWatchdog, disarmRevealWatchdog, injectStall, playStep, setRace, showBreakdown, countScores,
 } = mountStepPlayer({
   get pact() { return pact; },
-  readable, matchPlate,
+  readable,
   animLog, announceTurn, anticipate, banner, beatHome, BLAST_MIN_MS, BLOOM_STAGGER_MS, bloomTuneNow,
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
   flyBack, flyCard, GROW_HOLD_MS, GROW_OVERLAP, impact, impactDim, momentOf, motion, motionOn,
@@ -1590,7 +1607,7 @@ const {
   openHowToReference, toggleLessonRepeat,
 } = mountLessons({
   get pact() { return pact; },
-  matchPlate,
+  deskWindow,
   banner, board, busy, currentMatchLabel, guidanceOff, hideOnboardingWindow, LESSON_READ_MS, lessonAckFloor,
   lessonEndsByItself, lessonIdleWatch, motionOn, myTurn, noteFreePlayBulbInteraction, onboardingActive, render,
   setRace, sheet, sound, startCampaignLevel, theirHomeState, timeScale, tutorialFreePlayActive,
@@ -1949,8 +1966,6 @@ const { requestRestart, restartCurrentMatch } = mountRestart({
   get tutorialReplay() { return tutorialReplay; },
 });
 
-/** The open duel's chat (mounted by the online lobby below; tearDownOnlineDuel stops it). */
-let activeMatchChat: ReturnType<typeof mountMatchChat> | null = null;
 const { clearLessonSaveNotice, tearDownOnlineDuel, onlineEntryIntent } = mountMenuKeys({
   applyLab, bind, blocking, board, campaignResume, cancelSel, closePlayMenu, continueCampaignMatch,
   continueGame, enterCampaign, exitTutorial, fastForward, hideGameOver, humanPlay, layoutMenu, lessonActive,
@@ -1985,6 +2000,7 @@ pact = mountPactMode({
   scheduleBot: () => scheduleBot(),
   setPregameHold: (on) => { pregameHold = on; },
   placeSeat: () => placeOppSeat(),
+  deskTable: () => deskWindow?.show('pact') ?? false,
   startGame: (seed, level) => startGame(seed, level),
   randomSeed,
   closePlayMenu: () => closePlayMenu(),
@@ -2348,8 +2364,8 @@ if (SHOW_MENU_TAGLINE) {
 // Phase 4–5: online lobby + duel on the shared board (Draw / draft / Throw / resign).
 // Seeds are NOT here: settling a finished game's proof is `online/seed-settle.ts`, because it must
 // work even when this module has not mounted (owner report, 2026-10-25 — see `settleSeedsForCard`).
-// (The lobby's handle type, OnlineLobbyCtl, is in app/shared.ts.)
-let onlineLobbyCtl: OnlineLobbyCtl | null = null;
+// (The lobby's handle type, OnlineLobbyCtl, is in app/shared.ts; the handle itself is declared above
+// the desk window, its first reader.)
 /** Set while an online duel is open; the pause menu's Resign calls it (one confirm). */
 let onlineResign: (() => void) | null = null;
 // SIGN-IN FIRST (owner, 2026-11-18): back from Google, the online start-up waits for the sign-in

@@ -8,6 +8,8 @@
 //     browser's own title is held back while it shows and given back after;
 //   - Esc leaves PLAY and the levels; the arrow keys walk the menu; H opens How to play; the pause
 //     menu's key legend shows H and Esc;
+//   - the desk window over the cockpit (2026-12-18): placed on the cockpit's inner edges, frameless,
+//     its keys tabs, its Planet at rest, the score plate gone;
 // and on a phone (390x844, touch) none of it applies: text is as selectable as before, a tap shows
 // no tooltip and no key changes its look.
 //
@@ -292,37 +294,75 @@ check('a right-click cancels what is picked', was && !(await picked()), `picked 
 await p.mouse.click(side.x, side.y, { button: 'right' }); await p.waitForTimeout(400);
 check('a right-click never opens the match menu', await p.evaluate(() => !document.querySelector('#sheet-menu:not([hidden])')));
 
-// THE MATCH PLATE (D1): the right column's read-out, on the cockpit's axis, above the cockpit.
-type PlateRead = { shown: boolean; x: number; y: number; w: number; h: number; border: string; kicker: string;
-  you: string; bot: string; turn: string; side: string; cockpitTop: number; hudBottom: number; scoreYou: string; scoreBot: string };
-const plate = () => p.evaluate((): PlateRead => {
-  const el = document.getElementById('match-plate');
-  const r = el?.getBoundingClientRect();
+// THE DESK WINDOW (owner, 2026-12-18, replacing the D1 score plate: "led display was supposed to do
+// that ... in the space above the cockpit design a window"): one dark glass over the cockpit's own
+// inner edges, between the header and the draw piles at their biggest, with no frame; its keys are
+// tabs; the Planet in it rests; the score and the turn are the LED's, and no plate is left.
+type DeskRead = { shown: boolean; fit: string; x: number; y: number; w: number; h: number; border: string; filter: string;
+  kicker: string; panes: string; pane: string; inLeft: number; inRight: number; cockpitTop: number; pileTop: number; hudBottom: number;
+  plate: boolean; led: string; ledShown: boolean };
+const desk = () => p.evaluate(`(() => {
+  const el = document.getElementById('desk-window');
+  const r = el && el.getBoundingClientRect();
   const cs = el ? getComputedStyle(el) : null;
-  const t = (s: string) => el?.querySelector<HTMLElement>(s)?.textContent?.trim() ?? '';
+  const box = document.getElementById('futa04-box');
+  const b = box.getBoundingClientRect(), bs = getComputedStyle(box);
+  const pile = box.querySelector(':scope > .piles > .pile');
+  const scale = pile ? (parseFloat(getComputedStyle(pile).getPropertyValue('--draw-pile-scale')) || 1.2532) : 1;
+  const led = document.getElementById('smart-led-text');
   return {
-    shown: !!el && cs!.display !== 'none' && !!r && r.width > 0,
-    x: r?.left ?? 0, y: r?.top ?? 0, w: r?.width ?? 0, h: r?.height ?? 0,
-    border: cs ? `${cs.borderTopWidth} ${cs.outlineStyle}` : '',
-    kicker: t('.mp-kicker'), you: t('.mp-you .mp-num'), bot: t('.mp-bot .mp-num'),
-    turn: el?.querySelector<HTMLElement>('.mp-turn')?.hidden ? '' : t('.mp-turn'),
-    side: el?.querySelector<HTMLElement>('.mp-turn')?.dataset.side ?? '',
-    cockpitTop: document.getElementById('futa04-box')?.getBoundingClientRect().top ?? 0,
-    hudBottom: Math.max(...['#hud', '#hud-rail', '#hud-brand'].map((q) => document.querySelector(q)?.getBoundingClientRect().bottom ?? 0)),
-    scoreYou: document.getElementById('score-you')?.textContent?.trim() ?? '',
-    scoreBot: document.getElementById('score-bot')?.textContent?.trim() ?? '',
+    shown: !!el && !el.hidden && cs.display !== 'none' && r.width > 0,
+    fit: el ? el.dataset.fit || '' : '',
+    x: r ? r.left : 0, y: r ? r.top : 0, w: r ? r.width : 0, h: r ? r.height : 0,
+    border: cs ? cs.borderTopWidth + ' ' + cs.outlineStyle : '',
+    filter: cs ? (cs.backdropFilter || cs.webkitBackdropFilter || 'none') : '',
+    kicker: (el && el.querySelector('.dw-kicker') ? el.querySelector('.dw-kicker').textContent : '').trim(),
+    panes: el ? el.dataset.panes || '' : '',
+    pane: document.documentElement.dataset.deskPane || '',
+    inLeft: b.left + parseFloat(bs.paddingLeft), inRight: b.right - parseFloat(bs.paddingRight),
+    cockpitTop: b.top,
+    pileTop: pile ? pile.getBoundingClientRect().bottom - pile.offsetHeight * scale * 1.035 : b.top,
+    hudBottom: Math.max(...['.game > .hud', '#hud-rail', '#hud-brand'].map((q) => { const m = document.querySelector(q); const mr = m && m.getBoundingClientRect(); return mr && mr.height > 0 && mr.top < innerHeight / 3 ? mr.bottom : 0; })),
+    plate: !!document.getElementById('match-plate'),
+    led: led ? (led.textContent || '').trim() : '',
+    ledShown: !!led && led.getClientRects().length > 0,
   };
-});
-const pl = await plate();
-check('the match plate shows on a 1920 x 1080 computer', pl.shown, JSON.stringify(pl));
-check('the plate sits in the right half, on the cockpit\'s axis', pl.x >= W / 2 && Math.abs(pl.x + pl.w / 2 - W * 0.75) <= 2, `${pl.x}+${pl.w}`);
-check('the plate is clear of the header and of the cockpit', pl.y >= pl.hudBottom && pl.y + pl.h <= pl.cockpitTop, `${pl.y}..${pl.y + pl.h} between ${pl.hudBottom} and ${pl.cockpitTop}`);
-check('the plate wears no frame', pl.border === '0px none', pl.border);
-check('the plate names the kind of match', /^Practice\b/.test(pl.kicker), pl.kicker);
-check('the plate says it is your turn, in your colour', pl.turn === 'Your turn' && pl.side === 'you', `${pl.turn} ${pl.side}`);
-check('the plate shows the match\'s scores', pl.you === pl.scoreYou && pl.bot === pl.scoreBot, `${pl.you}:${pl.bot} vs ${pl.scoreYou}:${pl.scoreBot}`);
+})()`) as Promise<DeskRead>;
+const dw = await desk();
+check('the desk window shows on a 1920 x 1080 computer', dw.shown && dw.fit === '1', JSON.stringify(dw));
+check('the window stands on the cockpit\'s own inner edges', Math.abs(dw.x - dw.inLeft) <= 1 && Math.abs(dw.x + dw.w - dw.inRight) <= 1, `${dw.x}..${dw.x + dw.w} vs ${dw.inLeft}..${dw.inRight}`);
+check('the window is clear of the header, the cockpit and the piles at their biggest', dw.y >= dw.hudBottom && dw.y + dw.h <= Math.min(dw.cockpitTop, dw.pileTop) + 0.5,
+  `${dw.y}..${dw.y + dw.h} between ${dw.hudBottom} and ${Math.min(dw.cockpitTop, dw.pileTop)}`);
+check('the window wears no frame and is no blur layer', dw.border === '0px none' && (dw.filter === 'none' || dw.filter === ''), `${dw.border} / ${dw.filter}`);
+check('the window names the kind of match', /^PRACTICE\b/i.test(dw.kicker), dw.kicker);
+check('a practice match offers the Planet and the global chat, and opens on one of them', /\bplanet\b/.test(dw.panes) && /\bworld\b/.test(dw.panes) && dw.panes.split(' ').includes(dw.pane), `${dw.panes} -> ${dw.pane}`);
+check('the score plate is gone; the LED carries the read-out', !dw.plate && dw.ledShown && dw.led.length > 0, `plate ${dw.plate}, LED "${dw.led}"`);
 
-// A whole turn of mine, then the opponent's: the turn word follows, and the scores still agree.
+// The keys are tabs: a click shows its pane, the arrow keys walk them, and only the shown one is in
+// the Tab order.
+const tabs = async (id: string) => { await p.click(`#dw-key-${id}`); await p.waitForTimeout(250);
+  return p.evaluate(`(() => ({ pane: document.documentElement.dataset.deskPane || '',
+    sel: [...document.querySelectorAll('#desk-window .dw-key')].filter((k) => k.getAttribute('aria-selected') === 'true').map((k) => k.dataset.pane).join(','),
+    tab: [...document.querySelectorAll('#desk-window .dw-key')].filter((k) => k.tabIndex === 0).map((k) => k.dataset.pane).join(','),
+    shown: [...document.querySelectorAll('#desk-window .dw-pane')].filter((h) => !h.hidden).map((h) => h.dataset.pane).join(',') }))()`) as Promise<{ pane: string; sel: string; tab: string; shown: string }>; };
+const toWorld = await tabs('world');
+check('the global chat key shows the global chat, alone', toWorld.pane === 'world' && toWorld.sel === 'world' && toWorld.tab === 'world' && toWorld.shown === 'world', JSON.stringify(toWorld));
+check('the global chat moved into the window', await p.evaluate(`!!document.querySelector('#dw-pane-world #online-world-chat-panel[data-desk="true"]')`));
+await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(250);
+check('the arrow keys walk the window\'s keys', await p.evaluate(`document.documentElement.dataset.deskPane === 'planet' && document.activeElement?.id === 'dw-key-planet'`));
+await p.mouse.move(W / 2, 40);
+// The Planet in the window drifts not, and at rest asks for no frame (the settled Planet rule,
+// docs/PERFORMANCE-RELIABILITY-2026-11.md): requestAnimationFrame is counted for 3 s at rest.
+await idle(); await p.waitForTimeout(2500);
+const frames = await p.evaluate(`new Promise((done) => {
+  const real = window.requestAnimationFrame.bind(window); let n = 0;
+  window.requestAnimationFrame = (f) => { n++; return real(f); };
+  setTimeout(() => { window.requestAnimationFrame = real; done(n); }, 3000);
+})`) as number;
+check('with the Planet in the window, the resting match asks for no frame', frames === 0, `${frames} frames in 3 s`);
+await p.screenshot({ path: `${SHOTS}/desk-window.png` });
+
+// A whole turn of mine, then the opponent's: the window holds still; the LED follows.
 const play = (code: string) => p.evaluate((c) => {
   const h = (window as any).__severgrow;
   const a = h.legal().find(new Function('a', `return ${c}`));
@@ -334,13 +374,9 @@ for (const code of ["a.t==='Draw'", "a.t==='Sprout'", "a.t==='EndAct'", "a.t==='
   await play(code); await p.waitForTimeout(400);
   if (code !== "a.t==='Discard'") await idle();
 }
-const theirs = await p.waitForFunction(() => document.querySelector<HTMLElement>('#match-plate .mp-turn')?.dataset.side === 'bot', undefined, { timeout: 15_000 }).then(() => true, () => false);
-check('on the opponent\'s turn the plate says so, in their colour', theirs, (await plate()).turn);
 await idle(); await p.waitForTimeout(1500);
-const after = await plate();
-check('back on my turn the plate says so', after.side === 'you', after.turn);
-check('after the opponent\'s turn the plate\'s scores still agree with the match', after.you === after.scoreYou && after.bot === after.scoreBot, `${after.you}:${after.bot} vs ${after.scoreYou}:${after.scoreBot}`);
-await p.screenshot({ path: `${SHOTS}/match-plate.png` });
+const after = await desk();
+check('after a whole turn each, the window has not moved and still shows the Planet', after.shown && after.y === dw.y && after.h === dw.h && after.pane === 'planet', `${after.y}/${after.h} vs ${dw.y}/${dw.h}, ${after.pane}`);
 
 // THE DESKTOP HEADER (D5): the menu key, the corner mark and the full-screen key grow by one factor,
 // the screen's (--big-size) and a quarter more on a computer (owner, 2026-12-16: "logo, menu button,
@@ -502,7 +538,7 @@ const phoneRows = await phone.evaluate(() => [...document.querySelectorAll<HTMLE
 check('phone: Settings keeps its PHONE group and shows no Display group', phoneRows.some((r) => /^phone/i.test(r)) && !phoneRows.includes('settings-keys') && !phoneRows.includes('fullscreen-row'), phoneRows.join(','));
 await leaveFor(phone, `${fixture.origin}/?seed=219682080`);
 await phone.waitForFunction(() => document.querySelector('#hand [data-card]'), null, { timeout: 30000 });
-check('phone: a match shows no plate', await phone.evaluate(() => { const el = document.getElementById('match-plate'); return !el || getComputedStyle(el).display === 'none'; }));
+check('phone: a match shows no desk window and no plate', await phone.evaluate(() => { const el = document.getElementById('desk-window'); return !document.getElementById('match-plate') && (!el || el.hidden || getComputedStyle(el).display === 'none'); }) === true);
 await phone.close();
 
 check('no page error', errors.length === 0, errors.join(' | ').slice(0, 300));

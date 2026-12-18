@@ -30,6 +30,20 @@
 /* Existing measured chat clearance preserves the HUD brand without overlapping panel keys. */
 .match-chat-panel {position:fixed;z-index:65;top:var(--chat-top,56px);left:max(8px,env(safe-area-inset-left));width:min(480px,calc(100vw - 16px - env(safe-area-inset-right) - env(safe-area-inset-left)));height:min(680px,var(--chat-height,calc(100dvh - 72px)));box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;background:var(--dark-glass,rgba(8,10,10,.42));-webkit-backdrop-filter:var(--chat-glass-blur,blur(7.4px) saturate(1.05));backdrop-filter:var(--chat-glass-blur,blur(7.4px) saturate(1.05));border:0;border-radius:12px;box-shadow:0 12px 36px #0004;transform-origin:bottom right;}
 .match-chat[data-desktop-docked='true'] .match-chat-panel{left:var(--chat-left);width:var(--chat-width);height:var(--chat-height);}
+/* THE DESK WINDOW (app/desk-window.ts, owner 2026-12-18): on a computer the chat is the window's CHAT
+   pane. The panel fills the pane's recessed screen, which is its glass (no second blur, no second
+   shadow); the window's own keys open and shut it, so it carries no close key. */
+.match-chat[data-desk='true']{position:absolute;inset:0;}
+.match-chat[data-desk='true'] .match-chat-panel{position:absolute;inset:0;z-index:auto;width:auto;height:auto;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0;box-shadow:none;}
+.match-chat[data-desk='true'] .match-chat-close{display:none;}
+/* On the window's one gutter: the title on the panes' heading line in their label voice, the mute
+   key's glyph (13 px inside its 44 px key) on the right gutter, the log and the message line on the
+   same verticals; no tonal bands, the glass is the ground. */
+.match-chat[data-desk='true'] .match-chat-head{background:none;align-items:flex-start;padding:4px calc(var(--dw-gutter,12px) - 13px) 0 var(--dw-gutter,12px);}
+.match-chat[data-desk='true'] .match-chat-head-keys{margin-top:-13px;}
+.match-chat[data-desk='true'] .match-chat-head h2{font:var(--dw-label,700 .6875rem/1.2 ui-monospace,monospace);letter-spacing:var(--dw-label-tracking,.2em);color:var(--instrument-muted,#e8ddc5b3);}
+.match-chat[data-desk='true'] .match-chat-log{padding:12px var(--dw-gutter,12px) 6px;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 12px);mask-image:linear-gradient(to bottom,transparent,#000 12px);}
+.match-chat[data-desk='true'] .match-chat-foot{background:none;padding:6px var(--dw-gutter,12px) var(--dw-gutter,12px);}
 .match-chat-panel[hidden], .match-chat [hidden], #match-chat-toggle[hidden] {display:none!important;}
 .match-chat-head {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 8px 3px 16px;flex:none;background:#080a0a38;}
 .match-chat-opponent-name{display:flex;align-items:center;gap:6px;font-size:10px;color:#e8ddc58c;max-width:180px;overflow-wrap:anywhere;margin-top:3px;}

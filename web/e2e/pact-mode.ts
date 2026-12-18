@@ -212,11 +212,13 @@ const clearance = (rect: R, hexes: [number, number][][]) => {
 const overlaps = (a: R, b: R) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
 
 /** Every row of the table shows its plate's name whole, its goal in words and a note, on screen. */
-const tableReadable = async (p: Page, offer: readonly string[], when: string) => {
+/** `root`: the table's home, the sheet (#pact-pop) or, on a computer, the desk window's PACTS pane. */
+const tableReadable = async (p: Page, offer: readonly string[], when: string, root = '#pact-pop') => {
   const rows = await p.evaluate(`(() => {
-    const pop = document.getElementById('pact-pop').getBoundingClientRect();
+    const ROOT = ${JSON.stringify(root)};
+    const pop = document.querySelector(ROOT).getBoundingClientRect();
     const out = { offScreen: pop.top < -0.5 || pop.left < -0.5 || pop.right > innerWidth + 0.5 || pop.bottom > innerHeight + 0.5, covered: false, rows: [] };
-    for (const row of document.querySelectorAll('#pact-pop .pact-row')) {
+    for (const row of document.querySelectorAll(ROOT + ' .pact-row')) {
       const body = row.querySelector('.pp-body');
       const name = body.querySelector('.pp-name').getBoundingClientRect();
       const screws = body.querySelectorAll('.pp-screw');
@@ -224,7 +226,7 @@ const tableReadable = async (p: Page, offer: readonly string[], when: string) =>
       const goal = row.querySelector('.pc-goal');
       const rr = row.getBoundingClientRect();
       const atCentre = document.elementFromPoint(rr.x + rr.width / 2, rr.y + rr.height / 2);
-      out.covered = out.covered || !(atCentre && document.getElementById('pact-pop').contains(atCentre));
+      out.covered = out.covered || !(atCentre && document.querySelector(ROOT).contains(atCentre));
       out.rows.push({ id: row.dataset.pact, cut: name.width < 8 || getComputedStyle(body.querySelector('.pp-name')).display === 'none' || body.scrollWidth > body.clientWidth + 1 || name.right > end.left + 0.5, goal: goal.textContent.trim(), goalCut: goal.scrollWidth > goal.clientWidth + 1, note: row.querySelector('.pc-kind').textContent.trim() });
     }
     return out;
@@ -311,12 +313,28 @@ for (const [w, h] of only ? [] : sizes) {
     assert.equal(await p.evaluate('document.activeElement?.id'), 'pact-mine', 'Escape hands focus back to the plate');
   }
   // the table at every size (the short phones hide plate names in the header rail, never in the table)
-  await p.click('#pact-theirs');
-  await p.waitForSelector('#pact-pop:not([hidden]) .pact-table', { timeout: WAIT });
-  await tableReadable(p, ids, `${w}x${h} table`);
-  await p.screenshot({ path: `${out}/${tag}-table-${w}x${h}.png` });
-  await p.keyboard.press('Escape');
-  await p.locator('#pact-pop').waitFor({ state: 'hidden', timeout: WAIT });
+  const desk = await p.evaluate(`(() => { const d = document.getElementById('desk-window'); return !!d && !d.hidden && d.dataset.fit === '1'; })()`);
+  if (desk) {
+    // ON A COMPUTER THE TABLE IS ALWAYS ON SHOW (2026-12-18): the desk window above the cockpit opens
+    // on its PACTS pane once the pacts are sealed, and their plate brings that pane forward (after
+    // another pane was picked) instead of opening the sheet.
+    assert.equal(await p.evaluate(`document.documentElement.dataset.deskPane`), 'pact', `${w}x${h}: the desk window opens on the pacts`);
+    const other = p.locator('#desk-window .dw-key:not([data-pane="pact"])').first();
+    if (await other.count()) { await other.click(); await p.waitForTimeout(200); }
+    await p.click('#pact-theirs');
+    await p.waitForSelector('#dw-pane-pact:not([hidden]) .pact-table', { timeout: WAIT });
+    assert.equal(await p.evaluate(`document.documentElement.dataset.deskPane`), 'pact', `${w}x${h}: their plate brings the pacts pane forward`);
+    assert.ok(await p.evaluate(`document.getElementById('pact-pop')?.hidden !== false`), `${w}x${h}: no sheet over the board on a computer`);
+    await tableReadable(p, ids, `${w}x${h} desk table`, '#dw-pane-pact');
+    await p.screenshot({ path: `${out}/${tag}-table-${w}x${h}.png` });
+  } else {
+    await p.click('#pact-theirs');
+    await p.waitForSelector('#pact-pop:not([hidden]) .pact-table', { timeout: WAIT });
+    await tableReadable(p, ids, `${w}x${h} table`);
+    await p.screenshot({ path: `${out}/${tag}-table-${w}x${h}.png` });
+    await p.keyboard.press('Escape');
+    await p.locator('#pact-pop').waitFor({ state: 'hidden', timeout: WAIT });
+  }
   if (!upright) {
     for (const [name, r] of [['mine', g.mine], ['theirs', g.theirs]] as const) {
       if (g.piles) assert.ok(!overlaps(r, g.piles), `${w}x${h}: ${name} plate clear of the piles`);

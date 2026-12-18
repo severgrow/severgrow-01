@@ -401,6 +401,13 @@ word). Code: `web/src/pact-mode/`.
   with your call unused, the rows can be chosen and the key below says CALL ±7: that is Call It. A
   press and hold opens the same table (the press's own length decides, so a busy phone never turns a
   hold into a tap). After your call the table says YOUR CALL IS USED and marks the pact you named.
+- **On a computer the table is always on show** (2026-12-18; owner: "in the space above the cockpit
+  design a window ... same with PACTS in all aspect"). The desk window above the cockpit
+  (docs/DESKTOP-STEAM.md, D1) opens on a PACTS pane once the pacts are sealed: your pact and its
+  meter on the left, their three possible pacts on the right as plain rows (no contour, a quiet fill
+  for the chosen one), CALL under them. Pointing at a row puts its goal and what it pays on the
+  line beside CALL. On a short window the rows sit three across as plates. Tapping their plate
+  brings the pane forward instead of opening the sheet.
 - **The moments.** PUNCH (a goal met), BREAK (a vow broken), and the CALL: whoever calls, the call is
   staged between the plates for long enough to read: YOU CALL or THEY CALL, the plate they named,
   then the verdict (RIGHT +7, or WRONG · THEM −7). Right: the named plate is BURNED and the caller

@@ -5,6 +5,7 @@ import type { TipId } from '../../../src/playtest/coach.js';
 import type { Desk, Pt } from '../logic/draw.js';
 import type { Beats } from '../logic/emptyturn.js';
 import type { EndgamePlanet } from '../online/endgame-planet.js';
+import type { DeskPaneLife } from '../logic/desk-window-plan.js';
 
 export const HUMAN: Player = 0;
 export const BOT: Player = 1;
@@ -42,6 +43,10 @@ export type OnlineLobbyCtl = {
   openWorld(from: 'hub' | 'menu'): void;
   /** THE PLANET ON THE FINISH CARD: built by the lobby, which owns the client and the identity. */
   mountEndgamePlanet(host: HTMLElement, level: () => number | null, onBalance?: (balance: number | null) => void): EndgamePlanet | null;
+  /** THE PLANET IN THE DESK WINDOW (app/desk-window.ts): the same pane, read-only, beside a match. */
+  mountDeskPlanet?(host: HTMLElement, level: () => number | null): DeskPaneLife | null;
+  /** THE GLOBAL CHAT IN THE DESK WINDOW: the Planet's own chat, lent to the match while its pane shows. */
+  mountDeskWorld?(host: HTMLElement): DeskPaneLife | null;
   /** Leave the lobby for a match: the one transition every entry point uses. */
   leaveForMatch(): void;
   /** The wallet's balance, one cheap read (the finish card's window choice, logic/finish-window.ts). */

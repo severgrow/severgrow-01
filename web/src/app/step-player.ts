@@ -5,7 +5,6 @@
 // main.ts's functions and getters (setters where a step writes) for its live state; nothing here
 // keeps a copy.
 import type { CampaignLevel } from '../../../src/campaign/index.js';
-import type { MatchPlate } from './match-plate.js';
 import { allNeighbors, coordKey, hexDistance, parseKey } from '../../../src/engine/index.js';
 import type { Card, Player, State } from '../../../src/engine/index.js';
 import { FRUIT, OPP } from '../../../src/strings.js';
@@ -62,8 +61,6 @@ import type { PactMode } from '../pact-mode/index.js';
 export type StepPlayerHooks = {
   /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
   readonly pact: PactMode | null;
-  /** The desktop match plate (app/match-plate.ts): it rolls in step with the board's count. */
-  readonly matchPlate: MatchPlate | null;
   /** Readable moves (/test only, web/src/readable/): null everywhere else. */
   readonly readable: ReadableMoves | null;
   readonly animLog: (ev: string, data?: Record<string, number | string | boolean>) => void;
@@ -1195,7 +1192,6 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     const target: [number, number] = [to[HUMAN] + bonus[0], to[BOT] + bonus[1]];
     const start: [number, number] = [...app.shownScores];
     if (start[0] === target[0] && start[1] === target[1]) return;
-    app.matchPlate?.count(app.session, target);
     // Juice pass 2, items 16 / 11 / 19: the lead changing hands. The display rises (taken) or dips
     // (lost), the new leader's home perks up, and taking it buzzes once (Effects High only).
     // juice-plus 13 (/test only): the number that takes the lead pops as its count lands

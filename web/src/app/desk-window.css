@@ -1,0 +1,183 @@
+/* THE DESK WINDOW (owner, 2026-12-18; app/desk-window.ts). One window in the desktop match's right
+   column, between the header and the cockpit, in the game's one glass (owner, same day: "not too many
+   frames or contours, dark glass view, across the game the same language visually -- everything
+   aligned ... think like a designer"):
+
+   - ONE SURFACE: the Planet window's dark (rgba(10,13,11,.66) over the table, a touch denser here), its
+     15 px corner and its one soft shadow. No contour, no divider, no second panel inside: the panes
+     draw straight onto the glass, and the glass's own corners clip them. No blur of its own: under
+     this column is the table's dark ground and nothing else, so a 600 x 400 blur would cost a repaint
+     for every card that flies past and show nothing (docs/VISUAL-CONVENTIONS.md: no extra blur layers
+     for decoration).
+   - ONE GUTTER: --dw-gutter is the inset of everything. The first key sits that far from the top and
+     the left edge (a square corner), the small line ends that far from the right, and every pane puts
+     its words on the same line (the PACT columns, both chats, the Planet's title and tile line). The
+     window's own edges are the cockpit's inner edges below (the LED's left, the throw pile's right).
+   - THE KEYS: the cockpit's own hardware keys (#111312, radius 12, the supplied frame, ivory ink), a
+     step smaller than the cockpit's so the instrument below stays the first thing the eye reads. The
+     lit one is pushed into its housing with the quiet backlight (the Planet page's .world-key.on).
+   - ONE VOICE FOR LABELS: the small line and every pane's heading are the instrument's label (its
+     size, tracking and muted ink, uppercase).
+
+   Desktop quarters only (the product's slim header): a phone, a sideways phone and the tutorial
+   never show it, nor a band too short for a pane (data-fit="0"). Still at rest; a pane change is one
+   short fade, none with reduced motion. */
+#desk-window { display: none; }
+html.slim-hud[data-layout='side'][data-quad='1'] #desk-window:not([hidden]):not([data-fit='0']) { display: grid; }
+html.futa04-tutorial #desk-window { display: none !important; }
+
+#desk-window {
+  /* The keys grow with the cockpit (--q-control), a step under its own keys, never under 44 px. */
+  --dw-key: max(44px, calc(var(--q-control, 64px) * .72));
+  --dw-gutter: 12px;
+  /* The panes' words in the window's one label voice. */
+  --dw-label: 700 var(--instrument-label-size, .6875rem)/1.2 var(--font-ui, 'Fragment Mono', ui-monospace, monospace);
+  --dw-label-tracking: .2em;
+  position: fixed;
+  z-index: 3;
+  left: var(--dw-left, 60vw);
+  top: var(--dw-top, 12vh);
+  width: var(--dw-width, 36vw);
+  height: var(--dw-height, 40vh);
+  box-sizing: border-box;
+  grid-template-rows: auto minmax(0, 1fr);
+  row-gap: 8px;
+  padding: var(--dw-gutter) 0 0;
+  overflow: hidden;
+  border-radius: 15px;
+  background: rgba(10, 13, 11, .74);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .28);
+  color: #e8ddc5;
+  font-family: var(--font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 var(--dw-gutter);
+}
+.dw-keys { display: flex; gap: 6px; flex: none; }
+.dw-kicker {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--dw-label);
+  letter-spacing: var(--dw-label-tracking);
+  /* the tracking hangs after the last letter: pull it back so the word ends on the gutter */
+  margin-right: calc(-1 * var(--dw-label-tracking));
+  text-transform: uppercase;
+  color: var(--instrument-muted, #e8ddc5b3);
+}
+
+/* THE KEY: the cockpit's (player/smart-cockpit.css), at the window's size. */
+.dw-key {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--dw-key);
+  height: var(--dw-key);
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  line-height: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #111312;
+  color: var(--control-ivory, #f5edda);
+  box-shadow: 0 2px 8px #0007;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--ix-press, 90ms) var(--ix-ease-open, ease-out), box-shadow var(--ix-press, 90ms) var(--ix-ease-open, ease-out), color var(--ix-press, 90ms) var(--ix-ease-open, ease-out);
+}
+.dw-key::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url('./hardware/button-frame-supplied.webp') center / contain no-repeat;
+}
+.dw-key > .dw-icon { position: relative; z-index: 1; }
+.dw-icon {
+  width: calc(var(--dw-key) * .44);
+  height: calc(var(--dw-key) * .44);
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .94;
+}
+@media (hover: hover) {
+  .dw-key:hover { color: #fff1cf; box-shadow: 0 0 9px var(--light-bloom, rgba(196, 150, 88, .22)), 0 2px 8px #0007; }
+}
+/* The lit key: pushed into the housing, its backlight on (the Planet page's .world-key.on). */
+.dw-key.on {
+  color: #fff6dc;
+  background: #0c0e0d;
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px #000b, 0 0 10px var(--light-bloom, rgba(196, 150, 88, .23)), 0 1px 3px #0006;
+}
+.dw-key.on::before { opacity: .72; }
+.dw-key:focus { outline: none; }
+.dw-key:focus-visible { outline: 2px solid var(--instrument-selection, #f2e5c5); outline-offset: 2px; }
+/* A pane with news for the player (an unread message) lights a small lamp on its key. */
+.dw-key[data-news]::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 7px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-you, #7fcf8d);
+  box-shadow: 0 0 6px var(--c-you, #7fcf8d);
+}
+
+/* THE PANES: straight on the glass (no screen of their own), clipped by the window's corners. */
+.dw-body {
+  position: relative;
+  min-height: 0;
+}
+.dw-pane {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* A pane lays itself out by the window's size, not the screen's (it is sized by the window, never
+     by its content, so size containment costs nothing). */
+  container: dw-pane / size;
+  /* the finish card's Planet pane reads its gutter from here */
+  --go-gutter: var(--dw-gutter);
+}
+/* THE PLANET PANE (online/endgame-planet.ts, read-only in a match): the globe on the window's own
+   glass, its title on the panes' heading line, in the panes' label voice. */
+.dw-pane .go-world-surface { border-radius: 0; background: transparent; }
+/* The globe's space is a shade lighter than the glass: it fades in under the title and out under the
+   tile line, so the pane has no edge of its own (a still mask: the planet rests at zero frames). */
+.dw-pane .go-world-surface > .planet-canvas {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 36px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 36px, #000 calc(100% - 28px), transparent);
+}
+.dw-pane .go-world-head { padding: 4px var(--dw-gutter) 0; }
+.dw-pane .go-world-title { font: var(--dw-label); letter-spacing: var(--dw-label-tracking); color: var(--instrument-muted, #e8ddc5b3); }
+.dw-pane .go-world-bar { padding-bottom: var(--dw-gutter); }
+/* "Loading" and "could not load" speak in the same label voice as the title, centred on the globe. */
+.dw-pane .go-world-note { font: var(--dw-label); letter-spacing: var(--dw-label-tracking); text-transform: uppercase; color: var(--instrument-muted, #e8ddc5b3); }
+.dw-pane[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dw-key { transition: none; }
+}
+html.reduce-motion .dw-key { transition: none; }

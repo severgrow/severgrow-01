@@ -1,0 +1,359 @@
+// THE DESK WINDOW (owner, 2026-12-18: "on the desktop view - i dont love the score board and your
+// turn thing --- led display was supposed to do that - it's messy. in the space above the cockpit
+// design a window similar to the window in the planet view --- with planet in there, private chat
+// from the game if online game, global chat, and whatever u think is applicable --- 10/10 design").
+//
+// It replaces the match plate (Steam pass D1): the score and the turn live on the cockpit's LED, and
+// the right column between the header and the cockpit holds one window in the Planet window's
+// language: the same dark glass and soft shadow, radius 15, a row of the game's 44 px hardware keys,
+// and one pane at a time on a recessed screen:
+//
+//   [PACT] [CHAT] [PLANET] [WORLD]                       PRACTICE · HARD
+//   ╭──────────────────────────────────────────────────────────────────╮
+//   │                        the chosen pane                           │
+//   ╰──────────────────────────────────────────────────────────────────╯
+//
+// The rules (which panes, which one opens, where the window sits) are pure, in
+// logic/desk-window-plan.ts. Each pane is its own feature's: this module only gives it a host, shows
+// and hides it, and lets it go when the match ends. A pane is built the first time it is shown, so a
+// match that never opens the Planet never loads it.
+//
+// Still at rest: nothing here runs on a timer or a frame. The window is placed by one read when the
+// screen, the cockpit or the match changes; a pane change is one short fade (enterSurface), and none
+// with reduced motion. A phone, the tutorial and a band too short for a pane never show it.
+import { CAMPAIGN, DESK, PAUSE } from '../../../src/strings.js';
+import { enterSurface } from '../ui/interface-motion.js';
+import { browserStorage } from '../../../server/src/client.js';
+import {
+  DESK_NEWS_EVENT, DESK_PANES, DESK_PANE_EVENT, DESK_SHOW_EVENT, deskKicker, deskPanes, deskWindowBox, openingPane,
+  rememberedPane, type DeskNews, type DeskPaneId, type DeskPaneLife, type DeskPaneShown,
+} from '../logic/desk-window-plan.js';
+
+export type { DeskPaneLife };
+import './desk-window.css';
+
+/** The pause panel's mode word: the campaign level, else Duel or Practice (one rule for both). */
+export const matchModeWord = (campaignLevel: number | null, online: boolean): string =>
+  campaignLevel ? CAMPAIGN.levelLabel(campaignLevel) : online ? PAUSE.duelMode : PAUSE.practiceMode;
+
+/** Builds a pane in the host the window gives it; null when it has nothing to show after all. */
+export type DeskPaneMount = (host: HTMLElement) => DeskPaneLife | null;
+
+export type DeskWindowHooks = {
+  /** The panes this match has (a missing or null entry: not this match). Asked on every paint, so
+   *  it must be cheap: a few flags, no building (a pane builds when it is first shown). */
+  readonly panes: () => Partial<Record<DeskPaneId, DeskPaneMount | null>>;
+};
+
+export type DeskPaint = {
+  /** The match being shown (the Session): a new one builds the window afresh. */
+  readonly match: object | null;
+  readonly mode: string;
+  readonly matchWord: string;
+  /** The match is over: the finish card takes over, the window goes and lets its panes go. */
+  readonly over: boolean;
+};
+
+export interface DeskWindow {
+  /** The settled render's state (renderHud). */
+  paint(p: DeskPaint): void;
+  /** Bring a pane forward (the PACT plate, the match chat's key): true when the window did. */
+  show(id: DeskPaneId): boolean;
+  /** The window is up and showing this pane. */
+  showing(id: DeskPaneId): boolean;
+}
+
+const LABEL: Record<DeskPaneId, string> = { pact: DESK.pact, chat: DESK.chat, planet: DESK.planet, world: DESK.world };
+
+/** The keys' marks: line icons in the key's own ink on the game's 24-unit grid. PACT is the sealed
+ *  plate's own seal; CHAT the cockpit chat key's bubble; the PLANET a hex tile on its sphere; WORLD
+ *  two voices. */
+const ICON: Record<DeskPaneId, string> = {
+  pact: '<circle cx="12" cy="12" r="7.6"/><path d="M12 7.2 16.8 12 12 16.8 7.2 12Z"/><circle cx="12" cy="12" r="1.2"/>',
+  chat: '<path d="M5 5h14v11H10l-5 4V5Z"/><path d="M8 9h8M8 12h5"/>',
+  planet: '<circle cx="12" cy="12" r="8.4"/><path d="M12 8.7l2.85 1.65v3.3L12 15.3l-2.85-1.65v-3.3Z"/><path d="M12 8.7V3.6M14.85 10.35l4.4-2.55M14.85 13.65l4.4 2.55M12 15.3v5.1M9.15 13.65l-4.4 2.55M9.15 10.35 4.75 7.8"/>',
+  world: '<path d="M9.5 4.5h9A1.5 1.5 0 0 1 20 6v5.5a1.5 1.5 0 0 1-1.5 1.5H18v2.6L15 13"/><path d="M5 9h9a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 1-1.5 1.5H9.2L5.5 20.5v-3H5A1.5 1.5 0 0 1 3.5 16v-5.5A1.5 1.5 0 0 1 5 9Z"/>',
+};
+const icon = (id: DeskPaneId): string =>
+  `<svg class="dw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICON[id]}</svg>`;
+
+/** Where the player last left the window (a per-device preference, like the music level). */
+const PANE_KEY = 'severgrow.desk.pane.v1';
+
+export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
+  const game = document.getElementById('game');
+  const root = document.documentElement;
+  const storage = browserStorage();
+  const win = document.createElement('section');
+  win.id = 'desk-window';
+  win.hidden = true;
+  win.setAttribute('aria-label', DESK.window);
+  win.innerHTML = '<header class="dw-head"><div class="dw-keys" role="tablist"></div><p class="dw-kicker"></p></header><div class="dw-body"></div>';
+  const keysEl = win.querySelector<HTMLElement>('.dw-keys')!;
+  keysEl.setAttribute('aria-label', DESK.keys);
+  const kicker = win.querySelector<HTMLElement>('.dw-kicker')!;
+  const body = win.querySelector<HTMLElement>('.dw-body')!;
+  game?.append(win);
+
+  type Slot = { id: DeskPaneId; key: HTMLButtonElement; host: HTMLElement; mount: DeskPaneMount; life: DeskPaneLife | null; built: boolean };
+  let slots: Slot[] = [];
+  let current: Slot | null = null;
+  let match: object | null | undefined;
+  let over = false;
+  let fits = false;
+  let told = '';
+  /** The player picked a pane in this match: a pane that arrives later does not take the window. */
+  let chose = false;
+  /** The match's last paint, kept while the window cannot show (a narrow or upright screen), so a
+   *  window made wide mid-match builds its panes at once instead of at the next move. */
+  let last: DeskPaint | null = null;
+  /** Panes with something unread (their own feature says so): the key wears a lamp until it shows. */
+  const news = new Set<DeskPaneId>();
+  const lamp = (s: { id: DeskPaneId; key: HTMLElement }) => s.key.toggleAttribute('data-news', news.has(s.id) && current?.id !== s.id);
+
+  const up = (): boolean => !!game && !game.hidden && root.dataset.quad === '1' && root.dataset.layout === 'side'
+    && root.classList.contains('slim-hud') && !root.classList.contains('futa04-tutorial');
+  const live = (): boolean => up() && !over && fits && slots.length > 0;
+
+  /** Tell the panes positioned from outside (the match chat) which pane shows, and where. */
+  const announce = () => {
+    const showing = live() && current ? current.id : null;
+    const r = showing ? current!.host.getBoundingClientRect() : null;
+    const detail: DeskPaneShown = { pane: showing, box: r ? { left: r.left, top: r.top, width: r.width, height: r.height } : null };
+    const said = JSON.stringify(detail);
+    if (said === told) return;
+    told = said;
+    if (showing) root.dataset.deskPane = showing;
+    else delete root.dataset.deskPane;
+    window.dispatchEvent(new CustomEvent(DESK_PANE_EVENT, { detail }));
+  };
+
+  const remember = (id: DeskPaneId) => { try { storage?.set(PANE_KEY, id); } catch { /* this visit only */ } };
+  const remembered = (): DeskPaneId | null => { try { return rememberedPane(storage?.get(PANE_KEY) ?? null); } catch { return null; } };
+
+  const select = (slot: Slot | null, o: { fade?: boolean; chosen?: boolean } = {}) => {
+    if (slot === current && (!slot || slot.built)) { if (slot && live()) slot.life?.show(); announce(); return; }
+    if (current) {
+      current.life?.hide();
+      current.host.hidden = true;
+      current.key.setAttribute('aria-selected', 'false');
+      current.key.tabIndex = -1;
+      current.key.classList.remove('on');
+    }
+    current = slot;
+    if (!slot) { announce(); return; }
+    slot.key.setAttribute('aria-selected', 'true');
+    slot.key.tabIndex = 0;
+    slot.key.classList.add('on');
+    for (const s of slots) lamp(s);
+    slot.host.hidden = false;
+    if (o.chosen) remember(slot.id);
+    if (!live()) { announce(); return; }
+    if (!slot.built) {
+      slot.built = true;
+      try { slot.life = slot.mount(slot.host); } catch { slot.life = null; }
+    }
+    slot.life?.show();
+    if (o.fade) enterSurface(slot.host, { travel: 0 });
+    announce();
+  };
+
+  const teardown = () => {
+    for (const s of slots) { try { s.life?.dispose(); } catch { /* a pane's own trouble stays its own */ } }
+    slots = [];
+    current = null;
+    news.clear();
+    keysEl.replaceChildren();
+    body.replaceChildren();
+    announce();
+  };
+
+  const makeSlot = (id: DeskPaneId, mount: DeskPaneMount): Slot => {
+    const key = document.createElement('button');
+    key.type = 'button';
+    key.className = 'dw-key';
+    key.id = `dw-key-${id}`;
+    key.dataset.pane = id;
+    key.setAttribute('role', 'tab');
+    key.setAttribute('aria-selected', 'false');
+    key.setAttribute('aria-controls', `dw-pane-${id}`);
+    key.setAttribute('aria-label', LABEL[id]);
+    key.title = LABEL[id];
+    key.tabIndex = -1;
+    key.innerHTML = icon(id);
+    const host = document.createElement('div');
+    host.className = 'dw-pane';
+    host.id = `dw-pane-${id}`;
+    host.dataset.pane = id;
+    host.setAttribute('role', 'tabpanel');
+    host.setAttribute('aria-labelledby', key.id);
+    host.hidden = true;
+    const slot: Slot = { id, key, host, mount, life: null, built: false };
+    lamp(slot);
+    key.addEventListener('click', () => { chose = true; select(slot, { fade: true, chosen: true }); });
+    return slot;
+  };
+
+  /** The panes this match offers, asked on every paint: some arrive after the first one (PACT seals
+   *  its pact after the deal, an online duel's chat opens once both players are in). Panes that stay
+   *  keep what they built; a pane that goes lets go; a new one only takes the window if the player
+   *  has not picked a pane in this match yet (the opening rule), so nothing is ever yanked away. */
+  const offerPanes = () => {
+    const offer = hooks.panes();
+    const ids = deskPanes({ pact: !!offer.pact, chat: !!offer.chat, planet: !!offer.planet, world: !!offer.world });
+    if (ids.join(' ') === slots.map((s) => s.id).join(' ')) return;
+    for (const s of slots) {
+      if (ids.includes(s.id)) continue;
+      if (current === s) current = null;
+      try { s.life?.dispose(); } catch { /* a pane's own trouble stays its own */ }
+      s.key.remove();
+      s.host.remove();
+    }
+    const kept = new Map(slots.map((s) => [s.id, s] as const));
+    slots = ids.map((id) => kept.get(id) ?? makeSlot(id, offer[id]!));
+    // Key order is the plan's order; only new nodes are inserted, so a focused key is never moved.
+    slots.forEach((s, i) => {
+      const next = slots[i + 1];
+      if (!s.key.isConnected) keysEl.insertBefore(s.key, next?.key.isConnected ? next.key : null);
+      if (!s.host.isConnected) body.insertBefore(s.host, next?.host.isConnected ? next.host : null);
+    });
+    win.dataset.panes = ids.join(' ');
+    if (chose && current) return;
+    const first = openingPane(ids, remembered());
+    select(slots.find((s) => s.id === first) ?? null, { fade: !!current });
+  };
+
+  const build = () => {
+    teardown();
+    chose = false;
+    offerPanes();
+  };
+
+  // The tab row walks with the arrow keys and Home / End (the tablist pattern); Tab leaves it.
+  keysEl.addEventListener('keydown', (e) => {
+    const i = slots.findIndex((s) => s.key === document.activeElement);
+    if (i < 0) return;
+    const to = e.key === 'ArrowRight' ? (i + 1) % slots.length : e.key === 'ArrowLeft' ? (i - 1 + slots.length) % slots.length
+      : e.key === 'Home' ? 0 : e.key === 'End' ? slots.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    slots[to]!.key.focus();
+    chose = true;
+    select(slots[to]!, { fade: true, chosen: true });
+  });
+
+  // ---------- where it sits: one read when the screen, the cockpit or the match changes ----------
+  let placing = 0;
+  const place = () => {
+    placing = 0;
+    if (up() && last && (last.match !== match || (last.over && !over))) { api.paint(last); return; }
+    if (up() && !over && match !== undefined) offerPanes();
+    if (!up() || over || !slots.length) { win.hidden = true; current?.life?.hide(); announce(); return; }
+    const box = document.getElementById('futa04-box');
+    const r = box?.getBoundingClientRect();
+    if (!box || !r || r.width === 0) return;
+    // The header's lowest mark on this side (the rail's keys, the corner mark).
+    let top = document.querySelector('.game > .hud')?.getBoundingClientRect().bottom ?? 44;
+    for (const id of ['hud-rail', 'hud-brand']) {
+      const m = document.getElementById(id)?.getBoundingClientRect();
+      if (m && m.height > 0 && m.top < innerHeight / 3) top = Math.max(top, m.bottom);
+    }
+    // The cockpit's top: the box; the draw piles at their biggest (the Draw step swells them upward
+    // about their bottom edge by --draw-pile-scale and a 3.5% breath, information.css), read from the
+    // layout height so the window never moves with the step; and anything carried above them (the
+    // PACT plates' row, anything else the dock holds over the box).
+    let bottom = r.top;
+    const pile = box.querySelector<HTMLElement>(':scope > .piles > .pile');
+    if (pile && pile.offsetHeight > 0) {
+      const scale = parseFloat(getComputedStyle(pile).getPropertyValue('--draw-pile-scale')) || 1.2532;
+      bottom = Math.min(bottom, pile.getBoundingClientRect().bottom - pile.offsetHeight * scale * 1.035);
+    }
+    const above = [...(document.getElementById('dock')?.children ?? []), document.getElementById('pact-rail')];
+    for (const el of above) {
+      if (!el || (el as HTMLElement).hidden) continue;
+      const c = el.getBoundingClientRect();
+      if (c.height > 0 && c.width > 0 && c.bottom <= r.top + 1) bottom = Math.min(bottom, c.top);
+    }
+    // The cockpit's own inner edges: the LED's left and the throw pile's right.
+    const cs = getComputedStyle(box);
+    const left = r.left + (parseFloat(cs.paddingLeft) || 0);
+    const right = r.right - (parseFloat(cs.paddingRight) || 0);
+    const at = deskWindowBox({ top, bottom, left, right });
+    fits = !!at;
+    win.dataset.fit = at ? '1' : '0';
+    if (at) {
+      win.style.setProperty('--dw-left', `${at.left}px`);
+      win.style.setProperty('--dw-top', `${at.top}px`);
+      win.style.setProperty('--dw-width', `${at.width}px`);
+      win.style.setProperty('--dw-height', `${at.height}px`);
+    }
+    const was = win.hidden;
+    win.hidden = !at;
+    if (!at) { current?.life?.hide(); announce(); return; }
+    if (was) enterSurface(win, { travel: 6 });
+    // A pane that waited for the window (built on first show) starts now.
+    select(current);
+  };
+  const schedule = () => { if (!placing) placing = requestAnimationFrame(place); };
+  window.addEventListener('resize', schedule);
+  window.addEventListener('futasaku:cockpit-moved', schedule);
+  if (typeof ResizeObserver === 'function') {
+    const watch = new ResizeObserver(schedule);
+    const dock = document.getElementById('dock');
+    if (dock) watch.observe(dock);
+  }
+  // A pane's own feature says it has news (the match chat's unread message): its key's lamp.
+  window.addEventListener(DESK_NEWS_EVENT, (e) => {
+    const { pane, on } = (e as CustomEvent<DeskNews>).detail;
+    if (on) news.add(pane);
+    else news.delete(pane);
+    const slot = slots.find((s) => s.id === pane);
+    if (slot) lamp(slot);
+  });
+  // Leaving the match (the menu, the levels): every pane lets go at once.
+  window.addEventListener('futasaku:screen', (e) => {
+    if ((e as CustomEvent<string>).detail === 'game') return;
+    match = undefined;
+    last = null;
+    over = false;
+    teardown();
+    win.hidden = true;
+  });
+
+  const api: DeskWindow = {
+    paint(p) {
+      last = p;
+      if (!up()) { if (!win.hidden) schedule(); return; }
+      if (p.match !== match) {
+        match = p.match;
+        over = p.over;
+        if (!over) build();
+      } else if (p.over && !over) {
+        over = true;
+        teardown();
+      } else if (!over) offerPanes();
+      const words = deskKicker(p.mode, p.matchWord);
+      if (kicker.textContent !== words) kicker.textContent = words;
+      schedule();
+    },
+    show(id) {
+      const slot = slots.find((s) => s.id === id);
+      if (!slot || !live()) return false;
+      chose = true;
+      select(slot, { fade: slot !== current });
+      return true;
+    },
+    showing(id) {
+      return live() && !win.hidden && current?.id === id;
+    },
+  };
+  // A key outside the window (the cockpit's chat key) asks for its pane: cancelled when it shows.
+  window.addEventListener(DESK_SHOW_EVENT, (e) => {
+    const id = (e as CustomEvent<DeskPaneId>).detail;
+    if (api.show(id)) e.preventDefault();
+  });
+  return api;
+};
+
+/** Every pane this window can hold, in key order (tests read this to check the icons and words). */
+export const DESK_KEY_ORDER = DESK_PANES;

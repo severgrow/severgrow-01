@@ -11,6 +11,7 @@ import { HARD_TOP_ROTATION } from '../logic/difficulty.js';
 import { pactOnRoute } from '../test-route.js';
 import type { ModeHooks, PactModeImpl, PactSnapshot } from './mode.js';
 import type { PactRun } from './run.js';
+import type { DeskPaneLife } from '../logic/desk-window-plan.js';
 import './pact-key.css';
 
 /** The PACT run of the match in the offline save (the plates are rebuilt from the save's moves). */
@@ -56,6 +57,10 @@ export type PactMode = {
   again(): void;
   /** Tests (read-only): what the plates show; null outside a PACT match or before the mode loads. */
   snapshot(): PactSnapshot | null;
+  /** Both secret picks are made: the plates and the desk window's PACT pane have pacts to show. */
+  sealed(): boolean;
+  /** The desk window's PACT pane (a computer): both pacts on show; null outside a PACT match. */
+  deskPane(host: HTMLElement): DeskPaneLife | null;
 };
 
 const lightCheck = (x: unknown): x is PactRun =>
@@ -165,6 +170,8 @@ export function mountPactMode(hooks: PactHooks): PactMode | null {
     ownsEndMotif: () => !!current && !!impl?.ownsEndMotif(),
     finish: (r) => (current && impl ? impl.finish(r) : null),
     snapshot: () => (current && impl ? impl.snapshot() : null),
+    sealed: () => !!current && !!impl?.sealed(),
+    deskPane: (host) => (current && impl ? impl.deskPane(host) : null),
     again: () => { void startPact(); },
   };
 }

@@ -223,13 +223,16 @@ try {
   const liveStart=Date.now();if(metric)await desktop.waitForTimeout(60000);
   const blitzRequests=traces.filter(t=>t.at>=liveStart&&!t.url.endsWith(':response')).length;
   for(const p of pages) {
-   await p.locator('#match-chat-toggle').click();
+   // On a computer the duel's chat already shows in the desk window above the cockpit (2026-12-18):
+   // its key is put away while it does, and the window's keys, not a close key, put the chat away.
+   const desk=await p.evaluate(()=>document.querySelector<HTMLElement>('.match-chat')?.dataset.desk==='true');
+   if(!desk) await p.locator('#match-chat-toggle').click();
    if(!baseline) {
     const layout=await p.evaluate(()=>{const logo=document.getElementById('hud-brand')!,panel=document.querySelector('.match-chat-panel')!;const a=logo.getBoundingClientRect(),b=panel.getBoundingClientRect();return {visible:getComputedStyle(logo).visibility!=='hidden'&&a.width>0,clear:a.bottom<=b.top||a.left>=b.right||a.right<=b.left};});
     assert(layout.visible&&layout.clear,JSON.stringify(layout));
    }
    await p.screenshot({path:`${out}/chat-${p===desktop?'desktop':'phone'}.png`});
-   await p.locator('.match-chat-head-keys button:last-child').click();
+   if(!desk) await p.locator('.match-chat-head-keys button:last-child').click();
   }
   const s=await status(desktop);assert(s?.live);
   const endedAt=Date.now();await live.service.leave(await service.authenticate(credential.token),s.matchId);

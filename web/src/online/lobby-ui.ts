@@ -142,6 +142,14 @@ export type OnlineLobbyController = {
    */
   mountEndgamePlanet(host: HTMLElement, level: () => number | null, onBalance?: (balance: number | null) => void): import('./endgame-planet.js').EndgamePlanet | null;
   /**
+   * THE PLANET IN THE DESK WINDOW (owner, 2026-12-18): the finish card's pane, read-only, beside a
+   * match on a computer (app/desk-window.ts). Same client, identity and cached map; null where the
+   * planet is not part of this build.
+   */
+  mountDeskPlanet?(host: HTMLElement, level: () => number | null): import('../logic/desk-window-plan.js').DeskPaneLife | null;
+  /** THE GLOBAL CHAT IN THE DESK WINDOW: the Planet's own chat, lent to the match while its pane shows. */
+  mountDeskWorld?(host: HTMLElement): import('../logic/desk-window-plan.js').DeskPaneLife | null;
+  /**
    * Leave the lobby for a match: the one transition every entry point uses (a match row, a friend
    * joining, a join code, a Territory challenge). Tears the Territory view down and gives the
    * visible lobby screen the interface's own exit beat before `#game` is shown. `showScreen` hides
@@ -2051,6 +2059,35 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
       cue: (name) => hooks.cue?.(name),
     });
 
+  /**
+   * THE PLANET BESIDE A MATCH: the finish card's pane in its read-only mode. It reads the world when it
+   * is first shown (never polled), rests frozen while another pane has the window, and lets its canvas
+   * go with the match.
+   */
+  const mountDeskPlanet = (host: HTMLElement, level: () => number | null) => {
+    const pane = mountEndgamePlanetPane(host, {
+      client,
+      identity: async () => {
+        const id = await ensureIdentity();
+        return id ? { token: id.token, playerId: id.playerId, kind: id.kind } : null;
+      },
+      cachedWorld: () => worldSource.peek(),
+      level,
+      inMatch: true,
+    });
+    let opened = false;
+    return {
+      show: () => { if (!opened) { opened = true; pane.open(); } else pane.freeze(false); },
+      hide: () => { if (opened) pane.freeze(true); },
+      dispose: () => pane.dispose(),
+    };
+  };
+
+  const mountDeskWorld = (host: HTMLElement) => worldView?.deskChat(host, async () => {
+    const id = await ensureIdentity();
+    return id ? { token: id.token, playerId: id.playerId, kind: id.kind } : null;
+  }) ?? null;
+
   const seedBalance = async (): Promise<number | null> => {
     try {
       const id = await ensureIdentity();
@@ -2059,7 +2096,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
   };
 
   return {
-    enabled: true, openHub, openWorld, mountEndgamePlanet, leaveForMatch, handleBootHash, refreshTitle,
+    enabled: true, openHub, openWorld, mountEndgamePlanet, mountDeskPlanet, mountDeskWorld, leaveForMatch, handleBootHash, refreshTitle,
     openMatch, rematch, trainingSeedTicket, syncSeedRewards, seedBalance,
   };
 };

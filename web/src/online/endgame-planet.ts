@@ -23,7 +23,7 @@ import { juicePlusOn } from '../juice-plus/switch.js';
 import type { DuelClient } from '../../../server/src/client.js';
 import type { WorldMapPayload } from '../../../server/src/protocol.js';
 import type { SeedWallet } from '../../../server/src/seeds/types.js';
-import { ONLINE, PLANET, RESULT } from '../../../src/strings.js';
+import { DESK, ONLINE, PLANET, RESULT } from '../../../src/strings.js';
 import { INTERFACE_MOTION, interfaceMotionAllowed } from '../ui/interface-motion.js';
 import { isPlanetCell, worldNeighbours } from '../../../server/src/world.js';
 import type { Planet, PlanetInput } from '../sphere/planet.js';
@@ -50,6 +50,13 @@ export type EndgamePlanetDeps = {
   onBalance?: (balance: number | null) => void;
   /** A named sound from the page's one Sound (the lobby's `cue` hook); silent when absent. */
   cue?: (name: string) => void;
+  /**
+   * BESIDE A MATCH (the desk window, owner 2026-12-18): the same window onto the world, read-only.
+   * A tile says whose it is; a free one says it can be grown when the match is over (the finish
+   * card's own window, a moment later), so a click beside a match can never spend Seeds. The stars
+   * stay put (planet.ts `drift: false`), so at rest it draws nothing.
+   */
+  inMatch?: boolean;
 };
 
 export type EndgamePlanet = {
@@ -87,10 +94,16 @@ export type PaneTile =
   | { kind: 'free'; growable: boolean; cost: number; balance: number | null; account: boolean }
   | { kind: 'held'; line: string; spoken: string };
 
-export const barFor = (tile: PaneTile, armed: boolean): PaneBar => {
-  if (tile.kind === 'none') return { line: RESULT.planetHint, spoken: RESULT.planetHint, key: null };
+/** `loaded`: the world has arrived. In the desk window the foot waits for it (loading, or the note
+ *  says it could not load), so "pick a tile" never sits under a globe with nothing to pick. */
+export const barFor = (tile: PaneTile, armed: boolean, inMatch = false, loaded = true): PaneBar => {
+  if (tile.kind === 'none') {
+    if (!inMatch) return { line: RESULT.planetHint, spoken: RESULT.planetHint, key: null };
+    return loaded ? { line: DESK.planetHint, spoken: DESK.planetHint, key: null } : { line: '', spoken: '', key: null };
+  }
   if (tile.kind === 'pentagon') return { line: PLANET.pentagon, spoken: PLANET.pentagon, key: null };
   if (tile.kind === 'held') return { line: tile.line, spoken: tile.spoken, key: null };
+  if (inMatch) return { line: DESK.freeTile, spoken: DESK.freeTile, key: null };
   // A GUEST GETS A KEY, NOT AN INSTRUCTION (owner, 2026-11-12): the same words, with the Planet
   // page's own sign-in key beside them, so the player can act on the sentence they just read.
   if (!tile.account) return { line: ONLINE.worldSignInToGrow, spoken: ONLINE.worldSignInToGrow, key: 'signin' };
@@ -286,6 +299,9 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
   let mounting = false;
   let readAt = 0;
   let openingReady = false;
+  /** Opened at least once: a window shown again mounts its planet if the first show was too short. */
+  let opened = false;
+  const inMatch = deps.inMatch === true;
   /** Level 10's in-situ explanation is wanted on THIS card (main.ts decides, once per card). */
   let teachShown = false;
 
@@ -349,7 +365,7 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
   };
 
   const paintBar = (): void => {
-    const state = barFor(tileOf(selected), armed !== null && armed === selected);
+    const state = barFor(tileOf(selected), armed !== null && armed === selected, inMatch, world !== null);
     const label = state.key ? growKeyLabel(state.key) : '';
     // THE EXPLAINER GIVES WAY TO THE BAR (owner feedback, 2026-11-11): the level-10 card's two lines
     // own the window's foot until the player picks a tile; from then on the foot is the tile's own
@@ -412,6 +428,10 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
         // its own close tile size; a tap that lands on a tile too small to hit still flies in AND
         // chooses it, so one tap is one gesture.
         pickTiny: true,
+        // THE WHOLE PLANET IN THE DESK WINDOW (2026-12-18): the finish card opens close on your land
+        // to grow a tile; the window above the cockpit is glanced at mid-match, so it opens on the
+        // whole globe with your land turned to you. A tap still flies in and chooses (pickTiny).
+        ...(inMatch ? { drift: false, wholeOpen: true } : {}),
         ...(() => {
           const r = box();
           const open = paneTilePx(r.width, r.height);
@@ -544,7 +564,7 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
 
   key.addEventListener('click', () => {
     if (busy || !selected || !world) return;
-    const state = barFor(tileOf(selected), armed === selected);
+    const state = barFor(tileOf(selected), armed === selected, inMatch);
     if (state.key === null) return;
     if (state.key === 'retry') { read(); return; }
     if (state.key === 'signin') { signIn(); return; }
@@ -582,6 +602,7 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
   return {
     open() {
       if (disposed) return;
+      opened = true;
       host.hidden = false;
       // THE WINDOW'S ARRIVAL (owner brief, 2026-11-11): the surface rises 7px and fades in, and its
       // head and its scrims land a beat behind it — the sheets' own stagger, on opacity + translate
@@ -627,6 +648,9 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
     freeze(on: boolean) {
       frozen = on;
       planet?.freeze(on);
+      // Shown again before its first canvas was made (the window changed pane within the card's
+      // short wait): make it now.
+      if (!on && opened && !planet && !mounting && !disposed && !host.hidden) void mount();
     },
     leave() {
       if (disposed) return;

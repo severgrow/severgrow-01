@@ -132,6 +132,18 @@ export type PlanetHooks = {
    * old `globe` hook also re-framed every arriving world read onto the whole planet).
    */
   pickTiny?: boolean;
+  /**
+   * THE STARS STAY PUT (owner, 2026-12-18: the desk window's Planet, beside a match). False: space
+   * never slides on its own, so a resting planet asks for no frame at all, and the page's own input
+   * (every click on the board) cannot keep a 20 fps drift going under the match. Default: the slide.
+   */
+  drift?: boolean;
+  /**
+   * THE WHOLE GLOBE FIRST (2026-12-18: the desk window's Planet, glanced at beside a match). The window
+   * opens at the planet's widest world view, turned to the player's land, instead of close on it;
+   * a tap on a tile still flies in to `openTilePx`. Default: open close, as every other window.
+   */
+  wholeOpen?: boolean;
 };
 /**
  * WHERE THE MENU'S PLANET WAS (owner, 2026-11-04: "the animation of rotating the sphere goes back to
@@ -463,7 +475,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     if (Math.abs(targetZoom - zoom) > zoom * .0005) zoom += (targetZoom - zoom) * (1 - Math.exp(-dt / 70));
     else zoom = targetZoom;
     if (anchor && !flight) { keepAnchor(); if (zoom === targetZoom) anchor = null; }
-    const drifting = motion() && (spaceVisible() || mode === 'menu');
+    const drifting = hooks.drift !== false && motion() && (spaceVisible() || mode === 'menu');
     // THE STARS RUSH during a flight (fastest mid-way) and settle as it lands; at rest, the slow slide.
     const rush = flight ? 1 + 16 * Math.sin(Math.PI * flight.t) : 1;
     // The stars also answer the planet's turn a little, so space has depth.
@@ -545,7 +557,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     // in the middle of the globe. A world without a home yet waits for its initial data,
     // including when a resize arrives before that read.
     const target = northUpDrag(homeQuat(sphere, map, input?.home ?? '0,0'),north,0,0,1);
-    const open = clampZoom(zoomFor(openTile(hooks)));
+    const open = hooks.wholeOpen ? clampZoom(0) : clampZoom(zoomFor(openTile(hooks)));
     // FLAT SIDE UP WITH REDUCED MOTION TOO (owner, 2026-12-03: "the planet always have a orentation so
     // the tiles are flat side up ... they be like in the provided art"): the same landing roll a
     // flight ends on, applied at once instead of flown to.
@@ -555,7 +567,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     // that exact pose, size and frame, so the first frame is the menu's last. Opened elsewhere (the
     // hub), it starts from the menu's pose in the window.
     if (!posed) { q = menuMemory ?? menuPose(); zoom = targetZoom = MENU_ZOOM; frameNow = frameTarget(); cropNow = cropTarget(); light = MENU_LIGHT; posed = true; }
-    flyTo(target, open, INTRO_MS, easeInOut, openTile(hooks));
+    flyTo(target, open, INTRO_MS, easeInOut, hooks.wholeOpen ? undefined : openTile(hooks));
   };
   /**
    * Load the shared skin atlas as soon as the menu has a skinned claim to show. Decoding

@@ -63,6 +63,11 @@ export type ModeHooks = {
   readonly setPregameHold: (on: boolean) => void;
   /** Places the opponent's card seat again (their plate under the logo pushes it down). */
   readonly placeSeat?: () => void;
+  /**
+   * On a computer the desk window keeps the table on show (app/desk-window.ts): a plate asks it to
+   * bring the PACT pane forward instead of opening the small panel. True when it did.
+   */
+  readonly deskTable?: () => boolean;
 };
 
 type Store = { save: (run: PactRun) => void };
@@ -424,31 +429,35 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     if (!c) return '';
     return `<p class="pp-sub pp-called"><span>${c.caller === HUMAN ? 'YOU CALLED' : 'THEY CALLED'} ${pactById(c.named).name}</span><span data-sign="${c.points > 0 ? 'up' : 'down'}">${c.right ? 'RIGHT' : 'WRONG'} ${signed(c.points)}</span></p>`;
   };
-  const openInfo = (seat: Player) => {
-    if (!shown || !tracker) return;
+  /** A plate's goal, what it pays and how far along it is (the small panel and the desk window). */
+  const infoMarkup = (seat: Player): string | null => {
+    if (!shown || !tracker) return null;
     const look = looks(shown)[seat];
-    if (!look) return;
+    if (!look) return null;
+    if (look.face === 'sealed') return `<p class="pp-line">${SEAL_SVG.replace('pact-leaf', 'pp-leaf-big')}<span>SEALED${look.gold ? ' · GOLD' : ''}</span></p>${callLine(seat)}`;
+    const def = pactById(look.pact!);
+    const pick = shown.seats[seat].pick!;
+    const { win, lose } = stakes(def.id, pick.gold);
+    const prog = 'progress' in def && def.progress ? def.progress(shown.ledger[seat], tracker.position(), seat) : null;
+    const have = prog ? Math.min(prog.have, prog.need) : 0;
+    const progress = prog && prog.need > 0 && shown.seats[seat].status === 'sealed'
+      ? `<p class="pp-meter"><i style="--f:${(have / prog.need).toFixed(3)}"></i><b>${have} / ${prog.need}</b></p>`
+      : '';
+    return `<p class="pp-line">${leafSvg(def.tree, 'pp-leaf-big')}<span>${def.name}</span>${pick.gold ? '<span class="pt-gold">GOLD</span>' : ''}</p>` +
+      `<p class="pp-goal">${def.goal}</p>` +
+      `<p class="pp-sub"><span>${KIND_WORD[def.kind]}</span><span>${signed(win)}${lose ? ` / ${signed(lose)}` : ''}</span></p>${progress}${callLine(seat)}`;
+  };
+  const openInfo = (seat: Player) => {
+    const html = infoMarkup(seat);
+    if (html === null) return;
     pop.dataset.for = seat === HUMAN ? 'mine' : 'theirs';
-    if (look.face === 'sealed') {
-      pop.innerHTML = `<p class="pp-line">SEALED${look.gold ? ' · GOLD' : ''}</p>${callLine(seat)}`;
-    } else {
-      const def = pactById(look.pact!);
-      const pick = shown.seats[seat].pick!;
-      const { win, lose } = stakes(def.id, pick.gold);
-      const prog = 'progress' in def && def.progress ? def.progress(shown.ledger[seat], tracker.position(), seat) : null;
-      const have = prog ? Math.min(prog.have, prog.need) : 0;
-      const progress = prog && prog.need > 0 && shown.seats[seat].status === 'sealed'
-        ? `<p class="pp-meter"><i style="--f:${(have / prog.need).toFixed(3)}"></i><b>${have} / ${prog.need}</b></p>`
-        : '';
-      pop.innerHTML = `<p class="pp-line">${leafSvg(def.tree, 'pp-leaf-big')}<span>${def.name}</span></p>` +
-        `<p class="pp-goal">${def.goal}</p>` +
-        `<p class="pp-sub"><span>${KIND_WORD[def.kind]}</span><span>${signed(win)}${lose ? ` / ${signed(lose)}` : ''}</span></p>${progress}${callLine(seat)}`;
-    }
+    pop.innerHTML = html;
     showPop();
     (seat === HUMAN ? mineEl : theirsEl).setAttribute('aria-expanded', 'true');
   };
 
   mineEl.addEventListener('click', () => {
+    if (hooks.deskTable?.()) { closePop(); snd((s) => s.click()); return; }
     if (pop.dataset.for === 'mine') return closePop();
     closePop();
     openInfo(HUMAN);
@@ -483,53 +492,131 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
    * cannot be are marked. On my turn, with my call unused, a pact can be chosen and CALL shows the
    * stake; otherwise the last line says when a call can be made.
    */
-  const openTable = () => {
-    const why = callBlock();
-    if (why === null) return openInfo(BOT);
-    if (!shown || !tracker || !run) return;
-    closePop();
+  /** The three pacts on the table, as rows that can be chosen when a call can be made now. `close`:
+   *  the small panel's own close key (the desk window has none: it is always there). */
+  const tableMarkup = (why: string, close: boolean): { html: string; callable: boolean } | null => {
+    if (!shown || !tracker || !run) return null;
     const theirGold = shown.seats[BOT].pick?.gold ?? false;
     const wrong = shown.calls.find((c) => c.caller === HUMAN && !c.right)?.named ?? null;
     const rows = tableRows(run.offer, ruledOut(tracker.current().ledger[BOT], tracker.position(), BOT), wrong);
     const callable = why === '' || why === LANDING;
-    pop.dataset.for = callable ? 'call' : 'table';
-    theirsEl.setAttribute('aria-expanded', 'true');
     const tag = callable ? 'button' : 'div';
     const list = rows.map((r) => {
       const attrs = callable ? `type="button" role="radio" aria-checked="false"${r.out ? ' disabled' : ''}` : 'role="listitem"';
       return `<${tag} class="pact-row${r.out ? ' out' : ''}" ${attrs} data-pact="${r.id}" aria-label="${r.name.toLowerCase()}: ${r.goal.toLowerCase()}. ${r.note.toLowerCase()}.">` +
         `${miniPlate(r.id)}<span class="pc-goal">${r.goal}</span><span class="pc-kind">${r.note}</span></${tag}>`;
     }).join('');
-    const close = '<button type="button" class="btn ghost icon-only pact-call-x" aria-label="Close">\u00d7</button>';
-    pop.innerHTML = `<p class="pt-head"><span>ON THE TABLE</span>${theirGold ? '<span class="pt-gold">GOLD \u00d72</span>' : ''}</p>` +
+    const x = close ? '<button type="button" class="btn ghost icon-only pact-call-x" aria-label="Close">\u00d7</button>' : '';
+    const html = `<p class="pt-head"><span>ON THE TABLE</span>${theirGold ? '<span class="pt-gold">GOLD \u00d72</span>' : ''}</p>` +
       `<div class="pact-table" role="${callable ? 'radiogroup' : 'list'}" aria-label="Their pact is one of these">${list}</div>` +
       (callable
-        ? `<div class="pact-call-keys">${close}<button type="button" class="btn primary pact-call-go" disabled>CALL</button></div>`
-        : `<div class="pact-call-keys"><p class="pt-note">${callNote(why)}</p>${close}</div>`);
-    showPop();
+        ? `<div class="pact-call-keys">${x}<button type="button" class="btn primary pact-call-go" disabled>CALL</button></div>`
+        : `<div class="pact-call-keys"><p class="pt-note">${callNote(why)}</p>${x}</div>`);
+    return { html, callable };
+  };
+  /** Choosing a row arms CALL with its stake; CALL makes the call. `chosen` keeps a choice across a
+   *  repaint of the same table (the desk window repaints when the match moves on). */
+  const wireTable = (box: HTMLElement, o: { chosen?: string | null; onChoose?: (id: string | null) => void; beforeCall?: () => void } = {}) => {
+    const theirGold = shown?.seats[BOT].pick?.gold ?? false;
     let named: string | null = null;
-    const go = pop.querySelector<HTMLButtonElement>('.pact-call-go');
-    for (const b of pop.querySelectorAll<HTMLButtonElement>('button.pact-row')) {
-      b.addEventListener('click', () => {
-        if (b.disabled) return;
-        named = b.dataset.pact!;
-        for (const o of pop.querySelectorAll<HTMLElement>('button.pact-row')) o.setAttribute('aria-checked', String(o === b));
-        if (go) {
-          go.disabled = false;
-          go.textContent = `CALL \u00b1${callStake(named, theirGold)}`;
-        }
-        led(LED.call(callStake(named, theirGold)), 'amber', 1400);
-        snd((s) => s.click());
-      });
+    const go = box.querySelector<HTMLButtonElement>('.pact-call-go');
+    const choose = (b: HTMLButtonElement, quiet: boolean) => {
+      named = b.dataset.pact!;
+      for (const r of box.querySelectorAll<HTMLElement>('button.pact-row')) r.setAttribute('aria-checked', String(r === b));
+      if (go) {
+        go.disabled = false;
+        go.textContent = `CALL \u00b1${callStake(named, theirGold)}`;
+      }
+      o.onChoose?.(named);
+      if (quiet) return;
+      led(LED.call(callStake(named, theirGold)), 'amber', 1400);
+      snd((s) => s.click());
+    };
+    for (const b of box.querySelectorAll<HTMLButtonElement>('button.pact-row')) {
+      b.addEventListener('click', () => { if (!b.disabled) choose(b, false); });
+      if (o.chosen && b.dataset.pact === o.chosen && !b.disabled) choose(b, true);
     }
-    pop.querySelector('.pact-call-x')!.addEventListener('click', () => { closePop(); theirsEl.focus(); });
     go?.addEventListener('click', () => {
       if (!named) return;
-      closePop();
+      o.beforeCall?.();
       void humanCall(named);
     });
+  };
+  const openTable = () => {
+    if (hooks.deskTable?.()) { closePop(); snd((s) => s.press()); return; }
+    const why = callBlock();
+    if (why === null) return openInfo(BOT);
+    const table = tableMarkup(why, true);
+    if (!table) return;
+    closePop();
+    pop.dataset.for = table.callable ? 'call' : 'table';
+    theirsEl.setAttribute('aria-expanded', 'true');
+    pop.innerHTML = table.html;
+    showPop();
+    wireTable(pop, { beforeCall: closePop });
+    pop.querySelector('.pact-call-x')!.addEventListener('click', () => { closePop(); theirsEl.focus(); });
     snd((s) => s.press());
     (pop.querySelector<HTMLElement>('button.pact-row:not([disabled])') ?? pop.querySelector<HTMLElement>('.pact-call-x'))?.focus({ preventScroll: true });
+  };
+
+  // ---------- THE DESK WINDOW'S PACT PANE (a computer): both pacts always on show ----------
+  // Yours on the left (its goal, what it pays, how far along), theirs on the right: the three pacts
+  // on the table, chosen and called from there on your turn, or their pact itself once it is face up.
+  // Repainted from the same render the plates follow, and only when what it says has changed.
+  let desk: { host: HTMLElement; on: boolean; sig: string; chosen: string | null } | null = null;
+  const deskPaint = () => {
+    if (!desk || !desk.on) return;
+    const why = callBlock();
+    const mine = infoMarkup(HUMAN) ?? '';
+    const table = why === null ? null : tableMarkup(why, false);
+    const theirs = why === null ? infoMarkup(BOT) ?? '' : table?.html ?? '';
+    const sig = `${mine}|${theirs}`;
+    if (sig === desk.sig) return;
+    const had = desk.host.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.pact ?? '.pact-call-go' : null;
+    desk.sig = sig;
+    if (!table?.callable) desk.chosen = null;
+    desk.host.innerHTML = `<div id="pact-desk" class="pact-desk">` +
+      `<section class="pd-col pd-mine" aria-label="Your pact"><p class="pt-head"><span>YOUR PACT</span></p><div class="pd-info">${mine}</div></section>` +
+      `<section class="pd-col pd-theirs" aria-label="Their pact">${why === null ? `<p class="pt-head"><span>THEIR PACT</span></p><div class="pd-info">${theirs}</div>` : theirs}</section></div>`;
+    const d = desk;
+    if (table?.callable) wireTable(d.host, { chosen: d.chosen, onChoose: (id) => { d.chosen = id; } });
+    if (table) wireDetail(d.host, shown?.seats[BOT].pick?.gold ?? false);
+    if (had) (d.host.querySelector<HTMLElement>(had === '.pact-call-go' ? had : `[data-pact="${had}"]`))?.focus({ preventScroll: true });
+  };
+  /** A short window (a laptop's 720-768 px) lays the table's three plates side by side: their goals
+   *  then read on one line beside CALL, for the plate under the pointer, in focus or chosen. A tall
+   *  window shows every goal in its row and never shows this line (the pane's CSS decides). */
+  const wireDetail = (host: HTMLElement, gold: boolean) => {
+    const keys = host.querySelector<HTMLElement>('.pd-theirs .pact-call-keys');
+    if (!keys) return;
+    const line = document.createElement('p');
+    line.className = 'pd-detail';
+    line.setAttribute('aria-hidden', 'true');
+    const rest = `<b>THEIR PACT IS ONE OF THESE</b>${gold ? '<span class="pt-gold">GOLD \u00d72</span>' : ''}`;
+    const tell = (row: HTMLElement | null) => {
+      const goal = row?.querySelector('.pc-goal')?.textContent ?? '';
+      const note = row?.querySelector('.pc-kind')?.textContent ?? '';
+      line.innerHTML = row ? `<b>${goal}</b><span${row.classList.contains('out') ? ' class="pd-out"' : ''}>${note}</span>` : rest;
+    };
+    const chosen = () => host.querySelector<HTMLElement>('.pact-row[aria-checked="true"]');
+    for (const row of host.querySelectorAll<HTMLElement>('.pact-row')) {
+      row.addEventListener('pointerenter', () => tell(row));
+      row.addEventListener('focus', () => tell(row));
+      row.addEventListener('click', () => tell(row));
+      row.addEventListener('pointerleave', () => tell(chosen()));
+      row.addEventListener('blur', () => tell(chosen()));
+    }
+    tell(chosen());
+    keys.prepend(line);
+  };
+  const deskPane = (host: HTMLElement) => {
+    desk = { host, on: false, sig: '', chosen: null };
+    const d = desk;
+    return {
+      show: () => { d.on = true; deskPaint(); },
+      hide: () => { d.on = false; },
+      dispose: () => { if (desk === d) desk = null; host.replaceChildren(); },
+    };
   };
   let pressedAt = 0;
   theirsEl.addEventListener('pointerdown', (e) => {
@@ -907,7 +994,10 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     sync() {
       follow();
       paint();
+      deskPaint();
     },
+    deskPane,
+    sealed: () => !!(run?.picks[0] && run.picks[1]),
     holdsFinish: () => endPending || revealing,
     /** Tests (read-only): the plates as shown, the calls, and whether a moment is still playing. */
     snapshot: (): PactSnapshot => ({

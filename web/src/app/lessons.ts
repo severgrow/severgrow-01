@@ -40,8 +40,8 @@ import type { Settings } from '../logic/settings.js';
 import { throwPileAction } from '../logic/throw-pile.js';
 import { moveCards } from '../names.js';
 import { isOnlineDuel } from '../online/duel-runtime.js';
-import { matchModeWord } from './match-plate.js';
-import type { MatchPlate } from './match-plate.js';
+import { matchModeWord } from './desk-window.js';
+import type { DeskWindow } from './desk-window.js';
 import type { GlassSurface, IntelGuide, IntelTabId } from '../player/glass-surface.js';
 import { lightLessonRanks } from '../player/lesson-rank-light.js';
 import type { BoardView } from '../ui/board.js';
@@ -61,8 +61,8 @@ export type LessonsHooks = {
   readonly board: BoardView;
   readonly busy: () => boolean;
   readonly campaignLevel: CampaignLevel | null;
-  /** The desktop match plate (app/match-plate.ts), painted in the same pass as the score row. */
-  readonly matchPlate: MatchPlate | null;
+  /** The desk window (app/desk-window.ts): its small line and its match, painted in the same pass. */
+  readonly deskWindow: DeskWindow | null;
   readonly cardPinned: boolean;
   readonly coach: CoachProgress;
   readonly currentMatchLabel: () => string;
@@ -1421,14 +1421,13 @@ export function mountLessons(app: LessonsHooks) {
       : isOnlineDuel()
         ? ''
         : `<b>${st.turnPlayer === HUMAN ? (app.watching ? `Green turn (Level ${app.watching.level})` : 'Your turn') : `${OPP.Label} turn`}</b><small>${currentMatchLabel()}</small>`;
-    // The desktop plate: the same numbers and words this pass just painted, never its own.
+    // The desk window (desktop): its match and its small line, in the same pass. The score and the
+    // turn are the cockpit LED's (its resting face and GROW! / DRAW! / WAIT), not the window's.
     const online = isOnlineDuel();
-    app.matchPlate?.paint({
-      match: app.session, scores: app.shownScores, settled: !busy(),
-      side: over ? 'over' : st.turnPlayer === HUMAN ? 'you' : 'bot',
-      turnWords: turn.querySelector('b')?.textContent ?? '',
-      // PACT (/test only) names itself on the plate: "PACT · HARD", not "PRACTICE · HARD"
-      mode: app.pact?.active() ? 'Pact' : matchModeWord(app.campaignLevel?.number ?? null, online), matchWord: online ? '' : currentMatchLabel(), online,
+    app.deskWindow?.paint({
+      match: app.session, over,
+      // PACT (/test only) names itself: "PACT · HARD", not "PRACTICE · HARD"
+      mode: app.pact?.active() ? 'Pact' : matchModeWord(app.campaignLevel?.number ?? null, online), matchWord: online ? '' : currentMatchLabel(),
     });
     // The dock's hint line: always there (one fixed row), saying what to do next.
     const hint = dockHint(app.session.view);

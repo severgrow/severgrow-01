@@ -1505,6 +1505,28 @@ html.reduce-motion .world-keys .world-key { will-change: auto; }
 }
 .world-chat-status { margin: 0; min-height: 0; font-size: .64rem; text-align: center; color: #e8ddc5a6; }
 .world-chat-status:empty { display: none; }
+/* THE DESK WINDOW'S WORLD PANE (app/desk-window.ts): the same chat, lent to a match on a computer. It
+   draws straight on the window's glass (the house glass's blur and corner are the window's, not its
+   own: the id outranks the one-glass rule), on the window's gutter, its title in the panes' label
+   voice on their heading line; the window's keys open and shut it, so no close key. */
+html #online-world-chat-panel[data-desk='true'] {
+  inset: 0; width: auto; max-height: none; gap: 8px;
+  padding: 4px var(--dw-gutter, 12px) var(--dw-gutter, 12px);
+  background: none; box-shadow: none;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 0 !important;
+}
+#online-world-chat-panel[data-desk='true'] .world-chat-head { display: block; min-height: 0; padding: 0; }
+#online-world-chat-panel[data-desk='true'] :is(.world-panel-spacer, .world-panel-close) { display: none; }
+/* The log as the match chat's: messages on the gutter, 12 px under the title, and what scrolls past
+   the title fades into the glass (a still mask, no line). */
+#online-world-chat-panel[data-desk='true'] .world-chat-list {
+  margin-top: -8px; padding: 12px 0 6px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12px); mask-image: linear-gradient(to bottom, transparent, #000 12px);
+}
+#online-world-chat-panel[data-desk='true'] .world-panel-title {
+  text-align: left; font: var(--dw-label, 700 .6875rem/1.2 ui-monospace, monospace);
+  letter-spacing: var(--dw-label-tracking, .2em); text-transform: uppercase; color: var(--instrument-muted, #e8ddc5b3);
+}
 @media (prefers-reduced-motion: reduce) { .world-chat { animation: none; } }
 html.reduce-motion .world-chat { animation: none; }
 /* the notice: one centred axis, like everything else on this screen */

@@ -2993,3 +2993,40 @@ queued frame), idle board 13.3 / 12.9 / 3.5 with 0 frames; 1440x900: menu asleep
 `pagehide` 2.9, hidden 83.2 (the one queued frame; 31-87 on earlier builds), idle board 11.1 / 9.3 /
 2.5 with 0 frames. Median frame gap, menu globe drifting: 100 ms at 390, 233-250 at 1440; Planet
 window drag and zoom: 116.6 / 366.7. All inside the spread recorded above.
+
+## 2026-12-18: the desk window above the cockpit (measured)
+
+**What changed for the browser.** On a computer the match plate is gone and one window sits above the
+cockpit (`web/src/app/desk-window.ts`, rules in `web/src/logic/desk-window-plan.ts`): the PACT table,
+the match chat, the Planet and the global chat, one pane at a time. It is placed by one read when the
+screen, the cockpit or the match changes (`resize`, `futasaku:cockpit-moved`, a `ResizeObserver` on
+the dock; the draw pile's swell is read from its layout height, so the Draw step never moves it).
+No timer, no `MutationObserver`, no animation at rest, and no blur of its own (one flat glass,
+`rgba(10,13,11,.74)`); a pane change is one short fade, none with Reduce motion. A pane is built the
+first time it shows, so a match that never opens the Planet never loads it. The chats are the real
+ones, lent: they go back home whenever their pane hides. The Planet pane is the finish card's Planet
+(`online/endgame-planet.ts`, `inMatch`) with `drift: false` and `wholeOpen: true`: it opens on the
+whole globe, a tap still flies in, and with nothing moving it asks for no frame.
+
+**Rest states** (`desktop-input`, futa05 suite build, 1920x1080): with the Planet pane showing, the
+resting match asked for **0 animation frames in 3 s**. A probe (`.tmp-probe/desk-finish.ts`, 1440x900,
+practice from a winning position, stubbed world): in the match one Planet canvas in the window and 0
+frames in 3 s at rest; at the finish the window is hidden, its Planet is disposed (0 canvases left in
+the window) and exactly one Planet canvas exists, the finish card's. WebGL contexts made over the whole
+run: 5 (one more than without the window). No page error.
+
+**`performance-lifecycle`** (same build, one run each; median task ms per second, 0 frames in every
+rest window):
+
+| | 390x844 @3 | 1440x900 @3 (touch) | 1440x900 @2 (mouse) | 2560x1440 @1 (mouse) |
+| --- | ---: | ---: | ---: | ---: |
+| menu asleep | 2.2 | 2.6 | 2.4 | 2.7 |
+| after `pagehide` | 2.8 | 3.0 | 2.6 | 4.6 |
+| page hidden | 59.0 | 76.7 | 26.9 | 22.1 |
+| idle board (3 windows) | 59.3 / 4.4 / 12.3 | 7.8 / 14.6 / 3.2 | 10.5 / 10.6 / 4.4 | 13.8 / 5.4 / 9.6 |
+
+Against the D7 record (1440 @2: menu asleep 3.4, after `pagehide` 3.7, idle board 15.5 / 15.0 / 4.5;
+2560: 2.8, 5.5, 14.0 / 13.1 / 2.7) every row is the same or lower. The 390 first idle-board window
+(59.3) is the known first-window reading tracked separately (records 46-54 earlier). Median frame gap,
+menu globe drifting: 83-100 ms at 390, 233-250 at 1440 @3, 217-233 at 1440 @2, 167 at 2560; Planet
+window drag and zoom: 100.1 / 383.3 / 350.0 / 200.0. All inside the spread recorded above.

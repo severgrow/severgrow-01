@@ -56,7 +56,8 @@ media query or `isQuad`, and checked on the phone sizes to prove nothing moved t
 in small caps, the two scores as big numerals with YOU / the opponent's name under them, and whose
 turn it is in the turn colour. It reads the same numbers the pause menu's score row already paints
 (no second source of truth), updates on the same render, and counts the change on the LED drum
-(`Detail 7`). No animation at rest. It replaces nothing on the phone.
+(`Detail 7`). No animation at rest. It replaces nothing on the phone. *(Replaced on 2026-12-18 by
+the desk window, below: the LED carries the score and the turn.)*
 
 **D2. The mouse.** One hover language for every key in the game (menu keys, sheet keys, cockpit
 keys, rows): the glass warms a step and its rim catches light, in `INTERFACE_MOTION`'s quick
@@ -109,21 +110,37 @@ the browser suite `desktop-input(-ios)`.
   open window or screen by where they sit; F full screen; H (or ?) How to play in a match; the pause
   legend shows H and Esc.
 
-**D1 (2026-12-16): the match plate.** `app/match-plate.ts` (+ `match-plate.css`), wired in
-`main.ts` for the slim-header channels; painted by `renderHud` (lessons.ts) and rolled by the
-per-frame score count (step-player.ts). Checked by `web/tests/match-plate.test.ts` and the browser
-suites `desktop-input(-ios)` and `match-chat`.
-- In the desktop quarters layout only: the kind of match (Practice · Medium, Level 7, Duel), both
-  scores in the game's number face (rolling on the counter drum), and whose turn it is as a lamp in
-  that side's colour. One window glass and one soft shadow, no frame; sized from the cockpit's key,
-  small text never under 10 px; on the cockpit's axis, centred between the header and the cockpit,
-  and hidden where that band cannot hold it with air, on phones and in the tutorial.
-- **It shares the column with the open match chat** (owner: "take into account the chat in online
-  games above cockpit and cards"; `logic/desk-column.ts`, one rule for both). The plate publishes
-  its raised place; the docked chat starts under it when it keeps its 180 px of reading room, and
-  the plate glides up while the chat is open. Where the room is not there, the plate steps aside
-  until the chat closes. `match-chat` checks at nine window sizes that the chat never covers it.
-- No observer and no timer: it moves only on a resize, a cockpit move, a new match or the chat.
+**D1, replaced (2026-12-18): the desk window.** The D1 score plate (2026-12-16) is gone (owner: "i
+dont love the score board and your turn thing --- led display was supposed to do that ... in the
+space above the cockpit design a window similar to the window in the planet view"). The LED keeps
+the score and the turn. `app/desk-window.ts` (+ `desk-window.css`), its pure rules in
+`logic/desk-window-plan.ts`, wired in `main.ts` (`deskPanesForMatch`) and painted by `renderHud`
+(lessons.ts). Checked by `web/tests/desk-window-plan.test.ts`, `web/tests/desk-window.test.ts` and
+the browser suites `desktop-input(-ios)`, `match-chat`, `online-presence-journey` and `pact-mode(-ios)`.
+- In the desktop quarters layout only (never on a phone, a sideways phone or in the tutorial): one
+  window between the header and the cockpit, its edges on the cockpit's inner edges (the LED's left,
+  the throw pile's right), 8 px under the header and 8 px above the draw piles at their biggest
+  (the Draw step swells them upward) or the PACT plates' row. Hidden where the band is under 180 px.
+- Its keys are tabs (click, the arrow keys, Home / End): **Pacts** in a PACT match (the table, always
+  on show, with CALL), **Match chat** in an online duel, **The Planet** (read-only, no drift, zero
+  frames at rest) and **Global chat**. It opens on this match's own pane (pacts, else the chat),
+  else on the pane the player last chose; a pane that arrives later (the pact is sealed after the
+  deal) only takes the window if the player has not picked one this match.
+- One glass (owner, same day: "not too many frames or contours, dark glass view, across the game the
+  same language visually -- everything aligned"): the Planet window's dark, its 15 px corner and one
+  soft shadow; no contour, no divider, no blur of its own; one 12 px gutter for every pane and one
+  label voice (the instrument's) for every heading. The Planet's space fades into the glass at top
+  and bottom with a still mask, and so do both chats' messages where they scroll under the title.
+- The Planet opens on the whole globe, your land turned to you; a tap on a tile flies in and says
+  whose it is. Until the world has arrived (or when it cannot load) its foot stays quiet, and the
+  note says so in the label voice: never "pick a tile" over a globe with nothing to pick.
+- The chats are the real ones, lent: the match chat and the global chat move into their pane while
+  it shows and go home whenever it hides (another pane, a narrower window, the match's end). The
+  cockpit's chat key brings the chat pane forward and puts the cursor in the message line; it is
+  put away while the chat shows, and an unread message lights a lamp on the window's chat key.
+  Escape in the message line only lets go of it; Escape again is the game's Back.
+- No observer of its own beyond the dock's size, no timer: it measures on a resize, a cockpit move,
+  a dock resize or a paint, and builds at once if the window is widened mid-match.
 
 **D4 (2026-12-16): Settings for a computer.** `app/desk-settings.ts` (+ `desk-settings.css`), wired
 in `main.ts`; checked by `web/tests/desk-settings.test.ts` and `desktop-input(-ios)`.

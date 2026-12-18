@@ -35,6 +35,7 @@ import {
 } from './map-globe.js';
 import { interfaceMotionAllowed } from '../ui/interface-motion.js';
 import { TerritoryChat } from './territory-chat.js';
+import type { DeskPaneLife } from '../logic/desk-window-plan.js';
 import {
   hardPan,
   isOutside,
@@ -662,6 +663,25 @@ export class WorldView {
     const fresh = this.achievements.views !== null && !this.achievements.retry && Date.now() - this.achievementsReadAt < 60_000;
     // A warm-up never throws into the menu: a failed read is simply asked again when the Planet opens.
     if (!fresh) void this.loadAchievements().catch(() => undefined);
+  }
+
+  /**
+   * THE GLOBAL CHAT IN THE DESK WINDOW (app/desk-window.ts): the same chat, lent to a match on a
+   * computer. A player who reached the match without passing the menu's warm-up has no identity here
+   * yet: the first show asks for it once, and the chat's own retry picks it up.
+   */
+  deskChat(host: HTMLElement, identity: () => Promise<Identity | null>): DeskPaneLife | null {
+    const pane = this.chat.deskPane(host);
+    if (!pane) return null;
+    return {
+      ...pane,
+      show: () => {
+        if (!this.identity && !this.active) {
+          void identity().then((id) => { if (id && !this.identity && !this.active) this.identity = id; }).catch(() => undefined);
+        }
+        pane.show();
+      },
+    };
   }
 
   /** The public camera stays put while private data is refreshed for the new account. */

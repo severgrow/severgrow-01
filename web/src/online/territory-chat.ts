@@ -12,6 +12,7 @@ import { ONLINE } from '../../../src/strings.js';
 import { createChatFeed } from './global-chat-feed.js';
 import { chatMemory } from './chat-memory.js';
 import { browserStorage } from '../../../server/src/client.js';
+import type { DeskPaneLife } from '../logic/desk-window-plan.js';
 
 /** How often an open chat asks for news. */
 export const TERRITORY_CHAT_POLL_MS = 4_000;
@@ -97,13 +98,56 @@ export class TerritoryChat {
     document.getElementById('world-chat-form')?.addEventListener('submit', (event) => { event.preventDefault(); void this.send(); });
     document.addEventListener('keydown', (event) => {
       if (event.isComposing || event.keyCode === 229) return;
+      // In the desk window the chat is a pane: Escape only lets go of the message line (the next one
+      // is the game's own Back), and never shuts it.
+      if (event.key === 'Escape' && this.desk) {
+        if (!this.panel?.contains(document.activeElement)) return;
+        event.preventDefault(); (document.activeElement as HTMLElement).blur(); event.stopImmediatePropagation(); return;
+      }
       if (event.key === 'Escape' && this.open) { event.preventDefault(); this.setOpen(false); event.stopImmediatePropagation(); }
     });
   }
 
   get isOpen(): boolean { return this.open; }
 
-  setOpen(open: boolean) {
+  /** Where the panel lives in the Planet's page while it is lent to the desk window. */
+  private desk: { home: Node | null; next: Node | null } | null = null;
+
+  /**
+   * THE DESK WINDOW'S WORLD PANE (app/desk-window.ts, owner 2026-12-18: "global chat"): on a computer,
+   * in a match, the same panel moves onto the pane's screen and is open while the pane shows (so it
+   * polls only then, exactly as on the Planet). It goes back to the Planet whenever the pane hides.
+   */
+  deskPane(host: HTMLElement): DeskPaneLife | null {
+    const panel = this.panel;
+    if (!panel) return null;
+    const home = () => {
+      this.setOpen(false, true);
+      const at = this.desk;
+      if (!at) return;
+      this.desk = null;
+      delete panel.dataset.desk;
+      panel.hidden = true;
+      at.home?.insertBefore(panel, at.next && at.next.parentNode === at.home ? at.next : null);
+    };
+    return {
+      show: () => {
+        if (!this.desk) {
+          this.desk = { home: panel.parentNode, next: panel.nextSibling };
+          panel.dataset.desk = 'true';
+          host.append(panel);
+        }
+        this.setOpen(true, true);
+      },
+      // Shut and home again whenever the pane does not show, so the Planet's page always finds its
+      // panel where it left it.
+      hide: home,
+      dispose: home,
+    };
+  }
+
+  /** `quiet`: the desk window opened or shut it with its own keys, which keep the focus. */
+  setOpen(open: boolean, quiet = false) {
     if (open === this.open) return;
     if(!open&&this.list)this.readingTop=this.list.scrollHeight-this.list.scrollTop-this.list.clientHeight<24?null:this.list.scrollTop;
     this.open = open;
@@ -120,9 +164,9 @@ export class TerritoryChat {
     this.cancelPoll();
     if (!open) this.feed.abort();
     // Focus goes back to the key that opened it, or to MENU when the row of keys has folded away.
-    if (!open) { (this.key && !this.key.closest('[inert]') ? this.key : document.getElementById('online-world-menu'))?.focus({ preventScroll: true }); return; }
+    if (!open) { if (!quiet) (this.key && !this.key.closest('[inert]') ? this.key : document.getElementById('online-world-menu'))?.focus({ preventScroll: true }); return; }
     this.onOpen();
-    document.getElementById('world-chat-back')?.focus({ preventScroll: true });
+    if (!quiet) document.getElementById('world-chat-back')?.focus({ preventScroll: true });
     this.say(this.feed.snapshot(this.token()).loaded?'':ONLINE.worldChatLoading);
     this.paint();
     void this.poll();

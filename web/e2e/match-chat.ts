@@ -801,6 +801,21 @@ try {
   await receiver.keyboard.press('Escape');
   await sender.keyboard.press('Escape');
   const visual = receiver;
+  // THE DESK WINDOW (owner, 2026-12-18): on a computer the open chat is the CHAT pane of the window
+  // above the cockpit. Escape there only lets go of the message line (it never shuts a pane); another
+  // pane's key puts the chat away. Everywhere else Escape shuts it, as before.
+  const putAway = async () => {
+    const desk = await visual.evaluate(`document.querySelector('.match-chat')?.dataset.desk === 'true'`);
+    if (desk) await input(visual).focus();
+    await visual.keyboard.press('Escape');
+    if (desk) {
+      await visual.waitForTimeout(120);
+      check(`${visual.viewportSize()?.width}: Escape in the message line lets go of it, and leaves the chat pane and the game as they were`,
+        await visual.evaluate(`document.documentElement.dataset.deskPane === 'chat' && !document.querySelector('.match-chat-panel').hidden
+          && !document.querySelector('.match-chat').contains(document.activeElement) && !document.querySelector('#sheet-menu:not([hidden])')`) === true);
+      await visual.locator('#desk-window .dw-key:not([data-pane="chat"])').first().click();
+    }
+  };
   for (const [width, height] of [
     [320, 568],
     [360, 640],
@@ -813,13 +828,6 @@ try {
     [1920, 1080],
   ]) {
     await visual.setViewportSize({ width: width!, height: height! });
-    if (
-      (await visual
-        .locator('#match-chat-toggle')
-        .getAttribute('aria-expanded')) !== 'true'
-    )
-      await visual.locator('#match-chat-toggle').click();
-    await visual.locator('.match-chat-panel').waitFor({ state: 'visible' });
     // A RESIZE SETTLES BEFORE IT IS MEASURED. The cockpit and the docked panel follow a new window
     // size over a few frames (the layout re-measures and the panel re-docks to the cockpit's new box);
     // a fixed 150 ms wait measured mid-move on a slow CI machine, so this check passed or failed by
@@ -830,9 +838,11 @@ try {
     // pass can still re-dock the panel (CI 7a5df42c, 1024x768: measured undocked, docked a moment
     // later). So stillness only counts once the last pass has run: 1300 ms, at most 4 s in all.
     // (A string, so the runner's name helpers never reach the page.)
-    const settledMs = await visual.evaluate<number>(`new Promise((done) => {
+    // On a computer the desk window can come up during the settle and open its CHAT pane by
+    // itself (a duel opens on its chat): the chat key is pressed only if the chat is still shut.
+    const settle = () => visual.evaluate<number>(`new Promise((done) => {
       const t0 = performance.now();
-      const read = () => ['.match-chat-panel', '#futa04-box', '#match-chat-toggle', '#match-plate'].map((s) => {
+      const read = () => ['.match-chat-panel', '#futa04-box', '#match-chat-toggle', '#desk-window'].map((s) => {
         const r = document.querySelector(s)?.getBoundingClientRect();
         return r ? [r.left, r.top, r.width, r.height].map(Math.round).join(',') : '-';
       }).join('|');
@@ -847,6 +857,15 @@ try {
       };
       requestAnimationFrame(tick);
     })`);
+    await settle();
+    if (
+      (await visual
+        .locator('#match-chat-toggle')
+        .getAttribute('aria-expanded')) !== 'true'
+    )
+      await visual.locator('#match-chat-toggle').click();
+    await visual.locator('.match-chat-panel').waitFor({ state: 'visible' });
+    const settledMs = await settle();
     if (process.env.CHAT_SETTLE_LOG) console.log('settled', width, height, settledMs, 'ms');
     const geometry = await visual.evaluate(() => {
       const p = document
@@ -873,18 +892,26 @@ try {
       const box = document
         .querySelector('#futa04-box')!
         .getBoundingClientRect();
+      // In the desk window the panel IS the CHAT pane's screen, edge to edge.
+      const win = document.getElementById('desk-window');
+      const deskShown = !!win && !win.hidden && win.dataset.fit === '1';
+      const desk = document.querySelector<HTMLElement>('.match-chat')!.dataset.desk === 'true';
+      const pane = document.getElementById('dw-pane-chat')?.getBoundingClientRect();
+      const deskFill = !!pane && desk && !!win?.contains(document.querySelector('.match-chat'))
+        && Math.abs(p.left - pane.left) < 1 && Math.abs(p.top - pane.top) < 1 && Math.abs(p.width - pane.width) < 1 && Math.abs(p.height - pane.height) < 1;
       return {
         desktopAligned:
           innerWidth < 1000 ||
           document.documentElement.dataset.layout !== 'side' ||
-          (docked &&
+          (desk ? deskFill : docked &&
             Math.abs((p.left + p.right - box.left - box.right) / 2) < 1 &&
             Math.abs(box.top - p.bottom - 8) < 1 &&
             p.width <= box.width + 1),
         reading:
           // The reading panel fills the space above the entire cockpit. Short desktops retain
-          // a usable 180px panel instead of falling back across the board.
-          p.height >= (docked ? 180 : Math.min(500, innerHeight - 80)) &&
+          // a usable 180px panel instead of falling back across the board; in the desk window it is
+          // the pane, whose window keeps 180px (DESK_MIN_HEIGHT) less its key row.
+          p.height >= (desk ? 116 : docked ? 180 : Math.min(500, innerHeight - 80)) &&
           parseFloat(
             getComputedStyle(document.querySelector('.match-chat-text')!)
               .fontSize,
@@ -919,26 +946,18 @@ try {
           const r = b.getBoundingClientRect();
           return r.width >= 44 && r.height >= 44;
         }),
-        glass: getComputedStyle(document.querySelector('.match-chat-panel')!)
+        // In the desk window the glass is the window's own (one surface, no second tint).
+        glass: getComputedStyle(desk && win ? win : document.querySelector('.match-chat-panel')!)
           .backgroundColor,
-        // THE COLUMN IS SHARED WITH THE MATCH PLATE (owner, 2026-12-16; logic/desk-column.ts): the
-        // open docked chat sits under the raised plate, or the plate steps aside. Never on top of it.
-        plateShown: (() => {
-          const el = document.getElementById('match-plate');
-          const cs = el ? getComputedStyle(el) : null;
-          return !!el && cs!.display !== 'none' && cs!.visibility !== 'hidden';
-        })(),
-        plateClear: (() => {
-          const el = document.getElementById('match-plate');
-          const cs = el ? getComputedStyle(el) : null;
-          if (!el || cs!.display === 'none' || cs!.visibility === 'hidden') return true;
-          const r = el.getBoundingClientRect();
-          return r.bottom <= p.top - 7 && r.top >= 0;
-        })(),
+        desk,
+        // Where the desk window shows, the open chat is its CHAT pane, never a second sheet beside
+        // or over it; where it does not (a phone, a short screen), the chat is not lent to it.
+        deskShown,
+        deskRight: deskShown ? desk && deskFill : !desk,
       };
     });
-    // (plateShown is false wherever no plate belongs, a phone among them: not an alignment failure.)
-    if (Object.entries(geometry).some(([k, v]) => k !== 'plateShown' && v === false)) {
+    // (deskShown and desk are false wherever no window belongs, a phone among them: not failures.)
+    if (Object.entries(geometry).some(([k, v]) => k !== 'deskShown' && k !== 'desk' && v === false)) {
       console.log('CHAT_GEOMETRY', width, height, geometry);
       await visual.screenshot({
         path: `${out}/alignment-failure-${width}.png`,
@@ -977,15 +996,15 @@ try {
         geometry.targets,
     );
     check(
-      `${width}×${height}: the open chat never covers the match plate${width === 1920 ? ' (which stays in view, above it)' : ''}`,
-      geometry.plateClear && (width !== 1920 || geometry.plateShown),
+      `${width}×${height}: where the desk window shows, the open chat is its CHAT pane${width === 1920 ? ' (the window shows here)' : ''}`,
+      geometry.deskRight && (width !== 1920 || (geometry.deskShown && geometry.desk)),
     );
     check(
-      `${width}×${height}: actual shared dark-glass recipe`,
-      geometry.glass === 'rgba(8, 10, 10, 0.42)',
+      `${width}×${height}: actual shared dark-glass recipe${geometry.desk ? ' (the desk window\'s)' : ''}`,
+      geometry.glass === (geometry.desk ? 'rgba(10, 13, 11, 0.74)' : 'rgba(8, 10, 10, 0.42)'),
     );
     await visual.screenshot({ path: `${out}/chat-${width}x${height}.png` });
-    await visual.keyboard.press('Escape');
+    await putAway();
     await visual.locator('.match-chat-panel').waitFor({ state: 'hidden' });
     if (width === 390)
       check(
@@ -1066,12 +1085,16 @@ try {
         shared: getComputedStyle(
           document.querySelector<HTMLElement>('.match-chat-phrases')!,
         ).backdropFilter,
+        desk: document.querySelector<HTMLElement>('.match-chat')!.dataset.desk === 'true',
       };
     });
-    panelBlurs.push(clearance.backdrop);
+    // In the desk window the panel is a pane under the header, on the window's glass (no blur of
+    // its own, no close key: another pane's key puts it away), so the corner badge is not in reach.
+    if (!clearance.desk) panelBlurs.push(clearance.backdrop);
     sharedBlurs.push(clearance.shared);
-    const clear =
-      clearance.shown &&
+    const clear = clearance.desk
+      ? clearance.shown && clearance.panelTop >= clearance.badgeBottom + 8 && (clearance.backdrop === 'none' || clearance.backdrop === '')
+      : clearance.shown &&
       (clearance.overlapX <= 0 || clearance.overlapY <= 0) &&
       clearance.gap >= 8 &&
       clearance.closeW === 44 &&
@@ -1085,7 +1108,7 @@ try {
     await visual.screenshot({
       path: `${out}/badge-clear-${width}x${height}${notched ? '-notched' : ''}.png`,
     });
-    await visual.keyboard.press('Escape');
+    await putAway();
     await visual.locator('.match-chat-panel').waitFor({ state: 'hidden' });
   }
   await visual.evaluate(() =>

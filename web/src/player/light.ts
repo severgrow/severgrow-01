@@ -135,13 +135,14 @@ export const bloomProfile = (t: number): number => {
  *   #tutorial-focus         the lesson's pointer
  *   #sheet-menu             the pause menu's lead keys
  *   .world-grid, .world-key the Planet's keys
+ *   .dw-key                 the desk window's keys (their hover and lit backlight)
  * Each is one id or class (so Chrome re-checks just those elements when the tone changes). A rule
  * that reads `--light-*` anywhere else would stay amber during a beat: web/tests/light-scope.test.ts
  * reads every stylesheet and fails on one.
  */
 export const LIGHT_SCOPES = [
   '#smart-led-bloom', '#match-chat-toggle', '#smart-context', '.l-over', '.l-draw', '#futa04-outcome-light', '#tutorial-focus',
-  '#sheet-menu', '.world-grid', '.world-key',
+  '#sheet-menu', '.world-grid', '.world-key', '.dw-key',
 ] as const;
 
 const declarations = (spec: LightSpec): string =>

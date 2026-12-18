@@ -14,7 +14,7 @@ import { chatDraftStore } from './draft-store.js';
 import { CHAT_CSS } from './style.js';
 import { ICONS } from '../../ui/icons.js';
 import { createChatMotion } from './motion.js';
-import { CHAT_COLUMN_EVENT, PLATE_RAISED_VAR, dockedChatTop, type ChatColumn } from '../../logic/desk-column.js';
+import { DESK_NEWS_EVENT, DESK_SHOW_EVENT, type DeskNews, type DeskPaneLife } from '../../logic/desk-window-plan.js';
 
 /** Nonmodal instrument panel: board remains playable. No document scroll or focus steal on arrival. */
 export const mountMatchChat = (o: {
@@ -89,6 +89,7 @@ export const mountMatchChat = (o: {
   };
   const close = button('', () => setOpen(false));
   close.innerHTML = ICONS.close!;
+  close.className = 'match-chat-close';
   close.setAttribute('aria-label', copy.close);
   // A DIRECT mute key beside the close × (owner, 2026-10-26): the ··· drawer is gone, and this is
   // the same 44px header key and stroke vocabulary as the other icons.
@@ -314,17 +315,19 @@ export const mountMatchChat = (o: {
   let panelOpen = false,
     lastUnread = 0,
     lastSequence = 0;
-  // Where the open docked chat sits beside the match plate (logic/desk-column.ts): told only on a change.
-  let underPlate = false,
-    columnSaid = 'false|false';
-  function announceColumn(closing = false) {
-    const open = !closing && panelOpen && root.dataset.desktopDocked === 'true';
-    const detail: ChatColumn = { open, underPlate: open && underPlate };
-    const said = `${detail.open}|${detail.underPlate}`;
-    if (said === columnSaid) return;
-    columnSaid = said;
-    window.dispatchEvent(new CustomEvent(CHAT_COLUMN_EVENT, { detail }));
-  }
+  // THE DESK WINDOW (app/desk-window.ts, owner 2026-12-18): on a computer the chat lives in the
+  // window above the cockpit, as its CHAT pane. The panel moves into the pane's screen (the same
+  // element, its listeners and draft intact) and comes back when the match lets the window go.
+  let deskHost: HTMLElement | null = null;
+  let stopped = false;
+  /** The window's CHAT key wears a lamp while a message waits unread; told only on a change. */
+  let newsSaid = false;
+  const tellNews = (on: boolean) => {
+    if (on === newsSaid) return;
+    newsSaid = on;
+    const detail: DeskNews = { pane: 'chat', on };
+    window.dispatchEvent(new CustomEvent(DESK_NEWS_EVENT, { detail }));
+  };
   let lastPreview = '',
     lastMessages = '',
     lastAnnouncement = '',
@@ -361,10 +364,10 @@ export const mountMatchChat = (o: {
       panel.inert = !s.open;
       panel.setAttribute('aria-hidden', String(!s.open));
       motion.visible(panel, s.open);
-      announceColumn();
     }
     toggle.setAttribute('aria-expanded', String(s.open));
     dot.hidden = s.unread === 0 || s.muted || s.blocked;
+    tellNews(!dot.hidden);
     if (!dot.hidden && s.unread > lastUnread && !s.open) motion.unread(dot);
     lastUnread = s.unread;
     // THE COCKPIT KEY SAYS CHAT IS MUTED FOR THIS MATCH (owner, 2026-10-26): dimmed with a slash
@@ -606,11 +609,12 @@ export const mountMatchChat = (o: {
       }
     });
   }
-  function setOpen(value: boolean) {
+  /** `quiet`: the desk window opened or shut it with its own keys, which keep the focus. */
+  function setOpen(value: boolean, quiet = false) {
     setPhrases(false);
     ctl.setOpen(value);
     if (value) {
-      close.focus({ preventScroll: true });
+      if (!quiet) close.focus({ preventScroll: true });
       requestAnimationFrame(() => {
         if (ctl.state().open) {
           const marker = entries.querySelector('.match-chat-unread');
@@ -626,10 +630,18 @@ export const mountMatchChat = (o: {
     } else {
       closeReport(false);
       input.blur();
-      toggle.focus({ preventScroll: true });
+      if (!quiet) toggle.focus({ preventScroll: true });
     }
   }
-  toggle.onclick = () => setOpen(!ctl.state().open);
+  toggle.onclick = () => {
+    // On a computer the window above the cockpit holds the chat: the key brings its pane forward and
+    // puts the cursor in the message line, so a press of the key is a word to the other player.
+    if (!window.dispatchEvent(new CustomEvent(DESK_SHOW_EVENT, { detail: 'chat', cancelable: true }))) {
+      if (!input.disabled) input.focus({ preventScroll: true });
+      return;
+    }
+    setOpen(!ctl.state().open);
+  };
   const keydown = (e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape' && !reportForm.hidden) {
@@ -653,6 +665,15 @@ export const mountMatchChat = (o: {
       messageMenu.querySelector('summary')?.focus({ preventScroll: true });
       return;
     }
+    // In the desk window the chat is a pane, not a sheet: Escape only lets go of the message line
+    // (the next Escape is the game's own Back), and never shuts the pane.
+    if (e.key === 'Escape' && deskHost) {
+      if (!root.contains(document.activeElement)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      (document.activeElement as HTMLElement).blur();
+      return;
+    }
     if (e.key === 'Escape' && ctl.state().open) {
       e.preventDefault();
       e.stopPropagation();
@@ -671,6 +692,7 @@ export const mountMatchChat = (o: {
       setPhrases(false);
     if (
       ctl.state().open &&
+      !deskHost &&
       !root.contains(e.target as Node) &&
       !toggle.contains(e.target as Node)
     ) {
@@ -697,6 +719,15 @@ export const mountMatchChat = (o: {
   const viewport = () => {
     const followLatest =
       log.scrollHeight - log.scrollTop - log.clientHeight < 44;
+    // In the desk window the pane lays the panel out; only the phrase list reads the height.
+    if (deskHost) {
+      root.dataset.desktopDocked = 'false';
+      root.dataset.keyboard = 'false';
+      root.style.setProperty('--chat-height', `${deskHost.clientHeight}px`);
+      if (followLatest && ctl.state().open) log.scrollTop = log.scrollHeight;
+      refreshCaret();
+      return;
+    }
     const v = window.visualViewport;
     const height = v?.height ?? window.innerHeight;
     const keyboard = height < window.innerHeight * 0.75;
@@ -727,17 +758,11 @@ export const mountMatchChat = (o: {
       horizontalRoom >= 260 &&
       cockpitTop - desktopTop - 8 >= 180;
     root.dataset.desktopDocked = String(Boolean(docked));
-    underPlate = false;
     if (docked && area) {
       const center = area.left + area.width / 2;
       const width = Math.min(480, area.width, horizontalRoom);
       const left = center - width / 2;
-      // THE COLUMN IS SHARED WITH THE MATCH PLATE (logic/desk-column.ts, owner 2026-12-16): the chat
-      // starts under the plate's raised place when it still keeps its reading room.
-      const raised = parseFloat(document.documentElement.style.getPropertyValue(PLATE_RAISED_VAR));
-      const column = dockedChatTop(desktopTop, cockpitTop, Number.isFinite(raised) ? raised : null);
-      top = column.top;
-      underPlate = column.underPlate;
+      top = desktopTop;
       available = cockpitTop - top - 8;
       root.style.setProperty('--chat-left', `${left}px`);
       root.style.setProperty('--chat-width', `${width}px`);
@@ -780,7 +805,6 @@ export const mountMatchChat = (o: {
     root.dataset.keyboard = String(keyboard);
     root.style.setProperty('--chat-top', `${offset + top}px`);
     root.style.setProperty('--chat-height', `${Math.max(120, available)}px`);
-    announceColumn();
     if (followLatest && ctl.state().open) log.scrollTop = log.scrollHeight;
     refreshCaret();
   };
@@ -799,7 +823,7 @@ export const mountMatchChat = (o: {
       page.dataset.layout,
       page.dataset.thumb,
       // The corner badge's own box is part of the chat's placement now: the panel starts below it.
-      ...['--side-dock-shift', '--dock-w', '--dock-h', '--futasaku-logo-top', '--futasaku-logo-height', PLATE_RAISED_VAR].map((k) =>
+      ...['--side-dock-shift', '--dock-w', '--dock-h', '--futasaku-logo-top', '--futasaku-logo-height'].map((k) =>
         page.style.getPropertyValue(k),
       ),
     ].join('|');
@@ -822,9 +846,44 @@ export const mountMatchChat = (o: {
   window.addEventListener('futasaku:cockpit-moved', scheduleViewport);
   viewport();
   ctl.start();
+  const leaveDesk = () => {
+    if (!deskHost) return;
+    deskHost = null;
+    delete root.dataset.desk;
+    if (!stopped) o.host.append(root);
+    scheduleViewport();
+  };
   return {
     update: () => ctl.turnChanged(),
+    /** The desk window's CHAT pane: the panel moves onto the pane's screen and opens while it shows. */
+    deskPane(host: HTMLElement): DeskPaneLife | null {
+      if (stopped) return null;
+      return {
+        show: () => {
+          if (stopped) return;
+          if (deskHost !== host) {
+            deskHost = host;
+            root.dataset.desk = 'true';
+            host.append(root);
+          }
+          viewport();
+          if (!ctl.state().open) setOpen(true, true);
+        },
+        // Shut and home again whenever the pane does not show (another pane, or the window gone with
+        // a narrower screen): the chat key then opens it in its own place, as on a phone.
+        hide: () => {
+          if (!stopped && ctl.state().open) setOpen(false, true);
+          leaveDesk();
+        },
+        dispose: () => {
+          if (!stopped && ctl.state().open) setOpen(false, true);
+          leaveDesk();
+        },
+      };
+    },
     stop() {
+      stopped = true;
+      tellNews(false);
       motion.stop();
       motionPreference.removeEventListener('change', settleMotion);
       stopPresence();
@@ -843,7 +902,7 @@ export const mountMatchChat = (o: {
       if (layoutFrame !== null) cancelAnimationFrame(layoutFrame);
       window.visualViewport?.removeEventListener('resize', viewport);
       window.visualViewport?.removeEventListener('scroll', viewport);
-      announceColumn(true);
+      deskHost = null;
       root.remove();
       preview.remove();
       toggle.remove();
