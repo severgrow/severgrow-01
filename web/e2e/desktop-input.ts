@@ -226,6 +226,12 @@ await p.waitForTimeout(1500);
 check('right-click on the board: no browser menu', await noBrowserMenu('#board'));
 check('right-click on the hand: no browser menu', await noBrowserMenu('#hand'));
 
+/** My turn, nothing moving: the opponent's thrown card cannot land under the pointer mid-check. */
+const idle = () => p.waitForFunction(() => { const h = (window as any).__severgrow; return h && !h.busy() && h.state()?.actor === 0; }, undefined, { timeout: 60_000 });
+// THE TOOLTIPS ARE READ ON MY TURN, WITH THE BOARD STILL (2026-12-18). When the opponent started,
+// its throw landed while the pointer rested on the draw pile, and the tip that came was the throw
+// pile's (desktop-input-ios, CI cbe8fab6 and 71e0cfca: "Throw pile: 1 card ... T").
+await idle();
 const key = (await p.locator('#hand-sort').isVisible()) ? '#hand-sort' : '#futa04-help-button';
 const title = await p.evaluate((s) => document.querySelector(s)!.getAttribute('title'), key);
 // THE REST IS MEASURED ON THE PAGE'S OWN CLOCK (2026-12-18). This check read "no tip 150 ms after the
@@ -317,7 +323,6 @@ check('the plate says it is your turn, in your colour', pl.turn === 'Your turn' 
 check('the plate shows the match\'s scores', pl.you === pl.scoreYou && pl.bot === pl.scoreBot, `${pl.you}:${pl.bot} vs ${pl.scoreYou}:${pl.scoreBot}`);
 
 // A whole turn of mine, then the opponent's: the turn word follows, and the scores still agree.
-const idle = () => p.waitForFunction(() => { const h = (window as any).__severgrow; return h && !h.busy() && h.state()?.actor === 0; }, undefined, { timeout: 60_000 });
 const play = (code: string) => p.evaluate((c) => {
   const h = (window as any).__severgrow;
   const a = h.legal().find(new Function('a', `return ${c}`));
