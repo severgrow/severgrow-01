@@ -971,7 +971,7 @@ const {
   get tutorialTransitionPending() { return tutorialTransitionPending; }, set tutorialTransitionPending(v) { tutorialTransitionPending = v; },
 });
 // ---------- continuing a saved match: continueCampaignMatch, continueGame (app/continue-game.ts) ----------
-const { continueCampaignMatch, continueGame } = mountContinueGame({
+const { continueCampaignMatch, continueGame, continueClassic, savedClassic } = mountContinueGame({
   get pact() { return pact; },
   advanceTutorialChapter, beginSession, campaignResume, randomSeed, startCampaignLevel, startGame,
   TRAINING_REWARD_TICKET_KEY, TUTORIAL_VERSION,
@@ -1989,6 +1989,8 @@ pact = mountPactMode({
   randomSeed,
   closePlayMenu: () => closePlayMenu(),
   lessonTenDone: () => !campaignSuggested(campaignProgress),
+  savedMatch: () => savedClassic(),
+  resumeMatch: () => continueClassic(),
 });
 
 // ---------- the match's keys: drag layer, tools, finish card, coach, Settings, keyboard (app/match-keys.ts) ----------

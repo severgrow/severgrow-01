@@ -356,3 +356,41 @@ What the owner should look at (open, not changed): the bots take gold on 78-95% 
 picks and mostly the same four pacts (HARDEN, BASTION, STRONGHOLD, HEARTH: gold EV +4.5 to +7.7), and
 pick a vow only 11-14% of the time (bot 9: 35%). Call It is the counter (right 76-87% between bots),
 but the bots' picks do not yet expect to be read.
+
+## 13. The playable mode on /test (Phase 3)
+
+PACT can be played on futasaku.com/test/ offline, against the PACT bots. It is not on the live
+address: one switch, `PACT_LIVE` in `web/src/test-route.ts` (false; turning it on needs the owner's
+word). Code: `web/src/pact-mode/`.
+
+- **The key.** PLAY has a PACT key with a small gold dot. It stays locked (with "after lesson 10")
+  until the last lesson is done (`PACT_UNLOCK_LESSON`). Pressing it again while a PACT match is
+  unfinished resumes that match.
+- **The opponent** is one of the top four bots (9, Ironwood, Strangler Fig, Night Bloom), chosen by
+  the match seed. A normal match downloads none of the mode: it is fetched only when a PACT match
+  starts or resumes.
+- **The pick.** After Who-starts, three plates slide out: one goal, one end, one vow. Tap one, then
+  GOLD (refused on a vow: "NOT ON VOWS") and SEAL. The LED says PICK A PACT, GOLD?, SEALED. The "?"
+  explains PACT; it opens by itself only on the first visit.
+- **The plates.** One metal plate per player: yours on the left, theirs on the right. On an upright
+  phone they hang under the menu key and the logo, in the space beside the board, a matched pair
+  lined up with the header; on wider screens they sit above the score display. A plate says at most
+  two words. Tap yours for its goal and progress. The opponent's drawn cards land below their plate.
+- **The moments.** PUNCH (a goal met), BREAK (a vow broken), CALL IT: press and hold their plate,
+  three choices fan out, name one, confirm. Right: their plate is BURNED and you gain its points.
+  Wrong: MISS, you lose them. Each moment is one sound and one movement; with Reduce motion it is a
+  fade. Nothing moves while you wait.
+- **The reveal.** At a score ending the title says REVEAL, the sealed plates turn over and the pact
+  points are counted into the totals on the finish card. At a Strangle the title says STRANGLE, the
+  plates turn over and no points are counted (section 5).
+- **Saved like any match.** Only the run (seed, week, bot, the table, both picks, the calls) is
+  stored (`severgrow.pact.run.v1`); the plates are rebuilt from the match's own moves, so undo, a
+  reload and the finish card agree with the rules. A reload mid-match comes back with the same
+  plates, calls and points.
+- **Test links.** `?pactseed=123&pactweek=2026-W51` gives the same deal and bot every time.
+
+Browser suite: `web/e2e/pact-mode.ts` (Chromium) and `pact-mode-ios.ts` (WebKit), in CI. It checks
+the key, the pick and gold rules and where the plates sit at seven screen sizes (clear of the board,
+the header and the cockpit), then plays two whole matches against the bot at phone size: one with a
+right call, a punch, a reload and a score ending; one with a wrong call, a broken vow, Reduce motion
+and a Strangle.

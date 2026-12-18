@@ -2,9 +2,9 @@
 // doorway is ./index.ts). Everything a PACT match adds to an ordinary offline match lives here:
 //   the PICK      after the Who-starts ritual: three plates slide out of a slot, one is chosen,
 //                 a GOLD switch, SEAL (LED: PICK A PACT, GOLD?, SEALED)
-//   the PLATES    one machined metal plate per seat, just above the score display: yours on the
-//                 left, theirs on the right. Tap yours for its goal and progress; press and hold
-//                 theirs to Call It
+//   the PLATES    one machined metal plate per seat, yours on the left, theirs on the right: under
+//                 the menu key and the logo on an upright phone, just above the score display on
+//                 wider screens. Tap yours for its goal and progress; press and hold theirs to Call It
 //   the MOMENTS   PUNCH, BREAK, CALL (right: BURNED, wrong: MISS), each one sound and one movement,
 //                 played after the move that caused it has been shown
 //   the REVEAL    at a score ending the room dims, sealed plates turn over one at a time, the
@@ -380,19 +380,28 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   // ---------- their plate: press and hold to Call It ----------
   let holdTimer = 0;
   let held = false;
+  /** Your turn, but your own move (or a moment) is still landing: the fan may open, the call waits. */
+  const LANDING = 'LANDING';
   const callBlock = (): string | null => {
     const s = hooks.session();
     if (!s || !tracker || !run || !shown) return 'NOT NOW';
     if (s.state.phase === 'GAME_OVER') return null;
     if (shown.seats[BOT].status !== 'sealed') return null;
     if (shown.calls.some((c) => c.caller === HUMAN)) return 'CALLED ALREADY';
-    if (s.state.turnPlayer !== HUMAN || s.state.actor !== HUMAN || hooks.busy() || playing) return 'YOUR TURN ONLY';
+    if (s.state.turnPlayer !== HUMAN || s.state.actor !== HUMAN) return 'YOUR TURN ONLY';
+    if (hooks.busy() || playing || queue.length) return LANDING;
     return tracker.canCall(HUMAN) ? '' : 'NOT NOW';
   };
+  /** Until the move on screen has landed (a few frames; gives up after 4 s, then the call is refused). */
+  const landed = (): Promise<void> => new Promise((done) => {
+    const until = performance.now() + 4000;
+    const look = () => (callBlock() !== LANDING || performance.now() > until ? done() : void requestAnimationFrame(look));
+    look();
+  });
   const openCall = () => {
     const why = callBlock();
     if (why === null) return openInfo(BOT);
-    if (why) {
+    if (why && why !== LANDING) {
       led(why, 'amber', 1200);
       snd((s) => s.illegal());
       return;
@@ -469,8 +478,13 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   }, true);
 
   const humanCall = async (named: string) => {
+    if (callBlock() === LANDING) await landed();
     const s = hooks.session();
-    if (!s || !tracker || callBlock() !== '') return;
+    const why = callBlock();
+    if (!s || !tracker || why !== '') {
+      if (why) { led(why === LANDING ? 'NOT NOW' : why, 'amber', 1200); snd((x) => x.illegal()); }
+      return;
+    }
     follow();
     // A call is final: the moves before it this turn can no longer be taken back.
     s.settle();

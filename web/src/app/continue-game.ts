@@ -96,6 +96,17 @@ export function mountContinueGame(app: ContinueGameHooks) {
       const campaign = campaignResume();
       if (campaign) return continueCampaignMatch(campaign);
     }
+    continueClassic();
+  }
+
+  /** The classic saved match when it is unfinished (PACT's key resumes its own match with it). */
+  function savedClassic(): { seed: number; level: number } | null {
+    const saved = decodeSave<CoachProgress>(store.get(SAVE_KEY));
+    return saved && saved.state.phase !== 'GAME_OVER' && !saved.coach?.tutorial ? { seed: saved.seed, level: saved.level } : null;
+  }
+
+  /** The classic saved game, whatever the last mode was. */
+  function continueClassic() {
     const saved = decodeSave<CoachProgress>(store.get(SAVE_KEY));
     if (!saved) return startGame(randomSeed());
     const lesson = saved.coach?.tutorial;
@@ -139,5 +150,5 @@ export function mountContinueGame(app: ContinueGameHooks) {
     app.pact?.armResume(saved.seed, saved.level);
     beginSession(saved.state, saved.coach, saved.actions, saved.base);
   }
-  return { continueCampaignMatch, continueGame };
+  return { continueCampaignMatch, continueGame, continueClassic, savedClassic };
 }

@@ -251,6 +251,11 @@ jobs:
           # switch, a real section written in a worker, the hidden page, off and on, remembered.
           - { suite: music, artifact: futa04 }
           - { suite: music-ios, artifact: futa04 }
+          # PACT on /test/ (2026-12-18): the key locked until lesson 10, pick, gold, plates at every
+          # size, two full matches against the bot (Call It right and wrong, punch, break, reload,
+          # Strangle, Reduce motion, reveal). -ios is WebKit at phone sizes.
+          - { suite: pact-mode, artifact: futa05-sphere }
+          - { suite: pact-mode-ios, artifact: futa05-sphere }
     # PINNED, not `ubuntu-latest`: GitHub moved `ubuntu-latest` to 26.04 during 2026-10-28, and
     # Playwright 1.56.1 refuses it ("Playwright does not support chromium on ubuntu26.04-x64"),
     # which failed EVERY browser job at `playwright-core install` before a single test ran. Pin the

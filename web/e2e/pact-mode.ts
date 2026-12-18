@@ -1,0 +1,451 @@
+/**
+ * PACT ON /TEST (docs/PACT.md section 13): the playable mode, checked the way a player meets it, on
+ * Chromium (`pact-mode`) and the iPhone engine (`pact-mode-ios`, PACT_WEBKIT=1).
+ *
+ *  1. The PLAY key: locked before lesson 10 (disabled, says why, a 44px target, no gold dot), open
+ *     after it with its gold dot.
+ *  2. The pick, at phone sizes upright, a landscape phone and a desktop (WebKit: 320, 390, landscape):
+ *     three different plates on 44px targets; GOLD stays off on a vow ("NOT ON VOWS") and opens on a
+ *     goal or an end; every readout is three words or fewer; SEAL; then mine shows face up and
+ *     theirs sealed, both on 44px targets.
+ *  3. Where the plates sit. Upright phones and tablets hang them from the header (owner, 2026-12-18):
+ *     mine starts where the menu key's glyph starts, theirs ends where the logo ends, the same size
+ *     and height, below the header, clear of every board cell, and their card seat sits below their
+ *     plate; the goal panel opens below and stays on screen. Wider screens keep them beside the
+ *     cockpit, clear of the piles and the display.
+ *  4. Two full matches at 390 (week 2026-W51, fixed seeds; my side is played by the PACT bot chasing
+ *     my own pick, `helpers/pact-player.ts`):
+ *       A  the "?" card shows once, on the first PACT; I Call It right (their plate BURNED, points
+ *          up); a reload mid-match and the PACT key bring the same match back (plates, calls, picks,
+ *          turn); it ends on points: the REVEAL plays and the finish card's score is the engine's
+ *          plus the pacts'; Play again deals a new PACT with no "?" card.
+ *       B  Reduce motion on: I Call It wrong (MISS, points down, their plate stays sealed), a second
+ *          call is refused; it ends in a Strangle (the plates turn over under STRANGLE, no points:
+ *          the Strangle stands); nothing in PACT moved, it faded.
+ *     Across both: a plate is punched and a plate is broken, and a plate that turned shows its
+ *     points. Once a match is settled nothing in PACT animates (no idle motion).
+ *  5. No page errors anywhere.
+ *
+ * Build: the futa05-sphere artifact (CHANNEL=futa05 VITE_FIND_OPPONENT=1
+ * VITE_DUEL_API_URL=http://127.0.0.1:65530/functions/v1/duel VITE_SUPABASE_URL=http://127.0.0.1:65530
+ * VITE_SUPABASE_ANON_KEY=local). Nothing calls a real server.
+ */
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { chromium, webkit } from 'playwright-core';
+import type { BrowserContext, Page } from 'playwright-core';
+import { productFixture } from './helpers/product-fixture.js';
+import { playMine, settled, snapshot, state, storedRun } from './helpers/pact-player.js';
+import type { Snapshot } from './helpers/pact-player.js';
+import { pactPick } from '../../src/bots/pact/index.js';
+import { pactById } from '../../src/pact/index.js';
+import type { PactTracker } from '../src/pact-mode/run.js';
+
+const ios = process.env.PACT_WEBKIT === '1';
+const tag = ios ? 'webkit' : 'chromium';
+const out = process.env.SHOTS ?? 'docs/screens/pact-mode';
+/** Wall-clock budget for one wait (a loaded machine can take a while to boot and paint). */
+const WAIT = Number(process.env.PACT_WAIT_MS ?? 30_000);
+const WEEK = '2026-W51';
+const PREFIX = 'futa05-test:';
+/** Local iteration only: `PACT_ONLY=matches` skips parts 1-3 (CI runs everything). */
+const only = process.env.PACT_ONLY ?? '';
+mkdirSync(out, { recursive: true });
+
+const fixture = await productFixture({ offlineApiPort: Number(process.env.PACT_OFFLINE_PORT ?? 65530) });
+const browser = await (ios ? webkit : chromium).launch(ios ? {} : { executablePath: process.env.PW_CHROMIUM ?? chromium.executablePath(), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const pageErrors: string[] = [];
+
+const progress = (lessons: number) => JSON.stringify({ version: 1, unlocked: lessons + 1, completed: Array.from({ length: lessons }, (_, i) => `c1-${String(i + 1).padStart(2, '0')}`), best: {} });
+const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+
+/**
+ * A fresh visit. The init script sets the settings, the lessons done and (unless `firstVisit`) the
+ * seen "?" card, and records every PACT animation by kind: one that moves (transform) or one that
+ * only fades. It also notes whether the reveal ever showed.
+ */
+const visit = async (o: { w: number; h: number; lessons?: number; firstVisit?: boolean; reduce?: boolean; seed?: number }) => {
+  const ctx: BrowserContext = await browser.newContext({ viewport: { width: o.w, height: o.h }, hasTouch: o.w < 900, isMobile: o.w < 900, deviceScaleFactor: 1 });
+  const settings = JSON.stringify({ sound: false, music: false, reduceMotion: !!o.reduce });
+  await ctx.addInitScript(`(() => {
+    localStorage.setItem(${JSON.stringify(PREFIX + 'severgrow.settings.v1')}, ${JSON.stringify(settings)});
+    localStorage.setItem(${JSON.stringify(PREFIX + 'severgrow.campaign.progress.v3')}, ${JSON.stringify(progress(o.lessons ?? 10))});
+    ${o.firstVisit ? '' : `localStorage.setItem(${JSON.stringify(PREFIX + 'severgrow.pact.help.v1')}, '1');`}
+    // the count survives a reload in the same tab (match A reloads mid-match); the browser's own
+    // storage calls, taken before the page prefixes keys per channel
+    const getItem = Storage.prototype.getItem, setItem = Storage.prototype.setItem;
+    const rec = (window.__pactMotion = JSON.parse(getItem.call(sessionStorage, 'pact-motion') || '{"moves":0,"fades":0}'));
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (k, t) {
+      try {
+        if (this.closest && this.closest('#pact-rail, #pact-pick, #pact-reveal, #pact-pop')) {
+          if (/transform|translate|rotate|scale/.test(JSON.stringify(k))) rec.moves++; else rec.fades++;
+          setItem.call(sessionStorage, 'pact-motion', JSON.stringify(rec));
+        }
+      } catch {}
+      return animate.call(this, k, t);
+    };
+    window.__pactRevealSeen = false;
+    document.addEventListener('DOMContentLoaded', () => {
+      new MutationObserver(() => {
+        const veil = !window.__pactRevealSeen && document.getElementById('pact-reveal');
+        if (veil) { window.__pactRevealSeen = true; window.__pactRevealWord = veil.querySelector('.pr-word')?.textContent ?? ''; }
+      })
+        .observe(document.body, { childList: true, subtree: true });
+    });
+  })()`);
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => pageErrors.push(`${tag} ${o.w}x${o.h}: ${e.message}`));
+  await p.goto(`${fixture.origin}/test/${o.seed !== undefined ? `?pactseed=${o.seed}&pactweek=${WEEK}` : ''}`);
+  await p.waitForFunction('(() => !!window.__severgrow?.ready?.())()', undefined, { timeout: 60_000 });
+  return { ctx, p };
+};
+
+const openPlay = async (p: Page) => {
+  await p.click('#menu-play');
+  await p.locator('#menu-pact').waitFor({ state: 'visible', timeout: WAIT });
+};
+const box = async (p: Page, sel: string) => {
+  const b = await p.locator(sel).first().boundingBox();
+  assert.ok(b, `${sel} has a box`);
+  return b;
+};
+const at44 = async (p: Page, sel: string, what: string) => {
+  const b = await box(p, sel);
+  assert.ok(b.width >= 44 - 0.5 && b.height >= 44 - 0.5, `${what}: a 44px target (${b.width.toFixed(1)}x${b.height.toFixed(1)})`);
+};
+const readout = (p: Page) => p.locator('#pact-pick .pk-readout').innerText();
+
+// ---------------------------------------------------------------- 1. the key
+
+if (!only) {
+  const { ctx, p } = await visit({ w: 390, h: 844, lessons: 9 });
+  await openPlay(p);
+  const key = p.locator('#menu-pact');
+  assert.equal(await key.getAttribute('data-locked'), '1', 'locked before lesson 10');
+  assert.ok(await key.isDisabled(), 'the locked key cannot be pressed');
+  assert.match((await key.getAttribute('aria-label')) ?? '', /lesson 10/i, 'the locked key says when it opens');
+  assert.ok(await p.locator('#menu-pact .pact-key-lock').isVisible(), 'the lock caption shows');
+  assert.ok(!(await p.locator('#menu-pact .pact-dot').isVisible()), 'no gold dot while locked');
+  await at44(p, '#menu-pact', 'the locked key');
+  await p.screenshot({ path: `${out}/${tag}-key-locked.png` });
+  await ctx.close();
+}
+if (!only) {
+  const { ctx, p } = await visit({ w: 390, h: 844 });
+  await openPlay(p);
+  const key = p.locator('#menu-pact');
+  assert.equal(await key.getAttribute('data-locked'), '0', 'open after lesson 10');
+  assert.ok(await p.locator('#menu-pact .pact-dot').isVisible(), 'the gold dot shows');
+  assert.ok(!(await p.locator('#menu-pact .pact-key-lock').isVisible()), 'no lock caption once open');
+  await at44(p, '#menu-pact', 'the PACT key');
+  await p.screenshot({ path: `${out}/${tag}-key-open.png` });
+  await ctx.close();
+}
+if (!only) console.log(`${tag}: the key — locked before lesson 10, open after`);
+
+// ---------------------------------------------------------------- 2 + 3. the pick and where the plates sit
+
+type Geometry = {
+  top: boolean; vw: number; vh: number;
+  mine: R; theirs: R; mineKey: R; theirsKey: R; menuGlyph: R | null; menuKey: R | null; brand: R | null;
+  seat: R | null; piles: R | null; panel: R | null; hexes: [number, number][][];
+};
+type R = { l: number; t: number; r: number; b: number; w: number; h: number };
+const geometry = (p: Page) => p.evaluate(`(() => {
+  const r = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+  const q = (s) => { const e = document.querySelector(s); return e && e.getClientRects().length ? r(e) : null; };
+  const hexes = [...document.querySelectorAll('#board .hex-cell > path.hex')].map((path) => {
+    const m = path.getScreenCTM(); const n = 72; const len = path.getTotalLength(); const pts = [];
+    for (let i = 0; i < n; i++) { const pt = path.getPointAtLength((len * i) / n); pts.push([m.a * pt.x + m.c * pt.y + m.e, m.b * pt.x + m.d * pt.y + m.f]); }
+    return pts;
+  });
+  return {
+    top: document.getElementById('pact-rail').classList.contains('pact-top'), vw: innerWidth, vh: innerHeight,
+    mine: q('#pact-mine .pp-body'), theirs: q('#pact-theirs .pp-body'), mineKey: q('#pact-mine'), theirsKey: q('#pact-theirs'),
+    menuGlyph: q('#hud-menu .i'), menuKey: q('#hud-menu'), brand: q('#hud-brand'),
+    seat: q('#opp-seat'), piles: q('#dock .piles'), panel: q('#smart-panel'), hexes,
+  };
+})()`) as Promise<Geometry>;
+
+const inside = (pt: [number, number], poly: [number, number][]) => {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i]!; const [xj, yj] = poly[j]!;
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
+/** The gap between a plate and the nearest board cell (negative: they overlap). */
+const clearance = (rect: R, hexes: [number, number][][]) => {
+  let min = Infinity;
+  for (const poly of hexes) {
+    const corners: [number, number][] = [[rect.l, rect.t], [rect.r, rect.t], [rect.l, rect.b], [rect.r, rect.b]];
+    if (corners.some((c) => inside(c, poly))) return -1;
+    for (const [x, y] of poly) {
+      const dx = Math.max(rect.l - x, 0, x - rect.r); const dy = Math.max(rect.t - y, 0, y - rect.b);
+      min = Math.min(min, Math.hypot(dx, dy));
+    }
+  }
+  return min;
+};
+const overlaps = (a: R, b: R) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+
+const sizes: [number, number][] = ios
+  ? [[320, 568], [390, 844], [844, 390]]
+  : [[320, 568], [375, 667], [390, 844], [412, 915], [768, 1024], [844, 390], [1440, 900]];
+for (const [w, h] of only ? [] : sizes) {
+  const { ctx, p } = await visit({ w, h, seed: 41 });
+  await openPlay(p);
+  await p.click('#menu-pact');
+  await p.waitForSelector('#pact-pick.on', { timeout: WAIT });
+  const ids = await p.$$eval('.pact-choice', (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
+  assert.equal(ids.length, 3, 'three plates on the table');
+  assert.equal(new Set(ids).size, 3, 'three different pacts');
+  for (let i = 0; i < 3; i++) await at44(p, `.pact-choice >> nth=${i}`, `pick plate ${i + 1}`);
+  assert.ok(words(await readout(p)) <= 3, 'the first readout is three words or fewer');
+  assert.ok(await p.locator('.pk-seal').isDisabled(), 'SEAL waits for a pick');
+  const kinds = ids.map((id) => pactById(id).kind);
+  let goldOn = '';
+  for (const [i, id] of ids.entries()) {
+    await p.click(`.pact-choice[data-pact="${id}"]`);
+    assert.equal(await p.locator(`.pact-choice[data-pact="${id}"]`).getAttribute('aria-checked'), 'true', 'the chosen plate is checked');
+    const vow = kinds[i] === 'vow';
+    assert.equal(await p.locator('.pk-gold input').isDisabled(), vow, `GOLD is ${vow ? 'off on a vow' : 'open'} (${id})`);
+    if (vow) assert.equal((await p.locator('.pk-stake').innerText()).trim(), 'NOT ON VOWS');
+    assert.ok(words(await readout(p)) <= 3, `readout after ${id}: three words or fewer`);
+    if (!vow && !goldOn) goldOn = id;
+  }
+  assert.ok(goldOn, 'the table has a goal or an end to gild');
+  await p.click(`.pact-choice[data-pact="${goldOn}"]`);
+  await p.click('.pk-gold');
+  assert.equal(await p.locator(`.pact-choice[data-pact="${goldOn}"] .pact-plate`).getAttribute('data-gold'), '1', 'the gold plate shows gold');
+  assert.ok(words(await readout(p)) <= 3, 'readout with gold: three words or fewer');
+  await p.screenshot({ path: `${out}/${tag}-pick-${w}x${h}.png` });
+  await p.click('.pk-seal');
+  await p.waitForSelector('#pact-pick', { state: 'detached', timeout: WAIT });
+  await p.waitForFunction('(() => { const k = window.__severgrow.pact(); return !!k && k.picked; })()', undefined, { timeout: WAIT });
+  const k = (await snapshot(p))!;
+  assert.deepEqual([k.plates[0]?.face, k.plates[0]?.pact, k.plates[0]?.gold], ['up', goldOn, true], 'my plate: face up, my pact, gold');
+  assert.equal(k.plates[1]?.face, 'sealed', 'their plate: sealed');
+  await settled(p);
+  await at44(p, '#pact-mine', 'my plate');
+  await at44(p, '#pact-theirs', 'their plate');
+
+  const g = await geometry(p);
+  const upright = h > w && w <= 900;
+  assert.equal(g.top, upright, `${w}x${h}: the plates ${upright ? 'hang from the header' : 'sit beside the cockpit'}`);
+  for (const [name, r] of [['mine', g.mine], ['theirs', g.theirs]] as const) {
+    assert.ok(r.l >= 0 && r.r <= g.vw && r.t >= 0 && r.b <= g.vh, `${name} plate on screen`);
+  }
+  if (upright) {
+    assert.ok(g.menuGlyph && g.brand && g.menuKey && g.seat, 'header and seat measured');
+    assert.ok(Math.abs(g.mine.l - g.menuGlyph.l) <= 2.5, `mine starts under the menu glyph (${g.mine.l.toFixed(1)} vs ${g.menuGlyph.l.toFixed(1)})`);
+    assert.ok(Math.abs(g.theirs.r - g.brand.r) <= 2.5, `theirs ends under the logo (${g.theirs.r.toFixed(1)} vs ${g.brand.r.toFixed(1)})`);
+    assert.ok(Math.abs(g.mine.t - g.theirs.t) <= 0.5 && Math.abs(g.mine.h - g.theirs.h) <= 0.5 && Math.abs(g.mine.w - g.theirs.w) <= 0.5, 'a matched pair: same size, same height');
+    assert.ok(g.mine.t >= Math.max(g.menuGlyph.b, g.brand.b) + 6, `below the header's glyphs (${g.mine.t.toFixed(1)})`);
+    assert.ok(g.mineKey.t >= g.menuKey.b - 0.5, 'my plate never covers the menu key');
+    for (const [name, r] of [['mine', g.mine], ['theirs', g.theirs]] as const) {
+      const gap = clearance(r, g.hexes);
+      assert.ok(gap >= 2, `${w}x${h}: ${name} plate clear of every board cell (gap ${gap.toFixed(1)}px)`);
+    }
+    if (g.seat.l < g.theirsKey.r && g.seat.r > g.theirsKey.l) assert.ok(g.seat.t >= g.theirsKey.b + 4, 'their card seat sits below their plate');
+    await p.click('#pact-mine');
+    await p.locator('#pact-pop').waitFor({ state: 'visible', timeout: WAIT });
+    const pop = await box(p, '#pact-pop');
+    assert.ok(pop.y >= g.mineKey.b - 2, 'the goal panel opens below the plates');
+    assert.ok(pop.x >= 0 && pop.x + pop.width <= g.vw && pop.y + pop.height <= g.vh, 'the goal panel stays on screen');
+    await p.screenshot({ path: `${out}/${tag}-pop-${w}x${h}.png` });
+    await p.keyboard.press('Escape');
+    await p.locator('#pact-pop').waitFor({ state: 'hidden', timeout: WAIT });
+    assert.equal(await p.evaluate('document.activeElement?.id'), 'pact-mine', 'Escape hands focus back to the plate');
+  } else {
+    for (const [name, r] of [['mine', g.mine], ['theirs', g.theirs]] as const) {
+      if (g.piles) assert.ok(!overlaps(r, g.piles), `${w}x${h}: ${name} plate clear of the piles`);
+      if (g.panel) assert.ok(!overlaps(r, g.panel), `${w}x${h}: ${name} plate clear of the display`);
+    }
+  }
+  await p.screenshot({ path: `${out}/${tag}-match-${w}x${h}.png` });
+  console.log(`${tag} ${w}x${h}: pick, gold rules, seal, plates placed`);
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- 4. two full matches
+
+/** `plain`: my side plays plain moves with the first pact on the table (a weak player). */
+type Plan = { label: string; seed: number; plain: boolean; reduce: boolean; firstVisit: boolean; callAt: number; callRight: boolean; reloadAt: number | null; ending: 'score' | 'strangle' };
+const PLANS: Plan[] = [
+  { label: 'A', seed: Number(process.env.PACT_SEED_A ?? 1), plain: false, reduce: false, firstVisit: true, callAt: 3, callRight: true, reloadAt: 5, ending: 'score' },
+  { label: 'B', seed: Number(process.env.PACT_SEED_B ?? 2), plain: true, reduce: true, firstVisit: false, callAt: 2, callRight: false, reloadAt: null, ending: 'strangle' },
+];
+const turned = new Set<string>();
+
+const noIdleMotion = async (p: Page, when: string) => {
+  const running = await p.evaluate(`document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#pact-rail, #pact-pop')).length`);
+  assert.equal(running, 0, `nothing in PACT animates while settled (${when})`);
+};
+
+const callIt = async (p: Page, right: boolean, k: Snapshot) => {
+  const run = (await storedRun(p))!;
+  const theirs = run.picks[1]!.pact;
+  // held as soon as the turn is mine, the way a player does: a drawn card may still be landing, and
+  // the fan must open all the same (WebKit caught it saying YOUR TURN ONLY on the player's own turn)
+  const b = await box(p, '#pact-theirs');
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await p.mouse.down();
+  await p.waitForTimeout(650);
+  await p.mouse.up();
+  const fanOpen = await p.waitForSelector('#pact-pop:not([hidden]) .pact-fan', { timeout: WAIT }).then(() => true, () => false);
+  if (!fanOpen) {
+    const why = await p.evaluate(`JSON.stringify({ led: document.querySelector('#display, .display-readout, [data-led]')?.textContent?.trim()?.slice(0, 40) ?? null, busy: window.__severgrow.busy(), pact: window.__severgrow.pact(), pop: document.getElementById('pact-pop')?.outerHTML?.slice(0, 200) ?? null })`);
+    assert.fail(`press and hold on their plate opens Call It (${why})`);
+  }
+  const fan = await p.$$eval('.pact-fan .pact-plate', (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
+  assert.deepEqual([...fan].sort(), [...run.offer].sort(), 'Call It fans out the three pacts on the table');
+  for (let i = 0; i < 3; i++) await at44(p, `.pact-fan .pact-plate >> nth=${i}`, `fan plate ${i + 1}`);
+  assert.ok(await p.locator('.pact-call-go').isDisabled(), 'CALL waits for a name');
+  const named = right ? theirs : fan.find((f) => f !== theirs)!;
+  await p.click(`.pact-fan .pact-plate[data-pact="${named}"]`);
+  assert.match(await p.locator('.pact-call-go').innerText(), /^CALL ±\d+$/, 'CALL shows its stake');
+  await p.screenshot({ path: `${out}/${tag}-call-${right ? 'right' : 'wrong'}.png` });
+  await p.click('.pact-call-go');
+  await p.waitForFunction(`(() => { const k = window.__severgrow.pact(); return !!k && k.calls.some((c) => c.caller === 0) && !k.moving; })()`, undefined, { timeout: WAIT });
+  const after = (await snapshot(p))!;
+  const mine = after.calls.find((c) => c.caller === 0)!;
+  assert.equal(mine.right, right, `my call is ${right ? 'right' : 'wrong'}`);
+  assert.ok(right ? mine.points > 0 : mine.points < 0, `a ${right ? 'right call pays' : 'wrong call costs'} (${mine.points})`);
+  if (right) assert.deepEqual([after.plates[1]?.face, after.plates[1]?.status], ['up', 'burned'], 'their plate is BURNED');
+  else assert.equal(after.plates[1]?.face, 'sealed', 'a MISS leaves their plate sealed');
+  assert.equal(after.bonus[0], k.bonus[0] + mine.points, 'my pact points move by the call');
+  await settled(p);
+  if (!right) {
+    // a second call is refused: a hold opens no fan
+    const b2 = await box(p, '#pact-theirs');
+    await p.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2);
+    await p.mouse.down();
+    await p.waitForTimeout(650);
+    await p.mouse.up();
+    await p.waitForTimeout(200);
+    assert.equal(await p.locator('#pact-pop .pact-fan').count(), 0, 'one call per match: no second fan');
+    assert.equal((await snapshot(p))!.calls.filter((c) => c.caller === 0).length, 1, 'still one call of mine');
+  }
+};
+
+const reloadAndResume = async (p: Page) => {
+  const before = (await snapshot(p))!;
+  const runBefore = (await storedRun(p))!;
+  const stBefore = (await state(p))!;
+  await p.reload();
+  await p.waitForFunction('(() => !!window.__severgrow?.ready?.())()', undefined, { timeout: 60_000 });
+  await openPlay(p);
+  await p.click('#menu-pact');
+  await p.waitForFunction('(() => { const k = window.__severgrow.pact(); return !!k && k.picked; })()', undefined, { timeout: WAIT });
+  await settled(p);
+  assert.equal(await p.locator('#pact-pick').count(), 0, 'a resumed match never asks for the pick again');
+  const after = (await snapshot(p))!;
+  const runAfter = (await storedRun(p))!;
+  const stAfter = (await state(p))!;
+  assert.deepEqual(after.plates, before.plates, 'the plates come back as they were');
+  assert.deepEqual(after.calls, before.calls, 'the calls come back');
+  assert.deepEqual(after.bonus, before.bonus, 'the pact points come back');
+  assert.deepEqual(runAfter.picks, runBefore.picks, 'both secret picks come back unchanged');
+  assert.equal(stAfter.turnNumber, stBefore.turnNumber, 'the same turn');
+};
+
+for (const plan of PLANS) {
+  const { ctx, p } = await visit({ w: 390, h: 844, seed: plan.seed, reduce: plan.reduce, firstVisit: plan.firstVisit });
+  await openPlay(p);
+  await p.click('#menu-pact');
+  if (plan.firstVisit) {
+    await p.locator('.pact-help').waitFor({ state: 'visible', timeout: WAIT });
+    assert.equal(await p.locator('.pact-help').getAttribute('role'), 'dialog');
+    assert.ok(await p.evaluate(`document.activeElement?.classList.contains('pact-help-ok')`), 'the "?" card takes focus');
+    await p.screenshot({ path: `${out}/${tag}-help.png` });
+    await p.click('.pact-help-ok');
+    assert.equal(await p.evaluate(`localStorage.getItem('severgrow.pact.help.v1')`), '1', 'the "?" card is remembered');
+  }
+  await p.waitForSelector('#pact-pick.on', { timeout: WAIT });
+  assert.equal(await p.locator('.pact-help').count(), 0, 'no "?" card over the pick');
+  const offer = await p.$$eval('.pact-choice', (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
+  const choice = plan.plain ? { pact: offer[0]!, gold: false } : pactPick(9, offer, plan.seed);
+  await p.click(`.pact-choice[data-pact="${choice.pact}"]`);
+  if (choice.gold && await p.locator('.pk-gold input').isEnabled()) await p.click('.pk-gold');
+  await p.click('.pk-seal');
+  await p.waitForSelector('#pact-pick', { state: 'detached', timeout: WAIT });
+
+  const cache = { tracker: null as PactTracker | null };
+  let myTurns = 0;
+  let lastTurn = -1;
+  let called = false;
+  let reloaded = false;
+  let idleChecked = false;
+  const t0 = Date.now();
+  for (let i = 0; i < 6000; i++) {
+    await settled(p);
+    const k = (await snapshot(p))!;
+    const st = (await state(p))!;
+    for (const [seat, pl] of k.plates.entries()) {
+      if (!pl || pl.status === 'sealed') continue;
+      turned.add(pl.status);
+      const pts = (await p.locator(seat === 0 ? '#pact-mine .pp-pts' : '#pact-theirs .pp-pts').innerText().catch(() => '')).trim();
+      if (st.phase !== 'GAME_OVER' && pl.status !== 'burned') assert.match(pts, /^[+−-]?\d+$/, `a turned plate shows its points (${pl.status}: "${pts}")`);
+    }
+    if (st.phase === 'GAME_OVER') break;
+    if (st.actor !== 0) { await p.waitForTimeout(40); continue; }
+    if (st.turnNumber !== lastTurn) {
+      lastTurn = st.turnNumber;
+      myTurns++;
+      if (!idleChecked && myTurns === 2) { await noIdleMotion(p, 'my second turn'); idleChecked = true; }
+      if (!called && myTurns >= plan.callAt && k.plates[1]?.face === 'sealed') {
+        await callIt(p, plan.callRight, k);
+        called = true;
+        if (process.env.PACT_DEBUG) console.log('motion after call', await p.evaluate('JSON.stringify([window.__pactMotion, sessionStorage.getItem("pact-motion")])'));
+        continue;
+      }
+      if (called && plan.reloadAt !== null && !reloaded && myTurns >= plan.reloadAt) {
+        await reloadAndResume(p);
+        reloaded = true;
+        cache.tracker = null;
+        continue;
+      }
+    }
+    await playMine(p, st, cache, plan.plain);
+  }
+  assert.ok(called, `${plan.label}: I called`);
+  if (plan.reloadAt !== null) assert.ok(reloaded, `${plan.label}: reloaded mid-match`);
+  const st = (await state(p))!;
+  assert.equal(st.phase, 'GAME_OVER', `${plan.label}: the match ended`);
+  const k = (await snapshot(p))!;
+  assert.equal(k.ended, plan.ending, `${plan.label}: ends by ${plan.ending} (seed ${plan.seed}, week ${WEEK})`);
+  await p.locator('#gameover').waitFor({ state: 'visible', timeout: 60_000 });
+  // Both endings turn the plates over; only a score ending counts them (a Strangle stands as it is).
+  const [seen, word] = await p.evaluate('[window.__pactRevealSeen, window.__pactRevealWord]') as [boolean, string];
+  assert.ok(seen, `${plan.label}: the plates are revealed`);
+  if (plan.ending === 'score') assert.notEqual(word, 'STRANGLE', `${plan.label}: a score ending reveals and counts`);
+  else assert.equal(word, 'STRANGLE', `${plan.label}: a Strangle reveals under STRANGLE, without points`);
+  const totals = plan.ending === 'score' ? [st.result!.scores[0] + k.bonus[0], st.result!.scores[1] + k.bonus[1]] : [st.result!.scores[0], st.result!.scores[1]];
+  await p.waitForFunction(`(() => { const s = document.querySelector('#go-score'); return !!s && s.querySelector('.you')?.textContent?.trim() === '${totals[0]}' && s.querySelector('.bot')?.textContent?.trim() === '${totals[1]}'; })()`, undefined, { timeout: WAIT })
+    .catch(async () => assert.fail(`${plan.label}: the finish card shows ${totals.join('–')}, got "${await p.locator('#go-score').innerText()}"`));
+  assert.equal((await p.locator('#go-sub').innerText()).trim(), 'PACT', 'the finish card names PACT');
+  const motion = await p.evaluate('window.__pactMotion') as { moves: number; fades: number };
+  if (plan.reduce) {
+    assert.equal(motion.moves, 0, `${plan.label}: with Reduce motion nothing in PACT moves`);
+    assert.ok(motion.fades > 0, `${plan.label}: with Reduce motion PACT fades instead (${JSON.stringify(motion)})`);
+  } else assert.ok(motion.moves > 0, `${plan.label}: plates move when motion is on (${JSON.stringify(motion)})`);
+  await p.screenshot({ path: `${out}/${tag}-finish-${plan.label}.png` });
+  console.log(`${tag} match ${plan.label} (seed ${plan.seed}): ${plan.ending}, call ${plan.callRight ? 'right' : 'wrong'}, ${Math.round((Date.now() - t0) / 1000)} s, plates seen: ${[...turned].join(' ')}`);
+  if (plan.label === 'A') {
+    await p.click('#go-rematch');
+    await p.waitForSelector('#pact-pick.on', { timeout: WAIT });
+    assert.equal(await p.locator('.pact-help').count(), 0, 'Play again: the "?" card does not come back');
+    console.log(`${tag}: Play again deals another PACT`);
+  }
+  await ctx.close();
+}
+assert.ok(turned.has('punched') || turned.has('kept'), `a plate was punched (seen: ${[...turned].join(' ')})`);
+assert.ok(turned.has('broken'), `a plate was broken (seen: ${[...turned].join(' ')})`);
+
+assert.deepEqual(pageErrors, [], 'no page errors');
+await browser.close();
+await fixture.close();
+console.log(`pact-mode${ios ? '-ios' : ''}: all checks passed`);

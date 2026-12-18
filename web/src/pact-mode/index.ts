@@ -24,6 +24,10 @@ export type PactHooks = ModeHooks & {
   readonly randomSeed: () => number;
   readonly closePlayMenu: () => void;
   readonly lessonTenDone: () => boolean;
+  /** The unfinished offline match in the save, if any (its seed and bot). */
+  readonly savedMatch: () => { seed: number; level: number } | null;
+  /** Resumes that saved match (the mode is told through `armResume` and `sessionBegun`). */
+  readonly resumeMatch: () => unknown;
 };
 
 export type PactMode = {
@@ -119,6 +123,14 @@ export function mountPactMode(hooks: PactHooks): PactMode | null {
   key.addEventListener('click', () => {
     if (!hooks.lessonTenDone()) return;
     hooks.closePlayMenu();
+    // An unfinished PACT match (left, or the page reloaded) comes back with its plates; it is never
+    // overwritten by a new one, the same promise the practice match makes.
+    const stored = readStored();
+    const saved = stored ? hooks.savedMatch() : null;
+    if (stored && saved && saved.seed === stored.seed && saved.level === stored.bot) {
+      void hooks.resumeMatch();
+      return;
+    }
     void startPact();
   });
 

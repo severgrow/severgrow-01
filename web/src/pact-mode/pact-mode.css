@@ -243,6 +243,9 @@
 .pact-top #pact-pop[data-for='theirs'], .pact-top #pact-pop[data-for='call'] { right: 0; }
 /* Shorter phones (the board reaches the header): the leaf alone, the name on a tap */
 @media (orientation: portrait) and (max-width: 600px) and (min-aspect-ratio: 1/2) {
+  /* the plate rides at the top of its touch target, clear of the board's first cells */
+  .pact-top .pact-plate { align-items: flex-start; padding-top: 0; }
+  .pact-top .pact-plate .pp-pts { top: 30px; }
   .pact-top .pact-plate .pp-body,
   .pact-top .pact-plate[data-face='sealed'] .pp-body { width: 40px; padding: 0; justify-content: center; }
   .pact-top .pact-plate .pp-name, .pact-top .pact-plate .pp-screw,
