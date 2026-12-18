@@ -7,7 +7,7 @@ import type { Player, State } from '../../src/engine/index.js';
 import { botSeed, decideLevelAction } from '../../src/bots/levels.js';
 import { choosePact, LEANINGS } from '../../src/bots/pact/pick.js';
 import type { PactOdds } from '../../src/bots/pact/pick.js';
-import { callFor, callRule } from '../../src/bots/pact/call.js';
+import { CALL_SCHEDULE, callFor, callRule, sureNeeded } from '../../src/bots/pact/call.js';
 import type { CallSeen } from '../../src/bots/pact/call.js';
 import { plateFeatures, readPlate, ruledOut } from '../../src/bots/pact/read.js';
 import type { ReaderModel } from '../../src/bots/pact/read.js';
@@ -158,6 +158,60 @@ describe('PACT bots Call It', () => {
     expect(call(12, 4, SURE_HEARTH)).toBe('hearth');
     expect(call(11, 4, FAIRLY_HEARTH)).toBe('hearth');
     expect(call(12, 4, FAIRLY_HEARTH)).toBeNull();
+  });
+
+  // THE BOT CALLS FOR REAL (owner, 2026-12-18: "the bot never calls"). The trainer's line (from own
+  // turn 4, 90% sure) was measured against bots chasing their own pacts; a player who does not shows
+  // less, and the line rarely came. The bar now starts a turn sooner and a little lower, then falls
+  // each own turn to a floor still above a coin toss between two (a call pays V x (2p - 1)).
+  // Measured (call-policy probe, 60 matches vs a pact-blind player, 40 vs itself, per bot 9-12):
+  // calls in 78-85% / 93-100% of matches (was 52-63% / 75-90%), right 41-45% / 73-81%.
+  const MID_HEARTH = modelOf({ hearth: 0, 'tight-knot': 9, 'low-hand': 9 }); // hearth about 70% sure
+  const TWO_WAY = modelOf({ hearth: 0, 'tight-knot': 0, 'low-hand': 40 }); // hearth or tight-knot, 50/50
+
+  it('ships the schedule that was measured: from own turn 3 at 85%, 6 points lower each turn, never under 55%', () => {
+    expect(CALL_SCHEDULE).toEqual({ from: 3, sure: 0.85, step: 0.06, floor: 0.55 });
+    expect(sureNeeded(CALL_SCHEDULE, 3)).toBeCloseTo(0.85, 10);
+    expect(sureNeeded(CALL_SCHEDULE, 5)).toBeCloseTo(0.73, 10);
+    expect(sureNeeded(CALL_SCHEDULE, 8)).toBeCloseTo(0.55, 10);
+    expect(sureNeeded(CALL_SCHEDULE, 12)).toBeCloseTo(0.55, 10);
+    // a schedule without a step keeps one line all match (the trainer's own form)
+    expect(sureNeeded({ from: 3, sure: 0.9 }, 9)).toBe(0.9);
+  });
+
+  it('as the match runs on it calls on a read it would not have trusted early', () => {
+    for (const t of [3, 4, 5, 6, 7]) expect(starts.has(t), `own turn ${t}`).toBe(true);
+    // nothing on the table is ruled out yet at turn 6 (at 7 low-hand is: the read only gets surer)
+    for (const q of OFFER) expect(ruledOut(at(6).L[1], at(6).s, 1).has(q)).toBe(false);
+    expect(call(9, 3, MID_HEARTH, CALL_SCHEDULE)).toBeNull();
+    expect(call(9, 5, MID_HEARTH, CALL_SCHEDULE)).toBeNull();
+    expect(call(9, 6, MID_HEARTH, CALL_SCHEDULE)).toBe('hearth');
+    expect(call(9, 3, SURE_HEARTH, CALL_SCHEDULE)).toBe('hearth');
+  });
+
+  it('never calls a coin toss, however late', () => {
+    for (const t of [...starts.keys()].filter((t) => t >= 3)) {
+      if ([...OFFER].some((q) => ruledOut(at(t).L[1], at(t).s, 1).has(q))) continue;
+      expect(call(9, t, TWO_WAY, CALL_SCHEDULE), `own turn ${t}`).toBeNull();
+    }
+  });
+
+  it('each rival keeps its character on the falling bar: Strangler Fig sooner and lower, Night Bloom later and surer', () => {
+    expect(callRule(11, CALL_SCHEDULE)).toEqual({ from: 2, sure: 0.8, step: 0.06, floor: 0.5 });
+    expect(callRule(12, CALL_SCHEDULE)).toEqual({ from: 4, sure: 0.88, step: 0.06, floor: 0.6 });
+    expect(callRule(9, CALL_SCHEDULE)).toEqual(CALL_SCHEDULE);
+    expect(callRule(10, CALL_SCHEDULE)).toEqual(CALL_SCHEDULE);
+    const first = (level: number) => [3, 4, 5, 6, 7].find((t) => call(level, t, MID_HEARTH, CALL_SCHEDULE) !== null);
+    expect(first(11)).toBe(4);
+    expect(first(9)).toBe(6);
+    expect(first(12)).toBe(7);
+  });
+
+  it('pactCall reads with the shipped table on that schedule', () => {
+    for (const t of [3, 5, 7]) {
+      const v = viewFor(at(t).s, 0);
+      for (const level of [9, 10, 11, 12]) expect(pactCall(v, level, seen(t))).toBe(callFor(v, level, seen(t), READER, CALL_SCHEDULE));
+    }
   });
 
   it('a gold plate is never a vow: it reads only the goal and the end', () => {

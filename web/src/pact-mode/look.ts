@@ -49,26 +49,60 @@ export const STATUS_WORD: Readonly<Record<PactStatus, string>> = {
 export const plateLabel = (look: PlateLook, mine: boolean): string => {
   const who = mine ? 'Your pact' : 'Their pact';
   const gold = look.gold ? ', gold' : '';
-  if (look.face === 'sealed') return `${who}${gold}, sealed. ${mine ? '' : 'Press and hold to call it.'}`.trim();
+  if (look.face === 'sealed') return `${who}${gold}, sealed. ${mine ? '' : 'Tap to see what it can be and to call it.'}`.trim();
   const goal = look.pact ? pactById(look.pact).goal.toLowerCase() : '';
   return `${who}${gold}: ${look.name?.toLowerCase()}, ${goal}. ${STATUS_WORD[look.status].toLowerCase()}.`;
 };
 
-/** LED lines (at most three words each). */
+/** A signed number for the LED: its dot font has a plain hyphen, no minus sign and no ±. */
+export const ledSigned = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `-${-n}` : '0');
+
+/** LED lines (at most three words each, in characters the display draws). */
 export const LED = {
   pick: 'PICK A PACT',
   gold: 'GOLD?',
   sealed: 'SEALED',
-  punch: (points: number) => `PACT ${signed(points)}`,
+  punch: (points: number) => `PACT ${ledSigned(points)}`,
   broken: 'BROKEN',
-  call: (stake: number) => `CALL \u00b1${stake}`,
+  call: (stake: number) => `CALL ${stake}`,
   burned: 'BURNED',
-  miss: (points: number) => `MISS ${signed(points)}`,
+  miss: (points: number) => `MISS ${ledSigned(points)}`,
   called: 'CALLED',
   missed: 'THEY MISSED',
   reveal: 'REVEAL',
-  hold: 'HOLD TO CALL',
+  theyCall: 'THEY CALL',
+  youCall: 'YOU CALL',
 } as const;
+
+/** One pact on the table as the panel lists it (their plate is one of these three). */
+export type TableRow = { id: string; name: string; goal: string; note: string; out: boolean };
+
+/**
+ * The three pacts on the table, in plain words (2026-12-18 player pass: "during the game there is no
+ * way to look up what the pact options are"). `out`: pacts their sealed plate cannot be, because they
+ * did it in plain sight (a met goal or a broken vow turns over at once), and the one I already called
+ * wrong.
+ */
+export const tableRows = (offer: readonly string[], ruledOut: ReadonlySet<string>, calledWrong: string | null): TableRow[] =>
+  offer.map((id) => {
+    const def = pactById(id);
+    const called = id === calledWrong;
+    const out = called || ruledOut.has(id);
+    return { id, name: def.name, goal: def.goal, out, note: called ? 'YOU CALLED' : out ? 'RULED OUT' : `${KIND_WORD[def.kind]} ${signed(def.value)}` };
+  });
+
+/** Why a call cannot be made now (the panel's last line). */
+export const callNote = (why: string): string =>
+  why === 'YOUR TURN ONLY' ? 'CALL ON YOUR TURN' : why === 'CALLED ALREADY' ? 'YOUR CALL IS USED' : why;
+
+/** Under the caller's plate once its one call is used: what the call paid. */
+export const callMark = (points: number): string => `CALL ${signed(points)}`;
+
+/** A call, staged in two lines: who calls, then the verdict; `good` is from my side of the table. */
+export const calloutWords = (mine: boolean, right: boolean, points: number): { who: string; verdict: string; good: boolean } =>
+  mine
+    ? { who: LED.youCall, verdict: `${right ? 'RIGHT' : 'WRONG'} ${signed(points)}`, good: right }
+    : { who: LED.theyCall, verdict: `${right ? 'RIGHT' : 'WRONG'} · THEM ${signed(points)}`, good: !right };
 
 /** The finish card's result for a PACT match: totals and the pact winner at a score ending. */
 export const finishFor = (r: GameResult, ending: PactEnding | null): { result: FinishResult; reason: string | null } | null => {

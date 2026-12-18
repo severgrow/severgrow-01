@@ -24,6 +24,12 @@
  *          the Strangle stands); nothing in PACT moved, it faded.
  *     Across both: a plate is punched and a plate is broken, and a plate that turned shows its
  *     points. Once a match is settled nothing in PACT animates (no idle motion).
+ *     THE TABLE and THE BOT'S CALL (owner, 2026-12-18: "the bot never calls ... there is no way to look
+ *     up what the pact options are to call"): a plain tap on their sealed plate opens the three pacts
+ *     on the table, each with its goal in words, rows on 44px targets; after my call it says the call
+ *     is used and marks the pact I named; the bot calls in at least one match, and its call is staged
+ *     between the plates (THEY CALL, the pact's name, the verdict) for long enough to read, then stays
+ *     marked under its plate ("CALL +7").
  *  5. No page errors anywhere.
  *
  * Build: the futa05-sphere artifact (CHANNEL=futa05 VITE_FIND_OPPONENT=1
@@ -86,16 +92,26 @@ const visit = async (o: { w: number; h: number; lessons?: number; firstVisit?: b
       return animate.call(this, k, t);
     };
     window.__pactRevealSeen = false;
+    // every call moment: who, the pact named, the verdict, and how long it stayed on screen
+    window.__pactCallouts = [];
     // what the display says from the reveal on (its title is the word on the glass)
     window.__pactLedEnd = [];
     document.addEventListener('DOMContentLoaded', () => {
       new MutationObserver(() => {
+        const c = document.getElementById('pact-callout');
+        const open = window.__pactCallouts.at(-1);
+        if (c && !c.hidden && (!open || open.gone !== null)) window.__pactCallouts.push({ who: c.querySelector('.pc-who')?.textContent ?? '', name: c.querySelector('.pp-name')?.textContent ?? '', verdict: '', shown: performance.now(), gone: null });
+        if (c && open && open.gone === null) {
+          const v = c.querySelector('.pc-verdict')?.textContent ?? '';
+          if (v) open.verdict = v;
+          if (c.hidden) open.gone = performance.now();
+        }
         const veil = !window.__pactRevealSeen && document.getElementById('pact-reveal');
         if (veil) { window.__pactRevealSeen = true; window.__pactRevealWord = veil.querySelector('.pr-word')?.textContent ?? ''; }
         const said = window.__pactRevealSeen && document.getElementById('smart-led')?.title;
         if (said && window.__pactLedEnd.at(-1) !== said) window.__pactLedEnd.push(said);
       })
-        .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
+        .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'hidden'] });
     });
   })()`);
   const p = await ctx.newPage();
@@ -195,6 +211,36 @@ const clearance = (rect: R, hexes: [number, number][][]) => {
 };
 const overlaps = (a: R, b: R) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
 
+/** Every row of the table shows its plate's name whole, its goal in words and a note, on screen. */
+const tableReadable = async (p: Page, offer: readonly string[], when: string) => {
+  const rows = await p.evaluate(`(() => {
+    const pop = document.getElementById('pact-pop').getBoundingClientRect();
+    const out = { offScreen: pop.top < -0.5 || pop.left < -0.5 || pop.right > innerWidth + 0.5 || pop.bottom > innerHeight + 0.5, covered: false, rows: [] };
+    for (const row of document.querySelectorAll('#pact-pop .pact-row')) {
+      const body = row.querySelector('.pp-body');
+      const name = body.querySelector('.pp-name').getBoundingClientRect();
+      const screws = body.querySelectorAll('.pp-screw');
+      const end = screws[screws.length - 1].getBoundingClientRect();
+      const goal = row.querySelector('.pc-goal');
+      const rr = row.getBoundingClientRect();
+      const atCentre = document.elementFromPoint(rr.x + rr.width / 2, rr.y + rr.height / 2);
+      out.covered = out.covered || !(atCentre && document.getElementById('pact-pop').contains(atCentre));
+      out.rows.push({ id: row.dataset.pact, cut: name.width < 8 || getComputedStyle(body.querySelector('.pp-name')).display === 'none' || body.scrollWidth > body.clientWidth + 1 || name.right > end.left + 0.5, goal: goal.textContent.trim(), goalCut: goal.scrollWidth > goal.clientWidth + 1, note: row.querySelector('.pc-kind').textContent.trim() });
+    }
+    return out;
+  })()`) as { offScreen: boolean; covered: boolean; rows: { id: string; cut: boolean; goal: string; goalCut: boolean; note: string }[] };
+  assert.ok(!rows.offScreen, `${when}: the table stays on screen`);
+  assert.ok(!rows.covered, `${when}: nothing covers the table (the desktop score plate once did)`);
+  assert.deepEqual(rows.rows.map((r) => r.id), [...offer], `${when}: the three pacts on the table, in order`);
+  for (const r of rows.rows) {
+    assert.ok(!r.cut, `${when}: ${r.id}'s name shows whole on its plate`);
+    assert.equal(r.goal, pactById(r.id).goal, `${when}: ${r.id}'s goal in words`);
+    assert.ok(!r.goalCut, `${when}: ${r.id}'s goal is not cut`);
+    assert.ok(r.note.length > 0, `${when}: ${r.id} says what it pays`);
+  }
+};
+
+
 const sizes: [number, number][] = ios
   ? [[320, 568], [390, 844], [844, 390]]
   : [[320, 568], [375, 667], [390, 844], [412, 915], [768, 1024], [844, 390], [1440, 900]];
@@ -263,7 +309,15 @@ for (const [w, h] of only ? [] : sizes) {
     await p.keyboard.press('Escape');
     await p.locator('#pact-pop').waitFor({ state: 'hidden', timeout: WAIT });
     assert.equal(await p.evaluate('document.activeElement?.id'), 'pact-mine', 'Escape hands focus back to the plate');
-  } else {
+  }
+  // the table at every size (the short phones hide plate names in the header rail, never in the table)
+  await p.click('#pact-theirs');
+  await p.waitForSelector('#pact-pop:not([hidden]) .pact-table', { timeout: WAIT });
+  await tableReadable(p, ids, `${w}x${h} table`);
+  await p.screenshot({ path: `${out}/${tag}-table-${w}x${h}.png` });
+  await p.keyboard.press('Escape');
+  await p.locator('#pact-pop').waitFor({ state: 'hidden', timeout: WAIT });
+  if (!upright) {
     for (const [name, r] of [['mine', g.mine], ['theirs', g.theirs]] as const) {
       if (g.piles) assert.ok(!overlaps(r, g.piles), `${w}x${h}: ${name} plate clear of the piles`);
       if (g.panel) assert.ok(!overlaps(r, g.panel), `${w}x${h}: ${name} plate clear of the display`);
@@ -278,11 +332,15 @@ for (const [w, h] of only ? [] : sizes) {
 
 /** `plain`: my side plays plain moves with the first pact on the table (a weak player). */
 type Plan = { label: string; seed: number; plain: boolean; reduce: boolean; firstVisit: boolean; callAt: number; callRight: boolean; reloadAt: number | null; ending: 'score' | 'strangle' };
+// Seeds chosen so that, across both, a plate is punched (A, 13) and broken (B, 2) and the bot calls
+// (B): since the bot calls from its third turn (2026-12-18), a plate read early burns before it can be
+// punched, so seed 1 no longer showed a punch.
 const PLANS: Plan[] = [
-  { label: 'A', seed: Number(process.env.PACT_SEED_A ?? 1), plain: false, reduce: false, firstVisit: true, callAt: 3, callRight: true, reloadAt: 5, ending: 'score' },
+  { label: 'A', seed: Number(process.env.PACT_SEED_A ?? 13), plain: false, reduce: false, firstVisit: true, callAt: 3, callRight: true, reloadAt: 5, ending: 'score' },
   { label: 'B', seed: Number(process.env.PACT_SEED_B ?? 2), plain: true, reduce: true, firstVisit: false, callAt: 2, callRight: false, reloadAt: null, ending: 'strangle' },
 ];
 const turned = new Set<string>();
+let botCalls = 0;
 
 const noIdleMotion = async (p: Page, when: string) => {
   const running = await p.evaluate(`document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#pact-rail, #pact-pop')).length`);
@@ -313,6 +371,21 @@ const holdThroughBusyPage = async (p: Page) => {
   await p.waitForFunction(`document.getElementById('pact-pop').hidden`, undefined, { timeout: WAIT });
 };
 
+type Callout = { who: string; name: string; verdict: string; shown: number; gone: number | null };
+
+/** A plain TAP on their sealed plate on my turn opens the table, ready to call; × closes it. */
+const tapForTable = async (p: Page) => {
+  const run = (await storedRun(p))!;
+  await p.locator('#pact-theirs').tap();
+  await p.waitForSelector('#pact-pop[data-for="call"]:not([hidden]) .pact-table', { timeout: WAIT });
+  await tableReadable(p, run.offer, 'tap');
+  assert.equal((await p.locator('#pact-pop .pt-head').innerText()).split('\n')[0]!.trim(), 'ON THE TABLE', 'the table names itself');
+  await p.screenshot({ path: `${out}/${tag}-table-tap.png` });
+  await at44(p, '.pact-call-x', 'the close key');
+  await p.click('.pact-call-x');
+  await p.waitForFunction(`document.getElementById('pact-pop').hidden`, undefined, { timeout: WAIT });
+};
+
 const callIt = async (p: Page, right: boolean, k: Snapshot) => {
   const run = (await storedRun(p))!;
   const theirs = run.picks[1]!.pact;
@@ -323,34 +396,31 @@ const callIt = async (p: Page, right: boolean, k: Snapshot) => {
   await p.mouse.down();
   await p.waitForTimeout(650);
   await p.mouse.up();
-  const fanOpen = await p.waitForSelector('#pact-pop:not([hidden]) .pact-fan', { timeout: WAIT }).then(() => true, () => false);
+  const fanOpen = await p.waitForSelector('#pact-pop[data-for="call"]:not([hidden]) .pact-table', { timeout: WAIT }).then(() => true, () => false);
   if (!fanOpen) {
     const why = await p.evaluate(`JSON.stringify({ led: document.querySelector('#display, .display-readout, [data-led]')?.textContent?.trim()?.slice(0, 40) ?? null, busy: window.__severgrow.busy(), pact: window.__severgrow.pact(), pop: document.getElementById('pact-pop')?.outerHTML?.slice(0, 200) ?? null })`);
-    assert.fail(`press and hold on their plate opens Call It (${why})`);
+    assert.fail(`press and hold on their plate opens the table, ready to call (${why})`);
   }
-  const cut = await p.evaluate(`(() => {
-    const pop = document.getElementById('pact-pop').getBoundingClientRect();
-    const out = [];
-    if (pop.left < -0.5 || pop.right > innerWidth + 0.5) out.push('the fan runs off the screen');
-    for (const body of document.querySelectorAll('.pact-fan .pp-body')) {
-      const name = body.querySelector('.pp-name').getBoundingClientRect();
-      const screws = body.querySelectorAll('.pp-screw');
-      const end = screws[screws.length - 1].getBoundingClientRect();
-      if (body.scrollWidth > body.clientWidth + 1 || name.right > end.left + 0.5) out.push(body.textContent.trim());
-    }
-    return out;
-  })()`) as string[];
-  assert.deepEqual(cut, [], 'every name in the Call It fan shows whole, on screen');
-  const fan = await p.$$eval('.pact-fan .pact-plate', (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
-  assert.deepEqual([...fan].sort(), [...run.offer].sort(), 'Call It fans out the three pacts on the table');
-  for (let i = 0; i < 3; i++) await at44(p, `.pact-fan .pact-plate >> nth=${i}`, `fan plate ${i + 1}`);
+  await tableReadable(p, run.offer, 'Call It');
+  const fan = await p.$$eval('.pact-table .pact-row', (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
+  assert.deepEqual([...fan].sort(), [...run.offer].sort(), 'the table holds the three pacts on the table');
+  for (let i = 0; i < 3; i++) await at44(p, `.pact-table .pact-row >> nth=${i}`, `table row ${i + 1}`);
   assert.ok(await p.locator('.pact-call-go').isDisabled(), 'CALL waits for a name');
-  const named = right ? theirs : fan.find((f) => f !== theirs)!;
-  await p.click(`.pact-fan .pact-plate[data-pact="${named}"]`);
+  const open = await p.$$eval('.pact-table button.pact-row:not([disabled])', (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
+  assert.ok(open.includes(theirs), 'their own pact is never ruled out');
+  const named = right ? theirs : open.find((f) => f !== theirs) ?? assert.fail('a wrong pact to name');
+  await p.click(`.pact-table .pact-row[data-pact="${named}"]`);
   assert.match(await p.locator('.pact-call-go').innerText(), /^CALL ±\d+$/, 'CALL shows its stake');
   await p.screenshot({ path: `${out}/${tag}-call-${right ? 'right' : 'wrong'}.png` });
   await p.click('.pact-call-go');
+  await p.waitForSelector('#pact-callout:not([hidden])', { timeout: WAIT });
+  await p.screenshot({ path: `${out}/${tag}-callout-mine-${right ? 'right' : 'wrong'}.png` });
   await p.waitForFunction(`(() => { const k = window.__severgrow.pact(); return !!k && k.calls.some((c) => c.caller === 0) && !k.moving; })()`, undefined, { timeout: WAIT });
+  const staged = (await p.evaluate('window.__pactCallouts') as Callout[]).filter((c) => c.who === 'YOU CALL').at(-1);
+  assert.ok(staged && staged.gone !== null, 'my call is staged between the plates');
+  assert.equal(staged.name, pactById(named).name, 'it shows the pact I named');
+  assert.match(staged.verdict, right ? /^RIGHT \+\d+$/ : /^WRONG −\d+$/, `its verdict says ${right ? 'RIGHT' : 'WRONG'} and the points`);
+  assert.match((await p.locator('#pact-mine .pp-call').innerText()).trim(), right ? /^CALL \+\d+$/ : /^CALL −\d+$/, 'my used call stays marked under my plate');
   const after = (await snapshot(p))!;
   const mine = after.calls.find((c) => c.caller === 0)!;
   assert.equal(mine.right, right, `my call is ${right ? 'right' : 'wrong'}`);
@@ -360,14 +430,19 @@ const callIt = async (p: Page, right: boolean, k: Snapshot) => {
   assert.equal(after.bonus[0], k.bonus[0] + mine.points, 'my pact points move by the call');
   await settled(p);
   if (!right) {
-    // a second call is refused: a hold opens no fan
+    // a second call is refused: a hold opens the table to look at, with no CALL key
     const b2 = await box(p, '#pact-theirs');
     await p.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2);
     await p.mouse.down();
     await p.waitForTimeout(650);
     await p.mouse.up();
-    await p.waitForTimeout(200);
-    assert.equal(await p.locator('#pact-pop .pact-fan').count(), 0, 'one call per match: no second fan');
+    await p.waitForSelector('#pact-pop[data-for="table"]:not([hidden])', { timeout: WAIT });
+    assert.equal(await p.locator('#pact-pop .pact-call-go').count(), 0, 'one call per match: no second CALL key');
+    assert.equal((await p.locator('#pact-pop .pt-note').innerText()).trim(), 'YOUR CALL IS USED', 'the table says the call is used');
+    assert.equal((await p.locator(`#pact-pop .pact-row[data-pact="${named}"] .pc-kind`).innerText()).trim(), 'YOU CALLED', 'and marks the pact I named');
+    await p.screenshot({ path: `${out}/${tag}-table-after-call.png` });
+    await p.click('.pact-call-x');
+    await p.waitForFunction(`document.getElementById('pact-pop').hidden`, undefined, { timeout: WAIT });
     assert.equal((await snapshot(p))!.calls.filter((c) => c.caller === 0).length, 1, 'still one call of mine');
   }
 };
@@ -421,6 +496,8 @@ for (const plan of PLANS) {
   let reloaded = false;
   let idleChecked = false;
   let busyHoldChecked = false;
+  let tapChecked = false;
+  let botCallSeen = false;
   const t0 = Date.now();
   for (let i = 0; i < 6000; i++) {
     await settled(p);
@@ -432,6 +509,25 @@ for (const plan of PLANS) {
       const pts = (await p.locator(seat === 0 ? '#pact-mine .pp-pts' : '#pact-theirs .pp-pts').innerText().catch(() => '')).trim();
       if (st.phase !== 'GAME_OVER' && pl.status !== 'burned') assert.match(pts, /^[+−-]?\d+$/, `a turned plate shows its points (${pl.status}: "${pts}")`);
     }
+    if (!botCallSeen && k.calls.some((c) => c.caller === 1) && st.phase !== 'GAME_OVER') {
+      botCallSeen = true;
+      const theirs = k.calls.find((c) => c.caller === 1)!;
+      // read at once (a reload later in the match starts the page's record afresh)
+      const staged = (await p.evaluate('window.__pactCallouts') as Callout[]).filter((c) => c.who === 'THEY CALL');
+      assert.equal(staged.length, 1, `${plan.label}: the bot's call is staged once`);
+      const named = (await storedRun(p))!.calls.find((c) => c.caller === 1)!.named;
+      assert.equal(staged[0]!.name, pactById(named).name, `${plan.label}: it shows the pact the bot named`);
+      assert.match(staged[0]!.verdict, /^(RIGHT|WRONG) · THEM [+−]\d+$/, `${plan.label}: then the verdict`);
+      const held = staged[0]!.gone! - staged[0]!.shown;
+      assert.ok(held >= 2400, `${plan.label}: held long enough to read (${Math.round(held)} ms)`);
+      botCalls++;
+      assert.match((await p.locator('#pact-theirs .pp-call').innerText()).trim(), theirs.points > 0 ? /^CALL \+\d+$/ : /^CALL −\d+$/, 'their used call stays marked under their plate');
+      await p.locator('#pact-mine').click();
+      await p.waitForSelector('#pact-pop[data-for="mine"]:not([hidden]) .pp-called', { timeout: WAIT });
+      assert.match((await p.locator('#pact-pop .pp-called').innerText()).replace(/\s+/g, ' ').trim(), /^THEY CALLED [A-Z ]+ (RIGHT|WRONG) [+−]\d+$/, 'my plate says what they called');
+      await p.keyboard.press('Escape');
+      await p.screenshot({ path: `${out}/${tag}-after-their-call-${plan.label}.png` });
+    }
     if (st.phase === 'GAME_OVER') break;
     if (st.actor !== 0) { await p.waitForTimeout(40); continue; }
     if (st.turnNumber !== lastTurn) {
@@ -439,6 +535,7 @@ for (const plan of PLANS) {
       myTurns++;
       if (!idleChecked && myTurns === 2) { await noIdleMotion(p, 'my second turn'); idleChecked = true; }
       if (!busyHoldChecked && myTurns === plan.callAt - 1 && k.plates[1]?.face === 'sealed') { await holdThroughBusyPage(p); busyHoldChecked = true; }
+      if (!tapChecked && myTurns === plan.callAt - 1 && k.plates[1]?.face === 'sealed') { await tapForTable(p); tapChecked = true; }
       if (!called && myTurns >= plan.callAt && k.plates[1]?.face === 'sealed') {
         await callIt(p, plan.callRight, k);
         called = true;
@@ -456,6 +553,8 @@ for (const plan of PLANS) {
   }
   assert.ok(called, `${plan.label}: I called`);
   assert.ok(busyHoldChecked, `${plan.label}: a hold through a busy page was tried`);
+  assert.ok(tapChecked, `${plan.label}: a tap opened the table`);
+
   if (plan.reloadAt !== null) assert.ok(reloaded, `${plan.label}: reloaded mid-match`);
   const st = (await state(p))!;
   assert.equal(st.phase, 'GAME_OVER', `${plan.label}: the match ended`);
@@ -497,6 +596,7 @@ for (const plan of PLANS) {
 }
 assert.ok(turned.has('punched') || turned.has('kept'), `a plate was punched (seen: ${[...turned].join(' ')})`);
 assert.ok(turned.has('broken'), `a plate was broken (seen: ${[...turned].join(' ')})`);
+assert.ok(botCalls > 0, 'the bot called in at least one match (owner, 2026-12-18: "the bot never calls")');
 
 assert.deepEqual(pageErrors, [], 'no page errors');
 await browser.close();

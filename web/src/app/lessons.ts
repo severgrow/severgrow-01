@@ -1427,7 +1427,8 @@ export function mountLessons(app: LessonsHooks) {
       match: app.session, scores: app.shownScores, settled: !busy(),
       side: over ? 'over' : st.turnPlayer === HUMAN ? 'you' : 'bot',
       turnWords: turn.querySelector('b')?.textContent ?? '',
-      mode: matchModeWord(app.campaignLevel?.number ?? null, online), matchWord: online ? '' : currentMatchLabel(), online,
+      // PACT (/test only) names itself on the plate: "PACT · HARD", not "PRACTICE · HARD"
+      mode: app.pact?.active() ? 'Pact' : matchModeWord(app.campaignLevel?.number ?? null, online), matchWord: online ? '' : currentMatchLabel(), online,
     });
     // The dock's hint line: always there (one fixed row), saying what to do next.
     const hint = dockHint(app.session.view);

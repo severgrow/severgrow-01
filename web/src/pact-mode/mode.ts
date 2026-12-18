@@ -4,9 +4,12 @@
 //                 a GOLD switch, SEAL (LED: PICK A PACT, GOLD?, SEALED)
 //   the PLATES    one machined metal plate per seat, yours on the left, theirs on the right: under
 //                 the menu key and the logo on an upright phone, just above the score display on
-//                 wider screens. Tap yours for its goal and progress; press and hold theirs to Call It
-//   the MOMENTS   PUNCH, BREAK, CALL (right: BURNED, wrong: MISS), each one sound and one movement,
-//                 played after the move that caused it has been shown
+//                 wider screens. Tap yours for its goal and progress. Tap theirs (or press and hold
+//                 it) for THE TABLE: the three pacts it can be, in plain words, the ones it cannot be
+//                 marked, and on your turn the Call It key. A used call stays marked under its plate
+//   the MOMENTS   PUNCH, BREAK, each one sound and one movement, played after the move that caused
+//                 it has been shown. A CALL is staged between the plates and held long enough to
+//                 read: who calls, the pact named, then the verdict and what it paid
 //   the REVEAL    at a score ending the room dims, sealed plates turn over one at a time, the
 //                 score rolls to the totals and the motif lands the result; then the finish card
 // The plates are never stored: they are rebuilt from the session's move log (./run.ts), so undo,
@@ -16,21 +19,29 @@ import { viewFor } from '../../../src/engine/index.js';
 import type { Action, GameResult, Player, State } from '../../../src/engine/index.js';
 import type { BotLevel } from '../../../src/bots/levels.js';
 import { pactCall } from '../../../src/bots/pact/index.js';
+import { ruledOut } from '../../../src/bots/pact/read.js';
 import { isWeekKey, pactById, plateFor } from '../../../src/pact/index.js';
 import type { PactState } from '../../../src/pact/index.js';
 import type { FinishResult } from '../logic/log.js';
 import type { Session } from '../logic/session.js';
 import type { DisplayEvent } from '../player/display-readout.js';
 import { askBot } from '../ui/botClient.js';
+import { enterSurface } from '../ui/interface-motion.js';
 import type { Sound } from '../ui/sound.js';
 import { leafSvg } from './leaves.js';
-import { KIND_WORD, LED, callStake, finishFor, goldAllowed, plateLabel, plateLook, signed, stakes } from './look.js';
+import { KIND_WORD, LED, callMark, ledSigned, callNote, callStake, calloutWords, finishFor, goldAllowed, plateLabel, plateLook, signed, stakes, tableRows } from './look.js';
 import type { PlateLook } from './look.js';
 import { PactTracker, botPick, humanPick, isPactRun, newPactRun, pactWeekOf, pointsSoFar } from './run.js';
 import type { PactMoment, PactRun } from './run.js';
 
 const HUMAN: Player = 0;
 const BOT: Player = 1;
+const other = (p: Player): Player => (p === HUMAN ? BOT : HUMAN);
+/**
+ * How long a call is held on screen (2026-12-18 player pass: the bot's call used to be one LED word
+ * for 0.9 s, easy to miss). Reading time, not motion: Reduce motion keeps it and only drops the slide.
+ */
+const CALL_READ = { theirs: { name: 1100, verdict: 1600 }, mine: { name: 650, verdict: 1200 } } as const;
 /** How long a press on their plate must last to open Call It. */
 const HOLD_MS = 420;
 const HELP_SEEN_KEY = 'severgrow.pact.help.v1';
@@ -86,7 +97,13 @@ const plateBody = (look: PlateLook | null): string => {
   return `<i class="pp-screw" aria-hidden="true"></i><span class="pp-mark">${mark}</span>${words}<i class="pp-hole" aria-hidden="true"></i><i class="pp-crack" aria-hidden="true"></i><i class="pp-burn" aria-hidden="true"></i><i class="pp-screw" aria-hidden="true"></i>`;
 };
 
-const paintPlate = (b: HTMLElement, look: PlateLook | null, mine: boolean, points: number | null) => {
+/** A pact on the table as a small plate (the table panel, the call moment, the pick). */
+const miniPlate = (id: string, gold = false): string => {
+  const def = pactById(id);
+  return `<span class="pact-plate mini" data-face="up" data-status="sealed" data-gold="${gold ? 1 : 0}"><span class="pp-body">${plateBody({ face: 'up', gold, status: 'sealed', tree: def.tree, name: def.name, pact: id })}</span></span>`;
+};
+
+const paintPlate = (b: HTMLElement, look: PlateLook | null, mine: boolean, points: number | null, call: number | null = null) => {
   b.dataset.face = look?.face ?? 'none';
   b.dataset.status = look?.status ?? 'sealed';
   b.dataset.gold = look?.gold ? '1' : '0';
@@ -96,7 +113,14 @@ const paintPlate = (b: HTMLElement, look: PlateLook | null, mine: boolean, point
   pts.textContent = points === null ? '' : signed(points);
   pts.hidden = points === null;
   pts.dataset.sign = points === null ? '' : points > 0 ? 'up' : points < 0 ? 'down' : 'zero';
-  b.setAttribute('aria-label', look ? plateLabel(look, mine) : mine ? 'Your pact' : 'Their pact');
+  const mark = b.querySelector<HTMLElement>('.pp-call');
+  if (mark) {
+    mark.textContent = call === null ? '' : callMark(call);
+    mark.hidden = call === null;
+    mark.dataset.sign = call === null ? '' : call > 0 ? 'up' : 'down';
+  }
+  const said = look ? plateLabel(look, mine) : mine ? 'Your pact' : 'Their pact';
+  b.setAttribute('aria-label', call === null ? said : `${said} ${mine ? 'Your' : 'Their'} call: ${callMark(call).toLowerCase()}.`);
 };
 
 export function createPactMode(hooks: ModeHooks, store: Store) {
@@ -121,7 +145,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   rail.setAttribute('role', 'group');
   rail.setAttribute('aria-label', 'Pacts');
   const makePlate = (mine: boolean) => {
-    const b = el('button', `pact-plate ${mine ? 'mine' : 'theirs'}`, '<span class="pp-body"></span><span class="pp-pts" hidden></span>');
+    const b = el('button', `pact-plate ${mine ? 'mine' : 'theirs'}`, '<span class="pp-body"></span><span class="pp-pts" hidden></span><span class="pp-call" hidden></span>');
     b.type = 'button';
     b.id = mine ? 'pact-mine' : 'pact-theirs';
     return b;
@@ -131,7 +155,13 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   const pop = el('div', 'pact-pop');
   pop.id = 'pact-pop';
   pop.hidden = true;
-  rail.append(mineEl, theirsEl, pop);
+  // the call moment, staged between the plates (shown only while a call plays)
+  const callout = el('div', 'pact-callout');
+  callout.id = 'pact-callout';
+  callout.hidden = true;
+  callout.setAttribute('role', 'status');
+  callout.setAttribute('aria-live', 'polite');
+  rail.append(mineEl, theirsEl, callout, pop);
   // On the draw step the deck and discard grow upward by a quarter (information.css,
   // --draw-pile-scale, plus a small breath), so the rail rises by exactly what they would cover. Read
   // from layout boxes (transforms ignored) only when the row changes size: nothing runs at rest.
@@ -155,6 +185,8 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     const host = top ? document.querySelector<HTMLElement>('#game .hud') : document.querySelector<HTMLElement>('#dock .table-row');
     if (!host || rail.parentElement === host) return;
     rail.classList.toggle('pact-top', top);
+    document.documentElement.removeAttribute('data-pact-pop');
+    delete pop.dataset.drop;
     pop.hidden = true;
     mineEl.setAttribute('aria-expanded', 'false');
     theirsEl.setAttribute('aria-expanded', 'false');
@@ -199,6 +231,8 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
 
   const pointsOf = (ps: PactState, seat: Player): number | null =>
     ps.seats[seat].status === 'sealed' ? null : pointsSoFar({ ...ps, calls: [] })[seat];
+  /** What this seat's one call paid, once it is used. */
+  const callOf = (ps: PactState, seat: Player): number | null => ps.calls.find((c) => c.caller === seat)?.points ?? null;
 
   /** Paint both plates from `shown` (only when something about them changed). */
   const paint = () => {
@@ -211,11 +245,12 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     rail.hidden = false;
     clearSeat(rail.classList.contains('pact-top'));
     const [a, b] = looks(shown);
-    const key = JSON.stringify([a, b, pointsOf(shown, HUMAN), pointsOf(shown, BOT)]);
+    const calls = [callOf(shown, HUMAN), callOf(shown, BOT)] as const;
+    const key = JSON.stringify([a, b, pointsOf(shown, HUMAN), pointsOf(shown, BOT), calls]);
     if (key === lastPaint) return;
     lastPaint = key;
-    paintPlate(mineEl, a, true, pointsOf(shown, HUMAN));
-    paintPlate(theirsEl, b, false, pointsOf(shown, BOT));
+    paintPlate(mineEl, a, true, pointsOf(shown, HUMAN), calls[0]);
+    paintPlate(theirsEl, b, false, pointsOf(shown, BOT), calls[1]);
   };
 
   /** One plate turns over (a flip, or a fade with Reduce motion) and shows its new state. */
@@ -251,7 +286,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
         led(LED.punch(m.points), mine ? 'green' : 'red');
       } else {
         snd((s) => s.cutMedium());
-        led(m.points ? `${LED.broken} ${signed(m.points)}` : LED.broken, mine ? 'red' : 'green');
+        led(m.points ? `${LED.broken} ${ledSigned(m.points)}` : LED.broken, mine ? 'red' : 'green');
       }
       await turnOver(b);
       if (m.k === 'punch' && motion()) b.querySelector('.pp-hole')?.animate([{ transform: 'scale(1.9)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
@@ -262,13 +297,31 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     await presentCall(m, after);
   };
 
+  /**
+   * A call, staged between the plates and held long enough to read: who calls and the pact named,
+   * then the verdict and what it paid (2026-12-18: the bot's call was one LED word, easy to miss).
+   * Their call is held longer than mine (I know what I named).
+   */
   const presentCall = async (m: Extract<PactMoment, { k: 'call' }>, after: PactState) => {
     const mineCall = m.caller === HUMAN;
     const target = plateOf(mineCall ? BOT : HUMAN);
-    led(mineCall ? LED.call(Math.abs(m.points)) : LED.called, 'amber', 900);
-    snd((s) => s.press());
-    await wait(motion() ? 650 : 250);
+    const words = calloutWords(mineCall, m.right, m.points);
+    const read = mineCall ? CALL_READ.mine : CALL_READ.theirs;
+    closePop();
+    callout.innerHTML = `<p class="pc-who">${words.who}</p>${miniPlate(m.named)}<p class="pc-verdict"></p>`;
+    callout.dataset.who = mineCall ? 'you' : 'them';
+    callout.dataset.good = '';
+    callout.hidden = false;
+    if (motion()) callout.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    else callout.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
+    led(mineCall ? LED.call(Math.abs(m.points)) : LED.theyCall, 'amber', read.name + 200);
+    snd((s) => (mineCall ? s.press() : s.ritualLock()));
+    await wait(read.name);
     shown = after;
+    const verdict = callout.querySelector<HTMLElement>('.pc-verdict')!;
+    verdict.textContent = words.verdict;
+    callout.dataset.good = words.good ? '1' : '0';
+    verdict.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
     if (m.right) {
       snd((s) => s.rumble());
       led(LED.burned, mineCall ? 'green' : 'red');
@@ -285,7 +338,10 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
       paint();
     }
     hooks.countScores(engineScores());
-    await wait(motion() ? 700 : 250);
+    await wait(read.verdict);
+    await callout.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220 }).finished.catch(() => undefined);
+    callout.hidden = true;
+    callout.innerHTML = '';
   };
 
   const pump = async () => {
@@ -343,11 +399,30 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
 
   // ---------- my plate: tap for its goal and progress ----------
   const closePop = () => {
+    document.documentElement.removeAttribute('data-pact-pop');
+    delete pop.dataset.drop;
     pop.hidden = true;
     pop.innerHTML = '';
     pop.dataset.for = '';
     mineEl.setAttribute('aria-expanded', 'false');
     theirsEl.setAttribute('aria-expanded', 'false');
+  };
+  /** The panel arrives the shared way (dropping from the plates when they hang from the header). */
+  const showPop = () => {
+    document.documentElement.setAttribute('data-pact-pop', '');
+    pop.hidden = false;
+    // Beside the cockpit it opens upward; where that would leave the screen (a phone held sideways),
+    // it opens downward instead. One read when it opens, nothing while it stays.
+    const top = rail.classList.contains('pact-top');
+    delete pop.dataset.drop;
+    if (!top && pop.getBoundingClientRect().top < 8) pop.dataset.drop = 'down';
+    enterSurface(pop, { travel: top || pop.dataset.drop === 'down' ? -4 : 4 });
+  };
+  /** The call made on this seat's plate, if any, in one line. */
+  const callLine = (seat: Player): string => {
+    const c = shown?.calls.find((x) => x.caller === other(seat));
+    if (!c) return '';
+    return `<p class="pp-sub pp-called"><span>${c.caller === HUMAN ? 'YOU CALLED' : 'THEY CALLED'} ${pactById(c.named).name}</span><span data-sign="${c.points > 0 ? 'up' : 'down'}">${c.right ? 'RIGHT' : 'WRONG'} ${signed(c.points)}</span></p>`;
   };
   const openInfo = (seat: Player) => {
     if (!shown || !tracker) return;
@@ -355,7 +430,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     if (!look) return;
     pop.dataset.for = seat === HUMAN ? 'mine' : 'theirs';
     if (look.face === 'sealed') {
-      pop.innerHTML = `<p class="pp-line">SEALED${look.gold ? ' · GOLD' : ''}</p><p class="pp-sub">${LED.hold}</p>`;
+      pop.innerHTML = `<p class="pp-line">SEALED${look.gold ? ' · GOLD' : ''}</p>${callLine(seat)}`;
     } else {
       const def = pactById(look.pact!);
       const pick = shown.seats[seat].pick!;
@@ -367,9 +442,9 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
         : '';
       pop.innerHTML = `<p class="pp-line">${leafSvg(def.tree, 'pp-leaf-big')}<span>${def.name}</span></p>` +
         `<p class="pp-goal">${def.goal}</p>` +
-        `<p class="pp-sub"><span>${KIND_WORD[def.kind]}</span><span>${signed(win)}${lose ? ` / ${signed(lose)}` : ''}</span></p>${progress}`;
+        `<p class="pp-sub"><span>${KIND_WORD[def.kind]}</span><span>${signed(win)}${lose ? ` / ${signed(lose)}` : ''}</span></p>${progress}${callLine(seat)}`;
     }
-    pop.hidden = false;
+    showPop();
     (seat === HUMAN ? mineEl : theirsEl).setAttribute('aria-expanded', 'true');
   };
 
@@ -380,10 +455,10 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     snd((s) => s.click());
   });
 
-  // ---------- their plate: press and hold to Call It ----------
+  // ---------- their plate: THE TABLE (what it can be) and Call It ----------
   let holdTimer = 0;
   let held = false;
-  /** Your turn, but your own move (or a moment) is still landing: the fan may open, the call waits. */
+  /** Your turn, but your own move (or a moment) is still landing: the table may open, the call waits. */
   const LANDING = 'LANDING';
   const callBlock = (): string | null => {
     const s = hooks.session();
@@ -401,44 +476,60 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     const look = () => (callBlock() !== LANDING || performance.now() > until ? done() : void requestAnimationFrame(look));
     look();
   });
-  const openCall = () => {
+  /**
+   * THE TABLE (2026-12-18 player pass: "during the game there is no way to look up what the pact
+   * options are to call"). A tap on their sealed plate, or a press and hold, opens the three pacts on
+   * the table, each as its plate, its goal in plain words and what it pays; the ones their plate
+   * cannot be are marked. On my turn, with my call unused, a pact can be chosen and CALL shows the
+   * stake; otherwise the last line says when a call can be made.
+   */
+  const openTable = () => {
     const why = callBlock();
     if (why === null) return openInfo(BOT);
-    if (why && why !== LANDING) {
-      led(why, 'amber', 1200);
-      snd((s) => s.illegal());
-      return;
-    }
+    if (!shown || !tracker || !run) return;
     closePop();
-    const theirGold = shown!.seats[BOT].pick?.gold ?? false;
-    pop.dataset.for = 'call';
+    const theirGold = shown.seats[BOT].pick?.gold ?? false;
+    const wrong = shown.calls.find((c) => c.caller === HUMAN && !c.right)?.named ?? null;
+    const rows = tableRows(run.offer, ruledOut(tracker.current().ledger[BOT], tracker.position(), BOT), wrong);
+    const callable = why === '' || why === LANDING;
+    pop.dataset.for = callable ? 'call' : 'table';
     theirsEl.setAttribute('aria-expanded', 'true');
-    const fan = run!.offer.map((id) => {
-      const def = pactById(id);
-      return `<button type="button" class="pact-plate mini" role="radio" aria-checked="false" data-pact="${id}" aria-label="${def.name.toLowerCase()}: ${def.goal.toLowerCase()}"><span class="pp-body">${plateBody({ face: 'up', gold: false, status: 'sealed', tree: def.tree, name: def.name, pact: id })}</span></button>`;
+    const tag = callable ? 'button' : 'div';
+    const list = rows.map((r) => {
+      const attrs = callable ? `type="button" role="radio" aria-checked="false"${r.out ? ' disabled' : ''}` : 'role="listitem"';
+      return `<${tag} class="pact-row${r.out ? ' out' : ''}" ${attrs} data-pact="${r.id}" aria-label="${r.name.toLowerCase()}: ${r.goal.toLowerCase()}. ${r.note.toLowerCase()}.">` +
+        `${miniPlate(r.id)}<span class="pc-goal">${r.goal}</span><span class="pc-kind">${r.note}</span></${tag}>`;
     }).join('');
-    pop.innerHTML = `<p class="pp-line">CALL IT</p><div class="pact-fan" role="radiogroup" aria-label="Their pact is">${fan}</div>` +
-      `<div class="pact-call-keys"><button type="button" class="btn ghost pact-call-x" aria-label="Cancel">\u00d7</button><button type="button" class="btn primary pact-call-go" disabled>CALL</button></div>`;
-    pop.hidden = false;
+    const close = '<button type="button" class="btn ghost icon-only pact-call-x" aria-label="Close">\u00d7</button>';
+    pop.innerHTML = `<p class="pt-head"><span>ON THE TABLE</span>${theirGold ? '<span class="pt-gold">GOLD \u00d72</span>' : ''}</p>` +
+      `<div class="pact-table" role="${callable ? 'radiogroup' : 'list'}" aria-label="Their pact is one of these">${list}</div>` +
+      (callable
+        ? `<div class="pact-call-keys">${close}<button type="button" class="btn primary pact-call-go" disabled>CALL</button></div>`
+        : `<div class="pact-call-keys"><p class="pt-note">${callNote(why)}</p>${close}</div>`);
+    showPop();
     let named: string | null = null;
-    const go = pop.querySelector<HTMLButtonElement>('.pact-call-go')!;
-    for (const b of pop.querySelectorAll<HTMLButtonElement>('.pact-fan .pact-plate')) {
+    const go = pop.querySelector<HTMLButtonElement>('.pact-call-go');
+    for (const b of pop.querySelectorAll<HTMLButtonElement>('button.pact-row')) {
       b.addEventListener('click', () => {
+        if (b.disabled) return;
         named = b.dataset.pact!;
-        for (const o of pop.querySelectorAll<HTMLElement>('.pact-fan .pact-plate')) o.setAttribute('aria-checked', String(o === b));
-        go.disabled = false;
-        go.textContent = `CALL \u00b1${callStake(named, theirGold)}`;
+        for (const o of pop.querySelectorAll<HTMLElement>('button.pact-row')) o.setAttribute('aria-checked', String(o === b));
+        if (go) {
+          go.disabled = false;
+          go.textContent = `CALL \u00b1${callStake(named, theirGold)}`;
+        }
+        led(LED.call(callStake(named, theirGold)), 'amber', 1400);
         snd((s) => s.click());
       });
     }
     pop.querySelector('.pact-call-x')!.addEventListener('click', () => { closePop(); theirsEl.focus(); });
-    go.addEventListener('click', () => {
+    go?.addEventListener('click', () => {
       if (!named) return;
       closePop();
       void humanCall(named);
     });
     snd((s) => s.press());
-    pop.querySelector<HTMLElement>('.pact-fan .pact-plate')?.focus();
+    (pop.querySelector<HTMLElement>('button.pact-row:not([disabled])') ?? pop.querySelector<HTMLElement>('.pact-call-x'))?.focus({ preventScroll: true });
   };
   let pressedAt = 0;
   theirsEl.addEventListener('pointerdown', (e) => {
@@ -450,7 +541,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     holdTimer = window.setTimeout(() => {
       held = true;
       delete theirsEl.dataset.pressing;
-      openCall();
+      openTable();
     }, HOLD_MS);
   });
   const release = () => {
@@ -462,19 +553,16 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     // timer runs (CI's WebKit did, 2026-12-18): the input's own timestamps measure the press.
     const timing = theirsEl.dataset.pressing === '1';
     release();
-    if (timing && !held && e.timeStamp - pressedAt >= HOLD_MS) { held = true; openCall(); }
+    if (timing && !held && e.timeStamp - pressedAt >= HOLD_MS) { held = true; openTable(); }
   });
   theirsEl.addEventListener('pointercancel', release);
   theirsEl.addEventListener('pointerleave', release);
   theirsEl.addEventListener('contextmenu', (e) => e.preventDefault());
-  theirsEl.addEventListener('click', (e) => {
-    // a hold already opened Call It; a plain tap (or Enter / Space) shows what can be seen of it
+  theirsEl.addEventListener('click', () => {
+    // a hold already opened the table; a tap (or Enter / Space) opens it too, or closes it again
     if (held) { held = false; return; }
-    if (e.detail === 0) return openCall(); // keyboard: no hold needed
-    if (pop.dataset.for === 'theirs') return closePop();
-    closePop();
-    openInfo(BOT);
-    if (shown?.seats[BOT].status === 'sealed') led(LED.hold, 'amber', 1100);
+    if (pop.dataset.for === 'theirs' || pop.dataset.for === 'call' || pop.dataset.for === 'table') return closePop();
+    openTable();
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !pop.hidden) {
@@ -640,7 +728,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
 
   const showHelp = (layer: HTMLElement): Promise<void> => new Promise((done) => {
     const help = el('div', 'pact-help', '<h2 id="pact-help-title">PACT</h2>' +
-      '<ol><li>Pick one pact. It stays secret.</li><li>Do it, and it pays its points.</li><li>Gold pays double, or costs its value.</li><li>Hold their plate to call theirs.</li></ol>' +
+      '<ol><li>Pick one pact. It stays secret.</li><li>Do it, and it pays its points.</li><li>Gold pays double, or costs its value.</li><li>Tap their plate: the three it can be.</li><li>Call theirs once, on your turn. Right takes its points; wrong pays them.</li></ol>' +
       '<button type="button" class="btn primary pact-help-ok">Got it</button>');
     help.setAttribute('role', 'dialog');
     help.setAttribute('aria-modal', 'true');

@@ -1,15 +1,14 @@
 /* PACT on /test (docs/PACT.md, Phase 3). A pact is a machined METAL PLATE, never a card: brushed
-   dark metal, one engraved leaf, at most two words. Gold is the gold tiles' gold, anodised, with an
-   engraved ring (so gold never rests on colour alone). Every rule is scoped to a PACT id or the
-   `pact-` prefix; nothing here touches an ordinary match. Nothing animates at rest. */
+   dark metal, one engraved leaf, at most two words. Gold is an inlay in the same dark plate: a gold
+   edge, the engraving in gold and a ring round the mark (so gold never rests on colour alone). Every
+   rule is scoped to a PACT id or the `pact-` prefix; nothing here touches an ordinary match.
+   Nothing animates at rest. */
 
 :root {
   --pact-metal-1: #34322f;
   --pact-metal-2: #1e1d1b;
   --pact-engrave: #b9b2a6;
-  --pact-gold-1: #f2cd6a;
-  --pact-gold-2: #b88624;
-  --pact-gold-ink: #3d2a06;
+  --pact-inlay: #d9b45e;
   --pact-burn: #ff3b30;
 }
 
@@ -73,28 +72,26 @@
 }
 .pact-plate .pp-hole, .pact-plate .pp-crack, .pact-plate .pp-burn { display: none; position: absolute; pointer-events: none; }
 
-/* GOLD: anodised in the gold tiles' gold, and an engraved ring round the mark */
-.pact-plate[data-gold='1'] { color: var(--pact-gold-ink); }
+/* GOLD (owner, 2026-12-18: "not a fan of the gold buttons"): no brass bar. The same dark plate,
+   inlaid: a fine gold edge, the leaf and the name engraved in gold, a gold ring round the mark. */
+.pact-plate[data-gold='1'] { color: var(--pact-inlay); }
 .pact-plate[data-gold='1'] .pp-body {
-  background:
-    repeating-linear-gradient(90deg, rgba(242, 237, 228, .09) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, var(--pact-gold-1), var(--pact-gold-2));
   box-shadow:
-    inset 0 1px 0 rgba(255, 246, 214, .6),
-    inset 0 -1px 0 rgba(70, 44, 4, .55),
+    inset 0 0 0 1px rgba(217, 180, 94, .42),
+    inset 0 1px 0 rgba(242, 237, 228, .12),
+    inset 0 -1px 0 rgba(0, 0, 0, .6),
     0 1px 0 rgba(0, 0, 0, .55),
     0 3px 6px -2px rgba(0, 0, 0, .75);
 }
-.pact-plate[data-gold='1'] .pp-name { text-shadow: 0 1px 0 rgba(255, 240, 200, .45); }
 .pact-plate[data-gold='1'] .pp-mark::after {
   content: '';
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1.25px currentColor, 0 1px 0 rgba(255, 240, 200, .5);
+  box-shadow: inset 0 0 0 1px currentColor;
+  opacity: .8;
 }
 .pact-plate[data-gold='1'] .pp-mark { margin: 0 4px; }
-.pact-plate[data-gold='1'] .pact-leaf { filter: drop-shadow(0 1px 0 rgba(255, 240, 200, .45)); }
 
 /* SEALED (their view): plain brushed metal and the seal mark */
 .pact-plate[data-face='sealed'] .pp-body { padding: 0 14px; }
@@ -177,6 +174,9 @@
   z-index: 6;
 }
 #pact-rail[hidden] { display: none; }
+/* The desktop score plate stands where the table opens (another layer): it steps aside while a PACT
+   panel is open. (The plate is to be replaced by the desktop match window.) */
+html[data-pact-pop] #match-plate { visibility: hidden; }
 #pact-rail > .pact-plate { pointer-events: auto; }
 .pact-plate .pp-sealed-word { display: none; }
 
@@ -185,7 +185,7 @@
    button and top right logo ... lowkey, elegant, aligned, symmetric"). A matched pair, mirrored:
    the same plate, the same height, one rule apart from the header. Yours starts where the menu
    key's glyph starts; theirs ends where the logo ends. Quieter than the dock plates: a slimmer
-   body, a softer shadow, a darker brass for gold. */
+   body, a softer shadow, a fainter inlay for gold. */
 #pact-rail.pact-top {
   top: calc(100% + 2px);
   bottom: auto;
@@ -196,7 +196,7 @@
 }
 #pact-rail.pact-top > .pact-plate.mine { justify-content: flex-start; }
 #pact-rail.pact-top > .pact-plate.theirs { justify-content: flex-end; }
-.pact-top .pact-plate .pp-body {
+.pact-top > .pact-plate .pp-body {
   height: 26px;
   width: 122px;
   padding: 0 7px;
@@ -208,54 +208,59 @@
     inset 0 -1px 0 rgba(0, 0, 0, .55),
     0 1px 2px rgba(0, 0, 0, .6);
 }
-.pact-top .pact-plate.theirs .pp-body { flex-direction: row-reverse; }
-.pact-top .pact-plate .pact-leaf { width: 15px; height: 15px; }
-.pact-top .pact-plate .pp-name { font-size: 9.5px; letter-spacing: .12em; opacity: .88; }
-.pact-top .pact-plate[data-face='sealed'] .pp-body { padding: 0 7px; }
-.pact-top .pact-plate[data-face='sealed'] .pp-sealed-word { display: inline; opacity: .55; }
+.pact-top > .pact-plate.theirs .pp-body { flex-direction: row-reverse; }
+.pact-top > .pact-plate .pact-leaf { width: 15px; height: 15px; }
+.pact-top > .pact-plate .pp-name { font-size: 9.5px; letter-spacing: .12em; opacity: .88; }
+.pact-top > .pact-plate[data-face='sealed'] .pp-body { padding: 0 7px; }
+.pact-top > .pact-plate[data-face='sealed'] .pp-sealed-word { display: inline; opacity: .55; }
 /* the second screw closes the plate at its far end */
-.pact-top .pact-plate.mine .pp-screw:last-of-type { margin-left: auto; }
-.pact-top .pact-plate.theirs .pp-screw:last-of-type { margin-right: auto; }
-.pact-top .pact-plate[data-gold='1'] .pp-body {
-  background:
-    repeating-linear-gradient(90deg, rgba(242, 237, 228, .06) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #bd9a50, #7f6024);
+.pact-top > .pact-plate.mine .pp-screw:last-of-type { margin-left: auto; }
+.pact-top > .pact-plate.theirs .pp-screw:last-of-type { margin-right: auto; }
+.pact-top > .pact-plate[data-gold='1'] .pp-body {
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 200, .34),
-    inset 0 -1px 0 rgba(60, 38, 4, .5),
+    inset 0 0 0 1px rgba(217, 180, 94, .38),
+    inset 0 1px 0 rgba(242, 237, 228, .08),
+    inset 0 -1px 0 rgba(0, 0, 0, .55),
     0 1px 2px rgba(0, 0, 0, .6);
 }
-.pact-top .pact-plate[data-gold='1'] .pp-mark { margin: 0 3px; }
-.pact-top .pact-plate[data-gold='1'] .pp-mark::after { inset: -3px; }
-.pact-top .pact-plate[data-status='punched'] .pp-body,
-.pact-top .pact-plate[data-status='kept'] .pp-body { padding-right: 7px; }
-.pact-top .pact-plate.mine[data-status='punched'] .pp-hole,
-.pact-top .pact-plate.mine[data-status='kept'] .pp-hole { right: 14px; }
-.pact-top .pact-plate.theirs[data-status='punched'] .pp-hole,
-.pact-top .pact-plate.theirs[data-status='kept'] .pp-hole { right: auto; left: 14px; }
-/* points: under the plate, on its outer edge */
-.pact-top .pact-plate .pp-pts { top: calc(50% + 15px); font-size: 10px; }
-.pact-top .pact-plate.mine .pp-pts { left: 1px; }
-.pact-top .pact-plate.theirs .pp-pts { right: 1px; }
+.pact-top > .pact-plate[data-gold='1'] .pp-mark { margin: 0 3px; }
+.pact-top > .pact-plate[data-gold='1'] .pp-mark::after { inset: -3px; }
+.pact-top > .pact-plate[data-status='punched'] .pp-body,
+.pact-top > .pact-plate[data-status='kept'] .pp-body { padding-right: 7px; }
+.pact-top > .pact-plate.mine[data-status='punched'] .pp-hole,
+.pact-top > .pact-plate.mine[data-status='kept'] .pp-hole { right: 14px; }
+.pact-top > .pact-plate.theirs[data-status='punched'] .pp-hole,
+.pact-top > .pact-plate.theirs[data-status='kept'] .pp-hole { right: auto; left: 14px; }
+/* points: under the plate, on its outer edge; a used call, under it on its inner edge */
+.pact-top > .pact-plate .pp-pts { top: calc(50% + 15px); font-size: 10px; }
+.pact-top > .pact-plate.mine .pp-pts { left: 1px; }
+.pact-top > .pact-plate.theirs .pp-pts { right: 1px; }
+.pact-top > .pact-plate .pp-call { top: calc(50% + 16px); }
+.pact-top > .pact-plate.mine .pp-call { left: auto; right: 1px; text-align: right; }
+.pact-top > .pact-plate.theirs .pp-call { right: auto; left: 1px; text-align: left; }
 /* the goal panel and Call It open below the pair */
 .pact-top #pact-pop { top: calc(100% + 2px); bottom: auto; }
 .pact-top #pact-pop[data-for='mine'] { left: 0; }
-.pact-top #pact-pop[data-for='theirs'], .pact-top #pact-pop[data-for='call'] { right: 0; }
+.pact-top #pact-pop[data-for='theirs'], .pact-top #pact-pop[data-for='call'], .pact-top #pact-pop[data-for='table'] { right: 0; }
 /* Shorter phones (the board reaches the header): the leaf alone, the name on a tap */
 @media (orientation: portrait) and (max-width: 600px) and (min-aspect-ratio: 1/2) {
   /* the plate rides at the top of its touch target, clear of the board's first cells */
-  .pact-top .pact-plate { align-items: flex-start; padding-top: 0; }
-  .pact-top .pact-plate .pp-pts { top: 30px; }
-  .pact-top .pact-plate .pp-body,
-  .pact-top .pact-plate[data-face='sealed'] .pp-body { width: 40px; padding: 0; justify-content: center; }
-  .pact-top .pact-plate .pp-name, .pact-top .pact-plate .pp-screw,
-  .pact-top .pact-plate[data-face='sealed'] .pp-sealed-word { display: none; }
-  .pact-top .pact-plate[data-status='punched'] .pp-hole,
-  .pact-top .pact-plate[data-status='kept'] .pp-hole { top: 4px; margin-top: 0; width: 5px; height: 5px; }
-  .pact-top .pact-plate.mine[data-status='punched'] .pp-hole,
-  .pact-top .pact-plate.mine[data-status='kept'] .pp-hole { right: 3px; }
-  .pact-top .pact-plate.theirs[data-status='punched'] .pp-hole,
-  .pact-top .pact-plate.theirs[data-status='kept'] .pp-hole { left: 3px; }
+  .pact-top > .pact-plate { align-items: flex-start; padding-top: 0; }
+  .pact-top > .pact-plate .pp-pts { top: 30px; }
+  /* the leaf alone is narrow: a used call sits under the points, on the same outer edge */
+  .pact-top > .pact-plate .pp-call { top: 43px; }
+  .pact-top > .pact-plate.mine .pp-call { left: 1px; right: auto; text-align: left; }
+  .pact-top > .pact-plate.theirs .pp-call { right: 1px; left: auto; text-align: right; }
+  .pact-top > .pact-plate .pp-body,
+  .pact-top > .pact-plate[data-face='sealed'] .pp-body { width: 40px; padding: 0; justify-content: center; }
+  .pact-top > .pact-plate .pp-name, .pact-top > .pact-plate .pp-screw,
+  .pact-top > .pact-plate[data-face='sealed'] .pp-sealed-word { display: none; }
+  .pact-top > .pact-plate[data-status='punched'] .pp-hole,
+  .pact-top > .pact-plate[data-status='kept'] .pp-hole { top: 4px; margin-top: 0; width: 5px; height: 5px; }
+  .pact-top > .pact-plate.mine[data-status='punched'] .pp-hole,
+  .pact-top > .pact-plate.mine[data-status='kept'] .pp-hole { right: 3px; }
+  .pact-top > .pact-plate.theirs[data-status='punched'] .pp-hole,
+  .pact-top > .pact-plate.theirs[data-status='kept'] .pp-hole { left: 3px; }
 }
 
 /* tap a plate: its goal and progress, in one small glass panel above it */
@@ -271,8 +276,9 @@
   pointer-events: auto;
   text-align: left;
 }
+#pact-pop[data-drop='down'] { top: calc(100% - 2px); bottom: auto; }
 #pact-pop[data-for='mine'] { left: 6px; }
-#pact-pop[data-for='theirs'], #pact-pop[data-for='call'] { right: 6px; }
+#pact-pop[data-for='theirs'], #pact-pop[data-for='call'], #pact-pop[data-for='table'] { right: 6px; }
 #pact-pop .pp-line { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .14em; }
 #pact-pop .pp-leaf-big { width: 22px; height: 22px; color: var(--pact-engrave); }
 #pact-pop .pp-goal { margin: 6px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; }
@@ -283,18 +289,147 @@
 #pact-pop .pp-meter i::after { content: ''; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--f, 0)); background: var(--pact-engrave); }
 #pact-pop .pp-meter b { font-size: 13px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 
-/* Call It: three mini plates, fanned, then the key with the stake */
-/* Call It: the three plates fan out as a column of equal plates, each name whole (side by side, a
-   phone cut STRONGHOLD and HIGH HAND short) */
-#pact-pop[data-for='call'] { width: min(232px, calc(100vw - 24px)); }
-#pact-pop .pact-fan { display: flex; flex-direction: column; margin: 4px 0 6px; }
-#pact-pop .pact-fan .pact-plate { width: 100%; }
-#pact-pop .pact-fan .pact-plate .pp-body { width: 100%; justify-content: flex-start; padding: 0 10px; }
-#pact-pop .pact-fan .pact-plate .pp-body > .pp-screw:last-child { margin-left: auto; }
-#pact-pop .pact-fan .pact-plate[aria-checked='true'] .pp-body { box-shadow: 0 0 0 2px var(--c-focus, #f5d8a4), 0 3px 6px -2px rgba(0, 0, 0, .75); }
-#pact-pop .pact-call-keys { display: flex; gap: 8px; justify-content: flex-end; }
+/* ---------- THE TABLE: tap their plate (2026-12-18 player pass) ----------
+   The three pacts their plate can be, each as its plate, its goal in plain words and what it pays;
+   the ones it cannot be step back with the reason. On my turn the rows can be chosen and CALL shows
+   the stake. The pick uses the same row, so a pact reads the same everywhere. */
+#pact-pop[data-for='call'], #pact-pop[data-for='table'] { width: min(344px, calc(100vw - 24px)); max-width: none; padding: 12px 12px 10px; }
+#pact-pop .pt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 4px 9px;
+  font-size: var(--instrument-label-size, .6875rem);
+  font-weight: 800;
+  letter-spacing: .22em;
+  color: var(--instrument-muted, #e8ddc5b3);
+}
+#pact-pop .pt-gold { color: #d9b45e; letter-spacing: .16em; }
+#pact-pop .pact-table { display: flex; flex-direction: column; gap: 6px; }
+#pact-pop .pact-call-keys { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; }
 #pact-pop .pact-call-keys .btn { min-height: 44px; min-width: 44px; }
-.pact-plate.mini .pp-name { font-size: 9.5px; letter-spacing: .1em; }
+#pact-pop .pact-call-go { flex: 1; letter-spacing: .2em; }
+#pact-pop .pt-note {
+  flex: 1;
+  margin: 0 0 0 4px;
+  font-size: var(--instrument-label-size, .6875rem);
+  font-weight: 700;
+  letter-spacing: .16em;
+  color: var(--instrument-muted, #e8ddc5b3);
+}
+#pact-pop[data-for='mine'] .pp-called, #pact-pop[data-for='theirs'] .pp-called { margin-top: 8px; padding-top: 7px; box-shadow: inset 0 1px 0 rgba(242, 237, 228, .08); opacity: 1; }
+#pact-pop .pp-called [data-sign='up'] { color: #b9e88a; }
+#pact-pop .pp-called [data-sign='down'] { color: #ff8a7a; }
+
+/* a pact as a row: the pick (.pact-choice) and the table (.pact-row) */
+.pact-row, #pact-pick .pact-choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 11px;
+  row-gap: 3px;
+  align-items: center;
+  width: 100%;
+  min-height: 54px;
+  margin: 0;
+  padding: 6px 12px 6px 7px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(242, 237, 228, .04);
+  box-shadow: inset 0 1px 0 rgba(242, 237, 228, .06), inset 0 0 0 1px rgba(242, 237, 228, .06);
+  color: var(--c-text, #f2ede4);
+  text-align: left;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.pact-row .pact-plate, #pact-pick .pact-choice .pact-plate { grid-row: 1 / 3; padding: 0; min-height: 0; min-width: 0; pointer-events: none; }
+/* one plate width in every row, so the goals start on one line (the pick's goals used to start
+   wherever each plate happened to end) */
+.pact-row .pact-plate .pp-body, #pact-pick .pact-choice .pact-plate .pp-body { width: var(--pact-row-plate, 132px); justify-content: flex-start; padding: 0 9px; }
+.pact-row .pact-plate .pp-body > .pp-screw:last-child,
+#pact-pick .pact-choice .pact-plate .pp-body > .pp-screw:last-child { margin-left: auto; }
+.pact-row .pact-plate .pp-name, #pact-pick .pact-choice .pact-plate .pp-name { font-size: 9.5px; letter-spacing: .12em; }
+.pact-row .pc-goal, #pact-pick .pact-choice .pc-goal { align-self: end; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; line-height: 1.25; }
+.pact-row .pc-kind, #pact-pick .pact-choice .pc-kind { align-self: start; font-size: 10.5px; font-weight: 700; letter-spacing: .14em; color: var(--instrument-muted, #e8ddc5b3); }
+#pact-pick .pact-choice .pc-kind b { color: var(--c-text, #f2ede4); }
+button.pact-row, #pact-pick .pact-choice { cursor: pointer; }
+button.pact-row[aria-checked='true'], #pact-pick .pact-choice[aria-checked='true'] {
+  background: rgba(242, 237, 228, .09);
+  box-shadow: inset 0 0 0 1.5px var(--instrument-selection, #f2e5c5);
+}
+button.pact-row:focus-visible, #pact-pick .pact-choice:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--c-focus, #f5d8a4); }
+.pact-row.out { background: transparent; box-shadow: inset 0 0 0 1px rgba(242, 237, 228, .04); }
+.pact-row.out .pact-plate, .pact-row.out .pc-goal { opacity: .4; }
+.pact-row.out .pact-plate .pp-body { filter: saturate(.3); }
+.pact-row.out .pc-kind { color: #ff8a7a; opacity: .8; }
+button.pact-row:disabled { cursor: default; }
+@media (max-width: 359px) {
+  .pact-row, #pact-pick .pact-choice { --pact-row-plate: 118px; column-gap: 9px; padding-right: 9px; }
+  .pact-row .pact-plate .pp-body, #pact-pick .pact-choice .pact-plate .pp-body { gap: 4px; padding: 0 7px; }
+  .pact-row .pact-plate .pp-name, #pact-pick .pact-choice .pact-plate .pp-name { font-size: 9px; letter-spacing: .1em; }
+  .pact-row .pc-goal, #pact-pick .pact-choice .pc-goal { font-size: 11.5px; }
+}
+
+/* ---------- the CALL moment: staged between the plates, held long enough to read ----------
+   Who calls (the LED's amber), the pact named (its plate), then the verdict in the colour of what it
+   means for me. Shown only while a call plays; nothing about it moves at rest. */
+#pact-callout {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 18px 11px;
+  border-radius: 12px;
+  background: rgba(12, 12, 14, .95);
+  box-shadow: inset 0 1px 0 rgba(242, 237, 228, .08), 0 14px 30px -10px rgba(0, 0, 0, .9);
+  color: var(--c-text, #f2ede4);
+  pointer-events: none;
+  z-index: 3;
+}
+#pact-callout[hidden] { display: none; }
+.pact-top #pact-callout { top: calc(100% + 8px); bottom: auto; }
+#pact-callout .pc-who {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .32em;
+  color: #ffc36a;
+  text-shadow: 0 0 8px rgba(255, 170, 60, .4);
+}
+#pact-callout .pact-plate { padding: 0; min-height: 0; pointer-events: none; }
+#pact-callout .pact-plate .pp-body { height: 34px; padding: 0 12px; gap: 7px; }
+#pact-callout .pact-plate .pact-leaf { width: 20px; height: 20px; }
+#pact-callout .pact-plate .pp-name { font-size: 11px; letter-spacing: .16em; }
+#pact-callout .pc-verdict { margin: 0; min-height: 1.25em; font-size: 13px; font-weight: 800; letter-spacing: .16em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#pact-callout[data-good='1'] .pc-verdict { color: #b9e88a; }
+#pact-callout[data-good='0'] .pc-verdict { color: #ff8a7a; }
+
+/* a used call stays marked under its caller's plate, with what it paid */
+.pact-plate .pp-call {
+  position: absolute;
+  top: calc(100% - 5px);
+  left: 0;
+  right: 0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  line-height: 1;
+  white-space: nowrap;
+  text-align: center;
+  color: var(--c-text, #f2ede4);
+  text-shadow: 0 1px 0 #000;
+  pointer-events: none;
+}
+.pact-plate .pp-call[hidden] { display: none; }
+.pact-plate .pp-call[data-sign='up'] { color: #b9e88a; }
+.pact-plate .pp-call[data-sign='down'] { color: #ff8a7a; }
 
 /* ---------- the PICK ---------- */
 #pact-pick, #pact-reveal {
@@ -332,40 +467,16 @@
 }
 #pact-pick .pk-offer { display: flex; flex-direction: column; gap: 8px; margin-top: -4px; }
 #pact-pick .pact-choice {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto auto;
-  column-gap: 12px;
-  align-items: center;
-  min-height: 60px;
-  padding: 8px 12px 8px 8px;
-  border: 0;
-  border-radius: 10px;
-  background: rgba(242, 237, 228, .04);
-  box-shadow: inset 0 1px 0 rgba(242, 237, 228, .06), inset 0 0 0 1px rgba(242, 237, 228, .06);
-  color: var(--c-text, #f2ede4);
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
   animation: pact-out-of-slot 300ms cubic-bezier(.2, .8, .3, 1) backwards;
   animation-delay: calc(var(--i) * 80ms + 60ms);
 }
-#pact-pick .pact-choice .pact-plate { grid-row: 1 / 3; padding: 0; min-height: 0; pointer-events: none; }
-#pact-pick .pact-choice .pc-goal { font-size: 13px; font-weight: 700; letter-spacing: .04em; }
-#pact-pick .pact-choice .pc-kind { font-size: 10.5px; letter-spacing: .14em; opacity: .7; }
-#pact-pick .pact-choice .pc-kind b { opacity: 1; color: var(--c-text, #f2ede4); }
-#pact-pick .pact-choice[aria-checked='true'] {
-  background: rgba(242, 237, 228, .09);
-  box-shadow: inset 0 0 0 2px var(--c-focus, #f5d8a4);
-}
-#pact-pick .pact-choice:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--c-focus, #f5d8a4); }
 @keyframes pact-out-of-slot {
   from { transform: translateY(-16px) scaleY(.86); opacity: 0; }
 }
 #pact-pick .pk-gold { margin: 4px 0 0; padding: 6px 4px 6px 12px; min-height: 44px; }
 #pact-pick .pk-gold b { letter-spacing: .2em; }
 #pact-pick .pk-gold small { margin-left: 8px; font-size: 11px; letter-spacing: .08em; opacity: .75; }
-#pact-pick .pk-gold input::before { background: var(--pact-gold-1); box-shadow: 0 0 8px rgba(242, 193, 78, .6); }
+#pact-pick .pk-gold input::before { background: var(--pact-inlay); box-shadow: 0 0 6px rgba(217, 180, 94, .35); }
 #pact-pick .pk-gold input:disabled { opacity: .45; cursor: not-allowed; }
 #pact-pick .pk-seal { letter-spacing: .24em; }
 
@@ -393,7 +504,9 @@
 #pact-reveal .pact-plate.big .pp-body { height: 40px; padding: 0 14px; gap: 8px; }
 #pact-reveal .pact-plate.big .pact-leaf { width: 24px; height: 24px; }
 #pact-reveal .pact-plate.big .pp-name { font-size: 12px; }
-#pact-reveal .pact-plate.big .pp-pts { display: none; }
+#pact-reveal .pact-plate.big .pp-pts, #pact-reveal .pact-plate.big .pp-call { display: none; }
+/* a burned plate still reads at the reveal: dimmed, its name legible under the red line */
+#pact-reveal .pact-plate[data-status='burned'] .pp-body { filter: brightness(.66) saturate(.45); transform: none; }
 #pact-reveal .pr-pts { min-height: 22px; font-size: 18px; letter-spacing: .04em; }
 #pact-reveal .pr-pts[data-sign='up'] { color: #b9e88a; }
 #pact-reveal .pr-pts[data-sign='down'] { color: #ff8a7a; }

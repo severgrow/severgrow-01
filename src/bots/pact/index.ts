@@ -5,9 +5,9 @@
 //   pactCall   at the start of its own turn (when `canCall` allows): a pact to name, or null
 import type { Action, View } from '../../engine/index.js';
 import type { PactPick } from '../../pact/index.js';
-import { callFor } from './call.js';
+import { CALL_SCHEDULE, callFor } from './call.js';
 import type { CallSeen } from './call.js';
-import { CALL, ODDS, READER } from './model.js';
+import { ODDS, READER } from './model.js';
 import { choosePact } from './pick.js';
 import { pactAction as play } from './play.js';
 import type { PactSeen } from './play.js';
@@ -23,4 +23,5 @@ export const pactPick = (level: number, offer: readonly string[], seed: number):
 
 export const pactAction = (v: View, level: Parameters<typeof play>[1], seed: number, seen: PactSeen): Action => play(v, level, seed, seen);
 
-export const pactCall = (v: View, level: number, seen: CallSeen): string | null => callFor(v, level, seen, READER, CALL);
+/** Call It on the shipped schedule (call.ts: `CALL_SCHEDULE`; the trainer's own line is `CALL` in model.ts). */
+export const pactCall = (v: View, level: number, seen: CallSeen): string | null => callFor(v, level, seen, READER, CALL_SCHEDULE);

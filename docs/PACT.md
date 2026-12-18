@@ -214,7 +214,7 @@ match. "Lift": the chasing seat's win rate against plain play (49%).
 - **Call It** (judged on 4,736 games the reader never trained on): a blind guess loses 1.9 points a
   call. The reading caller calls in 74% of matches and is right 70% of the time: +3.75 a call (+6.4
   counting the plate it burns), +2.8 a match. On tables that look different it calls in 79%, is right
-  72%, +3.96 a call, +3.1 a match. It reads from its own turn 4 and calls when 90% sure.
+  72%, +3.96 a call, +3.1 a match. It read from its own turn 4 and called when 90% sure (the bots' line has changed since: section 12).
 
 Round 1 of the re-run (same size) found HARDEN (3 Strengthens) kept 96% on gold, HEARTH (no deadline)
 90% on gold and the vows kept 70-84%; HARDEN went to 4, HEARTH got its turn-5 deadline, BASTION went
@@ -323,8 +323,24 @@ The pact bots are the normal bots 9-12 with three small additions, all pure and 
   move, from a View only (it never sees the other plate).
 - **Call It** (`read.ts`, `call.ts`): a small reading table (`READER`, trained by
   `src/sim/pact-reader-train.ts`) turns the public play into odds for each of the three pacts; the
-  bot calls once those odds pass a line (`CALL`: from its own turn 4, 90% sure). Strangler Fig calls a
-  turn earlier and less surely, Night Bloom a turn later and more surely.
+  bot calls once those odds pass a line. Strangler Fig calls a turn earlier and less surely, Night
+  Bloom a turn later and more surely.
+- **When it calls** (`CALL_SCHEDULE` in `call.ts`, 2026-12-18; owner: "the bot never calls"). The
+  first line (from its own turn 4, 90% sure, still `CALL` in the trainer) waited for a certainty a
+  person's play rarely gives, so in real matches the bot hardly ever called. Now it may call from its
+  own turn 3 at 85% sure, and the bar falls 6 points a turn after that, never under 55%: a slow
+  reader still calls before the end, a vague read never does (a 50/50 read is never called). Strangler
+  Fig: from turn 2, 80% falling to 50%. Night Bloom: from turn 4, 88% falling to 60%. Measured
+  (`.tmp-probe/call-policy.ts`, 60 matches per bot against a naive player, 40 against itself):
+
+  | Line | Calls (vs naive) | Right (vs naive) | Calls (vs itself) | Right (vs itself) | Points a match (vs itself) |
+  | ---- | ---------------- | ---------------- | ----------------- | ----------------- | -------------------------- |
+  | old: turn 4, 90% | 52-63% | 39-53% | 75-90% | 69-85% | +3.7 to +7.8 |
+  | now: turn 3, 85%, −6 a turn, floor 55% | 78-85% | 41-45% | 93-100% | 73-81% | +4.7 to +7.3 |
+
+  Against someone who plays their pact the bot now nearly always calls and is right about three
+  times in four. Against someone who ignores theirs it calls about as often but is right less than
+  half the time (about −1 point a call): there is little to read, and a wrong call costs it.
 
 A pact ruled out by the board (a goal or vow already face up, a vow the other player has broken, a
 gold plate's vow) is never named.
@@ -376,12 +392,21 @@ word). Code: `web/src/pact-mode/`.
   phone they hang under the menu key and the logo, in the space beside the board, a matched pair
   lined up with the header; on wider screens they sit above the score display. A plate says at most
   two words. Tap yours for its goal and progress. The opponent's drawn cards land below their plate.
-- **The moments.** PUNCH (a goal met), BREAK (a vow broken), CALL IT: press and hold their plate
-  on your turn (even while your last move is still landing; the press's own length decides, so a
-  busy phone never turns a hold into a tap), the three plates on the table fan out
-  in a column with each name whole, name one, confirm. Right: their plate is BURNED and you gain its points.
-  Wrong: MISS, you lose them. Each moment is one sound and one movement; with Reduce motion it is a
-  fade. Nothing moves while you wait.
+  A gold pact is the same dark plate inlaid with gold (a fine gold edge, gold lettering, a ring round
+  its mark), never a bright gold bar (owner, 2026-12-18: "not a fan of the gold buttons").
+- **The table** (2026-12-18; owner: "there is no way to look up what the pact options are"). Tap
+  their sealed plate at any time: ON THE TABLE lists the three pacts that were dealt, each as a plate
+  with its goal in words and what it pays ("GOAL +7"). A pact the board has already ruled out (a goal
+  met, a vow broken) is dimmed with RULED OUT, so the table also helps the reading. On your turn,
+  with your call unused, the rows can be chosen and the key below says CALL ±7: that is Call It. A
+  press and hold opens the same table (the press's own length decides, so a busy phone never turns a
+  hold into a tap). After your call the table says YOUR CALL IS USED and marks the pact you named.
+- **The moments.** PUNCH (a goal met), BREAK (a vow broken), and the CALL: whoever calls, the call is
+  staged between the plates for long enough to read: YOU CALL or THEY CALL, the plate they named,
+  then the verdict (RIGHT +7, or WRONG · THEM −7). Right: the named plate is BURNED and the caller
+  gains its points. Wrong: MISS, the caller loses them. Each used call stays marked under its
+  caller's plate ("CALL +7"), and your plate's panel says what they called. Each moment is one sound
+  and one movement; with Reduce motion it is a fade. Nothing moves while you wait.
 - **The reveal.** At a score ending the title says REVEAL, the sealed plates turn over and the pact
   points are counted into the totals on the finish card. At a Strangle the title says STRANGLE, the
   plates turn over and no points are counted (section 5). The score display says the match's result
@@ -397,4 +422,5 @@ Browser suite: `web/e2e/pact-mode.ts` (Chromium) and `pact-mode-ios.ts` (WebKit)
 the key, the pick and gold rules and where the plates sit at seven screen sizes (clear of the board,
 the header and the cockpit), then plays two whole matches against the bot at phone size: one with a
 right call, a punch, a reload and a score ending; one with a wrong call, a broken vow, Reduce motion
-and a Strangle.
+and a Strangle. Along the way a tap opens the table (each goal whole, 44px rows), my call and the
+bot's call are each staged and read, and the bot calls in at least one match.
