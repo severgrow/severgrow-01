@@ -422,6 +422,16 @@ button.pact-plate:active .pp-body {
 @container dw-pane (max-width: 520px) {
   #pact-desk { grid-template-columns: minmax(0, 1fr); row-gap: 14px; }
 }
+/* YOUR PACT BESIDE THE TABLE (desktop pictures, 2026-12-19). Side by side, yours has a third of the
+   window: too narrow for its plate and its goal on one row ("TAKE 4 / TURNS / IN / A ROW" at
+   1440 x 900). So the plate sits over its goal and what it pays, and the goal has the column's width.
+   The plate's band is a table row's (44 px less its 4 px padding top and bottom), so your plate and
+   the table's first plate sit on one line. */
+@container dw-pane (min-width: 521px) {
+  #pact-desk .pp-line { grid-template-columns: minmax(0, 1fr); grid-template-rows: 36px auto auto; row-gap: 2px; }
+  #pact-desk .pp-line .pact-plate { grid-row: 1; justify-self: start; align-self: center; }
+  #pact-desk .pp-line .pc-goal { align-self: start; margin-top: 4px; }
+}
 /* A short window (a 720-768 px laptop): the three plates side by side, the goal of the one under the
    pointer, in focus or chosen read on one line beside CALL. */
 @container dw-pane (max-height: 236px) {

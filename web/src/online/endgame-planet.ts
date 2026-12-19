@@ -33,6 +33,7 @@ import { isIdentityStorageEvent, subscribeIdentityChanges } from './identity.js'
 import { STORAGE_PREFIX } from '../channel.js';
 import { homeTile } from './world-planet.js';
 import { ownerLine, ownerSpokenLine } from './world-selection.js';
+import { forMouse, mouseFirst } from '../logic/mouse-words.js';
 import css from './endgame-planet.css?inline';
 
 type Identity = { token: string; playerId: string; kind: string };
@@ -95,10 +96,14 @@ export type PaneTile =
   | { kind: 'held'; line: string; spoken: string };
 
 /** `loaded`: the world has arrived. In the desk window the foot waits for it (loading, or the note
- *  says it could not load), so "pick a tile" never sits under a globe with nothing to pick. */
-export const barFor = (tile: PaneTile, armed: boolean, inMatch = false, loaded = true): PaneBar => {
+ *  says it could not load), so "pick a tile" never sits under a globe with nothing to pick.
+ *  `mouse`: a computer with a mouse, where the card's resting hint says "Click a tile". */
+export const barFor = (tile: PaneTile, armed: boolean, inMatch = false, loaded = true, mouse = false): PaneBar => {
   if (tile.kind === 'none') {
-    if (!inMatch) return { line: RESULT.planetHint, spoken: RESULT.planetHint, key: null };
+    if (!inMatch) {
+      const hint = mouse ? forMouse(RESULT.planetHint) : RESULT.planetHint;
+      return { line: hint, spoken: hint, key: null };
+    }
     return loaded ? { line: DESK.planetHint, spoken: DESK.planetHint, key: null } : { line: '', spoken: '', key: null };
   }
   if (tile.kind === 'pentagon') return { line: PLANET.pentagon, spoken: PLANET.pentagon, key: null };
@@ -365,7 +370,7 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
   };
 
   const paintBar = (): void => {
-    const state = barFor(tileOf(selected), armed !== null && armed === selected, inMatch, world !== null);
+    const state = barFor(tileOf(selected), armed !== null && armed === selected, inMatch, world !== null, mouseFirst());
     const label = state.key ? growKeyLabel(state.key) : '';
     // THE EXPLAINER GIVES WAY TO THE BAR (owner feedback, 2026-11-11): the level-10 card's two lines
     // own the window's foot until the player picks a tile; from then on the foot is the tile's own
@@ -564,7 +569,7 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
 
   key.addEventListener('click', () => {
     if (busy || !selected || !world) return;
-    const state = barFor(tileOf(selected), armed === selected, inMatch);
+    const state = barFor(tileOf(selected), armed === selected, inMatch, true, mouseFirst());
     if (state.key === null) return;
     if (state.key === 'retry') { read(); return; }
     if (state.key === 'signin') { signIn(); return; }

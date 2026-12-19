@@ -1515,12 +1515,15 @@ html #online-world-chat-panel[data-desk='true'] {
   background: none; box-shadow: none;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 0 !important;
 }
-#online-world-chat-panel[data-desk='true'] .world-chat-head { display: block; min-height: 0; padding: 0; }
+/* flex: none: the head is a column-flex child, so under a long log it would shrink below its own
+   title and the log's first line would sit on the title's letters (1440 x 900, 2026-12-19). */
+#online-world-chat-panel[data-desk='true'] .world-chat-head { display: block; flex: none; min-height: 0; padding: 0; }
 #online-world-chat-panel[data-desk='true'] :is(.world-panel-spacer, .world-panel-close) { display: none; }
-/* The log as the match chat's: messages on the gutter, 12 px under the title, and what scrolls past
-   the title fades into the glass (a still mask, no line). */
+/* The log as the match chat's: messages on the gutter, below the title, and what scrolls past fades
+   into the glass (a still mask, no line). It keeps the panel's 8 px gap under the title, so the fade
+   ends below the title's letters, never on them (1440 x 900, 2026-12-19). */
 #online-world-chat-panel[data-desk='true'] .world-chat-list {
-  margin-top: -8px; padding: 12px 0 6px;
+  padding: 12px 0 6px;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12px); mask-image: linear-gradient(to bottom, transparent, #000 12px);
 }
 #online-world-chat-panel[data-desk='true'] .world-panel-title {

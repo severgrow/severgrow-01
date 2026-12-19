@@ -43,6 +43,9 @@
 .match-chat[data-desk='true'] .match-chat-head-keys{margin-top:-13px;}
 .match-chat[data-desk='true'] .match-chat-head h2{font:var(--dw-label,700 .6875rem/1.2 ui-monospace,monospace);letter-spacing:var(--dw-label-tracking,.2em);color:var(--instrument-muted,#e8ddc5b3);}
 .match-chat[data-desk='true'] .match-chat-log{padding:12px var(--dw-gutter,12px) 6px;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 12px);mask-image:linear-gradient(to bottom,transparent,#000 12px);}
+/* 8 px under the head, as the global chat's log keeps under its title: what scrolls past fades out
+   below the opponent's name, never on it (1440 x 900, 2026-12-19). */
+.match-chat[data-desk='true'] .match-chat-log{margin-top:8px;}
 .match-chat[data-desk='true'] .match-chat-foot{background:none;padding:6px var(--dw-gutter,12px) var(--dw-gutter,12px);}
 .match-chat-panel[hidden], .match-chat [hidden], #match-chat-toggle[hidden] {display:none!important;}
 .match-chat-head {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 8px 3px 16px;flex:none;background:#080a0a38;}

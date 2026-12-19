@@ -59,6 +59,16 @@ describe('desk window: one glass', () => {
     // goal the panes show, yours and the table's (2026-12-19: the pop-up gave way to the PACT window,
     // which shares these panes with the desk).
     expect(pact).toMatch(/\.pact-panes :is\(\.pp-goal, \.pc-goal\) \{[^}]*text-wrap: balance;/);
+    // YOUR PACT BESIDE THE TABLE (desktop pictures, 2026-12-19: at 1440 x 900 "TAKE 4 TURNS IN A ROW"
+    // read as four lines beside its plate, in a column a third of the window wide). While the two
+    // columns stand side by side, the plate sits over its goal, which then has the column's width.
+    const wide = pact.match(/@container dw-pane \(min-width: 521px\) \{([^]*?)\n\}/)?.[1] ?? '';
+    expect(wide).toMatch(/#pact-desk \.pp-line \{[^}]*grid-template-columns: minmax\(0, 1fr\);/);
+    // Its plate's band is a table row's inside height (44 - 2 x 4), centred: the two plates share a line.
+    expect(pact).toMatch(/#pact-window \.pact-row, #pact-desk \.pact-row \{[^}]*min-height: 44px;[^}]*padding: 4px 8px;/);
+    expect(wide).toMatch(/#pact-desk \.pp-line \{[^}]*grid-template-rows: 36px auto auto;/);
+    expect(wide).toMatch(/#pact-desk \.pp-line \.pact-plate \{[^}]*align-self: center;/);
+    expect(wide).toMatch(/#pact-desk \.pp-line \.pact-plate \{[^}]*grid-row: 1;/);
     const chat = strip(read('../src/online/chat/chat.css'));
     expect(chat).toMatch(/\.match-chat\[data-desk='true'\] \.match-chat-head h2\{font:var\(--dw-label/);
     expect(chat).toMatch(/\.match-chat\[data-desk='true'\] \.match-chat-panel\{[^}]*backdrop-filter:none;/);
@@ -67,9 +77,19 @@ describe('desk window: one glass', () => {
     expect(world).toMatch(/#online-world-chat-panel\[data-desk='true'\] \{[^}]*[^-]backdrop-filter: none !important;/);
     expect(world).toMatch(/#online-world-chat-panel\[data-desk='true'\] \.world-panel-title \{[^}]*font: var\(--dw-label/);
     expect(css).toMatch(/\.dw-pane \.go-world-title \{ font: var\(--dw-label\)/);
-    // Both chats' logs: messages on the gutter, 12 px under the title, scrolling out under a still fade.
+    // Both chats' logs: messages on the gutter, below the title, scrolling out under a still 12 px fade.
     expect(chat).toMatch(/\.match-chat\[data-desk='true'\] \.match-chat-log\{padding:12px var\(--dw-gutter,12px\) 6px;[^}]*mask-image:linear-gradient\(to bottom,transparent,#000 12px\);\}/);
     expect(world).toMatch(/#online-world-chat-panel\[data-desk='true'\] \.world-chat-list \{[^}]*padding: 12px 0 6px;[^}]*mask-image: linear-gradient\(to bottom, transparent, #000 12px\);/);
+    // THE TITLE KEEPS ITS LINE (desktop pictures, 2026-12-19: on a 1440 x 900 laptop the global chat's
+    // title shrank from 13 px to 9 px under a long log, and the log's first line sat on its letters).
+    // The head is a column-flex child with min-height 0, so it must not shrink.
+    expect(world).toMatch(/#online-world-chat-panel\[data-desk='true'\] \.world-chat-head \{[^}]*flex: none;/);
+    // ...and the log keeps the panes' 8 px below it: what scrolls past fades out under the title, not on
+    // its letters (the same day: it was pulled up 8 px, flush against the title).
+    expect(world).not.toMatch(/#online-world-chat-panel\[data-desk='true'\] \.world-chat-list \{[^}]*margin-top: -/);
+    // The match chat the same: its head ends 3 px under the opponent's name, so its log keeps 8 px
+    // more (at 1440 x 900 a scrolled message faded out against the name line, 2026-12-19).
+    expect(chat).toMatch(/\.match-chat\[data-desk='true'\] \.match-chat-log\{margin-top:8px;\}/);
   });
 
   it('keeps every key a 44 px target at least, and still at rest', () => {
@@ -95,8 +115,11 @@ describe('desk window: one glass', () => {
     expect(barFor({ kind: 'none' }, false, true)).toEqual({ line: DESK.planetHint, spoken: DESK.planetHint, key: null });
     // The finish card keeps its own hint whatever the world does.
     expect(barFor({ kind: 'none' }, false, false, false).line).toBe(barFor({ kind: 'none' }, false).line);
+    // ...in the mouse's words on a computer (desktop pictures, 2026-12-19: "TAP A TILE" under a mouse).
+    expect(barFor({ kind: 'none' }, false, false, true, true)).toEqual({ line: 'Click a tile', spoken: 'Click a tile', key: null });
+    expect(barFor({ kind: 'none' }, false, false, true, false).line).toBe('Tap a tile');
     const pane = read('../src/online/endgame-planet.ts');
-    expect(pane).toContain('barFor(tileOf(selected), armed !== null && armed === selected, inMatch, world !== null)');
+    expect(pane).toContain('barFor(tileOf(selected), armed !== null && armed === selected, inMatch, world !== null, mouseFirst())');
     expect(css).toMatch(/\.dw-pane \.go-world-note \{[^}]*font: var\(--dw-label\);[^}]*text-transform: uppercase;/);
   });
 

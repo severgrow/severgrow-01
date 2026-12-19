@@ -14,6 +14,7 @@
 // `(hover: hover) and (pointer: fine)`. Nothing runs while the pointer rests: two timers at most,
 // each started by a pointer event and finished by the next.
 import './desk-mouse.css';
+import { forMouse } from '../logic/mouse-words.js';
 
 /** Where a right-click keeps the browser's own menu. */
 export const KEEPS_BROWSER_MENU = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), a[href], .online-code';
@@ -25,7 +26,7 @@ export const TIP_HOSTS = '[title]:not([title=""]), [aria-keyshortcuts]';
 export const keyCap = (k: string): string => (k === 'Escape' ? 'Esc' : k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k);
 
 /** The game's words were written for a finger; a tooltip is only ever shown to a mouse. */
-export const forMouse = (words: string): string => words.replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click');
+export { forMouse };
 
 /** The tooltip's words and key caps, or null when there is nothing to say. */
 export const tipContent = (s: { title: string | null; label: string | null; keys: string | null }): { words: string; caps: string[] } | null => {
