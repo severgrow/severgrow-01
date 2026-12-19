@@ -53,6 +53,21 @@ const byHand = (run: PactRun, start: State, log: readonly Action[]): PactState =
   return ps;
 };
 
+/**
+ * The first match from `seed` on whose deal leaves me a moment to call (my turn, their plate still
+ * sealed): with some picks their plate turns over before my first turn, and then there is none.
+ */
+const callable = (seed: number, gold?: boolean, from = 0) => {
+  for (let g = seed; g < seed + 20; g++) {
+    const { start, log, states } = playOut(g);
+    const run = gold === undefined ? picked(g) : picked(g, undefined, gold);
+    const t = new PactTracker(run, start);
+    for (let n = from; n < log.length; n++)
+      if (states[n]!.turnPlayer === HUMAN && canCall(t.sync(log.slice(0, n)).ps, states[n]!, HUMAN)) return { start, log, states, run, t: new PactTracker(run, start), n };
+  }
+  throw new Error(`no callable match from seed ${seed}`);
+};
+
 describe('a PACT run', () => {
   it('deals the week\'s three from the seed, and the bot picks like the PACT bots do', () => {
     const run = newPactRun(1234, WEEK, 11);
@@ -154,12 +169,8 @@ describe('the tracker', () => {
   });
 
   it('Call It: only on your own turn, once, at a sealed plate; right burns it, wrong costs', () => {
-    const { start, log, states } = playOut(51);
-    const run = picked(51);
-    const t = new PactTracker(run, start);
-    // find a position where it is my turn and I may call
-    let n = 0;
-    while (states[n]!.turnPlayer !== HUMAN || !canCall(t.sync(log.slice(0, n)).ps, states[n]!, HUMAN)) n++;
+    // a position where it is my turn and I may call
+    const { start, log, run, t, n } = callable(51);
     t.sync(log.slice(0, n));
     expect(t.canCall(HUMAN)).toBe(true);
     expect(t.canCall(BOT)).toBe(false);
@@ -177,11 +188,7 @@ describe('the tracker', () => {
   });
 
   it('a right call burns the plate and pays its value', () => {
-    const { start, log, states } = playOut(52);
-    const run = picked(52, undefined, false);
-    const t = new PactTracker(run, start);
-    let n = 0;
-    while (states[n]!.turnPlayer !== HUMAN || !canCall(t.sync(log.slice(0, n)).ps, states[n]!, HUMAN)) n++;
+    const { log, run, t, n } = callable(52, false);
     t.sync(log.slice(0, n));
     const theirs = run.picks[1]!;
     const m = t.call(HUMAN, theirs.pact);
@@ -192,11 +199,8 @@ describe('the tracker', () => {
   });
 
   it('an undo past a call is impossible: the call stays at its place and the log can only grow from it', () => {
-    const { start, log, states } = playOut(53);
-    const run = picked(53);
-    const t = new PactTracker(run, start);
-    let n = 1; // a call after at least one move, so there is a move to take back
-    while (states[n]!.turnPlayer !== HUMAN || !canCall(t.sync(log.slice(0, n)).ps, states[n]!, HUMAN)) n++;
+    // a call after at least one move, so there is a move to take back
+    const { log, run, t, n } = callable(53, undefined, 1);
     t.sync(log.slice(0, n));
     t.call(HUMAN, run.offer[0]);
     expect(() => t.sync(log.slice(0, n - 1))).toThrow(/call/);

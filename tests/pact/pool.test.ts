@@ -4,11 +4,16 @@
 import { describe, expect, it } from 'vitest';
 import { PACTS, isPactId, pactById } from '../../src/pact/index.js';
 
+/** A goal or end pact that points at the other player: they can see it coming and deny it. */
+const facing = (p: (typeof PACTS)[number]): boolean => p.kind !== 'vow' && (p.tags.includes('attack') || p.tags.includes('centre'));
+/** A pact won by walling up your own home. */
+const homeWall = (p: (typeof PACTS)[number]): boolean => p.tags.includes('home') && p.tags.includes('defence');
+
 describe('the pact pool', () => {
-  // owner, 2026-12-17: cut the pacts where trying barely helps; "a pool of 18 is fine". The same rule
-  // later cut CROWN and OUTPOST (docs/PACT.md section 11), leaving 16.
-  it('has at least 16 pacts, at least four of each kind (so every kind can rest one a week)', () => {
-    expect(PACTS.length).toBeGreaterThanOrEqual(16);
+  // owner, 2026-12-17: cut the pacts where trying barely helps; "a pool of 18 is fine". Owner,
+  // 2026-12-18: keep only 4-5 vows (there were 8), so the pool is 15 (docs/PACT.md section 7).
+  it('has at least 15 pacts, at least four of each kind (so every kind can rest one a week)', () => {
+    expect(PACTS.length).toBeGreaterThanOrEqual(15);
     for (const k of ['goal', 'end', 'vow'] as const) expect(PACTS.filter((p) => p.kind === k).length, k).toBeGreaterThanOrEqual(4);
   });
 
@@ -38,5 +43,21 @@ describe('the pact pool', () => {
       if (p.kind === 'vow') expect(typeof p.broken).toBe('function');
       if (p.kind === 'end') expect(typeof p.held).toBe('function');
     }
+  });
+
+  // owner, 2026-12-18: "at least half the GOAL/END pacts must point at the opponent and be
+  // blockable ... Being denied by a player who has read you is a feature, not a reason to cut. Keep
+  // 4-5 vows, the most tempting ones. Fewer 'wall up your own home' pacts."
+  it('at least half the goal and end pacts point at the other player', () => {
+    const scored = PACTS.filter((p) => p.kind !== 'vow');
+    expect(scored.filter(facing).length * 2).toBeGreaterThanOrEqual(scored.length);
+    for (const k of ['goal', 'end'] as const) expect(PACTS.filter((p) => p.kind === k && facing(p)).length, k).toBeGreaterThanOrEqual(2);
+  });
+
+  it('four or five vows; at most two pacts that wall up your own home', () => {
+    const vows = PACTS.filter((p) => p.kind === 'vow').length;
+    expect(vows).toBeGreaterThanOrEqual(4);
+    expect(vows).toBeLessThanOrEqual(5);
+    expect(PACTS.filter(homeWall).map((p) => p.id).length).toBeLessThanOrEqual(2);
   });
 });

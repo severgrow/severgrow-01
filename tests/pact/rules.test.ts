@@ -1,6 +1,6 @@
 // PACT (docs/PACT.md, "The pool"): the rules of the pacts added or changed by the balance pass
-// (pact-0.3 to pact-0.7), each pinned on a small position read through the public ledger exactly
-// as a match reads it.
+// (pact-0.3 to pact-0.8), each pinned on a small position read through the public ledger exactly
+// as a match reads it. Homes on this board: P0 at -2,2 and P1 at 2,-2.
 import { describe, expect, it } from 'vitest';
 import { apply, createCards, newGame } from '../../src/engine/index.js';
 import type { Action, Card, Player, State } from '../../src/engine/index.js';
@@ -91,39 +91,11 @@ describe('the pact-0.3 pacts', () => {
     expect(vow('gentle').broken(after(s, grow(s, 5, '0,0'), { takes: PACT_NUMBERS.gentle }).L, s, 0)).toBe(true);
   });
 
-  it(`HUMBLE: holding more than ${PACT_NUMBERS.humble} gold hex at once breaks it`, () => {
-    const s = position({ tiles: { '-1,1': [0, 3], '-1,0': [0, 3] }, rich: ['-1,0', '0,0'], hand: [5, 6, 7] });
-    expect(vow('humble').broken(emptyLedger(), s, 0)).toBe(false);
-    expect(vow('humble').broken(after(s, grow(s, 5, '0,1')).L, s, 0)).toBe(false);
-    expect(vow('humble').broken(after(s, grow(s, 5, '0,0')).L, s, 0)).toBe(true);
-  });
-
   it(`LOW HAND: at most ${PACT_NUMBERS.lowHand} 9s put on the board; the next breaks it`, () => {
     const s = position({ tiles: { '-1,1': [0, 3] }, hand: [9, 8, 7] });
     expect(vow('low-hand').broken(after(s, grow(s, 9, '0,0'), { ninesPlaced: PACT_NUMBERS.lowHand - 1 }).L, s, 0)).toBe(false);
     expect(vow('low-hand').broken(after(s, grow(s, 9, '0,0'), { ninesPlaced: PACT_NUMBERS.lowHand }).L, s, 0)).toBe(true);
     expect(vow('low-hand').broken(after(s, grow(s, 8, '0,0'), { ninesPlaced: PACT_NUMBERS.lowHand }).L, s, 0)).toBe(false);
-  });
-
-  it(`HIGH HAND: putting a card below ${PACT_NUMBERS.highHand} on the board breaks it`, () => {
-    const s = position({ tiles: { '-1,1': [0, 3] }, hand: [2, 3, 7] });
-    expect(vow('high-hand').broken(after(s, grow(s, 2, '0,0')).L, s, 0)).toBe(true);
-    expect(vow('high-hand').broken(after(s, grow(s, 3, '0,0')).L, s, 0)).toBe(false);
-    expect(vow('high-hand').broken(emptyLedger(), s, 0)).toBe(false);
-  });
-
-  it(`MERCY: cut off at most ${PACT_NUMBERS.mercy} of their tiles; a take that cuts nothing costs nothing`, () => {
-    // their arm (1,-1)-(0,0)-(-1,0): taking (0,0) cuts (-1,0) off
-    const s = position({ tiles: { '-1,1': [0, 3], '0,0': [1, 1], '1,-1': [1, 1], '-1,0': [1, 1] }, hand: [5, 6, 7] });
-    const cut = after(s, grow(s, 5, '0,0'));
-    expect(cut.n.board['-1,0']).toBeNull();
-    expect(cut.L.cutsMade).toBe(1);
-    expect(vow('mercy').broken(cut.L, cut.n, 0)).toBe(false);
-    expect(vow('mercy').broken(after(s, grow(s, 5, '0,0'), { cutsMade: PACT_NUMBERS.mercy }).L, cut.n, 0)).toBe(true);
-    const plain = position({ tiles: { '-1,1': [0, 3], '0,0': [1, 1], '1,-1': [1, 1] }, hand: [5, 6, 7] });
-    const take = after(plain, grow(plain, 5, '0,0'), { cutsMade: PACT_NUMBERS.mercy });
-    expect(take.L.takes).toBe(1);
-    expect(vow('mercy').broken(take.L, take.n, 0)).toBe(false);
   });
 
   it(`HARDWOOD: at least ${PACT_NUMBERS.hardwoodTiles} tiles, none below ${PACT_NUMBERS.hardwood}`, () => {
@@ -133,5 +105,64 @@ describe('the pact-0.3 pacts', () => {
     const four = { ...tiles };
     delete four['-1,0'];
     expect(end('hardwood').held(emptyLedger(), position({ tiles: four, hand: [5] }), 0)).toBe(false);
+  });
+});
+
+// owner, 2026-12-18: at least half the goals and end pacts point at the other player and can be
+// blocked by them. These are the ones pact-0.8 added.
+describe('the pact-0.8 pacts that point at the other player', () => {
+  it(`TOPPLE: take their highest tile on the board ${PACT_NUMBERS.topTakes} times; a lower take does not count`, () => {
+    // their arm from home: 1,-1 (1) - 0,0 (4, their highest) - -1,0 (2)
+    const s = position({ tiles: { '-1,1': [0, 3], '1,-1': [1, 1], '0,0': [1, 4], '-1,0': [1, 2] }, hand: [5, 6, 7] });
+    const top = after(s, grow(s, 5, '0,0'));
+    expect(top.L.takes).toBe(1);
+    expect(top.L.topTakes).toBe(1);
+    expect(goal('topple').met(top.L, top.n, 0)).toBe(1 >= PACT_NUMBERS.topTakes);
+    const low = after(s, grow(s, 5, '-1,0'));
+    expect(low.L.takes).toBe(1);
+    expect(low.L.topTakes).toBe(0);
+    const second = after(s, grow(s, 5, '0,0'), { topTakes: PACT_NUMBERS.topTakes - 1 });
+    expect(goal('topple').met(second.L, second.n, 0)).toBe(true);
+    expect(goal('topple').met(after(s, grow(s, 5, '-1,0'), { topTakes: PACT_NUMBERS.topTakes - 1 }).L, s, 0)).toBe(false);
+    // a tie for their highest counts too
+    const tie = position({ tiles: { '-1,1': [0, 3], '1,-1': [1, 4], '0,0': [1, 4] }, hand: [5, 6, 7] });
+    expect(after(tie, grow(tie, 5, '0,0')).L.topTakes).toBe(1);
+  });
+
+  it(`BREACH: ${PACT_NUMBERS.breach} of your tiles at once on the open cells next to their home`, () => {
+    // a chain from home to their door: 1,-1, 1,-2 and 2,-3 already touch their home
+    const tiles: Record<string, [Player, number]> = { '-1,1': [0, 3], '0,0': [0, 3], '1,-1': [0, 3], '1,-2': [0, 3], '2,-3': [0, 3] };
+    const s = position({ tiles, hand: [5, 6, 7] });
+    expect(goal('breach').progress(emptyLedger(), s, 0)).toEqual({ have: Math.min(3, PACT_NUMBERS.breach), need: PACT_NUMBERS.breach });
+    const a = after(s, grow(s, 5, '2,-1'));
+    expect(a.L.theirRingMax).toBe(4);
+    expect(goal('breach').met(a.L, a.n, 0)).toBe(4 >= PACT_NUMBERS.breach);
+    const wide = after(s, grow(s, 5, '1,0'));
+    expect(wide.L.theirRingMax).toBe(3);
+    expect(goal('breach').met(wide.L, wide.n, 0)).toBe(3 >= PACT_NUMBERS.breach);
+  });
+
+  it(`DOORSTEP: at the end, ${PACT_NUMBERS.doorstep} of your tiles next to their home`, () => {
+    const chain: Record<string, [Player, number]> = { '-1,1': [0, 3], '0,0': [0, 3] };
+    expect(end('doorstep').held(emptyLedger(), position({ tiles: { ...chain, '1,-1': [0, 3] }, hand: [5] }), 0)).toBe(true);
+    expect(end('doorstep').held(emptyLedger(), position({ tiles: chain, hand: [5] }), 0)).toBe(false);
+    // their own tile on that cell does not count for you
+    expect(end('doorstep').held(emptyLedger(), position({ tiles: { ...chain, '1,-1': [1, 3] }, hand: [5] }), 0)).toBe(false);
+    expect(end('doorstep').progress(emptyLedger(), position({ tiles: chain, hand: [5] }), 0)).toEqual({ have: 0, need: PACT_NUMBERS.doorstep });
+  });
+
+  it(`CROWN: at the end, the centre and ${PACT_NUMBERS.crownAround} of the cells around it`, () => {
+    const around: Record<string, [Player, number]> = { '-1,1': [0, 3], '-1,0': [0, 3], '0,1': [0, 3] };
+    const crowned = position({ tiles: { ...around, '0,0': [0, 3] }, hand: [5] });
+    expect(end('crown').held(emptyLedger(), crowned, 0)).toBe(true);
+    expect(end('crown').progress(emptyLedger(), crowned, 0)).toEqual({ have: 1 + PACT_NUMBERS.crownAround, need: 1 + PACT_NUMBERS.crownAround });
+    // the ring without the centre, or the centre with too few around it, is not a crown
+    const ringOnly = position({ tiles: { ...around, '1,-1': [0, 3] }, hand: [5] });
+    expect(end('crown').held(emptyLedger(), ringOnly, 0)).toBe(false);
+    expect(end('crown').progress(emptyLedger(), ringOnly, 0)).toEqual({ have: PACT_NUMBERS.crownAround, need: 1 + PACT_NUMBERS.crownAround });
+    const thin = position({ tiles: { '-1,1': [0, 3], '0,0': [0, 3] }, hand: [5] });
+    expect(end('crown').held(emptyLedger(), thin, 0)).toBe(false);
+    // their tile on the centre denies it
+    expect(end('crown').held(emptyLedger(), position({ tiles: { ...around, '0,0': [1, 3] }, hand: [5] }), 0)).toBe(false);
   });
 });

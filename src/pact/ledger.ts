@@ -7,7 +7,7 @@ import type { SeatLedger } from './types.js';
 
 export const emptyLedger = (): SeatLedger => ({
   turns: 0, blooms: 0, bloomMax: 0, bloomTurn: 0, bloomsThatTurn: 0, twinBloom: false, firstBloomTurn: null,
-  strengthens: 0, bombs: 0, blasts: 0, takes: 0, goldTakes: 0, takeStreak: 0, lastTakeTurn: 0, bestTakeStreak: 0, farthestPlaced: 0, centreRun: 0, centreBest: 0, goldHeldMax: 0, tilesMax: 0, theirSideMax: 0, ringClosed: false, ringClosedTurn: null, ninesPlaced: 0, lowestCardPlayed: 0, cutsMade: 0, mostCutInOneMove: 0, firstHitTurn: null, tilesLost: 0,
+  strengthens: 0, bombs: 0, blasts: 0, takes: 0, goldTakes: 0, takeStreak: 0, lastTakeTurn: 0, bestTakeStreak: 0, farthestPlaced: 0, centreRun: 0, centreBest: 0, goldHeldMax: 0, tilesMax: 0, theirSideMax: 0, ringClosed: false, ringClosedTurn: null, ninesPlaced: 0, lowestCardPlayed: 0, cutsMade: 0, mostCutInOneMove: 0, topTakes: 0, theirRingMax: 0, firstHitTurn: null, tilesLost: 0,
   goldInOneMove: 0, goldClaimed: 0, throwPileDraws: 0, highestCardPlayed: 0, highestThrown: 0,
 });
 
@@ -40,6 +40,10 @@ export const stepLedger = (ledger: readonly [SeatLedger, SeatLedger], before: St
   me.turns = Math.max(me.turns, turn);
   let cut = 0; // their tiles this move removed or took
   let gold = 0; // gold hexes this move newly claimed
+  const them = other(p);
+  // their highest strength on the board the moment before the move: taking a tile of it is a top take
+  let top = 0;
+  for (const [, st] of tilesOf(before, them)) top = Math.max(top, st);
   const hit = () => {
     if (me.firstHitTurn === null) me.firstHitTurn = turn;
   };
@@ -86,6 +90,7 @@ export const stepLedger = (ledger: readonly [SeatLedger, SeatLedger], before: St
           me.bestTakeStreak = Math.max(me.bestTakeStreak, me.takeStreak);
         }
         L[e.oldOwner].tilesLost++;
+        if (e.oldOwner === them && e.oldStrength === top) me.topTakes++;
         cut++;
         hit();
         break;
@@ -123,6 +128,7 @@ export const stepLedger = (ledger: readonly [SeatLedger, SeatLedger], before: St
   const ownHome = homeCoord(p, after.config);
   const theirHome = homeCoord(other(p), after.config);
   me.theirSideMax = Math.max(me.theirSideMax, mine.filter(([k]) => hexDistance(parseKey(k), theirHome) < hexDistance(parseKey(k), ownHome)).length);
+  me.theirRingMax = Math.max(me.theirRingMax, ringKeys(after, them).filter((k) => after.board[k]?.owner === p).length);
   if (ringKeys(after, p).every((k) => after.board[k]?.owner === p)) {
     me.ringClosed = true;
     me.ringClosedTurn ??= turn;

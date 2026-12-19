@@ -58,7 +58,7 @@ describe('PACT look: words and stakes', () => {
 });
 
 describe('PACT look: the table and the calls (2026-12-18 player pass)', () => {
-  const OFFER = ['hearth', 'stronghold', 'high-hand'] as const;
+  const OFFER = ['hearth', 'bastion', 'low-hand'] as const;
 
   it('lists the three pacts on the table in plain words: name, goal, kind and what it pays', () => {
     const rows = tableRows(OFFER, new Set(), null);
@@ -73,11 +73,11 @@ describe('PACT look: the table and the calls (2026-12-18 player pass)', () => {
   });
 
   it('marks a pact their sealed plate cannot be (done in plain sight, or my wrong call) as RULED OUT', () => {
-    const rows = tableRows(OFFER, new Set(['hearth']), 'high-hand');
+    const rows = tableRows(OFFER, new Set(['hearth']), 'low-hand');
     expect(rows.map((r) => [r.id, r.out, r.note])).toEqual([
       ['hearth', true, 'RULED OUT'],
-      ['stronghold', false, `AT THE END ${signed(pactById('stronghold').value)}`],
-      ['high-hand', true, 'YOU CALLED'],
+      ['bastion', false, `AT THE END ${signed(pactById('bastion').value)}`],
+      ['low-hand', true, 'YOU CALLED'],
     ]);
   });
 

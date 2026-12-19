@@ -1,6 +1,6 @@
 // PACT bots (docs/PACT.md section 12): when a bot plays Call It, and what it names. At the start of
 // its own turn it reads the other seat's sealed plate (read.ts); once one pact on the table is sure
-// enough it names it, and "enough" falls as the match runs on (CALL_SCHEDULE). Each rival keeps its
+// enough it names it (CALL_SCHEDULE: a strong read, not a guess). Each rival keeps its
 // character: Strangler Fig calls sooner on less, Night Bloom waits to be surer. It only ever sees
 // what a person sees.
 import { ownTurnOf } from '../../pact/index.js';
@@ -28,14 +28,15 @@ export type CallSeen = {
 export type CallSchedule = { from: number; sure: number; step?: number; floor?: number };
 
 /**
- * THE SHIPPED SCHEDULE (owner, 2026-12-18: "the bot never calls"). The trainer's line (from own turn
- * 4, 90% sure) was measured against bots chasing their own pacts; a person who plays less to their
- * pact shows less, and the line rarely came (calls in 52-63% of matches against a pact-blind player,
- * none when their goal turned over early). Starting a turn sooner and a little lower, then lowering
- * the bar as the match runs on, the bots call in 78-85% of those matches (93-100% against
- * themselves, right 73-81%); the floor stays above a coin toss between two (a call pays V x (2p - 1)).
+ * THE SHIPPED SCHEDULE (owner, 2026-12-18: "Call It in about half of matches, only on a strong read,
+ * so a call feels like an event"). From own turn 5, and only when one pact is 97% likely; the bar
+ * never falls. The reader is often 90% sure early and wrong, so the old falling bar (from turn 3 at
+ * 85%, down to 55%) called in 88-98% of matches between bots and was right only 58-71% of the time.
+ * Measured on the pact-0.8 pool (.tmp-probe/call-policy.ts, 40 matches per bot against itself, 60
+ * against a pact-blind player): calls in 38-73% of matches between bots (bot 9: 60%, Ironwood 55%,
+ * Strangler Fig 73%, Night Bloom 38%), right 66-79%; against a pact-blind player 22-43%.
  */
-export const CALL_SCHEDULE: CallSchedule = { from: 3, sure: 0.85, step: 0.06, floor: 0.55 };
+export const CALL_SCHEDULE: CallSchedule = { from: 5, sure: 0.97 };
 
 /** How sure the bot must be at this own turn. */
 export const sureNeeded = (rule: CallSchedule, turn: number): number =>

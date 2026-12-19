@@ -115,7 +115,11 @@ describe('the week and the deal', () => {
     }
   });
 
-  it('look-alike pacts share a table as rarely as those shares allow: about three deals in four look different', () => {
+  // pact-0.7 dealt about three tables in four that look different. The owner's pact-0.8 pool
+  // (2026-12-18: at least half the goal and end pacts point at the other player) has more pacts
+  // that attack, and attacks look alike on the board (src/pact/lookalike.ts): no fair deal now
+  // passes 66% (every pact keeping its even share), and this one reaches 65%.
+  it('look-alike pacts share a table as rarely as those shares allow: about two deals in three look different', () => {
     let dealt = 0;
     let even = 0;
     for (let w = 1; w <= 52; w++) {
@@ -125,7 +129,7 @@ describe('the week and the deal', () => {
       dealt += tables.reduce((sum, t, i) => sum + (alikeIn(t) === 0 ? weights[i]! : 0), 0) / total / 52;
       even += tables.filter((t) => alikeIn(t) === 0).length / tables.length / 52; // a plain even draw
     }
-    expect(dealt).toBeGreaterThan(0.7);
+    expect(dealt).toBeGreaterThan(0.62);
     expect(dealt - even).toBeGreaterThan(0.1);
   });
 

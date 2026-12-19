@@ -7,7 +7,7 @@ import { botSeed, decideLevelAction } from '../../src/bots/levels.js';
 import type { BotLevel } from '../../src/bots/levels.js';
 import { pactAction, stateFromView } from '../../src/bots/pact/play.js';
 import type { PactSeen } from '../../src/bots/pact/play.js';
-import { emptyLedger, stepLedger } from '../../src/pact/index.js';
+import { emptyLedger, ownTurnOf, pactById, stepLedger } from '../../src/pact/index.js';
 import type { PactPick, PactStatus, SeatLedger } from '../../src/pact/index.js';
 
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
@@ -94,8 +94,8 @@ describe('PACT bots play their own bot', () => {
   });
 
   it('chasing changes its play, and the same pick plays the same game', () => {
-    const a = play(12, 10, { pact: 'stronghold', gold: true });
-    const b = play(12, 10, { pact: 'stronghold', gold: true });
+    const a = play(12, 10, { pact: 'bastion', gold: true });
+    const b = play(12, 10, { pact: 'bastion', gold: true });
     expect(a).toEqual(b);
     let s = newMatch(12);
     const free: Action[] = [];
@@ -107,3 +107,64 @@ describe('PACT bots play their own bot', () => {
     expect(a).not.toEqual(free);
   });
 });
+
+// owner, 2026-12-18: "an occasional bluff". A bluffing bot also plays toward a decoy (another pact on
+// the table) up to its own turn `until`, so its early play reads like the wrong plate.
+describe('PACT bots bluff', () => {
+  const look = (seed: number, level: BotLevel, pick: PactPick, f: (s: State, seen: PactSeen, bs: number) => void) =>
+    play(seed, level, pick, (s, seen, i) => f(s, seen, botSeed(s.seed, level, s.turnNumber, i)));
+
+  it('plays toward the decoy until its own turn `until`, then exactly as without the bluff', () => {
+    for (const [level, pick, decoy] of [[11, { pact: 'invader', gold: false }, 'hearth'], [12, { pact: 'hardwood', gold: true }, 'crown']] as const) {
+      let differs = 0;
+      let later = 0;
+      look(21 + level, level, pick, (s, seen, bs) => {
+        const plain = pactAction(viewFor(s, 0), level, bs, seen);
+        const b = pactAction(viewFor(s, 0), level, bs, { ...seen, bluff: { decoy, until: 3 } });
+        if (ownTurnOf(s, 0) <= 3) differs += JSON.stringify(b) === JSON.stringify(plain) ? 0 : 1;
+        else {
+          expect(b).toEqual(plain);
+          later++;
+        }
+      });
+      expect(differs, `${level} ${pick.pact}`).toBeGreaterThan(0);
+      expect(later).toBeGreaterThan(10);
+    }
+  });
+
+  it('a decoy already met in plain sight, or its own pact as the decoy, is no bluff at all', () => {
+    look(33, 9, { pact: 'invader', gold: false }, (s, seen, bs) => {
+      if (ownTurnOf(s, 0) > 3) return;
+      const L = seen.ledgers;
+      const met: PactSeen = { ...seen, ledgers: [{ ...L[0], ringClosed: true, ringClosedTurn: 1 }, L[1]] };
+      expect(pactAction(viewFor(s, 0), 9, bs, { ...met, bluff: { decoy: 'hearth', until: 4 } })).toEqual(pactAction(viewFor(s, 0), 9, bs, met));
+      expect(pactAction(viewFor(s, 0), 9, bs, { ...seen, bluff: { decoy: 'invader', until: 4 } })).toEqual(pactAction(viewFor(s, 0), 9, bs, seen));
+    });
+  });
+
+  it('its own vow keeps its full weight: a bluff toward taking never breaks TRUCE where plain play keeps it', () => {
+    const truce = pactById('truce');
+    if (truce.kind !== 'vow') throw new Error('truce');
+    let kept = 0;
+    for (const level of [9, 10, 11, 12] as const)
+      for (const seed of [3, 4, 5]) {
+        const broken = (bluff: { decoy: string; until: number } | null): boolean => {
+          let s = newMatch(seed);
+          let L: [SeatLedger, SeatLedger] = [emptyLedger(), emptyLedger()];
+          for (let i = 0; s.phase !== 'GAME_OVER' && i < 400 && ownTurnOf(s, 0) <= 4; i++) {
+            const bs = botSeed(s.seed, level, s.turnNumber, i);
+            const a = s.actor === 0 ? pactAction(viewFor(s, 0), level, bs, { ...seenFor(s, { pact: 'truce', gold: false }, 'sealed', L), bluff }) : decideLevelAction(viewFor(s, 1), level, bs).action;
+            const n = apply(s, a);
+            L = stepLedger(L, s, a, n);
+            s = n;
+          }
+          return truce.broken(L[0], s, 0);
+        };
+        if (broken(null)) continue;
+        kept++;
+        expect(broken({ decoy: 'onslaught', until: 4 }), `${level} seed ${seed}`).toBe(false);
+      }
+    expect(kept).toBeGreaterThanOrEqual(5);
+  });
+});
+

@@ -74,6 +74,13 @@ export type SeatLedger = {
   cutsMade: number;
   /** Their tiles removed by one move of this seat: overgrown, bombed, blasted and cut off. */
   mostCutInOneMove: number;
+  /**
+   * Tiles of theirs this seat has taken while each was at their highest strength on the board, the
+   * moment before the move (ties count; a 9 can never be taken, so their 9s guard the rest).
+   */
+  topTakes: number;
+  /** Most of this seat's tiles at once on the open cells next to their home. */
+  theirRingMax: number;
   /** Own turn this seat first removed or took a tile of theirs (null: never). */
   firstHitTurn: number | null;
   /** This seat's tiles lost to the other side (taken, bombed, blasted, cut off). */

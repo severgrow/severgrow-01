@@ -7,12 +7,12 @@
 // agree with the rules.
 import { botSeed } from '../../../src/bots/levels.js';
 import type { BotLevel } from '../../../src/bots/levels.js';
-import { pactPick } from '../../../src/bots/pact/index.js';
+import { pactBluff, pactPick } from '../../../src/bots/pact/index.js';
 import type { CallSeen, PactSeen } from '../../../src/bots/pact/index.js';
 import { apply } from '../../../src/engine/index.js';
 import type { Action, Player, State } from '../../../src/engine/index.js';
 import {
-  callIt, canCall as rulesCanCall, dealOffer, newPact, observe, pickPact, plateFor, platePoints, weekKeyOf,
+  callIt, canCall as rulesCanCall, dealOffer, isPactId, newPact, observe, pickPact, plateFor, platePoints, weekKeyOf,
 } from '../../../src/pact/index.js';
 import type { PactEnding, PactPick, PactState, WeekKey } from '../../../src/pact/index.js';
 import { HARD_TOP_ROTATION } from '../logic/difficulty.js';
@@ -62,12 +62,18 @@ export const humanPick = (run: PactRun, pact: string, gold: boolean): PactRun =>
 /** The bot's secret pick (seat 1), the way the PACT bots pick (src/bots/pact/pick.ts). */
 export const botPick = (run: PactRun): PactRun => checkedPick(run, 1, pactPick(run.bot, run.offer, botSeed(run.seed, run.bot, 0, 1001)));
 
+/**
+ * The bot's bluff (its own secret: it opens playing like another pact on the table, or not), rebuilt
+ * from the run's seed whenever it is needed, so a reload keeps it without saving it.
+ */
+export const botBluff = (run: PactRun) => (run.picks[1] ? pactBluff(run.bot, run.offer, run.picks[1], botSeed(run.seed, run.bot, 0, 1002)) : null);
+
 /** A loaded value is a run this build can continue. */
 export const isPactRun = (x: unknown): x is PactRun => {
   if (!x || typeof x !== 'object') return false;
   const r = x as Partial<PactRun>;
   return r.v === PACT_RUN_VERSION && Number.isSafeInteger(r.seed) && typeof r.week === 'string' && typeof r.bot === 'number' &&
-    Array.isArray(r.offer) && r.offer.length === 3 && r.offer.every((id) => typeof id === 'string') &&
+    Array.isArray(r.offer) && r.offer.length === 3 && r.offer.every((id) => typeof id === 'string' && isPactId(id)) &&
     Array.isArray(r.picks) && r.picks.length === 2 && Array.isArray(r.calls);
 };
 
@@ -208,6 +214,7 @@ export class PactTracker {
       deckStart: this.start.deck.length,
       startingPlayer: this.start.startingPlayer ?? 0,
       deckFinal: s.deckFinal ?? null,
+      bluff: seat === 1 ? botBluff(this.run) : null,
     };
   }
 

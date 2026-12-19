@@ -17,7 +17,7 @@ import type { Scored, Weights } from '../GreedyBot.js';
 import { NEVER } from '../tactics.js';
 import { configFor, decideLevelAction, decideWithConfig } from '../levels.js';
 import type { BotLevel, LevelConfig } from '../levels.js';
-import { PACT_NUMBERS as N, pactById, ringKeys, stepLedger, tilesOf } from '../../pact/index.js';
+import { CENTRE_KEY, PACT_NUMBERS as N, aroundCentre, pactById, ringKeys, stepLedger, tilesOf } from '../../pact/index.js';
 import type { PactDef, PactPick, PactStatus, SeatLedger } from '../../pact/index.js';
 
 /** What a pact bot knows besides its View: its own pick and the public pact facts. */
@@ -34,6 +34,12 @@ export type PactSeen = {
   startingPlayer: Player;
   /** The deck's final turns, when they have begun (public). */
   deckFinal: State['deckFinal'];
+  /**
+   * A bluff (the bot's own secret, `pactBluff` in pick.ts): up to its own turn `until` it also plays
+   * towards `decoy`, one of the other pacts on the table, and only lightly towards its own, so its
+   * early play reads like the wrong plate. Its own vow is never broken for a bluff.
+   */
+  bluff?: { decoy: string; until: number } | null;
 };
 
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
@@ -79,7 +85,6 @@ export const stateFromView = (v: View, seen: Pick<PactSeen, 'startingPlayer' | '
 export const stakeOf = (def: PactDef, gold: boolean): number => def.value * (gold ? 3 : 1);
 
 const ownTurn = (s: State, seat: Player) => Math.floor((s.turnNumber + (seat === (s.startingPlayer ?? 0) ? 1 : 0)) / 2);
-const homeDist = (s: State, seat: Player, k: string) => hexDistance(parseKey(k), homeCoord(seat, s.config));
 
 /**
  * How close the seat is to its pact, 0..1 (1 = done / held). Public facts only: the ledger and the
@@ -87,34 +92,36 @@ const homeDist = (s: State, seat: Player, k: string) => hexDistance(parseKey(k),
  */
 export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): number => {
   const tiles = tilesOf(s, seat);
+  const them = other(seat);
+  const inTheirRing = () => ringKeys(s, them).filter((k) => s.board[k]?.owner === seat).length;
   switch (id) {
     case 'harden': return clamp01(me.strengthens / N.harden);
     case 'gentle': return 1 - me.takes / (N.gentle + 1);
-    case 'mercy': return 1 - me.cutsMade / (N.mercy + 1);
     case 'low-hand': return 1 - me.ninesPlaced / (N.lowHand + 1);
     case 'invader': {
       const own = homeCoord(seat, s.config);
-      const theirs = homeCoord(other(seat), s.config);
+      const theirs = homeCoord(them, s.config);
       return clamp01(tiles.filter(([k]) => hexDistance(parseKey(k), theirs) < hexDistance(parseKey(k), own)).length / N.invader);
+    }
+    case 'topple': return clamp01(me.topTakes / N.topTakes);
+    case 'breach': return clamp01(inTheirRing() / N.breach);
+    case 'doorstep': return clamp01(inTheirRing() / N.doorstep);
+    case 'crown': {
+      const around = aroundCentre(s).filter((k) => s.board[k]?.owner === seat).length;
+      return 0.5 * (s.board[CENTRE_KEY]?.owner === seat ? 1 : 0) + 0.5 * clamp01(around / N.crownAround);
     }
     case 'hardwood': {
       const low = tiles.filter(([, st]) => st < N.hardwood).length;
       return 0.5 * clamp01((tiles.length - low) / N.hardwoodTiles) + 0.5 * (low === 0 ? 1 : clamp01(1 - low / 3));
     }
-    case 'hearth':
-    case 'stronghold': {
+    case 'hearth': {
       // past its turn, HEARTH can no longer be met: nothing left to steer for
-      if (id === 'hearth' && me.ringClosedTurn === null && ownTurn(s, seat) > N.hearthBy) return 0;
+      if (me.ringClosedTurn === null && ownTurn(s, seat) > N.hearthBy) return 0;
       const ring = ringKeys(s, seat);
       return ring.length ? ring.filter((k) => s.board[k]?.owner === seat).length / ring.length : 1;
     }
     case 'onslaught': return me.lastTakeTurn >= ownTurn(s, seat) - 1 ? clamp01(me.takeStreak / N.streak) : 0;
     case 'bastion': return clamp01(ringKeys(s, seat).filter((k) => s.board[k]?.owner === seat && s.board[k]!.strength >= N.guardStrength).length / N.guards);
-    case 'tight-knot': {
-      const out = tiles.filter(([k]) => homeDist(s, seat, k) > N.knot).length;
-      const inside = tiles.length - out;
-      return 0.5 * clamp01(inside / N.knotTiles) + 0.5 * (out === 0 ? 1 : clamp01(1 - out / 3));
-    }
     default: return 0;
   }
 };
@@ -123,27 +130,31 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
 export const handShapeOf = (id: string, hand: readonly Card[]): number => {
   const suited = hand.filter((c) => c.suit !== null);
   switch (id) {
-    case 'onslaught': return clamp01(suited.filter((c) => c.rank >= 7).length / 3);
+    case 'onslaught':
+    case 'topple': return clamp01(suited.filter((c) => c.rank >= 7).length / 3);
     case 'harden':
     case 'bastion': return clamp01(suited.filter((c) => c.rank >= N.guardStrength).length / 3);
     case 'hardwood': return clamp01(suited.filter((c) => c.rank >= N.hardwood).length / 5) - 0.2 * suited.filter((c) => c.rank < N.hardwood).length;
-    case 'high-hand': return clamp01(suited.filter((c) => c.rank >= N.highHand).length / 5) - 0.2 * suited.filter((c) => c.rank < N.highHand).length;
     default: return 0;
   }
 };
 
 /** Pacts that change how much the bot cares about its weak spots or the other side's. */
 const weightsFor = (id: string): Weights => {
-  if (id === 'stronghold' || id === 'tight-knot' || id === 'bastion' || id === 'hearth') return { ...WEIGHTS, exposure: WEIGHTS.exposure * 2.5 };
-  if (id === 'invader' || id === 'onslaught') return { ...WEIGHTS, pressure: WEIGHTS.pressure * 3 };
+  if (id === 'bastion' || id === 'hearth') return { ...WEIGHTS, exposure: WEIGHTS.exposure * 2.5 };
+  if (ATTACK_PACTS.has(id)) return { ...WEIGHTS, pressure: WEIGHTS.pressure * 3 };
   return WEIGHTS;
 };
+/** The pacts that point at the other player: the bot leans on their weak spots. */
+const ATTACK_PACTS = new Set(['invader', 'onslaught', 'topple', 'breach', 'doorstep']);
 
 /** Pacts that need Blooms the quick shortlist may leave out (a long reach onto their side). */
-const BLOOM_PACTS = new Set(['invader']);
+const BLOOM_PACTS = new Set(['invader', 'breach']);
 
 const SHAPE_W = 0.35;
 const HAND_W = 0.3;
+/** While bluffing, how much of its own goal or end pact the bot still plays for. */
+export const BLUFF_OWN = 0.35;
 
 /** The bot's knobs while it holds a pact: the defensive pacts care more about weak spots, the attacking ones about theirs. */
 const tuneFor = (id: string, c: LevelConfig): LevelConfig => {
@@ -183,16 +194,32 @@ export const pactAction = (v: View, level: BotLevel, seed: number, seen: PactSee
   const hand0 = handShapeOf(def.id, v.hand);
   const late = clamp01(1 - v.deckCount / Math.max(1, seen.deckStart));
   const endW = 0.35 + 0.65 * late;
+  const ownNow = ownTurn(s, seat);
+  const decoy = live && seen.bluff && ownNow <= seen.bluff.until && seen.bluff.decoy !== def.id ? pactById(seen.bluff.decoy) : null;
+  // a decoy already met or broken in plain sight is ruled out for any reader: nothing left to fake
+  const bluff = decoy && !(decoy.kind === 'goal' && decoy.met(me, s, seat)) && !(decoy.kind === 'vow' && decoy.broken(me, s, seat)) ? decoy : null;
+  /** What a move is worth to one pact at one stake (`real`: its own plate, whose goal it may meet). */
+  const termOf = (d: PactDef, st: number, after: State, L: SeatLedger, real: boolean): number => {
+    const shape0d = d === def ? shape0 : shapeOf(d.id, me, s, seat);
+    if (d.kind === 'goal') {
+      // a decoy goal is never met: an unpunched met goal would show the bluff (it would be ruled out)
+      if (d.met(L, after, seat)) return real ? st * 0.9 : -st;
+      return SHAPE_W * st * (shapeOf(d.id, L, after, seat) - shape0d);
+    }
+    if (d.kind === 'vow') return d.broken(L, after, seat) ? -st : SHAPE_W * st * (shapeOf(d.id, L, after, seat) - shape0d);
+    const held = (d.held(L, after, seat) ? 1 : 0) - (d.held(me, s, seat) ? 1 : 0);
+    return endW * st * (0.5 * held + 0.5 * (shapeOf(d.id, L, after, seat) - shape0d));
+  };
   const term = (a: Action): number => {
     if (a.t === 'Draw' && a.from === 'deck') return 0; // the card is unknown until drawn
     const after = apply(s, a);
     const L = stepLedger(ledgers, s, a, after)[seat];
-    let x = 0;
-    if (def.kind === 'goal') x += def.met(L, after, seat) ? stake * 0.9 : SHAPE_W * stake * (shapeOf(def.id, L, after, seat) - shape0);
-    else if (def.kind === 'vow') x += def.broken(L, after, seat) ? -stake : SHAPE_W * stake * (shapeOf(def.id, L, after, seat) - shape0);
-    else {
-      const held = (def.held(L, after, seat) ? 1 : 0) - (def.held(me, s, seat) ? 1 : 0);
-      x += endW * stake * (0.5 * held + 0.5 * (shapeOf(def.id, L, after, seat) - shape0));
+    let x = termOf(def, stake, after, L, true);
+    // bluffing: its own goal or end pact only lightly, the decoy fully. Its own vow keeps its full
+    // weight, and a move that meets its own goal is still taken (a punched plate ends the bluff)
+    if (bluff) {
+      const full = def.kind === 'vow' || (def.kind === 'goal' && def.met(L, after, seat));
+      x = (full ? x : BLUFF_OWN * x) + termOf(bluff, bluff.value, after, L, false);
     }
     const hand = handAfter(v, a);
     if (hand) x += HAND_W * stake * (handShapeOf(def.id, hand) - hand0);

@@ -24,7 +24,7 @@ const done = (status: string) => status === 'punched' || status === 'kept';
 
 /**
  * The difficulty band a pact's value promises (the brief: easy 50-60%, harder 30-40%, hardest
- * 15-20%), at the doubled values of pact-0.7 (6, 8, 10; 7 and 9 sit between).
+ * 15-20%), at the doubled values of pact-0.7 and on (6, 8, 10; 7 and 9 sit between).
  */
 export const BAND: Record<number, [number, number]> = { 6: [0.5, 0.6], 7: [0.4, 0.5], 8: [0.3, 0.4], 9: [0.2, 0.3], 10: [0.15, 0.2] };
 /** The value whose band a completion rate falls in (or the nearest). */
@@ -42,7 +42,7 @@ const offersWith = (id: string, allowed: (ids: string[]) => boolean = () => true
   for (const a of PACTS.filter((p) => p.kind === k1)) for (const b of PACTS.filter((p) => p.kind === k2)) if (allowed([id, a.id, b.id])) out.push([id, a.id, b.id]);
   return out;
 };
-/** What a caller may name: a gold plate is never a vow (pact-0.7), so a gold plate leaves two. */
+/** What a caller may name: a gold plate is never a vow (since pact-0.7), so a gold plate leaves two. */
 const nameable = (offer: readonly string[], gold: boolean) => offer.filter((q) => !gold || pactById(q).kind !== 'vow');
 
 type Model = { counts: Map<string, number>; totals: Map<string, number>; card: number[] };

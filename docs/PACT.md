@@ -3,8 +3,9 @@
 PACT is a separate duel mode played on top of an unchanged FUTASAKU match. `docs/SPEC.md` still
 decides every move, every score and every normal ending; this file only adds the pact layer. Code:
 `src/pact/` (pure, deterministic, no clocks or randomness; checked by `tests/hygiene-pure.test.ts`).
-Tests: `tests/pact/`. Rules version: `pact-0.7` (`PACT_RULES_VERSION`). The pool was tuned by the
-balance pass (Phase 1b, section 11) and reworked on the owner's decisions of 2026-12-17.
+Tests: `tests/pact/`. Rules version: `pact-0.8` (`PACT_RULES_VERSION`). The pool was tuned by the
+balance pass (Phase 1b, section 11) and reworked on the owner's decisions of 2026-12-17 and
+2026-12-18.
 
 ## 1. The deal
 
@@ -12,9 +13,11 @@ balance pass (Phase 1b, section 11) and reworked on the owner's decisions of 202
   VOW, drawn from this week's active pool. The three **look different on the board** as often as
   fairness allows: a pair the bots' reader tells apart less than 60% of the time from the other
   player's play (`LOOK_ALIKE` in `src/pact/lookalike.ts`, measured in section 11) shares a table
-  only when needed to give every active pact its even share of deals. About three deals in four have
-  no such pair (a plain even draw: about three in five). GENTLE looks like every goal, so a strict
-  "never" would never deal it; the fair deal keeps it in play.
+  only when needed to give every active pact its even share of deals. About two deals in three
+  (65%) have no such pair (a plain even draw: about half). In pact-0.7 it was three in four; more
+  pacts now attack the other player, and attacks look alike on the board, so no fair deal passes 66%.
+  GENTLE looks like five of the six goals, so a strict "never" would never deal it; the fair deal
+  keeps it in play.
 - Each player **secretly picks one**. Both may pick the same pact.
 - A GOAL or END pick can be made **gold** (never a VOW). The other player sees that a plate is
   gold, never which pact it is (a gold plate is a goal or an end pact, and that is all it tells).
@@ -74,41 +77,42 @@ numbers on the plates are sized to that, not to longer games.
 
 ## 7. The weekly pool
 
-- The full pool has 16 pacts: 4 GOAL, 4 END, 8 VOW (`pact-0.7`). Owner, 2026-12-17: cut or redo
-  every pact that barely answers to trying, same rule as SIEGE; "a pool of 18 is fine". The six the
-  owner named went, and two of the pacts that came in for them (CROWN, OUTPOST) failed the same test
-  in the re-run and went too (section 11), so the pool is 16 rather than 18.
+- The full pool has 15 pacts: 6 GOAL, 4 END, 5 VOW (`pact-0.8`). Owner, 2026-12-18: "PACT feels
+  flat". At least half the goal and end pacts point at the other player and can be blocked by them
+  (6 of 10: ONSLAUGHT, INVADER, TOPPLE, BREACH, DOORSTEP, CROWN): "being denied by a player who has
+  read you is a feature, not a reason to cut". Five vows, the most tempting ones. Only two pacts are
+  about walling up your own home (HEARTH, BASTION; there were four).
 - Each ISO week (Monday to Sunday, e.g. `2026-W51`) has up to 4 of each kind active, and every kind
-  always rests at least one: with 4 / 4 / 8 that is 3 goals, 3 end pacts and 4 vows (10 active), a
+  always rests at least one: with 6 / 4 / 5 that is 4 goals, 3 end pacts and 4 vows (11 active), a
   seeded shuffle by the week key (`activePacts(week)`). Over a year every pact comes round.
 - Plates say it in plain player words (owner, 2026-12-17: "NO 1s OR 2s", not "MIN CARD 3"), short
   enough for one plate (at most 24 characters).
 - No pact depends on luck alone: every one has a plan a player can steer towards.
 
-## 8. Pool in pact-0.7
+## 8. Pool in pact-0.8
 
 Own-turn numbers; "home ring" = the open, non-rock cells next to a home; "gold" = rich hexes (the
 centre and two pairs). The numbers live in one place (`PACT_NUMBERS`, `src/pact/pool.ts`), so a
-plate and its rule cannot disagree. V is set from the balance pass (section 11).
+plate and its rule cannot disagree. V is set from the balance pass (section 11). "Points at them":
+the other player can see it coming and stop it.
 
-| Tree       | Name         | Plate says               | Kind | V  | Done when |
-| ---------- | ------------ | ------------------------ | ---- | -- | --------- |
-| Chestnut   | HARDEN       | STRENGTHEN 4 TIMES       | GOAL | 6  | four Strengthens |
-| Blackthorn | ONSLAUGHT    | TAKE 4 TURNS IN A ROW    | GOAL | 7  | you take a tile on 4 of your turns in a row |
-| Acacia     | INVADER      | 6 ON THEIR SIDE          | GOAL | 8  | 6 of your tiles at once nearer their home than yours |
-| Larch      | HEARTH       | SURROUND HOME BY TURN 5  | GOAL | 7  | every open cell next to your home is yours at once, by your turn 5 |
-| Alder      | STRONGHOLD   | HOME SURROUNDED          | END  | 7  | every open cell next to your home is yours |
-| Juniper    | TIGHT KNOT   | ALL WITHIN 2 OF HOME     | END  | 7  | 6+ tiles, all within 2 of your home |
-| Redwood    | BASTION      | FOUR 8s OR 9s BY HOME    | END  | 7  | four tiles of strength 8+ next to your home |
-| Teak       | HARDWOOD     | NO TILE UNDER 4          | END  | 6  | 5+ tiles, none below strength 4 |
-| Yew        | PATIENCE     | NO BLOOM BEFORE TURN 5   | VOW  | 6  | no Bloom before your turn 5 |
-| Olive      | PACIFIST     | NO BOMBS                 | VOW  | 6  | no Bomb or Blast |
-| Lime       | GENTLE       | TAKE 5 AT MOST           | VOW  | 6  | never more than 5 takes |
-| Sycamore   | TRUCE        | NO ATTACK BEFORE TURN 5  | VOW  | 6  | no take, Bomb, Blast or cut before your turn 5 |
-| Beech      | LOW HAND     | TWO 9s AT MOST           | VOW  | 7  | never more than two 9s put on the board (a Strengthen to 9 counts) |
-| Maple      | HUMBLE       | ONE GOLD AT MOST         | VOW  | 6  | never hold more than one gold hex at once |
-| Spruce     | HIGH HAND    | NO 1s OR 2s              | VOW  | 6  | never put a 1 or a 2 on the board |
-| Birch      | MERCY        | CUT OFF 2 AT MOST        | VOW  | 6  | never cut off more than 2 of their tiles from their home |
+| Tree       | Name         | Plate says               | Kind | V  | Points at them | Done when |
+| ---------- | ------------ | ------------------------ | ---- | -- | -------------- | --------- |
+| Blackthorn | ONSLAUGHT    | TAKE 4 TURNS IN A ROW    | GOAL | 7  | yes | you take a tile on 4 of your turns in a row |
+| Acacia     | INVADER      | 6 ON THEIR SIDE          | GOAL | 8  | yes | 6 of your tiles at once nearer their home than yours |
+| Spruce     | TOPPLE       | TAKE THEIR HIGHEST TWICE | GOAL | 7  | yes | twice, you take a tile that was their strongest on the board (ties count; a 9 cannot be taken, so their 9s guard the rest) |
+| Hawthorn   | BREACH       | FOUR BY THEIR HOME       | GOAL | 7  | yes | 4 of your tiles at once in their home ring |
+| Larch      | HEARTH       | SURROUND HOME BY TURN 5  | GOAL | 7  |     | every open cell next to your home is yours at once, by your turn 5 |
+| Chestnut   | HARDEN       | STRENGTHEN 4 TIMES       | GOAL | 7  |     | four Strengthens |
+| Alder      | DOORSTEP     | A TILE BY THEIR HOME     | END  | 8  | yes | a tile of yours in their home ring |
+| Maple      | CROWN        | CENTRE AND 3 AROUND IT   | END  | 8  | yes | the centre and 3 of the 6 cells around it |
+| Redwood    | BASTION      | FOUR 8s OR 9s BY HOME    | END  | 7  |     | four tiles of strength 8+ next to your home |
+| Teak       | HARDWOOD     | NO TILE UNDER 4          | END  | 6  |     | 5+ tiles, none below strength 4 |
+| Olive      | PACIFIST     | NO BOMBS                 | VOW  | 7  |     | no Bomb or Blast |
+| Sycamore   | TRUCE        | NO ATTACK BEFORE TURN 6  | VOW  | 6  |     | no take, Bomb, Blast or cut before your turn 6 |
+| Yew        | PATIENCE     | NO BLOOM BEFORE TURN 5   | VOW  | 7  |     | no Bloom before your turn 5 |
+| Beech      | LOW HAND     | TWO 9s AT MOST           | VOW  | 7  |     | never more than two 9s put on the board (a Strengthen to 9 counts) |
+| Lime       | GENTLE       | TAKE 4 AT MOST           | VOW  | 6  |     | never more than 4 takes |
 
 ## 9. Decisions behind the rules (and why)
 
@@ -116,6 +120,22 @@ plate and its rule cannot disagree. V is set from the balance pass (section 11).
   three different shapes of plan, and a caller has real tells to read (does their play look like a
   hunt, a hold or a restraint?). Earlier deals only had to share a tag; that often put two pacts on
   the table that play the same way, which made Call It a coin toss.
+- **Pacts that point at the other player** (owner, 2026-12-18: "PACT feels flat ... at least half
+  the GOAL/END pacts must point at the opponent and be blockable"). A plate the other player can see
+  coming and stop makes them play to the table too: reading a plate now changes how you play, not
+  only whether you call. Being stopped by someone who has read you is part of the game, not a reason
+  to cut. Such a pact is still cut if going for it does not help against a player who has NOT read
+  it (the balance games): then it is luck. The new ones were sized so a bot makes them only about a
+  tenth to a third of the time without trying: the centre alone (42%) and one take of their
+  strongest tile (61%) were too common, so CROWN asks for three around the centre and TOPPLE for two
+  takes; three tiles by their home was made 31% of the time without trying and 72% on gold, so
+  BREACH asks for four.
+- **Five vows, the tempting ones** (owner, 2026-12-18: "Keep 4-5 vows, the most tempting ones (NO
+  BOMBS style)"). A vow is worth having when keeping it costs something you want to do: no Bombs, no
+  early attack, no early Bloom, few 9s, few takes. HUMBLE, HIGH HAND and MERCY went: they asked for
+  little a player wanted (kept 73-84% of the time in pact-0.7).
+- **Fewer pacts about walling up your own home** (owner, 2026-12-18). STRONGHOLD and TIGHT KNOT went;
+  HEARTH (a race, by turn 5) and BASTION (strong guards) keep that plan in the pool.
 - **Thresholds rescaled to the real match length.** The brief's examples ("turn 12", "lose no
   tile", "5 of 6 around their home") assumed longer games; measured games are ~10 own turns each and
   a player loses ~14 tiles on average, so those would be near-impossible.
@@ -141,9 +161,9 @@ plate and its rule cannot disagree. V is set from the balance pass (section 11).
   V10 15-20%. V6 is the floor: an easy vow still costs base points to keep.
 - **The deal keeps look-alikes apart but stays fair** (owner, 2026-12-17: "deal three pacts that look
   different on the board"). Look-alike = the bots' reader is right less than 60% of the time between
-  the two. A strict "never two alike" would have quietly removed GENTLE (it looks like every goal)
-  and, with a longer list, STRONGHOLD, BASTION and MERCY, so each active pact keeps its even share
-  and look-alike tables are only as common as that needs (`tableWeights`, `src/pact/rotation.ts`).
+  the two. A strict "never two alike" would have quietly removed GENTLE (it looks like five of the
+  six goals) and, in some weeks, CROWN and DOORSTEP, so each active pact keeps its even share and
+  look-alike tables are only as common as that needs (`tableWeights`, `src/pact/rotation.ts`).
 
 ## 10. Records and replays
 
@@ -151,7 +171,7 @@ A PACT match is the engine's seed plus the week, both picks and the log of moves
 (`PactMatchRecord`). `replayPactMatch` rebuilds it exactly; a record from an unknown pact-rules
 version is refused.
 
-## 11. Balance (Phase 1b, re-run in 1c)
+## 11. Balance (Phase 1b, re-run in 1c and for pact-0.8)
 
 ### How it was measured
 
@@ -176,6 +196,53 @@ version is refused.
 The bots are imperfect at going for a plan over many turns, so a person who plans will usually
 complete END pacts and long goals more often than these numbers say. Vows are the other way round:
 a person can simply keep one, so their numbers say how often keeping it was worth it to the bot.
+
+### Results (pact-0.8; bots 9-12, 500 games per pact, 200 gold games per goal or end pact)
+
+The owner's pool change (2026-12-18: "PACT feels flat ... then re-run balance"). 1,000 plain games
+and 9,500 chased games on new deals (`bash src/sim/pact-balance-run.sh .tmp-probe/pact-08 9,10,11,12
+125 50 25 1000 1000`, about two hours on four cores), then `npx tsx src/sim/pact-balance.ts
+--job=report --dir=.tmp-probe/pact-08`. Columns as below; "Points at them": the other player can see
+it coming and stop it.
+
+| Pact | Plate | Kind | V | Points at them | Free | Chase | Gold | Normal EV | Gold EV | Lift |
+| ---- | ----- | ---- | - | -------------- | ---- | ----- | ---- | --------- | ------- | ---- |
+| ONSLAUGHT | TAKE 4 TURNS IN A ROW | GOAL | 7 | yes | 26% | 41% | 45% | +2.4 | +1.5 | +6 |
+| INVADER | 6 ON THEIR SIDE | GOAL | 8 | yes | 15% | 29% | 32% | +1.7 | −1.7 | +3 |
+| TOPPLE | TAKE THEIR HIGHEST TWICE | GOAL | 7 | yes | 34% | 46% | 48% | +2.5 | +2.0 | +7 |
+| BREACH | FOUR BY THEIR HOME | GOAL | 7 | yes | 10% | 34% | 42% | +1.5 | +0.3 | +3 |
+| HEARTH | SURROUND HOME BY TURN 5 | GOAL | 7 | | 3% | 35% | 61% | +2.8 | +6.7 | +7 |
+| HARDEN | STRENGTHEN 4 TIMES | GOAL | 7 | | 1% | 14% | 77% | +1.0 | +8.5 | +2 |
+| DOORSTEP | A TILE BY THEIR HOME | END | 8 | yes | 25% | 32% | 32% | +1.4 | −1.3 | −3 |
+| CROWN | CENTRE AND 3 AROUND IT | END | 8 | yes | 22% | 35% | 37% | +3.1 | +1.2 | +6 |
+| BASTION | FOUR 8s OR 9s BY HOME | END | 7 | | 1% | 31% | 71% | +1.3 | +7.7 | +5 |
+| HARDWOOD | NO TILE UNDER 4 | END | 6 | | 13% | 45% | 53% | +3.5 | +2.0 | +11 |
+| PACIFIST | NO BOMBS | VOW | 7 | | 10% | 53% | – | +1.8 | – | +2 |
+| TRUCE | NO ATTACK BEFORE TURN 6 | VOW | 7 | | 6% | 53% | – | +3.3 | – | +8 |
+| PATIENCE | NO BLOOM BEFORE TURN 5 | VOW | 7 | | 14% | 51% | – | +2.6 | – | +7 |
+| LOW HAND | TWO 9s AT MOST | VOW | 7 | | 20% | 45% | – | +3.4 | – | +11 |
+| GENTLE | TAKE 4 AT MOST | VOW | 6 | | 11% | 58% | – | +1.4 | – | +2 |
+
+- **Every value sits in its band** (within 3 points, section 9). PACIFIST and TRUCE sit on the top
+  edge of V7 (53%); at V6 both fell to 41-47% (a lower stake makes the bots give a vow up sooner),
+  so V7 is where they settle. BREACH, BASTION and HARDWOOD sit on a band edge the same way.
+- **The pacts that point at the other player all answer to trying**: going for them adds 7 to 24
+  points over plain play (BREACH +24, ONSLAUGHT +15, INVADER +14, CROWN +13, TOPPLE +12). DOORSTEP
+  is the weakest: +7 (the cut line is 8) and a 3-point lower win rate when chased. It stays because it
+  is the owner's own example and the simplest threat on the table (one tile by their home at the
+  end, so the other player must watch their door all match); a person who plans for it should do
+  better than the bots, which drift there late. It is the first to rework if players find it flat
+  (for example two tiles by their home).
+- **Two vows got harder** in this run. GENTLE (take 5 at most) was kept 70% of the time and TRUCE (no
+  attack before turn 5) 64%, both above V6's 60%. GENTLE now allows 4 takes (58%) and TRUCE runs to
+  turn 6 (47% at V6, so V7: 53%). HUMBLE, HIGH HAND and MERCY, kept 73-84%, went (section 9).
+- **Gold** pays on HEARTH, HARDEN and BASTION (gold EV +6.7 to +8.5), about even on ONSLAUGHT,
+  TOPPLE, HARDWOOD, CROWN and BREACH, and loses on INVADER and DOORSTEP: the choice still matters.
+- **Call It** (judged on 4,680 games the reader never trained on): a blind guess loses 1.9 points a
+  call. The reading caller calls in 69% of matches and is right 65% of the time (+3.1 a call, +5.0
+  counting the plate it burns); on tables that look different, 76% and 67%. That is a little lower
+  than pact-0.7 (right 70%): attacks look alike on the board, which is also why fewer tables look
+  different (section 1). The bots call far less often than this table: section 12.
 
 ### Results (pact-0.7; bots 9-12, 500 games per pact, 200 gold games per goal or end pact)
 
@@ -305,6 +372,10 @@ the gold plate paid more than the normal one once the base points it gave up are
 | THIEF, TWIN BLOOM, GOLD VEIN, HEARTWOOD, HOARD, COMPASS | owner, 2026-12-17: going for them barely helped (pact-0.6 table above) |
 | CROWN (centre for 5 / 7 turns) | 21% without trying, 28% going for it at 7 turns: weak steer |
 | NINE LIVES (three 9s) → OUTPOST (hold 4 on their side) | NINE LIVES 22% → 29%, OUTPOST 12% → 18%: weak steer |
+| STRONGHOLD (home surrounded at the end), TIGHT KNOT (all within 2 of home) | owner, 2026-12-18: fewer pacts about walling up your own home |
+| HUMBLE (one gold at most), HIGH HAND (no 1s or 2s), MERCY (cut off 2 at most) | owner, 2026-12-18: keep the 4-5 most tempting vows; these were kept 73-84% of the time and asked for little |
+| ROOT CUTTER (cut off 4 at once, pact-0.8 try) | 29% without trying, 34% going for it, 31% on gold (100 games each, after the bot was taught to aim at the base of their long arms): weak steer |
+| DROUGHT (they hold no gold at the end) | 27% without trying, 22% going for it: no steer |
 
 Softened instead of cut (the "never" version cost far more than any V could pay):
 NO TAKING → TAKE MAX 5, NO CUTS → CUT MAX 2, NO GOLD → GOLD MAX 1 (held at once),
@@ -314,36 +385,82 @@ MAX CARD 8 → NINES MAX 2.
 
 The pact bots are the normal bots 9-12 with three small additions, all pure and seeded (`src/bots/pact/`):
 
-- **Pick** (`pick.ts`): each bot weighs the three pacts by what they were worth to it in the balance
-  games (how often it made each, normal and gold, against the base points it gave up; `ODDS` in the
-  generated `model.ts`) and takes the best. Gold only when clearly worth more, never on a vow. Each
-  rival leans to its style: Ironwood (10) to home and defence pacts, Strangler Fig (11) to ONSLAUGHT
-  and INVADER, Night Bloom (12) to the patient vows and HARDWOOD.
+- **Pick** (`pick.ts`; owner, 2026-12-18: "varied picks (not the same four)"). Each bot weighs the
+  three pacts by what each would be worth to it (how often it made it in the balance games, normal
+  and gold, against the base points it gave up; `ODDS` in the generated `model.ts`), adds a little
+  of its character, and then draws its pick from those worths: the best is likeliest but never
+  certain. A pact `SPREAD` (2) points behind the best is taken half as often, 4 points behind a
+  quarter as often, and so on. Each rival leans to its style: Ironwood (10) to its home, strong
+  tiles and the centre; Strangler Fig (11) to the attacking pacts; Night Bloom (12) to the patient
+  vows and HARDWOOD.
+- **Gold** (owner: "gold about 40%"). Each bot has a temper (`TEMPER`): it goes gold on a goal or end
+  pick 40% of the time (level 9), 35% (Ironwood), 50% (Strangler Fig, the bold one) or 30% (Night
+  Bloom, the careful one), a little more on a pact it makes often and less on one it seldom makes
+  (1 point of chance per point gold is worth over a normal plate; at 5 the bots went gold on half
+  their goal and end picks, because the pacts where gold pays most are also the ones they pick
+  most), always between 10% and 80%. Never on a vow.
+- **Bluff** (owner: "an occasional bluff"). In some matches (level 9: 15%, Ironwood 10%, Strangler
+  Fig 5%, Night Bloom 30%) the bot opens playing like a different pact on the table, until its own
+  turn 3 or 4, when a reader starts to call: it plays for the decoy in full and for its own goal or
+  end pact at about a third. Its own vow keeps its full weight, a move that meets its own goal is
+  still taken, a decoy goal is never actually met (that would rule it out in plain sight), and a
+  gold plate never fakes a vow (a gold plate is never a vow, so that would fool no one).
 - **Play** (`play.ts`): the bot's normal move search with the pact's points added to how it scores a
   move, from a View only (it never sees the other plate).
 - **Call It** (`read.ts`, `call.ts`): a small reading table (`READER`, trained by
   `src/sim/pact-reader-train.ts`) turns the public play into odds for each of the three pacts; the
   bot calls once those odds pass a line. Strangler Fig calls a turn earlier and less surely, Night
   Bloom a turn later and more surely.
-- **When it calls** (`CALL_SCHEDULE` in `call.ts`, 2026-12-18; owner: "the bot never calls"). The
-  first line (from its own turn 4, 90% sure, still `CALL` in the trainer) waited for a certainty a
-  person's play rarely gives, so in real matches the bot hardly ever called. Now it may call from its
-  own turn 3 at 85% sure, and the bar falls 6 points a turn after that, never under 55%: a slow
-  reader still calls before the end, a vague read never does (a 50/50 read is never called). Strangler
-  Fig: from turn 2, 80% falling to 50%. Night Bloom: from turn 4, 88% falling to 60%. Measured
-  (`.tmp-probe/call-policy.ts`, 60 matches per bot against a naive player, 40 against itself):
+- **When it calls** (`CALL_SCHEDULE` in `call.ts`; owner, 2026-12-18: "Call It in about half of
+  matches, only on a strong read, so a call feels like an event"). From its own turn 5, and only when
+  one pact on the table is 97% likely; the bar never falls. Strangler Fig: from turn 4 at 92%.
+  Night Bloom: from turn 6 at 98%. Earlier the same day the bar started at turn 3 and fell to 55%
+  ("the bot never calls"); that made a call nearly every match and a third of them wrong, because the
+  reader is often 90% sure early and mistaken. Measured on the pact-0.8 pool
+  (`.tmp-probe/call-policy.ts`, 40 matches per bot against itself, 60 against a pact-blind player):
 
-  | Line | Calls (vs naive) | Right (vs naive) | Calls (vs itself) | Right (vs itself) | Points a match (vs itself) |
-  | ---- | ---------------- | ---------------- | ----------------- | ----------------- | -------------------------- |
-  | old: turn 4, 90% | 52-63% | 39-53% | 75-90% | 69-85% | +3.7 to +7.8 |
-  | now: turn 3, 85%, −6 a turn, floor 55% | 78-85% | 41-45% | 93-100% | 73-81% | +4.7 to +7.3 |
+  | Line | Calls (vs itself) | Right (vs itself) | Calls (vs pact-blind) | Right (vs pact-blind) |
+  | ---- | ----------------- | ----------------- | --------------------- | --------------------- |
+  | falling: turn 3, 85%, −6 a turn, floor 55% | 88-98% | 58-71% | 72-87% | 31-44% |
+  | now: turn 5, 97% | 38-73% | 66-79% | 22-43% | 29-44% |
 
-  Against someone who plays their pact the bot now nearly always calls and is right about three
-  times in four. Against someone who ignores theirs it calls about as often but is right less than
-  half the time (about −1 point a call): there is little to read, and a wrong call costs it.
+  By bot, against itself: 9 calls in 60% of matches (right 79%), Ironwood 55% (77%), Strangler Fig
+  73% (66%), Night Bloom 38% (67%). Against a person who plays to their plate the bots call in about
+  half their matches; against one who ignores it, in about a quarter, and then they are often wrong:
+  there is little to read.
 
 A pact ruled out by the board (a goal or vow already face up, a vow the other player has broken, a
 gold plate's vow) is never named.
+
+### Bot results (pact-0.8; 250 matches per bot against itself, 125 against a naive player)
+
+Runner: `bash src/sim/pact-bots-run.sh .tmp-probe/pact-bots-08b 9,10,11,12 250 25 125` (about 45
+minutes on four cores). Owner, 2026-12-18: "gold about 40%, varied picks (not the same four), an
+occasional bluff, and Call It in about half of matches, only on a strong read".
+
+| Bot | Picks goal / end / vow | Gold | Most taken | Top four | Bluffs | Call It (bot vs bot) | Pacts decided |
+| --- | ---------------------- | ---- | ---------- | -------- | ------ | -------------------- | ------------- |
+| 9 | 26 / 36 / 38% | 44% | HARDWOOD, LOW HAND, TRUCE, PATIENCE | 42% | 17% | 44% of matches, right 80%, +5.8 a call | 23% |
+| 10 Ironwood | 41 / 31 / 27% | 35% | TOPPLE, HARDWOOD, BASTION, HEARTH | 41% | 9% | 42%, right 76%, +5.1 | 23% |
+| 11 Strangler Fig | 36 / 39 / 25% | 52% | CROWN, TOPPLE, BASTION, HARDWOOD | 47% | 5% | 68%, right 66%, +3.5 | 29% |
+| 12 Night Bloom | 28 / 34 / 38% | 36% | BASTION, LOW HAND, HARDWOOD, PATIENCE | 46% | 31% | 33%, right 75%, +5.1 | 19% |
+
+"Gold": of goal and end picks. "Top four": the share of picks that went to the bot's four most
+taken pacts; every bot took all 15.
+
+- **Gold** on 42% of goal and end picks across the four (pact-0.7: 78-95%), each bot by its temper.
+- **Varied picks**: every bot used all 15 pacts and its four favourites are under half its picks
+  (pact-0.7: mostly HARDEN, BASTION, STRONGHOLD and HEARTH). Vows are now 25-38% of picks (11-14%).
+- **Bluffs** in 5-31% of matches by bot. A call against a bluffing plate was right 59-68% of the
+  time and named the decoy 24-35% of the time: a bluff works about one call in three.
+- **Call It** in 47% of matches between bots on average (pact-0.7: 74-90%), right 66-80%, worth
+  +3.5 to +5.8 a call. Against a naive player the bots call in 25-48% of matches and are often wrong
+  (right 33-61%): someone who ignores their plate gives little to read.
+- **Pacts decide 19-29% of score endings** between bots (pact-0.7: 16-17%; the owner's earlier aim
+  was about 15%). Picks are no longer the same plates on both sides, so plate points cancel less.
+  Open for the owner: if a pact should swing fewer matches, all values can come down a step.
+- **Against a naive player** the pact bot wins 46-55% of matches (37-44% on the board alone).
+- **Strangles**: 7-17% of matches (Strangler Fig the most).
 
 ### Bot results (pact-0.7; 250 matches per bot against itself, 125 against a naive player)
 

@@ -350,11 +350,11 @@ for (const [w, h] of only ? [] : sizes) {
 
 /** `plain`: my side plays plain moves with the first pact on the table (a weak player). */
 type Plan = { label: string; seed: number; plain: boolean; reduce: boolean; firstVisit: boolean; callAt: number; callRight: boolean; reloadAt: number | null; ending: 'score' | 'strangle' };
-// Seeds chosen so that, across both, a plate is punched (A, 13) and broken (B, 2) and the bot calls
-// (B): since the bot calls from its third turn (2026-12-18), a plate read early burns before it can be
-// punched, so seed 1 no longer showed a punch.
+// Seeds chosen so that, across both, a plate is punched (A, 21) and broken (B, 2) and the bot calls
+// (B). The pact-0.8 pool and the bots' new pick and call (2026-12-18: the bot calls only on a strong
+// read, from its own turn 5) changed match A: seed 13 now ends in a Strangle with no punch.
 const PLANS: Plan[] = [
-  { label: 'A', seed: Number(process.env.PACT_SEED_A ?? 13), plain: false, reduce: false, firstVisit: true, callAt: 3, callRight: true, reloadAt: 5, ending: 'score' },
+  { label: 'A', seed: Number(process.env.PACT_SEED_A ?? 21), plain: false, reduce: false, firstVisit: true, callAt: 3, callRight: true, reloadAt: 5, ending: 'score' },
   { label: 'B', seed: Number(process.env.PACT_SEED_B ?? 2), plain: true, reduce: true, firstVisit: false, callAt: 2, callRight: false, reloadAt: null, ending: 'strangle' },
 ];
 const turned = new Set<string>();
