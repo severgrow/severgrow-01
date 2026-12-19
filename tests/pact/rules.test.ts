@@ -85,17 +85,34 @@ describe('the pact-0.3 pacts', () => {
     expect(goal('hearth').met(again.L, again.n, 0)).toBe(true);
   });
 
-  it(`GENTLE: take at most ${PACT_NUMBERS.gentle}; the next take breaks it`, () => {
-    const s = position({ tiles: { '-1,1': [0, 3], '0,0': [1, 1], '1,-1': [1, 1] }, hand: [5, 6, 7] });
-    expect(vow('gentle').broken(after(s, grow(s, 5, '0,0'), { takes: PACT_NUMBERS.gentle - 1 }).L, s, 0)).toBe(false);
-    expect(vow('gentle').broken(after(s, grow(s, 5, '0,0'), { takes: PACT_NUMBERS.gentle }).L, s, 0)).toBe(true);
+  // owner, 2026-12-19: GENTLE and LOW HAND ("not really fun") gave way to two clean vows
+  it('HOMEBODY: a tile nearer their home than yours breaks it; the centre is no one\'s side', () => {
+    const s = position({ tiles: { '-1,1': [0, 3], '0,0': [0, 3] }, hand: [5, 6, 7] });
+    const own = after(s, grow(s, 5, '0,1'));
+    expect(own.L.theirSideMax).toBe(0);
+    expect(vow('homebody').broken(own.L, own.n, 0)).toBe(false);
+    const over = after(s, grow(s, 5, '1,-1'));
+    expect(over.L.theirSideMax).toBe(1);
+    expect(vow('homebody').broken(over.L, over.n, 0)).toBe(true);
+    // the centre itself is the same distance from both homes
+    const c = position({ tiles: { '-1,1': [0, 3] }, hand: [5, 6, 7] });
+    expect(vow('homebody').broken(after(c, grow(c, 5, '0,0')).L, c, 0)).toBe(false);
+    // coming back home does not mend it
+    expect(vow('homebody').broken(after(s, grow(s, 5, '0,1'), { theirSideMax: 1 }).L, s, 0)).toBe(true);
   });
 
-  it(`LOW HAND: at most ${PACT_NUMBERS.lowHand} 9s put on the board; the next breaks it`, () => {
-    const s = position({ tiles: { '-1,1': [0, 3] }, hand: [9, 8, 7] });
-    expect(vow('low-hand').broken(after(s, grow(s, 9, '0,0'), { ninesPlaced: PACT_NUMBERS.lowHand - 1 }).L, s, 0)).toBe(false);
-    expect(vow('low-hand').broken(after(s, grow(s, 9, '0,0'), { ninesPlaced: PACT_NUMBERS.lowHand }).L, s, 0)).toBe(true);
-    expect(vow('low-hand').broken(after(s, grow(s, 8, '0,0'), { ninesPlaced: PACT_NUMBERS.lowHand }).L, s, 0)).toBe(false);
+  it('MODEST: holding a gold tile breaks it, grown or taken; letting it go does not mend it', () => {
+    const s = position({ tiles: { '-1,1': [0, 3], '0,0': [1, 1] }, rich: ['0,0', '-1,2'], hand: [5, 6, 7] });
+    const plain = after(s, grow(s, 5, '0,1'));
+    expect(plain.L.goldHeldMax).toBe(0);
+    expect(vow('modest').broken(plain.L, plain.n, 0)).toBe(false);
+    const grown = after(s, grow(s, 5, '-1,2'));
+    expect(grown.L.goldHeldMax).toBe(1);
+    expect(vow('modest').broken(grown.L, grown.n, 0)).toBe(true);
+    const taken = after(s, grow(s, 5, '0,0'));
+    expect(taken.L.goldHeldMax).toBe(1);
+    expect(vow('modest').broken(taken.L, taken.n, 0)).toBe(true);
+    expect(vow('modest').broken(after(s, grow(s, 5, '0,1'), { goldHeldMax: 1 }).L, s, 0)).toBe(true);
   });
 
   it(`HARDWOOD: at least ${PACT_NUMBERS.hardwoodTiles} tiles, none below ${PACT_NUMBERS.hardwood}`, () => {

@@ -12,15 +12,16 @@ export type PactOdds = { p: number; gold: number; cost: number; goldCost: number
 
 /**
  * The bots' characters (src/bots/levels.ts): the rivals lean to pacts that suit how they play.
- *   10 Ironwood       fortress: its home, the centre, strong tiles
+ *   10 Ironwood       fortress: its home, the centre, strong tiles; dislikes leaving the gold (the centre is gold)
  *   11 Strangler Fig  siege: taking, cutting off, their home; dislikes promises not to attack
- *   12 Night Bloom    patient: holds its Blooms and big cards, slow to strike; dislikes giving up its Bombs
+ *   12 Night Bloom    patient: holds its Blooms and big cards, slow to strike, keeps to its side;
+ *                     dislikes giving up its Bombs
  * Level 9 has no leaning: it weighs worth alone.
  */
 export const LEANINGS: Record<number, { likes: readonly string[]; dislikes: readonly string[] }> = {
-  10: { likes: ['hearth', 'bastion', 'harden', 'hardwood', 'crown'], dislikes: ['onslaught', 'breach'] },
-  11: { likes: ['onslaught', 'invader', 'topple', 'breach', 'doorstep'], dislikes: ['truce', 'gentle', 'pacifist'] },
-  12: { likes: ['patience', 'truce', 'hardwood', 'low-hand'], dislikes: ['pacifist', 'onslaught'] },
+  10: { likes: ['hearth', 'bastion', 'harden', 'hardwood', 'crown'], dislikes: ['onslaught', 'breach', 'modest'] },
+  11: { likes: ['onslaught', 'invader', 'topple', 'breach', 'doorstep'], dislikes: ['truce', 'homebody', 'pacifist'] },
+  12: { likes: ['patience', 'truce', 'hardwood', 'homebody'], dislikes: ['pacifist', 'onslaught'] },
 };
 
 /**
@@ -37,13 +38,17 @@ export const TEMPER: Record<number, { gold: number; bluff: number }> = {
 };
 const temperOf = (level: number) => TEMPER[level] ?? TEMPER[9]!;
 
-/** Points a leaning is worth. */
-export const LEANING = 1.5;
+/**
+ * Points a leaning is worth. Owner, 2026-12-19: pacts pay 3-6 (they paid 6-9 in pact-0.8), so a
+ * pact's worth to the bot is about 0.6 of what it was; LEANING and SPREAD shrank with it (from 1.5
+ * and 2), so a bot picks as purposefully and as varied as it did.
+ */
+export const LEANING = 1;
 /**
  * How varied the pick is: a pact SPREAD points worth less than the best is taken half as often as
  * the best (one 2 SPREAD points less, a quarter as often).
  */
-export const SPREAD = 2;
+export const SPREAD = 1.25;
 /**
  * How much more readily the bot goes gold for each point gold is worth over a normal plate. Kept
  * small: the pacts where gold pays most (HARDEN, BASTION, HEARTH) are also the ones the bots pick

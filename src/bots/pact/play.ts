@@ -81,8 +81,15 @@ export const stateFromView = (v: View, seen: Pick<PactSeen, 'startingPlayer' | '
   };
 };
 
-/** The plate's swing between done and not done. */
-export const stakeOf = (def: PactDef, gold: boolean): number => def.value * (gold ? 3 : 1);
+/**
+ * How hard the bot leans on its plate: what the plate would swing if it paid `COMMIT` more. Owner,
+ * 2026-12-19: pacts pay 3-6, three less than in pact-0.8 ("16 points can change the game too
+ * obviously"); the bots keep playing their plate as visibly as before, so a person still has a plan
+ * to read and Call It stays a read.
+ */
+export const COMMIT = 3;
+/** The plate's swing between done and not done, as the bot weighs it (gold: +2V kept against -V lost). */
+export const stakeOf = (def: PactDef, gold: boolean): number => (def.value + COMMIT) * (gold ? 3 : 1);
 
 const ownTurn = (s: State, seat: Player) => Math.floor((s.turnNumber + (seat === (s.startingPlayer ?? 0) ? 1 : 0)) / 2);
 
@@ -96,8 +103,6 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
   const inTheirRing = () => ringKeys(s, them).filter((k) => s.board[k]?.owner === seat).length;
   switch (id) {
     case 'harden': return clamp01(me.strengthens / N.harden);
-    case 'gentle': return 1 - me.takes / (N.gentle + 1);
-    case 'low-hand': return 1 - me.ninesPlaced / (N.lowHand + 1);
     case 'invader': {
       const own = homeCoord(seat, s.config);
       const theirs = homeCoord(them, s.config);
@@ -196,13 +201,14 @@ export const pactAction = (v: View, level: BotLevel, seed: number, seen: PactSee
   const endW = 0.35 + 0.65 * late;
   const ownNow = ownTurn(s, seat);
   const decoy = live && seen.bluff && ownNow <= seen.bluff.until && seen.bluff.decoy !== def.id ? pactById(seen.bluff.decoy) : null;
-  // a decoy already met or broken in plain sight is ruled out for any reader: nothing left to fake
+  // a decoy already met or broken has nothing left to show: the bluff is over
   const bluff = decoy && !(decoy.kind === 'goal' && decoy.met(me, s, seat)) && !(decoy.kind === 'vow' && decoy.broken(me, s, seat)) ? decoy : null;
   /** What a move is worth to one pact at one stake (`real`: its own plate, whose goal it may meet). */
   const termOf = (d: PactDef, st: number, after: State, L: SeatLedger, real: boolean): number => {
     const shape0d = d === def ? shape0 : shapeOf(d.id, me, s, seat);
     if (d.kind === 'goal') {
-      // a decoy goal is never met: an unpunched met goal would show the bluff (it would be ruled out)
+      // a decoy goal is shown, never finished: a bluff is a few turns of looking like it, not
+      // points spent on a plate the bot does not hold
       if (d.met(L, after, seat)) return real ? st * 0.9 : -st;
       return SHAPE_W * st * (shapeOf(d.id, L, after, seat) - shape0d);
     }

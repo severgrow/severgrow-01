@@ -57,6 +57,8 @@ export type SeatLedger = {
   /** Own turns in a row (up to now) that ended with this seat holding the centre, and the longest run. */
   centreRun: number;
   centreBest: number;
+  /** Times this seat came to hold the centre by its own move (placed, bloomed onto or taken). */
+  centreTaken: number;
   /** Most gold hexes this seat has held at once, and most tiles. */
   goldHeldMax: number;
   tilesMax: number;
@@ -100,9 +102,9 @@ export type SeatLedger = {
 export type PactStatus =
   /** Picked, unfinished, face down. */
   | 'sealed'
-  /** A goal met during play: punched, flipped face up, points counted at once. */
+  /** A goal met during play: punched, points counted at once. Only its owner sees it until the end. */
   | 'punched'
-  /** A vow broken during play: cracked, flipped face up. */
+  /** A vow broken during play. Only its owner sees it until the end. */
   | 'broken'
   /** Called correctly by the other seat: no score, no gold penalty. */
   | 'burned'
@@ -125,10 +127,12 @@ export type CallRecord = {
   /** The pact the caller named. */
   named: string;
   right: boolean;
-  /** Points to the caller: +V (x2 gold) when right, -V of the named pact (x2 gold) when wrong. */
+  /** Points to the caller: +V when right, -V of the named pact when wrong (never doubled for gold). */
   points: number;
   /** Engine turn number of the call. */
   turn: number;
+  /** Their plate's status when it was called (it may already have settled, face down to the caller). */
+  was: PactStatus;
 };
 
 export type PactEnding =

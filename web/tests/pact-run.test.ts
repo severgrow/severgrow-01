@@ -187,13 +187,14 @@ describe('the tracker', () => {
     expect(pointsSoFar(t.current())[HUMAN]).toBeLessThanOrEqual(pactById(run.picks[0]!.pact).value * 2 + m.points);
   });
 
-  it('a right call burns the plate and pays its value', () => {
+  // owner, 2026-12-19: a call pays the plain value, never doubled for a gold plate
+  it('a right call burns the plate and pays its value (never doubled)', () => {
     const { log, run, t, n } = callable(52, false);
     t.sync(log.slice(0, n));
     const theirs = run.picks[1]!;
     const m = t.call(HUMAN, theirs.pact);
     expect(m.right).toBe(true);
-    expect(m.points).toBe(pactById(theirs.pact).value * (theirs.gold ? 2 : 1));
+    expect(m.points).toBe(pactById(theirs.pact).value);
     expect(t.current().seats[BOT].status).toBe('burned');
     expect(pointsSoFar(t.current())[HUMAN]).toBe(m.points);
   });
@@ -217,5 +218,23 @@ describe('points as the match goes', () => {
     const end = t.sync(log).ps;
     expect(end.ended).not.toBeNull();
     expect(pointsSoFar(end)).toEqual(end.ended!.pact);
+    // the reveal shows everything: a viewer sees the same totals once the match is over
+    expect(pointsSoFar(end, HUMAN)).toEqual(end.ended!.pact);
+    expect(pointsSoFar(end, BOT)).toEqual(end.ended!.pact);
+  });
+
+  // owner, 2026-12-19 (pact-0.9): a plate stays face down to the other seat until the end, so its
+  // points stay out of the score that seat is shown; its owner sees them at once
+  it('keep a settled plate\'s points out of the other seat\'s view until the end', () => {
+    let ps = pickPact(pickPact({ ...newPact(WEEK, 1), offer: ['hearth', 'bastion', 'pacifist'] }, HUMAN, 'hearth', false), BOT, 'bastion', true);
+    ps = { ...ps, seats: [ps.seats[0], { ...ps.seats[1], status: 'punched', at: 9 }] };
+    const v = pactById('bastion').value;
+    expect(pointsSoFar(ps)).toEqual([0, 2 * v]);
+    expect(pointsSoFar(ps, BOT)).toEqual([0, 2 * v]);
+    expect(pointsSoFar(ps, HUMAN)).toEqual([0, 0]);
+    ps = { ...ps, seats: [{ ...ps.seats[0], status: 'punched', at: 10 }, ps.seats[1]] };
+    const h = pactById('hearth').value;
+    expect(pointsSoFar(ps, HUMAN)).toEqual([h, 0]);
+    expect(pointsSoFar(ps, BOT)).toEqual([0, 2 * v]);
   });
 });

@@ -28,7 +28,9 @@
  *          cockpit its bulb back.
  *     Across both: a pact is punched and a pact is broken; the key's lamp follows my pact (gold or
  *     ivory while sealed, green kept, red lost) and the window says each turned pact's state and
- *     points ("PUNCHED +7"). Once a match is settled nothing in PACT animates (no idle motion).
+ *     points ("PUNCHED +7"). Their pact stays face down until the end (owner, 2026-12-19) unless my
+ *     right call burns it, and their score shows only their calls until the reveal. Once a match is
+ *     settled nothing in PACT animates (no idle motion).
  *     THE TABLE and THE BOT'S CALL (owner, 2026-12-18: "the bot never calls ... there is no way to look
  *     up what the pact options are to call"): a tap on the key opens the three pacts their sealed one
  *     can be, each with its goal in words, rows on 44px targets; after my call it says the call is
@@ -60,7 +62,7 @@ const out = process.env.SHOTS ?? 'docs/screens/pact-mode';
 const WAIT = Number(process.env.PACT_WAIT_MS ?? 30_000);
 const WEEK = '2026-W51';
 const PREFIX = 'futa05-test:';
-/** Local iteration only: `PACT_ONLY=matches` skips parts 1-3 (CI runs everything). */
+/** Local iteration only: `PACT_ONLY=matches` skips parts 1-3; `PACT_ONLY=A` or `B` plays that match alone (CI runs everything). */
 const only = process.env.PACT_ONLY ?? '';
 mkdirSync(out, { recursive: true });
 
@@ -369,14 +371,20 @@ for (const [w, h] of only ? [] : sizes) {
 
 // ---------------------------------------------------------------- 4. two full matches
 
-/** `plain`: my side plays plain moves with the first pact on the table (a weak player). */
+/**
+ * `plain`: my side plays plain moves with the vow on the table (a weak player who breaks their promise
+ * in plain sight). Until pact-0.8 the bot's broken vow turned over for all to see; their plate now
+ * stays shut until the end (owner, 2026-12-19), so the break this suite checks is my own.
+ */
 type Plan = { label: string; seed: number; plain: boolean; reduce: boolean; firstVisit: boolean; callAt: number; callRight: boolean; reloadAt: number | null; ending: 'score' | 'strangle' };
-// Seeds chosen so that, across both, a plate is punched (A, 21) and broken (B, 2) and the bot calls
+// Seeds chosen so that, across both, a plate is punched (A, 21) and broken (B, 6) and the bot calls
 // (B). The pact-0.8 pool and the bots' new pick and call (2026-12-18: the bot calls only on a strong
-// read, from its own turn 5) changed match A: seed 13 now ends in a Strangle with no punch.
+// read, from its own turn 5) changed match A: seed 13 now ends in a Strangle with no punch. pact-0.9
+// (2026-12-19) changed match B: at seed 2 the bot now reads my vow and burns it before it breaks; at
+// seed 6 my PATIENCE breaks in plain sight first, then the bot names it.
 const PLANS: Plan[] = [
   { label: 'A', seed: Number(process.env.PACT_SEED_A ?? 21), plain: false, reduce: false, firstVisit: true, callAt: 3, callRight: true, reloadAt: 5, ending: 'score' },
-  { label: 'B', seed: Number(process.env.PACT_SEED_B ?? 2), plain: true, reduce: true, firstVisit: false, callAt: 2, callRight: false, reloadAt: null, ending: 'strangle' },
+  { label: 'B', seed: Number(process.env.PACT_SEED_B ?? 6), plain: true, reduce: true, firstVisit: false, callAt: 2, callRight: false, reloadAt: null, ending: 'strangle' },
 ];
 const turned = new Set<string>();
 let botCalls = 0;
@@ -499,7 +507,7 @@ const reloadAndResume = async (p: Page) => {
   assert.equal((await p.locator(`${KEY} .pact-face`).innerText()).trim(), 'PACT', 'with its PACT face');
 };
 
-for (const plan of PLANS) {
+for (const plan of PLANS.filter((x) => only.length !== 1 || x.label === only)) {
   const { ctx, p } = await visit({ w: 390, h: 844, seed: plan.seed, reduce: plan.reduce, firstVisit: plan.firstVisit });
   await openPlay(p);
   await p.click('#menu-pact');
@@ -514,7 +522,7 @@ for (const plan of PLANS) {
   await p.waitForSelector('#pact-pick.on', { timeout: WAIT });
   assert.equal(await p.locator('.pact-help').count(), 0, 'no "?" card over the pick');
   const offer = await p.$$eval('.pact-choice', (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
-  const choice = plan.plain ? { pact: offer[0]!, gold: false } : pactPick(9, offer, plan.seed);
+  const choice = plan.plain ? { pact: offer.find((id) => pactById(id).kind === 'vow')!, gold: false } : pactPick(9, offer, plan.seed);
   await p.click(`.pact-choice[data-pact="${choice.pact}"]`);
   if (choice.gold && await p.locator('.pk-gold input').isEnabled()) await p.click('.pk-gold');
   await p.click('.pk-seal');
@@ -536,6 +544,13 @@ for (const plan of PLANS) {
     const k = (await snapshot(p))!;
     const st = (await state(p))!;
     for (const pl of k.plates) if (pl && pl.status !== 'sealed') turned.add(pl.status);
+    // THEIR PLATE STAYS SHUT (owner, 2026-12-19): face down until the end or a right call burns it,
+    // and what it paid stays out of their score; only the calls show
+    if (st.phase !== 'GAME_OVER' && k.plates[1] && k.plates[1].status !== 'burned') {
+      assert.equal(k.plates[1].face, 'sealed', `${plan.label}: their pact stays face down until the end`);
+      const theirCalls = k.calls.filter((c) => c.caller === 1).reduce((t, c) => t + c.points, 0);
+      assert.equal(k.bonus[1], theirCalls, `${plan.label}: their score shows only their calls until the reveal`);
+    }
     // THE KEY'S LAMP follows my pact while the match runs (the reveal repaints it at the end)
     if (st.phase !== 'GAME_OVER' && k.picked && lightOf(k.plates[0]) !== lastLight) {
       const want = lightOf(k.plates[0]);
@@ -606,6 +621,7 @@ for (const plan of PLANS) {
   const st = (await state(p))!;
   assert.equal(st.phase, 'GAME_OVER', `${plan.label}: the match ended`);
   const k = (await snapshot(p))!;
+  if (process.env.PACT_DEBUG) console.log(plan.label, 'picks', JSON.stringify((await storedRun(p))?.picks), 'plates', JSON.stringify(k.plates), 'calls', JSON.stringify(k.calls));
   assert.equal(k.ended, plan.ending, `${plan.label}: ends by ${plan.ending} (seed ${plan.seed}, week ${WEEK})`);
   await p.locator('#gameover').waitFor({ state: 'visible', timeout: 60_000 });
   // Both endings turn the plates over; only a score ending counts them (a Strangle stands as it is).

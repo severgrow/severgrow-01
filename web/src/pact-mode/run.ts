@@ -77,11 +77,16 @@ export const isPactRun = (x: unknown): x is PactRun => {
     Array.isArray(r.picks) && r.picks.length === 2 && Array.isArray(r.calls);
 };
 
-/** Each seat's pact points so far: plates that have turned over (punched, broken) and calls. */
-export const pointsSoFar = (ps: PactState): [number, number] => {
+/**
+ * Each seat's pact points so far: plates that have settled (punched, broken) and calls. With a
+ * `viewer`, only what that seat can see: a plate stays face down to the other seat until the end
+ * (owner, 2026-12-19), so its points stay out of the score they are shown until the reveal.
+ */
+export const pointsSoFar = (ps: PactState, viewer: Player | null = null): [number, number] => {
   const out: [number, number] = [0, 0];
   for (const seat of [0, 1] as const) {
     const pick = ps.seats[seat].pick;
+    if (viewer !== null && plateFor(ps, seat, viewer)?.face !== 'up') continue;
     if (pick && ps.seats[seat].status !== 'sealed') out[seat] += platePoints(pick, ps.seats[seat].status);
   }
   for (const c of ps.calls) out[c.caller] += c.points;

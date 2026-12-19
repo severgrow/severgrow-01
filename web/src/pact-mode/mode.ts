@@ -12,9 +12,11 @@
 //                 what it pays, how far along), theirs (the three it can be, the ones it cannot be
 //                 marked, and on your turn CALL), in words and the pacts' own nameplates. On a
 //                 computer the desk window's PACT pane shows the same, always
-//   the MOMENTS   PUNCH, BREAK: one sound, the LED's words and the lamp striking its new colour. A
-//                 CALL is staged in the window and held long enough to read: who calls, the pact
-//                 named, then the verdict and what it paid
+//   the MOMENTS   PUNCH, BREAK of my own pact: one sound, the LED's words and the lamp striking its
+//                 new colour. Theirs stays face down until the end (owner, 2026-12-19): what it did
+//                 shows only at the reveal, or when a right call burns it. A CALL is staged in the
+//                 window and held long enough to read: who calls, the pact named, then the verdict
+//                 and what it paid
 //   the REVEAL    at a score ending the room dims, sealed plates turn over one at a time, the
 //                 score rolls to the totals and the motif lands the result; then the finish card
 // The plates are never stored: they are rebuilt from the session's move log (./run.ts), so undo,
@@ -24,7 +26,6 @@ import { viewFor } from '../../../src/engine/index.js';
 import type { Action, GameResult, Player, State } from '../../../src/engine/index.js';
 import type { BotLevel } from '../../../src/bots/levels.js';
 import { pactCall } from '../../../src/bots/pact/index.js';
-import { ruledOut } from '../../../src/bots/pact/read.js';
 import { isWeekKey, pactById, plateFor } from '../../../src/pact/index.js';
 import type { PactState } from '../../../src/pact/index.js';
 import type { FinishResult } from '../logic/log.js';
@@ -398,7 +399,9 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     } catch {
       return; // never: a call can not be taken back (see `settle`)
     }
-    const { ps, moments } = synced;
+    // their plate settles in secret (owner, 2026-12-19: shut until the end): no moment for it
+    const moments = synced.moments.filter((m) => !((m.k === 'punch' || m.k === 'break') && m.seat !== HUMAN));
+    const { ps } = synced;
     if (!moments.length) {
       // an undo or a quiet catch-up: the plates simply show where the match is
       if (ps !== before && !playing && !queue.length) shown = ps;
@@ -422,7 +425,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   const headLine = (seat: Player, look: PlateLook, state?: string): string =>
     `<p class="pt-head"><span>${seat === HUMAN ? 'YOUR PACT' : 'THEIR PACT'}</span>` +
     `<span class="pt-state" data-light="${keyLight(look)}">${state ?? stateWords(look, shown ? pointsOf(shown, seat) : null)}</span>` +
-    (look.gold ? `<span class="pt-gold">${seat === HUMAN ? 'GOLD' : 'GOLD \u00d72'}</span>` : '') + '</p>';
+    (look.gold ? '<span class="pt-gold">GOLD</span>' : '') + '</p>';
   /** A face-up pact: its nameplate, its goal, what it pays, how far along, and the call made on it. */
   const infoMarkup = (seat: Player): string => {
     if (!shown || !tracker) return '';
@@ -448,7 +451,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     const s = hooks.session();
     if (!s || !tracker || !run || !shown) return 'NOT NOW';
     if (s.state.phase === 'GAME_OVER') return null;
-    if (shown.seats[BOT].status !== 'sealed') return null;
+    if (looks(shown)[BOT]?.face !== 'sealed') return null;
     if (shown.calls.some((c) => c.caller === HUMAN)) return 'CALLED ALREADY';
     if (s.state.turnPlayer !== HUMAN || s.state.actor !== HUMAN) return 'YOUR TURN ONLY';
     if (hooks.busy() || playing || queue.length) return LANDING;
@@ -462,14 +465,15 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   });
   /**
    * THE TABLE (2026-12-18 player pass: "during the game there is no way to look up what the pact
-   * options are to call"): the three pacts their sealed plate can be, each as its nameplate, its goal
-   * in plain words and what it pays; the ones it cannot be are marked. On my turn, with my call
-   * unused, a pact can be chosen and CALL shows the stake; otherwise the last line says when.
+   * options are to call"): the three pacts their face-down plate can be, each as its nameplate, its
+   * goal in plain words and what it pays; the ones it cannot be (a gold plate is never a vow, and my
+   * wrong call) are marked. On my turn, with my call unused, a pact can be chosen and CALL shows the
+   * stake; otherwise the last line says when.
    */
   const tableMarkup = (why: string): { html: string; callable: boolean } | null => {
     if (!shown || !tracker || !run) return null;
     const wrong = shown.calls.find((c) => c.caller === HUMAN && !c.right)?.named ?? null;
-    const rows = tableRows(run.offer, ruledOut(tracker.current().ledger[BOT], tracker.position(), BOT), wrong);
+    const rows = tableRows(run.offer, shown.seats[BOT].pick?.gold ?? false, wrong);
     const callable = why === '' || why === LANDING;
     const tag = callable ? 'button' : 'div';
     const list = rows.map((r) => {
@@ -500,7 +504,6 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   /** Choosing a row arms CALL with its stake; CALL makes the call. `chosen` keeps a choice across a
    *  repaint of the same table (the match moves on while it is open). */
   const wireTable = (box: HTMLElement, o: { chosen?: string | null; onChoose?: (id: string | null) => void } = {}) => {
-    const theirGold = shown?.seats[BOT].pick?.gold ?? false;
     let named: string | null = null;
     const go = box.querySelector<HTMLButtonElement>('.pact-call-go');
     const choose = (b: HTMLButtonElement, quiet: boolean) => {
@@ -508,11 +511,11 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
       for (const r of box.querySelectorAll<HTMLElement>('button.pact-row')) r.setAttribute('aria-checked', String(r === b));
       if (go) {
         go.disabled = false;
-        go.textContent = `CALL \u00b1${callStake(named, theirGold)}`;
+        go.textContent = `CALL \u00b1${callStake(named)}`;
       }
       o.onChoose?.(named);
       if (quiet) return;
-      led(LED.call(callStake(named, theirGold)), 'amber', 1400);
+      led(LED.call(callStake(named)), 'amber', 1400);
       snd((s) => s.click());
     };
     for (const b of box.querySelectorAll<HTMLButtonElement>('button.pact-row')) {
@@ -552,7 +555,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     const line = document.createElement('p');
     line.className = 'pd-detail';
     line.setAttribute('aria-hidden', 'true');
-    const rest = `<b>THEIR PACT IS ONE OF THESE</b>${gold ? '<span class="pt-gold">GOLD \u00d72</span>' : ''}`;
+    const rest = `<b>THEIR PACT IS ONE OF THESE</b>${gold ? '<span class="pt-gold">GOLD</span>' : ''}`;
     const tell = (row: HTMLElement | null) => {
       const goal = row?.querySelector('.pc-goal')?.textContent ?? '';
       const note = row?.querySelector('.pc-kind')?.textContent ?? '';
@@ -659,7 +662,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     plates.append(seats[0].box, seats[1].box);
     const score = ending.kind === 'score';
     const base = score ? ending.base : engineScores();
-    const pre = pointsSoFar(before);
+    const pre = pointsSoFar(before, HUMAN);
     const shownScore = [base[0] + pre[0], base[1] + pre[1]];
     const total = el('div', 'pr-total', `<b class="you">${shownScore[0]}</b><span class="dash">\u2013</span><b class="bot">${shownScore[1]}</b>`);
     const word = el('p', 'pr-word', score ? LED.reveal : 'STRANGLE');
@@ -904,7 +907,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     beforeBotStep,
     scoreBonus: (): [number, number] => {
       if (!shown || shown.ended?.kind === 'strangle') return [0, 0];
-      return pointsSoFar(shown);
+      return pointsSoFar(shown, HUMAN);
     },
     sync() {
       follow();
@@ -921,7 +924,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
       calls: (shown?.calls ?? []).map((c) => ({ caller: c.caller, right: c.right, points: c.points })),
       ended: tracker?.current().ended?.kind ?? null,
       moving: playing || queue.length > 0 || endPending || revealing,
-      bonus: shown && shown.ended?.kind !== 'strangle' ? pointsSoFar(shown) : [0, 0],
+      bonus: shown && shown.ended?.kind !== 'strangle' ? pointsSoFar(shown, HUMAN) : [0, 0],
     }),
     ownsEndMotif: () => tracker?.current().ended?.kind === 'score',
     finish: (r: GameResult): { result: FinishResult; reason: string | null } | null => finishFor(r, tracker?.current().ended ?? null),

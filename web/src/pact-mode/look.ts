@@ -15,8 +15,11 @@ export const stakes = (pact: string, gold: boolean): { win: number; lose: number
   return { win: gold ? v * PACT_CONFIG.goldWin : v, lose: gold ? -v * PACT_CONFIG.goldLoss : 0 };
 };
 
-/** The stake of naming `named` when their plate is (or is not) gold: right +S, wrong -S. */
-export const callStake = (named: string, theirGold: boolean): number => pactById(named).value * (theirGold ? PACT_CONFIG.goldWin : 1);
+/**
+ * The stake of naming `named`: right +V, wrong -V, the named pact's plain value (owner, 2026-12-19,
+ * pact-0.9: a call is never doubled, gold or not).
+ */
+export const callStake = (named: string): number => pactById(named).value;
 
 /** Gold is for goals and end pacts only (owner, 2026-12-17: no gold on vows). */
 export const goldAllowed = (kind: PactKind): boolean => kind !== 'vow';
@@ -102,15 +105,16 @@ export type TableRow = { id: string; name: string; goal: string; note: string; o
 
 /**
  * The three pacts on the table, in plain words (2026-12-18 player pass: "during the game there is no
- * way to look up what the pact options are"). `out`: pacts their sealed plate cannot be, because they
- * did it in plain sight (a met goal or a broken vow turns over at once), and the one I already called
- * wrong.
+ * way to look up what the pact options are"). `out`: pacts their plate cannot be. Their plate stays
+ * face down until the end (owner, 2026-12-19: "sometimes 2 of 3 pacts are ruled out so it's obvious
+ * which one to pick"), so nothing they do in plain sight rules a pact out; only two things can: a
+ * gold plate is never a vow, and the one I already called wrong.
  */
-export const tableRows = (offer: readonly string[], ruledOut: ReadonlySet<string>, calledWrong: string | null): TableRow[] =>
+export const tableRows = (offer: readonly string[], theirGold: boolean, calledWrong: string | null): TableRow[] =>
   offer.map((id) => {
     const def = pactById(id);
     const called = id === calledWrong;
-    const out = called || ruledOut.has(id);
+    const out = called || (theirGold && !goldAllowed(def.kind));
     return { id, name: def.name, goal: def.goal, out, note: called ? 'YOU CALLED' : out ? 'RULED OUT' : `${KIND_WORD[def.kind]} ${signed(def.value)}` };
   });
 

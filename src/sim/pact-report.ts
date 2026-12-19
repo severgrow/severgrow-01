@@ -24,11 +24,12 @@ const done = (status: string) => status === 'punched' || status === 'kept';
 
 /**
  * The difficulty band a pact's value promises (the brief: easy 50-60%, harder 30-40%, hardest
- * 15-20%), at the doubled values of pact-0.7 and on (6, 8, 10; 7 and 9 sit between).
+ * 20-30%). pact-0.9 (owner, 2026-12-19: pacts pay 3-6) keeps the bands of pact-0.7/0.8 three values
+ * lower: V3 50-60% ... V6 20-30%; 6 is the ceiling, so a rarer pact is V6 too.
  */
-export const BAND: Record<number, [number, number]> = { 6: [0.5, 0.6], 7: [0.4, 0.5], 8: [0.3, 0.4], 9: [0.2, 0.3], 10: [0.15, 0.2] };
+export const BAND: Record<number, [number, number]> = { 3: [0.5, 0.6], 4: [0.4, 0.5], 5: [0.3, 0.4], 6: [0.2, 0.3] };
 /** The value whose band a completion rate falls in (or the nearest). */
-export const valueFor = (p: number): number => (p >= 0.5 ? 6 : p >= 0.4 ? 7 : p >= 0.3 ? 8 : p >= 0.2 ? 9 : 10);
+export const valueFor = (p: number): number => (p >= 0.5 ? 3 : p >= 0.4 ? 4 : p >= 0.3 ? 5 : 6);
 /** The completion rate a value is set from (owner-approved bands, docs/PACT.md section 11). */
 export const committedRate = (kind: string, normal: number, gold: number): number => (kind === 'vow' || Number.isNaN(gold) ? normal : (normal + gold) / 2);
 
@@ -51,9 +52,9 @@ const train = (games: readonly Chased[]): Model => {
   const counts = new Map<string, number>();
   const totals = new Map<string, number>();
   const card: number[] = [];
+  // pact-0.9: plates stay shut until the end, so every moment is one a caller reads (not only sealed ones)
   for (const g of games)
     for (const s of g.snaps) {
-      if (!s.sealed) continue;
       const k = `${g.pact}|${+g.gold}|${tb(s.t)}`;
       totals.set(k, (totals.get(k) ?? 0) + 1);
       s.f.forEach((v, i) => {
@@ -66,7 +67,6 @@ const train = (games: readonly Chased[]): Model => {
 };
 const posterior = (m: Model, offer: string[], gold: boolean, s: Snap, tau: number): number[] => {
   const logs = offer.map((q) => {
-    if (s.up.includes(q)) return -Infinity; // it would be face up already
     if (gold && pactById(q).kind === 'vow') return -Infinity; // a vow is never gold
     const k = `${q}|${+gold}|${tb(s.t)}`;
     const n = m.totals.get(k) ?? 0;
@@ -84,20 +84,19 @@ const posterior = (m: Model, offer: string[], gold: boolean, s: Snap, tau: numbe
 };
 
 type CallOutcome = { called: boolean; right: boolean; points: number; margin: number };
+/** pact-0.9 (owner, 2026-12-19): a call pays the plain value of the pact named, gold or not. */
 const payoff = (g: Chased, named: string): CallOutcome => {
-  const m = g.gold ? 2 : 1;
   const right = named === g.pact;
-  const points = right ? pactById(g.pact).value * m : -pactById(named).value * m;
+  const points = right ? pactById(g.pact).value : -pactById(named).value;
   // burning their plate also takes away what it would have scored for them
   const margin = points + (right ? (g.gold ? g.worth.gold : g.worth.normal) : 0);
   return { called: true, right, points, margin };
 };
 const NO_CALL: CallOutcome = { called: false, right: false, points: 0, margin: 0 };
 
-/** Blind: a random sealed moment, a random name of the three. Exact average over both choices. */
+/** Blind: a random moment, a random name of the three. Exact average over both choices. */
 const blindEV = (g: Chased, offer: string[]): CallOutcome => {
-  const sealed = g.snaps.filter((s) => s.sealed);
-  if (!sealed.length) return NO_CALL;
+  if (!g.snaps.length) return NO_CALL;
   const outs = nameable(offer, g.gold).map((q) => payoff(g, q));
   return { called: true, right: false, points: mean(outs.map((o) => o.points)), margin: mean(outs.map((o) => o.margin)) };
 };
@@ -105,7 +104,7 @@ const blindEV = (g: Chased, offer: string[]): CallOutcome => {
 /** Reading: calls the first time one pact reaches `theta` (from turn `from`), else never. */
 const readCall = (m: Model, g: Chased, offer: string[], tau: number, theta: number, from: number): CallOutcome => {
   for (const s of g.snaps) {
-    if (!s.sealed || s.t < from) continue;
+    if (s.t < from) continue;
     const post = posterior(m, offer, g.gold, s, tau);
     const i = post.indexOf(Math.max(...post));
     if (post[i]! >= theta) return payoff(g, offer[i]!);

@@ -35,9 +35,11 @@ describe('the pact pool', () => {
     }
   });
 
-  it('values are 6 to 10 (owner, 2026-12-17: pacts should decide more endings) and every pact names what it wants', () => {
+  // owner, 2026-12-19: "16 points can change the game too obviously" - values 3-6 (were 6-10, from
+  // the owner's 2026-12-17 "pacts should decide more endings")
+  it('values are 3 to 6 and every pact names what it wants', () => {
     for (const p of PACTS) {
-      expect([6, 7, 8, 9, 10], p.id).toContain(p.value);
+      expect([3, 4, 5, 6], p.id).toContain(p.value);
       expect(p.tags.length, p.id).toBeGreaterThan(0);
       if (p.kind === 'goal') expect(typeof p.met).toBe('function');
       if (p.kind === 'vow') expect(typeof p.broken).toBe('function');

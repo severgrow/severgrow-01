@@ -1,4 +1,4 @@
-// PACT bots (docs/PACT.md section 12): reading the other player's sealed plate for Call It. The bot
+// PACT bots (docs/PACT.md section 12): reading the other player's face-down plate for Call It. The bot
 // sees what a person sees - the board, the other seat's public ledger (what it has done so far) and
 // whether its plate is gold - and weighs the three pacts on the table with a small table learned
 // from bot games (`model.ts`, made by src/sim/pact-reader-train.ts).
@@ -6,7 +6,7 @@
 // The table is in quarter-bits (whole numbers), and the sure-ness is worked out with a fixed table
 // of powers of two, so the reading is the same on every machine (no Math.log or Math.exp).
 import type { Player, State } from '../../engine/index.js';
-import { PACTS, pactById, ringKeys, sideCorners, tilesOf } from '../../pact/index.js';
+import { pactById, ringKeys, sideCorners, tilesOf } from '../../pact/index.js';
 import type { SeatLedger } from '../../pact/index.js';
 
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
@@ -65,10 +65,6 @@ export const plateFeatures = (L: SeatLedger, s: State, seat: Player): number[] =
   ];
 };
 
-/** Pacts this seat cannot be holding sealed: met goals and broken vows would already be face up. */
-export const ruledOut = (L: SeatLedger, s: State, seat: Player): Set<string> =>
-  new Set(PACTS.filter((d) => (d.kind === 'goal' ? d.met(L, s, seat) : d.kind === 'vow' ? d.broken(L, s, seat) : false)).map((d) => d.id));
-
 /**
  * The learned reading table. `classes` are pact ids, a gold plate's with a trailing '*'; for each
  * class and turn bucket, `table` holds one character per feature value: char code - 48 = minus
@@ -113,11 +109,13 @@ const POW: number[] = (() => {
 
 /**
  * How sure the reader is of each pact on the table (summing to 1), from the seat's public play.
- * A gold plate is never a vow; a pact that would already be face up is not on their plate.
+ * A gold plate is never a vow. Nothing else is ever ruled out: a plate stays face down until the
+ * end (owner, 2026-12-19, pact-0.9), so a goal met or a vow broken in plain sight is a clue the
+ * table weighs, never proof.
  */
-export const readPlate = (m: ReaderModel, offer: readonly string[], gold: boolean, features: readonly number[], ownTurn: number, out: ReadonlySet<string>): number[] => {
+export const readPlate = (m: ReaderModel, offer: readonly string[], gold: boolean, features: readonly number[], ownTurn: number): number[] => {
   const b = bucketOf(m, ownTurn);
-  const scores = offer.map((q) => (out.has(q) || (gold && pactById(q).kind === 'vow') ? null : scoreOf(m, classKey(q, gold), b, features)));
+  const scores = offer.map((q) => (gold && pactById(q).kind === 'vow' ? null : scoreOf(m, classKey(q, gold), b, features)));
   const live = scores.filter((x): x is number => x !== null);
   if (!live.length) return offer.map(() => 0);
   const top = Math.max(...live);

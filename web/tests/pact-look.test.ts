@@ -20,10 +20,11 @@ describe('PACT look: words and stakes', () => {
     expect(stakes('harden', true)).toEqual({ win: 2 * v, lose: -v });
   });
 
-  it('a call stakes the named value, doubled against a gold plate', () => {
-    const v = pactById('invader').value;
-    expect(callStake('invader', false)).toBe(v);
-    expect(callStake('invader', true)).toBe(2 * v);
+  // owner, 2026-12-19 (pact-0.9): a call stakes the named pact's plain value; it was doubled against
+  // a gold plate before ("16 points can change the game too obviously")
+  it('a call stakes the named value, never doubled', () => {
+    expect(callStake('invader')).toBe(pactById('invader').value);
+    for (const p of PACTS) expect(callStake(p.id)).toBe(p.value);
   });
 
   it('never offers gold on a vow (owner, 2026-12-17)', () => {
@@ -59,10 +60,10 @@ describe('PACT look: words and stakes', () => {
 });
 
 describe('PACT look: the table and the calls (2026-12-18 player pass)', () => {
-  const OFFER = ['hearth', 'bastion', 'low-hand'] as const;
+  const OFFER = ['hearth', 'bastion', 'pacifist'] as const;
 
   it('lists the three pacts on the table in plain words: name, goal, kind and what it pays', () => {
-    const rows = tableRows(OFFER, new Set(), null);
+    const rows = tableRows(OFFER, false, null);
     expect(rows.map((r) => r.id)).toEqual([...OFFER]);
     for (const r of rows) {
       const def = pactById(r.id);
@@ -73,12 +74,19 @@ describe('PACT look: the table and the calls (2026-12-18 player pass)', () => {
     }
   });
 
-  it('marks a pact their sealed plate cannot be (done in plain sight, or my wrong call) as RULED OUT', () => {
-    const rows = tableRows(OFFER, new Set(['hearth']), 'low-hand');
-    expect(rows.map((r) => [r.id, r.out, r.note])).toEqual([
-      ['hearth', true, 'RULED OUT'],
+  // owner, 2026-12-19 (pact-0.9): their plate stays face down until the end, so nothing done in
+  // plain sight rules a pact out any more; a gold plate is never a vow, and my wrong call is marked
+  it('marks only what their plate cannot be: a vow under gold (RULED OUT), and my wrong call', () => {
+    expect(tableRows(OFFER, false, null).filter((r) => r.out)).toEqual([]);
+    expect(tableRows(OFFER, true, null).map((r) => [r.id, r.out, r.note])).toEqual([
+      ['hearth', false, `GOAL ${signed(pactById('hearth').value)}`],
       ['bastion', false, `AT THE END ${signed(pactById('bastion').value)}`],
-      ['low-hand', true, 'YOU CALLED'],
+      ['pacifist', true, 'RULED OUT'],
+    ]);
+    expect(tableRows(OFFER, false, 'hearth').map((r) => [r.id, r.out, r.note])).toEqual([
+      ['hearth', true, 'YOU CALLED'],
+      ['bastion', false, `AT THE END ${signed(pactById('bastion').value)}`],
+      ['pacifist', false, `VOW ${signed(pactById('pacifist').value)}`],
     ]);
   });
 

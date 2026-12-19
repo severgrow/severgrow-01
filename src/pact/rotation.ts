@@ -45,10 +45,14 @@ const alikePairs = (ids: readonly string[]): number => {
   return n;
 };
 
-/** Each look-alike pair on a table makes it this much rarer before the shares are evened out. */
-const ALIKE_PENALTY = 1 / 32;
-/** Rounds of evening out; the shares settle long before this. */
-const BALANCE_ROUNDS = 60;
+/**
+ * Each look-alike pair on a table makes it this much rarer before the shares are evened out. pact-0.9
+ * (new vows, new look-alikes): 1/32 kept 62% of deals look-different, 1/256 keeps 65% as before
+ * (the fair ceiling is about 66%), and every pact still holds its exact share.
+ */
+const ALIKE_PENALTY = 1 / 256;
+/** Rounds of evening out; the shares settle well before this (checked to 1e-15). */
+const BALANCE_ROUNDS = 200;
 
 /**
  * How often each of the week's tables is dealt (weights, not yet summed to one). Every active pact

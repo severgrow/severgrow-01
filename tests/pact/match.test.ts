@@ -183,42 +183,67 @@ describe('endings', () => {
 describe('Call It', () => {
   const s = position({ tiles: { '-1,1': [0, 3] }, hand: [4] });
 
-  it('right: their plate burns and the caller gains its value (2V when gold)', () => {
+  // owner, 2026-12-19: "16 points can change the game too obviously" - a call pays the plain value,
+  // never doubled; a gold plate only doubles its own owner's win
+  it('right: their plate burns and the caller gains its value (never doubled, even when gold)', () => {
     const ps = callIt(pact(OFFER, ['hearth', false], ['bastion', true]), s, 0, 'bastion');
-    expect(ps.calls).toEqual([{ caller: 0, named: 'bastion', right: true, points: 2 * V('bastion'), turn: 1 }]);
+    expect(ps.calls).toEqual([{ caller: 0, named: 'bastion', right: true, points: V('bastion'), turn: 1, was: 'sealed' }]);
     expect(ps.seats[1].status).toBe('burned');
-    expect(pactPoints(ps)).toEqual([2 * V('bastion'), 0]); // a burned plate pays nothing and costs nothing
+    expect(pactPoints(ps)).toEqual([V('bastion'), 0]); // a burned plate pays nothing and costs nothing
   });
 
-  it('wrong: the caller loses the value of the pact they named (doubled when their plate is gold)', () => {
+  it('wrong: the caller loses the value of the pact they named (never doubled, even when gold)', () => {
     const ps = callIt(pact(OFFER, ['hearth', false], ['bastion', true]), s, 0, 'hearth');
-    expect(ps.calls[0]).toMatchObject({ right: false, points: -2 * V('hearth') });
+    expect(ps.calls[0]).toMatchObject({ right: false, points: -V('hearth'), was: 'sealed' });
     expect(ps.seats[1].status).toBe('sealed');
     const plain = callIt(pact(OFFER, ['hearth', false], ['bastion', false]), s, 0, 'pacifist');
     expect(plain.calls[0]!.points).toBe(-V('pacifist'));
   });
 
-  it('once per match, on your own turn, at a sealed plate, naming one of the three', () => {
+  it('once per match, on your own turn, naming one of the three', () => {
     const ps = pact(OFFER, ['hearth', false], ['bastion', false]);
     expect(canCall(ps, s, 0)).toBe(true);
     expect(canCall(ps, s, 1)).toBe(false);
     expect(codeOf(() => callIt(ps, s, 1, 'hearth'))).toBe('NOT_YOUR_TURN');
     expect(codeOf(() => callIt(ps, s, 0, 'crown'))).toBe('NOT_OFFERED');
     const once = callIt(ps, s, 0, 'hearth');
+    expect(canCall(once, s, 0)).toBe(false);
     expect(codeOf(() => callIt(once, s, 0, 'bastion'))).toBe('ALREADY_CALLED');
-    const faceUp: PactState = { ...ps, seats: [ps.seats[0], { ...ps.seats[1], status: 'punched' }] };
-    expect(canCall(faceUp, s, 0)).toBe(false);
-    expect(codeOf(() => callIt(faceUp, s, 0, 'bastion'))).toBe('NOT_SEALED');
+  });
+
+  // owner, 2026-12-19: "shut until the end" - a plate settles in secret, so it can still be called
+  it('a plate already settled can still be called: a right call takes its points away', () => {
+    const ps = pact(OFFER, ['hearth', false], ['bastion', true]);
+    const punched: PactState = { ...ps, seats: [ps.seats[0], { ...ps.seats[1], status: 'punched', at: 1 }] };
+    expect(pactPoints(punched)).toEqual([0, 2 * V('bastion')]);
+    expect(canCall(punched, s, 0)).toBe(true);
+    const hit = callIt(punched, s, 0, 'bastion');
+    expect(hit.calls[0]).toMatchObject({ right: true, points: V('bastion'), was: 'punched' });
+    expect(hit.seats[1].status).toBe('burned');
+    expect(pactPoints(hit)).toEqual([V('bastion'), 0]);
+    const vow = pact(OFFER, ['hearth', false], ['pacifist', false]);
+    const broken: PactState = { ...vow, seats: [vow.seats[0], { ...vow.seats[1], status: 'broken', at: 1 }] };
+    const named = callIt(broken, s, 0, 'pacifist');
+    expect(named.calls[0]).toMatchObject({ right: true, points: V('pacifist'), was: 'broken' });
+    expect(pactPoints(named)).toEqual([V('pacifist'), 0]);
   });
 });
 
 describe('what the other seat sees', () => {
-  it('only the plate back (sealed or gold) until it turns face up', () => {
+  // owner, 2026-12-19: "shut until the end" - a met goal or a broken vow is a clue to read, not proof
+  it('only the plate back (sealed or gold) until the match ends or their own right call burns it', () => {
     const ps = pact(OFFER, ['hearth', true], ['bastion', false]);
     expect(plateFor(ps, 0, 1)).toEqual({ face: 'down', gold: true });
     expect(plateFor(ps, 1, 0)).toEqual({ face: 'down', gold: false });
     expect(plateFor(ps, 0, 0)).toEqual({ face: 'up', pact: 'hearth', gold: true, status: 'sealed' });
-    const punched: PactState = { ...ps, seats: [{ ...ps.seats[0], status: 'punched' }, ps.seats[1]] };
-    expect(plateFor(punched, 0, 1)).toEqual({ face: 'up', pact: 'hearth', gold: true, status: 'punched' });
+    for (const status of ['punched', 'broken'] as const) {
+      const settled: PactState = { ...ps, seats: [{ ...ps.seats[0], status, at: 3 }, ps.seats[1]] };
+      expect(plateFor(settled, 0, 1)).toEqual({ face: 'down', gold: true });
+      expect(plateFor(settled, 0, 0)).toEqual({ face: 'up', pact: 'hearth', gold: true, status });
+    }
+    const burned = callIt(ps, position({ tiles: { '-1,1': [0, 3] }, hand: [4] }), 0, 'bastion');
+    expect(plateFor(burned, 1, 0)).toEqual({ face: 'up', pact: 'bastion', gold: false, status: 'burned' });
+    const ended: PactState = { ...ps, ended: { kind: 'strangle', winner: 0, pact: [0, 0] } };
+    expect(plateFor(ended, 0, 1)).toEqual({ face: 'up', pact: 'hearth', gold: true, status: 'sealed' });
   });
 });

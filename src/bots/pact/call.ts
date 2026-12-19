@@ -1,5 +1,5 @@
 // PACT bots (docs/PACT.md section 12): when a bot plays Call It, and what it names. At the start of
-// its own turn it reads the other seat's sealed plate (read.ts); once one pact on the table is sure
+// its own turn it reads the other seat's face-down plate (read.ts); once one pact on the table is sure
 // enough it names it (CALL_SCHEDULE: a strong read, not a guess). Each rival keeps its
 // character: Strangler Fig calls sooner on less, Night Bloom waits to be surer. It only ever sees
 // what a person sees.
@@ -7,7 +7,7 @@ import { ownTurnOf } from '../../pact/index.js';
 import type { SeatLedger } from '../../pact/index.js';
 import type { Player, View } from '../../engine/index.js';
 import { stateFromView } from './play.js';
-import { plateFeatures, readPlate, ruledOut } from './read.js';
+import { plateFeatures, readPlate } from './read.js';
 import type { ReaderModel } from './read.js';
 
 /** What a bot knows when it may call: the table, the other plate's back, the public ledgers. */
@@ -33,8 +33,11 @@ export type CallSchedule = { from: number; sure: number; step?: number; floor?: 
  * never falls. The reader is often 90% sure early and wrong, so the old falling bar (from turn 3 at
  * 85%, down to 55%) called in 88-98% of matches between bots and was right only 58-71% of the time.
  * Measured on the pact-0.8 pool (.tmp-probe/call-policy.ts, 40 matches per bot against itself, 60
- * against a pact-blind player): calls in 38-73% of matches between bots (bot 9: 60%, Ironwood 55%,
- * Strangler Fig 73%, Night Bloom 38%), right 66-79%; against a pact-blind player 22-43%.
+ * against a pact-blind player): calls in 38-73% of matches between bots, right 66-79%. Re-measured
+ * for pact-0.9 (plates shut until the end, so the reader reads settled plates too): between bots,
+ * calls in 30-70% of matches (bot 9: 70%, Ironwood 30%, Strangler Fig 70%, Night Bloom 30%; half on
+ * average), right 75-100%; against a pact-blind player 8-42%. Lower bars (95%, 93%) called more
+ * often against the blind player and were wrong more than half the time there, so the line stays.
  */
 export const CALL_SCHEDULE: CallSchedule = { from: 5, sure: 0.97 };
 
@@ -52,7 +55,7 @@ export const callRule = (level: number, base: CallSchedule): CallSchedule => {
 
 /**
  * The pact the bot names now, or null to wait. Ask only when the match layer allows a call
- * (`canCall`: its own turn, no call yet, their plate sealed).
+ * (`canCall`: its own turn, no call yet, their plate not burned; it may have settled in secret).
  */
 export const callFor = (v: View, level: number, seen: CallSeen, model: ReaderModel, base: CallSchedule): string | null => {
   const rule = callRule(level, base);
@@ -62,7 +65,7 @@ export const callFor = (v: View, level: number, seen: CallSeen, model: ReaderMod
   const turn = ownTurnOf(s, me);
   if (turn < rule.from) return null;
   const L = seen.ledgers[them];
-  const post = readPlate(model, seen.offer, seen.theirGold, plateFeatures(L, s, them), turn, ruledOut(L, s, them));
+  const post = readPlate(model, seen.offer, seen.theirGold, plateFeatures(L, s, them), turn);
   let top = 0;
   for (let i = 1; i < post.length; i++) if (post[i]! > post[top]!) top = i;
   return post[top]! >= sureNeeded(rule, turn) ? seen.offer[top]! : null;

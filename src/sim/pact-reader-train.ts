@@ -21,6 +21,11 @@ import type { ReaderModel } from '../bots/pact/read.js';
 
 const arg = (name: string, fallback: string): string => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 
+/**
+ * One own-turn look at the chasing seat's public play. `sealed`: its plate had not settled yet. Since
+ * pact-0.9 a plate stays face down until the end (owner, 2026-12-19), so the reader learns from every
+ * snap, settled or not, and `up` (what used to be face up) is no longer read.
+ */
 type Snap = { t: number; sealed: boolean; f: number[]; up: string[] };
 type Chased = { job: 'chase'; bot: number; g: number; pact: string; gold: boolean; seat: 0 | 1; reason: string; base: [number, number]; status: string; worth: { normal: number; gold: number }; snaps: Snap[] };
 type Plain = { job: 'plain'; bot: number; g: number; reason: string; scores: [number, number] };
@@ -45,7 +50,6 @@ export const buildModel = (games: readonly Chased[]): ReaderModel => {
   const totals = new Map<string, number>();
   for (const g of games)
     for (const s of g.snaps) {
-      if (!s.sealed) continue;
       const k = `${classKey(g.pact, g.gold)}|${Math.min(BUCKETS - 1, Math.floor((s.t - 1) / BUCKET_WIDTH))}`;
       const row = counts.get(k) ?? new Array<number>(width).fill(0);
       let at = 0;
@@ -85,17 +89,17 @@ const offersWith = (id: string, ok: (ids: string[]) => boolean): string[][] => {
 
 type Call = { called: boolean; right: boolean; points: number; margin: number; turn: number };
 const NO_CALL: Call = { called: false, right: false, points: 0, margin: 0, turn: 0 };
+/** A call pays the plain value of the pact named, right or wrong, gold or not (owner, 2026-12-19). */
 const payoff = (g: Chased, named: string, turn: number): Call => {
-  const m = g.gold ? 2 : 1;
   const right = named === g.pact;
-  const points = right ? pactById(g.pact).value * m : -pactById(named).value * m;
+  const points = right ? pactById(g.pact).value : -pactById(named).value;
   return { called: true, right, points, margin: points + (right ? (g.gold ? g.worth.gold : g.worth.normal) : 0), turn };
 };
 /** The reading caller: the first own turn from `from` on which one pact reaches `sure`. */
 const readCall = (m: ReaderModel, g: Chased, offer: string[], from: number, sure: number): Call => {
   for (const s of g.snaps) {
-    if (!s.sealed || s.t < from) continue;
-    const post = readPlate(m, offer, g.gold, s.f, s.t, new Set(s.up));
+    if (s.t < from) continue;
+    const post = readPlate(m, offer, g.gold, s.f, s.t);
     const i = post.indexOf(Math.max(...post));
     if (post[i]! >= sure) return payoff(g, offer[i]!, s.t);
   }
@@ -121,8 +125,8 @@ const separation = (m: ReaderModel, byPact: Map<string, Chased[]>, a: string, b:
   for (const [mine, theirs] of [[a, b], [b, a]] as const)
     for (const g of byPact.get(mine) ?? [])
       for (const s of g.snaps) {
-        if (!s.sealed || s.t < 3 || s.t > 7) continue;
-        const post = readPlate(m, [mine, theirs], false, s.f, s.t, new Set(s.up));
+        if (s.t < 3 || s.t > 7) continue;
+        const post = readPlate(m, [mine, theirs], false, s.f, s.t);
         if (post[0]! + post[1]! > 0) sure.push(post[0]!);
       }
   return mean(sure);

@@ -16,8 +16,7 @@ export type PactErrorCode =
   | 'PICKS_MISSING'
   | 'GAME_OVER'
   | 'NOT_YOUR_TURN'
-  | 'ALREADY_CALLED'
-  | 'NOT_SEALED';
+  | 'ALREADY_CALLED';
 
 export class PactError extends Error {
   constructor(readonly code: PactErrorCode, message: string) {
@@ -135,15 +134,19 @@ export const observe = (ps: PactState, before: State, action: Action, after: Sta
   return { ...judged, ended: finish(judged, after) };
 };
 
-/** Can this seat Call It now? (Its own turn, once per match, their plate sealed.) */
+/**
+ * Can this seat Call It now? Its own turn, once per match. Their plate may already be settled: it
+ * settles in secret (owner, 2026-12-19: "shut until the end"), so a call can still find it.
+ */
 export const canCall = (ps: PactState, s: State, caller: Player): boolean =>
   !ps.ended && s.phase !== 'GAME_OVER' && bothPicked(ps) && s.turnPlayer === caller &&
-  !ps.calls.some((c) => c.caller === caller) && ps.seats[opponent(caller)].status === 'sealed';
+  !ps.calls.some((c) => c.caller === caller) && ps.seats[opponent(caller)].status !== 'burned';
 
 /**
- * Call It: on your own turn, once per match, as a free action, name the pact on their sealed plate.
- * Right: their plate is burned and you gain its value (2V if gold). Wrong: you lose the value of the
- * pact you named (doubled if their plate is gold).
+ * Call It: on your own turn, once per match, as a free action, name the pact on their plate (still
+ * face down to you, whether or not it has settled). Right: their plate is burned (whatever it would
+ * have paid or cost is gone) and you gain its value V. Wrong: you lose the value of the pact you
+ * named. Never doubled for gold (owner, 2026-12-19: "16 points can change the game too obviously").
  */
 export const callIt = (ps: PactState, s: State, caller: Player, named: string): PactState => {
   if (ps.ended || s.phase === 'GAME_OVER') fail('GAME_OVER', 'the match is over');
@@ -153,18 +156,20 @@ export const callIt = (ps: PactState, s: State, caller: Player, named: string): 
   if (!ps.offer.includes(named)) fail('NOT_OFFERED', `"${named}" is not on the table`);
   const target = opponent(caller);
   const theirs = ps.seats[target];
-  if (theirs.status !== 'sealed') fail('NOT_SEALED', 'their plate is already face up');
   const pick = theirs.pick!;
-  const mult = pick.gold ? PACT_CONFIG.goldWin : 1;
   const right = pick.pact === named;
-  const points = right ? pactById(pick.pact).value * mult : -pactById(named).value * mult;
-  const call: CallRecord = { caller, named, right, points, turn: s.turnNumber };
+  const points = right ? pactById(pick.pact).value : -pactById(named).value;
+  const call: CallRecord = { caller, named, right, points, turn: s.turnNumber, was: theirs.status };
   const seats: [PactSeat, PactSeat] = [ps.seats[0], ps.seats[1]];
   if (right) setStatus(seats, target, 'burned', s.turnNumber);
   return { ...ps, seats, calls: [...ps.calls, call] };
 };
 
-/** What the other seat sees of a plate: its back only (sealed or gold) until it turns face up. */
+/**
+ * What the other seat sees of a plate: its back only (gold or not) until the match ends or their own
+ * right call burns it. A plate punched or broken during play stays face down to them (owner,
+ * 2026-12-19: "shut until the end"): a goal met in plain sight is a clue to read, never proof.
+ */
 export type PlateView =
   | { face: 'down'; gold: boolean }
   | { face: 'up'; pact: string; gold: boolean; status: PactStatus };
@@ -172,6 +177,6 @@ export type PlateView =
 export const plateFor = (ps: PactState, plateOf: Player, viewer: Player): PlateView | null => {
   const seat = ps.seats[plateOf];
   if (!seat.pick) return null;
-  if (plateOf === viewer || seat.status !== 'sealed' || ps.ended) return { face: 'up', pact: seat.pick.pact, gold: seat.pick.gold, status: seat.status };
+  if (plateOf === viewer || seat.status === 'burned' || ps.ended) return { face: 'up', pact: seat.pick.pact, gold: seat.pick.gold, status: seat.status };
   return { face: 'down', gold: seat.pick.gold };
 };
