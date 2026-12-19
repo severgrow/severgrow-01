@@ -130,7 +130,7 @@ describe('PACT bots bluff', () => {
       expect(differs, `${level} ${pick.pact}`).toBeGreaterThan(0);
       expect(later).toBeGreaterThan(10);
     }
-  });
+  }, 120_000);
 
   it('a decoy already met in plain sight, or its own pact as the decoy, is no bluff at all', () => {
     look(33, 9, { pact: 'invader', gold: false }, (s, seen, bs) => {
@@ -165,6 +165,7 @@ describe('PACT bots bluff', () => {
         expect(broken({ decoy: 'onslaught', until: 4 }), `${level} seed ${seed}`).toBe(false);
       }
     expect(kept).toBeGreaterThanOrEqual(5);
-  });
+    // 24 short games by the strongest bots: 57 s on a quick CI runner, 81 s on a slow one (2026-12-19).
+  }, 180_000);
 });
 
