@@ -17,6 +17,20 @@ describe('the shared counter drum', () => {
     expect(pile).toMatch(/DRUM\.ease/);
   });
 
+  // THE NUMBER STAYS ON ITS WORD'S LINE (owner screenshot, 2026-12-19: on an iPhone the Planet's
+  // "9678" rode a whole line above "SEEDS"). WebKit took the drum's baseline from the zero-height
+  // screen-reader copy, its first child, so the digits were lifted by a line. That copy is now out of
+  // the row entirely (absolutely placed, clipped), so only the digit windows can set the baseline.
+  // web/e2e/eight-details.ts (and -ios) checks the row on screen in both engines.
+  it('the spoken copy of the number takes no part in the row, so it can never set its baseline', () => {
+    const source = readFileSync(new URL('../src/ui/counter-drum.ts', import.meta.url), 'utf8');
+    const rule = (name: string) => source.match(new RegExp(`\\.${name} \\{([^}]*)\\}`))?.[1] ?? '';
+    expect(rule('count-drum-sr')).toMatch(/position:absolute/);
+    expect(rule('count-drum-sr')).toMatch(/clip-path:inset\(50%\)/);
+    expect(rule('count-drum-sr')).not.toMatch(/inline-block/);
+    expect(rule('count-drum')).toMatch(/position:relative/);
+  });
+
   it('turns only the wheels whose digit changed', () => {
     const plan = drumPlan(120, 125);
     expect(plan.faces).toEqual(['1', '2', '5']);

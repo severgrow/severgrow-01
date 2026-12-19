@@ -34,15 +34,18 @@ export const drumPlan = (previous: number, next: number): { faces: string[]; tur
 // The digits are DRAWN (generated content from data-digit), and the number itself is one plain text
 // node kept beside them for screen readers. So the element's text is always exactly the number
 // ("128"), never "1" "2" "8" or, halfway through a roll, the old and new digits run together.
+// That spoken copy is placed OUT of the row (absolute, clipped): as an in-flow box of zero height it
+// was the drum's first child, and WebKit took the whole number's baseline from it, lifting the digits
+// a full line above the word beside them (owner screenshot, iPhone, 2026-12-19: "9678" over "SEEDS").
 const COUNTER_DRUM_CSS = `
-.count-drum { display:inline-flex; align-items:baseline; font-variant-numeric:tabular-nums; }
+.count-drum { position:relative; display:inline-flex; align-items:baseline; font-variant-numeric:tabular-nums; }
 .count-drum-window { position:relative; display:block; overflow:hidden; overflow:clip; }
 .count-drum-face { display:block; text-align:center; min-width:1ch; }
 .count-drum-face::before { content:attr(data-digit); }
 .count-drum-window.is-turning > .count-drum-face { opacity:0; }
 .count-drum-drum { position:absolute; top:0; left:0; width:100%; height:200%; }
 .count-drum-drum > .count-drum-face { height:50%; }
-.count-drum-sr { display:inline-block; width:0; height:0; overflow:hidden; white-space:nowrap; }
+.count-drum-sr { position:absolute; top:0; left:0; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 `;
 
 const running = new WeakMap<HTMLElement, Animation>();

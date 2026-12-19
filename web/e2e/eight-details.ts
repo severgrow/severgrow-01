@@ -442,13 +442,26 @@ const served = (page: Page) => page.route('http://127.0.0.1:65530/**', async (ro
     default: return reply(503, { ok: false, code: 'UNAVAILABLE', message: 'not in this fixture' });
   }
 });
+type WalletRow = { row: { numberMid: number; wordMid: number; iconMid: number; numberH: number }; wordH: number };
+const oneRow = (name: string, w: WalletRow) => check(name,
+  Math.abs(w.row.numberMid - w.row.wordMid) <= 2 && Math.abs(w.row.iconMid - w.row.wordMid) <= 3 && w.wordH > 0 && w.wordH <= w.row.numberH + 2,
+  JSON.stringify({ ...w.row, wordH: w.wordH }));
 const walletOf = (page: Page) => page.evaluate(() => {
   const seeds = document.querySelector<HTMLElement>('#online-world-wallet .world-seeds');
   const number = seeds?.querySelector<HTMLElement>('.seed-balance-number');
   const word = seeds?.querySelector<HTMLElement>('.seed-balance');
   const windows = [...(number?.querySelectorAll<HTMLElement>('.count-drum-window') ?? [])];
   const w = word?.getBoundingClientRect(), s = seeds?.getBoundingClientRect();
-  return { text: (seeds?.textContent ?? '').trim(), windows: windows.length, digits: windows.map((x) => x.querySelector<HTMLElement>(':scope > .count-drum-face')?.dataset.digit ?? '').join(''),
+  // ONE ROW, BY EYE (owner screenshot, 2026-12-19: on an iPhone the number rode a full line above
+  // "SEEDS" while the row's own box simply grew with it, so a height-only check passed). The number,
+  // the word beside it and the leaf are compared by their vertical centres.
+  const after = [...(word?.childNodes ?? [])].find((x) => x.nodeType === Node.TEXT_NODE && /SEEDS/.test(x.textContent ?? ''));
+  const range = document.createRange();
+  if (after) range.selectNodeContents(after);
+  const t = after ? range.getBoundingClientRect() : null, n = number?.getBoundingClientRect(), i = seeds?.querySelector('.seed-icon')?.getBoundingClientRect();
+  const mid = (r: DOMRect | null | undefined) => (r ? r.top + r.height / 2 : NaN);
+  const row = { numberMid: +mid(n).toFixed(1), wordMid: +mid(t).toFixed(1), iconMid: +mid(i).toFixed(1), numberH: n ? Math.round(n.height) : 0 };
+  return { row, text: (seeds?.textContent ?? '').trim(), windows: windows.length, digits: windows.map((x) => x.querySelector<HTMLElement>(':scope > .count-drum-face')?.dataset.digit ?? '').join(''),
     turning: document.querySelectorAll('#online-world-wallet .is-turning, #online-world-wallet .count-drum-drum').length, kept: (seeds as unknown as { __kept?: boolean } | null)?.__kept === true,
     wordH: w ? Math.round(w.height) : 0, lineH: s ? Math.round(s.height) : 0, spoken: number?.querySelector('.count-drum-sr')?.textContent ?? '', hiddenWindows: windows.every((x) => x.getAttribute('aria-hidden') === 'true') };
 });
@@ -472,6 +485,7 @@ const walletOf = (page: Page) => page.evaluate(() => {
   check('7: each digit sits in its own window, and a screen reader gets the plain number', first.windows === 2 && first.digits === '40' && first.spoken === '40' && first.hiddenWindows, JSON.stringify(first));
   check('7: the first paint does not roll', first.turning === 0 && (await askedOf(page)).filter((a) => /count-drum-drum/.test(a.on)).length === 0);
   check('7: the number sits on the same line as its word', first.wordH > 0 && first.wordH <= first.lineH + 1, `${first.wordH} in ${first.lineH}`);
+  oneRow('7: the number, its word and the leaf share one row', first);
   await page.screenshot({ path: `${SHOTS}/7-seeds-40.png` });
   await page.evaluate(() => { (document.querySelector('#online-world-wallet .world-seeds') as unknown as { __kept: boolean }).__kept = true; });
   await forget(page);
@@ -489,6 +503,7 @@ const walletOf = (page: Page) => page.evaluate(() => {
   await page.waitForTimeout(1400);
   const settled = await walletOf(page);
   check('7: afterwards it is plain digits again with nothing left running', settled.turning === 0 && settled.digits === '135' && settled.windows === 3 && settled.text === '135 SEEDS', JSON.stringify(settled));
+  oneRow('7: after the roll the number, its word and the leaf still share one row', settled);
   await forget(page);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForTimeout(1500);
