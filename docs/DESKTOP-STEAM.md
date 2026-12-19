@@ -120,7 +120,8 @@ the browser suites `desktop-input(-ios)`, `match-chat`, `online-presence-journey
 - In the desktop quarters layout only (never on a phone, a sideways phone or in the tutorial): one
   window between the header and the cockpit, its edges on the cockpit's inner edges (the LED's left,
   the throw pile's right), 8 px under the header and 8 px above the draw piles at their biggest
-  (the Draw step swells them upward) or the PACT plates' row. Hidden where the band is under 180 px.
+  (the Draw step swells them upward) or anything the dock carries above them. Hidden where the band
+  is under 180 px. (PACT keeps nothing on the board since 2026-12-19: its key is the cockpit's bulb.)
 - Its keys are tabs (click, the arrow keys, Home / End): **Pacts** in a PACT match (the table, always
   on show, with CALL), **Match chat** in an online duel, **The Planet** (read-only, no drift, zero
   frames at rest) and **Global chat**. It opens on this match's own pane (pacts, else the chat),

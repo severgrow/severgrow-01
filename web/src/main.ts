@@ -1999,7 +1999,7 @@ pact = mountPactMode({
   countScores: (to) => countScores(to),
   scheduleBot: () => scheduleBot(),
   setPregameHold: (on) => { pregameHold = on; },
-  placeSeat: () => placeOppSeat(),
+  cockpitKey: () => futa04Help,
   deskTable: () => deskWindow?.show('pact') ?? false,
   startGame: (seed, level) => startGame(seed, level),
   randomSeed,

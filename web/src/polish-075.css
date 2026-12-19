@@ -15,7 +15,7 @@
    Every sheet and panel: the same blur, no frame (the owner's standing rule: "no frames around the
    glass ever"), the same 15px corner. Each surface keeps its own shade and its own drop shadow. */
 html.v075 :is(.sheet, #sheet-menu, #gameover .go-card, #play-menu .levels-inner, #levels .levels-inner,
-  #futasaku-glass, #tutorial-chapter-menu, #tutorial-bloom-demo .tutorial-bloom-stage,
+  #futasaku-glass, #pact-window, #tutorial-chapter-menu, #tutorial-bloom-demo .tutorial-bloom-stage,
   .world-panel, .world-chat, .fb-glass, .acct-glass, .live-glass, #install-prompt .install-sheet) {
   -webkit-backdrop-filter: var(--dark-glass-blur) !important;
   backdrop-filter: var(--dark-glass-blur) !important;

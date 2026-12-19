@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameResult } from '../../src/engine/index.js';
 import { PACTS, pactById } from '../../src/pact/index.js';
 import { GLYPH_CHARS } from '../src/player/led-cells.js';
-import { LED, callMark, callNote, callStake, calloutWords, finishFor, goldAllowed, plateLabel, plateLook, signed, stakes, tableRows } from '../src/pact-mode/look.js';
+import { LED, callMark, callNote, callStake, calloutWords, finishFor, goldAllowed, keyLabel, keyLight, plateLabel, plateLook, signed, stakes, stateWords, tableRows } from '../src/pact-mode/look.js';
 
 const words = (s: string) => s.trim().split(/\s+/).length;
 
@@ -48,7 +48,8 @@ describe('PACT look: words and stakes', () => {
   it('shows a sealed plate without its name, and an open one with it', () => {
     const sealed = plateLook({ face: 'down', gold: true });
     expect(sealed).toMatchObject({ face: 'sealed', gold: true, name: null, tree: null, pact: null });
-    expect(plateLabel(sealed!, false)).toBe('Their pact, gold, sealed. Tap to see what it can be and to call it.');
+    // the plates left the board (owner, 2026-12-19): nothing says "tap their plate" any more
+    expect(plateLabel(sealed!, false)).toBe('Their pact, gold, sealed.');
     expect(plateLabel(sealed!, true)).toBe('Your pact, gold, sealed.');
     const open = plateLook({ face: 'up', pact: 'pacifist', gold: false, status: 'broken' });
     expect(open).toMatchObject({ face: 'up', name: 'PACIFIST', tree: 'Olive', status: 'broken' });
@@ -99,6 +100,55 @@ describe('PACT look: the table and the calls (2026-12-18 player pass)', () => {
     // their call, read from my side: their right call is bad news for me
     expect(calloutWords(false, true, 14)).toEqual({ who: 'THEY CALL', verdict: 'RIGHT · THEM +14', good: false });
     expect(calloutWords(false, false, -7)).toEqual({ who: 'THEY CALL', verdict: 'WRONG · THEM \u22127', good: true });
+  });
+});
+
+// THE PACT KEY (owner, 2026-12-19: "Make the pacts menu be a dark glass window that opens at the bulb
+// icon while being lit different colors for different statuses. Exchange bulb with pact logo"). In a
+// PACT match the cockpit's bulb key is the PACT key: the word and one small lamp, lit by your pact.
+describe('PACT look: the key and its light (owner, 2026-12-19)', () => {
+  const mine = (pact: string, gold: boolean, status: 'sealed' | 'punched' | 'broken' | 'burned' | 'kept' | 'failed') =>
+    plateLook({ face: 'up', pact, gold, status })!;
+
+  it('is out until the pacts are sealed', () => {
+    expect(keyLight(null)).toBe('off');
+  });
+
+  it('lights ivory while your pact is live, gold while a gold one is', () => {
+    expect(keyLight(mine('hearth', false, 'sealed'))).toBe('live');
+    expect(keyLight(mine('hearth', true, 'sealed'))).toBe('gold');
+  });
+
+  it('turns green once kept or punched, red once broken, failed or burned (gold or not)', () => {
+    for (const gold of [false, true]) {
+      expect(keyLight(mine('hearth', gold, 'punched'))).toBe('kept');
+      expect(keyLight(mine('crown', gold, 'kept'))).toBe('kept');
+      expect(keyLight(mine('hearth', gold, 'broken'))).toBe('lost');
+      expect(keyLight(mine('crown', gold, 'failed'))).toBe('lost');
+      expect(keyLight(mine('hearth', gold, 'burned'))).toBe('lost');
+    }
+  });
+
+  it('has exactly five lights, one per kind of news', () => {
+    const all = new Set([null, ...(['sealed', 'punched', 'broken', 'burned', 'kept', 'failed'] as const).flatMap((st) => [mine('hearth', false, st), mine('hearth', true, st)])].map(keyLight));
+    expect([...all].sort()).toEqual(['gold', 'kept', 'live', 'lost', 'off']);
+  });
+
+  it('says in words what the light shows: the colour never speaks alone', () => {
+    expect(keyLabel(null)).toBe('PACT. Shows both pacts.');
+    expect(keyLabel(mine('hearth', true, 'sealed'))).toBe('PACT. Your pact: hearth, gold, sealed. Shows both pacts.');
+    expect(keyLabel(mine('pacifist', false, 'broken'))).toBe('PACT. Your pact: pacifist, broken. Shows both pacts.');
+  });
+
+  it('heads each pact in the window with its state, and what it paid once it turned', () => {
+    expect(stateWords(mine('hearth', false, 'sealed'), null)).toBe('SEALED');
+    expect(stateWords(mine('hearth', true, 'punched'), 14)).toBe(`PUNCHED ${signed(14)}`);
+    expect(stateWords(mine('hearth', true, 'broken'), -7)).toBe(`BROKEN ${signed(-7)}`);
+    // a plate that paid nothing says only what became of it
+    expect(stateWords(mine('pacifist', false, 'broken'), 0)).toBe('BROKEN');
+    expect(stateWords(mine('hearth', false, 'burned'), 0)).toBe('BURNED');
+    expect(stateWords(plateLook({ face: 'down', gold: true })!, null)).toBe('SEALED');
+    for (const st of ['sealed', 'punched', 'broken', 'burned', 'kept', 'failed'] as const) expect(words(stateWords(mine('hearth', true, st), -14))).toBeLessThanOrEqual(2);
   });
 });
 

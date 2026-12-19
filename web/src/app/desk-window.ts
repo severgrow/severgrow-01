@@ -260,15 +260,15 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
     }
     // The cockpit's top: the box; the draw piles at their biggest (the Draw step swells them upward
     // about their bottom edge by --draw-pile-scale and a 3.5% breath, information.css), read from the
-    // layout height so the window never moves with the step; and anything carried above them (the
-    // PACT plates' row, anything else the dock holds over the box).
+    // layout height so the window never moves with the step; and anything the dock carries above
+    // the box.
     let bottom = r.top;
     const pile = box.querySelector<HTMLElement>(':scope > .piles > .pile');
     if (pile && pile.offsetHeight > 0) {
       const scale = parseFloat(getComputedStyle(pile).getPropertyValue('--draw-pile-scale')) || 1.2532;
       bottom = Math.min(bottom, pile.getBoundingClientRect().bottom - pile.offsetHeight * scale * 1.035);
     }
-    const above = [...(document.getElementById('dock')?.children ?? []), document.getElementById('pact-rail')];
+    const above = [...(document.getElementById('dock')?.children ?? [])];
     for (const el of above) {
       if (!el || (el as HTMLElement).hidden) continue;
       const c = el.getBoundingClientRect();

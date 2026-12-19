@@ -8,6 +8,7 @@ import { INTEL, RESULT } from '../../../src/strings.js';
 import { GLASS_CSS } from './glass-base.js';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 import { belowTheMark } from './clear-of-mark.js';
+import { READING_LIFT, readingBox } from './reading-box.js';
 import { createGlances, createStillness, focusSignature, glideShare, wakesFocus } from './focus-rest.js';
 import { RESTING_LOOPS } from '../ui/idle-sleep.js';
 
@@ -551,19 +552,12 @@ export const mountGlassSurface = (onClose: () => void) => {
   }
   document.fonts?.addEventListener?.('loadingdone', stir);
   const stopLoop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; unrest(); };
-  /** How far a READING Intel sheet may rise above the cockpit: 112px, bounded by the screen.
-   *  The docked cockpit keeps about half the map visible while the Tips/Rules copy is read; the
-   *  one-line guidance bulb never grows (it is not a reading surface). */
-  const INTEL_LIFT = 112;
+  /** A READING Intel sheet rises above the cockpit (player/reading-box.ts, the rule the PACT window
+   *  shares): the docked cockpit keeps about half the map visible while the Tips/Rules copy is read;
+   *  the one-line guidance bulb never grows (it is not a reading surface). */
   const placeIntel = () => {
     clearTutorialReserve();
-    const d = rectOf(dock);
-    const lift = mode === 'intel' ? Math.min(INTEL_LIFT, Math.max(0, Math.round(d.top - 8))) : 0;
-    const wanted = {
-      left: Math.max(6, d.left + 6), width: Math.max(0, Math.min(innerWidth - 12, d.width - 12)),
-      top: Math.max(6, d.top + 4 - lift),
-      height: Math.max(140, Math.min(innerHeight - d.top - 8 + lift, d.height - 8 + lift, innerHeight - 12)),
-    };
+    const wanted = readingBox(rectOf(dock), innerWidth, innerHeight, mode === 'intel' ? READING_LIFT : 0);
     // The reading sheet carries a Close key in its top corner. With the phone on its side the
     // cockpit fills the right-hand column, whose top corner is the logo's: the key was drawn under
     // it. Read with the dock's box, before anything is written.

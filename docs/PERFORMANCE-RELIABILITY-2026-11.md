@@ -3030,3 +3030,27 @@ Against the D7 record (1440 @2: menu asleep 3.4, after `pagehide` 3.7, idle boar
 (59.3) is the known first-window reading tracked separately (records 46-54 earlier). Median frame gap,
 menu globe drifting: 83-100 ms at 390, 233-250 at 1440 @3, 217-233 at 1440 @2, 167 at 2560; Planet
 window drag and zoom: 100.1 / 383.3 / 350.0 / 200.0. All inside the spread recorded above.
+
+## 2026-12-19: PACT leaves the board for the cockpit key and a window (measured)
+
+**What changed for the browser.** A PACT match puts nothing on the board any more (owner: "covers
+the board"): no plates' row, and `placeOppSeat` no longer reads `[data-seat-clear]`. The cockpit's
+Match Intel bulb is lent to PACT for the match (`help.ts` `lend`), its face the word PACT with a
+lamp lit by your pact's state; pressing it opens `#pact-window`, which takes Match Intel's place and
+its one glass (`#pact-window` is on polish-075's ONE GLASS list, the same 9 px blur; Match Intel
+cannot open while the key is lent, so there is still one blur layer at most). The lamp changes only
+when your pact does: one 900 ms brightness strike, none with Reduce motion. Nothing ticks; the
+window is built on the first press and placed by one read when it opens. On a computer the key
+brings the desk window's PACT pane forward instead and `#pact-window` is never built. The fixed
+`-webkit-backdrop-filter` order (a guard test, `web/tests/css-blur-order.test.ts`, fails any bundled
+rule that writes the standard line first, which the minifier drops) also gave `#tutorial-chapter-menu`
+the blur it was meant to have.
+
+**Rest states** (probe `.tmp-probe/pact-rest.ts`, futa05 suite build, Chromium, the key lit gold;
+`requestAnimationFrame` counted for 3 s): 390x844 window shut 2 frames, window open 0; 1440x900 window
+shut 1, PACT pane forward 0. Running animations in PACT (`#pact-window`, the key, `#dw-pane-pact`): 0
+in every case; the 27 others running are the board's own ambient set (hand breath, dust, piles, LED),
+the same with or without PACT, and they hand over to the 45 s idle sleep as before. No page error.
+`pact-mode` and `pact-mode-ios` check the same at the player's turns (`noIdleMotion`).
+`notch-clearance`, `desktop-input`, `futa04-information`, `turn-guide` and `futa04-tutorial-intel`
+pass on this code.

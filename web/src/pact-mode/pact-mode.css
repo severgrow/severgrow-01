@@ -1,8 +1,10 @@
-/* PACT on /test (docs/PACT.md, Phase 3). A pact is a PLATE, never a card: one engraved leaf, at most
-   two words, two screws. Gold is an inlay in the same plate: a gold catch on its top edge, the
-   engraving in gold and a ring round the mark (so gold never rests on colour alone). Every rule is
-   scoped to a PACT id or the `pact-` prefix; nothing here touches an ordinary match.
-   Nothing animates at rest.
+/* PACT on /test (docs/PACT.md, Phase 3). A pact is a PLATE, never a card: at most two words, two
+   screws, and in the pick and the reveal one engraved leaf (in a match it is a nameplate only: owner,
+   2026-12-19, "no more icons in the game"). Gold is an inlay in the same plate: a gold catch on its
+   top edge, the engraving in gold and a ring round the mark (so gold never rests on colour alone).
+   In a match nothing of PACT sits on the board: the cockpit's bulb key is the PACT key, and it opens
+   the PACT window. Every rule is scoped to a PACT id, the `pact-` prefix or the lent key's
+   `data-pact`; nothing here touches an ordinary match. Nothing animates at rest.
 
    THE PLATE UNDER ITS LAMP (owner, 2026-12-18: "make it quietly special. Like light and glow or
    shadows but matt and flattish ... Memorable simplicity"; pinned by web/tests/pact-plate-light.test.ts).
@@ -175,209 +177,213 @@ button.pact-plate:active .pp-body {
   transform-origin: left center;
 }
 
-/* the points a turned plate paid, beside it */
-.pact-plate .pp-pts {
-  position: absolute;
-  top: -2px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .04em;
-  color: var(--c-text, #f2ede4);
-  text-shadow: 0 1px 0 #000;
-}
-.pact-plate.mine .pp-pts { left: calc(100% - 10px); }
-.pact-plate.theirs .pp-pts { right: calc(100% - 10px); }
-.pact-plate .pp-pts[data-sign='down'] { color: #ff8a7a; }
-.pact-plate .pp-pts[data-sign='up'] { color: #b9e88a; }
-
 .pact-plate:focus-visible { outline: none; }
 .pact-plate:focus-visible .pp-body { box-shadow: 0 0 0 2px var(--c-bg, #111), 0 0 0 4px var(--c-focus, #f5d8a4); }
-.pact-plate.theirs[data-pressing='1'] .pp-body { transform: translateY(1px) scale(.97); transition: transform 380ms ease-out; }
 
-/* ---------- the rail: the two plates just above the score display ---------- */
-.pact-host { position: relative; }
-#pact-rail {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(100% + 2px + var(--pact-lift, 0px));
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  padding: 0 6px;
-  pointer-events: none;
-  z-index: 6;
-}
-#pact-rail[hidden] { display: none; }
-#pact-rail > .pact-plate { pointer-events: auto; }
-.pact-plate .pp-sealed-word { display: none; }
-
-/* ---------- upright phones and tablets: the plates hang from the header ----------
-   (owner, 2026-12-18: "on top using the space the board leaves on right and left, below the menu
-   button and top right logo ... lowkey, elegant, aligned, symmetric"). A matched pair, mirrored:
-   the same plate, the same height, one rule apart from the header. Yours starts where the menu
-   key's glyph starts; theirs ends where the logo ends. Quieter than the dock plates: a slimmer
-   body, a softer shadow, a fainter inlay for gold. */
-#pact-rail.pact-top {
-  top: calc(100% + 2px);
-  bottom: auto;
-  left: 18px;
-  right: 7px;
-  padding: 0;
-  align-items: flex-start;
-}
-#pact-rail.pact-top > .pact-plate.mine { justify-content: flex-start; }
-#pact-rail.pact-top > .pact-plate.theirs { justify-content: flex-end; }
-.pact-top > .pact-plate .pp-body {
-  height: 26px;
-  width: 122px;
-  padding: 0 7px;
+/* ---------- THE PACT KEY (owner, 2026-12-19: "Exchange bulb with pact logo") ----------
+   In a PACT match the cockpit's bulb key is lent to PACT (player/help.ts): the PLAY key's own mark,
+   the word PACT, under one small lamp lit by your own pact (look.ts `keyLight`): ivory while it is
+   live, gold while a gold one is (the PLAY key's gold dot), green once kept or punched, red once
+   broken, failed or burned, out until both are sealed. Its light pools faintly on the key's face and
+   the word takes a breath of its colour. A change strikes the lamp once (mode.ts); at rest it is a
+   steady light, nothing moves. The window's title carries the same lamp in the same light. */
+#futa04-help-button[data-pact='off'], #pact-window[data-pact='off'] { --pf-lamp: #34322d; --pf-glow: transparent; }
+#futa04-help-button[data-pact='live'], #pact-window[data-pact='live'] { --pf-lamp: #f2e5c5; --pf-glow: rgba(242, 229, 197, .45); }
+#futa04-help-button[data-pact='gold'], #pact-window[data-pact='gold'] { --pf-lamp: #f2cd6a; --pf-glow: rgba(242, 193, 78, .6); }
+#futa04-help-button[data-pact='kept'], #pact-window[data-pact='kept'] { --pf-lamp: #b9e88a; --pf-glow: rgba(160, 220, 110, .5); }
+#futa04-help-button[data-pact='lost'], #pact-window[data-pact='lost'] { --pf-lamp: #ff8a7a; --pf-glow: rgba(255, 110, 90, .55); }
+#futa04-help-button .pact-face {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
   gap: 5px;
-  justify-content: flex-start;
-  border-radius: 3px;
-  box-shadow:
-    inset 0 -1px 0 rgba(0, 0, 0, .38),
-    0 1px 0 rgba(0, 0, 0, .5),
-    0 5px 8px -6px rgba(0, 0, 0, .85);
+  pointer-events: none;
 }
-.pact-top > .pact-plate.theirs .pp-body { flex-direction: row-reverse; }
-.pact-top > .pact-plate .pact-leaf { width: 15px; height: 15px; }
-.pact-top > .pact-plate .pp-name { font-size: 9.5px; letter-spacing: .12em; opacity: .88; }
-.pact-top > .pact-plate[data-face='sealed'] .pp-body { padding: 0 7px; }
-.pact-top > .pact-plate[data-face='sealed'] .pp-sealed-word { display: inline; opacity: .55; }
-/* the second screw closes the plate at its far end */
-.pact-top > .pact-plate.mine .pp-screw:last-of-type { margin-left: auto; }
-.pact-top > .pact-plate.theirs .pp-screw:last-of-type { margin-right: auto; }
-.pact-top > .pact-plate[data-gold='1'] .pp-body {
-  box-shadow:
-    inset 0 0 0 1px rgba(217, 180, 94, .14),
-    inset 0 -1px 0 rgba(0, 0, 0, .38),
-    0 1px 0 rgba(0, 0, 0, .5),
-    0 5px 8px -6px rgba(0, 0, 0, .85);
-}
-.pact-top > .pact-plate[data-gold='1'] .pp-mark { margin: 0 3px; }
-.pact-top > .pact-plate[data-gold='1'] .pp-mark::after { inset: -3px; }
-.pact-top > .pact-plate[data-status='punched'] .pp-body,
-.pact-top > .pact-plate[data-status='kept'] .pp-body { padding-right: 7px; }
-.pact-top > .pact-plate.mine[data-status='punched'] .pp-hole,
-.pact-top > .pact-plate.mine[data-status='kept'] .pp-hole { right: 14px; }
-.pact-top > .pact-plate.theirs[data-status='punched'] .pp-hole,
-.pact-top > .pact-plate.theirs[data-status='kept'] .pp-hole { right: auto; left: 14px; }
-/* points: under the plate, on its outer edge; a used call, under it on its inner edge */
-.pact-top > .pact-plate .pp-pts { top: calc(50% + 15px); font-size: 10px; }
-.pact-top > .pact-plate.mine .pp-pts { left: 1px; }
-.pact-top > .pact-plate.theirs .pp-pts { right: 1px; }
-.pact-top > .pact-plate .pp-call { top: calc(50% + 16px); }
-.pact-top > .pact-plate.mine .pp-call { left: auto; right: 1px; text-align: right; }
-.pact-top > .pact-plate.theirs .pp-call { right: auto; left: 1px; text-align: left; }
-/* the goal panel and Call It open below the pair */
-.pact-top #pact-pop { top: calc(100% + 2px); bottom: auto; }
-.pact-top #pact-pop[data-for='mine'] { left: 0; }
-.pact-top #pact-pop[data-for='theirs'], .pact-top #pact-pop[data-for='call'], .pact-top #pact-pop[data-for='table'] { right: 0; }
-/* Shorter phones (the board reaches the header): the leaf alone, the name on a tap */
-@media (orientation: portrait) and (max-width: 600px) and (min-aspect-ratio: 1/2) {
-  /* the plate rides at the top of its touch target, clear of the board's first cells */
-  .pact-top > .pact-plate { align-items: flex-start; padding-top: 0; }
-  .pact-top > .pact-plate .pp-pts { top: 30px; }
-  /* the leaf alone is narrow: a used call sits under the points, on the same outer edge */
-  .pact-top > .pact-plate .pp-call { top: 43px; }
-  .pact-top > .pact-plate.mine .pp-call { left: 1px; right: auto; text-align: left; }
-  .pact-top > .pact-plate.theirs .pp-call { right: 1px; left: auto; text-align: right; }
-  .pact-top > .pact-plate .pp-body,
-  .pact-top > .pact-plate[data-face='sealed'] .pp-body { width: 40px; padding: 0; justify-content: center; }
-  .pact-top > .pact-plate .pp-name, .pact-top > .pact-plate .pp-screw,
-  .pact-top > .pact-plate[data-face='sealed'] .pp-sealed-word { display: none; }
-  .pact-top > .pact-plate[data-status='punched'] .pp-hole,
-  .pact-top > .pact-plate[data-status='kept'] .pp-hole { top: 4px; margin-top: 0; width: 5px; height: 5px; }
-  .pact-top > .pact-plate.mine[data-status='punched'] .pp-hole,
-  .pact-top > .pact-plate.mine[data-status='kept'] .pp-hole { right: 3px; }
-  .pact-top > .pact-plate.theirs[data-status='punched'] .pp-hole,
-  .pact-top > .pact-plate.theirs[data-status='kept'] .pp-hole { left: 3px; }
-}
-
-/* tap a plate: its goal and progress, in one small glass panel above it */
-#pact-pop {
+/* the lamp's light, pooled on the key's face round it */
+#futa04-help-button .pact-face::before {
+  content: '';
   position: absolute;
-  bottom: calc(100% - 2px);
-  max-width: min(300px, calc(100vw - 24px));
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(16, 16, 18, .94);
-  box-shadow: inset 0 1px 0 rgba(242, 237, 228, .08), 0 10px 24px -8px rgba(0, 0, 0, .9);
-  color: var(--c-text, #f2ede4);
-  pointer-events: auto;
-  text-align: left;
+  left: 50%;
+  top: -10px;
+  width: 32px;
+  height: 24px;
+  margin-left: -16px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--pf-glow, transparent), transparent);
+  opacity: .34;
 }
-#pact-pop[data-drop='down'] { top: calc(100% - 2px); bottom: auto; }
-#pact-pop[data-for='mine'] { left: 6px; }
-#pact-pop[data-for='theirs'], #pact-pop[data-for='call'], #pact-pop[data-for='table'] { right: 6px; }
-:is(#pact-pop, #pact-desk) .pp-line { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .14em; }
-:is(#pact-pop, #pact-desk) .pp-leaf-big { width: 22px; height: 22px; color: var(--pact-engrave); }
-:is(#pact-pop, #pact-desk) .pp-goal { margin: 6px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-wrap: balance; }
-:is(#pact-pop, #pact-desk) .pp-sub { display: flex; gap: 10px; align-items: baseline; margin: 6px 0 0; font-size: 11px; letter-spacing: .1em; opacity: .78; }
-/* progress: a still meter (nothing moves; it is repainted when the pop opens) */
-:is(#pact-pop, #pact-desk) .pp-meter { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; }
-:is(#pact-pop, #pact-desk) .pp-meter i { position: relative; flex: 1; min-width: 64px; height: 3px; border-radius: 2px; background: rgba(242, 237, 228, .14); overflow: hidden; }
-:is(#pact-pop, #pact-desk) .pp-meter i::after { content: ''; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--f, 0)); background: var(--pact-engrave); }
-:is(#pact-pop, #pact-desk) .pp-meter b { font-size: 13px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+#futa04-help-button .pf-lamp,
+#pact-window .pf-lamp {
+  display: block;
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--pf-lamp, #34322d);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .55), 0 0 7px 1px var(--pf-glow, transparent);
+}
+#futa04-help-button .pf-word {
+  position: relative;
+  font: 800 9px/1 var(--font-ui, 'Fragment Mono', ui-monospace, monospace);
+  letter-spacing: .18em;
+  margin-right: -.18em;
+  color: color-mix(in srgb, var(--pf-lamp, currentColor) 26%, currentColor);
+}
+#futa04-help-button:disabled .pact-face { opacity: .5; }
 
-/* ---------- THE TABLE: tap their plate (2026-12-18 player pass) ----------
-   The three pacts their plate can be, each as its plate, its goal in plain words and what it pays;
-   the ones it cannot be step back with the reason. On my turn the rows can be chosen and CALL shows
-   the stake. The pick uses the same row, so a pact reads the same everywhere. */
-#pact-pop[data-for='call'], #pact-pop[data-for='table'] { width: min(344px, calc(100vw - 24px)); max-width: none; padding: 12px 12px 10px; }
-:is(#pact-pop, #pact-desk) .pt-head {
+/* ---------- THE PACT WINDOW (owner, 2026-12-19: "a dark glass window that opens at the bulb icon") ----------
+   Match Intel's own glass in Match Intel's own place (player/reading-box.ts): no frame, shade and
+   shadow only. A bar with the key's mark and Close; then your pact and theirs, one above the other
+   (side by side where the window is wide), in the same words as the desk window's PACT pane. A call
+   is staged here too, in place of the two. */
+#pact-window {
+  position: fixed;
+  z-index: 35;
+  box-sizing: border-box;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  border: 0;
+  border-radius: 15px;
+  overflow: hidden;
+  color: #f0e9dc;
+  background: rgba(8, 10, 10, .86);
+  /* prefixed first: written after the standard line, the minifier keeps only it (no blur in Chrome) */
+  -webkit-backdrop-filter: blur(16px) saturate(1.05);
+  backdrop-filter: blur(16px) saturate(1.05);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .42);
+  font: 400 13px/1.4 var(--font-ui, 'Fragment Mono', ui-monospace, monospace);
+}
+#pact-window[hidden] { display: none; }
+#pact-window .pw-bar { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px 2px 16px; }
+#pact-window .pw-title {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 800 11px/1 var(--font-ui, 'Fragment Mono', ui-monospace, monospace);
+  letter-spacing: .34em;
+  color: #e9dcc0;
+}
+#pact-window .pw-close {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #e8ddc9;
+  font-size: 23px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#pact-window .pw-close:focus-visible { outline: 2px solid #e8ddc9; }
+#pact-window[data-moment='1'] .pw-close { visibility: hidden; }
+#pact-window .pw-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px 16px 14px;
+  container: pact-window / inline-size;
+  /* rows scrolling under the bar dissolve instead of being sliced (Match Intel's own edge) */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 10px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 10px), transparent 100%);
+}
+/* THE TABLE'S LAST LINE STAYS IN VIEW: on a short phone or a phone on its side the rows scroll and
+   CALL (or the line saying when it can be made) waits at the foot, the rows dissolving under it. */
+#pact-window .pw-body[data-foot='1'] {
+  padding-bottom: 0;
+  /* a row brought into view (by focus or a scroll) stops above the foot, never under it */
+  scroll-padding-bottom: 70px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 8px);
+}
+#pact-window .pw-body[data-foot='1'] .pact-call-keys {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 2px -16px 0;
+  padding: 10px 16px 12px;
+  background: linear-gradient(to bottom, rgba(8, 10, 10, 0), rgba(8, 10, 10, .6) 10px);
+}
+#pact-window[data-moment='1'] .pw-body { display: none; }
+/* wide enough (a tablet, a phone on its side): yours and theirs side by side */
+@container pact-window (min-width: 540px) {
+  #pact-window .pact-panes { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); column-gap: 26px; }
+}
+
+/* ---------- both pacts, as the window and the desk pane say them ----------
+   A column each: its head (whose, its state in its own light, gold), then a face-up pact as its
+   nameplate, what it pays, its goal and how far along; or, for their sealed pact, the three it can
+   be and CALL. No frame round anything (owner, 2026-12-18: "not too many frames or contours"). */
+.pact-panes { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 18px; color: var(--c-text, #f2ede4); text-align: left; }
+.pact-panes .pd-col { min-width: 0; display: flex; flex-direction: column; }
+.pact-panes .pt-head {
+  display: flex;
   align-items: baseline;
-  margin: 0 4px 9px;
-  font-size: var(--instrument-label-size, .6875rem);
-  font-weight: 800;
-  letter-spacing: .22em;
+  gap: 10px;
+  margin: 0 0 10px;
+  font: 700 9.5px/1.2 var(--font-ui, 'Fragment Mono', ui-monospace, monospace);
+  letter-spacing: .18em;
   color: var(--instrument-muted, #e8ddc5b3);
 }
-:is(#pact-pop, #pact-desk) .pt-gold { color: #d9b45e; letter-spacing: .16em; }
-:is(#pact-pop, #pact-desk) .pact-table { display: flex; flex-direction: column; gap: 6px; }
-:is(#pact-pop, #pact-desk) .pact-call-keys { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; }
-:is(#pact-pop, #pact-desk) .pact-call-keys .btn { min-height: 44px; min-width: 44px; }
-:is(#pact-pop, #pact-desk) .pact-call-go { flex: 1; letter-spacing: .2em; }
-:is(#pact-pop, #pact-desk) .pt-note {
+.pact-panes .pt-head > span:first-child { margin-right: auto; }
+.pact-panes .pt-state { letter-spacing: .16em; color: var(--pt-light, var(--instrument-muted, #e8ddc5b3)); white-space: nowrap; }
+.pact-panes .pt-state[data-light='live'] { --pt-light: #e9dcc0; }
+.pact-panes .pt-state[data-light='gold'] { --pt-light: #e7c46c; }
+.pact-panes .pt-state[data-light='kept'] { --pt-light: #b9e88a; }
+.pact-panes .pt-state[data-light='lost'] { --pt-light: #ff8a7a; }
+.pact-panes .pt-gold { color: #d9b45e; letter-spacing: .16em; white-space: nowrap; }
+/* your pact reads as one of the table's rows: the same plate width, so both goals start on one line */
+.pact-panes .pp-line {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 11px;
+  row-gap: 1px;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 0;
+}
+.pact-panes .pp-line .pact-plate { grid-row: 1 / 3; padding: 0; min-height: 0; pointer-events: none; }
+.pact-panes .pp-line .pact-plate .pp-body { width: var(--pact-row-plate, 118px); justify-content: flex-start; padding: 0 9px; }
+.pact-panes .pp-line .pact-plate .pp-body > .pp-screw:last-child { margin-left: auto; }
+.pact-panes .pp-line .pact-plate .pp-name { font-size: 9.5px; letter-spacing: .12em; }
+.pact-panes .pp-line .pc-goal { align-self: end; font-size: 12px; font-weight: 700; letter-spacing: .04em; line-height: 1.25; }
+.pact-panes .pp-line .pc-kind { align-self: start; font-size: 10px; font-weight: 700; letter-spacing: .14em; color: var(--instrument-muted, #e8ddc5b3); }
+.pact-panes .pp-goal { margin: 8px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; line-height: 1.3; }
+/* a goal never leaves one word alone on its own line ("NO BLOOM BEFORE TURN / 5") */
+.pact-panes :is(.pp-goal, .pc-goal) { text-wrap: balance; }
+.pact-panes .pp-goal.pp-quiet { margin: 0; font-weight: 400; color: var(--instrument-muted, #e8ddc5b3); }
+.pact-panes .pp-sub { display: flex; gap: 10px; align-items: baseline; margin: 6px 0 0; font-size: 11px; letter-spacing: .1em; color: var(--instrument-muted, #e8ddc5b3); }
+/* progress: a still meter (nothing moves; it is repainted when the match moves on) */
+.pact-panes .pp-meter { display: flex; align-items: center; gap: 10px; margin: 9px 0 0; }
+.pact-panes .pp-meter i { position: relative; flex: 1; min-width: 64px; height: 3px; border-radius: 2px; background: rgba(242, 237, 228, .14); overflow: hidden; }
+.pact-panes .pp-meter i::after { content: ''; position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--f, 0)); background: var(--pact-engrave); }
+.pact-panes .pp-meter b { font-size: 13px; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.pact-panes .pp-called { margin-top: 10px; opacity: 1; justify-content: space-between; }
+.pact-panes .pp-called [data-sign='up'] { color: #b9e88a; }
+.pact-panes .pp-called [data-sign='down'] { color: #ff8a7a; }
+.pact-panes .pact-table { display: flex; flex-direction: column; gap: 2px; }
+.pact-panes .pact-call-keys { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; }
+.pact-panes .pact-call-keys .btn { min-height: 44px; min-width: 44px; }
+.pact-panes .pact-call-go { flex: 1; letter-spacing: .2em; }
+.pact-panes .pt-note {
   flex: 1;
-  margin: 0 0 0 4px;
+  margin: 0;
+  text-align: right;
   font-size: var(--instrument-label-size, .6875rem);
   font-weight: 700;
   letter-spacing: .16em;
   color: var(--instrument-muted, #e8ddc5b3);
 }
-#pact-pop[data-for='mine'] .pp-called, #pact-pop[data-for='theirs'] .pp-called { margin-top: 8px; padding-top: 7px; box-shadow: inset 0 1px 0 rgba(242, 237, 228, .08); opacity: 1; }
-:is(#pact-pop, #pact-desk) .pp-called [data-sign='up'] { color: #b9e88a; }
-:is(#pact-pop, #pact-desk) .pp-called [data-sign='down'] { color: #ff8a7a; }
-
-/* ---------- THE DESK WINDOW'S PACT PANE (a computer; app/desk-window.ts) ----------
-   Both pacts always on show, straight on the window's glass: yours on the left (the small panel's own
-   goal, stakes and meter), theirs on the right (the table, chosen and called from there on your turn;
-   their pact itself once it is face up). Owner, 2026-12-18: "not too many frames or contours ...
-   everything aligned". So: no box around a row, only the plate (the pact's own object); a row lights
-   with a tone when it is under the pointer or chosen, and that tone reaches out into the gutter so
-   the words stay on the column's line. Both headings on one line; the window's gutter on all sides. */
-#pact-desk {
-  display: grid;
-  grid-template-columns: minmax(0, .66fr) minmax(0, 1.34fr);
-  column-gap: 28px;
-  min-height: 100%;
-  box-sizing: border-box;
-  padding: 4px var(--dw-gutter, 12px) var(--dw-gutter, 12px);
-  color: var(--c-text, #f2ede4);
-  text-align: left;
-}
-#pact-desk .pd-col { min-width: 0; display: flex; flex-direction: column; }
-#pact-desk .pt-head { margin: 0 0 10px; font: var(--dw-label, 700 .6875rem/1.2 ui-monospace, monospace); letter-spacing: var(--dw-label-tracking, .2em); }
-#pact-desk .pd-info { padding: 0; }
-#pact-desk .pd-info .pp-line .pt-gold { margin-left: auto; font-size: var(--instrument-label-size, .6875rem); }
-#pact-desk .pp-called { margin-top: 10px; padding-top: 8px; box-shadow: inset 0 1px 0 rgba(242, 237, 228, .08); opacity: 1; }
-#pact-desk .pact-table { gap: 2px; }
-/* a row is one key's height: its plate, then the goal on one line */
-#pact-desk .pact-row {
+/* a row is one key's height: its nameplate, then the goal; it lights with a tone when it is under
+   the pointer or chosen, and that tone reaches out into the gutter so the words stay on the line */
+#pact-window .pact-row, #pact-desk .pact-row {
   --pact-row-plate: 118px;
   width: calc(100% + 16px);
   min-height: 44px;
@@ -388,31 +394,40 @@ button.pact-plate:active .pp-body {
   background: transparent;
   box-shadow: none;
 }
-#pact-desk .pact-row .pc-goal { font-size: 12px; }
-#pact-desk .pact-row .pc-kind { font-size: 10px; }
-@media (hover: hover) { #pact-desk button.pact-row:not(:disabled):hover { background: rgba(242, 237, 228, .05); } }
-#pact-desk button.pact-row[aria-checked='true'] { background: rgba(242, 237, 228, .1); box-shadow: none; }
-#pact-desk button.pact-row:focus-visible { box-shadow: inset 0 0 0 2px var(--c-focus, #f5d8a4); }
-#pact-desk .pact-row.out { background: transparent; box-shadow: none; }
+#pact-window .pact-row .pc-goal, #pact-desk .pact-row .pc-goal { font-size: 12px; }
+#pact-window .pact-row .pc-kind, #pact-desk .pact-row .pc-kind { font-size: 10px; }
+@media (hover: hover) {
+  #pact-window button.pact-row:not(:disabled):hover, #pact-desk button.pact-row:not(:disabled):hover { background: rgba(242, 237, 228, .05); }
+}
+#pact-window button.pact-row[aria-checked='true'], #pact-desk button.pact-row[aria-checked='true'] { background: rgba(242, 237, 228, .1); box-shadow: none; }
+#pact-window button.pact-row:focus-visible, #pact-desk button.pact-row:focus-visible { box-shadow: inset 0 0 0 2px var(--c-focus, #f5d8a4); }
+#pact-window .pact-row.out, #pact-desk .pact-row.out { background: transparent; box-shadow: none; }
+
+/* ---------- THE DESK WINDOW'S PACT PANE (a computer; app/desk-window.ts) ----------
+   Both pacts always on show, straight on the window's glass: yours on the left, theirs on the right
+   (the table, chosen and called from there on your turn; their pact itself once it is face up). Both
+   heads on one line; the window's gutter on all sides. */
+#pact-desk {
+  grid-template-columns: minmax(0, .66fr) minmax(0, 1.34fr);
+  column-gap: 28px;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 4px var(--dw-gutter, 12px) var(--dw-gutter, 12px);
+}
+#pact-desk .pt-head { font: var(--dw-label, 700 .6875rem/1.2 ui-monospace, monospace); letter-spacing: var(--dw-label-tracking, .2em); }
+#pact-desk .pd-info { padding: 0; }
 #pact-desk .pact-call-keys { margin-top: auto; padding-top: 10px; }
-#pact-desk .pact-call-go { flex: 1; }
-#pact-desk .pt-note { text-align: right; margin: 0; }
 #pact-desk .pd-detail { display: none; }
 /* A narrow window stacks them: yours above, theirs below. */
 @container dw-pane (max-width: 520px) {
   #pact-desk { grid-template-columns: minmax(0, 1fr); row-gap: 14px; }
 }
 /* A short window (a 720-768 px laptop): the three plates side by side, the goal of the one under the
-   pointer, in focus or chosen read on one line beside CALL, the head's words folded into that line. */
+   pointer, in focus or chosen read on one line beside CALL. */
 @container dw-pane (max-height: 236px) {
   #pact-desk .pt-head { margin-bottom: 6px; }
   #pact-desk .pp-goal { margin-top: 4px; font-size: 12px; }
-  #pact-desk .pp-sub { margin-top: 4px; }
-  #pact-desk .pd-theirs > .pt-head { display: none; }
-  /* yours: what it pays and how far along share one line */
-  #pact-desk .pd-mine .pd-info { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
-  #pact-desk .pd-mine .pd-info > :not(.pp-sub, .pp-meter) { grid-column: 1 / -1; }
-  #pact-desk .pd-mine .pp-meter { margin-top: 4px; }
+  #pact-desk .pp-meter { margin-top: 4px; }
   #pact-desk .pact-table { flex-direction: row; gap: 4px; margin: 0 -4px; }
   #pact-desk .pact-row { display: flex; flex: 1 1 0; width: auto; min-width: 0; margin: 0; justify-content: center; padding: 4px; }
   #pact-desk .pact-row :is(.pc-goal, .pc-kind) { display: none; }
@@ -488,66 +503,35 @@ button.pact-row:disabled { cursor: default; }
   .pact-row .pc-goal, #pact-pick .pact-choice .pc-goal { font-size: 11.5px; }
 }
 
-/* ---------- the CALL moment: staged between the plates, held long enough to read ----------
-   Who calls (the LED's amber), the pact named (its plate), then the verdict in the colour of what it
-   means for me. Shown only while a call plays; nothing about it moves at rest. */
+/* ---------- the CALL moment: staged in the window, held long enough to read ----------
+   Who calls (the LED's amber), the pact named (its nameplate), then the verdict in the colour of
+   what it means for me. Shown only while a call plays; nothing about it moves at rest. */
 #pact-callout {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  margin: 0 auto;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 10px 18px 11px;
-  border-radius: 12px;
-  background: rgba(12, 12, 14, .95);
-  box-shadow: inset 0 1px 0 rgba(242, 237, 228, .08), 0 14px 30px -10px rgba(0, 0, 0, .9);
+  justify-content: center;
+  gap: 10px;
+  padding: 0 16px 44px;
+  text-align: center;
   color: var(--c-text, #f2ede4);
-  pointer-events: none;
-  z-index: 3;
 }
 #pact-callout[hidden] { display: none; }
-.pact-top #pact-callout { top: calc(100% + 8px); bottom: auto; }
 #pact-callout .pc-who {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: .32em;
+  letter-spacing: .34em;
   color: #ffc36a;
   text-shadow: 0 0 8px rgba(255, 170, 60, .4);
 }
 #pact-callout .pact-plate { padding: 0; min-height: 0; pointer-events: none; }
-#pact-callout .pact-plate .pp-body { height: 34px; padding: 0 12px; gap: 7px; }
-#pact-callout .pact-plate .pact-leaf { width: 20px; height: 20px; }
-#pact-callout .pact-plate .pp-name { font-size: 11px; letter-spacing: .16em; }
-#pact-callout .pc-verdict { margin: 0; min-height: 1.25em; font-size: 13px; font-weight: 800; letter-spacing: .16em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#pact-callout .pact-plate .pp-body { height: 38px; padding: 0 14px; gap: 8px; }
+#pact-callout .pact-plate .pp-name { font-size: 12px; letter-spacing: .18em; }
+#pact-callout .pc-verdict { margin: 0; min-height: 1.25em; font-size: 15px; font-weight: 800; letter-spacing: .16em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #pact-callout[data-good='1'] .pc-verdict { color: #b9e88a; }
 #pact-callout[data-good='0'] .pc-verdict { color: #ff8a7a; }
-
-/* a used call stays marked under its caller's plate, with what it paid */
-.pact-plate .pp-call {
-  position: absolute;
-  top: calc(100% - 5px);
-  left: 0;
-  right: 0;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  line-height: 1;
-  white-space: nowrap;
-  text-align: center;
-  color: var(--c-text, #f2ede4);
-  text-shadow: 0 1px 0 #000;
-  pointer-events: none;
-}
-.pact-plate .pp-call[hidden] { display: none; }
-.pact-plate .pp-call[data-sign='up'] { color: #b9e88a; }
-.pact-plate .pp-call[data-sign='down'] { color: #ff8a7a; }
 
 /* ---------- the PICK ---------- */
 #pact-pick, #pact-reveal {
@@ -622,7 +606,6 @@ button.pact-row:disabled { cursor: default; }
 #pact-reveal .pact-plate.big .pp-body { height: 40px; padding: 0 14px; gap: 8px; }
 #pact-reveal .pact-plate.big .pact-leaf { width: 24px; height: 24px; }
 #pact-reveal .pact-plate.big .pp-name { font-size: 12px; }
-#pact-reveal .pact-plate.big .pp-pts, #pact-reveal .pact-plate.big .pp-call { display: none; }
 /* a burned plate still reads at the reveal: dark, its name legible under the red line */
 #pact-reveal .pact-plate[data-status='burned'] .pp-body { transform: none; }
 #pact-reveal .pact-plate[data-status='burned'] :is(.pp-mark, .pp-name, .pp-screw) { opacity: .62; }
@@ -636,7 +619,6 @@ button.pact-row:disabled { cursor: default; }
 /* Reduce motion: answers, never movement (flips are fades in the code; here the slides go) */
 .reduce-motion #pact-pick .pact-choice { animation: none; }
 .reduce-motion #pact-pick, .reduce-motion #pact-reveal { transition-duration: 1ms; }
-.reduce-motion .pact-plate.theirs[data-pressing='1'] .pp-body { transform: none; }
 .reduce-motion button.pact-plate:active .pp-body { transform: none; }
 @media (prefers-reduced-motion: reduce) {
   #pact-pick .pact-choice { animation: none; }

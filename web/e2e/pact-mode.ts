@@ -6,30 +6,35 @@
  *     after it with its gold dot.
  *  2. The pick, at phone sizes upright, a landscape phone and a desktop (WebKit: 320, 390, landscape):
  *     three different plates on 44px targets; GOLD stays off on a vow ("NOT ON VOWS") and opens on a
- *     goal or an end; every readout is three words or fewer; SEAL; then mine shows face up and
- *     theirs sealed, both on 44px targets.
- *  3. Where the plates sit. Upright phones and tablets hang them from the header (owner, 2026-12-18):
- *     mine starts where the menu key's glyph starts, theirs ends where the logo ends, the same size
- *     and height, below the header, clear of every board cell, and their card seat sits below their
- *     plate; the goal panel opens below and stays on screen. Wider screens keep them beside the
- *     cockpit, clear of the piles and the display.
+ *     goal or an end; every readout is three words or fewer; SEAL; then mine is face up, gold, and
+ *     theirs sealed.
+ *  3. The PACT key and its window (owner, 2026-12-19: "this doesn't look elegant, covers the board
+ *     ... Make the pacts menu be a dark glass window that opens at the bulb icon while being lit
+ *     different colors for different statuses. Exchange bulb with pact logo too ... no more icons in
+ *     the game"). Nothing of PACT sits on the board. The cockpit's bulb shows the PACT face (a lamp
+ *     and the word, no icon), lit gold for a gold pact, on a 44px target. On phones and tablets it
+ *     opens the dark glass window where Match Intel opens: on screen, over the cockpit, clear of the
+ *     logo, no icon inside, the three pacts readable; Escape closes it and hands focus back to the
+ *     key. On a computer the key brings the desk window's PACT pane forward and the window stays shut.
  *  4. Two full matches at 390 (week 2026-W51, fixed seeds; my side is played by the PACT bot chasing
  *     my own pick, `helpers/pact-player.ts`):
- *       A  the "?" card shows once, on the first PACT; I Call It right (their plate BURNED, points
+ *       A  the "?" card shows once, on the first PACT; I Call It right (their pact BURNED, points
  *          up); a reload mid-match and the PACT key bring the same match back (plates, calls, picks,
- *          turn); it ends on points: the REVEAL plays and the finish card's score is the engine's
- *          plus the pacts'; Play again deals a new PACT with no "?" card.
- *       B  Reduce motion on: I Call It wrong (MISS, points down, their plate stays sealed), a second
+ *          turn, the key's light); it ends on points: the REVEAL plays and the finish card's score is
+ *          the engine's plus the pacts'; Play again deals a new PACT with no "?" card.
+ *       B  Reduce motion on: I Call It wrong (MISS, points down, their pact stays sealed), a second
  *          call is refused; it ends in a Strangle (the plates turn over under STRANGLE, no points:
- *          the Strangle stands); nothing in PACT moved, it faded.
- *     Across both: a plate is punched and a plate is broken, and a plate that turned shows its
- *     points. Once a match is settled nothing in PACT animates (no idle motion).
+ *          the Strangle stands); nothing in PACT moved, it faded. Then an ordinary match gives the
+ *          cockpit its bulb back.
+ *     Across both: a pact is punched and a pact is broken; the key's lamp follows my pact (gold or
+ *     ivory while sealed, green kept, red lost) and the window says each turned pact's state and
+ *     points ("PUNCHED +7"). Once a match is settled nothing in PACT animates (no idle motion).
  *     THE TABLE and THE BOT'S CALL (owner, 2026-12-18: "the bot never calls ... there is no way to look
- *     up what the pact options are to call"): a plain tap on their sealed plate opens the three pacts
- *     on the table, each with its goal in words, rows on 44px targets; after my call it says the call
- *     is used and marks the pact I named; the bot calls in at least one match, and its call is staged
- *     between the plates (THEY CALL, the pact's name, the verdict) for long enough to read, then stays
- *     marked under its plate ("CALL +7").
+ *     up what the pact options are to call"): a tap on the key opens the three pacts their sealed one
+ *     can be, each with its goal in words, rows on 44px targets; after my call it says the call is
+ *     used and marks the pact I named; the bot calls in at least one match, and its call is staged in
+ *     the window (THEY CALL, the pact's name, the verdict) for long enough to read, then the window
+ *     shuts and my side of it says what they called ("THEY CALLED ... RIGHT +7").
  *  5. No page errors anywhere.
  *
  * Build: the futa05-sphere artifact (CHANNEL=futa05 VITE_FIND_OPPONENT=1
@@ -40,6 +45,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit } from 'playwright-core';
 import type { BrowserContext, Page } from 'playwright-core';
+import { openMenuEntry } from './helpers/menu-nav.js';
 import { productFixture } from './helpers/product-fixture.js';
 import { playMine, settled, snapshot, state, storedRun } from './helpers/pact-player.js';
 import type { Snapshot } from './helpers/pact-player.js';
@@ -84,7 +90,7 @@ const visit = async (o: { w: number; h: number; lessons?: number; firstVisit?: b
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (k, t) {
       try {
-        if (this.closest && this.closest('#pact-rail, #pact-pick, #pact-reveal, #pact-pop')) {
+        if (this.closest && this.closest('#pact-window, #pact-pick, #pact-reveal, #futa04-help-button')) {
           if (/transform|translate|rotate|scale/.test(JSON.stringify(k))) rec.moves++; else rec.fades++;
           setItem.call(sessionStorage, 'pact-motion', JSON.stringify(rec));
         }
@@ -164,14 +170,16 @@ if (!only) {
 }
 if (!only) console.log(`${tag}: the key — locked before lesson 10, open after`);
 
-// ---------------------------------------------------------------- 2 + 3. the pick and where the plates sit
+// ---------------------------------------------------------------- 2 + 3. the pick, the key and its window
 
-type Geometry = {
-  top: boolean; vw: number; vh: number;
-  mine: R; theirs: R; mineKey: R; theirsKey: R; menuGlyph: R | null; menuKey: R | null; brand: R | null;
-  seat: R | null; piles: R | null; panel: R | null; hexes: [number, number][][];
-};
 type R = { l: number; t: number; r: number; b: number; w: number; h: number };
+type Geometry = {
+  vw: number; vh: number;
+  key: R | null; win: R | null; dock: R | null; brand: R | null;
+  light: string | null; face: string; bulbShown: boolean;
+  onBoard: string[]; icons: number; hexes: [number, number][][];
+};
+/** The key, the window, the cockpit, the logo, and anything of PACT still drawn over the board. */
 const geometry = (p: Page) => p.evaluate(`(() => {
   const r = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
   const q = (s) => { const e = document.querySelector(s); return e && e.getClientRects().length ? r(e) : null; };
@@ -180,11 +188,19 @@ const geometry = (p: Page) => p.evaluate(`(() => {
     for (let i = 0; i < n; i++) { const pt = path.getPointAtLength((len * i) / n); pts.push([m.a * pt.x + m.c * pt.y + m.e, m.b * pt.x + m.d * pt.y + m.f]); }
     return pts;
   });
+  const key = document.getElementById('futa04-help-button');
+  const bulb = key && key.querySelector(':scope > .i');
+  // anything of PACT on show outside its window and the desk window (the plates once hung here)
+  const onBoard = [...document.querySelectorAll('[id^="pact-"], .pact-plate, .pact-face')]
+    .filter((e) => e.getClientRects().length && !e.closest('#pact-window, #desk-window, #futa04-help-button'))
+    .map((e) => e.id || e.className);
+  const win = document.getElementById('pact-window');
   return {
-    top: document.getElementById('pact-rail').classList.contains('pact-top'), vw: innerWidth, vh: innerHeight,
-    mine: q('#pact-mine .pp-body'), theirs: q('#pact-theirs .pp-body'), mineKey: q('#pact-mine'), theirsKey: q('#pact-theirs'),
-    menuGlyph: q('#hud-menu .i'), menuKey: q('#hud-menu'), brand: q('#hud-brand'),
-    seat: q('#opp-seat'), piles: q('#dock .piles'), panel: q('#smart-panel'), hexes,
+    vw: innerWidth, vh: innerHeight,
+    key: q('#futa04-help-button'), win: win && !win.hidden ? q('#pact-window') : null, dock: q('#dock'), brand: q('#hud-brand'),
+    light: key ? key.getAttribute('data-pact') : null, face: key?.querySelector('.pact-face')?.textContent?.trim() ?? '',
+    bulbShown: !!bulb && bulb.getClientRects().length > 0,
+    onBoard, icons: win ? win.querySelectorAll('svg, img, .pp-mark').length : -1, hexes,
   };
 })()`) as Promise<Geometry>;
 
@@ -196,9 +212,9 @@ const inside = (pt: [number, number], poly: [number, number][]) => {
   }
   return c;
 };
-/** The gap between a plate and the nearest board cell (negative: they overlap). */
+/** The gap between a box and the nearest board cell (negative: they overlap). */
 const clearance = (rect: R, hexes: [number, number][][]) => {
-  let min = Infinity;
+  let min = Number.MAX_VALUE;
   for (const poly of hexes) {
     const corners: [number, number][] = [[rect.l, rect.t], [rect.r, rect.t], [rect.l, rect.b], [rect.r, rect.b]];
     if (corners.some((c) => inside(c, poly))) return -1;
@@ -210,15 +226,20 @@ const clearance = (rect: R, hexes: [number, number][][]) => {
   return min;
 };
 const overlaps = (a: R, b: R) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+/** Match Intel's lift above the cockpit (player/reading-box.ts READING_LIFT). */
+const LIFT = 112;
 
-/** Every row of the table shows its plate's name whole, its goal in words and a note, on screen. */
-/** `root`: the table's home, the sheet (#pact-pop) or, on a computer, the desk window's PACTS pane. */
-const tableReadable = async (p: Page, offer: readonly string[], when: string, root = '#pact-pop') => {
+/**
+ * Every row of the table shows its plate's name whole, its goal in words and a note, on screen.
+ * `root`: the table's home, the window (#pact-window) or, on a computer, the desk window's PACTS pane.
+ */
+const tableReadable = async (p: Page, offer: readonly string[], when: string, root = '#pact-window') => {
   const rows = await p.evaluate(`(() => {
     const ROOT = ${JSON.stringify(root)};
     const pop = document.querySelector(ROOT).getBoundingClientRect();
     const out = { offScreen: pop.top < -0.5 || pop.left < -0.5 || pop.right > innerWidth + 0.5 || pop.bottom > innerHeight + 0.5, covered: false, rows: [] };
     for (const row of document.querySelectorAll(ROOT + ' .pact-row')) {
+      row.scrollIntoView({ block: 'nearest' });
       const body = row.querySelector('.pp-body');
       const name = body.querySelector('.pp-name').getBoundingClientRect();
       const screws = body.querySelectorAll('.pp-screw');
@@ -242,6 +263,9 @@ const tableReadable = async (p: Page, offer: readonly string[], when: string, ro
   }
 };
 
+const KEY = '#futa04-help-button';
+const winOpen = (p: Page) => p.waitForSelector('#pact-window:not([hidden]) .pact-panes', { timeout: WAIT });
+const winShut = (p: Page) => p.waitForFunction(`document.getElementById('pact-window')?.hidden !== false`, undefined, { timeout: WAIT });
 
 const sizes: [number, number][] = ios
   ? [[320, 568], [390, 844], [844, 390]]
@@ -278,71 +302,68 @@ for (const [w, h] of only ? [] : sizes) {
   await p.waitForSelector('#pact-pick', { state: 'detached', timeout: WAIT });
   await p.waitForFunction('(() => { const k = window.__severgrow.pact(); return !!k && k.picked; })()', undefined, { timeout: WAIT });
   const k = (await snapshot(p))!;
-  assert.deepEqual([k.plates[0]?.face, k.plates[0]?.pact, k.plates[0]?.gold], ['up', goldOn, true], 'my plate: face up, my pact, gold');
-  assert.equal(k.plates[1]?.face, 'sealed', 'their plate: sealed');
+  assert.deepEqual([k.plates[0]?.face, k.plates[0]?.pact, k.plates[0]?.gold], ['up', goldOn, true], 'my pact: face up, my pick, gold');
+  assert.equal(k.plates[1]?.face, 'sealed', 'their pact: sealed');
   await settled(p);
-  await at44(p, '#pact-mine', 'my plate');
-  await at44(p, '#pact-theirs', 'their plate');
 
+  // THE KEY: the bulb's seat, the PACT face, lit gold; nothing of PACT left on the board
   const g = await geometry(p);
-  const upright = h > w && w <= 900;
-  assert.equal(g.top, upright, `${w}x${h}: the plates ${upright ? 'hang from the header' : 'sit beside the cockpit'}`);
-  for (const [name, r] of [['mine', g.mine], ['theirs', g.theirs]] as const) {
-    assert.ok(r.l >= 0 && r.r <= g.vw && r.t >= 0 && r.b <= g.vh, `${name} plate on screen`);
-  }
-  if (upright) {
-    assert.ok(g.menuGlyph && g.brand && g.menuKey && g.seat, 'header and seat measured');
-    assert.ok(Math.abs(g.mine.l - g.menuGlyph.l) <= 2.5, `mine starts under the menu glyph (${g.mine.l.toFixed(1)} vs ${g.menuGlyph.l.toFixed(1)})`);
-    assert.ok(Math.abs(g.theirs.r - g.brand.r) <= 2.5, `theirs ends under the logo (${g.theirs.r.toFixed(1)} vs ${g.brand.r.toFixed(1)})`);
-    assert.ok(Math.abs(g.mine.t - g.theirs.t) <= 0.5 && Math.abs(g.mine.h - g.theirs.h) <= 0.5 && Math.abs(g.mine.w - g.theirs.w) <= 0.5, 'a matched pair: same size, same height');
-    assert.ok(g.mine.t >= Math.max(g.menuGlyph.b, g.brand.b) + 6, `below the header's glyphs (${g.mine.t.toFixed(1)})`);
-    assert.ok(g.mineKey.t >= g.menuKey.b - 0.5, 'my plate never covers the menu key');
-    for (const [name, r] of [['mine', g.mine], ['theirs', g.theirs]] as const) {
-      const gap = clearance(r, g.hexes);
-      assert.ok(gap >= 2, `${w}x${h}: ${name} plate clear of every board cell (gap ${gap.toFixed(1)}px)`);
-    }
-    if (g.seat.l < g.theirsKey.r && g.seat.r > g.theirsKey.l) assert.ok(g.seat.t >= g.theirsKey.b + 4, 'their card seat sits below their plate');
-    await p.click('#pact-mine');
-    await p.locator('#pact-pop').waitFor({ state: 'visible', timeout: WAIT });
-    const pop = await box(p, '#pact-pop');
-    assert.ok(pop.y >= g.mineKey.b - 2, 'the goal panel opens below the plates');
-    assert.ok(pop.x >= 0 && pop.x + pop.width <= g.vw && pop.y + pop.height <= g.vh, 'the goal panel stays on screen');
-    await p.screenshot({ path: `${out}/${tag}-pop-${w}x${h}.png` });
-    await p.keyboard.press('Escape');
-    await p.locator('#pact-pop').waitFor({ state: 'hidden', timeout: WAIT });
-    assert.equal(await p.evaluate('document.activeElement?.id'), 'pact-mine', 'Escape hands focus back to the plate');
-  }
-  // the table at every size (the short phones hide plate names in the header rail, never in the table)
+  assert.deepEqual(g.onBoard, [], `${w}x${h}: nothing of PACT sits on the board`);
+  assert.equal(g.face, 'PACT', `${w}x${h}: the key shows the PACT face`);
+  assert.ok(!g.bulbShown, `${w}x${h}: the bulb gives way to the PACT face`);
+  assert.equal(g.light, 'gold', `${w}x${h}: the key is lit gold for a gold pact`);
+  await at44(p, KEY, 'the PACT key');
+  assert.match((await p.locator(KEY).getAttribute('aria-label')) ?? '', /^PACT\. Your pact: .+, gold, sealed\. Shows both pacts\.$/, 'the key says whose pact, and its state');
+  assert.ok(await p.locator(KEY).isEnabled(), 'the key can be pressed in the match');
+
   const desk = await p.evaluate(`(() => { const d = document.getElementById('desk-window'); return !!d && !d.hidden && d.dataset.fit === '1'; })()`);
   if (desk) {
     // ON A COMPUTER THE TABLE IS ALWAYS ON SHOW (2026-12-18): the desk window above the cockpit opens
-    // on its PACTS pane once the pacts are sealed, and their plate brings that pane forward (after
-    // another pane was picked) instead of opening the sheet.
+    // on its PACTS pane once the pacts are sealed, and the key brings that pane forward (after
+    // another pane was picked) instead of opening the window.
     assert.equal(await p.evaluate(`document.documentElement.dataset.deskPane`), 'pact', `${w}x${h}: the desk window opens on the pacts`);
     const other = p.locator('#desk-window .dw-key:not([data-pane="pact"])').first();
     if (await other.count()) { await other.click(); await p.waitForTimeout(200); }
-    await p.click('#pact-theirs');
+    await p.click(KEY);
     await p.waitForSelector('#dw-pane-pact:not([hidden]) .pact-table', { timeout: WAIT });
-    assert.equal(await p.evaluate(`document.documentElement.dataset.deskPane`), 'pact', `${w}x${h}: their plate brings the pacts pane forward`);
-    assert.ok(await p.evaluate(`document.getElementById('pact-pop')?.hidden !== false`), `${w}x${h}: no sheet over the board on a computer`);
+    assert.equal(await p.evaluate(`document.documentElement.dataset.deskPane`), 'pact', `${w}x${h}: the key brings the pacts pane forward`);
+    await p.waitForTimeout(150);
+    assert.ok(await p.evaluate(`document.getElementById('pact-window')?.hidden !== false`), `${w}x${h}: no window over the board on a computer`);
+    assert.equal(await p.locator('#dw-pane-pact svg, #dw-pane-pact .pp-mark').count(), 0, `${w}x${h}: no icons in the pacts pane`);
     await tableReadable(p, ids, `${w}x${h} desk table`, '#dw-pane-pact');
     await p.screenshot({ path: `${out}/${tag}-table-${w}x${h}.png` });
   } else {
-    await p.click('#pact-theirs');
-    await p.waitForSelector('#pact-pop:not([hidden]) .pact-table', { timeout: WAIT });
-    await tableReadable(p, ids, `${w}x${h} table`);
-    await p.screenshot({ path: `${out}/${tag}-table-${w}x${h}.png` });
+    // THE WINDOW: Match Intel's place and glass, over the cockpit, clear of the logo
+    await p.click(KEY);
+    await winOpen(p);
+    await p.waitForFunction(`document.getElementById('pact-window').getAnimations().every((a) => a.playState !== 'running')`, undefined, { timeout: WAIT });
+    assert.equal(await p.locator(KEY).getAttribute('aria-expanded'), 'true', 'the key says its window is open');
+    const o = await geometry(p);
+    assert.ok(o.win && o.dock, `${w}x${h}: window and cockpit measured`);
+    assert.ok(o.win.l >= -0.5 && o.win.t >= -0.5 && o.win.r <= o.vw + 0.5 && o.win.b <= o.vh + 0.5, `${w}x${h}: the window stays on screen`);
+    assert.ok(o.win.t >= o.dock.t - LIFT - 1, `${w}x${h}: the window rises from the cockpit no further than Match Intel (${o.win.t.toFixed(1)} vs dock ${o.dock.t.toFixed(1)})`);
+    if (o.brand) assert.ok(!overlaps(o.win, o.brand), `${w}x${h}: the window keeps clear of the logo`);
+    assert.equal(o.icons, 0, `${w}x${h}: no icons in the window`);
+    assert.equal(o.light, 'gold', 'the window shares the key\'s light');
+    assert.equal(await p.locator('#pact-window').getAttribute('data-pact'), 'gold', 'the window\'s lamp is lit like the key');
+    assert.equal((await p.locator('#pact-window .pd-theirs .pt-state').innerText()).trim(), 'ONE OF THESE', 'their side names the table');
+    assert.match((await p.locator('#pact-window .pd-mine .pt-head').innerText()).replace(/\s+/g, ' ').trim(), /^YOUR PACT SEALED GOLD$/, 'my side: whose, its state, gold');
+    await tableReadable(p, ids, `${w}x${h} window`);
+    // the table's last line (CALL, or when it can be made) is always in the window, however short
+    const foot = await box(p, '#pact-window .pact-call-keys');
+    assert.ok(foot.y >= o.win.t - 0.5 && foot.y + foot.height <= o.win.b + 0.5, `${w}x${h}: the CALL line stays inside the window (${foot.y.toFixed(1)}-${(foot.y + foot.height).toFixed(1)} in ${o.win.t.toFixed(1)}-${o.win.b.toFixed(1)})`);
+    await at44(p, '#pact-window .pw-close', 'the close key');
+    await p.screenshot({ path: `${out}/${tag}-window-${w}x${h}.png` });
     await p.keyboard.press('Escape');
-    await p.locator('#pact-pop').waitFor({ state: 'hidden', timeout: WAIT });
-  }
-  if (!upright) {
-    for (const [name, r] of [['mine', g.mine], ['theirs', g.theirs]] as const) {
-      if (g.piles) assert.ok(!overlaps(r, g.piles), `${w}x${h}: ${name} plate clear of the piles`);
-      if (g.panel) assert.ok(!overlaps(r, g.panel), `${w}x${h}: ${name} plate clear of the display`);
-    }
+    await winShut(p);
+    assert.equal(await p.evaluate('document.activeElement?.id'), 'futa04-help-button', 'Escape hands focus back to the key');
+    assert.equal(await p.locator(KEY).getAttribute('aria-expanded'), 'false', 'the key says its window is shut');
+    // the window, shut, leaves the board as it was
+    const after = await geometry(p);
+    if (after.key) assert.ok(clearance(after.key, after.hexes) >= 0, `${w}x${h}: the key sits clear of the board`);
   }
   await p.screenshot({ path: `${out}/${tag}-match-${w}x${h}.png` });
-  console.log(`${tag} ${w}x${h}: pick, gold rules, seal, plates placed`);
+  console.log(`${tag} ${w}x${h}: pick, gold rules, seal, the PACT key and its window`);
   await ctx.close();
 }
 
@@ -361,114 +382,103 @@ const turned = new Set<string>();
 let botCalls = 0;
 
 const noIdleMotion = async (p: Page, when: string) => {
-  const running = await p.evaluate(`document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#pact-rail, #pact-pop')).length`);
+  const running = await p.evaluate(`document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#pact-window, #futa04-help-button')).length`);
   assert.equal(running, 0, `nothing in PACT animates while settled (${when})`);
 };
 
-/**
- * A HOLD COUNTS EVEN WHEN THE PAGE IS TOO BUSY TO TIME IT (2026-12-18). CI's WebKit once handled the
- * lift before the hold's own timer, so a 650 ms press read as a tap (the "SEALED · GOLD" note instead
- * of the fan). A busy phone does the same. Here the page is kept busy past the hold while the finger
- * is down, so the lift arrives first: the press's own length (from the input's timestamps) decides.
- */
-const holdThroughBusyPage = async (p: Page) => {
-  const got = await p.evaluate(`(() => {
-    const el = document.getElementById('pact-theirs');
-    const r = el.getBoundingClientRect();
-    const at = { bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 };
-    el.dispatchEvent(new PointerEvent('pointerdown', at));
-    const until = performance.now() + 520;
-    while (performance.now() < until) { /* busy: the hold's timer cannot run before the lift */ }
-    el.dispatchEvent(new PointerEvent('pointerup', { ...at, buttons: 0 }));
-    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: at.clientX, clientY: at.clientY }));
-    const pop = document.getElementById('pact-pop');
-    return { for: pop.dataset.for || null, hidden: pop.hidden };
-  })()`) as { for: string | null; hidden: boolean };
-  assert.deepEqual(got, { for: 'call', hidden: false }, 'a press as long as the hold opens Call It, even when the page was too busy to time it');
-  await p.click('.pact-call-x');
-  await p.waitForFunction(`document.getElementById('pact-pop').hidden`, undefined, { timeout: WAIT });
-};
+/** The key's light for my pact as the snapshot shows it (look.ts `keyLight`). */
+const lightOf = (pl: Snapshot['plates'][0]) =>
+  !pl ? 'off' : pl.status === 'sealed' ? (pl.gold ? 'gold' : 'live') : pl.status === 'punched' || pl.status === 'kept' ? 'kept' : 'lost';
+const STATE_WORD: Record<string, string> = { punched: 'PUNCHED', kept: 'KEPT', broken: 'BROKEN', failed: 'FAILED', burned: 'BURNED' };
 
 type Callout = { who: string; name: string; verdict: string; shown: number; gone: number | null };
 
-/** A plain TAP on their sealed plate on my turn opens the table, ready to call; × closes it. */
+/** The key opens the window; `close` shuts it with its own × (focus back on the key). */
+const openWindow = async (p: Page, how: 'tap' | 'click' = 'click') => {
+  if (how === 'tap') await p.locator(KEY).tap();
+  else await p.click(KEY);
+  await winOpen(p);
+};
+const closeWindow = async (p: Page) => {
+  await p.click('#pact-window .pw-close');
+  await winShut(p);
+  assert.equal(await p.evaluate('document.activeElement?.id'), 'futa04-help-button', 'the × hands focus back to the key');
+};
+
+/** A TAP on the key on my turn opens the window with the table, ready to call; × shuts it. */
 const tapForTable = async (p: Page) => {
   const run = (await storedRun(p))!;
-  await p.locator('#pact-theirs').tap();
-  await p.waitForSelector('#pact-pop[data-for="call"]:not([hidden]) .pact-table', { timeout: WAIT });
+  await openWindow(p, 'tap');
+  await p.waitForSelector('#pact-window .pd-theirs .pact-table button.pact-row', { timeout: WAIT });
   await tableReadable(p, run.offer, 'tap');
-  assert.equal((await p.locator('#pact-pop .pt-head').innerText()).split('\n')[0]!.trim(), 'ON THE TABLE', 'the table names itself');
+  assert.equal((await p.locator('#pact-window .pd-theirs .pt-head').innerText()).split('\n')[0]!.trim(), 'THEIR PACT', 'their side names itself');
+  assert.equal((await p.locator('#pact-window .pd-theirs .pt-state').innerText()).trim(), 'ONE OF THESE', 'and says it is one of the three');
+  assert.equal(await p.locator('#pact-window svg, #pact-window .pp-mark').count(), 0, 'no icons in the window');
   await p.screenshot({ path: `${out}/${tag}-table-tap.png` });
-  await at44(p, '.pact-call-x', 'the close key');
-  await p.click('.pact-call-x');
-  await p.waitForFunction(`document.getElementById('pact-pop').hidden`, undefined, { timeout: WAIT });
+  await at44(p, '#pact-window .pw-close', 'the close key');
+  await closeWindow(p);
 };
 
 const callIt = async (p: Page, right: boolean, k: Snapshot) => {
   const run = (await storedRun(p))!;
   const theirs = run.picks[1]!.pact;
-  // held as soon as the turn is mine, the way a player does: a drawn card may still be landing, and
-  // the fan must open all the same (WebKit caught it saying YOUR TURN ONLY on the player's own turn)
-  const b = await box(p, '#pact-theirs');
-  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-  await p.mouse.down();
-  await p.waitForTimeout(650);
-  await p.mouse.up();
-  const fanOpen = await p.waitForSelector('#pact-pop[data-for="call"]:not([hidden]) .pact-table', { timeout: WAIT }).then(() => true, () => false);
-  if (!fanOpen) {
-    const why = await p.evaluate(`JSON.stringify({ led: document.querySelector('#display, .display-readout, [data-led]')?.textContent?.trim()?.slice(0, 40) ?? null, busy: window.__severgrow.busy(), pact: window.__severgrow.pact(), pop: document.getElementById('pact-pop')?.outerHTML?.slice(0, 200) ?? null })`);
-    assert.fail(`press and hold on their plate opens the table, ready to call (${why})`);
+  // pressed as soon as the turn is mine, the way a player does: a drawn card may still be landing,
+  // and the table must be callable all the same (WebKit once said YOUR TURN ONLY on the player's own turn)
+  await openWindow(p);
+  const tableOpen = await p.waitForSelector('#pact-window .pd-theirs .pact-table button.pact-row', { timeout: WAIT }).then(() => true, () => false);
+  if (!tableOpen) {
+    const why = await p.evaluate(`JSON.stringify({ busy: window.__severgrow.busy(), pact: window.__severgrow.pact(), win: document.getElementById('pact-window')?.outerHTML?.slice(0, 300) ?? null })`);
+    assert.fail(`the key opens the table, ready to call (${why})`);
   }
   await tableReadable(p, run.offer, 'Call It');
-  const fan = await p.$$eval('.pact-table .pact-row', (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
+  const fan = await p.$$eval('#pact-window .pact-table .pact-row', (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
   assert.deepEqual([...fan].sort(), [...run.offer].sort(), 'the table holds the three pacts on the table');
-  for (let i = 0; i < 3; i++) await at44(p, `.pact-table .pact-row >> nth=${i}`, `table row ${i + 1}`);
-  assert.ok(await p.locator('.pact-call-go').isDisabled(), 'CALL waits for a name');
-  const open = await p.$$eval('.pact-table button.pact-row:not([disabled])', (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
+  for (let i = 0; i < 3; i++) await at44(p, `#pact-window .pact-table .pact-row >> nth=${i}`, `table row ${i + 1}`);
+  assert.ok(await p.locator('#pact-window .pact-call-go').isDisabled(), 'CALL waits for a name');
+  const open = await p.$$eval('#pact-window .pact-table button.pact-row:not([disabled])', (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
   assert.ok(open.includes(theirs), 'their own pact is never ruled out');
   const named = right ? theirs : open.find((f) => f !== theirs) ?? assert.fail('a wrong pact to name');
-  await p.click(`.pact-table .pact-row[data-pact="${named}"]`);
-  assert.match(await p.locator('.pact-call-go').innerText(), /^CALL ±\d+$/, 'CALL shows its stake');
+  await p.click(`#pact-window .pact-table .pact-row[data-pact="${named}"]`);
+  assert.match(await p.locator('#pact-window .pact-call-go').innerText(), /^CALL ±\d+$/, 'CALL shows its stake');
   await p.screenshot({ path: `${out}/${tag}-call-${right ? 'right' : 'wrong'}.png` });
-  await p.click('.pact-call-go');
+  await p.click('#pact-window .pact-call-go');
   await p.waitForSelector('#pact-callout:not([hidden])', { timeout: WAIT });
   await p.screenshot({ path: `${out}/${tag}-callout-mine-${right ? 'right' : 'wrong'}.png` });
   await p.waitForFunction(`(() => { const k = window.__severgrow.pact(); return !!k && k.calls.some((c) => c.caller === 0) && !k.moving; })()`, undefined, { timeout: WAIT });
   const staged = (await p.evaluate('window.__pactCallouts') as Callout[]).filter((c) => c.who === 'YOU CALL').at(-1);
-  assert.ok(staged && staged.gone !== null, 'my call is staged between the plates');
+  assert.ok(staged && staged.gone !== null, 'my call is staged in the window');
   assert.equal(staged.name, pactById(named).name, 'it shows the pact I named');
   assert.match(staged.verdict, right ? /^RIGHT \+\d+$/ : /^WRONG −\d+$/, `its verdict says ${right ? 'RIGHT' : 'WRONG'} and the points`);
-  assert.match((await p.locator('#pact-mine .pp-call').innerText()).trim(), right ? /^CALL \+\d+$/ : /^CALL −\d+$/, 'my used call stays marked under my plate');
+  await winShut(p);
   const after = (await snapshot(p))!;
   const mine = after.calls.find((c) => c.caller === 0)!;
   assert.equal(mine.right, right, `my call is ${right ? 'right' : 'wrong'}`);
   assert.ok(right ? mine.points > 0 : mine.points < 0, `a ${right ? 'right call pays' : 'wrong call costs'} (${mine.points})`);
-  if (right) assert.deepEqual([after.plates[1]?.face, after.plates[1]?.status], ['up', 'burned'], 'their plate is BURNED');
-  else assert.equal(after.plates[1]?.face, 'sealed', 'a MISS leaves their plate sealed');
+  if (right) assert.deepEqual([after.plates[1]?.face, after.plates[1]?.status], ['up', 'burned'], 'their pact is BURNED');
+  else assert.equal(after.plates[1]?.face, 'sealed', 'a MISS leaves their pact sealed');
   assert.equal(after.bonus[0], k.bonus[0] + mine.points, 'my pact points move by the call');
   await settled(p);
-  if (!right) {
-    // a second call is refused: a hold opens the table to look at, with no CALL key
-    const b2 = await box(p, '#pact-theirs');
-    await p.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2);
-    await p.mouse.down();
-    await p.waitForTimeout(650);
-    await p.mouse.up();
-    await p.waitForSelector('#pact-pop[data-for="table"]:not([hidden])', { timeout: WAIT });
-    assert.equal(await p.locator('#pact-pop .pact-call-go').count(), 0, 'one call per match: no second CALL key');
-    assert.equal((await p.locator('#pact-pop .pt-note').innerText()).trim(), 'YOUR CALL IS USED', 'the table says the call is used');
-    assert.equal((await p.locator(`#pact-pop .pact-row[data-pact="${named}"] .pc-kind`).innerText()).trim(), 'YOU CALLED', 'and marks the pact I named');
-    await p.screenshot({ path: `${out}/${tag}-table-after-call.png` });
-    await p.click('.pact-call-x');
-    await p.waitForFunction(`document.getElementById('pact-pop').hidden`, undefined, { timeout: WAIT });
-    assert.equal((await snapshot(p))!.calls.filter((c) => c.caller === 0).length, 1, 'still one call of mine');
+  // the window remembers the call: under their pact when it burned; on the table when it missed,
+  // which no longer offers a second CALL
+  await openWindow(p);
+  if (right) {
+    assert.match((await p.locator('#pact-window .pd-theirs .pp-called').innerText()).replace(/\s+/g, ' ').trim(), /^YOU CALLED [A-Z ]+ RIGHT \+\d+$/, 'their side says what I called');
+    assert.equal((await p.locator('#pact-window .pd-theirs .pt-state').innerText()).trim().split(' ')[0], 'BURNED', 'and that their pact burned');
+  } else {
+    assert.equal(await p.locator('#pact-window .pact-call-go').count(), 0, 'one call per match: no second CALL key');
+    assert.equal((await p.locator('#pact-window .pt-note').innerText()).trim(), 'YOUR CALL IS USED', 'the table says the call is used');
+    assert.equal((await p.locator(`#pact-window .pact-row[data-pact="${named}"] .pc-kind`).innerText()).trim(), 'YOU CALLED', 'and marks the pact I named');
   }
+  await p.screenshot({ path: `${out}/${tag}-window-after-call.png` });
+  await closeWindow(p);
+  assert.equal((await snapshot(p))!.calls.filter((c) => c.caller === 0).length, 1, 'still one call of mine');
 };
 
 const reloadAndResume = async (p: Page) => {
   const before = (await snapshot(p))!;
   const runBefore = (await storedRun(p))!;
   const stBefore = (await state(p))!;
+  const lightBefore = await p.getAttribute(KEY, 'data-pact');
   await p.reload();
   await p.waitForFunction('(() => !!window.__severgrow?.ready?.())()', undefined, { timeout: 60_000 });
   await openPlay(p);
@@ -484,6 +494,9 @@ const reloadAndResume = async (p: Page) => {
   assert.deepEqual(after.bonus, before.bonus, 'the pact points come back');
   assert.deepEqual(runAfter.picks, runBefore.picks, 'both secret picks come back unchanged');
   assert.equal(stAfter.turnNumber, stBefore.turnNumber, 'the same turn');
+  await p.waitForFunction(`document.querySelector('${KEY}')?.dataset.pact === '${lightBefore}'`, undefined, { timeout: WAIT })
+    .catch(async () => assert.fail(`the key comes back lit as it was (${lightBefore}, got ${await p.getAttribute(KEY, 'data-pact')})`));
+  assert.equal((await p.locator(`${KEY} .pact-face`).innerText()).trim(), 'PACT', 'with its PACT face');
 };
 
 for (const plan of PLANS) {
@@ -513,23 +526,25 @@ for (const plan of PLANS) {
   let called = false;
   let reloaded = false;
   let idleChecked = false;
-  let busyHoldChecked = false;
   let tapChecked = false;
   let botCallSeen = false;
+  let lastLight = '';
+  const stateSeen = new Set<string>();
   const t0 = Date.now();
   for (let i = 0; i < 6000; i++) {
     await settled(p);
     const k = (await snapshot(p))!;
     const st = (await state(p))!;
-    for (const [seat, pl] of k.plates.entries()) {
-      if (!pl || pl.status === 'sealed') continue;
-      turned.add(pl.status);
-      const pts = (await p.locator(seat === 0 ? '#pact-mine .pp-pts' : '#pact-theirs .pp-pts').innerText().catch(() => '')).trim();
-      if (st.phase !== 'GAME_OVER' && pl.status !== 'burned') assert.match(pts, /^[+−-]?\d+$/, `a turned plate shows its points (${pl.status}: "${pts}")`);
+    for (const pl of k.plates) if (pl && pl.status !== 'sealed') turned.add(pl.status);
+    // THE KEY'S LAMP follows my pact while the match runs (the reveal repaints it at the end)
+    if (st.phase !== 'GAME_OVER' && k.picked && lightOf(k.plates[0]) !== lastLight) {
+      const want = lightOf(k.plates[0]);
+      await p.waitForFunction(`document.querySelector('${KEY}')?.dataset.pact === '${want}'`, undefined, { timeout: 5000 })
+        .catch(async () => assert.fail(`${plan.label}: the key's lamp follows my pact (${k.plates[0]?.status}: want ${want}, got ${await p.getAttribute(KEY, 'data-pact')})`));
+      lastLight = want;
     }
     if (!botCallSeen && k.calls.some((c) => c.caller === 1) && st.phase !== 'GAME_OVER') {
       botCallSeen = true;
-      const theirs = k.calls.find((c) => c.caller === 1)!;
       // read at once (a reload later in the match starts the page's record afresh)
       const staged = (await p.evaluate('window.__pactCallouts') as Callout[]).filter((c) => c.who === 'THEY CALL');
       assert.equal(staged.length, 1, `${plan.label}: the bot's call is staged once`);
@@ -539,20 +554,35 @@ for (const plan of PLANS) {
       const held = staged[0]!.gone! - staged[0]!.shown;
       assert.ok(held >= 2400, `${plan.label}: held long enough to read (${Math.round(held)} ms)`);
       botCalls++;
-      assert.match((await p.locator('#pact-theirs .pp-call').innerText()).trim(), theirs.points > 0 ? /^CALL \+\d+$/ : /^CALL −\d+$/, 'their used call stays marked under their plate');
-      await p.locator('#pact-mine').click();
-      await p.waitForSelector('#pact-pop[data-for="mine"]:not([hidden]) .pp-called', { timeout: WAIT });
-      assert.match((await p.locator('#pact-pop .pp-called').innerText()).replace(/\s+/g, ' ').trim(), /^THEY CALLED [A-Z ]+ (RIGHT|WRONG) [+−]\d+$/, 'my plate says what they called');
-      await p.keyboard.press('Escape');
+      assert.ok(await p.evaluate(`document.getElementById('pact-window').hidden`), `${plan.label}: the window opened for their call shuts after it`);
+      await openWindow(p);
+      assert.match((await p.locator('#pact-window .pd-mine .pp-called').innerText()).replace(/\s+/g, ' ').trim(), /^THEY CALLED [A-Z ]+ (RIGHT|WRONG) [+−]\d+$/, 'my side says what they called');
       await p.screenshot({ path: `${out}/${tag}-after-their-call-${plan.label}.png` });
+      await p.keyboard.press('Escape');
+      await winShut(p);
     }
     if (st.phase === 'GAME_OVER') break;
     if (st.actor !== 0) { await p.waitForTimeout(40); continue; }
+    // A PACT THAT TURNED says so in the window, in its own light, with what it paid
+    const fresh = k.plates.flatMap((pl, seat) => (pl && pl.status !== 'sealed' && !stateSeen.has(`${seat}:${pl.status}`) ? [seat] : []));
+    if (fresh.length) {
+      await openWindow(p);
+      for (const seat of fresh) {
+        const pl = k.plates[seat]!;
+        const where = `#pact-window ${seat === 0 ? '.pd-mine' : '.pd-theirs'} .pt-state`;
+        const text = (await p.locator(where).innerText()).trim();
+        assert.match(text, new RegExp(`^${STATE_WORD[pl.status]}( [+−]\\d+)?$`), `${plan.label}: a turned pact says its state (${pl.status}: "${text}")`);
+        if (pl.status === 'punched' || pl.status === 'kept') assert.match(text, / \+\d+$/, `${plan.label}: a kept pact shows what it paid ("${text}")`);
+        assert.equal(await p.getAttribute(where, 'data-light'), lightOf(pl), `${plan.label}: in its own light (${pl.status})`);
+        stateSeen.add(`${seat}:${pl.status}`);
+      }
+      await p.screenshot({ path: `${out}/${tag}-window-turned-${plan.label}-${stateSeen.size}.png` });
+      await closeWindow(p);
+    }
     if (st.turnNumber !== lastTurn) {
       lastTurn = st.turnNumber;
       myTurns++;
       if (!idleChecked && myTurns === 2) { await noIdleMotion(p, 'my second turn'); idleChecked = true; }
-      if (!busyHoldChecked && myTurns === plan.callAt - 1 && k.plates[1]?.face === 'sealed') { await holdThroughBusyPage(p); busyHoldChecked = true; }
       if (!tapChecked && myTurns === plan.callAt - 1 && k.plates[1]?.face === 'sealed') { await tapForTable(p); tapChecked = true; }
       if (!called && myTurns >= plan.callAt && k.plates[1]?.face === 'sealed') {
         await callIt(p, plan.callRight, k);
@@ -570,7 +600,6 @@ for (const plan of PLANS) {
     await playMine(p, st, cache, plan.plain);
   }
   assert.ok(called, `${plan.label}: I called`);
-  assert.ok(busyHoldChecked, `${plan.label}: a hold through a busy page was tried`);
   assert.ok(tapChecked, `${plan.label}: a tap opened the table`);
 
   if (plan.reloadAt !== null) assert.ok(reloaded, `${plan.label}: reloaded mid-match`);
@@ -604,6 +633,20 @@ for (const plan of PLANS) {
   } else assert.ok(motion.moves > 0, `${plan.label}: plates move when motion is on (${JSON.stringify(motion)})`);
   await p.screenshot({ path: `${out}/${tag}-finish-${plan.label}.png` });
   console.log(`${tag} match ${plan.label} (seed ${plan.seed}): ${plan.ending}, call ${plan.callRight ? 'right' : 'wrong'}, ${Math.round((Date.now() - t0) / 1000)} s, plates seen: ${[...turned].join(' ')}`);
+  if (plan.label === 'B') {
+    // AN ORDINARY MATCH GIVES THE BULB BACK: Match Intel's key, its icon and its words
+    await p.click('#go-menu');
+    await openMenuEntry(p, 'menu-new');
+    await p.click('#level-grid [data-difficulty="easy"]');
+    await p.waitForFunction(`(() => { const k = document.querySelector('${KEY}'); const s = window.__severgrow.state(); return !!s && s.phase !== 'GAME_OVER' && !!k && !k.querySelector('.pact-face'); })()`, undefined, { timeout: 60_000 });
+    assert.equal(await p.getAttribute(KEY, 'data-pact'), null, 'the key has no PACT light');
+    assert.ok(await p.locator(`${KEY} > .i`).isVisible(), 'the bulb is back');
+    assert.match((await p.getAttribute(KEY, 'aria-label')) ?? '', /^Match Intel/, 'and says Match Intel again');
+    assert.equal(await p.getAttribute(KEY, 'aria-controls'), 'sheet-futa04-help', 'and controls Match Intel again');
+    assert.equal(await p.locator('#pact-window:not([hidden])').count(), 0, 'no PACT window in an ordinary match');
+    await p.screenshot({ path: `${out}/${tag}-bulb-back.png` });
+    console.log(`${tag}: an ordinary match gives the bulb back`);
+  }
   if (plan.label === 'A') {
     await p.click('#go-rematch');
     await p.waitForSelector('#pact-pick.on', { timeout: WAIT });

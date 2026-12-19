@@ -55,8 +55,10 @@ describe('desk window: one glass', () => {
     // Every pane reads the same gutter and label: PACT, the match chat, the global chat, the Planet.
     const pact = strip(read('../src/pact-mode/pact-mode.css'));
     expect(pact).toMatch(/#pact-desk \{[^}]*padding: 4px var\(--dw-gutter, 12px\) var\(--dw-gutter, 12px\);/);
-    // The pact's goal never leaves one word alone on its own line ("SURROUND HOME BY TURN / 5").
-    expect(pact).toMatch(/:is\(#pact-pop, #pact-desk\) \.pp-goal \{[^}]*text-wrap: balance;/);
+    // The pact's goal never leaves one word alone on its own line ("SURROUND HOME BY TURN / 5"): every
+    // goal the panes show, yours and the table's (2026-12-19: the pop-up gave way to the PACT window,
+    // which shares these panes with the desk).
+    expect(pact).toMatch(/\.pact-panes :is\(\.pp-goal, \.pc-goal\) \{[^}]*text-wrap: balance;/);
     const chat = strip(read('../src/online/chat/chat.css'));
     expect(chat).toMatch(/\.match-chat\[data-desk='true'\] \.match-chat-head h2\{font:var\(--dw-label/);
     expect(chat).toMatch(/\.match-chat\[data-desk='true'\] \.match-chat-panel\{[^}]*backdrop-filter:none;/);
@@ -114,7 +116,10 @@ describe('desk window: how it behaves', () => {
   it('keeps out of the way of the draw piles at their biggest and of anything carried above the cockpit', () => {
     expect(ts).toMatch(/--draw-pile-scale/);
     expect(ts).toMatch(/pile\.offsetHeight \* scale \* 1\.035/);
-    expect(ts).toContain("document.getElementById('pact-rail')");
+    // Owner, 2026-12-19: PACT left the board for its own window, so the plates' rail (once listed
+    // here) is gone; what the dock carries above the box is still cleared.
+    expect(ts).toContain("const above = [...(document.getElementById('dock')?.children ?? [])];");
+    expect(ts).toMatch(/c\.bottom <= r\.top \+ 1\) bottom = Math\.min\(bottom, c\.top\)/);
   });
 
   it('builds a match that became wide mid-match at once, not at the next move', () => {

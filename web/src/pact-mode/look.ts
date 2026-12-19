@@ -49,10 +49,33 @@ export const STATUS_WORD: Readonly<Record<PactStatus, string>> = {
 export const plateLabel = (look: PlateLook, mine: boolean): string => {
   const who = mine ? 'Your pact' : 'Their pact';
   const gold = look.gold ? ', gold' : '';
-  if (look.face === 'sealed') return `${who}${gold}, sealed. ${mine ? '' : 'Tap to see what it can be and to call it.'}`.trim();
+  if (look.face === 'sealed') return `${who}${gold}, sealed.`;
   const goal = look.pact ? pactById(look.pact).goal.toLowerCase() : '';
   return `${who}${gold}: ${look.name?.toLowerCase()}, ${goal}. ${STATUS_WORD[look.status].toLowerCase()}.`;
 };
+
+/**
+ * THE PACT KEY'S LIGHT (owner, 2026-12-19: "a dark glass window that opens at the bulb icon while
+ * being lit different colors for different statuses"). In a PACT match the cockpit's bulb key is the
+ * PACT key, and its one lamp shows your own pact: out until both are sealed, ivory while it is live,
+ * gold while a gold one is, green once kept or punched, red once broken, failed or burned.
+ */
+export type KeyLight = 'off' | 'live' | 'gold' | 'kept' | 'lost';
+export const keyLight = (look: PlateLook | null): KeyLight => {
+  if (!look) return 'off';
+  if (look.status === 'sealed') return look.gold ? 'gold' : 'live';
+  return look.status === 'punched' || look.status === 'kept' ? 'kept' : 'lost';
+};
+
+/** The key's spoken name: the light never speaks alone. */
+export const keyLabel = (mine: PlateLook | null): string =>
+  mine?.name
+    ? `PACT. Your pact: ${mine.name.toLowerCase()}${mine.gold ? ', gold' : ''}, ${STATUS_WORD[mine.status].toLowerCase()}. Shows both pacts.`
+    : 'PACT. Shows both pacts.';
+
+/** A pact's state at the head of its column in the window: the word, and what it paid once it turned. */
+export const stateWords = (look: PlateLook, points: number | null): string =>
+  look.status !== 'sealed' && points ? `${STATUS_WORD[look.status]} ${signed(points)}` : STATUS_WORD[look.status];
 
 /** A signed number for the LED: its dot font has a plain hyphen, no minus sign and no ±. */
 export const ledSigned = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `-${-n}` : '0');

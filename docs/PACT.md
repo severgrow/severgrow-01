@@ -505,40 +505,54 @@ word). Code: `web/src/pact-mode/`.
 - **The pick.** After Who-starts, three plates slide out: one goal, one end, one vow. Tap one, then
   GOLD (refused on a vow: "NOT ON VOWS") and SEAL. The LED says PICK A PACT, GOLD?, SEALED. The "?"
   explains PACT; it opens by itself only on the first visit.
-- **The plates.** One metal plate per player: yours on the left, theirs on the right. On an upright
-  phone they hang under the menu key and the logo, in the space beside the board, a matched pair
-  lined up with the header; on wider screens they sit above the score display. A plate says at most
-  two words. Tap yours for its goal and progress. The opponent's drawn cards land below their plate.
-  A gold pact is the same dark plate inlaid with gold (a fine gold edge, gold lettering, a ring round
-  its mark), never a bright gold bar (owner, 2026-12-18: "not a fan of the gold buttons").
+- **Nothing of PACT on the board; the PACT key** (owner, 2026-12-19, over a picture of the plates
+  hanging over the board's top cells: "this doesn't look elegant, covers the board etc. Make the
+  pacts menu be a dark glass window that opens at the bulb icon while being lit different colors for
+  different statuses. Exchange bulb with pact logo too, etc etc no more icons in the game"). For the
+  match the cockpit's bulb key (Match Intel) is lent to PACT: same seat, size and keyboard key ('I'),
+  its face the word PACT under one small lamp. The lamp shows your own pact: out before the pacts
+  are sealed, ivory while yours is live, gold for a gold pact, green once kept or punched, red once
+  broken, failed or burned (`keyLight` in `web/src/pact-mode/look.ts`). When the light changes the
+  lamp strikes once and settles; nothing moves at rest. An ordinary match gives the bulb back.
+- **The window.** The key opens the game's dark glass where Match Intel opens, in its glass and its
+  place (over the cockpit, rising up to 112 px, clear of the logo; `web/src/player/reading-box.ts`
+  is the one rule for both). It reads top to bottom: YOUR PACT (its state in its own light, GOLD),
+  your pact as a row (its nameplate, its goal, what it pays), how far along, and the call made on it;
+  then THEIR PACT. While theirs is sealed that is the table (below); once face up, the same row as
+  yours. Where the window is wide (a tablet) the two sit side by side. Close, Escape, Back or a tap
+  outside shuts it and focus returns to the key. No pictures in it: words, nameplates and light only.
+  The pick and the reveal keep the plates with their engraved leaves.
 - **The plate under its lamp** (owner, 2026-12-18: "make it quietly special. Like light and glow or
-  shadows but matt and flattish ... Memorable simplicity"). A plate is a matte slab, no grain and no
-  bevel, under the game's one lamp above: the light pools at its top centre, its top edge catches the
-  light and fades out to the corners, and it casts a short shadow straight down. The engraving is
-  itself a soft light: lit while the pact is live, out when the plate is face down to you, broken,
-  failed or burned. A punched plate lets the lamp through its hole, so a met goal shows a small point
-  of light. A burned plate goes dark under a clean red line. A hover brings the lamp a little closer;
-  a press sinks the plate 1px. Nothing moves at rest (web/tests/pact-plate-light.test.ts).
-- **The table** (2026-12-18; owner: "there is no way to look up what the pact options are"). Tap
-  their sealed plate at any time: ON THE TABLE lists the three pacts that were dealt, each as a plate
-  with its goal in words and what it pays ("GOAL +7"). A pact the board has already ruled out (a goal
-  met, a vow broken) is dimmed with RULED OUT, so the table also helps the reading. On your turn,
-  with your call unused, the rows can be chosen and the key below says CALL ±7: that is Call It. A
-  press and hold opens the same table (the press's own length decides, so a busy phone never turns a
-  hold into a tap). After your call the table says YOUR CALL IS USED and marks the pact you named.
+  shadows but matt and flattish ... Memorable simplicity"). A plate (the pick, the reveal, a
+  nameplate in the window) is a matte slab, no grain and no bevel, under the game's one lamp above:
+  the light pools at its top centre, its top edge catches the light and fades out to the corners, and
+  it casts a short shadow straight down. The engraving is itself a soft light: lit while the pact is
+  live, out when the plate is face down to you, broken, failed or burned. A punched plate lets the
+  lamp through its hole. A burned plate goes dark under a clean red line. A gold pact is the same
+  dark plate inlaid with gold, never a bright gold bar (owner, 2026-12-18: "not a fan of the gold
+  buttons"). Nothing moves at rest (web/tests/pact-plate-light.test.ts).
+- **The table** (2026-12-18; owner: "there is no way to look up what the pact options are"). While
+  their pact is sealed the window's lower half lists the three pacts that were dealt, each as its
+  nameplate with its goal in words and what it pays ("GOAL +7"). A pact the board has already ruled
+  out (a goal met, a vow broken) is dimmed with RULED OUT, so the table also helps the reading. On
+  your turn, with your call unused, the rows can be chosen and the key below says CALL ±7: that is
+  Call It. On a short phone or a phone on its side the rows scroll and CALL stays in view at the
+  window's foot. After your call the table says YOUR CALL IS USED and marks the pact you named.
 - **On a computer the table is always on show** (2026-12-18; owner: "in the space above the cockpit
   design a window ... same with PACTS in all aspect"). The desk window above the cockpit
-  (docs/DESKTOP-STEAM.md, D1) opens on a PACTS pane once the pacts are sealed: your pact and its
-  meter on the left, their three possible pacts on the right as plain rows (no contour, a quiet fill
-  for the chosen one), CALL under them. Pointing at a row puts its goal and what it pays on the
-  line beside CALL. On a short window the rows sit three across as plates. Tapping their plate
-  brings the pane forward instead of opening the sheet.
-- **The moments.** PUNCH (a goal met), BREAK (a vow broken), and the CALL: whoever calls, the call is
-  staged between the plates for long enough to read: YOU CALL or THEY CALL, the plate they named,
-  then the verdict (RIGHT +7, or WRONG · THEM −7). Right: the named plate is BURNED and the caller
-  gains its points. Wrong: MISS, the caller loses them. Each used call stays marked under its
-  caller's plate ("CALL +7"), and your plate's panel says what they called. Each moment is one sound
-  and one movement; with Reduce motion it is a fade. Nothing moves while you wait.
+  (docs/DESKTOP-STEAM.md, D1) opens on a PACTS pane once the pacts are sealed, saying the same as the
+  window: yours on the left, their three possible pacts on the right as plain rows (no contour, a
+  quiet fill for the chosen one), CALL under them. Pointing at a row puts its goal and what it pays on
+  the line beside CALL. On a short window the rows sit three across as plates. There the PACT key
+  brings the pane forward instead of opening the window.
+- **The moments.** PUNCH (a goal met) and BREAK (a vow broken) are one sound, the LED's words and the
+  key's lamp striking its new colour. The CALL, whoever calls, is staged in the window for long
+  enough to read: YOU CALL or THEY CALL, the nameplate named, then the verdict (RIGHT +7, or WRONG ·
+  THEM −7). Right: the named pact is BURNED and the caller gains its points. Wrong: MISS, the caller
+  loses them. The window opens for the bot's call and shuts after it (it stays open if you had it
+  open); after your own call it shuts. Each call stays written in the window under the pact it was
+  made on ("THEY CALLED PATIENCE WRONG −7"). With Reduce motion the call fades instead of sliding.
+  Nothing moves while you wait.
 - **The reveal.** At a score ending the title says REVEAL, the sealed plates turn over and the pact
   points are counted into the totals on the finish card. At a Strangle the title says STRANGLE, the
   plates turn over and no points are counted (section 5). The score display says the match's result
@@ -551,8 +565,13 @@ word). Code: `web/src/pact-mode/`.
 - **Test links.** `?pactseed=123&pactweek=2026-W51` gives the same deal and bot every time.
 
 Browser suite: `web/e2e/pact-mode.ts` (Chromium) and `pact-mode-ios.ts` (WebKit), in CI. It checks
-the key, the pick and gold rules and where the plates sit at seven screen sizes (clear of the board,
-the header and the cockpit), then plays two whole matches against the bot at phone size: one with a
-right call, a punch, a reload and a score ending; one with a wrong call, a broken vow, Reduce motion
-and a Strangle. Along the way a tap opens the table (each goal whole, 44px rows), my call and the
-bot's call are each staged and read, and the bot calls in at least one match.
+the PLAY key, the pick and gold rules, then the PACT key and its window at seven screen sizes:
+nothing of PACT on the board, the key's face and gold light on a 44px target, the window over the
+cockpit, on screen, clear of the logo, with no pictures in it, the three pacts readable and CALL
+inside it, Escape handing focus back to the key; on a computer the key brings the desk pane forward
+instead. Then it plays two whole matches against the bot at phone size: one with a right call, a
+punch, a reload (the key comes back lit as it was) and a score ending; one with a wrong call, a broken
+vow, Reduce motion and a Strangle, after which an ordinary match gives the bulb back. Along the way a
+tap on the key opens the table (each goal whole, 44px rows), the key's lamp follows my pact, each
+turned pact says its state and points in its own light, my call and the bot's call are each staged
+and read, and the bot calls in at least one match.
