@@ -20,8 +20,17 @@ import type { FetchLike, KeyValue } from '../../server/src/client.js';
 import { createIdentityStore, IDENTITY_STORAGE_KEY } from '../src/online/identity.js';
 import { retagSeedProofs, PENDING_SEED_PROOFS_KEY, pendingSeedProofCount, queueSeedProof } from '../src/online/seed-rewards.js';
 import type { SeedConnection } from '../src/online/seed-settle.js';
-import { settlePendingSeeds, settleQueuedSeedsOnBoot } from '../src/online/seed-settle.js';
+import { settlePendingSeeds, settleQueuedSeedsOnBoot, warmSeedIdentity } from '../src/online/seed-settle.js';
 import { mainSource } from './helpers/main-source.js';
+
+// A unit test has no build variables, so the endpoint a build would bake in is supplied here (the
+// rest of the config module is the real one). Only the PRODUCTION connector reads it; every other
+// case below passes its own connection.
+vi.mock('../src/online/config.js', async (original) => ({
+  ...(await original<typeof import('../src/online/config.js')>()),
+  duelApiUrl: () => 'https://duel.test/functions/v1/duel',
+  duelRegion: () => null,
+}));
 
 const API = 'https://duel.test/functions/v1/duel';
 const account = { token: 'account-token', playerId: 'acct-player', displayName: 'RYK', kind: 'account' as const };
@@ -90,6 +99,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('the settle pays the identity that is actually playing', () => {
@@ -189,13 +199,30 @@ describe('the settle pays the identity that is actually playing', () => {
     expect(calls.filter((call) => call.path.endsWith('/v1/guests'))).toHaveLength(1);
   });
 
-  it('reads the SAME storage key as the hub, so the two can never pick different players', () => {
-    // The production connector, not the test one: `browserStorage()` is the channel-prefixed
-    // localStorage the lobby and the accounts screen write, and `createIdentityStore` reads
-    // `severgrow.duel.identity.v1` on it. There is no second key for a payout to hide on.
+  it('reads the SAME storage key as the hub, so the two can never pick different players', async () => {
+    // The production connector, not the test one: `browserStorage()` is the localStorage the lobby
+    // and the accounts screen write, and the identity is read at `severgrow.duel.identity.v1` on it.
+    // So: the hub signs an account in on this page's storage, a proof is queued there, and the
+    // settle (given NO connection of its own) pays that account without minting anyone.
+    const page = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => page.get(key) ?? null,
+      setItem: (key: string, value: string) => { page.set(key, value); },
+      removeItem: (key: string) => { page.delete(key); },
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+    expect(IDENTITY_STORAGE_KEY).toBe('severgrow.duel.identity.v1');
+    page.set(IDENTITY_STORAGE_KEY, JSON.stringify(account));
+    page.set(PENDING_SEED_PROOFS_KEY, JSON.stringify([proof]));
+
+    const result = await settleQueuedSeedsOnBoot();
+
+    expect(result?.awards.map((entry) => entry.key)).toEqual(['campaign:c4-33']);
+    expect(calls.map((call) => [call.path, call.token])).toEqual([['/functions/v1/duel/v1/seeds/campaign', account.token]]);
+    expect(page.get(IDENTITY_STORAGE_KEY)).toBe(JSON.stringify(account));
+    expect(JSON.parse(page.get(PENDING_SEED_PROOFS_KEY) ?? '[]')).toEqual([]);
+    // There is no second key for a payout to hide on.
     const settleSource = readFileSync(fileURLToPath(new URL('../src/online/seed-settle.ts', import.meta.url)), 'utf8');
-    expect(settleSource).toMatch(/const storage = browserStorage\(\);/);
-    expect(settleSource).toMatch(/createIdentityStore\(\{ client, storage \}\)/);
     expect(settleSource).not.toMatch(/IDENTITY_STORAGE_KEY\s*[:=]\s*['"]/);
   });
 
@@ -223,15 +250,32 @@ describe('the settle pays the identity that is actually playing', () => {
   // tap waited up to 3 s (8 s on a new device) for a ticket, measured at 3.3 s / 9.4 s on /test. Now a
   // tap with no ticket on the shelf deals at once and the proof names its deal; nothing waits.
   it('a Practice start never waits on the network: with no ticket, the phone deals and the proof names the deal', () => {
-    const settle = readFileSync(fileURLToPath(new URL('../src/online/seed-settle.ts', import.meta.url)), 'utf8');
     const main = mainSource();
-    expect(settle).toMatch(/export const warmSeedIdentity/);
     expect(main, 'no ticket on the shelf: this game is the deal').toMatch(/const deal = !ready && difficulty && onlineBuildEnabled\(\) && !IS_TEST \? \{ seed, botLevel: level \} : null;/);
     expect(main, 'the tap does not wait for a ticket').not.toMatch(/trainingTicketWaitMs\(|await ticketP|ensureShelfTicket\(/);
     expect(main, 'the finished game sends its deal').toMatch(/kind: 'training' as const, deal: (?:app\.)?trainingRewardDeal/);
     // (`trainingRewardDeal`, `gameDifficulty` and `trainingRewardTicketId` are main.ts's live state;
     // code moved to web/src/app/ reads and writes them as `app.<name>`)
     expect(main, 'a resumed dealt game keeps its deal').toMatch(/trainingRewardDeal = (?:app\.)?gameDifficulty && !(?:app\.)?trainingRewardTicketId && ticket\?\.seed === saved\.seed/);
+  });
+
+  it('the boot warm-up mints the guest once, so the next Practice finds an identity waiting', async () => {
+    const store = storage();
+    await warmSeedIdentity(() => connection(store));
+    expect(calls.map((call) => call.path)).toEqual(['/functions/v1/duel/v1/guests']);
+    expect(JSON.parse(store.get(IDENTITY_STORAGE_KEY) ?? '{}').playerId).toBe(guest.playerId);
+    // Warm already (a guest, or a signed-in account): nothing is asked of the server.
+    await warmSeedIdentity(() => connection(store));
+    const signedIn = storage();
+    signedIn.set(IDENTITY_STORAGE_KEY, JSON.stringify(account));
+    await warmSeedIdentity(() => connection(signedIn));
+    expect(calls).toHaveLength(1);
+    // It is fire-and-forget at boot: a build with no endpoint, or a server that fails, never throws.
+    await expect(warmSeedIdentity(() => null)).resolves.toBeUndefined();
+    answer = () => ({ status: 500, body: { ok: false, code: 'INTERNAL', message: 'down' } });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await expect(warmSeedIdentity(() => connection(storage()))).resolves.toBeUndefined();
+    await expect(warmSeedIdentity(() => { throw new Error('storage blocked'); })).resolves.toBeUndefined();
   });
 
   it('only a cold guest mint gets the long wait; a warm identity starts Practice within 3 s (review, 0.84)', async () => {

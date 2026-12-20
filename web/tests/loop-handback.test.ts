@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { anim } from '../src/ui/effects.js';
 import { handBackLoops, handBackLoopsAfter, handBackLoopsThatBegin, letGoWhenDone } from '../src/ui/loop-handback.js';
 
 class Loop {
@@ -257,8 +258,8 @@ describe('a loop that begins later', () => {
     expect(frame.waiting()).toBe(0);
     expect(root.asked).toEqual([]);
     const source = readFileSync(join(__dirname, '../src/ui/loop-handback.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    // (one listener however often it is asked: `root.heard` above; no timer of its own)
     expect(source).not.toMatch(/setInterval/);
-    expect(source.match(/addEventListener\(/g)?.length).toBe(1);
   });
   it('a root that cannot listen is left alone', () => {
     expect(() => handBackLoopsThatBegin({} as never)).not.toThrow();
@@ -295,9 +296,41 @@ describe('a finished one-shot lets go of its element', () => {
     const standIn = { effect: {} as unknown };
     expect(letGoWhenDone(standIn, undefined)).toBe(standIn);
   });
-  it('every animation made with anim() does this, with the fill it was really given', () => {
-    const effects = readFileSync(join(__dirname, '../src/ui/effects.ts'), 'utf8');
-    expect(effects).toMatch(/return letGoWhenDone\(target\.animate\(frames, \{ fill: 'backwards', \.\.\.opts \}\), opts\.fill \?\? 'backwards'\);/);
+  it('every animation made with anim() does this, with the fill it was really given', async () => {
+    // A piece of the board, as far as anim() touches it: it records what it was asked to play.
+    const piece = () => {
+      const played: { frames: Keyframe[]; options: KeyframeAnimationOptions; animation: { finished: Promise<void>; effect: unknown } }[] = [];
+      const target = {
+        animate: (frames: Keyframe[], options: KeyframeAnimationOptions) => {
+          const animation = { finished: Promise.resolve(), effect: {} as unknown };
+          played.push({ frames, options, animation });
+          return animation;
+        },
+      };
+      return { target: target as unknown as Element, played };
+    };
+    const frames = [{ opacity: 0 }, { opacity: 1 }];
+    // The ordinary one-shot: it holds its first frame until it starts (`backwards`), plays with the
+    // options it was given, and gives up its element when it finishes.
+    const shot = piece();
+    const returned = anim(shot.target, frames, { duration: 120, easing: 'ease-out' });
+    expect(shot.played).toHaveLength(1);
+    expect(shot.played[0]!.frames).toBe(frames);
+    expect(shot.played[0]!.options).toEqual({ fill: 'backwards', duration: 120, easing: 'ease-out' });
+    expect(returned).toBe(shot.played[0]!.animation);
+    await turn();
+    expect(shot.played[0]!.animation.effect).toBeNull();
+    // One that asks to hold its last frame is given that fill, and keeps its element.
+    for (const fill of ['forwards', 'both'] as const) {
+      const held = piece();
+      anim(held.target, frames, { duration: 120, fill });
+      expect(held.played[0]!.options.fill).toBe(fill);
+      await turn();
+      expect(held.played[0]!.animation.effect, fill).not.toBeNull();
+    }
+    // Nothing to animate, or an element that cannot: no throw, no animation.
+    expect(anim(null, frames, { duration: 1 })).toBeNull();
+    expect(anim({ animate: () => { throw new Error('unsupported'); } } as unknown as Element, frames, { duration: 1 })).toBeNull();
   });
 });
 

@@ -7,9 +7,11 @@
 // proves the behaviour in a real browser and web/e2e/menu-fit.ts proves it still fits every screen.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as STRINGS from '../../src/strings.js';
 import { FEEDBACK } from '../../src/strings.js';
+import { paintBetaLine, replayEarlyTap } from '../src/feedback/beta-line.js';
+import { makeEl, type FakeEl } from './helpers/fake-dom.js';
 import { mainSource as mainSourceText } from './helpers/main-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -28,6 +30,20 @@ const betaRules = (): string => {
   return styleCss.slice(start, styleCss.indexOf('#menu-beta button:focus-visible', start));
 };
 
+/** The menu's slot as the page has it (`<p id="menu-beta" hidden>`), and a document to build in. */
+const slot = () => {
+  const beta = makeEl('p');
+  beta.id = 'menu-beta'; beta.hidden = true;
+  vi.stubGlobal('document', {
+    createElement: makeEl,
+    createTextNode: (text: string) => Object.assign(makeEl('#text'), { nodeType: 3, textContent: text }),
+  });
+  return beta;
+};
+const wordsOf = (el: FakeEl): string => el.textContent + el.children.map(wordsOf).join('');
+const paint = (beta: FakeEl | null) => paintBetaLine(beta as unknown as HTMLElement | null) as unknown as (FakeEl & { type: string; clicks: number }) | null;
+afterEach(() => { vi.unstubAllGlobals(); });
+
 describe('the beta line is a quiet version line between the wordmark and the entries', () => {
   it('has one slot in the markup, in source order, empty until the feedback module fills it', () => {
     expect(menuSection).toMatch(/<p id="menu-beta" class="tagline" hidden><\/p>/);
@@ -38,8 +54,52 @@ describe('the beta line is a quiet version line between the wordmark and the ent
   });
 
   it('fills the existing slot and reveals it, on every channel', () => {
-    expect(lineSource).toMatch(/beta\.append\(document\.createTextNode\(`\$\{FEEDBACK\.betaNote\(FEEDBACK\.betaVersion\)\} `\)\)/);
-    expect(lineSource).toMatch(/beta\.hidden = false/);
+    const beta = slot();
+    const link = paint(beta)!;
+    // The slot is revealed, and reads as one line: the version, then the link.
+    expect(beta.hidden).toBe(false);
+    expect(wordsOf(beta)).toBe(`${FEEDBACK.betaNote(FEEDBACK.betaVersion)} ${FEEDBACK.betaLink}`);
+    expect(beta.children.map((n) => n.tag)).toEqual(['#text', 'button']);
+    expect(beta.children[1]).toBe(link);
+    expect(link.type).toBe('button');
+    // Painted again (the feedback module arriving after the menu): the same link, nothing added.
+    expect(paint(beta)).toBe(link);
+    expect(beta.children).toHaveLength(2);
+    expect(link.heard).toHaveLength(1);
+    // A line already in the built page (painted at build time) is revealed, never filled twice.
+    const built = slot();
+    const builtLink = makeEl('button');
+    built.append(Object.assign(makeEl('#text'), { nodeType: 3, textContent: 'FUTASAKU 1.0 · ' }), builtLink);
+    expect(paint(built)).toBe(builtLink);
+    expect(built.children).toHaveLength(2);
+    expect(built.hidden).toBe(false);
+    // A page with no slot has no line.
+    expect(paint(null)).toBeNull();
+  });
+
+  it('a tap made before the report form has loaded is kept, and opens it once when it arrives', () => {
+    const beta = slot();
+    const link = paint(beta)!;
+    link.clicks = 0;
+    (link as unknown as { click: () => void }).click = () => { link.clicks += 1; };
+    // nothing was tapped: the form arriving opens nothing
+    replayEarlyTap(link as unknown as HTMLButtonElement);
+    expect(link.clicks).toBe(0);
+    // an early tap (twice, impatiently) is remembered, and replayed as ONE press
+    link.fire('click'); link.fire('click');
+    replayEarlyTap(link as unknown as HTMLButtonElement);
+    expect(link.clicks).toBe(1);
+    replayEarlyTap(link as unknown as HTMLButtonElement);
+    expect(link.clicks).toBe(1);
+    // once the feedback module owns the link, its taps are its own: nothing is remembered
+    link.dataset.owned = '1';
+    link.fire('click');
+    replayEarlyTap(link as unknown as HTMLButtonElement);
+    expect(link.clicks).toBe(1);
+    expect(() => replayEarlyTap(null)).not.toThrow();
+  });
+
+  it('is painted with the other menu keys, through the one function', () => {
     // Painted with the other menu keys (owner, 2026-10-22: everything on the menu appears at once),
     // and the feedback module paints through the same function if it arrives first.
     const layout = mainSource.slice(mainSource.indexOf('function layoutMenu('), mainSource.indexOf('function layoutMenu(') + 6000);
@@ -72,7 +132,7 @@ describe('the beta line is a quiet version line between the wordmark and the ent
     expect(FEEDBACK.versionOnly(FEEDBACK.betaVersion)).toBe('FUTASAKU 1.0');
     // Owner (2026-10-31): one quiet line, not a sentence. The link says what it does (launch, 2026-12-14).
     expect(FEEDBACK.betaLink).toBe('Report a problem');
-    expect(lineSource).toContain('FEEDBACK.betaLink');
+    expect(wordsOf(paint(slot())!)).toBe('Report a problem');
     // No second copy of the sentence in the markup or the modules.
     expect(html).not.toContain('This is a beta version');
     expect(mountSource).not.toContain('This is a beta version');

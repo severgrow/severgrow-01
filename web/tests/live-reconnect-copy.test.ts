@@ -5,9 +5,38 @@
 //   * the header copy standard holds (<= 24 target, 32 hard cap);
 //   * the one dots implementation is shared and stops animating under Reduce motion.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIVE } from '../../src/strings.js';
+import { createHud, createPill, type HudModel } from '../src/online/live/ui.js';
 import { WAIT_DOTS_CLASS, WAIT_DOTS_CSS } from '../src/online/live/wait-dots.js';
+import { descendantsOf, makeEl, type FakeEl } from './helpers/fake-dom.js';
+
+/** A match page as the live pieces see it: the header with its menu key and status strip. */
+const livePage = () => {
+  const html = makeEl('html'), body = makeEl('body');
+  const part = (tag: string, id: string) => { const el = makeEl(tag); el.id = id; return el; };
+  const game = part('div', 'game'), header = makeEl('div'), menu = part('button', 'hud-menu'), strip = part('div', 'duel-hud');
+  // `after` is the one DOM call the helper lacks: the bolt goes in right after the menu key
+  (menu as unknown as { after: (node: FakeEl) => void }).after = (node) => header.insertBefore(node, header.children[header.children.indexOf(menu) + 1] ?? null);
+  header.append(menu, strip);
+  game.append(header);
+  body.append(game);
+  const all = () => descendantsOf(body);
+  const frames: (() => void)[] = [];
+  vi.stubGlobal('document', {
+    documentElement: html, body,
+    createElement: makeEl,
+    createElementNS: (_ns: string, tag: string) => makeEl(tag),
+    getElementById: (id: string) => all().find((el) => el.id === id) ?? null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  });
+  vi.stubGlobal('requestAnimationFrame', (f: () => void) => { frames.push(f); return frames.length; });
+  vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  return { html, body, header, menu, strip, all };
+};
+const dotsIn = (node: FakeEl) => descendantsOf(node).filter((el) => el.classList.contains(WAIT_DOTS_CLASS));
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('the reconnecting copy', () => {
   it('states the fact, inside the header copy standard, with the dots left to the animation', () => {
@@ -66,14 +95,48 @@ const uiSource = readFileSync(new URL('../src/online/live/ui.ts', import.meta.ur
 
 describe('every waiting state reuses the one dots treatment', () => {
   it('the reconnect notice uses the SHARED dots, not its own animation', () => {
-    expect(uiSource).toContain("import { WAIT_DOTS_CSS, waitDots } from './wait-dots.js'");
-    expect(uiSource).toMatch(/reconnecting\.append\(el\('span', '', LIVE\.opponentReconnecting\), waitDots\(\)\)/);
+    const page = livePage();
+    const hud = createHud();
+    const live: HudModel = { live: true, limitMs: 30_000, deadline: null, side: 'me', homeKey: null, opponentReconnecting: true, reduceMotion: false };
+    hud.render(live);
+    // in the status strip: one status line, the words then the shared dots, three of them, unspoken
+    const notices = page.strip.children.filter((el) => el.dataset.live === 'reconnect');
+    expect(notices).toHaveLength(1);
+    const notice = notices[0]!;
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(notice.hidden).toBe(false);
+    expect(notice.children.map((el) => [el.tag, el.className, el.textContent])).toEqual([
+      ['span', '', LIVE.opponentReconnecting],
+      ['span', WAIT_DOTS_CLASS, ''],
+    ]);
+    const dots = notice.children[1]!;
+    expect(dots.getAttribute('aria-hidden')).toBe('true');
+    expect(dots.children.map((el) => el.tag)).toEqual(['i', 'i', 'i']);
+    // the only dots the live HUD puts on the page
+    expect(dotsIn(page.body)).toEqual([dots]);
+    // shown only while the opponent is reconnecting in a live duel; the node is kept, never rebuilt
+    hud.render({ ...live, opponentReconnecting: false });
+    expect(notice.hidden).toBe(true);
+    hud.render(live);
+    expect(notice.hidden).toBe(false);
+    hud.render(null);
+    expect(notice.hidden).toBe(true);
+    hud.render({ ...live, live: false });
+    expect(notice.hidden).toBe(true);
+    expect(page.strip.children.filter((el) => el.dataset.live === 'reconnect')).toEqual([notice]);
     // No second dots animation: the one keyframe lives in the shared module only.
     expect(uiSource).not.toContain('@keyframes futasaku-wait-dot');
   });
 
   it('the real-time bolt has no words and so no dots: a waiting invite breathes instead (owner, 2026-10-15)', () => {
     expect(uiSource.match(/waitDots\(\)/g) ?? []).toHaveLength(1); // the reconnect notice only
+    const page = livePage();
+    const pill = createPill(() => undefined, () => undefined);
+    pill.render({ kind: 'waiting', label: 'Waiting for Sam', name: 'Sam', secs: 30 }, 'online');
+    const bolt = pill.element as unknown as FakeEl;
+    expect(page.header.children.indexOf(bolt)).toBe(page.header.children.indexOf(page.menu) + 1);
+    expect(bolt.dataset.state).toBe('waiting');
+    expect(dotsIn(bolt)).toEqual([]);
     expect(uiSource).toMatch(/\.live-pill\[data-state='waiting'\] svg \{ animation:live-bolt-wait/);
   });
 });
@@ -111,7 +174,28 @@ describe('the real-time bolt (owner, 2026-10-15): one icon, no words on screen',
   it('a waiting invite is cancelled by tapping the bolt itself — the whole 44px icon is the target', () => {
     // The old pill had a separate ~55x13px "Cancel" word that needed a hit-box overlay. The bolt has
     // no words: while an invite waits, a tap anywhere on the icon cancels it.
-    expect(uiSource).toMatch(/if \(state === 'waiting'\) onCancel\(\);/);
+    livePage();
+    const calls: string[] = [];
+    const pill = createPill(() => calls.push('ask'), () => calls.push('cancel'));
+    const bolt = pill.element as unknown as FakeEl;
+    // one listener, on the bolt itself: no smaller target inside it
+    expect(bolt.heard.map((h) => h.name)).toEqual(['click']);
+    expect(descendantsOf(bolt).flatMap((el) => el.heard)).toEqual([]);
+    pill.render({ kind: 'waiting', label: 'Waiting for Sam', name: 'Sam', secs: 30 }, 'online');
+    expect(bolt.getAttribute('aria-label')).toBe(`Waiting for Sam. ${LIVE.cancel}`);
+    expect(bolt.getAttribute('aria-disabled')).toBe('false');
+    bolt.fire('click');
+    expect(calls).toEqual(['cancel']);
+    // the same tap asks for a duel when the opponent is here, and does nothing in any other state
+    pill.render({ kind: 'ready', name: 'Sam', secs: 30 }, 'online');
+    bolt.fire('click');
+    expect(calls).toEqual(['cancel', 'ask']);
+    for (const m of [{ kind: 'away', name: 'Sam' }, { kind: 'disabled', label: 'x' }, { kind: 'live' }, { kind: 'hidden' }] as const) {
+      pill.render(m, m.kind === 'hidden' ? 'hidden' : 'offline');
+      expect(bolt.getAttribute('aria-disabled')).toBe('true');
+      bolt.fire('click');
+    }
+    expect(calls).toEqual(['cancel', 'ask']);
     expect(uiSource).toMatch(/\.live-pill \{[^}]*width:44px;[^}]*height:44px;/s);
   });
 

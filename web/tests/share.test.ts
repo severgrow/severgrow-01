@@ -12,13 +12,14 @@
 //   · only the product's two approved faces, with Fragment Mono at its one shipped weight.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RESULT } from '../../src/strings.js';
 import {
   SHARE_CONTENT, SHARE_FONTS, SHARE_FONT_WEIGHTS, SHARE_GRID, SHARE_H, SHARE_LAYOUT, SHARE_LAYOUTS, SHARE_W,
   colSpan, colX, fittedSize, fit, fitName, namesOf, resultOf, rowSpan, rowY, shareLayout, textWidth,
 } from '../src/logic/share.js';
-import type { Box, ShareData } from '../src/logic/share.js';
+import type { Box, ShareData, ShareText } from '../src/logic/share.js';
+import { drawShareCard, ensureShareFonts, families, paintPlanet, paintText } from '../src/ui/sharecard.js';
 import { overlaps } from '../src/logic/layout.js';
 import { playGame } from './ui-helpers.js';
 
@@ -39,6 +40,23 @@ const data = (o: Partial<ShareData> = {}): ShareData => ({
 });
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
+
+/**
+ * A 2D context that draws nothing and remembers everything: each call with its arguments, each
+ * property written. Enough to say WHAT the painter asked the canvas for, never how it looks.
+ */
+const recordingContext = () => {
+  const calls: { name: string; args: unknown[] }[] = [];
+  const set: Record<string, unknown> = {};
+  const gradient = { addColorStop: () => undefined };
+  const g = new Proxy(set, {
+    get: (target, name: string) => (name in target ? target[name] : (...args: unknown[]) => { calls.push({ name, args }); return gradient; }),
+    set: (target, name: string, value) => { target[name] = value; calls.push({ name: `set ${name}`, args: [value] }); return true; },
+  });
+  return { g: g as unknown as CanvasRenderingContext2D, calls, set, named: (name: string) => calls.filter((c) => c.name === name) };
+};
+
+afterEach(() => { vi.unstubAllGlobals(); });
 const inside = (b: Box) => b.x >= 0 && b.y >= 0 && b.x + b.w <= SHARE_W && b.y + b.h <= SHARE_H;
 const centreX = (b: Box) => b.x + b.w / 2;
 
@@ -169,15 +187,33 @@ describe('layout A: no circle round the board (owner, 2026-11-12)', () => {
     expect(shareLayout(d, 'c').planet.ring).toBe(true);
   });
 
-  it('the painter draws every DISC-LEVEL arc INSIDE `if (p.ring)` — no unconditional circle', () => {
-    const source = read('../src/ui/sharecard.ts');
-    const body = source.slice(source.indexOf('const paintPlanet'), source.indexOf('/** Paint one line of type'));
-    // The disc, its clip, the rim and the halo are the four circles round the board; each is
-    // inside a ring guard. Any arc at the planet's centre outside one would be a drawn circle.
-    expect((body.match(/g\.arc\(p\.cx/g) ?? []).length).toBe(4);
-    expect((body.match(/if \(p\.ring\)/g) ?? []).length).toBe(4);
-    // And the clipped disc edge (the thing that read as a line) only exists while a ring is drawn.
-    expect(body).toMatch(/if \(p\.ring\) \{\n\s+g\.beginPath\(\);\n\s+g\.arc\(p\.cx, p\.cy, p\.r - 1\.5/);
+  it('the painter draws a circle round the board only for a layout that asks for the ring', () => {
+    const d = data();
+    /** Every arc the painter asks for at the planet's own centre: a drawn circle round the board. */
+    const circles = (id: 'a' | 'b' | 'c') => {
+      const p = shareLayout(d, id).planet;
+      const ctx = recordingContext();
+      paintPlanet(ctx.g, p, d.me);
+      const round = ctx.named('arc').filter((c) => c.args[0] === p.cx && c.args[1] === p.cy);
+      return { p, ctx, radii: round.map((c) => c.args[2]) };
+    };
+    // Layout A: no disc, no clipped disc edge (the thing that read as a line), no rim, no halo, no
+    // sphere shading. The board itself is all there (every tile is a filled path).
+    const a = circles('a');
+    expect(a.radii).toEqual([]);
+    expect(a.ctx.named('clip')).toEqual([]);
+    expect(a.ctx.named('createRadialGradient')).toEqual([]);
+    expect(a.ctx.named('fillRect')).toEqual([]);
+    expect(a.ctx.named('fill').length).toBeGreaterThanOrEqual(a.p.cells.length);
+    // B and C keep the four circles they shipped with: the disc, its clip, the rim and the halo.
+    for (const id of ['b', 'c'] as const) {
+      const ring = circles(id);
+      expect(ring.radii, id).toEqual([ring.p.r, ring.p.r - 1.5, ring.p.r - 0.75, ring.p.r + 2.5]);
+      expect(ring.ctx.named('clip'), id).toHaveLength(1);
+      expect(ring.ctx.named('createRadialGradient'), id).toHaveLength(2);
+    }
+    // Either way the painter leaves the canvas as it found it.
+    expect(a.ctx.named('save').length).toBe(a.ctx.named('restore').length);
   });
 });
 
@@ -199,20 +235,97 @@ describe('the approved faces only (owner, 2026-11-12)', () => {
         else expect(SHARE_FONT_WEIGHTS.display).toContain(t.weight);
       }
     }
-    // The painter also enforces it, so a layout cannot smuggle in a synthesized bold.
-    expect(read('../src/ui/sharecard.ts')).toMatch(/const weight = t\.family === 'ui' \? 400 : t\.weight;/);
   });
 
-  it('the card awaits the real faces before painting, and fails loudly if one never loads', () => {
-    const source = read('../src/ui/sharecard.ts');
-    expect(source).toMatch(/export const ensureShareFonts = async \(\): Promise<void> => \{/);
-    expect(source).toMatch(/fonts\.load\(`\$\{face\.weight\} \$\{face\.size\}px "\$\{face\.family\}"`\)/);
-    expect(source).toMatch(/await fonts\.ready/);
-    expect(source).toMatch(/if \(missing\.length\) throw new Error/);
-    expect(source).toMatch(/export const drawShareCard = async \([\s\S]*?await ensureShareFonts\(\);/);
-    // The families come from the product's tokens, never from a string typed into this module.
-    expect(source).toMatch(/css\('--font-display', SHARE_FONTS\.display\)/);
-    expect(source).toMatch(/css\('--font-ui', SHARE_FONTS\.ui\)/);
+  it('the painter enforces it: a layout cannot smuggle in a synthesized bold', () => {
+    const fonts = { display: 'DISPLAY-STACK', ui: 'UI-STACK' };
+    const line = (o: Partial<ShareText>): ShareText => ({
+      text: 'YOU WON', x: 100, y: 200, w: 600, h: 80, size: 40, min: 20, weight: 700, align: 'left',
+      family: 'ui', tracking: 0, tone: 'bright', ...o,
+    } as ShareText);
+    const painted = (t: ShareText) => { const ctx = recordingContext(); paintText(ctx.g, t, fonts); return ctx; };
+    // Fragment Mono ships 400 only: whatever a layout asks, a UI line is set at 400.
+    for (const weight of [400, 600, 700, 800] as const) {
+      expect(painted(line({ family: 'ui', weight })).set.font, `ui ${weight}`).toBe('400 40px UI-STACK');
+    }
+    // Besley's real ladder is passed through as asked.
+    for (const weight of SHARE_FONT_WEIGHTS.display) {
+      expect(painted(line({ family: 'display', weight })).set.font, `display ${weight}`).toBe(`${weight} 40px DISPLAY-STACK`);
+    }
+    // One line, inside its own box: anchored by its alignment, on the box's middle, no wider than it.
+    const at = (align: ShareText['align']) => painted(line({ align })).named('fillText')[0]!.args;
+    expect(at('left')).toEqual(['YOU WON', 100, 240, 600]);
+    expect(at('center')).toEqual(['YOU WON', 400, 240, 600]);
+    expect(at('right')).toEqual(['YOU WON', 700, 240, 600]);
+    const one = painted(line({}));
+    expect(one.named('fillText')).toHaveLength(1);
+    expect(one.calls[0]!.name).toBe('save');
+    expect(one.calls.at(-1)!.name).toBe('restore');
+  });
+
+  /** The page's font set: which faces answer, and when the set says it is ready. */
+  const fontSet = (has: (probe: string) => boolean | 'reject') => {
+    const asked: string[] = [];
+    let settle!: () => void;
+    const ready = new Promise<void>((resolve) => { settle = resolve; });
+    const created: string[] = [];
+    vi.stubGlobal('document', {
+      documentElement: {},
+      createElement: (tag: string) => { created.push(tag); throw new Error('the card must not be drawn'); },
+      fonts: {
+        ready,
+        load: (probe: string) => {
+          asked.push(probe);
+          const answer = has(probe);
+          return answer === 'reject' ? Promise.reject(new Error('network')) : Promise.resolve(answer ? [{}] : []);
+        },
+      },
+    });
+    return { asked, settle, created };
+  };
+
+  it('the card awaits the real faces before painting, and fails loudly if one never loads', async () => {
+    // Every face is there: each of the two families is asked for by name at a real weight, and the
+    // card still waits for the page's font set to settle.
+    const all = fontSet(() => true);
+    let done = false;
+    const waiting = ensureShareFonts().then(() => { done = true; });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(done).toBe(false);
+    all.settle();
+    await waiting;
+    expect(done).toBe(true);
+    expect(all.asked.length).toBeGreaterThanOrEqual(2);
+    for (const probe of all.asked) expect(probe).toMatch(/^(600|700|800) \d+px "Besley"$|^400 \d+px "Fragment Mono"$/);
+    expect(all.asked.some((probe) => probe.includes('"Besley"'))).toBe(true);
+    expect(all.asked.some((probe) => probe.includes('"Fragment Mono"'))).toBe(true);
+
+    // A face that never arrives (an empty answer, or a failed download) stops the card, by name.
+    const noMono = fontSet((probe) => !probe.includes('Fragment Mono'));
+    noMono.settle();
+    await expect(ensureShareFonts()).rejects.toThrow(/faces did not load \(.*Fragment Mono 400/);
+    const offline = fontSet((probe) => (probe.includes('Besley') ? 'reject' : true));
+    offline.settle();
+    await expect(ensureShareFonts()).rejects.toThrow(/Besley 600/);
+
+    // …and the picture is never started in a fallback face: no canvas is even created.
+    const none = fontSet(() => false);
+    none.settle();
+    await expect(drawShareCard(data())).rejects.toThrow(/faces did not load/);
+    expect(none.created).toEqual([]);
+  });
+
+  it('the families come from the product’s tokens, never from a string typed into the painter', () => {
+    const tokensOf = (values: Record<string, string>) => {
+      vi.stubGlobal('document', { documentElement: {} });
+      vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (name: string) => values[name] ?? '' }));
+      return families();
+    };
+    expect(tokensOf({ '--font-display': " 'Besley', Georgia, serif ", '--font-ui': "'Fragment Mono', ui-monospace, monospace" }))
+      .toEqual({ display: "'Besley', Georgia, serif", ui: "'Fragment Mono', ui-monospace, monospace" });
+    expect(tokensOf({ '--font-display': 'A', '--font-ui': 'B' })).toEqual({ display: 'A', ui: 'B' });
+    // A page without the tokens falls back to the declared stacks.
+    expect(tokensOf({})).toEqual({ display: SHARE_FONTS.display, ui: SHARE_FONTS.ui });
   });
 });
 

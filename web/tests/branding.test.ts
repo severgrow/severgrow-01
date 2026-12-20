@@ -9,7 +9,10 @@
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WORDMARK_URL, PAINT_URL, createHudBrandMark, homePaintMark, mountBranding } from '../src/player/branding.js';
+import { mountRootFlags } from '../src/ui/root-flags.js';
+import { descendantsOf, listenerBag, makeEl, type FakeEl } from './helpers/fake-dom.js';
 import { mainSource } from './helpers/main-source.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -26,6 +29,73 @@ const sources = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
 });
 
 const allSource = sources(join(root, 'src')).map((path) => ({ path: path.slice(root.length), text: readFileSync(path, 'utf8') }));
+
+/** The menu glyph as the browser measures it: its box on screen, its own height, stroke and scale. */
+type Glyph = { box: { top: number; left: number; height: number }; own: number; stroke: number; scale: number };
+/**
+ * The few parts of the page mountBranding touches, mounted: the page's root with its style
+ * properties, the match (hidden on a menu), the menu key's glyph, and the browser's frame queue
+ * and observers, which the test runs by hand.
+ */
+const brandPage = (o: { quad?: boolean; inGame?: boolean; bigSize?: string } = {}) => {
+  const props = new Map<string, string>();
+  const html = makeEl('html');
+  (html as unknown as { style: unknown }).style = {
+    setProperty: (k: string, v: string) => { props.set(k, v); },
+    removeProperty: (k: string) => { props.delete(k); },
+    getPropertyValue: (k: string) => props.get(k) ?? '',
+  };
+  if (o.quad) html.dataset.quad = '1';
+  if (o.bigSize) props.set('--big-size', o.bigSize);
+  const head = makeEl('head'), body = makeEl('body');
+  const part = (tag: string, id: string, cls = '') => { const el = makeEl(tag); el.id = id; el.className = cls; return el; };
+  const game = part('div', 'game'); game.hidden = !o.inGame;
+  const hud = part('div', '', 'hud');
+  game.append(hud);
+  const summary = part('div', '', 'go-summary');
+  body.append(game, part('div', 'logo'), summary);
+  const glyph: Glyph = { box: { top: 20, left: 30, height: 12 }, own: 10, stroke: 2, scale: 1.5 };
+  const path = {
+    getScreenCTM: () => ({ c: 0, d: glyph.scale }),
+    getBBox: () => ({ height: glyph.own }),
+    getBoundingClientRect: () => glyph.box,
+  };
+  const menuIcon = { querySelector: (sel: string) => (sel === 'path' ? path : null) };
+  const frames: (() => void)[] = [];
+  const observers: { kind: 'resize' | 'mutation'; target: unknown; options?: unknown; run: () => void }[] = [];
+  const win = listenerBag();
+  const all = () => [body, ...descendantsOf(body)];
+  vi.stubGlobal('document', {
+    documentElement: html, head, body, title: '',
+    createElement: makeEl,
+    createElementNS: (_ns: string, tag: string) => makeEl(tag),
+    getElementById: (id: string) => all().find((el) => el.id === id) ?? null,
+    querySelector: (sel: string) => (sel === '#hud-menu .i' ? menuIcon : sel === '#gameover .go-summary' ? summary : null),
+  });
+  vi.stubGlobal('window', win);
+  vi.stubGlobal('requestAnimationFrame', (f: () => void) => { frames.push(f); return frames.length; });
+  vi.stubGlobal('getComputedStyle', () => ({ strokeWidth: `${glyph.stroke}px` }));
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private readonly run: () => void) {}
+    observe(target: unknown) { observers.push({ kind: 'resize', target, run: this.run }); }
+  });
+  vi.stubGlobal('MutationObserver', class {
+    constructor(private readonly run: () => void) {}
+    observe(target: unknown, options: unknown) { observers.push({ kind: 'mutation', target, options, run: this.run }); }
+  });
+  mountBranding();
+  /** One frame: what was asked for before it, and nothing asked for during it. */
+  const frame = () => { for (const f of frames.splice(0)) f(); };
+  /** Frames until the page asks for no more. */
+  const settle = () => { for (let i = 0; i < 5 && frames.length; i++) frame(); };
+  const px = (name: string) => (props.has(name) ? parseFloat(props.get(name)!) : null);
+  const mark = () => ({ height: px('--futasaku-logo-height'), top: px('--futasaku-logo-top'), inkLeft: px('--futasaku-menu-ink-left') });
+  /** The observer that watches the page's root for the desktop layout coming or going. */
+  const layoutWatch = () => observers.filter((ob) => ob.kind === 'mutation' && ob.target === html);
+  // Each call is a fresh page and replaces the one before: use a page before making the next.
+  return { html, body, game, hud, summary, glyph, menuIcon, props, win, observers, frame, settle, mark, layoutWatch };
+};
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('owner brand pack roles', () => {
   it('ships the owner pure-vector SVGs plus tree-only favicon and HEX PNG derivative', () => {
@@ -73,13 +143,18 @@ describe('owner brand pack roles', () => {
   });
 
   it('maps PAINT SVG to the home menu and PLAIN SVG to small marks', () => {
-    expect(branding).toContain("import paintUrl from '../assets/brand/paint-wordmark.svg?url'");
-    expect(branding).toContain("import plainUrl from '../assets/brand/plain-wordmark.svg?url'");
-    expect(branding).toContain('export const WORDMARK_URL: string = plainUrl');
-    expect(branding).toContain('export const PAINT_URL: string = paintUrl');
-    expect(branding).toMatch(/Home screen menu ONLY uses PAINT|paintMarkImg|paintUrl/);
-    expect(branding).toContain('createHudBrandMark');
-    expect(branding).toMatch(/markSvg\(id, plainUrl/);
+    // A mark's address is its file's path, or (inlined) the picture itself, known by its own box.
+    const shows = (url: string, file: string, box: string) => url.includes(file) || decodeURIComponent(url).includes(`viewBox='${box}'`) || decodeURIComponent(url).includes(`viewBox="${box}"`);
+    expect(shows(WORDMARK_URL, 'plain-wordmark.svg', '-28 11 2106 662'), 'the shared wordmark is PLAIN').toBe(true);
+    expect(shows(PAINT_URL, 'paint-wordmark.svg', '27 59 1995 565'), 'the paint mark is PAINT').toBe(true);
+    expect(shows(WORDMARK_URL, 'paint-wordmark.svg', '27 59 1995 565')).toBe(false);
+    // every small mark is the PLAIN picture, whole, in the wordmark's own box
+    brandPage();
+    const small = createHudBrandMark('one') as unknown as FakeEl;
+    expect(small.tag).toBe('svg');
+    expect(small.getAttribute('viewBox')).toBe('0 0 2106 662');
+    expect(small.getAttribute('aria-label')).toBe('Futasaku');
+    expect(small.children.map((c) => [c.tag, c.id, c.getAttribute('href')])).toEqual([['image', 'one', WORDMARK_URL]]);
   });
 
   it('only branding.ts imports the live brand marks', () => {
@@ -100,7 +175,11 @@ describe('owner brand pack roles', () => {
   });
 
   it('the mark is mounted outside #game, where the veils cannot reach it', () => {
-    expect(branding).toMatch(/document\.body\.append\(image\)/);
+    const page = brandPage({ inGame: true });
+    const badge = page.body.children.filter((el) => el.id === 'hud-brand');
+    expect(badge.map((el) => el.tag)).toEqual(['svg']);
+    expect(page.game.contains(badge[0]!)).toBe(false);
+    expect(page.hud.children).toEqual([]);
     expect(branding).not.toMatch(/#game > \.hud'\)\?\.append/);
   });
 
@@ -111,7 +190,11 @@ describe('owner brand pack roles', () => {
     expect(rule).toMatch(/z-index:\s*7[0-9]/);
     expect(rule, 'a filter would blur the badge by design').not.toMatch(/(^|;|\s)(-webkit-)?filter\s*:/);
     expect(css).toMatch(/#go-brand\s*\{[^}]*var\(--futasaku-logo-height/);
-    expect(branding).toMatch(/setProperty\('--futasaku-logo-height'/);
+    // …and the height both read is published from the menu key's ink (measured below)
+    const page = brandPage({ inGame: true });
+    page.settle();
+    expect(page.mark().height).toBeCloseTo((10 + 2) * 1.5 * 1.82, 6);
+    expect(page.summary.children.map((el) => el.id)).toEqual(['go-brand']);
   });
 
   it('PAINT gets a barely-noticeable almost-black drop shadow on the home menu', () => {
@@ -124,8 +207,29 @@ describe('owner brand pack roles', () => {
     // restyled the whole page for every element added while a game opened). Same answer, same priority.
     expect(css)
       .toMatch(/\.has-install-prompt:not\(#no-has\)\s*#hud-brand\s*\{\s*display:\s*none/);
-    const flags = readFileSync(new URL('../src/ui/root-flags.ts', import.meta.url), 'utf8');
-    expect(flags).toMatch(/'has-install-prompt': \(\) => shown\('install-prompt'\)/);
+    // The flag follows the invitation itself: there and not hidden, on <html> and <body> alike.
+    const html = makeEl('html'), body = makeEl('body');
+    const watchers: (() => void)[] = [];
+    vi.stubGlobal('document', { documentElement: html, body, getElementById: (id: string) => body.children.find((el) => el.id === id) ?? null });
+    vi.stubGlobal('MutationObserver', class { constructor(run: () => void) { watchers.push(run); } observe() { /* run by hand below */ } });
+    mountRootFlags();
+    const flagged = () => [html, body].map((el) => el.classList.contains('has-install-prompt'));
+    expect(flagged()).toEqual([false, false]);
+    const prompt = makeEl('div');
+    prompt.id = 'install-prompt';
+    body.append(prompt);
+    for (const run of watchers) run();
+    expect(flagged()).toEqual([true, true]);
+    prompt.hidden = true;
+    for (const run of watchers) run();
+    expect(flagged()).toEqual([false, false]);
+    // another screen opening is not the invitation
+    const over = makeEl('div');
+    over.id = 'gameover';
+    body.append(over);
+    for (const run of watchers) run();
+    expect(flagged()).toEqual([false, false]);
+    expect(html.classList.contains('has-gameover')).toBe(true);
   });
 
   // OWNER CHANGED THE RULE (2026-11-08: the desktop menu showed the brush grain as rectangles, "should
@@ -178,8 +282,12 @@ describe('the home PAINT mark cannot come apart (owner, 2026-11-08)', () => {
     const width = chunk === 'VP8X' ? 1 + buf.readUIntLE(24, 3) : 0;
     expect(width).toBeGreaterThanOrEqual(1800); // the desktop menu shows it at ~450 px, x4
     expect(statSync(file).size).toBeLessThan(200_000);
-    const branding = readFileSync(fileURLToPath(new URL('../src/player/branding.ts', import.meta.url)), 'utf8');
-    expect(branding).toContain('img.src = paintMenuUrl;');
+    // the image the paint mark shows is that render, not the SVG
+    brandPage();
+    const img = homePaintMark() as unknown as FakeEl & { src: string };
+    expect(img.tag).toBe('img');
+    expect(img.src.includes('paint-wordmark-4x.webp') || img.src.startsWith('data:image/webp')).toBe(true);
+    expect(img.src).not.toBe(PAINT_URL);
   });
 });
 
@@ -237,10 +345,38 @@ describe('the desktop header mirrors (owner, 2026-12-16)', () => {
   });
 
   it('branding.ts centres the mark on the glyph on a computer, publishes the glyph\'s left ink, and re-measures when the layout flips', () => {
-    expect(branding).toMatch(/const mirrored = document\.documentElement\.dataset\.quad === '1';/);
-    expect(branding).toMatch(/const top = mirrored \? box\.top \+ box\.height \/ 2 - height \/ 2 : box\.top - half;/);
-    expect(branding).toMatch(/root\.setProperty\('--futasaku-menu-ink-left', `\$\{Math\.max\(0, box\.left - half\)\}px`\);/);
-    expect(branding).toMatch(/new MutationObserver\(align\)\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['data-quad'\] \}\);/);
+    // The glyph on screen: box top 20, left 30, 12 tall; its own height 10 with a stroke of 2, drawn
+    // at 1.5x. So its ink is (10 + 2) x 1.5 = 18 tall, half a stroke is 1.5, and the mark is 18 x 1.82.
+    const height = 18 * 1.82;
+    // a phone: the mark's top stays on the glyph's ink top, as it always was
+    const phone = brandPage({ inGame: true });
+    expect(phone.mark()).toEqual({ height: null, top: null, inkLeft: null });
+    phone.settle();
+    expect(phone.mark().height).toBeCloseTo(height, 6);
+    expect(phone.mark().top).toBeCloseTo(20 - 1.5, 6);
+    expect(phone.mark().inkLeft).toBeCloseTo(30 - 1.5, 6);
+    // a computer: the mark's middle is the glyph's middle; the glyph's left ink is published the same
+    const desk = brandPage({ inGame: true, quad: true });
+    desk.settle();
+    expect(desk.mark().height).toBeCloseTo(height, 6);
+    expect(desk.mark().top).toBeCloseTo(20 + 12 / 2 - height / 2, 6);
+    expect(desk.mark().inkLeft).toBeCloseTo(30 - 1.5, 6);
+    // never above the screen's top or left of its edge
+    desk.glyph.box = { top: 2, left: 1, height: 12 };
+    desk.win.fire('resize');
+    expect(desk.mark().top).toBe(0);
+    expect(desk.mark().inkLeft).toBe(0);
+    // the layout flips (a window made narrow): the page's root is watched for exactly that, and the
+    // mark is measured again at once, with no resize
+    desk.glyph.box = { top: 20, left: 30, height: 12 };
+    const watch = desk.layoutWatch();
+    expect(watch.map((ob) => ob.options)).toEqual([{ attributes: true, attributeFilter: ['data-quad'] }]);
+    delete desk.html.dataset.quad;
+    watch[0]!.run();
+    expect(desk.mark().top).toBeCloseTo(20 - 1.5, 6);
+    desk.html.dataset.quad = '1';
+    watch[0]!.run();
+    expect(desk.mark().top).toBeCloseTo(20 + 12 / 2 - height / 2, 6);
   });
 
   // The menus show the same mark (PLAY, Settings...), but there the match header is hidden and its
@@ -248,16 +384,48 @@ describe('the desktop header mirrors (owner, 2026-12-16)', () => {
   // header's size (33px at 1920 x 1080). On a computer the menus now take the header's own numbers,
   // per unit of the header factor (measured: height 21.76, top 11.12, ink 6 + 13.03 at every size).
   it('on a computer\'s menus the mark takes the header\'s size and place from the header factor', () => {
-    expect(branding).toMatch(/const HEADER_MARK = \{ height: 21\.76, top: 11\.12, inkLeft: 13\.03, pad: 6 \};/);
-    expect(branding).toMatch(/if \(document\.getElementById\('game'\)\?\.hidden\) \{ requestAnimationFrame\(alignMenus\); return; \}/);
-    const menus = branding.slice(branding.indexOf('const alignMenus = '), branding.indexOf('const align = '));
+    // a computer's menu, the screen's factor not set: the header factor is a quarter more than 1
+    const menu = brandPage({ quad: true });
+    menu.settle();
+    expect(menu.mark().height).toBeCloseTo(21.76 * 1.25, 6);
+    expect(menu.mark().top).toBeCloseTo(11.12 * 1.25, 6);
+    expect(menu.mark().inkLeft).toBeCloseTo(6 + 13.03 * 1.25, 6);
+    // a big screen: the same numbers per unit of the header factor (the screen's factor x 1.25)
+    const big = brandPage({ quad: true, bigSize: '1.2' });
+    big.settle();
+    expect(big.mark().height).toBeCloseTo(21.76 * 1.5, 6);
+    expect(big.mark().top).toBeCloseTo(11.12 * 1.5, 6);
+    expect(big.mark().inkLeft).toBeCloseTo(6 + 13.03 * 1.5, 6);
+    // it never reads the hidden header's glyph on a menu (that gave the phone's size until a match)
+    big.glyph.own = 40;
+    big.win.fire('resize');
+    big.settle();
+    expect(big.mark().height).toBeCloseTo(21.76 * 1.5, 6);
     // only on a computer: a phone's menus keep what they had (the last match's numbers, or the CSS's)
-    expect(menus).toMatch(/if \(document\.documentElement\.dataset\.quad !== '1'\) \{/);
-    expect(menus).toMatch(/--futasaku-logo-height', `\$\{HEADER_MARK\.height \* k\}px`/);
-    expect(menus).toMatch(/--futasaku-logo-top', `\$\{HEADER_MARK\.top \* k\}px`/);
-    expect(menus).toMatch(/--futasaku-menu-ink-left', `\$\{HEADER_MARK\.pad \+ HEADER_MARK\.inkLeft \* k\}px`/);
-    // the header factor, the same as big-ui.css: the screen's factor and a quarter more on a computer
-    expect(menus).toMatch(/const k = \(parseFloat\(document\.documentElement\.style\.getPropertyValue\('--big-size'\)\) \|\| 1\) \* 1\.25;/);
+    const phone = brandPage({ inGame: true });
+    phone.settle();
+    const fromMatch = phone.mark();
+    phone.game.hidden = true;
+    phone.win.fire('resize');
+    phone.settle();
+    expect(phone.mark()).toEqual(fromMatch);
+    const fresh = brandPage();
+    fresh.settle();
+    expect(fresh.mark()).toEqual({ height: null, top: null, inkLeft: null });
+    // leaving the computer layout on a menu hands the mark back to the CSS's own values
+    const leaving = brandPage({ quad: true });
+    leaving.settle();
+    expect(leaving.mark().height).toBeCloseTo(21.76 * 1.25, 6);
+    delete leaving.html.dataset.quad;
+    leaving.layoutWatch()[0]!.run();
+    leaving.settle();
+    expect(leaving.mark()).toEqual({ height: null, top: null, inkLeft: null });
+    // a match that opens before the frame is measured from its own glyph, never from these numbers
+    const opening = brandPage({ quad: true });
+    opening.frame();
+    opening.game.hidden = false;
+    opening.frame();
+    expect(opening.mark()).toEqual({ height: null, top: null, inkLeft: null });
     const bigUi = read('src/player/big-ui.css');
     expect(bigUi).toMatch(/html\[data-quad='1'\] \{ --head-k: calc\(var\(--big-size, 1\) \* 1\.25\); \}/);
   });

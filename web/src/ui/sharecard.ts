@@ -146,7 +146,7 @@ const EDGE_DIRS = [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]] as const;
  * clip and NO rim: the board's silhouette is the tiles themselves, so every circle in this function
  * is behind `if (p.ring)` — there is no unconditional `arc` around the centre.
  */
-const paintPlanet = (g: CanvasRenderingContext2D, p: SharePlanet, me: ShareData['me']) => {
+export const paintPlanet = (g: CanvasRenderingContext2D, p: SharePlanet, me: ShareData['me']) => {
   // the disc the land sits on (ring layouts only)
   if (p.ring) {
     const disc = g.createRadialGradient(p.cx - p.r * 0.45, p.cy - p.r * 0.5, p.r * 0.08, p.cx, p.cy, p.r);

@@ -10,7 +10,8 @@
 // literal, a per-tile loop or a lost reduce-motion path fails `npm run check` first.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { COLOUR_DIP_AT } from '../src/online/living-territory.js';
 import { INTERFACE_MOTION } from '../src/ui/interface-motion.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -46,12 +47,35 @@ describe('the tiles’ colours rise and fall on the tokens, never on literals', 
 
   it('the dip stays inside the 150ms geometry handoff, derived from the two tokens', () => {
     // The crop may never be lit, so the dip is tied to the handoff; the climb starts there and
-    // spends the rest of the owner's second.
-    expect(territory).toMatch(/const COLOUR_DIP_AT\s*=\s*0\.3\s*\*\s*\(INTERFACE_MOTION\.open\s*\/\s*INTERFACE_MOTION\.colourIn\)/);
-    const at = /const COLOUR_DIP_AT\s*=\s*([^;]+);/.exec(territory)?.[1] ?? '';
-    expect(at, 'the dip offset is a fraction of the colour-in, not a new duration').not.toMatch(/\d+ms|\b\d{3,}\b/);
+    // spends the rest of the owner's second. The offset is a FRACTION of the colour-in…
+    expect(COLOUR_DIP_AT).toBeGreaterThan(0);
+    expect(COLOUR_DIP_AT).toBeLessThan(1);
+    // …and the moment it names is inside the handoff: the first third of it, well before its end.
+    const dipMs = COLOUR_DIP_AT * INTERFACE_MOTION.colourIn;
+    expect(dipMs).toBeCloseTo(0.3 * INTERFACE_MOTION.open, 9);
+    expect(dipMs).toBeLessThan(INTERFACE_MOTION.open);
+    expect(dipMs).toBeCloseTo(45, 9);
+    // The climb keeps almost the whole of the owner's second.
+    expect(INTERFACE_MOTION.colourIn - dipMs).toBeGreaterThan(0.9 * INTERFACE_MOTION.colourIn);
+    // The arrival's dip keyframe sits at that offset (the browser suite measures the climb itself).
+    expect(territory).toMatch(/offset:COLOUR_DIP_AT/);
+  });
+
+  it('the dip is DERIVED: with other tokens it is still the first third of the handoff', async () => {
+    // Not a hand-picked 0.045 that happens to match today's tokens: a slower handoff and a longer
+    // colour-in move the dip with them.
+    vi.resetModules();
+    vi.doMock('../src/ui/interface-motion.js', async (original) => {
+      const real = await original<typeof import('../src/ui/interface-motion.js')>();
+      return { ...real, INTERFACE_MOTION: Object.freeze({ ...real.INTERFACE_MOTION, open: 200, colourIn: 2500 }) };
+    });
+    const retuned = await import('../src/online/living-territory.js');
+    expect(retuned.COLOUR_DIP_AT * 2500).toBeCloseTo(0.3 * 200, 9);
+    expect(retuned.COLOUR_DIP_AT).not.toBeCloseTo(COLOUR_DIP_AT, 6);
   });
 });
+
+afterEach(() => { vi.doUnmock('../src/ui/interface-motion.js'); vi.resetModules(); });
 
 describe('ONE layer carries the colour — never N tiles', () => {
   it('the beats animate the map SVG, the layer whose opacity multiplies every fill', () => {

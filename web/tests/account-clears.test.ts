@@ -13,12 +13,14 @@
 //   6. the source is the account's furthest verified level, never `campaign_clears`.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { KeyValue } from '../../server/src/client.js';
 import { CAMPAIGN_LEVELS, currentLevel, reconcileProgress } from '../../src/campaign/index.js';
 import {
+  ACCOUNT_CLEARS_DEADLINE_MS,
   ACCOUNT_CLEARS_KEY,
   cachedAccountClearsForThisDevice,
+  fetchAccountHighestLevel,
   forgetAccountClears,
   levelsFromHighest,
   loadAccountClears,
@@ -28,6 +30,15 @@ import {
 } from '../src/menu/account-clears.js';
 import { IDENTITY_STORAGE_KEY } from '../src/online/identity.js';
 import { functionSource, mainSource as mainSourceText } from './helpers/main-source.js';
+
+// A unit test has no build variables, so the endpoint the build would bake in is supplied here; the
+// rest of the config module is the real one. Only `fetchAccountHighestLevel` reads it.
+const TEST_API = 'https://duel.test/functions/v1/duel';
+vi.mock('../src/online/config.js', async (original) => ({
+  ...(await original<typeof import('../src/online/config.js')>()),
+  duelApiUrl: () => 'https://duel.test/functions/v1/duel',
+  duelRegion: () => null,
+}));
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const mainSource = mainSourceText();
@@ -214,13 +225,58 @@ describe('one bounded read, signed-in only, at most once per session', () => {
 });
 
 describe('the source keeps the efficiency promises', () => {
-  it('has no polling, no render loop, no repeating timer and no per-level request', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** The production read (`fetchAccountHighestLevel`) against a fake network, on fake timers. */
+  const online = (answer: (url: string, init: { signal?: AbortSignal }) => Promise<unknown>) => {
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', (url: string, init: { signal?: AbortSignal }) => { asked.push(url); return answer(url, init); });
+    return asked;
+  };
+
+  it('has no polling, no render loop, no repeating timer and no per-level request', async () => {
     expect(moduleSource).not.toMatch(/setInterval|requestAnimationFrame/);
-    // The one setTimeout is the short deadline around the single request, cleared in `finally`.
-    expect(moduleSource.match(/setTimeout\(/g)).toHaveLength(1);
-    expect(moduleSource).toMatch(/clearTimeout\(deadline\)/);
-    // One endpoint, one client call.
-    expect(moduleSource.match(/accountCampaignHighest\(/g)).toHaveLength(1);
+    const asked = online(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, campaign: { highestLevel: 7 } }) }));
+    const result = await loadAccountClears({ storage: signedIn(), attempted: new Set(), fetchHighest: fetchAccountHighestLevel });
+    expect(result).toEqual({ status: 'ok', highest: 7, levels: [1, 2, 3, 4, 5, 6, 7] });
+    // The short deadline around the single request is cleared the moment the answer is in: an
+    // answered read leaves NO timer behind, so nothing can tick or ask again.
+    expect(vi.getTimerCount()).toBe(0);
+    // One endpoint, one request for all seven levels, and still one a minute later.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked).toEqual([`${TEST_API}/v1/players/me/campaign`]);
+  });
+
+  it('a read the network never answers holds ONE timer, its deadline, and ends unavailable there', async () => {
+    let signal: AbortSignal | undefined;
+    const asked = online((_url, init) => new Promise((_resolve, reject) => {
+      signal = init.signal;
+      init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    }));
+    // Its own player: if this ever fails mid-way, no open request is left for another test to join.
+    const store = signedIn('player-hung');
+    let result: unknown = null;
+    const reading = loadAccountClears({ storage: store, attempted: new Set(), fetchHighest: fetchAccountHighestLevel })
+      .then((answer) => { result = answer; });
+    await vi.advanceTimersByTimeAsync(0);
+    // While the request is open there is exactly one timer: the deadline. No heartbeat, no retry.
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(ACCOUNT_CLEARS_DEADLINE_MS - 1);
+    expect(result).toBeNull();
+    expect(signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await reading;
+    // At the deadline the request is cancelled, the answer is `unavailable`, and nothing is cached.
+    expect(signal?.aborted).toBe(true);
+    expect(result).toEqual({ status: 'unavailable' });
+    expect(readCachedAccountClears(store, 'player-hung')).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked).toHaveLength(1);
   });
 
   it('reads the account’s furthest verified level, never campaign_clears', () => {

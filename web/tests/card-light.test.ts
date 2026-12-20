@@ -15,9 +15,11 @@
 // opacity changes; the sheen's place is the same pointer handler that already tilts the card.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CARD_LIFT } from '../src/logic/card-weight.js';
 import { THUMB } from '../src/logic/layout.js';
+import { addCardLight } from '../src/ui/card-light.js';
+import { makeEl } from './helpers/fake-dom.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const sheet = read('../src/ui/card-light.css');
@@ -26,7 +28,6 @@ const code = sheet.replace(/\/\*[\s\S]*?\*\//g, '');
 const polish = read('../src/polish-075.css');
 const hand = read('../src/app/hand.ts');
 const keys = read('../src/app/menu-keys.ts');
-const layer = read('../src/ui/card-light.ts');
 
 /** Every rule of the sheet: its selector and its body (top level and inside @media). */
 const rules = (css: string): { sel: string; body: string }[] => {
@@ -99,10 +100,31 @@ describe('one lamp: the cards sit under the same light as every key', () => {
 });
 
 describe('a picked card lifts with a real shadow', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
   it('every hand card carries one pre-drawn light layer, built once with the card (live game only)', () => {
-    expect(layer).toMatch(/export const addCardLight = /);
-    expect(layer).toMatch(/classList\.contains\('v075'\)/);
-    expect(layer).toMatch(/aria-hidden/);
+    const page = (live: boolean) => {
+      const root = makeEl('html');
+      if (live) root.classList.add('v075');
+      vi.stubGlobal('document', { documentElement: root, createElement: makeEl });
+    };
+    // the live game: one layer, the card's last child, hidden from a screen reader, the sheet's class
+    page(true);
+    const card = makeEl('button');
+    card.append(makeEl('svg'));
+    addCardLight(card as unknown as HTMLElement);
+    expect(card.children.map((c) => c.tag)).toEqual(['svg', 'span']);
+    const light = card.children[1]!;
+    expect(light.className).toBe('card-light');
+    expect(light.getAttribute('aria-hidden')).toBe('true');
+    expect(light.children).toEqual([]);
+    // the sheet's selectors reach it: a direct child of the card with that class
+    expect(code).toContain(`> .${light.className}::before`);
+    // the 0.4 line has neither the sheet nor the layer
+    page(false);
+    const plain = makeEl('button');
+    addCardLight(plain as unknown as HTMLElement);
+    expect(plain.children).toEqual([]);
     // in the hand's card builder, once, when the button is made (never on a re-render)
     expect(hand).toMatch(/b\.innerHTML = cardFace\(c\);\n\s*addCardLight\(b\);/);
   });

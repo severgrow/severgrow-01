@@ -13,7 +13,9 @@
 // Under an hour, "1h" would over-promise, so it says minutes ("59m", "4m"); at the boundary, "now".
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SEED_ECONOMY, utcDay } from '../../server/src/seeds/config.js';
+import { MemoryWorldEconomyStore } from '../../server/src/seeds/memory.js';
 import { nextUtcMidnight, seedCapNotice, seedCapResetLabel } from '../src/logic/seed-cap.js';
 import { correctedNow, emptyClock, noteServerNow } from '../src/online/clock.js';
 import { duelSeedsMessage, settledSeedsMessage } from '../src/ui/seed-reveal.js';
@@ -122,7 +124,6 @@ describe('the cap is configuration, and the reset is the server’s UTC day', ()
   const config = read('../../server/src/seeds/config.ts');
   const rewards = read('../../server/src/seeds/rewards.ts');
   const postgres = read('../../server/src/seeds/postgres.ts');
-  const memory = read('../../server/src/seeds/memory.ts');
   const cap = read('../src/logic/seed-cap.ts');
   const reveal = read('../src/ui/seed-reveal.ts');
 
@@ -136,10 +137,69 @@ describe('the cap is configuration, and the reset is the server’s UTC day', ()
     }
   });
 
-  it('the receipt day is `utcDay`, an ISO UTC date — a midnight reset, not a rolling window', () => {
-    expect(config).toMatch(/utcDay[\s\S]{0,120}toISOString\(\)\.slice\(0,\s*10\)/);
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it('the receipt day is `utcDay`, an ISO UTC date, whatever timezone the server process is in', () => {
+    const lastMs = Date.UTC(2026, 10, 20, 23, 59, 59, 999);
+    for (const zone of ['UTC', 'Pacific/Kiritimati', 'America/Los_Angeles']) {
+      vi.stubEnv('TZ', zone);
+      // the zone really is in force for this pass (so the next lines prove something)
+      expect(new Date(lastMs).getHours(), zone).toBe({ UTC: 23, 'Pacific/Kiritimati': 13, 'America/Los_Angeles': 15 }[zone]);
+      expect(utcDay(lastMs), zone).toBe('2026-11-20');
+      expect(utcDay(lastMs + 1), zone).toBe('2026-11-21');
+      expect(utcDay(Date.UTC(2026, 10, 20, 0, 0, 0, 0)), zone).toBe('2026-11-20');
+    }
+  });
+
+  it('the cap returns at 00:00 UTC — a midnight reset, not a rolling window', async () => {
+    const store = new MemoryWorldEconomyStore();
+    const dayStart = Date.UTC(2026, 10, 20, 0, 0, 0, 0);
+    const lastMs = Date.UTC(2026, 10, 20, 23, 59, 59, 999);
+    let n = 0;
+    const win = (mode: 'queue' | 'friend', now: number) => {
+      n += 1;
+      return store.settle({ playerId: 'p', sourceKey: `${mode}:m${n}`, mode, outcome: 'win', opponentId: `rival-${n}`, now });
+    };
+    // Late in the UTC day the player wins every queue match that can pay, each against a new
+    // rival (so neither the mode count nor the same-opponent count is what stops the Seeds)…
+    const late = Date.UTC(2026, 10, 20, 23, 50);
+    for (let i = 0; i < SEED_ECONOMY.online.queue.dailyMatches; i++) {
+      expect((await win('queue', late + i)).reason).toBeNull();
+    }
+    // …then friend matches until the day's allowance is gone. It is the GLOBAL cap that answers.
+    let refusal: string | null = null;
+    for (let i = 0; i < SEED_ECONOMY.online.friend.dailyMatches && !refusal; i++) refusal = (await win('friend', late + 100 + i)).reason;
+    expect(refusal).toBe('global_daily_limit');
+    const earned = (await store.wallet('p')).balance;
+    // Still refused at the last millisecond of that UTC day…
+    expect(await win('friend', lastMs)).toMatchObject({ awarded: 0, reason: 'global_daily_limit' });
+    // …and paid one millisecond later, at 00:00 UTC, ten minutes after the cap was reached. A
+    // rolling 24 hours would still refuse here.
+    const next = await win('friend', lastMs + 1);
+    expect(next.reason).toBeNull();
+    expect(next.awarded).toBeGreaterThan(0);
+    expect(next.wallet.balance).toBe(earned + next.awarded);
+    // The receipts are filed under the two calendar days.
+    const days = (await store.receiptRows('p')).map((row) => row.utcDay);
+    expect([...new Set(days)].sort()).toEqual(['2026-11-20', '2026-11-21']);
+    expect(days.filter((day) => day === '2026-11-21')).toHaveLength(1);
+
+    // The other half of "a calendar day": Seeds won at 00:00 UTC still count 23 h 59 m later.
+    const early = new MemoryWorldEconomyStore();
+    n = 0;
+    const winEarly = (mode: 'queue' | 'friend', now: number) => {
+      n += 1;
+      return early.settle({ playerId: 'p', sourceKey: `${mode}:e${n}`, mode, outcome: 'win', opponentId: `rival-${n}`, now });
+    };
+    for (let i = 0; i < SEED_ECONOMY.online.queue.dailyMatches; i++) await winEarly('queue', dayStart + i);
+    let early1: string | null = null;
+    for (let i = 0; i < SEED_ECONOMY.online.friend.dailyMatches - 1 && !early1; i++) early1 = (await winEarly('friend', dayStart + 100 + i)).reason;
+    expect(early1).toBe('global_daily_limit');
+    expect(await winEarly('friend', lastMs)).toMatchObject({ awarded: 0, reason: 'global_daily_limit' });
+
+    // The live store files a receipt the same way (seeds/postgres.ts; proven against a real
+    // database by `npm run server:db-test`, pinned here by its wording).
     expect(postgres).toContain('const day = utcDay(input.now)');
-    expect(memory).toContain('utcDay(r.input.now)');
     // A rolling window would subtract now - X; the server groups by a calendar day instead.
     expect(postgres).not.toMatch(/utc_day\s*>=\s*\$?\w+\s*-\s*\d/);
   });

@@ -4,10 +4,11 @@
 // Full screen (the header key's own logic) and KEYS, a small sheet listing every key the game answers,
 // in the same key caps as the pause menu's legend. A phone sees exactly what it saw before.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KEYS_SHEET, SETTINGS } from '../../src/strings';
 import { PLAY_KEYS } from '../src/app/play-keys';
-import { keyCapsHtml } from '../src/app/desk-settings';
+import { keyCapsHtml, mountDeskSettings } from '../src/app/desk-settings';
+import { listenerBag, makeEl, type FakeEl } from './helpers/fake-dom';
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const strip = (s: string) => s.replace(/\/\*[^]*?\*\//g, '');
@@ -80,12 +81,85 @@ describe('desk settings: the sheet', () => {
 });
 
 describe('desk settings: wiring', () => {
+  // The Settings sheet's parts the module touches, and a page that can (or cannot) go full screen.
+  const sheet = (o: { canFull?: boolean; full?: boolean } = {}) => {
+    const part = (tag: string, id: string) => { const el = makeEl(tag); el.id = id; return el; };
+    const row = part('label', 'fullscreen-row'); row.hidden = true;
+    const input = part('input', 'set-fullscreen') as FakeEl & { checked: boolean };
+    input.checked = false;
+    const parts = [row, input, part('h2', 'keys-title'), part('p', 'keys-hint'), part('div', 'keys-list'), part('button', 'settings-keys')];
+    const asked: string[] = [];
+    const doc = listenerBag();
+    const page = {
+      ...doc,
+      fullscreenElement: (o.full ? {} : null) as object | null,
+      getElementById: (id: string) => parts.find((p) => p.id === id) ?? null,
+      documentElement: (o.canFull ?? true)
+        ? { requestFullscreen: (options: unknown) => { asked.push(`enter ${JSON.stringify(options)}`); return Promise.resolve(); } }
+        : {},
+      exitFullscreen: () => { asked.push('exit'); return Promise.resolve(); },
+    };
+    vi.stubGlobal('document', page);
+    const opened: string[] = [];
+    mountDeskSettings({ sheet: (id) => { opened.push(id); } });
+    const by = (id: string) => parts.find((p) => p.id === id)! as FakeEl & { innerHTML: string };
+    return { page, doc, row, input, asked, opened, by };
+  };
+  afterEach(() => { vi.unstubAllGlobals(); });
+
   it('drives the switch from the real full-screen state and the header key\'s own logic', () => {
-    expect(source).toMatch(/import \{ canFullscreen, toggleFullscreen \} from '\.\.\/logic\/app-window\.js'/);
-    expect(source).toContain("'fullscreenchange'");
-    expect(source).toContain('toggleFullscreen()');
-    expect(source).toContain("hooks.sheet('sheet-keys')");
+    // it starts where the window really is (each sheet() is a fresh page; the last one is current)
+    expect(sheet({ full: true }).input.checked).toBe(true);
+    const s = sheet();
+    // shown where the page can go full screen
+    expect(s.row.hidden).toBe(false);
+    expect(s.input.checked).toBe(false);
+    // the switch asks the window (the header key's own request); it does not set itself
+    s.input.fire('change');
+    expect(s.asked).toEqual(['enter {"navigationUI":"hide"}']);
+    expect(s.input.checked).toBe(false);
+    // …it follows the window: F, the header key and the browser's own Esc all arrive this way
+    s.page.fullscreenElement = {};
+    s.doc.fire('fullscreenchange');
+    expect(s.input.checked).toBe(true);
+    s.input.fire('change');
+    expect(s.asked).toEqual(['enter {"navigationUI":"hide"}', 'exit']);
+    s.page.fullscreenElement = null;
+    s.doc.fire('fullscreenchange');
+    expect(s.input.checked).toBe(false);
+    // a refused request leaves the switch where the window really is, not where it was flipped
+    s.input.checked = true;
+    s.doc.fire('fullscreenerror');
+    expect(s.input.checked).toBe(false);
+    // two listeners on the document, one on the switch, nothing else
+    expect(s.doc.heard.map((h) => h.name).sort()).toEqual(['fullscreenchange', 'fullscreenerror']);
+    expect(s.input.heard.map((h) => h.name)).toEqual(['change']);
     expect(source).not.toMatch(/setInterval|MutationObserver/);
     expect(read('../src/main.ts')).toMatch(/mountDeskSettings\(\{/);
+  });
+
+  it('a page that cannot go full screen keeps the switch hidden and leaves F out of the keys', () => {
+    const none = sheet({ canFull: false });
+    expect(none.row.hidden).toBe(true);
+    expect(none.doc.heard).toEqual([]);
+    expect(none.input.heard).toEqual([]);
+    const withF = sheet().by('keys-list').innerHTML, withoutF = none.by('keys-list').innerHTML;
+    expect(withF).toContain('<kbd>F</kbd>');
+    expect(withoutF).not.toContain('<kbd>F</kbd>');
+    expect(withoutF.length).toBeLessThan(withF.length);
+  });
+
+  it('the Keys row opens its sheet over Settings, and the sheet lists every group', () => {
+    const s = sheet();
+    expect(s.opened).toEqual([]);
+    s.by('settings-keys').fire('click');
+    expect(s.opened).toEqual(['sheet-keys']);
+    expect(s.by('keys-title').textContent).toBe(KEYS_SHEET.title);
+    expect(s.by('keys-hint').textContent).toBe(KEYS_SHEET.hint);
+    const list = s.by('keys-list').innerHTML;
+    for (const g of KEYS_SHEET.groups) {
+      expect(list).toContain(`<h3>${g.heading}</h3>`);
+      for (const k of g.keys) expect(list, k.does).toContain(`<dt>${keyCapsHtml(k)}</dt>`);
+    }
   });
 });

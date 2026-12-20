@@ -4,8 +4,10 @@
 // (logic/held-tap.ts) and the wiring (app/held-tap.ts, main.ts, match-keys.ts).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mountHeldTap } from '../src/app/held-tap.js';
 import { HELD_TAP_MS, holdsTap, settleHeldTap, type TapMoment } from '../src/logic/held-tap.js';
+import { listenerBag, makeEl, type FakeEl } from './helpers/fake-dom.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
@@ -65,14 +67,107 @@ describe('the held tap is wired into every way of tapping a pile', () => {
   const keys = read('../src/app/match-keys.ts');
   const css = read('../src/app/held-tap.css');
 
+  // The two piles as the board draws them: buttons with a face inside, shut (disabled) while the
+  // opponent's turn shows. `clicks` is what the pile's own handler would receive.
+  type Pile = FakeEl & { disabled: boolean; clicks: number; face: FakeEl };
+  const table = (moment: Partial<Omit<TapMoment, 'pileShut'>> = {}) => {
+    const pile = (id: string): Pile => {
+      const el = makeEl('button') as Pile;
+      el.id = id; el.disabled = true; el.clicks = 0;
+      (el as unknown as { click: () => void }).click = () => { el.clicks += 1; };
+      el.face = makeEl('span'); el.append(el.face);
+      return el;
+    };
+    const deck = pile('deck'), discard = pile('discard'), elsewhere = makeEl('div');
+    const doc = listenerBag();
+    vi.stubGlobal('document', { ...doc, getElementById: (id: string) => (id === 'deck' ? deck : id === 'discard' ? discard : null) });
+    const clock = { now: 5_000 }, match = { current: {} as unknown };
+    const tap = mountHeldTap({ moment: () => ({ ...theirs, ...moment }), match: () => match.current, now: () => clock.now });
+    const press = (target: FakeEl, fields: Record<string, unknown> = {}) => doc.fire('pointerdown', { target, button: 0, isPrimary: true, ...fields });
+    return { deck, discard, elsewhere, doc, clock, match, tap, press };
+  };
+  afterEach(() => { vi.unstubAllGlobals(); });
+
   it('listens to the press itself, which a disabled pile still receives', () => {
-    expect(mod).toMatch(/addEventListener\('pointerdown', [\s\S]*?\{ capture: true, passive: true \}\)/);
-    expect(mod).toMatch(/closest(\?\.)?\('#deck, #discard'\)/);
+    const { deck, discard, doc, tap, press, match } = table();
+    // one listener for the page: it sees the press before the disabled button swallows the click,
+    // and it can never hold up a scroll
+    expect(doc.heard.map((h) => [h.name, h.options])).toEqual([['pointerdown', { capture: true, passive: true }]]);
+    // a press on the shut pile's face is held, and the pile lights to say so
+    press(deck.face);
+    expect(tap.held()).toEqual({ pile: 'deck', at: 5_000, match: match.current });
+    expect(deck.dataset.tapHeld).toBeTruthy();
+    expect(discard.dataset.tapHeld).toBeUndefined();
+    // a later press on the other pile replaces it (the player changed their mind)
+    press(discard);
+    expect(tap.held()?.pile).toBe('discard');
+    expect(deck.dataset.tapHeld).toBeUndefined();
+    expect(discard.dataset.tapHeld).toBeTruthy();
+    expect(deck.clicks + discard.clicks).toBe(0);
+
+    // what is NOT held: an open pile (it takes its own click), the rest of the page, a second
+    // finger, a right button, and a moment that is not the opponent's turn
+    const open = table();
+    open.deck.disabled = false;
+    open.press(open.deck.face);
+    open.press(open.elsewhere);
+    open.press(open.discard, { isPrimary: false });
+    open.press(open.discard, { button: 2 });
+    expect(open.tap.held()).toBeNull();
+    const mine = table({ theirTurnShowing: false });
+    mine.press(mine.deck);
+    expect(mine.tap.held()).toBeNull();
+    expect(mine.deck.dataset.tapHeld).toBeUndefined();
   });
 
-  it('a fired tap is an ordinary click on the open pile, after the redraw, never inside it', () => {
-    expect(mod).toMatch(/queueMicrotask\(/);
-    expect(mod).toMatch(/!b\.disabled\) b\.click\(\)/);
+  it('a fired tap is an ordinary click on the open pile, after the redraw, never inside it', async () => {
+    const { deck, discard, tap, press, clock } = table();
+    press(deck);
+    // the piles are redrawn and the deck is still shut: the tap waits, lit
+    tap.settle();
+    expect(tap.held()?.pile).toBe('deck');
+    // the turn opens inside the hold: the next redraw settles it…
+    clock.now += HELD_TAP_MS - 1;
+    deck.disabled = false; discard.disabled = false;
+    tap.settle();
+    // …but never inside that redraw (the pile's handler may draw the board again),
+    expect(deck.clicks).toBe(0);
+    expect(tap.held()).toBeNull();
+    expect(deck.dataset.tapHeld).toBeUndefined();
+    await Promise.resolve();
+    // and then as one ordinary click on the held pile only.
+    expect(deck.clicks).toBe(1);
+    expect(discard.clicks).toBe(0);
+    tap.settle();
+    await Promise.resolve();
+    expect(deck.clicks).toBe(1);
+
+    // A pile that shut again before the click could land is not clicked (a disabled pile is never pressed).
+    const shut = table();
+    shut.press(shut.discard);
+    shut.discard.disabled = false;
+    shut.tap.settle();
+    shut.discard.disabled = true;
+    await Promise.resolve();
+    expect(shut.discard.clicks).toBe(0);
+
+    // A hold that ran out, or a tap from another match, is let go: no click, and the light goes off.
+    const late = table();
+    late.press(late.deck);
+    late.clock.now += HELD_TAP_MS + 1;
+    late.deck.disabled = false;
+    late.tap.settle();
+    const other = table();
+    other.press(other.deck);
+    other.match.current = {};
+    other.deck.disabled = false;
+    other.tap.settle();
+    await Promise.resolve();
+    for (const t of [late, other]) {
+      expect(t.deck.clicks).toBe(0);
+      expect(t.tap.held()).toBeNull();
+      expect(t.deck.dataset.tapHeld).toBeUndefined();
+    }
   });
 
   it('runs no clock of its own', () => {
