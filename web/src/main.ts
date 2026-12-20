@@ -73,10 +73,9 @@ import type { ActionKind, LessonTier, Mastery, PowerKind } from './lessons/maste
 import { parseProgress, serializeProgress, unlockedThrough, CAMPAIGN_PROGRESS_KEY } from '../../src/campaign/index.js';
 import type { CampaignLevel, CampaignProgress } from '../../src/campaign/index.js';
 import { LAST_MODE_KEY, encodeCampaignSave, offlineSaveKey } from './logic/campaign.js';
-import { fetchServerFeatures, mergeFurtherAheadProgress, readAccountIdentity } from './logic/account-progress.js';
-import { syncAccountCampaignProgress } from './logic/account-campaign-sync.js';
-import { cachedAccountClearsForThisDevice, fetchAccountHighestLevel, loadAccountClears } from './menu/account-clears.js';
-import { randomDealsEnabled, refreshRandomDeals } from './logic/campaign-deals.js';
+import { mergeFurtherAheadProgress, readAccountIdentity } from './logic/account-progress.js';
+import { cachedAccountClearsForThisDevice } from './menu/account-clears.js';
+import { randomDealsEnabled } from './logic/campaign-deals.js';
 import { TUTORIAL_CHAPTER_COUNT } from './logic/tutorial-script.js';
 import type { TutorialGate } from './logic/tutorial-gate.js';
 import type { GlassSurface } from './player/glass-surface.js';
@@ -150,6 +149,7 @@ import { mountSpaceBackdrop, restStars } from './player/space-backdrop.js';
 import { mountBackdropGate, onBackdropChange } from './ui/render-gate.js';
 import { $, BOT, HUMAN, freshCoach, store } from './app/shared.js';
 import type { AnimMark, BotPlan, CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
+import { mountAccountLevel } from './app/account-level.js';
 import { mountCampaignScreen } from './app/campaign-screen.js';
 import { mountHeldTap } from './app/held-tap.js';
 import { mountHomeBeat } from './app/home-beat.js';
@@ -961,7 +961,7 @@ const {
   get pact() { return pact; },
   board, caption, displaySteps, hiddenCards, noteActivity, noteInstallFinished,
   outcomeSteps, pill, refillTicketShelf, removedTiles, revealWaitNotice, save, settleSeedsForCard: (...a) => settleSeedsForCard(...a),
-  sound, syncAccountLevel, syncTurnRim, timeScale, tutorialAfterPlay, writeDifficultyStep,
+  sound, syncAccountLevel: (...a) => syncAccountLevel(...a), syncTurnRim, timeScale, tutorialAfterPlay, writeDifficultyStep,
   armRevealWatchdog: (...a) => armRevealWatchdog(...a),
   fastForward: () => fastForward(),
   holdThrowSwell: () => holdThrowSwell(),
@@ -1155,79 +1155,14 @@ let accountClears: readonly number[] | null = cachedAccountClearsForThisDevice(s
  * keep their fixed deal, so no win can be refused and no Seeds can be lost.
  */
 let campaignRandomDeals = randomDealsEnabled(store);
-async function syncRandomDeals(): Promise<void> {
-  if (!FEATURES.campaign || !onlineBuildEnabled()) return;
-  campaignRandomDeals = await refreshRandomDeals(store, fetchServerFeatures);
-}
-
-/**
- * THE ONE ACCOUNT READ (owner brief, 2026-11-01). Signed-in only, at most once per player per page
- * session, and cached on the device. The answer serves BOTH consumers: it raises the local record
- * (the existing account-place rule) and it is the account half of the menu's suggestion. A
- * failure/absence is silent and leaves the device record exactly as it is.
- *
- * The answer is the account's FURTHEST verified Campaign level (`campaignHighestLevel`, one indexed
- * `max` over its campaign receipts) — never `campaign_clears`, which only holds reward-proof rows.
- * Levels unlock in order, so `levelsFromHighest` turns that one number into the cleared chapter-1
- * levels the suggestion unions.
- */
-async function syncAccountLevel(opts: { fresh?: boolean } = {}): Promise<void> {
-  if (!FEATURES.campaign || !onlineBuildEnabled()) return;
-  const beforeProgress = campaignProgress;
-  const beforeClears = accountClears;
-  const result = await loadAccountClears({
-    ...(opts.fresh ? { fresh: true } : {}),
-    storage: store,
-    fetchHighest: fetchAccountHighestLevel,
-  });
-  let highest: number | null | undefined;
-  if (result.status === 'signed-out') {
-    accountClears = null;
-    highest = null;
-  } else if (result.status === 'ok') {
-    accountClears = result.levels;
-    highest = result.highest;
-    const after = mergeFurtherAheadProgress(campaignProgress, result.levels);
-    if (after !== campaignProgress) {
-      campaignProgress = after;
-      saveCampaignProgress();
-    }
-  } else {
-    highest = undefined;
-  }
-  // Further-ahead snapshot sync (migration 0023): pull account progress, merge, push when local wins.
-  // Silent on older servers / failures; never blocks a duel or a level.
-  const synced = await syncAccountCampaignProgress({
-    storage: store,
-    local: campaignProgress,
-    serverHighest: highest ?? (accountClears && accountClears.length > 0 ? accountClears[accountClears.length - 1]! : null),
-  });
-  if (synced.localChanged) {
-    campaignProgress = synced.progress;
-    saveCampaignProgress();
-  }
-  if (accountClears === beforeClears && campaignProgress === beforeProgress) return;
-  // The menu's LEVEL <n> entry and the suggestion are painted from progress; repaint in place so a
-  // boot that was already showing level 1 now names the account's real level, without a reload.
-  if (shownScreen === 'menu') layoutMenu(syncMenuResume());
-  else if (shownScreen === 'campaign') renderCampaignScreen();
-  else if (shownScreen === 'levels') renderLevelGrid();
-}
-// A callback is covered by the initial read below. An identity change later refreshes in place.
-let accountLevelBooted = false;
-window.addEventListener('futasaku:identity', () => { if (accountLevelBooted) void syncAccountLevel(); });
-// Every device knows the highest level (owner, 2026-11-08: "on some devices im at level 59 and some
-// other 60"): ask the account again on start and whenever the app comes back to the foreground (a
-// home-screen app is resumed, not restarted), at most once a minute. The level only ever goes up.
-const ACCOUNT_RECHECK_MS = 60_000;
-let accountCheckedAt = 0;
-const recheckAccountLevel = (): void => {
-  const now = Date.now();
-  if (now - accountCheckedAt < ACCOUNT_RECHECK_MS) return;
-  accountCheckedAt = now;
-  void syncAccountLevel({ fresh: true });
-};
-document.addEventListener('visibilitychange', () => { if (!document.hidden) recheckAccountLevel(); });
+// ---------- the account's place: the one read, the foreground re-check, random deals (app/account-level.ts) ----------
+const { syncAccountLevel, bootAccountLevel } = mountAccountLevel({
+  layoutMenu, renderCampaignScreen, renderLevelGrid, saveCampaignProgress, syncMenuResume,
+  get accountClears() { return accountClears; }, set accountClears(v) { accountClears = v; },
+  get campaignProgress() { return campaignProgress; }, set campaignProgress(v) { campaignProgress = v; },
+  get campaignRandomDeals() { return campaignRandomDeals; }, set campaignRandomDeals(v) { campaignRandomDeals = v; },
+  get shownScreen() { return shownScreen; },
+});
 let lastBoard: unknown = null;
 let lastOverlay = '';
 let coachWhyOpen = false;
@@ -2248,11 +2183,7 @@ mountYourMovePush({
 // One background read on boot: a signed-in account's place comes from the server (a guest never
 // asks). It repaints the menu if it moves; the first paint is already usable without it.
 // ...then the fresh read: the cached answer painted first, the server's (higher) answer follows.
-void signInGate.settled.then(() => {
-  accountLevelBooted = true;
-  void syncAccountLevel().then(() => recheckAccountLevel());
-  void syncRandomDeals();
-});
+void signInGate.settled.then(() => bootAccountLevel());
 
 // The main-menu tagline ("GROW · CONNECT · CONQUER") is NOT on the menu — the owner had it removed
 // on 2026-10-14 (it read as clutter under the wordmark). It is not in `web/index.html` at all, so
