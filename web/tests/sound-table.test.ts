@@ -3,8 +3,8 @@
 // place; the opponent is the same sound, duller; and the feature stays off for players.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
-import { PALETTE, SOUND_KEY, THEIRS, scaleSemis } from '../src/ui/recorded.js';
+import { describe, expect, it, vi } from 'vitest';
+import { PALETTE, RecordedFx, SOUND_KEY, THEIRS, scaleSemis } from '../src/ui/recorded.js';
 import type { PaletteName, Voice } from '../src/ui/recorded.js';
 import { SOUND_MOMENTS } from '../src/ui/sound-moments.js';
 import { SOUND_REMOVED, setHapticsGate, soundTestMode, vibrate } from '../src/ui/sound.js';
@@ -60,11 +60,22 @@ describe('the files and the budget', () => {
   });
 
   it('the first tap can only need Touch files: at most 6, under 25 kB', () => {
-    const src = readFileSync(root('../src/ui/recorded.ts'), 'utf8');
-    const warm = /const WARM: readonly PaletteName\[\] = \[([^\]]+)\]/.exec(src)![1]!.split(',').map((s) => s.trim().replace(/'/g, '')) as PaletteName[];
+    // What the engine really fetches when the idle menu warms it (before any tap, so on an offline
+    // decoder), on a base no other test has used: its own list, not a copy of it.
+    const base = 'https://warm.test/audio/fx/';
+    const fetched: string[] = [];
+    vi.stubGlobal('OfflineAudioContext', class { decodeAudioData() { return Promise.reject(new Error('nothing decodes in a unit test')); } });
+    new RecordedFx(async (url) => { fetched.push(url); return new ArrayBuffer(0); }, () => base).warm();
+    vi.unstubAllGlobals();
+    const warm = fetched.map((url) => { expect(url.startsWith(base), url).toBe(true); return url.slice(base.length); });
+    expect(warm.length).toBeGreaterThan(0);
     expect(warm.length).toBeLessThanOrEqual(6);
-    for (const name of warm) expect(PALETTE[name].layer, name).toBe('touch');
-    expect([...new Set(warm.map((n) => PALETTE[n].file))].reduce((n, f) => n + kb(f), 0)).toBeLessThanOrEqual(25);
+    expect(new Set(warm).size, 'no file is fetched twice').toBe(warm.length);
+    // each one is the first take of a Touch voice (a key, a card pick, a tile pick, a switch)
+    for (const file of warm) expect(voices.filter(([, v]) => v.file === file && v.layer === 'touch').length, file).toBeGreaterThan(0);
+    expect(warm.reduce((n, f) => n + kb(f), 0)).toBeLessThanOrEqual(25);
+    // and the first press itself, a key, is among them
+    expect(warm).toContain(PALETTE.key.file);
   });
 
   it('none of the takes the owner ruled out: velcro, zips, gritty, slides, rubbing, shaky, chalk, the shuffle, long metal, stabs', () => {
