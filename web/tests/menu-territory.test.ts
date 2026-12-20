@@ -12,12 +12,16 @@
 // The live DOM is measured by web/e2e/menu-territory.ts (real values, failure states, symmetry).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WorldMapPayload } from '../../server/src/protocol.js';
 import type { SeedWallet } from '../../server/src/seeds/types.js';
 import { MENU, ONLINE } from '../../src/strings.js';
 import { seedBalanceLabel } from '../src/online/seed-icon.js';
-import { territoryCounts } from '../src/online/menu-territory.js';
+import { installTerritoryCountUI, territoryCounts, type TerritoryCounts } from '../src/online/menu-territory.js';
+import { cachedTerritory, rememberTerritory, settledTerritory } from '../src/online/territory-cache.js';
+import { CHALLENGE } from '../src/online/challenge-copy.js';
+import { EASE, MOTION } from '../src/logic/motion.js';
+import { makeEl, type FakeEl } from './helpers/fake-dom.js';
 import { mainSource as mainSourceText } from './helpers/main-source.js';
 import { worldViewSource } from './helpers/world-source.js';
 
@@ -29,6 +33,47 @@ const moduleSource = read('../src/online/menu-territory.ts');
 const worldSource = worldViewSource();
 const stringsSource = read('../../src/strings.ts');
 const styleCss = read('../src/style.css');
+
+/** A part of the entry that records each settle it is asked to play. */
+type Part = FakeEl & { settles: { frames: unknown; opts: unknown }[] };
+/**
+ * The Territory entry as index.html ships it (both read-outs hidden), wired by the real module.
+ * `reduce`: the game's own Reduce motion switch; `systemReduce`: the device's setting.
+ */
+const entry = (o: { reduce?: boolean; systemReduce?: boolean } = {}) => {
+  const root = makeEl('html');
+  if (o.reduce) root.classList.add('reduce-motion');
+  const part = (tag: string, id: string): Part => {
+    const el = makeEl(tag) as Part;
+    el.id = id;
+    el.settles = [];
+    (el as unknown as { animate: unknown }).animate = (frames: unknown, opts: unknown) => { el.settles.push({ frames, opts }); return {}; };
+    return el;
+  };
+  const parts = {
+    button: part('button', 'menu-world'),
+    seeds: part('span', 'menu-world-seeds'),
+    tiles: part('span', 'menu-world-tiles'),
+    seedsValue: part('span', 'menu-world-seeds-value'),
+    tilesValue: part('span', 'menu-world-tiles-value'),
+    seedsIcon: part('span', 'menu-world-seeds-icon'),
+    waiting: part('span', 'menu-world-waiting'),
+  };
+  parts.seeds.hidden = parts.tiles.hidden = parts.waiting.hidden = true;
+  const doc = {
+    documentElement: root,
+    createElementNS: (_ns: string, tag: string) => makeEl(tag),
+    getElementById: (id: string) => Object.values(parts).find((el) => el.id === id) ?? null,
+  };
+  vi.stubGlobal('document', doc);
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: !!o.systemReduce && query === '(prefers-reduced-motion: reduce)' }));
+  const ui = installTerritoryCountUI(doc as unknown as Document);
+  const settled = () => Object.entries(parts).filter(([, el]) => el.settles.length > 0).map(([name]) => name);
+  const forget = () => { for (const el of Object.values(parts)) el.settles.length = 0; };
+  return { ...parts, ui, settled, forget };
+};
+const counts = (seeds: number, tiles: number, waiting = 0): TerritoryCounts => ({ seeds, tiles, cells: 183, waiting });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 const menuSection = html.slice(html.indexOf('<section id="menu"'), html.indexOf('</section>', html.indexOf('<section id="menu"')));
 
@@ -107,8 +152,14 @@ describe('the two read-outs show the server wallet and the player’s OWN tiles'
     expect(ONLINE.worldHeld(3, 183)).toBe('3 of 183 tiles grown');
     // The wording lives in the ONE place the Territory screen reads it from.
     expect(worldSource).toMatch(/seedBalanceLabel\((this|s)\.wallet\.balance\)/);
-    expect(moduleSource).toContain('seedBalanceLabel(counts.seeds)');
-    expect(moduleSource).toContain('ONLINE.worldHeld(counts.tiles, counts.cells)');
+    // The entry's spoken line is made of exactly those words, and is the bare name when unknown.
+    const e = entry();
+    e.ui.paint(counts(128, 3));
+    expect(e.button.getAttribute('aria-label')).toBe(`${MENU.world}. ${seedBalanceLabel(128)}. ${ONLINE.worldHeld(3, 183)}`);
+    e.ui.paint(counts(128, 3, 2));
+    expect(e.button.getAttribute('aria-label')).toBe(`${MENU.world}. 128 SEEDS. 3 of 183 tiles grown. ${CHALLENGE.actionsWaiting(2)}`);
+    e.ui.paint(null);
+    expect(e.button.getAttribute('aria-label')).toBe(MENU.world);
     // And the noun is never re-coined in the copy or the read-out module: the game says tiles.
     for (const file of [moduleSource, stringsSource]) {
       expect(file).not.toMatch(/\bpatches\b|\bplots\b/i);
@@ -138,7 +189,9 @@ describe('the entry ships the read-outs hidden, either side of a label that neve
   });
 
   it('reuses the game’s glyphs: the authored seed and the shared tile icon, not new art', () => {
-    expect(moduleSource).toContain('seedIcon(16)');
+    const e = entry();
+    expect(e.seedsIcon.children.map((el) => [el.tag, el.className, el.getAttribute('width'), el.getAttribute('height'), el.getAttribute('aria-hidden')]))
+      .toEqual([['svg', 'seed-icon', '16', '16', 'true']]);
     expect(menuSection).toMatch(/id="menu-world-tiles"[\s\S]*?data-icon="tile"/);
   });
 
@@ -178,10 +231,50 @@ describe('the entry ships the read-outs hidden, either side of a label that neve
   });
 
   it('animates only a real change, on opacity, with the shared tokens and a static reduced mode', () => {
-    expect(moduleSource).toMatch(/duration: MOTION\.ack, easing: EASE\.standard/);
-    expect(moduleSource).toMatch(/\[\{ opacity: 0\.55 \}, \{ opacity: 1 \}\]/);
-    expect(moduleSource).toContain("classList.contains('reduce-motion')");
-    expect(moduleSource).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
+    const e = entry();
+    const settle = { frames: [{ opacity: 0.55 }, { opacity: 1 }], opts: { duration: MOTION.ack, easing: EASE.standard } };
+    // the pair arriving is a change: both halves settle once, on opacity, with the shared tokens
+    e.ui.paint(counts(128, 3));
+    expect([e.seeds.hidden, e.tiles.hidden, e.waiting.hidden]).toEqual([false, false, true]);
+    expect([e.seedsValue.textContent, e.tilesValue.textContent]).toEqual(['128', '3']);
+    expect(e.seeds.settles).toEqual([settle]);
+    expect(e.tiles.settles).toEqual([settle]);
+    expect(e.settled()).toEqual(['seeds', 'tiles']);
+    // the same pair painted again (every menu show) moves nothing
+    e.forget();
+    e.ui.paint(counts(128, 3));
+    expect(e.settled()).toEqual([]);
+    // one number changing settles the pair again; the lamp settles when its count changes
+    e.ui.paint(counts(228, 3));
+    expect(e.settled()).toEqual(['seeds', 'tiles']);
+    e.forget();
+    e.ui.paint(counts(228, 3, 1));
+    expect(e.waiting.hidden).toBe(false);
+    expect(e.waiting.settles).toEqual([settle]);
+    expect(e.settled()).toEqual(['waiting']);
+    // the answer countdown: one settle on the switch, none on a tick, one on the way back
+    e.forget();
+    e.ui.answer('18h 42m', 'calm');
+    expect(e.tilesValue.textContent).toBe('18h 42m');
+    expect(e.tiles.settles).toEqual([settle]);
+    e.ui.answer('18h 41m', 'calm');
+    expect(e.tilesValue.textContent).toBe('18h 41m');
+    expect(e.tiles.settles).toHaveLength(1);
+    e.ui.answer(null);
+    expect(e.tilesValue.textContent).toBe('3');
+    expect(e.tiles.settles).toHaveLength(2);
+    expect(e.settled()).toEqual(['tiles']);
+    // unknown: both numbers and the lamp go together
+    e.ui.paint(null);
+    expect([e.seeds.hidden, e.tiles.hidden, e.waiting.hidden]).toEqual([true, true, true]);
+    // Reduce motion, the game's switch or the device's: the numbers simply arrive
+    for (const how of [{ reduce: true }, { systemReduce: true }]) {
+      const still = entry(how); // a fresh page each: the last one made is the current page
+      still.ui.paint(counts(128, 3, 1));
+      still.ui.answer('18h 42m', 'hot');
+      expect([still.seedsValue.textContent, still.tilesValue.textContent]).toEqual(['128', '18h 42m']);
+      expect(still.settled()).toEqual([]);
+    }
     // No hand-picked duration/easing anywhere in the read-out module.
     expect(moduleSource).not.toMatch(/\b\d+_?ms\b|cubic-bezier/);
   });
@@ -222,11 +315,18 @@ describe('the menu show pays ONE wallet read and ONE map read, never a poll', ()
     // The cached pair carries the identity it was read for, and is only reused for that identity.
     // The one cache is shared with the profile (owner brief, 2026-10-21), so it lives in
     // territory-cache.ts and both surfaces read the same fact.
-    const cacheSource = read('../src/online/territory-cache.ts');
-    expect(cacheSource).toMatch(/remembered\?\.playerId === playerId/);
+    rememberTerritory('menu-a', counts(128, 3));
+    expect(cachedTerritory('menu-a')).toMatchObject({ seeds: 128, tiles: 3 });
+    expect(cachedTerritory('menu-b')).toBeNull();
+    expect(cachedTerritory(null)).toBeNull();
     // A failed read never erases what the identity already knew.
-    expect(cacheSource).toMatch(/if \(!counts\) return;/);
-    expect(cacheSource).toMatch(/counts \?\? cachedTerritory\(playerId\)/);
+    rememberTerritory('menu-a', null);
+    expect(cachedTerritory('menu-a')).toMatchObject({ seeds: 128, tiles: 3 });
+    // The paint takes the fresh pair when there is one, else this identity's last, else the blank.
+    expect(settledTerritory('menu-a', counts(5, 1))).toMatchObject({ seeds: 5, tiles: 1 });
+    expect(settledTerritory('menu-a', null)).toMatchObject({ seeds: 128, tiles: 3 });
+    expect(settledTerritory('menu-b', null)).toBeNull();
+    expect(settledTerritory(null, null)).toBeNull();
     expect(lobbySource).toMatch(/rememberTerritory\(id\.playerId, counts\)/);
     expect(lobbySource).toContain("import { cachedTerritory, readTerritoryWallet, rememberTerritory, settledTerritory } from './territory-cache.js'");
     expect(lobbySource).toMatch(/territoryUI\.paint\(cachedTerritory\(identity\.peek\(\)\?\.playerId \?\? null\)\)/);
