@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { GLOW_CAP, OLD_GLOW_OPACITY, WHISPER_FROM, topGlow } from '../src/logic/topglow.js';
 import type { GlowOpts } from '../src/logic/topglow.js';
 import { DEFAULT_SETTINGS, parseSettings } from '../src/logic/settings.js';
+import { styleSource } from './helpers/style-source.js';
 
 const on: GlowOpts = { setting: 'subtle', effects: 'normal', reduceMotion: false };
 const hue = (c: string) => {
@@ -85,7 +86,7 @@ describe('the top-rank glow', () => {
     // The board no longer paints this node, but when it existed it sat over lit hexes and swallowed
     // the tap meant for the tile beneath it (the lesson lights a tile; the player taps that tile).
     // Rule and node were removed together, and the rule is kept as the guard against a re-add.
-    const style = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+    const style = styleSource();
     const at = style.indexOf('.top-glow-tint {');
     expect(at).toBeGreaterThan(-1);
     expect(style.slice(at, style.indexOf('}', at))).toContain('pointer-events: none');

@@ -19,12 +19,13 @@ import { MENU } from '../../src/strings.js';
 import { freshProgress } from '../src/logic/campaign.js';
 import { campaignSuggested, installMenuSuggestion } from '../src/menu/suggestion.js';
 import { functionSource, mainSource as mainSourceText } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
 const mainSource = mainSourceText();
 const moduleSource = read('../src/menu/suggestion.ts');
-const styleCss = read('../src/style.css');
+const styleCss = styleSource();
 
 const progress = (completed: string[]) => ({ ...freshProgress(), completed });
 const C1 = ['c1-01', 'c1-02', 'c1-03', 'c1-04', 'c1-05', 'c1-06', 'c1-07', 'c1-08', 'c1-09', 'c1-10'];

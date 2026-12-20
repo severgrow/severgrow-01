@@ -8,6 +8,7 @@ import type { Box, Layout, Viewport } from '../src/logic/layout.js';
 import { setOrient } from '../src/logic/orient.js';
 import { cornerPts } from '../src/ui/geom.js';
 import { mainSource } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 afterEach(() => setOrient('pointy'));
 const PHONES: Viewport[] = [{ w: 360, h: 640 }, { w: 390, h: 844 }, { w: 430, h: 932 }];
@@ -372,12 +373,11 @@ describe('desktop quarters: board centred in the left half, cockpit + hand in th
   it('the board touches the screen middle with its right edge, with the same space above and below it', async () => {
     // owner, 2026-11-08: "the board should be higher up - same margin on top and bottom" / "a bit to the
     // right, so with right edge it touches the middle of the screen"
-    const { readFileSync } = await import('node:fs');
     const main = mainSource();
     const fn = main.slice(main.indexOf('function placeDesktopQuarters('), main.indexOf('function placeDesktopQuarters(') + 4000);
     expect(fn).toMatch(/innerWidth \/ 2 - restRight/);
     expect(fn).toMatch(/innerHeight \/ 2 - restMidY/);
-    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+    const css = styleSource();
     expect(css).toMatch(/\[data-quad='1'\] \.board-wrap \{[^}]*position: relative;[^}]*left: var\(--quad-board-x, 0px\);[^}]*top: var\(--quad-board-y, 0px\);/);
   });
 });

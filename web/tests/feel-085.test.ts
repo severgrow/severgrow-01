@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DENY_SHAKE, DENY_SHAKE_MS, DRAW_PILE_GIVE, drawFrames } from '../src/ui/feel.js';
 import { mainSource } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
 const main = mainSource();
@@ -95,7 +96,7 @@ describe('a light dip covers the whole screen (owner, 2026-11-08: "only left hal
     const fn = effects.slice(effects.indexOf('function impactDim('), effects.indexOf('function spark('));
     expect(fn).not.toContain("$('board-wrap')");
     expect(fn).toContain('const host = document.body;');
-    const css = read('../src/style.css');
+    const css = styleSource();
     expect(css).toMatch(/\.impact-dim \{[^}]*position:\s*fixed;[^}]*inset:\s*0;/);
   });
 

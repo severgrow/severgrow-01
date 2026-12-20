@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { computeLayout, desktopInstrument } from '../src/logic/layout.js';
 import { polishLayout } from '../src/player/branding.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const LAPTOPS = [[1024, 768], [1180, 820], [1280, 720], [1280, 800], [1366, 768], [1440, 900], [1536, 864],
@@ -89,7 +90,7 @@ describe('the page and the styles follow the instrument', () => {
     expect(src).toMatch(/desktopInstrument\(/);
   });
   it('the board wrap keeps the air inside its half', () => {
-    const css = read('../src/style.css');
+    const css = styleSource();
     expect(css).toMatch(/\[data-quad='1'\] \.board-wrap \{[^}]*margin: var\(--q-air[^}]*\}/);
   });
   it('the cockpit reads the instrument, and the old 1500 px step is gone', () => {

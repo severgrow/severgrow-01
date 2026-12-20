@@ -7,10 +7,11 @@
 // class on every switch row (and only there) and keep `:has()` off `.row`.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { styleSource } from './helpers/style-source.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 /** The stylesheet's rules, without its comments (a comment may name the old selector). */
-const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = styleSource().replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** Every element whose class list holds `row`: its opening tag and its source up to the closing tag. */
 const rows = (): { tag: string; classes: string[]; body: string }[] => {

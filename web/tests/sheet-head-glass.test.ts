@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { headUnder } from '../src/ui/sheet-head-glass.js';
 import { mainSource } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
-const css = readFileSync(fileURLToPath(new URL('../src/style.css', import.meta.url)), 'utf8');
+const css = styleSource();
 const source = readFileSync(fileURLToPath(new URL('../src/ui/sheet-head-glass.ts', import.meta.url)), 'utf8');
 
 describe('a sheet\'s head is the sheet\'s own glass', () => {

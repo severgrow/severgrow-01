@@ -15,12 +15,10 @@
 // This file guards the SHAPE in the source, so a later "tidy" back to `1fr 1fr` fails `npm run
 // check` instead of the next visual pass. `web/e2e/territory-prep.ts` measures the built rows at
 // 320x568, 390x844 and 1280x800 in every state the app can actually put them in.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { styleSource } from './helpers/style-source.js';
 
-const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const styleCss = read('../src/style.css');
+const styleCss = styleSource();
 
 /** Every flat rule of a stylesheet, preludes tidied (comments removed, whitespace collapsed). */
 const rules = (css: string): { prelude: string; body: string }[] =>

@@ -15,11 +15,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const SHEETS: Record<string, string> = {
-  'style.css': strip(read('../src/style.css')),
+  'style.css': strip(styleSource()),
   'ui/card-light.css': strip(read('../src/ui/card-light.css')),
   'player/smart-cockpit-2.css': strip(read('../src/player/smart-cockpit-2.css')),
   'player/information.css': strip(read('../src/player/information.css')),

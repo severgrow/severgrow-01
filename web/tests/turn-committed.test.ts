@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { TURN_COMMITTED_EVENT, announceTurnCommitted } from '../src/online/turn-committed.js';
+import { lobbyUiSource } from './helpers/lobby-source.js';
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -22,7 +23,7 @@ describe('a committed turn refreshes Your matches at once', () => {
   it('the session announces after both kinds of committed turn; the lobby listens and never drops a reload', () => {
     const session = read('../src/online/duel-session.ts');
     expect(session.match(/announceTurnCommitted\(\);/g)).toHaveLength(2);
-    const lobby = read('../src/online/lobby-ui.ts');
+    const lobby = lobbyUiSource();
     expect(lobby).toMatch(/addEventListener\(TURN_COMMITTED_EVENT, \(\) => \{ void reloadMatches\(\); \}\)/);
     expect(lobby).toMatch(/if \(reloadInFlight\) \{ reloadAgain = true; return; \}/);
     expect(lobby).toMatch(/if \(reloadAgain\) void reloadMatches\(\);/);

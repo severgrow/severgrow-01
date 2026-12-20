@@ -17,10 +17,11 @@ import { PROFILE } from '../../src/strings.js';
 import { installProfileUI } from '../src/accounts/profile.js';
 import type { ProfileFacts, VisitorFacts } from '../src/accounts/profile.js';
 import { hslToHex, visitorFacts } from '../src/accounts/visitor-profile.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
-const css = read('../src/style.css');
+const css = styleSource();
 const mountSource = read('../src/accounts/mount.ts');
 const profileSection = html.slice(
   html.indexOf('<section id="sheet-profile"'),

@@ -1,0 +1,182 @@
+/* ---------- captions, banner, tooltip ---------- */
+.captions {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.caption {
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--c-surface);
+  border: 1.5px solid var(--c-line);
+  font-size: 0.92rem;
+  white-space: nowrap;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.caption.good {
+  border-color: var(--c-you);
+  color: var(--c-you);
+}
+.caption.bad {
+  border-color: var(--c-danger);
+  color: var(--c-danger);
+}
+.float {
+  /* A solid badge so the number reads on any board colour. */
+  position: absolute;
+  font-size: 1.6rem;
+  line-height: 1;
+  white-space: nowrap;
+  padding: 6px 14px 8px;
+  border-radius: 999px;
+  background: var(--c-bg);
+  border: 2px solid currentColor;
+}
+.float.good {
+  color: var(--c-you);
+}
+.float.bad {
+  color: var(--c-danger);
+}
+.banner {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  transform: translate(-50%, 0);
+  padding: 10px 26px;
+  font-size: 1.5rem;
+  font-weight: var(--w-num);
+  pointer-events: none;
+  opacity: 0;
+  background: var(--c-bg);
+  border-top: 2px solid;
+  border-bottom: 2px solid;
+  white-space: nowrap;
+}
+.banner.you {
+  color: var(--c-you);
+}
+.banner.bot {
+  color: var(--c-bot);
+}
+.tooltip {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+.tooltip span {
+  color: var(--c-muted);
+}
+
+/* ---------- coach ---------- */
+.coach {
+  border: 1px solid var(--c-line);
+  border-left: 3px solid var(--c-accent);
+  border-radius: var(--radius);
+  padding: 8px 10px 10px;
+  background: var(--c-surface);
+  font-size: 0.88rem;
+}
+.coach-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-accent);
+}
+.coach-head .muted {
+  margin-left: auto;
+}
+.coach p {
+  margin: 3px 0;
+}
+.coach .tip,
+.coach #coach-why {
+  font-size: 0.82rem;
+}
+.coach-main {
+  font-weight: var(--w-num);
+}
+.coach .tip {
+  color: var(--c-accent);
+}
+.coach-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 4px;
+}
+.coach-actions .btn.link {
+  padding: 0 8px;
+}
+#coach-show[aria-pressed='true'] {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+/* ---------- the coach's arrow ---------- */
+.guide-arrow {
+  position: fixed;
+  z-index: 15;
+  width: 40px;
+  height: 48px;
+  margin-left: -20px;
+  margin-top: -48px;
+  pointer-events: none;
+}
+.guide-arrow svg {
+  display: block;
+  fill: var(--c-accent);
+  stroke: var(--c-bg);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  animation: guide-bob 0.9s ease-in-out infinite;
+}
+@keyframes guide-bob {
+  0%,
+  100% {
+    transform: translateY(-6px);
+  }
+  50% {
+    transform: translateY(0);
+  }
+}
+.reduce-motion .guide-arrow svg {
+  animation: none;
+}
+.coach ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+/* Coach/tutorial advice: a SOFT outer halo that follows the element's own silhouette (owner,
+   2026-11-14: no contour frames on cards, and never two rings on one card). This used to be a
+   hard 2px zero-spread ring (`0 0 0 2px`); on a hand card that is exactly the forbidden contour,
+   and it could show whenever no step-specific glow outranked it. Blurred only, so even if it wins
+   on a card it hugs the printed rounded edge; in Throw the ember glow outranks it and it is never
+   visible beside it. The cream accent keeps it distinct from Grow's green, Bloom's aqua and
+   Throw's ember. */
+.coach-glow {
+  box-shadow:
+    0 0 3px color-mix(in srgb, var(--c-accent) 55%, transparent),
+    0 0 12px 2px color-mix(in srgb, var(--c-accent) 32%, transparent);
+}
+/* The moves-row Skip carries NO highlight (owner, 2026-10-15: "skip is highlighted on every grow
+   — remove; i just wanted it to be possible during grow, but not extra highlighted"). So Skip is
+   offered like any other move key and reads as one. AVAILABILITY IS UNCHANGED: the Skip is still
+   revealed while a turn plays out (main.ts gates it on `busy()`, not on the phase), it simply no
+   longer advertises itself with a ring. The tutorial's Next shares the class but was never a Skip. */
+

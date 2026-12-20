@@ -10,6 +10,7 @@ import {
   BRANCH_UNITS, HEARTBEAT_FOCUS, LIGHT_GLOW, SEED, TERRITORY_LIGHT_ID, branchFrame, heartbeatStops, lightKeyframes, lightLeadMs, startTerritoryLight,
 } from '../src/ui/territory-pulse.js';
 import { RESTING_LOOPS } from '../src/ui/idle-sleep.js';
+import { styleSource } from './helpers/style-source.js';
 
 const SRC = join(__dirname, '../src');
 const read = (path: string) => readFileSync(join(SRC, path), 'utf8');
@@ -130,7 +131,7 @@ describe('the board draws both effects in the cheap form', () => {
     expect(ambient).toMatch(/territoryLights\) light\.cancel\(\)/);
   });
   it('the heartbeat keyframes move and fade only (no dash offset, no stroke opacity, no custom property)', () => {
-    const css = read('style.css');
+    const css = styleSource();
     const at = css.indexOf('@keyframes territory-heartbeat');
     const body = css.slice(at, css.indexOf('\n}', at));
     const properties = [...body.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
@@ -144,7 +145,7 @@ describe('the board draws both effects in the cheap form', () => {
     expect(rule).not.toMatch(/stroke-width|stroke-linecap|filter:/);
   });
   it('the seed stretches as it glides and gathers as it lands (still transform and opacity only)', () => {
-    const css = read('style.css');
+    const css = styleSource();
     const at = css.indexOf('@keyframes territory-heartbeat');
     const body = css.slice(at, css.indexOf('\n}', at));
     const scales = [...body.matchAll(/translateX\((\d+)(?:px)?\) scaleX\(([\d.]+)\)/g)].map((m) => [Number(m[1]), Number(m[2])]);

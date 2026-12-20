@@ -1,0 +1,185 @@
+/* ---------- cards ---------- */
+.hand {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  height: calc(var(--ch) + 34px);
+  padding-top: 20px;
+  --n: 7;
+}
+.card {
+  --card-bg: var(--c-surface);
+  --card-ink: var(--c-text);
+  position: relative;
+  width: var(--cw);
+  height: var(--ch);
+  flex: none;
+  border-radius: calc(var(--radius) * 0.75);
+  border: 1.5px solid var(--c-line);
+  background: var(--card-bg);
+  color: var(--card-ink);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  padding: 4px 2px 8px;
+  cursor: pointer;
+  user-select: none;
+}
+.hand .card {
+  /* The card's corner, named once. Its layers (the lit edge, the glow under it, its picture, the
+     press shade) read this instead of `border-radius: inherit`: a child that inherits a box property
+     is restyled on every frame its parent breathes (web/tests/card-corner.test.ts, measured). */
+  --card-r: calc(var(--radius) * 0.75);
+  border-radius: var(--card-r);
+  transform-origin: 50% 100%;
+  transform: rotate(var(--rot, 0deg)) translateY(var(--dy, 0px));
+  translate: 0 0;
+  transition: transform var(--dur-quick) var(--ease-settle), opacity var(--dur-quick) var(--ease-settle), translate var(--dur-quick) var(--ease-settle);
+  margin-left: min(-6px, calc((100% - 28px - var(--n) * var(--cw)) / max(var(--n) - 1, 1)));
+  /* Phase 1: a card's weight is a shadow under it, set once per render (never per frame). */
+  box-shadow: 0 var(--shadow-y, 2px) var(--shadow-blur, 4px) rgba(0, 0, 0, var(--shadow-alpha, 0.28));
+}
+/* Phase 4: the idle breath. It animates `scale` only, so the fan's inline rotation/lift and the
+   press's `translate` still compose. A light card sways up to 0.8%, a heavy one 0.4%; the period
+   and phase are per-card (logic/motion.ts), and `linear` with four stops is the smooth loop.
+
+   FIVE BAKED AMPLITUDES, NOT A `var()` (2026-10-29). These keyframes used to read
+   `calc(1 + (var(--breath-scale) - 1) * 0.5)`. A keyframe value that depends on a custom property
+   cannot be handed to the compositor, so each breathing card forced a full style pass on the main
+   thread EVERY frame, for as long as the hand was idle — measured at ~190 ms of style recalculation
+   and ~260 ms of main-thread task per second on a phone-sized screen at 4x CPU throttle (the
+   largest idle cost after the display's blink). The card picks one of five static amplitudes
+   (`breath-a8`..`breath-a4`, logic/motion.ts `breathAmpStep`); 0.03 px is the whole difference. */
+@keyframes hand-breath-a8 {
+  0%, 100% { scale: 1; }
+  25%, 75% { scale: 1.004; }
+  50% { scale: 1.008; }
+}
+@keyframes hand-breath-a7 {
+  0%, 100% { scale: 1; }
+  25%, 75% { scale: 1.0035; }
+  50% { scale: 1.007; }
+}
+@keyframes hand-breath-a6 {
+  0%, 100% { scale: 1; }
+  25%, 75% { scale: 1.003; }
+  50% { scale: 1.006; }
+}
+@keyframes hand-breath-a5 {
+  0%, 100% { scale: 1; }
+  25%, 75% { scale: 1.0025; }
+  50% { scale: 1.005; }
+}
+@keyframes hand-breath-a4 {
+  0%, 100% { scale: 1; }
+  25%, 75% { scale: 1.002; }
+  50% { scale: 1.004; }
+}
+#hand.breathing .card:not(.breath-off) {
+  animation: hand-breath-a6 var(--breath-period, 5200ms) linear var(--breath-phase, 0ms) infinite;
+}
+#hand.breathing .card.breath-a8:not(.breath-off) { animation-name: hand-breath-a8; }
+#hand.breathing .card.breath-a7:not(.breath-off) { animation-name: hand-breath-a7; }
+#hand.breathing .card.breath-a5:not(.breath-off) { animation-name: hand-breath-a5; }
+#hand.breathing .card.breath-a4:not(.breath-off) { animation-name: hand-breath-a4; }
+/* A finger on the fan, a hidden tab or a pause freezes the breath where it is (no jump). */
+#hand.breathing.breath-hold .card:not(.breath-off) {
+  animation-play-state: paused;
+}
+.reduce-motion #hand.breathing .card { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #hand.breathing .card { animation: none; }
+}
+.hand .card:first-child {
+  margin-left: 0;
+}
+.hand .card.lifted {
+  transform: rotate(var(--rot, 0deg)) translateY(calc(var(--dy, 0px) - var(--lift, 18px)));
+  border-color: var(--c-accent);
+  z-index: 2;
+}
+.hand .card.playable {
+  border-color: color-mix(in srgb, var(--c-accent) 70%, var(--c-line));
+}
+.hand .card.dim {
+  opacity: 0.58;
+}
+/* thrown while my move still played (main.ts throwHeld): it waits, untouchable, for its flight */
+.hand .card.throw-held {
+  pointer-events: none;
+}
+.hand.waiting .card {
+  opacity: 0.93;
+  translate: 0 2px;
+}
+.c-num {
+  justify-self: start;
+  padding-left: 5px;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.c-suit {
+  display: grid;
+  place-items: center;
+  font-size: 1.55rem;
+}
+.c-name {
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+/* Suit tints: only on cards (never the board). Moss olive-lichen, Ash lavender,
+   Dew sky blue, Ember terracotta; plus a thin tinted edge. */
+.card.s0 {
+  --suit: var(--c-moss);
+}
+.card.s1 {
+  --suit: var(--c-ash);
+}
+.card.s2 {
+  --suit: var(--c-dew);
+}
+.card.s3 {
+  --suit: var(--c-ember);
+}
+.card[class*=' s'] .c-suit,
+.card[class*=' s'] .c-num {
+  color: var(--suit);
+}
+.card[class*=' s']::after {
+  border: 1.5px solid color-mix(in srgb, var(--suit) 60%, transparent) !important;
+}
+.flyer {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+}
+/* The opponent's own cards travel inside this one layer (futa0.5 "the opponent has a body").
+   It sits above the board and cockpit, but inside #game (z-index 1): the tutorial focus (34)
+   and the lesson plate (42) still draw above it, so a flyer can never hide the lit target or
+   the words. A single absolutely positioned card at a time; taps pass straight through. */
+.enemy-flight {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  overflow: visible;
+}
+.enemy-flight .flyer {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+/* The opponent's seat: an invisible anchor measured once per layout, never per frame. */
+.opp-seat {
+  position: absolute;
+  display: block;
+  visibility: hidden;
+  pointer-events: none;
+}
+.card.back {
+  background: var(--c-surface);
+  background-image: repeating-linear-gradient(45deg, transparent 0 5px, color-mix(in srgb, var(--c-line) 70%, transparent) 5px 6px);
+}
+

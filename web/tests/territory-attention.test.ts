@@ -18,6 +18,7 @@ import {
   waitingChallenges,
 } from '../src/online/territory-attention.js';
 import { classMember, worldViewSource } from './helpers/world-source.js';
+import { lobbyUiSource } from './helpers/lobby-source.js';
 
 type Wire = WorldChallengeWire;
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
@@ -113,7 +114,7 @@ describe('the one decision: does this challenge wait for my move?', () => {
 describe('every badge surface reads that ONE predicate', () => {
   const view = worldViewSource();
   const menu = read('../src/online/menu-territory.ts');
-  const lobbyUi = read('../src/online/lobby-ui.ts');
+  const lobbyUi = lobbyUiSource();
 
   it('the map\'s CHALLENGES key counts waiting actions, not every open challenge', () => {
     expect(view).toContain('waitingActionCount(this.challenges)');

@@ -184,7 +184,9 @@ describe('the held tap is wired into every way of tapping a pile', () => {
   });
 
   it('main reads the same turn answer the board rim reads', () => {
-    expect(main).toMatch(/moveTappable\(tapAvailability\(\)\)/);
+    // (the rim's answer moved with `tapAvailability` to app/turn-gate.ts; main takes both from that one mount)
+    expect(read('../src/app/turn-gate.ts')).toMatch(/moveTappable\(tapAvailability\(\)\)/);
+    expect(main).toMatch(/const \{ tapAvailability, syncTurnRim \} = mountTurnGate\(/);
     expect(main).toMatch(/theirTurnShowing: a\.actor !== a\.me \|\| !a\.inputOpen/);
   });
 

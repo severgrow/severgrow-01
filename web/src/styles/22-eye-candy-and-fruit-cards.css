@@ -1,0 +1,313 @@
+/* =================================================================
+   UI overhaul Part 3: eye candy (all behind Settings → Eye candy;
+   quiet with Reduce motion; no flashing anywhere)
+   ================================================================= */
+/* B. the splash: a vein grows from the root to a tile, then the name */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  background: var(--c-bg);
+  pointer-events: none; /* never blocks a tap; any tap ends it */
+  transition: opacity var(--dur-consequence) ease;
+}
+.splash[hidden] {
+  display: none;
+}
+.splash.out {
+  opacity: 0;
+}
+.splash .sp-vein {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: sp-grow calc(var(--sp-ms, 1600ms) * 0.55) cubic-bezier(0.4, 0, 0.2, 1) 0.1s forwards;
+}
+.splash .sp-tile {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  animation: sp-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) calc(var(--sp-ms, 1600ms) * 0.55) forwards;
+}
+.splash .sp-name {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: var(--w-num);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--c-text);
+  opacity: 0;
+  animation: sp-fade 0.5s ease calc(var(--sp-ms, 1600ms) * 0.45) forwards;
+}
+.splash.still .sp-vein,
+.splash.still .sp-tile,
+.splash.still .sp-name {
+  animation: none;
+  stroke-dashoffset: 0;
+  transform: none;
+  opacity: 1;
+}
+@keyframes sp-grow {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes sp-pop {
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes sp-fade {
+  to {
+    opacity: 1;
+  }
+}
+
+/* F. the terrarium on the menu (the logo steps aside while it shows) */
+.terrarium:empty {
+  display: none;
+}
+.eye-candy .terrarium:not(:empty) + .logo {
+  display: none;
+}
+.terrarium {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.tr-glass {
+  fill: color-mix(in srgb, var(--c-text) 4%, transparent);
+  stroke: color-mix(in srgb, var(--c-text) 30%, transparent);
+  stroke-width: 1.5;
+}
+.tr-base {
+  fill: color-mix(in srgb, var(--c-text) 12%, var(--c-bg));
+}
+.tr-shine {
+  fill: none;
+  stroke: #f2ede4;
+  stroke-opacity: 0.35;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.tr-moss {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: tr-sway 5s ease-in-out infinite;
+}
+.tr-lava {
+  animation: tr-glow 3.6s ease-in-out infinite;
+}
+.tr-spore {
+  opacity: 0.5;
+  animation: tr-float 7s ease-in-out infinite;
+}
+.d1 {
+  animation-delay: -1.7s;
+}
+.d2 {
+  animation-delay: -3.4s;
+}
+@keyframes tr-sway {
+  50% {
+    transform: skewX(-3deg) scaleY(1.03);
+  }
+}
+@keyframes tr-glow {
+  50% {
+    opacity: 0.75;
+  }
+}
+@keyframes tr-float {
+  50% {
+    transform: translate(4px, -10px);
+    opacity: 0.9;
+  }
+}
+.reduce-motion .tr-moss,
+.reduce-motion .tr-lava,
+.reduce-motion .tr-spore {
+  animation: none;
+}
+
+/* A. my root: a heartbeat when hemmed in (a gentle swell, never a flash) */
+.eye-candy .tile.root.root-watch,
+.eye-candy .tile.root.root-danger {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: root-beat var(--beat, 1500ms) ease-in-out infinite;
+}
+@keyframes root-beat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  12% {
+    transform: scale(1.07);
+  }
+  24% {
+    transform: scale(1.03);
+  }
+}
+.reduce-motion .tile.root.root-watch,
+.reduce-motion .tile.root.root-danger {
+  animation: none;
+}
+.root-warn {
+  position: absolute;
+  top: 10px;
+  /* centred between the corner tools (never over them) */
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c-danger) 60%, transparent);
+  background: color-mix(in srgb, var(--c-bg) 85%, transparent);
+  color: var(--c-text);
+  font-size: var(--fs-xs, 0.72rem);
+  pointer-events: none;
+}
+.root-warn[hidden] {
+  display: none;
+}
+.root-warn i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-danger);
+}
+
+/* E. one light for the whole game, from the top left */
+.eye-candy .game::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(ellipse 70% 55% at 12% 6%, color-mix(in srgb, #f2ede4 6%, transparent), transparent 70%);
+}
+/* Part 4: the one-time Smoother mode note (bottom of the board, never over the dock) */
+.smoother {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 8px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: var(--fs-sm, 0.85rem);
+}
+.smoother span {
+  flex: 1 1 180px;
+}
+.smoother[hidden] {
+  display: none;
+}
+
+/* the hidden ?debug=1 corner (the game's random number; never on the normal page) */
+.debug-corner {
+  position: fixed;
+  left: 4px;
+  bottom: 4px;
+  z-index: 90;
+  margin: 0;
+  padding: 4px 6px;
+  font: 11px/1.3 ui-monospace, monospace;
+  color: var(--ink, #eee);
+  background: rgb(0 0 0 / 0.55);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* ---------- v0.6 Fruit cards (v0.8 UI pass: one of the family) ---------- */
+/* The same card as the numbered ones (face, border, depth, corners, inner frame), in its own
+   bone cream (no suit, gold or player colour): a small mushroom where the number sits, a big
+   one where the suit sits. */
+.card.fruit {
+  --suit: #eadfc4;
+}
+.card.fruit .c-num,
+.card.fruit .c-suit {
+  color: var(--suit);
+}
+.card.fruit::after {
+  border: 1.5px solid color-mix(in srgb, var(--suit) 60%, transparent) !important;
+}
+.card.fruit .c-idx {
+  display: block;
+  line-height: 0;
+  padding-top: calc(var(--cw) * 0.04);
+}
+.card.fruit .c-idx svg {
+  width: calc(var(--cw) * 0.3);
+  height: calc(var(--cw) * 0.3);
+}
+/* the mushroom is the card's identity: a little bigger than a suit icon */
+.card.fruit .c-fruit svg,
+.dock .pile-top.card.fruit .c-fruit svg {
+  width: calc(var(--cw) * 0.58);
+  height: calc(var(--cw) * 0.58);
+}
+/* in the hand: a small gap before the Fruit cards, a soft glow when one has a target */
+.hand .card.fruit-gap {
+  margin-left: calc(min(-6px, calc((100% - 28px - var(--n) * var(--cw)) / max(var(--n) - 1, 1))) + 6px);
+}
+.hand .card.fruit.fruit-ready {
+  border-color: color-mix(in srgb, var(--suit) 80%, var(--c-line));
+  box-shadow:
+    inset 1px 1px 0 color-mix(in srgb, var(--m-rimLight, #f2ede4) calc(var(--m-rim, 0.3) * 60%), transparent),
+    1px 4px 7px -3px color-mix(in srgb, #000 75%, transparent),
+    0 0 10px 1px color-mix(in srgb, var(--suit) 45%, transparent);
+}
+.piles {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Same glow as above, blurred only (owner, 2026-11-14: no contour rings on cards). This was
+     `0 0 0 2px var(--suit)`, a hard ring that could sit beside another glow on the same card. */
+  .hand .card.fruit.fruit-ready {
+    box-shadow:
+      inset 1px 1px 0 color-mix(in srgb, var(--m-rimLight, #f2ede4) calc(var(--m-rim, 0.3) * 60%), transparent),
+      1px 4px 7px -3px color-mix(in srgb, #000 75%, transparent),
+      0 0 12px 2px color-mix(in srgb, var(--suit) 55%, transparent);
+  }
+}
+/* a Fruit card's targets: a calm pearly dashed ring (any strength), no colour alarm */
+.target.kind-fruit {
+  stroke: #f2ecfb;
+  stroke-width: 2.6;
+  stroke-opacity: 0.95;
+  stroke-dasharray: 5 3;
+  fill: #efe7cf;
+  fill-opacity: 0.2;
+}
+@media (max-width: 420px) {
+  .moves {
+    gap: 4px;
+  }
+  .moves .btn {
+    padding: 0 10px;
+    font-size: 0.85rem;
+  }
+  .moves .btn.link {
+    padding: 0 4px;
+  }
+}
+

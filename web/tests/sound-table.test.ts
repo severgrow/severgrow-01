@@ -10,6 +10,7 @@ import { SOUND_MOMENTS } from '../src/ui/sound-moments.js';
 import { SOUND_REMOVED, setHapticsGate, soundTestMode, vibrate } from '../src/ui/sound.js';
 import { debugLine } from '../src/ui/sound-debug.js';
 import { mainSource } from './helpers/main-source.js';
+import { lobbyUiSource } from './helpers/lobby-source.js';
 
 const root = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const FOLDER = root('../public/audio/fx/');
@@ -374,7 +375,7 @@ describe('the ten sound fixes (owner, 2026-12-12)', () => {
     // the ways out that press no key (the dimmed backdrop, Escape, the phone's Back) close with the same sound
     expect(src('app/menu-keys.ts')).toMatch(/bind\('scrim', \(\) => closeSheetAloud\(\)\);/);
     expect(src('app/match-keys.ts')).toMatch(/else if \(app\.openSheet\) closeSheetAloud\(\);/);
-    expect(src('online/lobby-ui.ts').match(/hooks\.cue\?\.\('done'\)/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(lobbyUiSource().match(/hooks\.cue\?\.\('done'\)/g)?.length).toBeGreaterThanOrEqual(3);
     expect(src('online/live/mount.ts')).toMatch(/onActionError: \(\) => \{ sound\.onlineError\(\); note\(LIVE\.failed\); \}/);
   });
 

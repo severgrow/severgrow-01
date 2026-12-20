@@ -10,9 +10,10 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (path: string): string => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const style = read('../src/style.css');
+const style = styleSource().replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** The body of the first block that opens with `head` (balanced braces). */
 const block = (source: string, head: string): string => {

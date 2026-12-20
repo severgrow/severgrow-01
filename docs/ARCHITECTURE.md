@@ -87,6 +87,13 @@ listeners and styles did not change.
 | `app/enhancements.ts` | `mountPlayerEnhancements`, the async player modules boot awaits. |
 | `app/online-boot.ts` | The online lobby and opening a duel. |
 | `app/test-hook.ts` | The read-only browser-test hook, `window.__severgrow`. |
+| `app/settings-boot.ts` | The Lab's saved setup and the two one-time settings restores boot runs (`bootLabSettings`). |
+| `app/anim-log.ts` | The animation pump's timeline (`animLog`) and the two window listeners that feed it. |
+| `app/reveal-gate.ts` | The online reveal gate (`onlineReveal`, `onlineGateShut`) and its "why did my tap do nothing" notice. |
+| `app/turn-gate.ts` | Would a tap play my move right now (`tapAvailability`), and the one publication of the turn rim (`syncTurnRim`). |
+| `app/home-beat.ts` | One heartbeat on the active home (`beatHome`). |
+| `app/account-level.ts` | The account's campaign place: the one read, the foreground re-check, random deals. |
+| `app/timing-readout.ts` | The `?debug=timing` readout. |
 
 How an app module is wired:
 
@@ -106,11 +113,13 @@ const { a, b } = mountThing({ board, get settings() { return settings; },
 - Tests that read main.ts as text read `mainSource()` (`web/tests/helpers/main-source.ts`): main.ts
   followed by every `app/*.ts`, so a function can move between them without breaking a test.
 
-Still in main.ts: the live state itself (every `let` the modules borrow), the imports and the mount
-calls, the lesson and account-sync state with its listeners, `bind`, and the boot sequence around its
-first `await` (the menu's first paint, the URL routing, the end-of-game prompts, the quiet prompts).
-Tests pin the boot's order by position in main.ts (`menu-first-paint`, `account-clears`), so that
-part stays where its order can be read.
+Still in main.ts (about 2,270 lines since 2026-12-20): the live state two or more modules borrow, the
+imports and the mount calls, the lesson state, the account's cached answer (read before the first
+menu paint), `save`, `bind`, the sound switch, and the boot sequence around its first `await` (the
+menu's first paint, the URL routing, the end-of-game prompts, the quiet prompts). Tests pin the
+boot's order by position in main.ts (`menu-first-paint`, `account-clears`, `install-prompt`,
+`keep-progress`), so that part stays where its order can be read. State and constants that only one
+module used live in that module (2026-12-20), not in main.ts.
 
 Rules that still hold:
 
@@ -119,7 +128,13 @@ Rules that still hold:
 
 ## Styles
 
-- `web/src/style.css` holds the global and legacy styles; `fonts-futa04.css` the product type.
+- `web/src/style.css` is the global and legacy stylesheet; `fonts-futa04.css` the product type.
+  Since 2026-12-20 style.css only lists its parts: 27 ordered files under `web/src/styles/`
+  (`01-tokens-and-base.css` … `27-stats-glass-and-centred-menus.css`), the former single file cut at
+  its section headings and pulled in with `@import` in the same order, so the built stylesheet is the
+  same bytes. The order of the parts is the cascade: put a rule in the part it belongs to, and never
+  reorder the list. Tests that read the sheet as text use `styleSource()`
+  (`web/tests/helpers/style-source.ts`), which is style.css with every part written back in place.
 - A feature's styles live **with the feature**, as a CSS string the feature injects once when it
   mounts (e.g. `replay/replay.css` through `replay/replay-css.ts`, `online/online.css`). Scope every
   rule under the feature's own root id (`#replay …`) so it cannot leak to other screens.
@@ -201,6 +216,29 @@ A part keeps its own code and state and borrows everything else through the view
 (getters, so it never holds a copy). Tests that read the view as text use `worldViewSource()`, which
 reads world-view.ts followed by every part. The performance rules in
 `docs/PERFORMANCE-RELIABILITY-2026-11.md` apply to the parts exactly as to the view.
+
+## The online lobby: lobby-ui.ts and web/src/online/lobby/
+
+`online/lobby-ui.ts` is the online lobby's mount (`installOnlineLobby(hooks)`): it owns the lobby's
+live state (identity, the match list, the waiting invite, the parked search) and the order things
+happen in: showing a screen, the menu pass, search, join, polling. On 2026-12-20 its self-contained
+areas moved unchanged into parts under `online/lobby/`:
+
+| Part | What it holds |
+| --- | --- |
+| `lobby/copy.ts` | The online screens' words, written on every open. |
+| `lobby/menu-key.ts` | The main menu's PLAY ONLINE key: its words and the count of matches waiting for my move. |
+| `lobby/match-list.ts` | "Your matches": the disclosure and its rows. |
+| `lobby/pending-key.ts` | The pending face of the key a find / create / join came from. |
+| `lobby/looking.ts` | The "Looking for opponent" line on the board, and its CSS. |
+| `lobby/matched-prompt.ts` | The "Opponent found" prompt inside a computer game. |
+| `lobby/invite-share.ts` | Share, copy link ("Copied" on the key) and copy code on the waiting screen. |
+| `lobby/world-invitation.ts` | The one invitation to the Planet at the first 100 Seeds. |
+
+A part is a `mountX(lobby)` / `createX()` function that keeps only its own state; what the lobby
+reassigns (`matches`, `waiting`, `pendingMatched`, …) is lent through getters, never copied. Tests
+that read the lobby as text use `lobbyUiSource()` (`web/tests/helpers/lobby-source.ts`): lobby-ui.ts
+followed by every part.
 
 ## Working in parallel
 

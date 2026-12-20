@@ -11,7 +11,7 @@ const light = (hex: string): number => {
 
 describe('the final board wears the sets that were played', () => {
   it('Garden and Volcano are the board colours the game already had', () => {
-    const css = read('../src/style.css');
+    const css = styleSource();
     expect(css).toContain(`--c-you: ${SKIN_INK.forest};`);
     expect(css).toContain(`--c-bot: ${SKIN_INK.ash};`);
     expect(finishInks(['forest', 'ash'])).toEqual({ you: '#7fcf8d', bot: '#ff6b4a' });
@@ -56,6 +56,7 @@ describe('the final board wears the sets that were played', () => {
 // pair of sets, not only Garden against Volcano. The opponent's tiles go darker only where needed.
 import { CVD_KINDS, deltaE, simulate } from '../src/logic/colorcheck.js';
 import { finishThemInk } from '../src/ui/skin-ink.js';
+import { styleSource } from './helpers/style-source.js';
 describe('final board for colour-blind players', () => {
   const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const mix = (a: string, pa: number, b: string) => '#' + rgb(a).map((v, i) => Math.round(v * pa + rgb(b)[i]! * (1 - pa)).toString(16).padStart(2, '0')).join('');
@@ -74,7 +75,7 @@ describe('final board for colour-blind players', () => {
   it('the finish card hands the amount to the board', () => {
     const body = readFileSync(new URL('../src/app/finish.ts', import.meta.url), 'utf8');
     expect(body).toContain("'--hv-them-ink'");
-    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+    const css = styleSource();
     expect(css).toMatch(/\.hv-them path \{(?:\s*\/\*[\s\S]*?\*\/)?\s*fill: color-mix\(in srgb, var\(--c-bot\) var\(--hv-them-ink, 58%\), #0e0f10\);/);
   });
 });
@@ -92,7 +93,7 @@ describe('the engraved ring on the opponent\'s tiles', () => {
     const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (24389 / 27) * y;
   };
-  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  const css = styleSource();
   const rule = /\.hv-them-edge path \{([^}]*)\}/.exec(css)?.[1] ?? '';
   it('is drawn from the set\'s own ink towards cream, as a line', () => {
     expect(rule).toMatch(/fill: none;/);

@@ -15,10 +15,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { functionSource, mainSource } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const main = mainSource();
 const vite = readFileSync(fileURLToPath(new URL('../vite.config.ts', import.meta.url)), 'utf8');
-const css = readFileSync(fileURLToPath(new URL('../src/style.css', import.meta.url)), 'utf8');
+const css = styleSource();
 const html = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
 
 describe('the product menu shows a way to play with the first paint', () => {

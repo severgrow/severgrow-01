@@ -1,0 +1,723 @@
+/* =================================================================
+   INTERFACE REFINEMENT (owner direction, 2026-10-22)
+   "The game never leaves the table."
+
+   The board, the cockpit and the cards are the physical object; the surfaces that open over
+   them are parts of the same machine, not pages from another product. This block is the last
+   word on those surfaces, so it can refine the long history above without rewriting it:
+   - one quiet motion vocabulary (web/src/ui/interface-motion.ts), decided in one place;
+   - the pause faceplate, which keeps the board visible behind it;
+   - the finish plate, which sits under the settled board instead of covering it;
+   - one button language: a cream primary, a hairline secondary, a compact utility.
+   ================================================================= */
+
+/* ---------- the shared interface motion ---------- */
+/* A surface that adopted the JS layer (enterSurface/exitSurface) is driven by the Web Animations
+   API with the --ix-* tokens. It must not also inherit an older CSS entrance: two choreographies
+   on one element is exactly the drift this layer exists to stop. */
+.sheet,
+#sheet-menu,
+#sheet-profile,
+#gameover,
+.starter-lottery,
+.install-prompt {
+  animation: none;
+}
+/* Markup-only adoption: a future surface can use this class and get the arrival with no JS. */
+.ix-arrive {
+  animation: ix-arrive var(--ix-open) var(--ix-ease-open) both;
+}
+@keyframes ix-arrive {
+  from {
+    opacity: 0;
+    translate: 0 var(--ix-travel);
+    scale: var(--ix-scale);
+  }
+  70% {
+    opacity: 1;
+    translate: 0 -1px;
+    scale: var(--ix-settle);
+  }
+}
+[data-ix-surface] {
+  will-change: opacity, translate, scale;
+}
+[data-ix-surface][data-ix-state='closed'] {
+  will-change: auto; /* a hidden/closed surface must not hold a compositor layer */
+}
+[data-ix-surface][data-ix-state='closing'],
+.ix-closing {
+  pointer-events: none !important;
+}
+.reduce-motion .ix-arrive,
+.reduce-motion [data-ix-surface] {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ix-arrive,
+  [data-ix-surface] {
+    animation: none;
+  }
+}
+
+/* One press language: the machine answers, then returns. 90ms, a 1.5% compress and a whisper of
+   light change — never a bounce and never a delay. `:active` covers pointer and keyboard alike for
+   native buttons, so the JavaScript `press()` primitive is only for custom controls. */
+.btn,
+.chip,
+.icon-only,
+.gm-lead,
+.gm-act,
+.gm-key,
+.gm-tool,
+.ctool,
+.seg-btn,
+.moves .btn,
+[data-ix-press] {
+  transition:
+    transform var(--ix-press) var(--ix-ease-open),
+    /* THE PRESS RETURNS ON THE SAME BEAT (0.8s polish). `translate` and `scale` are the two
+       properties the delegated press (logic/press.ts) owns; while pressed its own rule supplies the
+       transition, but on RELEASE the element falls back to this list — and it used to list neither,
+       so every key in the game snapped home in one frame. Compositor-only; nothing here paints. */
+    translate var(--ix-press) var(--ix-ease-open),
+    scale var(--ix-press) var(--ix-ease-open),
+    background-color var(--ix-open) var(--ix-ease-open),
+    border-color var(--ix-open) var(--ix-ease-open),
+    color var(--ix-open) var(--ix-ease-open),
+    box-shadow var(--ix-press) var(--ix-ease-open);
+}
+/* Physical key depth belongs to logic/press.ts. Keeping a second :active transform here
+   doubles compression and can reappear after a cancelled scroll gesture. */
+/* A KEY NEVER DIMS ITSELF WITH A `filter` (documented invariant: never a filter on an animating
+   node, and every key animates transform/box-shadow on press). Both answers are compositor/paint
+   only: the pressed key loses 5% opacity (the same read as the old brightness(0.96), whatever its
+   fill), the hovered primary gains a 3.5% white wash over its own background (so cream menu keys
+   and amber action keys both lighten without a colour token of their own). */
+.btn.primary:active:not(:disabled),
+.gm-lead.primary:active:not(:disabled) {
+  opacity: 0.95;
+}
+/* Reduce motion keeps the control's answer (colour/light) but never the movement. */
+.reduce-motion :is(.btn, .chip, .icon-only, .gm-lead, .gm-act, .gm-key, .gm-tool, .ctool, .seg-btn, [data-ix-press]):active {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.btn, .chip, .icon-only, .gm-lead, .gm-act, .gm-key, .gm-tool, .ctool, .seg-btn, [data-ix-press]):active {
+    transform: none;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn.ghost:hover:not(:disabled),
+  .gm-act:hover:not(:disabled),
+  .gm-key:hover:not(:disabled),
+  .gm-tool:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--c-text) 5%, transparent);
+    border-color: color-mix(in srgb, var(--c-line) 90%, var(--c-text));
+  }
+  .btn.primary:hover:not(:disabled) {
+    background-image: linear-gradient(rgba(242, 237, 228, 0.035), rgba(242, 237, 228, 0.035));
+  }
+}
+
+/* Menus are machine keys, not pills: a precise 10px corner, the same top-left light the board
+   uses, and no glow. Icon-only controls stay circular (the cockpit's own shape). */
+.btn,
+.btn.primary,
+.btn.ghost,
+.btn.link,
+.moves .btn {
+  border-radius: 10px;
+}
+.btn.primary {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #f2ede4 34%, transparent),
+    0 1px 0 color-mix(in srgb, #000 45%, transparent);
+}
+.btn.ghost {
+  background: color-mix(in srgb, var(--c-text) 2.5%, transparent);
+  border-color: color-mix(in srgb, var(--c-line) 88%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c-text) 7%, transparent);
+}
+/* THE MENU'S KEYS ARE THE PLAY SUBMENU'S DARK GLASS (owner, 2026-11-02: "use the dark glass around
+   buttons similar to sub menu play"). This REPLACES the opaque `--c-bg` fill of 65f4257f
+   ("solid keys over the living map") — that rule is deleted rather than overridden, so there is one
+   statement of the truth. Both menus now wear the SAME material, which is the point: the owner is
+   pointing at the PLAY submenu, so the key has to compute what that submenu's key computes.
+   The property is the `background` SHORTHAND, not `background-color`. `.btn.ghost` (directly above)
+   also uses the shorthand, and a shorthand resets every longhand, so a longhand would be reset by
+   it; the shorthand is the form that wins. `!important` is unnecessary here because the id in the
+   selector outranks `.btn.ghost`.
+   The PLAY key stays cream (`primary`): it is the one key the owner has always kept distinct. */
+#menu .menu-buttons > .btn:not(.primary),
+#play-menu .menu-buttons > .btn:not(.primary) {
+  background: var(--dark-glass);
+  -webkit-backdrop-filter: var(--dark-glass-blur);
+  backdrop-filter: var(--dark-glass-blur);
+}
+
+/* ---------- the pause plate's company ----------
+   Merge (owner, 2026-10-23: "my look, keep their features"): the pause panel's own face is the dark
+   glass at '#sheet-menu' above, over the blurred match (html.game-veiled). What stays from the
+   faceplate pass: the cockpit recedes and the transient chrome hides while paused, the plate has
+   no grab handle, the online clock note, Resign's muted coral, and the Restart confirmation plate. */
+body.paused .hud,
+body.paused .dock {
+  opacity: 0.42;
+  transition: opacity var(--ix-open) var(--ix-ease-open);
+}
+body.paused .edge-wash,
+body.paused #turn-pill,
+body.paused .corner-tools {
+  opacity: 0;
+  transition: opacity var(--ix-close) var(--ix-ease-open);
+}
+#sheet-menu::before,
+.sheet.confirm-sheet::before {
+  display: none;
+}
+#sheet-menu .gm-clock-note {
+  margin: 2px 0 0;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 0.54rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+#sheet-menu #gm-resign:not([hidden]) {
+  color: color-mix(in srgb, var(--c-bot) 72%, var(--c-muted));
+}
+
+/* The pause confirmation (Restart / Keep playing) is a small plate, not a second app. */
+.sheet.confirm-sheet {
+  left: 50%;
+  right: auto;
+  top: auto;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  width: min(400px, calc(100vw - 20px));
+  transform: translateX(-50%);
+  max-height: var(--window-max-h);
+  border: 1px solid color-mix(in srgb, var(--c-line) 90%, transparent);
+  border-radius: 14px;
+  padding: 4px 16px max(14px, env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--c-surface) 96%, var(--c-bg));
+  box-shadow: 0 26px 60px -40px #000;
+}
+.sheet.confirm-sheet .sheet-body.stack {
+  gap: 10px;
+}
+.sheet.confirm-sheet .btn {
+  min-height: 46px;
+  border-radius: 9px;
+}
+
+
+/* ---------- the finish plate ---------- */
+/* The final board is the result. It stays visible, loses its colour and its cockpit, and the
+   plate rises under it. One hairline, one timed heading reveal, no confetti and no trophy. */
+#gameover {
+  display: grid;
+  place-items: end center;
+  /* The plate rests a finger's width off the bottom edge instead of kissing it (owner review,
+     2026-10-23: the result read as hanging off the screen). The inset is part of the SCREEN's
+     padding, so it can never become the card's own overflow. */
+  padding: max(12px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--c-bg) 46%, transparent);
+}
+#gameover::before {
+  display: none; /* the old radial flourish: a glow is not a result */
+}
+body.result .board-wrap {
+  filter: saturate(0.7) brightness(0.72) contrast(0.98);
+  /* Static, for the same reason as the pause filter: the plate's entrance is the transition. */
+}
+body.result .hud,
+body.result .dock,
+body.result .corner-tools {
+  opacity: 0.34;
+  transition: opacity var(--ix-open) var(--ix-ease-open);
+}
+/* The finish card's ONE disclosure: its detail lines and extra keys used to appear on a hard cut.
+   They now fade in on the shared arrival beat (opacity only: the plate's own height change is
+   layout, and no layout property may be animated here). Reduce motion shows them at once. */
+#gameover [data-go-extra]:not([hidden]) {
+  animation: go-extra-in var(--ix-open) var(--ix-ease-open) both;
+}
+@keyframes go-extra-in {
+  from { opacity: 0; }
+}
+.reduce-motion #gameover [data-go-extra] {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #gameover [data-go-extra] { animation: none; }
+}
+#gameover .go-card {
+  position: relative;
+  width: min(440px, 100%);
+  max-height: calc(100dvh - max(12px, var(--safe-top)) - max(12px, var(--safe-bottom)));
+  /* The lockup's own air, above and below (owner review, 2026-10-23). The plate used to give the
+     words 20px above and then run straight into a five-key column, so the result read as sitting
+     high inside its own frame. It now takes a little more air above the lockup and a little more
+     between the lockup and the ways out, paid for by the single row of quiet keys below (see
+     `.go-buttons`), so the plate is SHORTER than before while its words sit lower in it. */
+  padding: var(--go-top, 26px) 18px 14px;
+  text-align: left;
+  background: color-mix(in srgb, var(--c-surface) 94%, transparent);
+  border: 1px solid var(--fu-cream-22);
+  border-radius: 16px;
+  box-shadow:
+    0 30px 70px -46px #000,
+    inset 0 1px 0 color-mix(in srgb, var(--fu-cream) 8%, transparent);
+}
+/* The title still arrives on its own beat; the entering hairline that used to draw across the
+   plate's top edge is gone with every other window rule (owner, 2026-11-02). */
+#gameover[data-fresh='1'] .go-title {
+  animation: go-title-in var(--ix-open) var(--ix-ease-open) 60ms both;
+}
+@keyframes go-title-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+/* THE SCORE LINE ARRIVES ON ITS OWN BEAT (0.8s polish). The title rose at 60ms and the verdict at
+   120ms; the big numbers between them used to be simply there from the first frame, so the card's
+   reading order (head → result → detail) had a hole in the middle. It now lands between the two,
+   4px and a fade on the shared arrival, transform/opacity only. It never delays a pixel of the
+   score: the card is up and the numbers are legible throughout. Reduce motion: no entrance. */
+#gameover[data-fresh='1'] .go-score {
+  animation: go-score-in var(--ix-open) var(--ix-ease-open) 90ms both;
+}
+@keyframes go-score-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+.reduce-motion #gameover[data-fresh='1'] .go-score {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #gameover[data-fresh='1'] .go-score {
+    animation: none;
+  }
+}
+.reduce-motion #gameover[data-fresh='1'] .go-title {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #gameover[data-fresh='1'] .go-title {
+    animation: none;
+  }
+}
+
+#gameover .go-title {
+  color: var(--fu-cream);
+  text-align: left;
+  text-transform: uppercase;
+  font-size: clamp(2rem, 9vw, 2.7rem);
+  line-height: 1;
+  letter-spacing: -0.008em;
+}
+/* A campaign win is the level's name over its outcome: LEVEL 12 / COMPLETE. The DOM keeps the
+   pinned sentence ("Level 12 complete") for tests and screen readers; only its shape changes. */
+#gameover .go-title .go-kicker {
+  display: block;
+  margin-bottom: 7px;
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--fu-cream-55);
+}
+#gameover .go-title .go-outcome {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+/* A win takes the warmer cream; a loss stays the same face, one step quieter. Never red. */
+#gameover.won .go-title {
+  color: #f1ddbb;
+}
+#gameover.lost .go-title {
+  color: var(--fu-cream-70);
+}
+#gameover .go-context {
+  margin: 0 0 8px;
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--fu-cream-55);
+}
+#gameover .go-sub {
+  margin: 10px 0 0;
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fu-cream-55);
+}
+#gameover .go-card.seed-slot #go-seeds {
+  /* The award's own slot, held while a proof is settled (main.ts `settleSeedsForCard`): the number
+     lands in place instead of pushing the score and the keys down. The height is the row's own
+     height, so a visible award and the empty slot occupy the same line. */
+  min-height: 32px;
+}
+/* THE PLANET REPLACED THE TERRITORY KEY (owner brief, 2026-11-11): the card shows the world itself,
+   so the old "Grow tiles in Territory" key and the level-10 explainer paragraphs are gone with it.
+   Nothing here re-adds them; the pane's own CSS lives in `web/src/online/endgame-planet.ts`. */
+
+#gameover .go-score {
+  justify-content: flex-start;
+  gap: 9px;
+  margin: 12px 0 2px;  font-size: clamp(2.2rem, 9vw, 2.9rem);
+  line-height: 1;
+}
+/* The dash between the scores is DRAWN (polish, 2026-12-15): the font's en dash sat high and faint
+   beside the big figures and read as a speck. The glyph stays for screen readers and keeps the
+   spacing; a short bar centred on the figures is what the eye sees. */
+#gameover .go-score .dash {
+  position: relative;
+  color: transparent;
+  font-weight: 400;
+}
+#gameover .go-score .dash::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.5em;
+  height: max(2px, 0.07em);
+  border-radius: 1px;
+  background: var(--fu-cream-55);
+  transform: translate(-50%, -50%);
+}
+#gameover .go-score .bot {
+  color: var(--fu-cream-55);
+}
+#gameover .go-reason {
+  margin: 6px 0 0;
+  max-width: 34ch;
+  color: var(--fu-cream-70);
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+
+/* ---------- THE DOUBLE HARVEST (surprise, 2026-10-29) ----------
+   One small stamped figure of the final position, the two joined networks in their own inks,
+   centred in the card (the one-line summary beside it was removed, owner 2026-10-30). Static: no
+   loop, no filter, no timer. The one entering beat is the card's own opacity fade, switched off for
+   Reduce motion below. */
+#gameover .go-verdict {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  margin: 12px 0 0;
+}
+#gameover .go-harvest {
+  flex: 0 0 auto;
+  margin: 0;
+  width: 112px;
+  /* A SQUARE slot: the plate is drawn a 30° round so the reader sits exactly under the opponent
+     (owner, 2026-11-01), which makes its silhouette taller than wide. Sized by width alone it grew
+     7px taller and pushed the card over on a 320×568 phone; a square keeps the height it had before
+     the turn, and the viewBox fits the drawing inside without distorting it. */
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#gameover .go-harvest-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The plate is drawn a 30° round so the reader sits exactly under the opponent (owner,
+     2026-11-01), which makes this hexagon TALLER than wide where it used to be wider than tall.
+     Capping the height keeps the card's own envelope (it overflowed by 7px at 320×568 without
+     this); the viewBox keeps the drawing undistorted, it simply scales down to fit. */
+  overflow: visible;
+}
+/* THE FINAL BOARD'S LOOK (owner, 2026-11-16: "off brand ... cooler, more FUTASAKU, minimal and
+   elegant"; logic/harvest.ts harvestSvg). Tiles set slightly apart, as on the board itself: each hex
+   is drawn at the lattice's size and drawn in a little here, with a stroke of its own fill to round
+   its corners. The gold rims and rock sprites follow the final position's terrain. */
+#gameover .go-harvest-svg .hv-plate path,
+#gameover .go-harvest-svg .hv-them path,
+#gameover .go-harvest-svg .hv-you path,
+#gameover .go-harvest-svg .hv-cutoff {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(.86);
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+/* The ground: quiet tiles of the board the match was played on. */
+#gameover .go-harvest-svg .hv-plate path {
+  fill: #202628;
+  stroke: #343a39;
+}
+#gameover .go-harvest-svg .hv-plate .hv-rock {
+  fill: #312722;
+  stroke: #615146;
+}
+#gameover .go-harvest-svg .hv-gold {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c-gold) 85%, var(--fu-cream));
+  stroke-width: 1.15;
+  stroke-linejoin: round;
+}
+/* The reader's network has a soft edge like the tiles on the board. */
+#gameover .go-harvest-svg .hv-you path {
+  fill: color-mix(in srgb, var(--c-you) 46%, #28351a);
+  stroke: color-mix(in srgb, var(--c-you) 60%, #46552a);
+}
+/* The other network: a deep ember with an engraved inner edge, so the two read apart by that edge
+   as well as by ink — never by colour alone. */
+#gameover .go-harvest-svg .hv-them path {
+  /* --hv-them-ink: darker only for the pairs of sets a colour-blind player could confuse
+     (ui/skin-ink.ts finishThemInk; app/finish.ts sets it) */
+  fill: color-mix(in srgb, var(--c-bot) var(--hv-them-ink, 58%), #0e0f10);
+  stroke: color-mix(in srgb, var(--c-bot) 64%, #3e2c24);
+}
+/* THE ONE CUE THAT HOLDS FOR EVERY PAIR OF SETS (2026-12-20). "Theirs is the darker side" is only
+   true for Garden against Volcano: over all 56 pairs the opponent's tiles are the lighter ones in 17
+   and the two sides sit under 6 L* apart in 22. The ring is there in every one of them, with no colour
+   at all, so it has to read on its own tile: .45 puts it 13.6-14.4 L* off the fill for every set
+   (.32 was 9.7-10.4). Still an engraving, not an outline (web/tests/skin-ink.test.ts). */
+#gameover .go-harvest-svg .hv-them-edge path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c-bot) 70%, var(--fu-cream));
+  stroke-opacity: .45;
+  stroke-width: .7;
+  stroke-linejoin: round;
+}
+/* A tile that is not joined to its own home (a board caught mid-turn): an outline, never a fill. */
+#gameover .go-harvest-svg .hv-cutoff {
+  fill: none;
+  stroke: var(--fu-cream-55);
+  stroke-width: 0.9;
+  stroke-dasharray: 1.5 1.5;
+}
+/* The warm outer rim follows the same silhouette as the playable board. */
+#gameover .go-harvest-svg .hv-outline line {
+  stroke: color-mix(in srgb, var(--fu-cream) 42%, transparent);
+  stroke-width: .8;
+  stroke-linecap: round;
+}
+/* A thin ivory seam marks contact. Gold is reserved for the tile rims and sealed home. */
+#gameover .go-harvest-svg .hv-frontier line {
+  stroke: var(--fu-cream);
+  stroke-opacity: .72;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+/* Each home: a small hex seal pressed into its tile. */
+#gameover .go-harvest-svg .hv-home path {
+  fill: none;
+  stroke: #0e0f10;
+  stroke-opacity: .62;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+#gameover .go-harvest-svg .hv-home .hv-home-dot {
+  fill: #0e0f10;
+  fill-opacity: .62;
+  stroke: none;
+}
+#gameover .go-harvest-svg .hv-home-them path { stroke: var(--fu-cream); stroke-opacity: .7; }
+#gameover .go-harvest-svg .hv-home-them .hv-home-dot { fill: var(--fu-cream); fill-opacity: .7; }
+/* A sealed home: the seal turns gold and heavier — the shape says it, not just the colour. */
+#gameover .go-harvest-svg .hv-sealed path {
+  stroke: var(--c-gold);
+  stroke-opacity: 1;
+  stroke-width: 2;
+}
+#gameover .go-harvest-svg .hv-sealed .hv-home-dot { fill: var(--c-gold); fill-opacity: 1; }
+#gameover[data-fresh='1'] .go-verdict {
+  animation: go-verdict-in var(--ix-open) var(--ix-ease-open) 120ms both;
+}
+@keyframes go-verdict-in {
+  from {
+    opacity: 0;
+  }
+}
+.reduce-motion #gameover[data-fresh='1'] .go-verdict {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #gameover[data-fresh='1'] .go-verdict {
+    animation: none;
+  }
+}
+/* The two quiet ways out share ONE line (owner review, 2026-10-23). They were two full-width rows
+   of 44px each, which is what made the plate tall enough for the lockup above to read high: the
+   framed keys keep the plate's width, and "More" / "Back to menu" pair up under them. This is the
+   one place the card's height is bought back, so the plate covers LESS board than before, its
+   lockup sits lower in the frame, and nothing overflows (the card keeps no scroll).
+   A lone quiet key takes the full width again: the disclosure hides itself when it has nothing
+   behind it, and half-width text under full-width keys would read as an orphan. */
+#gameover .go-buttons {
+  gap: 7px;
+  margin-top: var(--go-buttons-gap, 20px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* The row wrappers are layout-transparent on a classic card (`display: contents`), so these read
+   the keys themselves rather than a wrapper: the same column behaviour as before. */
+#gameover[data-anatomy='classic'] .go-buttons .btn:not(.link) {
+  grid-column: 1 / -1;
+}
+#gameover[data-anatomy='classic'] .go-buttons .btn.link {
+  grid-column: span 1;
+}
+/* A lone quiet key takes the full width again (the disclosure hides itself when it has nothing
+   behind it, and half-width text under full-width keys would read as an orphan). */
+#gameover[data-anatomy='classic'] .go-buttons:has(#go-more[hidden]) #go-menu {
+  grid-column: 1 / -1;
+}
+#gameover .go-buttons .btn {
+  min-height: 46px;
+  /* One key across the game (owner, 2026-10-31): the menu's 10px corner, every label uppercase and
+     tracked like PLAY / RESUME, on the card's centre line. */
+  border-radius: 10px;
+  justify-content: center;
+  padding: 0 16px;
+  font-size: 0.86rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+/* The two quiet ways out read as small instrument labels, not underlined prose. */
+#gameover .go-buttons .btn.link {
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+}
+#gameover .go-buttons .btn.primary {
+  min-height: 50px;
+  justify-content: center;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 0.92rem;
+}
+#gameover .go-buttons .btn.link {
+  min-height: 44px;
+  padding: 0 2px;
+  text-decoration: none;
+  color: var(--fu-cream-55);
+}
+@media (hover: hover) { #gameover .go-buttons .btn.link:hover {
+  color: var(--fu-cream);
+} }
+/* NO FRAME (house rule, 2026-11-11): a quiet key is a TONAL plate, never an outlined one. */
+#gameover .go-buttons .btn.ghost {
+  border: 0;
+  background: color-mix(in srgb, var(--fu-cream) 7%, transparent);
+}
+
+/* Landscape phones and short desktop windows: the result becomes a two-page spread on one plate —
+   the outcome on the left, the ways forward on the right. The board keeps the top band. */
+@media (max-height: 560px) and (min-width: 560px) {
+  #gameover {
+    place-items: end center;
+    padding: 8px 10px;
+  }
+  #gameover .go-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    column-gap: 20px;
+    align-items: start;
+    width: min(720px, 100%);
+    max-height: calc(100dvh - max(8px, var(--safe-top)) - max(8px, var(--safe-bottom)));
+    padding: 14px 16px 12px;
+  }
+  #gameover .go-summary {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  #gameover .go-buttons {
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 0;
+  }
+  #gameover .go-break,
+  #gameover .go-highlights {
+    grid-column: 1 / -1;
+  }
+  #gameover .go-highlights {
+    margin-top: 8px;
+  }
+  #gameover .go-title {
+    font-size: clamp(1.7rem, 4.2vw, 2.2rem);
+  }
+  #gameover .go-score {
+    margin: 6px 0 0;
+    font-size: clamp(1.9rem, 4.6vw, 2.3rem);
+  }
+  #gameover .go-buttons .btn {
+    min-height: 44px;
+  }
+  #gameover .go-buttons .btn.primary {
+    min-height: 48px;
+  }
+  #gameover .go-buttons .btn.link {
+    min-height: 44px;
+  }
+}
+
+/* Short phones (320x568, 360x640): the plate takes less air, never a smaller target. The board
+   keeps a real band of itself above the result. */
+@media (max-height: 660px) {
+  #gameover {
+    /* 8px is the whole budget here (the plate must stay clear of the board), so the plate's own
+       rest is the screen's 8px — it is the one size where the air is spent on the board instead. */
+    padding: 8px 10px 8px;
+  }
+  #gameover .go-card {
+    /* The safe area is the SCREEN's padding now (`#gameover`), so the card does not add it twice. */
+    padding: 14px 14px 10px;
+  }
+  #gameover .go-title {
+    font-size: clamp(1.75rem, 8.4vw, 2.1rem);
+  }
+  #gameover .go-title .go-kicker {
+    margin-bottom: 4px;
+  }
+  #gameover .go-sub {
+    margin-top: 7px;
+  }
+  #gameover .go-score {
+    margin: 8px 0 0;
+    font-size: clamp(2rem, 8.4vw, 2.4rem);
+  }
+  #gameover .go-reason {
+    margin-top: 4px;
+  }
+  /* The verdict pair takes the tightest plate: a smaller stamp, a smaller measure, and no extra
+     air above it. It is still one row, so the card grows by a line, never by a block. */
+  #gameover .go-verdict {
+    gap: 8px;
+    margin-top: 7px;
+  }
+  #gameover .go-harvest {
+    width: 74px;
+  }
+  #gameover .go-buttons {
+    margin-top: 10px;
+    gap: 5px;
+  }
+  #gameover .go-buttons .btn {
+    min-height: 44px;
+  }
+  #gameover .go-buttons .btn.primary {
+    min-height: 48px;
+  }
+  #gameover .go-buttons .btn.link {
+    min-height: 44px;
+  }
+}
+

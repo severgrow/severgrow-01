@@ -14,6 +14,7 @@ import { WORDMARK_URL, PAINT_URL, createHudBrandMark, homePaintMark, mountBrandi
 import { mountRootFlags } from '../src/ui/root-flags.js';
 import { descendantsOf, listenerBag, makeEl, type FakeEl } from './helpers/fake-dom.js';
 import { mainSource } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
@@ -247,7 +248,7 @@ describe('owner brand pack roles', () => {
     const css = brandingCss;
     expect(css).toMatch(/#menu #logo\s*\{[^}]*aspect-ratio:\s*1995\s*\/\s*565/);
     expect(css).toMatch(/image-rendering:\s*auto/);
-    expect(read('src/style.css')).toMatch(/plain-wordmark-menu\.svg/);
+    expect(styleSource()).toMatch(/plain-wordmark-menu\.svg/);
     expect(read('src/player/planet-lockup.ts')).toMatch(/aspect-ratio:\s*1995\s*\/\s*565/);
   });
 

@@ -2,14 +2,14 @@
 // the same object once those cards are back in it (owner, 2026-11-14: "make the draw pile look
 // exactly like the pile in ritual at the end when cards coming back together in middle screen").
 // `ui/card-stack.ts` is the single definition of that stack; this suite holds both painters to it.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   CARD_STACK_BOX, CARD_STACK_FAN, CARD_STACK_TILT, cardStackPose, cardStackPosePx, cardStackShadow,
 } from '../src/ui/card-stack.js';
 import { CARDS_CSS } from '../src/player/cards.js';
+import { styleSource } from './helpers/style-source.js';
 
-const STYLE_CSS = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+const STYLE_CSS = styleSource();
 const rule = (src: string, selector: string): string => {
   const start = src.indexOf(selector);
   expect(start, selector).toBeGreaterThanOrEqual(0);

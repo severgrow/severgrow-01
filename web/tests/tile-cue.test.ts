@@ -8,12 +8,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BRACKET_REACH, CUE_HALO, CUE_INK, CUE_KINDS, CUE_MOTES, cornerBrackets, cueKind, cueStops, glint } from '../src/ui/tile-cue.js';
+import { styleSource } from './helpers/style-source.js';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const cockpit = readFileSync(join(SRC, 'player/smart-cockpit-2.css'), 'utf8');
 const board = readFileSync(join(SRC, 'ui/board.ts'), 'utf8');
 const drag = readFileSync(join(SRC, 'ui/drag-layer.css'), 'utf8');
-const style = readFileSync(join(SRC, 'style.css'), 'utf8');
+const style = styleSource();
 
 describe('which light a cue wears', () => {
   it('a take and a Bomb share the ember; the others keep their own colour', () => {

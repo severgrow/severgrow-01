@@ -6,10 +6,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { functionSource, mainSource } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 const main = mainSource();
-const css = read('../src/style.css');
+const css = styleSource();
 const cockpit = read('../src/player/smart-cockpit.ts');
 
 describe('the turn hand-off cue', () => {

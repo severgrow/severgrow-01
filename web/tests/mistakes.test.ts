@@ -3,8 +3,6 @@
 // every class has at least two negative cases, and the guards (the throw deadline, lessons, the
 // per-match cap, the severity bar) are each proved on their own.
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { allNeighbors, apply, coordKey, homeCoord, newGame, onBoard, parseKey, viewFor } from '../../src/engine/index.js';
 import type { Action, Card, State, Tile } from '../../src/engine/index.js';
 import { coachAdvice } from '../../src/playtest/coach.js';
@@ -17,6 +15,7 @@ import {
   mistakePlan,
   undoNudge,
 } from '../src/logic/mistakes.js';
+import { styleSource } from './helpers/style-source.js';
 
 const SEED = 1;
 
@@ -322,7 +321,7 @@ describe('a clean position', () => {
 // exactly that and failed). The quiet variant still exists for the classic/live line; these pins keep
 // it honest without claiming the 0.4 product can reach it.
 describe('the glow is compositor-only, and its quiet variant is still defined', () => {
-  const css = readFileSync(fileURLToPath(new URL('../src/style.css', import.meta.url)), 'utf8');
+  const css = styleSource();
   const rule = (selector: string): string => {
     const at = css.indexOf(selector);
     expect(at).toBeGreaterThan(-1);

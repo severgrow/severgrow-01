@@ -13,11 +13,12 @@ import { FEEDBACK } from '../../src/strings.js';
 import { paintBetaLine, replayEarlyTap } from '../src/feedback/beta-line.js';
 import { makeEl, type FakeEl } from './helpers/fake-dom.js';
 import { mainSource as mainSourceText } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
 const mountSource = read('../src/feedback/mount.ts');
-const styleCss = read('../src/style.css');
+const styleCss = styleSource();
 /** The line's words and link are painted by ONE function, called from the menu's first layout. */
 const lineSource = read('../src/feedback/beta-line.ts');
 const mainSource = mainSourceText();

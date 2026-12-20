@@ -1,0 +1,628 @@
+/* =================================================================
+   Step 3: three fixed zones, a calmer board, icon-only tools
+   ================================================================= */
+/* the hint row: one line of text, with Undo beside it only when something can be undone */
+.hint-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 16px;
+  min-width: 0;
+}
+/* while a move waits for Confirm, the forecast bar takes the message row */
+.dock.confirming .hint-row {
+  display: none;
+}
+.forecast-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.forecast-slot > .confirm {
+  flex: 1;
+}
+.hint-row .hint-line {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+  line-height: 1.3;
+  height: auto;
+  font-size: 0.95rem; /* 15pt */
+}
+.undo-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  position: relative;
+}
+.undo-chip::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
+}
+.undo-chip[hidden] {
+  display: none;
+}
+.undo-chip .i {
+  width: 16px;
+  height: 16px;
+}
+/* the corner tools: 40pt round icon buttons (44pt hit area), semi-transparent, never on a tile */
+.corner-tools {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ctool {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  margin: 2px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--c-line) 80%, transparent);
+  background: color-mix(in srgb, var(--c-bg) 62%, transparent);
+  color: var(--c-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background var(--ix-open) ease-out, color var(--ix-open) ease-out, box-shadow var(--ix-open) ease-out;
+}
+.ctool::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+}
+.ctool .i {
+  width: 20px;
+  height: 20px;
+}
+.ctool.tl { left: 0; top: 0; }
+.ctool.tr { right: 0; top: 0; }
+.ctool.bl { left: 0; bottom: 0; }
+.ctool.br { right: 0; bottom: 0; }
+/* the "?" (how to play) in the board's lower-right corner, paired with Replay (or Skip while an
+   animation plays) in the lower-left one: no tool is ever alone in its row */
+.ctool.help {
+  right: 0;
+  bottom: 0;
+  font-weight: var(--w-num);
+  font-size: 1.05rem;
+  line-height: 1;
+  padding-top: 2px; /* the font's "?" sits high: nudge it to the optical centre */
+}
+/* Replay with no turn to replay yet: still in its slot, quieter */
+.ctool.off {
+  opacity: 0.45;
+}
+.ctool[hidden] {
+  display: none;
+}
+/* on: a clear ring */
+.ctool[aria-pressed='true'] {
+  color: var(--c-text);
+  background: color-mix(in srgb, var(--c-bg) 80%, transparent);
+  box-shadow: 0 0 0 2px var(--c-accent);
+}
+.ctool-tip {
+  position: absolute;
+  max-width: 220px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  color: var(--c-text);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  box-shadow: 0 8px 24px -10px color-mix(in srgb, #000 80%, transparent);
+  pointer-events: none;
+  z-index: 30;
+}
+.ctool-tip[hidden] {
+  display: none;
+}
+/* Sort: an icon at the right end of the hand row */
+.hand-sort.icon-sort {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.hand-sort.icon-sort::before {
+  content: none;
+}
+.hand-sort.icon-sort .i {
+  width: 18px;
+  height: 18px;
+}
+.hand-sort.icon-sort {
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom) + (var(--row-hand, 118px) - 32px) / 2);
+  font-size: inherit;
+}
+/* the hand leaves room for Sort at its right end */
+#hand {
+  padding-right: 32px;
+  box-sizing: border-box;
+}
+/* Step 3 item 10: the pile cards are the hand's card component, scaled to the piles row: the
+   same proportions (1:1.42), the numeral top-left, the suit icon centred in the lower body,
+   everything inside the frame at every size; no double outline. Labels and counts sit below. */
+.dock .pile-card {
+  --pile-h: calc(var(--row-table, 72px) - 22px);
+  height: var(--pile-h);
+  width: calc(var(--pile-h) / 1.42);
+  --cw: calc(var(--pile-h) / 1.42);
+  --ch: var(--pile-h);
+}
+.dock .pile-top.card {
+  border-width: 1px;
+  box-shadow: 0 1px 2px color-mix(in srgb, #000 40%, transparent);
+  padding: calc(var(--cw) * 0.06) calc(var(--cw) * 0.05) calc(var(--cw) * 0.1);
+  overflow: hidden;
+}
+.dock .pile-top.card .c-num {
+  font-size: calc(var(--cw) * 0.36);
+  padding-left: calc(var(--cw) * 0.08);
+}
+.dock .pile-top.card .c-suit svg {
+  width: calc(var(--cw) * 0.42);
+  height: calc(var(--cw) * 0.42);
+}
+.dock .pile-stack,
+.dock .pile-stack::before,
+.dock .pile-stack::after {
+  border-width: 1px;
+}
+/* the Draw step: a soft glow and a gentle lift instead of a thick outline; otherwise dim */
+.dock .pile.ready .pile-card {
+  box-shadow: 0 0 18px -4px color-mix(in srgb, var(--c-accent) 60%, transparent);
+  transform: translateY(-2px);
+  transition: transform var(--dur-quick) var(--ease-settle), box-shadow var(--dur-quick) ease-out;
+  animation: none;
+}
+.dock .pile.ready .pile-stack,
+.dock .pile.ready .pile-top {
+  border-color: color-mix(in srgb, var(--c-accent) 55%, var(--c-line));
+}
+.dock .pile.dim {
+  opacity: 0.55;
+}
+.dock .piles {
+  align-items: center;
+}
+/* Step 3 item 12: three text sizes in the dock: 15px (hint, buttons), 12px (labels, counts,
+   chips) and the card numerals */
+.dock .pile-label,
+.dock .pile-meta .pile-count,
+.dock .pile-hint {
+  font-size: 12px;
+}
+.dock .moves .btn,
+.dock .undo-chip {
+  font-size: 15px;
+}
+
+/* =================================================================
+   Step 4: the homes: my tree and the opponent's volcano
+   Calm idle life; a worried (never flashing) danger state with a "sides blocked" ring; a
+   heartbeat or thump when tapped; smothered or withered after a Strangle. Transforms and
+   opacity only (no live filters); idle motion stops with Reduce motion and Effects Low.
+   ================================================================= */
+.landmark {
+  pointer-events: none;
+}
+.landmark .lm-sprite {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.lm-heart {
+  fill: var(--c-you);
+  opacity: 0.85;
+}
+.lm-tree .lm-canopy {
+  /* v0.8: seen from above, the canopy breathes and turns a touch around its centre */
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.lm-shadow {
+  opacity: 0.34;
+}
+.lm-leaf,
+.lm-ember {
+  opacity: 0;
+}
+.lm-smoke {
+  opacity: 0.42;
+}
+.lm-smother {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transform: scale(0.3);
+}
+/* NO FRAME AROUND A HOME THAT IS BEING SURROUNDED (owner, 2026-11-14: "remove completely the frame
+   that's showing up when the home tile is getting surrounded ... for now don't show it"). The ring
+   group, its six per-side segments, their breathing edge and `lm-edge-beat` are gone and must not
+   come back without a new direction.
+   THE MOTION CAME BACK ALONE (owner, 2026-11-15: "Bring back the tremble only — no ring, just the
+   home reacting"). The constriction's own swell — the old `lm-constrict`, `scale(1) -> 0.972 ->
+   scale(1)` over 1.9 s — now runs on `.lm-art`, the landmark's wrapper around its DRAWING and
+   nothing else: no path, no stroke, no segment, so no ring can reappear with it. It is one slow
+   breathe, not a shake; transform only, so the compositor owns it and no filter or shadow is ever
+   repainted; and `.landmark` is `pointer-events: none`, so no hit area can move. */
+.landmark .lm-art {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.landmark.constricted:not(.strangled) .lm-art {
+  animation: lm-constrict 1.9s ease-in-out infinite;
+}
+@keyframes lm-constrict {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.972); }
+}
+.reduce-motion .landmark.constricted .lm-art {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landmark.constricted .lm-art {
+    animation: none !important;
+  }
+}
+
+/* idle: the canopy sways a few pixels, a leaf falls now and then; the smoke curls, the crater breathes, an ember pops */
+.landmark.idle.lm-tree .lm-canopy {
+  animation: lm-sway 5.2s ease-in-out infinite;
+  animation-delay: var(--lm-phase, 0s);
+}
+.landmark.idle.lm-tree .lm-leaf {
+  animation: lm-leaf 11s ease-in infinite;
+  animation-delay: var(--lm-phase, 0s);
+}
+.landmark.idle.lm-volcano .lm-smoke {
+  animation: lm-smoke 6.5s ease-in-out infinite;
+  animation-delay: var(--lm-phase, 0s);
+}
+.landmark.idle.lm-volcano .lm-crater {
+  animation: lm-breathe 3.6s ease-in-out infinite;
+}
+.landmark.idle.lm-volcano .lm-ember {
+  animation: lm-ember 7s ease-out infinite;
+  animation-delay: var(--lm-phase, 0s);
+}
+@keyframes lm-sway {
+  0%, 100% { transform: rotate(-1.2deg) scale(1); }
+  50% { transform: rotate(1.2deg) scale(1.015); }
+}
+@keyframes lm-leaf {
+  0%, 82% { opacity: 0; transform: translate(0, 0) rotate(0deg); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(5px, 6px) rotate(160deg); }
+}
+@keyframes lm-smoke {
+  0%, 100% { transform: translate(0, 0); opacity: 0.32; }
+  50% { transform: translate(1.5px, -2px); opacity: 0.5; }
+}
+@keyframes lm-breathe {
+  0%, 100% { opacity: 0.86; }
+  50% { opacity: 1; }
+}
+@keyframes lm-ember {
+  0%, 88% { opacity: 0; transform: translate(0, 0); }
+  90% { opacity: 1; }
+  100% { opacity: 0; transform: translate(3px, -11px); }
+}
+/* danger: worried, never flashing: the leaves tremble and the canopy dims; the volcano rumbles, thicker smoke */
+.landmark.danger.lm-tree .lm-canopy {
+  opacity: 0.82;
+}
+.landmark.worried.lm-tree .lm-canopy {
+  animation: lm-tremble 0.5s ease-in-out infinite;
+}
+.landmark.danger.lm-volcano .lm-smoke {
+  opacity: 0.6;
+}
+.landmark.worried.lm-volcano .lm-sprite {
+  animation: lm-rumble 1.8s ease-in-out infinite;
+}
+@keyframes lm-tremble {
+  0%, 100% { transform: rotate(-0.7deg); }
+  50% { transform: rotate(0.7deg); }
+}
+@keyframes lm-rumble {
+  0%, 70%, 100% { transform: translate(0, 0); }
+  75% { transform: translate(-0.5px, 0); }
+  80% { transform: translate(0.5px, 0.2px); }
+  85% { transform: translate(-0.4px, 0); }
+  90% { transform: translate(0.3px, 0); }
+}
+/* tapped: the tree's soft heartbeat, the volcano's low thump */
+.landmark.tapped.lm-tree .lm-sprite {
+  animation: lm-heartbeat 0.8s ease-out;
+}
+.landmark.tapped.lm-volcano .lm-sprite {
+  animation: lm-thump 0.6s ease-out;
+}
+@keyframes lm-heartbeat {
+  0%, 100% { transform: scale(1); }
+  20% { transform: scale(1.07); }
+  40% { transform: scale(0.99); }
+  60% { transform: scale(1.04); }
+}
+@keyframes lm-thump {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(1.2px) scaleY(0.97); }
+}
+/* strangled: the volcano smothered by moss (smoke stops, the crater dies to ash); the tree withers */
+.landmark.strangled.lm-volcano .lm-smother {
+  opacity: 0.94;
+  transform: scale(1);
+  transition: transform 0.82s cubic-bezier(0.3, 0.8, 0.3, 1), opacity 0.4s ease-out;
+}
+.landmark.strangled.lm-volcano .lm-smoke,
+.landmark.strangled.lm-volcano .lm-ember {
+  opacity: 0;
+  animation: none;
+}
+.landmark.strangled.lm-volcano .lm-crater,
+.landmark.strangled.lm-volcano .lm-crater-hot,
+.landmark.strangled.lm-volcano .lm-rivulets {
+  fill: #6b6763;
+  stroke: #57534f;
+  animation: none;
+  transition: fill 0.6s ease-out, stroke 0.6s ease-out;
+}
+.landmark.strangled.lm-tree .lm-canopy circle {
+  fill: #8f8a83;
+  transition: fill 0.8s ease-out;
+}
+.landmark.strangled.lm-tree .lm-trunk {
+  fill: #3a2f29;
+}
+.landmark.strangled.lm-tree .lm-heart {
+  opacity: 0;
+}
+.landmark.strangled.lm-tree .lm-canopy {
+  transform: scale(0.92);
+  animation: none;
+}
+/* the winner: a bright bloom of petals (tree) or an ember burst (volcano), once */
+.landmark.won.lm-tree .lm-flower {
+  animation: lm-petals 0.9s ease-out 1;
+}
+.landmark.won.lm-volcano .lm-crater-hot {
+  animation: lm-roar 0.7s ease-out 1;
+}
+@keyframes lm-petals {
+  0% { transform: scale(1); }
+  50% { transform: scale(2.4); }
+  100% { transform: scale(1.2); }
+}
+@keyframes lm-roar {
+  0% { opacity: 1; }
+  40% { opacity: 0.4; }
+  100% { opacity: 1; }
+}
+.reduce-motion .landmark *,
+.landmark.strangled * {
+  animation-iteration-count: 1;
+}
+.reduce-motion .landmark .lm-canopy,
+.reduce-motion .landmark .lm-sprite,
+.reduce-motion .landmark .lm-smoke,
+.reduce-motion .landmark .lm-art {
+  animation: none !important;
+}
+/* the coach and tips never cover the Undo chip at the right end of the message row */
+.dock:has(#tool-undo:not([hidden])) .dock-overlays {
+  right: 104px;
+}
+/* Step 4: the homes in the lab */
+.lab-home-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.lab-home-row figure {
+  margin: 0;
+  text-align: center;
+}
+.lab-home-row figcaption {
+  font-size: 10px;
+  color: var(--c-muted);
+  max-width: 96px;
+}
+.lab-home {
+  width: 96px;
+  height: 101px;
+}
+.lab-home-row.grey svg {
+  filter: grayscale(1);
+}
+.lab-home-row.pt40 .lab-home {
+  width: 40px;
+  height: 42px;
+}
+.lab-home-row.tiny .lab-home {
+  width: 24px;
+  height: 25px;
+}
+.dock-overlays .first-tip .draw-demo i:nth-child(2) { animation-delay: 0.48s; }
+.dock-overlays .first-tip .draw-demo i:nth-child(3) { animation-delay: 0.96s; }
+/* Step 7: the volume sliders */
+.row.slider input[type='range'] {
+  width: 46%;
+  max-width: 200px;
+  accent-color: var(--c-accent);
+  min-height: 44px;
+}
+/* Step 7: paused: the board's idle life and any running effect hold still */
+body.paused .board-wrap *,
+body.paused #board * {
+  animation-play-state: paused !important;
+}
+/* "Bloom 3 tiles" with "keep the other" as a small second line when two Bloom buttons share the row */
+.moves .btn.kind:has(.kind-keep) {
+  flex-direction: column;
+  line-height: 1.1;
+  gap: 1px;
+}
+.moves .btn.kind .kind-keep {
+  display: block;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+/* v0.7: the list of Bloom choices, opening upward from its button */
+.bloom-options {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 220px;
+  padding: 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--c-line);
+  background: var(--c-surface);
+  box-shadow: 0 12px 28px -10px color-mix(in srgb, #000 80%, transparent);
+  animation: bloom-options-in var(--dur-quick) var(--ease-out);
+}
+.bloom-options[hidden] {
+  display: none;
+}
+.bloom-options .btn {
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+@keyframes bloom-options-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+.reduce-motion .bloom-options {
+  animation: none;
+}
+
+/* while the Bloom choices are open they sit above the board (and take the taps there) */
+.dock:has(.bloom-options:not([hidden])) {
+  position: relative;
+  z-index: 30;
+}
+/* the cards a Bloom choice uses, in their suit colours */
+.bloom-options .kind-cards {
+  display: inline-flex;
+  gap: 3px;
+  margin-right: 10px;
+  font-family: var(--font);
+  font-weight: 800;
+}
+.bloom-options .kind-cards b {
+  min-width: 18px;
+  text-align: center;
+  border-radius: 4px;
+  padding: 0 2px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.bloom-options .kind-cards .s0 { color: var(--c-moss); }
+.bloom-options .kind-cards .s1 { color: var(--c-ash); }
+.bloom-options .kind-cards .s2 { color: var(--c-dew); }
+.bloom-options .kind-cards .s3 { color: var(--c-ember); }
+
+/* a crowded moves row (a Bloom button and "Skip sprout") wraps the link under the button
+   instead of running off the edge */
+.dock .moves {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  align-content: center;
+}
+.dock .moves .btn.link {
+  min-height: 28px;
+}
+/* Step 10: ?debug=1 only: export the local playtest notes */
+.debug-export {
+  position: fixed;
+  left: 4px;
+  bottom: 92px;
+  z-index: 91;
+}
+/* Undo always stays on top of the coach and first-time tips (it is never covered) */
+.dock .undo-chip {
+  z-index: 5;
+}
+.dock:has(#tool-undo:not([hidden])) .dock-overlays {
+  right: 120px;
+}
+/* the Bloom choices never run off a narrow screen: capped to the viewport, long labels wrap */
+.bloom-options {
+  max-width: calc(100vw - 24px);
+  min-width: min(220px, calc(100vw - 24px));
+}
+.bloom-options .btn {
+  white-space: normal;
+  text-align: left;
+  height: auto;
+  min-height: var(--h-btn);
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+/* anchor the Bloom choices to the full-width piles row (not the moves area), so the list can
+   use the whole width of a narrow screen */
+.dock .table-row {
+  position: relative;
+}
+.dock .moves {
+  position: static;
+}
+.dock .bloom-options {
+  right: 8px;
+}
+.dock .bloom-options {
+  max-width: calc(100% - 16px);
+}
+
+/* Positioning pass: the alignment overlay (?align=1, or the lab's switch): the centre line in
+   magenta, the 16pt side margins dashed in cyan. Never shown to players unless asked for. */
+html.align-overlay::after {
+  content: '';
+  position: fixed;
+  left: calc(50% - 0.5px);
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #ff2bd6;
+  z-index: 99999;
+  pointer-events: none;
+}
+html.align-overlay::before {
+  content: '';
+  position: fixed;
+  inset: 0 16px;
+  border-left: 1px dashed #22e3ff;
+  border-right: 1px dashed #22e3ff;
+  z-index: 99999;
+  pointer-events: none;
+}
+.lab-align {
+  display: block;
+  margin: 4px 0 12px;
+}
+

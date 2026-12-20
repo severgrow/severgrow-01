@@ -1,0 +1,637 @@
+/* ---------- the player's profile: the pause panel's language, five read-only lines ----------
+   Owner brief (2026-10-21): a SKELETON built now, showing basic info about the player. It borrows
+   the pause panel's language on purpose — ONE content axis, NO rules between neighbours (owner,
+   2026-11-02: "i also dont like the hairline divisions in profile ... id remove and not add in new
+   windows in future"), neutral digits, no new colour, no glow — because it is the same kind of
+   read-out surface. The only control is Close: nothing is editable and there is no sign-out here
+   (Settings owns both). A row is separated from its neighbour by its own padding step; the label's
+   small tracked caps and the value's weight do the reading, never a line. */
+#sheet-profile {
+  --sp-pad: 16px;
+  --sp-row: 46px;
+  /* THE HEADER'S OWN EDGE INSET (owner, 2026-11-02: "profile frame ... next to logo looking ugly").
+     The plate's corners are the glass family's 15px (the sheet had 32px of its own until the
+     2026-11-02 material pass put every window on one corner). A wordmark set flush in the panel's
+     16px gutter therefore had its top-left corner inside the corner square (x = 16 < 32), tucked
+     under the arc: 9.9px of air on the arc in the owner's own screenshot. 20px more puts the mark's
+     left edge at 36px from the plate at 390x844 (28px on short screens, which take 14px; 32px in
+     landscape) — well outside the corner band at any radius the family uses, so the mark cannot
+     meet the curve at any size. */
+  --sp-edge: 20px;
+  /* THE ROW'S OWN PAD, not a rule (owner, 2026-11-02). It was 12px plus a 1px border under every
+     neighbour; the border is gone and the same 1px now lives in the neighbour's top padding, so the
+     row boxes land on exactly the same lines as before. Short screens and landscape retune the
+     token, never the selector, so the first row and its neighbours keep one rhythm. */
+  --sp-row-pad: 12px;
+  /* The 22px bottom air is the same rule at the other end: the record's lowest corners must clear
+     the plate's bottom arcs (all four corners are rounded in landscape), and 14px of padding
+     measured only 7.9px of air there. */
+  padding: 10px var(--sp-pad) max(22px, env(safe-area-inset-bottom));
+  /* THE PLATE IS GLASS, LIKE EVERY OTHER WINDOW (owner, 2026-11-02: "territory and profile windows
+     dont match really ... BOTH (and any other similar) should be using our classic dark glass
+     window style"). It wore a near-opaque plate (alpha 0.982) for ONE measured reason, not for its
+     look: at .42 alpha a blurred bright menu key behind the fifth row drew a soft band across
+     "MATCHES WON" (the owner's screenshot: ground 21 → 72/255). That band is a measure of what the
+     MENU behind the sheet puts through, not of the sheet — so the sheet now wears --dark-glass and
+     the band was re-measured on the settled plate at 390x844 (web/e2e/menu-profile.ts samples the
+     rendered pixels across that row, and fails if the ground ever varies by more than the 8/255
+     the rebuilt .42 sheet measured: a band, not a tint). The plate, its corner and its shadow are
+     now the same three values as the pause plate and the challenge card. */
+  background: var(--dark-glass);
+  /* Five short lines always fit; the cap is honesty about being a brief sheet, not a scroll area. */
+  max-height: min(94dvh, var(--window-max-h));
+  animation: gm-panel-in var(--dur-quick) var(--ease-standard) both;
+}
+.reduce-motion #sheet-profile,
+#sheet-profile.reduce-motion {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #sheet-profile {
+    animation: none;
+  }
+}
+/* THE NAMEPLATE IS THREE BALANCED THINGS: the Futasaku wordmark, the centred word, the close key,
+   on one 44/46px line. The two side cells are equal `1fr` tracks, so the title sits on the panel's
+   own centre line; the middle track is the title's own `max-content` width (a nowrap word, so it
+   never competes for the free space the side cells need). `minmax(68px, ...)` is the wordmark's own
+   67.69px, so a side cell can never shrink under the mark. The old `44px 1fr 44px` kept the mark in
+   a cell it never fitted, which is how it ended up flush in the 16px gutter, under the corner
+   curve (owner, 2026-11-02: "profile frame ... next to logo looking ugly"). */
+#sheet-profile .sp-head {
+  display: grid;
+  /* The side cells are equal, so the title stays centred on the head whatever the mark's width, and
+     `minmax(68px, ...)` is a FLOOR at the wordmark's own 67.69px: a side cell can never shrink
+     under the mark and squeeze it toward the corner. 68px is 3.1x the old 22px stamp. */
+  grid-template-columns: minmax(68px, 1fr) max-content minmax(68px, 1fr);
+  align-items: center;
+  min-height: 46px;
+  padding: 0 0 2px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: transparent;
+}
+#sheet-profile .sp-head h2 {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  /* The shared product rule pads every sheet title by 44px a side to clear an absolutely placed
+     close key. The profile is a THREE-CELL grid with its own 44px close column, so that padding
+     only inflated the `max-content` middle track and pushed the wordmark back against the edge
+     (measured: the title track became 166.66px). Here the grid owns the clearance. */
+  padding: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.35rem;
+  line-height: 1.1;
+  letter-spacing: -0.005em;
+  text-align: center;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+#sheet-profile .sp-close {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  color: var(--c-muted);
+  /* The nameplate has no air above its title, so its title IS the head's middle: Close stays there,
+     on one row with Share (the shared sheet rule's +3px is for heads with 6px of air on top). */
+  top: 50%;
+  translate: 0 -50%;
+}
+/* The player card's Share key sits one key-width left of the close key, placed exactly as the close
+   key is (out of the row's flow, centred on it), so the nameplate keeps its height and its three
+   balanced things: the mark, the centred word, the keys. */
+#sheet-profile .sp-share {
+  position: absolute;
+  right: 44px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--c-muted);
+}
+#sheet-profile .sp-share[hidden],
+#sheet-profile[data-mode='visitor'] .sp-share { display: none; }
+#sheet-profile .sp-share:focus-visible,
+#sheet-profile .sp-close:focus-visible,
+.go-result-head .icon-only:focus-visible {
+  outline: 2px solid var(--fu-cream, var(--c-accent));
+  outline-offset: -3px;
+}
+/* The Futasaku wordmark in the nameplate's left cell — the tree-less mark the HUD badge and the
+   online submenu header carry (web/src/player/branding.ts), so the sheet is signed like the game.
+   It is aria-hidden: the sheet already says Profile, and a logo read aloud is noise.
+   The mark starts `--sp-edge` past the panel's gutter, which is what puts its top-left corner
+   OUTSIDE the plate's 32px corner band instead of under the arc. */
+#sheet-profile .sp-brand {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-inline-start: var(--sp-edge);
+  opacity: 0.9;
+}
+/* THE MARK IS 67.69px WIDE (17.4% of a 390pt screen), SIZED BY ITS HEIGHT to match the game's own
+   22px brand mark (#hud-brand / .online-brand), which is the only comparison that matters for a
+   2200x715 wordmark. The old `width:22px` rendered 22 x 7.14 (5.6% of 390) — a grey smudge in the
+   owner's screenshot, about a third of this. A future edit must not shrink it below 64px wide
+   (16.4% of 390); `web/e2e/menu-profile.ts` fails if it does. MEASURED: 67.69 x 22 CSS px, its left
+   edge 36px from the plate at 390x844 (28px at 320x568/360x640, 32px in landscape), its top-left
+   corner outside the 32px corner band on every screen, with 20.5 / 17px of air to the arc. */
+#sheet-profile .sp-brand svg {
+  display: block;
+  /* flex:none is part of the size: a replaced child with width:auto would otherwise flex-SHRINK to
+     the cell width, letterboxing the mark inside a narrow box. Unshrunk, the 2200:715 ratio at 22px
+     high gives the 67.69px above. */
+  flex: none;
+  width: auto;
+  height: 22px;
+  max-width: 90px;
+}
+/* The five rows: full width, NO rule between neighbours and never a box around each (owner,
+   2026-11-02). The label on the left in the pause panel's small tracked caps and the value on the
+   right in tabular digits are the structure: a change of size and weight is what separates a row
+   from its neighbour here, not a line. */
+#sheet-profile .sp-body {
+  display: block;
+  padding: 0;
+}
+#sheet-profile .sp-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+}
+#sheet-profile .sp-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--sp-row);
+  padding: var(--sp-row-pad) 0;
+  box-sizing: border-box;
+}
+/* The 1px the separator used to occupy is now the neighbour's own top air: no line, no shift. */
+#sheet-profile .sp-row + .sp-row {
+  padding-top: calc(var(--sp-row-pad) + 1px);
+}
+#sheet-profile dt {
+  flex: none;
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  line-height: 1.2;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+#sheet-profile dd {
+  margin: 0;
+  min-width: 0;
+  max-width: 70%;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  color: var(--c-text);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+/* The identity line (owner, 2026-11-01): the name and its tag, then the flag of the country the
+   device places itself in and one tile in this player's own Territory colour. The two marks sit on
+   the name's BASELINE and never take a line of their own, so the four rows keep their rhythm.
+   `baseline` (not `center`) is what makes them read as part of the name rather than stickers beside
+   it: a baseline-aligned replaced element (the <svg> tile) rests its bottom edge on the text's
+   baseline, and the flag's emoji baseline does the same. */
+#sheet-profile .sp-row-name dd.sp-name-line {
+  display: flex;
+  /* CENTRE, not baseline (owner, 2026-11-02): the hex and the flag are small marks beside the name,
+     and on the baseline they hang from the text's descender line, which reads as a bottom-aligned
+     chip. Centring puts every mark on the name's own optical centre. */
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  /* The marks drop to a second line when the name needs the room; the name keeps every character. */
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+/* THE WHOLE NICKNAME IS ALWAYS SHOWN (owner, 2026-11-02: "make sure the whole nickname is shown in
+   total"). It used to ellipsis at the row's width, so a real name could be cut to "RYK #VJ…" — and a
+   name you cannot read is worse than a row that breathes. The name takes the space it needs and the
+   ROW WRAPS its marks to a second line if they cannot fit beside it, instead of truncating the one
+   thing on this sheet that identifies the player. */
+#sheet-profile #profile-name {
+  min-width: 0;
+  /* `anywhere` so a long name breaks at the row edge rather than spilling past it: the value is
+     never clipped, and the ellipsis is gone for good. */
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+/* A colour emoji at the row's own size; the emoji stack first so a monochrome symbol font cannot
+   take it over on older Android. */
+#sheet-profile .sp-flag {
+  flex: none;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 0.95rem;
+  line-height: 1;
+  letter-spacing: 0;
+}
+/* One tile's worth of the player's own colour, as the MAP draws a hex: a flat vertical edge on the
+   left and right, a point at the top and bottom (web/src/player/hex-tile.ts). The silhouette is an
+   SVG polygon, so it stays crisp at any density; the hairline keeps a pale colour visible on the
+   sheet's own ground.
+   OWNER, 2026-11-02: "i cant see the color hex in profile". It was 13 x 15 (a stamp when it showed
+   at all) and the SVG carried a 0 0 24 24 viewBox while its points are centred on 0, which cropped
+   the tile to its lower-right quadrant. It is now a 23 x 23 box around a -12 -12 24 24 viewBox: at
+   that box the drawn hex is 17.02 x 19.65 CSS px (0.83 x 0.96 of it): taller than the name's own
+   19px line box, so it reads as a hexagon, and small enough that the widest legal name still fits
+   at 320px beside the flag (measured: a 23px box pushed the name row 17px over). */
+#sheet-profile .sp-swatch {
+  flex: none;
+  width: 20.5px;
+  height: 20.5px;
+  overflow: visible;
+}
+#sheet-profile .sp-swatch-face {
+  fill: var(--tile, var(--c-muted));
+  stroke: color-mix(in srgb, var(--tile, var(--c-muted)) 60%, var(--c-text));
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+/* ---------- VISITOR MODE (owner, 2026-11-01: "allow to look up other peoples profile on territory")
+   ONE SHEET, TWO MODES, and the mode is a single attribute on the sheet. Own mode is the default and
+   renders exactly the four lines and two records it always did. Visitor mode adds one quiet line —
+   the whole difference in voice — and REMOVES the rows a visitor may not read: the Seeds line, the
+   all-time win line (it includes offline games) and the offline record. The level lives in the name
+   line, in the Territory tile bar's own "LEVEL 22" wording, so it needs no row of its own. */
+#sheet-profile .sp-visitor {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: 0.58rem;
+  line-height: 1.2;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--c-muted);
+}
+#sheet-profile:not([data-mode='visitor']) .sp-visitor {
+  display: none;
+}
+/* Personal head-to-head (v0.84): one quiet scoreline above their games record. */
+#sheet-profile .sp-rivalry {
+  margin: 0.35rem 0 0.55rem;
+  font-family: var(--font-ui);
+  font-size: var(--instrument-label-size, 0.6875rem);
+  line-height: 1.35;
+  letter-spacing: var(--instrument-tracking, 0.08em);
+  text-align: center;
+  color: var(--instrument-muted, var(--c-muted));
+}
+#sheet-profile:not([data-mode='visitor']) .sp-rivalry,
+#sheet-profile .sp-rivalry[hidden] {
+  display: none;
+}
+/* A VISITOR SEES BOTH RECORDS (owner, 2026-11-20: "adding second row on 'their games' ... make it
+   visible for all players"). The offline row is now PUBLIC as COUNTS ONLY (games, hard streak,
+   blitz streak), so it is no longer hidden by mode; only the private identity rows are. */
+#sheet-profile[data-mode='visitor'] .sp-row-seeds,
+#sheet-profile[data-mode='visitor'] .sp-row-wins {
+  display: none;
+}
+/* The visitor's level, set as a quiet neighbour of the name. Hidden with the attribute, so own mode
+   keeps the name line it always had (the flag and the colour tile keep their places). */
+#sheet-profile .sp-level {
+  flex: none;
+  font-family: var(--font-ui);
+  font-size: 0.56rem;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+#sheet-profile .sp-level[hidden] {
+  display: none;
+}
+/* The visitor's colour hex, beside the swatch: a quiet mono caption, never a new row. */
+#sheet-profile .sp-hex {
+  flex: none;
+  font-family: var(--font-ui);
+  font-size: 0.52rem;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+#sheet-profile .sp-hex[hidden],
+#sheet-profile:not([data-mode='visitor']) .sp-hex {
+  display: none;
+}
+
+/* Short screens (320x568, 360x640): the air comes out first; every row stays at least 44px here
+   (the very shortest take 40px text lines further down: see SEVEN LINES ON THE SMALLEST SCREENS). */
+@media (max-height: 700px) {
+  #sheet-profile {
+    --sp-pad: 14px;
+    --sp-row: 44px;
+    /* THE HEADER'S OWN BUDGET. At 320px with Large text the row holds the 67.69px mark, the 81px
+       word and the 44px key in 272px, so 20px of header inset left only 7.8px of ink between the
+       mark and the "P". 14px puts the mark's left edge at 28px — still 16.9px clear of the corner
+       arc (the guard's floor) — and widens that ink gap to 13.8px. The 8px of top air is the same
+       corner rule vertically: the mark's corner measures 16.9px from the arc. */
+    --sp-edge: 14px;
+    padding-top: 8px;
+  }
+  #sheet-profile .sp-head {
+    min-height: 44px;
+  }
+  #sheet-profile .sp-head h2 {
+    font-size: 1.18rem;
+  }
+  #sheet-profile {
+    --sp-row-pad: 9px;
+  }
+}
+/* Landscape phones: the same face as a centred dialog (the shared `.sheet` wide rule), with the
+   five rows on one column and the air tightened. */
+@media (max-height: 520px) and (min-width: 560px) {
+  #sheet-profile {
+    --sp-pad: 18px;
+    padding-top: 12px;
+  }
+  #sheet-profile::before {
+    display: none;
+  }
+  #sheet-profile .sp-body {
+    max-width: 640px;
+    margin: 0 auto;
+  }
+  #sheet-profile .sp-head {
+    min-height: 44px;
+  }
+  #sheet-profile .sp-head h2 {
+    font-size: 1.2rem;
+  }
+  #sheet-profile {
+    --sp-row-pad: 7px;
+  }
+}
+
+/* One settings row. It used to end on a 1px rule; the rule is gone (owner, 2026-11-02) and the same
+   1px is padding, so every row and every control keeps the line it had. A label on the left and its
+   control on the right are the structure — no line is needed to say "next row". */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  gap: 12px;
+  padding-bottom: 1px;
+}
+/* A row must never push one of its options off the sheet (found 2026-10-17: with Large text on,
+   "Confirm moves" lost its Never button and "Step guidance" its Off button past the right edge on
+   a 390px and a 320px phone). The label keeps its line; when the pair no longer fits, the control
+   drops to a second line, right-aligned, instead of overflowing. Nothing is hidden or shrunk. */
+.row {
+  flex-wrap: wrap;
+}
+.row > span {
+  min-width: 0;
+}
+/* A SWITCH STAYS ON ITS LABEL'S LINE (0.9 polish, 2026-12-04): a long label ("Share anonymous usage
+   stats") pushed its switch onto a line of its own at 320px, under the words it answers. A switch
+   is small and fixed, so its label wraps inside the row instead and the switch keeps its place.
+   (The rows carry the class `switch-row`. Not `.row:has(> input[type='checkbox'])`: in Chrome that
+   selector made every card redraw re-check spans across the page, +23% style work in the effects
+   measurement; web/tests/settings-switch-row.test.ts keeps it out.) */
+.row.switch-row {
+  flex-wrap: nowrap;
+}
+.row.switch-row > span {
+  flex: 1 1 0;
+}
+.row > .seg,
+.row > .slider,
+.row > input {
+  margin-left: auto;
+}
+.row input[type='checkbox'] {
+  /* A SLIDE SWITCH (owner, 2026-12-13, detail 1 of the "Eight details"; it was a phone toggle: a
+     round dot in a pill that changed colour). A dark slot, a ridged cap that snaps across it, and
+     a lamp in the half the cap uncovers. The lamp and the cap's side say "on"; the slot itself
+     never changes. The lamp is the game's resting amber and does not follow the display's tone. */
+  appearance: none;
+  width: 52px;
+  height: 28px;
+  /* A checkbox keeps its browser's own outer margin, and the engines differ (3px in Chrome, 2px in
+     Safari). Named here, so a switch and a fader (ui/fader.css) end on the same line in both. */
+  margin-right: 3px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--c-bg) 35%, #000);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.9),
+    inset 0 -1px 0 rgba(242, 237, 228, 0.06),
+    0 1px 0 rgba(242, 237, 228, 0.04);
+  position: relative;
+  cursor: pointer;
+  flex: none;
+}
+.row input[type='checkbox']::before {
+  /* Off: the lamp dies away slowly, like a filament. Its halo is a fixed shadow; only opacity moves. */
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 8px;
+  width: 18px;
+  height: 12px;
+  border-radius: 3px;
+  background: #f5d8a4;
+  box-shadow: 0 0 8px rgba(255, 195, 104, 0.55);
+  opacity: 0.06;
+  transition: opacity 320ms ease-out;
+}
+.row input[type='checkbox']:checked::before {
+  /* On: it strikes once the cap has left it. */
+  opacity: 1;
+  transition: opacity 60ms linear 110ms;
+}
+.row input[type='checkbox']::after {
+  /* The cap seats with one small overshoot: a mechanical snap, approved in the demo. Surfaces
+     still never bounce (docs/INTERFACE-MOTION.md); this is a part of a control, not a surface. */
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 22px;
+  border-radius: 5px;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 4px) 6px 0 / 13px 100% no-repeat,
+    linear-gradient(color-mix(in srgb, var(--c-text) 96%, #000), color-mix(in srgb, var(--c-text) 76%, #000));
+  box-shadow:
+    inset 0 1px 0 rgba(242, 237, 228, 0.6),
+    0 2px 3px rgba(0, 0, 0, 0.7);
+  transition: transform var(--ix-open) cubic-bezier(0.3, 1.55, 0.55, 1);
+}
+.row input[type='checkbox']:checked::after {
+  transform: translateX(22px);
+}
+/* Reduce motion keeps the answer (the lamp, the cap's side) and never the movement. */
+.reduce-motion .row input[type='checkbox']::after {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .row input[type='checkbox']::after {
+    transition: none;
+  }
+}
+.test-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+#test-note {
+  margin: 6px 0 0;
+  min-height: 1.2em;
+}
+.seg {
+  display: flex;
+  border: 1.5px solid var(--c-line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.seg-btn {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.85rem;
+  /* The settings choices are tapped one after another: never arm double-tap zoom here. */
+  touch-action: manipulation;
+}
+.seg-btn.on {
+  background: var(--c-text);
+  color: var(--c-bg);
+}
+#restart-tutorial {
+  margin-top: 14px;
+}
+.settings-lab {
+  margin: 24px 0 10px;
+  scroll-margin-top: 58px;
+  border: 1px solid color-mix(in srgb, var(--c-text) 23%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--c-bg) 72%, var(--c-surface));
+  overflow: hidden;
+}
+.settings-lab > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 12px 16px;
+  cursor: pointer;
+}
+.settings-lab > summary::-webkit-details-marker { display: none; }
+.settings-lab > summary:focus-visible,
+.lab-categories button:focus-visible,
+.lab-card:focus-visible,
+.lab-actions button:focus-visible { outline: 2px solid var(--c-text); outline-offset: -3px; }
+.lab-sigil {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid color-mix(in srgb, var(--c-text) 34%, transparent);
+  border-radius: 12px;
+  color: var(--c-text);
+}
+.lab-sigil::before, .lab-sigil::after { content: ''; position: absolute; left: 11px; top: 18px; width: 16px; height: 2px; border-radius: 2px; background: currentColor; }
+.lab-sigil::after { transform: rotate(90deg); }
+.settings-lab > summary strong { display: block; font-size: 1.03rem; letter-spacing: .04em; }
+.settings-lab > summary small { display: block; color: var(--c-muted); font-size: .75rem; margin-top: 2px; }
+.lab-chevron { margin-left: auto; color: var(--c-muted); font-size: 22px; transition: transform .18s ease; }
+.settings-lab[open] .lab-chevron { transform: rotate(180deg); }
+.lab-inside { padding: 0 12px 14px; }
+.lab-inside > p:first-child { margin: 0 4px 16px; color: var(--c-muted); font-size: .82rem; line-height: 1.45; }
+.lab-categories { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 10px; }
+.lab-categories button {
+  min-height: 44px;
+  border: 1px solid color-mix(in srgb, var(--c-text) 17%, transparent);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--c-muted);
+  font: inherit;
+  font-size: .72rem;
+  cursor: pointer;
+}
+.lab-categories button[aria-pressed="true"] { background: color-mix(in srgb, var(--c-text) 13%, transparent); color: var(--c-text); border-color: color-mix(in srgb, var(--c-text) 40%, transparent); }
+.lab-cards { display: grid; gap: 6px; }
+.lab-card {
+  width: 100%;
+  min-height: 72px;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--c-text) 15%, transparent);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--c-surface) 74%, var(--c-bg));
+  color: var(--c-text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color .16s, background-color .16s, transform var(--dur-ack) var(--ease-standard);
+}
+.lab-card[aria-pressed="true"] { border-color: color-mix(in srgb, var(--c-text) 60%, transparent); background: color-mix(in srgb, var(--c-text) 11%, var(--c-bg)); }
+.lab-card-number { align-self: start; color: var(--c-muted); font: 600 .72rem/1.4 ui-monospace, SFMono-Regular, monospace; }
+.lab-card-copy strong { display: block; font-size: .88rem; font-weight: 650; }
+.lab-card-copy small { display: block; color: var(--c-muted); font-size: .75rem; line-height: 1.25; margin-top: 3px; }
+.lab-card-readout { color: var(--c-muted); font: 600 .61rem/1.4 ui-monospace, SFMono-Regular, monospace; letter-spacing: .04em; text-align: right; max-width: 84px; }
+.lab-card[aria-pressed="true"] .lab-card-readout { color: var(--c-text); }
+.lab-status { min-height: 1.3em; margin: 12px 4px 10px; color: var(--c-muted); font-size: .77rem; }
+.lab-actions { display: flex; gap: 8px; }
+.lab-actions button {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--c-text) 28%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c-text) 9%, transparent);
+  color: var(--c-text);
+  font: inherit;
+  font-size: .78rem;
+  cursor: pointer;
+}
+.lab-actions button:disabled { opacity: .38; cursor: default; }
+.lab-actions button span { margin-left: 8px; }
+@media (max-width: 380px) {
+  .lab-card { grid-template-columns: 24px minmax(0, 1fr); }
+  .lab-card-readout { grid-column: 2; max-width: none; text-align: left; }
+  .lab-categories button { font-size: .66rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lab-chevron, .lab-card { transition: none; }
+}
+.reduce-motion .lab-chevron, .reduce-motion .lab-card { transition: none; }
+.prose p {
+  margin: 10px 0;
+}
+.history {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 0.9rem;
+}
+/* No rule between steps: the numbered list and the extra air do the separation (owner, 2026-11-02). */
+.history li {
+  padding: 6px 0;
+}
+

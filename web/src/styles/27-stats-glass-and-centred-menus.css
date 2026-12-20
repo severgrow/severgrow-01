@@ -1,0 +1,608 @@
+/* ---------- the PLAY submenu's campaign caption ---------- */
+/* The progression is a caption UNDER the LEVEL <n> entry, never a heading and never a key of its
+   own (owner review, 2026-10-23: on the main menu it read as a separate "CAMPAIGN ... LEVEL 1"
+   mode competing with PLAY). The entry already says the level number, so this line says what the
+   entry cannot: how far through that level's chapter the player is. It is a machine read-out —
+   no frame, no fill, no tab stop — and it takes no motion of its own; only the submenu's surface
+   transition moves it into view. */
+#play-menu .play-readout {
+  /* The column's gap separates entries; the negative step tucks the caption to the key above, so
+     the pair reads as ONE entry while the next entry keeps the column's full rhythm. */
+  margin: -3px 0 0;
+  padding: 0 20px;
+  /* On the key's own centre line: the key's label is centred, so its caption is too (2026-10-31). */
+  text-align: center;
+  /* Readable at arm's length (2026-10-27): it was 0.56rem in the muted grey with 0.2em tracking —
+     about 9px — and read as texture rather than words. Still a quiet caption, one step down from the
+     key label, in the menu's own 62% cream. */
+  color: var(--fu-cream-62, var(--c-muted));
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  line-height: 1.35;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+/* PLAYER STATS in the profile (owner, 2026-10-23): the record against the computer as a compact
+   grid of tiles under the five identity lines — the same neutral digits and small tracked caps. */
+#sheet-profile .sp-play {
+  margin-top: 10px;
+  /* The 12px top pad plus the removed 1px rule: the record starts on exactly the line it did. */
+  padding-top: 13px;
+}
+#sheet-profile .sp-play[hidden] {
+  display: none;
+}
+#sheet-profile .sp-play-title {
+  margin: 0 0 10px;
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--c-muted);
+}
+#sheet-profile .sp-play-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+/* One record per row (owner, 2026-11-01): the row's word runs down its left edge, stretched to the
+   tiles' own height, so OFFLINE and ONLINE read as the label of the row rather than a fifth tile. */
+#sheet-profile .sp-play-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+#sheet-profile .sp-play-row + .sp-play-row {
+  /* The two records are separate facts, and the break is made by air alone (owner, 2026-11-02:
+     no interior rules). The removed 1px moved into the top pad, so the online tiles keep their
+     exact line on the plate. */
+  margin-top: 8px;
+  padding-top: 9px;
+}
+#sheet-profile .sp-play-side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  /* Bottom-to-top, the way a spine is set: the word ends where the tiles begin. */
+  transform: rotate(180deg);
+  font-family: var(--font-ui);
+  font-size: 0.5rem;
+  line-height: 1;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+#sheet-profile .sp-tile {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 60px;
+  /* 9px/5px, not 8px/4px: the removed 1px contour becomes air on every side, so the tile's
+     content box, its line wrapping and the record block's height all stay exactly as they were. */
+  padding: 9px 5px;
+  /* A tile is a block, not a divider: its edge used to be a 1px hairline. It is a neutral fill now
+     (the same 4% ink the pause plate's quiet keys use), so the three facts stay distinct on the
+     glass without drawing six lines across the sheet. */
+  border: 0;
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-text) 5%, transparent), color-mix(in srgb, var(--c-text) 2%, transparent));
+  text-align: center;
+}
+#sheet-profile .sp-tile dd {
+  max-width: 100%;
+  text-align: center;
+  font-size: 1.05rem;
+  line-height: 1.625rem;
+}
+#sheet-profile .sp-tile dt {
+  font-size: 0.55rem;
+  letter-spacing: var(--instrument-tracking);
+}
+/* THE COMPETITIVE NUMBER (owner, 2026-11-18: "make it look more important"): the best online Blitz
+   streak keeps the tile's shape and place, with a brighter fill, a larger value in full ink and a
+   label in full ink. No frame, no badge, no icon (docs/VISUAL-CONVENTIONS.md). */
+#sheet-profile .sp-tile.sp-tile-key { background: color-mix(in srgb, var(--c-gold) 11%, transparent); }
+#sheet-profile .sp-tile.sp-tile-key dd { font-size: 1.3rem; font-weight: var(--w-ui-medium, 500); color: var(--c-text); }
+#sheet-profile .sp-tile.sp-tile-key dt { color: var(--c-text); }
+/* SEVEN LINES ON THE SMALLEST SCREENS (2026-12-13). The Skin line (owner, 2026-12-03) made the
+   profile seven lines, and on the three smallest screens it ran over its plate and scrolled: 12px
+   at 320x568, 31px there with Large text, 28px on a phone held sideways. The lines are text: nothing
+   in them is pressed, so each gives up 4px here (44 -> 40) and the record sits a little closer. The
+   close key, the sheet's one control, keeps its 44px. web/e2e/menu-profile.ts measures the result. */
+@media (max-height: 600px) and (max-width: 559px) {
+  #sheet-profile {
+    --sp-row: 40px;
+    --sp-row-pad: 8px;
+  }
+  #sheet-profile .sp-play { margin-top: 4px; padding-top: 5px; }
+  #sheet-profile .sp-play-title { margin-bottom: 6px; }
+  #sheet-profile .sp-play-row + .sp-play-row { margin-top: 4px; padding-top: 4px; }
+}
+/* The old "Against the computer, on this device" note is gone on the owner's instruction
+   (2026-11-01): nothing takes its place, so the record ends on the online row. */
+/* Landscape phones: the identity lines and the record sit side by side, so nothing scrolls. */
+@media (max-height: 520px) and (min-width: 560px) {
+  #sheet-profile:has(.sp-play:not([hidden])) {
+    width: min(760px, 100% - 32px);
+  }
+  #sheet-profile:has(.sp-play:not([hidden])) .sp-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 20px;
+    max-width: none;
+  }
+  #sheet-profile .sp-play {
+    margin-top: 0;
+    padding-top: 6px;
+  }
+}
+/* The same seven lines on a phone held sideways (see the short upright rule above). */
+@media (max-height: 520px) and (min-width: 560px) {
+  #sheet-profile {
+    --sp-row: 40px;
+  }
+}
+
+/* THE FINISH PLATE ON DARK GLASS (owner, 2026-10-23: the end-of-game menu "kinda lame" — "dark glass
+   with the blurred, darkened game under it"; merge: "my look, keep their features"). The finish
+   plate above keeps its layout, lockup and timed reveal; its surface is the pause panel's glass,
+   and the veil (html.game-veiled) blurs and darkens the match behind it. A win draws one short line
+   of the display's own amber light under the title. */
+html.futasaku-product #gameover {
+  background: color-mix(in srgb, var(--c-bg) 22%, transparent);
+}
+html.futasaku-product #gameover .go-card {
+  background: var(--dark-glass);
+  -webkit-backdrop-filter: var(--dark-glass-blur);
+  backdrop-filter: var(--dark-glass-blur);
+  border-radius: calc(var(--radius) * 2);
+}
+/* The amber rule under a won title is GONE (owner, 2026-10-24: "remove the awkward line that
+   separates whatever's below"). It read as a divider between the lockup and the score, which this
+   plate does not need: the words are already the shape. Nothing replaces it — deleting the rule is
+   the change, so the title's own spacing carries the gap. */
+
+/* EVERY SUBMENU ON DARK GLASS (owner, 2026-10-23: "use glass style on all submenus"). Settings,
+   How to play, What happened, the profile, the Restart and campaign confirmations, the help
+   reference and the install invitation wear the pause panel's glass and float clear of the edges
+   on a phone, as the pause panel does. Whatever screen is behind an open sheet is blurred and
+   darkened (the match by html.game-veiled, a menu screen here), so the sheet reads as the one
+   thing on screen. Product channels only; the classic line keeps its bottom sheets. */
+html.futasaku-product .sheet {
+  background: var(--dark-glass);
+  -webkit-backdrop-filter: var(--dark-glass-blur);
+  backdrop-filter: var(--dark-glass-blur);
+}
+html.futasaku-product .sheet:not(#sheet-menu):not(.confirm-sheet) {
+  left: 10px;
+  right: 10px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  max-height: var(--window-max-h);
+  /* The corner is the family's, and only the family's (see the "NO FRAME" rule below): a floating
+     plate earns its edge clearance from `left/right/bottom`, never from a second, rounder corner.
+     This rule used to set `calc(var(--radius) * 2)` (32px at the product's 16px radius) and so beat
+     the family rule on specificity, which left every sheet except the pause plate with a corner the
+     pause plate and the challenge card did not share. */
+}
+/* A floating plate is not a bottom sheet: no grab handle. */
+html.futasaku-product .sheet::before {
+  display: none;
+}
+/* Wide screens centre every sheet as a dialog (the shared .sheet rule's own transform): the
+   floating edges give way to that centring there. */
+@media (min-width: 760px) and (min-aspect-ratio: 1/1), (orientation: landscape) and (max-height: 560px) {
+  html.futasaku-product .sheet:not(#sheet-menu):not(.confirm-sheet) {
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    max-height: var(--dialog-max-h);
+  }
+}
+/* Let reading and records use a desktop window without stretching the compact action dialogs. */
+@media (min-width: 1024px) and (pointer: fine) {
+  html.futasaku-product :is(#sheet-settings, #sheet-tutorial) { width: min(550px, 100% - 32px); }
+  html.futasaku-product #sheet-profile { width: min(540px, 100% - 32px); }
+  html.futasaku-product #sheet-history { width: min(590px, 100% - 32px); }
+  html.futasaku-product #sheet-howto { width: min(640px, 100% - 32px); }
+  html.futasaku-product #howto-body { max-width: 62ch; margin-inline: auto; }
+}
+html.futasaku-product :is(#howto-body, #sheet-history .history) {
+  font-family: var(--font-ui);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+/* The PLAY submenu and the practice difficulty list are submenus too: their column rests on the
+   same glass plate, so every menu below the main one reads as one family. */
+html.futasaku-product :is(#play-menu, #levels) .levels-inner {
+  padding: 14px 16px 18px;
+  background: var(--dark-glass);
+  -webkit-backdrop-filter: var(--dark-glass-blur);
+  backdrop-filter: var(--dark-glass-blur);
+  border-radius: calc(var(--radius) * 2);
+}
+
+/* NO FRAME AROUND THE GLASS (owner, 2026-10-23: "no frames around the glass ever — no contour
+   thing"). The glass is defined by its blur and its shade alone: no border, no edge highlight, no
+   hairline drawn along its top. This is the last word on every glass surface, so the older rules
+   above (the wide-screen dialog's frame, the finish plate's frame and entering hairline, the
+   confirmation plate's frame) cannot bring one back. */
+html.futasaku-product :is(.sheet, #sheet-menu, #gameover .go-card, #play-menu .levels-inner, #levels .levels-inner) {
+  border: 0;
+  /* Match Intel's own setup (owner, 2026-10-23: "same setup as the in-game Match Intel glass —
+     elegant"): its 15px corner and its soft drop shadow lifting the glass off the table. A shadow
+     is not a frame: nothing is drawn along the edge. */
+  border-radius: 15px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  color: #f0e9dc;
+}
+/* A sheet's title bar is part of the same glass, not a lighter band on top of it: it stays
+   see-through, and blurs whatever scrolls under it instead of covering it with a solid strip.
+   Only once something HAS scrolled under it (ui/sheet-head-glass.ts sets `data-under`): a blur
+   inside the sheet's own blur sees only the sheet, and at rest it laid the sheet's tint over itself
+   a second time, a darker hard-edged band in Chromium wherever the board behind was bright. */
+html.futasaku-product .sheet .sheet-head {
+  background: transparent;
+}
+html.futasaku-product .sheet[data-under='1'] .sheet-head {
+  -webkit-backdrop-filter: var(--dark-glass-blur);
+  backdrop-filter: var(--dark-glass-blur);
+}
+
+/* ---------- THE INSTALL INVITATION, AS A DIALOG ON THE GLASS ----------
+   Owner, 2026-10-24: "grow futasaku on ur home screen looks so cramped — that can never happen.
+   stretch the dark glass and blur background so it's nice".
+   It was the last bottom sheet in the game, and on a phone it showed why: 4px of air above a
+   title running the full width with the close key laid over the end of it, no measure, and on a
+   tablet it stretched into a 748px strip. It is now a centred plate with room on every side, a
+   readable measure, and the page behind it properly veiled. It wears the same glass family as the
+   pause panel and the challenge card; nothing here is a new surface style, it is the old one
+   finished. Placed after the sheet rules above so it has the last word on this one card. */
+html.futasaku-product #install-prompt {
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+           max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+/* A deeper blur and a darker shade than a sheet's own scrim: this is the one invitation that opens
+   over a finished game, so the glass has to be the only thing in focus. */
+html.futasaku-product #install-prompt > .install-prompt-scrim {
+  background: color-mix(in srgb, var(--c-bg) var(--invite-shade), transparent);
+  -webkit-backdrop-filter: var(--invite-veil);
+  backdrop-filter: var(--invite-veil);
+}
+html.futasaku-product #install-prompt > .install-sheet.sheet {
+  /* STATIC, not fixed: the container grid centres this card, so no viewport anchoring from the
+     bottom-sheet rules can pull it out of place. (Left over from the sheet family, those offsets
+     were the reason the card could hang off the top of a desktop window.) */
+  position: static;
+  /* The wide-screen dialog rule centres a sheet with `left/top: 50%` plus a -50% transform. The
+     grid below already centres this card, so that transform would shift it half its own size up
+     and to the left (a card hanging off the top of a desktop window). Offsets are inert on a static
+     box; the transform is not, so it is named here. */
+  inset: auto;
+  transform: none;
+  width: min(100%, 30rem);
+  max-height: 100%;
+  padding: 24px 24px 20px;
+  border-radius: 18px;
+  /* A plate lifted off the table, not a sheet sliding up: the arrival is the motion layer's
+     (enterSurface in logic/install.ts), so the bottom-sheet keyframe stands down. */
+  animation: none;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.34);
+}
+/* The title is a sentence, not a label: it sits on the card's own left edge like the list under
+   it, and only the close key's width is reserved at the right. Centring a two-line sentence over
+   left-aligned bullets was most of what read as cramped. */
+html.futasaku-product #install-prompt .sheet-head {
+  justify-content: flex-start;
+  padding: 0;
+}
+html.futasaku-product #install-prompt #install-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px 0 0;
+  text-align: left;
+  font-size: clamp(1.15rem, 4.6vw, 1.32rem);
+  line-height: 1.25;
+  /* A two-line sentence must not leave one word stranded on the second line — that orphan was the
+     "cramped" reading more than any measurement was. */
+  text-wrap: balance;
+}
+html.futasaku-product #install-prompt .sheet-head > .icon-only:last-child {
+  position: static;
+  translate: none;
+  flex: none;
+  margin: -6px -8px 0 0;
+}
+/* The body breathes: one gap scale for the list and the keys, and room under the title. */
+html.futasaku-product #install-prompt .sheet-body {
+  gap: 14px;
+  margin-top: 14px;
+}
+html.futasaku-product #install-prompt :is(.install-why, .install-steps) {
+  gap: 10px;
+  padding-left: 1.15rem;
+}
+html.futasaku-product #install-prompt :is(.install-why, .install-steps) li {
+  line-height: 1.45;
+}
+/* Both keys are the card's width: one clear primary, one quiet way out, and the "don't show
+   again" line under them as a text key. A stacked pair reads at a glance; a half-width pair in a
+   narrow measure does not. */
+html.futasaku-product #install-prompt .install-sheet .btn.primary.big,
+html.futasaku-product #install-prompt .install-sheet .btn.ghost {
+  width: 100%;
+}
+/* A short screen has less height than these words need (320x568, 360x640, a phone on its side).
+   The type steps down one size and the rhythm tightens, so the card stays a dialog with air around
+   it instead of filling the whole screen and scrolling. NO words are dropped and no touch target
+   shrinks: only the space between them does. */
+@media (max-height: 700px) {
+  html.futasaku-product #install-prompt > .install-sheet.sheet {
+    padding: 18px 18px 15px;
+  }
+  html.futasaku-product #install-prompt #install-title {
+    font-size: 1.08rem;
+    line-height: 1.22;
+  }
+  html.futasaku-product #install-prompt .sheet-body {
+    margin-top: 10px;
+    gap: 10px;
+  }
+  html.futasaku-product #install-prompt :is(.install-why, .install-steps) {
+    gap: 6px;
+    padding-left: 1rem;
+    font-size: 0.88rem;
+  }
+  html.futasaku-product #install-prompt :is(.install-why, .install-steps) li {
+    line-height: 1.3;
+  }
+}
+/* A phone on its side has less height than the card wants: keep it on the glass and let the body
+   scroll, never clip a key. */
+@media (orientation: landscape) and (max-height: 560px) {
+  html.futasaku-product #install-prompt > .install-sheet.sheet {
+    padding: 16px 18px;
+    max-height: calc(100dvh - 2 * max(10px, var(--safe-top), var(--safe-bottom)));
+    overflow-y: auto;
+  }
+  html.futasaku-product #install-prompt .sheet-body { margin-top: 10px; gap: 10px; }
+}
+
+/* A phone on its side (owner, 2026-10-24: "the tiniest margin above and below the board"): the
+   cards and controls stand on the right, centred, so nothing needs the home bar's strip at the
+   bottom; the board uses it, and keeps the same few pixels above as below. */
+@media (orientation: landscape) and (max-height: 560px) {
+  html.futasaku-product #game.screen {
+    padding-bottom: 0;
+  }
+}
+
+/* ONE TITLE PATTERN (owner, 2026-10-24: "check consistency in fonts used as header/title and
+   text — should always follow the same pattern"). Every title is the serif in normal case
+   ("Paused", "You lost", "Settings", "Territory"); a small section label is the mono in tracked
+   capitals ("SOUND AND FEEL", "LEVEL 12"); reading text is the mono in normal case. These are the
+   titles that had drifted: the finish and the ritual shouted in capitals, and four were set in mono. */
+html.futasaku-product :is(#gameover .go-title, #gameover .go-title .go-outcome, #lottery-title) {
+  text-transform: none;
+  letter-spacing: 0.005em;
+}
+html.futasaku-product :is(#online-world-title, #online-matched-title, .fb-glass h2, .acct-glass h2, .live-glass h2, .go-result-head h2,
+  .sheet:not(#sheet-menu):not(#sheet-profile) .sheet-head > h2) {
+  font-family: var(--font-display);
+  font-weight: var(--w-display, 700);
+  text-transform: none;
+  letter-spacing: 0.005em;
+  font-size: 1.25rem;
+}
+
+/* CENTRED MENUS (owner, 2026-10-24: "everything should be centered here and in any similar
+   menus"). The finish card: kicker, title, score, reason and every key sit on
+   the card's centre line; the won rule under the title centres with them. */
+html.futasaku-product #gameover .go-card,
+html.futasaku-product #gameover :is(.go-context, .go-title, .go-sub, .go-learned, .go-reason) {
+  text-align: center;
+}
+html.futasaku-product #gameover .go-score { justify-content: center; }
+html.futasaku-product #gameover .go-reason { margin-inline: auto; }
+html.futasaku-product #gameover .go-buttons .btn { justify-content: center; text-align: center; }
+html.futasaku-product #gameover :is(#go-highlights, #go-break, #go-stats) { text-align: center; }
+/* The pause panel's turn line centres in its pill, and every sheet's title sits on the centre
+   line with its close key at the right edge (Settings, Restart, Profile, How to play…). Rows that
+   pair a label with a control (a switch, a choice) keep the label left and the control right:
+   that is a form, not a menu. */
+html.futasaku-product #sheet-menu .gm-turn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  justify-items: center; text-align: center;
+  /* No frame around the turn line (owner, 2026-10-24): the words alone, in their colour. */
+  border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0; min-width: 0;
+}
+html.futasaku-product .sheet .sheet-head { position: sticky; justify-content: center; }
+html.futasaku-product .sheet .sheet-head > h2 {
+  flex: 1; min-width: 0; text-align: center; padding-inline: 44px;
+  white-space: normal; overflow-wrap: anywhere; text-wrap: balance;
+}
+/* On the title's line (Steam pass D5, owner 2026-12-16: "everything looks intentional"): the head
+   keeps 6px of air above its title, so the head's middle is 3px above the title's and a key centred
+   on the head sat high. It centres on the title. */
+html.futasaku-product .sheet .sheet-head > .icon-only:last-child { position: absolute; right: 0; top: calc(50% + 3px); translate: 0 -50%; }
+/* Calm, legible settings glass: a lit key behind the sheet must not become a bright stripe
+   through the comfort controls. Keep the shared frameless surface and its organic shadow. */
+/* The Tutorial sheet opens FROM Settings and gets the same dense glass (2026-10-27): at the shared
+   42% glass the menu's cream PLAY key smeared through as a light band behind the level numbers. */
+html.futasaku-product #sheet-tutorial {
+  background: rgba(8, 10, 10, 0.88);
+}
+html.futasaku-product #sheet-settings {
+  background: rgba(8, 10, 10, 0.88);
+  scrollbar-width: thin;
+  scrollbar-color: var(--fu-cream-22) transparent;
+  scroll-padding-top: 52px;
+}
+html.futasaku-product #sheet-settings .sheet-head {
+  z-index: 2;
+  background: rgba(8, 10, 10, 0.96);
+  min-height: 44px;
+}
+/* A cut row must never read as the whole row (owner, 2026-10-26). The Account group makes the sheet
+   taller than a 320x568 screen, so the bottom edge gets a soft fade and a thin, always-drawn
+   scrollbar. The fade is a sticky child of the scroll container: it covers the last pixels of the
+   viewport and travels out of the way only when the sheet is actually at its end (main.ts sets
+   `data-scroll`). No row is hidden by it — a whole row still scrolls into view. */
+html.futasaku-product #sheet-settings .sheet-fade {
+  position: sticky;
+  bottom: calc(-1 * max(18px, env(safe-area-inset-bottom)));
+  display: block;
+  height: 18px;
+  margin-top: -18px;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(to bottom, rgba(8, 10, 10, 0), rgba(8, 10, 10, 0.72));
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+html.futasaku-product #sheet-settings[data-scroll='1'] .sheet-fade { opacity: 1; }
+/* The thin scrollbar, drawn rather than left to the OS overlay: a visible thumb is the second,
+   unambiguous cue that the plate continues. */
+html.futasaku-product #sheet-settings::-webkit-scrollbar { width: 4px; }
+html.futasaku-product #sheet-settings::-webkit-scrollbar-track { background: transparent; }
+html.futasaku-product #sheet-settings::-webkit-scrollbar-thumb {
+  background: rgba(240, 233, 220, 0.24);
+  border-radius: 2px;
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  /* Short portrait phone: give the rows back the group gaps and headings, never a 44px target. */
+  html.futasaku-product #sheet-settings .sheet-body.stack { gap: 6px; }
+  html.futasaku-product #sheet-settings h3 { margin: 10px 0 4px; }
+}
+/* Spend less space on group gaps when a phone is sideways; never shrink the 44px targets.
+   The sheet remains scrollable for account controls, zoom and exceptionally short windows. */
+@media (orientation: landscape) and (max-height: 560px) {
+  html.futasaku-product #sheet-settings .sheet-body.stack { gap: 0; }
+  html.futasaku-product #sheet-settings h3 { margin: 4px 0 2px; }
+  html.futasaku-product #sheet-settings .row { min-height: 44px; padding-block: 2px; }
+  html.futasaku-product #sheet-settings .thumb-settings-last { margin-top: 0; }
+}
+/* A phone on its side, where the Tutorial row pushed the Hand side pair past the plate's bottom
+   edge (settings-visual, 844x390: content ended 27px below the plate, so the control only existed
+   inside a hidden scroll area). The space comes from the plate's inner padding and one group
+   heading — never from a 44px target. "Phone" labels a group of exactly one row, and that row
+   says "Hand side" itself, so the heading is pure overhead at this height. */
+@media (orientation: landscape) and (max-height: 470px) {
+  html.futasaku-product #sheet-settings {
+    padding-block: 2px max(10px, env(safe-area-inset-bottom));
+    /* SOUND IS BACK IN SETTINGS (owner, 2026-12-02: "Sound on for players"): one more 44px row, and at
+       844x390 the Hand side pair ended 12px below the plate again. The space comes from the empty
+       margin around the plate (16px above and below becomes 8px), never from a target. */
+  }
+  /* (the same weight as the shared dialog rule that sets `100dvh - 32px`, and after it) */
+  html.futasaku-product #sheet-settings.sheet:not(#sheet-menu):not(.confirm-sheet) { max-height: calc(100dvh - 2 * max(8px, var(--safe-top), var(--safe-bottom))); }
+  /* Every row in this sheet already names itself ("Sound", "Large text", "Hand side"), so the
+     group headings are pure overhead at 390px tall. Dropping them is what makes the whole plate
+     fit without a scroll, and it takes nothing from any control. */
+  html.futasaku-product #sheet-settings h3 { display: none; }
+}
+/* MUSIC IS LIVE (owner, 2026-12-13: "Yes put music live"): one more row in the Sound group, and on
+   the two shortest screens the Hand side pair ended under the plate's bottom edge again
+   (settings-visual: 38px at 844x390, 32px at 320x568 with Large text). No space is left to take
+   from margins on a phone held sideways, so there Sound and Music share one line: two faders side
+   by side, on a plate 40px wider so both names fit with Large text. Where there is no Music row
+   the Sound row keeps the whole line. Never from a 44px target. */
+@media (orientation: landscape) and (max-height: 470px) {
+  html.futasaku-product #sheet-settings { width: min(500px, 100% - 32px); }
+  html.futasaku-product #sheet-settings #sound-settings { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+  html.futasaku-product #sheet-settings #sound-settings > #sound-fader-row:last-of-type { grid-column: 1 / -1; }
+}
+/* A short upright phone (320x568): the same reasoning as sideways, one step milder. "Phone" labels
+   a group of exactly one row, and that row says "Hand side" itself, so that heading goes; the other
+   headings sit a little closer. Every row keeps its height. */
+@media (orientation: portrait) and (max-height: 600px) {
+  html.futasaku-product #sheet-settings h3 { margin: 6px 0 2px; }
+  html.futasaku-product #sheet-settings .thumb-settings-last > h3 { display: none; }
+}
+
+/* THE BOARD WINDOW (owner, 2026-11-12): the planet window's frame, light and size, holding the final
+   board RESULT shows. The board is centred and fitted inside the window's head and foot bands. */
+.go-boardview-surface { background: #0e0f10; }
+.go-boardview-board {
+  position: absolute; inset: 34px 14px 14px; margin: 0;
+  display: grid; place-items: center; min-height: 0;
+  /* ONE CELL THE SIZE OF THE WINDOW (0.9 polish, 2026-12-04). The grid's row used to size itself to
+     the board, so on a short window the board grew past it and the window's edge cut it off (7px at
+     320x568, half the board on a landscape phone). Sized to the window, the board is fitted into it. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.go-boardview-board .go-harvest-svg { width: 100%; height: 100%; max-height: 100%; overflow: visible; }
+/* The board window's head is the planet window's head (online/endgame-planet.ts injects those rules
+   only when a planet mounts, so the board window carries its own copy of the same values). */
+#go-boardview .go-world-head {
+  position: absolute; z-index: 2; inset: 0 0 auto 0; display: flex; align-items: center;
+  justify-content: space-between; gap: 8px;
+  padding: 9px var(--go-gutter, 14px); pointer-events: none;
+  background: linear-gradient(to bottom, #0b0d0cf2 0%, #0b0d0c9c 58%, #0b0d0c00 100%);
+}
+#go-boardview .go-world-title {
+  font-family: var(--font-ui); font-size: .58rem; letter-spacing: .22em; text-transform: uppercase;
+  color: #e8ddc5a6;
+}
+#go-boardview .go-world-surface { position: relative; overflow: hidden; isolation: isolate; height: 100%; border-radius: 13px; }
+
+/* The top card's emblem in parts while the kanji rises (player/ritual-emblem.ts): the emblem-less back,
+   then ring, tree and kanji on the painted emblem's own box (43,82 169×192 on the 256×356 back). */
+.ritual-emblem {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-size: 100% 100%;
+  pointer-events: none;
+  opacity: 0;
+}
+.ritual-emblem > span {
+  position: absolute;
+  left: 16.797%;
+  top: 23.034%;
+  width: 66.016%;
+  height: 53.933%;
+}
+.ritual-emblem > .ritual-emblem-ripple { opacity: 0; }
+.ritual-emblem > span > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Brief acknowledgement on the menu and on the existing lesson Replay controls. */
+#lesson-save-notice {
+  position: absolute;
+  z-index: 1;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(8, 10, 10, .88);
+  color: var(--c-text);
+  font: 400 .75rem/1.35 var(--font-ui);
+  text-align: center;
+  pointer-events: none;
+}
+html[data-lesson] #futa04-actions #tool-undo.lesson-replay-nudge,
+html[data-lesson] #tool-replay.lesson-replay-nudge {
+  color: var(--fa-light);
+  opacity: 1 !important;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--fa-light) 32%, transparent);
+}

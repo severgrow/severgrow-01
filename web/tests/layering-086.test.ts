@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { S, SQ3 } from '../src/ui/geom.js';
 import { GOLD_FRAME_SCALE, goldFrameSize } from '../src/ui/goldframe-geometry.js';
+import { styleSource } from './helpers/style-source.js';
 
 // The board and the piles are drawn, not computed, so these are the invariants the owner's
 // 2026-11-14 report ("cards still look trimmed", "on draw pile the corners look wrong", "random
@@ -63,7 +64,7 @@ describe('board and dock layering, 0.86 fixes', () => {
   });
 
   it('keeps the hand fan inside its row and every card’s own centre its own', () => {
-    const css = read('style.css');
+    const css = styleSource();
     // The clamp the owner's 2026-11-14 report asked for ("cards still look trimmed"): the overlap
     // is measured against the hand's own box and the hand's real card count, so a full hand cannot
     // run out of its slot and off the screen.
@@ -86,7 +87,7 @@ describe('board and dock layering, 0.86 fixes', () => {
     // peeking out of the pile is the reported bug. Every layer is now the printed back, fanned by
     // ui/card-stack.ts, and the layers still sit behind the face inside the card box's stacking
     // context. web/e2e/futa04-pile-back.ts measures the computed styles and the painted pixels.
-    const css = read('style.css');
+    const css = styleSource();
     const slabs = /\.pile-stack::before,\s*\.pile-stack::after \{[^}]*content: '[^']*'[^}]*z-index: -1;[^}]*\}/s.exec(css);
     expect(slabs, 'the layer rule carries z-index: -1').not.toBeNull();
     // The negative layer needs its own stacking context to stay inside the card box.

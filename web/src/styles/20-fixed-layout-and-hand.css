@@ -1,0 +1,686 @@
+/* =====================================================================
+   UI OVERHAUL, items 1-2: one fixed layout from web/src/logic/layout.ts
+   (the dock never changes height; the board fits everything above it)
+   ===================================================================== */
+#safe-probe {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.game {
+  grid-template-rows: var(--hud-h, 48px) var(--race-h, 8px) minmax(0, 1fr);
+}
+.game > .hud {
+  grid-row: 1;
+  height: var(--hud-h, 48px);
+  padding-block: 0;
+  /* CLICK-THROUGH. The header row is text over the top edge of the board, and on a short phone the
+     board's top tiles rise under it (owner, 2026-10-14: "it still should be okay to tap the board
+     even if some of the text is on top of it"). Its words and scores are not controls, so a tap
+     there must reach the board beneath; every real control in the row takes its taps back below. */
+  pointer-events: none;
+}
+.game > .hud > button {
+  pointer-events: auto;
+}
+.game > .race {
+  grid-row: 2;
+}
+.game > .play {
+  grid-row: 3;
+}
+.play {
+  grid-template-rows: minmax(0, 1fr) var(--dock-h, 360px);
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  gap: 0;
+}
+.board-wrap {
+  margin: 0 8px;
+}
+/* the score race strip (item 14 fills it) */
+.race {
+  position: relative;
+  height: var(--race-h, 8px);
+}
+/* the dock: five fixed rows, top to bottom */
+.dock {
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--row-forecast, 56px) var(--row-table, 72px) var(--row-hand, 118px);
+  gap: 0;
+  height: var(--dock-h, 360px);
+  box-sizing: border-box;
+  padding: 0 0 calc(8px + env(safe-area-inset-bottom));
+  overflow: visible;
+  justify-content: stretch;
+}
+.dock > * {
+  min-height: 0;
+}
+/* the hint line: always one line, never changes the dock */
+.hint-line {
+  margin: 0;
+  padding: 0 16px;
+  line-height: 1.3;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--c-muted);
+}
+/* the forecast slot: always reserved; the confirm bar fills it when there is something to confirm */
+.forecast-slot {
+  position: relative;
+  padding: 4px 12px;
+}
+.forecast-slot > .confirm {
+  position: absolute;
+  inset: 4px 12px;
+  flex-wrap: nowrap;
+  padding: 0 8px 0 12px;
+  border-width: 1px;
+}
+.forecast-slot .confirm-text {
+  overflow: hidden;
+}
+.forecast-slot .result-chip,
+.forecast-slot .warn {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.85rem;
+}
+.forecast-slot .confirm-buttons .btn {
+  min-height: 40px;
+  height: 40px;
+}
+/* piles and moves: one fixed row */
+.dock > .table-row {
+  height: var(--row-table, 64px);
+  padding: 0 12px;
+  gap: 10px;
+}
+.dock .pile-card {
+  width: calc((var(--row-table, 64px) - 16px) / 1.38);
+  height: calc(var(--row-table, 64px) - 16px);
+}
+.dock .pile {
+  min-width: 48px;
+  gap: 2px;
+}
+.dock .pile-label {
+  font-size: 0.62rem;
+}
+.dock .pile-hint {
+  display: none;
+}
+.dock .moves {
+  min-height: 0;
+  max-height: var(--row-table, 64px);
+  /* v0.7: visible, so the list of Bloom choices can open upward over the message row */
+  overflow: visible;
+  align-content: center;
+}
+/* the hand: each card shows at least --slice px, a gentle fan */
+.dock .hand-row > .hand {
+  height: var(--row-hand, 118px);
+  padding-top: 4px; /* Step 3: the hand row is the card plus 16px (the fan's arc and a lift fit) */
+  box-sizing: border-box;
+}
+.dock .hand-row > .hand .card {
+  /* THE FAN NEVER LEAVES THE HAND'S OWN SLOT (owner, 2026-11-14: "cards still look trimmed ... the
+     rightmost card seems clipped at the right side"). The slice the layout hands down is measured
+     from the whole SCREEN width, but this row spends 4px + 28px on each side on the Undo and Sort
+     slots, so a full hand was ~28px wider than the box it sits in: the outer cards ran out under
+     those buttons (which sit above them) and the last card's rotated corner ran out of the screen —
+     which is exactly what "trimmed" looks like. The base `.hand .card` rule always clamped the
+     overlap to its container; the dock's own rule had dropped that clamp. Restored here, with the
+     fan's own corner overhang (a card half-height times sin(tilt) ~ 6px a side) kept clear.
+
+     ...AND A CARD'S OWN CENTRE MUST STAY ITS OWN (0.86, measured). The clamp above is the whole
+     overlap budget, and it used to be able to squeeze the fan below HALF a card per card: with the
+     0.86 card sizes (72x102 / 84x119 / 167x237) the step fell to 36-38px against 37-42px card
+     halves (and to 54px against 83.5 on a 1920 screen, from a stale --slice), so the next card's
+     rotated face covered this card's centre — Playwright's click on card 13 was intercepted by card
+     15, and elementFromPoint(centre) returned the neighbour on every card but the last. The
+     overlap is the design (a fanned hand) but it may never eat a card past its midpoint; the max()
+     below is that floor, with 2px of rim for the neighbour's rotated left edge (measured: the
+     centre only clears at ~47-49% of a card, and removing the tilt does not help — the overlap,
+     not the rotation, is what covers it). It is a *floor* only: a hand with room still spreads by
+     --slice, and the fan stays inside the hand row (a full hand asks for at most 392px of the
+     410-420px row at 1280/1440, and 347px of 382 on a 390px phone). */
+  margin-left: max(
+    calc(2px - var(--cw) / 2),
+    min(calc(var(--slice, 40px) - var(--cw)), calc((100% - 14px - var(--n) * var(--cw)) / max(var(--n) - 1, 1)))
+  );
+}
+.dock .hand-row > .hand .card:first-child {
+  margin-left: 0;
+}
+/* coach and first-time tips float above the dock, over the board's lower edge */
+.dock-overlays {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(100% + 6px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 4;
+}
+.dock-overlays > * {
+  pointer-events: auto;
+}
+/* wide screens: board on the left, the dock as a column on the right */
+html[data-layout='side'] .play {
+  grid-template-columns: minmax(0, 1fr) var(--dock-w, 380px);
+  grid-template-rows: minmax(0, 1fr);
+  /* the same margins as the layout's zones (logic/layout.ts) */
+  gap: var(--board-margin, 4px);
+  padding: 0 var(--board-margin, 4px) var(--board-margin, 4px);
+}
+html[data-layout='side'] .board-wrap {
+  margin: 0;
+}
+html[data-layout='side'] .dock {
+  align-self: center;
+  /* v0.8.1: air between the hint, the piles and the hand (SIDE_GAP in logic/layout.ts) */
+  row-gap: 20px;
+}
+/* and a clear gap between the deck and the throw pile */
+html[data-layout='side'] .dock .piles {
+  gap: 24px;
+}
+html[data-layout='side'] .dock-overlays {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+
+/* ---- overhaul item 3: the hand ---- */
+.dock .card {
+  padding: 5px 3px 8px;
+}
+.dock .c-num {
+  font-size: calc(var(--cw) * 0.36);
+  padding-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.dock .c-suit svg {
+  width: calc(var(--cw) * 0.42);
+  height: calc(var(--cw) * 0.42);
+}
+/* lift with a small spring; others stay legible */
+.dock .hand-row > .hand .card {
+  transform: perspective(500px) rotate(var(--rot, 0deg)) translateY(var(--dy, 0px)) rotateY(var(--tilt-x, 0deg)) rotateX(var(--tilt-y, 0deg));
+  /* NO `filter` here (documented invariant): the card is the element that lifts, and a filter on an
+     animating node re-rasterises it every frame. The dimmed card below reaches its state with
+     opacity alone. */
+  transition: transform var(--dur-quick) var(--ease-settle), opacity var(--dur-quick) var(--ease-settle), translate var(--dur-quick) var(--ease-settle);
+}
+.dock .hand-row > .hand .card.lifted {
+  transform: perspective(500px) rotate(var(--rot, 0deg)) translateY(calc(var(--dy, 0px) - var(--lift, 18px))) scale(1.04);
+}
+.dock .hand-row > .hand .card.dim {
+  opacity: 0.7;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dock .hand-row > .hand .card:not(.lifted):hover {
+    transform: perspective(500px) rotate(var(--rot, 0deg)) translateY(calc(var(--dy, 0px) - 6px)) rotateY(var(--tilt-x, 0deg)) rotateX(var(--tilt-y, 0deg));
+    z-index: 3;
+  }
+}
+/* Quiet bloom hint: only groups the engine says can bloom right now. */
+.dock .hand-row > .hand .card.bloom-hint {
+  box-shadow: inset 0 -1.5px 0 rgba(232, 221, 201, 0.45);
+  opacity: 1;
+  transition: box-shadow var(--dur-quick) ease, opacity var(--dur-quick) ease;
+}
+.reduce-motion .dock .hand-row > .hand .card.bloom-hint { transition: none; }
+/* LESSON: the suggested card is genuinely lifted out of the fan — raised above its neighbours,
+   a touch larger, one clean drop shadow and a soft halo for air. translate/scale are independent
+   of the fan's transform, so the arc's rotation, tilt and baseline rhythm are untouched; the card
+   stays the same button (tap to pick, still throwable). The class is dropped as soon as the beat
+   moves on, so no card can stay lifted. */
+.hand .card.tutorial-target-card {
+  translate: 0 -22px;
+  scale: 1.06;
+  z-index: 4;
+  box-shadow:
+    inset 1px 1px 0 color-mix(in srgb, var(--m-rimLight) calc(var(--m-rim, .3) * 60%), transparent),
+    inset -1px -1.5px 0 color-mix(in srgb, #000 calc(var(--m-rim, .3) * 90%), transparent),
+    0 16px 26px -12px color-mix(in srgb, #000 88%, transparent),
+    0 2px 6px -2px color-mix(in srgb, #000 55%, transparent),
+    0 0 20px rgba(233,216,173,.14);
+  transition:
+    transform var(--dur-quick) var(--ease-settle),
+    translate var(--dur-quick) var(--ease-settle),
+    scale var(--dur-quick) var(--ease-settle),
+    box-shadow var(--dur-quick) ease,
+    opacity var(--dur-quick);
+}
+/* Picked for a throw as well: the fan's own lift already raises it; do not double the scale. */
+.hand .card.tutorial-target-card.lifted { translate: 0 -8px; scale: 1; }
+.reduce-motion .hand .card.tutorial-target-card { transition: none; }
+/* Tutorial chapter picker — above the play screen, not inside the hidden menu. */
+#tutorial-chapter-menu {
+  position: fixed; inset: 12px; z-index: 60; overflow: auto; padding: 16px;
+  border-radius: 15px; border: 1px solid rgba(214, 204, 177, 0.18);
+  background: rgba(8, 10, 10, 0.92); color: #f0e9dc;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+  -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
+}
+#tutorial-chapter-menu h2 { margin: 0 0 12px; font: 400 17px/1.25 var(--font-ui, 'Fragment Mono', ui-monospace, monospace); letter-spacing: .04em; }
+#tutorial-chapter-menu .menu-btn { display: block; width: 100%; margin: 0 0 8px; min-height: 44px; text-align: left; }
+/* cards of one combo share a small bracket: a thicker, coloured bottom edge */
+.dock .hand-row > .hand .card[data-combo] {
+  border-bottom: 3.5px solid var(--combo-c, var(--c-accent));
+}
+.dock .hand-row > .hand .card[data-combo='1'] {
+  --combo-c: var(--c-gold);
+}
+.dock .hand-row > .hand .card[data-combo='2'] {
+  --combo-c: var(--c-text);
+}
+.reduce-motion .dock .hand-row > .hand .card {
+  transition: none;
+  animation: none;
+}
+/* the Sort button: a quiet pill at the hand's top right, never moving anything */
+.hand-sort {
+  position: absolute;
+  right: 12px;
+  bottom: calc(var(--row-hand, 140px) + 8px - 26px);
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--c-line);
+  background: var(--c-bg);
+  color: var(--c-muted);
+  font: inherit;
+  font-size: 0.7rem;
+  cursor: pointer;
+  z-index: 3;
+}
+.hand-sort::before {
+  content: '⇅ ';
+}
+.hand-sort::after {
+  content: '';
+  position: absolute;
+  inset: -11px -6px;
+}
+
+/* phones: the board sits just above the dock; spare height becomes headroom at the top */
+/* Positioning pass: the board's area is exactly the layout's zone (logic/layout.ts): the same
+   side margin, no extra padding (the old 6px at the bottom lifted the board 3px) */
+html[data-layout='stack'] .board-wrap {
+  margin: 0 var(--board-margin, 4px);
+}
+
+/* ---- overhaul item 7: calm legal-hex highlights ----
+   a soft tint and a thin edge, brighter as the finger or mouse comes near (--near 0..1,
+   set from the pointer); everything else dims a little; no neon, no constant breathing */
+.target {
+  fill: var(--c-you);
+  fill-opacity: calc(0.07 + var(--near, 0) * 0.22);
+  stroke-width: 1;
+  stroke-opacity: calc(0.42 + var(--near, 0) * 0.55);
+  animation: target-in var(--dur-quick) ease-out both;
+  transition: fill-opacity var(--ix-press) linear, stroke-opacity var(--ix-press) linear;
+}
+.target.kind-strengthen {
+  stroke-width: 1.8;
+}
+.target.kind-replace {
+  stroke-dasharray: 4 3;
+}
+.dim {
+  opacity: 0.34;
+}
+.reduce-motion .target {
+  animation: none;
+  transition: none;
+}
+/* overhaul item 8: the forecast bar's risk line (icons + short text, one row; the bar never grows) */
+.forecast-slot .confirm-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  gap: 2px;
+}
+.forecast-slot .risks {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  color: var(--c-danger);
+}
+.forecast-slot .risks[hidden] {
+  display: none;
+}
+.forecast-slot .risk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.forecast-slot .risk + .risk {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.forecast-slot .risk-icon {
+  font-size: 0.9rem;
+  line-height: 1;
+}
+/* overhaul item 10: previews in real materials. Translucent moss that breathes; over an
+   opponent tile the lava glows through; the veins it would grow; distinct "−N" marks. */
+.ghost .ghost-tile,
+.draw-ghost .ghost-tile {
+  fill: color-mix(in srgb, var(--c-you) 70%, var(--c-moss, var(--c-you)));
+  fill-opacity: 0.5;
+  stroke-dasharray: none;
+  stroke-width: 1.4;
+  stroke-opacity: 0.85;
+  animation: ghost-breathe 1.8s ease-in-out infinite;
+}
+/* A hex the player has just painted clicks once, the same small land as a placed tile, then stays
+   still. Kept ghosts do not get .arrive again, and they keep the quiet breathe below. */
+@keyframes ghost-click {
+  from { opacity: 0; transform: scale(0.86); }
+  72% { opacity: 1; transform: scale(1.02); }
+  90% { opacity: 1; transform: translateY(1px) scale(1); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.draw-ghost.arrive {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ghost-click var(--dur-move) var(--ease-spring) both;
+}
+.draw-ghost.arrive .ghost-tile {
+  animation: none;
+}
+.ghost.replaces .ghost-tile {
+  fill: color-mix(in srgb, var(--c-you) 55%, var(--c-bot));
+  stroke: var(--c-bot);
+}
+@keyframes ghost-breathe {
+  50% {
+    fill-opacity: 0.32;
+  }
+}
+.ghost-num {
+  font-size: 17px;
+  paint-order: stroke;
+  stroke: var(--c-bg);
+  stroke-width: 2.5px;
+  stroke-opacity: 0.6;
+}
+.ghost-vein {
+  fill: none;
+  stroke: var(--c-you);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-opacity: 0.7;
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: ghost-vein-in 0.35s ease-out forwards;
+}
+@keyframes ghost-vein-in {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.badge.at-risk .badge-bg {
+  fill: var(--c-danger);
+}
+.badge.at-risk .badge-ring {
+  stroke-dasharray: 2 3;
+  animation: none;
+}
+.badge.cut-gain .badge-bg {
+  fill: var(--c-gold, var(--c-accent));
+}
+.badge.cut-gain .badge-ring {
+  stroke: var(--c-gold, var(--c-accent));
+  stroke-dasharray: none;
+  animation: none;
+  stroke-opacity: 0.6;
+}
+.reduce-motion .ghost .ghost-tile,
+.reduce-motion .draw-ghost .ghost-tile,
+.reduce-motion .draw-ghost.arrive,
+.reduce-motion .draw-ghost.arrive .ghost-tile {
+  animation: none;
+}
+.reduce-motion .ghost-vein {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+/* overhaul item 6: piles. 48px+ targets, a stack as thick as the pile, the count beside the
+   label (clear of the art), the last card alone. */
+.dock .pile {
+  min-width: 52px;
+  min-height: 48px;
+}
+.pile-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 1;
+}
+.dock .pile-meta .pile-count,
+.pile-meta .pile-count {
+  position: static;
+  min-width: 0;
+  padding: 1px 5px;
+  font-size: 0.66rem;
+  background: color-mix(in srgb, var(--c-text) 85%, transparent);
+}
+#discard .pile-meta .pile-count {
+  top: auto;
+}
+.pile[data-layers] .pile-stack,
+.pile[data-layers] .pile-top.card {
+  transition: box-shadow var(--dur-consequence);
+}
+.pile[data-layers='0'] .pile-stack {
+  opacity: 0.25;
+  border-style: dashed;
+  background: none;
+}
+.pile[data-layers='0'] .pile-stack::before,
+.pile[data-layers='0'] .pile-stack::after,
+.pile[data-layers='1'] .pile-stack::before,
+.pile[data-layers='1'] .pile-stack::after {
+  display: none;
+}
+.pile[data-layers='2'] .pile-stack::before {
+  display: none;
+}
+/* The DRAW pile's thickness is the fan those layers draw (player/cards.ts), never a hard offset
+   shadow: a `0 0 0`/`2px 2px 0` edge is the "extra frame" the owner banned on a card. The two rules
+   below belong to the THROW pile's face-up top card, which has no `.pile-stack` layers to fan and is
+   not part of this change. */
+.pile[data-layers='3'] .pile-top.card {
+  box-shadow: 2px 2px 0 -0.5px var(--c-surface), 2px 2px 0 0.5px var(--c-line);
+}
+.pile[data-layers='4'] .pile-top.card {
+  box-shadow: 2px 2px 0 -0.5px var(--c-surface), 2px 2px 0 0.5px var(--c-line), 4px 4px 0 -0.5px var(--c-surface), 4px 4px 0 0.5px var(--c-line);
+}
+#deck[data-count='last'] .pile-stack {
+  border-color: var(--c-gold, var(--c-accent));
+  box-shadow: 0 0 10px -2px color-mix(in srgb, var(--c-gold, var(--c-accent)) 60%, transparent);
+}
+#deck[data-count='last'] .pile-label {
+  color: var(--c-gold, var(--c-accent));
+}
+/* The coach and the first-time tips sit over the dock's hint and forecast rows (never over
+   the board, the piles or the hand), in a compact form. While a Confirm bar is up
+   they shrink to one line over the hint row, so Confirm stays reachable. One at a time. */
+.dock-overlays,
+html[data-layout='side'] .dock-overlays {
+  top: 0;
+  bottom: auto;
+  left: 8px;
+  right: 8px;
+  height: var(--row-forecast, 56px);
+  justify-content: flex-start;
+}
+.dock.confirming .dock-overlays {
+  /* the forecast bar owns the message row while a move waits for Confirm */
+  display: none;
+}
+.dock-overlays > .coach,
+.dock-overlays > .first-tip {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 6px 10px;
+  box-shadow: 0 8px 24px -8px color-mix(in srgb, #000 80%, transparent);
+}
+#coach:not([hidden]) ~ #first-tip {
+  display: none;
+}
+.dock-overlays > .coach:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 6px;
+}
+.dock-overlays .coach-head {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.dock-overlays .coach-head > .i,
+.dock-overlays .coach-head > b {
+  display: none;
+}
+.dock-overlays .coach-head .icon-only.small {
+  width: 32px;
+  height: 32px;
+}
+.dock-overlays #coach-advice,
+.dock-overlays #coach-summary {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.dock-overlays .coach-main {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dock.confirming .dock-overlays .coach-main {
+  margin: 0;
+}
+.dock.confirming .dock-overlays .coach-head .icon-only.small {
+  width: 20px;
+  height: 20px;
+}
+.dock-overlays .tip {
+  display: none;
+}
+.dock-overlays #coach-why {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+}
+.dock-overlays .coach-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.dock-overlays .coach-actions .btn {
+  min-height: 32px;
+}
+/* the tip's "Got it" sits beside the text, never scrolled out of the box */
+.dock-overlays > .first-tip:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: center;
+}
+.dock-overlays > .first-tip > :not(#first-tip-ok) {
+  grid-column: 1;
+}
+.dock-overlays #first-tip-ok {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-height: 36px;
+}
+.dock-overlays #first-tip-text {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+/* Step 5: the first painting tip shows a small finger painting a bent cluster of three hexes
+   (a Bloom can be any connected shape), beside the text */
+.dock-overlays > .first-tip:has(#first-tip-demo:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) 46px auto;
+}
+.dock-overlays .first-tip .draw-demo {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 46px;
+  height: 40px;
+  margin: 0;
+  display: block;
+}
+.dock-overlays .first-tip .draw-demo[hidden] {
+  display: none;
+}
+.dock-overlays #first-tip-ok {
+  grid-column: -2;
+}
+.dock-overlays .first-tip .draw-demo i {
+  position: absolute;
+  width: 16px;
+  height: 18px;
+}
+.dock-overlays .first-tip .draw-demo i:nth-child(1) { left: 2px; top: 20px; }
+.dock-overlays .first-tip .draw-demo i:nth-child(2) { left: 19px; top: 20px; }
+.dock-overlays .first-tip .draw-demo i:nth-child(3) { left: 27px; top: 5px; }
+.dock-overlays .first-tip .draw-demo .finger {
+  width: 12px;
+  height: 12px;
+  left: 4px;
+  top: 23px;
+  animation-name: demo-finger-bend;
+}
+@keyframes demo-finger-bend {
+  0%, 10% { transform: translate(0, 0); opacity: 0; }
+  20% { transform: translate(0, 0); opacity: 1; }
+  40% { transform: translate(17px, 0); opacity: 1; }
+  60% { transform: translate(25px, -15px); opacity: 1; }
+  80%, 100% { transform: translate(25px, -15px); opacity: 0; }
+}
+.dock.confirming .dock-overlays > .coach {
+  padding: 2px 10px;
+}
+.dock.confirming .dock-overlays .coach-actions,
+.dock.confirming .dock-overlays #coach-why,
+.dock.confirming .dock-overlays > .first-tip {
+  display: none;
+}
+

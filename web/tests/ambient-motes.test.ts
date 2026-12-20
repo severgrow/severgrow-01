@@ -11,13 +11,11 @@
 // transparent. A gradient is rasterised once and then only the compositor's transform moves it, so
 // the drift stays a transform-only animation. These tests exist to stop a future "let's just add a
 // blur" from quietly putting the cost back.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { mainSource } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
-const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const css = read('../src/style.css');
+const css = styleSource();
 
 /** The `#spores i` rule, from its selector to the closing brace. */
 const moteRule = (): string => {

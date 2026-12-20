@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { groupDigits } from '../src/logic/format.js';
+import { styleSource } from './helpers/style-source.js';
 
 const THIN = '\u202F';
 
@@ -57,7 +58,7 @@ describe('where the formatter is used', () => {
   });
 
   it('keeps the countdown on one line, so the entry never shifts mid-tick', () => {
-    const css = read('../src/style.css');
+    const css = styleSource();
     expect(css).toMatch(/#menu \.menu-territory-value \{ white-space: nowrap; \}/);
   });
 });

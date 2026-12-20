@@ -31,9 +31,10 @@ import {
   mountAmbientLight,
 } from '../src/ui/ambient-light.js';
 import { LIGHT_TONES } from '../src/player/light.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const css = read('../src/style.css');
+const css = styleSource();
 const atmosphere = read('../src/player/atmosphere.ts');
 
 /** One rule, from its selector to the closing brace. */

@@ -1,0 +1,106 @@
+/* ---------- icons ---------- */
+.i {
+  display: inline-flex;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+}
+.i svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--c-line);
+  background: transparent;
+  color: var(--c-text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.95rem;
+  line-height: 1.1;
+  touch-action: manipulation;
+  transition: transform var(--dur-ack) var(--ease-standard), background-color var(--ix-open), border-color var(--ix-open);
+}
+.btn.primary {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-accentInk);
+  font-weight: var(--w-num);
+}
+.btn.ghost {
+  background: var(--c-surface);
+}
+.btn.link {
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--c-muted);
+}
+.btn.big {
+  min-height: 56px;
+  font-size: 1.15rem;
+  padding: 0 28px;
+}
+.btn.small {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 0.88rem;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.icon-only {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius);
+  border: 0;
+  background: transparent;
+  color: var(--c-muted);
+  display: inline-grid;
+  place-items: center;
+  font-size: 1.3rem;
+  cursor: pointer;
+  /* A tap is a tap: no double-tap zoom armed on the menu key, no 300 ms wait on a phone. */
+  touch-action: manipulation;
+}
+.icon-only.small {
+  width: 36px;
+  height: 36px;
+  font-size: 1rem;
+}
+.chip {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--c-line);
+  background: color-mix(in srgb, var(--c-bg) 80%, transparent);
+  color: var(--c-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] {
+  color: var(--c-bg);
+  background: var(--c-text);
+  border-color: var(--c-text);
+}
+#tool-weak[aria-pressed='true'] {
+  background: var(--c-danger);
+  border-color: var(--c-danger);
+}
+#tool-targets[aria-pressed='true'] {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-accentInk);
+}
+

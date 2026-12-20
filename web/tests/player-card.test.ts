@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { CARD_WORDS, playerCardLayout } from '../src/logic/player-card.js';
 import type { PlayerCardData } from '../src/logic/player-card.js';
 import { SHARE_GRID, SHARE_H, SHARE_W, textWidth } from '../src/logic/share.js';
+import { styleSource } from './helpers/style-source.js';
 
 const full: PlayerCardData = { name: 'Patryk', skin: 'Sakura', wins: 1234, tiles: 87, achievements: { done: 12, total: 30 } };
 const overlap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
@@ -65,7 +66,7 @@ describe('the player card picture', () => {
   it('the Profile sheet carries one Share key, own profile only', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     expect(html).toMatch(/<button id="profile-share" class="icon-only sp-share"[^>]*aria-label="Share your player card"[^>]*hidden>/);
-    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+    const css = styleSource();
     expect(css).toMatch(/#sheet-profile\[data-mode='visitor'\] \.sp-share/);
   });
 });

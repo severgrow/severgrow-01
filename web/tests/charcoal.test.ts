@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CHARCOAL } from '../src/logic/charcoal.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
 const lum = (hex: string) => Math.max(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
@@ -21,7 +22,7 @@ describe('charcoal', () => {
   it('no solid ground is near-black any more', () => {
     const files = ['../index.html', '../src/style.css', '../src/player/space-backdrop.ts', '../src/online/challenge-handoff.ts', '../src/online/world-planet.ts', '../src/online/endgame-planet.ts', '../src/online/endgame-planet.css'];
     for (const f of files) {
-      const src = read(f);
+      const src = f === '../src/style.css' ? styleSource() : read(f);
       for (const hex of ['#030404', '#050606', '#050708', '#07090a']) expect(src.includes(hex), `${f} still uses ${hex}`).toBe(false);
       expect(/background(-color)?:\s*(#000\b|#000000\b|black\b)/.test(src), `${f} has a pure black background`).toBe(false);
     }
@@ -34,7 +35,7 @@ describe('charcoal', () => {
     expect(read('../src/player/space-backdrop.ts')).toContain('background: #0e0f10');
     // After data-startup lifts, main CSS must keep charcoal on the shell (not soil --c-bg).
     // Specificity without :where() so it beats `html { background: var(--c-bg) }` (H5).
-    const style = read('../src/style.css');
+    const style = styleSource();
     expect(style).toMatch(/html\.space-first,\s*\nhtml\.space-first body \{\s*\n\s*background:\s*#0e0f10;/);
   });
 

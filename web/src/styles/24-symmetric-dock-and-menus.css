@@ -1,0 +1,527 @@
+/* =====================================================================
+   Positioning pass: the symmetric dock (logic/layout.ts computes the same boxes)
+   Two rows, both centred on the dock's centre line:
+     [ hint | deck + throw pile | moves ]   (the forecast bar covers it while a move waits)
+     [ Undo | hand fan          | Sort  ]   (fixed slots: either can come and go, nothing moves)
+   ===================================================================== */
+.dock {
+  grid-template-rows: var(--row-table, 84px) var(--row-hand, 118px);
+}
+.dock > .table-row {
+  position: relative;
+  display: grid;
+  /* [ . | deck | hint over moves | throw pile | . ]: the pair mirrored round the centre column */
+  grid-template-columns: minmax(0, 1fr) var(--pile-col, 72px) var(--centre-w, 176px) var(--pile-col, 72px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 6px;
+  align-items: center;
+  height: var(--row-table, 84px);
+  padding: 0;
+}
+.dock .table-row > .piles {
+  display: contents;
+}
+.dock .table-row > .piles > .pile {
+  justify-self: stretch;
+  min-width: 0;
+}
+.dock .table-row > .piles > .deck {
+  grid-column: 2;
+  grid-row: 1 / -1;
+}
+.dock .table-row > .piles > .discard {
+  grid-column: 4;
+  grid-row: 1 / -1;
+}
+/* the hint: one short line over the moves, quieter once learned */
+.dock .table-row > .hint-line {
+  grid-column: 3;
+  grid-row: 2;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 18px;
+  height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  color: var(--c-text);
+  font-weight: 600;
+  transition: color var(--dur-quick, 0.2s) ease-out;
+}
+.dock .table-row > .hint-line.quiet {
+  color: var(--c-muted);
+  font-weight: 400;
+}
+.dock .pile-card {
+  --pile-h: var(--pile-card-h, 62px);
+}
+/* the moves: one centred row under the hint */
+.dock .table-row > .moves {
+  grid-column: 3;
+  grid-row: 3;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+}
+.dock .table-row > .moves .btn {
+  padding: 0 10px;
+  font-size: 14px;
+}
+.dock .table-row > .moves .step-note {
+  font-size: 14px;
+  text-align: center;
+}
+/* the forecast bar covers the whole pile row while a move waits for Confirm */
+.dock .table-row > .forecast-slot {
+  position: absolute;
+  inset: 0 12px;
+  padding: 0;
+  pointer-events: none;
+}
+.dock .table-row > .forecast-slot > .confirm {
+  inset: 6px 0;
+  pointer-events: auto;
+  background: var(--c-surface);
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: 4px;
+}
+.dock.confirming .table-row > :not(.forecast-slot) {
+  visibility: hidden;
+}
+/* the hand row: two equal fixed slots around a centred fan */
+.dock > .hand-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 4px 28px minmax(0, 1fr) 28px 4px;
+  align-items: center;
+  height: var(--row-hand, 118px);
+  min-height: 0;
+}
+.dock .hand-row > #hand {
+  grid-column: 3;
+  height: 100%;
+  padding: 4px 0 0;
+  /* The outer card rotates past its unrotated box on short phones. Move the whole fan,
+     including hit targets, above the safe bottom edge without changing cockpit geometry. */
+  translate: 0 -4px;
+  box-sizing: border-box;
+  justify-content: center;
+  min-width: 0;
+}
+.dock .hand-row > .undo-slot {
+  grid-column: 2;
+}
+.dock .hand-row > .hand-sort,
+.dock .hand-row > .hand-sort.icon-sort {
+  grid-column: 4;
+  position: relative;
+  inset: auto;
+  right: auto;
+  bottom: auto;
+}
+.hand-slot,
+.hand-sort.icon-sort.hand-slot {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--c-line);
+  background: color-mix(in srgb, var(--c-bg) 70%, var(--c-surface));
+  color: var(--c-muted);
+  cursor: pointer;
+  position: relative;
+  z-index: 3;
+}
+.hand-slot .i {
+  width: 16px;
+  height: 16px;
+}
+/* a 44pt touch area around the 28pt button */
+.hand-slot::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+/* ---------- THE UNDO NUDGE (logic/mistakes.ts) ---------- */
+/* "The Grow step you just ended was obviously wrong, and Undo can still take it back." A soft
+   pulse around the Undo key in the game's own grow-glow language (a cream halo, like the guide's
+   `.gd-halo`), never a ring and never on the board. The halo is its own painted layer with ONE
+   fixed box-shadow; the animation moves opacity and transform only, so nothing re-rasterises the
+   shadow per frame. It takes no taps (pointer-events: none), takes no room (absolute, inset: 0)
+   and never changes the key's size or place. */
+.undo-slot .nudge-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    0 0 0 1px rgba(255, 226, 170, 0.42),
+    0 0 16px 2px rgba(255, 226, 170, 0.52);
+  transform-origin: 50% 50%;
+  transition: opacity 180ms ease-out;
+}
+.undo-slot.mistake-nudge {
+  --nudge-lo: 0.34;
+  --nudge-hi: 0.92;
+}
+/* Effects Low: the pulse is offered, just quieter (the setting is about intensity, not presence) */
+.undo-slot.mistake-nudge-quiet {
+  --nudge-lo: 0.18;
+  --nudge-hi: 0.5;
+}
+.undo-slot.mistake-nudge .nudge-halo {
+  animation: undo-nudge-pulse 1.9s ease-in-out infinite;
+}
+@keyframes undo-nudge-pulse {
+  0%,
+  100% {
+    opacity: var(--nudge-lo, 0.34);
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: var(--nudge-hi, 0.92);
+    transform: scale(1.05);
+  }
+}
+/* Reduce motion: the glow stays — it is an affordance, not decoration — it simply stops breathing */
+html.reduce-motion .undo-slot.mistake-nudge .nudge-halo {
+  animation: none;
+  opacity: var(--nudge-hi, 0.92);
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .undo-slot.mistake-nudge .nudge-halo {
+    animation: none;
+    opacity: var(--nudge-hi, 0.92);
+    transform: none;
+  }
+}
+/* a slot keeps its place when its button is away: nothing moves */
+.dock .hand-row > .hand-slot[hidden] {
+  display: grid;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Undo and Sort when there is nothing to do: still in their slots, quieter */
+.hand-slot:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* the score bar's last step when space is short: smaller numbers, a narrower pill (both sides) */
+.hud.tight .score .num {
+  font-size: 1.25rem;
+  min-width: 0;
+}
+.hud.tight .score {
+  gap: 4px;
+}
+.hud.tight .turn {
+  min-width: 0;
+  padding-inline: 8px;
+}
+/* the pile labels stay on one line, centred under their card (they may reach a little past
+   a narrow card, into the gap) */
+.dock .table-row .pile {
+  overflow: visible;
+}
+.dock .table-row .pile-meta {
+  white-space: nowrap;
+  justify-self: center;
+}
+/* Undo and Sort sit at the bottom of the hand row: the end cards lean outward at the top, never
+   at the bottom (they turn about their bottom edge) */
+.dock .hand-row > .hand-slot {
+  align-self: end;
+  margin-bottom: 10px;
+}
+/* Positioning pass, round 2: each name sits small under its score (◯ 0 over "You", 0 ◆ over
+   "Opponent"), so both fit their equal columns on a 390pt phone with the pill exactly centred;
+   the words go only when even this doesn't fit (360pt with Large text) */
+.hud .score {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  align-items: center;
+  align-content: center;
+  column-gap: 6px;
+  row-gap: 1px;
+  justify-content: start;
+}
+.hud .score.bot {
+  justify-content: safe end;
+}
+.hud .score .mark,
+.hud .score .num {
+  grid-row: 1;
+}
+.hud .score .who {
+  grid-row: 2;
+  grid-column: 1 / span 2;
+  /* never narrower than the word: the columns grow to fit it, or the fit check hides both */
+  min-width: max-content;
+  justify-self: start;
+  font-size: 0.66rem;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+.hud .score .num {
+  line-height: 1;
+}
+/* each name hangs from its outer edge (mirrored), so a long word grows inward, never clipped */
+.hud .score.bot .who {
+  justify-self: end;
+}
+/* an empty Grow step with auto-skip off: the reason takes the hint's place, Continue under it,
+   both in the centre column */
+.dock .table-row:has(.empty-reason) > .hint-line {
+  display: none;
+}
+.dock .table-row > .moves:has(.empty-reason) {
+  grid-row: 2 / 4;
+  flex-direction: column;
+  gap: 4px;
+}
+.dock .table-row > .moves .empty-reason {
+  white-space: normal;
+  text-align: center;
+  font-size: 13px;
+  line-height: 16px;
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dock .table-row > .moves .empty-continue {
+  min-height: 36px;
+  height: 36px;
+}
+
+/* ---------- install invitation ----------
+   The invitation after a played game (never a permanent menu item). It reuses the sheet
+   component and its dark glass untouched; the only additions are a dimmer of its own and a
+   stacking level above the finish overlay (`z-index: 12`), because it is offered on that screen. */
+.install-prompt {
+  position: fixed;
+  inset: 0;
+  z-index: 13;
+}
+.install-prompt[hidden] {
+  display: none;
+}
+.install-prompt-scrim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--c-bg) 70%, transparent);
+}
+/* The benefits are the reason the invitation exists: keep them as quiet lines, not a wall. */
+.install-why,
+.install-steps {
+  margin: 0;
+  padding-left: 1.35rem;
+  display: grid;
+  gap: 8px;
+  color: var(--c-text);
+}
+.install-why li,
+.install-steps li {
+  line-height: 1.35;
+}
+/* Every control here is a real touch target on the strictest phone (48pt), including the
+   quietly-underlined "Don't show again" and the close icon. */
+.install-sheet .btn.ghost,
+.install-sheet .btn.link {
+  min-height: 48px;
+}
+.install-sheet .icon-only {
+  width: 48px;
+  height: 48px;
+}
+.reduce-motion .install-sheet {
+  animation: none;
+}
+
+/* The tutorial's fade through black while the board changes (main.ts tutorialCurtain). */
+#tutorial-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  background: #0e0f10;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--curtain-out, 240ms) cubic-bezier(.33, 0, .2, 1);
+  will-change: opacity;
+}
+#tutorial-curtain.on {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity var(--curtain-in, 160ms) cubic-bezier(.4, 0, .67, 1);
+}
+
+/* ---------- the main menu on a short screen (owner, 2026-10-15, generalised 2026-10-19) ----------
+   A laptop window with browser bars, or a phone in landscape, has little height to spend. Gaps
+   compress first (the column's rhythm and the action stack above), then the logo and wordmark scale
+   down, and only then do the big buttons lose their extra height — never below 44px, and never by
+   hiding an entry or the logo. Tall screens are unchanged.
+   Checked by web/e2e/menu-fit.ts at every supported size. */
+@media (max-height: 760px) {
+  #menu .menu-inner {
+    --menu-rhythm: clamp(4px, 1.4dvh, 14px);
+    padding-block: clamp(6px, 1.6dvh, 20px);
+  }
+  #menu .title { font-size: clamp(1.8rem, min(8dvh, 10vw), 4.25rem); }
+  /* The 50px key is the owner's fixed rule now (2026-10-21): a short screen compresses the gaps and
+     the wordmark, never the keys. Nothing may override `--menu-key-h`. */
+}
+@media (min-width: 600px) and (max-height: 760px) {
+  html.futa04-branding body #menu #logo {
+    /* The logo takes whatever height is left once everything else fits: full size on a roomy
+       window, down to a small mark on a very short one — always visible. */
+    width: clamp(72px, calc(100dvh - 516px), 240px);
+  }
+  #menu .menu-buttons { gap: clamp(5px, 1dvh, 8px); }
+}
+/* A phone on its side (844x390 and similar). The four entries and the beta line keep their 44px
+   taps, so the column's own parts give way: a smaller wordmark (the branding sheet's
+   `html.test-typography-v2 #menu .title` has to be named to be overridden), a tighter beta line and
+   3px steps. Never a hidden entry, never a scroll. */
+@media (max-height: 470px) {
+  #menu .menu-inner {
+    --menu-rhythm: 3px;
+    padding-block: 2px;
+  }
+  #menu .menu-buttons {
+    gap: 3px;
+  }
+  #menu .title,
+  html.test-typography-v2 #menu .title,
+  html.futa04-branding #menu .title {
+    font-size: clamp(1.75rem, 6.2vh, 2.6rem);
+  }
+}
+
+/* A very narrow phone: the wordmark steps down a touch so nothing runs off the side. */
+@media (max-width: 360px) {
+  #menu .title { font-size: clamp(1.9rem, 10vw, 3.6rem); }
+}
+
+/* My turn starts: a soft light passes over my hand (main.ts glowHand). Each card's glow is drawn
+   once and only its opacity animates (GPU-cheap); it sits behind the card's own face.
+
+   THE LIGHT TRAVELS (owner, 2026-11-20). It used to rise on every card at the same instant, so the
+   most repeated moment of a game read as one flat wash. Now the cards light in turn, left to right:
+   `--turn-glow-step` is the beat between neighbours and `--turn-glow-tail` is the head start the
+   last card spends, which `glowHand` also takes out of every card's own duration — the sweep ends
+   exactly on the beat it replaced, so no turn is a millisecond longer. Three vars on the hand, no
+   per-card style writes, and still nothing but opacity on the compositor. */
+#hand .card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-r);
+  pointer-events: none;
+  z-index: -1;
+  box-shadow: 0 -4px 10px color-mix(in srgb, var(--c-text) 30%, transparent);
+  opacity: 0;
+}
+#hand .card:nth-child(1) { --glow-i: 0; }
+#hand .card:nth-child(2) { --glow-i: 1; }
+#hand .card:nth-child(3) { --glow-i: 2; }
+#hand .card:nth-child(4) { --glow-i: 3; }
+#hand .card:nth-child(5) { --glow-i: 4; }
+#hand .card:nth-child(6) { --glow-i: 5; }
+#hand .card:nth-child(7) { --glow-i: 6; }
+#hand .card:nth-child(8) { --glow-i: 7; }
+#hand .card:nth-child(n + 9) { --glow-i: 7; }
+#hand.turn-glow .card::before {
+  animation: hand-turn-glow calc(var(--turn-glow-ms, 900ms) - var(--turn-glow-tail, 0ms))
+    ease-in-out calc(var(--turn-glow-step, 0ms) * var(--glow-i, 0)) 1;
+}
+@keyframes hand-turn-glow {
+  0%, 100% { opacity: 0; }
+  40% { opacity: 1; }
+}
+/* Reduce motion: the light is simply not there (never a slow or faint version of it). */
+.reduce-motion #hand.turn-glow .card::before { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #hand.turn-glow .card::before { animation: none; }
+}
+
+/* ---------- wide screens: even margins, a centred cockpit (owner, 2026-10-15) ----------
+   The board used to start under the header band (≈50px of air above it) and run to ~8px from
+   the bottom; the hand sat ~3–10px from the bottom edge. Now the board rises into the empty
+   header band (the ☰ and the wordmark sit in the corners, which the hex shape leaves empty) so it
+   gets the same air above and below, and the hand keeps the same air under it. The cockpit is
+   centred in the empty space right of the board by main.ts centreSideDock (--side-dock-shift). */
+html.futa04-branding[data-layout='side'] {
+  --side-air: clamp(14px, 2.4vh, 28px);
+}
+html.futa04-branding[data-layout='side'] .board-wrap {
+  margin-top: calc(var(--side-air) - var(--hud-h, 44px) - 6px);
+  margin-bottom: calc(var(--side-air) - 8px);
+}
+html.futa04-branding[data-layout='side'] .dock {
+  /* centred on the board's own centre line (the board rises into the header band by the same
+     amount it gives back below, so the grid's middle is the board's middle) */
+  margin-block: 0;
+  translate: var(--side-dock-shift, 0px) 0;
+}
+/* DESKTOP QUARTERS (owner, 2026-11-08): two equal halves; the board centred in the left one, the
+   cockpit + hand moved by main.ts centreSideDock onto the bottom-right quarter's middle. */
+html[data-layout='side'][data-quad='1'] .play {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+html[data-layout='side'][data-quad='1'] .board-wrap {
+  /* main.ts centreSideDock: right edge on the screen's middle, equal space above and below */
+  position: relative;
+  left: var(--quad-board-x, 0px);
+  top: var(--quad-board-y, 0px);
+  /* THE BOARD'S AIR (2026-12-16): the camera frames the map in this box, so the box keeps the
+     instrument's even air on the left, above and below (logic/layout.ts desktopInstrument). Filling
+     the half edge to edge ran the map off the screen's left side on laptops. The top rises into the
+     header band like every wide board: the menu key and wordmark sit in corners the hexagon leaves
+     empty. The right side stays 0: the board's right edge meets the middle (owner, 2026-11-08). */
+  margin: var(--q-air, 24px) 0 var(--q-air, 24px) var(--q-air, 24px);
+  margin-top: calc(var(--q-air, 24px) - var(--hud-h, 44px));
+}
+html[data-layout='side'][data-quad='1'] .dock {
+  justify-self: center;
+  width: var(--dock-w, 380px);
+}
+html.futa04-branding[data-layout='side'][data-quad='1'] .dock,
+html.v075.futa04-branding[data-layout='side'][data-quad='1'] .dock {
+  translate: var(--side-dock-shift, 0px) var(--side-dock-shift-y, 0px);
+}
+
+/* ---------- levels 1-10 (lessons) ---------- */
+/* A tap's only mark on the map: a small ring where it landed (the words are in the glass / LED). */
+.lesson-tap-ring {
+  position: fixed; z-index: 60; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+  border-radius: 50%; border: 2px solid rgba(240, 233, 220, .85); pointer-events: none;
+  animation: lesson-tap-ring 600ms ease-out forwards;
+}
+@keyframes lesson-tap-ring { from { transform: scale(.45); opacity: .95; } to { transform: scale(1.35); opacity: 0; } }
+/* A steady amber warning keeps the lesson's low Draw count visible. */
+#deck.lesson-pile-low .pile-count {
+  color: #ffd98a;
+}
+
+/* SETTINGS ARE ESSENTIALS ON THE FUTASAKU CHANNELS (owner, 2026-10-23). main.ts sets the class there;
+   every Settings node marked data-only="classic" (index.html), and the report key the feedback
+   module adds, belong to the classic line only. */
+html.settings-essentials #sheet-settings [data-only="classic"],
+html.settings-essentials #settings-report {
+  display: none !important;
+}
+

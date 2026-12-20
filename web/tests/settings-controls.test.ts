@@ -10,11 +10,11 @@
 // The look is checked on screen by web/e2e/eight-details.ts. These checks keep the rules that
 // cannot drift: the parts exist, the motion uses the shared beat, reduce-motion stops the movement
 // (the lamp's answer stays), and nothing here uses a filter or runs for ever.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { segPlan } from '../src/ui/seg.js';
+import { styleSource } from './helpers/style-source.js';
 
-const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = styleSource().replace(/\/\*[\s\S]*?\*\//g, '');
 /** The body of the LAST rule whose selector list is exactly `selector`. */
 const rule = (selector: string): string => {
   const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

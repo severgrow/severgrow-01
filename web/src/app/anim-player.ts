@@ -11,6 +11,7 @@ import type { AnimQueue, Step } from '../logic/anim.js';
 import { NOTHING_TO_PLAY, skipPlan } from '../logic/emptyturn.js';
 import { effectBudget, moveTier, tierBanner } from '../logic/juice.js';
 import type { Budget, Tier } from '../logic/juice.js';
+import { PINNED } from '../logic/motion.js';
 import { REPLAY_BEAT_MS } from '../logic/opponent.js';
 import { perfStart, perfStep } from '../logic/perf.js';
 import type { NoteEvent } from '../logic/playnotes.js';
@@ -36,6 +37,12 @@ import type { CoachProgress } from './shared.js';
 /** `cut`: which cut of the move this is (0 = the first); only cuts count (juice pass 2, item 5). */
 export type Moment = { tier: Tier; budget: Budget; banner: string | null; chain: number; first: boolean; cut: number };
 
+/**
+ * The shortest the gate stays shut for a LIVE enemy turn. A turn that grew nothing (a hidden draw
+ * and a discard) has almost no steps; without this it would swap the board in one frame.
+ */
+const MIN_LIVE_REVEAL_MS = PINNED.liveReveal;
+
 export type AnimPlayerHooks = {
   readonly animLog: (ev: string, data?: Record<string, number | string | boolean>) => void;
   readonly banner: (text: string, tone?: "you" | "bot" | "big" | "calm") => void;
@@ -59,7 +66,6 @@ export type AnimPlayerHooks = {
   readonly lessonBeatNow: Beat | null;
   readonly lessonOpponentCueOwnsDisplay: () => boolean;
   liveReveal: boolean;
-  readonly MIN_LIVE_REVEAL_MS: 600;
   readonly motion: () => number;
   readonly motionOn: () => boolean;
   readonly myTurn: () => boolean;
@@ -108,7 +114,7 @@ export function mountAnimPlayer(app: AnimPlayerHooks) {
   const {
     animLog, banner, blocking, board, busy, caption, countScores, disarmRevealWatchdog, displaySteps,
     grewThisTurn, hiddenCards, humanPlay, lessonActive, lessonOpponentCueOwnsDisplay,
-    MIN_LIVE_REVEAL_MS, motion, motionOn, myTurn, note, outcomeSteps, paintOnlineHudFromSession,
+    motion, motionOn, myTurn, note, outcomeSteps, paintOnlineHudFromSession,
     playStep, quietAmbient, removedTiles, render, saveSettings, scheduleBot, SMOOTH_KEY, sound,
     syncBreathHold, theirsDim, timeScale, tutorialFreePlayActive, waiters,
   } = app;

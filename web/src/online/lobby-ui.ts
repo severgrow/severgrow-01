@@ -4,7 +4,7 @@ import { createTurnBadge } from '../platform/app-badge.js';
 import { connectionLine } from './connection-line.js';
 import { DuelClient, DuelError, browserStorage } from '../../../server/src/client.js';
 import type { MatchListEntry, MatchSummary, MatchViewPayload, ReplayPayload, WorldMapPayload } from '../../../server/src/protocol.js';
-import { ONLINE, PLANET, REPLAY } from '../../../src/strings.js';
+import { ONLINE, REPLAY } from '../../../src/strings.js';
 import { FEATURES } from '../channel.js';
 import { createIdentityStore, subscribeIdentityChanges } from './identity.js';
 import { connectSkinSwitch } from './skin-switch.js';
@@ -13,16 +13,9 @@ import { SEARCH_HEARTBEAT_MS, SEARCH_LIVE_MS, duelApiUrl, duelRegion, findOppone
 import { createLobbyActionGuard, lobbyActionStillCurrent } from './lobby-action.js';
 import { pollDue } from './poll-gate.js';
 import { realtimeChannelFromEnv } from './channel.js';
-import {
-  countNeedingResponse,
-  needsMyResponse,
-  yourMoveCount,
-  yourMatchesButtonName,
-  yourMatchesLabel,
-} from './match-attention.js';
 import { WAIT_DOTS_CSS, waitDots } from './live/wait-dots.js';
 import { createHudBrandMark } from '../player/branding.js';
-import { enterSurface, exitSurface, resetSurface, INTERFACE_MOTION } from '../ui/interface-motion.js';
+import { enterSurface, resetSurface, INTERFACE_MOTION } from '../ui/interface-motion.js';
 import { forget, growFromKey, leaveToKey, pressedKey } from '../ui/key-grow.js';
 import { leaveLobbyForMatch } from './lobby-exit.js';
 import { mountChallengeHandoff } from './challenge-handoff.js';
@@ -39,22 +32,25 @@ import { mountAnswerClock } from './menu-territory-clock.js';
 import { correctedNow, emptyClock, noteServerNow } from './clock.js';
 import { waitingActionCount } from './territory-attention.js';
 import { cachedTerritory, readTerritoryWallet, rememberTerritory, settledTerritory } from './territory-cache.js';
-import { seedIcon } from './seed-icon.js';
 import type { SeedFlushResult } from './seed-rewards.js';
 import { settlePendingSeeds } from './seed-settle.js';
-import { SWORD_PATH } from './swords-glyph.js';
 import { askRematch } from './rematch-confirm.js';
 import { createViewPrefetch } from './view-prefetch.js';
-import { say } from '../logic/mouse-words.js';
+import { fillLobbyCopy } from './lobby/copy.js';
+import { mountInviteShare } from './lobby/invite-share.js';
+import { mountLooking } from './lobby/looking.js';
+import { mountMatchedPrompt } from './lobby/matched-prompt.js';
+import { mountMatchList } from './lobby/match-list.js';
+import { createMenuOnlineKey } from './lobby/menu-key.js';
+import { createPendingKey } from './lobby/pending-key.js';
+import { mountWorldInvitation } from './lobby/world-invitation.js';
 import type { SeedWallet } from '../../../server/src/seeds/types.js';
 
 import {
   findTap,
   joinErrorWords,
   noticeLineFor,
-  nameParts,
   matchPollVerdict,
-  inviteLink,
   continuedMatchAfterSearch,
   isSearchParked,
   isWellFormedInviteCode,
@@ -62,9 +58,6 @@ import {
   hubPollMs,
   pageTitleForLobby,
   parseJoinHash,
-  shareInviteText,
-  toLobbyRow,
-  trimLobbyList,
   yourTurnCount,
 } from './lobby.js';
 
@@ -118,11 +111,6 @@ export type LobbyUiHooks = {
 };
 
 type OnlineScreen = 'hub' | 'waiting' | 'join' | 'world' | null;
-
-/** The finished row's two keys share one 20px glyph cell. */
-const REPLAY_KEY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.2v3.6h3.6"/><path d="M10.3 9.1 15 12l-4.7 2.9Z" fill="currentColor" stroke="none"/></svg>';
-/** The owner's traced crossed swords (swords-glyph.ts), the same mark as the planet's challenge key. */
-const SWORDS_KEY_SVG = `<svg viewBox="-7.6 -7.6 15.2 15.2" aria-hidden="true"><path d="${SWORD_PATH}" fill="currentColor"/></svg>`;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -225,26 +213,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
    * and the lock is released on success, failure and timeout. The guard itself is DOM-free and
    * unit-tested (web/tests/lobby-action-guard.test.ts); this only paints the control.
    */
-  const pendingControlIds: Record<string, string> = { find: 'online-find', create: 'online-create', join: 'online-join-submit' };
-  let pendingControl: HTMLButtonElement | null = null;
-  const paintPending = (action: string | null) => {
-    if (pendingControl) {
-      // Give the key back exactly as it was: a control disabled for its own reason stays disabled.
-      pendingControl.disabled = pendingControl.dataset.pendingWasDisabled === '1';
-      pendingControl.removeAttribute('aria-busy');
-      pendingControl.classList.remove('is-pending');
-      delete pendingControl.dataset.pendingWasDisabled;
-      pendingControl = null;
-    }
-    if (!action) return;
-    const el = document.getElementById(pendingControlIds[action] ?? '') as HTMLButtonElement | null;
-    if (!el) return;
-    pendingControl = el;
-    el.dataset.pendingWasDisabled = el.disabled ? '1' : '0';
-    el.disabled = true;
-    el.setAttribute('aria-busy', 'true');
-    el.classList.add('is-pending');
-  };
+  const paintPending = createPendingKey();
   const guard = createLobbyActionGuard({ onPending: paintPending });
 
   let matches: MatchListEntry[] = [];
@@ -279,8 +248,6 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
    * screen changes for the session because this module-scoped value is not reset on `openHub`.
    */
   let matchesExpanded = false;
-  /** A cheap fingerprint of the painted rows: unchanged polls do not rebuild the DOM at all. */
-  let matchesSignature = '';
   /** One list request at a time, so a 10s poll can never stack behind a slow network. */
   let reloadInFlight = false;
   let reloadAgain = false;
@@ -375,55 +342,6 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     document.head.append(style);
   }
 
-  // "Looking for opponent" on the board, between the menu and the logo. Fixed, so it is not a
-  // grid child of the HUD (a grid child would shove the menu). It lives inside #game .hud, so it
-  // hides with the game. The dots are the shared wait-dots, not a second animation.
-  const LOOKING_CSS = `
-#online-search-looking {
-  position: fixed;
-  z-index: 8;
-  top: var(--futasaku-logo-top, 16px);
-  left: calc(env(safe-area-inset-left, 0px) + 56px);
-  right: calc(env(safe-area-inset-right, 0px) + 108px);
-  height: var(--futasaku-logo-height, 22px);
-  margin: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  pointer-events: none;
-  color: var(--instrument-muted, var(--c-muted));
-  font-size: var(--instrument-label-size, .6875rem);
-  letter-spacing: var(--instrument-tracking, .08em);
-  line-height: 1;
-  white-space: nowrap;
-}
-#online-search-looking[hidden] { display: none !important; }
-#online-search-looking .online-search-looking-words {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-`;
-  const mountLooking = () => {
-    const hud = document.querySelector('#game .hud');
-    if (!hud || document.getElementById('online-search-looking')) return;
-    if (!document.getElementById('online-search-looking-css')) {
-      const style = document.createElement('style');
-      style.id = 'online-search-looking-css';
-      style.textContent = LOOKING_CSS;
-      document.head.append(style);
-    }
-    const el = document.createElement('p');
-    el.id = 'online-search-looking';
-    el.setAttribute('role', 'status');
-    el.hidden = true;
-    const words = document.createElement('span');
-    words.className = 'online-search-looking-words';
-    words.textContent = ONLINE.searchLooking;
-    el.append(words, waitDots());
-    hud.append(el);
-  };
   mountLooking();
   const syncLooking = () => {
     const el = document.getElementById('online-search-looking');
@@ -561,116 +479,10 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     leaveLobbyForMatch({ teardown: () => worldView?.close(true) });
   };
 
-  /**
-   * THE PLAY ONLINE KEY'S ONE LIVE WORD (owner, 2026-11-01): the SAME match list the hub draws,
-   * through the SAME "is it my move" predicate as the list's red "!", so the menu can never claim
-   * a move the list does not. Written only when it changes, so a poll leaves the key alone.
-   */
-  /**
-   * PLAY ONLINE keeps its words (owner, 2026-11-10: "always keep PLAY ONLINE as button but make an
-   * icon signalising we have YOUR MOVE to do on the side of the button - similar to how we have tiles
-   * and seeds living inside THE PLANET button"). Built once: the label in the middle, and on the
-   * right a quiet gold read-out (the turn glyph and the count) shown only while matches wait for me.
-   * Updates touch the count's text and one attribute, never the layout.
-   */
-  let menuMarker: { label: HTMLElement; side: HTMLElement; count: HTMLElement } | null = null;
-  const paintMenuOnline = () => {
-    if (!menuOnline) return;
-    if (!menuMarker || !menuMarker.label.isConnected) {
-      menuOnline.classList.add('menu-online-entry');
-      const balance = document.createElement('span');
-      balance.className = 'menu-online-side';
-      balance.setAttribute('aria-hidden', 'true');
-      const label = document.createElement('span');
-      label.className = 'menu-online-label';
-      const side = document.createElement('span');
-      side.className = 'menu-online-side menu-online-turns';
-      side.setAttribute('aria-hidden', 'true');
-      side.hidden = true;
-      // The turn glyph: a small play wedge inside a hex, the board's own shape.
-      side.innerHTML = '<svg class="menu-online-turn-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2 13.9 4.6v6.8L8 14.8 2.1 11.4V4.6Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.6 5.4 10.6 8 6.6 10.6Z" fill="currentColor"/></svg>';
-      const count = document.createElement('span');
-      count.className = 'menu-online-value';
-      side.append(count);
-      menuOnline.replaceChildren(balance, label, side);
-      menuMarker = { label, side, count };
-    }
-    const n = yourMoveCount(matches);
-    if (menuMarker.label.textContent !== ONLINE.playOnline) menuMarker.label.textContent = ONLINE.playOnline;
-    if (menuMarker.side.hidden !== (n === 0)) menuMarker.side.hidden = n === 0;
-    if (menuMarker.count.textContent !== String(n)) menuMarker.count.textContent = String(n);
-    menuOnline.classList.toggle('has-your-move', n > 0);
-    // The spoken name keeps the destination and adds the count.
-    const name = n > 0 ? ONLINE.menuYourMoveName(n) : ONLINE.playOnline;
-    if (menuOnline.getAttribute('aria-label') !== name) menuOnline.setAttribute('aria-label', name);
-    const title = n > 0 ? ONLINE.menuYourMoveTitle(n) : '';
-    if (menuOnline.title !== title) menuOnline.title = title;
-  };
+  const paintMenuKey = createMenuOnlineKey(menuOnline);
+  const paintMenuOnline = () => paintMenuKey(matches);
 
-  const fillCopy = () => {
-    $('online-hub-title').textContent = ONLINE.hubTitle;
-    $('online-create').textContent = ONLINE.create;
-    const findBtn = document.getElementById('online-find') as HTMLButtonElement | null;
-    if (findBtn) {
-      findBtn.textContent = ONLINE.findOpponent;
-      findBtn.hidden = !findOpponentEnabled();
-      findBtn.title = ONLINE.findOpponentHint;
-    }
-    $('online-join-open').textContent = ONLINE.join;
-    const worldBtn = document.getElementById('online-world') as HTMLButtonElement | null;
-    // THE PLANET (/test/ only): the same screen under its new name (owner, 2026-11-04).
-    const worldName = FEATURES.planet ? PLANET.title : ONLINE.worldTitle;
-    if (worldBtn) {
-      worldBtn.textContent = FEATURES.planet ? PLANET.menu : ONLINE.worldMap;
-      // Not on the Play online menu (owner, 2026-11-10: "remove the planet from play online menu"):
-      // THE PLANET has its own entry on the main menu.
-      worldBtn.hidden = true;
-    }
-    // The Territory's heading AND its spoken name come from the one string (owner, 2026-10-16:
-    // the shared screen is called Territory). It opens from two places - the menu and the hub - and
-    // both must name the same screen.
-    $('online-world-title').textContent = worldName;
-    $('online-world-screen').setAttribute('aria-label', worldName);
-    // The Your-matches label carries a COUNT, so `paintMatchesDisclosure` owns its text. Writing
-    // the count-less string here would wipe the number every time another screen calls fillCopy.
-    $('online-matches-empty').textContent = ONLINE.emptyMatches;
-    // The waiting TITLE is owned by `setWaitingTitle` (it carries the shared animated dots), so it
-    // is deliberately not written here — writing textContent would drop the persistent dots node.
-    $('online-waiting-body').textContent = ONLINE.waitingBody;
-    $('online-waiting-expiry').textContent = ONLINE.waitingExpiry;
-    $('online-share').textContent = ONLINE.share;
-    $('online-copy').textContent = ONLINE.copyLink;
-    const codeHint = document.getElementById('online-code-hint');
-    if (codeHint) codeHint.textContent = say(ONLINE.codeTapCopy);
-    $('online-cancel-match').textContent = ONLINE.cancelMatch;
-    $('online-join-title').textContent = ONLINE.joinTitle;
-    $('online-join-prompt').textContent = ONLINE.joinPrompt;
-    ($('online-join-code') as HTMLInputElement).placeholder = ONLINE.joinPlaceholder;
-    $('online-join-submit').textContent = ONLINE.joinSubmit;
-    const joinCancel = document.getElementById('online-join-cancel');
-    if (joinCancel) joinCancel.textContent = ONLINE.cancel;
-    const storageNote = document.getElementById('online-storage-note');
-    if (storageNote) storageNote.textContent = ONLINE.storageNote;
-    const linkHelp = document.getElementById('online-link-help');
-    if (linkHelp) linkHelp.textContent = ONLINE.linkCodeHelp;
-    const linkMake = document.getElementById('online-link-make');
-    if (linkMake) linkMake.textContent = ONLINE.linkCodeMake;
-    const tagline = document.getElementById('menu-tagline');
-    if (tagline) tagline.textContent = ONLINE.tagline;
-    if (menuOnline) {
-      // The generic label OR "your move", from the match list the menu already read (`fillCopy`
-      // runs on every hub/join/waiting open, so it must never stomp the live word).
-      paintMenuOnline();
-    }
-    // The 0.5 product menu MOVES #menu-new into the PLAY submenu and labels it "Practice match" (main.ts).
-    // Only the flat legacy menu names it "Play offline"; fillCopy runs again on every hub open, so
-    // writing it here would stomp the product label back to "Play offline".
-    const offline = document.getElementById('menu-new');
-    if (offline && !offline.closest('#play-actions')) {
-      offline.textContent = ONLINE.playOffline;
-      offline.setAttribute('aria-label', ONLINE.playOffline);
-    }
-  };
+  const fillCopy = () => fillLobbyCopy(menuOnline, paintMenuOnline);
 
   const turnBadge = createTurnBadge();
   const refreshTitle = () => {
@@ -679,155 +491,13 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     turnBadge(yourTurnCount(matches));
   };
 
-  /**
-   * Paint the disclosure from `matchesExpanded`. This function is the ONLY place the button,
-   * badge and panel chrome are written, and it never ASSIGNS the open/closed choice — a render
-   * caused by the poll therefore cannot close a list the player opened.
-   */
-  const paintMatchesDisclosure = (total: number, waiting: number) => {
-    const toggle = $('online-matches-toggle') as HTMLButtonElement;
-    const label = $('online-matches-title');
-    const badge = $('online-matches-attention');
-    const panel = $('online-matches-panel');
-    label.textContent = yourMatchesLabel(total);
-    toggle.setAttribute('aria-expanded', String(matchesExpanded));
-    // The visible label plus the badge in words: a screen reader never hears a bare "!".
-    toggle.setAttribute('aria-label', yourMatchesButtonName(total, waiting));
-    badge.hidden = waiting === 0;
-    badge.textContent = '!';
-    panel.hidden = !matchesExpanded;
-  };
-
-  const setMatchesExpanded = (open: boolean) => {
-    if (matchesExpanded === open) return;
-    matchesExpanded = open;
-    const toggle = $('online-matches-toggle') as HTMLButtonElement;
-    const panel = $('online-matches-panel');
-    toggle.setAttribute('aria-expanded', String(open));
-    if (open) {
-      panel.hidden = false;
-      // The lobby's own interface beat; `enterSurface` is already gated by Reduce motion and the
-      // OS preference, and the badge itself is static (no animation to gate).
-      enterSurface(panel, { travel: 4, scale: 0.99 });
-    } else {
-      exitSurface(panel, {
-        travel: 4,
-        scale: 0.99,
-        onDone: () => {
-          // A rapid reopen cancels `exitSurface`, so `onDone` must also re-check the state.
-          if (!matchesExpanded) panel.hidden = true;
-        },
-      });
-    }
-  };
-
-  const renderMatches = () => {
-    const list = $('online-matches');
-    const empty = $('online-matches-empty');
-    const shown = trimLobbyList(matches);
-    if (!hub.hidden) viewPrefetch.warm(shown);
-    const rows = shown.map((entry) => ({ entry, row: toLobbyRow(entry, now(), serverOffset) }));
-    const waiting = countNeedingResponse(shown);
-    paintMatchesDisclosure(rows.length, waiting);
-    empty.hidden = rows.length > 0;
-    // Rebuild rows only when something they show actually changed. A poll that finds the same
-    // list leaves the DOM (and any keyboard focus) exactly where it was.
-    const signature = rows
-      .map(({ entry, row }) =>
-        [
-          row.matchId,
-          row.bucket,
-          row.opponentName,
-          row.statusWord,
-          row.timeLeft ?? '',
-          row.warnLastTwoHours ? 1 : 0,
-          row.graceWord ?? '',
-          needsMyResponse(entry) ? 1 : 0,
-          row.rematch ?? '',
-        ].join('\u0001'),
-      )
-      .join('\u0002');
-    if (signature !== matchesSignature) {
-      matchesSignature = signature;
-      const focusedId =
-        document.activeElement instanceof HTMLElement ? document.activeElement.dataset.matchId ?? null : null;
-      list.replaceChildren();
-      for (const { entry, row } of rows) {
-        const needsResponse = needsMyResponse(entry);
-        const li = document.createElement('li');
-        const finished = row.bucket === 'finished';
-        li.className = `online-row bucket-${row.bucket}${row.warnLastTwoHours || row.atRisk ? ' warn' : ''}${
-          needsResponse ? ' needs-response' : ''
-        }${finished ? ' is-finished' : ''}${row.statusWord === ONLINE.statusYourTurn ? ' is-yours' : ''}`;
-        // A live row is one key (it opens the game). A finished row is NOT: its two keys are its
-        // actions (owner, 2026-11-10: "just name of opp and 2 icons - replay and challenge again").
-        if (!finished) {
-          li.tabIndex = 0;
-          li.setAttribute('role', 'button');
-        }
-        li.dataset.matchId = row.matchId;
-        // THE GRID (owner, 2026-11-11: "Won or lost should always be in same line, have its own space
-        // ... divide this whole games submenu in a grid ... ultra clean"): every row is the same three
-        // columns — name | state | a fixed right slot (the clock, or the two keys) — so names, states,
-        // times and keys line up from the first row to the last. Grace is not shown (owner: "Opponent
-        // used their grace - shouldn't be shown"); the last two hours tint the clock and the frame,
-        // and are spoken to a screen reader.
-        const stateWord = row.statusWord === ONLINE.statusTheirTurn ? ONLINE.rowTheirTurn : row.statusWord;
-        const stateClass = finished ? `result-${row.statusWord.toLowerCase()}`
-          : row.statusWord === ONLINE.statusYourTurn ? 'state-yours' : 'state-theirs';
-        li.innerHTML = `<span class="online-row-name">${needsResponse ? '<span class="online-row-attention" aria-hidden="true"></span>' : ''}<b>${nameParts(row.opponentName).map(escapeHtml).join('<wbr>')}</b></span>
-        <span class="online-row-status ${stateClass}">${escapeHtml(stateWord)}</span>
-        ${finished ? '' : `<span class="online-row-time${row.warnLastTwoHours ? ' is-warn' : ''}">${row.timeLeft ? escapeHtml(row.timeLeft) : ''}${row.warnLastTwoHours ? `<small class="online-sr">${escapeHtml(ONLINE.warnLastTwoHours)}</small>` : ''}</span>`}`;
-        if (finished) {
-          const keys = document.createElement('span');
-          keys.className = 'online-row-keys';
-          // WATCH THE REPLAY: its own key (it used to be the whole row and the words "Watch replay").
-          if (row.replayable) {
-            const replay = document.createElement('button');
-            replay.type = 'button';
-            replay.className = 'online-row-key online-row-replay';
-            replay.setAttribute('aria-label', ONLINE.rowReplayKey(row.opponentName));
-            replay.title = replay.getAttribute('aria-label') ?? '';
-            replay.innerHTML = REPLAY_KEY_SVG;
-            keys.append(replay);
-          } else {
-            const gap = document.createElement('span');
-            gap.className = 'online-row-key-gap';
-            keys.append(gap);
-          }
-          // CHALLENGE AGAIN: the crossed swords (owner, 2026-11-10: "make the rematch button swords
-          // and ask to confirm"). A press from either player waits for the other; the second press
-          // starts the game for both. Gold while the opponent already asked.
-          if (row.rematch) {
-            const again = document.createElement('button');
-            again.type = 'button';
-            again.className = `online-row-key online-row-rematch${row.rematch === 'theirs' ? ' is-theirs' : ''}`;
-            again.dataset.rematch = row.rematch;
-            again.dataset.opponent = row.opponentName;
-            again.setAttribute('aria-label', row.rematch === 'theirs' ? ONLINE.rowRematchAccept(row.opponentName) : ONLINE.rowRematchKey(row.opponentName));
-            again.title = again.getAttribute('aria-label') ?? '';
-            again.innerHTML = SWORDS_KEY_SVG;
-            keys.append(again);
-          } else {
-            const gap = document.createElement('span');
-            gap.className = 'online-row-key-gap';
-            keys.append(gap);
-          }
-          li.append(keys);
-        }
-      // No listeners per row: the list handles every row's press (wired once, below).
-      list.appendChild(li);
-      }
-      if (focusedId) {
-        const again = [...list.querySelectorAll<HTMLElement>('li[data-match-id]')].find(
-          (el) => el.dataset.matchId === focusedId,
-        );
-        again?.focus();
-      }
-    }
-    refreshTitle();
-    paintMenuOnline();
-  };
+  // "Your matches": the disclosure and its rows (lobby/match-list.ts).
+  const { setMatchesExpanded, renderMatches } = mountMatchList({
+    hub, now, viewPrefetch, refreshTitle, paintMenuOnline,
+    get matches() { return matches; },
+    get matchesExpanded() { return matchesExpanded; }, set matchesExpanded(open) { matchesExpanded = open; },
+    get serverOffset() { return serverOffset; },
+  });
 
   const ensureIdentity = async () => {
     // A first-time guest can take a few seconds when the server is slow (owner screenshot,
@@ -1158,38 +828,11 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     return 'cleared';
   });
 
-  /** Gentle, dismissible "Opponent found" prompt while the player is inside a computer game. */
-  const openMatchedPrompt = (token: string, payload: MatchViewPayload) => {
-    pendingMatched = { token, payload };
-    const el = document.getElementById('online-matched');
-    if (!el) {
-      launchDuel(token, payload, true);
-      return;
-    }
-    $('online-matched-title').textContent = ONLINE.matchedTitle;
-    $('online-matched-body').textContent = ONLINE.matchedBody;
-    const nowBtn = document.getElementById('online-matched-now') as HTMLButtonElement | null;
-    const laterBtn = document.getElementById('online-matched-later') as HTMLButtonElement | null;
-    if (nowBtn) nowBtn.textContent = ONLINE.matchedPlayNow;
-    if (laterBtn) laterBtn.textContent = ONLINE.matchedLater;
-    el.hidden = false;
-    el.classList.remove('ix-closing');
-    const card = el.querySelector<HTMLElement>('.online-card');
-    if (card) enterSurface(card);
-  };
-
-  const closeMatchedPrompt = () => {
-    pendingMatched = null;
-    const el = document.getElementById('online-matched');
-    if (!el) return;
-    const card = el.querySelector<HTMLElement>('.online-card');
-    el.classList.add('ix-closing');
-    const done = () => {
-      if (!pendingMatched) el.hidden = true;
-      el.classList.remove('ix-closing');
-    };
-    if (!exitSurface(card ?? el, { onDone: done })) done();
-  };
+  // "Opponent found" while the player is inside a computer game (lobby/matched-prompt.ts).
+  const { openMatchedPrompt, closeMatchedPrompt } = mountMatchedPrompt({
+    launchDuel,
+    get pendingMatched() { return pendingMatched; }, set pendingMatched(value) { pendingMatched = value; },
+  });
 
   const clearParkedSearch = async (line: string) => {
     const showingSearch = !waitingEl.hidden && waitingEl.dataset.mode === 'search';
@@ -1553,77 +1196,11 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     $('online-join-submit').toggleAttribute('data-empty', joinMode === 'typed' && !input.value.trim());
   };
 
-  const shareInvite = async () => {
-    if (!waiting) return;
-    const text = shareInviteText(waiting.inviteCode);
-    const link = inviteLink(waiting.inviteCode);
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: ONLINE.brand, text, url: link });
-        return;
-      }
-    } catch (error) {
-      if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') return;
-      /* A real sharing failure can still fall through to copy. */
-    }
-    try {
-      await navigator.clipboard.writeText(link);
-      hooks.cue?.('done');
-      notice('online-waiting-notice', ONLINE.copied);
-    } catch {
-      notice('online-waiting-notice', link);
-    }
-  };
-
-  /**
-   * THE COPY BUTTON SAYS WHAT JUST HAPPENED (owner, 2026-11-20: show "Copied" directly on the
-   * button). The button's own text and accessible name change for a moment; the existing status
-   * line still announces the same fact to a screen reader, and the blocked-clipboard fallback is
-   * unchanged (the link is shown so it can still be copied by hand).
-   */
-  let copyLabelTimer = 0;
-  const sayCopied = () => {
-    const key = document.getElementById('online-copy') as HTMLButtonElement | null;
-    if (!key) return;
-    window.clearTimeout(copyLabelTimer);
-    key.textContent = ONLINE.copiedKey;
-    key.setAttribute('aria-label', ONLINE.copiedKey);
-    key.classList.add('copied');
-    copyLabelTimer = window.setTimeout(() => {
-      key.textContent = ONLINE.copyLink;
-      key.setAttribute('aria-label', ONLINE.copyLink);
-      key.classList.remove('copied');
-    }, 1600);
-  };
-  const copyInvite = async () => {
-    if (!waiting) return;
-    const link = inviteLink(waiting.inviteCode);
-    try {
-      await navigator.clipboard.writeText(link);
-      hooks.cue?.('done'); // "copied": the small wood click that says it worked
-      sayCopied();
-      notice('online-waiting-notice', ONLINE.copied);
-    } catch {
-      notice('online-waiting-notice', link);
-    }
-  };
-
-  /**
-   * The code is the escape hatch: in-app browsers keep separate storage, links get truncated, and
-   * people read codes aloud. Tapping the code itself copies just the code.
-   */
-  const copyInviteCode = async () => {
-    if (!waiting) return;
-    const code = waiting.inviteCode;
-    try {
-      await navigator.clipboard.writeText(code);
-      hooks.cue?.('done');
-      notice('online-waiting-notice', ONLINE.codeCopied);
-    } catch {
-      // Clipboard blocked: show the code so it can still be read out.
-      notice('online-waiting-notice', code);
-    }
-  };
+  // Sharing the invite: the share sheet, the link and the bare code (lobby/invite-share.ts).
+  const { shareInvite, copyInvite, copyInviteCode } = mountInviteShare(hooks, {
+    notice,
+    get waiting() { return waiting; },
+  });
 
   // ---- wire buttons ----
   fillCopy();
@@ -1688,10 +1265,8 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     else backToMenu();
   });
   document.getElementById('online-world')?.addEventListener('click', () => openWorld('hub'));
-  // The first affordable claim is invited only on the quiet menu, never during a match,
-  // animation, online turn or rematch flow. The server remembers acknowledgement per identity.
-  let invitationOpen = false;
-  let invitationDismissedThisSession = false;
+  // The first affordable claim is invited only on the quiet menu (lobby/world-invitation.ts).
+  const offerWorldInvitation = mountWorldInvitation({ client, menuEl, worldEl, openWorld });
   /**
    * The Territory entry's two read-outs. They are painted from the SAME menu-show pass that offers
    * the invitation, so the menu never pays a second wallet request for them (owner brief,
@@ -1781,43 +1356,6 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     offerWorldInvitation(id, wallet);
     return counts;
   };
-  const offerWorldInvitation = (id: { token: string }, wallet: SeedWallet | null) => {
-    if (invitationOpen || invitationDismissedThisSession || menuEl?.hidden !== false || !worldEl.hidden) return;
-    if (!wallet || wallet.balance < 100 || wallet.worldInvitationSeen) return;
-    invitationOpen = true;
-    const sheet = document.createElement('div');
-    sheet.className = 'world-invitation';
-    sheet.setAttribute('role', 'dialog');
-    sheet.setAttribute('aria-modal', 'true');
-    sheet.setAttribute('aria-label', '100 Seeds');
-    const card = document.createElement('div');
-    card.className = 'world-invitation-card';
-    const title = document.createElement('strong');
-    // Title keeps the currency word here (src/strings.ts must stay free of "seed"; see seed-icon.ts).
-    title.textContent = '100 SEEDS';
-    const line = document.createElement('p');
-    line.textContent = ONLINE.worldInviteBody;
-    const actions = document.createElement('div');
-    const open = document.createElement('button');
-    open.className = 'world-invitation-primary';
-    open.textContent = ONLINE.worldInviteOpen;
-    const later = document.createElement('button');
-    later.className = 'world-invitation-secondary';
-    later.textContent = ONLINE.worldInviteLater;
-    const finish = (go: boolean) => {
-      sheet.remove(); invitationOpen = false; invitationDismissedThisSession = true;
-      void client.acknowledgeWorldInvitation(id.token).catch(() => { /* Retry on a later session. */ });
-      if (go) openWorld('menu');
-    };
-    open.addEventListener('click', () => finish(true));
-    later.addEventListener('click', () => finish(false));
-    actions.append(open, later);
-    card.append(seedIcon(28), title, line, actions);
-    sheet.append(card);
-    document.body.append(sheet);
-    open.focus();
-  };
-
   /**
    * ONE pass per menu show: settle queued proofs, read the wallet ONCE and the world ONCE, paint
    * the two read-outs, then use that same wallet for the invitation card. Single-flight, so a
@@ -2118,8 +1656,5 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     openMatch, rematch, trainingSeedTicket, syncSeedRewards, seedBalance,
   };
 };
-
-const escapeHtml = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const errorMessage = (error: unknown) => joinErrorWords(error);

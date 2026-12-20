@@ -8,16 +8,15 @@
 // contact shade at the top of the stack (opacity only, removed when it ends). Nothing here runs
 // under Reduce motion, and nothing lengthens the turn: the press is a fire-and-forget one-shot that
 // overlaps the catch that already happens.
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { motionAllowed } from '../src/logic/motion.js';
 import { thudPile } from '../src/ui/feel.js';
 import { PILE_THUD, PILE_THUD_MS } from '../src/ui/throw-boomerang.js';
 import { makeEl, type FakeEl } from './helpers/fake-dom.js';
 import { mainSource } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const css = read('../src/style.css');
+const css = styleSource();
 const main = mainSource();
 
 // A pile as the board builds one: the BUTTON (glow, count, swell transition) with its body, the

@@ -11,11 +11,12 @@ import { DEFAULT_SETTINGS, ESSENTIAL_SETTINGS, SOUND_SINCE, chooseSoundLevel, pa
 import { FADER_STEP, faderLevel, mountFader, showFader } from '../src/ui/fader.js';
 import { rowWith } from './helpers/fader-dom.js';
 import { mainSource } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 /** The fader's rules without their comments (a comment may name what the rules avoid). */
 const css = read('../src/ui/fader.css').replace(/\/\*[\s\S]*?\*\//g, '');
-const style = read('../src/style.css');
+const style = styleSource();
 const html = read('../index.html');
 const main = mainSource();
 /** One rule's declarations. */

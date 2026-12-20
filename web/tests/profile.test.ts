@@ -23,13 +23,15 @@ import { TILE_COLOURS, colourById, colourFor, colourIdFor } from '../../src/tile
 import { SEEDS_WORD } from '../src/online/seed-icon.js';
 import type { ProfileFacts } from '../src/accounts/profile.js';
 import { readTerritoryWallet } from '../src/online/territory-cache.js';
+import { lobbyUiSource } from './helpers/lobby-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
 const mountSource = read('../src/accounts/mount.ts');
 const cacheSource = read('../src/online/territory-cache.ts');
-const lobbySource = read('../src/online/lobby-ui.ts');
-const styleCss = read('../src/style.css');
+const lobbySource = lobbyUiSource();
+const styleCss = styleSource();
 
 const menuSection = html.slice(html.indexOf('<section id="menu"'), html.indexOf('</section>', html.indexOf('<section id="menu"')));
 const profileSection = html.slice(html.indexOf('<section id="sheet-profile"'), html.indexOf('</section>', html.indexOf('<section id="sheet-profile"')));

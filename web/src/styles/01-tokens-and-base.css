@@ -1,0 +1,391 @@
+/* Futasaku page styles. Every colour comes from the theme tokens (--c-*), set by
+   main.ts from web/src/logic/themes.ts. Theme-only details sit at the end. */
+
+:root {
+  /* THE DARK GLASS (owner, 2026-10-23: "that's not the dark glass"): the game's one glass recipe,
+     the lesson window's and Match Intel's (web/src/player/glass-surface.ts) — a near-black smoked
+     tint, a light blur. Every panel that floats over the game or a menu uses these two tokens. */
+  --dark-glass: rgba(8, 10, 10, 0.42);
+  --dark-glass-blur: blur(9px) saturate(1.05);
+  /* THE WAY OUT IS NEVER UNDER THE NOTCH (owner, 2026-12-12: "x button that closes current window
+     ... on iPhone 15 pro it could be behind the notch and not visible - player is stuck"). Floating
+     windows used to be capped at "the screen minus 20px", which forgets that a notched phone's
+     installed app keeps them above the home bar (34px) and below the Dynamic Island (59px): a
+     window with a lot in it (a long history, Settings in large text) grew past the top of the
+     screen and took its Close key with it. Every window's height cap now comes from these two:
+     --window-max-h for a plate that stands on the bottom edge, --dialog-max-h for one centred on
+     the screen (it gives up the larger inset on BOTH sides, since centring cannot favour one).
+     Under a notch the window also keeps 8px of air below it: a 44px Close key stands a little
+     proud of its title bar, and a plate flush against the Dynamic Island reads as a mistake.
+     With no notch they are exactly the old 20px / 32px. Never cap a window with a bare
+     "100dvh - Npx" again (web/tests/window-safe-area.test.ts, web/e2e/notch-clearance.ts). */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* --window-top-clear is the corner logo's foot plus 8px, set only while the logo shows
+     (player/branding.css): the logo is drawn above every window and takes no taps, so a full-width
+     plate that climbed into its corner had a Close key that worked but could not be seen. */
+  --window-max-h: calc(100dvh - max(10px, var(--safe-top) + 8px, var(--window-top-clear, 0px)) - max(10px, var(--safe-bottom)));
+  --dialog-max-h: calc(100dvh - 2 * max(16px, var(--safe-top) + 8px, var(--safe-bottom)));
+  /* What a panel's backdrop does to the screen behind it: blurred, darkened, a touch less colour. */
+  --veil: blur(7px) brightness(0.58) saturate(0.85);
+  /* ...and the shade the veil lays over it. A token so that a browser with no blur can be given a
+     darker one (the block after this one). */
+  --veil-shade: 24%;
+  /* The invitations (install / its own window, keep your progress): the game behind them is only a
+     soft dark light, never readable shapes (owner, 2026-11-11: "blur the background behind it way
+     more, now it looks messy with everything behind it"). Shared by both. */
+  --invite-veil: blur(44px) brightness(0.34) saturate(0.6);
+  --invite-shade: 58%;
+  --c-bg: #18191a;
+  --c-surface: #232425;
+  --c-text: #eeebe4;
+  --c-muted: #aaa8a3;
+  --c-line: #46474a;
+  --c-hexFill: #222325;
+  --c-rock: #58524a;
+  --c-gold: #f2c14e;
+  /* THE COCKPIT'S LIVING LIGHT (owner, 2026-11-15: "make it less intense and closer to off-white.
+     use the same on draw pile during draw and on discard pile during throw"). ONE colour for every
+     "this is what you can act on" light — the tappable hand, the pile you draw from, the pile you
+     throw to — instead of an amber for cards, a cream for the deck and a red ember for the discard.
+     It is the project's existing off-white (`logic/off-white.ts`), not a new near-white: no pure
+     white is allowed anywhere in the game, so "closer to off-white" means this cream.
+     Each place decides its own alpha, which is how the tap/throw difference stays. */
+  --fa-light: #f2ede4;
+  --c-you: #7fcf8d;
+  --c-bot: #ff6b4a;
+  --c-youInk: #18191a;
+  --c-botInk: #18191a;
+  --c-accent: #efe5cb;
+  --c-accentInk: #18191a;
+  --c-danger: #ff6b4a;
+  /* THE ATTENTION RED, and why it is not --c-danger. MEASURED in the running lobby: every palette
+     rebinds `danger` to #fff4dc (cream — it is the weak-spot chip's chalk ink), so a disc filled
+     with `--c-danger` came out rgb(255,244,220) and the cream "!" vanished into it. This token is
+     the product's alert red, written ONCE here and never by themes.ts, so the online lobby's "!"
+     (and any future "needs you" mark) stays the coral the game already uses for warnings. */
+  --c-alert: #ff6b4a;
+  --c-alertInk: #18191a;
+  --font: system-ui, sans-serif;
+  --w-text: 500;
+  --w-num: 700;
+  --radius: 8px;
+  --cw: clamp(50px, 13.5vw, 66px);
+  --ch: calc(var(--cw) * 1.42);
+  --gap: 10px;
+  color-scheme: dark;
+}
+
+/* WHERE NOTHING CAN BE BLURRED (2026-12-14). The glass is a 42% tint over a blur, and the veil
+   darkens the page through the same filter (brightness 0.58; 0.34 for the invitations). A browser
+   that cannot blur what is behind an element draws none of it: a window's words sat on a sharp,
+   almost undimmed game. There the tokens every window already reads carry the shade the filter
+   would have given: nearly solid glass, and veils as dark as the filtered ones (0.58 under 24%
+   leaves 44% of the light, so 60% shade; 0.34 under 58% leaves 14%, so 88%). Asked in both
+   spellings: an iPhone that only knows the prefixed word can blur, and is not sent here. Nothing
+   changes on a browser that can blur (web/tests/glass-without-blur.test.ts). */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --dark-glass: rgba(8, 10, 10, 0.88);
+    --veil-shade: 60%;
+    --invite-shade: 88%;
+  }
+}
+/* A player who asked the system for less transparency (polish, 2026-12-15) gets the same nearly
+   solid glass. Only the glass: the veils still darken through their filter where it can draw. */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --dark-glass: rgba(8, 10, 10, 0.88); }
+}
+html.large-text {
+  font-size: 118%;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+/* Chrome reads this from the root, not the body: without it a sideways swipe on the board is
+   taken as "go back" and leaves the game (found by the monkey test). */
+html {
+  overscroll-behavior: none;
+  /* The game is one fixed screen: nothing may ever widen the page or let it pan sideways (owner,
+     2026-10-31, iPhone 17). `clip` (not hidden) creates no scroll container for iOS to scroll. */
+  overflow-x: clip;
+  /* The page's own ground is the game's ground: whatever a browser leaves uncovered (iOS 26 Safari
+     draws its glass bar over the page's bottom edge) is the same dark, never a light box. */
+  background: var(--c-bg);
+}
+body {
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--font);
+  font-weight: var(--w-text);
+  font-size: 1.0625rem; /* Alegreya Sans runs small */
+  line-height: 1.35;
+  font-variant-numeric: lining-nums; /* even-height numbers everywhere */
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+/* After the startup gate lifts, keep charcoal on the live shell. `--c-bg` stays soil for boards
+   and panels; without this, the later `html { background: var(--c-bg) }` beats
+   `#first-ground`'s zero-specificity `:where(.space-first)` and a soil strip flashes at reveal
+   (docs/history/IOS-FLASH-AUDIT-0.83.md H5; owner, 2026-11-07). No `:where()` — specificity must win. */
+html.space-first,
+html.space-first body {
+  background: #0e0f10;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+/* A TEXT FIELD MUST NEVER MAKE A PHONE ZOOM (owner, 2026-10-26: the match chat "zooms in awkwardly
+   when entering text box to send a message ... should never happen on any phone", and the zoom is
+   what pushed the chat's own close key off the screen).
+   iOS Safari magnifies the whole page when a focused text field computes under 16px, and the page
+   STAYS magnified after the keyboard closes — so this is not a cosmetic detail, it is a layout
+   bug that hides controls. The floor is enforced here, once, on touch pointers only, so a future
+   component cannot reintroduce it by declaring a small font. `max(16px, 1em)` is a FLOOR and not a
+   size: a field designed larger keeps its own size (1em resolves against the parent), and a
+   component that states its own size deliberately still wins this bare-element rule — so it
+   restores the floor for an undeclared field without flattening intentional typography. The two
+   fields that DID declare a zooming size were fixed where they were declared. Checkboxes, radios,
+   ranges and file inputs are excluded — they hold no text and are sized by their own rules. */
+@media (pointer: coarse) {
+  /* `:where()` keeps this at ZERO specificity: it is a floor for fields that never declared a size
+     (it still beats inheritance), and any component that deliberately states its own size wins it.
+     That is why it cannot flatten the typography, and why the two fields that declared a zooming
+     size had to be fixed where they were declared. */
+  :where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file'])),
+  :where(textarea),
+  :where(select) {
+    font-size: max(16px, 1em);
+  }
+}
+.num {
+  font-weight: var(--w-num);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.muted {
+  color: var(--c-muted);
+}
+.small {
+  font-size: 0.85rem;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 3px solid var(--c-text);
+  outline-offset: 2px;
+}
+
+#texture {
+  /* The page BACKGROUND only: the page colour plus each palette's own glow, below. Nothing else.
+     Its background is OPAQUE, so it must stay at the bottom (z-index 0) - lifting this element
+     would hide the whole app.
+     The GRAIN is deliberately NOT here any more. It lives on #futa04-film-grain
+     (web/src/player/atmosphere.ts), which sits above every layer, so the grain covers the interface
+     instead of the interface being cut out of the grain (owner's rule, 2026-10-16). */
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: var(--c-bg);
+}
+/* NO FLASH AT START-UP (0.75): a still star field on the page background before the module runs,
+   in the shared space shader's own deep sky (#0e0f10). The live stars replace it the moment they have
+   drawn (html.space-lit), so the two never show together. Static: no animation, no script. */
+html.space-first:not(.space-lit) #texture {
+  background-color: #0e0f10;
+  background-image:
+    radial-gradient(1.2px 1.2px at 23px 41px, rgba(219, 214, 199, .82), transparent),
+    radial-gradient(1.2px 1.2px at 131px 17px, rgba(219, 214, 199, .55), transparent),
+    radial-gradient(1.2px 1.2px at 207px 96px, rgba(219, 214, 199, .7), transparent),
+    radial-gradient(1.2px 1.2px at 74px 163px, rgba(219, 214, 199, .5), transparent),
+    radial-gradient(1.2px 1.2px at 188px 211px, rgba(219, 214, 199, .78), transparent),
+    radial-gradient(1.2px 1.2px at 248px 152px, rgba(219, 214, 199, .46), transparent),
+    radial-gradient(.9px .9px at 12px 88px, rgba(219, 214, 199, .38), transparent),
+    radial-gradient(.9px .9px at 97px 23px, rgba(219, 214, 199, .26), transparent),
+    radial-gradient(.9px .9px at 61px 119px, rgba(219, 214, 199, .33), transparent),
+    radial-gradient(.9px .9px at 128px 74px, rgba(219, 214, 199, .22), transparent),
+    radial-gradient(.9px .9px at 140px 129px, rgba(219, 214, 199, .4), transparent);
+  background-size: 263px 241px, 263px 241px, 263px 241px, 263px 241px, 263px 241px, 263px 241px,
+    149px 137px, 149px 137px, 149px 137px, 149px 137px, 149px 137px;
+}
+#texture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+/* Soil: a soft glow behind the board. The fine coal-grey grain that used to be drawn here is now
+   the film, so it also covers the interface. */
+[data-theme='soil'] #texture {
+  background: radial-gradient(ellipse 85% 70% at 50% 40%, color-mix(in srgb, var(--c-text) 4%, var(--c-bg)) 0%, var(--c-bg) 75%);
+}
+/* Moss night: a soft green glow pooled under the board. */
+[data-theme='moss'] #texture {
+  background: radial-gradient(ellipse 70% 48% at 50% 44%, color-mix(in srgb, var(--c-you) calc(var(--board-glow) * 9%), var(--c-bg)) 0%, var(--c-bg) 78%);
+}
+/* A vignette, darker at the edges (Soil and Moss night). It stays on the BACKGROUND on purpose: it
+   is part of the surface, not the film, so it must not darken the interface sitting on top of it. */
+#texture::after {
+  background: radial-gradient(ellipse 120% 95% at 50% 45%, transparent 55%, color-mix(in srgb, #000 calc(var(--vignette) * 70%), transparent) 100%);
+}
+/* Ink: flat near-black paper, nothing else (the film hides itself for this theme, below). */
+[data-theme='ink'] #texture::after {
+  display: none;
+}
+/* Spores (Soil): a few faint motes drifting very slowly. Transform-only animation.
+   Owner, 2026-11-01: "blur them just slightly so it looks more natural".
+   A soft dot rather than a hard-edged circle — but NOT with `filter: blur()`. A filter on an
+   element that animates re-rasterises every frame (measured on the Territory fog layer: 80 ms of
+   GPU paint against 33 ms without, 188 raster-queue calls against 0), which is exactly the cost the
+   optimisation pass removed. A radial gradient is paint, not a filter: it is rasterised once, then
+   only the compositor's transform moves it. So the mote grows from 3 px to 9 px for the fade to
+   have room, keeps the same peak alpha in its core (so it is the same brightness), and falls off to
+   nothing at the rim — a soft speck instead of a pixel. */
+#spores {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+#spores i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  /* Keep the mote centred where a 3 px dot used to sit (the drift keyframes own `transform`). */
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--c-text) 0%,
+    color-mix(in srgb, var(--c-text) 62%, transparent) 38%,
+    color-mix(in srgb, var(--c-text) 22%, transparent) 62%,
+    transparent 78%
+  );
+  opacity: 0.15;
+  animation: drift var(--t, 40s) linear infinite;
+  animation-delay: var(--d, 0s);
+  /* Give each mote its own layer, so its (transform-only) drift is stepped by the compositor
+     instead of re-rasterising the full-screen #spores layer on the main thread every frame.
+     Measured on an idle game screen, paired runs of the two builds (median of 6, 5 s windows,
+     phone viewport): main-thread task 1.07 -> 0.99 s, style recalc 0.51 -> 0.48 s, and taking the
+     rule back out inside the same build costs about 11%. A frozen-frame screenshot diff of the mote
+     layer shows a 1/255 difference on 0.002% of samples (the dots' subpixel edges) — the same drift,
+     the same 3 px motes. Seven tiny layers is a negligible amount of GPU memory. */
+  will-change: transform;
+}
+@keyframes drift {
+  from {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(18px, -45vh);
+  }
+  to {
+    transform: translate(-10px, -90vh);
+  }
+}
+.reduce-motion #spores {
+  display: none;
+}
+
+/* THE ROOM'S ANSWER TO A BIG ACTION — and nothing else.
+
+   HISTORY, because this rule is the opposite of the one it replaces. On 2026-11-14 the owner first
+   asked for one slow light behind the board ("make it have some big light going on slowly never
+   leak into the board"), which shipped as a standing pool of its own. Six
+   hours later, looking at the same build, he reversed it: "i liked the background of the old more,
+   the black with stars + blurred flying lights. bring it back the same one." The old page backdrop
+   is the star field and its drifting lights (`#texture` + `#space-backdrop` + `#spores` in
+   player/space-backdrop.ts), and a full-screen pool can only cover it: measured at 390x844, hiding
+   the pool restores the live site's own corner pixels to the last decimal. So THE STANDING POOL IS
+   GONE — the page paints itself exactly as the live build does — and what is kept is the part he
+   asked for and has not withdrawn: the background answers a big action.
+
+   So this layer paints NOTHING at rest: the only child is the one-shot pulse, which starts at
+   opacity 0 and is animated (opacity alone) for one beat by ui/ambient-light.ts. No drift, no
+   keyframes, no `will-change`, nothing on the compositor while the player is thinking.
+
+   WHERE IT SITS: z-index 0, directly before #spores, so it is above #texture (the page colour) and
+   above the in-game black backdrop, and below #game and #menu (both z-index 1). It is
+   `pointer-events: none`, so the layer can never take a tap.
+
+   IT CANNOT LIGHT THE BOARD, and that is a property of the paint, not a promise: every cell paints
+   an OPAQUE hex (`fill: var(--c-hexFill)`) and every tile paints opaque bodies over that, so the
+   board's own pixels are painted OVER this layer — the light is never composited through them.
+   (Pinned by web/tests/ambient-light.test.ts.)
+
+   PAINT, NOT FILTER — the lesson already written above for the motes: the pulse is ONE radial
+   gradient, rasterised once when its tint is written, then only its opacity moves. No
+   `filter: blur()`, no animated `box-shadow`, nothing read from layout per frame. */
+#futa04-ambient-light {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  /* Where the pulse's brightest part sits, as a share of the layer's own (larger) box. The
+     percentages below are converted back to viewport shares in the comment beside them, because
+     the box is inset -16%: viewport = -16 + share x 132.
+       portrait / stacked cockpit   50% 38%  ->  50% / 34%  (the board's own centre is 50% / 31-38%)
+       landscape and desktop (side) 34% 50%  ->  29% / 50%  (the board is the left column)
+       desktop quarters (quad=1)    30% 50%  ->  24% / 50%  (the board owns the left half) */
+  --al-x: 50%;
+  --al-y: 38%;
+  /* A channel that is not the product never builds it; if one ever does, it costs an empty box. */
+  display: none;
+}
+html[data-layout='side'] #futa04-ambient-light {
+  --al-x: 34%;
+  --al-y: 50%;
+}
+html[data-layout='side'][data-quad='1'] #futa04-ambient-light {
+  --al-x: 30%;
+  --al-y: 50%;
+}
+html.futasaku-product #futa04-ambient-light {
+  display: block;
+}
+/* Bigger than the screen on every side, so the pulse can never show a hard edge at the glass. */
+#futa04-ambient-light > i {
+  position: absolute;
+  inset: -16%;
+  display: block;
+  pointer-events: none;
+}
+/* The big-action answer, in the action's own tone (ui/ambient-light.ts writes `--ambient-tint` from
+   LIGHT_TONES, then animates ONLY this element's opacity). It starts at 0, so with nothing playing
+   it paints nothing at all — the page's own backdrop shows through untouched, no per-frame cost. */
+#futa04-ambient-light .al-pulse {
+  opacity: 0;
+  background:
+    radial-gradient(
+      ellipse 52% 40% at var(--al-x) var(--al-y),
+      var(--ambient-tint, rgba(255, 195, 104, 0.30)) 0%,
+      transparent 74%
+    ),
+    radial-gradient(
+      ellipse 44% 34% at var(--al-x) var(--al-y),
+      color-mix(in srgb, var(--c-text) 14%, transparent) 0%,
+      transparent 70%
+    );
+}
+/* Reduce motion: no pulse at all (it is a full-screen colour wash, the one thing that must never
+   move for someone who asked for no motion). */
+.reduce-motion #futa04-ambient-light .al-pulse {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #futa04-ambient-light .al-pulse {
+    display: none;
+  }
+}
+
