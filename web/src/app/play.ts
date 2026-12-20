@@ -65,6 +65,7 @@ import { skinsAllOwned } from '../ui/skinChoice.js';
 import { vibrate } from '../ui/sound.js';
 import type { Sound } from '../ui/sound.js';
 import type { TurnPill } from '../ui/turnpill.js';
+import { firstStepRedraws } from '../logic/redraw-follows.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { BotPlan, CoachProgress, DrawUi } from './shared.js';
 import type { PactMode } from '../pact-mode/index.js';
@@ -90,6 +91,9 @@ export type PlayHooks = {
   readonly drawFlipCue: () => void;
   readonly epoch: number;
   readonly fastForward: () => void;
+  /** The animation run is paused / is playing (app/anim-player.ts). */
+  readonly paused: boolean;
+  readonly pumping: boolean;
   readonly gameDifficulty: DifficultyId | null;
   readonly gameLevel: BotLevel;
   gameOverDismissed: boolean;
@@ -438,8 +442,24 @@ export function mountPlay(app: PlayHooks) {
     const opponentCue = lessonOpponentCueOwnsDisplay();
     if (!opponentCue && !p.before.deckFinal && p.after.deckFinal) app.smartCockpit?.event({message:p.after.deckFinal.remaining === 2 ? 'FINAL TURNS' : 'FINAL TURN',priority:75,duration:1500,mode:'amber'});
     else if (!opponentCue && p.before.deckFinal?.remaining === 2 && p.after.deckFinal?.remaining === 1) app.smartCockpit?.event({message:'LAST TURN',priority:75,duration:1500,mode:'amber'});
-    render();
+    // One redraw, not two: my own draw's first step shows the new pile at once, before anything can
+    // reach the screen, so the page is left to it (logic/redraw-follows.ts). If the step has not
+    // played by the end of this task after all (something held the run), the page is drawn then.
+    const first = p.steps[0] ?? null;
+    const leaveToRun = firstStepRedraws({
+      first: first && { k: first.k, mine: by === HUMAN && first.k === 'draw' && first.player === HUMAN },
+      runBusy: app.pumping || app.queue.pending !== p.steps.length,
+      paused: app.paused,
+      instant: timeScale() === 0,
+    });
+    if (!leaveToRun) render();
     void pump();
+    if (leaveToRun) {
+      const my = app.epoch;
+      setTimeout(() => {
+        if (my === app.epoch && app.queue.peek() === first) render();
+      }, 0);
+    }
     scheduleBot();
   }
 

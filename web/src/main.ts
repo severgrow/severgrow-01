@@ -1063,6 +1063,8 @@ const {
   get dragThrowFrom() { return dragThrowFrom; }, set dragThrowFrom(v) { dragThrowFrom = v; },
   get draw() { return draw; }, set draw(v) { draw = v; },
   get epoch() { return epoch; },
+  get paused() { return paused; },
+  get pumping() { return pumping; },
   get gameDifficulty() { return gameDifficulty; },
   get gameLevel() { return gameLevel; },
   get gameOverDismissed() { return gameOverDismissed; }, set gameOverDismissed(v) { gameOverDismissed = v; },

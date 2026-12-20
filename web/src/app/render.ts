@@ -77,7 +77,7 @@ export type RenderHooks = {
   readonly renderFirstTip: (v: View) => void;
   readonly renderGameOver: () => void;
   readonly renderGuide: (advice: Advice | null) => void;
-  readonly renderHand: (v: View, advice: Advice | null) => void;
+  readonly renderHand: (v: View, advice: Advice | null) => (() => void) | null;
   readonly renderHud: () => void;
   readonly renderOnboardingGuide: (v: View) => void;
   readonly renderPiles: (v: View, advice: Advice | null) => void;
@@ -310,16 +310,14 @@ export function mountRender(app: RenderHooks) {
     else $('draw-info').hidden = true;
     renderControls(v, advice);
     $('dock').classList.toggle('confirming', !$('confirm').hidden);
-    renderHand(v, advice);
+    const settleHand = renderHand(v, advice);
     renderPiles(v, advice);
     if (IS_FUTA04) requestAnimationFrame(alignDrawPiles);
     if (FEATURES.smartCamera && app.camera) {
       // what I am working on: the map (a card picked, painting, the opponent's turn) or the cards
       const mapFocus = !myTurn() || busy() || app.draw.shape.length > 0 || !!app.draw.ptr || app.session.sel.card !== null || app.session.sel.hex !== null;
       setData(document.documentElement,'focus',mapFocus?'map':'cards');
-      feedCamera(v);
     }
-    if (FEATURES.phoneLayout && app.thumbLayout) checkOverlap(v);
     // the test copy: the step's tip, faintly over the board after a few idle seconds (my turn, no
     // animation, no Bloom being painted)
     if (FEATURES.guidance && app.guideMod) {
@@ -370,6 +368,15 @@ export function mountRender(app: RenderHooks) {
         autoAdvance();
       }, 250);
     }
+    // THE PAGE IS MEASURED LAST, ONCE. Everything above only writes; the three things that have to
+    // read the page's geometry come here, together: the hand's settle (where each card came to rest),
+    // the camera (the board's box) and the thumb layout's overlap (which asks the camera). Measured
+    // in the middle of the redraw, each one made the browser restyle everything written so far, and
+    // whatever was written after them was restyled again by the next reader (the animation's first
+    // step). Their order is the one they always had: hand, camera, overlap.
+    settleHand?.();
+    if (FEATURES.smartCamera && app.camera) feedCamera(v);
+    if (FEATURES.phoneLayout && app.thumbLayout) checkOverlap(v);
     noteRenderCost('full', performance.now() - t0);
   }
   let autoQueued = false;

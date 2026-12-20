@@ -31,3 +31,25 @@ export function redrawFollows(o: RedrawFollowsInput): boolean {
   if (o.next === null) return !o.pumpWanted && !o.liveReveal;
   return (o.next === 'sync' || o.next === 'turn') && !o.paused && !o.instant;
 }
+
+// THE TAP THAT STARTS A RUN (2026-12-20). A move is accepted, its steps are queued, the page is
+// redrawn, and the animation run starts — whose first step, for a card taken from a pile, shows the
+// pile without that card first thing, redrawing the whole page again before anything has reached
+// the screen. So for that one case the tap may leave the page to the run. Only for my own draw:
+// every other first step animates from, measures or waits on the page the tap's redraw produced.
+// Never when the run cannot play its first step at once: it is already playing earlier steps, it is
+// paused, or Speed is "skip". (The caller still redraws if the step turns out not to have played.)
+export type FirstStepInput = {
+  /** The first step of the move just queued (its kind, and whether it is the player's own), or null. */
+  readonly first: { readonly k: Step['k']; readonly mine: boolean } | null;
+  /** A run is already playing, or steps were already waiting: these steps wait their turn. */
+  readonly runBusy: boolean;
+  /** The run is paused: it waits before its first step. */
+  readonly paused: boolean;
+  /** Speed is "skip": the run jumps to the end instead of playing the step. */
+  readonly instant: boolean;
+};
+
+export function firstStepRedraws(o: FirstStepInput): boolean {
+  return o.first !== null && o.first.k === 'draw' && o.first.mine && !o.runBusy && !o.paused && !o.instant;
+}

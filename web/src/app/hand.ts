@@ -80,8 +80,9 @@ export function mountHand(app: HandHooks) {
     timeScale, tutorialSingleCardId,
   } = app;
 
-  function renderHand(v: View, advice: Advice | null) {
-    if (!app.session) return;
+  /** Draws the hand. Answers the cards' settle, to be run once the whole page is written (or null). */
+  function renderHand(v: View, advice: Advice | null): (() => void) | null {
+    if (!app.session) return null;
     // A pick toward a Bloom only lives in my own Grow step, and only while it can still bloom.
     if (app.bloomPick.length && !(IS_FUTA04 && myTurn() && !blocking() && v.phase === 'ACT' && bloomKindsWith(app.bloomPick).length)) app.bloomPick = [];
     const hand = $('hand');
@@ -217,7 +218,14 @@ export function mountHand(app: HandHooks) {
         if (plan) requestAnimationFrame(() => riseHand(hand, plan));
       }
     }
-    if (flip) {
+    // THE SETTLE IS HANDED BACK, NOT RUN HERE. It has to measure where every card has come to rest,
+    // and a measurement in the middle of a redraw makes the browser work out the whole page's
+    // styles there and then — and again at the next measurement, after the next few changes (traced
+    // on a Draw tap: seven such passes in one task, each restyling every card). `render()` calls it
+    // last, when the page is fully written: one pass. It also makes the measurement true: the
+    // fan's own spacing (`--n`, set below) and the turn classes are in place by then, where this
+    // block used to measure the new hand with the old hand's spacing.
+    const settle = !flip ? null : () => {
       // Phase 4: a change in membership or order settles card by card, outward from the middle,
       // with a small weight-scaled overshoot. This is the existing FLIP condition, never a
       // re-render for selection or a phase tick.
@@ -261,7 +269,7 @@ export function mountHand(app: HandHooks) {
       // A pulse that began while its card was sliding is drawn by the page for as long as it runs:
       // when the slide ends it is handed back to the graphics layer (ui/loop-handback.ts).
       handBackLoopsAfter(slides, hand);
-    }
+    };
     // Juice pass 2, items 6 and 9: the cards that have just become a playable Bloom (the pick is a
     // whole set or run) or a Blast (two Bombs with a target) hop together once.
     if (IS_FUTA04) {
@@ -284,6 +292,7 @@ export function mountHand(app: HandHooks) {
     // Draw pile anchor as soon as its resting hand geometry exists; sorting only
     // reorders those cards and must never establish the anchor for the first time.
     if (IS_FUTA04 && v.phase === 'DRAW' && !app.drawPileAnchorKey) requestAnimationFrame(alignDrawPiles);
+    return settle;
   }
 
   const rememberCardRects = () => {

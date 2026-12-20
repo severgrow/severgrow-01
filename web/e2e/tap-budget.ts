@@ -33,7 +33,10 @@ const BUDGET: Record<string, { renders: number; mutations: number }> = {
   // redraws when another redraw follows at once (logic/redraw-follows.ts).
   'menu: open Settings': { renders: 0, mutations: 65 }, // 54
   'menu: close Settings': { renders: 0, mutations: 30 }, // 24
-  'game: draw a card': { renders: 3, mutations: 420 }, // 361-362
+  // 2026-12-20: my own Draw leaves its redraw to the flight's first step (logic/redraw-follows.ts,
+  // `firstStepRedraws`) and the page is measured once, at the end of a redraw: 3 redraws / 361-362
+  // changes became 2 / 284.
+  'game: draw a card': { renders: 2, mutations: 330 }, // 284
   'game: pick a card': { renders: 1, mutations: 250 }, // 199-218
   'game: grow on a tile': { renders: 5, mutations: 720 }, // 617-623
   'game: throw a card (and their turn)': { renders: 18, mutations: 2450 }, // 2113-2118
