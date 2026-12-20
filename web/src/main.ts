@@ -1928,6 +1928,11 @@ mountTestHook({
 applySettingsCopy(); // the Settings sheet's words (src/strings.ts SETTINGS), before the first await
 layoutMenu(syncMenuResume());
 warmOnlineCode(); // the menu globe's lobby code downloads beside the player's parts (app/online-code.ts)
+// Declared before the wait below: a game that finishes while the page is still starting calls
+// `noteInstallFinished`, and a `let` further down would not exist yet.
+/** A finish waiting for the end screen before it may open the install invitation. */
+let installOutcomeWaiting: 'won' | 'lost' | 'draw' | null = null;
+let endPromptTimer = 0;
 await mountPlayerEnhancements();
 fillIcons();
 // The install invitation: a timed prompt after a played game (no menu button any more). The words
@@ -1943,9 +1948,6 @@ function noteInstallFinished(outcome: 'won' | 'lost' | 'draw'): void {
   installOutcomeWaiting = outcome;
   offerEndOfGamePrompts();
 }
-/** A finish waiting for the end screen before it may open the install invitation. */
-let installOutcomeWaiting: 'won' | 'lost' | 'draw' | null = null;
-let endPromptTimer = 0;
 /** The result card is up: the only place an invitation or a sign-in prompt may open. */
 function endScreenReady(): boolean {
   const go = document.getElementById('gameover');
