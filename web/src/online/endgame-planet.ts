@@ -277,6 +277,9 @@ const nodesOf = (host: HTMLElement) => {
     const el = document.createElement('button');
     el.className = 'go-world-grow';
     el.type = 'button';
+    // Born hidden: a foot that has not been painted yet (no saved map, a slow connection) has no
+    // key to offer, and a blank plate is not a key. `paintBar` decides from then on.
+    el.hidden = true;
     bar.append(el);
     return el;
   })();

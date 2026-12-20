@@ -442,4 +442,14 @@ describe('THE PLANET on the card (owner brief, 2026-11-11)', () => {
     expect(mainSource).toMatch(/endgamePlanet\?\.dispose\(\);/);
     expect(mainSource).toMatch(/endgamePlanet = null;/);
   });
+
+  it('never shows the foot an empty key: the key is born hidden and waits for the first painted foot', () => {
+    // Found by the keyboard walk (2026-12-20): with no saved map and a slow or missing connection the
+    // foot arrived holding a blank plate the Tab key could land on. Every painted foot decides the
+    // key's place (`key.hidden = ...`), so until one is painted there is no key.
+    const pane = read('../src/online/endgame-planet.ts');
+    const born = pane.slice(pane.indexOf("el.className = 'go-world-grow';"));
+    expect(born.slice(0, born.indexOf('return el;'))).toMatch(/el\.hidden = true;/);
+    expect(pane).toMatch(/key\.hidden = state\.key === null \|\| busy;/);
+  });
 });

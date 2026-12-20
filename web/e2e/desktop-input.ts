@@ -155,6 +155,31 @@ const levels = await screens();
 await p.keyboard.press('Escape'); await p.waitForTimeout(600);
 check('Esc leaves the levels', (await screens()) !== levels, `${levels} -> ${await screens()}`);
 
+// FOCUS FOLLOWS THE PLAYER (app/screen-focus.ts). By keyboard alone: Enter opens a screen and focus
+// lands on its main key; Esc gives focus back to the key that opened it. A mouse gets no ring.
+await open(p);
+const focusNow = () => p.evaluate(() => {
+  const a = document.activeElement as HTMLElement | null;
+  if (!a || a === document.body || !a.getClientRects().length) return { id: '', on: '', primary: false, ring: false };
+  return { id: a.id, on: a.closest('section.screen')?.id ?? '', primary: a.classList.contains('primary'), ring: a.matches(':focus-visible') };
+});
+await p.locator('#menu-play').focus();
+await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+const landed = await focusNow();
+check('Enter on PLAY: focus lands on the PLAY screen\'s main key, with its ring', landed.on === 'play-menu' && landed.primary && landed.ring, JSON.stringify(landed));
+await p.screenshot({ path: `${SHOTS}/focus-play.png` });
+await p.keyboard.press('Escape'); await p.waitForTimeout(600);
+const returned = await focusNow();
+check('Esc gives focus back to the PLAY key, with its ring', returned.id === 'menu-play' && returned.ring, JSON.stringify(returned));
+await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+await p.keyboard.press('Escape'); await p.waitForTimeout(600);
+check('...and again: the round trip repeats', (await focusNow()).id === 'menu-play', JSON.stringify(await focusNow()));
+await p.mouse.move(W / 2, 30);
+await p.click('#menu-play'); await p.waitForTimeout(500);
+const clicked = await focusNow();
+check('a click on PLAY puts no focus ring on the PLAY screen', clicked.on !== 'play-menu', JSON.stringify(clicked));
+await p.click('#play-back'); await p.waitForTimeout(500);
+
 await open(p);
 await p.keyboard.press('ArrowDown');
 const f1 = await p.evaluate(() => document.activeElement?.id ?? '');

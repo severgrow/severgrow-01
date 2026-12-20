@@ -222,6 +222,21 @@ PLAY, Settings, a match and the pause menu, every key reached with Tab):
   home menu's keys behind it. Every window that says it is modal now keeps Tab inside: past its last
   key back to its first, Shift+Tab the other way (`desk-keys.ts tabWrap`, after every other listener,
   so a window with its own ring keeps it; `desk-keys.test.ts`, `desktop-input`).
+- **Fixed (2026-12-20): focus fell off the game between screens.** Walking the game with the keyboard
+  alone, Enter on PLAY opened PLAY and left focus on the page body: the next Enter did nothing until
+  an arrow was pressed, and Esc came back to the menu with focus on nothing. Focus now follows the
+  player (`app/screen-focus.ts`): a screen opened with Enter or Space hands focus to its main key, so
+  Enter, Enter, Enter walks straight into a game; going back returns focus to the key that opened the
+  screen just left. A mouse or a finger is never given a ring it did not ask for; a screen that
+  places focus itself (the Planet) keeps it; a match keeps the keyboard for the match. It watches
+  only each screen's own `hidden` mark, and only acts within two seconds of Enter, Space or Esc
+  (`screen-focus.test.ts`, `desktop-input` in both engines).
+  The same walk checked the rest: Tab visits every row of Settings and wraps; both faders show
+  their ring on the well; Esc returns focus to the key that opened a sheet; in a match Tab walks the menu key, the board,
+  the piles, the two hand keys, every card, the window's tab and its Planet, and the full-screen
+  key, each with its ring. One more find, fixed: before the Planet's map had loaded, the foot of
+  the window's Planet (and of the result card's) held a blank key that Tab could land on; the key
+  is now born hidden and appears with the first painted foot (`finish-card.test.ts`).
 
 **D7 (2026-12-16): speed and battery on computer screens, measured.** Numbers and method are in
 `docs/PERFORMANCE-RELIABILITY-2026-11.md` ("computer screens"). In short:

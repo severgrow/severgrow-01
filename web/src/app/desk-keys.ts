@@ -9,6 +9,7 @@
 // A field, a fader, a two-way selector and the planet keep their own arrows and letters. In a
 // match the arrows stay the board's and Esc stays match-keys'. Tab stays inside an open window
 // (tabWrap). Cost: three listeners; nothing runs until a key is pressed.
+// Where focus lands when a key press changes the screen is `screen-focus.ts`.
 import { canFullscreen, toggleFullscreen } from '../logic/app-window.js';
 import { screenBackKey } from '../platform/app-back.js';
 import { BACK_CLOSES, shownOnScreen } from '../platform/back-closes-sheet.js';
@@ -110,6 +111,12 @@ const describe = (el: Element): FocusDesc => ({
   editable: (el as HTMLElement).isContentEditable === true,
 });
 
+/** The player is typing into a field (or playing a fader, a selector, the planet): its keys are its own. */
+export const typingNow = (): boolean => {
+  const focused = document.activeElement;
+  return !!focused && focused !== document.body && typingTarget(describe(focused));
+};
+
 const LAYERS = `[${BACK_CLOSES}], [role="dialog"][aria-modal="true"]`;
 const MODAL = '[role="dialog"][aria-modal="true"]';
 const TABBABLE = 'button, a[href], input:not([type="hidden"]), select, textarea, summary, [tabindex], [contenteditable="true"]';
@@ -124,7 +131,7 @@ const openLayer = (): Element | null => [...document.querySelectorAll(LAYERS)].f
 const surface = (): Element | null => openLayer() ?? [...document.querySelectorAll('section.screen')].filter(shownOnScreen).at(-1) ?? null;
 
 /** A key the player could press now: shown, enabled, and the topmost thing at its middle. */
-const pressable = (el: HTMLElement): boolean => {
+export const pressable = (el: HTMLElement): boolean => {
   if ((el as HTMLButtonElement).disabled || el.closest('[hidden], [inert], [aria-hidden="true"]') || !el.getClientRects().length) return false;
   const r = el.getBoundingClientRect();
   if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return false;
@@ -132,15 +139,20 @@ const pressable = (el: HTMLElement): boolean => {
   return !!hit && (hit === el || el.contains(hit) || hit.contains(el));
 };
 
+/** The keys on a surface the player could press now. */
+export const keysOn = (root: Element): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(KEYS)].filter(pressable);
+/** The key a surface offers first: its primary one, else the first the player could press. */
+export const mainKey = (keys: readonly HTMLElement[]): HTMLElement | undefined => keys.find((k) => k.classList.contains('primary')) ?? keys[0];
+
 const moveFocus = (dir: Dir): boolean => {
   const root = surface();
   if (!root) return false;
-  const keys = [...root.querySelectorAll<HTMLElement>(KEYS)].filter(pressable);
+  const keys = keysOn(root);
   if (!keys.length) return false;
   const active = document.activeElement as HTMLElement | null;
   const at = active ? keys.indexOf(active) : -1;
   let next: HTMLElement | undefined;
-  if (at < 0) next = keys.find((k) => k.classList.contains('primary')) ?? keys[0];
+  if (at < 0) next = mainKey(keys);
   else {
     const boxes = keys.map((k) => k.getBoundingClientRect());
     const i = nextInDirection(boxes[at]!, boxes, dir);
@@ -177,8 +189,7 @@ export const mountDeskKeys = (hooks: DeskKeysHooks): void => {
 
   document.addEventListener('keydown', (e) => {
     if (e.isComposing || e.keyCode === 229) return;
-    const focused = document.activeElement;
-    const typing = !!focused && focused !== document.body && typingTarget(describe(focused));
+    const typing = typingNow();
     if (e.key === 'Escape') {
       // Decided once every listener has had the key (a window that closes on this Esc has answered it).
       setTimeout(() => {

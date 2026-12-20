@@ -196,6 +196,7 @@ import { mountYourMovePush } from './platform/your-move-push.js';
 import { mountWinter } from './player/winter.js';
 import { mountBigUi } from './player/big-ui.js';
 import { mountDeskKeys } from './app/desk-keys.js';
+import { mountScreenFocus } from './app/screen-focus.js';
 import { mountDeskMouse } from './app/desk-mouse.js';
 import { mountDeskSettings } from './app/desk-settings.js';
 import { mountDeskWindow, type DeskPaneMount } from './app/desk-window.js';
@@ -2137,6 +2138,8 @@ mountWakeLock();
 mountBigUi();
 // The desktop keyboard (app/desk-keys.ts): Esc is Back on every screen, arrows move between keys, F full screen.
 mountDeskKeys({ inMatch: () => !$('game').hidden });
+// Focus across screens (app/screen-focus.ts): Enter opens a screen and lands on its main key; Esc gives focus back.
+mountScreenFocus({ inMatch: () => !$('game').hidden });
 // The desktop mouse (app/desk-mouse.ts): one hover language, no browser menu on a right-click, tooltips with key caps.
 mountDeskMouse();
 // Settings on a computer (app/desk-settings.ts): a Display group (Full screen, Keys) instead of the phone's rows.
