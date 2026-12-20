@@ -2,8 +2,9 @@
 // move between keys by where they sit, F toggles full screen. The rules are pure; the browser suite
 // desk-keys proves them on the page.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { arrowDir, deskEscapeGoesBack, deskKeyAction, nextInDirection, sceneChanged, tabWrap, typingTarget } from '../src/app/desk-keys.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { arrowDir, deskEscapeGoesBack, deskKeyAction, mountDeskKeys, nextInDirection, sceneChanged, tabWrap, typingTarget } from '../src/app/desk-keys.js';
+import { descendantsOf, listenerBag, makeEl, matches, type FakeEl } from './helpers/fake-dom.js';
 
 const box = (x: number, y: number, w = 100, h = 40) => ({ left: x, top: y, right: x + w, bottom: y + h });
 
@@ -110,11 +111,96 @@ describe('Tab stays inside an open window', () => {
   it('a window with no keys leaves Tab alone', () => {
     expect(tabWrap([], null, false, false)).toBeNull();
   });
+
+  // The page of the audit: the home menu with its PLAY key, and windows opened over it. Every key
+  // is laid out and tabbable unless a case says otherwise; `focus()` moves the page's focus.
+  type Key = FakeEl & { tabIndex: number; disabled: boolean };
+  const desk = () => {
+    const body = makeEl('body');
+    const doc = listenerBag(), win = listenerBag();
+    const page = { ...doc, body, activeElement: null as FakeEl | null, querySelectorAll: (selector: string) => descendantsOf(body).filter((n) => matches(n, selector)) };
+    const laidOut = <T extends FakeEl>(el: T): T => Object.assign(el, { isConnected: true, getClientRects: () => [{}] });
+    const key = (name: string, parent: FakeEl): Key => {
+      const el = laidOut(makeEl('button')) as unknown as Key;
+      el.id = name; el.tabIndex = 0; el.disabled = false;
+      el.focus = () => { page.activeElement = el; };
+      parent.append(el);
+      return el;
+    };
+    const windowOf = (attrs: Record<string, string>, names: string[]) => {
+      const el = laidOut(makeEl('div'));
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      body.append(el);
+      return { el, keys: names.map((name) => key(name, el)) };
+    };
+    const menuPlay = key('menu-play', body);
+    vi.stubGlobal('document', page);
+    vi.stubGlobal('window', win);
+    vi.stubGlobal('getComputedStyle', () => ({ visibility: 'visible' }));
+    mountDeskKeys({ inMatch: () => false });
+    /** Press Tab with focus on `from`; answers where focus is afterwards and whether the trap took the key. */
+    const tab = (from: FakeEl | null, fields: Record<string, unknown> = {}) => {
+      page.activeElement = from;
+      const event = win.fire('keydown', { key: 'Tab', shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, ...fields });
+      return { focus: page.activeElement?.id ?? null, taken: event.defaultPrevented };
+    };
+    return { win, doc, menuPlay, windowOf, tab };
+  };
+  const MODAL = { role: 'dialog', 'aria-modal': 'true' };
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('with Settings open, Tab never walks out onto the menu behind it', () => {
+    const { menuPlay, windowOf, tab } = desk();
+    const [close, sound, keys] = windowOf(MODAL, ['close', 'sound', 'keys']).keys as [Key, Key, Key];
+    expect(tab(keys)).toEqual({ focus: 'close', taken: true });
+    expect(tab(close, { shiftKey: true })).toEqual({ focus: 'keys', taken: true });
+    // inside, the browser moves focus itself: the key is not taken and focus is not touched
+    expect(tab(close)).toEqual({ focus: 'close', taken: false });
+    expect(tab(sound)).toEqual({ focus: 'sound', taken: false });
+    expect(tab(keys, { shiftKey: true })).toEqual({ focus: 'keys', taken: false });
+    // from the menu behind, or from the page itself, Tab comes in at the window's edge
+    expect(tab(menuPlay)).toEqual({ focus: 'close', taken: true });
+    expect(tab(null, { shiftKey: true })).toEqual({ focus: 'keys', taken: true });
+    // a key that cannot be pressed or reached is not a stop: the ring closes on the next one
+    close.disabled = true;
+    expect(tab(keys)).toEqual({ focus: 'sound', taken: true });
+    close.disabled = false; keys.tabIndex = -1;
+    expect(tab(sound)).toEqual({ focus: 'close', taken: true });
+  });
+
   it('only a modal window, the topmost; after every other listener (a window with its own ring wins)', () => {
-    const src = readFileSync(new URL('../src/app/desk-keys.ts', import.meta.url), 'utf8');
-    expect(src).toMatch(/const MODAL = '\[role="dialog"\]\[aria-modal="true"\]';/);
-    expect(src).toMatch(/window\.addEventListener\('keydown', \(e\) => \{\s*if \(e\.key !== 'Tab'/);
-    expect(src).toMatch(/if \(e\.defaultPrevented\) return;/);
+    // No window open: Tab is the browser's.
+    const bare = desk();
+    expect(bare.tab(bare.menuPlay)).toEqual({ focus: 'menu-play', taken: false });
+    // A window that does not say it is modal (a sheet Back closes, a plain dialog) does not trap.
+    const plain = desk();
+    plain.windowOf({ role: 'dialog' }, ['a', 'b']);
+    plain.windowOf({ 'data-back-closes': '' }, ['c', 'd']);
+    plain.windowOf({ 'aria-modal': 'true' }, ['e', 'f']);
+    expect(plain.tab(plain.menuPlay)).toEqual({ focus: 'menu-play', taken: false });
+    // Two modal windows: the one opened last (topmost) keeps Tab; once it is hidden, the one below does.
+    const two = desk();
+    const below = two.windowOf(MODAL, ['settings-close', 'settings-sound']);
+    const top = two.windowOf(MODAL, ['confirm-yes', 'confirm-no']);
+    expect(two.tab(below.keys[1]!)).toEqual({ focus: 'confirm-yes', taken: true });
+    top.el.hidden = true;
+    expect(two.tab(below.keys[1]!)).toEqual({ focus: 'settings-close', taken: true });
+    // A window with its own ring has already answered the key: the trap leaves it and its focus alone.
+    const own = desk();
+    const ring = own.windowOf(MODAL, ['x', 'y']);
+    // (its own listener ran first and sent focus to ITS choice, y; the trap alone would say x)
+    own.win.heard.unshift({ name: 'keydown', options: undefined, handler: (event) => { (event as { preventDefault(): void }).preventDefault(); ring.keys[1]!.focus(); } });
+    expect(own.tab(own.menuPlay)).toEqual({ focus: 'y', taken: true });
+    // Chords stay the browser's (Ctrl+Tab changes tab), and text being composed is never interrupted.
+    const quiet = desk();
+    quiet.windowOf(MODAL, ['x', 'y']);
+    for (const chord of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { isComposing: true }]) {
+      expect(quiet.tab(quiet.menuPlay, chord), JSON.stringify(chord)).toEqual({ focus: 'menu-play', taken: false });
+    }
+    // It listens on the WINDOW, in the bubble phase: after the document's listeners and after any
+    // window's own. The same Tab on the document alone moves nothing.
+    expect(quiet.win.heard.filter((h) => h.name === 'keydown').map((h) => h.options)).toEqual([true, undefined]);
+    expect(quiet.doc.fire('keydown', { key: 'Tab', shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, isComposing: false }).defaultPrevented).toBe(false);
   });
 });
 

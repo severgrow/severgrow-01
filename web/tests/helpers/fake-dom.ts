@@ -35,6 +35,8 @@ export type FakeEl = {
   };
   focus(options?: unknown): void;
   closest(selector: string): FakeEl | null;
+  /** True for the node itself and anything inside it. */
+  contains(node: FakeEl | null): boolean;
   querySelector(selector: string): FakeEl | null;
   querySelectorAll(selector: string): FakeEl[];
 };
@@ -78,33 +80,35 @@ export const listenerBag = () => {
 const classes = (node: FakeEl): string[] => node.className.split(/\s+/).filter(Boolean);
 const syncClass = (node: FakeEl, names: Set<string>) => { node.className = [...names].join(' '); };
 
-/** Supports `#id`, `.class`, `tag`, `[data-x]`, `[data-x="v"]`, `tag.class`, `.class[data-x="v"]`, and `a, b` lists of those. */
+/**
+ * Supports `#id`, `.class`, `tag`, `[x]`, `[x="v"]` and compounds of them (`tag.class[x="v"][y]`),
+ * `:not(<one of those>)` on a compound, and `a, b` lists. No combinators (see `:scope >` below).
+ */
 export const matches = (node: FakeEl, selector: string): boolean => {
   if (selector.includes(',')) return selector.split(',').some((one) => matches(node, one));
-  const raw = selector.trim();
-  const id = /^#([\w-]+)$/.exec(raw);
-  if (id) return node.id === id[1];
-  const attrOnly = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(raw);
-  if (attrOnly) {
-    const value = attrValue(node, attrOnly[1]!);
-    return attrOnly[2] === undefined ? value !== undefined : value === attrOnly[2];
-  }
-  const compound = /^([a-z][\w-]*)?((?:\.[\w-]+)*)(?:\[([\w-]+)(?:="([^"]*)")?\])?$/.exec(raw);
-  if (!compound) return false;
-  const [, tag, classPart = '', attr, attrValueWanted] = compound;
-  if (tag && node.tag !== tag) return false;
-  for (const name of classPart.split('.').filter(Boolean)) {
-    if (!classes(node).includes(name)) return false;
-  }
-  if (attr) {
-    const value = attrValue(node, attr);
-    if (attrValueWanted === undefined ? value === undefined : value !== attrValueWanted) return false;
+  let rest = selector.trim();
+  if (!rest) return false;
+  const tag = /^[a-z][\w-]*/i.exec(rest);
+  if (tag) { if (node.tag !== tag[0].toLowerCase()) return false; rest = rest.slice(tag[0].length); }
+  while (rest) {
+    const part = /^#([\w-]+)/.exec(rest) ?? /^\.([\w-]+)/.exec(rest) ?? /^\[([\w-]+)(?:="([^"]*)")?\]/.exec(rest) ?? /^:not\(([^()]+)\)/.exec(rest);
+    if (!part) return false;
+    const [whole, name, wanted] = part as unknown as [string, string, string | undefined];
+    if (whole.startsWith('#')) { if (node.id !== name) return false; }
+    else if (whole.startsWith('.')) { if (!classes(node).includes(name)) return false; }
+    else if (whole.startsWith('[')) {
+      const value = attrValue(node, name);
+      if (wanted === undefined ? value === undefined : value !== wanted) return false;
+    } else if (matches(node, name)) return false;
+    rest = rest.slice(whole.length);
   }
   return true;
 };
 
 const attrValue = (node: FakeEl, name: string): string | undefined => {
   if (name.startsWith('data-')) return node.dataset[name.slice(5)];
+  // `hidden` is a property the page sets; a browser shows it as the attribute too.
+  if (name === 'hidden') return node.hidden ? '' : node.attrs[name];
   return node.attrs[name];
 };
 
@@ -162,6 +166,7 @@ export const makeEl = (tag: string): FakeEl => {
     while (node) { if (matches(node, selector)) return node; node = node.parentElement; }
     return null;
   };
+  el.contains = (node) => !!node && (node === el || descendants(el).includes(node));
   el.remove = () => {
     const parent = el.parentElement;
     if (!parent) return;
