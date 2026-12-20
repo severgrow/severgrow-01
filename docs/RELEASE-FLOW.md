@@ -292,6 +292,18 @@ phone "no seam along the bottom strip" check is intermittent (a step of 6-9 agai
 some runs), and `bomb-card-whole.ts`, whose frame-size check fails when the machine is under load.
 Wire them once those are reliable; never by loosening the checks.
 
+**Slow checks (2026-12-20).** The suites that were only ever run by hand now run by themselves, in
+their own workflow (`.github/workflows/slow-checks.yml`), on every push to `futa0.5-online` and to a
+`release/**` branch: the result card's fit (`finish-fit`, campaign and classic), the result card's
+Planet (`endgame-planet`), `performance-lifecycle`, `performance-offline-soak` (six games), `motion-cost`
+and `screen-motion`. They take up to an hour, so they do **not** hold /test back: Publish still waits
+for CI alone. Read them before a promote: a red Slow check on the release commit is looked into
+first, and the measurements they upload (`slow-*` artifacts: the lifecycle, soak and effect-cost
+numbers) are what gets compared with `docs/PERFORMANCE-RELIABILITY-2026-11.md`. GitHub's machines
+are slower and noisier than a phone, so the numbers are compared build against build, never against
+a figure taken on another machine. `finish-fit`'s third mode (`online`, a real duel on a local
+server) is still by hand.
+
 ## Cold start on the real /test (2026-11-18)
 
 Two checks, because the real server can be slow or silent in ways a mock is not:

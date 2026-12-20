@@ -1,0 +1,83 @@
+name: Slow checks
+
+# THE SUITES THAT WERE ONLY EVER RUN BY HAND (2026-12-20). The result card's fit, the result card's
+# Planet, the lifecycle and effect-cost measurements and the six-game soak used to depend on someone
+# remembering them, and one of them (the result card's Planet) had silently stopped starting at all.
+# They are too slow to hold /test back (the result card's fit alone takes about half an hour), so
+# they run beside CI on the same pushes instead of inside it. A red mark here does not stop a
+# publish; it is read before a promote (docs/RELEASE-FLOW.md). Nothing here touches a live server:
+# every suite stubs its own API or points at a closed port.
+on:
+  push:
+    branches: [futa0.5-online, 'release/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: slow-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  slow:
+    name: slow (${{ matrix.name }})
+    # PINNED for the same reason as CI: the pinned Playwright refuses newer images.
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: result-card-fit-campaign, suite: finish-fit, build: sphere, minutes: 45, set: 'MODES=campaign' }
+          - { name: result-card-fit-classic, suite: finish-fit, build: sphere, minutes: 90, set: 'MODES=classic' }
+          - { name: result-card-planet, suite: endgame-planet, build: stub, minutes: 30, set: '' }
+          - { name: lifecycle, suite: performance-lifecycle, build: sphere, minutes: 45, set: 'OUT=/tmp/slow/lifecycle.json LABEL=ci' }
+          - { name: six-game-soak, suite: performance-offline-soak, build: sphere, minutes: 45, set: 'OUT=/tmp/slow/offline-soak.json LABEL=ci' }
+          - { name: effect-cost, suite: motion-cost, build: futa04, minutes: 30, set: 'MOTION_OUT=/tmp/slow/motion-cost.json LABEL=ci' }
+          - { name: screen-motion, suite: screen-motion, build: futa04, minutes: 30, set: '' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: bash scripts/install-browser.sh chromium
+      - name: Select the pinned browser
+        run: node --input-type=module -e 'import {chromium} from "playwright-core"; console.log("PW_CHROMIUM=" + chromium.executablePath())' >> "$GITHUB_ENV"
+      - name: Build the game the suite needs (the sphere build, as CI's browser suites use)
+        if: matrix.build == 'sphere'
+        env:
+          CHANNEL: futa05
+          VITE_FIND_OPPONENT: '1'
+          VITE_DUEL_API_URL: http://127.0.0.1:65530/functions/v1/duel
+          VITE_SUPABASE_URL: http://127.0.0.1:65530
+          VITE_SUPABASE_ANON_KEY: local
+        run: npm run web:build
+      - name: Build the game the suite needs (online build against a stub address)
+        if: matrix.build == 'stub'
+        env:
+          CHANNEL: futa05
+          VITE_DUEL_API_URL: https://duel-stub.invalid/v1
+          VITE_SUPABASE_URL: https://stub.invalid
+          VITE_SUPABASE_ANON_KEY: stub
+        run: npm run web:build
+      - name: Build the game the suite needs (the 0.4 build)
+        if: matrix.build == 'futa04'
+        env:
+          CHANNEL: futa04
+        run: npm run web:build
+      - name: Run the suite
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/slow
+          env ${{ matrix.set }} node --import tsx --import ./scripts/browser-ci-errors.mjs web/e2e/${{ matrix.suite }}.ts 2>&1 | tee /tmp/slow/${{ matrix.name }}.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: slow-${{ matrix.name }}
+          path: |
+            /tmp/slow/
+            docs/screens/finish/
+          retention-days: 7
