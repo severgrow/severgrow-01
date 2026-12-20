@@ -3,7 +3,10 @@
 // only sends the replay (server/tests/lesson-seeds.test.ts proves the verifier).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DuelError, type DuelClient, type KeyValue } from '../../server/src/client.js';
+import { flushSeedProofs, PENDING_SEED_PROOFS_KEY, queueSeedProof, SEED_SETTLE_TIMEOUT_MS } from '../src/online/seed-rewards.js';
+import { SEED_RETRY_DELAYS_MS, settlePendingSeeds, settleQueuedProof, settleSeedProof } from '../src/online/seed-settle.js';
 import { PLANET_TEACH } from '../src/online/seed-icon.js';
 import { FINAL_LESSON } from '../src/lessons/final.js';
 import { settledSeedsMessage } from '../src/ui/seed-reveal.js';
@@ -12,8 +15,22 @@ import { mainSource } from './helpers/main-source.js';
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 const main = mainSource();
 const html = read('../index.html');
-const rewards = read('../src/online/seed-rewards.ts');
-const settle = read('../src/online/seed-settle.ts');
+
+// The Seeds queue, driven for real: a memory store, a fake server, the product's own flush.
+const storage = (): KeyValue => {
+  const data = new Map<string, string>();
+  return { get: (key) => data.get(key) ?? null, set: (key, value) => { data.set(key, value); }, remove: (key) => { data.delete(key); } };
+};
+const proof = (levelId: string) => ({ kind: 'campaign' as const, levelId, actions: [], botVersion: 'audit' });
+const queued = (store: KeyValue) => (JSON.parse(store.get(PENDING_SEED_PROOFS_KEY) ?? '[]') as { levelId: string }[]).map((p) => p.levelId);
+const clientOf = (submitSeedProof: (...args: never[]) => unknown) => ({ submitSeedProof }) as unknown as DuelClient;
+const paid = (awarded: number) => ({
+  awarded, reason: null, replayed: false,
+  wallet: { balance: awarded, lifetimeEarned: awarded, lifetimeSpent: 0, worldInvitationSeen: false },
+});
+const refuse = (message: string, status = 400) => new DuelError('INVALID_REQUEST', message, status);
+
+afterEach(() => { vi.useRealTimers(); });
 
 describe('the final lesson pays Seeds', () => {
   it('a level 10 win sends its replay as `lesson-10`; levels 1-9 send nothing', () => {
@@ -25,12 +42,35 @@ describe('the final lesson pays Seeds', () => {
     expect(main).toMatch(/campaignLevel && !(?:app\.)?lessonNow && !(?:app\.)?tutorialReplay && p\.after\.result\.winner === HUMAN/);
     expect(main).toMatch(/if \(taught && taught\.level !== FINAL_LESSON\.level\) (?:app\.)?seedRewardMessage = '';/);
   });
-  it('a proof sent before the server knows the lesson is kept, not thrown away', () => {
-    // The rule, not the loop variable's name: the queue is drained one entry at a time, so this
-    // reads `next` where it once read `proof`. What must hold is that a 400 for a `lesson-` proof
-    // whose message says "not available" is KEPT (skipped) rather than deleted.
-    expect(rewards).toMatch(/(?:proof|next)\.levelId\.startsWith\('lesson-'\) && \/not available\/i\.test\(error\.message\)/);
-    expect(rewards).toMatch(/if \(unknownLesson\) continue;/);
+  it('a proof sent before the server knows the lesson is kept, not thrown away', async () => {
+    // A server not yet redeployed with the lesson's verifier answers 400 "not available". That
+    // proof is KEPT (and not reported as refused), so the 100 Seeds land once the server knows it.
+    const store = storage(); queueSeedProof(store, proof(FINAL_LESSON.id));
+    const old = vi.fn(async () => { throw refuse('Lesson not available'); });
+    const first = await flushSeedProofs(store, clientOf(old), 'account');
+    expect(first).toEqual({ awards: [], refused: [] });
+    expect(queued(store)).toEqual(['lesson-10']);
+    // One ask per pass: a kept proof is not hammered at the same server.
+    expect(old).toHaveBeenCalledTimes(1);
+    // The redeployed server then pays the very same proof.
+    const redeployed = vi.fn(async () => paid(100));
+    const second = await flushSeedProofs(store, clientOf(redeployed), 'account');
+    expect(second.awards.map((a) => [a.key, a.reward.awarded])).toEqual([['campaign:lesson-10', 100]]);
+    expect(queued(store)).toEqual([]);
+  });
+  it('only that one answer keeps a proof: any other 400 is final, for lessons and levels alike', async () => {
+    // The keep is narrow on all three counts: a `lesson-` proof, a 400, and "not available".
+    const cases: { levelId: string; error: DuelError; kept: boolean }[] = [
+      { levelId: 'lesson-10', error: refuse('LESSON NOT AVAILABLE on this server'), kept: true },
+      { levelId: 'lesson-10', error: refuse('Invalid replay'), kept: false },
+      { levelId: 'c1-1', error: refuse('Level not available'), kept: false },
+    ];
+    for (const c of cases) {
+      const store = storage(); queueSeedProof(store, proof(c.levelId));
+      const result = await flushSeedProofs(store, clientOf(async () => { throw c.error; }), 'account');
+      expect(queued(store), `${c.levelId}: ${c.error.message}`).toEqual(c.kept ? [c.levelId] : []);
+      expect(result.refused.map((r) => r.key)).toEqual(c.kept ? [] : [`campaign:${c.levelId}`]);
+    }
   });
   it('a receipt paid before never shows a second +N', () => {
     expect(settledSeedsMessage({ awarded: 100, reason: null, replayed: true })).toBe('');
@@ -52,22 +92,74 @@ describe('the card never rests on "Seeds pending verification" (owner report, 20
     expect(queued).toContain('settleSeedsForCard(key, forecast);');
   });
 
-  it('the settle does not depend on the online lobby having mounted', () => {
+  it('the settle does not depend on the online lobby having mounted', async () => {
     // The old call was `onlineLobbyCtl?.syncSeedRewards()`. Optional chaining on a module that had
     // not loaded silently did NOTHING, and the card stayed on "pending" for the session.
     expect(main).not.toMatch(/onlineLobbyCtl\?\.syncSeedRewards/);
-    // The settle owns its own client + identity, so it runs from the finish of a game regardless.
-    expect(settle).toMatch(/export const settleSeedProof/);
-    expect(settle).toMatch(/flushSeedProofs\(seeds\.storage, seeds\.client, status\.identity\.token/);
+    // The settle owns its own client + identity, so it runs from the finish of a game regardless:
+    // given only a connection (no lobby, no screen), it sends the queued proof as this device's player.
+    expect(typeof settleSeedProof).toBe('function');
+    const store = storage(); queueSeedProof(store, proof('lesson-10'));
+    const submit = vi.fn(async (..._args: unknown[]) => paid(100));
+    const player = { token: 'device-token', playerId: 'p1', displayName: null, kind: 'guest' as const };
+    const identity = { ensure: async () => ({ ok: true, identity: player }), recover: vi.fn(), peek: () => player };
+    const result = await settlePendingSeeds(undefined, () => ({
+      api: 'https://duel.test/functions/v1/duel', storage: store, client: clientOf(submit), identity: identity as never,
+    }));
+    expect(submit.mock.calls.map((call) => [call[0], call[1]])).toEqual([['device-token', { levelId: 'lesson-10' }]]);
+    expect(result.awards.map((a) => a.key)).toEqual(['campaign:lesson-10']);
+    expect(queued(store)).toEqual([]);
   });
 
-  it('a bounded deadline and retry exist, so a hung request is a retry, not a wedge', () => {
-    expect(rewards).toMatch(/export const SEED_SETTLE_TIMEOUT_MS = 5_000;/);
-    expect(rewards).toMatch(/Promise\.race/);
-    expect(rewards).toMatch(/controller\?\.abort\(\)/);
-    expect(settle).toMatch(/SEED_RETRY_DELAYS_MS/);
-    expect(settle).toMatch(/kind: 'deferred' \}/);
-    expect(settle).toMatch(/kind: 'unverified'/);
+  it('a bounded deadline and retry exist, so a hung request is a retry, not a wedge', async () => {
+    vi.useFakeTimers();
+    expect(SEED_SETTLE_TIMEOUT_MS).toBe(5_000);
+    const store = storage(); queueSeedProof(store, proof('lesson-10'));
+    // A fetch that never settles: a backgrounded mobile tab, a captive connection.
+    const hung = vi.fn((..._args: unknown[]) => new Promise<never>(() => undefined));
+    let ended: unknown = null;
+    const pass = flushSeedProofs(store, clientOf(hung), 'account').then((result) => { ended = result; return result; });
+    const signal = () => (hung.mock.calls[0]![4] as { signal?: AbortSignal }).signal!;
+    await vi.advanceTimersByTimeAsync(SEED_SETTLE_TIMEOUT_MS - 1);
+    // One tick short of the deadline the request is still allowed to answer.
+    expect(ended).toBeNull();
+    expect(signal().aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    // At the deadline the transport is ABORTED (the connection is freed) and the pass ENDS.
+    expect(signal().aborted).toBe(true);
+    expect(await pass).toEqual({ awards: [], refused: [] });
+    expect(vi.getTimerCount()).toBe(0);
+    // Nothing was thrown away, and the next pass is a fresh one (no dead promise handed back).
+    expect(queued(store)).toEqual(['lesson-10']);
+    const back = vi.fn(async () => paid(100));
+    expect((await flushSeedProofs(store, clientOf(back), 'account')).awards.map((a) => a.key)).toEqual(['campaign:lesson-10']);
+    expect(queued(store)).toEqual([]);
+  });
+
+  it('the finish card retries a bounded number of times, then says "deferred" or "unverified"', async () => {
+    // The product's own backoff, with the waits recorded instead of slept.
+    const run = async (flush: () => Promise<{ awards: never[]; refused: never[]; unavailable?: { reason: 'identity'; message: string } }>) => {
+      const sleeps: number[] = []; let attempts = 0;
+      const report = await settleQueuedProof('campaign:lesson-10', {
+        flush: () => { attempts += 1; return flush(); },
+        sleep: async (ms) => { sleeps.push(ms); },
+      });
+      return { report, sleeps, attempts };
+    };
+    // A dead line: one attempt, then one more per backoff step, then the honest "deferred".
+    const dead = await run(async () => ({ awards: [], refused: [] }));
+    expect(dead.report).toEqual({ kind: 'deferred' });
+    expect(dead.sleeps).toEqual([...SEED_RETRY_DELAYS_MS]);
+    expect(dead.attempts).toBe(SEED_RETRY_DELAYS_MS.length + 1);
+    expect(SEED_RETRY_DELAYS_MS.length).toBeGreaterThan(0);
+    // A pass that throws is a retry too, never a rejection the card has to catch.
+    const thrown = await run(async () => { throw new Error('offline'); });
+    expect(thrown.report).toEqual({ kind: 'deferred' });
+    expect(thrown.attempts).toBe(SEED_RETRY_DELAYS_MS.length + 1);
+    // No identity on this device: said out loud, after the same bounded retries.
+    const blocked = await run(async () => ({ awards: [], refused: [], unavailable: { reason: 'identity', message: 'No guest.' } }));
+    expect(blocked.report).toEqual({ kind: 'unverified', message: 'No guest.' });
+    expect(blocked.attempts).toBe(SEED_RETRY_DELAYS_MS.length + 1);
   });
 });
 
