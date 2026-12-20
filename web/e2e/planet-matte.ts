@@ -249,7 +249,7 @@ try{
    // can read (player/space-backdrop.ts): a veil's gate, idle sleep, a move in play, a lost context.
    const stillBecause=()=>p.evaluate(()=>{const h=(window as any).__severgrow,root=document.documentElement,sky=document.getElementById('space-backdrop');
     return JSON.stringify({space:h.space?.(),busy:h.busy?.(),state:{phase:h.state?.()?.phase,actor:h.state?.()?.actor},html:root.className,hidden:document.hidden,
-     backdropHidden:sky?.hidden,layers:[...document.querySelectorAll<HTMLCanvasElement>('#space-backdrop > canvas')].map(c=>({hidden:c.hidden,anims:c.getAnimations().map(a=>a.playState)})),
+     backdropHidden:sky?.hidden,layers:[...document.querySelectorAll<HTMLCanvasElement>('#space-backdrop > canvas')].map(c=>({hidden:c.hidden,anims:c.getAnimations().map(a=>a.playState),lost:(c.getContext('webgl2')??c.getContext('webgl'))?.isContextLost()??null})),
      veils:[...document.querySelectorAll('.sheet:not([hidden]), [role="dialog"]:not([hidden])')].filter(e=>e.getClientRects().length>0).map(e=>e.id||e.className)});}).catch(e=>String(e));
    await p.waitForFunction(()=>(window as any).__severgrow.space()?.sliding===true).catch(async error=>{console.error('Stars still at '+width+':',await stillBecause());throw error;});
    const sky=p.locator('#space-backdrop > canvas').first();
