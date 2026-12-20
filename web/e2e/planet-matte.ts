@@ -244,13 +244,20 @@ try{
    // times by 2026-12-19; measured locally: sliding until 17 s, still from 22 s, sliding again on the
    // first mouse move). The player is here: their hand moves the mouse to a corner first.
    await p.mouse.move(width!-2,height!-2);
-   await p.waitForFunction(()=>(window as any).__severgrow.space()?.sliding===true);
+   // WHEN THE STARS STAND STILL, SAY WHY. This wait timed out four times in CI by 2026-12-19 and the
+   // log held nothing but the timeout. Each reason the backdrop can be still leaves a mark the page
+   // can read (player/space-backdrop.ts): a veil's gate, idle sleep, a move in play, a lost context.
+   const stillBecause=()=>p.evaluate(()=>{const h=(window as any).__severgrow,root=document.documentElement,sky=document.getElementById('space-backdrop');
+    return JSON.stringify({space:h.space?.(),busy:h.busy?.(),state:{phase:h.state?.()?.phase,actor:h.state?.()?.actor},html:root.className,hidden:document.hidden,
+     backdropHidden:sky?.hidden,layers:[...document.querySelectorAll<HTMLCanvasElement>('#space-backdrop > canvas')].map(c=>({hidden:c.hidden,anims:c.getAnimations().map(a=>a.playState)})),
+     veils:[...document.querySelectorAll('.sheet:not([hidden]), [role="dialog"]:not([hidden])')].filter(e=>e.getClientRects().length>0).map(e=>e.id||e.className)});}).catch(e=>String(e));
+   await p.waitForFunction(()=>(window as any).__severgrow.space()?.sliding===true).catch(async error=>{console.error('Stars still at '+width+':',await stillBecause());throw error;});
    const sky=p.locator('#space-backdrop > canvas').first();
    const before=await sky.evaluate(e=>getComputedStyle(e).translate);
    await p.waitForFunction(before=>{
     const sky=document.querySelector('#space-backdrop > canvas');
     return sky && (window as any).__severgrow.space()?.sliding && getComputedStyle(sky).translate!==before;
-   },before,{timeout:10000});
+   },before,{timeout:10000}).catch(async error=>{console.error('Stars not moving at '+width+':',await stillBecause());throw error;});
    // OWNER RULE CHANGE (2026-11-17: "behind the board we should have 2 layers of stars ... I can't see the
    // bigger ones"): gameplay composites BOTH cached star layers (each its own canvas and slide, drawn once).
    assert.equal(await p.locator('#space-backdrop > canvas:visible').count(),2,'gameplay composites the two cached star layers');
