@@ -155,6 +155,7 @@ import { $, BOT, HUMAN, freshCoach, store } from './app/shared.js';
 import type { AnimMark, BotPlan, CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
 import { mountCampaignScreen } from './app/campaign-screen.js';
 import { mountHeldTap } from './app/held-tap.js';
+import { mountHomeBeat } from './app/home-beat.js';
 import { mountFinish } from './app/finish.js';
 import { mountMenuKeys } from './app/menu-keys.js';
 import { mountMatchKeys } from './app/match-keys.js';
@@ -565,22 +566,8 @@ const readable = mountReadableMoves({
 function quietAmbient(on: boolean) {
   document.documentElement.classList.toggle('moment-quiet', on);
 }
-const homeBeatTimers = new WeakMap<SVGGElement, ReturnType<typeof setTimeout>>();
-/** One heartbeat on the active home, independent of its ambient motion. */
-function beatHome(p: Player) {
-  const home = board.homeEls[p];
-  if (!home || motion() === 0) return;
-  clearTimeout(homeBeatTimers.get(home));
-  if (home.classList.contains('turn-beat')) {
-    home.classList.remove('turn-beat');
-    void home.getBoundingClientRect();
-  }
-  home.classList.add('turn-beat');
-  homeBeatTimers.set(home, setTimeout(() => {
-    home.classList.remove('turn-beat');
-    homeBeatTimers.delete(home);
-  }, 900 * timeScale() + 50));
-}
+// One heartbeat on the active home (app/home-beat.ts).
+const { beatHome } = mountHomeBeat({ board, motion, timeScale });
 
 const save = () => {
   if (isOnlineDuel()) return; // online matches live on the server + device identity, not the offline save
