@@ -87,7 +87,6 @@ import { Session } from './logic/session.js';
 import { SETTINGS_KEY, chooseSound, parseSettings, saveableSettings, speedFactor } from './logic/settings.js';
 import { mountMenuSoundKey } from './player/menu-sound-key.js';
 import { liftBootCover } from './player/boot-cover.js';
-import { LAB_PRESETS } from './logic/lab-presets.js';
 import type { LabCategory } from './logic/lab-presets.js';
 import type { Settings } from './logic/settings.js';
 import { themeOf } from './logic/themes.js';
@@ -164,6 +163,7 @@ import { mountLayout } from './app/layout.js';
 import { mountMatchRender } from './app/match-render.js';
 import { mountLessons } from './app/lessons.js';
 import { mountSettingsSheet } from './app/settings-sheet.js';
+import { LAB_ACTIVE_KEY, LAB_BASE_KEY, SMOOTH_KEY, bootLabSettings } from './app/settings-boot.js';
 import { mountLook } from './app/look.js';
 import { mountAnimPlayer } from './app/anim-player.js';
 import { mountStepPlayer } from './app/step-player.js';
@@ -248,40 +248,17 @@ let settings: Settings = parseSettings(store.get(SETTINGS_KEY), systemReduce(), 
 if (IS_FUTA04) document.documentElement.classList.add('settings-essentials', 'futasaku-product');
 let stats = parseStats(store.get(STATS_KEY));
 const SEEN_KEY = 'severgrow.seen';
-const SMOOTH_KEY = 'severgrow.smoother';
 /** Polish pass 3: the tile card stays open (pinned) after a tap or long-press, so its buttons can be used. */
 let cardPinned = false;
 /** v0.5: first-time tips for Fruit and Strengthen, remembered in the browser. */
 let tipsSeen = parseTips(store.get(TIPS_KEY));
 let tipOpen: FirstTip | null = null;
 const saveSettings = () => store.set(SETTINGS_KEY, JSON.stringify(saveableSettings(settings)));
-const LAB_BASE_KEY = 'severgrow.lab.base.v1';
-const LAB_ACTIVE_KEY = 'severgrow.lab.active.v1';
-const savedLabBase = store.get(LAB_BASE_KEY);
-let labBaseline: Settings | null = (() => {
-  try {
-    const value = JSON.parse(savedLabBase ?? 'null');
-    return value && typeof value === 'object' && !Array.isArray(value) ? parseSettings(savedLabBase, systemReduce()) : null;
-  } catch { return null; }
-})();
-// The Futasaku channels have no Lab any more (owner, 2026-10-23). A player who left an experiment on
-// gets their own essentials back once, from the setup saved before the experiment.
-if (IS_FUTA04 && labBaseline) {
-  const base = labBaseline;
-  settings = { ...settings, sound: base.sound, vibration: base.vibration, reduceMotion: base.reduceMotion, largeText: base.largeText };
-  labBaseline = null;
-  store.remove(LAB_BASE_KEY);
-  store.remove(LAB_ACTIVE_KEY);
-  store.set(SETTINGS_KEY, JSON.stringify(saveableSettings(settings)));
-}
-let labActiveId = labBaseline ? store.get(LAB_ACTIVE_KEY) : null;
-let labCategory: LabCategory = LAB_PRESETS.find((preset) => preset.id === labActiveId)?.category ?? 'surface';
-// A previous automatic "Smoother mode" could leave this preview on Low effects. Restore
-// the normal visual level once; an explicit Reduce motion/device preference still applies.
-if (IS_FUTA04 && store.get(SMOOTH_KEY) && settings.effects === 'low') {
-  settings = { ...settings, effects: 'normal' };
-  saveSettings();
-}
+// The Lab's saved setup and the two one-time restores (app/settings-boot.ts), before anything reads them.
+let labBaseline: Settings | null;
+let labActiveId: string | null;
+let labCategory: LabCategory;
+({ settings, labBaseline, labActiveId, labCategory } = bootLabSettings(settings, systemReduce));
 /** Animation time scale (0 = no animations). */
 /** overhaul item 19: Replay plays the opponent's turn slower than live */
 let replaying = false;
