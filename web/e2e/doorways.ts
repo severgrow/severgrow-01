@@ -136,6 +136,11 @@ for (const size of SIZES) {
     await doorway(p, size, 'the report sheet', '#menu-beta button', '#fb-report', '#fb-report .fb-actions button:not(.primary)');
     await p.waitForTimeout(350);
 
+    // PLAY ONLINE is a key of the PLAY screen: the press hides the very screen its key sits on, so
+    // the hub grows out of where the key WAS, and folds back to that point while the menu arrives.
+    await press(p, size, '#menu-play');
+    await shown(p, '#play-menu');
+    await p.waitForTimeout(450);
     await grows(p);
     await doorway(p, size, 'PLAY ONLINE', '#menu-online', '#online-hub', '#online-back');
     await shown(p, '#menu');
