@@ -7,6 +7,14 @@ type Hooks = { planet?: boolean; menu: HTMLElement; screen: HTMLElement; preview
   * panel owns the CSS, so opening keeps the menu's exact pixels (see `anchoredView`). */
  anchor?: (box: readonly number[], rect: { left: number; top: number; width: number; height: number }) => void };
 
+/**
+ * WHERE THE COLOUR'S CLIMB BEGINS, as a fraction of `colourIn`. The map dips to `DIP` over the
+ * first third of the 150ms geometry handoff (so the sliding crop is never lit), and from that
+ * point the tiles' colour RISES for the rest of the owner's one second. Derived from the two
+ * tokens, never measured or hand-picked.
+ */
+export const COLOUR_DIP_AT=0.3*(INTERFACE_MOTION.open/INTERFACE_MOTION.colourIn);
+
 export const mountLivingTerritory=(hooks:Hooks)=>{
  const {menu,screen}=hooks;
  if(!document.getElementById('living-territory-css')){
@@ -16,13 +24,6 @@ export const mountLivingTerritory=(hooks:Hooks)=>{
  /** The floor of the arrival's dip: low enough that the crop and the slide cannot be read, high
   * enough that the map never blinks out. An internal value, not a token. */
  const DIP=0.1;
- /**
-  * WHERE THE COLOUR'S CLIMB BEGINS, as a fraction of `colourIn`. The map dips to `DIP` over the
-  * first third of the 150ms geometry handoff (so the sliding crop is never lit), and from that
-  * point the tiles' colour RISES for the rest of the owner's one second. Derived from the two
-  * tokens, never measured or hand-picked.
-  */
- const COLOUR_DIP_AT=0.3*(INTERFACE_MOTION.open/INTERFACE_MOTION.colourIn);
 
  let mode:'menu'|'world'|'off'='off',generation=0;
  /** A Back tap during the panel's own exit must not restart it (a second dim from full light). */
