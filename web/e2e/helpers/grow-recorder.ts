@@ -47,3 +47,32 @@ export const centre = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 /** The grows recorded since the last call. */
 export const takeGrows = (p: Page): Promise<Grow[]> => p.evaluate('window.__grows.splice(0)') as Promise<Grow[]>;
+
+/**
+ * A key's box once it has stopped moving. A screen that is still arriving carries its keys with it,
+ * and how long an arrival takes on the wall clock is the machine's business (a slow one draws the
+ * first frame late): three equal reads in a row, not a guessed pause.
+ */
+export const settledBox = async (p: Page, sel: string): Promise<Box> => {
+  const read = async (): Promise<Box> => {
+    const b = await p.locator(sel).first().boundingBox();
+    if (!b) throw new Error(`${sel} has no box`);
+    return { x: b.x, y: b.y, w: b.width, h: b.height };
+  };
+  let last = await read();
+  for (let same = 0, i = 0; i < 100 && same < 3; i++) {
+    await p.waitForTimeout(50);
+    const now = await read();
+    same = now.x === last.x && now.y === last.y && now.w === last.w && now.h === last.h ? same + 1 : 0;
+    last = now;
+  }
+  return last;
+};
+
+/**
+ * Wait for a surface's own arrival to end, by the arrival's own clock. False when something is still
+ * running on it after six seconds: that is a stuck animation, and the check that follows must fail.
+ */
+export const arrivalOver = (p: Page, sel: string): Promise<boolean> => p.waitForFunction(
+  (s) => (document.querySelector(s)?.getAnimations().length ?? 0) === 0, sel, { timeout: 6_000, polling: 50 },
+).then(() => true, () => false);

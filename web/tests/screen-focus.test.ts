@@ -1,7 +1,7 @@
 // Focus across screens (web/src/app/screen-focus.ts): the decisions, and the limits on what it watches.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KEY_INTENT_MS, focusAfterScreen, keyIntent, mountScreenFocus } from '../src/app/screen-focus.js';
+import { KEY_INTENT_MS, arrivedScreen, focusAfterScreen, keyIntent, mountScreenFocus } from '../src/app/screen-focus.js';
 import { descendantsOf, listenerBag, makeEl, matches, type FakeEl } from './helpers/fake-dom.js';
 
 // The page as the keyboard pass walks it: the menu (PLAY, SETTINGS) and the PLAY screen (a back key
@@ -102,6 +102,56 @@ describe('focus follows the player from screen to screen', () => {
   });
   it('a key press stays the cause of a screen change for two seconds, no longer', () => {
     expect(KEY_INTENT_MS).toBe(2000);
+  });
+  // FOUND 2026-12-20 on a slow test machine, then by hand: Esc and, a tenth of a second later, Enter.
+  // PLAY was still folding away, so re-opening it never lifted its `hidden` mark; nothing told this
+  // module a screen had come up, and focus stayed on nothing for the rest of the visit.
+  describe('which screen has come up', () => {
+    it('is the one whose hidden mark was lifted', () => {
+      expect(arrivedScreen(['play'], ['menu', 'play'])).toBe('play');
+      expect(arrivedScreen(['menu', 'play'], [])).toBe('play');
+    });
+    it('a screen re-opened while it was still folding away lifts no mark: it is the screen left on show', () => {
+      expect(arrivedScreen([], ['play'])).toBe('play');
+    });
+    it('a mark that was only set (a fold that finished) changes nothing: the screen on show is the one already known', () => {
+      expect(arrivedScreen([], ['menu'])).toBe('menu');
+    });
+    it('no screen on show at all is no arrival', () => {
+      expect(arrivedScreen([], [])).toBeNull();
+    });
+    it('walks: Esc, then Enter while PLAY is still folding away, and focus follows all the same', () => {
+      const w = walk();
+      w.menuPlay.focus();
+      w.press('Enter');
+      w.go(w.menu, w.play);
+      expect(w.focus()).toBe('practice');
+      // Esc: the menu comes up at once; PLAY folds away, on show but inert, its mark not yet set.
+      w.press('Escape');
+      w.menu.hidden = false; w.play.setAttribute('inert', '');
+      for (const changed of w.observers) changed([{ target: w.menu }]);
+      expect(w.focus()).toBe('menu-play');
+      // Enter before the fold ends: PLAY is simply live again (no mark lifts); only the menu's is set.
+      w.press('Enter');
+      w.play.removeAttribute('inert'); w.menu.hidden = true;
+      for (const changed of w.observers) changed([{ target: w.menu }]);
+      expect(w.focus()).toBe('practice');
+      w.press('Escape');
+      w.go(w.play, w.menu);
+      expect(w.focus()).toBe('menu-play');
+    });
+    it('walks: a fold that simply finishes moves focus nowhere', () => {
+      const w = walk();
+      w.menuPlay.focus();
+      w.press('Enter');
+      w.go(w.menu, w.play);
+      w.press('Escape');
+      w.menu.hidden = false; w.play.setAttribute('inert', '');
+      for (const changed of w.observers) changed([{ target: w.menu }]);
+      w.play.hidden = true; w.play.removeAttribute('inert');
+      for (const changed of w.observers) changed([{ target: w.play }]);
+      expect(w.focus()).toBe('menu-play');
+    });
   });
   const mod = readFileSync(new URL('../src/app/screen-focus.ts', import.meta.url), 'utf8');
 

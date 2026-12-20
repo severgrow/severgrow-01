@@ -9,7 +9,7 @@ import { chromium, webkit } from 'playwright-core';
 import { preview } from 'vite';
 import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
 import { SCREEN_GROW } from '../src/ui/screen-grow.js';
-import { RECORDER, centre, stillPoint, takeGrows } from './helpers/grow-recorder.js';
+import { RECORDER, arrivalOver, centre, settledBox, stillPoint, takeGrows } from './helpers/grow-recorder.js';
 import { createHttpServer } from '../../server/src/http.js';
 import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
@@ -99,14 +99,14 @@ try {
   // from is read out of the game's own animation (helpers/grow-recorder.ts).
   {
     await page.waitForTimeout(400);await takeGrows(page);
-    const kb=(await page.locator('#menu-login').boundingBox())!;const key=centre({x:kb.x,y:kb.y,w:kb.width,h:kb.height});
+    const key=centre(await settledBox(page,'#menu-login'));
     await page.locator('#menu-login').tap();await page.waitForSelector('#acct-email:not([hidden])');
     const arrived=(await takeGrows(page)).filter((g)=>g.entering&&g.id==='acct-email');
     const at=arrived.length===1?stillPoint(arrived[0]!):null;
     const from=at?`scale ${at.scale.toFixed(4)}; key ${key.x.toFixed(1)}, ${key.y.toFixed(1)}; still point ${at.x.toFixed(1)}, ${at.y.toFixed(1)}`:`${arrived.length} grow(s)`;
     check(`the sign-in sheet grows once, at ${SCREEN_GROW} of its size, out of the SIGN IN key (${from})`,
       !!at&&arrived[0]!.mark==='1'&&Math.abs(at.scale-SCREEN_GROW)<0.003&&Math.hypot(at.x-key.x,at.y-key.y)<=1.5);
-    await page.waitForTimeout(450);
+    await arrivalOver(page,'#acct-email');await page.waitForTimeout(60);
     await page.touchscreen.tap(8,8); // a press beside the sheet closes it
     await page.waitForSelector('#acct-email',{state:'hidden'});
     const left=(await takeGrows(page)).filter((g)=>!g.entering&&g.id==='acct-email');
