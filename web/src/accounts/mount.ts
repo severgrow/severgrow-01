@@ -5,6 +5,7 @@ import { mountSheetViewport } from '../ui/sheet-viewport.js';
 import { authJson } from './email-auth.js';
 import { mountEmailPanel } from './email-panel.js';
 import { enterSurface, exitSurface } from '../ui/interface-motion.js';
+import { growFromKey, leaveToKey, pressedKey } from '../ui/key-grow.js';
 // Accounts — mounted once from main.ts (docs/ACCOUNTS.md and docs/EMAIL-ACCOUNTS.md). Email codes and Google
 // where it helps: a one-time welcome before the first online visit, a line in the online hub for
 // guests, and an Account block in Settings (sign out, delete my account). Offline play never sees
@@ -185,7 +186,7 @@ const sheet = (id: string, label: string) => {
     locked = false;
     // The backdrop lifts with the sheet (as every other sheet's does) instead of blinking off.
     exitSurface(scrim, { travel: 0, scale: 1, onDone: () => { scrim.hidden = true; } });
-    exitSurface(panel, { onDone: () => { panel.hidden = true; } });
+    leaveToKey(panel, { onDone: () => { panel.hidden = true; } });
     const f = onClose;
     onClose = null;
     trigger?.focus({ preventScroll: true });
@@ -213,7 +214,7 @@ const sheet = (id: string, label: string) => {
       scrim.hidden = panel.hidden = false;
       viewport();
       enterSurface(scrim, { travel: 0, scale: 1, duration: 150 });
-      enterSurface(panel);
+      if (!growFromKey(panel, pressedKey())) enterSurface(panel);
       (panel.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: true });
     },
     close,

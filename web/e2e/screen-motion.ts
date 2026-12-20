@@ -6,6 +6,11 @@
 //   1. the arriving screen really animates — one animation, `INTERFACE_MOTION.open` long, on the
 //      shared open curve — and its travel is SIGNED: a forward move rises from below, the way back
 //      drops from above, so the two read differently;
+//   1b. (owner, 2026-12-20: "do all" of the list that had "doorways grow from their key") a surface
+//      opened from a key the player can see GROWS OUT OF THAT KEY instead of rising: PLAY and
+//      Settings start at SCREEN_GROW, anchored on the centre of the key that was pressed, and
+//      Settings folds back into it. The old "PLAY rises 10px" and "the plate rises 10px from 98.5%"
+//      checks pinned the rule this replaced and are rewritten here;
 //   2. the screen's own head lands one `stagger` later, as its own animation;
 //   3. a full plate (a sheet) takes the stronger arrival (screen travel, 0.985 scale), not the
 //      invisible 4px/99.6% a compact card uses;
@@ -19,6 +24,7 @@ import type { Page } from 'playwright-core';
 import { servePreview } from './helpers/preview-port.js';
 import { openMenuEntry } from './helpers/menu-nav.js';
 import { INTERFACE_MOTION } from '../src/ui/interface-motion.js';
+import { SCREEN_GROW } from '../src/ui/screen-grow.js';
 
 const CHROME =
   process.env.PW_CHROMIUM ??
@@ -35,7 +41,7 @@ const check = (value: unknown, name: string) => {
 };
 
 type Anim = { duration: number | string; delay: number | string; easing: string; frames: { translate?: string; scale?: string; opacity?: string }[] };
-type Snapshot = Record<string, { own: Anim[]; head: Anim[] }>;
+type Snapshot = Record<string, { own: Anim[]; head: Anim[]; origin: string; grow: boolean }>;
 
 /** The vertical component of a keyframe's `translate` ("0px 10px" -> 10), in px. */
 const ty = (value: string | undefined): number => {
@@ -83,7 +89,7 @@ const boot = async (reduceMotion: boolean) => {
             }));
             return { duration: timing?.duration, delay: timing?.delay ?? 0, easing: String(timing?.easing ?? ''), frames };
           }) : [];
-        out[id] = { own: of(el), head: of(el.querySelector(headSel)) };
+        out[id] = { own: of(el), head: of(el.querySelector(headSel)), origin: getComputedStyle(el).transformOrigin, grow: el.dataset.grow === '1' };
       }
       return out;
     };
@@ -108,20 +114,38 @@ const capture = async (page: Page, selector: string): Promise<Snapshot> => {
 };
 
 const owns = (snap: Snapshot, id: string) => snap[id]?.own ?? [];
+/** A box's centre, and (for a surface at rest) its top-left corner. */
+const boxOf = (page: Page, selector: string) => page.evaluate((sel) => {
+  const r = document.querySelector(sel)!.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, top: r.top };
+}, selector);
+/** "200px 428px" -> [200, 428] */
+const xy = (origin: string | undefined): [number, number] => {
+  const [x, y] = String(origin ?? '').split(' ').map((v) => parseFloat(v));
+  return [x ?? NaN, y ?? NaN];
+};
+/** The surface's transform origin sits on the centre of the key that opened it (within a pixel). */
+const anchoredOn = (origin: string | undefined, key: { x: number; y: number }, surface: { left: number; top: number }): boolean => {
+  const [x, y] = xy(origin);
+  return Math.abs(x - (key.x - surface.left)) <= 1 && Math.abs(y - (key.y - surface.top)) <= 1;
+};
 const headOf = (snap: Snapshot, id: string) => snap[id]?.head ?? [];
 
 try {
   // ---------------------------------------------------------------- one phone, motion on
   const { context, page, errors } = await boot(false);
 
-  // ---- menu -> PLAY: forward, from below, on the shared beat, head one stagger later
+  // ---- menu -> PLAY: grows out of the PLAY key, on the shared beat, head one stagger later
+  const playKey = await boxOf(page, '#menu-play');
   const open = await capture(page, '#menu-play');
   const play = owns(open, 'play-menu');
   check(play.length === 1, `menu -> PLAY animates the doorway (${play.length} animation)`);
   check(play[0]!.duration === INTERFACE_MOTION.open && play[0]!.easing === INTERFACE_MOTION.easeOpen,
     `menu -> PLAY uses the shared open beat (${play[0]!.duration}ms, ${play[0]!.easing})`);
-  const forward = ty(play[0]!.frames[0]?.translate);
-  check(forward === INTERFACE_MOTION.screen, `menu -> PLAY rises from below by the screen travel (${forward}px)`);
+  check(ty(play[0]!.frames[0]?.translate) === 0 && Number(play[0]!.frames[0]?.scale) === SCREEN_GROW,
+    `menu -> PLAY grows from ${SCREEN_GROW} of its size and does not travel (${play[0]!.frames[0]?.scale}, ${play[0]!.frames[0]?.translate})`);
+  check(open['play-menu']!.grow && anchoredOn(open['play-menu']!.origin, playKey, { left: 0, top: 0 }),
+    `the doorway is anchored on the PLAY key's centre (${open['play-menu']!.origin} for a key at ${Math.round(playKey.x)},${Math.round(playKey.y)})`);
   const playHead = headOf(open, 'play-menu');
   check(playHead.length === 1 && playHead[0]!.delay === INTERFACE_MOTION.stagger,
     `the PLAY head lands one stagger later (${playHead[0]?.delay}ms)`);
@@ -159,26 +183,38 @@ try {
     'the picker -> menu is a back arrival (from above)');
   await page.waitForTimeout(260);
 
-  // ---- a full plate: stronger travel, a clear size change, and its own head beat
+  // ---- a full plate opened from its key: it grows out of that key, with its own head beat
+  const settingsKey = await boxOf(page, '#menu-settings');
   const sheet = await capture(page, '#menu-settings');
   const plate = owns(sheet, 'sheet-settings');
   check(plate.length === 1, 'Settings is a plate and animates on arrival');
-  check(ty(plate[0]!.frames[0]?.translate) === INTERFACE_MOTION.screen,
-    `the plate travels the screen distance, not the sheet's 4px (${plate[0]!.frames[0]?.translate})`);
-  check(Number(plate[0]!.frames[0]?.scale) === 0.985, `the plate grows from 98.5% (${plate[0]!.frames[0]?.scale})`);
+  check(ty(plate[0]!.frames[0]?.translate) === 0 && Number(plate[0]!.frames[0]?.scale) === SCREEN_GROW,
+    `Settings grows from ${SCREEN_GROW} of its size and does not travel (${plate[0]!.frames[0]?.scale}, ${plate[0]!.frames[0]?.translate})`);
   check(headOf(sheet, 'sheet-settings')[0]?.delay === INTERFACE_MOTION.stagger, 'the plate head lands one stagger later');
   check(plate[0]!.duration === INTERFACE_MOTION.open && plate[0]!.easing === INTERFACE_MOTION.easeOpen,
     'the plate shares the one beat (same duration, same curve)');
   await page.waitForTimeout(260);
+  const settled = await boxOf(page, '#sheet-settings');
+  check(sheet['sheet-settings']!.grow && anchoredOn(sheet['sheet-settings']!.origin, settingsKey, settled),
+    `Settings is anchored on the centre of the key that opened it (${sheet['sheet-settings']!.origin}; key ${Math.round(settingsKey.x)},${Math.round(settingsKey.y)}; sheet at ${Math.round(settled.left)},${Math.round(settled.top)})`);
+  check(await page.evaluate(() => {
+    const el = document.getElementById('sheet-settings')!;
+    return !el.getAnimations().length && !el.style.scale && !el.style.translate && !el.style.opacity;
+  }), 'once it has arrived nothing is left running or written on the plate');
 
   // ---- closing the plate is the same motion in reverse, and it is not a hard cut
   const closeSheet = await capture(page, '#sheet-settings [data-close]');
   const leavingPlate = owns(closeSheet, 'sheet-settings');
   check(leavingPlate.length === 1 && leavingPlate[0]!.easing === INTERFACE_MOTION.easeClose,
     `closing a plate runs on the close beat (${leavingPlate[0]?.duration}ms, ${leavingPlate[0]?.easing})`);
-  check(ty(leavingPlate[0]!.frames[1]?.translate) > 0,
-    'closing sinks as it fades (the reverse of its arrival)');
+  check(ty(leavingPlate[0]!.frames[1]?.translate) === 0 && Number(leavingPlate[0]!.frames[1]?.scale) === SCREEN_GROW
+    && closeSheet['sheet-settings']!.origin === sheet['sheet-settings']!.origin,
+    `closing folds the plate back into the same key (${leavingPlate[0]!.frames[1]?.scale} at ${closeSheet['sheet-settings']!.origin})`);
   await page.waitForTimeout(220);
+  check(await page.evaluate(() => {
+    const el = document.getElementById('sheet-settings')!;
+    return el.hidden && !el.dataset.grow && !el.style.transformOrigin;
+  }), 'a closed plate keeps none of the grow\'s marks');
 
   // ---- every arrival in this build is ONE family: same duration, same curve
   const durations = new Set([...play, ...menu, ...levels, ...plate].map((a) => `${a.duration}:${a.easing}`));

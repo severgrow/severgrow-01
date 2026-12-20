@@ -239,7 +239,13 @@ docs/WORLD-MAP.md: the key stays hidden until the endpoint answers).
     opens the browser's menu and cancels a pick in a match without opening the match menu, icon keys
     and the piles show the FUTASAKU tooltip with their key cap, Esc leaves PLAY and the levels, the
     arrows walk the menu, H opens How to play, the pause legend shows H and Esc; on WebKit the
-    big-screen zoom stays off; on a phone none of it applies).
+    big-screen zoom stays off; on a phone none of it applies),
+    doorways(-ios) (2026-12-20: PLAY, PLAY ONLINE, Settings and the report sheet start at 0.94 of
+    their size and grow out of the centre of the key that was pressed, within 1.5 px, measured from
+    the surface's own boxes on a phone and on a computer; each folds back into the same point and
+    leaves nothing behind; Enter on a focused key grows from that key; the H key and Reduce motion
+    grow nothing. The sign-in sheet and the Profile need a build with accounts, so the same
+    measurement of them lives in `menu-profile`, in the Extra workflow).
   - **`browser-release` (`futa0.5-online` push, PRs into it, or workflow_dispatch):** also
     futa04-tutorial-intel, futa04-tutorial-lock, futa04-lesson-9-free, cut-severe,
     territory-challenges, living-territory, living-territory-ios, territory-final-polish, and

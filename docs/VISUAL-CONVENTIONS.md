@@ -435,6 +435,15 @@ Source of truth is `web/src/ui/interface-motion.ts`:
 - Depth decides direction: a forward move (menu → PLAY → picker) rises from below, a back move drops
   from above, the board itself never moves, and a boot screen is simply there. A sheet keeps its own
   smaller travel.
+- **A surface grows out of the key that opened it** (20 December 2026). PLAY, PLAY ONLINE, Settings
+  and every other sheet, the Profile, the sign-in sheets and the report sheet start at `SCREEN_GROW`
+  (0.94) of their size, anchored on the centre of the key that was pressed, and fold back into the
+  same point when they close. A surface no key on screen opened (the Escape key, a shortcut, the game
+  itself, the way back to the sheet below) keeps the rise described above. New surface: after
+  `hidden = false` call `if (!growFromKey(el, pressedKey())) enterSurface(el)`, and close it with
+  `leaveToKey(el, { onDone })` (`web/src/ui/key-grow.ts`). Never scale the Planet's screen: its tiles
+  do not move. `web/e2e/doorways.ts` measures the still point of each grow in both engines (the sign-in sheet and
+  the Profile, which need a build with accounts, in `web/e2e/menu-profile.ts`).
 - Every arrival is paint only: the screen accepts input on its first frame. Reduced motion skips
   spatial movement entirely — including CSS transitions, which the JS cancels rather than trusting
   a cascade race.

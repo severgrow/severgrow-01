@@ -15,6 +15,8 @@ import { paintBetaLine, replayEarlyTap } from './beta-line.js';
 import { ICONS } from '../ui/icons.js';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 import { speedSummary } from '../platform/speed-watch.js';
+import { enterSurface, exitSurface } from '../ui/interface-motion.js';
+import { growFromKey, leaveToKey, pressedKey } from '../ui/key-grow.js';
 
 declare const __CHANNEL__: string;
 
@@ -211,8 +213,15 @@ const sheet = (id: string, label: string, onClose?: () => void) => {
   scrim.hidden = panel.hidden = true;
   document.body.append(scrim, panel);
   let opener: HTMLElement | null = null;
+  // What the player sees, not whether a fade has finished: a sheet on its way out is shut.
+  let shown = false;
   const close = () => {
-    scrim.hidden = panel.hidden = true;
+    if (!shown) return;
+    shown = false;
+    // It leaves the way every other sheet does (it used to blink off): the backdrop lifts with it,
+    // and a sheet that grew out of a key folds back into it. A reopen mid-fade keeps both.
+    exitSurface(scrim, { travel: 0, scale: 1, onDone: () => { if (!shown) scrim.hidden = true; } });
+    leaveToKey(panel, { onDone: () => { if (!shown) panel.hidden = true; } });
     if (opener?.getClientRects().length) opener.focus({ preventScroll: true });
     opener = null;
     onClose?.();
@@ -237,10 +246,13 @@ const sheet = (id: string, label: string, onClose?: () => void) => {
     panel,
     open: () => {
       opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      shown = true;
       scrim.hidden = panel.hidden = false;
+      enterSurface(scrim, { travel: 0, scale: 1, duration: 150 });
+      if (!growFromKey(panel, pressedKey())) enterSurface(panel);
     },
     close,
-    isOpen: () => !panel.hidden,
+    isOpen: () => shown,
   };
 };
 

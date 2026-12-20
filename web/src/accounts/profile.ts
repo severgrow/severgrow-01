@@ -25,6 +25,7 @@ import { createWordmarkMark } from '../player/branding.js';
 import { HEX_TILE_POINTS } from '../player/hex-tile.js';
 import { groupDigits } from '../logic/format.js';
 import { enterSurface, exitSurface } from '../ui/interface-motion.js';
+import { growFromKey, leaveToKey, pressedKey } from '../ui/key-grow.js';
 
 /** The one tile colour the profile draws, in the shape the map already knows. */
 export type ProfileColour = Readonly<{ css: string; name: string }>;
@@ -430,7 +431,7 @@ export const installProfileUI = (doc: Document = document): ProfileUI => {
     };
     // The backdrop lifts with the sheet (as every other sheet's does) instead of blinking off.
     exitSurface(scrim!, { travel: 0, scale: 1, onDone: () => { if (!opened) scrim!.hidden = true; } });
-    if (!exitSurface(sheet, { onDone: done })) done();
+    if (!leaveToKey(sheet, { onDone: done })) done();
   };
 
   scrim.addEventListener('click', close);
@@ -456,7 +457,8 @@ export const installProfileUI = (doc: Document = document): ProfileUI => {
     scrim!.hidden = false;
     opened = true;
     enterSurface(scrim!, { travel: 0, scale: 1, duration: 150 });
-    enterSurface(sheet!);
+    // Out of the key that asked for it (the opener when one is named, else the key just pressed).
+    if (!growFromKey(sheet!, opener?.isConnected ? opener.getBoundingClientRect() : pressedKey())) enterSurface(sheet!);
     (sheet!.querySelector('[data-profile-close]') as HTMLElement | null)?.focus({ preventScroll: true });
   };
 

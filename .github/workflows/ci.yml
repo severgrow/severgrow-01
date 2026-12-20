@@ -244,6 +244,11 @@ jobs:
           # tooltip with its key cap; phones untouched. -ios is WebKit, the engine of Safari on a Mac.
           - { suite: desktop-input, artifact: futa05-sphere }
           - { suite: desktop-input-ios, artifact: futa05-sphere }
+          # Doorways (2026-12-20): PLAY, PLAY ONLINE, Settings, the report sheet, the sign-in sheet and
+          # the Profile grow out of the key that was pressed and fold back into it; the still point of
+          # each grow is measured from the surface's own boxes, on a phone and on a computer.
+          - { suite: doorways, artifact: futa05-sphere }
+          - { suite: doorways-ios, artifact: futa05-sphere }
           # Performance pass (2026-12-05): the stars behind the menus are drawn on screen, never copied.
           - { suite: space-backdrop, artifact: futa05-sphere }
           - { suite: space-backdrop-ios, artifact: futa05-sphere }

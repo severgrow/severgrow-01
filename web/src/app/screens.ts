@@ -38,6 +38,8 @@ import { enterSurface, exitSurface, INTERFACE_MOTION, interfaceMotionAllowed, re
 import { refreshBackdropGate } from '../ui/render-gate.js';
 import { screenArrival } from '../ui/screen-motion.js';
 import type { ScreenName } from '../ui/screen-motion.js';
+import { growFromKey, leaveToKey, pressedKey } from '../ui/key-grow.js';
+import type { KeyBox } from '../ui/key-grow.js';
 import { SCREEN_GROW, growOrigin, growsFrom } from '../ui/screen-grow.js';
 import type { Sound } from '../ui/sound.js';
 import { $, store } from './shared.js';
@@ -558,7 +560,11 @@ export function mountScreens(app: ScreensHooks) {
     const submenu = !$('levels').hidden || !$('play-menu').hidden;
     branding.setBrandMark(!result && !online && (inMatch || submenu));
   }
-  function openSheetNow(id: string | null, wasOpen: boolean) {
+  /**
+   * `opener` is where the key that asked for this sheet was (`ui/key-grow.ts`): the sheet grows out
+   * of it. Null when no key did (the Escape key, a return to the sheet below): it rises as before.
+   */
+  function openSheetNow(id: string | null, wasOpen: boolean, opener: KeyBox | null = pressedKey()) {
     if (id && app.glassSurface?.isOpen()) {
       app.glassSurface.hide();
       $('futa04-help-button').setAttribute('aria-expanded','false');
@@ -621,7 +627,8 @@ export function mountScreens(app: ScreensHooks) {
       // change is a clear 1.5% — and, since 2026-11-02, its own head follows one short beat later, so
       // the eye has a second, ordered event to read instead of one diffuse fade.
       const plate = !next.classList.contains('confirm-sheet');
-      enterSurface(next, plate ? { travel: INTERFACE_MOTION.screen, scale: PLATE_SCALE } : {});
+      // Opened from a key the player can see, it grows out of that key; otherwise the plate's rise.
+      if (!growFromKey(next, opener)) enterSurface(next, plate ? { travel: INTERFACE_MOTION.screen, scale: PLATE_SCALE } : {});
       const sheetHead = next.querySelector<HTMLElement>('.sheet-head');
       if (plate && sheetHead) {
         resetSurface(sheetHead);
@@ -645,7 +652,8 @@ export function mountScreens(app: ScreensHooks) {
         scrim.hidden = true;
         restoreSheetFocus();
       };
-      const leave = closing ? exitSurface(closing, { travel: Math.round(INTERFACE_MOTION.travel * 1.5), scale: 0.99, onDone: finishClose }) : null;
+      // A sheet that grew out of its key folds back into it; one that rose sinks as it always has.
+      const leave = closing ? leaveToKey(closing, { travel: Math.round(INTERFACE_MOTION.travel * 1.5), scale: 0.99, onDone: finishClose }) : null;
       const leaveScrim = exitSurface(scrim, { travel: 0, scale: 1, onDone: () => undefined });
       // With motion off the surface calls back at once. A scrim that cannot animate only loses its
       // own fade; it must never shorten the surface's exit.
@@ -679,7 +687,7 @@ export function mountScreens(app: ScreensHooks) {
   function sheet(id: string | null) {
     if (id === null && app.openSheet && sheetReturns.length > 0) {
       const back = sheetReturns.pop()!;
-      openSheetNow(back.to, true);
+      openSheetNow(back.to, true, null); // the way back: the sheet below was not opened by this press
       // The opener may have been removed with the screen that held it; focus only a painted control.
       if (back.focus?.isConnected && back.focus.getClientRects().length) back.focus.focus();
       return;

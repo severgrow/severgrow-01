@@ -23,5 +23,21 @@ type Box = { readonly left: number; readonly top: number; readonly width: number
 export const growOrigin = (key: Box, screen: { readonly left: number; readonly top: number } = { left: 0, top: 0 }): string =>
   `${Math.round(key.left + key.width / 2 - screen.left)}px ${Math.round(key.top + key.height / 2 - screen.top)}px`;
 
+/**
+ * How far a surface's own `transform` has moved it from where it was laid out, read from its computed
+ * matrix. A sheet centred with `translate(-50%, -50%)` is drawn half its size away from its laid-out
+ * box, and a transform origin is counted from the laid-out one: the caller takes this back out of
+ * the box the browser reports. Null when the surface is turned, scaled or tilted: there is then no
+ * single point to grow from, and it arrives the way it always has.
+ */
+export const restShift = (transform: string): { readonly x: number; readonly y: number } | null => {
+  if (!transform || transform === 'none') return { x: 0, y: 0 };
+  const m = /^matrix\(([^)]+)\)$/.exec(transform.trim());
+  if (!m) return null;
+  const [a, b, c, d, x, y] = m[1]!.split(',').map(Number);
+  const plain = [a, b, c, d, x, y].every(Number.isFinite) && a === 1 && b === 0 && c === 0 && d === 1;
+  return plain ? { x: x!, y: y! } : null;
+};
+
 /** A key the player can see: it has a box on screen. A hidden or collapsed key grows nothing. */
 export const growsFrom = (key: Box | null): key is Box => !!key && key.width > 0 && key.height > 0;

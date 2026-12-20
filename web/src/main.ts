@@ -124,6 +124,7 @@ if (branding && (window.matchMedia('(display-mode: standalone)').matches ||
 mountRootFlags();
 mountCardTip();
 mountDealtKeys();
+mountPressedKey();
 mountEveningWarmth();
 branding?.mountBranding();
 const defaultArt = defaultArtLoad ? await defaultArtLoad : null;
@@ -189,6 +190,7 @@ import { onTestRoute } from './test-route.js';
 import { mountBackClosesSheet } from './platform/back-closes-sheet.js';
 import { mountAppBack } from './platform/app-back.js';
 import { mountDealtKeys } from './ui/dealt-keys.js';
+import { mountPressedKey } from './ui/key-grow.js';
 import { mountSpeedWatch, speedLine, startSpeedReports } from './platform/speed-watch.js';
 import { mountWakeLock } from './platform/wake-lock.js';
 import { mountLaunchShortcuts } from './app/launch-shortcuts.js';

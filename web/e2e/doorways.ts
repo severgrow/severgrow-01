@@ -1,0 +1,190 @@
+// A SURFACE GROWS OUT OF THE KEY THAT OPENED IT, measured in the built game (2026-12-20;
+// `web/src/ui/key-grow.ts`, `web/src/ui/screen-grow.ts`). `web/tests/key-grow.test.ts` pins the rule
+// and its wiring; this suite proves it where the player meets it, on a phone (390x844, touch) and on
+// a computer (1440x900, mouse):
+//   - PLAY, Settings, the report sheet and PLAY ONLINE each start at SCREEN_GROW of their size and
+//     the point that does not move while they grow is the centre of the key that was pressed, within
+//     1.5 px (the sign-in sheet and the Profile need a build with accounts on: `menu-profile.ts`
+//     checks those two the same way, with the same recorder);
+//   - each folds back into the same point when it is closed, then is hidden with nothing left on it
+//     (no mark, no origin, no animation);
+//   - a surface no key opened (the H key on a computer) does not grow: it rises as it always has;
+//   - with Reduce motion nothing grows and the surface is simply there.
+//
+// HOW THE POINT IS MEASURED. Not from the transform-origin the code wrote (that would only repeat the
+// code's own arithmetic, and it is wrong for a sheet centred with a transform if the centring is
+// forgotten). The surface's real box is read at the small end and at the full end of the very
+// animation the game created, and the one point that is in the same place in both boxes is solved
+// from them (`helpers/grow-recorder.ts`).
+//
+//   CHANNEL=futa05 VITE_FIND_OPPONENT=1 VITE_DUEL_API_URL=http://127.0.0.1:65530/functions/v1/duel \
+//     VITE_SUPABASE_URL=http://127.0.0.1:65530 VITE_SUPABASE_ANON_KEY=local npm run web:build
+//   PW_CHROMIUM=/opt/pw-browsers/chromium node --import tsx web/e2e/doorways.ts     (PW_ENGINE=webkit for the iPhone engine)
+import { chromium, webkit } from 'playwright-core';
+import type { BrowserContext, Page } from 'playwright-core';
+import { productFixture } from './helpers/product-fixture.js';
+import { SCREEN_GROW } from '../src/ui/screen-grow.js';
+import { RECORDER, centre, stillPoint, takeGrows } from './helpers/grow-recorder.js';
+import type { Box, Grow } from './helpers/grow-recorder.js';
+
+let failed = 0;
+const check = (name: string, ok: boolean, note = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${note ? `  (${note})` : ''}`);
+};
+
+const fixture = await productFixture({ offlineApiPort: 65530 });
+const ENGINE = process.env.PW_ENGINE === 'webkit' ? 'webkit' : 'chromium';
+const browser = ENGINE === 'webkit' ? await webkit.launch() : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
+  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const PREFIX = 'futa05:';
+const QUIET = { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false };
+
+const boxOf = async (p: Page, sel: string): Promise<Box> => {
+  const b = await p.locator(sel).first().boundingBox();
+  if (!b) throw new Error(`${sel} has no box`);
+  return { x: b.x, y: b.y, w: b.width, h: b.height };
+};
+const grows = takeGrows;
+const shown = (p: Page, sel: string) => p.waitForFunction((s) => {
+  const el = document.querySelector<HTMLElement>(s);
+  return !!el && !el.hidden && el.getClientRects().length > 0;
+}, sel, { timeout: 15_000 });
+const gone = (p: Page, sel: string) => p.waitForFunction((s) => {
+  const el = document.querySelector<HTMLElement>(s);
+  return !el || el.hidden || el.getClientRects().length === 0;
+}, sel, { timeout: 15_000 });
+/** Nothing of the grow stays on a surface that has closed. */
+const clean = (p: Page, sel: string) => p.evaluate((s) => {
+  const el = document.querySelector<HTMLElement>(s)!;
+  return { mark: el.dataset.grow ?? null, origin: el.style.transformOrigin, anims: el.getAnimations().length, inert: el.hasAttribute('inert') };
+}, sel);
+
+type Size = { tag: string; width: number; height: number; touch: boolean };
+const SIZES: Size[] = [
+  { tag: 'phone 390x844', width: 390, height: 844, touch: true },
+  { tag: 'computer 1440x900', width: 1440, height: 900, touch: false },
+];
+
+const open = async (size: Size, seed: Record<string, string>): Promise<{ context: BrowserContext; p: Page; errors: string[] }> => {
+  const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 1, hasTouch: size.touch, isMobile: size.touch });
+  await context.addInitScript(RECORDER);
+  await context.addInitScript((entries) => {
+    (window as unknown as Record<string, unknown>).__name = (f: unknown) => f;
+    for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v);
+  }, seed);
+  const p = await context.newPage();
+  const errors: string[] = [];
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await p.goto(fixture.origin + '/');
+  await p.waitForFunction('window.__severgrow?.ready()', null, { timeout: 40_000 });
+  await p.waitForTimeout(1200);
+  await grows(p);
+  return { context, p, errors };
+};
+const press = (p: Page, size: Size, sel: string) => (size.touch ? p.locator(sel).first().tap() : p.locator(sel).first().click());
+
+/**
+ * One doorway, end to end: press `key`, the surface grows out of it; close it with `close`, it folds
+ * back into the same point and nothing is left on it.
+ */
+const doorway = async (p: Page, size: Size, name: string, key: string, surface: string, close: string | (() => Promise<void>)) => {
+  const label = `[${ENGINE} ${size.tag}] ${name}`;
+  const from = centre(await boxOf(p, key));
+  await press(p, size, key);
+  await shown(p, surface);
+  const id = surface.startsWith('#') ? surface.slice(1) : null;
+  const mine = (g: Grow) => id === null || g.id === id;
+  const arrived = (await grows(p)).filter((g) => g.entering && mine(g));
+  check(`${label}: it grows (one grow, marked)`, arrived.length === 1 && arrived[0]!.mark === '1', `${arrived.length} grow(s), mark ${arrived[0]?.mark ?? 'none'}${await p.evaluate('window.__growError ?? ""') ? ', recorder error' : ''}`);
+  if (arrived.length === 1) {
+    const at = stillPoint(arrived[0]!);
+    check(`${label}: it starts at ${SCREEN_GROW} of its size`, Math.abs(at.scale - SCREEN_GROW) < 0.003, at.scale.toFixed(4));
+    check(`${label}: it grows out of the key that was pressed`, Math.hypot(at.x - from.x, at.y - from.y) <= 1.5,
+      `key ${from.x.toFixed(1)}, ${from.y.toFixed(1)}; still point ${at.x.toFixed(1)}, ${at.y.toFixed(1)}`);
+  }
+  await p.waitForTimeout(450); // the arrival is over
+  const rest = await clean(p, surface);
+  check(`${label}: open and at rest, it is live (not inert, nothing running)`, !rest.inert && rest.anims === 0, JSON.stringify(rest));
+  if (typeof close === 'string') await press(p, size, close); else await close();
+  const left = (await grows(p)).filter((g) => !g.entering && mine(g));
+  check(`${label}: it folds back (one fold)`, left.length === 1, `${left.length}`);
+  if (left.length === 1) {
+    const at = stillPoint(left[0]!);
+    check(`${label}: it folds into the same key`, Math.abs(at.scale - SCREEN_GROW) < 0.003 && Math.hypot(at.x - from.x, at.y - from.y) <= 1.5,
+      `scale ${at.scale.toFixed(4)}; key ${from.x.toFixed(1)}, ${from.y.toFixed(1)}; still point ${at.x.toFixed(1)}, ${at.y.toFixed(1)}`);
+  }
+  await gone(p, surface);
+  await p.waitForTimeout(120);
+  const after = await clean(p, surface);
+  check(`${label}: closed, nothing of it is left`, after.mark === null && after.origin === '' && after.anims === 0 && !after.inert, JSON.stringify(after));
+};
+
+for (const size of SIZES) {
+  const tag = `[${ENGINE} ${size.tag}]`;
+  // ---- PLAY, Settings, the report sheet, PLAY ONLINE
+  {
+    const { context, p, errors } = await open(size, { [`${PREFIX}severgrow.settings.v1`]: JSON.stringify(QUIET) });
+    await doorway(p, size, 'PLAY', '#menu-play', '#play-menu', '#play-back');
+    await shown(p, '#menu');
+    await p.waitForTimeout(350);
+    await doorway(p, size, 'Settings', '#menu-settings', '#sheet-settings', '#sheet-settings [data-close]');
+    await p.waitForTimeout(350);
+
+    // The report sheet (centred with a transform, like the sign-in sheets) opens from the menu's own
+    // "Report a problem" line.
+    await doorway(p, size, 'the report sheet', '#menu-beta button', '#fb-report', '#fb-report .fb-actions button:not(.primary)');
+    await p.waitForTimeout(350);
+
+    await grows(p);
+    await doorway(p, size, 'PLAY ONLINE', '#menu-online', '#online-hub', '#online-back');
+    await shown(p, '#menu');
+
+    if (!size.touch) {
+      // A surface no key on screen opened: the H key. It rises as it always has; nothing grows.
+      await p.waitForTimeout(350);
+      await p.mouse.move(4, 4);
+      await p.keyboard.press('h');
+      await shown(p, '.sheet:not([hidden])');
+      const stray = await grows(p);
+      const mark = await p.evaluate(() => document.querySelector<HTMLElement>('.sheet:not([hidden])')!.dataset.grow ?? null);
+      check(`${tag} the H key opens How to play with no grow: no key was pressed`, stray.length === 0 && mark === null, `${stray.length} grow(s), mark ${mark}`);
+      await p.keyboard.press('Escape');
+      await gone(p, '.sheet:not([hidden])');
+      await p.waitForTimeout(350);
+      await grows(p);
+      // Enter on a focused key IS a press of that key: the surface grows out of it all the same.
+      const key = centre(await boxOf(p, '#menu-settings'));
+      await p.locator('#menu-settings').focus();
+      await p.keyboard.press('Enter');
+      await shown(p, '#sheet-settings');
+      const typed = (await grows(p)).filter((g) => g.entering && g.id === 'sheet-settings');
+      check(`${tag} Enter on the Settings key grows Settings out of that key`,
+        typed.length === 1 && typed[0]!.mark === '1' && Math.hypot(stillPoint(typed[0]!).x - key.x, stillPoint(typed[0]!).y - key.y) <= 1.5,
+        typed.length === 1 ? `still point ${stillPoint(typed[0]!).x.toFixed(1)}, ${stillPoint(typed[0]!).y.toFixed(1)}; key ${key.x.toFixed(1)}, ${key.y.toFixed(1)}` : `${typed.length} grow(s)`);
+      await p.waitForTimeout(450);
+      await p.keyboard.press('Escape');
+      await gone(p, '#sheet-settings');
+    }
+    check(`${tag} no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
+    await context.close();
+  }
+  // ---- Reduce motion: nothing grows, the surface is simply there
+  {
+    const { context, p, errors } = await open(size, { [`${PREFIX}severgrow.settings.v1`]: JSON.stringify({ ...QUIET, reduceMotion: true }) });
+    await press(p, size, '#menu-settings');
+    await shown(p, '#sheet-settings');
+    const state = await clean(p, '#sheet-settings');
+    const any = await grows(p);
+    check(`${tag} Reduce motion: Settings does not grow, it is there`, any.length === 0 && state.mark === null && state.origin === '' && state.anims === 0, `${any.length} grow(s), ${JSON.stringify(state)}`);
+    await press(p, size, '#sheet-settings [data-close]');
+    await gone(p, '#sheet-settings');
+    check(`${tag} Reduce motion: no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
+    await context.close();
+  }
+}
+
+await browser.close();
+await fixture.close();
+console.log(failed ? `\n${failed} check(s) FAILED` : '\nAll doorway checks passed.');
+process.exit(failed ? 1 : 0);

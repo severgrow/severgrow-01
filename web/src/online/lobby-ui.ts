@@ -23,6 +23,7 @@ import {
 import { WAIT_DOTS_CSS, waitDots } from './live/wait-dots.js';
 import { createHudBrandMark } from '../player/branding.js';
 import { enterSurface, exitSurface, resetSurface, INTERFACE_MOTION } from '../ui/interface-motion.js';
+import { forget, growFromKey, leaveToKey, pressedKey } from '../ui/key-grow.js';
 import { leaveLobbyForMatch } from './lobby-exit.js';
 import { mountChallengeHandoff } from './challenge-handoff.js';
 import { WorldView } from './world-view.js';
@@ -487,26 +488,42 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
    */
   const ONLINE_RANK: Record<'hub' | 'waiting' | 'join' | 'world', number> = { hub: 1, waiting: 2, join: 2, world: 2 };
   let shownOnline: OnlineScreen = null;
-  const show = (next: OnlineScreen) => {
+  /**
+   * `fold`: the player is backing out of the hub to the menu. A hub that grew out of the PLAY ONLINE
+   * key (`ui/key-grow.ts`) folds back into it while the menu arrives under it; it hides itself when
+   * the fold ends, and `hideLobbySurfaces` leaves a closing screen alone.
+   */
+  const show = (next: OnlineScreen, fold = false) => {
     if (next !== 'world') worldView?.close();
-    hub.hidden = next !== 'hub';
+    const folding = fold && next === null && !hub.hidden && hub.dataset.grow === '1';
+    hub.hidden = next !== 'hub' && !folding;
     waitingEl.hidden = next !== 'waiting';
     joinEl.hidden = next !== 'join';
     worldEl.hidden = next !== 'world';
     // Each online screen arrives on the shared interface beat; the screens we leave are reset so a
     // half-finished entrance can never surface later. No transform on the game: these are menus.
     const way = (next ? ONLINE_RANK[next] : 0) < (shownOnline ? ONLINE_RANK[shownOnline] : 0) ? -1 : 1;
+    const cameFrom = shownOnline;
     shownOnline = next;
     for (const [key, el] of Object.entries(screens) as [keyof typeof screens, HTMLElement][]) {
       const head = el.querySelector<HTMLElement>('.online-head');
       if (key === next && key !== 'world') {
-        enterSurface(el, { travel: way * INTERFACE_MOTION.screen });
+        // The hub, entered from the menu (never on the way back from a deeper online screen), grows
+        // out of the key that opened it. Every other arrival keeps its direction: forward rises.
+        const from = key === 'hub' && way > 0 && cameFrom === null ? pressedKey() : null;
+        if (!growFromKey(el, from)) enterSurface(el, { travel: way * INTERFACE_MOTION.screen });
         if (head) {
           resetSurface(head);
           enterSurface(head, { travel: way * INTERFACE_MOTION.travel, delay: INTERFACE_MOTION.stagger });
         }
+      } else if (key === 'hub' && folding) {
+        if (head) resetSurface(head);
+        // A hub reopened while it folds stays: only a fold that ends with the lobby still closed hides it.
+        const hide = (): void => { if (shownOnline !== 'hub') el.hidden = true; };
+        if (!leaveToKey(el, { onDone: hide })) hide();
       } else {
         resetSurface(el);
+        forget(el);
         if (head) resetSurface(head);
       }
     }
@@ -1615,7 +1632,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
 
   menuOnline?.addEventListener('click', () => void openHub());
   $('online-back').addEventListener('click', () => {
-    show(null);
+    show(null, true);
     hooks.showMenu();
     refreshTitle();
   });
