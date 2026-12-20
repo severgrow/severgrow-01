@@ -8031,7 +8031,7 @@ html.reduce-motion .undo-slot.mistake-nudge .nudge-halo {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  border-radius: var(--card-r);
   pointer-events: none;
   z-index: -1;
   box-shadow: 0 -4px 10px color-mix(in srgb, var(--c-text) 30%, transparent);
@@ -8605,18 +8605,23 @@ body.result .corner-tools {
   fill: color-mix(in srgb, var(--c-you) 46%, #28351a);
   stroke: color-mix(in srgb, var(--c-you) 60%, #46552a);
 }
-/* The other network: a deep ember, darker than the reader's, with an engraved inner edge, so the
-   two read apart by lightness and by that edge as well as by ink — never by colour alone. */
+/* The other network: a deep ember with an engraved inner edge, so the two read apart by that edge
+   as well as by ink — never by colour alone. */
 #gameover .go-harvest-svg .hv-them path {
   /* --hv-them-ink: darker only for the pairs of sets a colour-blind player could confuse
      (ui/skin-ink.ts finishThemInk; app/finish.ts sets it) */
   fill: color-mix(in srgb, var(--c-bot) var(--hv-them-ink, 58%), #0e0f10);
   stroke: color-mix(in srgb, var(--c-bot) 64%, #3e2c24);
 }
+/* THE ONE CUE THAT HOLDS FOR EVERY PAIR OF SETS (2026-12-20). "Theirs is the darker side" is only
+   true for Garden against Volcano: over all 56 pairs the opponent's tiles are the lighter ones in 17
+   and the two sides sit under 6 L* apart in 22. The ring is there in every one of them, with no colour
+   at all, so it has to read on its own tile: .45 puts it 13.6-14.4 L* off the fill for every set
+   (.32 was 9.7-10.4). Still an engraving, not an outline (web/tests/skin-ink.test.ts). */
 #gameover .go-harvest-svg .hv-them-edge path {
   fill: none;
   stroke: color-mix(in srgb, var(--c-bot) 70%, var(--fu-cream));
-  stroke-opacity: .32;
+  stroke-opacity: .45;
   stroke-width: .7;
   stroke-linejoin: round;
 }

@@ -246,6 +246,7 @@ export function mountFinish(app: FinishHooks) {
     paintHighlightList($('go-result-highlights'), m.highlights);
     const board = $('go-result-board');
     board.innerHTML = m.harvest ? harvestSvg(m.harvest) : '';
+    wearFinishInks(board);
     board.hidden = !m.harvest;
     const cut = $('go-result-cut') as HTMLButtonElement;
     cut.hidden = !m.cut;
@@ -329,18 +330,7 @@ export function mountFinish(app: FinishHooks) {
       const board = document.getElementById('go-boardview-board');
       if (board) {
         board.innerHTML = view === 'board' && w.harvest ? harvestSvg(w.harvest) : '';
-        // Where skins are on, the final board wears the two sets that were played (ui/skin-ink.ts):
-        // Garden against Ocean ends green against blue, not the default green against ember.
-        if (skinPickerVisible()) {
-          const ink = finishInks(faSides());
-          board.style.setProperty('--c-you', ink.you);
-          board.style.setProperty('--c-bot', ink.bot);
-          board.style.setProperty('--hv-them-ink', `${finishThemInk(ink.you, ink.bot)}%`);
-        } else {
-          board.style.removeProperty('--c-you');
-          board.style.removeProperty('--c-bot');
-          board.style.removeProperty('--hv-them-ink');
-        }
+        wearFinishInks(board);
       }
       const title = document.getElementById('go-boardview-title');
       if (title) title.textContent = RESULT.finalBoard;
@@ -711,6 +701,26 @@ export function mountFinish(app: FinishHooks) {
   }
 
   /**
+   * THE SETS THAT WERE PLAYED, ON EVERY COPY OF THE PICTURE (ui/skin-ink.ts). Where skins are on, a
+   * Garden-against-Ocean game ends green against blue, not the default green against ember, and the
+   * opponent's tiles go a step darker for the pairs a colour-blind player could confuse. The picture
+   * is painted in three places (the card's stamp, the result page, the FINAL BOARD window) and each
+   * calls this, so the three always agree (2026-12-20: only the window did).
+   */
+  function wearFinishInks(board: HTMLElement): void {
+    if (skinPickerVisible()) {
+      const ink = finishInks(faSides());
+      board.style.setProperty('--c-you', ink.you);
+      board.style.setProperty('--c-bot', ink.bot);
+      board.style.setProperty('--hv-them-ink', `${finishThemInk(ink.you, ink.bot)}%`);
+    } else {
+      board.style.removeProperty('--c-you');
+      board.style.removeProperty('--c-bot');
+      board.style.removeProperty('--hv-them-ink');
+    }
+  }
+
+  /**
    * THE FINISH CARD'S STAMP (surprise, 2026-10-29): one small figure of the final position, painted
    * into the card that already exists — no panel, tab, badge or ornament, nothing behind "More". It is
    * static: the SVG is one string, and the only motion is the card's own entering fade (the
@@ -722,6 +732,7 @@ export function mountFinish(app: FinishHooks) {
     if (!box || !fig) return;
     if (figure) {
       fig.innerHTML = harvestSvg(figure);
+      wearFinishInks(fig);
       fig.hidden = false;
     } else {
       fig.replaceChildren();
