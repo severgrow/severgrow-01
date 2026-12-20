@@ -3054,3 +3054,86 @@ the same with or without PACT, and they hand over to the 45 s idle sleep as befo
 `pact-mode` and `pact-mode-ios` check the same at the player's turns (`noIdleMotion`).
 `notch-clearance`, `desktop-input`, `futa04-information`, `turn-guide` and `futa04-tutorial-intel`
 pass on this code.
+
+## 2026-12-20: a breathing hand restyled every card on every frame (measured)
+
+**What was wrong.** On your turn the hand breathes (a compositor `scale` on `#hand`). Each card's
+inner layers (`::before`, the press shade, the card light, the art) took their corner from the card
+with `border-radius: inherit`. A child that inherits a box property by name makes the browser mark its
+parent "a child inherits from me explicitly"; from then on any box change on that parent, even a
+compositor tick the page never sees, recomputes the style of every child. With five cards that was 76
+elements restyled on every main frame of a turn, for corners that never change.
+
+**What changed.** The card's corner is now one custom property, `--card-r`, set where the corner is
+set and read by each layer (`border-radius: var(--card-r)`). Custom properties inherit by nature, so
+no layer inherits a box property by name. `web/tests/card-corner.test.ts` pins it: no
+`border-radius: inherit` under the hand, and every layer that had one reads `--card-r`.
+
+**Per frame** (unminified futa05 builds, Chromium, 390x844, 4x CPU, my turn, 60 forced frames; trace
+`devtools.timeline`, `UpdateLayoutTree`):
+
+| | before | after |
+| --- | ---: | ---: |
+| elements restyled per frame | 76 | 39-41 |
+| style time per frame | 7.8-12.2 ms | 2.3-2.9 ms |
+
+`tap-budget` now carries the gate: "a frame on my turn (hand breathing)" may restyle at most 50
+elements (39 on three deals).
+
+**What the remaining 39-41 are** (same build and method, switching one thing off at a time). At rest
+on my turn 27 animations run: seven dust motes, the warm pass, four ambient glints, the two piles'
+breath and their two glows, the LED's alarm and bloom, the seven hand cards' breath and two canvas
+drifts. With the cards' breath off the frame restyles 20 elements; with the piles' off, 39. Each
+breathing card counts three, and hiding every child and pseudo-element of the cards leaves that
+number where it is: it is the animated element itself, not anything inheriting from it. Switching
+off every `border-radius` in the page with `!important` also leaves 41. So there is no second
+inheritance cost hiding here: what is left is one small restyle per thing that is visibly alive, and
+it goes only if the thing stops moving.
+
+**Pixels.** Six states (rest, hover, pressed, selected, unplayable, art off) are byte-identical in
+Chromium before and after. In WebKit the two builds differ no more than the same build differs from
+itself run to run.
+
+**Taps** (same builds, 4x CPU, three runs each, ms from press to the settled frame; old / new): Draw
+360, 408, 400 / 328, 360, 456; pick a card 360, 376, 360 / 288, 336, 344; Grow 328, 352, 416 / 352,
+328, 352; throw 216, 296, 216 / 216, 216, 248. Level inside the run-to-run spread: the gain is on
+every frame of a turn, not on the tap itself. The three whole-page renders a Draw still makes are the
+remaining cost of that tap and belong to the larger render refactor, not to this pass.
+
+**Looked at and left alone.** Spreading the `:is()` selector lists into plain selectors moved style
+time by about 3% and made the sheet longer; removing the dock's `:has()` rules showed no gain outside
+the noise. Neither was kept.
+
+**The PLAY grow, re-measured** (the 5 December doorway; PLAY tap at 4x CPU, eight runs per build, this
+container): main-thread task time 1,206-1,809 ms on the build before the grow's last change (3f3c3eb4)
+and 1,296-1,655 ms on b8c0910d; script 173-275 / 195-263 ms; longest frame 64-129 / 0-127 ms. The two
+builds are level. Both read higher than the 5 December record (936-1,112 ms) on the same probe, so
+the difference is this container's day, not the code: compare builds measured side by side, not
+against that row.
+
+**The two-valued first idle-board window, looked into** (the open question from 17 December: the
+first idle window at 390x844 reads either about 11 or about 46-54 ms/s). Same build (futa05,
+Chromium, 390x844, 4x CPU), the board idle on my turn, 4 s windows read the way the lifecycle suite
+reads them (`Performance.getMetrics`, `TaskDuration`), each with a trace beside it:
+
+| window | task ms/s | script | style | layout | what the trace holds |
+| --- | ---: | ---: | ---: | ---: | --- |
+| timeline trace, +6 s | 66.1 | 0.2 | 2.9 | 0.0 | 1 style pass (5 ms), 1 timer (1 ms): about 10 ms of work in 4 s |
+| timeline trace, +11 s | 56.4 | 0.0 | 1.8 | 0.0 | 1 hit test: about 2 ms of work in 4 s |
+| timeline trace, +15 s (idle rest hands over) | 73.9 | 1.7 | 6.7 | 0.0 | 15 style passes (21 ms), 5 timers (16 ms) |
+| every-task trace, +10 s | 4.1 | 0.0 | 0.0 | 0.0 | 254 tasks, 8 ms in 4 s; 242 of them the browser's own note that a frame was shown |
+| every-task trace, +19 s (idle rest hands over) | 34.9 | 2.1 | 8.7 | 1.0 | 14 main frames, 118 ms; 11 timers, 14 ms |
+| no trace, +24 s (asleep, 4 animations left) | 44.5 | 0.3 | 1.4 | 0.0 | - |
+| every-task trace, +28 s (asleep) | 1.0 | 0.5 | 0.0 | 0.0 | 8 tasks, 5 ms in 4 s |
+
+So the high reading is not a piece of the page's work. In every high window the page's own script,
+style and layout add up to 2-3 ms/s, there are 0 frames and no garbage collection, and a window that
+is traced task by task holds nothing but the browser's per-frame bookkeeping (about 60 tiny tasks a
+second while a compositor animation runs, 6 ms in 4 s). The likeliest reading (not proven: tracing
+every task makes it go away) is that `TaskDuration` over-counts those tiny tasks under CPU throttling
+on some runs. It comes and goes with the run, not with the build: a further probe of 28 two-second windows, alternating 4x and no throttling, read 0.9-10.4 ms/s
+throughout and never caught it. The one window that does carry real work is the hand-over to idle
+rest (14 frames, about 120 ms, once), which is the recorded cost of going to sleep. Nothing to fix in
+the game. For the records: judge idle by frames (0), script and style, and by windows 2 and 3; a
+first window of 46-54 with script and style at the low reading is this measuring effect.
+
