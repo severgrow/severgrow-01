@@ -87,6 +87,13 @@ listeners and styles did not change.
 | `app/enhancements.ts` | `mountPlayerEnhancements`, the async player modules boot awaits. |
 | `app/online-boot.ts` | The online lobby and opening a duel. |
 | `app/test-hook.ts` | The read-only browser-test hook, `window.__severgrow`. |
+| `app/settings-boot.ts` | The Lab's saved setup and the two one-time settings restores boot runs (`bootLabSettings`). |
+| `app/anim-log.ts` | The animation pump's timeline (`animLog`) and the two window listeners that feed it. |
+| `app/reveal-gate.ts` | The online reveal gate (`onlineReveal`, `onlineGateShut`) and its "why did my tap do nothing" notice. |
+| `app/turn-gate.ts` | Would a tap play my move right now (`tapAvailability`), and the one publication of the turn rim (`syncTurnRim`). |
+| `app/home-beat.ts` | One heartbeat on the active home (`beatHome`). |
+| `app/account-level.ts` | The account's campaign place: the one read, the foreground re-check, random deals. |
+| `app/timing-readout.ts` | The `?debug=timing` readout. |
 
 How an app module is wired:
 
@@ -106,11 +113,13 @@ const { a, b } = mountThing({ board, get settings() { return settings; },
 - Tests that read main.ts as text read `mainSource()` (`web/tests/helpers/main-source.ts`): main.ts
   followed by every `app/*.ts`, so a function can move between them without breaking a test.
 
-Still in main.ts: the live state itself (every `let` the modules borrow), the imports and the mount
-calls, the lesson and account-sync state with its listeners, `bind`, and the boot sequence around its
-first `await` (the menu's first paint, the URL routing, the end-of-game prompts, the quiet prompts).
-Tests pin the boot's order by position in main.ts (`menu-first-paint`, `account-clears`), so that
-part stays where its order can be read.
+Still in main.ts (about 2,270 lines since 2026-12-20): the live state two or more modules borrow, the
+imports and the mount calls, the lesson state, the account's cached answer (read before the first
+menu paint), `save`, `bind`, the sound switch, and the boot sequence around its first `await` (the
+menu's first paint, the URL routing, the end-of-game prompts, the quiet prompts). Tests pin the
+boot's order by position in main.ts (`menu-first-paint`, `account-clears`, `install-prompt`,
+`keep-progress`), so that part stays where its order can be read. State and constants that only one
+module used live in that module (2026-12-20), not in main.ts.
 
 Rules that still hold:
 
