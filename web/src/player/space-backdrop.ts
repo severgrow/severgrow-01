@@ -57,7 +57,9 @@ const CSS = `
 #space-backdrop > canvas[hidden] { display: none; }
 `;
 
-export type SpaceBackdrop = { snapshot: () => { sliding: boolean; redraws: number; visible: boolean } };
+/** `still` names why the stars stand still ('' while they slide): the suites print it when a wait
+ *  for the slide times out, so a slow machine's failure says its own cause (2026-12-20). */
+export type SpaceBackdrop = { snapshot: () => { sliding: boolean; redraws: number; visible: boolean; still: string } };
 
 let mounted: SpaceBackdrop | null = null;
 /**
@@ -214,6 +216,18 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
   // The veil gate (ui/render-gate.ts) stops and restarts the slide at its edges.
   onBackdropChange(wake);
 
-  mounted = { snapshot: () => ({ sliding: anims.some((a) => a.playState === 'running'), redraws, visible: !root.hidden }) };
+  const whyStill = (): string => {
+    if (anims.some((a) => a.playState === 'running')) return '';
+    if (!seen()) return 'another screen';
+    if (document.hidden) return 'hidden page';
+    if (skies.some((sky) => sky.lost)) return 'graphics lost';
+    if (backdropHeld()) return 'under a veil';
+    if (!interfaceMotionAllowed()) return 'motion off';
+    if (held) return 'a move plays';
+    if (resting) return 'idle sleep';
+    if (!anims.length) return 'no slide started';
+    return `slide ${anims.map((a) => a.playState).join('+')}`;
+  };
+  mounted = { snapshot: () => ({ sliding: anims.some((a) => a.playState === 'running'), redraws, visible: !root.hidden, still: whyStill() }) };
   return mounted;
 };
