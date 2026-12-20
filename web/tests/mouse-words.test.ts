@@ -5,6 +5,7 @@ import { forMouse, forMouseHtml, mouseFirst, say, sayHtml } from '../src/logic/m
 import { howToReferenceHtml } from '../src/logic/howto-reference';
 import { LESSON, ONLINE, TUTORIAL } from '../../src/strings';
 import { TIPS } from '../src/logic/tips';
+import { lobbyUiSource } from './helpers/lobby-source.js';
 
 const src = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 const pointer = (fine: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({ matches: fine && q === '(hover: hover) and (pointer: fine)', media: q }));
@@ -78,7 +79,7 @@ describe('every line is turned where it is shown', () => {
   });
   it('the cockpit display, the invite code, the challenge, the sign-in lines', () => {
     expect(src('player/smart-cockpit.ts')).toContain('machine.hold(say(word),');
-    expect(src('online/lobby-ui.ts')).toContain('codeHint.textContent = say(ONLINE.codeTapCopy);');
+    expect(lobbyUiSource()).toContain('codeHint.textContent = say(ONLINE.codeTapCopy);');
     expect(src('online/world/challenge-sheet.ts')).toContain('sheet.secondary.textContent = say(CHALLENGE.declineConfirm);');
     expect(src('accounts/email-panel.ts')).toContain('status.textContent=say(text);');
     expect(src('online/identity.ts')).toContain('playerWords(error, say(CREATE_FAILED_MESSAGE))');

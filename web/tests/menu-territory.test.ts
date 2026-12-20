@@ -24,11 +24,12 @@ import { EASE, MOTION } from '../src/logic/motion.js';
 import { makeEl, type FakeEl } from './helpers/fake-dom.js';
 import { mainSource as mainSourceText } from './helpers/main-source.js';
 import { worldViewSource } from './helpers/world-source.js';
+import { lobbyUiSource } from './helpers/lobby-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
 const mainSource = mainSourceText();
-const lobbySource = read('../src/online/lobby-ui.ts');
+const lobbySource = lobbyUiSource();
 const moduleSource = read('../src/online/menu-territory.ts');
 const worldSource = worldViewSource();
 const stringsSource = read('../../src/strings.ts');

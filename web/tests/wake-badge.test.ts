@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BLITZ_CLOCK_EVENT } from '../src/logic/blitz-clock-event';
 import { mountWakeLock } from '../src/platform/wake-lock';
 import { createTurnBadge } from '../src/platform/app-badge';
+import { lobbyUiSource } from './helpers/lobby-source.js';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -116,7 +117,7 @@ describe('app icon badge', () => {
   });
 
   it('the lobby paints the badge where it paints the title count, and main wires the wake lock', () => {
-    const lobby = readFileSync(new URL('../src/online/lobby-ui.ts', import.meta.url), 'utf8');
+    const lobby = lobbyUiSource();
     expect(lobby).toMatch(/turnBadge\(yourTurnCount\(matches\)\)/);
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     expect(main).toContain('mountWakeLock(');

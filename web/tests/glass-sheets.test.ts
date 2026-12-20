@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { lobbyUiSource } from './helpers/lobby-source.js';
 
 const css = readFileSync(fileURLToPath(new URL('../src/style.css', import.meta.url)), 'utf8');
 const html = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
@@ -145,7 +146,7 @@ describe('the online lobby card is dark glass with no green frame (owner, 2026-1
   // They now share the classic --dark-glass recipe; the how-duels explainer is gone.
   const online = readFileSync(fileURLToPath(new URL('../src/online/online.css', import.meta.url)), 'utf8');
   const html = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
-  const lobby = readFileSync(fileURLToPath(new URL('../src/online/lobby-ui.ts', import.meta.url)), 'utf8');
+  const lobby = lobbyUiSource();
   it('online-card wears --dark-glass with no border contour', () => {
     const card = /\.online-card \{([^}]*)\}/.exec(online)?.[1] ?? '';
     expect(card).toMatch(/background: var\(--dark-glass\);/);

@@ -211,6 +211,29 @@ A part keeps its own code and state and borrows everything else through the view
 reads world-view.ts followed by every part. The performance rules in
 `docs/PERFORMANCE-RELIABILITY-2026-11.md` apply to the parts exactly as to the view.
 
+## The online lobby: lobby-ui.ts and web/src/online/lobby/
+
+`online/lobby-ui.ts` is the online lobby's mount (`installOnlineLobby(hooks)`): it owns the lobby's
+live state (identity, the match list, the waiting invite, the parked search) and the order things
+happen in: showing a screen, the menu pass, search, join, polling. On 2026-12-20 its self-contained
+areas moved unchanged into parts under `online/lobby/`:
+
+| Part | What it holds |
+| --- | --- |
+| `lobby/copy.ts` | The online screens' words, written on every open. |
+| `lobby/menu-key.ts` | The main menu's PLAY ONLINE key: its words and the count of matches waiting for my move. |
+| `lobby/match-list.ts` | "Your matches": the disclosure and its rows. |
+| `lobby/pending-key.ts` | The pending face of the key a find / create / join came from. |
+| `lobby/looking.ts` | The "Looking for opponent" line on the board, and its CSS. |
+| `lobby/matched-prompt.ts` | The "Opponent found" prompt inside a computer game. |
+| `lobby/invite-share.ts` | Share, copy link ("Copied" on the key) and copy code on the waiting screen. |
+| `lobby/world-invitation.ts` | The one invitation to the Planet at the first 100 Seeds. |
+
+A part is a `mountX(lobby)` / `createX()` function that keeps only its own state; what the lobby
+reassigns (`matches`, `waiting`, `pendingMatched`, …) is lent through getters, never copied. Tests
+that read the lobby as text use `lobbyUiSource()` (`web/tests/helpers/lobby-source.ts`): lobby-ui.ts
+followed by every part.
+
 ## Working in parallel
 
 - One branch per piece of work, ideally in its own `git worktree`; never work in another agent's

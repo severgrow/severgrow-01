@@ -8,6 +8,7 @@ import { INTERFACE_MOTION } from '../src/ui/interface-motion';
 import { KEY_SELECTOR, PRESS_FRESH_MS, freshKey, growFromKey, landsOn, mountPressedKey, pressedKey } from '../src/ui/key-grow';
 import { SCREEN_GROW, growOrigin, restShift } from '../src/ui/screen-grow';
 import { makeEl } from './helpers/fake-dom';
+import { lobbyUiSource } from './helpers/lobby-source.js';
 
 const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const box = { left: 20, top: 600, width: 120, height: 50 };
@@ -286,7 +287,7 @@ describe('each doorway goes through it', () => {
     expect(src).not.toContain('scrim.hidden = panel.hidden = true;\n    if (opener');
   });
   it('the Online hub: only entered from the menu, and it folds only on its own back key', () => {
-    const src = read('../src/online/lobby-ui.ts');
+    const src = lobbyUiSource();
     expect(src).toContain("const from = key === 'hub' && way > 0 && cameFrom === null ? pressedKey() : null;");
     expect(src).toContain('if (!growFromKey(el, from)) enterSurface(el, { travel: way * INTERFACE_MOTION.screen });');
     expect(src.match(/show\(null, true\)/g)).toHaveLength(1);

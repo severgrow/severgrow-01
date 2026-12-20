@@ -1,8 +1,8 @@
 // Play online without a connection (2026-12-16, "final 20" item 8).
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ONLINE } from '../../src/strings';
 import { connectionLine } from '../src/online/connection-line';
+import { lobbyUiSource } from './helpers/lobby-source.js';
 
 describe('Play online connection line', () => {
   it('no network says so, whatever the error was', () => {
@@ -17,7 +17,7 @@ describe('Play online connection line', () => {
     expect(connectionLine(ONLINE.errClientTooOld, true)).toBe(ONLINE.errClientTooOld);
   });
   it('the hub uses it, and reloads the moment the browser is back online', () => {
-    const src = readFileSync(new URL('../src/online/lobby-ui.ts', import.meta.url), 'utf8');
+    const src = lobbyUiSource();
     expect(src).toContain("connectionLine(errorMessage(error), navigator.onLine)");
     expect(src).toMatch(/addEventListener\('online', \(\) => \{ if \(!hub\.hidden\) void reloadMatches\(\); \}\)/);
   });
