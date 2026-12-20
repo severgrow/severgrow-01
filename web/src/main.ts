@@ -1,7 +1,7 @@
 // first: the release channel (the test copy keeps its own storage)
 import { signInGate } from './accounts/sign-in-gate.js';
 import { IS_TEST, IS_FUTA04, FEATURES } from './channel.js';
-import { confirmedTurn, moveTappable, mountTurnRim, type TapAvailability } from './player/turn-rim.js';
+import { mountTurnRim } from './player/turn-rim.js';
 import { mountOpponentBreath } from './juice-plus/opponent-breath.js';
 import { juicePlusOn } from './juice-plus/switch.js';
 import { mountStartupReveal } from './player/startup.js';
@@ -79,7 +79,6 @@ import { randomDealsEnabled } from './logic/campaign-deals.js';
 import { TUTORIAL_CHAPTER_COUNT } from './logic/tutorial-script.js';
 import type { TutorialGate } from './logic/tutorial-gate.js';
 import type { GlassSurface } from './player/glass-surface.js';
-import { isStarterRitualPlaying } from './player/starter-ritual.js';
 import { bloomMelody, melodyKey } from './logic/sound-play.js';
 import { Session } from './logic/session.js';
 import { SETTINGS_KEY, chooseSound, parseSettings, saveableSettings, speedFactor } from './logic/settings.js';
@@ -183,6 +182,7 @@ import { mountOnlineBoot } from './app/online-boot.js';
 import { warmOnlineCode } from './app/online-code.js';
 import { mountTestHook } from './app/test-hook.js';
 import { mountTimingReadout } from './app/timing-readout.js';
+import { mountTurnGate } from './app/turn-gate.js';
 import { mountEnhancements } from './app/enhancements.js';
 import { askForNewerWorker, serviceWorkerAllowed } from './platform/platform.js';
 import { isAppShell } from './platform/platform.js';
@@ -429,31 +429,15 @@ const pill = new TurnPill($('turn-pill'), $('edge-wash'));
 // Online the opponent is whichever seat I am not.
 const opponentHome = () => board.homeEls[isOnlineDuel() ? 1 - (getOnlineSession()?.seat ?? HUMAN) : BOT];
 const publishTurnRim = mountTurnRim(document.body, juicePlusOn() ? mountOpponentBreath({ home: opponentHome, motionOn, hidden: () => document.hidden }) : undefined);
-/**
- * Would a tap play MY move right now? The page's own input gates, composed into the one predicate
- * (`player/turn-rim.ts`) instead of a second opinion. Offline `blocking()` is the gate the tap
- * handlers read (`busy() && !playThrough()`, so my own move's animation never shuts it); online
- * `onlineGateShut()` is the reveal gate (`isRevealing && !finished`), which is already closed the
- * instant an enemy turn's events land. It is called only from state transitions, never a timer.
- */
-function tapAvailability(): TapAvailability {
-  const os = isOnlineDuel() ? getOnlineSession() : null;
-  const snap = os?.driver.snapshot() ?? null;
-  return {
-    // `actor`, not `turnPlayer`: ROT_PICK hands the tap to the other seat.
-    actor: snap ? snap.view.actor : session?.state.actor ?? null,
-    me: snap ? snap.seat : HUMAN,
-    // The server's phase, never a local draft's shadow (which may read GAME_OVER mid-turn).
-    phase: snap ? snap.serverPhase : session?.state.phase ?? null,
-    inputOpen: os ? !onlineGateShut() : !blocking(),
-    ritualHold: pregameHold || isStarterRitualPlaying(),
-    covered: !!openSheet || tutorialGate?.mode() === 'busy',
-    paused,
-  };
-}
-function moveTappableNow(): boolean {
-  return moveTappable(tapAvailability());
-}
+// Would a tap play my move right now, and the one publication of the board rim (app/turn-gate.ts).
+const { tapAvailability, syncTurnRim } = mountTurnGate({
+  blocking: () => blocking(), publishTurnRim,
+  get openSheet() { return openSheet; },
+  get paused() { return paused; },
+  get pregameHold() { return pregameHold; },
+  get session() { return session; },
+  get tutorialGate() { return tutorialGate; },
+});
 // Never lose a tap (app/held-tap.ts): a pile tapped while the opponent's turn is still on screen is
 // held for a moment and plays the instant the turn opens. It reads the same answer as the rim above.
 const heldTap = mountHeldTap({
@@ -470,17 +454,6 @@ const heldTap = mountHeldTap({
     };
   },
 });
-/**
- * ONE publication of the board rim for every mode (offline practice/campaign/lessons, online
- * duels, online Blitz, live duels — they all run this page and this board). Offline reads the live
- * session; online reads the driver's CONFIRMED snapshot, so a replayed frame can never overwrite
- * it. The light appears only when `moveTappableNow()` says the move is genuinely tappable.
- */
-function syncTurnRim() {
-  const os = isOnlineDuel() ? getOnlineSession() : null;
-  const turn = $('game').hidden ? null : os ? confirmedTurn(os.driver.snapshot()) : session?.state ?? null;
-  publishTurnRim(turn, os ? os.seat : HUMAN, turn !== null && moveTappableNow());
-}
 /** The tune of the Bloom being played or painted now: decided by the match, the turn and the player. */
 const bloomTuneNow = (player: Player, tiles: number): number[] =>
   bloomMelody(tiles, melodyKey(session?.state.seed ?? 0, session?.state.turnNumber ?? 0, player, tiles));
