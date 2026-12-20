@@ -12,9 +12,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { mainSource } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const styleCss = read('../src/style.css');
+const styleCss = styleSource();
 const onlineCss = read('../src/online/online.css');
 // `fonts.ts` holds its CSS in a template literal, so drop the `${...}` placeholders before parsing.
 const fontsCss = read('../src/player/fonts.ts').replace(/\$\{[^}]*\}/g, '');

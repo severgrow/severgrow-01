@@ -14,10 +14,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, PAUSE } from '../../src/strings.js';
 import { functionSource, mainSource as mainSourceText } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
-const styleCss = read('../src/style.css');
+const styleCss = styleSource();
 const mainSource = mainSourceText();
 
 const start = html.indexOf('<section id="sheet-menu"');

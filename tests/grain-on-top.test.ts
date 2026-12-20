@@ -19,6 +19,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { styleSource } from '../web/tests/helpers/style-source.js';
 
 const ROOT = join(import.meta.dirname, '..');
 const WEB_SRC = join(ROOT, 'web/src');
@@ -103,7 +104,7 @@ describe('the film grain stays on top of everything', () => {
   it('does not also paint the grain on the opaque background layer', () => {
     // #texture sets a z-index, so it is a stacking context: grain inside it can never rise above the
     // app, only above the background. If it comes back here, the grain is hidden behind the UI again.
-    const style = readFileSync(join(WEB_SRC, 'style.css'), 'utf8');
+    const style = styleSource();
     expect(style, '#texture::before must not carry the grain').not.toMatch(/#texture::before/);
     // The background layer must still exist and still be opaque, or there would be no page colour.
     expect(style).toMatch(/#texture\s*\{[^}]*background:\s*var\(--c-bg\)/);

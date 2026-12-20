@@ -25,9 +25,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { WORLD_CELLS } from '../../server/src/world.js';
 import { classMember, topLevelConst, worldFileWithMember, worldViewSource } from './helpers/world-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const styleCss = read('../src/style.css');
+const styleCss = styleSource();
 const onlineCss = read('../src/online/online.css');
 const worldView = worldViewSource();
 const swordGlyph = read('../src/online/swords-glyph.ts');

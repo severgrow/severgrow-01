@@ -1,0 +1,475 @@
+/* ---------- the pause panel: dark glass over the paused game ---------- */
+/* Owner direction (2026-10-23): "paused menu ... even tho reworked is kinda lame", "using the
+   existing dark glass concept with blurred darkened game interface under it". The game behind is
+   blurred and darkened (html.game-veiled, below); the panel is the same dark glass as the lesson
+   window, floating, with ONE lead key, ONE pair of keys and a quiet row of icon tools.
+   ONE content axis: every part is centred on the panel's own centre line, and the two scores are
+   mirrored across it. Every target is at least 44px; nothing scrolls at 320x568 or in landscape.
+   Settings is the LAST button in the DOM, so it is last in tab order. */
+#sheet-menu {
+  --gm-pad: 18px;
+  --gm-row: 46px;
+  --gm-hair: color-mix(in srgb, var(--c-line) 50%, transparent);
+  --gm-glass: var(--dark-glass);
+  left: 10px;
+  right: 10px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  padding: 6px var(--gm-pad) 14px;
+  border-radius: calc(var(--radius) * 2);
+  background: var(--gm-glass);
+  -webkit-backdrop-filter: var(--dark-glass-blur);
+  backdrop-filter: var(--dark-glass-blur);
+  /* A pause panel is brief by design: let it use the screen rather than scroll. */
+  max-height: min(94dvh, var(--window-max-h));
+  /* The panel rises in on the acknowledgement beat; translate and opacity only. */
+  animation: gm-panel-in var(--dur-quick) var(--ease-standard) both;
+}
+/* The slide uses the independent `translate` property, never `transform`: on wide screens the
+   sheet is a centred dialog positioned with transform, and animating transform would drop that
+   centring mid-flight. `translate` composes with it and still moves only the panel. */
+@keyframes gm-panel-in {
+  from {
+    translate: 0 16px;
+    opacity: 0;
+  }
+  to {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+/* Reduce motion: the panel is simply there. No slide, no fade — a designed static state. */
+.reduce-motion #sheet-menu,
+#sheet-menu.reduce-motion {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #sheet-menu {
+    animation: none;
+  }
+}
+/* Wide screens turn every sheet into a centred dialog (the .sheet rule's own transform); the panel's
+   floating edges above must give way to that centring there, or the transform pulls it off screen. */
+@media (min-width: 760px) and (min-aspect-ratio: 1/1), (orientation: landscape) and (max-height: 560px) {
+  #sheet-menu {
+    left: 50%;
+    right: auto;
+    bottom: auto;
+  }
+}
+
+/* the nameplate: the mode as a small kicker over the title, Close in the corner; the name block is
+   centred on the panel axis (three cells: spacer | name | close) */
+#sheet-menu .gm-head {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 0 4px;
+  /* Not sticky like the other windows' heads, but still the frame its Close key is placed in. It
+     was `static`, and framed the key only by blurring: on a browser with no blur the key landed
+     beside RESUME (2026-12-14, web/e2e/helpers/blur-frame.ts). */
+  position: relative;
+  background: transparent;
+}
+#sheet-menu .gm-name {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+#sheet-menu .gm-head h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.4rem;
+  line-height: 1.1;
+  letter-spacing: -0.005em;
+  text-align: center;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+/* The one amber note: the lamp beside the title, reading the LIGHT contract's core tone. */
+/* No lamp dot before the title (owner, 2026-10-23): the word stands alone. */
+#sheet-menu .gm-head h2::before {
+  content: none;
+}
+#sheet-menu .gm-mode {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 0.56rem;
+  line-height: 1.2;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+#sheet-menu .gm-close {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  color: var(--c-muted);
+}
+
+/* the read-out: scores mirrored across the centre, the turn under them. The old 1px centre rule is
+   gone (owner, 2026-11-02); the two labels and the mirror are the structure, and the gap is the
+   old rule + its air so both scores stay exactly where they were. */
+#sheet-menu .gm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+}
+#sheet-menu .gm-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0 12px;
+}
+#sheet-menu .gm-readout[hidden] {
+  display: none;
+}
+#sheet-menu .gm-scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  /* 14px either side of where the 1px rule sat = 29px between the two halves. */
+  column-gap: 29px;
+}
+#sheet-menu .gm-you {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+#sheet-menu .gm-bot {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+#sheet-menu .gm-scores b {
+  font-size: 1.6rem;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+/* Neutral score digits (owner, 2026-10-20: no green/red on the points). Whose score is whose is
+   said by which side it sits on and by the label under it — never by hue. */
+#sheet-menu .gm-you b,
+#sheet-menu .gm-bot b {
+  color: var(--c-text);
+}
+#sheet-menu .gm-scores small {
+  font-size: 0.6rem;
+  line-height: 1;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+#sheet-menu .gm-turn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px 8px;
+  text-align: center;
+  font-size: 0.62rem;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--c-text);
+}
+#sheet-menu .gm-turn:empty {
+  display: none;
+}
+#sheet-menu .gm-turn b {
+  font-weight: inherit;
+  font-size: inherit;
+}
+#sheet-menu .gm-turn small {
+  color: var(--c-muted);
+  font-size: inherit;
+}
+
+/* the lead key: the one filled control on the glass, and in a lesson a twin key beside it */
+#sheet-menu .gm-leads {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+/* Two visible leads (a lesson) sit side by side. The label shrinks with the key so both stay on
+   ONE line at 320px and with Large text - a wrapped label would spill out of a 44px key. */
+#sheet-menu .gm-leads:has(> .gm-lead:not([hidden]) + .gm-lead:not([hidden])) .gm-lead {
+  padding: 0 8px;
+  font-size: clamp(0.6rem, 2.9vw, 0.78rem);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+#sheet-menu .gm-lead {
+  width: 100%;
+  min-height: 52px;
+  height: 52px;
+  margin: 0;
+  /* One key shape across the game: the menu's own 10px corner (owner, 2026-10-31). */
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 0.86rem;
+  font-weight: var(--w-text);
+  box-shadow: inset 0 1px 0 var(--light-bloom, rgba(255, 195, 104, 0.3));
+}
+#sheet-menu .gm-lead.ghost {
+  box-shadow: none;
+}
+
+/* the pair: New game and Main menu, two equal keys on one line, the axis between them.
+   THE COLUMNS COME FROM WHAT IS VISIBLE (owner, 2026-10-29: "in 'paused' menu or any similar there
+   should be no orphaned single button that's half the width of regular button"). A fixed
+   `1fr 1fr` keeps an empty second track when one key is hidden, so the lone key was painted at HALF
+   width — the orphan (measured: Main menu 163px in a 334px row in a duel, where Restart is hidden;
+   the old `:has()` guards only ever covered `.gm-acts`, so the pair had none at all).
+   `grid-auto-flow: column` + `grid-auto-columns: 1fr` derive the columns from the row's own items,
+   and `[hidden]` is `display: none !important` (top of this file), so a hidden key is not an item:
+   one visible key fills the line, two split it. No `:has()` decides a width. `.gm-leads` and
+   `.gm-tools` already worked this way; all four rows are now one behaviour. */
+#sheet-menu .gm-pair,
+#sheet-menu .gm-acts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+/* A row with nothing to put in it takes no space at all: in a live duel both the pair and the duel
+   row can be empty, and the plate must not keep a phantom gap where they were. */
+#sheet-menu .gm-pair:not(:has(> .gm-act:not([hidden]))),
+#sheet-menu .gm-acts:not(:has(> .gm-act:not([hidden]))) {
+  display: none;
+}
+#sheet-menu .gm-act {
+  position: relative;
+  width: 100%;
+  min-height: var(--gm-row);
+  height: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--gm-hair);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c-text) 4%, transparent);
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: var(--w-text);
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-text);
+  justify-content: center;
+}
+/* A live duel's Resign is the one row that must not look like the others. */
+#sheet-menu #gm-resign:not([hidden]) {
+  color: var(--c-bot);
+}
+
+/* the tool row: quiet icon keys with one word under each — How to play, What happened, Report,
+   Settings (last). Equal columns, so the row is centred on the axis whatever is shown. */
+#sheet-menu .gm-tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin-top: 12px;
+  /* The old 1px rule is now the row's own top air: no line, same position. */
+  padding-top: 11px;
+}
+#sheet-menu .gm-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--c-muted);
+  font: inherit;
+  cursor: pointer;
+}
+#sheet-menu .gm-tool[hidden] {
+  display: none;
+}
+#sheet-menu .gm-tool .i {
+  font-size: 1.25rem;
+  line-height: 0;
+  color: var(--c-text);
+  opacity: 0.86;
+}
+#sheet-menu .gm-tool-word {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-size: 0.56rem;
+  line-height: 1.1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+#sheet-menu .gm-tool:focus-visible {
+  outline: 2px solid var(--c-text);
+  outline-offset: 2px;
+}
+
+/* The keys legend: a quiet row of key caps under the tools, for a mouse and keyboard only. */
+#sheet-menu .gm-keys { display: none; }
+@media (hover: hover) and (pointer: fine) and (min-width: 900px) and (min-height: 650px) {
+  #sheet-menu .gm-keys {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 14px;
+    margin: 10px 0 0;
+    font-family: var(--font-ui);
+    font-size: 0.56rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--c-muted);
+  }
+  #sheet-menu .gm-keys > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  #sheet-menu .gm-keys kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.9em;
+    height: 1.9em;
+    padding: 0 0.35em;
+    border: 1px solid color-mix(in srgb, var(--c-line) 85%, var(--c-text));
+    border-radius: 5px;
+    box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(242, 237, 228, 0.06);
+    font: inherit;
+    letter-spacing: 0;
+    color: var(--c-text);
+  }
+}
+
+/* Short screens (320x568, 360x640): the air comes out first; every target stays 44px. */
+@media (max-height: 700px) {
+  #sheet-menu {
+    --gm-pad: 14px;
+  }
+  #sheet-menu .gm-head {
+    min-height: 46px;
+  }
+  #sheet-menu .gm-head h2 {
+    font-size: 1.2rem;
+  }
+  #sheet-menu .gm-readout {
+    padding: 6px 0 8px;
+    gap: 4px;
+  }
+  #sheet-menu .gm-scores b {
+    font-size: 1.34rem;
+  }
+  #sheet-menu .gm-leads {
+    margin: 8px 0 0;
+  }
+  #sheet-menu .gm-lead {
+    min-height: 46px;
+    height: 46px;
+  }
+  #sheet-menu .gm-act {
+    min-height: 44px;
+    font-size: 0.72rem;
+  }
+  #sheet-menu .gm-tools {
+    margin-top: 8px;
+    padding-top: 6px;
+  }
+  #sheet-menu .gm-tool {
+    min-height: 50px;
+    gap: 4px;
+  }
+}
+
+/* Landscape phones (844x390 and the like): the same face as a centred dialog. */
+@media (max-height: 520px) and (min-width: 560px) {
+  #sheet-menu {
+    --gm-pad: 18px;
+    /* centred here: it must clear the larger inset on both sides (94dvh when there is no notch) */
+    max-height: min(94dvh, calc(100dvh - 2 * max(var(--safe-top), var(--safe-bottom))));
+    padding-top: 10px;
+  }
+  /* Wide screens turn every sheet into a centred dialog; the pause panel keeps its own top edge. */
+  #sheet-menu::before {
+    display: none;
+  }
+  #sheet-menu .gm-body {
+    max-width: 640px;
+    margin: 0 auto;
+  }
+  #sheet-menu .gm-head {
+    min-height: 44px;
+  }
+  #sheet-menu .gm-head h2 {
+    font-size: 1.2rem;
+  }
+  #sheet-menu .gm-readout {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 2px 0 6px;
+  }
+  #sheet-menu .gm-scores {
+    grid-template-columns: auto auto;
+    column-gap: 12px;
+  }
+  #sheet-menu .gm-scores b {
+    font-size: 1.35rem;
+  }
+  #sheet-menu .gm-you,
+  #sheet-menu .gm-bot {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+  }
+  #sheet-menu .gm-leads {
+    margin: 4px 0 0;
+  }
+  #sheet-menu .gm-lead {
+    min-height: 44px;
+    height: 44px;
+  }
+  #sheet-menu .gm-pair,
+  #sheet-menu .gm-acts {
+    margin-top: 6px;
+  }
+  #sheet-menu .gm-act {
+    min-height: 44px;
+  }
+  #sheet-menu .gm-tools {
+    margin-top: 6px;
+    padding-top: 4px;
+  }
+  #sheet-menu .gm-tool {
+    min-height: 44px;
+    flex-direction: row;
+    gap: 6px;
+  }
+}
+
+/* A readout takes visual focus: dim the existing menu ink behind the classic glass. The new
+   connected row must not pick up a bright PLAY-key band; no extra veil/filter/material layer. */
+html.has-sheet-profile:not(#no-has) #menu .menu-inner { opacity: .18; }
+html.futasaku-product #profile-scrim { background: color-mix(in srgb, var(--c-bg) 38%, transparent); }
+

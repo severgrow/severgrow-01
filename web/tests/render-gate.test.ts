@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { VEIL_SELECTORS, backdropHeld, hiddenChangeMayMoveVeil, refreshBackdropGate, veilCovering } from '../src/ui/render-gate.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
@@ -127,7 +128,7 @@ describe('the gate re-reads layout only when a veil can have moved', () => {
 });
 
 describe('the stylesheet silences what is behind the veil', () => {
-  const css = read('../src/style.css');
+  const css = styleSource();
 
   it('pauses every animation under the held gate, pseudo-elements included', () => {
     const at = css.indexOf('html.backdrop-held');

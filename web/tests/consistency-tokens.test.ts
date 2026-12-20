@@ -18,13 +18,14 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { styleSource } from './helpers/style-source.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
 
 /** Every stylesheet the sweep covers (the two global ones, the feature .css files and the CSS still held in TS), with the file that holds it. */
 const styles: { path: string; text: string }[] = [
-  { path: 'src/style.css', text: read('src/style.css') },
+  { path: 'src/style.css', text: styleSource() },
   { path: 'src/fonts-futa04.css', text: read('src/fonts-futa04.css') },
   { path: 'src/online/online.css', text: read('src/online/online.css') },
   { path: 'src/online/chat/chat.css', text: read('src/online/chat/chat.css') },

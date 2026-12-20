@@ -8,10 +8,10 @@
 //   - on a short upright phone the "Phone" heading goes (its one row says "Hand side" itself) and
 //     the other headings sit a little closer.
 // The look and the measurements are checked in a browser by settings-visual; these keep the rules.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { styleSource } from './helpers/style-source.js';
 
-const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = styleSource().replace(/\/\*[\s\S]*?\*\//g, '');
 /** The bodies of every block of this media query, joined. */
 const media = (query: string): string => {
   const out: string[] = [];

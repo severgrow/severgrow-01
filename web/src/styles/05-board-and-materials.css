@@ -1,0 +1,561 @@
+/* ---------- board (SVG) ---------- */
+.hex {
+  fill: var(--c-hexFill);
+  stroke: var(--c-line);
+  stroke-width: 1;
+}
+/* Empty ground keeps its material, without an individual contour. Legal targets and gold remain. */
+html.futa04-information #board .hex.normal,
+html.futa04-information #board .hex.rich { stroke:none; }
+.hex.rock {
+  fill: var(--c-hexFill);
+  stroke: var(--c-line);
+}
+/* ---------- materials: one light from the top-left, matte by default ---------- */
+.st-light {
+  stop-color: var(--m-rimLight);
+}
+.st-dark {
+  stop-color: var(--m-rimDark);
+}
+.st-sheen {
+  stop-color: var(--m-goldSheen);
+}
+.st-bulb.you {
+  stop-color: var(--c-you);
+}
+.st-bulb-hi.you {
+  stop-color: color-mix(in srgb, var(--c-you) 70%, #f2ede4);
+}
+.st-bulb.bot {
+  stop-color: var(--c-bot);
+}
+.st-bulb-hi.bot {
+  stop-color: color-mix(in srgb, var(--c-bot) 72%, #f2ede4);
+}
+.lit {
+  stroke-width: 1.3;
+  pointer-events: none;
+}
+.contact {
+  fill: var(--m-shadow-c, #000);
+  opacity: var(--m-shadow, 0.4);
+}
+/* Empty hexes: a shallow soil pocket with a very soft inner shadow. */
+.inset {
+  pointer-events: none;
+}
+/* Rock: dark, slightly warm stone; thick raised edge, heavy shadow, matte. */
+.rock-shadow {
+  fill: #000;
+  opacity: calc(var(--m-shadow, 0.4) + 0.15);
+}
+.rock-edge {
+  fill: var(--m-rockDark);
+}
+.rock-body {
+  fill: var(--m-rock);
+}
+.rock-facet {
+  stroke: none;
+}
+.rock-facet.hi {
+  fill: var(--m-rockLight);
+  opacity: 0.55;
+}
+.rock-facet.mid {
+  fill: var(--m-rock);
+  opacity: 0.25;
+}
+.rock-facet.lo {
+  fill: var(--m-rockDark);
+  opacity: 0.5;
+}
+.rock-grain {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.rock-crack {
+  fill: none;
+  stroke: var(--m-rockCrack);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+.rock-crack.thin {
+  stroke-width: 0.6;
+}
+.rock-chip {
+  fill: var(--m-rockCrack);
+  opacity: 0.7;
+}
+.gold-metal {
+  pointer-events: none;
+}
+/* Gold hexes: warm amber, a fine diagonal weave, a soft shimmer and a "2" badge. */
+.hex.rich {
+  fill: color-mix(in srgb, var(--c-gold) 15%, var(--c-hexFill));
+  stroke: color-mix(in srgb, var(--c-gold) 42%, var(--c-hexFill));
+  stroke-width: 0.9;
+}
+/* In Futasaku the metal frame, rather than a ground tint, identifies a bonus hex. */
+html.futa04-information .hex.rich {
+  fill: var(--c-hexFill);
+  stroke: var(--c-line);
+  stroke-width: 1;
+}
+#board .gold-frame {
+  pointer-events: none;
+  filter: drop-shadow(0 0 1.6px rgba(231, 181, 83, .32));
+}
+/* NO FILTER ON THE RIM (owner, 2026-10-24, second pass: "is that in? i think they look the same -
+   still not like gold"). The 2026-10-23 pass filtered a BROWN atlas and could never work: `sepia`,
+   `saturate` and `hue-rotate` push the existing brown around, they cannot re-map a tonal ramp, so
+   the body stayed at hue 35 (orange-brown = varnished timber). The ARTWORK is gold now: the atlas
+   was rebuilt as a real gold ramp - one chromaticity, hue 45 / sat .94, with the top of the ramp
+   desaturating into cream - so there is nothing left for a filter to do, and a 2.25x saturate on top
+   of a correct ramp would blow it out. The glow is the `drop-shadow` on `.gold-frame` and is
+   untouched, as the owner asked. Measured on a rendered board at deviceScaleFactor 3, the rim's body
+   went from hue 33 to hue 45, and its specular from sat .83 to sat .32. */
+/* A V3 board enters on its finished painting, never on grey placeholder hexes. */
+html.futa04-information.design-v3 #board.skin-board:not(.skin-ground-ready) {
+  opacity: 0;
+  pointer-events: none;
+}
+html.futa04-information.design-v3 #board.skin-board {
+  transition: opacity 120ms ease-out;
+}
+#board .gold-frame.empty {
+  filter: drop-shadow(0 0 2.1px rgba(236, 187, 88, .40));
+}
+#board .gold-frame.occupied .gold-frame-art { opacity: .92; }
+.gold-weave-fill {
+  pointer-events: none;
+}
+.gold-weave {
+  fill: var(--c-gold);
+  opacity: 0.3;
+}
+.gold-badge {
+  pointer-events: none;
+}
+.gold-badge-bg {
+  fill: var(--c-gold);
+  stroke: var(--c-bg);
+  stroke-width: 1.4;
+}
+.gold-badge-text {
+  fill: var(--c-goldInk);
+  font-size: 8.5px;
+  font-weight: var(--w-num);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.gold-sheen {
+  fill: var(--c-gold);
+  opacity: 0;
+  animation: shimmer 5s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.18;
+  }
+}
+svg.usable .hex-cell {
+  cursor: pointer;
+}
+.l-scars,
+.l-veins,
+.l-tiles,
+.l-over,
+.l-fx {
+  pointer-events: none;
+}
+.tile,
+.tile *,
+.fx-spark,
+.fx-flash {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.tile .body {
+  fill: var(--c-you);
+}
+.tile.bot .body {
+  fill: var(--c-bot);
+}
+.tile .side {
+  fill: color-mix(in srgb, var(--c-you) 45%, var(--c-bg));
+}
+.tile.bot .side {
+  fill: color-mix(in srgb, var(--c-bot) 45%, var(--c-bg));
+}
+.tile .pat {
+  fill: none;
+}
+.pat-ink {
+  fill: var(--c-bg);
+  opacity: 0.3;
+}
+.tile-num {
+  fill: var(--c-youInk);
+  font-size: 15px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-family: var(--font);
+}
+.tile.bot .tile-num {
+  fill: var(--c-botInk);
+}
+/* The tile-wide animation rule rotates/scales children around their fill box. A stone's
+   translate(x,y) scale(...) must instead use the SVG origin or it drifts off its hex. */
+#board .seed-stone { pointer-events: none; transform-box: view-box; transform-origin: 0 0; }
+.default-art-sprite, .default-rock-art, .default-rock-shadow, .default-ground-art, .default-home-art, .default-cell-rim { pointer-events: none; }
+.fa-art, .fa-tile-base, .fa-home-base, .fa-spill-dim { pointer-events: none; }
+/* The home's breath scales about the hex centre (the landmark's origin), not the middle of the
+   tree or smoke, so the home's hex stays where it is while it breathes. */
+#board.fa-board .landmark .fa-home-art { transform-box: view-box; transform-origin: 0 0; }
+.default-art-tile > path { pointer-events: none; }
+.seed-stone-shadow { fill: var(--seed-stone-shadow, rgba(0, 0, 0, .4)); }
+.seed-stone-art { pointer-events: none; overflow: hidden; }
+.seed-stone-value { display: none; }
+.mark-ink {
+  fill: var(--c-youInk);
+}
+.tile.bot .mark-ink {
+  fill: var(--c-botInk);
+}
+.mark-line {
+  fill: none;
+  stroke: var(--c-youInk);
+  stroke-width: 1.6;
+}
+.tile.bot .mark-line {
+  stroke: var(--c-botInk);
+}
+.mark-line.thick {
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.mark-hole {
+  fill: var(--c-you);
+}
+.bevel {
+  fill: none;
+  stroke: var(--c-text);
+  stroke-opacity: 0.28;
+  stroke-width: 1.2;
+}
+.root-core {
+  fill: var(--c-bg);
+}
+.tile.root .root-eye {
+  fill: var(--c-you);
+}
+.tile.root.bot .root-eye {
+  fill: var(--c-bot);
+}
+.tile.root .pat {
+  display: none;
+}
+.tile.root.bot .pat {
+  display: inline;
+}
+.pulse {
+  animation: pulse 3.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+.tile.withering .body {
+  fill: var(--c-muted);
+  transition: fill 0.25s;
+}
+/* While a cut plays: the moss dries and the fire burns out (only on the tiles being cut). */
+/* (no CSS filters here: on SVG groups they draw the number plate as a black square in Chrome) */
+.tile.withering .world-fill {
+  transition: opacity 0.35s;
+}
+.tile.withering.mat-moss .world-fill {
+  opacity: 0.55;
+}
+.tile.withering.mat-fire .world-fill {
+  opacity: 0.35;
+}
+.tile.withering .num-plate,
+.tile.withering .tile-num {
+  opacity: 0.4;
+  transition: opacity 0.35s;
+}
+.tile.withering .lava-cracks,
+.tile.withering .lava-rim {
+  opacity: 0 !important;
+  transition: opacity 0.35s;
+}
+.vein {
+  fill: none;
+  stroke-linecap: round;
+}
+.veins.you .vein {
+  stroke: var(--m-mossTop);
+}
+.veins.bot .vein {
+  stroke: color-mix(in srgb, var(--c-bot) 45%, #f2ede4);
+}
+/* A new vein draws itself on, from the old tile to the new one, finishing with its tile. */
+.vein.grow-in {
+  stroke-dasharray: 1;
+  animation: draw-on calc(var(--dur-move) * var(--anim, 1)) ease-out both;
+}
+@keyframes draw-on {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.reduce-motion .vein.grow-in {
+  animation: none;
+}
+.vein.fragile {
+  animation: flicker 5.2s ease-in-out infinite;
+}
+@keyframes flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.35;
+  }
+  28% {
+    opacity: 0.9;
+  }
+  60% {
+    opacity: 0.55;
+  }
+}
+/* The same physical beat lives on the home artwork for every skin. It stops
+   as soon as the home has no adjacent living territory. */
+.landmark.joined-pulse :is(.default-home-art,.skin-home-art,.lm-body) {
+  transform-box:fill-box; transform-origin:center;
+  animation:joined-home-breathe calc(3.4s * var(--anim,1)) ease-in-out infinite;
+}
+@keyframes joined-home-breathe { 0%,100% { transform:scale(1); } 50% { transform:scale(1.065); } }
+.reduce-motion .landmark.joined-pulse :is(.default-home-art,.skin-home-art,.lm-body) { animation:none; }
+@media (prefers-reduced-motion:reduce) {
+  .landmark.joined-pulse :is(.default-home-art,.skin-home-art,.lm-body) { animation:none; }
+}
+.veins .vein.loose {
+  stroke: var(--c-muted);
+  stroke-dasharray: 2 3;
+  opacity: 0.7;
+}
+.scar {
+  stroke-width: 1;
+}
+/* Cut off: my moss dries out (grey-brown, flat); the bot's fire burns out (dark grey ash, no glow). */
+.scar.dried {
+  fill: var(--m-mossDry);
+  fill-opacity: 0.55;
+  stroke: color-mix(in srgb, var(--m-mossDry) 70%, #000);
+  stroke-opacity: 0.6;
+  stroke-dasharray: 1.5 2.5;
+}
+.scar.cooled {
+  fill: var(--m-fireAsh);
+  fill-opacity: 0.6;
+  stroke: color-mix(in srgb, var(--m-fireAsh) 60%, #000);
+  stroke-opacity: 0.7;
+}
+.scar-crack {
+  fill: none;
+  stroke: #000;
+  stroke-opacity: 0.4;
+  stroke-width: 0.8;
+  stroke-linecap: round;
+}
+.dim {
+  fill: var(--c-bg);
+  opacity: 0.58;
+}
+.target {
+  fill: none;
+  stroke: var(--c-you);
+  stroke-width: 2.4;
+  /* Arrival is owned by the later .target rule. No idle breath here. */
+  transform-box: fill-box;
+  transform-origin: center;
+}
+/* Onboarding: the moves on offer before a card is picked. A quiet, breathable ring that says
+   "any of these works" without competing with the card in your hand. */
+.available {
+  fill: none;
+  stroke: var(--c-you);
+  stroke-width: 1.3;
+  stroke-opacity: 0.42;
+  stroke-dasharray: 3.5 4.5;
+  pointer-events: none;
+}
+html.reduce-motion .available,
+.reduce-motion .available {
+  stroke-dasharray: none;
+  stroke-opacity: 0.34;
+}
+@keyframes target-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+/* `opacity`, not `stroke-opacity` (2026-12-13): the ring is a stroke with no fill, so it is the
+   same picture, and the browser can run it without the page (web/tests/loop-cost.test.ts). */
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.selected {
+  fill: none;
+  stroke: var(--c-text);
+  stroke-width: 3;
+}
+.ghost-tile {
+  fill: var(--c-you);
+  fill-opacity: 0.42;
+  stroke: var(--c-you);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 3;
+}
+.ghost-num {
+  fill: var(--c-text);
+  font-size: 15px;
+  font-weight: var(--w-num);
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-family: var(--font);
+}
+.spark-mark {
+  fill: var(--c-accent);
+}
+.will-cut {
+  fill: var(--c-bg);
+  fill-opacity: 0.35;
+  stroke: var(--c-text);
+  stroke-width: 1.8;
+  stroke-dasharray: 3 3;
+}
+.coach-ring {
+  /* The coach's hint: a cream circle that breathes (not a hex, not amber). */
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 2;
+  stroke-opacity: 0.9;
+  animation: coach-breathe 2.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+/* A soft pool of light under the coach's ring, so the suggested tile reads as THE move. Only on
+   the guided levels: elsewhere the ring alone is the hint. */
+.coach-pool { fill: var(--c-accent); opacity: 0; pointer-events: none; }
+html[data-onboard] .coach-pool { opacity: 0.24; animation: coach-pool 2.2s ease-in-out infinite; }
+/* On the guided levels the suggestion is the one move that should win the eye: a stronger ring
+   and a brighter pool under it. */
+html[data-onboard] .coach-ring { stroke-width: 2.8; }
+@keyframes coach-pool {
+  0%, 100% { opacity: 0.18; }
+  50% { opacity: 0.3; }
+}
+html[data-onboard].reduce-motion .coach-pool { animation: none; opacity: 0.24; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-onboard] .coach-pool { animation: none; opacity: 0.24; }
+}
+.target.coached { animation:none !important; }
+@keyframes coach-breathe {
+  50% {
+    transform: scale(0.92);
+    stroke-opacity: 0.55;
+  }
+}
+.reduce-motion .coach-ring {
+  animation: none;
+}
+.focus {
+  fill: none;
+  stroke: var(--c-text);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+.badge-bg {
+  fill: var(--c-danger);
+}
+.badge-text {
+  fill: var(--c-bg);
+  font-size: 10px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-family: var(--font);
+}
+.badge-ring {
+  fill: none;
+  stroke: var(--c-danger);
+  stroke-width: 2.2;
+  animation: breathe 1.4s ease-in-out infinite;
+}
+/* My weakest link, pulsing gently by default (a setting): a soft ring that grows and fades. */
+.badge.pulse .badge-ring {
+  animation: weak-pulse calc(4.6s * var(--anim,1)) ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes weak-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.9);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+.reduce-motion .badge.pulse .badge-ring {
+  animation: none;
+  stroke-opacity: 0.8;
+}
+.badge.opp .badge-bg {
+  fill: var(--c-accent);
+}
+.badge.opp .badge-ring {
+  stroke: var(--c-accent);
+  stroke-dasharray: 4 3;
+}
+.fx-flash {
+  fill: var(--c-text);
+}
+.fx-flash.big {
+  fill: var(--c-accent);
+}
+.fx-spark.you {
+  fill: var(--c-you);
+}
+.fx-spark.bot {
+  fill: var(--c-bot);
+}
+

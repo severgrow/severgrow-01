@@ -1,0 +1,212 @@
+/* ---------- confirm bar, moves, piles ---------- */
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--c-surface);
+  border: 1.5px solid var(--c-accent);
+}
+.confirm-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.result-chip {
+  font-weight: var(--w-num);
+  font-size: 1rem;
+}
+.warn {
+  color: var(--c-danger);
+  font-size: 0.85rem;
+}
+.confirm-buttons {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.table-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.moves {
+  display: flex;
+  /* one line, never wrapping up under the forecast (v0.7: several Bloom choices share one
+     button that opens a list, so the row never crowds) */
+  flex-wrap: nowrap;
+  justify-content: safe center;
+  align-items: center;
+  position: relative;
+  overflow: visible;
+  scrollbar-width: none;
+  min-width: 0;
+  gap: 6px;
+  min-height: 44px;
+}
+.moves > * {
+  flex: none;
+}
+.moves .btn {
+  padding: 0 12px;
+  font-size: 0.88rem;
+}
+.moves .kind.on {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+/* Deck and throw pile: side by side, close together, each with a label and a count. */
+.piles {
+  display: flex;
+  gap: 10px;
+  flex: none;
+}
+.pile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--c-muted);
+  cursor: pointer;
+  transition: opacity var(--dur-quick);
+}
+.pile-card {
+  position: relative;
+  width: 52px;
+  height: 72px;
+  /* THE SLABS BELONG TO THE CARD BOX, NOT TO THE WHOLE PAGE. The two slab pseudo-elements are
+     pushed behind the stack with `z-index:-1` (see .pile-stack::before below); a negative layer is
+     positioned in the nearest STACKING CONTEXT, so without this the slabs would escape past the
+     dock and could sit behind an opaque ancestor's fill. Isolating the card box keeps them between
+     its (transparent) background and the stack's face — exactly the two edges of a pile. */
+  isolation: isolate;
+}
+/* THE PILE TAKES THE LANDING (owner, 2026-11-20: "add a small addition of the whole pile feeling
+   small impact of the card landing on it"). A short contact shade at the top of the stack, deepening
+   as the thrown card's weight arrives and fading out with the settle. It is created for the one beat
+   by ui/feel.ts and animates OPACITY only (never a box-shadow or filter), so it composites for free
+   and leaves nothing behind. `.pile-card` is the positioning box (position: relative, isolated). */
+.pile-impact {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 5.9% / 4.2%;
+  background: linear-gradient(180deg, rgba(5, 6, 6, 0.62), rgba(5, 6, 6, 0) 62%);
+  opacity: 0;
+}
+.pile-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.pile-hint {
+  min-height: 0.8rem;
+  font-size: 0.68rem;
+  line-height: 1;
+  color: var(--c-text);
+}
+.pile:disabled {
+  cursor: default;
+}
+.pile.dim {
+  opacity: 0.45;
+}
+.pile.ready .pile-card {
+  border-radius: calc(var(--radius) * 0.6);
+  box-shadow: 0 0 0 1.5px var(--c-accent), 0 0 14px -2px color-mix(in srgb, var(--c-accent) 55%, transparent);
+}
+/* THE PILE IS A STACK OF CARDS, NOT A CARD ON A SLAB (owner, 2026-11-14: "remove this weird
+   rectangle from behind the draw pile and make the draw pile look exactly like the pile in ritual
+   at the end when cards coming back together in middle screen"). The two layers behind the deck's
+   face are CARD SILHOUETTES: `player/cards.ts` paints the back art into them and `ui/card-stack.ts`
+   gives them the ritual deck's own fan (a fraction of the card's box, so both piles are the same
+   object at two sizes). They used to be opaque `--c-surface` rectangles with a 1.5px hairline —
+   that grey rectangle peeking out from behind the deck is exactly what the owner saw. No fill, no
+   border, no hard edge: only the printed back, at the printed corner, behind the face. */
+.pile-stack,
+.pile-stack::before,
+.pile-stack::after {
+  position: absolute;
+  inset: 4px 6px 6px 4px;
+  border-radius: calc(var(--radius) * 0.6);
+}
+.pile-stack {
+  border: 1.5px solid var(--c-line);
+  background: var(--c-surface);
+}
+/* IN THE CARD PRESENTATION THE DECK PAINTS NO PLATE OF ITS OWN.
+   The stack's face is the printed card back (`player/cards.ts` gives it the back art at the card's
+   own `5.9% / 4.2%` corner), and the two fanned layers behind it are card backs too. The base rule
+   above still filled the stack with opaque `--c-surface` and drew a `--c-line` hairline: wherever
+   the back art's rounded corner leaves the box uncovered, that fill showed through as a grey
+   rounded rectangle behind the deck — the owner's "weird rectangle from behind the draw pile"
+   (2026-11-15) and the second time this shape reappeared. The fill and the border are removed
+   here, scoped to the card presentation so the plain channels keep their slab look.
+   `web/tests/layering-086.test.ts` pins this rule; `web/e2e/futa04-pile-back.ts` measures the
+   computed background of the stack itself, not only its layers. */
+.futa04-cards .dock #deck .pile-stack {
+  border: 0;
+  background-color: transparent;
+}
+/* The fan's layers live behind the face but in front of the (isolated) card box. */
+.pile-stack::before,
+.pile-stack::after {
+  content: '';
+  inset: 0;
+  border-radius: inherit;
+  z-index: -1;
+}
+.pile-count {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  min-width: 24px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--c-text);
+  color: var(--c-bg);
+  font-size: 0.78rem;
+}
+.pile.ready .pile-card {
+  animation: ready 1.6s ease-in-out infinite;
+}
+@keyframes ready {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.82;
+  }
+}
+.pile.ready .pile-stack,
+.pile.ready .pile-top {
+  border-color: var(--c-accent);
+}
+.pile-top {
+  position: absolute;
+  inset: 0;
+}
+.pile-top.empty {
+  border: 1.5px dashed var(--c-line);
+  border-radius: calc(var(--radius) * 0.6);
+}
+#discard-count {
+  top: -6px;
+  bottom: auto;
+}
+.pile-top.card {
+  width: 100%;
+  height: 100%;
+  font-size: 0.8em;
+}
+

@@ -1,0 +1,199 @@
+/* ---------- game layout ---------- */
+.game {
+  display: grid;
+  /* scores, turn steps, end-of-game note, hint, then the board and controls */
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  /* never wider than the screen: the score bar's one-line capsule used to push it to ~398px */
+  grid-template-columns: minmax(0, 1fr);
+}
+.hud {
+  border-bottom: 1px solid color-mix(in srgb, var(--c-line) 70%, transparent);
+  width: 100%;
+  max-width: 760px;
+  justify-self: center;
+  display: grid;
+  /* Positioning pass: equal side columns whatever their content, so the turn pill sits exactly
+     on the centre line ([menu] You ◯ 0 | pill | 0 ◆ Opponent [history]) */
+  grid-template-columns: 44px minmax(0, 1fr) auto minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+}
+.score {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.9rem;
+  min-width: 0;
+  /* no clipping (the button's rounded corners cut the names off): main.ts measures the content
+     and drops the words when they don't fit */
+  overflow: visible;
+  white-space: nowrap;
+}
+.score.bot {
+  /* "safe": too-wide content overflows to the right, where the fit check can see it, never
+     clipping the score number off the left */
+  justify-content: safe flex-end;
+}
+.score .num {
+  font-size: 1.7rem;
+  line-height: 1;
+  display: inline-block;
+  min-width: 1.4ch;
+  text-align: center;
+}
+/* THE SCORE DIGITS ARE NEUTRAL (owner, 2026-10-20: no green and red on the points — they read
+   as good/bad or as two colour-coded teams). Both numbers take the page's own text cream, and
+   whose is whose is said by position and by the small mark beside them, never by hue. The marks
+   themselves keep the ownership colours: that is what they are for. */
+.score.you .num,
+.score.bot .num {
+  color: var(--c-text);
+}
+.score .who {
+  color: var(--c-muted);
+}
+.mark {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.mark.you {
+  background: var(--c-you);
+  border-radius: 50%;
+}
+.mark.bot {
+  background: var(--c-bot);
+  transform: rotate(45deg) scale(0.85);
+}
+.turn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--c-line);
+  min-width: 112px;
+  line-height: 1.15;
+}
+.turn b {
+  font-size: 0.88rem;
+}
+.turn small {
+  font-size: 0.7rem;
+  color: var(--c-muted);
+}
+.turn.you {
+  border-color: var(--c-you);
+}
+.turn.you b {
+  color: var(--c-you);
+}
+.turn.bot {
+  border-color: var(--c-bot);
+}
+.turn.bot b {
+  color: var(--c-bot);
+}
+.dots i {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: dot 1s infinite;
+}
+.dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+.step-note {
+  margin: 0;
+  align-self: center;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1.5px dashed var(--c-accent);
+  color: var(--c-accent);
+  font-weight: var(--w-num);
+}
+.hint {
+  margin: 4px 16px 0;
+  min-height: 1.35em;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--c-muted);
+}
+
+.play {
+  display: grid;
+  /* The board always keeps a good share of the screen; the controls scroll if needed. */
+  grid-template-rows: minmax(38dvh, 1fr) minmax(0, auto);
+  min-height: 0;
+}
+.board-wrap {
+  position: relative;
+  min-height: 0;
+  margin: 0 6px;
+}
+.board {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overflow: visible;
+}
+.board:focus,
+.board:focus-visible {
+  outline: none;
+}
+html.kbd .board:focus-visible {
+  outline: 3px solid var(--c-text);
+  outline-offset: -3px;
+}
+.corner {
+  position: absolute;
+  z-index: 2;
+  max-width: 46%;
+}
+.corner.tl {
+  top: 0;
+  left: 0;
+}
+.corner.tr {
+  top: 0;
+  right: 0;
+}
+.corner.bl {
+  bottom: 0;
+  left: 0;
+}
+.corner.br {
+  bottom: 0;
+  right: 0;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 6px 12px max(8px, env(safe-area-inset-bottom));
+  min-width: 0;
+}
+

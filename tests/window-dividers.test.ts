@@ -22,6 +22,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { styleParts } from '../web/tests/helpers/style-source.js';
 
 const WEB_SRC = join(import.meta.dirname, '..', 'web', 'src');
 
@@ -141,6 +142,7 @@ describe('windows have no interior hairline dividers', () => {
     // A guard for the guard: if the literal naming convention changes, fail rather than pass on
     // an empty list.
     expect(sheets.some((s) => s.file === 'style.css')).toBe(true);
+    for (const part of styleParts()) expect(sheets.some((s) => s.file === part), part).toBe(true);
     expect(sheets.some((s) => s.file.startsWith('online/chat/chat.css'))).toBe(true);
     expect(sheets.some((s) => s.file.startsWith('player/glass-surface.css'))).toBe(true);
   });

@@ -9,6 +9,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { styleSource } from './helpers/style-source.js';
 
 const SRC = join(__dirname, '../src');
 const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
@@ -94,7 +95,7 @@ describe('endless loops move and fade only', () => {
 });
 
 describe('the weakest-link ring', () => {
-  const css = readFileSync(join(SRC, 'style.css'), 'utf8');
+  const css = styleSource();
   const frames = (name: string) => { const at = css.indexOf(`@keyframes ${name} {`); return css.slice(at, css.indexOf('\n}', at)); };
   it('fades by opacity (the ring is a stroke with no fill, so it is the same picture)', () => {
     expect(frames('weak-pulse')).not.toMatch(/stroke-opacity/);

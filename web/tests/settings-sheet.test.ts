@@ -19,9 +19,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SETTINGS } from '../../src/strings.js';
+import { styleSource } from './helpers/style-source.js';
 
 const html = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
-const styleCss = readFileSync(fileURLToPath(new URL('../src/style.css', import.meta.url)), 'utf8');
+const styleCss = styleSource();
 const section = html.slice(html.indexOf('<section id="sheet-settings"'), html.indexOf('</section>', html.indexOf('<section id="sheet-settings"')));
 
 const idsIn = (chunk: string): string[] => [...chunk.matchAll(/data-setting="([^"]+)"/g)].map((m) => m[1]!);

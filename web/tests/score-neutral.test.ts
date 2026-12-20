@@ -1,12 +1,12 @@
 // The score's digits are NEUTRAL (owner, 2026-10-20). Green/red on the points read as good/bad
 // or as two colour-coded teams, so both players' numbers take one cream and are told apart by
 // position and the separator. Ownership colour (tiles, territory, the marks) keeps its meaning.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LIGHT_TONES } from '../src/player/light.js';
 import { SCORE_INK_OPP, SCORE_INK_YOU, SCORE_SEPARATOR_INK, ledLayout } from '../src/player/led-cells.js';
+import { styleSource } from './helpers/style-source.js';
 
-const style = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+const style = styleSource();
 const cssRule = (css: string, selector: string): string => {
   const at = css.indexOf(selector);
   if (at < 0) return '';

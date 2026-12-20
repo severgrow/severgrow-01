@@ -128,7 +128,13 @@ Rules that still hold:
 
 ## Styles
 
-- `web/src/style.css` holds the global and legacy styles; `fonts-futa04.css` the product type.
+- `web/src/style.css` is the global and legacy stylesheet; `fonts-futa04.css` the product type.
+  Since 2026-12-20 style.css only lists its parts: 27 ordered files under `web/src/styles/`
+  (`01-tokens-and-base.css` … `27-stats-glass-and-centred-menus.css`), the former single file cut at
+  its section headings and pulled in with `@import` in the same order, so the built stylesheet is the
+  same bytes. The order of the parts is the cascade: put a rule in the part it belongs to, and never
+  reorder the list. Tests that read the sheet as text use `styleSource()`
+  (`web/tests/helpers/style-source.ts`), which is style.css with every part written back in place.
 - A feature's styles live **with the feature**, as a CSS string the feature injects once when it
   mounts (e.g. `replay/replay.css` through `replay/replay-css.ts`, `online/online.css`). Scope every
   rule under the feature's own root id (`#replay …`) so it cannot leak to other screens.

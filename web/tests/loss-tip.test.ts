@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { Event, Terrain, Tile } from '../../src/engine/index.js';
 import { lossTip, TIP_MAX_CHARS } from '../src/logic/loss-tip.js';
 import type { FinishResult } from '../src/logic/log.js';
+import { styleSource } from './helpers/style-source.js';
 
 const lost = (reason: FinishResult['reason'], scores: [number, number] = [8, 12]): FinishResult =>
   ({ winner: 1, reason, scores } as FinishResult);
@@ -94,7 +95,7 @@ describe('one coaching tip after a loss', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     expect(html).toMatch(/id="go-reason"[^>]*><\/p>\s*(?:<!--[\s\S]*?-->\s*)?<p id="go-tip"/);
     expect(html).toMatch(/id="go-result-reason"[^>]*><\/p>\s*<p id="go-result-tip"/);
-    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+    const css = styleSource();
     expect(css).toMatch(/#gameover\[data-anatomy='planet'\] #go-tip,/);
   });
 });

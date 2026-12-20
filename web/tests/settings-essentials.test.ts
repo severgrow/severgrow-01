@@ -9,11 +9,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, ESSENTIAL_SETTINGS, SOUND_SINCE, parseSettings } from '../src/logic/settings.js';
 import { mainSource } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
 const sheet = html.slice(html.indexOf('<section id="sheet-settings"'), html.indexOf('</section>', html.indexOf('<section id="sheet-settings"')));
-const style = read('../src/style.css');
+const style = styleSource();
 const main = mainSource();
 
 /** The sheet as the Futasaku channels show it: every top-level node marked data-only="classic" removed. */

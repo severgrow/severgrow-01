@@ -1,0 +1,251 @@
+/* ---------- juice ---------- */
+.fx-mote {
+  fill: var(--c-muted);
+}
+/* Beta 0.8: on the board an ash mote is the same soft glow as the dust (never a hard dot) */
+svg.board .fx-mote {
+  fill: var(--fx-dust, var(--c-muted));
+}
+/* Beta 0.8: dust from a Bomb or Blast (a soft gradient glow, effects.ts dust()) */
+.fx-dust {
+  fill: var(--fx-dust, #e8ddc5);
+  pointer-events: none;
+}
+/* Beta 0.8: the light dips under a heavy impact (effects.ts impactDim()): one soft vignette */
+.impact-dim {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 3;
+  /* the whole screen: a soft, even dip with a gentle vignette, never a box edge */
+  background: radial-gradient(ellipse 90% 85% at 50% 50%, rgb(14 15 16 / 0.42) 0%, rgb(14 15 16 / 0.8) 100%);
+}
+/* A snapping vein flashes bright before it goes. */
+.vein.snapping {
+  stroke: var(--c-text) !important;
+}
+/* Anticipation: the doomed links brighten and shorten a little toward the cut origin. */
+.vein.straining,
+.vein-casing.straining,
+.lava-casing.straining {
+  stroke-dasharray: 1;
+  filter: brightness(1.4);
+}
+/* A cut or a Mega Bomb: pause and dim the ambient skin loops so the moment reads. */
+.moment-quiet :is(.amb-pulse, .amb-glint, .amb-bubble, .amb-ember, .territory-branch, .grass-blade,
+  .lm-canopy, .lm-leaf, .lm-smoke, .lm-crater, .lm-ember, .lava-heat, .lava-streaks, .lava-rafts) {
+  animation-play-state: paused;
+}
+.moment-quiet .l-amb {
+  opacity: 0.3;
+}
+/* Handoffs have their own wrapper so they cannot restart the artwork's ambient animation. */
+.landmark.turn-beat > .lm-handoff {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: home-turn-beat calc(0.9s * var(--anim, 1)) ease-in-out;
+}
+.landmark.joined-pulse.turn-beat > .lm-handoff { --home-beat-scale: 1.025; }
+@keyframes home-turn-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(var(--home-beat-scale, 1.065)); } }
+.reduce-motion .landmark.turn-beat > .lm-handoff {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landmark.turn-beat > .lm-handoff {
+    animation: none;
+  }
+}
+/* The big-moment banner: cream, a little larger, high up so it never hides the cut. */
+.banner.big {
+  top: 4%;
+  font-size: 1.35rem;
+  background: var(--c-accent);
+  color: var(--c-accentInk);
+}
+/* Idle hint: one very quiet pulse on the next control. COMPOSITOR ONLY: the old keyframe animated
+   `filter: brightness()`, which re-rasterised the control (and every card in the hand) every frame.
+   The hand reuses the glow layer it already owns for the turn hand-over, so only an opacity moves. */
+.idle-hint {
+  animation: idle-pulse 2.4s ease-in-out 2;
+}
+.hand.idle-hint .card.playable::before {
+  animation: idle-pulse-glow 2.4s ease-in-out 2;
+}
+.hand.idle-hint {
+  animation: none;
+}
+@keyframes idle-pulse {
+  50% {
+    opacity: 0.82;
+  }
+}
+@keyframes idle-pulse-glow {
+  50% {
+    opacity: 0.55;
+  }
+}
+.reduce-motion .idle-hint,
+.reduce-motion .hand.idle-hint .card.playable::before {
+  animation: none;
+}
+
+/* =================================================================
+   Consistent controls: one shape and three heights for every button.
+   - Buttons (main, plain, small, move buttons, chips, settings choices) are pills.
+   - Icon-only buttons (menu, history, back, "?", close) are circles.
+   - Cards, panels, sheets and level tiles keep rounded rectangles (they are not buttons).
+   Heights: big 56px, normal 44px, compact 36px; the step labels and their "?" are 32px.
+   ================================================================= */
+:root {
+  /* Phase 0: two tempo tokens, everything else derived (web/src/logic/motion.ts is the source).
+     ack = the immediate answer, consequence = a physical move. */
+  --dur-ack: 80ms;
+  --dur-consequence: 264ms;
+  --dur-quick: calc(var(--dur-ack) * 2);
+  --dur-moment: calc(var(--dur-consequence) * 2 + var(--dur-ack) / 2);
+  /* Legacy names resolve to the same values. */
+  --dur-tap: var(--dur-ack);
+  --dur-move: var(--dur-consequence);
+  /* One easing family; `linear` is only for continuous marquees and `steps(1)` only for the LED. */
+  --ease-standard: cubic-bezier(0.2, 0.9, 0.2, 1);
+  --ease-settle: cubic-bezier(0.2, 0.9, 0.2, 1.03);
+  --ease-out: var(--ease-standard);
+  --ease-spring: var(--ease-settle);
+  --pill: 999px;
+  --h-big: 56px;
+  --h-btn: 44px;
+  --h-compact: 36px;
+  --h-tag: 32px;
+  /* INTERFACE MOTION (2026-10-22): the quiet half of the motion language, for the surfaces around
+     the game (sheets, pause face, finish plate, confirmations, overlays). These are deliberately
+     NOT `--dur-*` tokens: `web/src/logic/motion.ts` owns the board's two tempo tokens and a test
+     closes that vocabulary. `web/src/ui/interface-motion.ts` is the source of these numbers and a
+     test keeps this block in sync. A surface becomes present in 150ms with 4px of travel at 99.6%
+     scale; it leaves in 100ms; a press answers in 90ms. */
+  --ix-open: 150ms;
+  --ix-close: 100ms;
+  --ix-press: 90ms;
+  --ix-travel: 4px;
+  --ix-scale: 0.996;
+  --ix-settle: 1.0005;
+  --ix-ease-open: cubic-bezier(0.22, 1, 0.36, 1);
+  --ix-ease-close: cubic-bezier(0.4, 0, 1, 1);
+  /* A WHOLE SCREEN travels further than a sheet (2026-11-02), and its head lands one short beat
+     later. Two extra tokens, no second vocabulary: see `INTERFACE_MOTION.screen` / `.stagger`. */
+  --ix-screen: 10px;
+  --ix-stagger: 50ms;
+  /* THE LIVING MAP'S COLOUR (owner, 2026-11-02: "make it the color of tiles fade in in like 1
+     second or so, and 0.3s when going back to main menu"). These are NOT `open`/`close` stretched:
+     the map's tiles do not appear or move — one opacity track brings their colours up over a
+     second and takes them down over 300ms. See `INTERFACE_MOTION.colourIn` / `.colourOut`. */
+  --ix-colour-in: 1000ms;
+  --ix-colour-out: 300ms;
+}
+.btn,
+.btn.primary,
+.btn.ghost,
+.btn.link,
+.moves .btn {
+  border-radius: var(--pill);
+  min-height: var(--h-btn);
+  font-size: 0.95rem;
+  padding: 0 18px;
+}
+.btn.big {
+  min-height: var(--h-big);
+  font-size: 1.15rem;
+  padding: 0 28px;
+}
+.btn.small {
+  min-height: var(--h-compact);
+  font-size: 0.88rem;
+  padding: 0 14px;
+}
+.icon-only {
+  width: var(--h-btn);
+  height: var(--h-btn);
+  border-radius: 50%;
+}
+.icon-only.small {
+  width: var(--h-compact);
+  height: var(--h-compact);
+}
+.chip,
+.chip.corner {
+  min-height: var(--h-btn);
+  min-width: var(--h-btn);
+  border-radius: var(--pill);
+  justify-content: center;
+}
+.seg {
+  border-radius: var(--pill);
+  padding: 3px;
+  gap: 2px;
+}
+.seg-btn {
+  min-height: var(--h-compact);
+  border-radius: var(--pill);
+  padding: 0 12px;
+}
+/* A TWO-WAY SELECTOR IS ONE PLATE THAT TRAVELS (owner, 2026-12-13, detail 2 of the "Eight details").
+   The lit side used to fade out here and fade in there. ui/seg.ts paints the buttons in place and
+   names the lit side in --seg-at; the plate is the selector's own ::before and seats with one small
+   overshoot (the selector clips it, so it never leaves the slot). Two equal columns, so the plate
+   is exactly one side wide. Three or more choices keep their own lit key. */
+.seg[data-plate] {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.seg[data-plate]::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 8px) / 2);
+  border-radius: var(--pill);
+  background: var(--c-text);
+  transform: translateX(calc(var(--seg-at, 0) * (100% + 2px)));
+  transition: transform 170ms cubic-bezier(0.3, 1.35, 0.55, 1);
+  pointer-events: none;
+}
+.seg[data-plate] .seg-btn {
+  position: relative;
+  z-index: 1;
+}
+.seg[data-plate] .seg-btn.on {
+  background: transparent;
+}
+.reduce-motion .seg[data-plate]::before {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg[data-plate]::before {
+    transition: none;
+  }
+}
+/* 0.6 polish: a setting is a choice you tap, so every choice control in the Settings sheet is a
+   real 44px touch target. Scoped to the sheet: the same segmented control on other surfaces keeps
+   its compact 36px size. The row's own 48px minimum already covers the switches and sliders; this
+   raises the segmented buttons (and the sheet's small action buttons) that were 36px. */
+#sheet-settings .seg-btn,
+#sheet-settings .btn.small {
+  min-height: 44px;
+}
+/* A hint in the moves row ("Pick a card to sprout", "Tap a card to throw it") is bold
+   text pointing down at the hand, never shaped like a button. */
+.step-note {
+  border: 0 !important;
+  background: none !important;
+  padding: 0 4px;
+  min-height: 0;
+  color: var(--c-text);
+  font-size: 1rem;
+}
+.step-note::after {
+  content: ' ↓';
+  color: var(--c-muted);
+}
+

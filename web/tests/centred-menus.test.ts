@@ -1,11 +1,10 @@
 // Centred menus (owner, 2026-10-24: "everything should be centered here and in any similar menus").
 // The finish card, the pause panel's turn line and every sheet title sit on the centre line; the
 // last word in the stylesheet says so, after every older left-aligned rule.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { styleSource } from './helpers/style-source.js';
 
-const css = readFileSync(fileURLToPath(new URL('../src/style.css', import.meta.url)), 'utf8');
+const css = styleSource();
 const tail = css.slice(css.indexOf('/* CENTRED MENUS'));
 
 describe('centred menus', () => {

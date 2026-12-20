@@ -6,8 +6,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { lobbyUiSource } from './helpers/lobby-source.js';
+import { styleSource } from './helpers/style-source.js';
 
-const css = readFileSync(fileURLToPath(new URL('../src/style.css', import.meta.url)), 'utf8');
+const css = styleSource();
 const html = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
 // The game's one dark glass (owner, 2026-10-23: "that's not the dark glass"): the lesson window's recipe.
 const glass = /background: var\(--dark-glass\);\s*-webkit-backdrop-filter: var\(--dark-glass-blur\);\s*backdrop-filter: var\(--dark-glass-blur\);/;

@@ -1,0 +1,72 @@
+/* ---------- bigger screens: board left, controls right ---------- */
+@media (min-width: 760px) and (min-aspect-ratio: 1/1), (orientation: landscape) and (max-height: 560px) {
+  /* Wide screens: one centred table, board on the left, controls stacked in the middle
+     of a narrow column on the right (no tall empty column). */
+  .game {
+    max-width: 1240px;
+    margin: 0 auto;
+  }
+  .play {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+    padding: 0 12px 12px;
+  }
+  .side {
+    justify-content: center;
+    gap: 14px;
+    overflow-y: auto;
+  }
+  .sheet {
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    top: 50%;
+    width: min(460px, 100% - 32px);
+    transform: translate(-50%, -50%);
+    border: 1.5px solid var(--c-line);
+    border-radius: calc(var(--radius) * 1.6);
+    animation: none;
+  }
+}
+@media (min-width: 1024px) and (min-height: 700px) {
+  :root {
+    --cw: clamp(58px, 5vw, 70px);
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  :root {
+    --cw: clamp(42px, 6.5vw, 56px);
+  }
+.step-note {
+  margin: 0;
+  align-self: center;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1.5px dashed var(--c-accent);
+  color: var(--c-accent);
+  font-weight: var(--w-num);
+}
+.hint {
+    display: none;
+  }
+}
+
+/* ---------- reduce motion: no looping decoration ---------- */
+.reduce-motion .pulse,
+.reduce-motion .gold-sheen,
+.reduce-motion .vein.fragile,
+.reduce-motion .target,
+.reduce-motion .badge-ring,
+.reduce-motion .pile.ready .pile-card,
+.reduce-motion .dots i {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .gameover,
+  .gameover::before {
+    animation: none;
+  }
+}
+

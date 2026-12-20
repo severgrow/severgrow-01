@@ -9,6 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { styleParts } from './helpers/style-source.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SRC = join(ROOT, 'web/src');
@@ -58,6 +59,7 @@ describe('hover looks show only under a real pointer', () => {
 
   it('reads the game’s stylesheets', () => {
     expect(files).toContain('web/src/style.css');
+    for (const part of styleParts()) expect(files).toContain(`web/src/${part}`);
     expect(files).toContain('web/src/player/information.css');
     expect(files.length).toBeGreaterThan(15);
   });

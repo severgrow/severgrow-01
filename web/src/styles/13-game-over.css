@@ -1,0 +1,185 @@
+/* ---------- game over ---------- */
+.gameover {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--c-bg) 82%, transparent);
+  animation: fade-in 0.4s ease-out;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.go-card {
+  width: min(420px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  text-align: center;
+  background: var(--c-surface);
+  border: 1px solid var(--fu-cream-22);
+  border-radius: 16px;
+  /* Owner direction (2026-10-16): the card is shorter and never scrolls on a phone. The result, its
+     one reason and a way forward lead; the detail lines and extra actions wait behind the single
+     "More" disclosure, so the height is bounded by what a player must read, not by what we know. */
+  padding: 18px 18px 12px;
+  box-shadow: none;
+}
+.go-title {
+  margin: 0;
+  color: var(--fu-cream);
+  font-size: clamp(1.9rem, 8.5vw, 2.6rem);
+  line-height: 1;
+}
+.gameover.won .go-title {
+  /* a win is the same Besley face in a slightly warmer cream, never green */
+  color: #f1ddbb;
+}
+.gameover.lost .go-title {
+  /* a loss stays the same face in muted cream, never red */
+  color: var(--fu-cream-70);
+}
+.go-score {
+  font-size: 2.1rem;
+  margin: 6px 0 2px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  color: var(--fu-cream);
+}
+.go-score .you {
+  color: var(--fu-cream);
+}
+.go-score .bot {
+  color: var(--fu-cream-55);
+}
+.go-score .dash {
+  color: var(--fu-cream-55);
+}
+/* Stat rows: NO rules between them (owner, 2026-11-02), not boxed cards either. The number is
+   Besley at the left, the label is small tracked Commissioner and the sentence is muted
+   Commissioner; that size-and-weight step plus the row's own air is the separation. */
+.highlights {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 4px;
+  display: grid;
+  gap: 0;
+}
+.highlights li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  align-items: baseline;
+  text-align: left;
+  padding: 10px 0;
+  border: 0;
+  border-radius: 0;
+}
+.gameover .highlights .h-value {
+  grid-row: span 2;
+  align-self: center;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: var(--w-display, 700);
+  line-height: 1;
+  text-align: left;
+  color: var(--fu-cream); /* never a coloured badge */
+}
+.gameover .highlights li.you .h-value,
+.gameover .highlights li.bot .h-value {
+  color: var(--fu-cream);
+}
+.h-title {
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  font-weight: var(--w-ui-medium, 500);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--fu-cream-55);
+}
+.h-text {
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  color: var(--fu-cream-62);
+}
+/* Body lines stay Commissioner and muted. */
+.go-card .go-sub,
+.go-card .go-reason,
+.go-card .go-break {
+  color: var(--fu-cream-62);
+}
+.go-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+/* Same button system as the menu: a quiet TONAL plate for the rest, and one cream fill (Play
+   again). NO FRAME (house rule, 2026-11-11: "no border contour frames on buttons please - never"):
+   a key earns its shape from its fill or its tonal step against the surface, never a 1px outline. */
+.gameover .go-buttons .btn {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--fu-cream) 7%, transparent);
+  box-shadow: none;
+  color: var(--fu-cream);
+  font-family: var(--font-ui);
+  font-weight: var(--w-ui-medium, 500);
+  letter-spacing: 0.02em;
+}
+.gameover .go-buttons .btn.primary {
+  border: 0;
+  background: var(--fu-cream);
+  color: var(--fu-ink);
+  box-shadow: none;
+}
+/* The replay of the whole match (owner brief, 2026-10-25): a framed row with the game's own line
+   icon, quieter than Play again and a shade more present than the ways out. The icon is drawn, not a
+   glyph, so it reads at the same weight as the label. */
+.gameover .go-buttons .btn.go-replay {
+  gap: 10px;
+  background: color-mix(in srgb, var(--fu-cream) 6%, transparent);
+}
+.gameover .go-buttons .btn.go-replay .i {
+  width: 1.3em;
+  height: 1.3em;
+  color: var(--fu-cream-70, var(--fu-cream));
+  opacity: .9;
+}
+/* WATCH REPLAY KEEPS ONE LINE (0.9 polish, 2026-12-04). On the planet card's half-width key, at
+   320px and on a landscape phone, the words fit the key but the icon took the room, so the label
+   broke onto two lines beside one-line neighbours. Where the key is narrower than icon + gap + words
+   (about 12.2em at the key's own size), the icon steps aside; wider keys keep it. */
+#gameover[data-anatomy='planet'] .go-buttons .btn.go-replay { container-type: inline-size; }
+@container (max-width: 12.5em) {
+  #gameover[data-anatomy='planet'] .go-buttons .btn.go-replay .i { display: none; }
+}
+/* The two quiet text rows (the "More" disclosure and Back to menu) take less room than a framed
+   button: they are ways OUT, not the way forward, and the height they give back is what keeps the
+   card on one phone screen. */
+.gameover .go-buttons .btn.link {
+  min-height: 34px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--fu-cream-55);
+}
+.gameover .go-buttons .btn:focus-visible {
+  outline: 2px solid var(--fu-cream);
+  outline-offset: 2px;
+}
+.gameover .stats-line {
+  margin: 4px 0 0;
+  color: var(--fu-cream-55);
+  text-align: center;
+}
+

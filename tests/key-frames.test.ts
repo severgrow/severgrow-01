@@ -20,6 +20,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { styleParts } from '../web/tests/helpers/style-source.js';
 
 const WEB_SRC = join(import.meta.dirname, '..', 'web', 'src');
 
@@ -102,6 +103,7 @@ describe('no border contour frames on the finish card\'s keys (owner, 2026-11-11
     const sheets = stylesheets();
     // A guard for the guard: if a file or the literal convention moves, fail rather than pass empty.
     expect(sheets.some((s) => s.file === 'style.css')).toBe(true);
+    for (const part of styleParts()) expect(sheets.some((s) => s.file === part), part).toBe(true);
     expect(sheets.some((s) => s.file.startsWith('online/endgame-planet.css'))).toBe(true);
   });
 

@@ -14,6 +14,7 @@ import { finishLead } from '../src/logic/finish-actions.js';
 import { LESSONS, lessonFor } from '../src/lessons/lessons.js';
 import { resultTitle } from '../src/logic/log.js';
 import { functionSource, mainSource as mainSourceText } from './helpers/main-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 const html = read('../index.html');
@@ -161,7 +162,7 @@ describe('the card is one screen: the result leads, the rest waits behind RESULT
     expect(rows.slice(0, 2)).toEqual([['go-rematch', 'go-result'], ['go-replay', 'go-menu']]);
     // Each row derives its columns from what is VISIBLE (the pause panel's own trick): one key fills
     // the row, two split it. No fixed template, and no `:has()` deciding a width.
-    const css = read('../src/style.css');
+    const css = styleSource();
     expect(css).toMatch(/#gameover\[data-anatomy='planet'\] \.go-key-row \{\n  display: grid;\n  grid-auto-flow: column;\n  grid-auto-columns: 1fr;/);
     expect(css).toMatch(/#gameover\[data-anatomy='planet'\] \.go-key-row:not\(:has\(> \.btn:not\(\[hidden\]\)\)\) \{ display: none; \}/);
     // The lead key is the only FILLED one; the rest are the same quiet tonal plate, and NO key
@@ -244,7 +245,7 @@ describe('the review face is gone (owner, 2026-10-30)', () => {
   });
 
   it('leaves no review CSS, and the source copy is gone', () => {
-    const css = read('../src/style.css');
+    const css = styleSource();
     expect(css).not.toMatch(/go-review/);
     expect(css).not.toMatch(/\.go-card\.reviewing/);
     expect(read('../../src/strings.ts')).not.toMatch(/export const REVIEW\b/);
@@ -259,7 +260,7 @@ describe('the review face is gone (owner, 2026-10-30)', () => {
     // The classic card keeps its documented board key (smoke/live suites put the card away with it),
     // and the planet card hides it in favour of RESULT: a stylesheet rule, not a second branch.
     expect(goButtons).toContain('id="go-board"');
-    expect(read('../src/style.css')).toMatch(/#gameover\[data-anatomy='planet'\] #go-board \{/);
+    expect(styleSource()).toMatch(/#gameover\[data-anatomy='planet'\] #go-board \{/);
   });
 });
 
@@ -276,8 +277,8 @@ describe('the won lockup (owner, 2026-10-24)', () => {
   it('no amber rule under the title: the words are the shape', () => {
     // Owner: "remove the awkward line that separates whatever's below". It was a real element
     // (a 2px ::after on the title), so its absence is asserted at the source.
-    expect(read('../src/style.css')).not.toMatch(/#gameover\.won \.go-title::after/);
-    expect(read('../src/style.css')).not.toMatch(/@keyframes go-rule/);
+    expect(styleSource()).not.toMatch(/#gameover\.won \.go-title::after/);
+    expect(styleSource()).not.toMatch(/@keyframes go-rule/);
   });
 });
 
@@ -314,7 +315,7 @@ describe('the double harvest stamp (surprise, 2026-10-29)', () => {
   it('carries no one-line match summary any more (owner, 2026-10-30)', () => {
     expect(html).not.toContain('go-inquest');
     expect(mainSource).not.toMatch(/inquest/i);
-    expect(read('../src/style.css')).not.toContain('.go-inquest');
+    expect(styleSource()).not.toContain('.go-inquest');
   });
 
   it('is never behind "More": the final position is part of the result', () => {
@@ -330,7 +331,7 @@ describe('the double harvest stamp (surprise, 2026-10-29)', () => {
   });
 
   it('is static: one opacity-only beat, and Reduce motion removes it', () => {
-    const css = read('../src/style.css');
+    const css = styleSource();
     expect(css).toMatch(/#gameover\[data-fresh='1'\] \.go-verdict \{\s*animation: go-verdict-in/);
     expect(css).toMatch(/@keyframes go-verdict-in \{\s*from \{\s*opacity: 0;/);
     expect(css).toMatch(/\.reduce-motion #gameover\[data-fresh='1'\] \.go-verdict \{\s*animation: none;/);

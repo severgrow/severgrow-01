@@ -15,6 +15,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { styleSource } from './helpers/style-source.js';
 
 const WEB = join(__dirname, '..');
 const FLOOR = 16;
@@ -78,7 +79,7 @@ describe('no text field may make a phone zoom', () => {
   });
 
   it('the runtime floor stays, and it stays specificity-free', () => {
-    const css = readFileSync(join(WEB, 'src/style.css'), 'utf8');
+    const css = styleSource();
     // Touch pointers only: a mouse never focus-zooms, and desktop typography is not the target.
     expect(css).toMatch(/@media \(pointer: coarse\) \{[\s\S]*?font-size: max\(16px, 1em\)/);
     // `:where()` keeps it at zero specificity, so a component that states its own (larger) size

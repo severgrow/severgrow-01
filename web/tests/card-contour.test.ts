@@ -9,14 +9,13 @@
 // zero-spread ring inside a blur). Keyboards are the one deliberate exception: cards.ts keeps a
 // 2px focus-visible outline because a focus indicator is a different affordance and removing it
 // would hurt accessibility; this test only covers the guide/step card states.
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { INFORMATION_CSS } from '../src/player/information.js';
 import { PLAYER_CSS } from '../src/player/player-css.js';
 import { SMART_COCKPIT_CSS } from '../src/player/smart-cockpit.js';
+import { styleSource } from './helpers/style-source.js';
 
-const STYLE_CSS = readFileSync(resolve(__dirname, '../src/style.css'), 'utf8');
+const STYLE_CSS = styleSource();
 
 type Rule = { selector: string; body: string };
 const rules = (src: string): Rule[] =>

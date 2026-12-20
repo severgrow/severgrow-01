@@ -26,6 +26,7 @@ import { CUE_NAMES, CUE_OF_TONE, CUE_PX_PER_UNIT, CUE_REACH, cueFor, cueOverlay,
 import type { CueSprites } from '../src/studio/cue.js';
 import { cutNumberLook } from '../src/studio/cut-look.js';
 import { CARD_LIGHT, GAME_CARD_WIDTH, cardLightInks, paintCardLight } from '../src/studio/card-look.js';
+import { styleSource } from './helpers/style-source.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (path: string): string => readFileSync(resolve(here, path), 'utf8');
@@ -230,7 +231,7 @@ describe('3. cards sit under the game\'s one lamp', () => {
     expect(cardLightInks().rim).toBe(`rgba(${rgb},${(FULL_LOOK.rim * CARD_LIGHT.rim.share).toFixed(3)})`);
     expect(cardLightInks().lip).toBe(`rgba(0,0,0,${(FULL_LOOK.rim * CARD_LIGHT.lip.share).toFixed(3)})`);
     // the game's hand card on a phone (style.css)
-    const cw = /--cw: clamp\((\d+)px, ([\d.]+)vw, (\d+)px\);/.exec(read('../src/style.css'))!;
+    const cw = /--cw: clamp\((\d+)px, ([\d.]+)vw, (\d+)px\);/.exec(styleSource())!;
     expect(GAME_CARD_WIDTH).toBeCloseTo((Number(cw[2]) / 100) * 390, 5);
     expect(GAME_CARD_WIDTH).toBeGreaterThanOrEqual(Number(cw[1]));
     expect(GAME_CARD_WIDTH).toBeLessThanOrEqual(Number(cw[3]));

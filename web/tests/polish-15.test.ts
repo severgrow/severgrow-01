@@ -8,11 +8,12 @@ import { ONLINE, SETTINGS, TUTORIAL_REPLAY } from '../../src/strings.js';
 import { INVITE_CODE_LENGTH } from '../../src/invite-code.js';
 import { SEEDS_IDENTITY_UNVERIFIED } from '../src/online/seed-icon.js';
 import { lobbyUiSource } from './helpers/lobby-source.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (path: string): string => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 const strip = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const html = read('../index.html');
-const style = strip(read('../src/style.css'));
+const style = strip(styleSource());
 const replay = strip(read('../src/replay/replay.css'));
 const online = strip(read('../src/online/online.css'));
 const lobby = lobbyUiSource();

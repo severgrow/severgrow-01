@@ -1,0 +1,438 @@
+/* ---------- screens ---------- */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* menu.
+   FITS THE SCREEN, ALWAYS (owner, 2026-10-19): the whole menu — logo, every visible entry — is on
+   screen at every supported size, with NO scrolling fallback. `overflow:hidden` is deliberate: a
+   scrollbar must never be the answer; the column below is what makes the content fit. */
+.menu {
+  display: grid;
+  /* One full-width track, so the column's `min(420px, 100% - 32px)` is measured against the screen,
+     never against whatever its widest child happens to be. */
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  overflow: hidden;
+}
+/* One Futasaku surface: menu, difficulty pick, online submenu, the "Opponent found" card and the
+   result card share these cream tones. Every surface that shows a `.menu-buttons` button must be in
+   this list — outside it the cream tokens are undefined, so `var(--fu-cream)` fails and the button
+   falls back to a bare text button (that is exactly what `#online-matched` did before 2026-10-14). */
+#menu,
+#play-menu,
+#experimental,
+#levels,
+#campaign,
+.gameover,
+#online-hub,
+#online-waiting,
+#online-join,
+#online-matched {
+  /* OWNER RULE (2026-10-21): every key on a menu is the same 50px tall — the main menu's column,
+     its footer row and the PLAY submenu's entries. It is one token, not a number per surface; the
+     44px floor everywhere else (board, cockpit, sheets) is untouched. */
+  --menu-key-h: 50px;
+  --fu-cream: #e8ddc5;
+  --fu-ink: #17181a;
+  --fu-cream-70: color-mix(in srgb, #e8ddc5 70%, transparent);
+  --fu-cream-62: color-mix(in srgb, #e8ddc5 62%, transparent);
+  --fu-cream-55: color-mix(in srgb, #e8ddc5 55%, transparent);
+  --fu-cream-28: color-mix(in srgb, #e8ddc5 28%, transparent);
+  --fu-cream-22: color-mix(in srgb, #e8ddc5 22%, transparent);
+  --fu-cream-14: color-mix(in srgb, #e8ddc5 14%, transparent);
+}
+.menu-inner {
+  width: min(420px, 100% - 32px);
+  /* The column's rhythm — the same 14px every Futasaku menu column uses at a normal height. It is
+     a clamp so a SHORT screen compresses the gaps first (never a tap target, never an entry). */
+  --menu-rhythm: clamp(6px, 1.6dvh, 16px);
+  /* The wordmark stands one deliberate step further from the buttons than the column's own rhythm.
+     The removed tagline used to give this breathing room; since 2026-10-14 it is explicit, so the
+     logo never crowds the actions. Two rhythm steps is "a bit of space", not a void. */
+  --menu-head-gap: calc(2 * var(--menu-rhythm));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Spread the column over the screen instead of clustering it in the middle: the free height is
+     shared evenly above, between and below the three blocks (logo, wordmark, buttons). The column
+     is capped so a very tall screen never stretches the menu into a sparse, silly ladder. */
+  justify-content: space-evenly;
+  gap: var(--menu-rhythm);
+  padding: clamp(8px, 2dvh, 28px) 0;
+  /* At least 820px of column on a roomy screen (so the menu is not a small island), and on a very
+     tall tablet it grows with the screen up to 78dvh — always bounded by the screen itself. */
+  height: min(100%, max(820px, 78dvh));
+  max-height: 100%;
+  box-sizing: border-box;
+  text-align: center;
+}
+/* The wordmark, the beta line and the buttons. The beta line sits BETWEEN them in source order, so
+   the `title + .menu-buttons` pair is now a chain: the wordmark keeps its own step above the beta
+   line, and the beta line carries the full head gap to the buttons. Either way the logo never
+   crowds the actions, and the beta line adds no second void. */
+/* The wordmark, the beta line and the entries are one group (.menu-stack, owner 2026-10-31): the
+   beta line sits ONE equal step from the wordmark and from the entries — never in a band of its own.
+   The step is the head gap and a quarter, so the wordmark still never crowds the actions. */
+#menu .menu-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+#menu .menu-stack > .title + .menu-buttons {
+  margin-top: var(--menu-head-gap);
+}
+#menu .menu-stack > .title + #menu-beta { margin-top: calc(var(--menu-head-gap) * 1.25); }
+#menu .menu-stack > #menu-beta + .menu-buttons { margin-top: calc(var(--menu-head-gap) * 1.25); }
+/* The step never drops under the 28px head gap where there is height for it (a short landscape
+   phone still compresses it, like every other gap). */
+@media (min-height: 600px) {
+  #menu .menu-stack > .title + #menu-beta,
+  #menu .menu-stack > #menu-beta + .menu-buttons { margin-top: max(28px, calc(var(--menu-head-gap) * 1.25)); }
+}
+/* The beta line itself: quiet cream, one size under the entries, and never a box of its own. The
+   built page paints it (vite.config.ts), so its look is here, in the sheet of the first frame. It
+   lived in feedback/mount.ts, which loads after the menu: until then the link was a grey system
+   button and the line 28px tall instead of 18, and the whole column moved 12px when the module
+   arrived (2026-12-06). What the link opens is still the feedback module's. */
+#menu-beta { text-wrap: pretty; max-width: 44ch; margin: 0; color: var(--fu-cream-62);
+  /* one instrument label: the menu's small tracked uppercase, like the game's other captions */
+  font-family: var(--font-ui); font-size: 0.68rem; line-height: 1.35; letter-spacing: 0.16em; text-transform: uppercase; }
+/* A real 44px tap target that costs almost no column height: the box is 44px tall and the negative
+   block margins pull it back into the text line, so the version line stays ONE quiet line while the
+   link is comfortably tappable (owner, 2026-10-20). */
+#menu-beta button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+  padding: 0 4px; margin: -13px 0; border: 0; background: none; color: inherit;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; text-decoration: underline; text-underline-offset: 4px;
+  text-decoration-thickness: 1px; cursor: pointer; }
+#menu-beta button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+.title {
+  font-size: clamp(2.6rem, 12vw, 3.6rem);
+  font-weight: var(--w-num);
+  letter-spacing: -0.02em;
+  margin: 0;
+  line-height: 1;
+}
+.tagline {
+  /* Only used when SHOW_MENU_TAGLINE is true (`src/strings.ts`): main.ts re-inserts the element in
+     the menu column, in its old slot between the wordmark and the buttons. 14px here plus the
+     column's 14px gap = 28px between the tagline and the buttons. The menu ships no tagline
+     element, so this rule costs nothing (and leaves no gap) while the tagline is off. */
+  margin: 0 0 14px;
+  color: var(--fu-cream-62);
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  letter-spacing: 0.012em;
+  padding: 0 2px;
+  text-wrap: balance;
+}
+/* Every key lands in the same frame (owner, 2026-10-22: no key may arrive after the others). The
+   static HTML would otherwise show Settings ~100 ms before the keys main.ts reveals, so the column
+   waits for the menu's first layout (layoutMenu sets data-laid-out). If that never ran, the keys
+   still appear after 1.5 s rather than never. */
+#menu:not([data-laid-out]) .menu-buttons { visibility: hidden; animation: menu-keys-fallback 0s linear 1.5s forwards; }
+@keyframes menu-keys-fallback { to { visibility: visible; } }
+/* THE PRODUCT MENU'S FIRST PAINT (owner, 2026-11-02: "making sure everything appears as quickly as
+   possible"). On the product channels the module used to be the only thing that could show a way to
+   play: the keys waited for `data-laid-out`, and the 1.5s fallback then flashed the LEGACY set
+   ("Play offline", "Tutorial") before the product keys replaced them. The product menu's shape is
+   STATIC (PLAY + the footer) and only its labels are data — so it is shown here from the first paint,
+   with the two legacy-only entries kept out until layout. A tap that lands before the module has
+   attached its listener is delivered once it does (input events queue on the busy main thread), so
+   the early key is not a dead key. `world-reserved` (added by vite.config.ts only when this build has
+   an online endpoint) holds TERRITORY's exact slot invisible, so the column does not shift when the
+   map key is revealed. Channels that are not the product keep the gate unchanged. */
+html.test-typography-v2 #menu:not([data-laid-out]) .menu-buttons {
+  visibility: visible;
+  animation: none;
+}
+html.test-typography-v2 #menu:not([data-laid-out]) :is(#menu-tutorial, #menu-continue, #menu-new, #menu-campaign, #menu-online) {
+  display: none !important;
+}
+html.test-typography-v2.world-reserved #menu:not([data-laid-out]) #menu-world[hidden] {
+  display: grid !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Home-menu PAINT mark: reserve the lockup box from the first frame (CSS image), then branding
+   replaces it with the same PAINT SVG (img) so the column never jumps. */
+html.test-typography-v2 #menu #logo {
+  display: block;
+  width: min(200px, 52vw, 22dvh);
+  aspect-ratio: 1995 / 565;
+  margin: 0 auto;
+  background: center / contain no-repeat url('../assets/brand/plain-wordmark-menu.svg');
+  opacity: 0.9;
+}
+html.test-typography-v2 #menu #logo:has(> :is(svg, img)) {
+  background: none;
+  opacity: 1;
+}
+.menu-buttons {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  /* The action stack keeps its own rhythm; it tightens on a short screen before anything shrinks. */
+  gap: clamp(5px, 1.1dvh, 10px);
+}
+/* The menu's footer (owner brief, 2026-10-21): ONE row at the bottom, account key left and Settings
+   right, both 50px and both the same menu key as the column above. It reuses `.menu-buttons` for
+   the frame/type/height system and only changes the direction. The two keys are placed EXPLICITLY,
+   so Settings stays the right-hand key even when the account key is hidden (a channel with no
+   Google): an empty auto-placed cell would drift it left. */
+#menu .menu-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  gap: clamp(5px, 1.1dvh, 10px);
+}
+#menu .menu-footer .btn {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 12px;
+  /* Both keys are the same instrument: one label size, never one big and one small. */
+  font-size: 0.95rem;
+}
+#menu .menu-footer #menu-login {
+  grid-column: 1;
+  grid-row: 1;
+  /* A long display name must not push the key out of the row: it stays one line and ellipsises, and
+     the full name is always in the key's aria-label (and in the profile). Block + line-height is the
+     one layout that lets `text-overflow` work on a button's own text; it still fills the 50px key. */
+  display: block;
+  overflow: hidden;
+  padding: 0 10px;
+  line-height: calc(var(--menu-key-h) - 2px);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#menu .menu-footer #menu-settings { grid-column: 2; grid-row: 1; }
+/* A lone key is never a half-width orphan (owner, 2026-10-29 rule for every menu): with no account
+   key on this channel, Settings spans the row like every key above it. */
+#menu .menu-footer:not(:has(> #menu-login:not([hidden]))) #menu-settings { grid-column: 1 / -1; }
+/* One button system for the whole surface: a quiet 1px cream frame for the default, and a single
+   cream fill (Continue) as the only emphasis. No gradient, no glow, no drop shadow.
+   Difficulty tiles reuse the same frame so New game → pick level keeps one rhythm; the online
+   submenu reuses `.menu-buttons` so its buttons match the menu exactly.
+   Height and corner: every MENU key is the owner's 50px `--menu-key-h` (2026-10-21); the shared
+   `.btn` scale still gives 56 big / 44 normal to controls OUTSIDE the menus (board, cockpit, sheets),
+   and the difficulty row is a menu button instead of its own 52px / 14px shape. */
+.menu-buttons .btn,
+#levels .level-grid .difficulty-tile {
+  padding: 1px 20px 0;
+  border: 1px solid var(--fu-cream-28);
+  background: transparent;
+  box-shadow: none;
+  color: var(--fu-cream);
+  font-family: var(--font-ui);
+  font-weight: var(--w-ui-medium, 500);
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+/* The owner's ONE key height (2026-10-21): the menu column, the footer row and the PLAY submenu are
+   all 50px, at every supported size. `height`, not only `min-height`, so a key can never stretch or
+   shrink with the column; the label is one line at every size (Large text included). */
+#menu .menu-buttons .btn,
+#menu .menu-footer .btn,
+#play-menu .menu-buttons .btn,
+#levels .level-grid .difficulty-tile {
+  min-height: var(--menu-key-h);
+  height: var(--menu-key-h);
+}
+.menu-buttons .btn.primary,
+#levels .level-grid .difficulty-tile.primary,
+#levels .level-grid .difficulty-tile.on {
+  background: var(--fu-cream);
+  border-color: var(--fu-cream);
+  color: var(--fu-ink);
+  box-shadow: none;
+}
+.menu-buttons .btn:focus-visible,
+#levels .level-grid .difficulty-tile:focus-visible { outline: 2px solid var(--fu-cream); outline-offset: 2px; }
+
+
+/* ---------- the Territory entry's instrument read-outs (owner brief, 2026-10-20) ----------
+   Seeds on the left, tiles held on the right, the label between them on ONE centre line. The three
+   cells are placed EXPLICITLY, so the label stays geometrically centred even while both read-outs
+   are hidden: an unknown value must never shift "TERRITORY" sideways, and the entry must read as the
+   same button whether the numbers are there or not.
+   This is not a badge and not two loose numbers: each side is a quiet mono read-out with the game's
+   own glyph (the authored seed, the board's hexagon), the same 16px cell and the same baseline. There
+   is deliberately NO rule or divider between a read-out and the label (owner, 2026-10-20): the two
+   halves are balanced by the grid's equal cells and the shared gaps alone. */
+#menu .menu-buttons .btn.menu-territory {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 6px;
+  /* The shared big-entry frame and its 44px tap floor are untouched; the sides add no height. */
+  padding: 1px 16px 0;
+  /* The waiting lamp is placed against the key, not inside the symmetric pair. */
+  position: relative;
+}
+/* THE LOOP'S SIGNAL: one small amber lamp when a challenge is waiting for an answer. It is a dot,
+   not a badge: the count lives in the button's spoken label, and a number here would compete with
+   the Seeds/tiles pair that is the entry's whole design. */
+.menu-territory-waiting {
+  position: absolute;
+  top: 9px;
+  right: 11px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-gold) 16%, transparent);
+  animation: menu-territory-waiting 2.6s ease-in-out infinite;
+}
+@keyframes menu-territory-waiting {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .45; }
+}
+.reduce-motion .menu-territory-waiting { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .menu-territory-waiting { animation: none; }
+}
+.menu-territory-label { grid-area: 1 / 2; }
+.menu-territory-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--fu-cream-70);
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+  font-weight: var(--w-ui-medium, 500);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+.menu-territory-seeds { grid-area: 1 / 1; justify-self: start; }
+.menu-territory-tiles { grid-area: 1 / 3; justify-self: end; }
+.menu-territory-icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.menu-territory-icon > svg { width: 16px; height: 16px; }
+.menu-territory-icon .seed-icon { color: var(--fu-cream-70); }
+/* Tabular digits in a shared three-cell column, hugging their own glyph: a 9 becomes a 10 (or a 999
+   a 1,000) inside the same cell, and both sides keep the same width for the usual 1-3 digit values,
+   so the two halves stay mirror images of each other. The number is updated in place (textContent
+   only), so a refresh never re-lays anything out. */
+#menu .menu-territory-value { min-width: 3ch; text-align: start; }
+#menu .menu-territory-tiles .menu-territory-value { text-align: end; }
+/* The countdown reads "18h 42m" with a space in it: it must never wrap inside the entry and push
+   the label, so the value is one unbreakable run (owner, 2026-11-01 polish pass). */
+#menu .menu-territory-value { white-space: nowrap; }
+/* The answer countdown wears the tile timer's colour step (owner, 2026-11-10): calm keeps the
+   entry's ink, warm amber under 12 h, hot red under 3 h. Colour only: the layout never moves. */
+#menu .menu-territory-tiles[data-urgency='warm'] .menu-territory-value { color: #ffc66b; }
+#menu .menu-territory-tiles[data-urgency='hot'] .menu-territory-value { color: #ff7a68; }
+/* The smallest phones: the label and the two read-outs step down together so even a five-digit
+   balance stays inside the entry. Nothing hides, and the button keeps its 44px tap floor. */
+@media (max-width: 340px) {
+  #menu .menu-buttons .btn.menu-territory { padding-inline: 12px; }
+  #menu .menu-territory-side { gap: 4px; font-size: 0.8rem; }
+  #menu .menu-territory-label { font-size: 0.95rem; letter-spacing: 0.05em; }
+}
+/* ---------- PLAY ONLINE'S "YOUR MOVE" MARKER (owner, 2026-11-10) ----------
+   "always keep PLAY ONLINE as button but make an icon signalising we have YOUR MOVE to do on the side
+   of the button - similar to how we have tiles and seeds living inside THE PLANET button". The same
+   three-cell grid as the Territory entry: the label stays centred whether the marker is there or
+   not, and the marker is a quiet read-out in that entry's own type, 16px glyph cell and baseline -
+   in the game's gold, because it is the one thing on the menu waiting for the player. Still: no
+   motion, no badge, no count bubble. */
+#menu-online.menu-online-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 6px;
+}
+.menu-online-entry > .menu-online-side:first-child { grid-area: 1 / 1; }
+.menu-online-label { grid-area: 1 / 2; }
+.menu-online-turns {
+  grid-area: 1 / 3;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--c-gold, #e3b768);
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+  font-weight: var(--w-ui-medium, 500);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+.menu-online-turns[hidden] { display: none; }
+.menu-online-turn-icon { width: 16px; height: 16px; flex: none; }
+@media (max-width: 340px) {
+  .menu-online-turns { gap: 4px; font-size: 0.8rem; }
+}
+/* ---------- THE CAMPAIGN'S SUGGESTION (owner, 2026-11-02) ----------
+   "make slight glow cream around the play and level 1 so its suggestive". A soft cream halo around
+   the two keys that lead to the campaign — PLAY and the LEVEL <n> entry — while lessons 1-10 are
+   unfinished (the rule is in web/src/menu/suggestion.ts). It replaces the ten first-run lamps the
+   owner asked to remove, so it carries the whole pointer and must stay QUIET: two wide, low-alpha
+   shadows, no ring, no neon, no colour of its own beyond the keys' own cream.
+   It is a STATIC `box-shadow` on the key's `::after` halo: painted once, never per frame, and NOT a
+   `filter` on the key (the trap the Territory fog and the surrounded-home glow hit twice). There is
+   no keyframe and no transition on the HALO, so Reduce motion has no movement to switch off. Because
+   the halo is its own box, the key's material, inset light and focus ring are untouched; because it
+   is `pointer-events:none` and paints outside the key's box, it steals no tap.
+   The KEY still answers a press and still RETURNS from it (0.8s polish): this rule used to say
+   `transition: none`, which also killed the release of the delegated press — the key snapped home
+   in one frame, the one thing a "machine key" must not do. The halo is unchanged; only the two
+   properties the press owns (translate, scale) ease, on the shared press beat. */
+#menu .menu-buttons > .btn.suggest,
+#play-menu .menu-buttons > .btn.suggest {
+  position: relative;
+  /* The halo paints statically; the key's answer is the shared press, never a keyframe. */
+  animation: none;
+  transition:
+    translate var(--ix-press) var(--ix-ease-open),
+    scale var(--ix-press) var(--ix-ease-open);
+}
+.reduce-motion #menu .menu-buttons > .btn.suggest,
+.reduce-motion #play-menu .menu-buttons > .btn.suggest {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #menu .menu-buttons > .btn.suggest,
+  #play-menu .menu-buttons > .btn.suggest {
+    transition: none;
+  }
+}
+#menu .menu-buttons > .btn.suggest::after,
+#play-menu .menu-buttons > .btn.suggest::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: none;
+  box-shadow:
+    0 0 3px color-mix(in srgb, var(--fu-cream) 18%, transparent),
+    0 0 16px 3px color-mix(in srgb, var(--fu-cream) 20%, transparent);
+}
+.menu-lessons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.menu-lessons[hidden] { display: none; }
+#menu .menu-lessons .btn { min-height: 44px; padding: 1px 10px 0; font-size: 0.8rem; }
+#menu .menu-lessons .btn.wide { grid-column: 1 / -1; }
+.menu-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}

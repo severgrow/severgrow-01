@@ -1,0 +1,484 @@
+/* =================================================================
+   v0.5: three kinds of Sprout target, Strengthen, and the Fruit flow.
+   Kinds differ by shape and symbol, not colour alone: grow = a plain ring,
+   replace = a dashed ring with ⇆, strengthen = a double ring with +.
+   ================================================================= */
+.target.kind-replace {
+  stroke-dasharray: 6 3;
+}
+.target.kind-strengthen {
+  stroke-width: 3.4;
+  paint-order: stroke;
+}
+.mark-badge circle {
+  fill: var(--c-surface);
+  stroke: var(--c-you);
+  stroke-width: 1.4;
+}
+.mark-badge text {
+  fill: var(--c-text);
+  font-size: 9px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-family: var(--font);
+  pointer-events: none;
+}
+.mark-badge.strengthen circle {
+  fill: var(--c-you);
+}
+.mark-badge.strengthen text {
+  fill: var(--c-bg);
+  font-size: 11px;
+}
+.mark-badge.replace circle {
+  stroke-dasharray: 2 1.5;
+}
+.mark-badge {
+  pointer-events: none;
+}
+.warn.note {
+  color: var(--c-muted);
+}
+/* first-time tip card */
+.first-tip {
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border-radius: var(--radius);
+  background: var(--c-surface);
+  border: 1.5px solid var(--c-accent);
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.first-tip p {
+  margin: 4px 0 6px;
+}
+/* Strengthen: a thin ring expanding; Fruit: spores streaming to the target */
+.fx-ring {
+  fill: none;
+  stroke: var(--c-you);
+  stroke-width: 1.6;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.fx-ring.big {
+  stroke: var(--c-gold, var(--c-accent));
+  stroke-width: 2.4;
+}
+.fx-spore {
+  fill: var(--m-mossTuft, var(--c-you));
+}
+
+/* =================================================================
+   Material pass 2: the world-space material, the top-rank finish, the number plate.
+   ================================================================= */
+.world-fill,
+.world-prev {
+  stroke: none;
+}
+/* the grid stays readable: a thin line along every tile's edge */
+.tile-edge {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.32);
+  stroke-width: 0.7;
+}
+/* polish pass 3: the top rank's only finish is a faint pre-rendered halo (no outline) */
+.top-glow {
+  pointer-events: none;
+  opacity: var(--op, 0.2);
+}
+/* Kept after the light tint's removal: the old `.top-glow-tint` halo sat over lit hexes and
+   swallowed the tap meant for the tile beneath it (the lesson lights a tile and the player taps
+   that tile). The board no longer paints that node, but the rule stays so any decoration laid
+   over a hex is inert by construction, not by luck. */
+.top-glow-tint {
+  pointer-events: none;
+}
+.top-glow.glow-in {
+  animation: glow-in var(--dur-move) var(--ease-out) both;
+}
+@keyframes glow-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Effects: High only: an almost imperceptible, very slow breathing */
+.top-glow.breathe {
+  animation: glow-breathe var(--breathe-ms, 6000ms) ease-in-out infinite alternate;
+}
+@keyframes glow-breathe {
+  to {
+    opacity: calc(var(--op, 0.2) * var(--breathe, 0.96));
+  }
+}
+.reduce-motion .top-glow {
+  animation: none;
+}
+.tile-num.world {
+  paint-order: normal;
+  stroke: none;
+}
+.num-plate {
+  pointer-events: none;
+}
+
+/* ---- Material pass 2: the turn pill, its sweep, the faint edge wash ---- */
+.turn-pill {
+  position: absolute;
+  left: 50%;
+  /* at the top edge of the board area: never over tiles or the bot's captions */
+  top: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  font-size: 1.3rem;
+  font-weight: var(--w-num);
+  white-space: nowrap;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--c-bg) 88%, transparent);
+  border: 2px solid currentColor;
+  box-shadow: 0 6px 22px rgb(0 0 0 / 0.35);
+  overflow: hidden;
+}
+.turn-pill.you { color: var(--c-you); }
+.turn-pill.bot { color: var(--c-bot); }
+.turn-pill .tp-mark {
+  width: 12px;
+  height: 12px;
+  border: 2.5px solid currentColor;
+  border-radius: 50%;
+}
+.turn-pill.bot .tp-mark {
+  border: 0;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(45deg) scale(0.9);
+}
+/* one thin highlight passing once along the pill while it holds */
+.turn-pill.sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 35%, color-mix(in srgb, currentColor 35%, #f2ede4) 50%, transparent 65%);
+  opacity: 0.35;
+  transform: translateX(-120%);
+  animation: tp-sweep 650ms ease-out forwards;
+}
+@keyframes tp-sweep { to { transform: translateX(120%); } }
+.turn-pill .tp-dots i {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: tp-dot 1.2s infinite ease-in-out both;
+}
+.turn-pill .tp-dots i:nth-child(2) { animation-delay: 0.15s; }
+.turn-pill .tp-dots i:nth-child(3) { animation-delay: 0.3s; }
+.turn-pill.fade-only .tp-dots i { animation: none; opacity: 0.7; }
+@keyframes tp-dot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+.edge-wash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 18px;
+}
+.edge-wash.you { box-shadow: inset 0 0 26px color-mix(in srgb, var(--c-you) 30%, transparent); }
+.edge-wash.bot { box-shadow: inset 0 0 26px color-mix(in srgb, var(--c-bot) 30%, transparent); }
+/* the header capsule cross-fades between "Your turn" and "Bot's turn" */
+.turn { transition: border-color var(--dur-consequence) ease, background-color var(--dur-consequence) ease; }
+.turn b, .turn small { transition: color var(--dur-consequence) ease; }
+@media (prefers-reduced-motion: reduce) {
+  .turn-pill.sweep::after, .turn-pill .tp-dots i { animation: none; }
+}
+
+/* polish pass 3: the lab's glow comparison row */
+.lab-glow-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.lab-glow-row figure {
+  margin: 0;
+}
+.lab-glow-row figcaption {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--c-muted);
+}
+.lab-board.small {
+  width: 100%;
+  height: auto;
+}
+
+/* ---- polish pass 3: the tile card offers Fruit ---- */
+.tooltip.pinned {
+  pointer-events: auto;
+  box-shadow: 0 6px 22px rgb(0 0 0 / 0.35);
+}
+.tooltip .tc-note {
+  color: var(--c-text);
+  font-weight: 600;
+  margin-top: 4px;
+}
+.tooltip .tc-fruit {
+  margin-top: 8px;
+  align-self: flex-start;
+}
+.btn.small {
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+.icon-info {
+  min-width: 36px;
+  font-style: italic;
+  font-family: var(--font);
+  font-weight: 700;
+}
+
+/* ---- polish pass 3: drawing a line or clump ---- */
+.board.drawing {
+  touch-action: none; /* no pinch or scroll starts while drawing */
+  cursor: crosshair;
+}
+.draw-ghost .ghost-tile {
+  stroke-dasharray: none;
+}
+.draw-ghost.cant .ghost-tile {
+  fill: var(--c-muted);
+  fill-opacity: 0.25;
+  stroke: var(--c-bad, #e25b4b);
+  stroke-dasharray: 3 3;
+}
+.draw-ghost.cant .ghost-num {
+  opacity: 0.55;
+}
+.draw-ghost.blocked:not(.cant) .ghost-tile {
+  fill-opacity: 0.22;
+}
+.draw-unavailable {
+  fill: color-mix(in srgb, var(--c-bg) 55%, transparent);
+  stroke: color-mix(in srgb, var(--c-text) 40%, transparent);
+  stroke-width: 1.2;
+  stroke-dasharray: 2 3;
+  pointer-events: none;
+}
+.draw-cursor {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 2.2;
+}
+/* the counter and result chip sit above the board, never under the finger */
+.draw-info {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%);
+  z-index: 2;
+  max-width: calc(100% - 24px);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-surface) 92%, transparent);
+  border: 1px solid var(--c-line);
+  font-size: 0.85rem;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+}
+.list-pos {
+  font-size: 0.85rem;
+  align-self: center;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* polish pass 3: the drawing hint has no "look down at your hand" arrow */
+.step-note.draw-note::after {
+  content: none;
+}
+/* the one-time drawing tip: a ghost finger sliding over a mini strip of hexes */
+.draw-demo {
+  position: relative;
+  display: flex;
+  gap: 3px;
+  height: 30px;
+  margin: 4px 0 6px;
+}
+.draw-demo i {
+  width: 26px;
+  height: 30px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: color-mix(in srgb, var(--c-you) 35%, transparent);
+  animation: demo-fill 2.4s infinite;
+}
+.draw-demo i:nth-child(2) {
+  animation-delay: 0.35s;
+}
+.draw-demo i:nth-child(3) {
+  animation-delay: 0.7s;
+}
+.draw-demo .finger {
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c-text) 70%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-text) 18%, transparent);
+  animation: demo-finger 2.4s infinite ease-in-out;
+}
+@keyframes demo-finger {
+  0%, 10% { transform: translateX(0); opacity: 0; }
+  20% { opacity: 1; }
+  60% { transform: translateX(58px); opacity: 1; }
+  80%, 100% { transform: translateX(58px); opacity: 0; }
+}
+@keyframes demo-fill {
+  0%, 15% { background: color-mix(in srgb, var(--c-you) 25%, transparent); }
+  35%, 75% { background: color-mix(in srgb, var(--c-you) 75%, transparent); }
+  100% { background: color-mix(in srgb, var(--c-you) 25%, transparent); }
+}
+.reduce-motion .draw-demo i,
+.reduce-motion .draw-demo .finger {
+  animation: none;
+}
+.reduce-motion .draw-demo .finger {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .draw-demo i, .draw-demo .finger { animation: none; }
+}
+/* polish pass 3: "Opponent's turn" stays on one line in the header capsule */
+.turn b {
+  white-space: nowrap;
+}
+.turn.bot b {
+  font-size: 0.82rem;
+}
+.turn .dots {
+  margin-left: 1px;
+}
+
+/* touch targets of at least 44 px for the polish pass 3 controls */
+.icon-info {
+  min-width: 44px;
+  min-height: 44px;
+}
+.tooltip .tc-fruit {
+  min-height: 44px;
+  padding: 8px 18px;
+}
+.draw-clear,
+.list-prev,
+.list-next {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* narrow phones (under ~385px, e.g. 375px iPhone SE / mini, 360px Android): the score bar
+   drops the "You" / "Opponent" words (the marks, colours and aria-labels still say whose score
+   it is), so the history button stays on screen */
+/* Positioning pass: the words go only when they don't fit (main.ts measures: a 360px phone with
+   Large text, long scores), both at once so the two sides stay mirrored; never truncated */
+.hud.names-off .score .who {
+  display: none;
+}
+
+/* a two-line button (Continue): the name, and a small line under it */
+.version-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.15;
+}
+.version-btn .vb-sub {
+  font-size: 0.72rem;
+  font-weight: var(--w-text);
+  opacity: 0.72;
+  white-space: normal;
+}
+
+/* ---- UX pass ---- */
+/* scars fade over their two turns, so old ones never look like tiles */
+.scar-g.age-1 {
+  opacity: 0.6;
+}
+.scar-g.age-2 {
+  opacity: 0.3;
+}
+/* the tiles fade in with their landscape (never the plain look first) */
+.board .l-tiles,
+.board .l-veins {
+  transition: opacity 320ms ease-out;
+}
+.board.warming .l-tiles,
+.board.warming .l-veins {
+  opacity: 0;
+}
+/* a gold badge on a tile: smaller, nudged into the corner */
+.gold-badge.on-tile {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translate(2.5px, -1px) scale(0.78);
+}
+/* what the opponent changed last turn: a small spark at the top of the hex */
+.fresh-halo {
+  fill: color-mix(in srgb, var(--c-bot) 30%, transparent);
+}
+.fresh-dot {
+  fill: var(--c-bot);
+  stroke: var(--c-bg);
+  stroke-width: 0.8;
+}
+.fresh-mark {
+  pointer-events: none;
+}
+.fresh-mark.arrive {
+  animation: fresh-in 700ms ease-out both;
+}
+@keyframes fresh-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+.reduce-motion .fresh-mark.arrive {
+  animation: none;
+}
+/* the turn pill: one line underneath, always */
+.turn small {
+  white-space: nowrap;
+}
+/* the deck running low: its count turns amber */
+.pile.low .pile-count,
+#deck.low .pile-count {
+  background: var(--c-gold);
+  color: var(--c-goldInk);
+}
+/* taller phones: bigger cards (easier to tap, less empty space) */
+@media (max-width: 600px) and (min-height: 760px) {
+  :root {
+    --cw: clamp(54px, 15vw, 72px);
+  }
+}
+
+/* the corner buttons' names, shown at the start of the first games */
+.board-wrap.show-labels .chip.corner .chip-label {
+  display: inline;
+  font-size: 0.72rem;
+}
+

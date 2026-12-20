@@ -11,6 +11,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { styleSource } from './helpers/style-source.js';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 // Tools and pages that are not the game's windows.
@@ -21,7 +22,7 @@ const sources = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   return /\.(css|ts)$/.test(name) ? [path] : [];
 });
 const files = sources(SRC).map((path) => ({ path: path.slice(SRC.length), text: readFileSync(path, 'utf8') }));
-const css = files.find((f) => f.path === 'style.css')!.text;
+const css = styleSource();
 
 describe('a window never grows under the notch', () => {
   it('no stylesheet caps a window at a bare "screen height minus pixels"', () => {

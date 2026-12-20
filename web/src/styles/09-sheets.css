@@ -1,0 +1,85 @@
+/* ---------- sheets ---------- */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--c-bg) 70%, transparent);
+}
+/* THE VEIL (owner, 2026-10-23): while a panel or the finish card is up, whatever is behind it is
+   blurred and darkened, so the panel reads as the one thing on screen. It lives on the BACKDROP
+   (the scrim, the finish screen), never as a filter on the game: a filter on the whole game made
+   Safari repaint the blurred match on every frame while the panel arrived, so on an iPhone the
+   menus appeared with no animation at all (owner, 2026-10-24). A backdrop blur is composited
+   once, and only the backdrop's opacity moves. */
+html.futasaku-product .scrim,
+html.futasaku-product #gameover,
+html.futasaku-product .install-prompt-scrim {
+  background: color-mix(in srgb, var(--c-bg) var(--veil-shade), transparent);
+  -webkit-backdrop-filter: var(--veil);
+  backdrop-filter: var(--veil);
+}
+/* NOTHING BEHIND THE GLASS MOVES (measured; docs/PERF-THERMAL.md).
+   Every veil above carries a `backdrop-filter`, and a backdrop blur is only composited ONCE while
+   what it covers is still. While one is up, the screen behind it holds its animation clocks exactly
+   where they were: pausing is free, resuming continues from the same frame, and no decorative
+   breath is lost. The planet's WebGL loop and the stars are stopped by `ui/render-gate.ts` — CSS
+   cannot reach those.
+   PSEUDO-ELEMENTS COUNT TOO: the full-screen warm pass is `#game::before`, and a `*` selector never
+   matches it. Left running, it kept the finish card's blur recompositing every frame — measured at
+   90% of a GPU core with the planet already asleep. `#futa04-ambient-light` stays in the list even
+   though it no longer has a standing pool: its big-action pulse is one beat of opacity on a
+   full-screen layer, and a full-screen layer behind the glass is exactly what a backdrop blur
+   recomposites. (The room's standing light was removed on the owner's word; see its rule above.) */
+html.backdrop-held :is(#game, #menu, #texture)::before,
+html.backdrop-held :is(#game, #menu, #texture)::after,
+html.backdrop-held :is(#game, #menu, #texture, #spores, #futa04-ambient-light) *,
+html.backdrop-held :is(#game, #menu, #texture, #spores, #futa04-ambient-light) *::before,
+html.backdrop-held :is(#game, #menu, #texture, #spores, #futa04-ambient-light) *::after {
+  animation-play-state: paused !important;
+}
+.sheet {
+  position: fixed;
+  z-index: 11;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 86dvh;
+  overflow-y: auto;
+  background: var(--c-surface);
+  border-top: 1.5px solid var(--c-line);
+  border-radius: calc(var(--radius) * 1.6) calc(var(--radius) * 1.6) 0 0;
+  padding: 4px 16px max(18px, env(safe-area-inset-bottom));
+  animation: sheet-in 0.22s ease-out;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  background: var(--c-surface);
+  padding-top: 6px;
+}
+.sheet h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.sheet h3 {
+  margin: 16px 0 6px;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+.sheet-body.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+

@@ -6,9 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { EASE, EASE_SPECIAL, MOTION, PINNED, TEMPO, motionAllowed, oppDealMs } from '../src/logic/motion.js';
 import { OPP_THROW } from '../src/ui/effects.js';
 import { REPLAY_SPEED, replayDurationScale } from '../src/logic/opponent.js';
+import { styleSource } from './helpers/style-source.js';
 
 const source = readFileSync(new URL('../src/logic/motion.ts', import.meta.url), 'utf8');
-const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+const css = styleSource();
 const token = (name: string) => css.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1]?.trim();
 const declarations = (prefix: string): string[] =>
   [...css.matchAll(new RegExp(`--${prefix}-([\\w-]+):`, 'g'))].map((m) => m[1]!);

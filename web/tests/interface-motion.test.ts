@@ -7,9 +7,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { INTERFACE_MOTION, interfaceMotionAllowed } from '../src/ui/interface-motion.js';
+import { styleSource } from './helpers/style-source.js';
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const css = read('../src/style.css');
+const css = styleSource();
 const source = read('../src/ui/interface-motion.ts');
 const doc = read('../../docs/INTERFACE-MOTION.md');
 const token = (name: string) => css.match(new RegExp(`--ix-${name}:\\s*([^;]+);`))?.[1]?.trim();

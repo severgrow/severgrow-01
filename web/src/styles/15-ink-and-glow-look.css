@@ -1,0 +1,269 @@
+/* =================================================================
+   The look: Ink and glow colours with soft, organic shapes.
+   ================================================================= */
+.title {
+  letter-spacing: -0.04em;
+}
+.score .num,
+.go-title,
+.go-score {
+  letter-spacing: -0.03em;
+}
+.hex {
+  stroke-width: 1.2;
+}
+.tile .body {
+  stroke: color-mix(in srgb, var(--c-you) 65%, var(--c-text));
+  stroke-width: 1.4;
+}
+.tile.bot .body {
+  stroke: color-mix(in srgb, var(--c-bot) 65%, var(--c-text));
+}
+.card {
+  --card-bg: var(--c-card);
+}
+.mark.you {
+  background: transparent;
+  border: 2.5px solid var(--c-you);
+}
+.btn.primary {
+  border-radius: 999px;
+}
+
+/* ---------- finishing touches ---------- */
+/* The board's plate */
+.plate {
+  fill: color-mix(in srgb, var(--c-text) 3%, var(--c-bg));
+}
+.plate-rim {
+  fill: none;
+  stroke: var(--c-line);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.plate-pin {
+  fill: var(--c-muted);
+}
+/* Printed cards: a thin inner frame, and a little lift */
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: calc(var(--radius) * 0.75 - 3px);
+  border: 1px solid color-mix(in srgb, var(--c-text) 10%, transparent);
+  pointer-events: none;
+}
+.hand .card {
+  box-shadow: 0 6px 14px -8px var(--c-bg);
+}
+/* Main buttons: a hairline of light on the top edge */
+.btn.primary {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c-text) 45%, transparent);
+}
+/* Sheets: a grab handle on phones */
+.sheet::before {
+  content: '';
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 6px auto 2px;
+  border-radius: 2px;
+  background: var(--c-line);
+}
+/* Menu footer */
+.menu-foot {
+  margin-top: 18px;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+.menu-foot::before,
+.menu-foot::after {
+  content: '';
+  display: inline-block;
+  width: 24px;
+  height: 1px;
+  margin: 0 10px;
+  vertical-align: middle;
+  background: var(--c-line);
+}
+
+/* ---------- difficulty and endgame note ---------- */
+.stats-line {
+  margin: 6px 0 0;
+  min-height: 1em;
+}
+.endnote {
+  margin: 4px auto 0;
+  padding: 2px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--c-accent);
+  color: var(--c-accent);
+  font-weight: var(--w-num);
+  font-size: 0.85rem;
+  justify-self: center;
+}
+/* Each part keeps its own row even when another part is hidden. */
+.game > .hud {
+  grid-row: 1;
+}
+.game > .endnote {
+  grid-row: 3;
+}
+.game > .hint {
+  grid-row: 4;
+}
+.game > .play {
+  grid-row: 5;
+}
+
+/* ---------- difficulty choice ---------- */
+/* #play-menu (the product menu's PLAY submenu) is the same full-screen view as this one: the menu
+   is hidden while it is open, so it only needs the same centring and scrolling. Its column, header
+   and buttons are the shared `.levels-inner` / `.levels-head` / `.menu-buttons`, so it echoes the
+   main menu instead of inventing a second style system. */
+.levels,
+#play-menu {
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+}
+.levels-inner {
+  /* Same column width as the main menu so difficulty rows match Continue / New game. */
+  width: min(420px, 100% - 32px);
+  padding: 32px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+.levels-head {
+  /* The title sits on the panel's centre line: the back key on the left is balanced by an empty
+     cell of the same width on the right (owner, 2026-10-31: "symmetry"). */
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-height: 44px;
+}
+.levels-head h2 {
+  grid-column: 2;
+  text-align: center;
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+  padding-top: 1px;
+}
+/* Keep Practice match on one line on narrow phones. More demanding headings can wrap
+   inside the same centred column when the text needs more room. */
+.levels-head h2 {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+@media (max-width: 420px) {
+  html:root .levels-head h2 { font-size: min(clamp(1.45rem, 2.4vw + 0.9rem, 2rem), calc((100vw - 168px) / 8.2)) !important; }
+}
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+.level-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  aspect-ratio: 1;
+  padding: 10px 6px;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--c-line);
+  background: var(--c-surface);
+  color: var(--c-text);
+  cursor: pointer;
+  transition: transform var(--dur-ack) var(--ease-standard), border-color var(--ix-open);
+}
+.level-tile.on:not(.difficulty-tile) {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 1px var(--c-accent);
+}
+.lt-icon {
+  display: grid;
+  place-items: center;
+  color: color-mix(in srgb, var(--c-text) 85%, var(--c-bg));
+}
+.lt-name {
+  font-weight: var(--w-num);
+  font-size: 0.95rem;
+  line-height: 1;
+}
+.level-grid:has(.difficulty-tile) {
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.difficulty-tile {
+  aspect-ratio: auto;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  text-align: center;
+  cursor: pointer;
+  transition: transform var(--dur-ack) var(--ease-standard), border-color var(--ix-open), background var(--ix-open), color var(--ix-open);
+}
+/* THE TWO GROUPS (owner, 2026-11-20: "make a subtle space between 'easy' and 'medium' and 'hard' and
+   'blitz' to indicate that hard and blitz is the real deal"). EASY + MEDIUM are training; HARD +
+   BLITZ are the real thing. The pause is the grid's own 8px gap plus one more quiet step, carried by
+   the HARD key itself (a margin, not a separator node), so it survives `replaceChildren` and it is
+   there with or without the BLITZ key. When the streak legend sits in the seam it already holds the
+   pause, and the key only keeps a thread of it — otherwise the break would read as a hole. */
+#levels .level-grid:has(.difficulty-tile) > .difficulty-tile[data-difficulty="hard"] {
+  margin-top: 10px;
+}
+#levels .level-grid:has(> .practice-streak-legend) > .difficulty-tile[data-difficulty="hard"] {
+  margin-top: 2px;
+}
+/* The second, quieter signal: a very faint cream wash across the top of the two real-deal keys. It is
+   a static overlay, not a frame — the live 0.75 material has no frames at all (polish-075.css sets
+   every key's border transparent), and a wash layers cleanly over its matte glass without fighting
+   it. Never on the selected key (it is already the lit one), and no motion. */
+#levels .level-grid .difficulty-tile[data-difficulty="hard"]:not(.on):not(.primary)::before,
+#levels .level-grid .difficulty-tile[data-difficulty="pro"]:not(.on):not(.primary)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fu-cream) 8%, transparent), transparent 58%);
+}
+.go-sub {
+  margin: 6px 0 0;
+  color: var(--c-muted);
+}
+
+/* What the level taught, said back after a win (guided levels only). Small, warm, and above the
+   buttons so it reads as a full stop rather than another instruction. */
+.go-learned {
+  margin: 10px 0 0;
+  font-family: var(--font-mono, var(--font-display, inherit));
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(243, 230, 196, 0.72);
+}
+.go-learned[hidden] { display: none; }
+.go-learned[data-icon]:not([data-icon=''])::before {
+  content: attr(data-icon);
+  display: inline-block;
+  margin-right: 7px;
+  color: #e8c98f;
+  font-size: 14px;
+  letter-spacing: 0;
+  transform: translateY(1px);
+}
+.large-text .go-learned { font-size: 13px; letter-spacing: 0.1em; }
+
