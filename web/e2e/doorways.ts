@@ -24,8 +24,8 @@ import { chromium, webkit } from 'playwright-core';
 import type { BrowserContext, Page } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
 import { SCREEN_GROW } from '../src/ui/screen-grow.js';
-import { RECORDER, centre, stillPoint, takeGrows } from './helpers/grow-recorder.js';
-import type { Box, Grow } from './helpers/grow-recorder.js';
+import { RECORDER, arrivalOver, centre, settledBox, stillPoint, takeGrows } from './helpers/grow-recorder.js';
+import type { Grow } from './helpers/grow-recorder.js';
 
 let failed = 0;
 const check = (name: string, ok: boolean, note = '') => {
@@ -40,11 +40,6 @@ const browser = ENGINE === 'webkit' ? await webkit.launch() : await chromium.lau
 const PREFIX = 'futa05:';
 const QUIET = { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false };
 
-const boxOf = async (p: Page, sel: string): Promise<Box> => {
-  const b = await p.locator(sel).first().boundingBox();
-  if (!b) throw new Error(`${sel} has no box`);
-  return { x: b.x, y: b.y, w: b.width, h: b.height };
-};
 const grows = takeGrows;
 const shown = (p: Page, sel: string) => p.waitForFunction((s) => {
   const el = document.querySelector<HTMLElement>(s);
@@ -90,7 +85,7 @@ const press = (p: Page, size: Size, sel: string) => (size.touch ? p.locator(sel)
  */
 const doorway = async (p: Page, size: Size, name: string, key: string, surface: string, close: string | (() => Promise<void>)) => {
   const label = `[${ENGINE} ${size.tag}] ${name}`;
-  const from = centre(await boxOf(p, key));
+  const from = centre(await settledBox(p, key));
   await press(p, size, key);
   await shown(p, surface);
   const id = surface.startsWith('#') ? surface.slice(1) : null;
@@ -103,7 +98,8 @@ const doorway = async (p: Page, size: Size, name: string, key: string, surface: 
     check(`${label}: it grows out of the key that was pressed`, Math.hypot(at.x - from.x, at.y - from.y) <= 1.5,
       `key ${from.x.toFixed(1)}, ${from.y.toFixed(1)}; still point ${at.x.toFixed(1)}, ${at.y.toFixed(1)}`);
   }
-  await p.waitForTimeout(450); // the arrival is over
+  await arrivalOver(p, surface);
+  await p.waitForTimeout(60);
   const rest = await clean(p, surface);
   check(`${label}: open and at rest, it is live (not inert, nothing running)`, !rest.inert && rest.anims === 0, JSON.stringify(rest));
   if (typeof close === 'string') await press(p, size, close); else await close();
@@ -149,7 +145,7 @@ for (const size of SIZES) {
       await p.waitForTimeout(350);
       await grows(p);
       // Enter on a focused key IS a press of that key: the surface grows out of it all the same.
-      const key = centre(await boxOf(p, '#menu-settings'));
+      const key = centre(await settledBox(p, '#menu-settings'));
       await p.locator('#menu-settings').focus();
       await p.keyboard.press('Enter');
       await shown(p, '#sheet-settings');

@@ -1,7 +1,7 @@
 // Focus across screens (web/src/app/screen-focus.ts): the decisions, and the limits on what it watches.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { KEY_INTENT_MS, focusAfterScreen, keyIntent } from '../src/app/screen-focus.js';
+import { KEY_INTENT_MS, arrivedScreen, focusAfterScreen, keyIntent } from '../src/app/screen-focus.js';
 
 // FOCUS FOLLOWS THE PLAYER FROM SCREEN TO SCREEN (keyboard pass, 2026-12-20). Found by walking the
 // game with the keyboard alone: Enter on PLAY opened PLAY and left focus on the page body, so a
@@ -40,6 +40,24 @@ describe('focus follows the player from screen to screen', () => {
   });
   it('a key press stays the cause of a screen change for two seconds, no longer', () => {
     expect(KEY_INTENT_MS).toBe(2000);
+  });
+  // FOUND 2026-12-20 on a slow test machine, then by hand: Esc and, a tenth of a second later, Enter.
+  // PLAY was still folding away, so re-opening it never lifted its `hidden` mark; nothing told this
+  // module a screen had come up, and focus stayed on nothing for the rest of the visit.
+  describe('which screen has come up', () => {
+    it('is the one whose hidden mark was lifted', () => {
+      expect(arrivedScreen(['play'], ['menu', 'play'])).toBe('play');
+      expect(arrivedScreen(['menu', 'play'], [])).toBe('play');
+    });
+    it('a screen re-opened while it was still folding away lifts no mark: it is the screen left on show', () => {
+      expect(arrivedScreen([], ['play'])).toBe('play');
+    });
+    it('a mark that was only set (a fold that finished) changes nothing: the screen on show is the one already known', () => {
+      expect(arrivedScreen([], ['menu'])).toBe('menu');
+    });
+    it('no screen on show at all is no arrival', () => {
+      expect(arrivedScreen([], [])).toBeNull();
+    });
   });
   const mod = readFileSync(new URL('../src/app/screen-focus.ts', import.meta.url), 'utf8');
   it('watches only the screens themselves, and only their hidden mark: never the whole page', () => {

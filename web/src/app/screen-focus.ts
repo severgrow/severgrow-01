@@ -34,6 +34,14 @@ export const keyIntent = (e: KeyLike, typing: boolean): boolean =>
 export const focusAfterScreen = (s: { byKey: boolean; inMatch: boolean; lost: boolean; back: boolean }): 'opener' | 'main' | null =>
   !s.byKey || s.inMatch || !s.lost ? null : s.back ? 'opener' : 'main';
 
+/**
+ * Which screen has come up, from one batch of `hidden` changes. Usually it is the screen whose mark
+ * was lifted. A screen re-opened while it was still folding away never had its mark set, so nothing
+ * lifts (Esc, then Enter a tenth of a second later): then it is the screen left on show, which is
+ * the same one as before whenever the batch was only a finished fold.
+ */
+export const arrivedScreen = <T>(lifted: readonly T[], onShow: readonly T[]): T | null => lifted.at(-1) ?? onShow.at(-1) ?? null;
+
 export type ScreenFocusHooks = {
   /** A match (or its result) is on screen. */
   inMatch(): boolean;
@@ -44,7 +52,9 @@ export const mountScreenFocus = (hooks: ScreenFocusHooks): void => {
   let screenNow: Element | null = [...document.querySelectorAll('section.screen')].filter(shownOnScreen).at(-1) ?? null;
   const openers = new WeakMap<Element, HTMLElement>();
   const arrivals = new MutationObserver((records) => {
-    const arrived = records.map((r) => r.target as HTMLElement).filter((el) => !el.hidden).at(-1);
+    const lifted = records.map((r) => r.target as HTMLElement).filter((el) => !el.hidden);
+    // A screen on its way out is inert (`exitSurface`), so `shownOnScreen` leaves it out.
+    const arrived = arrivedScreen(lifted, lifted.length ? [] : [...document.querySelectorAll<HTMLElement>('section.screen')].filter(shownOnScreen));
     if (!arrived || arrived === screenNow) return;
     const left = screenNow;
     screenNow = arrived;

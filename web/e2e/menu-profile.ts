@@ -31,7 +31,7 @@ import { PROFILE } from '../../src/strings.js';
 import { colourById, colourFor, colourIdFor } from '../../src/tile-colours.js';
 import { SEEDS_WORD } from '../src/online/seed-icon.js';
 import { edgeStrokeSpread, GLASS, materialMismatches, readMaterial } from './helpers/glass-material.js';
-import { RECORDER, centre, stillPoint, takeGrows } from './helpers/grow-recorder.js';
+import { RECORDER, arrivalOver, centre, settledBox, stillPoint, takeGrows } from './helpers/grow-recorder.js';
 import { SCREEN_GROW } from '../src/ui/screen-grow.js';
 
 const DIST = process.env.FUTA_DIST ?? 'web/dist';
@@ -1000,8 +1000,7 @@ try {
       const label = `${size.w}x${size.h} the Profile`;
       await page.waitForTimeout(600);
       await takeGrows(page);
-      const kb = (await page.locator('#menu-login').boundingBox())!;
-      const key = centre({ x: kb.x, y: kb.y, w: kb.width, h: kb.height });
+      const key = centre(await settledBox(page, '#menu-login'));
       if (size.w < 800) await page.locator('#menu-login').tap(); else await page.locator('#menu-login').click();
       const id = 'sheet-profile';
       await page.waitForSelector(`#${id}:not([hidden])`, { timeout: 10_000 });
@@ -1010,7 +1009,8 @@ try {
       check(`${label}: it grows once, at ${SCREEN_GROW} of its size, out of the account key`,
         !!at && arrived[0]!.mark === '1' && Math.abs(at.scale - SCREEN_GROW) < 0.003 && Math.hypot(at.x - key.x, at.y - key.y) <= 1.5,
         at ? `scale ${at.scale.toFixed(4)}; key ${key.x.toFixed(1)}, ${key.y.toFixed(1)}; still point ${at.x.toFixed(1)}, ${at.y.toFixed(1)}` : `${arrived.length} grow(s)`);
-      await page.waitForTimeout(450);
+      await arrivalOver(page, '#sheet-profile');
+      await page.waitForTimeout(60);
       if (size.w < 800) await page.locator('#sheet-profile [data-profile-close]').tap(); else await page.locator('#sheet-profile [data-profile-close]').click();
       const left = (await takeGrows(page)).filter((g) => !g.entering && g.id === id);
       const to = left.length === 1 ? stillPoint(left[0]!) : null;

@@ -174,6 +174,18 @@ check('Esc gives focus back to the PLAY key, with its ring', returned.id === 'me
 await p.keyboard.press('Enter'); await p.waitForTimeout(500);
 await p.keyboard.press('Escape'); await p.waitForTimeout(600);
 check('...and again: the round trip repeats', (await focusNow()).id === 'menu-play', JSON.stringify(await focusNow()));
+// A QUICK HAND: Esc, and Enter again the moment focus is back on the PLAY key, while PLAY is still
+// folding away. The re-opened screen never had its `hidden` mark set, so nothing lifts; focus must
+// follow all the same (it used to stay on nothing for the rest of the visit).
+await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+await p.keyboard.press('Escape');
+await p.waitForFunction(() => document.activeElement?.id === 'menu-play', null, { timeout: 5_000 });
+const folding = await p.evaluate(() => !document.getElementById('play-menu')!.hidden);
+await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+const quick = await focusNow();
+check('Esc then Enter at once: focus still lands on the PLAY screen\'s main key', quick.on === 'play-menu' && quick.primary && quick.ring, `${JSON.stringify(quick)}; PLAY was ${folding ? 'still folding away' : 'already gone'}`);
+await p.keyboard.press('Escape'); await p.waitForTimeout(600);
+check('...and Esc gives it back to the PLAY key', (await focusNow()).id === 'menu-play', JSON.stringify(await focusNow()));
 await p.mouse.move(W / 2, 30);
 await p.click('#menu-play'); await p.waitForTimeout(500);
 const clicked = await focusNow();
