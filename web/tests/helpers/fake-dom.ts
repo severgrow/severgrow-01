@@ -14,6 +14,10 @@ export type FakeEl = {
   children: FakeEl[];
   parentElement: FakeEl | null;
   append(...nodes: FakeEl[]): void;
+  /** Adds the nodes before the first child. */
+  prepend(...nodes: FakeEl[]): void;
+  /** Drops every child and takes these instead. */
+  replaceChildren(...nodes: FakeEl[]): void;
   appendChild(node: FakeEl): void;
   insertBefore(node: FakeEl, before: FakeEl | null): void;
   /** Leaves its parent (no-op when it has none). */
@@ -130,6 +134,12 @@ export const makeEl = (tag: string): FakeEl => {
   } as unknown as FakeEl;
   const attach = (node: FakeEl) => { node.parentElement = el; };
   el.append = (...nodes: FakeEl[]) => { nodes.forEach(attach); el.children.push(...nodes); };
+  el.prepend = (...nodes: FakeEl[]) => { nodes.forEach(attach); el.children.unshift(...nodes); };
+  el.replaceChildren = (...nodes: FakeEl[]) => {
+    for (const child of el.children) child.parentElement = null;
+    nodes.forEach(attach);
+    el.children.splice(0, el.children.length, ...nodes);
+  };
   el.appendChild = (node: FakeEl) => { attach(node); el.children.push(node); };
   el.insertBefore = (node: FakeEl, before: FakeEl | null) => {
     attach(node);
