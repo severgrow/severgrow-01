@@ -3245,3 +3245,24 @@ For the records: read the six-game soak's slope as the early part of this curve,
 real leak would keep its slope past game 12; the sixteen-game run is the check for that
 (`performance-offline-soak` with `GAMES=16`, about 80 minutes).
 
+## 2026-12-20: checks that fail now and then, each one named (reliability)
+
+Every browser check that failed at least once on GitHub between 14 and 20 December was read from its
+log. A check that fails now and then is either a flaw in the game that only shows on a slow machine,
+or a check that guesses how long something takes. Both get fixed at the cause; none is re-run until
+it passes and left at that.
+
+| check | what the log showed | cause | state |
+| --- | --- | --- | --- |
+| `desktop-input` (1 of 3 runs, 20 Dec) | after Enter, Esc, Enter, Esc by keyboard, focus was on nothing | **a flaw in the game**: Esc and then Enter within about a tenth of a second re-opens PLAY while it is still folding away; its `hidden` mark was never set, so nothing lifted, `app/screen-focus.ts` heard nothing and focus stayed lost for the rest of the visit | fixed: with no mark lifted, the screen left on show is the one that arrived (a screen on its way out is inert and not counted). Tests in `screen-focus.test.ts`; `desktop-input` now presses Enter the moment focus is back |
+| `doorways`, `doorways-ios` (20 Dec) | "open and at rest": one animation still on Settings, PLAY ONLINE, the report sheet 450 ms after they appeared; on a busy machine here, the Settings key read 16 px early | the check paused a fixed 450 ms and assumed the arrival was over; a slow machine draws the first frame late, and a menu still arriving carries its keys with it | the check waits for the surface's own arrival to end (six seconds at most, so a stuck animation still fails) and measures a key once it has stopped moving; same helpers in `menu-profile` and `accounts-email` |
+| `back-gesture-ios`, `territory-gestures-ios`, `eight-details-ios` | the iPhone engine never installed (apt exit 100) | a third-party package list on the runner was unreachable | the install sets those lists aside and retries (`scripts/install-browser.sh`) |
+| `living-territory-ios` | a fade read at the wrong moment | the check timed the fade with its own pause | fixed 20 Dec: it reads the fade's own clock |
+| `planet-matte` at 1440 (4 runs, last 19 Dec) | the star backdrop standing still when it should slide | not known; not reproduced in 61 local runs. Candidates: a lost graphics context on the runner | the backdrop's test snapshot now names why it stands still (`still`), and the suite prints it with the layers and veils: the next failure names its cause |
+| `desktop-input-ios`, `match-chat`, `menu-profile`, `pwa-viewport-layout`, `futa04-critical`, `futa04-information` | one failure each, 14-18 Dec | each traced at the time to a cause since fixed (hover on the pause key, a chat line sent on the sender's own turn, a broken run, reference pictures re-blessed) | no failure since its fix |
+| `online-soak-teardown`, `cold-start-slow` | one failure each (heap guard; 3,096 ms against 2,500) | a single slow run; not repeated | left as measured; a second failure re-opens it |
+
+The pattern worth keeping: a check never pauses "long enough". It waits for the thing itself (the
+animation's own end, a box that has stopped moving, the fade's own clock), with an upper limit that
+still fails when the thing never comes.
+
