@@ -3098,7 +3098,8 @@ itself run to run.
 360, 408, 400 / 328, 360, 456; pick a card 360, 376, 360 / 288, 336, 344; Grow 328, 352, 416 / 352,
 328, 352; throw 216, 296, 216 / 216, 216, 248. Level inside the run-to-run spread: the gain is on
 every frame of a turn, not on the tap itself. The three whole-page renders a Draw still makes are the
-remaining cost of that tap and belong to the larger render refactor, not to this pass.
+remaining cost of that tap and belong to the larger render refactor, not to this pass. (Done since: see
+"a Draw redraws the page twice, not three times" below.)
 
 **Looked at and left alone.** Spreading the `:is()` selector lists into plain selectors moved style
 time by about 3% and made the sheet longer; removing the dock's `:has()` rules showed no gain outside
@@ -3198,4 +3199,49 @@ message change or a tap, and those frames are already counted in the taps table.
 **Nothing was changed.** Cutting animations here would take life from the board and win back no
 frame. The measurement stays as the proof; `tap-budget`'s two waiting gates (50 passes) keep
 guarding the display's share.
+
+## 2026-12-20: a Draw redraws the page twice, not three times (measured)
+
+A tap on the deck used to redraw the whole page three times: once when the tap landed, once when the
+card's flight began and once when it settled. The first told the player nothing the second did not
+(`logic/redraw-follows.ts` names the taps whose next step certainly redraws; the tap's own redraw is
+skipped for exactly those and for nothing else). The page was also measured in the middle of each
+redraw, which made the browser work out the layout seven times in one tap; it is now written first
+and measured once at the end.
+
+| a Draw, futa05 build, 390x844, 4x CPU | before | this work |
+| --- | ---: | ---: |
+| whole-page redraws | 3 | 2 |
+| forced style passes in the tap | 7 | 2 |
+| first long task of the tap | about 200 ms | about 107 ms |
+| `tap-budget` "game: draw a card" (redraws / DOM changes) | 3 / 361-362 | 2 / 284 |
+
+The `tap-budget` gate for a Draw is now 2 redraws and 330 changes (it was 3 and 420): tightened, not
+loosened. Checked on the change: `tap-budget`, `hand-life`, `futa04-critical`, `futa04-information`,
+`futa04-motion`, `card-tip`, `cockpit-wait`, `undo-nudge` all pass.
+
+## 2026-12-20: memory over a long sitting levels off (measured)
+
+The six-game soak has always read about 0.19 MB more after each finished game, and six games cannot
+say whether that ever stops. Sixteen games in one sitting can (the soak's own player, 390x844, heap
+after a forced collection at the end of each game, MB):
+
+| game | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| heap | 13.86 | 14.63 | 14.85 | 15.01 | 15.23 | 15.41 | 15.59 | 15.73 | 16.20 | 16.27 | 16.42 | 16.54 | 16.63 | 16.50 | 16.60 | 16.54 |
+
+It climbs for about twelve games and then stands still: games 13 to 16 read 16.50-16.63 with no
+trend. Page nodes at the ends of the games stay between 3,823 and 4,375 with no trend either.
+
+What the climb is made of, from two heap snapshots (after game 2 and after game 5, +215 kB between
+them): the browser's own compiled code for the game, +512 kB, as more of the game gets hot enough to
+be compiled (and 323 kB of script source let go in exchange); and +42 kB of the animation log the
+test hook reads (805 → 1,723 entries; it stops at 4,000, reached in game 11; the render-cost log was
+at its 600 cap from game 2 on). No game object, board, card, listener or
+detached page node is kept from a finished game. Nothing to let go: the growth is the browser warming
+up plus two logs that end by design, and the long sitting shows the end.
+
+For the records: read the six-game soak's slope as the early part of this curve, not as a leak. A
+real leak would keep its slope past game 12; the sixteen-game run is the check for that
+(`performance-offline-soak` with `GAMES=16`, about 80 minutes).
 
