@@ -96,18 +96,44 @@ export const pressedKey = (): KeyBox | null => freshKey(pressed, performance.now
  * arrival it always had.
  */
 export function growFromKey(el: HTMLElement, key: KeyBox | null | undefined, duration?: number): boolean {
+  return startGrow(el, key, duration) !== null;
+}
+
+/** The grow itself; null when nothing started. */
+function startGrow(el: HTMLElement, key: KeyBox | null | undefined, duration?: number): Animation | null {
   forget(el);
-  if (!key || !growsFrom(key) || !interfaceMotionAllowed()) return false;
+  if (!key || !growsFrom(key) || !interfaceMotionAllowed()) return null;
   // A surface caught mid-close is measured at rest, never at the size its exit had reached.
   resetSurface(el);
   // A sheet centred with its own transform is drawn away from its laid-out box, and the origin is
   // counted from the laid-out one (`restShift`). One that is turned or scaled keeps its old arrival.
   const box = el.getBoundingClientRect();
   const shift = restShift(getComputedStyle(el).transform);
-  if (!shift) return false;
+  if (!shift) return null;
   el.style.transformOrigin = growOrigin(key, { left: box.left - shift.x, top: box.top - shift.y });
   el.dataset.grow = '1';
-  enterSurface(el, duration === undefined ? { travel: 0, scale: SCREEN_GROW } : { travel: 0, scale: SCREEN_GROW, duration });
+  return enterSurface(el, duration === undefined ? { travel: 0, scale: SCREEN_GROW } : { travel: 0, scale: SCREEN_GROW, duration });
+}
+
+/** The arrival a part that grows once is waiting on (so an older one, cut short, clears nothing). */
+const arriving = new WeakMap<HTMLElement, Animation>();
+
+/**
+ * Grow a part that never folds back (a screen's furniture, not a sheet). Once it has arrived nothing
+ * of the grow stays on it: a far-away origin left behind would send the part's own press or pulse
+ * turning about the key that opened the screen. Returns what `growFromKey` returns.
+ */
+export function growOnceFromKey(el: HTMLElement, key: KeyBox | null | undefined): boolean {
+  const arrival = startGrow(el, key);
+  if (!arrival) return false;
+  arriving.set(el, arrival);
+  arrival.finished
+    .then(() => {
+      if (arriving.get(el) !== arrival) return;
+      arriving.delete(el);
+      forget(el);
+    })
+    .catch(() => undefined);
   return true;
 }
 

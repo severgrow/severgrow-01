@@ -1,6 +1,9 @@
 import { mountPlayBackdrop } from '../player/play-backdrop.js';
 import { INTERFACE_MOTION, enterSurface, exitSurface, interfaceMotionAllowed, resetSurface } from '../ui/interface-motion.js';
 import { LIVING_TERRITORY_CSS, MENU_MAP_OPACITY } from './living-territory-css.js';
+import { pressedKey } from '../ui/key-grow.js';
+import type { KeyBox } from '../ui/key-grow.js';
+import { arrivePanel, settlePanel } from './world/panel-arrival.js';
 
 type Hooks = { planet?: boolean; menu: HTMLElement; screen: HTMLElement; preview: () => void; stop: () => void; freeze?: (on: boolean) => void;
  /** Hands the menu's last painted map (viewBox + measured box) to the shared WorldView before the
@@ -26,6 +29,8 @@ export const mountLivingTerritory=(hooks:Hooks)=>{
  const DIP=0.1;
 
  let mode:'menu'|'world'|'off'='off',generation=0;
+ /** The key that opened the Planet, read at the press (`open`) and spent by the arrival (`enter`). */
+ let opener:KeyBox|null=null;
  /** A Back tap during the panel's own exit must not restart it (a second dim from full light). */
  let leaving=false;
  /** The menu's rendered view, captured at the moment the Territory is requested. `enter()` uses it
@@ -147,6 +152,7 @@ export const mountLivingTerritory=(hooks:Hooks)=>{
     if(mode!=='off'){
      const closing=mode==='world'&&screen.dataset.ixState==='closing';
      clearBeats();screen.classList.remove('living-leaving');
+     opener=null;settlePanel(screen);
      set('off');if(!closing)screen.hidden=true;hooks.stop();
     }
     return;
@@ -163,6 +169,8 @@ export const mountLivingTerritory=(hooks:Hooks)=>{
    // the dim abrupt, so it is gone.
    clearBeats();screen.classList.remove('living-leaving');
    set('menu');
+   // The panel is behind the menu again: nothing of its arrival stays on its furniture.
+   opener=null;settlePanel(screen);
    // The map has finished its retreat; anything still on it (a CSS transition synthesised by the
    // attribute flip, a beat from an interrupted journey) would leave the backdrop half-lit.
    if(returning)settleMap();
@@ -176,6 +184,8 @@ export const mountLivingTerritory=(hooks:Hooks)=>{
   },
   open(){
    const fromMenu=mode==='menu'&&!menu.hidden;
+   // Read NOW, at the press: by the time the panel is framed the menu key has no box to measure.
+   opener=fromMenu?pressedKey():null;
    const svg=mapOf();
    menuView=fromMenu&&svg?{box:(svg.getAttribute('viewBox')??'').split(/\s+/).map(Number),rect:svg.getBoundingClientRect()}:null;
    // THE MENU'S PIXELS ARE THE PANEL'S PIXELS (owner, 2026-11-02: "tiles don't move at all").
@@ -227,12 +237,14 @@ export const mountLivingTerritory=(hooks:Hooks)=>{
    */
   enter(){
    menuView=null;
+   // THE FURNITURE GROWS OUT OF THE KEY THAT OPENED THE PLANET (2026-12-20), in the language of
+   // every other doorway, while the window and the globe stay exactly where they are. Opened with
+   // no key on screen, the head lands from above one beat after the map. Before the map is looked
+   // for: the globe has no map element, and its panel arrives all the same.
+   arrivePanel(screen,opener);opener=null;
    const map=mapOf();
    if(!map)return;
    const reduce=!interfaceMotionAllowed();
-   // The panel's head is the second thing that lands: one short beat after the map, never before.
-   const head=screen.querySelector<HTMLElement>('.online-head');
-   if(head){resetSurface(head);if(!reduce)enterSurface(head,{travel:-INTERFACE_MOTION.travel,delay:INTERFACE_MOTION.stagger});}
    if(reduce)return;
    // THE COLOUR COMES UP OVER THE OWNER'S SECOND, not the surface's 150ms beat. The dip stays
    // inside the 150ms geometry handoff (`COLOUR_DIP_AT`), so the moving crop is never lit; the rest
@@ -250,13 +262,13 @@ export const mountLivingTerritory=(hooks:Hooks)=>{
   leave(done:()=>void){
    leave(done,interfaceMotionAllowed()?{duration:INTERFACE_MOTION.colourOut,easing:INTERFACE_MOTION.easeClose}:null);
   },
-  hide(){clearBeats();screen.classList.remove('living-leaving');menuView=null;set('off');screen.hidden=true;resetSurface(menu);hooks.stop();},
+  hide(){clearBeats();screen.classList.remove('living-leaving');menuView=null;opener=null;settlePanel(screen);set('off');screen.hidden=true;resetSurface(menu);hooks.stop();},
   update(){if(mode==='menu'&&!playFade.leaving())hooks.preview();},
   /** Restore the settled presentation on tab/PWA resume; no animation may hide the current screen. */
   settle(){
    const interruptedPlay=playFade.active()&&menu.hidden;
    clearBeats();
-   screen.classList.remove('living-leaving');menuView=null;
+   screen.classList.remove('living-leaving');menuView=null;opener=null;settlePanel(screen);
    if(interruptedPlay){set('off');screen.hidden=true;hooks.stop();return;}
    if(mode==='world'){generation++;menu.hidden=true;resetSurface(menu);resetSurface(screen);screen.hidden=false;screen.inert=false;}
    else if(mode==='menu'){menu.hidden=false;resetSurface(menu);enterSurface(menu,{duration:0});screen.hidden=true;screen.inert=true;}

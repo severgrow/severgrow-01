@@ -145,6 +145,54 @@ for (const size of SIZES) {
     await doorway(p, size, 'PLAY ONLINE', '#menu-online', '#online-hub', '#online-back');
     await shown(p, '#menu');
 
+    // THE PLANET cannot grow as a screen: its window holds the globe, and the tiles never move
+    // (owner, 2026-11-02). What grows out of the key is the furniture around the window (the head,
+    // the Seeds line, the corner key), each about the SAME point, so they open as one sheet of glass
+    // while the window and the globe behind it stay exactly where they are.
+    {
+      await p.waitForTimeout(350);
+      await grows(p);
+      const from = centre(await boxOf(p, '#menu-world'));
+      await press(p, size, '#menu-world');
+      await shown(p, '#online-world-screen');
+      const arrived = (await grows(p)).filter((g) => g.entering);
+      const parts: Array<[string, string, (g: Grow) => boolean]> = [
+        ['the head', '#online-world-screen .online-head', (g) => g.cls.split(' ').includes('online-head')],
+        ['the Seeds line', '#online-world-wallet', (g) => g.id === 'online-world-wallet'],
+        ['the corner key', '#online-world-menu', (g) => g.id === 'online-world-menu'],
+      ];
+      for (const [name, , mine] of parts) {
+        const got = arrived.filter(mine);
+        check(`${tag} the Planet: ${name} grows (one grow, marked)`, got.length === 1 && got[0]!.mark === '1', `${got.length} grow(s), mark ${got[0]?.mark ?? 'none'}`);
+        // A part with nothing in it yet (the Seeds line before the wallet answers) has no size to measure.
+        if (got.length !== 1 || got[0]!.full.w < 1 || got[0]!.full.h < 1) continue;
+        const at = stillPoint(got[0]!);
+        check(`${tag} the Planet: ${name} grows out of THE PLANET key at ${SCREEN_GROW}`,
+          Math.abs(at.scale - SCREEN_GROW) < 0.003 && Math.hypot(at.x - from.x, at.y - from.y) <= 1.5,
+          `scale ${at.scale.toFixed(4)}; key ${from.x.toFixed(1)}, ${from.y.toFixed(1)}; still point ${at.x.toFixed(1)}, ${at.y.toFixed(1)}`);
+      }
+      check(`${tag} the Planet: nothing else grows`, arrived.length === parts.length, arrived.map((g) => g.id || g.cls).join(', '));
+      // The window, the globe and the screen itself: nothing on them moves or scales them.
+      const window_ = await p.evaluate(() => ['#online-world-screen', '#online-world-screen .online-inner', '#online-world-grid', '#online-world-screen .planet-canvas', '#online-world-screen .world-map-svg'].map((sel) => {
+        const el = document.querySelector<HTMLElement>(sel);
+        if (!el) return null;
+        const moving = el.getAnimations().filter((a) => ((a.effect as KeyframeEffect | null)?.getKeyframes() ?? []).some((k) => 'scale' in k || 'translate' in k || 'transform' in k)).length;
+        const c = getComputedStyle(el);
+        return { sel, moving, scale: c.scale, translate: c.translate, transform: c.transform };
+      }).filter((v) => v !== null));
+      check(`${tag} the Planet: its window, its globe and the screen are never moved or scaled`,
+        window_.length >= 3 && window_.every((w) => w.moving === 0 && w.scale === 'none' && w.translate === 'none' && w.transform === 'none'), JSON.stringify(window_));
+      await p.waitForTimeout(450); // the arrival is over
+      const rests = [];
+      for (const [, sel] of parts) rests.push(await clean(p, sel));
+      check(`${tag} the Planet: arrived, nothing of the grow is left on its parts`, rests.every((r) => r.mark === null && r.origin === '' && r.anims === 0 && !r.inert), JSON.stringify(rests));
+      await press(p, size, '#online-world-back');
+      await shown(p, '#menu');
+      await gone(p, '#online-world-screen');
+      const leaving = await grows(p);
+      check(`${tag} the Planet: Back returns to the menu at once (no fold: the globe is never scaled away)`, leaving.length === 0, `${leaving.length}`);
+    }
+
     if (!size.touch) {
       await p.waitForTimeout(350);
       await grows(p);

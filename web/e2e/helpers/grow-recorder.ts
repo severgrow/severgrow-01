@@ -9,7 +9,7 @@
 import type { Page } from 'playwright-core';
 
 export type Box = { x: number; y: number; w: number; h: number };
-export type Grow = { id: string; entering: boolean; small: Box; full: Box; mark: string | null };
+export type Grow = { id: string; cls: string; entering: boolean; small: Box; full: Box; mark: string | null };
 
 /** Records every grow the game starts: the surface's box at the small end and at the full end. */
 export const RECORDER = `(() => {
@@ -31,7 +31,7 @@ export const RECORDER = `(() => {
         const full = box(this);
         a.currentTime = 0;
         a.play();
-        window.__grows.push({ id: this.id, entering, small, full, mark: this.dataset.grow ?? null });
+        window.__grows.push({ id: this.id, cls: String(this.className ?? ''), entering, small, full, mark: this.dataset.grow ?? null });
       }
     } catch (e) { window.__growError = String(e); }
     return a;
