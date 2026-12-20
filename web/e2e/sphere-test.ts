@@ -230,8 +230,26 @@ try {
     await p.waitForFunction(() => !!(window as unknown as { __severgrow: { planet: () => { ready: boolean } | null } }).__severgrow.planet()?.ready, undefined, { timeout: 8000 }).catch(() => undefined);
     const lastMenu = await pose();
     if (lastMenu?.ready) {
+      // The FIRST DRAWN frame of the window, noted by the page itself on that frame. Asking for the
+      // pose after the click answers several frames late wherever a frame is slow (software GL at
+      // 1440x1000: a third of the way in), and would then call a smooth opening a jump.
+      await p.evaluate(() => {
+        type Seen = { mode: string; frames: number; q: number[]; zoom: number; light: number; frame: { x: number; y: number; width: number; height: number } };
+        const w = window as unknown as { __severgrow: { planet: () => (Seen & { ready: boolean }) | null }; __firstWindow?: Seen | null };
+        w.__firstWindow = null;
+        let menuFrames = -1;
+        const tick = (): void => {
+          const s = w.__severgrow.planet();
+          if (s && s.mode === 'menu') menuFrames = s.frames;
+          else if (s && menuFrames >= 0 && s.frames > menuFrames) { w.__firstWindow = { mode: s.mode, frames: s.frames, q: s.q, zoom: s.zoom, light: s.light, frame: s.frame }; return; }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      await p.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
       await p.locator('#menu-world').click();
-      const firstWindow = (await pose())!;
+      await p.waitForFunction(() => !!(window as unknown as { __firstWindow?: unknown }).__firstWindow, undefined, { timeout: 8000 });
+      const firstWindow = (await p.evaluate(() => (window as unknown as { __firstWindow: Pose }).__firstWindow))!;
       const panel = (await p.locator('#online-world-grid').boundingBox())!;
       const dot = Math.abs(lastMenu.q.reduce((sum, x, i) => sum + x * firstWindow.q[i]!, 0));
       // The frame starts where the menu's was and has made at most one small step of its journey to
@@ -256,7 +274,9 @@ try {
       continue;
     }
     check(`[${tag}] the window title is THE PLANET`, (await p.locator('#online-world-title').textContent()) === 'THE PLANET');
-    check(`[${tag}] the flying-in opening is under way or done`, first.flying || first.zoom > 2, `zoom ${first.zoom.toFixed(2)}`);
+    // "Done" is the tile size the opening lands on (asserted next), not a zoom number: on a wide screen
+    // the same 40px tiles are a zoom below 2, and a slow machine has already landed when this reads.
+    check(`[${tag}] the flying-in opening is under way or done`, first.flying || first.tilePx >= 40, `flying ${first.flying}, zoom ${first.zoom.toFixed(2)}, ${first.tilePx.toFixed(1)}px tiles`);
     await settled(p);
     let s = (await planet(p))!;
     check(`[${tag}] a 5,762-tile planet, opening at a tappable tile size`, s.cells === 5762 && s.tilePx >= 40 && s.tilePx <= 48, `${s.tilePx.toFixed(1)}px`);
@@ -534,8 +554,16 @@ try {
       for (let i = 0; i < 12; i++) { await p.mouse.wheel(0, -600); await p.waitForTimeout(30); }
       await settled(p).catch(() => undefined);
       const closest = (await planet(p))!.tilePx;
-      // One native gesture: separate host round-trips can turn 60ms into >320ms on software GL.
-      await p.mouse.dblclick(cx, cy, { delay: 60 });
+      // The two taps carry their own times, as a real mouse's do (the planet reads `event.timeStamp`).
+      // Without them the harness stamps each event when the page gets round to it: on software GL at
+      // 1440x1000 a frame is a third of a second, and a 60ms double tap arrived as two taps 480ms apart.
+      const input = await context.newCDPSession(p);
+      const began = Date.now() / 1000 - 1;
+      const mouse = (type: 'mousePressed' | 'mouseReleased', at: number, clickCount: number) => input.send('Input.dispatchMouseEvent',
+        { type, x: cx, y: cy, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount, timestamp: began + at });
+      await mouse('mousePressed', 0, 1); await mouse('mouseReleased', .06, 1);
+      await mouse('mousePressed', .12, 2); await mouse('mouseReleased', .18, 2);
+      await input.detach();
       await settled(p).catch(() => undefined);
       const after = (await planet(p))!.tilePx;
       check(`[${tag}] fully zoomed in, a double tap zooms back out`, closest > 70 && after < closest * .8, `${closest.toFixed(0)}px -> ${after.toFixed(0)}px tiles`);
