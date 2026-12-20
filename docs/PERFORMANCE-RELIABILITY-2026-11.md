@@ -3137,3 +3137,10 @@ rest (14 frames, about 120 ms, once), which is the recorded cost of going to sle
 the game. For the records: judge idle by frames (0), script and style, and by windows 2 and 3; a
 first window of 46-54 with script and style at the low reading is this measuring effect.
 
+**The offline soak on this work** (`performance-offline-soak`, six games against the bot, 390x844,
+heap after a forced collection at the end of each game): 13.30 / 14.12 / 14.31 / 14.47 / 14.71 /
+14.87 MB, no page errors (15 December record: 13.04 / 13.85 / 14.05 / 14.22 / 14.42 / 14.59). The
+slope from game 2 to game 6 is 0.19 MB a game, as it was (0.185). Nodes at the ends of the games
+3,954 / 4,147 / 4,157 / 4,331 / 4,162 / 4,145 and listeners 665 / 680 / 690 / 701 / 668 / 678: both
+come back down, so nothing in the page's tree piles up; 4 documents throughout.
+
