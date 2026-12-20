@@ -78,8 +78,9 @@ export const listenerBag = () => {
 const classes = (node: FakeEl): string[] => node.className.split(/\s+/).filter(Boolean);
 const syncClass = (node: FakeEl, names: Set<string>) => { node.className = [...names].join(' '); };
 
-/** Supports `#id`, `.class`, `tag`, `[data-x]`, `[data-x="v"]`, `tag.class`, `.class[data-x="v"]`. */
+/** Supports `#id`, `.class`, `tag`, `[data-x]`, `[data-x="v"]`, `tag.class`, `.class[data-x="v"]`, and `a, b` lists of those. */
 export const matches = (node: FakeEl, selector: string): boolean => {
+  if (selector.includes(',')) return selector.split(',').some((one) => matches(node, one));
   const raw = selector.trim();
   const id = /^#([\w-]+)$/.exec(raw);
   if (id) return node.id === id[1];
