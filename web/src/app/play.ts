@@ -60,6 +60,7 @@ import type { SkinUnlockController } from '../player/skin-unlock.js';
 import { isStarterRitualPlaying } from '../player/starter-ritual.js';
 import type { BoardView } from '../ui/board.js';
 import { askAdvice, askBot } from '../ui/botClient.js';
+import { anim } from '../ui/effects.js';
 import type { ScreenName } from '../ui/screen-motion.js';
 import { skinsAllOwned } from '../ui/skinChoice.js';
 import { vibrate } from '../ui/sound.js';
@@ -88,7 +89,6 @@ export type PlayHooks = {
   readonly displaySteps: WeakMap<Step, DisplayEvent>;
   dragThrowFrom: DOMRect | null;
   draw: DrawUi;
-  readonly drawFlipCue: () => void;
   readonly epoch: number;
   readonly fastForward: () => void;
   /** The animation run is paused / is playing (app/anim-player.ts). */
@@ -180,7 +180,7 @@ export type PlayHooks = {
 
 export function mountPlay(app: PlayHooks) {
   const {
-    armRevealWatchdog, board, caption, displaySteps, drawFlipCue, fastForward, hiddenCards,
+    armRevealWatchdog, board, caption, displaySteps, fastForward, hiddenCards,
     holdThrowSwell, idle, lessonActive, lessonOpponentCueOwnsDisplay, markMoment, noteActivity,
     noteInstallFinished, outcomeSteps, paintDraw, pill, playThrough, prefetchFinishBalance, pump,
     refillTicketShelf, rememberCardRects, removedTiles, render, renderHud, revealWaitNotice, save,
@@ -588,6 +588,23 @@ export function mountPlay(app: PlayHooks) {
       }
     }
     return true;
+  }
+
+  /**
+   * Online Draw: the card is decided by the server, so the tap would otherwise wait with no feedback.
+   * A card-back flip started on the tap itself makes that wait read as intentional; the real card
+   * still arrives with the normal draw animation when the response lands. Skipped for Reduce motion
+   * and the Skip speed, like every other movement.
+   */
+  function drawFlipCue(): void {
+    if (app.settings.reduceMotion || app.settings.speed === 'skip') return;
+    const back = $('deck').querySelector<HTMLElement>('.pile-card');
+    if (!back) return;
+    anim(back, [
+      { transform: 'rotateY(0deg)' },
+      { transform: 'rotateY(-180deg)' },
+      { transform: 'rotateY(-360deg)' },
+    ], { duration: 560, easing: 'cubic-bezier(.3,.7,.3,1)', transformOrigin: 'center' } as KeyframeAnimationOptions);
   }
 
   /** Online: Draw commits, Grow drafts locally, Throw sends the batch. */

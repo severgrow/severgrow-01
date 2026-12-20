@@ -127,7 +127,7 @@ mountPressedKey();
 mountEveningWarmth();
 branding?.mountBranding();
 const defaultArt = defaultArtLoad ? await defaultArtLoad : null;
-import { anim, createEffects } from './ui/effects.js';
+import { createEffects } from './ui/effects.js';
 import { fillIcons } from './ui/icons.js';
 import { onPhotosReady } from './ui/photo.js';
 import { Sound, setHapticsGate, soundRemoved, soundTestMode } from './ui/sound.js';
@@ -179,6 +179,7 @@ import { mountCameraFit } from './app/camera-fit.js';
 import { mountPlay } from './app/play.js';
 import { mountResult } from './app/result.js';
 import { mountRestart } from './app/restart.js';
+import { mountRevealGate, onlineGateShut, onlineReveal } from './app/reveal-gate.js';
 import { mountBloomStart } from './app/bloom-start.js';
 import { mountOnlineBoot } from './app/online-boot.js';
 import { warmOnlineCode } from './app/online-code.js';
@@ -328,42 +329,8 @@ let revealProgress = 0;
  * and a discard) has almost no steps; without this it would swap the board in one frame.
  */
 const MIN_LIVE_REVEAL_MS = PINNED.liveReveal;
-/** An enemy turn is on screen right now: every input entry point must refuse until it drains. */
-const onlineReveal = (): boolean => isOnlineDuel() && getOnlineSession()?.isRevealing === true;
-/**
- * The match is over on the server. A TERMINAL status outranks the reveal gate everywhere: an
- * animation may never withhold the end screen or refuse a tap once the duel has been decided
- * (that is how the losing device used to sit on the board while the winner already had their
- * screen).
- */
-const onlineTerminal = (): boolean => isOnlineDuel() && getOnlineSession()?.finished === true;
-/** The one gate every input entry point reads: shut for a live enemy turn, open once decided. */
-const onlineGateShut = (): boolean => onlineReveal() && !onlineTerminal();
-/** Says, calmly and at most once every 1.5s, why a tap did nothing while the enemy turn plays. */
-let revealNoticeAt = 0;
-const revealWaitNotice = () => {
-  const now = Date.now();
-  if (now - revealNoticeAt < 1500) return;
-  revealNoticeAt = now;
-  caption(ONLINE.statusRevealWait, null, 'info');
-};
-
-/**
- * Online Draw: the card is decided by the server, so the tap would otherwise wait with no feedback.
- * A card-back flip started on the tap itself makes that wait read as intentional; the real card
- * still arrives with the normal draw animation when the response lands. Skipped for Reduce motion
- * and the Skip speed, like every other movement.
- */
-function drawFlipCue(): void {
-  if (settings.reduceMotion || settings.speed === 'skip') return;
-  const back = $('deck').querySelector<HTMLElement>('.pile-card');
-  if (!back) return;
-  anim(back, [
-    { transform: 'rotateY(0deg)' },
-    { transform: 'rotateY(-180deg)' },
-    { transform: 'rotateY(-360deg)' },
-  ], { duration: 560, easing: 'cubic-bezier(.3,.7,.3,1)', transformOrigin: 'center' } as KeyframeAnimationOptions);
-}
+// The online reveal gate and its "why did my tap do nothing" notice (app/reveal-gate.ts).
+const { revealWaitNotice } = mountRevealGate({ caption: (...a) => caption(...a) });
 
 // ---------- game state ----------
 
@@ -1017,7 +984,7 @@ const {
   paintOnlineHudFromSession, posKey, scheduleBot, currentMatchLabel,
 } = mountPlay({
   get pact() { return pact; },
-  board, caption, displaySteps, drawFlipCue, hiddenCards, noteActivity, noteInstallFinished,
+  board, caption, displaySteps, hiddenCards, noteActivity, noteInstallFinished,
   outcomeSteps, pill, refillTicketShelf, removedTiles, revealWaitNotice, save, settleSeedsForCard: (...a) => settleSeedsForCard(...a),
   sound, syncAccountLevel, syncTurnRim, timeScale, tutorialAfterPlay, writeDifficultyStep,
   armRevealWatchdog: (...a) => armRevealWatchdog(...a),
