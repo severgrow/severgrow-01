@@ -1786,8 +1786,18 @@ try {
     await rp.locator('.st-card .st-phone-open').first().click();
     const picking = await now(rp);
     check(!picking.clip.open && (await rp.locator('.st-card.picked').count()) === 1 && (await rp.textContent('.st-batch .primary')) === 'Export 1 as one ZIP', 'while selecting, a tap on a clip chooses it instead of opening it');
+    // THE CIRCLES ARE MEASURED ONCE THEIR CLIPS HAVE LANDED. The clips are dealt into the gallery
+    // with a small grow; on a loaded machine this read arrived mid-deal and saw circles a few
+    // per cent under their size (2026-12-20, once in two runs here). Wait for every one-shot
+    // animation that carries a circle, for at most four seconds, then measure as before.
+    await rp.evaluate(() => {
+      const wraps = [...document.querySelectorAll('.st-pick-wrap')];
+      const carrying = document.getAnimations().filter((a) => { const t = (a.effect as KeyframeEffect | null)?.target;
+        return !!t && wraps.some((w) => t.contains(w)) && Number.isFinite(a.effect?.getComputedTiming().iterations ?? Infinity); });
+      return Promise.race([Promise.all(carrying.map((a) => a.finished.catch(() => undefined))), new Promise((done) => setTimeout(done, 4000))]).then(() => undefined);
+    });
     const circles = await rp.locator('.st-pick-wrap').evaluateAll((ws) => ws.map((w) => { const r = w.getBoundingClientRect(); return Math.min(r.width, r.height); }));
-    check(circles.every((c) => c >= 43.5), 'and each circle is a finger wide');
+    check(circles.every((c) => c >= 43.5), `and each circle is a finger wide (${circles.map((c) => c.toFixed(1)).join(' ')})`);
     await rp.click('.st-select-key');
     check((await rp.locator('.st-card.picked').count()) === 0 && (await rp.locator('.st-batch').isHidden()) && !(await now(rp)).selecting, '"Done" leaves the mode and clears the choice');
     check((await rp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) === 0, 'nothing scrolls sideways');

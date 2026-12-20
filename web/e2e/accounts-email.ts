@@ -8,6 +8,8 @@ import type { AddressInfo } from 'node:net';
 import { chromium, webkit } from 'playwright-core';
 import { preview } from 'vite';
 import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
+import { SCREEN_GROW } from '../src/ui/screen-grow.js';
+import { RECORDER, centre, stillPoint, takeGrows } from './helpers/grow-recorder.js';
 import { createHttpServer } from '../../server/src/http.js';
 import { MatchService } from '../../server/src/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
@@ -73,6 +75,7 @@ try {
   await context.addInitScript(({guest})=>{
     if(!localStorage.getItem('futa05:severgrow.duel.identity.v1')) localStorage.setItem('futa05:severgrow.duel.identity.v1',JSON.stringify({token:guest.token,playerId:guest.player.id,displayName:guest.player.displayName,kind:'guest'}));
   },{guest});
+  await context.addInitScript(RECORDER);
   const page=await context.newPage();page.setDefaultTimeout(15000);await page.goto(origin);await page.waitForSelector('#menu-login[data-owned="1"]');
   // THE BACKDROP FADES WITH THE SHEET (0.9 polish, 2026-12-04): opening and closing the sign-in sheet
   // fades its dark backdrop instead of switching it in one frame; it is hidden once the fade ends.
@@ -90,6 +93,30 @@ try {
   const fadesOut=!backdrop.error&&!backdrop.closing.hidden&&backdrop.closing.fading&&backdrop.closed&&backdrop.panelClosed;
   check(`the sign-in backdrop fades in with the sheet${fadesIn?'':` ${JSON.stringify(backdrop)}`}`,fadesIn);
   check(`…and fades out with it, then hides${fadesOut?'':` ${JSON.stringify(backdrop)}`}`,fadesOut);
+  // THE SIGN-IN SHEET GROWS OUT OF THE KEY THAT OPENED IT, AND FOLDS BACK INTO IT (ui/key-grow.ts).
+  // Measured here because this is the suite where a signed-out press opens a sheet; it is also the
+  // case arithmetic alone gets wrong: the sheet is centred with its own transform. Where it grows
+  // from is read out of the game's own animation (helpers/grow-recorder.ts).
+  {
+    await page.waitForTimeout(400);await takeGrows(page);
+    const kb=(await page.locator('#menu-login').boundingBox())!;const key=centre({x:kb.x,y:kb.y,w:kb.width,h:kb.height});
+    await page.locator('#menu-login').tap();await page.waitForSelector('#acct-email:not([hidden])');
+    const arrived=(await takeGrows(page)).filter((g)=>g.entering&&g.id==='acct-email');
+    const at=arrived.length===1?stillPoint(arrived[0]!):null;
+    const from=at?`scale ${at.scale.toFixed(4)}; key ${key.x.toFixed(1)}, ${key.y.toFixed(1)}; still point ${at.x.toFixed(1)}, ${at.y.toFixed(1)}`:`${arrived.length} grow(s)`;
+    check(`the sign-in sheet grows once, at ${SCREEN_GROW} of its size, out of the SIGN IN key (${from})`,
+      !!at&&arrived[0]!.mark==='1'&&Math.abs(at.scale-SCREEN_GROW)<0.003&&Math.hypot(at.x-key.x,at.y-key.y)<=1.5);
+    await page.waitForTimeout(450);
+    await page.touchscreen.tap(8,8); // a press beside the sheet closes it
+    await page.waitForSelector('#acct-email',{state:'hidden'});
+    const left=(await takeGrows(page)).filter((g)=>!g.entering&&g.id==='acct-email');
+    const to=left.length===1?stillPoint(left[0]!):null;
+    check(`…and folds back into the same key (${to?`still point ${to.x.toFixed(1)}, ${to.y.toFixed(1)}`:`${left.length} fold(s)`})`,
+      !!to&&Math.hypot(to.x-key.x,to.y-key.y)<=1.5);
+    await page.waitForTimeout(120);
+    const after=await page.evaluate(()=>{const el=document.getElementById('acct-email')!;return{mark:el.dataset.grow??null,origin:el.style.transformOrigin,anims:el.getAnimations().length,inert:el.hasAttribute('inert')};});
+    check(`closed, nothing of the grow is left on the sheet (${JSON.stringify(after)})`,after.mark===null&&after.origin===''&&after.anims===0&&!after.inert);
+  }
   await page.click('#menu-login');await page.waitForSelector('#acct-email:not([hidden])');
   check('email-only project exposes account creation without Google',await page.locator('#acct-email').isVisible()&&!(await page.locator('[data-acct="email-google"]').isVisible()));
   await page.fill('#acct-email-address','test@example.com');await page.click('[data-acct="email-submit"]');await page.waitForSelector('#acct-email-code:not([hidden]):not(:disabled)');
