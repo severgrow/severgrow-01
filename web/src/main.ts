@@ -47,7 +47,6 @@ import { mountHiddenPause } from './ui/hidden-pause.js';
 import { mountIdleSleep } from './ui/idle-sleep.js';
 import { mountViewportGuard } from './ui/viewport-guard.js';
 import { mountSheetHeadGlass } from './ui/sheet-head-glass.js';
-import { timingEnabled, timingLog } from './logic/timing.js';
 import { PINNED, motionAllowed } from './logic/motion.js';
 import { interfaceMotionAllowed } from './ui/interface-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
@@ -183,6 +182,7 @@ import { mountBloomStart } from './app/bloom-start.js';
 import { mountOnlineBoot } from './app/online-boot.js';
 import { warmOnlineCode } from './app/online-code.js';
 import { mountTestHook } from './app/test-hook.js';
+import { mountTimingReadout } from './app/timing-readout.js';
 import { mountEnhancements } from './app/enhancements.js';
 import { askForNewerWorker, serviceWorkerAllowed } from './platform/platform.js';
 import { isAppShell } from './platform/platform.js';
@@ -191,7 +191,7 @@ import { mountBackClosesSheet } from './platform/back-closes-sheet.js';
 import { mountAppBack } from './platform/app-back.js';
 import { mountDealtKeys } from './ui/dealt-keys.js';
 import { mountPressedKey } from './ui/key-grow.js';
-import { mountSpeedWatch, speedLine, startSpeedReports } from './platform/speed-watch.js';
+import { mountSpeedWatch, startSpeedReports } from './platform/speed-watch.js';
 import { mountWakeLock } from './platform/wake-lock.js';
 import { mountLaunchShortcuts } from './app/launch-shortcuts.js';
 import { mountYourMovePush } from './platform/your-move-push.js';
@@ -2431,26 +2431,8 @@ window.addEventListener('pagehide', () => {
   tutorialGate?.clear();
 });
 
-// `?debug=timing`: a small on-screen readout of the same trace the harness reads from `window`.
-// It is the only UI the trace has; it never touches the game and never renders without the flag.
-if (timingEnabled()) {
-  const box = document.createElement('pre');
-  box.id = 'timing-readout';
-  box.style.cssText = [
-    'position:fixed', 'left:6px', 'bottom:6px', 'z-index:80', 'margin:0', 'padding:6px 8px',
-    'max-width:min(94vw,560px)', 'max-height:38vh', 'overflow:hidden', 'pointer-events:none',
-    'font:11px/1.35 ui-monospace,monospace', 'color:#d9f2c8', 'background:rgba(4,8,6,.82)',
-    'border-radius:8px', 'white-space:pre-wrap',
-  ].join(';');
-  document.body.appendChild(box);
-  const renderReadout = () => {
-    const all = timingLog();
-    const lines = all.slice(-16).map((m) => `${m.t.toFixed(0).padStart(7)}ms  ${m.ev}${m.d ? '  ' + JSON.stringify(m.d) : ''}`);
-    box.textContent = `${speedLine()}\ntiming (${all.length} marks)\n${lines.join('\n')}`;
-    window.setTimeout(renderReadout, 250);
-  };
-  renderReadout();
-}
+// `?debug=timing`: the trace's small on-screen readout (app/timing-readout.ts).
+mountTimingReadout();
 
 // Beta feedback (docs/BETA.md): Report a problem, crash reports, the #beta tester guide. Read-only.
 void import('./feedback/mount.js').then((f) => f.mountFeedback()).catch(() => undefined);
