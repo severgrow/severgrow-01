@@ -115,7 +115,6 @@ export type PlayHooks = {
   lessonEscalated: boolean;
   lessonHelloNow: PowerKind | null;
   lessonHelloTimer: number;
-  lessonInstallTimer: number;
   lessonMastery: Mastery;
   readonly lessonNow: Lesson | null;
   readonly lessonOpponentCueOwnsDisplay: () => boolean;
@@ -187,6 +186,8 @@ export function mountPlay(app: PlayHooks) {
     saveCampaignProgress, saveLessonMastery, settleSeedsForCard, sound, syncAccountLevel,
     syncSessionFromOnline, syncTurnRim, timeScale, tutorialAfterPlay, wait, writeDifficultyStep,
   } = app;
+  // State that only this module uses (it was main.ts's; nothing else read or wrote it).
+  let lessonInstallTimer = 0;
 
   // ---------- the coach ----------
 
@@ -474,9 +475,9 @@ export function mountPlay(app: PlayHooks) {
   }
 
   function drainInstallInvite() {
-    if (!app.pendingLessonInstallOutcomes.length || app.lessonInstallTimer) return;
-    app.lessonInstallTimer = window.setTimeout(() => {
-      app.lessonInstallTimer = 0;
+    if (!app.pendingLessonInstallOutcomes.length || lessonInstallTimer) return;
+    lessonInstallTimer = window.setTimeout(() => {
+      lessonInstallTimer = 0;
       // Moving straight into another screen leaves the invitation for the next return.
       if (app.route !== 'menu' || app.openSheet || !$('game').hidden || !$('gameover').hidden) return;
       for (const outcome of app.pendingLessonInstallOutcomes.splice(0)) app.installPrompt.noteFinished(outcome);

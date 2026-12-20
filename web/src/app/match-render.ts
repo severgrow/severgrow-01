@@ -94,9 +94,7 @@ export type MatchRenderHooks = {
   readonly idle: () => Promise<void>;
   readonly inspectKey: string | null;
   lastAmbBoard: State['board'] | null;
-  lastAmbKey: string;
   lastBoard: unknown;
-  lastOverlay: string;
   readonly LESSON_REPEAT_LABEL: string;
   readonly lessonActive: () => Lesson | null;
   readonly lessonBreath: ReturnType<typeof import('../player/lesson-breath.js').mountLessonBreath> | null;
@@ -155,6 +153,9 @@ export function mountMatchRender(app: MatchRenderHooks) {
     showScreen, sound, startGame, syncTutorialGate, tutorialAssistBloom, tutorialNext, tutorialPrevious,
     finePointer,
   } = app;
+  // State that only this module uses (it was main.ts's; nothing else read or wrote it).
+  let lastOverlay = '';
+  let lastAmbKey = '';
 
   /** The moment, summarised for the hint line (overhaul item 13; the wording lives in logic/hint.ts). */
   function hintCtx(v: View): HintCtx {
@@ -315,10 +316,10 @@ export function mountMatchRender(app: MatchRenderHooks) {
     }
     // Redraw the board only when something on it changed (cheaper on older phones).
     const key = JSON.stringify({ ...o, targets: o.targets ? [...o.targets] : null });
-    if (app.queue.board !== app.lastBoard || key !== app.lastOverlay) {
+    if (app.queue.board !== app.lastBoard || key !== lastOverlay) {
       board.render(app.queue.board, o);
       app.lastBoard = app.queue.board;
-      app.lastOverlay = key;
+      lastOverlay = key;
     }
     syncAmbient(v);
     document.getElementById('tool-weak')?.setAttribute('aria-pressed', String(app.settings.weakSpots));
@@ -411,9 +412,9 @@ export function mountMatchRender(app: MatchRenderHooks) {
    */
   function syncAmbient(v: View) {
     const ambKey = busy() || backdropHeld() ? 'quiet' : `${app.settings.effects}|${app.settings.reduceMotion}`;
-    if (app.queue.board !== app.lastAmbBoard || ambKey !== app.lastAmbKey) {
+    if (app.queue.board !== app.lastAmbBoard || ambKey !== lastAmbKey) {
       app.lastAmbBoard = app.queue.board;
-      app.lastAmbKey = ambKey;
+      lastAmbKey = ambKey;
       board.ambient(busy() || backdropHeld() ? null : ambientPlan({ board: app.queue.board, terrain: v.terrain, config: v.config, me: HUMAN, effects: app.settings.effects, reduceMotion: app.settings.reduceMotion }));
     }
   }

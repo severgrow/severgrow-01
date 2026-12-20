@@ -89,7 +89,6 @@ export type FinishHooks = {
   readonly noteActivity: (name: ActivityName) => void;
   readonly noteInstallFinished: (outcome: "won" | "lost" | "draw") => void;
   readonly onlineLobbyCtl: OnlineLobbyCtl | null;
-  onlineResultNoted: string | null;
   readonly paused: boolean;
   readonly PLATE_SCALE: 0.985;
   readonly presentResult: (go: HTMLElement, wasHidden: boolean) => void;
@@ -115,6 +114,9 @@ export function mountFinish(app: FinishHooks) {
     MOTION_SINK, motionOn, noteActivity, noteInstallFinished, PLATE_SCALE, presentResult, render, sound,
     syncVeil, theme, timeScale,
   } = app;
+  // State that only this module uses (it was main.ts's; nothing else read or wrote it).
+  /** The online match whose result has already been counted for the install invitation (once each). */
+  let onlineResultNoted: string | null = null;
 
   function syncGoExtras() {
     const extras = [...document.querySelectorAll<HTMLElement>('#gameover [data-go-extra]')];
@@ -815,8 +817,8 @@ export function mountFinish(app: FinishHooks) {
       // Count this ONLINE finish for the install invitation too — an online-only player must reach
       // the trigger. Once per match: the finish screen re-renders, so the match id is the guard.
       const matchId = snapshot.matchId;
-      if (app.onlineResultNoted !== matchId) {
-        app.onlineResultNoted = matchId;
+      if (onlineResultNoted !== matchId) {
+        onlineResultNoted = matchId;
         noteInstallFinished(won ? 'won' : draw ? 'draw' : 'lost');
       }
       $('go-title').textContent = info.title;

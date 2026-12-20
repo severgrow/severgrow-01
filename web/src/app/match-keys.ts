@@ -74,7 +74,6 @@ export type MatchKeysHooks = {
   coachWhyOpen: boolean;
   readonly currentAdvice: () => Advice | null;
   dragHoverKey: string | null;
-  dragInv: DOMMatrix | null;
   dragSel: Sel | null;
   draw: DrawUi;
   readonly DRAW0: DrawUi;
@@ -152,6 +151,8 @@ export function mountMatchKeys(app: MatchKeysHooks) {
     showScreen, sound, startBlitzMatch, startCampaignLevel, startGame, tearDownOnlineDuel, timeScale,
     toggleLessonRepeat, trySkipBloomToThrow, undoMove,
   } = app;
+  // State that only this module uses (it was main.ts's; nothing else read or wrote it).
+  let dragInv: DOMMatrix | null = null;
 
   // ---------- drag layer (an extra path on top of the taps) ----------
   // A drag only ever plays an action the engine already lists as legal, so it can never fire
@@ -164,7 +165,7 @@ export function mountMatchKeys(app: MatchKeysHooks) {
     view: () => app.session?.view ?? null,
     legal: () => (app.session && myTurn() && !busy() ? app.session.legal : []),
     sel: () => app.session?.sel ?? EMPTY_SEL,
-    keyAt: (x, y) => board.keyAtClient(x, y, app.dragInv),
+    keyAt: (x, y) => board.keyAtClient(x, y, dragInv),
     pointOf: (key) => {
       const p = board.screenPoint(key);
       return { x: p.x, y: p.y };
@@ -278,10 +279,10 @@ export function mountMatchKeys(app: MatchKeysHooks) {
     },
     onDragBegin: () => {
       // Measure the screen-to-board matrix once per drag, not once per pointer move.
-      app.dragInv = board.screenCTMInverse();
+      dragInv = board.screenCTMInverse();
     },
     onDragEnd: () => {
-      app.dragInv = null;
+      dragInv = null;
       app.dragHoverKey = null;
     },
     onEnterTarget: () => {

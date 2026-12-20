@@ -38,10 +38,6 @@ export type TutorialHooks = {
   readonly campaignResume: () => { level: CampaignLevel; saved: Loaded<CoachProgress>; } | null;
   coach: CoachProgress;
   readonly epoch: number;
-  freePlayBulbArmed: boolean;
-  freePlayBulbBlinking: boolean;
-  freePlayBulbBlinkTimer: number;
-  freePlayBulbIdleTimer: number;
   gameDifficulty: DifficultyId | null;
   gameLevel: BotLevel;
   readonly glassSurface: GlassSurface | null;
@@ -63,9 +59,7 @@ export type TutorialHooks = {
   tutorialDisplayKey: string;
   readonly tutorialFreePlayActive: () => boolean;
   readonly tutorialGate: TutorialGate | null;
-  tutorialIdleTimer: number;
   tutorialLookTapCleanup: (() => void) | null;
-  tutorialPraiseTimer: number;
   tutorialReplay: boolean;
   tutorialRoutineThrowKey: string;
   tutorialStatus: string | null;
@@ -80,14 +74,22 @@ export function mountTutorial(app: TutorialHooks) {
     releaseThrowSwell, render, save, sheet, showScreen, startCampaignLevel, timeScale,
     TUTORIAL_PRAISE_IDS, tutorialFreePlayActive, undoMove,
   } = app;
+  // State that only this module uses (it was main.ts's; nothing else read or wrote it).
+  /** Free-play Match Intel bulb: idle 6s → blink 3s (separate from LED turn cues). */
+  let freePlayBulbIdleTimer = 0;
+  let freePlayBulbBlinkTimer = 0;
+  let freePlayBulbArmed = false;
+  let freePlayBulbBlinking = false;
+  let tutorialIdleTimer = 0;
+  let tutorialPraiseTimer = 0;
 
   function clearFreePlayBulbNudge() {
-    clearTimeout(app.freePlayBulbIdleTimer);
-    clearTimeout(app.freePlayBulbBlinkTimer);
-    app.freePlayBulbIdleTimer = 0;
-    app.freePlayBulbBlinkTimer = 0;
-    app.freePlayBulbArmed = false;
-    app.freePlayBulbBlinking = false;
+    clearTimeout(freePlayBulbIdleTimer);
+    clearTimeout(freePlayBulbBlinkTimer);
+    freePlayBulbIdleTimer = 0;
+    freePlayBulbBlinkTimer = 0;
+    freePlayBulbArmed = false;
+    freePlayBulbBlinking = false;
     document.getElementById('futa04-help-button')?.classList.remove('free-play-bulb-blink');
   }
 
@@ -103,10 +105,10 @@ export function mountTutorial(app: TutorialHooks) {
       clearFreePlayBulbNudge();
       return;
     }
-    if (app.freePlayBulbArmed || app.freePlayBulbBlinking) return;
-    app.freePlayBulbArmed = true;
-    app.freePlayBulbIdleTimer = window.setTimeout(() => {
-      app.freePlayBulbArmed = false;
+    if (freePlayBulbArmed || freePlayBulbBlinking) return;
+    freePlayBulbArmed = true;
+    freePlayBulbIdleTimer = window.setTimeout(() => {
+      freePlayBulbArmed = false;
       if (!tutorialFreePlayActive() || !app.session || !myTurn() || busy()) return;
       if (document.documentElement.classList.contains('futa04-move-active')) return;
       const btn = document.getElementById('futa04-help-button');
@@ -114,11 +116,11 @@ export function mountTutorial(app: TutorialHooks) {
         syncFreePlayBulbNudge();
         return;
       }
-      app.freePlayBulbBlinking = true;
+      freePlayBulbBlinking = true;
       btn.classList.add('free-play-bulb-blink');
-      app.freePlayBulbBlinkTimer = window.setTimeout(() => {
+      freePlayBulbBlinkTimer = window.setTimeout(() => {
         btn.classList.remove('free-play-bulb-blink');
-        app.freePlayBulbBlinking = false;
+        freePlayBulbBlinking = false;
         syncFreePlayBulbNudge();
       }, 3000);
     }, 6000);
@@ -133,8 +135,8 @@ export function mountTutorial(app: TutorialHooks) {
 
   function clearTutorialTimers() {
     app.tutorialRoutineThrowKey = '';
-    clearTimeout(app.tutorialIdleTimer);
-    clearTimeout(app.tutorialPraiseTimer);
+    clearTimeout(tutorialIdleTimer);
+    clearTimeout(tutorialPraiseTimer);
     clearFreePlayBulbNudge();
     app.tutorialStatus = null;
     app.tutorialTargetSelector = '';
@@ -528,10 +530,10 @@ export function mountTutorial(app: TutorialHooks) {
   }
 
   function armTutorialIdle() {
-    clearTimeout(app.tutorialIdleTimer);
+    clearTimeout(tutorialIdleTimer);
     app.glassSurface?.setIdleHard?.(false);
     if (!app.coach.tutorial) return;
-    app.tutorialIdleTimer = window.setTimeout(() => {
+    tutorialIdleTimer = window.setTimeout(() => {
       if (!app.coach.tutorial) return;
       app.glassSurface?.setIdleHard?.(true);
       app.tutorialDisplayKey = '';
@@ -558,17 +560,17 @@ export function mountTutorial(app: TutorialHooks) {
     if (lesson.action === 'Opponent') {
       if (by !== BOT || (p.after.actor !== HUMAN && p.after.phase !== 'GAME_OVER')) return;
     } else if (by !== HUMAN || !tutorialAccepts(lesson, p.action, p.before)) return;
-    clearTimeout(app.tutorialIdleTimer);
+    clearTimeout(tutorialIdleTimer);
     const doPraise = TUTORIAL_PRAISE_IDS.has(lesson.id);
     app.tutorialStatus = doPraise ? tutorialFeedback('praise', lesson) : null;
     app.tutorialDisplayKey = '';
-    clearTimeout(app.tutorialPraiseTimer);
+    clearTimeout(tutorialPraiseTimer);
     const advance = () => {
       app.tutorialStatus = null;
       tutorialAdvanceStep();
       render();
     };
-    if (doPraise) app.tutorialPraiseTimer = window.setTimeout(advance, 600);
+    if (doPraise) tutorialPraiseTimer = window.setTimeout(advance, 600);
     else advance();
   }
   return {

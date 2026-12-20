@@ -319,13 +319,6 @@ let tutorialGate: TutorialGate | null = null;
 let intelState: State | null = null;
 let tutorialDisplayKey = '';
 let tutorialTransitionPending = false;
-/** Free-play Match Intel bulb: idle 6s → blink 3s (separate from LED turn cues). */
-let freePlayBulbIdleTimer = 0;
-let freePlayBulbBlinkTimer = 0;
-let freePlayBulbArmed = false;
-let freePlayBulbBlinking = false;
-let tutorialIdleTimer = 0;
-let tutorialPraiseTimer = 0;
 let tutorialStatus: string | null = null;
 let tutorialTargetSelector = '';
 let tutorialLookTapCleanup: (() => void) | null = null;
@@ -364,8 +357,6 @@ let inspectKey: string | null = null;
 let focusKey: string | null = null;
 let showOpps = false;
 let gameOverDismissed = false;
-/** The online match whose result has already been counted for the install invitation (once each). */
-let onlineResultNoted: string | null = null;
 let botBusy = false;
 let epoch = 0;
 let pumping = false;
@@ -856,10 +847,6 @@ const {
   get campaignReplay() { return campaignReplay; }, set campaignReplay(v) { campaignReplay = v; },
   get coach() { return coach; }, set coach(v) { coach = v; },
   get epoch() { return epoch; },
-  get freePlayBulbArmed() { return freePlayBulbArmed; }, set freePlayBulbArmed(v) { freePlayBulbArmed = v; },
-  get freePlayBulbBlinking() { return freePlayBulbBlinking; }, set freePlayBulbBlinking(v) { freePlayBulbBlinking = v; },
-  get freePlayBulbBlinkTimer() { return freePlayBulbBlinkTimer; }, set freePlayBulbBlinkTimer(v) { freePlayBulbBlinkTimer = v; },
-  get freePlayBulbIdleTimer() { return freePlayBulbIdleTimer; }, set freePlayBulbIdleTimer(v) { freePlayBulbIdleTimer = v; },
   get gameDifficulty() { return gameDifficulty; }, set gameDifficulty(v) { gameDifficulty = v; },
   get gameLevel() { return gameLevel; }, set gameLevel(v) { gameLevel = v; },
   get glassSurface() { return glassSurface; },
@@ -870,9 +857,7 @@ const {
   get tipOpen() { return tipOpen; }, set tipOpen(v) { tipOpen = v; },
   get tutorialDisplayKey() { return tutorialDisplayKey; }, set tutorialDisplayKey(v) { tutorialDisplayKey = v; },
   get tutorialGate() { return tutorialGate; },
-  get tutorialIdleTimer() { return tutorialIdleTimer; }, set tutorialIdleTimer(v) { tutorialIdleTimer = v; },
   get tutorialLookTapCleanup() { return tutorialLookTapCleanup; }, set tutorialLookTapCleanup(v) { tutorialLookTapCleanup = v; },
-  get tutorialPraiseTimer() { return tutorialPraiseTimer; }, set tutorialPraiseTimer(v) { tutorialPraiseTimer = v; },
   get tutorialReplay() { return tutorialReplay; }, set tutorialReplay(v) { tutorialReplay = v; },
   get tutorialRoutineThrowKey() { return tutorialRoutineThrowKey; }, set tutorialRoutineThrowKey(v) { tutorialRoutineThrowKey = v; },
   get tutorialStatus() { return tutorialStatus; }, set tutorialStatus(v) { tutorialStatus = v; },
@@ -914,8 +899,6 @@ let quickShow: Beats | null = null;
 /** The Lab's "Watch a game": the level playing my seat and the pause after each move (null: I play). */
 let watching: { level: Level; pause: number } | null = null;
 let thinking = false;
-/** Which side the header capsule last showed (for its cross-fade). */
-let lastTurnKey = '';
 /** Whether the ? tip is open. */
 /** The bot level of the game being played (kept with the saved game). */
 /** The bot this match is played against: 1-9, or a rival (10-12) in the late campaign. */
@@ -979,7 +962,6 @@ const {
   get lessonEscalated() { return lessonEscalated; }, set lessonEscalated(v) { lessonEscalated = v; },
   get lessonHelloNow() { return lessonHelloNow; }, set lessonHelloNow(v) { lessonHelloNow = v; },
   get lessonHelloTimer() { return lessonHelloTimer; }, set lessonHelloTimer(v) { lessonHelloTimer = v; },
-  get lessonInstallTimer() { return lessonInstallTimer; }, set lessonInstallTimer(v) { lessonInstallTimer = v; },
   get lessonMastery() { return lessonMastery; }, set lessonMastery(v) { lessonMastery = v; },
   get lessonNow() { return lessonNow; },
   get lessonTierKind() { return lessonTierKind; },
@@ -1051,12 +1033,9 @@ let lessonSeen = new Set<string>();
 let lessonBeatNow: Beat | null = null;
 let lessonShownKey = '';
 let lessonAnswerText = '';
-let lessonAnswerTimer = 0;
 /** Counts every answer given (tests: a new answer, not one still on screen). */
 let lessonAnswerSeq = 0;
 let lessonIdle = false;
-/** The step the idle count was last started for (history length and phase of my turn). */
-let lessonIdleStep = '';
 /** 0 = no idle step, 1 = 6 s WHISPER, 2 = 12 s GUIDE, 3 = 20 s light guide. */
 let lessonIdleStage: 0 | 1 | 2 | 3 = 0;
 /** Two wrong taps on this same step raise the tier for this moment only. */
@@ -1065,7 +1044,6 @@ let lessonEscalated = false;
 /** The tier and action last painted, so a completed action spends the right spotlight budget. */
 let lessonTierShown: LessonTier = 'silent';
 let lessonTierKind: ActionKind | null = null;
-let lessonShownBeatId = '';
 /** A power hello currently on screen: kept visible until the next action, then never again. */
 let lessonHelloNow: PowerKind | null = null;
 let lessonHelloTimer = 0;
@@ -1074,7 +1052,6 @@ let lessonMastery: Mastery = decodeMastery(store.get(LESSON_MASTERY_KEY), LESSON
 let lessonPowerSeen = new Set<PowerKind>(lessonMastery.hellos);
 /** The short stage intro before the board accepts a move. */
 let lessonStageUntil = 0;
-let lessonStageTimer = 0;
 /** True when the opening hand has stopped moving (the first light waits for it). */
 let handSettled = true;
 /** When the explanation on screen appeared: a tap in its first moments is not "tap anywhere". */
@@ -1094,7 +1071,6 @@ let lessonExplainId = '';
  * taught.
  */
 const pendingLessonInstallOutcomes: ('won' | 'lost' | 'draw')[] = [];
-let lessonInstallTimer = 0;
 /** The campaign progress record (level 1 open; a win unlocks the next; a loss removes nothing). */
 let campaignProgress: CampaignProgress = parseProgress(store.get(CAMPAIGN_PROGRESS_KEY));
 // The sets the campaign has given you are read from this one record, live (ui/skinChoice.ts).
@@ -1137,7 +1113,6 @@ const { syncAccountLevel, bootAccountLevel } = mountAccountLevel({
   get shownScreen() { return shownScreen; },
 });
 let lastBoard: unknown = null;
-let lastOverlay = '';
 let coachWhyOpen = false;
 /** The move the coach's arrow is guiding to (null: no arrow). */
 let guideGoal: Action | null = null;
@@ -1262,7 +1237,6 @@ let revealWatchdog = 0;
 let stallRelease: (() => void) | null = null;
 
 let lastAmbBoard: State['board'] | null = null;
-let lastAmbKey = '';
 
 /** the result screen's count-up plays once per game */
 let goCounted = false;
@@ -1280,8 +1254,6 @@ let goSeedsSettleRun = 0;
 
 /** the final-turns banner shows once per game */
 let finalShown = false;
-/** the final-turns cue plays once, when the endgame shade comes on */
-let finalSoundOn = false;
 
 let scoreUnsub: (() => void) | null = null;
 // THE DESK WINDOW (app/desk-window.ts, owner 2026-12-18): on a laptop or monitor, one window above
@@ -1426,7 +1398,6 @@ const {
   get draw() { return draw; }, set draw(v) { draw = v; },
   get DRAW0() { return DRAW0; },
   get finalShown() { return finalShown; }, set finalShown(v) { finalShown = v; },
-  get finalSoundOn() { return finalSoundOn; }, set finalSoundOn(v) { finalSoundOn = v; },
   get fitHudNames() { return fitHudNames; },
   get futa04Help() { return futa04Help; },
   get gameLevel() { return gameLevel; },
@@ -1436,11 +1407,8 @@ const {
   get handSettled() { return handSettled; },
   get hintCtx() { return hintCtx; },
   get intelState() { return intelState; }, set intelState(v) { intelState = v; },
-  get lastScoreFit() { return lastScoreFit; }, set lastScoreFit(v) { lastScoreFit = v; },
-  get lastTurnKey() { return lastTurnKey; }, set lastTurnKey(v) { lastTurnKey = v; },
   get lessonAnswerSeq() { return lessonAnswerSeq; }, set lessonAnswerSeq(v) { lessonAnswerSeq = v; },
   get lessonAnswerText() { return lessonAnswerText; }, set lessonAnswerText(v) { lessonAnswerText = v; },
-  get lessonAnswerTimer() { return lessonAnswerTimer; }, set lessonAnswerTimer(v) { lessonAnswerTimer = v; },
   get lessonBeatNow() { return lessonBeatNow; }, set lessonBeatNow(v) { lessonBeatNow = v; },
   get lessonBreath() { return lessonBreath; },
   get lessonEscalated() { return lessonEscalated; }, set lessonEscalated(v) { lessonEscalated = v; },
@@ -1452,15 +1420,12 @@ const {
   get lessonHoldingScore() { return lessonHoldingScore; }, set lessonHoldingScore(v) { lessonHoldingScore = v; },
   get lessonIdle() { return lessonIdle; }, set lessonIdle(v) { lessonIdle = v; },
   get lessonIdleStage() { return lessonIdleStage; }, set lessonIdleStage(v) { lessonIdleStage = v; },
-  get lessonIdleStep() { return lessonIdleStep; }, set lessonIdleStep(v) { lessonIdleStep = v; },
   get lessonMastery() { return lessonMastery; }, set lessonMastery(v) { lessonMastery = v; },
   get lessonNow() { return lessonNow; },
   get lessonPowerSeen() { return lessonPowerSeen; }, set lessonPowerSeen(v) { lessonPowerSeen = v; },
   get lessonRepeatOpen() { return lessonRepeatOpen; }, set lessonRepeatOpen(v) { lessonRepeatOpen = v; },
   get lessonSeen() { return lessonSeen; },
-  get lessonShownBeatId() { return lessonShownBeatId; }, set lessonShownBeatId(v) { lessonShownBeatId = v; },
   get lessonShownKey() { return lessonShownKey; }, set lessonShownKey(v) { lessonShownKey = v; },
-  get lessonStageTimer() { return lessonStageTimer; }, set lessonStageTimer(v) { lessonStageTimer = v; },
   get lessonStageUntil() { return lessonStageUntil; }, set lessonStageUntil(v) { lessonStageUntil = v; },
   get lessonTierKind() { return lessonTierKind; }, set lessonTierKind(v) { lessonTierKind = v; },
   get lessonTierShown() { return lessonTierShown; }, set lessonTierShown(v) { lessonTierShown = v; },
@@ -1483,8 +1448,6 @@ let layoutKey = '';
 let drawPileAnchorKey = '';
 /** The side dock needs centring again (app/layout.ts, centreSideDock). */
 let sideDockStale = true;
-/** The score bar's last fitted widths (app/layout.ts, fitHudNames). */
-let lastScoreFit = '';
 const {
   placeOppSeat, applyLayout, safeArea, oppSeat, centreSideDock, alignDrawPiles, fitHudNames,
 } = mountLayout({
@@ -1505,7 +1468,6 @@ let blastHoverKey: string | null = null;
 let dragSel: Sel | null = null;
 /** The legal hex a drag is over (the board's own cue), and the drag's cached screen-to-board matrix. */
 let dragHoverKey: string | null = null;
-let dragInv: DOMMatrix | null = null;
 
 // The board, the tooltip, the controls, the first tip and the Tutorial overlay (app/match-render.ts).
 const {
@@ -1536,9 +1498,7 @@ const {
   get glassSurface() { return glassSurface; },
   get inspectKey() { return inspectKey; },
   get lastAmbBoard() { return lastAmbBoard; }, set lastAmbBoard(v) { lastAmbBoard = v; },
-  get lastAmbKey() { return lastAmbKey; }, set lastAmbKey(v) { lastAmbKey = v; },
   get lastBoard() { return lastBoard; }, set lastBoard(v) { lastBoard = v; },
-  get lastOverlay() { return lastOverlay; }, set lastOverlay(v) { lastOverlay = v; },
   get lessonBreath() { return lessonBreath; },
   get lessonEscalated() { return lessonEscalated; },
   get lessonIdle() { return lessonIdle; },
@@ -1656,7 +1616,6 @@ const {
   get goSeedShown() { return goSeedShown; }, set goSeedShown(v) { goSeedShown = v; },
   get goSeedSlot() { return goSeedSlot; }, set goSeedSlot(v) { goSeedSlot = v; },
   get onlineLobbyCtl() { return onlineLobbyCtl; },
-  get onlineResultNoted() { return onlineResultNoted; }, set onlineResultNoted(v) { onlineResultNoted = v; },
   get paused() { return paused; },
   get queue() { return queue; },
   get replayPlayer() { return replayPlayer; }, set replayPlayer(v) { replayPlayer = v; },
@@ -1839,7 +1798,6 @@ mountMatchKeys({
   get coach() { return coach; },
   get coachWhyOpen() { return coachWhyOpen; }, set coachWhyOpen(v) { coachWhyOpen = v; },
   get dragHoverKey() { return dragHoverKey; }, set dragHoverKey(v) { dragHoverKey = v; },
-  get dragInv() { return dragInv; }, set dragInv(v) { dragInv = v; },
   get dragSel() { return dragSel; }, set dragSel(v) { dragSel = v; },
   get draw() { return draw; }, set draw(v) { draw = v; },
   get finishResultOpen() { return finishResultOpen; },

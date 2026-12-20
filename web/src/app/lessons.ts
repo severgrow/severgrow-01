@@ -79,7 +79,6 @@ export type LessonsHooks = {
   draw: DrawUi;
   readonly DRAW0: DrawUi;
   finalShown: boolean;
-  finalSoundOn: boolean;
   readonly fitHudNames: () => void;
   readonly futa04Help: ReturnType<typeof import('../player/help.js').mountHelp> | null;
   readonly gameLevel: BotLevel;
@@ -91,11 +90,8 @@ export type LessonsHooks = {
   readonly hideOnboardingWindow: () => void;
   readonly hintCtx: (v: View) => HintCtx;
   intelState: State | null;
-  lastScoreFit: string;
-  lastTurnKey: string;
   lessonAnswerSeq: number;
   lessonAnswerText: string;
-  lessonAnswerTimer: number;
   lessonBeatNow: Beat | null;
   readonly lessonBreath: ReturnType<typeof import('../player/lesson-breath.js').mountLessonBreath> | null;
   lessonEscalated: boolean;
@@ -107,15 +103,12 @@ export type LessonsHooks = {
   lessonHoldingScore: boolean;
   lessonIdle: boolean;
   lessonIdleStage: 0 | 1 | 2 | 3;
-  lessonIdleStep: string;
   lessonMastery: Mastery;
   readonly lessonNow: Lesson | null;
   lessonPowerSeen: Set<PowerKind>;
   lessonRepeatOpen: boolean;
   readonly lessonSeen: Set<string>;
-  lessonShownBeatId: string;
   lessonShownKey: string;
-  lessonStageTimer: number;
   lessonStageUntil: number;
   lessonTierKind: ActionKind | null;
   lessonTierShown: LessonTier;
@@ -150,6 +143,18 @@ export function mountLessons(app: LessonsHooks) {
     myTurn, noteFreePlayBulbInteraction, onboardingActive, render, renderHand, setRace, sheet, sound,
     startCampaignLevel, theirHomeState, timeScale, tutorialFreePlayActive,
   } = app;
+  // State that only this module uses (it was main.ts's; nothing else read or wrote it).
+  /** Which side the header capsule last showed (for its cross-fade). */
+  let lastTurnKey = '';
+  let lessonAnswerTimer = 0;
+  /** The step the idle count was last started for (history length and phase of my turn). */
+  let lessonIdleStep = '';
+  let lessonShownBeatId = '';
+  let lessonStageTimer = 0;
+  /** the final-turns cue plays once, when the endgame shade comes on */
+  let finalSoundOn = false;
+  /** The score bar's last fitted widths (app/layout.ts, fitHudNames). */
+  let lastScoreFit = '';
 
   /** Acknowledge a tap the reading floor refused: one quiet pulse of the caption, never words. */
   function lessonAckFloor() {
@@ -238,13 +243,13 @@ export function mountLessons(app: LessonsHooks) {
     app.lessonEscalated = false;
     app.lessonTierShown = 'silent';
     app.lessonTierKind = null;
-    app.lessonShownBeatId = '';
+    lessonShownBeatId = '';
     app.lessonHelloNow = null;
     clearTimeout(app.lessonHelloTimer);
     app.lessonHelloTimer = 0;
     app.lessonStageUntil = 0;
-    clearTimeout(app.lessonStageTimer);
-    app.lessonStageTimer = 0;
+    clearTimeout(lessonStageTimer);
+    lessonStageTimer = 0;
   }
 
   /** ~1.2 s: the level number and name, skippable by a tap; the board is not live yet. */
@@ -252,10 +257,10 @@ export function mountLessons(app: LessonsHooks) {
     if (!app.lessonNow || !app.campaignLevel) return;
     app.lessonStageUntil = performance.now() + 1200;
     app.lessonShownKey = '';
-    clearTimeout(app.lessonStageTimer);
-    app.lessonStageTimer = window.setTimeout(() => {
+    clearTimeout(lessonStageTimer);
+    lessonStageTimer = window.setTimeout(() => {
       app.lessonStageUntil = 0;
-      app.lessonStageTimer = 0;
+      lessonStageTimer = 0;
       app.lessonShownKey = '';
       render();
       // The safety net starts when the board becomes live, not during the intro.
@@ -271,8 +276,8 @@ export function mountLessons(app: LessonsHooks) {
   function skipLessonStage(): boolean {
     if (!lessonStageActive()) return false;
     app.lessonStageUntil = 0;
-    clearTimeout(app.lessonStageTimer);
-    app.lessonStageTimer = 0;
+    clearTimeout(lessonStageTimer);
+    lessonStageTimer = 0;
     app.lessonShownKey = '';
     render();
     lessonArmIdle();
@@ -439,8 +444,8 @@ export function mountLessons(app: LessonsHooks) {
     }
     app.lessonAnswerText = text;
     app.lessonShownKey = '';
-    clearTimeout(app.lessonAnswerTimer);
-    app.lessonAnswerTimer = window.setTimeout(() => {
+    clearTimeout(lessonAnswerTimer);
+    lessonAnswerTimer = window.setTimeout(() => {
       app.lessonAnswerText = '';
       app.lessonShownKey = '';
       render();
@@ -1044,19 +1049,19 @@ export function mountLessons(app: LessonsHooks) {
     // Every new step of mine starts its own quiet count: idle time spent watching their turn (or
     // reading the last step) never makes a waiting hint appear at once (owner, 2026-10-24).
     const stepKey = mine ? `${st.history?.length ?? 0}|${st.phase}` : '';
-    if (stepKey && stepKey !== app.lessonIdleStep) { app.lessonIdleStep = stepKey; lessonArmIdle(); }
-    if (!mine) app.lessonIdleStep = '';
+    if (stepKey && stepKey !== lessonIdleStep) { lessonIdleStep = stepKey; lessonArmIdle(); }
+    if (!mine) lessonIdleStep = '';
     // A hint that is not the lesson's own step (and every hint on level 10) waits for a quiet moment.
     if (beat?.idleOnly && !app.lessonIdle) beat = null;
     // Nothing is left to do but end the Grow: the game goes on to the Throw by itself (autoAdvance),
     // so » is never lit for the moment before it does (owner, 2026-10-20).
     if (beat?.id === 'end' && lessonEndsByItself()) beat = null;
-    if ((beat?.id ?? '') !== app.lessonShownBeatId) {
+    if ((beat?.id ?? '') !== lessonShownBeatId) {
       // A new step: the two-wrong-tap escalation belonged to the old one.
       app.lessonWrongInStep = 0;
       app.lessonEscalated = false;
       if (app.lessonHelloNow && beat?.hello !== app.lessonHelloNow) app.lessonHelloNow = null;
-      app.lessonShownBeatId = beat?.id ?? '';
+      lessonShownBeatId = beat?.id ?? '';
     }
     // A power's hello is a once-ever moment: remember it now, keep it on screen until the move.
     if (beat?.hello && !helloSeen(app.lessonMastery, beat.hello)) {
@@ -1427,8 +1432,8 @@ export function mountLessons(app: LessonsHooks) {
     $('score-you').textContent = String(app.shownScores[0]);
     $('score-bot').textContent = String(app.shownScores[1]);
     const scoreKey = scoreFitKey(app.shownScores, document.documentElement.className);
-    if (scoreKey !== app.lastScoreFit) {
-      app.lastScoreFit = scoreKey;
+    if (scoreKey !== lastScoreFit) {
+      lastScoreFit = scoreKey;
       app.fitHudNames();
     }
     setRace(app.shownScores);
@@ -1438,8 +1443,8 @@ export function mountLessons(app: LessonsHooks) {
     const finalOn = ft.final && st.phase !== 'GAME_OVER';
     document.documentElement.classList.toggle('final-turns', finalOn);
     sound.setCalm(finalOn);
-    if (finalOn && !app.finalSoundOn && app.settings.sound) sound.finalTurns();
-    app.finalSoundOn = finalOn;
+    if (finalOn && !finalSoundOn && app.settings.sound) sound.finalTurns();
+    finalSoundOn = finalOn;
     if (finalOn && !st.deckFinal && !app.finalShown && !busy() && st.actor === HUMAN && ft.banner && ft.reason === 'deck') {
       app.finalShown = true;
       banner(ft.banner, 'calm');
@@ -1447,8 +1452,8 @@ export function mountLessons(app: LessonsHooks) {
     const turn = $('turn');
     turn.className = `turn ${over ? 'over' : st.turnPlayer === HUMAN ? 'you' : 'bot'}${app.thinking ? ' thinking' : ''}`;
     const turnKey = over ? 'over' : `${st.turnPlayer}`;
-    if (turnKey !== app.lastTurnKey && app.lastTurnKey !== '' && !app.settings.reduceMotion && app.settings.speed !== 'skip') anim(turn, [{ opacity: 0.25 }, { opacity: 1 }], { duration: MOTION.quick * Math.max(timeScale(), 0.35), easing: EASE.out });
-    app.lastTurnKey = turnKey;
+    if (turnKey !== lastTurnKey && lastTurnKey !== '' && !app.settings.reduceMotion && app.settings.speed !== 'skip') anim(turn, [{ opacity: 0.25 }, { opacity: 1 }], { duration: MOTION.quick * Math.max(timeScale(), 0.35), easing: EASE.out });
+    lastTurnKey = turnKey;
     // Online the duel strip (directly above) already owns the turn word, and there is no bot level:
     // the pill carries the turn clock only — never a "Level N" that does not exist online.
     // Owner's cleanup (2026-10-14): no "N turns left" / "Last turn" words anywhere the player reads
