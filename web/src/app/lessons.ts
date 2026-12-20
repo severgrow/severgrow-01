@@ -12,7 +12,8 @@ import { CAMPAIGN, HELP, LESSON, OPP } from '../../../src/strings.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
 import { tapAnswer } from '../lessons/answer.js';
 import { SMALL_HOMES } from '../lessons/authored.js';
-import type { createIdleWatch } from '../lessons/idle.js';
+import { createIdleWatch } from '../lessons/idle.js';
+import { skipPlan } from '../logic/emptyturn.js';
 import { LESSON_META_KEY, encodeLessonMeta } from '../lessons/lesson-save.js';
 import { litTarget, litTargetAndQuiet, tapOf } from '../lessons/lesson-view.js';
 import { lessonVoiceFor } from '../lessons/lesson-voice.js';
@@ -54,6 +55,13 @@ import { $, HUMAN, store } from './shared.js';
 import type { CoachProgress, DrawUi } from './shared.js';
 import type { PactMode } from '../pact-mode/index.js';
 
+/**
+ * How long a lesson explanation must stay up before a dismissing tap may take it away (owner,
+ * 2026-10-21: "make sure the window can't be skipped for 3s — always shows for at least 3s").
+ * It applies to DISMISSAL only: a tap on the lit target is a MOVE and still acts on the first tap.
+ */
+const LESSON_READ_MS = 3000;
+
 export type LessonsHooks = {
   /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
   readonly pact: PactMode | null;
@@ -66,6 +74,7 @@ export type LessonsHooks = {
   readonly deskWindow: DeskWindow | null;
   readonly cardPinned: boolean;
   readonly coach: CoachProgress;
+  readonly currentAdvice: () => Advice | null;
   readonly currentMatchLabel: () => string;
   draw: DrawUi;
   readonly DRAW0: DrawUi;
@@ -84,24 +93,21 @@ export type LessonsHooks = {
   intelState: State | null;
   lastScoreFit: string;
   lastTurnKey: string;
-  readonly LESSON_READ_MS: 3000;
-  readonly lessonAckFloor: () => void;
   lessonAnswerSeq: number;
   lessonAnswerText: string;
   lessonAnswerTimer: number;
   lessonBeatNow: Beat | null;
   readonly lessonBreath: ReturnType<typeof import('../player/lesson-breath.js').mountLessonBreath> | null;
-  readonly lessonEndsByItself: () => boolean;
   lessonEscalated: boolean;
   lessonExplainAt: number;
   lessonExplainId: string;
+  lessonFloorAcks: number;
   lessonHelloNow: PowerKind | null;
   lessonHelloTimer: number;
   lessonHoldingScore: boolean;
   lessonIdle: boolean;
   lessonIdleStage: 0 | 1 | 2 | 3;
   lessonIdleStep: string;
-  readonly lessonIdleWatch: ReturnType<typeof createIdleWatch>;
   lessonMastery: Mastery;
   readonly lessonNow: Lesson | null;
   lessonPowerSeen: Set<PowerKind>;
@@ -121,6 +127,7 @@ export type LessonsHooks = {
   readonly openSheet: HTMLElement | null;
   readonly pregameHold: boolean;
   readonly render: () => void;
+  readonly renderHand: (v: View, advice: Advice | null) => (() => void) | null;
   readonly session: Session | null;
   readonly setRace: (s: readonly [number, number]) => void;
   readonly settings: Settings;
@@ -139,11 +146,41 @@ export type LessonsHooks = {
 
 export function mountLessons(app: LessonsHooks) {
   const {
-    banner, board, busy, currentMatchLabel, guidanceOff, hideOnboardingWindow, LESSON_READ_MS,
-    lessonAckFloor, lessonEndsByItself, lessonIdleWatch, motionOn, myTurn, noteFreePlayBulbInteraction,
-    onboardingActive, render, setRace, sheet, sound, startCampaignLevel, theirHomeState, timeScale,
-    tutorialFreePlayActive,
+    banner, board, busy, currentAdvice, currentMatchLabel, guidanceOff, hideOnboardingWindow, motionOn,
+    myTurn, noteFreePlayBulbInteraction, onboardingActive, render, renderHand, setRace, sheet, sound,
+    startCampaignLevel, theirHomeState, timeScale, tutorialFreePlayActive,
   } = app;
+
+  /** Acknowledge a tap the reading floor refused: one quiet pulse of the caption, never words. */
+  function lessonAckFloor() {
+    app.lessonFloorAcks++;
+    if (app.settings.reduceMotion) return;
+    const plate = document.getElementById('lesson-plate');
+    // A pulse on the caption itself: it says the tap landed, and that the sentence is staying. No
+    // layout, no new CSS, and reduce-motion opts out.
+    plate?.animate?.(
+      [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }],
+      { duration: 220, easing: 'ease-out' },
+    );
+  }
+  /** Only » is left this Grow and auto-skip is on: autoAdvance ends it without a tap. */
+  function lessonEndsByItself(): boolean {
+    return !!app.session && app.session.view.phase === 'ACT' && myTurn()
+      && skipPlan(app.session.legal, app.session.view.hand.length, app.settings.autoSkip).kind === 'auto';
+  }
+  const lessonIdleWatch = createIdleWatch((stage) => {
+    app.lessonIdleStage = stage;
+    app.lessonIdle = stage > 0;
+    // Idle can reveal a lesson hint. It never redraws the match behind that hint.
+    if (!app.session || document.hidden || $('game').hidden || !lessonActive() || guidanceOff() ||
+      !myTurn() || busy() || lessonStageActive() || app.lessonBeatNow?.explain || app.lessonRepeatOpen || app.openSheet) return;
+    const before = app.lessonBeatNow?.lit;
+    renderLessonGuide();
+    const after = app.lessonBeatNow?.lit;
+    const oldCard = before?.t === 'card' ? before.id : null;
+    const newCard = after?.t === 'card' ? after.id : null;
+    if (oldCard !== newCard) renderHand(app.session.view, currentAdvice());
+  });
 
   // ---------- levels 1-10: the lessons ----------
   // Levels 1-10 ARE the tutorial (owner, FUTASAKU /3). Each opens from an authored position

@@ -68,7 +68,6 @@ import { encodeSave } from './logic/persist.js';
 import type { Beat, Lesson } from './lessons/lessons.js';
 import { LESSON_MASTERY_KEY, LESSON_VERSION, decodeMastery } from './lessons/mastery.js';
 import type { ActionKind, LessonTier, Mastery, PowerKind } from './lessons/mastery.js';
-import { createIdleWatch } from './lessons/idle.js';
 // Campaign mode (the primary offline experience). Progress and the campaign match save are separate
 // from the classic save; `overridesForMatch` is the offline-only seam that lets a level pass terrain.
 import { parseProgress, serializeProgress, unlockedThrough, CAMPAIGN_PROGRESS_KEY } from '../../src/campaign/index.js';
@@ -134,7 +133,6 @@ import { RecordedFx } from './ui/recorded.js';
 import { TurnPill } from './ui/turnpill.js';
 import { bannerOpts, turnTone } from './logic/turnbanner.js';
 import { INSTALL, ONLINE, SHOW_MENU_TAGLINE } from '../../src/strings.js';
-import { skipPlan } from './logic/emptyturn.js';
 // The finish card's leading action per mode (online rematch / next level / try again), decided in
 // one pure place so the whole matrix is unit-tested (owner direction, 2026-10-16).
 import type { Beats } from './logic/emptyturn.js';
@@ -1109,30 +1107,11 @@ let handSettled = true;
 /** When the explanation on screen appeared: a tap in its first moments is not "tap anywhere". */
 let lessonExplainAt = 0;
 /**
- * How long a lesson explanation must stay up before a dismissing tap may take it away (owner,
- * 2026-10-21: "make sure the window can't be skipped for 3s — always shows for at least 3s").
- * It applies to DISMISSAL only: a tap on the lit target is a MOVE and still acts on the first tap.
- */
-const LESSON_READ_MS = 3000;
-/**
  * How many times a tap was refused by the reading floor. Each refusal is acknowledged on screen (see
  * `lessonAckFloor`), and the count is exposed to the tests so "every tap did something or was
  * answered" can include a refusal that pulsed the caption.
  */
 let lessonFloorAcks = 0;
-
-/** Acknowledge a tap the reading floor refused: one quiet pulse of the caption, never words. */
-function lessonAckFloor() {
-  lessonFloorAcks++;
-  if (settings.reduceMotion) return;
-  const plate = document.getElementById('lesson-plate');
-  // A pulse on the caption itself: it says the tap landed, and that the sentence is staying. No
-  // layout, no new CSS, and reduce-motion opts out.
-  plate?.animate?.(
-    [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }],
-    { duration: 220, easing: 'ease-out' },
-  );
-}
 let lessonHoldingScore = false;
 let lessonExplainId = '';
 /** The lesson's box explains; the cockpit display carries the action (levels 1-10 only). */
@@ -1141,24 +1120,6 @@ let lessonExplainId = '';
  * before they have seen the "tap »" line). The key keeps its old name: devices already taught stay
  * taught.
  */
-/** Only » is left this Grow and auto-skip is on: autoAdvance ends it without a tap. */
-function lessonEndsByItself(): boolean {
-  return !!session && session.view.phase === 'ACT' && myTurn()
-    && skipPlan(session.legal, session.view.hand.length, settings.autoSkip).kind === 'auto';
-}
-const lessonIdleWatch = createIdleWatch((stage) => {
-  lessonIdleStage = stage;
-  lessonIdle = stage > 0;
-  // Idle can reveal a lesson hint. It never redraws the match behind that hint.
-  if (!session || document.hidden || $('game').hidden || !lessonActive() || guidanceOff() ||
-    !myTurn() || busy() || lessonStageActive() || lessonBeatNow?.explain || lessonRepeatOpen || openSheet) return;
-  const before = lessonBeatNow?.lit;
-  renderLessonGuide();
-  const after = lessonBeatNow?.lit;
-  const oldCard = before?.t === 'card' ? before.id : null;
-  const newCard = after?.t === 'card' ? after.id : null;
-  if (oldCard !== newCard) renderHand(session.view, currentAdvice());
-});
 const pendingLessonInstallOutcomes: ('won' | 'lost' | 'draw')[] = [];
 let lessonInstallTimer = 0;
 /** The campaign progress record (level 1 open; a win unlocks the next; a loss removes nothing). */
@@ -1541,14 +1502,14 @@ let lessonRepeatOpen = false;
 const {
   resetLessonRepeat, hideLessonPlate, lessonActive, updateFuta04Help, resetLessonRuntime, placeLessonPlate,
   toggleMatchIntel, saveLessonMeta, startLessonStage, saveLessonMastery, lessonOpponentCueOwnsDisplay,
-  renderHud, lessonStageActive, renderLessonGuide, note, renderOnboardingGuide, renderGuide, intelModel,
+  renderHud, lessonStageActive, note, renderOnboardingGuide, renderGuide, intelModel,
   bloomsShown, canRepeatLesson, discardEndsTurn, LESSON_REPEAT_LABEL, lessonCtx, paintLessonRepeatCue,
   openHowToReference, toggleLessonRepeat,
 } = mountLessons({
   get pact() { return pact; },
   deskWindow,
-  banner, board, busy, currentMatchLabel, guidanceOff, hideOnboardingWindow, LESSON_READ_MS, lessonAckFloor,
-  lessonEndsByItself, lessonIdleWatch, motionOn, myTurn, noteFreePlayBulbInteraction, onboardingActive, render,
+  banner, board, busy, currentAdvice, currentMatchLabel, guidanceOff, hideOnboardingWindow,
+  motionOn, myTurn, noteFreePlayBulbInteraction, onboardingActive, render, renderHand: (...a) => renderHand(...a),
   setRace, sheet, sound, startCampaignLevel, theirHomeState, timeScale, tutorialFreePlayActive,
   get blitzMatch() { return blitzMatch; },
   get campaignLevel() { return campaignLevel; },
@@ -1577,6 +1538,7 @@ const {
   get lessonEscalated() { return lessonEscalated; }, set lessonEscalated(v) { lessonEscalated = v; },
   get lessonExplainAt() { return lessonExplainAt; }, set lessonExplainAt(v) { lessonExplainAt = v; },
   get lessonExplainId() { return lessonExplainId; }, set lessonExplainId(v) { lessonExplainId = v; },
+  get lessonFloorAcks() { return lessonFloorAcks; }, set lessonFloorAcks(v) { lessonFloorAcks = v; },
   get lessonHelloNow() { return lessonHelloNow; }, set lessonHelloNow(v) { lessonHelloNow = v; },
   get lessonHelloTimer() { return lessonHelloTimer; }, set lessonHelloTimer(v) { lessonHelloTimer = v; },
   get lessonHoldingScore() { return lessonHoldingScore; }, set lessonHoldingScore(v) { lessonHoldingScore = v; },
