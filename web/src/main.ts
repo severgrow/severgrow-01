@@ -147,7 +147,8 @@ import { installFreshShellReload } from './logic/fresh-shell.js';
 import { mountSpaceBackdrop, restStars } from './player/space-backdrop.js';
 import { mountBackdropGate, onBackdropChange } from './ui/render-gate.js';
 import { $, BOT, HUMAN, freshCoach, store } from './app/shared.js';
-import type { AnimMark, BotPlan, CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
+import type { BotPlan, CoachProgress, DrawUi, OnlineLobbyCtl } from './app/shared.js';
+import { mountAnimLog } from './app/anim-log.js';
 import { mountAccountLevel } from './app/account-level.js';
 import { mountCampaignScreen } from './app/campaign-screen.js';
 import { mountHeldTap } from './app/held-tap.js';
@@ -349,23 +350,8 @@ let dragThrowFrom: DOMRect | null = null;
  */
 let throwSwellHeld = false;
 
-/**
- * A precise, bounded timeline of the animation pump and every reveal boundary, with a
- * `performance.now()` stamp. It exists so a two-seat test can name the exact branch that leaked
- * instead of guessing (read it with `__severgrow.animLog()`). It never drives the game.
- */
-const animMarks: AnimMark[] = [];
-const ANIM_LOG_MAX = 4000;
-const animLog = (ev: string, data: Record<string, number | string | boolean> = {}): void => {
-  animMarks.push({ t: Math.round(performance.now() * 10) / 10, ev, ...data });
-  if (animMarks.length > ANIM_LOG_MAX) animMarks.splice(0, animMarks.length - ANIM_LOG_MAX);
-};
-// An exception anywhere in the pump (an animation target missing after a re-render, say) must be
-// visible, because in the old shape it left `pumping` true forever and the gate shut.
-window.addEventListener('error', (e) => animLog('window:error', { message: String((e as ErrorEvent).message ?? '').slice(0, 300) }));
-window.addEventListener('unhandledrejection', (e) =>
-  animLog('window:unhandledrejection', { reason: String((e as PromiseRejectionEvent).reason).slice(0, 300) }),
-);
+// The animation pump's timeline and the two window listeners that feed it (app/anim-log.ts).
+const { animMarks, animLog } = mountAnimLog();
 
 // Sound returns with the owner's own recordings (2026-11-05, web/public/audio/sfx/, ui/recorded.ts).
 const recorded = new RecordedFx();
