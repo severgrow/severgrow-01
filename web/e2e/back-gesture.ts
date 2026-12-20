@@ -91,8 +91,12 @@ const until = async (fn: () => Promise<boolean>, ms = 8000) => {
 // world as it opens; step 6 leaves the menu six times while it opens. Every request to that address is
 // answered by this suite itself, with the headers a browser wants (`fresh`, below), so the only way
 // this line can name it is a request cut off by leaving. Seen once in CI; the same code passed here.)
+// (2026-12-20: the same line for the page's own `index.html`. The menu reads it once as it opens to
+// learn whether a newer build is deployed (`logic/fresh-shell.ts`, which treats a failed read as "no
+// news"); it is served by this suite from the page's own address, so access control cannot refuse it.
+// Seen once here in 37 checks, in step 6, the step that leaves the menu while it opens.)
 const cutByLeaving = (message: string) => ENGINE === 'webkit' &&
-  /^(?:\w*Error: )?Fetch API cannot load http:\s?\/\/?127\.0\.0\.1:(?:\d+\/audio\/fx\/[\w-]+\.mp3|(?:9|65530)\/[\w./-]*) due to access control checks\.$/.test(message);
+  /^(?:\w*Error: )?Fetch API cannot load http:\s?\/\/?127\.0\.0\.1:(?:\d+\/(?:audio\/fx\/[\w-]+\.mp3|index\.html)|(?:9|65530)\/[\w./-]*) due to access control checks\.$/.test(message);
 
 const fresh = async (path = '/') => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
