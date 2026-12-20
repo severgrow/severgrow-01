@@ -77,6 +77,19 @@ const LESSON_HANDOVER = 'waiting: the first lesson, falling asleep';
 const HANDOVER_FRAMES = 6; // seen: 0
 const HANDOVER_STYLES = 110; // seen: 50-55 (was 176)
 
+/**
+ * A FRAME ON MY TURN (2026-12-20). How many elements the page restyles for ONE frame while the hand
+ * breathes and nothing else moves: what every frame of a card pick, a drag, a hover or a Bloom being
+ * painted pays before its own work. The breath runs on the graphics layer, but any frame the page
+ * does draw restyles each animated element, and it used to restyle everything inside each card too,
+ * because three layers of a card took its corner with `border-radius: inherit` (76 elements a
+ * frame, 6-12 ms of style work at 4x slower CPU; now 41 and 2.3-2.9 ms: web/tests/card-corner.test.ts).
+ * A count, so it reads the same on any machine. Thirty frames are asked for and the middle one is taken.
+ */
+const FRAME_NAME = 'a frame on my turn (hand breathing)';
+const FRAME_BUDGET = 50; // seen: 39-41 (was 76)
+const frames: number[] = [];
+
 const served = await servePreview(0, { logLevel: 'silent' });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
 
@@ -165,6 +178,18 @@ const waiting = async (page: Page, cdp: CDPSession, name: string): Promise<void>
   console.log(`MEASURE ${name}: style passes ${row.styles} · layouts ${row.layouts} in 2 s`);
 };
 
+const frameElements = async (page: Page): Promise<number> => {
+  assert(await page.evaluate(() => document.getElementById('hand')!.classList.contains('breathing')), `${FRAME_NAME}: the hand is not breathing, so there is nothing to measure`);
+  await browser.startTracing(page, { categories: ['devtools.timeline'] });
+  await page.evaluate(() => new Promise<void>((done) => { let n = 0; const tick = () => { if (++n >= 30) done(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }));
+  const trace = JSON.parse((await browser.stopTracing()).toString()) as { traceEvents?: { name: string; ph: string; args?: { elementCount?: number } }[] };
+  const counts = (trace.traceEvents ?? []).filter((e) => e.name === 'UpdateLayoutTree' && e.ph === 'X').map((e) => e.args?.elementCount ?? 0).sort((a, b) => a - b);
+  assert(counts.length >= 20, `${FRAME_NAME}: only ${counts.length} style passes were seen in 30 frames`);
+  const middle = counts[Math.floor(counts.length / 2)]!;
+  console.log(`MEASURE ${FRAME_NAME}: ${middle} elements restyled per frame (${counts.length} frames, ${counts[0]}-${counts.at(-1)})`);
+  return middle;
+};
+
 const open = async (url: string) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block' });
   await context.addInitScript(COUNTER);
@@ -223,6 +248,7 @@ for (let deal = 0; deal < DEALS; deal++) {
     await page.waitForFunction(() => { const h = (window as any).__severgrow; const s = h.state(); return s.actor === 0 && s.phase === 'ACT' && !h.busy(); }, undefined, { timeout: 30_000 });
     await page.waitForTimeout(1500);
     await waiting(page, cdp, 'waiting: after the deal');
+    frames.push(await frameElements(page));
   }
   await context.close();
 }
@@ -261,6 +287,7 @@ await closePreview(served.server);
 console.log('\nTAP BUDGET (counts gate; times at 4x slower CPU, for the record)');
 for (const r of rows) console.log(`  ${r.name.padEnd(36)} renders ${String(r.renders).padStart(2)} · mutations ${String(r.mutations).padStart(5)} · layouts ${String(r.layouts).padStart(3)} · style ${String(r.styles).padStart(3)} · tap ${r.tapMs ?? '—'} ms`);
 for (const w of waits) console.log(`  ${w.name.padEnd(36)} style ${String(w.styles).padStart(3)} · layouts ${String(w.layouts).padStart(3)} in 2 s`);
+console.log(`  ${FRAME_NAME.padEnd(36)} ${frames.join(', ')} elements restyled per frame`);
 if (!REPORT_ONLY) {
   for (const r of rows) {
     const b = BUDGET[r.name];
@@ -274,6 +301,8 @@ if (!REPORT_ONLY) {
   const games = waits.filter((w) => w.name !== LESSON_WAIT).length;
   assert(games === Object.keys(WAIT_BUDGET).length * DEALS, `only ${games} waiting states were measured, of ${Object.keys(WAIT_BUDGET).length} on each of ${DEALS} games`);
   assert(waits.length === games + 1, 'the first lesson was not measured');
+  assert(frames.length === DEALS, `${FRAME_NAME}: measured on ${frames.length} of ${DEALS} games`);
+  for (const f of frames) assert(f <= FRAME_BUDGET, `${FRAME_NAME}: ${f} elements restyled per frame, budget ${FRAME_BUDGET} (something inside an animated element is tied to it, e.g. a child with \`inherit\` on a box property)`);
   assert(handover, 'the lesson falling asleep was not measured');
   assert(handover.loopsAfter < handover.loopsBefore, `${LESSON_HANDOVER}: ${handover.loopsBefore} endless loops before and ${handover.loopsAfter} after: the idle sleep did not take over inside the window, so nothing was measured`);
   assert(handover.frames <= HANDOVER_FRAMES, `${LESSON_HANDOVER}: ${handover.frames} frames asked for in 12 s, budget ${HANDOVER_FRAMES} (something wakes the resting highlight as the idle sleep ends each loop)`);

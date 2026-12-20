@@ -62,7 +62,8 @@ html.v075 .hand .card > .card-light {
   position: absolute;
   inset: 0;
   z-index: 1;
-  border-radius: inherit;
+  /* the card's named corner, never `inherit` (tests/card-corner.test.ts) */
+  border-radius: var(--card-r);
   pointer-events: none;
 }
 /* The phone fan lifts a card by THUMB.lift (10px) for the sheet's 22px: its shadow falls as far. */

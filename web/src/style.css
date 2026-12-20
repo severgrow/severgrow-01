@@ -2117,6 +2117,11 @@ html[data-onboard].reduce-motion .coach-pool { animation: none; opacity: 0.24; }
   user-select: none;
 }
 .hand .card {
+  /* The card's corner, named once. Its layers (the lit edge, the glow under it, its picture, the
+     press shade) read this instead of `border-radius: inherit`: a child that inherits a box property
+     is restyled on every frame its parent breathes (web/tests/card-corner.test.ts, measured). */
+  --card-r: calc(var(--radius) * 0.75);
+  border-radius: var(--card-r);
   transform-origin: 50% 100%;
   transform: rotate(var(--rot, 0deg)) translateY(var(--dy, 0px));
   translate: 0 0;
@@ -6261,6 +6266,8 @@ html[data-layout='side'] .dock-overlays {
   box-shadow: inset 0 2px 3px color-mix(in srgb, #000 60%, transparent), inset 0 -1px 0 color-mix(in srgb, #f2ede4 6%, transparent);
   transition: opacity var(--dur-ack) var(--ease-standard);
 }
+/* In a hand card the shade reads the card's named corner (see `.hand .card`). */
+#hand .card > .press-shade { border-radius: var(--card-r); }
 :is(button, [role="button"], .card, .hand-slot, label, summary):has(> .press-shade) {
   position: relative;
 }
