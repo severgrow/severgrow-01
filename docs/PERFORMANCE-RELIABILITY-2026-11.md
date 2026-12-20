@@ -3245,6 +3245,47 @@ For the records: read the six-game soak's slope as the early part of this curve,
 real leak would keep its slope past game 12; the sixteen-game run is the check for that
 (`performance-offline-soak` with `GAMES=16`, about 80 minutes).
 
+## 2026-12-20: the Planet's doorway grows from its key; the Planet's rest is unchanged (measured)
+
+The Planet's title bar, its Seeds line and its corner key now arrive the way every other screen does:
+each grows out of the key that was pressed (`online/world/panel-arrival.ts`, 150 ms, once). The
+Planet's screen, its window, the globe and the map are never scaled or moved (owner: "tiles don't move
+at all"); `doorways` asserts that on both engines. Nothing of the arrival stays behind: once it has
+landed, the three parts carry no animation, no mark and no origin, so a resting Planet is exactly the
+page it was.
+
+`performance-lifecycle`, futa05 suite build, one run on a quiet machine, with this work and the file
+split below in (ms of main-thread work per second; frames requested in the window):
+
+| window | 390x844 @3 | 1440x900 @3 (touch) |
+| --- | ---: | ---: |
+| Planet at rest | 1.5, 0 frames | 285.0, 8 frames 533 ms apart |
+| 3,000 owned tiles at rest | 3.3, 0 frames | 271.4, 10 frames 433 ms apart |
+| Planet window, drag and zoom (median frame gap) | 133 ms | 467 ms |
+| 3,000 owned tiles, dragging (median frame gap) | 133 ms | 433 ms |
+| ten trips menu to Planet and back | 37.8 | 17.4 |
+| menu asleep | 1.4, 0 frames | 0.6, 0 frames |
+| after `pagehide` | 0.7 | 0.5 |
+| idle board | 1.7, 0 frames | 1.8, 0 frames |
+
+The phone rows are at or under every earlier record (Planet at rest 2.2 to 9.4, 0 frames). The 1440
+rows are the wide window's slow settle on this machine's software graphics, recorded before this work
+at 255 to 303 with frames 433 to 533 ms apart; they are level. One earlier run of this build read 365
+for "3,000 owned tiles at rest" at 1440 while the unit tests were running on the same machine; the
+quiet run above is the reading. Moving rows: 133 ms against a record of 100 to 117 at 390, and 433 to
+467 against 383 to 450 at 1440; the globe's drawing is untouched by this work, and these rows have
+read a sixth slow on this machine all day (see the reading above), so they stay marked as owed a
+reading on real graphics, not as a pass.
+
+**The file split changes no byte the player's browser runs differently.** `main.ts` went from 2,567
+lines to 2,265 and the lobby file from 2,125 to 1,660, by moving whole parts into their own modules;
+`style.css` is now 27 ordered parts under `web/src/styles/`. The built stylesheets are byte-identical
+before and after (same sha256 for all five in the futa05 build), and the 27 parts joined in order
+are the old file apart from one picture address that had to follow the move. The Planet's own file
+(`world-view.ts`) was left whole: its unit tests reach into it directly and the rest is the protected
+drawing path. Checked on the merged code: the full unit run, GitHub's 54 browser jobs, thirteen online and lobby suites
+here, and the suites that read the styles straight from source through the dev server.
+
 ## 2026-12-20: checks that fail now and then, each one named (reliability)
 
 Every browser check that failed at least once on GitHub between 14 and 20 December was read from its
