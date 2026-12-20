@@ -150,6 +150,7 @@ export const makeEl = (tag: string): FakeEl => {
   el.setAttribute = (key: string, value: string) => {
     el.attrs[key] = value;
     if (key === 'id') el.id = value;
+    if (key === 'class') el.className = value;
     if (key.startsWith('data-')) el.dataset[key.slice(5)] = value;
   };
   el.getAttribute = (key: string) => (key === 'id' ? el.id || null : attrValue(el, key) ?? null);
