@@ -21,7 +21,12 @@ export type FakeEl = {
   setAttribute(key: string, value: string): void;
   getAttribute(key: string): string | null;
   removeAttribute(key: string): void;
-  addEventListener(name: string, handler: (event: unknown) => void): void;
+  addEventListener(name: string, handler: (event: unknown) => void, options?: unknown): void;
+  removeEventListener(name: string, handler: (event: unknown) => void): void;
+  /** What was registered on this node, in order, with the options it was registered with. */
+  heard: Heard[];
+  /** What the browser does when the event reaches this node: every listener for it runs, in order. */
+  fire(name: string, event?: Record<string, unknown>): FakeEvent;
   classList: {
     toggle(name: string, on?: boolean): void;
     add(name: string): void;
@@ -32,6 +37,42 @@ export type FakeEl = {
   closest(selector: string): FakeEl | null;
   querySelector(selector: string): FakeEl | null;
   querySelectorAll(selector: string): FakeEl[];
+};
+
+export type Heard = { name: string; handler: (event: unknown) => void; options: unknown };
+/** An event as a handler sees it: the fields the test gives it, plus whether it was refused or stopped. */
+export type FakeEvent = Record<string, unknown> & {
+  type: string; defaultPrevented: boolean; stopped: boolean;
+  preventDefault(): void; stopPropagation(): void; stopImmediatePropagation(): void;
+};
+export const fakeEvent = (type: string, fields: Record<string, unknown> = {}): FakeEvent => {
+  const event: FakeEvent = {
+    isTrusted: true, ...fields, type, defaultPrevented: false, stopped: false,
+    preventDefault: () => { event.defaultPrevented = true; },
+    stopPropagation: () => { event.stopped = true; },
+    stopImmediatePropagation: () => { event.stopped = true; },
+  };
+  return event;
+};
+/**
+ * Something that can be listened on (`document`, `window`, an element): it remembers its listeners
+ * and `fire` runs them as the browser would. No bubbling and no capture order: one target, one list.
+ */
+export const listenerBag = () => {
+  const heard: Heard[] = [];
+  return {
+    heard,
+    addEventListener: (name: string, handler: (event: unknown) => void, options?: unknown) => { heard.push({ name, handler, options }); },
+    removeEventListener: (name: string, handler: (event: unknown) => void) => {
+      const at = heard.findIndex((h) => h.name === name && h.handler === handler);
+      if (at >= 0) heard.splice(at, 1);
+    },
+    fire: (name: string, fields: Record<string, unknown> = {}): FakeEvent => {
+      const event = fakeEvent(name, fields);
+      for (const h of [...heard]) if (h.name === name) h.handler(event);
+      return event;
+    },
+  };
 };
 
 const classes = (node: FakeEl): string[] => node.className.split(/\s+/).filter(Boolean);
@@ -98,7 +139,11 @@ export const makeEl = (tag: string): FakeEl => {
   };
   el.getAttribute = (key: string) => (key === 'id' ? el.id || null : attrValue(el, key) ?? null);
   el.removeAttribute = (key: string) => { delete el.attrs[key]; if (key.startsWith('data-')) delete el.dataset[key.slice(5)]; };
-  el.addEventListener = () => undefined;
+  const bag = listenerBag();
+  el.heard = bag.heard;
+  el.addEventListener = bag.addEventListener;
+  el.removeEventListener = bag.removeEventListener;
+  el.fire = (name, fields = {}) => bag.fire(name, { target: el, currentTarget: el, ...fields });
   el.classList = {
     toggle: (name, on) => {
       const names = new Set(classes(el));
