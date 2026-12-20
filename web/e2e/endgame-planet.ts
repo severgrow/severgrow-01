@@ -33,7 +33,7 @@ import { WORLD_CELLS, worldNeighbours } from '../../server/src/world.js';
 import { ONLINE } from '../../src/strings.js';
 const PLANET_PANE_GROWN = PLANET_PANE.grown;
 import { PLANET_PANE, SEEDS_WORD } from '../src/online/seed-icon.js';
-import { focusCell } from '../src/online/world-planet.js';
+import { focusCell } from '../src/online/world/home-tile.js';
 import { seedSettings, SETTINGS_PREFIXES } from './helpers/settings-seed.js';
 import { positionSave } from './position.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
