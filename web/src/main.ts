@@ -47,7 +47,7 @@ import { mountHiddenPause } from './ui/hidden-pause.js';
 import { mountIdleSleep } from './ui/idle-sleep.js';
 import { mountViewportGuard } from './ui/viewport-guard.js';
 import { mountSheetHeadGlass } from './ui/sheet-head-glass.js';
-import { PINNED, motionAllowed } from './logic/motion.js';
+import { motionAllowed } from './logic/motion.js';
 import { interfaceMotionAllowed } from './ui/interface-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
 import { setFixedBoardOrient } from './logic/layout.js';
@@ -245,7 +245,6 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 let settings: Settings = parseSettings(store.get(SETTINGS_KEY), systemReduce(), IS_FUTA04);
 if (IS_FUTA04) document.documentElement.classList.add('settings-essentials', 'futasaku-product');
 let stats = parseStats(store.get(STATS_KEY));
-const SEEN_KEY = 'severgrow.seen';
 /** Polish pass 3: the tile card stays open (pinned) after a tap or long-press, so its buttons can be used. */
 let cardPinned = false;
 /** v0.5: first-time tips for Fruit and Strengthen, remembered in the browser. */
@@ -276,19 +275,6 @@ const timeScale = () => speedFactor(settings.speed) * (replaying ? replayDuratio
 const motionOn = () => motionAllowed(settings.reduceMotion, timeScale());
 /** How much things move (0 when motion is not allowed). */
 const motion = () => (motionOn() ? theme().style.motion : 0);
-/** Sequential grow: gap after each tile's land beat (legacy wave uses this as distance step). */
-const BLOOM_STAGGER_MS = 80;
-// Motion pass (owner, 2026-10-15): slow enough to see, fast enough to feel snappy. Measured with
-// web/e2e/motion-audit.ts (median on screen, before → after): grow 1 tile 683 → ~500ms, grow 3
-// tiles 1270 → ~900ms, strengthen 570 → ~420ms, Blast ≥ 640ms (was 430), turn hand-over 325 →
-// 260ms, the opponent's hidden draw 125 → 200ms (it was a blink).
-/** A multi-tile grow: the next tile starts when the previous one is this far through its pop. */
-const GROW_OVERLAP = PINNED.growOverlap;
-/** After the last tile of a grow has landed, how long it holds before the next step. */
-const GROW_HOLD_MS = PINNED.growHold;
-const BLAST_MIN_MS = 640;
-const TURN_HANDOVER_MS = 260;
-const OPP_DRAW_MS = 200;
 /**
  * True while the LIVE enemy turn is being replayed (not a catch-up after being away). The player
  * must be able to SEE which tiles arrived, so it plays at the offline game's own pace — one tile
@@ -299,11 +285,6 @@ let liveReveal = false;
 let revealStartedAt = 0;
 /** Bumped by `settleStep`: the reveal watchdog treats any bump as proof the replay is progressing. */
 let revealProgress = 0;
-/**
- * The shortest the gate stays shut for a LIVE enemy turn. A turn that grew nothing (a hidden draw
- * and a discard) has almost no steps; without this it would swap the board in one frame.
- */
-const MIN_LIVE_REVEAL_MS = PINNED.liveReveal;
 // The online reveal gate and its "why did my tap do nothing" notice (app/reveal-gate.ts).
 const { revealWaitNotice } = mountRevealGate({ caption: (...a) => caption(...a) });
 
@@ -323,10 +304,6 @@ let tutorialStatus: string | null = null;
 let tutorialTargetSelector = '';
 let tutorialLookTapCleanup: (() => void) | null = null;
 let tutorialRoutineThrowKey = '';
-/** Praise only on a few milestones — not every guided step. */
-const TUTORIAL_PRAISE_IDS = new Set([
-  'grow', 'bloom-set', 'cut', 'bomb', 'win-place', 'discard-bloom',
-]);
 let log: string[] = [];
 let queue = new AnimQueue({});
 let shownScores: [number, number] = [0, 0];
@@ -528,8 +505,6 @@ let seedRewardMessage = '';
 
 /** A full plate does not grow from 99.6% — that is invisible at its size (owner, 2026-11-02). */
 const PLATE_SCALE = 0.985;
-/** The finish card's exit sink: 6px, the ceiling the owner's motion brief allows for a leaving window. */
-const MOTION_SINK = 6;
 
 /** The control that opened the current sheet, so closing it gives the keyboard back. */
 let sheetOpener: HTMLElement | null = null;
@@ -780,7 +755,7 @@ const {
   get pact() { return pact; },
   readable,
   announceTurn, beginSession, dealIn, defaultArt, humanPlay: (...a) => humanPlay(...a), motionOn, noteActivity, randomSeed,
-  refillTicketShelf, save, scheduleBot: () => scheduleBot(), SEEN_KEY, sheet, showScreen, sound, TRAINING_REWARD_TICKET_KEY,
+  refillTicketShelf, save, scheduleBot: () => scheduleBot(), sheet, showScreen, sound, TRAINING_REWARD_TICKET_KEY,
   cancelSel: () => cancelSel(),
   render: () => render(),
   resetLessonRepeat: () => resetLessonRepeat(),
@@ -832,7 +807,7 @@ const {
   tutorialPrevious, tutorialAssistBloom, armTutorialLookTap, armTutorialIdle, tutorialAfterPlay,
 } = mountTutorial({
   afterPlay: (...a) => afterPlay(...a), announceTurn, beginBloomKind: (...a) => beginBloomKind(...a), beginSession, campaignResume, save, sheet, showScreen,
-  startCampaignLevel, timeScale, TUTORIAL_PRAISE_IDS,
+  startCampaignLevel, timeScale,
   busy: () => busy(),
   idle: () => idle(),
   myTurn: () => myTurn(),
@@ -1168,7 +1143,7 @@ const {
   markMoment, momentOf, anticipate, impact, pump,
 } = mountAnimPlayer({
   animLog, banner, board, caption, countScores: (...a) => countScores(...a), disarmRevealWatchdog: () => disarmRevealWatchdog(), displaySteps, hiddenCards,
-  humanPlay, MIN_LIVE_REVEAL_MS, motion, motionOn, outcomeSteps, paintOnlineHudFromSession, playStep: (...a) => playStep(...a),
+  humanPlay, motion, motionOn, outcomeSteps, paintOnlineHudFromSession, playStep: (...a) => playStep(...a),
   quietAmbient, removedTiles, render: () => render(), saveSettings, scheduleBot, SMOOTH_KEY, sound, theirsDim,
   timeScale, tutorialFreePlayActive: () => tutorialFreePlayActive(), waiters,
   blocking: () => blocking(),
@@ -1281,12 +1256,12 @@ const {
 } = mountStepPlayer({
   get pact() { return pact; },
   readable,
-  animLog, announceTurn, anticipate, banner, beatHome, BLAST_MIN_MS, BLOOM_STAGGER_MS, bloomTuneNow,
+  animLog, announceTurn, anticipate, banner, beatHome, bloomTuneNow,
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
-  flyBack, flyCard, GROW_HOLD_MS, GROW_OVERLAP, impact, impactDim, momentOf, motion, motionOn,
-  OPP_DRAW_MS, oppDraw, oppThrow, paintDiscardTop: () => paintDiscardTop(), paintOnlineHudFromSession, posKey, quietAmbient,
+  flyBack, flyCard, impact, impactDim, momentOf, motion, motionOn,
+  oppDraw, oppThrow, paintDiscardTop: () => paintDiscardTop(), paintOnlineHudFromSession, posKey, quietAmbient,
   releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, sound, sparks, stream,
-  theirsDim, throwBoomerang, timeScale, TURN_HANDOVER_MS, wait,
+  theirsDim, throwBoomerang, timeScale, wait,
   myTurn: () => myTurn(),
   oppSeat: () => oppSeat(),
   get botPlan() { return botPlan; },
@@ -1599,7 +1574,7 @@ const {
   openFinishResult, closeFinishResult, openReplayForFinish, openPastReplay,
 } = mountFinish({
   get pact() { return pact; },
-  animLog, board, busy, caption, currentMatchLabel, fastForward, flourish, lessonActive, look, MOTION_SINK,
+  animLog, board, busy, caption, currentMatchLabel, fastForward, flourish, lessonActive, look,
   motionOn, noteActivity, noteInstallFinished, PLATE_SCALE, presentResult, render, sound, syncVeil, theme,
   timeScale,
   get achievementToasts() { return achievementToasts; },

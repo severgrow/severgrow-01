@@ -58,6 +58,20 @@ import type { BotPlan } from './shared.js';
 import type { ReadableMoves } from '../readable/board-cues.js';
 import type { PactMode } from '../pact-mode/index.js';
 
+/** Sequential grow: gap after each tile's land beat (legacy wave uses this as distance step). */
+const BLOOM_STAGGER_MS = 80;
+// Motion pass (owner, 2026-10-15): slow enough to see, fast enough to feel snappy. Measured with
+// web/e2e/motion-audit.ts (median on screen, before → after): grow 1 tile 683 → ~500ms, grow 3
+// tiles 1270 → ~900ms, strengthen 570 → ~420ms, Blast ≥ 640ms (was 430), turn hand-over 325 →
+// 260ms, the opponent's hidden draw 125 → 200ms (it was a blink).
+/** A multi-tile grow: the next tile starts when the previous one is this far through its pop. */
+const GROW_OVERLAP = PINNED.growOverlap;
+/** After the last tile of a grow has landed, how long it holds before the next step. */
+const GROW_HOLD_MS = PINNED.growHold;
+const BLAST_MIN_MS = 640;
+const TURN_HANDOVER_MS = 260;
+const OPP_DRAW_MS = 200;
+
 export type StepPlayerHooks = {
   /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
   readonly pact: PactMode | null;
@@ -68,8 +82,6 @@ export type StepPlayerHooks = {
   readonly anticipate: (m: Moment, f: number, my: number) => Promise<void>;
   readonly banner: (text: string, tone?: "you" | "bot" | "big" | "calm") => void;
   readonly beatHome: (p: Player) => void;
-  readonly BLAST_MIN_MS: 640;
-  readonly BLOOM_STAGGER_MS: 80;
   readonly bloomTuneNow: (player: Player, tiles: number) => number[];
   readonly board: BoardView;
   readonly botPlan: BotPlan | null;
@@ -91,8 +103,6 @@ export type StepPlayerHooks = {
   readonly flourish: { fuse(origin: string, tiles: readonly { key: string; at: number; }[], f: number): void; blade(origin: string, f: number): void; surge(blade: string, who: Player, f: number): void; bloomPeak: (index: number, count: number) => number; bow(keys: readonly string[], f: number): void; gold(key: string, f: number, delay?: number): void; shove(key: string, by: Player, f: number, delay?: number): void; topRank(key: string, delay?: number): void; pressure(target: string, destroyed: readonly string[], blast: boolean, f: number, delay?: number): void; closing(home: string, around: readonly string[], beatMs: number, pull: number): boolean; victory(home: string, who: Player, f: number): void; cardsClick(ids: readonly number[], f: number): void; bloomReady: (ids: readonly number[] | null) => readonly number[]; blastReady: (ids: readonly number[] | null) => readonly number[]; link(from: { x: number; y: number; }, key: string, f: number): void; homeShiver(home: Element | null | undefined, f: number): void; homePerk(home: Element | null | undefined, f: number, px?: number): void; goldHint(keys: readonly string[], f: number): void; homePulse(from: string, home: string, who: Player, f: number): void; edge(target: string, f: number): void; lead(kind: "taken" | "lost", f: number): void; tell(home: Element | null | undefined, f: number): void; homeSway(side: Player, tile: string, f: number, delay?: number): void; };
   readonly flyBack: (from: HTMLElement, to: HTMLElement, f: number, home?: boolean) => void;
   readonly flyCard: (c: Card, from: DOMRect, to: DOMRect, f: number, onLand?: () => void, boardTarget?: boolean, beatMs?: number) => number | undefined;
-  readonly GROW_HOLD_MS: 120;
-  readonly GROW_OVERLAP: 0.5;
   readonly impact: (m: Moment, f: number, my: number) => Promise<void>;
   readonly impactDim: (amount: number, ms: number) => void;
   readonly liveReveal: boolean;
@@ -100,7 +110,6 @@ export type StepPlayerHooks = {
   readonly motion: () => number;
   readonly motionOn: () => boolean;
   readonly myTurn: () => boolean;
-  readonly OPP_DRAW_MS: 200;
   readonly oppDraw: (from: HTMLElement | DOMRect, seat: HTMLElement, f: number, quick?: boolean) => number;
   readonly oppSeat: () => HTMLElement | null;
   readonly oppThrow: (card: Card, seat: HTMLElement, pile: Element, f: number, quick?: boolean, onLand?: () => void, boardTarget?: boolean) => number;
@@ -136,18 +145,17 @@ export type StepPlayerHooks = {
   readonly throwBoomerang: (c: Card, from: DOMRect, boardPoint: { x: number; y: number; }, to: DOMRect, f: number, onLand?: () => void, opts?: { spin?: boolean; }) => number;
   throwHeld: Card | null;
   readonly timeScale: () => number;
-  readonly TURN_HANDOVER_MS: 260;
   readonly wait: (ms: number, my?: number) => Promise<void>;
 };
 
 export function mountStepPlayer(app: StepPlayerHooks) {
   const {
-    animLog, announceTurn, anticipate, banner, beatHome, BLAST_MIN_MS, BLOOM_STAGGER_MS, bloomTuneNow,
+    animLog, announceTurn, anticipate, banner, beatHome, bloomTuneNow,
     board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
-    flyBack, flyCard, GROW_HOLD_MS, GROW_OVERLAP, impact, impactDim, momentOf, motion, motionOn, myTurn,
-    OPP_DRAW_MS, oppDraw, oppSeat, oppThrow, paintDiscardTop, paintOnlineHudFromSession, posKey,
+    flyBack, flyCard, impact, impactDim, momentOf, motion, motionOn, myTurn,
+    oppDraw, oppSeat, oppThrow, paintDiscardTop, paintOnlineHudFromSession, posKey,
     quietAmbient, releaseThrowSwell, render, renderRevealTile, ring, scar, settleStep, skinFeel, sound,
-    sparks, stream, theirsDim, throwBoomerang, timeScale, TURN_HANDOVER_MS, wait,
+    sparks, stream, theirsDim, throwBoomerang, timeScale, wait,
   } = app;
 
   /** Where the Throw pile was heard from at my last throw (stereo, ui/stereo.ts); theirs lands there too. */

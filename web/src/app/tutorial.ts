@@ -24,6 +24,11 @@ import type { GlassSurface } from '../player/glass-surface.js';
 import { $, BOT, freshCoach, HUMAN, store } from './shared.js';
 import type { CoachProgress } from './shared.js';
 
+/** Praise only on a few milestones — not every guided step. */
+const TUTORIAL_PRAISE_IDS = new Set([
+  'grow', 'bloom-set', 'cut', 'bomb', 'win-place', 'discard-bloom',
+]);
+
 export type TutorialHooks = {
   readonly afterPlay: (p: Played, by: Player, advice: Advice | null) => void;
   readonly announceTurn: (player: Player, label?: string, soundDelay?: number) => void;
@@ -55,7 +60,6 @@ export type TutorialHooks = {
   readonly startCampaignLevel: (level: CampaignLevel) => void;
   readonly timeScale: () => number;
   tipOpen: FirstTip | null;
-  readonly TUTORIAL_PRAISE_IDS: Set<string>;
   tutorialDisplayKey: string;
   readonly tutorialFreePlayActive: () => boolean;
   readonly tutorialGate: TutorialGate | null;
@@ -72,7 +76,7 @@ export function mountTutorial(app: TutorialHooks) {
   const {
     afterPlay, announceTurn, beginBloomKind, beginSession, busy, campaignResume, idle, myTurn,
     releaseThrowSwell, render, save, sheet, showScreen, startCampaignLevel, timeScale,
-    TUTORIAL_PRAISE_IDS, tutorialFreePlayActive, undoMove,
+    tutorialFreePlayActive, undoMove,
   } = app;
   // State that only this module uses (it was main.ts's; nothing else read or wrote it).
   /** Free-play Match Intel bulb: idle 6s → blink 3s (separate from LED turn cues). */

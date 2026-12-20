@@ -44,6 +44,8 @@ import type { CoachProgress } from './shared.js';
 import type { ReadableMoves } from '../readable/board-cues.js';
 import type { PactMode } from '../pact-mode/index.js';
 
+const SEEN_KEY = 'severgrow.seen';
+
 export type StartGameHooks = {
   /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
   readonly pact: PactMode | null;
@@ -95,7 +97,6 @@ export type StartGameHooks = {
   readonly scheduleBot: () => undefined;
   seedRewardMessage: string;
   seedServerWarmed: boolean;
-  readonly SEEN_KEY: "severgrow.seen";
   readonly session: Session | null;
   readonly settings: Settings;
   readonly sheet: (id: string | null) => void;
@@ -118,7 +119,7 @@ export function mountStartGame(app: StartGameHooks) {
   const {
     announceTurn, beginSession, cancelSel, dealIn, defaultArt, humanPlay, motionOn, noteActivity,
     randomSeed, refillTicketShelf, render, resetLessonRepeat, save, saveLessonMeta, scheduleBot,
-    SEEN_KEY, sheet, showScreen, sound, startLessonStage, TRAINING_REWARD_TICKET_KEY,
+    sheet, showScreen, sound, startLessonStage, TRAINING_REWARD_TICKET_KEY,
   } = app;
 
   /** The real draw pile, measured at the moment of exit, so the deck lands on it rather than on a guess. */

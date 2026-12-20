@@ -59,6 +59,9 @@ import { $, BOT, HUMAN, store } from './shared.js';
 import type { OnlineLobbyCtl } from './shared.js';
 import type { PactMode } from '../pact-mode/index.js';
 
+/** The finish card's exit sink: 6px, the ceiling the owner's motion brief allows for a leaving window. */
+const MOTION_SINK = 6;
+
 export type FinishHooks = {
   /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
   readonly pact: PactMode | null;
@@ -84,7 +87,6 @@ export type FinishHooks = {
   goSeedSlot: boolean;
   readonly lessonActive: () => Lesson | null;
   readonly look: () => MaterialLook;
-  readonly MOTION_SINK: 6;
   readonly motionOn: () => boolean;
   readonly noteActivity: (name: ActivityName) => void;
   readonly noteInstallFinished: (outcome: "won" | "lost" | "draw") => void;
@@ -111,7 +113,7 @@ export type FinishHooks = {
 export function mountFinish(app: FinishHooks) {
   const {
     animLog, board, busy, caption, currentMatchLabel, fastForward, flourish, lessonActive, look,
-    MOTION_SINK, motionOn, noteActivity, noteInstallFinished, PLATE_SCALE, presentResult, render, sound,
+    motionOn, noteActivity, noteInstallFinished, PLATE_SCALE, presentResult, render, sound,
     syncVeil, theme, timeScale,
   } = app;
   // State that only this module uses (it was main.ts's; nothing else read or wrote it).
