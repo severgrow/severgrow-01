@@ -37,7 +37,9 @@ The owner's directions from 2026-12-02 are part of that rule and are held by tes
   rim of the board during clips - follow behavior from game"). The studio photographs the rim apart
   from the board and draws it at the game's own two strengths (`.planet-turn-rim` in
   `web/src/polish-075.css`): full while the next thing in the shot is the player's own move, a faint
-  trace once they have moved and while the opponent plays. When the turn comes back from the
+  trace once they have moved and while the opponent plays. The faint strength is not a number kept
+  in the Studio: it is read from the game's styles each time a board is photographed (`rimRest` in
+  `capture.ts`). When the turn comes back from the
   opponent the rim takes one breath of light (`turnAt` in `src/studio/script.ts`).
 - **Cards that can Bloom show it before they are played** (owner, 2026-12-03: "make available blooms
   on hand be visible as bloom before they're being placed"). While it is the player's move, every
@@ -297,7 +299,7 @@ What makes a move easy to read (all of it only in the studio, none of it in the 
 | Scripts | `src/studio/script.ts` | One timeline per format, at millisecond times, on real engine states only. Pure. |
 | Planner, post kit | `src/studio/planner.ts`, `postkit.ts`, `extras.ts` | Generate a week, the posting log, "what's working", captions, hashtags, tracked links, the posting calendar, the runway. Pure. |
 | Sound maths | `src/studio/loudness.ts`, `zip.ts` | BS.1770 loudness, a look-ahead limiter, WAV and ZIP writers. Pure. |
-| Board capture | `web/src/studio/capture.ts`, `raster.ts` | The game's own `BoardView`, with the live 0.75 finish and the `#board` rules, is drawn off-screen and photographed. The capture is pixel-identical to the live board. A clip animates between photographs of real states; it never draws a tile itself. |
+| Board capture | `web/src/studio/capture.ts`, `raster.ts` | The game's own `BoardView`, with the live 0.75 finish, the `#board` rules and the game's board sheet (`smart-cockpit-2.css`), under the game's own page names (`futa04-information`, theme `soil`), is drawn off-screen and photographed. The tiles, their territory edge and the light on a chosen tile are the game's own drawing, so a change to them in the game reaches the next clip. Not in the photograph: the game's page atmosphere round the board (the lift of empty ground and the map's outer rim, `player/atmosphere.ts`) and anything that moves. A clip animates between photographs of real states; it never draws a tile itself. See "The game's look, shared and not copied". |
 | Painter | `web/src/studio/render.ts` | `drawFrame(script, art, t)`: one 1080 x 1920 frame for one time. No clock, no state between calls. |
 | Sound | `web/src/studio/audio.ts` | The game's own takes, played by the game's own `RecordedFx` into an OfflineAudioContext at exact cue times, then brought to about -14 LUFS with no sample over -1.5 dBFS. |
 | Background notes | `src/studio/ambience.ts`, `audio.ts` | The game's glass notes (its one key), an octave down, one every two beats at about 90 bpm, in a phrase that returns every four bars, played into a six-second dark room and laid well under the clip (about 13 dB under on a loudness meter, and more than 20 dB under between notes; `BED.lufs` is the one number to turn). The room's tail is folded back onto the start, so a looping clip's bed loops too. A switch on the page ("Background notes") and `--no-bed` leave it out. |
@@ -305,6 +307,35 @@ What makes a move easy to read (all of it only in the studio, none of it in the 
 | Full music | `src/music/` (`render.ts`: `clipScore`), `score.worker.ts`, `audio.ts` | Off unless switched on. The whole score in place of the bed and the melody: more instruments, a key change in a long clip, a record's crackle and wobble. [`MUSIC-ENGINE.md`](MUSIC-ENGINE.md). |
 | Export | `web/src/studio/export.ts` | Frame by frame on a virtual clock into the browser's H.264 encoder (WebCodecs), muxed by `mp4-muxer` (a dev dependency loaded only on this page). |
 | Page | `web/src/studio/main.ts`, `web/content/` | Gallery, detail view, export, post kit, planner. |
+
+## The game's look, shared and not copied
+
+Owner, 2026-12-20: "the Content Studio (/content) always renders the latest game look". A clip is
+painted on a canvas, and parts of that painter had been written as copies of the game's painters and
+styles. A copy stays behind when the game changes. Each part below now takes the game's own code or
+the game's own values, and `web/tests/studio-game-look.test.ts` holds it there.
+
+| In a clip | Before | Now |
+| --- | --- | --- |
+| The mark on a tile (a move pointed at, a tile about to be cut) | A flat line in one colour, drawn by the Studio; a dashed line for "shown, not played". The game replaced its own lines with light on 2026-12-13 and the clips kept the lines. | A photograph of the game's own light (`web/src/ui/tile-cue.ts` and its rules), taken once per page from the game's board on one empty tile, in each kind a clip uses, and stamped on the tile (`web/src/studio/cue.ts`). "Shown, not played" is the game's preview look: the same mark without the halo. |
+| The edge of a territory | Missing: the page did not carry the name the game's rules are written for (`futa04-information`), so the edge was never drawn. | The game's own edge, because the board is photographed under the game's names and with the game's board sheet. Empty ground also loses its per-tile lines, as in the game. |
+| The rim's rest strength | Two numbers copied from the game's CSS. | Read from the game's styles at the photograph. |
+| A Bomb's burst | A second version of the burst. | The game's own `paintStrike` (`web/src/replay/strike.ts`). |
+| The count over a move | The cut number's face and size were the game's; its edge and letter spacing were the Studio's own. | Letter spacing and the soft edge are read from the game's `CUT_NUMBER_CSS`. The clip keeps one thin dark line of its own round the digits, for a phone video. |
+| Cards (in a clip and in the picker on the page) | Lit from the top left, the look the game left. | The game's one lamp from above (`web/src/ui/card-light.css`): a light hairline on the top edge, a shaded one on the bottom, in the game's material colours (`web/src/studio/card-look.ts`); the picker's cards use the game's shadow recipe. |
+| A lit card's colour | A table of colours in the Studio. | The game's LED colours (`LED_INK`, `web/src/player/light.ts`). |
+| The display's unlit dots | Copied numbers. | `CELL_PITCH` and `UNLIT` from the game's `web/src/replay/led-plate.ts`. |
+| Keys on the page | The game's shadows as copied values. | The game's own tokens (`--lk-raise-1`, `--lk-pressed`, `--matte-key`...), with the old values only as a fallback. |
+
+What stays the Studio's own, on purpose: the colours of the count and of the words on the display
+(`COUNT_INK`, `NEUTRAL_INK`) and the size and glow of a lit dot, all pinned by the owner in
+`web/tests/studio-route.test.ts`; the display's frame (the game's is a small picture, a clip needs it
+1080 wide); and the clip's own motion (flights, rings, the breath of a mark).
+
+Known differences from the game that remain: the light on a tile is one photograph per kind, so it
+does not follow the game's small per-tile adjustments (a neighbour's art spilling over the mark, the
+board's bulge towards the middle); a tile about to be cut now wears the game's quiet ember light,
+which is fainter in a small video than the red line it replaces.
 
 ## The page: the game's own finish, settings that stay
 
@@ -1162,7 +1193,7 @@ visitor never sees another's plan.
 ## Tests
 
 ```sh
-npx vitest run tests/studio web/tests/studio-route.test.ts web/tests/activity-queue.test.ts
+npx vitest run tests/studio web/tests/studio-route.test.ts web/tests/studio-game-look.test.ts web/tests/activity-queue.test.ts
 node --import tsx web/e2e/content-studio.ts      # open access, the page, a real export
 ```
 

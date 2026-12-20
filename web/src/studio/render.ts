@@ -7,13 +7,18 @@
 // motion, flashes, particles, labels) exists only here and never touches the game.
 import { LED_INK, toneFor } from '../player/light.js';
 import { ledLayout, ledMessageWidth } from '../player/led-cells.js';
-import { STRIKE_ART_ASPECT, strikeLook } from '../logic/strike.js';
+import { paintStrike } from '../replay/strike.js';
+import { S } from '../ui/geom.js';
 import { cardArtUrl } from '../ui/card-art.js';
-import { CUT_NUMBER_PX } from '../ui/cut-number.js';
+import { CUT_NUMBER_CSS, CUT_NUMBER_PX } from '../ui/cut-number.js';
 import type { CardFace } from '../ui/card-art.js';
 import { WORDMARK_URL } from '../player/branding.js';
 import { paintReplayFilm, warmReplayFilm } from '../replay/poster.js';
+import { CELL_PITCH, UNLIT } from '../replay/led-plate.js';
 import { captureBoard, clipOpponentSkin } from './capture.js';
+import { cueFor, drawCue } from './cue.js';
+import { cutNumberLook } from './cut-look.js';
+import { paintCardLight } from './card-look.js';
 import { MENU_ZOOM, PLANET_DISC, PLANET_LIGHT, loadEndPlanet } from './planet.js';
 import type { EndPlanet } from './planet.js';
 import type { BoardShots, HexBox } from './capture.js';
@@ -54,6 +59,8 @@ const POINTS_FACE = "'Futasaku Numerals', 'Besley', Georgia, serif";
  * red for what is good for the opponent. Both are light enough to read on grass and on stone.
  */
 export const COUNT_INK = Object.freeze({ good: '#a8ec84', bad: '#ff7d66' });
+/** That number's tracking and its dark edges are the game's, read from the game's own rule (cut-look.ts). */
+const CUT_NUMBER = cutNumberLook(CUT_NUMBER_CSS);
 /** The board's ivory: the hairline rings of a tile that lands. */
 const IVORY = '#f1eadc';
 
@@ -198,10 +205,11 @@ const plateSprite = (w: number, h: number, cell: number): HTMLCanvasElement => {
   g.fill();
   g.save();
   g.clip();
-  // the unlit cells, laid out from the centre so the grid is symmetric in the glass
-  g.fillStyle = 'rgba(166,128,78,.19)';
-  const px = 2.3 * cell;
-  const py = 3.1 * cell;
+  // the unlit cells, laid out from the centre so the grid is symmetric in the glass: the game's own
+  // grid and its warm unlit dot (replay/led-plate.ts, which paints the game's display on a canvas)
+  g.fillStyle = UNLIT;
+  const px = CELL_PITCH.x * cell;
+  const py = CELL_PITCH.y * cell;
   const cols = Math.floor((w - frame * 2) / px);
   const rows = Math.floor((h - frame * 2) / py);
   const x0 = w / 2 - ((cols - 1) * px) / 2;
@@ -209,7 +217,7 @@ const plateSprite = (w: number, h: number, cell: number): HTMLCanvasElement => {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       g.beginPath();
-      g.arc(x0 + c * px, y0 + r * py, 0.62 * cell, 0, Math.PI * 2);
+      g.arc(x0 + c * px, y0 + r * py, CELL_PITCH.r * cell, 0, Math.PI * 2);
       g.fill();
     }
   }
@@ -309,6 +317,9 @@ const hexPath = (g: CanvasRenderingContext2D, cx: number, cy: number, r: number)
   }
   g.closePath();
 };
+
+/** One corner of a hexagon as the photographed board lays it (a flat side up), for the game's painters. */
+const hexCorner = (x: number, y: number, r: number, i: number): { x: number; y: number } => ({ x: x + Math.cos((Math.PI / 3) * i) * r, y: y + Math.sin((Math.PI / 3) * i) * r });
 
 /** Deterministic noise for particles and shake: a seed in, the same numbers out, every time. */
 const rng = (seed: number): (() => number) => {
@@ -464,14 +475,13 @@ const drawTile = (g: CanvasRenderingContext2D, anim: TileAnim, t: number, shots:
   }
 };
 
-const TONE_STROKE: Record<Tone, string> = { ivory: '#ffe9b6', amber: '#ffc368', green: '#8fd26f', red: '#ea4430', cyan: '#84d1ce', pink: '#edabc0' };
-
 /**
- * How much of the lit rim the game leaves on when it is NOT the player's move, as a share of the lit
- * one (web/src/polish-075.css, B. TURN RIM): the hairline's group goes from 1 to .1 and the line
- * from .95 to .88; the glow from .18 to .0286.
+ * THE LIGHT ROUND A CARD THE CLIP POINTS AT is the display's own glow for that tone, at full
+ * strength (player/light.ts `LED_INK`: the colour the game's dots throw). Read from the game, so a
+ * tone the game retunes is retuned here. (Tiles are not outlined in it: they wear the game's tile
+ * cue, cue.ts.)
  */
-export const RIM_REST = Object.freeze({ line: (0.1 * 0.88) / 0.95, glow: 0.0286 / 0.18 });
+export const toneLight = (tone: Tone): string => LED_INK[tone].glow.replace(/^rgba\(([^)]+),[^,)]+\)$/, 'rgb($1)');
 
 const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioArt, shot: Shot, t: number, whole = false): { space: BoardSpace; view: View } => {
   const shots = art.scenes[shot.scene]!;
@@ -503,9 +513,10 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
   if (shots.rim) {
     const { light, swell } = turnAt(script, shot, t);
     const alpha = g.globalAlpha;
-    g.globalAlpha = alpha * lerp(RIM_REST.glow, 1, light);
+    // (the quiet trace's share of the lamp is the game's own, read off its styles: capture.ts `RimRest`)
+    g.globalAlpha = alpha * lerp(shots.rim.rest.glow, 1, light);
     g.drawImage(shots.rim.glow, 0, 0, space.w, space.h);
-    g.globalAlpha = alpha * lerp(RIM_REST.line, 1, light);
+    g.globalAlpha = alpha * lerp(shots.rim.rest.line, 1, light);
     g.drawImage(shots.rim.line, 0, 0, space.w, space.h);
     if (swell > 0) {
       // the lamp coming on: the same two pictures once more, for one breath
@@ -546,8 +557,8 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
     g.fill();
     g.restore();
   }
-  // A WARNING ON WHAT IS ABOUT TO GO: a tile that will be wiped out is ringed in red just before it
-  // leaves, so the viewer sees cause and effect.
+  // A WARNING ON WHAT IS ABOUT TO GO: a tile that will be wiped out wears the game's own light for
+  // a tile a move destroys just before it leaves, so the viewer sees cause and effect.
   if (step) {
     for (const anim of step.tiles) {
       if (anim.kind !== 'leave') continue;
@@ -556,95 +567,45 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
       const hex = space.hex(anim.key);
       if (p < 0 || p >= 1 || !hex) continue;
       g.save();
-      g.globalAlpha *= Math.sin(Math.PI * Math.min(1, p * 1.15)) * 0.95;
-      g.strokeStyle = '#ea4430';
-      g.shadowColor = '#ea4430';
-      g.shadowBlur = 18;
-      g.lineWidth = 5;
-      g.lineJoin = 'round';
-      hexPath(g, hex.cx, hex.cy, hex.r * 0.9);
-      g.stroke();
+      g.globalAlpha *= Math.sin(Math.PI * Math.min(1, p * 1.15));
+      drawCue(g, shots.cues, 'doomed', hex);
       g.restore();
     }
   }
 
-  // outlines: a candidate move, or what a missing card would have changed
+  // THE TILES A CLIP POINTS AT (a candidate move, or what a missing card would have changed) wear
+  // the game's own tile cue (cue.ts): the mark of a chosen tile, or the game's preview of a move
+  // where the script asks for a dashed outline ("what could have been") or marks several tiles. The
+  // game's cue is light, never a flat or a dashed line, so a clip's is not either. Only when it
+  // shows, and its slow breath, are the clip's.
   for (const o of script.outlines) {
     if (t < o.from || t >= o.to) continue;
     const a = Math.min(clamp01((t - o.from) / 180), clamp01((o.to - t) / 180));
-    const pulse = 0.72 + 0.28 * Math.sin((t - o.from) / 150);
+    const breath = 0.9 + 0.1 * Math.sin((t - o.from) / 150);
+    const cue = cueFor(o.tone, o.keys.length, !!o.dashed);
     g.save();
-    g.globalAlpha *= a * pulse;
-    g.strokeStyle = TONE_STROKE[o.tone];
-    g.shadowColor = TONE_STROKE[o.tone];
-    g.shadowBlur = 16;
-    g.lineWidth = 6;
-    g.lineJoin = 'round';
-    if (o.dashed) {
-      g.setLineDash([14, 10]);
-      g.lineDashOffset = -(t - o.from) / 24;
-    }
+    g.globalAlpha *= a * breath;
     for (const key of o.keys) {
       const hex = space.hex(key);
-      if (!hex) continue;
-      hexPath(g, hex.cx, hex.cy, hex.r * 0.9);
-      g.stroke();
-      if (o.dashed) {
-        g.save();
-        g.globalAlpha *= 0.16;
-        g.fillStyle = TONE_STROKE[o.tone];
-        g.fill();
-        g.restore();
-      }
+      if (hex) drawCue(g, shots.cues, cue, hex);
     }
     g.restore();
   }
 
-  // the Bomb / Blast: the game's own strike curve, the Bomb card on the target and the burst
+  // THE BOMB / BLAST is painted by the game's own strike painter, the one the game's replay videos
+  // use (replay/strike.ts `paintStrike`: the burst over the struck cells, then the Bomb card or cards
+  // on the target, on the game's one timing curve). It is given this board's cells and the size of
+  // the game's hex, and draws the rest itself.
   for (const s of script.strikes) {
     if (t < s.at || t > s.at + s.ms) continue;
-    const look = strikeLook((t - s.at) / s.ms);
-    if (look.burst > 0) {
-      for (const key of s.area) {
-        const hex = space.hex(key);
-        if (!hex) continue;
-        const centre = key === s.target;
-        hexPath(g, hex.cx, hex.cy, hex.r * 0.97);
-        const glow = g.createRadialGradient(hex.cx, hex.cy, 0, hex.cx, hex.cy, hex.r);
-        glow.addColorStop(0, `rgba(255,236,196,${(centre ? 0.92 : 0.62) * look.burst})`);
-        glow.addColorStop(0.55, `rgba(255,168,82,${(centre ? 0.66 : 0.42) * look.burst})`);
-        glow.addColorStop(1, `rgba(222,58,40,${0.3 * look.burst})`);
-        g.fillStyle = glow;
-        g.fill();
-        g.strokeStyle = `rgba(255,120,72,${0.85 * look.burst})`;
-        g.lineWidth = Math.max(2, hex.r * 0.07);
-        g.stroke();
-      }
-    }
-    const bomb = art.cards.fruit;
-    const target = space.hex(s.target);
-    if (bomb && target && look.card.alpha > 0.01) {
-      const hh = target.r * 2 * 1.2 * look.card.scale;
-      const ww = hh * STRIKE_ART_ASPECT;
-      const y = target.cy - look.card.lift * target.r;
-      const one = (dx: number, rot: number): void => {
-        g.save();
-        g.globalAlpha *= look.card.alpha;
-        g.translate(target.cx + dx, y);
-        g.rotate(rot);
-        g.shadowColor = 'rgba(0,0,0,.6)';
-        g.shadowBlur = target.r * 0.4;
-        g.shadowOffsetY = target.r * 0.14;
-        roundRect(g, -ww / 2, -hh / 2, ww, hh, ww * 0.06);
-        g.clip();
-        g.drawImage(bomb, -ww / 2, -hh / 2, ww, hh);
-        g.restore();
-      };
-      if (s.cards === 2) {
-        one(-ww * 0.3, (-9 * Math.PI) / 180);
-        one(ww * 0.3, (9 * Math.PI) / 180);
-      } else one(0, (-4 * Math.PI) / 180);
-    }
+    const cells = s.area.flatMap((key) => {
+      const hex = space.hex(key);
+      // (the painter reads where a cell is; what stands on it is already in the photograph)
+      return hex ? [{ key, x: hex.cx, y: hex.cy, owner: null, strength: 0, root: false, terrain: 'normal' as const }] : [];
+    });
+    const alpha = g.globalAlpha;
+    paintStrike(g, { hex: S * shots.unit * space.k, cells }, { target: s.target, area: s.area, cards: s.cards }, (t - s.at) / s.ms, art.cards.fruit ?? null, hexCorner);
+    g.globalAlpha = alpha;
   }
 
   // shock rings
@@ -800,24 +761,24 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
     g.save();
     g.globalAlpha *= alpha;
     g.font = `700 ${size.toFixed(2)}px ${POINTS_FACE}`;
-    (g as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = '0.03em';
+    (g as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${CUT_NUMBER.tracking}em`;
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
     g.fillStyle = COUNT_INK[c.tone];
-    // a crisp dark edge first (green figures on green grass need it), then the soft one
+    // a crisp dark edge first: the clip's own, for its own two inks (green figures on green grass
+    // need it; the game's number is ivory)
     g.strokeStyle = 'rgba(10,12,11,.62)';
     g.lineWidth = Math.max(2, size * 0.085);
     g.lineJoin = 'round';
     g.strokeText(text, x, y + dy);
-    // the soft dark edge that lets it read on grass and on stone alike
-    g.shadowColor = 'rgba(12,13,14,.8)';
-    g.shadowBlur = 8 * px * device;
-    g.fillText(text, x, y + dy);
-    g.fillText(text, x, y + dy);
-    g.shadowColor = 'rgba(12,13,14,.7)';
-    g.shadowBlur = 0;
-    g.shadowOffsetY = 1.2 * px * device;
-    g.fillText(text, x, y + dy);
+    // then the game's own dark edges, the ones that let its number read on grass and on stone alike
+    for (const edge of CUT_NUMBER.edges) {
+      g.shadowColor = edge.ink;
+      g.shadowBlur = edge.blur * px * device;
+      g.shadowOffsetX = edge.dx * px * device;
+      g.shadowOffsetY = edge.dy * px * device;
+      g.fillText(text, x, y + dy);
+    }
     // (nothing under the figures: owner, 2026-12-03, "no underscore under the -2 or -10 points")
     g.restore();
   }
@@ -935,9 +896,9 @@ const drawHand = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioAr
       g.save();
       g.translate(x, y);
       g.rotate(rot);
-      g.shadowColor = TONE_STROKE[lit.tone];
+      g.shadowColor = toneLight(lit.tone);
       g.shadowBlur = 14 + 10 * pulse;
-      g.strokeStyle = TONE_STROKE[lit.tone];
+      g.strokeStyle = toneLight(lit.tone);
       g.lineWidth = 4;
       roundRect(g, (-w * scale) / 2, (-h * scale) / 2, w * scale, h * scale, w * 0.07);
       g.stroke();
@@ -958,6 +919,8 @@ const drawHand = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioAr
     g.fill();
     g.shadowColor = 'transparent';
     drawCardFace(g, art, card, w, h);
+    // under the game's one lamp: light on the top edge, shade on the bottom edge (card-look.ts)
+    paintCardLight(g, w, h, w * 0.06);
     g.restore();
   });
   // THE OPPONENT'S CARD comes down from above the board onto its hex, face up: a real card of theirs
@@ -992,6 +955,7 @@ const drawHand = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioAr
         g.shadowColor = 'transparent';
       }
       drawCardFace(g, art, f.card, w, h);
+      if (lag === 0) paintCardLight(g, w, h, w * 0.06);
       g.restore();
     }
     void e;
@@ -1008,8 +972,8 @@ const drawHand = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioAr
     g.globalAlpha *= a * 0.34;
     drawCardFace(g, art, gh, w, h);
     g.globalAlpha = a * pulse;
-    g.strokeStyle = TONE_STROKE.cyan;
-    g.shadowColor = TONE_STROKE.cyan;
+    g.strokeStyle = toneLight('cyan');
+    g.shadowColor = toneLight('cyan');
     g.shadowBlur = 18;
     g.lineWidth = 5;
     g.setLineDash([12, 9]);

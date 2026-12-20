@@ -666,8 +666,13 @@ describe('the turn rim and the bloom light, as the game shows them', () => {
     expect(css).toContain("html.v075 body[data-turn='you'] #board .planet-turn-glow { opacity: .18; }");
     expect(css).toMatch(/stroke-width: 1\.15; opacity: \.88;/);
     expect(css).toContain("html.v075 body[data-turn='you'] #board .planet-turn-line { opacity: .95; }");
-    expect(painter).toContain('export const RIM_REST = Object.freeze({ line: (0.1 * 0.88) / 0.95, glow: 0.0286 / 0.18 });');
-    expect(painter).toContain('g.globalAlpha = alpha * lerp(RIM_REST.line, 1, light);');
+    // REWRITTEN (2026-12-20; the owner's standing ask that /content always shows the latest game look). This
+    // pinned a copy of those numbers in the painter (`RIM_REST = { line: (0.1 * 0.88) / 0.95, glow:
+    // 0.0286 / 0.18 }`). The share is now read off the game's own styles on the photographed board
+    // (capture.ts `rimRest`), so the painter holds no number that could stay behind.
+    expect(capture).toContain('rim = { glow, line, rest: rimRest(svg) };');
+    expect(painter).toContain('g.globalAlpha = alpha * lerp(shots.rim.rest.line, 1, light);');
+    expect(painter).not.toContain('RIM_REST');
   });
 
   it("lights a Bloom card in the Bloom's own aqua, with no contour line", () => {

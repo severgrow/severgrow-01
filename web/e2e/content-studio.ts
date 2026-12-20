@@ -1334,6 +1334,79 @@ try {
     await mute.close();
   }
 
+  // ---- THE GAME'S OWN LOOK (the owner's standing ask: /content always renders the latest game
+  // look). The values are held to the game's code in web/tests/studio-game-look.test.ts;
+  // here the pictures themselves are looked at: the board is photographed under the game's own
+  // names and rules (so the territory has its edge), and a tile is pointed at with a photograph of
+  // the game's own light, not with a line the Studio draws. ---------------------------------------
+  {
+    await page.evaluate(ESBUILD_SHIM);
+    const look = await page.evaluate(async (root) => {
+      const R = await import(/* @vite-ignore */ `/@fs${root}web/src/studio/render.ts`);
+      const S = await import(/* @vite-ignore */ `/@fs${root}src/studio/script.ts`);
+      const P = await import(/* @vite-ignore */ `/@fs${root}src/studio/planner.ts`);
+      const M = await import(/* @vite-ignore */ `/@fs${root}web/src/logic/themes.ts`);
+      const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
+      const script = S.buildScript('ab', P.momentsFor('ab', lib.moments, new Set(), 0), { number: 1 });
+      type Cues = { r: number; of: Record<string, HTMLCanvasElement> };
+      type Shots = { cues: Cues | null; rim: { rest: { line: number; glow: number } } | null; unit: number };
+      const art = (await R.loadArt(script, 640)) as { scenes: Shots[] };
+      const scene = art.scenes[0]!;
+      // how much of a picture is painted at all, and whether its light is red (above 0) or blue (below)
+      const painted = (c: HTMLCanvasElement): { share: number; warm: number } => {
+        const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+        let on = 0;
+        let warm = 0;
+        let weight = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3]! < 24) continue;
+          on++;
+          warm += (d[i]! - d[i + 2]!) * d[i + 3]!;
+          weight += d[i + 3]!;
+        }
+        return { share: on / (d.length / 4), warm: weight ? warm / weight : 0 };
+      };
+      const cues = Object.fromEntries(Object.entries(scene.cues?.of ?? {}).map(([name, c]) => [name, painted(c)]));
+      // one frame while a tile is pointed at, with the photographs and without them
+      const o = script.outlines[0] as { from: number; to: number } | undefined;
+      const frame = (with_: unknown): Uint8ClampedArray => {
+        const c = document.createElement('canvas');
+        c.width = 540;
+        c.height = 960;
+        const g = c.getContext('2d')!;
+        g.scale(0.5, 0.5);
+        R.drawFrame(g, script, with_, o ? (o.from + o.to) / 2 : 0);
+        return g.getImageData(0, 0, 540, 960).data;
+      };
+      const lit = frame(art);
+      const bare = frame({ ...art, scenes: art.scenes.map((sc) => ({ ...sc, cues: null })) });
+      let differ = 0;
+      for (let i = 0; i < lit.length; i += 4) if (Math.abs(lit[i]! - bare[i]!) + Math.abs(lit[i + 1]! - bare[i + 1]!) + Math.abs(lit[i + 2]! - bare[i + 2]!) > 24) differ++;
+      const edge = document.querySelector('#studio-capture svg .territory-contour');
+      const cs = edge ? getComputedStyle(edge) : null;
+      return {
+        named: document.documentElement.classList.contains('futa04-information'),
+        theme: document.documentElement.dataset.theme,
+        gameTheme: M.DEFAULT_THEME as string,
+        edge: cs ? { stroke: cs.stroke, width: parseFloat(cs.strokeWidth) } : null,
+        cues,
+        rest: scene.rim?.rest ?? null,
+        unit: scene.unit,
+        outlined: !!o,
+        differ,
+      };
+    }, ROOT);
+    check(look.named && look.theme === look.gameTheme, `the board is photographed under the game's own names (futa04-information, theme "${look.theme}")`);
+    check(look.edge && look.edge.stroke !== 'none' && look.edge.width > 0, `so a territory has the game's edge (${look.edge?.stroke}, ${look.edge?.width} wide)`);
+    const names = Object.keys(look.cues);
+    check(names.length === 9 && names.every((n) => look.cues[n]!.share > 0.01), `the game's light on a tile is photographed once, in every kind a clip uses (${names.length}: ${names.join(', ')})`);
+    check(look.cues['chosen-take']!.warm > 8 && look.cues['chosen-bloom']!.warm < -8, `in the game's own colours (a take is ember, red over blue by ${look.cues['chosen-take']!.warm.toFixed(0)}; a Bloom is aqua, ${look.cues['chosen-bloom']!.warm.toFixed(0)})`);
+    check(look.cues['shown-yours']!.share < look.cues['chosen-yours']!.share, 'a tile that is only shown has no halo; the chosen one has');
+    check(look.outlined && look.differ > 200, `and that light is what a clip points with (${look.differ} pixels of the frame are the photograph)`);
+    check(look.rest && look.rest.line > 0 && look.rest.line < 0.5 && look.rest.glow > 0 && look.rest.glow < 0.5, `the rim's rest is read from the game's styles (line ${look.rest?.line.toFixed(3)}, glow ${look.rest?.glow.toFixed(3)} of the lit rim)`);
+    check(look.unit > 0, 'and the board says how large one of its units is, for the game\'s Bomb painter');
+  }
+
   // ---- EVERY TILE IN EVERY PICTURE (owner, 2026-12-10: "not all the skin tile actually load -
   // sometimes the board is empty and only the tiles that grew show up on clips - fix this and see if
   // there's any similar issues") ------------------------------------------------------------------

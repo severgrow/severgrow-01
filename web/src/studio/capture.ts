@@ -4,16 +4,25 @@
 // state a clip needs, the view renders that state and `raster.ts` photographs it. The clip then
 // animates between those photographs; it never draws a tile itself.
 import '../polish-075.css';
+// THE GAME'S OWN RULES FOR THE BOARD, the very file the game loads (player/smart-cockpit.ts puts it
+// in the page as a stylesheet, and so does `applyTheme` below): the territory's edge, the light on a
+// tile the board points at. Every rule in it names one of the game's ids, so on this page it reaches
+// the photographed board and nothing else.
+import gameBoardCss from '../player/smart-cockpit-2.css?inline';
 import { THEMES, cssVars } from '../logic/themes.js';
 import { LIGHT_TONES } from '../player/light.js';
+import { MATERIAL_TOKENS, materialsOf } from '../logic/materials.js';
 import { FULL_LOOK } from '../ui/geom.js';
 import { NO_OVERLAY } from '../ui/board.js';
+import type { Overlay } from '../ui/board.js';
 import { DefaultArtBoardView } from '../ui/defaultArtBoard.js';
 import { homeRotation, setOrient, setRotation } from '../logic/orient.js';
 import { setFaSides } from '../ui/forestAsh.js';
 import type { TerritoryId } from '../ui/forestAsh.js';
 import { practiceOpponentSkin } from '../ui/practice-skin.js';
 import { paintCheck, rasterizeSvg, repaintCount } from './raster.js';
+import { CUE_NAMES, CUE_PX_PER_UNIT, CUE_REACH, cueOverlay, cueStage } from './cue.js';
+import type { CueSprites } from './cue.js';
 import { makeLane } from './lane.js';
 import type { Turn } from './lane.js';
 import { shotsVerdict, tileShows } from '../../../src/studio/shots.js';
@@ -21,6 +30,12 @@ import type { ShotCount } from '../../../src/studio/shots.js';
 import type { State, Tile } from '../../../src/engine/index.js';
 
 export type HexBox = { cx: number; cy: number; r: number };
+/**
+ * How much of the lit rim the game leaves on when it is NOT the player's move, as a share of the lit
+ * one: READ from the game's own styles on the photographed board (the rim's group, its hairline and
+ * its glow each have two opacities there: web/src/polish-075.css, "B. TURN RIM").
+ */
+export type RimRest = { line: number; glow: number };
 
 export type BoardShots = {
   /** One bitmap per requested state, in the same order. */
@@ -38,7 +53,15 @@ export type BoardShots = {
    * size of a shot. The shots themselves carry no rim, so a clip can light it only while the player
    * can move, as the game does. Null where the board has none.
    */
-  rim: { glow: HTMLCanvasElement; line: HTMLCanvasElement } | null;
+  rim: { glow: HTMLCanvasElement; line: HTMLCanvasElement; rest: RimRest } | null;
+  /** Bitmap pixels to one board unit (the game's hex radius `S` is 30 of them). */
+  unit: number;
+  /**
+   * THE LIGHT ON A TILE THE CLIP POINTS AT: the game's own tile cues, photographed from the game's
+   * board (cue.ts). One set for the whole page: a cue looks the same on every board. Null only where
+   * the board has no tile free to photograph one on.
+   */
+  cues: CueSprites | null;
   /** What the self-check looked at before letting a clip use these pictures (src/studio/shots.ts). */
   checked: { tiles: number; shots: number };
 };
@@ -161,12 +184,26 @@ const applyTheme = (): void => {
   themed = true;
   const theme = THEMES.soil;
   for (const [k, v] of Object.entries(cssVars(theme))) if (k !== '--font') document.documentElement.style.setProperty(k, v);
-  document.documentElement.dataset.theme = 'ink';
+  // (the game names the theme it wears on the page, and its materials, app/look.ts; the photographs
+  // and the page's own cards wear the same ones)
+  document.documentElement.dataset.theme = theme.id;
+  for (const k of MATERIAL_TOKENS) document.documentElement.style.setProperty(`--m-${k}`, materialsOf(theme.id).colors[k]);
+  document.documentElement.style.setProperty('--m-intensity', String(FULL_LOOK.intensity));
+  document.documentElement.style.setProperty('--m-rim', String(FULL_LOOK.rim));
   // THE LIVE GAME'S FINISH (0.75): the build writes `v075` on the page and the board wears its planet
   // surface and the lit rim that says "your move" (web/src/player/turn-rim.ts). The rim is styled as
   // the game styles it on the player's turn, and photographed apart from the board (see `rim`), so
   // a clip lights it only while the player can move (owner, 2026-12-03: "follow behavior from game").
-  document.documentElement.classList.add('v075', 'test-typography-v2');
+  // THE GAME'S OWN BOARD (the owner's standing ask: /content always renders the latest game look).
+  // The live game also writes `futa04-information` on the page (player/information.ts), and
+  // much of the board's look is written for it: the recessed edge around each territory, empty
+  // ground without a line round every hex, the light on a tile the board points at. Without the
+  // name and the cockpit's sheet a clip's board had no territory edge at all.
+  document.documentElement.classList.add('v075', 'futa04-information', 'test-typography-v2');
+  const game = document.createElement('style');
+  game.id = 'studio-game-board';
+  game.textContent = gameBoardCss;
+  document.head.append(game);
   document.body.dataset.turn = 'you';
   document.body.style.setProperty('--turn-rim-ink', LIGHT_TONES.amber.core);
   const still = document.createElement('style');
@@ -179,6 +216,10 @@ const applyTheme = (): void => {
     '#studio-capture.shoot-homes svg .l-homes, #studio-capture.shoot-homes svg .l-homes * { visibility: visible !important; }',
     '#studio-capture.shoot-glow svg .planet-turn-glow, #studio-capture.shoot-glow svg .planet-turn-glow * { visibility: visible !important; }',
     '#studio-capture.shoot-line svg .planet-turn-rim, #studio-capture.shoot-line svg .planet-turn-rim * { visibility: visible !important; }',
+    // a tile cue (cue.ts): nothing but the game's overlay, and of it only the marked tile (the game
+    // also dims the tiles a move cannot reach; a clip has its own spotlight for that)
+    '#studio-capture.shoot-cue svg > :not(defs):not(.l-over), #studio-capture.shoot-cue svg .l-over .dim { display: none !important; }',
+    '#studio-capture.shoot-cue-plain svg .l-over .cue-halo { display: none !important; }',
   ].join('\n');
   document.head.append(still);
 };
@@ -244,6 +285,10 @@ const photograph = async (states: readonly State[], pxWidth: number, theirs: Ter
 
   const shoot = async (board: Record<string, Tile | null>): Promise<HTMLCanvasElement> => {
     mineStill();
+    // A PHOTOGRAPH IS OF A BOARD AT REST. The game draws what is new since its last drawing apart
+    // (the new part of a territory's edge is separate strokes while it grows in, ui/board.ts), and
+    // draws it whole the next time. So each board is drawn twice: the second drawing has nothing new.
+    view.render(board, NO_OVERLAY);
     view.render(board, NO_OVERLAY);
     await settle(svg);
     mineStill();
@@ -311,8 +356,81 @@ const photograph = async (states: readonly State[], pxWidth: number, theirs: Ter
       under.globalCompositeOperation = 'destination-out';
       under.drawImage(homes, 0, 0);
     }
-    rim = { glow, line };
+    rim = { glow, line, rest: rimRest(svg) };
   }
 
-  return { shots, empty, width: pxWidth, height: empty.height, hexes, rim };
+  // THE TILE CUES, once for the page (cue.ts): the board marks one empty tile each way the game can,
+  // and that tile alone is photographed, close up.
+  if (cueSprites === undefined) {
+    const made = await shootCues(svg, (overlay) => view.render(homesOnly, overlay), first.board, mineStill);
+    view.render(homesOnly, NO_OVERLAY);
+    stage().className = 'shoot-board';
+    cueSprites = made;
+  }
+
+  return { shots, empty, width: pxWidth, height: empty.height, hexes, rim, unit: k, cues: cueSprites };
+};
+
+/**
+ * The rim's two strengths, asked of the game's own rules: the opacity the page gives the rim's
+ * group, its hairline and its glow while it is the player's move, and while it is not. (The stage
+ * has no transitions, so each answer is the rule's own number.)
+ */
+const rimRest = (svg: SVGSVGElement): RimRest => {
+  const part = (name: string): number => {
+    const node = svg.querySelector(name);
+    return node ? Number(getComputedStyle(node).opacity) : 1;
+  };
+  const read = (): { line: number; glow: number } => ({ line: part('.planet-turn-rim') * part('.planet-turn-line'), glow: part('.planet-turn-glow') });
+  const was = document.body.dataset.turn;
+  document.body.dataset.turn = 'you';
+  const lit = read();
+  delete document.body.dataset.turn;
+  const rest = read();
+  if (was === undefined) delete document.body.dataset.turn;
+  else document.body.dataset.turn = was;
+  return { line: lit.line > 0 ? rest.line / lit.line : 0, glow: lit.glow > 0 ? rest.glow / lit.glow : 0 };
+};
+
+let cueSprites: CueSprites | null | undefined;
+
+/**
+ * Photograph every tile cue on one tile of this board. The tile is an empty one in the open, the
+ * nearest to the board's middle: not a home (the game never marks a home with a hexagon) and not
+ * where a neighbour's picture hangs over (the game cuts a mark there; ui/defaultArtBoard.ts `hl`).
+ */
+const shootCues = async (svg: SVGSVGElement, mark: (overlay: Overlay) => void, board: Record<string, Tile | null>, mineStill: () => void): Promise<CueSprites | null> => {
+  const whole = svg.getAttribute('viewBox');
+  const box = svg.viewBox.baseVal;
+  const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const cells = [...svg.querySelectorAll<SVGGraphicsElement>('.hex-cell[data-key]')]
+    .map((cell) => ({ key: cell.dataset.key ?? '', b: cell.getBBox() }))
+    .filter((c) => c.key && !board[c.key]?.root)
+    .map((c) => ({ key: c.key, x: c.b.x + c.b.width / 2, y: c.b.y + c.b.height / 2, r: c.b.width / 2 }))
+    .sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y));
+  const at = cells.find((c) => {
+    mark(cueOverlay('chosen-take', c.key));
+    const marks = [...svg.querySelectorAll('.l-over > *')];
+    return marks.length > 0 && marks.every((m) => !m.hasAttribute('mask') && m.getAttribute('display') !== 'none');
+  });
+  if (!at) return null;
+  const side = Math.round(CUE_REACH * 2 * CUE_PX_PER_UNIT);
+  const of: CueSprites['of'] = {};
+  try {
+    for (const name of CUE_NAMES) {
+      mineStill();
+      stage().className = 'shoot-board';
+      mark(cueOverlay(name, at.key));
+      stage().className = cueStage(name);
+      // (the photograph is of this tile alone: the board's frame is moved onto it for the shot)
+      svg.setAttribute('viewBox', `${at.x - CUE_REACH} ${at.y - CUE_REACH} ${CUE_REACH * 2} ${CUE_REACH * 2}`);
+      const shot = await rasterizeSvg(svg, side);
+      if (whole) svg.setAttribute('viewBox', whole);
+      mineStill();
+      of[name] = shot;
+    }
+  } finally {
+    if (whole) svg.setAttribute('viewBox', whole);
+  }
+  return { r: at.r * CUE_PX_PER_UNIT, of };
 };

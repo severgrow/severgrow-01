@@ -12,8 +12,8 @@ const FRAME_W = 184;
 const FRAME_H = 80;
 const WINDOW = { x: 13, y: 12, w: 158, h: 55 };
 /** The in-game window's unlit-cell grid (smart-cockpit.ts): 2.3 × 3.1 px, a .65 px warm dot. */
-const CELL_PITCH = { x: 2.3, y: 3.1, r: 0.65 };
-const UNLIT = 'rgba(166,128,78,.20)';
+export const CELL_PITCH = { x: 2.3, y: 3.1, r: 0.65 };
+export const UNLIT = 'rgba(166,128,78,.20)';
 
 /** The frame's URL: the same file the cockpit's display uses (web/public/hardware). */
 export const ledFrameUrl = (): string =>
