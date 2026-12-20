@@ -38,6 +38,7 @@ import { scoreFitKey } from '../logic/score-fit-key.js';
 import type { Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
 import { throwPileAction } from '../logic/throw-pile.js';
+import { say, sayHtml } from '../logic/mouse-words.js';
 import { moveCards } from '../names.js';
 import { isOnlineDuel } from '../online/duel-runtime.js';
 import { matchModeWord } from './desk-window.js';
@@ -906,9 +907,10 @@ export function mountLessons(app: LessonsHooks) {
     const plate = lessonPlate();
     const wasHidden = plate.hidden;
     const copy = plate.querySelector<HTMLElement>('.lesson-copy');
-    const fresh = !copy || copy.textContent !== text;
+    const said = say(text);
+    const fresh = !copy || copy.textContent !== said;
     plate.hidden = false;
-    if (copy && fresh) copy.textContent = text;
+    if (copy && fresh) copy.textContent = said;
     // ONE BEAT WHEN THE WORDS CHANGE (0.8s polish): the caption used to pop into place in one frame
     // while every other surface in the game becomes present. It now rises 4px and fades on the shared
     // arrival — translate + opacity only, so it is compositor work, and its placement (`transform`,
@@ -1224,7 +1226,7 @@ export function mountLessons(app: LessonsHooks) {
   function openIntel(tab: IntelTabId, fullRules = false): void {
     if (!app.glassSurface || !app.session) return;
     const model = intelModel()!;
-    app.glassSurface.intel(model.data, { tab, labels: INTEL_TABS, howToHtml: howToReferenceHtml(app.session.state.config), guide: model.guide, fullRules,
+    app.glassSurface.intel(model.data, { tab, labels: INTEL_TABS, howToHtml: sayHtml(howToReferenceHtml(app.session.state.config)), guide: model.guide, fullRules,
       onTab: (next) => store.set(INTEL_TAB_KEY, next) });
     app.intelState=app.session.state;
     $('futa04-help-button').setAttribute('aria-expanded','true');
@@ -1437,7 +1439,7 @@ export function mountLessons(app: LessonsHooks) {
       hintEl.dataset.arrow = String(hint.arrow);
       // Step 3 item 11: one calm line, no floating triangle
       hintEl.innerHTML = '<span class="hint-text"></span>';
-      hintEl.querySelector('.hint-text')!.textContent = hint.text;
+      hintEl.querySelector('.hint-text')!.textContent = say(hint.text);
     }
     updateHintWeight();
   }

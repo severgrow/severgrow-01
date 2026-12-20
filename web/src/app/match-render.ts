@@ -42,6 +42,7 @@ import { allowedSelectorsForLesson } from '../logic/tutorial-gate.js';
 import type { TutorialGate } from '../logic/tutorial-gate.js';
 import { TUTORIAL_CHAPTER_COUNT, previousTutorialChapter, tutorialLesson } from '../logic/tutorial-script.js';
 import { opportunities, weakSpots } from '../logic/weakspots.js';
+import { say } from '../logic/mouse-words.js';
 import { cardName, hexName } from '../names.js';
 import { getOnlineSession, isOnlineDuel } from '../online/duel-runtime.js';
 import type { GlassSurface } from '../player/glass-surface.js';
@@ -784,7 +785,7 @@ export function mountMatchRender(app: MatchRenderHooks) {
     card.hidden = !app.tipOpen || (!openedByPlayer && IS_FUTA04 && (!myTurn() || busy() || v.phase !== 'ACT'));
     if (!app.tipOpen) return;
     $('first-tip-title').textContent = TIPS[app.tipOpen].title;
-    $('first-tip-text').textContent = TIPS[app.tipOpen].text;
+    $('first-tip-text').textContent = say(TIPS[app.tipOpen].text);
     $('first-tip-demo').hidden = app.tipOpen !== 'draw';
   }
 
@@ -1054,7 +1055,7 @@ export function mountMatchRender(app: MatchRenderHooks) {
     if (IS_FUTA04 && app.futa04Help) {
       // How to play can open before a game exists; fill this explicit lesson directly.
       $('first-tip-title').textContent = TIPS[id].title;
-      $('first-tip-text').textContent = TIPS[id].text;
+      $('first-tip-text').textContent = say(TIPS[id].text);
       $('first-tip-demo').hidden = id !== 'draw';
       $('first-tip').hidden = false;
       app.futa04Help.open('tip');

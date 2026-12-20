@@ -1,5 +1,6 @@
 import { ACCOUNT } from '../../../src/strings.js';
 import { createEmailAuth, emailAddress, emailCode } from './email-auth.js';
+import { say } from '../logic/mouse-words.js';
 
 /** Drafts and temporary auth stay in memory; dismissed runs cannot update a reopened form. */
 export const mountEmailPanel = (panel: HTMLElement, hooks: {
@@ -29,7 +30,7 @@ export const mountEmailPanel = (panel: HTMLElement, hooks: {
   form.append(close);panel.append(title,intro,form);
   let address:string|null=null,busy=false,pendingAccess:string|null=null,generation=0;
   const resendAt=new Map<string,number>();
-  const setStatus=(text:string,bad=false)=>{status.textContent=text;status.dataset.tone=bad?'bad':'';};
+  const setStatus=(text:string,bad=false)=>{status.textContent=say(text);status.dataset.tone=bad?'bad':'';};
   const paint=()=>{
     email.readOnly=address!==null;code.hidden=codeLabel.hidden=extra.hidden=address===null;
     code.required=address!==null;send.textContent=busy?ACCOUNT.working:address?ACCOUNT.emailVerify:ACCOUNT.emailSend;

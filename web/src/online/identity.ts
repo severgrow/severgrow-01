@@ -3,6 +3,7 @@ import { DuelClient, DuelError, browserStorage } from '../../../server/src/clien
 import type { KeyValue } from '../../../server/src/client.js';
 import type { OnlineIdentityRecord } from './types.js';
 import { bareAnswer, playerWords } from './error-words.js';
+import { say } from '../logic/mouse-words.js';
 
 export const IDENTITY_STORAGE_KEY = 'severgrow.duel.identity.v1';
 /** Storage events expose the raw prefixed key; unrelated writes must never trigger a storage probe. */
@@ -168,7 +169,7 @@ export const createIdentityStore = (options: {
         kind: created.player.kind,
       });
     } catch (error) {
-      const message = playerWords(error, CREATE_FAILED_MESSAGE);
+      const message = playerWords(error, say(CREATE_FAILED_MESSAGE));
       return { ok: false, reason: 'create_failed', message };
     }
   };

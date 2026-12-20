@@ -10,6 +10,7 @@ import type { DisplayFrame } from './display-machine.js';
 import type { DisplayEvent } from './display-readout.js';
 import cockpitCss from './smart-cockpit.css?inline';
 import cockpitCssAfterAlarm from './smart-cockpit-2.css?inline';
+import { say } from '../logic/mouse-words.js';
 type Action = { key: string; label: string; icon: string; priority: number; source: HTMLButtonElement };
 
 const ICONS: Record<string, string> = {
@@ -546,7 +547,8 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
      * REPLAY sign), so the sign is up on the frame the board starts moving.
      */
     led: (word:string|null, opts?: { immediate?: boolean }) => {
-      if (word) machine.hold(word, word === 'THROW' ? 'red' : word === 'BLOOM' || word === 'MEGA' || word === 'BLAST' ? 'green' : 'amber', opts);
+      // A lesson's action line ("TAP LIT TILE") reads "CLICK LIT TILE" on a computer (logic/mouse-words.ts).
+      if (word) machine.hold(say(word), word === 'THROW' ? 'red' : word === 'BLOOM' || word === 'MEGA' || word === 'BLAST' ? 'green' : 'amber', opts);
       else machine.release();
     },
     reset: (you=0,opp=0) => machine.reset(phaseMessage(),you,opp),

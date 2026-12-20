@@ -178,6 +178,46 @@ const isDuelApi = (url) =>
   url.pathname.includes('/v1/players') ||
   url.pathname.includes('/v1/health') ||
   url.pathname.includes('/v1/sweep');
+// "YOUR MOVE" ALERTS (docs/YOUR-MOVE-PUSH.md; built 2026-12-20). Inert until the owner's keys exist:
+// with no subscription, no push ever arrives. The server sends only { v, kind, match, opponent },
+// encrypted for this browser (server/src/push/web-push.ts). One alert per match (the tag), a newer one
+// quietly replaces the older; nothing while the player is looking at the game.
+const yourMoveAlert = (data) => {
+  if (!data || data.v !== 1 || data.kind !== 'move' || typeof data.match !== 'string' || !data.match) return null;
+  const who = typeof data.opponent === 'string' ? data.opponent.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+  return { body: who ? `Your move against ${who}.` : 'Your move.', tag: `move:${data.match.slice(0, 80)}`, match: data.match.slice(0, 80) };
+};
+self.addEventListener('push', (e) => {
+  let data = null;
+  try { data = e.data ? e.data.json() : null; } catch { data = null; }
+  const alert = yourMoveAlert(data);
+  if (!alert) return;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    if (list.some((c) => c.visibilityState === 'visible' && c.focused)) return undefined;
+    const badge = self.navigator && typeof self.navigator.setAppBadge === 'function'
+      ? self.navigator.setAppBadge(1).catch(() => undefined) : undefined;
+    return Promise.all([badge, self.registration.showNotification('FUTASAKU', {
+      body: alert.body, tag: alert.tag, renotify: false,
+      icon: new URL('./futasaku-icon-192.png', scope).href,
+      data: { match: alert.match },
+    })]);
+  }).catch(() => undefined));
+});
+// Tapping the alert brings the game forward at the player's online matches (the app-icon shortcut's
+// own route, ./?open=online), or tells an open game which match it was about.
+self.addEventListener('notificationclick', (e) => {
+  const match = e.notification && e.notification.data ? e.notification.data.match : null;
+  e.notification.close();
+  if (typeof match !== 'string') return;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => new URL(c.url).pathname.startsWith(scope.pathname));
+    if (open) {
+      open.postMessage({ type: 'futasaku:your-move', match });
+      return open.focus();
+    }
+    return self.clients.openWindow(new URL('./?open=online', scope).href);
+  }).catch(() => undefined));
+});
 self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
   if (isDuelApi(url)) return; // network only — never touch the cache

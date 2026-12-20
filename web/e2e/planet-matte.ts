@@ -239,6 +239,11 @@ try{
    await p.waitForFunction(()=>{const h=(window as any).__severgrow;return h?.ready?.()&&h.state()?.actor===0&&!h.busy();},undefined,{timeout:90000});
    await p.waitForFunction(()=>{const ritual=document.getElementById('starter-lottery');return !ritual||ritual.hidden||!ritual.getClientRects().length;},undefined,{timeout:30000});
    await p.waitForTimeout(500);
+   // IDLE SLEEP (owner, 2026-12-05) rests the stars 20 s after the last input, by design. A slow CI
+   // runner can take that long to load this duel with nobody touching it (the 1440 flake, seen three
+   // times by 2026-12-19; measured locally: sliding until 17 s, still from 22 s, sliding again on the
+   // first mouse move). The player is here: their hand moves the mouse to a corner first.
+   await p.mouse.move(width!-2,height!-2);
    await p.waitForFunction(()=>(window as any).__severgrow.space()?.sliding===true);
    const sky=p.locator('#space-backdrop > canvas').first();
    const before=await sky.evaluate(e=>getComputedStyle(e).translate);

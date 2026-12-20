@@ -184,12 +184,15 @@ import { warmOnlineCode } from './app/online-code.js';
 import { mountTestHook } from './app/test-hook.js';
 import { mountEnhancements } from './app/enhancements.js';
 import { askForNewerWorker, serviceWorkerAllowed } from './platform/platform.js';
+import { isAppShell } from './platform/platform.js';
+import { onTestRoute } from './test-route.js';
 import { mountBackClosesSheet } from './platform/back-closes-sheet.js';
 import { mountAppBack } from './platform/app-back.js';
 import { mountDealtKeys } from './ui/dealt-keys.js';
 import { mountSpeedWatch, speedLine, startSpeedReports } from './platform/speed-watch.js';
 import { mountWakeLock } from './platform/wake-lock.js';
 import { mountLaunchShortcuts } from './app/launch-shortcuts.js';
+import { mountYourMovePush } from './platform/your-move-push.js';
 import { mountWinter } from './player/winter.js';
 import { mountBigUi } from './player/big-ui.js';
 import { mountDeskKeys } from './app/desk-keys.js';
@@ -2336,6 +2339,12 @@ if (!$('menu').hidden) {
   mountLaunchShortcuts(params);
   mountWinter(params);
 }
+// "Your move" alerts (docs/YOUR-MOVE-PUSH.md): inert until a build carries the owner's push key.
+mountYourMovePush({
+  key: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PUSH_VAPID_PUBLIC ?? '',
+  testRoute: onTestRoute(), nativeApp: isAppShell(),
+  openMatches: () => mountLaunchShortcuts(new URLSearchParams('open=online')),
+});
 // One background read on boot: a signed-in account's place comes from the server (a guest never
 // asks). It repaints the menu if it moves; the first paint is already usable without it.
 // ...then the fresh read: the cached answer painted first, the server's (higher) answer follows.

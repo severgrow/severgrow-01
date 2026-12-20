@@ -22,6 +22,7 @@ import type { Loaded } from '../logic/persist.js';
 import type { Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
 import type { TipId as FirstTip } from '../logic/tips.js';
+import { sayHtml } from '../logic/mouse-words.js';
 import { paintPracticeStreakKeys } from '../menu/practice-streak-keys.js';
 import { installMenuSuggestion } from '../menu/suggestion.js';
 import { onlineBuildEnabled } from '../online/config.js';
@@ -37,6 +38,7 @@ import { enterSurface, exitSurface, INTERFACE_MOTION, interfaceMotionAllowed, re
 import { refreshBackdropGate } from '../ui/render-gate.js';
 import { screenArrival } from '../ui/screen-motion.js';
 import type { ScreenName } from '../ui/screen-motion.js';
+import { SCREEN_GROW, growOrigin, growsFrom } from '../ui/screen-grow.js';
 import type { Sound } from '../ui/sound.js';
 import { $, store } from './shared.js';
 import type { CoachProgress, DrawUi } from './shared.js';
@@ -119,7 +121,7 @@ export function mountScreens(app: ScreensHooks) {
    * (`ui/screen-motion.ts`). Nothing here delays input — an arriving screen is tappable on its first
    * frame, and the head's delay is pure paint.
    */
-  function arriveScreen(el: HTMLElement, head: Element | null, from: ScreenName | null, to: ScreenName): void {
+  function arriveScreen(el: HTMLElement, head: Element | null, from: ScreenName | null, to: ScreenName, grow = false): void {
     const arrival = screenArrival(from, to, !interfaceMotionAllowed());
     if (head instanceof HTMLElement) {
       if (arrival.duration > 0) {
@@ -127,7 +129,10 @@ export function mountScreens(app: ScreensHooks) {
         enterSurface(head, { travel: arrival.head, delay: arrival.stagger, duration: arrival.duration });
       } else resetSurface(head);
     }
-    enterSurface(el, { travel: arrival.travel, duration: arrival.duration });
+    // A screen opened from a key the player can see grows out of that key (`ui/screen-grow.ts`):
+    // no travel, the key's centre as the origin (set by the caller), the same beat and curve.
+    if (grow && arrival.duration > 0) enterSurface(el, { travel: 0, scale: SCREEN_GROW, duration: arrival.duration });
+    else enterSurface(el, { travel: arrival.travel, duration: arrival.duration });
   }
 
   /**
@@ -145,20 +150,38 @@ export function mountScreens(app: ScreensHooks) {
     if (!animated) {
       menu.hidden = true;
       resetSurface(menu);
+      delete menu.dataset.grow;
+      menu.style.removeProperty('transform-origin');
       syncBrandMark();
       return;
     }
-    // The way back out of PLAY is the menu's arrival seen from behind: the doorway leaves downward
-    // (it came up) while the menu rises under it, so the pair reads as one move, not two.
-    exitSurface(menu, { travel: 6, scale: 0.99, onDone: () => { menu.hidden = true; } });
+    // The way back out of PLAY is the menu's arrival seen from behind. A doorway that grew out of
+    // the PLAY key folds back into it (the origin is still the key's centre); one that rose leaves
+    // downward while the menu rises under it. Either way the pair reads as one move, not two.
+    const grown = menu.dataset.grow === '1';
+    delete menu.dataset.grow;
+    const onDone = () => { menu.hidden = true; menu.style.removeProperty('transform-origin'); };
+    exitSurface(menu, grown ? { travel: 0, scale: SCREEN_GROW, onDone } : { travel: 6, scale: 0.99, onDone });
     syncBrandMark();
   }
   function openPlayMenu() {
     const menu = $('play-menu');
+    // Read the PLAY key before any write (one layout read in the press, never a forced one). The
+    // doorway grows out of it only when the player could see it: from the menu, not a deep link.
+    const key = document.getElementById('menu-play');
+    const box = key && !$('menu').hidden ? key.getBoundingClientRect() : null;
+    const grow = growsFrom(box);
+    if (grow) {
+      menu.style.transformOrigin = growOrigin(box);
+      menu.dataset.grow = '1';
+    } else {
+      menu.style.removeProperty('transform-origin');
+      delete menu.dataset.grow;
+    }
     menu.hidden = false;
     $('menu').hidden = true;
     resetSurface($('menu'));
-    arriveScreen(menu, menu.querySelector(SCREEN_HEAD.levels), 'menu', 'play');
+    arriveScreen(menu, menu.querySelector(SCREEN_HEAD.levels), 'menu', 'play', grow);
     // The menu is still the screen underneath the submenu. Keeping that fact (rather than nulling
     // it) lets a redundant late boot `showScreen('menu')` leave the player's open submenu alone.
     app.shownScreen = 'menu';
@@ -682,7 +705,7 @@ export function mountScreens(app: ScreensHooks) {
 
   /** Legacy channels (no glass surface) still show the reference in the old sheet. */
   function renderHowTo() {
-    $('howto-body').innerHTML = howToReferenceHtml(app.session?.state.config);
+    $('howto-body').innerHTML = sayHtml(howToReferenceHtml(app.session?.state.config));
   }
 
   /** New matches choose one of five named tiers; the tier's map and bot level go in with the match. */

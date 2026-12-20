@@ -8,6 +8,7 @@ import { INTEL, RESULT } from '../../../src/strings.js';
 import { GLASS_CSS } from './glass-base.js';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 import { belowTheMark } from './clear-of-mark.js';
+import { say } from '../logic/mouse-words.js';
 import { READING_LIFT, readingBox } from './reading-box.js';
 import { createGlances, createStillness, focusSignature, glideShare, wakesFocus } from './focus-rest.js';
 import { RESTING_LOOPS } from '../ui/idle-sleep.js';
@@ -1026,17 +1027,18 @@ export const mountGlassSurface = (onClose: () => void) => {
   ) => {
     void chapter;
     void options.chapterCount;
-    const line = options.praise || options.status || instruction;
+    // On a computer the lesson says "Click" (logic/mouse-words.ts): every line of the window turns here.
+    const line = say(options.praise || options.status || instruction);
     // The levels keep one fixed height: the reason line is always there (empty when a beat has none).
     const whyHtml = options.praise || options.status
       ? (options.lesson ? '<p class="glass-why" aria-hidden="true"></p>' : '')
-      : options.why ? `<p class="glass-why">${safe(options.why)}</p>`
+      : options.why ? `<p class="glass-why">${safe(say(options.why))}</p>`
       : options.lesson ? '<p class="glass-why" aria-hidden="true"></p>' : '';
-    const missionHtml = options.mission ? `<p class="glass-mission">${safe(options.mission)}</p>` : '';
+    const missionHtml = options.mission ? `<p class="glass-mission">${safe(say(options.mission))}</p>` : '';
     const icons = options.turnIcons
       ? `<div class="glass-icons" aria-hidden="true"><span>Draw</span><span>Grow</span><span>Throw</span></div>` : '';
     const b = options.buttons ?? {};
-    const nextLabel = b.nextLabel || 'NEXT';
+    const nextLabel = say(b.nextLabel || 'NEXT');
     // Exit tutorial lives in the pause menu (#hud-menu), not on the glass.
     // Head row always has 3 equal slots so the title stays centred.
     const prevBtn = b.previous
@@ -1335,7 +1337,8 @@ export const mountGlassSurface = (onClose: () => void) => {
   };
 
   /** Free-play bulb: one amber LED matrix line for the current step — nothing else. */
-  const guidance = (line: string) => {
+  const guidance = (words: string) => {
+    const line = say(words);
     const same = mode === 'guidance' && ledTitle === line && !panel.hidden;
     mode = 'guidance'; stopLoop(); smooth = null;
     delete panel.dataset.kicker;

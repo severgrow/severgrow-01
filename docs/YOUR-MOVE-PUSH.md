@@ -1,7 +1,22 @@
 # "Your move" notifications — plan (Final-20 item 14)
 
-Status: **plan only, nothing built.** It needs keys only the owner can create, a database change and
-a server change. This page says what it would do, what the owner does, and what an agent builds.
+Status (2026-12-20): **the parts that need no keys are built and tested, all switched off.** Nothing
+reaches players: no build carries the public key, the database change is a draft that is not applied,
+and no server route sends anything. What is left needs the owner's keys and a "go" (below).
+
+| Part | Where | State |
+| --- | --- | --- |
+| Encryption + signing (RFC 8291 / 8292, WebCrypto only) | `server/src/push/web-push.ts` | Built; matches the RFC 8291 example byte for byte |
+| Send rules (10 min per match, not while looking, 12 h expiry, 5 devices, 404/410 deletes) | `server/src/push/your-move.ts` | Built, tested; not called by any route |
+| Database tables | `server/drafts/push_subscriptions.sql` | Draft: applied cleanly (twice) to a throwaway local Postgres. NOT in `server/migrations/`, because everything there is applied to the LIVE database by the next deploy |
+| Service worker: show the alert, open the game on tap | `web/public/futa04-sw.js` | Built, tested; inert (no subscription can exist yet) |
+| Page: offer, subscribe, unsubscribe, the one ask | `web/src/platform/your-move-push.ts` | Built, tested; mounted by `main.ts` but returns at once without a key, off the /test/ copy, or in the store apps |
+| Routes `POST/DELETE /v1/push/subscribe` + sending on a move | server | **Not built until the "go"** (they need the tables) |
+| Settings switch + the one-time ask | page | **Not built until the "go"** (they need the routes) |
+| Privacy line | privacy page | Added with the promote, not before |
+
+The owner's open questions keep the recommended answers until they say otherwise: off until the
+player turns it on; only "your move"; no quiet hours (the device's own Do Not Disturb covers it).
 
 ## In plain words
 
@@ -30,8 +45,9 @@ Where it works:
 
 1. Make the key pair once (any computer with Node):
    `npx web-push generate-vapid-keys`
-2. Supabase → Edge Functions → Secrets: add `PUSH_VAPID_PRIVATE` (the private key) and
-   `PUSH_VAPID_SUBJECT` (`mailto:` plus an address you are happy for browser push services to see).
+2. Supabase → Edge Functions → Secrets: add `PUSH_VAPID_PRIVATE` (the private key),
+   `PUSH_VAPID_PUBLIC` (the public key; the server signs with the pair) and `PUSH_VAPID_SUBJECT`
+   (`mailto:` plus an address you are happy for browser push services to see).
 3. GitHub → repository → Settings → Variables: add `VITE_PUSH_VAPID_PUBLIC` (the public key).
 4. Say "go" for the database change (one new table, below).
 

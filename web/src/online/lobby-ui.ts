@@ -44,6 +44,7 @@ import { settlePendingSeeds } from './seed-settle.js';
 import { SWORD_PATH } from './swords-glyph.js';
 import { askRematch } from './rematch-confirm.js';
 import { createViewPrefetch } from './view-prefetch.js';
+import { say } from '../logic/mouse-words.js';
 import type { SeedWallet } from '../../../server/src/seeds/types.js';
 
 import {
@@ -623,7 +624,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     $('online-share').textContent = ONLINE.share;
     $('online-copy').textContent = ONLINE.copyLink;
     const codeHint = document.getElementById('online-code-hint');
-    if (codeHint) codeHint.textContent = ONLINE.codeTapCopy;
+    if (codeHint) codeHint.textContent = say(ONLINE.codeTapCopy);
     $('online-cancel-match').textContent = ONLINE.cancelMatch;
     $('online-join-title').textContent = ONLINE.joinTitle;
     $('online-join-prompt').textContent = ONLINE.joinPrompt;

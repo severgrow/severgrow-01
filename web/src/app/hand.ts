@@ -26,6 +26,7 @@ import type { Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
 import { throwPileAction } from '../logic/throw-pile.js';
 import { bloomHintGroups } from '../logic/tips.js';
+import { say } from '../logic/mouse-words.js';
 import { cardName, moveCards } from '../names.js';
 import { renderPileMeter } from '../player/pile-meter.js';
 import { anim, cardFace, suitClass } from '../ui/effects.js';
@@ -368,7 +369,7 @@ export function mountHand(app: HandHooks) {
       b.classList.toggle('futa04-throw-target', IS_FUTA04 && id === 'discard' && (tossReady || app.throwSwellHeld));
       const coachOn = !!advice && advice.action.t === 'Draw' && advice.action.from === id && look.enabled;
       b.classList.toggle('coach-glow', IS_FUTA04 ? false : coachOn);
-      $(`${id}-hint`).textContent = look.hint ?? '';
+      $(`${id}-hint`).textContent = say(look.hint ?? '');
     }
     if (IS_FUTA04) {
       // The one glow rule lives in `logic/pile-glow.ts`, shared with level 9's invariant test.
@@ -388,10 +389,10 @@ export function mountHand(app: HandHooks) {
     if (advice) {
       $('coach-step').textContent = `${app.coach.step + 1} of ${COACH_STEPS}`;
       $('coach-suggested').textContent = advice.suggested;
-      $('coach-why').textContent = advice.why.join(' ');
+      $('coach-why').textContent = say(advice.why.join(' '));
       const tip = $('coach-tip');
       tip.hidden = !advice.tip;
-      tip.textContent = advice.tip ? advice.tip.text : '';
+      tip.textContent = advice.tip ? say(advice.tip.text) : '';
       $('coach-why').hidden = !app.coachWhyOpen;
       $('coach-why-btn').setAttribute('aria-expanded', String(app.coachWhyOpen));
       $('coach-why-btn').textContent = app.coachWhyOpen ? 'Less' : 'Why?';

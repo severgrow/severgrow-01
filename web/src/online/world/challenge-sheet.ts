@@ -19,6 +19,7 @@ import { enterSurface, exitSurface, resetSurface } from '../../ui/interface-moti
 import type { WorldLens, WorldView } from '../world-view.js';
 import { NS, hexPath } from './geometry.js';
 import { BACK_CLOSES } from '../../platform/back-closes-sheet.js';
+import { say } from '../../logic/mouse-words.js';
 
 /** How long a freshly opened challenge sheet ignores presses: longer than a tap's own click, shorter than a deliberate answer. */
 const SHEET_GUARD_MS = 450;
@@ -438,7 +439,7 @@ export class ChallengeSheet {
         sheet.secondary.textContent = CHALLENGE.declineKey;
         return void this.sheetRespond(false);
       }
-      sheet.secondary.textContent = CHALLENGE.declineConfirm;
+      sheet.secondary.textContent = say(CHALLENGE.declineConfirm);
       sheet.secondary.classList.add('is-armed');
       this.declineArmed = window.setTimeout(() => {
         this.declineArmed = 0;
