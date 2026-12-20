@@ -201,7 +201,7 @@ try{
   // they can carry the invariant even when the painted sample happens to land mid-beat.
   type ArrivalKeyframe={offset:number;computedOffset:number;easing:string;opacity:number|null};
   type ArrivalStructure={id:string;duration:number|string;easing:string;fill:string;currentTime:number|null;keyframes:ArrivalKeyframe[]};
-  type SkinStructure={declared:string[];running:{pseudo:string|null;prop:string|null;duration:number|string|null;keyframes:{offset:number;opacity:number|null}[]|null}[]};
+  type SkinStructure={declared:string[];running:{pseudo:string|null;prop:string|null;duration:number|string|null;time:number|null;keyframes:{offset:number;opacity:number|null}[]|null}[]};
   type FirstFrame={tiles:number[][];opacity:number|null;skin:number;settle:boolean;at:number;elapsed:number;
    beatTime:number|null;structure:ArrivalStructure|null;skinStructure:SkinStructure|null};
   let firstFrame:FirstFrame|null=null;
@@ -279,9 +279,13 @@ try{
       const skinStyle=grid?getComputedStyle(grid,'::after'):null;
       const skinStructure=grid&&skinStyle?{
        declared:[skinStyle.transitionDuration,skinStyle.transitionTimingFunction],
-       running:grid.getAnimations().map(a=>{const effect=a.effect as KeyframeEffect|null;return {
+       // `{subtree:true}`: without it an element's own list leaves its pseudo-elements out, so the
+       // `::after` transition was never found here and the note below always said "had not started".
+       running:grid.getAnimations({subtree:true}).filter(a=>(a.effect as KeyframeEffect|null)?.target===grid).map(a=>{const effect=a.effect as KeyframeEffect|null;return {
         pseudo:effect?.pseudoElement??null,prop:(a as any).transitionProperty??null,
         duration:effect?.getTiming().duration??null,
+        // The transition's OWN clock at this frame (the beats are paused for the read, so it holds).
+        time:a.currentTime==null?null:Number(a.currentTime),
         keyframes:effect?.getKeyframes?.().map(k=>({offset:k.offset??k.computedOffset,opacity:'opacity' in k?Number(k.opacity):null}))??null};})}:null;
       const at=performance.now();
       (window as any).__firstFrame={tiles,opacity:svg?+Number(getComputedStyle(svg).opacity).toFixed(4):null,
@@ -481,12 +485,12 @@ try{
     const value=raw.split(',').map(v=>v.trim()).map(v=>/ms$/i.test(v)?parseFloat(v):parseFloat(v)*1000).find(v=>Number.isFinite(v)&&v>0);
     return value??null;
    })();
-   const skinRunning=(first.skinStructure?.running??[]).find(a=>(a.pseudo==='::after'||a.prop==='opacity')&&!!a.keyframes?.length);
+   const skinRunning=(first.skinStructure?.running??[]).find(a=>a.pseudo==='::after'&&a.prop==='opacity'&&!!a.keyframes?.length);
    const skinKeys=skinRunning?.keyframes??null;
    arrivalSkinGraded=!!skinDeclared&&skinDeclared>0&&skinDeclared<=INTERFACE_MOTION.colourOut
     &&(!skinKeys||((skinKeys[0]!.opacity??1)===0&&(skinKeys.at(-1)!.opacity??0)===1));
    arrivalSkinNote=skinKeys
-    ?`the ${skinRunning!.duration}ms transition was caught running, ${JSON.stringify(skinKeys.map(k=>k.opacity))}`
+    ?`the ${skinRunning!.duration}ms transition was caught ${Math.round(skinRunning!.time??0)}ms into its own clock, ${JSON.stringify(skinKeys.map(k=>k.opacity))}`
     :`the transition had not started at the capture; the pseudo element declares ${skinDeclaredRaw||'(no transition at all)'}`;
    // THE SKIN'S OWN CLOCK (2026-11-03, a loaded local run). The vignette is a CSS transition started
    // by the open, NOT by the colour beat, and its easeOpen curve rises very fast: at 70% of its
@@ -496,8 +500,21 @@ try{
    // value is evidence only in the transition's first half, where its easing cannot exceed ~0.96;
    // otherwise the declaration above is what is judged. The clock is the wall time since the click,
    // which started the transition.
-   skinPaintedEarly=!!skinDeclared&&first.elapsed<skinDeclared*0.5;
-   check(`the window's frame ARRIVES instead of appearing (${skinPaintedEarly?`vignette ${first.skin} on the first painted frame`:`the frame was ${Math.round(first.elapsed)}ms old when it was painted — half the ${skinDeclared??'?'}ms skin transition or more — so the declaration is judged`}; ${arrivalSkinNote})`,
+   //
+   // BOTH CLOCKS MUST CALL THE FRAME EARLY (2026-12-20, CI run 50607273955, `living-territory-ios`:
+   // "vignette 1 on the first painted frame" 60-odd ms after the click). The wall time since the
+   // click is not the transition's clock. The iPhone engine gives a new transition the document
+   // timeline's cached time as its start, and under load that time is older than the click: a
+   // diagnostic copy of this suite read the transition 59ms into itself on a frame painted 53ms
+   // after the click (two other runs: still pending at 0). So a frame that is early by the wall
+   // clock can sit past the transition's first half, where the 0.99 line no longer separates a
+   // graded fade from a jump. The transition's own `currentTime` is read on the same frame (it was
+   // never read before: see `{subtree:true}` above), and the painted value is evidence only when
+   // that clock, too, is inside the first half. Past it, the declaration and the keyframes caught
+   // on the engine (0 -> 1) are what is judged, exactly as for a late frame.
+   const skinOwnTime=skinRunning?.time??null;
+   skinPaintedEarly=!!skinDeclared&&first.elapsed<skinDeclared*0.5&&(skinOwnTime===null||skinOwnTime<skinDeclared*0.5);
+   check(`the window's frame ARRIVES instead of appearing (${skinPaintedEarly?`vignette ${first.skin} on the first painted frame`:`the frame was ${Math.round(first.elapsed)}ms old when it was painted${skinOwnTime===null?'':` and the transition ${Math.round(skinOwnTime)}ms into itself`} — half the ${skinDeclared??'?'}ms skin transition or more on one of the two clocks — so the declaration is judged`}; ${arrivalSkinNote})`,
     arrivalSkinGraded&&(!skinPaintedEarly||first.skin<0.99));
   }
   await page.waitForTimeout(name==='phone'?450:500);
