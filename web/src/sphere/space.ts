@@ -115,21 +115,40 @@ export const spacePass = (gl: WebGLRenderingContext, compile: (vertex: string, f
   };
 };
 
-/** Compile helper shared by both drawers. */
-export const compileProgram = (gl: WebGLRenderingContext, vertex: string, fragment: string): WebGLProgram => {
+/** A program sent off to be built, with nothing yet asked about how it went. */
+export interface StartedProgram { program: WebGLProgram; vs: WebGLShader; fs: WebGLShader }
+/**
+ * START a program: both shaders are sent to be compiled and the program to be linked, and NOTHING is
+ * asked. Asking how it went (finishProgram) is what makes a page wait for the graphics system, so a
+ * program can be started in a quiet moment and only asked about when it is first used (the globe's
+ * third program: renderer.ts warmOverhang, web/tests/planet-art-warm.test.ts).
+ */
+export const startProgram = (gl: WebGLRenderingContext, vertex: string, fragment: string): StartedProgram => {
   const shader = (kind: number, source: string) => {
     const s = gl.createShader(kind);
     if (!s) throw Error('Graphics context unavailable');
     gl.shaderSource(s, source); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { const log = gl.getShaderInfoLog(s); gl.deleteShader(s); throw Error(`Graphics shader unavailable: ${log}`); }
     return s;
   };
-  const vs = shader(gl.VERTEX_SHADER, vertex), fs = shader(gl.FRAGMENT_SHADER, fragment), p = gl.createProgram();
-  if (!p) throw Error('Graphics context unavailable');
-  gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p); gl.deleteShader(vs); gl.deleteShader(fs);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { gl.deleteProgram(p); throw Error('Graphics program unavailable'); }
-  return p;
+  const vs = shader(gl.VERTEX_SHADER, vertex), fs = shader(gl.FRAGMENT_SHADER, fragment), program = gl.createProgram();
+  if (!program) throw Error('Graphics context unavailable');
+  gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program);
+  return { program, vs, fs };
 };
+/** FINISH a started program: ask how it went, in the same words as ever when it did not, and let its shaders go. */
+export const finishProgram = (gl: WebGLRenderingContext, started: StartedProgram): WebGLProgram => {
+  const { program, vs, fs } = started;
+  const drop = () => { gl.deleteShader(vs); gl.deleteShader(fs); };
+  for (const s of [vs, fs]) {
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { const log = gl.getShaderInfoLog(s); drop(); gl.deleteProgram(program); throw Error(`Graphics shader unavailable: ${log}`); }
+  }
+  drop();
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { gl.deleteProgram(program); throw Error('Graphics program unavailable'); }
+  return program;
+};
+/** Compile helper shared by both drawers: start and finish in one step. */
+export const compileProgram = (gl: WebGLRenderingContext, vertex: string, fragment: string): WebGLProgram =>
+  finishProgram(gl, startProgram(gl, vertex, fragment));
 
 /**
  * SPACE ALONE: the shared pass on its own canvas, with no planet. Used behind the Play submenu, the

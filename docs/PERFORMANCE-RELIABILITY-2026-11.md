@@ -3286,6 +3286,90 @@ are the old file apart from one picture address that had to follow the move. The
 drawing path. Checked on the merged code: the full unit run, GitHub's 54 browser jobs, thirteen online and lobby suites
 here, and the suites that read the styles straight from source through the dev server.
 
+## 2026-12-20: nothing is built at the Planet tap (measured)
+
+**What GitHub caught.** With the Planet's doorway in, `cold-start-slow` failed on the test line: a
+visitor who waits on the menu and then taps the Planet got an answer after 2,066 ms against a limit
+of 1,500. It was not a slow run. The same reading on GitHub before the doorway was 387 to 768 ms in
+nine runs; with it, 1,015, 1,181 and 2,066, and six single-job re-runs side by side gave 434, 737 and
+825 for the old build against 1,072 and 2,010 for the new.
+
+**Why it did not show here at first.** GitHub's machines run the browser the suite pins (Chromium
+141, Playwright 1.56.1) on two cores with no graphics chip. This machine's own browser is newer
+(Chrome 158) and never showed it, on four cores, two or one. With the pinned browser on two cores
+(`taskset -c 0,1`) it reproduces at once, and every number below is read that way: the time from the
+Planet tap to the page's first answer, after 7 s on the menu, against the suite's slow server.
+
+| build | first answer after the tap | slow opens (2 s or more) |
+| --- | ---: | ---: |
+| before the doorway (`1bb5eb15`) | 368 to 1,192 ms | 0 of 34 |
+| with the doorway (`0035d403`) | 334 to 3,162 ms | 7 of 10, then 5 of 12 |
+| the doorway's three files put back | 386 to 1,093 ms | 0 of 12 |
+| first try: no arrival until the globe has painted | 371 to 3,223 ms | 5 of 12 |
+| second try: the program started early, collected at the tap | 338 to 2,761 ms | 5 of 12 |
+| **now: started and collected on the menu** | **326 to 365 ms** | **0 of 12** |
+
+The whole suite on the final code, same browser and cores: passed 3 of 3, with 325, 333 and 337 ms
+for that visit (limit 1,500), and once more with the new count below (335 ms).
+
+**Where the time went.** Not into the page's own work: script was 30 to 53 ms in every run, fast or
+slow. The page was standing inside a question to the graphics system. The globe draws with three
+programs; two are built when it mounts on the menu, and the third (the art that rises over a tile,
+and the homes) was built when its first picture arrived. For a visitor whose world shows no skinned
+land on the menu, that was the tap. Building asks how the build went, and asking makes the page wait
+until the graphics system has an answer: one profile showed 2,424 ms inside that single question,
+against 52 ms in a fast run. The old build had the same wait in a milder form (up to about half a
+second). The doorway did not add work to the page; it added three moving parts to the same instant,
+and on a machine with no graphics chip the answer then came four times later. With the doorway's
+animation switched off the slow opens fell from 7 of 10 to 4 of 22, which is how it was traced.
+
+Two tries did not hold, and are recorded so they are not tried again. Keeping the furniture still
+until the globe had painted changed nothing, because in this flow the globe has painted long before
+the tap; only its third program is missing. Starting the program early but still asking about it at
+the tap changed nothing either: the program had been linked six seconds earlier, and the question
+alone still took 1,559 to 1,941 ms in the slow runs. It is the asking at a busy instant that costs,
+not the building.
+
+**The fix** (`web/src/sphere/art-warm.ts`, `renderer.ts` `warmOverhang` / `collectOverhang`,
+`web/tests/planet-art-warm.test.ts`). The third program gets a head start in two quiet steps on the
+menu. About a second after the globe first paints, in the browser's idle time, it is sent off to be
+built with nothing asked. A second and a half later, again in idle time, it is collected, and only
+once the browser says the build is over (it can be asked that without waiting; where it cannot, the
+build has had its time). The tap then finds all three programs standing and asks the graphics system
+nothing. Five single timers at most, none repeating; a visitor who taps before both steps have run
+gets the program built at the tap, exactly as before. The art itself is still fetched only when
+there is skinned land to show: this builds a program, it downloads nothing.
+
+**So it cannot come back unnoticed**, `cold-start-slow` now counts how many times the page waits on
+the graphics system after the tap, on both engines. It is a count, so it reads the same on any
+machine: 0 on the final code (Chromium and the iPhone engine), 3 on the code before the fix, where
+the check now fails by name even on a run fast enough to pass the clock.
+
+**What this does not show.** All of it is software graphics. A phone with a graphics chip builds a
+program in a few milliseconds and was probably never two seconds late; what it gains is that the tap
+no longer waits at all. That reading on a real phone is still owed.
+
+**The globe's rest is unchanged.** `performance-lifecycle`, futa05 suite build, one run on a quiet
+machine with the head start in (ms of main-thread work per second; frames requested in the window;
+the reading from earlier the same day, before the head start, in brackets):
+
+| window | 390x844 @3 | 1440x900 @3 (touch) |
+| --- | ---: | ---: |
+| Planet at rest | 1.8, 0 frames (1.5, 0) | 269.5, 9 frames 433 ms apart (285.0, 8, 533) |
+| 3,000 owned tiles at rest | 2.7, 0 frames (3.3, 0) | 285.2, 9 frames 417 ms apart (271.4, 10, 433) |
+| Planet window, drag and zoom (median frame gap) | 117 ms (133) | 433 ms (467) |
+| 3,000 owned tiles, dragging (median frame gap) | 117 ms (133) | 450 ms (433) |
+| ten trips menu to Planet and back | 39.8 (37.8) | 16.5 (17.4) |
+| menu asleep | 1.2, 0 frames (1.4, 0) | 0.7, 0 frames (0.6, 0) |
+| after `pagehide` | 1.0 (0.7) | 0.6 (0.5) |
+| idle board | 2.0, 0 frames (1.7, 0) | 2.4, 0 frames (1.8, 0) |
+
+Level in every row: the settled Planet and the sleeping menu still request no frame, and the head
+start leaves nothing running (its timers are spent within a few seconds of the first paint). With
+Reduce motion on, where the menu's globe draws one frame and stops, the tap still finds the program
+standing (0 waits, 331 ms): the start is handed to the graphics system at once and does not depend
+on a frame being drawn.
+
 ## 2026-12-20: checks that fail now and then, each one named (reliability)
 
 Every browser check that failed at least once on GitHub between 14 and 20 December was read from its
@@ -3303,6 +3387,8 @@ it passes and left at that.
 | `planet-matte` at 1440 (4 runs, last 19 Dec) | the star backdrop standing still when it should slide | not known; not reproduced in 61 local runs. Candidates: a lost graphics context on the runner | the backdrop's test snapshot now names why it stands still (`still`), and the suite prints it with the layers and veils: the next failure names its cause |
 | `desktop-input-ios`, `match-chat`, `menu-profile`, `pwa-viewport-layout`, `futa04-critical`, `futa04-information` | one failure each, 14-18 Dec | each traced at the time to a cause since fixed (hover on the pause key, a chat line sent on the sender's own turn, a broken run, reference pictures re-blessed) | no failure since its fix |
 | `online-soak-teardown`, `cold-start-slow` | one failure each (heap guard; 3,096 ms against 2,500) | a single slow run; not repeated | left as measured; a second failure re-opens it |
+| `cold-start-slow` (20 Dec, the test line) | "after 12 s on the main menu: planet took 2066 ms (limit 1500 ms)" | **a real slowdown, not a slow run**: the globe built its third program at the Planet tap and the page waited for the graphics system, four times longer once the Planet's doorway animated at the same instant (section above) | fixed 20 Dec: the program is built and collected on the menu; the check also counts waits on the graphics system after the tap (0) |
+| `doorways` at 1440 (1 run here, 20 Dec) | "Settings: it grows out of the key that was pressed (key 720.0, 730.5; still point 720.0, 747.0)" | the check, again: the menu coming back from PLAY grows from 0.94 of its size, the browser drew no frame for 150 ms, and three equal reads of the Settings key caught it at its small first frame, 16.5 px high. The grow itself started from the right place | fixed 20 Dec: `settledBox` first waits out, by its own clock, every arrival on the key and on whatever holds it |
 
 The pattern worth keeping: a check never pauses "long enough". It waits for the thing itself (the
 animation's own end, a box that has stopped moving, the fade's own clock), with an upper limit that

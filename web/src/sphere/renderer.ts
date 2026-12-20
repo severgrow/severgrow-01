@@ -14,7 +14,7 @@ import { SUN_GLSL, SUN_NOON, sunFlat } from './sun.js';
 import { latticeMap, type Sphere } from './geometry.js';
 import type { Quat } from './rotation.js';
 import { KIND, type Ground } from './ground.js';
-import { compileProgram, spacePass } from './space.js';
+import { compileProgram, finishProgram, spacePass, startProgram, type StartedProgram } from './space.js';
 import { OVERHANG_MIN_TILE_PX, OVERHANG_VERTICES_PER_CELL, homeMesh, overhangFragment, overhangMesh, overhangVertex, type SpillBox } from './overhang.js';
 
 export const EYE = 3.6;
@@ -347,6 +347,10 @@ export class PlanetRenderer {
     texture: WebGLTexture; mesh: WebGLBuffer; slots: WebGLBuffer; vertexCount: number;
     box: SpillBox; grid: readonly [number, number]; cells: Set<number>;
   } | null = null;
+  /** KHR_parallel_shader_compile, where the browser has it: "is it built yet?" without waiting. */
+  private parallel: { COMPLETION_STATUS_KHR: number } | null = null;
+  /** The overhang program, sent off to be built ahead of its art and not yet asked about (warmOverhang). */
+  private overhangStarted: StartedProgram | null = null;
   /** The overhang pass (sphere/overhang.ts): where skins are on, built when its atlas arrives. */
   private spill: {
     program: WebGLProgram; texture: WebGLTexture; mesh: WebGLBuffer; slots: WebGLBuffer;
@@ -505,11 +509,49 @@ export class PlanetRenderer {
     this.fillHomes();
     this.fillSpill();
   }
+  /**
+   * A HEAD START FOR THE THIRD PROGRAM (2026-12-20; web/tests/planet-art-warm.test.ts). Before this,
+   * the first picture to arrive built the overhang program on the spot and asked how it went, which
+   * for a visitor with no skinned land on the menu was the Planet tap itself. Asking makes the page
+   * wait for the graphics system: half a second of a still page where graphics are drawn without a
+   * chip, two seconds with the Planet's doorway animating at the same instant. So the globe does it
+   * in two quiet steps on the menu (art-warm.ts):
+   *   `warmOverhang` sends the program off to be built and asks nothing, so the page never waits;
+   *   `collectOverhang` takes it once the browser says it is built, so the tap finds it standing.
+   * Each is safe to call at any time, any number of times, and neither ever throws. A visitor who
+   * taps before both have run gets the program built at the tap, as it always was.
+   */
+  warmOverhang() {
+    if (this.disposed || this.overhangProgram || this.overhangStarted) return;
+    const gl = this.gl;
+    if (gl.isContextLost()) return;
+    try {
+      // Lets the browser be asked "is it built yet?" without waiting for the answer.
+      this.parallel = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+      this.overhangStarted = startProgram(gl, overhangVertex(EYE), overhangFragment(EYE));
+      // Hand it over now: a globe at rest draws no frame that would carry it (Reduce motion, asleep).
+      // `flush` sends and returns; it is `finish` that waits, and that is never called.
+      gl.flush();
+    } catch { /* the art's own arrival reports it */ }
+  }
+  /** False only while a started program is still being built; true once there is nothing left to wait for. */
+  collectOverhang(): boolean {
+    if (this.disposed || this.overhangProgram || !this.overhangStarted) return true;
+    const gl = this.gl;
+    if (gl.isContextLost()) return true;
+    try {
+      if (this.parallel && !gl.getProgramParameter(this.overhangStarted.program, this.parallel.COMPLETION_STATUS_KHR)) return false;
+      this.overhangPass();
+    } catch { /* the art's own arrival reports it */ }
+    return true;
+  }
   /** One program for the overhang and the homes: the same picture warp, lighting and grain. */
   private overhangPass() {
     if (!this.overhangProgram) {
       const gl = this.gl;
-      const program = this.program(overhangVertex(EYE), overhangFragment(EYE));
+      const started = this.overhangStarted ?? startProgram(gl, overhangVertex(EYE), overhangFragment(EYE));
+      this.overhangStarted = null;
+      const program = finishProgram(gl, started);
       const u: Record<string, WebGLUniformLocation | null> = {};
       for (const name of ['uRotation', 'uAspect', 'uFocal', 'uShift', 'uSun', 'uSpill', 'uSpillGrid', 'uSpillBox', 'uSelected', 'uSelectedReach']) u[name] = gl.getUniformLocation(program, name);
       this.overhangProgram = {
@@ -815,6 +857,7 @@ export class PlanetRenderer {
     if (this.spill) this.gl.deleteTexture(this.spill.texture);
     if (this.homes) this.gl.deleteTexture(this.homes.texture);
     if (this.overhangProgram) this.gl.deleteProgram(this.overhangProgram.program);
+    if (this.overhangStarted) { this.gl.deleteShader(this.overhangStarted.vs); this.gl.deleteShader(this.overhangStarted.fs); this.gl.deleteProgram(this.overhangStarted.program); this.overhangStarted = null; }
     this.gl.deleteProgram(this.space.program);
     this.gl.deleteProgram(this.ground);
     if (release) this.gl.getExtension('WEBGL_lose_context')?.loseContext();

@@ -124,11 +124,23 @@ const visit = async (name: string, menuWaitMs: number, limit: Record<Part, numbe
       asked.push(`${((performance.now() - t0) / 1000).toFixed(1)} ${init?.method ?? 'GET'} ${String(input).replace(/^.*\/duel/, '').replace(/\?.*$/, '')}`);
       return real(input, init);
     };
+    // Every question the page asks the graphics system that makes the page WAIT for it (how a
+    // shader or a program turned out), and when. "Is it built yet?" (0x91b1) is no wait.
+    const waits: number[] = []; (window as any).__glWaits = waits;
+    for (const kind of ['WebGLRenderingContext', 'WebGL2RenderingContext']) {
+      const proto = (window as any)[kind]?.prototype;
+      if (!proto) continue;
+      for (const fn of ['getShaderParameter', 'getProgramParameter']) {
+        const was = proto[fn];
+        proto[fn] = function (this: unknown, ...args: unknown[]) { if (args[1] !== 0x91b1) waits.push(performance.now()); return was.apply(this, args); };
+      }
+    }
   });
   await page.goto(fixture.origin + '/test/');
   await page.waitForFunction('(() => !!window.__severgrow?.ready?.())()', undefined, { timeout: 30_000 });
   // The visitor stays on the main menu this long before tapping the Planet.
   if (menuWaitMs) await page.waitForTimeout(menuWaitMs);
+  const tapAt = await page.evaluate('performance.now()') as number;
   await page.locator('#menu-world').click();
   const t0 = Date.now();
   await page.waitForSelector('#online-world-chat', { state: 'attached', timeout: 15_000 });
@@ -169,7 +181,10 @@ const visit = async (name: string, menuWaitMs: number, limit: Record<Part, numbe
     if (done.planet !== null && done.chat !== null && done.achievements !== null) break;
     await page.waitForTimeout(250);
   }
-  const result = { engine: ios ? 'webkit' : 'chromium', visit: name, doneMs: done, longestLoadingMs: longest, errors };
+  // NOTHING IS BUILT AT THE PLANET TAP (2026-12-20): how many times the page waited on the graphics
+  // system after the tap. A count, not a time, so it reads the same on any machine.
+  const builtAtTap = (await page.evaluate('window.__glWaits') as number[]).filter((at) => at >= tapAt).length;
+  const result = { engine: ios ? 'webkit' : 'chromium', visit: name, doneMs: done, longestLoadingMs: longest, builtAtTap, errors };
   console.log('COLD_START_SLOW', JSON.stringify(result));
   const failed = (Object.keys(limit) as Part[]).some((k) => done[k] === null || done[k]! > limit[k]) || Object.values(longest).some((v) => v > loadingMax) || errors.length > 0;
   if (failed) {
@@ -182,6 +197,9 @@ const visit = async (name: string, menuWaitMs: number, limit: Record<Part, numbe
     assert(done[k]! <= limit[k], `${name}: ${k} took ${done[k]} ms (limit ${limit[k]} ms)`);
   }
   for (const [k, ms] of Object.entries(longest)) assert(ms <= loadingMax, `${name}: ${k} loading line stayed ${ms} ms`);
+  // A visitor who has been on the menu a while finds the globe's programs standing: the tap asks
+  // the graphics system nothing (web/src/sphere/art-warm.ts). Tapped at once, there was no time to.
+  if (menuWaitMs >= 12_000) assert.equal(builtAtTap, 0, `${name}: the Planet tap waited on the graphics system ${builtAtTap} time(s)`);
   assert.deepEqual(errors, []);
   await context.close();
 };

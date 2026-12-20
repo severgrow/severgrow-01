@@ -26,6 +26,7 @@ import { menuDiscRadius } from '../player/planet-lockup.js';
 import { claimSpace, DRIFT_PX_PER_MS, DRIFT_Y_SHARE, freeSpace, spaceDrift } from './space.js';
 import { buildSphere, homeQuat, latticeMap, pickCell, unit, type Sphere, type V3 } from './geometry.js';
 import { takeWarmedSphere } from './sphere-warm.js';
+import { headStart } from './art-warm.js';
 import { arcQuat, inverse, multiply, rotate, slerp, type Quat } from './rotation.js';
 import { SUN_NOON, sunAt, sunClock, sunHold, sunPlanFrom } from './sun.js';
 import { groundOf, KIND, tileForCell, type Ground, type GroundInput } from './ground.js';
@@ -184,9 +185,19 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
    */
   const insideVeil = !!canvas.closest('#gameover, .sheet, #install-prompt, .world-panel, .world-chat');
   let announcedPaint=false;
+  /**
+   * NOTHING IS BUILT AT THE PLANET TAP (2026-12-20; web/tests/planet-art-warm.test.ts). Where skins
+   * are on the globe has a third program, for the art that rises over a tile and the homes. It is
+   * sent off to be built in a quiet moment after the menu's globe first paints and collected in a
+   * later one (art-warm.ts), so the tap finds it standing and never waits for the graphics system.
+   * The art itself is still fetched only when there is skinned land to show.
+   */
+  const artWanted=()=>!disposed&&!lost&&!!renderer&&!!faPlanetSpill();
+  const warmArt=()=>{if(artWanted())renderer!.warmOverhang();};
+  const collectArt=()=>!artWanted()||renderer!.collectOverhang();
   const announcePaint=()=>{
     markPlanetPainted();
-    if(!announcedPaint){announcedPaint=true;canvas.dataset.planetReady='true';canvas.dispatchEvent(new Event('futasaku:planet-ready',{bubbles:true}));}
+    if(!announcedPaint){announcedPaint=true;headStart({start:warmArt,collect:collectArt});canvas.dataset.planetReady='true';canvas.dispatchEvent(new Event('futasaku:planet-ready',{bubbles:true}));}
   };
 
   const abort = new AbortController(), signal = abort.signal;
@@ -813,7 +824,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
       mode = next;
       pointers.clear();
       if (!renderer || !input) { introduced = false; return; }
-      if (next === 'world') { wearTiles(); if (posed) menuMemory = q; introduced = false; intro(); return; }
+      if (next === 'world') { warmArt(); wearTiles(); if (posed) menuMemory = q; introduced = false; intro(); return; }
       // Back to the menu: to exactly where the menu's planet was, so its slow turn carries on.
       const back = menuMemory ?? menuPose();
       if (!motion()) { q = back; zoom = targetZoom = MENU_ZOOM; frameTween = null; frameNow = frameTarget(); cropNow = cropTarget(); light = MENU_LIGHT; paintFrame(); ask(); return; }

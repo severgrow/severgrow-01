@@ -52,8 +52,21 @@ export const takeGrows = (p: Page): Promise<Grow[]> => p.evaluate('window.__grow
  * A key's box once it has stopped moving. A screen that is still arriving carries its keys with it,
  * and how long an arrival takes on the wall clock is the machine's business (a slow one draws the
  * first frame late): three equal reads in a row, not a guessed pause.
+ *
+ * AND NOT WHILE WHAT HOLDS IT IS STILL ARRIVING (2026-12-20). Three equal reads were not enough on a
+ * busy machine: the menu coming back from PLAY grows from 0.94 of its size, and when the browser
+ * drew no frame for 150 ms the Settings key read the same three times at its small first frame,
+ * 16.5 px above where it rests (doorways at 1440). So before reading, every arrival that ends on
+ * the key or on anything that holds it is waited out by its own clock; a slide that never ends
+ * (a slow drift) is not an arrival and is not waited for.
  */
 export const settledBox = async (p: Page, sel: string): Promise<Box> => {
+  await p.waitForFunction((s) => {
+    for (let el = document.querySelector(s); el; el = el.parentElement) {
+      if (el.getAnimations().some((a) => a.playState !== 'finished' && Number.isFinite(a.effect?.getComputedTiming().endTime as number))) return false;
+    }
+    return true;
+  }, sel, { timeout: 6_000, polling: 50 }).catch(() => undefined);
   const read = async (): Promise<Box> => {
     const b = await p.locator(sel).first().boundingBox();
     if (!b) throw new Error(`${sel} has no box`);
