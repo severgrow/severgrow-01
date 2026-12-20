@@ -8,7 +8,7 @@
 //     checks those two the same way, with the same recorder);
 //   - each folds back into the same point when it is closed, then is hidden with nothing left on it
 //     (no mark, no origin, no animation);
-//   - a surface no key opened (the H key on a computer) does not grow: it rises as it always has;
+//   - a surface no key opened (Esc in a match on a computer opens the match menu) does not grow: it rises as it always has;
 //   - with Reduce motion nothing grows and the surface is simply there.
 //
 // HOW THE POINT IS MEASURED. Not from the transform-origin the code wrote (that would only repeat the
@@ -146,16 +146,6 @@ for (const size of SIZES) {
     await shown(p, '#menu');
 
     if (!size.touch) {
-      // A surface no key on screen opened: the H key. It rises as it always has; nothing grows.
-      await p.waitForTimeout(350);
-      await p.mouse.move(4, 4);
-      await p.keyboard.press('h');
-      await shown(p, '.sheet:not([hidden])');
-      const stray = await grows(p);
-      const mark = await p.evaluate(() => document.querySelector<HTMLElement>('.sheet:not([hidden])')!.dataset.grow ?? null);
-      check(`${tag} the H key opens How to play with no grow: no key was pressed`, stray.length === 0 && mark === null, `${stray.length} grow(s), mark ${mark}`);
-      await p.keyboard.press('Escape');
-      await gone(p, '.sheet:not([hidden])');
       await p.waitForTimeout(350);
       await grows(p);
       // Enter on a focused key IS a press of that key: the surface grows out of it all the same.
@@ -170,6 +160,30 @@ for (const size of SIZES) {
       await p.waitForTimeout(450);
       await p.keyboard.press('Escape');
       await gone(p, '#sheet-settings');
+
+      // A surface no key on screen opened: Esc in a match opens the match menu (`app/match-keys.ts`
+      // presses the menu key for the player, and a letter or Esc forgets the last press). The sheet
+      // is one that grows when its key is pressed, so here it must rise as it always has: no grow.
+      await p.waitForTimeout(350);
+      await press(p, size, '#menu-play');
+      await shown(p, '#play-menu');
+      await press(p, size, '#menu-new');
+      await p.locator('.difficulty-tile').first().click();
+      await p.waitForFunction(() => !!document.querySelector('#hand [data-card]'), null, { timeout: 30_000 });
+      await p.waitForFunction(() => {
+        const lottery = document.getElementById('starter-lottery');
+        const hook = (window as unknown as { __severgrow?: { busy(): boolean; state(): { actor: number } | null } }).__severgrow;
+        return (!lottery || lottery.hidden || !lottery.getClientRects().length) && !!hook && !hook.busy() && hook.state()?.actor === 0;
+      }, null, { timeout: 60_000 });
+      await p.mouse.move(4, 4);
+      await grows(p);
+      await p.keyboard.press('Escape');
+      await shown(p, '#sheet-menu');
+      const stray = await grows(p);
+      const mark = await p.evaluate(() => document.querySelector<HTMLElement>('#sheet-menu')!.dataset.grow ?? null);
+      check(`${tag} Esc in a match opens the match menu with no grow: no key was pressed`, stray.length === 0 && mark === null, `${stray.length} grow(s), mark ${mark}`);
+      await p.keyboard.press('Escape');
+      await gone(p, '#sheet-menu');
     }
     check(`${tag} no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
     await context.close();

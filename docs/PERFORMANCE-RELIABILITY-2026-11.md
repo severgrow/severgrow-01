@@ -3144,3 +3144,58 @@ slope from game 2 to game 6 is 0.19 MB a game, as it was (0.185). Nodes at the e
 3,954 / 4,147 / 4,157 / 4,331 / 4,162 / 4,145 and listeners 665 / 680 / 690 / 701 / 668 / 678: both
 come back down, so nothing in the page's tree piles up; 4 documents throughout.
 
+**The big effects, the build on /test against this work** (`motion-cost`, futa04 builds, 390x844, 4x
+CPU; b8c0910d and this branch run in turn, three suite runs each, three plays of each effect per run,
+so nine readings a side; range, median in brackets). Other measurements were running on the same
+machine during these runs, so the spread is wide; the comparison is the point, not the level.
+
+| effect | task ms, before | task ms, this work | style ms, before | style ms, this work | p95 frame, before / this work |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Blast | 1,121-2,244 (1,531) | 1,195-2,158 (1,401) | 265-445 (330) | 250-447 (321) | 67 / 67 |
+| Bomb | 1,234-2,776 (1,585) | 1,324-2,508 (1,788) | 318-694 (419) | 276-548 (395) | 50 / 67 |
+| huge cut | 1,473-2,707 (2,140) | 1,568-2,888 (1,949) | 264-547 (375) | 288-505 (344) | 50 / 50 |
+| Bloom | 528-1,537 (834) | 705-1,748 (1,017) | 116-226 (170) | 144-254 (179) | 33 / 33 |
+
+The two sets overlap on every effect and on both measures; style time, which is what the card-corner
+change above could have moved, is level or a little lower on three of four. Nothing in this work
+changed what an effect costs. The suite's own gates pass on all six runs. A quiet-machine reading of
+the same table is owed with the next change to an effect.
+
+**`performance-lifecycle` on this work** (futa05 suite build, one run, default sizes; ms per second,
+0 frames in every phone rest window): 390x844: Planet at rest 9.4 / 2.6 / 6.5, menu asleep 2.5, after
+`pagehide` 2.3, page hidden 29.2, idle board 38.9 / 8.2 / 3.9. 1440x900 @3 (touch): menu asleep 3.3,
+after `pagehide` 3.6, page hidden 74.6, idle board 8.2 / 8.3 / 2.0. Against the 18 December table
+(2.2, 2.8, 59.0, 59.3 / 4.4 / 12.3; 2.6, 3.0, 76.7, 7.8 / 14.6 / 3.2) the rest rows are level. Median
+frame gap, menu globe drifting: 117 ms at 390 and 283-317 at 1440 @3 (record 83-100 and 233-250);
+Planet window drag and zoom 116.7 / 449.9 (record 100.1 / 383.3). Those moving rows read about a sixth
+slower than the record; the run shared the machine with other probes and nothing in this work touches
+the globe's drawing, so it is recorded as a reading to repeat on a quiet machine, not as a pass.
+
+## 2026-12-20: what the resting board costs on my turn (measured)
+
+The question: 29 animations run while the player thinks (the hand's breath, the pile's breath and
+glow, dust, glints, the joined territory's heartbeat), and a frame drawn in that state restyles
+about 39 elements. Is that paid on every frame of the wait?
+
+**No. At rest the page does no style or layout work at all.** `.tmp-probe/rest-trace.ts` (390x844,
+4x CPU, software graphics, the second turn of seed 219682080 with territory joined) traced two
+2-second windows on my turn, with a MutationObserver over the whole document beside the trace:
+
+| Window | Style passes | Layouts | DOM changes | Animations running |
+|---|---:|---:|---:|---:|
+| 1.5 s after the turn opens | 18 | 18 | 32 | 27 |
+| 9.5 s after the turn opens | 0 | 0 | 0 | 29 |
+
+Every one of the 18 early passes belongs to the dot display changing its message twice as the turn
+opens (`#smart-led-window`, its text and its three cell canvases; about 50 elements a pass). That is
+the 15 to 21 "style passes in 2 s" `tap-budget` has always printed for its waiting windows: the
+window opens 1.5 s into the turn, while the display is still speaking. Once the display has said
+its piece nothing on the page changes and no frame is styled: all 29 animations run on the
+compositor (the hand's breath has been `scale` only since the entry above), and after the idle
+sleep they stop as well. The 39 elements are paid only on a frame drawn for another reason, a
+message change or a tap, and those frames are already counted in the taps table.
+
+**Nothing was changed.** Cutting animations here would take life from the board and win back no
+frame. The measurement stays as the proof; `tap-budget`'s two waiting gates (50 passes) keep
+guarding the display's share.
+
