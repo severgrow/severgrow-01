@@ -16,6 +16,8 @@ export type FakeEl = {
   append(...nodes: FakeEl[]): void;
   appendChild(node: FakeEl): void;
   insertBefore(node: FakeEl, before: FakeEl | null): void;
+  /** Leaves its parent (no-op when it has none). */
+  remove(): void;
   setAttribute(key: string, value: string): void;
   getAttribute(key: string): string | null;
   removeAttribute(key: string): void;
@@ -114,8 +116,19 @@ export const makeEl = (tag: string): FakeEl => {
     while (node) { if (matches(node, selector)) return node; node = node.parentElement; }
     return null;
   };
-  el.querySelector = (selector) => descendants(el).find((node) => matches(node, selector)) ?? null;
-  el.querySelectorAll = (selector) => descendants(el).filter((node) => matches(node, selector));
+  el.remove = () => {
+    const parent = el.parentElement;
+    if (!parent) return;
+    parent.children.splice(parent.children.indexOf(el), 1);
+    el.parentElement = null;
+  };
+  // `:scope > x` looks at direct children only, as in a browser; anything else searches the subtree.
+  const pool = (selector: string): [FakeEl[], string] => {
+    const direct = /^\s*:scope\s*>\s*(.+)$/.exec(selector);
+    return direct ? [el.children, direct[1]!] : [descendants(el), selector];
+  };
+  el.querySelector = (selector) => { const [nodes, rest] = pool(selector); return nodes.find((node) => matches(node, rest)) ?? null; };
+  el.querySelectorAll = (selector) => { const [nodes, rest] = pool(selector); return nodes.filter((node) => matches(node, rest)); };
   return el;
 };
 
