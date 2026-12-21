@@ -146,14 +146,26 @@ await p.mouse.move(W / 2, 30);
 check('right-click on the menu: no browser menu', await noBrowserMenu('#menu-play'));
 
 const screens = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('section.screen')].filter((s) => !s.hidden && s.getClientRects().length).map((s) => s.id).join(','));
+// The screens are read when the board of screens has CHANGED TO what is expected, not after a pause
+// that guesses how long a fold takes: on GitHub (2026-12-21) PLAY was still folding away 600 ms after
+// Esc, the check read both screens, and the very next read said "menu". Five seconds is the limit
+// that still fails when the screen never leaves.
+const screensBecome = async (ok: (now: string) => boolean): Promise<string> => {
+  const until = Date.now() + 5000;
+  let now = await screens();
+  while (!ok(now) && Date.now() < until) { await p.waitForTimeout(50); now = await screens(); }
+  return now;
+};
 await p.click('#menu-play'); await p.waitForTimeout(500);
-await p.keyboard.press('Escape'); await p.waitForTimeout(600);
-check('Esc leaves PLAY for the menu', (await screens()) === 'menu', await screens());
+await p.keyboard.press('Escape');
+const afterEsc = await screensBecome((now) => now === 'menu');
+check('Esc leaves PLAY for the menu', afterEsc === 'menu', afterEsc);
 await p.click('#menu-play'); await p.waitForTimeout(500);
-await p.click('#menu-new'); await p.waitForTimeout(600);
-const levels = await screens();
-await p.keyboard.press('Escape'); await p.waitForTimeout(600);
-check('Esc leaves the levels', (await screens()) !== levels, `${levels} -> ${await screens()}`);
+await p.click('#menu-new');
+const levels = await screensBecome((now) => !['menu', 'play-menu'].includes(now) && !now.includes(','));
+await p.keyboard.press('Escape');
+const leftLevels = await screensBecome((now) => now !== levels && !now.includes(','));
+check('Esc leaves the levels', leftLevels !== levels && !leftLevels.includes(','), `${levels} -> ${leftLevels}`);
 
 // FOCUS FOLLOWS THE PLAYER (app/screen-focus.ts). By keyboard alone: Enter opens a screen and focus
 // lands on its main key; Esc gives focus back to the key that opened it. A mouse gets no ring.
