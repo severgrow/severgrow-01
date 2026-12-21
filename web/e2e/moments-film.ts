@@ -33,9 +33,9 @@
 //
 //   CHANNEL=futa05 VITE_FIND_OPPONENT=1 VITE_DUEL_API_URL=http://127.0.0.1:65530/functions/v1/duel \
 //     VITE_SUPABASE_URL=http://127.0.0.1:65530 VITE_SUPABASE_ANON_KEY=local npm run web:build
-//   PW_CHROMIUM=/path/to/chrome node --import tsx web/e2e/moments-film.ts [bomb] [blast] [bloom] [finish] [struck]
+//   PW_CHROMIUM=/path/to/chrome node --import tsx web/e2e/moments-film.ts [bomb] [blast] [bloom] [finish] [struck] [cut]
 //
-// No moment named: all five (about eight minutes on software graphics; one at a time is under two).
+// No moment named: all six (about eight minutes on software graphics; one at a time is under two).
 //   --sets=forest,void   only these rows            --sheet       rebuild the sheets from the stored frames
 //   --test               film the /test/ address    --out=<dir>   write there instead of docs/screens/moments
 //   --cell=<px>          this cell width, any weight --calibrate   measure the recording's timing (no sheet)
@@ -51,6 +51,7 @@ import { chromium } from 'playwright-core';
 import type { Browser, CDPSession, Page } from 'playwright-core';
 import { apply, legalActions, newGame, parseKey, viewFor } from '../../src/engine/index.js';
 import type { Action, Card, Player, State, Tile } from '../../src/engine/index.js';
+import { cutPosition } from './cut-positions.js';
 import { positionSave } from './position.js';
 import { productFixture } from './helpers/product-fixture.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
@@ -58,9 +59,9 @@ import { EVERY_SET, answerOwnedSkins } from './helpers/owned-skins.js';
 import { decodePng } from './helpers/png.js';
 import type { Bitmap } from './helpers/png.js';
 
-type Moment = 'bomb' | 'blast' | 'bloom' | 'finish' | 'struck';
+type Moment = 'bomb' | 'blast' | 'bloom' | 'finish' | 'struck' | 'cut';
 type SetId = (typeof EVERY_SET)[number];
-const MOMENTS: readonly Moment[] = ['bomb', 'blast', 'bloom', 'finish', 'struck'];
+const MOMENTS: readonly Moment[] = ['bomb', 'blast', 'bloom', 'finish', 'struck', 'cut'];
 /** What a player calls each set (ui/skin-ids.ts SKIN_NAMES; that file loads pictures, so Node cannot import it). */
 const NAMES: Record<SetId, string> = { forest: 'Garden', ash: 'Volcano', water: 'Ocean', toxic: 'Toxic', cap: 'Cap', dune: 'Dune', sakura: 'Sakura', void: 'Void' };
 /** Each set's home picture, by file name (`home-tree-<hash>.webp`). */
@@ -79,6 +80,8 @@ const TIMES: Record<Moment, readonly number[]> = {
   // the opponent's Bomb on a tile of mine (it starts 170 ms later than my own): before; its card on the tile;
   // the tile holds, outlined; its flash; the last frame whole; it breaks (five columns); the hole; rest
   struck: [0, 200, 500, 720, 960, 1010, 1060, 1110, 1210, 1310, 1450, 1900],
+  // a cut of seven of the opponent's tiles: armed; my tile lands; the snap; the tiles fall one by one; the payoff; rest
+  cut: [0, 350, 600, 800, 950, 1100, 1250, 1400, 1600, 1900, 2600],
 };
 const VIEW = { width: 390, height: 844 };
 /** `--times=0,100,250`: these columns instead (for a build whose moment runs to another clock). */
@@ -225,6 +228,14 @@ const FIXTURES: Record<Moment, () => Fixture> = {
     if (changed.join() !== '0,2') throw new Error(`moments-film: the struck fixture must remove one tile, not ${changed.join(' ')}`);
     return { state, action, taps: null, byOpponent: true, focus: '0,2', span: 2.2 };
   },
+  // The Cut: one tile of mine severs a chain of seven of theirs (the staging of motion-cost.ts and
+  // cut-positions.ts), so seven tiles of the OPPONENT's set fall, nearest the cut first.
+  cut: () => {
+    const { state, action } = cutPosition(7, false);
+    if (action.t !== 'Sprout') throw new Error('moments-film: the cut fixture must be one placed tile');
+    const key = `${action.coord.q},${action.coord.r}`;
+    return { state, action: legal(state, action), taps: [CARD(action.card), HEX(key)], focus: key, span: 4.4 };
+  },
 };
 
 // ---------- recording ----------
@@ -369,6 +380,7 @@ const film = async (browser: Browser, origin: string, moment: Moment, set: SetId
         if (!(n instanceof Element)) continue;
         if (n.matches('.fx-flash')) seen.push(`flash ${(n as SVGElement).style.fill || 'house'}`);
         else if (n.matches('.moment-glow')) seen.push(`glow ${n.getAttribute('fill')}`);
+        else if (n.matches('.moment-veil')) seen.push(`veil over ${(n.getAttribute('d') ?? '').split('M').length - 1} cells`);
       }
     }).observe(document, { childList: true, subtree: true });
   });

@@ -63,6 +63,10 @@ import type { PactMode } from '../pact-mode/index.js';
 const MOTION_SINK = 6;
 
 export type FinishHooks = {
+  /** The result card as it first appears: a win takes the card too (moments/card.ts; test-only). */
+  readonly cardWin: (card: HTMLElement, won: boolean, cells: HarvestFigure['cells']) => void;
+  /** The card's final-board window as it arrives on a win: my land lights up there (test-only). */
+  readonly stampWin: (board: HTMLElement, cells: HarvestFigure['cells']) => void;
   /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
   readonly pact: PactMode | null;
   readonly achievementToasts: AchievementToastController | null;
@@ -335,6 +339,7 @@ export function mountFinish(app: FinishHooks) {
       if (board) {
         board.innerHTML = view === 'board' && w.harvest ? harvestSvg(w.harvest) : '';
         wearFinishInks(board);
+        if (arriving && w.won && w.harvest) app.stampWin(board, w.harvest.cells);
       }
       const title = document.getElementById('go-boardview-title');
       if (title) title.textContent = RESULT.finalBoard;
@@ -886,6 +891,8 @@ export function mountFinish(app: FinishHooks) {
       else syncGoExtras();
       // The primary action takes focus the moment the screen appears, exactly as offline does.
       if (wasHidden) $('go-rematch').focus();
+      // last, when the card is laid out as it will stand: the win takes the card (test-only)
+      if (wasHidden && harvest) app.cardWin(go, won, harvest.cells);
       return;
     }
     const st = app.session?.state;
@@ -1088,6 +1095,8 @@ export function mountFinish(app: FinishHooks) {
     if (wasHidden) setGoExtrasOpen(false);
     else syncGoExtras();
     $('go-rematch').focus();
+    // last, when the card is laid out as it will stand: the win takes the card (test-only)
+    if (wasHidden && finishResult.harvest) app.cardWin(go, r.winner === HUMAN, finishResult.harvest.cells);
   }
   return { hideGameOver, prefetchFinishBalance, renderGameOver, rememberBalance, paintGoSeeds, setGoExtrasOpen, openFinishResult, closeFinishResult, openReplayForFinish, openPastReplay };
 }

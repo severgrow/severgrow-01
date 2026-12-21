@@ -1,4 +1,5 @@
-// MOTION COST (Beta 0.8): plays a big Blast, a Bomb, a Huge cut and a Bloom in Chromium with the CPU
+// MOTION COST (Beta 0.8): plays a big Blast, a Bomb, a Huge cut, a Bloom and a Surround finish (through
+// its result card) in Chromium with the CPU
 // slowed 4x (a mid-range phone) and reports the frame gaps and long tasks the feel harness saw while
 // each played. A MEASURING TOOL, not a gate: compare before/after a change (see docs/HANDOFF-0.8.md,
 // "Frame cost" — Beta 0.8 measured the same stalls on the build before the pass).
@@ -10,6 +11,7 @@ import { allNeighbors, coordKey, legalActions, newGame, viewFor } from '../../sr
 import type { Action, Card, Player, State } from '../../src/engine/index.js';
 import { positionSave } from './position.js';
 import {writeFileSync} from 'node:fs';
+import { resolve } from 'node:path';
 import { cutPosition } from './cut-positions.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
 
@@ -18,7 +20,10 @@ const port = 4239;
 // on (the rebuilt Bomb and Blast, docs/MOMENTS.md). /test/... is served from the build's root, as
 // futasaku.com serves it.
 const route = process.env.MOTION_ROUTE === '/test/' ? '/test/' : '/';
-const server = await preview({ configFile: 'web/vite.config.ts', preview: { port, strictPort: true }, logLevel: 'silent', plugins: [{
+// FUTA_DIST=<dir> measures another build folder instead of web/dist (two builds, turn about, is the
+// only fair comparison on a shared machine: runs minutes apart differ by more than most changes).
+const dist = process.env.FUTA_DIST ? { build: { outDir: resolve(process.env.FUTA_DIST) } } : {};
+const server = await preview({ configFile: 'web/vite.config.ts', ...dist, preview: { port, strictPort: true }, logLevel: 'silent', plugins: [{
   name: 'serve-test-route',
   configurePreviewServer(srv) {
     srv.middlewares.use((req, _res, next) => {
@@ -51,7 +56,27 @@ const bloomFixture = (): { state: State; bloom: Action } => {
   return { state, bloom: legalActions(viewFor(state, 0)).filter((a) => a.t === 'Bloom').sort((a, b) => (b as { cards: number[] }).cards.length - (a as { cards: number[] }).cards.length)[0]! };
 };
 
-const measure = async (name: string, state: State, action: Action) => {
+/**
+ * A Surround finish: my last tile closes the ring around their home (the staging of moments-film.ts
+ * and finish-altview.ts). The longest moment in the game: the Surround's beats, the finish wave and
+ * then the result card, so it is measured for `FINISH_TAIL_MS` after the board goes quiet.
+ */
+const finishFixture = (): { state: State; action: Action } => {
+  const base = newGame(3107);
+  const board = { ...base.board };
+  const ring = ['-1,1', '0,0', '1,0', '2,0', '2,-1', '3,-2', '3,-3', '2,-3', '1,-2', '0,1', '0,2', '-1,2', '-2,1', '-2,0'];
+  ring.forEach((key, i) => {
+    assert(key in board && !board[key] && base.terrain[key] !== 'rock', `motion-cost: ${key} cannot hold a tile`);
+    board[key] = { owner: 0, strength: 2 + (i % 7) };
+  });
+  const state: State = { ...base, board, phase: 'ACT', actor: 0, turnPlayer: 0, hands: [[{ id: 1200, suit: 1, rank: 9 }] as Card[], base.hands[1]], history: [] };
+  const action = legalActions(viewFor(state, 0)).find((a) => a.t === 'Sprout' && coordKey(a.coord) === '1,-1');
+  assert(action, 'motion-cost: the finish fixture needs its closing tile to be legal');
+  return { state, action };
+};
+const FINISH_TAIL_MS = 2500;
+
+const measure = async (name: string, state: State, action: Action, tailMs = 0) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await page.addInitScript((save) => {
     (window as any).__name = (fn: unknown) => fn;
@@ -67,27 +92,31 @@ const measure = async (name: string, state: State, action: Action) => {
   await cdp.send('Performance.enable');
   const metricsBefore=await cdp.send('Performance.getMetrics');
   if(process.env.MOTION_PROFILE){await cdp.send('Profiler.enable');await cdp.send('Profiler.start');}
-  const r = await page.evaluate(async (a) => {
+  const r = await page.evaluate(async ([a, tail]) => {
     const g = (window as any).__severgrow;
     g.clearRenderCosts();
     const gaps: number[] = [];
     const longs:number[]=[];
-    const observer=new PerformanceObserver(list=>{for(const entry of list.getEntries())longs.push(entry.duration);});
+    // where the long tasks fall in the moment: [ms after the move, ms long], the three longest
+    const when:[number,number][]=[];
+    const observer=new PerformanceObserver(list=>{for(const entry of list.getEntries()){longs.push(entry.duration);when.push([Math.round(entry.startTime-t0),Math.round(entry.duration)]);}});
     observer.observe({type:'longtask',buffered:false});
     let last = performance.now();
+    const t0 = last;
     let on = true;
     const tick = (t: number) => { gaps.push(t - last); last = t; if (on) requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
-    const t0 = performance.now();
     if(!g.playFor(a, 0))throw new Error('motion-cost fixture action was not accepted');
     while (g.busy() || performance.now() - t0 < 200) await new Promise((res) => setTimeout(res, 50));
+    // a moment that goes on after the board is quiet (the result card's arrival)
+    if (tail) await new Promise((res) => setTimeout(res, tail));
     on = false;
-    for(const entry of observer.takeRecords())longs.push(entry.duration);
+    for(const entry of observer.takeRecords()){longs.push(entry.duration);when.push([Math.round(entry.startTime-t0),Math.round(entry.duration)]);}
     observer.disconnect();
     gaps.sort((x, y) => x - y);
     const rc = g.renderCosts ? g.renderCosts() : null;
-    return { rc: rc ? JSON.stringify(rc).slice(0, 300) : null, lt:longs.slice(-6).map(Math.round), ms: Math.round(performance.now() - t0), p95: Math.round(gaps[Math.floor(gaps.length * 0.95)]!), max: Math.round(gaps.at(-1)!), frames: gaps.length, longMax: Math.round(Math.max(0,...longs)) };
-  }, action);
+    return { rc: rc ? JSON.stringify(rc).slice(0, 300) : null, lt:longs.slice(-6).map(Math.round), top:when.sort((x,y)=>y[1]-x[1]).slice(0,3), ms: Math.round(performance.now() - t0), p95: Math.round(gaps[Math.floor(gaps.length * 0.95)]!), max: Math.round(gaps.at(-1)!), frames: gaps.length, longMax: Math.round(Math.max(0,...longs)) };
+  }, [action, tailMs] as const);
   const metricsAfter=await cdp.send('Performance.getMetrics');
   if(process.env.MOTION_PROFILE){const profile=await cdp.send('Profiler.stop');writeFileSync(`/tmp/motion-${name.replace(/ /g,'-')}.json`,JSON.stringify(profile));}
   const work=Object.fromEntries(['LayoutDuration','RecalcStyleDuration','ScriptDuration','TaskDuration'].map(key=>[key,Math.round(1000*((metricsAfter.metrics.find(m=>m.name===key)?.value??0)-(metricsBefore.metrics.find(m=>m.name===key)?.value??0)))]));
@@ -100,15 +129,19 @@ const measure = async (name: string, state: State, action: Action) => {
 try {
   const b = blastFixture();
   const results = [];
-  for(let run=0;run<Math.max(1,Math.min(5,Number(process.env.MOTION_RUNS)||1));run++)results.push(
-    await measure('blast', b.state, b.blast),
-    await measure('bomb', b.state, b.bomb),
-    await measure('huge cut', cutPosition(9, false).state, cutPosition(9, false).action),
-    await measure('bloom', bloomFixture().state, bloomFixture().bloom),
-  );
+  // MOTION_ONLY=finish,cut measures only those moments (a narrower, quicker comparison).
+  const only = (process.env.MOTION_ONLY ?? '').split(',').filter(Boolean);
+  const wanted = (name: string) => !only.length || only.some((o) => name.includes(o));
+  for(let run=0;run<Math.max(1,Math.min(5,Number(process.env.MOTION_RUNS)||1));run++){
+    if (wanted('blast')) results.push(await measure('blast', b.state, b.blast));
+    if (wanted('bomb')) results.push(await measure('bomb', b.state, b.bomb));
+    if (wanted('huge cut')) results.push(await measure('huge cut', cutPosition(9, false).state, cutPosition(9, false).action));
+    if (wanted('bloom')) results.push(await measure('bloom', bloomFixture().state, bloomFixture().bloom));
+    if (wanted('finish')) results.push(await measure('finish', finishFixture().state, finishFixture().action, FINISH_TAIL_MS));
+  }
   assert(results.every((r) => r.frames > 0), 'every move was measured');
   if (process.env.MOTION_OUT) writeFileSync(process.env.MOTION_OUT,JSON.stringify({
-    label:process.env.LABEL??'candidate',route,conditions:'390x844, CPU slowdown 4; frame opportunities measured by rAF, not physical display frames; serial runs',results,
+    label:process.env.LABEL??'candidate',route,only,conditions:'390x844, CPU slowdown 4; frame opportunities measured by rAF, not physical display frames; serial runs',results,
   },null,2));
   console.log('motion-cost: measured (report only)');
 } finally {

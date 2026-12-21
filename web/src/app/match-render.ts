@@ -28,7 +28,7 @@ import type { HintCtx } from '../logic/hint.js';
 import { homeSides } from '../logic/home.js';
 import { growControls, isBoardAction, kindCards, kindOf, moveButtons, shortKindLabel, sproutKind, targetHexes, targetKinds } from '../logic/interaction.js';
 import type { Sel } from '../logic/interaction.js';
-import { landmarkMotion } from '../logic/landmark.js';
+import { homeFallen, landmarkMotion } from '../logic/landmark.js';
 import type { UndoNudge } from '../logic/mistakes.js';
 import { SAVE_KEY } from '../logic/persist.js';
 import { previewMove } from '../logic/preview.js';
@@ -377,7 +377,7 @@ export function mountMatchRender(app: MatchRenderHooks) {
       const states = ([0, 1] as const).map((p) => {
         const sides = homeSides(v, p);
         const m = landmarkMotion({ reduceMotion: app.settings.reduceMotion, effects: app.settings.effects }, sides.danger, sides.blocked);
-        const strangled = !busy() && res?.reason === 'strangle' && res.winner !== p;
+        const strangled = homeFallen(res, p, busy(), !!board.homeEls[p]?.classList.contains('strangled'));
         return {
           danger: sides.danger,
           ...m,

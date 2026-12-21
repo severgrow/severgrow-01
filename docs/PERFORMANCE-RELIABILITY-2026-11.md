@@ -3447,3 +3447,78 @@ sound, no request added. A Bloom's closing flash in its land's ink (added the sa
 flash the Bloom already had and adds no node.
 
 **Not measured.** The finish wave (motion-cost does not play a finish). The iPhone engine. A real phone.
+
+## 2026-12-21: the build-up, the winning card and the Cut (test path only, measured)
+
+**What changed.** Three more moments behind `momentsOn()` (docs/MOMENTS.md): the two seconds before
+a Surround finish (one veil over the board's hexes, 12 pieces poured into the surrounded home, one
+glow), the result card on a win (the card's glow in the winner's ink, the winner's land lit ring by
+ring on the final board, 10 pieces from the title), and the Cut (each cut-off tile lets go of its own
+material, 10 pieces at most, in place of the grey motes). Same rules as before: one SVG path and one
+Web Animation a piece, removed when it ends, counted against the shared 60-particle budget; no loop,
+timer, blur or filter; nothing left at rest. Not behind the switch: a surrounded home stays fallen
+through the finish wave (it used to be redrawn alive for 0.8 s).
+
+**The tool.** `motion-cost` gained three things: a fifth move, `finish` (a Surround finish, measured
+through its result card: 2.5 s after the board goes quiet); `FUTA_DIST=<dir>` to measure another
+build folder; `MOTION_ONLY=finish,cut` to measure chosen moves; and each result now names its three
+longest tasks and when they fell (`top: [ms after the move, ms long]`).
+
+**Why turn about.** The first comparison ran the old build five times, then the new one five times,
+minutes apart: everything read 7-15% higher on the new build, the untouched Bomb, Blast and Bloom
+included. That was the machine, not the code. Every reading below is the two builds turn about
+(b8a75f7e's futa04 build and this one, /test/ address, 390x844, 4x CPU), which put the untouched
+moves level: Blast 1537/1487 → 1438/1325 ms task, Bomb 1587/1659 → 1467/1422, Bloom 745/778 → 739/825.
+
+| final reading, 12 runs a side | Huge Cut, before → after | Surround finish, before → after |
+| --- | --- | --- |
+| task, median (range) | 1773 (1578-1981) → 1829 (1576-1959) | 2592 (2308-3203) → 2837 (2457-3210) |
+| script | 164 → 166 | 227 → 258 |
+| style | 319 → 337 | 499 → 546 |
+| layout | 68 → 70 | 147 → 162 |
+| 95th-percentile frame | 33 → 33 | 50 → 50 |
+| longest frame gap, median (range) | 133 (117-200) → 133 (117-183) | 175 (133-383) → 183 (150-250) |
+| longest task, median (range) | 109 (96-187) → 117 (101-156) | 162 (135-343) → 170 (146-234) |
+
+**What was fixed on the way (each measured turn about).**
+
+- The Cut first threw up to 14 pieces living as long as a Bomb's (0.7-1.0 s) where it had 9 motes
+  living a third of that: +5 to +13% task on a Huge Cut. Now 10 at most, one a tile on a wide cut
+  (the motes' own number), living 0.7 of a Bomb's piece. Level: +3% on the median, inside the range
+  the same build reads on two runs.
+- The finish's longest task is the result card's arrival (at 3.95-4.03 s in every run, both
+  builds). The card's extras were first built inside it (title measured, ten nodes made, 15-30
+  animations started): 136-198 ms before, 161-231 after. One `requestAnimationFrame` did not help: it
+  runs inside the same frame. Now everything the card adds is handed to the page's `later` (two frame
+  steps), so it is built after that frame has been drawn; the card is still fading in, so nothing is
+  seen to change. Level: 162 → 170 ms on the median, ranges overlapping.
+- The Cut's pieces are made the same way, after the cut's first frame.
+
+**Reading.** The Cut is level. The Surround finish does about 9% more main-thread work over its 6.7
+seconds (some 250 ms at 4x CPU, about 60 ms on the phone that stands for): that is the build-up and
+the card being drawn at all, where there was a still board and a plain card. Frame pacing is level:
+the same 95th-percentile frame, the longest gap and the longest task inside each other's ranges.
+The move is no longer (6,651 → 6,709 ms to the end of the measured window, which is the tool's own
+50 ms polling).
+
+**Loading.** futa05 main script, zipped: 209,939 → 212,279 bytes (+2.3 kB, 1.1%); all scripts
+850,360 → 852,748; styles 46,740 → 46,891. No file, picture, sound or request added.
+
+**State.** A known cost on the test path only; the live path runs none of it except the one
+correction named above (a class kept on one element). Before it goes live the reading is repeated
+on the release build.
+
+**Checked on the iPhone engine (WebKit, 390x844, by a probe script, not a suite).** 14 checks, all
+passed: the veil and its 12 poured pieces are drawn and gone before the finish wave ends; the card
+takes the winner's ink, lights the 16 tiles of the winner's land and throws 10 pieces; nothing is
+left at rest; a Cut throws 7 pieces (10 at most) and leaves none; the live address shows none of it;
+no page errors.
+
+**A by-hand suite found out of date.** `online-finish-parity` (not in the automatic checks) passes
+its 13 result-card checks and then waits for the main menu after the card's fourth key. On the
+planet card that key has been Back to matches since 2026-11-11, so the wait can never end. It stops
+at the same step on b8a75f7e: not this work. Owed: the suite follows the key to Your matches.
+
+**Not measured.** The iPhone engine's cost (only the look and the clean-up, above). A real phone. A
+quiet machine: this one's own runs sit up to 25% apart, which is why 12 turn-about runs were taken.
+

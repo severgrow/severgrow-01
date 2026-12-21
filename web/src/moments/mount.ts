@@ -11,16 +11,21 @@
  * Volcano need no download for it. It is behind the test-only switch (moments/switch.ts).
  */
 import { parseKey } from '../../../src/engine/index.js';
-import { centerOf, el, latticeCentre, S } from '../ui/geom.js';
+import { centerOf, cornerPts, el, latticeCentre, S } from '../ui/geom.js';
 import { faSides } from '../ui/forestAsh.js';
 import type { TerritoryId } from '../ui/forestAsh.js';
 import { accentFor } from '../ui/skin-accent.js';
 import type { AccentKind } from '../ui/skin-accent.js';
 import { ensureFeelStyle, paintFeelGradients } from '../ui/skin-feel.js';
 import { SKIN_INK } from '../ui/skin-ink.js';
-import { BLAST_GLOWS, BLAST_PIECES, FINISH_PIECES, blastPieces, breakGlow, breakGlowId, breakPieces, breakTint } from './break.js';
+import { BLAST_GLOWS, BLAST_PIECES, CUT_PIECES, CUT_PIECES_MINE, FINISH_PIECES, blastPieces, breakGlow, breakGlowId, breakPieces, breakTint, cutPieces } from './break.js';
 import type { Direction } from './break.js';
+import { CLOSING_PIECES, closingPieces, closingVeil, VEIL_INK, veilPath, veilStops } from './closing.js';
+import type { ClosingBeats } from './closing.js';
+import { CARD_BURST_AT_MS, cardBurst, cardWave } from './card.js';
+import type { CardCell } from './card.js';
 import { momentsOn } from './switch.js';
+import './moments.css';
 
 type Budget = { take(n: number): number; free(n: number): void };
 type Attrs = Record<string, string | number>;
@@ -47,6 +52,46 @@ export type MomentsHooks = {
   paint?: (fx: Element, set: TerritoryId) => void;
   /** Makes one SVG node (tests pass a stand-in). */
   make?: (tag: 'path' | 'circle', attrs: Attrs, parent: Element) => Element;
+  /** A cell's six corners on the board as it is drawn now (the veil is made of the board's cells). */
+  corners?: (key: string) => readonly (readonly [number, number])[];
+  /** Defines the veil's light around `mid` (tests pass a stand-in). */
+  paintVeil?: (fx: Element, mid: { x: number; y: number }, step: number) => void;
+  /**
+   * Runs `fn` once the frame now being prepared has been drawn. This file keeps no clock and asks for
+   * no frames itself: the page passes two animation-frame steps (one still runs inside that same
+   * frame). Left out: at once.
+   */
+  later?: (fn: () => void) => void;
+  /** The result card's parts (tests pass stand-ins): its ink, my tiles on its stamp, its burst layer. */
+  card?: Partial<CardParts>;
+  /** The page's root, which wears `data-moments` where the moments are on (moments.css reads it). */
+  root?: () => { dataset: Record<string, string | undefined> } | null;
+};
+
+type Lit = { animate(frames: Keyframe[], options: KeyframeAnimationOptions): unknown };
+type CardParts = {
+  /** Gives the card's glow the winner's ink. */
+  ink: (card: HTMLElement, ink: string) => void;
+  /** My joined tiles on the card's final-board stamp, in the order it draws them. */
+  cells: (card: HTMLElement) => readonly Lit[];
+  /** One layer over the card for the title's burst (the title's centre on it), or nothing. */
+  layer: (card: HTMLElement) => { fx: Element; x: number; y: number; clear: () => void } | null;
+};
+/** The burst's pieces are drawn this much bigger than on the board: the card is read from further off. */
+const CARD_SCALE = 1.4;
+const CARD: CardParts = {
+  ink: (card, ink) => card.style.setProperty('--go-ink', ink),
+  cells: (card) => [...card.querySelectorAll<SVGPathElement>('.go-harvest-svg .hv-you > path')],
+  layer: (card) => {
+    const title = card.querySelector('.go-title');
+    if (!title) return null;
+    const box = card.getBoundingClientRect(), at = title.getBoundingClientRect();
+    if (!(box.width > 0) || !(at.width > 0)) return null;
+    const svg = el('svg', { class: 'go-moment', 'aria-hidden': 'true', viewBox: `0 0 ${box.width / CARD_SCALE} ${box.height / CARD_SCALE}` });
+    const fx = el('g', {}, svg);
+    card.append(svg);
+    return { fx, x: (at.left - box.left + at.width / 2) / CARD_SCALE, y: (at.top - box.top + at.height / 2) / CARD_SCALE, clear: () => svg.remove() };
+  },
 };
 
 const AXIAL = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]] as const;
@@ -75,8 +120,34 @@ const paintBreak = (fx: Element, set: TerritoryId): void => {
   el('stop', { offset: 1, 'stop-color': colour, 'stop-opacity': 0 }, grad);
 };
 
+/** The veil's light: clear over the surrounded home, the board's dark beyond it. One gradient, re-aimed. */
+const VEIL_ID = 'moment-veil';
+const paintVeilLight = (fx: Element, mid: { x: number; y: number }, step: number): void => {
+  const svg = (fx as SVGElement).ownerSVGElement;
+  if (!svg || typeof svg.querySelector !== 'function') return;
+  const defs = svg.querySelector('defs') ?? el('defs', {}, svg);
+  const stops = veilStops(step);
+  let grad = svg.querySelector(`#${VEIL_ID}`);
+  if (!grad) {
+    grad = el('radialGradient', { id: VEIL_ID, gradientUnits: 'userSpaceOnUse' }, defs);
+    for (const s of stops) el('stop', { offset: s.offset, 'stop-color': VEIL_INK, 'stop-opacity': s.opacity }, grad);
+  }
+  grad.setAttribute('cx', String(mid.x));
+  grad.setAttribute('cy', String(mid.y));
+  grad.setAttribute('r', String(stops.reach));
+};
+
 export const mountMoments = (hooks: MomentsHooks) => {
   const on = hooks.on ?? (() => momentsOn());
+  const corners = hooks.corners ?? ((key: string) => cornerPts(key, S * 1.02));
+  const paintVeil = hooks.paintVeil ?? paintVeilLight;
+  const cardParts: CardParts = { ...CARD, ...hooks.card };
+  /** After the frame now being prepared has been drawn; at once where nobody says how (the unit tests). */
+  const later = hooks.later ?? ((fn: () => void) => fn());
+  {
+    const root = hooks.root ? hooks.root() : typeof document === 'undefined' ? null : document.documentElement;
+    if (root && on()) root.dataset.moments = '1';
+  }
   const centre = hooks.centre ?? centerOf;
   const directions = hooks.directions ?? neighbourDirections;
   const sides = hooks.sides ?? faSides;
@@ -97,6 +168,18 @@ export const mountMoments = (hooks: MomentsHooks) => {
     try { a = node.animate(frames, { ...options, fill: 'both' }); } catch { a = null; }
     if (a) a.finished.then(end, end);
     else end();
+  };
+  /** My land on a painted final board lights up from my home outward (card.ts `cardWave`). */
+  const lightStamp = (within: HTMLElement, cells: readonly CardCell[], f: number): void => {
+    const wave = cardWave(cells, f);
+    const lit = cardParts.cells(within);
+    // only a stamp that shows exactly these tiles (a card can hold it more than once, each in this
+    // order); a board painted from other data is left alone
+    const n = wave.delays.length;
+    if (!n || lit.length % n !== 0) return;
+    lit.forEach((node, i) => {
+      try { node.animate(wave.frames, { duration: wave.ms, delay: wave.delays[i % n]!, easing: 'ease-out', fill: 'backwards' }); } catch { /* the stamp stays as painted */ }
+    });
   };
   return {
     on,
@@ -210,6 +293,120 @@ export const mountMoments = (hooks: MomentsHooks) => {
         play(make('path', { d: p.d, class: 'skin-feel', fill: p.fill }, fx),
           p.frames, { duration: p.ms, delay: at, easing: p.easing }, () => hooks.budget.free(1));
       }
+      return true;
+    },
+    /**
+     * THE BUILD-UP BEFORE A SURROUND FINISH (closing.ts). `home` is the surrounded home; the winner is
+     * me when `byMe`; `ring` the winner's tiles beside it, in the order they close; `cells` every cell
+     * of the board; `beats` the Surround's own beats at the game's speed. One veil dims the rest of
+     * the board for exactly those beats; on the smother beat the winner's land pours in, and the home
+     * keeps a glow in the winner's ink. `draw` false or Reduce motion: the veil and the glow alone.
+     */
+    closeIn(o: { home: string; byMe: boolean; ring: readonly string[]; cells: readonly string[]; beats: ClosingBeats; draw: boolean }): boolean {
+      if (!on()) return false;
+      const set = sides()[o.byMe ? 0 : 1];
+      const pour = o.beats.pulse + o.beats.hold;
+      hooks.accent(accentFor(set), pour / 1000);
+      const fx = hooks.fx();
+      if (!fx) return true;
+      const mid = centre(o.home);
+      const step = Math.hypot(directions(o.home)[0]!.x, directions(o.home)[0]!.y) || 1;
+      paintVeil(fx, mid, step);
+      const veil = closingVeil(o.beats);
+      play(make('path', { d: veilPath(o.cells.map(corners)), class: 'moment-veil', fill: `url(#${VEIL_ID})` }, fx),
+        veil.frames, { duration: veil.ms, easing: 'linear' }, () => undefined);
+      paint(fx, set);
+      const glow = breakGlow(set, hooks.timeScale());
+      play(make('circle', { cx: mid.x, cy: mid.y, r: S * 0.96, class: 'moment-glow', fill: `url(#${breakGlowId(set)})` }, fx),
+        glow.frames, { duration: glow.ms, delay: pour + o.beats.smother * 0.5, easing: 'ease-out' }, () => undefined);
+      if (!o.draw || !(hooks.motion() > 0)) return true;
+      const plan = o.ring.slice(0, CLOSING_PIECES / 2).flatMap((key, i) => {
+        const at = centre(key);
+        return closingPieces(set, at.x, at.y, { x: mid.x - at.x, y: mid.y - at.y }, o.beats.smother, i);
+      });
+      const k = hooks.budget.take(plan.length);
+      for (let i = 0; i < k; i++) {
+        const p = plan[i]!;
+        play(make('path', { d: p.d, class: 'skin-feel', fill: p.fill }, fx),
+          p.frames, { duration: p.ms, delay: pour + p.delay, easing: p.easing }, () => hooks.budget.free(1));
+      }
+      return true;
+    },
+    /**
+     * THE CUT, EACH TILE AS WHAT IT IS (break.ts `cutPieces`). `origin` is where the cut was made,
+     * `tiles` the cut-off tiles with the moment each falls, `mine` whether they were MY tiles. Each
+     * lets go of its set's material, thrown away from the cut. Answers true when it drew (the caller
+     * then leaves its grey motes out: this takes their place, it is not added to them); false where
+     * the switch is off, with Reduce motion, or with `draw` false (Effects Low).
+     */
+    cutBreak(origin: string, tiles: readonly { key: string; delayMs: number }[], mine: boolean, draw = true): boolean {
+      if (!on() || !draw || !tiles.length || !(hooks.motion() > 0)) return false;
+      const fx = hooks.fx();
+      if (!fx) return false;
+      const set = sides()[mine ? 0 : 1];
+      const from = centre(origin);
+      const step = Math.hypot(directions(origin)[0]!.x, directions(origin)[0]!.y) || 1;
+      const plan = cutPieces(set, tiles.map((t) => {
+        const { x, y } = centre(t.key);
+        const far = Math.hypot(x - from.x, y - from.y) || 1;
+        return { x, y, away: { x: ((x - from.x) / far) * step, y: ((y - from.y) / far) * step }, delay: t.delayMs };
+      }), hooks.timeScale(), mine ? CUT_PIECES_MINE : CUT_PIECES);
+      // made after the cut's own first frame (its heaviest); no piece is due before its tile falls
+      later(() => {
+        paint(fx, set);
+        const k = hooks.budget.take(plan.length);
+        for (let i = 0; i < k; i++) {
+          const p = plan[i]!;
+          play(make('path', { d: p.d, class: 'skin-feel', fill: p.fill }, fx),
+            p.frames, { duration: p.ms, delay: p.delay, easing: p.easing }, () => hooks.budget.free(1));
+        }
+      });
+      return true;
+    },
+    /**
+     * THE RESULT CARD TAKES THE WIN (card.ts). `card` is the result card as it first appears, `won`
+     * whether I won, `cells` the final board's tiles as the card's stamp knows them. For a win the
+     * card's glow takes my set's ink, my land on the stamp lights up from my home outward, and one
+     * burst of my set's material leaves the title (its layer is removed with its last piece). A loss
+     * or a draw: nothing. Reduce motion: the ink alone. `draw` false (Effects Low): no burst.
+     */
+    cardWin(card: HTMLElement, won: boolean, cells: readonly CardCell[], draw = true): boolean {
+      if (!on() || !won) return false;
+      const set = sides()[0];
+      // All of it waits for the card's first frame to be drawn: that frame is the heaviest of the
+      // whole finish, and work added inside it made the longest task of the match longer
+      // (motion-cost, 2026-12-21). The card is still fading in then, so nothing is seen to change.
+      later(() => {
+        if (card.hidden) return;
+        cardParts.ink(card, SKIN_INK[set]);
+        if (!(hooks.motion() > 0)) return;
+        const f = hooks.timeScale();
+        lightStamp(card, cells, f);
+        if (!draw) return;
+        const layer = cardParts.layer(card);
+        if (!layer) return;
+        paint(layer.fx, set);
+        const plan = cardBurst(set, layer.x, layer.y, f);
+        let alive = hooks.budget.take(plan.length);
+        if (!alive) { layer.clear(); return; }
+        for (const p of plan.slice(0, alive)) {
+          play(make('path', { d: p.d, class: 'skin-feel', fill: p.fill }, layer.fx),
+            p.frames, { duration: p.ms, delay: CARD_BURST_AT_MS * f + p.delay, easing: p.easing }, () => {
+              hooks.budget.free(1);
+              if (--alive === 0) layer.clear();
+            });
+        }
+      });
+      return true;
+    },
+    /**
+     * The card's final-board WINDOW arrives later than the card (it waits for the Seeds balance, then
+     * shows the board or the planet): when it is the board and I won, my land lights up there, the
+     * same wave. `board` is the window's freshly painted board.
+     */
+    stampWin(board: HTMLElement, cells: readonly CardCell[]): boolean {
+      if (!on() || !(hooks.motion() > 0)) return false;
+      later(() => lightStamp(board, cells, hooks.timeScale()));
       return true;
     },
     /**

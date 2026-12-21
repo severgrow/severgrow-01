@@ -9,6 +9,7 @@ import { setOrient } from '../src/logic/orient.js';
 import {
   CONSTRICT_SIDES,
   FINISH_CAP_MS,
+  homeFallen,
   landmarkBox,
   landmarkMotion,
   landmarkVariant,
@@ -229,5 +230,29 @@ describe('no frame around a home that is being surrounded', () => {
     setLandmarkState(g as unknown as SVGGElement, { danger: false, tapped: false, strangled: false, won: true, idle: false, worried: false, constricted: true });
     expect([...g.classes].sort()).toEqual(['constricted', 'won']);
     expect(g.attrs.has('data-blocked')).toBe(false);
+  });
+});
+
+// A SURROUNDED HOME STAYS FALLEN (2026-12-21). The board redraws at the end of the Surround's beats,
+// while the finish is still playing; that redraw dropped the fallen state for the length of the
+// finish (the home sprang back to life for 0.8 s and fell again behind the result card).
+describe('a surrounded home stays fallen once it has been shown to fall', () => {
+  const strangle = { reason: 'strangle', winner: 0 } as const;
+  it('falls only after the Surround has played: never while earlier moves are still on screen', () => {
+    expect(homeFallen(strangle, 1, true, false)).toBe(false);
+  });
+  it('once fallen it stays fallen through the rest of the finish', () => {
+    expect(homeFallen(strangle, 1, true, true)).toBe(true);
+  });
+  it('is fallen at rest, and only the loser\'s home', () => {
+    expect(homeFallen(strangle, 1, false, false)).toBe(true);
+    expect(homeFallen(strangle, 0, false, false)).toBe(false);
+    expect(homeFallen(strangle, 0, true, true)).toBe(false);
+  });
+  it('no Surround, no fallen home (a new game clears it whatever the board still shows)', () => {
+    expect(homeFallen(null, 1, false, true)).toBe(false);
+    expect(homeFallen(undefined, 0, true, true)).toBe(false);
+    expect(homeFallen({ reason: 'score', winner: 0 }, 1, false, true)).toBe(false);
+    expect(homeFallen({ reason: 'strangle', winner: null }, 1, false, false)).toBe(true);
   });
 });

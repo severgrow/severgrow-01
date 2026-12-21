@@ -138,7 +138,7 @@ export type StepPlayerHooks = {
   shownDiscard: Card[];
   shownScores: [number, number];
   readonly skinFeel: { landed(key: string, mine: boolean, delayMs?: number, draw?: boolean): void; };
-  readonly moments: Pick<Moments, 'on' | 'bombBreak' | 'blastBreak' | 'finishWave' | 'tint' | 'ink'>;
+  readonly moments: Pick<Moments, 'on' | 'bombBreak' | 'blastBreak' | 'closeIn' | 'cutBreak' | 'finishWave' | 'tint' | 'ink'>;
   readonly sound: Sound;
   readonly sparks: (key: string, who: "you" | "bot", delay: number, f: number, n?: number) => void;
   stallRelease: (() => void) | null;
@@ -935,6 +935,21 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         const winnerEl = board.homeEls[step.loser === HUMAN ? BOT : HUMAN];
         const beats = strangleFinish({ speed: f, reduceMotion: app.settings.reduceMotion }, step.loser === HUMAN ? 'tree' : 'volcano');
         const rc = centerOf(root);
+        if (beats.length && moments.on()) {
+          // THE BOARD HOLDS ITS BREATH (moments/closing.ts, test-only): the rest of the board dims
+          // around the surrounded home and the winner's land pours into it, inside these same beats.
+          const winner = step.loser === HUMAN ? BOT : HUMAN;
+          const turn = (k: string) => { const p = centerOf(k); return (Math.atan2(p.y - rc.y, p.x - rc.x) + Math.PI * 2.5) % (Math.PI * 2); };
+          const ring = board.boardKeys
+            .filter((k) => k !== root && hexDistance(parseKey(k), parseKey(root)) === 1 && app.queue.board[k]?.owner === winner)
+            .sort((a, b) => turn(a) - turn(b));
+          const ms = (...kinds: string[]) => beats.filter((b) => kinds.includes(b.k)).reduce((n, b) => n + b.ms, 0);
+          moments.closeIn({
+            home: root, byMe: winner === HUMAN, ring, cells: board.boardKeys,
+            beats: { pulse: ms('pulse'), hold: ms('hold'), smother: ms('smother', 'wither'), bloom: ms('bloom', 'roar') },
+            draw: effectBudget('big', app.settings.effects, app.settings.reduceMotion).particles > 0,
+          });
+        }
         for (const b of beats) {
           if (b.k === 'pulse') {
             // Juice pass 2, item 1: the surrounding tiles close in one after another (clockwise), inside
@@ -1185,6 +1200,10 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     // network (a fold along the link for small cuts). Not a random fade, not confetti.
     const fading = plan.stages[0]?.name === 'fade';
     const originPt = centerOf(c.origin);
+    // moments (/test only): each cut-off tile lets go of its own set's material as it falls, in
+    // place of the grey motes (never added to them)
+    const broke = !fading && moments.on()
+      && moments.cutBreak(c.origin, plan.tiles.map((t) => ({ key: t.key, delayMs: t.at + t.dur * 0.2 })), c.mine, app.settings.effects !== 'low');
     for (const t of plan.tiles) {
       const tileEl = board.tile(t.key);
       const lava = app.queue.board[t.key]?.owner === BOT;
@@ -1201,7 +1220,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             : [{ opacity: 1, transform: 'scale(1, 1)' }, { opacity: lava ? 0.85 : 0.8, transform: 'scale(1, 0.9)', offset: 0.4 }, { opacity: 0, transform: `scale(${lava ? 0.85 : 0.86}, 0.64) translate(${ax}px, ${ay + 3}px)` }];
       at(t.at, () => tileEl.classList.add('withering'));
       anim(tileEl, frames, { duration: t.dur, delay: t.at, fill: 'forwards', easing: EASE.out, transformOrigin: 'center' } as KeyframeAnimationOptions);
-      if (plan.motes) drift(t.key, t.at + t.dur * 0.5, f, plan.motes);
+      if (plan.motes && !broke) drift(t.key, t.at + t.dur * 0.5, f, plan.motes);
     }
     // Flourish 1, the fuse: on a Severe-or-bigger cut I make, the tear runs down the branch a link
     // ahead of each falling tile. My own losses and Small cuts keep their quiet form.

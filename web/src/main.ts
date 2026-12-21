@@ -423,7 +423,7 @@ const announceTurn = (player: Player, label?: string, soundDelay = 0) => {
 const { flash, cutFlash, flinch, sparks, drift, dust, impactDim, ring, stream, scar, boardWrapPoint, floatText, floatCount, caption, banner, flyCard, throwBoomerang, flyBack, oppDraw, oppThrow, particles } = createEffects(board, () => timeScale(), () => motion());
 // Each skin set's own small growth effect and sound accent, where skins are on (ui/skin-feel.ts).
 const skinFeel = mountSkinFeel({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay) => sound.accent(kind, delay), budget: particles });
-const moments = mountMoments({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay) => sound.accent(kind, delay), budget: particles });
+const moments = mountMoments({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay) => sound.accent(kind, delay), budget: particles, later: (fn) => requestAnimationFrame(() => requestAnimationFrame(fn)) });
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
 const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });
 // Readable moves, on /test only (readable/switch.ts): who is who as a match opens, and a red ring on
@@ -1565,6 +1565,8 @@ const {
   animLog, board, busy, caption, currentMatchLabel, fastForward, flourish, lessonActive, look,
   motionOn, noteActivity, noteInstallFinished, PLATE_SCALE, presentResult, render, sound, syncVeil, theme,
   timeScale,
+  cardWin: (card, won, cells) => { moments.cardWin(card, won, cells, settings.effects !== 'low'); },
+  stampWin: (board, cells) => { moments.stampWin(board, cells); },
   get achievementToasts() { return achievementToasts; },
   get blitzMatch() { return blitzMatch; },
   get campaignLevel() { return campaignLevel; },

@@ -154,6 +154,29 @@ export const blastPieces = (set: TerritoryId, x: number, y: number, away: Direct
 };
 
 /**
+ * The most pieces one Cut throws in all, and for a cut of MY tiles. Ten, not more: the Cut is the
+ * costliest moment, and these take the place of its grey motes (one a tile on a Big or Huge cut)
+ * about one for one. Fourteen measured +5% work on a Huge cut (motion-cost, 2026-12-21).
+ */
+export const CUT_PIECES = 10;
+/** A cut-off tile's piece lives this share of a Bomb's: about as long as the mote it replaces. */
+export const CUT_LIFE = 0.7;
+export const CUT_PIECES_MINE = 6;
+/**
+ * THE CUT: each cut-off `set` tile lets go of its own material as it falls, thrown AWAY from the cut
+ * (`away`: from the cut toward this tile, one hex step long), `delay` ms after the cut starts. Two
+ * pieces a tile while `cap` allows it, one for a wide cut, and only the tiles that fall first once
+ * even that is too many: the rest keep their plain fold.
+ */
+export const cutPieces = (
+  set: TerritoryId, tiles: readonly { x: number; y: number; away: Direction; delay: number }[], f: number, cap: number = CUT_PIECES,
+): FeelParticle[] => {
+  const first = [...tiles].sort((a, b) => a.delay - b.delay).slice(0, cap);
+  const per = first.length * 2 <= cap ? 2 : 1;
+  return first.flatMap((t) => blastPieces(set, t.x, t.y, t.away, f * CUT_LIFE, per).map((p) => ({ ...p, delay: t.delay + p.delay })));
+};
+
+/**
  * THE WINNING FINISH: the winner's land takes the board. From the winner's home outward, ring by
  * ring, each of their tiles lifts one piece of its own material (thrown away from the home), after
  * the home itself has burst to its six neighbours. At most this many pieces in all: fewer than the

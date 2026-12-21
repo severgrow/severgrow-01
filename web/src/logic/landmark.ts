@@ -91,3 +91,14 @@ export const strangleFinish = (o: { speed: number; reduceMotion: boolean }, lose
   const k = Math.min(1, FINISH_CAP_MS / total) * f;
   return beats.map((b) => ({ ...b, ms: Math.round(b.ms * k) }));
 };
+
+/**
+ * Is player `p`'s home shown fallen (smothered, withered, its light out)? Only after a Surround
+ * they lost, and only once the Surround has played: never while earlier moves are still on screen
+ * (`busy`). But once the board shows it fallen (`already`) it STAYS fallen through the rest of the
+ * finish: the redraw at the end of the Surround's beats used to bring the home back to life for
+ * the length of the finish.
+ */
+export const homeFallen = (
+  result: { reason?: string | null; winner?: number | null } | null | undefined, p: number, busy: boolean, already: boolean,
+): boolean => result?.reason === 'strangle' && result.winner !== p && (!busy || already);
