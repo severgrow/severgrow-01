@@ -189,6 +189,12 @@ try {
     await p.waitForSelector('#menu-beta button', { state: 'attached' });
     const line = () => p.evaluate(async () => {
       const beta = document.getElementById('menu-beta')!, link = beta.querySelector('button')!;
+      // The page's own stylesheets first. A browser paints nothing before they arrive, so the first
+      // frame is the page WITH them; but this reading is no paint, and on a slow machine it ran while
+      // they were still on the way: it saw a bare 16 px line, 28 px tall, that no player ever sees
+      // (CI, iPhone engine, 2026-12-21). Each sheet's own arrival is waited for, not a pause.
+      await Promise.all([...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map((sheet) => sheet.sheet ? null
+        : new Promise((done) => { sheet.addEventListener('load', done, { once: true }); sheet.addEventListener('error', done, { once: true }); })));
       const b = getComputedStyle(beta), k = getComputedStyle(link);
       // The line's own face, its first family only (not `fonts.ready`: WebKit holds that until the
       // page has loaded, and the page's script is held back here; nor the whole list: the metric
