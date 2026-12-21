@@ -1,7 +1,7 @@
 // First-time tips for Fruit cards and Strengthen: each shows once, until dismissed, and is
 // remembered in the browser. They can be opened again from the "How to play" sheet.
 // `fruitAny` only remembers that the "any strength" hint was shown once.
-import { FRUIT, OPP } from '../../../src/strings.js';
+import { FRUIT } from '../../../src/strings.js';
 import type { Action, View } from '../../../src/engine/index.js';
 export const TIPS_KEY = 'severgrow.tips.v1';
 export type TipId = 'fruit' | 'strengthen' | 'draw';
@@ -22,12 +22,12 @@ export const bloomHintGroups = (_view: View, legal: readonly Action[]): number[]
 export const TIPS: Record<TipId, { title: string; text: string }> = {
   strengthen: {
     title: 'Strengthen',
-    text: `A higher card can strengthen your own tile. It doesn’t score points, but it’s harder for ${OPP.the} to overgrow. It uses your Grow for the turn, and it doesn’t stop a cut or a Bomb.`,
+    text: 'A higher card can strengthen your own tile. No extra points, but harder to take. It uses your Grow. A cut or a Bomb still works on it.',
   },
   draw: {
     // shown the first time painting a Bloom starts, with a small animated finger painting a cluster
     title: 'Paint your bloom',
-    text: 'Paint your bloom: drag over touching hexes, or tap them one by one. On a computer, click to start and click to finish.',
+    text: 'Drag over touching hexes, or tap them one by one. On a computer, click to start and click to finish.',
   },
   fruit: {
     title: FRUIT.cards,

@@ -21,10 +21,10 @@ const source = worldViewSource();
 const icons = read('../src/online/tile-bar-icons.ts');
 const css = read('../src/online/online.css');
 
-const NAMES = ['grow', 'sell', 'challenge', 'profile', 'confirm'] as const;
+const NAMES = ['grow', 'sell', 'challenge', 'profile', 'see', 'confirm'] as const;
 
 describe('one icon per action, and no two alike', () => {
-  it('has all five drawings', () => {
+  it('has all six drawings', () => {
     expect(Object.keys(TILE_BAR_ICONS).sort()).toEqual([...NAMES].sort());
   });
 

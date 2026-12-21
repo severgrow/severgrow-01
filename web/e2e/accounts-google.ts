@@ -373,7 +373,10 @@ try {
     });
     await d.page.click('[data-acct="hub-google"]');
     const signed = await waitFor(async () => (await identity(d.page))?.kind === 'account', 25_000);
-    check(`first try (${how}): signed in without a second tap`, signed, `${calls} hand-over call(s)`);
+    // On a failure say what the player saw: a run in CI (2026-12-21) made no hand-over at all, because
+    // the browser called itself offline and the game believed it (now it asks: accounts/reachable.ts).
+    const seen = signed ? '' : ` ${await d.page.evaluate(`JSON.stringify({ onLine: navigator.onLine, hub: document.getElementById('acct-hub')?.textContent, url: location.href })`)}`;
+    check(`first try (${how}): signed in without a second tap`, signed, `${calls} hand-over call(s)${seen}`);
     check(`first try (${how}): the menu key no longer says SIGN IN`, await waitFor(async () => {
       const key = d.page.locator('#menu-login');
       return !(await key.isVisible().catch(() => false)) || !/log in|sign in/i.test((await key.innerText().catch(() => '')) ?? '');

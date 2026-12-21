@@ -503,7 +503,7 @@ describe('final sign-off (owner, 2026-10-22)', () => {
   });
 
   it('the last turn is announced in one short sentence', () => {
-    expect(LESSON.lastTurnLine).toBe('The Draw pile is empty – this is your last turn.');
+    expect(LESSON.lastTurnLine).toBe('The Draw pile is empty. This is your last turn.');
   });
 
   it('level 1: the opponent grows once, on its 2nd turn, and never takes your tile (owner, 2026-10-23)', () => {

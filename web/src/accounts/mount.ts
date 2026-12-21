@@ -1,5 +1,6 @@
 import { FEATURES } from '../channel.js';
 import { googleSignInAllowed } from '../platform/platform.js';
+import { canReach } from './reachable.js';
 import { SIGN_IN_RESUME_KEY, signInGate } from './sign-in-gate.js';
 import { mountSheetViewport } from '../ui/sheet-viewport.js';
 import { authJson } from './email-auth.js';
@@ -487,7 +488,9 @@ export const mountAccounts = async (): Promise<void> => {
   const start = async (returnTo: ReturnTo, btn: HTMLButtonElement | null, status: HTMLElement | null) => {
     if (openingGoogle) return;
     warmSignIn();
-    if (!navigator.onLine) {
+    openingGoogle = true; // held through the question below, so a second tap cannot start a second one
+    if (!await canReach(apiUrl('/v1/health'))) {
+      openingGoogle = false;
       if (status) {
         status.textContent = ACCOUNT.offline;
         status.dataset.tone = 'bad';
@@ -496,12 +499,12 @@ export const mountAccounts = async (): Promise<void> => {
     }
     const verifier = newVerifier();
     if (!savePending(kv, { verifier, returnTo, at: Date.now() })) {
+      openingGoogle = false;
       say(ACCOUNT.unavailable, true);
       return;
     }
     dropResume();
     if (btn) btn.disabled = true;
-    openingGoogle = true;
     if (status) {
       status.textContent = ACCOUNT.opening;
       status.dataset.tone = '';

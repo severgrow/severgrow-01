@@ -45,7 +45,8 @@ import {
   type Focus,
   type FocusLimits,
 } from './world-pan.js';
-import { ownCentre, takeovers } from './world-growth.js';
+import { cellXY, ownCentre, takeovers } from './world-growth.js';
+import { parseWorldCell } from '../../../server/src/world.js';
 import type { FogRing, Takeover } from './world-growth.js';
 import { ONLINE, PLANET } from '../../../src/strings.js';
 import {
@@ -101,7 +102,7 @@ export type Pane = 'ranking' | 'challenges' | 'achievements' | 'colour';
 
 /** One key of the tile bar: an action kind plus the words it is SPOKEN with (the text is gone). */
 export type TileBarAction = {
-  kind: 'grow' | 'sell' | 'challenge' | 'profile' | 'signin';
+  kind: 'grow' | 'sell' | 'challenge' | 'profile' | 'signin' | 'see';
   label: string;
   run: () => void;
   armed?: boolean;
@@ -388,7 +389,11 @@ export class WorldView {
     private readonly requestMenuRefresh: () => Promise<void> = async () => {}) {
     document.addEventListener('visibilitychange', () => { if (this.active && !document.hidden) void this.refresh(); });
     // ONE WINDOW AT A TIME: the chat shuts the menu window, and the menu window shuts the chat.
-    this.chat = new TerritoryChat(client, () => this.identity?.token ?? null, () => this.setPane(null, false));
+    this.chat = new TerritoryChat(client, () => this.identity?.token ?? null, () => this.setPane(null, false), {
+      claims: () => this.world?.claims ?? [],
+      land: (ownerId) => { if (this.world) this.goTo(homeTile(this.world.claims, ownerId)); },
+      profile: (person, key) => this.profileHook?.(person.ownerId, key, { name: person.name, level: person.level, colourCss: person.colour }),
+    });
     // THE MENU KEY slides the four keys out; pressing it again folds them, and any open window, away.
     const menu = document.getElementById('online-world-menu');
     if (menu) {
@@ -566,6 +571,8 @@ export class WorldView {
       stopGlide() { return view.stopGlide(); },
       carry(v: { x: number; y: number }, rect: { width: number; height: number }, raw: ViewBox | null): void { return view.carry(v, rect, raw); },
       returnToEdge(): void { return view.returnToEdge(); },
+      get fromMemory() { return view.fromMemory; },
+      goTo(cellId: string) { return view.goTo(cellId); },
       flyToOwner(ownerId: string) { return view.flyToOwner(ownerId); },
       setPane(pane: Pane | null, focus?: boolean) { return view.setPane(pane, focus); },
       loadAchievements(): Promise<void> { return view.loadAchievements(); },
@@ -1073,6 +1080,7 @@ export class WorldView {
     this.stopGlide();
     this.saveCamera();
     this.active = false;
+    this.tileBar.leave();
     this.menuPreview = false;
     this.releaseCrop();
     if (this.timer) clearTimeout(this.timer);
@@ -1817,6 +1825,17 @@ export class WorldView {
       // behind the centre of the full screen. Keep the user's existing zoom.
       this.flyTo(centre.x + this.box[2] * (.5-this.focus.fx), centre.y + this.box[3] * (.5-this.focus.fy));
     }
+  }
+
+  /** Fly to one tile and pick it: its bar then says whose it is, and offers their profile. */
+  private goTo(cellId: string) {
+    this.setKeys(false, false);
+    if (this.planet) this.planet.home(cellId);
+    else if (this.box) {
+      const cell = parseWorldCell(cellId);
+      if (cell) { const at = cellXY(cell.q, cell.r); this.flyTo(at.x + this.box[2] * (.5 - this.focus.fx), at.y + this.box[3] * (.5 - this.focus.fy)); }
+    }
+    this.select(cellId, false);
   }
 
   // ---- THE KEY ROW AND ITS WINDOW lives in ./world/panes.ts; these hand its steps over.

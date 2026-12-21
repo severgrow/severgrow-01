@@ -38,6 +38,18 @@ Status: implemented on isolated `futa0.5-world-seeds` branch; **not deployed**. 
 - **Sound** is switched off across the whole game for now (`SOUND_REMOVED` in `web/src/ui/sound.ts`);
   its settings rows are hidden. Vibration stays.
 
+## The people on it (2026-12-21)
+
+- **While you were away.** The bar at the map's foot opens with one quiet line when something happened
+  to your land since your last visit: a tile lost, somebody who passed you, a new neighbour, or a place
+  climbed (in that order; only the first is said). Its one key, SHOW ME, flies there and picks the tile.
+  It is said once and leaves with the first tap on a tile. `world/news.ts` compares the world the page
+  already has with a small note kept in the browser: no request, no clock, no timer, no server change.
+- **The person behind a message.** Every line of the Global chat carries a small hexagon in its writer's
+  land colour (dark when they hold no land). A tapped message leads to their LAND and their PROFILE,
+  before BLOCK and REPORT. A message has no player id, so `world/people.ts` matches #tag and name against
+  the map's tiles; two players it cannot tell apart are never guessed at.
+
 ## v3.2: one menu, a living stage (owner, 2026-10-28)
 
 - **One menu, four corners.** The row of keys is gone. The map window has four mirrored corner keys

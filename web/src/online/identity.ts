@@ -28,7 +28,7 @@ const STORAGE_BLOCKED_MESSAGE =
 // Said only after two attempts got no answer at all (owner screenshot, 2026-11-18): the server was
 // silent, not the player's connection, so the line says so and asks for one more tap.
 const CREATE_FAILED_MESSAGE =
-  'The FUTASAKU server did not answer just now. Tap again in a moment.';
+  'The server did not answer. Tap again in a moment.';
 
 export type IdentityStatus =
   | {

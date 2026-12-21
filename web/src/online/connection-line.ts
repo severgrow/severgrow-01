@@ -5,6 +5,6 @@ import { ONLINE } from '../../../src/strings.js';
 
 export const connectionLine = (message: string, online: boolean): string => {
   if (!online) return ONLINE.hubOffline;
-  if (message === ONLINE.errNoAnswer || /did not answer just now/.test(message)) return ONLINE.hubRetrying;
+  if (message === ONLINE.errNoAnswer || /server did not answer/.test(message)) return ONLINE.hubRetrying;
   return message;
 };

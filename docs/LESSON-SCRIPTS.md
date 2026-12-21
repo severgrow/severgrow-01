@@ -200,21 +200,18 @@ word.
 The same in every level:
 
 - **First turn** (level 1, spelled out):
-  - LIT Draw pile | BOX: "You start every turn by drawing 1 card from the Draw pile or Throw pile." | tap anywhere
+  - LIT Draw pile | BOX: "Every turn: Draw, Grow, Throw. Start by taking a card." | tap anywhere
   - LIT Draw pile | DISPLAY: TAP THE DRAW PILE | a card drawn | DRAW FIRST on anything else
-  - LIT the suggested card | BOX: "Grow: drag one of your cards from your hand onto the board, or tap
-    it to select and then place on the board." | tap anywhere
+  - LIT the suggested card | BOX: "Grow: drag a card onto the board, or tap it and then a lit tile." | tap anywhere
   - LIT the card | DISPLAY: CHOOSE A CARD | card picked
   - LIT the tile (other legal tiles quietly) | DISPLAY: TAP THE LIT TILE | Grow played
-  - LIT the tile that was just grown — its number stone, the rank the card gave it | BOX: "Tiles
-    keep the rank of the card used." | tap anywhere. (Owner, 2026-10-20: this used to light the
+  - LIT the tile that was just grown — its number stone, the rank the card gave it | BOX: "A tile keeps its card’s number. Higher is harder to take." | tap anywhere. (Owner, 2026-10-20: this used to light the
     score display, which pointed the arrow at the score while the sentence was about the tile's
     number. The score still shows on the display; it is simply not what this beat lights.)
   - After the Grow, when nothing else can be played, the game moves on to Throw by itself (owner,
     2026-10-20: lighting » there was redundant). **» is never lit for a moment before it does**, and
     **never while a legal Bloom, Bomb or Blast exists**.
-  - LIT the card to throw | BOX: "Throw: swipe up, drag the card to the Throw pile, or tap the pile.
-    This ends your turn." | tap anywhere
+  - LIT the card to throw | BOX: "Throw: swipe up, or tap the Throw pile. That ends your turn." | tap anywhere
   - LIT the card, then Throw pile | DISPLAY: THROW A CARD → TAP THE THROW PILE | card thrown
   - their turn | DISPLAY: THEIR TURN (box on the first one: "They draw, grow and throw too.")
 - **Later turns:** the fade decides the light, not the words. SPOTLIGHT, GUIDE and WHISPER all put
@@ -237,21 +234,21 @@ The same in every level:
     game is calm). The light never suggests taking their tile here; that is level 2's lesson.
   - The display scrolls HELLO ♥ WELCOME ♥ from the level's first frame until the third sentence is read.
 - **Beats:**
-  1. LIT your home | BOX: "This is your home. Place cards on the tiles that connect to your home to Grow." | tap anywhere
-  2. LIT their home | BOX: "TO WIN: surround opponent’s home tile, or have more tiles on the board when the Draw pile runs out." | tap anywhere
-  3. LIT Draw pile | BOX: "Every turn has 3 steps – Draw, Grow and Throw. You start by drawing 1 card from the top of the Draw pile or the Throw pile." | tap anywhere
+  1. LIT your home | BOX: "This is your home. Grow out from it, tile by tile." | tap anywhere
+  2. LIT their home | BOX: "To win: surround their home, or hold more tiles when the Draw pile runs out." | tap anywhere
+  3. LIT Draw pile | BOX: "Every turn: Draw, Grow, Throw. Start by taking a card." | tap anywhere
   4. LIT Draw pile | DISPLAY: TAP THE DRAW PILE | drawn | DRAW FIRST
-  5. LIT the suggested card | BOX: "Grow: drag one of your cards from your hand onto the board, or tap it to select and then place it on the board." | tap anywhere
+  5. LIT the suggested card | BOX: "Grow: drag a card onto the board, or tap it and then a lit tile." | tap anywhere
   6. LIT the card | DISPLAY: CHOOSE A CARD | picked | TAP THE LIT ONE
   7. LIT the tile, other legal tiles quietly | DISPLAY: TAP THE LIT TILE | Grow played | CONNECT TO YOUR HOME, THAT IS THEIR HOME
-  8. LIT the hex that was just grown (its number stone: the rank the card gave it) | BOX: "Tiles keep the rank of the card used. Higher ranks are harder to cut." | tap anywhere. The display keeps showing the score (1:0) but is not the lit target.
+  8. LIT the hex that was just grown (its number stone: the rank the card gave it) | BOX: "A tile keeps its card’s number. Higher is harder to take." | tap anywhere. The display keeps showing the score (1:0) but is not the lit target.
   9. LIT » | DISPLAY: TAP » TO THROW | tapped
-  10. LIT the card | BOX: "Throw: swipe up, drag the card to the Throw pile, or tap the pile. This ends your turn." | tap anywhere
+  10. LIT the card | BOX: "Throw: swipe up, or tap the Throw pile. That ends your turn." | tap anywhere
   11. LIT the card, then Throw pile | DISPLAY: THROW A CARD → TAP THE THROW PILE | thrown
   12. their turn | DISPLAY: THEIR TURN + BOX: "They Draw, Grow and Throw too." (first time only)
   13. Turns 2-4: the fade decides; the display carries the action (DRAW, GROW, THROW become TAP THE DRAW PILE, CHOOSE A CARD, THROW A CARD).
   14. Draw pile at 3 cards: LIT the Draw pile together with its count | DISPLAY: LAST CARDS | tap anywhere
-  15. Pile empty: DISPLAY: LAST TURN | BOX: "The Draw pile is empty – this is your last turn." | tap anywhere
+  15. Pile empty: DISPLAY: LAST TURN | BOX: "The Draw pile is empty. This is your last turn." | tap anywhere
 - **Finish:** LESSON 1 LEARNED / YOU LEARNED: DRAW, GROW, THROW (✦)
 - **Proof:** the follower wins 4-1 in 4 of your turns. The browser tapper does it with 0 wrong taps.
 
@@ -412,8 +409,7 @@ The same in every level:
     speaks, the display keeps the score). Skipped in a resumed game, where the draw has happened.
   - No guidance unless you are idle for 6 s: then the light and the action line on the display
     (never a lone word, never a button).
-  - When the Draw pile is empty: DISPLAY: LAST TURN | BOX: "The Draw pile is empty – this is your
-    last turn." | tap anywhere
+  - When the Draw pile is empty: DISPLAY: LAST TURN | BOX: "The Draw pile is empty. This is your last turn." | tap anywhere
 - **Finish:** YOU CAN PLAY FUTASAKU / YOU LEARNED: THE WHOLE GAME (★), then Next: Chapter II, Broken Ground.
 
 Level 11 is the first 37-hex level. It has no lesson, and it also opens with the ritual.

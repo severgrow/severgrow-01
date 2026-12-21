@@ -12,8 +12,8 @@ const position=():State=>{
 it('Bloom advice never promises an already-spent Grow',()=>{
  const s=position();s.sproutsThisTurn=s.config.sproutsPerTurn;
  const v=viewFor(s,0),tip=matchAllTips(v).find(t=>t.id==='bloom');
- expect(tip).toBeDefined();expect(tip!.detail).not.toMatch(/still have/);
- expect(tip!.detail).toMatch(/already used/);
+ expect(tip).toBeDefined();expect(tip!.detail).not.toMatch(/still have|still Grow/);
+ expect(tip!.detail).toMatch(/Grow is used/);
 });
 it('takeover advice never promises a move during the opponent turn',()=>{
  const s=position(),side=allNeighbors(homeCoord(0,s.config)).map(coordKey).find(k=>k in s.board&&!s.board[k])!;

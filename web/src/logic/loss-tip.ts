@@ -28,14 +28,14 @@ const BIG_BLOOM = 4;
 
 export const TIP = Object.freeze({
   kicker: 'Next time',
-  home: 'Keep a strong tile of your own beside your home. While one side is yours, it can’t be surrounded.',
-  clock: `Plan your move during ${OPP.theirs} turn, so yours goes fast when the clock starts.`,
+  home: 'Keep a strong tile beside your home. They can’t surround it while one side is yours.',
+  clock: `Plan during ${OPP.theirs} turn, so you are ready when the clock starts.`,
   bombGift: `${OPP.The} used a Bomb you threw. Keep Bombs out of the Throw pile.`,
-  cut: (n: number) => `You lost ${n} tiles to one cut. Grow a second path home, so one tile can’t cut off a branch.`,
-  gold: (theirs: number, mine: number) => `Gold decided it, ${theirs} to ${mine}. A gold tile scores two, so grow onto gold early.`,
-  neverBloomed: 'You never Bloomed. 3 to 6 cards of one number, or a run in one suit, grow that many tiles.',
-  bigBloom: (n: number) => `${OPP.The} Bloomed ${n} tiles at once. Save sets and runs: a Bloom comes on top of your Grow.`,
-  grow: 'Tiles on the board are the score. Grow every turn, and look for a Bloom before you throw.',
+  cut: (n: number) => `One cut took ${n} tiles. Grow a second path home.`,
+  gold: (theirs: number, mine: number) => `Gold decided it, ${theirs} to ${mine}. Gold tiles score two: grow onto them early.`,
+  neverBloomed: 'Try a Bloom: 3 to 6 cards of one number, or in a row in one suit.',
+  bigBloom: (n: number) => `${OPP.The} Bloomed ${n} tiles at once. Save matching cards: a Bloom comes on top of your Grow.`,
+  grow: 'Tiles are points. Grow every turn, and look for a Bloom before you Throw.',
 });
 
 type Input = {

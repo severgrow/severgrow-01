@@ -242,6 +242,17 @@ try {
   await page.locator('#world-chat-input').dispatchEvent('keydown',{key:'Escape',isComposing:true,keyCode:229,bubbles:true});
   check('IME Escape preserves Territory chat',await page.isVisible('#online-world-chat-panel'));
   await page.locator('.world-chat-line').first().click();
+  // A MESSAGE LEADS TO ITS WRITER (2026-12-21): their land's colour beside the name, and two keys to
+  // their land and their profile before the two safety keys.
+  const writer = await page.evaluate(() => {
+    const line = document.querySelector<HTMLElement>('.world-chat-line')!;
+    const keys = [...line.querySelectorAll<HTMLElement>('.world-chat-mod button')].map((k) => ({ action: k.dataset.action, h: k.getBoundingClientRect().height, name: k.getAttribute('aria-label') }));
+    const swatch = line.querySelector<HTMLElement>('.world-chat-land')!;
+    return { keys, held: swatch.classList.contains('held'), colour: getComputedStyle(swatch).backgroundColor };
+  });
+  check('a message shows its writer\'s land colour', writer.held && !/, 0\.15\)|rgba\(0, 0, 0, 0\)/.test(writer.colour), writer.colour);
+  check('a picked message offers land, profile, block and report, each 44px high', writer.keys.map((k) => k.action).join() === 'land,profile,block,report' && writer.keys.every((k) => k.h >= 44) && /'s land$/.test(writer.keys[0]!.name ?? ''), JSON.stringify(writer.keys));
+  await page.screenshot({ path: `${SHOTS}/territory-chat-writer-390.png` });
   let reached=new Promise<void>(resolve=>{moderation.reached=resolve;});
   await page.locator('.world-chat-mod [data-action="report"]').dispatchEvent('click');
   await page.locator('.world-chat-mod [data-action="report"]').dispatchEvent('click');
@@ -488,6 +499,44 @@ try {
   await page.click('#world-key-ranking'); await page.waitForTimeout(200);
   await page.screenshot({ path: `${SHOTS}/territory-ranking-desktop.png` });
   await context.close();
+
+  // ---- WHILE YOU WERE AWAY (2026-12-21): the next visit says what happened to my land, once ---------
+  {
+    const again = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+    const visit = await again.newPage();
+    await visit.addInitScript((raw) => {
+      for (const p of ['', 'main2:', 'futa04:']) localStorage.setItem(`${p}severgrow.duel.identity.v1`, raw);
+    }, identity);
+    await seedSettings(visit, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: false, eyeCandy: false });
+    const openPlanet = async () => {
+      await visit.goto(origin + '/');
+      await visit.waitForFunction(() => (window as any).__severgrow?.ready?.() === true, undefined, { timeout: 30_000 });
+      await visit.click('#menu-world');
+      await visit.waitForSelector('.world-hex.mine', { timeout: 20_000 });
+      await visit.waitForFunction(() => Object.keys(localStorage).some((k) => k.endsWith('severgrow.world.visit.v1')), undefined, { timeout: 20_000 });
+      await visit.waitForTimeout(400);
+    };
+    await openPlanet();
+    check('a first visit has no news', await visit.isHidden('#online-world-selection'));
+    const rival = others[2]!;
+    await fund(rival.player.id, 1);
+    await store.claim(rival.player.id, '-1,-5', 'news-neighbour', Date.now());
+    await openPlanet();
+    await visit.waitForSelector('#online-world-selection:not([hidden])', { timeout: 20_000 });
+    const news = await visit.evaluate(() => {
+      const bar = document.getElementById('online-world-selection')!, line = bar.querySelector<HTMLElement>('.world-selection-line')!, r = bar.getBoundingClientRect();
+      return { text: line.textContent ?? '', cut: line.scrollWidth > line.clientWidth + 1, inside: r.left >= 0 && r.right <= innerWidth };
+    });
+    check('the next visit says who grew next to me, whole, on the smallest phone', /grew next to you$/.test(news.text) && !news.cut && news.inside, JSON.stringify(news));
+    check('…with one key, SHOW ME', (await barKey(visit)) === ONLINE.worldNewsShow && (await count(visit, '#online-world-selection .world-claim-button')) === 1);
+    await visit.screenshot({ path: `${SHOTS}/territory-news-320.png` });
+    await visit.click('#online-world-selection .world-claim-button');
+    await visit.waitForFunction(() => document.querySelector('.world-hex[data-cell-id="-1,-5"]')?.classList.contains('selected'));
+    check('SHOW ME picks that tile and offers its owner\'s profile', (await count(visit, '#online-world-selection [data-action="profile"]')) === 1);
+    await openPlanet();
+    check('news is said once', await visit.isHidden('#online-world-selection'));
+    await again.close();
+  }
 } finally {
   await browser.close();
   await web.close();

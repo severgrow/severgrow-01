@@ -11,7 +11,7 @@ describe('Play online connection line', () => {
   });
   it('a silent server says the hub is already trying again (both wordings of no answer)', () => {
     expect(connectionLine(ONLINE.errNoAnswer, true)).toBe(ONLINE.hubRetrying);
-    expect(connectionLine('The FUTASAKU server did not answer just now. Tap again in a moment.', true)).toBe(ONLINE.hubRetrying);
+    expect(connectionLine('The server did not answer. Tap again in a moment.', true)).toBe(ONLINE.hubRetrying);
   });
   it('any other answer is passed through unchanged', () => {
     expect(connectionLine(ONLINE.errClientTooOld, true)).toBe(ONLINE.errClientTooOld);

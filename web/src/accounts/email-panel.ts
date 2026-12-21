@@ -56,13 +56,13 @@ export const mountEmailPanel = (panel: HTMLElement, hooks: {
       if(!active())return;
       pendingAccess=null;address=target;code.value='';setStatus(ACCOUNT.emailSent(target));
     }catch(error){
-      if(active())setStatus(error instanceof Error&&error.message==='rate-limited'?ACCOUNT.emailLimited:ACCOUNT.emailSendFailed,true);
+      if(active())setStatus(error instanceof Error&&error.message==='rate-limited'?ACCOUNT.emailLimited:!navigator.onLine?ACCOUNT.offline:ACCOUNT.emailSendFailed,true);
     }finally{finish(active);}
   };
   form.addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.isComposing||event.keyCode===229))event.preventDefault();});
   form.addEventListener('submit',event=>{
     event.preventDefault();if(busy)return;
-    if(!navigator.onLine){setStatus(ACCOUNT.offline,true);return;}
+    // No refusal on navigator.onLine: browsers get it wrong. A request that fails says so below.
     if(!address){const target=emailAddress(email.value);if(!target){setStatus(ACCOUNT.emailInvalid,true);return;}void request(target);return;}
     const token=emailCode(code.value);if(!token){setStatus(ACCOUNT.emailCodeInvalid,true);return;}
     const active=activeRun();busy=true;paint();

@@ -12,7 +12,15 @@ import { ONLINE } from '../../../src/strings.js';
 import { createChatFeed } from './global-chat-feed.js';
 import { chatMemory } from './chat-memory.js';
 import { browserStorage } from '../../../server/src/client.js';
+import { peopleOf, personOf, type Person } from './world/people.js';
 import type { DeskPaneLife } from '../logic/desk-window-plan.js';
+
+/** What the Planet lends the chat, so a message leads to the person who wrote it. */
+export type ChatPeople = {
+  claims(): Parameters<typeof peopleOf>[0];
+  land(ownerId: string): void;
+  profile(person: Person, key: HTMLElement): void;
+};
 
 /** How often an open chat asks for news. */
 export const TERRITORY_CHAT_POLL_MS = 4_000;
@@ -57,6 +65,7 @@ export class TerritoryChat {
     private readonly token: () => string | null,
     /** Told when the chat opens, so the menu window can shut (one window at a time). */
     private readonly onOpen: () => void = () => undefined,
+    private readonly people: ChatPeople | null = null,
   ) {
     this.panel?.setAttribute('aria-label',ONLINE.worldChat);
     document.addEventListener('visibilitychange', () => {
@@ -273,6 +282,14 @@ export class TerritoryChat {
     } finally { this.moderating=false;this.paint(); }
   }
 
+  /** Built once per map: the people whose land is on it, by the name and #tag a message carries. */
+  private known: { claims: unknown; map: ReturnType<typeof peopleOf> } | null = null;
+  private writers(): ReturnType<typeof peopleOf> {
+    const claims = this.people?.claims() ?? [];
+    if (this.known?.claims !== claims) this.known = { claims, map: peopleOf(claims) };
+    return this.known.map;
+  }
+
   private say(text: string) { if (this.status) this.status.textContent = text; }
 
   /** Called while Planet/menu is already visible: one warm page, never a hidden polling loop. */
@@ -294,7 +311,8 @@ export class TerritoryChat {
       if(this.input)this.input.value='';
     }
     const page=this.feed.snapshot(token);this.messages=page.messages;
-    const signature = JSON.stringify([this.messages, page.loaded, this.picked, this.blockArmed, this.moderating, this.paused]);
+    const who = this.writers();
+    const signature = JSON.stringify([this.messages.map((m) => personOf(who, m)?.colour ?? 0), !!this.desk, this.messages, page.loaded, this.picked, this.blockArmed, this.moderating, this.paused]);
     if (signature === this.signature && !forceBottom) return;
     this.signature = signature;
     const focused = document.activeElement as HTMLElement | null;
@@ -307,18 +325,25 @@ export class TerritoryChat {
       const item = document.createElement('li');
       item.className = `world-chat-line${m.mine ? ' mine' : ''}${this.picked === m.id ? ' picked' : ''}`;
       item.dataset.messageId = m.id;
-      const who = document.createElement('span');
-      who.className = 'world-chat-who';
+      const by = document.createElement('span');
+      by.className = 'world-chat-who';
+      // THE WRITER'S LAND (2026-12-21): the ranking's own swatch, in their colour. A hollow one is a
+      // player with no land yet, so every name starts on the same line.
+      const person = personOf(who, m);
+      const land = document.createElement('i');
+      land.className = `world-chat-land${person ? ' held' : ''}`;
+      land.setAttribute('aria-hidden', 'true');
+      if (person) land.style.setProperty('--territory', person.colour);
       const name = document.createElement('b');
       name.textContent = m.name;
       // The name is what the player reads; the tag is kept as the author's tooltip and accessible
       // name, so two players with the same name stay distinguishable (owner, 2026-10-28).
       name.title = `#${m.tag}`;
-      who.append(name);
+      by.append(land, name);
       const text = document.createElement('span');
       text.className = 'world-chat-text';
       text.textContent = m.text;
-      item.append(who, text);
+      item.append(by, text);
       if (!m.mine) {
         item.tabIndex = 0;
         const pick = () => { this.picked = this.picked === m.id ? null : m.id; this.blockArmed = false; this.paint(); };
@@ -339,6 +364,21 @@ export class TerritoryChat {
         report.type = 'button'; report.dataset.action = 'report'; report.disabled=this.moderating;
         report.textContent = ONLINE.worldChatReport;
         report.addEventListener('click', () => void this.report(m.id));
+        // In a match (the desk window) the Planet is not there to fly over: only the two safety keys.
+        if (person && this.people && !this.desk) {
+          const people = this.people;
+          const key = (action: string, word: string, spoken: string, run: (at: HTMLElement) => void) => {
+            const made = document.createElement('button');
+            made.type = 'button'; made.dataset.action = action; made.textContent = word;
+            made.setAttribute('aria-label', spoken);
+            made.addEventListener('click', () => run(made));
+            return made;
+          };
+          keys.append(
+            key('land', ONLINE.worldChatLand, ONLINE.worldChatLandOf(m.name), () => { this.setOpen(false, true); people.land(person.ownerId); }),
+            key('profile', ONLINE.worldChatProfile, ONLINE.worldChatProfileOf(m.name), (at) => people.profile(person, at)),
+          );
+        }
         keys.append(block, report);
         item.append(keys);
       }

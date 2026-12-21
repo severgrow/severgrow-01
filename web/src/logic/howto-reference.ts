@@ -19,7 +19,7 @@ export const howToReferenceHtml = (config?: RulesConfig): string => {
     // Taking their tile is only described where the rule is on (level 1 withholds it until level 2).
     `<p><b>Strength:</b> a tile is as strong as its card.${(config?.allowOvergrow ?? true) ? ` A stronger tile can overgrow a weaker ${OPP.noun} tile.` : ''}</p>`,
     ...(config?.allowStrengthen ?? true
-      ? [`<p><b>Strengthen:</b> a higher card can strengthen your own tile. It doesn’t score points, but it’s harder for ${OPP.the} to overgrow. It uses your ${words.name} for the turn, and it doesn’t stop a cut or Bomb. ${words.strengthenExample} <button type="button" class="link" data-tip="strengthen">Show tip</button></p>`]
+      ? [`<p><b>Strengthen:</b> a higher card can strengthen your own tile. No extra points, but harder to take. It uses your ${words.name}. A cut or a Bomb still works on it. ${words.strengthenExample} <button type="button" class="link" data-tip="strengthen">Show tip</button></p>`]
       : []),
     ...((config?.fruitCardCount ?? 4) > 0
       ? [`<p>${FRUIT.howto.trim()} <i>Example: an ${OPP.noun} 9 blocks your way; play a Bomb on it and the 9 is gone, with everything that hung on it.</i> <button type="button" class="link" data-tip="fruit">Show tip</button></p>`]

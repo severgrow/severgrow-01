@@ -14,6 +14,7 @@
  *   challenge  the map's own crossed swords (diagonal, filled) — the mark already drawn on a
  *           contested tile, so one glyph means challenge everywhere;
  *   profile a head over shoulders — the only open, human silhouette;
+ *   see     a map pin — tapered to a point at the foot, the one shape that means "over there";
  *   confirm a single tick — shown ONLY while a grow/sell key is armed, so the second press reads as
  *           an answer rather than the same action again.
  *
@@ -35,6 +36,8 @@ export const TILE_BAR_ICONS = {
   challenge: KEY_ICON(`<path class="fill" d="${SWORD_PATH}"/>`, '-7.6 -7.6 15.2 15.2'),
   profile: KEY_ICON('<circle class="line" cx="12" cy="8.2" r="3.5"/>' +
     '<path class="line" d="M4.9 20.1c.5-3.9 3.3-6.1 7.1-6.1s6.6 2.2 7.1 6.1"/>'),
+  see: KEY_ICON('<path class="line" d="M12 20.8c-3.9-4.2-5.9-7.4-5.9-10.2a5.9 5.9 0 0 1 11.8 0c0 2.8-2 6-5.9 10.2Z"/>' +
+    '<path class="line" d="M12 10.5v.2"/>'),
   confirm: KEY_ICON('<path class="line" d="M5.2 12.7l4.4 4.3L18.8 7.2"/>'),
 } as const;
 

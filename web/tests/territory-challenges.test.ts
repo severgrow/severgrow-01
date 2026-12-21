@@ -281,7 +281,7 @@ describe('the settlement sheet asks for no key', () => {
       status: 'accepted', matchFinished: true, matchWinnerId: 'a', stakeCellId: '3,-10',
     }), 'a');
     expect(settling.line).toContain('BloomHeron');
-    expect(settling.line).toMatch(/settling/i);
+    expect(settling.line).toMatch(/moving the tile/i);
     expect(settling.meta).toBe('YOUR TILE 3,-10 AT STAKE');
     // The fallback exists, but it is never a primary key the player must press.
     expect(settling.fallback).toBe(true);
@@ -296,9 +296,9 @@ describe('the settlement sheet asks for no key', () => {
 
   it('renders the resolved state without a confirm tap', () => {
     const challengerWon = resolvedSheetCopy(challenge({ status: 'resolved', winnerId: 'a', challengerId: 'a' }));
-    expect(challengerWon.line).toBe('BloomHeron took this ground.');
+    expect(challengerWon.line).toBe('BloomHeron took this tile.');
     const defenderWon = resolvedSheetCopy(challenge({ status: 'resolved', winnerId: 'b' }));
-    expect(defenderWon.line).toBe('RYK kept this ground and took a tile.');
+    expect(defenderWon.line).toBe('RYK kept this tile and took another.');
     const draw = resolvedSheetCopy(challenge({ status: 'resolved', winnerId: null }));
     expect(draw.line).toBe('Nothing changed hands.');
   });

@@ -46,7 +46,7 @@ export const CHALLENGE = Object.freeze({
    * is the auto-chosen nearest one; the tap that opens this sheet also marks it on the map.
    */
   sendLine: (name: string, _tile: string) =>
-    `${name}'s ground. Challenge - the winner takes the opponent's tile.`,
+    `Win a duel with ${name} and this tile is yours. Lose, and they take your nearest one.`,
   sendKey: 'CHALLENGE',
   /** The tile bar's key on contested ground: it opens that challenge's own sheet. */
   viewKey: 'VIEW CHALLENGE',
@@ -55,7 +55,7 @@ export const CHALLENGE = Object.freeze({
    * the contested ground. Answering costs nothing; only the duel decides it.
    */
   defendLine: (name: string, left: string) =>
-    `${name} challenged your tile. Answer within ${left} to keep it - lose the duel and they take it.`,
+    `${name} wants your tile. Answer within ${left} to keep it. Lose the duel and they take it.`,
   /**
    * The defender's meta line: the owner's report was about being shown a price. Uppercase because
    * the sheet's meta line is set in caps, and deliberately number-free.
@@ -65,14 +65,14 @@ export const CHALLENGE = Object.freeze({
   declineKey: 'DECLINE',
   /** Declining is the one irreversible key: the first press only arms it. */
   declineConfirm: 'TAP AGAIN TO DECLINE',
-  waitLine: (name: string) => `You challenged ${name}. They have 48 h to answer - your tile is at stake.`,
-  duelLine: 'Win the duel, take the ground. Lose it, they take your tile.',
+  waitLine: (name: string) => `You challenged ${name}. They have 48 h to answer. Your nearest tile is at stake.`,
+  duelLine: 'Win the duel and take their tile. Lose, and they take yours.',
   openDuelKey: 'OPEN DUEL',
   /**
    * Settlement is automatic. This is what the sheet says while the server applies it: the winner
    * has already been decided, so there is nothing for the player to choose.
    */
-  settlingLine: (name: string) => `${name} won the duel. Settling the ground…`,
+  settlingLine: (name: string) => `${name} won the duel. Moving the tile…`,
   /** `settleKey` is the harmless fallback only: it posts the same idempotent confirm the server does. */
   settleKey: 'SETTLE NOW',
   drawLine: 'A draw. Nothing changes hands.',
@@ -80,7 +80,7 @@ export const CHALLENGE = Object.freeze({
   /** `contested` is true when the winner is the challenger, who took this very ground. */
   resolvedLine: (name: string | null, contested: boolean) => {
     if (name === null) return 'Nothing changed hands.';
-    return contested ? `${name} took this ground.` : `${name} kept this ground and took a tile.`;
+    return contested ? `${name} took this tile.` : `${name} kept this tile and took another.`;
   },
   closedLine: 'This challenge is over.',
   notNow: 'NOT NOW',
@@ -92,7 +92,7 @@ export const CHALLENGE = Object.freeze({
    * stays theirs, the defender is never charged). `web/tests/territory-defender-copy.test.ts` fails
    * if the two ever disagree.
    */
-  deadlineLine: (name: string) => `The deadline passed. ${name} takes this ground.`,
+  deadlineLine: (name: string) => `The deadline passed. ${name} takes this tile.`,
   /** The challenger's offer's meta line: the stake, then the answer window. Never a Seed amount. */
   sendMeta: (_tile: string) => '48 H TO ANSWER',
   /** The same meta for a challenge that already exists (waiting, contested, settling). */
@@ -101,7 +101,7 @@ export const CHALLENGE = Object.freeze({
   stakeLabel: (tile: string) => `${tile} is at stake in a challenge.`,  /** The rail's cap: anything past it is counted, never silently dropped. */
   more: (count: number) => `+${count} MORE`,
   /** A polite screen-reader line for a player who cannot see the rail appear. */
-  incomingAnnounce: (name: string) => `${name} challenged your ground.`,
+  incomingAnnounce: (name: string) => `${name} challenged your tile.`,
   /** The menu key's spoken line, without the challenger's name (the menu has not read it). */
   incomingAnnounceCount: (count: number) => (count === 1
     ? '1 challenge is waiting for your answer.'
@@ -123,17 +123,17 @@ export const CHALLENGE = Object.freeze({
    * "waiting" and "being fought" are different news. Both are read by assistive tech only; there is
    * no tap, so no sentence here may promise one.
    */
-  othersPending: 'A tile in dispute. Another player has challenged this ground.',
-  othersLive: 'A tile in dispute. A duel is being played over this ground.',
+  othersPending: 'A tile in dispute. Another player has challenged it.',
+  othersLive: 'A tile in dispute. A duel is being played for it.',
   /** A challenger with no tile cannot put one at stake. Clear, and not about money. */
   noTile: 'You need a tile of your own to put at stake.',
   /** Every tile you hold already backs a challenge (one tile backs one stake). */
   allStaked: 'All your tiles are already at stake. Finish a challenge, or grow another tile.',
-  busy: 'Someone already challenged this ground.',
+  busy: 'Someone already challenged this tile.',
   sendFailed: 'The challenge did not send. Nothing was taken.',
   answerFailed: 'That answer did not send. Try again.',
   confirmFailed: 'That result is not settled yet. Try again.',
-  settled: 'The ground is yours.',
+  settled: 'The tile is yours.',
   resultSettled: 'The result is settled.',
   alreadySettled: 'That result was already settled.',
   sent: (tile: string) => `Challenge sent. ${tile} is at stake until they answer.`,

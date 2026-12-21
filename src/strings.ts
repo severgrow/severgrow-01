@@ -147,6 +147,11 @@ export const ONLINE = Object.freeze({
   worldChatPlaceholder: 'Say something',
   worldChatSend: 'Send',
   worldChatEmpty: 'No messages yet. Say hello.',
+  /** A picked message's keys to the person who wrote it (they hold land on the Planet). */
+  worldChatLand: 'Land',
+  worldChatProfile: 'Profile',
+  worldChatLandOf: (name: string) => `See ${name}'s land`,
+  worldChatProfileOf: (name: string) => `See ${name}'s profile`,
   worldChatBlock: 'Block',
   worldChatBlockConfirm: 'Confirm block',
   worldChatReport: 'Report',
@@ -180,10 +185,20 @@ export const ONLINE = Object.freeze({
   worldSignInToGrow: 'SIGN IN TO GROW',
   worldSignInKey: 'Sign in',
   worldSeeProfile: 'See profile',
+  /** What happened to your land since the last visit: one short line at the map's foot (world/news.ts). */
+  worldNewsLost: (name: string) => `${name} took your tile`,
+  worldNewsLostMany: (n: number) => `You lost ${n} tiles`,
+  worldNewsPassed: (name: string) => `${name} passed you`,
+  worldNewsPassedMany: (n: number) => `${n} players passed you`,
+  worldNewsNeighbour: (name: string) => `${name} grew next to you`,
+  worldNewsNeighbourMany: (n: number) => `${n} players grew next to you`,
+  worldNewsClimbed: (rank: number) => `You are now #${rank}`,
+  /** The key beside that line: it flies to the tile and picks it. */
+  worldNewsShow: 'Show me',
   worldGrowing: 'Growing…',
   worldSelling: 'Selling…',
-  worldSellBusy: 'This tile is being challenged. It can be sold once the challenge is over.',
-  worldSellFailed: 'That tile could not be sold. The map has refreshed; nothing was taken.',
+  worldSellBusy: 'This tile is in a challenge. Sell it when that is over.',
+  worldSellFailed: 'That tile was not sold. Nothing was taken.',
   worldRankingTitle: 'Planet ranking',
   worldTiles: (n: number) => `${n} ${n === 1 ? 'TILE' : 'TILES'}`,
   worldConnectedTiles: (n: number) => `${n} CONNECTED TILES`,
@@ -331,15 +346,15 @@ export const ONLINE = Object.freeze({
   // The server is briefly unable to reach its database (`DB_UNAVAILABLE`). Truthful, and calm - the
   // retry genuinely works. It used to fall through to errGeneric, which reads as "the app is broken".
   // NOT `errBusy`: that one already exists above and means the PLAYER is busy, a different thing.
-  errDbBusy: 'The duel service is briefly busy. Try again in a moment.',
+  errDbBusy: 'The server is busy. Try again in a moment.',
   errClientTooOld: 'Reload to update FUTASAKU.',
   errGeneric: 'Something went wrong. Try again.',
   /** The server gave no answer a player could read: a dead connection, or a gateway's bare status. */
-  errNoAnswer: 'The FUTASAKU server did not answer just now. Try again in a moment.',
+  errNoAnswer: 'The server did not answer. Try again in a moment.',
   /** Play online with no network at all (2026-12-16): says so, and that it comes back by itself. */
-  hubOffline: 'No connection. FUTASAKU reconnects by itself when you are back online.',
+  hubOffline: 'You are offline. FUTASAKU reconnects by itself.',
   /** Play online while the server is silent: the hub asks again on its own every few seconds. */
-  hubRetrying: 'The FUTASAKU server did not answer. Trying again by itself.',
+  hubRetrying: 'The server did not answer. Trying again.',
   errNoApi: 'Online play is not configured in this build.',
   errStorage: 'This browser blocked storage. Online matches cannot be kept here.',
   /** Score bar: the same two words offline and online read (You : Opponent). */
@@ -400,8 +415,8 @@ export const PAUSE = Object.freeze({
   restartMatch: 'Restart match',
   restartLevelTitle: 'Restart this level?',
   restartMatchTitle: 'Restart this match?',
-  restartLevelBody: 'The level starts again from its opening. Your progress in this level is lost.',
-  restartMatchBody: 'The match starts again with a fresh deal at the same difficulty. This game is lost.',
+  restartLevelBody: 'You start this level again from the beginning.',
+  restartMatchBody: 'A fresh deal, same difficulty. This game is lost.',
   keepPlaying: 'Keep playing',
   mainMenu: 'Main menu',
   /** The compact turn-history helper (the reference's own title is HELP.howToTitle). */
@@ -983,8 +998,8 @@ export const INTEL = Object.freeze({
   }),
   /** A quiet Tips tab still looks composed: no blank panel, no empty sentence. */
   quiet: Object.freeze({
-    title: 'NO OPEN FRONT',
-    line: 'Neither home is exposed. The next Grow sets the shape of the match.',
+    title: 'ALL CALM',
+    line: 'Neither home is in danger.',
   }),
   complete: Object.freeze({ title: 'MATCH COMPLETE', line: 'Review the final position in Now.' }),
   /** ONE strategic read of the position, shown on Now above the readout. Every variant is
@@ -997,8 +1012,8 @@ export const INTEL = Object.freeze({
       ? 'Their home is one side from falling.'
       : `Their home is down to ${left} open sides.`,
     deck: (n: number): string => n === 1
-      ? 'The last card is in the Draw pile. The count decides what follows.'
-      : `${n} cards left in the Draw pile. The count is coming.`,
+      ? 'One card left in the Draw pile.'
+      : `${n} cards left in the Draw pile.`,
     lead: (by: number, deck: number): string => `You are ${by} tile${by === 1 ? '' : 's'} up with ${deck} left in the Draw pile.`,
     behind: (by: number, deck: number): string => `You are ${by} tile${by === 1 ? '' : 's'} down with ${deck} left in the Draw pile.`,
     level: (tiles: number): string => `The land is level at ${tiles} tile${tiles === 1 ? '' : 's'} each.`,
@@ -1029,12 +1044,12 @@ export const INTEL = Object.freeze({
         detail: `You hold ${taken} of them. Close one and they have ${left - 1} left to defend.`,
       },
     weak: (loss: number) => ({
-      headline: `One hex holds ${loss} of your tiles together.`,
-      detail: 'It is within their reach. Strengthen it, or grow a second link so the cut costs less.',
+      headline: `One tile holds ${loss} of yours together.`,
+      detail: 'They can reach it. Strengthen it, or grow a second link.',
     }),
     cut: (loss: number, rank: number) => ({
-      headline: `One Grow severs ${loss} of their tiles.`,
-      detail: `Your ${rank} takes the hex their chain hangs from.`,
+      headline: `One Grow cuts off ${loss} of their tiles.`,
+      detail: `Your ${rank} takes the tile that holds them.`,
     }),
     deck: (n: number) => ({
       headline: n === 1 ? 'One card left in the Draw pile.' : `${n} cards left in the Draw pile.`,
@@ -1046,11 +1061,11 @@ export const INTEL = Object.freeze({
     }),
     blast: (tiles: number) => ({
       headline: `A Blast clears ${tiles} of their tiles.`,
-      detail: 'Two Bombs, one move: the target and its neighbours go, and your Grow is untouched.',
+      detail: 'Two Bombs, one move. You can still Grow.',
     }),
     bloom: (tiles: number, growAvailable = true) => ({
-      headline: `A Bloom lands ${tiles} tiles in one move.`,
-      detail: growAvailable ? 'It widens the network without spending your Grow.' : 'Your Grow is already used. A Bloom is still available.',
+      headline: `A Bloom grows ${tiles} tiles at once.`,
+      detail: growAvailable ? 'You can still Grow.' : 'Your Grow is used. You can still Bloom.',
     }),
     bomb: (theirBest: number, usesGrow = true) => ({
       headline: `A Bomb can clear their ${theirBest}.`,
@@ -1058,11 +1073,11 @@ export const INTEL = Object.freeze({
     }),
     gold: () => ({
       headline: 'Gold is in reach.',
-      detail: 'It scores double at the end; take it if you can hold it.',
+      detail: 'It scores two. Take it if you can hold it.',
     }),
     throw: () => ({
       headline: 'Every card you throw is one they can take.',
-      detail: 'The Grow is done. What you throw lands face up on the pile.',
+      detail: 'It lands face up on the Throw pile.',
     }),
     land: (mine: number, theirs: number, deck: number) => ({
       headline: mine > theirs ? `You hold ${mine} tiles to their ${theirs}.`
@@ -1071,8 +1086,8 @@ export const INTEL = Object.freeze({
       detail: `Keep your land connected. ${deck} cards left in the Draw pile.`,
     }),
     stronger: (takeable: number) => ({
-      headline: `${takeable} of their tiles ${takeable===1?'is':'are'} open to your stronger card.`,
-      detail: 'Take one: they lose a tile and you gain it.',
+      headline: `You can take ${takeable} of their tiles.`,
+      detail: 'They lose a tile and you gain one.',
     }),
   }),
 });
@@ -1551,9 +1566,9 @@ export const ACCOUNT = Object.freeze({
   signInTitle: 'Google sign-in',
   signInRetry: 'Try Google again',
   /** The game API never answered (the hand-over ran out of time or the network was silent). The
-   *  same honest style as web/src/online/identity.ts's "did not answer just now" line: it says what
+   *  same honest style as web/src/online/identity.ts's "did not answer" line: it says what
    *  happened instead of the vague "did not finish". Owner report 2026-11-20. */
-  signInNoAnswer: 'The FUTASAKU server did not answer just now. Please try again in a moment.',
+  signInNoAnswer: 'The server did not answer. Try again in a moment.',
   signInExpired: 'This sign-in started in another browser or expired. Start again here.',
   offline: 'You are offline. Connect and try again.',
   unavailable: 'Google sign-in is not available right now. Please try again later.',
@@ -1953,33 +1968,33 @@ export const LESSON = Object.freeze({
   // the box (owner, 2026-10-22: it used to blink DRAW DRAW DRAW while the box was being read)
   welcome: 'HELLO ♥ WELCOME ♥',
   // ---- the info box: explanations, one full sentence each ----
-  yourHomeLine: 'This is your home. Place cards on the tiles that connect to your home to Grow.',
-  theirHomeLine: 'TO WIN: surround opponent’s home tile, or have more tiles on the board when the Draw pile runs out.',
-  tapDrawLine: 'Every turn has 3 steps – Draw, Grow and Throw. You start by drawing 1 card from the top of the Draw pile or the Throw pile.',
-  growLine: 'Grow: drag one of your cards from your hand onto the board, or tap it to select and then place it on the board.',
+  yourHomeLine: 'This is your home. Grow out from it, tile by tile.',
+  theirHomeLine: 'To win: surround their home, or hold more tiles when the Draw pile runs out.',
+  tapDrawLine: 'Every turn: Draw, Grow, Throw. Start by taking a card.',
+  growLine: 'Grow: drag a card onto the board, or tap it and then a lit tile.',
   // Owner's word list (2026-10-20, "Draw pile / Throw pile"): keep the online line's wording.
-  throwLine: 'Throw: swipe up, drag the card to the Throw pile, or tap the pile. This ends your turn.',
-  youGrewLine: 'Tiles keep the rank of the card used. Higher ranks are harder to cut.',
-  biggerWinsLine: 'Play a higher number on your own tile to strengthen it.',
+  throwLine: 'Throw: swipe up, or tap the Throw pile. That ends your turn.',
+  youGrewLine: 'A tile keeps its card’s number. Higher is harder to take.',
+  biggerWinsLine: 'Put a higher card on your own tile to make it stronger.',
   // "Take", not "Cut": a cut is level 4's idea (breaking the chain), and the two never share a name (owner, 2026-10-24).
-  takeTileLine: 'Play a higher number on an opponent’s tile to take it.',
-  rocksBlockLine: 'You can’t Grow on a rock.',
-  goldDoubleLine: 'A gold tile you hold is worth two points.',
-  cutLinkLine: 'Take the tile that links their land to their home.',
-  witheredLine: 'Any tiles left disconnected disappear.',
-  cardsThatBloomLine: 'Three matching numbers, or three in a row of the same suit, can make a Bloom.',
-  bloomedLine: 'Bloom grows several tiles at once. It doesn’t spend your Grow.',
-  surroundLine: 'Fill every space around their home with your tiles to win immediately.',
-  bombLine: 'A Bomb removes one enemy tile touching your land, even a 9. It spends your Grow.',
-  blastLine: 'Blast: two Bombs clear enemy tiles on and around the target. Homes are safe.',
-  freeGrowLine: 'Blast can clear several enemy tiles at once. It doesn’t spend your Grow.',
-  pileGoldLine: 'If the Throw pile glows gold, you can take its top card to complete a Bloom.',
+  takeTileLine: 'Put a higher card on their tile to take it.',
+  rocksBlockLine: 'Nothing grows on rock.',
+  goldDoubleLine: 'Gold tiles are worth two points.',
+  cutLinkLine: 'This tile joins their land to their home. Take it.',
+  witheredLine: 'Tiles cut off from home wither.',
+  cardsThatBloomLine: 'Three of one number, or three in a row in one suit, make a Bloom.',
+  bloomedLine: 'Bloom grows several tiles at once. You can still Grow.',
+  surroundLine: 'Fill every space around their home and you win at once.',
+  bombLine: 'A Bomb clears one of their tiles beside yours, even a 9. It uses your Grow.',
+  blastLine: 'Two Bombs make a Blast. It clears their tiles on and around the target. Homes are safe.',
+  freeGrowLine: 'Blast clears several tiles at once. You can still Grow.',
+  pileGoldLine: 'When the Throw pile glows gold, its top card completes a Bloom.',
   // the last lesson's send-off, before the first real game (owner, 2026-10-24), verbatim
   firstGameLine: 'You are ready now for your first game of Futasaku. Good luck!',
-  optionalLine: 'Tap » to skip Grow/Bloom and keep your cards for later.',
+  optionalLine: 'Tap » to skip, and save your cards for later.',
   // right after the skip, the Undo key lit (owner, 2026-10-22)
-  undoLine: 'You are able to undo your previous moves until you Throw a card at the end of your turn.',
-  lastTurnLine: 'The Draw pile is empty – this is your last turn.',
+  undoLine: 'Undo your moves any time before you Throw.',
+  lastTurnLine: 'The Draw pile is empty. This is your last turn.',
   theirTurnLine: 'They Draw, Grow and Throw too.',
   restartLine: 'This lesson cannot finish from here.',
   // the one button the box ever holds, only while the lesson cannot finish (owner, 2026-10-22)
@@ -1992,7 +2007,7 @@ export const LESSON = Object.freeze({
    * it; the card keeps the honest `resultTitle` ("You lost" / "A draw").
    */
   learnedTitle: (level: number): string => `Lesson ${level} Learned`,
-  wonOnPoints: 'You had more points – you won!',
+  wonOnPoints: 'More points. You won!',
   wonByKo: 'You surrounded their home.',
   goldDecided: 'Gold put you ahead.',
   canPlay: 'YOU CAN PLAY FUTASAKU',

@@ -11,6 +11,8 @@ import { ownerLine, ownerSpokenLine } from '../world-selection.js';
 import { ONLINE } from '../../../../src/strings.js';
 import { INTERFACE_MOTION, interfaceMotionAllowed } from '../../ui/interface-motion.js';
 import { juicePlusOn } from '../../juice-plus/switch.js';
+import { browserStorage } from '../../../../server/src/client.js';
+import { lastVisit, newsSince, rememberVisit, visitOf, type WorldNews } from './news.js';
 import type { WorldLens, WorldView, Pane, TileBarAction } from '../world-view.js';
 
 /** The selected tile and its bar of keys (see the file header). */
@@ -20,6 +22,8 @@ export class TileBar {
   // ---- Lent by WorldView, which owns the view's live state: read and written through it at the moment
   // of use, never copied.
   private get client(): WorldView['client'] { return this.view.client; }
+  private get active(): WorldView['active'] { return this.view.active; }
+  private get fromMemory(): WorldView['fromMemory'] { return this.view.fromMemory; }
   private get identity(): WorldView['identity'] { return this.view.identity; }
   private get wallet(): WorldView['wallet'] { return this.view.wallet; }
   private get world(): WorldView['world'] { return this.view.world; }
@@ -55,6 +59,10 @@ export class TileBar {
   private selectionSignature = '';
   private pendingRequest: string | null = null;
   private busy = false;
+  /** What happened to my land since the last visit (./news.ts): said once, until any tile is touched. */
+  private news: WorldNews | null = null;
+  private newsRead = false;
+  private noted: unknown = null;
   /** The tile bar's fade while it leaves; null when it is not leaving. */
   private barExit: Animation | null = null;
   /**
@@ -66,6 +74,7 @@ export class TileBar {
   select(cellId: string, toggle = true) {
     if (this.pane) this.setPane(null, false);
     if (toggle && this.selected === cellId) return this.deselect();
+    this.news = null;
     this.selected = cellId;
     this.pendingRequest = null;
     this.growArmed = null;
@@ -73,11 +82,34 @@ export class TileBar {
     this.markSelection();
   }
   deselect() {
+    this.news = null;
     this.selected = null;
     this.pendingRequest = null;
     this.growArmed = null;
     this.sellArmed = null;
     this.markSelection();
+  }
+  /**
+   * THE NEWS OF THIS VISIT. Read once per visit, from the first fresh map that knows who I am; the
+   * note for the next visit is written then, and again whenever the map changes under this one, so
+   * what I saw and did here is never told to me as news.
+   */
+  private readNews() {
+    const world = this.world, me = this.identity?.playerId ?? null;
+    if (!world || !me || !this.active || this.fromMemory) return;
+    if (!this.newsRead) {
+      this.newsRead = true;
+      this.news = this.selected ? null : newsSince(lastVisit(browserStorage()), world, me);
+    }
+    if (this.noted === world) return;
+    this.noted = world;
+    rememberVisit(browserStorage(), visitOf(world, me));
+  }
+  /** The Planet was left: the next visit reads its own news. */
+  leave() {
+    this.news = null;
+    this.newsRead = false;
+    this.noted = null;
   }
   private markSelection() {
     this.pushPlanet();
@@ -106,8 +138,10 @@ export class TileBar {
    */
   paintSelection() {
     const bar = document.getElementById('online-world-selection')!;
+    this.readNews();
     const world = this.world;
     const cellId = this.selected;
+    const news = cellId ? null : this.news;
     let line = '';
     let spoken = '';
     let actions: TileBarAction[] = [];
@@ -188,6 +222,10 @@ export class TileBar {
           }
         }
       }
+    }
+    if (news) {
+      line = news.line;
+      actions = [{ kind: 'see', label: ONLINE.worldNewsShow, run: () => this.view.goTo(news.cellId) }];
     }
     if (!spoken) spoken = line;
     if (!line) { this.dismissBar(bar); return; }
@@ -289,7 +327,7 @@ export class TileBar {
       // juice-plus 12 (/test only): the grow is heard and felt (juice-plus/planet-grow.ts)
       if (juicePlusOn()) this.view.cue('planetGrow');
     } catch {
-      this.notice('That tile may have changed. The map has refreshed; no Seeds were taken.');
+      this.notice('That tile just changed. No Seeds were taken.');
       this.pendingRequest = null;
       await this.refresh(true, true);
     } finally { this.busy = false; this.working = null; this.paintSelection(); }

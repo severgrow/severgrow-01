@@ -11,6 +11,6 @@ it('uses hyphens in static player-facing copy',()=>{
   else if(value&&typeof value==='object')for(const [key,child] of Object.entries(value))walk(child,path+'.'+key);
  };
  walk(copy,'strings');walk(CHALLENGE,'challenge');
- expect(CHALLENGE.sendLine('Kat-what','tile')).toBe("Kat-what's ground. Challenge - the winner takes the opponent's tile.");
+ expect(CHALLENGE.sendLine('Kat-what','tile')).toBe('Win a duel with Kat-what and this tile is yours. Lose, and they take your nearest one.');
  expect(CHALLENGE.sendLine('A\u2014B','tile')).toContain('A\u2014B');
 });

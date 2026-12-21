@@ -86,13 +86,12 @@ describe('the defender is told to answer, never to pay', () => {
 });
 
 describe('the challenger names the tile, never a Seed price', () => {
-  it('names the ground and states the winner takes the opponent tile', () => {
+  it('says what a win gives and what a loss costs', () => {
     const line = CHALLENGE.sendLine('RYK', 'your tile 3,-10');
     expect(line).toContain('RYK');
     expect(line).not.toMatch(/free|—/i);
-    expect(line).toContain("RYK's ground");
-    expect(line).toMatch(/winner/i);
-    expect(line).toMatch(/take/i);
+    expect(line).toMatch(/win a duel with RYK and this tile is yours/i);
+    expect(line).toMatch(/lose, and they take your nearest one/i);
   });
 
   it('names the stake in the meta line instead of an amount', () => {
@@ -170,7 +169,7 @@ describe('the expiry sentence matches what the server actually does', () => {
     const line = CHALLENGE.deadlineLine('RYK');
     expect(line).toMatch(/deadline passed/i);
     expect(line).toContain('RYK');
-    expect(line).toMatch(/takes this ground/i);
+    expect(line).toMatch(/takes this tile/i);
     // No refund promise, no payment by the viewer — neither is what the server does.
     expect(line).not.toMatch(/refund|seeds|pay/i);
   });
