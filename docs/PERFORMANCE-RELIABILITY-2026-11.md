@@ -3311,6 +3311,8 @@ Planet tap to the page's first answer, after 7 s on the menu, against the suite'
 
 The whole suite on the final code, same browser and cores: passed 3 of 3, with 325, 333 and 337 ms
 for that visit (limit 1,500), and once more with the new count below (335 ms).
+GitHub's own machines, on the commit that carries the fix (`b20ea529`): 333 ms on the test line and
+338 ms on the work branch, 0 waits after the tap on both; the build that failed read 2,066.
 
 **Where the time went.** Not into the page's own work: script was 30 to 53 ms in every run, fast or
 slow. The page was standing inside a question to the graphics system. The globe draws with three
