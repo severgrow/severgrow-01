@@ -360,6 +360,23 @@ the game's numerals, small (15 px, 18 px for a Big/Huge cut), never a line under
 **Content Studio clips:** you are always Garden; each clip's opponent is a random set (never Void),
 fixed by the clip's seed (`clipOpponentSkin`).
 
+## A new set's feel: three lines, and the big moments come free (owner, 2026-12-21)
+
+Owner: "i want to be able to easily add new skins". For how a set FEELS, a new set says three things
+about itself, each one line in a table the type checker will name if it is missing:
+
+| What | Where | For example |
+| --- | --- | --- |
+| its material: a shape, three colours, how it moves when a tile lands | `SKIN_FEEL` in `web/src/ui/skin-feel.ts` (reuse one of the drawn shapes, or add one to `SHAPES`) | snowflakes that drift down |
+| its ink: the one colour it is remembered by | `SKIN_INK` in `web/src/ui/skin-ink.ts` | `#cfe8ff` |
+| its quiet sound accent | `BY_SET` in `web/src/ui/skin-accent.ts` (one of `ACCENT_KINDS`) | `chime` |
+
+Nothing else. The big moments ([`MOMENTS.md`](MOMENTS.md): Bomb, Blast, the winning finish, a Bloom's
+closing flash) read a set only through those three tables and keep no table of their own that a new
+set must fill in (pinned by `web/tests/moments-break.test.ts`). A new set's break is worked out from
+how its tiles land: what rises on landing rises, what falls falls. `BREAK_NATURE` in
+`web/src/moments/break.ts` holds the eight breaks tuned by eye and is optional polish.
+
 ## Verifying
 
 ```sh

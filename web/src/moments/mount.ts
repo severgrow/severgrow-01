@@ -17,6 +17,7 @@ import type { TerritoryId } from '../ui/forestAsh.js';
 import { accentFor } from '../ui/skin-accent.js';
 import type { AccentKind } from '../ui/skin-accent.js';
 import { ensureFeelStyle, paintFeelGradients } from '../ui/skin-feel.js';
+import { SKIN_INK } from '../ui/skin-ink.js';
 import { BLAST_GLOWS, BLAST_PIECES, FINISH_PIECES, blastPieces, breakGlow, breakGlowId, breakPieces, breakTint } from './break.js';
 import type { Direction } from './break.js';
 import { momentsOn } from './switch.js';
@@ -210,6 +211,14 @@ export const mountMoments = (hooks: MomentsHooks) => {
           p.frames, { duration: p.ms, delay: at, easing: p.easing }, () => hooks.budget.free(1));
       }
       return true;
+    },
+    /**
+     * The colour a Bloom closes in: the ink of the land that grew (mine, or the opponent's), or
+     * nothing where the moment is off (the house flash). No node of its own: it colours the flash
+     * the Bloom already had.
+     */
+    ink(byMe: boolean): string | undefined {
+      return on() ? SKIN_INK[sides()[byMe ? 0 : 1]] : undefined;
     },
     /** The room light's colour for that break, or nothing where the moment is off (the house amber). */
     tint(byMe: boolean): string | undefined {

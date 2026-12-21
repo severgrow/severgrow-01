@@ -152,10 +152,12 @@ export const createEffects = (board: BoardView, timeScale: () => number, motion:
    * `dark` draws the Mega Bomb's short dark pulse instead; `ms`/`radius` size the pulse to the
    * destroyed set (opacity stays at or under 40%).
    */
-  function flash(key: string, f: number, big: boolean, opts: { ms?: number; dark?: boolean; radius?: number } = {}) {
+  /** `ink`: a colour for this one flash in place of the house's (a Bloom closing in its land's colour). */
+  function flash(key: string, f: number, big: boolean, opts: { ms?: number; dark?: boolean; radius?: number; ink?: string | undefined } = {}) {
     const { x, y } = centerOf(key);
     const r0 = S * (opts.radius ?? 0.5);
     const c = el('circle', { cx: x, cy: y, r: r0, class: `fx-flash${big ? ' big' : ''}${opts.dark ? ' dark' : ''}` }, board.fx);
+    if (opts.ink && /^#[0-9a-f]{6}$/i.test(opts.ink)) c.style.fill = opts.ink;
     const ms = opts.ms ?? 624 * Math.max(f, 0.3);
     const alpha = opts.dark ? 0.42 : 0.38;
     const grow = big ? 3.4 : opts.radius ? Math.max(2.35, opts.radius * 1.75) : 2.35;

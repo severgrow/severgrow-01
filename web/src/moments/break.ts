@@ -14,7 +14,7 @@ import { S, SQ3 } from '../ui/geom.js';
 import type { TerritoryId } from '../ui/forestAsh.js';
 import { SKIN_INK } from '../ui/skin-ink.js';
 import { feelGradientId, feelShapePath, SKIN_FEEL } from '../ui/skin-feel.js';
-import type { FeelParticle } from '../ui/skin-feel.js';
+import type { FeelParticle, SkinFeel } from '../ui/skin-feel.js';
 
 /** The most pieces one break makes: two to each neighbouring hex. Fewer than the sparks they replace. */
 export const BREAK_PIECES = 12;
@@ -40,7 +40,12 @@ export type BreakNature = {
   /** Start and end size, where a break differs from a landing (the Void's stars shrink going back in). */
   grow?: readonly [number, number];
 };
-export const BREAK_NATURE: Readonly<Record<TerritoryId, BreakNature>> = {
+/**
+ * The eight breaks tuned by eye. OPTIONAL: a set with no entry here breaks by its own landing feel
+ * (`natureFromFeel`), so a new tile set needs nothing from this file (owner, 2026-12-21: "i want to
+ * be able to easily add new skins"). Add an entry only to polish a set's break.
+ */
+export const BREAK_NATURE: Readonly<Partial<{ [K in TerritoryId]: BreakNature }>> = {
   forest: { how: 'leaves burst out and flutter down', reach: 1, flat: 1, drift: -24, pull: 0, ms: 1000 },
   ash: { how: 'embers spit out, rise and die', reach: 0.72, flat: 1, drift: 44, pull: 0, ms: 940 },
   water: { how: 'a splash: droplets jump out and fall', reach: 0.95, flat: 1, drift: -30, pull: 0, ms: 760 },
@@ -50,6 +55,23 @@ export const BREAK_NATURE: Readonly<Record<TerritoryId, BreakNature>> = {
   sakura: { how: 'petals scatter and tumble down', reach: 1, flat: 1, drift: -28, pull: 0, ms: 1040 },
   void: { how: 'stars fly out and fall back into the hole', reach: 1.05, flat: 1, drift: 0, pull: 0.85, ms: 860, grow: [1, 0.25] },
 };
+
+/**
+ * A break for a set nobody has tuned, read off how its tiles LAND (ui/skin-feel.ts): what rises on
+ * landing rises (embers, bubbles), what falls falls a little further (leaves, droplets), and it
+ * lasts a little longer than a landing, never longer than the longest tuned break.
+ */
+export const natureFromFeel = (feel: Pick<SkinFeel, 'look' | 'lift' | 'ms'>): BreakNature => ({
+  how: `${feel.look} break away`,
+  reach: feel.lift > 30 ? 0.7 : 1,
+  flat: 1,
+  drift: Math.round(feel.lift >= 0 ? feel.lift * 0.85 : feel.lift * 1.5),
+  pull: 0,
+  ms: Math.min(1040, Math.max(600, Math.round((feel.ms * 1.12) / 10) * 10)),
+});
+/** The set's break: its tuned one, or the one its landing feel gives it. */
+export const natureOf = (set: TerritoryId, tuned: Readonly<Partial<{ [K in TerritoryId]: BreakNature }>> = BREAK_NATURE): BreakNature =>
+  tuned[set] ?? natureFromFeel(SKIN_FEEL[set]);
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -63,7 +85,7 @@ const turned = (d: Direction, by: number): Direction =>
 /** One piece of `set`, thrown from (x, y) along `to` (board units to a neighbouring hex's centre). */
 const piece = (set: TerritoryId, x: number, y: number, to: Direction, i: number, near: boolean, ms: number, delay: number): FeelParticle => {
   const s = SKIN_FEEL[set];
-  const nature = BREAK_NATURE[set];
+  const nature = natureOf(set);
   const z = near ? 0.8 : 1.12;
   const reach = nature.reach * (near ? 0.56 : 0.96) * (0.9 + 0.1 * ((i * 7) % 5) / 4);
   const side = i % 2 ? -1 : 1;
@@ -110,7 +132,7 @@ export const breakPieces = (
   const out: FeelParticle[] = [];
   for (let i = 0; i < count; i++) {
     const near = i >= 6;
-    out.push(piece(set, x, y, turned(directions[i % 6]!, near ? 0.36 : 0), i, near, BREAK_NATURE[set].ms * f, (near ? 28 : 0) * f + (i % 6) * 5 * f));
+    out.push(piece(set, x, y, turned(directions[i % 6]!, near ? 0.36 : 0), i, near, natureOf(set).ms * f, (near ? 28 : 0) * f + (i % 6) * 5 * f));
   }
   return out;
 };
@@ -125,7 +147,7 @@ export const BLAST_GLOWS = 6;
  * is. Far first.
  */
 export const blastPieces = (set: TerritoryId, x: number, y: number, away: Direction, f: number, n = 2): FeelParticle[] => {
-  const ms = BREAK_NATURE[set].ms * f;
+  const ms = natureOf(set).ms * f;
   const out = [piece(set, x, y, turned(away, -0.2), 0, false, ms, 0)];
   if (n >= 2) out.push(piece(set, x, y, turned(away, 0.32), 1, true, ms, 24 * f));
   return n >= 1 ? out : [];

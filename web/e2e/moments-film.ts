@@ -359,6 +359,19 @@ const film = async (browser: Browser, origin: string, moment: Moment, set: SetId
     [`${PREFIX}music.on`]: '0',
   } });
   if (byOpponent) await context.addInitScript(scriptOpponent);
+  // WHICH INKS WERE DRAWN: a flash or a glow lives for a few frames at low strength, too faint to
+  // judge its colour on a sheet. Each one is noted as it joins the board, and printed with the row.
+  await context.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { __momentInks: string[] }).__momentInks = seen;
+    new MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes) {
+        if (!(n instanceof Element)) continue;
+        if (n.matches('.fx-flash')) seen.push(`flash ${(n as SVGElement).style.fill || 'house'}`);
+        else if (n.matches('.moment-glow')) seen.push(`glow ${n.getAttribute('fill')}`);
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -545,6 +558,8 @@ const film = async (browser: Browser, origin: string, moment: Moment, set: SetId
     console.log(`  ${moment} / ${set} (${NAMES[set]}) against ${opponent}: ${shots.length} frames at ${scale}x, ${taps ? 'played by taps' : byOpponent ? 'played by the opponent' : 'played through the test hook'}${ZOOM ? `, close up ${zoomBy.toFixed(2)}x (frames timed by the page's own clock; the recording stamped them ${lag} ms late, typically)` : ''}, `
       + `longest gap between frames ${stall.ms} ms (after ${stall.at} ms)${end.busy ? ', STILL BUSY at the last frame' : ''}${real.length ? `, page errors: ${real.join(' | ')}` : ''}`);
     console.log(`    wanted ${frames.map((f) => String(f.at).padStart(6)).join('')}\n    real   ${frames.map((f) => String(f.real).padStart(6)).join('')}`);
+    const inks = await page.evaluate(() => (window as unknown as { __momentInks?: string[] }).__momentInks ?? []).catch(() => [] as string[]);
+    if (inks.length) console.log(`    drawn  ${[...new Set(inks)].join(', ')}`);
     return { set, opponent, board, zoom, frames };
   } finally {
     await context.close();

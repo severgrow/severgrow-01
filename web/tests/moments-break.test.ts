@@ -5,7 +5,7 @@
 // in a real browser is web/e2e/moments-film.ts's job.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BLAST_GLOWS, BLAST_PIECES, BREAK_NATURE, FINISH_PIECES, BREAK_PIECES, blastPieces, breakGlow, breakPieces, breakTint, POINTY_DIRECTIONS } from '../src/moments/break.js';
+import { BLAST_GLOWS, BLAST_PIECES, BREAK_NATURE, FINISH_PIECES, BREAK_PIECES, blastPieces, breakGlow, breakPieces, breakTint, natureFromFeel, natureOf, POINTY_DIRECTIONS } from '../src/moments/break.js';
 import { mountMoments } from '../src/moments/mount.js';
 import { TERRITORY_IDS } from '../src/ui/forestAsh.js';
 import type { TerritoryId } from '../src/ui/forestAsh.js';
@@ -36,7 +36,7 @@ describe('a Bomb breaks a tile into what it is made of', () => {
         expect(Number(p.frames.at(-1)!.opacity), id).toBe(0);
         for (const k of p.frames) expect(Number(k.opacity), id).toBeLessThanOrEqual(0.9);
       }
-      expect(BREAK_NATURE[id].how.length, id).toBeGreaterThan(8);
+      expect(natureOf(id).how.length, id).toBeGreaterThan(8);
     }
   });
 
@@ -58,7 +58,7 @@ describe('a Bomb breaks a tile into what it is made of', () => {
       const angles = six.map((p) => {
         const t = at(thrown(p.frames));
         // sand is thrown flat: read the direction with the flattening taken back out
-        return Math.round(((Math.atan2(t.y / BREAK_NATURE[id].flat, t.x) * 180) / Math.PI + 360) % 360 / 60) % 6;
+        return Math.round(((Math.atan2(t.y / natureOf(id).flat, t.x) * 180) / Math.PI + 360) % 360 / 60) % 6;
       });
       expect([...angles].sort(), id).toEqual([0, 1, 2, 3, 4, 5]);
     }
@@ -264,7 +264,7 @@ describe('a Blast throws the land outward, each tile as what it is', () => {
         for (const p of two) {
           const t = at(thrown(p.frames));
           // sand is thrown flat: judge the direction with the flattening taken back out
-          expect(t.x * away.x + (t.y / BREAK_NATURE[id].flat) * away.y, id).toBeGreaterThan(0);
+          expect(t.x * away.x + (t.y / natureOf(id).flat) * away.y, id).toBeGreaterThan(0);
           expect(p.fill, id).toContain(`skin-feel-${id}-`);
           expect(Number(p.frames[0]!.opacity)).toBe(0);
           expect(Number(p.frames.at(-1)!.opacity)).toBe(0);
@@ -374,5 +374,58 @@ describe('the winning finish: the winner\'s land takes the board', () => {
     low.moments.finishWave('0,0', true, land(5), false);
     expect(pieces(low.made)).toEqual([]);
     expect(glows(low.made).length).toBe(1);
+  });
+});
+
+// Owner, 2026-12-21: "shouldn't be focused just on skins tho - i want to be able to easily add new
+// skins". A new tile set must work in every moment the day its art and its landing feel exist: the
+// moments add NO table a new set has to fill in. A tuned entry in BREAK_NATURE is optional polish.
+describe('a new tile set needs nothing from the moments', () => {
+  it('a set with no tuned break gets one from its own landing feel', () => {
+    for (const id of TERRITORY_IDS) {
+      expect(natureOf(id, {}), id).toEqual(natureFromFeel(SKIN_FEEL[id]));
+      expect(natureOf(id), id).toEqual(BREAK_NATURE[id] ?? natureFromFeel(SKIN_FEEL[id]));
+    }
+  });
+  it('the break it gets is sensible: what rises on landing rises, what falls falls, and it is no longer or wider than a tuned one', () => {
+    const longest = Math.max(...TERRITORY_IDS.map((id) => natureOf(id).ms));
+    for (const id of TERRITORY_IDS) {
+      const feel = SKIN_FEEL[id];
+      const got = natureFromFeel(feel);
+      if (feel.lift !== 0) expect(Math.sign(got.drift), id).toBe(Math.sign(feel.lift));
+      // and it agrees with the eight breaks tuned by eye, wherever those move at all
+      const tuned = BREAK_NATURE[id];
+      if (tuned && tuned.drift !== 0) expect(Math.sign(got.drift), id).toBe(Math.sign(tuned.drift));
+      expect(got.ms, id).toBeLessThanOrEqual(longest);
+      expect(got.ms, id).toBeGreaterThanOrEqual(600);
+      expect(got.reach, id).toBeGreaterThanOrEqual(0.6);
+      expect(got.reach, id).toBeLessThanOrEqual(1.25);
+      expect(got.pull, id).toBe(0);
+      expect(got.flat, id).toBe(1);
+      expect(got.how.length, id).toBeGreaterThan(8);
+    }
+  });
+  it('an invented feel (a set that does not exist yet) breaks without an entry anywhere', () => {
+    const snow = { ...SKIN_FEEL.cap, look: 'snowflakes', lift: -12, ms: 900 };
+    const got = natureFromFeel(snow);
+    expect(got.drift).toBeLessThan(0);
+    expect(got.how).toContain('snowflakes');
+  });
+  it('the moments read a set only through the tables a set already has (feel, ink, accent)', () => {
+    for (const file of ['../src/moments/break.ts', '../src/moments/mount.ts']) {
+      const code = readFileSync(new URL(file, import.meta.url), 'utf8');
+      // a table that names every set would be one more thing to fill in for a new set
+      expect(code, file).not.toMatch(/Record<TerritoryId,/);
+    }
+  });
+});
+
+describe('a Bloom closes in the colour of the land that grew', () => {
+  it('my Bloom closes in my set\'s ink, the opponent\'s in theirs; off where the switch is off', () => {
+    const mine = rig({ sides: ['sakura', 'void'] });
+    expect(mine.moments.ink(true)).toBe(SKIN_INK.sakura);
+    expect(mine.moments.ink(false)).toBe(SKIN_INK.void);
+    const off = rig({ on: false, sides: ['sakura', 'void'] });
+    expect(off.moments.ink(true)).toBeUndefined();
   });
 });

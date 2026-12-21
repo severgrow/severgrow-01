@@ -3440,4 +3440,9 @@ nothing of this runs. Before this goes live the reading is repeated on the relea
 cost should come down first, the lever is the pieces' lifetime (`BREAK_NATURE[set].ms`), not their
 number.
 
+**Loading.** The futa05 build's main script, zipped: 207,506 bytes before this work, 209,939 with it
+(+2.4 kB, about 1%); all scripts together 847,815 → 850,360. The same 336 files: no picture, no
+sound, no request added. A Bloom's closing flash in its land's ink (added the same day) colours the
+flash the Bloom already had and adds no node.
+
 **Not measured.** The finish wave (motion-cost does not play a finish). The iPhone engine. A real phone.

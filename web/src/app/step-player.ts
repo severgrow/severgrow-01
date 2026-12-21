@@ -97,7 +97,7 @@ export type StepPlayerHooks = {
   readonly dust: (key: string, n: number, f: number, seed: number) => void;
   readonly epoch: number;
   readonly fastForward: () => void;
-  readonly flash: (key: string, f: number, big: boolean, opts?: { ms?: number; dark?: boolean; radius?: number; }) => void;
+  readonly flash: (key: string, f: number, big: boolean, opts?: { ms?: number; dark?: boolean; radius?: number; ink?: string | undefined }) => void;
   readonly flinch: (key: string, origin: string, ms: number) => void;
   readonly floatCount: (ticks: readonly { at: number; n: number; }[], key: string, tone: string, f: number, payoffAt: number, stamp: boolean, alive: () => boolean) => void;
   readonly floatText: (text: string, key: string, tone: string, f: number, force?: boolean, stamp?: boolean) => void;
@@ -138,7 +138,7 @@ export type StepPlayerHooks = {
   shownDiscard: Card[];
   shownScores: [number, number];
   readonly skinFeel: { landed(key: string, mine: boolean, delayMs?: number, draw?: boolean): void; };
-  readonly moments: Pick<Moments, 'on' | 'bombBreak' | 'blastBreak' | 'finishWave' | 'tint'>;
+  readonly moments: Pick<Moments, 'on' | 'bombBreak' | 'blastBreak' | 'finishWave' | 'tint' | 'ink'>;
   readonly sound: Sound;
   readonly sparks: (key: string, who: "you" | "bot", delay: number, f: number, n?: number) => void;
   stallRelease: (() => void) | null;
@@ -520,7 +520,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             // Bloom reads as one wave of distinct pops instead of a slow count (3 tiles: 1.27s → ~0.9s).
             await wait(i + 1 < step.tiles.length ? (bloom ? PINNED.bloomGap : GROW_OVERLAP) * MOTION.move * f : MOTION.move * f, my);
           }
-          if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false);
+          if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false, { ink: moments.ink(by === HUMAN) });
           if (bloom && !b.fadeOnly) flourish.bow(step.tiles.map((t) => t.key), f);
           // the run resolves: the Bloom's ring lands with the bow
           if (bloom) sound.from(boardPanOf(board.boardKeys, step.tiles.map((t) => t.key)), () => sound.bloom(step.tiles.length, by === HUMAN));
@@ -600,7 +600,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           if (IS_FUTA04 && st.heavy && !b.fadeOnly) flourish.topRank(t.key, delay + MOTION.move * f * 0.6);
           if (m > 0 && !b.fadeOnly) swayBeside(t.key, delay + MOTION.move * f * HOME_SWAY.startAt, swayed, f);
         });
-        if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false);
+        if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false, { ink: moments.ink(by === HUMAN) });
         if (bloom) sound.from(boardPanOf(board.boardKeys, step.tiles.map((t) => t.key)), () => sound.bloom(step.tiles.length, by === HUMAN, stagger / Math.max(f, 0.01)));
         comboAfter(step, last / 1000);
         if (app.settings.eyeCandy && by === HUMAN && m > 0 && b.particles > 0) {
