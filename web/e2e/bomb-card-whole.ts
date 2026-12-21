@@ -130,6 +130,8 @@ const tapTarget = async (page: Page, box: { x: number; y: number; width: number;
 
 type Sample = {
   t: number;
+  /** The flight's OWN clock at this frame (ms into its animation), or null when it has none. */
+  ct: number | null;
   w: number; h: number; left: number; top: number; right: number; bottom: number;
   opacity: number; alive: boolean;
   art: { left: number; top: number; right: number; bottom: number; opacity: number } | null;
@@ -189,6 +191,7 @@ const startSampler = (page: Page, key: string) => page.evaluate((tileKey) => {
     }
     w.__samples.push({
       t: Math.round(performance.now() - t0),
+      ct: (() => { const c = flyer?.getAnimations()[0]?.currentTime; return typeof c === 'number' ? c : null; })(),
       w: r?.width ?? 0, h: r?.height ?? 0, left: r?.left ?? 0, top: r?.top ?? 0, right: r?.right ?? 0, bottom: r?.bottom ?? 0,
       opacity: flyer ? Number(getComputedStyle(flyer).opacity) : 0,
       alive: !!flyer?.isConnected,
@@ -319,9 +322,15 @@ try {
     const biggestStep = keyScales.slice(1).reduce((m, s, i) => Math.max(m, Math.abs(s - keyScales[i]!)), 0);
     console.log(`${width}: the flight's keyframe scales ${keyScales.map((s) => s.toFixed(3)).join(' → ')}`);
     check(`${width}: the authored frames never jump (biggest scale step ${biggestStep.toFixed(3)})`, biggestStep <= 0.36);
-    const steady = shown.filter((s) => s.opacity === 1 && s.t >= t0 + BEAT * (LAND_END + 0.04) && s.t <= t0 + BEAT * CARD_OUT_START);
+    // "Landed" is read on the FLIGHT'S OWN CLOCK, not this sampler's stopwatch. The flight starts a
+    // frame or three after the card first exists (later on a desk-size page or a busy machine), so a
+    // stopwatch started at the card's first frame called a still-settling frame "landed" and failed
+    // one run in three at 1280 for a card that never popped (2026-12-21; the sizes step 125.6 →
+    // 118.8 → 114.1 → 109.9 a frame at a time, and the stopwatch was up to 50 ms ahead of them).
+    const flightMs = (s: Sample) => s.ct ?? s.t - t0;
+    const steady = shown.filter((s) => s.opacity === 1 && flightMs(s) >= BEAT * (LAND_END + 0.04) && flightMs(s) <= BEAT * CARD_OUT_START);
     const offSize = steady.filter((s) => Math.abs(s.h - landedH) > 1.5);
-    check(`${width}: the landed card holds one size until it leaves (${offSize.length} of ${steady.length} frames differ by >1.5px)`, offSize.length === 0);
+    check(`${width}: the landed card holds one size until it leaves (${offSize.length} of ${steady.length} frames differ by >1.5px)`, steady.length >= 4 && offSize.length === 0);
 
     check(`${width}: no browser exceptions`, errors.length === 0);
 
