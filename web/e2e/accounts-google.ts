@@ -346,6 +346,19 @@ try {
   //   (a) our server's hand-over fails once (a cold start): the page retries it by itself;
   //   (b) the page reloads in the middle of the hand-over (an app update swapping in its new files):
   //       the reloaded page resumes the sign-in instead of forgetting it.
+  //   (c) the browser drops the page it was opening: still here, the game opens Google once more.
+  {
+    const d = await device(browser);
+    await openMenuEntry(d.page, 'menu-online');
+    await waitFor(() => d.page.locator('#acct-welcome').isVisible());
+    fake.nextUser = 'dropped-trip';
+    let trips = 0;
+    await d.page.route('**/auth/v1/authorize**', (route) => { trips += 1; return trips === 1 ? route.abort('aborted') : route.continue(); });
+    await d.page.click('[data-acct="welcome-google"]');
+    const signed = await waitFor(async () => { try { return (await identity(d.page))?.kind === 'account'; } catch { return false; } }, 20_000);
+    check('first try (the trip to Google is dropped): signed in without a second tap', signed, `${trips} trips`);
+    await d.context.close();
+  }
   for (const how of ['server fails once', 'reload mid-hand-over'] as const) {
     const d = await device(browser);
     await openMenuEntry(d.page, 'menu-online');
@@ -373,8 +386,8 @@ try {
     });
     await d.page.click('[data-acct="hub-google"]');
     const signed = await waitFor(async () => (await identity(d.page))?.kind === 'account', 25_000);
-    // On a failure say what the player saw: a run in CI (2026-12-21) made no hand-over at all, because
-    // the browser called itself offline and the game believed it (now it asks: accounts/reachable.ts).
+    // On a failure say what the player saw: a run in CI (2026-12-21) made no hand-over at all
+    // (the engine had dropped Google's page: accounts/leaving.ts).
     const seen = signed ? '' : ` ${await d.page.evaluate(`JSON.stringify({ onLine: navigator.onLine, hub: document.getElementById('acct-hub')?.textContent, url: location.href })`)}`;
     check(`first try (${how}): signed in without a second tap`, signed, `${calls} hand-over call(s)${seen}`);
     check(`first try (${how}): the menu key no longer says SIGN IN`, await waitFor(async () => {

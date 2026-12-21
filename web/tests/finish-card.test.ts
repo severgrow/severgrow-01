@@ -155,6 +155,11 @@ describe('the card is one screen: the result leads, the rest waits behind RESULT
     expect(RESULT.less).toBe('Less');
   });
 
+  it('a lesson keeps its replay behind MORE; every other card shows it', () => {
+    expect(mainSource).toMatch(/setReplayAvailable\([^;]*, !!taughtEarly && !planetCard\);/);
+    expect(goCard).not.toMatch(/id="go-replay"[^>]*data-go-extra/);
+  });
+
   it('the four keys are two rows of two, in the product\'s order', () => {
     // Owner feedback (2026-11-11): half-width keys, 2x2, no full-width rows, no orphaned slot.
     const rows = [...goButtons.matchAll(/<div class="go-key-row">([\s\S]*?)<\/div>/g)].map((m) =>

@@ -284,9 +284,12 @@
 #gameover[data-anatomy='classic'] .go-buttons #go-replay { order: 2; }
 #gameover[data-anatomy='classic'] .go-buttons #go-board { order: 3; }
 #gameover[data-anatomy='classic'] .go-buttons #go-more { order: 4; }
-#gameover[data-anatomy='classic'] .go-buttons #go-share { order: 5; }
-#gameover[data-anatomy='classic'] .go-buttons #go-cut { order: 6; }
-#gameover[data-anatomy='classic'] .go-buttons #go-menu { order: 7; }
+/* On a lesson the replay waits behind MORE, and the extras open below
+   MORE and BACK TO MENU: neither key moves from the finger. */
+#gameover[data-anatomy='classic'] .go-buttons #go-replay[data-go-extra] { order: 6; }
+#gameover[data-anatomy='classic'] .go-buttons #go-share { order: 6; }
+#gameover[data-anatomy='classic'] .go-buttons #go-cut { order: 7; }
+#gameover[data-anatomy='classic'] .go-buttons #go-menu { order: 5; }
 #gameover[data-anatomy='classic'] .go-buttons #go-stats { order: 8; }
 
 /* THE SHORT PHONE (320x568, 360x640): the plate takes less air and the keys lose two pixels of

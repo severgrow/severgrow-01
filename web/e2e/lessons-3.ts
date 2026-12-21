@@ -636,6 +636,18 @@ try {
       const wantTitle = level === 10 ? LESSON.canPlay : LESSON.learnedTitle(level);
       check(card.title === wantTitle, `L${level} finish card title: "${card.title}" (want "${wantTitle}")`);
       if (level < 10) {
+        // ONE WAY ON (2026-12-21): the replay waits behind MORE on a lesson's card, and MORE stays
+        // under the finger when it opens.
+        if (level === 1) {
+          const keys = await page.evaluate(`(() => {
+            const seen = (id) => { const e = document.getElementById(id); return !!e && !e.hidden && e.getClientRects().length > 0; };
+            const more = document.getElementById('go-more'), at = () => Math.round(more.getBoundingClientRect().top - document.getElementById('go-rematch').getBoundingClientRect().top);
+            const folded = seen('go-replay'), before = at(); more.click(); const open = seen('go-replay'), after = at(); more.click();
+            return { folded, open, before, after, again: seen('go-replay') };
+          })()`) as { folded: boolean; open: boolean; before: number; after: number; again: boolean };
+          check(!keys.folded && keys.open && !keys.again, `L1 finish card keeps the replay behind MORE (${JSON.stringify(keys)})`);
+          check(keys.before === keys.after, `L1 finish card: MORE stays where it was when it opens (${keys.before} / ${keys.after})`);
+        }
         check(!card.seeds, `L${level} finish card has no Seeds line`);
         check(!card.territory && !card.territoryKey, `L${level} finish card says nothing about Territory`);
       } else {

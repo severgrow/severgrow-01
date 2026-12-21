@@ -1,6 +1,6 @@
 // FUTASAKU 0.5 — the crossed swords on a challenged Territory tile, in a real browser.
 //
-//   CHANNEL=futa05 VITE_DUEL_API_URL=http://127.0.0.1:9/functions/v1/duel \
+//   CHANNEL=futa04 VITE_DUEL_API_URL=http://127.0.0.1:9/functions/v1/duel \ (the flat map; futa05 draws a globe)
 //     VITE_SUPABASE_URL=http://127.0.0.1:9 VITE_SUPABASE_ANON_KEY=local npm run web:build
 //   tsx web/e2e/territory-swords.ts [--dist=web/dist-futa05]
 //
@@ -282,8 +282,8 @@ try {
     check(`[${tag}] the marker's touch target is >=44px`, !!defender &&
       defender.hit.w >= 44 && defender.hit.h >= 44, `${n2(defender?.hit.w ?? 0)}x${n2(defender?.hit.h ?? 0)}px`);
     check(`[${tag}] the marker is a named button, not a silent shape`, !!defender &&
-      defender.label === 'Challenge on this tile. RYK challenged you.' &&
-      challenger?.label === 'Challenge on this tile. You challenged RYK.',
+      /^Challenge on this tile\. RYK challenged you\. \d+ h left$/.test(defender.label ?? '') &&
+      /^Challenge on this tile\. You challenged RYK\. \d+ h left$/.test(challenger?.label ?? ''),
       `${defender?.label} / ${challenger?.label}`);
     await page.screenshot({ path: join(OUT, `map-defender-${tag}.png`) });
     await page.screenshot({ path: join(OUT, `map-challenger-${tag}.png`) });
@@ -296,7 +296,7 @@ try {
     await settleSheet(page);
     const sheetLine = await page.evaluate(() =>
       (document.querySelector('.world-challenge-sheet:not([hidden]) .world-challenge-line') as HTMLElement | null)?.textContent ?? '');
-    check(`[${tag}] tapping the swords says who challenged`, sheetLine.includes('RYK') && sheetLine.includes('challenged you'), sheetLine);
+    check(`[${tag}] tapping the swords says who challenged`, sheetLine.includes('RYK') && sheetLine.includes('wants your tile'), sheetLine);
     await page.screenshot({ path: join(OUT, `popover-defender-${tag}.png`) });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
@@ -320,7 +320,7 @@ try {
     const keyboardLine = await page.evaluate(() =>
       (document.querySelector('.world-challenge-sheet:not([hidden]) .world-challenge-line') as HTMLElement | null)?.textContent ?? '');
     check(`[${tag}] Enter on the swords opens the same who-challenged sheet`,
-      keyboardLine.includes('RYK') && keyboardLine.includes('challenged you'), keyboardLine);
+      keyboardLine.includes('RYK') && keyboardLine.includes('wants your tile'), keyboardLine);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
 

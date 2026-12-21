@@ -141,6 +141,8 @@ export function mountFinish(app: FinishHooks) {
   function setGoExtrasOpen(open: boolean) {
     app.goExtrasOpen = open;
     syncGoExtras();
+    const replay = $('go-replay');
+    if (open && 'goExtra' in replay.dataset && !replay.hidden) void loadReplayPlayer().catch(() => undefined);
   }
 
   /**
@@ -513,17 +515,22 @@ export function mountFinish(app: FinishHooks) {
     });
   }
 
-  /** The finish card's replay control is shown only when there is something to watch. */
-  function setReplayAvailable(available: boolean): void {
+  /**
+   * The finish card's replay control is shown only when there is something to watch. `folded`: on a
+   * lesson's card it waits behind MORE with the other extras, so a first win leads one way: on.
+   */
+  function setReplayAvailable(available: boolean, folded = false): void {
     const btn = document.getElementById('go-replay');
     if (!btn) return;
-    btn.hidden = !available;
+    btn.hidden = !available || (folded && !app.goExtrasOpen);
+    if (folded) { btn.dataset.goExtra = ''; btn.dataset.goAvailable = available ? '1' : '0'; }
+    else { delete btn.dataset.goExtra; delete btn.dataset.goAvailable; }
     const label = document.getElementById('go-replay-label');
     if (label) label.textContent = REPLAY.watch;
     btn.setAttribute('aria-label', REPLAY.watch);
     // The player's code is fetched now, while the finish card is read, so the tap opens it at once
     // (and a device that goes offline afterwards already has it).
-    if (available) void loadReplayPlayer().catch(() => undefined);
+    if (available && !folded) void loadReplayPlayer().catch(() => undefined);
   }
 
   /**
@@ -1049,7 +1056,7 @@ export function mountFinish(app: FinishHooks) {
     setGoExtra('go-cut', !!app.session?.biggestCut);
     // Every offline match — practice, campaign and a tutorial replay — can be watched back from its
     // own log in memory. There is no stored list offline (owner's decision, 2026-10-25).
-    setReplayAvailable(!!app.session && app.session.log.length > 0 && !app.blitzMatch);
+    setReplayAvailable(!!app.session && app.session.log.length > 0 && !app.blitzMatch, !!taughtEarly && !planetCard);
     $('go-share').textContent = RESULT.share;
     $('go-reason').textContent = taught ? '' : pactFinish?.reason ?? resultReason(r, HUMAN);
     const tip = taught ? null : (lossTip({ result: r, viewer: HUMAN, history: st.history ?? [], board: st.board, terrain: st.terrain })?.text ?? null);

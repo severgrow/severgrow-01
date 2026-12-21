@@ -597,7 +597,7 @@ try {
     const swordsSheet = await page.evaluate(() =>
       (document.querySelector('.world-challenge-sheet:not([hidden]) .world-challenge-line') as HTMLElement | null)?.textContent ?? '');
     check(`[${tag}] tapping the swords says who challenged this tile`,
-      swordsSheet.includes('RYK') && swordsSheet.includes('challenged your tile'), swordsSheet);
+      swordsSheet.includes('RYK') && swordsSheet.includes('wants your tile'), swordsSheet);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
 
@@ -641,7 +641,7 @@ try {
     check(`[${tag}] the send sheet names the holder and the tile at stake, and never a price`,
       sendSheet.line.includes('RYK') &&
       !/free/i.test(sendSheet.line) &&
-      /winner takes the opponent's tile/i.test(sendSheet.line) &&
+      /win a duel with RYK and this tile is yours\. lose, and they take your nearest one/i.test(sendSheet.line) &&
       !/50\b|Seeds?/i.test(sendSheet.line) &&
       !/-?\d+\s*,\s*-?\d+/.test(sendSheet.line),
       sendSheet.line);

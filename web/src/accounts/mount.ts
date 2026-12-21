@@ -1,5 +1,6 @@
 import { FEATURES } from '../channel.js';
 import { googleSignInAllowed } from '../platform/platform.js';
+import { leaveFor } from './leaving.js';
 import { canReach } from './reachable.js';
 import { SIGN_IN_RESUME_KEY, signInGate } from './sign-in-gate.js';
 import { mountSheetViewport } from '../ui/sheet-viewport.js';
@@ -509,12 +510,20 @@ export const mountAccounts = async (): Promise<void> => {
       status.textContent = ACCOUNT.opening;
       status.dataset.tone = '';
     }
-    try {
-      location.assign(authorizeUrl(supa.url, redirectTarget(location), await challengeFor(verifier)));
-    } catch {
+    const stayed = () => {
       openingGoogle = false;
-      takePending(kv, Date.now());
       if (btn) btn.disabled = false;
+      if (status) status.textContent = '';
+    };
+    try {
+      const google = authorizeUrl(supa.url, redirectTarget(location), await challengeFor(verifier));
+      leaveFor(() => location.assign(google), (why) => {
+        stayed();
+        if (why === 'failed') showRecovery(ACCOUNT.unavailable, returnTo);
+      });
+    } catch {
+      takePending(kv, Date.now());
+      stayed();
       showRecovery(ACCOUNT.unavailable, returnTo);
     }
   };

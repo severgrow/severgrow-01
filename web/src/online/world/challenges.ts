@@ -242,7 +242,7 @@ export class ChallengeLayer {
         if ((node.group.getAttribute('data-urgency') ?? '') !== step) {
           if (step) node.group.setAttribute('data-urgency', step); else node.group.removeAttribute('data-urgency');
         }
-        node.hit.setAttribute('aria-label', label ? `${marker.label}. ${CHALLENGE.remaining(remainingLabel(left!))}` : marker.label);
+        node.hit.setAttribute('aria-label', label ? `${marker.label} ${CHALLENGE.remaining(remainingLabel(left!))}` : marker.label);
         continue;
       }
       theirs.add(marker.key);

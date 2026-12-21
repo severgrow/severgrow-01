@@ -74,6 +74,12 @@ html.v075 :is(#menu,#play-menu) .btn.suggest,
 html.v075 .campaign-tile[data-state='current'] {
   box-shadow: var(--matte-key-shadow), 0 0 15px color-mix(in srgb, var(--turn-rim-ink,#f5d8a4) 24%, transparent) !important;
 }
+/* A lesson's result card is the same kind of moment: one key is the way on, and it wears the same
+   line and glow. (The planet card's keys carry no contour: 26-planet-card.css.) */
+html.v075 #gameover[data-anatomy='classic'] #go-rematch:not([data-pressed='true']) {
+  border-color: var(--matte-key-line) !important;
+  box-shadow: var(--matte-key-shadow), 0 0 15px color-mix(in srgb, var(--turn-rim-ink,#f5d8a4) 24%, transparent) !important;
+}
 html.v075 :is(#menu,#play-menu) .btn[data-pressed='true'],
 html.v075 :is(.btn:not(.link), .difficulty-tile, .campaign-tile, .world-invitation-card button,
   .world-chat-send, .world-chat-mod button)[data-pressed='true'],
