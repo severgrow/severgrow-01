@@ -8,6 +8,9 @@
 //
 // One passive listener for every sheet, and nothing runs unless a sheet scrolls.
 
+/** Every window whose title row stays while its rows scroll: the sheets, and the Result window. */
+const SHEETS = '.sheet, .go-result-sheet';
+
 /** '1' once the sheet's rows have moved under its head, '0' at the top. */
 export const headUnder = (scrollTop: number): '0' | '1' => (scrollTop > 0 ? '1' : '0');
 
@@ -19,7 +22,7 @@ const mark = (sheet: HTMLElement) => {
 export const mountSheetHeadGlass = (doc: Document = document): (() => void) => {
   const onScroll = (event: Event) => {
     const target = event.target;
-    if (target instanceof HTMLElement && target.classList.contains('sheet')) mark(target);
+    if (target instanceof HTMLElement && target.matches(SHEETS)) mark(target);
   };
   // A sheet that opens again where it was left is read when it opens, not on its next scroll.
   const onOpen = (records: MutationRecord[]) => {
@@ -30,6 +33,6 @@ export const mountSheetHeadGlass = (doc: Document = document): (() => void) => {
   };
   doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
   const observer = new MutationObserver(onOpen);
-  for (const sheet of doc.querySelectorAll<HTMLElement>('.sheet')) observer.observe(sheet, { attributes: true, attributeFilter: ['hidden'] });
+  for (const sheet of doc.querySelectorAll<HTMLElement>(SHEETS)) observer.observe(sheet, { attributes: true, attributeFilter: ['hidden'] });
   return () => { doc.removeEventListener('scroll', onScroll, { capture: true }); observer.disconnect(); };
 };

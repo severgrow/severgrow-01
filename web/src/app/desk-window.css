@@ -174,7 +174,9 @@ html.futa04-tutorial #desk-window { display: none !important; }
 .dw-pane .go-world-title { font: var(--dw-label); letter-spacing: var(--dw-label-tracking); color: var(--instrument-muted, #e8ddc5b3); }
 .dw-pane .go-world-bar { padding-bottom: var(--dw-gutter); }
 /* "Loading" and "could not load" speak in the same label voice as the title, centred on the globe. */
-.dw-pane .go-world-note { font: var(--dw-label); letter-spacing: var(--dw-label-tracking); text-transform: uppercase; color: var(--instrument-muted, #e8ddc5b3); }
+.dw-pane .go-world-note { font: var(--dw-label); letter-spacing: var(--dw-label-tracking); text-transform: uppercase; color: var(--instrument-muted, #e8ddc5b3);
+  /* Set inside the globe it speaks for, in even lines, never across its edge into the dark. */
+  left: 50%; right: auto; translate: -50% -50%; width: max-content; max-width: 17em; text-wrap: balance; }
 .dw-pane[hidden] { display: none; }
 
 @media (prefers-reduced-motion: reduce) {

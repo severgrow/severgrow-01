@@ -423,7 +423,7 @@ const announceTurn = (player: Player, label?: string, soundDelay = 0) => {
 const { flash, cutFlash, flinch, sparks, drift, dust, impactDim, ring, stream, scar, boardWrapPoint, floatText, floatCount, caption, banner, flyCard, throwBoomerang, flyBack, oppDraw, oppThrow, particles } = createEffects(board, () => timeScale(), () => motion());
 // Each skin set's own small growth effect and sound accent, where skins are on (ui/skin-feel.ts).
 const skinFeel = mountSkinFeel({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay) => sound.accent(kind, delay), budget: particles });
-const moments = mountMoments({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay) => sound.accent(kind, delay), budget: particles, later: (fn) => requestAnimationFrame(() => requestAnimationFrame(fn)) });
+const moments = mountMoments({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay, low) => sound.accent(kind, delay, low), budget: particles, later: (fn) => requestAnimationFrame(() => requestAnimationFrame(fn)) });
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
 const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });
 // Readable moves, on /test only (readable/switch.ts): who is who as a match opens, and a red ring on
@@ -512,7 +512,7 @@ let closingSheet: HTMLElement | null = null;
 const {
   TRAINING_REWARD_TICKET_KEY, closePlayMenu, openPlayMenu, syncMenuResume, layoutMenu, showScreen,
   syncResignMenu, syncTutorialChrome, syncVeil, sheet, closeAllSheets, writeDifficultyStep,
-  refillTicketShelf, warmTicketShelfAtBoot, renderLevelGrid,
+  refillTicketShelf, warmTicketShelfAtBoot, renderLevelGrid, syncBrandMark,
 } = mountScreens({
   board, branding, drainInstallInvite: () => drainInstallInvite(), fillMenuStatus: () => fillMenuStatus(), PLATE_SCALE, saveSettings, sheetReturns, sound,
   startGame: (...a) => startGame(...a), syncTurnRim, syncTutorialGate: () => syncTutorialGate(),
@@ -2114,7 +2114,7 @@ mountOnlineBoot({
   animLog, announceTurn, armRevealWatchdog, board, campaignResume, caption, continueCampaignMatch,
   continueGame, displaySteps, look, onlineEntryIntent, openPastReplay, outcomeSteps,
   paintOnlineHudFromSession, pump, randomSeed, render, runStarterRitual, showScreen, sound,
-  startCampaignLevel, startGame, syncResignMenu, syncSessionFromOnline, syncTurnRim, tearDownOnlineDuel,
+  startCampaignLevel, startGame, syncBrandMark, syncResignMenu, syncSessionFromOnline, syncTurnRim, tearDownOnlineDuel,
   theirsDim, theme,
   get achievementToasts() { return achievementToasts; },
   get activeMatchChat() { return activeMatchChat; }, set activeMatchChat(v) { activeMatchChat = v; },

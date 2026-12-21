@@ -41,7 +41,7 @@ export const zoomMeasuredAsDrawn = (): boolean => {
 };
 
 /** The surfaces big-ui.css zooms. */
-export const BIG_UI_SURFACES = '.menu-inner, .levels-inner, .sheet, #gameover .go-card';
+export const BIG_UI_SURFACES = '.menu-inner, .levels-inner, .sheet, #gameover .go-card, .online-hub .online-inner, .online-waiting .online-inner, .online-join .online-inner';
 
 /**
  * How much `el` is zoomed by the big-monitor factor: 1 everywhere else. Code that MEASURES on screen

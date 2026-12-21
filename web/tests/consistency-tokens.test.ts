@@ -84,18 +84,16 @@ describe('one type system, one ink', () => {
     expect(offenders, 'a surface is painting the OS monospace instead of Fragment Mono').toEqual([]);
   });
 
-  it('keeps the lobby fill the world-surface suite pins, and records why it is the odd one out', () => {
-    // The sweep found this the ONE material difference between the lobby and every other screen
-    // (#play-menu, #levels and .online-world stand on the shared painted surface). It is pinned
-    // deliberately: web/tests/world-surface.test.ts calls the world-map change "the world map only"
-    // and web/e2e/online-lobby-overlay.ts asserts the lobby is opaque. So this file does not demand
-    // a change — it only fails if someone flips it WITHOUT updating that decision's owner-facing
-    // note, so the drift cannot change hands silently.
+  it('keeps the lobby fill as a safety net, and says so where it stands', () => {
+    // Every screen stands on the one page ground and its stars (2026-12-21). The lobby keeps a fill
+    // only for the moments something is under it (web/tests/world-surface.test.ts pins the fill,
+    // web/e2e/online-lobby-overlay.ts the ground a player sees), and goes clear with `.on-sky`.
     const source = read('src/online/online.css');
     const lobby = source.match(/\.online-hub,\s*\.online-waiting,\s*\.online-join\s*\{([^}]*)\}/);
     expect(lobby, 'the lobby screens must keep one shared rule').not.toBeNull();
     if (/background\s*:\s*var\(--c-bg\)/.test(lobby![1]!))
-      expect(source, 'an opaque lobby must carry its reason').toMatch(/pinned on purpose/);
+      expect(source, 'an opaque lobby must carry its reason').toMatch(/SAFETY NET, NOT THE LOOK/);
+    expect(read('src/player/space-backdrop.ts')).toMatch(/\.on-sky\s*\{[^}]*background:\s*none/);
   });
 });
 

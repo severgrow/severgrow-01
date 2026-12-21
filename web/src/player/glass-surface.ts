@@ -12,6 +12,7 @@ import { say } from '../logic/mouse-words.js';
 import { READING_LIFT, readingBox } from './reading-box.js';
 import { createGlances, createStillness, focusSignature, glideShare, wakesFocus } from './focus-rest.js';
 import { RESTING_LOOPS } from '../ui/idle-sleep.js';
+import { ruleIcon } from '../ui/rule-icons.js';
 
 export type FocusShape = 'hex' | 'card' | 'pill' | 'none';
 export type TutorialWindowButtons = {
@@ -1239,7 +1240,7 @@ export const mountGlassSurface = (onClose: () => void) => {
 
   /** RULES: the ten lessons, one line each when opened, and the full rules folded below. */
   const rulesHtml = (data: MatchIntel): string => scopeHtml('rules', data) + `<ul class="intel-rules">${intelGuide.rules.map(r =>
-    `<li><button type="button" class="intel-rule" data-rule="${r.level}" aria-expanded="${ruleOpen === r.level}"><span class="intel-rule-head"><span class="intel-rule-icon" aria-hidden="true">${safe(r.icon)}\uFE0E</span><span class="intel-rule-title">${safe(r.title)}</span><span class="intel-rule-num">${pad(r.level)}</span></span><span class="intel-rule-fold"><span class="intel-rule-line"><span>${safe(r.line)}</span></span></span></button></li>`).join('')}</ul>`
+    `<li><button type="button" class="intel-rule" data-rule="${r.level}" aria-expanded="${ruleOpen === r.level}"><span class="intel-rule-head"><span class="intel-rule-icon" aria-hidden="true">${ruleIcon(r.level) ?? `${safe(r.icon)}\uFE0E`}</span><span class="intel-rule-title">${safe(r.title)}</span><span class="intel-rule-num">${pad(r.level)}</span></span><span class="intel-rule-fold"><span class="intel-rule-line"><span>${safe(r.line)}</span></span></span></button></li>`).join('')}</ul>`
     + (howToHtml ? `<details class="intel-full"${fullRules ? ' open' : ''}><summary>${safe(INTEL.fullRules)}</summary><div class="intel-howto">${howToHtml}</div></details>` : '');
 
   /** Scroll only the Match Intel body (never the page) so a lesson card is in view. */

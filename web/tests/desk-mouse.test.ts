@@ -42,16 +42,25 @@ describe('desk mouse: tooltip placement', () => {
 
   it('sits centred under a key near the top', () => {
     const p = placeTip({ left: 10, top: 6, right: 54, bottom: 50 }, size, view);
-    expect(p.above).toBe(false);
+    expect(p.side).toBe('below');
     expect(p.y).toBeGreaterThan(50);
     expect(p.x).toBeGreaterThanOrEqual(8);
   });
 
   it('goes above a key near the bottom (the cockpit)', () => {
     const p = placeTip({ left: 700, top: 830, right: 760, bottom: 890 }, size, view);
-    expect(p.above).toBe(true);
+    expect(p.side).toBe('above');
     expect(p.y + size.h).toBeLessThan(830);
     expect(p.x).toBe(730 - 60);
+  });
+
+  it("speaks beside a menu's full-width key, never across the key under it", () => {
+    const p = placeTip({ left: 526, top: 380, right: 914, bottom: 430 }, size, view);
+    expect(p.side).toBe('right');
+    expect(p.x).toBeGreaterThan(914);
+    expect(p.y + size.h / 2).toBe(405);
+    // ...and goes back under it where the window has no room at its side.
+    expect(placeTip({ left: 526, top: 380, right: 914, bottom: 430 }, { w: 540, h: 30 }, view).side).toBe('below');
   });
 
   it('never leaves the window at the sides', () => {

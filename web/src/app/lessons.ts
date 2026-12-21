@@ -749,6 +749,14 @@ export function mountLessons(app: LessonsHooks) {
     if (r.width < 4 || r.height < 4) return null;
     return { l: r.left, t: r.top, r: r.right, b: r.bottom };
   };
+  /** A home is drawn taller than its tile: when it is what the caption points at, its picture is part
+   *  of the light, so "This is your home" never lies across the tree it means. At most one tile up. */
+  const withHomeArt = (spot: Spot, el: Element | null): Spot => {
+    const key = el?.matches('.hex-cell') ? el.getAttribute('data-key') : null;
+    const art = key ? document.querySelector(`#board .landmark[data-key="${key}"] .lm-art`)?.getBoundingClientRect() : null;
+    if (!art || art.height < 4) return spot;
+    return { ...spot, t: Math.min(spot.t, Math.max(art.top, spot.t - (spot.b - spot.t))) };
+  };
   const boxesOverlap = (a: Spot, b: Spot) =>
     a.l < b.r - 0.5 && a.r > b.l + 0.5 && a.t < b.b - 0.5 && a.b > b.t + 0.5;
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -783,8 +791,9 @@ export function mountLessons(app: LessonsHooks) {
     }
     const lit: Spot[] = [];
     for (const sel of plate._avoid ?? []) {
-      const spot = plateBox(document.querySelector(sel));
-      if (spot) lit.push(spot);
+      const el = document.querySelector(sel);
+      const spot = plateBox(el);
+      if (spot) lit.push(withHomeArt(spot, el));
     }
     const controls: Spot[] = [];
     for (const sel of PLATE_KEEP_CLEAR) {

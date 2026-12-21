@@ -262,6 +262,8 @@ export function mountFinish(app: FinishHooks) {
     ($('go-result-difficulty') as HTMLButtonElement).hidden = !m.difficulty;
     const sheet = $('go-result-sheet');
     pane.hidden = false;
+    // The card's own words stand down while the window is up (styles/26-planet-card.css).
+    $('gameover').dataset.resultOpen = '1';
     app.finishResultOpen = true;
     // The planet's own loop stops: nothing behind the glass may keep drawing.
     endgamePlanet?.freeze(true);
@@ -276,6 +278,7 @@ export function mountFinish(app: FinishHooks) {
     const pane = $('go-result-pane');
     if (pane.hidden) return;
     app.finishResultOpen = false;
+    delete $('gameover').dataset.resultOpen;
     $('go-result').setAttribute('aria-expanded', 'false');
     const finish = () => {
       pane.hidden = true;

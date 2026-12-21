@@ -39,13 +39,23 @@ type Rect = { readonly left: number; readonly top: number; readonly right: numbe
 const GAP = 8;
 const EDGE = 8;
 
-/** Under the key, centred; above it when there is no room below; never past the window's sides. */
-export const placeTip = (key: Rect, tip: { w: number; h: number }, view: { w: number; h: number }): { x: number; y: number; above: boolean } => {
+/** A key this wide is a row of a menu's column: the next key sits right under it. */
+const ROW_KEY = 240;
+
+/**
+ * Under the key, centred; above it when there is no room below; never past the window's sides. A
+ * menu's full-width key speaks to its right instead: under it, the words lay across the next key.
+ */
+export const placeTip = (key: Rect, tip: { w: number; h: number }, view: { w: number; h: number }): { x: number; y: number; side: 'below' | 'above' | 'right' } => {
+  const right = key.right + 3 * GAP;
+  if (key.right - key.left >= ROW_KEY && right + tip.w <= view.w - EDGE) {
+    return { x: Math.round(right), y: Math.round((key.top + key.bottom - tip.h) / 2), side: 'right' };
+  }
   const centre = (key.left + key.right) / 2;
   const x = Math.round(Math.min(Math.max(centre - tip.w / 2, EDGE), view.w - tip.w - EDGE));
   const below = key.bottom + GAP;
   const above = below + tip.h > view.h - EDGE && key.top - GAP - tip.h >= EDGE;
-  return { x, y: Math.round(above ? key.top - GAP - tip.h : below), above };
+  return { x, y: Math.round(above ? key.top - GAP - tip.h : below), side: above ? 'above' : 'below' };
 };
 
 /** The pointer rests this long on a key before its tooltip shows; once one has shown, the next
@@ -110,6 +120,8 @@ export function mountDeskMouse(): void {
   const show = () => {
     timer = 0;
     if (!host || !host.isConnected || !host.getClientRects().length) return;
+    // A key whose window or keys are already open has said what it does: its words would only cover them.
+    if (host.getAttribute('aria-expanded') === 'true') return;
     const content = tipContent({
       title: held ?? host.getAttribute('title'),
       label: host.getAttribute('aria-label'),
@@ -131,7 +143,7 @@ export function mountDeskMouse(): void {
     const at = placeTip(r, { w: box.width, h: box.height }, { w: innerWidth, h: innerHeight });
     tip.style.left = `${at.x}px`;
     tip.style.top = `${at.y}px`;
-    tip.dataset.side = at.above ? 'above' : 'below';
+    tip.dataset.side = at.side;
     tip.dataset.on = '';
   };
 

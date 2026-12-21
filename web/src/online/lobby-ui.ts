@@ -62,6 +62,8 @@ import {
 } from './lobby.js';
 
 export type LobbyUiHooks = {
+  /** An online screen came or went: the page decides which surface carries the corner mark. */
+  onScreen?: () => void;
   /** Return to the main menu screen. */
   showMenu: () => void;
   /**
@@ -362,14 +364,15 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     waitingTitleDots.hidden = !dotsVisible;
   };
 
-  // The small, treeless Futasaku wordmark the game HUD shows top-right (#hud-brand). Built once
-  // and moved into whichever online submenu header is open, so every screen carries the same mark
-  // at the same size instead of a big wordmark. Failure here just leaves the header bare.
+  // The small, treeless Futasaku wordmark the game HUD shows top-right (#hud-brand), for the Planet's
+  // own header. The hub, the waiting room and the join screen wear the app's corner mark, like PLAY
+  // and Practice (app/screens.ts `syncBrandMark`). Failure here just leaves the header bare.
   let brandMark: SVGSVGElement | null = null;
   try {
     brandMark = createHudBrandMark('futasaku-online-white');
     brandMark.id = 'online-brand';
     brandMark.classList.add('online-brand');
+    worldEl.querySelector('.online-head')?.append(brandMark);
   } catch {
     brandMark = null;
   }
@@ -453,10 +456,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
       if (next !== null) living?.hide();
       if (menuEl) menuEl.hidden = next !== null;
     }
-    if (brandMark) {
-      const head = next ? screens[next].querySelector('.online-head') : null;
-      if (head && brandMark.parentElement !== head) head.append(brandMark);
-    }
+    hooks.onScreen?.();
     if (next !== 'waiting' && pollTimer) {
       clearInterval(pollTimer);
       pollTimer = null;

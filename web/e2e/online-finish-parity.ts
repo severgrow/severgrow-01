@@ -242,11 +242,12 @@ try {
     // JPEG at 82, matching the folder's convention (retina PNGs are ~3x the size).
     await a.page.screenshot({ path: `${OUT}online-finish-after-390x844.jpg`, type: 'jpeg', quality: 82 }).catch(() => undefined);
 
-    // 3a. finish "Back to menu" tears the duel down
+    // 3a. the finish card's fourth key is "Back to matches" online (2026-11-11): it opens the matches
+    // screen, not the menu, and tears the duel down
     await a.page.evaluate(`(() => { const x = document.getElementById('go-menu'); if (x) x.click(); })()`);
-    await a.page.waitForSelector('#menu:not([hidden])', { timeout: 15_000 });
-    check('[A] finish Back to menu hides the duel HUD', !(await visible(a.page, '#duel-hud')));
-    check('[A] finish Back to menu stops the duel polling', (await countPolls(a.page, 4_000)) === 0);
+    await a.page.waitForSelector('#online-hub:not([hidden])', { timeout: 15_000 });
+    check('[A] finish Back to matches hides the duel HUD', !(await visible(a.page, '#duel-hud')));
+    check('[A] finish Back to matches stops the duel polling', (await countPolls(a.page, 4_000)) === 0);
   } finally {
     await a.context.close();
     await b.context.close();

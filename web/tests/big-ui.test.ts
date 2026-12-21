@@ -43,7 +43,9 @@ describe('big-screen scale for menus, sheets and the result card', () => {
     expect(css).toMatch(/html\[data-big-ui\] :is\(\.menu-inner, \.levels-inner, \.sheet, #gameover \.go-card\) \{\s*zoom: var\(--big-ui\);/);
     // ...and the result card's planet canvas undoes it: it measures itself in screen pixels.
     expect(css).toMatch(/#gameover \.go-world-surface > \.planet-canvas \{\s*zoom: calc\(1 \/ var\(--big-ui\)\);/);
-    expect(css.match(/zoom:/g)?.length).toBe(2);
+    // The online screens' panel is a menu column too (2026-12-21); the Planet's screen is not.
+    expect(css).toMatch(/html\[data-big-ui\] :is\(\.online-hub, \.online-waiting, \.online-join\) \.online-inner \{ zoom: var\(--big-ui\); \}/);
+    expect(css.match(/zoom:/g)?.length).toBe(3);
   });
 
   it('gives back the screen heights zoom would otherwise multiply', () => {

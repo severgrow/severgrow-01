@@ -56,7 +56,7 @@ html.futa04-branding #hud-brand {
 html.futa04-branding.brand-mark {
   --window-top-clear: calc(var(--futasaku-logo-top, 16px) + var(--futasaku-logo-height, 22px) + 8px);
 }
-html.futa04-branding.brand-mark.has-online-screen,
+html.futa04-branding.brand-mark.has-planet-screen,
 html.futa04-branding.brand-mark.has-install-prompt { --window-top-clear: 0px; }
 /* THE DESKTOP HEADER (Steam pass D5, owner 2026-12-16: "a lot of amazing alignment and symmetry
    wherever possible, everything looks intentional"). On a computer the two corner marks mirror each
@@ -77,7 +77,7 @@ html.futa04-branding[data-quad='1'] #hud-window {
   margin-right: calc(var(--futasaku-logo-height, 22px) * 0.0846 - 3.2px * var(--head-k, 1));
 }
 html.futa04-branding:not(.brand-mark) #hud-brand { display: none; }
-html.futa04-branding.has-online-screen:not(#no-has):not(.no-has) #hud-brand { display:none !important; }
+html.futa04-branding.has-planet-screen:not(#no-has):not(.no-has) #hud-brand { display:none !important; }
 html.futa04-branding.has-install-prompt:not(#no-has) #hud-brand { display: none; }
 html.futa04-branding #hud-menu { position: relative; top: 0; }
 html.futa04-branding #go-brand {

@@ -173,7 +173,7 @@ describe('#6 every set has its own very quiet sound accent', () => {
     const sound = readFileSync(new URL('../src/ui/sound.ts', import.meta.url), 'utf8');
     expect(sound).toMatch(/LOW_DROPS[^\n]*'accent'/);
     expect(sound).toMatch(/MOTION_ONLY[^\n]*'accent'/);
-    expect(sound).toMatch(/accent\(kind: AccentKind, delay = 0\)/);
+    expect(sound).toMatch(/accent\(kind: AccentKind, delay = 0, low = false\)/);
   });
 });
 

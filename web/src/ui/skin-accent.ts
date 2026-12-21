@@ -44,6 +44,12 @@ export const ACCENT_NOTES = Object.freeze({
   chime: [1318.51, 1975.53, 2637.02] as readonly number[],
 });
 
+/**
+ * The low voice (the Cut's and the winning card's second note): a fourth down. The pitched accents
+ * stay on the game's five notes there too (A5 to E5; E6 B6 E7 to B5 F#6 B6), so nothing is retuned.
+ */
+export const ACCENT_LOW = 0.75;
+
 /** A seeded LCG giving -1..1. */
 const noise = (seed: number) => {
   let s = seed >>> 0;

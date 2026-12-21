@@ -236,9 +236,10 @@ html.test-typography-v2 #menu #logo:has(> :is(svg, img)) {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-/* The owner's ONE key height (2026-10-21): the menu column, the footer row and the PLAY submenu are
-   all 50px, at every supported size. `height`, not only `min-height`, so a key can never stretch or
+/* The owner's ONE key height (2026-10-21): the menu column, the footer row, the PLAY submenu and
+   (2026-12-21, they had been left at 56px) the online screens are all 50px, at every supported size. `height`, not only `min-height`, so a key can never stretch or
    shrink with the column; the label is one line at every size (Large text included). */
+:is(#online-hub, #online-waiting, #online-join) .menu-buttons .btn,
 #menu .menu-buttons .btn,
 #menu .menu-footer .btn,
 #play-menu .menu-buttons .btn,

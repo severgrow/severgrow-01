@@ -3,11 +3,10 @@
    already makes it fixed/inset:0; give each online screen the theme background (opaque, so the
    menu can never paint through), lift it above the menu in z-order as a second safety net, and
    centre its column exactly like the main menu / level picker so tall content scrolls.
-   NOTE (consistency sweep, 2026-10-25): this opaque fill is the one material difference from
-   every other screen — #play-menu, #levels and the lobby's own sibling .online-world stand on the
-   shared painted surface. It is pinned on purpose by web/tests/world-surface.test.ts and
-   web/e2e/online-lobby-overlay.ts ("this change is the world map only"), so the sweep reported it
-   to the owner instead of changing it. */
+   THE FILL IS THE SAFETY NET, NOT THE LOOK (2026-12-21). It holds whenever anything is under the
+   screen (the menu, during the fold back into its key) or the star field is not running. With only
+   the sky behind it the screen goes clear, like PLAY and Practice: player/space-backdrop.ts
+   (`on-sky`) decides, so the two can never disagree. */
 .online-hub,
 .online-waiting,
 .online-join {
@@ -62,10 +61,33 @@
   pointer-events: none;
   user-select: none;
 }
-@media (max-width: 420px) {
-  :is(.online-hub, .online-waiting, .online-join) .online-head { gap: 6px; }
-  :is(.online-hub, .online-waiting, .online-join) .online-brand { max-width: 64px; }
+/* THE LOBBY IS A SUBMENU LIKE PLAY AND PRACTICE (2026-12-21; owner, 2026-10-23: "every menu below
+   the main one reads as one family"): the same dark-glass panel, the title on its centre line with
+   an equal cell either side, and the corner mark instead of one squeezed into the header.
+   On a phone the glass reaches 8px past the column instead of eating into it, so the match rows keep
+   the exact width their names were measured for (your-matches-grid). The margin is the corner
+   mark's own clearance, above and below: a long list starts under the mark, and a short panel stays
+   on the screen's centre. */
+:is(.online-hub, .online-waiting, .online-join) .online-inner {
+  box-sizing: border-box;
+  margin-block: var(--window-top-clear, 0px);
+  padding: 14px 16px 18px;
+  background: var(--dark-glass);
+  -webkit-backdrop-filter: var(--dark-glass-blur);
+  backdrop-filter: var(--dark-glass-blur);
+  border-radius: 15px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
 }
+@media (max-width: 451px) {
+  :is(.online-hub, .online-waiting, .online-join) .online-inner { width: calc(100% - 16px); padding-inline: 8px; }
+}
+:is(.online-hub, .online-waiting, .online-join) .online-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+}
+:is(.online-hub, .online-waiting, .online-join) :is(.online-head h2, .online-notice, .online-inner > .muted) { text-align: center; text-wrap: balance; }
+/* A card inside the panel is a part of it, not a second pane of glass on the first. */
+.online-hub .online-inner > .online-card { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; padding: 0; }
 .online-section {
   margin: 0.4rem 0 0;
   font-size: 0.95rem;
@@ -396,14 +418,17 @@
 }
 .online-field input,
 .online-link-block input {
-  min-height: 44px;
+  /* The game's own type and glass (2026-12-21): the field fell back to the system's Arial on the one
+     leftover green fill in the lobby. A well in the panel, on the keys' height and corner. */
+  min-height: 50px;
+  font: inherit;
   font-size: 1.1rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  padding: 0.45rem 0.7rem;
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-  background: #141814;
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgba(8, 10, 10, .5);
   color: inherit;
 }
 .online-confirm {

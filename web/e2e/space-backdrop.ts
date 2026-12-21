@@ -154,6 +154,20 @@ try {
   assert(third > SHOWN_MIN, `the stars show behind PLAY opened a second time (${third} bright pixels)`);
   pass('PLAY opened a second time: no copy, the stars show', `${third} bright pixels`);
 
+  // 4. ONE SKY, ONE GROUND on every screen before a match (2026-12-21): Practice used to lose the
+  // stars and sit on a greyer page, and Play online on a third shade of its own.
+  const ground = () => page.evaluate(() => {
+    const own = [...document.querySelectorAll<HTMLElement>('#menu, #play-menu, #levels, #online-hub')].filter((e) => !e.hidden && e.checkVisibility());
+    return { stars: (window as any).__severgrow.space()?.visible === true, page: getComputedStyle(document.getElementById('texture')!).backgroundColor, own: own.map((e) => getComputedStyle(e).backgroundColor) };
+  });
+  await tap(page, '#menu-new');
+  await page.waitForSelector('#levels:not([hidden])');
+  await page.waitForTimeout(900);
+  assert.deepEqual(await ground(), { stars: true, page: 'rgb(14, 15, 16)', own: ['rgba(0, 0, 0, 0)'] }, 'Practice stands on the same sky as PLAY');
+  const practice = await shownStars(page);
+  assert(practice > SHOWN_MIN, `the stars show behind Practice (${practice} bright pixels)`);
+  pass('Practice keeps the stars and the ground of PLAY', `${practice} bright pixels`);
+
   // WebKit reports a ResizeObserver notice that is not a page fault (see back-gesture.ts).
   assert.deepEqual(errors.filter((e) => !(ENGINE === 'webkit' && /ResizeObserver loop completed with undelivered notifications/.test(e))), [], 'no page errors');
   pass('no page errors');

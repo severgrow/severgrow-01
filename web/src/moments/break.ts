@@ -83,7 +83,7 @@ const turned = (d: Direction, by: number): Direction =>
   ({ x: d.x * Math.cos(by) - d.y * Math.sin(by), y: d.x * Math.sin(by) + d.y * Math.cos(by) });
 
 /** One piece of `set`, thrown from (x, y) along `to` (board units to a neighbouring hex's centre). */
-const piece = (set: TerritoryId, x: number, y: number, to: Direction, i: number, near: boolean, ms: number, delay: number): FeelParticle => {
+const piece = (set: TerritoryId, x: number, y: number, to: Direction, i: number, near: boolean, ms: number, delay: number, big = 1): FeelParticle => {
   const s = SKIN_FEEL[set];
   const nature = natureOf(set);
   const z = near ? 0.8 : 1.12;
@@ -99,7 +99,7 @@ const piece = (set: TerritoryId, x: number, y: number, to: Direction, i: number,
     const carry = reach * thrown * (1 + 0.1 * after) * (1 - nature.pull * after);
     const px = to.x * carry + side * s.sway * Math.sin(after * Math.PI * 1.5);
     const py = to.y * carry * nature.flat - nature.drift * z * after;
-    const size = (g0 + (g1 - g0) * t) * z * BREAK_SIZE * (nature.size ?? 1);
+    const size = (g0 + (g1 - g0) * t) * z * BREAK_SIZE * (nature.size ?? 1) * big;
     const flat = s.flips ? Math.max(0.18, Math.abs(Math.cos(t * Math.PI * s.flips + i))) : 1;
     const opacity = t === 0 || t === 1 ? 0 : t >= 0.8 ? r2(peak * 0.55) : peak;
     return {
@@ -146,10 +146,10 @@ export const BLAST_GLOWS = 6;
  * to one side, the second nearer and to the other. The land is thrown outward, each tile as what it
  * is. Far first.
  */
-export const blastPieces = (set: TerritoryId, x: number, y: number, away: Direction, f: number, n = 2): FeelParticle[] => {
+export const blastPieces = (set: TerritoryId, x: number, y: number, away: Direction, f: number, n = 2, big = 1): FeelParticle[] => {
   const ms = natureOf(set).ms * f;
-  const out = [piece(set, x, y, turned(away, -0.2), 0, false, ms, 0)];
-  if (n >= 2) out.push(piece(set, x, y, turned(away, 0.32), 1, true, ms, 24 * f));
+  const out = [piece(set, x, y, turned(away, -0.2), 0, false, ms, 0, big)];
+  if (n >= 2) out.push(piece(set, x, y, turned(away, 0.32), 1, true, ms, 24 * f, big));
   return n >= 1 ? out : [];
 };
 
@@ -162,6 +162,10 @@ export const CUT_PIECES = 10;
 /** A cut-off tile's piece lives this share of a Bomb's: about as long as the mote it replaces. */
 export const CUT_LIFE = 0.7;
 export const CUT_PIECES_MINE = 6;
+/** From this many tiles a cut is a big one: the same few pieces are drawn larger (no more of them, so
+ *  no more work), and the cut speaks twice (mount.ts). */
+export const CUT_BIG = 5;
+export const CUT_BIG_SIZE = 1.35;
 /**
  * THE CUT: each cut-off `set` tile lets go of its own material as it falls, thrown AWAY from the cut
  * (`away`: from the cut toward this tile, one hex step long), `delay` ms after the cut starts. Two
@@ -173,7 +177,8 @@ export const cutPieces = (
 ): FeelParticle[] => {
   const first = [...tiles].sort((a, b) => a.delay - b.delay).slice(0, cap);
   const per = first.length * 2 <= cap ? 2 : 1;
-  return first.flatMap((t) => blastPieces(set, t.x, t.y, t.away, f * CUT_LIFE, per).map((p) => ({ ...p, delay: t.delay + p.delay })));
+  const big = tiles.length >= CUT_BIG ? CUT_BIG_SIZE : 1;
+  return first.flatMap((t) => blastPieces(set, t.x, t.y, t.away, f * CUT_LIFE, per, big).map((p) => ({ ...p, delay: t.delay + p.delay })));
 };
 
 /**

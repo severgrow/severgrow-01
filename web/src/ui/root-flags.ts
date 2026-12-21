@@ -15,10 +15,9 @@ export const ROOT_FLAGS: Readonly<Record<string, () => boolean>> = Object.freeze
   'has-gameover': () => shown('gameover'),
   'has-sheet-profile': () => shown('sheet-profile'),
   'has-install-prompt': () => shown('install-prompt'),
-  'has-online-screen': () =>
-    ['online-world-screen', 'online-hub', 'online-waiting', 'online-join'].some(
-      (id) => shown(id) && document.getElementById(id)!.getAttribute('aria-hidden') !== 'true',
-    ),
+  // The Planet carries its own mark in its own header; every other screen wears the corner's.
+  'has-planet-screen': () =>
+    shown('online-world-screen') && document.getElementById('online-world-screen')!.getAttribute('aria-hidden') !== 'true',
 });
 
 function shown(id: string): boolean {

@@ -18,7 +18,7 @@ import { accentFor } from '../ui/skin-accent.js';
 import type { AccentKind } from '../ui/skin-accent.js';
 import { ensureFeelStyle, paintFeelGradients } from '../ui/skin-feel.js';
 import { SKIN_INK } from '../ui/skin-ink.js';
-import { BLAST_GLOWS, BLAST_PIECES, CUT_PIECES, CUT_PIECES_MINE, FINISH_PIECES, blastPieces, breakGlow, breakGlowId, breakPieces, breakTint, cutPieces } from './break.js';
+import { BLAST_GLOWS, BLAST_PIECES, CUT_BIG, CUT_PIECES, CUT_PIECES_MINE, FINISH_PIECES, blastPieces, breakGlow, breakGlowId, breakPieces, breakTint, cutPieces } from './break.js';
 import type { Direction } from './break.js';
 import { CLOSING_PIECES, closingPieces, closingVeil, VEIL_INK, veilPath, veilStops } from './closing.js';
 import type { ClosingBeats } from './closing.js';
@@ -44,8 +44,8 @@ export type MomentsHooks = {
   timeScale: () => number;
   /** The board's two sides: [yours, the opponent's]. */
   sides?: () => readonly [TerritoryId, TerritoryId];
-  /** The sound engine's accent (ui/sound.ts), `delay` in seconds. */
-  accent: (kind: AccentKind, delay: number) => void;
+  /** The sound engine's accent (ui/sound.ts), `delay` in seconds; `low` is its deeper second voice. */
+  accent: (kind: AccentKind, delay: number, low?: boolean) => void;
   /** The board's shared particle budget (ui/effects.ts). */
   budget: Budget;
   /** Defines what the pieces and the glow are filled with (tests pass a stand-in). */
@@ -78,7 +78,7 @@ type CardParts = {
   layer: (card: HTMLElement) => { fx: Element; x: number; y: number; clear: () => void } | null;
 };
 /** The burst's pieces are drawn this much bigger than on the board: the card is read from further off. */
-const CARD_SCALE = 1.4;
+const CARD_SCALE = 1.75;
 const CARD: CardParts = {
   ink: (card, ink) => card.style.setProperty('--go-ink', ink),
   cells: (card) => [...card.querySelectorAll<SVGPathElement>('.go-harvest-svg .hv-you > path')],
@@ -338,6 +338,10 @@ export const mountMoments = (hooks: MomentsHooks) => {
      * lets go of its set's material, thrown away from the cut. Answers true when it drew (the caller
      * then leaves its grey motes out: this takes their place, it is not added to them); false where
      * the switch is off, with Reduce motion, or with `draw` false (Effects Low).
+     *
+     * It is heard as what it is too: under the cut's own snap the set speaks once as its first tile
+     * falls, and a big cut (CUT_BIG) once more, lower, halfway through. My own loss is only the low
+     * voice: calm, never a reward.
      */
     cutBreak(origin: string, tiles: readonly { key: string; delayMs: number }[], mine: boolean, draw = true): boolean {
       if (!on() || !draw || !tiles.length || !(hooks.motion() > 0)) return false;
@@ -351,6 +355,9 @@ export const mountMoments = (hooks: MomentsHooks) => {
         const far = Math.hypot(x - from.x, y - from.y) || 1;
         return { x, y, away: { x: ((x - from.x) / far) * step, y: ((y - from.y) / far) * step }, delay: t.delayMs };
       }), hooks.timeScale(), mine ? CUT_PIECES_MINE : CUT_PIECES);
+      const falls = tiles.map((t) => t.delayMs).sort((p, q) => p - q);
+      hooks.accent(accentFor(set), falls[0]! / 1000, mine);
+      if (!mine && falls.length >= CUT_BIG) hooks.accent(accentFor(set), falls[falls.length >> 1]! / 1000 + 0.09, true);
       // made after the cut's own first frame (its heaviest); no piece is due before its tile falls
       later(() => {
         paint(fx, set);
@@ -389,6 +396,9 @@ export const mountMoments = (hooks: MomentsHooks) => {
         const plan = cardBurst(set, layer.x, layer.y, f);
         let alive = hooks.budget.take(plan.length);
         if (!alive) { layer.clear(); return; }
+        // the set signs the win: its own voice as the burst leaves the title, then lower as it opens
+        hooks.accent(accentFor(set), (CARD_BURST_AT_MS * f) / 1000);
+        hooks.accent(accentFor(set), (CARD_BURST_AT_MS * f) / 1000 + 0.16, true);
         for (const p of plan.slice(0, alive)) {
           play(make('path', { d: p.d, class: 'skin-feel', fill: p.fill }, layer.fx),
             p.frames, { duration: p.ms, delay: CARD_BURST_AT_MS * f + p.delay, easing: p.easing }, () => {

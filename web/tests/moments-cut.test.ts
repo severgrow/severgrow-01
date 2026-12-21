@@ -6,7 +6,7 @@
 // real browser are web/e2e/moments-film.ts's and web/e2e/motion-cost.ts's job.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BLAST_PIECES, CUT_PIECES, CUT_PIECES_MINE, POINTY_DIRECTIONS, cutPieces } from '../src/moments/break.js';
+import { BLAST_PIECES, CUT_BIG, CUT_BIG_SIZE, CUT_PIECES, CUT_PIECES_MINE, POINTY_DIRECTIONS, cutPieces } from '../src/moments/break.js';
 import { mountMoments } from '../src/moments/mount.js';
 import { TERRITORY_IDS } from '../src/ui/forestAsh.js';
 import type { TerritoryId } from '../src/ui/forestAsh.js';
@@ -62,6 +62,13 @@ describe('a cut-off tile lets go of its own material', () => {
     }
   });
 
+  it('a big cut draws the same few pieces larger, never more of them', () => {
+    const size = (tiles: number) => Math.max(...cutPieces('forest', row(tiles), 1).flatMap((p) => p.frames.map((k) => Number(/scale\([\d.]+,([\d.]+)\)/.exec(String(k.transform))![1]))));
+    expect(size(CUT_BIG) / size(CUT_BIG - 1)).toBeCloseTo(CUT_BIG_SIZE, 1);
+    expect(size(30)).toBeCloseTo(size(CUT_BIG), 5);
+    expect(cutPieces('forest', row(30), 1).length).toBe(CUT_PIECES);
+  });
+
   it('my own loss is quieter: a smaller cap', () => {
     expect(CUT_PIECES_MINE).toBeLessThan(CUT_PIECES);
     expect(cutPieces('sakura', row(40), 1, CUT_PIECES_MINE).length).toBe(CUT_PIECES_MINE);
@@ -72,7 +79,7 @@ type Fake = { tag: string; attrs: Record<string, string | number>; removed: bool
 const KEYS: Record<string, { x: number; y: number }> = { '0,0': { x: 100, y: 100 }, '1,0': { x: 152, y: 100 }, '2,0': { x: 204, y: 100 }, '3,0': { x: 256, y: 100 } };
 const rig = (o: { on?: boolean; motion?: number; budget?: number; sides?: readonly [TerritoryId, TerritoryId] } = {}) => {
   const made: Fake[] = [];
-  const accents: string[] = [];
+  const accents: { kind: string; at: number; low: boolean }[] = [];
   let left = o.budget ?? 60;
   const budget = {
     take: (n: number) => { const k = Math.max(0, Math.min(n, left)); left -= k; return k; },
@@ -86,7 +93,7 @@ const rig = (o: { on?: boolean; motion?: number; budget?: number; sides?: readon
     motion: () => o.motion ?? 1,
     timeScale: () => 1,
     sides: () => o.sides ?? ['sakura', 'ash'],
-    accent: (kind) => { accents.push(kind); },
+    accent: (kind, at, low = false) => { accents.push({ kind, at, low }); },
     budget,
     paint: () => undefined,
     root: () => null,
@@ -127,8 +134,23 @@ describe('the Cut on the board', () => {
       expect(Number(n.options.delay)).toBeGreaterThanOrEqual(300);
     }
     expect(r.left()).toBe(54);
-    // the Cut has its own sounds (the snap, the chain's pops): no set accent on top
-    expect(r.accents).toEqual([]);
+    // the set speaks once under the cut's own snap, as its first tile falls
+    expect(r.accents).toEqual([{ kind: 'crackle', at: 0.3, low: false }]);
+  });
+
+  it('a big cut speaks twice, the second time lower; my own loss once, low', () => {
+    const big = Array.from({ length: CUT_BIG }, (_, i) => ({ key: `${i + 1},0`, delayMs: 300 + 100 * i }));
+    const theirs = rig({ sides: ['sakura', 'ash'] });
+    theirs.moments.cutBreak('0,0', big, false);
+    expect(theirs.accents.map((a) => a.low)).toEqual([false, true]);
+    expect(theirs.accents[1]!.at).toBeGreaterThan(theirs.accents[0]!.at);
+    const mine = rig({ sides: ['void', 'ash'] });
+    mine.moments.cutBreak('0,0', big, true);
+    expect(mine.accents).toEqual([{ kind: 'chime', at: 0.3, low: true }]);
+    // nothing is heard where nothing is drawn: the old cut has its own sounds
+    const off = rig({ on: false });
+    off.moments.cutBreak('0,0', big, false);
+    expect(off.accents).toEqual([]);
   });
 
   it('MY tiles cut: my set\'s material, under the quieter cap', () => {

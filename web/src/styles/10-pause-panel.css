@@ -128,7 +128,7 @@
 #sheet-menu .gm-readout {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 14px;
   padding: 12px 0 12px;
 }
 #sheet-menu .gm-readout[hidden] {
@@ -138,6 +138,8 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: center;
+  width: min(100%, 232px);
+  margin-inline: auto;
   /* 14px either side of where the 1px rule sat = 29px between the two halves. */
   column-gap: 29px;
 }
@@ -146,16 +148,18 @@
   grid-row: 1;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+  /* The figure stands centred over its own word, and the two halves are equal, so the pair hangs on
+     the panel's centre line with the title (they used to lean on the middle and sit off it). */
+  align-items: center;
+  gap: 6px;
 }
 #sheet-menu .gm-bot {
   grid-column: 2;
   grid-row: 1;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
 }
 #sheet-menu .gm-scores b {
   font-size: 1.6rem;
@@ -432,6 +436,8 @@
   }
   #sheet-menu .gm-scores {
     grid-template-columns: auto auto;
+    width: auto;
+    margin-inline: 0;
     column-gap: 12px;
   }
   #sheet-menu .gm-scores b {

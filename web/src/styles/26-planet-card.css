@@ -398,6 +398,13 @@
   padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
 }
 #go-result-pane[hidden] { display: none; }
+/* ONE SET OF WORDS AT A TIME (2026-12-21): the card's title and its foot keys stuck out above and
+   below this window, cut through the middle of the letters. While it is open the card keeps only its
+   planet behind the glass; the words come back as the window leaves. */
+#gameover .go-card > :not(#go-world) { transition: opacity 160ms ease-out; }
+#gameover[data-result-open] .go-card > :not(#go-world) { opacity: 0 !important; }
+.reduce-motion #gameover .go-card > :not(#go-world) { transition: none; }
+@media (prefers-reduced-motion: reduce) { #gameover .go-card > :not(#go-world) { transition: none; } }
 .go-result-scrim {
   position: absolute;
   inset: 0;
@@ -408,7 +415,8 @@
   width: min(440px, 100%);
   max-height: 100%;
   overflow-y: auto;
-  padding: 6px 18px 14px;
+  --side: 18px;
+  padding: 6px var(--side) 14px;
   border-radius: 15px;
   /* Denser than the shared glass (polish, 2026-12-15): this window sits on the finish card itself,
      and through 42% the card's big title and score showed through behind the sheet's own words. */
@@ -428,8 +436,14 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  background: color-mix(in srgb, #0e0f10 78%, transparent);
+  /* The window's own glass while nothing is under it (ui/sheet-head-glass.ts): a tint here drew a
+     lighter band across the top of the window. */
 }
+.go-result-sheet[data-under='1'] .go-result-head {
+  margin-inline: calc(var(--side) * -1);
+  background: rgba(8, 10, 10, 0.92);
+}
+.go-result-sheet[data-under='1'] .go-result-head .icon-only { right: var(--side); }
 .go-result-head h2 {
   margin: 0;
   padding-inline: 44px;
@@ -546,7 +560,7 @@
 .go-result-keys .btn:active { background: color-mix(in srgb, var(--fu-cream) 13%, transparent); }
 .go-result-keys .btn:focus-visible { outline: 2px solid var(--fu-cream); outline-offset: 2px; }
 @media (max-height: 660px) {
-  .go-result-sheet { padding: 2px 12px 10px; }
+  .go-result-sheet { --side: 12px; padding-block: 2px 10px; }
   .go-result-board { width: min(128px, 44%); }
   .go-result-score { font-size: 1.6rem; }
 }
@@ -557,7 +571,7 @@
   .go-result-board { grid-column: 1; grid-row: 1 / span 7; align-self: start; width: min(256px, 100%); }
   .go-result-reason, .go-result-line, .go-result-body .highlights, .go-result-body .go-tip { grid-column: 2; text-align: left; }
   .go-result-body .go-tip { justify-items: start; margin-inline: 0; }
-  .go-result-body .go-tip-k::before { display: none; }
+  .go-result-body .go-tip-k:is(::before, ::after) { display: none; }
   .go-result-reason { margin-inline: 0; }
   .go-result-score { justify-content: flex-start; }
   .go-result-keys { grid-column: 1 / -1; }

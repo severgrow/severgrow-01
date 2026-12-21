@@ -19,7 +19,7 @@ import { LIMITER, busGains } from '../logic/audio.js';
 import type { Mix } from '../logic/audio.js';
 import type { Effects } from '../logic/settings.js';
 import { BANK_BASE, BANK_RATE, PRIME_KEY, SoundBank, cueSpec, sampleKey } from './sound-bank.js';
-import { ACCENT_GAIN, renderAccent } from './skin-accent.js';
+import { ACCENT_GAIN, ACCENT_LOW, renderAccent } from './skin-accent.js';
 import type { AccentKind } from './skin-accent.js';
 import type { PaletteName, PlayOpts, RecordedFx } from './recorded.js';
 import type { BankStats, SampleDesc, Wave } from './sound-bank.js';
@@ -985,8 +985,9 @@ export class Sound {
    * A SET'S ACCENT (skins, ui/skin-feel.ts): a very quiet voice under a growing tile's landing, with
    * the recordings or without. A decoration: Effects Low, Reduce motion, sound off and a hidden tab
    * drop it. At most two sound at once, and they never take a voice from the game's own cues.
+   * `low` plays it a fourth down (the bigger moments' second voice): the pitched ones stay in key.
    */
-  accent(kind: AccentKind, delay = 0) {
+  accent(kind: AccentKind, delay = 0, low = false) {
     const ctx = this.ctx;
     const sfx = this.sfx;
     if (!ctx || !sfx || !this.allowed('accent')) return;
@@ -1003,13 +1004,16 @@ export class Sound {
     const t0 = now + Math.max(0, delay);
     const src = ctx.createBufferSource();
     src.buffer = buffer;
+    const rate = low ? ACCENT_LOW : 1;
+    src.playbackRate.value = rate;
     const g = ctx.createGain();
     g.gain.value = ACCENT_GAIN;
     src.connect(g).connect(sfx);
     src.start(t0);
-    src.stop(t0 + buffer.duration + 0.01);
-    this.accentEnds.push(t0 + buffer.duration);
-    const entry = { cue: 'accent', layer: kind, variant: 0, rate: 1, gain: ACCENT_GAIN, voices: 1, at: now };
+    const ends = t0 + buffer.duration / rate;
+    src.stop(ends + 0.01);
+    this.accentEnds.push(ends);
+    const entry = { cue: 'accent', layer: kind, variant: 0, rate, gain: ACCENT_GAIN, voices: 1, at: now };
     this.cueLog.push(entry);
     if (this.cueLog.length > 200) this.cueLog.splice(0, this.cueLog.length - 200);
     this.onCue?.(entry);

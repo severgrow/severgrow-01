@@ -16,8 +16,8 @@ import type { FeelParticle } from '../ui/skin-feel.js';
 import { breakPieces } from './break.js';
 import type { Direction } from './break.js';
 
-/** The most pieces the title's burst makes: fewer than one Bomb's break. */
-export const CARD_PIECES = 10;
+/** The pieces the title's burst makes: one Bomb's break, the game's own full measure. */
+export const CARD_PIECES = 12;
 /** The whole wave on the stamp is over by here at Normal speed, however big the land. */
 export const CARD_WAVE_MS = 900;
 /** The burst leaves the title this long after the card appears (the title has arrived by then). */

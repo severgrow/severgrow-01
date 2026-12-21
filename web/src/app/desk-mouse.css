@@ -61,6 +61,7 @@ html.v075 { --lk-warm: inset 0 0 0 999px rgba(var(--lk-light), .07); }
   transition: opacity var(--ix-close) var(--ix-ease-close), translate var(--ix-close) var(--ix-ease-close), visibility 0s linear var(--ix-close);
 }
 #desk-tip[data-side='above'] { translate: 0 -4px; }
+#desk-tip[data-side='right'] { translate: -4px 0; }
 #desk-tip[data-on] {
   opacity: 1;
   visibility: visible;

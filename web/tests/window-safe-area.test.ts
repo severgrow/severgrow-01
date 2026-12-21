@@ -58,8 +58,8 @@ describe('a window never grows under the notch', () => {
   it('while the corner logo shows, a window stops below it (the logo is drawn above every window)', () => {
     const branding = files.find((f) => f.path === 'player/branding.css')!.text;
     expect(branding).toContain('html.futa04-branding.brand-mark {\n  --window-top-clear: calc(var(--futasaku-logo-top, 16px) + var(--futasaku-logo-height, 22px) + 8px);\n}');
-    // ...and only while it shows: these two screens hide the mark.
-    expect(branding).toMatch(/\.brand-mark\.has-online-screen,\s*html\.futa04-branding\.brand-mark\.has-install-prompt \{ --window-top-clear: 0px; \}/);
+    // ...and only while it shows: the Planet (its own header mark) and the install invitation hide it.
+    expect(branding).toMatch(/\.brand-mark\.has-planet-screen,\s*html\.futa04-branding\.brand-mark\.has-install-prompt \{ --window-top-clear: 0px; \}/);
   });
 
   it('a sheet\'s title bar, where its Close key lives, stays put while the sheet scrolls', () => {

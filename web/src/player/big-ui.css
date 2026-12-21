@@ -3,6 +3,7 @@
 html[data-big-ui] :is(.menu-inner, .levels-inner, .sheet, #gameover .go-card) {
   zoom: var(--big-ui);
 }
+html[data-big-ui] :is(.online-hub, .online-waiting, .online-join) .online-inner { zoom: var(--big-ui); }
 /* CSS zoom multiplies viewport units as well (86dvh at 1.44 drew 1783px on a 1440px screen), so each
    screen-height cap a scaled surface uses is divided by the same factor: the sheets still stop at the
    window's edges and the result card is still exactly the screen's height. */

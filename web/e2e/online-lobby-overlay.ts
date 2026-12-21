@@ -8,12 +8,14 @@
 // For each of the three online submenu screens (#online-hub, #online-waiting, #online-join) and at
 // four viewports this spec asserts:
 //   1. the main menu is hidden and no menu element is the hit target over the screen,
-//   2. the screen is opaque, covers the viewport and sits above the menu in z-order,
+//   2. the screen stands on the page's one charcoal ground: its own (opaque) while the screen it grew
+//      out of is still folding, or bare over the star field once nothing is behind it (`.on-sky`,
+//      player/space-backdrop.ts; 2026-12-21). It covers the viewport and sits above the menu,
 //   3. exactly one online screen is a visible view at a time (a distinct view, not a layer),
-//   4. the header carries the small in-game wordmark (#online-brand, the #hud-brand asset) at the
-//      top-right — not a big wordmark — at the same small size the game HUD uses,
+//   4. the page's one small wordmark (#hud-brand) stands in the top-right corner, where every other
+//      screen has it, and never a big one,
 //   5. the screen title, back button, brand and the screen's controls never overlap each other,
-//   6. the online column matches #menu .menu-inner (same width, padding, rhythm and heading scale),
+//   6. the column is the submenus' dark glass panel (width, padding, rhythm and heading scale),
 //   7. every back button is >= 44px and returns where it should (join/waiting → hub, hub → menu).
 //
 // Runs against the live site by default. Two other modes:
@@ -187,6 +189,9 @@ const assertScreen = async (page: Page, screen: (typeof SCREENS)[number], vp: (t
       leaks,
       visibleScreens,
       bg: cs.backgroundColor,
+      onSky: el.classList.contains('on-sky'),
+      ground: getComputedStyle(document.getElementById('texture')!).backgroundColor,
+      stars: (window as unknown as { __severgrow?: { space?: () => { visible: boolean } | null } }).__severgrow?.space?.()?.visible === true,
       opacity: Number(cs.opacity),
       z: Number(cs.zIndex) || 0,
       w: rect.width,
@@ -199,40 +204,38 @@ const assertScreen = async (page: Page, screen: (typeof SCREENS)[number], vp: (t
   check(`[${tag}] ${screen}: main menu hidden`, shell.menuHidden, `hidden=${shell.menuHidden}`);
   check(`[${tag}] ${screen}: no menu pixels painted over the view`, shell.leaks === 0, `${shell.leaks} leak point(s)`);
   check(`[${tag}] ${screen}: exactly one online screen visible`, shell.visibleScreens.length === 1 && shell.visibleScreens[0] === screen, shell.visibleScreens.join(','));
-  const opaque = /^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(?:,\s*1\s*)?\)$/.test(shell.bg) && shell.opacity === 1;
-  check(`[${tag}] ${screen}: background is opaque`, opaque, `${shell.bg} opacity=${shell.opacity}`);
+  const CHARCOAL = 'rgb(14, 15, 16)';
+  const grounded = shell.opacity === 1 && (shell.onSky ? shell.stars && shell.ground === CHARCOAL : shell.bg === CHARCOAL);
+  check(`[${tag}] ${screen}: stands on the one charcoal ground, never on another screen`, grounded, `on-sky=${shell.onSky} stars=${shell.stars} own=${shell.bg} page=${shell.ground} opacity=${shell.opacity}`);
   check(`[${tag}] ${screen}: covers the viewport`, shell.w >= vp.width - 1 && shell.h >= vp.height - 1, `${Math.round(shell.w)}x${Math.round(shell.h)}`);
   check(`[${tag}] ${screen}: sits above the menu (z-order)`, shell.z > shell.menuZ, `screen z=${shell.z} menu z=${shell.menuZ}`);
 
-  // The header shows the small in-game wordmark (#hud-brand asset), top-right.
+  // The corner carries the page's one small wordmark.
   const brand = await page.evaluate(
     (id) => {
-      const el = document.getElementById('online-brand') as unknown as SVGSVGElement | null;
+      const el = document.getElementById('hud-brand') as unknown as SVGSVGElement | null;
       const screen = document.getElementById(id) as HTMLElement | null;
       if (!el || !screen) return null;
       const r = el.getBoundingClientRect();
-      const head = el.closest('.online-head') as HTMLElement | null;
-      const hr = head?.getBoundingClientRect();
+      const strays = screen.querySelectorAll('.online-brand').length;
       return {
         visible: r.width > 0 && r.height > 0,
         w: r.width,
         h: r.height,
         cx: r.x + r.width / 2,
-        inHead: !!head && !!screen.contains(head),
-        headRight: hr ? hr.right : 0,
-        headTop: hr ? hr.top : 0,
+        right: r.right,
+        strays,
         top: r.top,
-        src: el.querySelector('image')?.getAttribute('href') ?? '',
       };
     },
     screen,
   );
   check(`[${tag}] ${screen}: in-game brand mark present`, !!brand?.visible, brand ? `${Math.round(brand.w)}x${Math.round(brand.h)}` : 'missing');
   check(`[${tag}] ${screen}: brand is the small HUD-sized wordmark`, !!brand && brand.h >= 14 && brand.h <= 30, brand ? `h=${brand.h.toFixed(1)}` : 'missing');
-  check(`[${tag}] ${screen}: brand sits top-right of the header`, !!brand && brand.inHead && brand.cx > vp.width / 2 && brand.top <= brand.headTop + 44, brand ? `cx=${Math.round(brand.cx)} top=${Math.round(brand.top)}` : 'missing');
+  check(`[${tag}] ${screen}: brand sits in the page's top-right corner, once`, !!brand && brand.strays === 0 && vp.width - brand.right <= 40 && brand.top <= 44, brand ? `right gap=${Math.round(vp.width - brand.right)} top=${Math.round(brand.top)} strays=${brand.strays}` : 'missing');
   check(`[${tag}] ${screen}: no big wordmark in the header`, !(await page.locator(`#${screen} .title, #${screen} .logo`).count()), 'found .title/.logo');
 
-  // The online column matches #menu .menu-inner: same width, padding, rhythm and heading scale.
+  // The column is the submenus' dark glass panel: its width, padding, rhythm and heading scale.
   const col = await page.evaluate((id) => {
     const inner = document.querySelector(`#${id} .online-inner`) as HTMLElement | null;
     const h2 = document.querySelector(`#${id} .online-head h2`) as HTMLElement | null;
@@ -241,9 +244,9 @@ const assertScreen = async (page: Page, screen: (typeof SCREENS)[number], vp: (t
     const hcs = getComputedStyle(h2);
     return { width: inner.getBoundingClientRect().width, paddingTop: parseFloat(ics.paddingTop), gap: parseFloat(ics.rowGap || ics.gap || '0'), h2: parseFloat(hcs.fontSize) };
   }, screen);
-  const expectWidth = Math.min(420, vp.width - 32);
-  check(`[${tag}] ${screen}: column width matches the menu`, !!col && Math.abs(col.width - expectWidth) <= 2, col ? `${col.width.toFixed(1)} vs ${expectWidth}` : 'missing');
-  check(`[${tag}] ${screen}: column padding matches the menu`, !!col && Math.abs(col.paddingTop - 32) <= 1, col ? `padding-top=${col.paddingTop}` : 'missing');
+  const expectWidth = vp.width <= 451 ? vp.width - 16 : 420;
+  check(`[${tag}] ${screen}: panel width`, !!col && Math.abs(col.width - expectWidth) <= 2, col ? `${col.width.toFixed(1)} vs ${expectWidth}` : 'missing');
+  check(`[${tag}] ${screen}: panel padding`, !!col && Math.abs(col.paddingTop - 14) <= 1, col ? `padding-top=${col.paddingTop}` : 'missing');
   check(`[${tag}] ${screen}: column rhythm matches the menu`, !!col && Math.abs(col.gap - 14) <= 1, col ? `gap=${col.gap}` : 'missing');
   check(`[${tag}] ${screen}: heading uses the menu type scale`, !!col && Math.abs(col.h2 - 22.4) <= 1.2, col ? `h2=${col.h2}px` : 'missing');
 };
@@ -284,7 +287,7 @@ try {
         await a.page.waitForTimeout(400);
         await shoot(a.page, 'hub', vp.tag);
         await assertScreen(a.page, 'online-hub', vp);
-        await assertNoOverlap(a.page, vp.tag, 'hub', ['#online-back', '#online-brand', '#online-hub-title', '#online-create', '#online-find', '#online-join-open', '#online-matches-title']);
+        await assertNoOverlap(a.page, vp.tag, 'hub', ['#online-back', '#hud-brand', '#online-hub-title', '#online-create', '#online-find', '#online-join-open', '#online-matches-title']);
         await assertBack(a.page, vp.tag, '#online-back');
       }
       const waitingOpen = hubOpen && (await openWaiting(a.page).catch(() => false));
@@ -293,7 +296,7 @@ try {
         await a.page.waitForTimeout(400);
         await shoot(a.page, 'waiting', vp.tag);
         await assertScreen(a.page, 'online-waiting', vp);
-        await assertNoOverlap(a.page, vp.tag, 'waiting', ['#online-waiting-back', '#online-brand', '#online-waiting-title', '#online-invite-code', '#online-share', '#online-copy', '#online-cancel-match', '#online-waiting-expiry']);
+        await assertNoOverlap(a.page, vp.tag, 'waiting', ['#online-waiting-back', '#hud-brand', '#online-waiting-title', '#online-invite-code', '#online-share', '#online-copy', '#online-cancel-match', '#online-waiting-expiry']);
         await assertBack(a.page, vp.tag, '#online-waiting-back');
         // waiting → hub
         await a.page.click('#online-waiting-back');
@@ -324,7 +327,7 @@ try {
         await b.page.waitForTimeout(400);
         await shoot(b.page, 'join', vp.tag);
         await assertScreen(b.page, 'online-join', vp);
-        await assertNoOverlap(b.page, vp.tag, 'join', ['#online-join-back', '#online-brand', '#online-join-title', '#online-join-prompt', '#online-join-code', '#online-join-submit']);
+        await assertNoOverlap(b.page, vp.tag, 'join', ['#online-join-back', '#hud-brand', '#online-join-title', '#online-join-prompt', '#online-join-code', '#online-join-submit']);
         await assertBack(b.page, vp.tag, '#online-join-back');
         await b.page.click('#online-join-back');
         await b.page.waitForTimeout(200);

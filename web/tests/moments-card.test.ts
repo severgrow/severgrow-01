@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { applyAs, legalActions, newGame, viewFor } from '../../src/engine/index.js';
 import type { Action, Player, State } from '../../src/engine/index.js';
 import { harvestFigure, harvestSvg } from '../src/logic/harvest.js';
-import { CARD_PIECES, CARD_WAVE_MS, cardBurst, cardWave } from '../src/moments/card.js';
+import { CARD_BURST_AT_MS, CARD_PIECES, CARD_WAVE_MS, cardBurst, cardWave } from '../src/moments/card.js';
 import { BREAK_PIECES } from '../src/moments/break.js';
 import { mountMoments } from '../src/moments/mount.js';
 import { TERRITORY_IDS } from '../src/ui/forestAsh.js';
@@ -120,6 +120,7 @@ const rig = (o: { on?: boolean; motion?: number; budget?: number; sides?: readon
   const made: Fake[] = [];
   const lit: { index: number; frames: Keyframe[]; options: KeyframeAnimationOptions }[] = [];
   const inks: string[] = [];
+  const accents: { kind: string; at: number; low: boolean }[] = [];
   let layers = 0, cleared = 0;
   let left = o.budget ?? 60;
   const budget = {
@@ -132,7 +133,7 @@ const rig = (o: { on?: boolean; motion?: number; budget?: number; sides?: readon
     motion: () => o.motion ?? 1,
     timeScale: () => 1,
     sides: () => o.sides ?? ['sakura', 'ash'],
-    accent: () => undefined,
+    accent: (kind, at, low = false) => { accents.push({ kind, at, low }); },
     budget,
     paint: () => undefined,
     root: () => null,
@@ -156,7 +157,7 @@ const rig = (o: { on?: boolean; motion?: number; budget?: number; sides?: readon
       layer: () => (o.layer === false ? null : (layers++, { fx: {} as Element, x: 195, y: 90, clear: () => { cleared++; } })),
     },
   });
-  return { moments, made, lit, inks, left: () => left, layers: () => layers, cleared: () => cleared };
+  return { moments, made, lit, inks, accents, left: () => left, layers: () => layers, cleared: () => cleared };
 };
 const CELLS = [
   { q: 0, r: 0, owner: 0 as Player, joined: true, home: true },
@@ -176,6 +177,7 @@ describe('the card takes the win', () => {
       expect(r.made).toEqual([]);
       expect(r.lit).toEqual([]);
       expect(r.inks).toEqual([]);
+      expect(r.accents).toEqual([]);
       expect(r.layers()).toBe(0);
     }
   });
@@ -192,6 +194,9 @@ describe('the card takes the win', () => {
     expect(pieces.length).toBe(CARD_PIECES);
     for (const p of pieces) expect(String(p.attrs.fill)).toContain('sakura');
     expect(r.left()).toBe(60 - CARD_PIECES);
+    // my set signs it: its own voice as the burst leaves the title, then lower
+    expect(r.accents.map((a) => [a.kind, a.low])).toEqual([['pluck', false], ['pluck', true]]);
+    expect(r.accents[0]!.at).toBeCloseTo(CARD_BURST_AT_MS / 1000, 5);
   });
 
   it('the burst gives its pieces back and takes its layer away when the last one ends: nothing is left on the card', async () => {

@@ -149,7 +149,7 @@ describe('the online lobby card is dark glass with no green frame (owner, 2026-1
   const html = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
   const lobby = lobbyUiSource();
   it('online-card wears --dark-glass with no border contour', () => {
-    const card = /\.online-card \{([^}]*)\}/.exec(online)?.[1] ?? '';
+    const card = /^\.online-card \{([^}]*)\}/m.exec(online)?.[1] ?? '';
     expect(card).toMatch(/background: var\(--dark-glass\);/);
     expect(card).toMatch(/backdrop-filter: var\(--dark-glass-blur\);/);
     expect(card).toMatch(/border-radius: 15px;/);

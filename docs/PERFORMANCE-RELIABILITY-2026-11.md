@@ -3522,3 +3522,27 @@ at the same step on b8a75f7e: not this work. Owed: the suite follows the key to 
 **Not measured.** The iPhone engine's cost (only the look and the clean-up, above). A real phone. A
 quiet machine: this one's own runs sit up to 25% apart, which is why 12 turn-about runs were taken.
 
+
+## 2026-12-21 (evening): one sky on every screen, bigger Cut pieces, a voice for the win
+
+**What changed.** The star field and its charcoal ground now stand behind Practice and the online
+screens too (they had lost the stars; `space-backdrop.ts` SCREENS, `.on-sky`). A big Cut (5 tiles or
+more) draws the same ten pieces 1.35 times larger; the winning card throws 12 pieces, not 10, drawn
+at 1.75 instead of 1.4; the Cut and the card each play one or two of the set's own baked accents.
+No new picture, download, loop or timer.
+
+**At rest** (futa05, /test/, 390x844 at 2x, 5 s on each screen, builds turn about, two runs a side):
+
+| screen | before | after |
+| --- | --- | --- |
+| Practice, main-thread work | 3.1, 2.9 ms/s | 2.9, 3.1 ms/s |
+| Play online, main-thread work | 1.8, 1.5 ms/s | 2.0, 1.5 ms/s |
+| layouts and style passes, both | 0 | 0 |
+
+**The finish and the Cut** (`motion-cost`, `/test/`, 4x CPU, turn about, 6 runs of each move a side,
+both moves together): 95th-percentile frame 50 → 50 ms, longest gap 200 (150-300) → 208 (133-283),
+longest task 188 (130-270) → 184 (109-266). Level.
+
+**The suite owed above is fixed:** `online-finish-parity` follows the fourth key to Your matches.
+**A note for whoever runs suites side by side:** three at once on four processors made
+`eight-details` read "map never arrived" (8 checks); alone it passes 92 of 92.

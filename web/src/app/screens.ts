@@ -547,18 +547,20 @@ export function mountScreens(app: ScreensHooks) {
    *   - the finish plate: its own mark (#go-brand), INSIDE the card at its top-left corner (owner
    *     feedback, 2026-11-11: "brand mark goes top-left, like in the game"), so the corner stands
    *     down and the plate never shows two marks;
-   *   - the online hub / waiting / join screens: their existing header mark (#online-brand).
+   *   - the Planet: its own header mark (#online-brand). The other online screens are submenus like
+   *     PLAY and Practice, so they wear the corner badge too (2026-12-21).
    * A sheet opened from the MAIN MENU changes nothing: the menu's big logo is still the screen's mark
    * (the sheet only veils it), so the badge does not appear and the screen never shows two.
    */
   function syncBrandMark() {
     if (!branding) return;
-    const online = ['online-hub', 'online-waiting', 'online-join', 'online-world-screen']
-      .some((id) => !!document.getElementById(id) && !document.getElementById(id)!.hidden);
+    // A surface folding back into its key is already gone: the menu under it has its own big logo.
+    const up = (id: string) => { const el = document.getElementById(id); return !!el && !el.hidden && el.dataset.ixState !== 'closing'; };
+    const planet = up('online-world-screen');
     const result = !$('gameover').hidden;
     const inMatch = !$('game').hidden;
-    const submenu = !$('levels').hidden || !$('play-menu').hidden;
-    branding.setBrandMark(!result && !online && (inMatch || submenu));
+    const submenu = ['levels', 'play-menu', 'online-hub', 'online-waiting', 'online-join'].some(up);
+    branding.setBrandMark(!result && !planet && (inMatch || submenu));
   }
   /**
    * `opener` is where the key that asked for this sheet was (`ui/key-grow.ts`): the sheet grows out
@@ -826,6 +828,6 @@ export function mountScreens(app: ScreensHooks) {
   return {
     TRAINING_REWARD_TICKET_KEY, closePlayMenu, openPlayMenu, syncMenuResume, layoutMenu, showScreen,
     syncResignMenu, syncTutorialChrome, syncVeil, sheet, closeAllSheets, writeDifficultyStep,
-    refillTicketShelf, warmTicketShelfAtBoot, renderLevelGrid,
+    refillTicketShelf, warmTicketShelfAtBoot, renderLevelGrid, syncBrandMark,
   };
 }

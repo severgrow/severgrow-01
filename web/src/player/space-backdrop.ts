@@ -31,11 +31,25 @@ export const SLIDE_MS = 20_000;
 /** The far star layer moves this share of the near one (the shader's own parallax). */
 const FAR = .35;
 
-/** The screens the stars show behind (the menu only until its planet is drawing). */
-const SCREENS = ['menu', 'play-menu', 'game'] as const;
+/**
+ * The screens the stars show behind (the menu only until its planet is drawing). EVERY menu screen
+ * (2026-12-21): Practice and the three online screens used to stand on the old lighter soil, so going
+ * PLAY -> Practice, or PLAY -> Play online, visibly lifted the room and put the stars out.
+ */
+const SCREENS = ['menu', 'play-menu', 'levels', 'campaign', 'online-hub', 'online-waiting', 'online-join', 'game'] as const;
+/** The screens that paint their own ground until the sky is behind them (`on-sky`, below). */
+const LOBBY = ['online-hub', 'online-waiting', 'online-join'] as const;
+/** What a lobby screen may never show through itself: another screen (owner, 2026-10-28). */
+const UNDER = ['menu', 'play-menu', 'levels', 'campaign', 'game'] as const;
 
 const CSS = `
-#texture:has(> #space-backdrop:not([hidden]):not(.in-game)) { background: #0e0f10; }
+/* One ground for every screen outside a match, the Planet's surround included: the sky's own charcoal,
+   with or without stars on it. */
+#texture:has(> #space-backdrop:not(.in-game)) { background: #0e0f10; }
+/* A lobby screen covers whatever is under it (online.css), in the same charcoal; it goes clear, so
+   the stars show, only while there is nothing under it but the sky. */
+html.space-backdrop :is(.online-hub, .online-waiting, .online-join) { background: #0e0f10; }
+html.space-backdrop :is(.online-hub, .online-waiting, .online-join).on-sky { background: none; }
 /* IN GAME the game's own background stays; the sky (black) and its stars lie over it at 35% (owner,
    2026-11-04: "still use background we have now, put the black and stars on top of existing one with
    like 35% opacity"). */
@@ -165,10 +179,17 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
     };
   };
   let size = '';
+  const lobby = LOBBY.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
+  const under = UNDER.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
   const wake = () => {
     root.classList.toggle('in-game', !!game && !game.hidden);
     const visible = seen();
     root.hidden = !visible;
+    const clear = under.every((el) => el.hidden);
+    for (const el of lobby) {
+      const sky = clear && !el.hidden;
+      if (el.classList.contains('on-sky') !== sky) el.classList.toggle('on-sky', sky);
+    }
     if (!visible || document.hidden || skies.some((sky) => sky.lost) || backdropHeld()) {
       // A hidden tab, another screen, or a veil over the whole page: the slide stops where it is and
       // resumes from there. (The veil's own backdrop-filter is what makes this matter: a blur over a

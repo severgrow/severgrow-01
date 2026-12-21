@@ -84,6 +84,7 @@ export type OnlineBootHooks = {
   readonly sound: Sound;
   readonly startCampaignLevel: (level: CampaignLevel) => void;
   readonly startGame: (seed: number, level?: BotLevel, watch?: { level: Level; pause: number; } | null, campaign?: CampaignLevel | null, difficulty?: DifficultyId | null, tutorial?: boolean, blitzStart?: { config: CampaignLevel["config"]; map: number; } | null) => Promise<void>;
+  readonly syncBrandMark: () => void;
   readonly syncResignMenu: () => void;
   readonly syncSessionFromOnline: (resetSelection?: boolean) => void;
   readonly syncTurnRim: () => void;
@@ -99,7 +100,7 @@ export function mountOnlineBoot(app: OnlineBootHooks) {
     animLog, announceTurn, armRevealWatchdog, board, campaignResume, caption, continueCampaignMatch,
     continueGame, displaySteps, look, onlineEntryIntent, openPastReplay, outcomeSteps,
     paintOnlineHudFromSession, pump, randomSeed, render, runStarterRitual, showScreen, sound,
-    startCampaignLevel, startGame, syncResignMenu, syncSessionFromOnline, syncTurnRim,
+    startCampaignLevel, startGame, syncBrandMark, syncResignMenu, syncSessionFromOnline, syncTurnRim,
     tearDownOnlineDuel, theirsDim, theme,
   } = app;
 
@@ -135,6 +136,7 @@ export function mountOnlineBoot(app: OnlineBootHooks) {
         const buzz = juicePlusOn() ? CUE_BUZZ[name] : undefined;
         if (buzz) vibrate(app.settings.vibration, buzz);
       },
+      onScreen: () => syncBrandMark(),
       showMenu: () => {
         leaveOnline();
         showScreen('menu');
