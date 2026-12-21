@@ -3547,3 +3547,11 @@ longest task 188 (130-270) → 184 (109-266). Level.
 **The suite owed above is fixed:** `online-finish-parity` follows the fourth key to Your matches.
 **A note for whoever runs suites side by side:** three at once on four processors made
 `eight-details` read "map never arrived" (8 checks); alone it passes 92 of 92.
+
+### The Planet's news line and chat writers (2026-12-21)
+
+Both are worked out when the bar or the chat paints anyway: no request, timer or loop was added.
+Measured with the line showing, three seconds at rest: 0 globe frames at 320 and 390 (Chromium) and
+390 (the iPhone engine); with the chat open and a message picked, 0 at every size. At 1440 the star
+field's own 20 fps drift runs until its 45 s rest, the same before and after (8-10 frames a second here
+on both builds, two runs each, turn about).
