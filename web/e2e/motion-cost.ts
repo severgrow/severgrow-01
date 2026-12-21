@@ -14,7 +14,19 @@ import { cutPosition } from './cut-positions.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
 
 const port = 4239;
-const server = await preview({ configFile: 'web/vite.config.ts', preview: { port, strictPort: true }, logLevel: 'silent' });
+// MOTION_ROUTE=/test/ measures the same build at its /test/ address, where the work kept off live is
+// on (the rebuilt Bomb and Blast, docs/MOMENTS.md). /test/... is served from the build's root, as
+// futasaku.com serves it.
+const route = process.env.MOTION_ROUTE === '/test/' ? '/test/' : '/';
+const server = await preview({ configFile: 'web/vite.config.ts', preview: { port, strictPort: true }, logLevel: 'silent', plugins: [{
+  name: 'serve-test-route',
+  configurePreviewServer(srv) {
+    srv.middlewares.use((req, _res, next) => {
+      if (req.url && /^\/test(\/|$)/.test(req.url)) req.url = req.url.replace(/^\/test/, '') || '/';
+      next();
+    });
+  },
+}] });
 const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox'] });
 
 const blastFixture = (): { state: State; blast: Action; bomb: Action; bloom: Action | undefined } => {
@@ -46,7 +58,7 @@ const measure = async (name: string, state: State, action: Action) => {
     localStorage.setItem('main2:severgrow.save.v7', save);
     localStorage.setItem('main2:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, autoSkip: false, reduceMotion: false, speed: 'normal', vibration: false }));
   }, positionSave({ state }));
-  await page.goto(`http://localhost:${port}/`);
+  await page.goto(`http://localhost:${port}${route}`);
   await resumeSavedGame(page);
   await page.waitForFunction(() => document.querySelectorAll('#board .hex-cell').length > 0);
   await page.waitForTimeout(1500);
@@ -96,7 +108,7 @@ try {
   );
   assert(results.every((r) => r.frames > 0), 'every move was measured');
   if (process.env.MOTION_OUT) writeFileSync(process.env.MOTION_OUT,JSON.stringify({
-    label:process.env.LABEL??'candidate',conditions:'390x844, CPU slowdown 4; frame opportunities measured by rAF, not physical display frames; serial runs',results,
+    label:process.env.LABEL??'candidate',route,conditions:'390x844, CPU slowdown 4; frame opportunities measured by rAF, not physical display frames; serial runs',results,
   },null,2));
   console.log('motion-cost: measured (report only)');
 } finally {

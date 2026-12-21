@@ -73,6 +73,20 @@ export type AmbientPulseOptions = {
   quiet?: boolean;
   /** The move's speed factor (main.ts `timeScale()`), so the pulse keeps pace with the board. */
   speed?: number;
+  /**
+   * The struck tile's own ink in place of the action's tone (the rebuilt Bomb, moments/break.ts
+   * `breakTint`): a low-alpha `rgba(r,g,b,.NN)` no stronger than a bloom ink. Anything else is
+   * ignored and the house tone stays. The colour is all it changes: the peak and the time are the
+   * action's own.
+   */
+  tint?: string | undefined;
+};
+
+/** A bloom-strength ink and nothing else: `rgba(r,g,b,.NN)` with an alpha of at most .32. */
+const INK = /^rgba\(\d{1,3},\d{1,3},\d{1,3},\.(\d\d)\)$/;
+const inkOr = (tint: string | undefined, house: string): string => {
+  const m = tint ? INK.exec(tint) : null;
+  return m && Number(m[1]) <= 32 ? tint! : house;
 };
 
 const unit = (n: number): number => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
@@ -90,7 +104,7 @@ export const ambientPulsePlan = (action: AmbientAction, o: AmbientPulseOptions =
   const raw = Number.isFinite(o.speed) && (o.speed as number) > 0 ? (o.speed as number) : 1;
   const speed = Math.min(AMBIENT_SPEED_BOUNDS.max, Math.max(AMBIENT_SPEED_BOUNDS.min, raw));
   const ms = Math.round(AMBIENT_ACTION_MS[action] * speed);
-  return { tone, tint: LIGHT_TONES[tone].bloom, peak, ms };
+  return { tone, tint: inkOr(o.tint, LIGHT_TONES[tone].bloom), peak, ms };
 };
 
 let layer: HTMLElement | null = null;

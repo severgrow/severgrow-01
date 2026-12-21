@@ -56,6 +56,22 @@ describe('the room light answers a big action in the action\'s own colour', () =
     }
   });
 
+  it('takes a struck set\'s own ink only when the caller hands it one (the rebuilt Bomb, moments/)', () => {
+    const house = ambientPulsePlan('bomb', { strength: 0.5 })!;
+    const set = ambientPulsePlan('bomb', { strength: 0.5, tint: 'rgba(168,115,240,.30)' })!;
+    expect(set.tint).toBe('rgba(168,115,240,.30)');
+    // only the colour changes: never brighter, never longer
+    expect(set.peak).toBe(house.peak);
+    expect(set.ms).toBe(house.ms);
+    expect(ambientPulsePlan('bomb', { tint: undefined })!.tint).toBe(LIGHT_TONES.amber.bloom);
+    // anything that is not a plain low-alpha ink is refused: the house light stays
+    for (const bad of ['red', 'rgba(1,2,3,.9)', 'url(x)', 'rgba(1,2,3,.30);x', ''])
+      expect(ambientPulsePlan('bomb', { tint: bad })!.tint, bad).toBe(LIGHT_TONES.amber.bloom);
+    // and Reduce motion or Effects Low still mean no pulse at all
+    expect(ambientPulsePlan('bomb', { tint: 'rgba(168,115,240,.30)', reduced: true })).toBeNull();
+    expect(ambientPulsePlan('bomb', { tint: 'rgba(168,115,240,.30)', quiet: true })).toBeNull();
+  });
+
   it('pulses for a set time, scaled by the move speed, and never brighter than the cap', () => {
     const normal = ambientPulsePlan('blast', { strength: 1 })!;
     expect(normal.ms).toBe(AMBIENT_ACTION_MS.blast);

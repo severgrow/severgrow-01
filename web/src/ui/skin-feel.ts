@@ -79,6 +79,10 @@ const SHAPES: Readonly<Record<Shape, (x: number, y: number) => string>> = {
   star: (x, y) => star(x, y, 6.5),
 };
 
+/** One particle of `set`'s own shape, drawn at (x, y). A break (moments/break.ts) throws the same
+ *  material a landing lifts, so a set has one. */
+export const feelShapePath = (set: TerritoryId, x: number, y: number): string => SHAPES[SKIN_FEEL[set].shape](x, y);
+
 /**
  * THE LIGHT ON A PARTICLE (owner, 2026-12-03: "a bit cheap and super flat 2d ... make it look more
  * like a modern game, cheaply"). No blur and no filter: each particle is filled with one of a few
@@ -188,6 +192,28 @@ export const SKIN_FEEL_CSS = `
 .l-fx > .skin-feel { transform-box: fill-box; transform-origin: center; pointer-events: none; stroke: none; }
 `;
 
+let styled = false;
+/** The particles' one style rule, added to the page the first time one is drawn. */
+export const ensureFeelStyle = (): void => {
+  if (styled || typeof document === 'undefined') return;
+  styled = true;
+  const sheet = document.createElement('style');
+  sheet.id = 'skin-feel-css';
+  sheet.textContent = SKIN_FEEL_CSS;
+  document.head.append(sheet);
+};
+/** The set's gradients, defined once in the board's own <defs> (a new board gets them again). */
+export const paintFeelGradients = (fx: Element, set: TerritoryId): void => {
+  const svg = (fx as SVGElement).ownerSVGElement;
+  if (!svg || typeof svg.querySelector !== 'function') return;
+  if (svg.querySelector(`#${feelGradientId(set, 0)}`)) return;
+  const defs = svg.querySelector('defs') ?? el('defs', {}, svg);
+  for (const g of feelGradients(set)) {
+    const grad = el('radialGradient', { id: g.id, cx: g.cx, cy: g.cy, r: g.r, fx: g.fx, fy: g.fy }, defs);
+    for (const [offset, colour, opacity] of g.stops) el('stop', { offset, 'stop-color': colour, 'stop-opacity': opacity }, grad);
+  }
+};
+
 type Budget = { take(n: number): number; free(n: number): void };
 export type SkinFeelHooks = {
   /** The board's effects layer. */
@@ -215,26 +241,8 @@ export const mountSkinFeel = (hooks: SkinFeelHooks) => {
   const skinsOn = hooks.skinsOn ?? skinPickerVisible;
   const sides = hooks.sides ?? faSides;
   const make = hooks.make ?? ((tag, attrs, parent) => el(tag, attrs, parent));
-  let styled = false;
-  const style = () => {
-    if (styled || typeof document === 'undefined') return;
-    styled = true;
-    const sheet = document.createElement('style');
-    sheet.id = 'skin-feel-css';
-    sheet.textContent = SKIN_FEEL_CSS;
-    document.head.append(sheet);
-  };
-  /** The set's gradients, defined once in the board's own <defs> (a new board gets them again). */
-  const paint = (fx: Element, set: TerritoryId) => {
-    const svg = (fx as SVGElement).ownerSVGElement;
-    if (!svg || typeof svg.querySelector !== 'function') return;
-    if (svg.querySelector(`#${feelGradientId(set, 0)}`)) return;
-    const defs = svg.querySelector('defs') ?? el('defs', {}, svg);
-    for (const g of feelGradients(set)) {
-      const grad = el('radialGradient', { id: g.id, cx: g.cx, cy: g.cy, r: g.r, fx: g.fx, fy: g.fy }, defs);
-      for (const [offset, colour, opacity] of g.stops) el('stop', { offset, 'stop-color': colour, 'stop-opacity': opacity }, grad);
-    }
-  };
+  const style = ensureFeelStyle;
+  const paint = paintFeelGradients;
   return {
     /**
      * A tile of your side (`mine`) or the opponent's lands on `key`, `delayMs` from now. `draw` false

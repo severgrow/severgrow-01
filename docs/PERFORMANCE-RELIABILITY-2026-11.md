@@ -3396,3 +3396,46 @@ The pattern worth keeping: a check never pauses "long enough". It waits for the 
 animation's own end, a box that has stopped moving, the fade's own clock), with an upper limit that
 still fails when the thing never comes.
 
+
+## 2026-12-21: the big moments break as what they are (test path only, measured)
+
+**What changed.** Behind `momentsOn()` (on for /test, off on the live path; docs/MOMENTS.md): a Bomb
+throws 12 pieces of the struck tile's own material where it used to throw 12 of its 18 sparks, a
+Blast throws each destroyed tile's material (18 pieces at most) in place of one grey mote a tile, and
+the winning finish lifts one piece from each of the winner's tiles (24 at most) in place of 36 sparks.
+An emptied hex keeps one soft glow (a circle, opacity only; six at most for a Blast). Every piece is
+one SVG path with one Web Animation, removed when it ends and counted against the board's shared
+60-particle budget. No loop, timer, frame callback, blur or filter; nothing is left at rest.
+
+**How it was measured.** `motion-cost` plays its effects on the root path, where the switch is off,
+so it gained `MOTION_ROUTE=/test/` (the preview serves the same build at that address and the page
+then runs its test-only code). The build before this work (7c217753) and this one, futa04 builds,
+390x844, 4x CPU, one run each in turn. Both builds have the juice pass on at that address, so the
+difference between them is this work alone. Huge Cut and Bloom are untouched by it and show how far
+two runs of the same code sit apart.
+
+| reading (rounds) | Blast | Bomb | Huge Cut (untouched) | Bloom (untouched) |
+| --- | --- | --- | --- | --- |
+| 1 (5), with 12 glows a Blast | 1216 → 1294 | 1308 → 1352 | 1697 → 1655 | 754 → 773 |
+| 2 (6), 6 glows | 1102 → 1195 | 1201 → 1287 | 1490 → 1496 | 697 → 641 |
+| 3 (5), 6 glows | 1162 → 1171 | 1260 → 1313 | 1529 → 1673 | 717 → 730 |
+
+Median task ms over the whole move, before → after. Frames drawn: Blast 94-107 → 99-108, Bomb
+117-127 → 114-127. 95th-percentile frame 33-50 ms on both. Longest frame: Blast 100-150 → 117-150 ms,
+Bomb 67-133 → 83-100 ms. Move length unchanged (Blast 2,182 → 2,199 ms, Bomb 2,450 → 2,477 ms).
+
+**Reading.** The Bomb and the Blast cost a little more with the switch on: +1 to +8% task time in
+every reading, where the untouched moves move both ways by up to 9%. Call it about 4-5%, some 50 ms
+of a 2.3 s move at 4x CPU. It is the price of drawing more for longer (a leaf flutters for a second;
+a spark was gone in two thirds of one), not of a loop or a layout: layout is level (33-37 ms), script is
+level (97-108 ms), style is +20 ms. A fourth reading with the parts taken out one at a time placed
+it: without the pieces the moves cost less than before (Blast 1101, Bomb 1199 against 1162 and 1260),
+without the glows about the same as with them. The Blast's glows were still halved from 12 to 6
+after reading 1, because twelve lit hexes was louder than the moment needs.
+
+**State.** A known, small cost, on the test path only. Live is untouched: the switch is off there and
+nothing of this runs. Before this goes live the reading is repeated on the release build, and if the
+cost should come down first, the lever is the pieces' lifetime (`BREAK_NATURE[set].ms`), not their
+number.
+
+**Not measured.** The finish wave (motion-cost does not play a finish). The iPhone engine. A real phone.

@@ -54,6 +54,7 @@ import { setFixedBoardOrient } from './logic/layout.js';
 import { mountSkinSwitch } from './online/skin-switch.js';
 import { SKIN_SWITCH, provideCampaignClears, skinPickerVisible } from './ui/skinChoice.js';
 import { mountSkinFeel } from './ui/skin-feel.js';
+import { mountMoments } from './moments/mount.js';
 import type { Thumb } from './logic/layout.js';
 import { mountInstallPrompt } from './logic/install.js';
 import { mountAppWindowButton } from './logic/app-window.js';
@@ -422,6 +423,7 @@ const announceTurn = (player: Player, label?: string, soundDelay = 0) => {
 const { flash, cutFlash, flinch, sparks, drift, dust, impactDim, ring, stream, scar, boardWrapPoint, floatText, floatCount, caption, banner, flyCard, throwBoomerang, flyBack, oppDraw, oppThrow, particles } = createEffects(board, () => timeScale(), () => motion());
 // Each skin set's own small growth effect and sound accent, where skins are on (ui/skin-feel.ts).
 const skinFeel = mountSkinFeel({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay) => sound.accent(kind, delay), budget: particles });
+const moments = mountMoments({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay) => sound.accent(kind, delay), budget: particles });
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
 const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });
 // Readable moves, on /test only (readable/switch.ts): who is who as a match opens, and a red ring on
@@ -1246,7 +1248,7 @@ const {
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
   flyBack, flyCard, impact, impactDim, momentOf, motion, motionOn,
   oppDraw, oppThrow, paintDiscardTop: () => paintDiscardTop(), paintOnlineHudFromSession, posKey, quietAmbient,
-  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, sound, sparks, stream,
+  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, moments, sound, sparks, stream,
   theirsDim, throwBoomerang, timeScale, wait,
   myTurn: () => myTurn(),
   oppSeat: () => oppSeat(),

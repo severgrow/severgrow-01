@@ -39,6 +39,7 @@ import { turnGlowMs, turnGlowPlan } from '../logic/turn-glow.js';
 import { getOnlineSession } from '../online/duel-runtime.js';
 import { extrasOn } from '../player/frame-guard.js';
 import { pulseAmbientLight } from '../ui/ambient-light.js';
+import type { Moments } from '../moments/mount.js';
 import { centerOf, S } from '../ui/board.js';
 import type { BoardView } from '../ui/board.js';
 import { discardArrival } from '../ui/discard-arrival.js';
@@ -137,6 +138,7 @@ export type StepPlayerHooks = {
   shownDiscard: Card[];
   shownScores: [number, number];
   readonly skinFeel: { landed(key: string, mine: boolean, delayMs?: number, draw?: boolean): void; };
+  readonly moments: Pick<Moments, 'on' | 'bombBreak' | 'blastBreak' | 'finishWave' | 'tint'>;
   readonly sound: Sound;
   readonly sparks: (key: string, who: "you" | "bot", delay: number, f: number, n?: number) => void;
   stallRelease: (() => void) | null;
@@ -154,7 +156,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
     flyBack, flyCard, impact, impactDim, momentOf, motion, motionOn, myTurn,
     oppDraw, oppSeat, oppThrow, paintDiscardTop, paintOnlineHudFromSession, posKey,
-    quietAmbient, releaseThrowSwell, render, renderRevealTile, ring, scar, settleStep, skinFeel, sound,
+    quietAmbient, releaseThrowSwell, render, renderRevealTile, ring, scar, settleStep, skinFeel, moments, sound,
     sparks, stream, theirsDim, throwBoomerang, timeScale, wait,
   } = app;
 
@@ -338,7 +340,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
    * (the `scale` property, so it composes with the shake's `transform` and the opponent lean's
    * `translate`), Blast alone shakes, the light dips once, and a few specks of dust lift and settle.
    */
-  function heavyImpact(kind: ImpactKind, key: string, size: number, f: number) {
+  function heavyImpact(kind: ImpactKind, key: string, size: number, f: number, tint?: string) {
     const ip = impactPlan(kind, size, impactOptions());
     // THE ROOM'S LIGHT answers the same impact (owner, 2026-11-14: the background has to take part in
     // big actions). An ADDITIONAL background response: the board's own settle, shake, dim and dust
@@ -348,6 +350,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
       reduced: app.settings.reduceMotion || motion() === 0,
       quiet: app.settings.effects === 'low',
       speed: f,
+      tint,
     });
     const wrap = $('board-wrap');
     const body = ip.bodyMs * Math.max(f, 0.5);
@@ -655,17 +658,22 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         if (IS_FUTA04) flourish.pressure(step.target, step.destroyed, true, f, fallStart * f);
         // Juice pass 2, item 15: the side of the board nearest the Blast takes one soft light.
         if (IS_FUTA04 && app.settings.effects !== 'low') flourish.edge(step.target, f);
+        // THE LAND IS THROWN OUTWARD, EACH TILE AS WHAT IT IS (moments/, test-only): a tile's own
+        // material leaves away from the Blast as its ring falls, in place of the grey ash mote.
+        const fallOf = (key: string) => (fallStart + Math.min(hexDistance(parseKey(key), center) * ringMs, 900)) * f;
+        const thrown = IS_FUTA04 && moments.blastBreak(step.target, step.destroyed.map((key) => ({
+          key, mine: !!board.tile(key)?.classList.contains('you'), delayMs: fallOf(key) + MOTION.move * 0.4 * f,
+        })), app.settings.effects !== 'low');
         // destroyed tiles punch inward at their own centre, staggered by ring (after the impact's freeze)
         for (const key of step.destroyed) {
-          const ringN = hexDistance(parseKey(key), center);
-          const delay = (fallStart + Math.min(ringN * ringMs, 900)) * f;
+          const delay = fallOf(key);
           anim(board.tile(key), [
             { transform: 'scale(1)', opacity: 1 },
             { transform: 'scale(0.68)', opacity: 1, offset: 0.5 },
             { transform: 'scale(0)', opacity: 0.45 },
           ], { duration: MOTION.move * 1.1 * f, delay, easing: EASE.out, transformOrigin: 'center', fill: 'forwards' } as KeyframeAnimationOptions);
           // one soft ash mote per tile (Beta 0.8: was three; the impact's dust carries the rest)
-          drift(key, delay + MOTION.move * 0.4 * f, f, IS_FUTA04 ? 0 : 1);
+          if (!thrown) drift(key, delay + MOTION.move * 0.4 * f, f, IS_FUTA04 ? 0 : 1);
         }
         // Blast is the heaviest move: it holds the screen long enough to register (at least 640ms)
         // even when it only clears one ring, which used to be gone in ~430ms.
@@ -766,7 +774,12 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         // after the pod had already finished swelling, so the two never read as one moment. On the
         // strike's channels the glow is on the strike's own clock too — lit by `burst` and gone by
         // `burstEnd`, exactly the replay's window — instead of outliving the card by half a beat.
-        if (b.particles > 0) sparks(step.target, mine ? 'you' : 'bot', 0, f, Math.max(6, Math.round(b.particles / (mine ? 2 : 3))));
+        // THE TILE BREAKS AS WHAT IT IS (moments/, test-only): two thirds of the burst's sparks become
+        // the struck tile's own material, thrown when the tile goes; the strike keeps the other third.
+        // Never more pieces in all than the sparks alone were.
+        const burst = b.particles > 0 ? Math.max(6, Math.round(b.particles / (mine ? 2 : 3))) : 0;
+        const pieces = moments.on() ? Math.round(burst * 2 / 3) : 0;
+        if (burst - pieces > 0) sparks(step.target, mine ? 'you' : 'bot', 0, f, burst - pieces);
         if (!IS_FUTA04 || mine) flash(step.target, f, false, IS_FUTA04 ? { ms: PINNED.bombBeat * (STRIKE_TIMING.burstEnd - STRIKE_TIMING.burst) * f } : {});
         if (app.settings.sound) sound.from(boardPan(board.boardKeys, step.target), () => sound.fruit(mine));
         {
@@ -778,11 +791,12 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         anim(tileEl, m === 0 || b.fadeOnly ? [{ opacity: 1 }, { opacity: 0.85 }] : [{ transform: 'scale(1)' }, { transform: `scale(${1 + 0.14 * m})`, offset: 0.7 }, { transform: `scale(${1 + 0.1 * m})` }], { duration: 300 * f, fill: 'forwards', easing: 'ease-out', transformOrigin: 'center' } as KeyframeAnimationOptions);
         await wait(300 * f, my);
         if (IS_FUTA04) {
-          heavyImpact('bomb', step.target, 1, f);
+          heavyImpact('bomb', step.target, 1, f, moments.tint(mine));
           if (!b.fadeOnly) flourish.pressure(step.target, [step.target], false, f);
           await wait(impactPlan('bomb', 1, impactOptions()).hitStopMs * f, my);
         }
         anim(tileEl, m === 0 || b.fadeOnly ? [{ opacity: 0.85 }, { opacity: 0 }] : [{ opacity: 1, transform: `scale(${1 + 0.1 * m})` }, { opacity: 0, transform: `scale(${1 + 0.35 * m})` }], { duration: 260 * f, fill: 'forwards', easing: 'ease-in', transformOrigin: 'center' } as KeyframeAnimationOptions);
+        if (my === app.epoch) moments.bombBreak(step.target, mine, pieces, pieces > 0 && !b.fadeOnly);
         if (mine && b.banner) banner(FRUIT.banner, 'big');
         await impact(mo, f, my);
         const cap = captionFor(step, HUMAN);
@@ -983,12 +997,27 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           const hp = hapticFor(won ? 'win' : 'lose', app.settings);
           if (hp) vibrate(true, hp as number | number[]);
         }
+        // THE WINNER'S LAND TAKES THE BOARD (moments/, test-only): from the winner's home outward,
+        // ring by ring, each of their tiles lifts its own material once. A win's old ring of sparks
+        // steps aside for it; a loss, which showed nothing, gets the opponent's land rising.
+        const winner = step.result.winner;
+        const spend = effectBudget('big', app.settings.effects, app.settings.reduceMotion).particles;
+        let taken = false;
+        if (winner !== null && moments.on() && app.session) {
+          const homeKey = board.rootKey(winner);
+          const home = parseKey(homeKey);
+          const land = Object.entries(app.session.state.board)
+            .filter(([key, t]) => t?.owner === winner && key !== homeKey)
+            // quick rings: the result card follows about 0.8 s after this step starts, and the far tiles
+            // must have lifted by then
+            .map(([key]) => ({ key, delayMs: (60 + hexDistance(home, parseKey(key)) * 45) * f }));
+          taken = moments.finishWave(homeKey, won, land, spend > 0);
+        }
         if (won) {
           // A fuller flourish: soft flashes and a ring of sparks from my root (within the cap).
           // three soft rings, at most 3 a second (photosensitivity)
           for (let i = 0; i < 3; i++) setTimeout(() => flash(board.rootKey(HUMAN), f, false), i * 340 * Math.max(f, 1));
-          const spend = effectBudget('big', app.settings.effects, app.settings.reduceMotion).particles;
-          if (spend) sparks(board.rootKey(HUMAN), 'you', 300 * f, f * 1.4, spend);
+          if (spend && !taken) sparks(board.rootKey(HUMAN), 'you', 300 * f, f * 1.4, spend);
         }
         await wait(800 * f, my);
         return;

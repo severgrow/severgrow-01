@@ -84,3 +84,18 @@ describe('PACT stays on /test until the owner says otherwise', () => {
     expect(pactOnRoute('/index.html')).toBe(false);
   });
 });
+
+// THE BIG MOMENTS (owner, 2026-12-20: "improve the generic moments into something special and unique
+// to Futasaku"). Each rebuilt moment (the Bomb's break first) asks this one switch, so live keeps
+// today's Bomb, Blast and finish until the owner has seen the new ones and says so.
+import { MOMENTS_LIVE, momentsOn } from '../src/moments/switch.js';
+
+describe('the rebuilt big moments stay on /test until the owner says otherwise', () => {
+  it('is off on live and on for /test', () => {
+    expect(MOMENTS_LIVE).toBe(false);
+    expect(momentsOn('/test/')).toBe(true);
+    expect(momentsOn('/test')).toBe(true);
+    expect(momentsOn('/')).toBe(false);
+    expect(momentsOn('/index.html')).toBe(false);
+  });
+});
