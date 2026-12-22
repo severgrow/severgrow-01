@@ -239,6 +239,12 @@ try {
   await page.click('#online-world-chat');
   await page.waitForSelector('#online-world-chat-panel:not([hidden])');
   check('CHAT opens the chat on its own', await page.isHidden('#online-world-panel') && (await page.getAttribute('#online-world-chat', 'aria-expanded')) === 'true');
+  // VOICES OVER THE PLANET (owner, 2026-12-22): low at the map's foot, at most half of it, the key row
+  // clear, the way out, the line and the send key on one row.
+  await page.locator('#online-world-chat-panel').evaluate((e) => Promise.allSettled(e.getAnimations().map((m) => m.finished))); // its size at rest, not on the way in
+  const chatBox = await page.evaluate(() => { const [g, c, k, x, i, s] = ['.world-grid', '#online-world-chat-panel', '#online-world-chat', '#world-chat-back', '#world-chat-input', '#world-chat-send'].map((q) => document.querySelector(q)!.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect, DOMRect, DOMRect, DOMRect]; return { share: c.height / g.height, foot: g.bottom - c.bottom, clear: c.top - k.bottom, close: [x.width, x.height], row: [x, i, s].map((b) => Math.round(b.top + b.height / 2)), order: x.right <= i.left && i.right <= s.left && s.right <= c.right }; });
+  check('the chat rests at the map\'s foot in at most half of it', chatBox.share <= .5 && chatBox.foot >= 0 && chatBox.foot <= 14 && chatBox.clear > 0, JSON.stringify(chatBox));
+  check('close, the line and send share one row, each its own place', Math.max(...chatBox.row) - Math.min(...chatBox.row) <= 1 && chatBox.order && chatBox.close.every((v) => v >= 44), JSON.stringify(chatBox));
   await page.locator('#world-chat-input').dispatchEvent('keydown',{key:'Escape',isComposing:true,keyCode:229,bubbles:true});
   check('IME Escape preserves Territory chat',await page.isVisible('#online-world-chat-panel'));
   await page.locator('.world-chat-line').first().click();

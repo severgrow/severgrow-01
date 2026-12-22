@@ -25,6 +25,10 @@ export type ChatPeople = {
 /** How often an open chat asks for news. */
 export const TERRITORY_CHAT_POLL_MS = 4_000;
 
+/** Two messages in a row by one person: the second does not say the name again. */
+export const sameVoice = (before: Pick<TerritoryMessage, 'name' | 'tag'> | undefined, m: Pick<TerritoryMessage, 'name' | 'tag'>): boolean =>
+  !!before && before.name === m.name && before.tag === m.tag;
+
 export class TerritoryChat {
   private open = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -82,8 +86,9 @@ export class TerritoryChat {
       if (!this.panel) return;
       this.panel.classList.toggle('keyboard', keyboard);
       if (keyboard && v) {
-        this.panel.style.top = `${v.offsetTop + 12}px`;
-        this.panel.style.bottom = 'auto';
+        // The line being written rests on the keyboard, the voices above it.
+        this.panel.style.top = 'auto';
+        this.panel.style.bottom = `${Math.max(0, document.documentElement.clientHeight - v.offsetTop - v.height) + 8}px`;
         this.panel.style.maxHeight = `${Math.max(100, v.height - 24)}px`;
       } else { this.panel.style.top = ''; this.panel.style.bottom = ''; this.panel.style.maxHeight = ''; }
     };
@@ -322,9 +327,9 @@ export class TerritoryChat {
     const previousTop = list.scrollTop;
     const atBottom = forceBottom || list.scrollHeight - list.scrollTop - list.clientHeight < 24;
     if (this.empty) { this.empty.textContent = this.paused ? ONLINE.worldChatPaused : ONLINE.worldChatEmpty; this.empty.hidden = !page.loaded || this.messages.length > 0; }
-    list.replaceChildren(...this.messages.map((m) => {
+    list.replaceChildren(...this.messages.map((m, i) => {
       const item = document.createElement('li');
-      item.className = `world-chat-line${m.mine ? ' mine' : ''}${this.picked === m.id ? ' picked' : ''}`;
+      item.className = `world-chat-line${m.mine ? ' mine' : ''}${this.picked === m.id ? ' picked' : ''}${sameVoice(this.messages[i - 1], m) ? ' same' : ''}`;
       item.dataset.messageId = m.id;
       const by = document.createElement('span');
       by.className = 'world-chat-who';

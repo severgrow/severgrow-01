@@ -1498,19 +1498,15 @@ html.reduce-motion .world-collect-glow { animation: none; opacity: .85; }
 html.reduce-motion :is(.world-keys .world-key, .world-menu-glyph i) { transition: none; }
 html.reduce-motion .world-keys .world-key { will-change: auto; }
 
-/* ---- TERRITORY CHAT: hangs from the key row like the other windows, on the same glass ---- */
+/* ---- TERRITORY CHAT: the same glass as the other windows; where it sits is said below ---- */
 .world-chat {
-  position: absolute; z-index: 4; right: 10px; top: 62px;
-  width: min(calc(100% - 20px), 420px); max-height: calc(100% - 72px);
+  position: absolute; z-index: 4;
   display: flex; flex-direction: column; gap: 6px; padding: 10px; box-sizing: border-box;
-  border-radius: 15px; color: #e8ddc5; background: rgba(10, 13, 11, .62);
-  -webkit-backdrop-filter: blur(6px) saturate(1.05); backdrop-filter: blur(6px) saturate(1.05);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, .28);
+  border-radius: 15px; color: #e8ddc5; background: var(--dark-glass);
+  -webkit-backdrop-filter: var(--dark-glass-blur); backdrop-filter: var(--dark-glass-blur);
 }
 .world-chat[hidden] { display: none; }
 @keyframes world-chat-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
-/* The head hangs from the window's own corner, as the other Planet windows' does: one place for the title and the cross. */
-.world-chat-head { margin: -10px -10px 0; }
 .world-chat-list {
   list-style: none; margin: 0; padding: 0 2px; min-height: 0; flex: 1 1 auto; overflow: auto;
   overscroll-behavior: contain; touch-action: pan-y; display: flex; flex-direction: column; gap: 6px;
@@ -1549,6 +1545,38 @@ html.reduce-motion .world-keys .world-key { will-change: auto; }
 }
 .world-chat-status { margin: 0; min-height: 0; font-size: .64rem; text-align: center; color: #e8ddc5a6; }
 .world-chat-status:empty { display: none; }
+/* VOICES OVER THE PLANET (owner, 2026-12-22: "the planet chat view - lower opacity - make it less
+   distracting and organic"). On the Planet the chat rests at the map's foot, by the thumb, in about half
+   the height it had: a name and its words share a line, the glass is thinnest where it meets the Planet
+   and has no top edge at all, and older words dissolve into it (one still mask, nothing animates). One
+   row under them: close, the line you write on, send. The chat key above is lit, so no title is drawn;
+   screen readers still have it. The desk window's pane keeps its own layout (below). */
+.world-chat:not([data-desk='true'], [hidden]) {
+  left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: min(48%, 340px);
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); gap: 4px 6px;
+  padding: 0 8px 8px; box-shadow: none;
+  background: linear-gradient(to top, var(--dark-glass), color-mix(in srgb, var(--dark-glass) 36%, transparent));
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 64px); mask-image: linear-gradient(to bottom, transparent, #000 64px);
+}
+.world-chat:not([data-desk='true']) :is(.world-chat-head, .world-chat-form) { display: contents; }
+.world-chat:not([data-desk='true']) .world-panel-spacer { display: none; }
+.world-chat:not([data-desk='true']) .world-panel-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.world-chat:not([data-desk='true']) .world-chat-list { grid-area: 1 / 1 / 2 / -1; padding: 44px 4px 4px; gap: 0; scrollbar-width: none; text-shadow: 0 1px 2px #000b, 0 0 10px #0008; }
+.world-chat:not([data-desk='true']) .world-chat-list::-webkit-scrollbar { display: none; }
+.world-chat:not([data-desk='true']) .world-chat-empty:not([hidden]) { grid-area: 1 / 1 / 2 / -1; align-self: end; margin: 48px 0 8px; text-shadow: 0 1px 2px #000b; }
+.world-chat:not([data-desk='true']) .world-chat-status { grid-column: 1 / -1; grid-row: 2; padding: 2px 0; }
+.world-chat:not([data-desk='true']) .world-panel-close { grid-area: 3 / 1; position: static; }
+.world-chat:not([data-desk='true']) .world-chat-input { grid-area: 3 / 2; }
+.world-chat:not([data-desk='true']) .world-chat-send { grid-area: 3 / 3; }
+.world-chat:not([data-desk='true']) .world-chat-line { display: block; padding: 5px 6px 5px 21px; line-height: 1.45; }
+.world-chat:not([data-desk='true']) .world-chat-who { display: inline; margin-right: 8px; font-size: .68rem; letter-spacing: .02em; text-transform: none; }
+.world-chat:not([data-desk='true']) .world-chat-who b { color: #cfc6acb3; font-weight: 600; }
+.world-chat:not([data-desk='true']) .world-chat-land { display: inline-block; margin: 0 6px 0 -15px; vertical-align: -1px; }
+/* The same voice again: its name is not said twice, its words stay in line. */
+.world-chat:not([data-desk='true']) .world-chat-line.same { padding-top: 0; }
+.world-chat:not([data-desk='true']) .world-chat-line.same .world-chat-who { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* A picked tile's bar has the foot of the map: the voices rise above it. */
+@media (max-width: 1279.98px) { .world-selection:not([hidden]) ~ .world-chat:not([data-desk='true'], .keyboard) { bottom: 74px; } }
 /* THE DESK WINDOW'S WORLD PANE (app/desk-window.ts): the same chat, lent to a match on a computer. It
    draws straight on the window's glass (the house glass's blur and corner are the window's, not its
    own: the id outranks the one-glass rule), on the window's gutter, its title in the panes' label
@@ -1694,7 +1722,8 @@ html.reduce-motion :is(.world-spore, .world-ripples) { display: none; }
      from the row like on a phone, a fixed width at the right */
   .online-world .world-grid > .world-menu-key { top: 14px; right: 14px; }
   .online-world .world-keys { top: 14px; right: 66px; }
-  .online-world :is(.world-panel, .world-chat) { top: 68px; right: 14px; width: 420px; max-height: calc(100% - 82px); }
+  .online-world .world-panel { top: 68px; right: 14px; width: 420px; max-height: calc(100% - 82px); }
+  .online-world .world-chat:not([data-desk='true'], .keyboard) { left: auto; right: 14px; bottom: 14px; width: 400px; max-height: min(48%, 420px); }
   /* The achievements sheet takes the stage on a wide screen too (owner, 2026-11-20): the same 14px
      edge as the keys above it, the same bottom air as the map. Its reading column stays centred. */
   .online-world .world-panel[data-pane='achievements'] {
