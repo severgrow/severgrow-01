@@ -9,6 +9,7 @@
 // Playback is a plain clock over `model.frames` (see timeline.ts) and every seek paints a frame the
 // timeline computed, so a drag on the scrub bar lands on the real position at once.
 import { createHudBrandMark } from '../player/branding.js';
+import { DEPTH_ON, SLAB } from '../ui/depth/pieces.js';
 import { ICONS } from '../ui/icons.js';
 import { REPLAY } from '../../../src/strings.js';
 import { IS_FUTA04 } from '../channel.js';
@@ -1274,7 +1275,7 @@ export const mountReplay = (deps: ReplayDeps): ReplayHandle => {
       l = Math.min(l, c.left); t = Math.min(t, c.top); r = Math.max(r, c.right); b = Math.max(b, c.bottom);
     });
     if (!(r > l && b > t)) return false;
-    hexUnits = { x: (l - m.e) / m.a, y: (t - m.f) / m.d, w: (r - l) / m.a, h: (b - t) / m.d };
+    hexUnits = { x: (l - m.e) / m.a, y: (t - m.f) / m.d, w: (r - l) / m.a, h: (b - t) / m.d + (DEPTH_ON ? SLAB : 0) }; // the thick board's own side hangs below its last hex
     return true;
   };
   const layoutStage = (): void => {
