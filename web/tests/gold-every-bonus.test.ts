@@ -142,7 +142,9 @@ describe('every bonus hex wears a gold frame', () => {
     // ONE frame per bonus hex: the single `l-rich-frames` layer draws every one of them, empty or
     // occupied (`render`), so an occupied gold tile cannot wear a second, dimmer copy in `l-tiles`.
     expect(read('ui/defaultArtBoard.ts')).not.toContain('drawGoldFrame(');
-    expect(board).toContain('drawGoldFrame(rich');
+    expect(board).toContain('drawGoldFrame(this.goldParent(!!board[key])');
+    // (`goldParent` is that layer; only the board with depth lays an EMPTY hex's frame on the ground.)
+    expect(board).toContain('protected goldParent(_occupied: boolean): SVGGElement { return this.layers.rich; }');
     // …and that layer is placed ABOVE every ground treatment and below the homes.
     const fa = read('ui/defaultArtBoard.ts');
     expect(fa).toContain('this.svg.insertBefore(this.layers.rich, turnRim ?? this.layers.homes)');

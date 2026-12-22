@@ -19,6 +19,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright-core';
 import type { Page } from 'playwright-core';
+import { newGame } from '../../src/engine/index.js';
+import { positionSave } from './position.js';
+import { resumeSavedGame } from './helpers/menu-nav.js';
 import { productFixture } from './helpers/product-fixture.js';
 
 const SHOTS = process.env.SHOTS ?? 'docs/screens/desktop-input';
@@ -410,6 +413,46 @@ const frames = await p.evaluate(`new Promise((done) => {
 })`) as number;
 check('with the Planet in the window, the resting match asks for no frame', frames === 0, `${frames} frames in 3 s`);
 await p.screenshot({ path: `${SHOTS}/desk-window.png` });
+
+// THE BLOOM COMBINATIONS OPEN OVER THE WINDOW (owner, 2026-12-22: "the new desktop window covers the
+// bloom combinations"): a saved hand with seven of them, every one in sight and under the mouse, and the
+// window's own keys still take a click.
+{
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const q = await c.newPage();
+  q.on('pageerror', (e) => { if (!/due to access control checks/.test(String(e))) errors.push(String(e)); });
+  const start = newGame(11);
+  const card = (id: number, suit: number, rank: number) => ({ id, suit, rank });
+  const hand = [...[5, 6, 7, 8, 9].map((r, i) => card(900 + i, 0, r)), ...[1, 2, 3].map((r, i) => card(910 + i, 1, r))];
+  const save = positionSave({ state: { ...start, phase: 'ACT', actor: 0, turnPlayer: 0, hands: [hand, start.hands[1]] } } as unknown as Parameters<typeof positionSave>[0]);
+  await q.addInitScript(({ save: text, settings }) => {
+    (window as unknown as Record<string, unknown>).__name = (fn: unknown) => fn;
+    for (const x of ['', 'futa05-test:', 'futa05:', 'main2:']) {
+      localStorage.setItem(`${x}severgrow.save.v7`, typeof text === 'string' ? text : JSON.stringify(text));
+      localStorage.setItem(`${x}severgrow.settings.v1`, settings);
+    }
+  }, { save, settings: SETTINGS });
+  await q.goto(`${fixture.origin}/test/`);
+  await q.waitForFunction('window.__severgrow?.ready?.()');
+  await resumeSavedGame(q);
+  await q.waitForSelector('#desk-window .dw-key', { state: 'visible', timeout: 20_000 });
+  await q.locator('#smart-bloom-button').click();
+  await q.waitForSelector('#smart-bloom-selector:not([hidden])');
+  const tray = await q.evaluate(() => {
+    const owner = (el: Element) => { const r = el.getBoundingClientRect(); const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!at && (el === at || el.contains(at)); };
+    const list = document.querySelector<HTMLElement>('#smart-bloom-selector')!;
+    const window_ = document.querySelector('#desk-window')!.getBoundingClientRect();
+    return {
+      choices: list.children.length, seen: [...list.children].filter(owner).length,
+      sideways: list.scrollWidth - list.clientWidth, over: list.getBoundingClientRect().top < window_.bottom,
+      keys: [...document.querySelectorAll('#desk-window .dw-key')].every(owner),
+    };
+  });
+  check('every Bloom combination shows over the desk window, and can be clicked', tray.over && tray.choices >= 5 && tray.seen === tray.choices && tray.sideways <= 1, JSON.stringify(tray));
+  check('the desk window\'s keys still take the mouse', tray.keys);
+  await q.screenshot({ path: `${SHOTS}/bloom-over-window.png` });
+  await c.close();
+}
 
 // A whole turn of mine, then the opponent's: the window holds still; the LED follows.
 const play = (code: string) => p.evaluate((c) => {

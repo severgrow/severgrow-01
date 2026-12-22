@@ -386,11 +386,13 @@ try {
   check(few.width<few.cockpitWidth-12+0.5,'Bloom: a short recipe list hugs its recipe cards instead of filling the cockpit');
   check(Math.abs((few.left+few.right)/2-(few.cockpitLeft+few.cockpitRight)/2)<1.5,'Bloom: the hugging drawer stays centred in the cockpit');
   check(few.left>=few.cockpitLeft-1 && few.right<=few.cockpitRight+1,'Bloom: the hugging drawer stays inside the cockpit margins');
-  // Only a crowded list may fill the cockpit width, and then it scrolls.
+  // A crowded list grows upwards, in rows.
   await branch.locator('#smart-bloom-selector').evaluate(el=>{ for(let i=0;i<12;i++){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.dataset.temp='1';b.textContent='×';el.append(b);} });
   const many=await bloomDrawer();
-  check(Math.abs(many.width-(many.cockpitWidth-12))<1.5,'Bloom: a crowded recipe list fills the cockpit width');
-  check(many.scrollWidth>many.clientWidth+1,'Bloom: a crowded recipe list becomes scrollable');
+  check(many.width<=many.cockpitWidth-12+1.5,'Bloom: a crowded recipe list never outgrows the cockpit');
+  // OWNER, 2026-12-22 ("covers the bloom combinations"): the list used to be one row that ran off the
+  // side and scrolled. It now stands in rows: nothing is ever cut off sideways.
+  check(many.scrollWidth<=many.clientWidth+1,'Bloom: a crowded recipe list stands in rows, nothing cut off at the side');
   check(many.left>=many.cockpitLeft-1 && many.right<=many.cockpitRight+1,'Bloom: a crowded drawer stays inside the cockpit margins');
   await branch.locator('#smart-bloom-selector [data-temp]').evaluateAll(nodes=>nodes.forEach(node=>node.remove()));
   check(await branch.locator('#smart-bloom-selector button').evaluateAll(buttons=>buttons.every(button=>getComputedStyle(button).borderWidth==='0px' && getComputedStyle(button).backgroundColor==='rgba(0, 0, 0, 0)')),'Bloom: recipes have no individual boxes');

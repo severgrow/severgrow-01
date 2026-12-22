@@ -34,7 +34,8 @@ html.futa04-tutorial #desk-window { display: none !important; }
   --dw-label: 700 var(--instrument-label-size, .6875rem)/1.2 var(--font-ui, 'Fragment Mono', ui-monospace, monospace);
   --dw-label-tracking: .2em;
   position: fixed;
-  z-index: 3;
+  /* Under the cockpit's layer (.dock, 1): its Bloom combinations open upwards over this window. */
+  z-index: 0;
   left: var(--dw-left, 60vw);
   top: var(--dw-top, 12vh);
   width: var(--dw-width, 36vw);

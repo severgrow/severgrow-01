@@ -311,17 +311,22 @@ html.futa04-information #futa04-box #smart-bloom-button .futa04-mini-card .c-num
 html.futa04-information #futa04-box #smart-bloom-button .futa04-mini-card .c-suit svg { width:min(13px, 120cqw); height:min(13px, 120cqw); }
 html.futa04-information #smart-bloom-count { position:absolute; right:2px; top:1px; font:600 9px/1 var(--font-mono,monospace); color:var(--control-ivory); }
 html.futa04-information #smart-bloom-count[hidden] { display:none; }
+/* EVERY COMBINATION IN SIGHT (owner, 2026-12-22: "the new desktop window covers the bloom combinations").
+   One pane of the game's dark glass, no contour; the combinations stand in centred rows, longest first,
+   so none is cut off at the side of a phone. A very long list scrolls down, never sideways. */
 html.futa04-information #smart-bloom-selector {
-  position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); z-index:12;
-  display:flex; gap:0; width:max-content; max-width:calc(100% - 12px);
-  overflow-x:auto; overflow-y:hidden; padding:3px; box-sizing:border-box;
-  border:1px solid rgba(201,198,186,.26); border-radius:9px;
-  background:#171918; box-shadow:0 7px 18px rgba(0,0,0,.5);
+  position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%); z-index:12;
+  display:flex; flex-wrap:wrap; justify-content:center; gap:2px 4px; width:max-content; max-width:calc(100% - 12px);
+  max-height:min(38dvh, 264px); overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:none;
+  padding:8px; box-sizing:border-box; border:0; border-radius:15px;
+  background:rgba(10,13,11,.8); backdrop-filter:var(--dark-glass-blur); -webkit-backdrop-filter:var(--dark-glass-blur);
+  box-shadow:0 14px 34px rgba(0,0,0,.42);
 }
+html.futa04-information #smart-bloom-selector::-webkit-scrollbar { display:none; }
 html.futa04-information #smart-bloom-selector[hidden] { display:none; }
 html.futa04-information #smart-bloom-selector button {
-  display:flex; align-items:center; justify-content:center; flex:1 0 auto; min-width:76px; min-height:44px;
-  border:0; border-radius:0; padding:3px 6px;
+  display:flex; align-items:center; justify-content:center; flex:0 0 auto; min-width:76px; min-height:48px;
+  border:0; border-radius:10px; padding:4px 8px;
   background:transparent; color:var(--control-ivory); touch-action:none;
 }
 @media (hover: hover) { html.futa04-information #smart-bloom-selector button:hover .futa04-combination { filter:brightness(1.2); } }

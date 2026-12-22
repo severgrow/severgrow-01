@@ -16,3 +16,9 @@ export const skinsOnRoute = (path?: string): boolean => SKINS_LIVE || onTestRout
 // promote never shows it while this is false; turning it on needs the owner's word.
 export const PACT_LIVE = false;
 export const pactOnRoute = (path?: string): boolean => PACT_LIVE || onTestRoute(path);
+
+// THE BOARD WITH DEPTH (owner, 2026-12-22: "some thickness to the tiles ... the rock tiles done as
+// well, and the home tiles should look more 3d (but static) ... you can do all on /test"): thick
+// tiles, sculpted rocks and standing homes (ui/depth/). A promote never shows it while this is false.
+export const DEPTH_LIVE = false;
+export const depthOnRoute = (path?: string): boolean => DEPTH_LIVE || onTestRoute(path);

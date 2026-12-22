@@ -412,7 +412,7 @@ const film = async (browser: Browser, origin: string, moment: Moment, set: SetId
 
     // THE ROW IS THE SET IT CLAIMS, read off the board itself: my home and every tile of mine.
     const seen = await page.evaluate(() => {
-      const setOf = (href: string | null) => /^(?:home-)?([a-z]+)/.exec((href ?? '').replace(/.*\//, ''))?.[1] ?? '';
+      const setOf = (href: string | null) => /^(?:home-|wall-)?([a-z]+)/.exec((href ?? '').replace(/.*\//, ''))?.[1] ?? '';
       const all = (selector: string) => [...new Set([...document.querySelectorAll(selector)].map((i) => setOf(i.getAttribute('href'))))];
       const h = (window as any).__severgrow;
       return {
@@ -421,8 +421,10 @@ const film = async (browser: Browser, origin: string, moment: Moment, set: SetId
         settings: h.settings(), skinsOn: document.documentElement.classList.contains('skins-on'), path: location.pathname,
       };
     });
-    const opponent = (Object.keys(HOME_OF) as SetId[]).find((id) => HOME_OF[id] === seen.homes[1]) ?? '?';
-    if (seen.homes[0] !== HOME_OF[set] || seen.mine.length !== 1 || seen.mine[0] !== set) throw new Error(`the board wears ${seen.homes[0]} / ${seen.mine.join(',')}, not ${set}`);
+    // (The board with depth names a home by its set, the flat one by what stands on it.)
+    const wears = (home: string | undefined, id: SetId) => home === HOME_OF[id] || home === id;
+    const opponent = (Object.keys(HOME_OF) as SetId[]).find((id) => wears(seen.homes[1], id)) ?? '?';
+    if (!wears(seen.homes[0], set) || seen.mine.length !== 1 || seen.mine[0] !== set) throw new Error(`the board wears ${seen.homes[0]} / ${seen.mine.join(',')}, not ${set}`);
     if (seen.theirs.some((s) => s !== opponent)) throw new Error(`the opponent's tiles (${seen.theirs.join(',')}) do not match its home (${opponent})`);
     if (!seen.skinsOn || seen.settings.sound || seen.settings.reduceMotion || seen.settings.music || /^\/test(\/|$)/.test(seen.path) !== TEST) throw new Error(`the page is not the quiet game at ${ROUTE}: ${JSON.stringify(seen)}`);
 

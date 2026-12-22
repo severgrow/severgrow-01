@@ -93,7 +93,10 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
   keysEl.setAttribute('aria-label', DESK.keys);
   const kicker = win.querySelector<HTMLElement>('.dw-kicker')!;
   const body = win.querySelector<HTMLElement>('.dw-body')!;
-  game?.append(win);
+  // Inside the play area, not beside it: that area is its own layer, so a window beside it can only be
+  // over ALL of it, and it covered the Bloom combinations, which open upwards from the cockpit
+  // (owner, 2026-12-22). In here the cockpit's layer (1) is simply above the window's (0).
+  (game?.querySelector('.play') ?? game)?.append(win);
 
   type Slot = { id: DeskPaneId; key: HTMLButtonElement; host: HTMLElement; mount: DeskPaneMount; life: DeskPaneLife | null; built: boolean };
   let slots: Slot[] = [];

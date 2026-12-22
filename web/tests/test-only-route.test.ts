@@ -5,7 +5,7 @@
 // experiments)"): SKINS ARE LIVE. The skins no longer read the route; the experimental modes and the
 // readable-moves trial still do. This file pinned "skins are /test only" until that day.
 import { describe, expect, it } from 'vitest';
-import { SKINS_LIVE, onTestRoute, skinsOnRoute } from '../src/test-route.js';
+import { DEPTH_LIVE, SKINS_LIVE, depthOnRoute, onTestRoute, skinsOnRoute } from '../src/test-route.js';
 import { experimentalVisible } from '../src/experimental/mount.js';
 import { readableMoves } from '../src/readable/switch.js';
 import { MUSIC_LIVE, musicOnRoute } from '../src/music/switch.js';
@@ -97,5 +97,16 @@ describe('the rebuilt big moments stay on /test until the owner says otherwise',
     expect(momentsOn('/test')).toBe(true);
     expect(momentsOn('/')).toBe(false);
     expect(momentsOn('/index.html')).toBe(false);
+  });
+});
+
+// THE BOARD WITH DEPTH (owner, 2026-12-22: "you can do all on /test"): thick tiles, sculpted rocks,
+// standing homes. A promote never shows it until the owner says so.
+describe('the board with depth stays on /test', () => {
+  it('draws the flat board at the live address', () => {
+    expect(DEPTH_LIVE, 'the one switch').toBe(false);
+    expect(depthOnRoute('/')).toBe(false);
+    expect(depthOnRoute('/index.html')).toBe(false);
+    expect(depthOnRoute('/test/')).toBe(true);
   });
 });

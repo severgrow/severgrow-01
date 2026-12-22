@@ -26,10 +26,12 @@ import { materialsOf } from '../logic/materials.js';
 import { SEED_STONE_ATLAS, drawSeedStone } from './seedstone.js';
 import { noteGoldFrameArtFailure } from './goldframes.js';
 import { DEFAULT_ART_SPRITES } from './defaultArtSprites.js';
-import { FA_ALL_URLS, FA_ROCKS, faBaseColour, faGroundUrl, faRockSprite, faSetUrls, faSides, faTileSprite, faVariants, neighbourToward } from './forestAsh.js';
+import { ROCK_ART_SCALE, FA_ALL_URLS, FA_ROCKS, faBaseColour, faGroundUrl, faRockSprite, faSetUrls, faSides, faTileSprite, faVariants, neighbourToward } from './forestAsh.js';
 import type { FaSprite, FaVariants } from './forestAsh.js';
 import type { TerritoryId } from './forestAsh.js';
 import { warmBoardArt } from './art-warm.js';
+import { DEPTH_ON, NEAR_SIDES, depthUrls, facePath, homePiece, homeSpill, homeStands, rockPiece, slabPiece, wallOf } from './depth/pieces.js';
+import type { DepthPiece } from './depth/pieces.js';
 // The replay's canvas pictures paint the same faces; they read this list from the module the board
 // already loaded, so neither the poster nor the video pulls a second copy of the sprite URLs.
 export { DEFAULT_ART_SPRITES };
@@ -230,20 +232,6 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 
 const f = (n: number) => n.toFixed(2);
 /**
- * How much of the hex a rock's own picture may use.
- *
- * A rock is cut with its bumps reaching past its hex: its pictures are ~62 x 59 board units where a
- * hex is 60 x 51.96. Drawn at the cell's own scale (0.95 before this) a rock therefore hung over the
- * cells above and below it — a grass-coloured lump sitting on a neighbour's number stone, and a hard
- * edge across a neighbour's gold rim (owner, 2026-11-14: "there is random thing above the 9 stone on
- * grass tile"). 0.88 is the largest uniform scale that puts the tallest rock picture inside the hex
- * box (51.96 / 59.06 = 0.88): the cluster still reads as one piece lying on its own tile, with the
- * slight overhang a physical object has, and never reaches a neighbour. The gold rim's box is the
- * same hex (`S * 2.02`), so the two cannot drift apart.
- */
-const ROCK_ART_SCALE = 0.88;
-
-/**
  * THE PAINTED BOARD'S TWO NUMBERS (owner, 2026-11-14: "slate, 85%, colour at 40%").
  *
  * The default ground is a painted `slate` board (ui/forestAsh.ts). These are its only knobs, and
@@ -296,11 +284,18 @@ export class DefaultArtBoardView extends BoardView {
   private spillOn = new Set<string>();
   private spillSignature = '';
 
+  /** Thick tiles, sculpted rocks and standing homes (ui/depth/, /test only). */
+  protected readonly depth: boolean = DEPTH_ON;
+  /** The gold frames of empty cells: on the ground, under the tiles that stand over it (depth only). */
+  private groundGold: SVGGElement | null = null;
+
   /** Rows top to bottom (then left to right): a lower tile's grass lies over the tile above. */
   protected override orderKeys(keys: string[]) {
     // Fetch the sets this board is about to draw (any set but Forest/Ash only when /test/ picked it).
     this.sides = faSides();
     for (const side of [0, 1] as const) requestSet(this.sides[side]);
+    if (this.depth) for (const url of depthUrls(this.sides)) requestArt(url);
+    this.groundGold = null;
     this.fa = faVariants(keys);
     this.rockKeys.clear();
     this.rockLayer = null;
@@ -312,7 +307,7 @@ export class DefaultArtBoardView extends BoardView {
   }
 
   /** One upright sprite, its hex centre on the cell's centre (art never takes a tap). */
-  private art(parent: SVGElement, sprite: FaSprite, x: number, y: number, k: number, cls: string) {
+  private art(parent: SVGElement, sprite: FaSprite | DepthPiece, x: number, y: number, k: number, cls: string) {
     // A picture that failed to load is never drawn: the browser would paint its own placeholder.
     if (artUnavailable(sprite.url)) return null;
     return el('image', {
@@ -367,7 +362,7 @@ export class DefaultArtBoardView extends BoardView {
         this.svg.insertBefore(this.rockLayer, this.layers.glow);
       }
       const { x, y } = centerOf(key);
-      this.art(this.rockLayer, faRockSprite(this.fa, key), x, y, cellScale(key) * ROCK_ART_SCALE, 'default-rock-art');
+      this.art(this.rockLayer, this.depth ? rockPiece(this.fa.rock.get(key) ?? 0) : faRockSprite(this.fa, key), x, y, cellScale(key) * ROCK_ART_SCALE, 'default-rock-art');
     }
   }
 
@@ -424,8 +419,10 @@ export class DefaultArtBoardView extends BoardView {
     // this skin's picture and not only the procedural drawing the body held.
     const host = home.querySelector<SVGGElement>('.lm-art') ?? home;
     const art = el('g', { class: 'default-home-art fa-home-art' }, host);
-    el('path', { d: hexPath('0,0', S, 'flat'), fill: faBaseColour(player, this.sides), class: 'fa-home-base' }, art);
-    this.art(art, faTileSprite(this.fa, key, player, true, this.sides), 0, 0, cellScale(key), 'default-art-sprite');
+    // With depth the ground stays with the tiles (drawTile), so its thickness goes under the row below;
+    // only what stands, or sinks, is the home's own picture, and only that ever moves.
+    if (!this.depth) el('path', { d: hexPath('0,0', S, 'flat'), fill: faBaseColour(player, this.sides), class: 'fa-home-base' }, art);
+    this.art(art, this.depth ? homePiece(this.sides[player]) : faTileSprite(this.fa, key, player, true, this.sides), 0, 0, cellScale(key), 'default-art-sprite');
     return home;
   }
 
@@ -449,7 +446,8 @@ export class DefaultArtBoardView extends BoardView {
     // The board rim is a ground treatment. Keep it beneath the connected contour and the
     // tree/smoke overhangs, which must remain physically in front of the board light.
     const planetSkin = this.svg.querySelector<SVGGElement>('.l-planet-skin');
-    if (planetSkin) this.svg.insertBefore(planetSkin, this.layers.contour);
+    if (planetSkin) this.svg.insertBefore(planetSkin, this.depth ? this.layers.tiles : this.layers.contour);
+    if (this.depth) this.drawSlab();
     // THE BOARD'S EDGE READS ABOVE THE LAND (owner, 2026-11-14: "the outer rim should be above the
     // grass and ash tiles"). It sat under `l-tiles` while the board carried its heavy smoked-metal
     // bezel; that bezel is gone and the rim is one thin amber hairline, so the same order let grass
@@ -478,6 +476,14 @@ export class DefaultArtBoardView extends BoardView {
     // the board's edge still reads as the board's edge, and the canopy and smoke still stand in front
     // of the metal, as he asked for the rim. One layer, one frame per gold tile, nothing to double.
     this.svg.insertBefore(this.layers.rich, turnRim ?? this.layers.homes);
+    // With depth an empty bonus hex lies lower than the land beside it, so its frame lies on the ground
+    // and the thickness of the tile above hangs over it. Still one frame per bonus hex (goldParent).
+    if (this.depth) {
+      this.groundGold = el('g', { class: 'l-rich-frames l-rich-ground', 'aria-hidden': 'true', 'pointer-events': 'none' });
+      this.svg.insertBefore(this.groundGold, this.layers.tiles);
+      // A rock on the board's edge stands in front of its line, as the homes do.
+      if (turnRim && this.rockLayer) this.svg.insertBefore(turnRim, this.rockLayer);
+    }
     // THE ONE EXCEPTION (owner, 2026-11-14: "the tile below the home tile still covers the home
     // tile with its top fringe"): a tile below a home lays its grass fringe over the home's lower
     // edge. Its picture is drawn again just above the homes, clipped to the home's hex, so only the
@@ -490,6 +496,22 @@ export class DefaultArtBoardView extends BoardView {
       const home = this.rootKey(p);
       el('path', { d: hexPath(home, S, 'flat') }, el('clipPath', { id: this.id(`fa-home-clip-${p}`), clipPathUnits: 'userSpaceOnUse' }, defs));
     }
+  }
+
+  /** The board's own thickness: under every cell that has nothing below it. */
+  private drawSlab() {
+    const on = new Set(this.keys);
+    const layer = el('g', { class: 'l-depth-slab', 'aria-hidden': 'true', 'pointer-events': 'none' });
+    this.svg.insertBefore(layer, this.layers.base);
+    for (const key of this.keys) {
+      if (NEAR_SIDES.every((side) => { const k = neighbourToward(key, side, centerOf); return k !== null && on.has(k); })) continue;
+      const { x, y } = centerOf(key);
+      this.art(layer, slabPiece(), x, y, cellScale(key), 'fa-slab');
+    }
+  }
+
+  protected override goldParent(occupied: boolean): SVGGElement {
+    return !occupied && this.groundGold ? this.groundGold : this.layers.rich;
   }
 
   private frontLayer: SVGGElement | null = null;
@@ -526,6 +548,13 @@ export class DefaultArtBoardView extends BoardView {
     const owner = tile.owner;
     const { x, y } = centerOf(key);
     const group = el('g', { class: `tile ${owner === 0 ? 'you' : 'bot'}${tile.root ? ' root' : ''} default-art-tile`, 'data-key': key }, parent);
+    if (this.depth) {
+      this.art(group, wallOf(this.sides[owner]), x, y, cellScale(key), 'fa-wall');
+      if (tile.root) {
+        el('path', { d: hexPath(key, S, 'flat'), fill: faBaseColour(owner, this.sides), class: 'fa-tile-base' }, group);
+        if (homeStands(this.sides[owner])) this.art(group, faTileSprite(this.fa, key, owner, false, this.sides), x, y, cellScale(key), 'default-art-sprite');
+      }
+    }
     // The home's art lives on the home layer, above every tile.
     if (tile.root) return group;
     // The territory colour under the art fills its softened corners; the art itself is unclipped.
@@ -549,6 +578,7 @@ export class DefaultArtBoardView extends BoardView {
     const bg = faGroundUrl();
     if (bg) urls.add(bg);
     for (const side of [0, 1] as const) for (const url of faSetUrls(this.sides[side])) urls.add(url);
+    if (this.depth) for (const url of depthUrls(this.sides)) urls.add(url);
     return [...urls];
   }
 
@@ -589,7 +619,19 @@ export class DefaultArtBoardView extends BoardView {
       const rock = this.rockKeys.has(key);
       if (!t && !rock) continue;
       const sprite = t ? faTileSprite(this.fa, key, t.owner, !!t.root, this.sides) : faRockSprite(this.fa, key);
-      if (!sprite.spill || artUnavailable(sprite.url)) continue;
+      const { x, y } = centerOf(key);
+      const k = cellScale(key);
+      if (this.depth && t) {
+        // The thickness of this tile hides the top of an empty cell below it, highlight and all.
+        for (const side of NEAR_SIDES) {
+          const n = neighbourToward(key, side, centerOf);
+          if (!n || !order.has(n) || board[n] || this.rockKeys.has(n)) continue;
+          masks.push(facePath(side, x, y, k));
+          this.spillOn.add(n);
+        }
+      }
+      const spill = this.depth && t?.root ? homeSpill(this.sides[t.owner]) : sprite.spill;
+      if (!spill || artUnavailable(sprite.url)) continue;
       const mine = this.rank(board, key, order);
       const covers: string[] = [];
       for (const dir of sprite.reach) {
@@ -599,9 +641,7 @@ export class DefaultArtBoardView extends BoardView {
         if (mine > this.rank(board, n, order)) covers.push(n);
       }
       if (!covers.length) continue;
-      const { x, y } = centerOf(key);
-      const d = placePath(sprite.spill, x, y, cellScale(key));
-      masks.push(d);
+      masks.push(placePath(spill, x, y, k));
       for (const n of covers) this.spillOn.add(n);
     }
     const defs = this.svg.querySelector('defs')!;

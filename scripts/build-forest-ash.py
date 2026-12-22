@@ -1,6 +1,7 @@
 """Cut the Forest & Ash skin out of its original green-screen sheets.
 
 Usage: python3 scripts/build-forest-ash.py [--preview DIR]
+       python3 scripts/build-forest-ash.py --only dune  (one set's pictures, both sizes)
        python3 scripts/build-forest-ash.py --sharp      (only the sharp set, see SHARP_R)
 
 Sources (kept, never edited): art/forest-ash/source/*.jpg
@@ -216,8 +217,7 @@ def hex_mask(shape: tuple[int, int], cx: float, cy: float, R: float, scale: floa
 # streaks: "the sand storm spill ... looks messy and unprofessional". Like Garden, Volcano, Ocean and
 # Toxic, these sets' ground now stays in its hex; only the home picture rises.
 CROP_TO_HEX = {"void-02", "dune-01", "dune-02", "dune-08"}
-# Homes whose rise is kept tidy (see rise_only).
-RISE_ONLY = {"dune"}
+# (The storm's own rise is mended in scripts/storm_crown.py.)
 
 
 def hex_depth(shape: tuple[int, int], cx: float, cy: float, R: float) -> np.ndarray:
@@ -233,33 +233,6 @@ def cut_to_hex(rgba: np.ndarray, cx: float, cy: float, R: float) -> np.ndarray:
     """Everything outside the hex is cleared, antialiased over the last pixel."""
     out = rgba.copy()
     out[..., 3] = out[..., 3] * np.clip(hex_depth(rgba.shape[:2], cx, cy, R) + 0.5, 0.0, 1.0)
-    return out
-
-
-def rise_only(rgba: np.ndarray, cx: float, cy: float, R: float) -> np.ndarray:
-    """A home's art outside its hex, kept as ONE soft cloud over its top (owner, 2026-12-04, the
-    sandstorm: "make the sand storm spill look better. It looks messy and unprofessional"). Outside
-    the hex only an oval centred on the hex's top side survives (1.2 R wide each way, 0.75 R tall
-    above it, a little below it at the top corners), with a smooth fade over its last fifth, so the
-    funnel's ring ends dissolve instead of trailing ragged dust over the neighbours. Never below the
-    hex's centre line (the three cells under a home stay untouched), and faint specks (under a fifth
-    opaque) outside the hex are dropped."""
-    h, w = rgba.shape[:2]
-    yy, xx = np.mgrid[0:h, 0:w]
-    x = xx + 0.5 - cx
-    y = yy + 0.5 - cy
-    inside = np.clip(hex_depth((h, w), cx, cy, R) + 0.5, 0.0, 1.0)
-    top = -SQ3 / 2 * R
-    ry = np.where(y < top, 0.75 * R, 0.32 * R)  # taller above the top side than below it
-    r = np.sqrt((x / (1.2 * R)) ** 2 + ((y - top) / ry) ** 2)
-    oval = np.clip((1.0 - r) / 0.2, 0.0, 1.0)
-    oval = oval * oval * (3 - 2 * oval)  # smoothstep: no visible line where the fade starts
-    oval = oval * np.clip(-y / 6.0, 0.0, 1.0)  # gone by the hex's centre line
-    keep = np.maximum(inside, oval)
-    a = rgba[..., 3].astype(np.float64) * keep
-    a = np.where((inside < 1.0) & (a < 0.2 * 255), 0.0, a)
-    out = rgba.copy()
-    out[..., 3] = np.clip(a, 0, 255)
     return out
 
 
@@ -510,11 +483,17 @@ DARK_SHEETS = ("cap", "dune", "sakura", "void")
 DARK_EDGE = {"cap": "rim", "dune": "soft", "sakura": "rim", "void": "rim"}
 
 
+CROWN: dict[str, np.ndarray] = {}  # a home's crown alone, on its own empty sheet
+
+
 def load(name):
     file, rows, cols, band, foliage = SHEETS[name]
     rgb = np.asarray(Image.open(SRC / file).convert("RGB"))
     rgba = key_dark(rgb) if name in DARK_SHEETS else key_sheet(rgb, band, foliage=foliage)
     boxes = split(rgba[..., 3] / 255.0, rows, cols)
+    if name == "dune":  # the storm's crown, made whole (owner, 2026-12-22; needs scipy)
+        from storm_crown import mend
+        rgba, CROWN[name] = mend(rgb, rgba)
     return rgba, boxes
 
 
@@ -839,8 +818,9 @@ def sharp_factor(R: float) -> float:
     return min(SHARP_R, math.floor(R)) / OUT_R
 
 
-def main(preview: Path | None, sharp: bool = False):
-    """The whole skin; with `sharp`, only the sharp twins of the tiles, homes and rocks."""
+def main(preview: Path | None, sharp: bool = False, only: str | None = None):
+    """The whole skin; with `sharp`, only the sharp twins of the tiles, homes and rocks; with `only`,
+    one set's ten pictures (and their lines in the data file), nothing else rewritten."""
     entries: dict[str, dict] = {}
     previews: list[tuple[str, np.ndarray]] = []
     made: list[tuple[str, float]] = []
@@ -848,6 +828,8 @@ def main(preview: Path | None, sharp: bool = False):
     # Forest + Ash: 9 ground variations and the home (last in the second row) each.
     for sheet, home in (("forest", "tree"), ("ash", "volcano"), ("water", "whirlpool"), ("toxic", "reactor"),
                         ("cap", "cap"), ("dune", "dune"), ("sakura", "sakura"), ("void", "void")):
+        if only and sheet != only:
+            continue
         rgba, boxes = load(sheet)
         if sheet == "forest":
             rgba = calm(rgba, sat=0.78, light=0.94)
@@ -896,16 +878,28 @@ def main(preview: Path | None, sharp: bool = False):
             previews.append((f"{sheet}-{i + 1:02d}", img))
         cx, cy, _ = fit_iou(crops[9][..., 3] / 255.0, R, lower=True)
         hc = solid_body(crops[9], cx, cy, R) if dark else crops[9]
-        if sheet in RISE_ONLY:
-            hc = rise_only(hc, cx, cy, R)
+        if sheet in CROWN:  # exactly the hex, and the crown over it
+            top = stretch_v(crop(CROWN[sheet], boxes[9]), sys_[9])
+            inside = np.clip(hex_depth(hc.shape[:2], cx, cy, R) + 0.5, 0.0, 1.0)
+            hc = hc.copy()
+            hc[..., :3] = np.where((inside > 0)[..., None], hc[..., :3], top[..., :3])
+            hc[..., 3] = np.maximum(inside * 255, top[..., 3])
+        home_edge = None if sheet in CROWN else DARK_EDGE.get(sheet)  # the mended crown has its own soft edge
         if sharp:
-            export(f"home-{home}", hc, cx, cy, R, quality=88, spill=False, edge=DARK_EDGE.get(sheet), sharp=sharp_factor(R))
+            export(f"home-{home}", hc, cx, cy, R, quality=88, spill=False, edge=home_edge, sharp=sharp_factor(R))
             made.append((f"home-{home}", sharp_factor(R)))
             continue
         e, img = export(f"home-{home}", hc, cx, cy, R, quality=88, trace_alpha=TRACE_ALPHA_DARK if dark else 12,
-                        edge=DARK_EDGE.get(sheet))
+                        edge=home_edge)
         entries[f"home-{home}"] = e
         previews.append((f"home-{home}", img))
+
+    if only:
+        for name, f in made:
+            print(f"  sharp/{name}: x{f:.2f}")
+        if entries:
+            patch_data(entries)
+        return
 
     # Rocks: clusters, not hexes. Each is fitted so its width spans the full hex width, centred on
     # its own visual mass. Bumps may stick out past the hex (owner, 2026-11-13: "if the stones are
@@ -1196,6 +1190,20 @@ def build_classic_ground() -> None:
     print(f"  board/empty_ground_01: {out.shape[1]}x{out.shape[0]} {CLASSIC_OUT.stat().st_size // 1024} KiB, depth x{k:.3f} -> L* {tone(out):.1f}")
 
 
+def data_lines(name: str, e: dict) -> list[str]:
+    reach = "[" + ", ".join(f"'{r}'" for r in e["reach"]) + "]"
+    return [f"  '{name}': {{ x: {e['x']}, y: {e['y']}, w: {e['w']}, h: {e['h']}, reach: {reach},", f"    spill: '{e['spill']}' }},"]
+
+
+def patch_data(entries: dict[str, dict]) -> None:
+    """Only these sprites' two lines in the data file."""
+    lines = DATA.read_text().split("\n")
+    for name, e in entries.items():
+        at = next(i for i, l in enumerate(lines) if l.startswith(f"  '{name}':"))
+        lines[at:at + 2] = data_lines(name, e)
+    DATA.write_text("\n".join(lines))
+
+
 def write_data(entries: dict[str, dict], gold: dict, backgrounds: list[str]):
     lines = [
         "// GENERATED by scripts/build-forest-ash.py from art/forest-ash/source/*.jpg. Do not edit.",
@@ -1220,9 +1228,7 @@ def write_data(entries: dict[str, dict], gold: dict, backgrounds: list[str]):
     for name, e in entries.items():
         if name.startswith("gold-"):
             continue
-        reach = "[" + ", ".join(f"'{r}'" for r in e["reach"]) + "]"
-        lines.append(f"  '{name}': {{ x: {e['x']}, y: {e['y']}, w: {e['w']}, h: {e['h']}, reach: {reach},")
-        lines.append(f"    spill: '{e['spill']}' }},")
+        lines += data_lines(name, e)
     lines.append("} as const satisfies Record<string, ForestAshSprite>;")
     lines.append("")
     lines.append("export type ForestAshName = keyof typeof FOREST_ASH_GEOMETRY;")
@@ -1288,6 +1294,11 @@ if __name__ == "__main__":
         build_grounds()
         build_sharp_grounds()
         build_classic_ground()
+        raise SystemExit(0)
+    if "--only" in args:
+        one = args[args.index("--only") + 1]
+        main(None, only=one)
+        main(None, sharp=True, only=one)
         raise SystemExit(0)
     if "--sharp" in args:
         print(f"cutting the sharp set into {SHARP_OUT.relative_to(ROOT)} (the shipped set is not touched)")

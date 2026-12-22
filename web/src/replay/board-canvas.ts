@@ -25,7 +25,8 @@ import { getOrient, toScreen } from '../logic/orient.js';
 import { centerOf, S } from '../ui/geom.js';
 import { GOLD_FRAME_ATLAS, goldFrameCrop, goldFrameKeys } from '../ui/goldframes.js';
 import { goldFrameFit, goldFrameSize } from '../ui/goldframe-geometry.js';
-import { faBaseColour, faGoldLooks, goldLookId, faRockSprite, faTileSprite, faVariants } from '../ui/forestAsh.js';
+import { DEPTH_ON, NEAR_SIDES, SLAB, depthUrls, faceCorners, homePiece, homeStands, rockPiece, slabPiece, wallOf } from '../ui/depth/pieces.js';
+import { ROCK_ART_SCALE, faBaseColour, faGoldLooks, faSides, goldLookId, faRockSprite, faTileSprite, faVariants } from '../ui/forestAsh.js';
 import type { FaSprite, FaVariants, GoldLook } from '../ui/forestAsh.js';
 import { SEED_STONE_ATLAS, STONE_CONTACT, seedStoneCrop } from '../ui/seedstone.js';
 import type { ReplayModel } from './timeline.js';
@@ -95,6 +96,7 @@ export const warmBoardArt = (art: BoardArt | null = null): Promise<void> => {
     ...(source?.rocks ?? []),
     source?.gold ?? GOLD_FRAME_ATLAS,
     SEED_STONE_ATLAS,
+    ...(DEPTH_ON ? depthUrls(faSides()) : []),
   ].filter(
     (url): url is string => !!url,
   );
@@ -275,6 +277,7 @@ export const boardBottom = (L: BoardLayout): number => {
       low = Math.max(low, cell.y + toScreen(L.hex * Math.cos(a), L.hex * Math.sin(a)).y);
     }
   }
+  if (DEPTH_ON) low += (SLAB * L.hex) / S; // the board's own thickness hangs below its last corner
   return low;
 };
 
@@ -406,8 +409,23 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
   if (o.only) {
     g.beginPath();
     for (const key of o.only) { const c = byKey.get(key); if (c) hexPath(g, c.x, c.y, L.hex); }
+    // A thick tile also changes the strip its near faces hang over.
+    if (DEPTH_ON) for (const key of o.only) {
+      const c = byKey.get(key);
+      if (c) for (const side of NEAR_SIDES) { faceCorners(side, c.x, c.y, k).forEach((p, i) => { if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }); g.closePath(); }
+    }
     g.clip();
   }
+
+  // One upright sprite on a cell, overhang and all; a missing picture leaves the colour beneath.
+  const sprite = (cell: BoardCell, s: Pick<FaSprite, 'url' | 'x' | 'y' | 'w' | 'h'>, scale = 1) => {
+    const q = k * scale;
+    const img = picture(s.url);
+    if (img) g.drawImage(img, cell.x + s.x * q, cell.y + s.y * q, s.w * q, s.h * q);
+  };
+
+  // 0. With depth, the board is itself a slab: its near edge first, under every cell's ground.
+  if (DEPTH_ON && !near) for (const cell of rows) sprite(cell, slabPiece());
 
   // 1. The ground of every cell, with the territory colour under a tile, and the quiet rim.
   for (const cell of rows) {
@@ -464,11 +482,6 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
     g.restore();
   };
 
-  // One upright sprite on a cell, overhang and all; a missing picture leaves the colour beneath.
-  const sprite = (cell: BoardCell, s: FaSprite) => {
-    const img = picture(s.url);
-    if (img) g.drawImage(img, cell.x + s.x * k, cell.y + s.y * k, s.w * k, s.h * k);
-  };
   const moving = (cell: BoardCell) => {
     const m = cell.owner !== null ? o.motion?.[cell.key] : undefined;
     if (!m) return false;
@@ -484,16 +497,20 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
   // 3. Forest and Ash tiles, row by row, each with its stone. The frame is NOT drawn here: there is
   //    one frame per bonus hex, painted after the rocks (step 4b), so an occupied gold tile and an
   //    empty one wear the same rim in the same place.
+  //    With depth each tile first hangs its thickness over the ground below it, an EMPTY bonus hex
+  //    wears its frame on the ground under that, and a home's own ground is drawn here with the rest.
+  if (DEPTH_ON) for (const cell of rows) if (cell.owner === null && (!near || near.has(cell.key))) frame(cell.key);
   for (const cell of rows) {
-    if ((near && !near.has(cell.key)) || cell.owner === null || cell.root) continue;
+    if ((near && !near.has(cell.key)) || cell.owner === null || (cell.root && !DEPTH_ON)) continue;
     const m = moving(cell);
+    if (DEPTH_ON) sprite(cell, wallOf(faSides()[cell.owner]));
     g.save();
     hexAt(g, cell.x, cell.y, L.hex);
     g.fillStyle = faBaseColour(cell.owner);
     g.fill();
     g.restore();
-    sprite(cell, faTileSprite(fa, cell.key, cell.owner, false));
-    if (cell.strength > 0) {
+    if (!cell.root || homeStands(faSides()[cell.owner])) sprite(cell, faTileSprite(fa, cell.key, cell.owner, false));
+    if (cell.strength > 0 && !cell.root) {
       if (atlas) {
         // The same carved counter the board places, cropped from the same atlas, at the board's
         // own 0.66 scale and with its own soft shadow.
@@ -520,22 +537,25 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
   }
 
   // 4. Rocks cover everything but a home (owner, 2026-11-14).
-  for (const cell of rows) if ((!near || near.has(cell.key)) && cell.terrain === 'rock') sprite(cell, faRockSprite(fa, cell.key));
+  for (const cell of rows) if ((!near || near.has(cell.key)) && cell.terrain === 'rock') sprite(cell, DEPTH_ON ? rockPiece(fa.rock.get(cell.key) ?? 0) : faRockSprite(fa, cell.key), ROCK_ART_SCALE);
 
   // 4b. GOLD FRAMES last but for the homes: one per bonus hex, whatever its owner — the live
   //     board's own order (ui/defaultArtBoard.ts `afterSetup`). Over the rocks, under the canopy.
-  for (const cell of rows) if (!near || near.has(cell.key)) frame(cell.key);
+  for (const cell of rows) if ((!near || near.has(cell.key)) && !(DEPTH_ON && cell.owner === null)) frame(cell.key);
 
   // 5. The homes cover everything: the tree's canopy and the volcano's smoke reach over their
   //    neighbours. A ring, never a disc over the home: the root stays identifiable on the picture.
   for (const cell of rows) {
     if ((near && !near.has(cell.key)) || cell.owner === null || !cell.root) continue;
-    g.save();
-    hexAt(g, cell.x, cell.y, L.hex);
-    g.fillStyle = faBaseColour(cell.owner);
-    g.fill();
-    g.restore();
-    sprite(cell, faTileSprite(fa, cell.key, cell.owner, true));
+    if (DEPTH_ON) sprite(cell, homePiece(faSides()[cell.owner]));
+    else {
+      g.save();
+      hexAt(g, cell.x, cell.y, L.hex);
+      g.fillStyle = faBaseColour(cell.owner);
+      g.fill();
+      g.restore();
+      sprite(cell, faTileSprite(fa, cell.key, cell.owner, true));
+    }
     g.beginPath();
     g.arc(cell.x, cell.y, L.hex * 0.27, 0, Math.PI * 2);
     g.strokeStyle = 'rgba(240, 233, 220, .72)';

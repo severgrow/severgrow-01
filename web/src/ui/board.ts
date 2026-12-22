@@ -532,6 +532,8 @@ export class BoardView {
   protected drawHome(p: Player, key: string): SVGGElement {
     return drawLandmark(this.layers.homes, p === 0 ? 'tree' : 'volcano', key, centerOf(key), getOrient(), materialsOf(this.paletteId).colors, this.look);
   }
+  /** The layer a bonus hex's one gold frame lies on. */
+  protected goldParent(_occupied: boolean): SVGGElement { return this.layers.rich; }
   /** Called at the end of setup (the layers and homes exist). */
   protected afterSetup(_terrain: Record<string, Terrain>) {}
   /** The order cells and tiles are drawn in (later ones paint over earlier ones). */
@@ -651,11 +653,12 @@ export class BoardView {
         this.contourSignature=contour;this.drawTerritoryContour(board);
       }
       const gold=[...this.frameKeys].map(key=>Number(!!board[key])).join('');
-      if(gold!==this.richSignature || !rich.childElementCount){
-        this.richSignature=gold;rich.replaceChildren();
+      const ground=this.goldParent(false);
+      if(gold!==this.richSignature || !(rich.childElementCount || ground.childElementCount)){
+        this.richSignature=gold;rich.replaceChildren();ground.replaceChildren();
         for (const key of this.frameKeys) {
           const { x, y } = centerOf(key);
-          drawGoldFrame(rich, this.goldLooks, key, x, y, !!board[key], this.id(`gold-clip-${key}`));
+          drawGoldFrame(this.goldParent(!!board[key]), this.goldLooks, key, x, y, !!board[key], this.id(`gold-clip-${key}`));
         }
       }
     }
