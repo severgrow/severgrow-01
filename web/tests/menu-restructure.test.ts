@@ -276,7 +276,7 @@ describe('SIGN IN reuses the one Google flow and hides itself when signed in', (
     expect(keySource).toMatch(/btn\.hidden = false/);
     expect(keySource).toMatch(/btn\.textContent = name \?\? MENU\.login/);
     expect(accountsSource).toMatch(/if \(signedIn\(\)\) openProfile\(\)/);
-    expect(accountsSource).toMatch(/else void start\('menu', menuLogin, null\)/);
+    expect(accountsSource).toMatch(/else void start\(back, menuLogin, null\)/);
     // The layout pass must not force it hidden on a product build (that would undo it).
     expect(mainSource).not.toMatch(/\$\('menu-login'\)\.hidden = FEATURES\.campaign/);
     // Nor may the layout pass overwrite the name with SIGN IN on every return to the menu.

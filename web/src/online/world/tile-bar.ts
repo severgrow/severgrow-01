@@ -6,6 +6,7 @@ import type { WorldChallengeWire } from '../../../../server/src/seeds/types.js';
 import { CHALLENGE } from '../challenge-copy.js';
 import { challengeForCell as challengeOnCell } from '../challenge-view.js';
 import { SEEDS_WORD } from '../seed-icon.js';
+import { signInFromPlanet, takeWantedTile } from '../../accounts/ask-sign-in.js';
 import { TILE_BAR_ICONS } from '../tile-bar-icons.js';
 import { ownerLine, ownerSpokenLine } from '../world-selection.js';
 import { ONLINE } from '../../../../src/strings.js';
@@ -99,6 +100,9 @@ export class TileBar {
     if (!world || !me || !this.active || this.fromMemory) return;
     if (!this.newsRead) {
       this.newsRead = true;
+      // Back from SIGN IN TO GROW: the tile picked before it is chosen again, if it is still free.
+      const wanted = this.identity?.kind === 'account' && !this.selected ? takeWantedTile() : null;
+      if (wanted && !world.claims.some((claim) => claim.cellId === wanted)) this.view.goTo(wanted);
       this.news = this.selected ? null : newsSince(lastVisit(browserStorage()), world, me);
     }
     if (this.noted === world) return;
@@ -208,9 +212,7 @@ export class TileBar {
             actions = [{
               kind: 'signin',
               label: ONLINE.worldSignInKey,
-              run: () => {
-                (document.getElementById('menu-login') as HTMLButtonElement | null)?.click();
-              },
+              run: () => signInFromPlanet(cellId),
             }];
           } else if (canPlace && available) {
             const armed = this.growArmed === cellId;

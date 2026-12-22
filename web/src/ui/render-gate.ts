@@ -16,6 +16,8 @@
 export const VEIL_SELECTORS = [
   '#gameover:not([hidden])',
   '#install-prompt:not([hidden])',
+  '#keep-progress:not([hidden])',
+  '.world-invitation:not(.world-challenge-sheet):not([hidden])', // added and removed, never hidden: it refreshes the gate itself
   '#sheet-menu:not([hidden])',
   '.sheet:not([hidden])',
   '.world-panel:not([hidden])',

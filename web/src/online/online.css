@@ -1021,6 +1021,14 @@ html.reduce-motion .world-selection { animation: none; }
     max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   background: #050806ae;
 }
+/* The Planet's own invitation opens on the menu, over the big logo: the same deep veil as the other two
+   windows that ask something (01-tokens `--invite-veil`), so no letter is ever cut by the card's edge. */
+.world-invitation:not(.world-challenge-sheet) {
+  background: color-mix(in srgb, #0e0f10 80%, transparent);
+  -webkit-backdrop-filter: var(--invite-veil);
+  backdrop-filter: var(--invite-veil);
+}
+.world-invitation-card p { text-wrap: balance; }
 /* THE INVITATION CARD IS THE GAME'S DARK GLASS (owner, 2026-11-02: "territory and profile windows
    dont match really - we should never use frame contour like in territory challenge, it should be
    more like the profile window - but BOTH (and any other similar) should be using our classic dark

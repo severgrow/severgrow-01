@@ -69,6 +69,7 @@ import {
   clearNicknamePrompt,
   takePending,
   writeAccount,
+  asReturnTo,
 } from './core.js';
 import type { ReturnTo } from './core.js';
 import type { GoogleReturnStage } from '../../../src/google-return-metrics.js';
@@ -442,8 +443,11 @@ export const mountAccounts = async (): Promise<void> => {
    * button that is merely hidden in a background screen is still waited for, never force-clicked.
    */
   const go = (returnTo: ReturnTo) => {
-    const id = returnTo === 'online' ? 'menu-online' : returnTo === 'settings' ? 'menu-settings' : null;
+    const id = ({ online: 'menu-online', settings: 'menu-settings', planet: 'menu-world', menu: null } as const)[returnTo];
     if (!id) return;
+    // An email sign-in never left the page: the Planet, or the result card's own window, is still
+    // there and has already read the new account. Only a trip away (Google) needs the way back.
+    if (returnTo === 'planet' && ['online-world-screen', 'gameover'].some((screen) => document.getElementById(screen)?.hidden === false)) return;
     const until = Date.now() + 10_000;
     const retry = () => {
       if (Date.now() < until) setTimeout(tryTap, 150);
@@ -475,8 +479,7 @@ export const mountAccounts = async (): Promise<void> => {
       const r = JSON.parse(sessionStorage.getItem(RESUME_KEY) ?? 'null') as Partial<Resume> | null;
       if (!r || typeof r.access !== 'string' || typeof r.at !== 'number') return null;
       if (Date.now() - r.at > RESUME_MAX_AGE_MS) { dropResume(); return null; }
-      const returnTo: ReturnTo = r.returnTo === 'online' || r.returnTo === 'settings' ? r.returnTo : 'menu';
-      return { access: r.access, returnTo, at: r.at };
+      return { access: r.access, returnTo: asReturnTo(r.returnTo), at: r.at };
     } catch { return null; }
   };
 
@@ -1174,8 +1177,11 @@ export const mountAccounts = async (): Promise<void> => {
 
   menuLogin?.addEventListener('click', () => {
     if (signedIn()) openProfile();
-    else if(emailAvailable)openEmail('menu');
-    else void start('menu', menuLogin, null);
+    else {
+      const back = asReturnTo(menuLogin.dataset.returnTo); // set by ask-sign-in.ts for one press
+      if (emailAvailable) openEmail(back);
+      else void start(back, menuLogin, null);
+    }
   });
 
   // ---- 5. the Account block in Settings ----

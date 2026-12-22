@@ -114,6 +114,15 @@ describe('the install invitation is a dialog on the glass, not a bottom sheet (o
     expect(css).toMatch(/--invite-veil: blur\(44px\) brightness\(0\.34\) saturate\(0\.6\);/);
   });
 
+  it('nothing on the window switches that veil off', () => {
+    // `[data-ix-surface]` carries will-change: opacity, and an element with that hint is the edge of what
+    // a blur inside it can see: the scrim blurred nothing (found 2026-12-22). The Planet's invitation,
+    // which opens over the menu's logo, wears the same veil.
+    expect(css).toMatch(/html\.futasaku-product #install-prompt\[data-ix-surface\] \{ will-change: auto; \}/);
+    const online = readFileSync(fileURLToPath(new URL('../src/online/online.css', import.meta.url)), 'utf8');
+    expect(online).toMatch(/\.world-invitation:not\(\.world-challenge-sheet\) \{[^}]*backdrop-filter: var\(--invite-veil\);/);
+  });
+
   it('a short screen tightens the rhythm rather than turning the plate into a scroller', () => {
     expect(block).toMatch(/@media \(max-height: 700px\)/);
     expect(block).toMatch(/font-size: 0\.88rem;/);

@@ -402,7 +402,9 @@ describe('THE PLANET on the card (owner brief, 2026-11-11)', () => {
   it('the guest’s key opens the product’s ONE login, and the pane re-reads on a sign-in', () => {
     const source = read('../src/online/endgame-planet.ts');
     // The same entry the Planet page uses: there is no second login UI.
-    expect(source).toMatch(/getElementById\('menu-login'\)/);
+    // (through the one door that also brings the player back to the Planet: accounts/ask-sign-in.ts)
+    expect(source).toMatch(/signInFromPlanet\(selected\)/);
+    expect(read('../src/accounts/ask-sign-in.ts')).toMatch(/getElementById\('menu-login'\)/);
     expect(source).toMatch(/if \(state\.key === 'signin'\) \{ signIn\(\); return; \}/);
     // The sign-in wording is the product's own (the Planet page's key), never a new string.
     expect(growKeyLabel('signin')).toBe(ONLINE.worldSignInKey);

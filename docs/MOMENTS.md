@@ -105,8 +105,8 @@ needs a futa05 build (`FUTA_DIST=<dir>` films another build folder).
 
 ## Next
 
-- **Owner decisions before any of this goes live:** whether guests see the breaks; whether the room
-  light takes the set's colour; which of the Juice ideas go with it.
+- **Owner decisions (2026-12-22):** everyone sees the moments, guests too; the room light on a Bomb or a
+  Blast stays amber; all of it stays on /test for now. Still open: which Juice ideas go live with it.
 - **Other ways a game ends.** The build-up is for a Surround. A game that ends on points goes
   straight to the wave and the card (which now has its own moment).
 - **A loss on the card.** Deliberately nothing new today. If it should carry the opponent's ink, it

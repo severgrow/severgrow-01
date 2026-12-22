@@ -30,7 +30,10 @@ export const NICKNAME_KEY = 'futasaku.account.nickname.v1';
 /** A sign-in started longer ago than this is ignored (the verifier is single-use anyway). */
 export const PENDING_MAX_AGE_MS = 15 * 60 * 1000;
 
-export type ReturnTo = 'online' | 'settings' | 'menu';
+export type ReturnTo = 'online' | 'settings' | 'menu' | 'planet';
+/** A stored or noted destination, read back: anything unknown is the menu. */
+export const asReturnTo = (value: unknown): ReturnTo =>
+  value === 'online' || value === 'settings' || value === 'planet' ? value : 'menu';
 export type Pending = { verifier: string; returnTo: ReturnTo; at: number };
 /** What this device remembers about the sign-in, for Settings. The email never goes to our server. */
 export type AccountRecord = { provider: 'google' | 'email'; email: string | null; playerId: string };
@@ -112,8 +115,7 @@ export const takePending = (kv: KeyValue | null, now: number): Pending | null =>
   drop(kv, PENDING_KEY);
   if (!p || typeof p.verifier !== 'string' || typeof p.at !== 'number') return null;
   if (now - p.at > PENDING_MAX_AGE_MS || p.at > now + 60_000) return null;
-  const returnTo: ReturnTo = p.returnTo === 'online' || p.returnTo === 'settings' ? p.returnTo : 'menu';
-  return { verifier: p.verifier, returnTo, at: p.at };
+  return { verifier: p.verifier, returnTo: asReturnTo(p.returnTo), at: p.at };
 };
 
 export const readAccount = (kv: KeyValue | null): AccountRecord | null => {

@@ -67,6 +67,8 @@ import { vibrate } from '../ui/sound.js';
 import type { Sound } from '../ui/sound.js';
 import type { TurnPill } from '../ui/turnpill.js';
 import { firstStepRedraws } from '../logic/redraw-follows.js';
+import { clearWorthKeeping } from '../player/keep-progress.js';
+import { askOpen } from '../ui/one-ask.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { BotPlan, CoachProgress, DrawUi } from './shared.js';
 import type { PactMode } from '../pact-mode/index.js';
@@ -377,7 +379,7 @@ export function mountPlay(app: PlayHooks) {
               // Quiet while every set is already yours (ui/skinChoice.ts skinsAllOwned, owner 2026-12-03).
               if (won && !skinsAllOwned()) app.skinUnlock?.offer(won);
               forgetAccountClears(store);
-              app.keepProgress?.note('level-clear');
+              if (clearWorthKeeping(app.campaignLevel.number)) app.keepProgress?.note('level-clear');
               // Signed-in: push the further-ahead snapshot when the network is up (silent if not).
               void syncAccountLevel();
             }
@@ -464,11 +466,15 @@ export function mountPlay(app: PlayHooks) {
     scheduleBot();
   }
 
+  /** The first menu after the last lesson belongs to the Planet's invitation; the help waits a turn. */
+  let planetComesFirst = false;
+
   /** Defer eligible teaching finishes until the main menu. Ordinary matches keep their result invite. */
   function noteFinishedForInstall(outcome: 'won' | 'lost' | 'draw') {
     const taughtLevel = lessonActive()?.level;
     if (taughtLevel !== undefined) {
       if (taughtLevel > 3) app.pendingLessonInstallOutcomes.push(outcome);
+      if (taughtLevel === FINAL_LESSON.level) planetComesFirst = true;
       return;
     }
     noteInstallFinished(outcome);
@@ -476,10 +482,11 @@ export function mountPlay(app: PlayHooks) {
 
   function drainInstallInvite() {
     if (!app.pendingLessonInstallOutcomes.length || lessonInstallTimer) return;
+    if (planetComesFirst) { planetComesFirst = false; return; }
     lessonInstallTimer = window.setTimeout(() => {
       lessonInstallTimer = 0;
       // Moving straight into another screen leaves the invitation for the next return.
-      if (app.route !== 'menu' || app.openSheet || !$('game').hidden || !$('gameover').hidden) return;
+      if (app.route !== 'menu' || app.openSheet || !$('game').hidden || !$('gameover').hidden || askOpen()) return;
       for (const outcome of app.pendingLessonInstallOutcomes.splice(0)) app.installPrompt.noteFinished(outcome);
     }, 900);
   }

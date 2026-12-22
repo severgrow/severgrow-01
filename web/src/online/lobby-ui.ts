@@ -43,6 +43,7 @@ import { mountMatchedPrompt } from './lobby/matched-prompt.js';
 import { mountMatchList } from './lobby/match-list.js';
 import { createMenuOnlineKey } from './lobby/menu-key.js';
 import { createPendingKey } from './lobby/pending-key.js';
+import { mountFirstDuel } from './lobby/first-duel.js';
 import { mountWorldInvitation } from './lobby/world-invitation.js';
 import type { SeedWallet } from '../../../server/src/seeds/types.js';
 
@@ -492,6 +493,8 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
   };
 
   // "Your matches": the disclosure and its rows (lobby/match-list.ts).
+  /** After the lessons the lit key leads to a first duel (lobby/first-duel.ts); fed by every list read. */
+  const suggestFirstDuel = mountFirstDuel({ storage: browserStorage(), level: () => hooks.campaignLevel?.() ?? 0 });
   const { setMatchesExpanded, renderMatches } = mountMatchList({
     hub, now, viewPrefetch, refreshTitle, paintMenuOnline,
     get matches() { return matches; },
@@ -584,6 +587,7 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
         if (identity.peek()?.token !== id.token) return;
         serverOffset = res.serverNow - now();
         matches = res.matches;
+        suggestFirstDuel(matches.length);
         renderMatches();
         notice('online-hub-notice', '');
         flashIdentityReplaced();
@@ -1350,10 +1354,11 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
     if (duelList) {
       serverOffset = duelServerNow - now();
       matches = duelList;
+      suggestFirstDuel(matches.length);
       renderMatches();
     }
     // The invitation reads the SAME wallet response; it never costs a second request.
-    offerWorldInvitation(id, wallet);
+    offerWorldInvitation(id, wallet, counts?.tiles ?? 0);
     return counts;
   };
   /**

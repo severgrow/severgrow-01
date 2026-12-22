@@ -275,6 +275,10 @@ html.futasaku-product #install-prompt {
 }
 /* A deeper blur and a darker shade than a sheet's own scrim: this is the one invitation that opens
    over a finished game, so the glass has to be the only thing in focus. */
+/* The shared surface hint (`[data-ix-surface]`: will-change opacity) makes an element the edge of what a
+   blur inside it can see, so this scrim was blurring nothing: the menu stood sharp behind the words
+   (seen 2026-12-22). The window's own card is what moves, not this root, so the hint is not needed. */
+html.futasaku-product #install-prompt[data-ix-surface] { will-change: auto; }
 html.futasaku-product #install-prompt > .install-prompt-scrim {
   background: color-mix(in srgb, var(--c-bg) var(--invite-shade), transparent);
   -webkit-backdrop-filter: var(--invite-veil);

@@ -68,9 +68,11 @@ html.v075 :is(#menu,#play-menu) .btn.suggest::before,
 html.v075 :is(#menu,#play-menu) .btn.suggest::after { content: none !important; }
 /* The one key that keeps a line: the SUGGESTED key, with its glow (owner, 2026-11-11: "leave only on
    the suggested glowed button"). */
-html.v075 :is(#menu,#play-menu) .btn.suggest,
+html.v075 :is(#menu,#play-menu,#online-hub) .btn.suggest,
+html.v075 .world-invitation-card button.suggest,
 html.v075 .campaign-tile[data-state='current'] { border-color: var(--matte-key-line) !important; }
-html.v075 :is(#menu,#play-menu) .btn.suggest,
+html.v075 :is(#menu,#play-menu,#online-hub) .btn.suggest,
+html.v075 .world-invitation-card button.suggest,
 html.v075 .campaign-tile[data-state='current'] {
   box-shadow: var(--matte-key-shadow), 0 0 15px color-mix(in srgb, var(--turn-rim-ink,#f5d8a4) 24%, transparent) !important;
 }

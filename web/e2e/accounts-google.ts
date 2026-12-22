@@ -16,6 +16,10 @@ import { preview } from 'vite';
 import { DEFAULT_SERVER_CONFIG } from '../../server/src/config.js';
 import { createHttpServer } from '../../server/src/http.js';
 import { MatchService } from '../../server/src/service.js';
+import { MemoryWorldEconomyStore } from '../../server/src/seeds/memory.js';
+import { chainRouters } from '../../server/src/feedback/feedback.js';
+import { createWorldEconomyRouter } from '../../server/src/seeds/router.js';
+import { WorldEconomyService } from '../../server/src/seeds/service.js';
 import { MemoryStorage } from '../../server/src/storage/memory.js';
 import { MemoryIdentityLinkStore, createAccountsRouter, supabaseAuthProvider } from '../../server/src/accounts/accounts.js';
 import { memoryErase } from '../../server/src/accounts/erase-memory.js';
@@ -124,7 +128,9 @@ const accounts = createAccountsRouter({
   now: () => Date.now(),
   erase: memoryErase(storage, links, () => Date.now()),
 });
-const apiServer = createHttpServer({ service, config, live: accounts });
+// The Planet's map, so a guest can pick a tile (sign in to grow, below).
+const economy = new WorldEconomyService(new MemoryWorldEconomyStore(storage), storage);
+const apiServer = createHttpServer({ service, config, live: chainRouters(accounts, createWorldEconomyRouter({ economy, authenticate: (t) => service.authenticate(t) })) });
 await new Promise<void>((resolve) => apiServer.listen(0, '127.0.0.1', resolve));
 const apiBase = `http://127.0.0.1:${(apiServer.address() as AddressInfo).port}`;
 
@@ -139,7 +145,8 @@ await new Promise<void>((resolve, reject) => {
 });
 const previewServer = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' });
 const origin = `http://127.0.0.1:${PORT}`;
-const browser = process.env.GOOGLE_WEBKIT === '1' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CI ? chromium.executablePath() : CHROME });
+const browser = process.env.GOOGLE_WEBKIT === '1' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CI ? chromium.executablePath() : CHROME,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); // the Planet needs WebGL on a machine with no GPU
 const shot = async (page: Page, name: string) => {
   if (!SHOTS) return;
   mkdirSync('docs/screens/accounts', { recursive: true });
@@ -357,6 +364,35 @@ try {
     await d.page.click('[data-acct="welcome-google"]');
     const signed = await waitFor(async () => { try { return (await identity(d.page))?.kind === 'account'; } catch { return false; } }, 20_000);
     check('first try (the trip to Google is dropped): signed in without a second tap', signed, `${trips} trips`);
+    await d.context.close();
+  }
+  // SIGN IN TO GROW comes back to the Planet, not to the menu (the new player's walk, 2026-12-22).
+  {
+    const d = await device(browser);
+    fake.nextUser = 'from-the-planet';
+    await waitFor(async () => (await identity(d.page)) !== null);
+    await d.page.click('#menu-world');
+    const grow = d.page.locator('.world-key[data-action="signin"]');
+    // The globe flies in first; a tap on open land then offers the sign-in.
+    const asked = await waitFor(async () => {
+      if (await grow.isVisible()) return true;
+      const box = await d.page.locator('#online-world-screen').boundingBox();
+      if (box) await d.page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.55);
+      await d.page.waitForTimeout(700);
+      return grow.isVisible();
+    }, 25_000);
+    check('Planet: a guest who picks a tile is asked to sign in', asked);
+    if (asked) await grow.click();
+    const signed = await waitFor(async () => { try { return (await identity(d.page))?.kind === 'account'; } catch { return false; } }, 20_000);
+    // A new account chooses its name first; the way back follows it.
+    if (await waitFor(() => d.page.locator('#acct-nickname input').isVisible(), 8000)) {
+      await d.page.locator('#acct-nickname input').fill('PlanetName');
+      await d.page.locator('[data-acct="nickname-save"]').click();
+    }
+    check('Planet: after Google the player is back on the Planet', signed && await waitFor(() => d.page.locator('#online-world-screen').isVisible(), 12_000));
+    check('Planet: the tile picked before the sign-in is chosen again', await waitFor(async () =>
+      await d.page.locator('#online-world-selection').isVisible() && !(await grow.isVisible()), 10_000),
+      await d.page.locator('#online-world-selection').innerText().catch(() => ''));
     await d.context.close();
   }
   for (const how of ['server fails once', 'reload mid-hand-over'] as const) {

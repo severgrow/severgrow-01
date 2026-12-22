@@ -40,8 +40,8 @@ export const SEEDS_WORD = 'Seeds';
 export const PLANET_TEACH = Object.freeze({
   title: 'THE PLANET',
   lines: Object.freeze([
-    'One world, shared by every player, played in seasons.',
-    `Spend ${SEEDS_WORD} to grow tiles. Most land when the season ends wins prizes.`,
+    'One world, shared by every player.',
+    `Tap a tile to grow it with ${SEEDS_WORD}. Most land when the season ends wins prizes.`,
   ]),
 });
 

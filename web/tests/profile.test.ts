@@ -506,7 +506,9 @@ describe('the footer row is two keys: the account key left, Settings right', () 
     const keySource = readFileSync(fileURLToPath(new URL('../src/accounts/menu-key.ts', import.meta.url)), 'utf8');
     expect(keySource).toMatch(/btn\.setAttribute\('aria-label', name \? PROFILE\.open\(name\) : MENU\.login\)/);
     expect(mountSource).toContain('paintAccountKey(menuLogin, name)');
-    expect(mountSource.match(/start\('menu', menuLogin, null\)/g) ?? []).toHaveLength(1);
+    // one start, back to the menu unless a Planet screen pressed the key (accounts/ask-sign-in.ts)
+    expect(mountSource).toContain('const back = asReturnTo(menuLogin.dataset.returnTo)');
+    expect(mountSource.match(/start\(back, menuLogin, null\)/g) ?? []).toHaveLength(1);
   });
 });
 

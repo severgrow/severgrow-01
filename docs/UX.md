@@ -755,3 +755,21 @@ Everything on the game screen is centred on one line, and the controls are mirro
 Test2 keeps the current artwork and controls while recovering the instruction row's space for the board. DRAW CARD, GROW OR SKIP and THROW ONE CARD sit over its centre, with transparent backgrounds, strong readable text and a 140ms fade. They never consume layout space or receive pointer input, and disappear when a card/target/shape is being chosen. Full hints remain in the existing Help sheet; short notices sit at the map's upper edge.
 
 Tile owner shapes are removed only in Test2. Forest/Volcano art, connections and strength numbers remain. A valid Sprout commits as soon as both card and target are chosen, in either order. A Bloom commits when its complete legal shape is finished by touch taps, drag, or desktop painting. No confirmation or repeated tap follows completion; an incomplete or invalid move does not spend cards. Explicit coach/list previews place with one highlighted-hex choice. Undo restores state, cards and rendered networks immediately after the action settles. Other channels retain their existing input flow.
+
+## The new player's path (2026-12-22)
+
+Owner: "smooth the way from lesson 1 to a first real match, first Seeds and first land on the Planet."
+Walked from a fresh phone against a real local server. The rules it left behind:
+
+- **One lit key per screen, and it always means "next".** Menu: PLAY. PLAY: LEVEL n while the ten lessons
+  last, then PLAY ONLINE until the player has a duel. Play online: FIND OPPONENT for the same time. After
+  the first duel the light is out for good (`online/lobby/first-duel.ts`; an unread match list lights nothing).
+- **One question at a time.** The home-screen help, the sign-in offer and the Planet's invitation never
+  open over each other (`ui/one-ask.ts`). The first menu after lesson 10 belongs to the Planet.
+- **A first win is never covered.** The sign-in offer waits for the first level after the lessons (11).
+- **The Planet's invitation tells the truth:** the player's own Seeds, one thing to do, and only to someone
+  with no land yet.
+- **Sign in to grow comes back to the tile.** Growing needs an account (owner, 2026-11-08). After Google the
+  player is on the Planet again with the same tile chosen, if it is still free (`accounts/ask-sign-in.ts`).
+- All three windows blur the whole screen behind them (`--invite-veil`). A parent with `will-change: opacity`
+  switches a child's backdrop blur off: that is how the home-screen help lost its blur unnoticed.

@@ -33,6 +33,7 @@ import { isIdentityStorageEvent, subscribeIdentityChanges } from './identity.js'
 import { STORAGE_PREFIX } from '../channel.js';
 import { homeTile } from './world-planet.js';
 import { ownerLine, ownerSpokenLine } from './world-selection.js';
+import { signInFromPlanet } from '../accounts/ask-sign-in.js';
 import { forMouse, mouseFirst } from '../logic/mouse-words.js';
 import css from './endgame-planet.css?inline';
 
@@ -567,7 +568,7 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
     // (`canSignIn`, web/src/main.ts) — so this asks exactly that, and never invents a second
     // answer. The markup ships the key on every build; a build without accounts leaves it hidden,
     // and a click on a hidden key is a no-op (there is nothing to sign in to).
-    (document.getElementById('menu-login') as HTMLButtonElement | null)?.click();
+    signInFromPlanet(selected);
   };
 
   key.addEventListener('click', () => {
@@ -697,11 +698,12 @@ export const paintPlanetTeach = (teach: HTMLElement, show: boolean): void => {
   // two lines only — one name per window, one optical axis.
   const lines = document.createElement('ul');
   lines.className = 'go-world-teach-lines';
-  for (const text of PLANET_TEACH.lines) {
+  const words = PLANET_TEACH.lines.map((text) => (mouseFirst() ? forMouse(text) : text));
+  for (const text of words) {
     const li = document.createElement('li');
     li.textContent = text;
     lines.append(li);
   }
   teach.append(lines);
-  teach.setAttribute('aria-label', `${PLANET_TEACH.title}. ${PLANET_TEACH.lines.join(' ')}`);
+  teach.setAttribute('aria-label', `${PLANET_TEACH.title}. ${words.join(' ')}`);
 };

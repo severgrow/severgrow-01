@@ -18,6 +18,14 @@ export type KeepProgressMemory = {
 
 export type KeepProgressReason = 'level-clear' | 'first-claim';
 
+/**
+ * NOT OVER A FIRST WIN. The offer used to come with the very first level cleared, about half a minute
+ * after a new player arrived: a dark sign-in window over the first thing they had ever won, with
+ * nothing yet worth keeping (the new player's walk, 2026-12-22). The ten lessons now belong to the
+ * game, and lesson 10's card to the Planet it introduces; the offer waits for the first level after.
+ */
+export const clearWorthKeeping = (level: number): boolean => level > 10;
+
 export const parseKeepProgressMemory = (raw: string | null): KeepProgressMemory => {
   try {
     const parsed = raw ? JSON.parse(raw) as Partial<KeepProgressMemory> : null;

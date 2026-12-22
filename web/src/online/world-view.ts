@@ -1,3 +1,4 @@
+import { signInFromPlanet } from '../accounts/ask-sign-in.js';
 import type { DuelClient } from '../../../server/src/client.js';
 import { shouldReportFailure } from './blips.js';
 import type { WorldMapPayload } from '../../../server/src/protocol.js';
@@ -1330,7 +1331,7 @@ export class WorldView {
       seeds.className = signin ? 'world-seeds world-signin-prompt' : 'world-seeds';
       if (seeds instanceof HTMLButtonElement) {
         seeds.type = 'button';
-        seeds.onclick = () => (document.getElementById('menu-login') as HTMLButtonElement | null)?.click();
+        seeds.onclick = () => signInFromPlanet();
         seeds.textContent = line;
         node.append(seeds);
       } else if (this.wallet) {

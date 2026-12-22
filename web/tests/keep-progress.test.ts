@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   KEEP_PROGRESS_KEY,
+  clearWorthKeeping,
   keepProgressDecision,
   parseKeepProgressMemory,
 } from '../src/player/keep-progress.js';
@@ -18,6 +19,15 @@ describe('keep-progress offer rules', () => {
       reason: 'level-clear',
       covered: false,
     })).toEqual({ offer: true, memory: { dismissed: false, offered: true } });
+  });
+
+  it('the ten lessons are left alone: the first clear worth keeping is level 11 (new player walk, 2026-12-22)', () => {
+    expect([1, 2, 9, 10].map(clearWorthKeeping)).toEqual([false, false, false, false]);
+    expect([11, 12, 100].map(clearWorthKeeping)).toEqual([true, true, true]);
+    // every level clear in the game asks this first
+    const noted = mainSource().match(/[^\n]*note\('level-clear'\)[^\n]*/g) ?? [];
+    expect(noted.length).toBeGreaterThan(0);
+    for (const line of noted) expect(line).toContain('clearWorthKeeping(');
   });
 
   it('a guest may also be offered after a first claim', () => {
