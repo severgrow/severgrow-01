@@ -383,6 +383,9 @@ try {
     }, 25_000);
     check('Planet: a guest who picks a tile is asked to sign in', asked);
     if (asked) await grow.click();
+    // With email sign-in on, the same key opens the window that offers both; Google is one tap further.
+    const windowGoogle = d.page.locator('#acct-email [data-acct="email-google"]');
+    if (CALLBACK_ONLY && await waitFor(() => windowGoogle.isVisible(), 5000)) await windowGoogle.click();
     const signed = await waitFor(async () => { try { return (await identity(d.page))?.kind === 'account'; } catch { return false; } }, 20_000);
     // A new account chooses its name first; the way back follows it.
     if (await waitFor(() => d.page.locator('#acct-nickname input').isVisible(), 8000)) {
