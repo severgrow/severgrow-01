@@ -229,9 +229,17 @@ def wall(name, seed, DEPTH=DEPTH):
         foam = np.clip((.22 + (spot - .5) * .35 - d) * 9, 0, 1)
         col = col * (1 - foam[..., None] * .7) + rgb_of("#d9f3fb") * foam[..., None] * .7
     if name == "toxic":                            # rusted plate with slime running over the lip
-        drip = look(noise((sh[0], sh[1]), (400, 15), seed + 8, 1))
-        run = np.clip((.18 + np.clip(drip - .52, 0, 1) * 4.2 - d) * 10, 0, 1)
-        col = col * (1 - run[..., None]) + (rgb_of("#b6ea1e") * (1.05 - .55 * d[..., None])) * run[..., None]
+        # Real drops, round at the foot and drawn out of the lip by a soft neck. (They were a noise cut at a
+        # level: green teeth with straight sides. 2026-12-22.)
+        down, far = d * DEPTH, .34 + .22 * look(noise((sh[0], sh[1]), (400, 40), seed + 8, 1))
+        for at, wide, long in ((-37.5, .62, 2.3), (-26.4, .85, 3.5), (-10.2, .78, 2.0), (-7.6, .55, 3.7), (5.8, .95, 2.9), (12.1, .5, 1.5), (24.6, .8, 3.3), (36.2, .6, 1.9)):
+            u = (along - 200 - at) / wide
+            far = np.maximum(far, np.where(np.abs(u) < 1, long - wide + wide * np.sqrt(np.clip(1 - u * u, 0, 1)), 0))
+            far = far + .55 * np.exp(-np.abs(u) * 1.1) * (np.abs(u) >= 1)
+        run = np.clip((far - down) * U * .8 + .5, 0, 1)
+        body = np.clip((far - down) / .9, 0, 1)                     # its edge is thin and dark, its middle full
+        slime = rgb_of("#5f8a12") * (1 - body[..., None]) + rgb_of("#a4d61c") * body[..., None]
+        col = col * (1 - run[..., None]) + slime * (1 - .38 * np.clip(d, 0, 1))[..., None] * run[..., None]
     if name == "void":                             # nothing at all, with a few stars in it
         rng = np.random.default_rng(seed + 9)
         field = np.zeros(sh); field[rng.integers(3, sh[0] - 3, 60), rng.integers(0, sh[1], 60)] = rng.random(60)

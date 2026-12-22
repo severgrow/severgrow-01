@@ -291,6 +291,10 @@ def build(name, preview=None):
         if name in FRINGE: spill &= nd.binary_dilation(things_on(art, name, place[i] + 1), iterations=6)
         lab, n = nd.label(spill)
         big = np.isin(lab, 1 + np.nonzero(nd.sum(spill, lab, np.arange(1, n + 1)) > 60)[0]) if n else spill
+        # only what truly rises: a corner of the painted rim or a crumb of moss is not a thing
+        for k in range(1, n + 1):
+            it = lab == k
+            if big[it].any() and (GY[it].min() > -8 * U or DEPTH_IN[it].min() > -1.6): big &= ~it
         spills.append(big)
         root = nd.distance_transform_edt(~big) < 4.2 * U if big.any() else big
         keep = big | (root & (DEPTH_IN > .9) & (art[..., 3] > .9) & (art[..., :3].sum(-1) > (1.5 if name == 'water' else 0)))
@@ -321,25 +325,35 @@ def build(name, preview=None):
     for i in range(9):
         at = window(i); m = nd.binary_dilation(spills[i], iterations=4) & (DEPTH_IN < 1)
         guests[at[0][m], at[1][m]] = True
-    whole = healed.copy()
+    whole = healed.copy(); bare = healed
     if guests.any():
         bare, full, piece = heal(healed, ~guests, np.zeros_like(guests), raw, [t - 1 for t in PLAIN[name]], 11, name, everywhere=True)
         bare = np.clip(poisson(bare, full, 1 / (3 * U) ** 2, piece), 0, 1)
-        near = np.clip(nd.gaussian_filter(nd.binary_dilation(guests, iterations=5).astype(float), 3, mode="wrap") * 1.0, 0, 1)[..., None]
-        healed = healed * (1 - near) + bare * near
+    def own(i):
+        """The land under place i: plain ground where a NEIGHBOUR's thing rises over it, its own things whole.
+        (The ground was once laid under every overhang at once, and its soft rim ran on into the thing's own
+        tile: each mushroom, blossom and splash was sliced along the hex's top edge. Owner, 2026-12-22.)"""
+        there = np.zeros((H, W), bool)
+        for j in range(9):
+            if j == i: continue
+            at = window(j); m = nd.binary_dilation(spills[j], iterations=9) & (DEPTH_IN < 1)
+            there[at[0][m], at[1][m]] = True
+        at = window(i)
+        near = np.clip(nd.gaussian_filter(there[at].astype(float), 3), 0, 1)[..., None]
+        return whole[at] * (1 - near) + bare[at] * near
     # NO LINE BETWEEN TILES (owner, 2026-12-22: "connected with no visible line between"). A soft fold used
     # to be painted along every border here; the numbers count the tiles, the land is one ground.
     OUT.mkdir(parents=True, exist_ok=True); (OUT / "sharp").mkdir(exist_ok=True)
     boxes = {}
     for i, art in enumerate(tiles):
         at = window(i)
-        rgb = healed[at]
+        rgb = own(i)
         ground = np.clip((DEPTH_IN + OVER) * U + .5, 0, 1)
         over = np.where(spills[i] | (nd.maximum_filter(spills[i], 3) & (DEPTH_IN < -.6)), art[..., 3], 0)
         a = np.maximum(ground, over)
         if name in FRINGE:
             # the blades of the healed land that start inside this tile and reach past its upper sides
-            lum = healed[at] @ np.array([.35, .6, .05])
+            lum = rgb @ np.array([.35, .6, .05])
             tall = np.clip((lum - nd.gaussian_filter(lum, 2.4 * U) - FRINGE[name] * .35) / (FRINGE[name] * .5), 0, 1)
             reach = np.clip(1 - (-DEPTH_IN - 3.2) / 2.2, 0, 1)
             blade = tall * reach * (GY < -6 * U)
@@ -349,6 +363,11 @@ def build(name, preview=None):
             a = np.maximum(a, blade)
         risen = np.clip(art[..., :3] + shift[at], 0, 1)
         rgb = np.where(((ground < .5) & (over > .02))[..., None], risen, rgb)
+        # A thing that rises over the edge is one thing: just inside the hex it must still be the healed land's own paint.
+        rim = things_on(art, name, place[i] + 1) & (DEPTH_IN > .3) & (DEPTH_IN < 2.5) & (nd.distance_transform_edt(~spills[i]) < 3 * U if spills[i].any() else False)
+        if rim.sum() > 200:
+            off = np.abs(rgb - whole[at])[rim].mean()
+            assert off < .02, f"{name}-0{place[i] + 1}: sliced along its top edge ({off:.3f})"
         ys, xs = np.nonzero(a > .02)
         y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         im = Image.fromarray((np.dstack([rgb, a])[y0:y1, x0:x1] * 255 + .5).astype(np.uint8), "RGBA")
@@ -357,8 +376,8 @@ def build(name, preview=None):
         boxes[i] = [round((x0 - M) / U, 3), round((y0 - M) / U, 3), round((x1 - x0) / U, 3), round((y1 - y0) / U, 3)]
     if preview:
         big = lambda a: Image.fromarray((np.clip(np.concatenate([a, np.roll(a, SHIFT, 0)], 1), 0, 1) * 255).astype(np.uint8))
-        for tag, a in (("before", before), ("after", healed), ("flat", whole)): big(a).save(preview / f"land-{name}-{tag}.png")
-        big(healed).save(preview / f"land-{name}-bare.png")
+        for tag, a in (("before", before), ("after", healed)): big(a).save(preview / f"land-{name}-{tag}.png")
+        big(bare).save(preview / f"land-{name}-bare.png")
     return name, boxes, [int(t) for t in place]
 
 
