@@ -53,3 +53,11 @@ html.card-objects.futa04-information.idle-urgency[data-step='grow'] .dock #hand:
   box-shadow: 0 2px 4px -1px rgb(0 0 0 / .7);
 }
 html.card-objects #discard .pile-top.card { box-shadow: 0 0 0 .6px rgb(20 18 14 / .8), 0 2px 5px -1px rgb(0 0 0 / .75); }
+
+/* ROOM FOR A PICKED CARD (2026-12-22). A hand opens a little round the card it holds up: its two
+   neighbours give way by a few pixels, and close again when it goes back. `translate` alone, so the
+   fan's own place, turn and size are untouched, and a card never moves from under a finger's reach. */
+html.card-objects #hand .card.lifted + .card:not(.lifted):not(.tutorial-target-card) { translate: 5px 0; }
+html.card-objects #hand .card:not(.lifted):not(.tutorial-target-card):has(+ .card.lifted) { translate: -5px 0; }
+html.card-objects[data-thumb][data-fan-over] .dock .hand-row > #hand.hand .card { transition: opacity 120ms ease-out, translate 160ms ease-out; }
+html.card-objects.reduce-motion #hand .card:not(.lifted):not(.tutorial-target-card) { transition: none; }

@@ -67,6 +67,8 @@ export type FinishHooks = {
   readonly cardWin: (card: HTMLElement, won: boolean, cells: HarvestFigure['cells']) => void;
   /** The card's final-board window as it arrives on a win: my land lights up there (test-only). */
   readonly stampWin: (board: HTMLElement, cells: HarvestFigure['cells']) => void;
+  /** The real board over the diagram (win-scene/final-board.ts, test-only): true when it takes the place. */
+  readonly finalLand: { wear(host: HTMLElement): boolean; clear(host: HTMLElement): void };
   /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
   readonly pact: PactMode | null;
   readonly achievementToasts: AchievementToastController | null;
@@ -266,6 +268,8 @@ export function mountFinish(app: FinishHooks) {
     ($('go-result-difficulty') as HTMLButtonElement).hidden = !m.difficulty;
     const sheet = $('go-result-sheet');
     pane.hidden = false;
+    app.finalLand.clear(board);
+    if (m.harvest) app.finalLand.wear(board);
     // The card's own words stand down while the window is up (styles/26-planet-card.css).
     $('gameover').dataset.resultOpen = '1';
     app.finishResultOpen = true;
@@ -346,7 +350,9 @@ export function mountFinish(app: FinishHooks) {
       if (board) {
         board.innerHTML = view === 'board' && w.harvest ? harvestSvg(w.harvest) : '';
         wearFinishInks(board);
-        if (arriving && w.won && w.harvest) app.stampWin(board, w.harvest.cells);
+        app.finalLand.clear(board);
+        const real = view === 'board' && !!w.harvest && app.finalLand.wear(board);
+        if (arriving && w.won && w.harvest && !real) app.stampWin(board, w.harvest.cells);
       }
       const title = document.getElementById('go-boardview-title');
       if (title) title.textContent = RESULT.finalBoard;

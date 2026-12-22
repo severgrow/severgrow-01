@@ -100,6 +100,18 @@ const untouched = async (width: number, height: number) => {
   await page.waitForTimeout(1200);
   assert.equal(await page.evaluate(() => window.__frames), drawn, `${name}: the land is still once the card is up`);
   ok(`${name}: nothing draws under the card`);
+  // THE FINAL BOARD IS THE BOARD: one still picture of it, in full colour, whole inside its window
+  const host = await page.waitForSelector('.go-boardview-board[data-land="here"], .go-result-board[data-land="here"]', { timeout: 15_000 });
+  const real = await host.evaluate((e) => {
+    const c = e.querySelector<HTMLCanvasElement>('canvas.final-land')!, px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let edge = 0; const colours = new Set<number>();
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x += y && y < c.height - 1 ? c.width - 1 : 1) if (px[(y * c.width + x) * 4 + 3]! > 20) edge++;
+    for (let i = 0; i < px.length; i += 4 * 97) if (px[i + 3]! > 250) colours.add((px[i]! >> 4) * 256 + (px[i + 1]! >> 4) * 16 + (px[i + 2]! >> 4));
+    return { count: e.querySelectorAll('canvas').length, edge, colours: colours.size, words: !!e.querySelector('svg.go-harvest-svg') };
+  });
+  assert.deepEqual([real.count, real.edge, real.words], [1, 0, true], `${name}: one picture, cut nowhere, over the diagram's words`);
+  assert.ok(real.colours > 120, `${name}: painted land, not flat colour (${real.colours} colours)`);
+  ok(`${name}: the final board is the real one`);
   // the game's own prompts may stand over the card: PLAY AGAIN is pressed as the game would
   await page.evaluate(() => document.querySelector<HTMLElement>('#go-rematch')!.click());
   await page.waitForFunction(() => !document.querySelector('.win-scene') && !document.documentElement.classList.contains('win-scene-up'), undefined, { timeout: 15_000 });
@@ -132,6 +144,8 @@ const none = async (what: string, route: string, save: unknown, still: boolean) 
   const result = await page.evaluate(() => (window.__severgrow.state() as State).result?.winner);
   assert.equal(result, save === WIN ? 0 : 1, `${what}: the staged result`);
   assert.equal(await scenes(page), 0, `${what}: no scene`);
+  if (route === '/') assert.equal(await page.locator('canvas.final-land').count(), 0, `${what}: the diagram`);
+  else await page.waitForSelector('canvas.final-land', { state: 'attached', timeout: 15_000 });
   ok(`${what}: the finish it always had`);
   assert.deepEqual(errors, []);
   await context.close();

@@ -59,6 +59,7 @@ import { mountHomes } from './homes/mount.js';
 import { mountCalm } from './calm/mount.js';
 import { mountDescent } from './descent/mount.js';
 import { mountWinScene } from './win-scene/mount.js';
+import { mountFinalBoard } from './win-scene/final-board.js';
 import { faSides } from './ui/forestAsh.js';
 import type { Thumb } from './logic/layout.js';
 import { mountInstallPrompt } from './logic/install.js';
@@ -434,7 +435,9 @@ const homes = mountHomes({ home: (p) => board.homeEls[p], motion: () => motion()
 // Small natural things that happen by themselves, once, and rest (calm/, /test only).
 const calm = mountCalm({ wrap: () => $('board-wrap'), fx: () => board.fx, sides: faSides, at: (key) => boardWrapPoint(key), motion: () => (motionOn() ? motion() : 0), lively: () => settings.effects !== 'low', budget: particles });
 // A win fills the screen with my land before the result card (win-scene/, /test only).
-const winScene = mountWinScene({ svg: () => board.svg, sides: faSides, lively: () => motionOn() && motion() > 0 && settings.effects !== 'low', timeScale: () => timeScale() });
+const winScene = mountWinScene({ svg: () => board.svg, sides: faSides, lively: () => motionOn() && motion() > 0 && settings.effects !== 'low', timeScale: () => timeScale(), begun: () => finalLand.warm() });
+// The result card's final board is a picture of the real one (win-scene/final-board.ts, /test only).
+const finalLand = mountFinalBoard(() => (session ? { board: session.view.board, terrain: session.view.terrain, coords: board.cellKeys, me: HUMAN } : null));
 // The menu's globe flies down onto the board and becomes it, and rises again after (descent/, /test only).
 mountDescent({
   game: $('game'), lively: () => motionOn() && motion() > 0 && settings.effects !== 'low',
@@ -1587,6 +1590,7 @@ const {
   timeScale,
   cardWin: (card, won, cells) => { moments.cardWin(card, won, cells, settings.effects !== 'low'); },
   stampWin: (board, cells) => { moments.stampWin(board, cells); },
+  finalLand,
   get achievementToasts() { return achievementToasts; },
   get blitzMatch() { return blitzMatch; },
   get campaignLevel() { return campaignLevel; },

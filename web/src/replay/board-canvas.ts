@@ -26,7 +26,7 @@ import { centerOf, S } from '../ui/geom.js';
 import { GOLD_FRAME_ATLAS, goldFrameCrop, goldFrameKeys } from '../ui/goldframes.js';
 import { goldFrameFit, goldFrameSize } from '../ui/goldframe-geometry.js';
 import { DEPTH_ON, NEAR_SIDES, SLAB, depthUrls, faceCorners, homePiece, rockPiece, slabPiece, wallOf } from '../ui/depth/pieces.js';
-import { ROCK_ART_SCALE, faBaseColour, faGoldLooks, faSides, goldLookId, faRockSprite, faTileSprite, faVariants } from '../ui/forestAsh.js';
+import { ROCK_ART_SCALE, faBaseColour, faGoldLooks, faSetUrls, faSides, goldLookId, faRockSprite, faTileSprite, faVariants } from '../ui/forestAsh.js';
 import type { FaSprite, FaVariants, GoldLook } from '../ui/forestAsh.js';
 import { SEED_STONE_ATLAS, STONE_CONTACT, seedStoneCrop } from '../ui/seedstone.js';
 import type { ReplayModel } from './timeline.js';
@@ -85,13 +85,16 @@ let source: BoardArt | null = null;
  * Decode the board's pictures once for the canvas painters (idempotent, cached, never rejects).
  * Called with the URLs the on-screen board already used; the images are a browser-cache hit.
  */
-export const warmBoardArt = (art: BoardArt | null = null): Promise<void> => {
+export const warmBoardArt = (art: BoardArt | null = null): Promise<void> =>
+  Promise.all([warmBoardPictures(art), ...[WORDMARK, ledFrameUrl(), cardArtUrl(BOMB_FACE)].filter((url): url is string => !!url).map(decode), loadSignatureFont(), warmReplayUI()]).then(() => undefined);
+
+/** The board's pictures alone (win-scene/final-board.ts paints a board and nothing round it). */
+export const warmBoardPictures = (art: BoardArt | null = null): Promise<void> => {
   if (art) source = art;
   const urls = [
-    WORDMARK,
-    ledFrameUrl(),
-    cardArtUrl(BOMB_FACE),
-    ...(source?.sprites ?? []),
+    // THE MATCH'S OWN SKINS (2026-12-22): the hand-over list is the two first sets only, and a picture
+    // that was never decoded is painted as a flat tile.
+    ...(source ? faSides().flatMap((set) => faSetUrls(set)) : []),
     source?.ground ?? '',
     ...(source?.rocks ?? []),
     source?.gold ?? GOLD_FRAME_ATLAS,
@@ -100,7 +103,7 @@ export const warmBoardArt = (art: BoardArt | null = null): Promise<void> => {
   ].filter(
     (url): url is string => !!url,
   );
-  return Promise.all([...urls.map(decode), loadSignatureFont(), warmReplayUI()]).then(() => undefined);
+  return Promise.all([...new Set(urls)].map(decode)).then(() => undefined);
 };
 
 /**
@@ -556,6 +559,7 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
       g.restore();
       sprite(cell, faTileSprite(fa, cell.key, cell.owner, true));
     }
+    if (DEPTH_ON) continue; // it stands up out of the land: nothing is drawn round a home
     g.beginPath();
     g.arc(cell.x, cell.y, L.hex * 0.27, 0, Math.PI * 2);
     g.strokeStyle = 'rgba(240, 233, 220, .72)';

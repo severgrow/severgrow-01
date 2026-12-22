@@ -20,6 +20,8 @@ export type WinSceneHooks = {
   /** Motion is on: not Reduce motion, not Speed Off, not light effects. */
   lively: () => boolean;
   timeScale: () => number;
+  /** The scene has begun: what the card will need can be made ready under it. */
+  begun?: () => void;
 };
 export type WinSceneBoard = { home: string; mine: ReadonlySet<string>; keys: readonly string[]; rocks: ReadonlySet<string> };
 type Placed = Pick<FaSprite, 'url' | 'x' | 'y' | 'w' | 'h'>;
@@ -87,6 +89,7 @@ export function mountWinScene(hooks: WinSceneHooks) {
       after.before(root);
       layer = root;
       document.documentElement.classList.add('win-scene-up');
+      hooks.begun?.();
       const w = root.clientWidth, h = root.clientHeight;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(w * dpr);

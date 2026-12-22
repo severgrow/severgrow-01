@@ -58,7 +58,11 @@ const solid = async (width: number, height: number) => {
   await page.waitForSelector('#hand .card.lifted');
   await page.waitForTimeout(300);
   assert.equal(await seeThrough(page, 200), 1, `${name}: beside a picked card`);
+  // the hand opens round it: its two neighbours give way, nobody else moves
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#hand .card')].map((c) => getComputedStyle(c).translate.split(' ')[0])),
+    await page.evaluate(() => { const cards = [...document.querySelectorAll('#hand .card')], at = cards.findIndex((c) => c.classList.contains('lifted')); return cards.map((_, i) => (i === at - 1 ? '-5px' : i === at + 1 ? '5px' : '0px')); }), `${name}: the hand parts`);
   await page.locator('#hand .card.lifted').click({ position: { x: 12, y: 40 } });
+  await page.waitForFunction(() => [...document.querySelectorAll('#hand .card')].every((c) => /^(none|0px)$/.test(getComputedStyle(c).translate)), undefined, { timeout: 5000 });
   await page.evaluate(() => document.documentElement.classList.add('idle-urgency'));
   assert.equal(await seeThrough(page, 1300), 1, `${name}: the long wait`);
   await page.evaluate(() => { document.documentElement.classList.remove('idle-urgency'); document.documentElement.dataset.step = 'opp'; document.getElementById('hand')!.classList.add('waiting'); });

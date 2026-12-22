@@ -673,6 +673,32 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
   a card in shade.
 - An iPhone is asked for its motion sensor only from the switch in Settings.
 
+## Calm and alive (owner, 2026-12-22)
+
+The owner: "the light on cards in hand looks unnatural if it's the same on each card", "make the whole
+screen look organic natural alive but calm", "the black thin frames around tiles now look off".
+
+- **No line between tiles.** One land per skin, no outline round a territory at /test/. A prop painted on
+  a tile (a flower, a pebble, a wave's crest) may cross an edge or stay inside it, and is never sliced
+  by it (`scripts/build-land.py`).
+- **One lamp over the hand** (`card-objects/plan.ts`). Each card is lit by where it lies under that lamp,
+  so no two are lit alike and nothing moves at rest. The thrown pile lies as it fell.
+- **The hand opens for a picked card**: its two neighbours give way 5px, nobody else moves.
+- **Small life, never a loop** (`calm/`): each touch of life happens once, because a turn began or a
+  heavy blow landed, shares the 60-particle budget, and rests. Off with Reduce motion or low effects.
+- **The final board is the board** (`win-scene/final-board.ts`): the result card shows one still picture
+  of the real land. The diagram stays under it for screen readers, and is what shows if a picture fails.
+- **A lit tile always plays.** If a tile is lit, the first tap on it does what it says, whatever card is
+  lifted (`app/bloom-paint.ts`; `web/e2e/blast-input.ts` keeps it).
+
+### The Planet's voices, and the phone's match window
+
+- The Planet's global chat sits at the map's foot on thin glass and never covers more than half the map.
+  A name and its words share a line; a second message from the same person drops the name. No header bar.
+- On phones, an online match has the desktop window's equivalent (`app/hand-window.ts`): it covers the
+  cockpit and the hand, the board steps back a little and stays fully readable (Blitz too), and both
+  return together. Only `scale`, `translate` and `opacity` move. Pull down, the key, or Esc closes it.
+
 ## Lists that can grow
 
 The Bloom combinations stand in centred rows, longest first, on one pane of dark glass above
