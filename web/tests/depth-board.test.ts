@@ -15,7 +15,7 @@ const HALF = (SQ3 / 2) * S;
 
 describe('the sculpted pictures', () => {
   it('has a wall and a home for every set, five rocks and the slab, and nothing left over', () => {
-    const want = [...SETS.flatMap((s) => [`wall-${s}`, `home-${s}`]), 'rock-01', 'rock-02', 'rock-03', 'rock-04', 'rock-05', 'slab'].sort();
+    const want = [...SETS.flatMap((s) => [`wall-${s}`, `home-${s}`]), 'rock-01', 'rock-02', 'rock-03', 'rock-04', 'rock-05', 'block'].sort();
     expect(Object.keys(DEPTH_PLACES).sort()).toEqual(want);
     expect(readdirSync(DIR).map((f) => f.replace(/\.webp$/, '')).sort()).toEqual(want);
     for (const name of want) expect(existsSync(resolve(DIR, `${name}.webp`)), name).toBe(true);
@@ -90,7 +90,7 @@ describe('which piece goes where', () => {
   });
   it('repeats the five rocks for any variant', () => { expect(rockPiece(7).name).toBe('rock-03'); });
   it('hands out the slab and the walls by name', () => {
-    expect(slabPiece().name).toBe('slab');
+    expect(slabPiece().name).toBe('block');
     expect(wallOf('void').name).toBe('wall-void');
   });
   it('is off where there is no /test address', () => { expect(DEPTH_ON).toBe(false); });

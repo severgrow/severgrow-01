@@ -426,7 +426,7 @@ def main():
     for i, s in enumerate(SETS):
         place[f"wall-{s}"], pics[f"wall-{s}"] = save(f"wall-{s}", *wall(s, 100 + i * 20))
         place[f"home-{s}"], pics[f"home-{s}"] = save(f"home-{s}", *(standing if HOME[s] in STANDS else sinking)(s))
-    place["slab"], pics["slab"] = save("slab", *wall("board", 400, SLAB))
+    place["block"], pics["block"] = save("block", *wall("board", 400, SLAB))
     spills = {s: outline(f"home-{s}", place[f"home-{s}"], pics[f"home-{s}"]) for s in SETS if HOME[s] != "whirlpool"}
     for i in range(1, 6):
         place[f"rock-0{i}"], pics[f"rock-0{i}"] = save(f"rock-0{i}", *rock(i))

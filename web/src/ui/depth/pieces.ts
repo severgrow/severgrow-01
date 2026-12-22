@@ -27,7 +27,7 @@ const piece = (name: DepthName): DepthPiece => ({ ...DEPTH_PLACES[name], name, u
 /** The three faces of a tile that look at the player, with its shadow on the ground. */
 export const wallOf = (set: TerritoryId): DepthPiece => piece(`wall-${set}`);
 /** The board's own near edge. */
-export const slabPiece = (): DepthPiece => piece('slab');
+export const slabPiece = (): DepthPiece => piece('block');
 /** A sculpted rock for one of the five painted ones (0..4). */
 export const rockPiece = (variant: number): DepthPiece => piece(`rock-0${(variant % 5) + 1}` as DepthName);
 export const homePiece = (set: TerritoryId): DepthPiece => piece(`home-${set}`);

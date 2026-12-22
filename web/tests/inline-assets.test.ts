@@ -18,6 +18,10 @@ describe('which pictures the build may bake into code', () => {
       expect(inlineAsset(at('assets', 'forest-ash', name), 'futa04')).toBe(false);
     }
   });
+  it('nor the thick board\'s pieces, nor the cards\' foil', () => {
+    for (const file of [['depth', 'block.webp'], ['card-foil', 'bomb.webp']] as const)
+      for (const channel of ['futa04', 'futa05']) expect(inlineAsset(at('assets', ...file), channel), file[1]).toBe(false);
+  });
   it('the rules that were already there: brand marks never, fonts never on the live game', () => {
     expect(inlineAsset(at('assets', 'brand', 'plain-wordmark.svg'), 'futa04')).toBe(false);
     expect(inlineAsset(at('fonts', 'besley.woff2'), 'futa05')).toBe(false);
