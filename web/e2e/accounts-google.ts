@@ -348,7 +348,7 @@ try {
     check('callback without pending sign-in: visible recovery', visible);
     if (visible) {
       await retry.click();
-      check('callback retry starts a new sign-in', await waitFor(async () => (await identity(page))?.kind === 'account', 6000));
+      check('callback retry starts a new sign-in', await waitFor(async () => (await identity(page))?.kind === 'account', 14_000)); // the iPhone engine can drop the page: the game opens Google again after 5 s
     }
     await context.close();
   }

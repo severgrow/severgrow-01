@@ -42,7 +42,7 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
     const abort = new AbortController();
     const near = (): void => { if (game.dataset.arrival === 'flying') game.dataset.arrival = 'near'; };
     const land = (): void => {
-      if (!end) return;
+      if (end !== land) return;
       end = null;
       near();
       abort.abort();
@@ -58,9 +58,12 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
       }, DESCENT.landMs);
     };
     end = land;
-    // Out of time (a very slow computer): the globe is on the tile in its next frame, and that frame is
-    // DRAWN before it is let go of (it lands through `step`). Only if no frame ever comes is it let go without.
-    let limit = window.setTimeout(() => { craft.hurry(true); limit = window.setTimeout(land, DESCENT.lastFrameMs); }, DESCENT.giveUpMs);
+    // Out of time (a very slow computer): the globe is drawn on the tile at once and lands through `step`.
+    // Only if it cannot draw (a window lies over it, the page is hidden) is it let go of without.
+    let limit = window.setTimeout(() => {
+      craft.hurry(true);
+      if (end === land) limit = window.setTimeout(land, DESCENT.lastFrameMs);
+    }, DESCENT.giveUpMs);
     for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => craft.hurry(), { signal: abort.signal, capture: true, passive: true });
     const up = craft.dive({ host: layer, aim: berth, ms: DESCENT.ms, step: (t) => { if (t >= DESCENT.boardAt) near(); if (t >= 1) land(); } });
     if (!up) land();

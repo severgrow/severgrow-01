@@ -123,6 +123,31 @@ const touched = async () => {
   assert.deepEqual(errors, []);
   await context.close();
 };
+/** The browser stops offering frames in mid-flight (a very slow computer): the globe still ends on the tile. */
+const starved = async () => {
+  const { context, page, errors } = await open('/test/', { width: 1440, height: 900 });
+  await start(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { __starve: boolean; __end: unknown }, real = window.requestAnimationFrame.bind(window), held: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = (cb) => (w.__starve ? held.push(cb) : real(cb));
+    new MutationObserver(() => {
+      const layer = document.querySelector('.descent');
+      if (layer && !w.__end) w.__starve = true;
+      if (!layer?.classList.contains('is-landed') || w.__end) return;
+      const s = (window.__severgrow as unknown as { planet: () => Snap | null }).planet()!;
+      const b = [...document.querySelectorAll('#board .hex-cell')].map((c) => c.querySelector('.hex')!.getBoundingClientRect()).sort((x, y) => y.y - x.y)[0]!;
+      w.__end = { off: Math.hypot(s.screenOf('0,0')!.x - b.x - b.width / 2, s.screenOf('0,0')!.y - b.y - b.height / 2), size: s.tilePx / b.height };
+      w.__starve = false;
+      for (const cb of held.splice(0)) real(cb);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  });
+  await page.click('#menu-campaign');
+  const end = await (await page.waitForFunction(() => (window as unknown as { __end?: { off: number; size: number } }).__end, undefined, { timeout: 20_000 })).jsonValue();
+  assert.ok(end!.off < 3 && Math.abs(end!.size - 1) < .03, `without frames, the globe still ends on the tile: ${JSON.stringify(end)}`);
+  ok(`without a single frame, the globe still ends on the tile (${end!.off.toFixed(1)} px off)`);
+  assert.deepEqual(errors, []);
+  await context.close();
+};
 const none = async (what: string, route: string, still: boolean) => {
   const { context, page, errors } = await open(route, { still });
   await page.evaluate(() => { (window as unknown as { __seen: number }).__seen = 0; new MutationObserver(() => { if (document.querySelector('.descent')) (window as unknown as { __seen: number }).__seen++; }).observe(document.body, { childList: true }); });
@@ -141,6 +166,7 @@ const none = async (what: string, route: string, still: boolean) => {
 try {
   await Promise.all([descent(390, 844), touched()]);
   await descent(1440, 900);
+  await starved();
   await Promise.all([none('Reduce motion', '/test/', true), none('the live address', '/', false)]);
   console.log(`descent (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
 } finally {

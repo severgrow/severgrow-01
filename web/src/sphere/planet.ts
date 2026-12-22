@@ -898,8 +898,13 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
       ask();
       return true;
     },
-    /** The player has started playing: land now, along the same path. */
-    hurry(now = false) { if (dive) dive.pace = now ? 1e4 : 5; },
+    /** The player has started playing: land sooner, along the same path. `now`: out of time, so the landing is
+     *  drawn here and at once; a browser this slow may not offer another frame for seconds. */
+    hurry(now = false) {
+      if (!dive) return;
+      dive.pace = Math.max(dive.pace, now ? 1e4 : 5);
+      if (now) { cancelAnimationFrame(raf); frame(performance.now()); }
+    },
     /** Bring flat tile `id` (e.g. the player's own land) to the middle at a comfortable size. */
     /**
      * A TILE WAS JUST GROWN: two soft rings leave it over the ground it lights up (the planet's own

@@ -35,7 +35,7 @@ describe('the globe between the menu and a match', () => {
   });
   it('out of time, the globe still ends on the tile: the order reaches the planet itself', () => {
     const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-    expect(read('../src/descent/mount.ts')).toContain('craft.hurry(true); limit = window.setTimeout(land, DESCENT.lastFrameMs);');
+    expect(read('../src/descent/mount.ts')).toContain('craft.hurry(true);\n      if (end === land) limit = window.setTimeout(land, DESCENT.lastFrameMs);');
     expect(read('../src/online/world-planet.ts')).toContain('hurry: (now) => planet.hurry(now),');
   });
 });
