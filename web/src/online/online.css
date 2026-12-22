@@ -608,14 +608,13 @@ html.slim-hud .game > .hud:has(> .live-pill:not([hidden])) + .duel-hud { padding
 }
 .online-world .online-head > .icon-only { justify-self: start; }
 /* The key keeps its place and its 44px; the arrow drawn in it sits on the title's own middle line. */
-.online-world .online-head > .icon-only > .i { translate: 0 6px; }
+.online-world .online-head > .icon-only > .i { translate: 0 calc(var(--window-title) * .5 - 6.5px); }
 /* THE TITLE AND THE WORDMARK SHARE ONE TOP EDGE (owner, 2026-10-16: "the world map top border is
    aligned with right top logo's top border"). It was wrong because the wordmark had been moved to the
    in-game HUD position (18px down) while the title stayed vertically centred, so the title sat 6px
-   ABOVE the logo. The two offsets are MEASURED in a real browser, not computed, because the two have
-   different shapes: the wordmark's ink fills its 22px box, while the title's glyphs sit about 1px
-   below the top of its 22px line box - hence 18 and 17. Measured ink tops: both at header + 18,
-   delta 0.00px. Change one and you must change the other, then re-measure. */
+   ABOVE the logo. The two have different shapes: the wordmark's ink fills its 22px box, while the
+   title's letters start lower in their line. Both inks top out at header + 18, measured in a real
+   browser; change one and you must change the other. */
 .online-world .online-head > .online-brand {
   align-self: start;
   justify-self: end;
@@ -636,10 +635,11 @@ html.slim-hud .game > .hud:has(> .live-pill:not([hidden])) + .duel-hud { padding
 #online-world-screen .online-head h2 {
   min-width: 0;
   /* Hangs from the header's top edge so its INK tops out level with the wordmark's (see the aligned
-     offsets note above): the glyphs sit 1px below the top of this 22px line box, so 17 here lands
-     the ink at header + 18. MEASURED in a real browser, not derived. */
+     offsets note above). The title is one size on every window (--window-title) and smaller at 320px,
+     so the offset follows the letters: half this 22px line, less the capitals' half height. MEASURED
+     in a real browser by web/e2e/menu-family.ts, ink against ink. */
   align-self: start;
-  margin-top: 17px;
+  margin-top: calc(7px + .365em);
   padding-top: 0;
   font-family: var(--font-ui, 'Fragment Mono', ui-monospace, monospace);
   font-size: 1.05rem;

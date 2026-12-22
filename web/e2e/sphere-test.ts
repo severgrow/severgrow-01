@@ -279,7 +279,8 @@ try {
       await context.close();
       continue;
     }
-    check(`[${tag}] the window title is THE PLANET`, (await p.locator('#online-world-title').textContent()) === 'THE PLANET');
+    // In normal case, like every window's title (owner: "should always follow the same pattern"); it was in capitals.
+    check(`[${tag}] the window title is The Planet`, (await p.locator('#online-world-title').textContent()) === 'The Planet');
     // "Done" is the tile size the opening lands on (asserted next), not a zoom number: on a wide screen
     // the same 40px tiles are a zoom below 2, and a slow machine has already landed when this reads.
     check(`[${tag}] the flying-in opening is under way or done`, first.flying || first.tilePx >= 40, `flying ${first.flying}, zoom ${first.zoom.toFixed(2)}, ${first.tilePx.toFixed(1)}px tiles`);

@@ -77,6 +77,19 @@ try {
     const tiles = seen.tutorial!.tiles;
     const rows = [...new Set(tiles.map((t) => t.top))].map((top) => tiles.filter((t) => t.top === top));
     check(`${tag} tutorial: nine lessons, every row full from edge to edge`, tiles.length === 9 && rows.every((r) => r[0]!.left === rows[0]![0]!.left && r.at(-1)!.right === rows[0]!.at(-1)!.right), rows.map((r) => r.length));
+    // The Planet's title and the wordmark share ONE top edge (owner, 2026-10-16), in ink: the drawn top
+    // of the letters, not of their line. The back arrow sits on the title's middle line.
+    await page.waitForTimeout(200);
+    const head = await page.evaluate(() => {
+      const h = document.querySelector('#online-world-title')!, style = getComputedStyle(h);
+      const range = document.createRange(); range.selectNodeContents(h);
+      const pen = document.createElement('canvas').getContext('2d')!; pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const m = pen.measureText('TP'), line = range.getBoundingClientRect().top + m.fontBoundingBoxAscent;
+      const arrow = document.querySelector('#online-world-back svg')!.getBoundingClientRect(), mark = document.querySelector('#online-brand')!.getBoundingClientRect();
+      return { ink: line - m.actualBoundingBoxAscent, middle: line - m.actualBoundingBoxAscent / 2, mark: mark.top, arrow: arrow.top + arrow.height / 2 };
+    });
+    check(`${tag} planet: the title and the wordmark share one top edge`, Math.abs(head.ink - head.mark) <= 1, head);
+    check(`${tag} planet: the back arrow is on the title's line`, Math.abs(head.arrow - head.middle) <= 1.5, head);
     await context.close();
   }
 } finally { await browser.close(); await fixture.close(); }

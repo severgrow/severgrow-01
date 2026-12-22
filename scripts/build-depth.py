@@ -34,8 +34,8 @@ DATA = ROOT / "web/src/ui/depth/data.ts"
 S = 30.0          # the board's hex radius in board units (web/src/ui/geom.ts)
 R = 144           # source pixels per hex radius (scripts/build-forest-ash.py SHARP_R)
 U = R / S         # pixels per board unit
-DEPTH = 8.0       # how far the ground lies under the tiles, in board units (web/src/ui/depth/geometry.ts)
-SLAB = 13.0        # how thick the board itself is at its near edge
+DEPTH = 5.5       # how far the ground lies under the tiles, in board units (web/src/ui/depth/geometry.ts)
+SLAB = 9.0         # how thick the board itself is at its near edge
 SQ3 = math.sqrt(3)
 SETS = ["forest", "ash", "water", "toxic", "cap", "dune", "sakura", "void"]
 HOME = dict(forest="tree", ash="volcano", water="whirlpool", toxic="reactor", cap="cap", dune="dune", sakura="sakura", void="void")
