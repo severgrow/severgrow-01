@@ -16,6 +16,8 @@ import { FULL_LOOK } from '../ui/geom.js';
 import { NO_OVERLAY } from '../ui/board.js';
 import type { Overlay } from '../ui/board.js';
 import { DefaultArtBoardView } from '../ui/defaultArtBoard.js';
+import { DEPTH } from '../ui/depth/data.js';
+import { DEPTH_ON } from '../ui/depth/pieces.js';
 import { homeRotation, setOrient, setRotation } from '../logic/orient.js';
 import { setFaSides } from '../ui/forestAsh.js';
 import type { TerritoryId } from '../ui/forestAsh.js';
@@ -56,6 +58,10 @@ export type BoardShots = {
   rim: { glow: HTMLCanvasElement; line: HTMLCanvasElement; rest: RimRest } | null;
   /** Bitmap pixels to one board unit (the game's hex radius `S` is 30 of them). */
   unit: number;
+  /** How far a tile's side hangs below its hexagon, in bitmap pixels (and one unit for its soft edge): 0 on the flat board (cell-cut.ts). */
+  lip: number;
+  /** For each shot, the hexes something stands on: a tile, a home or a rock. */
+  standing: ReadonlySet<string>[];
   /**
    * THE LIGHT ON A TILE THE CLIP POINTS AT: the game's own tile cues, photographed from the game's
    * board (cue.ts). One set for the whole page: a cue looks the same on every board. Null only where
@@ -371,7 +377,8 @@ const photograph = async (states: readonly State[], pxWidth: number, theirs: Ter
     cueSprites = made;
   }
 
-  return { shots, empty, width: pxWidth, height: empty.height, hexes, rim, unit: k, cues: cueSprites };
+  const standing = states.map((s) => new Set(Object.keys(hexes).filter((key) => s.board[key] || first.terrain[key] === 'rock')));
+  return { shots, empty, width: pxWidth, height: empty.height, hexes, rim, unit: k, lip: DEPTH_ON ? (DEPTH + 1) * k : 0, standing, cues: cueSprites };
 };
 
 /**

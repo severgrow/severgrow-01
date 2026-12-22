@@ -22,13 +22,15 @@ import { paintCardLight } from './card-look.js';
 import { MENU_ZOOM, PLANET_DISC, PLANET_LIGHT, loadEndPlanet } from './planet.js';
 import type { EndPlanet } from './planet.js';
 import type { BoardShots, HexBox } from './capture.js';
+import { cellCut, cutPath } from './cell-cut.js';
+import type { CellCut } from './cell-cut.js';
 import {
   BOARD_FOOT, BOARD_HEAD, COLUMN, COUNT_LEAVE_MS, FRAME, LAYOUT, SAFE, TEXT_COLUMN, boardAtTime, cameraAt, clockAt, easeInOut, easeOut, shotAt, textAlpha, turnAt,
 } from '../../../src/studio/script.js';
 import { fanOf } from '../../../src/studio/fan.js';
 import { setFoot } from '../../../src/studio/sets.js';
 import { COVER, GRID_WINDOW, boardDistance, coverHook, coverMoment, coverSeries } from '../../../src/studio/cover.js';
-import type { ClipScript, Rect, Shot, TextCue, TileAnim, Tone } from '../../../src/studio/script.js';
+import type { BoardStep, ClipScript, Rect, Shot, TextCue, TileAnim, Tone } from '../../../src/studio/script.js';
 import type { Card } from '../../../src/engine/index.js';
 
 export type StudioArt = {
@@ -406,17 +408,22 @@ const viewAt = (script: ClipScript, shot: Shot, space: BoardSpace, t: number): V
   return { z, tx, ty };
 };
 
-const drawHexOf = (g: CanvasRenderingContext2D, bitmap: HTMLCanvasElement, space: BoardSpace, hex: HexBox, grow = 1.05): void => {
+const drawHexOf = (g: CanvasRenderingContext2D, bitmap: HTMLCanvasElement, space: BoardSpace, hex: CellCut, grow = 1.05): void => {
   const r = hex.r * grow;
   g.save();
-  hexPath(g, hex.cx, hex.cy, r);
-  g.clip();
+  cutPath(g, hex, grow);
   const sx = Math.max(0, (hex.cx - r) / space.k);
   const sy = Math.max(0, (hex.cy - r) / space.k);
   const sw = Math.min(bitmap.width - sx, (r * 2) / space.k);
-  const sh = Math.min(bitmap.height - sy, (r * 2) / space.k);
+  const sh = Math.min(bitmap.height - sy, (r * 2 + hex.lip) / space.k);
   g.drawImage(bitmap, sx, sy, sw, sh, sx * space.k, sy * space.k, sw * space.k, sh * space.k);
   g.restore();
+};
+/** Every hex of these photographs in board space, and how far a tile's side hangs below it. */
+const cutOf = (shots: BoardShots, space: BoardSpace, key: string, ...on: number[]): CellCut | null => {
+  const cut = cellCut(key, shots.hexes, shots.lip, (k) => on.some((i) => shots.standing[i]?.has(k)));
+  const to = (h: HexBox): HexBox => ({ cx: h.cx * space.k, cy: h.cy * space.k, r: h.r * space.k });
+  return cut && { ...to(cut), lip: cut.lip * space.k, holes: cut.holes.map(to) };
 };
 
 const easeOutBack = (p: number): number => {
@@ -425,8 +432,9 @@ const easeOutBack = (p: number): number => {
   return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2;
 };
 
-const drawTile = (g: CanvasRenderingContext2D, anim: TileAnim, t: number, shots: BoardShots, space: BoardSpace, from: HTMLCanvasElement, to: HTMLCanvasElement): void => {
-  const hex = space.hex(anim.key);
+const drawTile = (g: CanvasRenderingContext2D, anim: TileAnim, t: number, shots: BoardShots, space: BoardSpace, step: BoardStep): void => {
+  const from = shots.shots[step.from]!, to = shots.shots[step.to]!;
+  const hex = cutOf(shots, space, anim.key, step.from, step.to);
   if (!hex) return;
   const p = (t - anim.at) / anim.ms;
   if (p < 0) return;
@@ -497,7 +505,7 @@ const drawBoard = (g: CanvasRenderingContext2D, script: ClipScript, art: StudioA
     const from = shots.shots[step.from]!;
     const to = shots.shots[step.to]!;
     g.drawImage(from, 0, 0, space.w, space.h);
-    for (const anim of step.tiles) drawTile(g, anim, t, shots, space, from, to);
+    for (const anim of step.tiles) drawTile(g, anim, t, shots, space, step);
     const last = step.tiles.reduce((n, a) => Math.max(n, a.at + a.ms), step.at);
     const fade = clamp01((t - last) / Math.max(1, step.settle - last));
     if (fade > 0) {

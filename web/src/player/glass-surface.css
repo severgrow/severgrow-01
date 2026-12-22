@@ -85,15 +85,15 @@ html.futa04-tutorial .cam-fade { opacity: 0 !important; }
 #futasaku-glass[data-mode='tutorial'] .glass-head-next { justify-content:stretch; }
 #futasaku-glass[data-mode='tutorial'] .glass-head-slot > button {
   width:100%; height:100%; min-height:0; min-width:0; padding:0 6px; box-sizing:border-box;
-  border:1px solid rgba(214,204,177,.22); border-radius:8px;
-  background:rgba(242, 237, 228,.05); color:#f0e9dc;
+  border:0; border-radius:10px;
+  background:var(--matte-key, rgba(242, 237, 228,.05)); box-shadow:var(--matte-key-shadow, none); color:#f0e9dc;
   font:400 11px/1 var(--font-ui,'Fragment Mono',ui-monospace,monospace);
   letter-spacing:.04em; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   pointer-events:auto;
 }
 #futasaku-glass[data-mode='tutorial'] .glass-head-slot > button:focus-visible { outline:2px solid #e8ddc9; outline-offset:1px; }
 #futasaku-glass[data-mode='tutorial'] .glass-head-slot > button[data-tut="next"] {
-  background:rgba(233,216,173,.14); border-color:rgba(233,216,173,.45); letter-spacing:.05em;
+  background:rgba(233,216,173,.14); letter-spacing:.05em;
 }
 #futasaku-glass[data-mode='tutorial'] .glass-head-slot > button[data-tut="next"].glass-blink {
   animation: tutorial-next-blink 1.15s ease-in-out infinite;
@@ -314,8 +314,8 @@ html.futa04-tutorial .cam-fade { opacity: 0 !important; }
 #futasaku-glass[data-mode='guidance'] { pointer-events:auto; display:flex; flex-direction:column; }
 #futasaku-glass[data-mode='guidance'] .glass-tutorial { display:flex; flex-direction:column; gap:8px; padding:12px 14px 12px; }
 #futasaku-glass[data-mode='guidance'] .glass-actions { display:flex; justify-content:flex-end; pointer-events:auto; }
-#futasaku-glass[data-mode='guidance'] .glass-actions button { min-height:44px; min-width:44px; padding:0 12px; border:1px solid rgba(214,204,177,.22);
-  border-radius:10px; background:rgba(255,255,255,.05); color:#f0e9dc; font:400 12.5px/1.15 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.03em; cursor:pointer; white-space:nowrap; }
+#futasaku-glass[data-mode='guidance'] .glass-actions button { min-height:44px; min-width:44px; padding:0 12px; border:0;
+  border-radius:10px; background:var(--matte-key, rgba(255,255,255,.05)); box-shadow:var(--matte-key-shadow, none); color:#f0e9dc; font:400 12.5px/1.15 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.03em; cursor:pointer; white-space:nowrap; }
 #tutorial-focus { position:fixed; inset:0; z-index:34; pointer-events:none; width:100vw; height:100dvh; overflow:visible;
   opacity:0; transition: opacity 240ms ease; }
 #tutorial-focus[data-on='1'] { opacity:1; }
