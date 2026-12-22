@@ -16,3 +16,8 @@ import { onTestRoute } from '../test-route.js';
 
 export const MUSIC_LIVE = true;
 export const musicOnRoute = (path?: string): boolean => MUSIC_LIVE || onTestRoute(path);
+
+// THE BAND (src/music/band.ts: hand percussion, electric piano, bamboo flute; owner, 2026-12-22): on the
+// /test route until the owner has heard it. While this is false the live game's music is what it was.
+export const BAND_LIVE = false;
+export const bandOnRoute = (path?: string): boolean => BAND_LIVE || onTestRoute(path);

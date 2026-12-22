@@ -381,3 +381,11 @@ describe('the game is handed the in-game mode of the score', () => {
     expect(sent[0]!.channels[0]).not.toEqual(streamSection(77, 2, 8000).channels[0]);
   }, 60_000);
 });
+
+describe('the band (owner, 2026-12-22)', () => {
+  it('is on /test only until the owner has heard it', async () => {
+    const { BAND_LIVE, bandOnRoute } = await import('../src/music/switch.js');
+    expect(BAND_LIVE).toBe(false);
+    expect([bandOnRoute('/'), bandOnRoute('/test/')]).toEqual([false, true]);
+  });
+});

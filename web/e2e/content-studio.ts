@@ -1349,7 +1349,7 @@ try {
       const lib = await (await fetch(`/@fs${root}web/studio-data/moments.json`)).json();
       const script = S.buildScript('ab', P.momentsFor('ab', lib.moments, new Set(), 0), { number: 1 });
       type Cues = { r: number; of: Record<string, HTMLCanvasElement> };
-      type Shots = { cues: Cues | null; rim: { rest: { line: number; glow: number } } | null; unit: number };
+      type Shots = { cues: Cues | null; rim: { rest: { line: number; glow: number } } | null; unit: number; lip?: number };
       const art = (await R.loadArt(script, 640)) as { scenes: Shots[] };
       const scene = art.scenes[0]!;
       // how much of a picture is painted at all, and whether its light is red (above 0) or blue (below)

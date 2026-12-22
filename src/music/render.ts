@@ -13,6 +13,9 @@ import { LEAD } from './melody.js';
 import { ECHO, renderVoice, tapeEcho } from './synth.js';
 import type { Echo } from './synth.js';
 import { roomWet, secondOrder } from './room.js';
+import { bandOf } from './band.js';
+import type { Band } from './band.js';
+import { renderFlute, renderHits, renderKeys } from './band-voices.js';
 import { MOODS, partsOf, planClip, planStream } from './score.js';
 import type { PartName, Parts, Plan, Style, Tone } from './score.js';
 import { colour, crackle, wobble } from './vinyl.js';
@@ -65,17 +68,25 @@ export const SCORE_LUFS = -26.5;
  */
 export const GAME = Object.freeze({ lead: 0.8, pluck: 0.75, arp: 0.85, dipHz: 900, dipDb: -3, dipQ: 0.7, lowpassHz: 5200 });
 
+/** THE BAND (band.ts): each player's level into the mix and into the room. Set by measurement: the hands
+ *  sit about 15 dB under the bed (short strokes: their peaks some 5 dB under its own), the keys where the pad was, the flute where the melody was. */
+export const BAND_MIX = Object.freeze({ hits: 0.17, hitsSend: 0.4, keys: 0.075, keysSend: 0.5, flute: 0.041, fluteSend: 0.85 });
+
 /** The pluck's echo: one whole beat, more repeats than the lead's, thinner, further to the sides. */
 export const PLUCK_ECHO: Echo = Object.freeze({ ...ECHO, beats: 1, feedback: 0.46, wet: 0.42, lowpassHz: 2900, highpassHz: 380, cross: 0.15 });
 /** The arp's echo: a dotted eighth, few repeats and quiet, so its rhythm stays clear. */
 export const ARP_ECHO: Echo = Object.freeze({ ...ECHO, beats: 0.75, feedback: 0.3, wet: 0.24, lowpassHz: 2600, highpassHz: 400, cross: 0.2 });
 
+/** The band's players, by name. */
+export type BandName = 'hits' | 'keys' | 'flute';
 export type RenderOptions = {
   seed?: number;
   /** The record's finish (colour, wobble; the crackle is added by the callers). On unless switched off. */
   vinyl?: boolean;
   /** Only this voice (for measuring and for listening to one alone). */
-  solo?: PartName;
+  solo?: PartName | BandName;
+  /** The band, and what it plays. */
+  band?: Band | null;
   /** A looping clip's length in seconds: the slow movements fit it a whole number of times. */
   loopSeconds?: number;
 };
@@ -139,7 +150,7 @@ export const renderParts = (parts: Parts, plan: Plan, sampleRate: number, o: Ren
   const seconds = (plan.notes * plan.noteMs) / 1000 + MIX.tail;
   const n = Math.ceil(seconds * sampleRate);
   const beatMs = plan.noteMs / 2;
-  const on = (name: PartName): boolean => o.solo === undefined || o.solo === name;
+  const on = (name: PartName | BandName): boolean => o.solo === undefined || o.solo === name;
   const game = plan.style === 'game';
   // (the game's music is played a section at a time, so a plan has one mood; `drift` changes nothing)
   const mood = MOODS[(game && plan.sections[0]?.mood) || 'drift'];
@@ -187,6 +198,13 @@ export const renderParts = (parts: Parts, plan: Plan, sampleRate: number, o: Ren
   if (on('pad') && parts.pad.length > 0) {
     const [l, r] = renderPad(voiceNotes(parts.pad), seconds, sampleRate, seed);
     add(l, r, MIX.pad * mood.pad, MIX.padSend, 0);
+  }
+  const band = o.band;
+  if (band && on('hits') && band.hits.length > 0) add(...renderHits(band.hits, seconds, sampleRate, seed), BAND_MIX.hits, BAND_MIX.hitsSend, 70);
+  if (band && on('keys') && band.keys.length > 0) add(...renderKeys(voiceNotes(band.keys), seconds, sampleRate, seed), BAND_MIX.keys * mood.pad, BAND_MIX.keysSend, 150);
+  if (band && on('flute') && band.flute.length > 0) {
+    const [l, r] = tapeEcho(renderFlute(voiceNotes(band.flute), seconds, sampleRate, seed), sampleRate, beatMs * ECHO.beats, seed ^ 0xf1, ECHO);
+    add(l, r, BAND_MIX.flute * mood.lead, BAND_MIX.fluteSend, MIX.leadHighpassHz);
   }
   // one room for everything
   const [wl, wr] = roomWet(send, sampleRate, MIX.roomSeconds);
@@ -245,11 +263,12 @@ export type StreamSection = {
  * `seconds` after the one before, so a tail rings under the start of the next: echoes, the room and
  * the pad's pivot chord carry straight across. A pure function of the seed and the section's number.
  */
-export const streamSection = (seed: number, index: number, sampleRate: number, o: { vinyl?: boolean; solo?: PartName; style?: Style } = {}): StreamSection => {
+export const streamSection = (seed: number, index: number, sampleRate: number, o: { vinyl?: boolean; solo?: PartName | BandName; style?: Style; band?: boolean } = {}): StreamSection => {
   const plan = planStream(seed, index, 1, o.style ?? 'full');
   const seconds = (plan.notes * plan.noteMs) / 1000;
   const vinyl = o.vinyl !== false;
-  const [l, r] = renderParts(partsOf(plan), plan, sampleRate, { seed, vinyl, ...(o.solo ? { solo: o.solo } : {}) });
+  const written = partsOf(plan), played = o.band ? bandOf(seed, plan, written) : { band: null, parts: written };
+  const [l, r] = renderParts(played.parts, plan, sampleRate, { seed, vinyl, band: played.band, ...(o.solo ? { solo: o.solo } : {}) });
   if (vinyl && o.solo === undefined) {
     // the crackle belongs to the section itself: the tail lies under the next section's own
     const own = Math.round(seconds * sampleRate);

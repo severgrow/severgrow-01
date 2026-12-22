@@ -202,6 +202,26 @@ with the owner's word. Not done yet for the game: the ending on the home note (i
 volume slider. Idea 10 (the taps following the key) is no longer needed for the game: the in-game
 mode goes the other way and keeps the music in keys the taps' notes belong to.
 
+## The band (2026-12-22, /test only)
+
+Owner: "Check music - if you have some ways to make better - go for it - have fun with it. If you feel
+like adding some other instruments, live sounding percussions - go for it." `src/music/band.ts` says
+who they are and what they play, `src/music/band-voices.ts` builds their sounds, `BAND_MIX` in
+`render.ts` holds their levels, `BAND_LIVE` in `web/src/music/switch.ts` keeps them on /test until the
+owner has heard them. Without the band the score is what it was, sample for sample.
+
+| Player | What it is | When |
+| --- | --- | --- |
+| **The hands** | A clay drum (low, open, finger slap), a shaker, a wooden block. Struck like a person strikes: no two strokes alike (pitch, place on the skin, noise), the drum a hair behind the beat, the shaker a hair ahead, the whole player leaning forward and back by up to 7 ms, an idea of two bars kept for a section and a small fill to close a phrase. | Never the first section, never more than three running; often in rain and song, almost never in mist and night. In a breath only the shaker, if anything. |
+| **The keys** | An electric piano. It takes some of the pad's later chords, rolled from the bottom, then twice more off the beat, each softer. | About two pad sections in three. |
+| **The flute** | A bamboo flute: air first, then the note scooped into place. | Takes one whole phrase from the melody in about half its sections. |
+| **The garden** | A bamboo that fills with water and knocks, once; a small bronze bowl. | The bamboo where no drum plays; the bowl when a chapter opens in its new key. |
+
+The keys and the flute are handed notes the score had already written, so every rule above still holds
+(never busy, prepared keys, one speaker at a time). Measured over eight sections: the hands about 15 dB
+under the bed, the whole music no louder (-24.8 LUFS with and without). A section costs about 0.1 s
+more to write, on the music's own thread.
+
 ## The plan
 
 1. **The engine** (`src/music/`), with tests. Done.

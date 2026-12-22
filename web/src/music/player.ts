@@ -56,6 +56,8 @@ export type MusicDeps = {
   port: (onReply: (reply: SectionReply) => void) => SectionPort | null;
   /** The piece's seed: asked once, the first time the music starts. */
   seed: () => number;
+  /** Does the band play (switch.ts)? */
+  band?: boolean;
 };
 
 type Chain = { level: GainNode; warm: BiquadFilterNode; duck: GainNode; joined: boolean };
@@ -174,7 +176,7 @@ export class MusicPlayer {
   private ask(index: number): void {
     if (!this.port || this.seed === null) return;
     this.asked = index;
-    this.port.ask({ run: this.run, seed: this.seed, index, sampleRate: MUSIC.sampleRate });
+    this.port.ask({ run: this.run, seed: this.seed, index, sampleRate: MUSIC.sampleRate, ...(this.deps.band ? { band: true as const } : {}) });
   }
 
   private arrived(reply: SectionReply): void {

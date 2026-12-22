@@ -25,7 +25,7 @@ import { SETTINGS } from '../../../src/strings.js';
 import { faderLevel, mountFader } from '../ui/fader.js';
 import { MusicPlayer, type MusicDeps, type SectionPort } from './player.js';
 import type { SectionReply, SectionRequest } from './music.worker.js';
-import { musicOnRoute } from './switch.js';
+import { bandOnRoute, musicOnRoute } from './switch.js';
 
 export const MUSIC_KEY = 'music.on';
 export const MUSIC_LEVEL_KEY = 'music.level';
@@ -118,6 +118,7 @@ export const mountMusic = (hooks: MusicHooks): Music | null => {
     port: hooks.port ?? workerPort,
     // every visit is another piece
     seed: hooks.seed ?? (() => Math.floor(Math.random() * 0x1_0000_0000) >>> 0),
+    band: bandOnRoute(hooks.path),
   });
   hooks.sound.useMusic(player);
   const save = () => {
