@@ -632,9 +632,9 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
 - **One highlight look.** The turn guide ("?") and levels 1–9 use the same exact-shape glow from
   behind (`glass-surface.ts` `tutorial()`, `tier:'guide'`): no stroke, no gap, never reshaping the
   tile, card, pile or key it lights.
-- **The context key may hold a small menu.** "?" lives in the cockpit's context key on the
-  player's own turn. A real move (Skip, Whole map, Bloom recipe…) keeps the key; "?" waits beside
-  it in `#smart-selector`. No other new buttons for the guide, and no window.
+- **The turn guide's "?" waits its turn on the context key.** On the player's own turn it is there in
+  Draw and Throw; in Grow the key is Skip (one key, one action: "Calm and alive" below). No other new
+  buttons for the guide, and no window.
 - **Screenshots never go in git.** `docs/screens/` is ignored; share pictures outside the repo.
 
 ## Depth on the board (owner, 2026-12-22)
