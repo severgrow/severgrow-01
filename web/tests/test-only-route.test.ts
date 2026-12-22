@@ -5,7 +5,7 @@
 // experiments)"): SKINS ARE LIVE. The skins no longer read the route; the experimental modes and the
 // readable-moves trial still do. This file pinned "skins are /test only" until that day.
 import { describe, expect, it } from 'vitest';
-import { DEPTH_LIVE, SKINS_LIVE, depthOnRoute, onTestRoute, skinsOnRoute } from '../src/test-route.js';
+import { DEPTH_LIVE, SKINS_LIVE, WIN_SCENE_LIVE, depthOnRoute, onTestRoute, skinsOnRoute, winSceneOnRoute } from '../src/test-route.js';
 import { experimentalVisible } from '../src/experimental/mount.js';
 import { readableMoves } from '../src/readable/switch.js';
 import { MUSIC_LIVE, musicOnRoute } from '../src/music/switch.js';
@@ -108,5 +108,14 @@ describe('the board with depth stays on /test', () => {
     expect(depthOnRoute('/')).toBe(false);
     expect(depthOnRoute('/index.html')).toBe(false);
     expect(depthOnRoute('/test/')).toBe(true);
+  });
+});
+
+// WINNING AS A SCENE (owner, 2026-12-22): the winner's land fills the screen before the card.
+describe('the winning scene stays on /test', () => {
+  it('a win on the live address goes to its card as it always did', () => {
+    expect(WIN_SCENE_LIVE, 'the one switch').toBe(false);
+    expect(winSceneOnRoute('/')).toBe(false);
+    expect(winSceneOnRoute('/test/')).toBe(true);
   });
 });

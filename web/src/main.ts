@@ -56,6 +56,8 @@ import { SKIN_SWITCH, provideCampaignClears, skinPickerVisible } from './ui/skin
 import { mountSkinFeel } from './ui/skin-feel.js';
 import { mountMoments } from './moments/mount.js';
 import { mountHomes } from './homes/mount.js';
+import { mountWinScene } from './win-scene/mount.js';
+import { faSides } from './ui/forestAsh.js';
 import type { Thumb } from './logic/layout.js';
 import { mountInstallPrompt } from './logic/install.js';
 import { mountAppWindowButton } from './logic/app-window.js';
@@ -427,6 +429,8 @@ const skinFeel = mountSkinFeel({ fx: () => board.fx, motion: () => motion(), tim
 const moments = mountMoments({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay, low) => sound.accent(kind, delay, low), budget: particles, later: (fn) => requestAnimationFrame(() => requestAnimationFrame(fn)) });
 // The two homes hold a pose and react (homes/): only a board with depth has them (/test).
 const homes = mountHomes({ home: (p) => board.homeEls[p], motion: () => motion(), timeScale: () => timeScale(), lively: () => settings.effects !== 'low', budget: particles });
+// A win fills the screen with my land before the result card (win-scene/, /test only).
+const winScene = mountWinScene({ svg: () => board.svg, sides: faSides, lively: () => motionOn() && motion() > 0 && settings.effects !== 'low', timeScale: () => timeScale() });
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
 const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });
 // Readable moves, on /test only (readable/switch.ts): who is who as a match opens, and a red ring on
@@ -1251,7 +1255,7 @@ const {
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
   flyBack, flyCard, impact, impactDim, momentOf, motion, motionOn,
   oppDraw, oppThrow, paintDiscardTop: () => paintDiscardTop(), paintOnlineHudFromSession, posKey, quietAmbient,
-  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, homes, moments, sound, sparks, stream,
+  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, homes, winScene, moments, sound, sparks, stream,
   theirsDim, throwBoomerang, timeScale, wait,
   myTurn: () => myTurn(),
   oppSeat: () => oppSeat(),
@@ -1566,6 +1570,7 @@ const {
 } = mountFinish({
   get pact() { return pact; },
   animLog, board, busy, caption, currentMatchLabel, fastForward, flourish, lessonActive, look,
+  sceneUp: () => winScene.up(),
   motionOn, noteActivity, noteInstallFinished, PLATE_SCALE, presentResult, render, sound, syncVeil, theme,
   timeScale,
   cardWin: (card, won, cells) => { moments.cardWin(card, won, cells, settings.effects !== 'low'); },

@@ -1,0 +1,17 @@
+/* The winner's land over the whole screen (win-scene/mount.ts). It sits above the match and under the
+   result card; the card's own dark glass does the rest. Transform and opacity only, and only once. */
+.win-scene { position: fixed; inset: 0; z-index: 11; overflow: hidden; touch-action: none; }
+.win-scene canvas { display: block; width: 100%; height: 100%; object-fit: cover;
+  transition: opacity 700ms ease-out, transform 1200ms cubic-bezier(.2, .7, .2, 1); }
+/* The light: warm and close over the home, falling off to night at the edges of the screen. */
+.win-scene::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 78% at 50% 50%, transparent 34%, rgb(8 9 10 / .42) 66%, rgb(8 9 10 / .92) 100%);
+  animation: win-scene-light 900ms ease-out both; }
+@keyframes win-scene-light { from { opacity: 0; } }
+.win-scene.is-still { background: #0e0f10; }
+/* The card is read over it: the land steps back, the header stays away until the scene has gone. */
+body.has-gameover .win-scene { pointer-events: none; }
+body.has-gameover .win-scene.is-still canvas { opacity: .5; transform: scale(1.05); }
+html.win-scene-up .game > .hud { opacity: 0; transition: opacity 240ms ease-out; }
+/* The final board stands on the land it won, not on a black plate: the same glass, a little clearer. */
+html.win-scene-up .go-boardview-surface { background: rgb(14 15 16 / .3); }

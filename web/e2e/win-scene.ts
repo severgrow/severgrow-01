@@ -1,0 +1,148 @@
+// WINNING AS A SCENE, IN THE REAL GAME (owner, 2026-12-22: "Your land takes over the whole screen first,
+// and the numbers come after"). The same saved match is won:
+//   /test/, untouched  — my land covers every corner of the screen, then the card comes up over it, and
+//                        after that nothing draws; PLAY AGAIN takes it away;
+//   /test/, one tap    — straight to the card, and the tap presses nothing under it;
+//   /test/, a loss     — no scene;
+//   /test/ with Reduce motion, and the live address — no scene: the finish they always had.
+import assert from 'node:assert/strict';
+import { chromium, webkit, type Page } from 'playwright-core';
+import { newGame, type State } from '../../src/engine/index.js';
+import { productFixture } from './helpers/product-fixture.js';
+import { resumeSavedGame } from './helpers/menu-nav.js';
+import { answerOwnedSkins } from './helpers/owned-skins.js';
+import { positionSave } from './position.js';
+
+const WEBKIT = process.env.PW_ENGINE === 'webkit';
+const ok = (what: string) => console.log(`  ok ${what}`);
+const base = newGame(3107);
+const saved = (land: Record<string, { owner: 0 | 1; strength: number }>, over: Partial<State>) => positionSave({
+  state: { ...base, board: { ...base.board, ...land }, phase: 'ACT', actor: 0, turnPlayer: 0, history: [], ...over },
+  coach: { step: 99, taught: [], known: [], choice: 0, summaryDone: true },
+} as unknown as Parameters<typeof positionSave>[0]);
+// My last card closes the ring around their home (the staging of moments-film.ts).
+const RING = ['-1,1', '0,0', '1,0', '2,0', '2,-1', '3,-2', '3,-3', '2,-3', '1,-2', '0,1', '0,2', '-1,2', '-2,1', '-2,0'];
+const WIN = saved(Object.fromEntries(RING.map((k, i) => [k, { owner: 0 as const, strength: 2 + (i % 7) }])), {
+  hands: [[{ ...base.hands[0][0]!, id: 1200, suit: 1, rank: 9 } as (typeof base.hands)[0][0]], base.hands[1]],
+});
+// The draw pile is out and they hold more: my turn ends, theirs ends, and I have lost.
+const LOSS = saved(Object.fromEntries(['0,0', '1,-1', '0,-1', '1,-2'].map((k) => [k, { owner: 1 as const, strength: 6 }])), { deck: [] });
+
+const f = await productFixture();
+const browser = WEBKIT ? await webkit.launch() : await chromium.launch({
+  ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
+  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
+type Hook = { ready(): boolean; busy(): boolean; state(): State; legal(): Array<{ t: string; coord?: { q: number; r: number } }>; playFor(a: unknown, p: number): boolean };
+declare global { interface Window { __severgrow: Hook; __scenes: number[]; __frames: number } }
+
+const open = async (route: string, save: unknown, o: { still?: boolean; width?: number; height?: number } = {}) => {
+  const width = o.width ?? 390, height = o.height ?? 844, phone = width < 700;
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, ...(phone ? { hasTouch: true, ...(WEBKIT ? {} : { isMobile: true }) } : {}) });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => { if (!/due to access control checks/.test(String(e))) errors.push(String(e)); });
+  await answerOwnedSkins(page, ['forest', 'ash'] as never);
+  await page.addInitScript(({ s, still }) => {
+    (window as unknown as Record<string, unknown>).__name = (fn: unknown) => fn;
+    for (const x of ['', 'futa05-test:', 'futa05:', 'main2:']) {
+      localStorage.setItem(`${x}severgrow.save.v7`, typeof s === 'string' ? s : JSON.stringify(s));
+      localStorage.setItem(`${x}severgrow.settings.v1`, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, vibration: false, reduceMotion: still }));
+      localStorage.setItem(`${x}severgrow.install-prompt.v1`, JSON.stringify({ never: true }));
+    }
+    // when a scene came and went, whatever else the page was doing
+    window.__scenes = [];
+    new MutationObserver((list) => {
+      for (const m of list) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.classList.contains('win-scene')) window.__scenes.push(performance.now());
+    }).observe(document, { childList: true, subtree: true });
+    // every call that paints a canvas inside a scene
+    window.__frames = 0;
+    const clear = CanvasRenderingContext2D.prototype.clearRect;
+    CanvasRenderingContext2D.prototype.clearRect = function (...a) { if ((this.canvas as HTMLCanvasElement).closest?.('.win-scene')) window.__frames++; return clear.apply(this, a); };
+  }, { s: save, still: o.still ?? false });
+  await page.goto(f.origin + route);
+  await page.waitForFunction('window.__severgrow?.ready?.()');
+  await resumeSavedGame(page);
+  await page.waitForFunction('window.__severgrow.state() && !window.__severgrow.busy() && window.__severgrow.state().actor === 0');
+  return { context, page, errors };
+};
+const win = async (page: Page) => assert.ok(await page.evaluate(() => {
+  const h = window.__severgrow, a = h.legal().find((x) => x.t === 'Sprout' && x.coord?.q === 1 && x.coord.r === -1);
+  return a ? h.playFor(a, 0) : false;
+}), 'the winning move is accepted');
+const card = (page: Page) => page.waitForSelector('#gameover:not([hidden])', { timeout: 40_000 });
+const scenes = (page: Page) => page.evaluate(() => window.__scenes.length);
+
+const untouched = async (width: number, height: number) => {
+  const name = `${width}x${height}`;
+  const { context, page, errors } = await open('/test/', WIN, { width, height });
+  await win(page);
+  await page.waitForSelector('.win-scene', { timeout: 20_000 });
+  assert.equal(await page.evaluate(() => document.querySelector<HTMLElement>('#gameover')!.hidden), true, `${name}: the numbers come after`);
+  await card(page);
+  const land = await page.evaluate(() => {
+    const c = document.querySelector<HTMLCanvasElement>('.win-scene canvas')!, g = c.getContext('2d')!;
+    const px = g.getImageData(0, 0, c.width, c.height).data;
+    let bare = 0, seen = 0;
+    for (let y = 1; y < c.height; y += 7) for (let x = 1; x < c.width; x += 7) { seen++; if (px[(y * c.width + x) * 4 + 3]! < 250) bare++; }
+    const box = c.parentElement!.getBoundingClientRect();
+    return { bare, seen, box: [box.x, box.y, box.width, box.height], over: Number(getComputedStyle(c.parentElement!).zIndex) < Number(getComputedStyle(document.querySelector('#gameover')!).zIndex) };
+  });
+  assert.deepEqual(land.box, [0, 0, width, height], `${name}: the scene is the screen`);
+  assert.ok(land.over, `${name}: the card is above the land`);
+  // the hexes' soft edges may meet at a hair less than solid, never as a hole
+  assert.ok(land.bare / land.seen < .002, `${name}: ${land.bare} of ${land.seen} points are bare`);
+  ok(`${name}: my land covers the whole screen, then the card (${land.seen} points looked at)`);
+
+  await page.waitForTimeout(400);
+  const drawn = await page.evaluate(() => window.__frames);
+  await page.waitForTimeout(1200);
+  assert.equal(await page.evaluate(() => window.__frames), drawn, `${name}: the land is still once the card is up`);
+  ok(`${name}: nothing draws under the card`);
+  // the game's own prompts may stand over the card: PLAY AGAIN is pressed as the game would
+  await page.evaluate(() => document.querySelector<HTMLElement>('#go-rematch')!.click());
+  await page.waitForFunction(() => !document.querySelector('.win-scene') && !document.documentElement.classList.contains('win-scene-up'), undefined, { timeout: 15_000 });
+  ok(`${name}: it leaves with the card`);
+  assert.deepEqual(errors, []);
+  await context.close();
+};
+const oneTap = async () => {
+  const { context, page, errors } = await open('/test/', WIN);
+  await win(page);
+  await page.waitForSelector('.win-scene', { timeout: 20_000 });
+  const before = await page.evaluate(() => performance.now());
+  await page.touchscreen.tap(60, 640); // on the cockpit's keys: they must not hear it
+  await card(page);
+  const took = await page.evaluate((t) => performance.now() - t, before);
+  assert.ok(await page.evaluate(() => document.querySelector('.win-scene')!.classList.contains('is-still')), 'the land is whole behind the card');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.sheet:not([hidden])')].filter((e) => e.getClientRects().length > 0).map((e) => e.id || e.className)), [], 'the tap pressed nothing under the scene');
+  ok(`one tap goes straight to the card (${Math.round(took)} ms)`);
+  assert.deepEqual(errors, []);
+  await context.close();
+};
+const none = async (what: string, route: string, save: unknown, still: boolean) => {
+  const { context, page, errors } = await open(route, save, { still });
+  if (save === WIN) await win(page);
+  else for (const t of ['EndAct', 'Discard']) {
+    await page.waitForFunction((k) => window.__severgrow.legal().some((a) => a.t === k), t, { timeout: 15_000 });
+    await page.evaluate((k) => { const h = window.__severgrow; h.playFor(h.legal().find((a) => a.t === k), 0); }, t);
+  }
+  await card(page);
+  const result = await page.evaluate(() => (window.__severgrow.state() as State).result?.winner);
+  assert.equal(result, save === WIN ? 0 : 1, `${what}: the staged result`);
+  assert.equal(await scenes(page), 0, `${what}: no scene`);
+  ok(`${what}: the finish it always had`);
+  assert.deepEqual(errors, []);
+  await context.close();
+};
+
+try {
+  await Promise.all([untouched(390, 844), oneTap()]);
+  await Promise.all([untouched(1440, 900), none('a loss', '/test/', LOSS, false)]);
+  await Promise.all([none('Reduce motion', '/test/', WIN, true), none('the live address', '/', WIN, false)]);
+  console.log(`win-scene (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
+} finally {
+  await browser.close();
+  await f.close();
+}
+process.exit(0);

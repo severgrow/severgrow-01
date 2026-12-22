@@ -83,6 +83,8 @@ export type FinishHooks = {
   readonly finishPayout: Promise<number | null> | null;
   finishResultOpen: boolean;
   readonly flourish: ReturnType<typeof mountFlourish>;
+  /** My land already fills the screen (win-scene/): the board under it has nothing left to show. */
+  readonly sceneUp: () => boolean;
   readonly gameOverDismissed: boolean;
   goCounted: boolean;
   goExtrasOpen: boolean;
@@ -657,7 +659,7 @@ export function mountFinish(app: FinishHooks) {
   let resultBreathTimer = 0;
 
   function plateMayCover(wanted: boolean, moving: boolean): boolean {
-    const victoryWave = IS_FUTA04 && wanted && motionOn() && app.session?.state.result?.winner === HUMAN;
+    const victoryWave = IS_FUTA04 && wanted && motionOn() && app.session?.state.result?.winner === HUMAN && !app.sceneUp();
     const next = stepResultBreath({
       wanted,
       moving,

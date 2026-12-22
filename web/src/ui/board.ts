@@ -144,6 +144,8 @@ export class BoardView {
   protected config!: RulesConfig;
   protected style!: ThemeStyle;
   protected keys: string[] = [];
+  /** Every cell of this board, in the order it is drawn. */
+  get cellKeys(): readonly string[] { return this.keys; }
   /** Bonus terrain stays in engine state; this set only controls its visual crystals. */
   protected richKeys = new Set<string>();
   /**

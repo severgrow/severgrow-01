@@ -48,6 +48,7 @@ import { DRAW_PILE_GIVE, DRAW_PILE_GIVE_MS, drawFrames, drawPileGive, STRENGTHEN
 import { enterSurface, INTERFACE_MOTION } from '../ui/interface-motion.js';
 import { pulseLandmark } from '../ui/landmarks.js';
 import type { Homes } from '../homes/mount.js';
+import type { WinScene } from '../win-scene/mount.js';
 import { showLiveStrike } from '../ui/live-strike.js';
 import { glintSeedStone, setSeedStoneStrength } from '../ui/seedstone.js';
 import { vibrate } from '../ui/sound.js';
@@ -140,6 +141,7 @@ export type StepPlayerHooks = {
   shownScores: [number, number];
   readonly skinFeel: { landed(key: string, mine: boolean, delayMs?: number, draw?: boolean): void; };
   readonly homes: Pick<Homes, 'startle'>;
+  readonly winScene: Pick<WinScene, 'on' | 'play' | 'rest'>;
   readonly moments: Pick<Moments, 'on' | 'bombBreak' | 'blastBreak' | 'closeIn' | 'cutBreak' | 'finishWave' | 'tint' | 'ink'>;
   readonly sound: Sound;
   readonly sparks: (key: string, who: "you" | "bot", delay: number, f: number, n?: number) => void;
@@ -158,7 +160,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
     flyBack, flyCard, impact, impactDim, momentOf, motion, motionOn, myTurn,
     oppDraw, oppSeat, oppThrow, paintDiscardTop, paintOnlineHudFromSession, posKey,
-    quietAmbient, releaseThrowSwell, render, renderRevealTile, ring, scar, settleStep, skinFeel, homes: characters, moments, sound,
+    quietAmbient, releaseThrowSwell, render, renderRevealTile, ring, scar, settleStep, skinFeel, homes: characters, winScene, moments, sound,
     sparks, stream, theirsDim, throwBoomerang, timeScale, wait,
   } = app;
 
@@ -1022,6 +1024,16 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         const winner = step.result.winner;
         const spend = effectBudget('big', app.settings.effects, app.settings.reduceMotion).particles;
         let taken = false;
+        // MY LAND TAKES THE SCREEN (win-scene/, /test only): it stands in for the pieces, the rings and
+        // the plain wait below. A loss keeps the finish it had.
+        const scene = won && app.session && winScene.on()
+          ? winScene.play({
+            home: board.rootKey(HUMAN),
+            mine: new Set(Object.entries(app.session.state.board).filter(([, t]) => t?.owner === HUMAN).map(([key]) => key)),
+            keys: board.cellKeys,
+            rocks: new Set(board.cellKeys.filter((key) => app.session?.state.terrain[key] === 'rock')),
+          })
+          : null;
         if (winner !== null && moments.on() && app.session) {
           const homeKey = board.rootKey(winner);
           const home = parseKey(homeKey);
@@ -1030,7 +1042,12 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             // quick rings: the result card follows about 0.8 s after this step starts, and the far tiles
             // must have lifted by then
             .map(([key]) => ({ key, delayMs: (60 + hexDistance(home, parseKey(key)) * 45) * f }));
-          taken = moments.finishWave(homeKey, won, land, spend > 0);
+          taken = moments.finishWave(homeKey, won, land, spend > 0 && !scene);
+        }
+        if (scene) {
+          await Promise.race([wait(scene.ms, my), scene.done]);
+          winScene.rest();
+          return;
         }
         if (won) {
           // A fuller flourish: soft flashes and a ring of sparks from my root (within the cap).

@@ -22,3 +22,8 @@ export const pactOnRoute = (path?: string): boolean => PACT_LIVE || onTestRoute(
 // tiles, sculpted rocks and standing homes (ui/depth/). A promote never shows it while this is false.
 export const DEPTH_LIVE = false;
 export const depthOnRoute = (path?: string): boolean => DEPTH_LIVE || onTestRoute(path);
+
+// WINNING AS A SCENE (owner, 2026-12-22: "Your land takes over the whole screen first, and the numbers
+// come after"): win-scene/. A promote never shows it while this is false.
+export const WIN_SCENE_LIVE = false;
+export const winSceneOnRoute = (path?: string): boolean => WIN_SCENE_LIVE || onTestRoute(path);

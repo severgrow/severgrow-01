@@ -196,10 +196,11 @@ describe('the workflows use it', () => {
     // 41 since 2026-12-17: owned-set-match (a bought set is worn in the match) and board-readability
     // (empty ground sits deeper than every set) joined.
     // 43 since 2026-12-18: pact-mode and pact-mode-ios joined (PACT, the playable mode on /test).
+    // 49 since 2026-12-22: win-scene and win-scene-ios joined (the winner's land over the whole screen).
     // 47 since 2026-12-22: depth-board and depth-board-ios joined (the board with depth, /test only).
     // 45 since 2026-12-20: doorways and doorways-ios joined (a surface grows out of the key that
     // opened it, measured in both engines).
-    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(47);
+    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(49);
     // 22 since 2026-12-05: tap-budget joined (redraws and page changes per tap, performance pass).
     // 23 since 2026-12-14: online-no-answer joined (no online key is silent when the server fails).
     expect(job(ci, 'browser-release').match(/- \{ suite: /g)?.length).toBe(23);

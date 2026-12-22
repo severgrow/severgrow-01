@@ -265,6 +265,8 @@ jobs:
           # homes; every top exactly where the flat board has it, and no trace at the live address.
           - { suite: depth-board, artifact: futa05-sphere }
           - { suite: depth-board-ios, artifact: futa05-sphere }
+          - { suite: win-scene, artifact: futa05-sphere }
+          - { suite: win-scene-ios, artifact: futa05-sphere }
     # PINNED, not `ubuntu-latest`: GitHub moved `ubuntu-latest` to 26.04 during 2026-10-28, and
     # Playwright 1.56.1 refuses it ("Playwright does not support chromium on ubuntu26.04-x64"),
     # which failed EVERY browser job at `playwright-core install` before a single test ran. Pin the
