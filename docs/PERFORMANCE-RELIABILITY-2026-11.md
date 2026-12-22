@@ -3632,3 +3632,29 @@ work is off), CPU x4, before | after, task ms per second:
 The one high reading is the desktop window's own globe: it used to be built before the board was shown,
 and now opens after the landing, so its nine frames fall inside the first four seconds of a match on a
 computer. Then it rests: the second window requests no frame. The same work, later; nothing new at rest.
+
+## 2026-12-22 (night): the new look (`/test/`) against the live game, as a phone meets it
+
+Live `5cb6ac97` at `/` | `15506379` at `/test/`. 390x844 at 3x, CPU x4, 9 Mbit/s with 100 ms, first visit,
+nothing saved; five runs each, turn about, nothing else running. Median (range). Graphics are software here,
+so whatever the globe draws costs far more than on a phone.
+
+| | live | new |
+| --- | --- | --- |
+| menu usable: ready and painted (HTTP/2, 4 and 5 runs) | 2.15 s (2.05-2.34) | 2.23 s (2.12-2.46) |
+| downloaded with the menu at rest | 2.77 MB | 2.88 MB |
+| downloaded once a game is open | 2.77 MB | 3.66 MB (3.40-3.66) |
+| tap to a board that can be played (HTTP/2) | 0.8 s (0.7-1.1) | 0.9 s (0.8-1.0) |
+| tap to a fully lit board (HTTP/2) | 1.25 s (1.2-1.6) | 2.6 s (2.4-2.8): the flight |
+| waiting board, main thread | 9.7 ms/s (9-12) | 2.0 ms/s (1-5) |
+| three turns: main thread | 631 ms/s (607-682) | 634 ms/s (598-713) |
+| three turns: 95th percentile and longest frame | 50, 217 ms | 50, 167 ms |
+| three turns: blocked time | 63 ms/s (52-70) | 41 ms/s (32-63) |
+| memory in a game | 14.1 MB | 15.5 MB |
+
+Play is level or better, and a waiting board costs less. Two things cost more: about 0.9 MB of art the first
+time a game opens, and the board's light, which waits for the globe to land. The hand and every key are live
+from the start of the flight, and a touch lands it at once.
+
+A first pass over HTTP/1.1 read the menu 0.35 s later on the new build. That was the stand-in server: it sends
+many small files one after another, and futasaku.com answers over HTTP/2.
