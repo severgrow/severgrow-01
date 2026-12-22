@@ -50,8 +50,14 @@ describe('a window never grows under the notch', () => {
 
   it('a centred dialog clears the larger inset on both sides', () => {
     expect(css).toMatch(/bottom: auto;\s*max-height: var\(--dialog-max-h\);/);
-    for (const path of ['feedback/mount.ts', 'accounts/mount.ts']) {
-      expect(files.find((f) => f.path === path)!.text, path).toContain('max-height:var(--dialog-max-h, calc(100dvh - 32px));');
+    // The report and account windows take their cap from the one shared window (ui/window-head.ts,
+    // 2026-12-22), which also keeps a tall one below the corner logo.
+    expect(files.find((f) => f.path === 'ui/window-head.ts')!.text)
+      .toContain('max-height:min(var(--dialog-max-h, calc(100dvh - 32px)), calc(100dvh - 2 * var(--window-top-clear, 0px)));');
+    for (const [path, root] of [['feedback/mount.ts', '.fb-glass'], ['accounts/mount.ts', '.acct-glass']] as const) {
+      const text = files.find((f) => f.path === path)!.text;
+      expect(text, path).toContain(`windowCss('${root}')`);
+      expect(text, `${path} sets no cap of its own`).not.toMatch(/\.(?:fb|acct)-glass \{[^}]*max-height/);
     }
   });
 
