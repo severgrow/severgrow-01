@@ -337,8 +337,11 @@ const photograph = async (states: readonly State[], pxWidth: number, theirs: Ter
     const line = await part('shoot-line');
     const homes = await part('shoot-homes');
     stage().className = 'shoot-board';
-    const cut = glow.getContext('2d');
-    if (cut) {
+    // The board with depth carries its light in the slab's side (ui/depth/edge-light.ts), under every
+    // cell: there the line is cut by the cells as well, exactly as the board hides it.
+    const inSlab = svg.querySelector('.planet-turn-line.edge-light') !== null;
+    for (const cut of [glow.getContext('2d'), inSlab ? line.getContext('2d') : null]) {
+      if (!cut) continue;
       cut.globalCompositeOperation = 'destination-out';
       cut.beginPath();
       for (const hex of Object.values(hexes)) {

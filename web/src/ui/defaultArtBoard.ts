@@ -19,7 +19,7 @@
 import { allCoords, allNeighbors, coordKey, hexDistance, parseKey } from '../../../src/engine/index.js';
 import type { Player, Terrain, Tile } from '../../../src/engine/index.js';
 import { BoardView } from './board.js';
-import { S, SQ3, cellScale, centerOf, el, flatCentreOf, hash, hexPath, latticeCentre } from './geom.js';
+import { S, SQ3, cellScale, centerOf, el, flatCentreOf, getPixelGrid, hash, hexPath, latticeCentre } from './geom.js';
 import { drawLandmark } from './landmarks.js';
 import { getOrient } from '../logic/orient.js';
 import { materialsOf } from '../logic/materials.js';
@@ -32,6 +32,7 @@ import type { TerritoryId } from './forestAsh.js';
 import { warmBoardArt } from './art-warm.js';
 import { DEPTH_ON, NEAR_SIDES, depthUrls, facePath, homePiece, homeSpill, homeStands, rockPiece, slabPiece, wallOf } from './depth/pieces.js';
 import type { DepthPiece } from './depth/pieces.js';
+import { drawEdgeLight } from './depth/edge-light.js';
 // The replay's canvas pictures paint the same faces; they read this list from the module the board
 // already loaded, so neither the poster nor the video pulls a second copy of the sprite URLs.
 export { DEFAULT_ART_SPRITES };
@@ -452,7 +453,6 @@ export class DefaultArtBoardView extends BoardView {
     // tree/smoke overhangs, which must remain physically in front of the board light.
     const planetSkin = this.svg.querySelector<SVGGElement>('.l-planet-skin');
     if (planetSkin) this.svg.insertBefore(planetSkin, this.depth ? this.layers.tiles : this.layers.contour);
-    if (this.depth) this.drawSlab();
     // THE BOARD'S EDGE READS ABOVE THE LAND (owner, 2026-11-14: "the outer rim should be above the
     // grass and ash tiles"). It sat under `l-tiles` while the board carried its heavy smoked-metal
     // bezel; that bezel is gone and the rim is one thin amber hairline, so the same order let grass
@@ -486,8 +486,7 @@ export class DefaultArtBoardView extends BoardView {
     if (this.depth) {
       this.groundGold = el('g', { class: 'l-rich-frames l-rich-ground', 'aria-hidden': 'true', 'pointer-events': 'none' });
       this.svg.insertBefore(this.groundGold, this.layers.tiles);
-      // A rock on the board's edge stands in front of its line, as the homes do.
-      if (turnRim && this.rockLayer) this.svg.insertBefore(turnRim, this.rockLayer);
+      this.drawSlab(turnRim);
     }
     // THE ONE EXCEPTION (owner, 2026-11-14: "the tile below the home tile still covers the home
     // tile with its top fringe"): a tile below a home lays its grass fringe over the home's lower
@@ -504,7 +503,7 @@ export class DefaultArtBoardView extends BoardView {
   }
 
   /** The board's own thickness: under every cell that has nothing below it. */
-  private drawSlab() {
+  private drawSlab(turnRim: SVGGElement | null) {
     const on = new Set(this.keys);
     const layer = el('g', { class: 'l-depth-slab', 'aria-hidden': 'true', 'pointer-events': 'none' });
     this.svg.insertBefore(layer, this.layers.base);
@@ -513,6 +512,14 @@ export class DefaultArtBoardView extends BoardView {
       const { x, y } = centerOf(key);
       this.art(layer, slabPiece(), x, y, cellScale(key), 'fa-slab');
     }
+    // THE TURN LIGHT IS PART OF THE SLAB (depth/edge-light.ts): on its side, under every cell, so
+    // land, rocks and homes at the edge stand in front of it without being told to.
+    const glow = this.svg.querySelector<SVGGElement>('.planet-turn-glow');
+    if (!turnRim || !glow) return;
+    this.svg.insertBefore(turnRim, this.layers.base);
+    const lip = el('g', { class: 'l-depth-lip', 'aria-hidden': 'true', 'pointer-events': 'none' });
+    this.svg.insertBefore(lip, this.layers.tiles);
+    drawEdgeLight(this.outline, Math.max(.15, getPixelGrid() * 1.5), { glow, rim: turnRim, lip, slab: layer });
   }
 
   protected override goldParent(occupied: boolean): SVGGElement {

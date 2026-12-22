@@ -10,7 +10,7 @@ import { productFixture } from './helpers/product-fixture.js';
 const fixture = await productFixture();
 const browser = process.env.PW_ENGINE === 'webkit'
   ? await webkit.launch()
-  : await chromium.launch({ executablePath: process.env.PW_CHROMIUM ?? process.env.PLAYWRIGHT_CHROMIUM, args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  : await chromium.launch({ ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let checks = 0;
 const failures: string[] = [];
 const check = (name: string, ok: boolean, detail: unknown = '') => {

@@ -498,6 +498,7 @@ export class BoardView {
     // The outline: every cell side with no neighbour across it, as drawn (bent corners).
     const set = new Set(this.keys);
     const edges: (readonly [readonly [number,number],readonly [number,number]])[] = [];
+    this.outline = [];
     for (const key of this.keys) {
       const c = centerOf(key), pts = cornerPts(key, S);
       for (let i = 0; i < 6; i++) {
@@ -506,6 +507,7 @@ export class BoardView {
         const out = hexAtPoint(mx + (mx - c.x) * 0.9, my + (my - c.y) * 0.9, set, 1);
         if (out) continue;
         edges.push([a,b]);
+        this.outline.push({ a, b, near: my - c.y > 1 });
       }
     }
     const rim=outlinePath(edges,Math.max(.15,getPixelGrid()*1.5));
@@ -535,6 +537,9 @@ export class BoardView {
   protected drawHome(p: Player, key: string): SVGGElement {
     return drawLandmark(this.layers.homes, p === 0 ? 'tree' : 'volcano', key, centerOf(key), getOrient(), materialsOf(this.paletteId).colors, this.look);
   }
+  /** The board's outline, side by side; `near` = it looks at the player. */
+  protected outline: { a: readonly [number, number]; b: readonly [number, number]; near: boolean }[] = [];
+
   /** The layer a bonus hex's one gold frame lies on. */
   protected goldParent(_occupied: boolean): SVGGElement { return this.layers.rich; }
   /** Called at the end of setup (the layers and homes exist). */

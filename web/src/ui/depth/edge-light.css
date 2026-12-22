@@ -1,0 +1,9 @@
+/* THE BOARD FLOATS ON ITS OWN LIGHT (owner, 2026-12-22: "the ring around the board the rim kinda looks
+   bad with the 3d edges"). With depth the turn light is no longer a line laid over the land: it is a
+   strip set into the side of the slab. It uses the same two groups, so the lamp's strike, afterglow
+   and Reduce motion rules (polish-075.css) hold as they are; only its strength is its own. Painted
+   strokes, no filter. */
+#board :is(.planet-turn-rim, .planet-turn-glow) { --edge-light-warm: #ffbe74; }
+html.v075 #board .planet-turn-line.edge-light { stroke-width: .95; filter: none; }
+html.v075 #board .planet-turn-glow.edge-light { opacity: .05; stroke: var(--edge-light-warm); }
+html.v075 body[data-turn='you'] #board .planet-turn-glow.edge-light { opacity: 1; }
