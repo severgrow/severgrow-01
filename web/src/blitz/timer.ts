@@ -235,6 +235,8 @@ export const mountBlitzClock = (host: HTMLElement, hooks: BlitzClockHooks): Blit
         for (const p of cells[i]!) p.classList.toggle('on', lit.includes(p.dataset.seg!));
       }
       shown = text;
+      // m:ss for the phone's match window, which lies over this face (app/hand-window.ts)
+      root.dataset.time = `${Number(text.slice(0, 2))}:${text.slice(3)}`;
       root.setAttribute('aria-label', `${side === 'mine' ? 'Your' : 'Their'} time: ${Number(text.slice(0, 2)) * 60 + Number(text.slice(3))} seconds`);
     }
     const next = blitzStage(ms);

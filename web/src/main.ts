@@ -193,7 +193,7 @@ import { mountTurnGate } from './app/turn-gate.js';
 import { mountEnhancements } from './app/enhancements.js';
 import { askForNewerWorker, serviceWorkerAllowed } from './platform/platform.js';
 import { isAppShell } from './platform/platform.js';
-import { onTestRoute } from './test-route.js';
+import { onTestRoute, handWindowOnRoute } from './test-route.js';
 import { mountBackClosesSheet } from './platform/back-closes-sheet.js';
 import { mountAppBack } from './platform/app-back.js';
 import { mountDealtKeys } from './ui/dealt-keys.js';
@@ -1239,7 +1239,10 @@ let scoreUnsub: (() => void) | null = null;
 // the cockpit holds the pacts, the match chat, the Planet and the global chat; the score and the turn
 // stay on the cockpit's LED. The product channels only. Its panes are asked for once per match, and
 // each pane is its own feature's.
-const deskWindow = FEATURES.slimHeader ? mountDeskWindow({ panes: () => deskPanesForMatch() }) : null;
+const deskWindow = FEATURES.slimHeader ? mountDeskWindow({
+  panes: () => deskPanesForMatch(),
+  ...(handWindowOnRoute() ? { hand: () => !!activeMatchChat, safeBottom: () => safeArea().safeBottom } : {}),
+}) : null;
 /** The online lobby (mounted below) and the open duel's chat (tearDownOnlineDuel stops it). Declared
  *  above their first reader: the desk window asks for its panes on any paint. */
 let onlineLobbyCtl: OnlineLobbyCtl | null = null;
@@ -1675,7 +1678,7 @@ const {
   get anyNoteCard() { return anyNoteCard; }, set anyNoteCard(v) { anyNoteCard = v; },
   get blastHoverKey() { return blastHoverKey; }, set blastHoverKey(v) { blastHoverKey = v; },
   get blitzMatch() { return blitzMatch; },
-  get bloomPick() { return bloomPick; },
+  get bloomPick() { return bloomPick; }, set bloomPick(v) { bloomPick = v; },
   get cardPinned() { return cardPinned; }, set cardPinned(v) { cardPinned = v; },
   get draw() { return draw; }, set draw(v) { draw = v; },
   get focusKey() { return focusKey; },

@@ -273,6 +273,10 @@ jobs:
           - { suite: card-objects-ios, artifact: futa05-sphere }
           - { suite: menu-family, artifact: futa05-sphere }
           - { suite: menu-family-ios, artifact: futa05-sphere }
+          # The match window on a phone (owner, 2026-12-22): the planet key opens it over the hand, the
+          # board steps back and still plays the opponent's moves, Blitz included. Two real players.
+          - { suite: hand-window, artifact: futa05-sphere }
+          - { suite: hand-window-ios, artifact: futa05-sphere }
     # PINNED, not `ubuntu-latest`: GitHub moved `ubuntu-latest` to 26.04 during 2026-10-28, and
     # Playwright 1.56.1 refuses it ("Playwright does not support chromium on ubuntu26.04-x64"),
     # which failed EVERY browser job at `playwright-core install` before a single test ran. Pin the

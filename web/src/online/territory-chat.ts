@@ -77,7 +77,8 @@ export class TerritoryChat {
     window.addEventListener('online', () => { if (this.open) { this.cancelPoll(); void this.poll(); } });
     const viewport = () => {
       const v = window.visualViewport;
-      const keyboard = !!v && v.height < innerHeight * .8;
+      // In a match its window makes room for the keyboard (app/hand-window.ts).
+      const keyboard = !this.desk && !!v && v.height < innerHeight * .8;
       if (!this.panel) return;
       this.panel.classList.toggle('keyboard', keyboard);
       if (keyboard && v) {
@@ -109,7 +110,7 @@ export class TerritoryChat {
       if (event.isComposing || event.keyCode === 229) return;
       // In the desk window the chat is a pane: Escape only lets go of the message line (the next one
       // is the game's own Back), and never shuts it.
-      if (event.key === 'Escape' && this.desk) {
+      if (event.key === 'Escape' && this.desk && !document.documentElement.dataset.handWindow) {
         if (!this.panel?.contains(document.activeElement)) return;
         event.preventDefault(); (document.activeElement as HTMLElement).blur(); event.stopImmediatePropagation(); return;
       }

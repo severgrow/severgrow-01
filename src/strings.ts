@@ -2103,6 +2103,15 @@ export const MATCH_CHAT = {
  * the match chat, the Planet and the global chat (web/src/app/desk-window.ts). Each key's name is
  * what its tooltip says.
  */
+/** The match window on a phone (app/hand-window.ts). */
+export const HAND_WORDS = Object.freeze({
+  open: 'Planet and chat',
+  close: 'Back to the board',
+  yourTurn: 'Your turn',
+  theirTurn: 'Their turn',
+  score: (mine: number, theirs: number): string => `You ${mine}, opponent ${theirs}`,
+});
+
 export const DESK = Object.freeze({
   window: 'Match window',
   keys: 'Show in the window',

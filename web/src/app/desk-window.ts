@@ -22,6 +22,7 @@
 // screen, the cockpit or the match changes; a pane change is one short fade (enterSurface), and none
 // with reduced motion. A phone, the tutorial and a band too short for a pane never show it.
 import { CAMPAIGN, DESK, PAUSE } from '../../../src/strings.js';
+import { deskIcon } from '../ui/desk-icons.js';
 import { enterSurface } from '../ui/interface-motion.js';
 import { browserStorage } from '../../../server/src/client.js';
 import {
@@ -30,6 +31,8 @@ import {
 } from '../logic/desk-window-plan.js';
 
 export type { DeskPaneLife };
+import { mountHandWindow } from './hand-window.js';
+import { handOpeningPane } from '../logic/hand-window-plan.js';
 import './desk-window.css';
 
 /** The pause panel's mode word: the campaign level, else Duel or Practice (one rule for both). */
@@ -43,6 +46,10 @@ export type DeskWindowHooks = {
   /** The panes this match has (a missing or null entry: not this match). Asked on every paint, so
    *  it must be cheap: a few flags, no building (a pane builds when it is first shown). */
   readonly panes: () => Partial<Record<DeskPaneId, DeskPaneMount | null>>;
+  /** A phone held upright has the window too, over its cockpit, while this says so (an online match):
+   *  app/hand-window.ts. Absent: a computer's window only. */
+  readonly hand?: () => boolean;
+  readonly safeBottom?: () => number;
 };
 
 export type DeskPaint = {
@@ -52,6 +59,9 @@ export type DeskPaint = {
   readonly matchWord: string;
   /** The match is over: the finish card takes over, the window goes and lets its panes go. */
   readonly over: boolean;
+  /** For the phone's window, which lies over the display that says these. */
+  readonly turn?: 'mine' | 'theirs' | null;
+  readonly score?: readonly [number, number];
 };
 
 export interface DeskWindow {
@@ -64,18 +74,6 @@ export interface DeskWindow {
 }
 
 const LABEL: Record<DeskPaneId, string> = { pact: DESK.pact, chat: DESK.chat, planet: DESK.planet, world: DESK.world };
-
-/** The keys' marks: line icons in the key's own ink on the game's 24-unit grid. PACT is the sealed
- *  plate's own seal; CHAT the cockpit chat key's bubble; the PLANET a hex tile on its sphere; WORLD
- *  two voices. */
-const ICON: Record<DeskPaneId, string> = {
-  pact: '<circle cx="12" cy="12" r="7.6"/><path d="M12 7.2 16.8 12 12 16.8 7.2 12Z"/><circle cx="12" cy="12" r="1.2"/>',
-  chat: '<path d="M5 5h14v11H10l-5 4V5Z"/><path d="M8 9h8M8 12h5"/>',
-  planet: '<circle cx="12" cy="12" r="8.4"/><path d="M12 8.7l2.85 1.65v3.3L12 15.3l-2.85-1.65v-3.3Z"/><path d="M12 8.7V3.6M14.85 10.35l4.4-2.55M14.85 13.65l4.4 2.55M12 15.3v5.1M9.15 13.65l-4.4 2.55M9.15 10.35 4.75 7.8"/>',
-  world: '<path d="M9.5 4.5h9A1.5 1.5 0 0 1 20 6v5.5a1.5 1.5 0 0 1-1.5 1.5H18v2.6L15 13"/><path d="M5 9h9a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 1-1.5 1.5H9.2L5.5 20.5v-3H5A1.5 1.5 0 0 1 3.5 16v-5.5A1.5 1.5 0 0 1 5 9Z"/>',
-};
-const icon = (id: DeskPaneId): string =>
-  `<svg class="dw-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICON[id]}</svg>`;
 
 /** Where the player last left the window (a per-device preference, like the music level). */
 const PANE_KEY = 'severgrow.desk.pane.v1';
@@ -114,9 +112,38 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
   const news = new Set<DeskPaneId>();
   const lamp = (s: { id: DeskPaneId; key: HTMLElement }) => s.key.toggleAttribute('data-news', news.has(s.id) && current?.id !== s.id);
 
-  const up = (): boolean => !!game && !game.hidden && root.dataset.quad === '1' && root.dataset.layout === 'side'
+  const onDesk = (): boolean => !!game && !game.hidden && root.dataset.quad === '1' && root.dataset.layout === 'side'
     && root.classList.contains('slim-hud') && !root.classList.contains('futa04-tutorial');
-  const live = (): boolean => up() && !landing() && !over && fits && slots.length > 0;
+  // THE SAME WINDOW ON A PHONE (owner, 2026-12-22): shut until its key is pressed, then over the cockpit.
+  const hand = game && hooks.hand
+    ? mountHandWindow({ win, game, safeBottom: () => hooks.safeBottom?.() ?? 0, ask: () => closeHand(), gone: () => { current?.life?.hide(); announce(); } })
+    : null;
+  const inHand = (): boolean => !!hand && !!hooks.hand?.() && !!game && !game.hidden && !!root.dataset.thumb
+    && root.classList.contains('slim-hud') && !root.classList.contains('futa04-tutorial');
+  const up = (): boolean => onDesk() || inHand();
+  const live = (): boolean => up() && !landing() && !over && fits && slots.length > 0 && (!hand || !inHand() || hand.isOpen);
+  /** Pressed while the Planet's flight is still coming down onto the board: it opens on landing. */
+  let wanted = false;
+  const openHand = (): boolean => {
+    if (!hand || !inHand() || over) return false;
+    if (hand.isOpen) return true;
+    if (landing()) { wanted = true; return true; }
+    offerPanes();
+    if (!slots.length) return false;
+    hand.ready(true);
+    fits = true;
+    const id = handOpeningPane(slots.map((s) => s.id), { unread: news.has('chat'), remembered: remembered() });
+    hand.open();
+    chose = true;
+    select(slots.find((s) => s.id === id) ?? null);
+    current?.key.focus({ preventScroll: true });
+    return true;
+  };
+  const closeHand = (now = false) => {
+    if (!hand?.isOpen) return;
+    hand.close(now);
+    if (!now) document.getElementById('match-chat-toggle')?.focus({ preventScroll: true });
+  };
 
   /** Tell the panes positioned from outside (the match chat) which pane shows, and where. */
   const announce = () => {
@@ -183,7 +210,7 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
     key.setAttribute('aria-label', LABEL[id]);
     key.title = LABEL[id];
     key.tabIndex = -1;
-    key.innerHTML = icon(id);
+    key.innerHTML = deskIcon(id);
     const host = document.createElement('div');
     host.className = 'dw-pane';
     host.id = `dw-pane-${id}`;
@@ -251,9 +278,17 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
   const landing = (): boolean => !!game?.dataset.arrival && game.dataset.arrival !== 'landed';
   const place = () => {
     placing = 0;
+    hand?.ready(inHand());
+    if (hand && inHand() && landing()) return;
     if (up() && landing()) { win.hidden = true; current?.life?.hide(); announce(); return; }
     if (up() && last && (last.match !== match || (last.over && !over))) { api.paint(last); return; }
     if (up() && !over && match !== undefined) offerPanes();
+    if (hand && inHand()) {
+      if (over || !slots.length) hand.close(true);
+      if (wanted) { wanted = false; openHand(); }
+      if (hand.isOpen) hand.place();
+      return;
+    }
     if (!up() || over || !slots.length) { win.hidden = true; current?.life?.hide(); announce(); return; }
     const box = document.getElementById('futa04-box');
     const r = box?.getBoundingClientRect();
@@ -322,6 +357,9 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
     match = undefined;
     last = null;
     over = false;
+    wanted = false;
+    hand?.close(true);
+    hand?.ready(false);
     teardown();
     win.hidden = true;
   });
@@ -329,6 +367,7 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
   const api: DeskWindow = {
     paint(p) {
       last = p;
+      hand?.live(p.over ? null : p.turn ?? null, p.score ?? [0, 0]);
       if (!up()) { if (!win.hidden) schedule(); return; }
       if (p.match !== match) {
         match = p.match;
@@ -336,6 +375,7 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
         if (!over) build();
       } else if (p.over && !over) {
         over = true;
+        hand?.close(true);
         teardown();
       } else if (!over) offerPanes();
       const words = deskKicker(p.mode, p.matchWord);
@@ -356,7 +396,7 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
   // A key outside the window (the cockpit's chat key) asks for its pane: cancelled when it shows.
   window.addEventListener(DESK_SHOW_EVENT, (e) => {
     const id = (e as CustomEvent<DeskPaneId>).detail;
-    if (api.show(id)) e.preventDefault();
+    if (hand && inHand() ? openHand() : api.show(id)) e.preventDefault();
   });
   return api;
 };

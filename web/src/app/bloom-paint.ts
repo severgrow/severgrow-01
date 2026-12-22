@@ -43,7 +43,7 @@ export type BloomPaintHooks = {
   blastHoverKey: string | null;
   readonly blitzMatch: boolean;
   readonly blocking: () => boolean;
-  readonly bloomPick: number[];
+  bloomPick: number[];
   readonly bloomTuneNow: (player: Player, tiles: number) => number[];
   readonly board: BoardView;
   readonly boardWrapPoint: (key: string | null) => { x: number; y: number; };
@@ -614,6 +614,16 @@ export function mountBloomPaint(app: BloomPaintHooks) {
       if (!onShape && !nextOk && !startOk && !endOk) {
         if (bloomStepBack()) return;
       }
+    }
+    // A LIT TILE ALWAYS PLAYS (2026-12-22). One card of a possible Bloom is lifted, the board lights where
+    // it can grow and shows its number there, and the tap on such a tile only marked it: the lift was still
+    // waiting for the Bloom's other cards. The tile is the clear answer, so the card is played there; a
+    // second card, or the same card again, still goes on as before (input.ts, BLOOM BY HAND).
+    const lifted = app.bloomPick.length === 1 ? app.bloomPick[0]! : null;
+    if (IS_FUTA04 && lifted !== null && myTurn() && app.session.view.phase === 'ACT' && app.session.sel.card === null && app.session.sel.kind === null
+        && app.session.legal.some((a) => a.t === 'Sprout' && a.card === lifted && coordKey(a.coord) === key)) {
+      app.bloomPick = [];
+      app.session.tapCard(lifted);
     }
     // A tap that can do nothing says why, at the hex. It never blocks the tap: the same tap still
     // unpicks, inspects or boinks exactly as before.

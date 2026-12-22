@@ -66,6 +66,17 @@ try{
    assert.equal(await p.locator('#smart-bloom-button .futa04-mini-card').count(),2);
   };
   {
+   // A LIT TILE ALWAYS PLAYS (2026-12-22): a card of a possible Bloom is lifted, the board lights where
+   // it can grow, and the first tap on such a tile grows it (it used to be swallowed).
+   const grow=legal.find(a=>a.t==='Sprout'&&a.card===4101&&!state.board[coordKey(a.coord)])!;
+   assert(grow?.t==='Sprout'&&legal.some(a=>a.t==='Bloom'&&a.cards.includes(4101)),'the position has a Bloom card that can also grow');
+   const p=await open();await tap(p,'#hand [data-card="4101"]',touch);
+   await tap(p,`#board .hex-cell[data-key="${coordKey(grow.coord)}"]`,touch);
+   await p.waitForFunction(k=>{const h=(window as any).__severgrow;return !h.busy()&&!!h.state().board[k];},coordKey(grow.coord),{timeout:5000});
+   assert.deepEqual(await p.evaluate(()=>(window as any).__severgrow.state().board),apply(state,grow).board);
+   console.log('PASS',width,'a lifted Bloom card grows on the first tap of a lit tile');await p.close();
+  }
+  {
    const p=await open();await pair(p);await p.screenshot({path:`${shots}/paired-${width}.png`});
    const picked=await p.locator(`#hand [data-card="${first}"],#hand [data-card="${second}"]`).evaluateAll(es=>es.map(e=>getComputedStyle(e).getPropertyValue('--lift')));
    assert.equal(picked[0],picked[1],'both Bombs lift together');

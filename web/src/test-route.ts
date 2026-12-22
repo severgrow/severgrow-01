@@ -42,3 +42,9 @@ export const cardObjectsOnRoute = (path?: string): boolean => CARD_OBJECTS_LIVE 
 // calm"): calm/. Test path only.
 export const CALM_LIVE = false;
 export const calmOnRoute = (path?: string): boolean => CALM_LIVE || onTestRoute(path);
+
+// THE MATCH WINDOW ON A PHONE (owner, 2026-12-22: "On mobile - create equivalent, showing only in online
+// games"): the chat key becomes the Planet key and opens the desktop's window over the cockpit
+// (app/hand-window.ts). Test path only.
+export const HAND_WINDOW_LIVE = false;
+export const handWindowOnRoute = (path?: string): boolean => HAND_WINDOW_LIVE || onTestRoute(path);

@@ -11,6 +11,7 @@
 /** Camera settings: the smallest tile (x DEFAULT_TILE), the largest, the margin (hexes) round
  *  the tiles, the move's length (ms) and how long a peek through an edge arrow lasts. */
 import { measureAtRest } from '../ui/at-rest.js';
+import { boardAtRest } from '../ui/board-step.js';
 
 export const CAMERA = { minFactor: 1.0, maxFactor: 1.4, margin: 2, ms: 300, peekMs: 2500, restLift: 16, restDrop: 12 } as const;
 
@@ -126,7 +127,7 @@ export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { re
     // At REST: the board's entrance (v075-board-rise) scales the wrap while it lands, and a frame
     // decided on that smaller box was the one the map kept through the start ritual, then glided
     // away from (owner, 2026-11-11: the board "sits higher during the ritual and then drops").
-    boxRect = measureAtRest(wrap, () => svg.getBoundingClientRect());
+    boxRect = boardAtRest() ?? measureAtRest(wrap, () => svg.getBoundingClientRect());
     queueMicrotask(() => { boxRect = null; });
     return boxRect;
   };

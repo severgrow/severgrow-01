@@ -1,5 +1,5 @@
 import { subscribeOpponentStatus } from '../live/opponent-status.js';
-import { MATCH_CHAT } from '../../../../src/strings.js';
+import { HAND_WORDS, MATCH_CHAT, ONLINE } from '../../../../src/strings.js';
 import { CHAT_MAX_LENGTH } from '../../../../server/src/chat/rules.js';
 import type {
   ChatMessage,
@@ -13,6 +13,7 @@ import { createChatController, type ChatState } from './controller.js';
 import { chatDraftStore } from './draft-store.js';
 import { CHAT_CSS } from './style.js';
 import { ICONS } from '../../ui/icons.js';
+import { deskIcon } from '../../ui/desk-icons.js';
 import { createChatMotion } from './motion.js';
 import { DESK_NEWS_EVENT, DESK_SHOW_EVENT, type DeskNews, type DeskPaneLife } from '../../logic/desk-window-plan.js';
 
@@ -57,7 +58,13 @@ export const mountMatchChat = (o: {
   toggle.setAttribute('aria-controls', 'match-chat-panel');
   // Static trusted icon, never message HTML.
   toggle.innerHTML =
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H10l-5 4V5Z"/><path d="M8 9h8M8 12h5"/></svg>';
+    '<svg class="mc-bubble" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H10l-5 4V5Z"/><path d="M8 9h8M8 12h5"/></svg>';
+  // ON A PHONE THE KEY IS THE PLANET (owner, 2026-12-22): it opens the match window (app/hand-window.ts),
+  // which holds this chat, the Planet and the global chat.
+  toggle.insertAdjacentHTML('beforeend', deskIcon('planet', 'mc-planet'));
+  const inHand = () => document.documentElement.dataset.handWindow !== undefined;
+  let toggleName = (): string => inHand() ? HAND_WORDS.open : copy.open;
+  const nameToggle = () => toggle.setAttribute('aria-label', toggleName());
   const dot = document.createElement('span');
   dot.className = 'match-chat-dot';
   dot.hidden = true;
@@ -232,7 +239,19 @@ export const mountMatchChat = (o: {
   phraseToggle.setAttribute('aria-controls', phrases.id);
   phraseToggle.innerHTML =
     '<svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5h10a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-5.5L6 21v-3.8A3.5 3.5 0 0 1 3.5 14V8A3.5 3.5 0 0 1 7 4.5Z"/><g fill="currentColor" stroke="none"><circle cx="8" cy="11" r=".9"/><circle cx="12" cy="11" r=".9"/><circle cx="16" cy="11" r=".9"/></g></svg>';
+  /** On a phone the phrases lie open over the message line: nothing opens or shuts them. */
+  let chips = false;
+  const setChips = (on: boolean) => {
+    if (on === chips) return;
+    setPhrases(false);
+    chips = on;
+    root.dataset.chips = String(on);
+    phrases.hidden = !on;
+    phrases.inert = !on;
+    phrases.style.pointerEvents = '';
+  };
   function setPhrases(open: boolean) {
+    if (chips) return;
     if (open && !phrasesOpen) motion.wink(phraseToggle.querySelector('svg')!);
     phrasesOpen = open;
     phrases.inert = !open;
@@ -250,7 +269,7 @@ export const mountMatchChat = (o: {
     phrases.append(
       button(copy.phrases[id], () => {
         setPhrases(false);
-        phraseToggle.focus({ preventScroll: true });
+        if (!chips) phraseToggle.focus({ preventScroll: true });
         void ctl.send({ text: null, phrase: id });
       }),
     );
@@ -373,14 +392,11 @@ export const mountMatchChat = (o: {
     // THE COCKPIT KEY SAYS CHAT IS MUTED FOR THIS MATCH (owner, 2026-10-26): dimmed with a slash
     // drawn through the glyph (not colour alone), and named as muted for a screen reader.
     toggle.dataset.muted = String(s.muted);
-    toggle.setAttribute(
-      'aria-label',
-      s.muted
-        ? copy.mutedToggle
-        : s.unread && !s.blocked
-          ? `${copy.open} · ${copy.unread(s.unread)}`
-          : copy.open,
-    );
+    toggleName = () => {
+      const name = inHand() ? HAND_WORDS.open : copy.open;
+      return s.muted ? copy.mutedToggle : s.unread && !s.blocked ? `${name} · ${copy.unread(s.unread)}` : name;
+    };
+    nameToggle();
     opponentNote.hidden = !s.opponentMuted || s.blocked;
     opponentNote.textContent = s.opponentMuted ? copy.opponentMuted : '';
     if (s.preview && s.preview.id !== lastPreview) {
@@ -637,7 +653,8 @@ export const mountMatchChat = (o: {
     // On a computer the window above the cockpit holds the chat: the key brings its pane forward and
     // puts the cursor in the message line, so a press of the key is a word to the other player.
     if (!window.dispatchEvent(new CustomEvent(DESK_SHOW_EVENT, { detail: 'chat', cancelable: true }))) {
-      if (!input.disabled) input.focus({ preventScroll: true });
+      // (On a phone the cursor would bring the keyboard up over the board: only a tap on the line does.)
+      if (!input.disabled && !inHand()) input.focus({ preventScroll: true });
       return;
     }
     setOpen(!ctl.state().open);
@@ -668,6 +685,7 @@ export const mountMatchChat = (o: {
     // In the desk window the chat is a pane, not a sheet: Escape only lets go of the message line
     // (the next Escape is the game's own Back), and never shuts the pane.
     if (e.key === 'Escape' && deskHost) {
+      if (inHand()) return;
       if (!root.contains(document.activeElement)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -716,6 +734,7 @@ export const mountMatchChat = (o: {
   window.addEventListener('online', connectivity);
   window.addEventListener('offline', connectivity);
   window.addEventListener('focus', resume);
+  window.addEventListener('futasaku:hand-window', nameToggle);
   const viewport = () => {
     const followLatest =
       log.scrollHeight - log.scrollTop - log.clientHeight < 44;
@@ -849,6 +868,7 @@ export const mountMatchChat = (o: {
   const leaveDesk = () => {
     if (!deskHost) return;
     deskHost = null;
+    setChips(false);
     delete root.dataset.desk;
     if (!stopped) o.host.append(root);
     scheduleViewport();
@@ -866,6 +886,8 @@ export const mountMatchChat = (o: {
             root.dataset.desk = 'true';
             host.append(root);
           }
+          setChips(inHand());
+          input.placeholder = ONLINE.worldChatPlaceholder;
           viewport();
           if (!ctl.state().open) setOpen(true, true);
         },
@@ -895,6 +917,7 @@ export const mountMatchChat = (o: {
       window.removeEventListener('online', connectivity);
       window.removeEventListener('offline', connectivity);
       window.removeEventListener('focus', resume);
+      window.removeEventListener('futasaku:hand-window', nameToggle);
       window.removeEventListener('resize', scheduleViewport);
       window.removeEventListener('futasaku:cockpit-moved', scheduleViewport);
       cockpitLayout.disconnect();

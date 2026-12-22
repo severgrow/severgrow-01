@@ -184,3 +184,16 @@ html.futa04-tutorial #desk-window { display: none !important; }
   .dw-key { transition: none; }
 }
 html.reduce-motion .dw-key { transition: none; }
+
+/* ONE MESSAGE LINE: the match chat's line and its key are the global chat's (online.css), so moving
+   between the two panes changes who hears you and nothing else (2026-12-22). 17px in both: iOS zooms
+   the page into a field at or under 16 (chat.css). */
+html.futasaku-product #desk-window :is(.match-chat-form input, .world-chat-input) { height: 44px; padding: 0 12px; border: 0; border-radius: 10px; font: inherit; font-size: 17px; letter-spacing: .02em; }
+html.futasaku-product #desk-window .match-chat-form input:not(:focus) { background: #0a0d0bcc; color: #f2e7cb; box-shadow: inset 0 1px 0 #000a, inset 0 0 0 1px #e8ddc50d; }
+html.futasaku-product #desk-window .match-chat-form input:focus { background: #0a0d0bcc; color: #f2e7cb; box-shadow: inset 0 1px 0 #000a, inset 0 0 0 1px #d5c89b52; }
+html.futasaku-product #desk-window .match-chat-form .match-chat-send {
+  height: 44px; padding: 0 14px; border-radius: 10px; color: var(--control-ivory, #f5edda);
+  background: var(--matte-key, #191d19) !important; box-shadow: var(--matte-key-shadow) !important;
+  font: inherit; font-size: .62rem !important; letter-spacing: .14em; text-transform: uppercase;
+}
+html.futasaku-product #desk-window .match-chat-form .match-chat-send::before { content: none; }

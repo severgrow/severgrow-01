@@ -1,0 +1,78 @@
+/* THE MATCH WINDOW IN THE HAND (owner, 2026-12-22; app/hand-window.ts): the desktop's window, lifted over
+   the cockpit and the cards of a phone. The same glass, keys, gutter and label voice (desk-window.css);
+   only where it stands and how it arrives is its own. The cockpit sinks away under it, so what lies
+   behind the glass is the table's dark ground here too, and it needs no blur. */
+html[data-hand-window] { --hw-ease: cubic-bezier(.22, 1, .36, 1); }
+html[data-hand-window] #desk-window[data-mode='hand']:not([hidden]) {
+  display: grid;
+  /* over the cards in flight (.flyer, 20): the opponent's throw passes under it */
+  z-index: 21;
+  opacity: 0;
+  translate: 0 56px;
+  transition: opacity 180ms linear, translate 300ms var(--hw-ease);
+}
+html[data-hand-window='open'] #desk-window[data-mode='hand']:not([hidden]) {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 200ms linear 60ms, translate 380ms var(--hw-ease), top 300ms var(--hw-ease), height 300ms var(--hw-ease);
+}
+html[data-hand-window] #dock { transition: opacity 240ms linear, translate 300ms var(--hw-ease); }
+html[data-hand-window='open'] #dock {
+  opacity: 0;
+  translate: 0 28px;
+  pointer-events: none;
+  transition: opacity 160ms linear, translate 380ms var(--hw-ease);
+}
+#hand-window-back { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; -webkit-tap-highlight-color: transparent; touch-action: none; }
+#hand-window-back[hidden] { display: none; }
+
+/* THE LIVE LINE: the display underneath, in two quiet rows: whose turn, then the score (and the time). */
+#desk-window > .dw-head > :is(.hw-live, .hw-close) { display: none; }
+#desk-window[data-mode='hand'] > .dw-head { touch-action: none; }
+#desk-window[data-mode='hand'] > .dw-head > .dw-kicker { display: none; }
+#desk-window[data-mode='hand'] > .dw-head > .hw-close { display: grid; flex: none; }
+#desk-window[data-mode='hand'] > .dw-head > .hw-live {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  justify-items: end;
+  font: var(--dw-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hw-turn { display: flex; align-items: center; gap: 7px; color: var(--instrument-muted, #e8ddc5b3); letter-spacing: .12em; margin-right: -.12em; }
+.hw-turn > b { font-weight: inherit; }
+.hw-turn > i { width: 6px; height: 6px; border-radius: 50%; background: #e8ddc533; }
+.hw-live[data-turn='mine'] > .hw-turn { color: var(--control-ivory, #f5edda); }
+.hw-live[data-turn='mine'] > .hw-turn > i { background: var(--c-you, #7fcf8d); box-shadow: 0 0 7px var(--c-you, #7fcf8d); }
+.hw-nums { display: flex; gap: 12px; color: var(--control-ivory, #f5edda); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+.hw-time:empty { display: none; }
+.hw-time[data-stage='amber'] { color: #f0a24e; }
+.hw-time[data-stage='red'] { color: #ef6a52; }
+/* The narrowest phones: the lamp says it (lit: yours), the words stay for a screen reader. */
+@media (max-width: 345px) { .hw-turn > b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* THE KEY: where the chat's bubble was, the Planet now; same place, same plain ink, same lamp. */
+#match-chat-toggle > .mc-planet { display: none; }
+html[data-hand-window] #smart-panel > #match-chat-toggle > .mc-planet { display: block; width: 25px; height: 25px; }
+html[data-hand-window] #smart-panel > #match-chat-toggle > .mc-bubble { display: none; }
+
+/* A FEW WORDS WITHOUT THE KEYBOARD: the quick phrases lie open over the message line (Blitz has no time
+   to type). They leave while the keyboard is up. */
+.match-chat[data-chips='true'] .match-chat-foot { display: flex; flex-direction: column; }
+.match-chat[data-chips='true'] .match-chat-phrases {
+  order: -1; position: static; flex-direction: row; gap: 6px; width: auto; max-height: none; padding: 0 0 8px;
+  overflow: auto hidden; scrollbar-width: none; background: none; box-shadow: none; border-radius: 0;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.match-chat[data-chips='true'] .match-chat-phrases button { flex: 1 0 auto; text-align: center; font-size: 13px; padding: 6px 10px; background: #e8ddc50d; white-space: nowrap; }
+.match-chat[data-chips='true'] .match-chat-phrase-toggle { display: none; }
+#desk-window[data-typing] .match-chat-phrases { display: none; }
+#desk-window[data-typing] :is(.match-chat[data-desk='true'] .match-chat-head, #online-world-chat-panel[data-desk='true'] .world-chat-head) { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-hand-window] #dock, html[data-hand-window] #desk-window[data-mode='hand']:not([hidden]) { transition: none !important; }
+}
+html.reduce-motion[data-hand-window] #dock, html.reduce-motion[data-hand-window] #desk-window[data-mode='hand']:not([hidden]) { transition: none !important; }

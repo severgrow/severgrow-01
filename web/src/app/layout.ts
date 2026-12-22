@@ -15,6 +15,7 @@ import type { Theme } from '../logic/themes.js';
 import { forgetAppViewport, readAppViewport } from '../ui/app-viewport.js';
 import { measureAtRest } from '../ui/at-rest.js';
 import type { BoardView } from '../ui/board.js';
+import { layoutHeld } from '../ui/board-step.js';
 import { setStyle } from '../ui/dom-update.js';
 import { getPixelGrid, setPixelGrid } from '../ui/geom.js';
 import { photosForOrientation } from '../ui/photo.js';
@@ -335,6 +336,7 @@ export function mountLayout(app: LayoutHooks) {
   }
   /** Sets the layout's sizes as CSS variables; only when the viewport (or board size) changes. */
   function applyLayout() {
+    if (layoutHeld()) return;
     const { w, h } = readAppViewport();
     if (document.documentElement.classList.contains('home-screen-app'))
       setStyle(document.documentElement,'--futasaku-app-height',`${h}px`);

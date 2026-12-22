@@ -12,6 +12,7 @@ import type { Thumb } from '../logic/layout.js';
 import { getOrient } from '../logic/orient.js';
 import type { Session } from '../logic/session.js';
 import { readAppViewport } from '../ui/app-viewport.js';
+import { boardAtRest } from '../ui/board-step.js';
 import { centerOf, S } from '../ui/board.js';
 import type { BoardView } from '../ui/board.js';
 import { $, HUMAN } from './shared.js';
@@ -51,7 +52,7 @@ export function mountCameraFit(app: CameraFitHooks) {
    */
   function feedCamera(v: View) {
     if (!app.session || !app.camera) return;
-    const r = board.svg.getBoundingClientRect();
+    const r = boardAtRest() ?? board.svg.getBoundingClientRect();
     if (r.width === 0) return;
     // the classic board's drawing area (board units, logic/layout.ts boardUnits for radius 3)
     const halfLong = Math.sqrt(3) * S * 3 + (Math.sqrt(3) / 2) * S + 2;
