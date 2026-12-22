@@ -38,7 +38,7 @@ export const stakeName = (_cellId: string): string => 'your nearest tile';
 
 export const CHALLENGE = Object.freeze({
   title: 'Challenge',
-  listLabel: 'Challenges',
+  listLabel: 'Duels',
   incoming: 'INCOMING',
   outgoing: 'OUTGOING',
   /**

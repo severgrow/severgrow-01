@@ -58,7 +58,8 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
       }, DESCENT.landMs);
     };
     end = land;
-    const limit = window.setTimeout(land, DESCENT.giveUpMs);
+    // Out of time (a very slow computer): the globe is on the tile in its next frame, never left hanging short of it.
+    const limit = window.setTimeout(() => { craft.hurry(true); land(); }, DESCENT.giveUpMs);
     for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => craft.hurry(), { signal: abort.signal, capture: true, passive: true });
     const up = craft.dive({ host: layer, aim: berth, ms: DESCENT.ms, step: (t) => { if (t >= DESCENT.boardAt) near(); if (t >= 1) land(); } });
     if (!up) land();

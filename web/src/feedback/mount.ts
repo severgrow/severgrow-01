@@ -164,32 +164,33 @@ const send = async (api: string, p: FeedbackPayload): Promise<'ok' | 'retry' | '
 
 const CSS = `
 ${glassBaseCss('.fb-glass')}
-.fb-glass { z-index:95; left:50%; top:50%; transform:translate(-50%,-50%); width:min(420px, calc(100vw - 32px));
-  max-height:var(--dialog-max-h, calc(100dvh - 32px)); overflow:auto; padding:16px; background:rgba(8,10,10,.86); display:flex; flex-direction:column; gap:10px; }
+.fb-glass { z-index:95; left:50%; top:50%; transform:translate(-50%,-50%); box-sizing:border-box; width:min(var(--menu-glass-w,420px), 420px, calc(100vw - 20px));
+  max-height:var(--dialog-max-h, calc(100dvh - 32px)); overflow:auto; padding:4px 16px 16px; display:flex; flex-direction:column; gap:12px; }
 .fb-glass[hidden], .fb-scrim[hidden] { display:none !important; }
-.fb-scrim { position:fixed; inset:0; z-index:94; background:rgba(4,6,5,.45); }
-.fb-glass h2 { margin:0; font:700 17px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.04em; color:#f6ecd8; }
-.fb-glass h3 { margin:6px 0 0; font:700 14px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.04em; color:#e2d4b4; }
+.fb-scrim { z-index:94; }
+/* Words stand straight on it with the menu's big logo behind: a shade deeper than a sheet of keys. */
+.fb-glass { background:rgba(8,10,10,.66); }
+/* The head every window has: the title on the centre line, its cross in the corner. */
+.fb-glass .fb-head { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; min-height:52px; margin-inline:-10px; }
+.fb-glass h2 { grid-column:2; margin:0; text-align:center; font:var(--w-display,700) var(--window-title,1.4rem)/1.15 var(--font-display,Georgia,serif); letter-spacing:-.012em; color:#f0e9dc; }
+.fb-glass .fb-close { width:44px; height:44px; display:grid; place-items:center; padding:0; border:0; border-radius:9px; background:none; color:#cfc6ac; cursor:pointer; }
+.fb-glass .fb-close svg { width:20px; height:20px; }
 .fb-glass p { margin:0; color:#e2d4b4; line-height:1.45; }
-.fb-glass ul { margin:0; padding-left:18px; color:#e2d4b4; line-height:1.45; display:grid; gap:4px; }
 .fb-glass .fb-small { font-size:12px; color:#b7a98a; }
-.fb-glass textarea { width:100%; box-sizing:border-box; min-height:110px; resize:vertical; border-radius:10px; padding:10px;
-  border:1px solid rgba(214,204,177,.25); background:rgba(242, 237, 228,.04); color:#f0e9dc;
+.fb-glass textarea { width:100%; box-sizing:border-box; min-height:110px; resize:vertical; border-radius:10px; padding:12px;
+  border:0; box-shadow:inset 0 1px 3px rgba(0,0,0,.5); background:rgba(242, 237, 228,.05); color:#f0e9dc;
   /* 16px is a FLOOR, not a style choice (owner, 2026-10-26: chat "zooms in awkwardly when
      entering text box ... should never happen on any phone"). iOS Safari zooms the whole page
      when a focused text field computes under 16px, and the page then stays zoomed after the
      keyboard closes. Every text-entry control in this app must therefore be at least 16px. */
   font:400 16px/1.4 var(--font-ui,'Fragment Mono',ui-monospace,monospace); }
-.fb-glass .fb-actions { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
-/* On a phone held sideways the form is taller than the screen and scrolls: Cancel and Send stay in
-   view at its foot instead of waiting below the fold (owner, 2026-12-12: a window's way out must
-   never be hidden). Same box as at rest: the negative margin and the padding cancel out. */
-@media (max-height:520px) { .fb-glass .fb-actions { position:sticky; bottom:0; margin:-8px -16px -16px; padding:8px 16px 16px; background:#0b0d0d; } }
-.fb-glass .fb-actions button, .fb-glass .fb-link { min-height:44px; min-width:44px; padding:0 14px; border-radius:10px; cursor:pointer;
-  border:1px solid rgba(214,204,177,.25); background:rgba(242, 237, 228,.04); color:#f0e9dc; font:700 14px/1 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.06em; }
-.fb-glass .fb-actions button.primary { background:#8fbf6a; border-color:#8fbf6a; color:#0d100d; }
-.fb-glass .fb-actions .fb-link { background:none; border:0; text-decoration:underline; padding:0 4px; margin-right:auto; }
-.fb-glass .fb-status { min-height:1.4em; color:#c9e4a8; }
+.fb-glass textarea:focus-visible { outline:1px solid #e8ddc5a6; outline-offset:0; }
+.fb-glass .fb-actions { display:grid; }
+/* On a phone held sideways the form is taller than the screen and scrolls: its key stays in view at
+   its foot (owner, 2026-12-12: a window's way out must never be hidden), the cross at its head. */
+@media (max-height:520px) { .fb-glass .fb-actions { position:sticky; bottom:0; margin:-8px -16px -16px; padding:8px 16px 16px; background:#0b0d0d; } .fb-glass .fb-head { position:sticky; top:-4px; z-index:1; background:#0b0d0d; } }
+.fb-glass .fb-status { text-align:center; color:#e8ddc5; }
+.fb-glass .fb-status:empty { display:none; }
 .fb-glass .fb-status[data-tone='bad'] { color:#e0735c; }
 .large-text .fb-glass p, .large-text .fb-glass li { font-size:16px; }
 `;
@@ -203,7 +204,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
 
 /** One glass sheet over a scrim; closes on Escape or a tap outside. */
 const sheet = (id: string, label: string, onClose?: () => void) => {
-  const scrim = el('div', 'fb-scrim');
+  const scrim = el('div', 'scrim fb-scrim');
   const panel = el('section', 'fb-glass');
   panel.id = id;
   panel.setAttribute('role', 'dialog');
@@ -327,14 +328,18 @@ export const mountFeedback = (): void => {
   area.maxLength = 2000;
   area.placeholder = FEEDBACK.placeholder;
   area.setAttribute('aria-label', FEEDBACK.prompt);
-  const sendBtn = el('button', 'primary', FEEDBACK.send);
-  const cancelBtn = el('button', '', FEEDBACK.cancel);
-  for (const b of [sendBtn, cancelBtn]) b.type = 'button';
+  const sendBtn = el('button', 'btn primary', FEEDBACK.send);
+  const closeBtn = el('button', 'fb-close');
+  closeBtn.setAttribute('aria-label', FEEDBACK.close);
+  closeBtn.innerHTML = ICONS.close!;
+  for (const b of [sendBtn, closeBtn]) b.type = 'button';
   sendBtn.dataset.fb = 'send';
   const actions = el('div', 'fb-actions');
-  actions.append(cancelBtn, sendBtn);
-  report.panel.append(el('h2', '', FEEDBACK.title), el('p', '', FEEDBACK.prompt), area, el('p', 'fb-small', FEEDBACK.attached), status, actions);
-  cancelBtn.addEventListener('click', () => report.close());
+  actions.append(sendBtn);
+  const head = el('header', 'fb-head');
+  head.append(el('h2', '', FEEDBACK.title), closeBtn);
+  report.panel.append(head, el('p', '', FEEDBACK.prompt), area, el('p', 'fb-small', FEEDBACK.attached), status, actions);
+  closeBtn.addEventListener('click', () => report.close());
   area.addEventListener('input', () => {
     if (status.dataset.tone === 'bad') {
       status.textContent = '';

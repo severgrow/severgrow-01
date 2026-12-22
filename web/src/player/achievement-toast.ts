@@ -33,7 +33,7 @@ const MAX_IDS = 64;
 
 export const ACHIEVEMENT_TOAST_COPY = Object.freeze({
   /** One quiet word above the achievement's own title. No amount: Seeds are spoken at CLAIM. */
-  kicker: 'Achievement',
+  kicker: 'Medal',
 });
 
 /**

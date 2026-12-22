@@ -3,12 +3,14 @@
 // Settings, on iPhones only, off until it is chosen. A phone that needs no permission has no switch.
 import { SETTINGS } from '../../../src/strings.js';
 import { browserStorage } from '../../../server/src/client.js';
+import { isIOS } from '../logic/install.js';
 
 type Asks = { requestPermission?: () => Promise<'granted' | 'denied'> };
 export const TILT_KEY = 'severgrow.card-tilt.v1';
 const asks = (): Asks | null => {
   const e = (globalThis as { DeviceOrientationEvent?: Asks }).DeviceOrientationEvent;
-  return typeof e?.requestPermission === 'function' ? e : null;
+  // Newer desktop browsers carry the same call and have nothing to tilt: the phone decides, not the call.
+  return typeof e?.requestPermission === 'function' && isIOS() ? e : null;
 };
 
 /** Builds the switch after `after`, where one is needed. A yes from an earlier visit is asked for again

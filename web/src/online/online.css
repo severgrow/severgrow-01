@@ -1349,7 +1349,7 @@ html.reduce-motion .world-collect-glow { animation: none; opacity: .85; }
   font: inherit; font-size: .74rem; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums;
 }
 .world-ranking-row:active { background: #e8ddc50d; }
-.world-ranking-row.mine { background: linear-gradient(105deg, color-mix(in srgb, var(--territory) 13%, transparent), #e8ddc508); box-shadow: inset 0 0 0 1px #e8ddc51f; }
+.world-ranking-row.mine { background: linear-gradient(105deg, color-mix(in srgb, var(--territory) 13%, transparent), #e8ddc508); }
 .world-ranking-rank { color: #e8ddc570; letter-spacing: .08em; }
 .world-ranking-swatch { width: 10px; height: 10px; border-radius: 2px; background: var(--territory); box-shadow: 0 0 6px color-mix(in srgb, var(--territory) 50%, transparent); }
 .world-ranking-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .06em; }
@@ -1509,6 +1509,8 @@ html.reduce-motion .world-keys .world-key { will-change: auto; }
 }
 .world-chat[hidden] { display: none; }
 @keyframes world-chat-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+/* The head hangs from the window's own corner, as the other Planet windows' does: one place for the title and the cross. */
+.world-chat-head { margin: -10px -10px 0; }
 .world-chat-list {
   list-style: none; margin: 0; padding: 0 2px; min-height: 0; flex: 1 1 auto; overflow: auto;
   overscroll-behavior: contain; touch-action: pan-y; display: flex; flex-direction: column; gap: 6px;
@@ -1559,7 +1561,7 @@ html #online-world-chat-panel[data-desk='true'] {
 }
 /* flex: none: the head is a column-flex child, so under a long log it would shrink below its own
    title and the log's first line would sit on the title's letters (1440 x 900, 2026-12-19). */
-#online-world-chat-panel[data-desk='true'] .world-chat-head { display: block; flex: none; min-height: 0; padding: 0; }
+#online-world-chat-panel[data-desk='true'] .world-chat-head { display: block; flex: none; min-height: 0; margin: 0; padding: 0; }
 #online-world-chat-panel[data-desk='true'] :is(.world-panel-spacer, .world-panel-close) { display: none; }
 /* The log as the match chat's: messages on the gutter, below the title, and what scrolls past fades
    into the glass (a still mask, no line). It keeps the panel's 8 px gap under the title, so the fade

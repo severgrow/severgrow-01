@@ -61,7 +61,8 @@ export const ACHIEVEMENT_GROUP_TITLES: Readonly<Record<AchievementGroup, string>
 });
 
 export const ACHIEVEMENTS_UI = Object.freeze({
-  title: 'Achievements',
+  /** One name everywhere: the key that opens this window says MEDALS (2026-12-22). */
+  title: 'Medals',
   /** The owner's own word for the one action (2026-11-20): "button 'COLLECT'". */
   claim: 'COLLECT',
   claimed: 'Claimed',

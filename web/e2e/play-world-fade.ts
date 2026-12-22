@@ -31,7 +31,8 @@ try{
    await p.waitForTimeout(100);const remaining=await p.evaluate(()=>(window as any).__severgrow.planet());
    if(remaining)assert.equal(remaining.frames,out.frames,'the outgoing world retains its last frame without background rendering');
   }
-  await p.waitForFunction(()=>!document.querySelector('.planet-canvas'));
+  // Kept unseen and still for the flight down to the board (owner, 2026-12-22), or gone.
+  await p.waitForFunction(()=>!document.querySelector('.planet-canvas')?.checkVisibility({opacityProperty:true,visibilityProperty:true}));
   assert(await p.locator('#play-menu').isVisible(),'completion never hides PLAY controls');
   const back=await p.evaluate(()=>{
    const w=window as any;w.__worldBeats=[];document.getElementById('play-back')!.click();

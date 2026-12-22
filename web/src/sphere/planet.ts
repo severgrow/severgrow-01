@@ -899,7 +899,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
       return true;
     },
     /** The player has started playing: land now, along the same path. */
-    hurry() { if (dive) dive.pace = 5; },
+    hurry(now = false) { if (dive) dive.pace = now ? 1e4 : 5; },
     /** Bring flat tile `id` (e.g. the player's own land) to the middle at a comfortable size. */
     /**
      * A TILE WAS JUST GROWN: two soft rings leave it over the ground it lights up (the planet's own

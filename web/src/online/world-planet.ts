@@ -136,7 +136,7 @@ export const mountWorldPlanet = async (grid: HTMLElement, onTile: (id: string | 
     freeze: (on: boolean) => planet.freeze(on),
     grown: (id) => planet.grown(id),
     dive: (o) => planet.dive(o),
-    hurry: () => planet.hurry(),
+    hurry: (now) => planet.hurry(now),
     dispose: () => {
       window.removeEventListener(LOCKUP_MOVED, reframe);
       planet.dispose();

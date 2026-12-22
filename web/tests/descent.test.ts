@@ -1,5 +1,6 @@
 // ONE UNBROKEN CAMERA (owner, 2026-12-22): the globe the menu showed is the one that flies down onto the
 // board, exactly once, and it is always let go of whether or not it flew.
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { leaveFrom, offerPlanet, parksPlanet, takePlanet, takeRise, type Craft } from '../src/descent/pad.js';
 import { DESCENT } from '../src/descent/mount.js';
@@ -31,5 +32,10 @@ describe('the globe between the menu and a match', () => {
     expect(DESCENT.boardAt).toBeLessThan(1);
     expect(DESCENT.giveUpMs).toBeGreaterThan(DESCENT.ms * 2);
     expect(DESCENT.ms).toBeLessThanOrEqual(1100);
+  });
+  it('out of time, the globe still ends on the tile: the order reaches the planet itself', () => {
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    expect(read('../src/descent/mount.ts')).toContain('craft.hurry(true); land();');
+    expect(read('../src/online/world-planet.ts')).toContain('hurry: (now) => planet.hurry(now),');
   });
 });

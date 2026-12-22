@@ -101,11 +101,12 @@ export const ONLINE = Object.freeze({
   worldLedError: 'NO MAP',
   worldRetry: 'Try again',
   worldRanking: 'Ranking',
-  worldChallenges: 'Challenges',
+  /** The window says what its key says (2026-12-22: the key read DUELS and the window Challenges). */
+  worldChallenges: 'Duels',
   worldCurrent: 'Current',
   worldHistory: 'History',
-  worldNoChallenges: 'No open challenges.',
-  worldNoHistory: 'No past challenges yet.',
+  worldNoChallenges: 'No open duels.',
+  worldNoHistory: 'No past duels yet.',
   worldMenu: 'Planet menu',
   /**
    * THE KEYS' CAPTIONS (owner, 2026-12-17: the full names hung on two staggered lines and "that
@@ -126,7 +127,7 @@ export const ONLINE = Object.freeze({
   worldSkins: 'Skins',
   worldSkinPlanet: 'On the planet',
   worldSkinGame: 'In a match',
-  worldSkinBoth: 'Planet + match',
+  worldSkinBoth: 'Sets both',
   worldSkinGameOnly: 'Match only',
   worldSkinPlanetValue: (name: string) => `Land: ${name}`,
   worldSkinGameValue: (name: string) => `Tiles: ${name}`,
@@ -1325,11 +1326,10 @@ export const FEEDBACK = Object.freeze({
   /** The pause panel's tool key carries a one-word label under its flag (owner, 2026-10-23). */
   openShort: 'Report',
   title: 'Report a problem',
-  prompt: 'What happened? What did you expect?',
+  prompt: 'What happened?',
   placeholder: 'e.g. After my Bloom the board froze and I could not throw.',
-  attached: 'We also send your app version, phone type, screen size and where you are in the game (turn and step) - never your cards or your name.',
+  attached: 'We also send your app version, phone type, screen size and turn. Never your cards or your name.',
   send: 'Send',
-  cancel: 'Cancel',
   sending: 'Sending…',
   sent: 'Thanks - sent.',
   queued: 'Saved. It will send when you are back online.',
@@ -1624,7 +1624,7 @@ export const PROFILE = Object.freeze({
   blitzStreak: 'Blitz streak',
   hardStreak: 'Hard streak',
   /** "add to profiles x/x achievements unlocked" (owner, 2026-11-18). */
-  achievements: 'Achievements',
+  achievements: 'Medals',
   /** The set the player wears (owner, 2026-12-03: "somewhere after opening the profile Skin: Sakura"). */
   skin: 'Skin',
   achievementsValue: (done: number, total: number): string => `${done}/${total}`,

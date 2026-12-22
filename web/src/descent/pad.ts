@@ -7,7 +7,7 @@ import { descentOnRoute } from '../test-route.js';
 /** A tile's place on screen: its centre and the distance to its neighbour's centre, CSS px. */
 export type Berth = { x: number; y: number; tilePx: number };
 export type Dive = { host: HTMLElement; aim: () => Berth | null; ms: number; step: (t: number) => void };
-export type Craft = { dive: (o: Dive) => boolean; hurry: () => void; dispose: () => void };
+export type Craft = { dive: (o: Dive) => boolean; /** Come down quicker; `now`: be there in the next frame. */ hurry: (now?: boolean) => void; dispose: () => void };
 
 let take: (() => Craft | null) | null = null;
 let left: Berth | null = null;

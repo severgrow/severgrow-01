@@ -96,7 +96,7 @@ try {
     await shot(page, `menu-${label}`);
     await page.locator('#menu-beta button').click();
     check(`${label}: the line's Report a problem link opens the form`, await waitFor(() => page.locator('#fb-report').isVisible()));
-    await page.locator('#fb-report button', { hasText: 'Cancel' }).click();
+    await page.locator('#fb-report .fb-close').click();
     await page.goto(`${origin}/?seed=4242`);
     await page.waitForSelector('#game:not([hidden])');
     await page.waitForSelector('#starter-lottery', { state: 'hidden', timeout: 20_000 }).catch(() => undefined);

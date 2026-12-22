@@ -22,7 +22,7 @@ const save = positionSave({ state: { ...base, phase: 'ACT', actor: 0, turnPlayer
 
 const open = async (route: string, o: { still?: boolean; width?: number; height?: number; asks?: boolean } = {}) => {
   const width = o.width ?? 390, phone = width < 700;
-  const context = await browser.newContext({ viewport: { width, height: o.height ?? 844 }, deviceScaleFactor: 1, ...(phone ? { hasTouch: true, ...(WEBKIT ? {} : { isMobile: true }) } : {}) });
+  const context = await browser.newContext({ viewport: { width, height: o.height ?? 844 }, deviceScaleFactor: 1, ...(o.asks ? { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' } : {}), ...(phone ? { hasTouch: true, ...(WEBKIT ? {} : { isMobile: true }) } : {}) });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => { if (!/due to access control checks/.test(String(e))) errors.push(String(e)); });

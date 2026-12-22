@@ -73,7 +73,11 @@ try{
   assert.deepEqual(noEdge(playKeys[0]!),noEdge(playKeys[1]!),'LEVEL and PRACTICE MATCH share the same material');
   assert.equal(playKeys[1]![1],'rgba(0, 0, 0, 0)','PRACTICE MATCH wears no frame (only the suggested LEVEL keeps its line)');
   await p.screenshot({path:`${shots}/play-${width}.png`});
-  await p.waitForFunction(()=>getComputedStyle(document.getElementById('play-menu')!).opacity==='1'&&!document.querySelector('.planet-canvas'));
+  // The globe waits behind PLAY for the flight down to the board (owner, 2026-12-22): kept, but unseen and drawing nothing.
+  await p.waitForFunction(()=>getComputedStyle(document.getElementById('play-menu')!).opacity==='1'&&(!document.querySelector('.planet-canvas')||!document.querySelector('.planet-canvas')!.checkVisibility({opacityProperty:true,visibilityProperty:true})));
+  const waiting=()=>p.evaluate(()=>(window as any).__severgrow.planet()?.frames??0);
+  const drawn=await waiting();await p.waitForTimeout(400);
+  assert.equal(await waiting(),drawn,'the globe waiting behind PLAY draws no frames');
   await p.screenshot({path:`${shots}/play-rest-${width}.png`});
   await p.locator('#menu-new').click();
   const difficulties=await p.locator('.difficulty-tile').evaluateAll((els,fn)=>els.map(el=>(0,eval)(`(${fn})`)(el)),material.toString());
@@ -265,11 +269,13 @@ try{
    // Chromium ticks it on the main thread, a style recalc every frame while the player thinks
    // (measured 2026-11-16: 60 recalcs/s at idle, 1/s without it).
    assert.equal(await p.evaluate(()=>[...document.querySelectorAll<HTMLCanvasElement>('#space-backdrop > canvas')].filter(c=>c.hidden).reduce((n,c)=>n+c.getAnimations().length,0)),0,'no slide runs on a hidden star layer');
-   const rim=await p.locator('#board .planet-turn-line').getAttribute('d');
+   const rim=await p.locator('#board .planet-outline').getAttribute('d');
    await p.screenshot({path:`${shots}/duel-${width}.png`});
    console.log('Board contour',JSON.stringify({starts:(rim?.match(/M/g)||[]).length,closed:(rim?.match(/Z/g)||[]).length}));
    assert(rim&&(rim.match(/M/g)||[]).length===1&&(rim.match(/Z/g)||[]).length===1,'actual board has one closed silhouette');
-   for(const path of await p.locator('#board .l-planet-shadow path').all())assert.equal(await path.getAttribute('d'),rim,'shadow and glow share the whole silhouette');
+   for(const path of await p.locator('#board :is(.planet-shadow-far, .planet-shadow-near)').all())assert.equal(await path.getAttribute('d'),rim,'both shadows share the whole silhouette');
+   // The light runs in the side of the board (ui/depth/edge-light.ts): every piece of it on that same silhouette's near edges.
+   assert(await p.locator('#board .planet-turn-line.edge-light').getAttribute('d'),'the turn light is set into the side of the board');
    if(width===390){
     // The same visibility signal a background tab sends; keep Chromium's page active so queued
     // readout callbacks still execute and prove the application's own guard, not browser throttling.
