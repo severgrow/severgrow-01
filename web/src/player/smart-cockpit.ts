@@ -63,7 +63,7 @@ html.futa04-information #smart-led.led-alarm #smart-led-bloom { animation:smart-
 ` + cockpitCssAfterAlarm;
 
 /** `heldMove`: the display's word for a held move (GROW 1, BLOOM 3, BOMB), shown instead of CANCEL. */
-/** The turn guide as the cockpit sees it: a "?" item in the context key (or its small menu). */
+/** The turn guide as the cockpit sees it: a "?" the context key wears when no move needs the key. */
 export type CockpitGuide = { available(): boolean; on(): boolean; toggle(): void; label: string };
 
 /**
@@ -110,9 +110,11 @@ export const heldMoveHint = (step: string, held?: () => string | null): string =
   step === 'grow' ? held?.() ?? 'CANCEL' : '';
 
 export function mountSmartCockpit(options: { heldMove?: () => string | null; guide?: CockpitGuide } = {}) {
-  // THE "?" LIVES IN THE CONTEXT KEY (owner, 2026-11-11): alone, it is the key; next to a move (Skip,
-  // Bloom...) the key keeps the move and "?" joins it in the key's small menu. A detached button is
-  // its source, so it rides the same item list, menu and keyboard handling as every other action.
+  // ONE KEY, ONE ACTION (owner, 2026-12-22: "context button should always have 1 action and don't have
+  // submenu"). The key wears the first item of `collect()` and one press does it. "?" comes last, so it
+  // has the key whenever no move does (Draw, Throw); once pressed it lights the whole turn. What used to
+  // wait in the small menu has its own way in: a Bloom is reversed by tapping the card it should start
+  // with, the whole map by pinching out. A detached button is the source of "?", so it rides the same list.
   const guideSource = document.createElement('button');
   guideSource.type = 'button';
   guideSource.addEventListener('click', () => options.guide?.toggle());
@@ -145,19 +147,16 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
   ink.append(cells);
   pulse.append(hot);
   windowEl.append(text,ink,pulse,flashEl); led.append(windowEl,bloomClip);
-  const context = document.createElement('button'); context.id = 'smart-context'; context.type = 'button'; context.setAttribute('aria-haspopup','menu'); context.setAttribute('aria-expanded','false');
-  const selector = document.createElement('div'); selector.id = 'smart-selector'; selector.setAttribute('role','menu'); selector.hidden = true;
-  context.setAttribute('aria-controls',selector.id);
+  const context = document.createElement('button'); context.id = 'smart-context'; context.type = 'button';
   const bloom = document.createElement('div'); bloom.id = 'smart-bloom'; bloom.hidden = true;
   const bloomButton = document.createElement('button'); bloomButton.id = 'smart-bloom-button'; bloomButton.type = 'button';
   const bloomCount = document.createElement('span'); bloomCount.id = 'smart-bloom-count'; bloomCount.hidden = true;
   const bloomSelector = document.createElement('div'); bloomSelector.id = 'smart-bloom-selector'; bloomSelector.setAttribute('role','menu'); bloomSelector.hidden = true;
   bloomButton.setAttribute('aria-controls',bloomSelector.id);
   bloom.append(bloomButton,bloomSelector);
-  panel.append(led,context,actions,selector); box.append(panel,bloom);
+  panel.append(led,context,actions); box.append(panel,bloom);
   moves.setAttribute('aria-hidden','true');
-  let current: Action[] = [];
-  let signature = '';
+  let current: Action | undefined;
   let lastPhase = '';
   let lastAction = '';
   let lastText = '';
@@ -180,7 +179,6 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
     for(const animation of reel)animation.cancel();reel=[];
     windowEl.querySelector('.led-reel-old')?.remove();
   };
-  const close = () => { selector.hidden = true; context.setAttribute('aria-expanded','false'); };
   const closeBloom = () => { bloomSelector.hidden = true; bloomButton.setAttribute('aria-expanded','false'); };
   let bloomSources: HTMLButtonElement[] = [];
   let bloomSignature = '';
@@ -432,29 +430,17 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
           : button.id === 'tool-skip' ? 'skip' : button.id === 'confirm-play' ? 'confirm' : button.id === 'confirm-cancel' ? 'cancel' : actionKind(button);
         const label = button === guideSource ? options.guide!.label : button.getAttribute('aria-label') || button.title || button.textContent?.trim() || kind;
         const key = `${kind}:${button.dataset.kind ?? ''}:${label}`;
-        // "?" always comes last: the key keeps any real move and "?" waits in the menu beside it.
+        // "?" always comes last: any real move has the key first.
         return { key,label,icon:kind,priority:(button === guideSource ? 99 : button.id === 'tool-skip' ? -2 : priority[kind] ?? 9)+index/100,source:button };
       }).sort((a,b)=>a.priority-b.priority);
   };
-  const renderSelector = () => {
-    selector.replaceChildren(...current.map(item => {
-      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role','menuitem');
-      b.dataset.action = item.key; b.setAttribute('aria-label',item.label); b.title = item.label;
-      if (item.icon === 'guide') b.setAttribute('aria-pressed', String(!!options.guide?.on()));
-      const combination = item.icon === 'bloom' ? item.source.querySelector('.futa04-combination') : null;
-      if (combination) b.append(combination.cloneNode(true)); else b.innerHTML = svg(item.icon);
-      const label = document.createElement('span'); label.className = 'smart-action-label'; label.textContent = item.label; b.append(label);
-      b.addEventListener('click', () => { close(); current.find(a=>a.key===item.key)?.source.click(); });
-      return b;
-    }));
+  context.addEventListener('click', () => { current?.source.click(); });
+  /** The little card under the press. The drag layer holds the pointer from the first touch, so the click
+      names the whole key and never the card on it: the point says which one it was. */
+  const miniAt = (event: MouseEvent): HTMLElement | null => {
+    const at = (el: EventTarget | null) => (el as Element | null)?.closest?.<HTMLElement>('.futa04-mini-card') ?? null;
+    return at(event.target) ?? (event.clientX || event.clientY ? at(document.elementFromPoint(event.clientX, event.clientY)) : null);
   };
-  context.addEventListener('click', () => {
-    if (current.length === 1) { current[0]!.source.click(); return; }
-    if (current.length < 2) return;
-    const opening = selector.hidden;
-    if (opening) { selector.hidden = false; context.setAttribute('aria-expanded','true'); selector.querySelector<HTMLButtonElement>('button')?.focus(); }
-    else close();
-  });
   const activateBloom = (source: HTMLButtonElement | undefined, cardId?: number) => {
     if (!source) return;
     if (cardId != null && Number.isFinite(cardId)) source.dataset.bloomCard = String(cardId);
@@ -462,7 +448,7 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
     source.click();
   };
   bloomButton.addEventListener('click', (event) => {
-    const mini = (event.target as Element | null)?.closest?.('.futa04-mini-card') as HTMLElement | null;
+    const mini = miniAt(event);
     const cardId = mini ? Number(mini.dataset.card) : NaN;
     const picked = Number.isFinite(cardId) ? cardId : undefined;
     // One recipe: tap the face (or a mini-card) to start; mini-card sets tile one.
@@ -474,7 +460,7 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
     else closeBloom();
   });
   bloomSelector.addEventListener('click', (event) => {
-    const mini = (event.target as Element | null)?.closest?.('.futa04-mini-card') as HTMLElement | null;
+    const mini = miniAt(event);
     if (!mini) return;
     const choice = mini.closest('button');
     if (!choice || !bloomSelector.contains(choice)) return;
@@ -487,14 +473,12 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
   }, true);
   document.addEventListener('pointerdown', event => {
     machine.interact();
-    if (!panel.contains(event.target as Node)) close();
     if (!bloom.contains(event.target as Node)) closeBloom();
   }, { capture:true });
   document.addEventListener('keydown', event => {
     machine.interact();
     if (event.isComposing || event.keyCode === 229 || event.key !== 'Escape') return;
     if (!bloomSelector.hidden) { event.preventDefault(); closeBloom(); bloomButton.focus(); }
-    else if (!selector.hidden) { event.preventDefault(); close(); context.focus(); }
   });
   rail.addEventListener('futa04-noticechange', () => {
     const shown = rail.querySelector<HTMLElement>('[data-information-active="true"]');
@@ -506,12 +490,8 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
     const reduced = document.documentElement.classList.contains('reduce-motion') || window.matchMedia('(prefers-reduced-motion:reduce)').matches;
     if (reduced !== lastReduced) { lastReduced = reduced; lastText = ''; machine.repaint(); }
     syncBloom();
-    const next = collect();
+    const first = current = collect()[0];
     const phase = document.documentElement.dataset.step ?? '';
-    const key = `${phase}:${next.map(a=>a.key).join('|')}:${options.guide?.on() ? 'lit' : ''}`;
-    current = next;
-    if (key !== signature) { close(); signature = key; renderSelector(); }
-    const first = current[0];
     // Never hint SKIP — phaseMessage already owns SKIP?/THROW!/GROW!, and a SKIP hint
     // was lingering into the throw step after EndAct.
     if (lastPhase === phase && lastAction && first?.key !== lastAction) {
@@ -524,13 +504,15 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
     // an active action message still paints over it, and the Blitz clock is a separate display.
     machine.setAmbient(phase === 'opp' ? 'WAIT' : null);
     lastPhase = phase; lastAction = first?.key ?? '';
-    context.innerHTML = svg(first?.icon ?? 'neutral'); context.disabled = !first;
+    // Drawn again only when the action is another one, so its glyph can arrive once (smart-cockpit.css).
+    const icon = first?.icon ?? 'neutral';
+    if (context.dataset.icon !== icon) { context.dataset.icon = icon; context.innerHTML = svg(icon); }
+    context.disabled = !first;
     // The slot's current action, so CSS can light a key that is the move (e.g. Skip).
     context.dataset.action = first?.icon ?? '';
     // "?" on the key itself reads as pressed in while the guide lights this turn.
     if (first?.icon === 'guide') context.setAttribute('aria-pressed', String(!!options.guide?.on())); else context.removeAttribute('aria-pressed');
-    context.setAttribute('aria-haspopup',current.length > 1 ? 'menu' : 'false');
-    context.setAttribute('aria-label',first ? current.length > 1 ? `${first.label}. ${current.length} actions available` : first.label : phase === 'opp' ? ONLINE.statusTheirTurn : 'No action available');
+    context.setAttribute('aria-label',first ? first.label : phase === 'opp' ? ONLINE.statusTheirTurn : 'No action available');
     context.title = context.getAttribute('aria-label') ?? '';
     for (const b of moves.querySelectorAll<HTMLButtonElement>('button')) b.tabIndex = -1;
     refreshMessage();
@@ -558,7 +540,7 @@ export function mountSmartCockpit(options: { heldMove?: () => string | null; gui
     /** Hold the score on the sign while a lesson points at it; false lets it go. */
     holdScore: (on: boolean) => { if (on) machine.holdScore(); else machine.release(); } };
   /**
-   * A Blitz match started or ended: the context key's item list changed (the "?" comes back when the
+   * A Blitz match started or ended: the context key's action may have changed (the "?" comes back when the
    * match is over). The clock publishes this on `window` (logic/blitz-clock-event.ts — the same signal
    * the achievement line hears), so the key is right on that frame instead of on the next board paint.
    */

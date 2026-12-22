@@ -691,6 +691,12 @@ screen look organic natural alive but calm", "the black thin frames around tiles
 - **A lit tile always plays.** If a tile is lit, the first tap on it does what it says, whatever card is
   lifted (`app/bloom-paint.ts`; `web/e2e/blast-input.ts` keeps it).
 
+- **One key, one action** (owner: "context button should always have 1 action and don't have submenu").
+  The round key beside the display does whatever the moment needs, in one tap: put back what is held,
+  else Skip, else the whole map, else "?". Nothing ever opens over the display. It is dark glass and
+  round, as tall as the display's case; the square keys keep their analog frame. A Bloom of a run is
+  reversed by tapping the card it should start with on the Bloom key.
+
 ### The Planet's voices, and the phone's match window
 
 - The Planet's global chat sits at the map's foot on thin glass and never covers more than half the map.

@@ -469,7 +469,6 @@ async function endGrow(page: Page, before: State, label: string) {
   await controls(page, label);
   // Skip/End Act moved into the smart cockpit's context slot (same pattern as futa04-critical).
   await page.locator('#smart-context').click();
-  if (await page.locator('#smart-selector').isVisible()) await page.locator('#smart-selector button[data-action^="skip:"]').first().click();
   equal(await state(page), apply(before, { t: 'EndAct' }), `${label}: real Skip/Throw advances the engine once`);
   await idle(page);
   await cue(page, 'throw', label);

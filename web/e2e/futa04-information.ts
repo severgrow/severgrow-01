@@ -228,7 +228,7 @@ try {
         columns:close(led.left,Math.min(undo.left,sort.left))&&close(context.left,Math.max(undo.left,sort.left)),
         fixed: [context,undo,tips,sort].every(r=>r.width>=44&&r.height>=44),
         icon: !!document.querySelector('#smart-context svg'),
-        count: document.querySelectorAll('#smart-panel button:not(#smart-selector button)').length };
+        count: document.querySelectorAll('#smart-panel button').length };
     });
     check(cockpit.top&&cockpit.bottom&&cockpit.width&&cockpit.columns&&cockpit.fixed&&cockpit.icon&&cockpit.count===4,
       `${width}: LED and four fixed buttons align in exactly two rows (${JSON.stringify(cockpit)})`);

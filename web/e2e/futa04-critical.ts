@@ -123,7 +123,6 @@ for (const [w, h] of [[360,640],[390,664],[390,844],[430,932],[768,1024],[1280,8
     await page.locator('#sheet-menu').waitFor({ state: 'hidden' });
   }
   await page.locator('#smart-context').click();
-  if (await page.locator('#smart-selector').isVisible()) await page.locator('#smart-selector button[data-action^="skip:"]').first().click();
   await idle(page);
   check((await state(page)).phase === 'DISCARD', `${w}: end Grow enters Throw`);
   before = await state(page);

@@ -200,7 +200,7 @@ export const mountHandWindow = (hooks: HandWindowHooks): HandWindow => {
       score.setAttribute('aria-label', HAND_WORDS.score(mine, theirs));
       if (who === turn) return;
       turn = who;
-      line.dataset.turn = who ?? '';
+      line.dataset.whose = who ?? '';
       word.textContent = who === 'mine' ? HAND_WORDS.yourTurn : who === 'theirs' ? HAND_WORDS.theirTurn : '';
       // It has come to you while you were away: the lamp strikes once, and stays lit.
       if (who === 'mine' && open && interfaceMotionAllowed()) {

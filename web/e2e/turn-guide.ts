@@ -51,17 +51,9 @@ try {
   console.log('grow', JSON.stringify(grow), 'expected shapes', playable);
   assert(grow.on && grow.shapes === playable, `every playable card (and Bloom) is lit (${grow.shapes} vs ${playable})`);
   await page.screenshot({ path: `${out}/2-grow.png` });
-  // The key holds a move now (Skip): "?" waits in its small menu, still pressed; the move stays one tap away.
-  assert.notEqual(await ctx.getAttribute('data-action'), 'guide', 'the key keeps the real move');
-  await ctx.click();
-  await page.waitForSelector('#smart-selector:not([hidden])', { timeout: 4000 });
-  const menu = await page.evaluate(() => [...document.querySelectorAll('#smart-selector button')].map((b) => `${b.getAttribute('data-action')}|${b.getAttribute('aria-pressed') ?? ''}`));
-  console.log('menu', JSON.stringify(menu));
-  assert(menu.some((m) => m.startsWith('guide') && m.endsWith('|true')), '"?" is in the small menu, pressed');
-  assert(menu.length >= 2, 'the move is in the menu too');
-  await page.screenshot({ path: `${out}/2b-menu.png` });
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#smart-selector', { state: 'hidden', timeout: 4000 });
+  // The key has a move now, and only that (owner, 2026-12-22: one action, no menu): "?" stays lit without it.
+  assert.equal(await ctx.getAttribute('data-action'), 'skip', 'in Grow the key is Skip, one tap');
+  assert.equal(await page.locator('#smart-selector').count(), 0, 'no menu behind the key');
 
   // 3. A card picked: exactly its legal tiles.
   const pick = await page.evaluate(() => { const a = (window as any).__severgrow.legal().find((x: any) => x.t === 'Sprout'); return { card: a.card, tiles: new Set((window as any).__severgrow.legal().filter((x: any) => x.t === 'Sprout' && x.card === a.card).map((x: any) => `${x.coord.q},${x.coord.r}`)).size }; });

@@ -10,7 +10,7 @@ import type { State, Tile } from '../../src/engine/index.js';
 import { hexCenter } from './drawing.js';
 import { positionSave } from './position.js';
 import { assertDistChannel } from './helpers/dist-channel.js';
-import { contextKinds, pressContext } from './helpers/context-key.js';
+import { contextKind, pressContext } from './helpers/context-key.js';
 import { hueDistance, hueOf, outerGlow, peakColour, peakGlow, reachOf } from './helpers/card-light.js';
 
 // The page is served on a FREE port (helpers/preview-port.ts) so this suite can run in two
@@ -136,7 +136,7 @@ try {
     check(await page.locator('#deck-count').evaluate(el=>getComputedStyle(el,'::before').backgroundSize)==='contain',`${name}: supplied counter art keeps its proportions`);
     check(!await page.locator('#step-cue').isVisible(),`${name}: routine board prompt removed`);
     // OWNER CHANGED THE RULE (2026-11-11): "?" lives in the context key every turn (was: neutral during Draw).
-    check(JSON.stringify(await contextKinds(page))==='["guide"]',`${name}: "?" alone in the context key during Draw`);
+    check(await contextKind(page)==='guide',`${name}: "?" alone in the context key during Draw`);
     check(await page.locator('#tool-undo').isDisabled(),`${name}: Undo visible but unavailable at start`);
     check(await page.locator('#discard.futa04-bloom-draw').count()===0,`${name}: ordinary discard has no combo cue`);
     check(await page.locator('#discard .gd-fx').evaluate(el=>getComputedStyle(el).display)==='none',`${name}: no extra discard draw rectangle`);
@@ -225,7 +225,7 @@ try {
         return shadows.some(c=>{const h=hue(c);if(h<0)return false;const d=Math.abs(h-mine);return Math.min(d,360-d)<=20;});
       }).length);
     check(suitBleed===0,`${name}: no card is lit in its own suit ink (${suitBleed} card(s) still match --suit)`);
-    check(JSON.stringify(await contextKinds(page))==='["skip","guide"]',`${name}: Skip leads the context key, "?" beside it in the menu`);
+    check(await contextKind(page)==='skip',`${name}: Skip is the context key's one action in Grow`);
     await page.screenshot({path:`${dir}/${width}x${height}-${side}-grow.png`});
     await pressContext(page,'skip'); await waitPhase(page,'DISCARD');
     aligned(await rects(page),`${name} Throw`);
@@ -268,7 +268,7 @@ try {
     const discardLight=await page.evaluate(()=>{const h=document.querySelector('#futa04-box #discard .gd-halo');return h?getComputedStyle(h).boxShadow:'';});
     check(!!discardLight&&discardLight!=='none',`${name}: the Throw pile is lit as the throw target`);
     check(hueDistance(hueOf(peakColour(discardLight)),hueOf(LIGHT))<=26,`${name}: the Throw pile keeps its near-white target light (peak ${JSON.stringify(peakColour(discardLight))})`);
-    check(JSON.stringify(await contextKinds(page))==='["guide"]',`${name}: only "?" in the context key when throwing`);
+    check(await contextKind(page)==='guide',`${name}: only "?" in the context key when throwing`);
     await page.screenshot({path:`${dir}/${width}x${height}-${side}-throw.png`});
     check(errors.length===0,`${name}: no browser errors: ${errors.join(' | ')}`);
     await page.close();
@@ -406,14 +406,13 @@ try {
   check(await branch.locator('#board .target.kind-bloom').evaluateAll(nodes=>nodes.every(node=>!node.getAttribute('d')?.includes('Q'))),
     'Bloom: placement wells keep straight, consistent hex geometry');
   const first=await hexCenter(branch,'-3,0'); await branch.touchscreen.tap(first.x,first.y);
-  await branch.locator('#smart-context').click();
-  check(await branch.locator('#smart-selector button[data-action^="clear:"]').count()===1,'Bloom: Clear remains reachable');
-  check(await branch.locator('#smart-selector button[data-action^="reverse:"]').count()===1,'Bloom: Reverse remains reachable alongside Clear');
-  await branch.locator('#smart-selector button[data-action^="reverse:"]').click();
-  check(await branch.locator('#moves .draw-reverse[aria-pressed="true"]').count()===1,'Bloom: Reverse executes existing action');
-  await branch.locator('#smart-context').click();
-  await branch.locator('#smart-selector button[data-action^="clear:"]').click();
-  check(await branch.locator('#moves .draw-clear').count()===0,'Bloom: Clear executes existing action');
+  // ONE ACTION, ONE TAP (owner, 2026-12-22, replaces the small menu these lines used to open): the shape is
+  // cleared first, then the Bloom is put back. It is reversed by tapping the card it should start with.
+  check(await contextKind(branch)==='clear','Bloom: with a tile painted, the key clears it');
+  await pressContext(branch,'clear');
+  check(await branch.locator('#moves .draw-clear').count()===0,'Bloom: one tap clears');
+  check(await contextKind(branch)==='cancel','Bloom: with nothing painted, the key puts the Bloom back');
+  check(await branch.locator('#smart-selector').count()===0 && await branch.locator('#smart-context').getAttribute('aria-haspopup')===null,'Context: no menu behind the key');
   await branch.close();
   // The hexes being painted use the same flat hex and green ink as a legal well; each one pops
   // in as it joins the shape, and the ones already painted are never re-mounted (no flicker).
@@ -556,11 +555,11 @@ try {
   if(board) { await cameraPage.mouse.move(board.x+board.width/2,board.y+board.height/2); await cameraPage.mouse.wheel(0,-600); }
   await cameraPage.waitForFunction(()=>!(document.querySelector('.cam-whole') as HTMLButtonElement).hidden);
   check(!await cameraPage.locator('.cam-whole').isVisible(),'Camera: no extra top-screen button');
-  check((await contextKinds(cameraPage))[0]==='whole','Camera: Whole map enters the context slot after manual zoom');
+  check(await contextKind(cameraPage)==='whole','Camera: Whole map enters the context slot after manual zoom');
   await pressContext(cameraPage,'whole');
-  check((await contextKinds(cameraPage))[0]==='back','Camera: Back to play replaces Whole map in the same slot');
+  check(await contextKind(cameraPage)==='back','Camera: Back to play replaces Whole map in the same slot');
   await pressContext(cameraPage,'back');
-  check(!(await contextKinds(cameraPage)).includes('back'),'Camera: context action restores play framing');
+  check(await contextKind(cameraPage)!=='back','Camera: context action restores play framing');
   await cameraPage.close();
   console.log(`${checks} smart cockpit checks passed; screenshots: ${dir}`);
 } finally { await browser.close(); if(server) await new Promise<void>(resolve=>server.httpServer.close(()=>resolve())); }

@@ -109,7 +109,6 @@ for(const bad of ['{junk',JSON.stringify({v:1,seed:42,actions:[]})]){
       }
       else if(t==='end'||t==='cancel'||t==='button') {
         await p.locator('#smart-context').click();
-        if(await p.locator('#smart-selector').isVisible()) await p.locator('#smart-selector button').first().click();
       }
       else {const sel=({deck:'#deck',discard:'#discard'} as Record<string,string>)[t];assert(sel);await p.locator(sel).first().click();}
       await p.waitForTimeout(80);

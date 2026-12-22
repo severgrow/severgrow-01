@@ -94,20 +94,10 @@ const halo = (page: Page) =>
 const endGrowStep = async (page: Page) => {
   // The player's own "end the Grow step", never the app's auto-skip: this position has a legal
   // Grow, so autoAdvance cannot fire.
-  //
-  // WHY THIS USED TO FAIL (fixed 2026-11-20): `#smart-context[data-action="skip"]` is the cockpit's
-  // POPUP TRIGGER (`aria-haspopup="menu"`, `aria-expanded`), not the action. Clicking it only opened
-  // `#smart-selector`; the phase never left ACT, so the suite timed out at this wait. The action
-  // itself is the menu item the trigger reveals ("Skip the Grow and throw a card"). Tap the key, tap
-  // the item — the path a player actually takes — and fall back to the hidden moves row when the
-  // cockpit key is absent (a wider layout that shows the row directly).
-  const glass = page.locator('#smart-context[data-action="skip"]');
-  if ((await glass.count()) > 0) {
-    await glass.click();
-    const skip = page.locator('#smart-selector button', { hasText: 'Skip the Grow' });
-    if (await skip.count()) await skip.first().click();
-    else await page.evaluate(() => (document.querySelector('#moves .end') as HTMLButtonElement | null)?.click());
-  } else await page.evaluate(() => (document.querySelector('#moves .end') as HTMLButtonElement | null)?.click());
+  // The cockpit's key does it in one tap (owner, 2026-12-22); the hidden moves row is for a layout without it.
+  const key = page.locator('#smart-context[data-action="skip"]');
+  if ((await key.count()) > 0) await key.click();
+  else await page.evaluate(() => (document.querySelector('#moves .end') as HTMLButtonElement | null)?.click());
   await page.waitForFunction(() => (window as any).__severgrow.state()?.phase === 'DISCARD', undefined, { timeout: 15_000 });
   await page.waitForTimeout(700); // the key only lights once the move stops animating (not busy)
 };

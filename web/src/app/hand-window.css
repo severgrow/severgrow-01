@@ -45,8 +45,8 @@ html[data-hand-window='open'] #dock {
 .hw-turn { display: flex; align-items: center; gap: 7px; color: var(--instrument-muted, #e8ddc5b3); letter-spacing: .12em; margin-right: -.12em; }
 .hw-turn > b { font-weight: inherit; }
 .hw-turn > i { width: 6px; height: 6px; border-radius: 50%; background: #e8ddc533; }
-.hw-live[data-turn='mine'] > .hw-turn { color: var(--control-ivory, #f5edda); }
-.hw-live[data-turn='mine'] > .hw-turn > i { background: var(--c-you, #7fcf8d); box-shadow: 0 0 7px var(--c-you, #7fcf8d); }
+.hw-live[data-whose='mine'] > .hw-turn { color: var(--control-ivory, #f5edda); }
+.hw-live[data-whose='mine'] > .hw-turn > i { background: var(--c-you, #7fcf8d); box-shadow: 0 0 7px var(--c-you, #7fcf8d); }
 .hw-nums { display: flex; gap: 12px; color: var(--control-ivory, #f5edda); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
 .hw-time:empty { display: none; }
 .hw-time[data-stage='amber'] { color: #f0a24e; }

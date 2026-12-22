@@ -51,10 +51,10 @@ const startDrag=async(p:Page,sel:string,to:{x:number;y:number},touch:boolean)=>{
 try{
  for(const width of [390,1440]){
   const touch=width<500;
-  const open=async()=>{
+  const open=async(position=state)=>{
    const p=await browser.newPage({viewport:{width,height:touch?844:900},hasTouch:touch,isMobile:touch});
    await seedSettings(p,{sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,coach:false,autoSkip:false,reduceMotion:false,speed:'normal',eyeCandy:false});
-   await p.addInitScript(({save,prefixes})=>{(window as any).__name=(f:unknown)=>f;for(const prefix of prefixes)localStorage.setItem(prefix+'severgrow.save.v7',save);},{save:positionSave({state,coach:{step:99,taught:[],known:[],choice:0,summaryDone:true}}),prefixes:[...SETTINGS_PREFIXES]});
+   await p.addInitScript(({save,prefixes})=>{(window as any).__name=(f:unknown)=>f;for(const prefix of prefixes)localStorage.setItem(prefix+'severgrow.save.v7',save);},{save:positionSave({state:position,coach:{step:99,taught:[],known:[],choice:0,summaryDone:true}}),prefixes:[...SETTINGS_PREFIXES]});
    await p.goto(fixture.url);await resumeSavedGame(p);await p.waitForFunction(()=>!(window as any).__severgrow.busy()&&!document.getElementById('game')?.hidden);await p.waitForTimeout(250);return p;
   };
   const pair=async(p:Page)=>{
@@ -75,6 +75,26 @@ try{
    await p.waitForFunction(k=>{const h=(window as any).__severgrow;return !h.busy()&&!!h.state().board[k];},coordKey(grow.coord),{timeout:5000});
    assert.deepEqual(await p.evaluate(()=>(window as any).__severgrow.state().board),apply(state,grow).board);
    console.log('PASS',width,'a lifted Bloom card grows on the first tap of a lit tile');await p.close();
+  }
+  {
+   // THE CONTEXT KEY DOES ONE THING, IN ONE TAP (owner, 2026-12-22: "should always have 1 action and don't
+   // have submenu"): Skip; with something held, put it back. A Bloom of a run starts with the card that is
+   // tapped on its key (the way to reverse it; the tap used to arrive without its card).
+   const run=[5,6,7].map((rank,i)=>({...state.hands[0]![0]!,id:4501+i,suit:1,rank}));
+   const p=await open({...state,hands:[[...run,{...run[0]!,id:4504,suit:2,rank:1}],state.hands[1]!]} as typeof state);
+   const key=()=>p.evaluate(()=>{const k=document.getElementById('smart-context') as HTMLButtonElement;return [k.disabled?'':k.dataset.action,k.getAttribute('aria-haspopup'),document.querySelectorAll('#smart-panel [role="menu"]').length];});
+   assert.deepEqual(await key(),['skip',null,0]);
+   await tap(p,'#hand [data-card="4504"]',touch);await p.waitForSelector('#smart-context[data-action="cancel"]');
+   await tap(p,'#smart-context',touch);await p.waitForSelector('#smart-context[data-action="skip"]');
+   assert.equal(await p.locator('#hand .lifted').count(),0,'one tap puts the card back');
+   for(const [card,reversed] of [[4503,'true'],[4501,'false']] as const){
+    await tap(p,`#smart-bloom-button [data-card="${card}"]`,touch);
+    await p.waitForSelector(`#moves .draw-reverse[aria-pressed="${reversed}"]`,{state:'attached',timeout:5000});
+   }
+   assert.deepEqual(await key(),['cancel',null,0]);
+   await tap(p,'#smart-context',touch);await p.waitForSelector('#smart-context[data-action="skip"]');
+   await tap(p,'#smart-context',touch);await p.waitForFunction(()=>(window as any).__severgrow.state().phase==='DISCARD',undefined,{timeout:5000});
+   console.log('PASS',width,'the context key: one action, one tap; a Bloom starts with the card tapped');await p.close();
   }
   {
    const p=await open();await pair(p);await p.screenshot({path:`${shots}/paired-${width}.png`});

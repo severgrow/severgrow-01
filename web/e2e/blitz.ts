@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
-import { contextKinds } from './helpers/context-key.js';
+import { contextKind } from './helpers/context-key.js';
 import { HARD_TOP_ROTATION } from '../src/logic/difficulty.js';
 import { CAMPAIGN_LEVELS } from '../../src/campaign/index.js';
 import { allNeighbors, apply, coordKey, homeCoord, newMatch, rootCoord, scores } from '../../src/engine/index.js';
@@ -349,7 +349,7 @@ try {
         // nothing filtered it out of a timed mode, so it rode in. DECISION: Blitz offers no guide; the
         // key falls back to its normal face, never a "?" that looks like a control. Nothing to skip in
         // the Draw step, so that face is the neutral, unavailable one.
-        check(JSON.stringify(await contextKinds(p)) === '[]', `${name}: the context key offers no turn guide in Blitz`);
+        check(await contextKind(p) === '', `${name}: the context key offers no turn guide in Blitz`);
         check(await p.locator('#smart-context').isDisabled()
           && (await p.locator('#smart-context').getAttribute('data-action')) === '',
           `${name}: with no move to offer the key is the neutral, unavailable face (not a "?")`);
@@ -366,7 +366,7 @@ try {
         }, undefined, { timeout: 20000 });
         // The key takes its Grow face a moment after the phase changes.
         await p.waitForFunction(() => (document.getElementById('smart-context') as HTMLButtonElement | null)?.dataset.action === 'skip', undefined, { timeout: 3000 }).catch(() => undefined);
-        check(JSON.stringify(await contextKinds(p)) === '["skip"]',
+        check(await contextKind(p) === 'skip',
           `${name}: in Grow skip owns the key and no "?" joins its menu`);
       }
       noErrors(p);

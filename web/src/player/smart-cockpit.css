@@ -39,7 +39,7 @@ html.futa04-information .dock #futa04-box :is(#smart-context,#futa04-actions > .
   box-shadow:none;
   touch-action:manipulation;
 }
-html.futa04-information .dock #futa04-box :is(#smart-context,#futa04-actions > .hand-slot)::before {
+html.futa04-information .dock #futa04-box #futa04-actions > .hand-slot::before {
   content:''; position:absolute; inset:0; border-radius:0; pointer-events:none;
   background:url('./hardware/button-frame-supplied.webp') center / contain no-repeat; z-index:0;
 }
@@ -63,14 +63,27 @@ html.futa04-information.reduce-motion #smart-panel.hardware-reflect #smart-led::
 }
 html.futa04-information .dock #futa04-box :is(#smart-context,#futa04-actions > .hand-slot) :is(svg,.i) { position:relative; z-index:1; }
 html.futa04-information #futa04-box #smart-context { grid-column:3; grid-row:1; cursor:pointer; }
-html.futa04-information #futa04-box #smart-context svg { width:21px; height:21px; }
-html.futa04-information .dock #futa04-box :is(#smart-context,#futa04-actions > .hand-slot) :is(svg,.i) { opacity:.94; }
-html.futa04-information #futa04-box #smart-context:is(:focus-visible,[aria-expanded='true']) {
-  color:#fff1cf; box-shadow:0 0 9px var(--light-bloom,rgba(196,150,88,.22));
+html.futa04-information #futa04-box #smart-context svg { width:22px; height:22px; }
+/* THE CONTEXT KEY'S OWN LOOK (owner, 2026-12-22: "change the look from the analog frame one"). The tool
+   keys are framed hardware: each is one thing for ever. This key is whatever the moment needs, so it is
+   the display's neighbour instead: one round piece of dark glass, no frame, lit from above. */
+html.futa04-information .dock #futa04-box > #smart-panel > #smart-context { border-radius:50%; background:none; }
+/* The glass is drawn a little inside the key: as tall as the display's own case beside it. */
+html.futa04-information .dock #futa04-box > #smart-panel > #smart-context::before {
+  content:''; position:absolute; inset:2.5px; border-radius:50%; pointer-events:none; z-index:0;
+  background:radial-gradient(120% 90% at 50% 0%,rgb(255 246 226 / .13),rgb(255 246 226 / .03) 58%,transparent) rgb(30 31 30 / .62);
+  box-shadow:inset 0 1px 0 rgb(255 246 226 / .12),0 3px 8px -2px rgb(0 0 0 / .7);
+  transition:background-color 140ms ease;
 }
-@media (hover: hover) { html.futa04-information #futa04-box #smart-context:hover {
-  color:#fff1cf; box-shadow:0 0 9px var(--light-bloom,rgba(196,150,88,.22));
-} }
+html.futa04-information .dock #futa04-box > #smart-panel > #smart-context:disabled::before { background:rgb(24 25 24 / .4); box-shadow:none; }
+/* A new action's glyph arrives once. */
+html.futa04-information #futa04-box #smart-context svg { animation:smart-context-in 160ms ease-out both; }
+@keyframes smart-context-in { from { opacity:0; scale:.7; } }
+html.futa04-information.reduce-motion #futa04-box #smart-context svg { animation:none; }
+html.futa04-information .dock #futa04-box :is(#smart-context,#futa04-actions > .hand-slot) :is(svg,.i) { opacity:.94; }
+html.futa04-information #futa04-box #smart-context:focus-visible { color:#fff1cf; }
+@media (hover: hover) { html.futa04-information .dock #futa04-box > #smart-panel > #smart-context:not(:disabled):hover { color:#fff1cf; }
+html.futa04-information .dock #futa04-box > #smart-panel > #smart-context:not(:disabled):hover::before { background-color:rgb(46 46 42 / .7); } }
 /* NO lit state on the Skip key (owner, 2026-10-15: "skip is highlighted on every grow — remove;
    i just wanted it to be possible during grow, but not extra highlighted"). Skip is therefore
    styled by the base key rule above, exactly like Draw/Grow/Blast, and no longer brightens its
@@ -87,11 +100,11 @@ html.futa04-information .dock #futa04-box #futa04-actions > .hand-slot:disabled 
 html.futa04-information .dock #futa04-box #futa04-actions > .hand-slot:disabled :is(svg,.i) { opacity:1; }
 html.futa04-information #futa04-box #smart-context:focus-visible { outline:2px solid #ffe1a7; outline-offset:2px; }
 /* THE TURN GUIDE IS ON: "?" reads as pressed in — a darker, sunken key and a softly lit gold "?" —
-   on the key itself or in its small menu. Depth and light only, never a drawn ring (owner, 2026-11-11). */
-html.futa04-information #futa04-box :is(#smart-context, #smart-selector button)[aria-pressed='true'] {
+   on the key itself. Depth and light only, never a drawn ring (owner, 2026-11-11). */
+html.futa04-information .dock #futa04-box > #smart-panel > #smart-context[aria-pressed='true']::before {
   background:rgb(6 7 8 / .72); box-shadow:inset 0 3px 7px rgb(0 0 0 / .75), inset 0 -1px 2px rgb(242 237 224 / .04);
 }
-html.futa04-information #futa04-box :is(#smart-context, #smart-selector button)[aria-pressed='true'] svg {
+html.futa04-information #futa04-box #smart-context[aria-pressed='true'] svg {
   color:#ffe1a7; transform:translateY(1px); filter:drop-shadow(0 0 4px rgb(255 205 120 / .55));
 }
 html.futa04-information #futa04-box #smart-led {
