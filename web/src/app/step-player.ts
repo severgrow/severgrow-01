@@ -47,6 +47,7 @@ import { anim, heavyShakeFrames, shakeFrames } from '../ui/effects.js';
 import { DRAW_PILE_GIVE, DRAW_PILE_GIVE_MS, drawFrames, drawPileGive, STRENGTHEN_POP, STRENGTHEN_POP_MS, thudPile } from '../ui/feel.js';
 import { enterSurface, INTERFACE_MOTION } from '../ui/interface-motion.js';
 import { pulseLandmark } from '../ui/landmarks.js';
+import type { Homes } from '../homes/mount.js';
 import { showLiveStrike } from '../ui/live-strike.js';
 import { glintSeedStone, setSeedStoneStrength } from '../ui/seedstone.js';
 import { vibrate } from '../ui/sound.js';
@@ -138,6 +139,7 @@ export type StepPlayerHooks = {
   shownDiscard: Card[];
   shownScores: [number, number];
   readonly skinFeel: { landed(key: string, mine: boolean, delayMs?: number, draw?: boolean): void; };
+  readonly homes: Pick<Homes, 'startle'>;
   readonly moments: Pick<Moments, 'on' | 'bombBreak' | 'blastBreak' | 'closeIn' | 'cutBreak' | 'finishWave' | 'tint' | 'ink'>;
   readonly sound: Sound;
   readonly sparks: (key: string, who: "you" | "bot", delay: number, f: number, n?: number) => void;
@@ -156,7 +158,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
     flyBack, flyCard, impact, impactDim, momentOf, motion, motionOn, myTurn,
     oppDraw, oppSeat, oppThrow, paintDiscardTop, paintOnlineHudFromSession, posKey,
-    quietAmbient, releaseThrowSwell, render, renderRevealTile, ring, scar, settleStep, skinFeel, moments, sound,
+    quietAmbient, releaseThrowSwell, render, renderRevealTile, ring, scar, settleStep, skinFeel, homes: characters, moments, sound,
     sparks, stream, theirsDim, throwBoomerang, timeScale, wait,
   } = app;
 
@@ -189,12 +191,14 @@ export function mountStepPlayer(app: StepPlayerHooks) {
 
   // AAA 8 (logic/home-sway.ts): a plant home sways once when a tile lands right beside it. Once per
   // home per step: a Bloom that lands three tiles around a home sways it on the first of them.
-  const swayBeside = (key: string, delay: number, done: Set<Player>, f: number): void => {
+  const swayBeside = (key: string, delay: number, done: Set<Player>, f: number, by: Player): void => {
     const homes = homesBeside(key, [board.rootKey(HUMAN), board.rootKey(BOT)]);
     for (const i of homes) {
       const side = (i === 0 ? HUMAN : BOT) as Player;
       if (done.has(side)) continue;
       done.add(side);
+      // an enemy tile beside a home with a character makes it start; anything else, the plant's sway
+      if (side !== by && characters.startle(side, board.rootKey(side), key, 1, delay)) continue;
       flourish.homeSway(side, key, f, delay);
     }
   };
@@ -509,7 +513,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             if (st.heavy) sound.from(pan, () => sound.placeTop(str, maxRank, 0, by === HUMAN, t.replaced));
             else sound.from(pan, () => sound.place(str, maxRank, 0, by === HUMAN, t.replaced));
             skinFeel.landed(t.key, by === HUMAN, 0, !b.fadeOnly);
-            if (!b.fadeOnly) swayBeside(t.key, MOTION.move * f * HOME_SWAY.startAt, swayed, f);
+            if (!b.fadeOnly) swayBeside(t.key, MOTION.move * f * HOME_SWAY.startAt, swayed, f, by);
             if (app.session?.state.terrain[t.key] === 'rich') {
               sound.from(pan, () => sound.chime(0.08));
               if (!b.fadeOnly) flourish.gold(t.key, f);
@@ -598,7 +602,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             if (IS_FUTA04 && !b.fadeOnly) flourish.gold(t.key, f, delay);
           }
           if (IS_FUTA04 && st.heavy && !b.fadeOnly) flourish.topRank(t.key, delay + MOTION.move * f * 0.6);
-          if (m > 0 && !b.fadeOnly) swayBeside(t.key, delay + MOTION.move * f * HOME_SWAY.startAt, swayed, f);
+          if (m > 0 && !b.fadeOnly) swayBeside(t.key, delay + MOTION.move * f * HOME_SWAY.startAt, swayed, f, by);
         });
         if (bloom && anchor && m > 0 && !b.fadeOnly) flash(anchor, f, false, { ink: moments.ink(by === HUMAN) });
         if (bloom) sound.from(boardPanOf(board.boardKeys, step.tiles.map((t) => t.key)), () => sound.bloom(step.tiles.length, by === HUMAN, stagger / Math.max(f, 0.01)));
@@ -1106,6 +1110,8 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     // dim the ambient skin loops for the moment, so the cut reads
     quietAmbient(true);
     if (!quiet) sound.duck(plan.duckMs);
+    // the home whose land is torn away feels it, harder for a big cut (homes/, /test only)
+    if (!plan.calm && plan.stages[0]?.name !== 'fade') { const hurt = c.mine ? HUMAN : BOT; characters.startle(hurt, board.rootKey(hurt), c.origin, Math.min(1.5, 0.8 + 0.1 * c.keys.length), 90 * f); }
     for (const s of plan.stages) {
       switch (s.name) {
         case 'anticipation': {

@@ -1,0 +1,11 @@
+/* The homes' characters (homes/character.ts). Two wrappers round a home's own picture: one holds its
+   pose, one takes its reactions. A home that stands turns about its foot, one that lies in the ground
+   about its middle. Nothing here loops. */
+.hm-pose, .hm-beat { transform-box: view-box; transform-origin: 0 16px; }
+.hm-flat > .hm-pose, .hm-flat .hm-beat { transform-origin: 0 0; }
+.hm-pose { transition: transform .9s cubic-bezier(.3, 0, .15, 1); }
+.hm-ember { opacity: 0; transition: opacity 1.2s ease; pointer-events: none; }
+.landmark[data-spirit='low'] .hm-ember { opacity: 1; }
+.hm-puff { transform-box: fill-box; transform-origin: 50% 50%; pointer-events: none; }
+.reduce-motion :is(.hm-pose, .hm-ember) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .hm-pose, .hm-ember { transition: none; } }

@@ -66,7 +66,7 @@ const read = (page: Page): Promise<Read> => page.evaluate(() => {
   };
 });
 
-const open = async (route: string, size: { width: number; height: number }) => {
+const open = async (route: string, size: { width: number; height: number }, still = true) => {
   const phone = size.width < 700;
   const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1, ...(phone ? { hasTouch: true, ...(WEBKIT ? {} : { isMobile: true }) } : {}) });
   const page = await context.newPage();
@@ -76,19 +76,20 @@ const open = async (route: string, size: { width: number; height: number }) => {
   page.on('pageerror', (e) => { if (!/due to access control checks/.test(String(e))) errors.push(String(e)); });
   page.on('request', (r) => { const m = /\/((?:wall|home|rock|slab)[\w-]*)\.webp/.exec(r.url()); if (m) asked.push(m[1]!); });
   await answerOwnedSkins(page, ['forest', 'ash'] as never);
-  await page.addInitScript((s) => {
+  await page.addInitScript(({ s, still }) => {
     (window as unknown as Record<string, unknown>).__name = (fn: unknown) => fn;
     for (const x of ['', 'futa05-test:', 'futa05:', 'main2:']) {
       localStorage.setItem(`${x}severgrow.save.v7`, typeof s === 'string' ? s : JSON.stringify(s));
-      localStorage.setItem(`${x}severgrow.settings.v1`, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, vibration: false, reduceMotion: true }));
+      localStorage.setItem(`${x}severgrow.settings.v1`, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, vibration: false, reduceMotion: still }));
     }
-  }, save);
+  }, { s: save, still });
   await page.goto(f.origin + route);
   await page.waitForFunction('window.__severgrow?.ready?.()');
   await resumeSavedGame(page);
   await page.waitForFunction('window.__severgrow.state() && !window.__severgrow.busy() && window.__severgrow.state().actor === 0');
   await page.waitForFunction((n) => document.querySelectorAll('#board .l-tiles .fa-tile-base').length >= n - 0, TILES);
-  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => (a.effect?.getComputedTiming().iterations ?? 1) !== Infinity).map((a) => a.finished.catch(() => undefined))));
+  // (with motion on some animations are parked on purpose and never finish: that check waits by the clock)
+  if (still) await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => (a.effect?.getComputedTiming().iterations ?? 1) !== Infinity).map((a) => a.finished.catch(() => undefined))));
   return { context, page, errors, asked };
 };
 
@@ -146,6 +147,45 @@ try {
     await test.page.mouse.click(aim.x, aim.y);
     await test.page.waitForFunction((k) => !!(window as unknown as { __severgrow: { state(): { board: Record<string, unknown> } } }).__severgrow.state().board[k], aim.key, { timeout: 8000 });
     ok(`${name}: a Grow aimed at the strip under a thick tile lands on ${aim.key}`);
+    assert.deepEqual([...live.errors, ...test.errors], []);
+    await Promise.all([live.context.close(), test.context.close()]);
+  }
+  // THE HOMES HAVE A CHARACTER (homes/, owner 2026-12-22): each holds a pose that says how its side is
+  // doing, starts when its land is hit, and is then perfectly still. The live address knows none of it.
+  {
+    const size = { width: 390, height: 844 };
+    const [live, test] = await Promise.all([open('/', size), open('/test/', size, false)]);
+    const feel = (page: Page) => page.evaluate(() => [...document.querySelectorAll<SVGGElement>('#board .landmark')].map((g) => ({
+      spirit: g.dataset.spirit ?? '', pose: g.querySelector<SVGGElement>('.hm-pose')?.style.transform ?? '',
+      moving: g.getAnimations({ subtree: true }).filter((a) => (a.effect as KeyframeEffect).target?.matches('.hm-pose, .hm-beat, .hm-puff, .skin-feel')).length,
+    })));
+    assert.ok((await feel(live.page)).every((h) => !h.spirit && !h.pose), 'the live homes have no pose');
+    await test.page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>('#board .landmark')].every((g) => g.dataset.spirit));
+    await test.page.waitForTimeout(2600);
+    const rest = await feel(test.page);
+    assert.equal(rest.length, 2);
+    for (const h of rest) { assert.ok(['proud', 'calm', 'low'].includes(h.spirit)); assert.match(h.pose, /^skewX\(.*scale\(/); assert.equal(h.moving, 0, 'a home at rest is still'); }
+    ok(`the homes hold their pose and are still: ${rest.map((h) => `${h.spirit} ${h.pose}`).join(' | ')}`);
+    // My turn passes; the opponent's plays out. Whatever the homes do about it, they come to rest again.
+    await test.page.evaluate(() => { (window as unknown as { __beats: number }).__beats = 0;
+      const real = Element.prototype.animate;
+      Element.prototype.animate = function (...a: Parameters<typeof real>) { if (this.matches('.hm-beat')) (window as unknown as { __beats: number }).__beats++; return real.apply(this, a); };
+    });
+    for (let turn = 0; turn < 4 && await test.page.evaluate('window.__beats') === 0; turn++) {
+      await test.page.waitForFunction('!window.__severgrow.busy() && window.__severgrow.state().actor === 0', undefined, { timeout: 30_000 });
+      for (const t of ['Draw', 'EndAct', 'Discard']) {
+        await test.page.evaluate((k) => { const h = (window as unknown as { __severgrow: { legal(): Array<{ t: string }>; playFor(a: unknown, p: number): void } }).__severgrow; const a = h.legal().find((x) => x.t === k); if (a) h.playFor(a, 0); }, t);
+        await test.page.waitForTimeout(350);
+      }
+      await test.page.waitForFunction('!window.__severgrow.busy()', undefined, { timeout: 30_000 });
+      await test.page.waitForTimeout(400);
+    }
+    const beats = await test.page.evaluate('window.__beats') as number;
+    assert.ok(beats > 0, 'no home reacted in four turns');
+    await test.page.waitForTimeout(3200);
+    assert.ok((await feel(test.page)).every((h) => h.moving === 0), 'the homes came to rest');
+    assert.equal(await test.page.evaluate(() => document.querySelectorAll('.hm-puff, .landmark .skin-feel').length), 0, 'nothing they let go of stays');
+    ok(`a home reacted (${beats}) and came to rest, leaving nothing behind`);
     assert.deepEqual([...live.errors, ...test.errors], []);
     await Promise.all([live.context.close(), test.context.close()]);
   }

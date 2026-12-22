@@ -722,7 +722,8 @@ def export(name: str, rgba: np.ndarray, cx: float, cy: float, R: float, quality:
     H = max(1, round((y1 - y0) * k))
     if sharp:
         W1, H1 = W, H
-        W, H = round(W1 * sharp), round(H1 * sharp)
+        W = round(W1 * sharp)
+        H = round(H1 * W / W1)  # the width's own factor, so rounding never stretches the picture
     chans = [Image.fromarray(pm[..., i].astype(np.float32), mode="F").resize((W, H), Image.LANCZOS) for i in range(4)]
     res = np.dstack([np.asarray(c) for c in chans])
     al = np.clip(res[..., 3], 0, 255)

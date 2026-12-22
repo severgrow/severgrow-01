@@ -163,6 +163,6 @@ describe('the wiring', () => {
     for (const c of calls) expect(c[1]).toMatch(/HOME_SWAY\.startAt/);
     expect(grow).toMatch(/if \(!b\.fadeOnly\) swayBeside\(t\.key, /);
     expect(grow).toMatch(/if \(m > 0 && !b\.fadeOnly\) swayBeside\(t\.key, /);
-    expect(steps).toMatch(/const swayBeside = \(key: string, delay: number, done: Set<Player>, f: number\): void => \{[\s\S]{0,400}homesBeside\(key, \[board\.rootKey\(HUMAN\), board\.rootKey\(BOT\)\]\)[\s\S]{0,300}flourish\.homeSway\(/);
+    expect(steps).toMatch(/const swayBeside = \(key: string, delay: number, done: Set<Player>, f: number, by: Player\): void => \{[\s\S]{0,400}homesBeside\(key, \[board\.rootKey\(HUMAN\), board\.rootKey\(BOT\)\]\)[\s\S]{0,460}flourish\.homeSway\(/);
   });
 });

@@ -6,7 +6,7 @@
 // still drawn by main.ts.
 import type { BotLevel, Level } from '../../../src/bots/levels.js';
 import type { CampaignLevel } from '../../../src/campaign/index.js';
-import { bloomGroups, coordKey, hexDistance, parseKey, planMegaBomb } from '../../../src/engine/index.js';
+import { bloomGroups, scores, coordKey, hexDistance, parseKey, planMegaBomb } from '../../../src/engine/index.js';
 import type { Action, Player, State, Tile, View } from '../../../src/engine/index.js';
 import type { Advice } from '../../../src/playtest/coach.js';
 import { BLOOM, HOME, OPP, SPROUT } from '../../../src/strings.js';
@@ -26,6 +26,9 @@ import { forecastMove, ghostLinks, riskLines } from '../logic/forecast.js';
 import { fruitCardState, fruitOffer } from '../logic/fruitcard.js';
 import type { HintCtx } from '../logic/hint.js';
 import { homeSides } from '../logic/home.js';
+import { pressure, spiritOf } from '../homes/character.js';
+import type { Homes } from '../homes/mount.js';
+import { centerOf } from '../ui/geom.js';
 import { growControls, isBoardAction, kindCards, kindOf, moveButtons, shortKindLabel, sproutKind, targetHexes, targetKinds } from '../logic/interaction.js';
 import type { Sel } from '../logic/interaction.js';
 import { homeFallen, landmarkMotion } from '../logic/landmark.js';
@@ -57,6 +60,7 @@ import type { CoachProgress, DrawUi } from './shared.js';
 
 export type MatchRenderHooks = {
   readonly afterPlay: (p: Played, by: Player, advice: Advice | null) => void;
+  readonly homes: Pick<Homes, 'show'>;
   readonly anyNoteCard: number | null;
   readonly armTutorialIdle: () => void;
   readonly armTutorialLookTap: (lesson: { action: string; }, selector: string) => void;
@@ -387,6 +391,15 @@ export function mountMatchRender(app: MatchRenderHooks) {
         };
       });
       board.setHomes(states);
+      // How each home feels about it (homes/, /test only): once the board is at rest, never mid-replay.
+      if (!busy()) {
+        const [a, b] = scores(v);
+        const feel = (p: Player, mine: number, theirs: number) => {
+          const at = homeSides(v, p);
+          return { key: at.key, spirit: spiritOf(mine, theirs, at.taken, at.openSides), side: pressure(v.board, at.key, p, centerOf) };
+        };
+        app.homes.show([feel(0, a, b), feel(1, b, a)], v.phase === 'GAME_OVER' ? null : v.turnPlayer);
+      }
       // Only the player's home breathes, and only while it feeds a joined tile.
       const homeKey = board.rootKey(HUMAN);
       const joinedHome = Object.entries(app.queue.board).some(([key,tile]) => tile?.owner === HUMAN && !tile.root && hexDistance(parseKey(key),parseKey(homeKey)) === 1);

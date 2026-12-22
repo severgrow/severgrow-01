@@ -623,3 +623,22 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
   player's own turn. A real move (Skip, Whole map, Bloom recipe…) keeps the key; "?" waits beside
   it in `#smart-selector`. No other new buttons for the guide, and no window.
 - **Screenshots never go in git.** `docs/screens/` is ignored; share pictures outside the repo.
+
+## Depth on the board (owner, 2026-12-22)
+
+"Maybe kinda 2.5d ... less tilt (barely noticeable), but some thickness to the tiles." On /test only
+(`DEPTH_LIVE`). The rules every board picture follows:
+
+- A tile's face never moves or scales for depth: thickness is 8 board units under the three sides
+  that face the player, and the board itself is a 13-unit slab.
+- One lamp, from the upper left. It is painted into the pictures (`scripts/build-depth.py`): no
+  filter, shadow or gradient is computed while the game runs.
+- Nothing may reach the number of the tile behind it: 7 units round its centre stay clear
+  (`web/tests/depth-board.test.ts` measures every home and rock).
+- A home reacts once and rests. It never loops, blinks or asks for attention while nothing happens.
+
+## Lists that can grow
+
+The Bloom combinations stand in centred rows, longest first, on one pane of dark glass above
+everything beside the cockpit; they scroll down, never sideways (owner, 2026-12-22).
+

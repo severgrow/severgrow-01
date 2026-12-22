@@ -417,7 +417,12 @@ export class DefaultArtBoardView extends BoardView {
     // The art goes INSIDE the landmark's own `.lm-art` wrapper: that wrapper is what the
     // constriction animates (the home reacting as it is hemmed in), so the movement has to carry
     // this skin's picture and not only the procedural drawing the body held.
-    const host = home.querySelector<SVGGElement>('.lm-art') ?? home;
+    let host = home.querySelector<SVGGElement>('.lm-art') ?? home;
+    if (this.depth) {
+      // two empty wrappers for its character (homes/): the pose it holds, and its reactions
+      if (!homeStands(this.sides[player])) host.classList.add('hm-flat');
+      host = el('g', { class: 'hm-beat' }, el('g', { class: 'hm-pose' }, host));
+    }
     const art = el('g', { class: 'default-home-art fa-home-art' }, host);
     // With depth the ground stays with the tiles (drawTile), so its thickness goes under the row below;
     // only what stands, or sinks, is the home's own picture, and only that ever moves.

@@ -55,6 +55,7 @@ import { mountSkinSwitch } from './online/skin-switch.js';
 import { SKIN_SWITCH, provideCampaignClears, skinPickerVisible } from './ui/skinChoice.js';
 import { mountSkinFeel } from './ui/skin-feel.js';
 import { mountMoments } from './moments/mount.js';
+import { mountHomes } from './homes/mount.js';
 import type { Thumb } from './logic/layout.js';
 import { mountInstallPrompt } from './logic/install.js';
 import { mountAppWindowButton } from './logic/app-window.js';
@@ -424,6 +425,8 @@ const { flash, cutFlash, flinch, sparks, drift, dust, impactDim, ring, stream, s
 // Each skin set's own small growth effect and sound accent, where skins are on (ui/skin-feel.ts).
 const skinFeel = mountSkinFeel({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay) => sound.accent(kind, delay), budget: particles });
 const moments = mountMoments({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay, low) => sound.accent(kind, delay, low), budget: particles, later: (fn) => requestAnimationFrame(() => requestAnimationFrame(fn)) });
+// The two homes hold a pose and react (homes/): only a board with depth has them (/test).
+const homes = mountHomes({ home: (p) => board.homeEls[p], motion: () => motion(), timeScale: () => timeScale(), lively: () => settings.effects !== 'low', budget: particles });
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
 const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });
 // Readable moves, on /test only (readable/switch.ts): who is who as a match opens, and a red ring on
@@ -1248,7 +1251,7 @@ const {
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
   flyBack, flyCard, impact, impactDim, momentOf, motion, motionOn,
   oppDraw, oppThrow, paintDiscardTop: () => paintDiscardTop(), paintOnlineHudFromSession, posKey, quietAmbient,
-  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, moments, sound, sparks, stream,
+  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, homes, moments, sound, sparks, stream,
   theirsDim, throwBoomerang, timeScale, wait,
   myTurn: () => myTurn(),
   oppSeat: () => oppSeat(),
@@ -1437,7 +1440,7 @@ const {
   showTip, syncAmbient, syncBreathHold, grewThisTurn, renderBoard, renderControls, renderFirstTip, renderTutorial,
   hintCtx, tutorialSingleCardId, lessonSingleCardId, refreshBoardDrag, renderTooltip, installHandBreath,
 } = mountMatchRender({
-  afterPlay, armTutorialIdle, armTutorialLookTap, beginBloomKind: (...a) => beginBloomKind(...a), blocking, bloomsShown, board, boardWrapPoint,
+  homes, afterPlay, armTutorialIdle, armTutorialLookTap, beginBloomKind: (...a) => beginBloomKind(...a), blocking, bloomsShown, board, boardWrapPoint,
   busy, cancelSel: () => cancelSel(), canRepeatLesson, canReplayLastTurn, currentAdvice, discardEndsTurn, drawCombo: () => drawCombo(),
   freeTurnGuideNow, guidanceOff, guidanceOwnsThisPosition, humanPlay, idle, LESSON_REPEAT_LABEL, lessonActive,
   lessonCtx, myTurn, noReplayTip, onboardingActive, paintLessonRepeatCue, randomSeed, releaseTutorialLock,

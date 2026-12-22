@@ -20,7 +20,8 @@ describe('board and dock layering, 0.86 fixes', () => {
   it('fits a rock picture inside its own hex, so it cannot sit on a neighbour', () => {
     // The sprite boxes run to ~62.2 x 59.06 board units where a hex is 60 x 51.96.
     const board = read('ui/defaultArtBoard.ts');
-    const scale = Number(/const ROCK_ART_SCALE = ([\d.]+);/.exec(board)?.[1]);
+    // (the number moved to forestAsh.ts on 2026-12-22, so the replay's painter reads the same one)
+    const scale = Number(/const ROCK_ART_SCALE = ([\d.]+);/.exec(read('ui/forestAsh.ts'))?.[1]);
     expect(scale).toBeGreaterThan(0);
     // Tallest rock picture (rock-04, 59.062 units) at the chosen scale, against the hex (51.96).
     expect(59.062 * scale).toBeLessThanOrEqual(52);

@@ -380,6 +380,8 @@ def sinking(name):
     if h.min() < -2:
         lit = lit * (1 + .055 * np.clip(h, -9, 0))[..., None]     # light does not reach the bottom
     out, oa = raise_up(lit, a, h, side=.72)
+    # the Void's arm fades out before the number stone of the tile behind (7 units round its centre)
+    oa = oa * np.clip((np.hypot(x, y + 3 ** .5 * 30) - 7.8) / 2, 0, 1)
     return c, out, oa
 
 
