@@ -89,8 +89,8 @@ describe('the card face no longer uses a browser-native tooltip', () => {
     expect(tip.hidden).toBe(true);
     vi.advanceTimersByTime(220);
     expect([tip.hidden, tip.textContent]).toEqual([false, 'Ash']);
-    // it sits above the glyph, centred on it, inside the screen
-    expect(tip.style).toMatchObject({ left: '90px', top: '378px' });
+    // it stands above the whole card (never on its face), centred on the glyph, inside the screen
+    expect(tip.style).toMatchObject({ left: '90px', top: '368px' });
     doc.fire('pointerout', { target: glyph, pointerType: 'mouse' });
     expect(tip.hidden).toBe(true);
     // the rest of the card says nothing on hover

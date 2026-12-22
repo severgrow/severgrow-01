@@ -80,8 +80,9 @@ ${WAIT_DOTS_CSS}
 .live-glass .lg-warn small { display:block; color:#b7a98a; font-size:12px; letter-spacing:.03em; line-height:1.4; }
 .live-glass .lg-actions { grid-column:1 / -1; display:flex; gap:8px; margin-top:10px; }
 .live-glass .lg-actions button { flex:1; min-height:44px; min-width:44px; border-radius:10px; font:400 14px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); text-transform:uppercase;
-  letter-spacing:.08em; cursor:pointer; border:1px solid rgba(214,204,177,.22); background:rgba(242, 237, 228,.04); color:${CREAM}; }
-.live-glass .lg-actions button.primary { background:rgba(242,237,228,.04); border-color:rgba(242,200,121,.28); color:${CREAM}; box-shadow:inset 0 1px 0 rgba(255,244,214,.06),0 0 12px rgba(242,200,121,.08); }
+  letter-spacing:.08em; cursor:pointer; border:1px solid transparent; background:var(--matte-key, rgba(242,237,228,.04)); box-shadow:var(--matte-key-shadow, none); color:${CREAM}; }
+/* The game's own glass key; only the suggested one keeps a line and its glow. */
+.live-glass .lg-actions button.primary { border-color:var(--matte-key-line, rgba(242,200,121,.28)); box-shadow:var(--matte-key-shadow, none), 0 0 15px rgba(245,216,164,.2); }
 .live-glass .lg-actions button:active { box-shadow:inset 0 2px 5px rgba(0,0,0,.45); }
 .live-glass .lg-actions button:disabled { opacity:.5; cursor:default; }
 .live-glass .lg-actions button:focus-visible { outline:2px solid ${CREAM}; outline-offset:2px; }

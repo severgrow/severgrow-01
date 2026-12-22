@@ -1481,8 +1481,8 @@ const FINISHED_MATCH_HISTORY_AFTER_DELETION =
 export const ACCOUNT = Object.freeze({
   continueGoogle: 'Continue with Google',
   continueEmail: 'Continue with email',
-  emailTitle: 'Your FUTASAKU account',
-  emailBody: 'New here or returning? Enter your email. We’ll send a one-time code. No password needed.',
+  emailTitle: 'Sign in',
+  emailBody: 'We email you a code. No password.',
   emailLabel: 'Email',
   emailCodeLabel: 'One-time code',
   emailSend: 'Send code',

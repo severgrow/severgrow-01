@@ -13,6 +13,7 @@ import { buildContext, cleanStack, createCrashGate, createQueue, iosVersion, saf
 import type { FeedbackKind, FeedbackPayload, ScreenFit } from './core.js';
 import { paintBetaLine, replayEarlyTap } from './beta-line.js';
 import { ICONS } from '../ui/icons.js';
+import { windowCss, windowHead } from '../ui/window-head.js';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 import { speedSummary } from '../platform/speed-watch.js';
 import { enterSurface, exitSurface } from '../ui/interface-motion.js';
@@ -164,17 +165,10 @@ const send = async (api: string, p: FeedbackPayload): Promise<'ok' | 'retry' | '
 
 const CSS = `
 ${glassBaseCss('.fb-glass')}
-.fb-glass { z-index:95; left:50%; top:50%; transform:translate(-50%,-50%); box-sizing:border-box; width:min(var(--menu-glass-w,420px), 420px, calc(100vw - 20px));
-  max-height:var(--dialog-max-h, calc(100dvh - 32px)); overflow:auto; padding:4px 16px 16px; display:flex; flex-direction:column; gap:12px; }
+${windowCss('.fb-glass')}
+.fb-glass { z-index:95; }
 .fb-glass[hidden], .fb-scrim[hidden] { display:none !important; }
 .fb-scrim { z-index:94; }
-/* Words stand straight on it with the menu's big logo behind: a shade deeper than a sheet of keys. */
-.fb-glass { background:rgba(8,10,10,.66); }
-/* The head every window has: the title on the centre line, its cross in the corner. */
-.fb-glass .fb-head { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; min-height:52px; margin-inline:-10px; }
-.fb-glass h2 { grid-column:2; margin:0; text-align:center; font:var(--w-display,700) var(--window-title,1.4rem)/1.15 var(--font-display,Georgia,serif); letter-spacing:-.012em; color:#f0e9dc; }
-.fb-glass .fb-close { width:44px; height:44px; display:grid; place-items:center; padding:0; border:0; border-radius:9px; background:none; color:#cfc6ac; cursor:pointer; }
-.fb-glass .fb-close svg { width:20px; height:20px; }
 .fb-glass p { margin:0; color:#e2d4b4; line-height:1.45; }
 .fb-glass .fb-small { font-size:12px; color:#b7a98a; }
 .fb-glass textarea { width:100%; box-sizing:border-box; min-height:110px; resize:vertical; border-radius:10px; padding:12px;
@@ -188,7 +182,7 @@ ${glassBaseCss('.fb-glass')}
 .fb-glass .fb-actions { display:grid; }
 /* On a phone held sideways the form is taller than the screen and scrolls: its key stays in view at
    its foot (owner, 2026-12-12: a window's way out must never be hidden), the cross at its head. */
-@media (max-height:520px) { .fb-glass .fb-actions { position:sticky; bottom:0; margin:-8px -16px -16px; padding:8px 16px 16px; background:#0b0d0d; } .fb-glass .fb-head { position:sticky; top:-4px; z-index:1; background:#0b0d0d; } }
+@media (max-height:520px) { .fb-glass .fb-actions { position:sticky; bottom:0; margin:-8px -16px -16px; padding:8px 16px 16px; background:#0b0d0d; } .fb-glass .win-head { position:sticky; top:-4px; z-index:1; background:#0b0d0d; } }
 .fb-glass .fb-status { text-align:center; color:#e8ddc5; }
 .fb-glass .fb-status:empty { display:none; }
 .fb-glass .fb-status[data-tone='bad'] { color:#e0735c; }
@@ -329,17 +323,12 @@ export const mountFeedback = (): void => {
   area.placeholder = FEEDBACK.placeholder;
   area.setAttribute('aria-label', FEEDBACK.prompt);
   const sendBtn = el('button', 'btn primary', FEEDBACK.send);
-  const closeBtn = el('button', 'fb-close');
-  closeBtn.setAttribute('aria-label', FEEDBACK.close);
-  closeBtn.innerHTML = ICONS.close!;
-  for (const b of [sendBtn, closeBtn]) b.type = 'button';
+  sendBtn.type = 'button';
   sendBtn.dataset.fb = 'send';
   const actions = el('div', 'fb-actions');
   actions.append(sendBtn);
-  const head = el('header', 'fb-head');
-  head.append(el('h2', '', FEEDBACK.title), closeBtn);
+  const { head } = windowHead(FEEDBACK.title, FEEDBACK.close, () => report.close());
   report.panel.append(head, el('p', '', FEEDBACK.prompt), area, el('p', 'fb-small', FEEDBACK.attached), status, actions);
-  closeBtn.addEventListener('click', () => report.close());
   area.addEventListener('input', () => {
     if (status.dataset.tone === 'bad') {
       status.textContent = '';

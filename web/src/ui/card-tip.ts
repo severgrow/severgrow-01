@@ -5,7 +5,7 @@
  * `cardFace` used to put `title="Ash"` on the suit glyph, so hovering a card for a moment showed the
  * browser's own grey tooltip — a different material, a different font and a different placement from
  * everything else in the game. This module replaces it with the board's existing quiet detail bubble
- * (the same dark surface, hairline and cream text as `#ctool-tip`).
+ * (dark glass and cream text, no frame).
  *
  * ACCESS IS KEPT:
  *   - mouse: pointerenter on the suit glyph shows the detail; leaving hides it;
@@ -27,8 +27,7 @@ const CSS = `
   max-width: 220px;
   padding: 6px 10px;
   border-radius: 8px;
-  background: var(--c-surface, #191714);
-  border: 1px solid var(--c-line, #4a443b);
+  background: rgba(8, 10, 10, .78);
   color: var(--c-text, #f0e9dc);
   font: inherit;
   font-size: .85rem;
@@ -55,12 +54,14 @@ const place = (anchor: Element, text: string) => {
   if (!tip) return;
   tip.textContent = text;
   tip.hidden = false;
+  // Above the whole card, never on it: a picked card is the one being read (2026-12-22).
   const r = anchor.getBoundingClientRect();
+  const face = (anchor.closest('.card') ?? anchor).getBoundingClientRect();
   const box = tip.getBoundingClientRect();
   const gap = 8;
   const left = Math.min(Math.max(6, r.left + r.width / 2 - box.width / 2), window.innerWidth - box.width - 6);
-  const above = r.top - box.height - gap;
-  const top = above >= 6 ? above : Math.min(r.bottom + gap, window.innerHeight - box.height - 6);
+  const above = face.top - box.height - gap;
+  const top = above >= 6 ? above : Math.min(face.bottom + gap, window.innerHeight - box.height - 6);
   tip.style.left = `${Math.round(left)}px`;
   tip.style.top = `${Math.round(top)}px`;
   revealTip();

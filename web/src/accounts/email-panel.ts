@@ -1,6 +1,7 @@
 import { ACCOUNT } from '../../../src/strings.js';
 import { createEmailAuth, emailAddress, emailCode } from './email-auth.js';
 import { say } from '../logic/mouse-words.js';
+import { windowHead } from '../ui/window-head.js';
 
 /** Drafts and temporary auth stay in memory; dismissed runs cannot update a reopened form. */
 export const mountEmailPanel = (panel: HTMLElement, hooks: {
@@ -11,7 +12,7 @@ export const mountEmailPanel = (panel: HTMLElement, hooks: {
   const make = <K extends keyof HTMLElementTagNameMap>(tag:K,text='') => {
     const node=document.createElement(tag); node.textContent=text; return node;
   };
-  const title=make('h2',ACCOUNT.emailTitle), intro=make('p',ACCOUNT.emailBody);
+  const { head, close }=windowHead(ACCOUNT.emailTitle,ACCOUNT.emailClose,hooks.close), intro=make('p',ACCOUNT.emailBody);
   const form=make('form'); form.className='acct-email-form';
   const emailLabel=make('label',ACCOUNT.emailLabel), email=make('input');
   email.type='email'; email.autocomplete='email'; email.required=true; email.maxLength=254;
@@ -20,14 +21,14 @@ export const mountEmailPanel = (panel: HTMLElement, hooks: {
   code.type='text'; code.inputMode='numeric'; code.autocomplete='one-time-code'; code.maxLength=32;
   code.id='acct-email-code'; codeLabel.htmlFor=code.id;
   const status=make('p'); status.className='acct-status'; status.setAttribute('role','status');
-  const key=(text:string)=>{const b=make('button',text);b.type='button';b.className='acct-btn';return b;};
+  const key=(text:string)=>{const b=make('button',text);b.type='button';b.className='btn acct-btn';return b;};
   const send=key(ACCOUNT.emailSend);send.type='submit';send.dataset.acct='email-submit';
-  const resend=key(ACCOUNT.emailResend), change=key(ACCOUNT.emailChange), close=key(ACCOUNT.emailClose);
-  close.dataset.acct='email-close';resend.className=change.className=close.className='acct-linkbtn';
+  const resend=key(ACCOUNT.emailResend), change=key(ACCOUNT.emailChange);
+  close!.dataset.acct='email-close';resend.className=change.className='acct-linkbtn';
   const extra=make('div');extra.className='acct-actions row';extra.append(resend,change);
   form.append(emailLabel,email,codeLabel,code,status,send,extra);
   if(hooks.alternative)form.append(hooks.alternative);
-  form.append(close);panel.append(title,intro,form);
+  panel.append(head,intro,form);
   let address:string|null=null,busy=false,pendingAccess:string|null=null,generation=0;
   const resendAt=new Map<string,number>();
   const setStatus=(text:string,bad=false)=>{status.textContent=say(text);status.dataset.tone=bad?'bad':'';};
@@ -80,7 +81,6 @@ export const mountEmailPanel = (panel: HTMLElement, hooks: {
   });
   resend.addEventListener('click',()=>{if(address&&!busy)void request(address);});
   change.addEventListener('click',()=>{address=null;pendingAccess=null;code.value='';setStatus('');paint();email.focus({preventScroll:true});});
-  close.addEventListener('click',hooks.close);
   const cancel=()=>{generation++;busy=false;pendingAccess=null;code.value='';paint();};
   paint();
   const clearVerifiedDraft = () => {

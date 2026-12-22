@@ -151,6 +151,9 @@ anywhere else) - id remove and not add in new windoows iin future"*.
   `--window-title`, in normal case, on its window's centre line. A grid of tiles fills its rows. A
   two-way selector is made of the slide switch's own slot and cap. `web/e2e/menu-family.ts` measures
   it at 320, 390 and 1440 on both engines: a new menu joins its list.
+- **One name per place (2026-12-22).** A window's title is the word on the key that opens it: Duels,
+  Medals, Skins, Ranking. Every window closes from a cross in its top right corner, and its one action
+  is a full-width glass key. A chosen tile has one mark, never a frame round a frame.
 - **No frame contour.** Do not stroke an outline, inner border or ring around a window to define it.
   A window is separated from the board by its material (blur, depth, shadow) and its position, never
   by a drawn frame. This includes a 1px "instrument" border that follows the window's own edge.
@@ -635,13 +638,22 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
 "Maybe kinda 2.5d ... less tilt (barely noticeable), but some thickness to the tiles." On /test only
 (`DEPTH_LIVE`). The rules every board picture follows:
 
-- A tile's face never moves or scales for depth: thickness is 8 board units under the three sides
-  that face the player, and the board itself is a 13-unit slab.
+- A tile's face never moves or scales for depth: thickness is 5.5 board units under the three sides
+  that face the player, and the board itself is a 9-unit slab (thinner since 22 December: "a bit
+  smaller, so it's more lowkey").
 - One lamp, from the upper left. It is painted into the pictures (`scripts/build-depth.py`): no
   filter, shadow or gradient is computed while the game runs.
 - Nothing may reach the number of the tile behind it: 7 units round its centre stay clear
   (`web/tests/depth-board.test.ts` measures every home and rock).
 - A home reacts once and rests. It never loops, blinks or asks for attention while nothing happens.
+- **The turn light is part of the board, not a line round it.** One strip is set into the slab's own
+  side where it faces the player, and the same light glows softly round the back. No outline is drawn
+  on the ground (`web/src/ui/depth/edge-light.ts`).
+- **One land per set.** A set's nine painted tiles are one repeating painting: a tile's picture comes
+  from where it lies on the screen (`landPlace`), so grass, lava and foam run on from tile to tile. A
+  soft crease keeps every tile countable, a tile and its neighbour are never the same picture, and what
+  stands on a tile (a flower, a skull) is drawn whole by that tile only. The pictures are made offline
+  (`scripts/build-land.py`): joining costs nothing while the game runs. A new set runs through it.
 
 ## Cards are objects (owner, 2026-12-22)
 

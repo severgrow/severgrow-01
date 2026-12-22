@@ -22,8 +22,8 @@ ${glassBaseCss('.rematch-glass')}
 .rematch-glass .rg-actions { grid-column:1 / -1; display:flex; gap:8px; margin-top:14px; }
 .rematch-glass .rg-actions button { flex:1; min-height:44px; min-width:44px; border-radius:10px; cursor:pointer;
   font:400 14px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); text-transform:uppercase; letter-spacing:.08em;
-  color:#f0e9dc; background:rgba(242,237,228,.03); border:1px solid rgba(242,237,228,.14); }
-.rematch-glass .rg-actions button.primary { border-color:rgba(242,200,121,.28); box-shadow:inset 0 1px 0 rgba(255,244,214,.06),0 0 12px rgba(242,200,121,.08); }
+  color:#f0e9dc; border:1px solid transparent; background:var(--matte-key, rgba(242,237,228,.04)); box-shadow:var(--matte-key-shadow, none); }
+.rematch-glass .rg-actions button.primary { border-color:var(--matte-key-line, rgba(242,200,121,.28)); box-shadow:var(--matte-key-shadow, none), 0 0 15px rgba(245,216,164,.2); }
 .rematch-glass .rg-actions button:active { box-shadow:inset 0 2px 5px rgba(0,0,0,.45); }
 .rematch-glass .rg-actions button:focus-visible { outline:2px solid #f0e9dc; outline-offset:2px; }
 .large-text .rematch-glass .rg-question { font-size:17px; }

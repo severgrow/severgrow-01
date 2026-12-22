@@ -30,7 +30,6 @@ import { clearAccountBoundProgress } from './signout-reset.js';
 import { DISPLAY_NAME_MAX } from '../../../server/src/display-name.js';
 import { cachedTerritory, readTerritoryWallet } from '../online/territory-cache.js';
 import { glassBaseCss } from '../player/glass-base.js';
-import { ICONS } from '../ui/icons.js';
 import { installProfileUI, profileColour } from './profile.js';
 import { ownSkinName, skinPickerVisible } from '../ui/skinChoice.js';
 import { EMAIL_ON_KEY, GOOGLE_ON_KEY, paintAccountKey } from './menu-key.js';
@@ -73,6 +72,7 @@ import {
 } from './core.js';
 import type { ReturnTo } from './core.js';
 import type { GoogleReturnStage } from '../../../src/google-return-metrics.js';
+import { windowCss, windowHead } from '../ui/window-head.js';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 
 type Identity = { token: string; playerId: string; displayName: string | null; kind: 'guest' | 'account' };
@@ -88,42 +88,33 @@ const G_LOGO = `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 4
 
 const CSS = `
 ${glassBaseCss('.acct-glass')}
-.acct-glass { font-size:.8125rem; z-index:95; left:50%; top:50%; transform:translate(-50%,-50%); width:min(400px, calc(100vw - 32px));
-  max-height:var(--dialog-max-h, calc(100dvh - 32px)); overflow:auto; padding:18px 16px 16px; background:rgba(8,10,10,.88); display:flex; flex-direction:column; gap:12px; }
+${windowCss('.acct-glass')}
+.acct-glass { font-size:.8125rem; z-index:95; }
 .acct-glass[hidden], .acct-scrim[hidden], .acct-toast[hidden], [data-acct][hidden] { display:none !important; }
-.acct-scrim { position:fixed; inset:0; z-index:94; background:rgba(4,6,5,.5); }
+.acct-scrim { z-index:94; }
 #acct-google-return { z-index:97; }
 .acct-scrim:has(+ #acct-google-return) { z-index:96; }
 .acct-glass h3 { margin:6px 0 0; font:700 14px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.04em; color:#e2d4b4; }
-.acct-policy-head { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; position:sticky;
-  top:0; z-index:1; min-height:44px; background:rgba(8,10,10,.96); }
-.acct-policy-head h2 { grid-column:2; text-align:center; text-wrap:balance; overflow-wrap:anywhere; }
-.acct-policy-head .icon-only { grid-column:3; }
+/* A long document scrolls under its own title and cross. */
+.acct-glass:is(#acct-privacy, #acct-terms) { background:rgba(8,10,10,.88); }
+.acct-glass:is(#acct-privacy, #acct-terms) .win-head { position:sticky; top:-4px; z-index:1; background:rgba(8,10,10,.96); }
 @media (min-width:1024px) and (pointer:fine) {
   .acct-glass:is(#acct-privacy, #acct-terms) { width:min(640px, calc(100vw - 32px)); padding-inline:24px; }
 }
-.acct-glass h2 { margin:0; font:700 18px/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.04em; color:#f6ecd8; }
 .acct-glass p, .acct-glass li { margin:0; color:#e2d4b4; line-height:1.45; }
 .acct-glass ul { margin:0; padding-left:18px; display:grid; gap:6px; }
 .acct-small { font-size:12px; color:#b7a98a !important; }
 .acct-email-form { display:flex; flex-direction:column; gap:12px; }
-.acct-email-form input { min-height:48px; width:100%; border:1px solid rgba(214,204,177,.28); border-radius:8px; padding:10px 12px; background:rgba(242, 237, 228,.04); color:#f0e9dc; font:inherit; font-size:max(16px,1rem); }
-.acct-email-form input:focus-visible { outline:2px solid #f0e9dc; outline-offset:2px; }
-.acct-email-form .acct-actions { justify-content:space-between; gap:8px; }
+.acct-email-form input { min-height:48px; width:100%; border:0; border-radius:10px; padding:10px 14px; background:rgba(242, 237, 228,.05); color:#f0e9dc; font:inherit; font-size:max(16px,1rem); }
+.acct-email-form input:focus-visible { outline:1px solid #e8ddc5a6; outline-offset:0; }
 .acct-email-form label { color:var(--instrument-muted); }
 .acct-actions { display:flex; flex-direction:column; gap:8px; }
-.acct-actions.row { flex-direction:row; justify-content:flex-end; flex-wrap:wrap; }
-.acct-btn { min-height:44px; padding:0 16px; border-radius:999px; cursor:pointer; border:1px solid rgba(214,204,177,.28);
-  background:rgba(242, 237, 228,.04); color:#f0e9dc; font:700 .875rem/1 var(--font-ui,'Fragment Mono',ui-monospace,monospace); letter-spacing:.06em; }
-/* The first online welcome's ONE emphasis: Play as guest (owner, 2026-11-20). Cream fill, ink
-   text — the same primary material as the menu's own key, never a second button system. */
-.acct-btn.primary { background:#f0e9dc; border-color:#f0e9dc; color:#12100e; }
-@media (hover: hover) { .acct-btn.primary:hover { background:#fff6e5; border-color:#fff6e5; } }
-.acct-btn.danger { border-color:rgba(224,115,92,.6); color:#f2b3a3; }
-.acct-btn.danger.solid { background:#c4553f; border-color:#c4553f; color:#fff6ef; }
+.acct-actions.row { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
+/* The game's own glass key (.btn). A key that erases something says so in ember ink. */
+html .acct-btn.danger { color:#f2b3a3 !important; }
 .acct-btn:disabled { opacity:.55; cursor:default; }
 /* Google's own dark sign-in button: #131314, grey outline, the four-colour G (branding guidelines). */
-.acct-google { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:48px; padding:0 18px; border-radius:999px;
+.acct-google { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:var(--menu-key-h,50px); padding:0 18px; border-radius:10px;
   background:#131314; border:1px solid #8e918f; color:#e3e3e3; cursor:pointer; font:500 15px/1 Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing:.01em; }
 @media (hover: hover) { .acct-google:hover { background:#1d1d1f; } }
 .acct-google:disabled { opacity:.6; cursor:default; }
@@ -138,13 +129,13 @@ ${glassBaseCss('.acct-glass')}
 #acct-settings { display:flex; flex-direction:column; gap:8px; margin:4px 0 10px; }
 #acct-settings .acct-who { margin:0; font-weight:700; color:var(--ink, #f0e9dc); }
 #acct-settings p { margin:0; }
-#acct-settings .acct-actions.row { justify-content:flex-start; }
+#acct-settings .acct-btn { padding-inline:6px; }
 .acct-toast { position:fixed; z-index:96; left:50%; top:calc(env(safe-area-inset-top, 0px) + 14px); transform:translateX(-50%);
   width:min(420px, calc(100vw - 32px)); box-sizing:border-box; padding:12px 14px; border-radius:14px; background:rgba(8,10,10,.92);
-  border:1px solid rgba(214,204,177,.25); color:#f0e9dc; font:400 14px/1.4 var(--font-ui,'Fragment Mono',ui-monospace,monospace); text-align:center; }
-.acct-toast[data-tone='bad'] { border-color:rgba(224,115,92,.6); }
+  color:#f0e9dc; font:400 14px/1.4 var(--font-ui,'Fragment Mono',ui-monospace,monospace); text-align:center; }
+.acct-toast[data-tone='bad'] { color:#f2b3a3; }
 /* The nickname field: dark glass, NO border contour — the fill alone marks it, cream text on focus. */
-.acct-input { min-height:44px; width:100%; box-sizing:border-box; padding:0 14px; border:0; border-radius:12px;
+.acct-input { min-height:48px; width:100%; box-sizing:border-box; padding:0 14px; border:0; border-radius:10px;
   background:rgba(242, 237, 228,.07); color:#f6ecd8; font:600 max(16px, 1rem)/1.2 var(--font-ui,'Fragment Mono',ui-monospace,monospace); }
 .acct-input::placeholder { color:#8f866f; font-weight:400; }
 .acct-input:focus-visible { outline:2px solid #f0e9dc; outline-offset:1px; }
@@ -170,7 +161,7 @@ const googleButton = (key: string): HTMLButtonElement => {
 };
 
 const sheet = (id: string, label: string) => {
-  const scrim = el('div', 'acct-scrim');
+  const scrim = el('div', 'scrim acct-scrim');
   const panel = el('section', 'acct-glass');
   panel.id = id;
   panel.setAttribute('role', 'dialog');
@@ -218,7 +209,7 @@ const sheet = (id: string, label: string) => {
       viewport();
       enterSurface(scrim, { travel: 0, scale: 1, duration: 150 });
       if (!growFromKey(panel, pressedKey())) enterSurface(panel);
-      (panel.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+      (panel.querySelector<HTMLElement>('button:not(.win-close)') ?? panel.querySelector('button'))?.focus({ preventScroll: true });
     },
     close,
   };
@@ -341,17 +332,14 @@ export const mountAccounts = async (): Promise<void> => {
   document.head.append(style);
 
   const policyHeading = (title: string, label: string, key: string, dismiss: () => void) => {
-    const head = el('header', 'acct-policy-head');
-    const close = button('icon-only', '', key);
-    close.setAttribute('aria-label', label);
-    close.innerHTML = `<span class="i" aria-hidden="true">${ICONS.close}</span>`;
-    close.addEventListener('click', dismiss);
-    head.append(el('h2', '', title), close);
+    const { head, close } = windowHead(title, label, dismiss);
+    close!.dataset.acct = key;
     return head;
   };
 
   // ---- 0. the privacy policy at futasaku.com/#privacy (every build, even offline-only ones) ----
   const privacy = sheet('acct-privacy', PRIVACY.title);
+  privacy.panel.dataset.reading = '';
   privacy.panel.append(
     policyHeading(PRIVACY.title, PRIVACY.close, 'privacy-close', privacy.close),
     el('p', 'acct-small', PRIVACY.updated), el('p', '', PRIVACY.intro),
@@ -377,6 +365,7 @@ export const mountAccounts = async (): Promise<void> => {
   };
   // ---- 0b. the terms of use at futasaku.com/#terms (launch readiness, 2026-11-12), the same panel ----
   const terms = sheet('acct-terms', TERMS.title);
+  terms.panel.dataset.reading = '';
   terms.panel.append(
     policyHeading(TERMS.title, TERMS.close, 'terms-close', terms.close),
     el('p', 'acct-small', TERMS.updated), el('p', '', TERMS.intro),
@@ -539,11 +528,11 @@ export const mountAccounts = async (): Promise<void> => {
   const recovery = sheet('acct-google-return', ACCOUNT.signInTitle);
   const recoveryText = el('p', 'acct-small');
   recoveryText.setAttribute('role', 'status');
-  const recoveryRetry = button('acct-btn', ACCOUNT.signInRetry, 'google-return-retry');
-  const recoveryClose = button('acct-btn', PRIVACY.close, 'google-return-close');
+  const recoveryRetry = button('btn acct-btn', ACCOUNT.signInRetry, 'google-return-retry');
+  const recoveryClose = button('btn acct-btn', PRIVACY.close, 'google-return-close');
   const recoveryActions = el('div', 'acct-actions row');
-  recoveryActions.append(recoveryRetry, recoveryClose);
-  recovery.panel.append(el('h2', '', ACCOUNT.signInTitle), recoveryText, recoveryActions);
+  recoveryActions.append(recoveryClose, recoveryRetry);
+  recovery.panel.append(windowHead(ACCOUNT.signInTitle, PRIVACY.close, () => recovery.close()).head, recoveryText, recoveryActions);
   let retryDestination: ReturnTo = 'menu';
   recoveryRetry.addEventListener('click', () => void start(retryDestination, recoveryRetry, recoveryText));
   recoveryClose.addEventListener('click', () => recovery.close());
@@ -767,7 +756,7 @@ export const mountAccounts = async (): Promise<void> => {
     emailSheet.panel.querySelector<HTMLInputElement>('input:not([hidden])')?.focus({preventScroll:true});
   };
   const emailButton = (returnTo:ReturnTo) => {
-    const b=button('acct-btn',ACCOUNT.continueEmail,`${returnTo}-email`);
+    const b=button('btn acct-btn',ACCOUNT.continueEmail,`${returnTo}-email`);
     b.hidden=!emailAvailable; b.addEventListener('click',()=>openEmail(returnTo)); return b;
   };
 
@@ -796,12 +785,12 @@ export const mountAccounts = async (): Promise<void> => {
     const status = el('p', 'acct-status');
     status.setAttribute('role', 'status');
     const g = googleButton('welcome-google'); g.hidden=!available;
-    // PLAY AS GUEST IS THE FIRST WELCOME'S PRIMARY (owner, 2026-11-20): one cream key, so the
-    // quickest way in is also the visually obvious one. Google and email stay quiet secondary keys.
-    const guest = button('acct-btn primary', ACCOUNT.playAsGuest, 'welcome-guest');
+    // PLAY AS GUEST IS THE FIRST WELCOME'S PRIMARY (owner, 2026-11-20): the one suggested key, with
+    // the menu's own line and glow, so the quickest way in is also the visually obvious one. Google and email stay quiet secondary keys.
+    const guest = button('btn acct-btn suggest', ACCOUNT.playAsGuest, 'welcome-guest');
     const actions = el('div', 'acct-actions');
     actions.append(emailButton('online'), g, guest);
-    welcome.panel.append(el('h2', '', ACCOUNT.welcomeTitle), el('p', '', ACCOUNT.welcomeBody), actions, status, privacyLink());
+    welcome.panel.append(windowHead(ACCOUNT.welcomeTitle, PRIVACY.close, () => welcome.close()).head, el('p', '', ACCOUNT.welcomeBody), actions, status, privacyLink());
     g.addEventListener('click', () => void start('online', g, status));
     guest.addEventListener('click', () => {
       try {
@@ -1198,11 +1187,11 @@ export const mountAccounts = async (): Promise<void> => {
     status.setAttribute('role', 'status');
     const ul = el('ul');
     for (const l of lines) ul.append(el('li', '', l));
-    const no = button('acct-btn', ACCOUNT.cancel, 'confirm-no');
-    const ok = button(danger ? 'acct-btn danger solid' : 'acct-btn', yes, 'confirm-yes');
+    const no = button('btn acct-btn', ACCOUNT.cancel, 'confirm-no');
+    const ok = button(danger ? 'btn acct-btn danger' : 'btn acct-btn', yes, 'confirm-yes');
     const actions = el('div', 'acct-actions row');
     actions.append(no, ok);
-    confirmSheet.panel.append(el('h2', '', title), ul, status, actions);
+    confirmSheet.panel.append(windowHead(title, PRIVACY.close, () => confirmSheet.close()).head, ul, status, actions);
     no.addEventListener('click', () => confirmSheet.close());
     ok.addEventListener('click', () => {
       ok.disabled = no.disabled = true;
@@ -1343,13 +1332,13 @@ export const mountAccounts = async (): Promise<void> => {
     input.setAttribute('autocomplete', 'off');
     input.setAttribute('spellcheck', 'false');
     input.setAttribute('aria-label', ACCOUNT.nicknamePlaceholder);
-    const save = button(required ? 'acct-btn primary' : 'acct-btn', ACCOUNT.nicknameSave, 'nickname-save');
+    const save = button('btn acct-btn', ACCOUNT.nicknameSave, 'nickname-save');
     const back = required
-      ? button('acct-btn', ACCOUNT.nicknameGuest, 'nickname-guest')
-      : button('acct-btn', ACCOUNT.nicknameSkip, 'nickname-skip');
+      ? button('btn acct-btn', ACCOUNT.nicknameGuest, 'nickname-guest')
+      : button('btn acct-btn', ACCOUNT.nicknameSkip, 'nickname-skip');
     const actions = el('div', 'acct-actions row');
     actions.append(back, save);
-    nickSheet.panel.append(el('h2', '', ACCOUNT.nicknameTitle), el('p', '', required ? ACCOUNT.nicknameRequiredBody : ACCOUNT.nicknameBody), input, status, actions);
+    nickSheet.panel.append(windowHead(ACCOUNT.nicknameTitle, PRIVACY.close, required ? null : () => nickSheet.close()).head, el('p', '', required ? ACCOUNT.nicknameRequiredBody : ACCOUNT.nicknameBody), input, status, actions);
     back.addEventListener('click', () => {
       if (required && signedIn()?.identity.playerId === s.identity.playerId) {
         // A linked guest's old token may now belong to the account. Start from a genuinely
@@ -1396,16 +1385,16 @@ export const mountAccounts = async (): Promise<void> => {
       box.append(el('p', 'muted small', ACCOUNT.signedIn(s.email,readAccount(kv)?.provider)));
       // The Settings entry for the name: reuses the same sheet as the first-login step.
       const nameRow = el('div', 'acct-actions row');
-      const rename = button('acct-btn', ACCOUNT.nicknameSettings, 'change-nickname');
+      const rename = button('btn acct-btn', ACCOUNT.nicknameSettings, 'change-nickname');
       rename.addEventListener('click', () => openNickname());
-      nameRow.append(rename);
-      box.append(nameRow);
-      const row = el('div', 'acct-actions row');
-      const out = button('acct-btn', ACCOUNT.signOut, 'sign-out');
-      const del = button('acct-btn danger', ACCOUNT.deleteAccount, 'delete');
+      const row = el('div', 'acct-actions');
+      const out = button('btn acct-btn', ACCOUNT.signOut, 'sign-out');
+      const del = button('btn acct-btn danger', ACCOUNT.deleteAccount, 'delete');
       out.addEventListener('click', signOut);
       del.addEventListener('click', deleteAccount);
-      row.append(out, del);
+      nameRow.append(rename, out);
+      row.append(del);
+      box.append(nameRow);
       box.append(row);
     } else {
       const status = el('p', 'acct-status');
@@ -1416,7 +1405,7 @@ export const mountAccounts = async (): Promise<void> => {
       // A guest that has been online holds data on the server too: its own way to delete it.
       if (id?.token) {
         const row = el('div', 'acct-actions row');
-        const del = button('acct-btn danger', ACCOUNT.deleteGuestData, 'delete-data');
+        const del = button('btn acct-btn danger', ACCOUNT.deleteGuestData, 'delete-data');
         del.addEventListener('click', deleteGuestData);
         row.append(del);
         box.append(row);
