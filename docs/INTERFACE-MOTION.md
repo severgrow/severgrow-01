@@ -132,6 +132,18 @@ frame's skin and the map's light already do, and reads as a flash); **a scale se
 **animating the crop itself** (a clip-path or a per-frame `getBoundingClientRect` — a filter-like
 cost on every frame, and the owner's rule here is transform + opacity only).
 
+## The menu ↔ match flight (/test only, owner 2026-12-22)
+
+One globe, one camera. PLAY keeps the menu's globe, frozen and unseen: no frame is drawn while the
+player chooses. A match opens and it flies for 1050 ms: it turns to my land first (60% of the way),
+slides over the board's home hex (82%), and the last of the way is straight down. The board fades in
+from 86%; the globe fades for 420 ms, holding perfectly still, and is disposed of. My land then lies on
+the board's home hex at the board's size, flat side up. A touch makes it land five times sooner and
+still does what it was for. The desktop window opens after the landing, so two globes are never drawn at
+once. Leaving a match, the menu's globe rises from the same hex; after a win, my land fades under it.
+Reduce motion, low effects, no globe, or a match opened from a match: the board arrives as before.
+Checked by `web/e2e/descent.ts` (and `-ios`).
+
 ## Reduced motion
 
 Motion is off when **either** is true:

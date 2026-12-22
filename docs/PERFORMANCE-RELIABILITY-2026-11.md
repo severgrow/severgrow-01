@@ -3555,3 +3555,23 @@ Measured with the line showing, three seconds at rest: 0 globe frames at 320 and
 390 (the iPhone engine); with the chat open and a message picked, 0 at every size. At 1440 the star
 field's own 20 fps drift runs until its 45 s rest, the same before and after (8-10 frames a second here
 on both builds, two runs each, turn about).
+
+## 2026-12-22: the board gets thickness, the homes get character (test path only, measured)
+
+Tiles, rocks and homes have a side and a soft foot shadow; the homes hold a pose. Every one of them is
+still a flat picture that is drawn once and then rests: no loop, timer or filter on anything that moves.
+`motion-cost` at `/test/`, 390x844, CPU x4, before | after, four runs turn about, main-thread ms:
+
+| move | before | after |
+| --- | --- | --- |
+| Blast | 1674, 1928, 1605, 1654 | 1841, 1589, 1449, 1502 |
+| Bomb | 1866, 2029, 1838, 1716 | 1954, 1583, 1781, 1830 |
+| huge Cut | 2155, 2057, 2221, 1939 | 2439, 1835, 2234, 2041 |
+| Bloom | 1198, 925, 923, 952 | 1198, 1066, 1109, 990 |
+| finish | 3952, 3014, 2969, 2950 | 3455, 3186, 3110, 3051 |
+
+Longest frame, before | after: Blast 167-300 | 133-183, Bomb 133-217 | 83-117, huge Cut 150-183 | 133-267,
+Bloom 133-200 | 183-217, finish 167-417 | 183-267 ms. Level, within one machine's noise.
+
+`futa04-board-turn-polish` (by hand, in no workflow) fails before and after this work alike: it looks for
+a glow filter that was removed earlier.

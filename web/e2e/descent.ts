@@ -71,7 +71,8 @@ const descent = async (width: number, height: number) => {
     const read = () => (window.__severgrow as unknown as { planet: () => Snap | null }).planet();
     (window as unknown as { __land: unknown }).__land = null;
     const hex = () => { const b = [...document.querySelectorAll('#board .hex-cell')].map((c) => c.querySelector('.hex')!.getBoundingClientRect()).sort((x, y) => y.y - x.y)[0]!; return { x: b.x + b.width / 2, y: b.y + b.height / 2, h: b.height }; };
-    const tick = () => { const s = read(); if (s && document.querySelector('.descent')) (window as unknown as { __land: unknown }).__land = { home: s.screenOf('0,0'), tile: s.tilePx, tilt: s.centreTilt, flying: s.flying, hex: hex() }; requestAnimationFrame(tick); };
+    (window as unknown as { __most: number }).__most = 0;
+    const tick = () => { const w = window as unknown as { __most: number }; w.__most = Math.max(w.__most, document.querySelectorAll('.planet-canvas').length); const s = read(); if (s && document.querySelector('.descent')) (window as unknown as { __land: unknown }).__land = { home: s.screenOf('0,0'), tile: s.tilePx, tilt: s.centreTilt, flying: s.flying, hex: hex() }; requestAnimationFrame(tick); };
     tick();
   });
   await page.click('#menu-campaign');
@@ -87,6 +88,8 @@ const descent = async (width: number, height: number) => {
   await page.waitForFunction(() => getComputedStyle(document.getElementById('board-wrap')!).opacity === '1', undefined, { timeout: 1_500 });
   assert.equal(await page.evaluate(() => document.querySelectorAll(':is(.descent, #online-world-grid) .planet-canvas').length), 0, `${name}: the globe has gone`);
   if (!WEBKIT) assert.ok(await page.evaluate(() => window.__lost >= 1), `${name}: and gave its graphics back`);
+  assert.equal(await page.evaluate(() => (window as unknown as { __most: number }).__most), 1, `${name}: never two globes at once`);
+  if (width >= 1200) await page.waitForSelector('#desk-window:visible', { timeout: 5_000 });
   ok(`${name}: then only the board is left`);
 
   // Back to the menu: the globe rises from that hex.

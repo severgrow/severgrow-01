@@ -116,7 +116,7 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
 
   const up = (): boolean => !!game && !game.hidden && root.dataset.quad === '1' && root.dataset.layout === 'side'
     && root.classList.contains('slim-hud') && !root.classList.contains('futa04-tutorial');
-  const live = (): boolean => up() && !over && fits && slots.length > 0;
+  const live = (): boolean => up() && !landing() && !over && fits && slots.length > 0;
 
   /** Tell the panes positioned from outside (the match chat) which pane shows, and where. */
   const announce = () => {
@@ -247,8 +247,11 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
 
   // ---------- where it sits: one read when the screen, the cockpit or the match changes ----------
   let placing = 0;
+  /** The menu's globe is still coming down onto the board (descent/): the window opens once it has landed. */
+  const landing = (): boolean => !!game?.dataset.arrival && game.dataset.arrival !== 'landed';
   const place = () => {
     placing = 0;
+    if (up() && landing()) { win.hidden = true; current?.life?.hide(); announce(); return; }
     if (up() && last && (last.match !== match || (last.over && !over))) { api.paint(last); return; }
     if (up() && !over && match !== undefined) offerPanes();
     if (!up() || over || !slots.length) { win.hidden = true; current?.life?.hide(); announce(); return; }

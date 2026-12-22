@@ -48,7 +48,14 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
       abort.abort();
       clearTimeout(limit);
       layer.classList.add('is-landed');
-      window.setTimeout(() => { craft.dispose(); layer.remove(); }, DESCENT.landMs);
+      window.setTimeout(() => {
+        craft.dispose();
+        layer.remove();
+        if (!game.dataset.arrival) return;
+        game.dataset.arrival = 'landed';
+        // The desktop window waited (it draws a small Planet of its own: never two globes at once).
+        window.dispatchEvent(new Event('futasaku:cockpit-moved'));
+      }, DESCENT.landMs);
     };
     end = land;
     const limit = window.setTimeout(land, DESCENT.giveUpMs);
