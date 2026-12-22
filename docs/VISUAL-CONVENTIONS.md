@@ -637,6 +637,18 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
   (`web/tests/depth-board.test.ts` measures every home and rock).
 - A home reacts once and rests. It never loops, blinks or asks for attention while nothing happens.
 
+## Cards are objects (owner, 2026-12-22)
+
+- **Shade, never glass.** A card that steps back gets darker (`.card-light`'s own colour); it is never
+  given an `opacity`, which let the card behind it read through its face. One exception: the fan lying
+  over the map still lets the map through.
+- **Thickness** is the cut edge of the card, under it, in the card's own cream. **Bow** is light only:
+  it falls away to both sides of the face, a little more on a picked card. No shape is bent.
+- **Foil** is the printed ink (a mask of the card's own picture), under the one lamp. The light lies on
+  the middle of the hand and follows a tilt, a mouse or a finger; at rest it is still. It never lies on
+  a card in shade.
+- An iPhone is asked for its motion sensor only from the switch in Settings.
+
 ## Lists that can grow
 
 The Bloom combinations stand in centred rows, longest first, on one pane of dark glass above

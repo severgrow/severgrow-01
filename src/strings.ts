@@ -1401,6 +1401,8 @@ export const SETTINGS = Object.freeze({
   music: 'Music',
   vibration: 'Vibration',
   vibrationOff: 'Vibration (not available on this phone)',
+  /** iPhone only: it asks the phone for its motion sensor (web/src/card-objects/tilt-switch.ts). */
+  tilt: 'Tilt to light the cards',
   sfxVolume: 'Effects volume',
   soundVolume: 'Sound volume',
   musicVolume: 'Music volume',

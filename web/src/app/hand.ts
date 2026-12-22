@@ -31,6 +31,7 @@ import { cardName, moveCards } from '../names.js';
 import { renderPileMeter } from '../player/pile-meter.js';
 import { anim, cardFace, suitClass } from '../ui/effects.js';
 import { addCardLight } from '../ui/card-light.js';
+import { addCardFoil, mountCardObjects } from '../card-objects/mount.js';
 import { handBackLoopsAfter, handBackLoopsThatBegin } from '../ui/loop-handback.js';
 import { vibrate } from '../ui/sound.js';
 import type { Sound } from '../ui/sound.js';
@@ -72,6 +73,8 @@ export type HandHooks = {
 };
 
 export function mountHand(app: HandHooks) {
+  // Solid, thick, bowed cards with foil ink (card-objects/, /test only).
+  const cardObjects = mountCardObjects({ hand: $('hand'), game: $('game'), still: () => !app.motionOn() });
   /** juice-plus 11: the turn (seed:turn) whose playable cards already rose. */
   let riseTurn = '';
   const {
@@ -131,6 +134,7 @@ export function mountHand(app: HandHooks) {
         b.dataset.card = String(c.id);
         b.innerHTML = cardFace(c);
         addCardLight(b);
+        addCardFoil(b, c);
         b.addEventListener('click', () => onCardTap(c.id));
       }
       // Phase 1: the card's weight (0 light .. 1 heavy). Drives the press, the lift, the settle,
@@ -208,6 +212,7 @@ export function mountHand(app: HandHooks) {
       if (hand.children[i] !== b) hand.insertBefore(b, hand.children[i] ?? null);
     });
     for (const b of existing.values()) b.remove();
+    cardObjects.lay();
     // juice-plus 11 (/test only): the first time this turn shows cards you can play (after the draw),
     // those cards rise a hair in the turn glow's wave; the rest stay down (juice-plus/hand-rise.ts).
     if (juicePlusOn() && usable.size && !blocking()) {

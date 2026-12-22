@@ -32,3 +32,8 @@ export const winSceneOnRoute = (path?: string): boolean => WIN_SCENE_LIVE || onT
 // the match board"): descent/. A promote never shows it while this is false.
 export const DESCENT_LIVE = false;
 export const descentOnRoute = (path?: string): boolean => DESCENT_LIVE || onTestRoute(path);
+
+// CARDS AS REAL OBJECTS (owner, 2026-12-22: "They get thickness, bend and foil that catches the light as
+// you tilt the phone"): solid, thick, bowed cards with foil ink (card-objects/). Test path only.
+export const CARD_OBJECTS_LIVE = false;
+export const cardObjectsOnRoute = (path?: string): boolean => CARD_OBJECTS_LIVE || onTestRoute(path);

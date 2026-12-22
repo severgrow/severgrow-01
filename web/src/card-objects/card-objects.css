@@ -1,0 +1,44 @@
+/* CARDS AS REAL OBJECTS (card-objects/mount.ts, /test only). One layer per card (.card-light, already
+   there) carries the bow of the light, the cut edge, the shade; one more (.card-foil) the ink's shine. */
+html.card-objects #hand .card > .card-light {
+  /* the bow: the face falls away to both sides, and most to the far one */
+  background:
+    linear-gradient(97deg, rgb(255 246 228 / 0) 6%, rgb(255 246 228 / .075) 30%, rgb(255 246 228 / .02) 52%, rgb(0 0 0 / .16) 82%, rgb(0 0 0 / .34) 100%),
+    linear-gradient(180deg, rgb(255 246 228 / .05), transparent 22%, transparent 70%, rgb(0 0 0 / .18));
+  background-color: rgb(13 14 15 / 0);
+  transition: background-color .16s ease;
+  /* the cut edge below, and the shadow it throws on the card under it */
+  box-shadow: 0 .8px 0 #b7aa88, 0 1.7px 0 #857a60, 0 2.6px 0 #4d4739, -3px 2px 6px -1px rgb(0 0 0 / .55), 0 5px 7px -2px rgb(0 0 0 / .6);
+}
+/* picked up, it bows a little more and stands clear of the hand */
+html.card-objects #hand .card.lifted > .card-light {
+  background:
+    linear-gradient(97deg, rgb(0 0 0 / .12) 0%, rgb(255 246 228 / .13) 34%, rgb(255 246 228 / .03) 56%, rgb(0 0 0 / .2) 82%, rgb(0 0 0 / .42) 100%),
+    linear-gradient(180deg, rgb(255 246 228 / .1), transparent 26%, transparent 66%, rgb(0 0 0 / .24));
+}
+/* THE FOIL. Only the printed ink shines (the mask), and only where the light lies. */
+.card-foil {
+  position: absolute; inset: 0; border-radius: var(--card-r); pointer-events: none;
+  background: linear-gradient(105deg, rgb(255 247 228 / 0) 30%, rgb(255 247 228 / .13) 42%, rgb(255 247 228 / .2) 47%, rgb(255 251 242 / .62) 49.4%, rgb(255 251 242 / .62) 50.4%, rgb(255 247 228 / .2) 53%, rgb(255 247 228 / .1) 58%, rgb(255 247 228 / 0) 70%) 50% 0 / 300% 100% no-repeat;
+  transition: background-position .14s linear, opacity .16s ease;
+}
+html.card-objects.reduce-motion .card-foil { transition: none; }
+
+/* SHADE, NOT GLASS. Each of these used to make the whole card see-through, so the card behind it read
+   through its face. The card stays solid and goes darker by the same amount. (While the fan lies over
+   the map it still lets the map through: player/player.css.) */
+html.card-objects.futasaku-product .dock #hand.hand:has(.card.lifted) .card:not(.lifted):not(.dim):not(.tutorial-target-card),
+html.card-objects.v075 .dock .hand-row > #hand.hand .card.dim,
+html.card-objects[data-step='draw']:not([data-guide='off']) .dock .hand-row > #hand.hand .card,
+html.card-objects[data-step='opp']:not([data-guide='off']) .dock .hand-row > #hand.hand .card { opacity: 1; }
+html.card-objects .dock #hand.hand.waiting .card,
+html.card-objects #hand .card[data-drag-dim] { opacity: 1 !important; }
+html.card-objects.futasaku-product #hand:has(.card.lifted) .card:not(.lifted):not(.tutorial-target-card) > .card-light { background-color: rgb(13 14 15 / .16); }
+html.card-objects[data-step='draw']:not([data-guide='off']) #hand .card > .card-light { background-color: rgb(13 14 15 / .2); }
+html.card-objects #hand .card.dim > .card-light { background-color: rgb(13 14 15 / .36); }
+html.card-objects #hand .card[data-drag-dim] > .card-light { background-color: rgb(13 14 15 / .5); }
+html.card-objects #hand.waiting .card > .card-light { background-color: rgb(13 14 15 / .52); }
+html.card-objects #hand :is(.card.dim, .card[data-drag-dim]) .card-foil,
+html.card-objects #hand.waiting .card-foil { opacity: .2; }
+/* The waiting hand's pulse keeps its beat and drops its fade (player/smart-cockpit-2.css). */
+html.card-objects.futa04-information.idle-urgency[data-step='grow'] .dock #hand:not(.waiting) .card.playable:not(.dim):not(.lifted) { animation-name: futa04-card-breathe; }
