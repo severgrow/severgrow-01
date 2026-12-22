@@ -129,7 +129,7 @@ for (const size of SIZES) {
 
     // The report sheet (centred with a transform, like the sign-in sheets) opens from the menu's own
     // "Report a problem" line.
-    await doorway(p, size, 'the report sheet', '#menu-beta button', '#fb-report', '#fb-report .fb-actions button:not(.primary)');
+    await doorway(p, size, 'the report sheet', '#menu-beta button', '#fb-report', '#fb-report .win-close');
     await p.waitForTimeout(350);
 
     // PLAY ONLINE is a key of the PLAY screen: the press hides the very screen its key sits on, so

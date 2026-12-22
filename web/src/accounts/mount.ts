@@ -787,7 +787,7 @@ export const mountAccounts = async (): Promise<void> => {
     const g = googleButton('welcome-google'); g.hidden=!available;
     // PLAY AS GUEST IS THE FIRST WELCOME'S PRIMARY (owner, 2026-11-20): the one suggested key, with
     // the menu's own line and glow, so the quickest way in is also the visually obvious one. Google and email stay quiet secondary keys.
-    const guest = button('btn acct-btn suggest', ACCOUNT.playAsGuest, 'welcome-guest');
+    const guest = button('btn acct-btn primary suggest', ACCOUNT.playAsGuest, 'welcome-guest');
     const actions = el('div', 'acct-actions');
     actions.append(emailButton('online'), g, guest);
     welcome.panel.append(windowHead(ACCOUNT.welcomeTitle, PRIVACY.close, () => welcome.close()).head, el('p', '', ACCOUNT.welcomeBody), actions, status, privacyLink());
