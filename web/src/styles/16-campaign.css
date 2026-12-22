@@ -40,7 +40,7 @@
   min-height: 56px;
   padding: 9px 12px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: 10px; /* a key's corner, as on every menu */
   background: var(--fu-cream-14);
   color: var(--fu-cream);
   text-align: center;
@@ -139,7 +139,14 @@ html.futasaku-product #campaign .campaign-chapters {
 }
 .settings-tutorial small { margin-left: auto; }
 .settings-tutorial .st-go { color: var(--fu-cream-55); line-height: 1; }
+/* Nine lessons fill their rows: three by three where the longest name keeps its one line, and two by
+   two on the smallest phones, where the ninth takes the whole row instead of leaving a hole. */
 #tutorial-levels { margin-top: 2px; }
+#tutorial-levels > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 380px) {
+  html:not(.large-text) #tutorial-levels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html:not(.large-text) #tutorial-levels > .campaign-tile { grid-column: auto; padding-inline: 4px; }
+}
 
 /* Weak-spot buttons: just the icon until switched on. */
 .chip .chip-label {

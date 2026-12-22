@@ -70,16 +70,14 @@
    on the screen's centre. */
 :is(.online-hub, .online-waiting, .online-join) .online-inner {
   box-sizing: border-box;
+  width: var(--menu-glass-w);
   margin-block: var(--window-top-clear, 0px);
-  padding: 14px 16px 18px;
+  padding: 14px var(--menu-glass-pad) 18px;
   background: var(--dark-glass);
   -webkit-backdrop-filter: var(--dark-glass-blur);
   backdrop-filter: var(--dark-glass-blur);
   border-radius: 15px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
-}
-@media (max-width: 451px) {
-  :is(.online-hub, .online-waiting, .online-join) .online-inner { width: calc(100% - 16px); padding-inline: 8px; }
 }
 :is(.online-hub, .online-waiting, .online-join) .online-head {
   display: grid;
@@ -419,7 +417,11 @@
 .online-field input,
 .online-link-block input {
   /* The game's own type and glass (2026-12-21): the field fell back to the system's Arial on the one
-     leftover green fill in the lobby. A well in the panel, on the keys' height and corner. */
+     leftover green fill in the lobby. A well in the panel, on the keys' height and corner. A field's
+     own preferred width is wider than a 320px phone: it takes the panel's instead. */
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   min-height: 50px;
   font: inherit;
   font-size: 1.1rem;
@@ -594,7 +596,8 @@ html.slim-hud .game > .hud:has(> .live-pill:not([hidden])) + .duel-hud { padding
    the SAME line; the chevron no longer floats centred against a tall two-line block. */
 .online-world .online-head {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  /* Equal ends, so the title is on the screen's own centre whatever the mark measures. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   /* The row stays 44px - the in-game HUD's own row height - so the two headers keep the same rhythm.
      The title and the wordmark hang from the top edge; the chevron stays CENTRED, exactly as it is in
      the game's own header, where #hud-menu sits at the row top and #hud-brand is pushed 18px down. */
@@ -604,6 +607,8 @@ html.slim-hud .game > .hud:has(> .live-pill:not([hidden])) + .duel-hud { padding
   max-width: 720px; width: 100%; margin-inline: auto;
 }
 .online-world .online-head > .icon-only { justify-self: start; }
+/* The key keeps its place and its 44px; the arrow drawn in it sits on the title's own middle line. */
+.online-world .online-head > .icon-only > .i { translate: 0 6px; }
 /* THE TITLE AND THE WORDMARK SHARE ONE TOP EDGE (owner, 2026-10-16: "the world map top border is
    aligned with right top logo's top border"). It was wrong because the wordmark had been moved to the
    in-game HUD position (18px down) while the title stayed vertically centred, so the title sat 6px
@@ -613,6 +618,7 @@ html.slim-hud .game > .hud:has(> .live-pill:not([hidden])) + .duel-hud { padding
    delta 0.00px. Change one and you must change the other, then re-measure. */
 .online-world .online-head > .online-brand {
   align-self: start;
+  justify-self: end;
   margin-top: 18px;
 }
 /* THE WORDMARK SITS WHERE THE LIVE GAME PUTS IT (owner, 2026-10-16: "logo on top right sitting

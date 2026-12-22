@@ -88,7 +88,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 1.4rem;
+  font-size: var(--window-title);
   line-height: 1.1;
   letter-spacing: -0.005em;
   text-align: center;
@@ -222,13 +222,15 @@
 }
 #sheet-menu .gm-lead {
   width: 100%;
-  min-height: 52px;
-  height: 52px;
+  /* A menu key like any other: its height, its letters (owner, 2026-12-22: one visual language). */
+  min-height: 50px;
+  height: 50px;
   margin: 0;
   /* One key shape across the game: the menu's own 10px corner (owner, 2026-10-31). */
   border-radius: 10px;
   font-family: var(--font-ui);
-  font-size: 0.86rem;
+  font-size: 1rem;
+  letter-spacing: 0.14em;
   font-weight: var(--w-text);
   box-shadow: inset 0 1px 0 var(--light-bloom, rgba(255, 195, 104, 0.3));
 }
@@ -374,9 +376,6 @@
   #sheet-menu .gm-head {
     min-height: 46px;
   }
-  #sheet-menu .gm-head h2 {
-    font-size: 1.2rem;
-  }
   #sheet-menu .gm-readout {
     padding: 6px 0 8px;
     gap: 4px;
@@ -423,9 +422,6 @@
   }
   #sheet-menu .gm-head {
     min-height: 44px;
-  }
-  #sheet-menu .gm-head h2 {
-    font-size: 1.2rem;
   }
   #sheet-menu .gm-readout {
     flex-direction: row;

@@ -224,7 +224,8 @@ html.futasaku-product :is(#howto-body, #sheet-history .history) {
 /* The PLAY submenu and the practice difficulty list are submenus too: their column rests on the
    same glass plate, so every menu below the main one reads as one family. */
 html.futasaku-product :is(#play-menu, #levels) .levels-inner {
-  padding: 14px 16px 18px;
+  width: var(--menu-glass-w);
+  padding: 14px var(--menu-glass-pad) 18px;
   background: var(--dark-glass);
   -webkit-backdrop-filter: var(--dark-glass-blur);
   backdrop-filter: var(--dark-glass-blur);
@@ -407,7 +408,7 @@ html.futasaku-product :is(#online-world-title, #online-matched-title, .fb-glass 
   font-weight: var(--w-display, 700);
   text-transform: none;
   letter-spacing: 0.005em;
-  font-size: 1.25rem;
+  font-size: var(--window-title);
 }
 
 /* CENTRED MENUS (owner, 2026-10-24: "everything should be centered here and in any similar

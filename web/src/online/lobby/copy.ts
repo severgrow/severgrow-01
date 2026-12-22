@@ -19,7 +19,8 @@ export const fillLobbyCopy = (menuOnline: HTMLButtonElement | null, paintMenuOnl
   $('online-join-open').textContent = ONLINE.join;
   const worldBtn = document.getElementById('online-world') as HTMLButtonElement | null;
   // THE PLANET (/test/ only): the same screen under its new name (owner, 2026-11-04).
-  const worldName = FEATURES.planet ? PLANET.title : ONLINE.worldTitle;
+  // In normal case, like every window's title (owner, 2026-10-24: one title pattern).
+  const worldName = FEATURES.planet ? PLANET.menu : ONLINE.worldTitle;
   if (worldBtn) {
     worldBtn.textContent = FEATURES.planet ? PLANET.menu : ONLINE.worldMap;
     // Not on the Play online menu (owner, 2026-11-10: "remove the planet from play online menu"):

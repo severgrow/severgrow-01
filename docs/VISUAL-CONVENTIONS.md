@@ -145,6 +145,12 @@ anywhere else) - id remove and not add in new windoows iin future"*.
   children are placed in, and stops being one where there is no blur: the Paused window's Close key
   landed beside RESUME. Give the framing element `position: relative` itself.
   `web/e2e/notch-clearance.ts` checks every window (`helpers/blur-frame.ts`).
+- **One family of menus (2026-12-22).** Every full-width menu key keeps the main menu's own left and
+  right edges, its 50px and its letters, so nothing jumps sideways from one menu to the next: the
+  glass is `--menu-glass-w` wide with `--menu-glass-pad` either side. Every window's title is
+  `--window-title`, in normal case, on its window's centre line. A grid of tiles fills its rows. A
+  two-way selector is made of the slide switch's own slot and cap. `web/e2e/menu-family.ts` measures
+  it at 320, 390 and 1440 on both engines: a new menu joins its list.
 - **No frame contour.** Do not stroke an outline, inner border or ring around a window to define it.
   A window is separated from the board by its material (blur, depth, shadow) and its position, never
   by a drawn frame. This includes a 1px "instrument" border that follows the window's own edge.

@@ -78,6 +78,11 @@ const until = async (fn: () => Promise<boolean>, ms = 8000) => {
   return false;
 };
 
+/** ONE Back has left the game. A sheet closed by its own key leaves a step that Back skips by itself,
+    so leaving is two moves of the history, and a busy machine can be between them after `back`'s wait
+    (once in five runs beside a build, 2026-12-22). No second press is made: only time is given. */
+const left = (page: Page) => until(async () => page.url().includes('before-the-game'), 5000);
+
 // A SOUND CUT OFF BY LEAVING THE PAGE IS NOT THE PAGE'S ERROR (2026-12-06). When a page is left while
 // it downloads, WebKit cancels the page's own requests and reports each as "Fetch API cannot load
 // <url> due to access control checks." on the channel Playwright reads page errors from. The game
@@ -127,7 +132,7 @@ try {
     check('menu: Back closes Settings', !(await shown(page, '#sheet-settings')));
     check('menu: …and the game stays (the menu is on show)', inGame(page) && (await shown(page, '#menu')), page.url());
     await back(page);
-    check('menu: the next Back leaves the game', page.url().includes('before-the-game'), page.url());
+    check('menu: the next Back leaves the game', await left(page), page.url());
 
     await page.goForward({ waitUntil: 'load' }).catch(() => null);
     await page.waitForSelector('#menu:not([hidden])', { timeout: 30_000 }).catch(() => undefined);
@@ -139,7 +144,7 @@ try {
     await wait(600);
     check('own key: Settings closes by its Close', !(await shown(page, '#sheet-settings')));
     await back(page);
-    check('own key: the next Back leaves at once (no extra step)', page.url().includes('before-the-game'), page.url());
+    check('own key: the next Back leaves at once (no extra step)', await left(page), page.url());
 
     await page.goForward({ waitUntil: 'load' }).catch(() => null);
     await page.waitForSelector('#menu:not([hidden])', { timeout: 30_000 }).catch(() => undefined);
@@ -151,7 +156,7 @@ try {
     await wait(600);
     check('Escape: still closes Settings', !(await shown(page, '#sheet-settings')));
     await back(page);
-    check('Escape: the next Back leaves at once', page.url().includes('before-the-game'), page.url());
+    check('Escape: the next Back leaves at once', await left(page), page.url());
     check('menu: no page errors', errors.length === 0, errors.join(' | '));
     await close();
   }
@@ -184,7 +189,7 @@ try {
     check('match: the next Back closes the pause sheet', !(await shown(page, '#sheet-menu')) && (await shown(page, '#hud-menu')));
     check('match: still in the game', inGame(page), page.url());
     await back(page);
-    check('match: with nothing open, Back leaves', page.url().includes('before-the-game'), page.url());
+    check('match: with nothing open, Back leaves', await left(page), page.url());
     check('match: no page errors', errors.length === 0, errors.join(' | '));
     await close();
   }
@@ -203,7 +208,7 @@ try {
     check('#privacy: it does not open again', !(await shown(page, '#acct-privacy')));
     check('#privacy: the address loses #privacy', inGame(page) && !page.url().includes('#privacy'), page.url());
     await back(page);
-    check('#privacy: the next Back leaves', page.url().includes('before-the-game'), page.url());
+    check('#privacy: the next Back leaves', await left(page), page.url());
     check('#privacy: no page errors', errors.length === 0, errors.join(' | '));
     await close();
   }

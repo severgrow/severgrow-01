@@ -2,6 +2,14 @@
    main.ts from web/src/logic/themes.ts. Theme-only details sit at the end. */
 
 :root {
+  /* ONE WINDOW TITLE, ONE COLUMN (owner, 2026-12-22: "all buttons, menus, windows, text, titles,
+     alignment, symmetry ... share the same FUTASAKU visual language"). Every window's title is this
+     size (the longest, "Practice match", keeps one line at 320px); a menu's glass reaches past the
+     main menu's column by its own padding, so a key keeps its place from one menu to the next.
+     Measured by web/e2e/menu-family.ts. */
+  --window-title: min(1.4rem, calc((100vw - 168px) / 8.2));
+  --menu-glass-w: min(452px, 100% - 16px);
+  --menu-glass-pad: clamp(8px, calc((100vw - 436px) / 2), 16px);
   /* THE DARK GLASS (owner, 2026-10-23: "that's not the dark glass"): the game's one glass recipe,
      the lesson window's and Match Intel's (web/src/player/glass-surface.ts) — a near-black smoked
      tint, a light blur. Every panel that floats over the game or a menu uses these two tokens. */

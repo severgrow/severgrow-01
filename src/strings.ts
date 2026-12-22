@@ -1359,7 +1359,7 @@ export const TUTORIAL_REPLAY = Object.freeze({
   /** the Settings row's short value, beside the entry */
   levelsWord: 'Lessons 1–9',
   /** what the sheet says the replay is, in one line */
-  hint: 'Play the first nine lessons again. Your place in the campaign stays where it is.',
+  hint: 'Play the first nine lessons again. Your progress is safe.',
   /**
    * A tutorial tile's spoken label. The tile carries its number and, from level 1 to 9, the
    * lesson's name (the visible `.ct-name`); both are in the spoken label, because the name is

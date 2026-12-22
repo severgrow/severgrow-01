@@ -163,9 +163,7 @@
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-@media (max-width: 420px) {
-  html:root :is(.levels-head, :is(.online-hub, .online-waiting, .online-join) .online-head) h2 { font-size: min(clamp(1.45rem, 2.4vw + 0.9rem, 2rem), calc((100vw - 168px) / 8.2)) !important; }
-}
+html:root :is(.levels-head, :is(.online-hub, .online-waiting, .online-join) .online-head) h2 { font-size: var(--window-title) !important; }
 .level-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

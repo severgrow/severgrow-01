@@ -182,10 +182,24 @@ try {
     }
     const beats = await test.page.evaluate('window.__beats') as number;
     assert.ok(beats > 0, 'no home reacted in four turns');
-    await test.page.waitForTimeout(3200);
-    assert.ok((await feel(test.page)).every((h) => h.moving === 0), 'the homes came to rest');
+    // Timed on the page's own clock (a slow machine starts a reaction late), with a limit; and still
+    // at rest a moment later, so a pause between two reactions is not mistaken for the end.
+    const settling = await test.page.evaluate(async () => {
+      const moving = () => [...document.querySelectorAll('#board .landmark')].flatMap((g) => g.getAnimations({ subtree: true }))
+        .filter((a) => (a.effect as KeyframeEffect).target?.matches('.hm-pose, .hm-beat, .hm-puff, .skin-feel'))
+        .map((a) => `${(a.effect as KeyframeEffect).target!.getAttribute('class')} ${Math.round(Number(a.currentTime))}/${a.effect!.getComputedTiming().endTime} ${a.playState}`);
+      const from = performance.now(); let stillSince = -1;
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 50));
+        const now = performance.now(), left = moving();
+        if (left.length) stillSince = -1; else if (stillSince < 0) stillSince = now;
+        if (stillSince >= 0 && now - stillSince >= 700) return { ms: Math.round(stillSince - from), left: [] as string[] };
+        if (now - from > 6000) return { ms: -1, left };
+      }
+    });
+    assert.deepEqual(settling.left, [], 'the homes came to rest');
     assert.equal(await test.page.evaluate(() => document.querySelectorAll('.hm-puff, .landmark .skin-feel').length), 0, 'nothing they let go of stays');
-    ok(`a home reacted (${beats}) and came to rest, leaving nothing behind`);
+    ok(`a home reacted (${beats}) and came to rest in ${settling.ms} ms, leaving nothing behind`);
     assert.deepEqual([...live.errors, ...test.errors], []);
     await Promise.all([live.context.close(), test.context.close()]);
   }

@@ -618,10 +618,19 @@ try {
         await p.waitForTimeout(150);
       }
       check(`[${tag}] five more visits still leave exactly one canvas`, (await p.locator('.planet-canvas').count()) === 1);
-      // Starting a game frees it.
+      // THE GLOBE WAITS BEHIND PLAY, FROZEN, AND IS FREED ONCE IT HAS LANDED (the owner's "one unbroken
+      // camera", 2026-12-22, on /test: it used to be freed 650 ms after PLAY opened, and the live
+      // address still does that). It draws nothing while it waits; the match it lands on frees it.
       await p.locator('#menu-play').click();
-      await p.waitForTimeout(1800); // 650ms requested fade plus completion headroom
-      check(`[${tag}] leaving the menu for PLAY frees the planet after its 650ms fade`, (await planet(p)) === null && (await p.locator('.planet-canvas').count()) === 0);
+      await p.waitForTimeout(1800); // the screen change's own 650 ms and headroom
+      const parked = await planet(p);
+      await p.waitForTimeout(1000);
+      const later = await planet(p);
+      check(`[${tag}] behind PLAY the same one globe waits and draws nothing`, !!parked && later?.frames === parked.frames && !later.pendingFrame && (await p.locator('.planet-canvas').count()) === 1, `frames ${parked?.frames}->${later?.frames}`);
+      await p.locator('#menu-new').click();
+      await p.locator('#levels .difficulty-tile').first().click();
+      const freed = await p.waitForFunction(() => (window as unknown as { __severgrow: { planet: () => unknown } }).__severgrow.planet() === null && document.querySelectorAll('.planet-canvas').length === 0, undefined, { timeout: 20000 }).then(() => true, () => false);
+      check(`[${tag}] the match it lands on frees it`, freed);
     }
     await context.close();
   }
