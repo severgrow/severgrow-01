@@ -209,7 +209,7 @@ export const ONLINE = Object.freeze({
   /** the invitation card's quiet dismiss key (uppercase sibling of worldInviteOpen) */
   worldInviteLater: 'LATER',
   /** one line under the balance on the Seeds invitation card */
-  worldInviteBody: 'Your place in the world is waiting.',
+  worldInviteBody: 'Grow your first tile on the Planet.',
   playWithFriend: 'Play with a friend',
   findOpponent: 'Find opponent',
   // No baked-in dots: the UI appends the SHARED animated ellipsis (web/src/online/live/wait-dots.ts).
@@ -1500,7 +1500,7 @@ export const ACCOUNT = Object.freeze({
   welcomeBody: 'Sign in to keep your online matches safe and pick them up on any phone or computer.',
   /** Quiet optional line after a guest clears a level (or a first claim). Dismissible, once. */
   keepProgressTitle: 'Keep your progress',
-  keepProgressBody: 'Sign in to keep campaign progress on every device.',
+  keepProgressBody: 'Sign in to save your levels and grow tiles on the Planet.',
   keepProgressYes: 'Sign in',
   keepProgressDismiss: 'Not now',
   privacy: 'Privacy',
