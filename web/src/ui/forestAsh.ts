@@ -123,6 +123,9 @@ import bg_cinder_ground from '../assets/forest-ash/bg-cinder-ground.webp?url';
 import bg_clay_ground from '../assets/forest-ash/bg-clay-ground.webp?url';
 import bg_slate_ground from '../assets/forest-ash/bg-slate-ground.webp?url';
 
+import { DEPTH_ON } from './depth/pieces.js';
+import { landPlace, landTiles } from './depth/land.js';
+
 export type { SpillDir };
 export type FaSprite = ForestAshSprite & { url: string; name: ForestAshName };
 
@@ -167,8 +170,17 @@ export const TERRITORIES: Record<TerritoryId, { tiles: readonly FaSprite[]; home
   void: set('void', [void1, void2, void3, void4, void5, void6, void7, void8, void9], 'home-void', home_void),
 };
 
+/**
+ * With depth (/test only) a skin's grounds are one continuous painting, cut into the same nine tiles
+ * (ui/depth/land.ts). What a tile reaches over its edge is what its painted original does.
+ */
+const LAND: Record<TerritoryId, readonly FaSprite[]> | null = DEPTH_ON
+  ? Object.fromEntries(TERRITORY_IDS.map((id) => [id, landTiles(id).map(({ of, ...at }) => ({ ...TERRITORIES[id].tiles[of - 1]!, ...at }))])) as unknown as Record<TerritoryId, readonly FaSprite[]>
+  : null;
+const groundsOf = (id: TerritoryId): readonly FaSprite[] => LAND?.[id] ?? TERRITORIES[id].tiles;
+
 /** Every picture one territory set draws: the nine grounds and its home. */
-export const faSetUrls = (id: TerritoryId): readonly string[] => [...TERRITORIES[id].tiles.map((s) => s.url), TERRITORIES[id].home.url];
+export const faSetUrls = (id: TerritoryId): readonly string[] => [...groundsOf(id).map((s) => s.url), TERRITORIES[id].home.url];
 
 /**
  * The colour under each set's art: it shows at a sprite's softened corners, under a picture still
@@ -247,7 +259,7 @@ export const faGroundUrl = (): string | null => BACKGROUNDS.find((b) => b.id ===
 
 /** The pictures the default board draws (the preload list). Other sets load when chosen. */
 export const FA_ALL_URLS: readonly string[] = [
-  ...FA_FOREST.map((s) => s.url), ...FA_ASH.map((s) => s.url), ...FA_HOMES.map((s) => s.url),
+  ...groundsOf('forest').map((s) => s.url), ...groundsOf('ash').map((s) => s.url), ...FA_HOMES.map((s) => s.url),
   ...FA_ROCKS.map((s) => s.url), FA_GOLD_ATLAS,
 ];
 
@@ -304,6 +316,7 @@ export const ROCK_ART_SCALE = 0.88;
 export const faTileSprite = (v: FaVariants, key: string, owner: 0 | 1, root: boolean, pair: readonly [TerritoryId, TerritoryId] = sides): FaSprite => {
   const t = TERRITORIES[pair[owner]];
   if (root) return t.home;
+  if (LAND) return LAND[pair[owner]][landPlace(key)]!;
   return t.tiles[v.tile.get(key) ?? 0]!;
 };
 export const faRockSprite = (v: FaVariants, key: string): FaSprite => FA_ROCKS[v.rock.get(key) ?? 0]!;

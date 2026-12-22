@@ -143,7 +143,8 @@ export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { re
     if (!base) return null;
     const key = `${base.x},${base.y},${base.w},${base.h}`;
     if (drawnFor === key && drawnRect) return drawnRect;
-    const rim = svg.querySelector<SVGGraphicsElement>('.planet-turn-line');
+    // The outline itself, not the turn light: with depth that light lies on the slab's near side only.
+    const rim = svg.querySelector<SVGGraphicsElement>('.planet-outline');
     let r: Rect = base;
     try {
       const bb = rim?.getBBox();

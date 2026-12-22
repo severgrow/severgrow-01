@@ -513,7 +513,7 @@ export class BoardView {
     const rim=outlinePath(edges,Math.max(.15,getPixelGrid()*1.5));
     // Painted feathering stays cheap when the board's parent rises/scales. No filter re-raster
     // on that moving ancestor, and no softening of tile art or digits (VISUAL-CONVENTIONS.md).
-    el('path',{d:rim,transform:'translate(0 6)',class:'planet-shadow-far',stroke:'#000','stroke-opacity':.04,'stroke-width':4,'stroke-linejoin':'round'},shadow);
+    el('path',{d:rim,transform:'translate(0 6)',class:'planet-shadow-far planet-outline',stroke:'#000','stroke-opacity':.04,'stroke-width':4,'stroke-linejoin':'round'},shadow);
     el('path',{d:rim,transform:'translate(0 2)',class:'planet-shadow-near',stroke:'#000','stroke-opacity':.08,'stroke-width':2,'stroke-linejoin':'round'},shadow);
     const glow=el('g',{class:'planet-turn-glow',fill:'none','stroke-linejoin':'round'},shadow);
     for(const [width,opacity] of [[8,.12],[5,.35],[3,.5]])el('path',{d:rim,'stroke-width':width!,'opacity':opacity!},glow);

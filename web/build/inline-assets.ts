@@ -18,6 +18,6 @@ export const inlineAsset = (filePath: string, channel: string | undefined): bool
   // were files. No menu shows them; the board asks for all of them together when it needs them.
   if (filePath.includes(`${sep}forest-ash${sep}`)) return false;
   // The thick board's pieces and the cards' foil: the same, asked for when a match opens.
-  if (filePath.includes(`${sep}depth${sep}`) || filePath.includes(`${sep}card-foil${sep}`)) return false;
+  if (filePath.includes(`${sep}depth${sep}`) || filePath.includes(`${sep}card-foil${sep}`) || filePath.includes(`${sep}land${sep}`)) return false;
   return undefined;
 };
