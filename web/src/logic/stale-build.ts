@@ -48,19 +48,25 @@ export const reloadUnlessLeaving = (win: Window, go: () => void, grace = LEAVE_G
     done = true;
     win.clearTimeout(timer);
     win.removeEventListener('pagehide', onHide);
+    win.removeEventListener('futasaku:leaving', onHide);
     win.removeEventListener('pageshow', onShow);
     go();
   };
   const onHide = () => { left = true; };
   const onShow = (event: Event) => { if (left && (event as PageTransitionEvent).persisted) finish(); };
   win.addEventListener('pagehide', onHide);
+  win.addEventListener('futasaku:leaving', onHide);
   win.addEventListener('pageshow', onShow);
   const timer = win.setTimeout(() => { if (!left) finish(); }, grace);
 };
 
+/** The trip to Google is under way (accounts/leaving.ts): a load that fails now was cancelled by it. */
+export const leavingOnPurpose = (doc: Document | undefined): boolean => !!doc?.documentElement?.hasAttribute?.('data-leaving');
+
 /** Listen for a stale build's failed lazy load and recover by reloading once. */
 export const installStaleBuildReload = (win: Window = window): void => {
   win.addEventListener('vite:preloadError', (event) => {
+    if (leavingOnPurpose(win.document)) return;
     let store: SessionLike | null = null;
     try { store = win.sessionStorage; } catch { store = null; }
     if (!shouldReloadForStaleBuild(store, Date.now())) return;

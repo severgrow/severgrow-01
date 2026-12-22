@@ -50,6 +50,8 @@
           history.replaceState(null, '', u.pathname + u.search + u.hash);
         }
         function recover() {
+          // The trip to Google is under way (accounts/leaving.ts): what fails now was cancelled by it.
+          if (document.documentElement.hasAttribute('data-leaving')) return;
           try {
             if (get.call(sessionStorage, key)) return;
             set.call(sessionStorage, key, '1');
@@ -62,6 +64,7 @@
           // back-forward cache recovers then.
           var left = false;
           window.addEventListener('pagehide', function () { left = true; });
+          window.addEventListener('futasaku:leaving', function () { left = true; });
           window.addEventListener('pageshow', function (e) { if (left && e.persisted) location.replace(r.href); });
           setTimeout(function () { if (!left) location.replace(r.href); }, 600);
         }

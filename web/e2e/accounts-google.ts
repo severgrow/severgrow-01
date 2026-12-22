@@ -292,8 +292,16 @@ try {
     const page = await context.newPage();
     fake.nextUser = 'homescreen-alice';
     const navigations: string[] = [];
+    // Every step of the trip, printed only when it fails: which page was asked for, answered, dropped, left.
+    const trace: string[] = [], from = Date.now();
+    const note = (what: string, address = '') => trace.push(`${Date.now() - from} ${what} ${address.replace(/[?].*/, (q) => q.slice(0, 12))}`.trim());
+    page.on('response', (response) => { if (response.request().isNavigationRequest()) note(`answered ${response.status()}`, response.url()); });
+    page.on('requestfailed', (request) => { if (request.isNavigationRequest()) note(`dropped (${request.failure()?.errorText ?? ''})`, request.url()); });
+    page.on('framenavigated', (frame) => note('arrived', frame.url()));
+    page.on('pageerror', (error) => note(`error ${String(error).slice(0, 120)}`));
     page.on('request', (request) => {
       if (!request.isNavigationRequest()) return;
+      note('asked', request.url());
       const url = new URL(request.url());
       if (url.pathname === '/auth/v1/authorize' || url.searchParams.has('code')) navigations.push(url.pathname);
     });
@@ -307,7 +315,7 @@ try {
     // The SAME identity shape any browser sign-in writes: token, player id, name, kind.
     const me = signed ? await identity(page) : null;
     check('Home Screen app: signed in, in the app itself', signed && me !== null && me.token.length > 0 &&
-      me.playerId.length > 0 && typeof me.displayName === 'string', me ? `${me.playerId} · ${me.kind}` : 'no identity');
+      me.playerId.length > 0 && typeof me.displayName === 'string', me ? `${me.playerId} · ${me.kind}` : `no identity; ${trace.join(' | ')} | now ${String(await page.evaluate('location.pathname + " " + document.readyState + " leaving=" + document.documentElement.hasAttribute("data-leaving") + " return=" + document.documentElement.dataset.googleReturn').catch(String))}`);
     check('Home Screen app: the callback did not leave ?code= in the address', !((await page.evaluate('location.search')) as string).includes('code'));
     check('Home Screen app: the menu key names the player, not SIGN IN', await waitFor(async () => {
       const key = page.locator('#menu-login');
@@ -369,6 +377,25 @@ try {
     await d.page.click('[data-acct="welcome-google"]');
     const signed = await waitFor(async () => { try { return (await identity(d.page))?.kind === 'account'; } catch { return false; } }, 20_000);
     check('first try (the trip to Google is dropped): signed in without a second tap', signed, `${trips} trips`);
+    await d.context.close();
+  }
+  //   (d) Google is slow to answer, and the browser reports the loads it cancelled on the way out as failed: the
+  //       stale-build rescue must not reload the page over the trip.
+  {
+    const d = await device(browser);
+    await openMenuEntry(d.page, 'menu-online');
+    await waitFor(() => d.page.locator('#acct-welcome').isVisible());
+    fake.nextUser = 'slow-google';
+    let trips = 0, reloads = 0;
+    d.page.on('request', (r) => { if (r.isNavigationRequest() && r.url().includes('_fresh=')) reloads += 1; });
+    await d.page.route('**/auth/v1/authorize**', async (route) => { trips += 1; await new Promise((r) => setTimeout(r, 2500)); await route.continue().catch(() => undefined); });
+    await d.page.evaluate(() => {
+      const key = document.querySelector<HTMLElement>('[data-acct="welcome-google"]')!;
+      key.click();
+      setTimeout(() => window.dispatchEvent(new Event('vite:preloadError', { cancelable: true })), 300);
+    });
+    const signed = await waitFor(async () => { try { return (await identity(d.page))?.kind === 'account'; } catch { return false; } }, 20_000);
+    check('first try (Google is slow and a cancelled load is reported): signed in without a second tap', signed && reloads === 0, `${trips} trips, ${reloads} reloads`);
     await d.context.close();
   }
   // SIGN IN TO GROW comes back to the Planet, not to the menu (the new player's walk, 2026-12-22).

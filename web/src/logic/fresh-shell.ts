@@ -27,7 +27,7 @@
 //
 // `web/tests/fresh-shell.test.ts` covers the fingerprinting, the guards and the decision.
 
-import { STALE_RELOAD_KEY, STALE_RELOAD_WINDOW_MS } from './stale-build.js';
+import { STALE_RELOAD_KEY, STALE_RELOAD_WINDOW_MS, leavingOnPurpose } from './stale-build.js';
 
 /** `assets/<file>.js` out of a script address (`./assets/…`, `/test/assets/…` or a full URL). */
 const assetFile = (src: string): string | null => {
@@ -117,7 +117,8 @@ export const reloadOntoEntry = (deployed: string | null, deps: FreshShellDeps = 
   const running = runningEntry(doc);
   if (!running || deployed === running) return null;
   // Never over a game, a sheet or a tutorial: the player is in the middle of something.
-  if (!onMenu(doc)) return null;
+  // Nor over the trip to Google (accounts/leaving.ts).
+  if (!onMenu(doc) || leavingOnPurpose(doc)) return null;
 
   // Never twice inside the window: a deploy that somehow keeps disagreeing must not spin.
   let store: Storage | null = null;

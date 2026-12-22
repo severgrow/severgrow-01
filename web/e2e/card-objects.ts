@@ -64,7 +64,22 @@ const solid = async (width: number, height: number) => {
   await page.evaluate(() => { document.documentElement.classList.remove('idle-urgency'); document.documentElement.dataset.step = 'opp'; document.getElementById('hand')!.classList.add('waiting'); });
   await page.waitForTimeout(300);
   assert.equal(await seeThrough(page, 200), 1, `${name}: the opponent's turn`);
-  assert.ok(await page.evaluate(() => /0\.5[0-9]*\)$/.test(getComputedStyle(document.querySelector('#hand .card-light')!).backgroundColor)), `${name}: in shade`);
+  // The opponent's turn is only posed here: any redraw of the hand (hand.ts, `waiting` follows whose turn it
+  // really is) puts it back to mine. So the pose is held while the shade is read.
+  const shade = await page.evaluate(() => new Promise<string>((done) => {
+    const until = performance.now() + 3000;
+    const look = () => {
+      const hand = document.getElementById('hand')!;
+      const posed = hand.classList.contains('waiting');
+      const colour = getComputedStyle(hand.querySelector('.card-light')!).backgroundColor;
+      if (/0\.52\d*\)$/.test(colour)) return done('in shade');
+      if (performance.now() > until) return done(`${colour}, pose ${posed ? 'held' : 'taken away'}`);
+      document.documentElement.dataset.step = 'opp'; hand.classList.add('waiting');
+      requestAnimationFrame(look);
+    };
+    look();
+  }));
+  assert.equal(shade, 'in shade', `${name}: in shade`);
   ok(`${name}: a card is solid at every step, and steps back into shade`);
   assert.deepEqual(errors, []);
   await context.close();

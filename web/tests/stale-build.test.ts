@@ -76,6 +76,15 @@ describe('a failed load while the page is being left does not take the navigatio
     expect(reloads).toBe(0);
   });
 
+  it('nor does a load that failed just before the trip to Google started', async () => {
+    const { reloadUnlessLeaving } = await import('../src/logic/stale-build.js');
+    const w = fakeWindow(); let reloads = 0;
+    reloadUnlessLeaving(w as unknown as Window, () => { reloads++; });
+    w.fire('futasaku:leaving');
+    w.tick();
+    expect(reloads).toBe(0);
+  });
+
   it('a left page brought back from the back-forward cache recovers then, once', async () => {
     const { reloadUnlessLeaving } = await import('../src/logic/stale-build.js');
     const w = fakeWindow(); let reloads = 0;
@@ -99,6 +108,8 @@ describe('a failed load while the page is being left does not take the navigatio
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     const recover = html.slice(html.indexOf('function recover()'), html.indexOf("window.addEventListener('error'"));
     expect(recover).toMatch(/addEventListener\('pagehide', function \(\) \{ left = true; \}\)/);
+    expect(recover).toMatch(/hasAttribute\('data-leaving'\)\) return;/);
+    expect(recover).toMatch(/addEventListener\('futasaku:leaving', function \(\) \{ left = true; \}\)/);
     expect(recover).toMatch(/addEventListener\('pageshow', function \(e\) \{ if \(left && e\.persisted\) location\.replace\(r\.href\); \}\)/);
     expect(recover).toMatch(new RegExp(`setTimeout\\(function \\(\\) \\{ if \\(!left\\) location\\.replace\\(r\\.href\\); \\}, ${LEAVE_GRACE_MS}\\)`));
     expect(recover).not.toMatch(/^\s*location\.replace\(r\.href\);/m);
