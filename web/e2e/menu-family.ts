@@ -27,6 +27,9 @@ const SCREENS: Record<string, { root: string; taps: string[] }> = {
   settings: { root: '#sheet-settings', taps: ['#menu-settings'] },
   experimental: { root: '#experimental', taps: ['#menu-play', '#menu-experimental'] },
   tutorial: { root: '#sheet-tutorial', taps: ['#menu-settings', '#settings-tutorial'] },
+  report: { root: '#fb-report', taps: ['#menu-beta button'] },
+  'sign in': { root: '#acct-email', taps: ['#menu-login'] },
+  welcome: { root: '#acct-welcome', taps: ['#menu-play', '#menu-online'] },
   planet: { root: '#online-world-screen', taps: ['#menu-world'] },
 };
 try {
@@ -41,9 +44,20 @@ try {
         localStorage.setItem(`${ns}severgrow.settings.v1`, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, vibration: false, reduceMotion: true }));
     });
     const seen: Record<string, Look> = {};
+    // The account windows exist only once the account service has answered; a stand-in says email works.
+    // Only for them: a visitor with accounts meets the welcome before PLAY ONLINE.
+    const json = (body: unknown) => ({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify(body) });
     for (const [name, screen] of Object.entries(SCREENS)) {
+      const account = name === 'sign in' || name === 'welcome';
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      if (account) {
+        await page.route('**/v1/auth/methods*', (r) => r.fulfill(json({ ok: true, email: true })));
+        await page.route('**/auth/v1/settings*', (r) => r.fulfill(json({ external: { email: true, google: false } })));
+      }
       await page.goto(`${fixture.origin}/test/`);
       await page.waitForFunction('window.__severgrow?.ready?.()');
+      // A build without accounts has no sign-in window at all.
+      if (account) await page.waitForFunction(() => document.body.classList.contains('acct-on'));
       for (const tap of screen.taps) await page.locator(tap).click();
       await page.locator(screen.root).waitFor({ state: 'visible' });
       await page.waitForTimeout(500);

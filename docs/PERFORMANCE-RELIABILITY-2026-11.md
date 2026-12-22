@@ -3394,6 +3394,8 @@ it passes and left at that.
 | `planet-matte` at 1440 (4 runs, last 19 Dec) | the star backdrop standing still when it should slide | not known; not reproduced in 61 local runs. Candidates: a lost graphics context on the runner | the backdrop's test snapshot now names why it stands still (`still`), and the suite prints it with the layers and veils: the next failure names its cause |
 | `accounts-google` on the iPhone engine (1 run on GitHub, 1 here, 21 Dec) | a tap on Continue with Google that led nowhere: no hand-over at all | the iPhone engine dropped the page it was opening ("WebKit encountered an internal error"; caught 1 time in 90 repeats) and the game waited for ever on a dead key reading "Opening Google…". The drop is the engine's; the dead key was **a fault of the game** | still here after 5 s, it opens Google once more; after 12 s the key comes back with a plain line; Back from Google frees it too (`accounts/leaving.ts`). Found on the way: a browser that wrongly calls itself offline was refused without asking; now one short request to our server decides (`accounts/reachable.ts`) |
 | `desktop-input-ios`, `match-chat`, `menu-profile`, `pwa-viewport-layout`, `futa04-critical`, `futa04-information` | one failure each, 14-18 Dec | each traced at the time to a cause since fixed (hover on the pause key, a chat line sent on the sender's own turn, a broken run, reference pictures re-blessed) | no failure since its fix |
+| `beta-feedback`, `activity-count` (here only, 22 Dec) | "the report reaches the server", "one batch reaches the server" | the way it was run: in a network of its own with no way out, the browser says it is offline and the game rightly keeps the report or the batch for later | run on the normal network; both pass |
+| `notch-clearance` (here, 22 Dec, before it was published) | Report a problem, filled past the screen, put its cross under the corner wordmark | **a fault of the new shared window**: it was capped by the notch, not by the mark | fixed the same day in `ui/window-head.ts`: a tall window keeps below the mark |
 | `online-soak-teardown`, `cold-start-slow` | one failure each (heap guard; 3,096 ms against 2,500) | a single slow run; not repeated | left as measured; a second failure re-opens it |
 | `cold-start-slow` (20 Dec, the test line) | "after 12 s on the main menu: planet took 2066 ms (limit 1500 ms)" | **a real slowdown, not a slow run**: the globe built its third program at the Planet tap and the page waited for the graphics system, four times longer once the Planet's doorway animated at the same instant (section above) | fixed 20 Dec: the program is built and collected on the menu; the check also counts waits on the graphics system after the tap (0) |
 | `doorways` at 1440 (1 run here, 20 Dec) | "Settings: it grows out of the key that was pressed (key 720.0, 730.5; still point 720.0, 747.0)" | the check, again: the menu coming back from PLAY grows from 0.94 of its size, the browser drew no frame for 150 ms, and three equal reads of the Settings key caught it at its small first frame, 16.5 px high. The grow itself started from the right place | fixed 20 Dec: `settledBox` first waits out, by its own clock, every arrival on the key and on whatever holds it |
@@ -3577,3 +3579,42 @@ Bloom 133-200 | 183-217, finish 167-417 | 183-267 ms. Level, within one machine'
 
 `futa04-board-turn-polish` (by hand, in no workflow) fails before and after this work alike: it looks for
 a glow filter that was removed earlier.
+
+## 2026-12-22 (evening): the flight, the win scene, solid cards, edge light and one land (test path only, measured)
+
+`motion-cost` at `/test/`, 390x844, CPU x4, what `/test/` serves today (10a1f5e2) | all of this week's
+work, three runs turn about on a quiet machine, main-thread ms:
+
+| move | before | after |
+| --- | --- | --- |
+| Blast | 1802, 1808, 1509 | 1648, 1702, 1586 |
+| Bomb | 1778, 1575, 1627 | 1768, 1915, 1724 |
+| huge Cut | 2025, 2463, 1853 | 2259, 2144, 2120 |
+| Bloom | 1030, 1055, 932 | 937, 1035, 879 |
+| finish | 3394, 3406, 3019 | 4703, 4459, 4452 |
+
+Longest frame, before | after: Blast 167-283 | 183-200, Bomb 100-133 | 100-133, huge Cut 150-217 |
+150-233, Bloom 133-200 | 133-150, finish 250-317 | 317-350 ms. The four moves are level.
+
+**The finish costs more, and that is the win scene.** It is a new 1.1 s picture between the last tile and
+the card, so the window measured is 8.0 s instead of 6.9 s. Of the extra ~1,250 ms (at x4), 160 ms is
+script (the canvas painter); the rest is the match's own resting cost over 1.1 more seconds and the
+software canvas of this machine. The 95th percentile frame is 50 ms, against 50-67 before: the scene
+drops no frame the old finish kept. Every look of the land is put together once and then copied; the
+canvas is painted only while land is arriving and rests as one still picture. A tap or a key ends it.
+
+`performance-lifecycle` with `ROUTE=/test/` (new: the suite could only open the live address, where this
+work is off), CPU x4, before | after, task ms per second:
+
+| window | 390 | 1440 |
+| --- | --- | --- |
+| menu asleep | 3.0 \| 5.6, 0 frames | 2.3 \| 3.4, 0 frames |
+| page left, hidden | 3.4, 69.0 \| 3.3, 53.8 | 3.1, 84.4 \| 1.7, 98.1 |
+| the Planet at rest | 10.7, 11.1 \| 8.8, 8.7, 0 frames | 1137, 1143 \| 1064, 1082 (7 \| 9 frames: software graphics still settling) |
+| the Planet with 3,000 tiles | 11.8, 12.5 \| 10.4, 49.5, 0 frames | 1078, 1160 \| 1057, 1042 |
+| ten trips Planet and back | 996 \| 999 | 1000 \| 1010 |
+| resting board, first and second window | 44.8, 10.5 \| 37.8, 11.6, 0 frames | 6.4, 9.8 \| **511.9**, 11.0 |
+
+The one high reading is the desktop window's own globe: it used to be built before the board was shown,
+and now opens after the landing, so its nine frames fall inside the first four seconds of a match on a
+computer. Then it rests: the second window requests no frame. The same work, later; nothing new at rest.

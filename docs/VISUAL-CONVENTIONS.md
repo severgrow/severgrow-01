@@ -151,6 +151,10 @@ anywhere else) - id remove and not add in new windoows iin future"*.
   `--window-title`, in normal case, on its window's centre line. A grid of tiles fills its rows. A
   two-way selector is made of the slide switch's own slot and cap. `web/e2e/menu-family.ts` measures
   it at 320, 390 and 1440 on both engines: a new menu joins its list.
+- **One window head (2026-12-22).** A new window takes its title, its cross and its keys from
+  `web/src/ui/window-head.ts` (`windowCss`, `windowHead`): title in the middle in normal case, the cross
+  on the right, glass keys at the menu key's height, the page behind veiled (`.scrim`), and never under
+  the corner mark. A window that must be answered has no cross. Google's own key keeps its brand look.
 - **One name per place (2026-12-22).** A window's title is the word on the key that opens it: Duels,
   Medals, Skins, Ranking. Every window closes from a cross in its top right corner, and its one action
   is a full-width glass key. A chosen tile has one mark, never a frame round a frame.

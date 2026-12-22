@@ -298,7 +298,7 @@ jobs:
           name: dist-${{ matrix.artifact }}
           path: web/dist
       - name: Build the isolated login-enabled fixture
-        if: startsWith(matrix.suite, 'planet-login') || startsWith(matrix.suite, 'practice-streaks')
+        if: startsWith(matrix.suite, 'planet-login') || startsWith(matrix.suite, 'practice-streaks') || startsWith(matrix.suite, 'menu-family')
         run: >
           CHANNEL=futa05
           VITE_DUEL_API_URL=http://127.0.0.1:65530/functions/v1/duel

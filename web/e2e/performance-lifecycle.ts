@@ -13,6 +13,8 @@ import {WORLD_VERSION,seenWorld} from '../../server/src/world.js';
 const out=process.env.OUT??'/tmp/futasaku-performance-baseline.json';
 const samples=Math.max(1,Number(process.env.RUNS??3));
 const ms=Number(process.env.SAMPLE_MS??4000);
+// ROUTE=/test/ measures what only the test path shows (the board with depth, the flight, the cards).
+const route=process.env.ROUTE??'/';
 const cpu=Number(process.env.CPU??4);
 // VIEWPORTS='1440x900@2,2560x1440@1,3840x2160@1' measures those sizes instead, with a mouse and no
 // touch: the computer layout (desktop pass D7, 2026-12-16). Unset: the two recorded sizes below.
@@ -39,11 +41,11 @@ try{
   heavy=false;
   const context=await browser.newContext({viewport,deviceScaleFactor:dpr,hasTouch:!mouse,isMobile:!mouse&&viewport.width<900});
   await context.addInitScript({content:ACTIVITY_PROBE});
-  await context.addInitScript(({playerId,cached})=>{
-   localStorage.setItem('futa05:severgrow.settings.v1',JSON.stringify({soundOn:false,soundChosenAt:4102444800000,music:false,reduceMotion:false}));
-   localStorage.setItem('futa05:severgrow.duel.identity.v1',JSON.stringify({token:'local-performance-only',playerId,displayName:'Cedar',kind:'guest'}));
-   if(!localStorage.getItem('futa05:futasaku.world.last.v1'))localStorage.setItem('futa05:futasaku.world.last.v1',JSON.stringify(cached));
-  },{playerId,cached:world()});
+  await context.addInitScript(({playerId,cached,ns})=>{
+   localStorage.setItem(ns+'severgrow.settings.v1',JSON.stringify({soundOn:false,soundChosenAt:4102444800000,music:false,reduceMotion:false}));
+   localStorage.setItem(ns+'severgrow.duel.identity.v1',JSON.stringify({token:'local-performance-only',playerId,displayName:'Cedar',kind:'guest'}));
+   if(!localStorage.getItem(ns+'futasaku.world.last.v1'))localStorage.setItem(ns+'futasaku.world.last.v1',JSON.stringify(cached));
+  },{playerId,cached:world(),ns:route==='/'?'futa05:':'futa05-test:'});
   const p=await context.newPage();p.setDefaultTimeout(90000);let requests=0;p.on('request',r=>{if(r.url().includes('/v1/'))requests++;});const errors:string[]=[];p.on('pageerror',e=>errors.push(e.message));
   await p.route(/\/v1\/world(\?|$)/,r=>r.fulfill({json:{ok:true,world:world()},headers:{'access-control-allow-origin':'*'}}));
   await p.route('**/v1/world/challenges*',r=>r.fulfill({json:{ok:true,serverNow:Date.now(),incoming:[],outgoing:[]},headers:{'access-control-allow-origin':'*'}}));
@@ -61,7 +63,7 @@ try{
     planet:await p.evaluate('(()=>{const s=window.__severgrow.planet();return s?{frames:s.frames,bytes:s.bytes,mode:s.mode,pendingFrame:s.pendingFrame,frame:s.frame,crop:s.crop}:null})()')};
    rows.push(row);console.log(JSON.stringify(row));writeFileSync(out,JSON.stringify({baseline:'79ca4f32',label:process.env.LABEL??'baseline',units:'Durations: ms/s. Counts: per second. Submitted pixel bounds are not measured GPU fragment counts.',conditions:'Chromium, software GPU; CPU slowdown; DPR3 capped by product at2. rAF gaps are application callbacks, not display frame times.',rows},null,2));
   };
-  await p.goto(fixture.origin);await p.waitForFunction('window.__severgrow?.ready() && window.__severgrow.planet()?.frames>0',{},{timeout:60000});await p.waitForTimeout(2000);
+  await p.goto(fixture.origin+route);await p.waitForFunction('window.__severgrow?.ready() && window.__severgrow.planet()?.frames>0',{},{timeout:60000});await p.waitForTimeout(2000);
   assert.equal(await p.evaluate('window.__severgrow.settings().sound'),false,'silent lifecycle fixture');
   for(let i=0;i<samples;i++)await measure('menu-drift');
   await p.locator('#menu-world').click();await p.waitForTimeout(1800);

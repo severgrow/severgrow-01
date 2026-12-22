@@ -119,10 +119,11 @@ export const mountKeepProgress = (hooks: KeepProgressHooks): KeepProgressControl
   actions.className = 'keep-progress-actions';
   const yes = document.createElement('button');
   yes.type = 'button';
-  yes.className = 'primary';
+  yes.className = 'btn primary';
   yes.textContent = ACCOUNT.keepProgressYes;
   const no = document.createElement('button');
   no.type = 'button';
+  no.className = 'btn';
   no.textContent = ACCOUNT.keepProgressDismiss;
   actions.append(yes, no);
   const card = document.createElement('div');
