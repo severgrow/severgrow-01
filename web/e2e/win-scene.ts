@@ -34,7 +34,7 @@ const browser = WEBKIT ? await webkit.launch() : await chromium.launch({
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 type Hook = { ready(): boolean; busy(): boolean; state(): State; legal(): Array<{ t: string; coord?: { q: number; r: number } }>; playFor(a: unknown, p: number): boolean };
-declare global { interface Window { __severgrow: Hook; __scenes: number[]; __frames: number } }
+declare global { interface Window { __severgrow: Hook; __scenes: number[]; __cardUp: boolean[]; __frames: number } }
 
 const open = async (route: string, save: unknown, o: { still?: boolean; width?: number; height?: number } = {}) => {
   const width = o.width ?? 390, height = o.height ?? 844, phone = width < 700;
@@ -52,8 +52,9 @@ const open = async (route: string, save: unknown, o: { still?: boolean; width?: 
     }
     // when a scene came and went, whatever else the page was doing
     window.__scenes = [];
+    window.__cardUp = []; // was the card already up at that moment? Read then: asked later, a slow machine answers for the end of the scene
     new MutationObserver((list) => {
-      for (const m of list) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.classList.contains('win-scene')) window.__scenes.push(performance.now());
+      for (const m of list) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.classList.contains('win-scene')) { window.__scenes.push(performance.now()); window.__cardUp.push(!document.querySelector<HTMLElement>('#gameover')!.hidden); }
     }).observe(document, { childList: true, subtree: true });
     // every call that paints a canvas inside a scene
     window.__frames = 0;
@@ -78,7 +79,7 @@ const untouched = async (width: number, height: number) => {
   const { context, page, errors } = await open('/test/', WIN, { width, height });
   await win(page);
   await page.waitForSelector('.win-scene', { timeout: 20_000 });
-  assert.equal(await page.evaluate(() => document.querySelector<HTMLElement>('#gameover')!.hidden), true, `${name}: the numbers come after`);
+  assert.deepEqual(await page.evaluate(() => window.__cardUp), [false], `${name}: the numbers come after`);
   await card(page);
   const land = await page.evaluate(() => {
     const c = document.querySelector<HTMLCanvasElement>('.win-scene canvas')!, g = c.getContext('2d')!;
