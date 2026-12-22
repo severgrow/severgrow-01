@@ -71,6 +71,21 @@ describe('the pictures', () => {
   });
 });
 
+// OWNER CHANGED THE RULE (2026-12-22, later the same day): "the black thin frames around tiles now look
+// off ... so the tiles are connected with no visible line between". The painted fold between tiles and
+// the dark outline round a land are both gone wherever the board has thickness.
+describe('no line between tiles', () => {
+  const read = (path: string) => readFileSync(join(__dirname, path), 'utf8');
+  it('nothing darkens a border when the pictures are made', () => {
+    const script = read('../../scripts/build-land.py');
+    expect(script).not.toMatch(/CREASE|fold =/);
+  });
+  it('the thick board draws no outline round a land; the flat one keeps its own', () => {
+    const src = read('../src/ui/defaultArtBoard.ts');
+    expect(src).toMatch(/protected override drawTerritoryContour\([^)]*\) \{\s*if \(!this\.depth\) super\.drawTerritoryContour\(board\);\s*\}/);
+  });
+});
+
 it('the board, the replay and the winning scene all take it from the one tile chooser', () => {
   const src = readFileSync(join(__dirname, '../src/ui/forestAsh.ts'), 'utf8');
   expect(src).toContain('if (LAND) return LAND[pair[owner]][landPlace(key)]!;');

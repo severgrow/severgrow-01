@@ -34,19 +34,27 @@ S, SQ3, R = 30.0, math.sqrt(3), 144
 U = R / S
 SETS = ["forest", "ash", "water", "toxic", "cap", "dune", "sakura", "void"]
 W, H, SHIFT = round(4.5 * R), round(3 * SQ3 * R), round(1.5 * SQ3 * R)   # the patch, and how far its next copy to the right drops
-BAND = {"forest": 2.6}      # how deep into each tile the repainted band reaches, in board units (2 unless its painted rim is wider)
+BAND = {"forest": 2.8, "dune": 3.4, "sakura": 2.8, "ash": 2.6, "cap": 2.6}      # how deep into each tile the repainted band reaches, in board units (2 unless its painted rim is wider)
 OVER = .75      # a tile is cut this much past its hex, so two of them never show a gap
 # the tiles with nothing but ground on them: the only ones a piece may be taken from
 PLAIN = {"forest": range(1, 10), "ash": [1, 4, 6, 7, 8, 9], "water": range(1, 10), "toxic": [1, 2, 3, 7], "cap": [1, 4, 6, 8, 9],
          "dune": [2, 5, 7, 8, 9], "sakura": [1, 4, 6, 8], "void": [1, 3, 5, 6, 7, 8]}
-# (the forest's own things are as green as its grass, so they are named by where they lie: board units from the centre)
-LIES = {"forest": {3: (-13.5, -12), 4: (-13.5, 12.5), 5: (11, -11), 6: (-11, 10), 7: (-11, -12.5), 8: (13, 12.5), 9: (15.5, -3)}}
+# WHERE THE THINGS LIE (board units from the hex's centre, and how far each reaches). Only these may keep their
+# own paint at a border. A colour alone is not enough: bright sand or a tuft of grass at the rim was taken for a
+# thing, kept, and left a crumb of the old border standing.
+LIES = {
+    "forest": {3: [(-13.5, -12, 10)], 4: [(-13.5, 12.5, 10)], 5: [(11, -11, 12)], 6: [(-11, 10, 11)], 7: [(-11, -12.5, 10)], 8: [(13, 12.5, 11)], 9: [(15.5, -3, 11)]},
+    "ash": {1: [(-14, -18, 5)], 2: [(-3, -17, 20)], 3: [(10, -15, 13)], 4: [(8, 18, 11)], 5: [(10, -13, 9)], 6: [(-3, 18, 17)], 7: [(-10, -16, 12)], 9: [(14, 15, 9)]},
+    "toxic": {4: [(11, -22, 19)], 5: [(12, 8, 11)], 6: [(-15, 15, 20)], 8: [(5, 8, 17)], 9: [(7, 3, 13)]},
+    "cap": {2: [(-7, -27, 20), (-22, -12, 10)], 3: [(9, -12, 13), (18, -8, 9)], 5: [(15, -1, 17), (10, 18, 9)], 6: [(-10, 9, 17)], 7: [(-5, -18, 22), (-20, -6, 10)], 8: [(12, 9, 11), (-3, 16, 10)], 9: [(6, 10, 20), (21, 0, 8), (-10, 18, 9)]},
+    "dune": {1: [(-9, -19, 15), (14, 19, 9)], 3: [(12, -15, 15)], 4: [(10, 18, 13)], 5: [(10, 14, 11)], 6: [(-12, 12, 20)], 7: [(8, 18, 13)], 9: [(9, 14, 17)]},
+    "sakura": {2: [(-7, -21, 17), (-20, -8, 10)], 3: [(11, -13, 12)], 5: [(-7, -24, 14), (15, -1, 17), (12, 18, 12)], 6: [(-11, 10, 14)], 7: [(-9, -20, 17), (-20, -10, 9)], 8: [(12, 10, 13), (-2, 19, 9)], 9: [(0, 12, 17), (17, 0, 10)]},
+}
 # what stands on the ground is told by its colour: how far from the skin's own a thing must be
 THING = {"forest": .30, "ash": .16, "water": 9, "toxic": .34, "cap": .26, "dune": .24, "sakura": .22, "void": 9}
 # how far light may travel to agree with a neighbour (board units): short where the painting has strong lights of its own
 REACH = {"forest": 9, "ash": 10, "water": 2.5, "toxic": 3, "cap": 9, "dune": 9, "sakura": 9, "void": 3}
 FRINGE = {"forest": .10, "cap": .05, "sakura": .06}      # skins whose grass rises over the edge: how bright a blade must be against its ground
-CREASE = {"forest": .20, "ash": .20, "water": .16, "toxic": .20, "cap": .17, "dune": .13, "sakura": .16, "void": .20}
 
 GEO = {m[1]: tuple(map(float, m.groups()[1:])) for m in re.finditer(
     r"'([a-z]+-0\d)': \{ x: (-?[\d.]+), y: (-?[\d.]+), w: ([\d.]+), h: ([\d.]+)", GEOMETRY.read_text())}
@@ -84,7 +92,7 @@ def tile(name):
     oy, ox = round(y * U) + M, round(x * U) + M
     out[oy:oy + a.shape[0], ox:ox + a.shape[1]] = a
     # colour under the soft edge: the nearest solid paint
-    solid = out[..., 3] > .97
+    solid = (out[..., 3] > .97) & ~((np.abs(DEPTH_IN) < .9) & name.startswith("toxic"))      # (its painted rim is a dark line)
     idx = nd.distance_transform_edt(~solid, return_distances=False, return_indices=True)
     out[..., :3] = np.where(solid[..., None], out[..., :3], out[..., :3][tuple(idx)])
     return out
@@ -133,7 +141,7 @@ def order(tiles):
     return best[1]
 
 
-def things_on(art, name):
+def things_on(art, name, of):
     """The flower, the skull, the rock: whatever is not the colour of its ground."""
     if THING[name] > 1: return np.zeros(art.shape[:2], bool)
     low = np.stack([nd.gaussian_filter(art[..., c], 2.0) for c in range(3)], -1)
@@ -145,7 +153,11 @@ def things_on(art, name):
     # (a thin bright line along the rim is grass, not a thing)
     m = nd.binary_opening(off > THING[name] * .55, iterations=9 if name == "forest" else 2) & (DEPTH_IN > -9)
     if name == "forest": m = nd.binary_dilation(m, iterations=8) & (off > THING[name] * .3)
-    return nd.binary_dilation(m, iterations=5)
+    if name == "dune":                                  # a rock is a greyer brown than the sand, never a brighter one
+        top = low.max(-1); m |= nd.binary_opening((top - low.min(-1)) / (top + 1e-3) < .66, iterations=2) & (DEPTH_IN > 0)
+    here = np.zeros(m.shape, bool)
+    for x, y, reach in LIES.get(name, {}).get(of, ()): here |= np.hypot(GX / U - x, GY / U - y) < reach
+    return nd.binary_dilation(m, iterations=5) & (here | (DEPTH_IN > 6))
 
 
 def poisson(img, known, hold=0.0, piece=None):
@@ -203,10 +215,8 @@ def heal(img, known, thing, tiles, plain, seed, name, everywhere=False):
     # every place a whole piece can be taken from
     source = []
     for t in plain:
-        good = (DEPTH_IN > 1.7) & (tiles[t][..., 3] > .97) & ~things_on(tiles[t], name)
-        if t + 1 in LIES.get(name, {}):
-            lx, ly = LIES[name][t + 1]
-            good &= np.hypot(GX / U - lx, GY / U - ly) > 9
+        good = (DEPTH_IN > max(1.7, BAND.get(name, 0) - .3)) & (tiles[t][..., 3] > .97) & ~things_on(tiles[t], name, t + 1)
+        for lx, ly, reach in LIES.get(name, {}).get(t + 1, ()): good &= np.hypot(GX / U - lx, GY / U - ly) > reach - 1
         fits = nd.distance_transform_edt(good) >= P - 1
         ys, xs = np.nonzero(fits)
         step = (ys % 2 == 0) & (xs % 2 == 0)
@@ -278,7 +288,7 @@ def build(name, preview=None):
     for i, art in enumerate(tiles):                   # what rises over its edge: blades, foam, petals, with their roots
         at = window(i)
         spill = (DEPTH_IN < 0) & (art[..., 3] > .5)
-        if name in FRINGE: spill &= nd.binary_dilation(things_on(art, name), iterations=6)
+        if name in FRINGE: spill &= nd.binary_dilation(things_on(art, name, place[i] + 1), iterations=6)
         lab, n = nd.label(spill)
         big = np.isin(lab, 1 + np.nonzero(nd.sum(spill, lab, np.arange(1, n + 1)) > 60)[0]) if n else spill
         spills.append(big)
@@ -289,7 +299,7 @@ def build(name, preview=None):
         land[ys, xs] = land[ys, xs] * (1 - a) + art[..., :3][big] * a
         known[at[0][keep], at[1][keep]] = True
         # a thing that crosses the border is one thing: its own paint, right through
-        whole = things_on(art, name) & (art[..., 3] > .9) & ((DEPTH_IN > 0) | big)
+        whole = things_on(art, name, place[i] + 1) & (art[..., 3] > .9) & ((DEPTH_IN > 0) | big)
         land[at[0][whole], at[1][whole]] = art[..., :3][whole]; known[at[0][whole], at[1][whole]] = True
     before = land.copy()
     # where two tiles meet nothing is known yet: give it the colour next to it first
@@ -298,7 +308,7 @@ def build(name, preview=None):
     even = poisson(np.where(known[..., None], land, near), known, hold=1 / (REACH[name] * U) ** 2)
     thing = np.zeros((H, W), bool)
     for i, art in enumerate(tiles):
-        m = things_on(art, name) & ((DEPTH_IN > 0) | spills[i]); at = window(i)
+        m = things_on(art, name, place[i] + 1) & ((DEPTH_IN > 0) | spills[i]); at = window(i)
         thing[at[0][m], at[1][m]] = True
     known |= thing
     healed, filled, piece = heal(even, known, thing, raw, [t - 1 for t in PLAIN[name]], 7, name)
@@ -317,10 +327,8 @@ def build(name, preview=None):
         bare = np.clip(poisson(bare, full, 1 / (3 * U) ** 2, piece), 0, 1)
         near = np.clip(nd.gaussian_filter(nd.binary_dilation(guests, iterations=5).astype(float), 3, mode="wrap") * 1.0, 0, 1)[..., None]
         healed = healed * (1 - near) + bare * near
-    # the crease: a tile is still a tile. A soft fold in the land, lit on its lower side.
-    fold = CREASE[name] * np.exp(-(np.maximum(depth, 0) / .62) ** 1.3)
-    healed_flat = healed.copy()
-    healed = healed * (1 - fold[..., None])
+    # NO LINE BETWEEN TILES (owner, 2026-12-22: "connected with no visible line between"). A soft fold used
+    # to be painted along every border here; the numbers count the tiles, the land is one ground.
     OUT.mkdir(parents=True, exist_ok=True); (OUT / "sharp").mkdir(exist_ok=True)
     boxes = {}
     for i, art in enumerate(tiles):
@@ -331,7 +339,7 @@ def build(name, preview=None):
         a = np.maximum(ground, over)
         if name in FRINGE:
             # the blades of the healed land that start inside this tile and reach past its upper sides
-            lum = healed_flat[at] @ np.array([.35, .6, .05])
+            lum = healed[at] @ np.array([.35, .6, .05])
             tall = np.clip((lum - nd.gaussian_filter(lum, 2.4 * U) - FRINGE[name] * .35) / (FRINGE[name] * .5), 0, 1)
             reach = np.clip(1 - (-DEPTH_IN - 3.2) / 2.2, 0, 1)
             blade = tall * reach * (GY < -6 * U)
@@ -350,7 +358,7 @@ def build(name, preview=None):
     if preview:
         big = lambda a: Image.fromarray((np.clip(np.concatenate([a, np.roll(a, SHIFT, 0)], 1), 0, 1) * 255).astype(np.uint8))
         for tag, a in (("before", before), ("after", healed), ("flat", whole)): big(a).save(preview / f"land-{name}-{tag}.png")
-        big(healed_flat).save(preview / f"land-{name}-bare.png")
+        big(healed).save(preview / f"land-{name}-bare.png")
     return name, boxes, [int(t) for t in place]
 
 

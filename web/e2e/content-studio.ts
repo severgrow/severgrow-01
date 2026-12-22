@@ -1391,13 +1391,16 @@ try {
         edge: cs ? { stroke: cs.stroke, width: parseFloat(cs.strokeWidth) } : null,
         cues,
         rest: scene.rim?.rest ?? null,
+        thick: (scene.lip ?? 0) > 0,
         unit: scene.unit,
         outlined: !!o,
         differ,
       };
     }, ROOT);
     check(look.named && look.theme === look.gameTheme, `the board is photographed under the game's own names (futa04-information, theme "${look.theme}")`);
-    check(look.edge && look.edge.stroke !== 'none' && look.edge.width > 0, `so a territory has the game's edge (${look.edge?.stroke}, ${look.edge?.width} wide)`);
+    // OWNER CHANGED THE RULE (2026-12-22): a thick land ends in its own thickness, with no outline round it.
+    if (look.thick) check(look.edge === null, 'a thick land has no line round it, exactly as in the game');
+    else check(look.edge && look.edge.stroke !== 'none' && look.edge.width > 0, `so a territory has the game's edge (${look.edge?.stroke}, ${look.edge?.width} wide)`);
     const names = Object.keys(look.cues);
     check(names.length === 9 && names.every((n) => look.cues[n]!.share > 0.01), `the game's light on a tile is photographed once, in every kind a clip uses (${names.length}: ${names.join(', ')})`);
     check(look.cues['chosen-take']!.warm > 8 && look.cues['chosen-bloom']!.warm < -8, `in the game's own colours (a take is ember, red over blue by ${look.cues['chosen-take']!.warm.toFixed(0)}; a Bloom is aqua, ${look.cues['chosen-bloom']!.warm.toFixed(0)})`);

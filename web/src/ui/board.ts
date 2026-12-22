@@ -675,7 +675,7 @@ export class BoardView {
   }
 
   /** One inside edge around each home-connected territory, independent of the chosen skin. */
-  private drawTerritoryContour(board: Record<string, Tile | null>) {
+  protected drawTerritoryContour(board: Record<string, Tile | null>) {
     const layer = this.layers.contour;
     layer.replaceChildren();
     for (const owner of [0, 1] as const) {

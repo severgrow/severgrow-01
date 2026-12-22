@@ -31,7 +31,7 @@ export const slabPiece = (): DepthPiece => piece('block');
 /** A sculpted rock for one of the five painted ones (0..4). */
 export const rockPiece = (variant: number): DepthPiece => piece(`rock-0${(variant % 5) + 1}` as DepthName);
 export const homePiece = (set: TerritoryId): DepthPiece => piece(`home-${set}`);
-/** A home that stands on a tile of its own land; the others (a whirlpool, a reactor, a black hole) are their own ground. */
+/** A home that stands up from its tile. The others (a whirlpool, a reactor, a black hole) lie in it and melt into the same land. */
 export const homeStands = (set: TerritoryId): boolean => STANDING_HOMES.includes(set);
 /** What of a home rises out of its hex, as an outline about the hex's centre ('' for none). */
 export const homeSpill = (set: TerritoryId): string => HOME_SPILLS[set] ?? '';

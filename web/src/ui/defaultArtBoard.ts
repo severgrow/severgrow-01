@@ -522,6 +522,15 @@ export class DefaultArtBoardView extends BoardView {
     drawEdgeLight(this.outline, Math.max(.15, getPixelGrid() * 1.5), { glow, rim: turnRim, lip, slab: layer });
   }
 
+  /**
+   * NO LINE ROUND THE LAND (owner, 2026-12-22: "the black thin frames around tiles now look off ... we can
+   * remove them"). On the flat board a dark line is what ends a land. Here the land ends in its own
+   * thickness, and where it does not, two materials meet: a line over that is a frame.
+   */
+  protected override drawTerritoryContour(board: Record<string, Tile | null>) {
+    if (!this.depth) super.drawTerritoryContour(board);
+  }
+
   protected override goldParent(occupied: boolean): SVGGElement {
     return !occupied && this.groundGold ? this.groundGold : this.layers.rich;
   }
@@ -564,7 +573,7 @@ export class DefaultArtBoardView extends BoardView {
       this.art(group, wallOf(this.sides[owner]), x, y, cellScale(key), 'fa-wall');
       if (tile.root) {
         el('path', { d: hexPath(key, S, 'flat'), fill: faBaseColour(owner, this.sides), class: 'fa-tile-base' }, group);
-        if (homeStands(this.sides[owner])) this.art(group, faTileSprite(this.fa, key, owner, false, this.sides), x, y, cellScale(key), 'default-art-sprite');
+        this.art(group, faTileSprite(this.fa, key, owner, false, this.sides), x, y, cellScale(key), 'default-art-sprite');
       }
     }
     // The home's art lives on the home layer, above every tile.

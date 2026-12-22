@@ -654,8 +654,10 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
   side where it faces the player, and the same light glows softly round the back. No outline is drawn
   on the ground (`web/src/ui/depth/edge-light.ts`).
 - **One land per set.** A set's nine painted tiles are one repeating painting: a tile's picture comes
-  from where it lies on the screen (`landPlace`), so grass, lava and foam run on from tile to tile. A
-  soft crease keeps every tile countable, a tile and its neighbour are never the same picture, and what
+  from where it lies on the screen (`landPlace`), so grass, lava and foam run on from tile to tile. **No
+  line lies between two tiles of one land and no dark outline runs round it** (owner, 22 December:
+  "connected with no visible line between"): the numbers count the tiles, and a land ends in its own
+  thickness. The same on the board, in the win scene, in replays and in clips. A tile and its neighbour are never the same picture, and what
   stands on a tile (a flower, a skull) is drawn whole by that tile only. The pictures are made offline
   (`scripts/build-land.py`): joining costs nothing while the game runs. A new set runs through it.
 

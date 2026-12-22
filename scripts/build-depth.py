@@ -320,6 +320,15 @@ STANDS = {
 SCALE = dict(tree=1.04, volcano=1.10, sakura=.92, cap=.90, dune=.94)
 
 
+SHADE = dict(dune=(.42, .13, .02), sakura=(.20, .03, .09), tree=(.03, .08, .0), cap=(.0, .07, .07))
+
+
+def melt(inside, over_):
+    """1 in the middle, thinning to nothing at the edge of `inside` over the last few board units."""
+    t = np.clip(nd.distance_transform_edt(inside) / U / over_, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
 def standing(name):
     """A home that stands: cut free of its painted ground, lit, and thrown a shadow of its own."""
     kind = HOME[name]
@@ -335,6 +344,8 @@ def standing(name):
     x, y = c.grid()
     foot = np.clip((y - 8) / 16, 0, 1)
     lit = np.clip(rgb * shade[..., None] * (1 - .12 * foot)[..., None], 0, 1)
+    if kind == "dune":   # the dust round its foot was painted with a green edge: sand has none
+        lit[..., 1] = np.minimum(lit[..., 1], lit[..., 0] * (.80 - .10 * np.clip((y - 4) / 8, 0, 1)))
     k = SCALE[kind]
     if k != 1:   # grown about its own foot
         fy, fx = (18 - c.y0) * U, (0 - c.x0) * U
@@ -343,10 +354,13 @@ def standing(name):
     # the shadow lies on the tile: the outline pressed flat about the foot, away from the lamp
     fy = (17 - c.y0) * U
     flat = nd.affine_transform(m, [[1 / .26, 0], [.60 / .26, 1]], offset=[fy - fy / .26, -.60 * fy / .26], order=1)
-    lie = np.clip(nd.gaussian_filter(flat, 1.1 * U) * .58, 0, 1)
+    lie = np.clip(nd.gaussian_filter(flat, (1.9 if kind == "dune" else 1.1) * U) * (.44 if kind == "dune" else .58), 0, 1)
     pool = np.exp(-(((x - 1) / 17) ** 2 + ((y - 17) / 5.5) ** 2) * 1.6) * (.24 if kind == "dune" else .55)
-    lie = np.clip(np.maximum(lie, pool), 0, .7) * c.poly(HEX, .3)
-    rgb2, a2 = over(np.zeros_like(lit), lie, np.clip(lit, 0, 1), m)
+    # it thins out before the tile ends (a shadow cut along a side draws the hexagon again), and it is the
+    # ground's own colour in the dark: plain black over orange sand reads as green
+    lie = np.clip(np.maximum(lie, pool), 0, .7) * melt(c.poly(HEX, 0) > .5, 6)
+    dark = np.ones_like(lit) * np.array(SHADE.get(kind, (0, 0, 0)))
+    rgb2, a2 = over(dark, lie, np.clip(lit, 0, 1), m)
     return c, rgb2, a2
 
 
@@ -382,6 +396,14 @@ def sinking(name):
     out, oa = raise_up(lit, a, h, side=.72)
     # the Void's arm fades out before the number stone of the tile behind (7 units round its centre)
     oa = oa * np.clip((np.hypot(x, y + 3 ** .5 * 30) - 7.8) / 2, 0, 1)
+    # its water, its clouds, its mud run on into the land around it: the picture lies on a tile of its own
+    # land and melts into it. The machine itself stays hard.
+    hard = 0
+    if kind == "reactor":   # everything between its top, as raised, and its foot
+        whole = np.maximum(lid, pipe)
+        hard = np.max([nd.shift(whole, (d * U, 0), order=1) for d in range(-8, 9, 1)] , 0)
+        hard = np.maximum(hard, np.max([nd.shift(lid, (d * U, 0), order=1) for d in range(9, 13)], 0))
+    oa = oa * np.maximum(melt(oa > .5, dict(whirlpool=7, void=4.5, reactor=6)[kind]), hard)
     return c, out, oa
 
 
@@ -454,7 +476,7 @@ export const HOME_SPILLS: Readonly<Record<string, string>> = {{
 {spill_rows}
 }};
 
-/** The homes that stand on a tile of their own set; the others are their own ground. */
+/** The homes that stand up from their tile; the others lie in it. */
 export const STANDING_HOMES: readonly string[] = [{stands}];
 """)
     print(sum(f.stat().st_size for f in OUT.glob("*.webp")) // 1024, "KB in", len(pics), "pictures")

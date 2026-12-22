@@ -7,7 +7,7 @@
 // taken away with it. A tap or a key goes straight to the card. With Reduce motion, light effects or a
 // loss it never starts and the finish is the one the game already had.
 import './win-scene.css';
-import { DEPTH, DEPTH_ON, homePiece, homeStands, rockPiece, wallOf } from '../ui/depth/pieces.js';
+import { DEPTH, DEPTH_ON, homePiece, rockPiece, wallOf } from '../ui/depth/pieces.js';
 import { ROCK_ART_SCALE, faBaseColour, faTileSprite, faVariants, type FaSprite, type FaVariants, type TerritoryId } from '../ui/forestAsh.js';
 import { S, SQ3 } from '../ui/geom.js';
 import { winSceneOnRoute } from '../test-route.js';
@@ -141,7 +141,6 @@ export function mountWinScene(hooks: WinSceneHooks) {
           g.drawImage(img, X(c.x) + x * k * q, Y(c.y - l.lift) + y * k * q, iw * q, ih * q);
         };
         for (const c of cells) {
-          if (c.key === b.home && !homeStands(set)) continue;
           const one = blocks.get(face(c.key).url);
           if (one) put(c, one.img, one.x, one.y, one.img.width, one.img.height, b.mine.has(c.key));
         }
