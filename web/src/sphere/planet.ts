@@ -531,8 +531,10 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     if (dive) dive.step(flight ? flight.t : 1);
     spaceDrift.x = offset[0]; spaceDrift.y = offset[1];
     const coasting = (Math.abs(coastVel.x) + Math.abs(coastVel.y)) > .02;
-    const busy = !!flight || !!dive || !!frameTween || zoom !== targetZoom || pulseUntil > now || coasting;
+    const busy = !!flight || !!frameTween || zoom !== targetZoom || pulseUntil > now || coasting;
     if (busy) ask();
+    // Landed on the board: the last picture stays while the board is lit over it, and not one more is drawn.
+    else if (dive) { /* at rest */ }
     // The slow slide: a deliberate frame budget. The menu's own drift AND the card's star-only drift
     // ask at 20 fps (IDLE_DRIFT_MS); everything else — a flight, a coast, anything the player is
     // touching — stays at full rate.

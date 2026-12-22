@@ -11,7 +11,7 @@ import { coordKey, homeCoord, type State } from '../../../src/engine/index.js';
 import { descentOnRoute } from '../test-route.js';
 import { leaveFrom, takePlanet, type Berth, type Craft } from './pad.js';
 
-export const DESCENT = Object.freeze({ ms: 1050, boardAt: 0.86, landMs: 420, giveUpMs: 3200, lastFrameMs: 1500 });
+export const DESCENT = Object.freeze({ ms: 1050, boardAt: 0.86, landMs: 420, giveUpMs: 3200, lastFrameMs: 1500, litMs: 4000 });
 
 export type DescentHooks = {
   game: HTMLElement;
@@ -48,14 +48,20 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
       abort.abort();
       clearTimeout(limit);
       layer.classList.add('is-landed');
-      window.setTimeout(() => {
+      const gone = (): void => {
         craft.dispose();
         layer.remove();
         if (!game.dataset.arrival) return;
         game.dataset.arrival = 'landed';
         // The desktop window waited (it draws a small Planet of its own: never two globes at once).
         window.dispatchEvent(new Event('futasaku:cockpit-moved'));
-      }, DESCENT.landMs);
+      };
+      // THE BOARD FIRST: what comes next (the desktop window builds a Planet) waits until the board is fully lit.
+      // On a slow computer that work took the frames the board needed, and it stayed dark for seconds.
+      const wait = (ms: number) => new Promise<unknown>((done) => { window.setTimeout(done, ms); });
+      const lit = (document.getElementById('board-wrap')?.getAnimations() ?? [])
+        .filter((a) => (a as Partial<CSSTransition>).transitionProperty === 'opacity').map((a) => a.finished);
+      void Promise.race([Promise.all([wait(DESCENT.landMs), Promise.allSettled(lit)]), wait(DESCENT.litMs)]).then(gone);
     };
     end = land;
     // Out of time (a very slow computer): the globe is drawn on the tile at once and lands through `step`.

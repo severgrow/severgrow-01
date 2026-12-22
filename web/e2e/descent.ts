@@ -72,19 +72,25 @@ const descent = async (width: number, height: number) => {
     (window as unknown as { __land: unknown }).__land = null;
     const hex = () => { const b = [...document.querySelectorAll('#board .hex-cell')].map((c) => c.querySelector('.hex')!.getBoundingClientRect()).sort((x, y) => y.y - x.y)[0]!; return { x: b.x + b.width / 2, y: b.y + b.height / 2, h: b.height }; };
     (window as unknown as { __most: number }).__most = 0;
+    // Noted in the page: on a slow machine the whole flight can be over before a second trip here asks about it.
+    const v = window as unknown as { __deaf: string; __dark: string | null };
+    new MutationObserver(() => { const d = document.querySelector('.descent'); if (d && !v.__deaf) v.__deaf = getComputedStyle(d).pointerEvents; }).observe(document.body, { subtree: true, childList: true });
+    window.addEventListener('futasaku:cockpit-moved', () => { if (document.getElementById('game')!.dataset.arrival === 'landed') v.__dark ??= getComputedStyle(document.getElementById('board-wrap')!).opacity; });
     const tick = () => { const w = window as unknown as { __most: number }; w.__most = Math.max(w.__most, document.querySelectorAll('.planet-canvas').length); requestAnimationFrame(tick); };
     // Read the moment the page says it has landed (this runs right after the globe has drawn that frame). Read once
     // a frame instead, a slow machine let go of the globe before the next look, and an earlier frame was measured.
     new MutationObserver(() => {
       const w = window as unknown as { __land: unknown }, s = read();
-      if (!w.__land && s && document.querySelector('.descent.is-landed')) w.__land = { home: s.screenOf('0,0'), tile: s.tilePx, tilt: s.centreTilt, flying: s.flying, hex: hex() };
+      if (!w.__land && s && document.querySelector('.descent.is-landed')) { setTimeout(() => { const l = read(); if (l) (w as unknown as { __after: number }).__after = l.frames - s.frames; }, 250); w.__land = { home: s.screenOf('0,0'), tile: s.tilePx, tilt: s.centreTilt, flying: s.flying, hex: hex() }; }
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
     tick();
   });
   await page.click('#menu-campaign');
-  await page.waitForSelector('.descent', { state: 'attached', timeout: 10_000 });
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.descent')!).pointerEvents), 'none');
-  await page.waitForFunction(() => !document.querySelector('.descent'), undefined, { timeout: 12_000 });
+  await page.waitForFunction(() => document.getElementById('game')!.dataset.arrival === 'landed' && !document.querySelector('.descent'), undefined, { timeout: 22_000, polling: 100 });
+  const seen = await page.evaluate(() => { const w = window as unknown as { __deaf: string; __dark: string | null; __after?: number }; return { deaf: w.__deaf, lit: w.__dark, after: w.__after ?? 0 }; });
+  assert.equal(seen.deaf, 'none', `${name}: the globe hears no tap`);
+  assert.equal(seen.lit, '1', `${name}: the board is fully lit before anything else is built`);
+  assert.equal(seen.after, 0, `${name}: once landed the globe draws nothing more`);
   const land = await page.evaluate(() => (window as unknown as { __land: { home: { x: number; y: number }; tile: number; tilt: number; flying: boolean; hex: { x: number; y: number; h: number } } }).__land);
   const hex = land.hex;
   assert.ok(Math.hypot(land.home.x - hex.x, land.home.y - hex.y) < 3, `${name}: my land lies on the home hex: ${JSON.stringify(land.home)} ${JSON.stringify(hex)}`);
@@ -115,7 +121,7 @@ const touched = async () => {
   const { context, page, errors } = await open('/test/');
   await start(page);
   await page.click('#menu-campaign');
-  await page.waitForSelector('.descent', { state: 'attached', timeout: 10_000 });
+  await page.waitForSelector('.descent, #game[data-arrival]', { state: 'attached', timeout: 10_000 });
   await page.touchscreen.tap(195, 120);
   const t = Date.now();
   await page.waitForSelector('.descent.is-landed, #game:is([data-arrival="near"], [data-arrival="landed"])', { state: 'attached', timeout: 8_000 });
