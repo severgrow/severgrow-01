@@ -1,0 +1,13 @@
+/* THE TABLE IS ALIVE, AND CALM (calm/plan.ts, /test only): two layers over the board, each there only
+   while its one animation runs. Drawn small and scaled up by the graphics layer: a cloud has no edge. */
+#board-wrap > .calm-cloud {
+  position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 3; will-change: transform, opacity;
+}
+#board-wrap > .calm-cloud::before {
+  content: ''; position: absolute; width: 96px; height: 64px; left: -48px; top: -32px; transform: scale(4.4);
+  background:
+    radial-gradient(closest-side at 40% 54%, rgb(5 7 9 / .42), rgb(5 7 9 / .3) 40%, transparent),
+    radial-gradient(closest-side at 66% 44%, rgb(5 7 9 / .3), rgb(5 7 9 / .18) 46%, transparent);
+}
+#board-wrap > .calm-bit { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; pointer-events: none; z-index: 3; will-change: transform, opacity; }
+.calm-bit > svg { display: block; width: 100%; height: 100%; overflow: visible; }

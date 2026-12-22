@@ -1,10 +1,12 @@
 /* CARDS AS REAL OBJECTS (card-objects/mount.ts, /test only). One layer per card (.card-light, already
    there) carries the bow of the light, the cut edge, the shade; one more (.card-foil) the ink's shine. */
 html.card-objects #hand .card > .card-light {
-  /* the bow: the face falls away to both sides, and most to the far one */
+  /* one lamp over the hand (its place on THIS card: plan.ts lightOn), then this card's own bow, then
+     the near edge turning away from it */
   background:
-    linear-gradient(97deg, rgb(255 246 228 / 0) 6%, rgb(255 246 228 / .075) 30%, rgb(255 246 228 / .02) 52%, rgb(0 0 0 / .16) 82%, rgb(0 0 0 / .34) 100%),
-    linear-gradient(180deg, rgb(255 246 228 / .05), transparent 22%, transparent 70%, rgb(0 0 0 / .18));
+    radial-gradient(ellipse 330% 232% at var(--at-x, 50%) var(--at-y, -70%), rgb(255 240 212 / .24), rgb(255 240 212 / .115) 42%, rgb(255 240 212 / .03) 62%, rgb(0 0 0 / .1) 78%, rgb(0 0 0 / .4) 116%),
+    linear-gradient(var(--lean, 97deg), rgb(0 0 0 / calc(.15 * var(--bow, 1))), rgb(255 246 228 / calc(.075 * var(--bow, 1))) var(--crest, 40%), rgb(0 0 0 / calc(.2 * var(--bow, 1)))),
+    linear-gradient(180deg, transparent 72%, rgb(0 0 0 / .18));
   background-color: rgb(13 14 15 / 0);
   transition: background-color .16s ease;
   /* the cut edge below, and the shadow it throws on the card under it */
@@ -13,8 +15,9 @@ html.card-objects #hand .card > .card-light {
 /* picked up, it bows a little more and stands clear of the hand */
 html.card-objects #hand .card.lifted > .card-light {
   background:
-    linear-gradient(97deg, rgb(0 0 0 / .12) 0%, rgb(255 246 228 / .13) 34%, rgb(255 246 228 / .03) 56%, rgb(0 0 0 / .2) 82%, rgb(0 0 0 / .42) 100%),
-    linear-gradient(180deg, rgb(255 246 228 / .1), transparent 26%, transparent 66%, rgb(0 0 0 / .24));
+    radial-gradient(ellipse 330% 232% at var(--at-x, 50%) var(--at-y, -70%), rgb(255 240 212 / .42), rgb(255 240 212 / .2) 44%, rgb(255 240 212 / .05) 66%, rgb(0 0 0 / .1) 84%, rgb(0 0 0 / .4) 124%),
+    linear-gradient(var(--lean, 97deg), rgb(0 0 0 / calc(.2 * var(--bow, 1))), rgb(255 246 228 / calc(.11 * var(--bow, 1))) var(--crest, 40%), rgb(0 0 0 / calc(.28 * var(--bow, 1)))),
+    linear-gradient(180deg, transparent 66%, rgb(0 0 0 / .24));
 }
 /* THE FOIL. Only the printed ink shines (the mask), and only where the light lies. */
 .card-foil {
@@ -42,3 +45,11 @@ html.card-objects #hand :is(.card.dim, .card[data-drag-dim]) .card-foil,
 html.card-objects #hand.waiting .card-foil { opacity: .2; }
 /* The waiting hand's pulse keeps its beat and drops its fade (player/smart-cockpit-2.css). */
 html.card-objects.futa04-information.idle-urgency[data-step='grow'] .dock #hand:not(.waiting) .card.playable:not(.dim):not(.lifted) { animation-name: futa04-card-breathe; }
+
+/* THROWN CARDS LIE AS THEY FELL: the two under the top one, each at its own angle (plan.ts thrownUnder). */
+.thrown-under {
+  position: absolute; inset: 0; border-radius: var(--card-r); pointer-events: none;
+  background: linear-gradient(120deg, #1b1a18, #121211); border: 1px solid #a89a78;
+  box-shadow: 0 2px 4px -1px rgb(0 0 0 / .7);
+}
+html.card-objects #discard .pile-top.card { box-shadow: 0 0 0 .6px rgb(20 18 14 / .8), 0 2px 5px -1px rgb(0 0 0 / .75); }

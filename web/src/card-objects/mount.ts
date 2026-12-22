@@ -12,7 +12,7 @@
 import './card-objects.css';
 import { cardObjectsOnRoute } from '../test-route.js';
 import { mountTiltSwitch } from './tilt-switch.js';
-import { FOIL, foilAt, leanOf, readTilt, type Tilt } from './plan.js';
+import { FOIL, foilAt, leanOf, lightOn, readTilt, thrownUnder, type Tilt } from './plan.js';
 
 const ON = typeof location !== 'undefined' && cardObjectsOnRoute();
 const FILES = import.meta.glob<string>('../assets/card-foil/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -32,17 +32,26 @@ export const addCardFoil = (card: HTMLElement, face: { suit: number | null; rank
 };
 
 export type CardObjectHooks = { hand: HTMLElement; game: HTMLElement; still: () => boolean };
-/** `lay()` puts the light on a hand that was just drawn. */
-export const mountCardObjects = (o: CardObjectHooks): { lay: () => void } => {
-  if (!ON) return { lay: () => { /* the live game's cards */ } };
+/** `lay()` puts the light on a hand that was just drawn; `pile()` lays the thrown cards as they fell. */
+export const mountCardObjects = (o: CardObjectHooks): { lay: () => void; pile: (at: HTMLElement, cards: number) => void } => {
+  if (!ON) return { lay: () => { /* the live game's cards */ }, pile: () => { /* the live game's pile */ } };
   document.documentElement.classList.add('card-objects');
   const allowed = mountTiltSwitch(document.getElementById('vibration-row'));
   let tilt = 0, sensor: Tilt = { level: null, at: 0 }, last = 0, frame = 0, listening = false;
   const lay = (): void => {
-    for (const card of o.hand.children) {
+    const cards = o.hand.children.length;
+    for (let i = 0; i < cards; i++) {
+      const card = o.hand.children[i] as HTMLElement, rot = parseFloat(card.style.getPropertyValue('--rot')) || 0;
+      const lit = `${i}/${cards}/${rot}`;
+      if (card.dataset.lit !== lit) {
+        card.dataset.lit = lit;
+        const l = lightOn(i, cards, rot, Number(card.dataset.card) || 0);
+        const layer = card.querySelector<HTMLElement>(':scope > .card-light');
+        layer?.setAttribute('style', `--at-x:${l.x}%;--at-y:${l.y}%;--crest:${l.crest}%;--lean:${l.lean}deg;--bow:${l.bow}`);
+      }
       const foil = card.querySelector<HTMLElement>('.card-foil');
       if (!foil) continue;
-      const at = `${foilAt(parseFloat((card as HTMLElement).style.getPropertyValue('--rot')) || 0, tilt)}% 0`;
+      const at = `${foilAt(rot, tilt)}% 0`;
       if (foil.dataset.at !== at) { foil.dataset.at = at; foil.style.backgroundPosition = at; }
     }
   };
@@ -75,5 +84,16 @@ export const mountCardObjects = (o: CardObjectHooks): { lay: () => void } => {
     lean(Math.round((.5 - (e.clientX - over.left) / over.width) * 2 * FOIL.reach));
   }, { passive: true });
   for (const type of ['pointerleave', 'pointercancel'] as const) o.hand.addEventListener(type, () => lean(sensor.at));
-  return { lay };
+  const pile = (at: HTMLElement, cards: number): void => {
+    if (at.dataset.under === String(cards)) return;
+    at.dataset.under = String(cards);
+    at.querySelectorAll(':scope > .thrown-under').forEach((n) => n.remove());
+    at.prepend(...thrownUnder(cards).reverse().map((c) => {
+      const under = document.createElement('i');
+      under.className = 'thrown-under';
+      under.style.transform = `translate(${c.x}px, ${c.y}px) rotate(${c.rot}deg)`;
+      return under;
+    }));
+  };
+  return { lay, pile };
 };

@@ -28,6 +28,7 @@ import type { HintCtx } from '../logic/hint.js';
 import { homeSides } from '../logic/home.js';
 import { pressure, spiritOf } from '../homes/character.js';
 import type { Homes } from '../homes/mount.js';
+import type { Calm } from '../calm/mount.js';
 import { centerOf } from '../ui/geom.js';
 import { growControls, isBoardAction, kindCards, kindOf, moveButtons, shortKindLabel, sproutKind, targetHexes, targetKinds } from '../logic/interaction.js';
 import type { Sel } from '../logic/interaction.js';
@@ -61,6 +62,7 @@ import type { CoachProgress, DrawUi } from './shared.js';
 export type MatchRenderHooks = {
   readonly afterPlay: (p: Played, by: Player, advice: Advice | null) => void;
   readonly homes: Pick<Homes, 'show'>;
+  readonly calm: Pick<Calm, 'turn'>;
   readonly anyNoteCard: number | null;
   readonly armTutorialIdle: () => void;
   readonly armTutorialLookTap: (lesson: { action: string; }, selector: string) => void;
@@ -399,6 +401,10 @@ export function mountMatchRender(app: MatchRenderHooks) {
           return { key: at.key, spirit: spiritOf(mine, theirs, at.taken, at.openSides), side: pressure(v.board, at.key, p, centerOf) };
         };
         app.homes.show([feel(0, a, b), feel(1, b, a)], v.phase === 'GAME_OVER' ? null : v.turnPlayer);
+        app.calm.turn(v.phase === 'GAME_OVER' || !app.session ? null : {
+          match: app.session.state.seed, turn: app.session.state.turnNumber, player: v.turnPlayer, mine: v.turnPlayer === HUMAN,
+          tiles: Object.entries(v.board).filter(([, t]) => t?.owner === v.turnPlayer && !t.root).map(([key]) => key),
+        });
       }
       // Only the player's home breathes, and only while it feeds a joined tile.
       const homeKey = board.rootKey(HUMAN);

@@ -48,6 +48,7 @@ import { DRAW_PILE_GIVE, DRAW_PILE_GIVE_MS, drawFrames, drawPileGive, STRENGTHEN
 import { enterSurface, INTERFACE_MOTION } from '../ui/interface-motion.js';
 import { pulseLandmark } from '../ui/landmarks.js';
 import type { Homes } from '../homes/mount.js';
+import type { Calm } from '../calm/mount.js';
 import type { WinScene } from '../win-scene/mount.js';
 import { showLiveStrike } from '../ui/live-strike.js';
 import { glintSeedStone, setSeedStoneStrength } from '../ui/seedstone.js';
@@ -141,6 +142,7 @@ export type StepPlayerHooks = {
   shownScores: [number, number];
   readonly skinFeel: { landed(key: string, mine: boolean, delayMs?: number, draw?: boolean): void; };
   readonly homes: Pick<Homes, 'startle'>;
+  readonly calm: Pick<Calm, 'gust'>;
   readonly winScene: Pick<WinScene, 'on' | 'play' | 'rest'>;
   readonly moments: Pick<Moments, 'on' | 'bombBreak' | 'blastBreak' | 'closeIn' | 'cutBreak' | 'finishWave' | 'tint' | 'ink'>;
   readonly sound: Sound;
@@ -358,6 +360,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
       speed: f,
       tint,
     });
+    app.calm.gust(key, kind === 'blast' ? 1 : 0.7);
     const wrap = $('board-wrap');
     const body = ip.bodyMs * Math.max(f, 0.5);
     if (ip.settle > 0) anim(wrap, [{ scale: '1' }, { scale: String(1 - ip.settle), offset: 0.2 }, { scale: String(1 + ip.settle * 0.12), offset: 0.58 }, { scale: '1' }], { duration: body, easing: EASE.out });
@@ -1172,6 +1175,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
               quiet: app.settings.effects === 'low',
               speed: f,
             });
+            if (c.keys.length > 2) app.calm.gust(c.keys[0]!, Math.min(1, 0.3 + c.keys.length * 0.09));
             // one cut family, recognisable at every size; losing tiles uses the duller, lower cutMe
             const cue: 'cutSmall' | 'cutMedium' | 'cutBig' | 'cutHuge' | 'cutMe' = c.mine ? 'cutMe'
               : plan.tier === 'huge' ? 'cutHuge' : plan.tier === 'big' ? 'cutBig' : plan.tier === 'severe' ? 'cutMedium' : 'cutSmall';

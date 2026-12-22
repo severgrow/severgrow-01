@@ -25,3 +25,34 @@ export const readTilt = (was: Tilt, degrees: number): Tilt => {
 /** Left-right lean as the player sees it: `gamma` upright, `beta` when the phone lies on its side. */
 export const leanOf = (o: { beta: number | null; gamma: number | null }, angle: number): number =>
   angle === 90 ? o.beta ?? NaN : angle === 270 || angle === -90 ? -(o.beta ?? NaN) : o.gamma ?? NaN;
+
+/**
+ * ONE LAMP OVER THE WHOLE HAND (owner, 2026-12-22: "the light on cards in hand looks unnatural if it's
+ * the same on each card"). It hangs above and to the left of the middle card, in card widths; every card
+ * is lit from there, so each catches it by its own place and its own turn in the fan: the ones under it
+ * along their top, the ones to either side from the side that faces it, the far ones less.
+ *
+ * And no two cards have been played with alike: each has its own bow (`crest`: where its face stands
+ * highest, 0 to 100 across; `lean`: how the bow runs, degrees; `bow`: how strong). Fixed by the card.
+ */
+export const LAMP = Object.freeze({ x: -1.15, y: -1.75, gap: 0.64, tall: 1.42 });
+export type CardLight = { x: number; y: number; crest: number; lean: number; bow: number };
+/** Three numbers from 0 to 1 that belong to a card. */
+const wear = (id: number, k: number): number => {
+  const h = Math.imul((id + 1) * 0x9e3779b1 ^ k * 0x85ebca6b, 0xc2b2ae35);
+  return ((h ^ (h >>> 15)) >>> 0) % 1000 / 999;
+};
+export const lightOn = (index: number, cards: number, rot: number, id: number): CardLight => {
+  const dx = LAMP.x - (index - (cards - 1) / 2) * LAMP.gap, dy = LAMP.y, a = -rot * Math.PI / 180;
+  const x = 50 + 100 * (dx * Math.cos(a) - dy * Math.sin(a)), y = 50 + 100 / LAMP.tall * (dx * Math.sin(a) + dy * Math.cos(a));
+  // the face stands highest toward the lamp, give or take the card's own wear
+  const crest = clamp(46 + clamp(dx, -2, 2) * 13 + (wear(id, 1) - 0.5) * 26, 14, 80);
+  return { x: Math.round(x), y: Math.round(y), crest: Math.round(crest), lean: Math.round(97 - rot + (wear(id, 2) - 0.5) * 16), bow: Math.round((0.6 + wear(id, 3) * 0.6) * 100) / 100 };
+};
+
+/** THROWN CARDS LIE AS THEY FELL: how the two under the top one lie, for a pile of `n` (degrees, px). */
+export const thrownUnder = (n: number): { rot: number; x: number; y: number }[] =>
+  [n - 1, n - 2].filter((k) => k > 0).map((k) => {
+    const turn = (wear(k, 4) - 0.5) * 2;
+    return { rot: Math.round((turn * 2.4 + Math.sign(turn || 1) * 1.2) * 10) / 10, x: Math.round((wear(k, 5) - 0.5) * 24) / 10, y: Math.round(wear(k, 6) * 24) / 10 };
+  });

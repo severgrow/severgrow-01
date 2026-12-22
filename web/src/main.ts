@@ -56,6 +56,7 @@ import { SKIN_SWITCH, provideCampaignClears, skinPickerVisible } from './ui/skin
 import { mountSkinFeel } from './ui/skin-feel.js';
 import { mountMoments } from './moments/mount.js';
 import { mountHomes } from './homes/mount.js';
+import { mountCalm } from './calm/mount.js';
 import { mountDescent } from './descent/mount.js';
 import { mountWinScene } from './win-scene/mount.js';
 import { faSides } from './ui/forestAsh.js';
@@ -430,6 +431,8 @@ const skinFeel = mountSkinFeel({ fx: () => board.fx, motion: () => motion(), tim
 const moments = mountMoments({ fx: () => board.fx, motion: () => motion(), timeScale: () => timeScale(), accent: (kind, delay, low) => sound.accent(kind, delay, low), budget: particles, later: (fn) => requestAnimationFrame(() => requestAnimationFrame(fn)) });
 // The two homes hold a pose and react (homes/): only a board with depth has them (/test).
 const homes = mountHomes({ home: (p) => board.homeEls[p], motion: () => motion(), timeScale: () => timeScale(), lively: () => settings.effects !== 'low', budget: particles });
+// Small natural things that happen by themselves, once, and rest (calm/, /test only).
+const calm = mountCalm({ wrap: () => $('board-wrap'), fx: () => board.fx, sides: faSides, at: (key) => boardWrapPoint(key), motion: () => (motionOn() ? motion() : 0), lively: () => settings.effects !== 'low', budget: particles });
 // A win fills the screen with my land before the result card (win-scene/, /test only).
 const winScene = mountWinScene({ svg: () => board.svg, sides: faSides, lively: () => motionOn() && motion() > 0 && settings.effects !== 'low', timeScale: () => timeScale() });
 // The menu's globe flies down onto the board and becomes it, and rises again after (descent/, /test only).
@@ -1261,7 +1264,7 @@ const {
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
   flyBack, flyCard, impact, impactDim, momentOf, motion, motionOn,
   oppDraw, oppThrow, paintDiscardTop: () => paintDiscardTop(), paintOnlineHudFromSession, posKey, quietAmbient,
-  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, homes, winScene, moments, sound, sparks, stream,
+  releaseThrowSwell, render: () => render(), renderRevealTile: () => renderRevealTile(), ring, scar, settleStep, skinFeel, homes, calm, winScene, moments, sound, sparks, stream,
   theirsDim, throwBoomerang, timeScale, wait,
   myTurn: () => myTurn(),
   oppSeat: () => oppSeat(),
@@ -1450,7 +1453,7 @@ const {
   showTip, syncAmbient, syncBreathHold, grewThisTurn, renderBoard, renderControls, renderFirstTip, renderTutorial,
   hintCtx, tutorialSingleCardId, lessonSingleCardId, refreshBoardDrag, renderTooltip, installHandBreath,
 } = mountMatchRender({
-  homes, afterPlay, armTutorialIdle, armTutorialLookTap, beginBloomKind: (...a) => beginBloomKind(...a), blocking, bloomsShown, board, boardWrapPoint,
+  homes, calm, afterPlay, armTutorialIdle, armTutorialLookTap, beginBloomKind: (...a) => beginBloomKind(...a), blocking, bloomsShown, board, boardWrapPoint,
   busy, cancelSel: () => cancelSel(), canRepeatLesson, canReplayLastTurn, currentAdvice, discardEndsTurn, drawCombo: () => drawCombo(),
   freeTurnGuideNow, guidanceOff, guidanceOwnsThisPosition, humanPlay, idle, LESSON_REPEAT_LABEL, lessonActive,
   lessonCtx, myTurn, noReplayTip, onboardingActive, paintLessonRepeatCue, randomSeed, releaseTutorialLock,

@@ -37,3 +37,8 @@ export const descentOnRoute = (path?: string): boolean => DESCENT_LIVE || onTest
 // you tilt the phone"): solid, thick, bowed cards with foil ink (card-objects/). Test path only.
 export const CARD_OBJECTS_LIVE = false;
 export const cardObjectsOnRoute = (path?: string): boolean => CARD_OBJECTS_LIVE || onTestRoute(path);
+
+// THE TABLE IS ALIVE, AND CALM (owner, 2026-12-22: "make the whole screen look organic natural alive but
+// calm"): calm/. Test path only.
+export const CALM_LIVE = false;
+export const calmOnRoute = (path?: string): boolean => CALM_LIVE || onTestRoute(path);

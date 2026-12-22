@@ -369,6 +369,7 @@ export function mountHand(app: HandHooks) {
     deckFull = Math.max(deckFull, v.deckCount + app.shownDiscard.length);
     $('deck').dataset.layers = String(stackLayers(v.deckCount, deckFull));
     $('discard').dataset.layers = String(stackLayers(app.shownDiscard.length, deckFull));
+    cardObjects.pile($('discard-top').parentElement!, app.shownDiscard.length);
     $('deck').dataset.count = pileCountState(v.deckCount);
     $('deck').querySelector('.pile-label')!.textContent = v.deckCount === 1 && v.phase !== 'GAME_OVER' ? PILES.lastCard : PILES.draw;
     // Tap-to-throw: with a throw waiting, the Throw pile takes it (it stays tappable for that alone).
