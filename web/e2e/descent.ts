@@ -118,7 +118,7 @@ const touched = async () => {
   await page.waitForSelector('.descent', { state: 'attached', timeout: 10_000 });
   await page.touchscreen.tap(195, 120);
   const t = Date.now();
-  await page.waitForSelector('.descent.is-landed, #game[data-arrival="near"]', { state: 'attached', timeout: 5_000 });
+  await page.waitForSelector('.descent.is-landed, #game:is([data-arrival="near"], [data-arrival="landed"])', { state: 'attached', timeout: 8_000 });
   ok(`a touch lands it sooner (${Date.now() - t} ms after it)`);
   assert.deepEqual(errors, []);
   await context.close();

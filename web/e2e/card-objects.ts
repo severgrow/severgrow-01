@@ -46,8 +46,8 @@ type P = Awaited<ReturnType<typeof open>>['page'];
 const play = async (page: P) => { await resumeSavedGame(page); await page.waitForSelector('#hand .card'); await page.waitForFunction('!window.__severgrow.busy()'); await page.waitForTimeout(900); };
 const foil = (page: P) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#hand .card-foil')].map((e) => parseFloat(e.style.backgroundPosition)));
 const seeThrough = (page: P, ms: number) => page.evaluate((ms) => new Promise<number>((done) => { let least = 1; const end = performance.now() + ms; const look = () => { for (const c of document.querySelectorAll('#hand .card')) least = Math.min(least, +getComputedStyle(c).opacity); if (performance.now() < end) requestAnimationFrame(look); else done(least); }; look(); }), ms);
-/** Turn the phone: `n` readings from the sensor, 40 ms apart. */
-const turn = (page: P, gamma: number, n = 12) => page.evaluate(({ gamma, n }) => new Promise<void>((done) => { let i = 0; const go = () => { const e = new Event('deviceorientation'); Object.assign(e, { beta: 40, gamma }); window.dispatchEvent(e); if (++i < n) setTimeout(go, 40); else setTimeout(done, 60); }; go(); }), { gamma, n });
+/** Turn the phone: `n` readings from the sensor, 40 ms apart, and then the frame that draws the last one. */
+const turn = (page: P, gamma: number, n = 12) => page.evaluate(({ gamma, n }) => new Promise<void>((done) => { let i = 0; const go = () => { const e = new Event('deviceorientation'); Object.assign(e, { beta: 40, gamma }); window.dispatchEvent(e); if (++i < n) setTimeout(go, 40); else setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => done())), 60); }; go(); }), { gamma, n });
 
 const solid = async (width: number, height: number) => {
   const { context, page, errors } = await open('/test/', { width, height });
