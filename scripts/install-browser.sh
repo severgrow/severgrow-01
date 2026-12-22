@@ -12,7 +12,11 @@ engine="${1:?usage: install-browser.sh chromium|webkit}"
 # short fallback for Chromium, whose libraries are already present on the runner, but give WebKit
 # enough time to install real dependencies and fail honestly if the package mirror stays down.
 if [[ "$engine" == webkit ]]; then
-  timeout 1800 npx playwright-core install --with-deps webkit && exit 0
+  # A SLOW MIRROR IS LEFT, NOT WAITED FOR (2026-12-22). WebKit's 220 MB of libraries take half a minute to
+  # four minutes from a healthy mirror. That day azure.archive.ubuntu.com sent some runners about 0.1 MB/s,
+  # and one check held a finished build off /test for half an hour. After six minutes the runner goes to
+  # Ubuntu's own archive; what it has already downloaded is kept.
+  timeout 360 npx playwright-core install --with-deps webkit && exit 0
   # ONE BROKEN PACKAGE LIST THAT IS NOT OURS MUST NOT FAIL THE INSTALL. Twice by 2026-12-17 an
   # iPhone-engine job died here with "Installation process exited with code: 100": the runner image
   # also lists Microsoft's package server, it answered 403 that minute, and `apt-get update` fails
@@ -26,8 +30,16 @@ if [[ "$engine" == webkit ]]; then
       echo "::warning::Setting aside the package list $(basename "$list") for the WebKit install."
       sudo mv "$list" "$list.set-aside" || true
     done
+    # apt runs as root, so the time limit above cannot stop it, and it would keep the package lock.
+    sudo pkill -x apt-get || true
+    mirrors=/etc/apt/apt-mirrors.txt
+    if [[ -f "$mirrors" ]] && grep -v 'azure\.archive\.ubuntu\.com' "$mirrors" | grep -q '://'; then
+      echo "::warning::Leaving the slow package mirror for the WebKit install."
+      sudo sed -i '/azure\.archive\.ubuntu\.com/d' "$mirrors"
+    fi
     for attempt in 2 3; do
       sleep 20
+      sudo dpkg --configure -a || true
       echo "WebKit install, attempt $attempt"
       timeout 1500 npx playwright-core install --with-deps webkit && exit 0
     done
