@@ -950,7 +950,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
       ready: !!renderer && !lost,
       cells: sphere.cells.length,
       zoom, tilePx: tilePx(), q: [...q], selected: selected === null ? null : tileForCell(map, selected),
-      frames: renderer?.frames ?? 0, bytes: renderer?.bytes ?? 0, pendingFrame: !!raf || !!flight || !!frameTween,
+      frames: renderer?.frames ?? 0, bytes: renderer?.bytes ?? 0, pendingFrame: !!raf || (!frozen && (!!flight || !!frameTween)),
       flying: !!flight || !!frameTween, spinning: false, mode, spaceVisible: spaceVisible(), fallback: !fallback.hidden,
       north:[...rotate(q,north)],
       /** Flat side up: the view's turn off north, and the centre tile's lean off flat on screen.

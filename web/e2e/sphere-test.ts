@@ -627,7 +627,7 @@ try {
       const parked = await planet(p);
       await p.waitForTimeout(1000);
       const later = await planet(p);
-      check(`[${tag}] behind PLAY the same one globe waits and draws nothing`, !!parked && later?.frames === parked.frames && !later.pendingFrame && (await p.locator('.planet-canvas').count()) === 1, `frames ${parked?.frames}->${later?.frames}`);
+      check(`[${tag}] behind PLAY the same one globe waits and draws nothing`, !!parked && later?.frames === parked.frames && !later.pendingFrame && (await p.locator('.planet-canvas').count()) === 1, `frames ${parked?.frames}->${later?.frames}, pending ${later?.pendingFrame}`);
       await p.locator('#menu-new').click();
       await p.locator('#levels .difficulty-tile').first().click();
       const freed = await p.waitForFunction(() => (window as unknown as { __severgrow: { planet: () => unknown } }).__severgrow.planet() === null && document.querySelectorAll('.planet-canvas').length === 0, undefined, { timeout: 20000 }).then(() => true, () => false);

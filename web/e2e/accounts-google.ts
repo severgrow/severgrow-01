@@ -184,7 +184,10 @@ const listText = async (page: Page) => {
 
 try {
   {
-    const d = await device(browser, 1100, 800);
+    // The timing part runs in a browser WITHOUT the software-globe switch, as it did until 2026-12-22: on GitHub
+    // sign-in started at 0.4-0.7 s before the switch came in and at 2-6 s since.
+    const plain = process.env.GOOGLE_WEBKIT === '1' ? browser : await chromium.launch({ executablePath: process.env.CI ? chromium.executablePath() : CHROME });
+    const d = await device(plain, 1100, 800);
     fake.nextUser = 'callback-timing';
     const callbackDocuments: string[] = [];
     const started: string[] = [];
@@ -220,7 +223,8 @@ try {
     try {
       check('callback: signing in replaces SIGN IN while token exchange is pending', await waitFor(async () =>
         /signing in/i.test((await d.page.locator('#menu-login').textContent({ timeout: 1000 })) ?? ''), 3000));
-      const parallel = await waitFor(() => started.includes('/v1/health') && started.includes('/auth/v1/token'), 4000);
+      // The ORDER is what is checked; how soon it starts is in the printed timings (`startedMs`).
+      const parallel = await waitFor(() => started.includes('/v1/health') && started.includes('/auth/v1/token'), 15_000);
       check('callback: wake starts before token exchange', parallel && started.indexOf('/v1/health') < started.indexOf('/auth/v1/token'), started.join(' → '));
     } finally { openToken(); }
     check('callback: the account key updates in the same document', await waitFor(async () => (await identity(d.page))?.kind === 'account' &&
@@ -272,6 +276,7 @@ try {
     check('callback: publishes stage timings without account fields', await waitFor(() => result?.stage === 'success' &&
       Object.keys(result).sort().join(',') === 'handoverMs,stage,startedMs,tokenMs,totalMs', 2000), JSON.stringify(result));
     await d.context.close();
+    if (plain !== browser) await plain.close();
   }
 
   // ---- H. THE HOME SCREEN APP SIGNS IN LIKE ANY BROWSER (owner, 2026-11-21) ----

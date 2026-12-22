@@ -182,6 +182,9 @@ try {
     }
     const beats = await test.page.evaluate('window.__beats') as number;
     assert.ok(beats > 0, 'no home reacted in four turns');
+    // The opponent's turn is over only when it is mine again: between two of its moves the board is not
+    // busy, and its next move may rightly make a home react once more.
+    await test.page.waitForFunction(() => { const h = (window as unknown as { __severgrow: { busy(): boolean; state(): { actor: number; phase: string } } }).__severgrow; return !h.busy() && (h.state().actor === 0 || h.state().phase === 'GAME_OVER'); }, undefined, { timeout: 30_000 });
     // Timed on the page's own clock (a slow machine starts a reaction late), with a limit; and still
     // at rest a moment later, so a pause between two reactions is not mistaken for the end.
     const settling = await test.page.evaluate(async () => {
@@ -197,7 +200,7 @@ try {
         if (now - from > 6000) return { ms: -1, left };
       }
     });
-    assert.deepEqual(settling.left, [], 'the homes came to rest');
+    assert.deepEqual(settling.left, [], `the homes came to rest; still moving: ${settling.left.join(' | ')}`);
     assert.equal(await test.page.evaluate(() => document.querySelectorAll('.hm-puff, .landmark .skin-feel').length), 0, 'nothing they let go of stays');
     ok(`a home reacted (${beats}) and came to rest in ${settling.ms} ms, leaving nothing behind`);
     assert.deepEqual([...live.errors, ...test.errors], []);

@@ -11,7 +11,7 @@ import { coordKey, homeCoord, type State } from '../../../src/engine/index.js';
 import { descentOnRoute } from '../test-route.js';
 import { leaveFrom, takePlanet, type Berth, type Craft } from './pad.js';
 
-export const DESCENT = Object.freeze({ ms: 1050, boardAt: 0.86, landMs: 420, giveUpMs: 3200 });
+export const DESCENT = Object.freeze({ ms: 1050, boardAt: 0.86, landMs: 420, giveUpMs: 3200, lastFrameMs: 1500 });
 
 export type DescentHooks = {
   game: HTMLElement;
@@ -58,8 +58,9 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
       }, DESCENT.landMs);
     };
     end = land;
-    // Out of time (a very slow computer): the globe is on the tile in its next frame, never left hanging short of it.
-    const limit = window.setTimeout(() => { craft.hurry(true); land(); }, DESCENT.giveUpMs);
+    // Out of time (a very slow computer): the globe is on the tile in its next frame, and that frame is
+    // DRAWN before it is let go of (it lands through `step`). Only if no frame ever comes is it let go without.
+    let limit = window.setTimeout(() => { craft.hurry(true); limit = window.setTimeout(land, DESCENT.lastFrameMs); }, DESCENT.giveUpMs);
     for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => craft.hurry(), { signal: abort.signal, capture: true, passive: true });
     const up = craft.dive({ host: layer, aim: berth, ms: DESCENT.ms, step: (t) => { if (t >= DESCENT.boardAt) near(); if (t >= 1) land(); } });
     if (!up) land();

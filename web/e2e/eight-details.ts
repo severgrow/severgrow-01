@@ -261,7 +261,8 @@ const openPractice = async (page: Page) => {
   const travelling = await page.evaluate(() => document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.pseudoElement === '::before' && (a.effect as KeyframeEffect).target?.id === 'hand-side-seg'));
   check('2: choosing the other side moves the plate (a transition, not a swap)', travelling);
   await page.screenshot({ path: `${SHOTS}/2-selector-travelling.png` });
-  await page.waitForTimeout(450);
+  // Until the plate's own slide is over (a slow machine starts it late), then where it stands.
+  await page.waitForFunction(() => !document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.target?.id === 'hand-side-seg'), undefined, { timeout: 5000 });
   const seg1 = await segOf();
   check('2: the plate has arrived under Left', seg1.on === 1 && seg1.checked.join() === 'false,true' && near(seg1.x, seg1.plateW + 2, 1), `x ${seg1.x}, plate ${seg1.plateW}`);
   check('2: the same two buttons are still there', await page.evaluate(() => [...document.querySelectorAll('#hand-side-seg .seg-btn')].map((b) => (b as unknown as { __kept?: number }).__kept).join() === '1,2'));

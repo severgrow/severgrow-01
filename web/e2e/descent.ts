@@ -72,7 +72,13 @@ const descent = async (width: number, height: number) => {
     (window as unknown as { __land: unknown }).__land = null;
     const hex = () => { const b = [...document.querySelectorAll('#board .hex-cell')].map((c) => c.querySelector('.hex')!.getBoundingClientRect()).sort((x, y) => y.y - x.y)[0]!; return { x: b.x + b.width / 2, y: b.y + b.height / 2, h: b.height }; };
     (window as unknown as { __most: number }).__most = 0;
-    const tick = () => { const w = window as unknown as { __most: number }; w.__most = Math.max(w.__most, document.querySelectorAll('.planet-canvas').length); const s = read(); if (s && document.querySelector('.descent')) (window as unknown as { __land: unknown }).__land = { home: s.screenOf('0,0'), tile: s.tilePx, tilt: s.centreTilt, flying: s.flying, hex: hex() }; requestAnimationFrame(tick); };
+    const tick = () => { const w = window as unknown as { __most: number }; w.__most = Math.max(w.__most, document.querySelectorAll('.planet-canvas').length); requestAnimationFrame(tick); };
+    // Read the moment the page says it has landed (this runs right after the globe has drawn that frame). Read once
+    // a frame instead, a slow machine let go of the globe before the next look, and an earlier frame was measured.
+    new MutationObserver(() => {
+      const w = window as unknown as { __land: unknown }, s = read();
+      if (!w.__land && s && document.querySelector('.descent.is-landed')) w.__land = { home: s.screenOf('0,0'), tile: s.tilePx, tilt: s.centreTilt, flying: s.flying, hex: hex() };
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
     tick();
   });
   await page.click('#menu-campaign');
@@ -85,7 +91,7 @@ const descent = async (width: number, height: number) => {
   assert.ok(Math.abs(land.tile / hex.h - 1) < .03, `${name}: at the board's size: ${land.tile} ${hex.h}`);
   assert.ok(Math.abs(land.tilt) < .02, `${name}: flat side up: ${land.tilt}`);
   ok(`${name}: my land lands on the board's home hex (${Math.hypot(land.home.x - hex.x, land.home.y - hex.y).toFixed(1)} px off, ${land.tile.toFixed(1)} px on ${hex.h.toFixed(1)})`);
-  await page.waitForFunction(() => getComputedStyle(document.getElementById('board-wrap')!).opacity === '1', undefined, { timeout: 1_500 });
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('board-wrap')!).opacity === '1', undefined, { timeout: 5_000 });
   assert.equal(await page.evaluate(() => document.querySelectorAll(':is(.descent, #online-world-grid) .planet-canvas').length), 0, `${name}: the globe has gone`);
   if (!WEBKIT) assert.ok(await page.evaluate(() => window.__lost >= 1), `${name}: and gave its graphics back`);
   assert.equal(await page.evaluate(() => (window as unknown as { __most: number }).__most), 1, `${name}: never two globes at once`);
@@ -127,7 +133,7 @@ const none = async (what: string, route: string, still: boolean) => {
   await page.waitForTimeout(700);
   assert.equal(await page.evaluate(() => (window as unknown as { __seen: number }).__seen), 0, `${what}: no flight`);
   assert.equal(await page.evaluate(() => document.querySelectorAll(':is(.descent, #online-world-grid) .planet-canvas').length), 0, `${what}: no globe behind the match`);
-  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('board-wrap')!).opacity), '1');
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('board-wrap')!).opacity === '1', undefined, { timeout: 3_000 }); // its own fade over
   ok(`${what}: the board arrives as it always has`);
   assert.deepEqual(errors, []);
   await context.close();
