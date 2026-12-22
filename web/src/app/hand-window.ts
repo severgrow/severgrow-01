@@ -58,7 +58,6 @@ export const mountHandWindow = (hooks: HandWindowHooks): HandWindow => {
   shut.setAttribute('aria-label', HAND_WORDS.close);
   shut.innerHTML = icon;
   shut.addEventListener('click', () => hooks.ask());
-  head.append(line, shut);
   // The board above the window is the way back too: a tap on it only brings it near again.
   const back = document.createElement('div');
   back.id = 'hand-window-back';
@@ -150,6 +149,8 @@ export const mountHandWindow = (hooks: HandWindowHooks): HandWindow => {
       if (yes === on) return;
       on = yes;
       if (!yes) api.close(true);
+      // A computer's window has neither: its display is in sight, and it never shuts.
+      if (yes) head.append(line, shut); else { line.remove(); shut.remove(); }
       if (yes) { root.dataset.handWindow = 'shut'; win.dataset.mode = 'hand'; win.setAttribute('data-back-closes', ''); }
       else { delete root.dataset.handWindow; delete win.dataset.mode; win.removeAttribute('data-back-closes'); }
       // Over the cards in flight as well (they pass under it), so not inside the table's own layer.
