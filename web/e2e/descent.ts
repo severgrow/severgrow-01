@@ -1,0 +1,141 @@
+// ONE UNBROKEN CAMERA, IN THE REAL GAME (owner, 2026-12-22: "You fly from the Planet down into your tile,
+// and it becomes the match board. When you win, you rise back up"). At /test/:
+//   - PLAY keeps the globe, still: not one frame while the player chooses;
+//   - a match opens: the globe lands my land on the board's home hex, at the board's size, flat side up;
+//     then it is gone, with its graphics;
+//   - a touch lands it sooner and is not lost;
+//   - leaving the match, the menu's globe rises from the same hex;
+//   - Reduce motion and the live address: the board arrives as it always has.
+import assert from 'node:assert/strict';
+import { chromium, webkit, type Page } from 'playwright-core';
+import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
+import { productFixture } from './helpers/product-fixture.js';
+
+const WEBKIT = process.env.PW_ENGINE === 'webkit';
+const ok = (what: string) => console.log(`  ok ${what}`);
+const f = await productFixture();
+const browser = WEBKIT ? await webkit.launch() : await chromium.launch({
+  ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
+  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
+const me = '11111111-1111-4111-8111-111111111111';
+const claims = ['0,0', '1,0', '0,1', '-1,0'].map((cellId) => ({ cellId, ownerId: me, ownerName: 'Cedar', ownerLevel: 1, ownerTag: '', colour: '#87b17e', claimedAt: 1, skin: 'forest' }));
+const world = { version: WORLD_VERSION, revision: 1, cost: 100, challengeStake: 0, cells: seenWorld(claims.map((c) => c.cellId)), claims };
+
+type Snap = { frames: number; tilePx: number; flying: boolean; screenOf: (id: string) => { x: number; y: number } | null; centreTilt: number | null; mode: string };
+declare global { interface Window { __lost: number } }
+
+const open = async (route: string, o: { still?: boolean; width?: number; height?: number } = {}) => {
+  const width = o.width ?? 390, height = o.height ?? 844, phone = width < 700;
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, ...(phone ? { hasTouch: true, ...(WEBKIT ? {} : { isMobile: true }) } : {}) });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => { if (!/due to access control checks/.test(String(e))) errors.push(String(e)); });
+  await page.route(/\/v1\/world(\?|$)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, world }) }));
+  await page.addInitScript(({ me, world, still }) => {
+    (window as unknown as Record<string, unknown>).__name = (fn: unknown) => fn;
+    for (const x of ['', 'futa05-test:', 'futa05:']) {
+      localStorage.setItem(`${x}severgrow.settings.v1`, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, vibration: false, reduceMotion: still }));
+      localStorage.setItem(`${x}severgrow.duel.identity.v1`, JSON.stringify({ token: 'mock', playerId: me, displayName: 'Cedar', kind: 'account' }));
+      localStorage.setItem(`${x}futasaku.world.last.v1`, JSON.stringify(world));
+    }
+    // graphics given back to the system
+    window.__lost = 0;
+    const get = WebGLRenderingContext.prototype.getExtension as (this: WebGLRenderingContext, name: string) => { loseContext?: () => void } | null;
+    (WebGLRenderingContext.prototype as unknown as { getExtension: typeof get }).getExtension = function (name) {
+      const ext = get.call(this, name), lose = ext?.loseContext;
+      if (name === 'WEBGL_lose_context' && ext && lose) ext.loseContext = () => { window.__lost++; lose.call(ext); };
+      return ext;
+    };
+  }, { me, world, still: o.still ?? false });
+  await page.goto(f.origin + route);
+  await page.waitForFunction('window.__severgrow?.ready?.()');
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('.planet-canvas')?.dataset.planetReady === 'true', undefined, { timeout: 30_000 });
+  return { context, page, errors };
+};
+const snap = (page: Page) => page.evaluate(() => { const s = (window.__severgrow as unknown as { planet: () => Snap | null }).planet(); return s ? { frames: s.frames, tilePx: s.tilePx, flying: s.flying, home: s.screenOf('0,0'), tilt: s.centreTilt } : null; });
+const start = async (page: Page) => { await page.click('#menu-play'); await page.waitForSelector('#menu-campaign:visible'); };
+
+const descent = async (width: number, height: number) => {
+  const name = `${width}x${height}`;
+  const { context, page, errors } = await open('/test/', { width, height });
+  await start(page);
+  await page.waitForTimeout(1100);
+  const kept = await snap(page);
+  assert.ok(kept, `${name}: PLAY keeps the globe`);
+  await page.waitForTimeout(700);
+  assert.equal((await snap(page))!.frames, kept.frames, `${name}: and it draws nothing while it waits`);
+  ok(`${name}: the globe waits behind PLAY without a frame`);
+
+  await page.evaluate(() => { // the flight's last frame, read in the page: the globe is let go of right after it
+    const read = () => (window.__severgrow as unknown as { planet: () => Snap | null }).planet();
+    (window as unknown as { __land: unknown }).__land = null;
+    const hex = () => { const b = [...document.querySelectorAll('#board .hex-cell')].map((c) => c.querySelector('.hex')!.getBoundingClientRect()).sort((x, y) => y.y - x.y)[0]!; return { x: b.x + b.width / 2, y: b.y + b.height / 2, h: b.height }; };
+    const tick = () => { const s = read(); if (s && document.querySelector('.descent')) (window as unknown as { __land: unknown }).__land = { home: s.screenOf('0,0'), tile: s.tilePx, tilt: s.centreTilt, flying: s.flying, hex: hex() }; requestAnimationFrame(tick); };
+    tick();
+  });
+  await page.click('#menu-campaign');
+  await page.waitForSelector('.descent', { state: 'attached', timeout: 10_000 });
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.descent')!).pointerEvents), 'none');
+  await page.waitForFunction(() => !document.querySelector('.descent'), undefined, { timeout: 12_000 });
+  const land = await page.evaluate(() => (window as unknown as { __land: { home: { x: number; y: number }; tile: number; tilt: number; flying: boolean; hex: { x: number; y: number; h: number } } }).__land);
+  const hex = land.hex;
+  assert.ok(Math.hypot(land.home.x - hex.x, land.home.y - hex.y) < 3, `${name}: my land lies on the home hex: ${JSON.stringify(land.home)} ${JSON.stringify(hex)}`);
+  assert.ok(Math.abs(land.tile / hex.h - 1) < .03, `${name}: at the board's size: ${land.tile} ${hex.h}`);
+  assert.ok(Math.abs(land.tilt) < .02, `${name}: flat side up: ${land.tilt}`);
+  ok(`${name}: my land lands on the board's home hex (${Math.hypot(land.home.x - hex.x, land.home.y - hex.y).toFixed(1)} px off, ${land.tile.toFixed(1)} px on ${hex.h.toFixed(1)})`);
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('board-wrap')!).opacity === '1', undefined, { timeout: 1_500 });
+  assert.equal(await page.evaluate(() => document.querySelectorAll(':is(.descent, #online-world-grid) .planet-canvas').length), 0, `${name}: the globe has gone`);
+  if (!WEBKIT) assert.ok(await page.evaluate(() => window.__lost >= 1), `${name}: and gave its graphics back`);
+  ok(`${name}: then only the board is left`);
+
+  // Back to the menu: the globe rises from that hex.
+  await page.evaluate(() => { (window as unknown as { __rise: number[] }).__rise = []; const tick = () => { const s = (window.__severgrow as unknown as { planet: () => Snap | null }).planet(); if (s && s.frames > 0) (window as unknown as { __rise: number[] }).__rise.push(s.tilePx); requestAnimationFrame(tick); }; tick(); });
+  await page.click('#hud-menu');
+  await page.click('#gm-main');
+  await page.waitForFunction(() => !document.getElementById('menu')!.hidden, undefined, { timeout: 8_000 });
+  await page.waitForFunction(() => { const s = (window.__severgrow as unknown as { planet: () => Snap | null }).planet(); return !!s && s.frames > 0 && !s.flying; }, undefined, { timeout: 20_000 });
+  const rise = await page.evaluate(() => (window as unknown as { __rise: number[] }).__rise);
+  assert.ok(rise[0]! > hex.h * .5 && rise.at(-1)! < hex.h / 5, `${name}: from the board's size out to the whole globe: ${rise[0]} -> ${rise.at(-1)}`);
+  assert.ok(rise.every((v, i) => i === 0 || v <= rise[i - 1]! + .5), `${name}: outwards all the way`);
+  ok(`${name}: leaving the match, it rises from the same place (${rise[0]!.toFixed(0)} px -> ${rise.at(-1)!.toFixed(0)} px)`);
+  assert.deepEqual(errors, []);
+  await context.close();
+};
+const touched = async () => {
+  const { context, page, errors } = await open('/test/');
+  await start(page);
+  await page.click('#menu-campaign');
+  await page.waitForSelector('.descent', { state: 'attached', timeout: 10_000 });
+  await page.touchscreen.tap(195, 120);
+  const t = Date.now();
+  await page.waitForSelector('.descent.is-landed, #game[data-arrival="near"]', { state: 'attached', timeout: 5_000 });
+  ok(`a touch lands it sooner (${Date.now() - t} ms after it)`);
+  assert.deepEqual(errors, []);
+  await context.close();
+};
+const none = async (what: string, route: string, still: boolean) => {
+  const { context, page, errors } = await open(route, { still });
+  await page.evaluate(() => { (window as unknown as { __seen: number }).__seen = 0; new MutationObserver(() => { if (document.querySelector('.descent')) (window as unknown as { __seen: number }).__seen++; }).observe(document.body, { childList: true }); });
+  await start(page);
+  await page.waitForTimeout(900);
+  await page.click('#menu-campaign');
+  await page.waitForSelector('#board .hex-cell', { state: 'attached' });
+  await page.waitForTimeout(700);
+  assert.equal(await page.evaluate(() => (window as unknown as { __seen: number }).__seen), 0, `${what}: no flight`);
+  assert.equal(await page.evaluate(() => document.querySelectorAll(':is(.descent, #online-world-grid) .planet-canvas').length), 0, `${what}: no globe behind the match`);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('board-wrap')!).opacity), '1');
+  ok(`${what}: the board arrives as it always has`);
+  assert.deepEqual(errors, []);
+  await context.close();
+};
+try {
+  await Promise.all([descent(390, 844), touched()]);
+  await descent(1440, 900);
+  await Promise.all([none('Reduce motion', '/test/', true), none('the live address', '/', false)]);
+  console.log(`descent (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
+} finally {
+  await browser.close();
+  await f.close();
+}
+process.exit(0);

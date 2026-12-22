@@ -274,6 +274,16 @@ const hexOutline = (cell: Element): Pt[] | null => {
   return pts.length >= 3 ? pts : null;
 };
 
+/** The home picture standing on this hex, if one does (the tree, the volcano), and where it is on screen. */
+const standingOn = (poly: readonly Pt[]): { href: string; box: DOMRect } | null => {
+  const left = Math.min(...poly.map((p) => p.x)), right = Math.max(...poly.map((p) => p.x)), foot = Math.max(...poly.map((p) => p.y));
+  for (const art of document.querySelectorAll<SVGImageElement>('#board .fa-home-art image.fa-art')) {
+    const href = art.getAttribute('href'), box = art.getBoundingClientRect();
+    if (href && Math.abs(box.x + box.width / 2 - (left + right) / 2) < (right - left) / 3 && box.bottom > foot - 6 && box.y < foot - (right - left) / 3 && box.width < (right - left) * 1.6) return { href, box };
+  }
+  return null;
+};
+
 /** A fanned card's outline: its own size, turned by its fan angle, around its centre on screen. */
 const cardOutline = (el: Element): Pt[] | null => {
   const h = el as HTMLElement;
@@ -843,9 +853,13 @@ export const mountGlassSurface = (onClose: () => void) => {
         const each = (cls: string) => Array.from({ length: n }, () => `<path class="${cls}"/>`).join('');
         // The glow sits on the exact outline and is cut away inside it, so it reads like the Draw
         // pile's own box-shadow: light around the thing, never over it.
-        focus.innerHTML = cutoutMask(each('focus-hole" fill="black'))
+        // A HOME STANDS OUT OF ITS HEX: its own picture, in black, is cut out with the hex, so the crown of
+        // the tree stays lit and the light passes behind it.
+        const stands = Array.from({ length: n }, () => `<image class="focus-stand" preserveAspectRatio="none" filter="url(#tutorial-black)"/>`).join('');
+        focus.innerHTML = `<defs><filter id="tutorial-black" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter></defs>`
+          + cutoutMask(each('focus-hole" fill="black') + stands)
           + `<defs><mask id="tutorial-glow-out" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse">`
-          + `<rect x="0" y="0" width="100%" height="100%" fill="white"/>${each('focus-glow-cut" fill="black')}</mask></defs>`
+          + `<rect x="0" y="0" width="100%" height="100%" fill="white"/>${each('focus-glow-cut" fill="black')}${stands}</mask></defs>`
           + `<g class="focus-lift" mask="url(#tutorial-glow-out)">${each('focus-glow-soft')}${each('focus-glow')}</g>`
           + `<g class="focus-pointer-root" hidden>${POINTER_ARROW}</g>`;
         focusScene = scene;
@@ -854,6 +868,7 @@ export const mountGlassSurface = (onClose: () => void) => {
       const softs = focus.querySelectorAll('.focus-glow-soft');
       const rings = focus.querySelectorAll('.focus-glow');
       const cuts = focus.querySelectorAll('.focus-glow-cut');
+      const stands = focus.querySelectorAll('.focus-stand');
       tracked.polys.forEach((poly, i) => {
         // ONE edge for everything: the dim stops at the target's own outline and the light starts
         // there, so it wraps the thing from behind with no gap and never redraws its shape
@@ -863,6 +878,11 @@ export const mountGlassSurface = (onClose: () => void) => {
         setIfChanged(softs[i] ?? null, 'd', exact);
         setIfChanged(rings[i] ?? null, 'd', exact);
         setIfChanged(cuts[i] ?? null, 'd', exact);
+        const art = standingOn(poly);
+        for (const el of [stands[i], stands[i + n]]) {
+          setIfChanged(el ?? null, 'href', art?.href ?? '');
+          if (art) for (const at of ['x', 'y', 'width', 'height'] as const) setIfChanged(el ?? null, at, art.box[at].toFixed(1));
+        }
       });
     } else {
       ensureTrackedScene();

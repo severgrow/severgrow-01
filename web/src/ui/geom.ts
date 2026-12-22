@@ -169,6 +169,22 @@ export const cornerPts = (key: string, size: number, jitter = 0) => {
 };
 export const polyPoints = (pts: readonly (readonly [number, number])[]) => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
+/** How far a home's art stands over its hex, board units (the tallest crown and the volcano's smoke). */
+export const HOME_RISE = 30;
+/** A hex together with everything up to `rise` straight above it: the outline of a thing standing on it. */
+export const raisedHexPath = (key: string, size: number, rise: number): string => {
+  const pts = cornerPts(key, size);
+  const left = Math.min(...pts.map((p) => p[0])), right = Math.max(...pts.map((p) => p[0]));
+  const side = (p: readonly [number, number], edge: number) => Math.abs(p[0] - edge) < 0.5;
+  const mid = (pts.reduce((sum, p) => sum + p[1], 0)) / pts.length;
+  const low = pts.filter((p) => p[1] > mid && !side(p, left) && !side(p, right)).sort((a, b) => b[0] - a[0]);
+  const high = pts.filter((p) => p[1] <= mid && !side(p, left) && !side(p, right)).sort((a, b) => a[0] - b[0]);
+  const at = (edge: number, y: 'min' | 'max') => { const ys = pts.filter((p) => side(p, edge)).map((p) => p[1]); return Math[y](...ys); };
+  const round = [[right, at(right, 'max')], ...low, [left, at(left, 'max')], [left, at(left, 'min') - rise],
+    ...high.map((p) => [p[0], p[1] - rise]), [right, at(right, 'min') - rise]] as (readonly [number, number])[];
+  return `M${polyPoints(round).replace(/ /g, 'L')}Z`;
+};
+
 /** A hex outline as a path: straight (flat, chunky) or soft and slightly uneven (organic). */
 export const hexPath = (key: string, size: number, shape: ThemeStyle['tileShape']) => {
   if (shape !== 'organic') return `M${polyPoints(cornerPts(key, size)).replace(/ /g, 'L')}Z`;

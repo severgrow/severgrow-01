@@ -30,6 +30,7 @@ import { headStart } from './art-warm.js';
 import { arcQuat, inverse, multiply, rotate, slerp, type Quat } from './rotation.js';
 import { SUN_NOON, sunAt, sunClock, sunHold, sunPlanFrom } from './sun.js';
 import { groundOf, KIND, tileForCell, type Ground, type GroundInput } from './ground.js';
+import type { Berth, Dive } from '../descent/pad.js';
 import { PlanetRenderer, EYE, discRadius, projection, type Frame } from './renderer.js';
 
 /** A tile's width on screen at zoom 1, as a fraction of the disc radius (centre of the view). */
@@ -49,6 +50,12 @@ const MENU_ZOOM = .78;
 const OUT_MS = 900;
 const FLY_MS = 620;
 const INTRO_MS = 1150;
+/** The share of the way down onto the board in which the globe turns to face my land. */
+const DIVE_TURN = .6;
+/** ...and in which it slides over the board's home hex, so the last of the way is straight down. */
+const DIVE_AIM = .82;
+/** Up from a finished match to the whole globe behind the menu. */
+const RISE_MS = 1500;
 /** Behind the menu the planet turns slowly on its own (owner, 2026-11-04): one turn in 160 s. */
 const MENU_SPIN_RAD_PER_MS = (2 * Math.PI) / 160_000;
 /**
@@ -91,6 +98,8 @@ const FRAME_RADIUS = 14;
 
 export type PlanetInput = GroundInput & { selected: string | null; home: string | null };
 export type PlanetHooks = {
+  /** Behind the menu, straight after a match: where on screen the globe rises from (descent/pad.ts). */
+  rise?: () => Berth | null;
   /** A tap chose a known tile (its flat id) or empty space/unknown ground (null). */
   onTile: (id: string | null) => void;
   label: string;
@@ -285,9 +294,21 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
   let start: { x: number; y: number } | null = null, dragged = false, multi = false, pinch = 0;
   let lastTap: TapPoint|null = null;
 
+  /**
+   * THE DESCENT (descent/, owner 2026-12-22: "You fly from the Planet down into your tile, and it becomes
+   * the match board"): the globe's frame centres on a hex of the board and the camera comes down until my
+   * land has that hex's size. `side` stays the frame's own, so only the zoom brings the ground closer.
+   */
+  let dive: { at: Berth; aim: () => Berth | null; side: number; step: (t: number) => void; pace: number } | null = null;
+  const diveFrame = (d: { at: Berth; side: number }): Frame => ({ x: d.at.x - view.left - d.side / 2, y: d.at.y - view.top - d.side / 2, width: d.side, height: d.side });
+  const diveZoom = (d: { at: Berth; side: number }) => d.at.tilePx / Math.max(1e-6, tilePx(1, diveFrame(d)));
+  /** My land straight ahead, flat side up: how the board lies. */
+  const landPose = (): Quat => { const up = northUpDrag(homeQuat(sphere, map, input?.home ?? '0,0'), north, 0, 0, 1); return multiply(rz(landingRoll(up)), up); };
+
   const motion = () => interfaceMotionAllowed();
   /** The frame the current mode asks for: the whole screen behind the menu, the panel in the window. */
   const frameTarget = (): Frame => {
+    if (dive) return diveFrame(dive);
     if (mode !== 'world') {
       // Behind the menu: centred on the logo group, sized so the globe's disc encloses it.
       const box = hooks.enclose?.();
@@ -437,13 +458,16 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     lastFrame = now;
     if (!motion()) { if (flight) { q = flight.to; zoom = targetZoom = flight.zoomTo; flight = null; } zoom = targetZoom; pulseUntil = 0; }
     // Up to 250 ms per frame counts: a slow device still lands about on time, a real stall pauses.
-    const step = Math.min(250, gap);
+    const step = Math.min(250, gap) * (dive?.pace ?? 1);
+    if (dive) { dive.at = dive.aim() ?? dive.at; if (!flight) zoom = targetZoom = diveZoom(dive); }
     if (flight) {
+      if (dive) flight.zoomTo = diveZoom(dive);
       if (flight.aimPx && mode === 'world') flight.zoomTo = clampZoom(zoomFor(flight.aimPx));
       flight.elapsed += step;
       const t = Math.min(1, flight.elapsed / flight.ms), k = flight.ease(t);
       flight.t = t;
-      q = slerp(flight.from, flight.to, k);
+      // Coming down onto the board the globe turns to my land first, then drops: the land is seen coming.
+      q = slerp(flight.from, flight.to, dive ? easeInOut(Math.min(1, t / DIVE_TURN)) : k);
       zoom = targetZoom = flight.zoomFrom * Math.pow(flight.zoomTo / flight.zoomFrom, k);
       if (t === 1) flight = null;
     }
@@ -459,17 +483,18 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
       const t = Math.min(1, frameTween.elapsed / frameTween.ms), kf = easeOut(Math.min(1, t / .6)), kl = easeInOut(t);
       // The planet's own frame glides with the camera; the crop (the window closing in, or opening
       // back to the whole screen) leads it, like an iris.
-      frameNow = mix(frameTween.from, target, kl);
+      frameNow = mix(frameTween.from, target, dive ? easeInOut(Math.min(1, t / DIVE_AIM)) : kl);
       cropNow = mix(frameTween.cropFrom, crop, kf);
       light = frameTween.lightFrom + (frameTween.lightTo - frameTween.lightFrom) * kl;
       if (t === 1) { frameTween = null; frameNow = target; cropNow = crop; }
     } else { frameTween = null; frameNow = target; cropNow = crop; light = mode === 'menu' ? MENU_LIGHT : 1; }
     // Behind the menu the planet turns slowly by itself, about its own up axis on screen.
-    if (mode === 'menu' && !flight && motion()) {
+    // (Landed on the board it lies still while the board takes its place.)
+    if (mode === 'menu' && !flight && !dive && motion()) {
       const s = Math.sin((MENU_SPIN_RAD_PER_MS * dt) / 2);
       q = multiply([0, s, 0, Math.cos((MENU_SPIN_RAD_PER_MS * dt) / 2)], q);
     }
-    if (mode === 'menu' && !flight && posed) menuMemory = q;
+    if (mode === 'menu' && !flight && !dive && posed) menuMemory = q;
     // Inertial coast after a drag release (owner, 2026-11-07): only while the top of the planet
     // is visible. Gain was applied once at release. Here it only sets the glide's length, and
     // ends the glide if a pinch hides the top. Reduced motion skips it.
@@ -503,9 +528,10 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     const offset: [number, number] = [drift[0] + turn[0] * 40, drift[1] + turn[1] * 40];
     renderer.render(q, zoom, pulse, offset, frameNow, cropNow, sunView());
     if(input&&ground)announcePaint();
+    if (dive) dive.step(flight ? flight.t : 1);
     spaceDrift.x = offset[0]; spaceDrift.y = offset[1];
     const coasting = (Math.abs(coastVel.x) + Math.abs(coastVel.y)) > .02;
-    const busy = !!flight || !!frameTween || zoom !== targetZoom || pulseUntil > now || coasting;
+    const busy = !!flight || !!dive || !!frameTween || zoom !== targetZoom || pulseUntil > now || coasting;
     if (busy) ask();
     // The slow slide: a deliberate frame budget. The menu's own drift AND the card's star-only drift
     // ask at 20 fps (IDLE_DRIFT_MS); everything else — a flight, a coast, anything the player is
@@ -558,7 +584,16 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
   const intro = () => {
     introduced = true;
     if (mode === 'menu') {
-      if (!posed) { q = menuMemory ?? menuPose(); zoom = targetZoom = MENU_ZOOM; frameNow = frameTarget(); cropNow = cropTarget(); light = MENU_LIGHT; posed = true; }
+      if (!posed) {
+        const from = motion() ? hooks.rise?.() : null, rest = menuMemory ?? menuPose();
+        q = rest; zoom = targetZoom = MENU_ZOOM; frameNow = frameTarget(); cropNow = cropTarget(); light = MENU_LIGHT; posed = true;
+        if (from) {
+          // UP FROM THE MATCH: from the board's own hex, out to where the menu's globe hangs.
+          const d = { at: from, side: frameNow.width };
+          q = landPose(); frameNow = diveFrame(d); zoom = targetZoom = diveZoom(d);
+          flyTo(rest, MENU_ZOOM, RISE_MS, easeInOut);
+        }
+      }
       ask();
       return;
     }
@@ -849,6 +884,22 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
       if (on) { cancelDrift();cancelAnimationFrame(raf); raf = 0; if (spaceDrift.owner === 'planet') freeSpace(); }
       else ask();
     },
+    /** Down onto the board (see `dive` above). False when there is no globe to fly; the caller disposes it. */
+    dive(o: Dive): boolean {
+      const at = o.aim();
+      if (disposed || lost || !renderer || !input || !ground || !posed || !at || !motion()) return false;
+      o.host.append(canvas);
+      cancelDrift(); stopCoast(); pointers.clear(); anchor = null;
+      frozen = false; mode = 'menu'; wearTiles();
+      dive = { at, aim: o.aim, side: frameNow.width, step: o.step, pace: 1 };
+      flight = { from: q, to: landPose(), zoomFrom: zoom, zoomTo: diveZoom(dive), elapsed: 0, ms: o.ms, ease: easeInOut, t: 0 };
+      frameTween = { from: { ...frameNow }, cropFrom: { ...cropNow }, lightFrom: light, lightTo: 1, elapsed: 0, ms: o.ms };
+      lastFrame = 0;
+      ask();
+      return true;
+    },
+    /** The player has started playing: land now, along the same path. */
+    hurry() { if (dive) dive.pace = 5; },
     /** Bring flat tile `id` (e.g. the player's own land) to the middle at a comfortable size. */
     /**
      * A TILE WAS JUST GROWN: two soft rings leave it over the ground it lights up (the planet's own

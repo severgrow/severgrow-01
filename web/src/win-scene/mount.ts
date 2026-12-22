@@ -54,7 +54,11 @@ export function mountWinScene(hooks: WinSceneHooks) {
     if (!old) return;
     document.documentElement.classList.remove('win-scene-up');
     if (!soft || !hooks.lively()) { old.remove(); return; }
-    const out = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
+    // It goes UNDER whatever comes next and hears no tap. On the way to the menu it goes a little slower:
+    // the globe is rising out of this very land behind it (descent/).
+    old.classList.add('is-leaving');
+    const home = !!document.getElementById('game')?.hidden;
+    const out = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: home ? 560 : 260, delay: home ? 140 : 0, easing: 'ease-in-out', fill: 'both' });
     out.onfinish = out.oncancel = () => old.remove();
   };
 

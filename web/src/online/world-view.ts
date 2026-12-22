@@ -22,6 +22,7 @@ import { storedDisplayName } from './identity.js';
 import { browserStorage } from '../../../server/src/client.js';
 import { lastWorld, rememberWorld } from './world-memory.js';
 import { lastChosenCamera, rememberCamera } from './world-camera.js';
+import { offerPlanet, parksPlanet } from '../descent/pad.js';
 import { homeTile, mountWorldPlanet, type WorldPlanet } from './world-planet.js';
 import { FEATURES } from '../channel.js';
 import { menuTerritoryAnchor } from './living-camera.js';
@@ -389,6 +390,7 @@ export class WorldView {
     private readonly readWorld: (poll?: boolean) => Promise<WorldMapPayload> = (poll) => client.worldMap(null, poll),
     private readonly requestMenuRefresh: () => Promise<void> = async () => {}) {
     document.addEventListener('visibilitychange', () => { if (this.active && !document.hidden) void this.refresh(); });
+    offerPlanet(() => { if (this.active || this.menuPreview) return null; const craft = this.planet; this.planet = null; return craft; });
     // ONE WINDOW AT A TIME: the chat shuts the menu window, and the menu window shuts the chat.
     this.chat = new TerritoryChat(client, () => this.identity?.token ?? null, () => this.setPane(null, false), {
       claims: () => this.world?.claims ?? [],
@@ -1076,7 +1078,9 @@ export class WorldView {
     if (this.selected !== null) this.deselect();
     // THE PLANET STAYS FOR THE MENU (owner, 2026-11-04): Back flies it out behind the menu. Only an
     // instant close (a match starting, the menu going away) frees its graphics.
-    if (instant || !FEATURES.planet) { this.planet?.dispose(); this.planet = null; }
+    // On its way to a match it waits, still and unseen, for the descent to take it (descent/pad.ts).
+    if (instant && parksPlanet()) this.planet?.freeze(true);
+    else if (instant || !FEATURES.planet) { this.planet?.dispose(); this.planet = null; }
     else this.planet?.setMode('menu');
     this.stopGlide();
     this.saveCamera();

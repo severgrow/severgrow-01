@@ -12,7 +12,7 @@ import type { Spot } from '../logic/weakspots.js';
 import { looseEdges, networkEdges, veinLook } from '../logic/network.js';
 import type { ThemeStyle } from '../logic/themes.js';
 import type { MaterialLook } from '../logic/materials.js';
-import { FULL_LOOK, S, boardBulge, centerOf, cornerPts, el, getPixelGrid, hash, hexPath, noiseTile, setBoardBulge, star } from './geom.js';
+import { FULL_LOOK, S, boardBulge, centerOf, cornerPts, el, getPixelGrid, hash, HOME_RISE, hexPath, noiseTile, raisedHexPath, setBoardBulge, star } from './geom.js';
 import { drawMaterial, materialDefs } from './materials.js';
 import { WorldLayer } from './worldlayer.js';
 import { boardUnits } from '../logic/layout.js';
@@ -457,7 +457,8 @@ export class BoardView {
       this.bindHex(g, key);
     }
     // Step 4: the homes as landmarks (my tree, the opponent's volcano), drawn once, kept across renders
-    this.homeEls = ([0, 1] as const).map((p) => this.drawHome(p, coordKey(homeCoord(p, config))));
+    this.homeKeys = ([0, 1] as const).map((p) => coordKey(homeCoord(p, config)));
+    this.homeEls = ([0, 1] as const).map((p) => this.drawHome(p, this.homeKeys[p]!));
     if (FEATURES.space) this.drawPlanetSkin(defs);
     this.afterSetup(terrain);
   }
@@ -549,6 +550,7 @@ export class BoardView {
 
   /** Step 4: the two home landmarks (index = player), for their states and reactions. */
   homeEls: SVGGElement[] = [];
+  private homeKeys: string[] = [];
 
   /** Sets each home's state (danger ring, worried, tapped, strangled) from public information. */
   setHomes(states: Parameters<typeof setLandmarkState>[1][]) {
@@ -1091,7 +1093,9 @@ export class BoardView {
       return;
     }
     const vb = this.svg.viewBox.baseVal;
-    const holes = keys.map((k) => hexPath(k, S + 1, this.shape())).join('');
+    // A HOME STANDS OUT OF ITS HEX (the tree's crown, the volcano's smoke): its light reaches up with it,
+    // so the lesson never cuts the picture off along the hex's edge.
+    const holes = keys.map((k) => this.homeKeys.includes(k) ? raisedHexPath(k, S + 1, HOME_RISE) : hexPath(k, S + 1, this.shape())).join('');
     g.replaceChildren();
     el('path', { d: `M${vb.x},${vb.y}h${vb.width}v${vb.height}h${-vb.width}Z${holes}`, 'fill-rule': 'evenodd', class: 'dim-mask' }, g);
     g.classList.add('on');

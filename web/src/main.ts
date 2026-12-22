@@ -56,6 +56,7 @@ import { SKIN_SWITCH, provideCampaignClears, skinPickerVisible } from './ui/skin
 import { mountSkinFeel } from './ui/skin-feel.js';
 import { mountMoments } from './moments/mount.js';
 import { mountHomes } from './homes/mount.js';
+import { mountDescent } from './descent/mount.js';
 import { mountWinScene } from './win-scene/mount.js';
 import { faSides } from './ui/forestAsh.js';
 import type { Thumb } from './logic/layout.js';
@@ -431,6 +432,11 @@ const moments = mountMoments({ fx: () => board.fx, motion: () => motion(), timeS
 const homes = mountHomes({ home: (p) => board.homeEls[p], motion: () => motion(), timeScale: () => timeScale(), lively: () => settings.effects !== 'low', budget: particles });
 // A win fills the screen with my land before the result card (win-scene/, /test only).
 const winScene = mountWinScene({ svg: () => board.svg, sides: faSides, lively: () => motionOn() && motion() > 0 && settings.effects !== 'low', timeScale: () => timeScale() });
+// The menu's globe flies down onto the board and becomes it, and rises again after (descent/, /test only).
+mountDescent({
+  game: $('game'), lively: () => motionOn() && motion() > 0 && settings.effects !== 'low',
+  svg: () => board.svg, state: () => session?.state ?? null,
+});
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
 const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });
 // Readable moves, on /test only (readable/switch.ts): who is who as a match opens, and a red ring on

@@ -6,6 +6,7 @@
 // request. This bridge only turns its state into the planet's input and the planet's taps back into
 // Territory's own `select`. The heavy geometry and WebGL load lazily, the first time the window opens.
 import type { Planet, PlanetInput, PlanetMode } from '../sphere/planet.js';
+import { takeRise, type Craft } from '../descent/pad.js';
 import { PLANET } from '../../../src/strings.js';
 import { LOCKUP_MOVED, lockupBox } from '../player/planet-lockup.js';
 
@@ -102,13 +103,12 @@ let current: Planet | null = null;
 /** The test hook (`__severgrow.planet()`): null while the flat map is in use. */
 export const planetSnapshot = () => current?.snapshot() ?? null;
 
-export type WorldPlanet = {
+export type WorldPlanet = Craft & {
   update: (input: PlanetInput) => void;
   home: (id: string | null) => void;
   setMode: (mode: PlanetMode) => void;
   freeze: (on: boolean) => void;
   grown: (id: string) => void;
-  dispose: () => void;
 };
 
 /** Mount the planet into the Territory grid. Resolves to null when it could not load. */
@@ -121,7 +121,7 @@ export const mountWorldPlanet = async (grid: HTMLElement, onTile: (id: string | 
   }
   let module: typeof import('../sphere/planet.js');
   try { module = await import('../sphere/planet.js'); } catch { return null; }
-  const planet = module.mountPlanet(grid, { onTile, label: PLANET.controls, unavailable: PLANET.unavailable, mode, panel: () => grid.getBoundingClientRect(), enclose: lockupBox, ...(onBlocked ? { onBlocked } : {}) });
+  const planet = module.mountPlanet(grid, { onTile, label: PLANET.controls, unavailable: PLANET.unavailable, mode, rise: takeRise, panel: () => grid.getBoundingClientRect(), enclose: lockupBox, ...(onBlocked ? { onBlocked } : {}) });
   grid.classList.add('planet-on');
   // The logo group can move with no change of screen size; the globe centred on it follows.
   const reframe = () => planet.reframe();
@@ -135,6 +135,8 @@ export const mountWorldPlanet = async (grid: HTMLElement, onTile: (id: string | 
     setMode: (next) => planet.setMode(next),
     freeze: (on: boolean) => planet.freeze(on),
     grown: (id) => planet.grown(id),
+    dive: (o) => planet.dive(o),
+    hurry: () => planet.hurry(),
     dispose: () => {
       window.removeEventListener(LOCKUP_MOVED, reframe);
       planet.dispose();

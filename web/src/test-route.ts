@@ -27,3 +27,8 @@ export const depthOnRoute = (path?: string): boolean => DEPTH_LIVE || onTestRout
 // come after"): win-scene/. A promote never shows it while this is false.
 export const WIN_SCENE_LIVE = false;
 export const winSceneOnRoute = (path?: string): boolean => WIN_SCENE_LIVE || onTestRoute(path);
+
+// ONE UNBROKEN CAMERA (owner, 2026-12-22: "You fly from the Planet down into your tile, and it becomes
+// the match board"): descent/. A promote never shows it while this is false.
+export const DESCENT_LIVE = false;
+export const descentOnRoute = (path?: string): boolean => DESCENT_LIVE || onTestRoute(path);
