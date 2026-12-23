@@ -1,12 +1,12 @@
 // PACT bots (docs/PACT.md section 12): reading the other player's face-down plate for Call It. The bot
-// sees what a person sees - the board, the other seat's public ledger (what it has done so far) and
-// whether its plate is gold - and weighs the three pacts on the table with a small table learned
+// sees what a person sees - the board and the other seat's public ledger (what it has done since its
+// pick) - and weighs the three pacts on the table with a small table learned
 // from bot games (`model.ts`, made by src/sim/pact-reader-train.ts).
 //
 // The table is in quarter-bits (whole numbers), and the sure-ness is worked out with a fixed table
 // of powers of two, so the reading is the same on every machine (no Math.log or Math.exp).
 import type { Player, State } from '../../engine/index.js';
-import { pactById, ringKeys, sideCorners, tilesOf } from '../../pact/index.js';
+import { ringKeys, sideCorners, tilesOf } from '../../pact/index.js';
 import type { SeatLedger } from '../../pact/index.js';
 
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
@@ -20,7 +20,7 @@ const fromHome = (seat: Player, k: string): number => {
   return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
 };
 
-/** What one seat's public play looks like (for reading its plate): 38 small whole numbers. */
+/** What one seat's public play looks like (for reading its plate): 39 small whole numbers. */
 export const plateFeatures = (L: SeatLedger, s: State, seat: Player): number[] => {
   const tiles = tilesOf(s, seat);
   return [
@@ -62,11 +62,12 @@ export const plateFeatures = (L: SeatLedger, s: State, seat: Player): number[] =
     L.cutsMade >= 3 ? 2 : L.cutsMade >= 1 ? 1 : 0,
     cap(tiles.filter(([, st]) => st < 4).length, 3),
     cap(tilesOf(s, other(seat)).filter(([k]) => fromHome(seat, k) <= 2).length, 3),
+    cap(L.theirSidePlaced, 4),
   ];
 };
 
 /**
- * The learned reading table. `classes` are pact ids, a gold plate's with a trailing '*'; for each
+ * The learned reading table. `classes` are pact ids; for each
  * class and turn bucket, `table` holds one character per feature value: char code - 48 = minus
  * log2 of how often that value was seen, in quarter-bits.
  */
@@ -78,10 +79,14 @@ export type ReaderModel = {
   classes: readonly string[];
   /** Values each feature can take (a larger value reads as the largest). */
   cards: readonly number[];
+  /**
+   * How much the reading is softened (its quarter-bits are divided by this): the features overlap, so
+   * added up as they are they sound surer than they are right. Chosen by the trainer.
+   */
+  soft: number;
   table: string;
 };
 
-const classKey = (pact: string, gold: boolean) => (gold ? `${pact}*` : pact);
 const bucketOf = (m: ReaderModel, ownTurn: number) => Math.min(m.buckets - 1, Math.max(0, Math.floor((ownTurn - 1) / m.bucketWidth)));
 
 /** How surely each class fits the features, in quarter-bits (higher is likelier); null if the model has no such class. */
@@ -108,18 +113,17 @@ const POW: number[] = (() => {
 })();
 
 /**
- * How sure the reader is of each pact on the table (summing to 1), from the seat's public play.
- * A gold plate is never a vow. Nothing else is ever ruled out: a plate stays face down until the
- * end (owner, 2026-12-19, pact-0.9), so a goal met or a vow broken in plain sight is a clue the
- * table weighs, never proof.
+ * How sure the reader is of each pact on the table (summing to 1), from the seat's public play. No
+ * pact is ever ruled out: a plate stays face down until the end (owner, 2026-12-19), so a goal met or
+ * a vow broken in plain sight is a clue the table weighs, never proof.
  */
-export const readPlate = (m: ReaderModel, offer: readonly string[], gold: boolean, features: readonly number[], ownTurn: number): number[] => {
+export const readPlate = (m: ReaderModel, offer: readonly string[], features: readonly number[], ownTurn: number): number[] => {
   const b = bucketOf(m, ownTurn);
-  const scores = offer.map((q) => (gold && pactById(q).kind === 'vow' ? null : scoreOf(m, classKey(q, gold), b, features)));
+  const scores = offer.map((q) => scoreOf(m, q, b, features));
   const live = scores.filter((x): x is number => x !== null);
   if (!live.length) return offer.map(() => 0);
   const top = Math.max(...live);
-  const w = scores.map((x) => (x === null ? 0 : (POW[top - x] ?? 0)));
+  const w = scores.map((x) => (x === null ? 0 : (POW[Math.round((top - x) / m.soft)] ?? 0)));
   const z = w.reduce((a, x) => a + x, 0);
   return w.map((x) => x / z);
 };

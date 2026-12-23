@@ -1,45 +1,42 @@
-// PACT bots (src/bots/pact/pick.ts, call.ts, read.ts, model.ts): which pact a bot takes, when it
-// plays Call It and what it names. Hand-made odds and reading tables keep these tests about the
+// PACT bots (src/bots/pact/pick.ts, call.ts, raise.ts, read.ts, model.ts): which pact a bot takes, when
+// it plays Call It and what it names, when it raises and how it answers a raise. Hand-made odds and reading tables keep these tests about the
 // rules, not about the learned numbers; the shipped table gets its own integrity checks.
 import { describe, expect, it } from 'vitest';
 import { apply, mulberry32, newMatch, shuffle, viewFor } from '../../src/engine/index.js';
 import type { Player, State } from '../../src/engine/index.js';
 import { botSeed, decideLevelAction } from '../../src/bots/levels.js';
-import { BLUFF_TURNS, chooseBluff, choosePact, goldChance, GOLD_RANGE, LEANINGS, SPREAD, TEMPER, worthOf } from '../../src/bots/pact/pick.js';
+import { BLUFFS, BLUFF_TURNS, chooseBluff, choosePact, LEANINGS, SPREAD, worthOf } from '../../src/bots/pact/pick.js';
 import type { PactOdds } from '../../src/bots/pact/pick.js';
 import { CALL_SCHEDULE, callFor, callRule, sureNeeded } from '../../src/bots/pact/call.js';
 import type { CallSeen } from '../../src/bots/pact/call.js';
+import { NERVE, answerFor, chanceOf, gapOf, raiseFor, raiseWorth, readRaise, stageOf } from '../../src/bots/pact/raise.js';
+import type { ChanceTable, RaiseSeen } from '../../src/bots/pact/raise.js';
 import { plateFeatures, readPlate } from '../../src/bots/pact/read.js';
 import type { ReaderModel } from '../../src/bots/pact/read.js';
-import { CALL, ODDS, READER } from '../../src/bots/pact/model.js';
-import { pactBluff, pactCall, pactPick } from '../../src/bots/pact/index.js';
+import { CALL, CHANCE, ODDS, READER } from '../../src/bots/pact/model.js';
+import { pactAnswer, pactBluff, pactCall, pactPick, pactRaise } from '../../src/bots/pact/index.js';
 import { featuresOf } from '../../src/sim/pact-balance.js';
-import { dealOffer, emptyLedger, ownTurnOf, PACTS, pactById, PACT_RULES_VERSION, stepLedger, weekKeyOf } from '../../src/pact/index.js';
+import { emptyLedger, ownTurnOf, PACTS, pactById, PACT_RULES_VERSION, stepLedger } from '../../src/pact/index.js';
 import type { SeatLedger } from '../../src/pact/index.js';
 
-const odds = (p: number, gold = p, cost = 0, goldCost = cost): PactOdds => ({ p, gold, cost, goldCost });
+const odds = (p: number, cost = 0): PactOdds => ({ p, cost });
 
 describe('PACT bots pick', () => {
-  const OFFER = ['hearth', 'breach', 'pacifist'];
+  const OFFER = ['hearth', 'doorstep', 'pacifist'];
   /** Odds that make a pact worth `w` points a match at its printed value. */
   const worth = (id: string, w: number): PactOdds => odds(w / pactById(id).value);
   const picks = (level: number, offer: readonly string[], o: Record<string, PactOdds>, n = 400) => {
     const out: Record<string, number> = Object.fromEntries(offer.map((k) => [k, 0]));
-    let gold = 0;
-    for (let seed = 0; seed < n; seed++) {
-      const p = choosePact(level, offer, seed, o);
-      out[p.pact]! += 1;
-      if (p.gold) gold++;
-    }
-    return { share: (k: string) => out[k]! / n, gold: gold / n };
+    for (let seed = 0; seed < n; seed++) out[choosePact(level, offer, seed, o)]! += 1;
+    return { share: (k: string) => out[k]! / n };
   };
 
   it('takes one of the three on the table, the same one for the same seed', () => {
-    const o = { hearth: odds(0.5), 'breach': odds(0.3), 'pacifist': odds(0.6) };
+    const o = { hearth: odds(0.5), 'doorstep': odds(0.3), 'pacifist': odds(0.6) };
     for (const level of [9, 10, 11, 12])
       for (let seed = 0; seed < 40; seed++) {
         const a = choosePact(level, OFFER, seed, o);
-        expect(OFFER).toContain(a.pact);
+        expect(OFFER).toContain(a);
         expect(choosePact(level, OFFER, seed, o)).toEqual(a);
       }
   });
@@ -48,13 +45,13 @@ describe('PACT bots pick', () => {
   // is worth to it - how often it makes it times its points, less what going for it costs - so the
   // best is likeliest but never certain, and one far behind is rare.
   it('takes the pact worth most to it most often, never every time', () => {
-    // hearth: made 9 times in 10, nothing given up; breach made 1 in 10; pacifist made every time
+    // hearth: made every time, nothing given up; doorstep made 1 in 10 and costly; pacifist made every time
     // but going for it costs more base points than the plate pays
-    const o = { hearth: odds(0.9, 0.9), 'breach': odds(0.1), 'pacifist': odds(1, 0, pactById('pacifist').value + 3) };
+    const o = { hearth: odds(1), 'doorstep': odds(0.1, 2), 'pacifist': odds(1, pactById('pacifist').value + 3) };
     const r = picks(9, OFFER, o);
     expect(r.share('hearth')).toBeGreaterThan(0.85);
     expect(r.share('hearth')).toBeLessThan(1);
-    expect(r.share('breach') + r.share('pacifist')).toBeGreaterThan(0);
+    expect(r.share('doorstep') + r.share('pacifist')).toBeGreaterThan(0);
   });
 
   it('three pacts worth the same are each taken about a third of the time (level 9 has no leaning)', () => {
@@ -69,10 +66,8 @@ describe('PACT bots pick', () => {
   it('SPREAD: a pact SPREAD points behind the best is taken half as often', () => {
     expect(SPREAD).toBe(1.25);
     const offer = ['hearth', 'invader', 'crown'];
-    const V = (id: string) => pactById(id).value;
-    // no gold at these odds' margin: the worth of each is the normal worth at every gold chance
-    const at = (w: number, id: string): PactOdds => ({ p: w / V(id), gold: (w + V(id)) / (3 * V(id)), cost: 0, goldCost: 0 });
-    for (const id of offer) expect(worthOf(id, true, at(3, id))).toBeCloseTo(worthOf(id, false, at(3, id)), 10);
+    const at = (w: number, id: string): PactOdds => worth(id, w);
+    for (const id of offer) expect(worthOf(id, at(3, id))).toBeCloseTo(3, 10);
     const r = picks(9, offer, { hearth: at(3, 'hearth'), invader: at(3 - SPREAD, 'invader'), crown: at(3 - 2 * SPREAD, 'crown') }, 2000);
     // weights 1 : 1/2 : 1/4 -> 4/7, 2/7, 1/7
     expect(r.share('hearth')).toBeCloseTo(4 / 7, 1);
@@ -80,135 +75,74 @@ describe('PACT bots pick', () => {
     expect(r.share('crown')).toBeCloseTo(1 / 7, 1);
   });
 
-  it('never goes gold on a vow, however good the odds (owner, 2026-12-17)', () => {
-    const o = { hearth: odds(0, 0, 5), 'breach': odds(0, 0, 5), 'pacifist': odds(1, 1) };
-    for (const level of [9, 10, 11, 12])
-      for (let seed = 0; seed < 40; seed++) {
-        const p = choosePact(level, OFFER, seed, o);
-        if (p.pact === 'pacifist') expect(p.gold).toBe(false);
-      }
-    for (const level of [9, 10, 11, 12]) expect(goldChance(level, 'pacifist', odds(1, 1))).toBe(0);
-  });
-
-  // owner, 2026-12-18: "gold about 40%". Each bot has its own temper; gold is likelier on a pact it
-  // makes often and rarer on one it seldom makes, always inside GOLD_RANGE.
-  it('goes gold about 40% of the time across the four, each by its temper', () => {
-    const tempers = [9, 10, 11, 12].map((l) => TEMPER[l]!.gold);
-    expect(tempers.reduce((a, b) => a + b, 0) / 4).toBeGreaterThan(0.35);
-    expect(tempers.reduce((a, b) => a + b, 0) / 4).toBeLessThan(0.45);
-    // a goal made half the time: gold and normal are worth the same, so the chance is the temper
-    const coin = { hearth: odds(0.5), invader: odds(0.5), 'breach': odds(0.5) };
-    for (const level of [9, 10, 11, 12]) {
-      expect(goldChance(level, 'hearth', coin.hearth)).toBeCloseTo(TEMPER[level]!.gold, 10);
-      expect(picks(level, ['hearth', 'invader', 'breach'], coin, 1000).gold).toBeCloseTo(TEMPER[level]!.gold, 1);
+  // pact-1.0: the pick comes on own turn 3, with the board to look at
+  it('leans to a pact the board has already started; never to a vow for being unbroken so far', () => {
+    const offer = ['hearth', 'crown', 'modest'];
+    const o = { hearth: worth('hearth', 2), crown: worth('crown', 2), modest: worth('modest', 2) };
+    const s: State = { ...newMatch(3), board: { '0,0': { owner: 0, strength: 5 }, '1,0': { owner: 0, strength: 5 }, '0,1': { owner: 0, strength: 5 }, '-1,1': { owner: 0, strength: 5 } } };
+    let blank = 0, started = 0, vowBlank = 0, vowStarted = 0;
+    for (let seed = 0; seed < 600; seed++) {
+      const a = choosePact(9, offer, seed, o);
+      const b = choosePact(9, offer, seed, o, { me: emptyLedger(), s, seat: 0 });
+      blank += +(a === 'crown'); started += +(b === 'crown');
+      vowBlank += +(a === 'modest'); vowStarted += +(b === 'modest');
     }
-    // Strangler Fig is the boldest, Night Bloom the most careful
-    expect(TEMPER[11]!.gold).toBeGreaterThan(TEMPER[9]!.gold);
-    expect(TEMPER[12]!.gold).toBeLessThan(TEMPER[10]!.gold);
-  });
-
-  it('on real weekly deals with the shipped odds: gold on about 40% of goal and end picks, each bot by its temper', () => {
-    const goldShare = (level: number) => {
-      let ge = 0;
-      let gold = 0;
-      for (let n = 0; n < 4000; n++) {
-        const week = weekKeyOf(2026, 10, 1 + (n % 28));
-        const p = pactPick(level, dealOffer(week, 5000 + n), n * 7919 + level);
-        if (pactById(p.pact).kind === 'vow') continue;
-        ge++;
-        if (p.gold) gold++;
-      }
-      return gold / ge;
-    };
-    const share = Object.fromEntries([9, 10, 11, 12].map((l) => [l, goldShare(l)]));
-    const mean = (share[9]! + share[10]! + share[11]! + share[12]!) / 4;
-    expect(mean).toBeGreaterThan(0.35);
-    expect(mean).toBeLessThan(0.45);
-    for (const l of [9, 10, 11, 12]) expect(Math.abs(share[l]! - TEMPER[l]!.gold), `bot ${l}: ${share[l]}`).toBeLessThan(0.08);
-    expect(share[11]!).toBeGreaterThan(share[9]!);
-    expect(share[12]!).toBeLessThan(share[9]!);
-  });
-
-  it('gold is likelier on a pact it makes often, rarer on one it seldom makes, always within range', () => {
-    for (const level of [9, 10, 11, 12]) {
-      const often = goldChance(level, 'invader', odds(0.9));
-      const seldom = goldChance(level, 'invader', odds(0.1));
-      expect(often).toBeGreaterThan(TEMPER[level]!.gold);
-      expect(seldom).toBeLessThan(TEMPER[level]!.gold);
-      for (const g of [often, seldom, goldChance(level, 'invader', odds(1)), goldChance(level, 'invader', odds(0))]) {
-        expect(g).toBeGreaterThanOrEqual(GOLD_RANGE[0]);
-        expect(g).toBeLessThanOrEqual(GOLD_RANGE[1]);
-      }
-    }
+    expect(started).toBeGreaterThan(blank * 1.2);
+    expect(vowStarted).toBeLessThanOrEqual(vowBlank);
   });
 
   it('each rival leans to pacts that suit its game', () => {
-    // all three worth 3 points a match, gold or not (at pact-0.9's values a goal made 3 times in 4
-    // is worth more on gold, so its gold odds are set to make gold worth the same)
-    const offer = ['onslaught', 'hearth', 'pacifist'];
-    const even = (id: string, w: number): PactOdds => {
-      const V = pactById(id).value;
-      return pactById(id).kind === 'vow' ? worth(id, w) : { p: w / V, gold: (w + V) / (3 * V), cost: 0, goldCost: 0 };
-    };
-    const o = { onslaught: even('onslaught', 3), hearth: even('hearth', 3), pacifist: even('pacifist', 3) };
+    // all three worth 3 points a match
+    const offer = ['topple', 'hearth', 'pacifist'];
+    const o = { topple: worth('topple', 3), hearth: worth('hearth', 3), pacifist: worth('pacifist', 3) };
     const ironwood = picks(10, offer, o), fig = picks(11, offer, o), bloom = picks(12, offer, o);
-    // Ironwood: its home over a plate it has no leaning on, over the attack it dislikes
-    expect(ironwood.share('hearth')).toBeGreaterThan(ironwood.share('pacifist'));
-    expect(ironwood.share('pacifist')).toBeGreaterThan(ironwood.share('onslaught'));
+    // Ironwood: its home over the two it has no leaning on
+    expect(ironwood.share('hearth')).toBeGreaterThan(Math.max(ironwood.share('pacifist'), ironwood.share('topple')));
     // Strangler Fig: taking first, the promise not to attack last
-    expect(fig.share('onslaught')).toBeGreaterThan(fig.share('hearth'));
+    expect(fig.share('topple')).toBeGreaterThan(fig.share('hearth'));
     expect(fig.share('hearth')).toBeGreaterThan(fig.share('pacifist'));
     // Night Bloom keeps away from both it dislikes
-    expect(bloom.share('hearth')).toBeGreaterThan(Math.max(bloom.share('onslaught'), bloom.share('pacifist')));
+    expect(bloom.share('hearth')).toBeGreaterThan(Math.max(bloom.share('topple'), bloom.share('pacifist')));
     for (const level of [10, 11, 12]) for (const id of [...LEANINGS[level]!.likes, ...LEANINGS[level]!.dislikes]) expect(() => pactById(id)).not.toThrow();
   });
 
   it('a pact with no measured odds counts as made one time in three', () => {
     for (let seed = 0; seed < 20; seed++)
-      expect(choosePact(9, OFFER, seed, {})).toEqual(choosePact(9, OFFER, seed, { hearth: odds(1 / 3), 'breach': odds(1 / 3), 'pacifist': odds(1 / 3) }));
+      expect(choosePact(9, OFFER, seed, {})).toEqual(choosePact(9, OFFER, seed, { hearth: odds(1 / 3), 'doorstep': odds(1 / 3), 'pacifist': odds(1 / 3) }));
   });
 });
 
-// owner, 2026-12-18: "an occasional bluff". By its temper a bot opens playing like another pact on
-// the table (play.ts weighs that decoy up to its own turn 3 or 4).
+// owner, 2026-12-18: "an occasional bluff". Now and then a bot opens playing like another pact on the
+// table (play.ts weighs that decoy up to its own turn 4 or 5, when a reader starts to call).
 describe('PACT bots bluff', () => {
-  it('seeded: the same seed, the same bluff; about as often as its temper says', () => {
+  const OFFER_B = ['hearth', 'invader', 'modest'] as const;
+  it('seeded: the same seed, the same bluff; about as often as its character says', () => {
     for (const level of [9, 10, 11, 12]) {
       let n = 0;
       for (let seed = 0; seed < 1000; seed++) {
-        const b = chooseBluff(level, OFFER_B, { pact: 'hearth', gold: false }, seed);
-        expect(chooseBluff(level, OFFER_B, { pact: 'hearth', gold: false }, seed)).toEqual(b);
+        const b = chooseBluff(level, OFFER_B, 'hearth', seed);
+        expect(chooseBluff(level, OFFER_B, 'hearth', seed)).toEqual(b);
         if (!b) continue;
         n++;
-        expect(['invader', 'patience']).toContain(b.decoy);
+        expect(['invader', 'modest']).toContain(b.decoy); // never its own
         expect(BLUFF_TURNS).toContain(b.until);
       }
-      expect(n / 1000, String(level)).toBeCloseTo(TEMPER[level]!.bluff, 1);
+      expect(n / 1000, String(level)).toBeCloseTo(BLUFFS[level]!, 1);
     }
     // Night Bloom is the sly one, Strangler Fig the open one
-    expect(TEMPER[12]!.bluff).toBeGreaterThan(TEMPER[9]!.bluff);
-    expect(TEMPER[11]!.bluff).toBeLessThan(TEMPER[9]!.bluff);
-  });
-
-  it('never fakes its own pact; a gold plate never fakes a vow (a gold plate is never a vow)', () => {
-    for (let seed = 0; seed < 2000; seed++) {
-      const b = chooseBluff(12, OFFER_B, { pact: 'hearth', gold: true }, seed);
-      if (b) expect(b.decoy).toBe('invader');
-      const v = chooseBluff(12, OFFER_B, { pact: 'patience', gold: false }, seed);
-      if (v) expect(['hearth', 'invader']).toContain(v.decoy);
-    }
+    expect(BLUFFS[12]!).toBeGreaterThan(BLUFFS[9]!);
+    expect(BLUFFS[11]!).toBeLessThan(BLUFFS[9]!);
   });
 
   it('pactBluff is the bound form', () => {
-    for (let seed = 0; seed < 50; seed++) expect(pactBluff(12, OFFER_B, { pact: 'hearth', gold: false }, seed)).toEqual(chooseBluff(12, OFFER_B, { pact: 'hearth', gold: false }, seed));
+    for (let seed = 0; seed < 50; seed++) expect(pactBluff(12, OFFER_B, 'hearth', seed)).toEqual(chooseBluff(12, OFFER_B, 'hearth', seed));
   });
 });
-const OFFER_B = ['hearth', 'invader', 'patience'] as const;
 
 // ---------------------------------------------------------------- Call It
 
 const other = (p: Player): Player => (p === 0 ? 1 : 0);
-const N_FEATURES = 38;
+const N_FEATURES = 39;
 
 /**
  * A reading table that is as sure as asked: each class gets one quarter-bit cost on the first
@@ -220,6 +154,7 @@ const modelOf = (cost: Record<string, number>): ReaderModel => {
     rules: PACT_RULES_VERSION,
     bucketWidth: 2,
     buckets: 1,
+    soft: 1,
     classes,
     cards: Array.from({ length: N_FEATURES }, () => 1),
     table: classes.map((c) => String.fromCharCode(48 + cost[c]!) + '0'.repeat(N_FEATURES - 1)).join(''),
@@ -242,15 +177,15 @@ const turnStarts = (seed: number) => {
 };
 
 describe('PACT bots Call It', () => {
-  const OFFER = ['hearth', 'breach', 'pacifist'] as const;
+  const OFFER = ['hearth', 'doorstep', 'pacifist'] as const;
   const starts = turnStarts(44);
   const at = (turn: number) => starts.get(turn)!;
-  const seen = (turn: number, theirGold = false, ledgers = at(turn).L): CallSeen => ({ offer: OFFER, theirGold, ledgers, startingPlayer: at(turn).s.startingPlayer ?? 0 });
-  const call = (level: number, turn: number, model: ReaderModel, base = { from: 3, sure: 0.9 }, theirGold = false) =>
-    callFor(viewFor(at(turn).s, 0), level, seen(turn, theirGold), model, base);
-  const SURE_HEARTH = modelOf({ hearth: 0, 'breach': 40, 'pacifist': 40 });
+  const seen = (turn: number, ledgers = at(turn).L): CallSeen => ({ offer: OFFER, ledgers, startingPlayer: at(turn).s.startingPlayer ?? 0 });
+  const call = (level: number, turn: number, model: ReaderModel, base = { from: 3, sure: 0.9 }) =>
+    callFor(viewFor(at(turn).s, 0), level, seen(turn), model, base);
+  const SURE_HEARTH = modelOf({ hearth: 0, 'doorstep': 40, 'pacifist': 40 });
   // hearth about 87% sure: 1 / (1 + 2 x 2^(-15/4))
-  const FAIRLY_HEARTH = modelOf({ hearth: 0, 'breach': 15, 'pacifist': 15 });
+  const FAIRLY_HEARTH = modelOf({ hearth: 0, 'doorstep': 15, 'pacifist': 15 });
 
   // pact-0.9 (owner, 2026-12-19): a plate stays face down until the end, so nothing on the table is
   // ever ruled out by what a seat did in plain sight; these tests only need the turns to exist
@@ -266,7 +201,7 @@ describe('PACT bots Call It', () => {
 
   it('waits while no pact is sure enough', () => {
     expect(call(9, 4, FAIRLY_HEARTH)).toBeNull();
-    expect(call(9, 4, modelOf({ hearth: 0, 'breach': 0, 'pacifist': 0 }))).toBeNull();
+    expect(call(9, 4, modelOf({ hearth: 0, 'doorstep': 0, 'pacifist': 0 }))).toBeNull();
   });
 
   it('Strangler Fig calls a turn sooner and on less; Night Bloom waits a turn longer and surer', () => {
@@ -287,9 +222,9 @@ describe('PACT bots Call It', () => {
   // now starts at own turn 5 and stays at 97%. Measured on the pact-0.8 pool (call-policy probe, 40
   // matches per bot against itself, 60 against a pact-blind player): calls in 38-73% / 22-43% of
   // matches (was 88-98% / 72-87%), right 66-79% between bots (was 58-71%).
-  const MID_HEARTH = modelOf({ hearth: 0, 'breach': 9, 'pacifist': 9 }); // hearth about 70% sure
-  const VERY_HEARTH = modelOf({ hearth: 0, 'breach': 20, 'pacifist': 20 }); // hearth about 94% sure
-  const TWO_WAY = modelOf({ hearth: 0, 'breach': 0, 'pacifist': 40 }); // hearth or breach, 50/50
+  const MID_HEARTH = modelOf({ hearth: 0, 'doorstep': 9, 'pacifist': 9 }); // hearth about 70% sure
+  const VERY_HEARTH = modelOf({ hearth: 0, 'doorstep': 20, 'pacifist': 20 }); // hearth about 94% sure
+  const TWO_WAY = modelOf({ hearth: 0, 'doorstep': 0, 'pacifist': 40 }); // hearth or doorstep, 50/50
 
   it('ships the schedule that was measured: from own turn 5, only when 97% sure, all match long', () => {
     expect(CALL_SCHEDULE).toEqual({ from: 5, sure: 0.97 });
@@ -340,15 +275,18 @@ describe('PACT bots Call It', () => {
     }
   });
 
-  it('a gold plate is never a vow: it reads only the goal and the end', () => {
-    const m = modelOf({ hearth: 40, 'hearth*': 0, 'breach': 40, 'breach*': 24, 'pacifist': 0 });
-    expect(call(9, 4, m, undefined, false)).toBe('pacifist'); // normal plate: it reads the vow
-    expect(call(9, 4, m, undefined, true)).toBe('hearth'); // gold: the vow is out, hearth* is sure
-    expect(readPlate(m, OFFER, true, plateFeatures(at(4).L[1], at(4).s, 1), 4)[2]).toBe(0);
+  // pact-1.0: any pact may be raised, so a raised plate no longer rules the vow out
+  it('softened, the same reading is less sure, never a different one', () => {
+    const f = plateFeatures(at(4).L[1], at(4).s, 1);
+    const hard = readPlate(FAIRLY_HEARTH, OFFER, f, 4);
+    const soft = readPlate({ ...FAIRLY_HEARTH, soft: 3 }, OFFER, f, 4);
+    expect(soft[0]).toBeLessThan(hard[0]!);
+    expect(soft[0]).toBeGreaterThan(soft[1]!);
+    for (const r of [hard, soft]) expect(r.reduce((a, x) => a + x, 0)).toBeCloseTo(1, 10);
   });
 
   it('only ever names a pact on the table', () => {
-    const m = modelOf({ harden: 0, hearth: 40, 'breach': 40, 'pacifist': 2 });
+    const m = modelOf({ invader: 0, hearth: 40, 'doorstep': 40, 'pacifist': 2 });
     expect(call(9, 4, m)).toBe('pacifist');
   });
 
@@ -359,9 +297,9 @@ describe('PACT bots Call It', () => {
     const t = 4;
     const L = at(t).L;
     const met: [SeatLedger, SeatLedger] = [L[0], { ...L[1], ringClosed: true, ringClosedTurn: 2 }];
-    const m = modelOf({ hearth: 0, 'breach': 12, 'pacifist': 40 }); // hearth about 89% sure
-    expect(callFor(viewFor(at(t).s, 0), 9, seen(t, false, met), m, { from: 3, sure: 0.85 })).toBe('hearth');
-    expect(callFor(viewFor(at(t).s, 0), 9, seen(t, false, met), m, { from: 3, sure: 0.85 })).toBe(callFor(viewFor(at(t).s, 0), 9, seen(t), m, { from: 3, sure: 0.85 }));
+    const m = modelOf({ hearth: 0, 'doorstep': 12, 'pacifist': 40 }); // hearth about 89% sure
+    expect(callFor(viewFor(at(t).s, 0), 9, seen(t, met), m, { from: 3, sure: 0.85 })).toBe('hearth');
+    expect(callFor(viewFor(at(t).s, 0), 9, seen(t, met), m, { from: 3, sure: 0.85 })).toBe(callFor(viewFor(at(t).s, 0), 9, seen(t), m, { from: 3, sure: 0.85 }));
   });
 
   it('never peeks: the same call whatever the hidden cards are', () => {
@@ -384,13 +322,10 @@ describe('PACT bots Call It', () => {
 });
 
 describe('PACT bots: the shipped reading table and odds', () => {
-  it('were made for these rules and cover every pact, gold plates for goals and ends only', () => {
+  it('were made for these rules and cover every pact on offer, no other', () => {
     expect(READER.rules).toBe(PACT_RULES_VERSION);
-    for (const d of PACTS) {
-      expect(READER.classes).toContain(d.id);
-      if (d.kind === 'vow') expect(READER.classes).not.toContain(`${d.id}*`);
-      else expect(READER.classes).toContain(`${d.id}*`);
-    }
+    expect([...READER.classes].sort()).toEqual(PACTS.map((d) => d.id).sort());
+    expect(READER.soft).toBeGreaterThanOrEqual(1);
     expect(READER.cards).toHaveLength(N_FEATURES);
     const width = READER.cards.reduce((a, b) => a + b, 0);
     expect(READER.table.length).toBe(READER.classes.length * READER.buckets * width);
@@ -405,27 +340,87 @@ describe('PACT bots: the shipped reading table and odds', () => {
       for (const d of PACTS) {
         const o = ODDS[level]?.[d.id];
         expect(o, `${level} ${d.id}`).toBeDefined();
-        for (const x of [o!.p, o!.gold]) {
-          expect(x).toBeGreaterThanOrEqual(0);
-          expect(x).toBeLessThanOrEqual(1);
-        }
-        if (d.kind === 'vow') expect(o!.gold).toBe(0);
+        expect(o!.p).toBeGreaterThanOrEqual(0);
+        expect(o!.p).toBeLessThanOrEqual(1);
       }
+    expect(Object.keys(CHANCE).sort()).toEqual(PACTS.map((d) => d.id).sort());
+    for (const d of PACTS) for (const row of CHANCE[d.id]!) for (const x of row) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(1);
+    }
   });
 
   it('the bound bot: picks from the table, calls a pact on the table or nothing', () => {
-    const offer = ['hearth', 'breach', 'pacifist'] as const;
+    const offer = ['hearth', 'doorstep', 'pacifist'] as const;
     const starts = turnStarts(43);
     for (const level of [9, 10, 11, 12]) {
-      for (let seed = 0; seed < 20; seed++) {
-        const p = pactPick(level, offer, seed);
-        expect(offer).toContain(p.pact);
-        if (pactById(p.pact).kind === 'vow') expect(p.gold).toBe(false);
+      for (const [turn, { s, L }] of starts) {
+        const v = viewFor(s, 0);
+        const seen: RaiseSeen = { offer, ledgers: L, startingPlayer: s.startingPlayer ?? 0, deckFinal: s.deckFinal ?? null, calledWrong: [] };
+        if (turn === 3) for (let seed = 0; seed < 20; seed++) expect(offer).toContain(pactPick(v, level, seen, seed));
+        for (const named of [pactCall(v, level, seen), pactAnswer(v, level, seen)]) if (named !== null) expect(offer).toContain(named);
+        expect(pactRaise(v, level, { ...seen, mine: 'hearth' }, turn)).toBe(pactRaise(v, level, { ...seen, mine: 'hearth' }, turn));
       }
-      for (const [, { s, L }] of starts) {
-        const named = pactCall(viewFor(s, 0), level, { offer, theirGold: false, ledgers: L, startingPlayer: s.startingPlayer ?? 0 });
-        if (named !== null) expect(offer).toContain(named);
-      }
+    }
+  });
+});
+
+// owner, 2026-12-23: "late in the game you can double your own pact. The other player sees it and
+// calls it or lets it stand"
+describe('PACT bots raise, and answer a raise', () => {
+  const OFFER = ['hearth', 'doorstep', 'pacifist'] as const;
+  const starts = turnStarts(44);
+  const late = starts.get([...starts.keys()].at(-2)!)!;
+  const even = modelOf({ hearth: 0, doorstep: 0, pacifist: 0 });
+  const table = (x: Record<string, number>): ChanceTable => Object.fromEntries(OFFER.map((id) => [id, [0, 1, 2, 3].map(() => [0, 1, 2, 3].map(() => x[id]!))]));
+  const seen = (over: Partial<RaiseSeen> = {}): RaiseSeen => ({ offer: OFFER, ledgers: late.L, startingPlayer: late.s.startingPlayer ?? 0, deckFinal: late.s.deckFinal ?? null, calledWrong: [], ...over });
+  const v = viewFor(late.s, 0);
+
+  it('how far the match has run, and how far a pact is from done, are read from public facts', () => {
+    expect([40, 12, 4, 0].map((n) => stageOf({ ...late.s, deckFinal: null, deck: late.s.deck.concat(newMatch(1).deck).slice(0, n) }))).toEqual([0, 1, 2, 3]);
+    const vow = pactById('pacifist');
+    expect(gapOf(vow, emptyLedger(), late.s, 0)).toBe(0);
+    expect(gapOf(vow, { ...emptyLedger(), bombs: 1 }, late.s, 0)).toBeNull();
+    expect(chanceOf(table({ hearth: 0.5, doorstep: 0.5, pacifist: 0.9 }), 'pacifist', { ...emptyLedger(), bombs: 1 }, late.s, 0)).toBe(0); // a broken vow never comes back
+    expect(chanceOf(table({ hearth: 0.5, doorstep: 0.5, pacifist: 0.9 }), 'hearth', { ...emptyLedger(), ringClosed: true }, late.s, 0)).toBe(1); // a goal done stays done
+  });
+
+  it('reads a raise as "mine is coming good": it leans to the pact that looks done', () => {
+    const r = readRaise(even, table({ hearth: 0.1, doorstep: 0.9, pacifist: 0.1 }), OFFER, emptyLedger(), { ...late.s, board: {} }, 1);
+    expect(r.odds.reduce((a, x) => a + x, 0)).toBeCloseTo(1, 10);
+    expect(OFFER[r.odds.indexOf(Math.max(...r.odds))]).toBe('doorstep');
+    // one it has already named wrong is out
+    expect(readRaise(even, table({ hearth: 0.5, doorstep: 0.5, pacifist: 0.5 }), OFFER, emptyLedger(), late.s, 1, ['doorstep']).odds[1]).toBe(0);
+  });
+
+  it('calls a raise it reads surely, passes on one it cannot read', () => {
+    const sure = modelOf({ hearth: 0, doorstep: 40, pacifist: 40 });
+    const t = table({ hearth: 0.8, doorstep: 0.3, pacifist: 0.3 });
+    for (const level of [9, 10, 11, 12]) expect(answerFor(v, level, seen(), sure, t), String(level)).toBe('hearth');
+    const blur = table({ hearth: 0.2, doorstep: 0.2, pacifist: 0.2 });
+    for (const level of [9, 10, 12]) expect(answerFor(v, level, seen({ ledgers: [late.L[0], emptyLedger()] }), even, blur), String(level)).toBeNull();
+  });
+
+  it('raises a pact it expects to make and that reads like another; never one that is lost', () => {
+    const mine = { ...seen(), mine: 'doorstep' };
+    const fooled = modelOf({ hearth: 0, doorstep: 30, pacifist: 30 });
+    const good = table({ hearth: 0.9, doorstep: 0.95, pacifist: 0.9 });
+    const bad = table({ hearth: 0.9, doorstep: 0.02, pacifist: 0.9 });
+    expect(raiseWorth(v, mine, fooled, good)).toBeGreaterThan(raiseWorth(v, mine, fooled, bad));
+    const plain = modelOf({ hearth: 30, doorstep: 0, pacifist: 30 });
+    expect(raiseWorth(v, mine, fooled, good)).toBeGreaterThan(raiseWorth(v, mine, plain, good)); // being read costs
+    for (const level of [9, 10, 11, 12]) {
+      expect(raiseFor(v, level, mine, fooled, good, 0)).toBe(true);
+      expect(raiseFor(v, level, mine, plain, bad, 0)).toBe(false);
+      expect(raiseFor(v, level, mine, fooled, good, 0.99)).toBe(false); // it does not always raise at the first chance
+    }
+  });
+
+  it('each keeps its character: Strangler Fig raises and calls on least, Ironwood on most', () => {
+    for (const k of ['raise', 'answer'] as const) {
+      expect(NERVE[11]![k]).toBeLessThan(NERVE[9]![k]);
+      expect(NERVE[10]![k]).toBeGreaterThan(NERVE[9]![k]);
+      expect(NERVE[12]![k]).toBeGreaterThan(NERVE[9]![k]);
     }
   });
 });

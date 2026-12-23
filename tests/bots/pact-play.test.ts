@@ -49,7 +49,7 @@ const play = (seed: number, level: BotLevel, pick: PactPick, look?: (s: State, s
 describe('PACT bots never peek', () => {
   it('the same move whatever the hidden cards are (other hand and deck dealt again)', () => {
     let checked = 0;
-    for (const [level, pick] of [[9, { pact: 'harden', gold: true }], [11, { pact: 'invader', gold: false }]] as const) {
+    for (const [level, pick] of [[9, { pact: 'topple', gold: true }], [11, { pact: 'invader', gold: false }]] as const) {
       play(31, level, pick, (s, seen, i) => {
         if (i % 3 !== 0) return;
         const a = pactAction(viewFor(s, 0), level, botSeed(s.seed, level, s.turnNumber, i), seen);
@@ -94,8 +94,8 @@ describe('PACT bots play their own bot', () => {
   });
 
   it('chasing changes its play, and the same pick plays the same game', () => {
-    const a = play(12, 10, { pact: 'bastion', gold: true });
-    const b = play(12, 10, { pact: 'bastion', gold: true });
+    const a = play(12, 10, { pact: 'hearth', gold: true });
+    const b = play(12, 10, { pact: 'hearth', gold: true });
     expect(a).toEqual(b);
     let s = newMatch(12);
     const free: Action[] = [];
@@ -142,9 +142,9 @@ describe('PACT bots bluff', () => {
     });
   });
 
-  it('its own vow keeps its full weight: a bluff toward taking never breaks TRUCE where plain play keeps it', () => {
-    const truce = pactById('truce');
-    if (truce.kind !== 'vow') throw new Error('truce');
+  it('its own vow keeps its full weight: a bluff toward taking never breaks PACIFIST where plain play keeps it', () => {
+    const vow = pactById('pacifist');
+    if (vow.kind !== 'vow') throw new Error('pacifist');
     let kept = 0;
     for (const level of [9, 10, 11, 12] as const)
       for (const seed of [3, 4, 5]) {
@@ -153,16 +153,16 @@ describe('PACT bots bluff', () => {
           let L: [SeatLedger, SeatLedger] = [emptyLedger(), emptyLedger()];
           for (let i = 0; s.phase !== 'GAME_OVER' && i < 400 && ownTurnOf(s, 0) <= 4; i++) {
             const bs = botSeed(s.seed, level, s.turnNumber, i);
-            const a = s.actor === 0 ? pactAction(viewFor(s, 0), level, bs, { ...seenFor(s, { pact: 'truce', gold: false }, 'sealed', L), bluff }) : decideLevelAction(viewFor(s, 1), level, bs).action;
+            const a = s.actor === 0 ? pactAction(viewFor(s, 0), level, bs, { ...seenFor(s, { pact: 'pacifist', gold: false }, 'sealed', L), bluff }) : decideLevelAction(viewFor(s, 1), level, bs).action;
             const n = apply(s, a);
             L = stepLedger(L, s, a, n);
             s = n;
           }
-          return truce.broken(L[0], s, 0);
+          return vow.broken(L[0], s, 0);
         };
         if (broken(null)) continue;
         kept++;
-        expect(broken({ decoy: 'onslaught', until: 4 }), `${level} seed ${seed}`).toBe(false);
+        expect(broken({ decoy: 'topple', until: 4 }), `${level} seed ${seed}`).toBe(false);
       }
     expect(kept).toBeGreaterThanOrEqual(5);
     // 24 short games by the strongest bots: 57 s on a quick CI runner, 81 s on a slow one (2026-12-19).

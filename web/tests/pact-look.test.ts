@@ -1,9 +1,11 @@
 // PACT on /test (docs/PACT.md, Phase 3): what the plates say and what the finish card counts.
 import { describe, expect, it } from 'vitest';
 import type { GameResult } from '../../src/engine/index.js';
-import { PACTS, pactById } from '../../src/pact/index.js';
+import { PACTS, newPact, pactById } from '../../src/pact/index.js';
+import type { PactState } from '../../src/pact/index.js';
 import { GLYPH_CHARS } from '../src/player/led-cells.js';
-import { LED, callMark, callNote, callStake, calloutWords, finishFor, goldAllowed, keyLabel, keyLight, plateLabel, plateLook, signed, stakes, stateWords, tableRows } from '../src/pact-mode/look.js';
+import { LED, callStake, calloutWords, finishFor, keyLabel, keyLight, mineWords, noteFor, plateLabel, plateLook, signed, stakes, stripView } from '../src/pact-mode/look.js';
+import type { TableFacts } from '../src/pact-mode/look.js';
 
 const words = (s: string) => s.trim().split(/\s+/).length;
 
@@ -14,10 +16,10 @@ describe('PACT look: words and stakes', () => {
     expect(signed(0)).toBe('0');
   });
 
-  it('pays V, gold pays 2V and costs V; a plain pick costs nothing', () => {
-    const v = pactById('harden').value;
-    expect(stakes('harden', false)).toEqual({ win: v, lose: 0 });
-    expect(stakes('harden', true)).toEqual({ win: 2 * v, lose: -v });
+  it('pays V, raised it pays 2V and costs V; left alone it costs nothing', () => {
+    const v = pactById('topple').value;
+    expect(stakes('topple', false)).toEqual({ win: v, lose: 0 });
+    expect(stakes('topple', true)).toEqual({ win: 2 * v, lose: -v });
   });
 
   // owner, 2026-12-19 (pact-0.9): a call stakes the named pact's plain value; it was doubled against
@@ -27,79 +29,119 @@ describe('PACT look: words and stakes', () => {
     for (const p of PACTS) expect(callStake(p.id)).toBe(p.value);
   });
 
-  it('never offers gold on a vow (owner, 2026-12-17)', () => {
-    expect(goldAllowed('vow')).toBe(false);
-    expect(goldAllowed('goal')).toBe(true);
-    expect(goldAllowed('end')).toBe(true);
-  });
-
-  it('keeps every LED line to three words and every plate name to two', () => {
-    const lines = [LED.pick, LED.gold, LED.sealed, LED.punch(14), LED.broken, LED.call(16), LED.burned, LED.miss(-8), LED.called, LED.missed, LED.reveal, LED.theyCall, LED.youCall];
-    for (const line of lines) expect(words(line), line).toBeLessThanOrEqual(3);
-    for (const p of PACTS) expect(words(p.name), p.id).toBeLessThanOrEqual(2);
+  const LINES = [LED.pick, LED.seal, LED.sealed, LED.theyPick, LED.punch(14), LED.punch(-7), LED.broken, LED.call(16), LED.burned, LED.miss(-8), LED.missed, LED.raiseOpen, LED.youRaise, LED.theyRaise, LED.answer, LED.stands, LED.theyStand, LED.reveal, LED.theyCall, LED.youCall];
+  it('keeps every LED line to three words', () => {
+    for (const line of LINES) expect(words(line), line).toBeLessThanOrEqual(3);
   });
 
   it('writes LED lines only in characters the display can draw (it showed "CALL ?14" for ±, 2026-12-18)', () => {
-    const lines = [LED.pick, LED.gold, LED.sealed, LED.punch(14), LED.punch(-7), LED.broken, LED.call(16), LED.burned, LED.miss(-8), LED.called, LED.missed, LED.reveal, LED.theyCall, LED.youCall];
-    for (const line of lines) for (const ch of line.toUpperCase()) expect(ch === ' ' || GLYPH_CHARS.has(ch), `${line}: "${ch}"`).toBe(true);
+    for (const line of LINES) for (const ch of line.toUpperCase()) expect(ch === ' ' || GLYPH_CHARS.has(ch), `${line}: "${ch}"`).toBe(true);
     expect(LED.miss(-8)).toBe('MISS -8');
     expect(LED.call(16)).toBe('CALL 16');
   });
 
   it('shows a sealed plate without its name, and an open one with it', () => {
     const sealed = plateLook({ face: 'down', gold: true });
-    expect(sealed).toMatchObject({ face: 'sealed', gold: true, name: null, tree: null, pact: null });
+    expect(sealed).toMatchObject({ face: 'sealed', gold: true, name: null, pact: null });
     // the plates left the board (owner, 2026-12-19): nothing says "tap their plate" any more
-    expect(plateLabel(sealed!, false)).toBe('Their pact, gold, sealed.');
-    expect(plateLabel(sealed!, true)).toBe('Your pact, gold, sealed.');
+    expect(plateLabel(sealed!, false)).toBe('Their pact, raised, sealed.');
+    expect(plateLabel(sealed!, true)).toBe('Your pact, raised, sealed.');
     const open = plateLook({ face: 'up', pact: 'pacifist', gold: false, status: 'broken' });
-    expect(open).toMatchObject({ face: 'up', name: 'PACIFIST', tree: 'Olive', status: 'broken' });
-    expect(plateLabel(open!, true)).toBe('Your pact: pacifist, no bombs. broken.');
+    expect(open).toMatchObject({ face: 'up', name: 'PACIFIST', status: 'broken' });
+    expect(plateLabel(open!, true)).toBe('Your pact: pacifist, no bombs or blasts. broken.');
     expect(plateLook(null)).toBeNull();
   });
 });
 
-describe('PACT look: the table and the calls (2026-12-18 player pass)', () => {
-  const OFFER = ['hearth', 'bastion', 'pacifist'] as const;
+// THE STRIP (owner, 2026-12-23: "you pick your pact after a turn or two, not before the first card";
+// "late in the game you can double your own pact. The other player sees it and calls it or lets it
+// stand"). One strip says it all: what is asked, the three pacts, and only the keys that answer it.
+describe('PACT look: the strip', () => {
+  const OFFER = ['topple', 'doorstep', 'modest'] as const;
+  const table = (over: Partial<TableFacts> = {}): TableFacts => ({
+    mode: 'look', offer: OFFER, mine: { id: 'modest', light: 'live', status: 'sealed', gold: false, progress: null, points: null },
+    calledWrong: [], call: '', raise: false, theyRaised: false, note: '', chosen: null, armed: false, ...over,
+  });
+  const keys = (t: TableFacts) => stripView(t).keys.map((k) => `${k.word}${k.on ? '' : ' (off)'}`);
 
-  it('lists the three pacts on the table in plain words: name, goal, kind and what it pays', () => {
-    const rows = tableRows(OFFER, false, null);
-    expect(rows.map((r) => r.id)).toEqual([...OFFER]);
-    for (const r of rows) {
-      const def = pactById(r.id);
-      expect(r.name).toBe(def.name);
-      expect(r.goal).toBe(def.goal);
-      expect(r.out).toBe(false);
-      expect(r.note).toBe(`${def.kind === 'goal' ? 'GOAL' : def.kind === 'end' ? 'AT THE END' : 'VOW'} ${signed(def.value)}`);
+  it('shows the three pacts in plain words: name, what it asks, what it pays', () => {
+    expect(stripView(table({ mode: 'pick', mine: null })).cards.map((c) => [c.name, c.goal, c.pays]))
+      .toEqual(OFFER.map((id) => [pactById(id).name, pactById(id).goal, signed(pactById(id).value)]));
+  });
+
+  it('the pick: choose, then SEAL; it cannot be closed, because the match waits for it', () => {
+    const v = stripView(table({ mode: 'pick', mine: null }));
+    expect([v.lead, v.choosing, v.closes]).toEqual(['PICK A PACT', true, false]);
+    expect(keys(table({ mode: 'pick', mine: null }))).toEqual(['?', 'SEAL (off)']);
+    expect(keys(table({ mode: 'pick', mine: null, chosen: 'topple' }))).toEqual(['?', 'SEAL']);
+  });
+
+  it('before the pick it only shows what is coming', () => {
+    const v = stripView(table({ mode: 'soon', mine: null, call: 'early' }));
+    expect([v.sub, v.choosing, v.closes, v.keys.length]).toEqual(['YOU PICK ON YOUR TURN 3', false, true, 0]);
+  });
+
+  it('a call names one of the three; the key says the stake once one is chosen', () => {
+    expect(keys(table())).toEqual(['CALL (off)']);
+    expect(keys(table({ chosen: 'topple' }))).toEqual([`CALL \u00b1${pactById('topple').value}`]);
+    // one I already named wrong is off the table for me
+    const v = stripView(table({ calledWrong: ['topple'], chosen: 'topple' }));
+    expect(v.cards.map((c) => c.pays)).toEqual(['NO', signed(pactById('doorstep').value), signed(pactById('modest').value)]);
+    expect(keys(table({ calledWrong: ['topple'], chosen: 'topple' }))).toEqual(['CALL (off)']);
+  });
+
+  it('when I may not call it says why, and shows no key', () => {
+    for (const [why, words_] of [['turn', 'CALL ON YOUR TURN'], ['used', 'YOUR CALL IS USED'], ['closed', 'THEIR RAISE STANDS'], ['early', 'THEY HAVE NOT PICKED YET']] as const) {
+      const v = stripView(table({ call: why }));
+      expect([v.sub, v.keys.length, v.choosing]).toEqual([words_, 0, false]);
     }
   });
 
-  // owner, 2026-12-19 (pact-0.9): their plate stays face down until the end, so nothing done in
-  // plain sight rules a pact out any more; a gold plate is never a vow, and my wrong call is marked
-  it('marks only what their plate cannot be: a vow under gold (RULED OUT), and my wrong call', () => {
-    expect(tableRows(OFFER, false, null).filter((r) => r.out)).toEqual([]);
-    expect(tableRows(OFFER, true, null).map((r) => [r.id, r.out, r.note])).toEqual([
-      ['hearth', false, `GOAL ${signed(pactById('hearth').value)}`],
-      ['bastion', false, `AT THE END ${signed(pactById('bastion').value)}`],
-      ['pacifist', true, 'RULED OUT'],
-    ]);
-    expect(tableRows(OFFER, false, 'hearth').map((r) => [r.id, r.out, r.note])).toEqual([
-      ['hearth', true, 'YOU CALLED'],
-      ['bastion', false, `AT THE END ${signed(pactById('bastion').value)}`],
-      ['pacifist', false, `VOW ${signed(pactById('pacifist').value)}`],
-    ]);
+  it('RAISE takes two presses, and the second one says what it wins and what it costs', () => {
+    const v = pactById('modest').value;
+    expect(keys(table({ raise: true, call: 'turn' }))).toEqual(['RAISE']);
+    expect(keys(table({ raise: true, call: 'turn', armed: true }))).toEqual([`${signed(2 * v)} / ${signed(-v)}`]);
+    expect(stripView(table({ raise: true, call: 'turn', armed: true })).sub).toBe('PRESS AGAIN TO RAISE');
+    const raised = stripView(table({ mine: { ...table().mine!, light: 'gold', gold: true } }));
+    expect(raised.cards[2]!.pays).toBe(`${signed(2 * v)} / ${signed(-v)}`);
   });
 
-  it('says why a call cannot be made now, in four words or fewer', () => {
-    expect(callNote('YOUR TURN ONLY')).toBe('CALL ON YOUR TURN');
-    expect(callNote('CALLED ALREADY')).toBe('YOUR CALL IS USED');
-    expect(callNote('NOT NOW')).toBe('NOT NOW');
-    for (const w of ['YOUR TURN ONLY', 'CALLED ALREADY', 'NOT NOW']) expect(words(callNote(w))).toBeLessThanOrEqual(4);
+  it('a broken pact can only be raised as a bluff, and the key never promises a win', () => {
+    const v = pactById('modest').value;
+    const broken = { ...table().mine!, light: 'lost' as const, status: 'broken' as const };
+    expect(keys(table({ raise: true, call: 'turn', mine: broken }))).toEqual(['BLUFF']);
+    expect(keys(table({ raise: true, call: 'turn', mine: broken, armed: true }))).toEqual([`BLUFF ${signed(-v)}`]);
+    expect(stripView(table({ mine: { ...broken, gold: true } })).cards[2]!.pays).toBe(signed(-v));
   });
 
-  it('marks a used call under its caller\'s plate with what it paid', () => {
-    expect(callMark(7)).toBe('CALL +7');
-    expect(callMark(-14)).toBe('CALL \u221214');
+  it('their raise asks for one answer: PASS, or name it and CALL; it cannot be closed', () => {
+    const t = table({ mode: 'answer', theyRaised: true });
+    const v = stripView(t);
+    expect([v.lead, v.sub, v.light, v.closes, v.choosing]).toEqual(['THEY RAISED', 'IT PAYS THEM DOUBLE', 'gold', false, true]);
+    expect(keys(t)).toEqual(['PASS', 'CALL (off)']);
+    expect(keys({ ...t, chosen: 'doorstep' })).toEqual(['PASS', `CALL \u00b1${pactById('doorstep').value}`]);
+  });
+
+  it('my own pact in two or three words: how far along, or what became of it', () => {
+    const m = table().mine!;
+    expect(mineWords(m)).toBe('YOURS HOLDS');
+    expect(mineWords({ ...m, progress: { have: 3, need: 5 } })).toBe('YOURS 3/5');
+    expect(mineWords({ ...m, progress: { have: 7, need: 5 } })).toBe('YOURS 5/5');
+    expect(mineWords({ ...m, status: 'punched', points: 5 })).toBe('YOURS DONE +5');
+    expect(mineWords({ ...m, status: 'broken', points: 0 })).toBe('YOURS BROKEN');
+    expect(mineWords({ ...m, status: 'broken', points: -3 })).toBe('YOURS BROKEN \u22123');
+  });
+
+  it('keeps the last word said at the table, from my side of it', () => {
+    const ps: PactState = { ...newPact('2026-W51', 1), offer: [...OFFER] };
+    const raised = (seat: 0 | 1, answer: null | 'stand') => ({ ...ps, raises: [{ seat, turn: 9, answer }] }) as unknown as PactState;
+    expect(noteFor(ps, 0)).toBe('');
+    expect(noteFor(raised(0, null), 0)).toBe('THEY ANSWER NEXT');
+    expect(noteFor(raised(0, 'stand'), 0)).toBe('THEY PASSED');
+    expect(noteFor(raised(1, 'stand'), 0)).toBe('YOU PASSED');
+    const called = { ...ps, calls: [{ caller: 1, named: 'topple', right: false, points: -5, turn: 7 }] } as unknown as PactState;
+    expect(noteFor(called, 0)).toBe('THEY CALLED TOPPLE \u22125');
+    expect(noteFor(called, 1)).toBe('YOU CALLED TOPPLE \u22125');
   });
 
   it('stages a call in two short lines: who calls, then the verdict and what it paid', () => {
@@ -118,11 +160,11 @@ describe('PACT look: the key and its light (owner, 2026-12-19)', () => {
   const mine = (pact: string, gold: boolean, status: 'sealed' | 'punched' | 'broken' | 'burned' | 'kept' | 'failed') =>
     plateLook({ face: 'up', pact, gold, status })!;
 
-  it('is out until the pacts are sealed', () => {
+  it('is out until you have picked', () => {
     expect(keyLight(null)).toBe('off');
   });
 
-  it('lights ivory while your pact is live, gold while a gold one is', () => {
+  it('lights ivory while your pact is live, gold once you raised it', () => {
     expect(keyLight(mine('hearth', false, 'sealed'))).toBe('live');
     expect(keyLight(mine('hearth', true, 'sealed'))).toBe('gold');
   });
@@ -143,20 +185,9 @@ describe('PACT look: the key and its light (owner, 2026-12-19)', () => {
   });
 
   it('says in words what the light shows: the colour never speaks alone', () => {
-    expect(keyLabel(null)).toBe('PACT. Shows both pacts.');
-    expect(keyLabel(mine('hearth', true, 'sealed'))).toBe('PACT. Your pact: hearth, gold, sealed. Shows both pacts.');
-    expect(keyLabel(mine('pacifist', false, 'broken'))).toBe('PACT. Your pact: pacifist, broken. Shows both pacts.');
-  });
-
-  it('heads each pact in the window with its state, and what it paid once it turned', () => {
-    expect(stateWords(mine('hearth', false, 'sealed'), null)).toBe('SEALED');
-    expect(stateWords(mine('hearth', true, 'punched'), 14)).toBe(`PUNCHED ${signed(14)}`);
-    expect(stateWords(mine('hearth', true, 'broken'), -7)).toBe(`BROKEN ${signed(-7)}`);
-    // a plate that paid nothing says only what became of it
-    expect(stateWords(mine('pacifist', false, 'broken'), 0)).toBe('BROKEN');
-    expect(stateWords(mine('hearth', false, 'burned'), 0)).toBe('BURNED');
-    expect(stateWords(plateLook({ face: 'down', gold: true })!, null)).toBe('SEALED');
-    for (const st of ['sealed', 'punched', 'broken', 'burned', 'kept', 'failed'] as const) expect(words(stateWords(mine('hearth', true, st), -14))).toBeLessThanOrEqual(2);
+    expect(keyLabel(null)).toBe('PACT. Shows the three pacts.');
+    expect(keyLabel(mine('hearth', true, 'sealed'))).toBe('PACT. Your pact: hearth, raised, sealed. Shows the three pacts.');
+    expect(keyLabel(mine('pacifist', false, 'broken'))).toBe('PACT. Your pact: pacifist, broken. Shows the three pacts.');
   });
 });
 

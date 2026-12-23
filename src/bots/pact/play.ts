@@ -3,7 +3,7 @@
 //   GOAL  the move meets it: + the stake; otherwise a shaping term for getting closer;
 //   END   the change in how well the final board would hold it, weighted up as the deck runs down;
 //   VOW   the move breaks it: - the stake.
-// The stake is what the plate swings: V for a normal plate, 3V for gold (+2V kept against -V lost).
+// The stake is what the plate swings: V for a plate, 3V once it is raised (+2V kept against -V lost).
 // Once its plate is no longer sealed it plays exactly as the plain bot.
 //
 // It reads only what its player may know: its own View, its own pick, and the public pact facts
@@ -88,7 +88,7 @@ export const stateFromView = (v: View, seen: Pick<PactSeen, 'startingPlayer' | '
  * to read and Call It stays a read.
  */
 export const COMMIT = 3;
-/** The plate's swing between done and not done, as the bot weighs it (gold: +2V kept against -V lost). */
+/** The plate's swing between done and not done, as the bot weighs it (raised: +2V kept against -V lost). */
 export const stakeOf = (def: PactDef, gold: boolean): number => (def.value + COMMIT) * (gold ? 3 : 1);
 
 const ownTurn = (s: State, seat: Player) => Math.floor((s.turnNumber + (seat === (s.startingPlayer ?? 0) ? 1 : 0)) / 2);
@@ -102,14 +102,12 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
   const them = other(seat);
   const inTheirRing = () => ringKeys(s, them).filter((k) => s.board[k]?.owner === seat).length;
   switch (id) {
-    case 'harden': return clamp01(me.strengthens / N.harden);
     case 'invader': {
       const own = homeCoord(seat, s.config);
       const theirs = homeCoord(them, s.config);
       return clamp01(tiles.filter(([k]) => hexDistance(parseKey(k), theirs) < hexDistance(parseKey(k), own)).length / N.invader);
     }
     case 'topple': return clamp01(me.topTakes / N.topTakes);
-    case 'breach': return clamp01(inTheirRing() / N.breach);
     case 'doorstep': return clamp01(inTheirRing() / N.doorstep);
     case 'crown': {
       const around = aroundCentre(s).filter((k) => s.board[k]?.owner === seat).length;
@@ -120,13 +118,9 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
       return 0.5 * clamp01((tiles.length - low) / N.hardwoodTiles) + 0.5 * (low === 0 ? 1 : clamp01(1 - low / 3));
     }
     case 'hearth': {
-      // past its turn, HEARTH can no longer be met: nothing left to steer for
-      if (me.ringClosedTurn === null && ownTurn(s, seat) > N.hearthBy) return 0;
       const ring = ringKeys(s, seat);
       return ring.length ? ring.filter((k) => s.board[k]?.owner === seat).length / ring.length : 1;
     }
-    case 'onslaught': return me.lastTakeTurn >= ownTurn(s, seat) - 1 ? clamp01(me.takeStreak / N.streak) : 0;
-    case 'bastion': return clamp01(ringKeys(s, seat).filter((k) => s.board[k]?.owner === seat && s.board[k]!.strength >= N.guardStrength).length / N.guards);
     default: return 0;
   }
 };
@@ -135,10 +129,7 @@ export const shapeOf = (id: string, me: SeatLedger, s: State, seat: Player): num
 export const handShapeOf = (id: string, hand: readonly Card[]): number => {
   const suited = hand.filter((c) => c.suit !== null);
   switch (id) {
-    case 'onslaught':
     case 'topple': return clamp01(suited.filter((c) => c.rank >= 7).length / 3);
-    case 'harden':
-    case 'bastion': return clamp01(suited.filter((c) => c.rank >= N.guardStrength).length / 3);
     case 'hardwood': return clamp01(suited.filter((c) => c.rank >= N.hardwood).length / 5) - 0.2 * suited.filter((c) => c.rank < N.hardwood).length;
     default: return 0;
   }
@@ -146,15 +137,15 @@ export const handShapeOf = (id: string, hand: readonly Card[]): number => {
 
 /** Pacts that change how much the bot cares about its weak spots or the other side's. */
 const weightsFor = (id: string): Weights => {
-  if (id === 'bastion' || id === 'hearth') return { ...WEIGHTS, exposure: WEIGHTS.exposure * 2.5 };
+  if (id === 'hearth') return { ...WEIGHTS, exposure: WEIGHTS.exposure * 2.5 };
   if (ATTACK_PACTS.has(id)) return { ...WEIGHTS, pressure: WEIGHTS.pressure * 3 };
   return WEIGHTS;
 };
 /** The pacts that point at the other player: the bot leans on their weak spots. */
-const ATTACK_PACTS = new Set(['invader', 'onslaught', 'topple', 'breach', 'doorstep']);
+const ATTACK_PACTS = new Set(['invader', 'topple', 'doorstep']);
 
 /** Pacts that need Blooms the quick shortlist may leave out (a long reach onto their side). */
-const BLOOM_PACTS = new Set(['invader', 'breach']);
+const BLOOM_PACTS = new Set(['invader']);
 
 const SHAPE_W = 0.35;
 const HAND_W = 0.3;

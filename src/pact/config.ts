@@ -2,20 +2,24 @@
 // (src/sim/pact-balance.ts); a change here is a rules change and bumps PACT_RULES_VERSION.
 
 /** The pact layer's rules version. A pact match records it beside the engine's own rules version. */
-export const PACT_RULES_VERSION = 'pact-0.9';
+export const PACT_RULES_VERSION = 'pact-1.0';
 
 export const PACT_CONFIG = {
-  /** A gold plate that is completed pays this many times V. */
+  /** A raised (gold) plate that is completed pays this many times V. */
   goldWin: 2,
-  /** A gold plate that fails or breaks costs this many times V. */
+  /** A raised (gold) plate that fails or breaks costs this many times V. */
   goldLoss: 1,
   /**
-   * Pacts active in one week, at most (the rest of the pool rests): equal parts goal, end and vow,
-   * and every kind rests at least one pact each week (a kind of four plays three).
+   * The pick comes at the start of your own turn 3, with two turns played (owner, 2026-12-23: "you
+   * pick your pact after a turn or two, not before the first card"). A pact counts from the pick on.
    */
-  activePerWeek: 12,
+  pickTurn: 3,
+  /**
+   * Raising opens once the draw pile is down to this many cards: about each player's last three turns
+   * (measured, bots 9-12: the pile holds a median of 20 at own turn 7 of about 10).
+   */
+  raiseAt: 20,
 } as const;
 
-/** Seed streams (deriveSeed salts) of the pact layer, apart from every engine stream. */
-export const PACT_WEEK_STREAM = 0x50414354; // "PACT"
+/** The deal's seed stream (a deriveSeed salt), apart from every engine stream. */
 export const PACT_DEAL_STREAM = 0x5041444c; // "PADL"

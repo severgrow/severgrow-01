@@ -7,7 +7,7 @@
 import type { Page } from 'playwright-core';
 import { legalActions, newMatch, viewFor } from '../../../src/engine/index.js';
 import type { Action, State } from '../../../src/engine/index.js';
-import { botSeed } from '../../../src/bots/levels.js';
+import { botSeed, chooseLevelAction } from '../../../src/bots/levels.js';
 import { pactAction } from '../../../src/bots/pact/index.js';
 import { PactTracker } from '../../src/pact-mode/run.js';
 import type { PactRun } from '../../src/pact-mode/run.js';
@@ -20,8 +20,12 @@ const LEVEL = 9;
 export type Plate = { face: 'up' | 'sealed'; gold: boolean; status: string; pact: string | null };
 export type Snapshot = {
   picked: boolean;
+  ask: 'pick' | 'answer' | null;
+  open: boolean;
   plates: [Plate | null, Plate | null];
   calls: { caller: 0 | 1; right: boolean; points: number }[];
+  raises: { seat: 0 | 1; answer: 'call' | 'stand' | null }[];
+  can: { call: boolean; raise: boolean };
   ended: 'score' | 'strangle' | null;
   moving: boolean;
   bonus: [number, number];
@@ -48,14 +52,19 @@ export const settled = (p: Page, timeout = 120_000) =>
  */
 export const playMine = async (p: Page, st: State, cache: { tracker: PactTracker | null }, plain = false): Promise<boolean> => {
   if (st.phase === 'GAME_OVER' || st.actor !== 0) return false;
+  // the table is waiting for my pick or my answer: no move until it has it
+  if ((await snapshot(p))?.ask) return false;
   const run = plain ? null : await storedRun(p);
   const actions = plain ? null : await storedActions(p);
   let move: Action | null = null;
-  if (run?.picks[0] && run.picks[1] && actions) {
-    if (!cache.tracker || cache.tracker.run.seed !== run.seed || cache.tracker.run.calls.length !== run.calls.length) cache.tracker = new PactTracker(run, newMatch(run.seed));
+  if (run && actions) {
+    if (!cache.tracker || cache.tracker.run.seed !== run.seed || cache.tracker.run.words.length !== run.words.length) cache.tracker = new PactTracker(run, newMatch(run.seed));
     const { state: at } = cache.tracker.sync(actions, { quiet: true });
     if (at.turnNumber === st.turnNumber && at.actor === 0 && at.phase === st.phase && at.hands[0].length === st.hands[0].length) {
-      move = pactAction(viewFor(at, 0), LEVEL, botSeed(at.seed, LEVEL, at.turnNumber, actions.length), cache.tracker.botSeen(0));
+      const v = viewFor(at, 0);
+      const seed = botSeed(at.seed, LEVEL, at.turnNumber, actions.length);
+      const seen = cache.tracker.botSeen(0);
+      move = seen ? pactAction(v, LEVEL, seed, seen) : chooseLevelAction(v, LEVEL, seed);
     }
   }
   const legal = legalActions(viewFor(st, 0));

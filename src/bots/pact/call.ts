@@ -10,11 +10,9 @@ import { stateFromView } from './play.js';
 import { plateFeatures, readPlate } from './read.js';
 import type { ReaderModel } from './read.js';
 
-/** What a bot knows when it may call: the table, the other plate's back, the public ledgers. */
+/** What a bot knows when it may call: the table and the public ledgers. */
 export type CallSeen = {
   offer: readonly [string, string, string];
-  /** The other seat's plate is gold (a person sees that too). */
-  theirGold: boolean;
   /** Both seats' public ledgers. */
   ledgers: readonly [SeatLedger, SeatLedger];
   startingPlayer: Player;
@@ -65,7 +63,7 @@ export const callFor = (v: View, level: number, seen: CallSeen, model: ReaderMod
   const turn = ownTurnOf(s, me);
   if (turn < rule.from) return null;
   const L = seen.ledgers[them];
-  const post = readPlate(model, seen.offer, seen.theirGold, plateFeatures(L, s, them), turn);
+  const post = readPlate(model, seen.offer, plateFeatures(L, s, them), turn);
   let top = 0;
   for (let i = 1; i < post.length; i++) if (post[i]! > post[top]!) top = i;
   return post[top]! >= sureNeeded(rule, turn) ? seen.offer[top]! : null;

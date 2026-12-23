@@ -55,8 +55,8 @@ const end = (id: string) => {
 describe('the pact-0.3 pacts', () => {
 
   it(`INVADER: ${PACT_NUMBERS.invader} of your tiles at once nearer their home than yours`, () => {
-    // a chain from home through the centre; five tiles already on their side
-    const tiles: Record<string, [Player, number]> = { '-1,1': [0, 3], '0,0': [0, 3], '1,-1': [0, 3], '1,0': [0, 3], '0,-1': [0, 3], '1,-2': [0, 3], '0,-2': [0, 3] };
+    // a chain from home through the centre; four tiles already on their side
+    const tiles: Record<string, [Player, number]> = { '-1,1': [0, 3], '0,0': [0, 3], '1,-1': [0, 3], '1,0': [0, 3], '0,-1': [0, 3], '1,-2': [0, 3] };
     const s = position({ tiles, hand: [5, 6, 7] });
     expect(goal('invader').progress(emptyLedger(), s, 0)).toEqual({ have: PACT_NUMBERS.invader - 1, need: PACT_NUMBERS.invader });
     const a = after(s, grow(s, 5, '2,-1'));
@@ -66,53 +66,49 @@ describe('the pact-0.3 pacts', () => {
     expect(goal('invader').met(home.L, home.n, 0)).toBe(false);
   });
 
-  it(`HEARTH: every open cell next to your home yours by your turn ${PACT_NUMBERS.hearthBy} punches it; later does not`, () => {
+  // pact-1.0: no deadline any more (it was "by turn 5"; the pick itself is on turn 3 now)
+  it('HEARTH: every open cell next to your home yours at once, whenever it comes', () => {
     const five: Record<string, [Player, number]> = { '-1,1': [0, 3], '-1,2': [0, 3], '-2,3': [0, 3], '-3,3': [0, 3], '-3,2': [0, 3] };
-    const s = position({ tiles: five, hand: [5, 6, 7], turn: PACT_NUMBERS.hearthBy });
-    expect(goal('hearth').met(after(s, grow(s, 5, '0,1')).L, s, 0)).toBe(false);
-    const a = after(s, grow(s, 5, '-2,1'));
-    expect(a.L.ringClosed).toBe(true);
-    expect(a.L.ringClosedTurn).toBe(PACT_NUMBERS.hearthBy);
-    expect(goal('hearth').met(a.L, a.n, 0)).toBe(true);
-    const late = position({ tiles: five, hand: [5, 6, 7], turn: PACT_NUMBERS.hearthBy + 1 });
-    const b = after(late, grow(late, 5, '-2,1'));
-    expect(b.L.ringClosed).toBe(true);
-    expect(b.L.ringClosedTurn).toBe(PACT_NUMBERS.hearthBy + 1);
-    expect(goal('hearth').met(b.L, b.n, 0)).toBe(false);
-    // the first time it closed is what counts: closed early, opened, closed again later still punched
-    const again = after(late, grow(late, 5, '-2,1'), { ringClosed: true, ringClosedTurn: 2 });
-    expect(again.L.ringClosedTurn).toBe(2);
-    expect(goal('hearth').met(again.L, again.n, 0)).toBe(true);
+    for (const turn of [4, 9]) {
+      const s = position({ tiles: five, hand: [5, 6, 7], turn });
+      expect(goal('hearth').met(after(s, grow(s, 5, '0,1')).L, s, 0)).toBe(false);
+      const a = after(s, grow(s, 5, '-2,1'));
+      expect(a.L.ringClosed).toBe(true);
+      expect(goal('hearth').met(a.L, a.n, 0)).toBe(true);
+    }
   });
 
   // owner, 2026-12-19: GENTLE and LOW HAND ("not really fun") gave way to two clean vows
-  it('HOMEBODY: a tile nearer their home than yours breaks it; the centre is no one\'s side', () => {
+  // pact-1.0: the pick comes on turn 3, so both count what you do from then on, not what is there
+  it('HOMEBODY: placing a tile nearer their home than yours breaks it; the centre is no one\'s side', () => {
     const s = position({ tiles: { '-1,1': [0, 3], '0,0': [0, 3] }, hand: [5, 6, 7] });
     const own = after(s, grow(s, 5, '0,1'));
-    expect(own.L.theirSideMax).toBe(0);
     expect(vow('homebody').broken(own.L, own.n, 0)).toBe(false);
     const over = after(s, grow(s, 5, '1,-1'));
-    expect(over.L.theirSideMax).toBe(1);
+    expect(over.L.theirSidePlaced).toBe(1);
     expect(vow('homebody').broken(over.L, over.n, 0)).toBe(true);
     // the centre itself is the same distance from both homes
     const c = position({ tiles: { '-1,1': [0, 3] }, hand: [5, 6, 7] });
     expect(vow('homebody').broken(after(c, grow(c, 5, '0,0')).L, c, 0)).toBe(false);
+    // a tile that was already over there when you picked does not break it
+    const there = position({ tiles: { '-1,1': [0, 3], '0,0': [0, 3], '1,-1': [0, 3] }, hand: [5, 6, 7] });
+    expect(vow('homebody').broken(after(there, grow(there, 5, '0,1')).L, there, 0)).toBe(false);
     // coming back home does not mend it
-    expect(vow('homebody').broken(after(s, grow(s, 5, '0,1'), { theirSideMax: 1 }).L, s, 0)).toBe(true);
+    expect(vow('homebody').broken(after(s, grow(s, 5, '0,1'), { theirSidePlaced: 1 }).L, s, 0)).toBe(true);
   });
 
-  it('MODEST: holding a gold tile breaks it, grown or taken; letting it go does not mend it', () => {
+  it('MODEST: taking a gold tile breaks it, grown or captured; one you already held does not', () => {
     const s = position({ tiles: { '-1,1': [0, 3], '0,0': [1, 1] }, rich: ['0,0', '-1,2'], hand: [5, 6, 7] });
     const plain = after(s, grow(s, 5, '0,1'));
-    expect(plain.L.goldHeldMax).toBe(0);
     expect(vow('modest').broken(plain.L, plain.n, 0)).toBe(false);
-    const grown = after(s, grow(s, 5, '-1,2'));
-    expect(grown.L.goldHeldMax).toBe(1);
-    expect(vow('modest').broken(grown.L, grown.n, 0)).toBe(true);
-    const taken = after(s, grow(s, 5, '0,0'));
-    expect(taken.L.goldHeldMax).toBe(1);
-    expect(vow('modest').broken(taken.L, taken.n, 0)).toBe(true);
-    expect(vow('modest').broken(after(s, grow(s, 5, '0,1'), { goldHeldMax: 1 }).L, s, 0)).toBe(true);
+    for (const key of ['-1,2', '0,0']) {
+      const taken = after(s, grow(s, 5, key));
+      expect(taken.L.goldClaimed, key).toBe(1);
+      expect(vow('modest').broken(taken.L, taken.n, 0), key).toBe(true);
+    }
+    const held = position({ tiles: { '-1,1': [0, 3] }, rich: ['-1,1'], hand: [5, 6, 7] });
+    expect(vow('modest').broken(after(held, grow(held, 5, '0,1')).L, held, 0)).toBe(false);
+    expect(vow('modest').broken(after(s, grow(s, 5, '0,1'), { goldClaimed: 1 }).L, s, 0)).toBe(true);
   });
 
   it(`HARDWOOD: at least ${PACT_NUMBERS.hardwoodTiles} tiles, none below ${PACT_NUMBERS.hardwood}`, () => {
@@ -144,19 +140,6 @@ describe('the pact-0.8 pacts that point at the other player', () => {
     // a tie for their highest counts too
     const tie = position({ tiles: { '-1,1': [0, 3], '1,-1': [1, 4], '0,0': [1, 4] }, hand: [5, 6, 7] });
     expect(after(tie, grow(tie, 5, '0,0')).L.topTakes).toBe(1);
-  });
-
-  it(`BREACH: ${PACT_NUMBERS.breach} of your tiles at once on the open cells next to their home`, () => {
-    // a chain from home to their door: 1,-1, 1,-2 and 2,-3 already touch their home
-    const tiles: Record<string, [Player, number]> = { '-1,1': [0, 3], '0,0': [0, 3], '1,-1': [0, 3], '1,-2': [0, 3], '2,-3': [0, 3] };
-    const s = position({ tiles, hand: [5, 6, 7] });
-    expect(goal('breach').progress(emptyLedger(), s, 0)).toEqual({ have: Math.min(3, PACT_NUMBERS.breach), need: PACT_NUMBERS.breach });
-    const a = after(s, grow(s, 5, '2,-1'));
-    expect(a.L.theirRingMax).toBe(4);
-    expect(goal('breach').met(a.L, a.n, 0)).toBe(4 >= PACT_NUMBERS.breach);
-    const wide = after(s, grow(s, 5, '1,0'));
-    expect(wide.L.theirRingMax).toBe(3);
-    expect(goal('breach').met(wide.L, wide.n, 0)).toBe(3 >= PACT_NUMBERS.breach);
   });
 
   it(`DOORSTEP: at the end, ${PACT_NUMBERS.doorstep} of your tiles next to their home`, () => {

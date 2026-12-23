@@ -54,21 +54,12 @@ describe('desk window: one glass', () => {
     expect(css).toMatch(/\.dw-head \{[^}]*padding: 0 var\(--dw-gutter\);/);
     // Every pane reads the same gutter and label: PACT, the match chat, the global chat, the Planet.
     const pact = strip(read('../src/pact-mode/pact-mode.css'));
-    expect(pact).toMatch(/#pact-desk \{[^}]*padding: 4px var\(--dw-gutter, 12px\) var\(--dw-gutter, 12px\);/);
-    // The pact's goal never leaves one word alone on its own line ("SURROUND HOME BY TURN / 5"): every
-    // goal the panes show, yours and the table's (2026-12-19: the pop-up gave way to the PACT window,
-    // which shares these panes with the desk).
-    expect(pact).toMatch(/\.pact-panes :is\(\.pp-goal, \.pc-goal\) \{[^}]*text-wrap: balance;/);
-    // YOUR PACT BESIDE THE TABLE (desktop pictures, 2026-12-19: at 1440 x 900 "TAKE 4 TURNS IN A ROW"
-    // read as four lines beside its plate, in a column a third of the window wide). While the two
-    // columns stand side by side, the plate sits over its goal, which then has the column's width.
-    const wide = pact.match(/@container dw-pane \(min-width: 521px\) \{([^]*?)\n\}/)?.[1] ?? '';
-    expect(wide).toMatch(/#pact-desk \.pp-line \{[^}]*grid-template-columns: minmax\(0, 1fr\);/);
-    // Its plate's band is a table row's inside height (44 - 2 x 4), centred: the two plates share a line.
-    expect(pact).toMatch(/#pact-window \.pact-row, #pact-desk \.pact-row \{[^}]*min-height: 44px;[^}]*padding: 4px 8px;/);
-    expect(wide).toMatch(/#pact-desk \.pp-line \{[^}]*grid-template-rows: 36px auto auto;/);
-    expect(wide).toMatch(/#pact-desk \.pp-line \.pact-plate \{[^}]*align-self: center;/);
-    expect(wide).toMatch(/#pact-desk \.pp-line \.pact-plate \{[^}]*grid-row: 1;/);
+    expect(pact).toMatch(/#pact-desk \{[^}]*padding: 0 var\(--dw-gutter, 12px\) var\(--dw-gutter, 12px\);/);
+    // A pact's words never leave one alone on its own line ("SURROUND HOME BY TURN / 5"). The pane is
+    // the phone's strip, larger (owner, 2026-12-23, the fresher PACT: one table, one look).
+    expect(pact).toMatch(/\.ps-goal \{[^}]*text-wrap: balance;/);
+    const wide = pact.match(/@container pact-strip \(min-height: 220px\) \{([^]*?)\n\}/)?.[1] ?? '';
+    expect(wide).toMatch(/\.ps-goal \{ font-size: 12px; \}/);
     const chat = strip(read('../src/online/chat/chat.css'));
     expect(chat).toMatch(/\.match-chat\[data-desk='true'\] \.match-chat-head h2\{font:var\(--dw-label/);
     expect(chat).toMatch(/\.match-chat\[data-desk='true'\] \.match-chat-panel\{[^}]*backdrop-filter:none;/);

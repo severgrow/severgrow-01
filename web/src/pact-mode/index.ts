@@ -1,7 +1,7 @@
 // PACT on /test (docs/PACT.md, Phase 3): the doorway, the only part every visit loads. It puts the
 // PACT key in PLAY (the /test route only: `pactOnRoute`), knows whether the match on screen is a
 // PACT match, and answers the game's questions with "no" until the mode is needed. The mode itself
-// (./mode.ts: the plates, the pick, Call It, the reveal and the PACT bots) is fetched only when a
+// (./mode.ts: the strip, the pick, the call, the raise, the reveal and the PACT bots) is fetched only when a
 // PACT match starts or resumes, so a normal match downloads none of it.
 import { browserStorage } from '../../../server/src/client.js';
 import type { Action, GameResult, State } from '../../../src/engine/index.js';
@@ -38,11 +38,11 @@ export type PactMode = {
   sessionBegun(seed: number): void;
   /** Continue: the stored run comes back with the save it belongs to. */
   armResume(seed: number, level: number): void;
-  /** After the Who-starts ritual of a new PACT match: both secret picks. */
-  pickAfterRitual(): Promise<void>;
   /** The bot's move in a PACT match (`planned`: its turn's moves already chosen ahead). */
   botMove(st: State, planned: readonly Action[], level: BotLevel, seed: number): Promise<Action>;
-  /** Before each bot step: let the plates finish, and at its turn's start the bot may Call It. */
+  /** May the bot's turn be planned before it starts? Not when it owes the table a word first. */
+  plansAhead(): boolean;
+  /** Before each bot step: let the plates finish; at its turn's start the bot picks, answers, calls or raises. */
   beforeBotStep(st: State): Promise<void>;
   /** The pact points already on the board, per seat (added to the score shown). */
   scoreBonus(): [number, number];
@@ -57,9 +57,9 @@ export type PactMode = {
   again(): void;
   /** Tests (read-only): what the plates show; null outside a PACT match or before the mode loads. */
   snapshot(): PactSnapshot | null;
-  /** Both secret picks are made: the plates and the desk window's PACT pane have pacts to show. */
-  sealed(): boolean;
-  /** The desk window's PACT pane (a computer): both pacts on show; null outside a PACT match. */
+  /** The three pacts are on the table: the desk window's PACT pane has something to show. */
+  laid(): boolean;
+  /** The desk window's PACT pane (a computer): the table on show; null outside a PACT match. */
   deskPane(host: HTMLElement): DeskPaneLife | null;
 };
 
@@ -153,16 +153,16 @@ export function mountPactMode(hooks: PactHooks): PactMode | null {
         return;
       }
       current = take.run;
-      // A resumed match still missing its picks holds the bot until they are made (`open`).
-      if (!take.fresh && !take.run.picks[0]) hooks.setPregameHold(true);
+      // A resumed match waits until its table is back: a move must never be made before it (`open`).
+      if (!take.fresh) hooks.setPregameHold(true);
       void load().then((m) => { if (my === begun && current === take.run) m.open(take.run, { fresh: take.fresh }); });
     },
     armResume(seed, level) {
       const run = readStored();
       armed = run && run.seed === seed && run.bot === level ? { run, fresh: false } : null;
     },
-    pickAfterRitual: () => (current ? load().then((m) => m.pick()) : Promise.resolve()),
     botMove: (st, planned, level, seed) => load().then((m) => m.botMove(st, planned, level, seed)),
+    plansAhead: () => !current || (impl ? impl.plansAhead() : false),
     beforeBotStep: (st) => (current ? load().then((m) => m.beforeBotStep(st)) : Promise.resolve()),
     scoreBonus: () => (current && impl ? impl.scoreBonus() : [0, 0]),
     sync: () => { if (current) impl?.sync(); },
@@ -170,7 +170,7 @@ export function mountPactMode(hooks: PactHooks): PactMode | null {
     ownsEndMotif: () => !!current && !!impl?.ownsEndMotif(),
     finish: (r) => (current && impl ? impl.finish(r) : null),
     snapshot: () => (current && impl ? impl.snapshot() : null),
-    sealed: () => !!current && !!impl?.sealed(),
+    laid: () => !!current && !!impl?.laid(),
     deskPane: (host) => (current && impl ? impl.deskPane(host) : null),
     again: () => { void startPact(); },
   };

@@ -11,17 +11,15 @@ export type PactTag = 'attack' | 'defence' | 'home' | 'centre' | 'gold' | 'bloom
 /** A week of the ISO calendar, e.g. "2026-W51". Page and server compute it the same way. */
 export type WeekKey = `${number}-W${string}`;
 
-/** A pact as the player sees it: a tree, a two-word goal, a value. */
+/** A pact as the player sees it: a name, a few words, a value. */
 export type PactInfo = {
   readonly id: string;
-  /** The tree the pact is made with (the plate's leaf pictogram). */
-  readonly tree: string;
   /** The pact's name, engraved on the plate. */
   readonly name: string;
-  /** The goal on the plate: at most two words and a number. */
+  /** What it asks, in a few plain words. */
   readonly goal: string;
   readonly kind: PactKind;
-  /** V: completed pays V (gold 2V); failed or broken pays 0 (gold -V). */
+  /** V: completed pays V (raised 2V); failed or broken pays 0 (raised -V). */
   readonly value: number;
   readonly tags: readonly PactTag[];
 };
@@ -64,6 +62,8 @@ export type SeatLedger = {
   tilesMax: number;
   /** Most of this seat's tiles at once on their side of the board (nearer their home than its own). */
   theirSideMax: number;
+  /** Tiles this seat has put on their side (nearer their home than its own), grown, bloomed or taken. */
+  theirSidePlaced: number;
   /** Every open cell next to this seat's home has been its own at once. */
   ringClosed: boolean;
   /** The own turn the ring round its home was first all its own (null: never yet). */
@@ -106,14 +106,18 @@ export type PactStatus =
   | 'punched'
   /** A vow broken during play. Only its owner sees it until the end. */
   | 'broken'
-  /** Called correctly by the other seat: no score, no gold penalty. */
+  /** Called correctly by the other seat: no score, no penalty. */
   | 'burned'
   /** Judged at a score ending: an end pact held, or a vow kept to the end. */
   | 'kept'
   /** Judged at a score ending: not met. */
   | 'failed';
 
+/** A seat's pact. `gold`: it has been raised (the plate turns gold): 2V done, -V not done. */
 export type PactPick = { pact: string; gold: boolean };
+
+/** A raise and what the other player answered (null: not yet, it is their turn next). */
+export type RaiseRecord = { seat: Player; turn: number; answer: 'call' | 'stand' | null };
 
 export type PactSeat = {
   pick: PactPick | null;
@@ -127,7 +131,7 @@ export type CallRecord = {
   /** The pact the caller named. */
   named: string;
   right: boolean;
-  /** Points to the caller: +V when right, -V of the named pact when wrong (never doubled for gold). */
+  /** Points to the caller: +V when right, -V of the named pact when wrong (never doubled, raised or not). */
   points: number;
   /** Engine turn number of the call. */
   turn: number;
@@ -161,7 +165,9 @@ export type PactState = {
   /** The three pacts dealt face up for both seats. */
   offer: [string, string, string];
   seats: [PactSeat, PactSeat];
+  /** What each seat has done since its own pick (before the pick: since the match began). */
   ledger: [SeatLedger, SeatLedger];
   calls: CallRecord[];
+  raises: RaiseRecord[];
   ended: PactEnding | null;
 };

@@ -4,4 +4,4 @@
 // (separation below 0.6 at own turns 3-7: the reader is right less than that share of the time).
 // The deal keeps them apart as far as every pact's fair share allows (owner, 2026-12-17; rotation.ts).
 
-export const LOOK_ALIKE: readonly (readonly [string, string])[] = [["doorstep","invader"],["breach","doorstep"],["crown","invader"],["crown","topple"],["crown","onslaught"],["breach","crown"],["doorstep","topple"],["doorstep","onslaught"],["pacifist","topple"],["onslaught","pacifist"],["breach","pacifist"],["crown","harden"],["invader","pacifist"],["doorstep","harden"],["harden","pacifist"]];
+export const LOOK_ALIKE: readonly (readonly [string, string])[] = [["doorstep", "invader"], ["crown", "invader"], ["crown", "topple"], ["doorstep", "topple"], ["pacifist", "topple"], ["invader", "pacifist"]];

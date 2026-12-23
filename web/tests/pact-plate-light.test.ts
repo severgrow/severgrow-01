@@ -4,9 +4,8 @@
 //
 // So a plate is a MATTE SLAB UNDER ONE SMALL LAMP (the game's own lamp, docs/VISUAL-CONVENTIONS.md,
 // "Shadow and light"): no brushed grain and no bevel; the light pools at the top centre and the top
-// edge catches it, fading out to the corners; the plate casts a short shadow straight down. Its
-// engraving is itself a light (the kit's lamp): lit while the pact is live, out when the plate is
-// face down to you, broken, failed or burned. A punched plate lets the lamp through its hole.
+// edge catches it, fading out to the corners; the plate casts a short shadow straight down. Since the
+// fresher PACT (owner, 2026-12-23) the plate also carries its pact's picture; the slab is the same.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -36,22 +35,22 @@ const layers = (value: string): string[] => {
 };
 const alpha = (value: string): number => Number(/rgba\(\s*[\d\s,]+,\s*([\d.]+)\s*\)/.exec(value)?.[1] ?? NaN);
 
-const BODY = '.pact-plate .pp-body';
+const CARD = '.ps-card';
 
 describe('the PACT plate: a matte slab under one small lamp', () => {
   it('is matte and flat: no brushed grain, no bevel, one still face', () => {
-    const body = decl(BODY);
+    const body = decl(CARD);
     expect(body).not.toMatch(/repeating-linear-gradient/);
-    expect(css).not.toMatch(/--pact-metal-/);
-    // the face: the lamp's pool from above, the edge it catches, the slab itself
     const bg = prop(body, 'background')!;
+    // the edge that catches the lamp, the lamp's pool from above, the slab itself
     expect(layers(bg)).toHaveLength(3);
     expect(bg).toMatch(/radial-gradient\([^,]*at 50% -\d+%/);
     expect(bg).toMatch(/var\(--pp-catch\)[^)]*\) top \/ 100% 1px no-repeat/);
+    expect(prop(body, 'border')).toBe('0');
   });
 
   it('keeps the light slight: the edge catches at most 12% of the off-white, the pool at most 9%', () => {
-    const plate = decl('.pact-plate');
+    const plate = decl(CARD);
     expect(prop(plate, '--pp-catch')).toMatch(/^rgba\(242, 237, 228, /);
     expect(alpha(prop(plate, '--pp-catch')!)).toBeLessThanOrEqual(0.12);
     expect(prop(plate, '--pp-pool')).toMatch(/^rgba\(242, 237, 228, /);
@@ -59,7 +58,7 @@ describe('the PACT plate: a matte slab under one small lamp', () => {
   });
 
   it('casts its shadow straight down and tight; its only inner line is the shade on its bottom lip', () => {
-    for (const layer of layers(prop(decl(BODY), 'box-shadow')!)) {
+    for (const layer of layers(prop(decl(CARD), 'box-shadow')!)) {
       const nums = layer.replace(/rgba\([^)]*\)/, '').replace('inset', '').trim().split(/\s+/).map(parseFloat);
       expect(nums[0], layer).toBe(0);
       if (layer.startsWith('inset')) expect(nums[1], layer).toBeLessThan(0);
@@ -68,54 +67,31 @@ describe('the PACT plate: a matte slab under one small lamp', () => {
     }
   });
 
-  it('the engraving is a lamp: the leaf and the name glow softly in their own colour', () => {
-    expect(prop(decl('.pact-plate .pp-name'), 'text-shadow')).toMatch(/^var\(--lk-lamp, /);
-    expect(prop(decl('.pact-plate .pact-leaf'), 'filter')).toMatch(/drop-shadow\(0 0 [\d.]+px color-mix\(in srgb, currentColor/);
+  it('chosen: the lamp comes down to it, no frame ("never do the contour frame when selected")', () => {
+    const on = decl(".ps-card[aria-checked='true']");
+    expect(alpha(prop(on, '--pp-pool')!)).toBeGreaterThan(0.09);
+    expect(on).not.toMatch(/box-shadow|border|outline/);
   });
 
-  it('the lamp is out on a plate face down to you, and on a broken, failed or burned one', () => {
-    const out = ["[data-face='sealed']", "[data-status='broken']", "[data-status='failed']", "[data-status='burned']"];
-    const name = rules.find((r) => r.selectors.some((s) => s.endsWith('.pp-name') && out.every((o) => s.includes(o))));
-    const leaf = rules.find((r) => r.selectors.some((s) => s.endsWith('.pact-leaf') && out.every((o) => s.includes(o))));
-    expect(name && prop(name.body, 'text-shadow')).toBe('none');
-    expect(leaf && prop(leaf.body, 'filter')).toBe('none');
-  });
-
-  it('screws are matte wells, not polished heads', () => {
-    const screw = decl('.pact-plate .pp-screw');
-    expect(prop(screw, 'background')).not.toMatch(/gradient/);
-    expect(prop(screw, 'box-shadow')).toMatch(/^inset /);
-  });
-
-  it('a punched or kept plate lets the lamp through its hole', () => {
-    const hole = decl(".pact-plate[data-status='punched'] .pp-hole");
-    expect(hole).toBe(decl(".pact-plate[data-status='kept'] .pp-hole"));
-    expect(prop(hole, 'background')).toMatch(/radial-gradient\(circle, #[0-9a-f]{6} 0 \d+%, currentColor/);
-    expect(prop(hole, 'box-shadow')).toMatch(/0 0 \d+px[^,]*color-mix\(in srgb, currentColor/);
-  });
-
-  it('gold is an inlay, not a frame: a gold catch on the top edge, a faint rim, the ring round the mark', () => {
-    const gold = decl(".pact-plate[data-gold='1']");
+  it('raised is an inlay, not a frame, and never colour alone: the pay line changes with it', () => {
+    const gold = decl(".ps-card[data-mine='gold']");
     expect(prop(gold, '--pp-catch')).toMatch(/^rgba\(217, 180, 94, /);
-    const rim = layers(prop(decl(".pact-plate[data-gold='1'] .pp-body"), 'box-shadow')!)[0]!;
-    expect(rim).toMatch(/^inset 0 0 0 1px rgba\(217, 180, 94, /);
-    expect(alpha(rim)).toBeLessThanOrEqual(0.2);
-    // the ring keeps gold from resting on colour alone
-    expect(prop(decl(".pact-plate[data-gold='1'] .pp-mark::after"), 'box-shadow')).toBe('inset 0 0 0 1px currentColor');
+    expect(gold).not.toMatch(/box-shadow|border|outline/);
   });
 
-  it('a burned plate goes dark without a filter, so its red line burns clean', () => {
-    expect(prop(decl(".pact-plate[data-status='burned'] .pp-body"), 'filter')).toBeNull();
-    expect(prop(decl(".pact-plate[data-status='burned'] .pp-burn"), 'filter')).toBeNull();
-    expect(prop(decl(".pact-plate[data-status='burned'] .pp-burn"), 'box-shadow')).toMatch(/var\(--pact-burn\)/);
+  it('the lamp is out on a broken, failed or burned plate', () => {
+    for (const st of ['broken', 'failed', 'burned']) {
+      const r = rules.find((x) => /^\.ps-lone:is\(/.test(x.selectors[0]!) && x.selectors[0]!.includes(`[data-status='${st}']`) && prop(x.body, '--pp-pool'));
+      expect(r && prop(r.body, '--pp-pool'), st).toBe('transparent');
+    }
   });
 
   it('nothing moves at rest: a hover only brightens the lamp, a press sinks the plate 1px', () => {
-    const plateRules = rules.filter((r) => r.selectors.some((s) => /\.pact-plate\b/.test(s)));
+    const plateRules = rules.filter((r) => r.selectors.some((x) => /\.ps-(card|lone)\b/.test(x)));
     for (const r of plateRules) expect(r.body, r.selectors.join(', ')).not.toMatch(/\banimation\s*:/);
-    const hover = plateRules.filter((r) => r.selectors.some((s) => s.includes(':hover')));
+    const hover = plateRules.filter((r) => r.selectors.some((x) => x.includes(':hover')));
     expect(hover.length).toBeGreaterThan(0);
     for (const r of hover) expect(r.body.split(';').map((d) => d.split(':')[0]!.trim()).filter(Boolean)).toEqual(['--pp-pool']);
-    expect(prop(decl('button.pact-plate:active .pp-body'), 'transform')).toBe('translateY(1px)');
+    expect(prop(decl('button.ps-card:active'), 'transform')).toBe('translateY(1px)');
   });
 });

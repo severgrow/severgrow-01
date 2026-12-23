@@ -1,25 +1,34 @@
 // PACT on /test (docs/PACT.md, Phase 3): the page's pure match layer. No DOM, no clock, no storage.
 //
 // A PACT run is everything a PACT match adds to an ordinary offline match: the seed, the week, the
-// bot, the table of three, both secret picks and the calls (each pinned to the move log's length
-// when it was made). The plates themselves are never stored: the tracker rebuilds them from the
-// session's own move log with the rules layer (src/pact), so undo, a reload and a replay always
-// agree with the rules.
+// bot, the table of three, and what was said at the table (the picks, the calls, the raises and
+// their answers), each pinned to the move log's length when it was said. The plates themselves are
+// never stored: the tracker rebuilds them from the session's own move log with the rules layer
+// (src/pact), so undo, a reload and a replay always agree with the rules.
 import { botSeed } from '../../../src/bots/levels.js';
 import type { BotLevel } from '../../../src/bots/levels.js';
-import { pactBluff, pactPick } from '../../../src/bots/pact/index.js';
-import type { CallSeen, PactSeen } from '../../../src/bots/pact/index.js';
-import { apply } from '../../../src/engine/index.js';
+import { pactAnswer, pactBluff, pactCall, pactPick, pactRaise } from '../../../src/bots/pact/index.js';
+import type { PactSeen, RaiseSeen } from '../../../src/bots/pact/index.js';
+import { apply, viewFor } from '../../../src/engine/index.js';
 import type { Action, Player, State } from '../../../src/engine/index.js';
 import {
-  callIt, canCall as rulesCanCall, dealOffer, isPactId, newPact, observe, pickPact, plateFor, platePoints, weekKeyOf,
+  callIt, canCall, canRaise, dealOffer, isPactId, letStand, mustPick, newPact, observe, owesAnswer, pickPact, plateFor, platePoints, raisePact, weekKeyOf,
 } from '../../../src/pact/index.js';
-import type { PactEnding, PactPick, PactState, WeekKey } from '../../../src/pact/index.js';
+import type { PactEnding, PactState, WeekKey } from '../../../src/pact/index.js';
 import { HARD_TOP_ROTATION } from '../logic/difficulty.js';
 
-export const PACT_RUN_VERSION = 1;
+/** 2: pact-1.0 (the pick inside the match, the raise). A run saved by an older build is let go. */
+export const PACT_RUN_VERSION = 2;
 
-export type RunCall = { caller: Player; named: string; at: number };
+/** Something said at the table, at the move log's length `at` (in order when several share it). */
+export type TableWord =
+  | { k: 'pick'; seat: Player; pact: string; at: number }
+  | { k: 'call'; seat: Player; named: string; at: number }
+  | { k: 'raise'; seat: Player; at: number }
+  | { k: 'stand'; seat: Player; at: number };
+
+/** A word before it is said. */
+export type Word = { k: 'pick'; seat: Player; pact: string } | { k: 'call'; seat: Player; named: string } | { k: 'raise' | 'stand'; seat: Player };
 
 export type PactRun = {
   v: typeof PACT_RUN_VERSION;
@@ -29,8 +38,7 @@ export type PactRun = {
   bot: number;
   offer: [string, string, string];
   /** Seat 0 is the player, seat 1 the bot (the page's HUMAN and BOT). */
-  picks: [PactPick | null, PactPick | null];
-  calls: RunCall[];
+  words: TableWord[];
 };
 
 /** The bot a PACT match faces: the top of Hard, level 9 or one of the three rivals, by the seed. */
@@ -45,28 +53,14 @@ export const newPactRun = (seed: number, week: WeekKey, bot: number): PactRun =>
   week,
   bot,
   offer: dealOffer(week, seed),
-  picks: [null, null],
-  calls: [],
+  words: [],
 });
-
-/** The rules layer's pick check, on the run's own table. */
-const checkedPick = (run: PactRun, seat: Player, pick: PactPick): PactRun => {
-  const ps = pickPact({ ...newPact(run.week, run.seed), offer: run.offer, seats: [{ pick: run.picks[0], status: 'sealed', at: null }, { pick: run.picks[1], status: 'sealed', at: null }] }, seat, pick.pact, pick.gold);
-  const picks: [PactPick | null, PactPick | null] = [ps.seats[0].pick, ps.seats[1].pick];
-  return { ...run, picks };
-};
-
-/** The player's secret pick (seat 0): one of the three, gold only on a goal or an end pact. */
-export const humanPick = (run: PactRun, pact: string, gold: boolean): PactRun => checkedPick(run, 0, { pact, gold });
-
-/** The bot's secret pick (seat 1), the way the PACT bots pick (src/bots/pact/pick.ts). */
-export const botPick = (run: PactRun): PactRun => checkedPick(run, 1, pactPick(run.bot, run.offer, botSeed(run.seed, run.bot, 0, 1001)));
 
 /**
  * The bot's bluff (its own secret: it opens playing like another pact on the table, or not), rebuilt
  * from the run's seed whenever it is needed, so a reload keeps it without saving it.
  */
-export const botBluff = (run: PactRun) => (run.picks[1] ? pactBluff(run.bot, run.offer, run.picks[1], botSeed(run.seed, run.bot, 0, 1002)) : null);
+export const botBluff = (run: PactRun, pick: string) => pactBluff(run.bot, run.offer, pick, botSeed(run.seed, run.bot, 0, 1002));
 
 /** A loaded value is a run this build can continue. */
 export const isPactRun = (x: unknown): x is PactRun => {
@@ -74,7 +68,7 @@ export const isPactRun = (x: unknown): x is PactRun => {
   const r = x as Partial<PactRun>;
   return r.v === PACT_RUN_VERSION && Number.isSafeInteger(r.seed) && typeof r.week === 'string' && typeof r.bot === 'number' &&
     Array.isArray(r.offer) && r.offer.length === 3 && r.offer.every((id) => typeof id === 'string' && isPactId(id)) &&
-    Array.isArray(r.picks) && r.picks.length === 2 && Array.isArray(r.calls);
+    Array.isArray(r.words) && r.words.every((w) => !!w && typeof w === 'object' && Number.isSafeInteger(w.at));
 };
 
 /**
@@ -95,18 +89,13 @@ export const pointsSoFar = (ps: PactState, viewer: Player | null = null): [numbe
 
 /** Something the player should see happen (one sound, one animation each). */
 export type PactMoment =
+  | { k: 'pick'; seat: Player }
   | { k: 'punch'; seat: Player; pact: string; points: number }
   | { k: 'break'; seat: Player; pact: string; points: number }
   | { k: 'call'; caller: Player; named: string; right: boolean; points: number }
+  | { k: 'raise'; seat: Player }
+  | { k: 'stand'; seat: Player }
   | { k: 'end'; ending: PactEnding };
-
-/** The opening the rules layer is stepped from, with both picks made. */
-const opening = (run: PactRun): PactState => {
-  if (!run.picks[0] || !run.picks[1]) throw new Error('both seats pick before the match is tracked');
-  let ps: PactState = { ...newPact(run.week, run.seed), offer: run.offer };
-  ps = pickPact(ps, 0, run.picks[0].pact, run.picks[0].gold);
-  return pickPact(ps, 1, run.picks[1].pact, run.picks[1].gold);
-};
 
 const turnedOver = (before: PactState, after: PactState): PactMoment[] => {
   const out: PactMoment[] = [];
@@ -121,6 +110,19 @@ const turnedOver = (before: PactState, after: PactState): PactMoment[] => {
   return out;
 };
 
+/** A word at the table applied to the rules layer. */
+const said = (ps: PactState, s: State, w: TableWord): PactState =>
+  w.k === 'pick' ? pickPact(ps, s, w.seat, w.pact)
+    : w.k === 'call' ? callIt(ps, s, w.seat, w.named)
+      : w.k === 'raise' ? raisePact(ps, s, w.seat)
+        : letStand(ps, s, w.seat);
+
+const momentOf = (w: TableWord, after: PactState): PactMoment => {
+  if (w.k !== 'call') return { k: w.k, seat: w.seat };
+  const rec = after.calls[after.calls.length - 1]!;
+  return { k: 'call', caller: w.seat, named: w.named, right: rec.right, points: rec.points };
+};
+
 /**
  * Follows one PACT match along the session's move log. `sync(log)` steps forward from where it
  * last was when the log only grew, and starts over when it did not (an undo, a different move).
@@ -131,34 +133,36 @@ export class PactTracker {
   private state: State;
 
   constructor(public run: PactRun, private readonly start: State) {
-    this.ps = opening(run);
+    this.ps = this.opening();
     this.state = start;
-    this.applyCallsAt(0);
+    this.applyWordsAt(0);
   }
 
-  private applyCallsAt(n: number): PactMoment[] {
+  private opening(): PactState {
+    return { ...newPact(this.run.week, this.run.seed), offer: this.run.offer };
+  }
+
+  private applyWordsAt(n: number): PactMoment[] {
     const out: PactMoment[] = [];
-    for (const c of this.run.calls) {
-      if (c.at !== n) continue;
-      const before = this.ps;
-      this.ps = callIt(this.ps, this.state, c.caller, c.named);
-      const rec = this.ps.calls[this.ps.calls.length - 1]!;
-      out.push({ k: 'call', caller: c.caller, named: c.named, right: rec.right, points: rec.points }, ...turnedOver(before, this.ps).filter((m) => m.k === 'end'));
+    for (const w of this.run.words) {
+      if (w.at !== n) continue;
+      this.ps = said(this.ps, this.state, w);
+      out.push(momentOf(w, this.ps));
     }
     return out;
   }
 
   private restart(): void {
-    this.ps = opening(this.run);
+    this.ps = this.opening();
     this.state = this.start;
     this.log = [];
-    this.applyCallsAt(0);
+    this.applyWordsAt(0);
   }
 
   /** The plates after `log`. Moments are what turned over since the last sync (none when `quiet`). */
   sync(log: readonly Action[], opts: { quiet?: boolean } = {}): { ps: PactState; state: State; moments: PactMoment[] } {
-    const lastCall = this.run.calls.reduce((m, c) => Math.max(m, c.at), -1);
-    if (log.length < lastCall) throw new Error(`the log cannot go back past a call (call at ${lastCall}, log ${log.length})`);
+    const last = this.run.words.reduce((m, w) => Math.max(m, w.at), -1);
+    if (log.length < last) throw new Error(`the log cannot go back past the table (last word at ${last}, log ${log.length})`);
     let same = log.length >= this.log.length;
     for (let i = 0; same && i < this.log.length; i++) same = log[i] === this.log[i];
     const quiet = opts.quiet || !same;
@@ -172,7 +176,7 @@ export class PactTracker {
       this.state = next;
       this.log.push(a);
       moments.push(...turnedOver(before, this.ps));
-      moments.push(...this.applyCallsAt(i + 1));
+      moments.push(...this.applyWordsAt(i + 1));
     }
     return { ps: this.ps, state: this.state, moments: quiet ? [] : moments };
   }
@@ -186,25 +190,35 @@ export class PactTracker {
     return this.state;
   }
 
-  canCall(caller: Player): boolean {
-    return rulesCanCall(this.ps, this.state, caller);
+  mustPick(seat: Player): boolean {
+    return mustPick(this.ps, this.state, seat);
   }
 
-  /** Call It now, at the log's current length. Throws if the rules say no. */
-  call(caller: Player, named: string): Extract<PactMoment, { k: 'call' }> {
-    const before = this.ps;
-    this.ps = callIt(this.ps, this.state, caller, named);
-    void before;
-    this.run = { ...this.run, calls: [...this.run.calls, { caller, named, at: this.log.length }] };
-    const rec = this.ps.calls[this.ps.calls.length - 1]!;
-    return { k: 'call', caller, named, right: rec.right, points: rec.points };
+  owesAnswer(seat: Player): boolean {
+    return owesAnswer(this.ps, this.state, seat);
+  }
+
+  canCall(caller: Player): boolean {
+    return canCall(this.ps, this.state, caller);
+  }
+
+  canRaise(seat: Player): boolean {
+    return canRaise(this.ps, this.state, seat);
+  }
+
+  /** A word at the table now, at the log's current length. Throws if the rules say no. */
+  say(w: Word): PactMoment {
+    const word = { ...w, at: this.log.length } as TableWord;
+    this.ps = said(this.ps, this.state, word);
+    this.run = { ...this.run, words: [...this.run.words, word] };
+    return momentOf(word, this.ps);
   }
 
   /**
-   * What the bot knows for a move at `s`, reached from the tracked position by `planned` (the
-   * bot's turn is planned ahead, move by move).
+   * What the bot knows for a move at the position reached from the tracked one by `planned` (the
+   * bot's turn is planned ahead, move by move); null while it holds no pact yet.
    */
-  botSeen(seat: Player, planned: readonly Action[] = []): PactSeen {
+  botSeen(seat: Player, planned: readonly Action[] = []): PactSeen | null {
     let ps = this.ps;
     let s = this.state;
     for (const a of planned) {
@@ -212,20 +226,51 @@ export class PactTracker {
       ps = observe(ps, s, a, n);
       s = n;
     }
+    const pick = ps.seats[seat].pick;
+    if (!pick) return null;
     return {
-      pick: ps.seats[seat].pick!,
+      pick,
       status: ps.seats[seat].status,
       ledgers: ps.ledger,
       deckStart: this.start.deck.length,
       startingPlayer: this.start.startingPlayer ?? 0,
       deckFinal: s.deckFinal ?? null,
-      bluff: seat === 1 ? botBluff(this.run) : null,
+      bluff: seat === 1 ? botBluff(this.run, pick.pact) : null,
     };
   }
 
-  /** What a seat knows when it may call: the table, the other plate's back, the public ledgers. */
-  callSeen(caller: Player): CallSeen {
-    const back = plateFor(this.ps, caller === 0 ? 1 : 0, caller);
-    return { offer: this.run.offer, theirGold: !!back?.gold, ledgers: this.ps.ledger, startingPlayer: this.start.startingPlayer ?? 0 };
+  /** What a seat knows at the table (to pick, to call, to raise, to answer): the public facts only. */
+  tableSeen(seat: Player): RaiseSeen {
+    return {
+      offer: this.run.offer,
+      ledgers: this.ps.ledger,
+      startingPlayer: this.start.startingPlayer ?? 0,
+      deckFinal: this.state.deckFinal ?? null,
+      calledWrong: this.ps.calls.filter((c) => c.caller === seat && !c.right).map((c) => c.named),
+    };
   }
 }
+
+const BOT: Player = 1;
+/**
+ * What the bot says at the start of its turn, in order: its pick on its turn 3; its answer to my raise,
+ * or a call; then a raise of its own. Each is asked once a turn, at the tracked position, from what the
+ * bot can see; null when it has nothing to say. The same three run in the browser checks.
+ */
+export const BOT_SAYS: readonly ((t: PactTracker) => Word | null)[] = [
+  (t) => (t.mustPick(BOT) ? { k: 'pick', seat: BOT, pact: pactPick(viewFor(t.position(), BOT), t.run.bot, t.tableSeen(BOT), botSeed(t.run.seed, t.run.bot, 0, 1001)) } : null),
+  (t) => {
+    if (t.owesAnswer(BOT)) {
+      const named = pactAnswer(viewFor(t.position(), BOT), t.run.bot, t.tableSeen(BOT));
+      return named ? { k: 'call', seat: BOT, named } : { k: 'stand', seat: BOT };
+    }
+    const named = t.canCall(BOT) ? pactCall(viewFor(t.position(), BOT), t.run.bot, t.tableSeen(BOT)) : null;
+    return named ? { k: 'call', seat: BOT, named } : null;
+  },
+  (t) => {
+    const mine = t.current().seats[BOT].pick?.pact;
+    if (!mine || !t.canRaise(BOT)) return null;
+    const s = t.position();
+    return pactRaise(viewFor(s, BOT), t.run.bot, { ...t.tableSeen(BOT), mine }, botSeed(t.run.seed, t.run.bot, s.turnNumber, 1021)) ? { k: 'raise', seat: BOT } : null;
+  },
+];

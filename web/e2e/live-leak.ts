@@ -83,14 +83,14 @@ try {
     await page.waitForTimeout(1200);
     check((await page.locator('#menu-experimental, #experimental [data-mode]').count()) === 0, `live${query ? ` ${query}` : ''}: no Experimental key or mode`);
     // PACT stays on /test/ until the owner says otherwise (PACT_LIVE in web/src/test-route.ts).
-    check((await page.locator('#menu-pact, #pact-rail, #pact-pick').count()) === 0, `live${query ? ` ${query}` : ''}: no PACT key or plates`);
+    check((await page.locator('#menu-pact, #pact-window, .pact-face').count()) === 0, `live${query ? ` ${query}` : ''}: no PACT key or plates`);
     await page.close();
   }
 
   const live = await openWithSkins('');
   check(live.skinned >= 30, 'live: a stored skin choice paints the skinned board (skins are live)', `${live.skinned} skinned of ${live.pictures} pictures`);
   check((await live.page.locator('#menu-experimental, #experimental [data-mode]').count()) === 0, 'live: still no Experimental key for a signed-in player in a match');
-  check((await live.page.locator('#menu-pact, #pact-rail').count()) === 0, 'live: no PACT key or plates for a player past lesson 10, in a match');
+  check((await live.page.locator('#menu-pact, #pact-window, .pact-face').count()) === 0, 'live: no PACT key or plates for a player past lesson 10, in a match');
   await live.page.close();
 
   const test = await openWithSkins('test/');

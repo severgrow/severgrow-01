@@ -33,8 +33,8 @@ describe('the pact chaser (balance tool)', () => {
 
   it('chasing changes its play, and the same chase plays the same game', () => {
     const plain = walk(5, (s, _L, i) => chooseLevelAction(viewFor(s, s.actor), 7, botSeed(s.seed, 7, s.turnNumber, i)));
-    const a = walk(5, (s, L) => chaseAction(s, s.actor, L, 'sealed', { pact: 'harden', gold: true }, 60));
-    const b = walk(5, (s, L) => chaseAction(s, s.actor, L, 'sealed', { pact: 'harden', gold: true }, 60));
+    const a = walk(5, (s, L) => chaseAction(s, s.actor, L, 'sealed', { pact: 'topple', gold: true }, 60));
+    const b = walk(5, (s, L) => chaseAction(s, s.actor, L, 'sealed', { pact: 'topple', gold: true }, 60));
     expect(a).toEqual(b);
     expect(a).not.toEqual(plain);
   });

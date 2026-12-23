@@ -1,93 +1,79 @@
-// PACT on /test (docs/PACT.md, Phase 3): the page's pure match layer. A PACT run is the match seed,
-// the week, the bot, both picks and the calls; the plates are rebuilt from the session's own move
-// log, so undo, reload and replay all agree with the rules layer (src/pact).
+// PACT on /test (docs/PACT.md section 13): the page's pure match layer. A PACT run is the match seed, the
+// week, the bot, the three pacts and what was said at the table (picks, calls, raises, answers), each
+// pinned to the move it was said after; the plates are rebuilt from the session's own move log, so
+// undo, reload and replay all agree with the rules layer (src/pact).
 import { describe, expect, it } from 'vitest';
 import { apply, newMatch, viewFor } from '../../src/engine/index.js';
 import type { Action, Player, State } from '../../src/engine/index.js';
 import { decideLevelAction } from '../../src/bots/levels.js';
-import { canCall, callIt, newPact, observe, pactById, pickPact } from '../../src/pact/index.js';
+import { PACT_CONFIG, callIt, canCall, canRaise, letStand, mustPick, newPact, observe, owesAnswer, pactById, pickPact, raisePact } from '../../src/pact/index.js';
 import type { PactState } from '../../src/pact/index.js';
-import {
-  PactTracker, botPick, humanPick, isPactRun, newPactRun, pactBotFor, pointsSoFar, pactWeekOf,
-} from '../src/pact-mode/run.js';
-import type { PactRun } from '../src/pact-mode/run.js';
+import { PACT_RUN_VERSION, PactTracker, botBluff, isPactRun, newPactRun, pactBotFor, pointsSoFar, pactWeekOf } from '../src/pact-mode/run.js';
+import type { PactMoment, PactRun, TableWord } from '../src/pact-mode/run.js';
 
 const WEEK = '2026-W51' as const;
 const HUMAN: Player = 0;
 const BOT: Player = 1;
 
-/** Plays a whole match with level-7 moves for both seats, from the run's own opening. */
-const playOut = (seed: number, limit = 400): { start: State; log: Action[]; states: State[] } => {
+type Played = { run: PactRun; start: State; log: Action[]; states: State[]; tracker: PactTracker; moments: PactMoment[] };
+type Table = { pick?: [number, number]; raises?: boolean; answer?: 'call' | 'stand'; call?: (t: PactTracker, seat: Player, s: State) => string | null };
+
+const games = new Map<string, Played>();
+/** A whole match with level-7 moves, the table's words said as they fall due. */
+const play = (seed: number, table: Table = {}, key = JSON.stringify([seed, table.pick, table.raises, table.answer, !!table.call])): Played => {
+  const old = games.get(key);
+  if (old) return old;
   const start = newMatch(seed);
+  const tracker = new PactTracker(newPactRun(seed, WEEK, 9), start);
   const log: Action[] = [];
   const states = [start];
+  const moments: PactMoment[] = [];
   let s = start;
-  for (let i = 0; s.phase !== 'GAME_OVER' && i < limit; i++) {
+  for (let i = 0; s.phase !== 'GAME_OVER' && i < 400; i++) {
+    const p = s.turnPlayer;
+    if (tracker.mustPick(p)) moments.push(tracker.say({ k: 'pick', seat: p, pact: tracker.run.offer[(table.pick ?? [0, 1])[p]!]! }));
+    if (tracker.owesAnswer(p)) {
+      if (table.answer === 'call' && tracker.canCall(p)) moments.push(tracker.say({ k: 'call', seat: p, named: tracker.run.offer[(table.pick ?? [0, 1])[p === 0 ? 1 : 0]!]! }));
+      else moments.push(tracker.say({ k: 'stand', seat: p }));
+    }
+    if (table.raises && tracker.canRaise(p)) moments.push(tracker.say({ k: 'raise', seat: p }));
+    const named = table.call && tracker.canCall(p) ? table.call(tracker, p, s) : null;
+    if (named) moments.push(tracker.say({ k: 'call', seat: p, named }));
     const a = decideLevelAction(viewFor(s, s.actor), 7, seed + i).action;
     s = apply(s, a);
     log.push(a);
     states.push(s);
+    moments.push(...tracker.sync(log).moments);
   }
-  return { start, log, states };
+  const out = { run: tracker.run, start, log, states, tracker, moments };
+  games.set(key, out);
+  return out;
 };
 
-const picked = (seed: number, pact?: string, gold = false): PactRun => {
-  let run = newPactRun(seed, WEEK, 9);
-  run = humanPick(run, pact ?? run.offer[0], gold);
-  return botPick(run);
-};
+const speak = (ps: PactState, s: State, w: TableWord): PactState =>
+  w.k === 'pick' ? pickPact(ps, s, w.seat, w.pact) : w.k === 'call' ? callIt(ps, s, w.seat, w.named) : w.k === 'raise' ? raisePact(ps, s, w.seat) : letStand(ps, s, w.seat);
 
 /** The rules layer stepped by hand, the way the simulator does it. */
 const byHand = (run: PactRun, start: State, log: readonly Action[]): PactState => {
-  let ps = newPact(run.week, run.seed);
-  ps = pickPact(ps, 0, run.picks[0]!.pact, run.picks[0]!.gold);
-  ps = pickPact(ps, 1, run.picks[1]!.pact, run.picks[1]!.gold);
+  let ps: PactState = { ...newPact(run.week, run.seed), offer: run.offer };
   let s = start;
-  for (let i = 0; i < log.length; i++) {
-    for (const c of run.calls) if (c.at === i) ps = callIt(ps, s, c.caller, c.named);
+  for (let i = 0; i <= log.length; i++) {
+    for (const w of run.words) if (w.at === i) ps = speak(ps, s, w);
+    if (i === log.length) break;
     const n = apply(s, log[i]!);
     ps = observe(ps, s, log[i]!, n);
     s = n;
   }
-  for (const c of run.calls) if (c.at === log.length) ps = callIt(ps, s, c.caller, c.named);
   return ps;
 };
-
-/**
- * The first match from `seed` on whose deal leaves me a moment to call (my turn, their plate still
- * sealed): with some picks their plate turns over before my first turn, and then there is none.
- */
-const callable = (seed: number, gold?: boolean, from = 0) => {
-  for (let g = seed; g < seed + 20; g++) {
-    const { start, log, states } = playOut(g);
-    const run = gold === undefined ? picked(g) : picked(g, undefined, gold);
-    const t = new PactTracker(run, start);
-    for (let n = from; n < log.length; n++)
-      if (states[n]!.turnPlayer === HUMAN && canCall(t.sync(log.slice(0, n)).ps, states[n]!, HUMAN)) return { start, log, states, run, t: new PactTracker(run, start), n };
-  }
-  throw new Error(`no callable match from seed ${seed}`);
-};
+const lastWord = (run: PactRun) => Math.max(-1, ...run.words.map((w) => w.at));
 
 describe('a PACT run', () => {
-  it('deals the week\'s three from the seed, and the bot picks like the PACT bots do', () => {
+  it('deals three from the seed, one of each kind, and starts with nothing said', () => {
     const run = newPactRun(1234, WEEK, 11);
-    expect(run.offer).toHaveLength(3);
     expect(run.offer.map((id) => pactById(id).kind)).toEqual(['goal', 'end', 'vow']);
-    expect(run.picks).toEqual([null, null]);
-    const a = botPick(humanPick(run, run.offer[2], false));
-    const b = botPick(humanPick(run, run.offer[2], false));
-    expect(a.picks[1]).toEqual(b.picks[1]);
-    expect(run.offer).toContain(a.picks[1]!.pact);
-    expect(a.picks[0]).toEqual({ pact: run.offer[2], gold: false });
-  });
-
-  it('refuses a gold vow, a pact not on the table and a second pick', () => {
-    const run = newPactRun(77, WEEK, 9);
-    expect(() => humanPick(run, run.offer[2], true)).toThrow(/vow/);
-    expect(() => humanPick(run, 'no-such-pact', false)).toThrow();
-    const once = humanPick(run, run.offer[0], true);
-    expect(once.picks[0]).toEqual({ pact: run.offer[0], gold: true });
-    expect(() => humanPick(once, run.offer[1], false)).toThrow();
+    expect(newPactRun(1234, WEEK, 11)).toEqual(run);
+    expect(run.words).toEqual([]);
   });
 
   it('faces the Hard top: level 9 or one of the three rivals, by the seed', () => {
@@ -101,140 +87,168 @@ describe('a PACT run', () => {
     expect(pactWeekOf(new Date(2027, 0, 1))).toBe('2026-W53');
   });
 
-  it('saves as plain JSON and is recognised when loaded back', () => {
-    const run = { ...picked(5), calls: [{ caller: HUMAN, named: 'hearth', at: 12 }] };
+  it('saves as plain JSON and is recognised when loaded back; an older build\'s run is let go', () => {
+    const { run } = play(11, { raises: true });
     const back = JSON.parse(JSON.stringify(run)) as unknown;
     expect(isPactRun(back)).toBe(true);
     expect(back).toEqual(run);
-    expect(isPactRun({ ...run, v: 99 })).toBe(false);
+    expect(PACT_RUN_VERSION).toBe(2);
+    expect(isPactRun({ ...run, v: 1 })).toBe(false);
     expect(isPactRun({ ...run, offer: ['a', 'b'] })).toBe(false);
+    expect(isPactRun({ ...run, offer: ['bastion', run.offer[1], run.offer[2]] })).toBe(false); // cut from the pool
+    expect(isPactRun({ ...run, words: undefined })).toBe(false);
     expect(isPactRun(null)).toBe(false);
+  });
+
+  it('the bot\'s bluff is the same after a reload, and is never its own pact', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      const run = newPactRun(seed, WEEK, 9 + (seed % 4));
+      const b = botBluff(run, run.offer[1]);
+      expect(botBluff(JSON.parse(JSON.stringify(run)) as PactRun, run.offer[1])).toEqual(b);
+      expect(JSON.stringify(b)).not.toContain(run.offer[1]);
+    }
+  });
+});
+
+// owner, 2026-12-23: "you pick your pact after a turn or two, not before the first card" and "late in
+// the game you can double your own pact. The other player sees it and calls it or lets it stand"
+describe('the table inside the match', () => {
+  it('each seat picks at the start of its own third turn, before it moves', () => {
+    const { run, states } = play(11);
+    const picks = run.words.filter((w) => w.k === 'pick');
+    expect(picks.map((w) => w.seat).sort()).toEqual([0, 1]);
+    for (const w of picks) {
+      const s = states[w.at]!;
+      expect(s.turnPlayer).toBe(w.seat);
+      expect(s.phase).toBe('DRAW');
+      const turns = new Set(states.slice(0, w.at + 1).filter((x) => x.turnPlayer === w.seat).map((x) => x.turnNumber));
+      expect(turns.size).toBe(PACT_CONFIG.pickTurn);
+    }
+  });
+
+  it('a raise is late, once each, and the other seat answers before its next move', () => {
+    const { run, states } = play(11, { raises: true });
+    const raises = run.words.filter((w) => w.k === 'raise');
+    expect(raises.length).toBeGreaterThan(0);
+    expect(new Set(raises.map((w) => w.seat)).size).toBe(raises.length);
+    for (const r of raises) {
+      expect(states[r.at]!.deck.length).toBeLessThanOrEqual(PACT_CONFIG.raiseAt);
+      const answer = run.words.find((w) => w.k === 'stand' && w.seat !== r.seat && w.at >= r.at);
+      if (!answer) continue; // the match ended on their turn
+      expect(states[answer.at]!.turnPlayer).toBe(answer.seat);
+      expect(states.slice(r.at + 1, answer.at).every((s) => s.turnPlayer === r.seat)).toBe(true);
+    }
+  });
+
+  it('the bot knows nothing to chase before its pick, and its own pact after it', () => {
+    const t = new PactTracker(newPactRun(11, WEEK, 9), newMatch(11));
+    expect(t.botSeen(BOT)).toBeNull();
+    expect(play(11).tracker.botSeen(BOT)?.pick.pact).toBe(play(11).run.offer[1]);
   });
 });
 
 describe('the tracker', () => {
-  it('rebuilds exactly what stepping the rules by hand gives, move by move', () => {
-    for (const seed of [11, 12, 13]) {
-      const { start, log } = playOut(seed);
-      const run = picked(seed);
-      const t = new PactTracker(run, start);
-      for (let n = 0; n <= log.length; n += 7) expect(t.sync(log.slice(0, n)).ps).toEqual(byHand(run, start, log.slice(0, n)));
-      expect(t.sync(log).ps).toEqual(byHand(run, start, log));
-      expect(t.sync(log).ps.ended).not.toBeNull();
+  it('rebuilds exactly what stepping the rules by hand gives, with every kind of word said', () => {
+    for (const g of [play(11), play(12, { raises: true }), play(13, { raises: true, answer: 'call' })]) {
+      for (let n = lastWord(g.run); n <= g.log.length; n += 5) expect(new PactTracker(g.run, g.start).sync(g.log.slice(0, n)).ps).toEqual(byHand(g.run, g.start, g.log.slice(0, n)));
+      const end = g.tracker.sync(g.log).ps;
+      expect(end).toEqual(byHand(g.run, g.start, g.log));
+      expect(end.ended).not.toBeNull();
     }
   });
 
   it('follows an undo (a shorter log) and a different move after it', () => {
-    const { start, log } = playOut(21);
-    const run = picked(21);
+    const { run, start, log } = play(21);
+    const from = lastWord(run) + 2;
     const t = new PactTracker(run, start);
-    t.sync(log.slice(0, 40));
-    expect(t.sync(log.slice(0, 30)).ps).toEqual(byHand(run, start, log.slice(0, 30)));
+    t.sync(log.slice(0, from + 10));
+    expect(t.sync(log.slice(0, from)).ps).toEqual(byHand(run, start, log.slice(0, from)));
     // the same length with a different last move is a different game
-    const s29 = log.slice(0, 29).reduce((s, a) => apply(s, a), start);
-    const other = decideLevelAction(viewFor(s29, s29.actor), 3, 999).action;
-    const branched = [...log.slice(0, 29), other];
+    const s = log.slice(0, from - 1).reduce((x, a) => apply(x, a), start);
+    const branched = [...log.slice(0, from - 1), decideLevelAction(viewFor(s, s.actor), 3, 999).action];
     expect(t.sync(branched).ps).toEqual(byHand(run, start, branched));
   });
 
-  it('reports each plate turning over once, as it happens, and the ending once', () => {
-    const seen: string[] = [];
-    for (const seed of [31, 32, 33, 34, 35, 36]) {
-      const { start, log } = playOut(seed);
-      const t = new PactTracker(picked(seed), start);
-      const moments = [];
-      for (let n = 0; n <= log.length; n++) moments.push(...t.sync(log.slice(0, n)).moments);
-      expect(t.sync(log).moments).toEqual([]); // nothing twice
-      const ends = moments.filter((m) => m.k === 'end');
-      expect(ends).toHaveLength(1);
-      const ps = t.current();
+  it('reports each word and each plate turning over once, and the ending once', () => {
+    const kinds: string[] = [];
+    for (const seed of [31, 32, 33, 34]) {
+      const { tracker, log, moments } = play(seed, { raises: true });
+      expect(tracker.sync(log).moments).toEqual([]); // nothing twice
+      expect(moments.filter((m) => m.k === 'end')).toHaveLength(1);
+      expect(moments.filter((m) => m.k === 'pick')).toHaveLength(2);
+      const ps = tracker.current();
       for (const seat of [0, 1] as const) {
         const st = ps.seats[seat].status;
-        const turned = moments.filter((m) => (m.k === 'punch' || m.k === 'break') && m.seat === seat);
-        if (st === 'punched') expect(turned.map((m) => m.k)).toEqual(['punch']);
-        else if (st === 'broken') expect(turned.map((m) => m.k)).toEqual(['break']);
-        else expect(turned).toEqual([]);
+        const turned = moments.filter((m) => (m.k === 'punch' || m.k === 'break') && m.seat === seat).map((m) => m.k);
+        expect(turned).toEqual(st === 'punched' ? ['punch'] : st === 'broken' ? ['break'] : []);
       }
-      seen.push(...moments.map((m) => m.k));
+      kinds.push(...moments.map((m) => m.k));
     }
-    // over six matches the plates did turn over (the test is not vacuous)
-    expect(seen.some((k) => k === 'punch' || k === 'break')).toBe(true);
+    // over four matches the plates did turn over (the test is not vacuous)
+    expect(kinds.some((k) => k === 'punch' || k === 'break')).toBe(true);
   });
 
   it('a catch-up sync after a reload reports no moments: the plates are simply as they are', () => {
-    const { start, log } = playOut(41);
-    const t = new PactTracker(picked(41), start);
-    expect(t.sync(log.slice(0, 80), { quiet: true }).moments).toEqual([]);
-    expect(t.sync(log.slice(0, 80)).moments).toEqual([]);
+    const { run, start, log } = play(41);
+    const n = Math.max(80, lastWord(run));
+    const t = new PactTracker(run, start);
+    expect(t.sync(log.slice(0, n), { quiet: true }).moments).toEqual([]);
+    expect(t.sync(log.slice(0, n)).moments).toEqual([]);
   });
 
-  it('Call It: only on your own turn, once, at a sealed plate; right burns it, wrong costs', () => {
-    // a position where it is my turn and I may call
-    const { start, log, run, t, n } = callable(51);
-    t.sync(log.slice(0, n));
-    expect(t.canCall(HUMAN)).toBe(true);
-    expect(t.canCall(BOT)).toBe(false);
-    const theirs = run.picks[1]!.pact;
-    const wrong = run.offer.find((id) => id !== theirs)!;
-    const m = t.call(HUMAN, wrong);
-    expect(m).toEqual({ k: 'call', caller: HUMAN, named: wrong, right: false, points: -pactById(wrong).value * (run.picks[1]!.gold ? 2 : 1) });
-    expect(t.run.calls).toEqual([{ caller: HUMAN, named: wrong, at: n }]);
-    expect(t.canCall(HUMAN)).toBe(false);
-    expect(() => t.call(HUMAN, theirs)).toThrow();
-    // the call stays where it was made: syncing on, and from scratch, agree with the rules by hand
-    expect(t.sync(log).ps).toEqual(byHand(t.run, start, log));
-    expect(new PactTracker(t.run, start).sync(log).ps).toEqual(byHand(t.run, start, log));
-    expect(pointsSoFar(t.current())[HUMAN]).toBeLessThanOrEqual(pactById(run.picks[0]!.pact).value * 2 + m.points);
+  it('a wrong call costs the named pact\'s value and is spent; a right one burns their plate and pays it', () => {
+    let wrong: string | null = null;
+    const w = play(51, { call: (t, seat) => (seat === HUMAN && !wrong ? (wrong = t.run.offer[2]) : null) }, '51-wrong');
+    expect(wrong).not.toBeNull();
+    const m = w.moments.find((x) => x.k === 'call');
+    expect(m).toEqual({ k: 'call', caller: HUMAN, named: wrong, right: false, points: -pactById(wrong!).value });
+    expect(w.tracker.current().calls).toHaveLength(1);
+    let right: string | null = null;
+    const r = play(51, { call: (t, seat) => (seat === HUMAN && !right ? (right = t.run.offer[1]) : null) }, '51-right');
+    expect(r.moments.find((x) => x.k === 'call')).toEqual({ k: 'call', caller: HUMAN, named: right, right: true, points: pactById(right!).value });
+    expect(r.tracker.current().seats[BOT].status).toBe('burned');
   });
 
-  // owner, 2026-12-19: a call pays the plain value, never doubled for a gold plate
-  it('a right call burns the plate and pays its value (never doubled)', () => {
-    const { log, run, t, n } = callable(52, false);
-    t.sync(log.slice(0, n));
-    const theirs = run.picks[1]!;
-    const m = t.call(HUMAN, theirs.pact);
-    expect(m.right).toBe(true);
-    expect(m.points).toBe(pactById(theirs.pact).value);
-    expect(t.current().seats[BOT].status).toBe('burned');
-    expect(pointsSoFar(t.current())[HUMAN]).toBe(m.points);
+  it('never goes back past something said at the table', () => {
+    const { run, start, log } = play(53);
+    const t = new PactTracker(run, start);
+    expect(() => t.sync(log.slice(0, lastWord(run) - 1))).toThrow(/table/);
   });
 
-  it('an undo past a call is impossible: the call stays at its place and the log can only grow from it', () => {
-    // a call after at least one move, so there is a move to take back
-    const { log, run, t, n } = callable(53, undefined, 1);
-    t.sync(log.slice(0, n));
-    t.call(HUMAN, run.offer[0]);
-    expect(() => t.sync(log.slice(0, n - 1))).toThrow(/call/);
+  it('refuses a word out of turn, exactly when the rules do', () => {
+    const { start } = play(11);
+    const t = new PactTracker(newPactRun(11, WEEK, 9), start);
+    const ps = t.current();
+    for (const seat of [HUMAN, BOT]) {
+      expect([t.mustPick(seat), t.owesAnswer(seat), t.canCall(seat), t.canRaise(seat)])
+        .toEqual([mustPick(ps, start, seat), owesAnswer(ps, start, seat), canCall(ps, start, seat), canRaise(ps, start, seat)]);
+      expect(() => t.say({ k: 'raise', seat })).toThrow();
+      expect(() => t.say({ k: 'pick', seat, pact: t.run.offer[0] })).toThrow();
+    }
+    expect(t.run.words).toEqual([]); // a refused word is never kept
   });
 });
 
 describe('points as the match goes', () => {
-  it('count punched and broken plates and calls, nothing for sealed or end pacts until the end', () => {
-    const ps = { ...newPact(WEEK, 1) };
-    expect(pointsSoFar(ps)).toEqual([0, 0]);
-    const run = picked(61);
-    const { start, log } = playOut(61);
-    const t = new PactTracker(run, start);
-    const end = t.sync(log).ps;
+  it('count punched and broken plates and calls; at the end, everything', () => {
+    expect(pointsSoFar(newPact(WEEK, 1))).toEqual([0, 0]);
+    const end = play(61, { raises: true }).tracker.current();
     expect(end.ended).not.toBeNull();
-    expect(pointsSoFar(end)).toEqual(end.ended!.pact);
-    // the reveal shows everything: a viewer sees the same totals once the match is over
-    expect(pointsSoFar(end, HUMAN)).toEqual(end.ended!.pact);
-    expect(pointsSoFar(end, BOT)).toEqual(end.ended!.pact);
+    for (const viewer of [null, HUMAN, BOT]) expect(pointsSoFar(end, viewer)).toEqual(end.ended!.pact);
   });
 
-  // owner, 2026-12-19 (pact-0.9): a plate stays face down to the other seat until the end, so its
-  // points stay out of the score that seat is shown; its owner sees them at once
+  // owner, 2026-12-19: a plate stays face down to the other seat until the end, so its points stay out
+  // of the score that seat is shown; its owner sees them at once
   it('keep a settled plate\'s points out of the other seat\'s view until the end', () => {
-    let ps = pickPact(pickPact({ ...newPact(WEEK, 1), offer: ['hearth', 'bastion', 'pacifist'] }, HUMAN, 'hearth', false), BOT, 'bastion', true);
-    ps = { ...ps, seats: [ps.seats[0], { ...ps.seats[1], status: 'punched', at: 9 }] };
-    const v = pactById('bastion').value;
-    expect(pointsSoFar(ps)).toEqual([0, 2 * v]);
-    expect(pointsSoFar(ps, BOT)).toEqual([0, 2 * v]);
-    expect(pointsSoFar(ps, HUMAN)).toEqual([0, 0]);
-    ps = { ...ps, seats: [{ ...ps.seats[0], status: 'punched', at: 10 }, ps.seats[1]] };
+    const base = newPact(WEEK, 1);
+    const seat = (pact: string, gold: boolean, status: 'sealed' | 'punched') => ({ pick: { pact, gold }, status, at: status === 'sealed' ? null : 9 });
+    const ps = (mine: 'sealed' | 'punched') => ({ ...base, offer: ['hearth', 'crown', 'pacifist'], seats: [seat('hearth', false, mine), seat('crown', true, 'punched')] }) as unknown as PactState;
+    const v = pactById('crown').value;
     const h = pactById('hearth').value;
-    expect(pointsSoFar(ps, HUMAN)).toEqual([h, 0]);
-    expect(pointsSoFar(ps, BOT)).toEqual([0, 2 * v]);
+    expect(pointsSoFar(ps('sealed'))).toEqual([0, 2 * v]);
+    expect(pointsSoFar(ps('sealed'), BOT)).toEqual([0, 2 * v]);
+    expect(pointsSoFar(ps('sealed'), HUMAN)).toEqual([0, 0]);
+    expect(pointsSoFar(ps('punched'), HUMAN)).toEqual([h, 0]);
+    expect(pointsSoFar(ps('punched'), BOT)).toEqual([0, 2 * v]);
   });
 });

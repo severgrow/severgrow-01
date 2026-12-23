@@ -759,7 +759,6 @@ let campaignAsk: { next: CampaignLevel; saved: CampaignLevel } | null = null;
 const {
   runStarterRitual, startGame, startCampaignLevel, startBlitzMatch, blitzTimeoutTurn, campaignDealFor,
 } = mountStartGame({
-  get pact() { return pact; },
   readable,
   announceTurn, beginSession, dealIn, defaultArt, humanPlay: (...a) => humanPlay(...a), motionOn, noteActivity, randomSeed,
   refillTicketShelf, save, scheduleBot: () => scheduleBot(), sheet, showScreen, sound, TRAINING_REWARD_TICKET_KEY,
@@ -1254,7 +1253,7 @@ let activeMatchChat: ReturnType<typeof mountMatchChat> | null = null;
 function deskPanesForMatch(): Partial<Record<DeskPaneId, DeskPaneMount | null>> {
   const lobby = onlineLobbyCtl;
   return {
-    pact: pact?.sealed() ? (host) => pact?.deskPane(host) ?? null : null,
+    pact: pact?.laid() ? (host) => pact?.deskPane(host) ?? null : null,
     chat: activeMatchChat ? (host) => activeMatchChat?.deskPane(host) ?? null : null,
     planet: lobby?.mountDeskPlanet ? (host) => lobby.mountDeskPlanet?.(host, () => campaignLevel?.number ?? null) ?? null : null,
     world: lobby?.mountDeskWorld ? (host) => lobby.mountDeskWorld?.(host) ?? null : null,

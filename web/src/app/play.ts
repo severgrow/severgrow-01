@@ -438,7 +438,7 @@ export function mountPlay(app: PlayHooks) {
     app.queue.push(p.steps);
     tutorialAfterPlay(p,by);
     // the opponent's turn starts: work it out now, so its pace is known when its turn is shown
-    if (p.after.phase === 'DRAW' && p.after.turnPlayer === BOT) void planBotTurn(p.after).then((plan) => (app.botPlan = plan));
+    if (p.after.phase === 'DRAW' && p.after.turnPlayer === BOT && (app.pact?.plansAhead() ?? true)) void planBotTurn(p.after).then((plan) => (app.botPlan = plan));
     save();
     // Same rule: the last-turn notices are facts, but a lesson's WAIT line stays the one cue while
     // the opponent is playing (it comes back as the player's own LAST TURN beat on their turn).
@@ -779,9 +779,9 @@ export function mountPlay(app: PlayHooks) {
     void (async () => {
       await idle();
       if (my !== app.epoch || !app.session) return;
-      // PACT (/test only): the plates finish turning, and at its turn's start the bot may Call It
+      // PACT (/test only): the plates finish turning, and at its turn's start the bot picks, answers, calls or raises
       if (app.pact?.active()) {
-        try { await app.pact.beforeBotStep(app.session.state); } catch { /* a call is a nicety of the bot's */ }
+        try { await app.pact.beforeBotStep(app.session.state); } catch { /* a word at the table never holds the match */ }
         if (my !== app.epoch || !app.session) return;
       }
       const started = performance.now();
