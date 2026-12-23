@@ -78,10 +78,25 @@ const look = (p: Page): Promise<Look> => p.evaluate(() => {
     head: Math.max(...['hud-rail', 'hud-brand'].map((id) => document.getElementById(id)?.getBoundingClientRect().bottom ?? 0)),
   };
 });
+/** Still: three painted frames in a row with nothing moving and nothing out of its place. Counting the
+ *  page's own frames, not only time: a loaded machine can start a move later than any fixed wait. */
 const settle = async (p: Page) => {
   await p.waitForTimeout(500);
-  await p.waitForFunction(() => ['desk-window', 'board', 'dock'].every((id) => document.getElementById(id)!.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity)), null, { timeout: 5000 }).catch(() => undefined);
+  await p.evaluate(() => { delete (window as unknown as { __still?: unknown }).__still; });
+  await p.waitForFunction(() => {
+    const w = window as unknown as { __still?: { at: string; n: number } };
+    const els = ['desk-window', 'board', 'dock'].map((id) => document.getElementById(id)!);
+    const moving = els.some((e) => e.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity));
+    const at = els.map((e) => { const r = e.getBoundingClientRect(); return `${r.top},${r.height},${getComputedStyle(e).opacity}`; }).join(' ');
+    w.__still = !moving && w.__still?.at === at ? { at, n: w.__still.n + 1 } : { at, n: 0 };
+    return w.__still.n >= 3;
+  }, null, { timeout: 8000 }).catch(() => undefined);
   await p.waitForTimeout(80);
+};
+/** The window has been told to go (a tap can reach a loaded page late); then the table is still. */
+const shut = async (p: Page) => {
+  await p.waitForFunction(() => document.documentElement.dataset.handWindow === 'shut', null, { timeout: 8000 }).catch(() => undefined);
+  await settle(p);
 };
 /** Press the Planet key; the window may wait for the Planet's flight to land first (it remembers the press). */
 const press = async (p: Page) => {
@@ -188,7 +203,7 @@ try {
   // ---- a tap on the board brings it near, and is not a move
   const was = await waiter.evaluate(() => JSON.stringify((window as unknown as { __severgrow: { state(): unknown } }).__severgrow.state()));
   await waiter.touchscreen.tap(195, 260);
-  await settle(waiter);
+  await shut(waiter);
   const down = await look(waiter);
   await waiter.screenshot({ path: `${SHOTS}/${ENGINE}-6-back.png` });
   check('a tap on the board brings it back, exactly where it was', down.state === 'shut' && !down.win && down.dock.opacity === 1 && !down.dock.inert && Math.abs(down.board.width - rest.board.width) < 1 && Math.abs(down.board.top - rest.board.top) < 1, `${down.board.width.toFixed(1)}@${down.board.top.toFixed(1)} / ${rest.board.width.toFixed(1)}@${rest.board.top.toFixed(1)}`);
@@ -196,7 +211,7 @@ try {
   check('nothing is left on the board', await waiter.evaluate(() => { const s = document.getElementById('board')!.style; return !s.scale && !s.willChange && !s.transformOrigin && !s.transition; }));
   check('it re-opens where you left it', (await press(waiter), (await look(waiter)).pane === 'world'));
   await tap(waiter, '.hw-close');
-  await settle(waiter);
+  await shut(waiter);
   check('its own key closes it', (await look(waiter)).state === 'shut');
 
   // ---- the keyboard: the board stays in sight above it
@@ -214,7 +229,7 @@ try {
   await waiter.evaluate(() => { delete (window.visualViewport as unknown as Record<string, unknown>).height; window.visualViewport!.dispatchEvent(new Event('resize')); });
   await settle(waiter);
   await waiter.keyboard.press('Escape');
-  await settle(waiter);
+  await shut(waiter);
   const after = await look(waiter);
   check('the keyboard gone and the window shut, the table is as it was', after.state === 'shut' && Math.abs(after.board.width - rest.board.width) < 1 && Math.abs(after.dock.top - rest.dock.top) < 1);
 
@@ -238,7 +253,7 @@ try {
   await playTurn(moves);
   check('a Blitz move lands while it is up, and the turn comes to you', await until(async () => /Your turn/.test((await look(waits)).live), 20_000));
   await tap(waits, '.hw-close');
-  await settle(waits);
+  await shut(waits);
   const near = (await look(waits)).dock.opacity;
   const played = await playTurn(waits);
   if (!played) await waits.screenshot({ path: `${SHOTS}/${ENGINE}-stuck.png` });
