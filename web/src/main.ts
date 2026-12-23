@@ -52,7 +52,7 @@ import { interfaceMotionAllowed } from './ui/interface-motion.js';
 import type { ScreenName } from './ui/screen-motion.js';
 import { setFixedBoardOrient } from './logic/layout.js';
 import { mountSkinSwitch } from './online/skin-switch.js';
-import { SKIN_SWITCH, provideCampaignClears, skinPickerVisible } from './ui/skinChoice.js';
+import { SKIN_SWITCH, ownSkinId, provideCampaignClears, skinPickerVisible } from './ui/skinChoice.js';
 import { mountSkinFeel } from './ui/skin-feel.js';
 import { mountMoments } from './moments/mount.js';
 import { mountHomes } from './homes/mount.js';
@@ -436,12 +436,14 @@ const homes = mountHomes({ home: (p) => board.homeEls[p], motion: () => motion()
 const calm = mountCalm({ wrap: () => $('board-wrap'), fx: () => board.fx, sides: faSides, at: (key) => boardWrapPoint(key), motion: () => (motionOn() ? motion() : 0), lively: () => settings.effects !== 'low', budget: particles });
 // A win fills the screen with my land before the result card (win-scene/, /test only).
 const winScene = mountWinScene({ svg: () => board.svg, sides: faSides, lively: () => motionOn() && motion() > 0 && settings.effects !== 'low', timeScale: () => timeScale(), begun: () => finalLand.warm() });
+const position = () => (session ? { board: session.view.board, terrain: session.view.terrain, coords: board.cellKeys, me: HUMAN } : null);
 // The result card's final board is a picture of the real one (win-scene/final-board.ts, /test only).
-const finalLand = mountFinalBoard(() => (session ? { board: session.view.board, terrain: session.view.terrain, coords: board.cellKeys, me: HUMAN } : null));
+const finalLand = mountFinalBoard(position);
 // The menu's globe flies down onto the board and becomes it, and rises again after (descent/, /test only).
 mountDescent({
   game: $('game'), lively: () => motionOn() && motion() > 0 && settings.effects !== 'low',
-  svg: () => board.svg, state: () => session?.state ?? null,
+  svg: () => board.svg, state: () => session?.state ?? null, set: () => faSides()[0], planetSet: ownSkinId, keys: () => board.cellKeys,
+  position,
 });
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
 const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });

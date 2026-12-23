@@ -12,6 +12,7 @@ import type { Thumb } from '../logic/layout.js';
 import { getOrient } from '../logic/orient.js';
 import type { Session } from '../logic/session.js';
 import { readAppViewport } from '../ui/app-viewport.js';
+import { measureAtRest } from '../ui/at-rest.js';
 import { boardAtRest } from '../ui/board-step.js';
 import { centerOf, S } from '../ui/board.js';
 import type { BoardView } from '../ui/board.js';
@@ -52,7 +53,9 @@ export function mountCameraFit(app: CameraFitHooks) {
    */
   function feedCamera(v: View) {
     if (!app.session || !app.camera) return;
-    const r = boardAtRest() ?? board.svg.getBoundingClientRect();
+    // At REST (owner, 2026-12-23: "alligned nicely ... super smooth"): read in the middle of the board's entrance,
+    // the tile came out 5% small and the board then grew under the player's eyes a second into every match.
+    const r = boardAtRest() ?? measureAtRest($('board-wrap'), () => board.svg.getBoundingClientRect());
     if (r.width === 0) return;
     // the classic board's drawing area (board units, logic/layout.ts boardUnits for radius 3)
     const halfLong = Math.sqrt(3) * S * 3 + (Math.sqrt(3) / 2) * S + 2;

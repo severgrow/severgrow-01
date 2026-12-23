@@ -13,11 +13,12 @@ import { SUN_GLSL, SUN_NOON, sunFlat } from './sun.js';
 // A frame costs one draw of ~104k vertices; nothing renders unless asked (see view.ts).
 import { latticeMap, type Sphere } from './geometry.js';
 import type { Quat } from './rotation.js';
+import { EYE } from './sight.js';
 import { KIND, type Ground } from './ground.js';
 import { compileProgram, finishProgram, spacePass, startProgram, type StartedProgram } from './space.js';
 import { OVERHANG_MIN_TILE_PX, OVERHANG_VERTICES_PER_CELL, homeMesh, overhangFragment, overhangMesh, overhangVertex, type SpillBox } from './overhang.js';
 
-export const EYE = 3.6;
+export { EYE };
 /** Focal length; at zoom 1 the planet's disc is 82% of the shorter half-side. */
 export const focal = (aspect: number, zoom: number) => .82 * Math.sqrt(EYE * EYE - 1) * Math.min(1, aspect) * zoom;
 /** The planet's silhouette radius in CSS px for a stage of this size. */

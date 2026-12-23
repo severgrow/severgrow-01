@@ -403,16 +403,12 @@ describe('a won game\'s tile goes to the planet', () => {
   it('melts the board\'s own jagged edge into the tile\'s six straight ones, the picture drawn in with it', () => {
     // owner, 2026-12-03: "make the transition from hex edges edge of the board into a smooth edges
     // of the tile during the flight look great too"
-    // the outline is found from the board's own hexes: the edges only one hex has
-    expect(painter).toContain('const boardOutline = (shots: BoardShots): Outline | null => {');
-    expect(painter).toContain('edges.set(id, edges.has(id) ? null : [u, v]);');
-    // every point of it moves from the jagged edge to the straight one
-    expect(ending).toContain('const out = lerp((pt.r / outline.reach) * r, hexEdge(pt.a) * r, melt);');
+    // the fold itself is shared with the game's way out of a match (ui/board-fold.ts); what it does is
+    // tested by its numbers in home-flight.test.ts
+    expect(painter).toContain('boardOutline(Object.values(shots.hexes))');
+    expect(ending).toContain('foldEdge(g, outline, fold)');
     // and the picture goes with the edge (slices carried by it), never just cut by a straight clip
-    expect(ending).toContain('g.transform(ma, mb, mc, md, me, mf);');
-    expect(ending).toContain('g.drawImage(layer, 0, band.top, FRAME.w, band.bottom - band.top);');
-    // a hexagon standing on a point: straight edges, the corners 60 degrees apart
-    expect(painter).toContain('const hexEdge = (a: number): number => {');
+    expect(ending).toContain('foldPicture(g, outline, fold, () => g.drawImage(layer, 0, band.top, FRAME.w, band.bottom - band.top));');
   });
 
   it('keeps the player\'s tile in sight once the view has pulled back', () => {

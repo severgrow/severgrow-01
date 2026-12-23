@@ -1,37 +1,87 @@
 // ONE UNBROKEN CAMERA (owner, 2026-12-22: "You fly from the Planet down into your tile, and it becomes
-// the match board. When you win, you rise back up"). /test only (DESCENT_LIVE in test-route.ts).
+// the match board. When you win, you rise back up"; 2026-12-23: "something common like a home tile of the skin
+// on the planet coming nicely into home tile in game"). /test only (DESCENT_LIVE in test-route.ts).
 //
-// The menu's own globe is kept, still and unseen, while the player chooses a match. When the board opens
-// the globe flies down until the player's land lies exactly on the board's home hex, at the board's size
-// and the board's angle, and the board is lit in its place. The board, the hand and every key are live
-// the whole time: a touch only makes the globe land sooner. Without a globe (offline, Reduce motion, a
-// match opened from another match) the board arrives as it always has.
+// The menu's own globe is kept, still and unseen, while the player chooses a match. When the board opens, MY
+// HOME already stands on my land there, and the camera goes down with it in one straight line until it stands
+// on the board's home hex. The board lies on that same ground: it has the ground's size on the way, comes to
+// light around the home, and is whole when they arrive. Then the home that rode down is taken away from exactly
+// over the board's own. Leaving is the way back (./fold.ts). The board, the hand and every key are live the
+// whole time: a touch only makes the globe land sooner. Without a globe (offline, Reduce motion, a match
+// opened from another match) the board arrives as it always has.
 import './descent.css';
 import { coordKey, homeCoord, type State } from '../../../src/engine/index.js';
 import { descentOnRoute } from '../test-route.js';
-import { leaveFrom, takePlanet, type Berth, type Craft } from './pad.js';
+import { measureAtRest } from '../ui/at-rest.js';
+import type { TerritoryId } from '../ui/forestAsh.js';
+import { S, cornerPts } from '../ui/geom.js';
+import type { FinalPosition } from '../win-scene/final-board.js';
+import { foldHome, warmFold, type Unit } from './fold.js';
+import { paintHomeTile, placeHome, type HomeTile } from './home-tile.js';
+import { comingDown, landInSight, leaveFrom, takePlanet, type Berth, type Craft } from './pad.js';
+import { boardPose, homeLight, homeSize, homeTurn } from './ride.js';
 
-export const DESCENT = Object.freeze({ ms: 1050, boardAt: 0.86, landMs: 420, giveUpMs: 3200, lastFrameMs: 1500, litMs: 4000 });
+export const DESCENT = Object.freeze({ ms: 1050, boardAt: 0.86, landMs: 420, giveUpMs: 3200, lastFrameMs: 1500 });
 
 export type DescentHooks = {
   game: HTMLElement;
   svg: () => SVGSVGElement;
   state: () => State | null;
+  /** My tile set in this match, and the board's hexes. */
+  set: () => TerritoryId;
+  /** The set my land wears on the Planet. */
+  planetSet: () => TerritoryId;
+  keys: () => readonly string[];
+  position: () => FinalPosition | null;
   lively: () => boolean;
 };
+type Place = { home: Berth; board: { x: number; y: number; w: number; h: number }; unit: Unit };
 
 export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
   let end: (() => void) | null = null;
   let shown = '';
-  let last: Berth | null = null;
+  let last: Place | null = null;
+  /** The board as it stood when leaving became likely (an online match is put away before the menu shows). */
+  let held: FinalPosition | null = null;
+  let folding: ReturnType<typeof foldHome> | null = null;
+  let homes: { of: string; tiles: Map<TerritoryId, Promise<HomeTile | null>> } = { of: '', tiles: new Map() };
+  /** The tile the board will fold into, once it is painted. */
+  let landTile: HomeTile | null = null;
   if (!descentOnRoute()) return { flying: () => false };
   const { game } = hooks;
-  /** My home hex on screen right now, or null while there is no board. A hex's height is its neighbour's distance. */
-  const berth = (): Berth | null => {
+  const wrap = document.getElementById('board-wrap')!;
+  const homeKey = (state: State): string => coordKey(homeCoord(0, state.config));
+  /** Where the board and my home rest on screen, or null while there is no board. A hex's height is its neighbour's distance. */
+  const place = (): Place | null => {
     const state = hooks.state();
-    const r = state && hooks.svg().querySelector(`.hex-cell[data-key="${coordKey(homeCoord(0, state.config))}"] .hex`)?.getBoundingClientRect();
-    return r && r.height > 8 ? { x: r.x + r.width / 2, y: r.y + r.height / 2, tilePx: r.height } : null;
+    if (!state || game.hidden) return null;
+    return measureAtRest(wrap, () => {
+      const r = hooks.svg().querySelector(`.hex-cell[data-key="${homeKey(state)}"] .hex`)?.getBoundingClientRect();
+      if (!r || !(r.height > 8)) return null;
+      const s = hooks.svg().getBoundingClientRect(), v = hooks.svg().viewBox.baseVal;
+      const k = Math.min(s.width / v.width, s.height / v.height);
+      const unit = { k, x: s.x + (s.width - v.width * k) / 2 - v.x * k, y: s.y + (s.height - v.height * k) / 2 - v.y * k };
+      const pts = hooks.keys().flatMap((key) => cornerPts(key, S)), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      const x = Math.min(...xs), y = Math.min(...ys);
+      return {
+        home: { x: r.x + r.width / 2, y: r.y + r.height / 2, tilePx: r.height }, unit,
+        board: { x: unit.x + x * k, y: unit.y + y * k, w: (Math.max(...xs) - x) * k, h: (Math.max(...ys) - y) * k },
+      };
+    });
   };
+  const homeTile = (at: Berth, set: TerritoryId): Promise<HomeTile | null> => {
+    const state = hooks.state();
+    if (!state) return Promise.resolve(null);
+    const key = homeKey(state), of = `${at.tilePx.toFixed(2)}|${key}|${hooks.keys().join(' ')}`;
+    if (homes.of !== of) homes = { of, tiles: new Map() };
+    const { tiles } = homes, had = tiles.get(set);
+    if (had) return had;
+    const made = paintHomeTile(set, key, hooks.keys(), at.tilePx).catch(() => null);
+    tiles.set(set, made);
+    void made.then((tile) => { if (!tile) tiles.delete(set); }); // (a picture that did not come is asked for again)
+    return made;
+  };
+  const readyToFold = (at: Berth): void => { void homeTile(at, hooks.planetSet()).then((tile) => { landTile = tile ?? landTile; }); };
 
   const fly = (craft: Craft): void => {
     const layer = document.createElement('div');
@@ -40,33 +90,75 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
     game.before(layer);
     game.dataset.arrival = 'flying';
     const abort = new AbortController();
+    let isDown = (): void => undefined;
+    comingDown(new Promise((done) => { isDown = done; }));
     const near = (): void => { if (game.dataset.arrival === 'flying') game.dataset.arrival = 'near'; };
+    let rider: HomeTile | null = null, before: HomeTile | null = null, spot: { t: number; land: Berth } | null = null, full = last!.home;
+    // One animation that never runs by itself: it is only told where the ground is, and it is told in a form the
+    // rest of the game knows how to look past (ui/at-rest.ts), so nothing is ever placed by a board in mid-air.
+    const ground = wrap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000, fill: 'both' });
+    ground.id = 'descent-ground';
+    ground.pause();
+    const ride = (): void => {
+      if (!spot || !end) return;
+      const { t, land } = spot, scale = land.tilePx / full.tilePx, pose = boardPose(scale);
+      const px = homeSize(land.tilePx, t, full.tilePx), turned = before ? homeTurn(t) : 1;
+      if (before) placeHome(before, land.x, land.y, px, homeLight(t) * Math.min(1, 2 - 2 * turned));
+      if (rider) placeHome(rider, land.x, land.y, px, homeLight(t) * Math.min(1, 2 * turned));
+      if (pose.light >= 1) isDown();
+      if (pose.light <= 0) return;
+      const r = wrapAt;
+      const now = { transformOrigin: `${full.x - r.x}px ${full.y - r.y}px`, transform: `translate(${land.x - full.x}px, ${land.y - full.y}px) scale(${pose.scale})`, opacity: pose.light };
+      (ground.effect as KeyframeEffect).setKeyframes([now, { ...now, transform: 'none', opacity: 1 }]);
+    };
+    let wrapAt = { x: 0, y: 0 };
+    const aim = (): Berth | null => {
+      const at = place();
+      if (!at) return null;
+      full = at.home;
+      const r = measureAtRest(wrap, () => wrap.getBoundingClientRect());
+      wrapAt = { x: r.x, y: r.y };
+      return at.home;
+    };
+    const mine = hooks.set(), onPlanet = hooks.planetSet();
+    void Promise.all([homeTile(full, mine), onPlanet === mine ? null : homeTile(full, onPlanet)]).then(([tile, old]) => {
+      if (!tile || end !== land) return;
+      rider = tile;
+      before = old;
+      for (const it of [tile, old]) {
+        if (!it) continue;
+        it.canvas.className = 'descent-home';
+        it.canvas.setAttribute('aria-hidden', 'true');
+        placeHome(it, 0, 0, full.tilePx, 0);
+        wrap.after(it.canvas);
+      }
+      ride();
+    });
     const land = (): void => {
       if (end !== land) return;
+      const rode = spot !== null;
       end = null;
+      isDown();
       near();
       abort.abort();
       clearTimeout(limit);
+      last = place() ?? last;
+      if (last) readyToFold(last.home);
+      // The home that rode down lies exactly over the board's own: taking it away changes nothing on screen.
+      rider?.canvas.remove();
+      before?.canvas.remove();
+      ground.cancel();
+      // A globe that never flew brought no board with it: it comes to light by itself.
+      if (!rode) wrap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
       layer.classList.add('is-landed');
-      const gone = (): void => {
+      window.setTimeout(() => {
         craft.dispose();
         layer.remove();
         if (!game.dataset.arrival) return;
-        // Out of time with the fade still running (no frame came for seconds): the board is lit at once, never left dark.
-        for (const a of fading()) a.finish();
         game.dataset.arrival = 'landed';
         // The desktop window waited (it draws a small Planet of its own: never two globes at once).
         window.dispatchEvent(new Event('futasaku:cockpit-moved'));
-      };
-      // THE BOARD FIRST: what comes next (the desktop window builds a Planet) waits until the board is fully lit.
-      // On a slow computer that work took the frames the board needed, and it stayed dark for seconds.
-      const wait = (ms: number) => new Promise<unknown>((done) => { window.setTimeout(done, ms); });
-      // Asked once the globe has faded, not at the landing: Safari can start the board's fade a few frames late, and
-      // one that had not begun yet was not waited for.
-      const fading = () => (document.getElementById('board-wrap')?.getAnimations() ?? [])
-        .filter((a) => (a as Partial<CSSTransition>).transitionProperty === 'opacity');
-      const lit = () => fading().map((a) => a.finished);
-      void Promise.race([wait(DESCENT.landMs).then(() => Promise.allSettled(lit())), wait(DESCENT.litMs)]).then(gone);
+      }, DESCENT.landMs);
     };
     end = land;
     // Out of time (a very slow computer): the globe is drawn on the tile at once and lands through `step`.
@@ -76,24 +168,51 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
       if (end === land) limit = window.setTimeout(land, DESCENT.lastFrameMs);
     }, DESCENT.giveUpMs);
     for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => craft.hurry(), { signal: abort.signal, capture: true, passive: true });
-    const up = craft.dive({ host: layer, aim: berth, ms: DESCENT.ms, step: (t) => { if (t >= DESCENT.boardAt) near(); if (t >= 1) land(); } });
+    const up = craft.dive({ host: layer, aim, ms: DESCENT.ms, step: (t, at) => { spot = { t, land: at }; ride(); if (t >= DESCENT.boardAt) near(); if (t >= 1) land(); } });
     if (!up) land();
+  };
+
+  /** Leaving is likely (the menu key, the end of the match): have the picture of the board ready to go. */
+  const ready = (): void => {
+    if (shown !== 'game' || !hooks.lively()) return;
+    held = hooks.position() ?? held;
+    if (!document.body.classList.contains('has-gameover')) last = place() ?? last;
+    void warmFold().catch(() => undefined);
+    if (last) readyToFold(last.home);
+  };
+  // (the windows themselves are watched, not the key: the lesson, Escape and a phone's Back open them too)
+  for (const id of ['sheet-menu', 'gameover']) {
+    const way = document.getElementById(id);
+    if (way) new MutationObserver(() => { if (!way.hidden) ready(); }).observe(way, { attributes: true, attributeFilter: ['hidden'] });
+  }
+  window.addEventListener('resize', () => { if (shown === 'game') window.setTimeout(() => { last = place() ?? last; }, 300); });
+
+  const leave = (): void => {
+    const to = landInSight(), tile = landTile, position = hooks.position() ?? held;
+    held = null;
+    if (!last || !to || !tile || !hooks.lively()) return leaveFrom(null);
+    folding = foldHome({ board: last.board, unit: last.unit, home: last.home, position, tile, to });
+    leaveFrom(folding.rise);
   };
 
   window.addEventListener('futasaku:screen', (event) => {
     const name = (event as CustomEvent<string>).detail, from = shown;
+    if (name === from) return;
     shown = name;
+    folding?.drop(name !== 'game');
+    folding = null;
     if (name !== 'game') {
       end?.();
       delete game.dataset.arrival;
-      leaveFrom(name === 'menu' && from === 'game' && hooks.lively() ? last : null);
+      if (name === 'menu' && from === 'game') leave();
+      else leaveFrom(null);
       return;
     }
     // After this change of screen is complete: the online layer has let go of its globe, the board is laid out.
     queueMicrotask(() => {
       if (shown !== 'game' || from === 'game') return;
       const craft = takePlanet();
-      last = berth() ?? last;
+      last = place() ?? last;
       if (!craft) return;
       if (hooks.lively() && last) fly(craft);
       else craft.dispose();

@@ -6,16 +6,30 @@ import { descentOnRoute } from '../test-route.js';
 
 /** A tile's place on screen: its centre and the distance to its neighbour's centre, CSS px. */
 export type Berth = { x: number; y: number; tilePx: number };
-export type Dive = { host: HTMLElement; aim: () => Berth | null; ms: number; step: (t: number) => void };
+/** `step`: once a frame, how far along the camera is and where my land is on screen right after that frame was drawn. */
+export type Dive = { host: HTMLElement; aim: () => Berth | null; ms: number; step: (t: number, land: Berth) => void };
+/** The way back: from `at`, after `wait` more ms; `end` once, when the camera is home or something else took it. */
+export type Rise = { at: Berth; wait: () => number; step: (t: number, land: Berth) => void; end: () => void };
 export type Craft = { dive: (o: Dive) => boolean; /** Come down quicker; `now`: be there in the next frame. */ hurry: (now?: boolean) => void; dispose: () => void };
 
 let take: (() => Craft | null) | null = null;
-let left: Berth | null = null;
+let left: Rise | null = null;
+let sight: (() => { x: number; y: number } | null) | null = null;
 
 /** The globe is worth keeping (frozen, no frames) between the menu and a match. */
 export const parksPlanet = (): boolean => descentOnRoute();
 export const offerPlanet = (from: () => Craft | null): void => { take = from; };
 export const takePlanet = (): Craft | null => take?.() ?? null;
+/** Where my land stands on the menu's globe, known before the globe itself is there. */
+export const offerSight = (from: () => { x: number; y: number } | null): void => { sight = from; };
+export const landInSight = (): { x: number; y: number } | null => sight?.() ?? null;
+/** A match opens with its own ceremony (the shuffle and its cover); it waits here until the board is down, and never without a globe on its way. */
+let down: Promise<void> | null = null;
+export const comingDown = (until: Promise<void> | null): void => { down = until; };
+export const boardIsDown = async (): Promise<void> => {
+  await Promise.resolve(); // (a flight begins one step after its screen opens)
+  await down;
+};
 /** The match is over: the next globe behind the menu rises from here, once. */
-export const leaveFrom = (at: Berth | null): void => { left = at; };
-export const takeRise = (): Berth | null => { const at = left; left = null; return at; };
+export const leaveFrom = (at: Rise | null): void => { left = at; };
+export const takeRise = (): Rise | null => { const at = left; left = null; return at; };

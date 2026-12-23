@@ -2,8 +2,9 @@
 // board, exactly once, and it is always let go of whether or not it flew.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { leaveFrom, offerPlanet, parksPlanet, takePlanet, takeRise, type Craft } from '../src/descent/pad.js';
+import { boardIsDown, comingDown, leaveFrom, offerPlanet, parksPlanet, takePlanet, takeRise, type Craft } from '../src/descent/pad.js';
 import { DESCENT } from '../src/descent/mount.js';
+import { RIDE, homeTurn } from '../src/descent/ride.js';
 import { DESCENT_LIVE, descentOnRoute } from '../src/test-route.js';
 
 const craft = (): Craft => ({ dive: vi.fn(() => true), hurry: vi.fn(), dispose: vi.fn() });
@@ -24,8 +25,9 @@ describe('the globe between the menu and a match', () => {
     expect(takePlanet()).toBeNull();
   });
   it('rises once from the place the match left', () => {
-    leaveFrom({ x: 1, y: 2, tilePx: 3 });
-    expect(takeRise()).toEqual({ x: 1, y: 2, tilePx: 3 });
+    const rise = { at: { x: 1, y: 2, tilePx: 3 }, wait: () => 0, step: vi.fn(), end: vi.fn() };
+    leaveFrom(rise);
+    expect(takeRise()).toBe(rise);
     expect(takeRise()).toBeNull();
   });
   it('shows the board before it lands, and gives up on a flight that never ends', () => {
@@ -37,5 +39,25 @@ describe('the globe between the menu and a match', () => {
     const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
     expect(read('../src/descent/mount.ts')).toContain('craft.hurry(true);\n      if (end === land) limit = window.setTimeout(land, DESCENT.lastFrameMs);');
     expect(read('../src/online/world-planet.ts')).toContain('hurry: (now) => planet.hurry(now),');
+  });
+});
+
+describe('the match\'s own opening', () => {
+  it('waits until the board is down, and not at all without a flight', async () => {
+    comingDown(null);
+    await boardIsDown();
+    let land = (): void => undefined, opened = false;
+    comingDown(new Promise((done) => { land = done; }));
+    const opening = boardIsDown().then(() => { opened = true; });
+    await new Promise((r) => setTimeout(r, 5));
+    expect(opened).toBe(false);
+    land();
+    await opening;
+    expect(opened).toBe(true);
+    comingDown(null);
+  });
+  it('my land has turned into the set I play before the board is whole', () => {
+    expect([homeTurn(0), homeTurn(RIDE.turnFrom), homeTurn(RIDE.turnTo), homeTurn(1)]).toEqual([0, 0, 1, 1]);
+    expect(RIDE.turnTo).toBeLessThan(DESCENT.boardAt);
   });
 });

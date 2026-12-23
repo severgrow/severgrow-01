@@ -30,8 +30,11 @@ import { headStart } from './art-warm.js';
 import { arcQuat, inverse, multiply, rotate, slerp, type Quat } from './rotation.js';
 import { SUN_NOON, sunAt, sunClock, sunHold, sunPlanFrom } from './sun.js';
 import { groundOf, KIND, tileForCell, type Ground, type GroundInput } from './ground.js';
-import type { Berth, Dive } from '../descent/pad.js';
+import type { Berth, Dive, Rise } from '../descent/pad.js';
+import { SIGHT_TIP } from './sight.js';
 import { PlanetRenderer, EYE, discRadius, projection, type Frame } from './renderer.js';
+
+type Point = { x: number; y: number };
 
 /** A tile's width on screen at zoom 1, as a fraction of the disc radius (centre of the view). */
 const TILE_AT_ZOOM_1 = (n: number) => (Math.atan(2) / n) * (Math.sqrt(EYE * EYE - 1) / (EYE - 1));
@@ -98,8 +101,8 @@ const FRAME_RADIUS = 14;
 
 export type PlanetInput = GroundInput & { selected: string | null; home: string | null };
 export type PlanetHooks = {
-  /** Behind the menu, straight after a match: where on screen the globe rises from (descent/pad.ts). */
-  rise?: () => Berth | null;
+  /** Behind the menu, straight after a match: where on screen the globe rises from, and who rides with it (descent/pad.ts). */
+  rise?: () => Rise | null;
   /** A tap chose a known tile (its flat id) or empty space/unknown ground (null). */
   onTile: (id: string | null) => void;
   label: string;
@@ -251,7 +254,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
    *  thread (the window opening, data arriving) pauses the flight instead of skipping most of it. */
   /** `aimPx`: the tile size a flight into the window lands on, re-read against the panel every frame
    *  (the panel may still be settling its layout when the flight starts). */
-  let flight: { from: Quat; to: Quat; zoomFrom: number; zoomTo: number; elapsed: number; ms: number; ease: (t: number) => number; t: number; aimPx?: number } | null = null;
+  let flight: { from: Quat; to: Quat; zoomFrom: number; zoomTo: number; elapsed: number; ms: number; ease: (t: number) => number; t: number; aimPx?: number; line?: { from: Point; to: () => Point }; back?: true } | null = null;
   /** The frame and the light have their own tween: a touch may stop the camera, never snap the window. */
   let frameTween: { from: Frame; cropFrom: Frame; lightFrom: number; lightTo: number; elapsed: number; ms: number } | null = null;
   /** The visible part of the canvas: the whole screen behind the menu, the panel in the window. */
@@ -299,10 +302,16 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
    * the match board"): the globe's frame centres on a hex of the board and the camera comes down until my
    * land has that hex's size. `side` stays the frame's own, so only the zoom brings the ground closer.
    */
-  let dive: { at: Berth; aim: () => Berth | null; side: number; step: (t: number) => void; pace: number } | null = null;
+  let dive: { at: Berth; aim: () => Berth | null; side: number; step: Dive['step']; pace: number } | null = null;
+  /** The way back up, and the flight it belongs to: any other flight, or none, ends the ride. */
+  let rising: { ride: Rise; flight: object } | null = null;
+  const endRise = () => { const r = rising; rising = null; r?.ride.end(); };
   const diveFrame = (d: { at: Berth; side: number }): Frame => ({ x: d.at.x - view.left - d.side / 2, y: d.at.y - view.top - d.side / 2, width: d.side, height: d.side });
   const diveZoom = (d: { at: Berth; side: number }) => d.at.tilePx / Math.max(1e-6, tilePx(1, diveFrame(d)));
   /** My land straight ahead, flat side up: how the board lies. */
+  /** The whole globe with my land high on its centre line, clear of the logo: where the way down starts and the way up ends. */
+  const sightPose = (): Quat => multiply([-Math.sin(SIGHT_TIP / 2), 0, 0, Math.cos(SIGHT_TIP / 2)], landPose());
+  const homeCell = (): number => map.cellOf.get(input?.home ?? '0,0') ?? map.cellOf.get('0,0')!;
   const landPose = (): Quat => { const up = northUpDrag(homeQuat(sphere, map, input?.home ?? '0,0'), north, 0, 0, 1); return multiply(rz(landingRoll(up)), up); };
 
   const motion = () => interfaceMotionAllowed();
@@ -376,10 +385,10 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     }
   };
   /** Where planet cell `index` sits on screen (CSS px), or null when it faces away. */
-  const screenOfCell = (index: number) => {
-    const p = rotate(q, sphere.cells[index]!.centre);
+  const screenOfCell = (index: number, pose = q, frame = frameNow, z = zoom) => {
+    const p = rotate(pose, sphere.cells[index]!.centre);
     if (p[2] < 0) return null;
-    const at = projection(view, frameNow, zoom), w = EYE - p[2];
+    const at = projection(view, frame, z), w = EYE - p[2];
     return { x: view.left + (p[0] * at.f / at.aspect / w + at.ox + 1) / 2 * view.width, y: view.top + (1 - (p[1] * at.f / w + at.oy)) / 2 * view.height };
   };
   /** Where a planet point sits on screen (CSS px), or null when it faces away. */
@@ -460,14 +469,17 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     // Up to 250 ms per frame counts: a slow device still lands about on time, a real stall pauses.
     const step = Math.min(250, gap) * (dive?.pace ?? 1);
     if (dive) { dive.at = dive.aim() ?? dive.at; if (!flight) zoom = targetZoom = diveZoom(dive); }
+    if (rising && flight !== rising.flight) endRise();
+    const line = flight?.line ? { ...flight.line, t: Math.min(1, Math.max(0, (flight.elapsed + step) / flight.ms)) } : null;
     if (flight) {
       if (dive) flight.zoomTo = diveZoom(dive);
       if (flight.aimPx && mode === 'world') flight.zoomTo = clampZoom(zoomFor(flight.aimPx));
       flight.elapsed += step;
-      const t = Math.min(1, flight.elapsed / flight.ms), k = flight.ease(t);
+      const t = Math.min(1, Math.max(0, flight.elapsed / flight.ms)), k = flight.ease(t);
       flight.t = t;
       // Coming down onto the board the globe turns to my land first, then drops: the land is seen coming.
-      q = slerp(flight.from, flight.to, dive ? easeInOut(Math.min(1, t / DIVE_TURN)) : k);
+      // Going back up it is the same path the other way: straight up first, the globe turns once it is whole.
+      q = slerp(flight.from, flight.to, dive ? easeInOut(Math.min(1, t / DIVE_TURN)) : flight.back ? easeInOut(Math.max(0, 1 - (1 - t) / DIVE_TURN)) : k);
       zoom = targetZoom = flight.zoomFrom * Math.pow(flight.zoomTo / flight.zoomFrom, k);
       if (t === 1) flight = null;
     }
@@ -480,7 +492,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
       // so the window is in place before the ground arrives. The light rises (or falls) over the
       // whole flight: the flat map's own fade, on the planet.
       frameTween.elapsed += step;
-      const t = Math.min(1, frameTween.elapsed / frameTween.ms), kf = easeOut(Math.min(1, t / .6)), kl = easeInOut(t);
+      const t = Math.min(1, Math.max(0, frameTween.elapsed / frameTween.ms)), kf = easeOut(Math.min(1, t / .6)), kl = easeInOut(t);
       // The planet's own frame glides with the camera; the crop (the window closing in, or opening
       // back to the whole screen) leads it, like an iris.
       frameNow = mix(frameTween.from, target, dive ? easeInOut(Math.min(1, t / DIVE_AIM)) : kl);
@@ -488,6 +500,12 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
       light = frameTween.lightFrom + (frameTween.lightTo - frameTween.lightFrom) * kl;
       if (t === 1) { frameTween = null; frameNow = target; cropNow = crop; }
     } else { frameTween = null; frameNow = target; cropNow = crop; light = mode === 'menu' ? MENU_LIGHT : 1; }
+    // MY LAND GOES IN ONE STRAIGHT LINE (owner, 2026-12-23: "alligned nicely ... super smooth"). Turning, closing in
+    // and sliding each have their own pace, and together they swung it about, on a phone right off the screen.
+    if (line) {
+      const at = screenOfCell(homeCell()), to = line.to(), k = easeInOut(line.t);
+      if (at) frameNow = { ...frameNow, x: frameNow.x + line.from.x + (to.x - line.from.x) * k - at.x, y: frameNow.y + line.from.y + (to.y - line.from.y) * k - at.y };
+    }
     // Behind the menu the planet turns slowly by itself, about its own up axis on screen.
     // (Landed on the board it lies still while the board takes its place.)
     if (mode === 'menu' && !flight && !dive && motion()) {
@@ -528,7 +546,11 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     const offset: [number, number] = [drift[0] + turn[0] * 40, drift[1] + turn[1] * 40];
     renderer.render(q, zoom, pulse, offset, frameNow, cropNow, sunView());
     if(input&&ground)announcePaint();
-    if (dive) dive.step(flight ? flight.t : 1);
+    if (dive || rising) {
+      const at = screenOfCell(homeCell()), ride = dive ?? rising!.ride;
+      ride.step(flight ? flight.t : 1, { ...(at ?? line?.to() ?? { x: 0, y: 0 }), tilePx: tilePx() });
+      if (rising && !flight) endRise();
+    }
     spaceDrift.x = offset[0]; spaceDrift.y = offset[1];
     const coasting = (Math.abs(coastVel.x) + Math.abs(coastVel.y)) > .02;
     const busy = !!flight || !!frameTween || zoom !== targetZoom || pulseUntil > now || coasting;
@@ -587,13 +609,18 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     introduced = true;
     if (mode === 'menu') {
       if (!posed) {
-        const from = motion() ? hooks.rise?.() : null, rest = menuMemory ?? menuPose();
+        const from = motion() ? hooks.rise?.() : null, rest = from ? sightPose() : menuMemory ?? menuPose();
         q = rest; zoom = targetZoom = MENU_ZOOM; frameNow = frameTarget(); cropNow = cropTarget(); light = MENU_LIGHT; posed = true;
         if (from) {
           // UP FROM THE MATCH: from the board's own hex, out to where the menu's globe hangs.
-          const d = { at: from, side: frameNow.width };
+          const d = { at: from.at, side: frameNow.width }, wait = Math.max(0, from.wait());
           q = landPose(); frameNow = diveFrame(d); zoom = targetZoom = diveZoom(d);
           flyTo(rest, MENU_ZOOM, RISE_MS, easeInOut);
+          if (flight) {
+            Object.assign(flight, { back: true, elapsed: -wait, line: { from: from.at, to: () => screenOfCell(homeCell(), rest, frameTarget(), MENU_ZOOM) ?? from.at } });
+            if (frameTween) frameTween.elapsed = -wait;
+            rising = { ride: from, flight };
+          } else from.end();
         }
       }
       ask();
@@ -883,7 +910,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     freeze(on: boolean) {
       if (frozen === on) return;
       frozen = on; lastFrame = 0;
-      if (on) { cancelDrift();cancelAnimationFrame(raf); raf = 0; if (spaceDrift.owner === 'planet') freeSpace(); }
+      if (on) { endRise(); cancelDrift();cancelAnimationFrame(raf); raf = 0; if (spaceDrift.owner === 'planet') freeSpace(); }
       else ask();
     },
     /** Down onto the board (see `dive` above). False when there is no globe to fly; the caller disposes it. */
@@ -894,7 +921,10 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
       cancelDrift(); stopCoast(); pointers.clear(); anchor = null;
       frozen = false; mode = 'menu'; wearTiles();
       dive = { at, aim: o.aim, side: frameNow.width, step: o.step, pace: 1 };
-      flight = { from: q, to: landPose(), zoomFrom: zoom, zoomTo: diveZoom(dive), elapsed: 0, ms: o.ms, ease: easeInOut, t: 0 };
+      // Nobody has seen the globe since the menu closed: it opens with my land in sight.
+      q = sightPose();
+      const start = screenOfCell(homeCell()) ?? at;
+      flight = { line: { from: start, to: () => dive!.at }, from: q, to: landPose(), zoomFrom: zoom, zoomTo: diveZoom(dive), elapsed: 0, ms: o.ms, ease: easeInOut, t: 0 };
       frameTween = { from: { ...frameNow }, cropFrom: { ...cropNow }, lightFrom: light, lightTo: 1, elapsed: 0, ms: o.ms };
       lastFrame = 0;
       ask();
@@ -946,6 +976,7 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
     dispose() {
       if (disposed) return;
       disposed = true;
+      endRise();
       offGate(); offSkin();
       abort.abort(); observer.disconnect(); cancelDrift();cancelAnimationFrame(raf); raf = 0;
       if (renderer) renderer.dispose(true);

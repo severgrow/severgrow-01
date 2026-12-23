@@ -19,14 +19,14 @@ import { WORDMARK_URL } from '../player/branding.js';
 import { ledFrameUrl } from './led-plate.js';
 import { BOMB_FACE, cardArtUrl } from '../ui/card-art.js';
 import { warmReplayUI } from './typography.js';
-import { allCoords, allNeighbors, coordKey, mirror, parseKey } from '../../../src/engine/index.js';
+import { allCoords, allNeighbors, coordKey, hexDistance, mirror, parseKey } from '../../../src/engine/index.js';
 import type { Player, Terrain, Tile } from '../../../src/engine/index.js';
 import { getOrient, toScreen } from '../logic/orient.js';
-import { centerOf, S } from '../ui/geom.js';
+import { S, SQ3, cellScale, centerOf, cornerPts, hash } from '../ui/geom.js';
 import { GOLD_FRAME_ATLAS, goldFrameCrop, goldFrameKeys } from '../ui/goldframes.js';
 import { goldFrameFit, goldFrameSize } from '../ui/goldframe-geometry.js';
 import { DEPTH_ON, NEAR_SIDES, SLAB, depthUrls, faceCorners, homePiece, lipPiece, rockPiece, slabPiece, wallOf } from '../ui/depth/pieces.js';
-import { ROCK_ART_SCALE, faBaseColour, faGoldLooks, faSetUrls, faSides, goldLookId, faRockSprite, faTileSprite, faVariants } from '../ui/forestAsh.js';
+import { ROCK_ART_SCALE, faBaseColour, faGoldLooks, faGroundUrl, faSetUrls, faSides, goldLookId, faRockSprite, faTileSprite, faVariants } from '../ui/forestAsh.js';
 import type { FaSprite, FaVariants, GoldLook } from '../ui/forestAsh.js';
 import { SEED_STONE_ATLAS, STONE_CONTACT, seedStoneCrop } from '../ui/seedstone.js';
 import type { ReplayModel } from './timeline.js';
@@ -70,6 +70,8 @@ export type BoardArt = {
   rocks: readonly string[];
   /** The bonus hexes' metal-frame atlas (the only thing that marks a bonus hex in Futasaku). */
   gold?: string;
+  /** How strongly the match's painted slate covers a cell. */
+  slate?: number;
 };
 
 /** The board's quiet rim, drawn over the art (never a bright seam). */
@@ -99,7 +101,7 @@ export const warmBoardPictures = (art: BoardArt | null = null): Promise<void> =>
     ...(source?.rocks ?? []),
     source?.gold ?? GOLD_FRAME_ATLAS,
     SEED_STONE_ATLAS,
-    ...(DEPTH_ON ? depthUrls(faSides()) : []),
+    ...(DEPTH_ON ? [...depthUrls(faSides()), faGroundUrl() ?? ''] : []),
   ].filter(
     (url): url is string => !!url,
   );
@@ -151,7 +153,7 @@ let artUrls: Promise<BoardArt | null> | null = null;
  */
 export const loadBoardArtUrls = (): Promise<BoardArt | null> => {
   artUrls ??= import('../ui/defaultArtBoard.js')
-    .then((mod) => ({ sprites: mod.DEFAULT_ART_SPRITES, ground: mod.BOARD_GROUND, rocks: mod.BOARD_ROCKS, gold: GOLD_FRAME_ATLAS }))
+    .then((mod) => ({ sprites: mod.DEFAULT_ART_SPRITES, ground: mod.BOARD_GROUND, rocks: mod.BOARD_ROCKS, gold: GOLD_FRAME_ATLAS, slate: mod.FA_BACKGROUND_OPACITY }))
     .catch(() => null);
   return artUrls;
 };
@@ -183,6 +185,8 @@ export type BoardCell = {
   strength: number;
   root: boolean;
   terrain: Terrain;
+  /** On the match's own curved board a hex is drawn smaller towards the rim (ui/geom.ts `cellScale`); 1 when not said. */
+  size?: number;
 };
 
 export type BoardLayout = {
@@ -238,6 +242,26 @@ export const layoutBoard = (d: BoardData, area: BoardArea): BoardLayout => {
     };
   });
   return { hex, cells };
+};
+
+/** How much room the match's own board takes, in board units, curve and all. */
+export const boardBounds = (coords: readonly string[]): { x: number; y: number; w: number; h: number } => {
+  const pts = coords.flatMap((key) => cornerPts(key, S));
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+};
+/**
+ * THE MATCH'S BOARD TO THE PIXEL (2026-12-23): every hex where the live board has it and as large as it is
+ * there, `k` pixels to a board unit with the board's own zero at (x, y). `layoutBoard` above keeps every hex
+ * one size, which on the curved board lets the outer ones run into each other.
+ */
+export const matchLayout = (d: BoardData, at: { k: number; x: number; y: number }): BoardLayout => {
+  const flat = layoutBoard(d, { w: 1, h: 1, cx: 0, cy: 0 });
+  return { hex: S * at.k, cells: flat.cells.map((cell) => {
+    const c = centerOf(cell.key);
+    return { ...cell, x: at.x + c.x * at.k, y: at.y + c.y * at.k, size: cellScale(cell.key) };
+  }) };
 };
 
 /** Corner `i` of the hex at (x, y) with radius r, in the board's own orientation. */
@@ -385,8 +409,24 @@ export type BoardPaint = {
   me: Player;
   /** The rim/edge ink (the surface's `--rp-line`), used for the quiet seam between cells. */
   line: string;
+  /** The match's own painted slate under the empty hexes (as strong as there), not the replay's plain ground. */
+  slate?: true | undefined;
   /** The font stack for the flat strength number (only when the stone atlas is unavailable). */
   font: string;
+};
+
+/** Which hex of the painted slate board lies under a cell: its own offset from the middle one, or a borrowed one beyond those 37. */
+const slatePiece = (key: string, cells: readonly BoardCell[]): { x: number; y: number } => {
+  const flat = (q: number, r: number) => ({ x: 1.5 * S * q, y: SQ3 * S * (r + q / 2) });
+  const all = cells.map((c) => parseKey(c.key));
+  const at = all.map((c) => flat(c.q, c.r));
+  const mx = at.reduce((a, p) => a + p.x, 0) / at.length, my = at.reduce((a, p) => a + p.y, 0) / at.length;
+  let c0 = all[0]!, best = Infinity;
+  at.forEach((p, i) => { const d = Math.hypot(p.x - mx, p.y - my); if (d < best) { best = d; c0 = all[i]!; } });
+  const c = parseKey(key);
+  let rel = { q: c.q - c0.q, r: c.r - c0.r };
+  if (hexDistance(rel, { q: 0, r: 0 }) > 3) { const inner = allCoords(3); rel = inner[Math.floor(hash(`${key}:fa-bg`) * inner.length)]!; }
+  return flat(rel.q, rel.r);
 };
 
 /** Paint the whole board at one position. The caller owns the background. */
@@ -400,6 +440,7 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
     // One ground tile is 360 board units on the live board; keep that scale here.
     pattern?.setTransform?.(new DOMMatrix().scale(k, k));
   }
+  const slate = o.slate ? picture(faGroundUrl() ?? undefined) : null;
   const atlas = picture(SEED_STONE_ATLAS);
   const fa = variantsFor(L);
   // Rows top to bottom, as the live board draws them: a lower tile's spill lies over the one above.
@@ -427,17 +468,40 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
     if (img) g.drawImage(img, cell.x + s.x * q, cell.y + s.y * q, s.w * q, s.h * q);
   };
 
+  /** Draw at this cell's own size, about its centre. */
+  const sized = (cell: BoardCell, draw: () => void): void => {
+    const by = cell.size ?? 1;
+    if (by === 1) return draw();
+    g.save();
+    g.translate(cell.x, cell.y);
+    g.scale(by, by);
+    g.translate(-cell.x, -cell.y);
+    draw();
+    g.restore();
+  };
+
   // 0. With depth, the board is itself a slab: its near edge first, under every cell's ground.
-  if (DEPTH_ON && !near) for (const cell of rows) sprite(cell, slabPiece());
+  if (DEPTH_ON && !near) for (const cell of rows) sized(cell, () => sprite(cell, slabPiece()));
 
   // 1. The ground of every cell, with the territory colour under a tile, and the quiet rim.
   for (const cell of rows) {
     if (near && !near.has(cell.key)) continue;
-    const r = L.hex;
+    sized(cell, () => {
+    // (a hair over the seam on the curved board, as the match draws it, so no gap opens between two sizes)
+    const r = L.hex * (cell.size ? 1.02 : 1);
     g.save();
     hexAt(g, cell.x, cell.y, r);
     g.clip();
-    if (pattern) {
+    const piece = slate && slatePiece(cell.key, L.cells);
+    if (piece) {
+      // (ui/defaultArtBoard.ts `paintedGround`: the painted board's own hex for this cell)
+      g.fillStyle = '#141618';
+      g.fillRect(cell.x - r, cell.y - r, r * 2, r * 2);
+      const before = g.globalAlpha;
+      g.globalAlpha = before * (source?.slate ?? 1);
+      g.drawImage(slate, cell.x - k * (piece.x + 5.5 * S), cell.y - k * (piece.y + 3.5 * SQ3 * S), 11 * S * k, 7 * SQ3 * S * k);
+      g.globalAlpha = before;
+    } else if (pattern) {
       g.fillStyle = pattern;
       g.fillRect(cell.x - r, cell.y - r, r * 2, r * 2);
     } else {
@@ -453,6 +517,7 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
       g.lineWidth = Math.max(1, 0.75 * k);
       g.stroke();
     }
+    });
   }
 
   // 2. The gold frames are prepared here but PAINTED LAST but for the homes (step 4b): one frame per
@@ -502,17 +567,19 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
   //    empty one wear the same rim in the same place.
   //    With depth each tile first hangs its thickness over the ground below it, an EMPTY bonus hex
   //    wears its frame on the ground under that, and a home's own ground is drawn here with the rest.
-  if (DEPTH_ON) for (const cell of rows) if (cell.owner === null && (!near || near.has(cell.key))) frame(cell.key);
+  if (DEPTH_ON) for (const cell of rows) if (cell.owner === null && (!near || near.has(cell.key))) sized(cell, () => frame(cell.key));
   for (const cell of rows) {
-    if ((near && !near.has(cell.key)) || cell.owner === null || (cell.root && !DEPTH_ON)) continue;
+    const owner = cell.owner;
+    if ((near && !near.has(cell.key)) || owner === null || (cell.root && !DEPTH_ON)) continue;
+    sized(cell, () => {
     const m = moving(cell);
-    if (DEPTH_ON) sprite(cell, wallOf(faSides()[cell.owner]));
+    if (DEPTH_ON) sprite(cell, wallOf(faSides()[owner]));
     g.save();
     hexAt(g, cell.x, cell.y, L.hex);
-    g.fillStyle = faBaseColour(cell.owner);
+    g.fillStyle = faBaseColour(owner);
     g.fill();
     g.restore();
-    sprite(cell, faTileSprite(fa, cell.key, cell.owner, false));
+    sprite(cell, faTileSprite(fa, cell.key, owner, false));
     if (DEPTH_ON) sprite(cell, lipPiece());
     if (cell.strength > 0 && !cell.root) {
       if (atlas) {
@@ -524,7 +591,7 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
           STONE_CONTACT.rx * q, STONE_CONTACT.ry * q, 0, 0, Math.PI * 2);
         g.fillStyle = STONE_SHADOW;
         g.fill();
-        const crop = seedStoneCrop(cell.owner, cell.strength);
+        const crop = seedStoneCrop(owner, cell.strength);
         const stone = 21 * q;
         const scale = stone / crop.size;
         g.drawImage(atlas, crop.x, crop.y, crop.size, crop.height,
@@ -538,20 +605,22 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
       }
     }
     if (m) g.restore();
+    });
   }
 
   // 4. Rocks cover everything but a home (owner, 2026-11-14).
-  for (const cell of rows) if ((!near || near.has(cell.key)) && cell.terrain === 'rock') sprite(cell, DEPTH_ON ? rockPiece(fa.rock.get(cell.key) ?? 0) : faRockSprite(fa, cell.key), ROCK_ART_SCALE);
+  for (const cell of rows) if ((!near || near.has(cell.key)) && cell.terrain === 'rock') sized(cell, () => sprite(cell, DEPTH_ON ? rockPiece(fa.rock.get(cell.key) ?? 0) : faRockSprite(fa, cell.key), ROCK_ART_SCALE));
 
   // 4b. GOLD FRAMES last but for the homes: one per bonus hex, whatever its owner — the live
   //     board's own order (ui/defaultArtBoard.ts `afterSetup`). Over the rocks, under the canopy.
-  for (const cell of rows) if ((!near || near.has(cell.key)) && !(DEPTH_ON && cell.owner === null)) frame(cell.key);
+  for (const cell of rows) if ((!near || near.has(cell.key)) && !(DEPTH_ON && cell.owner === null)) sized(cell, () => frame(cell.key));
 
   // 5. The homes cover everything: the tree's canopy and the volcano's smoke reach over their
   //    neighbours. A ring, never a disc over the home: the root stays identifiable on the picture.
   for (const cell of rows) {
     if ((near && !near.has(cell.key)) || cell.owner === null || !cell.root) continue;
-    if (DEPTH_ON) sprite(cell, homePiece(faSides()[cell.owner]));
+    const land = faSides()[cell.owner];
+    if (DEPTH_ON) sized(cell, () => sprite(cell, homePiece(land)));
     else {
       g.save();
       hexAt(g, cell.x, cell.y, L.hex);

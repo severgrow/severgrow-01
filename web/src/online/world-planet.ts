@@ -8,7 +8,8 @@
 import type { Planet, PlanetInput, PlanetMode } from '../sphere/planet.js';
 import { takeRise, type Craft } from '../descent/pad.js';
 import { PLANET } from '../../../src/strings.js';
-import { LOCKUP_MOVED, lockupBox } from '../player/planet-lockup.js';
+import { LOCKUP_MOVED, lockupBox, menuDiscRadius } from '../player/planet-lockup.js';
+import { sightRise } from '../sphere/sight.js';
 
 // The rule for the tile the Planet opens on lives in world/home-tile.ts (pure); it is still reached
 // from here by the callers that already mount the Planet.
@@ -98,6 +99,13 @@ html.has-sheet-profile #online-world-screen[data-living-territory="menu"] .world
 .world-grid > .planet-fallback[hidden], .world-grid > .planet-canvas[hidden] { display: none; }
 `;
 
+
+/** Where my land will stand on the menu's globe (sphere/planet.ts `sightPose`), before that globe is built. */
+export const landOnMenuGlobe = (): { x: number; y: number } | null => {
+  const box = lockupBox();
+  if (!box || !(box.width > 0) || !(box.height > 0)) return null;
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 - sightRise(menuDiscRadius(box, window.innerWidth, window.innerHeight)) };
+};
 
 let current: Planet | null = null;
 /** The test hook (`__severgrow.planet()`): null while the flat map is in use. */

@@ -30,6 +30,7 @@ import { isOnlineDuel } from '../online/duel-runtime.js';
 import { practiceStreaks } from '../online/practice-streak-sync.js';
 import { seedPlayerId } from '../online/seed-settle.js';
 import { takeShelfTicket } from '../online/ticket-shelf.js';
+import { boardIsDown, parksPlanet } from '../descent/pad.js';
 import { playStarterRitual } from '../player/starter-ritual.js';
 import { measureAtRest } from '../ui/at-rest.js';
 import { thudPile } from '../ui/feel.js';
@@ -155,6 +156,15 @@ export function mountStartGame(app: StartGameHooks) {
 
   /** One entry point for the ritual's presentation everywhere a match begins. */
   async function runStarterRitual(view: StarterRitualView): Promise<void> {
+    // The Planet lands first, then the cards come: together, the cards and their cover hid the flight.
+    if (parksPlanet()) {
+      const generation = app.startGameGeneration, held = app.pregameHold;
+      app.pregameHold = true; // no move can be made in that second either
+      await boardIsDown();
+      if (generation !== app.startGameGeneration || $('game').hidden) return; // left, or another match began
+      app.pregameHold = held;
+      if (!$('sheet-menu').hidden) return; // the player opened the menu meanwhile: that is what they want to see
+    }
     await playStarterRitual({
       view,
       reduceMotion: app.settings.reduceMotion,

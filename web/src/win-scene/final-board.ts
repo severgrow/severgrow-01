@@ -7,7 +7,6 @@
 // comes back if a picture cannot be made. It is only kept out of sight, so nobody sees one turn into the other.
 import './final-board.css';
 import type { Player, Terrain, Tile } from '../../../src/engine/index.js';
-import { S } from '../ui/geom.js';
 import { SLAB } from '../ui/depth/data.js';
 import { DEPTH_ON } from '../ui/depth/pieces.js';
 import { winSceneOnRoute } from '../test-route.js';
@@ -53,12 +52,8 @@ export function mountFinalBoard(position: () => FinalPosition | null) {
         const g = canvas.getContext('2d');
         if (!g) return;
         const data = { board: p.board, coords: p.coords, terrain: p.terrain, me: p.me };
-        const unit = m.layoutBoard(data, { w: 1e4, h: 1e4, cx: 0, cy: 0 });
-        const q = S / unit.hex;
-        const xs = unit.cells.map((c) => c.x * q), ys = unit.cells.map((c) => c.y * q);
-        const span = (v: number[], edge: number) => Math.max(...v) - Math.min(...v) + edge;
-        const area = finalBoardArea(canvas.width, canvas.height, span(xs, 2 * S), span(ys, Math.sqrt(3) * S));
-        m.paintBoard(g, m.layoutBoard(data, area), { me: p.me, line: 'rgba(233, 216, 173, .16)', font: 'serif' });
+        const b = m.boardBounds(p.coords), area = finalBoardArea(canvas.width, canvas.height, b.w, b.h), k = area.w / b.w;
+        m.paintBoard(g, m.matchLayout(data, { k, x: area.cx - k * (b.x + b.w / 2), y: area.cy - k * (b.y + b.h / 2) }), { me: p.me, line: 'rgba(233, 216, 173, .16)', font: 'serif', slate: true });
         host.append(canvas);
         host.dataset.land = 'here';
       })().catch(() => undefined).finally(() => { clearTimeout(late); if (host.dataset.land === 'coming') delete host.dataset.land; });

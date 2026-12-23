@@ -56,7 +56,7 @@ describe('what it costs', () => {
   });
   it('the camera and the layout keep thinking of the board at rest', () => {
     expect(read('player/camera.ts')).toContain('boardAtRest() ?? measureAtRest(');
-    expect(read('app/camera-fit.ts')).toContain('boardAtRest() ?? board.svg.getBoundingClientRect()');
+    expect(read('app/camera-fit.ts')).toContain("boardAtRest() ?? measureAtRest($('board-wrap'), () => board.svg.getBoundingClientRect())");
     expect(read('app/layout.ts')).toContain('if (layoutHeld()) return;');
   });
 });

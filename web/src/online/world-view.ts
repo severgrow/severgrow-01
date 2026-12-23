@@ -22,8 +22,8 @@ import { storedDisplayName } from './identity.js';
 import { browserStorage } from '../../../server/src/client.js';
 import { lastWorld, rememberWorld } from './world-memory.js';
 import { lastChosenCamera, rememberCamera } from './world-camera.js';
-import { offerPlanet, parksPlanet } from '../descent/pad.js';
-import { homeTile, mountWorldPlanet, type WorldPlanet } from './world-planet.js';
+import { offerPlanet, offerSight, parksPlanet } from '../descent/pad.js';
+import { homeTile, landOnMenuGlobe, mountWorldPlanet, type WorldPlanet } from './world-planet.js';
 import { FEATURES } from '../channel.js';
 import { menuTerritoryAnchor } from './living-camera.js';
 import {
@@ -391,6 +391,7 @@ export class WorldView {
     private readonly requestMenuRefresh: () => Promise<void> = async () => {}) {
     document.addEventListener('visibilitychange', () => { if (this.active && !document.hidden) void this.refresh(); });
     offerPlanet(() => { if (this.active || this.menuPreview) return null; const craft = this.planet; this.planet = null; return craft; });
+    offerSight(landOnMenuGlobe);
     // ONE WINDOW AT A TIME: the chat shuts the menu window, and the menu window shuts the chat.
     this.chat = new TerritoryChat(client, () => this.identity?.token ?? null, () => this.setPane(null, false), {
       claims: () => this.world?.claims ?? [],
