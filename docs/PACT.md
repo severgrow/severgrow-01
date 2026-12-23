@@ -90,8 +90,23 @@ With 240 games a win rate is good to about 6 points either way.
 - Both holding one: 4% of matches end by surround and 9.7 own turns each; the lead changes hands 3.5 times,
   as in a normal match. A power is spent in 93% of matches.
 - Guesses: 16% of players make one, and 57% of those are right.
-- The strongest bots (9 and Strangler Fig, 40 deals each): 15 of 80 matches end by surround with powers, 10 of
-  80 without. That is too few games to call a difference.
+
+Bot 9, the strongest ordinary bot, against itself (200 matches a row, DOUBLE alone 125 and BRIDGE alone 175):
+
+| power | alone: wins | average lead | surround | both: picked when offered | wins |
+| --- | --- | --- | --- | --- | --- |
+| no power | 52% | 0.0 | 11% | - | - |
+| DOUBLE | 53% | 1.5 | 11% | 33% | 48% |
+| BRIDGE | 53% | 0.4 | 9% | 37% | 46% |
+| WALL | 65% | 2.5 | 12% | 31% | 58% |
+| STEAL | 53% | 1.0 | 10% | 26% | 58% |
+| HOLD | 67% | 4.5 | 15% | 36% | 56% |
+| FRESH HAND | 51% | 0.5 | 12% | 35% | 40% |
+
+- Both holding one: 13% of matches end by surround against 11% normally, 9.3 own turns each, and the lead
+  changes hands 3.8 times against 3.7. Guesses: 14% of players, 61% right.
+- To watch: HOLD and WALL are the strongest and FRESH HAND the weakest in strong play. In the real mode
+  (both hold one) the "wins" column rests on about 50 to 80 picks a power, so it is good to about 12 points.
 
 ## 9. Changed while it was being balanced
 
