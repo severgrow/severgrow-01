@@ -2,19 +2,27 @@
 // page at the moment it is about (my pick, their raise, my raise) instead of playing up to it, and so
 // the suite's seeds can be chosen for what happens in them. Same moves and same table talk as the
 // page: the shipped bots, the page's own tracker and its own BOT_SAYS.
-import { apply, newMatch, viewFor } from '../../../src/engine/index.js';
+import { apply, legalActions, newMatch, viewFor } from '../../../src/engine/index.js';
 import type { Action, State } from '../../../src/engine/index.js';
 import { botSeed, chooseLevelAction } from '../../../src/bots/levels.js';
 import type { BotLevel } from '../../../src/bots/levels.js';
 import { pactAction } from '../../../src/bots/pact/index.js';
+import { ownTurnOf } from '../../../src/pact/index.js';
 import type { WeekKey } from '../../../src/pact/index.js';
 import { BOT_SAYS, PactTracker, newPactRun, pactBotFor } from '../../src/pact-mode/run.js';
 import type { PactMoment, PactRun } from '../../src/pact-mode/run.js';
+import { plainMoves } from './pact-player.js';
 import { encodeSave } from '../../src/logic/persist.js';
 
 export type Position = { seed: number; bot: number; log: Action[]; run: PactRun; state: State };
-/** What my seat does at the table: which of the three it picks, and whether it answers a raise with a right call. */
-export type Mine = { pick: (offer: readonly string[]) => string; callRaise?: boolean };
+/**
+ * What my seat does: which of the three it picks; `plain`, whether it plays plain moves (pact-player.ts)
+ * or chases its pact; `call`, one call from its own turn `at`, right or wrong. It passes on raises.
+ */
+export type Mine = { pick: (offer: readonly string[]) => string; plain?: boolean; call?: { at: number; right: boolean } };
+/** The wrong name my seat calls: neither theirs nor, when it can help it, its own. */
+export const wrongName = (offer: readonly string[], theirs: string, mine: string): string =>
+  offer.find((id) => id !== theirs && id !== mine) ?? offer.find((id) => id !== theirs)!;
 
 /**
  * Plays seed `seed` until `stop` says so (asked at each point where my seat could speak, before it
@@ -35,17 +43,19 @@ export const playTo = (seed: number, week: WeekKey, mine: Mine, stop: (t: PactTr
       if (seat === 0) {
         if (stop(tracker)) return at(true);
         if (tracker.mustPick(0)) moments.push(tracker.say({ k: 'pick', seat: 0, pact: mine.pick(tracker.run.offer) }));
-        if (tracker.owesAnswer(0)) {
-          const theirs = tracker.current().seats[1].pick!.pact;
-          moments.push(tracker.say(mine.callRaise ? { k: 'call', seat: 0, named: theirs } : { k: 'stand', seat: 0 }));
+        if (tracker.owesAnswer(0)) moments.push(tracker.say({ k: 'stand', seat: 0 }));
+        const c = tracker.current();
+        if (mine.call && !c.calls.some((x) => x.caller === 0) && ownTurnOf(tracker.position(), 0) >= mine.call.at && tracker.canCall(0)) {
+          const theirs = c.seats[1].pick!.pact;
+          moments.push(tracker.say({ k: 'call', seat: 0, named: mine.call.right ? theirs : wrongName(tracker.run.offer, theirs, c.seats[0].pick!.pact) }));
         }
       } else for (const say of BOT_SAYS) { const w = say(tracker); if (w) moments.push(tracker.say(w)); }
     }
     const level = (seat === 0 ? 9 : bot) as BotLevel;
     const v = viewFor(s, seat);
-    const bs = botSeed(s.seed, level, s.turnNumber, s.history?.length ?? 0);
+    const bs = botSeed(s.seed, level, s.turnNumber, seat === 0 ? log.length : s.history?.length ?? 0);
     const seen = tracker.botSeen(seat);
-    const a = seen ? pactAction(v, level, bs, seen) : chooseLevelAction(v, level, bs);
+    const a = seat === 0 && mine.plain ? plainMoves(legalActions(v))[0]! : seen ? pactAction(v, level, bs, seen) : chooseLevelAction(v, level, bs);
     s = apply(s, a);
     log.push(a);
     moments.push(...tracker.sync(log).moments);

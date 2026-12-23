@@ -26,8 +26,9 @@ describe('where the strip stands: over the cockpit, between the board and the ca
 
   it('never lies on a tile while the screen has the room (owner, 2026-12-19: "covers the board")', () => {
     const [, vw, dock, board, cards] = SIZES[0]!;
-    const b = stripBox(dock, cards, board, vw);
-    expect(b.top).toBeGreaterThanOrEqual(board! - 3);
+    expect(stripBox(dock, cards, board, vw).top).toBeGreaterThanOrEqual(board!);
+    // fractions of a pixel too (360 x 640: it once stood 2.6 px over the lowest tile)
+    for (let f = 0; f < 1; f += 0.1) expect(stripBox({ left: 0, top: 372, width: 360, height: 268 }, 507.6 + f, 367.6, 360).top, String(f)).toBeGreaterThanOrEqual(367.6);
   });
 
   it('stays a strip on a wide dock, centred over it', () => {

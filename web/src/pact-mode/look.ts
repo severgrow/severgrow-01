@@ -146,7 +146,7 @@ export const stripView = (t: TableFacts): StripView => {
     // raised: what it wins or costs, until it is settled one way
     const up = signed(def.value * PACT_CONFIG.goldWin);
     const down = signed(-def.value * PACT_CONFIG.goldLoss);
-    const value = mine && t.mine!.gold ? (mine === 'gold' ? `${up} / ${down}` : mine === 'kept' ? up : down) : signed(def.value);
+    const value = mine && t.mine!.gold ? (mine === 'gold' ? `${up}/${down}` : mine === 'kept' ? up : down) : signed(def.value);
     const pays = out ? 'NO' : value;
     return {
       id, name: def.name, goal: def.goal, pays, mine, out, chosen: t.chosen === id,

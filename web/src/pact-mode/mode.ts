@@ -118,6 +118,8 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   let lastLast: Action | undefined;
   /** What I am asked, once it is on screen or on its way there; input is held while it stands. */
   let ask: Ask | null = null;
+  /** An ask is on its way: the strip opens once the turn before it has landed. */
+  let asking = false;
   let chosen: string | null = null;
   let armed = false;
   let help = false;
@@ -207,6 +209,8 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     const f = facts();
     if (!f) { p.host.innerHTML = ''; p.sig = ''; return; }
     const v = stripView(f);
+    // the desk window's pane is always on show: nothing there to close
+    if (p !== here) v.closes = false;
     // a choice nobody asks for any more is let go
     if (!v.choosing) chosen = null;
     if (!v.keys.some((k) => k.act === 'raise')) armed = false;
@@ -269,20 +273,27 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   const onStage = () => win.dataset.moment === '1';
   /** Closed by ×, Escape, Back or a tap outside only while it is a look at the table. */
   const mayClose = () => !onStage() && ask === null;
+  const put = (box: { left: number; top: number; width: number; height: number }) => {
+    win.style.left = `${box.left}px`;
+    win.style.top = `${box.top}px`;
+    win.style.width = `${box.width}px`;
+    win.style.height = `${box.height}px`;
+  };
   /** Read when it opens and when the screen changes size, never at rest. */
   const place = () => {
+    if (win.hidden) return;
+    // on a computer a moment plays in the pane's own place, never over the cockpit
+    const pane = desk?.on && onStage() ? desk.host.getBoundingClientRect() : null;
+    win.dataset.at = pane ? 'desk' : 'dock';
+    if (pane) return put(pane);
     const dock = document.getElementById('dock')?.getBoundingClientRect();
-    if (!dock || win.hidden) return;
+    if (!dock) return;
     let cards = Infinity;
     for (const c of document.querySelectorAll('#hand .card')) cards = Math.min(cards, c.getBoundingClientRect().top);
     if (!Number.isFinite(cards)) cards = dock.top + dock.height * 0.48;
     let foot = 0;
     for (const h of document.querySelectorAll('#board .hex-cell > path.hex')) foot = Math.max(foot, h.getBoundingClientRect().bottom);
-    const box = stripBox(dock, cards, foot > 0 && foot < cards ? foot : null, innerWidth);
-    win.style.left = `${box.left}px`;
-    win.style.top = `${box.top}px`;
-    win.style.width = `${box.width}px`;
-    win.style.height = `${box.height}px`;
+    put(stripBox(dock, cards, foot > 0 && foot < cards ? foot : null, innerWidth));
   };
   /** The first thing to answer with: a pact, else the first key. */
   const focusFirst = (host: HTMLElement) =>
@@ -342,8 +353,22 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     const d = { host: strip, sig: '', on: false };
     desk = d;
     return {
-      show: () => { d.on = true; drawStrip(d); },
-      hide: () => { d.on = false; },
+      // one strip at a time: the pane takes over from the window over the cockpit (a slow start, a
+      // tablet turned), and hands a question back when the desk window itself has gone
+      show: () => {
+        d.on = true;
+        drawStrip(d);
+        if (win.hidden || onStage()) return;
+        const had = ask !== null || win.contains(document.activeElement);
+        closeWindow();
+        if (had) focusFirst(d.host);
+      },
+      hide: () => {
+        d.on = false;
+        void Promise.resolve().then(() => {
+          if (ask && !d.on && !asking && win.hidden && document.getElementById('desk-window')?.hidden) openWindow(true);
+        });
+      },
       dispose: () => { if (desk === d) desk = null; host.replaceChildren(); },
     };
   };
@@ -370,7 +395,11 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     const wasOpen = !win.hidden;
     const hadFocus = win.contains(document.activeElement);
     win.dataset.moment = '1';
+    // the pane comes forward for it, unless the player is typing in another one
+    if (!document.activeElement?.closest('#desk-window :is(input, textarea)')) hooks.deskTable?.();
+    if (desk?.on) desk.host.dataset.staged = '1';
     openWindow(false);
+    place();
     callout.innerHTML = `${lonePact(o.look)}<div class="pc-words"><p class="pc-who">${o.who}</p><p class="pc-verdict"></p></div>`;
     callout.dataset.who = o.mine ? 'you' : 'them';
     callout.dataset.good = '';
@@ -393,7 +422,8 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     callout.hidden = true;
     callout.innerHTML = '';
     delete win.dataset.moment;
-    if (o.mine || !wasOpen) closeWindow(o.mine && hadFocus);
+    if (desk) delete desk.host.dataset.staged;
+    if (o.mine || !wasOpen || desk?.on) closeWindow(o.mine && hadFocus);
     else drawStrip(here, true);
   };
   const faceUp = (id: string, gold = false): PlateLook => ({ face: 'up', gold, status: 'sealed', name: pactById(id).name, pact: id });
@@ -528,9 +558,11 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     hooks.setPregameHold(true);
     if (next === 'pick' && !helpSeen()) help = true;
     const my = match;
+    asking = true;
     void (async () => {
       await hooks.idle();
       await quiet();
+      asking = false;
       if (my !== match || ask !== next) return;
       snd((s) => s.ritualLock());
       led(next === 'pick' ? LED.pick : LED.answer, 'amber', 4000);
@@ -772,6 +804,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     callout.hidden = true;
     callout.innerHTML = '';
     delete win.dataset.moment;
+    if (desk) delete desk.host.dataset.staged;
     closeWindow();
     returnKey();
   };

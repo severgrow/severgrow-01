@@ -45,7 +45,7 @@ import { openMenuEntry } from './helpers/menu-nav.js';
 import { productFixture } from './helpers/product-fixture.js';
 import { playMine, settled, snapshot, state, storedRun } from './helpers/pact-player.js';
 import type { Snapshot } from './helpers/pact-player.js';
-import { playTo, storageOf } from './helpers/pact-positions.js';
+import { playTo, storageOf, wrongName } from './helpers/pact-positions.js';
 import type { Position } from './helpers/pact-positions.js';
 import { pactById } from '../../src/pact/index.js';
 import type { PactTracker } from '../src/pact-mode/run.js';
@@ -155,8 +155,13 @@ const stripOpen = async (p: Page, root: string) => {
   await p.waitForSelector(root === STRIP ? '#pact-window:not([hidden]) .ps-cards, #pact-window:not([hidden]) .ps-help' : `${root} .ps-cards`, { timeout: WAIT });
   await p.waitForFunction(`document.querySelector('${root}').getAnimations().every((a) => a.playState !== 'running')`, undefined, { timeout: WAIT });
 };
-const rootOf = async (p: Page) =>
-  (await p.evaluate(`(() => { const d = document.getElementById('desk-window'); return !!d && !d.hidden && d.dataset.fit === '1'; })()`)) ? '#pact-desk' : STRIP;
+/** On a computer the strip lives in the desk window's PACT pane, everywhere else over the cockpit. */
+const rootOf = async (p: Page) => {
+  if (p.viewportSize()!.width < 1200) return STRIP;
+  await p.waitForSelector('#desk-window[data-fit="1"] #pact-desk .ps-cards', { timeout: WAIT });
+  await winShut(p);
+  return '#pact-desk';
+};
 const enter = async (p: Page) => { await openPlay(p); await press(p, '#menu-pact'); };
 
 /** The first seed whose match reaches the moment `stop` describes. */
@@ -255,7 +260,7 @@ const stripReads = async (p: Page, root: string, offer: readonly string[], when:
   // what you decide from stays in view: every card in the hand, and the board when the screen has the room
   for (const c of s.hand) assert.ok(c.hit, `${when}: the strip covers no card in the hand`);
   const top = Math.min(...s.hand.map((c) => c.top));
-  if (root === STRIP && s.board < top && top - s.board >= 138) assert.ok(s.strip.t >= s.board - 2.5, `${when}: the strip covers no tile (${s.strip.t.toFixed(1)} under ${s.board.toFixed(1)})`);
+  if (root === STRIP && s.board < top && top - s.board >= 140) assert.ok(s.strip.t >= s.board - 0.5, `${when}: the strip covers no tile (${s.strip.t.toFixed(1)} under ${s.board.toFixed(1)})`);
   return s;
 };
 const handLit = (s: Seen, when: string) => {
@@ -304,6 +309,15 @@ if (part('pick')) {
       assert.deepEqual(await p.$$eval(`${root} .ps-card[aria-checked="true"]`, (els) => els.map((e) => (e as HTMLElement).dataset.pact)), [id], `${at}: the chosen pact is checked, and it alone`);
     }
     await p.screenshot({ path: `${out}/${tag}-pick-${at}.png` });
+    if (root !== STRIP) {
+      // the question follows the player to a smaller window and back, in one place at a time
+      await p.setViewportSize({ width: 820, height: 1000 });
+      await stripOpen(p, STRIP);
+      assert.equal((await snapshot(p))!.ask, 'pick', `${at}: still asking in a smaller window`);
+      await p.setViewportSize({ width: w, height: h });
+      await p.waitForSelector(`${root} .ps-cards`, { state: 'visible', timeout: WAIT });
+      await winShut(p);
+    }
     // the "?" puts the three things to know in the cards' place, and GOT IT brings them back
     await press(p, act(root, 'help'));
     assert.equal(await p.locator(`${root} .ps-help li`).count(), 3, `${at}: three things to know`);
@@ -415,6 +429,7 @@ if (part('raise')) {
     await p.waitForSelector('#pact-callout:not([hidden])', { timeout: WAIT });
     await p.waitForFunction(`document.querySelector('#pact-callout .pc-verdict')?.textContent`, undefined, { timeout: WAIT });
     await p.screenshot({ path: `${out}/${tag}-raised-${at}.png` });
+    if (root !== STRIP) assert.ok(await p.evaluate(`(() => { const m = document.getElementById('pact-window').getBoundingClientRect(); const d = document.getElementById('desk-window').getBoundingClientRect(); return m.left >= d.left - 1 && m.right <= d.right + 1 && m.top >= d.top - 1 && m.bottom <= d.bottom + 1; })()`), `${at}: on a computer it is staged in the desk window, never over the cockpit`);
     await settled(p);
     const k = (await snapshot(p))!;
     assert.deepEqual([k.plates[0]?.gold, k.can.raise, k.raises.filter((r) => r.seat === 0).length], [true, false, 1], `${at}: raised, once`);
@@ -462,7 +477,7 @@ const callIt = async (p: Page, right: boolean, k: Snapshot) => {
   assert.ok(await p.locator(act(STRIP, 'call')).isDisabled(), 'CALL waits for a name');
   const open = await p.$$eval(`${STRIP} button.ps-card:not([disabled])`, (els) => els.map((e) => (e as HTMLElement).dataset.pact!));
   assert.deepEqual([...open].sort(), [...run.offer].sort(), 'any of the three may be named: we may hold the same one');
-  const named = right ? theirs : open.find((f) => f !== theirs && f !== mine) ?? open.find((f) => f !== theirs)!;
+  const named = right ? theirs : wrongName(run.offer, theirs, mine);
   await press(p, `${STRIP} .ps-card[data-pact="${named}"]`);
   assert.match(await p.locator(act(STRIP, 'call')).innerText(), /^CALL ±\d+$/, 'CALL shows its stake');
   await p.screenshot({ path: `${out}/${tag}-call-${right ? 'right' : 'wrong'}.png` });

@@ -103,7 +103,7 @@ describe('PACT look: the strip', () => {
     expect(keys(table({ raise: true, call: 'turn', armed: true }))).toEqual([`${signed(2 * v)} / ${signed(-v)}`]);
     expect(stripView(table({ raise: true, call: 'turn', armed: true })).sub).toBe('PRESS AGAIN TO RAISE');
     const raised = stripView(table({ mine: { ...table().mine!, light: 'gold', gold: true } }));
-    expect(raised.cards[2]!.pays).toBe(`${signed(2 * v)} / ${signed(-v)}`);
+    expect(raised.cards[2]!.pays).toBe(`${signed(2 * v)}/${signed(-v)}`);
   });
 
   it('a broken pact can only be raised as a bluff, and the key never promises a win', () => {

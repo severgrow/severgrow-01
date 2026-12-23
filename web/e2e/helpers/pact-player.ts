@@ -44,6 +44,12 @@ const storedActions = async (p: Page): Promise<Action[] | null> => {
 export const settled = (p: Page, timeout = 120_000) =>
   p.waitForFunction('(() => { const g = window.__severgrow; const s = g.state(); const k = g.pact(); return !!s && !g.busy() && (s.phase === "GAME_OVER" || !k || !k.moving); })()', undefined, { timeout });
 
+/** The plain player (`plain`): the first Bloom, else a Grow, else on through the turn. */
+export const plainMoves = (legal: readonly Action[]): Action[] => {
+  const pick = (t: Action['t']) => legal.find((a) => a.t === t);
+  return [pick('Bloom'), pick('Sprout'), pick('EndAct'), pick('Discard'), pick('Draw'), ...legal].filter((a): a is Action => !!a);
+};
+
 /**
  * One move for my seat when it is mine to make (false: not my move yet). The move comes from the
  * PACT bot chasing my pick; if the save has not caught up with the screen yet, a plain legal move
@@ -69,8 +75,7 @@ export const playMine = async (p: Page, st: State, cache: { tracker: PactTracker
   }
   const legal = legalActions(viewFor(st, 0));
   const pick = (t: Action['t']) => legal.find((a) => a.t === t);
-  // the plain player (`plain`): the first Bloom, else a Grow, else on through the turn
-  const order = (plain ? [pick('Bloom'), pick('Sprout'), pick('EndAct'), pick('Discard'), pick('Draw'), ...legal] : [move, pick('Sprout'), pick('Bloom'), pick('EndAct'), pick('Discard'), pick('Draw'), ...legal]).filter((a): a is Action => !!a);
+  const order = plain ? plainMoves(legal) : [move, pick('Sprout'), pick('Bloom'), pick('EndAct'), pick('Discard'), pick('Draw'), ...legal].filter((a): a is Action => !!a);
   for (const a of order) if (await p.evaluate(`(() => window.__severgrow.playFor(${JSON.stringify(a)}, 0))()`)) return true;
   return false;
 };
