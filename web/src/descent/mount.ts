@@ -52,6 +52,8 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
         craft.dispose();
         layer.remove();
         if (!game.dataset.arrival) return;
+        // Out of time with the fade still running (no frame came for seconds): the board is lit at once, never left dark.
+        for (const a of fading()) a.finish();
         game.dataset.arrival = 'landed';
         // The desktop window waited (it draws a small Planet of its own: never two globes at once).
         window.dispatchEvent(new Event('futasaku:cockpit-moved'));
@@ -61,8 +63,9 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
       const wait = (ms: number) => new Promise<unknown>((done) => { window.setTimeout(done, ms); });
       // Asked once the globe has faded, not at the landing: Safari can start the board's fade a few frames late, and
       // one that had not begun yet was not waited for.
-      const lit = () => (document.getElementById('board-wrap')?.getAnimations() ?? [])
-        .filter((a) => (a as Partial<CSSTransition>).transitionProperty === 'opacity').map((a) => a.finished);
+      const fading = () => (document.getElementById('board-wrap')?.getAnimations() ?? [])
+        .filter((a) => (a as Partial<CSSTransition>).transitionProperty === 'opacity');
+      const lit = () => fading().map((a) => a.finished);
       void Promise.race([wait(DESCENT.landMs).then(() => Promise.allSettled(lit())), wait(DESCENT.litMs)]).then(gone);
     };
     end = land;
