@@ -59,9 +59,11 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
       // THE BOARD FIRST: what comes next (the desktop window builds a Planet) waits until the board is fully lit.
       // On a slow computer that work took the frames the board needed, and it stayed dark for seconds.
       const wait = (ms: number) => new Promise<unknown>((done) => { window.setTimeout(done, ms); });
-      const lit = (document.getElementById('board-wrap')?.getAnimations() ?? [])
+      // Asked once the globe has faded, not at the landing: Safari can start the board's fade a few frames late, and
+      // one that had not begun yet was not waited for.
+      const lit = () => (document.getElementById('board-wrap')?.getAnimations() ?? [])
         .filter((a) => (a as Partial<CSSTransition>).transitionProperty === 'opacity').map((a) => a.finished);
-      void Promise.race([Promise.all([wait(DESCENT.landMs), Promise.allSettled(lit)]), wait(DESCENT.litMs)]).then(gone);
+      void Promise.race([wait(DESCENT.landMs).then(() => Promise.allSettled(lit())), wait(DESCENT.litMs)]).then(gone);
     };
     end = land;
     // Out of time (a very slow computer): the globe is drawn on the tile at once and lands through `step`.
