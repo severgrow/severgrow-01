@@ -3744,3 +3744,13 @@ middle value (range), ms unless said:
   px after landing. `app/camera-fit.ts` now measures it as it will rest. That was true without the flight too.
 - Nothing is added at rest: the carried tile, the fold's canvas and their layer are gone when they arrive
   (`web/e2e/descent.ts` and `win-scene.ts` look for what is left).
+- `performance-lifecycle` at `/test/`, 390, CPU x4, one sample a side, before | now: Planet at rest 0 | 0 frames
+  (2.4 | 13.8 ms/s), 3,000 owned tiles at rest 0 | 0 frames (10.9 | 8.4), menu asleep 0 | 0 (0.6 | 0.7), hidden
+  0 | 0 (10.4 | 10.6), dragging 127 | 129. Single short samples; the frame counts are the rule and they are zero.
+  The resting board and the 1440 half were cut off by the time limit here and are left to GitHub's own check.
+- **Two checks failed on GitHub on the way.** `pact-mode` "the strip covers no tile": real. The board is framed at its
+  resting size now, and the PACT strip still measured it while it was arriving; it measures it at rest too.
+  `descent` "the board folds first": the suite read the first state one frame late, which on a starved machine was
+  already half way in; it now notes the state the moment the fold appears.
+- `endgame-planet`'s four guest sign-in checks fail in the cloud container on the older build as well (no way out to
+  the sign-in service there); GitHub runs them.
