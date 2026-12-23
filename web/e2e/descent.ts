@@ -12,6 +12,9 @@ import { chromium, webkit, type Page } from 'playwright-core';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
 import { productFixture } from './helpers/product-fixture.js';
 
+/** DESCENT.giveUpMs in web/src/descent/mount.ts (that file brings its styles, so it cannot be read here; web/tests/descent.test.ts holds the two together). */
+const GIVE_UP_MS = 3200;
+
 const WEBKIT = process.env.PW_ENGINE === 'webkit';
 const ok = (what: string) => console.log(`  ok ${what}`);
 const f = await productFixture();
@@ -76,8 +79,13 @@ const descent = async (width: number, height: number) => {
     (window as unknown as { __most: number }).__most = 0;
     // Noted in the page: on a slow machine the whole flight can be over before a second trip here asks about it.
     const v = window as unknown as { __deaf: string; __dark: string | null };
+    const air = ((window as unknown as { __air: { from: number; ms: number } }).__air = { from: 0, ms: 0 });
+    new MutationObserver(() => { const d = document.querySelector('.descent'); if (d && !air.from) air.from = performance.now(); if (d?.classList.contains('is-landed') && !air.ms) air.ms = performance.now() - air.from; }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
     new MutationObserver(() => { const d = document.querySelector('.descent'); if (d && !v.__deaf) v.__deaf = getComputedStyle(d).pointerEvents; }).observe(document.body, { subtree: true, childList: true });
     window.addEventListener('futasaku:cockpit-moved', () => { if (document.getElementById('game')!.dataset.arrival === 'landed') v.__dark ??= getComputedStyle(document.getElementById('board-wrap')!).opacity; });
+    // It is never in the page without a place: seen as it is put there, not a frame later.
+    new MutationObserver((all) => { for (const m of all) for (const n of m.addedNodes) if ((n as Element).classList?.contains('descent-home')) (window as unknown as { __put: string[] }).__put.push((n as HTMLElement).style.transform); }).observe(document.getElementById('board-wrap')!.parentElement!, { childList: true });
+    (window as unknown as { __put: string[] }).__put = [];
     // The home that rides down, against my land and the board, in every frame of the flight.
     const rides = ((window as unknown as { __ride: Ride[] }).__ride = []) as Ride[];
     const riding = () => {
@@ -86,7 +94,9 @@ const descent = async (width: number, height: number) => {
       const [x, y, k] = tile.style.transform.match(/-?[\d.]+/g)!.map(Number) as [number, number, number];
       rides.push({ x, y, k, light: Number(tile.style.opacity), landX: at.x, landY: at.y, land: s.tilePx, view: (document.getElementById('board') as unknown as SVGSVGElement).viewBox.baseVal.width });
     };
-    const tick = () => { riding(); const w = window as unknown as { __most: number }; w.__most = Math.max(w.__most, document.querySelectorAll('.planet-canvas').length); requestAnimationFrame(tick); };
+    // Every placement as it is made (the globe has just drawn the same ground): a look once a frame misses some on a slow machine.
+    new MutationObserver((all) => { if (all.some((m) => (m.target as Element).classList.contains('descent-home') || [...m.addedNodes].some((n) => (n as Element).classList?.contains('descent-home')))) riding(); }).observe(document.getElementById('board-wrap')!.parentElement!, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+    const tick = () => { const w = window as unknown as { __most: number }; w.__most = Math.max(w.__most, document.querySelectorAll('.planet-canvas').length); requestAnimationFrame(tick); };
     // Read the moment the page says it has landed (this runs right after the globe has drawn that frame). Read once
     // a frame instead, a slow machine let go of the globe before the next look, and an earlier frame was measured.
     new MutationObserver(() => {
@@ -112,7 +122,12 @@ const descent = async (width: number, height: number) => {
   if (!WEBKIT) assert.ok(await page.evaluate(() => window.__lost >= 1), `${name}: and gave its graphics back`);
   assert.equal(await page.evaluate(() => (window as unknown as { __most: number }).__most), 1, `${name}: never two globes at once`);
   const { rides, view } = await page.evaluate(() => ({ rides: (window as unknown as { __ride: Ride[] }).__ride, view: (document.getElementById('board') as unknown as SVGSVGElement).viewBox.baseVal.width }));
-  assert.ok(rides.length >= 2, `${name}: my home rides down with the camera (${rides.length} frames)`);
+  // A machine that ran out of time is landed in one step (descent/mount.ts `giveUpMs`): one placement is all there is.
+  const air = await page.evaluate(() => (window as unknown as { __air: { ms: number } }).__air.ms), gaveUp = air >= GIVE_UP_MS;
+  assert.ok(rides.length >= (gaveUp ? 1 : 2), `${name}: my home rides down with the camera (${rides.length} frames in ${Math.round(air)} ms)`);
+  if (gaveUp) console.log(`  -- ${name}: this machine ran out of time (${Math.round(air)} ms); landed in one step after ${rides.length} placements`);
+  const put = await page.evaluate(() => (window as unknown as { __put: string[] }).__put);
+  assert.ok(put.length >= 1 && put.every((x) => Number(/translate\((-?[\d.]+)px/.exec(x)?.[1]) > 40), `${name}: it joins the page on my land, not in a corner: ${put.join(' | ')}`);
   const end = rides.at(-1)!; // where its hex lies in its picture, told by the frame in which it is nearest
   const cx = (end.landX - end.x) / end.k, cy = (end.landY - end.y) / end.k;
   const off = Math.max(...rides.map((o) => Math.hypot(o.x + cx * o.k - o.landX, o.y + cy * o.k - o.landY)));

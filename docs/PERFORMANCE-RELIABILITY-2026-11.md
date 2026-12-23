@@ -3754,3 +3754,7 @@ middle value (range), ms unless said:
   already half way in; it now notes the state the moment the fold appears.
 - `endgame-planet`'s four guest sign-in checks fail in the cloud container on the older build as well (no way out to
   the sign-in service there); GitHub runs them.
+- `descent` "it never leaves my land: 368 px" (GitHub, once): the home's picture was ready before the globe's first
+  frame, and the tile waited in the screen's corner, fully transparent. It now joins the page only once it has its
+  place. The suite notes every placement as it is made instead of looking once a frame (five runs at once here, 10
+  flights: all pass, 0.01 px off at most), and says so when a machine ran out of time and was landed in one step.

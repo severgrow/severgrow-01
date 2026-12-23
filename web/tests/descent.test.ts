@@ -33,6 +33,7 @@ describe('the globe between the menu and a match', () => {
   it('shows the board before it lands, and gives up on a flight that never ends', () => {
     expect(DESCENT.boardAt).toBeLessThan(1);
     expect(DESCENT.giveUpMs).toBeGreaterThan(DESCENT.ms * 2);
+    expect(DESCENT.giveUpMs).toBe(3200); // web/e2e/descent.ts GIVE_UP_MS
     expect(DESCENT.ms).toBeLessThanOrEqual(1100);
   });
   it('out of time, the globe still ends on the tile: the order reaches the planet itself', () => {

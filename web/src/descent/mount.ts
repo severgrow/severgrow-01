@@ -106,6 +106,13 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
     const ride = (): void => {
       if (!spot || !end) return;
       const { t, land } = spot, scale = land.tilePx / full.tilePx, pose = boardPose(scale);
+      // (its picture can be ready before the globe's first frame: it joins the page once there is a place for it)
+      for (const it of [rider, before]) {
+        if (!it || it.canvas.isConnected) continue;
+        it.canvas.className = 'descent-home';
+        it.canvas.setAttribute('aria-hidden', 'true');
+        wrap.after(it.canvas);
+      }
       const px = homeSize(land.tilePx, t, full.tilePx), turned = before ? homeTurn(t) : 1;
       if (before) placeHome(before, land.x, land.y, px, homeLight(t) * Math.min(1, 2 - 2 * turned));
       if (rider) placeHome(rider, land.x, land.y, px, homeLight(t) * Math.min(1, 2 * turned));
@@ -129,13 +136,6 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
       if (!tile || end !== land) return;
       rider = tile;
       before = old;
-      for (const it of [tile, old]) {
-        if (!it) continue;
-        it.canvas.className = 'descent-home';
-        it.canvas.setAttribute('aria-hidden', 'true');
-        placeHome(it, 0, 0, full.tilePx, 0);
-        wrap.after(it.canvas);
-      }
       ride();
     });
     const land = (): void => {
