@@ -39,6 +39,8 @@ import type { Position } from './helpers/pact-positions.js';
 import { canGuess, canUse, targetsOf, usePower } from '../../src/pact/index.js';
 import type { PowerId } from '../../src/pact/index.js';
 import { legalActions, viewFor } from '../../src/engine/index.js';
+import type { State } from '../../src/engine/index.js';
+import type { PactSnapshot } from '../src/pact-mode/mode.js';
 import { skipPlan } from '../src/logic/emptyturn.js';
 import { POWER_WORDS } from '../src/pact-mode/look.js';
 
@@ -523,8 +525,8 @@ for (const plan of PLANS.filter((x) => part(x.label))) {
   const t0 = Date.now();
   for (let i = 0; i < 6000; i++) {
     await settled(p);
-    const k = (await snapshot(p))!;
-    const st = (await state(p))!;
+    // one reading for both: between two of them a turn can pass, and the pick be asked
+    const { k, st } = await p.evaluate('(() => ({ k: window.__severgrow.pact(), st: window.__severgrow.state() }))()') as { k: PactSnapshot; st: State };
     if (st.phase === 'GAME_OVER') break;
     if (k.theirs.status === 'held' || k.theirs.status === 'lost') assert.equal(k.theirs.power, null, `${plan.label}: what they hold is never told`);
     if (k.ask === 'pick') {

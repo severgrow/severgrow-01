@@ -3707,7 +3707,9 @@ board late and lit, never dark. The check was not changed.
 
 `pact-mode` failed at "bridge 390x844: no move was made" (GitHub once, here twice of three): the suite read its
 start inside the 250 ms before the page's automatic step to the throw. The suite now waits for that step when the
-game's own rule (`skipPlan`) says it is coming. The game did what it should.
+game's own rule (`skipPlan`) says it is coming. The game did what it should. "A: two turns played before the pick"
+(here once, under full load): the suite read the table and the match in two calls and a turn passed between them;
+it now reads both at once.
 
 ## 2026-12-23: tiles laid beside each other, powers as cards, a slighter lamp (test path only, measured)
 
