@@ -46,7 +46,8 @@ const sheetOf = (p: FinalPosition, box: Box, unit: Unit): Sheet | null => {
   return { img, pad, box, outline };
 };
 
-export type Leaving = { board: Box; unit: Unit; home: Berth; position: FinalPosition | null; tile: HomeTile; to: { x: number; y: number } };
+/** `lit`: the light in the board's edge is on already (in a match); on the result card it comes on as the board gathers. */
+export type Leaving = { board: Box; unit: Unit; lit: boolean; home: Berth; position: FinalPosition | null; tile: HomeTile; to: { x: number; y: number } };
 
 /** Starts at once; what it returns is for the globe that will rise behind the menu. */
 export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => void } {
@@ -109,7 +110,7 @@ export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => vo
     if (f.turn < 1) {
       // the light set in the board's edge closes in with it, and goes out as it turns into land
       g.save();
-      g.globalAlpha = (1 - f.turn) * .8;
+      g.globalAlpha = (1 - f.turn) * .8 * (o.lit ? 1 : Math.min(1, u / .3));
       g.lineJoin = 'round';
       // (it lies in the slab's side, under the land: ui/depth/edge-light.ts. Round the back only its glow comes over)
       foldEdge(g, sheet.outline, fold);

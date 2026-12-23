@@ -56,11 +56,9 @@ export function mountWinScene(hooks: WinSceneHooks) {
     if (!old) return;
     document.documentElement.classList.remove('win-scene-up');
     if (!soft || !hooks.lively()) { old.remove(); return; }
-    // It goes UNDER whatever comes next and hears no tap. On the way to the menu it goes a little slower:
-    // the globe is rising out of this very land behind it (descent/).
+    // It goes UNDER whatever comes next (on the way to the menu, the board folding up: descent/) and hears no tap.
     old.classList.add('is-leaving');
-    const home = !!document.getElementById('game')?.hidden;
-    const out = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: home ? 560 : 260, delay: home ? 140 : 0, easing: 'ease-in-out', fill: 'both' });
+    const out = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-in-out', fill: 'both' });
     out.onfinish = out.oncancel = () => old.remove();
   };
 
@@ -196,8 +194,9 @@ export function mountWinScene(hooks: WinSceneHooks) {
       // It leaves with the card (Play again, the menu, the Planet, "See the board"), or with the match.
       let shown = false;
       watch = new MutationObserver(() => {
-        if (!after.hidden) shown = true;
-        else if (shown || game.hidden) clear(!game.hidden);
+        // (the card takes a moment to fade: the match behind it may be left before it has gone)
+        if (!after.hidden && !game.hidden) shown = true;
+        else if (shown || game.hidden) clear(true);
       });
       for (const el of [after, game]) watch.observe(el, { attributes: true, attributeFilter: ['hidden'] });
       // the pictures are decoded inside the first beats; the wait allows for them

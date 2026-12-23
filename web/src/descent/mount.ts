@@ -15,7 +15,7 @@ import { descentOnRoute } from '../test-route.js';
 import { measureAtRest } from '../ui/at-rest.js';
 import type { TerritoryId } from '../ui/forestAsh.js';
 import { S, cornerPts } from '../ui/geom.js';
-import type { FinalPosition } from '../win-scene/final-board.js';
+import type { BoardPlace, FinalPosition } from '../win-scene/final-board.js';
 import { foldHome, warmFold, type Unit } from './fold.js';
 import { paintHomeTile, placeHome, type HomeTile } from './home-tile.js';
 import { comingDown, landInSight, leaveFrom, takePlanet, type Berth, type Craft } from './pad.js';
@@ -33,6 +33,8 @@ export type DescentHooks = {
   planetSet: () => TerritoryId;
   keys: () => readonly string[];
   position: () => FinalPosition | null;
+  /** The final board on the result card, while it is on screen. */
+  onCard: () => BoardPlace | null;
   lively: () => boolean;
 };
 type Place = { home: Berth; board: { x: number; y: number; w: number; h: number }; unit: Unit };
@@ -43,6 +45,8 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
   let last: Place | null = null;
   /** The board as it stood when leaving became likely (an online match is put away before the menu shows). */
   let held: FinalPosition | null = null;
+  /** Where the result card showed it when its way back to the menu was pressed (the card is gone before the menu shows). */
+  let card: BoardPlace | null = null;
   let folding: ReturnType<typeof foldHome> | null = null;
   let homes: { of: string; tiles: Map<TerritoryId, Promise<HomeTile | null>> } = { of: '', tiles: new Map() };
   /** The tile the board will fold into, once it is painted. */
@@ -185,13 +189,19 @@ export function mountDescent(hooks: DescentHooks): { flying: () => boolean } {
     const way = document.getElementById(id);
     if (way) new MutationObserver(() => { if (!way.hidden) ready(); }).observe(way, { attributes: true, attributeFilter: ['hidden'] });
   }
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest('#go-menu') || !hooks.lively()) return;
+    card = hooks.onCard();
+    window.setTimeout(() => { card = null; }, 0);
+  }, { capture: true });
   window.addEventListener('resize', () => { if (shown === 'game') window.setTimeout(() => { last = place() ?? last; }, 300); });
 
   const leave = (): void => {
     const to = landInSight(), tile = landTile, position = hooks.position() ?? held;
     held = null;
     if (!last || !to || !tile || !hooks.lively()) return leaveFrom(null);
-    folding = foldHome({ board: last.board, unit: last.unit, home: last.home, position, tile, to });
+    folding = foldHome({ ...(card ?? { board: last.board, unit: last.unit }), lit: !card, home: last.home, position, tile, to });
+    card?.taken(); // (the card is still fading: there is one board, and it is the one that folds)
     leaveFrom(folding.rise);
   };
 

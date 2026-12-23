@@ -4,6 +4,7 @@
 //                        after that nothing draws; PLAY AGAIN takes it away;
 //   /test/, one tap    — straight to the card, and the tap presses nothing under it;
 //   /test/, a loss     — no scene;
+//   /test/, BACK TO MENU — the land goes at once and the card's own board folds up;
 //   /test/ with Reduce motion, and the live address — no scene: the finish they always had.
 import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright-core';
@@ -119,6 +120,37 @@ const untouched = async (width: number, height: number) => {
   assert.deepEqual(errors, []);
   await context.close();
 };
+/** From the card to the menu: the board the player is looking at is the board that folds, from that very place. */
+const home = async (width: number, height: number) => {
+  const name = `${width}x${height}, to the menu`;
+  const { context, page, errors } = await open('/test/', WIN, { width, height });
+  await win(page);
+  await card(page);
+  await page.waitForSelector('.go-boardview-board[data-land="here"], .go-result-board[data-land="here"]', { state: 'attached', timeout: 15_000 });
+  await page.waitForTimeout(900);
+  const seen = await page.evaluate(() => new Promise<{ first: string; bright: number; twice: number; frames: number; onCard: boolean }>((done) => {
+    const out = { first: '', bright: 0, twice: 0, frames: 0, onCard: false }, began = performance.now();
+    const shown = document.querySelector<HTMLElement>('canvas.final-land')!;
+    out.onCard = shown.getBoundingClientRect().width > 40;
+    document.querySelector<HTMLElement>('#go-menu')!.click();
+    out.first = document.querySelector('.home-fold') ? 'folding' : 'nothing';
+    const look = () => {
+      const land = document.querySelector<HTMLElement>('.win-scene'), fold = document.querySelector('.home-fold');
+      if (fold) out.frames++;
+      if (land && (Number(getComputedStyle(land.querySelector('canvas')!).opacity) > .51 || Number(getComputedStyle(land).zIndex) > 1)) out.bright++;
+      if (fold && shown.isConnected && getComputedStyle(shown).visibility !== 'hidden' && shown.getBoundingClientRect().width > 0) out.twice++;
+      if (performance.now() - began < 900) requestAnimationFrame(look); else done(out);
+    };
+    requestAnimationFrame(look); // from the first frame the player can see after the press
+  }));
+  assert.equal(seen.first, 'folding', `${name}: the fold is there with the press`);
+  assert.equal(seen.bright, 0, `${name}: the land never lights up again, nor lies over what comes next`);
+  if (seen.onCard) assert.equal(seen.twice, 0, `${name}: never two boards`);
+  await page.waitForFunction(() => !document.querySelector('.win-scene, .home-fold'), undefined, { timeout: 15_000 });
+  ok(`${name}: the board folds from where it stood (${seen.frames} frames looked at)`);
+  assert.deepEqual(errors, []);
+  await context.close();
+};
 const oneTap = async () => {
   const { context, page, errors } = await open('/test/', WIN);
   await win(page);
@@ -154,6 +186,7 @@ const none = async (what: string, route: string, save: unknown, still: boolean) 
 try {
   await Promise.all([untouched(390, 844), oneTap()]);
   await Promise.all([untouched(1440, 900), none('a loss', '/test/', LOSS, false)]);
+  await Promise.all([home(390, 844), home(1440, 900)]);
   await Promise.all([none('Reduce motion', '/test/', WIN, true), none('the live address', '/', WIN, false)]);
   console.log(`win-scene (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
 } finally {

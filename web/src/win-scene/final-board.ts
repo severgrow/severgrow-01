@@ -23,11 +23,23 @@ export const finalBoardArea = (w: number, h: number, unitW: number, unitH: numbe
   return { w: unitW * k, h: unitH * k, cx: w / 2, cy: h / 2 + ((ROOM.top - ROOM.foot) / 2) * k };
 };
 
+/** Where a painted board is on screen: its box, its own zero and the px of one board unit. */
+export type BoardPlace = { board: { x: number; y: number; w: number; h: number }; unit: { k: number; x: number; y: number }; /** It has been picked up from here: this one is not shown any more. */ taken: () => void };
+
 export function mountFinalBoard(position: () => FinalPosition | null) {
   const on = (): boolean => DEPTH_ON && winSceneOnRoute();
   const painter = () => import('../replay/board-canvas.js');
+  /** The picture on the card, and where the board lies in it (CSS px). */
+  let shown: { canvas: HTMLCanvasElement } & Pick<BoardPlace, 'board' | 'unit'> | null = null;
   return {
     on,
+    /** Where the player sees the final board right now, or null when it is not on screen. */
+    place(): BoardPlace | null {
+      const r = shown?.canvas.isConnected ? shown.canvas.getBoundingClientRect() : null;
+      if (!r || !shown || r.width < 40 || shown.canvas.parentElement?.dataset.land !== 'here') return null;
+      const { canvas, board: b, unit: u } = shown, q = r.width / (shown.canvas.clientWidth || r.width);
+      return { board: { x: r.x + b.x * q, y: r.y + b.y * q, w: b.w * q, h: b.h * q }, unit: { k: u.k * q, x: r.x + u.x * q, y: r.y + u.y * q }, taken: () => { canvas.style.visibility = 'hidden'; } };
+    },
     /** Decode the pictures while the scene is on, so the card opens on a finished picture. */
     warm: (): void => { if (on()) void painter().then(async (m) => m.warmBoardPictures(await m.loadBoardArtUrls())).catch(() => undefined); },
     /** Puts the real board over the diagram in `host`. True when it will (so the diagram plays no moment of its own). */
@@ -53,13 +65,15 @@ export function mountFinalBoard(position: () => FinalPosition | null) {
         if (!g) return;
         const data = { board: p.board, coords: p.coords, terrain: p.terrain, me: p.me };
         const b = m.boardBounds(p.coords), area = finalBoardArea(canvas.width, canvas.height, b.w, b.h), k = area.w / b.w;
-        m.paintBoard(g, m.matchLayout(data, { k, x: area.cx - k * (b.x + b.w / 2), y: area.cy - k * (b.y + b.h / 2) }), { me: p.me, line: 'rgba(233, 216, 173, .16)', font: 'serif', slate: true });
+        const x = area.cx - k * (b.x + b.w / 2), y = area.cy - k * (b.y + b.h / 2);
+        m.paintBoard(g, m.matchLayout(data, { k, x, y }), { me: p.me, line: 'rgba(233, 216, 173, .16)', font: 'serif', slate: true });
         host.append(canvas);
+        shown = { canvas, unit: { k: k / dpr, x: x / dpr, y: y / dpr }, board: { x: (x + b.x * k) / dpr, y: (y + b.y * k) / dpr, w: area.w / dpr, h: area.h / dpr } };
         host.dataset.land = 'here';
       })().catch(() => undefined).finally(() => { clearTimeout(late); if (host.dataset.land === 'coming') delete host.dataset.land; });
       return true;
     },
     /** The place is given back to the diagram's own markup. */
-    clear(host: HTMLElement): void { delete host.dataset.land; },
+    clear(host: HTMLElement): void { delete host.dataset.land; shown = null; },
   };
 }

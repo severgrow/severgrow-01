@@ -16,3 +16,5 @@ html.win-scene-up .game > .hud { opacity: 0; transition: opacity 240ms ease-out;
 /* The final board stands on the land it won, not on a black plate: the same glass, a little clearer. */
 html.win-scene-up .go-boardview-surface { background: rgb(14 15 16 / .3); }
 .win-scene.is-leaving { z-index: 1; pointer-events: none; }
+/* It leaves as dim as it lay under the card: it never lights up again on its way out. */
+.win-scene.is-leaving.is-still canvas { opacity: .5; transform: scale(1.05); transition: none; }

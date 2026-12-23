@@ -443,7 +443,7 @@ const finalLand = mountFinalBoard(position);
 mountDescent({
   game: $('game'), lively: () => motionOn() && motion() > 0 && settings.effects !== 'low',
   svg: () => board.svg, state: () => session?.state ?? null, set: () => faSides()[0], planetSet: ownSkinId, keys: () => board.cellKeys,
-  position,
+  position, onCard: () => finalLand.place(),
 });
 // 0.87 flourish pass: ten small additions to beats that already exist (ui/flourish-fx.ts).
 const flourish = mountFlourish({ board, tiles: () => queue.board, motion: () => motion(), ring, particles });
