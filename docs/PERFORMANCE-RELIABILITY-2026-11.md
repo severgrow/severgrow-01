@@ -3682,3 +3682,17 @@ The menu is about 0.2 s later than live on this phone and has been since `155063
 Planet at rest 390: 9.8 | 7.8 ms/s, 0 frames in both. Waiting board 390: 9.4 | 10.3, at 1440: 8.2 | 7.3, 0
 frames. Menu asleep 3.0 | 2.4 and 2.7 | 5.1. Hidden 55 | 61 and 34 | 31 (one second of going to sleep). Drag
 and ten walks between screens: level at both sizes. No record moved.
+
+## 2026-12-23: PACT with powers (test path only, measured)
+
+At rest in a PACT match, Chromium, the futa05 suite build, frames asked for in 3 s (probe: the old PACT rest probe,
+with the pick and the aim added):
+
+| | the pick | key lit, strip shut | strip open | choosing a tile |
+| --- | --- | --- | --- | --- |
+| 390x844 | 0 | 1 | 1 | 0 |
+| 1440x900 | 0 | 1 | 0 | 0 |
+
+Nothing of PACT's own is animating in any of them (the points PACT read 2 and 0, 1 and 0). A PACT match now
+fetches 23.7 kB packed (script 12.5, styles 4.7, the plates' wear 6.5) where it fetched 34.4; the script every
+visit loads grew by 0.3 kB. An ordinary match fetches none of it.

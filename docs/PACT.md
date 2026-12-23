@@ -72,7 +72,26 @@ Its numbers live in `src/bots/pact/tuning.ts`.
 
 ## 8. Balance
 
-@@BALANCE@@
+Bot 7 against itself, the same 240 deals each time (2026-12-23). **Alone**: one player holds the power and
+the other has none. **Both**: the real mode, with the final picks and guesses.
+
+| power | alone: wins | average lead | used | surround | both: picked when offered | wins |
+| --- | --- | --- | --- | --- | --- | --- |
+| no power | 48% | 0.5 | - | 6% | - | - |
+| DOUBLE | 56% | 2.7 | 93% | 6% | 33% | 54% |
+| BRIDGE | 55% | 1.4 | 76% | 6% | 36% | 49% |
+| WALL | 60% | 2.5 | 95% | 5% | 29% | 44% |
+| STEAL | 59% | 2.8 | 98% | 7% | 30% | 46% |
+| HOLD | 63% | 3.9 | 91% | 10% | 44% | 53% |
+| FRESH HAND | 53% | 0.4 | 90% | 8% | 28% | 51% |
+
+With 240 games a win rate is good to about 6 points either way.
+
+- Both holding one: 4% of matches end by surround and 9.7 own turns each; the lead changes hands 3.5 times,
+  as in a normal match. A power is spent in 93% of matches.
+- Guesses: 16% of players make one, and 57% of those are right.
+- The strongest bots (9 and Strangler Fig, 40 deals each): 15 of 80 matches end by surround with powers, 10 of
+  80 without. That is too few games to call a difference.
 
 ## 9. Changed while it was being balanced
 
