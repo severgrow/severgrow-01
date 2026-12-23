@@ -5,7 +5,7 @@ import type { State } from '../../src/engine/index.js';
 import { POWER_IDS, POWER_NUMBERS } from '../../src/pact/index.js';
 import type { Offer, PactState, PowerId } from '../../src/pact/index.js';
 import { position, table, theirTurn } from '../../tests/pact/helpers.js';
-import { LED, POWER_WORDS, endLine, factsOf, guessWords, keyLabel, keyLight, stripView, usedLine } from '../src/pact-mode/look.js';
+import { LED, POWER_WORDS, endLine, factsOf, guessWords, keyLabel, keyLight, stripView, theirUse, usedLine } from '../src/pact-mode/look.js';
 
 const OFFER: Offer = ['wall', 'steal', 'hold'];
 const s = position({ tiles: { '-1,1': [0, 4], '0,0': [1, 3], '1,-1': [1, 8] }, hand: [3, 4] });
@@ -86,6 +86,9 @@ describe('the guess', () => {
       expect(view(x).keys.some((k) => k.act === 'guess')).toBe(false);
       expect(view(x).choosing).toBe(false);
     }
+  });
+  it('their power is named by what it does to my tile', () => {
+    expect([theirUse('steal', 4), theirUse('wall', 9), theirUse('wall', null), theirUse('fresh', null)]).toEqual(['TAKES YOUR 4', 'CRUSHES YOUR 9', 'A TILE TURNS TO ROCK', 'A WHOLE NEW HAND']);
   });
   it('says who loses what, from my side of the table', () => {
     expect(guessWords(true, true)).toMatchObject({ who: 'YOU GUESS', then: 'THEIRS IS GONE', good: true });

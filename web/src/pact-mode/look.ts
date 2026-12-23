@@ -141,6 +141,10 @@ export const guessWords = (mine: boolean, right: boolean): { who: string; verdic
   good: mine === right,
 });
 
+/** Their power, staged: what it does, and to which of my tiles (`mine`, its strength). */
+export const theirUse = (power: PowerId, mine: number | null): string =>
+  mine !== null && power === 'steal' ? `TAKES YOUR ${mine}` : mine !== null && power === 'wall' ? `CRUSHES YOUR ${mine}` : POWER_WORDS[power].staged;
+
 /** The log's line for a power (the rest of the log speaks the same way). */
 export const usedLine = (mine: boolean, power: PowerId): string => `${mine ? 'You' : 'The opponent'} used ${POWER_WORDS[power].name}`;
 /** The result card's line under the score, with what they held when it was never shown. */

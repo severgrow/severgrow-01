@@ -23,7 +23,7 @@ import type { KeyLoan } from '../player/help.js';
 import { enterSurface } from '../ui/interface-motion.js';
 import type { Sound } from '../ui/sound.js';
 import { createAim } from './aim.js';
-import { LED, POWER_WORDS, endLine, factsOf, guessWords, keyLabel, keyLight, stripView, usedLine } from './look.js';
+import { LED, POWER_WORDS, endLine, factsOf, guessWords, keyLabel, keyLight, stripView, theirUse, usedLine } from './look.js';
 import type { KeyLight, StripKey, TableFacts } from './look.js';
 import { actionFor, botUse, botWord, isPactRun, newPactRun, powerSteps } from './run.js';
 import type { PactRun } from './run.js';
@@ -122,7 +122,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   const snd = (f: (s: Sound) => void) => { if (hooks.soundOn()) try { f(hooks.sound); } catch { /* sound is a nicety */ } };
   const motion = () => !hooks.reduceMotion();
 
-    // ---------- THE KEY: the cockpit's bulb, lent to PACT for the match ----------
+  // ---------- THE KEY: the cockpit's bulb, lent to PACT for the match ----------
   // The word PACT under one small lamp. The lamp shows my own power (look.ts `keyLight`); when it
   // changes it strikes once and settles (a light, never a movement, and never a loop).
   const face = el('span', 'pact-face', '<i class="pf-lamp"></i><b class="pf-word">PACT</b>');
@@ -629,7 +629,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     const power = run.ps.seats[BOT].power!;
     await moment(async () => {
       await stage({
-        mine: false, who: LED.theyUse, power, verdict: power === 'steal' || power === 'wall' ? (use.key && at.board[use.key] ? `${power === 'steal' ? 'TAKES' : 'CRUSHES'} YOUR ${at.board[use.key]!.strength}` : POWER_WORDS[power].staged) : POWER_WORDS[power].staged, good: false,
+        mine: false, who: LED.theyUse, power, verdict: theirUse(power, use.key ? at.board[use.key]?.strength ?? null : null), good: false,
         opening: () => { led(LED.theyUse, 'amber', 1400); snd((so) => so.ritualLock()); },
         landing: () => { led(POWER_WORDS[power].name, 'red', 1600); },
       });
@@ -637,7 +637,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     });
   };
 
-    const helpSeen = () => { try { return localStorage.getItem(HELP_SEEN_KEY) === '1'; } catch { return true; } };
+  const helpSeen = () => { try { return localStorage.getItem(HELP_SEEN_KEY) === '1'; } catch { return true; } };
   const markHelp = () => { try { localStorage.setItem(HELP_SEEN_KEY, '1'); } catch { /* this visit only */ } };
 
   // ---------- the match ----------

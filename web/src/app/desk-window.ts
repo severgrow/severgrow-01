@@ -224,8 +224,8 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
     return slot;
   };
 
-  /** The panes this match offers, asked on every paint: some arrive after the first one (PACT seals
-   *  its pact after the deal, an online duel's chat opens once both players are in). Panes that stay
+  /** The panes this match offers, asked on every paint: some arrive after the first one (PACT lays
+   *  its table after the deal, an online duel's chat opens once both players are in). Panes that stay
    *  keep what they built; a pane that goes lets go; a new one only takes the window if the player
    *  has not picked a pane in this match yet (the opening rule), so nothing is ever yanked away. */
   const offerPanes = () => {

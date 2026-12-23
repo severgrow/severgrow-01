@@ -7,7 +7,7 @@
 // score and whose turn it is stay on the cockpit's LED (its resting face is the score; GROW! / DRAW! /
 // WAIT says the turn), so the window carries what the LED cannot:
 //
-//   PACT    the three pacts on the table and your own (a PACT match only)
+//   PACT    the three powers on the table and your own (a PACT match only)
 //   CHAT    the match's private chat (an online duel only)
 //   PLANET  the world, opened on your land (a build with the Planet)
 //   WORLD   the global chat (a build with the Planet)

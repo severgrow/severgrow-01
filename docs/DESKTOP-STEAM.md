@@ -122,7 +122,7 @@ the browser suites `desktop-input(-ios)`, `match-chat`, `online-presence-journey
   the throw pile's right), 8 px under the header and 8 px above the draw piles at their biggest
   (the Draw step swells them upward) or anything the dock carries above them. Hidden where the band
   is under 180 px. (PACT keeps nothing on the board since 2026-12-19: its key is the cockpit's bulb.)
-- Its keys are tabs (click, the arrow keys, Home / End): **Pacts** in a PACT match (the table, always
+- Its keys are tabs (click, the arrow keys, Home / End): **PACT** in a PACT match (the table, always
   on show, with CALL), **Match chat** in an online duel, **The Planet** (read-only, no drift, zero
   frames at rest) and **Global chat**. It opens on this match's own pane (pacts, else the chat),
   else on the pane the player last chose; a pane that arrives later (the pact is sealed after the

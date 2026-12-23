@@ -77,7 +77,7 @@ stays behind the glass. It replaces the finish wave for a win. A loss keeps the 
 - About 1.7 s in all. One tap or key goes straight to the card, and nothing under it hears the tap.
 - One canvas, painted with pictures the match already holds: no download. It draws only while the land
   spreads; after that it is one still picture, and it leaves with the card.
-- Reduce motion, Speed Off, Effects Low, a PACT reveal: no scene.
+- Reduce motion, Speed Off, Effects Low: no scene.
 - A new tile set needs nothing: it reads the set's ground, its home and its thick sides.
 
 ## Rules it keeps

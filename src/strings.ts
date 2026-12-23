@@ -2115,7 +2115,7 @@ export const HAND_WORDS = Object.freeze({
 export const DESK = Object.freeze({
   window: 'Match window',
   keys: 'Show in the window',
-  pact: 'Pacts',
+  pact: 'PACT',
   chat: 'Match chat',
   planet: 'The Planet',
   world: 'Global chat',
