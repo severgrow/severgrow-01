@@ -722,7 +722,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
         moving: playing || dropping || sprung !== null,
       };
     },
-    endLine: (reason: string): string => { const p = ps(); return p ? endLine(p, HUMAN, reason) : reason; },
+    endLine: (): string => { const p = ps(); return p ? endLine(p, HUMAN) : 'PACT'; },
   };
 }
 

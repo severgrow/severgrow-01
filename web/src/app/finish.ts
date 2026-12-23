@@ -989,7 +989,7 @@ export function mountFinish(app: FinishHooks) {
       $('go-sub').hidden = note === '';
     } else {
       // A practice match: which difficulty it was — never the internal opponent level (owner).
-      $('go-sub').textContent = app.pact?.active() ? 'PACT' : RESULT.practice(currentMatchLabel());
+      $('go-sub').textContent = app.pact?.active() ? app.pact.endLine() : RESULT.practice(currentMatchLabel());
       $('go-sub').hidden = false;
     }
     // What this level was teaching, said back to the player once they have won it: the "you did it,
@@ -1064,7 +1064,7 @@ export function mountFinish(app: FinishHooks) {
     // own log in memory (a PACT match's log starts again at each power, so it has none). There is no stored list offline (owner's decision, 2026-10-25).
     setReplayAvailable(!!app.session && app.session.log.length > 0 && !app.blitzMatch && !app.pact?.active(), !!taughtEarly && !planetCard);
     $('go-share').textContent = RESULT.share;
-    $('go-reason').textContent = taught ? '' : app.pact?.endLine(resultReason(r, HUMAN)) ?? resultReason(r, HUMAN);
+    $('go-reason').textContent = taught ? '' : resultReason(r, HUMAN);
     const tip = taught ? null : (lossTip({ result: r, viewer: HUMAN, history: st.history ?? [], board: st.board, terrain: st.terrain })?.text ?? null);
     paintTip($('go-tip'), tip);
     // The Blitz TEMPO line was removed (owner, 2026-11-13: remove "TEMPO 19.8 s left a turn · fastest
@@ -1086,7 +1086,7 @@ export function mountFinish(app: FinishHooks) {
     // and `go-board` are already settled above, in the header block.
     go.dataset.anatomy = planetCard ? 'planet' : 'classic';
     $('go-result').hidden = !planetCard;
-    const reason = taught ? '' : app.pact?.endLine(resultReason(r, HUMAN)) ?? resultReason(r, HUMAN);
+    const reason = taught ? '' : resultReason(r, HUMAN);
     finishResult = {
       outcome: $('go-title').textContent ?? '',
       score: [r.scores[HUMAN], r.scores[BOT]],

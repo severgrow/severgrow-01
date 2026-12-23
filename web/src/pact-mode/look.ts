@@ -119,17 +119,17 @@ export const stripView = (t: TableFacts): StripView => {
     keys.push({ act: 'help', word: '?', on: true, tone: 'quiet', label: 'What is PACT?' });
     keys.push({ act: 'take', word: 'TAKE', on: !!t.chosen, tone: 'main', label: t.chosen ? `Take ${POWER_WORDS[t.chosen].name.toLowerCase()}` : 'Choose a power, then take it' });
   }
-  if (guessing) keys.push({ act: 'guess', word: 'GUESS', on: !!t.chosen, tone: 'quiet', label: t.chosen ? `Guess ${POWER_WORDS[t.chosen].name.toLowerCase()}: if you are wrong you lose yours` : 'Choose the power they hold, then guess it' });
+  if (guessing) keys.push({ act: 'guess', word: t.armed ? 'SURE?' : 'GUESS', on: !!t.chosen, tone: 'quiet', label: t.chosen ? `Guess ${POWER_WORDS[t.chosen].name.toLowerCase()}: if you are wrong you lose yours` : 'Choose the power they hold, then guess it' });
   if (t.mode === 'look' && t.mine.status === 'held' && t.use !== 'self' && t.use !== 'spent') {
     keys.push({ act: 'use', word: 'USE', on: t.use === '', tone: 'main', label: `Use ${POWER_WORDS[t.mine.power!].name.toLowerCase()}` });
   }
   const name = t.mine.power ? POWER_WORDS[t.mine.power].name : '';
   const lead = picking ? LED.pick : t.mode === 'soon' ? 'ONE IS YOURS SOON' : t.mine.status === 'used' ? `${name} USED` : t.mine.status === 'held' ? `YOU HOLD ${name}` : `YOUR ${name} IS GONE`;
   const news = theirsWords(t);
-  const why = t.use === 'tile' ? 'NO TILE FOR IT NOW' : t.use === 'turn' ? 'USE IT ON YOUR TURN, AFTER THE DRAW' : t.use === 'self' ? 'IT WORKS BY ITSELF' : '';
+  const why = t.use === 'tile' ? 'NO TILE FOR IT NOW' : t.use === 'turn' ? 'AFTER YOU DRAW' : t.use === 'self' ? 'IT WORKS BY ITSELF' : '';
   const sub = picking ? 'IN SECRET. ONE USE.'
     : t.mode === 'soon' ? `YOU PICK ON YOUR TURN ${PACT_CONFIG.pickTurn}`
-      : t.armed ? 'WRONG LOSES YOURS. PRESS AGAIN.' : guessing ? 'WHICH ONE IS THEIRS?' : news || why;
+      : t.armed ? 'WRONG LOSES YOURS.' : guessing ? 'WHICH ONE IS THEIRS?' : news || why;
   return { lead, sub, light, cards, choosing: picking || guessing, keys, closes: !picking };
 };
 
@@ -143,9 +143,8 @@ export const guessWords = (mine: boolean, right: boolean): { who: string; verdic
 
 /** The log's line for a power (the rest of the log speaks the same way). */
 export const usedLine = (mine: boolean, power: PowerId): string => `${mine ? 'You' : 'The opponent'} used ${POWER_WORDS[power].name}`;
-/** The result card's reason, with what they held when it was never shown. */
-export const endLine = (ps: PactState, me: Player, reason: string): string => {
+/** The result card's line under the score, with what they held when it was never shown. */
+export const endLine = (ps: PactState, me: Player): string => {
   const them = ps.seats[me === 0 ? 1 : 0];
-  const secret = them.power && (them.status === 'held' || them.status === 'lost') ? `They held ${POWER_WORDS[them.power].name}.` : '';
-  return secret ? `${reason}${/[.!]$/.test(reason) ? '' : '.'} ${secret}` : reason;
+  return them.power && (them.status === 'held' || them.status === 'lost') ? `PACT \u00b7 THEY HELD ${POWER_WORDS[them.power].name}` : 'PACT';
 };

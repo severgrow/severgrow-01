@@ -52,7 +52,7 @@ describe('my power', () => {
     expect(view(ps).light).toBe('ready');
     const waiting = view(ps, theirTurn(s));
     expect(waiting.keys.find((k) => k.act === 'use')?.on).toBe(false);
-    expect(waiting.sub).toBe('USE IT ON YOUR TURN, AFTER THE DRAW');
+    expect(waiting.sub).toBe('AFTER YOU DRAW');
     expect(waiting.light).toBe('live');
     const none = { ...table(OFFER, 'steal', 'wall') };
     none.seats = [{ ...none.seats[0], guessed: { named: 'hold', right: false } }, none.seats[1]];
@@ -76,8 +76,8 @@ describe('the guess', () => {
   it('takes two presses, and the first says what a wrong one costs', () => {
     expect(view(ps).keys.find((k) => k.act === 'guess')?.on).toBe(false);
     const armed = view(ps, s, { chosen: 'wall', armed: true });
-    expect(armed.keys.find((k) => k.act === 'guess')).toMatchObject({ on: true });
-    expect(armed.sub).toBe('WRONG LOSES YOURS. PRESS AGAIN.');
+    expect(armed.keys.find((k) => k.act === 'guess')).toMatchObject({ on: true, word: 'SURE?' });
+    expect(armed.sub).toBe('WRONG LOSES YOURS.');
   });
   it('is offered only while both powers are there to lose', () => {
     for (const change of [(x: PactState) => { x.seats[0].status = 'used'; }, (x: PactState) => { x.seats[1].status = 'used'; }, (x: PactState) => { x.seats[0].guessed = { named: 'hold', right: false }; }]) {
@@ -113,10 +113,10 @@ describe('the secret', () => {
   });
   it('the result says what they held only when it was never shown', () => {
     const ps = table(OFFER, 'steal', 'wall');
-    expect(endLine(ps, 0, 'More land')).toBe('More land. They held WALL.');
+    expect(endLine(ps, 0)).toBe('PACT · THEY HELD WALL');
     ps.seats[1].status = 'used';
-    expect(endLine(ps, 0, 'More land')).toBe('More land');
-    expect(endLine(table(OFFER, null, null), 0, 'More land')).toBe('More land');
+    expect(endLine(ps, 0)).toBe('PACT');
+    expect(endLine(table(OFFER, null, null), 0)).toBe('PACT');
   });
 });
 

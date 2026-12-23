@@ -48,7 +48,7 @@ surround a home, exactly as a move can.
 ## 5. How a match ends
 
 As in any match: points on the board, or a surrounded home. A power held to the end is worth nothing.
-The result says what they held if it was never shown.
+The finish card says what they held if it was never shown.
 
 ## 6. Kept apart from the game
 
@@ -94,7 +94,7 @@ PACT can be played on futasaku.com/test/ offline. It is not on the live address:
 - **The strip.** Everything PACT asks is asked in one place: a strip over the cockpit with the three
   plates side by side, each a picture, a name and a few words. It stands between the board and the
   hand (`strip-box.ts`), so both stay in view. It asks for the pick (TAKE), the use (USE) and the guess
-  (choose a plate, GUESS, then GUESS again after "WRONG LOSES YOURS"). While it asks for the pick no
+  (choose a plate, press GUESS, and the key asks SURE?). While it asks for the pick no
   move can be made and it cannot be shut; pausing still works.
 - **The plates** are made like the cards beside them and as old (owner, 2026-12-23: "more matt more worn
   off slightly"): warm black, a faded bone print, the paint rubbed off at the corners, each power worn

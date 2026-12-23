@@ -42,8 +42,8 @@ export type PactMode = {
   sync(): void;
   /** A moment at the table is still playing: the finish card waits for it. */
   holdsFinish(): boolean;
-  /** The finish card's reason with what they held; null outside a PACT match. */
-  endLine(reason: string): string | null;
+  /** The finish card's line under the score: PACT, and what they held if it was never shown. */
+  endLine(): string;
   /** The finish card's Try again: another PACT match. */
   again(): void;
   /** Tests (read-only): what the table shows; null outside a PACT match or before the mode loads. */
@@ -154,7 +154,7 @@ export function mountPactMode(hooks: PactHooks): PactMode | null {
     beforeBotStep: () => (current ? load().then((m) => m.beforeBotStep()) : Promise.resolve()),
     sync: () => { if (current) impl?.sync(); },
     holdsFinish: () => !!current && !!impl?.holdsFinish(),
-    endLine: (reason) => (current && impl ? impl.endLine(reason) : null),
+    endLine: () => (current && impl ? impl.endLine() : 'PACT'),
     snapshot: () => (current && impl ? impl.snapshot() : null),
     laid: () => !!current && !!impl?.laid(),
     deskPane: (host) => (current && impl ? impl.deskPane(host) : null),

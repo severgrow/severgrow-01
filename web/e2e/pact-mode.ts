@@ -49,7 +49,7 @@ const WAIT = Number(process.env.PACT_WAIT_MS ?? 30_000);
 const onlySizes = process.env.PACT_SIZES?.split(',');
 const wanted = (list: [number, number][]) => (onlySizes ? list.filter(([w, h]) => onlySizes.includes(`${w}x${h}`)) : list);
 const PREFIX = 'futa05-test:';
-/** Local iteration only: `PACT_ONLY=pick`, `use`, `theirs`, `guess`, `A` or `B` runs that part alone (CI runs everything). */
+/** Local iteration only: `PACT_ONLY=pick`, `use` (PACT_POWER=bridge: that one), `theirs`, `guess`, `A` or `B` runs that part alone (CI runs everything). */
 const only = process.env.PACT_ONLY ?? '';
 mkdirSync(out, { recursive: true });
 
@@ -372,18 +372,21 @@ const noIdleMotion = async (p: Page, when: string) => {
 
 // ---------------------------------------------------------------- 3. my power
 if (part('use')) {
-  const powers: PowerId[] = ios ? ['wall', 'fresh'] : ['wall', 'steal', 'bridge', 'double', 'fresh'];
+  const one = process.env.PACT_POWER as PowerId | undefined;
+  const powers: PowerId[] = one ? [one] : ios ? ['wall', 'fresh'] : ['wall', 'steal', 'bridge', 'double', 'fresh'];
   for (const power of powers) {
     const from = find(`my ${power}`, 41, power, (h, at) => h.k === 'mine' && at.state.phase === 'ACT' && canUse(at.ps, at.state, 0) && at.ps.seats[1].power !== 'hold');
     for (const [w, h] of wanted(power === 'wall' ? few : [[390, 844]])) {
       const at = `${power} ${w}x${h}`;
       const { ctx, p } = await openAt(from, w, h);
       await settled(p);
+      // the page may move on to the throw by itself when nothing else can grow: start from what it shows
+      const start = (await state(p))!;
       assert.equal(await p.getAttribute(KEY, 'data-pact'), 'ready', `${at}: the key is green while it can be used`);
       const root = await openStrip(p);
       await stripReads(p, root, from.ps.offer, at);
       await press(p, act(root, 'use'));
-      const targets = targetsOf(from.state, 0, power);
+      const targets = targetsOf(start, 0, power);
       let key: string | null = null;
       if (targets.length) {
         await p.waitForSelector('.pact-aim [data-key]', { state: 'attached', timeout: WAIT });
@@ -400,7 +403,7 @@ if (part('use')) {
         const other = Object.keys(from.state.board).find((k) => from.state.board[k]?.root && from.state.board[k]!.owner === 0)!;
         await p.locator(`#board .hex-cell[data-key="${other}"] > path.hex`).first().click({ force: true });
         assert.deepEqual((await snapshot(p))!.aim, [], `${at}: a tap elsewhere lets go`);
-        assert.deepEqual(tableau((await state(p))!), tableau(from.state), `${at}: no move was made`);
+        assert.deepEqual(tableau((await state(p))!), tableau(start), `${at}: no move was made`);
         await press(p, act(await openStrip(p), 'use'));
         await p.waitForSelector('.pact-aim [data-key]', { state: 'attached', timeout: WAIT });
         key = targets.find((k) => from.state.board[k]) ?? targets[0]!;
@@ -413,13 +416,13 @@ if (part('use')) {
       }
       await p.waitForFunction(`window.__severgrow.pact()?.mine.status === 'used'`, undefined, { timeout: WAIT });
       await settled(p);
-      const want = usePower(from.ps, from.state, 0, key);
+      const want = usePower(from.ps, start, 0, key);
       const st = (await state(p))!;
       assert.deepEqual(tableau(st), tableau(want.state), `${at}: the match stands exactly as the rules say`);
       const rocks = Object.keys(want.state.terrain).filter((k) => want.state.terrain[k] === 'rock').sort();
       assert.deepEqual(await drawn(p), rocks, `${at}: the board draws the rocks there are`);
       assert.equal(await p.getAttribute(KEY, 'data-pact'), 'spent', `${at}: the key goes dim`);
-      assert.ok(!(await p.evaluate(`(() => { const u = document.getElementById('undo-button') ?? document.querySelector('[data-undo]'); return !!u && !u.disabled && u.getClientRects().length > 0; })()`)), `${at}: it cannot be taken back`);
+      assert.ok(await p.evaluate(`(() => { const u = document.getElementById('tool-undo'); return u.hidden || u.disabled; })()`), `${at}: it cannot be taken back`);
       await p.screenshot({ path: `${out}/${tag}-used-${power}-${w}x${h}.png` });
       // a reload brings back the very same position and table
       await p.reload();
@@ -546,9 +549,10 @@ for (const plan of PLANS.filter((x) => part(x.label))) {
   const [you, them] = st.result!.scores;
   await p.waitForFunction(`(() => { const s = document.querySelector('#go-score'); return s?.querySelector('.you')?.textContent?.trim() === '${you}' && s?.querySelector('.bot')?.textContent?.trim() === '${them}'; })()`, undefined, { timeout: WAIT })
     .catch(async () => assert.fail(`${plan.label}: the score is the board's (${you}–${them}), got "${await p.locator('#go-score').innerText()}"`));
-  assert.equal((await p.locator('#go-sub').innerText()).trim(), 'PACT', 'the finish card names PACT');
-  const theirs = (await storedRun(p))?.ps.seats[1];
-  if (theirs?.power && (theirs.status === 'held' || theirs.status === 'lost')) assert.ok((await p.locator('#gameover').innerText()).includes(`They held ${POWER_WORDS[theirs.power].name}.`), `${plan.label}: the result says what they held`);
+  const theirs = (await storedRun(p))!.ps.seats[1];
+  const secret = theirs.power && (theirs.status === 'held' || theirs.status === 'lost') ? ` · THEY HELD ${POWER_WORDS[theirs.power].name}` : '';
+  assert.equal((await p.locator('#go-sub').innerText()).trim(), `PACT${secret}`, `${plan.label}: the finish card names PACT, and what they held if it was never shown`);
+  assert.ok(!(await p.getByText('WATCH REPLAY').isVisible()), `${plan.label}: a PACT match offers no replay`);
   const motion = await p.evaluate('window.__pactMotion') as { moves: number; fades: number };
   if (plan.reduce) {
     assert.equal(motion.moves, 0, `${plan.label}: with Reduce motion nothing in PACT moves`);
