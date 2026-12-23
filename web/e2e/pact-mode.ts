@@ -178,7 +178,7 @@ if (!only) console.log(`${tag}: the key — locked before level 20, open after`)
 type R = { l: number; t: number; r: number; b: number; w: number; h: number };
 type Seen = {
   vw: number; vh: number; strip: R; brand: R | null; board: number; hand: { top: number; dim: number; shown: boolean; hit: boolean }[];
-  cards: { id: string; name: string; does: string; pic: number; cut: string[]; r: R; hit: boolean }[];
+  cards: { id: string; name: string; does: string; pic: number; over: number; up: number; cut: string[]; r: R; hit: boolean }[];
   keys: { act: string; r: R; hit: boolean; cut: boolean }[]; lead: string; sub: string; headClash: boolean; onBoard: string[];
 };
 /** Everything a player reads the pick from, measured on the page. */
@@ -196,7 +196,7 @@ const look = (p: Page, root: string) => p.evaluate(`(() => {
     board: Math.max(...[...document.querySelectorAll('#board .hex-cell > path.hex')].map((h) => h.getBoundingClientRect().bottom)),
     hand: [...document.querySelectorAll('#hand .card')].map((c) => { const s = getComputedStyle(c); return { top: c.getBoundingClientRect().top, dim: Number(s.opacity), shown: s.filter === 'none', hit: hit(c, 0.35) }; }),
     cards: [...root.querySelectorAll('.ps-card')].map((c) => ({
-      id: c.dataset.pact, name: c.querySelector('.ps-name').textContent, does: c.querySelector('.ps-does').textContent,
+      id: c.dataset.pact, name: c.querySelector('.ps-name').textContent, over: c.querySelector('.pact-pic').getBoundingClientRect().bottom - c.querySelector('.ps-name').getBoundingClientRect().top, up: c.getBoundingClientRect().top - c.querySelector('.pact-pic').getBoundingClientRect().top, does: c.querySelector('.ps-does').textContent,
       pic: c.querySelectorAll('.pact-pic :is(path, circle, rect)').length, r: r(c), hit: hit(c, 0.5),
       cut: ['.ps-name', '.ps-does', '.ps-tag'].filter((s) => { const e = c.querySelector(s); if (!e) return false; const b = e.getBoundingClientRect(); const o = c.getBoundingClientRect(); return cut(e) || b.right > o.right + 0.5 || b.left < o.left - 0.5 || b.bottom > o.bottom + 0.5; }),
     })),
@@ -219,6 +219,7 @@ const stripReads = async (p: Page, root: string, offer: readonly string[], when:
     assert.equal(c.name, def.name, `${when}: ${c.id} by name`);
     assert.equal(c.does, def.does, `${when}: ${c.id} in a few words`);
     assert.ok(c.pic >= 2, `${when}: ${c.id} has its picture`);
+    assert.ok(c.over <= 2.5 && c.up <= 0, `${when}: ${c.id}'s picture stays inside its card, clear of the name (${c.over.toFixed(1)}, ${c.up.toFixed(1)})`);
     assert.deepEqual(c.cut, [], `${when}: nothing on ${c.id}'s card is cut`);
     assert.ok(c.hit, `${when}: nothing covers ${c.id}'s card`);
     assert.ok(c.r.w >= 43.5 && c.r.h >= 43.5, `${when}: ${c.id} is a 44px target (${c.r.w.toFixed(1)}x${c.r.h.toFixed(1)})`);

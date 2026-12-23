@@ -141,7 +141,7 @@ html[data-pact-ask] #hand.hand.waiting .card { opacity: 1 !important; filter: no
   grid-template-rows: minmax(0, 1fr) auto auto;
   justify-items: center;
   align-content: center;
-  row-gap: 3px;
+  row-gap: 2px;
   min-width: 0;
   min-height: 0;
   margin: 0;
@@ -188,10 +188,13 @@ button.ps-card { cursor: pointer; }
 .ps-card[data-pact='hold'] { --pp-wear: 121px 92px; }
 .ps-card[data-pact='fresh'] { --pp-wear: 66px 133px; }
 .ps-card > :is(.ps-name, .ps-does, .ps-lamp, .ps-tag) { z-index: 2; }
-.ps-card .pact-pic { align-self: center; width: 100%; height: 100%; max-height: 60px; min-height: 0; opacity: .9; }
-.ps-name { font: 600 14px/1 var(--font-display, 'Besley', Georgia, serif); letter-spacing: .01em; text-transform: lowercase; }
+/* the picture fills what the words leave and no more: out of the flow in its own row, because the iPhone
+   engine gives a drawing its full height there and it ran into the name on the smallest phone */
+.ps-card .pact-pic { grid-area: 1 / 1 / 2 / 2; position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; max-height: 60px; opacity: .9; }
+/* (the line is as tall as the face needs; the margins take back what is empty in it) */
+.ps-name { grid-row: 2; font: 600 14px/1.5 var(--font-display, 'Besley', Georgia, serif); letter-spacing: .01em; text-transform: lowercase; margin: -.14em 0 -.16em; }
 .ps-name::first-letter { text-transform: uppercase; }
-.ps-does { font-size: 9.5px; line-height: 1.15; letter-spacing: .02em; min-height: 2.3em; display: grid; align-items: center; text-wrap: balance; color: #d9d2c4; }
+.ps-does { grid-row: 3; font-size: 9.5px; line-height: 1.15; letter-spacing: .02em; min-height: 2.3em; display: grid; align-items: center; text-wrap: balance; color: #d9d2c4; }
 /* whose it is, once the table knows */
 .ps-card > .ps-tag { position: absolute; top: 6px; left: 7px; font-size: 8px; font-weight: 700; line-height: 1; letter-spacing: .08em; color: #ffc36a; white-space: nowrap; }
 /* the lamp in the corner is lit on your own power, in its own light */
