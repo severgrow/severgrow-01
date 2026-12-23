@@ -38,6 +38,8 @@ import { find, storageOf } from './helpers/pact-positions.js';
 import type { Position } from './helpers/pact-positions.js';
 import { canGuess, canUse, targetsOf, usePower } from '../../src/pact/index.js';
 import type { PowerId } from '../../src/pact/index.js';
+import { legalActions, viewFor } from '../../src/engine/index.js';
+import { skipPlan } from '../src/logic/emptyturn.js';
 import { POWER_WORDS } from '../src/pact-mode/look.js';
 
 const ios = process.env.PACT_WEBKIT === '1';
@@ -381,7 +383,13 @@ if (part('use')) {
       const at = `${power} ${w}x${h}`;
       const { ctx, p } = await openAt(from, w, h);
       await settled(p);
-      // the page may move on to the throw by itself when nothing else can grow: start from what it shows
+      // When nothing can grow the page moves on to the throw by itself, 250 ms after it settles: wait for
+      // that move when the game's own rule says it comes, then start from what the page shows.
+      const shown = (await state(p))!;
+      if (shown.phase === 'ACT' && skipPlan(legalActions(viewFor(shown, 0)), shown.hands[0].length, true).kind === 'auto') {
+        await p.waitForFunction(`window.__severgrow.state().phase === 'DISCARD'`, undefined, { timeout: WAIT });
+        await settled(p);
+      }
       const start = (await state(p))!;
       assert.equal(await p.getAttribute(KEY, 'data-pact'), 'ready', `${at}: the key is green while it can be used`);
       const root = await openStrip(p);

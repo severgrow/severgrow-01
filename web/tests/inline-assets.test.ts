@@ -19,7 +19,7 @@ describe('which pictures the build may bake into code', () => {
     }
   });
   it('nor the thick board\'s pieces, nor the cards\' foil', () => {
-    for (const file of [['depth', 'block.webp'], ['land', 'ash-0.webp'], ['card-foil', 'bomb.webp']] as const)
+    for (const file of [['depth', 'block.webp'], ['card-foil', 'bomb.webp']] as const)
       for (const channel of ['futa04', 'futa05']) expect(inlineAsset(at('assets', ...file), channel), file[1]).toBe(false);
   });
   it('the rules that were already there: brand marks never, fonts never on the live game', () => {

@@ -3704,3 +3704,17 @@ The `descent` suite failed once on GitHub at 1440x900: "the board is fully lit b
 The machine was starved, the landing's own 4 s limit let go while the board was still fading in, and the board
 stayed at opacity 0. `descent/mount.ts` now ends the fade at once when it lets go, so a slow machine sees the
 board late and lit, never dark. The check was not changed.
+
+`pact-mode` failed at "bridge 390x844: no move was made" (GitHub once, here twice of three): the suite read its
+start inside the 250 ms before the page's automatic step to the throw. The suite now waits for that step when the
+game's own rule (`skipPlan`) says it is coming. The game did what it should.
+
+## 2026-12-23: tiles laid beside each other, powers as cards, a slighter lamp (test path only, measured)
+
+`motion-cost` at `/test/`, 390x844, CPU x4, before (c801ba27) | after (ae84f7d9), three runs turn about, main-thread ms:
+Blast 1675-1758 | 1705-1822, Bomb 1812-1942 | 1875-1922, huge Cut 2211-2429 | 2255-2380, Bloom 1006-1085 |
+998-1026, finish 4628-4779 | 4563-4869. Level. One more small picture lies on each tile; it is still.
+`performance-lifecycle` at `/test/`, 390, CPU x4, one 3 s sample a side: resting board 12.7 | 8.5 ms/s, 0 frames
+in both; Planet at rest 11.5 | 7.6, 0 frames; menu asleep 6.4 | 4.4; hidden 80 | 72; drag 877 | 871. The 1440
+half was cut off by the time limit here; GitHub's own lifecycle check at both sizes passed.
+Downloads: the repainted grounds are gone (each skin loads its own tiles again) and one 5.3 kB edge is shared by all.
