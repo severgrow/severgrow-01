@@ -81,6 +81,7 @@ def hex_depth(x, y):
 M = round(38 * U)                                   # half the window a tile is handled in
 GY, GX = np.mgrid[-M:M, -M:M]
 DEPTH_IN = hex_depth((GX + .5) / U, (GY + .5) / U)
+CORNER = (DEPTH_IN < 0) & (np.abs(GX) > (S - 3) * U) & (np.abs(GY) < 6 * U)      # past a side corner: nobody's
 
 
 def tile(name):
@@ -287,7 +288,7 @@ def build(name, preview=None):
     known = depth > BAND.get(name, 2.0)
     for i, art in enumerate(tiles):                   # what rises over its edge: blades, foam, petals, with their roots
         at = window(i)
-        spill = (DEPTH_IN < 0) & (art[..., 3] > .5)
+        spill = (DEPTH_IN < 0) & (art[..., 3] > .5) & ~CORNER
         if name in FRINGE: spill &= nd.binary_dilation(things_on(art, name, place[i] + 1), iterations=6)
         lab, n = nd.label(spill)
         big = np.isin(lab, 1 + np.nonzero(nd.sum(spill, lab, np.arange(1, n + 1)) > 60)[0]) if n else spill
@@ -349,7 +350,7 @@ def build(name, preview=None):
         at = window(i)
         rgb = own(i)
         ground = np.clip((DEPTH_IN + OVER) * U + .5, 0, 1)
-        over = np.where(spills[i] | (nd.maximum_filter(spills[i], 3) & (DEPTH_IN < -.6)), art[..., 3], 0)
+        over = np.where(spills[i] | (nd.maximum_filter(spills[i], 3) & (DEPTH_IN < -.6)) & ~CORNER, art[..., 3], 0)
         a = np.maximum(ground, over)
         if name in FRINGE:
             # the blades of the healed land that start inside this tile and reach past its upper sides
@@ -368,6 +369,7 @@ def build(name, preview=None):
         if rim.sum() > 200:
             off = np.abs(rgb - whole[at])[rim].mean()
             assert off < .02, f"{name}-0{place[i] + 1}: sliced along its top edge ({off:.3f})"
+        assert (a[CORNER & (DEPTH_IN < -1)] < .3).all(), f"{name}-0{place[i] + 1}: something stands past its side corner"
         ys, xs = np.nonzero(a > .02)
         y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         im = Image.fromarray((np.dstack([rgb, a])[y0:y1, x0:x1] * 255 + .5).astype(np.uint8), "RGBA")

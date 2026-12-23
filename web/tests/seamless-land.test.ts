@@ -58,6 +58,12 @@ describe('the pictures', () => {
     }
   });
 
+  // Five Toxic tiles once carried a dark fishtail past the right corner: a sliver of the next tile on the
+  // painted sheet (2026-12-23). What rises, rises over the upper sides; the side corners are the hex's own.
+  it.each(TERRITORY_IDS)('%s never stands out past its side corners', (id) => {
+    for (const t of landTiles(id)) { expect(t.x).toBeGreaterThan(-S - 0.9); expect(t.x + t.w).toBeLessThan(S + 0.9); }
+  });
+
   it('weigh no more than the tiles they stand in for', () => {
     const size = (path: string) => (existsSync(path) ? statSync(path).size : 0);
     let land = 0, old = 0;
