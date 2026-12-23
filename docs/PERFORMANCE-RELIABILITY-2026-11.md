@@ -3697,3 +3697,10 @@ with the pick and the aim added):
 Nothing of PACT's own is animating in any of them (the points PACT read 2 and 0, 1 and 0). A PACT match now
 fetches 23.7 kB packed (script 12.5, styles 4.7, the plates' wear 6.5) where it fetched 34.4; the script every
 visit loads grew by 0.3 kB. An ordinary match fetches none of it.
+
+## 2026-12-23: the board could stay dark after the landing (found by the checks, fixed in the game)
+
+The `descent` suite failed once on GitHub at 1440x900: "the board is fully lit before anything else is built".
+The machine was starved, the landing's own 4 s limit let go while the board was still fading in, and the board
+stayed at opacity 0. `descent/mount.ts` now ends the fade at once when it lets go, so a slow machine sees the
+board late and lit, never dark. The check was not changed.

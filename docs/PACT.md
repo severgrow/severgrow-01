@@ -130,10 +130,11 @@ PACT can be played on futasaku.com/test/ offline. It is not on the live address:
   hand (`strip-box.ts`), so both stay in view. It asks for the pick (TAKE), the use (USE) and the guess
   (choose a plate, press GUESS, and the key asks SURE?). While it asks for the pick no
   move can be made and it cannot be shut; pausing still works.
-- **The plates** are made like the cards beside them and as old (owner, 2026-12-23: "more matt more worn
-  off slightly"): warm black, a faded bone print, the paint rubbed off at the corners, each power worn
-  in its own places. A used plate has its print nearly rubbed off. The wear is two still pictures
-  (`scripts/build-plate-wear.py`), 8 kB, fetched with the mode.
+- **A power is a card** (owner, 2026-12-23: "make the texture very close to cards. do same frames as
+  well"): the game's own blank card for paper and frame (`cards/back-frame.webp`, cut in nine, already
+  fetched), the hand's thickness and lamp, the name in the face of the card numbers. Each power is
+  handled a little in its own places, never on the rim or the words. A used one has its print nearly
+  rubbed off. That wear is one still picture (`scripts/build-plate-wear.py`), 6 kB, fetched with the mode.
 - **Taking one** drops the plate into the PACT key, and the key's lamp lights as it lands.
 - **The PACT key** sits in the cockpit bulb's seat (owner, 2026-12-19) and opens the strip. Its lamp
   shows your own power: out before the pick, ivory while you hold it, green when you can use it now,

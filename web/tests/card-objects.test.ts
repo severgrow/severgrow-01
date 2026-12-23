@@ -37,6 +37,12 @@ describe('the light on the cards', () => {
     const o = { beta: 12, gamma: -7 };
     expect([leanOf(o, 0), leanOf(o, 90), leanOf(o, 270)]).toEqual([-7, 12, -12]);
   });
+  it('is a slight light: it never washes the print (owner, 2026-12-23: "maybe too strong? ... more subtle a bit")', () => {
+    const css = readFileSync(new URL('../src/card-objects/card-objects.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const light = (sel: string) => Math.max(...[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, x]) => x!.includes(sel)).flatMap(([, , body]) => [...body!.matchAll(/rgb\(255 2\d\d 2\d\d \/ ([\d.]+)\)/g)].map((m) => Number(m[1]))));
+    expect(light('.card-light')).toBeLessThanOrEqual(0.28);
+    expect(light('.card-foil')).toBeLessThanOrEqual(0.42);
+  });
   it('a card in shade stays solid', () => {
     const css = readFileSync(new URL('../src/card-objects/card-objects.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {

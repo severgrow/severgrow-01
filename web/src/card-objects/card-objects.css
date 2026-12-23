@@ -4,8 +4,8 @@ html.card-objects #hand .card > .card-light {
   /* one lamp over the hand (its place on THIS card: plan.ts lightOn), then this card's own bow, then
      the near edge turning away from it */
   background:
-    radial-gradient(ellipse 330% 232% at var(--at-x, 50%) var(--at-y, -70%), rgb(255 240 212 / .24), rgb(255 240 212 / .115) 42%, rgb(255 240 212 / .03) 62%, rgb(0 0 0 / .1) 78%, rgb(0 0 0 / .4) 116%),
-    linear-gradient(var(--lean, 97deg), rgb(0 0 0 / calc(.15 * var(--bow, 1))), rgb(255 246 228 / calc(.075 * var(--bow, 1))) var(--crest, 40%), rgb(0 0 0 / calc(.2 * var(--bow, 1)))),
+    radial-gradient(ellipse 330% 232% at var(--at-x, 50%) var(--at-y, -70%), rgb(255 240 212 / .15), rgb(255 240 212 / .075) 42%, rgb(255 240 212 / .02) 62%, rgb(0 0 0 / .08) 78%, rgb(0 0 0 / .34) 116%),
+    linear-gradient(var(--lean, 97deg), rgb(0 0 0 / calc(.15 * var(--bow, 1))), rgb(255 246 228 / calc(.045 * var(--bow, 1))) var(--crest, 40%), rgb(0 0 0 / calc(.2 * var(--bow, 1)))),
     linear-gradient(180deg, transparent 72%, rgb(0 0 0 / .18));
   background-color: rgb(13 14 15 / 0);
   transition: background-color .16s ease;
@@ -15,14 +15,19 @@ html.card-objects #hand .card > .card-light {
 /* picked up, it bows a little more and stands clear of the hand */
 html.card-objects #hand .card.lifted > .card-light {
   background:
-    radial-gradient(ellipse 330% 232% at var(--at-x, 50%) var(--at-y, -70%), rgb(255 240 212 / .42), rgb(255 240 212 / .2) 44%, rgb(255 240 212 / .05) 66%, rgb(0 0 0 / .1) 84%, rgb(0 0 0 / .4) 124%),
-    linear-gradient(var(--lean, 97deg), rgb(0 0 0 / calc(.2 * var(--bow, 1))), rgb(255 246 228 / calc(.11 * var(--bow, 1))) var(--crest, 40%), rgb(0 0 0 / calc(.28 * var(--bow, 1)))),
+    radial-gradient(ellipse 330% 232% at var(--at-x, 50%) var(--at-y, -70%), rgb(255 240 212 / .27), rgb(255 240 212 / .13) 44%, rgb(255 240 212 / .035) 66%, rgb(0 0 0 / .1) 84%, rgb(0 0 0 / .4) 124%),
+    linear-gradient(var(--lean, 97deg), rgb(0 0 0 / calc(.2 * var(--bow, 1))), rgb(255 246 228 / calc(.07 * var(--bow, 1))) var(--crest, 40%), rgb(0 0 0 / calc(.28 * var(--bow, 1)))),
     linear-gradient(180deg, transparent 66%, rgb(0 0 0 / .24));
+}
+/* THE GLOW OF A CARD YOU CAN GROW, a third quieter than the cockpit's own (player/smart-cockpit-2.css): the
+   lamp already shows the hand (owner, 2026-12-23: "the light on cards is great, but maybe too strong?"). */
+html.card-objects.futa04-information[data-step='grow'] #hand:not(.waiting) .card.playable:not(.dim):not(.futa04-bloom-pick):not(.coach-glow) {
+  box-shadow: 0 0 5px color-mix(in srgb, var(--fa-light, #f2ede4) 44%, transparent), 0 0 14px 2px color-mix(in srgb, var(--fa-light, #f2ede4) 25%, transparent), 0 0 24px 5px color-mix(in srgb, var(--fa-light, #f2ede4) 9%, transparent), 0 5px 14px rgb(3 8 6 / .42);
 }
 /* THE FOIL. Only the printed ink shines (the mask), and only where the light lies. */
 .card-foil {
   position: absolute; inset: 0; border-radius: var(--card-r); pointer-events: none;
-  background: linear-gradient(105deg, rgb(255 247 228 / 0) 30%, rgb(255 247 228 / .13) 42%, rgb(255 247 228 / .2) 47%, rgb(255 251 242 / .62) 49.4%, rgb(255 251 242 / .62) 50.4%, rgb(255 247 228 / .2) 53%, rgb(255 247 228 / .1) 58%, rgb(255 247 228 / 0) 70%) 50% 0 / 300% 100% no-repeat;
+  background: linear-gradient(105deg, rgb(255 247 228 / 0) 30%, rgb(255 247 228 / .09) 42%, rgb(255 247 228 / .14) 47%, rgb(255 251 242 / .4) 49.4%, rgb(255 251 242 / .4) 50.4%, rgb(255 247 228 / .14) 53%, rgb(255 247 228 / .07) 58%, rgb(255 247 228 / 0) 70%) 50% 0 / 300% 100% no-repeat;
   transition: background-position .14s linear, opacity .16s ease;
 }
 html.card-objects.reduce-motion .card-foil { transition: none; }

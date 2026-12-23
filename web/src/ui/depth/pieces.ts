@@ -26,6 +26,8 @@ const piece = (name: DepthName): DepthPiece => ({ ...DEPTH_PLACES[name], name, u
 
 /** The three faces of a tile that look at the player, with its shadow on the ground. */
 export const wallOf = (set: TerritoryId): DepthPiece => piece(`wall-${set}`);
+/** The edge every tile wears over its own painting, whatever the set (scripts/build-depth.py `lip`). */
+export const lipPiece = (): DepthPiece => piece('lip');
 /** The board's own near edge. */
 export const slabPiece = (): DepthPiece => piece('block');
 /** A sculpted rock for one of the five painted ones (0..4). */
@@ -38,7 +40,7 @@ export const homeSpill = (set: TerritoryId): string => HOME_SPILLS[set] ?? '';
 
 /** Every sculpted picture a board of these two sets draws. */
 export const depthUrls = (sets: readonly TerritoryId[]): string[] => [
-  ...new Set([...sets.flatMap((s) => [wallOf(s).url, homePiece(s).url]), ...[0, 1, 2, 3, 4].map((i) => rockPiece(i).url), slabPiece().url]),
+  ...new Set([...sets.flatMap((s) => [wallOf(s).url, homePiece(s).url]), ...[0, 1, 2, 3, 4].map((i) => rockPiece(i).url), slabPiece().url, lipPiece().url]),
 ];
 
 /** The sides of a hex that look at the player. */

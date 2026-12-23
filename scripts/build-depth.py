@@ -5,6 +5,7 @@ Usage: python3 scripts/build-depth.py [--preview FILE]      (needs numpy, Pillow
 
 Sources: web/src/assets/forest-ash/sharp/*.webp (this repo's own cut of the painted sheets)
 Outputs: web/src/assets/depth/wall-<set>.webp   the three faces of a tile that look at the player
+         web/src/assets/depth/lip.webp          the edge every tile of every set wears
          web/src/assets/depth/rock-0N.webp      the rocks, each stone with its own bulk
          web/src/assets/depth/home-<set>.webp   the homes: what stands is cut free of its ground and
                                                 stands on a tile of its own set; what sinks (the
@@ -415,6 +416,30 @@ def sinking(name):
     return c, out, oa
 
 
+def lip():
+    """ONE FOOT FOR EVERY TILE OF EVERY SET (owner, 2026-12-23: "the feeling of separate tiles without fake
+    blur"). Each tile keeps its own painting, whole and untouched, and lies a hair over the one behind it:
+    a short shade along the three sides that look at the player, where the next tile's edge rests, and a
+    breath of light along the three that face the lamp. It knows nothing of the painting under it, so a new
+    set needs nothing made for it."""
+    c = Canvas(-S, -S, S, S)
+    x, y = c.grid()
+    n = [(math.cos(math.radians(d)), math.sin(math.radians(d))) for d in range(30, 390, 60)]
+    d = [S * SQ3 / 2 - (x * a + y * b) for a, b in n]
+    near, far = np.minimum.reduce(d[:3]), np.minimum.reduce(d[3:])
+    shade = .40 * np.exp(-np.clip(near, 0, None) / .9) + .20 * np.exp(-np.clip(near, 0, None) / 3.2)
+    shine = .15 * np.exp(-np.clip(far, 0, None) / .8)
+    a = 1 - (1 - shade) * (1 - shine)
+    rgb = np.array([1, .95, .84]) * (shine / np.maximum(a, 1e-6))[..., None]
+    inside = c.poly([(S * math.cos(math.radians(k * 60)), S * math.sin(math.radians(k * 60))) for k in range(6)])
+    a = np.where(a < .014, 0, a) * inside
+    look = lambda deg, deep: a[round((S * SQ3 / 2 - deep) * math.sin(math.radians(deg)) * U + S * U), round((S * SQ3 / 2 - deep) * math.cos(math.radians(deg)) * U + S * U)]
+    foot, foot_in, top, middle = look(90, .6), look(90, 5), look(270, .6), a[round(S * U), round(S * U)]
+    # a soft shade, never a line; a breath of light; nothing near the number
+    assert .25 < foot < .5 and foot_in < .1 and top < .18 and middle == 0, (foot, foot_in, top, middle)
+    return c, rgb, a
+
+
 # ------------------------------------------------------------------ writing
 
 def save(name, c, rgb, a, quality=86):
@@ -457,6 +482,7 @@ def main():
         place[f"wall-{s}"], pics[f"wall-{s}"] = save(f"wall-{s}", *wall(s, 100 + i * 20))
         place[f"home-{s}"], pics[f"home-{s}"] = save(f"home-{s}", *(standing if HOME[s] in STANDS else sinking)(s))
     place["block"], pics["block"] = save("block", *wall("board", 400, SLAB))
+    place["lip"], pics["lip"] = save("lip", *lip())
     spills = {s: outline(f"home-{s}", place[f"home-{s}"], pics[f"home-{s}"]) for s in SETS if HOME[s] != "whirlpool"}
     for i in range(1, 6):
         place[f"rock-0{i}"], pics[f"rock-0{i}"] = save(f"rock-0{i}", *rock(i))

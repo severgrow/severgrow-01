@@ -653,13 +653,13 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
 - **The turn light is part of the board, not a line round it.** One strip is set into the slab's own
   side where it faces the player, and the same light glows softly round the back. No outline is drawn
   on the ground (`web/src/ui/depth/edge-light.ts`).
-- **One land per set.** A set's nine painted tiles are one repeating painting: a tile's picture comes
-  from where it lies on the screen (`landPlace`), so grass, lava and foam run on from tile to tile. **No
-  line lies between two tiles of one land and no dark outline runs round it** (owner, 22 December:
-  "connected with no visible line between"): the numbers count the tiles, and a land ends in its own
-  thickness. The same on the board, in the win scene, in replays and in clips. A tile and its neighbour are never the same picture, and what
-  stands on a tile (a flower, a skull) is drawn whole by that tile only. The pictures are made offline
-  (`scripts/build-land.py`): joining costs nothing while the game runs. A new set runs through it.
+- **Every tile is its own piece, laid beside the next** (owner, 23 December: "leave the feeling of
+  separate tiles without fake blur"). This replaces the one repainted land per set of 22 December, which
+  looked smeared, on Sand most of all. A tile shows its own painting, whole and untouched. One small
+  picture shared by every set lies on every tile (`lip`, made by `scripts/build-depth.py`): a soft shade
+  along the foot, where the next tile lies over it, and a breath of the lamp along the top. No drawn
+  line, no gap, no blur, no outline round a territory. **A new set needs nothing made for its joins.**
+  Two neighbours never show the same picture. The same on the board, in replays, clips and the win scene.
 
 ## Cards are objects (owner, 2026-12-22)
 
@@ -678,11 +678,11 @@ Player-facing punctuation: use a plain hyphen, never an em dash. Preserve text s
 The owner: "the light on cards in hand looks unnatural if it's the same on each card", "make the whole
 screen look organic natural alive but calm", "the black thin frames around tiles now look off".
 
-- **No line between tiles.** One land per skin, no outline round a territory at /test/. A prop painted on
-  a tile (a flower, a pebble, a wave's crest) may cross an edge or stay inside it, and is never sliced
-  by it (`scripts/build-land.py`).
+- **No drawn line between tiles** and no outline round a territory at /test/: a soft shade where one tile
+  meets the next is all (see "Every tile is its own piece" above).
 - **One lamp over the hand** (`card-objects/plan.ts`). Each card is lit by where it lies under that lamp,
-  so no two are lit alike and nothing moves at rest. The thrown pile lies as it fell.
+  so no two are lit alike and nothing moves at rest. The lamp is slight: it never washes the print (owner,
+  2026-12-23: "maybe too strong? ... more subtle a bit"), and the glow of a card you can grow stays under it. The thrown pile lies as it fell.
 - **The hand opens for a picked card**: its two neighbours give way 5px, nobody else moves.
 - **Small life, never a loop** (`calm/`): each touch of life happens once, because a turn began or a
   heavy blow landed, shares the 60-particle budget, and rests. Off with Reduce motion or low effects.

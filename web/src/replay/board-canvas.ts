@@ -25,7 +25,7 @@ import { getOrient, toScreen } from '../logic/orient.js';
 import { centerOf, S } from '../ui/geom.js';
 import { GOLD_FRAME_ATLAS, goldFrameCrop, goldFrameKeys } from '../ui/goldframes.js';
 import { goldFrameFit, goldFrameSize } from '../ui/goldframe-geometry.js';
-import { DEPTH_ON, NEAR_SIDES, SLAB, depthUrls, faceCorners, homePiece, rockPiece, slabPiece, wallOf } from '../ui/depth/pieces.js';
+import { DEPTH_ON, NEAR_SIDES, SLAB, depthUrls, faceCorners, homePiece, lipPiece, rockPiece, slabPiece, wallOf } from '../ui/depth/pieces.js';
 import { ROCK_ART_SCALE, faBaseColour, faGoldLooks, faSetUrls, faSides, goldLookId, faRockSprite, faTileSprite, faVariants } from '../ui/forestAsh.js';
 import type { FaSprite, FaVariants, GoldLook } from '../ui/forestAsh.js';
 import { SEED_STONE_ATLAS, STONE_CONTACT, seedStoneCrop } from '../ui/seedstone.js';
@@ -513,6 +513,7 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
     g.fill();
     g.restore();
     sprite(cell, faTileSprite(fa, cell.key, cell.owner, false));
+    if (DEPTH_ON) sprite(cell, lipPiece());
     if (cell.strength > 0 && !cell.root) {
       if (atlas) {
         // The same carved counter the board places, cropped from the same atlas, at the board's

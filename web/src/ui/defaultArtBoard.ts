@@ -30,7 +30,7 @@ import { ROCK_ART_SCALE, FA_ALL_URLS, FA_ROCKS, faBaseColour, faGroundUrl, faRoc
 import type { FaSprite, FaVariants } from './forestAsh.js';
 import type { TerritoryId } from './forestAsh.js';
 import { warmBoardArt } from './art-warm.js';
-import { DEPTH_ON, NEAR_SIDES, depthUrls, facePath, homePiece, homeSpill, homeStands, rockPiece, slabPiece, wallOf } from './depth/pieces.js';
+import { DEPTH_ON, NEAR_SIDES, depthUrls, facePath, homePiece, homeSpill, homeStands, lipPiece, rockPiece, slabPiece, wallOf } from './depth/pieces.js';
 import type { DepthPiece } from './depth/pieces.js';
 import { drawEdgeLight } from './depth/edge-light.js';
 // The replay's canvas pictures paint the same faces; they read this list from the module the board
@@ -574,6 +574,7 @@ export class DefaultArtBoardView extends BoardView {
       if (tile.root) {
         el('path', { d: hexPath(key, S, 'flat'), fill: faBaseColour(owner, this.sides), class: 'fa-tile-base' }, group);
         this.art(group, faTileSprite(this.fa, key, owner, false, this.sides), x, y, cellScale(key), 'default-art-sprite');
+        this.art(group, lipPiece(), x, y, cellScale(key), 'fa-lip');
       }
     }
     // The home's art lives on the home layer, above every tile.
@@ -581,6 +582,8 @@ export class DefaultArtBoardView extends BoardView {
     // The territory colour under the art fills its softened corners; the art itself is unclipped.
     el('path', { d: hexPath(key, S, 'flat'), fill: faBaseColour(owner, this.sides), class: 'fa-tile-base' }, group);
     this.art(group, faTileSprite(this.fa, key, owner, false, this.sides), x, y, cellScale(key), 'default-art-sprite');
+    // With depth the tiles lie over one another, row on row: the edge that says so is the same for every set.
+    if (this.depth) this.art(group, lipPiece(), x, y, cellScale(key), 'fa-lip');
     // NO GOLD FRAME HERE. There is exactly ONE frame per bonus hex, in the single `l-rich-frames`
     // layer above every ground treatment (`afterSetup`), whether the hex is empty or occupied
     // (owner, 2026-11-16). A second copy inside the tile used to be the "occupied" half of a

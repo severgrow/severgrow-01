@@ -14,19 +14,19 @@ const DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../src/assets/dept
 const HALF = (SQ3 / 2) * S;
 
 describe('the sculpted pictures', () => {
-  it('has a wall and a home for every set, five rocks and the slab, and nothing left over', () => {
-    const want = [...SETS.flatMap((s) => [`wall-${s}`, `home-${s}`]), 'rock-01', 'rock-02', 'rock-03', 'rock-04', 'rock-05', 'block'].sort();
+  it('has a wall and a home for every set, five rocks, the slab and the one edge, and nothing left over', () => {
+    const want = [...SETS.flatMap((s) => [`wall-${s}`, `home-${s}`]), 'rock-01', 'rock-02', 'rock-03', 'rock-04', 'rock-05', 'block', 'lip'].sort();
     expect(Object.keys(DEPTH_PLACES).sort()).toEqual(want);
     expect(readdirSync(DIR).map((f) => f.replace(/\.webp$/, '')).sort()).toEqual(want);
     for (const name of want) expect(existsSync(resolve(DIR, `${name}.webp`)), name).toBe(true);
   });
 
-  it('stays light: a match asks for two walls, two homes, five rocks and the slab, and under 200 KB', () => {
+  it('stays light: a match asks for two walls, two homes, five rocks, the slab and the edge, and under 200 KB', () => {
     const size = (url: string) => statSync(resolve(DIR, url.slice(url.lastIndexOf('/') + 1).replace(/\?.*$/, ''))).size;
     let worst = 0;
     for (const a of SETS) for (const b of SETS) {
       const urls = depthUrls([a, b]);
-      expect(urls.length).toBe(a === b ? 8 : 10);
+      expect(urls.length).toBe(a === b ? 9 : 11);
       worst = Math.max(worst, urls.reduce((sum, u) => sum + size(u), 0));
     }
     expect(worst).toBeLessThan(200 * 1024);

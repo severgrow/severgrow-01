@@ -7,7 +7,7 @@
 // taken away with it. A tap or a key goes straight to the card. With Reduce motion, light effects or a
 // loss it never starts and the finish is the one the game already had.
 import './win-scene.css';
-import { DEPTH, DEPTH_ON, homePiece, rockPiece, wallOf } from '../ui/depth/pieces.js';
+import { DEPTH, DEPTH_ON, homePiece, lipPiece, rockPiece, wallOf } from '../ui/depth/pieces.js';
 import { ROCK_ART_SCALE, faBaseColour, faTileSprite, faVariants, type FaSprite, type FaVariants, type TerritoryId } from '../ui/forestAsh.js';
 import { S, SQ3 } from '../ui/geom.js';
 import { winSceneOnRoute } from '../test-route.js';
@@ -107,11 +107,11 @@ export function mountWinScene(hooks: WinSceneHooks) {
       const looks = (key: string): FaVariants => (onBoard.has(key) ? near : wild);
       const face = (key: string): Placed => faTileSprite(looks(key), key, 0, false);
       const rocks = cells.filter((c) => (onBoard.has(c.key) ? b.rocks.has(c.key) : wildRock(c.key)));
-      const home = homePiece(set);
+      const home = homePiece(set), lip = lipPiece();
 
       // Each look of the land is put together once (its thick sides and its face) and then only copied.
       const blocks = new Map<string, { img: HTMLCanvasElement; x: number; y: number }>();
-      const block = (p: Placed, wall: HTMLImageElement | null, top: HTMLImageElement | null) => {
+      const block = (p: Placed, wall: HTMLImageElement | null, top: HTMLImageElement | null, edge: HTMLImageElement | null) => {
         const side = wallOf(set);
         const x0 = Math.min(-S, p.x, side.x), y0 = Math.min((-SQ3 / 2) * S, p.y, side.y);
         const x1 = Math.max(S, p.x + p.w, side.x + side.w), y1 = Math.max((SQ3 / 2) * S + DEPTH, p.y + p.h, side.y + side.h);
@@ -128,6 +128,7 @@ export function mountWinScene(hooks: WinSceneHooks) {
           c.fillStyle = faBaseColour(0);
           c.fill();
           if (top) c.drawImage(top, p.x, p.y, p.w, p.h);
+          if (edge) c.drawImage(edge, lip.x, lip.y, lip.w, lip.h);
         }
         blocks.set(p.url, { img, x: x0, y: y0 });
       };
@@ -173,10 +174,10 @@ export function mountWinScene(hooks: WinSceneHooks) {
         root.addEventListener('pointerdown', skip);
         window.addEventListener('keydown', skip, true);
         const faces = [...new Map(cells.map((c) => { const p = face(c.key); return [p.url, p] as const; })).values()];
-        const urls = [wallOf(set).url, home.url, ...faces.map((p) => p.url), ...rocks.map((c) => rockPiece(looks(c.key).rock.get(c.key) ?? 0).url)];
+        const urls = [wallOf(set).url, home.url, lip.url, ...faces.map((p) => p.url), ...rocks.map((c) => rockPiece(looks(c.key).rock.get(c.key) ?? 0).url)];
         void Promise.all([...new Set(urls)].map((u) => picture(u).then((img) => { art.set(u, img); }))).then(() => {
           if (layer !== root) return;
-          for (const p of faces) block(p, art.get(wallOf(set).url) ?? null, art.get(p.url) ?? null);
+          for (const p of faces) block(p, art.get(wallOf(set).url) ?? null, art.get(p.url) ?? null, art.get(lip.url) ?? null);
           if (finish !== rest) { paint(last); root.classList.add('is-still'); return; }
           let from = -1;
           const tick = (now: number) => {
