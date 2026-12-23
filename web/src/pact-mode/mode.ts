@@ -29,6 +29,7 @@ import { actionFor, botUse, botWord, isPactRun, newPactRun, powerSteps } from '.
 import type { PactRun } from './run.js';
 import { helpMarkup, lonePower, stripMarkup } from './strip.js';
 import { stripBox } from './strip-box.js';
+import { measureAtRest } from '../ui/at-rest.js';
 import './pact-mode.css';
 
 const HUMAN: Player = 0;
@@ -251,8 +252,9 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     let cards = Infinity;
     for (const c of document.querySelectorAll('#hand .card')) cards = Math.min(cards, c.getBoundingClientRect().top);
     if (!Number.isFinite(cards)) cards = dock.top + dock.height * 0.48;
-    let foot = 0;
-    for (const h of document.querySelectorAll('#board .hex-cell > path.hex')) foot = Math.max(foot, h.getBoundingClientRect().bottom);
+    // where the board comes to rest: the strip can open while the board is still arriving
+    const foot = measureAtRest(document.getElementById('board-wrap'), () =>
+      Math.max(0, ...[...document.querySelectorAll('#board .hex-cell > path.hex')].map((h) => h.getBoundingClientRect().bottom)));
     put(stripBox(dock, cards, foot > 0 && foot < cards ? foot : null, innerWidth));
   };
   /** The first thing to answer with: a power, else the first key. */

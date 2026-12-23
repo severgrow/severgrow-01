@@ -128,13 +128,16 @@ const descent = async (width: number, height: number) => {
   await page.evaluate(() => { (window as unknown as { __rise: number[] }).__rise = []; const tick = () => { const s = (window.__severgrow as unknown as { planet: () => Snap | null }).planet(); if (s && s.frames > 0) (window as unknown as { __rise: number[] }).__rise.push(s.tilePx); requestAnimationFrame(tick); }; tick();
     const w = window as unknown as { __fold: { keys: string | null; at: string | null; most: number; far: number } };
     w.__fold = { keys: null, at: null, most: 0, far: 0 };
-    // the first frame the player sees of it: the name is out of the board's way, not on its way out
-    requestAnimationFrame(function name() { if (!document.querySelector('.home-fold')) { requestAnimationFrame(name); return; } (w as unknown as { __name1: string }).__name1 = getComputedStyle(document.getElementById('logo')!).opacity; });
+    // Noted the moment the fold is there, not at the next frame: on a slow machine that one is already half way through.
+    new MutationObserver(() => {
+      if (w.__fold.at !== null || !document.querySelector('.home-fold')) return;
+      w.__fold.at = document.documentElement.dataset.homeFold ?? '';
+      (w as unknown as { __name1: string }).__name1 = getComputedStyle(document.getElementById('logo')!).opacity;
+    }).observe(document.body, { childList: true });
     let first: { x: number; y: number } | null = null;
     const fold = () => {
       const layer = document.querySelector('.home-fold');
       if (layer) {
-        w.__fold.at ??= document.documentElement.dataset.homeFold ?? '';
         w.__fold.most = Math.max(w.__fold.most, document.querySelectorAll('.home-fold').length);
         const key = document.getElementById('menu-play')!, b = key.getBoundingClientRect(), top = b.width ? document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) : null;
         w.__fold.keys ??= top && key.contains(top) && getComputedStyle(key).opacity === '1' ? 'live' : `under ${top?.className ?? top?.id}`;
