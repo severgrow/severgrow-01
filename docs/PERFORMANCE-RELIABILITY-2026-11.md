@@ -3720,3 +3720,27 @@ Blast 1675-1758 | 1705-1822, Bomb 1812-1942 | 1875-1922, huge Cut 2211-2429 | 22
 in both; Planet at rest 11.5 | 7.6, 0 frames; menu asleep 6.4 | 4.4; hidden 80 | 72; drag 877 | 871. The 1440
 half was cut off by the time limit here; GitHub's own lifecycle check at both sizes passed.
 Downloads: the repainted grounds are gone (each skin loads its own tiles again) and one 5.3 kB edge is shared by all.
+
+## 2026-12-23 (evening): the home tile travels (test path only, measured)
+
+The home rides down from the Planet onto the board's home hex, and the board folds back into it on the way out
+(`web/src/descent/`). Two builds turn about, five runs each, 390x844, software graphics, nothing else running;
+middle value (range), ms unless said:
+
+| | before (1f486c2d) | now |
+|---|---|---|
+| into a match, 2.2 s: work on the main thread | 1,417 (1,283-1,427) | 1,359 (1,290-1,413) |
+| script / style / layout | 133 / 142 / 20 | 152 / 144 / 16 |
+| longest frame | 100 (83-117) | 100 (100-200) |
+| back to the menu, 2.6 s: work on the main thread | 2,107 (2,076-2,201) | 2,172 (2,123-2,189) |
+| script / style / layout | 43 / 44 / 2 | 88 / 55 / 4 |
+| longest frame | 233 (200-250) | 200 (183-217) |
+
+- **The one long frame of the way back is the globe being built** (its first upload and first draw). In the first
+  version it fell 0.33 s into the fold and swallowed a third of it. The globe's code still loads at once, but it
+  is now built when the board has become a tile and lies still (`boardIsHome` in `descent/pad.ts`): no frame of the
+  0.56 s fold was longer than 40 ms in either run looked at, and nothing on screen moves while the page is held.
+- **The board's size at the landing** was read while the board was still on its way in, so it changed by a few
+  px after landing. `app/camera-fit.ts` now measures it as it will rest. That was true without the flight too.
+- Nothing is added at rest: the carried tile, the fold's canvas and their layer are gone when they arrive
+  (`web/e2e/descent.ts` and `win-scene.ts` look for what is left).

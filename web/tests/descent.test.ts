@@ -2,7 +2,7 @@
 // board, exactly once, and it is always let go of whether or not it flew.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { boardIsDown, comingDown, leaveFrom, offerPlanet, parksPlanet, takePlanet, takeRise, type Craft } from '../src/descent/pad.js';
+import { boardIsDown, boardIsHome, comingDown, leaveFrom, offerPlanet, parksPlanet, takePlanet, takeRise, type Craft } from '../src/descent/pad.js';
 import { DESCENT } from '../src/descent/mount.js';
 import { RIDE, homeTurn } from '../src/descent/ride.js';
 import { DESCENT_LIVE, descentOnRoute } from '../src/test-route.js';
@@ -25,7 +25,7 @@ describe('the globe between the menu and a match', () => {
     expect(takePlanet()).toBeNull();
   });
   it('rises once from the place the match left', () => {
-    const rise = { at: { x: 1, y: 2, tilePx: 3 }, wait: () => 0, step: vi.fn(), end: vi.fn() };
+    const rise = { at: { x: 1, y: 2, tilePx: 3 }, seated: Promise.resolve(), wait: () => 0, step: vi.fn(), end: vi.fn() };
     leaveFrom(rise);
     expect(takeRise()).toBe(rise);
     expect(takeRise()).toBeNull();
@@ -59,5 +59,21 @@ describe('the match\'s own opening', () => {
   it('my land has turned into the set I play before the board is whole', () => {
     expect([homeTurn(0), homeTurn(RIDE.turnFrom), homeTurn(RIDE.turnTo), homeTurn(1)]).toEqual([0, 0, 1, 1]);
     expect(RIDE.turnTo).toBeLessThan(DESCENT.boardAt);
+  });
+});
+
+describe('the globe behind the menu', () => {
+  it('is built once the board has become a tile and lies still, and at once when nothing folds', async () => {
+    leaveFrom(null);
+    await boardIsHome();
+    let seat = (): void => undefined, built = false;
+    leaveFrom({ at: { x: 0, y: 0, tilePx: 1 }, seated: new Promise((done) => { seat = done; }), wait: () => 0, step: () => undefined, end: () => undefined });
+    const building = boardIsHome().then(() => { built = true; });
+    await new Promise((r) => setTimeout(r, 5));
+    expect(built).toBe(false);
+    seat();
+    await building;
+    expect(built).toBe(true);
+    leaveFrom(null);
   });
 });

@@ -6,7 +6,7 @@
 // request. This bridge only turns its state into the planet's input and the planet's taps back into
 // Territory's own `select`. The heavy geometry and WebGL load lazily, the first time the window opens.
 import type { Planet, PlanetInput, PlanetMode } from '../sphere/planet.js';
-import { takeRise, type Craft } from '../descent/pad.js';
+import { boardIsHome, takeRise, type Craft } from '../descent/pad.js';
 import { PLANET } from '../../../src/strings.js';
 import { LOCKUP_MOVED, lockupBox, menuDiscRadius } from '../player/planet-lockup.js';
 import { sightRise } from '../sphere/sight.js';
@@ -129,6 +129,7 @@ export const mountWorldPlanet = async (grid: HTMLElement, onTile: (id: string | 
   }
   let module: typeof import('../sphere/planet.js');
   try { module = await import('../sphere/planet.js'); } catch { return null; }
+  if (mode === 'menu') await boardIsHome();
   const planet = module.mountPlanet(grid, { onTile, label: PLANET.controls, unavailable: PLANET.unavailable, mode, rise: takeRise, panel: () => grid.getBoundingClientRect(), enclose: lockupBox, ...(onBlocked ? { onBlocked } : {}) });
   grid.classList.add('planet-on');
   // The logo group can move with no change of screen size; the globe centred on it follows.

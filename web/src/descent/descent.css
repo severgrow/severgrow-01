@@ -14,8 +14,10 @@
 .home-fold { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 .home-fold > canvas { position: absolute; display: block; }
 .home-fold.is-leaving { opacity: 0; transition: opacity 180ms ease-out; }
-html[data-home-fold='folding'] :is(#online-world-screen .world-grid, #menu #terrarium, #menu #logo, #menu .title, #menu-beta) { opacity: 0 !important; }
-html[data-home-fold='seating'] :is(#online-world-screen .world-grid, #menu #terrarium, #menu #logo, #menu .title, #menu-beta) { transition: opacity 340ms ease-out; }
+html[data-home-fold='folding'] :is(#menu #terrarium, #menu #logo, #menu .title, #menu-beta),
+html:is([data-home-fold='folding'], [data-home-fold='seating']) #online-world-screen .world-grid { opacity: 0 !important; }
+html:is([data-home-fold='seating'], [data-home-fold='grounded']) :is(#menu #terrarium, #menu #logo, #menu .title, #menu-beta) { transition: opacity 340ms ease-out; }
+html[data-home-fold='grounded'] #online-world-screen .world-grid { transition: opacity 260ms ease-out; }
 /* It has taken its place: one breath of light on the ground round it. */
 .home-fold > i { position: absolute; width: calc(var(--tile) * 3.4); height: calc(var(--tile) * 2.6); margin: calc(var(--tile) * -1.3) 0 0 calc(var(--tile) * -1.7);
   background: radial-gradient(closest-side, rgb(255 240 205 / .2), rgb(255 240 205 / 0)); animation: home-seat 620ms ease-out both; }

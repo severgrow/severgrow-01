@@ -14,7 +14,7 @@ export const RIDE = Object.freeze({
   /** No globe came (offline, a slow start): the tile waits this long and then goes. */
   waitMs: 2600,
 });
-export const FOLD = Object.freeze({ ms: 560, /** When the ground begins to come up under it. */ groundAt: .62, /** The tile rests a moment before the camera leaves with it. */ restMs: 90 });
+export const FOLD = Object.freeze({ ms: 560, /** When the name comes back. */ nameAt: .62, /** The tile rests while the ground comes up under it, then the camera leaves with it. */ restMs: 240 });
 
 const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
 

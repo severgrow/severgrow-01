@@ -128,6 +128,8 @@ const descent = async (width: number, height: number) => {
   await page.evaluate(() => { (window as unknown as { __rise: number[] }).__rise = []; const tick = () => { const s = (window.__severgrow as unknown as { planet: () => Snap | null }).planet(); if (s && s.frames > 0) (window as unknown as { __rise: number[] }).__rise.push(s.tilePx); requestAnimationFrame(tick); }; tick();
     const w = window as unknown as { __fold: { keys: string | null; at: string | null; most: number; far: number } };
     w.__fold = { keys: null, at: null, most: 0, far: 0 };
+    // the first frame the player sees of it: the name is out of the board's way, not on its way out
+    requestAnimationFrame(function name() { if (!document.querySelector('.home-fold')) { requestAnimationFrame(name); return; } (w as unknown as { __name1: string }).__name1 = getComputedStyle(document.getElementById('logo')!).opacity; });
     let first: { x: number; y: number } | null = null;
     const fold = () => {
       const layer = document.querySelector('.home-fold');
@@ -153,6 +155,7 @@ const descent = async (width: number, height: number) => {
   await page.waitForSelector('.home-fold', { state: 'detached', timeout: 2_000 }); // (its last beat: the tile goes out over my home on the globe)
   const fold = await page.evaluate(() => ({ ...(window as unknown as { __fold: { keys: string | null; at: string | null; most: number; far: number } }).__fold, left: document.querySelectorAll('.home-fold').length, root: document.documentElement.dataset.homeFold ?? null }));
   assert.equal(fold.at, 'folding', `${name}: the board folds first, the ground comes after`);
+  assert.equal(await page.evaluate(() => (window as unknown as { __name1: string }).__name1), '0', `${name}: the name is not drawn over the board`);
   assert.equal(fold.keys, 'live', `${name}: the menu's keys are there from the first frame`);
   assert.ok(fold.far < height * .03, `${name}: my land stays where the board became it: ${fold.far.toFixed(1)} px`);
   assert.deepEqual([fold.most, fold.left, fold.root], [1, 0, null], `${name}: one fold, and nothing of it is left`);

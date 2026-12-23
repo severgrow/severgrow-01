@@ -71,11 +71,12 @@ export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => vo
     layer.append(canvas);
   }
   document.body.append(layer);
-  // THE STAGE IS THE BOARD'S until its tile is nearly there: then the ground comes up to meet it, and the name.
+  // THE STAGE IS THE BOARD'S until its tile is nearly there: then the name comes back. The globe is built while
+  // the tile lies still (that holds the page for a moment), and its ground comes up under it.
   // (Only the light of them waits. Every key of the menu is there and works from the first frame.)
   const root = document.documentElement;
   root.dataset.homeFold = 'folding';
-  const meet = window.setTimeout(() => { root.dataset.homeFold = 'seating'; }, FOLD.ms * FOLD.groundAt);
+  const meet = window.setTimeout(() => { root.dataset.homeFold = 'seating'; }, FOLD.ms * FOLD.nameAt);
 
   const paint = (u: number): void => {
     if (!sheet || !g) { // no picture of the board to be had: the home tile alone lifts off and goes
@@ -154,8 +155,11 @@ export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => vo
   };
 
   let raf = 0, gone = false, folded = false, riding = false, began = -1;
+  let still = (): void => undefined;
+  const seated = new Promise<void>((done) => { still = done; });
   const seat = (): void => {
     folded = true;
+    still();
     placeHome(tile, at.x, at.y, high);
     layer.append(tile.canvas);
     canvas.remove();
@@ -173,6 +177,7 @@ export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => vo
   const drop = (soft = true): void => {
     if (gone) return;
     gone = true;
+    still();
     cancelAnimationFrame(raf);
     clearTimeout(limit);
     clearTimeout(meet);
@@ -191,7 +196,12 @@ export function foldHome(o: Leaving): { rise: Rise; drop: (soft?: boolean) => vo
     drop,
     rise: {
       at,
-      wait: () => { riding = true; return Math.max(0, FOLD.ms + FOLD.restMs - (performance.now() - started)); },
+      seated,
+      wait: () => {
+        riding = true;
+        root.dataset.homeFold = 'grounded';
+        return FOLD.restMs + Math.max(0, FOLD.ms - (performance.now() - started));
+      },
       // The way up is the way down backwards.
       step: (t, land) => { if (folded && t > 0 && !gone) placeHome(tile, land.x, land.y, homeSize(land.tilePx, 1 - t, high, RIDE.settle), homeLight(1 - t)); },
       end: () => drop(folded),
