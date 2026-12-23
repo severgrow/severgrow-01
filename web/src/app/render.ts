@@ -293,7 +293,7 @@ export function mountRender(app: RenderHooks) {
     // advice for it is asked of the bot's worker now, so the hand-over finds it ready (app/play.ts).
     if (busy()) prefetchAdvice();
     setStyle(document.documentElement,'--anim',String(timeScale()));
-    // PACT (/test only): the plates follow the move log before the score is drawn
+    // PACT (/test only): the table follows the match (is it time to pick?)
     app.pact?.sync();
     renderHud();
     const combo = drawCombo();

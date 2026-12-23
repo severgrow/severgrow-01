@@ -1009,8 +1009,6 @@ export function mountStepPlayer(app: StepPlayerHooks) {
       }
       case 'end': {
         if (!show()) return;
-        // PACT (/test only): at a score ending the reveal lands the result with the motif
-        if (app.pact?.ownsEndMotif()) return;
         const won = step.result.winner === HUMAN;
         // the motif: bright on a win, left hanging on a draw, softly falling on a loss
         // SPECIAL: a home surrounded, or a chapter's last level, plays the motif in octaves
@@ -1270,9 +1268,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
     quietAmbient(false);
   }
   function countScores(to: [number, number]) {
-    // PACT (/test only): the pact points already turned over ride on the engine's score
-    const bonus = app.pact?.scoreBonus() ?? [0, 0];
-    const target: [number, number] = [to[HUMAN] + bonus[0], to[BOT] + bonus[1]];
+    const target: [number, number] = [to[HUMAN], to[BOT]];
     const start: [number, number] = [...app.shownScores];
     if (start[0] === target[0] && start[1] === target[1]) return;
     // Juice pass 2, items 16 / 11 / 19: the lead changing hands. The display rises (taken) or dips

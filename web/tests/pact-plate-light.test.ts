@@ -3,9 +3,9 @@
 // matt and flattish or so. Memorable simplicity."
 //
 // So a plate is a MATTE SLAB UNDER ONE SMALL LAMP (the game's own lamp, docs/VISUAL-CONVENTIONS.md,
-// "Shadow and light"): no brushed grain and no bevel; the light pools at the top centre and the top
+// "Shadow and light"): no brushed grain and no bevel; worn a little; the light pools at the top centre and the top
 // edge catches it, fading out to the corners; the plate casts a short shadow straight down. Since the
-// fresher PACT (owner, 2026-12-23) the plate also carries its pact's picture; the slab is the same.
+// fresher PACT (owner, 2026-12-23) the plate also carries its power's picture; the slab is the same.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -73,17 +73,27 @@ describe('the PACT plate: a matte slab under one small lamp', () => {
     expect(on).not.toMatch(/box-shadow|border|outline/);
   });
 
-  it('raised is an inlay, not a frame, and never colour alone: the pay line changes with it', () => {
-    const gold = decl(".ps-card[data-mine='gold']");
-    expect(prop(gold, '--pp-catch')).toMatch(/^rgba\(217, 180, 94, /);
-    expect(gold).not.toMatch(/box-shadow|border|outline/);
+  it('is worn like the cards beside it, and the wear never touches the words (owner, 2026-12-23: "more matt more worn off slightly")', () => {
+    const wear = decl('.ps-card::before');
+    expect(prop(wear, 'border-image')).toContain('plate-edge.webp');
+    expect(prop(wear, 'background')).toContain('plate-wear.webp');
+    expect(prop(wear, 'pointer-events')).toBe('none');
+    const words = rules.find((r) => r.selectors.some((x) => x.includes('.ps-name, .ps-does')) && prop(r.body, 'z-index'))!;
+    expect(Number(prop(words.body, 'z-index'))).toBeGreaterThan(Number(prop(wear, 'z-index')));
+    // each power is worn in its own places, always the same ones
+    const spots = ['bridge', 'wall', 'steal', 'hold', 'fresh'].map((id) => prop(decl(`.ps-card[data-pact='${id}']`), '--pp-wear'));
+    expect(new Set(spots).size).toBe(5);
   });
 
-  it('the lamp is out on a broken, failed or burned plate', () => {
-    for (const st of ['broken', 'failed', 'burned']) {
-      const r = rules.find((x) => /^\.ps-lone:is\(/.test(x.selectors[0]!) && x.selectors[0]!.includes(`[data-status='${st}']`) && prop(x.body, '--pp-pool'));
-      expect(r && prop(r.body, '--pp-pool'), st).toBe('transparent');
-    }
+  it('the wear is two small pictures, fetched with the mode', () => {
+    const kb = ['edge', 'wear'].reduce((n, f) => n + readFileSync(new URL(`../src/assets/pact/plate-${f}.webp`, import.meta.url)).length, 0) / 1024;
+    expect(kb).toBeLessThan(10);
+  });
+
+  it('a right guess snaps it in two along one line: both halves share the cut', () => {
+    const points = (side: string) => prop(decl(`.ps-lone[data-half='${side}']`), 'clip-path')!.match(/[\d.]+%? [\d.]+%?/g)!;
+    const [l, r] = [points('l'), points('r')];
+    expect(l.filter((x) => r.includes(x)).length).toBe(7);
   });
 
   it('nothing moves at rest: a hover only brightens the lamp, a press sinks the plate 1px', () => {

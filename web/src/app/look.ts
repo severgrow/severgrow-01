@@ -57,13 +57,19 @@ export function mountLook(app: LookHooks) {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolveColors(t).bg);
     drawSpores(t.style.spores && !app.settings.reduceMotion);
     sound.tune(t.style.soundBase, t.style.soundWave);
+    drawGround();
+    drawLogo();
+    render();
+  }
+
+  /** The board's ground, drawn again from the match's own terrain. */
+  function drawGround() {
     if (app.session) {
+      const t = theme();
       board.setup(app.session.state.config, app.session.state.terrain, t.style, look(), t.id);
       app.lastAmbBoard = null;
     }
     app.lastBoard = null;
-    drawLogo();
-    render();
   }
 
   /** Seven faint spores at fixed, spread-out places (no randomness needed). */
@@ -165,5 +171,5 @@ export function mountLook(app: LookHooks) {
   }
 
   // ---------- screens and sheets ----------
-  return { applyTheme, showSplash };
+  return { applyTheme, drawGround, showSplash };
 }

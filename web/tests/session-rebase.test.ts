@@ -1,5 +1,5 @@
-// PACT (docs/PACT.md, Phase 3): a Call It is final, so the moves before it in the same turn become
-// final too. `settle()` empties the take-back list; nothing else about the session changes.
+// PACT (docs/PACT.md section 13): a word at the table is final, so the moves before it in the same turn
+// become final too. `rebase()` empties the take-back list and starts the log again from this position.
 import { describe, expect, it } from 'vitest';
 import { legalActions, newMatch, viewFor } from '../../src/engine/index.js';
 import type { State } from '../../src/engine/index.js';
@@ -20,19 +20,18 @@ const afterOneMove = (): Session | null => {
   return null;
 };
 
-describe('Session.settle', () => {
-  it('makes every move so far final, and keeps the position and the log', () => {
+describe('Session.rebase', () => {
+  it('makes every move so far final, keeps the position, and the log starts again from it', () => {
     const s = afterOneMove();
     expect(s).not.toBeNull();
     expect(s!.canUndo).toBe(true);
     const state = s!.state;
-    const log = [...s!.log];
-    s!.settle();
+    s!.rebase();
     expect(s!.canUndo).toBe(false);
     expect(s!.undo()).toBe(false);
     expect(s!.state).toBe(state);
-    expect(s!.log).toEqual(log);
-    // the next move of the same turn can be taken back again, but only to the settled point
+    expect([s!.log, s!.base]).toEqual([[], state]);
+    // the next move of the same turn can be taken back again, but only to the new start
     const more = legalActions(viewFor(s!.state, 0)).find((a) => a.t === 'EndAct' || a.t === 'Sprout');
     if (more && s!.play(more) && s!.canUndo) {
       expect(s!.undo()).toBe(true);

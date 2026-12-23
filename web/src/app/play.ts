@@ -251,7 +251,8 @@ export function mountPlay(app: PlayHooks) {
     return dealsRandomly(level) && state.seed !== level.seed ? { dealSeed: state.seed } : {};
   }
 
-  function afterPlay(p: Played, by: Player, advice: Advice | null) {
+  /** `said`: the log's words for a change no engine move made (a PACT power, web/src/pact-mode/). */
+  function afterPlay(p: Played, by: Player, advice: Advice | null, said: string | null = null) {
     syncTurnRim();
     const taught = by === HUMAN ? lessonActive() : null;
     if (taught) {
@@ -285,10 +286,7 @@ export function mountPlay(app: PlayHooks) {
       const {flavour: _flavour,...quiet}=displayEvent;
       displayEvent=quiet;
     }
-    // PACT (/test only): the board's result is not the match's result until the pacts are counted, so
-    // the display waits for the reveal, which says the real one (web/src/pact-mode/mode.ts).
-    if (p.after.phase === 'GAME_OVER' && app.pact?.active()) displayEvent = null;
-    app.log.unshift(describe(p.before, p.action, p.after, HUMAN));
+    app.log.unshift(said ?? describe(p.before, p.action, p.after, HUMAN));
     noteCampaignDealPlay(by, p.after);
     // The last turns of a game that can pay Seeds: wake the server now, so the finish card's Seeds land
     // at once instead of after a cold start (online/seed-settle.ts warmSeedServer). Once per game.
@@ -438,7 +436,7 @@ export function mountPlay(app: PlayHooks) {
     app.queue.push(p.steps);
     tutorialAfterPlay(p,by);
     // the opponent's turn starts: work it out now, so its pace is known when its turn is shown
-    if (p.after.phase === 'DRAW' && p.after.turnPlayer === BOT && (app.pact?.plansAhead() ?? true)) void planBotTurn(p.after).then((plan) => (app.botPlan = plan));
+    if (p.after.phase === 'DRAW' && p.after.turnPlayer === BOT) void planBotTurn(p.after).then((plan) => (app.botPlan = plan));
     save();
     // Same rule: the last-turn notices are facts, but a lesson's WAIT line stays the one cue while
     // the opponent is playing (it comes back as the player's own LAST TURN beat on their turn).
@@ -732,9 +730,7 @@ export function mountPlay(app: PlayHooks) {
 
   /** Where a game is: the same turn, phase and number of events means the same position. */
   const posKey = (s: State) => `${s.seed}|${s.turnNumber}|${s.phase}|${s.actor}|${s.history?.length ?? 0}`;
-  const askFor = (st: State, planned: readonly Action[] = []) => {
-    // PACT (/test only): the PACT bot, going for its own sealed pact (src/bots/pact)
-    if (app.pact?.active()) return app.pact.botMove(st, planned, app.gameLevel, botSeed(st.seed, app.gameLevel, st.turnNumber, st.history?.length ?? 0));
+  const askFor = (st: State) => {
     const taught = lessonActive();
     if (taught) {
       // A script: the lesson's own opponent, here and in the tests alike (lessonOpponentAction).
@@ -758,7 +754,7 @@ export function mountPlay(app: PlayHooks) {
     const actions: Action[] = [];
     let s = from;
     while (s.phase !== 'GAME_OVER' && s.actor === BOT && s.turnPlayer === BOT && actions.length < 40) {
-      const a = await askFor(s, actions);
+      const a = await askFor(s);
       keys.push(posKey(s));
       actions.push(a);
       s = apply(s, a);
@@ -779,10 +775,12 @@ export function mountPlay(app: PlayHooks) {
     void (async () => {
       await idle();
       if (my !== app.epoch || !app.session) return;
-      // PACT (/test only): the plates finish turning, and at its turn's start the bot picks, answers, calls or raises
+      // PACT (/test only): the table finishes speaking, then the bot picks, guesses or uses its power
       if (app.pact?.active()) {
-        try { await app.pact.beforeBotStep(app.session.state); } catch { /* a word at the table never holds the match */ }
+        try { await app.pact.beforeBotStep(); } catch { /* a word at the table never holds the match */ }
         if (my !== app.epoch || !app.session) return;
+        // its power ended the match
+        if (app.session.state.phase === 'GAME_OVER') { app.botBusy = false; return render(); }
       }
       const started = performance.now();
       app.thinking = true;

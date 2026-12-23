@@ -1,11 +1,12 @@
 // THE PACT STRIP on the page (docs/PACT.md section 13): where it stands, what it draws, and one
-// picture for every pact (owner, 2026-12-23: "the best 9, each with a picture and a few words").
+// picture for every power (owner, 2026-12-23: "each with a picture and a few words").
 import { describe, expect, it } from 'vitest';
-import { PACTS } from '../../src/pact/index.js';
+import { POWER_IDS, POWER_NUMBERS } from '../../src/pact/index.js';
+import { position, table } from '../../tests/pact/helpers.js';
+import { POWER_WORDS, factsOf, stripView } from '../src/pact-mode/look.js';
 import { PICTURES, pictureSvg } from '../src/pact-mode/pictures.js';
-import { plateLook, stripView } from '../src/pact-mode/look.js';
 import { STRIP, stripBox } from '../src/pact-mode/strip-box.js';
-import { helpMarkup, lonePact, stripMarkup } from '../src/pact-mode/strip.js';
+import { helpMarkup, lonePower, stripMarkup } from '../src/pact-mode/strip.js';
 
 describe('where the strip stands: over the cockpit, between the board and the cards', () => {
   // measured in the real game, 2026-12-23: [screen width, dock left, dock top, dock width, dock height, board bottom, cards' top]
@@ -39,41 +40,41 @@ describe('where the strip stands: over the cockpit, between the board and the ca
 });
 
 describe('the pictures', () => {
-  it('every pact on the table has its own drawing, and nothing else does', () => {
-    expect(Object.keys(PICTURES).sort()).toEqual(PACTS.map((p) => p.id).sort());
-    expect(new Set(Object.values(PICTURES)).size).toBe(PACTS.length);
+  it('every power has its own drawing, and nothing else does', () => {
+    expect(Object.keys(PICTURES).sort()).toEqual([...POWER_IDS].sort());
+    expect(new Set(Object.values(PICTURES)).size).toBe(POWER_IDS.length);
   });
-  it('is decoration: the words beside it name the pact, so it is hidden from a reader', () => {
-    for (const p of PACTS) expect(pictureSvg(p.id)).toMatch(/^<svg [^>]*aria-hidden="true"/);
+  it('is decoration: the words beside it name the power, so it is hidden from a reader', () => {
+    for (const id of POWER_IDS) expect(pictureSvg(id)).toMatch(/^<svg [^>]*aria-hidden="true"/);
   });
-  it('INVADER shows as many tiles as it asks for', () => {
-    expect(PICTURES.invader!.match(/px-mine/g)).toHaveLength(Number(/\d+/.exec(PACTS.find((p) => p.id === 'invader')!.goal)![0]));
+  it('is sound: no number went missing in a path', () => {
+    for (const id of POWER_IDS) expect(PICTURES[id]).not.toMatch(/NaN|undefined/);
+  });
+  it('STEAL shows the strongest tile it takes, DOUBLE two of yours', () => {
+    expect(PICTURES.steal).toContain(`>${POWER_NUMBERS.stealMax}<`);
+    expect(PICTURES.double.match(/px-mine/g)).toHaveLength(2);
   });
 });
 
 describe('what it draws', () => {
-  const facts = { mode: 'pick', offer: ['topple', 'doorstep', 'modest'], mine: null, calledWrong: [], call: 'early', raise: false, theyRaised: false, note: '', chosen: 'doorstep', armed: false } as const;
+  const s = position({ tiles: { '-1,1': [0, 4] }, hand: [3] });
+  const draw = (picking: boolean) => stripMarkup(stripView(factsOf(table(['wall', 'steal', 'hold'], null, null), s, 0, { picking, chosen: picking ? 'steal' : null, armed: false })));
 
-  it('choosing is a radio group with a name for every pact; looking is a plain list', () => {
-    const pick = stripMarkup(stripView(facts));
+  it('choosing is a radio group with a name for every power; looking is a plain list', () => {
+    const pick = draw(true);
     expect(pick).toContain('role="radiogroup"');
     expect(pick.match(/role="radio"/g)).toHaveLength(3);
     expect(pick.match(/aria-checked="true"/g)).toHaveLength(1);
-    expect(pick).toContain('aria-label="doorstep: end beside their home, at the end +');
+    expect(pick).toContain('aria-label="steal: take a tile of 5 or less"');
     expect(pick).not.toContain('ps-close');
-    const soon = stripMarkup(stripView({ ...facts, mode: 'soon', chosen: null }));
+    const soon = draw(false);
     expect(soon).toContain('role="list"');
     expect(soon).not.toContain('role="radio"');
     expect(soon).toContain('aria-label="Close"');
   });
 
-  it('a pact alone: face down it gives nothing away; settled it says what became of it', () => {
-    const down = lonePact(plateLook({ face: 'down', gold: true }), true);
-    expect(down).toContain('RAISED');
-    for (const p of PACTS) expect(down).not.toContain(p.name);
-    expect(lonePact(plateLook({ face: 'up', pact: 'topple', gold: true, status: 'failed' }), true)).toContain('RAISED \u00b7 FAILED');
-    expect(lonePact(plateLook({ face: 'up', pact: 'topple', gold: false, status: 'kept' }), true)).toContain('>KEPT<');
-    expect(lonePact(null)).toBe('');
+  it('a power alone says its name and what it does', () => {
+    for (const id of POWER_IDS) expect(lonePower(id)).toContain(POWER_WORDS[id].does);
   });
 
   it('the help is three short lines, shown once and on the "?" key', () => {

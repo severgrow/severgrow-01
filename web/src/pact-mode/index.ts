@@ -1,12 +1,10 @@
 // PACT on /test (docs/PACT.md, Phase 3): the doorway, the only part every visit loads. It puts the
 // PACT key in PLAY (the /test route only: `pactOnRoute`), knows whether the match on screen is a
 // PACT match, and answers the game's questions with "no" until the mode is needed. The mode itself
-// (./mode.ts: the strip, the pick, the call, the raise, the reveal and the PACT bots) is fetched only when a
+// (./mode.ts: the strip, the pick, the powers, the guess and the PACT bots) is fetched only when a
 // PACT match starts or resumes, so a normal match downloads none of it.
 import { browserStorage } from '../../../server/src/client.js';
-import type { Action, GameResult, State } from '../../../src/engine/index.js';
 import type { BotLevel } from '../../../src/bots/levels.js';
-import type { FinishResult } from '../logic/log.js';
 import { HARD_TOP_ROTATION } from '../logic/difficulty.js';
 import { pactOnRoute } from '../test-route.js';
 import type { ModeHooks, PactModeImpl, PactSnapshot } from './mode.js';
@@ -14,17 +12,17 @@ import type { PactRun } from './run.js';
 import type { DeskPaneLife } from '../logic/desk-window-plan.js';
 import './pact-key.css';
 
-/** The PACT run of the match in the offline save (the plates are rebuilt from the save's moves). */
+/** The PACT table of the match in the offline save. */
 export const PACT_RUN_KEY = 'severgrow.pact.run.v1';
-/** Lesson 10 (the last lesson) unlocks PACT (owner's default, 2026-12-17). */
-export const PACT_UNLOCK_LESSON = 'c1-10';
+/** Level 20, the end of the second chapter, unlocks PACT (owner, 2026-12-23: "it'll be unlocked after lvl 20"). */
+export const PACT_UNLOCK_LEVEL = 'c2-20';
 
 export type PactHooks = ModeHooks & {
   /** Opens a practice match on this seed against this bot; the mode is told through `sessionBegun`. */
   readonly startGame: (seed: number, level: BotLevel) => unknown;
   readonly randomSeed: () => number;
   readonly closePlayMenu: () => void;
-  readonly lessonTenDone: () => boolean;
+  readonly unlocked: () => boolean;
   /** The unfinished offline match in the save, if any (its seed and bot). */
   readonly savedMatch: () => { seed: number; level: number } | null;
   /** Resumes that saved match (the mode is told through `armResume` and `sessionBegun`). */
@@ -38,26 +36,19 @@ export type PactMode = {
   sessionBegun(seed: number): void;
   /** Continue: the stored run comes back with the save it belongs to. */
   armResume(seed: number, level: number): void;
-  /** The bot's move in a PACT match (`planned`: its turn's moves already chosen ahead). */
-  botMove(st: State, planned: readonly Action[], level: BotLevel, seed: number): Promise<Action>;
-  /** May the bot's turn be planned before it starts? Not when it owes the table a word first. */
-  plansAhead(): boolean;
-  /** Before each bot step: let the plates finish; at its turn's start the bot picks, answers, calls or raises. */
-  beforeBotStep(st: State): Promise<void>;
-  /** The pact points already on the board, per seat (added to the score shown). */
-  scoreBonus(): [number, number];
-  /** One cheap look per render: the plates follow the move log. */
+  /** Before each bot step: the table finishes speaking, then the bot picks, guesses or uses its power. */
+  beforeBotStep(): Promise<void>;
+  /** One cheap look per render: is it time to pick, and what does the key's lamp show? */
   sync(): void;
-  /** The reveal owns the end: the finish card waits, and the match's own motif is not played. */
+  /** A moment at the table is still playing: the finish card waits for it. */
   holdsFinish(): boolean;
-  ownsEndMotif(): boolean;
-  /** The finish card's result: totals and the pact winner (null: the engine's result stands). */
-  finish(r: GameResult): { result: FinishResult; reason: string | null } | null;
+  /** The finish card's reason with what they held; null outside a PACT match. */
+  endLine(reason: string): string | null;
   /** The finish card's Try again: another PACT match. */
   again(): void;
-  /** Tests (read-only): what the plates show; null outside a PACT match or before the mode loads. */
+  /** Tests (read-only): what the table shows; null outside a PACT match or before the mode loads. */
   snapshot(): PactSnapshot | null;
-  /** The three pacts are on the table: the desk window's PACT pane has something to show. */
+  /** The three powers are on the table: the desk window's PACT pane has something to show. */
   laid(): boolean;
   /** The desk window's PACT pane (a computer): the table on show; null outside a PACT match. */
   deskPane(host: HTMLElement): DeskPaneLife | null;
@@ -97,12 +88,12 @@ export function mountPactMode(hooks: PactHooks): PactMode | null {
   key.id = 'menu-pact';
   key.className = 'btn ghost big pact-key';
   key.type = 'button';
-  key.innerHTML = '<span class="pact-key-word">PACT</span><i class="pact-dot" aria-hidden="true"></i><span class="pact-key-lock" aria-hidden="true">After lesson 10</span>';
+  key.innerHTML = '<span class="pact-key-word">PACT</span><i class="pact-dot" aria-hidden="true"></i><span class="pact-key-lock" aria-hidden="true">After level 20</span>';
   const syncKey = () => {
-    const open = hooks.lessonTenDone();
+    const open = hooks.unlocked();
     key.disabled = !open;
     key.dataset.locked = open ? '0' : '1';
-    key.setAttribute('aria-label', open ? 'PACT' : 'PACT, opens after lesson 10');
+    key.setAttribute('aria-label', open ? 'PACT' : 'PACT, opens after level 20');
   };
   const actions = document.getElementById('play-actions');
   if (actions) {
@@ -113,22 +104,21 @@ export function mountPactMode(hooks: PactHooks): PactMode | null {
     syncKey();
     window.addEventListener('futasaku:screen', (e) => { if ((e as CustomEvent).detail === 'play-menu') syncKey(); });
   }
-  // A /test link may name the first seed and the week (`?pactseed=123&pactweek=2026-W51`), so a
-  // browser check replays the same deal and the same match whatever the date.
+  // A /test link may name the first seed (`?pactseed=123`), so a browser check replays the same deal
+  // and the same match.
   let forced = /[?&]pactseed=(\d{1,9})(?:&|$)/.exec(location.search)?.[1] ?? null;
-  const week = /[?&]pactweek=(\d{4}-W\d{2})(?:&|$)/.exec(location.search)?.[1];
   const startPact = async () => {
     const m = await load();
     const seed = forced !== null ? Number(forced) : hooks.randomSeed();
     forced = null;
     const level = HARD_TOP_ROTATION[(seed >>> 0) % HARD_TOP_ROTATION.length]!;
-    armed = { run: m.newRun(seed, level, week), fresh: true };
+    armed = { run: m.newRun(seed, level), fresh: true };
     await hooks.startGame(seed, level);
   };
   key.addEventListener('click', () => {
-    if (!hooks.lessonTenDone()) return;
+    if (!hooks.unlocked()) return;
     hooks.closePlayMenu();
-    // An unfinished PACT match (left, or the page reloaded) comes back with its plates; it is never
+    // An unfinished PACT match (left, or the page reloaded) comes back with its table; it is never
     // overwritten by a new one, the same promise the practice match makes.
     const stored = readStored();
     const saved = stored ? hooks.savedMatch() : null;
@@ -161,14 +151,10 @@ export function mountPactMode(hooks: PactHooks): PactMode | null {
       const run = readStored();
       armed = run && run.seed === seed && run.bot === level ? { run, fresh: false } : null;
     },
-    botMove: (st, planned, level, seed) => load().then((m) => m.botMove(st, planned, level, seed)),
-    plansAhead: () => !current || (impl ? impl.plansAhead() : false),
-    beforeBotStep: (st) => (current ? load().then((m) => m.beforeBotStep(st)) : Promise.resolve()),
-    scoreBonus: () => (current && impl ? impl.scoreBonus() : [0, 0]),
+    beforeBotStep: () => (current ? load().then((m) => m.beforeBotStep()) : Promise.resolve()),
     sync: () => { if (current) impl?.sync(); },
-    holdsFinish: () => !!current && (impl ? impl.holdsFinish() : true),
-    ownsEndMotif: () => !!current && !!impl?.ownsEndMotif(),
-    finish: (r) => (current && impl ? impl.finish(r) : null),
+    holdsFinish: () => !!current && !!impl?.holdsFinish(),
+    endLine: (reason) => (current && impl ? impl.endLine(reason) : null),
     snapshot: () => (current && impl ? impl.snapshot() : null),
     laid: () => !!current && !!impl?.laid(),
     deskPane: (host) => (current && impl ? impl.deskPane(host) : null),

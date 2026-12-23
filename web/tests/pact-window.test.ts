@@ -5,7 +5,7 @@
 // picture and a few words".
 //
 // So nothing of PACT sits on the board. The cockpit's bulb key is the PACT key, lit by your own pact
-// (look.ts `keyLight`), and the strip stands in the game's dark glass between the board and the hand.
+// (look.ts `keyLight`; your power, since pact-2.0), and the strip stands in the game's dark glass between the board and the hand.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -26,7 +26,7 @@ const prop = (body: string, name: string): string | null => {
 /** One spelling for a value: no space after a comma, a decimal without its leading zero. */
 const norm = (v: string | null) => (v ?? '').replace(/\s*,\s*/g, ',').replace(/\s+/g, ' ').replace(/(^|[\s,(])0\./g, '$1.');
 
-const LIGHTS = ['off', 'live', 'gold', 'kept', 'lost'] as const;
+const LIGHTS = ['off', 'live', 'ready', 'spent', 'lost'] as const;
 const KEY = '#futa04-help-button';
 
 describe('the PACT strip: the game\'s dark glass', () => {
@@ -75,7 +75,7 @@ describe('the PACT strip: the game\'s dark glass', () => {
   });
 });
 
-describe('the PACT key: the word and one lamp, lit by your pact', () => {
+describe('the PACT key: the word and one lamp, lit by your power', () => {
   it('hides the bulb and shows the word PACT under its lamp', () => {
     expect(mode).toMatch(/<i class="pf-lamp"><\/i><b class="pf-word">PACT<\/b>/);
     expect(readFileSync(new URL('../src/player/help.css', import.meta.url), 'utf8')).toMatch(/#futa04-help-button > \.i\[hidden\] \{ display: none !important; \}/);
@@ -88,10 +88,9 @@ describe('the PACT key: the word and one lamp, lit by your pact', () => {
     expect(prop(decl(`${KEY}[data-pact='off']`), '--pf-glow')).toBe('transparent');
   });
 
-  it('gold is the PLAY key\'s own gold dot; green and red are the game\'s up and down', () => {
-    const playKey = readFileSync(new URL('../src/pact-mode/pact-key.css', import.meta.url), 'utf8');
-    expect(playKey).toContain(prop(decl(`${KEY}[data-pact='gold']`), '--pf-lamp')!);
-    expect(prop(decl(`${KEY}[data-pact='kept']`), '--pf-lamp')).toBe('#b9e88a');
+  it('ready is the game\'s own green, and a spent power casts no light', () => {
+    expect(prop(decl(`${KEY}[data-pact='ready']`), '--pf-lamp')).toBe('#b9e88a');
+    expect(prop(decl(`${KEY}[data-pact='spent']`), '--pf-glow')).toBe('transparent');
   });
 
   it('the strip\'s line carries the same lamp in the same light', () => {
@@ -106,6 +105,15 @@ describe('PACT in a match: nothing on the board, nothing at rest', () => {
   it('has no rail of plates over the board any more', () => {
     expect(css).not.toMatch(/#pact-rail|\.pact-top|#pact-pop/);
     expect(mode).not.toMatch(/pact-rail|pact-pop|data-seat-clear/);
+  });
+
+  it('the tiles a power may go on are lit, never framed, and the light stands still', () => {
+    const aim = rules.filter((r) => r.selectors.some((x) => x.startsWith('.pact-aim')));
+    expect(aim.length).toBeGreaterThan(1);
+    for (const r of aim) {
+      expect(prop(r.body, 'stroke') ?? 'none').toBe('none');
+      expect(r.body).not.toMatch(/animation|transition|filter/);
+    }
   });
 
   it('nothing loops: every PACT animation finishes', () => {

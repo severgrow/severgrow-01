@@ -1,37 +1,33 @@
 // PACT on /test (docs/PACT.md section 13): the mode itself, fetched only for a PACT match (the doorway
 // is ./index.ts). Everything a PACT match adds to an ordinary offline match lives here:
 //   the KEY       the cockpit's bulb key is lent to PACT for the match: the word PACT under one small
-//                 lamp, lit by your own pact (look.ts `keyLight`; owner, 2026-12-19)
+//                 lamp, lit by your own power (look.ts `keyLight`; owner, 2026-12-19)
 //   the STRIP     three plates side by side between the board and the hand (./strip.ts): the pick, the
-//                 call, the raise and its answer are all asked there, and the key opens it to look. On
-//                 a computer the desk window's PACT pane is the same strip, always on show
-//   the ASKS      at the start of your turn 3 you pick; when they raise, you answer first. The match
-//                 waits (the board and the hand stay in view, input is held) until you have
-//   the MOMENTS   my own pact done or broken: one sound, the LED's words and the lamp striking its new
-//                 colour. Theirs stays face down until the end. A call and a raise are staged in the
-//                 strip's place and held long enough to read
-//   the REVEAL    at a score ending the room dims, the plates turn over one at a time, the score rolls
-//                 to the totals and the motif lands the result; then the finish card
-// The rules live in src/pact, the bots in src/bots/pact; run.ts replays the move log into them.
+//                 use and the guess are all asked there, and the key opens it to look. On a computer
+//                 the desk window's PACT pane is the same strip, always on show
+//   the ASK       at the start of your turn 3 you pick. The match waits (the board and the hand stay
+//                 in view, input is held) until you have
+//   the AIM       a power that needs a tile lights the tiles it may go on (./aim.ts)
+//   the MOMENTS   a guess, their power and a HOLD that stops a cut are staged in the strip's place and
+//                 held long enough to read; the power itself plays on the board like any move
+// The rules live in src/pact, the bots in src/bots/pact; run.ts holds the pure parts. The table and the
+// match's position are stored in the same moment (Session.rebase), so a reload finds both.
 // Nothing here runs at rest: moments are one-shot, and the match's own render calls `sync`.
-import { viewFor } from '../../../src/engine/index.js';
-import type { Action, GameResult, Player, State } from '../../../src/engine/index.js';
-import type { BotLevel } from '../../../src/bots/levels.js';
-import { isWeekKey, pactById, plateFor } from '../../../src/pact/index.js';
-import type { PactState } from '../../../src/pact/index.js';
-import type { FinishResult } from '../logic/log.js';
-import type { Session } from '../logic/session.js';
+import type { Player, State } from '../../../src/engine/index.js';
+import { POWER_NUMBERS, POWER_USE, afterMove, canGuess, canUse, guess, mustPick, pick, seenPact, targetsOf, usePower } from '../../../src/pact/index.js';
+import type { PactState, PowerId } from '../../../src/pact/index.js';
+import type { Played, Session } from '../logic/session.js';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
 import type { DisplayEvent } from '../player/display-readout.js';
 import type { KeyLoan } from '../player/help.js';
-import { askBot } from '../ui/botClient.js';
 import { enterSurface } from '../ui/interface-motion.js';
 import type { Sound } from '../ui/sound.js';
-import { LED, callStake, calloutWords, finishFor, keyLabel, keyLight, ledSigned, noteFor, plateLabel, plateLook, signed, stakes, stripView } from './look.js';
-import type { KeyLight, PlateLook, StripKey, TableFacts } from './look.js';
-import { BOT_SAYS, PactTracker, isPactRun, newPactRun, pactWeekOf, pointsSoFar } from './run.js';
-import type { PactMoment, PactRun } from './run.js';
-import { helpMarkup, lonePact, stripMarkup } from './strip.js';
+import { createAim } from './aim.js';
+import { LED, POWER_WORDS, endLine, factsOf, guessWords, keyLabel, keyLight, stripView, usedLine } from './look.js';
+import type { KeyLight, StripKey, TableFacts } from './look.js';
+import { actionFor, botUse, botWord, isPactRun, newPactRun, powerSteps } from './run.js';
+import type { PactRun } from './run.js';
+import { helpMarkup, lonePower, stripMarkup } from './strip.js';
 import { stripBox } from './strip-box.js';
 import './pact-mode.css';
 
@@ -44,9 +40,8 @@ const BOT: Player = 1;
  */
 const READ = { theirs: { name: 1100, verdict: 1600 }, mine: { name: 650, verdict: 1200 } } as const;
 /** The strip stays this long after my word, so the lamp is seen to light on my own card. */
-const SEALED_MS = 420;
-/** v2: pact-1.0 (the pick inside the match, the raise), so everyone is told once. */
-const HELP_SEEN_KEY = 'severgrow.pact.help.v2';
+/** v3: pact-2.0 (powers), so everyone is told once. */
+const HELP_SEEN_KEY = 'severgrow.pact.help.v3';
 
 export type ModeHooks = {
   readonly session: () => Session | null;
@@ -59,8 +54,13 @@ export type ModeHooks = {
   /** Resolves when the match's animation queue is empty. */
   readonly idle: () => Promise<void>;
   readonly render: () => void;
-  /** Rolls the score display to the engine's scores plus the PACT bonus (`scoreBonus`). */
-  readonly countScores: (to: [number, number]) => void;
+  readonly save: () => unknown;
+  /** Shows and saves a power as the move it is: app/play.ts `afterPlay`, with the log's words for it. */
+  readonly played: (p: Played, by: Player, said: string) => void;
+  /** The board's ground changed (a rock came or went): draw it again. */
+  readonly groundChanged: () => void;
+  /** The bot's turn was worked out for a position that is no longer on the table. */
+  readonly replan: () => void;
   readonly scheduleBot: () => void;
   readonly setPregameHold: (on: boolean) => void;
   /** The cockpit's bulb key, which PACT borrows for its match (player/help.ts); null before it mounts. */
@@ -74,23 +74,20 @@ export type ModeHooks = {
 
 type Store = { save: (run: PactRun) => void };
 
+/** What a browser check may read: my own secret, and of theirs only what the table shows. */
 export type PactSnapshot = {
-  /** Both picks are made. */
-  picked: boolean;
-  /** What the match is waiting for me to do at the table, if anything. */
-  ask: Ask | null;
+  ask: 'pick' | null;
   /** The strip is open over the cockpit (never on a computer, where the desk window holds it). */
   open: boolean;
-  plates: [PlateSeen | null, PlateSeen | null];
-  calls: { caller: Player; right: boolean; points: number }[];
-  raises: { seat: Player; answer: 'call' | 'stand' | null }[];
-  can: { call: boolean; raise: boolean };
-  ended: 'score' | 'strangle' | null;
+  offer: readonly PowerId[];
+  mine: { power: PowerId | null; status: string };
+  theirs: { picked: boolean; power: PowerId | null; status: string };
+  guesses: { mine: { named: PowerId; right: boolean } | null; theirs: { named: PowerId; right: boolean } | null };
+  can: { use: boolean; guess: boolean };
+  /** The tiles lit on the board while a power is choosing one. */
+  aim: string[];
   moving: boolean;
-  bonus: [number, number];
 };
-type PlateSeen = Pick<PlateLook, 'face' | 'gold' | 'status' | 'pact'>;
-type Ask = 'pick' | 'answer';
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -103,40 +100,30 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html = '
 
 export function createPactMode(hooks: ModeHooks, store: Store) {
   let run: PactRun | null = null;
-  let tracker: PactTracker | null = null;
-  /** The table as SHOWN: plates turn over when a moment plays, never before. */
-  let shown: PactState | null = null;
-  let queue: { m: PactMoment; ps: PactState }[] = [];
   let playing = false;
-  let endPending = false;
-  let revealing = false;
   let quietWaiters: (() => void)[] = [];
-  /** The bot's turn whose call and raise are already decided. */
-  let decided = -1;
   let match = 0;
-  let lastLogLen = -1;
-  let lastLast: Action | undefined;
-  /** What I am asked, once it is on screen or on its way there; input is held while it stands. */
-  let ask: Ask | null = null;
+  /** I am asked to pick, once it is on screen or on its way there; input is held while it stands. */
+  let ask: 'pick' | null = null;
   /** An ask is on its way: the strip opens once the turn before it has landed. */
   let asking = false;
-  let chosen: string | null = null;
+  let chosen: PowerId | null = null;
   let armed = false;
   let help = false;
+  /** The power I took is on its way into the key: the lamp waits for it. */
+  let dropping = false;
+  /** A HOLD that has just stopped a cut: its moment plays once the move has landed. */
+  let sprung: Player | null = null;
 
-  const led = (message: string, mode: DisplayEvent['mode'] = 'amber', duration = 1500) =>
-    hooks.led({ message, priority: 85, duration, mode });
-  /** The same words and colours as a normal match's result (the display shortens them to WIN, LOSS, DRAW). */
-  const resultLed = (winner: Player | null): [string, DisplayEvent['mode'], number] =>
-    winner === null ? ['DRAW GAME', 'ivory', 1700] : winner === HUMAN ? ['YOU WIN', 'green', 1700] : ['OPP WINS', 'red', 1700];
+  const ps = (): PactState | null => run?.ps ?? null;
+  const state = (): State | null => hooks.session()?.state ?? null;
+  const led = (message: string, mode: DisplayEvent['mode'] = 'amber', duration = 1500, priority = 85) =>
+    hooks.led({ message, priority, duration, mode });
   const snd = (f: (s: Sound) => void) => { if (hooks.soundOn()) try { f(hooks.sound); } catch { /* sound is a nicety */ } };
   const motion = () => !hooks.reduceMotion();
 
-  const looks = (ps: PactState | null): [PlateLook | null, PlateLook | null] =>
-    ps ? [plateLook(plateFor(ps, HUMAN, HUMAN)), plateLook(plateFor(ps, BOT, HUMAN))] : [null, null];
-
-  // ---------- THE KEY: the cockpit's bulb, lent to PACT for the match ----------
-  // The word PACT under one small lamp. The lamp shows my own pact (look.ts `keyLight`); when it
+    // ---------- THE KEY: the cockpit's bulb, lent to PACT for the match ----------
+  // The word PACT under one small lamp. The lamp shows my own power (look.ts `keyLight`); when it
   // changes it strikes once and settles (a light, never a movement, and never a loop).
   const face = el('span', 'pact-face', '<i class="pf-lamp"></i><b class="pf-word">PACT</b>');
   face.setAttribute('aria-hidden', 'true');
@@ -144,7 +131,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   let light: KeyLight | '' = '';
   const lendKey = (): HTMLButtonElement | null => {
     if (key?.isConnected) return key;
-    key = hooks.cockpitKey?.()?.lend({ face, label: () => keyLabel(looks(shown)[HUMAN]), press: () => pressKey(), controls: 'pact-window' }) ?? null;
+    key = hooks.cockpitKey?.()?.lend({ face, label: () => label(), press: () => pressKey(), controls: 'pact-window' }) ?? null;
     light = '';
     return key;
   };
@@ -155,52 +142,29 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     key = null;
     light = '';
   };
+  const ready = () => { const p = ps(); const s = state(); return !!p && !!s && canUse(p, s, HUMAN); };
+  const mine = () => { const p = ps(); return p ? seenPact(p, HUMAN, HUMAN) : null; };
+  const label = () => keyLabel(mine(), keyLight(mine(), ready()));
   const paintKey = () => {
     const k = lendKey();
-    const next = keyLight(looks(shown)[HUMAN]);
+    if (dropping) return;
+    const next = keyLight(mine(), ready());
     if (!k || next === light) return;
     const was = light;
     light = next;
     k.dataset.pact = next;
-    k.setAttribute('aria-label', keyLabel(looks(shown)[HUMAN]));
-    if (was && motion()) {
+    k.setAttribute('aria-label', label());
+    // it strikes for news, not each time my turn comes round
+    if (was && motion() && !(was === 'live' && next === 'ready') && !(was === 'ready' && next === 'live')) {
       face.querySelector('.pf-lamp')?.animate([{ filter: 'brightness(2.6)', opacity: 1 }, { filter: 'brightness(1)', opacity: 1 }], { duration: 900, easing: 'cubic-bezier(.2,.7,.3,1)' });
     }
   };
 
   // ---------- what the strip knows ----------
-  const callState = (): TableFacts['call'] => {
-    const s = hooks.session();
-    if (!s || !tracker || !shown || s.state.phase === 'GAME_OVER' || shown.ended) return 'over';
-    if (!shown.seats[HUMAN].pick || !shown.seats[BOT].pick) return 'early';
-    if (shown.seats[BOT].status === 'burned') return 'used';
-    if (s.state.turnPlayer !== HUMAN) return shown.raises.some((r) => r.seat === BOT && r.answer !== null) ? 'closed' : shown.calls.some((c) => c.caller === HUMAN) ? 'used' : 'turn';
-    if (tracker.canCall(HUMAN)) return '';
-    return shown.calls.some((c) => c.caller === HUMAN) ? 'used' : 'closed';
-  };
   const facts = (): TableFacts | null => {
-    if (!run || !shown || !tracker) return null;
-    const look = looks(shown)[HUMAN];
-    const pick = shown.seats[HUMAN].pick;
-    const def = pick ? pactById(pick.pact) : null;
-    return {
-      mode: ask ?? (pick ? 'look' : 'soon'),
-      offer: run.offer,
-      mine: look && pick && def
-        ? {
-            id: pick.pact, light: keyLight(look), status: look.status, gold: look.gold,
-            progress: 'progress' in def && def.progress ? def.progress(shown.ledger[HUMAN], tracker.position(), HUMAN) : null,
-            points: look.status === 'sealed' ? null : pointsSoFar({ ...shown, calls: [] })[HUMAN],
-          }
-        : null,
-      calledWrong: shown.calls.filter((c) => c.caller === HUMAN && !c.right).map((c) => c.named),
-      call: callState(),
-      raise: !ask && tracker.canRaise(HUMAN),
-      theyRaised: !!shown.seats[BOT].pick?.gold,
-      note: noteFor(shown, HUMAN),
-      chosen,
-      armed,
-    };
+    const p = ps();
+    const s = state();
+    return p && s ? factsOf(p, s, HUMAN, { picking: ask === 'pick', chosen, armed }) : null;
   };
 
   // ---------- THE STRIP, drawn in the window over the cockpit or in the desk window's pane ----------
@@ -213,7 +177,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     if (p !== here) v.closes = false;
     // a choice nobody asks for any more is let go
     if (!v.choosing) chosen = null;
-    if (!v.keys.some((k) => k.act === 'raise')) armed = false;
+    if (!v.keys.some((k) => k.act === 'guess')) armed = false;
     const html = help ? helpMarkup() : stripMarkup(v);
     p.host.dataset.pact = v.light;
     if (!force && html === p.sig) return;
@@ -228,13 +192,12 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     const b = (e.target as Element).closest<HTMLButtonElement>('button');
     if (!b || b.disabled || onStage()) return;
     if (b.classList.contains('ps-close')) { closeWindow(true); snd((s) => s.click()); return; }
-    const pact = b.dataset.pact;
-    if (pact) {
-      chosen = pact;
+    const power = b.dataset.pact as PowerId | undefined;
+    if (power) {
+      chosen = power;
       armed = false;
       snd((s) => s.click());
-      if (ask === 'pick') led(LED.seal, 'amber', 2600);
-      else led(LED.call(callStake(pact)), 'amber', 1400);
+      led(ask === 'pick' ? LED.take : LED.guess(power), 'amber', 2000);
       paint();
       return;
     }
@@ -244,16 +207,13 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
       if (!help) markHelp();
       snd((s) => s.click());
       paint();
-    } else if (act === 'seal') void sealPick();
-    else if (act === 'stand') void stand();
-    else if (act === 'call' && chosen) void humanCall(chosen);
-    else if (act === 'raise') {
-      // two presses: the first says what it can win and lose, the second does it
-      if (armed) void humanRaise();
+    } else if (act === 'take') void takePick();
+    else if (act === 'use') void useMine();
+    else if (act === 'guess' && chosen) {
+      // two presses: the first says what a wrong one costs, the second does it
+      if (armed) void guessTheirs(chosen);
       else {
         armed = true;
-        const { win: up, lose } = stakes(shown!.seats[HUMAN].pick!.pact, true);
-        led(`${ledSigned(up)} OR ${ledSigned(lose)}`, 'amber', 2600);
         snd((s) => s.press());
         paint();
       }
@@ -295,11 +255,11 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     for (const h of document.querySelectorAll('#board .hex-cell > path.hex')) foot = Math.max(foot, h.getBoundingClientRect().bottom);
     put(stripBox(dock, cards, foot > 0 && foot < cards ? foot : null, innerWidth));
   };
-  /** The first thing to answer with: a pact, else the first key. */
+  /** The first thing to answer with: a power, else the first key. */
   const focusFirst = (host: HTMLElement) =>
     (host.querySelector<HTMLElement>('button.ps-card:not([disabled])') ?? host.querySelector<HTMLElement>('button:not([disabled])'))?.focus({ preventScroll: true });
   const openWindow = (focus: boolean) => {
-    if (!shown) return;
+    if (!run) return;
     if (!win.isConnected) document.getElementById('game')?.append(win);
     if (mayClose()) win.setAttribute(BACK_CLOSES, '');
     else win.removeAttribute(BACK_CLOSES);
@@ -326,9 +286,10 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
    *  strip (or closes it, where the strip leaves the key in view). */
   const pressKey = () => {
     if (onStage()) return;
+    if (aim.active()) { aim.stop(); paint(); snd((s) => s.click()); return; }
     if (hooks.deskTable?.()) { closeWindow(); snd((s) => s.press()); return; }
     if (!win.hidden) { if (mayClose()) { closeWindow(true); snd((s) => s.click()); } return; }
-    if (!shown) return;
+    if (!run) return;
     openWindow(true);
     snd((s) => s.press());
   };
@@ -379,18 +340,13 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     if (desk?.on) drawStrip(desk);
   };
 
-  const engineScores = (): [number, number] => {
-    const v = hooks.session()?.view;
-    return v ? [v.score, v.opponentScore] : [0, 0];
-  };
-
   // ---------- THE MOMENTS ----------
   /**
-   * One word at the table, staged in the strip's place and held long enough to read: the pact on the
+   * One word at the table, staged in the strip's place and held long enough to read: the power on the
    * left, who and what on the right, then what it came to. Theirs is held longer than mine (I know
    * what I said). It closes after itself, unless I had the strip open to look.
    */
-  const stage = async (o: { mine: boolean; who: string; look: PlateLook; verdict: string; good: boolean; opening: () => void; landing: () => void }) => {
+  const stage = async (o: { mine: boolean; who: string; power: PowerId; verdict: string; then?: string; good: boolean; opening: () => void; landing: () => void }) => {
     const read = o.mine ? READ.mine : READ.theirs;
     const wasOpen = !win.hidden;
     const hadFocus = win.contains(document.activeElement);
@@ -400,7 +356,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     if (desk?.on) desk.host.dataset.staged = '1';
     openWindow(false);
     place();
-    callout.innerHTML = `${lonePact(o.look)}<div class="pc-words"><p class="pc-who">${o.who}</p><p class="pc-verdict"></p></div>`;
+    callout.innerHTML = `${lonePower(o.power)}<div class="pc-words"><p class="pc-who">${o.who}</p><p class="pc-verdict"></p>${o.then ? '<p class="pc-then"></p>' : ''}</div>`;
     callout.dataset.who = o.mine ? 'you' : 'them';
     callout.dataset.good = '';
     callout.hidden = false;
@@ -408,15 +364,15 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     else callout.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
     o.opening();
     await wait(read.name);
-    const verdict = callout.querySelector<HTMLElement>('.pc-verdict');
-    if (verdict) {
-      verdict.textContent = o.verdict;
-      callout.dataset.good = o.good ? '1' : '0';
-      verdict.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
+    for (const [cls, text] of [['.pc-verdict', o.verdict], ['.pc-then', o.then ?? '']] as const) {
+      const line = callout.querySelector<HTMLElement>(cls);
+      if (!line) continue;
+      line.textContent = text;
+      line.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
     }
+    callout.dataset.good = o.good ? '1' : '0';
     o.landing();
     paint();
-    hooks.countScores(engineScores());
     await wait(read.verdict);
     await callout.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220 }).finished.catch(() => undefined);
     callout.hidden = true;
@@ -426,178 +382,14 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
     if (o.mine || !wasOpen || desk?.on) closeWindow(o.mine && hadFocus);
     else drawStrip(here, true);
   };
-  const faceUp = (id: string, gold = false): PlateLook => ({ face: 'up', gold, status: 'sealed', name: pactById(id).name, pact: id });
-
-  const presentCall = (m: Extract<PactMoment, { k: 'call' }>, after: PactState) => {
-    const mine = m.caller === HUMAN;
-    const words = calloutWords(mine, m.right, m.points);
-    return stage({
-      mine, who: words.who, look: faceUp(m.named), verdict: words.verdict, good: words.good,
-      opening: () => { led(mine ? LED.call(Math.abs(m.points)) : LED.theyCall, 'amber', 1300); snd((s) => (mine ? s.press() : s.ritualLock())); },
-      landing: () => {
-        shown = after;
-        if (m.right) {
-          snd((s) => s.rumble());
-          led(LED.burned, mine ? 'green' : 'red');
-          const card = callout.querySelector<HTMLElement>('.ps-lone');
-          if (card) card.dataset.status = 'burned';
-        } else {
-          snd((s) => s.snap(0.55));
-          led(mine ? LED.miss(m.points) : LED.missed, mine ? 'red' : 'green');
-        }
-      },
-    });
-  };
-  const presentRaise = (seat: Player, after: PactState) => {
-    const mine = seat === HUMAN;
-    const id = after.seats[seat].pick!.pact;
-    const { win: up, lose } = stakes(id, true);
-    return stage({
-      mine, who: mine ? LED.youRaise : LED.theyRaise,
-      look: mine ? faceUp(id, true) : { face: 'sealed', gold: true, status: 'sealed', name: null, pact: null },
-      verdict: !mine ? 'IT PAYS DOUBLE' : after.seats[seat].status === 'sealed' ? `${signed(up)} OR ${signed(lose)}` : `A BLUFF · ${signed(lose)}`, good: mine,
-      opening: () => { led(mine ? LED.youRaise : LED.theyRaise, 'amber', 1600); snd((s) => { s.ritualLock(); s.chime(0.09); }); },
-      landing: () => { shown = after; },
-    });
-  };
-
-  /** Plays one moment: one sound, the LED's words and the lamp's new light. */
-  const present = async (m: PactMoment, after: PactState) => {
-    if (m.k === 'end') return reveal(m.ending, after);
-    if (m.k === 'call') return presentCall(m, after);
-    if (m.k === 'raise') return presentRaise(m.seat, after);
-    const mine = m.seat === HUMAN;
-    shown = after;
-    if (m.k === 'pick') {
-      snd((s) => (mine ? s.ritualFiled() : s.tick()));
-      led(mine ? LED.sealed : LED.theyPick, 'ivory', 1200);
-    } else if (m.k === 'stand') {
-      snd((s) => s.tick());
-      led(mine ? LED.stands : LED.theyStand, 'amber', 1400);
-    } else if (m.k === 'punch') {
-      snd((s) => { s.ritualLock(); s.chime(0.07); });
-      led(LED.punch(m.points), mine ? 'green' : 'red');
-    } else {
-      snd((s) => s.cutMedium());
-      led(m.points ? `${LED.broken} ${ledSigned(m.points)}` : LED.broken, mine ? 'red' : 'green');
-    }
-    paint();
-    hooks.countScores(engineScores());
-    await wait(motion() ? 520 : 200);
-  };
-
-  const pump = async () => {
-    if (playing || !queue.length) return;
+  const quiet = (): Promise<void> => (!playing ? Promise.resolve() : new Promise((r) => quietWaiters.push(r)));
+  /** One thing at a time at the table; the match is drawn again when it is over. */
+  const moment = async (f: () => Promise<void>) => {
+    await quiet();
+    const my = match;
     playing = true;
-    const my = match;
     try {
-      await hooks.idle();
-      while (queue.length && my === match) {
-        const { m, ps } = queue.shift()!;
-        await present(m, ps);
-      }
-    } finally {
-      if (my === match) playing = false;
-      // moves that turned nothing over while the moments played still move the plates' ledgers
-      if (my === match && !queue.length && tracker) shown = tracker.current();
-      if (!queue.length) {
-        const ws = quietWaiters;
-        quietWaiters = [];
-        for (const w of ws) w();
-      }
-      hooks.render();
-    }
-  };
-
-  const quiet = (): Promise<void> => (!playing && !queue.length ? Promise.resolve() : new Promise((r) => quietWaiters.push(r)));
-
-  /** Follow the session's log; moments are queued (or, after an undo or a reload, simply shown). */
-  const follow = () => {
-    const s = hooks.session();
-    if (!s || !tracker) return;
-    const log = s.log;
-    if (log.length === lastLogLen && log[log.length - 1] === lastLast) return;
-    lastLogLen = log.length;
-    lastLast = log[log.length - 1];
-    const before = tracker.current();
-    let synced: ReturnType<PactTracker['sync']>;
-    try {
-      synced = tracker.sync(log);
-    } catch {
-      return; // never: a word at the table can not be taken back (see `settle`)
-    }
-    // their plate settles in secret (owner, 2026-12-19: shut until the end): no moment for it
-    const moments = synced.moments.filter((m) => !((m.k === 'punch' || m.k === 'break') && m.seat !== HUMAN));
-    const { ps } = synced;
-    if (!moments.length) {
-      // an undo or a quiet catch-up: the plates simply show where the match is
-      if (ps !== before && !playing && !queue.length) shown = ps;
-      return;
-    }
-    for (const m of moments) {
-      if (m.k === 'end') endPending = true;
-      queue.push({ m, ps });
-    }
-    void pump();
-  };
-
-  // ---------- THE ASKS: my pick, my answer ----------
-  /** The match waits the moment my turn owes the table a word: input is held before a tap can land,
-   *  and the strip opens once their turn has finished playing. */
-  /** While it waits for me the hand stays lit: it is what I decide from (pact-mode.css). */
-  const flag = () => { document.documentElement.toggleAttribute('data-pact-ask', ask !== null); };
-  const checkAsk = () => {
-    if (!tracker || tracker.current().ended) return;
-    const next: Ask | null = tracker.mustPick(HUMAN) ? 'pick' : tracker.owesAnswer(HUMAN) ? 'answer' : null;
-    if (next === ask) return;
-    ask = next;
-    flag();
-    chosen = null;
-    armed = false;
-    if (!next) return;
-    hooks.setPregameHold(true);
-    if (next === 'pick' && !helpSeen()) help = true;
-    const my = match;
-    asking = true;
-    void (async () => {
-      await hooks.idle();
-      await quiet();
-      asking = false;
-      if (my !== match || ask !== next) return;
-      snd((s) => s.ritualLock());
-      led(next === 'pick' ? LED.pick : LED.answer, 'amber', 4000);
-      if (hooks.deskTable?.()) {
-        closeWindow();
-        paint();
-        if (desk) focusFirst(desk.host);
-      } else {
-        closeWindow();
-        openWindow(true);
-      }
-    })();
-  };
-  /** My word is said: the match goes on at once. */
-  const answered = () => {
-    ask = null;
-    flag();
-    chosen = null;
-    armed = false;
-    hooks.setPregameHold(false);
-  };
-  /** A word at the table is final: the moves before it this turn can no longer be taken back. */
-  const say = (w: Parameters<PactTracker['say']>[0]): PactMoment => {
-    hooks.session()?.settle();
-    const m = tracker!.say(w);
-    run = tracker!.run;
-    store.save(run);
-    return m;
-  };
-  /** Plays my own word (or the bot's, in its turn) outside the queue, then draws the match again. */
-  const show = async (m: PactMoment) => {
-    playing = true;
-    const my = match;
-    try {
-      await present(m, tracker!.current());
+      await f();
     } finally {
       if (my === match) {
         playing = false;
@@ -605,202 +397,266 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
         quietWaiters = [];
         for (const w of ws) w();
         hooks.render();
-        void pump();
       }
     }
   };
+  const stageHold = (seat: Player) => {
+    const own = seat === HUMAN;
+    return stage({
+      mine: false, who: own ? 'YOUR HOLD' : 'THEIR HOLD', power: 'hold', verdict: POWER_WORDS.hold.staged, good: own,
+      opening: () => { led(LED.hold, own ? 'green' : 'red', 1800); snd((s) => { s.ritualLock(); s.thud(0.8); }); },
+      landing: () => { snd((s) => s.chime(0.07)); },
+    });
+  };
 
-  const sealPick = async () => {
-    if (ask !== 'pick' || !chosen || !tracker) return;
-    const m = say({ k: 'pick', seat: HUMAN, pact: chosen });
-    const my = match;
-    answered();
-    // the lamp lights on my own card, then the strip leaves
-    void wait(motion() ? SEALED_MS : 160).then(() => { if (my === match && !onStage() && ask === null) closeWindow(); });
-    await show(m);
+  /** A right guess: the plate snaps, and its two halves stay a little apart. */
+  const snapInTwo = (card: HTMLElement) => {
+    const halves = document.createElement('div');
+    halves.className = 'ps-snapped';
+    card.replaceWith(halves);
+    for (const side of ['l', 'r']) {
+      const half = card.cloneNode(true) as HTMLElement;
+      half.dataset.half = side;
+      halves.append(half);
+      if (motion()) half.animate([{ transform: 'none' }, { transform: getComputedStyle(half).transform }], { duration: 260, easing: 'cubic-bezier(.1,.9,.2,1)' });
+    }
   };
-  const stand = async () => {
-    if (ask !== 'answer' || !tracker) return;
-    const m = say({ k: 'stand', seat: HUMAN });
-    answered();
+  /** The power I took drops into the PACT key, where it stays for the match; the key lights as it lands. */
+  const dropIntoKey = async (power: PowerId): Promise<void> => {
+    const from = (desk?.on ? desk.host : here.host).querySelector<HTMLElement>(`.ps-card[data-pact="${power}"]`);
+    const k = lendKey();
+    if (!from || !k) return closeWindow();
+    const a = from.getBoundingClientRect();
+    const b = k.getBoundingClientRect();
+    const fly = from.cloneNode(true) as HTMLElement;
+    fly.removeAttribute('role');
+    fly.setAttribute('aria-hidden', 'true');
+    fly.classList.add('ps-fly');
+    Object.assign(fly.style, { left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px`, height: `${a.height}px` });
+    document.body.append(fly);
     closeWindow();
-    await show(m);
+    const to = `translate(${b.left + b.width / 2 - a.left - a.width / 2}px, ${b.top + b.height / 2 - a.top - a.height / 2}px)`;
+    const landing = `${to} scale(${(b.height * 0.8 / a.height).toFixed(3)})`;
+    await fly.animate([{ transform: 'none' }, { transform: 'translateY(-10px) scale(1.04)', offset: 0.28 }, { transform: landing, opacity: 1, offset: 0.92 }, { transform: landing, opacity: 0 }], { duration: 460, easing: 'cubic-bezier(.5,0,.3,1)' }).finished.catch(() => undefined);
+    fly.remove();
+    snd((s) => s.thud(0.5));
   };
+
+  // ---------- what is final ----------
+  /** The table changed: the match's log starts again here, and both are stored in this same moment. */
+  const settle = (next: PactState) => {
+    if (!run) return;
+    run = { ...run, ps: next };
+    store.save(run);
+  };
+  /** A word at the table is final: the moves before it this turn can no longer be taken back. */
+  const said = (next: PactState) => { hooks.session()?.rebase(); settle(next); hooks.save(); };
+  /** The player's own power, at once or on `key`: it plays on the board like any move. */
+  const play = async (seat: Player, power: PowerId, key: string | null) => {
+    const s = hooks.session();
+    const p = ps();
+    if (!s || !p) return;
+    const before = s.state;
+    const x = usePower(p, before, seat, key);
+    const strength = power === 'bridge' ? POWER_NUMBERS.bridgeStrength : key ? before.board[key]?.strength ?? 0 : 0;
+    const played: Played = { before, action: actionFor(key), after: x.state, steps: powerSteps(before, x.state, seat, power, key, strength) };
+    settle(x.ps);
+    s.jump(played);
+    hooks.replan();
+    if (x.state.terrain !== before.terrain && Object.keys(x.state.terrain).some((k) => x.state.terrain[k] !== before.terrain[k])) hooks.groundChanged();
+    snd((so) => (power === 'wall' || power === 'bridge' ? so.thud(1) : power === 'fresh' ? so.ritualFiled() : so.ritualLock()));
+    hooks.played(played, seat, usedLine(seat === HUMAN, power));
+    hooks.render();
+    if (power === 'wall' && key && motion()) dropRock(key);
+    if (power === 'fresh' && seat === HUMAN && motion()) dealHand();
+    await hooks.idle();
+    if (x.sprung !== null) await stageHold(x.sprung);
+  };
+  /** The new rock comes down on its hex, once. */
+  const dropRock = (key: string) => {
+    const g = document.querySelector(`#board .hex-cell[data-key="${key}"]`);
+    g?.animate([{ transform: 'translateY(-34px)', opacity: 0 }, { transform: 'none', opacity: 1, offset: 0.7 }, { transform: 'translateY(-3px)', offset: 0.85 }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.5,0,.8,.4)' });
+  };
+  /** The new hand is dealt in, card by card. */
+  const dealHand = () => {
+    document.querySelectorAll('#hand .card').forEach((c, i) =>
+      c.animate([{ translate: '0 26px', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 240, delay: i * 40, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
+  };
+
+  // ---------- THE ASK: my pick ----------
+  /** While it waits for me the hand stays lit: it is what I decide from (pact-mode.css). */
+  const flag = () => { document.documentElement.toggleAttribute('data-pact-ask', ask !== null); };
+  const checkAsk = () => {
+    const p = ps();
+    const s = state();
+    if (!p || !s || ask || !mustPick(p, s, HUMAN)) return;
+    // input is held before a tap can land, and the strip opens once their turn has finished playing
+    ask = 'pick';
+    flag();
+    chosen = null;
+    armed = false;
+    hooks.setPregameHold(true);
+    if (!helpSeen()) help = true;
+    const my = match;
+    asking = true;
+    void (async () => {
+      await hooks.idle();
+      await quiet();
+      asking = false;
+      if (my !== match || !ask) return;
+      snd((so) => so.ritualLock());
+      led(LED.pick, 'amber', 4000);
+      closeWindow();
+      if (hooks.deskTable?.()) {
+        paint();
+        if (desk) focusFirst(desk.host);
+      } else openWindow(true);
+    })();
+  };
+  const takePick = async () => {
+    const p = ps();
+    const s = state();
+    if (!ask || !chosen || !p || !s) return;
+    said(pick(p, s, HUMAN, chosen));
+    const took = chosen;
+    ask = null;
+    flag();
+    chosen = null;
+    hooks.setPregameHold(false);
+    snd((so) => so.ritualFiled());
+    led(LED.yours, 'ivory', 1200);
+    const my = match;
+    if (motion()) {
+      dropping = true;
+      hooks.render();
+      await dropIntoKey(took);
+      if (my !== match) return;
+      dropping = false;
+      return paint();
+    }
+    // no motion: the lamp lights on my own plate, then the strip leaves
+    paint();
+    hooks.render();
+    await wait(160);
+    if (my === match && !onStage() && !ask) closeWindow();
+  };
+
+  // ---------- my power, my guess ----------
   /** Until the move on screen has landed (a few frames; gives up after 4 s, then it is refused). */
   const landed = async (): Promise<boolean> => {
-    if (hooks.busy() || playing || queue.length) await Promise.race([hooks.idle().then(quiet), wait(4000)]);
-    return !hooks.busy() && !playing && !queue.length;
+    if (hooks.busy() || playing) await Promise.race([hooks.idle().then(quiet), wait(4000)]);
+    return !hooks.busy() && !playing;
   };
-  const refuse = () => { led('NOT NOW', 'amber', 1200); snd((s) => s.illegal()); };
-  const humanCall = async (named: string) => {
+  const refuse = () => { led(LED.notNow, 'amber', 1200); snd((s) => s.illegal()); };
+  const mayUse = () => { const p = ps(); const s = state(); return !!p && !!s && !ask && canUse(p, s, HUMAN); };
+  const aim = createAim(document.getElementById('board') as unknown as SVGSVGElement);
+  const useMine = async () => {
     const my = match;
     const ok = await landed();
     if (my !== match) return;
-    follow();
-    if (!ok || !tracker || !tracker.canCall(HUMAN)) return refuse();
-    const answering = ask === 'answer';
-    const m = say({ k: 'call', seat: HUMAN, named });
-    if (answering) answered();
-    await show(m);
+    const p = ps();
+    const s = state();
+    if (!ok || !p || !s || !mayUse()) return refuse();
+    const power = p.seats[HUMAN].power!;
+    closeWindow();
+    if (POWER_USE[power] !== 'tile') {
+      led(POWER_WORDS[power].name, 'ivory', 1500);
+      return moment(() => play(HUMAN, power, null));
+    }
+    snd((so) => so.press());
+    led(LED.aim, 'amber', 6000, 60);
+    aim.start({
+      keys: targetsOf(s, HUMAN, power),
+      label: (k) => `${POWER_WORDS[power].name.toLowerCase()}: ${s.board[k] ? `their ${s.board[k]!.strength}` : 'tile'} at ${k}`,
+      picked: () => { snd((so) => so.click()); led(LED.again, 'amber', 6000, 61); },
+      done: (k) => {
+        led(POWER_WORDS[power].name, 'ivory', 1500);
+        if (!mayUse() || hooks.busy()) refuse();
+        else void moment(() => play(HUMAN, power, k));
+      },
+      cancel: () => paint(),
+    });
   };
-  const humanRaise = async () => {
+  const guessTheirs = async (named: PowerId) => {
     const my = match;
     const ok = await landed();
     if (my !== match) return;
-    follow();
-    if (!ok || !tracker || !tracker.canRaise(HUMAN)) return refuse();
+    const p = ps();
+    const s = state();
+    if (!ok || !p || !s || !canGuess(p, s, HUMAN)) return refuse();
+    const next = guess(p, s, HUMAN, named);
+    chosen = null;
     armed = false;
-    await show(say({ k: 'raise', seat: HUMAN }));
+    await moment(() => stageGuess(HUMAN, named, next));
+  };
+  const stageGuess = (seat: Player, named: PowerId, next: PactState) => {
+    const own = seat === HUMAN;
+    const { right } = next.seats[seat].guessed!;
+    // stored before it is shown: a reload in the middle of it cannot take it back
+    said(next);
+    return stage({
+      mine: own, power: named, ...guessWords(own, right),
+      opening: () => { led(own ? LED.guess(named) : 'THEY GUESS', 'amber', 1400); snd((s) => (own ? s.press() : s.ritualLock())); },
+      landing: () => {
+        const good = own === right;
+        led(right ? LED.right : LED.wrong, good ? 'green' : 'red');
+        snd((s) => (right ? s.rumble() : s.snap(0.55)));
+        const card = callout.querySelector<HTMLElement>('.ps-lone');
+        if (card && right) snapInTwo(card);
+      },
+    });
   };
 
-  // ---------- the bot: its moves, its words ----------
-  const botMove = (st: State, planned: readonly Action[], level: BotLevel, seed: number): Promise<Action> => {
-    follow();
-    return askBot(viewFor(st, BOT), level, seed, tracker?.botSeen(BOT, planned) ?? undefined);
-  };
-
-  /** Its turn may be worked out while mine still plays, unless it has to say something first. */
-  const plansAhead = (): boolean => {
-    follow();
-    return !tracker || !(tracker.mustPick(BOT) || tracker.owesAnswer(BOT));
-  };
-
-  /** At the start of its turn: its pick on turn 3, its answer to my raise, or a call; then a raise. */
-  const beforeBotStep = async (st: State) => {
-    void st;
+  // ---------- the bot, at the table ----------
+  /** Before each step of its turn: at the start its pick or a guess; later its power, when it is worth it. */
+  const beforeBotStep = async () => {
     await quiet();
     const my = match;
     const s = hooks.session();
-    if (!s || !tracker || !run) return;
-    const now = s.state;
-    if (now.phase === 'GAME_OVER' || now.turnPlayer !== BOT || now.actor !== BOT || decided === now.turnNumber) return;
-    decided = now.turnNumber;
-    follow();
-    await quiet();
-    const same = () => my === match && !!tracker && hooks.session() === s && s.state === now;
-    for (const word of BOT_SAYS) {
-      if (!same()) return;
-      const w = word(tracker);
-      if (w) await show(say(w));
-    }
+    const at = s?.state;
+    if (!s || !at || !run || at.phase === 'GAME_OVER' || at.turnPlayer !== BOT || at.actor !== BOT) return;
+    const word = botWord(run.ps, at, BOT, run.bot);
+    if (word?.k === 'pick') {
+      said(pick(run.ps, at, BOT, word.power));
+      snd((so) => so.tick());
+      led(LED.theyPick, 'ivory', 1200);
+      hooks.render();
+      await wait(motion() ? 520 : 200);
+    } else if (word) await moment(() => stageGuess(BOT, word.power, guess(run!.ps, at, BOT, word.power)));
+    if (my !== match || !run || s.state !== at) return;
+    const use = botUse(run.ps, at, BOT);
+    if (!use) return;
+    const power = run.ps.seats[BOT].power!;
+    await moment(async () => {
+      await stage({
+        mine: false, who: LED.theyUse, power, verdict: power === 'steal' || power === 'wall' ? (use.key && at.board[use.key] ? `${power === 'steal' ? 'TAKES' : 'CRUSHES'} YOUR ${at.board[use.key]!.strength}` : POWER_WORDS[power].staged) : POWER_WORDS[power].staged, good: false,
+        opening: () => { led(LED.theyUse, 'amber', 1400); snd((so) => so.ritualLock()); },
+        landing: () => { led(POWER_WORDS[power].name, 'red', 1600); },
+      });
+      if (my === match && s.state === at) await play(BOT, power, use.key);
+    });
   };
 
-  // ---------- the REVEAL ----------
-  const turnTo = (plate: HTMLElement, look: PlateLook | null, mine: boolean) => {
-    plate.dataset.face = look?.face ?? 'none';
-    plate.innerHTML = lonePact(look, true);
-    plate.setAttribute('aria-label', look ? plateLabel(look, mine) : 'No pact picked.');
-  };
-  const reveal = async (ending: NonNullable<PactState['ended']>, after: PactState) => {
-    revealing = true;
-    closeWindow();
-    const before = shown ?? after;
-    const veil = el('div', 'pact-reveal');
-    veil.id = 'pact-reveal';
-    veil.setAttribute('role', 'dialog');
-    veil.setAttribute('aria-label', 'Pacts revealed');
-    const seatBox = (seat: Player) => {
-      const box = el('div', `pr-seat ${seat === HUMAN ? 'you' : 'bot'}`, `<span class="pr-who">${seat === HUMAN ? 'YOU' : 'THEM'}</span>`);
-      const plate = el('div', 'pr-plate');
-      plate.setAttribute('role', 'img');
-      turnTo(plate, looks(before)[seat], seat === HUMAN);
-      box.append(plate, el('b', 'pr-pts'));
-      return { box, plate };
-    };
-    const seats = [seatBox(HUMAN), seatBox(BOT)] as const;
-    const plates = el('div', 'pr-plates');
-    plates.append(seats[0].box, seats[1].box);
-    const score = ending.kind === 'score';
-    const base = score ? ending.base : engineScores();
-    const pre = pointsSoFar(before, HUMAN);
-    const shownScore = [base[0] + pre[0], base[1] + pre[1]];
-    const total = el('div', 'pr-total', `<b class="you">${shownScore[0]}</b><span class="dash">\u2013</span><b class="bot">${shownScore[1]}</b>`);
-    const word = el('p', 'pr-word', score ? LED.reveal : 'STRANGLE');
-    veil.append(word, plates, total);
-    let skip = false;
-    veil.addEventListener('click', () => { skip = true; });
-    document.getElementById('game')?.append(veil);
-    // Reduce motion drops the turns and the rolling numbers, never the time to read what they said
-    const beat = (ms: number) => (skip ? Promise.resolve() : wait(motion() ? ms : ms >= 700 ? ms + 700 : Math.min(ms, 260)));
-    requestAnimationFrame(() => veil.classList.add('on'));
-    led(score ? LED.reveal : 'STRANGLE', 'amber', 2400);
-    await beat(420);
-    for (const seat of [HUMAN, BOT] as const) {
-      const was = before.seats[seat].status;
-      const { plate } = seats[seat];
-      const look = looks(after)[seat];
-      if (was === 'sealed' || plate.dataset.face === 'sealed') {
-        snd((s) => s.tick());
-        const body = plate;
-        if (motion() && !skip) await body.animate([{ transform: 'perspective(300px) rotateY(0)' }, { transform: 'perspective(300px) rotateY(90deg)' }], { duration: 150, easing: 'ease-in' }).finished.catch(() => undefined);
-        turnTo(plate, look, seat === HUMAN);
-        if (motion() && !skip) body.animate([{ transform: 'perspective(300px) rotateY(-90deg)' }, { transform: 'perspective(300px) rotateY(0)' }], { duration: 210, easing: 'cubic-bezier(.2,.7,.3,1)' });
-      } else turnTo(plate, look, seat === HUMAN);
-      const pts = ending.pact[seat];
-      const chip = seats[seat].box.querySelector<HTMLElement>('.pr-pts')!;
-      chip.textContent = score ? signed(pts) : '';
-      chip.dataset.sign = pts > 0 ? 'up' : pts < 0 ? 'down' : 'zero';
-      await beat(460);
-    }
-    shown = after;
-    paint();
-    if (score) {
-      // the drums roll to the totals, then the motif lands the result
-      const from = shownScore;
-      const to = ending.totals;
-      const els = [total.querySelector<HTMLElement>('.you')!, total.querySelector<HTMLElement>('.bot')!];
-      if (motion() && !skip && (from[0] !== to[0] || from[1] !== to[1])) {
-        const t0 = performance.now();
-        await new Promise<void>((done) => {
-          const step = (now: number) => {
-            const k = Math.min(1, (now - t0) / 700);
-            const e = 1 - (1 - k) ** 3;
-            els.forEach((x, i) => (x.textContent = String(Math.round(from[i]! + (to[i]! - from[i]!) * e))));
-            if (k < 1 && !skip) requestAnimationFrame(step);
-            else done();
-          };
-          requestAnimationFrame(step);
-        });
-      }
-      els.forEach((x, i) => (x.textContent = String(to[i])));
-      total.dataset.winner = ending.winner === null ? 'draw' : ending.winner === HUMAN ? 'you' : 'bot';
-      hooks.countScores(engineScores());
-      snd((s) => (ending.winner === HUMAN ? s.win(false) : ending.winner === null ? s.drawGame() : s.lose()));
-      await beat(1100);
-    } else await beat(700);
-    // the display says the match's result: the totals' at a score ending, the Strangle's otherwise
-    led(...resultLed(ending.winner));
-    veil.classList.remove('on');
-    await beat(240);
-    veil.remove();
-    revealing = false;
-    endPending = false;
-  };
-
-  const helpSeen = () => { try { return localStorage.getItem(HELP_SEEN_KEY) === '1'; } catch { return true; } };
+    const helpSeen = () => { try { return localStorage.getItem(HELP_SEEN_KEY) === '1'; } catch { return true; } };
   const markHelp = () => { try { localStorage.setItem(HELP_SEEN_KEY, '1'); } catch { /* this visit only */ } };
 
   // ---------- the match ----------
   const reset = () => {
     match++;
+    const s = hooks.session();
+    if (s && run) s.rule = null;
     run = null;
-    tracker = null;
-    shown = null;
-    queue = [];
     playing = false;
-    endPending = false;
-    revealing = false;
-    decided = -1;
+    dropping = false;
+    sprung = null;
     ask = null;
     flag();
+    aim.stop();
     chosen = null;
     armed = false;
     help = false;
-    lastLogLen = -1;
-    lastLast = undefined;
     for (const w of quietWaiters) w();
     quietWaiters = [];
-    document.getElementById('pact-reveal')?.remove();
     callout.hidden = true;
     callout.innerHTML = '';
     delete win.dataset.moment;
@@ -810,9 +666,7 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
   };
 
   return {
-    /** `week`: a /test link may name the week (`?pactweek=2026-W51`) so a check gets the same deal. */
-    newRun: (seed: number, bot: number, week?: string): PactRun =>
-      newPactRun(seed, week && isWeekKey(week) ? week : pactWeekOf(new Date()), bot),
+    newRun: (seed: number, bot: number): PactRun => newPactRun(seed, bot),
     open(r: PactRun, opts: { fresh: boolean }) {
       reset();
       const s = hooks.session();
@@ -821,54 +675,54 @@ export function createPactMode(hooks: ModeHooks, store: Store) {
       if (!isPactRun(r) || !s) return;
       run = r;
       store.save(r);
-      tracker = new PactTracker(r, s.start);
-      try {
-        shown = tracker.sync(s.log, { quiet: true }).ps;
-      } catch {
-        tracker = null;
-        shown = null;
-        run = null;
-        return;
-      }
-      lastLogLen = s.log.length;
-      lastLast = s.log[s.log.length - 1];
+      // HOLD: a cut that fails is part of the move that made it (docs/PACT.md section 3)
+      s.rule = (before, action, after) => {
+        const p = ps();
+        const x = p ? afterMove(p, before, action, after) : null;
+        if (!x || x.sprung === null) return null;
+        settle(x.ps);
+        sprung = x.sprung;
+        hooks.replan();
+        return x.state;
+      };
       paint();
       if (opts.fresh) return;
       hooks.render();
       hooks.scheduleBot();
     },
     close: reset,
-    botMove,
-    plansAhead,
     beforeBotStep,
-    scoreBonus: (): [number, number] => {
-      if (!shown || shown.ended?.kind === 'strangle') return [0, 0];
-      return pointsSoFar(shown, HUMAN);
-    },
     sync() {
-      follow();
+      if (sprung !== null) {
+        const seat = sprung;
+        sprung = null;
+        void moment(async () => { await hooks.idle(); await stageHold(seat); });
+      }
+      if (aim.active() && !mayUse()) aim.stop();
       checkAsk();
       paint();
     },
     deskPane,
     /** The table is laid from the first turn: the key and the desk window have something to show. */
-    laid: () => !!shown,
-    holdsFinish: () => endPending || revealing,
-    /** Tests (read-only): the table as shown, and whether a moment is still playing. */
-    snapshot: (): PactSnapshot => ({
-      picked: !!(shown?.seats[HUMAN].pick && shown.seats[BOT].pick),
-      ask,
-      open: !win.hidden,
-      plates: looks(shown).map((l) => (l ? { face: l.face, gold: l.gold, status: l.status, pact: l.pact } : null)) as PactSnapshot['plates'],
-      calls: (shown?.calls ?? []).map((c) => ({ caller: c.caller, right: c.right, points: c.points })),
-      raises: (shown?.raises ?? []).map((r) => ({ seat: r.seat, answer: r.answer })),
-      can: { call: !!tracker?.canCall(HUMAN), raise: !!tracker?.canRaise(HUMAN) },
-      ended: tracker?.current().ended?.kind ?? null,
-      moving: playing || queue.length > 0 || endPending || revealing,
-      bonus: shown && shown.ended?.kind !== 'strangle' ? pointsSoFar(shown, HUMAN) : [0, 0],
-    }),
-    ownsEndMotif: () => tracker?.current().ended?.kind === 'score',
-    finish: (r: GameResult): { result: FinishResult; reason: string | null } | null => finishFor(r, tracker?.current().ended ?? null),
+    laid: () => !!run,
+    holdsFinish: () => playing || sprung !== null,
+    /** Tests (read-only): the table as I may see it, and whether a moment is still playing. */
+    snapshot: (): PactSnapshot | null => {
+      const p = ps();
+      const s = state();
+      if (!p || !s) return null;
+      const them = seenPact(p, BOT, HUMAN, s.phase === 'GAME_OVER');
+      return {
+        ask, open: !win.hidden, offer: p.offer,
+        mine: { power: p.seats[HUMAN].power, status: p.seats[HUMAN].status },
+        theirs: them,
+        guesses: { mine: p.seats[HUMAN].guessed, theirs: p.seats[BOT].guessed },
+        can: { use: mayUse(), guess: !ask && canGuess(p, s, HUMAN) },
+        aim: aim.keys(),
+        moving: playing || dropping || sprung !== null,
+      };
+    },
+    endLine: (reason: string): string => { const p = ps(); return p ? endLine(p, HUMAN, reason) : reason; },
   };
 }
 

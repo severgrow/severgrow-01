@@ -90,7 +90,7 @@ try {
   const live = await openWithSkins('');
   check(live.skinned >= 30, 'live: a stored skin choice paints the skinned board (skins are live)', `${live.skinned} skinned of ${live.pictures} pictures`);
   check((await live.page.locator('#menu-experimental, #experimental [data-mode]').count()) === 0, 'live: still no Experimental key for a signed-in player in a match');
-  check((await live.page.locator('#menu-pact, #pact-window, .pact-face').count()) === 0, 'live: no PACT key or plates for a player past lesson 10, in a match');
+  check((await live.page.locator('#menu-pact, #pact-window, .pact-face').count()) === 0, 'live: no PACT key or plates for a player past level 20, in a match');
   await live.page.close();
 
   const test = await openWithSkins('test/');

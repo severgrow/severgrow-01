@@ -1,4 +1,4 @@
-# PACT — history (pact-0.6 to pact-0.9)
+# PACT — history (pact-0.6 to pact-1.0)
 
 The rules in force are in [`PACT.md`](PACT.md) (pact-1.0). This is that file as it stood at pact-0.9
 (2026-12-19): the earlier pools, the decisions behind them, every balance table and the pacts cut on
@@ -11,6 +11,17 @@ Tests: `tests/pact/`. Rules version: `pact-0.9` (`PACT_RULES_VERSION`). The pool
 balance pass (Phase 1b, section 11) and reworked on the owner's decisions of 2026-12-17,
 2026-12-18 and 2026-12-19 (pacts pay 3-6, plates stay shut until the end, a call pays the plain
 value, two counting vows replaced).
+
+## 0. pact-1.0, the last version with points (2026-12-23, never on /test)
+
+Nine pacts with a picture each, picked at your own turn 3, a call worth the pact's value and a late
+raise that doubled it. It was built and measured, and it answered the wrong question: with the pact
+bots a pact changed the move on only **34% of turns**, so most of a match was the ordinary game with a
+bonus at the end. The owner was not convinced either ("fresher not only visually but rules gameplay
+wise too so it's actually adding to the game"). It was replaced the same day by pact-2.0, secret
+one-use powers with no points ([`PACT.md`](PACT.md)). Kept from it: three on the table, the secret pick
+at turn 3, the strip over the cockpit, the desk pane, the PACT key and its lamp. Code: commit
+`381fcd3a`.
 
 ## 1. The deal
 

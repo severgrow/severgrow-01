@@ -27,6 +27,11 @@ export class Session {
   allow: ((a: Action) => boolean) | null = null;
   /** Polish pass 3: a drawn line or clump waiting for Confirm (replaces the picked move while legal). */
   private drawn: Action | null = null;
+  /**
+   * A mode's own rule on what a move leads to (PACT's HOLD, /test only: web/src/pact-mode/). Null: the
+   * engine's result stands. A changed result is final, and the log starts again from it.
+   */
+  rule: ((before: State, action: Action, after: State) => State | null) | null = null;
 
   /** Every action played in this game, from the start (the autosave keeps only this and the seed). */
   readonly log: Action[];
@@ -35,8 +40,8 @@ export class Session {
     public state: State,
     public readonly viewer: Player = 0,
     log: readonly Action[] = [],
-    /** The set position the log starts from (null: the seed's own start). */
-    public readonly base: State | null = null,
+    /** The set position the log starts from (null: the seed's own start); see `rebase`. */
+    public base: State | null = null,
   ) {
     this.log = [...log];
   }
@@ -108,6 +113,8 @@ export class Session {
     let after:State;
     try { after=apply(s,action); }
     catch(error) { if (!enumerated && error instanceof IllegalActionError) return null; throw error; }
+    const ruled = this.rule?.(s, action, after) ?? null;
+    if (ruled) after = ruled;
     // Growing tiles, Strengthen, a Fruit card (and pressing "Throw a card") reveal nothing new, so the player
     // may take them back. A draw, a throw or any bot move makes everything before final.
     if (who === this.viewer && (action.t === 'Bloom' || action.t === 'MegaBomb' || action.t === 'Sprout' || action.t === 'PlayFruit' || action.t === 'EndAct')) {
@@ -119,9 +126,17 @@ export class Session {
       if (!(opts.auto && action.t === 'EndAct')) this.undoStack.push({ state: s, n: this.log.length });
     } else this.undoStack = [];
     const played: Played = { before: s, action, after, steps: buildSteps(s, action, after, this.viewer) };
-    this.state = after;
-    this.restoredOpponentTurn = null;
+    this.record(played);
     this.log.push(action);
+    if (ruled) this.rebase();
+    return played;
+  }
+
+  /** The position moves on by `played`, whatever led to it. */
+  private record(played: Played): void {
+    const s = played.before;
+    this.state = played.after;
+    this.restoredOpponentTurn = null;
     this.sel = EMPTY_SEL;
     this.drawn = null;
     const last = this.turns.at(-1);
@@ -130,7 +145,22 @@ export class Session {
     if (this.turns.length > 6) this.turns.shift();
     const n = played.steps.reduce((k, st) => k + (st.k === 'sever' ? st.keys.length : 0), 0);
     if (n > 0) this.cuts.push({ n, played });
-    return played;
+  }
+
+  /**
+   * A change to the position made between two moves (a PACT power): shown like a move, and final. The
+   * engine's log cannot hold it, so the log starts again from the position it leaves.
+   */
+  jump(played: Played): void {
+    this.record(played);
+    this.rebase();
+  }
+
+  /** Starts the log again from the position as it is: the save keeps that position, undo stops here. */
+  rebase(): void {
+    this.base = this.state;
+    this.log.length = 0;
+    this.undoStack = [];
   }
 
   /** True when the player can take back their last move. */
@@ -140,15 +170,7 @@ export class Session {
 
   /** The previous completed turn belongs to the opponent; no hidden cards are read. */
   get canReplayOpponent(): boolean {
-    return this.state.actor === this.viewer && this.state.phase !== 'GAME_OVER' && this.state.turnNumber > 1 && this.log.length > 0;
-  }
-
-  /**
-   * Makes every move so far final: nothing before this point can be taken back (a PACT Call It is
-   * final, so the moves it was made after are too; web/src/pact-mode/). The position is unchanged.
-   */
-  settle(): void {
-    this.undoStack = [];
+    return this.state.actor === this.viewer && this.state.phase !== 'GAME_OVER' && this.state.turnNumber > 1 && (this.log.length > 0 || this.turns.some((t) => t.player !== this.viewer));
   }
 
   /** Takes back the player's last move of this turn. Returns false if there is none. */

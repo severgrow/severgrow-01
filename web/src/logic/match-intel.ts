@@ -40,7 +40,8 @@ export const publicDiscardHistory = (view: View, history: readonly Event[], open
 };
 
 export const openingPublicDiscard = (state: State, base: State | null): Card[] =>
-  base ? [...base.discard] : dealOpening(state.seed, state.config).discard;
+  // a base taken in the middle of a match (Session.rebase) still carries the history from its deal
+  base && !base.history?.length ? [...base.discard] : dealOpening(state.seed, state.config).discard;
 
 const cardLabel = (card: Card | undefined): string => {
   if (!card) return '';

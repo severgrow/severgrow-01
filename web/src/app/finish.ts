@@ -917,7 +917,7 @@ export function mountFinish(app: FinishHooks) {
     const wasHidden = !!go.hidden;
     const ready = !!st && st.phase === 'GAME_OVER' && !!st.result && !app.gameOverDismissed && !$('game').hidden;
     const moving = ready && busy() && !app.settings.reduceMotion;
-    // PACT (/test only): the reveal plays first; the card waits for it
+    // PACT (/test only): a word at the table finishes first; the card waits for it
     const show = ready && !busy() && !app.pact?.holdsFinish() && plateMayCover(ready, moving);
     if (go.hidden === !show) {
       if (!show) document.body.classList.remove('result');
@@ -933,9 +933,7 @@ export function mountFinish(app: FinishHooks) {
     // Hold the Seeds line's slot from the card's first frame while a proof settles (see
     // `settleSeedsForCard`): the award lands IN PLACE instead of pushing the card's content down.
     go.querySelector<HTMLElement>('.go-card')?.classList.toggle('seed-slot', app.goSeedSlot);
-    // PACT (/test only): at a score ending the card counts the totals and names the pact winner
-    const pactFinish = app.pact?.finish(st.result) ?? null;
-    const r = pactFinish?.result ?? st.result;
+    const r = st.result;
     const won = r.winner === HUMAN;
     const campaign = app.campaignLevel;
     // Which kind of campaign match this was (owner, 2026-10-24): a TUTORIAL replay returns to the
@@ -1063,10 +1061,10 @@ export function mountFinish(app: FinishHooks) {
     }
     setGoExtra('go-cut', !!app.session?.biggestCut);
     // Every offline match — practice, campaign and a tutorial replay — can be watched back from its
-    // own log in memory. There is no stored list offline (owner's decision, 2026-10-25).
-    setReplayAvailable(!!app.session && app.session.log.length > 0 && !app.blitzMatch, !!taughtEarly && !planetCard);
+    // own log in memory (a PACT match's log starts again at each power, so it has none). There is no stored list offline (owner's decision, 2026-10-25).
+    setReplayAvailable(!!app.session && app.session.log.length > 0 && !app.blitzMatch && !app.pact?.active(), !!taughtEarly && !planetCard);
     $('go-share').textContent = RESULT.share;
-    $('go-reason').textContent = taught ? '' : pactFinish?.reason ?? resultReason(r, HUMAN);
+    $('go-reason').textContent = taught ? '' : app.pact?.endLine(resultReason(r, HUMAN)) ?? resultReason(r, HUMAN);
     const tip = taught ? null : (lossTip({ result: r, viewer: HUMAN, history: st.history ?? [], board: st.board, terrain: st.terrain })?.text ?? null);
     paintTip($('go-tip'), tip);
     // The Blitz TEMPO line was removed (owner, 2026-11-13: remove "TEMPO 19.8 s left a turn · fastest
@@ -1088,7 +1086,7 @@ export function mountFinish(app: FinishHooks) {
     // and `go-board` are already settled above, in the header block.
     go.dataset.anatomy = planetCard ? 'planet' : 'classic';
     $('go-result').hidden = !planetCard;
-    const reason = taught ? '' : pactFinish?.reason ?? resultReason(r, HUMAN);
+    const reason = taught ? '' : app.pact?.endLine(resultReason(r, HUMAN)) ?? resultReason(r, HUMAN);
     finishResult = {
       outcome: $('go-title').textContent ?? '',
       score: [r.scores[HUMAN], r.scores[BOT]],

@@ -1434,10 +1434,8 @@ export function mountLessons(app: LessonsHooks) {
     if (!app.session) return;
     const st = app.session.state;
     renderDebug(st);
-    // PACT (/test only): pact points already turned over count on the score shown
-    const bonus = app.pact?.scoreBonus() ?? [0, 0];
-    if (!busy()) app.shownScores = [app.session.view.score + bonus[0], app.session.view.opponentScore + bonus[1]];
-    if (!busy()) app.smartCockpit?.score(app.session.view.score + bonus[0], app.session.view.opponentScore + bonus[1]);
+    if (!busy()) app.shownScores = [app.session.view.score, app.session.view.opponentScore];
+    if (!busy()) app.smartCockpit?.score(app.session.view.score, app.session.view.opponentScore);
     $('score-you').textContent = String(app.shownScores[0]);
     $('score-bot').textContent = String(app.shownScores[1]);
     const scoreKey = scoreFitKey(app.shownScores, document.documentElement.className);

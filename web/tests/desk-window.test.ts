@@ -57,9 +57,9 @@ describe('desk window: one glass', () => {
     expect(pact).toMatch(/#pact-desk \{[^}]*padding: 0 var\(--dw-gutter, 12px\) var\(--dw-gutter, 12px\);/);
     // A pact's words never leave one alone on its own line ("SURROUND HOME BY TURN / 5"). The pane is
     // the phone's strip, larger (owner, 2026-12-23, the fresher PACT: one table, one look).
-    expect(pact).toMatch(/\.ps-goal \{[^}]*text-wrap: balance;/);
+    expect(pact).toMatch(/\.ps-does \{[^}]*text-wrap: balance;/);
     const wide = pact.match(/@container pact-strip \(min-height: 220px\) \{([^]*?)\n\}/)?.[1] ?? '';
-    expect(wide).toMatch(/\.ps-goal \{ font-size: 12px; \}/);
+    expect(wide).toMatch(/\.ps-does \{ font-size: 12px; \}/);
     const chat = strip(read('../src/online/chat/chat.css'));
     expect(chat).toMatch(/\.match-chat\[data-desk='true'\] \.match-chat-head h2\{font:var\(--dw-label/);
     expect(chat).toMatch(/\.match-chat\[data-desk='true'\] \.match-chat-panel\{[^}]*backdrop-filter:none;/);

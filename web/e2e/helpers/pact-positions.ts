@@ -1,70 +1,76 @@
 // PACT on /test (docs/PACT.md section 13): matches played out in Node, so a browser check can open the
-// page at the moment it is about (my pick, their raise, my raise) instead of playing up to it, and so
-// the suite's seeds can be chosen for what happens in them. Same moves and same table talk as the
-// page: the shipped bots, the page's own tracker and its own BOT_SAYS.
-import { apply, legalActions, newMatch, viewFor } from '../../../src/engine/index.js';
-import type { Action, State } from '../../../src/engine/index.js';
+// page at the moment it is about (my pick, my power, theirs, a guess, a HOLD) instead of playing up to
+// it. The other seat is the shipped bot with the page's own botWord and botUse; mine is a practice bot.
+import { newMatch, viewFor } from '../../../src/engine/index.js';
+import type { Player, State } from '../../../src/engine/index.js';
 import { botSeed, chooseLevelAction } from '../../../src/bots/levels.js';
 import type { BotLevel } from '../../../src/bots/levels.js';
-import { pactAction } from '../../../src/bots/pact/index.js';
-import { ownTurnOf } from '../../../src/pact/index.js';
-import type { WeekKey } from '../../../src/pact/index.js';
-import { BOT_SAYS, PactTracker, newPactRun, pactBotFor } from '../../src/pact-mode/run.js';
-import type { PactMoment, PactRun } from '../../src/pact-mode/run.js';
-import { plainMoves } from './pact-player.js';
+import { guess, mustPick, newPact, pick, stepPact, usePower } from '../../../src/pact/index.js';
+import type { PactState, PowerId } from '../../../src/pact/index.js';
+import { botUse, botWord, newPactRun, pactBotFor } from '../../src/pact-mode/run.js';
 import { encodeSave } from '../../src/logic/persist.js';
+import { RUN, SAVE, myMove } from './pact-player.js';
 
-export type Position = { seed: number; bot: number; log: Action[]; run: PactRun; state: State };
-/**
- * What my seat does: which of the three it picks; `plain`, whether it plays plain moves (pact-player.ts)
- * or chases its pact; `call`, one call from its own turn `at`, right or wrong. It passes on raises.
- */
-export type Mine = { pick: (offer: readonly string[]) => string; plain?: boolean; call?: { at: number; right: boolean } };
-/** The wrong name my seat calls: neither theirs nor, when it can help it, its own. */
-export const wrongName = (offer: readonly string[], theirs: string, mine: string): string =>
-  offer.find((id) => id !== theirs && id !== mine) ?? offer.find((id) => id !== theirs)!;
+/** A position the page can open: the match exactly as it stands, and the table beside it. */
+export type Position = { seed: number; bot: number; state: State; ps: PactState };
+/** What happened at the table: before each of my moves (`mine`), or something in the turn just played. */
+export type Happening = { k: 'pick' | 'mine' } | { k: 'use' | 'guess' | 'sprung'; seat: Player };
 
 /**
- * Plays seed `seed` until `stop` says so (asked at each point where my seat could speak, before it
- * does) or to the end. My seat plays the level-9 bot chasing its own pact.
+ * Plays `seed` until `stop` says so. My seat takes `power` and keeps it. A `mine` or `pick` stops
+ * exactly there; anything their turn brings stops at the start of that turn, so the page plays it.
  */
-export const playTo = (seed: number, week: WeekKey, mine: Mine, stop: (t: PactTracker) => boolean = () => false): Position & { tracker: PactTracker; moments: PactMoment[]; stopped: boolean } => {
-  let s = newMatch(seed);
+export const playTo = (seed: number, power: PowerId | null, stop: (h: Happening, at: Position) => boolean): Position | null => {
   const bot = pactBotFor(seed);
-  const tracker = new PactTracker(newPactRun(seed, week, bot), s);
-  const log: Action[] = [];
-  const moments: PactMoment[] = [];
-  const at = (stopped: boolean) => ({ seed, bot, log, run: tracker.run, state: s, tracker, moments, stopped });
-  let turn = -1;
-  while (s.phase !== 'GAME_OVER' && log.length < 600) {
-    const seat = s.actor;
-    if (s.turnNumber !== turn && seat === s.turnPlayer) {
-      turn = s.turnNumber;
-      if (seat === 0) {
-        if (stop(tracker)) return at(true);
-        if (tracker.mustPick(0)) moments.push(tracker.say({ k: 'pick', seat: 0, pact: mine.pick(tracker.run.offer) }));
-        if (tracker.owesAnswer(0)) moments.push(tracker.say({ k: 'stand', seat: 0 }));
-        const c = tracker.current();
-        if (mine.call && !c.calls.some((x) => x.caller === 0) && ownTurnOf(tracker.position(), 0) >= mine.call.at && tracker.canCall(0)) {
-          const theirs = c.seats[1].pick!.pact;
-          moments.push(tracker.say({ k: 'call', seat: 0, named: mine.call.right ? theirs : wrongName(tracker.run.offer, theirs, c.seats[0].pick!.pact) }));
-        }
-      } else for (const say of BOT_SAYS) { const w = say(tracker); if (w) moments.push(tracker.say(w)); }
+  let s = newMatch(seed);
+  let ps = newPact(seed);
+  if (power && !ps.offer.includes(power)) return null;
+  let turnStart: Position = { seed, bot, state: s, ps };
+  for (let i = 0; s.phase !== 'GAME_OVER' && i < 700; i++) {
+    const now = (): Position => ({ seed, bot, state: s, ps });
+    if (s.turnNumber !== turnStart.state.turnNumber) turnStart = now();
+    if (s.actor === 0) {
+      if (mustPick(ps, s, 0)) {
+        if (stop({ k: 'pick' }, now())) return now();
+        ps = pick(ps, s, 0, power ?? ps.offer[0]);
+      }
+      if (stop({ k: 'mine' }, now())) return now();
+      s = stepPact(ps, s, myMove(s)).state;
+      continue;
     }
-    const level = (seat === 0 ? 9 : bot) as BotLevel;
-    const v = viewFor(s, seat);
-    const bs = botSeed(s.seed, level, s.turnNumber, seat === 0 ? log.length : s.history?.length ?? 0);
-    const seen = tracker.botSeen(seat);
-    const a = seat === 0 && mine.plain ? plainMoves(legalActions(v))[0]! : seen ? pactAction(v, level, bs, seen) : chooseLevelAction(v, level, bs);
-    s = apply(s, a);
-    log.push(a);
-    moments.push(...tracker.sync(log).moments);
+    const w = botWord(ps, s, 1, bot);
+    if (w?.k === 'pick') ps = pick(ps, s, 1, w.power);
+    else if (w) {
+      if (stop({ k: 'guess', seat: 1 }, turnStart)) return turnStart;
+      ps = guess(ps, s, 1, w.power);
+    }
+    const u = botUse(ps, s, 1);
+    if (u) {
+      if (stop({ k: 'use', seat: 1 }, turnStart)) return turnStart;
+      ({ ps, state: s } = usePower(ps, s, 1, u.key));
+      continue;
+    }
+    const x = stepPact(ps, s, chooseLevelAction(viewFor(s, 1), bot as BotLevel, botSeed(s.seed, bot as BotLevel, s.turnNumber, s.history?.length ?? 0)));
+    if (x.sprung !== null && stop({ k: 'sprung', seat: x.sprung }, turnStart)) return turnStart;
+    ({ ps, state: s } = x);
   }
-  return at(false);
+  return null;
+};
+
+/** The first seed from `from` that reaches the moment, so a retrained bot moves the seed, never the check. */
+export const find = (what: string, from: number, power: PowerId | null, stop: (h: Happening, at: Position) => boolean): Position => {
+  for (let seed = from; seed < from + 60; seed++) {
+    const at = playTo(seed, power, stop);
+    if (at) {
+      console.log(`${what}: seed ${seed}, turn ${at.state.turnNumber}, bot ${at.bot}`);
+      return at;
+    }
+  }
+  throw new Error(`no seed from ${from} reaches: ${what}`);
 };
 
 /** The storage a page needs to open that match from the PACT key (unprefixed keys). */
 export const storageOf = (p: Position): Record<string, string> => ({
-  'severgrow.save.v7': encodeSave({ seed: p.seed, actions: p.log, coach: null, level: p.bot, base: null } as never),
-  'severgrow.pact.run.v1': JSON.stringify(p.run),
+  [SAVE]: encodeSave({ seed: p.seed, actions: [], coach: null, level: p.bot as BotLevel, base: p.state }),
+  [RUN]: JSON.stringify({ ...newPactRun(p.seed, p.bot), ps: p.ps }),
 });

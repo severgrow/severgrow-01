@@ -1,6 +1,6 @@
 /* PACT on /test (docs/PACT.md, Phase 3): the PLAY key, the one PACT style every /test visit loads
    (the plates' styles come with the mode, ./pact-mode.css). A small gold dot names the mode; while
-   lesson 10 is unfinished the key rests dimmed with its reason, on one line, at the same height. */
+   level 20 is unfinished the key rests dimmed with its reason, on one line, at the same height. */
 #menu-pact { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
 #menu-pact .pact-dot {
   width: 7px;

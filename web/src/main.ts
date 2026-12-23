@@ -211,9 +211,9 @@ import { mountDeskMouse } from './app/desk-mouse.js';
 import { mountDeskSettings } from './app/desk-settings.js';
 import { mountDeskWindow, type DeskPaneMount } from './app/desk-window.js';
 import type { DeskPaneId } from './logic/desk-window-plan.js';
-import { mountPactMode } from './pact-mode/index.js';
+import { PACT_UNLOCK_LEVEL, mountPactMode } from './pact-mode/index.js';
 import type { PactMode } from './pact-mode/index.js';
-import { campaignSuggested } from './menu/suggestion.js';
+import { isCompleted } from '../../src/campaign/progress.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -491,7 +491,7 @@ const save = () => {
 
 // ---------- the look (app/look.ts) ----------
 
-const { applyTheme, showSplash } = mountLook({
+const { applyTheme, drawGround, showSplash } = mountLook({
   board, branding, look, render: () => render(), sound, theme,
   get lastAmbBoard() { return lastAmbBoard; }, set lastAmbBoard(v) { lastAmbBoard = v; },
   get lastBoard() { return lastBoard; }, set lastBoard(v) { lastBoard = v; },
@@ -1752,7 +1752,10 @@ pact = mountPactMode({
   busy: () => busy(),
   idle: () => idle(),
   render: () => render(),
-  countScores: (to) => countScores(to),
+  save: () => save(),
+  played: (p, by, said) => afterPlay(p, by, null, said),
+  groundChanged: () => drawGround(),
+  replan: () => { botPlan = null; },
   scheduleBot: () => scheduleBot(),
   setPregameHold: (on) => { pregameHold = on; },
   cockpitKey: () => futa04Help,
@@ -1760,7 +1763,7 @@ pact = mountPactMode({
   startGame: (seed, level) => startGame(seed, level),
   randomSeed,
   closePlayMenu: () => closePlayMenu(),
-  lessonTenDone: () => !campaignSuggested(campaignProgress),
+  unlocked: () => isCompleted(campaignProgress, PACT_UNLOCK_LEVEL),
   savedMatch: () => savedClassic(),
   resumeMatch: () => continueClassic(),
 });
