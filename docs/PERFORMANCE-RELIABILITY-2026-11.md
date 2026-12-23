@@ -3660,3 +3660,24 @@ from the start of the flight, and a touch lands it at once.
 
 A first pass over HTTP/1.1 read the menu 0.35 s later on the new build. That was the stand-in server: it sends
 many small files one after another, and futasaku.com answers over HTTP/2.
+
+## 2026-12-23: one land, the lamp over the hand, the phone's window, the real final board (test path only, measured)
+
+Same phone, network and method as the night before. Live `5cb6ac97` | this work; three runs each, turn about.
+
+| | live | new |
+| --- | --- | --- |
+| menu ready (cold loads only, HTTP/2, 7 runs) | 2.22 s (1.86-2.39) | 2.44 s (2.37-2.49); the build before 2.49 (2.27-2.70) |
+| downloaded with a game open | 2.77 MB | 3.66 MB (3.66 before) |
+| waiting board, main thread | 12.7 ms/s (10-15) | 2.2 ms/s (2-4) |
+| three turns: main thread | 682 ms/s (672-700) | 737 ms/s (689-757) |
+| three turns: blocked time, longest frame | 81 ms/s, 267 ms | 78 ms/s, 217 ms |
+| memory in a game | 14.1 MB | 15.1 MB |
+
+The menu is about 0.2 s later than live on this phone and has been since `15506379`: the match-only features
+(about 32 kB of script, packed) load with the menu. Loading them after it is the next thing to take back.
+
+`performance-lifecycle` at `/test/`, the build before | this work, three samples each, median main thread:
+Planet at rest 390: 9.8 | 7.8 ms/s, 0 frames in both. Waiting board 390: 9.4 | 10.3, at 1440: 8.2 | 7.3, 0
+frames. Menu asleep 3.0 | 2.4 and 2.7 | 5.1. Hidden 55 | 61 and 34 | 31 (one second of going to sleep). Drag
+and ten walks between screens: level at both sizes. No record moved.
