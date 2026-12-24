@@ -50,4 +50,20 @@ describe('guest creation that gets no answer is tried again', () => {
       expect((out as { message: string }).message).toMatch(/server/i);
     } finally { vi.useRealTimers(); }
   });
+
+  // Seen 2026-12-24 with the server answering 503: seven guest creations in five seconds from one new visitor, five
+  // of them within 60 ms. Everyone who waited for the shared one started their own the moment it failed.
+  it('an unwell server is asked twice, not twice by everyone who was waiting', async () => {
+    let calls = 0;
+    const kv = mem();
+    const client = new DuelClient({ baseUrl: 'https://api.example', storage: mem(),
+      fetch: async () => { calls++; await new Promise((ok) => setTimeout(ok, 5)); return { ok: false, status: 503, json: async () => { throw new Error('no body'); } } as never; } });
+    const stores = Array.from({ length: 5 }, () => createIdentityStore({ client, storage: kv }));
+    const all = await Promise.all(stores.map((s) => s.ensure()));
+    expect(all.every((s) => !s.ok && s.reason === 'create_failed' && s.message.length > 0)).toBe(true);
+    expect(calls).toBe(2);
+    // and the next one who asks, later, is not refused out of hand
+    await stores[3]!.ensure();
+    expect(calls).toBe(4);
+  });
 });

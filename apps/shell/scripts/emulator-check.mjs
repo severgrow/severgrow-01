@@ -67,7 +67,8 @@ let page = await webView.page();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const consoleErrors = [];
-page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+let drawing = 0; // warnings the graphics write for each frame (each one is sent on to the phone's log)
+page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); if (/RENDER WARNING/.test(m.text())) drawing += 1; });
 
 const ready = await page.waitForFunction('window.__severgrow?.ready?.()', null, { timeout: 120_000 }).then(() => true, () => false);
 check('the app starts and the game reaches its main menu', ready && await page.locator('#menu').isVisible());
@@ -220,6 +221,7 @@ await device.screenshot({ path: `${out}/7-after-the-page-was-lost.png` });
 if (!reopened) console.log((await phoneLog()).filter((l) => /futasaku|crash|gone|died|AndroidRuntime|render/i.test(l)).slice(-40).join('\n'));
 check('when Android throws the page away, the game opens again by itself', !!reopened && (await top()).includes(PKG));
 
+check('the graphics have nothing to complain about', drawing === 0, `${drawing} warnings`);
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 400));
 if (consoleErrors.length) console.log(`console errors (reported, not failed: this build talks to no server): ${consoleErrors.slice(0, 5).join(' | ').slice(0, 600)}`);
 

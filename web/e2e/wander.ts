@@ -72,6 +72,7 @@ const walk = async (seed: number) => {
   const say = (what: string) => { trouble.push(`${what}  <- ${log.slice(-7).join(' > ')}`); };
   p.on('pageerror', (e) => { if (!/access control checks|Load failed|due to access control/.test(String(e))) say(`error: ${String((e as Error).stack ?? e).split('\n').slice(0, 3).join(' ')}`); });
   p.on('crash', () => say(WEBKIT ? 'the page crashed (dmesg: SkiaGPUWorker is the engine closing a page, not the game)' : 'the page crashed'));
+  p.on('console', (m) => { if (/RENDER WARNING/.test(m.text()) && !trouble.some((t) => /RENDER WARNING/.test(t))) say(`the graphics complain: ${m.text().slice(0, 120)}`); });
   p.on('dialog', (d) => { void d.accept().catch(() => undefined); });
   context.on('page', (extra) => { if (extra !== p) void extra.close().catch(() => undefined); });
   p.on('framenavigated', (fr) => { if (fr === p.mainFrame() && !fr.url().startsWith(f.origin) && !/^about:/.test(fr.url())) say(`the page went to ${fr.url().slice(0, 80)}`); });

@@ -212,9 +212,11 @@ export const createIdentityStore = (options: {
     const slot = deviceSlot(storage);
     const other = slot ? deviceMints.get(slot) : undefined;
     const inFlight = other
-      ? other.then(() => {
+      ? other.then((status) => {
         const stored = peek();
-        return stored ? { ok: true as const, identity: stored } : createGuest();
+        // It failed (after its own second try): that is the answer for everyone who waited, or each of them
+        // would ask an unwell server twice more at the same moment. Whoever asks after this starts afresh.
+        return stored ? { ok: true as const, identity: stored } : status;
       })
       : createGuest();
     minting = inFlight;

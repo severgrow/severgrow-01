@@ -327,6 +327,8 @@ export class PlanetRenderer {
   private cssHeight = 1;
   private derivatives: boolean;
   private atlas: WebGLTexture | null = null;
+  /** One dark pixel for the picture slot nothing has filled (draw). */
+  private blank: WebGLTexture | null = null;
   private strengths = [0, 0, 0, 0, 0, 0];
   private repeat = 6;
   private north: V3;
@@ -730,6 +732,13 @@ export class PlanetRenderer {
       gl.uniform3f(this.u.uStrB!, st[3]!, st[4]!, st[5]!);
       gl.uniform1f(this.u.uRepeat!, this.repeat);
     }
+    // Every sampler has something to look at, needed or not: without it the browser writes a warning for each frame
+    // drawn before the tile pictures are in (a guest's menu: 206 in a minute, each one sent on to Android's log).
+    if (!this.atlas && !this.blank) {
+      this.blank = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.blank);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    }
     gl.uniform1f(this.u.uTilesOn!, this.tileTexture ? 1 : 0);
     gl.uniform2f(this.u.uTileGrid!, this.tileGrid[0], this.tileGrid[1]);
     if (this.tileTexture) {
@@ -854,6 +863,7 @@ export class PlanetRenderer {
     this.disposed = true;
     for (const b of this.buffers) this.gl.deleteBuffer(b);
     if (this.atlas) this.gl.deleteTexture(this.atlas);
+    if (this.blank) this.gl.deleteTexture(this.blank);
     if (this.tileTexture) this.gl.deleteTexture(this.tileTexture);
     if (this.spill) this.gl.deleteTexture(this.spill.texture);
     if (this.homes) this.gl.deleteTexture(this.homes.texture);
