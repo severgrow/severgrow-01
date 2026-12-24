@@ -841,7 +841,13 @@ export const mountPlanet = (stage: HTMLElement, hooks: PlanetHooks) => {
   for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const) document.addEventListener(type, wake, { signal, passive: true, capture: true });
   // The screen's size moves the canvas; the panel's size moves only the frame (read every frame).
   window.addEventListener('resize', resize, { signal, passive: true });
-  const observer = new ResizeObserver(() => { if (!flight && !frameTween) resize(); else ask(); });
+  // In the middle of a flight only a box of the planet's own (the match window, the finish card) can
+  // change the canvas: it takes the new size at once. It used to redraw and keep the old one for good.
+  const observer = new ResizeObserver(() => {
+    const now = flight || frameTween ? viewOf() : null;
+    if (!now || now.width !== view.width || now.height !== view.height) resize();
+    else ask();
+  });
   observer.observe(stage);
   // THE GATE BEHIND THE GLASS: while a veil covers the screen the loop is stopped (frame() returns),
   // and the moment it lifts the planet carries on from the frame that was already on its canvas.

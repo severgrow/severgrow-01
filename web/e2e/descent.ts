@@ -246,6 +246,27 @@ const starved = async () => {
   assert.deepEqual(errors, []);
   await context.close();
 };
+/** The first lesson points at a home that is still on its way down: its light waits for it. */
+const lesson = async () => {
+  const { context, page, errors } = await open('/test/', { width: 1440, height: 900 });
+  await page.evaluate(() => {
+    const seen = ((window as unknown as { __light: { air: number; looks: number } }).__light = { air: 0, looks: 0 });
+    const look = () => {
+      const game = document.getElementById('game')!, light = document.getElementById('tutorial-focus');
+      if (light && ['flying', 'near'].includes(game.dataset.arrival ?? '') && light.querySelector('.focus-glow')) { seen.looks++; seen.air = Math.max(seen.air, Number(getComputedStyle(light).opacity)); }
+      requestAnimationFrame(look);
+    };
+    look();
+    document.getElementById('menu-tutorial')!.click();
+  });
+  await page.waitForFunction(() => document.getElementById('game')!.dataset.arrival === 'landed', undefined, { timeout: 22_000 });
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('tutorial-focus')!).opacity === '1', undefined, { timeout: 3_000 });
+  const seen = await page.evaluate(() => (window as unknown as { __light: { air: number; looks: number } }).__light);
+  assert.ok(seen.looks > 0 && seen.air === 0, `the lesson lights nothing while the board is in the air: ${JSON.stringify(seen)}`);
+  ok(`the first lesson lights my home once it is there (dark in ${seen.looks} frames of the flight)`);
+  assert.deepEqual(errors, []);
+  await context.close();
+};
 const none = async (what: string, route: string, still: boolean) => {
   const { context, page, errors } = await open(route, { still });
   await page.evaluate(() => { (window as unknown as { __seen: number }).__seen = 0; new MutationObserver(() => { if (document.querySelector('.descent')) (window as unknown as { __seen: number }).__seen++; }).observe(document.body, { childList: true }); });
@@ -265,6 +286,7 @@ try {
   await Promise.all([descent(390, 844), touched()]);
   await descent(1440, 900);
   await Promise.all([starved(), shuffle()]);
+  await lesson();
   await Promise.all([none('Reduce motion', '/test/', true), none('the live address', '/', false)]);
   console.log(`descent (${WEBKIT ? 'WebKit' : 'Chromium'}): PASS`);
 } finally {

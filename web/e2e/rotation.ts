@@ -4,7 +4,7 @@
 //   - turned twice in a hurry (before anything has settled) ends in the same place;
 //   - on its side it is the layout a phone opened on its side gets, whatever came before;
 //   - either way up nothing scrolls sideways, and every key is on the glass and can be pressed.
-//   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [SIZES=390x844,820x1180] [ONLY=match] [SHOTS=dir] node --import tsx web/e2e/rotation.ts
+//   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [SIZES=390x844 or 820x1180 (rotation-tablet.ts)] [ONLY=match] [SHOTS=dir] node --import tsx web/e2e/rotation.ts
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
@@ -98,9 +98,12 @@ const settled = async (p: Page): Promise<Look> => {
   let last = await look(p), same = 0;
   for (let i = 0; i < 48; i++) {
     await p.waitForTimeout(250);
+    // Linux's WebKit sometimes offers no frame for ten seconds and more: a window then stands at 98.5% of its size
+    // and never arrives. Rest is where its motion ENDS, so after six seconds the motion is put there.
+    if (i === 24) await p.evaluate(() => { for (const a of document.getAnimations()) if (a.playState === 'running' && Number(a.effect?.getComputedTiming().endTime) < 20_000) a.finish(); });
     const now = await look(p);
     // (a slow machine can stand still half-way through a window's opening: that is not rest)
-    same = differ(last, now, 0.3).length || (i < 40 && await moving()) ? 0 : same + 1;
+    same = differ(last, now, 0.3).length || await moving() ? 0 : same + 1;
     if (same === 2) return now;
     last = now;
   }
@@ -191,7 +194,7 @@ const fine = (name: string, l: Look) => {
   check(`${name}: no key lies under something else`, !l.covered.length, l.covered.slice(0, 4).join('; '));
 };
 
-const sizes = (process.env.SIZES ?? '390x844,820x1180').split(',').map((s) => { const [width, height] = s.split('x').map(Number) as [number, number]; return { width, height }; });
+const sizes = (process.env.SIZES ?? '390x844').split(',').map((s) => { const [width, height] = s.split('x').map(Number) as [number, number]; return { width, height }; });
 const jobs = sizes.flatMap((size) => SCREENS.filter((s) => !ONLY || ONLY.includes(s.name)).map((s) => ({ size, s })));
 /** Turned while it moves: it ends where a phone held that way from the start ends. */
 const midway = async (name: string, size: Size, s: Screen, mid: NonNullable<Screen['mid']>) => {
@@ -222,7 +225,7 @@ const one = async ({ size, s }: (typeof jobs)[number]) => {
     await shot('1-up');
     await p.setViewportSize(side);
     // the turn has reached the page (WebKit may tell it late), then two frames
-    await p.waitForFunction(() => document.getElementById('game')!.hidden || document.documentElement.dataset.layout !== 'stack' || innerHeight > 600, undefined, { timeout: 3000 }).catch(() => undefined);
+    await p.waitForFunction((want) => (window as unknown as { __told: string }).__told === want && (document.getElementById('game')!.hidden || document.documentElement.dataset.layout !== 'stack' || innerHeight > 600), `${side.width}x${side.height}`, { timeout: 8000, polling: 30 }).catch(() => undefined);
     await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(0)))));
     const early = await look(p);
     const over = await settled(p);
@@ -254,7 +257,24 @@ const one = async ({ size, s }: (typeof jobs)[number]) => {
     await fresh.context.close();
   } catch (e) { check(`${name}: reached`, false, String(e).split('\n').slice(0, 3).join(' ')); }
 };
-await Promise.all((WEBKIT ? [0, 1] : [0, 1, 2]).map(async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await one(j); }));
+/** The match window's globe takes a new size also while it is flying in (it kept the old one until 2026-12-24:
+ *  126 px of planet in a 298 px window, for the rest of the match). */
+const globeInTheWindow = async (size: Size) => {
+  const name = `${size.width}x${size.height} the match window's globe`;
+  try {
+    const { context, p } = await open({ name: 'window', save: MATCH, go: match }, size);
+    await p.waitForFunction(() => document.querySelector<HTMLElement>('#desk-window .planet-canvas')?.dataset.planetReady === 'true', undefined, { timeout: 20_000, polling: 30 });
+    const box = () => p.evaluate(() => ['.planet-canvas', '.go-world-surface'].map((s) => Math.round(document.querySelector(`#desk-window ${s}`)!.getBoundingClientRect().height)));
+    const before = await box();
+    await p.evaluate(() => { const w = document.getElementById('desk-window')!; w.style.setProperty('--dw-height', `${w.getBoundingClientRect().height - 80}px`); });
+    await p.waitForTimeout(4000);
+    const [globe, window_] = await box() as [number, number];
+    check(`${name}: a window that changes size while the globe flies in keeps a globe of its own size`, window_ < before[1]! - 60 && Math.abs(globe - window_) <= 1, `globe ${globe}, window ${window_}, before ${before.join('/')}`);
+    await context.close();
+  } catch (e) { check(`${name}: reached`, false, String(e).split('\n').slice(0, 3).join(' ')); }
+};
+if (!ONLY || ONLY.includes('window')) for (const s of sizes.filter((s) => s.width >= 700)) await globeInTheWindow(turned(s));
+await Promise.all((WEBKIT || sizes.some((s) => s.width >= 700) ? [0, 1] : [0, 1, 2]).map(async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await one(j); }));
 check('no page errors', !errors.length, [...new Set(errors)].slice(0, 4).join(' | '));
 await browser.close();
 await f.close();

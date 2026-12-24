@@ -52,10 +52,23 @@ try {
   // ---- opening Play online
   {
     const { context, page } = await fresh();
+    // The keys stay where they are while the game says what is wrong (2026-12-24: the message pushed them 29 px up).
     await hub(page);
     const words = await spoken(page, '#online-hub', 'online-hub-notice');
     plain(words, 'Play online');
     console.log(`PASS  Play online says: "${words}"`);
+    await page.waitForTimeout(700); // (the panel has grown out of its key)
+    const place = await page.evaluate(() => {
+      const now = document.getElementById('online-create')!.getBoundingClientRect().top, notice = document.getElementById('online-hub-notice')!, was = notice.textContent;
+      notice.textContent = '';
+      const without = document.getElementById('online-create')!.getBoundingClientRect().top;
+      notice.textContent = was;
+      const said = notice.getBoundingClientRect(), panel = notice.parentElement!.getBoundingClientRect();
+      return { now, without, under: said.top - panel.bottom, inside: said.bottom <= innerHeight && said.height > 20 };
+    });
+    if (Math.abs(place.now - place.without) > 0.5) throw new Error(`the message moves the keys: ${JSON.stringify(place)}`);
+    if (place.under < 4 || !place.inside) throw new Error(`the message stands under the panel, on the glass: ${JSON.stringify(place)}`);
+    console.log(`PASS  the message moves no key, and stands ${Math.round(place.under)} px under the panel`);
     // ---- the two keys on the hub
     for (const [name, key] of [['Create a duel', '#online-create'], ['Find opponent', '#online-find']] as const) {
       if (!(await page.locator(key).isVisible())) { console.log(`SKIP  ${name}: the key is not on this build's hub`); continue; }

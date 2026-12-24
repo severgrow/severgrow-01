@@ -183,10 +183,20 @@ for (const size of SIZES) {
       const rests = [];
       for (const [, sel] of parts) rests.push(await clean(p, sel));
       check(`${tag} the Planet: arrived, nothing of the grow is left on its parts`, rests.every((r) => r.mark === null && r.origin === '' && r.anims === 0 && !r.inert), JSON.stringify(rests));
+      // where the menu's keys stand on every frame from the first one it is back
+      await p.evaluate(() => {
+        const w = window as unknown as { __stood: Set<number>; __standing: boolean };
+        w.__stood = new Set(); w.__standing = true;
+        const look = () => { const k = document.getElementById('menu-settings')!; if (k.getClientRects().length) w.__stood.add(Math.round(k.offsetTop + k.offsetParent!.getBoundingClientRect().top)); if (w.__standing) requestAnimationFrame(look); };
+        look();
+      });
       await press(p, size, '#online-world-back');
       await shown(p, '#menu');
+      await p.waitForTimeout(500);
       await gone(p, '#online-world-screen');
       const leaving = await grows(p);
+      const stood = await p.evaluate(() => { const w = window as unknown as { __stood: Set<number>; __standing: boolean }; w.__standing = false; return [...w.__stood]; });
+      check(`${tag} the Planet: the menu comes back where it stands, and stays there`, stood.length === 1, `Settings stood at ${stood.join(', ')}`);
       check(`${tag} the Planet: Back returns to the menu at once (no fold: the globe is never scaled away)`, leaving.length === 0, `${leaving.length}`);
     }
 

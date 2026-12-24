@@ -195,6 +195,7 @@ describe('the workflows use it', () => {
     // 39 since 2026-12-16: desktop-input and desktop-input-ios joined (the desktop's mouse and keys).
     // 41 since 2026-12-17: owned-set-match (a bought set is worn in the match) and board-readability
     // (empty ground sits deeper than every set) joined.
+    // 60 since 2026-12-24: rotation's tablet half became suites of its own (17 minutes in one, on GitHub).
     // 58 since 2026-12-24: wander joined (random walks over the whole game).
     // 57 since 2026-12-24: rotation and rotation-ios joined (every screen survives turning the phone).
     // 55 since 2026-12-24: pact-mode and pact-mode-ios left with PACT (owner: dropped).
@@ -206,7 +207,7 @@ describe('the workflows use it', () => {
     // 47 since 2026-12-22: depth-board and depth-board-ios joined (the board with depth, /test only).
     // 45 since 2026-12-20: doorways and doorways-ios joined (a surface grows out of the key that
     // opened it, measured in both engines).
-    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(58);
+    expect(job(ci, 'browser').match(/- \{ suite: /g)?.length).toBe(60);
     // 22 since 2026-12-05: tap-budget joined (redraws and page changes per tap, performance pass).
     // 23 since 2026-12-14: online-no-answer joined (no online key is silent when the server fails).
     expect(job(ci, 'browser-release').match(/- \{ suite: /g)?.length).toBe(23);

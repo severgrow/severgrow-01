@@ -84,6 +84,15 @@
   grid-template-columns: 44px minmax(0, 1fr) 44px;
 }
 :is(.online-hub, .online-waiting, .online-join) :is(.online-head h2, .online-notice, .online-inner > .muted) { text-align: center; text-wrap: balance; }
+/* WHAT THE GAME HAS TO SAY STANDS UNDER THE PANEL, IN NO ONE'S WAY (2026-12-24). It was the panel's last line, and
+   the panel is centred: "The server did not answer" pushed every key 29 px up at the moment a thumb came down. */
+@media (min-height: 481px) { /* (a phone on its side has no room under the panel: there it stays the last line) */
+  :is(.online-hub, .online-join) .online-inner { position: relative; }
+  :is(.online-hub, .online-join) .online-inner > .online-notice {
+    position: absolute; inset: calc(100% + 10px) 0 auto; box-sizing: border-box; padding: 10px var(--menu-glass-pad);
+    background: var(--dark-glass); border-radius: 15px;
+  }
+}
 /* A card inside the panel is a part of it, not a second pane of glass on the first. */
 .online-hub .online-inner > .online-card { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; padding: 0; }
 .online-section {

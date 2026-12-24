@@ -126,7 +126,14 @@ const walk = async (seed: number) => {
       const bad = broken(n.state);
       if (bad) say(`rules: ${bad}`);
       const real = Object.values(n.state.board).filter(Boolean).length;
-      if (n.tiles >= 0 && n.tiles !== real) { await p.waitForTimeout(900); const a = await read(p); if (a?.state && a.tiles >= 0 && !a.busy && a.tiles !== Object.values(a.state.board).filter(Boolean).length) say(`the board shows ${a.tiles} tiles, the match has ${Object.values(a.state.board).filter(Boolean).length}`); }
+      if (n.tiles >= 0 && n.tiles !== real) { await p.waitForTimeout(900); const a = await read(p); if (a?.state && a.tiles >= 0 && !a.busy && a.tiles !== Object.values(a.state.board).filter(Boolean).length) {
+        // what is left over, and how long a frame takes here: a picture that is on its way out needs frames to go
+        const why = await p.evaluate(async () => { const t = performance.now(); for (let i = 0; i < 3; i++) await new Promise((ok) => requestAnimationFrame(ok)); const frame = Math.round((performance.now() - t) / 3);
+          return `${[...document.querySelectorAll('.l-tiles .tile')].filter((x) => x.matches('.undo-ghost') || x.getAnimations().length).map((x) => `${x.getAttribute('class')} ${x.getAnimations().map((m) => `${m.playState}${m.pending ? ' pending' : ''} ${Math.round(Number(m.currentTime))}`).join('+')}`).join(', ') || 'no picture on its way out'}; ${frame} ms a frame`; }).catch(() => '');
+        const after = await read(p);
+        if (after?.state && !after.busy && after.tiles === Object.values(after.state.board).filter(Boolean).length) log.push(`(late: ${why})`);
+        else say(`the board shows ${a.tiles} tiles, the match has ${Object.values(a.state.board).filter(Boolean).length} (${why})`);
+      } }
       const over = n.state.phase === 'GAME_OVER';
       const len = n.state.history?.length ?? 0;
       moves += Math.max(0, len - last); last = len;

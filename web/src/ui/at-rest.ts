@@ -13,21 +13,31 @@ export function measureAtRest<T>(el: Element | null | undefined, read: () => T):
  * The same for a whole screen: every running animation on `root` or anything inside it (the menu's
  * arrival moves its logo and keys). Nothing is touched when none is running, the usual case.
  */
-export function measureAtRestWithin<T>(root: Element | null | undefined, read: () => T): T {
+export function measureAtRestWithin<T>(root: Element | null | undefined, read: () => T, loops = false): T {
   if (!root || typeof document === 'undefined' || typeof document.getAnimations !== 'function') return read();
   const running = document.getAnimations().filter((a) => {
     const target = (a.effect as KeyframeEffect | null)?.target;
     return !!target && (target === root || root.contains(target));
   });
-  return atRest(running, read);
+  return atRest(running, read, loops);
 }
 
-function atRest<T>(running: readonly Animation[], read: () => T): T {
+/**
+ * The same, for something that also breathes: an endless loop has no end to jump to, so it is read at
+ * its first moment. The hand's breath moved its lowest card edge by up to 1.7 px, and with it the whole
+ * desktop dock by one, whenever the dock happened to be placed again (2026-12-24).
+ */
+export function measureStillWithin<T>(root: Element | null | undefined, read: () => T): T {
+  return measureAtRestWithin(root, read, true);
+}
+
+function atRest<T>(running: readonly Animation[], read: () => T, loops = false): T {
   if (!running.length) return read();
   const saved = running.map((a) => [a, a.currentTime] as const);
   for (const [a] of saved) {
     const end = a.effect?.getComputedTiming().endTime;
     if (typeof end === 'number' && Number.isFinite(end)) a.currentTime = end;
+    else if (loops && end === Infinity) a.currentTime = 0;
   }
   try {
     return read();

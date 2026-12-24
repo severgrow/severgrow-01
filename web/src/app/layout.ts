@@ -13,7 +13,7 @@ import { getOrient, getRotation, homeRotation, setOrient, setRotation } from '..
 import type { Session } from '../logic/session.js';
 import type { Theme } from '../logic/themes.js';
 import { forgetAppViewport, readAppViewport } from '../ui/app-viewport.js';
-import { measureAtRest } from '../ui/at-rest.js';
+import { measureAtRest, measureStillWithin } from '../ui/at-rest.js';
 import type { BoardView } from '../ui/board.js';
 import { layoutHeld } from '../ui/board-step.js';
 import { setStyle } from '../ui/dom-update.js';
@@ -229,7 +229,7 @@ export function mountLayout(app: LayoutHooks) {
       // Measure the board where it will REST: its entrance (lift + scale) is jumped to its end for the
       // reading and put back at once (same frame, nothing is painted in between). Measuring mid-rise
       // placed it ~16 px too high, then the correction at the end of the rise made it drop.
-      measureAtRest(document.getElementById('board-wrap'), () => placeDesktopQuarters(root));
+      measureAtRest(document.getElementById('board-wrap'), () => measureStillWithin(document.getElementById('dock'), () => placeDesktopQuarters(root)));
       return;
     }
     root.style.removeProperty('--side-dock-shift-y');

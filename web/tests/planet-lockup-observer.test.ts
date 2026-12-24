@@ -83,6 +83,19 @@ describe('the planet lockup observer', () => {
     expect(frames).toHaveLength(1); // a later report asks again
   });
 
+  // Back from the Planet the logo came up 1 px wide and pushed the whole menu 51 px (a computer: 80) down a
+  // moment later (2026-12-24): a hidden title has no width, and the word's negative letter-spacing made it 1.3.
+  it('a hidden menu is not measured: the logo keeps the size it had', async () => {
+    const { mountPlanetLockup } = await import('../src/player/planet-lockup.js');
+    mountPlanetLockup();
+    const w0 = writes;
+    vi.stubGlobal('getComputedStyle', () => ({ letterSpacing: '-1.31px' }));
+    (document as unknown as { createRange: unknown }).createRange = () => ({ selectNodeContents: () => undefined, getBoundingClientRect: () => rect(0, 0, 0, 0) });
+    observed!();
+    flush();
+    expect(writes).toBe(w0);
+  });
+
   it('a window resize still fits at once (it is not inside an observer)', async () => {
     const { mountPlanetLockup } = await import('../src/player/planet-lockup.js');
     mountPlanetLockup();

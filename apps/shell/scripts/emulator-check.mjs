@@ -26,7 +26,7 @@ const check = (name, ok, note = '') => {
 };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const [device] = await android.devices();
+let [device] = await android.devices();
 if (!device) throw new Error('no Android device or emulator found');
 console.log(`device: ${device.model()} (${device.serial()})`);
 const sdk = (await device.shell('getprop ro.build.version.sdk')).toString().trim();
@@ -46,8 +46,20 @@ process.on('uncaughtException', async (e) => {
 // The emulator's own home screen can be too slow and put "isn't responding" over the app, which then
 // swallows the Back key (2026-12-24): no such boxes here. The game's own crash still fails the check.
 await device.shell('settings put global hide_error_dialogs 1');
-await device.shell('input keyevent 4');
-await pause(1000);
+// One that is already up stays up whatever the setting says, and Back does not close it: the home screen it
+// talks about is closed instead (its box goes with it), before the game starts and before every Back.
+const noBoxes = async () => {
+  for (let i = 0; i < 5; i++) {
+    const windows = (await device.shell('dumpsys window windows')).toString();
+    const who = /Application Not Responding: ([\w.]+)/.exec(windows)?.[1];
+    if (!who || who === PKG) return;
+    console.log(`(closed Android's "${who} isn't responding")`);
+    await device.shell(`am force-stop ${who}`);
+    await pause(1500);
+  }
+};
+const pressBack = async () => { await noBoxes(); await device.shell('input keyevent 4'); };
+await noBoxes();
 await device.shell(`am force-stop ${PKG}`);
 await device.shell(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
 const webView = await device.webView({ pkg: PKG }, { timeout: 90_000 });
@@ -116,7 +128,7 @@ await page.locator('#menu-settings').click();
 const opened = await page.waitForSelector('#sheet-settings', { state: 'visible', timeout: 10_000 }).then(() => true, () => false);
 await pause(800);
 await device.screenshot({ path: `${out}/2-settings.png` });
-await device.shell('input keyevent 4');
+await pressBack();
 await page.waitForSelector('#sheet-settings', { state: 'hidden', timeout: 8000 }).catch(() => undefined);
 check('Settings opens, and Android Back closes it', opened && !(await page.locator('#sheet-settings').isVisible()));
 check('...and the app is still open on the main menu', await page.locator('#menu').isVisible()
@@ -140,7 +152,7 @@ const sheet = await until((s) => /Chooser|Resolver/i.test(s), 20_000);
 await pause(1500);
 await device.screenshot({ path: `${out}/3-share.png` });
 check('Share opens the phone\'s own share sheet with a picture', shares && /Chooser|Resolver/i.test(sheet), `${shares} ${sheet.slice(0, 160)} ${await page.evaluate('window.__shared').catch(() => '')}`);
-await device.shell('input keyevent 4');
+await pressBack();
 await page.waitForFunction("window.__shared !== 'open'", null, { timeout: 15_000 }).catch(() => undefined);
 await until((s) => s.includes(PKG), 10_000);
 const after = String(await page.evaluate('window.__shared'));
@@ -187,7 +199,7 @@ await page.evaluate(() => { document.getElementById('gm-main')?.click(); });
 await pause(3000);
 if (!(await page.locator('#menu').isVisible())) { await page.reload(); await page.waitForFunction('window.__severgrow?.ready?.()', null, { timeout: 120_000 }); await pause(1500); }
 
-await device.shell('input keyevent 4');
+await pressBack();
 await until((s) => !s.includes(PKG), 10_000);
 const resumed = (await device.shell('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2')).toString();
 check('from the main menu, Android Back leaves the app', !resumed.includes(PKG), resumed.trim().replace(/\s+/g, ' ').slice(0, 160));
@@ -198,6 +210,10 @@ await pause(2500);
 const cdp = await page.context().newCDPSession(page);
 void cdp.send('Page.crash').catch(() => undefined);
 await pause(6000);
+// Asked anew: the old connection keeps answering with the page that was lost (it has the same process number).
+await device.close();
+[device] = await android.devices();
+await noBoxes();
 page = await device.webView({ pkg: PKG }, { timeout: 60_000 }).then((v) => v.page()).catch(() => null);
 const reopened = page && await page.waitForFunction('window.__severgrow?.ready?.()', null, { timeout: 90_000 }).then(() => true, () => false);
 await device.screenshot({ path: `${out}/7-after-the-page-was-lost.png` });

@@ -32,6 +32,8 @@ const inkBox = (title: HTMLElement): DOMRect => {
   const range = document.createRange();
   range.selectNodeContents(text);
   const box = range.getBoundingClientRect();
+  // A hidden menu has no ink at all (the word's letter-spacing is negative: taken off zero it left 1.3 px).
+  if (!box.width) return new DOMRect(box.left, box.top, 0, 0);
   // The advance width carries the last letter's letter-spacing too; the ink does not.
   const spacing = parseFloat(getComputedStyle(title).letterSpacing) || 0;
   return new DOMRect(box.left, box.top, Math.max(0, box.width - spacing), box.height);

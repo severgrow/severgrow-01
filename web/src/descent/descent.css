@@ -9,6 +9,8 @@
 #game[data-arrival] #board-wrap#board-wrap { animation: none; transition: none; }
 #game[data-arrival='flying'] #board-wrap { opacity: 0; }
 #game:is([data-arrival='flying'], [data-arrival='near']) #board-wrap { will-change: transform, opacity; }
+/* The lesson's "look here" light waits for the thing it points at: until the board is down it lit empty space. */
+#game:is([data-arrival='flying'], [data-arrival='near']) > #tutorial-focus#tutorial-focus { opacity: 0; transition: none; }
 
 /* On the way out: under the menu's words and keys, over the globe that rises. */
 .home-fold { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { measureAtRest, measureAtRestWithin } from '../src/ui/at-rest.js';
+import { measureAtRest, measureAtRestWithin, measureStillWithin } from '../src/ui/at-rest.js';
 
 const fakeAnimation = (start: number, end: number) => {
   const a = { currentTime: start as number | null, effect: { getComputedTiming: () => ({ endTime: end }) } };
@@ -27,6 +27,23 @@ describe('measureAtRest', () => {
     const el = { getAnimations: () => [a] } as unknown as Element;
     expect(measureAtRest(el, () => a.currentTime)).toBe(10);
     expect(measureAtRest(null, () => 7)).toBe(7);
+  });
+});
+
+describe('measureStillWithin', () => {
+  it('reads what breathes at its first moment and what ends at its end, then puts both back', () => {
+    const root = { contains: () => true } as unknown as Element;
+    const breath = { ...fakeAnimation(740, Infinity), effect: { target: {}, getComputedTiming: () => ({ endTime: Infinity }) } };
+    const deal = { ...fakeAnimation(30, 300), effect: { target: {}, getComputedTiming: () => ({ endTime: 300 }) } };
+    const doc = (globalThis as { document?: unknown }).document;
+    (globalThis as { document?: unknown }).document = { getAnimations: () => [breath, deal] };
+    try {
+      expect(measureStillWithin(root, () => [breath.currentTime, deal.currentTime])).toEqual([0, 300]);
+      expect([breath.currentTime, deal.currentTime]).toEqual([740, 30]);
+      expect(measureAtRestWithin(root, () => breath.currentTime)).toBe(740);
+    } finally {
+      (globalThis as { document?: unknown }).document = doc;
+    }
   });
 });
 

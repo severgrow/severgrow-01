@@ -276,6 +276,8 @@ jobs:
           # exactly what it was, also when it is turned while something moves. Phone and tablet.
           - { suite: rotation, artifact: futa05-sphere }
           - { suite: rotation-ios, artifact: futa05-sphere }
+          - { suite: rotation-tablet, artifact: futa05-sphere }
+          - { suite: rotation-tablet-ios, artifact: futa05-sphere }
           # A player with no plan (web/e2e/wander.ts): six numbered walks over every screen, with the
           # server well, silent, unwell or slow. The same number walks the same way again.
           - { suite: wander, artifact: futa05-sphere }
