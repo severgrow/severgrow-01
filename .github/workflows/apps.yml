@@ -28,6 +28,10 @@ jobs:
     name: Android app on an emulator
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [swangle_indirect, swiftshader_indirect]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -90,7 +94,7 @@ jobs:
           profile: pixel_7
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none
           script: sh apps/shell/scripts/emulator-run.sh
       # Only when the emulator itself died (apps/shell/scripts/emulator-run.sh). A check that failed fails here.
       - name: Was it the app, or the emulator?
@@ -111,7 +115,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-app
+          name: android-app-${{ matrix.gpu }}
           path: |
             android-app/
             android-app-first/

@@ -8,10 +8,13 @@
 //   - Share hands a real picture to Android's own share sheet, and closing it is no error;
 //   - the phone is turned on its side in a lesson and back: same page, same game, everything in view;
 //   - the app comes back from the background as it was left;
+//   - the board's stones are all there (stones.mjs reads the screen itself);
 //   - pictures of each step for the owner (artifact "android-app").
 // Usage: node apps/shell/scripts/emulator-check.mjs <out-dir>
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { _android as android } from 'playwright-core';
+import { bareRows, screenOf } from './stones.mjs';
+import { decoded, lay } from './picture-probe.mjs';
 
 const out = process.argv[2] ?? 'android-app';
 mkdirSync(out, { recursive: true });
@@ -179,8 +182,26 @@ const seen = async () => {
   }
   return last;
 };
+// Where the page starts on the screen: under the status bar.
+const barHeight = Number(/type=statusBars[^\n]*?frame=\[0,0\]\[\d+,(\d+)\]/.exec((await device.shell('dumpsys window')).toString())?.[1] ?? 136);
+const onScreen = ([l, t, r, b]) => [l * geometry.dpr, t * geometry.dpr + barHeight, r * geometry.dpr, b * geometry.dpr + barHeight];
+const stones = async (box) => bareRows(screenOf(Buffer.from(await device.shell('screencap'))), onScreen(box));
+const tileWarnings = async () => Number((await device.shell('logcat -d | grep -c "tile memory limits"')).toString().trim());
 const upright = await seen();
 await device.screenshot({ path: `${out}/4-lesson.png` });
+{
+  const s = await stones(upright.parts.board);
+  check('the board\'s stones are all there', s.bare.length === 0, `${s.bare.length} of ${s.rows} rows bare: ${s.bare.join(' ')}; bar ${barHeight}px`);
+  console.log('picture memory warnings before turning', await tileWarnings());
+  for (const gpu of [false, true]) console.log(`decoded, ${gpu ? 'graphics' : 'plain'} canvas`, JSON.stringify(await page.evaluate(decoded, gpu)));
+  for (const how of ['img', 'canvas', 'png', 'half']) {
+    const box = await page.evaluate(lay, how); await pause(5000);
+    console.log(`laid out as ${how}`, JSON.stringify(await stones(box)));
+    await device.screenshot({ path: `${out}/probe-${how}.png` });
+  }
+  await page.evaluate(lay, null); await pause(3000);
+  console.log('after the probe', JSON.stringify(await stones(upright.parts.board)));
+}
 await device.shell('settings put system accelerometer_rotation 0');
 await device.shell('settings put system user_rotation 1');
 await page.waitForFunction('innerWidth > innerHeight', null, { timeout: 15_000 }).catch(() => undefined);
@@ -206,11 +227,13 @@ const again = await seen().catch(() => null);
 check('back from the background it is where it was left', JSON.stringify(again) === JSON.stringify(upright), JSON.stringify(again));
 
 // Leave the lesson the way a player does: Back opens the match menu, its last key goes to the main menu.
-await page.evaluate(() => { document.getElementById('gm-main')?.click(); });
+await page.evaluate(() => document.getElementById('hud-menu').click());
+await pause(1500);
+await page.evaluate(() => document.getElementById('gm-main').click());
 await page.waitForFunction("document.getElementById('menu').getClientRects().length > 0", null, { timeout: 30_000 }).catch(() => undefined);
 await pause(3000);
 await device.screenshot({ path: `${out}/7-menu-after-the-lesson.png` });
-if (!(await page.locator('#menu').isVisible())) { console.log('(the lesson did not close: the page was loaded again)'); await page.reload(); await page.waitForFunction('window.__severgrow?.ready?.()', null, { timeout: 120_000 }); await pause(1500); }
+check('the match menu leads back to the main menu', await page.locator('#menu').isVisible());
 
 await pressBack();
 await until((s) => !s.includes(PKG), 10_000);
@@ -233,6 +256,7 @@ await device.screenshot({ path: `${out}/8-after-the-page-was-lost.png` });
 if (!reopened) console.log((await phoneLog()).filter((l) => /futasaku|crash|gone|died|AndroidRuntime|render/i.test(l)).slice(-40).join('\n'));
 check('when Android throws the page away, the game opens again by itself', !!reopened && (await top()).includes(PKG));
 
+console.log('picture memory warnings in all', await tileWarnings().catch(() => 'unknown'));
 check('the graphics have nothing to complain about', drawing === 0, `${drawing} warnings`);
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 400));
 if (consoleErrors.length) console.log(`console errors (reported, not failed: this build talks to no server): ${consoleErrors.slice(0, 5).join(' | ').slice(0, 600)}`);
