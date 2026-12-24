@@ -26,6 +26,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
+import { resolve } from 'node:path';
 import { preview } from 'vite';
 import { apply, coordKey, legalActions, newGame, viewFor } from '../../src/engine/index.js';
 import type { State } from '../../src/engine/index.js';
@@ -285,7 +286,7 @@ const browser = await chromium.launch(process.env.PW_CHROMIUM
   ? { executablePath: process.env.PW_CHROMIUM }
   : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const server = await preview({
-  configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error',
+  configFile: 'web/vite.config.ts', ...(process.env.FUTA_DIST ? { build: { outDir: resolve(process.env.FUTA_DIST) } } : {}), preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error',
   // The same build serves live (/) and /test/ in production; /test/... is rewritten to the build's
   // root so a scenario can run at a /test/ address exactly as on futasaku.com/test/.
   plugins: [{ name: 'serve-test-route', configurePreviewServer(srv) {

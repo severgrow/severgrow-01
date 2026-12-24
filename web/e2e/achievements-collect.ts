@@ -257,6 +257,8 @@ try {
   await deskPage.goto(origin + '/');
   await deskPage.waitForFunction(() => (window as any).__severgrow?.ready?.() === true, undefined, { timeout: 30_000 });
   await openSheet(deskPage);
+  // Measured at rest: on a slow machine the sheet can still be on the first frame of its entrance (99.6%, 1215 of 1220px).
+  await deskPage.waitForFunction(() => document.getElementById('online-world-panel')?.dataset.ixState === 'open', undefined, { timeout: 3_000 });
   const wide = await sheetBox(deskPage);
   check('1280: the sheet covers the whole stage (no 420px drawer)',
     wide.panel.width >= wide.grid.width - 30 && wide.panel.height >= wide.grid.height - 100,

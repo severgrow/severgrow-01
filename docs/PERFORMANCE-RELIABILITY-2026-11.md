@@ -3838,3 +3838,22 @@ Bloom 106 | 90, finish 323 | 277. The ranges overlap: level, not a gain.
 runner; the check now starts from 700 ms without a tip on the page's clock. Still open: `wander` seed 3 once "never got
 ready" after a double reload with a slow server (CI 159520348040), not seen again; it writes down the page's state now.
 
+**An entrance that never starts.** The invisible menu came back once on GitHub (`wander` seed 4, CI 159593338989) after the
+fix above, and this time the page's state was written down: `ixState: opening`, animation "running", `currentTime` 0, for
+30 s. The browser took the animation and never started it, and its first frame is opacity 0. The exit already had a limit
+for that; the entrance has one now: looked at 250 ms after its time is up and again 250 ms later, a clock that moves is
+left to play, one that stands still is let go and the surface is simply there. `neverStranded` gives dealt keys and the
+result card's picture the same. The same day `achievements-collect` measured a sheet still at 99.6% of its size more than
+300 ms after opening: it waits for `ixState: open` now. Nothing new ticks: `performance-lifecycle`, `/test/`, 390, CPU x4:
+0 frames on the resting Planet, the resting board (13.3, 10.5, 6.7 ms/s) and the sleeping menu (3.7 ms/s). The resting
+Planet's one sample read 17.7 ms/s against 10.9 to 11.9 recorded, with 0 frames, 0 layouts and 2.3 ms/s of script.
+
+**The result card's Planet on a big monitor.** "Turn the phone" (d38aad81, this pass, never published) measured the pane
+without the card's zoom: at 2560x1440 the Planet filled the top left corner of its pane. `layoutBox` measures at rest AND
+zoomed. Found by `endgame-planet` on GitHub before it was published. Here that suite, `finish-fit` and `finish-altview`
+had been testing whatever lay in `web/dist` whatever FUTA_DIST said; they honour it now, and the four guest sign-in
+checks that "always fail in this container" pass (149 of 149): they had been run on a build without sign-in.
+
+**Still open:** WebKit lost the help window's page by itself once (`rotation-tablet-ios`, CI 159593338933); 11 runs here
+pass. The suite says now whether the page's process died.
+

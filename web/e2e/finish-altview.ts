@@ -19,6 +19,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
+import { resolve } from 'node:path';
 import { preview } from 'vite';
 import { apply, coordKey, legalActions, newGame, viewFor } from '../../src/engine/index.js';
 import type { State } from '../../src/engine/index.js';
@@ -159,7 +160,7 @@ type Seen = {
 const browser = await chromium.launch(process.env.PW_CHROMIUM
   ? { executablePath: process.env.PW_CHROMIUM }
   : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const server = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' });
+const server = await preview({ configFile: 'web/vite.config.ts', ...(process.env.FUTA_DIST ? { build: { outDir: resolve(process.env.FUTA_DIST) } } : {}), preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' });
 const origin = server.resolvedUrls?.local?.[0]?.replace(/\/$/, '') ?? `http://127.0.0.1:${PORT}`;
 
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });

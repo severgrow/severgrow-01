@@ -24,7 +24,8 @@ import type { DuelClient } from '../../../server/src/client.js';
 import type { WorldMapPayload } from '../../../server/src/protocol.js';
 import type { SeedWallet } from '../../../server/src/seeds/types.js';
 import { DESK, ONLINE, PLANET, RESULT } from '../../../src/strings.js';
-import { INTERFACE_MOTION, interfaceMotionAllowed } from '../ui/interface-motion.js';
+import { INTERFACE_MOTION, interfaceMotionAllowed, neverStranded } from '../ui/interface-motion.js';
+import { layoutBox } from '../player/big-ui.js';
 import { isPlanetCell, worldNeighbours } from '../../../server/src/world.js';
 import type { Planet, PlanetInput } from '../sphere/planet.js';
 import { flyBoardToTile } from '../readable/tile-flight.js';
@@ -209,13 +210,13 @@ const bandIn = (el: HTMLElement | null, travel: number = MOTION.bandTravel, dela
   if (!el) return;
   for (const a of el.getAnimations()) { try { a.cancel(); } catch { /* already gone */ } }
   if (!interfaceMotionAllowed()) { el.style.removeProperty('opacity'); el.style.removeProperty('translate'); return; }
-  el.animate(
+  neverStranded([el.animate(
     [
       { opacity: 0, translate: travel ? `0 ${travel}px` : '0 0' },
       { opacity: 1, translate: '0 0' },
     ],
     { duration: MOTION.bandMs, delay, easing: INTERFACE_MOTION.easeOpen, fill: 'both' },
-  );
+  )], delay + MOTION.bandMs);
 };
 
 /** Fade a band out. Opacity only: a scrim that slides would drag its gradient over the ground. */
@@ -422,7 +423,7 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
       if (disposed) return;
       // Its own size, not the size it is shown at: the window opens at 99.6% and the globe, sized in that
       // moment, stayed 2px smaller than its window for good.
-      const box = () => { const r = surface.getBoundingClientRect(); return new DOMRect(r.left, r.top, surface.offsetWidth || r.width, surface.offsetHeight || r.height); };
+      const box = () => { const r = layoutBox(surface); return new DOMRect(r.left, r.top, r.width, r.height); };
       planet = module.mountPlanet(surface, {
         onTile: (id) => { if (!disposed) select(id); },
         onBlocked: () => {

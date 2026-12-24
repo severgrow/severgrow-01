@@ -56,6 +56,13 @@ export const zoomOf = (el: Element): number => {
   return Number(document.documentElement.style.getPropertyValue('--big-ui')) || 1;
 };
 
+/** Where `el` is on the screen, at the size it has AT REST: zoomed like the big monitors' cards, but not by an opening
+ *  that still scales it. For a canvas sized once from its box (the result card's Planet). */
+export const layoutBox = (el: HTMLElement): { left: number; top: number; width: number; height: number } => {
+  const r = el.getBoundingClientRect(), z = zoomOf(el);
+  return { left: r.left, top: r.top, width: el.offsetWidth * z || r.width, height: el.offsetHeight * z || r.height };
+};
+
 export const mountBigUi = (): void => {
   const root = document.documentElement;
   let last = 0;

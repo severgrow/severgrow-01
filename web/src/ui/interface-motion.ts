@@ -88,6 +88,19 @@ const clearClosingTimer = (el: HTMLElement) => {
  const timer=closingTimers.get(el);if(timer!==undefined)clearTimeout(timer);closingTimers.delete(el);
 };
 const stateOf = new WeakMap<HTMLElement, SurfaceState>();
+/**
+ * AN ENTRANCE ALWAYS ENDS WITH THE SURFACE SEEN. Now and then a browser accepts an animation and never starts it: "running"
+ * for good at time 0, which here is opacity 0 (the main menu, 2026-12-24). Looked at once its time is up; one whose clock
+ * has moved since the last look is only late and is left to play, one that stands still is let go.
+ */
+const boundEntrance = (el: HTMLElement, a: Animation, wait: number, seen: unknown): void => {
+  closingTimers.set(el, setTimeout(() => {
+    if (running.get(el) !== a) return;
+    closingTimers.delete(el);
+    const now = a.currentTime;
+    if (now === seen) { letGo(el); settle(el, 'open'); } else boundEntrance(el, a, 250, now);
+  }, wait));
+};
 
 /**
  * True when motion is allowed: neither the OS preference nor the game's own Reduce motion setting.
@@ -124,6 +137,22 @@ const letGo = (el: HTMLElement): void => {
   } catch {
     /* already gone */
   }
+};
+
+/**
+ * The same promise for the small arrivals that are not surfaces (a dealt key, the result card's picture): `ms` is when the
+ * last of them should be over. Each one still running then is asked again 250 ms later; a clock that stood still is let go.
+ */
+export const neverStranded = (animations: readonly Animation[], ms: number): void => {
+  const look = (left: { a: Animation; seen: unknown }[]): void => {
+    const again: { a: Animation; seen: unknown }[] = [];
+    for (const { a, seen } of left) {
+      if (a.playState !== 'running') continue;
+      if (a.currentTime === seen) a.cancel(); else again.push({ a, seen: a.currentTime });
+    }
+    if (again.length) setTimeout(look, 250, again);
+  };
+  if (animations.length) setTimeout(look, ms + 250, animations.map((a) => ({ a, seen: null })));
 };
 
 const isElement = (el: HTMLElement | null | undefined): el is HTMLElement => !!el && el.nodeType === 1;
@@ -177,9 +206,11 @@ export function enterSurface(el: HTMLElement | null | undefined, options: Surfac
   stateOf.set(el, 'opening');
   el.dataset.ixState = 'opening';
   for (const listener of enterListeners) listener(el, delay);
+  boundEntrance(el, a, delay + duration + 250, null);
   a.finished
     .then(() => {
       if (running.get(el) !== a) return;
+      clearClosingTimer(el);
       running.delete(el);
       a.cancel();
       settle(el, 'open');

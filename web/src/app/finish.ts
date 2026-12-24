@@ -50,7 +50,7 @@ import type { BoardView } from '../ui/board.js';
 import { anim } from '../ui/effects.js';
 import type { mountFlourish } from '../ui/flourish-fx.js';
 import { faSides } from '../ui/forestAsh.js';
-import { INTERFACE_MOTION, enterSurface, exitSurface, interfaceMotionAllowed, resetSurface } from '../ui/interface-motion.js';
+import { INTERFACE_MOTION, enterSurface, exitSurface, interfaceMotionAllowed, neverStranded, resetSurface } from '../ui/interface-motion.js';
 import { duelSeedsMessage, paintSeedReward, seedReward } from '../ui/seed-reveal.js';
 import { finishInks, finishThemInk } from '../ui/skin-ink.js';
 import { skinPickerVisible } from '../ui/skinChoice.js';
@@ -356,15 +356,16 @@ export function mountFinish(app: FinishHooks) {
       // The planet window's own arrival (online/endgame-planet.ts bandIn: fade, 7px rise, the open beat).
       const surface = boardView.querySelector<HTMLElement>('.go-world-surface');
       if (arriving && surface && motion) {
-        surface.animate(
+        neverStranded([surface.animate(
           fade ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, translate: '0 7px' }, { opacity: 1, translate: '0 0' }],
           fade ? { duration: FINISH_FADE_MS, easing: 'ease-out', fill: 'both' } : { duration: INTERFACE_MOTION.open, easing: INTERFACE_MOTION.easeOpen, fill: 'both' },
-        );
+        )], fade ? FINISH_FADE_MS : INTERFACE_MOTION.open);
       }
     }
     syncEndgamePlanet(view === 'planet', w.teach);
     if (view === 'planet' && fade && motion) {
-      document.getElementById('go-world')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FINISH_FADE_MS, easing: 'ease-out', fill: 'both' });
+      const world = document.getElementById('go-world');
+      if (world) neverStranded([world.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FINISH_FADE_MS, easing: 'ease-out', fill: 'both' })], FINISH_FADE_MS);
     }
   }
 

@@ -71,6 +71,21 @@ describe('big-screen scale for menus, sheets and the result card', () => {
 
 // Lengths measured on screen and written back inside a zoomed surface are divided by its zoom
 // (the menu lockup and the practice streak column were drawn 1.44x too big at 2560x1300 without it).
+describe('layoutBox', () => {
+  const el = (zoom: number, shown = 1) => ({ currentCSSZoom: zoom, offsetWidth: 440, offsetHeight: 706,
+    getBoundingClientRect: () => ({ left: 950, top: 188, width: 440 * zoom * shown, height: 706 * zoom * shown }) }) as unknown as HTMLElement;
+  // 2026-12-24: the result card's Planet took its unzoomed size on a 2560x1440 screen and filled a corner of its pane.
+  it('is the size on the screen: a zoomed card is measured zoomed', async () => {
+    const { layoutBox } = await import('../src/player/big-ui');
+    expect(layoutBox(el(1.5))).toEqual({ left: 950, top: 188, width: 660, height: 1059 });
+    expect(layoutBox(el(1))).toEqual({ left: 950, top: 188, width: 440, height: 706 });
+  });
+  it('is the size at rest: an opening at 99.6% does not make it smaller', async () => {
+    const { layoutBox } = await import('../src/player/big-ui');
+    expect(layoutBox(el(1.5, 0.996))).toMatchObject({ width: 660, height: 1059 });
+  });
+});
+
 describe('zoomOf', () => {
   it('reads the browser\'s own effective zoom when it has one', async () => {
     const { zoomOf } = await import('../src/player/big-ui');

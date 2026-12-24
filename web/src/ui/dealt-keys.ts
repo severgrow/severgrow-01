@@ -9,7 +9,7 @@
 // reduce-motion answer and the same beat as every other arrival). Capped at six: a long list is
 // never made slower by it. The deal is paint only: every key is in place and tappable from the
 // first frame, nothing is made inert, and once a key has arrived nothing of the animation remains.
-import { INTERFACE_MOTION, onSurfaceEnter } from './interface-motion.js';
+import { INTERFACE_MOTION, neverStranded, onSurfaceEnter } from './interface-motion.js';
 
 /** How many keys are dealt, the beat before the first, the beat between keys, and how far each travels. */
 export const DEAL = Object.freeze({ cap: 6, first: 70, step: 45, travel: 5 });
@@ -33,10 +33,12 @@ const deal = (surface: HTMLElement, base: number): void => {
   }
   keys = keys.filter((key) => !key.hidden && key.getClientRects().length > 0).slice(0, DEAL.cap);
   const delays = dealDelays(keys.length, base);
-  dealing.set(surface, keys.map((key, i) => key.animate(
+  const dealt = keys.map((key, i) => key.animate(
     [{ opacity: 0, translate: `0 ${DEAL.travel}px` }, { opacity: 1, translate: '0 0' }],
     { duration: INTERFACE_MOTION.open, delay: delays[i]!, easing: INTERFACE_MOTION.easeOpen, fill: 'backwards' },
-  )));
+  ));
+  dealing.set(surface, dealt);
+  neverStranded(dealt, (delays.at(-1) ?? 0) + INTERFACE_MOTION.open);
 };
 
 let mounted = false;

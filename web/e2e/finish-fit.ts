@@ -29,6 +29,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { Browser, Page } from 'playwright-core';
+import { resolve } from 'node:path';
 import { preview } from 'vite';
 import { legalActions, viewFor } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';
@@ -693,7 +694,7 @@ const report = async (mode: string, vp: string, page: Page, errors: string[], ex
 };
 
 // ---------------------------------------------------------------- classic + campaign (offline)
-const server = await preview({ configFile: 'web/vite.config.ts', preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' });
+const server = await preview({ configFile: 'web/vite.config.ts', ...(process.env.FUTA_DIST ? { build: { outDir: resolve(process.env.FUTA_DIST) } } : {}), preview: { host: '127.0.0.1', port: PORT, strictPort: true }, logLevel: 'error' });
 const origin = server.resolvedUrls?.local?.[0]?.replace(/\/$/, '') ?? `http://127.0.0.1:${PORT}`;
 const browser = await chromium.launch({ executablePath: CHROME });
 const seen: Record<string, string[]> = {};

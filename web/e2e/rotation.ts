@@ -165,6 +165,8 @@ const errors: string[] = [];
 const open = async (s: Screen, size: Size, go = s.go) => {
   const context = await browser.newContext({ viewport: size, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: true, ...(WEBKIT ? {} : { isMobile: true }) });
   const p = await context.newPage();
+  // WebKit once lost the help window's page by itself (CI 159593338933, not repeated in 11 runs here): say what it was.
+  p.on('crash', () => console.log(`      the browser's own page process died: ${s.name} at ${size.width}x${size.height}`));
   p.on('pageerror', (e) => { if (!/access control checks/.test(String(e))) errors.push(`${s.name}: ${String(e)}`); });
   await p.route(/\/v1\/world(\?|$)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, world }) }));
   await answerOwnedSkins(p);
