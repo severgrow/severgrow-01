@@ -11,7 +11,12 @@
   "ios": {
     "contentInset": "never",
     "scrollEnabled": false,
-    "limitsNavigationsToAppBoundDomains": false
+    "limitsNavigationsToAppBoundDomains": false,
+    "includePlugins": [
+      "@capacitor/app",
+      "@capacitor/haptics",
+      "futasaku-audio"
+    ]
   },
   "plugins": {
     "SystemBars": {

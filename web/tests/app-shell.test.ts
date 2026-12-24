@@ -49,6 +49,28 @@ describe('the app projects (apps/shell)', () => {
     expect(read('apps/shell/android/capacitor.settings.gradle')).toContain(':capacitor-app');
   });
 
+  it("carry the phone's share sheet on Android, whose WebView has none (web/src/platform/shell-share.ts)", () => {
+    for (const plugin of ['share', 'filesystem']) {
+      expect(shell.dependencies[`@capacitor/${plugin}`], plugin).toMatch(/^9\./);
+      expect(read('apps/shell/android/app/capacitor.build.gradle')).toContain(`implementation project(':capacitor-${plugin}')`);
+      // the iPhone's WebView shares by itself: nothing extra is shipped there
+      expect(read('apps/shell/ios/App/CapApp-SPM/Package.swift')).not.toMatch(new RegExp(`Capacitor${plugin}`, 'i'));
+    }
+  });
+
+  it('answer what Apple asks: saving a picture, encryption, privacy', () => {
+    const plist = read('apps/shell/ios/App/App/Info.plist');
+    // without this line an iPhone app is closed by the system when the player picks "Save Image"
+    expect(plist).toMatch(/<key>NSPhotoLibraryAddUsageDescription<\/key>\s*<string>[^<]{20,}<\/string>/);
+    expect(plist).toMatch(/<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/);
+    const privacy = read('apps/shell/ios/App/App/PrivacyInfo.xcprivacy');
+    expect(privacy).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);
+    expect(read('apps/shell/ios/App/App.xcodeproj/project.pbxproj')).toContain('PrivacyInfo.xcprivacy in Resources');
+    // one answer in two places: the table in the listing and the file inside the app
+    const table = read('docs/STORE-LISTING.md').split('## Apple: App Privacy')[1]!.split('## Age rating')[0]!;
+    expect(privacy.match(/NSPrivacyCollectedDataType[A-Z]\w+<\/string>/g)!.filter((x) => !x.includes('Purpose'))).toHaveLength(table.match(/^\| [A-Z][\w ]+ → /gm)!.length);
+  });
+
   it('take the dark backdrop of the game, so launch hands over without a flash', () => {
     const manifest = read('web/public/manifest.webmanifest');
     expect(config.backgroundColor).toBe('#0e0f10');

@@ -59,13 +59,17 @@ jobs:
         run: npm ci && npx cap sync android
       - name: Android SDK pieces this project compiles against
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
-      - name: Build the debug app
+      - name: Build the debug app, and the store build signed with a key made here and thrown away
         working-directory: apps/shell/android
         # Up to three tries, a minute apart: a "429 Too Many Requests" from Maven Central is the
         # download host being busy, not the app failing to build.
         run: |
+          keytool -genkeypair -keystore /tmp/check.jks -storepass check-only -keypass check-only -alias check \
+            -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=check'
+          export FUTASAKU_UPLOAD_STORE_FILE=/tmp/check.jks FUTASAKU_UPLOAD_STORE_PASSWORD=check-only
+          export FUTASAKU_UPLOAD_KEY_ALIAS=check FUTASAKU_UPLOAD_KEY_PASSWORD=check-only
           for try in 1 2 3; do
-            ./gradlew assembleDebug --no-daemon && exit 0
+            ./gradlew assembleDebug assembleRelease --no-daemon && exit 0
             echo "::warning::Gradle build try $try failed; retrying in 60 s"
             sleep 60
           done
@@ -87,6 +91,9 @@ jobs:
           script: |
             adb install -r apps/shell/android/app/build/outputs/apk/debug/app-debug.apk
             node apps/shell/scripts/emulator-check.mjs android-app
+            adb uninstall com.futasaku.app
+            adb install -r apps/shell/android/app/build/outputs/apk/release/app-release.apk
+            node apps/shell/scripts/emulator-check.mjs android-app/store-build
       - uses: actions/upload-artifact@v4
         if: always()
         with:

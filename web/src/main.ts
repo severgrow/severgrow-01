@@ -197,6 +197,7 @@ import { isAppShell } from './platform/platform.js';
 import { onTestRoute, handWindowOnRoute } from './test-route.js';
 import { mountBackClosesSheet } from './platform/back-closes-sheet.js';
 import { mountAppBack } from './platform/app-back.js';
+import { installShellShare } from './platform/shell-share.js';
 import { mountDealtKeys } from './ui/dealt-keys.js';
 import { mountPressedKey } from './ui/key-grow.js';
 import { mountSpeedWatch, startSpeedReports } from './platform/speed-watch.js';
@@ -2131,6 +2132,8 @@ mountOnlineBoot({
 const backClosesSheet = mountBackClosesSheet();
 // Inside the Android app the Back button reaches the page through the App plugin (web/src/platform/app-back.ts).
 mountAppBack();
+// ...and gets the phone's own share sheet there (its WebView has none).
+installShellShare();
 window.addEventListener('popstate', (event) => {
   if (coach.tutorial && !backClosesSheet.ownsPop(event)) exitTutorial();
 });

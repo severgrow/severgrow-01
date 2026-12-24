@@ -5,6 +5,9 @@
 //   - nothing is drawn under the status bar (Android 15+ draws apps edge to edge), and the strips
 //     above and below the game are its dark, never white;
 //   - Android's own Back key closes a window, then from the main menu sends the app to the background;
+//   - Share hands a real picture to Android's own share sheet, and closing it is no error;
+//   - the phone is turned on its side in a lesson and back: same page, same game, everything in view;
+//   - the app comes back from the background as it was left;
 //   - pictures of each step for the owner (artifact "android-app").
 // Usage: node apps/shell/scripts/emulator-check.mjs <out-dir>
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -103,6 +106,67 @@ await pause(1500);
 check('Settings opens, and Android Back closes it', opened && !(await page.locator('#sheet-settings').isVisible()));
 check('...and the app is still open on the main menu', await page.locator('#menu').isVisible()
   && (await page.evaluate('document.visibilityState')) === 'visible');
+
+// SHARE (web/src/platform/shell-share.ts): Android's WebView has none of its own.
+const top = async () => (await device.shell('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2')).toString().trim().replace(/\s+/g, ' ');
+const shares = await page.evaluate(async () => {
+  window.__kept = 'same page';
+  const c = Object.assign(document.createElement('canvas'), { width: 400, height: 300 });
+  c.getContext('2d').fillRect(0, 0, 400, 300);
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+  const file = new File([blob], 'futasaku-check.png', { type: 'image/png' });
+  if (!navigator.share || !navigator.canShare?.({ files: [file] })) return false;
+  window.__shared = 'open';
+  navigator.share({ files: [file], title: 'FUTASAKU' }).then(() => { window.__shared = 'done'; }, (e) => { window.__shared = `${e.name}: ${e.message}`; });
+  return true;
+});
+await pause(3500);
+const sheet = await top();
+await device.screenshot({ path: `${out}/3-share.png` });
+check('Share opens the phone\'s own share sheet with a picture', shares && /Chooser|Resolver/i.test(sheet), `${shares} ${sheet.slice(0, 160)} ${await page.evaluate('window.__shared').catch(() => '')}`);
+await device.shell('input keyevent 4');
+await pause(2500);
+const after = String(await page.evaluate('window.__shared'));
+check('closing the share sheet comes back to the game, and is no error', /^(done|AbortError)/.test(after) && (await top()).includes(PKG), after);
+
+// TURNED ON ITS SIDE, AND BACK, in the middle of a lesson.
+await page.evaluate(() => document.getElementById('menu-tutorial').click());
+const playing = await page.waitForFunction(() => !document.getElementById('game').hidden && !!window.__severgrow.state(), null, { timeout: 30_000 }).then(() => true, () => false);
+await pause(4000);
+const seen = () => page.evaluate(() => {
+  const box = (s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null; };
+  const inside = (b) => !!b && b[0] >= -1 && b[1] >= -1 && b[2] <= innerWidth + 1 && b[3] <= innerHeight + 1;
+  const parts = { board: box('#board .planet-outline'), piles: box('#deck'), menu: box('#hud-menu') };
+  return { wide: innerWidth > innerHeight, size: `${innerWidth}x${innerHeight}`, layout: document.documentElement.dataset.layout, kept: window.__kept, turn: window.__severgrow.state()?.turnNumber, parts, inside: Object.values(parts).every(inside) };
+});
+const upright = await seen();
+await device.screenshot({ path: `${out}/4-lesson.png` });
+await device.shell('settings put system accelerometer_rotation 0');
+await device.shell('settings put system user_rotation 1');
+await pause(3500);
+const onSide = await seen();
+await device.screenshot({ path: `${out}/5-lesson-on-its-side.png` });
+await device.shell('settings put system user_rotation 0');
+await pause(3500);
+const back = await seen();
+await device.screenshot({ path: `${out}/6-lesson-back.png` });
+console.log('turned', JSON.stringify({ upright, onSide, back }));
+check('a lesson starts', playing && upright.inside, JSON.stringify(upright.parts));
+check('on its side: the sideways layout, everything in view, the same page', onSide.wide && onSide.layout === 'side' && onSide.inside && onSide.kept === 'same page', JSON.stringify(onSide));
+check('turned back: exactly what it was', JSON.stringify(back) === JSON.stringify(upright), JSON.stringify(back));
+
+// Out to the background and in again: the same page, the same game.
+await device.shell('input keyevent 3');
+await pause(4000);
+await device.shell(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
+await pause(3000);
+const again = await seen().catch(() => null);
+check('back from the background it is where it was left', JSON.stringify(again) === JSON.stringify(upright), JSON.stringify(again));
+
+// Leave the lesson the way a player does: Back opens the match menu, its last key goes to the main menu.
+await page.evaluate(() => { document.getElementById('gm-main')?.click(); });
+await pause(3000);
+if (!(await page.locator('#menu').isVisible())) { await page.reload(); await page.waitForFunction('window.__severgrow?.ready?.()', null, { timeout: 120_000 }); await pause(1500); }
 
 await device.shell('input keyevent 4');
 await pause(2500);

@@ -77,11 +77,13 @@ The server only answers pages from addresses it knows. The Supabase secret `CORS
 the apps' own addresses next to the website's: `capacitor://localhost` (iPhone) and
 `https://localhost` (Android). Without them the apps play offline but cannot go online.
 
-## Checked so far (2026-12-14)
+## Checked so far
 
-- Android: `assembleDebug` builds (compile/target SDK 37, min SDK 26); the APK carries the game, the
-  music plugin and the name/version above. No emulator could run where it was built, so it has not
-  been opened on a phone yet.
-- The app copy of the game boots from its own files in a browser posing as the Android app: menu and
-  planet draw, no errors, no offline worker, no Google button, no "add to Home Screen" invitation.
-- iPhone: the Xcode project is generated but has never been compiled (needs a Mac).
+GitHub opens the Android app on an Android 15 emulator, the test build and the store build, whenever
+the app projects or `web/src/platform/` change (`.github/workflows/apps.yml`): it starts, keeps clear of
+the status bar, Settings and Back behave, Share opens the phone's share sheet with a picture, a lesson
+survives turning the phone and going to the background. The iPhone app is compiled and opened on a
+Simulator when `ios/` changes (`apps-ios.yml`). Neither has been on a real phone yet.
+
+`npx cap sync` needs Node 24. The iPhone project leaves out the Share and Filesystem plugins on purpose
+(`ios.includePlugins` in `capacitor.config.json`): its WebView shares by itself.

@@ -35,6 +35,7 @@ import { durationLabel, recordReplayVideo, saveVideo, shareOrSaveVideo, videoFil
 import type { RecordedVideo } from './video.js';
 import { encodeReplayMp4, pickMp4Codec } from './encode.js';
 import { BACK_CLOSES } from '../platform/back-closes-sheet.js';
+import { isAppShell } from '../platform/platform.js';
 
 export type ReplayDeps = {
   theme: () => { style: ThemeStyle; id: ThemeId };
@@ -881,6 +882,7 @@ export const mountReplay = (deps: ReplayDeps): ReplayHandle => {
   let lastVideo: { ms: number; paintMs: number | null; painted: number; mime: string; bytes: number } | null = null;
   /** The finished file, waiting for the player's tap on Share or Save. */
   let readyVideo: { video: RecordedVideo; data: PosterData } | null = null;
+  // (inside the apps the share sheet is also where a video is saved: a page's download goes nowhere there)
   const canShareFile = (file: File): boolean => {
     const nav = navigator as Navigator & { canShare?: (x: { files: File[] }) => boolean };
     return !!nav.share && !!nav.canShare?.({ files: [file] });
@@ -902,7 +904,7 @@ export const mountReplay = (deps: ReplayDeps): ReplayHandle => {
         readyVideo = { video, data };
         showVideo(REPLAY.videoDone, false);
         videoShare.hidden = !canShareFile(videoFile(video, data));
-        videoSave.hidden = false;
+        videoSave.hidden = isAppShell();
         return;
       }
       videoShare.hidden = true;
@@ -915,7 +917,7 @@ export const mountReplay = (deps: ReplayDeps): ReplayHandle => {
         readyVideo = {video,data};
         showVideo(REPLAY.videoSendFailed, false);
         videoShare.hidden = !canShareFile(videoFile(video,data));
-        videoSave.hidden = false;
+        videoSave.hidden = isAppShell();
       }
     } finally {
       handingOver = false;
@@ -978,7 +980,7 @@ export const mountReplay = (deps: ReplayDeps): ReplayHandle => {
         readyVideo = { video, data };
         showVideo(REPLAY.videoDone, false);
         videoShare.hidden = false;
-        videoSave.hidden = false;
+        videoSave.hidden = isAppShell();
         videoShare.focus({ preventScroll: true });
         return;
       }
