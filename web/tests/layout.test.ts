@@ -364,7 +364,7 @@ describe('desktop quarters: board centred in the left half, cockpit + hand in th
   it('the page places the cockpit on that quarter centre, and keeps it on screen', async () => {
     const main = mainSource();
     // the quarters are placed by placeDesktopQuarters (measured at rest), which centreSideDock calls
-    expect(main).toMatch(/measureAtRest\(document\.getElementById\('board-wrap'\), \(\) => placeDesktopQuarters\(root\)\)/);
+    expect(main).toMatch(/measureAtRest\(document\.getElementById\('board-wrap'\), \(\) => measureStillWithin\([^,]+, \(\) => placeDesktopQuarters\(root\)\)\)/);
     const fn = main.slice(main.indexOf('function placeDesktopQuarters('), main.indexOf('function placeDesktopQuarters(') + 4000);
     expect(fn).toMatch(/innerWidth \* 0\.75/);
     expect(fn).toMatch(/innerHeight \* 0\.75/);

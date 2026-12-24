@@ -98,6 +98,8 @@ const settled = async (p: Page): Promise<Look> => {
   let last = await look(p), same = 0;
   for (let i = 0; i < 48; i++) {
     await p.waitForTimeout(250);
+    // Two looks with no frame between them are one look: a starved WebKit held a window at 99.7% and called it at rest.
+    await p.evaluate(() => Promise.race([new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))), new Promise((ok) => setTimeout(ok, 3000))]));
     // Linux's WebKit sometimes offers no frame for ten seconds and more: a window then stands at 98.5% of its size
     // and never arrives. Rest is where its motion ENDS, so after six seconds the motion is put there.
     if (i === 24) await p.evaluate(() => { for (const a of document.getAnimations()) if (a.playState === 'running' && Number(a.effect?.getComputedTiming().endTime) < 20_000) a.finish(); });

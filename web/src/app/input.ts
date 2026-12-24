@@ -158,6 +158,9 @@ export function mountInput(app: InputHooks) {
         ghost.classList.add('undo-ghost');
         el.parentNode?.appendChild(ghost);
         removeAfter(anim(ghost, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.55) translateY(4px)' }], { duration: 260 * f, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }), ghost, 320 * f);
+        // It is a copy of a tile that is no longer there: it goes on the clock too. A machine without frames to
+        // spare never starts the fade (seen on GitHub, 431 ms a frame), and the tile looked placed.
+        setTimeout(() => ghost.remove(), 320 * f + 400);
       }
       requestAnimationFrame(() => {
         for (const k of back) anim(board.tile(k), [{ opacity: 0, transform: 'scale(0.85)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 240 * f, delay: 120 * f, easing: 'ease-out', fill: 'backwards' });
