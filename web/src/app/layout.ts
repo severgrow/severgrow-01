@@ -23,6 +23,8 @@ import { $, HUMAN } from './shared.js';
 
 export type LayoutHooks = {
   readonly board: BoardView;
+  /** Frame the board again for the screen as it is (the camera; nothing if nothing changed). */
+  readonly fitBoard: () => void;
   readonly branding: typeof import("../player/branding.js") | null;
   drawPileAnchorKey: string;
   lastAmbBoard: State['board'] | null;
@@ -66,6 +68,7 @@ export function mountLayout(app: LayoutHooks) {
    * for this long, then cached; nothing moves after it, and no sort can shift it.
    */
   const DRAW_PILE_SETTLE_MS = 1200;
+  const TURN_STILL_MS = 400;
   /** Draw brings the two pile instruments toward the first hand card, without moving
    * their counters separately or letting them cover the cockpit's action buttons. */
   function alignDrawPiles() {
@@ -234,9 +237,11 @@ export function mountLayout(app: LayoutHooks) {
     root.style.removeProperty('--quad-board-y');
     const current = parseFloat(root.style.getPropertyValue('--side-dock-shift')) || 0;
     const left = box.left - current; // where the cockpit sits with no shift
-    const room = innerWidth - tiles.right;
-    const want = tiles.right + room / 2 - box.width / 2; // its left edge, centred in the room
-    const shift = Math.min(0, Math.max(want, tiles.right + 24) - left);
+    // (the board may still be flying in: the cockpit is placed beside where it lands)
+    const edge = measureAtRest(document.getElementById('board-wrap'), () => document.querySelector('#board-wrap .l-base')?.getBoundingClientRect().right ?? tiles.right);
+    const room = innerWidth - edge;
+    const want = edge + room / 2 - box.width / 2; // its left edge, centred in the room
+    const shift = Math.min(0, Math.max(want, edge + 24) - left);
     root.style.setProperty('--side-dock-shift', `${Math.round(shift)}px`);
   }
   /** Desktop quarters: the board's right edge on the middle, equal space above and below; the cockpit
@@ -480,13 +485,31 @@ export function mountLayout(app: LayoutHooks) {
    * the layout follows whenever it moved. applyLayout is cheap when nothing changed (its key).
    */
   let settleTimers: number[] = [];
+  /** The new shape is simply there: what slides between two game steps (the piles' column, 240 ms) must not
+   *  slide because the phone was turned. Held for the frames the new layout is first drawn in. */
+  let turnedShape = '', turnRest = 0;
+  function holdStill(): void {
+    const shape = `${innerWidth > innerHeight}`;
+    if (shape === turnedShape) return;
+    const first = !turnedShape;
+    turnedShape = shape;
+    if (first) return;
+    document.documentElement.dataset.turning = '1';
+    clearTimeout(turnRest);
+    turnRest = window.setTimeout(() => { delete document.documentElement.dataset.turning; }, TURN_STILL_MS);
+  }
+  holdStill();
   function layoutSoon() {
+    holdStill();
     // The size is remembered between redraws (ui/app-viewport.ts): each step here measures afresh.
     forgetAppViewport();
     applyLayout();
+    // The board and the cockpit beside it are in place in the very first frame of the new shape.
+    if (IS_FUTA04 && app.session && !$('game').hidden) { app.fitBoard(); centreSideDock(); }
     for (const t of settleTimers) clearTimeout(t);
     settleTimers = [80, 250, 600, 1200].map((ms) => window.setTimeout(() => {
       const before = app.layoutKey;
+      holdStill();
       forgetAppViewport();
       applyLayout();
       if (app.layoutKey !== before && app.session) render();
@@ -496,7 +519,7 @@ export function mountLayout(app: LayoutHooks) {
       // fitted to the passing size (a minimised window, a fullscreen change) was never corrected, leaving
       // the board up to 215 px right and the cockpit 240 px high. Measured once per settle step, only
       // after a resize.
-      if (IS_FUTA04 && app.session && !$('game').hidden) requestAnimationFrame(() => centreSideDock());
+      if (IS_FUTA04 && app.session && !$('game').hidden) { app.fitBoard(); requestAnimationFrame(() => centreSideDock()); }
     }, ms));
   }
   window.addEventListener('resize', layoutSoon);

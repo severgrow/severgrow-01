@@ -983,6 +983,8 @@ export const mountGlassSurface = (onClose: () => void) => {
 
   const observer = new ResizeObserver(place); observer.observe(dock);
   window.addEventListener('resize', place, { passive: true });
+  // On a sideways phone the cockpit is centred beside the board after the page has turned: follow it.
+  window.addEventListener('futasaku:cockpit-moved', place);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopLoop();
     else if (mode === 'tutorial') startLoop();

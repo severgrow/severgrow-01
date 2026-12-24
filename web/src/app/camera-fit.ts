@@ -3,7 +3,7 @@
 // a short crossfade when it changes). Moved out of main.ts unchanged and mounted where it used to
 // run. `app` carries main.ts's functions and getters (setters where these write) for its live state;
 // nothing here keeps a copy.
-import { coordKey, hexDistance, parseKey } from '../../../src/engine/index.js';
+import { coordKey, hexDistance, parseKey, viewFor } from '../../../src/engine/index.js';
 import type { View } from '../../../src/engine/index.js';
 import type { AnimQueue } from '../logic/anim.js';
 import { targetHexes } from '../logic/interaction.js';
@@ -159,5 +159,7 @@ export function mountCameraFit(app: CameraFitHooks) {
       requestAnimationFrame(() => render());
     }
   }
-  return { feedCamera, checkOverlap };
+  /** The screen changed shape: frame the board for it now, without waiting for the next render. */
+  const fitBoard = () => { if (app.session) feedCamera(viewFor(app.session.state, HUMAN)); };
+  return { feedCamera, fitBoard, checkOverlap };
 }

@@ -272,6 +272,10 @@ jobs:
           # board steps back and still plays the opponent's moves, Blitz included. Two real players.
           - { suite: hand-window, artifact: futa05-sphere }
           - { suite: hand-window-ios, artifact: futa05-sphere }
+          # Turning the phone (web/e2e/rotation.ts): every screen upright, on its side and back again is
+          # exactly what it was, also when it is turned while something moves. Phone and tablet.
+          - { suite: rotation, artifact: futa05-sphere }
+          - { suite: rotation-ios, artifact: futa05-sphere }
     # PINNED, not `ubuntu-latest`: GitHub moved `ubuntu-latest` to 26.04 during 2026-10-28, and
     # Playwright 1.56.1 refuses it ("Playwright does not support chromium on ubuntu26.04-x64"),
     # which failed EVERY browser job at `playwright-core install` before a single test ran. Pin the

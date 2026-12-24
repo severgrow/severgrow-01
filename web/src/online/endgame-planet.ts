@@ -420,7 +420,9 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
     try {
       const module = await import('../sphere/planet.js');
       if (disposed) return;
-      const box = () => surface.getBoundingClientRect();
+      // Its own size, not the size it is shown at: the window opens at 99.6% and the globe, sized in that
+      // moment, stayed 2px smaller than its window for good.
+      const box = () => { const r = surface.getBoundingClientRect(); return new DOMRect(r.left, r.top, surface.offsetWidth || r.width, surface.offsetHeight || r.height); };
       planet = module.mountPlanet(surface, {
         onTile: (id) => { if (!disposed) select(id); },
         onBlocked: () => {

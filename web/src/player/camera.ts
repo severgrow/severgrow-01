@@ -9,11 +9,12 @@
 // tiles first, then the opponent's nearest and the last move. Off-screen tiles get edge arrows.
 
 /** Camera settings: the smallest tile (x DEFAULT_TILE), the largest, the margin (hexes) round
- *  the tiles, the move's length (ms) and how long a peek through an edge arrow lasts. */
+ *  the tiles, the move's length (ms), how long a peek through an edge arrow lasts, and for how long
+ *  after the screen changed shape the board is put in place instead of moved there. */
 import { measureAtRest } from '../ui/at-rest.js';
 import { boardAtRest } from '../ui/board-step.js';
 
-export const CAMERA = { minFactor: 1.0, maxFactor: 1.4, margin: 2, ms: 300, peekMs: 2500, restLift: 16, restDrop: 12 } as const;
+export const CAMERA = { minFactor: 1.0, maxFactor: 1.4, margin: 2, ms: 300, peekMs: 2500, restLift: 16, restDrop: 12, turnMs: 1500 } as const;
 
 const S = 30;
 const HEXW = Math.sqrt(3) * S; // centre to centre, board units
@@ -77,6 +78,9 @@ export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { re
   let wholeOn = false;
   let lastKey = '';
   let lastTurn = '';
+  /** The screen's size at the last frame, and when it last changed (the phone was turned, a window resized). */
+  let screenWas = '';
+  let turnedAt = -Infinity;
   let pending = false;
   let input: CamInput | null = null;
   let anim = 0;
@@ -382,23 +386,24 @@ export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { re
     }, CAMERA.peekMs);
   };
 
-  const frame = (force = false) => {
+  const frame = (force = false, instant = false) => {
     const t = target();
     if (!t) return;
     syncWholeAction(wholeOn || !t.whole);
     if (!force && view && Math.abs(view.x - t.rect.x) + Math.abs(view.y - t.rect.y) + Math.abs(view.w - t.rect.w) + Math.abs(view.h - t.rect.h) < 0.5) return settle();
-    show(t.rect);
+    show(t.rect, instant);
   };
 
   // the board sets its own viewBox (a new game, a new layout): that is the whole map
-  new MutationObserver(() => {
-    if (svg.getAttribute('viewBox') === mine) return;
+  const adopt = (): boolean => {
+    if (svg.getAttribute('viewBox') === mine) return false;
     base = read();
     drawnFor = '';
     view = null;
     culled = false;
-    if (input) frame(true);
-  }).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
+    return true;
+  };
+  new MutationObserver(() => { if (adopt() && input) frame(true); }).observe(svg, { attributes: true, attributeFilter: ['viewBox'] });
   base = read();
 
   // ---------- manual pan and pinch-zoom (auto-framing pauses until the next turn) ----------
@@ -542,8 +547,20 @@ export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { re
     update(i: CamInput, cellCentres: Map<string, { x: number; y: number }>) {
       input = i;
       centres = cellCentres;
+      // Drawn afresh in this very task (a turned phone): take the new map now, or the view written below
+      // would hide it from the observer and the board would keep the old map's frame, 2% off.
+      if (adopt()) pending = true;
       const tut = document.documentElement.classList.contains('futa04-tutorial') ? '1' : '0';
       const key = i.tiles.map((t) => `${t.key}${t.owner}`).sort().join('|') + `@${i.defaultTile.toFixed(1)}:${box().width.toFixed(1)}:${box().height.toFixed(1)}:${under().toFixed(1)}:t${tut}`;
+      // The phone was turned: the old view belongs to another shape of screen, so the board is simply
+      // there in its new place. Gliding, it grew out of a thumbnail with arrows round it, and the
+      // cockpit, placed beside the board, followed it across the screen in steps (2026-12-24).
+      const screenNow = `${innerWidth}x${innerHeight}`;
+      if (screenNow !== screenWas) {
+        if (screenWas) { turnedAt = performance.now(); auto = true; }
+        screenWas = screenNow;
+      }
+      const turned = key !== lastKey && performance.now() - turnedAt < CAMERA.turnMs;
       if (i.turnKey !== lastTurn) {
         lastTurn = i.turnKey;
         auto = true; // a new turn: auto-framing again (and a manual zoom-out snaps back)
@@ -554,6 +571,7 @@ export const installCamera = (svg: SVGSVGElement, wrap: HTMLElement, hooks: { re
         pending = true;
       }
       if (!pending || !auto) return;
+      if (turned) { pending = false; clearTimeout(peekTimer); frame(true, true); return; }
       if (!i.canMove || book.count > 0) return;
       pending = false;
       frame();

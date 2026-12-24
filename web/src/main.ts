@@ -728,7 +728,7 @@ const { mountPlayerEnhancements } = mountEnhancements({
 });
 
 // ---------- the test copy's smart camera and thumb overlap: feedCamera, checkOverlap (app/camera-fit.ts) ----------
-const { feedCamera, checkOverlap } = mountCameraFit({
+const { feedCamera, fitBoard, checkOverlap } = mountCameraFit({
   board,
   busy: () => busy(),
   render: () => render(),
@@ -1426,6 +1426,7 @@ const {
   placeOppSeat, applyLayout, safeArea, oppSeat, centreSideDock, alignDrawPiles, fitHudNames,
 } = mountLayout({
   board, branding, look, render, theme,
+  fitBoard,
   get drawPileAnchorKey() { return drawPileAnchorKey; }, set drawPileAnchorKey(v) { drawPileAnchorKey = v; },
   get lastAmbBoard() { return lastAmbBoard; }, set lastAmbBoard(v) { lastAmbBoard = v; },
   get lastBoard() { return lastBoard; }, set lastBoard(v) { lastBoard = v; },

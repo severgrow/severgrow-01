@@ -1,7 +1,8 @@
 // THE FINAL BOARD IS THE BOARD (2026-12-22, /test only with the winning scene). The result card drew the
 // finished match as a flat diagram; after the land has filled the screen that read as a different game.
 // The same place now holds one still picture of the real board: both skins, the stones, the gold, the
-// homes, painted once by the painter the shared replay picture uses, and never again.
+// homes, painted once by the painter the shared replay picture uses, and again only when the window it
+// lies in changes shape (a turned phone).
 //
 // The diagram stays in the page: it is what a screen reader reads, what the live address shows, and what
 // comes back if a picture cannot be made. It is only kept out of sight, so nobody sees one turn into the other.
@@ -31,6 +32,51 @@ export function mountFinalBoard(position: () => FinalPosition | null) {
   const painter = () => import('../replay/board-canvas.js');
   /** The picture on the card, and where the board lies in it (CSS px). */
   let shown: { canvas: HTMLCanvasElement } & Pick<BoardPlace, 'board' | 'unit'> | null = null;
+  /** One painting of `p` at the size `host` has now; null when there is no room for it. */
+  const paint = (m: Awaited<ReturnType<typeof painter>>, host: HTMLElement, p: FinalPosition): typeof shown => {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (w < 40 || h < 40) return null;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const canvas = document.createElement('canvas');
+    canvas.className = 'final-land';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    const g = canvas.getContext('2d');
+    if (!g) return null;
+    const data = { board: p.board, coords: p.coords, terrain: p.terrain, me: p.me };
+    const b = m.boardBounds(p.coords), area = finalBoardArea(canvas.width, canvas.height, b.w, b.h), k = area.w / b.w;
+    const x = area.cx - k * (b.x + b.w / 2), y = area.cy - k * (b.y + b.h / 2);
+    m.paintBoard(g, m.matchLayout(data, { k, x, y }), { me: p.me, line: 'rgba(233, 216, 173, .16)', font: 'serif', slate: true });
+    return { canvas, unit: { k: k / dpr, x: x / dpr, y: y / dpr }, board: { x: (x + b.x * k) / dpr, y: (y + b.y * k) / dpr, w: area.w / dpr, h: area.h / dpr } };
+  };
+  /** The window changed shape: the picture is painted again for it, in place. */
+  const watches = new WeakMap<HTMLElement, ResizeObserver>();
+  const unwatch = (host: HTMLElement): void => { watches.get(host)?.disconnect(); watches.delete(host); };
+  const watch = (host: HTMLElement, first: HTMLCanvasElement, again: () => typeof shown): void => {
+    if (typeof ResizeObserver !== 'function') return;
+    let canvas = first, size = `${host.clientWidth}x${host.clientHeight}`, asked = 0;
+    const seen = new ResizeObserver(() => {
+      // A frame later: painting here would change what is being watched in the same pass.
+      if (!asked) asked = requestAnimationFrame(() => {
+        asked = 0;
+        if (!canvas.isConnected) { if (watches.get(host) === seen) unwatch(host); return; }
+        const now = `${host.clientWidth}x${host.clientHeight}`;
+        if (now === size) return;
+        const next = again();
+        if (!next) return;
+        size = now;
+        next.canvas.classList.add('is-still');
+        next.canvas.style.visibility = canvas.style.visibility;
+        canvas.replaceWith(next.canvas);
+        if (shown?.canvas === canvas) shown = next;
+        canvas = next.canvas;
+      });
+    });
+    unwatch(host);
+    watches.set(host, seen);
+    seen.observe(host);
+  };
   return {
     on,
     /** Where the player sees the final board right now, or null when it is not on screen. */
@@ -52,28 +98,17 @@ export function mountFinalBoard(position: () => FinalPosition | null) {
       void (async () => {
         const m = await painter();
         await m.warmBoardPictures(await m.loadBoardArtUrls());
-        const w = host.clientWidth, h = host.clientHeight;
         // Another card, a closed window or a second paint has taken the place meanwhile.
-        if (!figure.isConnected || w < 40 || h < 40) return;
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
-        const canvas = document.createElement('canvas');
-        canvas.className = 'final-land';
-        canvas.setAttribute('aria-hidden', 'true');
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-        const g = canvas.getContext('2d');
-        if (!g) return;
-        const data = { board: p.board, coords: p.coords, terrain: p.terrain, me: p.me };
-        const b = m.boardBounds(p.coords), area = finalBoardArea(canvas.width, canvas.height, b.w, b.h), k = area.w / b.w;
-        const x = area.cx - k * (b.x + b.w / 2), y = area.cy - k * (b.y + b.h / 2);
-        m.paintBoard(g, m.matchLayout(data, { k, x, y }), { me: p.me, line: 'rgba(233, 216, 173, .16)', font: 'serif', slate: true });
-        host.append(canvas);
-        shown = { canvas, unit: { k: k / dpr, x: x / dpr, y: y / dpr }, board: { x: (x + b.x * k) / dpr, y: (y + b.y * k) / dpr, w: area.w / dpr, h: area.h / dpr } };
+        const made = figure.isConnected ? paint(m, host, p) : null;
+        if (!made) return;
+        host.append(made.canvas);
+        shown = made;
+        watch(host, made.canvas, () => paint(m, host, p));
         host.dataset.land = 'here';
       })().catch(() => undefined).finally(() => { clearTimeout(late); if (host.dataset.land === 'coming') delete host.dataset.land; });
       return true;
     },
     /** The place is given back to the diagram's own markup. */
-    clear(host: HTMLElement): void { delete host.dataset.land; shown = null; },
+    clear(host: HTMLElement): void { unwatch(host); delete host.dataset.land; shown = null; },
   };
 }

@@ -3,7 +3,9 @@
 [data-land] { position: relative; }
 .go-boardview-board[data-land] { position: absolute; }
 [data-land] > .go-harvest-svg { opacity: 0; }
-.final-land { position: absolute; inset: 0; width: 100%; height: 100%; animation: final-land-in 260ms ease-out both; }
+.final-land { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: final-land-in 260ms ease-out both; }
+/* painted again for a turned phone: already here, so it does not arrive twice */
+.final-land.is-still { animation: none; }
 @keyframes final-land-in { from { opacity: 0; } }
 html.reduce-motion .final-land { animation: none; }
 @media (prefers-reduced-motion: reduce) { .final-land { animation: none; } }
