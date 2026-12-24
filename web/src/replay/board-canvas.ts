@@ -28,7 +28,7 @@ import { goldFrameFit, goldFrameSize } from '../ui/goldframe-geometry.js';
 import { DEPTH_ON, NEAR_SIDES, SLAB, depthUrls, faceCorners, homePiece, lipPiece, rockPiece, slabPiece, wallOf } from '../ui/depth/pieces.js';
 import { ROCK_ART_SCALE, faBaseColour, faGoldLooks, faGroundUrl, faSetUrls, faSides, goldLookId, faRockSprite, faTileSprite, faVariants } from '../ui/forestAsh.js';
 import type { FaSprite, FaVariants, GoldLook } from '../ui/forestAsh.js';
-import { SEED_STONE_ATLAS, STONE_CONTACT, seedStoneCrop } from '../ui/seedstone.js';
+import { SEED_STONE_ATLAS, STONE_CONTACT, STONE_UNITS, seedStoneCrop } from '../ui/seedstone.js';
 import type { ReplayModel } from './timeline.js';
 
 /** The 双サク wordmark (the HUD's own asset): the video's sign-off carries the same mark. */
@@ -593,8 +593,8 @@ export const paintBoard = (g: CanvasRenderingContext2D, L: BoardLayout, o: Board
         g.fill();
         const crop = seedStoneCrop(owner, cell.strength);
         const stone = 21 * q;
-        const scale = stone / crop.size;
-        g.drawImage(atlas, crop.x, crop.y, crop.size, crop.height,
+        const scale = stone / crop.size, px = atlas.naturalWidth / STONE_UNITS.width;
+        g.drawImage(atlas, crop.x * px, crop.y * px, crop.size * px, crop.height * px,
           cell.x - stone / 2, cell.y - stone / 2 + crop.offsetY * scale, stone, crop.height * scale);
       } else {
         g.font = `700 ${Math.round(L.hex * 0.48)}px ${o.font}`;

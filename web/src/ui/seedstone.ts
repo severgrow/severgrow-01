@@ -6,6 +6,9 @@ import atlasUrl from '../assets/futasaku-stone-atlas.webp?url';
 import type { Player } from '../../../src/engine/index.js';
 import { el } from './geom.js';
 
+/** The atlas in its own units, which every crop below is in. The file is 640 x 960: a stone is 150 pixels wide
+ *  there and at most about 75 on any screen (it was 1024 x 1536 and the heaviest download of a first visit). */
+export const STONE_UNITS = { width: 1024, height: 1536 } as const;
 const BOUNDS: readonly [number, number, number, number][] = [
   [96,36,324,264], [399,36,642,266], [696,35,930,267],
   [95,287,325,521], [400,292,638,520], [707,281,932,530],
@@ -67,7 +70,7 @@ export function drawSeedStone(parent: SVGGElement, key: string, x: number, y: nu
   el('ellipse', { cx: STONE_CONTACT.x, cy: STONE_CONTACT.y, rx: STONE_CONTACT.rx, ry: STONE_CONTACT.ry, class: 'seed-stone-shadow' }, stone);
   const art = el('svg', { x: -10.5, width: 21, class: 'seed-stone-art', overflow: 'hidden', 'aria-hidden': 'true' }, stone);
   fitStoneArt(art, owner, strength);
-  el('image', { href: atlasUrl, x: 0, y: 0, width: 1024, height: 1536 }, art);
+  el('image', { href: atlasUrl, x: 0, y: 0, ...STONE_UNITS }, art);
   // This live value is the source for the existing Strengthen tick and board checks.
   el('text', { class: 'tile-num seed-stone-value', 'aria-hidden': 'true' }, stone).textContent = String(strength);
   return stone;
