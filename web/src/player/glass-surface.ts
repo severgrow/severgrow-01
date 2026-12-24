@@ -12,6 +12,7 @@ import { say } from '../logic/mouse-words.js';
 import { READING_LIFT, readingBox } from './reading-box.js';
 import { createGlances, createStillness, focusSignature, glideShare, wakesFocus } from './focus-rest.js';
 import { RESTING_LOOPS } from '../ui/idle-sleep.js';
+import { measureAtRest } from '../ui/at-rest.js';
 import { ruleIcon } from '../ui/rule-icons.js';
 
 export type FocusShape = 'hex' | 'card' | 'pill' | 'none';
@@ -648,7 +649,9 @@ export const mountGlassSurface = (onClose: () => void) => {
     // Phone / stack: the window shares the board's left and right edges, so the bar, the window
     // and the map read as one column (owner: "150IQ alignment"). The board already owns the
     // gutters, so measuring it keeps them identical at every width.
-    const wrap = document.getElementById('board-wrap')?.getBoundingClientRect();
+    // (where it comes to rest: read while the board still lands, a slow phone kept a window and a map 5% small)
+    const wrapEl = document.getElementById('board-wrap');
+    const wrap = wrapEl && measureAtRest(wrapEl, () => wrapEl.getBoundingClientRect());
     const sidePad = 16 + safe.left + safe.right;
     const left = wrap ? Math.round(wrap.left) : Math.round(8 + safe.left);
     const width = wrap ? Math.round(wrap.width) : Math.min(460, Math.max(200, innerWidth - sidePad));
@@ -677,7 +680,7 @@ export const mountGlassSurface = (onClose: () => void) => {
     if (mode !== 'tutorial' || panel.hidden || document.documentElement.dataset.layout === 'side') return;
     const wrapEl = document.getElementById('board-wrap');
     const dockEl = document.getElementById('dock');
-    const wrap = wrapEl?.getBoundingClientRect();
+    const wrap = wrapEl && measureAtRest(wrapEl, () => wrapEl.getBoundingClientRect());
     const glass = panel.getBoundingClientRect();
     if (!wrap || !wrapEl) return;
     const dockTop = dockEl?.getBoundingClientRect().top ?? wrap.bottom;

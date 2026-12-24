@@ -33,10 +33,20 @@ const sdk = (await device.shell('getprop ro.build.version.sdk')).toString().trim
 const webviewVersion = (await device.shell(`dumpsys package com.google.android.webview | grep versionName | head -1`)).toString().trim();
 console.log(`Android SDK ${sdk}; WebView ${webviewVersion || 'unknown'}`);
 
+// Whatever stops the check, the phone's own log says why.
+const phoneLog = async () => (await device.shell('logcat -d -t 4000')).toString().split('\n').filter((l) => /futasaku|chromium|cr_|WebView|DEBUG|AndroidRuntime|lowmemory|am_|ActivityManager|libc/i.test(l));
+process.on('uncaughtException', async (e) => {
+  console.log(`FAIL  the check stopped: ${String(e?.message ?? e).split('\n')[0]}`);
+  const log = await phoneLog().catch(() => []);
+  writeFileSync(`${out}/phone-log.txt`, log.join('\n'));
+  console.log(log.filter((l) => /crash|fatal|died|kill|abort|signal|gone|exception/i.test(l)).slice(-40).join('\n'));
+  await device.screenshot({ path: `${out}/stopped.png` }).catch(() => undefined);
+  process.exit(1);
+});
 await device.shell(`am force-stop ${PKG}`);
 await device.shell(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
 const webView = await device.webView({ pkg: PKG }, { timeout: 90_000 });
-const page = await webView.page();
+let page = await webView.page();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const consoleErrors = [];
@@ -108,7 +118,8 @@ check('...and the app is still open on the main menu', await page.locator('#menu
   && (await page.evaluate('document.visibilityState')) === 'visible');
 
 // SHARE (web/src/platform/shell-share.ts): Android's WebView has none of its own.
-const top = async () => (await device.shell('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2')).toString().trim().replace(/\s+/g, ' ');
+const top = async () => (await device.shell('dumpsys activity activities | grep -E "ResumedActivity" | head -3; dumpsys window | grep mCurrentFocus | head -2')).toString().trim().replace(/\s+/g, ' ');
+const until = async (ok, ms) => { let last = ''; for (const end = Date.now() + ms; Date.now() < end; await pause(500)) { last = await top(); if (ok(last)) break; } return last; };
 const shares = await page.evaluate(async () => {
   window.__kept = 'same page';
   const c = Object.assign(document.createElement('canvas'), { width: 400, height: 300 });
@@ -120,8 +131,8 @@ const shares = await page.evaluate(async () => {
   navigator.share({ files: [file], title: 'FUTASAKU' }).then(() => { window.__shared = 'done'; }, (e) => { window.__shared = `${e.name}: ${e.message}`; });
   return true;
 });
-await pause(3500);
-const sheet = await top();
+const sheet = await until((s) => /Chooser|Resolver/i.test(s), 20_000);
+await pause(1500);
 await device.screenshot({ path: `${out}/3-share.png` });
 check('Share opens the phone\'s own share sheet with a picture', shares && /Chooser|Resolver/i.test(sheet), `${shares} ${sheet.slice(0, 160)} ${await page.evaluate('window.__shared').catch(() => '')}`);
 await device.shell('input keyevent 4');
@@ -172,6 +183,17 @@ await device.shell('input keyevent 4');
 await pause(2500);
 const resumed = (await device.shell('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2')).toString();
 check('from the main menu, Android Back leaves the app', !resumed.includes(PKG), resumed.trim().replace(/\s+/g, ' ').slice(0, 160));
+
+// ANDROID THROWS THE PAGE AWAY (it does when memory is short): the app opens the game again by itself.
+await device.shell(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
+await pause(2500);
+const cdp = await page.context().newCDPSession(page);
+void cdp.send('Page.crash').catch(() => undefined);
+await pause(6000);
+page = await device.webView({ pkg: PKG }, { timeout: 60_000 }).then((v) => v.page()).catch(() => null);
+const reopened = page && await page.waitForFunction('window.__severgrow?.ready?.()', null, { timeout: 90_000 }).then(() => true, () => false);
+await device.screenshot({ path: `${out}/7-after-the-page-was-lost.png` });
+check('when Android throws the page away, the game opens again by itself', !!reopened && (await top()).includes(PKG));
 
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 400));
 if (consoleErrors.length) console.log(`console errors (reported, not failed: this build talks to no server): ${consoleErrors.slice(0, 5).join(' | ').slice(0, 600)}`);
