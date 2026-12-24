@@ -65,8 +65,25 @@ const pressBack = async () => { await noBoxes(); await device.shell('input keyev
 await noBoxes();
 await device.shell(`am force-stop ${PKG}`);
 await device.shell(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
-const webView = await device.webView({ pkg: PKG }, { timeout: 90_000 });
-let page = await webView.page();
+/** The game's page. Just after it is switched on, Android still loads its own screen settings and opens the app a second
+ *  time; a connection to the first page then never answers (2026-12-24: 42 silent minutes). So: a limit, and asked anew. */
+const gamePage = async () => {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    const found = await Promise.race([
+      device.webView({ pkg: PKG }, { timeout: 40_000 }).then((v) => v.page())
+        .then(async (p) => ((await p.evaluate('location.href')).startsWith('https://localhost') ? p : null)).catch(() => null),
+      pause(45_000).then(() => null),
+    ]);
+    if (found) return found;
+    console.log(`(no answer from the game's page, try ${attempt}: asking anew)`);
+    await Promise.race([device.close().catch(() => undefined), pause(5000)]);
+    await pause(3000);
+    [device] = await android.devices();
+  }
+  return null;
+};
+let page = await gamePage();
+if (!page) throw new Error('the game\'s page never answered');
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 const consoleErrors = [];
@@ -251,7 +268,7 @@ await pause(6000);
 await device.close();
 [device] = await android.devices();
 await noBoxes();
-page = await device.webView({ pkg: PKG }, { timeout: 60_000 }).then((v) => v.page()).catch(() => null);
+page = await gamePage();
 const reopened = page && await page.waitForFunction('window.__severgrow?.ready?.()', null, { timeout: 90_000 }).then(() => true, () => false);
 await device.screenshot({ path: `${out}/8-after-the-page-was-lost.png` });
 if (!reopened) console.log((await phoneLog()).filter((l) => /futasaku|crash|gone|died|AndroidRuntime|render/i.test(l)).slice(-40).join('\n'));

@@ -3823,3 +3823,18 @@ longer does.
 **Not the game:** Linux WebKit locks up (its own compositor and Skia threads waiting on each other) when a page is left
 the instant it has loaded: 2 of 4 tries, the live build too, and the same with the globe, the worker or the sound
 switched off; never after 1.5 s. The iPhone's WebKit has another compositor.
+
+**The menu that came back invisible.** PLANET then Back within ~120 ms left the main menu up, open and at opacity 0 for
+good: 16 of 16 in Chromium, 15 of 16 in WebKit, the live build (5cb6ac97) too; 0 of 16 in both after the fix.
+`enterSurface`/`exitSurface` jumped the interrupted motion to its end and forgot it, and a goodbye holds its last frame.
+They cancel it now (`interface-motion-interrupted.test.ts`, `app-back`). Found by `wander`, seed 3, once in 22 walks.
+
+**An empty hex is lit by its colour.** `filter: brightness(1.15)` on each empty cell (up to 19 effect layers per board
+repaint) is now `--c-hexFillLit`. No pixel differs by more than 1 of 255, both engines. `motion-cost`, `/`, 390x844, 4x
+slowdown, five runs each turn about, median long-task ms old | new: Blast 304 | 282, Bomb 260 | 271, Huge Cut 342 | 343,
+Bloom 106 | 90, finish 323 | 277. The ranges overlap: level, not a gain.
+
+**Flaky, named:** `desktop-input` "no tooltip before the pointer rests": an earlier key's tip arrived late on a stalled
+runner; the check now starts from 700 ms without a tip on the page's clock. Still open: `wander` seed 3 once "never got
+ready" after a double reload with a slow server (CI 159520348040), not seen again; it writes down the page's state now.
+
