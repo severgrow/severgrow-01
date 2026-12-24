@@ -127,13 +127,13 @@ export function growOnceFromKey(el: HTMLElement, key: KeyBox | null | undefined)
   const arrival = startGrow(el, key);
   if (!arrival) return false;
   arriving.set(el, arrival);
-  arrival.finished
-    .then(() => {
-      if (arriving.get(el) !== arrival) return;
-      arriving.delete(el);
-      forget(el);
-    })
-    .catch(() => undefined);
+  // Arrived OR cut short: an entrance the browser never started is let go (`interface-motion.ts`), and that is an end too.
+  const over = (): void => {
+    if (arriving.get(el) !== arrival) return;
+    arriving.delete(el);
+    forget(el);
+  };
+  arrival.finished.then(over, over);
   return true;
 }
 

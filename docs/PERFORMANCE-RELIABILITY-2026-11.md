@@ -3857,3 +3857,11 @@ checks that "always fail in this container" pass (149 of 149): they had been run
 **Still open:** WebKit lost the help window's page by itself once (`rotation-tablet-ios`, CI 159593338933); 11 runs here
 pass. The suite says now whether the page's process died.
 
+**A cut entrance left its marks behind.** The limit above did its work on GitHub's slowest machine (1440, software
+graphics: no entrance had started 650 ms after it was asked for) and the Planet's head, Seeds line and corner key kept the
+marks of their grow, because those were taken off only when an entrance ENDED, never when it was cut (`doorways` on both
+engines, CI 159617122135, 159617186431, 159617122136). `key-grow.ts` treats both as over. `doorways` now holds every
+entrance at time 0 on purpose: the build before fails it with GitHub's own numbers, this one passes (90 of 90, Chromium).
+Eight busy loops beside it did not reproduce it here. `territory-final-polish` failed once on `ECONNRESET` (CI
+159617166148): the suite re-used a connection its own local server had just closed; it asks again now.
+

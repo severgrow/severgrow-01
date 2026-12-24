@@ -64,7 +64,8 @@ try {
   cells.sort((a,b)=>Math.max(Math.abs(a.q),Math.abs(a.r),Math.abs(a.q+a.r))-Math.max(Math.abs(b.q),Math.abs(b.r),Math.abs(b.q+b.r))||a.q-b.q||a.r-b.r);cells.length=Number(process.env.STRESS_CELLS ?? 3000);
   await page.route('**/auth/v1/settings',r=>r.fulfill({json:{external:{google:true}}}));
   await page.route(/\/v1\/world(\?|$)/,async route=>{
-   const response=await route.fetch();const body=await response.json();
+   const response=await route.fetch({maxRetries:2}); // a reused connection the local server had just closed (ECONNRESET, CI 159617166148)
+   const body=await response.json();
    body.world.cells=cells;
    const fragmented=process.env.STRESS_FRAGMENTED==='1';
    body.world.claims=cells.filter((_,i)=>fragmented ? i%4!==0 : i<Math.floor(cells.length*.75)).map((c,i)=>{

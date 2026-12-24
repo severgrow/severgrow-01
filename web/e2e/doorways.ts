@@ -245,6 +245,29 @@ for (const size of SIZES) {
     check(`${tag} no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
     await context.close();
   }
+  // ---- A browser that takes an entrance and never starts it (every arrival held at time 0): the player still gets
+  // the screen, whole, with nothing of the grow left on it. A machine too busy to draw does the same (GitHub, 2026-12-24).
+  {
+    const { context, p, errors } = await open(size, { [`${PREFIX}severgrow.settings.v1`]: JSON.stringify(QUIET) });
+    await p.evaluate(() => {
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (...args) {
+        const a = animate.apply(this, args), first = Array.isArray(args[0]) ? (args[0][0] as Keyframe) : null;
+        if (first?.opacity === 0 && 'scale' in first) a.pause();
+        return a;
+      };
+    });
+    await press(p, size, '#menu-world');
+    await shown(p, '#online-world-screen');
+    await p.waitForTimeout(1500);
+    const parts = [];
+    for (const sel of ['#online-world-screen .online-head', '#online-world-wallet', '#online-world-menu'])
+      parts.push({ ...await clean(p, sel), seen: await p.evaluate((s) => getComputedStyle(document.querySelector(s)!).opacity, sel) });
+    check(`${tag} the Planet: entrances that never start end by themselves, seen and clean`,
+      parts.every((r) => r.mark === null && r.origin === '' && r.anims === 0 && !r.inert && Number(r.seen) > 0), JSON.stringify(parts));
+    check(`${tag} entrances that never start: no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
+    await context.close();
+  }
   // ---- Reduce motion: nothing grows, the surface is simply there
   {
     const { context, p, errors } = await open(size, { [`${PREFIX}severgrow.settings.v1`]: JSON.stringify({ ...QUIET, reduceMotion: true }) });
