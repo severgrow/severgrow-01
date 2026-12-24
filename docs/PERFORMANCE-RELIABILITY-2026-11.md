@@ -3865,3 +3865,46 @@ entrance at time 0 on purpose: the build before fails it with GitHub's own numbe
 Eight busy loops beside it did not reproduce it here. `territory-final-polish` failed once on `ECONNRESET` (CI
 159617166148): the suite re-used a connection its own local server had just closed; it asks again now.
 
+## The end of a match on a plane (2026-12-24, owner's report)
+
+"Music cuts off after a match or when closing the game weirdly." "End of game screens are broken and act weird."
+
+**Cause.** Every result card fetches the replay's code. Offline, and never fetched before for that build, that failed, and
+TWO rescues took it for a page from an old deploy and reloaded: `logic/stale-build.ts` 0.6 s into the result, and the
+start-up rescue inside `index.html`, which kept listening after the game was running. No score, the music cut, the menu.
+The live build (5cb6ac97) has both.
+
+**Now.** The start-up rescue ends when the game runs. The other one asks the site first (`siteRunsNewerBuild`): no answer
+or the same build, and the page stays; a newer build waits for the menu while a result is on screen. Offline a win shows
+the final board, never the Planet; a Planet that has not come after 4 s hands its window to the board. WATCH REPLAY is
+not offered when its code cannot be had. Leaving the game fades the sound over 60 ms before the engine sleeps, where it
+used to stop in the middle of a wave.
+
+**The whole game stays on the phone.** The build writes `offline.json`: 422 files, 9.5 MB, about 7.6 MB over the wire,
+once; after that only what a new build changed. The page asks for it 6 s after it has registered its worker, three files at
+a time at low priority, never with data-saver on. This build and the one before are kept, older ones go. A network-first
+file falls back to its saved copy after 2.5 s on a line that leads nowhere, and an icon asked for with a `?v=` stamp to
+its plain copy.
+
+**Held by** `offline-finish` and `offline-finish-ios`: a real https site whose line is cut or goes dead; a loss as a guest,
+a win with Seeds, a phone that never got the replay's file, the fade on leaving. The build before cannot even start there.
+What these suites cannot hear is an iPhone's own loudspeaker.
+
+**Resting costs**, `performance-lifecycle`, `/test/`, 390, CPU x4, task ms/s: resting Planet 2.4, 1.6, 2.4 (0 frames, 0
+layouts); with 3,000 tiles 3.1, 11.2, 9.2; resting board 11.9, 1.0, 2.6; sleeping menu 0.9. At or under the records.
+
+**Open: the Linux iPhone engine loses the page in a won match on `/test/`.** Wins played to the result card and judged,
+three builds side by side: `/test/` 2 lost of 78; this build at the root address 0 of 90; the live build 0 of 90. This
+build's offline work runs at both addresses, so one of the test-only looks is the likely trigger; which one is not known.
+The engine is stopped by a check of its own (`trap invalid opcode`, two addresses in libWPEWebKit) or a fault in its
+drawing thread; turning those threads off did not help (2 of 5 runs). Not known: whether a real iPhone can do it. The
+suite plays such a match once more, says so, and fails on a second death.
+
+**A probe that lied.** The first count of the above read "0 of 22" for the root address and meant nothing: it left the
+first page the moment it was ready, which cut off files on their way, and most matches were never played. It counts
+only matches that reached the result card now, and waits 3 s before it moves on: 0 of 258 unjudged.
+
+**Flaky, named.** `doorways` "entrances that never start" waited a fixed 1.5 s on a slow runner (CI 159635479755): it waits
+for the entrance itself, 12 s at most. `eight-details-ios` read a switch's style one frame early (CI 159635479432): two
+more frames.
+

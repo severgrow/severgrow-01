@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { shouldReloadForStaleBuild, STALE_RELOAD_KEY, STALE_RELOAD_WINDOW_MS } from '../src/logic/stale-build.js';
 
@@ -114,4 +116,71 @@ describe('a failed load while the page is being left does not take the navigatio
     expect(recover).toMatch(new RegExp(`setTimeout\\(function \\(\\) \\{ if \\(!left\\) location\\.replace\\(r\\.href\\); \\}, ${LEAVE_GRACE_MS}\\)`));
     expect(recover).not.toMatch(/^\s*location\.replace\(r\.href\);/m);
   });
+});
+
+// A PLANE IS NOT A NEW BUILD (owner, 2026-12-24: "when offline - end of game screens are broken", "music
+// cuts off after a match"). Every finish card fetches the replay's code. Offline, and never fetched before,
+// that failed, and this rescue reloaded the page 0.6 s into the result.
+describe('a part that does not arrive reloads the page only when the site really runs another build', () => {
+  const page = (o: { onLine?: boolean } = {}) => {
+    const listeners = new Map<string, Set<(e: Event) => void>>(); const kept = new Map<string, string>(); const went: string[] = [];
+    const timers: (() => void)[] = [];
+    const win = {
+      navigator: { onLine: o.onLine ?? true },
+      document: { documentElement: { hasAttribute: () => false } },
+      sessionStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } },
+      location: { href: 'https://game.example/test/', replace: (to: string) => { went.push(to); } },
+      addEventListener: (t: string, fn: (e: Event) => void) => { if (!listeners.has(t)) listeners.set(t, new Set()); listeners.get(t)!.add(fn); },
+      removeEventListener: (t: string, fn: (e: Event) => void) => { listeners.get(t)?.delete(fn); },
+      setTimeout: (fn: () => void) => timers.push(fn), clearTimeout: () => undefined,
+    };
+    const fire = (t: string) => { const e = new Event(t, { cancelable: true }); for (const fn of [...(listeners.get(t) ?? [])]) fn(e); return e; };
+    const settle = async () => { await new Promise((r) => setImmediate(r)); for (const fn of timers.splice(0)) fn(); };
+    return { win: win as unknown as Window, went, kept, fire, settle };
+  };
+  it('no connection: the page stays, and the failed part is told to its own caller', async () => {
+    const { installStaleBuildReload } = await import('../src/logic/stale-build.js');
+    const p = page({ onLine: false }); let asked = 0;
+    installStaleBuildReload({ newerBuild: async () => { asked++; return true; }, holds: () => false }, p.win);
+    expect(p.fire('vite:preloadError').defaultPrevented).toBe(false); await p.settle();
+    expect(p.went).toEqual([]); expect(asked).toBe(0);
+  });
+  it('a connection that leads nowhere, or the same build: the page stays and may still recover later', async () => {
+    const { installStaleBuildReload } = await import('../src/logic/stale-build.js');
+    for (const newerBuild of [async () => false, async () => { throw new TypeError('nothing answers'); }]) {
+      const p = page(); installStaleBuildReload({ newerBuild, holds: () => false }, p.win);
+      p.fire('vite:preloadError'); await p.settle();
+      expect(p.went).toEqual([]); expect(p.kept.size).toBe(0);
+    }
+  });
+  it('a new build: one reload through the fresh address', async () => {
+    const { installStaleBuildReload } = await import('../src/logic/stale-build.js');
+    const p = page(); installStaleBuildReload({ newerBuild: async () => true, holds: () => false }, p.win);
+    p.fire('vite:preloadError'); p.fire('vite:preloadError'); await p.settle();
+    expect(p.went).toHaveLength(1); expect(p.went[0]).toContain('_fresh=');
+  });
+  it('a finished match is never taken away: the reload waits for the menu', async () => {
+    const { installStaleBuildReload } = await import('../src/logic/stale-build.js');
+    const p = page(); installStaleBuildReload({ newerBuild: async () => true, holds: () => true }, p.win);
+    p.fire('vite:preloadError'); await p.settle(); expect(p.went).toEqual([]);
+    p.fire('futasaku:menu'); await p.settle(); expect(p.went).toHaveLength(1);
+  });
+});
+
+it('the startup rescue in the page itself ends when the game runs: from then on the module judges', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const code = html.slice(html.indexOf("(function () {\n        // Use native operations"), html.indexOf('// THE PRODUCT MENU IS PAINTED BEFORE')) + '})();';
+  const run = (ready: boolean): string[] => {
+    const on = new Map<string, ((e?: unknown) => void)[]>(), went: string[] = [], kept = new Map<string, string>();
+    class Storage { getItem(k: string) { return kept.get(k) ?? null; } setItem(k: string, v: string) { kept.set(k, v); } removeItem(k: string) { kept.delete(k); } }
+    const location = { href: 'https://game.example/test/', pathname: '/test/', hostname: 'game.example', replace: (to: string) => went.push(to) };
+    runInNewContext(code, { URL, Storage, sessionStorage: new Storage(), location, history: { replaceState: () => undefined }, setTimeout: (fn: () => void) => fn(),
+      document: { documentElement: { hasAttribute: () => false } }, window: { addEventListener: (t: string, fn: () => void) => on.set(t, [...(on.get(t) ?? []), fn]) } });
+    const fire = (t: string) => { for (const fn of on.get(t) ?? []) fn(); };
+    if (ready) fire('severor-ready');
+    fire('vite:preloadError');
+    return went;
+  };
+  expect(run(false)).toHaveLength(1);
+  expect(run(true)).toEqual([]);
 });

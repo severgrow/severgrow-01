@@ -1,7 +1,7 @@
 // The pre-rendered sound bank: its shape (cue count, variants, durations, footprint), that it is
 // built once and never allocated from during play, the three gating rules, and suspension while the
 // document is hidden. A fake Web Audio context stands in for the browser, exactly like sound.test.ts.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BANK_RATE,
   MAX_BUFFER_MS,
@@ -13,7 +13,7 @@ import {
   bankSamples,
   renderSample,
 } from '../src/ui/sound-bank.js';
-import { Sound } from '../src/ui/sound.js';
+import { HIDE_FADE_MS, Sound } from '../src/ui/sound.js';
 
 class FakeParam {
   value = 0;
@@ -266,10 +266,13 @@ describe('sound bank', () => {
   });
 
   it('suspends on hidden and resumes on return', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const s = fresh();
     const c = ctx!;
     fakeDocument.hidden = true;
     for (const fn of visibility) fn();
+    vi.advanceTimersByTime(HIDE_FADE_MS + 40); // the fade before the sleep (owner, 2026-12-24)
+    vi.useRealTimers();
     expect(c.suspendCalls).toBe(1);
     starts.length = 0;
     s.click();

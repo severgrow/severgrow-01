@@ -259,7 +259,10 @@ for (const size of SIZES) {
     });
     await press(p, size, '#menu-world');
     await shown(p, '#online-world-screen');
-    await p.waitForTimeout(1500);
+    // They let go on timers of their own (~0.8 s). The Planet draws without a graphics card here, and a machine
+    // that busy runs them late (GitHub, 1440, 2026-12-24: not yet at 1.5 s), so the end is waited for, not a time.
+    await p.waitForFunction(() => ['#online-world-screen .online-head', '#online-world-wallet', '#online-world-menu']
+      .every((s) => getComputedStyle(document.querySelector(s)!).opacity === '1'), null, { timeout: 12_000 }).catch(() => undefined);
     const parts = [];
     for (const sel of ['#online-world-screen .online-head', '#online-world-wallet', '#online-world-menu'])
       parts.push({ ...await clean(p, sel), seen: await p.evaluate((s) => getComputedStyle(document.querySelector(s)!).opacity, sel) });

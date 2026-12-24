@@ -281,6 +281,9 @@ jobs:
           # A player with no plan (web/e2e/wander.ts): six numbered walks over every screen, with the
           # server well, silent, unwell or slow. The same number walks the same way again.
           - { suite: wander, artifact: futa05-sphere }
+          # the game on a plane: a real https site and worker, the connection taken away, a match to its end
+          - { suite: offline-finish, artifact: futa05-sphere }
+          - { suite: offline-finish-ios, artifact: futa05-sphere }
     # PINNED, not `ubuntu-latest`: GitHub moved `ubuntu-latest` to 26.04 during 2026-10-28, and
     # Playwright 1.56.1 refuses it ("Playwright does not support chromium on ubuntu26.04-x64"),
     # which failed EVERY browser job at `playwright-core install` before a single test ran. Pin the

@@ -248,3 +248,16 @@ describe('no three planet views in a row (owner, 2026-11-20)', () => {
     expect(reset).toContain("'severgrow.finish.planet-run.v1'");
   });
 });
+
+// OFFLINE (owner, 2026-12-24, on a plane: "end of game screens are broken and act weird").
+describe('a win without a connection shows the final board, never a Planet that cannot load', () => {
+  it('at once, whatever the wallet says, and level 10 too', () => {
+    for (const teach of [false, true]) for (const balance of [null, 5000]) {
+      expect(finishWindowPlan({ won: true, teach, hasBoard: true, offline: true }).kind).toBe('now');
+      expect(finishChoice({ won: true, teach, hasBoard: true, balance, offline: true }).view).toBe('board');
+    }
+  });
+  it('and the planet run keeps its place for the next win', () => {
+    expect(finishChoice({ won: true, hasBoard: true, balance: 5000, planetRun: 1, offline: true }).planetRun).toBe(1);
+  });
+});

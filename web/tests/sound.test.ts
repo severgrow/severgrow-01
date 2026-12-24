@@ -3,7 +3,7 @@
 // the fades, and the deterministic variation, without playing anything. The bank is built once,
 // then every cue must play from buffers only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { QUIET_SLEEP_MS, Sound } from '../src/ui/sound.js';
+import { HIDE_FADE_MS, QUIET_SLEEP_MS, Sound } from '../src/ui/sound.js';
 
 type Played = { start: number; end: number; rate: number; length: number; hash: number };
 
@@ -338,15 +338,27 @@ describe('sound palette', () => {
   });
 
   it('suspends the context while hidden and resumes on return', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const ctx = lastCtx!;
     fakeDocument.hidden = true;
     for (const fn of visibility) fn();
-    expect(ctx.suspendCalls).toBe(1);
     expect(run(() => s.click())).toHaveLength(0);
+    // Not on the spot (owner, 2026-12-24: "music cuts off ... like synth engines are glitched"): it fades first.
+    expect(ctx.suspendCalls).toBe(0);
+    vi.advanceTimersByTime(HIDE_FADE_MS + 40);
+    expect(ctx.suspendCalls).toBe(1);
     fakeDocument.hidden = false;
     for (const fn of visibility) fn();
     expect(ctx.resumeCalls).toBe(1);
     expect(run(() => s.click()).length).toBeGreaterThan(0);
+    // Away and back within the fade: the engine never slept, and it is not put to sleep afterwards.
+    fakeDocument.hidden = true;
+    for (const fn of visibility) fn();
+    fakeDocument.hidden = false;
+    for (const fn of visibility) fn();
+    vi.advanceTimersByTime(1000);
+    expect(ctx.suspendCalls).toBe(1);
+    vi.useRealTimers();
   });
 
   // THE HOME-SCREEN APP (owner, 2026-12-03: "when added to home screen app the sound doesn't work").

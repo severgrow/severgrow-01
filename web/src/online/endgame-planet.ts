@@ -51,6 +51,9 @@ export type EndgamePlanetDeps = {
   level?: () => number | null;
   /** The wallet changed (the card's own wallet chip and anyone else listening). */
   onBalance?: (balance: number | null) => void;
+  /** There is no world to show (nothing answers, none is remembered, or its code is missing): the card may
+   *  put something else in the window. Said once; the window's own words stay when nobody listens. */
+  onUnavailable?: () => void;
   /** A named sound from the page's one Sound (the lobby's `cue` hook); silent when absent. */
   cue?: (name: string) => void;
   /**
@@ -292,6 +295,9 @@ const nodesOf = (host: HTMLElement) => {
   return { host, surface, head: headEl, title, wallet, bar, line, key, note, teach };
 };
 
+/** How long the finish card waits for a world it has never seen before it shows the final board instead. */
+export const WORLD_PATIENCE_MS = 4_000;
+
 export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): EndgamePlanet => {
   ensureCss();
   const { surface, head, title, wallet, bar, line, key, note, teach } = nodesOf(host);
@@ -461,6 +467,7 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
       if (!disposed) {
         note.textContent = PLANET.unavailable;
         note.hidden = false;
+        deps.onUnavailable?.();
       }
     } finally {
       mounting = false;
@@ -492,6 +499,8 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
     if (!world) {
       note.textContent = RESULT.planetUnavailable;
       note.hidden = false;
+      deps.onUnavailable?.();
+      if (disposed) return;
     }
     paintWallet();
     paintBar();
@@ -636,6 +645,8 @@ export const mountEndgamePlanet = (host: HTMLElement, deps: EndgamePlanetDeps): 
       // score's one count-up and the keys are painted before any 2 MB of buffers are uploaded.
       window.setTimeout(() => { if (!disposed && !host.hidden) void mount(); }, 240);
       read();
+      // A connection that leads nowhere never answers: the card is not left with an empty window.
+      if (!world && deps.onUnavailable) window.setTimeout(() => { if (!disposed && !world) deps.onUnavailable?.(); }, WORLD_PATIENCE_MS);
     },
     refresh() {
       if (disposed || host.hidden) return;

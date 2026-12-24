@@ -133,7 +133,7 @@ export type OnlineLobbyController = {
    * be a second, disagreeing viewer of the world. Null where the planet is not part of this build
    * (the locked futa04 line keeps its classic card) or where the world cannot be mounted.
    */
-  mountEndgamePlanet(host: HTMLElement, level: () => number | null, onBalance?: (balance: number | null) => void): import('./endgame-planet.js').EndgamePlanet | null;
+  mountEndgamePlanet(host: HTMLElement, level: () => number | null, onBalance?: (balance: number | null) => void, onUnavailable?: () => void): import('./endgame-planet.js').EndgamePlanet | null;
   /**
    * THE PLANET IN THE DESK WINDOW (owner, 2026-12-18): the finish card's pane, read-only, beside a
    * match on a computer (app/desk-window.ts). Same client, identity and cached map; null where the
@@ -1607,8 +1607,9 @@ export const installOnlineLobby = (hooks: LobbyUiHooks): OnlineLobbyController =
    * there is exactly ONE viewer of the world on this page. `level` is the campaign place for the
    * owner line's LEVEL word (never a second source of truth).
    */
-  const mountEndgamePlanet = (host: HTMLElement, level: () => number | null, onBalance?: (balance: number | null) => void) =>
+  const mountEndgamePlanet = (host: HTMLElement, level: () => number | null, onBalance?: (balance: number | null) => void, onUnavailable?: () => void) =>
     mountEndgamePlanetPane(host, {
+      ...(onUnavailable ? { onUnavailable } : {}),
       ...(onBalance ? { onBalance } : {}),
       client,
       identity: async () => {

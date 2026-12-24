@@ -64,13 +64,25 @@ const ownPage = (address) => {
   const path = new URL(address).pathname;
   return path === scope.pathname || path === `${scope.pathname}index.html`;
 };
-const networkFirst = (req, key) =>
-  fetch(req)
-    .then(async (res) => {
-      if (res.ok) await (await caches.open(CACHE)).put(key, res.clone());
-      return res;
-    })
-    .catch(() => caches.open(CACHE).then((c) => c.match(key, { ignoreSearch: true })));
+// A CONNECTION THAT LEADS NOWHERE (a plane's or a station's wifi) neither answers nor fails: after this
+// long the saved copy answers, when there is one. The network's own answer is still saved when it comes.
+const NETWORK_MS = 2500;
+const networkFirst = async (req, key) => {
+  const saved = () => caches.open(CACHE).then((c) => c.match(key, { ignoreSearch: true }));
+  const network = fetch(req).then(async (res) => {
+    if (res.ok) await (await caches.open(CACHE)).put(key, res.clone());
+    return res;
+  });
+  let timer = 0;
+  const late = new Promise((done) => { timer = setTimeout(() => done(saved()), NETWORK_MS); });
+  const answered = network.then((res) => { clearTimeout(timer); return res; }, async (error) => {
+    clearTimeout(timer);
+    const copy = await saved();
+    if (copy) return copy;
+    throw error;
+  });
+  return (await Promise.race([answered, late])) || answered;
+};
 // THE INSTALLED APP OPENS AT ONCE (owner, 2026-11-06: "after adding the app to home screen it loads
 // long and flashes white"): iOS shows a blank WHITE page between its launch screen and the first paint,
 // so any wait here is a white flash. A saved page is answered immediately and refreshed in the
@@ -137,16 +149,76 @@ const announce = (entry) => {
     .then((list) => { for (const client of list) { try { client.postMessage({ type: 'futa-shell', entry }); } catch { /* a page that cannot take it */ } } })
     .catch(() => undefined);
 };
+// THE WHOLE GAME, KEPT (owner, 2026-12-24, on a plane: "end of game screens are broken"). A file used to
+// be saved only once it had been asked for, so whatever this device had not met yet in this build (the final
+// board's picture, the replay, a winner's sounds) was missing in the air. The build lists every file a game
+// without a server can need (`offline.json`, web/build/offline-list.ts); the page asks for them once it has
+// settled (web/src/platform/keep-offline.ts) and the missing ones are fetched here, a few at a time.
+const LIST = new URL('./offline.json', scope).href;
+const KEEP_AT_ONCE = 3;
+/** Fetch and save each address, `KEEP_AT_ONCE` at a time. True when every one is saved. */
+const save = async (cache, urls) => {
+  let next = 0, whole = true;
+  const lane = async () => {
+    while (whole && next < urls.length) {
+      const url = urls[next++];
+      try {
+        // A hashed address may come from the browser's own cache; any other is checked with the site.
+        const res = await fetch(url, { priority: 'low', cache: immutable(new URL(url)) ? 'default' : 'no-cache' });
+        if (res.ok) await cache.put(url, res); else whole = false;
+      } catch { whole = false; }
+    }
+  };
+  await Promise.all(Array.from({ length: KEEP_AT_ONCE }, lane));
+  return whole;
+};
+let keeping = null;
+const keep = () => (keeping ||= keepAll().catch(() => undefined).then(() => { keeping = null; }));
+const keepAll = async () => {
+  const answer = await fetch(LIST, { cache: 'no-store' });
+  if (!answer.ok) return;
+  const list = await answer.clone().json();
+  const cache = await caches.open(CACHE);
+  const kept = await cache.match(LIST);
+  const before = kept ? await kept.json() : null;
+  const have = new Set((await cache.keys()).map((r) => r.url));
+  const missing = Object.entries(list.files)
+    .filter(([file, version]) => !have.has(new URL(file, scope).href) || (version && before?.files[file] !== version))
+    .map(([file]) => new URL(file, scope).href);
+  // Not all of it this time (the connection went): what is saved stays, and the next visit goes on.
+  if (!(await save(cache, missing))) return;
+  await cache.put(LIST, answer);
+  // Two builds are kept, this one and the one before it (a window can still be running it). Older files go.
+  if (!before || before.entry === list.entry) return;
+  const wanted = new Set([...Object.keys(list.files), ...Object.keys(before.files)].map((file) => new URL(file, scope).href));
+  const built = new URL('./assets/', scope).href;
+  await Promise.all([...have].filter((url) => url.startsWith(built) && !wanted.has(url)).map((url) => cache.delete(url)));
+};
+self.addEventListener('message', (e) => { if (e.data && e.data.type === 'futa-keep') e.waitUntil(keep()); });
+/**
+ * A page is saved with the files it names, never before them: a phone that met a new build just before it
+ * lost its connection would otherwise open a page that cannot run. If one does not arrive the old saved
+ * page stays, whose files are here; online, `stillOnSite` sees to it that it never outlives its build.
+ */
+const savePage = async (res) => {
+  const cache = await caches.open(CACHE);
+  const html = await res.clone().text();
+  const named = [...new Set([...html.matchAll(/(?:src|href)="\.\/(assets\/[^"?#]+)"/g)].map((m) => new URL(m[1], scope).href))];
+  const missing = [];
+  for (const url of named) if (!(await cache.match(url))) missing.push(url);
+  if (await save(cache, missing)) await cache.put('./index.html', res);
+};
 const navigate = async (event) => {
   // The page request is started first, exactly as before: navigation preload is usually already in
   // flight, and a first visit has nothing saved to answer with.
   const started = Promise.resolve(event.preloadResponse).then((preloaded) => preloaded || fetch(event.request));
   const cached = await savedPage();
   const savedEntry = await pageEntry(cached);
+  let saving; // the worker is kept awake until it is done, the page never waits for it
   const network = started.then(async (res) => {
     if (res.ok && ownPage(res.url)) {
       const copy = res.clone();
-      event.waitUntil(caches.open(CACHE).then((c) => c.put('./index.html', copy)).catch(() => undefined));
+      saving = savePage(copy).catch(() => undefined);
       // A deploy landed while pages are open: tell them the entry the saved page now names.
       if (savedEntry) {
         const entry = await pageEntry(res.clone());
@@ -155,7 +227,7 @@ const navigate = async (event) => {
     }
     return res;
   });
-  event.waitUntil(network.then(() => undefined, () => undefined));
+  event.waitUntil(network.then(() => saving, () => undefined));
   // A STALE-PAGE RECOVERY (owner, 2026-11-08: "territory keeps loading forever"): the page reloads with
   // ?_fresh= when its own code files are gone from the site. Answering that from the same saved page
   // would fail again, so the recovery waits for the network page (the saved one only when offline).
@@ -238,7 +310,8 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.open(CACHE).then(async (c) => {
       const hit = await c.match(req);
       if (hit) return hit;
-      const res = await fetch(req);
+      // Offline, the page's own icons and manifest (asked for with a stamp) have the plain copy saved at install.
+      const res = await fetch(req).catch(async (error) => { const plain = await c.match(req, { ignoreSearch: true }); if (plain) return plain; throw error; });
       if (res.ok) await c.put(req, res.clone());
       return res;
     }));

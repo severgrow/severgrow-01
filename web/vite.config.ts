@@ -8,6 +8,7 @@ import { writeDeleteAccountPage, writePrivacyPage, writeTermsPage } from './buil
 import { inlineCss } from './build/inline-css.js';
 import { entryFile, inlineStarter, launchPreloads } from './build/launch-preload.js';
 import { inlineAsset } from './build/inline-assets.js';
+import { offlineList } from './build/offline-list.js';
 import { contentVersion, versionHeadAssets, versionManifestIcons } from './build-asset-versions.js';
 import { duelApiUrlFrom, duelRegionFrom } from './src/online/config.js';
 
@@ -186,6 +187,8 @@ export default defineConfig({
       const stamped = versionHeadAssets(html, hashOf);
       if (stamped !== html) writeFileSync(page, stamped);
     }
+    // The finished build's own list of what a game without a connection needs (build/offline-list.ts).
+    if (existsSync(resolve(output, 'index.html'))) writeFileSync(resolve(output, 'offline.json'), JSON.stringify(offlineList(output)) + '\n');
   } }],
   build: {
     outDir: 'dist',

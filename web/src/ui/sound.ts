@@ -118,6 +118,9 @@ export type MusicLayer = {
   stats?: () => unknown;
 };
 
+/** The fade before the engine sleeps with the page (setHidden). */
+export const HIDE_FADE_MS = 60;
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -269,8 +272,7 @@ export class Sound {
     const ctx = new AC();
     this.ctx = ctx;
     this.master = ctx.createGain();
-    // The recordings are level-matched by hand (quiet / medium / loud); the synth bank was not.
-    this.master.gain.value = this.rec ? 0.9 : 0.38;
+    this.master.gain.value = this.masterLevel();
     // the limiter on the master: stacked effects never clip
     const lim = ctx.createDynamicsCompressor();
     lim.threshold.value = LIMITER.threshold;
@@ -389,14 +391,39 @@ export class Sound {
     if (hidden) {
       // Nothing ticks while hidden: the quiet-spell timer goes too.
       if (this.quietTimer !== null) { clearTimeout(this.quietTimer); this.quietTimer = null; }
-      if (ctx.state === 'running') void Promise.resolve(ctx.suspend()).catch(() => undefined);
-    } else if (asleep(ctx) && this.touched && !this.napping) {
+      if (ctx.state !== 'running' || this.sleepTimer !== null) return;
+      // A SOUND IS NEVER CUT IN THE MIDDLE OF ITS WAVE (owner, 2026-12-24: "music cuts off ... when closing
+      // the game weirdly, like synth engines are glitched"): the engine used to stop on the spot, and a
+      // chord stopped on the spot is a click. It fades first. The fade runs on the audio clock, so it is
+      // heard even when the page itself is frozen before the timer.
+      this.fadeMaster(0);
+      this.sleepTimer = setTimeout(() => {
+        this.sleepTimer = null;
+        if (this.hidden && ctx.state === 'running') void Promise.resolve(ctx.suspend()).catch(() => undefined);
+      }, HIDE_FADE_MS + 40);
+      return;
+    }
+    if (this.sleepTimer !== null) { clearTimeout(this.sleepTimer); this.sleepTimer = null; }
+    this.fadeMaster(this.masterLevel());
+    if (asleep(ctx) && this.touched && !this.napping) {
       // Never before the player's first touch: an engine built ahead of it stays asleep until then.
       // One that was asleep for quiet stays asleep: the next sound or tap wakes it.
       void Promise.resolve(ctx.resume()).catch(() => undefined);
       this.lastSoundAt = nowMs();
       this.armQuiet(QUIET_SLEEP_MS);
     }
+  }
+
+  private sleepTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** The recordings are level-matched by hand (quiet / medium / loud); the synth bank was not. */
+  private masterLevel(): number { return this.rec ? 0.9 : 0.38; }
+
+  private fadeMaster(to: number): void {
+    const ctx = this.ctx, gain = this.master?.gain;
+    if (!ctx || !gain) return;
+    gain.cancelScheduledValues(ctx.currentTime);
+    gain.setTargetAtTime(to, ctx.currentTime, HIDE_FADE_MS / 5000);
   }
 
   tune(base: number, wave: Wave) {
@@ -595,6 +622,8 @@ export class Sound {
     // without a visibility change; try to wake the audio then too. One listener, no timer.
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('pageshow', () => this.setHidden(!!document.hidden), { passive: true });
+      // Leaving the page (another address, the back-forward cache) comes before the page is hidden.
+      window.addEventListener('pagehide', () => this.setHidden(true), { passive: true });
     }
     this.hidden = !!document.hidden;
   }

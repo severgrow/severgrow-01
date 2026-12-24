@@ -155,6 +155,14 @@ export const reloadIfDeployedBuildDiffers = async (deps: FreshShellDeps = {}): P
   return reloadOntoEntry(entryOf(html), deps);
 };
 
+/** Does the site run another build than this page? False when it does not answer (logic/stale-build.ts asks). */
+export const siteRunsNewerBuild = async (deps: FreshShellDeps = {}): Promise<boolean> => {
+  const running = runningEntry(deps.doc ?? document);
+  const html = await (deps.fetchText ?? defaultFetchText)('./index.html');
+  const deployed = html ? entryOf(html) : null;
+  return !!running && !!deployed && deployed !== running;
+};
+
 /** The worker's message: the entry file the site (and its saved page) now runs. */
 export type ShellAnnouncement = { type?: string; entry?: unknown };
 

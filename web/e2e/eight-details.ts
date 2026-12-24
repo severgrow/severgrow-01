@@ -140,8 +140,10 @@ const openPractice = async (page: Page) => {
   // begun when they looked: checked, cap at 0, both transitions still waiting. The slide is now
   // waited for until it has ended (eight seconds at most), and how long it MAY take is pinned by
   // what the parts are told ("seat within 400 ms"), which no machine's mood can change.
+  // ...and then two frames: the iPhone engine calls a transition finished by the clock, one frame before the
+  // style it answers with has caught up (GitHub, 2026-12-24: 'finished', and the cap read at 21.5 of 22 px).
   const switchSeated = () => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || !/::(before|after)/.test((a.effect as KeyframeEffect | null)?.pseudoElement ?? '')),
-    undefined, { timeout: 8000 }).then(() => true, () => false);
+    undefined, { timeout: 8000 }).then(() => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))).then(() => true, () => false);
   // THE WINDOW IS WAITED FOR TOO. The switch is measured to the exact pixel, and the window it sits
   // in arrives with a small scale. The checks above leave 700 ms for that; on CI (iPhone engine,
   // 5ab18a6f, once) the machine stalled and the switch was read a hair before the window had

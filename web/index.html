@@ -49,7 +49,11 @@
           u.searchParams.delete('_fresh');
           history.replaceState(null, '', u.pathname + u.search + u.hash);
         }
+        // Only the start: once the game runs, a part that does not arrive is logic/stale-build.ts's to
+        // judge. This one kept reloading for good, and took a result away on a plane (2026-12-24).
+        var running = false;
         function recover() {
+          if (running) return;
           // The trip to Google is under way (accounts/leaving.ts): what fails now was cancelled by it.
           if (document.documentElement.hasAttribute('data-leaving')) return;
           try {
@@ -81,6 +85,7 @@
         });
         // A failed load also fires window.load: only a working app resets recovery.
         window.addEventListener('severor-ready', function () {
+          running = true;
           try { remove.call(sessionStorage, key); } catch (_) {}
         });
         // THE PRODUCT MENU IS PAINTED BEFORE THE MODULE (see vite.config.ts / style.css). Its PLAY

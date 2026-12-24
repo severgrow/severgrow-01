@@ -42,7 +42,7 @@ export type OnlineLobbyCtl = {
   /** The Territory map (the menu's own entry); the finish card's planet pane calls its own mount. */
   openWorld(from: 'hub' | 'menu'): void;
   /** THE PLANET ON THE FINISH CARD: built by the lobby, which owns the client and the identity. */
-  mountEndgamePlanet(host: HTMLElement, level: () => number | null, onBalance?: (balance: number | null) => void): EndgamePlanet | null;
+  mountEndgamePlanet(host: HTMLElement, level: () => number | null, onBalance?: (balance: number | null) => void, onUnavailable?: () => void): EndgamePlanet | null;
   /** THE PLANET IN THE DESK WINDOW (app/desk-window.ts): the same pane, read-only, beside a match. */
   mountDeskPlanet?(host: HTMLElement, level: () => number | null): DeskPaneLife | null;
   /** THE GLOBAL CHAT IN THE DESK WINDOW: the Planet's own chat, lent to the match while its pane shows. */

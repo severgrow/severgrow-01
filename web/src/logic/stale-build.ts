@@ -63,18 +63,42 @@ export const reloadUnlessLeaving = (win: Window, go: () => void, grace = LEAVE_G
 /** The trip to Google is under way (accounts/leaving.ts): a load that fails now was cancelled by it. */
 export const leavingOnPurpose = (doc: Document | undefined): boolean => !!doc?.documentElement?.hasAttribute?.('data-leaving');
 
-/** Listen for a stale build's failed lazy load and recover by reloading once. */
-export const installStaleBuildReload = (win: Window = window): void => {
-  win.addEventListener('vite:preloadError', (event) => {
-    if (leavingOnPurpose(win.document)) return;
+export type StaleBuildDeps = {
+  /** The site's own word: does it run another build than this page? False when it does not answer. */
+  newerBuild: () => Promise<boolean>;
+  /** A finished match is on screen: its result is never taken away. The reload waits for the menu. */
+  holds: () => boolean;
+};
+
+/**
+ * Listen for a stale build's failed lazy load and recover by reloading once.
+ *
+ * A PART THAT DOES NOT ARRIVE IS NOT PROOF OF A NEW BUILD (owner, 2026-12-24, on a plane: "end of game
+ * screens are broken and act weird", "music cuts off after a match"). Every finish card fetches the
+ * replay's code; offline, and never fetched before, that failed, and this rescue reloaded the page 0.6 s
+ * into the result: no score, the music cut, the menu. So the site is asked first. With no answer, or the
+ * same build, the page stays and the part's own fallback deals with it (the event is never prevented).
+ */
+export const installStaleBuildReload = (deps: StaleBuildDeps, win: Window = window): void => {
+  let asking = false;
+  const recover = (): void => {
     let store: SessionLike | null = null;
     try { store = win.sessionStorage; } catch { store = null; }
-    if (!shouldReloadForStaleBuild(store, Date.now())) return;
-    event.preventDefault();
+    if (leavingOnPurpose(win.document) || !shouldReloadForStaleBuild(store, Date.now())) return;
     // Through the fresh address: the offline worker answers ?_fresh= from the network, never from the
     // saved page that named the missing files (public/futa04-sw.js).
     const next = new URL(win.location.href);
     next.searchParams.set('_fresh', String(Date.now()));
     reloadUnlessLeaving(win, () => win.location.replace(next.href));
+  };
+  win.addEventListener('vite:preloadError', () => {
+    if (asking || leavingOnPurpose(win.document) || win.navigator?.onLine === false) return;
+    asking = true;
+    void deps.newerBuild().catch(() => false).then((newer) => {
+      asking = false;
+      if (!newer) return;
+      if (deps.holds()) win.addEventListener('futasaku:menu', recover, { once: true });
+      else recover();
+    });
   });
 };

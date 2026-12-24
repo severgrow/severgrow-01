@@ -53,12 +53,15 @@ export type FinishChoice = { view: FinishWindow; planetRun: number };
  *  · a qualifying win shows the planet for the first two, then the winning BOARD on the third and
  *    the run starts over.
  */
-export const finishChoice = (m: { won: boolean; balance: number | null; hasBoard: boolean; teach?: boolean; planetRun?: number }): FinishChoice => {
+export const finishChoice = (m: { won: boolean; balance: number | null; hasBoard: boolean; teach?: boolean; planetRun?: number; offline?: boolean }): FinishChoice => {
   const planetRun = normalizePlanetRun(m.planetRun ?? 0);
   // THE RULE (owner, 2026-11-12): the planet ONLY on a win with a tile's price in the wallet. A loss
   // or a draw is the final board, always — even when no board figure was made (the window then shows
   // the board the page still holds; main.ts never leaves it empty).
   if (!m.won) return { view: 'board', planetRun: 0 };
+  // NO SERVER, NO PLANET (owner, 2026-12-24, on a plane: "end of game screens are broken"): nothing can be
+  // grown or even read there. The final board is on the phone. The run keeps its place for the next win.
+  if (m.offline) return { view: 'board', planetRun };
   // Level 10 TEACHES the planet, in the planet's own window: its win always shows it, whatever the
   // wallet says (its 100 Seeds may not have landed yet, or cannot be verified offline).
   if (m.teach) return { view: 'planet', planetRun };
@@ -130,10 +133,11 @@ export const withPlanetRun = (raw: string | null, playerId: string | null, run: 
  * AFTER this game's payout, then shows the one right window with a FINISH_FADE_MS fade, and never
  * switches afterwards.
  */
+/** `offline`: the browser says there is no connection. */
 export type FinishPlan = { kind: 'now'; view: FinishWindow } | { kind: 'wait' };
 
-export const finishWindowPlan = (m: { won: boolean; hasBoard: boolean; teach?: boolean }): FinishPlan => {
-  if (!m.won) return { kind: 'now', view: 'board' };
+export const finishWindowPlan = (m: { won: boolean; hasBoard: boolean; teach?: boolean; offline?: boolean }): FinishPlan => {
+  if (!m.won || m.offline) return { kind: 'now', view: 'board' };
   if (m.teach) return { kind: 'now', view: 'planet' };
   return { kind: 'wait' };
 };

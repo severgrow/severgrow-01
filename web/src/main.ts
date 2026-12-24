@@ -151,7 +151,8 @@ import { settleQueuedSeedsOnBoot, warmSeedIdentity } from './online/seed-settle.
 // (it owns the client and the identity), and this module only paints its one-off teaching band.
 import { openAsCompanionWindow } from './logic/companion-window.js';
 import { installStaleBuildReload } from './logic/stale-build.js';
-import { installFreshShellReload } from './logic/fresh-shell.js';
+import { installFreshShellReload, siteRunsNewerBuild } from './logic/fresh-shell.js';
+import { keepGameOffline } from './platform/keep-offline.js';
 import { mountSpaceBackdrop, restStars } from './player/space-backdrop.js';
 import { mountBackdropGate, onBackdropChange } from './ui/render-gate.js';
 import { $, BOT, HUMAN, freshCoach, store } from './app/shared.js';
@@ -225,7 +226,7 @@ mountBackdropGate();
 onBackdropChange((held) => { if (!session || $('game').hidden) return; if (held) syncAmbient(session.view); else render(); });
 
 // First thing: a page left open across a deploy reloads onto the new build instead of half-breaking.
-installStaleBuildReload();
+installStaleBuildReload({ newerBuild: () => siteRunsNewerBuild(), holds: () => document.getElementById('gameover')?.hidden === false });
 // And the launch itself catches up: the offline worker answers the first navigation from the saved
 // page and only refreshes it for the NEXT launch, so a resumed home-screen app can sit on one build
 // for days (owner, 2026-11-15). This checks the deployed entry after paint, on the menu only, and
@@ -1807,6 +1808,7 @@ if (!IS_TEST && serviceWorkerAllowed()) {
       // ask for a newer worker on every launch (browsers may otherwise keep an old one for a day);
       // a moment after registering, when the browser is free to run the check
       .then((r) => setTimeout(() => askForNewerWorker(r), 1500))
+      .then(() => keepGameOffline())
       .catch(() => {
         /* offline play is a bonus; the page works without it */
       });

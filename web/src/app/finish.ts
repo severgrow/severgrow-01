@@ -389,11 +389,12 @@ export function mountFinish(app: FinishHooks) {
       syncEndgamePlanet(false, false);
       return;
     }
-    const plan = finishWindowPlan({ won, teach, hasBoard: !!harvest });
+    const offline = navigator.onLine === false;
+    const plan = finishWindowPlan({ won, teach, hasBoard: !!harvest, offline });
     finishWindow = { card, won, teach, harvest, view: 'board', decided: plan.kind === 'now', timer: 0 };
     if (plan.kind === 'now') {
       // A loss (board, run already reset), a draw, or level 10's teaching win (the planet, no slot).
-      const choice = finishChoice({ won, teach, hasBoard: !!harvest, balance: null, planetRun: planetRunNow() });
+      const choice = finishChoice({ won, teach, hasBoard: !!harvest, balance: null, planetRun: planetRunNow(), offline });
       applyFinishWindow(choice.view);
       rememberPlanetRun(choice.planetRun);
       return;
@@ -434,7 +435,12 @@ export function mountFinish(app: FinishHooks) {
       return;
     }
     if (!endgamePlanet) {
-      endgamePlanet = app.onlineLobbyCtl?.mountEndgamePlanet(host, () => app.campaignLevel?.number ?? null, rememberBalance) ?? null;
+      endgamePlanet = app.onlineLobbyCtl?.mountEndgamePlanet(host, () => app.campaignLevel?.number ?? null, rememberBalance, () => {
+        // The Planet could not be read and none is remembered (a connection that leads nowhere, a server that is
+        // down): the final board takes its place, at the same size, instead of a window that says so.
+        const w = finishWindow;
+        if (w?.view === 'planet' && w.harvest) applyFinishWindow('board', true);
+      }) ?? null;
       endgamePlanet?.open();
       if (app.finishResultOpen) endgamePlanet?.freeze(true);
     }
@@ -536,7 +542,8 @@ export function mountFinish(app: FinishHooks) {
     btn.setAttribute('aria-label', REPLAY.watch);
     // The player's code is fetched now, while the finish card is read, so the tap opens it at once
     // (and a device that goes offline afterwards already has it).
-    if (available && !folded) void loadReplayPlayer().catch(() => undefined);
+    // A replay that cannot be fetched is not offered: the key would do nothing.
+    if (available && !folded) void loadReplayPlayer().catch(() => { btn.hidden = true; });
   }
 
   /**
