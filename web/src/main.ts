@@ -1,4 +1,5 @@
 // first: the release channel (the test copy keeps its own storage)
+import './platform/visit-storage.js'; // first: a browser that forbids storage gets a memory for the visit
 import { signInGate } from './accounts/sign-in-gate.js';
 import { IS_TEST, IS_FUTA04, FEATURES } from './channel.js';
 import { mountTurnRim } from './player/turn-rim.js';

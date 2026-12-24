@@ -7,7 +7,9 @@
 //   - never stuck: the game does not stay busy, and there is always a key to press;
 //   - the match on the board obeys the rules' own invariants, and shows the tiles it has;
 //   - nothing scrolls sideways; never two windows that both want the player.
-//   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [SEEDS=1,2,3] [STEPS=120] [LANES=3] [SHOTS=dir] node --import tsx web/e2e/wander.ts
+//   TROUBLE=full: the browser's storage is full; blocked: cookies are forbidden, storage throws; clock: the
+//   phone's clock jumps back and forth by days.
+//   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [SEEDS=1,2,3] [STEPS=120] [LANES=3] [TROUBLE=full|blocked|clock] [SHOTS=dir] node --import tsx web/e2e/wander.ts
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
@@ -57,13 +59,14 @@ const broken = (s: State): string | null => {
   try { checkState(s, new Set(createCards(s.config).map((c) => c.id).filter((id) => !seen.has(id))), undefined, 10_000); return null; } catch (e) { return (e as Error).message; }
 };
 
+const TROUBLE = process.env.TROUBLE ?? '';
 const SIZES = [{ width: 390, height: 844 }, { width: 320, height: 568 }, { width: 820, height: 1180 }, { width: 1280, height: 800 }, { width: 430, height: 932 }];
 /** How the server is today: well, silent, unwell, slow. */
 const DAYS = ['well', 'silent', 'unwell', 'slow'] as const;
 const walk = async (seed: number) => {
   const rand = mulberry32(seed), pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
   const size = SIZES[seed % SIZES.length]!, desk = size.width > 1000, day = DAYS[seed % DAYS.length]!, guest = seed % 3 === 0, route = seed % 2 ? '/test/' : '/';
-  const name = `walk ${seed} (${size.width}x${size.height}, ${route}, ${guest ? 'guest' : 'signed in'}, server ${day})`;
+  const name = `walk ${seed} (${size.width}x${size.height}, ${route}, ${guest ? 'guest' : 'signed in'}, server ${day}${TROUBLE && `, ${TROUBLE}`})`;
   const context = await browser.newContext({ viewport: size, hasTouch: !desk, ...(WEBKIT || desk ? {} : { isMobile: true }) });
   const p = await context.newPage(), trouble: string[] = [], log: string[] = [];
   const say = (what: string) => { trouble.push(`${what}  <- ${log.slice(-7).join(' > ')}`); };
@@ -91,6 +94,12 @@ const walk = async (seed: number) => {
       localStorage.setItem(`${x}futasaku.world.last.v1`, JSON.stringify(world));
     }
   }, { me, world, guest });
+  if (TROUBLE) await p.addInitScript((kind) => {
+    if (kind === 'full') Storage.prototype.setItem = () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); };
+    if (kind === 'blocked') for (const k of ['localStorage', 'sessionStorage', 'indexedDB', 'caches']) Object.defineProperty(window, k, { configurable: true, get: () => { throw new DOMException('Access is denied for this document.', 'SecurityError'); } });
+    if (kind === 'clock') { const real = Date.now.bind(Date), D = Date; let by = 0; setInterval(() => { by = [0, 3, -5, 40, -400][Math.floor(real() / 3000) % 5]! * 86_400_000; }, 1000);
+      const Fake = new Proxy(D, { construct: (T, a) => (a.length ? Reflect.construct(T, a) : new T(real() + by)), get: (T, k) => (k === 'now' ? () => real() + by : Reflect.get(T, k)) }); (window as unknown as { Date: unknown }).Date = Fake; }
+  }, TROUBLE);
   const up = () => p.waitForFunction('window.__severgrow?.ready?.()', undefined, { timeout: 45_000 }).then(() => true, () => false);
   await p.goto(f.origin + route);
   if (!await up()) say('the game never got ready');
@@ -143,7 +152,7 @@ const walk = async (seed: number) => {
     } else if (roll < 0.39 && !desk) { side = !side; log.push('turn'); await p.setViewportSize(side ? { width: size.height, height: size.width } : size); }
     else if (roll < 0.41) { log.push('away'); await hidden(true); await p.waitForTimeout(rand() < 0.5 ? 60 : 900); await hidden(false); }
     else if (roll < 0.44) { log.push('Esc'); await p.keyboard.press('Escape'); }
-    else if (roll < 0.455) { log.push('Back'); await p.evaluate(() => history.back()).catch(() => undefined); await p.waitForTimeout(500); if (!p.url().startsWith(f.origin)) await p.goto(f.origin + route); if (!await up()) say('after Back the game never got ready'); }
+    else if (roll < 0.455) { log.push('Back'); await p.evaluate(() => history.back()).catch(() => undefined); await p.waitForTimeout(500); if (!await p.waitForFunction('window.__severgrow?.ready?.()', undefined, { timeout: 8000 }).then(() => true, () => false)) await p.goto(f.origin + route); if (!await up()) say('after Back the game never got ready'); }
     else if (roll < 0.47) { log.push('reload'); await p.reload(); // (Linux's WebKit now and then loses its graphics thread while a page closes: SkiaGPUWorker, not the game)
       if (await p.reload().then(() => false, (e) => /crash/i.test(String(e)))) { log.push('(engine lost)'); trouble.length = 0; break; }
       if (!await up()) say('after a reload the game never got ready'); }

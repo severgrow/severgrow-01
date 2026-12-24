@@ -43,6 +43,11 @@ process.on('uncaughtException', async (e) => {
   await device.screenshot({ path: `${out}/stopped.png` }).catch(() => undefined);
   process.exit(1);
 });
+// The emulator's own home screen can be too slow and put "isn't responding" over the app, which then
+// swallows the Back key (2026-12-24): no such boxes here. The game's own crash still fails the check.
+await device.shell('settings put global hide_error_dialogs 1');
+await device.shell('input keyevent 4');
+await pause(1000);
 await device.shell(`am force-stop ${PKG}`);
 await device.shell(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
 const webView = await device.webView({ pkg: PKG }, { timeout: 90_000 });
@@ -112,7 +117,7 @@ const opened = await page.waitForSelector('#sheet-settings', { state: 'visible',
 await pause(800);
 await device.screenshot({ path: `${out}/2-settings.png` });
 await device.shell('input keyevent 4');
-await pause(1500);
+await page.waitForSelector('#sheet-settings', { state: 'hidden', timeout: 8000 }).catch(() => undefined);
 check('Settings opens, and Android Back closes it', opened && !(await page.locator('#sheet-settings').isVisible()));
 check('...and the app is still open on the main menu', await page.locator('#menu').isVisible()
   && (await page.evaluate('document.visibilityState')) === 'visible');
@@ -136,7 +141,8 @@ await pause(1500);
 await device.screenshot({ path: `${out}/3-share.png` });
 check('Share opens the phone\'s own share sheet with a picture', shares && /Chooser|Resolver/i.test(sheet), `${shares} ${sheet.slice(0, 160)} ${await page.evaluate('window.__shared').catch(() => '')}`);
 await device.shell('input keyevent 4');
-await pause(2500);
+await page.waitForFunction("window.__shared !== 'open'", null, { timeout: 15_000 }).catch(() => undefined);
+await until((s) => s.includes(PKG), 10_000);
 const after = String(await page.evaluate('window.__shared'));
 check('closing the share sheet comes back to the game, and is no error', /^(done|AbortError)/.test(after) && (await top()).includes(PKG), after);
 
@@ -154,11 +160,13 @@ const upright = await seen();
 await device.screenshot({ path: `${out}/4-lesson.png` });
 await device.shell('settings put system accelerometer_rotation 0');
 await device.shell('settings put system user_rotation 1');
-await pause(3500);
+await page.waitForFunction('innerWidth > innerHeight', null, { timeout: 15_000 }).catch(() => undefined);
+await pause(4000);
 const onSide = await seen();
 await device.screenshot({ path: `${out}/5-lesson-on-its-side.png` });
 await device.shell('settings put system user_rotation 0');
-await pause(3500);
+await page.waitForFunction('innerWidth < innerHeight', null, { timeout: 15_000 }).catch(() => undefined);
+await pause(4000);
 const back = await seen();
 await device.screenshot({ path: `${out}/6-lesson-back.png` });
 console.log('turned', JSON.stringify({ upright, onSide, back }));
@@ -180,7 +188,7 @@ await pause(3000);
 if (!(await page.locator('#menu').isVisible())) { await page.reload(); await page.waitForFunction('window.__severgrow?.ready?.()', null, { timeout: 120_000 }); await pause(1500); }
 
 await device.shell('input keyevent 4');
-await pause(2500);
+await until((s) => !s.includes(PKG), 10_000);
 const resumed = (await device.shell('dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2')).toString();
 check('from the main menu, Android Back leaves the app', !resumed.includes(PKG), resumed.trim().replace(/\s+/g, ' ').slice(0, 160));
 
@@ -193,6 +201,7 @@ await pause(6000);
 page = await device.webView({ pkg: PKG }, { timeout: 60_000 }).then((v) => v.page()).catch(() => null);
 const reopened = page && await page.waitForFunction('window.__severgrow?.ready?.()', null, { timeout: 90_000 }).then(() => true, () => false);
 await device.screenshot({ path: `${out}/7-after-the-page-was-lost.png` });
+if (!reopened) console.log((await phoneLog()).filter((l) => /futasaku|crash|gone|died|AndroidRuntime|render/i.test(l)).slice(-40).join('\n'));
 check('when Android throws the page away, the game opens again by itself', !!reopened && (await top()).includes(PKG));
 
 check('no page errors', errors.length === 0, errors.join(' | ').slice(0, 400));

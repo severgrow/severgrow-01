@@ -94,11 +94,13 @@ const settled = async (p: Page): Promise<Look> => {
   await p.waitForFunction(() => { const a = document.getElementById('game')?.dataset.arrival; return !document.querySelector('.descent') && (!a || a === 'landed'); }, undefined, { timeout: 8000, polling: 100 }).catch(() => undefined);
   await p.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().endTime) < 20_000), undefined, { timeout: 6000, polling: 100 }).catch(() => undefined);
   // the same three times running: a slow machine may still owe a frame
+  const moving = () => p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().endTime) < 20_000).length);
   let last = await look(p), same = 0;
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 48; i++) {
     await p.waitForTimeout(250);
     const now = await look(p);
-    same = differ(last, now, 0.3).length ? 0 : same + 1;
+    // (a slow machine can stand still half-way through a window's opening: that is not rest)
+    same = differ(last, now, 0.3).length || (i < 40 && await moving()) ? 0 : same + 1;
     if (same === 2) return now;
     last = now;
   }
@@ -252,7 +254,7 @@ const one = async ({ size, s }: (typeof jobs)[number]) => {
     await fresh.context.close();
   } catch (e) { check(`${name}: reached`, false, String(e).split('\n').slice(0, 3).join(' ')); }
 };
-await Promise.all([0, 1, 2].map(async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await one(j); }));
+await Promise.all((WEBKIT ? [0, 1] : [0, 1, 2]).map(async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await one(j); }));
 check('no page errors', !errors.length, [...new Set(errors)].slice(0, 4).join(' | '));
 await browser.close();
 await f.close();
