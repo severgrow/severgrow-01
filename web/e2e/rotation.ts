@@ -182,6 +182,9 @@ const open = async (s: Screen, size: Size, go = s.go) => {
       if (save) localStorage.setItem(`${x}severgrow.save.v7`, typeof save === 'string' ? save : JSON.stringify(save));
     }
   }, { me, world, save: s.save ?? null, guest: !!s.guest });
+  // A window that should be open and is not (Settings from the pause menu, CI 159698845162): what the page was told.
+  await p.addInitScript(() => { const w = window as unknown as { __taps: string[] }; w.__taps = [];
+    for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'click', 'popstate', 'keydown']) addEventListener(t, (e) => { const on = e.target as Element | null; w.__taps.push(`${Math.round(performance.now())} ${t} ${on?.closest?.('button')?.id || on?.id || ''}${e.isTrusted ? '' : ' (page)'}`); if (w.__taps.length > 40) w.__taps.shift(); }, true); });
   await p.goto(f.origin + '/test/' + (s.path ?? ''));
   await p.waitForFunction('window.__severgrow?.ready?.()', undefined, { timeout: 40_000 });
   if (s.path) { await go(p); return { context, p }; }
@@ -257,6 +260,7 @@ const one = async ({ size, s }: (typeof jobs)[number]) => {
     await context.close();
     const fresh = await open(s, side), there = differ(await settled(fresh.p), over);
     if (SHOTS) await fresh.p.screenshot({ path: `${SHOTS}/${s.name}-${size.width}-4-fresh.png` });
+    if (there.some((d) => / is gone$/.test(d))) console.log(`      ${name}: open now: ${await fresh.p.evaluate(() => `${[...document.querySelectorAll('.sheet:not([hidden])')].map((e) => `${e.id} ${(e as HTMLElement).dataset.ixState ?? ''}`).join(', ') || 'no window'}; taps: ${(window as unknown as { __taps: string[] }).__taps.join(' | ')}`)}`);
     check(`${name}: on its side it is what a phone opened on its side shows`, !there.length, `${there.length} differ: ${there.slice(0, 5).join('; ')}`);
     await fresh.context.close();
   } catch (e) { check(`${name}: reached`, false, String(e).split('\n').slice(0, 3).join(' ')); }

@@ -150,7 +150,8 @@ await pause(800);
 await device.screenshot({ path: `${out}/2-settings.png` });
 await pressBack();
 await page.waitForSelector('#sheet-settings', { state: 'hidden', timeout: 8000 }).catch(() => undefined);
-check('Settings opens, and Android Back closes it', opened && !(await page.locator('#sheet-settings').isVisible()));
+const stillOpen = await page.locator('#sheet-settings').isVisible();
+check('Settings opens, and Android Back closes it', opened && !stillOpen, `opened ${opened}, still open after Back ${stillOpen}`);
 check('...and the app is still open on the main menu', await page.locator('#menu').isVisible()
   && (await page.evaluate('document.visibilityState')) === 'visible');
 

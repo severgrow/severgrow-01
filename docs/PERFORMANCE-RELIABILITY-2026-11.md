@@ -3908,3 +3908,28 @@ only matches that reached the result card now, and waits 3 s before it moves on:
 for the entrance itself, 12 s at most. `eight-details-ios` read a switch's style one frame early (CI 159635479432): two
 more frames.
 
+**What the background copy costs while it runs** (Chromium, https, CPU x6, 20 s, six runs each turn about, 379 files
+fetched in every "with" run): 95% of 50 ms ticks came within 26 to 44 ms of their time with it, 26 to 35 without; the
+worst 49 to 68 against 43 to 61. Total long-task time swung from 0.2 to 7.3 s in both and says nothing. On the published
+`/test/` (read only): worker active, 428 files saved, the list complete inside 45 s.
+
+**The hunt for the lost page, not decided.** `/test/` builds with one look off each: no winning scene 0 of 87, no depth
+0 of 88, no moments 0 of 86. At 2 in 78 a clean run of 87 happens by luck about once in ten, so none is named or cleared.
+
+**Red on GitHub for 108d5531, and what is known.** The published branch's CI, Extra and Slow checks passed. The same commit
+on the work branch, and Android on both:
+- `rotation` "match-settings ... sheet-settings is gone" (CI 159698845162): the PAUSE menu was still on screen after Settings
+  was tapped. **Unexplained, and a lost tap would break the owner's rule.** Here: Settings opened 25 of 25 times on this build
+  and the one before on a busy machine, and 360 of 360 taps counted at ten moments of the menu's opening, mouse and finger,
+  up to CPU x6. The suite writes down the open window and every tap now.
+- `eight-details` "0 running" (CI 159698844917): looked for a slide 60 ms after the tap; the switch was on. It listens for the
+  slide starting now.
+- Android "Settings opens, and Android Back closes it" (159698631496): unexplained; it says now which half failed. The other
+  Android run (159704432184) passed every check, then on its second round Android's own share window stopped answering and
+  was killed, and the app's page with it.
+- `accounts-google` on the iPhone engine, "no answer at all" (159698702039): came back from Google without the note that a
+  sign-in was under way. Took 8 s where its neighbours take 4. A LEAD, not proven: `leaving.ts` opens Google once more
+  after 5 s, and two arrivals would use the note up twice. 3 of 3 runs pass here.
+- "Deploy the server" is red since 67eca76d: the packed server file still holds a leftover of PACT. Nothing was deployed.
+None of these pages runs the offline copy (it needs https, and is never used in the app).
+

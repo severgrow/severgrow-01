@@ -161,10 +161,14 @@ const openPractice = async (page: Page) => {
   check('1: off: the cap rests left and the lamp is dark', !before.on && before.shift === 0 && before.lamp < 0.1, `shift ${before.shift}, lamp ${before.lamp}`);
   // It starts off here. Tap it the way a thumb does.
   const firstSwitch = page.locator(SWITCH);
+  // The slides are heard STARTING, not looked for 60 ms later: a stalled machine had already finished them
+  // (GitHub, 2026-12-24: "0 running", and the switch correctly on).
+  await page.evaluate((selector) => { const w = window as unknown as { __slid: string[] }; w.__slid = [];
+    document.querySelector(selector)!.addEventListener('transitionrun', (e) => { const t = e as TransitionEvent; if (/::(before|after)/.test(t.pseudoElement)) w.__slid.push(t.pseudoElement + t.propertyName); }); }, SWITCH);
   await firstSwitch.click();
-  await page.waitForTimeout(60);
-  const moving = await page.evaluate(() => document.getAnimations().filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement === '::after' || (a.effect as KeyframeEffect | null)?.pseudoElement === '::before').length);
-  check('1: the cap slides and the lamp lights as transitions of the switch itself', moving >= 1, `${moving} running`);
+  await page.waitForFunction(() => (window as unknown as { __slid: string[] }).__slid.length > 0, undefined, { timeout: 8000 }).catch(() => undefined);
+  const moving = await page.evaluate(() => (window as unknown as { __slid: string[] }).__slid.length);
+  check('1: the cap slides and the lamp lights as transitions of the switch itself', moving >= 1, `${moving} started`);
   const seated = await switchSeated();
   const lit = await switchOf();
   check('1: on: the cap has travelled 22px and the lamp is fully lit', lit.on && near(lit.shift, 22, 0.01) && lit.lamp === 1, `${lit.on ? 'on' : 'off'}, shift ${lit.shift}, lamp ${lit.lamp}`);
