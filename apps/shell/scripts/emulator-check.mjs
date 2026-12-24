@@ -163,12 +163,22 @@ check('closing the share sheet comes back to the game, and is no error', /^(done
 await page.evaluate(() => document.getElementById('menu-tutorial').click());
 const playing = await page.waitForFunction(() => !document.getElementById('game').hidden && !!window.__severgrow.state(), null, { timeout: 30_000 }).then(() => true, () => false);
 await pause(4000);
-const seen = () => page.evaluate(() => {
+const look = () => page.evaluate(() => {
   const box = (s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null; };
   const inside = (b) => !!b && b[0] >= -1 && b[1] >= -1 && b[2] <= innerWidth + 1 && b[3] <= innerHeight + 1;
   const parts = { board: box('#board .planet-outline'), piles: box('#deck'), menu: box('#hud-menu') };
   return { wide: innerWidth > innerHeight, size: `${innerWidth}x${innerHeight}`, layout: document.documentElement.dataset.layout, kept: window.__kept, turn: window.__severgrow.state()?.turnNumber, parts, inside: Object.values(parts).every(inside) };
 });
+// At rest: the same three times over, 1.5 s apart (this phone draws in software; the board was still arriving after 4 s).
+const seen = async () => {
+  let last = null; let same = 0;
+  for (const end = Date.now() + 45_000; Date.now() < end && same < 2; await pause(1500)) {
+    const now = await look();
+    same = JSON.stringify(now) === JSON.stringify(last) ? same + 1 : 0;
+    last = now;
+  }
+  return last;
+};
 const upright = await seen();
 await device.screenshot({ path: `${out}/4-lesson.png` });
 await device.shell('settings put system accelerometer_rotation 0');
@@ -197,8 +207,10 @@ check('back from the background it is where it was left', JSON.stringify(again) 
 
 // Leave the lesson the way a player does: Back opens the match menu, its last key goes to the main menu.
 await page.evaluate(() => { document.getElementById('gm-main')?.click(); });
+await page.waitForFunction("document.getElementById('menu').getClientRects().length > 0", null, { timeout: 30_000 }).catch(() => undefined);
 await pause(3000);
-if (!(await page.locator('#menu').isVisible())) { await page.reload(); await page.waitForFunction('window.__severgrow?.ready?.()', null, { timeout: 120_000 }); await pause(1500); }
+await device.screenshot({ path: `${out}/7-menu-after-the-lesson.png` });
+if (!(await page.locator('#menu').isVisible())) { console.log('(the lesson did not close: the page was loaded again)'); await page.reload(); await page.waitForFunction('window.__severgrow?.ready?.()', null, { timeout: 120_000 }); await pause(1500); }
 
 await pressBack();
 await until((s) => !s.includes(PKG), 10_000);
@@ -217,7 +229,7 @@ await device.close();
 await noBoxes();
 page = await device.webView({ pkg: PKG }, { timeout: 60_000 }).then((v) => v.page()).catch(() => null);
 const reopened = page && await page.waitForFunction('window.__severgrow?.ready?.()', null, { timeout: 90_000 }).then(() => true, () => false);
-await device.screenshot({ path: `${out}/7-after-the-page-was-lost.png` });
+await device.screenshot({ path: `${out}/8-after-the-page-was-lost.png` });
 if (!reopened) console.log((await phoneLog()).filter((l) => /futasaku|crash|gone|died|AndroidRuntime|render/i.test(l)).slice(-40).join('\n'));
 check('when Android throws the page away, the game opens again by itself', !!reopened && (await top()).includes(PKG));
 

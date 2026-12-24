@@ -806,7 +806,7 @@ const {
 // ---------- the tutorial: the free-play bulb nudge, the gate, chapters and steps, entering the campaign (app/tutorial.ts) ----------
 const {
   clearFreePlayBulbNudge, syncFreePlayBulbNudge, noteFreePlayBulbInteraction, releaseTutorialLock,
-  onTutorialBlocked, tutorialTapAnywhere, syncTutorialGate, exitTutorial, TUTORIAL_VERSION,
+  onTutorialBlocked, tutorialTapAnywhere, syncTutorialGate, exitTutorial, lessonPages, TUTORIAL_VERSION,
   startTutorial, startTutorialFromMenu, enterCampaign, advanceTutorialChapter, tutorialNext,
   tutorialPrevious, tutorialAssistBloom, armTutorialLookTap, armTutorialIdle, tutorialAfterPlay,
 } = mountTutorial({
@@ -2135,9 +2135,7 @@ const backClosesSheet = mountBackClosesSheet();
 mountAppBack();
 // ...and gets the phone's own share sheet there (its WebView has none).
 installShellShare();
-window.addEventListener('popstate', (event) => {
-  if (coach.tutorial && !backClosesSheet.ownsPop(event)) exitTutorial();
-});
+window.addEventListener('popstate', (event) => lessonPages.popped(backClosesSheet.ownsPop(event)));
 window.addEventListener('error', () => {
   if (coach.tutorial) tutorialGate?.clear();
 });

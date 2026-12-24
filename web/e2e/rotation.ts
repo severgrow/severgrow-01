@@ -114,7 +114,7 @@ const settled = async (p: Page): Promise<Look> => {
 
 /** `mid`: what is on the move when the phone turns: how to set it off, and when to turn (ms after). `go` is where it ends. */
 type Screen = { name: string; save?: unknown; guest?: boolean; path?: string; go: (p: Page) => Promise<void>; mid?: { off: (p: Page) => Promise<void>; at: number[] } };
-const tap = async (p: Page, sel: string) => { await p.locator(sel).first().click({ timeout: 12_000 }); };
+const tap = async (p: Page, sel: string) => { await p.locator(sel).first().click({ timeout: 45_000 }); };
 const match = async (p: Page) => {
   await resumeSavedGame(p);
   await p.waitForFunction(() => { const h = (window as unknown as { __severgrow: { state(): State | null; busy(): boolean } }).__severgrow, a = document.getElementById('game')?.dataset.arrival; return !!h.state() && !h.busy() && (!a || a === 'landed'); }, undefined, { timeout: 25_000, polling: 100 });

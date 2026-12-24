@@ -3758,3 +3758,68 @@ middle value (range), ms unless said:
   frame, and the tile waited in the screen's corner, fully transparent. It now joins the page only once it has its
   place. The suite notes every placement as it is made instead of looking once a frame (five runs at once here, 10
   flights: all pass, 0.01 px off at most), and says so when a machine ran out of time and was landed in one step.
+
+## 2026-12-24: the long debugging and speed pass (`/test/`, measured)
+
+**First visit.** 390x844, CPU x4, 9 Mbit, gzip, middle of five runs; live = `5cb6ac97`, before = `d811edc4`.
+
+| | first paint | ready | blocking | longest task | downloaded | requests |
+|---|---|---|---|---|---|---|
+| `/test/` live | 1,856 ms | 2,227 | 1,491 | 756 | 2,699 KB | 152 |
+| `/test/` before | 1,812 | 2,302 | 1,427 | 722 | 2,820 | 167 |
+| `/test/` now | 1,804 | 2,337 | 1,434 | 717 | **2,465** | 167 |
+| `/` live | 1,832 | 2,122 | 1,469 | 771 | 2,699 | 152 |
+| `/` before | 1,868 | 2,447 | 1,604 | 754 | 2,820 | 167 |
+| `/` now | 1,832 | 2,373 | 1,571 | 746 | **2,465** | 167 |
+
+355 KB less than before: the stones are the same pictures packed better (515 to 160 KB). Lighter than live; "ready"
+is 0.1-0.25 s behind live, and most of that is the longest task, which was not shortened in this pass.
+
+**Big moments.** `motion-cost`, nine rounds each, turn about; longest frame / longest task, middle value, ms:
+Blast 133/131 then 133/131; Bomb 83/95 then 83/100; Huge Cut 133/115 then 133/118; Bloom 133/103 then 117/99;
+finish 200/181 then 217/183. Level.
+
+**At rest.** `performance-lifecycle`, 390, CPU x4, main-thread ms/s before | now: Planet 11.9 | 10.9, 3,000 owned
+tiles 12.7 | 11.9, menu asleep 3.8 | 3.7, page hidden 36.5 | 33.2, resting board 11.0 | 9.5. The settled Planet draws
+0 frames and uploads nothing in both.
+
+**Memory over a sitting.** `performance-offline-soak`, eight finished games, CPU x4, page memory after each, MB, before |
+now: 14.23 | 14.23, 15.03 | 15.07, 15.28 | 15.26, 15.46 | 15.38, 15.71 | 15.64, 15.90 | 15.89, 16.08 | 16.08, 16.26 |
+16.26. The same slope as recorded on 2026-12-20 (under 0.2 MB a game), page nodes and listeners level (4,253 / 713).
+
+**A server that is unwell** (every answer a 503, one new visitor): everyone who waited for the one shared guest
+creation started their own, and its retry, the moment it failed. Seven POSTs in five seconds, five within 60 ms.
+They now share the failure as they share the success (`online/identity.ts`; ten requests to two in the test). Over 70 s
+an account asks 62 times and a guest 25, all on widening gaps; nothing loops.
+
+**The globe's empty picture slot** made WebGL warn on every frame drawn before the tile pictures were in (206 lines in
+the phone's log). It holds one dark pixel now, uploaded once and only while there is no picture. The Android check and
+`wander` fail on such a warning.
+
+**Found by turning the screen and by random play, and fixed in the game:** the globe kept its old size when the screen
+turned mid-flight; the desk dock was placed while the hand was still moving; the menu was centred on a logo measured
+while hidden, so it jumped after the Planet; the first lesson's light shone on empty space before the board landed; the
+"no answer" message moved the Online keys by 29.5 px; Undo's fading copy could stay on a machine without frames.
+
+**Checks that failed on GitHub, each with its cause:**
+
+- `wander` "7 tiles, the match has 6": Undo's fading copy, 431 ms a frame. The copy goes on a timer now.
+- `rotation-tablet-ios`: a starved WebKit held a window at 98-99% of its size, and two looks with no frame between them
+  agreed. Two looks count only with a frame between them.
+- `doorways`: the menu's jump above. Real.
+- Android: the emulator itself dying when turned on its side, or "Pixel Launcher isn't responding" swallowing Back.
+  The check closes such a box first; the second start uses another software renderer.
+- Android "turned back: exactly what it was": the first reading was taken 4 s into a lesson while the board was still
+  arriving on a phone that paints in software. The check reads at rest now (three equal looks).
+- `doorways` "the menu comes back where it stands" with nothing seen: no frame in half a second. It waits for frames.
+
+**Back that did nothing** (found by the Android check, real, app and website): a window closed by its own key, or a
+lesson left by the match menu, leaves its step in the page history, and the next Back on the main menu was spent on it.
+In the app the button now goes by what is on screen (`platform/app-back.ts`); on the website the player's Back is
+finished for them (`app/lesson-back.ts`). `app-back` checks that one press leaves.
+A lesson left by the match menu stays saved to be continued; Back on the main menu used to end it silently, and no
+longer does.
+
+**Not the game:** Linux WebKit locks up (its own compositor and Skia threads waiting on each other) when a page is left
+the instant it has loaded: 2 of 4 tries, the live build too, and the same with the globe, the worker or the sound
+switched off; never after 1.5 s. The iPhone's WebKit has another compositor.

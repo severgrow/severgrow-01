@@ -84,6 +84,47 @@ try {
     await page.close();
   }
   {
+    // Closed by its own key, the window leaves its step in the page's history: Back must not spend a press on it.
+    const { page } = await app();
+    await page.click('#menu-settings');
+    await page.waitForSelector('#sheet-settings', { state: 'visible' });
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sheet-settings', { state: 'hidden' });
+    await page.waitForTimeout(400);
+    await back(page);
+    check('Settings closed by its key: the next Back leaves the app at once', (await left(page)) === 1);
+    await page.close();
+  }
+  {
+    // A lesson left by the match menu.
+    const { page } = await app();
+    await page.evaluate(`document.getElementById('menu-tutorial').click()`);
+    await page.waitForFunction('!document.getElementById("game").hidden && !!window.__severgrow.state()', null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    await page.click('#hud-menu');
+    await page.waitForSelector('#gm-main', { state: 'visible' });
+    await page.waitForTimeout(500);
+    await page.click('#gm-main');
+    await page.waitForSelector('#menu', { state: 'visible' });
+    await page.waitForTimeout(500);
+    await back(page);
+    check('a lesson left by its menu: the next Back leaves the app at once', (await left(page)) === 1 && (await shown(page, '#menu')));
+    await page.close();
+  }
+  {
+    // Back in a lesson ends the lesson, not the app.
+    const { page } = await app();
+    await page.evaluate(`document.getElementById('menu-tutorial').click()`);
+    await page.waitForFunction('!document.getElementById("game").hidden && !!window.__severgrow.state()', null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    await back(page);
+    check('in a lesson: Back ends it, to the main menu', (await left(page)) === 0 && (await shown(page, '#menu')));
+    await back(page);
+    check('...and the next Back leaves the app', (await left(page)) === 1);
+    await page.close();
+  }
+  {
     const { page } = await app();
     await page.click('#menu-play');
     await page.waitForSelector('#play-menu', { state: 'visible' });

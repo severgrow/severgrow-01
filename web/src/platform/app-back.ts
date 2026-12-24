@@ -6,8 +6,9 @@
 // Android app there is no browser: the button reaches the page through Capacitor's App plugin
 // (`backButton`), and once the page listens the app no longer acts on it by itself. So the page
 // decides, in this order:
-//   1. Page history to step back through (a window's guard entry, the tutorial's entry): step back,
-//      exactly as a browser's Back would, so the website's own rules apply unchanged.
+//   1. An open window or a lesson with its page-history step: step back, exactly as a browser's Back
+//      would, so the website's own rules apply unchanged. A step whose window or lesson is gone (it was
+//      left by its own key) is dead: following it looked like a Back that did nothing (2026-12-24).
 //   2. An open window that Back may close (`data-back-closes`), with no entry under it: close it
 //      the way Escape closes it.
 //   3. The screen's own back key, when the player could tap it (on screen, not covered).
@@ -21,8 +22,8 @@ import { platformKind } from './platform.js';
 
 export type AppBackAction = 'history' | 'sheet' | 'back-key' | 'match-menu' | 'leave';
 
-export const appBackAction = (state: { canGoBack: boolean; openSheet: boolean; backKey: boolean; matchMenu: boolean }): AppBackAction =>
-  state.canGoBack ? 'history'
+export const appBackAction = (state: { canGoBack: boolean; openSheet: boolean; lesson: boolean; backKey: boolean; matchMenu: boolean }): AppBackAction =>
+  state.canGoBack && (state.openSheet || state.lesson) ? 'history'
     : state.openSheet ? 'sheet'
       : state.backKey ? 'back-key'
         : state.matchMenu ? 'match-menu'
@@ -35,6 +36,8 @@ export interface AppBackEnv {
   /** The open window Back may close, topmost, or null. */
   openSheet(): Element | null;
   closeSheet(sheet: Element): void;
+  /** A lesson is on screen: Back ends it. */
+  lesson(): boolean;
   /** The screen's own back key the player could tap now, or null. */
   backKey(): HTMLElement | null;
   /** The in-game menu key, when a match is on screen and the key can be tapped, or null. */
@@ -45,10 +48,11 @@ export interface AppBackEnv {
 
 export const mountAppBack = (env: AppBackEnv | null = androidEnv()): boolean =>
   !!env && env.listen(({ canGoBack }) => {
-    const sheet = canGoBack ? null : env.openSheet();
-    const key = canGoBack || sheet ? null : env.backKey();
-    const menu = canGoBack || sheet || key ? null : env.matchMenu();
-    switch (appBackAction({ canGoBack, openSheet: !!sheet, backKey: !!key, matchMenu: !!menu })) {
+    const sheet = env.openSheet();
+    const lesson = env.lesson();
+    const key = sheet ? null : env.backKey();
+    const menu = sheet || key ? null : env.matchMenu();
+    switch (appBackAction({ canGoBack, openSheet: !!sheet, lesson, backKey: !!key, matchMenu: !!menu })) {
       case 'history': return env.historyBack();
       case 'sheet': return env.closeSheet(sheet!);
       case 'back-key': return env.press(key!);
@@ -91,6 +95,7 @@ const androidEnv = (scope: typeof globalThis = globalThis): AppBackEnv | null =>
       (focus && sheet.contains(focus) ? focus : sheet).dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true, composed: true }));
     },
+    lesson: () => document.documentElement.classList.contains('futa04-tutorial') && !document.getElementById('game')?.hidden,
     backKey: screenBackKey,
     matchMenu: () => {
       const key = document.getElementById('hud-menu');

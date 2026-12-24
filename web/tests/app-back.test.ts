@@ -5,10 +5,18 @@ import { describe, expect, it } from 'vitest';
 import { appBackAction, mountAppBack, type AppBackEnv } from '../src/platform/app-back.js';
 
 describe('what the Android Back button does in the app', () => {
-  const none = { canGoBack: false, openSheet: false, backKey: false, matchMenu: false };
+  const none = { canGoBack: false, openSheet: false, lesson: false, backKey: false, matchMenu: false };
 
   it('steps back through the page history first (an open window closes; the tutorial ends)', () => {
     expect(appBackAction({ ...none, canGoBack: true, openSheet: true, backKey: true })).toBe('history');
+    expect(appBackAction({ ...none, canGoBack: true, lesson: true, matchMenu: true })).toBe('history');
+  });
+  // 2026-12-24, GitHub's Android phone: a window closed by its own key, or a lesson left by the match menu, leaves
+  // its step in the history. With nothing of it on screen the step is dead, and Back on the main menu did nothing.
+  it('ignores a step left behind by something that is gone', () => {
+    expect(appBackAction({ ...none, canGoBack: true })).toBe('leave');
+    expect(appBackAction({ ...none, canGoBack: true, backKey: true })).toBe('back-key');
+    expect(appBackAction({ ...none, canGoBack: true, matchMenu: true })).toBe('match-menu');
   });
   it('closes an open window that holds no history entry', () => {
     expect(appBackAction({ ...none, openSheet: true, backKey: true, matchMenu: true })).toBe('sheet');
@@ -32,6 +40,7 @@ describe('mountAppBack', () => {
       listen: (fn) => { handler = fn; return true; },
       historyBack: () => log.push('history'),
       openSheet: () => null,
+      lesson: () => false,
       closeSheet: () => log.push('sheet'),
       backKey: () => null,
       matchMenu: () => null,

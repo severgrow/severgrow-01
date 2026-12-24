@@ -4,6 +4,7 @@
 // Bloom, the look-tap and idle arms, and what happens after a tutorial move. Moved out of main.ts
 // unchanged and mounted where it used to run. `app` carries main.ts's functions and getters
 // (setters where these write) for its live state; nothing here keeps a copy.
+import { lessonBack } from './lesson-back.js';
 import type { BotLevel } from '../../../src/bots/levels.js';
 import type { CampaignLevel, CampaignProgress } from '../../../src/campaign/index.js';
 import type { Action, Player, State } from '../../../src/engine/index.js';
@@ -233,6 +234,13 @@ export function mountTutorial(app: TutorialHooks) {
     } catch { /* ignore */ }
   }
 
+  const lessonPages = lessonBack({
+    history: window.history, href: () => location.href,
+    // on screen: one left by the match menu is still in hand, saved to be continued, and Back must not end it
+    running: () => !!app.coach.tutorial && !$('game').hidden,
+    onMenu: () => !$('menu').hidden, exit: exitTutorial,
+  });
+
   /** Saves from before the core run / extra lessons split restart their chapter (see continueGame). */
   const TUTORIAL_VERSION = 3 as const;
 
@@ -250,12 +258,7 @@ export function mountTutorial(app: TutorialHooks) {
     save();
     announceTurn(HUMAN);
     syncTutorialGate();
-    // So the browser Back button can leave the lock without trapping the player.
-    try {
-      if (history.state?.futasakuTutorial !== true) {
-        history.pushState({ futasakuTutorial: true, chapter }, '', location.href);
-      }
-    } catch { /* ignore */ }
+    lessonPages.enter(chapter); // so the browser's Back ends the lesson, not the visit
   }
 
   /** The full tutorial ('core') — the one guided run the main menu starts from its top. */
@@ -579,7 +582,7 @@ export function mountTutorial(app: TutorialHooks) {
   }
   return {
     clearFreePlayBulbNudge, syncFreePlayBulbNudge, noteFreePlayBulbInteraction, releaseTutorialLock,
-    onTutorialBlocked, tutorialTapAnywhere, syncTutorialGate, exitTutorial, TUTORIAL_VERSION,
+    onTutorialBlocked, tutorialTapAnywhere, syncTutorialGate, exitTutorial, lessonPages, TUTORIAL_VERSION,
     startTutorial, startTutorialFromMenu, enterCampaign, advanceTutorialChapter, tutorialNext,
     tutorialPrevious, tutorialAssistBloom, armTutorialLookTap, armTutorialIdle, tutorialAfterPlay,
   };
