@@ -120,7 +120,15 @@ const walk = async (seed: number) => {
     while ((!n || (n.busy && !n.windows.length) || !n.spots.length) && Date.now() - from < 30_000) { await p.waitForTimeout(120); n = await read(p); }
     if (!n) { say('the page does not answer'); break; }
     if (n.busy && !n.windows.length) { say('busy for 30 s'); break; }
-    if (!n.spots.length) { say(`nothing to press for 30 s (windows: ${n.windows.join(', ') || 'none'})`); break; }
+    if (!n.spots.length) {
+      say(`nothing to press for 30 s (windows: ${n.windows.join(', ') || 'none'})`);
+      // What a stuck screen is made of: every screen that is up, how it is painted, and what still moves on it.
+      console.log('      stuck:', await p.evaluate(`JSON.stringify({ html: document.documentElement.className, data: { ...document.documentElement.dataset }, body: document.body.className,
+        up: ['menu', 'play', 'online', 'online-world-screen', 'game', 'mode', 'campaign'].concat([...document.querySelectorAll('.screen')].map((e) => e.id)).filter((v, i, a) => a.indexOf(v) === i).map((id) => document.getElementById(id)).filter((e) => e && !e.hidden).map((e) => { const c = getComputedStyle(e);
+          return { id: e.id, cls: e.className, style: e.getAttribute('style'), data: { ...e.dataset }, inert: e.inert, o: c.opacity, v: c.visibility, pe: c.pointerEvents, d: c.display, anim: e.getAnimations().map((x) => [x.id, x.playState, x.currentTime]) }; }),
+        keys: [...document.querySelectorAll('#menu button')].slice(0, 6).map((e) => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return [e.id, e.disabled, c.opacity, c.visibility, Math.round(r.width), e.closest('[inert]')?.id ?? '', document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id ?? '-']; }) })`).catch((e) => String(e)));
+      console.log('      all steps:', log.join(' > ')); break;
+    }
     if (n.wide > 1) say(`scrolls sideways by ${n.wide}px`);
     if (n.windows.length > 1) { await p.waitForTimeout(700); const again = await read(p); if (again && again.windows.length > 1) say(`two windows at once: ${again.windows.join(' + ')}`); }
     if (n.state) {
@@ -163,7 +171,9 @@ const walk = async (seed: number) => {
     else if (roll < 0.455) { log.push('Back'); await p.evaluate(() => history.back()).catch(() => undefined); await p.waitForTimeout(500); if (!await p.waitForFunction('window.__severgrow?.ready?.()', undefined, { timeout: 8000 }).then(() => true, () => false)) await p.goto(f.origin + route); if (!await up()) say('after Back the game never got ready'); }
     else if (roll < 0.47) { log.push('reload'); await p.reload(); // (Linux's WebKit now and then loses its graphics thread while a page closes: SkiaGPUWorker, not the game)
       if (await p.reload().then(() => false, (e) => /crash/i.test(String(e)))) { log.push('(engine lost)'); trouble.length = 0; break; }
-      if (!await up()) say('after a reload the game never got ready'); }
+      if (!await up()) { say('after a reload the game never got ready');
+        console.log('      not ready:', await p.evaluate(`JSON.stringify({ at: Math.round(performance.now()), doc: document.readyState, game: typeof window.__severgrow, html: document.documentElement.className.slice(0, 160),
+          waiting: performance.getEntriesByType('resource').filter((r) => !r.responseEnd).map((r) => r.name).slice(0, 8), last: performance.getEntriesByType('resource').slice(-3).map((r) => [r.name.split('/').pop(), Math.round(r.responseEnd)]), worker: !!navigator.serviceWorker?.controller })`).catch((e) => String(e))); } }
     else if (roll < 0.5) { const a = pick(n.spots), b = pick(n.spots); log.push(`two at once: ${a.what} + ${b.what}`); await press(a); await press(b); }
     else {
       // in a match, mostly play it: its own keys more often than the way out

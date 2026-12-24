@@ -111,6 +111,21 @@ const settle = (el: HTMLElement, state: SurfaceState): void => {
   el.style.removeProperty('scale');
 };
 
+/**
+ * Take the surface out of whatever it was doing. CANCEL, never `finish()`: both motions hold their last frame
+ * (`fill: 'both'`), and a goodbye jumped to its end holds opacity 0. Forgotten there, it kept a reopened surface
+ * invisible for good (the main menu after a quick PLANET and Back, 2026-12-24).
+ */
+const letGo = (el: HTMLElement): void => {
+  const previous = running.get(el);
+  running.delete(el);
+  try {
+    previous?.cancel();
+  } catch {
+    /* already gone */
+  }
+};
+
 const isElement = (el: HTMLElement | null | undefined): el is HTMLElement => !!el && el.nodeType === 1;
 
 type EnterListener = (surface: HTMLElement, delay: number) => void;
@@ -135,15 +150,7 @@ export const onSurfaceEnter = (listener: EnterListener): void => {
 export function enterSurface(el: HTMLElement | null | undefined, options: SurfaceOptions = {}): Animation | null {
   if (!isElement(el)) return null;
   clearClosingTimer(el);
-  const previous = running.get(el);
-  if (previous) {
-    try {
-      previous.finish();
-    } catch {
-      previous.cancel();
-    }
-    running.delete(el);
-  }
+  letGo(el);
   el.removeAttribute('inert');
   el.classList.remove('ix-closing');
   const duration = options.duration ?? INTERFACE_MOTION.open;
@@ -192,15 +199,7 @@ export function enterSurface(el: HTMLElement | null | undefined, options: Surfac
 export function exitSurface(el: HTMLElement | null | undefined, options: SurfaceOptions = {}): Animation | null {
   if (!isElement(el)) return null;
   clearClosingTimer(el);
-  const previous = running.get(el);
-  if (previous) {
-    try {
-      previous.finish();
-    } catch {
-      previous.cancel();
-    }
-    running.delete(el);
-  }
+  letGo(el);
   const duration = options.duration ?? INTERFACE_MOTION.close;
   const finish = (): void => {
     settle(el, 'closed');
@@ -243,15 +242,7 @@ export function exitSurface(el: HTMLElement | null | undefined, options: Surface
 export function resetSurface(el: HTMLElement | null | undefined): void {
   if (!isElement(el)) return;
   clearClosingTimer(el);
-  const a = running.get(el);
-  if (a) {
-    try {
-      a.cancel();
-    } catch {
-      /* already gone */
-    }
-    running.delete(el);
-  }
+  letGo(el);
   el.removeAttribute('inert');
   el.classList.remove('ix-closing');
   el.style.removeProperty('opacity');

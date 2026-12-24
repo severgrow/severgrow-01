@@ -14,7 +14,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { _android as android } from 'playwright-core';
 import { bareRows, screenOf } from './stones.mjs';
-import { decoded, lay } from './picture-probe.mjs';
+import { WAYS, draw } from './picture-probe.mjs';
 
 const out = process.argv[2] ?? 'android-app';
 mkdirSync(out, { recursive: true });
@@ -193,13 +193,14 @@ await device.screenshot({ path: `${out}/4-lesson.png` });
   const s = await stones(upright.parts.board);
   check('the board\'s stones are all there', s.bare.length === 0, `${s.bare.length} of ${s.rows} rows bare: ${s.bare.join(' ')}; bar ${barHeight}px`);
   console.log('picture memory warnings before turning', await tileWarnings());
-  for (const gpu of [false, true]) console.log(`decoded, ${gpu ? 'graphics' : 'plain'} canvas`, JSON.stringify(await page.evaluate(decoded, gpu)));
-  for (const how of ['img', 'canvas', 'png', 'half']) {
-    const box = await page.evaluate(lay, how); await pause(5000);
-    console.log(`laid out as ${how}`, JSON.stringify(await stones(box)));
-    await device.screenshot({ path: `${out}/probe-${how}.png` });
+  if (s.bare.length) {
+    for (const how of WAYS) {
+      await page.evaluate(draw, how); await pause(6000);
+      console.log(`drawn ${how}`, JSON.stringify(await stones(upright.parts.board)));
+      await device.screenshot({ path: `${out}/probe-${how}.png` });
+    }
+    await page.evaluate(draw, null); await pause(4000);
   }
-  await page.evaluate(lay, null); await pause(3000);
   console.log('after the probe', JSON.stringify(await stones(upright.parts.board)));
 }
 await device.shell('settings put system accelerometer_rotation 0');

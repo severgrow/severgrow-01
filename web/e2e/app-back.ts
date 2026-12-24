@@ -168,6 +168,23 @@ try {
     await page.close();
   }
   {
+    // PLANET AND BACK AS FAST AS FINGERS GO (2026-12-24): Back within ~120 ms of the press left the main menu up,
+    // open and fully transparent, for good (web/tests/interface-motion-interrupted.test.ts). Pressed in the page, so
+    // the gap is the page's own whatever this machine's speed.
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(fixture.origin + '/');
+    await page.waitForFunction('window.__severgrow?.ready()');
+    await page.waitForTimeout(800);
+    const seen: string[] = [];
+    for (const gap of [0, 40, 80, 120]) {
+      seen.push(await page.evaluate(`(async () => { const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+        document.getElementById('menu-world').click(); await wait(${gap}); document.getElementById('online-world-back').click(); await wait(1200);
+        const menu = document.getElementById('menu'); return menu.getClientRects().length ? getComputedStyle(menu).opacity : 'hidden'; })()`) as string);
+    }
+    check('PLANET, then Back at once: the main menu is there to be seen', seen.every((o) => o === '1'), seen.join(' '));
+    await page.close();
+  }
+  {
     // The website never listens: there is no App plugin to hear the button.
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await page.goto(fixture.origin + '/');

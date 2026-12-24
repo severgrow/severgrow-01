@@ -10,6 +10,8 @@ mkdir -p "$out"
 adb logcat -v time > "$out/phone-log-all.txt" 2>/dev/null &
 apk=apps/shell/android/app/build/outputs/apk
 ok=0
+adb install -r "$apk/debug/app-debug.apk" && timeout 420 node apps/shell/scripts/plain-raster.mjs "$out" || echo 'the drawing test did not finish'
+adb shell rm -f /data/local/tmp/webview-command-line
 adb install -r "$apk/debug/app-debug.apk" && node apps/shell/scripts/emulator-check.mjs "$out" \
   && adb uninstall com.futasaku.app && adb install -r "$apk/release/app-release.apk" \
   && node apps/shell/scripts/emulator-check.mjs "$out/store-build" || ok=1

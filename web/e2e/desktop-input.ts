@@ -301,7 +301,14 @@ const quiet = await p.evaluate(`(() => {
   }
   return null;
 })()`) as { x: number; y: number } | null;
-if (quiet) { await p.mouse.move(quiet.x, quiet.y); await p.waitForTimeout(700); }
+// Cold means: no tip up for 700 ms in a row by the page's clock. A fixed 700 ms from here let an earlier key's tip
+// arrive late on a stalled machine and be read as this key's (CI 159520347454: shown 745 ms BEFORE the pointer came).
+if (quiet) {
+  await p.mouse.move(quiet.x, quiet.y);
+  await p.evaluate(`new Promise((done) => { let since = performance.now(); const end = since + 15000; const look = () => {
+    const now = performance.now(); if (document.querySelector('#desk-tip[data-on]')) since = now;
+    if (now - since >= 700 || now > end) done(true); else setTimeout(look, 40); }; look(); })`);
+}
 await p.evaluate(`(() => {
   const key = ${JSON.stringify(key)};
   window.__tipOver = null; window.__tipShown = null;

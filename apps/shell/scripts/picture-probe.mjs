@@ -1,20 +1,15 @@
-// page-side: is the picture whole once decoded? (rows whose pixels are empty)
-export const decoded = async (gpu) => {
-  const url = document.querySelector('.fa-painted-ground').getAttribute('href');
-  const i = new Image(); i.src = url; await i.decode();
-  const c = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight });
-  const g = c.getContext('2d', { willReadFrequently: !gpu }); g.drawImage(i, 0, 0);
-  const d = g.getImageData(0, 0, c.width, c.height).data; const rows = [];
-  for (let y = 0; y < c.height; y++) { let e = 0; for (let x = 0; x < c.width; x += 4) if (d[(y * c.width + x) * 4 + 3] === 0) e++; if (e) { const l = rows.at(-1); if (l && l[1] === y - 1 && l[2] === e) l[1] = y; else rows.push([y, y, e]); } }
-  return { url: url.split('/').pop(), size: `${c.width}x${c.height}`, emptyRows: rows.slice(0, 12) };
-};
-export const lay = async (how) => {
-  document.getElementById('probe-pic')?.remove(); if (!how) return null;
-  const url = document.querySelector('.fa-painted-ground').getAttribute('href');
-  const i = new Image(); i.src = url; await i.decode(); let e = i;
-  if (how === 'canvas') { e = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight }); e.getContext('2d', { willReadFrequently: true }).drawImage(i, 0, 0); }
-  if (how === 'png') { const c = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight }); c.getContext('2d', { willReadFrequently: true }).drawImage(i, 0, 0); e = new Image(); e.src = URL.createObjectURL(await new Promise((ok) => c.toBlob(ok, 'image/png'))); await e.decode(); }
-  if (how === 'half') { const c = Object.assign(document.createElement('canvas'), { width: 550, height: 606 }); c.getContext('2d', { willReadFrequently: true }).drawImage(i, 0, 0, 550, 606); e = new Image(); e.src = URL.createObjectURL(await new Promise((ok) => c.toBlob(ok, 'image/png'))); await e.decode(); }
-  e.id = 'probe-pic'; e.style.cssText = 'position:fixed;left:0;top:150px;width:100vw;height:auto;z-index:2147483647'; document.body.append(e);
-  const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom];
+// WHAT TAKES A STRIP OUT OF THE BOARD'S STONES on the emulator (2026-12-24)? The picture decodes whole and shows whole on
+// its own; only the board draws it with a hole. Each way of drawing it changes one thing; `null` puts everything back.
+export const WAYS = ['again', 'solid', 'unclipped', 'unlit'];
+export const draw = (how) => {
+  const stones = [...document.querySelectorAll('.fa-painted-ground')];
+  for (const s of stones) {
+    s.__was ??= { opacity: s.getAttribute('opacity'), clip: s.getAttribute('clip-path') };
+    s.setAttribute('opacity', how === 'solid' ? '1' : s.__was.opacity);
+    if (how === 'unclipped') s.removeAttribute('clip-path'); else s.setAttribute('clip-path', s.__was.clip);
+  }
+  document.getElementById('probe-style')?.remove();
+  if (how === 'unlit') { const c = document.createElement('style'); c.id = 'probe-style'; c.textContent = '#board *{filter:none!important;mix-blend-mode:normal!important}'; document.head.append(c); }
+  if (how === 'again') { const g = stones[0].parentNode, next = g.nextSibling, host = g.parentNode; g.remove(); void document.body.offsetWidth; host.insertBefore(g, next); }
+  return stones.length;
 };
