@@ -97,7 +97,13 @@ inside a Play Store app needs Google's own payments either way, so Capacitor for
 Built and opened automatically by GitHub on an Android 15 emulator and an iPhone Simulator. Found and
 fixed on the way, all by the checks: Share and Save did nothing on Android (no share sheet in its page:
 `web/src/platform/shell-share.ts`); "Save Image" would have closed the iPhone app (a missing sentence in
-`Info.plist`); Android throwing the page away closed the app (`MainActivity.java` opens the game again).
+`Info.plist`); Android throwing the page away closed the app (`MainActivity.java` opens the game again); Back
+did nothing in a lesson; a strip of the board's stones was missing (a brightness filter on each empty hex together
+with the stones' hex clips; the hexes are lit by their colour now, and `stones.mjs` reads the stones off the screen).
+
+Known and not settled: Android's log on the emulator says "tile memory limits exceeded, some content may not draw",
+mostly while the screen is turned (48 and 85 times in the two passing runs). Nothing was seen missing. Look for it on
+the first real phone. The emulator draws with `swangle_indirect`: its other software driver died as a lesson was turned.
 
 Only the owner can do: the two developer accounts; a try on real phones; and the server secret
 `CORS_ORIGINS`, which on 2026-12-24 did NOT yet list `capacitor://localhost` and `https://localhost`
