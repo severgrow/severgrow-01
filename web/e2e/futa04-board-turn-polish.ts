@@ -220,7 +220,8 @@ async function geometry(page: Page, width: number, height: number, label: string
     const occupied = new Set([...document.querySelectorAll('#board .tile[data-key]')].map(tile=>tile.getAttribute('data-key')));
     return [...document.querySelectorAll('#board .hex-cell')].every(cell => {
       const empty = cell.classList.contains('normal') && !occupied.has(cell.getAttribute('data-key'));
-      return getComputedStyle(cell).filter === (empty ? 'brightness(1.15)' : 'none');
+      const lit = getComputedStyle(cell.querySelector('.hex')!).fill === 'rgb(39, 40, 43)';
+      return getComputedStyle(cell).filter === 'none' && lit === empty;
     });
   });
   check(emptyLighting, `${label}: only empty normal hexes are 15% brighter; owned, rock and gold rendering stays unchanged`);

@@ -86,7 +86,7 @@ body.has-game:not(#no-has) #futa04-outcome-light { display:block; }
   background:linear-gradient(color-mix(in srgb,var(--light-bloom,rgba(89,177,107,.30)) 52%,transparent),color-mix(in srgb,var(--light-bloom,rgba(89,177,107,.30)) 52%,transparent));
 }
 #futa04-map-rim { pointer-events: none; }
-#board .hex-cell.normal.futa04-empty { filter: brightness(1.15); }
+#board .hex-cell.normal.futa04-empty > .hex { fill: var(--c-hexFillLit, var(--c-hexFill)); }
 `;
 /** THE ONE FILM GRAIN: the tile and its strength, read from the film rule above (one place, nothing
  *  to drift). The replay's video (replay/poster.ts) paints exactly these, so a shared video has the

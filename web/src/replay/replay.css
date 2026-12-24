@@ -222,7 +222,7 @@
 #replay .rp-board svg .gold-frame { filter: drop-shadow(0 0 1.6px rgba(231, 181, 83, .32)); }
 #replay .rp-board svg .gold-frame.empty { filter: drop-shadow(0 0 2.1px rgba(236, 187, 88, .40)); }
 #replay .rp-board svg .gold-frame.occupied .gold-frame-art { opacity: .92; }
-#replay .rp-board svg .hex-cell.normal.futa04-empty { filter: brightness(1.15); }
+#replay .rp-board svg .hex-cell.normal.futa04-empty > .hex { fill: var(--c-hexFillLit, var(--c-hexFill)); }
 
 /* ---------- the controls ---------- */
 /* The bar and its clock share one row: the clock is a quiet figure at the bar's right end. */

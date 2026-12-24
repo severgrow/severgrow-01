@@ -226,6 +226,8 @@ export const contrast = (a: string, b: string): number => {
 export const cssVars = (t: Theme): Record<string, string> => {
   const out: Record<string, string> = {};
   for (const k of COLOR_TOKENS) out[`--c-${k}`] = t.colors[k];
+  // An empty hex is lifted 15% so the ground reads: in the colour, never as a filter on each cell.
+  out['--c-hexFillLit'] = `#${[1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(t.colors.hexFill.slice(i, i + 2), 16) * 1.15)).toString(16).padStart(2, '0')).join('')}`;
   const s = t.style;
   out['--font'] = `'${s.font}', system-ui, sans-serif`;
   out['--w-text'] = String(s.textWeight);
