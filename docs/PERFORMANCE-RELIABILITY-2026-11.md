@@ -3933,3 +3933,19 @@ on the work branch, and Android on both:
 - "Deploy the server" is red since 67eca76d: the packed server file still holds a leftover of PACT. Nothing was deployed.
 None of these pages runs the offline copy (it needs https, and is never used in the app).
 
+**An unseen board, found by the Android check.** The same check was run again and again, the build before the airplane work
+(67eca76d) turn about with the builds after it: 7 of 8 runs passed before, 4 of 11 after. The work done is level, counted here step by
+step at CPU x4 (menu at rest 7,517 to 7,694 ms of task time in 8 s before, 7,519 to 7,582 after; lesson 6,892 to 7,956 against 6,875 to
+7,956; three runs each), and most of the red runs were on the slower machines (Android started in 32.5 to 41.6 s; the green ones 29.2 to
+35.8, where noted). So the difference is put down to the machines, which 19 runs suggest and do not prove. What failed:
+- **Five times (four after, one before) Android's own share window stopped answering** ("ANR in com.android.intentresolver"), Android shut
+  it, and our page went with it. `emulator-run.sh` names that now and tries the app once more; frozen twice is red, and so
+  is any freeze of ours.
+- **Twice (both after) the board was not there: a real fault of the game.** It measured 0.957 of its size: the first frame of its rise
+  (`v075-board-rise`, scale .955, opacity 0), held for seven seconds and more after the lesson opened. The menus' limit
+  (`neverStranded`) did not reach it, being written in CSS. `seenAfter` gives it the same one, about a second. `doorways` holds the
+  rise at time 0 on purpose: unseen for good on the build before, seen on this one, both engines, phone and computer. If a phone draws
+  no frame at all, nothing can show the board sooner; the limit is for a rise the browser took and never started.
+- Once (after) the Settings check, with no detail; not seen again in 18 runs.
+Measured again with the limit in (`performance-lifecycle`, /test/, 390, CPU x4): the settled Planet, 3,000 tiles and the resting board
+still ask for no frame and draw nothing.

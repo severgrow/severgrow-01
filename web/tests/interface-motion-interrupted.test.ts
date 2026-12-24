@@ -2,7 +2,7 @@
 // main menu was up and open but fully transparent, with nothing left to press). An exit holds its last frame
 // (opacity 0). Reopening jumped it to its end and forgot it, so it went on holding the surface at nothing.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enterSurface, exitSurface, neverStranded, resetSurface } from '../src/ui/interface-motion.js';
+import { enterSurface, exitSurface, neverStranded, resetSurface, seenAfter } from '../src/ui/interface-motion.js';
 
 type Frame = { opacity?: number };
 /** An element whose opacity is what the browser would paint: the last animation still in effect, or its own. */
@@ -126,5 +126,18 @@ describe('a surface interrupted on its way', () => {
     expect(late.cancel).not.toHaveBeenCalled();
     expect(done.cancel).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0); // it looks a time or two and is gone: nothing ticks
+  });
+
+  it("an entrance written in CSS (the board's rise) has the same limit: asked for once its time is up", async () => {
+    const stuck = { playState: 'running', currentTime: 0, cancel: vi.fn() }, over = { playState: 'finished', currentTime: 528, cancel: vi.fn() };
+    const getAnimations = vi.fn(() => [stuck, over]);
+    seenAfter({ getAnimations } as unknown as HTMLElement, 528);
+    expect(getAnimations).not.toHaveBeenCalled(); // nothing is read while the screen opens
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(stuck.cancel).toHaveBeenCalledTimes(1);
+    expect(over.cancel).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    seenAfter(null, 528);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

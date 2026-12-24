@@ -268,6 +268,22 @@ for (const size of SIZES) {
       parts.push({ ...await clean(p, sel), seen: await p.evaluate((s) => getComputedStyle(document.querySelector(s)!).opacity, sel) });
     check(`${tag} the Planet: entrances that never start end by themselves, seen and clean`,
       parts.every((r) => r.mark === null && r.origin === '' && r.anims === 0 && !r.inert && Number(r.seen) > 0), JSON.stringify(parts));
+    // The board's own rise is written in CSS: held at time 0, it must still come into view (Android, 2026-12-24).
+    await p.evaluate(() => document.getElementById('online-world-back')?.click());
+    await shown(p, '#menu');
+    const held = await p.evaluate(async () => {
+      document.getElementById('menu-tutorial')!.click();
+      const wrap = document.getElementById('board-wrap')!;
+      for (const end = performance.now() + 20_000; performance.now() < end; await new Promise((r) => setTimeout(r, 5))) {
+        const rise = document.getElementById('game')!.hidden ? [] : wrap.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'v075-board-rise');
+        if (!rise.length) continue;
+        for (const a of rise) { a.playbackRate = 0; a.currentTime = 0; }
+        return getComputedStyle(wrap).opacity;
+      }
+      return 'no rise';
+    });
+    const seen = await p.waitForFunction(() => getComputedStyle(document.getElementById('board-wrap')!).opacity === '1', null, { timeout: 12_000 }).then(() => true, () => false);
+    check(`${tag} a match: a board whose rise never starts is seen all the same`, held === '0' && seen, `held at ${held}, seen ${seen}`);
     check(`${tag} entrances that never start: no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
     await context.close();
   }

@@ -155,6 +155,14 @@ export const neverStranded = (animations: readonly Animation[], ms: number): voi
   if (animations.length) setTimeout(look, ms + 250, animations.map((a) => ({ a, seen: null })));
 };
 
+/**
+ * And for an entrance written in CSS: the board's rise as a match opens. On a phone too busy to draw, the board stood at
+ * the first frame of it, unseen, for seven seconds and more (Android, 2026-12-24). Nothing is read until its time is up.
+ */
+export const seenAfter = (el: HTMLElement | null, ms: number): void => {
+  if (el) setTimeout(() => neverStranded(el.getAnimations(), 0), ms);
+};
+
 const isElement = (el: HTMLElement | null | undefined): el is HTMLElement => !!el && el.nodeType === 1;
 
 type EnterListener = (surface: HTMLElement, delay: number) => void;

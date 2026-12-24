@@ -18,4 +18,12 @@ if [ "$ok" != 0 ] && [ "$(timeout 20 adb shell echo here 2>/dev/null | tr -d '\r
   echo "The emulator itself has died; the app was not judged."
   touch "$out/emulator-died"
 fi
+# ANDROID'S OWN SHARE WINDOW stops answering on a slow GitHub machine and Android shuts it, and the page under it
+# with it (5 of 19 runs on 2026-12-24, on the build before and the build after alike). Android names the window
+# that froze: only when it is its own, never ours, is the app tried once more. Frozen twice is red.
+if [ "$ok" != 0 ] && grep -aq "ANR in com.android.intentresolver" "$out/phone-log-all.txt" \
+  && ! grep -aq "ANR in com.futasaku.app" "$out/phone-log-all.txt"; then
+  echo "Android's own share window froze; the app was not judged."
+  touch "$out/emulator-died"
+fi
 exit "$ok"

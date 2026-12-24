@@ -34,7 +34,7 @@ import { fillTicketShelf } from '../online/ticket-shelf.js';
 import type { GlassSurface } from '../player/glass-surface.js';
 import { cancelStarterRitual } from '../player/starter-ritual.js';
 import type { BoardView } from '../ui/board.js';
-import { enterSurface, exitSurface, INTERFACE_MOTION, interfaceMotionAllowed, resetSurface } from '../ui/interface-motion.js';
+import { enterSurface, exitSurface, INTERFACE_MOTION, interfaceMotionAllowed, resetSurface, seenAfter } from '../ui/interface-motion.js';
 import { refreshBackdropGate } from '../ui/render-gate.js';
 import { screenArrival } from '../ui/screen-motion.js';
 import type { ScreenName } from '../ui/screen-motion.js';
@@ -362,6 +362,8 @@ export function mountScreens(app: ScreensHooks) {
     // Laid out: every key is now in its final state, so the column may show (style.css).
     $('menu').dataset.laidOut = '1';
   }
+  /** The board's rise (`v075-board-rise`, polish-075.css): twice `--dur-consequence`. */
+  const BOARD_RISE_MS = 528;
   function showScreen(name: 'menu' | 'levels' | 'campaign' | 'game') {
     // Any screen that is not the match itself means the ritual's moment is over. This is the last
     // safety net for a navigation route that bypasses teardown or beginSession.
@@ -387,6 +389,7 @@ export function mountScreens(app: ScreensHooks) {
     $('levels').hidden = name !== 'levels';
     $('campaign').hidden = name !== 'campaign';
     $('game').hidden = name !== 'game';
+    if (name === 'game' && !same) seenAfter(document.getElementById('board-wrap'), BOARD_RISE_MS);
     // EXPERIMENTAL Blitz: leaving the board takes its draining ring and vignette with it, and a
     // clock that was running must not end a match nobody is looking at.
     if (name !== 'game') app.blitz?.sync();
