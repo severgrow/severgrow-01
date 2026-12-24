@@ -71,20 +71,6 @@ describe('the juice pass stays on /test after the 1.0 lock', () => {
   });
 });
 
-// PACT (docs/PACT.md, Phase 3; owner's brief: "behind a test-only switch so a promote never shows
-// it"). The PLAY key, the mode and its bots read this one switch.
-import { PACT_LIVE, pactOnRoute } from '../src/test-route.js';
-
-describe('PACT stays on /test until the owner says otherwise', () => {
-  it('is off on live and on for /test', () => {
-    expect(PACT_LIVE).toBe(false);
-    expect(pactOnRoute('/test/')).toBe(true);
-    expect(pactOnRoute('/test')).toBe(true);
-    expect(pactOnRoute('/')).toBe(false);
-    expect(pactOnRoute('/index.html')).toBe(false);
-  });
-});
-
 // THE BIG MOMENTS (owner, 2026-12-20: "improve the generic moments into something special and unique
 // to Futasaku"). Each rebuilt moment (the Bomb's break first) asks this one switch, so live keeps
 // today's Bomb, Blast and finish until the owner has seen the new ones and says so.

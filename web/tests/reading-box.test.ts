@@ -1,7 +1,5 @@
 // WHERE A READING WINDOW STANDS OVER THE COCKPIT. Match Intel (the bulb) has always opened here: over
 // the dock, 6px in from its sides, rising up to 112px above it so about half the map stays in view.
-// The PACT window (owner, 2026-12-19: "a dark glass window that opens at the bulb icon") opens in the
-// very same place, so both come from this one rule.
 import { describe, expect, it } from 'vitest';
 import { READING_LIFT, readingBox } from '../src/player/reading-box.js';
 

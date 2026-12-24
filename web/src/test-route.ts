@@ -12,10 +12,6 @@ export const onTestRoute = (path: string = typeof location === 'undefined' ? '/'
 export const SKINS_LIVE = true;
 export const skinsOnRoute = (path?: string): boolean => SKINS_LIVE || onTestRoute(path);
 
-// PACT (docs/PACT.md, Phase 3) is on /test only: the PLAY key, the mode and its PACT bots. A
-// promote never shows it while this is false; turning it on needs the owner's word.
-export const PACT_LIVE = false;
-export const pactOnRoute = (path?: string): boolean => PACT_LIVE || onTestRoute(path);
 
 // THE BOARD WITH DEPTH (owner, 2026-12-22: "some thickness to the tiles ... the rock tiles done as
 // well, and the home tiles should look more 3d (but static) ... you can do all on /test"): thick

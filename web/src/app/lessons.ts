@@ -53,7 +53,6 @@ import { INTERFACE_MOTION, enterSurface } from '../ui/interface-motion.js';
 import type { Sound } from '../ui/sound.js';
 import { $, HUMAN, store } from './shared.js';
 import type { CoachProgress, DrawUi } from './shared.js';
-import type { PactMode } from '../pact-mode/index.js';
 
 /**
  * How long a lesson explanation must stay up before a dismissing tap may take it away (owner,
@@ -63,8 +62,6 @@ import type { PactMode } from '../pact-mode/index.js';
 const LESSON_READ_MS = 3000;
 
 export type LessonsHooks = {
-  /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
-  readonly pact: PactMode | null;
   readonly banner: (text: string, tone?: "you" | "bot" | "big" | "calm") => void;
   readonly blitzMatch: boolean;
   readonly board: BoardView;
@@ -1477,8 +1474,7 @@ export function mountLessons(app: LessonsHooks) {
     const online = isOnlineDuel();
     app.deskWindow?.paint({
       match: app.session, over,
-      // PACT (/test only) names itself: "PACT · HARD", not "PRACTICE · HARD"
-      mode: app.pact?.active() ? 'Pact' : matchModeWord(app.campaignLevel?.number ?? null, online), matchWord: online ? '' : currentMatchLabel(),
+      mode: matchModeWord(app.campaignLevel?.number ?? null, online), matchWord: online ? '' : currentMatchLabel(),
       turn: st.turnPlayer === HUMAN ? 'mine' : 'theirs', score: [app.shownScores[0], app.shownScores[1]],
     });
     // The dock's hint line: always there (one fixed row), saying what to do next.

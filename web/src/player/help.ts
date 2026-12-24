@@ -9,19 +9,6 @@ export const HELP_SHEET_ID = 'sheet-futa04-help';
 type HelpKind = 'tip' | 'coach';
 type HelpHooks = { sheet: (id: string | null) => void; onBulb?: () => void };
 
-/**
- * A match mode may borrow this key for its match (PACT, owner 2026-12-19: "Exchange bulb with pact
- * logo"): its own face in the bulb's place, its own spoken name and its own press. The key keeps its
- * seat, size, frame, focus and keyboard key; `lend(null)` gives the bulb back.
- */
-export type KeyLoan = {
-  readonly face: HTMLElement;
-  readonly label: () => string;
-  readonly press: () => void;
-  /** The id of what the key opens (aria-controls). */
-  readonly controls: string;
-};
-
 export const mountHelp = (hooks: HelpHooks) => {
   const slot = document.getElementById('futa04-help-slot');
   const coach = document.getElementById('coach');
@@ -55,7 +42,6 @@ export const mountHelp = (hooks: HelpHooks) => {
   trigger.innerHTML = '<span class="i"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2Z"/></svg></span>';
   actions.append(undo, trigger, sort);
   table.append(actions);
-  const bulb = trigger.querySelector<HTMLElement>('.i')!;
 
   const dialog = document.createElement('section');
   dialog.id = HELP_SHEET_ID;
@@ -138,8 +124,7 @@ export const mountHelp = (hooks: HelpHooks) => {
     trigger.setAttribute('aria-expanded', 'true');
     wasOpen = true;
   };
-  let loan: KeyLoan | null = null;
-  trigger.addEventListener('click', () => { if (!blocked) { if (loan) loan.press(); else if (hooks.onBulb) hooks.onBulb(); else open(); } });
+  trigger.addEventListener('click', () => { if (!blocked) { if (hooks.onBulb) hooks.onBulb(); else open(); } });
   close.addEventListener('click', closeHelp);
 
   // Closing first lets the existing "Show me where" handler place its arrow on the board.
@@ -182,48 +167,22 @@ export const mountHelp = (hooks: HelpHooks) => {
   });
   observer.observe(dialog, { attributes: true, attributeFilter: ['hidden'] });
 
-  /** Lend the key to a match mode, or (`null`) take it back; returns the key itself. */
-  const lend = (next: KeyLoan | null): HTMLButtonElement => {
-    if (next === loan) return trigger;
-    loan?.face.remove();
-    loan = next;
-    bulb.hidden = !!loan;
-    if (loan) {
-      trigger.append(loan.face);
-      trigger.setAttribute('aria-controls', loan.controls);
-      trigger.title = 'PACT';
-      trigger.setAttribute('aria-label', loan.label());
-    } else {
-      trigger.setAttribute('aria-controls', HELP_SHEET_ID);
-      if (hooks.onBulb) {
-        trigger.title = 'Match Intel';
-        trigger.setAttribute('aria-label', 'Match Intel: what went on the Throw pile, and match facts');
-      }
-    }
-    trigger.setAttribute('aria-expanded', 'false');
-    return trigger;
-  };
-
   return {
     open,
-    lend,
     update({ blocked: nextBlocked }: { blocked: boolean }) {
       blocked = nextBlocked;
       const hasTip = !firstTip.hidden;
       const hasCoach = !coach.hidden;
       // Smart cockpit keeps this physical control in place even when help is unavailable.
       trigger.hidden = false;
-      trigger.disabled = blocked || (!loan && !hooks.onBulb && !hasTip && !hasCoach);
+      trigger.disabled = blocked || (!hooks.onBulb && !hasTip && !hasCoach);
       slot.closest<HTMLElement>('#futa04-information-rail')?.setAttribute('data-help', trigger.hidden ? 'off' : 'on');
       if (dialog.hidden) kind = hasCoach ? 'coach' : 'tip';
       const tipTitle = document.getElementById('first-tip-title')?.textContent?.trim() || 'Game help';
       const progress = document.getElementById('coach-step');
       const step = progress?.textContent?.trim().replace(/^Tip\s+/i, '') || '';
       if (step && progress) progress.textContent = `Tip ${step}`;
-      if (loan) {
-        trigger.title = 'PACT';
-        trigger.setAttribute('aria-label', loan.label());
-      } else if (hooks.onBulb) {
+      if (hooks.onBulb) {
         trigger.title = 'Match Intel';
         trigger.setAttribute('aria-label','Match Intel: what went on the Throw pile, and match facts');
       } else if (hasTip && !hasCoach) {

@@ -7,7 +7,6 @@
 // score and whose turn it is stay on the cockpit's LED (its resting face is the score; GROW! / DRAW! /
 // WAIT says the turn), so the window carries what the LED cannot:
 //
-//   PACT    the three powers on the table and your own (a PACT match only)
 //   CHAT    the match's private chat (an online duel only)
 //   PLANET  the world, opened on your land (a build with the Planet)
 //   WORLD   the global chat (a build with the Planet)
@@ -15,10 +14,10 @@
 // One pane shows at a time, chosen by a row of keys. Pure and import-free, so the app, the online
 // layer and the tests all read the same rules without a cycle.
 
-export type DeskPaneId = 'pact' | 'chat' | 'planet' | 'world';
+export type DeskPaneId = 'chat' | 'planet' | 'world';
 
 /** The keys' order, left to right: this match's own story first, then the world around it. */
-export const DESK_PANES: readonly DeskPaneId[] = ['pact', 'chat', 'planet', 'world'];
+export const DESK_PANES: readonly DeskPaneId[] = ['chat', 'planet', 'world'];
 
 /** What this match can show. */
 export type DeskOffer = Readonly<Record<DeskPaneId, boolean>>;
@@ -26,12 +25,11 @@ export type DeskOffer = Readonly<Record<DeskPaneId, boolean>>;
 export const deskPanes = (offer: DeskOffer): DeskPaneId[] => DESK_PANES.filter((id) => offer[id]);
 
 /**
- * The pane a match opens on. A PACT match opens on the table (it is what the match is about), an
- * online duel on its chat (the other player is a person); any other match opens where the player
+ * The pane a match opens on. An online
+ * duel opens on its chat (the other player is a person); any other match opens where the player
  * last left the window, else on the first pane it has.
  */
 export const openingPane = (panes: readonly DeskPaneId[], remembered: DeskPaneId | null): DeskPaneId | null => {
-  if (panes.includes('pact')) return 'pact';
   if (panes.includes('chat')) return 'chat';
   if (remembered && panes.includes(remembered)) return remembered;
   return panes[0] ?? null;

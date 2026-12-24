@@ -121,12 +121,10 @@ the browser suites `desktop-input(-ios)`, `match-chat`, `online-presence-journey
   window between the header and the cockpit, its edges on the cockpit's inner edges (the LED's left,
   the throw pile's right), 8 px under the header and 8 px above the draw piles at their biggest
   (the Draw step swells them upward) or anything the dock carries above them. Hidden where the band
-  is under 180 px. (PACT keeps nothing on the board since 2026-12-19: its key is the cockpit's bulb.)
-- Its keys are tabs (click, the arrow keys, Home / End): **PACT** in a PACT match (the table, always
-  on show, with CALL), **Match chat** in an online duel, **The Planet** (read-only, no drift, zero
-  frames at rest) and **Global chat**. It opens on this match's own pane (pacts, else the chat),
-  else on the pane the player last chose; a pane that arrives later (the pact is sealed after the
-  deal) only takes the window if the player has not picked one this match.
+  is under 180 px.
+- Its keys are tabs (click, the arrow keys, Home / End): **Match chat** in an online duel, **The Planet** (read-only, no drift, zero
+  frames at rest) and **Global chat**. It opens on this match's own pane (the chat in a duel),
+  else on the pane the player last chose; a pane that arrives later only takes the window if the player has not picked one this match.
 - One glass (owner, same day: "not too many frames or contours, dark glass view, across the game the
   same language visually -- everything aligned"): the Planet window's dark, its 15 px corner and one
   soft shadow; no contour, no divider, no blur of its own; one 12 px gutter for every pane and one

@@ -32,11 +32,8 @@ import { setCampaignSkins, setPracticeOpponent } from '../ui/skinChoice.js';
 import type { Sound } from '../ui/sound.js';
 import { $, freshCoach, HUMAN } from './shared.js';
 import type { CoachProgress } from './shared.js';
-import type { PactMode } from '../pact-mode/index.js';
 
 export type SessionHooks = {
-  /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
-  readonly pact: PactMode | null;
   readonly applyLayout: () => void;
   readonly blitz: BlitzPractice | null;
   bloomPick: number[];
@@ -177,9 +174,6 @@ export function mountSession(app: SessionHooks) {
     app.outcomeLight?.reset();
     // EXPERIMENTAL Blitz: a new match (or a resume) starts its clock clean; a non-Blitz match hides it.
     app.blitz?.beginMatch();
-    // PACT (/test only): is this session the PACT match that was asked for? (a resume missing its
-    // picks holds the bot here until they are made)
-    app.pact?.sessionBegun(state.seed);
     scheduleBot();
   }
 

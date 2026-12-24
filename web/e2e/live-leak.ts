@@ -76,21 +76,18 @@ const openWithSkins = async (path: string): Promise<{ page: Page; skinned: numbe
 };
 
 try {
-  for (const query of ['', '?experimental', '?experimental=poker', '?pactseed=7']) {
+  for (const query of ['', '?experimental', '?experimental=poker']) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await page.goto(`${served.url}${query}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!(window as unknown as { __severgrow?: { ready?: () => boolean } }).__severgrow?.ready?.(), undefined, { timeout: 60_000 });
     await page.waitForTimeout(1200);
     check((await page.locator('#menu-experimental, #experimental [data-mode]').count()) === 0, `live${query ? ` ${query}` : ''}: no Experimental key or mode`);
-    // PACT stays on /test/ until the owner says otherwise (PACT_LIVE in web/src/test-route.ts).
-    check((await page.locator('#menu-pact, #pact-window, .pact-face').count()) === 0, `live${query ? ` ${query}` : ''}: no PACT key or plates`);
     await page.close();
   }
 
   const live = await openWithSkins('');
   check(live.skinned >= 30, 'live: a stored skin choice paints the skinned board (skins are live)', `${live.skinned} skinned of ${live.pictures} pictures`);
   check((await live.page.locator('#menu-experimental, #experimental [data-mode]').count()) === 0, 'live: still no Experimental key for a signed-in player in a match');
-  check((await live.page.locator('#menu-pact, #pact-window, .pact-face').count()) === 0, 'live: no PACT key or plates for a player past level 20, in a match');
   await live.page.close();
 
   const test = await openWithSkins('test/');

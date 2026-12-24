@@ -57,7 +57,6 @@ import { skinPickerVisible } from '../ui/skinChoice.js';
 import type { Sound } from '../ui/sound.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { OnlineLobbyCtl } from './shared.js';
-import type { PactMode } from '../pact-mode/index.js';
 
 /** The finish card's exit sink: 6px, the ceiling the owner's motion brief allows for a leaving window. */
 const MOTION_SINK = 6;
@@ -69,8 +68,6 @@ export type FinishHooks = {
   readonly stampWin: (board: HTMLElement, cells: HarvestFigure['cells']) => void;
   /** The real board over the diagram (win-scene/final-board.ts, test-only): true when it takes the place. */
   readonly finalLand: { wear(host: HTMLElement): boolean; clear(host: HTMLElement): void };
-  /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
-  readonly pact: PactMode | null;
   readonly achievementToasts: AchievementToastController | null;
   readonly animLog: (ev: string, data?: Record<string, number | string | boolean>) => void;
   readonly blitzMatch: boolean;
@@ -917,8 +914,7 @@ export function mountFinish(app: FinishHooks) {
     const wasHidden = !!go.hidden;
     const ready = !!st && st.phase === 'GAME_OVER' && !!st.result && !app.gameOverDismissed && !$('game').hidden;
     const moving = ready && busy() && !app.settings.reduceMotion;
-    // PACT (/test only): a word at the table finishes first; the card waits for it
-    const show = ready && !busy() && !app.pact?.holdsFinish() && plateMayCover(ready, moving);
+    const show = ready && !busy() && plateMayCover(ready, moving);
     if (go.hidden === !show) {
       if (!show) document.body.classList.remove('result');
       return;
@@ -989,7 +985,7 @@ export function mountFinish(app: FinishHooks) {
       $('go-sub').hidden = note === '';
     } else {
       // A practice match: which difficulty it was — never the internal opponent level (owner).
-      $('go-sub').textContent = app.pact?.active() ? app.pact.endLine() : RESULT.practice(currentMatchLabel());
+      $('go-sub').textContent = RESULT.practice(currentMatchLabel());
       $('go-sub').hidden = false;
     }
     // What this level was teaching, said back to the player once they have won it: the "you did it,
@@ -1061,8 +1057,8 @@ export function mountFinish(app: FinishHooks) {
     }
     setGoExtra('go-cut', !!app.session?.biggestCut);
     // Every offline match — practice, campaign and a tutorial replay — can be watched back from its
-    // own log in memory (a PACT match's log starts again at each power, so it has none). There is no stored list offline (owner's decision, 2026-10-25).
-    setReplayAvailable(!!app.session && app.session.log.length > 0 && !app.blitzMatch && !app.pact?.active(), !!taughtEarly && !planetCard);
+    // own log in memory. There is no stored list offline (owner's decision, 2026-10-25).
+    setReplayAvailable(!!app.session && app.session.log.length > 0 && !app.blitzMatch, !!taughtEarly && !planetCard);
     $('go-share').textContent = RESULT.share;
     $('go-reason').textContent = taught ? '' : resultReason(r, HUMAN);
     const tip = taught ? null : (lossTip({ result: r, viewer: HUMAN, history: st.history ?? [], board: st.board, terrain: st.terrain })?.text ?? null);

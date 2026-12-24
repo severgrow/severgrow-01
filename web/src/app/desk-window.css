@@ -11,7 +11,7 @@
      for decoration).
    - ONE GUTTER: --dw-gutter is the inset of everything. The first key sits that far from the top and
      the left edge (a square corner), the small line ends that far from the right, and every pane puts
-     its words on the same line (the PACT columns, both chats, the Planet's title and tile line). The
+     its words on the same line (both chats, the Planet's title and tile line). The
      window's own edges are the cockpit's inner edges below (the LED's left, the throw pile's right).
    - THE KEYS: the cockpit's own hardware keys (#111312, radius 12, the supplied frame, ivory ink), a
      step smaller than the cockpit's so the instrument below stays the first thing the eye reads. The

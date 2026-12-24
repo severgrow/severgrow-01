@@ -256,11 +256,6 @@ jobs:
           # switch, a real section written in a worker, the hidden page, off and on, remembered.
           - { suite: music, artifact: futa04 }
           - { suite: music-ios, artifact: futa04 }
-          # PACT on /test/ (2026-12-18): the key locked until lesson 10, pick, gold, plates at every
-          # size, two full matches against the bot (Call It right and wrong, punch, break, reload,
-          # Strangle, Reduce motion, reveal). -ios is WebKit at phone sizes.
-          - { suite: pact-mode, artifact: futa05-sphere }
-          - { suite: pact-mode-ios, artifact: futa05-sphere }
           # The board with depth on /test/ (owner, 2026-12-22): thick tiles, sculpted rocks, standing
           # homes; every top exactly where the flat board has it, and no trace at the live address.
           - { suite: depth-board, artifact: futa05-sphere }

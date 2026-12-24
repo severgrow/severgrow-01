@@ -564,8 +564,7 @@ export const mountGlassSurface = (onClose: () => void) => {
   }
   document.fonts?.addEventListener?.('loadingdone', stir);
   const stopLoop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; unrest(); };
-  /** A READING Intel sheet rises above the cockpit (player/reading-box.ts, the rule the PACT window
-   *  shares): the docked cockpit keeps about half the map visible while the Tips/Rules copy is read;
+  /** A READING Intel sheet rises above the cockpit (player/reading-box.ts): the docked cockpit keeps about half the map visible while the Tips/Rules copy is read;
    *  the one-line guidance bulb never grows (it is not a reading surface). */
   const placeIntel = () => {
     clearTutorialReserve();

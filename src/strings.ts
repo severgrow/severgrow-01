@@ -2099,7 +2099,7 @@ export const MATCH_CHAT = {
 };
 
 /**
- * THE DESK WINDOW (owner, 2026-12-18): on a computer, one window above the cockpit holds the pacts,
+ * THE DESK WINDOW (owner, 2026-12-18): on a computer, one window above the cockpit holds
  * the match chat, the Planet and the global chat (web/src/app/desk-window.ts). Each key's name is
  * what its tooltip says.
  */
@@ -2115,7 +2115,6 @@ export const HAND_WORDS = Object.freeze({
 export const DESK = Object.freeze({
   window: 'Match window',
   keys: 'Show in the window',
-  pact: 'PACT',
   chat: 'Match chat',
   planet: 'The Planet',
   world: 'Global chat',

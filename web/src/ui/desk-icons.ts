@@ -1,10 +1,9 @@
 import type { DeskPaneId } from '../logic/desk-window-plan.js';
 
-/** The keys' marks: line icons in the key's own ink on the game's 24-unit grid. PACT is the sealed
- *  plate's own seal; CHAT the cockpit chat key's bubble; the PLANET a sphere and its ring; WORLD
+/** The keys' marks: line icons in the key's own ink on the game's 24-unit grid. CHAT is the
+ *   cockpit chat key's bubble; the PLANET a sphere and its ring; WORLD
  *  two voices. */
 const ICON: Record<DeskPaneId, string> = {
-  pact: '<circle cx="12" cy="12" r="7.6"/><path d="M12 7.2 16.8 12 12 16.8 7.2 12Z"/><circle cx="12" cy="12" r="1.2"/>',
   chat: '<path d="M5 5h14v11H10l-5 4V5Z"/><path d="M8 9h8M8 12h5"/>',
   // A planet at a glance: a sphere and its ring, the ring passing behind it (owner, 2026-12-22, of the
   // hex-seamed ball before it: "looks like football not planet lol").

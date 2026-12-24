@@ -8,7 +8,7 @@
 // language: the same dark glass and soft shadow, radius 15, a row of the game's 44 px hardware keys,
 // and one pane at a time on a recessed screen:
 //
-//   [PACT] [CHAT] [PLANET] [WORLD]                       PRACTICE · HARD
+//   [CHAT] [PLANET] [WORLD]                       PRACTICE · HARD
 //   ╭──────────────────────────────────────────────────────────────────╮
 //   │                        the chosen pane                           │
 //   ╰──────────────────────────────────────────────────────────────────╯
@@ -67,13 +67,13 @@ export type DeskPaint = {
 export interface DeskWindow {
   /** The settled render's state (renderHud). */
   paint(p: DeskPaint): void;
-  /** Bring a pane forward (the PACT plate, the match chat's key): true when the window did. */
+  /** Bring a pane forward (the match chat's key): true when the window did. */
   show(id: DeskPaneId): boolean;
   /** The window is up and showing this pane. */
   showing(id: DeskPaneId): boolean;
 }
 
-const LABEL: Record<DeskPaneId, string> = { pact: DESK.pact, chat: DESK.chat, planet: DESK.planet, world: DESK.world };
+const LABEL: Record<DeskPaneId, string> = { chat: DESK.chat, planet: DESK.planet, world: DESK.world };
 
 /** Where the player last left the window (a per-device preference, like the music level). */
 const PANE_KEY = 'severgrow.desk.pane.v1';
@@ -224,13 +224,13 @@ export const mountDeskWindow = (hooks: DeskWindowHooks): DeskWindow => {
     return slot;
   };
 
-  /** The panes this match offers, asked on every paint: some arrive after the first one (PACT lays
-   *  its table after the deal, an online duel's chat opens once both players are in). Panes that stay
+  /** The panes this match offers, asked on every paint: some arrive after the first one (an
+   *  online duel's chat opens once both players are in). Panes that stay
    *  keep what they built; a pane that goes lets go; a new one only takes the window if the player
    *  has not picked a pane in this match yet (the opening rule), so nothing is ever yanked away. */
   const offerPanes = () => {
     const offer = hooks.panes();
-    const ids = deskPanes({ pact: !!offer.pact, chat: !!offer.chat, planet: !!offer.planet, world: !!offer.world });
+    const ids = deskPanes({ chat: !!offer.chat, planet: !!offer.planet, world: !!offer.world });
     if (ids.join(' ') === slots.map((s) => s.id).join(' ')) return;
     for (const s of slots) {
       if (ids.includes(s.id)) continue;

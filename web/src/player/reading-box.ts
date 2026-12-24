@@ -1,6 +1,4 @@
-// WHERE A READING WINDOW STANDS OVER THE COCKPIT. Match Intel (the bulb) has always opened here, and
-// the PACT window opens in the same place (owner, 2026-12-19: "a dark glass window that opens at the
-// bulb icon"): over the dock, 6px in from its sides, rising up to READING_LIFT above it so about half
+// WHERE A READING WINDOW STANDS OVER THE COCKPIT. Match Intel (the bulb) opens here: over the dock, 6px in from its sides, rising up to READING_LIFT above it so about half
 // the map stays in view while the words are read. Pure arithmetic (web/tests/reading-box.test.ts).
 import type { PlacedBox } from './clear-of-mark.js';
 

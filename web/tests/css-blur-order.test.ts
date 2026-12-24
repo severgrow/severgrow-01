@@ -1,6 +1,6 @@
 // A BLUR THAT SURVIVES THE BUILD (2026-12-19). The build's CSS minifier reads `-webkit-backdrop-filter`
 // written AFTER `backdrop-filter` in the same rule as a replacement of it, and keeps only the
-// prefixed line, which Chrome and Android ignore: the PACT window's dark glass reached Chromium with
+// prefixed line, which Chrome and Android ignore: a window's dark glass (PACT's, since removed) reached Chromium with
 // no blur at all (the cockpit showed through it sharp), and so did the lessons chapter menu. Written
 // the other way round (prefixed first, standard last) both lines reach the browser.
 // Stylesheets imported `?inline` (injected as text, not minified) are left out.
@@ -35,7 +35,7 @@ describe('backdrop blur reaches every browser (2026-12-19)', () => {
   it('finds the stylesheets (and leaves the inline one out)', () => {
     expect(sheets.length).toBeGreaterThan(10);
     expect([...inline].some((f) => f.endsWith('glass-surface.css'))).toBe(true);
-    expect(sheets.some((f) => f.endsWith('pact-mode.css'))).toBe(true);
+    expect(sheets.some((f) => f.endsWith('desk-window.css'))).toBe(true);
   });
   it('the check catches the order the minifier breaks', () => {
     expect(misordered('.a { backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }')).toEqual([1]);

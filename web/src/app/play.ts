@@ -71,11 +71,8 @@ import { clearWorthKeeping } from '../player/keep-progress.js';
 import { askOpen } from '../ui/one-ask.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { BotPlan, CoachProgress, DrawUi } from './shared.js';
-import type { PactMode } from '../pact-mode/index.js';
 
 export type PlayHooks = {
-  /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
-  readonly pact: PactMode | null;
   readonly armRevealWatchdog: (steps?: readonly Step[]) => void;
   readonly blitz: BlitzPractice | null;
   readonly blitzMatch: boolean;
@@ -251,8 +248,7 @@ export function mountPlay(app: PlayHooks) {
     return dealsRandomly(level) && state.seed !== level.seed ? { dealSeed: state.seed } : {};
   }
 
-  /** `said`: the log's words for a change no engine move made (a PACT power, web/src/pact-mode/). */
-  function afterPlay(p: Played, by: Player, advice: Advice | null, said: string | null = null) {
+  function afterPlay(p: Played, by: Player, advice: Advice | null) {
     syncTurnRim();
     const taught = by === HUMAN ? lessonActive() : null;
     if (taught) {
@@ -286,7 +282,7 @@ export function mountPlay(app: PlayHooks) {
       const {flavour: _flavour,...quiet}=displayEvent;
       displayEvent=quiet;
     }
-    app.log.unshift(said ?? describe(p.before, p.action, p.after, HUMAN));
+    app.log.unshift(describe(p.before, p.action, p.after, HUMAN));
     noteCampaignDealPlay(by, p.after);
     // The last turns of a game that can pay Seeds: wake the server now, so the finish card's Seeds land
     // at once instead of after a cold start (online/seed-settle.ts warmSeedServer). Once per game.
@@ -299,8 +295,7 @@ export function mountPlay(app: PlayHooks) {
     }
     if (p.after.phase === 'GAME_OVER' && p.after.result) {
       app.log.unshift(`${resultTitle(p.after.result, HUMAN)}. ${resultReason(p.after.result, HUMAN)}`);
-      // A PACT match (/test only) is its own mode: it never moves the record, streaks or the tier.
-      const counts = !app.pact?.active() && countsTowardRecord({
+      const counts = countsTowardRecord({
         watching: !!app.watching,
         tutorial: !!app.coach.tutorial,
         campaign: app.campaignLevel !== null,
@@ -775,13 +770,6 @@ export function mountPlay(app: PlayHooks) {
     void (async () => {
       await idle();
       if (my !== app.epoch || !app.session) return;
-      // PACT (/test only): the table finishes speaking, then the bot picks, guesses or uses its power
-      if (app.pact?.active()) {
-        try { await app.pact.beforeBotStep(); } catch { /* a word at the table never holds the match */ }
-        if (my !== app.epoch || !app.session) return;
-        // its power ended the match
-        if (app.session.state.phase === 'GAME_OVER') { app.botBusy = false; return render(); }
-      }
       const started = performance.now();
       app.thinking = true;
       if (IS_TEST) app.lab?.thinking(true);

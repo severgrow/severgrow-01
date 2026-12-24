@@ -1,6 +1,6 @@
 // THE DESK WINDOW ON THE PAGE (owner, 2026-12-18). The score plate is gone ("i dont love the score
 // board and your turn thing --- led display was supposed to do that") and one window takes the space
-// above the cockpit: the pacts, the match chat, the Planet, the global chat. Its pure rules are pinned
+// above the cockpit: the match chat, the Planet, the global chat. Its pure rules are pinned
 // in desk-window-plan.test.ts; these pin how the page keeps them (owner, same day: "not too many frames
 // or contours, dark glass view, across the game the same language visually -- everything aligned").
 // web/e2e/desktop-input.ts and web/e2e/match-chat.ts prove it in the built game.
@@ -52,14 +52,7 @@ describe('desk window: one glass', () => {
     expect(css).toMatch(/--dw-gutter: 12px;/);
     expect(css).toMatch(/--dw-label: 700 var\(--instrument-label-size, \.6875rem\)/);
     expect(css).toMatch(/\.dw-head \{[^}]*padding: 0 var\(--dw-gutter\);/);
-    // Every pane reads the same gutter and label: PACT, the match chat, the global chat, the Planet.
-    const pact = strip(read('../src/pact-mode/pact-mode.css'));
-    expect(pact).toMatch(/#pact-desk \{[^}]*padding: 0 var\(--dw-gutter, 12px\) var\(--dw-gutter, 12px\);/);
-    // A pact's words never leave one alone on its own line ("SURROUND HOME BY TURN / 5"). The pane is
-    // the phone's strip, larger (owner, 2026-12-23, the fresher PACT: one table, one look).
-    expect(pact).toMatch(/\.ps-does \{[^}]*text-wrap: balance;/);
-    const wide = pact.match(/@container pact-strip \(min-height: 220px\) \{([^]*?)\n\}/)?.[1] ?? '';
-    expect(wide).toMatch(/\.ps-does \{ font-size: 12px; \}/);
+    // Every pane reads the same gutter and label: the match chat, the global chat, the Planet.
     const chat = strip(read('../src/online/chat/chat.css'));
     expect(chat).toMatch(/\.match-chat\[data-desk='true'\] \.match-chat-head h2\{font:var\(--dw-label/);
     expect(chat).toMatch(/\.match-chat\[data-desk='true'\] \.match-chat-panel\{[^}]*backdrop-filter:none;/);
@@ -130,8 +123,7 @@ describe('desk window: how it behaves', () => {
   it('keeps out of the way of the draw piles at their biggest and of anything carried above the cockpit', () => {
     expect(ts).toMatch(/--draw-pile-scale/);
     expect(ts).toMatch(/pile\.offsetHeight \* scale \* 1\.035/);
-    // Owner, 2026-12-19: PACT left the board for its own window, so the plates' rail (once listed
-    // here) is gone; what the dock carries above the box is still cleared.
+    // What the dock carries above the box is still cleared.
     expect(ts).toContain("const above = [...(document.getElementById('dock')?.children ?? [])];");
     expect(ts).toMatch(/c\.bottom <= r\.top \+ 1\) bottom = Math\.min\(bottom, c\.top\)/);
   });

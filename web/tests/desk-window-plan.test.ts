@@ -1,17 +1,17 @@
 // THE DESK WINDOW (owner, 2026-12-18): on a computer the score plate goes (the LED already shows the
-// score and the turn) and one window takes the space above the cockpit: the pacts in a PACT match, the
+// score and the turn) and one window takes the space above the cockpit: the
 // match chat in an online duel, the Planet and the global chat. These are its pure rules.
 import { describe, expect, it } from 'vitest';
 import {
   DESK_GAP, DESK_MIN_HEIGHT, DESK_MIN_WIDTH, DESK_PANES, deskKicker, deskPanes, deskWindowBox, openingPane, rememberedPane,
 } from '../src/logic/desk-window-plan';
 
-const none = { pact: false, chat: false, planet: false, world: false };
+const none = { chat: false, planet: false, world: false };
 
 describe('desk window: which panes a match has', () => {
   it('keeps one order: this match first, then the world around it', () => {
-    expect(DESK_PANES).toEqual(['pact', 'chat', 'planet', 'world']);
-    expect(deskPanes({ pact: true, chat: true, planet: true, world: true })).toEqual(['pact', 'chat', 'planet', 'world']);
+    expect(DESK_PANES).toEqual(['chat', 'planet', 'world']);
+    expect(deskPanes({ chat: true, planet: true, world: true })).toEqual(['chat', 'planet', 'world']);
     expect(deskPanes({ ...none, world: true, planet: true })).toEqual(['planet', 'world']);
   });
 
@@ -20,18 +20,13 @@ describe('desk window: which panes a match has', () => {
     expect(openingPane([], 'planet')).toBeNull();
   });
 
-  it('a practice match shows the Planet and the global chat; a duel adds its chat; a PACT match its table', () => {
+  it('a practice match shows the Planet and the global chat; a duel adds its chat', () => {
     expect(deskPanes({ ...none, planet: true, world: true })).toEqual(['planet', 'world']);
     expect(deskPanes({ ...none, chat: true, planet: true, world: true })).toEqual(['chat', 'planet', 'world']);
-    expect(deskPanes({ ...none, pact: true, planet: true, world: true })).toEqual(['pact', 'planet', 'world']);
   });
 });
 
 describe('desk window: the pane a match opens on', () => {
-  it('a PACT match opens on the table, whatever was chosen before', () => {
-    expect(openingPane(['pact', 'planet', 'world'], 'world')).toBe('pact');
-  });
-
   it('a duel opens on its chat', () => {
     expect(openingPane(['chat', 'planet', 'world'], 'planet')).toBe('chat');
   });
@@ -39,8 +34,8 @@ describe('desk window: the pane a match opens on', () => {
   it('any other match opens where the player left the window, else on its first pane', () => {
     expect(openingPane(['planet', 'world'], 'world')).toBe('world');
     expect(openingPane(['planet', 'world'], null)).toBe('planet');
-    // a remembered pane this match does not have (the table, after a PACT match) is passed over
-    expect(openingPane(['planet', 'world'], 'pact')).toBe('planet');
+    // a remembered pane this match does not have (a duel's chat) is passed over
+    expect(openingPane(['planet', 'world'], 'chat')).toBe('planet');
   });
 
   it('reads back only a known pane from storage', () => {

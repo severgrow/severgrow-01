@@ -211,9 +211,6 @@ import { mountDeskMouse } from './app/desk-mouse.js';
 import { mountDeskSettings } from './app/desk-settings.js';
 import { mountDeskWindow, type DeskPaneMount } from './app/desk-window.js';
 import type { DeskPaneId } from './logic/desk-window-plan.js';
-import { PACT_UNLOCK_LEVEL, mountPactMode } from './pact-mode/index.js';
-import type { PactMode } from './pact-mode/index.js';
-import { isCompleted } from '../../src/campaign/progress.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -300,8 +297,6 @@ const { revealWaitNotice } = mountRevealGate({ caption: (...a) => caption(...a) 
 
 
 let session: Session | null = null;
-/** PACT (/test only, web/src/pact-mode/): its doorway, or null off the /test route. Mounted below. */
-let pact: PactMode | null = null;
 let coach: CoachProgress = freshCoach();
 let glassSurface: GlassSurface | null = null;
 let tutorialGate: TutorialGate | null = null;
@@ -493,7 +488,7 @@ const save = () => {
 
 // ---------- the look (app/look.ts) ----------
 
-const { applyTheme, drawGround, showSplash } = mountLook({
+const { applyTheme, showSplash } = mountLook({
   board, branding, look, render: () => render(), sound, theme,
   get lastAmbBoard() { return lastAmbBoard; }, set lastAmbBoard(v) { lastAmbBoard = v; },
   get lastBoard() { return lastBoard; }, set lastBoard(v) { lastBoard = v; },
@@ -636,7 +631,6 @@ let lab: {
 let camera: ReturnType<typeof import('./player/camera.js').installCamera> | null = null;
 // ---------- a match's session: beginSession, the deal, the slim header, the pause read-out (app/session.ts) ----------
 const { randomSeed, beginSession, dealIn, REPLAY_BUTTON, fillMenuStatus } = mountSession({
-  get pact() { return pact; },
   board, hiddenCards, look, motion, scheduleBot: () => scheduleBot(), sheet, showScreen, sound, theme, timeScale,
   applyLayout: () => applyLayout(),
   hideLessonPlate: () => hideLessonPlate(),
@@ -848,8 +842,7 @@ const {
   get tutorialTransitionPending() { return tutorialTransitionPending; }, set tutorialTransitionPending(v) { tutorialTransitionPending = v; },
 });
 // ---------- continuing a saved match: continueCampaignMatch, continueGame (app/continue-game.ts) ----------
-const { continueCampaignMatch, continueGame, continueClassic, savedClassic } = mountContinueGame({
-  get pact() { return pact; },
+const { continueCampaignMatch, continueGame } = mountContinueGame({
   advanceTutorialChapter, beginSession, campaignResume, randomSeed, startCampaignLevel, startGame,
   TRAINING_REWARD_TICKET_KEY, TUTORIAL_VERSION,
   startLessonStage: () => startLessonStage(),
@@ -897,7 +890,6 @@ const {
   currentAdvice, prefetchAdvice, rememberRemoved, afterPlay, drainInstallInvite, guidanceOwnsThisPosition, humanPlay,
   paintOnlineHudFromSession, posKey, scheduleBot, currentMatchLabel,
 } = mountPlay({
-  get pact() { return pact; },
   board, caption, displaySteps, hiddenCards, noteActivity, noteInstallFinished,
   outcomeSteps, pill, refillTicketShelf, removedTiles, revealWaitNotice, save, settleSeedsForCard: (...a) => settleSeedsForCard(...a),
   sound, syncAccountLevel: (...a) => syncAccountLevel(...a), syncTurnRim, timeScale, tutorialAfterPlay, writeDifficultyStep,
@@ -1240,7 +1232,7 @@ let finalShown = false;
 
 let scoreUnsub: (() => void) | null = null;
 // THE DESK WINDOW (app/desk-window.ts, owner 2026-12-18): on a laptop or monitor, one window above
-// the cockpit holds the pacts, the match chat, the Planet and the global chat; the score and the turn
+// the cockpit holds the match chat, the Planet and the global chat; the score and the turn
 // stay on the cockpit's LED. The product channels only. Its panes are asked for once per match, and
 // each pane is its own feature's.
 const deskWindow = FEATURES.slimHeader ? mountDeskWindow({
@@ -1255,7 +1247,6 @@ let activeMatchChat: ReturnType<typeof mountMatchChat> | null = null;
 function deskPanesForMatch(): Partial<Record<DeskPaneId, DeskPaneMount | null>> {
   const lobby = onlineLobbyCtl;
   return {
-    pact: pact?.laid() ? (host) => pact?.deskPane(host) ?? null : null,
     chat: activeMatchChat ? (host) => activeMatchChat?.deskPane(host) ?? null : null,
     planet: lobby?.mountDeskPlanet ? (host) => lobby.mountDeskPlanet?.(host, () => campaignLevel?.number ?? null) ?? null : null,
     world: lobby?.mountDeskWorld ? (host) => lobby.mountDeskWorld?.(host) ?? null : null,
@@ -1265,7 +1256,6 @@ function deskPanesForMatch(): Partial<Record<DeskPaneId, DeskPaneMount | null>> 
 const {
   armRevealWatchdog, disarmRevealWatchdog, injectStall, playStep, setRace, showBreakdown, countScores,
 } = mountStepPlayer({
-  get pact() { return pact; },
   readable,
   animLog, announceTurn, anticipate, banner, beatHome, bloomTuneNow,
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
@@ -1317,7 +1307,6 @@ const {
   BLOOM_LIFT_WEIGHT, REPLAY_TIP, canReplayLastTurn, noReplayTip, render, tutorialFreePlayActive,
   freeTurnGuideNow, guidanceOff, onboardingActive, hideOnboardingWindow, theirHomeState,
 } = mountRender({
-  get pact() { return pact; },
   autoAdvance, board, checkOverlap, clearFreePlayBulbNudge, currentAdvice, prefetchAdvice, drawCombo: () => drawCombo(), feedCamera,
   renderCoach: (...a) => renderCoach(...a), renderCosts, renderHand: (...a) => renderHand(...a), renderPiles: (...a) => { renderPiles(...a); heldTap.settle(); }, syncFreePlayBulbNudge, syncTurnRim,
   syncTutorialChrome, timeScale,
@@ -1372,7 +1361,6 @@ const {
   bloomsShown, canRepeatLesson, discardEndsTurn, LESSON_REPEAT_LABEL, lessonCtx, paintLessonRepeatCue,
   openHowToReference, toggleLessonRepeat,
 } = mountLessons({
-  get pact() { return pact; },
   deskWindow,
   banner, board, busy, currentAdvice, currentMatchLabel, guidanceOff, hideOnboardingWindow,
   motionOn, myTurn, noteFreePlayBulbInteraction, onboardingActive, render, renderHand: (...a) => renderHand(...a),
@@ -1584,7 +1572,6 @@ const {
   hideGameOver, prefetchFinishBalance, renderGameOver, rememberBalance, paintGoSeeds, setGoExtrasOpen,
   openFinishResult, closeFinishResult, openReplayForFinish, openPastReplay,
 } = mountFinish({
-  get pact() { return pact; },
   animLog, board, busy, caption, currentMatchLabel, fastForward, flourish, lessonActive, look,
   sceneUp: () => winScene.up(),
   motionOn, noteActivity, noteInstallFinished, PLATE_SCALE, presentResult, render, sound, syncVeil, theme,
@@ -1744,32 +1731,6 @@ const { clearLessonSaveNotice, tearDownOnlineDuel, onlineEntryIntent } = mountMe
   get tutorialReplay() { return tutorialReplay; },
 });
 
-// ---------- PACT (/test only): the PLAY key and the mode's doorway (web/src/pact-mode/) ----------
-pact = mountPactMode({
-  sound,
-  session: () => session,
-  soundOn: () => settings.sound,
-  reduceMotion: () => !motionOn(),
-  led: (e) => smartCockpit?.event(e),
-  busy: () => busy(),
-  idle: () => idle(),
-  render: () => render(),
-  save: () => save(),
-  played: (p, by, said) => afterPlay(p, by, null, said),
-  groundChanged: () => drawGround(),
-  replan: () => { botPlan = null; },
-  scheduleBot: () => scheduleBot(),
-  setPregameHold: (on) => { pregameHold = on; },
-  cockpitKey: () => futa04Help,
-  deskTable: () => deskWindow?.show('pact') ?? false,
-  startGame: (seed, level) => startGame(seed, level),
-  randomSeed,
-  closePlayMenu: () => closePlayMenu(),
-  unlocked: () => isCompleted(campaignProgress, PACT_UNLOCK_LEVEL),
-  savedMatch: () => savedClassic(),
-  resumeMatch: () => continueClassic(),
-});
-
 // ---------- the match's keys: drag layer, tools, finish card, coach, Settings, keyboard (app/match-keys.ts) ----------
 
 mountMatchKeys({
@@ -1782,7 +1743,6 @@ mountMatchKeys({
   trySkipBloomToThrow, undoMove,
   get blitz() { return blitz; },
   get blitzMatch() { return blitzMatch; },
-  get pact() { return pact; },
   get bloomMenu() { return bloomMenu; }, set bloomMenu(v) { bloomMenu = v; },
   get bloomPick(): readonly number[] { return bloomPick; },
   get campaignLevel() { return campaignLevel; },
@@ -1912,7 +1872,6 @@ let appReady = false;
 mountTestHook({
   afterPlay, animMarks, beginBloomKind, board, busy, exitTutorial, injectStall, lessonActive,
   lessonStageActive, paintGoSeeds, particles, render, renderCosts, sound, tutorialNext,
-  get pact() { return pact; },
   get appReady() { return appReady; },
   get blitz() { return blitz; },
   get blitzMap() { return blitzMap; },

@@ -35,11 +35,8 @@ import type { BoardView } from '../ui/board.js';
 import { setData, setStyle } from '../ui/dom-update.js';
 import { $, BOT, HUMAN } from './shared.js';
 import type { CoachProgress, DrawUi } from './shared.js';
-import type { PactMode } from '../pact-mode/index.js';
 
 export type RenderHooks = {
-  /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
-  readonly pact: PactMode | null;
   readonly alignDrawPiles: () => void;
   readonly applyLayout: () => void;
   readonly autoAdvance: () => void;
@@ -293,8 +290,6 @@ export function mountRender(app: RenderHooks) {
     // advice for it is asked of the bot's worker now, so the hand-over finds it ready (app/play.ts).
     if (busy()) prefetchAdvice();
     setStyle(document.documentElement,'--anim',String(timeScale()));
-    // PACT (/test only): the table follows the match (is it time to pick?)
-    app.pact?.sync();
     renderHud();
     const combo = drawCombo();
     if (!combo && (app.draw.shape.length || app.draw.desk.phase === 'live' || app.draw.msg)) app.draw = { ...app.DRAW0 };

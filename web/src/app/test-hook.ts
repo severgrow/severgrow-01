@@ -78,7 +78,6 @@ export type TestHookHooks = {
   readonly session: Session | null;
   readonly settings: Settings;
   readonly smartCockpit: ReturnType<typeof import('../player/smart-cockpit.js').mountSmartCockpit> | null;
-  readonly pact: import('../pact-mode/index.js').PactMode | null;
   readonly sound: Sound;
   stallRelease: (() => void) | null;
   readonly tutorialGate: TutorialGate | null;
@@ -141,8 +140,6 @@ export function mountTestHook(app: TestHookHooks) {
       ...app.blitz.status(),
     } : null),
     busy: () => busy(),
-    /** PACT (/test only), read-only: the plates as shown; null outside a PACT match. */
-    pact: () => app.pact?.snapshot() ?? null,
     /** tests only: repaint the cockpit from the current step (no game input, no state change) */
     cockpitSync: () => app.smartCockpit?.sync(),
     /** Read-only sound diagnostics: the pre-rendered bank's size and the last cues played. */

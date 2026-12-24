@@ -60,7 +60,6 @@ import type { Moment } from './anim-player.js';
 import { $, BOT, HUMAN } from './shared.js';
 import type { BotPlan } from './shared.js';
 import type { ReadableMoves } from '../readable/board-cues.js';
-import type { PactMode } from '../pact-mode/index.js';
 
 /** Sequential grow: gap after each tile's land beat (legacy wave uses this as distance step). */
 const BLOOM_STAGGER_MS = 80;
@@ -77,8 +76,6 @@ const TURN_HANDOVER_MS = 260;
 const OPP_DRAW_MS = 200;
 
 export type StepPlayerHooks = {
-  /** PACT (/test only, web/src/pact-mode/): null off the /test route. */
-  readonly pact: PactMode | null;
   /** Readable moves (/test only, web/src/readable/): null everywhere else. */
   readonly readable: ReadableMoves | null;
   readonly animLog: (ev: string, data?: Record<string, number | string | boolean>) => void;
