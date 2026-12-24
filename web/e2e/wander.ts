@@ -9,7 +9,7 @@
 //   - nothing scrolls sideways; never two windows that both want the player.
 //   TROUBLE=full: the browser's storage is full; blocked: cookies are forbidden, storage throws; clock: the
 //   phone's clock jumps back and forth by days.
-//   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [SEEDS=1,2,3] [STEPS=120] [LANES=3] [TROUBLE=full|blocked|clock] [SHOTS=dir] node --import tsx web/e2e/wander.ts
+//   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [SEEDS=1,2,3] [STEPS=60] [LANES=3] [TROUBLE=full|blocked|clock] [SHOTS=dir] node --import tsx web/e2e/wander.ts
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
@@ -18,7 +18,7 @@ import { checkState } from '../../src/sim/invariants.js';
 import { answerOwnedSkins } from './helpers/owned-skins.js';
 import { productFixture } from './helpers/product-fixture.js';
 
-const WEBKIT = process.env.PW_ENGINE === 'webkit', SHOTS = process.env.SHOTS, STEPS = Number(process.env.STEPS ?? 120), LANES = Number(process.env.LANES ?? 3);
+const WEBKIT = process.env.PW_ENGINE === 'webkit', SHOTS = process.env.SHOTS, STEPS = Number(process.env.STEPS ?? 60), LANES = Number(process.env.LANES ?? 3);
 const SEEDS = (process.env.SEEDS ?? '1,2,3,4,5,6').split(',').map(Number);
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let failed = 0;

@@ -92,6 +92,19 @@ inside a Play Store app needs Google's own payments either way, so Capacitor for
 9. **Store listing:** privacy labels (what PRIVACY already says), age rating 13+, screenshots (the
    Content Studio can make them), review notes explaining chat moderation.
 
+## Where the apps stand (2026-12-24)
+
+Built and opened automatically by GitHub on an Android 15 emulator and an iPhone Simulator. Found and
+fixed on the way, all by the checks: Share and Save did nothing on Android (no share sheet in its page:
+`web/src/platform/shell-share.ts`); "Save Image" would have closed the iPhone app (a missing sentence in
+`Info.plist`); Android throwing the page away closed the app (`MainActivity.java` opens the game again).
+
+Only the owner can do: the two developer accounts; a try on real phones; and the server secret
+`CORS_ORIGINS`, which on 2026-12-24 did NOT yet list `capacitor://localhost` and `https://localhost`
+(read-only check of the live server): until then the apps play offline but cannot go online. After the
+accounts exist: signing, invite links that open the app (they need the Apple team id and the Play signing
+fingerprint), and the store pages (`docs/STORE-LISTING.md`).
+
 ## Updates
 
 The game's files ship inside the app, so a change reaches app players when a new app version is
