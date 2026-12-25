@@ -29,7 +29,12 @@ export type Mode = {
   /** The middle sleeps until this many turns (both players together) are over; until then nothing counts. */
   wake?: number;
   map?: 'heart' | 'edge' | 'rim' | 'wings';
+  // ---- src/sim/twists.ts: what a twist is worth on a board, what it forbids, and what it does to a move's outcome ----
+  term?: (board: Board, me: Player, turn: number) => number;
+  allowed?: (v: View, a: Action) => boolean;
+  mend?: (before: Board, after: Record<string, Tile | null>, a: Action) => Record<string, Tile | null>;
 };
+const plays = (m: Mode) => !!(m.hold || m.sides || m.term || m.allowed || m.mend);
 export const MODES: Record<string, Mode> = {
   plain: {},
   hold2: { hold: 2 },
@@ -107,6 +112,7 @@ const worth = (m: Mode, board: Board, held: Held, me: Player, w: number, turn: n
     const pull = (n: number) => w * 8 * (n / m.sides!) ** 2;
     return pull(mine) - pull(theirs);
   }
+  if (m.term) return w * m.term(board, me, turn);
   if (!m.hold) return 0;
   const owner = board[MIDDLE]?.owner;
   const beside = (p: Player) => Math.min(2, RING.filter((k) => board[k]?.owner === p).length);
@@ -120,7 +126,7 @@ const worth = (m: Mode, board: Board, held: Held, me: Player, w: number, turn: n
   return left <= 1 && !nextAsleep ? -300 : -w * (12 / (Math.max(1, left) - 0.5) + firm);
 };
 
-const boardMove = (a: Action): a is Extract<Action, { t: 'Bloom' | 'Sprout' | 'PlayFruit' | 'MegaBomb' }> => a.t === 'Bloom' || a.t === 'Sprout' || a.t === 'PlayFruit' || a.t === 'MegaBomb';
+export const boardMove = (a: Action): a is Extract<Action, { t: 'Bloom' | 'Sprout' | 'PlayFruit' | 'MegaBomb' }> => a.t === 'Bloom' || a.t === 'Sprout' || a.t === 'PlayFruit' || a.t === 'MegaBomb';
 const cardsOf = (a: Action): number[] => (a.t === 'Bloom' || a.t === 'MegaBomb' ? a.cards : a.t === 'Sprout' || a.t === 'PlayFruit' ? [a.card] : []);
 const goalCells = (m: Mode): readonly string[] => (m.hold ? [MIDDLE, ...RING] : m.sides ? RING : []);
 
@@ -129,6 +135,7 @@ const tie = (v: View) => { const salt = (Math.imul(v.turnNumber, 7919) + v.hand.
 
 /** Blooms that touch the goal get into the short list too, whatever the quick look thinks of them. */
 const goalBlooms = (m: Mode, v: View, n: number): Action[] => {
+  if (!m.hold && !m.sides) return [];
   const cells = new Set(goalCells(m)), looks = lookBlooms(v), t = tie(v);
   const value = (hexes: readonly { q: number; r: number }[]) => hexes.reduce((s, h) => { const k = coordKey(h); return s + (k === MIDDLE ? 4 : cells.has(k) ? 1 : 0); }, 0);
   const near = looks.map((l, i) => ({ l, i, g: value(l.action.hexes) })).filter((x) => x.g > 0).sort((x, y) => y.g - x.g || t(x.i) - t(y.i)).slice(0, n);
@@ -138,8 +145,8 @@ const goalBlooms = (m: Mode, v: View, n: number): Action[] => {
 type Judged = { action: Action; score: number };
 const judge = (m: Mode, v: View, held: Held, w: number): Judged[] => {
   const c = LEVEL_CONFIGS[9], weights = { ...WEIGHTS, exposure: c.dangerWeight, pressure: c.pressureWeight };
-  const ranked = rankActions(v, { allowKnock: false, weights, strengthenTier: c.strengthenTier, fruitTier: c.fruitTier });
-  if (!m.hold && !m.sides) return ranked;
+  const every = rankActions(v, { allowKnock: false, weights, strengthenTier: c.strengthenTier, fruitTier: c.fruitTier }), ranked = m.allowed ? every.filter((x) => m.allowed!(v, x.action)) : every;
+  if (!plays(m)) return ranked;
   const before = worth(m, v.board, held, v.player, w, v.turnNumber), t = tie(v);
   const have = new Set(ranked.map((r) => JSON.stringify(r.action)));
   const all: Judged[] = [...ranked, ...goalBlooms(m, v, 6).filter((a) => !have.has(JSON.stringify(a))).map((action) => ({ action, score: 0 }))];
@@ -147,14 +154,16 @@ const judge = (m: Mode, v: View, held: Held, w: number): Judged[] => {
     if (!boardMove(r.action)) return { r, i };
     const sim = simulate(v, r.action);
     if (!sim) return { r, i };
-    const gain = worth(m, sim.board, held, v.player, w, v.turnNumber) - before;
+    const board = m.mend ? m.mend(v.board, sim.board, r.action) : sim.board, ctx = { config: v.config, terrain: v.terrain };
+    const mended = m.mend ? [v.player, other(v.player)].map((q) => score({ ...ctx, board }, q) - score({ ...ctx, board: sim.board }, q)) : [0, 0];
+    const gain = worth(m, board, held, v.player, w, v.turnNumber) - before + mended[0]! - mended[1]!;
     // A Bomb the level would keep, or a Bloom off its list, is judged in full when it changes the goal.
     const base = r.score < -100 || i >= ranked.length ? (gain > 0 || i >= ranked.length ? scoreBoardMove(v, r.action, weights).score - (r.action.t === 'PlayFruit' ? 2 : 0) : r.score) : r.score;
     return { r: { action: r.action, score: base + gain }, i };
   }).sort((x, y) => y.r.score - x.r.score || t(x.i) - t(y.i)).map((x) => x.r);
 };
 
-const moved = (v: View, a: Action, board: Record<string, Tile | null>): View => {
+export const moved = (v: View, a: Action, board: Record<string, Tile | null>): View => {
   const used = new Set(cardsOf(a)), ctx = { config: v.config, terrain: v.terrain, board };
   return { ...v, board, hand: v.hand.filter((c) => !used.has(c.id)), sproutsThisTurn: v.sproutsThisTurn + (a.t === 'Sprout' || a.t === 'PlayFruit' ? 1 : 0), score: score(ctx, v.player), opponentScore: score(ctx, other(v.player)), lastResolution: null };
 };
@@ -181,7 +190,7 @@ const reply = (m: Mode, after: View, held: Held, hand: Card[], w: number): numbe
 
 /** A sloppy player: this often it takes one of its next three moves instead of its best (--slip=0.85). */
 const SLIP = Number(process.argv.find((a) => a.startsWith('--slip='))?.slice(7) ?? 0.85);
-const slipped = (m: Mode, v: View, held: Held, w: number, seed: number): Action | null => {
+export const slipped = (m: Mode, v: View, held: Held, w: number, seed: number): Action | null => {
   const rng = mulberry32(seed ^ 0x51e9);
   if (v.phase !== 'ACT' || rng() >= SLIP) return null;
   const next = judge(m, v, held, w).filter((r) => r.score > -100).slice(1, 4);
@@ -190,7 +199,7 @@ const slipped = (m: Mode, v: View, held: Held, w: number, seed: number): Action 
 
 /** The bot's move. `w` = 0 plays level 9's game and never looks at the goal. */
 export const chooseGoalAction = (m: Mode, v: View, held: Held, w: number, seed: number): Action => {
-  if (v.phase !== 'ACT' || w === 0 || (!m.hold && !m.sides)) return chooseLevelAction(v, 9, seed);
+  if (v.phase !== 'ACT' || (w === 0 && !m.allowed && !m.mend) || !plays(m)) return chooseLevelAction(v, 9, seed);
   const c = LEVEL_CONFIGS[9], ranked = judge(m, v, held, w), top = ranked[0]!;
   if (ranked.length === 1 || top.score >= WEIGHTS.win / 2) return top.action;
   const rng = mulberry32(seed), seen = new Set([...v.hand, ...v.discard].map((x) => x.id)), pool = createCards(v.config).filter((x) => !seen.has(x.id));
