@@ -184,7 +184,7 @@ await page.evaluate(() => document.getElementById('menu-tutorial').click());
 const playing = await page.waitForFunction(() => !document.getElementById('game').hidden && !!window.__severgrow.state(), null, { timeout: 30_000 }).then(() => true, () => false);
 await pause(4000);
 const look = () => page.evaluate(() => {
-  const box = (s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null; };
+  const box = (s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? [r.left, r.top, r.right, r.bottom].map((n) => Math.round(n * 10) / 10) : null; };
   const inside = (b) => !!b && b[0] >= -1 && b[1] >= -1 && b[2] <= innerWidth + 1 && b[3] <= innerHeight + 1;
   const parts = { board: box('#board .planet-outline'), piles: box('#deck'), menu: box('#hud-menu') };
   return { wide: innerWidth > innerHeight, size: `${innerWidth}x${innerHeight}`, layout: document.documentElement.dataset.layout, kept: window.__kept, turn: window.__severgrow.state()?.turnNumber, parts, inside: Object.values(parts).every(inside) };
@@ -204,6 +204,10 @@ const barHeight = Number(/type=statusBars[^\n]*?frame=\[0,0\]\[\d+,(\d+)\]/.exec
 const onScreen = ([l, t, r, b]) => [l * geometry.dpr, t * geometry.dpr + barHeight, r * geometry.dpr, b * geometry.dpr + barHeight];
 const stones = async (box) => bareRows(screenOf(Buffer.from(await device.shell('screencap'))), onScreen(box));
 const tileWarnings = async () => Number((await device.shell('logcat -d | grep -c "tile memory limits"')).toString().trim());
+// The same place to a pixel, as web/e2e/rotation.ts has it. Whole numbers were compared until 2026-12-25: a pile at 248.5
+// read 248 before and 249 after, and the check was red with nothing moved.
+const same = (a, b) => !!a && !!b && JSON.stringify({ ...a, parts: 0 }) === JSON.stringify({ ...b, parts: 0 })
+  && Object.keys(a.parts).every((k) => a.parts[k] && b.parts[k] && a.parts[k].every((n, i) => Math.abs(n - b.parts[k][i]) <= 1));
 const upright = await seen();
 await device.screenshot({ path: `${out}/4-lesson.png` });
 {
@@ -225,7 +229,7 @@ await device.screenshot({ path: `${out}/6-lesson-back.png` });
 console.log('turned', JSON.stringify({ upright, onSide, back }));
 check('a lesson starts', playing && upright.inside, JSON.stringify(upright.parts));
 check('on its side: the sideways layout, everything in view, the same page', onSide.wide && onSide.layout === 'side' && onSide.inside && onSide.kept === 'same page', JSON.stringify(onSide));
-check('turned back: exactly what it was', JSON.stringify(back) === JSON.stringify(upright), JSON.stringify(back));
+check('turned back: exactly what it was', same(back, upright), JSON.stringify(back));
 
 // Out to the background and in again: the same page, the same game.
 await device.shell('input keyevent 3');
@@ -233,7 +237,7 @@ await pause(4000);
 await device.shell(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
 await pause(3000);
 const again = await seen().catch(() => null);
-check('back from the background it is where it was left', JSON.stringify(again) === JSON.stringify(upright), JSON.stringify(again));
+check('back from the background it is where it was left', same(again, upright), JSON.stringify(again));
 
 // Leave the lesson the way a player does: Back opens the match menu, its last key goes to the main menu.
 await page.evaluate(() => document.getElementById('hud-menu').click());

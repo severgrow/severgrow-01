@@ -3949,3 +3949,9 @@ step at CPU x4 (menu at rest 7,517 to 7,694 ms of task time in 8 s before, 7,519
 - Once (after) the Settings check, with no detail; not seen again in 18 runs.
 Measured again with the limit in (`performance-lifecycle`, /test/, 390, CPU x4): the settled Planet, 3,000 tiles and the resting board
 still ask for no frame and draw nothing.
+
+**On `/test/` with the limit in (ac8876df).** CI, Extra and Slow checks passed on the published branch, CI on the work branch, and Android on
+the published branch. Android on the work branch (159786743813) went through both rounds, board and share window in order, and was red
+over half a pixel: positions were rounded before they were compared (248 and 249). They are compared to a pixel now.
+**The Google lead above does not hold**: opening Google again cancels the first trip, so it cannot arrive twice that way. What could use the
+note up twice is the start-up rescue in `index.html` reloading a page that is just coming back from Google. Not seen, not changed.
