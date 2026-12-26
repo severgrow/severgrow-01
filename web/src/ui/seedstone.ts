@@ -3,6 +3,7 @@
 // rows 0-2 and charcoal 1-9 in rows 3-5. The source and cropped viewport stay in
 // SVG, so mobile uses one decoded image for all counters.
 import atlasUrl from '../assets/futasaku-stone-atlas.webp?url';
+import backUrl from '../assets/futasaku-stone-back.webp?url';
 import type { Player } from '../../../src/engine/index.js';
 import { el } from './geom.js';
 
@@ -35,7 +36,20 @@ export const seedStoneCrop = (owner: Player, strength: number) => {
   return { x: (x0+x1-size)/2, y, size, height: bottom - y, offsetY: y - top };
 };
 
+/** The back of a stone (Face Down): one picture for every number, so its shape gives nothing away. */
+export const STONE_BACK = backUrl;
 const fitStoneArt = (art: SVGSVGElement, owner: Player, strength: number) => {
+  const image = art.querySelector('image'), back = strength === 0;
+  if (image && (image.getAttribute('href') === backUrl) !== back) {
+    image.setAttribute('href', back ? backUrl : atlasUrl);
+    for (const side of ['width', 'height'] as const) image.setAttribute(side, String(back ? 160 : STONE_UNITS[side]));
+  }
+  if (back) {
+    art.setAttribute('viewBox', '0 0 160 160');
+    art.setAttribute('y', '-10.5');
+    art.setAttribute('height', '21');
+    return;
+  }
   const { x, y, size, height, offsetY } = seedStoneCrop(owner, strength);
   art.setAttribute('viewBox', `${x} ${y} ${size} ${height}`);
   art.setAttribute('y', String(-10.5 + 21 * offsetY / size));
@@ -49,7 +63,28 @@ export function setSeedStoneStrength(stone: SVGGElement | null, strength: number
   const art = stone.querySelector<SVGSVGElement>('.seed-stone-art');
   if (art) fitStoneArt(art, owner, strength);
   const value = stone.querySelector('.tile-num');
-  if (value) value.textContent = String(strength);
+  if (value) value.textContent = strength ? String(strength) : '';
+}
+
+/** Turns a stone over on its spot: to its number (Face Down), or to its back with `strength` 0. */
+export function turnStone(stone: SVGGElement | null, strength: number, ms: number, delay = 0): void {
+  if (!stone) return;
+  const art = stone.querySelector<SVGSVGElement>('.seed-stone-art');
+  const flat = () => { stone.classList.remove('facedown'); setSeedStoneStrength(stone, strength); };
+  if (!art || ms <= 0) return flat();
+  let face = stone.querySelector<SVGGElement>('.seed-stone-turn');
+  if (!face) {
+    face = el('g', { class: 'seed-stone-turn' }) as SVGGElement;
+    art.before(face);
+    face.append(art);
+  }
+  const half = ms / 2, away = face.animate([{ transform: 'scale(1, 1)' }, { transform: 'scale(.04, 1.1)' }], { duration: half, delay, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
+  const turn = face;
+  away.onfinish = () => {
+    flat();
+    turn.animate([{ transform: 'scale(.04, 1.1)' }, { transform: 'scale(1.06, 1.06)', offset: 0.7 }, { transform: 'scale(1, 1)' }], { duration: half, easing: 'cubic-bezier(.1,.5,.3,1)' });
+    away.cancel();
+  };
 }
 
 /** A glancing edge reflection when the mechanical stone settles on its new value. */
@@ -64,14 +99,14 @@ export function glintSeedStone(stone: SVGGElement | null) {
   light.onfinish = () => glint.remove();
 }
 
-export function drawSeedStone(parent: SVGGElement, key: string, x: number, y: number, strength: number, owner: Player) {
-  const stone = el('g', { class: 'seed-stone', transform: `translate(${x.toFixed(2)},${y.toFixed(2)}) scale(0.66)`,
+export function drawSeedStone(parent: SVGGElement, key: string, x: number, y: number, strength: number, owner: Player, down = false) {
+  const stone = el('g', { class: down ? 'seed-stone facedown' : 'seed-stone', transform: `translate(${x.toFixed(2)},${y.toFixed(2)}) scale(0.66)`,
     'data-key': key, 'data-owner': owner, 'data-strength': strength }, parent);
   el('ellipse', { cx: STONE_CONTACT.x, cy: STONE_CONTACT.y, rx: STONE_CONTACT.rx, ry: STONE_CONTACT.ry, class: 'seed-stone-shadow' }, stone);
   const art = el('svg', { x: -10.5, width: 21, class: 'seed-stone-art', overflow: 'hidden', 'aria-hidden': 'true' }, stone);
-  fitStoneArt(art, owner, strength);
   el('image', { href: atlasUrl, x: 0, y: 0, ...STONE_UNITS }, art);
+  fitStoneArt(art, owner, strength);
   // This live value is the source for the existing Strengthen tick and board checks.
-  el('text', { class: 'tile-num seed-stone-value', 'aria-hidden': 'true' }, stone).textContent = String(strength);
+  el('text', { class: 'tile-num seed-stone-value', 'aria-hidden': 'true' }, stone).textContent = strength ? String(strength) : '';
   return stone;
 }

@@ -11,10 +11,11 @@
 // Playback and scrubbing paint the frames (O(1) per seek, so a drag never re-runs the match); the
 // second path exists so the suite can prove the frames are the real positions, not merely
 // self-consistent.
-import { apply, scores } from '../../../src/engine/index.js';
+import { scores } from '../../../src/engine/index.js';
 import type { Player, State } from '../../../src/engine/index.js';
-import { applyStep, buildSteps } from '../logic/anim.js';
+import { applyStep } from '../logic/anim.js';
 import type { Board } from '../logic/anim.js';
+import { rulesFor } from '../logic/match-rules.js';
 import { mapStepToScreen, openingOf, screenBoard } from './timeline.js';
 import type { ReplayInput, ReplayModel } from './timeline.js';
 
@@ -56,7 +57,7 @@ export const stateAfter = (input: ReplayInput, count: number): State => {
   // Grow the chain only as far as this question needs; each new step applies exactly one action.
   let state = states[states.length - 1]!;
   for (let i = states.length - 1; i < wanted; i++) {
-    state = apply(state, input.actions[i]!);
+    state = rulesFor(state).apply(state, input.actions[i]!);
     states.push(state);
   }
   return states[wanted]!;
@@ -76,8 +77,9 @@ export const boardAtIndex = (input: ReplayInput, model: ReplayModel, index: numb
   const me = model.me;
   const before = stateAfter(input, frame.action);
   let board = screenBoard(before.board, me);
-  const after = apply(before, input.actions[frame.action]!);
-  const steps = buildSteps(before, input.actions[frame.action]!, after, 0);
+  const rules = rulesFor(before);
+  const after = rules.apply(before, input.actions[frame.action]!);
+  const steps = rules.steps(before, input.actions[frame.action]!, after, null);
   for (let i = 0; i <= frame.step && i < steps.length; i++) {
     board = applyStep(board, mapStepToScreen(steps[i]!, me));
   }

@@ -3,25 +3,30 @@
 // final "sync" step always sets it to the engine's real board, so skipping, cutting
 // short or turning off animations can never leave a wrong board on screen.
 import { coordKey, eventsOf, hexDistance, homeCoord, parseKey, scores } from '../../../src/engine/index.js';
-import type { Action, Card, GameResult, Player, State, Tile } from '../../../src/engine/index.js';
+import type { Action, Card, Event, GameResult, Player, State, Tile } from '../../../src/engine/index.js';
 import { cardName } from '../../../src/playtest/names.js';
 import { aOrAn, FRUIT, HOME, OPP } from '../../../src/strings.js';
+import type { Kind } from '../../../src/facedown/index.js';
 import { growthOrder } from './growth-order.js';
 
 export type Board = Record<string, Tile | null>;
 /** `replacedStrength`: the enemy tile's strength when this one overgrew it (juice pass 2: a narrow win reads sharper). */
-export type GrowTile = { key: string; strength: number; replaced: boolean; replacedStrength?: number };
+export type GrowTile = { key: string; strength: number; replaced: boolean; replacedStrength?: number; down?: Kind };
 
 export type Step =
   | { k: 'draw'; player: Player; from: 'deck' | 'discard'; card?: Card }
   | { k: 'grow'; style: 'bloom' | 'sprout'; player: Player; tiles: GrowTile[] }
   | { k: 'sever'; player: Player; by: Player; keys: string[]; origin: string }
   | { k: 'remove'; reason: 'fruit' | 'rot'; keys: string[] }
-  | { k: 'strengthen'; player: Player; key: string; from: number; to: number }
+  | { k: 'strengthen'; player: Player; key: string; from: number; to: number; down?: Kind }
   /** v0.6: a Fruit card removes one tile (`strength` before), then the cut follows as its own steps */
   | { k: 'fruit'; player: Player; card: Card; target: string; strength: number }
   | { k: 'megaBomb'; player: Player; target: string; destroyed: string[] }
   | { k: 'discard'; player: Player; card: Card }
+  /** Face Down (web/src/face-down/): a card meets a tile lying face down. The tile turns up; a lost card goes to the Throw pile. */
+  | { k: 'fight'; player: Player; key: string; card: Card; stood: number; won: boolean }
+  /** Face Down: the match is decided and every tile turns up. */
+  | { k: 'faceup'; tiles: { key: string; strength: number }[] }
   | { k: 'strangle'; loser: Player }
   | { k: 'turn'; player: Player; final: boolean }
   | { k: 'end'; result: GameResult }
@@ -29,14 +34,15 @@ export type Step =
 
 const copyBoard = (b: Board): Board => Object.fromEntries(Object.entries(b).map(([k, t]) => [k, t ? { ...t } : null]));
 
-export const buildSteps = (before: State, action: Action, after: State, viewer: Player): Step[] => {
+/** `events`: what the action did, when the rules of the match say it (Face Down); else the engine's own words. */
+export const buildSteps = (before: State, action: Action, after: State, viewer: Player, events: readonly Event[] = eventsOf(before, action, after)): Step[] => {
   const steps: Step[] = [];
   const mover = before.turnPlayer;
   const opp = (p: Player): Player => (p === 0 ? 1 : 0);
   const hits: string[] = []; // where this action struck: origins for cut ripples
   const cardIn = (cards: readonly Card[], id: number) => cards.find((c) => c.id === id);
 
-  for (const e of eventsOf(before, action, after)) {
+  for (const e of events) {
     switch (e.t) {
       case 'Draw': {
         let card: Card | undefined;
@@ -116,12 +122,14 @@ export const buildSteps = (before: State, action: Action, after: State, viewer: 
   return steps;
 };
 
+const landed = (owner: Player, t: GrowTile): Tile => ({ owner, strength: t.strength, ...(t.down ? { down: t.down } : {}) }) as Tile;
+
 /** The shown board after one step (never changes the board passed in). */
 export const applyStep = (board: Board, s: Step): Board => {
   switch (s.k) {
     case 'grow': {
       const next = { ...board };
-      for (const t of s.tiles) next[t.key] = { owner: s.player, strength: t.strength };
+      for (const t of s.tiles) next[t.key] = landed(s.player, t);
       return next;
     }
     case 'sever':
@@ -132,7 +140,7 @@ export const applyStep = (board: Board, s: Step): Board => {
     }
     case 'strengthen': {
       const t = board[s.key];
-      return t ? { ...board, [s.key]: { owner: t.owner, strength: s.to, ...(t.root ? { root: true } : {}) } } : board;
+      return t ? { ...board, [s.key]: { owner: t.owner, strength: s.to, ...(t.root ? { root: true } : {}), ...(s.down ? { down: s.down } : {}) } } : board;
     }
     case 'fruit': {
       const next = { ...board };
@@ -142,6 +150,15 @@ export const applyStep = (board: Board, s: Step): Board => {
     case 'megaBomb': {
       const next = {...board};
       for (const key of s.destroyed) next[key] = null;
+      return next;
+    }
+    case 'fight': {
+      const t = board[s.key];
+      return t ? { ...board, [s.key]: { owner: t.owner, strength: s.stood } } : board;
+    }
+    case 'faceup': {
+      const next = Object.fromEntries(Object.entries(board).map(([k, t]) => [k, t ? { owner: t.owner, strength: t.strength, ...(t.root ? { root: true } : {}) } : null])) as Board;
+      for (const { key, strength } of s.tiles) if (next[key]) next[key] = { ...next[key]!, strength };
       return next;
     }
     case 'sync':
@@ -192,7 +209,7 @@ export class AnimQueue {
   }
   /** Reveal one grow tile onto the shown board (for sequential bloom / multi-tile grow). */
   placeGrowTile(player: Player, tile: GrowTile): void {
-    this.board = { ...this.board, [tile.key]: { owner: player, strength: tile.strength } };
+    this.board = { ...this.board, [tile.key]: landed(player, tile) };
   }
   /** Shows everything at once (animations off or skipped). */
   skipAll(): Step[] {
@@ -220,9 +237,13 @@ export const captionFor = (s: Step, viewer: Player): string | null => {
     }
     case 'strangle':
       return s.loser === viewer ? HOME.mineSurrounded : HOME.theirsSurrounded;
+    case 'fight':
+      return s.won ? null : s.player === viewer ? `Their ${s.stood} held` : `Your ${s.stood} held`;
     case 'strengthen':
+      if (!s.to) return `${OPP.The} strengthened a tile`;
       return s.player === viewer ? `Strengthened ${s.from} → ${s.to}` : `${OPP.The} strengthened ${aOrAn(s.from)} to ${aOrAn(s.to)}`;
     case 'fruit':
+      if (!s.strength) return `${FRUIT.banner} Their tile is gone`;
       return s.player === viewer ? `${FRUIT.banner} Their ${s.strength} is gone` : FRUIT.oppDid(s.strength);
     case 'megaBomb':
       return `Blast cleared ${s.destroyed.length} tiles`;

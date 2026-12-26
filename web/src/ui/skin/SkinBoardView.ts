@@ -26,6 +26,7 @@ import { pickTier } from './tier.js';
 import type { HomeLayer, NetworkLook, PropDef, SkinDef, Tier } from './types.js';
 import { SKIN_CSS } from './skin-css.js';
 import { drawSeedStone } from '../seedstone.js';
+import { kindUnder } from '../../../../src/facedown/index.js';
 
 /** Most ground-canvas pixels: phones (coarse pointer) and the rest. */
 const MAX_PX = { coarse: 3_000_000, fine: 6_500_000 };
@@ -813,7 +814,7 @@ export class SkinBoardView extends BoardView {
     for (const pr of placeProps(key, defs, budget, cut ? 9 : s9)) this.prop(g, x, y, pr, key);
     // the channel's ownership shape (a circle or diamond) where it keeps them, for colour-blind players
     this.mark(g, x, y + S * 0.56, t.owner === 0 ? this.style.youMark : this.style.botMark);
-    if (this.futa) drawSeedStone(g, key, x, y, t.strength, t.owner);
+    if (this.futa) drawSeedStone(g, key, x, y, t.strength, t.owner, !!kindUnder(t));
     else {
       const n = skin.numbers[t.owner];
       el('circle', { cx: x, cy: y - S * 0.06, r: S * 0.34, class: 'num-plate', fill: this.url(`skin-plate-${t.owner}`), style: `opacity:${n.plateAlpha}` }, g);

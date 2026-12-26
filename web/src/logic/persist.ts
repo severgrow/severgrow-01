@@ -3,12 +3,13 @@
 // and the rules version are kept; resuming replays them (the engine is deterministic), so a
 // save is small. A game started from a set position (the browser tests, the lab) also keeps
 // that position as its `base`; the game itself never writes one for an ordinary game.
-import { CURRENT_RULES_VERSION, PREVIOUS_03_RULES_VERSION, PREVIOUS_BLOOM_RULES_VERSION, PREVIOUS_MEGA_RULES_VERSION, PREVIOUS_RULES_VERSION, apply, replay, rulesConfig } from '../../../src/engine/index.js';
+import { CURRENT_RULES_VERSION, PREVIOUS_03_RULES_VERSION, PREVIOUS_BLOOM_RULES_VERSION, PREVIOUS_MEGA_RULES_VERSION, PREVIOUS_RULES_VERSION, replay, rulesConfig } from '../../../src/engine/index.js';
 import type { Action, State } from '../../../src/engine/index.js';
 import { isBotLevel } from '../../../src/bots/levels.js';
 import type { BotLevel } from '../../../src/bots/levels.js';
 import { difficultyById } from './difficulty.js';
 import type { DifficultyId } from './difficulty.js';
+import { rulesFor } from './match-rules.js';
 
 export const SAVE_KEY = 'severgrow.save.v7';
 /**
@@ -37,7 +38,7 @@ export const decodeSave = <C>(raw: string | null): Loaded<C> | null => {
     if (originalBase && (!originalBase.board || !originalBase.hands || !originalBase.config || typeof originalBase.phase !== 'string' || !Array.isArray(originalBase.fruitKnown))) return null;
     const oldConfig = legacy || older03 || oldMega || oldBloom ? rulesConfig(s.rules!)! : null;
     const base = originalBase && oldConfig ? { ...originalBase, config:{...originalBase.config,deckFinalTurns:oldConfig.deckFinalTurns,expandedBloom:oldConfig.expandedBloom !== false,strengthTiebreak:false} } : originalBase;
-    const restored = base ? s.actions.reduce<State>((st, a) => apply(st, a), base) : replay(s.seed!, s.actions, oldConfig ?? {});
+    const restored = base ? s.actions.reduce<State>(rulesFor(base).apply, base) : replay(s.seed!, s.actions, oldConfig ?? {});
     const state = oldConfig && restored.phase !== 'GAME_OVER'
       ? { ...restored,config:{...restored.config,deckFinalTurns:true,strengthenLimitPerGame:-1,expandedBloom:true,strengthTiebreak:true},startingPlayer:restored.startingPlayer ?? (restored.turnNumber % 2 ? restored.turnPlayer : (1-restored.turnPlayer) as 0|1),deckFinal:null }
       : restored;

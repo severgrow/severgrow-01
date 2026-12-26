@@ -38,6 +38,7 @@ export const actorOf = (s: Step): Player | null => {
     case 'megaBomb':
     case 'discard':
     case 'draw':
+    case 'fight':
       return s.player;
     case 'sever':
       return s.by;
@@ -52,6 +53,7 @@ export const involvedKeys = (s: Step): string[] => {
     case 'grow':
       return s.tiles.map((t) => t.key);
     case 'strengthen':
+    case 'fight':
       return [s.key];
     case 'fruit':
       return [s.target];

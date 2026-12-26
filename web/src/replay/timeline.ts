@@ -17,11 +17,12 @@
 // the curve below turns 50 beats into ~30 s. Clamps keep a tiny game from being compressed into a
 // blur and a very long match under a sensible ceiling, and the relative weighting is never
 // flattened — a cut or a Blast is still held longer than an ordinary Grow at every scale.
-import { allNeighbors, apply, coordKey, mirror, parseKey, scores, stateFromSetup } from '../../../src/engine/index.js';
+import { allNeighbors, coordKey, mirror, parseKey, scores, stateFromSetup } from '../../../src/engine/index.js';
 import type { Action, Player, RulesConfig, State, Terrain, Tile } from '../../../src/engine/index.js';
 import { CURRENT_RULES_VERSION } from '../../../src/engine/versions.js';
-import { applyStep, buildSteps } from '../logic/anim.js';
+import { applyStep } from '../logic/anim.js';
 import type { Board, Step } from '../logic/anim.js';
+import { rulesFor } from '../logic/match-rules.js';
 
 /** The one pacing table. Durations are milliseconds. */
 export const REPLAY_PACING = Object.freeze({
@@ -84,6 +85,9 @@ export const weightOf = (step: Step): number => {
     case 'turn':
       // The quiet hand-over: the shortest beat, so the eye resets without waiting.
       return 0.35;
+    case 'fight':
+      // Face Down: a fight the attacker LOST changes no tile, so it needs its own moment; a won one is told by the grow.
+      return step.won ? 0 : 0.9;
     case 'end':
       return 1.2;
     // A Draw/Discard has no picture on a board-only replay.
@@ -93,7 +97,7 @@ export const weightOf = (step: Step): number => {
 };
 
 /** The kinds a frame can be. Kept explicit so the player and the tests share one vocabulary. */
-export type ReplayBeat = 'grow' | 'sever' | 'strengthen' | 'fruit' | 'blast' | 'rot' | 'strangle' | 'turn' | 'end';
+export type ReplayBeat = 'grow' | 'sever' | 'strengthen' | 'fruit' | 'blast' | 'rot' | 'fight' | 'strangle' | 'turn' | 'end';
 
 export type ReplayFrame = {
   /** Position in the frame list (0-based). */
@@ -290,7 +294,10 @@ export const mapStepToScreen = (step: Step, me: Player): Step => {
     case 'sever':
       return { ...step, player: p(step.player), by: p(step.by), keys: step.keys.map(k), origin: k(step.origin) };
     case 'strengthen':
+    case 'fight':
       return { ...step, player: p(step.player), key: k(step.key) };
+    case 'faceup':
+      return { ...step, tiles: step.tiles.map((t) => ({ ...t, key: k(t.key) })) };
     case 'fruit':
       return { ...step, player: p(step.player), target: k(step.target) };
     case 'megaBomb':
@@ -394,6 +401,8 @@ const beatOf = (step: Step): ReplayBeat => {
       return 'blast';
     case 'remove':
       return 'rot';
+    case 'fight':
+      return 'fight';
     case 'strangle':
       return 'strangle';
     case 'turn':
@@ -416,6 +425,7 @@ const actorOf = (step: Step, previous: Player): Player => {
     case 'discard':
     case 'grow':
     case 'strengthen':
+    case 'fight':
     case 'fruit':
     case 'megaBomb':
     case 'turn':
@@ -461,6 +471,7 @@ export const openingOf = (input: ReplayInput): State =>
 export const buildReplay = (input: ReplayInput): ReplayModel => {
   const me: Player = input.me ?? 0;
   const opening = openingOf(input);
+  const rules = rulesFor(opening);
 
   const firstTurn = opening.turnPlayer ?? opening.startingPlayer ?? 0;
   const pending: Pending[] = [];
@@ -473,8 +484,8 @@ export const buildReplay = (input: ReplayInput): ReplayModel => {
 
   input.actions.forEach((action, index) => {
     const before = state;
-    state = apply(before, action);
-    const steps = buildSteps(before, action, state, 0);
+    state = rules.apply(before, action);
+    const steps = rules.steps(before, action, state, null);
     const firstPending = pending.length;
     steps.forEach((step, stepIndex) => {
       const weight = weightOf(step);

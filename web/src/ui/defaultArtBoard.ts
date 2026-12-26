@@ -24,6 +24,7 @@ import { drawLandmark } from './landmarks.js';
 import { getOrient } from '../logic/orient.js';
 import { materialsOf } from '../logic/materials.js';
 import { SEED_STONE_ATLAS, drawSeedStone } from './seedstone.js';
+import { kindUnder } from '../../../src/facedown/index.js';
 import { noteGoldFrameArtFailure } from './goldframes.js';
 import { DEFAULT_ART_SPRITES } from './defaultArtSprites.js';
 import { ROCK_ART_SCALE, FA_ALL_URLS, FA_ROCKS, faBaseColour, faGroundUrl, faRockSprite, faSetUrls, faSides, faTileSprite, faVariants, neighbourToward } from './forestAsh.js';
@@ -590,7 +591,7 @@ export class DefaultArtBoardView extends BoardView {
     // two-layer scheme: it sat under the limb shade and the rocks, so an occupied gold hex wore a
     // dimmer rim than an empty one, and any future offset between the two copies read as doubled
     // metal. The stone is drawn last and the rim is a ring, so the two cannot collide.
-    drawSeedStone(group, key, x, y, tile.strength, owner);
+    drawSeedStone(group, key, x, y, tile.strength, owner, !!kindUnder(tile));
     return group;
   }
 

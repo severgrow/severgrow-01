@@ -29,6 +29,7 @@ import { materialFor } from '../logic/materials.js';
 import { drawLandmark, setLandmarkState } from './landmarks.js';
 import { materialsOf } from '../logic/materials.js';
 import { drawSeedStone } from './seedstone.js';
+import { kindUnder } from '../../../src/facedown/index.js';
 import { drawGoldFrame, goldFrameKeys } from './goldframes.js';
 import { faGoldLooks } from './forestAsh.js';
 import type { GoldLook } from './forestAsh.js';
@@ -643,7 +644,7 @@ export class BoardView {
         if(old===cursor)cursor=cursor.nextElementSibling;
         old?.remove();this.tileEls.delete(key);this.tileSignatures.delete(key);continue;
       }
-      const signature=`${t.owner}:${t.strength}:${!!t.root}:${!!this.world?.ready}`;
+      const signature=`${t.owner}:${t.strength}:${!!t.root}:${!!kindUnder(t)}:${!!this.world?.ready}`;
       let node=this.tileEls.get(key);
       if(!node || this.tileSignatures.get(key)!==signature){
         const next=this.drawTile(tiles,key,t,maxRank);
@@ -965,7 +966,7 @@ export class BoardView {
       el('path', { d, class: 'tile-edge' }, g);
       const ns = numberStyle(kind, tt, this.paletteId);
       if (t.owner === 0 && !this.richKeys.has(key)) drawLawnDetail(g, key, x, y, t.strength, this.paletteId);
-      if (IS_FUTA04) drawSeedStone(g, key, x, y, t.strength, t.owner);
+      if (IS_FUTA04) drawSeedStone(g, key, x, y, t.strength, t.owner, !!kindUnder(t));
       else {
         el('circle', { cx: x, cy: y - S * 0.06, r: S * 0.34, class: 'num-plate', fill: this.url(`plate-${kind}`), style: `opacity:${ns.plateAlpha.toFixed(2)}` }, g);
         el('text', { x, y: y - S * 0.06, class: 'num tile-num world', style: `fill:${ns.ink}` }, g).textContent = String(t.strength);
@@ -975,7 +976,7 @@ export class BoardView {
     }
     // The material (moss or fire) with its lowkey depth; then the number and marker, crisp on top.
     drawMaterial(mat, 'tile', this.ctx(g, key, S * k, t.strength));
-    if (IS_FUTA04) drawSeedStone(g, key, x, y, t.strength, t.owner);
+    if (IS_FUTA04) drawSeedStone(g, key, x, y, t.strength, t.owner, !!kindUnder(t));
     else el('text', { x, y: y - S * 0.06, class: 'num tile-num' }, g).textContent = String(t.strength);
     this.mark(g, x, y + S * k * 0.52, t.owner === 0 ? st.youMark : st.botMark);
     return g;

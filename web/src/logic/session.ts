@@ -1,13 +1,15 @@
 // One game as the page plays it: the engine state, what the player has picked, and
 // a record of each turn. All moves go through here; it only plays legal moves, and
 // a move can only be confirmed once.
-import { IllegalActionError, apply, legalActions, newGame, viewFor } from '../../../src/engine/index.js';
+import { IllegalActionError, legalActions, newGame } from '../../../src/engine/index.js';
 import type { Action, Player, State, View } from '../../../src/engine/index.js';
-import { buildSteps } from './anim.js';
 import type { Step } from './anim.js';
 import { EMPTY_SEL, pendingAction, sameMove, tapCard, tapHex, tapKind } from './interaction.js';
 import type { Sel } from './interaction.js';
+import { rulesFor } from './match-rules.js';
+import type { MatchRules } from './match-rules.js';
 
+/** A move as the page may see it: in a Face Down match `before` and `after` hold no number the player may not know. */
 export type Played = { before: State; action: Action; after: State; steps: Step[] };
 
 
@@ -31,19 +33,34 @@ export class Session {
   /** Every action played in this game, from the start (the autosave keeps only this and the seed). */
   readonly log: Action[];
 
+  /** The rules this match is played by (plain FUTASAKU, or Face Down). */
+  private readonly rules: MatchRules;
+  /**
+   * The whole match. Only the opponent's thinking, the save and the tests read it; everything on the page reads
+   * `state`. In plain FUTASAKU the two are one object.
+   */
+  truth: State;
+
   constructor(
-    public state: State,
+    state: State,
     public readonly viewer: Player = 0,
     log: readonly Action[] = [],
     /** The set position the log starts from (null: the seed's own start). */
     public readonly base: State | null = null,
   ) {
     this.log = [...log];
+    this.truth = state;
+    this.rules = rulesFor(state);
+  }
+
+  /** The match as the player may know it. */
+  get state(): State {
+    return this.rules.shown(this.truth, this.viewer);
   }
 
   private get memo() {
     if (this.cache?.state !== this.state) {
-      const view = viewFor(this.state, this.viewer);
+      const view = this.rules.view(this.truth, this.viewer);
       const all = this.state.phase !== 'GAME_OVER' && this.state.actor === this.viewer ? legalActions(view) : [];
       const legal = this.allow ? all.filter(this.allow) : all;
       this.cache = { state: this.state, view, legal };
@@ -96,21 +113,21 @@ export class Session {
 
   /** Plays `action` for `who` (default: the player) if it is legal right now. */
   play(action: Action, who: Player = this.viewer, opts: { auto?: boolean } = {}): Played | null {
-    const s = this.state;
+    const s = this.truth;
     if (s.phase === 'GAME_OVER' || s.actor !== who) return null;
-    const legal = who === this.viewer ? this.legal : legalActions(viewFor(s, who));
-    const moveView = who === this.viewer ? this.view : viewFor(s, who);
+    const legal = who === this.viewer ? this.legal : legalActions(this.rules.view(s, who));
+    const moveView = who === this.viewer ? this.view : this.rules.view(s, who);
     const enumerated=legal.some((a) => sameMove(moveView, a, action));
     // Five/six-card Blooms expose every recipe in the legal menu while the
     // exact player-painted tile assignment is validated on demand by apply.
     if (!enumerated && !(action.t==='Bloom' && action.cards.length>=5 && who===this.viewer)) return null;
     if (who === this.viewer && this.allow && !this.allow(action)) return null;
     let after:State;
-    try { after=apply(s,action); }
+    try { after=this.rules.apply(s,action); }
     catch(error) { if (!enumerated && error instanceof IllegalActionError) return null; throw error; }
     // Growing tiles, Strengthen, a Fruit card (and pressing "Throw a card") reveal nothing new, so the player
-    // may take them back. A draw, a throw or any bot move makes everything before final.
-    if (who === this.viewer && (action.t === 'Bloom' || action.t === 'MegaBomb' || action.t === 'Sprout' || action.t === 'PlayFruit' || action.t === 'EndAct')) {
+    // may take them back. A draw, a throw, any bot move, or a move that turned a tile up makes everything before final.
+    if (who === this.viewer && !this.rules.reveals(s, action) && (action.t === 'Bloom' || action.t === 'MegaBomb' || action.t === 'Sprout' || action.t === 'PlayFruit' || action.t === 'EndAct')) {
       // An EndAct the APP plays on the player's behalf — skipping the optional Bloom to go to Throw
       // after the one Grow — is not a move the player made, so it must not become its own undo stop.
       // Without this, the first Undo after a Grow took back the app's jump to Throw while the board
@@ -118,19 +135,23 @@ export class Session {
       // A DELIBERATE "throw a card" still checkpoints normally, so that one stays undoable.
       if (!(opts.auto && action.t === 'EndAct')) this.undoStack.push({ state: s, n: this.log.length });
     } else this.undoStack = [];
-    const played: Played = { before: s, action, after, steps: buildSteps(s, action, after, this.viewer) };
-    this.state = after;
+    const played = this.playedOf(s, action, after);
+    this.truth = after;
     this.restoredOpponentTurn = null;
     this.log.push(action);
     this.sel = EMPTY_SEL;
     this.drawn = null;
     const last = this.turns.at(-1);
-    if (last && last.player === s.turnPlayer && (last.plays.length === 0 || last.plays.at(-1)!.after === s)) last.plays.push(played);
+    if (last && last.player === s.turnPlayer && (last.plays.length === 0 || last.plays.at(-1)!.after === played.before)) last.plays.push(played);
     else this.turns.push({ player: s.turnPlayer, plays: [played] });
     if (this.turns.length > 6) this.turns.shift();
     const n = played.steps.reduce((k, st) => k + (st.k === 'sever' ? st.keys.length : 0), 0);
     if (n > 0) this.cuts.push({ n, played });
     return played;
+  }
+
+  private playedOf(before: State, action: Action, after: State): Played {
+    return { before: this.rules.shown(before, this.viewer), action, after: this.rules.shown(after, this.viewer), steps: this.rules.steps(before, action, after, this.viewer) };
   }
 
   /** True when the player can take back their last move. */
@@ -147,7 +168,7 @@ export class Session {
   undo(): boolean {
     if (!this.canUndo) return false;
     const back = this.undoStack.pop()!;
-    this.state = back.state;
+    this.truth = back.state;
     this.log.length = back.n;
     this.sel = EMPTY_SEL;
     this.drawn = null;
@@ -183,9 +204,9 @@ export class Session {
     try {
       let before = this.start;
       for (const action of this.log) {
-        const after = apply(before, action);
+        const after = this.rules.apply(before, action);
         if (before.turnNumber === wantedTurn && before.turnPlayer === player)
-          plays.push({ before, action, after, steps: buildSteps(before, action, after, this.viewer) });
+          plays.push(this.playedOf(before, action, after));
         before = after;
       }
     } catch {
