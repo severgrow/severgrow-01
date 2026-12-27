@@ -7,7 +7,7 @@
 //   often the card is high.
 import { bestMeldPartition, coordKey, createCards, legalActions, mulberry32, score, sever } from '../engine/index.js';
 import type { Action, Card, Player, View } from '../engine/index.js';
-import { atFront, enemyNear, kindUnder } from '../facedown/index.js';
+import { atFront, enemyNear, kindUnder, outward } from '../facedown/index.js';
 import type { FaceView, Kind, Shown } from '../facedown/index.js';
 import { lookBlooms, shortlistBlooms } from './bloomLook.js';
 import { simulate, threats } from './evaluate.js';
@@ -89,10 +89,11 @@ const judge = (v: FaceView, learns: boolean): Judged[] => {
     for (let m = 0; m < 1 << swing.length; m++) {
       const fell = new Set([...swing.filter((_, j) => !(m & (1 << j))), ...fixed.filter((f) => f.c < 0.5)].map((f) => f.k)), odds = swing.reduce((x, f, j) => x * (m & (1 << j) ? f.c : 1 - f.c), 1);
       if (!fell.size) { sum += odds * r.score; continue; }
-      const board = { ...v.board };
-      cells.forEach((k, j) => { if (!fell.has(k)) board[k] = { owner: p, strength: rank[j]! }; });
+      // the Bloom stops at a lost fight: what lies behind it never lands, and its cards are not lost
+      const board = { ...v.board }, { reached } = outward(v.board, p, cells, (j) => fell.has(cells[j]!)), met = new Set(reached.map((j) => cells[j]!));
+      for (const j of reached) if (!fell.has(cells[j]!)) board[cells[j]!] = { owner: p, strength: rank[j]! };
       const after = { config: v.config, terrain: v.terrain, board: sever(board, v.config, p).board };
-      sum += odds * (score(after, p) - score(v, p) + score(v, foe) - score(after, foe) - WEIGH.exposure * ((threats(after, p)[0]?.loss ?? 0) - now) - fights.filter((f) => fell.has(f.k)).reduce((x, f) => x + cardCost(f.rank), 0));
+      sum += odds * (score(after, p) - score(v, p) + score(v, foe) - score(after, foe) - WEIGH.exposure * ((threats(after, p)[0]?.loss ?? 0) - now) - fights.filter((f) => fell.has(f.k) && met.has(f.k)).reduce((x, f) => x + cardCost(f.rank), 0));
     }
     return { i, r: { action: a, score: sum, chance: all } };
   }).sort((x, y) => y.r.score - x.r.score || t(x.i) - t(y.i)).map((x) => x.r);

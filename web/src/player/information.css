@@ -391,6 +391,15 @@ html.futa04-information:not([data-step='draw']) #futa04-box #discard {
     transform var(--dur-ack) var(--ease-standard),
     opacity var(--ix-close) var(--ix-ease-close);
 }
+/* Out of the Draw step both piles shrink back together, about the corner they grew from. (The Throw pile used to
+   change its corner and its pace in that very moment, so it hopped sideways and was home first; 2026-12-27.) */
+html.futa04-information[data-step='grow'] #futa04-box > .piles > :is(#deck, #discard) {
+  transform-origin: left bottom;
+  transition:
+    transform var(--dur-ack) var(--ease-standard),
+    opacity var(--ix-close) var(--ix-ease-close);
+}
+html.futa04-information[data-cockpit='left'][data-step='grow'] #futa04-box > .piles > :is(#deck, #discard) { transform-origin: right bottom; }
 html.futa04-information #futa04-box #discard.futa04-throw-target {
   transform: scale(1.16);
   opacity: 1;

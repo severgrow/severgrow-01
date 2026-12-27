@@ -44,6 +44,10 @@ describe('5. a drawn card leaves the pile with a tilt that unwinds, and the pile
     expect(main).toContain('DRAW_PILE_GIVE');
   });
   it('the opponent\'s draw makes the same pile give (one rule for both seats)', () => {
+    // on the cards, never on the pile's button: a scripted transform there stops the button's own glide into the Draw step
+    expect(main).not.toContain('sourcePile.animate(');
+    expect(main.split('pileBody(').length - 1).toBeGreaterThanOrEqual(4);
+    expect(main).not.toMatch(/anim\(\$\('(?:deck|discard)'\)/);
     expect(main.split('DRAW_PILE_GIVE, {').length - 1).toBeGreaterThanOrEqual(2);
   });
 });

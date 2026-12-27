@@ -90,3 +90,14 @@ describe('the Throw pile during a throw', () => {
     expect(blocks![1]).toContain('transition: none');
   });
 });
+
+describe('leaving the Draw step', () => {
+  it('both piles shrink by one rule, about the corner they grew from', () => {
+    const both = "html.futa04-information[data-step='grow'] #futa04-box > .piles > :is(#deck, #discard)";
+    expect(INFORMATION_CSS).toContain(`${both} {\n  transform-origin: left bottom;`);
+    expect(INFORMATION_CSS).toContain(`html.futa04-information[data-cockpit='left'][data-step='grow'] #futa04-box > .piles > :is(#deck, #discard) { transform-origin: right bottom; }`);
+    // the same two corners the piles grow from
+    expect(INFORMATION_CSS).toMatch(/> \.piles > \.pile \{[^}]*transform-origin: left bottom/);
+    expect(INFORMATION_CSS).toMatch(/\[data-cockpit='left'\] \.dock #futa04-box > \.piles > \.pile \{ transform-origin: right bottom; \}/);
+  });
+});

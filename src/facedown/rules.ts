@@ -5,6 +5,7 @@
 //
 //   A card landing on an enemy tile that lies face down fights it: the higher number wins. Otherwise the card is lost
 //   to the throw pile and the tile stands. Whatever has fought lies face up; a strengthened tile lies face down again.
+//   A Bloom grows outward from home and stops at a lost fight: the cards behind it never grow and stay in the hand.
 import { allNeighbors, apply, coordKey, eventsOf, hexDistance, newMatch, parseKey, planBloom, planSprout, severAndStrangle, viewFor } from '../engine/index.js';
 import type { Action, Card, Coord, Event, Player, RulesConfig, State, Tile, View } from '../engine/index.js';
 
@@ -46,13 +47,31 @@ const boardFor = (s: State, player: Player): Record<string, Tile | null> => {
   return board;
 };
 
-/** The fights an action starts: every card that lands on an enemy tile, in the action's own order. */
+/**
+ * How a placement goes, outward from the land player `p` holds: the cells that get a card, nearest first, and the ones
+ * that never do because every way to them was stopped (`stops`: the card on that cell loses its fight). Which cells
+ * those are does not depend on the order the cards were laid in.
+ */
+export const outward = (board: Record<string, Tile | null>, p: Player, cells: readonly string[], stops: (i: number) => boolean): { reached: number[]; behind: number[] } => {
+  const held = new Set(Object.keys(board).filter((k) => board[k]?.owner === p)), reached: number[] = [];
+  let behind = cells.map((_, i) => i);
+  for (;;) {
+    const next = behind.filter((i) => held.has(cells[i]!) || allNeighbors(parseKey(cells[i]!)).some((c) => held.has(coordKey(c))));
+    if (!next.length) return { reached, behind };
+    for (const i of next) { reached.push(i); if (!stops(i)) held.add(cells[i]!); }
+    behind = behind.filter((i) => !next.includes(i));
+  }
+};
+
+/** The fights an action starts: every card that lands on an enemy tile, the nearest to home first. */
 export const fightsOf = (s: State, a: Action): Fight[] => {
-  const p = s.turnPlayer, ids = a.t === 'Bloom' ? a.cards : a.t === 'Sprout' ? [a.card] : [];
-  return cellsOf(a).flatMap((c, i) => {
-    const key = coordKey(c), old = s.board[key], rank = s.hands[p].find((x) => x.id === ids[i])?.rank;
-    return old && old.owner !== p && rank !== undefined ? [{ key, card: ids[i]!, rank, stood: old.strength, won: rank > old.strength, hidden: !!kindUnder(old) }] : [];
+  const p = s.turnPlayer, ids = a.t === 'Bloom' ? a.cards : a.t === 'Sprout' ? [a.card] : [], cells = cellsOf(a).map(coordKey);
+  const all = cells.map((key, i): Fight | null => {
+    const old = s.board[key], rank = s.hands[p].find((x) => x.id === ids[i])?.rank;
+    return old && old.owner !== p && rank !== undefined ? { key, card: ids[i]!, rank, stood: old.strength, won: rank > old.strength, hidden: !!kindUnder(old) } : null;
   });
+  if (!all.some(Boolean)) return [];
+  return outward(s.board, p, cells, (i) => all[i]?.won === false).reached.flatMap((i) => all[i] ?? []);
 };
 
 /** `apply` for a Face Down match. Pure; an illegal action throws as the engine's does. A lost fight is a legal move. */
@@ -90,15 +109,17 @@ const landBlind = (s: FaceState, a: Action, fights: readonly Fight[]): State => 
   const seenAs = { config: s.config, terrain: s.terrain, board: boardFor(s, p) };
   const plan = a.t === 'Bloom' ? planBloom(seenAs, p, s.hands[p], a.cards, a.hexes) : a.t === 'Sprout' ? planSprout(seenAs, p, s.hands[p], a.card, a.coord) : null;
   if (!plan) return apply(s, a);
-  const board = { ...s.board }, fell = new Map(fights.map((f) => [f.key, f])), lost: Card[] = [], took: { card: Card; coord: Coord }[] = [], over: Coord[] = [];
-  plan.tiles.forEach((t, i) => {
-    const key = coordKey(t.coord), fight = fell.get(key), old = board[key], card = plan.cards[i]!;
-    if (fight && !fight.won) { lost.push(card); if (old) board[key] = faceUp(old); return; }
+  const fell = new Map(fights.map((f) => [f.key, f])), cells = plan.tiles.map((t) => coordKey(t.coord));
+  const { reached } = outward(s.board, p, cells, (i) => fell.get(cells[i]!)?.won === false);
+  const board = { ...s.board }, lost: Card[] = [], took: { card: Card; coord: Coord }[] = [], over: Coord[] = [];
+  for (const i of reached.sort((x, y) => x - y)) {
+    const t = plan.tiles[i]!, key = cells[i]!, fight = fell.get(key), old = board[key], card = plan.cards[i]!;
+    if (fight && !fight.won) { lost.push(card); if (old) board[key] = faceUp(old); continue; }
     board[key] = { owner: p, strength: t.strength };
     took.push({ card, coord: t.coord });
     if (fight) over.push(t.coord);
-  });
-  const used = new Set(plan.cards.map((c) => c.id)), hands: [Card[], Card[]] = [...s.hands];
+  }
+  const used = new Set([...lost, ...took.map((x) => x.card)].map((c) => c.id)), hands: [Card[], Card[]] = [...s.hands];
   hands[p] = s.hands[p].filter((c) => !used.has(c.id));
   const res = { placed: took.map((x) => x.coord), overgrown: over, rotted: [], severed: [], ...(a.t === 'Sprout' ? (took[0] ? { sprout: took[0].coord } : {}) : { bloom: { cards: took.map((x) => x.card.id), hexes: took.map((x) => x.coord) } }) };
   const { history, ...bare } = s;

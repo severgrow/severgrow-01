@@ -11,7 +11,8 @@ finally". **Playable against the computer on `/test` only** (`FACE_DOWN_LIVE` in
 - A tile that has fought lies face up. Strengthening turns it down again.
 - Everything else is FUTASAKU as it is: Draw, Grow, Bloom, Bomb, Blast, cuts, Surround, the score.
 
-In a Bloom each card fights for its own tile; new tiles left unjoined wither.
+In a Bloom each card fights for its own tile, nearest your home first. **A lost fight stops the Bloom there** (owner,
+2026-12-27): the cards that would have grown through that tile never land, start no fight and stay in your hand.
 
 A tile of theirs taken by a Bomb is never turned up. When the match ends every tile is.
 

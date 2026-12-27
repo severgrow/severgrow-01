@@ -5,7 +5,7 @@
 //   2. now and then the shadow of a cloud crosses the land;
 //   3. the dust in the air is pushed away by a Bomb, a Blast or a big Cut, and drifts back;
 //   4. the land lets go of one small thing at the start of a turn (a leaf, a petal, an ember);
-//   5. thrown cards lie as they fell (card-objects/plan.ts `thrownUnder`).
+//   (5, thrown cards lying as they fell, is gone: the owner found the pile messy, 2026-12-27.)
 //
 // Every one of them is a finite animation of transform and opacity on a layer of its own: nothing is
 // asked of the page per frame, and at rest nothing runs.

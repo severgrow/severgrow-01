@@ -44,7 +44,7 @@ import { centerOf, S } from '../ui/board.js';
 import type { BoardView } from '../ui/board.js';
 import { discardArrival } from '../ui/discard-arrival.js';
 import { anim, heavyShakeFrames, shakeFrames } from '../ui/effects.js';
-import { DRAW_PILE_GIVE, DRAW_PILE_GIVE_MS, drawFrames, drawPileGive, STRENGTHEN_POP, STRENGTHEN_POP_MS, thudPile } from '../ui/feel.js';
+import { DRAW_PILE_GIVE, DRAW_PILE_GIVE_MS, drawFrames, drawPileGive, pileBody, STRENGTHEN_POP, STRENGTHEN_POP_MS, thudPile } from '../ui/feel.js';
 import { enterSurface, INTERFACE_MOTION } from '../ui/interface-motion.js';
 import { pulseLandmark } from '../ui/landmarks.js';
 import type { Homes } from '../homes/mount.js';
@@ -428,7 +428,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             anim(to, frames, { duration: (IS_FUTA04 ? PINNED.humanDraw : 420) * f, fill:'backwards', easing: IS_FUTA04 ? EASE.spring : 'cubic-bezier(.3,.7,.3,1)' });
             // 0.85: the pile gives a little as it lets the card go.
             // Juice pass 2, item 17: the Draw pile's last cards leave it with a bigger give.
-            if (IS_FUTA04 && m > 0) (step.from === 'deck' ? $('deck') : $('discard')).animate(step.from === 'deck' && (app.session?.view.deckCount ?? 99) <= JUICE.lastDraws ? drawPileGive(JUICE.lastDrawGive) : DRAW_PILE_GIVE, { duration: DRAW_PILE_GIVE_MS * f, easing: EASE.out });
+            if (IS_FUTA04 && m > 0) pileBody(step.from === 'deck' ? $('deck') : $('discard')).animate(step.from === 'deck' && (app.session?.view.deckCount ?? 99) <= JUICE.lastDraws ? drawPileGive(JUICE.lastDrawGive) : DRAW_PILE_GIVE, { duration: DRAW_PILE_GIVE_MS * f, easing: EASE.out });
           }
           sound.from(panOnScreen(sourceRect.left + sourceRect.width / 2, innerWidth), () => sound.draw(step.from !== 'deck'));
           await wait((IS_FUTA04 ? PINNED.humanDraw : 240) * f, my);
@@ -447,7 +447,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           const seat = oppSeat();
           const ms = seat ? oppDraw(sourceRect, seat, f, !!app.quickShow) : 0;
           // 0.85: the pile gives as it lets the opponent's card go too (one rule for both seats).
-          if (seat && IS_FUTA04 && m > 0 && !app.quickShow) sourcePile.animate(DRAW_PILE_GIVE, { duration: DRAW_PILE_GIVE_MS * f, easing: EASE.out });
+          if (seat && IS_FUTA04 && m > 0 && !app.quickShow) pileBody(sourcePile).animate(DRAW_PILE_GIVE, { duration: DRAW_PILE_GIVE_MS * f, easing: EASE.out });
           if (seat) {
             if (app.settings.sound) sound.rustle();
             await wait(ms, my);

@@ -7,6 +7,7 @@
  *  3. A won fight, a lost one, and a Bloom with both: afterwards the board is exactly what the rules say (worked out in
  *     Node), the display says who beat whom, a lost card lies on the Throw pile, no piece of the fight is left behind,
  *     and it cannot be taken back.
+ *     A Bloom a lost fight stops: the cards behind it are still in the hand, on the screen too.
  *  4. A reload, then the key: the same match, not a new one, and no rules window again. The menu's "How to play" opens the short rules.
  *  5. The end: every number turns up, the result says what kind of match it was, no Practice streak moved, Try again is
  *     another match of the same kind, and an ordinary Practice match afterwards is ordinary.
@@ -103,9 +104,10 @@ const parts: Record<string, () => Promise<void>> = {
     const cases = {
       won: findMove((a, x) => a.t === 'Sprout' && x.length === 1 && x[0]!.hidden && x[0]!.won),
       lost: findMove((a, x) => a.t === 'Sprout' && x.length === 1 && x[0]!.hidden && !x[0]!.won),
+      stopped: findMove((a, x, s) => a.t === 'Bloom' && x.some((y) => y.hidden && !y.won) && applyFace(s, a).hands[0]!.length > s.hands[0]!.length - a.hexes.length),
       bloom: findMove((a, x) => a.t === 'Bloom' && x.length > 1 && x.some((y) => y.won) && x.some((y) => !y.won)),
     };
-    for (const [name, m] of Object.entries(cases)) for (const reduce of name === 'bloom' ? [false] : [false, true]) {
+    for (const [name, m] of Object.entries(cases)) for (const reduce of name === 'bloom' || name === 'stopped' ? [false] : [false, true]) {
       const p = await visit({ save: saveOf(m.s), read: true, reduce }), at = `${name}${reduce ? ', Reduce motion' : ''}`;
       await openPlay(p);
       await p.click('#menu-face-down');
@@ -116,6 +118,8 @@ const parts: Record<string, () => Promise<void>> = {
       const want = shownTo(applyFace(m.s, m.a), 0), got = await state(p), said = await p.evaluate('window.__said') as string[];
       check(`${at}: the board is what the rules say`, box(got.board) === box(want.board));
       check(`${at}: the Throw pile holds what was lost`, got.discard.length === want.discard.length && got.discard.length === m.s.discard.length + m.fights.filter((x) => !x.won).length);
+      const cards = await p.locator('#hand .card').count();
+      check(`${at}: the hand on the screen is the hand the rules leave me`, cards === want.hands[0]!.length, `${cards} cards, ${want.hands[0]!.length} wanted`);
       const last = m.fights.at(-1)!, line = fightLine({ card: { rank: last.rank } as never, stood: last.stood, won: last.won });
       await p.waitForFunction((l) => (window as unknown as { __said: string[] }).__said.includes(l), line, { timeout: 5000 }).then(() => check(`${at}: the display says ${line}`, true), () => check(`${at}: the display says ${line}`, false, said.join(' | ')));
       check(`${at}: nothing of the fight is left on the board`, await p.locator('.fd-attacker').count() === 0);

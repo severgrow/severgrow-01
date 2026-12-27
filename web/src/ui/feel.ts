@@ -18,7 +18,7 @@ import { PILE_THUD, PILE_THUD_MS } from './throw-boomerang.js';
  */
 export const thudPile = (el: Element | null | undefined, f: number, motionOn: boolean, easing: string): void => {
   if (!el || !motionOn) return;
-  const body = el.querySelector<HTMLElement>(':scope > .pile-card');
+  const body = el.querySelector<HTMLElement>(':scope > .pile-card'); // pileBody(), below, says why it is never the button
   const target = body ?? (el as HTMLElement);
   if (typeof target.animate !== 'function') return;
   const ms = PILE_THUD_MS * Math.max(f, 0.1);
@@ -37,6 +37,13 @@ export const thudPile = (el: Element | null | undefined, f: number, motionOn: bo
   } else setTimeout(done, ms * 1.35 + 60);
 };
 
+/**
+ * The cards of a pile. Everything a pile does by script plays HERE, never on the pile's button: the button's own size
+ * glides with the step, and a browser starts no glide on an element whose transform a script is still moving. (Until
+ * 2026-12-27 the opponent's last refill did that every turn: the Draw pile jumped to its Draw size and the Throw pile
+ * glided after it.)
+ */
+export const pileBody = (pile: HTMLElement): HTMLElement => pile.querySelector<HTMLElement>(':scope > .pile-card') ?? pile;
 /** The pile a card is drawn from gives a little as it lets go (a lift, not a thud). */
 export const DRAW_PILE_GIVE: Keyframe[] = [
   { transform: 'scale(1)' },

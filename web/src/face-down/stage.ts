@@ -99,7 +99,7 @@ export const mountStage = (hooks: StageHooks): Stage => {
       }
       heard(step.key, () => sound.thud(0.8));
       hooks.sparks(step.key, mine ? 'you' : 'bot', 0, f, 4);
-      const from = board.screenPoint(step.key), pile = document.getElementById('discard')?.getBoundingClientRect();
+      const from = board.screenPoint(step.key), pile = document.querySelector('#discard .pile-card')?.getBoundingClientRect();
       if (stone) anim(stone.querySelector('.seed-stone-turn') ?? stone.querySelector('.seed-stone-art'), [{ transform: `scale(${BIG})` }, { transform: `scale(${BIG * 1.08})`, offset: 0.25 }, { transform: 'scale(1)' }], { duration: FIGHT.fall * quick, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
       const lean = step.key.length % 2 ? 1 : -1;
       go([{ transform: `${meet} rotate(0deg)`, opacity: 1 }, { transform: `translate(${10 * lean}px, ${AWAY * 1.1 * side}px) rotate(${34 * lean}deg) scale(.96)`, opacity: 1, offset: 0.45 }, { transform: `translate(${15 * lean}px, ${AWAY * 1.5 * side}px) rotate(${58 * lean}deg) scale(.7)`, opacity: 0 }], FIGHT.fall * quick, 'cubic-bezier(.2,.7,.4,1)');

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { breathFrames, CALM, cloudOn, cloudPath, gustFrames, pick } from '../src/calm/plan.js';
 import { lightOn, thrownUnder } from '../src/card-objects/plan.js';
+import { cardStackPose } from '../src/ui/card-stack.js';
 import { CALM_LIVE, calmOnRoute } from '../src/test-route.js';
 import { SKIN_IDS } from '../src/ui/skin-ids.js';
 
@@ -32,16 +33,16 @@ describe('one lamp over the hand', () => {
   });
 });
 
-describe('thrown cards lie as they fell', () => {
-  it('one alone, then one under it, then two, each at its own small angle', () => {
+// OWNER CHANGED THE RULE (2026-12-27: "the discard pile looks messy sometimes"): the thrown cards used to lie as they
+// fell, each at an angle of its own.
+describe('the Throw pile is one tidy stack', () => {
+  it('one card alone, then one under it, then two: exactly as the Draw pile lies', () => {
     expect([0, 1, 2, 3, 40].map((n) => thrownUnder(n).length)).toEqual([0, 0, 1, 2, 2]);
-    for (let n = 2; n < 60; n++) for (const c of thrownUnder(n)) {
-      expect(Math.abs(c.rot)).toBeGreaterThanOrEqual(1.2); expect(Math.abs(c.rot)).toBeLessThanOrEqual(3.6);
-      expect(Math.hypot(c.x, c.y)).toBeLessThan(3);
-    }
+    expect(thrownUnder(3)).toEqual([cardStackPose(3, 2), cardStackPose(3, 1)]);
+    expect(thrownUnder(2)).toEqual([cardStackPose(3, 1)]);
   });
-  it('a card that is covered stays where it lay', () => {
-    expect(thrownUnder(10)[1]).toEqual(thrownUnder(9)[0]);
+  it('never shifts when another card lands on it', () => {
+    for (let n = 3; n < 60; n++) expect(thrownUnder(n)).toEqual(thrownUnder(3));
   });
 });
 

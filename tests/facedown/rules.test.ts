@@ -52,12 +52,29 @@ describe('fighting', () => {
   it('one Grow a turn, a lost one included', () => {
     expect(() => applyFace(applyFace(facing(), grow(1, 0, 0)), grow(2, 1, -1))).toThrow();
   });
-  it('in a Bloom each card fights its own tile; what no longer joins withers', () => {
-    const s = at({ '-1,1': [0, 5, 1], '0,0': [1, 6, 2], '1,-1': [1, 3, 1] }, [card(1, 4, 0), card(2, 4, 1), card(3, 4, 2)]);
-    const out = applyFace(s, { t: 'Bloom', cards: [1, 2, 3], hexes: [{ q: 0, r: 0 }, { q: 1, r: 0 }, { q: 1, r: 1 }] });
+  // OWNER CHANGED THE RULE (2026-12-27: "the tiles that are growing after the cancelled tiles shouldn't even grow").
+  // They used to land and then wither with their cards.
+  const three = (...hexes: [number, number][]): Action => ({ t: 'Bloom', cards: [1, 2, 3], hexes: hexes.map(([q, r]) => ({ q, r })) });
+  const fours = () => [card(1, 4, 0), card(2, 4, 1), card(3, 4, 2)];
+  it('a Bloom stops at a lost fight: that card is lost, the ones behind it never grow and stay in the hand', () => {
+    const s = at({ '-1,1': [0, 5, 1], '0,0': [1, 6, 2], '1,-1': [1, 3, 1] }, fours()), out = applyFace(s, three([0, 0], [1, 0], [1, 1]));
     expect(out.board['0,0']).toEqual({ owner: 1, strength: 6 });
     expect([out.board['1,0'], out.board['1,1']]).toEqual([null, null]);
-    expect(out.discard.at(-1)!.id).toBe(1);
+    expect([out.hands[0].map((c) => c.id), out.discard.at(-1)!.id]).toEqual([[2, 3], 1]);
+    expect(out.discard.length).toBe(s.discard.length + 1);
+    expect(out.history!.slice(s.history!.length).filter((e) => e.t === 'Sever')).toEqual([]);
+  });
+  it('a card behind a lost fight starts no fight of its own, so it turns nothing up', () => {
+    const s = at({ '-1,1': [0, 5, 1], '0,0': [1, 6, 2], '1,-1': [1, 9, 1], '1,0': [1, 2, 1] }, fours()), bloom = three([1, 0], [0, 0], [2, 0]), out = applyFace(s, bloom);
+    expect(fightsOf(s, bloom).map((f) => f.key)).toEqual(['0,0']);
+    expect(out.board['1,0']).toEqual(s.board['1,0']);
+    expect(out.faceDown.seen[1]).toEqual([[KIND.growFront, 6]]);
+  });
+  it('a card that still touches your land another way grows; fights go outward from home, in whatever order the cards were laid', () => {
+    const s = at({ '-1,1': [0, 5, 1], '0,0': [1, 6, 2], '1,-1': [1, 9, 1], '1,0': [1, 2, 1] }, fours()), bloom = three([1, 0], [0, 0], [0, 1]), out = applyFace(s, bloom);
+    expect(fightsOf(s, bloom).map((f) => [f.key, f.won])).toEqual([['0,0', false], ['1,0', true]]);
+    expect([out.board['0,1'], out.board['1,0']]).toMatchObject([{ owner: 0, strength: 4 }, { owner: 0, strength: 4 }]);
+    expect(out.hands[0]).toEqual([]);
   });
   it('a Bomb takes a tile without showing what it was', () => {
     const s = at({ '-1,1': [0, 5, 1], '0,0': [1, 6, 2] }, [{ id: 90, suit: null, rank: 0 } as Card, card(3, 2)]);
@@ -78,7 +95,7 @@ describe('what a player may know', () => {
 
   const wander = (seed: number) => {
     const rng = mulberry32(seed), rank = new Map(createCards(openFaceDown(seed).config).map((c) => [c.id, c.rank]));
-    let s = openFaceDown(seed), start = s, moves = 0, fights = 0;
+    let s = openFaceDown(seed), start = s, moves = 0, fights = 0, kept = 0;
     const log: Action[] = [];
     while (s.phase !== 'GAME_OVER') {
       const legal = legalActions(viewFace(s, s.actor)), grows = legal.filter((a) => a.t !== 'EndAct' && a.t !== 'Discard'), pick = grows.length ? grows : legal, a = pick[Math.floor(rng() * pick.length)]!;
@@ -86,6 +103,15 @@ describe('what a player may know', () => {
       const before = JSON.stringify(s), next = applyFace(s, a);
       expect(JSON.stringify(s)).toBe(before);
       expect(next.history!.length).toBeGreaterThanOrEqual(s.history!.length + (a.t === 'EndAct' ? 0 : 1));
+      // land a move lays never withers in that same move, and a Bloom's cards are laid, lost or still in the hand
+      const news = next.history!.slice(s.history!.length), mover = s.turnPlayer;
+      if (a.t === 'Bloom') {
+        const lost = news.filter((e) => e.t === 'Discard').length, laid = news.flatMap((e) => (e.t === 'Bloom' ? e.hexes : []));
+        expect(news.some((e) => e.t === 'Sever' && e.player === mover)).toBe(false);
+        for (const h of laid) expect(next.board[`${h.q},${h.r}`]?.owner).toBe(mover);
+        expect(s.hands[mover].length - next.hands[mover].length).toBe(laid.length + lost);
+        if (laid.length + lost < a.cards.length) kept++;
+      }
       s = next; log.push(a); moves++;
       for (const me of [0, 1] as Player[]) {
         if (s.phase === 'GAME_OVER') continue;
@@ -97,18 +123,19 @@ describe('what a player may know', () => {
       // cards are never made or lost
       expect(s.deck.length + s.hands[0].length + s.hands[1].length + s.discard.length).toBeLessThanOrEqual(rank.size);
     }
-    return { s, start, log, moves, fights };
+    return { s, start, log, moves, fights, kept };
   };
   it('random play: every match ends, stays secret, and replays from its log to the same position', () => {
-    let fights = 0;
+    let fights = 0, kept = 0;
     for (let seed = 1; seed <= 12; seed++) {
       const g = wander(seed);
-      fights += g.fights;
+      fights += g.fights; kept += g.kept;
       expect(g.log.reduce(applyFace, g.start)).toEqual(g.s);
       expect(JSON.parse(JSON.stringify(g.s))).toEqual(g.s);
       expect(shownTo(g.s, 0)).toBe(g.s);
     }
     expect(fights).toBeGreaterThan(20);
+    expect(kept).toBeGreaterThan(3);
   }, 60_000);
   it('with nothing hidden in the way, a move is the engine’s own', () => {
     const s = at({ '-1,1': [0, 5, 1] }, [card(1, 7), card(2, 2)]), { faceDown: _note, ...plain } = s;

@@ -51,13 +51,11 @@ html.card-objects #hand.waiting .card-foil { opacity: .2; }
 /* The waiting hand's pulse keeps its beat and drops its fade (player/smart-cockpit-2.css). */
 html.card-objects.futa04-information.idle-urgency[data-step='grow'] .dock #hand:not(.waiting) .card.playable:not(.dim):not(.lifted) { animation-name: futa04-card-breathe; }
 
-/* THROWN CARDS LIE AS THEY FELL: the two under the top one, each at its own angle (plan.ts thrownUnder). */
-.thrown-under {
-  position: absolute; inset: 0; border-radius: var(--card-r); pointer-events: none;
-  background: linear-gradient(120deg, #1b1a18, #121211); border: 1px solid #a89a78;
-  box-shadow: 0 2px 4px -1px rgb(0 0 0 / .7);
-}
-html.card-objects #discard .pile-top.card { box-shadow: 0 0 0 .6px rgb(20 18 14 / .8), 0 2px 5px -1px rgb(0 0 0 / .75); }
+/* THE THROW PILE IS THE DRAW PILE'S TWIN: a tidy stack of the same paper (its picture: player/cards.ts), one
+   shadow under the lowest card, none on the top one (plan.ts thrownUnder). */
+.thrown-under { position: absolute; inset: 0; border-radius: var(--card-r); pointer-events: none; }
+.thrown-under:first-child { box-shadow: 0 calc(var(--pile-h, 71px) * .148) calc(var(--pile-h, 71px) * .328) rgb(0 0 0 / .45); }
+html.card-objects #discard .pile-top.card { box-shadow: none; }
 
 /* ROOM FOR A PICKED CARD (2026-12-22). A hand opens a little round the card it holds up: its two
    neighbours give way by a few pixels, and close again when it goes back. `translate` alone, so the

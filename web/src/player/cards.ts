@@ -157,7 +157,8 @@ ${THROW_INK_RULES}
 .futa04-cards .card.back,
 .futa04-cards #deck .pile-stack,
 .futa04-cards #deck .pile-stack::before,
-.futa04-cards #deck .pile-stack::after {
+.futa04-cards #deck .pile-stack::after,
+.futa04-cards .thrown-under {
   background-image:url('${backArt}'); background-size:100% 100%; background-position:center;
   border-color:transparent;
 }

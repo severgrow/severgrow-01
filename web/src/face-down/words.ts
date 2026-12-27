@@ -15,7 +15,7 @@ export const FACE_DOWN = Object.freeze({
   rules: [
     { picture: 'hidden', line: 'Tiles lie face down. You only see your own numbers.' },
     { picture: 'fight', line: 'Land on their tile and it turns up. The higher number wins.' },
-    { picture: 'lost', line: 'Not higher? You lose the card and their tile stays.' },
+    { picture: 'lost', line: 'Not higher? You lose that card, and a Bloom stops there.' },
     { picture: 'again', line: 'Strengthen your tile to turn it face down again.' },
   ] as readonly { picture: RulePicture; line: string }[],
   play: 'Play',
@@ -43,7 +43,11 @@ export const describeFace = (before: State, a: Action, steps: readonly Step[], m
       ...fightsOf(before as FaceState, a).filter((f) => !f.hidden),
     ];
   const cut = steps.reduce((n, s) => n + (s.k === 'sever' ? s.keys.length : 0), 0), tail = cut ? ` ${cut} tile${cut === 1 ? '' : 's'} cut off.` : '';
-  if (fights.length) return `${who} attacked: ${fights.map((s) => (s.won ? `${s.rank} beat ${s.stood}` : `${s.stood} held against ${s.rank}`)).join(', ')}.${tail}`;
+  if (fights.length) {
+    // cards behind a lost fight never landed: they are still in the hand
+    const landed = steps.reduce((k, s) => k + (s.k === 'grow' ? s.tiles.length : 0), 0), back = a.t === 'Bloom' ? a.cards.length - landed - fights.filter((s) => !s.won).length : 0;
+    return `${who} attacked: ${fights.map((s) => (s.won ? `${s.rank} beat ${s.stood}` : `${s.stood} held against ${s.rank}`)).join(', ')}.${back > 0 ? ` ${back} card${back === 1 ? '' : 's'} stayed in ${mine ? 'your' : 'their'} hand.` : ''}${tail}`;
+  }
   if (a.t === 'PlayFruit' && kindUnder(before.board[coordKey(a.target)])) return `${who} used a Bomb on a tile lying face down.${tail}`;
   if (mine) return plain;
   const n = steps.reduce((k, s) => k + (s.k === 'grow' ? s.tiles.length : 0), 0);

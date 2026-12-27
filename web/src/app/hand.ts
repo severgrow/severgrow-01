@@ -12,6 +12,7 @@ import { deckTension } from '../juice-plus/deck-tension.js';
 import { riseHand } from '../juice-plus/hand-rise.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
 import { DECK_BEAT, deckMoment } from '../logic/candy.js';
+import { pileBody } from '../ui/feel.js';
 import { liftOf, settleOvershootOf, shadowOf, weightOf } from '../logic/card-weight.js';
 import { fruitCardState } from '../logic/fruitcard.js';
 import { comboGroups, handOrder } from '../logic/hand.js';
@@ -354,9 +355,9 @@ export function mountHand(app: HandHooks) {
     if (app.lastDeckSeen >= 0 && dm && app.settings.eyeCandy && motion() > 0) {
       const df = Math.max(timeScale(), 0.35);
       if (dm === 'last') {
-        anim($('deck'), [{ transform: 'scale(1)' }, { transform: `scale(${DECK_BEAT.lastScale})`, offset: 0.45 }, { transform: 'scale(1)' }], { duration: DECK_BEAT.ms * df, easing: EASE.settle });
+        anim(pileBody($('deck')), [{ transform: 'scale(1)' }, { transform: `scale(${DECK_BEAT.lastScale})`, offset: 0.45 }, { transform: 'scale(1)' }], { duration: DECK_BEAT.ms * df, easing: EASE.settle });
         if (app.settings.sound) sound.chime();
-      } else anim($('deck'), [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0.4, transform: 'scale(0.9) translateY(4px)' }], { duration: DECK_BEAT.ms * df, easing: EASE.out });
+      } else anim(pileBody($('deck')), [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0.4, transform: 'scale(0.9) translateY(4px)' }], { duration: DECK_BEAT.ms * df, easing: EASE.out });
     }
     // juice-plus 14 (/test only): the last cards tap on the closing-in voice (juice-plus/deck-tension.ts)
     const tense = juicePlusOn() && v.phase !== 'GAME_OVER' ? deckTension(app.lastDeckSeen, v.deckCount) : null;

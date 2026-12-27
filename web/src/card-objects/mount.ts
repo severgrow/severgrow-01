@@ -32,7 +32,7 @@ export const addCardFoil = (card: HTMLElement, face: { suit: number | null; rank
 };
 
 export type CardObjectHooks = { hand: HTMLElement; game: HTMLElement; still: () => boolean };
-/** `lay()` puts the light on a hand that was just drawn; `pile()` lays the thrown cards as they fell. */
+/** `lay()` puts the light on a hand that was just drawn; `pile()` puts the stack under the Throw pile's top card. */
 export const mountCardObjects = (o: CardObjectHooks): { lay: () => void; pile: (at: HTMLElement, cards: number) => void } => {
   if (!ON) return { lay: () => { /* the live game's cards */ }, pile: () => { /* the live game's pile */ } };
   document.documentElement.classList.add('card-objects');
@@ -85,14 +85,16 @@ export const mountCardObjects = (o: CardObjectHooks): { lay: () => void; pile: (
   }, { passive: true });
   for (const type of ['pointerleave', 'pointercancel'] as const) o.hand.addEventListener(type, () => lean(sensor.at));
   const pile = (at: HTMLElement, cards: number): void => {
-    if (at.dataset.under === String(cards)) return;
-    at.dataset.under = String(cards);
+    const under = thrownUnder(cards);
+    if (at.dataset.under === String(under.length)) return;
+    at.dataset.under = String(under.length);
     at.querySelectorAll(':scope > .thrown-under').forEach((n) => n.remove());
-    at.prepend(...thrownUnder(cards).reverse().map((c) => {
-      const under = document.createElement('i');
-      under.className = 'thrown-under';
-      under.style.transform = `translate(${c.x}px, ${c.y}px) rotate(${c.rot}deg)`;
-      return under;
+    at.prepend(...under.map((c) => {
+      const card = document.createElement('i');
+      card.className = 'thrown-under';
+      card.style.translate = `${c.x}% ${c.y}%`;
+      card.style.rotate = `${c.rot}deg`;
+      return card;
     }));
   };
   return { lay, pile };

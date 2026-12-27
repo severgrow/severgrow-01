@@ -1,4 +1,5 @@
 // Where the light lies on a card, worked out from how the card and the phone are turned. Pure.
+import { cardStackPose, type CardStackPose } from '../ui/card-stack.js';
 
 /** One lamp, above the table. `perDeg`: how far a degree of a card's own turn in the fan moves the
  *  light over its face, so it lies on the middle of the hand and runs off to its sides; `perTilt`: the
@@ -50,9 +51,10 @@ export const lightOn = (index: number, cards: number, rot: number, id: number): 
   return { x: Math.round(x), y: Math.round(y), crest: Math.round(crest), lean: Math.round(97 - rot + (wear(id, 2) - 0.5) * 16), bow: Math.round((0.6 + wear(id, 3) * 0.6) * 100) / 100 };
 };
 
-/** THROWN CARDS LIE AS THEY FELL: how the two under the top one lie, for a pile of `n` (degrees, px). */
-export const thrownUnder = (n: number): { rot: number; x: number; y: number }[] =>
-  [n - 1, n - 2].filter((k) => k > 0).map((k) => {
-    const turn = (wear(k, 4) - 0.5) * 2;
-    return { rot: Math.round((turn * 2.4 + Math.sign(turn || 1) * 1.2) * 10) / 10, x: Math.round((wear(k, 5) - 0.5) * 24) / 10, y: Math.round(wear(k, 6) * 24) / 10 };
-  });
+/**
+ * THE THROW PILE IS ONE TIDY STACK, the same object as the Draw pile beside it (ui/card-stack.ts), top card up.
+ * (Owner, 2026-12-27: "the discard pile looks messy sometimes": its two under cards used to lie as they fell, each at
+ * its own angle, and the angles changed with every throw.) How the cards under the top one lie, the lowest first, in
+ * per cent of the card; the same for every pile of three or more, so the stack never shifts under a landing card.
+ */
+export const thrownUnder = (n: number): readonly CardStackPose[] => (n < 2 ? [] : n < 3 ? [cardStackPose(3, 1)] : [cardStackPose(3, 2), cardStackPose(3, 1)]);
