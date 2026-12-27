@@ -3955,3 +3955,10 @@ the published branch. Android on the work branch (159786743813) went through bot
 over half a pixel: positions were rounded before they were compared (248 and 249). They are compared to a pixel now.
 **The Google lead above does not hold**: opening Google again cancels the first trip, so it cannot arrive twice that way. What could use the
 note up twice is the start-up rescue in `index.html` reloading a page that is just coming back from Google. Not seen, not changed.
+
+**Face Down against the computer (2026-12-27, `/test/` only; `docs/FACE-DOWN.md`).** Against the build before (ac8876df), turn about,
+two runs each of `performance-lifecycle` (/test/, 390, CPU x4): the menu's turning globe 60 frames in 4 s in both; the settled Planet,
+3,000 tiles, the sleeping menu, the hidden page and the resting board ask for no frame in either. The first download grows by 5.5 kB
+packed (592.5 to 598.0 kB: the rules and the key); the fights, the rules window and the back of the stone (11 kB) come with the first
+Face Down match. One fight at CPU x4: median frame 17 ms, 95th 50 ms, longest 105 ms; nothing asks for a frame afterwards, in either
+engine. The opponent answers in 110 ms at the median and 456 ms at most (Node, 2,000 answers), in the bot's own worker.
