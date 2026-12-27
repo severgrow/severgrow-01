@@ -13,9 +13,9 @@
  *     another match of the same kind, and an ordinary Practice match afterwards is ordinary.
  *  6. With Reduce motion nothing in a fight moves.
  *  7. No page errors.
- *   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [ONLY=fights] [SHOTS=dir] node --import { spawnSync } from 'node:child_process';
-import tsx web/e2e/face-down.ts
+ *   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [ONLY=fights] [SHOTS=dir] node --import tsx web/e2e/face-down.ts
  */
+import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { legalActions, type Action, type State } from '../../src/engine/index.js';

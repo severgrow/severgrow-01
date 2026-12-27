@@ -4020,3 +4020,8 @@ then writes all (`decor-beat.test.ts`).
   call once. Not reproduced and the cause is not known: 4 of 4 here, and with the machine kept busy 4 of 4 on the new build
   and 3 of 4 on the one before (the fourth was stopped by the time limit, nothing failed). The sign-in code had not changed.
   Both checks now print every page the browser asked for.
+- `face-down-ios`, "end runs to its end": the page was closed in the middle of the match in 3 of 4 GitHub runs of fa58ac6e, then
+  in 0 of 2 runs of a61c10e3 (the same game code). `descent`, the first lesson's light not on 3 s after landing: 2 of 4, then 0 of
+  2. **Neither cause is known.** On GitHub's own build here: face-down-ios 8 of 8, descent 8 of 8, half of them with the machine
+  overloaded; the "end" part alone 7 of 7 on the build before and 7 of 7 on this one. The machines that failed were not slower.
+  Nothing was loosened and nothing is retried: both checks now write down what the page was doing when they fail.
