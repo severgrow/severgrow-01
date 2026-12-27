@@ -41,17 +41,19 @@ A tile of theirs taken by a Bomb is never turned up. When the match ends every t
 
 A link may name the first deal: `/test/?faceseed=123`.
 
-## The opponent (160 matches each, 2026-12-27; ±8 in 100)
+## The opponent (160 matches each, 2026-12-27, with a Bloom stopping at a lost fight; ±8 in 100)
 
 | | Wins in 100 |
 | --- | --- |
-| Looks one reply ahead, against the same without | 57 |
-| At its best, against itself making a slip half the time | 56 |
-| Mixes honest and bluffing tiles, against one that always bluffs / never does | 53 / 48 |
-| Remembers how you laid the tiles it has seen, against one that does not | 49 |
+| Looks one reply ahead, against the same without | 54 |
+| At its best, against itself making a slip half the time | 58 |
+| Mixes honest and bluffing tiles, against one that always bluffs / never does | 54 / 56 |
+| Remembers how you laid the tiles it has seen, against one that does not | 51 |
 
-Only the first is close to certain. Remembering your habits makes no measurable difference between bots; it is kept because it
-costs nothing and a person has stronger habits than a bot. It answers in about 0.1 s (0.5 s at worst).
+All lean the right way; none alone is far outside chance. Remembering your habits makes no measurable difference between
+bots; it is kept because it costs nothing and a person has stronger habits than a bot. It answers in about 0.1 s (0.5 s at worst).
+
+Against itself: 20 turns, a Surround in 14 matches of 100, 7.8 fights a match, 67 of 100 won, one in five a true coin toss.
 
 ## Before it: does bluffing pay? How it was tried (2026-12-26)
 

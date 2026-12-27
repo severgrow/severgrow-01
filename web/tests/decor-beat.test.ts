@@ -88,6 +88,16 @@ describe('the pass', () => {
     breath.startTime = 777; beatSoon(); vi.advanceTimersByTime(SETTLE_MS);
     expect(breath.set).toBe(1); expect(breath.startTime).toBe(800);
   });
+  it('reads every loop before it writes to any (a read after a write restyles the whole page)', () => {
+    const order: string[] = [], loops = [loop('futa04-card-breathe'), loop('v075-dust', { duration: 9000 }), loop('amb-glint', { duration: 9000 })];
+    for (const l of loops) {
+      const read = l.effect.getTiming, write = l.effect.updateTiming;
+      l.effect.getTiming = () => { order.push('r'); return read(); };
+      l.effect.updateTiming = function (n) { order.push('w'); write.call(this, n); };
+    }
+    page(loops); beatSoon(); vi.advanceTimersByTime(SETTLE_MS);
+    expect(order.join('')).toMatch(/^r+w{3}$/);
+  });
   it('leaves loops that carry information alone (the display, the clock, waiting dots)', () => {
     const led = loop('smart-led-scroll'), dots = loop('futasaku-wait-dot'), once = loop('futa04-card-breathe', { iterations: 1 });
     page([led, dots, once]); beatSoon(); vi.advanceTimersByTime(SETTLE_MS);

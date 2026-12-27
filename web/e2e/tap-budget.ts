@@ -181,15 +181,29 @@ const waiting = async (page: Page, cdp: CDPSession, name: string): Promise<void>
   console.log(`MEASURE ${name}: style passes ${row.styles} · layouts ${row.layouts} in 2 s`);
 };
 
-const frameElements = async (page: Page): Promise<number> => {
-  assert(await page.evaluate(() => document.getElementById('hand')!.classList.contains('breathing')), `${FRAME_NAME}: the hand is not breathing, so there is nothing to measure`);
+/** One look at the breathing hand: how many elements each style pass touches, and how many passes a second. */
+const breathWindow = async (page: Page): Promise<{ counts: number[]; perSecond: number }> => {
   await browser.startTracing(page, { categories: ['devtools.timeline'] });
-  await page.evaluate(() => new Promise<void>((done) => { let n = 0; const tick = () => { if (++n >= 30) done(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }));
+  // Two seconds, not thirty frames (2026-12-27): the hand breathes on the shared beat now (ui/decor-beat.ts), 20 steps a
+  // second, so thirty frames no longer hold the 20 samples a fair median needs.
+  const seconds = await page.evaluate(() => new Promise<number>((done) => { const t = performance.now(); const tick = () => { const s = (performance.now() - t) / 1000; if (s >= 2) done(s); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }));
   const trace = JSON.parse((await browser.stopTracing()).toString()) as { traceEvents?: { name: string; ph: string; args?: { elementCount?: number } }[] };
   const counts = (trace.traceEvents ?? []).filter((e) => e.name === 'UpdateLayoutTree' && e.ph === 'X').map((e) => e.args?.elementCount ?? 0).sort((a, b) => a - b);
-  assert(counts.length >= 20, `${FRAME_NAME}: only ${counts.length} style passes were seen in 30 frames`);
+  return { counts, perSecond: counts.length / seconds };
+};
+
+const frameElements = async (page: Page): Promise<number> => {
+  assert(await page.evaluate(() => document.getElementById('hand')!.classList.contains('breathing')), `${FRAME_NAME}: the hand is not breathing, so there is nothing to measure`);
+  // THE HAND STAYS ON THE BEAT (57 passes a second before it, about 20 on it): one smooth loop let back in asks for every
+  // frame, for good. Loops that begin glide for 0.4 s until they are brought in, so a window that held a start is looked at
+  // again, twice at most.
+  let seen = await breathWindow(page);
+  for (let again = 0; again < 2 && seen.perSecond > 30; again++) seen = await breathWindow(page);
+  const { counts, perSecond } = seen;
+  assert(counts.length >= 20, `${FRAME_NAME}: only ${counts.length} style passes were seen in 2 s`);
+  assert(perSecond <= 30, `${FRAME_NAME}: ${perSecond.toFixed(0)} style passes a second: a loop has left the shared beat (20 a second)`);
   const middle = counts[Math.floor(counts.length / 2)]!;
-  console.log(`MEASURE ${FRAME_NAME}: ${middle} elements restyled per frame (${counts.length} frames, ${counts[0]}-${counts.at(-1)})`);
+  console.log(`MEASURE ${FRAME_NAME}: ${middle} elements restyled per pass (${counts.length} passes, ${perSecond.toFixed(0)} a second, ${counts[0]}-${counts.at(-1)})`);
   return middle;
 };
 

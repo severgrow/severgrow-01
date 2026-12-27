@@ -40,11 +40,12 @@ export const onBeat = (t: Timing, name = ''): { duration: number; delay: number;
 /** The nearest start on the common grid. Pure. */
 export const gridStart = (start: number): number => Math.round(start / SLOW_STEP_MS) * SLOW_STEP_MS;
 
+const offGrid = (start: number): boolean => Math.abs(gridStart(start) - start) > 0.01;
+
 /** Put a running animation's start on the grid (at most 50 ms away). */
 export const alignToBeat = (a: Animation): void => {
   if (a.playState !== 'running' || typeof a.startTime !== 'number') return;
-  const at = gridStart(a.startTime);
-  if (Math.abs(at - a.startTime) > 0.01) a.startTime = at;
+  if (offGrid(a.startTime)) a.startTime = gridStart(a.startTime);
 };
 
 /** The easing of a one-off slow drift of `ms` (the stars' slide), and where along it a step really is. */
@@ -64,16 +65,15 @@ export const mountDecorBeat = (o: Options = {}): (() => void) => {
   const pass = () => {
     timer = 0;
     if (doc.hidden) return;
-    for (const a of doc.getAnimations()) {
-      if (!restsWhenIdle(a) || !a.effect) continue; // loops that carry information keep their own pace
-      if (!done.has(a)) {
-        const beat = onBeat(a.effect.getTiming(), loopName(a));
-        if (!beat) continue;
-        try { a.effect.updateTiming(beat); } catch { continue; }
-        done.add(a);
-      }
-      alignToBeat(a);
+    // READ EVERYTHING, THEN WRITE: a timing read after a write restyles the page, once for every loop (measured: 20 in a row).
+    const loops = doc.getAnimations().filter((a) => a.effect && restsWhenIdle(a)); // what carries information keeps its pace
+    const plans = loops.filter((a) => !done.has(a)).map((a) => [a, onBeat(a.effect!.getTiming(), loopName(a))] as const);
+    const starts = loops.map((a) => (typeof a.startTime === 'number' ? a.startTime : null));
+    for (const [a, beat] of plans) {
+      if (!beat) continue;
+      try { a.effect!.updateTiming(beat); done.add(a); } catch { /* it keeps its own timing */ }
     }
+    loops.forEach((a, i) => { const start = starts[i]!; if (done.has(a) && start !== null && offGrid(start)) a.startTime = gridStart(start); });
   };
   const soon = () => { win.clearTimeout(timer); timer = win.setTimeout(pass, SETTLE_MS); };
   const onStart = (e: Event) => { if ((e as AnimationEvent).animationName) soon(); };

@@ -355,8 +355,13 @@ try {
     const visible = await waitFor(() => retry.isVisible(), 5000);
     check('callback without pending sign-in: visible recovery', visible);
     if (visible) {
+      // Failed twice on GitHub's iPhone engine (22 and 27 Dec), never here: the note says where the page was by then.
+      const went: string[] = [], t = Date.now(), at = () => ((Date.now() - t) / 1000).toFixed(1);
+      page.on('request', (r) => { if (r.isNavigationRequest()) went.push(`${at()} s asks ${new URL(r.url()).pathname}`); });
+      page.on('framenavigated', (fr) => { if (fr === page.mainFrame()) went.push(`${at()} s at ${new URL(fr.url()).pathname}`); });
       await retry.click();
-      check('callback retry starts a new sign-in', await waitFor(async () => (await identity(page))?.kind === 'account', 14_000)); // the iPhone engine can drop the page: the game opens Google again after 5 s
+      const tapped = at(), signed = await waitFor(async () => (await identity(page))?.kind === 'account', 14_000);
+      check('callback retry starts a new sign-in', signed, `tap done after ${tapped} s; ${went.join(', ') || 'no page asked for'}`); // the iPhone engine can drop the page: the game opens Google again after 5 s
     }
     await context.close();
   }
