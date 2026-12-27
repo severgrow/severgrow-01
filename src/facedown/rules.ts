@@ -63,6 +63,13 @@ export const outward = (board: Record<string, Tile | null>, p: Player, cells: re
   }
 };
 
+/**
+ * The cells of a planned placement that get a card only if a fight nobody can foresee is won: everything whose every way
+ * from home leads through an enemy tile lying face down. For the picture of a Bloom being planned.
+ */
+export const dependsOnFight = (s: State, p: Player, cells: readonly string[]): string[] =>
+  outward(s.board, p, cells, (i) => { const t = s.board[cells[i]!]; return !!t && t.owner !== p && !!kindUnder(t); }).behind.map((i) => cells[i]!);
+
 /** The fights an action starts: every card that lands on an enemy tile, the nearest to home first. */
 export const fightsOf = (s: State, a: Action): Fight[] => {
   const p = s.turnPlayer, ids = a.t === 'Bloom' ? a.cards : a.t === 'Sprout' ? [a.card] : [], cells = cellsOf(a).map(coordKey);

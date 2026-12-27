@@ -24,7 +24,7 @@ export type Step =
   | { k: 'megaBomb'; player: Player; target: string; destroyed: string[] }
   | { k: 'discard'; player: Player; card: Card }
   /** Face Down (web/src/face-down/): a card meets a tile lying face down. The tile turns up; a lost card goes to the Throw pile. */
-  | { k: 'fight'; player: Player; key: string; card: Card; stood: number; won: boolean }
+  | { k: 'fight'; player: Player; key: string; card: Card; stood: number; won: boolean; /** my cards that never landed because this fight was lost */ kept?: readonly number[] }
   /** Face Down: the match is decided and every tile turns up. */
   | { k: 'faceup'; tiles: { key: string; strength: number }[] }
   | { k: 'strangle'; loser: Player }

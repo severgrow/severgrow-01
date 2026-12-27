@@ -4,11 +4,12 @@
 import type { Player, State } from '../../../src/engine/index.js';
 import { isFaceDown, openFaceDown } from '../../../src/facedown/index.js';
 import type { FaceState } from '../../../src/facedown/index.js';
+import { HUMAN } from '../app/shared.js';
 import type { Step } from '../logic/anim.js';
 import type { Played, Session } from '../logic/session.js';
 import { faceDownOnRoute } from '../test-route.js';
 import type { Stage, StageHooks } from './stage.js';
-import { FACE_DOWN, describeFace } from './words.js';
+import { FACE_DOWN, describeFace, fightTally, resultLine } from './words.js';
 
 /** The rules window has been read once on this device. */
 export const FACE_DOWN_READ_KEY = 'severgrow.facedown.read.v1';
@@ -42,6 +43,8 @@ export type FaceDown = {
   help(): boolean;
   /** Plays a fight or the tiles turning up. `show` puts the step on the board; without the stage (no connection) that is all that happens. */
   play(step: Extract<Step, { k: 'fight' | 'faceup' }>, f: number, my: number, show: () => boolean): Promise<void>;
+  /** The result card's second line: what kind of match it was, and how its fights went. */
+  result(): string;
   /** The history sheet's line for a move. */
   describe(p: Played, me: Player, plain: string): string;
 };
@@ -91,6 +94,10 @@ export function mountFaceDown(hooks: FaceDownHooks): FaceDown | null {
       const on = stage ?? await Promise.race([load(), new Promise<null>((done) => { setTimeout(() => done(null), STAGE_WAIT_MS); })]);
       if (on) await on.play(step, f, my, show);
       else show();
+    },
+    result() {
+      const s = hooks.session();
+      try { return s ? resultLine(fightTally(s.start, s.log, HUMAN)) : FACE_DOWN.label; } catch { return FACE_DOWN.label; }
     },
     describe: (p, me, plain) => describeFace(p.before as FaceState, p.action, p.steps, me, plain),
   };

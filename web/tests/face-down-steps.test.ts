@@ -7,7 +7,8 @@ import type { Action } from '../../src/engine/index.js';
 import { applyFace, fightsOf, openFaceDown, shownTo, viewFace } from '../../src/facedown/index.js';
 import type { FaceState } from '../../src/facedown/index.js';
 import { faceSteps } from '../src/face-down/steps.js';
-import { describeFace } from '../src/face-down/words.js';
+import { describeFace, fightTally, resultLine } from '../src/face-down/words.js';
+import { rulesFor } from '../src/logic/match-rules.js';
 import { applyStep } from '../src/logic/anim.js';
 
 type Moment = { s: FaceState; a: Action; after: FaceState };
@@ -59,5 +60,49 @@ describe('a move on the board', () => {
     expect(fought).toBeGreaterThan(10);
     expect(stopped, 'Blooms that stopped').toBeGreaterThan(2);
     expect(split, 'Blooms that grew before they fought').toBeGreaterThan(2);
+  });
+});
+
+describe('a stopped Bloom', () => {
+  it('names the cards it left in my hand, to me only', () => {
+    let named = 0;
+    for (const { s, a, after } of moments) {
+      if (s.phase !== 'ACT' || a.t !== 'Bloom' || !fightsOf(s, a).some((f) => f.hidden && !f.won)) continue;
+      const p = s.turnPlayer, kept = (viewer: 0 | 1) => faceSteps(s, a, after, viewer).flatMap((x) => (x.k === 'fight' ? [...(x.kept ?? [])] : []));
+      const inHand = new Set(after.hands[p].map((c) => c.id)), stayed = a.cards.filter((id) => inHand.has(id));
+      expect(kept(p).sort()).toEqual([...stayed].sort());
+      expect(kept(p === 0 ? 1 : 0)).toEqual([]);
+      named += stayed.length;
+    }
+    expect(named).toBeGreaterThan(5);
+  });
+
+  it('is foreseen: the tiles that may stay behind are the ones the plan marks, and a plain match marks none', () => {
+    let marked = 0;
+    for (const { s, a, after } of moments) {
+      if (s.phase !== 'ACT' || a.t !== 'Bloom') continue;
+      const p = s.turnPlayer, cells = a.hexes.map(coordKey), seen = shownTo(s, p), unsure = rulesFor(seen).unsure(seen, p, cells);
+      const hand = new Set(after.hands[p].map((c) => c.id));
+      a.cards.forEach((id, i) => { if (hand.has(id)) expect(unsure).toContain(cells[i]); });
+      // never the first tile, and never the tile the fight is about when home reaches it
+      expect(unsure.length).toBeLessThan(cells.length);
+      marked += unsure.length;
+      const { faceDown: _, ...plain } = seen;
+      expect(rulesFor(plain as never).unsure(plain as never, p, cells)).toEqual([]);
+    }
+    expect(marked).toBeGreaterThan(5);
+  });
+});
+
+describe('the result card', () => {
+  it('counts every fight of the match once, for one side or the other', () => {
+    for (const seed of [3, 4]) {
+      const m = play(seed, false), log = m.map((x) => x.a), mine = fightTally(m[0]!.s, log, 0), theirs = fightTally(m[0]!.s, log, 1);
+      expect(mine.all).toBe(m.reduce((n, x) => n + (x.s.phase === 'ACT' ? fightsOf(x.s, x.a).length : 0), 0));
+      expect(mine.won + theirs.won).toBe(mine.all);
+    }
+    expect(resultLine({ won: 5, all: 8 })).toBe('Face Down match · 5 of 8 fights won');
+    expect(resultLine({ won: 1, all: 1 })).toBe('Face Down match · 1 of 1 fight won');
+    expect(resultLine({ won: 0, all: 0 })).toBe('Face Down match');
   });
 });

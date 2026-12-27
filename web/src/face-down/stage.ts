@@ -52,6 +52,9 @@ const AWAY = 25, MEET = 11;
 /** While they are read, both stones stand this much larger than on the board. */
 const BIG = 1.6;
 
+/** A card that a stopped Bloom left in the hand. `translate`, so the fan's own place and turn are untouched. */
+const KEPT: Keyframe[] = [{ translate: '0 0' }, { translate: '0 -9px', offset: 0.4 }, { translate: '0 0' }];
+
 export const mountStage = (hooks: StageHooks): Stage => {
   const { board, sound } = hooks;
   const style = document.createElement('style');
@@ -107,6 +110,11 @@ export const mountStage = (hooks: StageHooks): Stage => {
       // the card itself goes to the Throw pile, where everyone can see it
       const wide = pile ? pile.width * 0.55 : 0, tall = pile ? pile.height * 0.55 : 0;
       const flight = pile && wide > 1 ? hooks.flyCard(step.card, new DOMRect(from.x - wide / 2, from.y - tall / 2, wide, tall), pile, f) ?? 0 : 0;
+      // the cards that stood behind it never left the hand: they give a small lift, one after another
+      step.kept?.forEach((id, i) => {
+        const held = document.querySelector(`#hand [data-card="${id}"]`);
+        if (held) anim(held, KEPT, { duration: 320 * f, delay: i * 50 * f, easing: 'cubic-bezier(.3,.7,.3,1)' });
+      });
       await hooks.wait(Math.max(FIGHT.fall * 0.5 * quick, flight * 0.85), my);
       show();
     } finally {

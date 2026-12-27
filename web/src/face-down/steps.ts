@@ -1,6 +1,7 @@
 // A Face Down move as animation steps (web/src/logic/anim.ts has the plain ones). It grows outward from home: what lands
 // before the first fight, then the fights, one after another, then what they opened the way to; numbers the viewer may not know are 0 ("no number to see"). When the match is decided every tile turns
 // up before the ending plays. Pure.
+import { coordKey } from '../../../src/engine/index.js';
 import type { Action, Player, State, Tile } from '../../../src/engine/index.js';
 import { fightsOf, hiddenKeys, kindUnder, outward, shownTo } from '../../../src/facedown/index.js';
 import type { FaceState } from '../../../src/facedown/index.js';
@@ -13,6 +14,13 @@ export const faceSteps = (before: FaceState, action: Action, after: FaceState, v
   const secret = (t: Tile | null | undefined) => viewer !== null && !!t && t.owner !== viewer && !!kindUnder(t);
   const card = (id: number) => before.hands[mover].find((c) => c.id === id)!;
   const steps: Step[] = fights.map((f) => ({ k: 'fight', player: mover, key: f.key, card: { ...card(f.card) }, stood: f.stood, won: f.won }));
+  // cards of mine that a lost fight kept from landing: they stay in the hand, and the fight that stopped them says so
+  if (action.t === 'Bloom' && mover === viewer && fights.some((f) => !f.won)) {
+    const used = new Set(plain.flatMap((s) => (s.k === 'grow' ? s.tiles.map((t) => t.key) : [])).concat([...fought]));
+    const kept = action.cards.filter((_, i) => !used.has(coordKey(action.hexes[i]!)));
+    const stop = steps.filter((s) => s.k === 'fight' && !s.won).at(-1);
+    if (kept.length && stop?.k === 'fight') stop.kept = kept;
+  }
   const over = after.phase === 'GAME_OVER';
   let up = !over;
   const turnUp = () => {

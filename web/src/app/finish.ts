@@ -58,7 +58,6 @@ import type { Sound } from '../ui/sound.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { OnlineLobbyCtl } from './shared.js';
 import type { FaceDown } from '../face-down/index.js';
-import { FACE_DOWN } from '../face-down/words.js';
 
 /** The finish card's exit sink: 6px, the ceiling the owner's motion brief allows for a leaving window. */
 const MOTION_SINK = 6;
@@ -997,7 +996,7 @@ export function mountFinish(app: FinishHooks) {
       $('go-sub').hidden = note === '';
     } else {
       // A practice match: which difficulty it was — never the internal opponent level (owner).
-      $('go-sub').textContent = app.faceDown?.active() ? FACE_DOWN.label : RESULT.practice(currentMatchLabel());
+      $('go-sub').textContent = app.faceDown?.active() ? app.faceDown.result() : RESULT.practice(currentMatchLabel());
       $('go-sub').hidden = false;
     }
     // What this level was teaching, said back to the player once they have won it: the "you did it,

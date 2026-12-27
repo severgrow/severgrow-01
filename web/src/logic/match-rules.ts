@@ -3,7 +3,7 @@
 // and never a special case in the page.
 import { apply, viewFor } from '../../../src/engine/index.js';
 import type { Action, Player, State, View } from '../../../src/engine/index.js';
-import { applyFace, fightsOf, isFaceDown, shownTo, viewFace } from '../../../src/facedown/index.js';
+import { applyFace, dependsOnFight, fightsOf, isFaceDown, shownTo, viewFace } from '../../../src/facedown/index.js';
 import type { FaceState } from '../../../src/facedown/index.js';
 import { faceSteps } from '../face-down/steps.js';
 import { buildSteps } from './anim.js';
@@ -16,6 +16,8 @@ export type MatchRules = {
   readonly shown: (s: State, viewer: Player) => State;
   /** What a move looks like to `viewer`; null = a replay, which knows everything. */
   readonly steps: (before: State, a: Action, after: State, viewer: Player | null) => Step[];
+  /** Of the cells a placement is planned on: those that grow only if a fight is won. */
+  readonly unsure: (s: State, p: Player, cells: readonly string[]) => readonly string[];
   /** Does this move show its player something they did not know? Then it cannot be taken back. */
   readonly reveals: (s: State, a: Action) => boolean;
 };
@@ -25,6 +27,7 @@ const PLAIN: MatchRules = {
   view: viewFor,
   shown: (s) => s,
   steps: (before, a, after, viewer) => buildSteps(before, a, after, viewer ?? 0),
+  unsure: () => [],
   reveals: () => false,
 };
 
@@ -40,6 +43,7 @@ const FACE: MatchRules = {
   view: (s, p) => viewFace(s as FaceState, p),
   shown: (s, viewer) => picture(s as FaceState, viewer),
   steps: (before, a, after, viewer) => faceSteps(before as FaceState, a, after as FaceState, viewer),
+  unsure: dependsOnFight,
   reveals: (s, a) => s.phase === 'ACT' && fightsOf(s, a).some((f) => f.hidden),
 };
 

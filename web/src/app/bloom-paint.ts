@@ -18,6 +18,7 @@ import type { Combo, Desk, Ghost as DrawGhost, Meld, Pt } from '../logic/draw.js
 import { fruitOffer, hexTapIntent } from '../logic/fruitcard.js';
 import { EMPTY_SEL, kindCards, moveButtons } from '../logic/interaction.js';
 import { REPLAY_SPEED } from '../logic/opponent.js';
+import { rulesFor } from '../logic/match-rules.js';
 import { previewMove } from '../logic/preview.js';
 import type { Session } from '../logic/session.js';
 import type { Settings } from '../logic/settings.js';
@@ -167,6 +168,7 @@ export function mountBloomPaint(app: BloomPaintHooks) {
         const blocked = app.session.presetMove ? [] : [...unavailable(app.session.view, c, shape, app.draw.reverse).keys()];
         board.ghost(g || blocked.length ? {
           tiles: g?.tiles ?? [],
+          unsure: g ? rulesFor(app.session.state).unsure(app.session.state, HUMAN, g.tiles.map((t) => t.key)) : [],
           blocked: !!g && !g.action && g.tiles.length === c.n,
           unavailable: blocked,
           cursor: app.focusKey && document.activeElement === $('board') ? app.focusKey : null,

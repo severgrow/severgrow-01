@@ -135,6 +135,8 @@ export type DrawHandlers = {
 /** What the painting ghost shows: tiles (with numbers; "can't" style when not ok), unavailable hexes, a cursor. */
 export type GhostView = {
   tiles: { key: string; strength: number; ok: boolean }[];
+  /** tiles of it that grow only if a fight goes my way (Face Down): drawn fainter */
+  unsure?: readonly string[];
   blocked: boolean;
   /** hexes this Bloom uses that cannot take the number they would get now (marked, with a reason elsewhere) */
   unavailable?: string[];
@@ -287,8 +289,9 @@ export class BoardView {
       const sig = `t:${t.key}:${t.strength}:${t.ok ? 1 : 0}`;
       live.add(sig);
       const kept = this.ghostPool.get(sig);
-      if (kept) { kept.classList.toggle('blocked', !!g.blocked); continue; }
-      const gg = el('g', { class: `ghost draw-ghost arrive${t.ok ? '' : ' cant'}${g.blocked ? ' blocked' : ''}`, 'data-key': t.key }, layer);
+      const unsure = !!g.unsure?.includes(t.key);
+      if (kept) { kept.classList.toggle('blocked', !!g.blocked); kept.classList.toggle('unsure', unsure); continue; }
+      const gg = el('g', { class: `ghost draw-ghost arrive${t.ok ? '' : ' cant'}${g.blocked ? ' blocked' : ''}${unsure ? ' unsure' : ''}`, 'data-key': t.key }, layer);
       this.hl(el('path', { d: hexPath(t.key, IS_FUTA04 ? S - 3 : S * tileScale(t.strength, maxRank), shape), class: 'ghost-tile' }, gg), t.key);
       const { x, y } = centerOf(t.key);
       if (IS_FUTA04) drawSeedStone(gg, t.key, x, y, t.strength, 0);

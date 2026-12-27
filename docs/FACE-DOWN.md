@@ -22,6 +22,9 @@ A tile of theirs taken by a Bomb is never turned up. When the match ends every t
   match comes back with the same key. No Practice streak, no Seeds, no undo once a tile has been turned up.
 - **A fight:** the attacking stone waits beside the tile, the other stone turns over, both are read, then one of them wins.
   The dot display says `7>4` or `4<5`. About a second; a Bloom's later fights are quicker; Reduce motion only shows the numbers.
+- **A Bloom through a face-down tile:** while it is being planned, the tiles that grow only if that fight is won are fainter.
+  If the fight is lost, the cards that stay in the hand give a small lift.
+- **The result** says how the fights went: `Face Down match · 5 of 8 fights won`.
 - **My own face-down tiles** show their number on a shaded stone; theirs show the back of a stone, the same for every number.
 - **Nothing hidden is ever promised.** Tips, previews, the history, the spoken board and the match record speak only of what the
   player can see. `Session.state` is what the player may know; `Session.truth` is the whole match and never reaches the page's drawing.

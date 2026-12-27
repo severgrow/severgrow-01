@@ -7,7 +7,7 @@
  *  3. A won fight, a lost one, and a Bloom with both: afterwards the board is exactly what the rules say (worked out in
  *     Node), the display says who beat whom, a lost card lies on the Throw pile, no piece of the fight is left behind,
  *     and it cannot be taken back.
- *     A Bloom a lost fight stops: the cards behind it are still in the hand, on the screen too.
+ *     A Bloom a lost fight stops: the cards behind it are still in the hand, on the screen too, and give a small lift.
  *  4. A reload, then the key: the same match, not a new one, and no rules window again. The menu's "How to play" opens the short rules.
  *  5. The end: every number turns up, the result says what kind of match it was, no Practice streak moved, Try again is
  *     another match of the same kind, and an ordinary Practice match afterwards is ordinary.
@@ -47,10 +47,11 @@ const visit = async (o: Visit = {}): Promise<Page> => {
     if (!sessionStorage.getItem('face-down-set')) for (const [k, v] of Object.entries(${JSON.stringify(store)})) localStorage.setItem('${AT}' + k, v);
     sessionStorage.setItem('face-down-set', '1');
     // everything that moves inside a fight, and every line the display shows
-    window.__moved = 0; window.__said = [];
+    window.__moved = 0; window.__kept = []; window.__said = [];
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (k, t) {
       if (this.closest?.('.fd-attacker, .seed-stone') && /transform/.test(JSON.stringify(k))) window.__moved++;
+      if (this.closest?.('#hand') && /-9px/.test(JSON.stringify(k))) window.__kept.push(Number(this.dataset.card));
       return animate.call(this, k, t);
     };
     document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => {
@@ -120,6 +121,10 @@ const parts: Record<string, () => Promise<void>> = {
       check(`${at}: the Throw pile holds what was lost`, got.discard.length === want.discard.length && got.discard.length === m.s.discard.length + m.fights.filter((x) => !x.won).length);
       const cards = await p.locator('#hand .card').count();
       check(`${at}: the hand on the screen is the hand the rules leave me`, cards === want.hands[0]!.length, `${cards} cards, ${want.hands[0]!.length} wanted`);
+      if (name === 'stopped' && m.a.t === 'Bloom') {
+        const stayed = m.a.cards.filter((id) => want.hands[0]!.some((c) => c.id === id)).sort(), lifted = (await p.evaluate('window.__kept') as number[]).sort();
+        check(`${at}: the cards that stayed give a small lift`, stayed.length > 0 && lifted.join() === stayed.join(), `${lifted} lifted, ${stayed} stayed`);
+      }
       const last = m.fights.at(-1)!, line = fightLine({ card: { rank: last.rank } as never, stood: last.stood, won: last.won });
       await p.waitForFunction((l) => (window as unknown as { __said: string[] }).__said.includes(l), line, { timeout: 5000 }).then(() => check(`${at}: the display says ${line}`, true), () => check(`${at}: the display says ${line}`, false, said.join(' | ')));
       check(`${at}: nothing of the fight is left on the board`, await p.locator('.fd-attacker').count() === 0);
@@ -175,7 +180,7 @@ const parts: Record<string, () => Promise<void>> = {
     await p.locator('#gameover').waitFor({ state: 'visible', timeout: 60_000 });
     await p.waitForTimeout(1500);
     await shot(p, 'result');
-    check('the result says what kind of match it was', /face down match/i.test((await p.locator('#go-sub').textContent()) ?? ''), (await p.locator('#go-sub').textContent()) ?? '');
+    check('the result says what kind of match it was and how its fights went', /^face down match · \d+ of \d+ fights? won$/i.test((await p.locator('#go-sub').textContent()) ?? ''), (await p.locator('#go-sub').textContent()) ?? '');
     check('no Practice streak moved', await p.evaluate(`localStorage.getItem('severgrow.practice.streaks.v1')`) === streaks);
     await p.locator('#go-rematch').click();
     await p.waitForFunction((seed) => { const s = (window as unknown as { __severgrow: { state(): { seed: number; phase: string } | null } }).__severgrow.state(); return !!s && s.seed !== seed && s.phase !== 'GAME_OVER'; }, over.seed);

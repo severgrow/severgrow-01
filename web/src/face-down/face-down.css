@@ -24,3 +24,6 @@
   #face-down-rules li { grid-template-columns: 68px minmax(0, 1fr); gap: 12px; font-size: .88rem; }
   #face-down-rules .fd-rule { width: 68px; height: 34px; }
 }
+/* A Bloom being planned: the tiles that grow only if a fight on the way is won stand back. On the children, since the
+   ghost's own opacity belongs to its landing. */
+#board .draw-ghost.unsure > * { opacity: .45; }

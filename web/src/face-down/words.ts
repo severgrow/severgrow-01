@@ -2,7 +2,7 @@
 // Nothing here ever says a number the player may not know. Pure.
 import { coordKey } from '../../../src/engine/index.js';
 import type { Action, Player, State } from '../../../src/engine/index.js';
-import { fightsOf, kindUnder } from '../../../src/facedown/index.js';
+import { applyFace, fightsOf, kindUnder } from '../../../src/facedown/index.js';
 import type { FaceState } from '../../../src/facedown/index.js';
 import { OPP } from '../../../src/strings.js';
 import type { Step } from '../logic/anim.js';
@@ -29,6 +29,19 @@ export const FACE_DOWN = Object.freeze({
 /** A tile's spoken description, in place of "tile, strength N". */
 export const spokenTile = (mine: boolean, strength: number, down: boolean): string =>
   !down ? `tile, strength ${strength}, face up` : mine ? `tile, strength ${strength}, face down` : 'tile, face down';
+
+/** How the fights of a match went for `me`, attacking or attacked, from its opening position and its moves. */
+export const fightTally = (start: State, log: readonly Action[], me: Player): { won: number; all: number } => {
+  let s = start as FaceState, won = 0, all = 0;
+  for (const a of log) {
+    if (s.phase === 'ACT') for (const f of fightsOf(s, a)) { all++; if (f.won === (s.turnPlayer === me)) won++; }
+    s = applyFace(s, a);
+  }
+  return { won, all };
+};
+/** The result card's second line. */
+export const resultLine = ({ won, all }: { won: number; all: number }): string =>
+  all ? `${FACE_DOWN.label} · ${won} of ${all} fight${all === 1 ? '' : 's'} won` : FACE_DOWN.label;
 
 type Fight = Pick<Extract<Step, { k: 'fight' }>, 'card' | 'stood' | 'won'>;
 /** The dot display's line for a fight, short enough to stand still: the attacking number first. */
