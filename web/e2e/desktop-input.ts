@@ -180,7 +180,11 @@ const screensBecome = async (ok: (now: string) => boolean): Promise<string> => {
 await p.click('#menu-play'); await p.waitForTimeout(500);
 await p.keyboard.press('Escape');
 const afterEsc = await screensBecome((now) => now === 'menu');
-check('Esc leaves PLAY for the menu', afterEsc === 'menu', afterEsc);
+// 27 Dec: both screens still up 5 s after Esc, once, on GitHub; 57 of 57 here at every moment of the opening. The fold's
+// own clock, read twice, tells a stalled machine (it barely moves) from a screen the game left up (no fold at all).
+const foldClock = () => p.evaluate(() => document.getElementById('play-menu')!.getAnimations().map((a) => `${a.id || 'motion'} ${a.playState} ${Math.round(Number(a.currentTime))}ms`).join(', ') || 'no fold');
+const stalled = afterEsc === 'menu' ? '' : `; fold: ${await foldClock()}, half a second on: ${await p.waitForTimeout(500).then(foldClock)}`;
+check('Esc leaves PLAY for the menu', afterEsc === 'menu', afterEsc + stalled);
 await p.click('#menu-play'); await p.waitForTimeout(500);
 await p.click('#menu-new');
 const levels = await screensBecome((now) => !['menu', 'play-menu'].includes(now) && !now.includes(','));

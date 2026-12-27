@@ -363,7 +363,10 @@ try {
       page.on('framenavigated', (fr) => { if (fr === page.mainFrame()) went.push(`${at()} s at ${new URL(fr.url()).pathname}`); });
       await retry.click();
       const tapped = at(), signed = await waitFor(async () => (await identity(page))?.kind === 'account', 14_000);
-      check('callback retry starts a new sign-in', signed, `tap done after ${tapped} s; ${went.join(', ') || 'no page asked for'}`); // the iPhone engine can drop the page: the game opens Google again after 5 s
+      // 27 Dec: Google's answer came back within 0.4 s and the page never used it. Not seen in 40 tries here, so a
+      // failure also says what that page was doing: loaded or not, its return stage's words, its sign-in records.
+      const stuck = signed ? '' : await page.evaluate(`JSON.stringify({ code: location.search.slice(0, 6), state: document.readyState, booted: !!window.__severgrow, parts: performance.getEntriesByType('resource').length, kept: Object.keys(localStorage), says: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 160) })`).catch((e) => `no answer from the page: ${String(e).slice(0, 80)}`);
+      check('callback retry starts a new sign-in', signed, `tap done after ${tapped} s; ${went.join(', ') || 'no page asked for'}${stuck ? `; ${stuck}` : ''}`); // the iPhone engine can drop the page: the game opens Google again after 5 s
     }
     await context.close();
   }
