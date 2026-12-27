@@ -39,6 +39,11 @@ export const cardObjectsOnRoute = (path?: string): boolean => CARD_OBJECTS_LIVE 
 export const CALM_LIVE = false;
 export const calmOnRoute = (path?: string): boolean => CALM_LIVE || onTestRoute(path);
 
+// FACE DOWN (owner, 2026-12-25: "Yeah build it nicely so it's close to what it'd be in game finally"): the mode in which
+// placed tiles lie face down (face-down/, docs/FACE-DOWN.md), against the computer. Test path only.
+export const FACE_DOWN_LIVE = false;
+export const faceDownOnRoute = (path?: string): boolean => FACE_DOWN_LIVE || onTestRoute(path);
+
 // THE MATCH WINDOW ON A PHONE (owner, 2026-12-22: "On mobile - create equivalent, showing only in online
 // games"): the chat key becomes the Planet key and opens the desktop's window over the cockpit
 // (app/hand-window.ts). Test path only.

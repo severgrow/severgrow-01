@@ -5,7 +5,7 @@
 // experiments)"): SKINS ARE LIVE. The skins no longer read the route; the experimental modes and the
 // readable-moves trial still do. This file pinned "skins are /test only" until that day.
 import { describe, expect, it } from 'vitest';
-import { DEPTH_LIVE, SKINS_LIVE, WIN_SCENE_LIVE, depthOnRoute, onTestRoute, skinsOnRoute, winSceneOnRoute } from '../src/test-route.js';
+import { DEPTH_LIVE, FACE_DOWN_LIVE, SKINS_LIVE, WIN_SCENE_LIVE, depthOnRoute, faceDownOnRoute, onTestRoute, skinsOnRoute, winSceneOnRoute } from '../src/test-route.js';
 import { experimentalVisible } from '../src/experimental/mount.js';
 import { readableMoves } from '../src/readable/switch.js';
 import { MUSIC_LIVE, musicOnRoute } from '../src/music/switch.js';
@@ -103,5 +103,15 @@ describe('the winning scene stays on /test', () => {
     expect(WIN_SCENE_LIVE, 'the one switch').toBe(false);
     expect(winSceneOnRoute('/')).toBe(false);
     expect(winSceneOnRoute('/test/')).toBe(true);
+  });
+});
+
+// FACE DOWN (owner, 2026-12-25: "Yeah build it nicely so it's close to what it'd be in game finally"), against the computer.
+describe('Face Down stays on /test', () => {
+  it('has no key at the live address', () => {
+    expect(FACE_DOWN_LIVE, 'the one switch').toBe(false);
+    expect(faceDownOnRoute('/')).toBe(false);
+    expect(faceDownOnRoute('/index.html')).toBe(false);
+    expect(faceDownOnRoute('/test/')).toBe(true);
   });
 });

@@ -46,9 +46,14 @@ import { juicePlusOn } from '../juice-plus/switch.js';
 import type { Sound } from '../ui/sound.js';
 import type { TurnPill } from '../ui/turnpill.js';
 import { $, BOT, HUMAN, store } from './shared.js';
+import type { FaceDown } from '../face-down/index.js';
+import { spokenTile } from '../face-down/words.js';
+import { kindUnder } from '../../../src/facedown/index.js';
 import type { CoachProgress, DrawUi, OnlineLobbyCtl } from './shared.js';
 
 export type MatchKeysHooks = {
+  /** Face Down (/test only, web/src/face-down/): null everywhere else. */
+  readonly faceDown: FaceDown | null;
   readonly applyTheme: () => void;
   readonly asksConfirm: (a: Action) => boolean;
   readonly beginBloomKind: (kind: string, cardId?: number | null) => boolean;
@@ -463,6 +468,12 @@ export function mountMatchKeys(app: MatchKeysHooks) {
       void startBlitzMatch(app.blitz.newMap());
       return;
     }
+    if (app.faceDown?.active()) {
+      hideGameOver();
+      app.resultAdvance = false;
+      app.faceDown.again();
+      return;
+    }
     startGame(randomSeed(), app.gameLevel);
   });
   // The finish card's ONE disclosure (classic cards only; the planet card's details live in RESULT).
@@ -776,6 +787,6 @@ export function mountMatchKeys(app: MatchKeysHooks) {
     const name = hexName(parseKey(key), v.config.boardRadius);
     if (v.terrain[key] === 'rock') return `${name}, rock`;
     if (!t) return `${name}, empty${v.terrain[key] === 'rich' ? ' gold hex' : ''}`;
-    return `${name}, ${t.owner === HUMAN ? 'your' : OPP.noun} ${t.root ? 'root' : `tile, strength ${t.strength}`}`;
+    return `${name}, ${t.owner === HUMAN ? 'your' : OPP.noun} ${t.root ? 'root' : app.faceDown?.active() ? spokenTile(t.owner === HUMAN, t.strength, !!kindUnder(t)) : `tile, strength ${t.strength}`}`;
   }
 }

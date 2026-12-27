@@ -66,25 +66,37 @@ export function setSeedStoneStrength(stone: SVGGElement | null, strength: number
   if (value) value.textContent = strength ? String(strength) : '';
 }
 
-/** Turns a stone over on its spot: to its number (Face Down), or to its back with `strength` 0. */
-export function turnStone(stone: SVGGElement | null, strength: number, ms: number, delay = 0): void {
+/** The part of a stone that turns over: its picture, without its contact shadow. */
+const turning = (stone: SVGGElement): SVGGElement | null => {
+  const art = stone.querySelector<SVGSVGElement>('.seed-stone-art'), had = stone.querySelector<SVGGElement>('.seed-stone-turn');
+  if (had || !art) return had;
+  const face = el('g', { class: 'seed-stone-turn' });
+  art.before(face);
+  const under = stone.querySelector('.seed-stone-under');
+  if (under) face.append(under);
+  face.append(art);
+  return face;
+};
+const EDGE = 'scale(.04, 1.1)';
+
+/** Turns a stone over on its spot, showing `strength` (0: its back) from the moment it stands on edge. `big`: it stays this large. */
+export function turnStone(stone: SVGGElement | null, strength: number, ms: number, delay = 0, big = 1): void {
   if (!stone) return;
-  const art = stone.querySelector<SVGSVGElement>('.seed-stone-art');
-  const flat = () => { stone.classList.remove('facedown'); setSeedStoneStrength(stone, strength); };
-  if (!art || ms <= 0) return flat();
-  let face = stone.querySelector<SVGGElement>('.seed-stone-turn');
-  if (!face) {
-    face = el('g', { class: 'seed-stone-turn' }) as SVGGElement;
-    art.before(face);
-    face.append(art);
-  }
-  const half = ms / 2, away = face.animate([{ transform: 'scale(1, 1)' }, { transform: 'scale(.04, 1.1)' }], { duration: half, delay, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
-  const turn = face;
+  const over = () => { stone.classList.remove('facedown'); setSeedStoneStrength(stone, strength); };
+  const face = ms > 0 ? turning(stone) : null;
+  if (!face) return over();
+  const away = face.animate([{ transform: 'scale(1, 1)' }, { transform: EDGE }], { duration: ms / 2, delay, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
   away.onfinish = () => {
-    flat();
-    turn.animate([{ transform: 'scale(.04, 1.1)' }, { transform: 'scale(1.06, 1.06)', offset: 0.7 }, { transform: 'scale(1, 1)' }], { duration: half, easing: 'cubic-bezier(.1,.5,.3,1)' });
+    over();
+    settleStone(stone, ms / 2, big);
     away.cancel();
   };
+}
+
+/** The second half of a turn: from its edge to lying flat. */
+export function settleStone(stone: SVGGElement | null, ms: number, big = 1): void {
+  if (!stone || ms <= 0) return;
+  turning(stone)?.animate([{ transform: EDGE }, { transform: `scale(${1.06 * big}, ${1.06 * big})`, offset: 0.7 }, { transform: `scale(${big}, ${big})` }], { duration: ms, easing: 'cubic-bezier(.1,.5,.3,1)', fill: big === 1 ? 'none' : 'forwards' });
 }
 
 /** A glancing edge reflection when the mechanical stone settles on its new value. */
@@ -100,13 +112,19 @@ export function glintSeedStone(stone: SVGGElement | null) {
 }
 
 export function drawSeedStone(parent: SVGGElement, key: string, x: number, y: number, strength: number, owner: Player, down = false) {
-  const stone = el('g', { class: down ? 'seed-stone facedown' : 'seed-stone', transform: `translate(${x.toFixed(2)},${y.toFixed(2)}) scale(0.66)`,
+  const stone = el('g', { class: down && strength ? 'seed-stone facedown' : 'seed-stone', transform: `translate(${x.toFixed(2)},${y.toFixed(2)}) scale(0.66)`,
     'data-key': key, 'data-owner': owner, 'data-strength': strength }, parent);
   el('ellipse', { cx: STONE_CONTACT.x, cy: STONE_CONTACT.y, rx: STONE_CONTACT.rx, ry: STONE_CONTACT.ry, class: 'seed-stone-shadow' }, stone);
   const art = el('svg', { x: -10.5, width: 21, class: 'seed-stone-art', overflow: 'hidden', 'aria-hidden': 'true' }, stone);
   el('image', { href: atlasUrl, x: 0, y: 0, ...STONE_UNITS }, art);
   fitStoneArt(art, owner, strength);
   // This live value is the source for the existing Strengthen tick and board checks.
+  // Mine, face down: the back every hidden stone shows, with its number still there for me to read.
+  if (down && strength) {
+    const under = el('svg', { x: -10.5, y: -10.5, width: 21, height: 21, viewBox: '0 0 160 160', class: 'seed-stone-under', 'aria-hidden': 'true' });
+    el('image', { href: backUrl, width: 160, height: 160 }, under);
+    art.before(under);
+  }
   el('text', { class: 'tile-num seed-stone-value', 'aria-hidden': 'true' }, stone).textContent = strength ? String(strength) : '';
   return stone;
 }

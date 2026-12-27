@@ -268,6 +268,9 @@ jobs:
           - { suite: card-objects-ios, artifact: futa05-sphere }
           - { suite: menu-family, artifact: futa05-sphere }
           - { suite: menu-family-ios, artifact: futa05-sphere }
+          # Face Down against the computer (/test only): the rules window, the fights, what stays hidden, resume, the end
+          - { suite: face-down, artifact: futa05-sphere }
+          - { suite: face-down-ios, artifact: futa05-sphere }
           # The match window on a phone (owner, 2026-12-22): the planet key opens it over the hand, the
           # board steps back and still plays the opponent's moves, Blitz included. Two real players.
           - { suite: hand-window, artifact: futa05-sphere }

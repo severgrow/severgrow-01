@@ -96,6 +96,12 @@ export function mountContinueGame(app: ContinueGameHooks) {
     continueClassic();
   }
 
+  /** The classic saved match while it is unfinished (Face Down's key goes back into its own). */
+  function savedClassic(): State | null {
+    const saved = decodeSave<CoachProgress>(store.get(SAVE_KEY));
+    return saved && saved.state.phase !== 'GAME_OVER' && !saved.coach?.tutorial ? saved.state : null;
+  }
+
   /** The classic saved game, whatever the last mode was. */
   function continueClassic() {
     const saved = decodeSave<CoachProgress>(store.get(SAVE_KEY));
@@ -139,5 +145,5 @@ export function mountContinueGame(app: ContinueGameHooks) {
     store.set(LAST_MODE_KEY, 'classic');
     beginSession(saved.state, saved.coach, saved.actions, saved.base);
   }
-  return { continueCampaignMatch, continueGame, continueClassic };
+  return { continueCampaignMatch, continueGame, continueClassic, savedClassic };
 }

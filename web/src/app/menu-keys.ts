@@ -45,8 +45,11 @@ import { vibrate } from '../ui/sound.js';
 import type { Sound } from '../ui/sound.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { CoachProgress } from './shared.js';
+import type { FaceDown } from '../face-down/index.js';
 
 export type MenuKeysHooks = {
+  /** Face Down (/test only, web/src/face-down/): null everywhere else. */
+  readonly faceDown: FaceDown | null;
   activeMatchChat: ReturnType<typeof mountMatchChat> | null;
   readonly applyLab: (preset: LabPreset) => void;
   readonly bind: (id: string, fn: () => void) => void;
@@ -139,6 +142,9 @@ export function mountMenuKeys(app: MenuKeysHooks) {
     // never become a fourth destination or enter the tab order.
     $('menu-campaign').after($('play-readout'));
   }
+
+  // Face Down (/test only) sits after the three ways to play.
+  if (app.faceDown) document.getElementById('play-actions')?.append(app.faceDown.key);
 
   // EXPERIMENTAL MODES (owner, 2026-11-23): the poker duel and Spores, behind one key at the end of the
   // PLAY submenu. Hidden from normal players: the key exists only on the /test/ route (or with

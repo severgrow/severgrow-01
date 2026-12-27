@@ -43,6 +43,8 @@ import type { Sound } from '../ui/sound.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { CoachProgress } from './shared.js';
 import type { ReadableMoves } from '../readable/board-cues.js';
+import { isFaceDown } from '../../../src/facedown/index.js';
+import { FACE_DOWN } from '../face-down/words.js';
 
 const SEEN_KEY = 'severgrow.seen';
 
@@ -253,6 +255,8 @@ export function mountStartGame(app: StartGameHooks) {
      * path reads exactly the overrides and base it always did.
      */
     blitzStart: { config: CampaignLevel['config']; map: number } | null = null,
+    /** A match that opens by rules of its own (Face Down): its position, always kept as the save's base. */
+    opened: State | null = null,
   ) {
     let generation = ++app.startGameGeneration;
     app.seedServerWarmed = false;
@@ -368,12 +372,13 @@ export function mountStartGame(app: StartGameHooks) {
     // verifier agree on who moves first. The classic live channel keeps its historical player-0 start.
     // Levels 1-8 and 10 open from their lesson's authored position (the engine's own cards and board);
     // level 9 is a FREE lesson — `lessonOpening` deals the campaign level's own real match.
-    const opening = app.lessonNow ? lessonOpening(app.lessonNow) : IS_FUTA04 ? newMatch(seed, overrides) : newGame(seed, overrides);
+    const opening = opened ? opened : app.lessonNow ? lessonOpening(app.lessonNow) : IS_FUTA04 ? newMatch(seed, overrides) : newGame(seed, overrides);
     const opponentStarts = opening.startingPlayer === BOT;
     const state: State = opening;
     app.log = [
       campaign
         ? `${CAMPAIGN.started(campaign.number)}. ${opponentStarts ? `${OPP.label} goes first.` : 'You go first.'}`
+        : isFaceDown(state) ? FACE_DOWN.started(opponentStarts)
         : `New ${matchLabel({ campaign: null, difficulty, botLevel: ladderLevel(level) })} practice match. ${opponentStarts ? `${OPP.label} goes first.` : 'You go first.'}`,
     ];
     // The pre-game ritual is the product's own opening for every match — practice, a campaign level
@@ -385,7 +390,7 @@ export function mountStartGame(app: StartGameHooks) {
     // A campaign match always keeps its opening as the replay base: the save must replay under the
     // LEVEL's config (its authored board), never under the default config. A Blitz match does the same
     // for its campaign board, so a reload replays the map, not a regenerated default one.
-    beginSession(state, null, [], campaign || opponentStarts || blitzStart ? state : null, playRitual);
+    beginSession(state, null, [], campaign || opponentStarts || blitzStart || opened ? state : null, playRitual);
     // The bot's worker starts now, while the opening plays, not on its first move (a scripted lesson
     // opponent never asks it, so those levels leave it alone).
     if (!app.lessonNow || !('script' in app.lessonNow.opponent)) warmBot();

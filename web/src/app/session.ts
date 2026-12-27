@@ -6,7 +6,6 @@
 // (setters where these write) for its live state; nothing here keeps a copy.
 import type { Level } from '../../../src/bots/levels.js';
 import type { CampaignLevel } from '../../../src/campaign/index.js';
-import { viewFor } from '../../../src/engine/index.js';
 import type { Action, Card, Player, State, Tile } from '../../../src/engine/index.js';
 import { HELP, OPP, PAUSE } from '../../../src/strings.js';
 import type { BlitzPractice } from '../blitz/practice.js';
@@ -32,8 +31,11 @@ import { setCampaignSkins, setPracticeOpponent } from '../ui/skinChoice.js';
 import type { Sound } from '../ui/sound.js';
 import { $, freshCoach, HUMAN } from './shared.js';
 import type { CoachProgress } from './shared.js';
+import type { FaceDown } from '../face-down/index.js';
 
 export type SessionHooks = {
+  /** Face Down (/test only, web/src/face-down/): null everywhere else. */
+  readonly faceDown: FaceDown | null;
   readonly applyLayout: () => void;
   readonly blitz: BlitzPractice | null;
   bloomPick: number[];
@@ -152,8 +154,8 @@ export function mountSession(app: SessionHooks) {
     app.goSeedsSettleRun += 1;
     app.replaying = false;
     app.coach = c ? { ...c, choice: 0 } : freshCoach(); // the coach shows only its best move
-    app.queue = new AnimQueue(state.board);
-    const v = viewFor(state, HUMAN);
+    app.queue = new AnimQueue(app.session.state.board);
+    const v = app.session.view;
     app.shownScores = [v.score, v.opponentScore];
     app.shownDiscard = [...v.discard];
     hiddenCards.clear();
@@ -174,6 +176,7 @@ export function mountSession(app: SessionHooks) {
     app.outcomeLight?.reset();
     // EXPERIMENTAL Blitz: a new match (or a resume) starts its clock clean; a non-Blitz match hides it.
     app.blitz?.beginMatch();
+    app.faceDown?.begun();
     scheduleBot();
   }
 

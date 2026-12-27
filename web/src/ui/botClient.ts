@@ -3,8 +3,15 @@
 import type { Action, Player, State, View } from '../../../src/engine/index.js';
 import { chooseBotAction } from '../../../src/bots/versions.js';
 import type { BotLevel as Level } from '../../../src/bots/levels.js';
+import { isFaceDown } from '../../../src/facedown/index.js';
 import type { TurningPoint } from '../../../src/bots/review.js';
 import type { Advice, CoachInput } from '../../../src/playtest/coach.js';
+
+/** The bot on this thread, where a worker is missing. Face Down's own opponent is fetched only then. */
+const here = (view: View, level: Level, seed: number, done: (a: Action) => void): void => {
+  if (!isFaceDown(view)) return void setTimeout(() => done(chooseBotAction(view, level, seed)), 0);
+  void import('../../../src/bots/facedown.js').then((m) => done(m.chooseFace(view, seed)));
+};
 
 type Job = { view: View; level: Level; seed: number; resolve: (a: Action) => void };
 let worker: Worker | null = null;
@@ -22,7 +29,7 @@ const fallBack = () => {
   worker = null;
   for (const [id, job] of jobs) {
     jobs.delete(id);
-    setTimeout(() => job.resolve(chooseBotAction(job.view, job.level, job.seed)), 0);
+    here(job.view, job.level, job.seed, job.resolve);
   }
   for (const [id, resolve] of reviews) {
     reviews.delete(id);
@@ -76,7 +83,7 @@ export const askBot = (view: View, level: Level, seed: number): Promise<Action> 
   new Promise((resolve) => {
     const w = getWorker();
     if (!w) {
-      setTimeout(() => resolve(chooseBotAction(view, level, seed)), 0);
+      here(view, level, seed, resolve);
       return;
     }
     const id = nextId++;

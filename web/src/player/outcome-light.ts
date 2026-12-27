@@ -20,6 +20,10 @@ export function outcomeCue(steps: readonly Step[], human: Player): OutcomeCue | 
   if (grow) return { step: grow, tone: grow.player === human ? 'good' : 'bad',
     strength: grow.style === 'bloom' ? .68 : grow.tiles.some(tile => tile.replaced) ? .58 : .32 };
 
+  // Face Down: every card of the move was lost, so nothing grew: good news for whoever stood.
+  const lost = steps.find((step): step is Extract<Step, { k: 'fight' }> => step.k === 'fight' && !step.won);
+  if (lost) return { step: lost, tone: lost.player === human ? 'bad' : 'good', strength: .5 };
+
   const fruit = steps.find((step): step is Extract<Step, { k: 'fruit' }> => step.k === 'fruit');
   if (fruit) return { step: fruit, tone: fruit.player === human ? 'good' : 'bad', strength: .6 };
 

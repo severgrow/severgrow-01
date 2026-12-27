@@ -3,6 +3,8 @@
 // for the main thread. So does the coach's advice for the coming turn, worked out while the move
 // before it animates (web/src/logic/advice-memo.ts).
 import type { Action, Player, State, View } from '../../src/engine/index.js';
+import { chooseFace } from '../../src/bots/facedown.js';
+import { isFaceDown } from '../../src/facedown/index.js';
 import { chooseBotAction } from '../../src/bots/versions.js';
 import type { BotLevel as Level } from '../../src/bots/levels.js';
 import { findTurningPoint } from '../../src/bots/review.js';
@@ -24,6 +26,7 @@ self.onmessage = (e: MessageEvent<Ask | Review | AdviceAsk>) => {
     post({ id: e.data.id, point: findTurningPoint(start, log, me, { end }) });
     return;
   }
-  const action: Action = chooseBotAction(e.data.view, e.data.level, e.data.seed);
+  const { view, level, seed } = e.data;
+  const action: Action = isFaceDown(view) ? chooseFace(view, seed) : chooseBotAction(view, level, seed);
   post({ id: e.data.id, action });
 };

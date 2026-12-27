@@ -12,8 +12,11 @@ import type { DifficultyId } from '../logic/difficulty.js';
 import type { Session } from '../logic/session.js';
 import { isOnlineDuel } from '../online/duel-runtime.js';
 import { $ } from './shared.js';
+import type { FaceDown } from '../face-down/index.js';
 
 export type RestartHooks = {
+  /** Face Down (/test only, web/src/face-down/): null everywhere else. */
+  readonly faceDown: FaceDown | null;
   readonly blitz: BlitzPractice | null;
   readonly blitzMatch: boolean;
   readonly campaignDealFor: (level: CampaignLevel) => number | null;
@@ -101,6 +104,7 @@ export function mountRestart(app: RestartHooks) {
       await startBlitzMatch(app.blitz.newMap());
       return;
     }
+    if (app.faceDown?.active()) { app.faceDown.again(); return; }
     await startGame(randomSeed(), level, null, null, difficulty);
   }
   return { requestRestart, restartCurrentMatch };

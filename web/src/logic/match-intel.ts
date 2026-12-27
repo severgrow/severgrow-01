@@ -72,10 +72,10 @@ export const publicIntelMoves = (view: View, history: readonly Event[], me = vie
         }
         break;
       case 'Sprout':
-        out.push({ who, verb: 'GREW', detail: cardLabel(byId.get(event.card)) });
+        out.push({ who, verb: 'GREW', detail: cardLabel(byId.get(event.card)) || null });
         break;
       case 'Strengthen':
-        out.push({ who, verb: 'UP', detail: `${event.oldStrength}→${event.newStrength}` });
+        out.push({ who, verb: 'UP', detail: event.newStrength ? `${event.oldStrength}→${event.newStrength}` : null });
         break;
       case 'Bloom':
         out.push({ who, verb: 'BLOOM', detail: String(event.cards.length) });

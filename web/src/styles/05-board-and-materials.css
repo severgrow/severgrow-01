@@ -214,7 +214,7 @@ svg.usable .hex-cell {
 }
 /* The tile-wide animation rule rotates/scales children around their fill box. A stone's
    translate(x,y) scale(...) must instead use the SVG origin or it drifts off its hex. */
-#board .seed-stone { pointer-events: none; transform-box: view-box; transform-origin: 0 0; }
+#board :is(.seed-stone, .seed-stone-turn, .fd-attacker > g) { pointer-events: none; transform-box: view-box; transform-origin: 0 0; }
 .default-art-sprite, .default-rock-art, .default-rock-shadow, .default-ground-art, .default-home-art, .default-cell-rim { pointer-events: none; }
 .fa-art, .fa-tile-base, .fa-home-base, .fa-spill-dim { pointer-events: none; }
 /* The home's breath scales about the hex centre (the landmark's origin), not the middle of the
@@ -223,6 +223,9 @@ svg.usable .hex-cell {
 .default-art-tile > path { pointer-events: none; }
 .seed-stone-shadow { fill: var(--seed-stone-shadow, rgba(0, 0, 0, .4)); }
 .seed-stone-art { pointer-events: none; overflow: hidden; }
+/* Face Down: a tile of mine that lies face down. I know its number; its stone is in shade. */
+.seed-stone.facedown .seed-stone-art { opacity: .56; }
+.seed-stone:not(.facedown) .seed-stone-under { display: none; }
 .seed-stone-value { display: none; }
 .mark-ink {
   fill: var(--c-youInk);

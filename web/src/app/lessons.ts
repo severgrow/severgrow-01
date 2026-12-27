@@ -53,6 +53,8 @@ import { INTERFACE_MOTION, enterSurface } from '../ui/interface-motion.js';
 import type { Sound } from '../ui/sound.js';
 import { $, HUMAN, store } from './shared.js';
 import type { CoachProgress, DrawUi } from './shared.js';
+import type { FaceDown } from '../face-down/index.js';
+import { rulesFor } from '../logic/match-rules.js';
 
 /**
  * How long a lesson explanation must stay up before a dismissing tap may take it away (owner,
@@ -62,6 +64,8 @@ import type { CoachProgress, DrawUi } from './shared.js';
 const LESSON_READ_MS = 3000;
 
 export type LessonsHooks = {
+  /** Face Down (/test only, web/src/face-down/): null everywhere else. */
+  readonly faceDown: FaceDown | null;
   readonly banner: (text: string, tone?: "you" | "bot" | "big" | "calm") => void;
   readonly blitzMatch: boolean;
   readonly board: BoardView;
@@ -1262,8 +1266,9 @@ export function mountLessons(app: LessonsHooks) {
   /** Match Intel's content: the public match record, plus this match's tips and the rule cards. */
   function intelModel(): { data: ReturnType<typeof matchIntel>; guide: IntelGuide } | null {
     if (!app.session) return null;
-    const v = app.session.view;
-    const tips = intelTips(v);
+    const v = app.session.view, state = app.session.state;
+    // a move whose result nobody can know yet is never a tip (Face Down)
+    const tips = intelTips(v, app.session.legal.filter((a) => !rulesFor(state).reveals(state, a)));
     return {
       data: matchIntel(v, app.session.state.history ?? [], openingPublicDiscard(app.session.state, app.session.base)),
       guide: { tips, rules: ruleCards(app.session.state.config), rule: nearestRule(tips) },
@@ -1287,6 +1292,13 @@ export function mountLessons(app: LessonsHooks) {
   function openHowToReference(): void {
     if (app.coach.tutorial && !tutorialFreePlayActive()) { sheet('sheet-howto'); return; }
     if (!app.session || !app.glassSurface) { sheet('sheet-howto'); return; }
+    sheet(null);
+    if (app.faceDown?.help()) return;
+    openAllRules();
+  }
+
+  /** The rules in full: Match Intel's Rules tab. */
+  function openAllRules(): void {
     sheet(null);
     openIntel('rules', true);
   }
@@ -1531,6 +1543,6 @@ export function mountLessons(app: LessonsHooks) {
     toggleMatchIntel, saveLessonMeta, startLessonStage, saveLessonMastery, lessonOpponentCueOwnsDisplay,
     renderHud, lessonStageActive, renderLessonGuide, note, renderOnboardingGuide, renderGuide, intelModel,
     bloomsShown, canRepeatLesson, discardEndsTurn, LESSON_REPEAT_LABEL, lessonCtx, paintLessonRepeatCue,
-    openHowToReference, toggleLessonRepeat,
+    openHowToReference, openAllRules, toggleLessonRepeat,
   };
 }

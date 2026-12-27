@@ -57,11 +57,15 @@ import { skinPickerVisible } from '../ui/skinChoice.js';
 import type { Sound } from '../ui/sound.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { OnlineLobbyCtl } from './shared.js';
+import type { FaceDown } from '../face-down/index.js';
+import { FACE_DOWN } from '../face-down/words.js';
 
 /** The finish card's exit sink: 6px, the ceiling the owner's motion brief allows for a leaving window. */
 const MOTION_SINK = 6;
 
 export type FinishHooks = {
+  /** Face Down (/test only, web/src/face-down/): null everywhere else. */
+  readonly faceDown: FaceDown | null;
   /** The result card as it first appears: a win takes the card too (moments/card.ts; test-only). */
   readonly cardWin: (card: HTMLElement, won: boolean, cells: HarvestFigure['cells']) => void;
   /** The card's final-board window as it arrives on a win: my land lights up there (test-only). */
@@ -993,7 +997,7 @@ export function mountFinish(app: FinishHooks) {
       $('go-sub').hidden = note === '';
     } else {
       // A practice match: which difficulty it was — never the internal opponent level (owner).
-      $('go-sub').textContent = RESULT.practice(currentMatchLabel());
+      $('go-sub').textContent = app.faceDown?.active() ? FACE_DOWN.label : RESULT.practice(currentMatchLabel());
       $('go-sub').hidden = false;
     }
     // What this level was teaching, said back to the player once they have won it: the "you did it,

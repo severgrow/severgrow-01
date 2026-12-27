@@ -81,13 +81,13 @@ try {
     await page.goto(`${served.url}${query}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!(window as unknown as { __severgrow?: { ready?: () => boolean } }).__severgrow?.ready?.(), undefined, { timeout: 60_000 });
     await page.waitForTimeout(1200);
-    check((await page.locator('#menu-experimental, #experimental [data-mode]').count()) === 0, `live${query ? ` ${query}` : ''}: no Experimental key or mode`);
+    check((await page.locator('#menu-experimental, #menu-face-down, #experimental [data-mode]').count()) === 0, `live${query ? ` ${query}` : ''}: no Experimental or Face Down key, no mode`);
     await page.close();
   }
 
   const live = await openWithSkins('');
   check(live.skinned >= 30, 'live: a stored skin choice paints the skinned board (skins are live)', `${live.skinned} skinned of ${live.pictures} pictures`);
-  check((await live.page.locator('#menu-experimental, #experimental [data-mode]').count()) === 0, 'live: still no Experimental key for a signed-in player in a match');
+  check((await live.page.locator('#menu-experimental, #menu-face-down, #experimental [data-mode]').count()) === 0, 'live: still no Experimental or Face Down key for a signed-in player in a match');
   await live.page.close();
 
   const test = await openWithSkins('test/');

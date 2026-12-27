@@ -51,7 +51,7 @@ import type { Homes } from '../homes/mount.js';
 import type { Calm } from '../calm/mount.js';
 import type { WinScene } from '../win-scene/mount.js';
 import { showLiveStrike } from '../ui/live-strike.js';
-import { glintSeedStone, setSeedStoneStrength } from '../ui/seedstone.js';
+import { glintSeedStone, setSeedStoneStrength, settleStone } from '../ui/seedstone.js';
 import { vibrate } from '../ui/sound.js';
 import type { Sound } from '../ui/sound.js';
 import { boardPan, boardPanOf, panOnScreen } from '../ui/stereo.js';
@@ -60,6 +60,7 @@ import type { Moment } from './anim-player.js';
 import { $, BOT, HUMAN } from './shared.js';
 import type { BotPlan } from './shared.js';
 import type { ReadableMoves } from '../readable/board-cues.js';
+import type { FaceDown } from '../face-down/index.js';
 
 /** Sequential grow: gap after each tile's land beat (legacy wave uses this as distance step). */
 const BLOOM_STAGGER_MS = 80;
@@ -71,11 +72,15 @@ const BLOOM_STAGGER_MS = 80;
 const GROW_OVERLAP = PINNED.growOverlap;
 /** After the last tile of a grow has landed, how long it holds before the next step. */
 const GROW_HOLD_MS = PINNED.growHold;
+/** How heavily a tile lands. One lying face down lands like any middle card: its sound and its bounce tell nothing. */
+const weightOf = (strength: number | undefined): number => (strength === 0 ? 5 : strength ?? 1);
 const BLAST_MIN_MS = 640;
 const TURN_HANDOVER_MS = 260;
 const OPP_DRAW_MS = 200;
 
 export type StepPlayerHooks = {
+  /** Face Down (/test only, web/src/face-down/): null everywhere else. */
+  readonly faceDown: FaceDown | null;
   /** Readable moves (/test only, web/src/readable/): null everywhere else. */
   readonly readable: ReadableMoves | null;
   readonly animLog: (ev: string, data?: Record<string, number | string | boolean>) => void;
@@ -486,7 +491,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             const d = hexDistance(home, parseKey(t.key));
             if (d < anchorDist) { anchorDist = d; anchor = t.key; }
             const tileEl = board.tile(t.key);
-            const st = settleFor(t.strength ?? 1, app.session?.state.config.maxRank ?? 9);
+            const st = settleFor(weightOf(t.strength), app.session?.state.config.maxRank ?? 9);
             const frames: Keyframe[] = [
               { transform: 'scale(0.86)', opacity: 0 },
               // a Bloom's tiles land a touch bigger one after another (flourish 5, the crescendo)
@@ -510,7 +515,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
               ring(t.key, f, st.heavy);
             }
             if (st.heavy) flourish.topRank(t.key, MOTION.move * f * 0.6);
-            const str = t.strength ?? 1;
+            const str = weightOf(t.strength);
             const maxRank = app.session?.state.config.maxRank ?? 9;
             if (st.heavy) sound.from(pan, () => sound.placeTop(str, maxRank, 0, by === HUMAN, t.replaced));
             else sound.from(pan, () => sound.place(str, maxRank, 0, by === HUMAN, t.replaced));
@@ -563,7 +568,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           if (d < anchorDist) { anchorDist = d; anchor = t.key; }
           const delay = bloom ? Math.min((d - firstDistance) * stagger, staggerCap) : 0;
           last = Math.max(last, delay);
-          const st = settleFor(t.strength ?? 1, app.session?.state.config.maxRank ?? 9);
+          const st = settleFor(weightOf(t.strength), app.session?.state.config.maxRank ?? 9);
           const frames: Keyframe[] =
             m === 0 || b.fadeOnly
               ? [{ opacity: 0 }, { opacity: 1 }]
@@ -593,7 +598,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
             sparks(t.key, by === HUMAN ? 'you' : 'bot', delay, f, Math.round(b.particles / step.tiles.length));
           }
           if (!bloom) {
-            const str = t.strength ?? 1;
+            const str = weightOf(t.strength);
             const maxRank = app.session?.state.config.maxRank ?? 9;
             if (st.heavy) sound.from(pan, () => sound.placeTop(str, maxRank, delay / 1000, by === HUMAN, t.replaced));
             else sound.from(pan, () => sound.place(str, maxRank, delay / 1000, by === HUMAN, t.replaced));
@@ -619,6 +624,12 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         if (mo.tier === 'big') await impact(mo, f, my);
         // The tile has landed after MOTION.move; a short hold lets it register (was a 672ms wait).
         await wait(last + (IS_FUTA04 ? MOTION.move + GROW_HOLD_MS : 420) * f, my);
+        return;
+      }
+      case 'fight':
+      case 'faceup': {
+        if (app.faceDown) await app.faceDown.play(step, f, my, show);
+        else show();
         return;
       }
       case 'sever': {
@@ -709,6 +720,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
         const stone = IS_FUTA04 ? tileEl?.querySelector<SVGGElement>('.seed-stone') ?? null : null;
         // The number brightens and ticks from → to over one "quick" beat; no bounce.
         if (m > 0 && !mo.budget.fadeOnly) anim(stone ?? num ?? tileEl, [{ opacity: 0.5 }, { opacity: 1 }], { duration: MOTION.quick * f, easing: EASE.out, fill: 'both' });
+        if (step.down && m > 0 && !mo.budget.fadeOnly) settleStone(stone, MOTION.quick * f);
         // 2026-11-20: the tile under the number answers too (ui/feel.ts). Inside this step's own
         // hold; gone under Reduce motion / Speed off, like every other piece of this choreography.
         if (m > 0 && !mo.budget.fadeOnly) anim(tileEl, STRENGTHEN_POP, { duration: STRENGTHEN_POP_MS * f, easing: EASE.settle, transformOrigin: 'center' } as KeyframeAnimationOptions);
@@ -726,7 +738,7 @@ export function mountStepPlayer(app: StepPlayerHooks) {
           for (let i = 1; i <= n; i++) setTimeout(() => setShown(step.from + i), (i * MOTION.quick * f) / n);
           setShown(step.from);
         }
-        if (app.settings.sound) sound.from(boardPan(board.boardKeys, step.key), () => sound.strengthen(step.to, step.player === HUMAN));
+        if (app.settings.sound) sound.from(boardPan(board.boardKeys, step.key), () => sound.strengthen(weightOf(step.to), step.player === HUMAN));
         if (top && mo.budget.particles > 0) sparks(step.key, step.player === HUMAN ? 'you' : 'bot', 120 * f, f, Math.min(8, mo.budget.particles));
         vibrate(app.settings.vibration && app.settings.effects !== 'low', 12);
         const cap = captionFor(step, HUMAN);

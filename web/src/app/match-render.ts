@@ -486,9 +486,10 @@ export function mountMatchRender(app: MatchRenderHooks) {
       }
       else {
         const loss = cutLoss(v, key).length;
-        const top = t.strength >= v.config.maxRank ? ' · top strength, can’t be overgrown' : '';
+        const unseen = t.strength === 0;
+        const top = !unseen && t.strength >= v.config.maxRank ? ' · top strength, can’t be overgrown' : '';
         const lose = loss > 1 ? `If lost, ${mine ? 'you lose' : `${OPP.the} loses`} ${loss} tiles.` : 'Losing it cuts nothing else.';
-        html = `<b>${name} · ${who} tile</b><span>Strength ${t.strength}${top}${gold ? ' · gold: scores 2' : ''}</span><span>Joined to ${mine ? 'your' : 'their'} home. ${lose}</span>`;
+        html = `<b>${name} · ${who} tile</b><span>${unseen ? 'Face down' : `Strength ${t.strength}`}${top}${gold ? ' · gold: scores 2' : ''}</span><span>Joined to ${mine ? 'your' : 'their'} home. ${lose}</span>`;
         // the test copy: the opponent's weak link (was the "their weak links" toggle), on their card only
         if (!FEATURES.weakTools && !mine && opportunities(v, { anyReach: true, minLoss: 2 }).some((o) => o.key === key)) html += `<span class="tc-note">${OPP.Label} weak link: you can reach it now.</span>`;
       }

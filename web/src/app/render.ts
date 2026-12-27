@@ -6,7 +6,7 @@
 // nothing here keeps a copy.
 import type { Level } from '../../../src/bots/levels.js';
 import type { CampaignLevel } from '../../../src/campaign/index.js';
-import { allNeighbors, apply, coordKey, homeCoord, isStrangled } from '../../../src/engine/index.js';
+import { allNeighbors, coordKey, homeCoord, isStrangled } from '../../../src/engine/index.js';
 import type { Action, Card, State, View } from '../../../src/engine/index.js';
 import type { Advice } from '../../../src/playtest/coach.js';
 import { OPP } from '../../../src/strings.js';
@@ -34,6 +34,7 @@ import { isStarterRitualPlaying } from '../player/starter-ritual.js';
 import type { BoardView } from '../ui/board.js';
 import { setData, setStyle } from '../ui/dom-update.js';
 import { $, BOT, HUMAN } from './shared.js';
+import { rulesFor } from '../logic/match-rules.js';
 import type { CoachProgress, DrawUi } from './shared.js';
 
 export type RenderHooks = {
@@ -449,8 +450,10 @@ export function mountRender(app: RenderHooks) {
       .filter((k) => k in v.board && v.terrain[k] !== 'rock' && v.board[k]?.owner !== HUMAN).length;
     // Only a PLACEMENT that touches their home can strangle it, so the simulation stays cheap and the
     // promise stays exact: the line says "surround their home", so the engine must say strangled.
-    const candidates = legal.filter((a) => placedHexKeys(a).some((k) => around.has(k)));
-    const canWinNow = candidates.some((a) => isStrangled(apply(app.session!.state, a), BOT));
+    // (a fight against a number nobody has seen is not a win until it is won)
+    const state = app.session.state, rules = rulesFor(state);
+    const candidates = legal.filter((a) => placedHexKeys(a).some((k) => around.has(k)) && !rules.reveals(state, a));
+    const canWinNow = candidates.some((a) => isStrangled(rules.apply(state, a), BOT));
     return { theirOpen, canWinNow };
   }
   return {

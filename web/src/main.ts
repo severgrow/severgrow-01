@@ -214,6 +214,7 @@ import { mountDeskMouse } from './app/desk-mouse.js';
 import { mountDeskSettings } from './app/desk-settings.js';
 import { mountDeskWindow, type DeskPaneMount } from './app/desk-window.js';
 import type { DeskPaneId } from './logic/desk-window-plan.js';
+import { mountFaceDown } from './face-down/index.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -434,6 +435,13 @@ const homes = mountHomes({ home: (p) => board.homeEls[p], motion: () => motion()
 const calm = mountCalm({ wrap: () => $('board-wrap'), fx: () => board.fx, sides: faSides, at: (key) => boardWrapPoint(key), motion: () => (motionOn() ? motion() : 0), lively: () => settings.effects !== 'low', budget: particles });
 // A win fills the screen with my land before the result card (win-scene/, /test only).
 const winScene = mountWinScene({ svg: () => board.svg, sides: faSides, lively: () => motionOn() && motion() > 0 && settings.effects !== 'low', timeScale: () => timeScale(), begun: () => finalLand.warm() });
+// Face Down, against the computer (face-down/, /test only): its key in PLAY, the fights, the short rules.
+const faceDown = mountFaceDown({
+  board, sound, caption, sparks, flyCard, randomSeed: () => randomSeed(), motion: () => (motionOn() ? motion() : 0), wait: (ms, my) => wait(ms, my),
+  soundOn: () => settings.sound, vibration: () => settings.vibration, led: (e) => smartCockpit?.event(e), session: () => session, store,
+  startGame: (opening) => startGame(opening.seed, 9, null, null, null, false, null, opening), closePlayMenu: () => closePlayMenu(),
+  savedMatch: () => savedClassic(), resumeMatch: () => continueClassic(), openAllRules: () => openAllRules(),
+});
 const position = () => (session ? { board: session.view.board, terrain: session.view.terrain, coords: board.cellKeys, me: HUMAN } : null);
 // The result card's final board is a picture of the real one (win-scene/final-board.ts, /test only).
 const finalLand = mountFinalBoard(position);
@@ -634,6 +642,7 @@ let lab: {
 let camera: ReturnType<typeof import('./player/camera.js').installCamera> | null = null;
 // ---------- a match's session: beginSession, the deal, the slim header, the pause read-out (app/session.ts) ----------
 const { randomSeed, beginSession, dealIn, REPLAY_BUTTON, fillMenuStatus } = mountSession({
+  faceDown,
   board, hiddenCards, look, motion, scheduleBot: () => scheduleBot(), sheet, showScreen, sound, theme, timeScale,
   applyLayout: () => applyLayout(),
   hideLessonPlate: () => hideLessonPlate(),
@@ -845,7 +854,7 @@ const {
   get tutorialTransitionPending() { return tutorialTransitionPending; }, set tutorialTransitionPending(v) { tutorialTransitionPending = v; },
 });
 // ---------- continuing a saved match: continueCampaignMatch, continueGame (app/continue-game.ts) ----------
-const { continueCampaignMatch, continueGame } = mountContinueGame({
+const { continueCampaignMatch, continueGame, continueClassic, savedClassic } = mountContinueGame({
   advanceTutorialChapter, beginSession, campaignResume, randomSeed, startCampaignLevel, startGame,
   TRAINING_REWARD_TICKET_KEY, TUTORIAL_VERSION,
   startLessonStage: () => startLessonStage(),
@@ -893,6 +902,7 @@ const {
   currentAdvice, prefetchAdvice, rememberRemoved, afterPlay, drainInstallInvite, guidanceOwnsThisPosition, humanPlay,
   paintOnlineHudFromSession, posKey, scheduleBot, currentMatchLabel,
 } = mountPlay({
+  faceDown,
   board, caption, displaySteps, hiddenCards, noteActivity, noteInstallFinished,
   outcomeSteps, pill, refillTicketShelf, removedTiles, revealWaitNotice, save, settleSeedsForCard: (...a) => settleSeedsForCard(...a),
   sound, syncAccountLevel: (...a) => syncAccountLevel(...a), syncTurnRim, timeScale, tutorialAfterPlay, writeDifficultyStep,
@@ -1259,6 +1269,7 @@ function deskPanesForMatch(): Partial<Record<DeskPaneId, DeskPaneMount | null>> 
 const {
   armRevealWatchdog, disarmRevealWatchdog, injectStall, playStep, setRace, showBreakdown, countScores,
 } = mountStepPlayer({
+  faceDown,
   readable,
   animLog, announceTurn, anticipate, banner, beatHome, bloomTuneNow,
   board, caption, cutFlash, drift, dust, fastForward, flash, flinch, floatCount, floatText, flourish,
@@ -1362,8 +1373,9 @@ const {
   toggleMatchIntel, saveLessonMeta, startLessonStage, saveLessonMastery, lessonOpponentCueOwnsDisplay,
   renderHud, lessonStageActive, note, renderOnboardingGuide, renderGuide, intelModel,
   bloomsShown, canRepeatLesson, discardEndsTurn, LESSON_REPEAT_LABEL, lessonCtx, paintLessonRepeatCue,
-  openHowToReference, toggleLessonRepeat,
+  openHowToReference, openAllRules, toggleLessonRepeat,
 } = mountLessons({
+  faceDown,
   deskWindow,
   banner, board, busy, currentAdvice, currentMatchLabel, guidanceOff, hideOnboardingWindow,
   motionOn, myTurn, noteFreePlayBulbInteraction, onboardingActive, render, renderHand: (...a) => renderHand(...a),
@@ -1576,6 +1588,7 @@ const {
   hideGameOver, prefetchFinishBalance, renderGameOver, rememberBalance, paintGoSeeds, setGoExtrasOpen,
   openFinishResult, closeFinishResult, openReplayForFinish, openPastReplay,
 } = mountFinish({
+  faceDown,
   animLog, board, busy, caption, currentMatchLabel, fastForward, flourish, lessonActive, look,
   sceneUp: () => winScene.up(),
   motionOn, noteActivity, noteInstallFinished, PLATE_SCALE, presentResult, render, sound, syncVeil, theme,
@@ -1701,6 +1714,7 @@ const bind = (id: string, fn: () => void) =>
 
 // ---------- Restart: restartHasConsequence, requestRestart, restartCurrentMatch (app/restart.ts) ----------
 const { requestRestart, restartCurrentMatch } = mountRestart({
+  faceDown,
   campaignDealFor, closeAllSheets, fastForward, randomSeed, sheet, showScreen, startBlitzMatch,
   startGame,
   get blitz() { return blitz; },
@@ -1716,6 +1730,7 @@ const { requestRestart, restartCurrentMatch } = mountRestart({
 });
 
 const { clearLessonSaveNotice, tearDownOnlineDuel, onlineEntryIntent } = mountMenuKeys({
+  faceDown,
   applyLab, bind, blocking, board, campaignResume, cancelSel, closePlayMenu, continueCampaignMatch,
   continueGame, enterCampaign, exitTutorial, fastForward, hideGameOver, humanPlay, layoutMenu, lessonActive,
   look, motionOn, myTurn, onlineGateShut, openHowToReference, openPlayMenu, pinCard, randomSeed, render,
@@ -1738,6 +1753,7 @@ const { clearLessonSaveNotice, tearDownOnlineDuel, onlineEntryIntent } = mountMe
 // ---------- the match's keys: drag layer, tools, finish card, coach, Settings, keyboard (app/match-keys.ts) ----------
 
 mountMatchKeys({
+  faceDown,
   applyTheme, asksConfirm, beginBloomKind, bind, bloomKindsForCard, bloomStepBack, board, busy, cancelDraw,
   cancelSel, canReplayLastTurn, closeFinishResult, currentAdvice, DRAW0, drawCombo, drawTap, fastForward,
   flyBack, hideGameOver, humanPlay, motion, myTurn, onCardTap, onHexTap, onlineReveal, openFinishResult,

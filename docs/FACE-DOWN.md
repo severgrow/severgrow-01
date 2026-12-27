@@ -1,7 +1,8 @@
-# Face Down: does bluffing pay? (2026-12-26)
+# Face Down
 
-Owner: "Yeah face down sounds good let's try". **Nothing here is in the game.** Code: `src/sim/facedown.ts`; the rule is
-pinned in `tests/sim/facedown.test.ts`. Before it: [`MODE-IDEAS.md`](MODE-IDEAS.md).
+Owner, 2026-12-25: "Yeah face down sounds good let's try", then "Yeah build it nicely so it's close to what it'd be in game
+finally". **Playable against the computer on `/test` only** (`FACE_DOWN_LIVE` in `web/src/test-route.ts`). Before it:
+[`MODE-IDEAS.md`](MODE-IDEAS.md).
 
 ## The rule
 
@@ -12,7 +13,43 @@ pinned in `tests/sim/facedown.test.ts`. Before it: [`MODE-IDEAS.md`](MODE-IDEAS.
 
 In a Bloom each card fights for its own tile; new tiles left unjoined wither.
 
-## How it was tried
+A tile of theirs taken by a Bomb is never turned up. When the match ends every tile is.
+
+## On the page
+
+- **PLAY → Face Down.** The first press shows four short rules; afterwards they are under the menu's Rules. An unfinished
+  match comes back with the same key. No Practice streak, no Seeds, no undo once a tile has been turned up.
+- **A fight:** the attacking stone waits beside the tile, the other stone turns over, both are read, then one of them wins.
+  The dot display says `7>4` or `4<5`. About a second; a Bloom's later fights are quicker; Reduce motion only shows the numbers.
+- **My own face-down tiles** show their number on a shaded stone; theirs show the back of a stone, the same for every number.
+- **Nothing hidden is ever promised.** Tips, previews, the history, the spoken board and the match record speak only of what the
+  player can see. `Session.state` is what the player may know; `Session.truth` is the whole match and never reaches the page's drawing.
+
+| Part | Where |
+| --- | --- |
+| The rules (pure; the engine is untouched) | `src/facedown/` |
+| The opponent (pure; answers from its own view only) | `src/bots/facedown.ts` |
+| Which rules a match plays by | `web/src/logic/match-rules.ts` |
+| The key, the start, the words | `web/src/face-down/index.ts`, `words.ts`, `steps.ts` |
+| The fight, the last wave, the rules window (fetched with the first match) | `web/src/face-down/stage.ts`, `face-down.css` |
+| The back of a stone | `scripts/build-stone-back.py` → `web/src/assets/futasaku-stone-back.webp` |
+| Checks | `tests/facedown/`, `tests/bots/facedown.test.ts`, `web/tests/face-down-*.test.ts`, `web/e2e/face-down.ts` (and `-ios`) |
+
+A link may name the first deal: `/test/?faceseed=123`.
+
+## The opponent (160 matches each, 2026-12-27; ±8 in 100)
+
+| | Wins in 100 |
+| --- | --- |
+| Looks one reply ahead, against the same without | 57 |
+| At its best, against itself making a slip half the time | 56 |
+| Mixes honest and bluffing tiles, against one that always bluffs / never does | 53 / 48 |
+| Remembers how you laid the tiles it has seen, against one that does not | 49 |
+
+Only the first is close to certain. Remembering your habits makes no measurable difference between bots; it is kept because it
+costs nothing and a person has stronger habits than a bot. It answers in about 0.1 s (0.5 s at worst).
+
+## Before it: does bluffing pay? How it was tried (2026-12-26)
 
 One bot (level 7's judgement, no look-ahead) plays every seat. It never uses a number it cannot see: it weighs the
 unseen cards, how the tile was laid, and what the other player usually does. Two things vary:
@@ -20,7 +57,7 @@ unseen cards, how the tile was laid, and what the other player usually does. Two
 - **How it lays tiles near the enemy:** honest (a high card), bluff (a low card that looks the same), or half and half.
 - **Whom it expects to face:** someone honest, or someone who bluffs.
 
-## Does bluffing pay? A little, and only against a player who trusts you
+### A little, and only against a player who trusts you
 
 1,200 matches in each square, the same deals, against a player who mixes. Wins in 100:
 
@@ -32,7 +69,7 @@ unseen cards, how the tile was laid, and what the other player usually does. Two
 No answer is best every time. Honest beats a suspicious player by 4.6 (95%: 1.5 to 7.8); bluffing beats a trusting one by 2.8
 (−0.4 to 5.8, so not certain on its own). Together the circle is worth 7.4 (4.2 to 10.8): real, and small. The raise had none.
 
-## What it does to a match
+### What it does to a match
 
 | | Face down | Open numbers, same bot |
 | --- | --- | --- |
@@ -46,12 +83,12 @@ No answer is best every time. Honest beats a suspicious player by 4.6 (95%: 1.5 
 - About one attack in six is close to a coin toss (40–60%); more than half are safe (over 80%).
 - Not better than the open game: comebacks, lead changes, and how often a weak link is spared (about a third both ways).
 
-## What bots cannot say
+### What bots cannot say
 
 Whether it is fun. These bots do not remember how this opponent has played, which is what a person would do. They
 also cannot say whether people mind losing a card to a tile they could not read. A person has to play it.
 
 ## Verdict
 
-Passes the test it was given, modestly. Worth a small playable version against bots on `/test` before anything online: online
-the server must keep the numbers secret, which is a server change and needs the owner's go.
+Passed the test it was given, modestly, so it was built. Online it needs a server that keeps the numbers secret: a server
+change, and the owner's go.

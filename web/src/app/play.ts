@@ -9,7 +9,7 @@ import type { BotLevel, Level } from '../../../src/bots/levels.js';
 import { CURRENT_BOT_VERSION } from '../../../src/bots/versions.js';
 import { dealsRandomly } from '../../../src/campaign/index.js';
 import type { CampaignLevel, CampaignProgress } from '../../../src/campaign/index.js';
-import { apply, legalActions, viewFor } from '../../../src/engine/index.js';
+import { legalActions, viewFor } from '../../../src/engine/index.js';
 import type { Action, Card, Player, RulesConfig, State, Tile } from '../../../src/engine/index.js';
 import { coachActive, coachAdvice } from '../../../src/playtest/coach.js';
 import type { Advice, CoachInput } from '../../../src/playtest/coach.js';
@@ -71,8 +71,13 @@ import { clearWorthKeeping } from '../player/keep-progress.js';
 import { askOpen } from '../ui/one-ask.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { BotPlan, CoachProgress, DrawUi } from './shared.js';
+import type { FaceDown } from '../face-down/index.js';
+import { rulesFor } from '../logic/match-rules.js';
+import { FACE_DOWN } from '../face-down/words.js';
 
 export type PlayHooks = {
+  /** Face Down (/test only, web/src/face-down/): null everywhere else. */
+  readonly faceDown: FaceDown | null;
   readonly armRevealWatchdog: (steps?: readonly Step[]) => void;
   readonly blitz: BlitzPractice | null;
   readonly blitzMatch: boolean;
@@ -194,7 +199,7 @@ export function mountPlay(app: PlayHooks) {
   const advices = adviceMemo(coachAdvice, askAdvice);
   /** Whether the coach has advice to give for the position on the table (and its input). */
   function adviceInput(): CoachInput | null {
-    if (isOnlineDuel()) return null; // tutorial coach / hidden-deck hints off online
+    if (isOnlineDuel() || app.faceDown?.active()) return null; // tutorial coach / hidden-deck hints off online; the coach plans as if every number were known
     if (!app.session || app.coach.tutorial || app.session.state.actor !== HUMAN || app.session.state.phase === 'GAME_OVER') return null;
     // The coach is part of the teaching, not a preference (owner, 2026-10-17: "keep the advice
     // always on in Match Intel"). Its switch is gone from Settings, so nothing can turn it off.
@@ -282,7 +287,8 @@ export function mountPlay(app: PlayHooks) {
       const {flavour: _flavour,...quiet}=displayEvent;
       displayEvent=quiet;
     }
-    app.log.unshift(describe(p.before, p.action, p.after, HUMAN));
+    const line = describe(p.before, p.action, p.after, HUMAN);
+    app.log.unshift(app.faceDown?.active() ? app.faceDown.describe(p, HUMAN, line) : line);
     noteCampaignDealPlay(by, p.after);
     // The last turns of a game that can pay Seeds: wake the server now, so the finish card's Seeds land
     // at once instead of after a cold start (online/seed-settle.ts warmSeedServer). Once per game.
@@ -295,7 +301,7 @@ export function mountPlay(app: PlayHooks) {
     }
     if (p.after.phase === 'GAME_OVER' && p.after.result) {
       app.log.unshift(`${resultTitle(p.after.result, HUMAN)}. ${resultReason(p.after.result, HUMAN)}`);
-      const counts = countsTowardRecord({
+      const counts = !app.faceDown?.active() && countsTowardRecord({
         watching: !!app.watching,
         tutorial: !!app.coach.tutorial,
         campaign: app.campaignLevel !== null,
@@ -431,7 +437,7 @@ export function mountPlay(app: PlayHooks) {
     app.queue.push(p.steps);
     tutorialAfterPlay(p,by);
     // the opponent's turn starts: work it out now, so its pace is known when its turn is shown
-    if (p.after.phase === 'DRAW' && p.after.turnPlayer === BOT) void planBotTurn(p.after).then((plan) => (app.botPlan = plan));
+    if (p.after.phase === 'DRAW' && p.after.turnPlayer === BOT) void planBotTurn(app.session!.truth).then((plan) => (app.botPlan = plan));
     save();
     // Same rule: the last-turn notices are facts, but a lesson's WAIT line stays the one cue while
     // the opponent is playing (it comes back as the player's own LAST TURN beat on their turn).
@@ -504,7 +510,7 @@ export function mountPlay(app: PlayHooks) {
    * is the deadline, and after it this says nothing at all.
    */
   function noteUndoNudge(p: Played, action: Action, auto: boolean) {
-    if (auto || action.t !== 'EndAct' || !app.session) return;
+    if (auto || action.t !== 'EndAct' || !app.session || app.faceDown?.active()) return;
     const nudge = mistakeNudge({
       before: viewFor(p.before, HUMAN),
       after: viewFor(p.after, HUMAN),
@@ -742,7 +748,7 @@ export function mountPlay(app: PlayHooks) {
       const action=tutorialOpponentAction(legalActions(viewFor(st,BOT)));
       if (action) return Promise.resolve(action);
     }
-    return askBot(viewFor(st, BOT), app.gameLevel, botSeed(st.seed, app.gameLevel, st.turnNumber, st.history?.length ?? 0));
+    return askBot(rulesFor(st).view(st, BOT), app.gameLevel, botSeed(st.seed, app.gameLevel, st.turnNumber, st.history?.length ?? 0));
   };
   async function planBotTurn(from: State): Promise<BotPlan> {
     const keys: string[] = [];
@@ -752,7 +758,7 @@ export function mountPlay(app: PlayHooks) {
       const a = await askFor(s);
       keys.push(posKey(s));
       actions.push(a);
-      s = apply(s, a);
+      s = rulesFor(s).apply(s, a);
     }
     return { keys, actions, beats: opponentBeats(actions, timeScale()) };
   }
@@ -774,7 +780,7 @@ export function mountPlay(app: PlayHooks) {
       app.thinking = true;
       if (IS_TEST) app.lab?.thinking(true);
       renderHud();
-      const st = app.session.state;
+      const st = app.session.truth; // the whole match; each bot question is answered from what the bot may see
       if (st.phase === 'DRAW' && st.turnPlayer === BOT && app.botPlan?.keys[0] !== posKey(st)) app.botPlan = await planBotTurn(st);
       const i = app.botPlan ? app.botPlan.keys.indexOf(posKey(st)) : -1;
       const action = i >= 0 ? app.botPlan!.actions[i]! : await askFor(st);
@@ -822,6 +828,7 @@ export function mountPlay(app: PlayHooks) {
   function currentMatchLabel(): string {
     // EXPERIMENTAL Blitz is its own tier, outside DIFFICULTIES: it is named by the mounted feature.
     if (app.blitzMatch) return app.blitz?.label ?? 'Blitz';
+    if (app.faceDown?.active()) return FACE_DOWN.title;
     return matchLabel({ campaign: app.campaignLevel?.number ?? null, difficulty: app.gameDifficulty, botLevel: ladderLevel(app.gameLevel) });
   }
   return {

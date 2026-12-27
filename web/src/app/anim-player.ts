@@ -225,7 +225,7 @@ export function mountAnimPlayer(app: AnimPlayerHooks) {
     if (s.k === 'draw' && s.card) hiddenCards.delete(s.card.id);
     // The Throw pile advances on the discard's arrival (and the closing sync catches up a skipped
     // flight to the true pile), never on the render that starts the throw.
-    if (s.k === 'discard') app.shownDiscard = discardArrival(app.shownDiscard, s.card);
+    if (s.k === 'discard' || (s.k === 'fight' && !s.won)) app.shownDiscard = discardArrival(app.shownDiscard, s.card);
     if (s.k === 'draw' && s.from === 'discard') app.shownDiscard = app.shownDiscard.slice(0, -1);
     if (s.k === 'sync' && app.session) app.shownDiscard = [...app.session.view.discard];
     if (s.k === 'sever' || s.k === 'remove' || s.k === 'megaBomb') {

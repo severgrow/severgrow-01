@@ -58,17 +58,19 @@ export const previewMove = (v: View, a: Action): Preview | null => {
     const key = coordKey(t.coord);
     return { key, strength: t.strength, replaces: v.board[key]?.owner === opp };
   });
+  // Face Down: an enemy tile with no number to see is a fight, so nothing past it is promised.
+  const fights = ghosts.filter((g) => g.replaces && v.board[g.key]!.strength === 0).length;
   const before = threats(v, p)[0]?.loss ?? 0;
   const after = threats({ config: v.config, terrain: v.terrain, board: sim.board }, p)[0]?.loss ?? 0;
-  const core = { placed: sim.placed, replaced: sim.taken, cuts: sim.botCut, wins: sim.wins };
+  const core = { placed: sim.placed, replaced: sim.taken, cuts: fights ? 0 : sim.botCut, wins: !fights && sim.wins };
   const grown = new Set(ghosts.map((g) => g.key));
-  const cutKeys = Object.keys(v.board).filter((k) => v.board[k]?.owner === opp && !grown.has(k) && !sim.board[k]);
+  const cutKeys = fights ? [] : Object.keys(v.board).filter((k) => v.board[k]?.owner === opp && !grown.has(k) && !sim.board[k]);
   return {
     ghosts,
     ...core,
     cutKeys,
-    points: sim.points,
-    chip: chipText({ ...core, points: sim.points }),
-    warning: after > before && !sim.wins ? `${OPP.The} could cut ${after} of your tiles.` : null,
+    points: fights ? 0 : sim.points,
+    chip: fights ? `${fights === 1 ? 'Attack' : `${fights} attacks`}: the higher number wins` : chipText({ ...core, points: sim.points }),
+    warning: !fights && after > before && !sim.wins ? `${OPP.The} could cut ${after} of your tiles.` : null,
   };
 };
