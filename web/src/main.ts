@@ -216,6 +216,7 @@ import { mountDeskSettings } from './app/desk-settings.js';
 import { mountDeskWindow, type DeskPaneMount } from './app/desk-window.js';
 import type { DeskPaneId } from './logic/desk-window-plan.js';
 import { mountFaceDown } from './face-down/index.js';
+import { mountRanked } from './ranked/index.js';
 import { mountUnlocks } from './menu/unlocks.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
@@ -537,8 +538,10 @@ const sheetReturns: { to: string; focus: HTMLElement | null }[] = [];
 
 let sheetExit = 0;
 let closingSheet: HTMLElement | null = null;
+// Ranked (ranked/, /test only): its key in PLAY, the search, the rank on the result card.
+const ranked = mountRanked({ storage: store, closePlayMenu: () => closePlayMenu(), repaint: () => { layoutMenu(syncMenuResume()); if (!$('gameover').hidden) render(); } });
 // Which modes this player has opened (menu/unlocks.ts, /test only; everything is open elsewhere).
-const unlocks = mountUnlocks({ storage: store, completed: () => campaignProgress.completed, account: () => accountClears, offers: (mode) => mode !== 'face-down' || !!faceDown, search: location.search });
+const unlocks = mountUnlocks({ storage: store, completed: () => campaignProgress.completed, account: () => accountClears, duels: () => ranked?.duels() ?? 0, offers: (mode) => mode !== 'face-down' || !!faceDown, search: location.search });
 // ---------- screens and the menu: arriving screens, the Play menu, showScreen, sheets, the level grid (app/screens.ts) ----------
 const {
   TRAINING_REWARD_TICKET_KEY, closePlayMenu, openPlayMenu, syncMenuResume, layoutMenu, showScreen,
@@ -1593,6 +1596,7 @@ const {
   hideGameOver, prefetchFinishBalance, renderGameOver, rememberBalance, paintGoSeeds, setGoExtrasOpen,
   openFinishResult, closeFinishResult, openReplayForFinish, openPastReplay,
 } = mountFinish({
+  ranked,
   unlocks,
   faceDown,
   animLog, board, busy, caption, currentMatchLabel, fastForward, flourish, lessonActive, look,
@@ -1736,6 +1740,7 @@ const { requestRestart, restartCurrentMatch } = mountRestart({
 });
 
 const { clearLessonSaveNotice, tearDownOnlineDuel, onlineEntryIntent } = mountMenuKeys({
+  ranked,
   unlocks,
   faceDown,
   applyLab, bind, blocking, board, campaignResume, cancelSel, closePlayMenu, continueCampaignMatch,
@@ -2127,6 +2132,7 @@ let onlineResign: (() => void) | null = null;
 // (accounts/sign-in-gate.ts). Any other visit passes straight through.
 // ---------- the online start-up: the lobby, opening a duel, Resign, the starter lottery, live duels (app/online-boot.ts) ----------
 mountOnlineBoot({
+  ranked,
   readable,
   animLog, announceTurn, armRevealWatchdog, board, campaignResume, caption, continueCampaignMatch,
   continueGame, displaySteps, look, onlineEntryIntent, openPastReplay, outcomeSteps,

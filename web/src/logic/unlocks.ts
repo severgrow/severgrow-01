@@ -10,7 +10,8 @@
 // NOBODY LOSES ANYTHING: a device that had ever played before this existed keeps every mode, for good
 // (`veteran`, decided once and remembered). A signed-in account opens the menu too, and its levels count
 // as much as this device's. A mode that is not open yet is simply not there: no padlocks, no greyed keys,
-// one quiet line that names the next one.
+// and nothing that says it will come (owner, 2026-12-27: "player shouldn't see it until reaching that
+// level"). The win that opens one says so.
 //
 // Pure: facts in, answers out. web/src/menu/unlocks.ts reads the device and paints the menu.
 
@@ -42,14 +43,6 @@ export const modeOpen = (mode: Mode, f: UnlockFacts): boolean => {
 
 /** PLAY has only one thing behind it: it starts the level itself, with no menu in between. */
 export const playGoesStraightIn = (f: UnlockFacts): boolean => !modeOpen('practice', f) && !modeOpen('online', f);
-
-/** The next mode a level will open, and which level. Null once the levels have opened everything. */
-export const nextByLevel = (f: UnlockFacts, offered: (mode: Mode) => boolean = () => true): { mode: Mode; level: number } | null => {
-  for (const mode of ['practice', 'planet', 'face-down'] as const) {
-    if (offered(mode) && !modeOpen(mode, f)) return { mode, level: OPENS_AT_LEVEL[mode] };
-  }
-  return null;
-};
 
 /** What winning this level has just opened (never for a veteran: it was open already). */
 export const openedBy = (level: number, f: UnlockFacts): Mode[] =>

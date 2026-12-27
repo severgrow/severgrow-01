@@ -38,7 +38,10 @@ import { blitzClockIn } from '../../blitz/timer.js';
 import { createLiveTicker } from './ticker.js';
 import { mountPointerBusy } from './pointer-busy.js';
 
-export type LiveHost = ReturnHost;
+export type LiveHost = ReturnHost & {
+  /** Was this live game found by Ranked (ranked/)? Told first, so its search window is gone before the board arrives. */
+  readonly ranked?: (matchId: string) => boolean;
+};
 
 type PageHooks = {
   busy?: () => boolean;
@@ -71,10 +74,12 @@ type LiveDebug = { status: LiveStatusWire | null; inbox: MyChallengesWire | null
 
 let mounted = false;
 
-export const mountLive = (host: LiveHost): void => {
-  if (mounted || !onlineBuildEnabled()) return;
+/** Returns the way into a live game that was made for this player elsewhere on the page (ranked/). */
+export const mountLive = (host: LiveHost): ((matchId: string) => void) => {
+  let enter: (matchId: string) => void = (id) => void host.openMatch(id);
+  if (mounted || !onlineBuildEnabled()) return enter;
   const api = duelApiUrl();
-  if (!api) return;
+  if (!api) return enter;
   mounted = true;
   let unsubscribe = () => {};
   const start = () => {
@@ -82,7 +87,7 @@ export const mountLive = (host: LiveHost): void => {
     if (!id) return;
     unsubscribe();
     window.removeEventListener('storage', storageChanged);
-    run(host, createLiveApi({ baseUrl: api, token: () => readIdentity()?.token ?? null, region: duelRegion() }), id.playerId);
+    enter = run(host, createLiveApi({ baseUrl: api, token: () => readIdentity()?.token ?? null, region: duelRegion() }), id.playerId);
   };
   const storageChanged = (event: StorageEvent) => {
     if (isIdentityStorageEvent(event.key, STORAGE_PREFIX)) start();
@@ -90,9 +95,10 @@ export const mountLive = (host: LiveHost): void => {
   unsubscribe = subscribeIdentityChanges(start);
   window.addEventListener('storage', storageChanged);
   start();
+  return (matchId) => enter(matchId);
 };
 
-const run = (host: LiveHost, api: LiveApi, playerId: string): void => {
+const run = (host: LiveHost, api: LiveApi, playerId: string): ((matchId: string) => void) => {
   injectLiveStyles();
   const returns = createReturnStore(browserStorage());
   const announce = createAnnouncer();
@@ -284,8 +290,18 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): void => {
     paint();
   };
 
-  /** Remember where the player was, then bring them to the live match and play the go-live moment. */
+  /** The listener and the ranked search can both bring the same news: the first one opens the board. */
+  let opening: string | null = null;
+  /** Ranked games were live from the start: their result card says it all, with no "Blitz ended" over it. */
+  const found = new Set<string>();
   const liveStarted = async (matchId: string, _via: ChallengeWire | null): Promise<void> => {
+    if (opening === matchId) return;
+    opening = matchId;
+    try { await openLive(matchId); } finally { opening = null; }
+  };
+  /** Remember where the player was, then bring them to the live match and play the go-live moment. */
+  const openLive = async (matchId: string): Promise<void> => {
+    if (host.ranked?.(matchId)) found.add(matchId);
     waiting = null;
     center?.noteLive(matchId);
     const here = currentMatchId();
@@ -317,6 +333,7 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): void => {
     s.endedReason === 'finished' ? LIVE.endedFinished : LIVE.endedLeft;
 
   const showEnd = (s: LiveStatusWire) => {
+    if (found.has(s.matchId)) return;
     const target = returns.get();
     const back =
       target && !(target.kind === 'match' && target.matchId === s.matchId)
@@ -542,6 +559,7 @@ const run = (host: LiveHost, api: LiveApi, playerId: string): void => {
     popup: popup.isOpen(),
     presentation: [...presentation],
   });
+  return (matchId) => { if (!liveSeen.has(matchId)) void liveStarted(matchId, null); };
 };
 
 const errorWord = (code: string | undefined): string | null => {

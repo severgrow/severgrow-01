@@ -6,6 +6,10 @@
 import { resendSender } from './admin/alerts.js';
 import { postgresServerFlags } from './flags.js';
 import postgres from 'postgres';
+import { createRankedRouter } from './ranked/router.js';
+import { RankedService } from './ranked/service.js';
+import { postgresRankedStore } from './ranked/postgres.js';
+import { DEFAULT_LIVE_CONFIG } from './live/config.js';
 import { chatNotifier } from './chat/notifier.js';
 import { createChatRouter } from './chat/router.js';
 import { createTerritoryChatRouter, postgresTerritoryChatStore } from './chat/territory.js';
@@ -192,10 +196,13 @@ const buildRuntime = async (): Promise<EdgeRuntime> => {
   });
   // Anonymous speed reports (speed/speed.ts): one store for the route and the admin summary.
   const speedStore = postgresSpeedStore(pool);
+  // Ranked (docs/RANKED.md): its own search and tables; the match it makes is an ordinary live duel.
+  const ranked = new RankedService({ store: postgresRankedStore(pool), storage: live.storage, live: live.service, server: edgeConfig, liveConfig: DEFAULT_LIVE_CONFIG,
+    now: () => service.serverNow(), ...(live.notifier ? { notifier: live.notifier } : {}) });
   const app = createFetchApp({ service, config: edgeConfig, logger: log, country: countryStore, card: {
     achievementsOf,
     onlineBlitzBest: async (id) => (await streakStore.onlineBlitz(id, service.serverNow())).best,
-  }, live: chainRouters(live.router(service), createChatRouter({ store: postgresChatStore(pool), service, storage: live.storage,
+  }, live: chainRouters(live.router(service), createRankedRouter({ ranked, authenticate: (t) => service.authenticate(t), now: () => service.serverNow() }), createChatRouter({ store: postgresChatStore(pool), service, storage: live.storage,
     ...(supaUrl && supaKey ? { notifier: chatNotifier(supaUrl, supaKey)! } : {}) }), createTerritoryChatRouter({ store: postgresTerritoryChatStore(pool), service, storage: live.storage, flags: serverFlags }), createWorldEconomyRouter({ economy, authenticate: (t) => service.authenticate(t), worldReadsPerIpPerHour: edgeConfig.rateLimits.worldPerIpPerHour }), createStreakRouter({ store: streakStore, authenticate: (t) => service.authenticate(t), now: () => service.serverNow(), achievementsOf }), createFeedbackRouter({ store: postgresFeedbackStore(pool), storage: live.storage, authenticate: (t) => service.authenticate(t), now: () => service.serverNow() }), createSpeedRouter({ store: speedStore, storage: live.storage, now: () => service.serverNow() }), accounts, createAdminRouter({ store: postgresAdminStore(pool), economy: economyStore, authenticate: (t) => service.authenticate(t), config: edgeConfig, now: () => service.serverNow(), rulesVersion: service.rulesVersion, storage: live.storage, pingDb: () => service.pingStorage(), log, sendEmail: edgeConfig.alertEmail?.key ? resendSender(edgeConfig.alertEmail.key) : null, flags: serverFlags, speed: speedStore })) });
   return { app, service, dbInfo: classifyDatabaseUrl(databaseUrl) };
 };

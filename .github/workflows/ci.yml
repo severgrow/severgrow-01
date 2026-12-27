@@ -274,6 +274,9 @@ jobs:
           # A brand-new player (/test only): PLAY starts game 1, three games on the light, then the menu grows
           - { suite: short-course, artifact: futa05-sphere }
           - { suite: short-course-ios, artifact: futa05-sphere }
+          # Ranked (/test only): the key opens after five online games, two searches become one live game, the rank
+          - { suite: ranked, artifact: futa05-sphere }
+          - { suite: ranked-ios, artifact: futa05-sphere }
           # The match window on a phone (owner, 2026-12-22): the planet key opens it over the hand, the
           # board steps back and still plays the opponent's moves, Blitz included. Two real players.
           - { suite: hand-window, artifact: futa05-sphere }

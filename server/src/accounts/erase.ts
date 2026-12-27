@@ -13,6 +13,7 @@
 //   Planet          every tile released (the world revision moves so every map refreshes), open
 //                   challenges closed — another player's escrowed Seeds are handed back — and old
 //                   match tiles
+//   Ranked          the rank and its record, a search in progress, the numbers in past results
 //   chat            every message sent (duel and Territory), blocks either way, own reports
 //   matches         waiting lobbies and pending invitations deleted; merge records
 //   reports         problem reports kept WITHOUT the player id (deleted after 12 months by the sweeper)
@@ -51,6 +52,8 @@ export const ERASED_PLAYER_TABLES: readonly string[] = Object.freeze([
   'seed_ledger',
   'seed_reward_receipts',
   'training_seed_tickets',
+  'ranked_searches',
+  'ranked_players',
   'player_tokens',
 ]);
 
@@ -100,6 +103,10 @@ export const erasePlayerData = async (pool: PgPool, input: { playerId: string; n
     await q('delete from match_chat_blocks where blocker_id = $1 or blocked_id = $1', [id]);
     await q('delete from match_chat_reports where reporter_id = $1', [id]);
     await q('delete from territory_chat_reports where reporter_id = $1', [id]);
+
+    // ---- Ranked: the results stay (they are the opponent's too), this player's numbers in them go ----
+    await q('update ranked_results set seat0 = null where player0 = $1', [id]);
+    await q('update ranked_results set seat1 = null where player1 = $1', [id]);
 
     // ---- Everything else held for the player ------------------------------------------------------
     for (const table of ERASED_PLAYER_TABLES) await q(`delete from ${table} where player_id = $1`, [id]);

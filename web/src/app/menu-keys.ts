@@ -16,6 +16,7 @@ import type { ExperimentalHandle } from '../experimental/mount.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
 import { touchKind } from '../juice-plus/touch-sound.js';
 import type { Unlocks } from '../menu/unlocks.js';
+import type { Ranked } from '../ranked/index.js';
 import type { Lesson } from '../lessons/lessons.js';
 import { readAccountIdentity } from '../logic/account-progress.js';
 import { isCloseKey } from '../logic/close-key.js';
@@ -52,6 +53,8 @@ export type MenuKeysHooks = {
   readonly unlocks: Unlocks;
   /** Face Down (/test only, web/src/face-down/): null everywhere else. */
   readonly faceDown: FaceDown | null;
+  /** Ranked (/test only, web/src/ranked/): null everywhere else. */
+  readonly ranked: Ranked | null;
   activeMatchChat: ReturnType<typeof mountMatchChat> | null;
   readonly applyLab: (preset: LabPreset) => void;
   readonly bind: (id: string, fn: () => void) => void;
@@ -147,6 +150,8 @@ export function mountMenuKeys(app: MenuKeysHooks) {
 
   // Face Down (/test only) sits after the three ways to play.
   if (app.faceDown) document.getElementById('play-actions')?.append(app.faceDown.key);
+  // Ranked is the other way to play people: right under Play online.
+  if (app.ranked && FEATURES.campaign) $('menu-online').after(app.ranked.key);
 
   // EXPERIMENTAL MODES (owner, 2026-11-23): the poker duel and Spores, behind one key at the end of the
   // PLAY submenu. Hidden from normal players: the key exists only on the /test/ route (or with

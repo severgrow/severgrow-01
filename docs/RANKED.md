@@ -1,8 +1,8 @@
-# Ranked: the plan (2026-12-27)
+# Ranked (2026-12-27)
 
-Owner: "plan how face down and ranked would be unlocked gradually". This is the plan. **Not live, and no
-player can see it.** Built so far: the rating rules (`src/ranked/rating.ts`, tested) and the unlock rule
-(`web/src/logic/unlocks.ts`). Everything below "Needs the owner's word" changes the live server and database.
+Owner: "plan how face down and ranked would be unlocked gradually", then "Yes, on test". **Built, on /test only**
+(`RANKED_LIVE` in `web/src/test-route.ts`). The server's half runs on the one server both addresses share; a page
+on futasaku.com never asks it for anything.
 
 ## In plain words
 
@@ -22,7 +22,7 @@ player can see it.** Built so far: the rating rules (`src/ranked/rating.ts`, tes
 | The same cards twice, sides swapped? | No | The second game would be played knowing every card |
 | Who starts | Drawn, as now | The first player wins 47%: close to even |
 | Who you meet | Nearest rating; the search widens at 5, 12 and 25 seconds | With few players, a game soon is better than a perfect game never |
-| Nobody there | Say so, and offer Play online | Never a computer dressed up as a person |
+| Nobody there | After 30 seconds say so, keep looking, and offer Play online | Never a computer dressed up as a person |
 | Two friends feeding each other wins | Only 2 rated games a day between the same two | Further games are played, not rated |
 
 **Does it sort people correctly?** 200 simulated players, 30 games each: 95% end within one rank of their
@@ -35,32 +35,39 @@ New device → three games → **Practice, Play online** (level 3) → **Planet*
 
 Face Down stays outside ranked: it is played against the computer only today.
 
-## Needs the owner's word
+## How it is built
 
-1. **Database** (additive; nothing existing changes):
+- **Rules:** `src/ranked/rating.ts`, pure. **Server:** `server/src/ranked/` (`service.ts` says what happens; `memory.ts`
+  and `postgres.ts` keep it). **Page:** `web/src/ranked/` (`index.ts` the doorway, `search.ts` the looking, `window.ts`).
+- **Database:** `server/migrations/0039_ranked.sql`. Three new tables and `matches.ranked` (false everywhere else).
+- **The search** has its own table and its own lock, so Find Opponent is untouched. The page asks every 3 seconds; a
+  search that has been quiet for 10 is not there any more. Two people pressing at once: one step at a time, one match.
+- **The match** is an ordinary live duel, live from its first turn: same clock, same reconnecting, same autoplay, same
+  result card, same Seeds as any online game. Nothing extra is paid and nothing is at stake.
+- **The result** is counted once per match, the first time anybody asks after it ends (the card, the Ranked window,
+  or that player's next search), so the code that finishes matches did not change. `ranked_results.match_id` is what
+  makes it once.
+- **Not counted:** a third game of the same two in one day, and a game whose loser never made a move (they were not
+  there). The card says "Ranked: not counted".
+- **The hidden number** never leaves the server; the page gets the rank and how many games are left.
+- **Deleting an account** removes its rank, its search and its numbers in past results. The opponent keeps theirs.
+- **Rematch** after a ranked game is an ordinary live game.
 
-   ```sql
-   -- DRAFT. Not in server/migrations/, because everything there is applied to the live database.
-   create table if not exists ranked_players (
-     player_id uuid primary key references players(id) on delete cascade,
-     rating int not null, games int not null, rank smallint check (rank between 1 and 9),
-     updated_at bigint not null
-   );
-   create table if not exists ranked_results (
-     match_id uuid primary key references matches(id) on delete cascade,
-     day date not null, low_player uuid not null, high_player uuid not null,
-     winner smallint check (winner in (0, 1)), rated boolean not null, created_at bigint not null
-   );
-   create index if not exists ranked_results_pair_idx on ranked_results (low_player, high_player, day);
-   alter table matches add column if not exists ranked boolean not null default false;
-   -- Row security on, every right taken from anon and authenticated, as for every other table.
-   ```
+## Requests
 
-2. **Server:** a ranked search beside Find Opponent (same locked step, `pickOpponent` in place of "oldest
-   first"), and the rating written in the same transaction that finishes the match, once per match
-   (`ranked_results.match_id` is the lock). An erased account's row goes with it.
-3. **Page:** a RANKED key in PLAY, the search screen we have, the rank on the result card and in Profile.
-4. **The repacked server file** (`supabase/functions/duel/bundle.ts`), which is already waiting for a yes.
+| Request | Answer |
+| --- | --- |
+| `POST /v1/ranked/search` | `waiting` + how long, or `matched` + the match |
+| `POST /v1/ranked/stop` | stopped, or the match that was made at that very moment |
+| `GET /v1/ranked/me` | rank, ranked games, games until a rank, online games finished |
+| `GET /v1/ranked/matches/<id>` | both ranks and, once it is over, what the game did |
 
-Before it opens to everyone it also needs enough people online at the same time. With only a handful,
-ranked is an empty room; the honest first step is a small group of testers.
+## Checks
+
+`tests/ranked/rating.test.ts`, `server/tests/ranked.test.ts`, `server/tests/ranked-postgres.integration.test.ts` (racing
+searches and results on a real database), `web/tests/ranked-*.test.ts`, and `web/e2e/ranked.ts` (two real pages, both engines).
+
+## Before it opens to everyone
+
+It needs enough people online at the same time. With only a handful, Ranked is an empty room; the honest first
+step is a small group of testers playing at an agreed hour. Not built yet: the rank in Profile.

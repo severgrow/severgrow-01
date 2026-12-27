@@ -40,10 +40,13 @@ import { CUE_BUZZ } from '../juice-plus/planet-grow.js';
 import { $, BOT, HUMAN, store } from './shared.js';
 import type { CoachProgress, OnlineLobbyCtl } from './shared.js';
 import type { ReadableMoves } from '../readable/board-cues.js';
+import type { Ranked } from '../ranked/index.js';
 
 export type OnlineBootHooks = {
   /** Readable moves (/test only, web/src/readable/): null everywhere else. */
   readonly readable: ReadableMoves | null;
+  /** Ranked (/test only, web/src/ranked/): null everywhere else. */
+  readonly ranked: Ranked | null;
   readonly achievementToasts: AchievementToastController | null;
   activeMatchChat: ReturnType<typeof mountMatchChat> | null;
   readonly animLog: (ev: string, data?: Record<string, number | string | boolean>) => void;
@@ -384,10 +387,11 @@ export function mountOnlineBoot(app: OnlineBootHooks) {
     onlineEntryIntent.ready();
     void lobby.handleBootHash();
     // Live duels (test channel; docs/LIVE.md): its own module, mounted with three ways back.
-    void import('../online/live/flag.js').then((f) => { if (f.liveDuelsEnabled()) void import('../online/live/mount.js').then((live) => live.mountLive({
+    void import('../online/live/flag.js').then((f) => { if (f.liveDuelsEnabled()) void import('../online/live/mount.js').then((live) => { const enter = live.mountLive({
+      ranked: (id) => app.ranked?.started(id) ?? false,
       openMatch: (id) => lobby.openMatch?.(id),
       continueBotGame: () => { leaveOnline(); continueGame(); },
       showMenu: () => { leaveOnline(); showScreen('menu'); },
-    })); });
+    }); app.ranked?.online(enter); }); });
   });
 }

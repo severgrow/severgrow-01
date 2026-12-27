@@ -45,9 +45,10 @@ Rules: `web/src/logic/unlocks.ts` (pure). The menu's side: `web/src/menu/unlocks
 | level 3 won | Practice, Play online |
 | level 10 won | The Planet |
 | level 20 won | Face Down |
-| 5 online games finished | Ranked (docs/RANKED.md; not live) |
+| 5 online games finished | Ranked (docs/RANKED.md; /test only) |
 
-- A mode that is not open is not shown at all. One quiet line under the level key names the next one.
+- A mode that is not open is not shown at all. Nothing says what will come (owner,
+  2026-12-27: "player shouldn't see it until reaching that level"); the win that opens a mode says it once.
 - A device that had played before keeps everything, for good. So does a browser without storage.
 - A signed-in account opens Practice, Play online and the Planet; its levels count like the device's.
 - An online game by invite opens Play online. App-icon shortcuts always work.

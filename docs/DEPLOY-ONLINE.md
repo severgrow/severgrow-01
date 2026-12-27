@@ -137,6 +137,17 @@ Do **not** raise `EDGE_POOL_MAX` to "fix" 500s on the Session pooler: more conne
 makes the exhaustion worse. Switch to the Transaction pooler instead. Redeploy after changing a
 secret so a fresh isolate picks it up.
 
+## Ranked: migration 0039 + bundle (2026-12-27)
+
+Additive and safe in either order (docs/RANKED.md; owner: "Yes, on test"). `deploy-server.yml` does both.
+
+1. `server/migrations/0039_ranked.sql`: three new tables (RLS on) and `matches.ranked`, false for every other match.
+2. The rebuilt bundle adds `/v1/ranked/*`, `ranked` in `/v1/health` features and the error `ACCOUNT_NEEDED`. It also
+   drops one unused optional hook from the bots (left over from PACT); no bot plays differently (`levels-frozen`).
+3. A page on futasaku.com never calls the new routes. A page on /test talking to a server without them shows no key.
+
+To take it back: the page switch is enough (`RANKED_LIVE` stays false, remove the /test gate). The tables can stay.
+
 ## Anonymous speed reports: migration 0038 + bundle (2026-12-05)
 
 Additive and safe in either order (performance pass; privacy policy "Speed reports"):

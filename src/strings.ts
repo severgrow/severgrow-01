@@ -2078,12 +2078,34 @@ export const COURSE = Object.freeze({
 });
 
 /** Modes open as you play (web/src/logic/unlocks.ts): one line in PLAY, one on the win that opened it. */
-const MODE_NAMES = Object.freeze({ practice: 'Practice', online: 'Play online', planet: 'The Planet', 'face-down': 'Face Down' });
+const MODE_NAMES = Object.freeze({ practice: 'Practice', online: 'Play online', planet: 'The Planet', 'face-down': 'Face Down', ranked: 'Ranked' });
 type ModeName = keyof typeof MODE_NAMES;
 export const UNLOCKS = Object.freeze({
-  next: (mode: ModeName, level: number): string => `${mode === 'practice' ? 'Practice and Play online open' : `${MODE_NAMES[mode]} opens`} after Level ${level}.`,
   opened: (modes: readonly ModeName[]): string =>
     modes.length ? `${modes.map((m) => MODE_NAMES[m]).join(' and ')} ${modes.length > 1 ? 'are' : 'is'} open.` : '',
+});
+
+/** RANKED (docs/RANKED.md): your rank is a number, 1 to 9, like the tiles. */
+export const RANKED_COPY = Object.freeze({
+  title: 'Ranked', close: 'Close', find: 'Find a game', stop: 'Stop', playOnline: 'Play online', signIn: 'Sign in', again: 'Try again',
+  about: 'Live, 30 seconds a turn',
+  yourRank: 'Your rank',
+  rankAria: (rank: number): string => `Your rank is ${rank} of 9.`,
+  toGo: (left: number): string => `${left} ${left === 1 ? 'game' : 'games'} until your rank`,
+  looking: (seconds: number): string => `Looking for a player ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
+  quiet: 'Nobody is here yet. Still looking.',
+  stopped: {
+    account: 'Ranked needs an account',
+    busy: 'Finish your live game first.',
+    full: 'You have too many open games. Finish one first.',
+    closed: 'Ranked is resting. Try again soon.',
+    offline: 'No connection.',
+  },
+  /** The result card's corner. */
+  result: (r: { rated: boolean; before: number | null; after: number | null; left: number }): string =>
+    !r.rated ? 'Ranked: not counted'
+      : r.after === null ? `Ranked: ${r.left} to go`
+        : r.before !== null && r.before !== r.after ? `Rank ${r.after}, ${r.after > r.before ? 'up' : 'down'} from ${r.before}` : `Rank ${r.after}`,
 });
 
 /** Match chat: stable phrase IDs are stored, labels are translated at render time.

@@ -59,3 +59,8 @@ export const shortCourseOnRoute = (path?: string): boolean => SHORT_COURSE_LIVE 
 // Game should look very simple to start with"): logic/unlocks.ts. Test path only.
 export const GRADUAL_MODES_LIVE = false;
 export const gradualModesOnRoute = (path?: string): boolean => GRADUAL_MODES_LIVE || onTestRoute(path);
+
+// RANKED (owner, 2026-12-27: "Yes, on test"): ranked/, docs/RANKED.md. Test path only; the server's half is
+// live for both, because /test and the live page share one server.
+export const RANKED_LIVE = false;
+export const rankedOnRoute = (path?: string): boolean => RANKED_LIVE || onTestRoute(path);

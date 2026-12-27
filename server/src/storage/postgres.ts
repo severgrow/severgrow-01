@@ -216,14 +216,14 @@ export const isInviteCodeCollision = (error: unknown): boolean =>
   String((error as { constraint?: unknown }).constraint ?? '').includes('invite_code');
 
 // One row shape for every match insert (createMatch and the Find-Opponent parked path).
-const INSERT_MATCH_SQL = `insert into matches
+export const INSERT_MATCH_SQL = `insert into matches
   (id, invite_code, rules_version, seed, config, starting_player, status, revision, state, result,
    created_at, updated_at, finished_at, turn_deadline_at, turn_timeout_ms, turn_start_revision,
    turn_start_state, expires_at, open_queue, grace_used_seat0, grace_used_seat1, grace_periods,
    grace_extension_ms, kind)
  values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)`;
 
-const matchInsertValues = (match: MatchRecord): unknown[] => [
+export const matchInsertValues = (match: MatchRecord): unknown[] => [
   match.id,
   match.inviteCode,
   match.rulesVersion,

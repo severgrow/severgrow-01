@@ -162,7 +162,7 @@ describe('the campaign read-out lives in PLAY, under LEVEL <n>, and nowhere else
     expect(mainSource).toMatch(/const lessons = teachingLessons\(\);\s*const lessonsDone = lessons\.filter/);
     expect(teachingLessons(false)).toHaveLength(10);
     expect(mainSource).toMatch(/const stillTeaching = !!target && lessonsDone < lessonsTotal && lessons\.some\(\(l\) => l\.level === target\.number\)/);
-    expect(mainSource).toMatch(/readout\.textContent = stillTeaching \? CAMPAIGN\.lessonsCompleted\(lessonsDone, lessonsTotal\) : app\.unlocks\.caption\(\)/);
+    expect(mainSource).toMatch(/readout\.textContent = stillTeaching \? CAMPAIGN\.lessonsCompleted\(lessonsDone, lessonsTotal\) : ''/);
     expect(mainSource).toMatch(/readout\.hidden = readout\.textContent === ''/);
     expect(mainSource).not.toMatch(/readoutValue\.textContent = MENU\.level/);
   });

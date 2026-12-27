@@ -1,0 +1,28 @@
+/* RANKED (ranked/window.ts): the window that finds a game. The veil is darker than one over a match: PLAY's own words
+   must never show through it (as Face Down's rules). */
+#ranked-screen { position: fixed; inset: 0; z-index: 60; }
+#ranked-screen .rk-veil {
+  position: absolute; inset: 0; background: rgba(14, 15, 16, .93);
+  -webkit-backdrop-filter: var(--invite-veil, blur(44px) brightness(0.34) saturate(0.6));
+  backdrop-filter: var(--invite-veil, blur(44px) brightness(0.34) saturate(0.6));
+}
+#ranked-window {
+  position: absolute; border-radius: 15px; background: var(--dark-glass);
+  -webkit-backdrop-filter: var(--dark-glass-blur); backdrop-filter: var(--dark-glass-blur);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .35);
+}
+#ranked-window h2 { font-family: var(--font-display, Georgia, serif); font-weight: 700; font-size: var(--window-title, 1.4rem); }
+#ranked-window p { margin: 0; }
+#ranked-window .rk-mark { display: grid; place-items: center; height: 112px; }
+#ranked-window .rk-mark svg { height: 100px; }
+#ranked-window .rk-mark svg.rk-steps { height: 34px; }
+#ranked-window .rk-tile { fill: #cfc6ac; }
+#ranked-window .rk-empty { fill: rgba(232, 221, 197, .12); }
+#ranked-window text { fill: #16181a; font-size: 54px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+#ranked-window .rk-line { font-size: 1.02rem; color: var(--instrument-ink, #e8ddc5); font-variant-numeric: tabular-nums; }
+#ranked-window .rk-more { font-size: .88rem; line-height: 1.4; min-height: 1.4em; margin-bottom: 6px; color: rgba(232, 221, 197, .62); }
+/* a phone on its side */
+@media (max-height: 460px) {
+  #ranked-window .rk-mark { height: 76px; }
+  #ranked-window .rk-mark svg { height: 68px; }
+}

@@ -1,6 +1,6 @@
 // Modes open as you play (owner, 2026-12-27); web/src/logic/unlocks.ts and web/src/menu/unlocks.ts.
 import { describe, expect, it } from 'vitest';
-import { modeOpen, nextByLevel, openedBy, playGoesStraightIn } from '../src/logic/unlocks.js';
+import { modeOpen, openedBy, playGoesStraightIn } from '../src/logic/unlocks.js';
 import type { Mode, UnlockFacts } from '../src/logic/unlocks.js';
 import { UNLOCK_KEY, readVeteran, unlockFacts } from '../src/menu/unlocks.js';
 import { UNLOCKS } from '../../src/strings.js';
@@ -35,14 +35,7 @@ describe('what is open', () => {
   });
 });
 
-describe('what is next, and what just opened', () => {
-  it('names one thing at a time, and nothing a page does not offer', () => {
-    expect(nextByLevel({ ...NEW, level: 3 })).toEqual({ mode: 'planet', level: 10 });
-    expect(nextByLevel({ ...NEW, level: 10 })).toEqual({ mode: 'face-down', level: 20 });
-    expect(nextByLevel({ ...NEW, level: 10 }, (m) => m !== 'face-down')).toBeNull();
-    expect(nextByLevel({ ...NEW, level: 20 })).toBeNull();
-    expect(nextByLevel({ ...NEW, veteran: true })).toBeNull();
-  });
+describe('what just opened', () => {
   it('says so once, on the win that did it', () => {
     expect(openedBy(3, NEW)).toEqual(['practice', 'online']);
     expect(openedBy(4, NEW)).toEqual([]);
@@ -50,11 +43,15 @@ describe('what is next, and what just opened', () => {
     expect(openedBy(20, { ...NEW, veteran: true })).toEqual([]);
   });
   it('in words a player would use', () => {
-    expect(UNLOCKS.next('planet', 10)).toBe('The Planet opens after Level 10.');
-    expect(UNLOCKS.next('face-down', 20)).toBe('Face Down opens after Level 20.');
     expect(UNLOCKS.opened(['practice', 'online'])).toBe('Practice and Play online are open.');
     expect(UNLOCKS.opened(['face-down'])).toBe('Face Down is open.');
+    expect(UNLOCKS.opened(['ranked'])).toBe('Ranked is open.');
     expect(UNLOCKS.opened([])).toBe('');
+  });
+  // Owner, 2026-12-27: "We don't need to say the planet and face down open after x level - player shouldn't
+  // see it until reaching that level".
+  it('and nothing ever says what will open later', () => {
+    expect(Object.keys(UNLOCKS)).toEqual(['opened']);
   });
 });
 

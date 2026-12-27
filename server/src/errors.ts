@@ -6,6 +6,8 @@ export type ApiErrorCode =
   // authentication / authorization
   | 'UNAUTHORIZED'
   | 'FORBIDDEN'
+  // Ranked is for accounts: a guest could throw a bad record away and start again.
+  | 'ACCOUNT_NEEDED'
   // request shape
   | 'INVALID_REQUEST'
   | 'NOT_FOUND'
@@ -56,6 +58,7 @@ export type ApiErrorCode =
 const STATUS: Record<ApiErrorCode, number> = {
   UNAUTHORIZED: 401,
   FORBIDDEN: 403,
+  ACCOUNT_NEEDED: 403,
   INVALID_REQUEST: 400,
   NOT_FOUND: 404,
   MATCH_NOT_FOUND: 404,

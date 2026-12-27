@@ -14,6 +14,7 @@ import { FINAL_LESSON } from '../lessons/final.js';
 import { COUNT_TICK, countTicker } from '../juice-plus/count-ticks.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
 import type { Unlocks } from '../menu/unlocks.js';
+import type { Ranked } from '../ranked/index.js';
 import { graduates, isTeaching } from '../lessons/lessons.js';
 import type { Lesson } from '../lessons/lessons.js';
 import type { ActivityName } from '../logic/activity-queue.js';
@@ -68,6 +69,8 @@ export type FinishHooks = {
   readonly unlocks: Unlocks;
   /** Face Down (/test only, web/src/face-down/): null everywhere else. */
   readonly faceDown: FaceDown | null;
+  /** Ranked (/test only, web/src/ranked/): null everywhere else. */
+  readonly ranked: Ranked | null;
   /** The result card as it first appears: a win takes the card too (moments/card.ts; test-only). */
   readonly cardWin: (card: HTMLElement, won: boolean, cells: HarvestFigure['cells']) => void;
   /** The card's final-board window as it arrives on a win: my land lights up there (test-only). */
@@ -858,9 +861,11 @@ export function mountFinish(app: FinishHooks) {
         noteInstallFinished(won ? 'won' : draw ? 'draw' : 'lost');
       }
       $('go-title').textContent = info.title;
-      // A duel has no campaign level: its context is the opponent line in #go-sub, never a kicker.
-      $('go-context').textContent = '';
-      $('go-context').hidden = true;
+      // A duel has no campaign level: its context is the opponent line in #go-sub. A ranked game names
+      // your rank there (ranked/), once the server has said what the game did to it.
+      const corner = app.ranked?.corner(matchId) ?? '';
+      $('go-context').textContent = corner;
+      $('go-context').hidden = corner === '';
       // Context only — never a repeat of the reason (offline shows the level line here).
       $('go-sub').textContent = info.sub;
       $('go-reason').textContent = info.reason;

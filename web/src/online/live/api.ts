@@ -20,11 +20,14 @@ export type LiveApi = {
   setEnabled(enabled: boolean): Promise<void>;
 };
 
-export const createLiveApi = (options: { baseUrl: string; token: () => string | null; region?: string | null; fetch?: FetchLike }): LiveApi => {
+export type ApiOptions = { baseUrl: string; token: () => string | null; region?: string | null; fetch?: FetchLike };
+
+/** The one authenticated request of the live routes (and of web/src/ranked/). */
+export const createSend = (options: ApiOptions) => {
   const base = options.baseUrl.replace(/\/+$/, '');
   const doFetch: FetchLike = options.fetch ?? ((url, init) => (globalThis as unknown as { fetch: FetchLike }).fetch(url, init));
   const url = (path: string) => (options.region ? `${base}${path}${path.includes('?') ? '&' : '?'}forceFunctionRegion=${encodeURIComponent(options.region)}` : `${base}${path}`);
-  const send = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+  return async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     const token = options.token();
     if (!token) throw new DuelError('UNAUTHORIZED', 'No identity on this device.', 401);
     const headers: Record<string, string> = {
@@ -41,7 +44,7 @@ export const createLiveApi = (options: { baseUrl: string; token: () => string | 
     // A suspended mobile request must not own the coalesced presence/status queue forever.
     // An invitation reply can stall after the server commits it too. Bound that local wait;
     // the existing status/inbox reads reconcile the outcome. Never automatically replay an invite.
-    const abort = method === 'GET' || path === '/v1/players/me/presence' || path.endsWith('/live/challenge') ? new AbortController() : null;
+    const abort = method === 'GET' || path === '/v1/players/me/presence' || path.endsWith('/live/challenge') || path.startsWith('/v1/ranked/') ? new AbortController() : null;
     const deadline = abort ? setTimeout(() => abort.abort(), 12000) : null;
     if (abort) init.signal = abort.signal;
     try {
@@ -59,6 +62,10 @@ export const createLiveApi = (options: { baseUrl: string; token: () => string | 
       return data as T;
     } finally { if (deadline !== null) clearTimeout(deadline); }
   };
+};
+
+export const createLiveApi = (options: ApiOptions): LiveApi => {
+  const send = createSend(options);
   const id = (s: string) => encodeURIComponent(s);
   return {
     presence: async (status, matchId, announce = false) => {

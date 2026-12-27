@@ -6,7 +6,7 @@ import { CAMPAIGN_LEVELS } from '../../../src/campaign/index.js';
 import { UNLOCKS } from '../../../src/strings.js';
 import { FACE_DOWN_READ_KEY } from '../face-down/index.js';
 import { readAccountIdentity } from '../logic/account-progress.js';
-import { modeOpen, nextByLevel, openedBy, playGoesStraightIn } from '../logic/unlocks.js';
+import { modeOpen, openedBy, playGoesStraightIn } from '../logic/unlocks.js';
 import type { Mode, UnlockFacts } from '../logic/unlocks.js';
 import { DUEL_MET_KEY } from '../online/lobby/first-duel.js';
 import { gradualModesOnRoute } from '../test-route.js';
@@ -61,8 +61,6 @@ export type Unlocks = {
   open: (mode: Mode) => boolean;
   /** PLAY starts the level itself. */
   straightIn: () => boolean;
-  /** The one quiet line in PLAY: what opens next. */
-  caption: () => string;
   /** What winning this level has just opened, in one line. */
   opened: (level: number) => string;
   /** Face Down's key keeps the suggested light until its rules have been read once. */
@@ -88,14 +86,10 @@ export const mountUnlocks = (h: UnlockHooks): Unlocks => {
     storage: h.storage, completed: h.completed(), account: h.account(), duels: h.duels?.() ?? 0,
     signedIn: readAccountIdentity(h.storage as KeyValue | null)?.kind === 'account',
   });
-  if (!on) return { open: (m) => m !== 'ranked', straightIn: () => false, caption: () => '', opened: () => '', freshFaceDown: () => false };
+  if (!on) return { open: (m) => m !== 'ranked', straightIn: () => false, opened: () => '', freshFaceDown: () => false };
   return {
     open: (mode) => (chosen && mode !== 'ranked') || modeOpen(mode, facts()),
     straightIn: () => !chosen && playGoesStraightIn(facts()),
-    caption: () => {
-      const next = nextByLevel(facts(), h.offers);
-      return next ? UNLOCKS.next(next.mode as 'planet', next.level) : '';
-    },
     opened: (level) => UNLOCKS.opened(openedBy(level, facts()).filter((m) => m !== 'planet' && h.offers(m)) as ('practice' | 'online' | 'face-down')[]),
     freshFaceDown: () => {
       const f = facts();

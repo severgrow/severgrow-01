@@ -24,6 +24,11 @@ import { WorldEconomyService } from './seeds/service.js';
 import { createWorldEconomyRouter } from './seeds/router.js';
 import { MemoryWorldEconomyStore } from './seeds/memory.js';
 import { postgresWorldEconomyStore } from './seeds/postgres.js';
+import { createRankedRouter } from './ranked/router.js';
+import { RankedService } from './ranked/service.js';
+import { MemoryRankedStore } from './ranked/memory.js';
+import { postgresRankedStore } from './ranked/postgres.js';
+import { DEFAULT_LIVE_CONFIG } from './live/config.js';
 import { chatNotifier } from './chat/notifier.js';
 import { createChatRouter } from './chat/router.js';
 import { createTerritoryChatRouter, memoryTerritoryChatStore, postgresTerritoryChatStore } from './chat/territory.js';
@@ -86,12 +91,18 @@ export const startServer = async (options: { port?: number } = {}): Promise<{ po
     note: description,
   });
   const chatNotifications = chatNotifier(process.env.SUPABASE_URL ?? '', process.env.SUPABASE_ANON_KEY ?? '');
+  const ranked = new RankedService({
+    store: isMemory ? new MemoryRankedStore(storage, live.store) : postgresRankedStore(poolFromUrl(databaseUrlFromEnv()!)),
+    storage: live.storage, live: live.service, server: config, liveConfig: DEFAULT_LIVE_CONFIG, now: () => service.serverNow(),
+    ...(live.notifier ? { notifier: live.notifier } : {}),
+  });
   const server = createHttpServer({
     service,
     config,
     logger: (line) => console.log(line),
     live: chainRouters(
       live.router(service),
+      createRankedRouter({ ranked, authenticate: (t) => service.authenticate(t), now: () => service.serverNow() }),
       createChatRouter({ service, storage: live.storage, ...(chatNotifications ? { notifier: chatNotifications } : {}), store: isMemory
         ? memoryChatStore(storage as MemoryStorage, memoryFeedback!)
         : postgresChatStore(poolFromUrl(databaseUrlFromEnv()!)) }),

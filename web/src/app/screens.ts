@@ -307,8 +307,8 @@ export function mountScreens(app: ScreensHooks) {
       const lessonsDone = lessons.filter((l) => app.campaignProgress.completed.includes(`c1-${String(l.level).padStart(2, '0')}`)).length;
       const lessonsTotal = lessons.length;
       const stillTeaching = !!target && lessonsDone < lessonsTotal && lessons.some((l) => l.level === target.number);
-      // Past the lessons the line names the next mode a level opens, while there is one.
-      readout.textContent = stillTeaching ? CAMPAIGN.lessonsCompleted(lessonsDone, lessonsTotal) : app.unlocks.caption();
+      // What a later level opens is never announced: a mode simply appears (owner, 2026-12-27).
+      readout.textContent = stillTeaching ? CAMPAIGN.lessonsCompleted(lessonsDone, lessonsTotal) : '';
       readout.hidden = readout.textContent === '';
       // THE CAMPAIGN'S SUGGESTION (owner, 2026-11-02): the slight cream halo on PLAY and on the LEVEL
       // key, painted from the SAME record this pass already reads, unioned with any ACCOUNT answer
@@ -331,6 +331,8 @@ export function mountScreens(app: ScreensHooks) {
         faceDown.hidden = !app.unlocks.open('face-down');
         faceDown.classList.toggle('suggest', app.unlocks.freshFaceDown());
       }
+      const ranked = document.getElementById('menu-ranked');
+      if (ranked) ranked.hidden = !online || !app.unlocks.open('ranked');
       const experimental = document.getElementById('menu-experimental');
       if (experimental) experimental.hidden = !app.unlocks.open('face-down');
       // LEVEL <n> carries the cream fill inside PLAY (owner, 2026-10-22: "highlight 'level n'

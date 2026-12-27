@@ -21,6 +21,9 @@ export type LiveRuntime = {
   /** Give THIS to MatchService: the base storage with the live clock decision points added. */
   storage: Storage;
   service: LiveService;
+  /** The live columns' own store, and how a player is told their live game changed (ranked/ uses both). */
+  store: LiveStore;
+  notifier: LiveNotifier | undefined;
   router: (match: MatchService) => LiveRouter;
 };
 
@@ -51,6 +54,8 @@ export const createLiveRuntime = (options: {
   return {
     storage,
     service,
+    store: options.live,
+    notifier: options.notifier,
     router: (match) => createLiveRouter({ live: service, authenticate: (t) => match.authenticate(t), now }),
   };
 };
