@@ -14,6 +14,8 @@ export type DisplayEvent = {
   key?: string; flavour?: DisplayFlavour;
   /** A short non-informative accent for a cut or a bloom. */
   accent?: 'cut' | 'bloom';
+  /** Waiting for its second on the glass, it is not dropped by the message after it (a fight's result inside a Bloom). */
+  keep?: true;
   /** A gentle attention pulse (waiting states). */
   pulse?: boolean;
   /** Pictures this moment MAY earn, best first (led-art.ts); the machine's ArtDeck decides how rarely. */

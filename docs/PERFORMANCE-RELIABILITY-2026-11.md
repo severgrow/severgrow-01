@@ -3962,3 +3962,9 @@ two runs each of `performance-lifecycle` (/test/, 390, CPU x4): the menu's turni
 packed (592.5 to 598.0 kB: the rules and the key); the fights, the rules window and the back of the stone (11 kB) come with the first
 Face Down match. One fight at CPU x4: median frame 17 ms, 95th 50 ms, longest 105 ms; nothing asks for a frame afterwards, in either
 engine. The opponent answers in 110 ms at the median and 456 ms at most (in Node), in the bot's own worker.
+CI on 6d0ba958 (published branch) was red twice, green on the work branch with the same code:
+- `face-down-ios`, "bloom: the display says 6<8" (160886112740): **a real fault of the game.** Every message holds the display for a
+  second; the second fight's line waited behind the first, and the Bloom's own "+2" emptied the queue. A quick machine got the line on
+  with about a tenth of a second to spare, a slow phone never would. A fight's line now keeps its place (`DisplayEvent.keep`), and "+2" follows it.
+- `rotation-ios`, "390x844 card: reached" (160886112817): WebKit's own page process died with a card window open. The second such loss
+  (the first: `rotation-tablet-ios`, 159593338933); 1 of 1 passes here, 1 of 2 on GitHub. Still open, cause not known.

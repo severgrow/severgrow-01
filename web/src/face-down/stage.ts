@@ -68,7 +68,7 @@ export const mountStage = (hooks: StageHooks): Stage => {
     count = last === my ? count + 1 : 0;
     last = my;
     const quick = f * (count ? FIGHT.again : 1);
-    const said = () => hooks.led({ message: fightLine(step), priority: 78, duration: 1100, mode: good ? 'green' : 'red' });
+    const said = () => hooks.led({ message: fightLine(step), priority: 78, duration: 1100, mode: good ? 'green' : 'red', keep: true });
     if (hooks.motion() === 0 || f === 0) {
       if (!show()) return;
       said();

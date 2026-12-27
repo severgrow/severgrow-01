@@ -19,6 +19,8 @@ export type DisplayFrame = {
    * (owner, 2026-11-20: "a steady, dim WAIT" while the opponent is thinking).
    */
   ambient?: boolean;
+  /** See DisplayEvent.keep. */
+  keep?: true;
 };
 
 /** Hard floor: no LED message may be replaced sooner than this in normal play. */
@@ -124,7 +126,11 @@ export class DisplayMachine {
    */
   private retireQueuedSteps() {
     for (const frame of this.queue) if (STEP_CUE.test(frame.text)) this.pendingStep = frame.text;
+    // A fight's result stays in its place: the next message follows it. A word held by a drag does not wait for it.
+    const kept = this.held ? [] : this.queue.filter((frame) => frame.keep);
     this.clearDwellQueue();
+    this.queue.push(...kept);
+    this.scheduleDwellFlush();
   }
 
   private displayNow(frame: DisplayFrame) {
@@ -385,7 +391,7 @@ export class DisplayMachine {
     const duration = Math.max(this.dwellMs(), event.duration);
     const gate = this.emit({
       text: event.message, mode: event.mode ?? 'amber', compact: event.message.length <= 12,
-      ...(event.accent ? { flash: event.accent } : {}), ...(event.pulse ? { pulse: true } : {}),
+      ...(event.accent ? { flash: event.accent } : {}), ...(event.pulse ? { pulse: true } : {}), ...(event.keep ? { keep: true } : {}),
     });
     // The fact lands first and holds for its full duration. A flavour line may only follow it.
     const motif = event.flavour?.pool.motif;

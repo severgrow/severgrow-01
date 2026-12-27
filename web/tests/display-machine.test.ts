@@ -536,3 +536,39 @@ describe('no word outlives its step (the 2026-11-20 "GROW 1" throw bug)', () => 
     }
   });
 });
+
+describe('a fight\'s result keeps its place (Face Down)', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('window', globalThis); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const rig = () => { const seen: string[] = []; return { seen, machine: new DisplayMachine((frame) => seen.push(frame.text)) }; };
+  const fight = (message: string) => ({ message, priority: 78, duration: 1100, mode: 'green' as const, keep: true as const });
+  it('two fights in one Bloom are both shown, a second each, before the Bloom\'s own sum', () => {
+    const { machine, seen } = rig();
+    machine.event(fight('6>4'));
+    vi.advanceTimersByTime(700);
+    machine.event(fight('6<8'));
+    vi.advanceTimersByTime(100); // a slow phone: the first line has not had its second yet
+    machine.event({ message: '+2', priority: 80, duration: 1000, mode: 'green' });
+    vi.advanceTimersByTime(199);
+    expect(seen.at(-1)).toBe('6>4');
+    vi.advanceTimersByTime(1);
+    expect(seen.at(-1)).toBe('6<8');
+    vi.advanceTimersByTime(999);
+    expect(seen.at(-1)).toBe('6<8');
+    vi.advanceTimersByTime(1);
+    expect(seen.at(-1)).toBe('+2');
+  });
+  it('an ordinary message still gives way, and a word held by a drag comes before a waiting fight', () => {
+    const { machine, seen } = rig();
+    machine.event({ message: 'A', priority: 60, duration: 1000 });
+    machine.event({ message: 'B', priority: 60, duration: 1000 });
+    machine.event({ message: 'C', priority: 60, duration: 1000 });
+    vi.advanceTimersByTime(1000);
+    expect(seen).not.toContain('B');
+    machine.event(fight('5=5'));
+    machine.hold('GROW 3');
+    vi.advanceTimersByTime(1000);
+    expect(seen.at(-1)).toBe('GROW 3');
+    expect(seen).not.toContain('5=5');
+  });
+});
