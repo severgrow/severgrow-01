@@ -260,7 +260,10 @@ const lesson = async () => {
     document.getElementById('menu-tutorial')!.click();
   });
   await page.waitForFunction(() => document.getElementById('game')!.dataset.arrival === 'landed', undefined, { timeout: 22_000 });
-  await page.waitForFunction(() => getComputedStyle(document.getElementById('tutorial-focus')!).opacity === '1', undefined, { timeout: 3_000 });
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('tutorial-focus')!).opacity === '1', undefined, { timeout: 3_000 }).catch(async (e: Error) => {
+    // 27 Dec: twice of four on GitHub, 0 of 7 here on the same build. The note says what the light was doing.
+    throw new Error(`${e.message} ${await page.evaluate(() => { const l = document.getElementById('tutorial-focus')!, g = document.getElementById('game')!; return JSON.stringify({ light: { ...l.dataset }, opacity: getComputedStyle(l).opacity, arrival: g.dataset.arrival ?? null, page: document.documentElement.className, moving: l.getAnimations().map((a) => `${a.playState} ${String(a.currentTime)}`) }); })}`);
+  });
   const seen = await page.evaluate(() => (window as unknown as { __light: { air: number; looks: number } }).__light);
   assert.ok(seen.looks > 0 && seen.air === 0, `the lesson lights nothing while the board is in the air: ${JSON.stringify(seen)}`);
   ok(`the first lesson lights my home once it is there (dark in ${seen.looks} frames of the flight)`);

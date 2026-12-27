@@ -13,7 +13,8 @@
  *     another match of the same kind, and an ordinary Practice match afterwards is ordinary.
  *  6. With Reduce motion nothing in a fight moves.
  *  7. No page errors.
- *   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [ONLY=fights] [SHOTS=dir] node --import tsx web/e2e/face-down.ts
+ *   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [ONLY=fights] [SHOTS=dir] node --import { spawnSync } from 'node:child_process';
+import tsx web/e2e/face-down.ts
  */
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit, type Page } from 'playwright-core';
@@ -36,6 +37,7 @@ const browser = WEBKIT ? await webkit.launch() : await chromium.launch({
 const errors: string[] = [];
 
 type Visit = { w?: number; h?: number; save?: string; read?: boolean; reduce?: boolean; seed?: number };
+const began = Date.now(), since = () => `${((Date.now() - began) / 1000).toFixed(1)} s`;
 const visit = async (o: Visit = {}): Promise<Page> => {
   const w = o.w ?? 390, h = o.h ?? 844, phone = Math.min(w, h) < 700;
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: phone, isMobile: phone, deviceScaleFactor: 1 });
@@ -59,6 +61,9 @@ const visit = async (o: Visit = {}): Promise<Page> => {
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['title'] }));
   })()`);
   const p = await ctx.newPage();
+  // 27 Dec: "end" lost its page in 3 of 4 runs on GitHub, never here (0 of about 40). What the engine says of it is written down.
+  p.on('crash', () => console.log(`NOTE ${since()} the engine's page process died`));
+  p.on('close', () => console.log(`NOTE ${since()} a page closed`));
   p.setDefaultTimeout(40_000);
   p.on('pageerror', (e) => { if (!/due to access control checks/.test(e.message)) errors.push(e.message); }); // WebKit reports a refused API call (there is no server here) as a page error
   await p.goto(`${f.origin}/test/${o.seed !== undefined ? `?faceseed=${o.seed}` : ''}`);
@@ -169,6 +174,7 @@ const parts: Record<string, () => Promise<void>> = {
     for (let n = 0; n < 60; n++) {
       await settled(p);
       const s = await state(p);
+      if (process.env.CI) console.log(`NOTE ${since()} look ${n}: ${s.phase}, player ${s.actor}`);
       if (s.phase === 'GAME_OVER') break;
       looks++;
       for (const t of Object.values(s.board)) if (t && t.owner === 1 && !t.root && (t as { down?: number }).down && t.strength !== 0) leaks++;
@@ -205,7 +211,7 @@ const parts: Record<string, () => Promise<void>> = {
   },
 };
 const names = Object.keys(parts).filter((n) => !ONLY || ONLY.includes(n));
-await Promise.all(names.map(async (n) => { try { await parts[n]!(); } catch (e) { check(`${n} runs to its end`, false, String(e).slice(0, 400)); } }));
+await Promise.all(names.map(async (n) => { try { await parts[n]!(); } catch (e) { check(`${n} runs to its end`, false, String(e).slice(0, 400)); if (process.env.CI) console.log(spawnSync('sudo', ['-n', 'dmesg'], { encoding: 'utf8' }).stdout?.split('\n').slice(-8).join('\n')); } }));
 check('no page errors', errors.length === 0, errors.join(' | '));
 await browser.close();
 await f.close();
