@@ -49,7 +49,22 @@ const errors: string[] = [];
 let leaving = false;
 const cutByLeaving = (message: string) => leaving && ENGINE === 'webkit' &&
   /^(?:\w*Error: )?Fetch API cannot load http:\s?\/\/?127\.0\.0\.1:65530\/functions\/v1\/duel\/[\w./-]+ due to access control checks\.$/.test(message);
+// And it lets the page finish loading first: left three seconds after opening on a slow machine, the
+// sign-in part was still downloading, and WebKit reports the cancelled part as "Importing a module
+// script failed." (desktop-input-ios, 2026-12-27, both branches; the build before did the same).
+// (Playwright's own 'networkidle' is true for good once it was ever reached; these parts load later.)
+const busy = new WeakMap<Page, { n: number; since: number }>();
+const countLoads = (q: Page) => {
+  const b = { n: 0, since: Date.now() }; busy.set(q, b);
+  const on = (d: number) => () => { b.n = Math.max(0, b.n + d); b.since = Date.now(); };
+  q.on('request', on(1)); q.on('requestfinished', on(-1)); q.on('requestfailed', on(-1));
+};
+const settled = async (q: Page) => {
+  const b = busy.get(q); if (!b) return;
+  for (const until = Date.now() + 15_000; Date.now() < until && (b.n > 0 || Date.now() - b.since < 800);) await q.waitForTimeout(50);
+};
 const leaveFor = async (q: Page, url: string) => {
+  await settled(q);
   leaving = true;
   try { await q.goto(url); await q.waitForTimeout(300); } finally { leaving = false; }
 };
@@ -60,6 +75,7 @@ const watched = new WeakSet<Page>();
 const open = async (p: Page) => {
   if (!watched.has(p)) {
     watched.add(p);
+    countLoads(p);
     p.on('pageerror', (e) => { if (!cutByLeaving(String(e))) errors.push(String(e)); });
     await p.addInitScript((settings) => {
       (window as unknown as Record<string, unknown>).__name = (f: unknown) => f;
@@ -210,11 +226,16 @@ check('a click on PLAY puts no focus ring on the PLAY screen', clicked.on !== 'p
 await p.click('#play-back'); await p.waitForTimeout(500);
 
 await open(p);
+// The first press counts once the PLAY key is the topmost thing at its middle (one of six runs side by
+// side on 2026-12-27 pressed before that, and the press did nothing).
+const onTop = () => p.evaluate(() => { const r = document.querySelector('#menu-play')!.getBoundingClientRect(); const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return at?.closest('#menu-play') ? '' : `covered by ${at?.id || at?.className || 'nothing'}`; });
+for (let i = 0; i < 100 && await onTop() !== ''; i++) await p.waitForTimeout(100);
+const covered = await onTop();
 await p.keyboard.press('ArrowDown');
 const f1 = await p.evaluate(() => document.activeElement?.id ?? '');
 await p.keyboard.press('ArrowDown');
 const f2 = await p.evaluate(() => document.activeElement?.id ?? '');
-check('the arrow keys walk the menu keys', !!f1 && !!f2 && f1 !== f2, `${f1} -> ${f2}`);
+check('the arrow keys walk the menu keys', !!f1 && !!f2 && f1 !== f2, `${f1} -> ${f2}${covered ? `; PLAY ${covered}` : ''}; page has the keyboard: ${await p.evaluate(() => document.hasFocus())}`);
 await p.keyboard.press('ArrowUp');
 check('ArrowUp walks back', await p.evaluate(() => document.activeElement?.id ?? '') === f1);
 await p.screenshot({ path: `${SHOTS}/menu-arrows.png` });

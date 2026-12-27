@@ -365,7 +365,12 @@ try{
     queueMicrotask(sample);
     const tick=()=>{
      sample();
-     if(performance.now()-start<1600)setTimeout(tick,16);
+     // A stalled engine can hold the fade at its first instant past 1.6 s (CI 2026-12-27: 91 samples at
+     // the start's light, then full light one check later). The fade is followed to its OWN end; the
+     // 5 s watchdog still ends the wait, so a fade that never finishes fails below as it must.
+     const own=document.querySelector('.world-map-svg')?.getAnimations().find(a=>a.id==='living-colour-in');
+     const running=!!own&&own.playState==='running';
+     if(!closed&&(performance.now()-start<1600||running))setTimeout(tick,16);
      else if(!closed){closed=true;clearTimeout(watchdog);finish();}
     };setTimeout(tick,0);
    },{once:true,capture:true});
