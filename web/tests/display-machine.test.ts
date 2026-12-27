@@ -1,3 +1,4 @@
+import { FIGHT_PRIORITY } from '../src/face-down/words.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DISPLAY_MIN_DWELL_MS, LESSON_MIN_DWELL_MS, DisplayMachine, type DisplayFrame } from '../src/player/display-machine.js';
 import { ledMessageWidth, ledStaticMessage } from '../src/player/led-cells.js';
@@ -541,7 +542,7 @@ describe('a fight\'s result keeps its place (Face Down)', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('window', globalThis); });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
   const rig = () => { const seen: string[] = []; return { seen, machine: new DisplayMachine((frame) => seen.push(frame.text)) }; };
-  const fight = (message: string) => ({ message, priority: 78, duration: 1100, mode: 'green' as const, keep: true as const });
+  const fight = (message: string) => ({ message, priority: FIGHT_PRIORITY, duration: 1100, mode: 'green' as const, keep: true as const });
   it('two fights in one Bloom are both shown, a second each, before the Bloom\'s own sum', () => {
     const { machine, seen } = rig();
     machine.event(fight('6>4'));
@@ -557,6 +558,16 @@ describe('a fight\'s result keeps its place (Face Down)', () => {
     expect(seen.at(-1)).toBe('6<8');
     vi.advanceTimersByTime(1);
     expect(seen.at(-1)).toBe('+2');
+  });
+  it('a fight that comes while the Bloom\'s sum is on the sign is shown after it, never thrown away', () => {
+    const { machine, seen } = rig();
+    machine.event({ message: '+2', priority: 80, duration: 1000, mode: 'green' });
+    vi.advanceTimersByTime(300);
+    machine.event({ ...fight('7>1'), priority: FIGHT_PRIORITY });
+    vi.advanceTimersByTime(400);
+    machine.event({ ...fight('7<9'), priority: FIGHT_PRIORITY });
+    vi.advanceTimersByTime(3000);
+    expect(seen.filter((t) => /^(\+2|7)/.test(t))).toEqual(['+2', '7>1', '7<9']);
   });
   it('an ordinary message still gives way, and a word held by a drag comes before a waiting fight', () => {
     const { machine, seen } = rig();

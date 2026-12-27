@@ -116,7 +116,7 @@ const parts: Record<string, () => Promise<void>> = {
       await p.evaluate('window.__moved = 0');
       check(`${at}: the move is taken`, await play(p, m.a));
       await settled(p);
-      const want = shownTo(applyFace(m.s, m.a), 0), got = await state(p), said = await p.evaluate('window.__said') as string[];
+      const want = shownTo(applyFace(m.s, m.a), 0), got = await state(p);
       check(`${at}: the board is what the rules say`, box(got.board) === box(want.board));
       check(`${at}: the Throw pile holds what was lost`, got.discard.length === want.discard.length && got.discard.length === m.s.discard.length + m.fights.filter((x) => !x.won).length);
       const cards = await p.locator('#hand .card').count();
@@ -125,8 +125,12 @@ const parts: Record<string, () => Promise<void>> = {
         const stayed = m.a.cards.filter((id) => want.hands[0]!.some((c) => c.id === id)).sort(), lifted = (await p.evaluate('window.__kept') as number[]).sort();
         check(`${at}: the cards that stayed give a small lift`, stayed.length > 0 && lifted.join() === stayed.join(), `${lifted} lifted, ${stayed} stayed`);
       }
-      const last = m.fights.at(-1)!, line = fightLine({ card: { rank: last.rank } as never, stood: last.stood, won: last.won });
-      await p.waitForFunction((l) => (window as unknown as { __said: string[] }).__said.includes(l), line, { timeout: 5000 }).then(() => check(`${at}: the display says ${line}`, true), () => check(`${at}: the display says ${line}`, false, said.join(' | ')));
+      // EVERY fight on a hidden tile, not only the last (2026-12-27: the first of a Bloom was thrown away while "+2" was on the sign)
+      for (const fight of m.fights.filter((x) => x.hidden)) {
+        const line = fightLine({ card: { rank: fight.rank } as never, stood: fight.stood, won: fight.won });
+        const shown = await p.waitForFunction((l) => (window as unknown as { __said: string[] }).__said.includes(l), line, { timeout: 5000 }).then(() => true, () => false);
+        check(`${at}: the display says ${line}`, shown, (await p.evaluate('window.__said') as string[]).join(' | '));
+      }
       check(`${at}: nothing of the fight is left on the board`, await p.locator('.fd-attacker').count() === 0);
       const moved = await p.evaluate('window.__moved') as number;
       check(reduce ? `${at}: nothing in it moves` : `${at}: the stones move`, reduce ? moved === 0 : moved > 0, String(moved));

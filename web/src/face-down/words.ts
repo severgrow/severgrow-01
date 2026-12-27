@@ -44,8 +44,13 @@ export const resultLine = ({ won, all }: { won: number; all: number }): string =
   all ? `${FACE_DOWN.label} · ${won} of ${all} fight${all === 1 ? '' : 's'} won` : FACE_DOWN.label;
 
 type Fight = Pick<Extract<Step, { k: 'fight' }>, 'card' | 'stood' | 'won'>;
+/** As high as a growth's own sum (+2): lower, and the display threw away a fight that came while the sum was on it. */
+export const FIGHT_PRIORITY = 80;
 /** The dot display's line for a fight, short enough to stand still: the attacking number first. */
 export const fightLine = ({ card: { rank }, stood }: Fight): string => `${rank}${rank > stood ? '>' : rank < stood ? '<' : '='}${stood}`;
+/** The whole message for the display. Asked for by the fight's stage, and without it (no connection), so an outcome is never left unexplained. */
+export const fightMessage = (step: Extract<Step, { k: 'fight' }>, me: Player) =>
+  ({ message: fightLine(step), priority: FIGHT_PRIORITY, duration: 1100, mode: (step.player === me) === step.won ? 'green' : 'red', keep: true }) as const;
 
 /** The history sheet's line; `plain` is the plain game's own, which would name a card of theirs that lies face down. */
 export const describeFace = (before: State, a: Action, steps: readonly Step[], me: Player, plain: string): string => {

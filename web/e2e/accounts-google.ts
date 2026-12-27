@@ -516,13 +516,18 @@ try {
         if (how === 'slow') await new Promise((resolve) => setTimeout(resolve, 3500));
         return route.continue().catch(() => undefined);
       });
+      // 27 Dec, once on GitHub's iPhone engine: "expired" with no hand-over call. The note names every page asked for and reached.
+      const went: string[] = [], t = Date.now(), at = () => ((Date.now() - t) / 1000).toFixed(1);
+      const seen = (u: string) => { const url = new URL(u); return url.pathname + (url.searchParams.has('code') ? '?code' : ''); };
+      d.page.on('request', (r) => { if (r.isNavigationRequest() || /\/token$/.test(new URL(r.url()).pathname)) went.push(`${at()} asks ${seen(r.url())}`); });
+      d.page.on('framenavigated', (fr) => { if (fr === d.page.mainFrame()) went.push(`${at()} at ${seen(fr.url())}`); });
       await d.page.click('[data-acct="hub-google"]');
       const sheet = d.page.locator('#acct-google-return');
       const settled = await waitFor(async () => (await identity(d.page))?.kind === 'account' || await sheet.isVisible(), 40_000);
       const text = (await sheet.isVisible().catch(() => false))
         ? ((await sheet.innerText().catch(() => '')) ?? '').replace(/\s+/g, ' ').trim() : '';
       const signed = ((await identity(d.page))?.kind === 'account' ? await identity(d.page) : null);
-      const note = `stage ${stage || '(none)'}, ${calls} hand-over call(s)${text ? `, sheet: "${text}"` : ''}`;
+      const note = `stage ${stage || '(none)'}, ${calls} hand-over call(s)${text ? `, sheet: "${text}"` : ''}; ${went.join(', ')}`;
       check(`patient hand-over (${one.name}): ${one.signsIn ? 'the player is signed in' : 'the sheet says the server did not answer'}`,
         settled && (one.signsIn ? signed !== null : /did not answer/i.test(text)), note);
       if (one.signsIn) {

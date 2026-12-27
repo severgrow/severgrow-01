@@ -22,7 +22,7 @@ import type { Sound } from '../ui/sound.js';
 import { boardPan } from '../ui/stereo.js';
 import { windowCss, windowHead } from '../ui/window-head.js';
 import css from './face-down.css?inline';
-import { FACE_DOWN, fightLine } from './words.js';
+import { FACE_DOWN, fightMessage } from './words.js';
 import type { RulePicture } from './words.js';
 
 export type StageHooks = {
@@ -67,11 +67,11 @@ export const mountStage = (hooks: StageHooks): Stage => {
   const heard = (key: string, play: () => void) => { if (hooks.soundOn()) sound.from(boardPan(board.boardKeys, key), play); };
 
   const fight = async (step: Extract<Step, { k: 'fight' }>, f: number, my: number, show: () => boolean): Promise<void> => {
-    const mine = step.player === HUMAN, good = mine === step.won;
+    const mine = step.player === HUMAN;
     count = last === my ? count + 1 : 0;
     last = my;
     const quick = f * (count ? FIGHT.again : 1);
-    const said = () => hooks.led({ message: fightLine(step), priority: 78, duration: 1100, mode: good ? 'green' : 'red', keep: true });
+    const said = () => hooks.led(fightMessage(step, HUMAN));
     if (hooks.motion() === 0 || f === 0) {
       if (!show()) return;
       said();

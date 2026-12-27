@@ -9,13 +9,13 @@ import type { Step } from '../logic/anim.js';
 import type { Played, Session } from '../logic/session.js';
 import { faceDownOnRoute } from '../test-route.js';
 import type { Stage, StageHooks } from './stage.js';
-import { FACE_DOWN, describeFace, fightTally, resultLine } from './words.js';
+import { FACE_DOWN, describeFace, fightMessage, fightTally, resultLine } from './words.js';
 
 /** The rules window has been read once on this device. */
 export const FACE_DOWN_READ_KEY = 'severgrow.facedown.read.v1';
 
 /** How long a first fight waits for its stage to arrive. */
-const STAGE_WAIT_MS = 1500;
+const STAGE_WAIT_MS = 3000;
 
 export type FaceDownHooks = StageHooks & {
   readonly session: () => Session | null;
@@ -72,8 +72,9 @@ export function mountFaceDown(hooks: FaceDownHooks): FaceDown | null {
   key.addEventListener('click', () => {
     // An unfinished match comes back; a new one never takes its place unasked.
     const saved = hooks.savedMatch(), go = () => { hooks.closePlayMenu(); void (saved && isFaceDown(saved) ? hooks.resumeMatch() : start()); };
+    const coming = load(); // at the press: a resumed match can have its first fight a second later
     if (hooks.store.get(FACE_DOWN_READ_KEY)) return go();
-    void load().then((s) => {
+    void coming.then((s) => {
       if (!s) return go();
       s.rules({ key: FACE_DOWN.play, from: key, onKey: () => { hooks.store.set(FACE_DOWN_READ_KEY, '1'); go(); } });
     });
@@ -92,8 +93,8 @@ export function mountFaceDown(hooks: FaceDownHooks): FaceDown | null {
     async play(step, f, my, show) {
       // the very first fight on a slow line waits a moment for its stage; without one the board simply shows the outcome
       const on = stage ?? await Promise.race([load(), new Promise<null>((done) => { setTimeout(() => done(null), STAGE_WAIT_MS); })]);
-      if (on) await on.play(step, f, my, show);
-      else show();
+      if (on) return on.play(step, f, my, show);
+      if (show() && step.k === 'fight') hooks.led(fightMessage(step, HUMAN));
     },
     result() {
       const s = hooks.session();

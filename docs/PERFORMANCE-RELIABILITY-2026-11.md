@@ -4008,3 +4008,15 @@ moves in order: p95 50/33/33/17/33 -> 33/33/33/17/33 ms; main-thread work 1383-1
 needs: it now looks for two seconds, and also fails above 30 style passes a second. Before the beat: 57. With it: 21. The first
 version of the pass read and wrote loop by loop, about 20 forced style passes in a row each time loops began; it now reads all,
 then writes all (`decor-beat.test.ts`).
+
+### Two reds that were looked into on 2026-12-27
+
+- `face-down-ios`, "the display says 7<9": a real fault, not a slow machine. A growth's "+2" outranked a fight's line, so a
+  fight that came while the sum was on the sign was thrown away: in a Bloom that begins on free ground its first fight, and on a slow phone a later one.
+  The fight's line now ranks with the sum and waits its turn; the suite asks for every fight, not only the last.
+  Beside it: the first fight of a match waits 3 s (was 1.5) for its code, which is fetched at the press; without it the display
+  still says the result.
+- `accounts-google` on the iPhone engine, 2 of GitHub's 4 runs that day: "callback retry" once, "expired" with no hand-over
+  call once. Not reproduced and the cause is not known: 4 of 4 here, and with the machine kept busy 4 of 4 on the new build
+  and 3 of 4 on the one before (the fourth was stopped by the time limit, nothing failed). The sign-in code had not changed.
+  Both checks now print every page the browser asked for.
