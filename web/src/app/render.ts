@@ -12,6 +12,7 @@ import type { Advice } from '../../../src/playtest/coach.js';
 import { OPP } from '../../../src/strings.js';
 import type { BlitzPractice } from '../blitz/practice.js';
 import { FEATURES, IS_FUTA04 } from '../channel.js';
+import { isTeaching } from '../lessons/lessons.js';
 import type { Lesson } from '../lessons/lessons.js';
 import type { AnimQueue, Step } from '../logic/anim.js';
 import { onlyPlacement } from '../logic/draw.js';
@@ -113,7 +114,7 @@ export function mountRender(app: RenderHooks) {
    * so my input stays live and the animation keeps playing (offline games; the tutorial and the
    * lessons keep their taught pace, and online moves keep the server's reveal rules).
    */
-  const playThrough = () => busy() && !isOnlineDuel() && !app.coach.tutorial && !lessonActive() && myTurn() && playsThrough(app.queue.steps(), app.currentStep, HUMAN);
+  const playThrough = () => busy() && !isOnlineDuel() && !app.coach.tutorial && !isTeaching(lessonActive()) && myTurn() && playsThrough(app.queue.steps(), app.currentStep, HUMAN);
   /** An opponent's step (theirs, not mine) is still being shown. */
   const opponentShowing = () => busy() && !playsThrough(app.queue.steps(), app.currentStep, HUMAN);
   /** An animation that must finish (or be skipped) before the player acts: anything but my own move. */
@@ -223,7 +224,7 @@ export function mountRender(app: RenderHooks) {
     if (busy()) return; // the opponent's turn is still being shown
     const was = app.turnWasMine;
     app.turnWasMine = v.turnPlayer === HUMAN && !v.result;
-    if (was !== false || !app.turnWasMine || !IS_FUTA04 || lessonActive() || app.coach.tutorial) return;
+    if (was !== false || !app.turnWasMine || !IS_FUTA04 || isTeaching(lessonActive()) || app.coach.tutorial) return;
     app.smartCockpit?.event({ message: 'YOUR TURN', priority: 20, duration: 1300, mode: 'green', pulse: true });
 
   }

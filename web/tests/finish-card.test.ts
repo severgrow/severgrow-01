@@ -11,7 +11,7 @@ import { PLANET_TEACH } from '../src/online/seed-icon.js';
 import { barFor, canGrowAt, growKeyLabel } from '../src/online/endgame-planet.js';
 import { CAMPAIGN_LEVELS, nextCampaignLevel } from '../../src/campaign/index.js';
 import { finishLead } from '../src/logic/finish-actions.js';
-import { LESSONS, lessonFor } from '../src/lessons/lessons.js';
+import { graduates, LESSONS, lessonFor } from '../src/lessons/lessons.js';
 import { resultTitle } from '../src/logic/log.js';
 import { functionSource, mainSource as mainSourceText } from './helpers/main-source.js';
 import { styleSource } from './helpers/style-source.js';
@@ -290,7 +290,9 @@ describe('the won lockup (owner, 2026-10-24)', () => {
 describe('a won lesson’s own lockup (owner, 2026-11-12)', () => {
   it('paints LESSON n over LEARNED for levels 1-9, and keeps level 10 on one line', () => {
     // The same paintGoTitle machinery as a campaign win: only the WORDS differ.
-    expect(mainSource).toMatch(/if \(taught && won\) paintGoTitle\(taught\.finish\.title, taught\.level !== FINAL_LESSON\.level\);/);
+    expect(mainSource).toMatch(/if \(taught && won\) paintGoTitle\(taught\.finish\.title, !graduates\(taught\)\);/);
+    // (the one that graduates: level 10 of the ten lessons, game 3 of the short course)
+    expect(LESSONS.filter(graduates).map((l) => l.level)).toEqual([10]);
     expect(LESSON.learnedTitle(3)).toBe('Lesson 3 Learned');
     for (const l of LESSONS.filter((x) => x.level < 10)) {
       expect(l.finish.title, `L${l.level}`).toBe(LESSON.learnedTitle(l.level));

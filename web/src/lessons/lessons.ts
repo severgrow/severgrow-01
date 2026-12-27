@@ -11,14 +11,17 @@ import {
   apply, coordKey, hexDistance, homeCoord, isStrangled, legalActions, neighbors, parseKey, viewFor,
 } from '../../../src/engine/index.js';
 import type { Action, Card, Coord, Event, State } from '../../../src/engine/index.js';
-import { LESSON as W } from '../../../src/strings.js';
+import { COURSE as C, LESSON as W } from '../../../src/strings.js';
 import { authoredState } from './authored.js';
 import { FINAL_LESSON, finalLessonOpening } from './final.js';
 import { campaignLevelByNumber } from '../../../src/campaign/levels.js';
 import { campaignDeal, campaignOpening } from '../../../src/campaign/play.js';
+import { COURSE, COURSE_GAMES, courseOn } from './course.js';
 import type { PositionSpec } from './authored.js';
 import type { LessonOpponent } from './opponent.js';
-import type { ActionKind, LessonTier, PowerKind } from './mastery.js';
+import { revealTierFor } from '../logic/onboarding.js';
+import { firstOf } from './mastery.js';
+import type { ActionKind, FirstId, LessonTier, PowerKind } from './mastery.js';
 
 const YOU = 0 as const;
 const THEM = 1 as const;
@@ -29,6 +32,8 @@ export type Goal =
   | { t: 'grow' }
   | { t: 'strengthen'; key: string; card: number }
   | { t: 'take'; key: string }
+  /** The short course: take any one of their tiles (nothing is lost if it never comes up). */
+  | { t: 'takeAny' }
   | { t: 'gold'; key: string }
   | { t: 'cut'; key: string }
   | { t: 'bloom' }
@@ -82,12 +87,45 @@ export type Lesson = {
   newActions: readonly ActionKind[];
   /** The finish card: title, the one idea learned (YOU LEARNED: …), and its small mark. */
   finish: { title: string; line: string; learned: string; icon: string };
+  // ---- the short course (lessons/course.ts); the ten lessons leave all of these out ----
+  /** One of the three games, or a level after them: its ideas can be missed, so it is never "stuck". */
+  course?: true;
+  /** A normal game (level 3 on): the light only answers a wait, and never asks you to end a turn. */
+  real?: true;
+  /** The sentences this game says at their moment. The ten lessons' are fixed by level (TELLS). */
+  tells?: readonly TellId[];
+  /** The powers this game offers (default: by the level that teaches each). */
+  offers?: readonly PowerKind[];
+  /** The light may point at one of their tiles (default: from level 2). */
+  takes?: boolean;
+  /** The light may finish the game by surrounding their home (default: level 10 and a free game). */
+  ko?: boolean;
+  /** Cards of this number are being saved for the Bloom: the light never says to throw one. */
+  keepRank?: number;
 };
+
+/** The sentences that belong to a moment or to a move, by name. */
+export type TellId =
+  | 'grew' | 'pile-low' | 'first-grow' | 'first-throw' | 'strengthen' | 'take' | 'cut' | 'withered'
+  | 'bloomed' | 'free-grow' | 'optional' | 'undo';
+
+/** Which of the ten lessons says which. */
+const TELLS: Readonly<Record<number, readonly TellId[]>> = Object.freeze({
+  1: ['grew', 'pile-low', 'first-grow', 'first-throw'], 2: ['strengthen', 'take'], 4: ['cut', 'withered'],
+  5: ['bloomed'], 8: ['free-grow'], 9: ['optional', 'undo'],
+});
+const tells = (lesson: Lesson, id: TellId): boolean => (lesson.tells ?? TELLS[lesson.level] ?? []).includes(id);
+/** Level 10 of the ten, and every game of the course from the third on: the player's own game. */
+const isRealGame = (lesson: Pick<Lesson, 'level' | 'course' | 'real'>): boolean =>
+  lesson.course ? !!lesson.real : lesson.level === 10;
+const mayKo = (lesson: Lesson): boolean => lesson.ko ?? (isRealGame(lesson) || lessonIsFree(lesson));
 
 /** The one-time concepts a lesson explains in its info box before the first move. */
 export type IntroKind =
   | 'tree' | 'their-home' | 'first-draw' | 'rock' | 'gold'
   | 'bloom-cards' | 'surround' | 'bomb' | 'blast' | 'pile-gold'
+  /** The short course: the one aim (game 1), and what wins when nobody is surrounded (game 2). */
+  | 'aim' | 'points'
   /**
    * Level 10's send-off, said once before the first draw of the first real game (owner,
    * 2026-10-24). It explains nothing on the board: nothing is lit, a tap anywhere dismisses it,
@@ -293,7 +331,34 @@ export const LESSONS: readonly Lesson[] = Object.freeze([
   },
 ] satisfies Lesson[]);
 
-export const lessonFor = (level: number): Lesson | null => LESSONS.find((l) => l.level === level) ?? null;
+/** One of the ten lessons (Settings → Tutorial opens these whichever way levels 1-10 teach). */
+export const tutorialLessonFor = (level: number): Lesson | null => LESSONS.find((l) => l.level === level) ?? null;
+
+/** What a campaign level teaches here: the short course's game, or one of the ten lessons. */
+export const lessonFor = (level: number, course: boolean = courseOn()): Lesson | null =>
+  course ? COURSE.find((l) => l.level === level) ?? null : tutorialLessonFor(level);
+
+/** The levels that teach, in order: three games, or ten lessons. */
+export const teachingLessons = (course: boolean = courseOn()): readonly Lesson[] =>
+  course ? COURSE.filter((l) => l.level <= COURSE_GAMES) : LESSONS;
+
+/**
+ * Does this lesson speak instead of the game? The ten lessons and the first two course games do. From the
+ * course's third game on the match is the player's own: the display, its pictures and "YOUR TURN" are the
+ * ones every other match has, and the lesson only adds a sentence or a light when there is one to add.
+ */
+export const isTeaching = (lesson: Lesson | null | undefined): boolean => !!lesson && !(lesson.course && lesson.real);
+
+/** How much of the match's own furniture a lesson shows (logic/onboarding.ts; styled by CSS). */
+export const revealFor = (lesson: Pick<Lesson, 'level' | 'course'>): 1 | 2 | 3 =>
+  lesson.course ? (Math.min(lesson.level, 3) as 1 | 2 | 3) : revealTierFor(lesson.level);
+
+/** The Bloom sentence is shown with its picture of three cards. */
+export const showsBloomExample = (beatId: string | undefined): boolean =>
+  !!beatId && (beatId.endsWith(':intro:bloom-cards') || firstOf(beatId) === 'bloom');
+
+/** The game after which you can play: the third of the course, the tenth of the lessons. */
+export const graduates = (lesson: Lesson): boolean => lesson.level === (lesson.course ? COURSE_GAMES : 10);
 
 /** Is this lesson a real game from scratch rather than an authored teaching position? */
 export const lessonIsFree = (lesson: Pick<Lesson, 'kind'>): boolean => lesson.kind === 'free';
@@ -350,6 +415,7 @@ export const goalDone = (g: Goal, s: State): boolean => {
     case 'grow': return ev.some((e) => e.t === 'Sprout');
     case 'strengthen': return ev.some((e) => e.t === 'Strengthen' && keyOf(e.coord) === g.key);
     case 'take': return ev.some((e) => e.t === 'Overgrow' && keyOf(e.coord) === g.key);
+    case 'takeAny': return ev.some((e) => e.t === 'Overgrow');
     case 'gold': return s.board[g.key]?.owner === YOU || ev.some((e) => (e.t === 'Sprout' || e.t === 'Overgrow') && keyOf(e.coord) === g.key);
     case 'cut': return ev.some((e) => e.t === 'Overgrow' && keyOf(e.coord) === g.key);
     case 'bloom': return ev.some((e) => e.t === 'Bloom');
@@ -374,7 +440,7 @@ export const currentGoal = (lesson: Lesson, s: State): Goal | null =>
 /** Could this lesson still teach its next idea from here? (Else: offer RESTART LEVEL.) */
 export const goalReachable = (lesson: Lesson, s: State): boolean => {
   const g = currentGoal(lesson, s);
-  if (!g || s.phase === 'GAME_OVER') return true;
+  if (!g || s.phase === 'GAME_OVER' || lesson.course) return true;
   const hand = s.hands[YOU];
   switch (g.t) {
     case 'strengthen': return hand.some((c) => c.suit !== null && c.rank > (s.board[g.key]?.strength ?? 99)) && s.board[g.key]?.owner === YOU;
@@ -408,7 +474,7 @@ const bloomCardsFor = (hand: readonly Card[]): Card[] => {
 };
 
 /** Taking one of their tiles is taught in level 2; before it the light never points at one. */
-const takesTaught = (lesson: Pick<Lesson, 'level'>): boolean => lesson.level >= 2;
+const takesTaught = (lesson: Pick<Lesson, 'level' | 'takes'>): boolean => lesson.takes ?? lesson.level >= 2;
 
 /**
  * The plain Grow a careful beginner makes: gold first, then one of their tiles it can take (a
@@ -436,6 +502,15 @@ const growOnto = (s: State, legal: readonly Action[], key: string, rank?: number
   [...legal.filter((a): a is Sprout => a.t === 'Sprout' && coordKey(a.coord) === key)]
     .filter((a) => rank === undefined || rankOf(s, a.card) === rank)
     .sort((a, b) => (pick === 'strongest' ? rankOf(s, b.card) - rankOf(s, a.card) : rankOf(s, a.card) - rankOf(s, b.card)) || a.card - b.card)[0] ?? null;
+
+/** The take that costs them most land, with the lowest card that does it. */
+const bestTake = (s: State, legal: readonly Action[]): Sprout | null => {
+  const land = (x: State) => Object.values(x.board).filter((t) => t && t.owner === THEM).length;
+  const left = (a: Sprout) => { try { return land(apply(s, a)); } catch { return 99; } };
+  return legal.filter((a): a is Sprout => a.t === 'Sprout' && s.board[keyOf(a.coord)]?.owner === THEM)
+    .map((a) => ({ a, left: left(a) }))
+    .sort((x, y) => x.left - y.left || rankOf(s, x.a.card) - rankOf(s, y.a.card) || keyOf(x.a.coord).localeCompare(keyOf(y.a.coord)))[0]?.a ?? null;
+};
 
 /** The Bloom that grows forward: three tiles toward their home, deterministic. */
 const bestBloom = (s: State, legal: readonly Action[], allowKo = false): Extract<Action, { t: 'Bloom' }> | null => {
@@ -516,11 +591,12 @@ const keepFor = (lesson: Lesson, s: State): Set<number> => {
   const keep = new Set<number>();
   const g = currentGoal(lesson, s);
   const hand = s.hands[YOU];
+  if (lesson.keepRank !== undefined && !goalDone({ t: 'bloom' }, s)) hand.filter((c) => c.rank === lesson.keepRank).forEach((c) => keep.add(c.id));
   if (!g) return keep;
   if (g.t === 'bomb' || g.t === 'blast') hand.filter((c) => c.suit === null).forEach((c) => keep.add(c.id));
   if (g.t === 'bloom') bloomCardsFor(hand).forEach((c) => keep.add(c.id));
   if (g.t === 'pileBloom') hand.filter((c) => c.suit === 0 && (c.rank === 3 || c.rank === 4)).forEach((c) => keep.add(c.id));
-  if (g.t === 'strengthen' || g.t === 'take' || g.t === 'cut') {
+  if (g.t === 'strengthen' || g.t === 'take' || g.t === 'cut' || g.t === 'takeAny') {
     const top = [...hand].filter((c) => c.suit !== null).sort((a, b) => b.rank - a.rank)[0];
     if (top) keep.add(top.id);
   }
@@ -580,22 +656,25 @@ const engineLegal = (s: State): readonly Action[] => {
  * The cards stay the engine's; the lesson simply never offers the move, so its button, its glow and
  * its hints never appear. Every move it does offer is still a legal engine move.
  */
-export const lessonAllows = (lesson: Pick<Lesson, 'level'>, a: Action): boolean =>
-  a.t === 'Bloom' ? lesson.level >= POWER_TAUGHT_AT.bloom
-  : a.t === 'PlayFruit' ? lesson.level >= POWER_TAUGHT_AT.bomb
-  : a.t === 'MegaBomb' ? lesson.level >= POWER_TAUGHT_AT.blast
+export const lessonAllows = (lesson: Pick<Lesson, 'level' | 'course' | 'offers'>, a: Action): boolean =>
+  a.t === 'Bloom' ? offersPower(lesson, 'bloom')
+  : a.t === 'PlayFruit' ? offersPower(lesson, 'bomb')
+  : a.t === 'MegaBomb' ? offersPower(lesson, 'blast')
   : true;
+const offersPower = (lesson: Pick<Lesson, 'level' | 'course' | 'offers'>, power: PowerKind): boolean =>
+  lesson.course ? !lesson.offers || lesson.offers.includes(power) : lesson.level >= POWER_TAUGHT_AT[power];
 
 /** Is a Bloom part of this lesson's game yet? (The UI asks before it shows any Bloom hint.) */
-export const lessonOffersBloom = (lesson: Pick<Lesson, 'level'>): boolean => lesson.level >= POWER_TAUGHT_AT.bloom;
+export const lessonOffersBloom = (lesson: Pick<Lesson, 'level' | 'course' | 'offers'>): boolean => offersPower(lesson, 'bloom');
 
-const allowedCache = new WeakMap<State, Map<number, readonly Action[]>>();
+const allowedCache = new WeakMap<State, Map<string, readonly Action[]>>();
 /** Your legal moves in this lesson: the engine's, less any power the lesson has not taught yet. */
-export const lessonLegal = (lesson: Pick<Lesson, 'level'>, s: State): readonly Action[] => {
+export const lessonLegal = (lesson: Pick<Lesson, 'level' | 'course' | 'offers'>, s: State): readonly Action[] => {
   let byLevel = allowedCache.get(s);
   if (!byLevel) allowedCache.set(s, byLevel = new Map());
-  let legal = byLevel.get(lesson.level);
-  if (!legal) byLevel.set(lesson.level, legal = engineLegal(s).filter((a) => lessonAllows(lesson, a)));
+  const which = `${lesson.level}${lesson.course ? 'c' : ''}`;
+  let legal = byLevel.get(which);
+  if (!legal) byLevel.set(which, legal = engineLegal(s).filter((a) => lessonAllows(lesson, a)));
   return legal;
 };
 
@@ -616,7 +695,7 @@ const suggestFresh = (lesson: Lesson, s: State): Action | null => {
   const legal = s.phase === 'ACT' && s.actor === YOU ? lessonLegal(lesson, s) : [];
   const a = suggestRaw(lesson, s);
   if (!a || a.t !== 'Sprout') return a;
-  const koAllowed = currentGoal(lesson, s)?.t === 'strangle' || lesson.level === 10 || lessonIsFree(lesson);
+  const koAllowed = currentGoal(lesson, s)?.t === 'strangle' || mayKo(lesson);
   const notKo = (x: Action | null): Action | null => {
     if (!x || koAllowed) return x;
     try { return isStrangled(apply(s, x), THEM) ? null : x; } catch { return null; }
@@ -641,7 +720,7 @@ const suggestRaw = (lesson: Lesson, s: State): Action | null => {
   // A KO is the lesson only on level 6, and part of the game on level 10 and in a free game.
   // Elsewhere the light never points at a move that ends the game by surround: the lesson ends on
   // points, as most games do.
-  const koAllowed = goal?.t === 'strangle' || lesson.level === 10 || lessonIsFree(lesson);
+  const koAllowed = goal?.t === 'strangle' || mayKo(lesson);
   const win = koAllowed ? strangleMove(s, legal) : null;
   const notKo = (a: Action | null): Action | null => {
     if (!a || koAllowed) return a;
@@ -653,6 +732,7 @@ const suggestRaw = (lesson: Lesson, s: State): Action | null => {
       // (owner, 2026-10-24: "it wasn't a strong card at all").
       case 'strengthen': if (!grew) { const m = growOnto(s, legal, goal.key, goal.card) ?? growOnto(s, legal, goal.key, undefined, 'strongest'); if (m) return m; } break;
       case 'take': case 'cut': case 'gold': if (!grew) { const m = growOnto(s, legal, goal.key); if (m) return m; } break;
+      case 'takeAny': if (!grew) { const m = bestTake(s, legal); if (m) return m; } break;
       case 'bloom': { const m = bestBloom(s, legal); if (m) return m; break; }
       case 'pileBloom': { const m = bestBloom(s, legal); if (m && s.drawnFromDiscard !== null) return m; break; }
       case 'strangle': { const m = win ?? (!grew ? surroundStep(s, legal) : null); if (m) return m; break; }
@@ -675,7 +755,7 @@ const suggestRaw = (lesson: Lesson, s: State): Action | null => {
     if (g) return g;
   }
   // Level 10 is a real game: the light never nudges toward ending the turn.
-  if (lesson.level === 10) return null;
+  if (isRealGame(lesson)) return null;
   return pick(end) ?? legal[0]!;
 };
 
@@ -744,6 +824,11 @@ export type BeatCtx = {
   seen: ReadonlySet<string>;
   /** Bloom / Bomb / Blast hellos already shown on this device. */
   powerSeen?: ReadonlySet<PowerKind>;
+  /**
+   * The short course: what this device has already been told or has already done (`firstsKnown`,
+   * lessons/mastery.ts). Left out: no first-time sentence is ever said.
+   */
+  firsts?: ReadonlySet<FirstId>;
 };
 
 const GOAL_POWER: Readonly<Record<string, PowerKind | undefined>> = Object.freeze({
@@ -786,7 +871,7 @@ const helloBeat = (lesson: Lesson, s: State, ctx: BeatCtx, goal: Goal | null, le
   const legalNow = legalPowers(legal);
   for (const power of ['blast', 'bomb', 'bloom'] as const) {
     if (!legalNow.includes(power)) continue;
-    if (lesson.level <= POWER_TAUGHT_AT[power]) continue;
+    if (lesson.course ? !isRealGame(lesson) : lesson.level <= POWER_TAUGHT_AT[power]) continue;
     if (taughtHere.has(power)) continue;
     if (ctx.powerSeen?.has(power)) continue;
     const ids = powerCards(s, legal, power);
@@ -797,6 +882,36 @@ const helloBeat = (lesson: Lesson, s: State, ctx: BeatCtx, goal: Goal | null, le
   return null;
 };
 
+/**
+ * DEPTH ADDED AS YOU GO (the short course). The three games leave a few things out; each is said in one
+ * sentence, once ever on this device, the first time it can really be used, and at most one a turn.
+ * Something you have already done by yourself is never explained.
+ */
+const firstsBeat = (lesson: Lesson, s: State, ctx: BeatCtx, legal: readonly Action[]): Beat | null => {
+  if (!lesson.course || !lesson.real || !ctx.firsts) return null;
+  if (ctx.card !== null || ctx.placing !== null || ctx.throwPending !== null) return null;
+  const turn = myTurns(s).filter((t) => t.some((e) => e.t === 'Discard')).length + 1;
+  if ([...ctx.seen].some((id) => id.startsWith('first:') && id.endsWith(`@${turn}`))) return null;
+  const say = (id: FirstId, line: string, lit: Lit): Beat | null =>
+    ctx.firsts!.has(id) ? null : explain(`first:${id}@${turn}`, line, lit);
+  if (s.phase === 'DRAW') return pileCompletesBloom(s) ? say('pile-gold', W.pileGoldLine, { t: 'discard' }) : null;
+  if (s.phase === 'DISCARD') return turn >= 2 ? say('undo', W.undoLine, { t: 'undo' }) : null;
+  if (s.phase !== 'ACT') return null;
+  const powers = legalPowers(legal);
+  const cards = (p: PowerKind): Lit => ({ t: 'cards', ids: powerCards(s, legal, p) });
+  const told = (powers.includes('blast') ? say('blast', W.blastLine, cards('blast')) : null)
+    ?? (powers.includes('bloom') ? say('bloom', W.cardsThatBloomLine, cards('bloom')) : null)
+    ?? (powers.includes('bomb') ? say('bomb', W.bombLine, cards('bomb')) : null);
+  if (told) return told;
+  if (lesson.level <= COURSE_GAMES || turn < 3) return null;
+  // A weak tile of yours beside one of theirs: worth making stronger.
+  const weak = legal.filter((a): a is Sprout => a.t === 'Sprout' && s.board[keyOf(a.coord)]?.owner === YOU
+    && (s.board[keyOf(a.coord)]?.strength ?? 9) <= 4
+    && neighbors(a.coord, s.config.boardRadius).some((n) => s.board[keyOf(n)]?.owner === THEM))
+    .map((a) => keyOf(a.coord)).sort()[0];
+  return weak ? say('strengthen', W.biggerWinsLine, { t: 'hex', key: weak }) : null;
+};
+
 /** An explanation: one sentence in the info box, dismissed by a tap anywhere (never faded). */
 const explain = (id: string, line: string, lit: Lit): Beat => ({ id, line, lit, explain: true });
 
@@ -804,11 +919,13 @@ const explain = (id: string, line: string, lit: Lit): Beat => ({ id, line, lit, 
 const ACT_INTROS: ReadonlySet<IntroKind> = new Set<IntroKind>(['gold', 'bloom-cards', 'surround', 'bomb', 'blast']);
 
 /** The explanation for one intro, or null while it has nothing to point at yet. */
-const introFor = (s: State, which: IntroKind, id: string, legal: readonly Action[]): Beat | null => {
+const introFor = (lesson: Lesson, s: State, which: IntroKind, id: string, legal: readonly Action[]): Beat | null => {
   switch (which) {
     // Level 1's opening: while the box is read, the display scrolls a welcome, not an action.
     case 'tree': return { ...explain(id, W.yourHomeLine, { t: 'home', player: YOU }), say: W.welcome };
     case 'their-home': return { ...explain(id, W.theirHomeLine, { t: 'home', player: THEM }), say: W.welcome };
+    case 'aim': return { ...explain(id, C.aimLine, { t: 'home', player: THEM }), say: W.welcome };
+    case 'points': return explain(id, C.pointsLine, { t: 'deckCount' });
     case 'first-draw': return { ...explain(id, W.tapDrawLine, { t: 'deck' }), say: W.welcome };
     case 'rock': {
       const rock = Object.keys(s.terrain).find((k) => s.terrain[k] === 'rock');
@@ -826,6 +943,7 @@ const introFor = (s: State, which: IntroKind, id: string, legal: readonly Action
       return bloom ? explain(id, W.cardsThatBloomLine, { t: 'cards', ids: [...bloom.cards] }) : null;
     }
     case 'surround': {
+      if (currentGoal(lesson, s)?.t !== 'strangle') return null;
       const around = new Set(neighbors(homeCoord(THEM, s.config), s.config.boardRadius).map(keyOf));
       return legal.some((a) => a.t === 'Sprout' && around.has(keyOf(a.coord)))
         ? explain(id, W.surroundLine, { t: 'home', player: THEM }) : null;
@@ -848,7 +966,7 @@ const introFor = (s: State, which: IntroKind, id: string, legal: readonly Action
  */
 export const openingDisplay = (lesson: Lesson, s: State, seen: ReadonlySet<string>): string | null =>
   lesson.level === 1 && s.phase === 'DRAW' && myTurns(s).length === 0
-    && lesson.intro.some((which) => (which === 'tree' || which === 'their-home' || which === 'first-draw') && !seen.has(`${lesson.level}:intro:${which}`))
+    && lesson.intro.some((which) => (which === 'tree' || which === 'their-home' || which === 'aim' || which === 'first-draw') && !seen.has(`${lesson.level}:intro:${which}`))
     ? W.welcome : null;
 
 const introBeat = (lesson: Lesson, s: State, ctx: BeatCtx): Beat | null => {
@@ -861,10 +979,16 @@ const introBeat = (lesson: Lesson, s: State, ctx: BeatCtx): Beat | null => {
     const id = `${lesson.level}:intro:${which}`;
     if (ctx.seen.has(id)) continue;
     if (ACT_INTROS.has(which) !== canExplainMove) continue;
-    const beat = introFor(s, which, id, legal);
+    const beat = introFor(lesson, s, which, id, legal);
     if (beat) return beat;
   }
   return null;
+};
+
+/** Did one of my moves cut land of theirs off (it withers with the same move)? */
+const cutTheirLand = (s: State): boolean => {
+  const h = s.history ?? [];
+  return h.some((e, i) => e.t === 'Sever' && e.coords.length > 0 && h.slice(Math.max(0, i - 3), i).some((o) => 'player' in o && o.player === YOU && (o.t === 'Overgrow' || o.t === 'FruitCard')));
 };
 
 /** Explanations that follow a moment: they appear once, right after it happens. */
@@ -876,29 +1000,29 @@ const momentBeat = (lesson: Lesson, s: State, seen: ReadonlySet<string>): Beat |
   // so the light goes to that hex — not to the display (owner, 2026-10-20: it lit the score
   // display and pointed the arrow at it, which taught the wrong thing). The newest Sprout in the
   // history is the tile just placed; the words are unchanged, and the score keeps its own face.
-  if (lesson.level === 1 && once('grew')) {
+  if (tells(lesson, 'grew') && once('grew')) {
     const grew = [...ev].reverse().find((e): e is Extract<Event, { t: 'Sprout' }> => e.t === 'Sprout');
     if (grew) return explain(`${lesson.level}:grew`, W.youGrewLine, { t: 'hex', key: coordKey(grew.coord) });
   }
-  if (lesson.level === 4 && goalDone({ t: 'cut', key: '1,-1' }, s) && once('withered'))
+  if (tells(lesson, 'withered') && (lesson.course ? cutTheirLand(s) : goalDone({ t: 'cut', key: '1,-1' }, s)) && once('withered'))
     return explain(`${lesson.level}:withered`, W.witheredLine, { t: 'led' });
-  if (lesson.level === 5 && goalDone({ t: 'bloom' }, s) && once('bloomed'))
+  if (tells(lesson, 'bloomed') && goalDone({ t: 'bloom' }, s) && once('bloomed'))
     return explain(`${lesson.level}:bloomed`, W.bloomedLine, { t: 'led' });
   // Right after the Bloom from the Throw pile: neither the Bloom nor the Grow is ever required, and
   // » keeps the cards. Said once, pointing at »; the light then carries on as usual (owner,
   // 2026-10-20: taught here, never forced).
   // (» is lit only when no power is playable: the light never points at » past a power.)
-  if (lesson.level === 9 && s.phase === 'ACT' && goalDone({ t: 'pileBloom' }, s) && once('optional'))
+  if (tells(lesson, 'optional') && s.phase === 'ACT' && goalDone({ t: 'pileBloom' }, s) && once('optional'))
     return explain(`${lesson.level}:optional`, W.optionalLine,
       legalPowers(lessonLegal(lesson, s)).length ? { t: 'none' } : { t: 'end' });
   // Straight after the skip: everything since the draw can still be taken back, until the Throw
   // (owner, 2026-10-22). The Undo key is lit.
-  if (lesson.level === 9 && s.phase === 'ACT' && goalDone({ t: 'pileBloom' }, s) && !once('optional') && once('undo'))
+  if (tells(lesson, 'undo') && s.phase === 'ACT' && goalDone({ t: 'pileBloom' }, s) && !once('optional') && once('undo'))
     return explain(`${lesson.level}:undo`, W.undoLine, { t: 'undo' });
   // The clock: the Draw pile is nearly gone. The warning belongs on the display, not in the box.
-  if (lesson.level === 1 && s.phase === 'DRAW' && s.deck.length > 0 && s.deck.length <= 3 && once('pile-low'))
+  if (tells(lesson, 'pile-low') && s.phase === 'DRAW' && s.deck.length > 0 && s.deck.length <= 3 && once('pile-low'))
     return { id: `${lesson.level}:pile-low`, say: W.lastCards, lit: { t: 'deckCount' }, explain: true };
-  if (s.deckFinal && s.phase === 'ACT' && (s.sproutsThisTurn ?? 0) === 0 && once(`last-turn`))
+  if (s.deckFinal && s.phase === 'ACT' && (s.sproutsThisTurn ?? 0) === 0 && once(`last-turn`) && !(lesson.course && lesson.level > COURSE_GAMES))
     return { id: `${lesson.level}:last-turn`, say: W.lastTurn, line: W.lastTurnLine, lit: { t: 'led' }, explain: true };
   return null;
 };
@@ -918,10 +1042,10 @@ const ideaBeat = (
   const pickedOther = ctx.card !== null && !('card' in move && move.card === ctx.card);
   if (pickedOther || ctx.placing !== null || ctx.throwPending !== null) return null;
   const once = (id: string) => !ctx.seen.has(`${lesson.level}:idea:${id}`);
-  if (lesson.level === 1 && s.phase === 'ACT' && once('first-grow')
+  if (tells(lesson, 'first-grow') && s.phase === 'ACT' && once('first-grow')
     && !mine(s).some((e) => e.t === 'Sprout') && move.t === 'Sprout')
     return explain(`${lesson.level}:idea:first-grow`, W.growLine, { t: 'card', id: move.card });
-  if (lesson.level === 1 && s.phase === 'DISCARD' && once('first-throw') && move.t === 'Discard')
+  if (tells(lesson, 'first-throw') && s.phase === 'DISCARD' && once('first-throw') && move.t === 'Discard')
     return explain(`${lesson.level}:idea:first-throw`, W.throwLine, { t: 'card', id: move.card });
   // The lesson's own idea is explained every turn its move is lit, never left as a bare light: a
   // turn that passes without it brings the sentence back with the light (owner, 2026-10-24: "a 3
@@ -929,16 +1053,18 @@ const ideaBeat = (
   // `2:idea:strengthen@2` on the second turn, and so on.
   const turn = myTurns(s).length;
   const each = (idea: string) => `${idea}${turn > 1 ? `@${turn}` : ''}`;
-  if (lesson.level === 2 && goal?.t === 'strengthen' && once(each('strengthen')) && move.t === 'Sprout')
+  if (tells(lesson, 'strengthen') && goal?.t === 'strengthen' && once(each('strengthen')) && move.t === 'Sprout')
     return explain(`${lesson.level}:idea:${each('strengthen')}`, W.biggerWinsLine, { t: 'card', id: move.card });
   // A take or a cut is explained the turn it can be played, right before the tap (owner,
   // 2026-10-22: level 2's cut sentence came straight after the strengthen, a turn too early).
   const playsGoal = s.phase === 'ACT' && move.t === 'Sprout' && !!goal && 'key' in goal && keyOf(move.coord) === goal.key;
-  if (lesson.level === 2 && goal?.t === 'take' && playsGoal && once(each('take')))
+  if (tells(lesson, 'take') && goal?.t === 'takeAny' && s.phase === 'ACT' && move.t === 'Sprout' && s.board[keyOf(move.coord)]?.owner === THEM && once(each('take')))
+    return explain(`${lesson.level}:idea:${each('take')}`, W.takeTileLine, { t: 'hex', key: keyOf(move.coord) });
+  if (tells(lesson, 'take') && goal?.t === 'take' && playsGoal && once(each('take')))
     return explain(`${lesson.level}:idea:${each('take')}`, W.takeTileLine, { t: 'hex', key: goal.key });
-  if (lesson.level === 4 && goal?.t === 'cut' && playsGoal && once(each('cut')))
+  if (tells(lesson, 'cut') && goal?.t === 'cut' && playsGoal && once(each('cut')))
     return explain(`${lesson.level}:idea:${each('cut')}`, W.cutLinkLine, { t: 'hex', key: goal.key });
-  if (lesson.level === 8 && goal?.t === 'blastGrow' && once('free-grow') && move.t === 'Sprout')
+  if (tells(lesson, 'free-grow') && goal?.t === 'blastGrow' && once('free-grow') && move.t === 'Sprout')
     return explain(`${lesson.level}:idea:free-grow`, W.freeGrowLine, { t: 'card', id: move.card });
   return null;
 };
@@ -952,7 +1078,7 @@ const kindForMove = (goal: Goal | null, move: Action): ActionKind | null => {
     case 'MegaBomb': return 'blast';
     case 'Sprout':
       return goal?.t === 'strengthen' ? 'strengthen'
-        : goal?.t === 'take' ? 'take'
+        : goal?.t === 'take' || goal?.t === 'takeAny' ? 'take'
         : goal?.t === 'cut' ? 'cut'
         : goal?.t === 'strangle' ? 'surround'
         : 'grow';
@@ -968,6 +1094,7 @@ const servesGoal = (goal: Goal | null, move: Action): boolean => {
     case 'grow': return move.t === 'Sprout';
     case 'strengthen': case 'take': case 'cut': case 'gold':
       return move.t === 'Sprout' && keyOf(move.coord) === goal.key;
+    case 'takeAny': return move.t === 'Sprout';
     case 'bloom': return move.t === 'Bloom';
     case 'pileBloom': return move.t === 'Bloom' || (move.t === 'Draw' && move.from === 'discard');
     case 'strangle': return move.t === 'Sprout';
@@ -1051,6 +1178,8 @@ export const lessonBeat = (lesson: Lesson, s: State, ctx: BeatCtx): Beat | null 
   if (moment) return moment;
   const legal = lessonLegal(lesson, s);
   const goal = currentGoal(lesson, s);
+  const first = firstsBeat(lesson, s, ctx, legal);
+  if (first) return first;
   const hello = helloBeat(lesson, s, ctx, goal, legal);
   if (hello) return hello;
   // The goal is done and a power is still playable: its one-time hello has been shown (or was not

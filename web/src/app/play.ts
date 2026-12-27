@@ -17,6 +17,7 @@ import { ONLINE } from '../../../src/strings.js';
 import type { BlitzPractice } from '../blitz/practice.js';
 import { FEATURES, IS_FUTA04, IS_TEST } from '../channel.js';
 import { FINAL_LESSON } from '../lessons/final.js';
+import { isTeaching } from '../lessons/lessons.js';
 import type { Lesson } from '../lessons/lessons.js';
 import { actionKindOf, recordAction } from '../lessons/mastery.js';
 import type { ActionKind, LessonTier, Mastery, PowerKind } from '../lessons/mastery.js';
@@ -279,9 +280,9 @@ export function mountPlay(app: PlayHooks) {
       app.lessonHelloTimer = 0;
     }
     // The sign is the OPPONENT in offline free play (owner, 2026-11-11); online and the teaching levels stay neutral.
-    const voice = !isOnlineDuel() && !app.coach.tutorial && !lessonActive() && !app.watching ? 'rival' : 'neutral';
+    const voice = !isOnlineDuel() && !app.coach.tutorial && !isTeaching(lessonActive()) && !app.watching ? 'rival' : 'neutral';
     // Pictures (explosion, snake, 点) are for real games: never in the teaching levels or a replay.
-    const signArt = !app.coach.tutorial && !lessonActive() && !app.watching;
+    const signArt = !app.coach.tutorial && !isTeaching(lessonActive()) && !app.watching;
     let displayEvent = IS_FUTA04 ? displayEventForPlay(p.before,p.after,p.steps,HUMAN,voice,signArt) : null;
     if (displayEvent?.flavour && app.coach.tutorial && app.coach.tutorial.chapter<5) {
       const {flavour: _flavour,...quiet}=displayEvent;

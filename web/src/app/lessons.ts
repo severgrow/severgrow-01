@@ -17,9 +17,9 @@ import { skipPlan } from '../logic/emptyturn.js';
 import { LESSON_META_KEY, encodeLessonMeta } from '../lessons/lesson-save.js';
 import { litTarget, litTargetAndQuiet, tapOf } from '../lessons/lesson-view.js';
 import { lessonVoiceFor } from '../lessons/lesson-voice.js';
-import { goalReachable, lessonBeat, lessonIsFree, lessonLocked, lessonOffersBloom, openingDisplay, presentedLessonBeat } from '../lessons/lessons.js';
+import { goalReachable, lessonBeat, lessonIsFree, lessonLocked, isTeaching, lessonOffersBloom, openingDisplay, presentedLessonBeat, revealFor, showsBloomExample } from '../lessons/lessons.js';
 import type { Beat, Lesson } from '../lessons/lessons.js';
-import { LESSON_MASTERY_KEY, displayTier, encodeMastery, helloSeen, recordHello } from '../lessons/mastery.js';
+import { LESSON_MASTERY_KEY, displayTier, encodeMastery, firstOf, firstsKnown, helloSeen, recordFirst, recordHello } from '../lessons/mastery.js';
 import type { ActionKind, LessonTier, Mastery, PowerKind } from '../lessons/mastery.js';
 import { debugLines, isDebug } from '../logic/debug.js';
 import { finalTurns } from '../logic/endgame.js';
@@ -211,7 +211,7 @@ export function mountLessons(app: LessonsHooks) {
    * that event is handled by the finish path after `phase === 'GAME_OVER'`, which this excludes.
    */
   function lessonOpponentCueOwnsDisplay(): boolean {
-    return !!lessonActive() && !!app.session && app.session.state.actor !== HUMAN && app.session.state.phase !== 'GAME_OVER';
+    return isTeaching(lessonActive()) && !!app.session && app.session.state.actor !== HUMAN && app.session.state.phase !== 'GAME_OVER';
   }
 
   /** Levels 1-4 never show a Bloom in any form: no button, no glow, no bracket, no gold pile. */
@@ -306,6 +306,7 @@ export function mountLessons(app: LessonsHooks) {
       throwPending: pending?.t === 'Discard' ? pending.card : null,
       seen: app.lessonSeen as ReadonlySet<string>,
       powerSeen: powerSeen as ReadonlySet<PowerKind>,
+      firsts: firstsKnown(app.lessonMastery),
     };
   }
 
@@ -340,7 +341,7 @@ export function mountLessons(app: LessonsHooks) {
     if (beat?.id !== id || !beat.explain || !beat.line) return;
     lessonRepeat = {
       text: beat.line,
-      example: id === '5:intro:bloom-cards' ? 'bloom' : null,
+      example: showsBloomExample(id) ? 'bloom' : null,
     };
     lessonRepeatCuePending = true;
   }
@@ -364,9 +365,18 @@ export function mountLessons(app: LessonsHooks) {
   const LESSON_REPEAT_LABEL = 'Replay lesson instruction';
 
   /** An explanation was read: it never shows again in this level (kept across a refresh). */
+  /** A first-time sentence of the course is said once on this device, whichever game it came up in. */
+  function rememberFirst(id: string) {
+    const first = firstOf(id);
+    if (!first) return;
+    app.lessonMastery = recordFirst(app.lessonMastery, first);
+    saveLessonMastery();
+  }
+
   function lessonMarkSeen(id: string) {
     if (app.lessonSeen.has(id)) return;
     rememberLessonExplanation(id);
+    rememberFirst(id);
     app.lessonSeen.add(id);
     saveLessonMeta();
     app.lessonShownKey = '';
@@ -383,6 +393,7 @@ export function mountLessons(app: LessonsHooks) {
   function lessonMarkSeenAfterTap(id: string) {
     if (!app.lessonSeen.has(id)) {
       rememberLessonExplanation(id);
+      rememberFirst(id);
       app.lessonSeen.add(id);
       saveLessonMeta();
     }
@@ -497,7 +508,7 @@ export function mountLessons(app: LessonsHooks) {
     }
     const guided = !guidanceOff();
     const beat = app.lessonBeatNow;
-    const free = lessonIsFree(lesson);
+    const free = lessonIsFree(lesson) || !isTeaching(lesson);
     const lockedNow = lessonLocked(lesson, app.session.state) && guided;
     if (guided && beat?.explain) {
       // The lit thing is the move: one tap reads the sentence AND plays it. Never the dwell guard
@@ -991,11 +1002,12 @@ export function mountLessons(app: LessonsHooks) {
     const lesson = lessonActive()!;
     const st = app.session!.state;
     const level = lesson.level;
-    setData(document.documentElement, 'onboard', String(revealTierFor(level)));
+    const reveal = revealFor(lesson);
+    setData(document.documentElement, 'onboard', String(reveal));
     setData(document.documentElement, 'lesson', String(level));
     const bulb = document.getElementById('futa04-help-button');
     if (bulb) {
-      if (revealTierFor(level) === 1) bulb.style.setProperty('filter', 'brightness(0.45) saturate(0.6)', 'important');
+      if (reveal === 1) bulb.style.setProperty('filter', 'brightness(0.45) saturate(0.6)', 'important');
       else bulb.style.removeProperty('filter');
     }
     syncLessonPile(st);
@@ -1128,9 +1140,11 @@ export function mountLessons(app: LessonsHooks) {
     app.lessonShownKey = key;
     // A lesson never lets the cockpit's own one-word step cues (DRAW!/GROW!/THROW!) speak: the
     // display is driven only by the lesson's action lines.
-    app.smartCockpit?.quiet?.(true);
+    // A real game of the course gives the display back whenever the lesson has no line for it.
+    const speaks = isTeaching(lesson) || (mine && !!shown && !!voice.display);
+    app.smartCockpit?.quiet?.(speaks);
     // A wrong-tap answer owns the sign only on MY turn; while they play, the status cue speaks.
-    if (!holdScore && !(mine && app.lessonAnswerText)) app.smartCockpit?.led?.(voice.display);
+    if (!holdScore && !(mine && app.lessonAnswerText)) app.smartCockpit?.led?.(speaks ? voice.display : null);
     if (!shown && !voice.box) {
       publishLessonBeat(null);
       app.lessonBreath?.clear();
@@ -1139,7 +1153,7 @@ export function mountLessons(app: LessonsHooks) {
       return;
     }
     if (voice.box) showLessonPlate(voice.box, holdScore ? ['#smart-led', ...lit.selectors] : lit.selectors,
-      level === 5 && shown?.id === '5:intro:bloom-cards' ? 'bloom' : null, voice.restart);
+      showsBloomExample(shown?.id) ? 'bloom' : null, voice.restart);
     else hideLessonPlate();
     // An explanation with no lit move (the way out of a stuck lesson): the box speaks, the map is
     // not dimmed and there is nothing to point at.

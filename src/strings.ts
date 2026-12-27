@@ -2064,6 +2064,28 @@ export const LESSON = Object.freeze({
   } as Readonly<Record<number, string>>),
 });
 
+/**
+ * THE SHORT COURSE (web/src/lessons/course.ts; owner, 2026-12-27: three games instead of ten lessons). Its
+ * games say LESSON's sentences; these are the few it needs of its own.
+ */
+export const COURSE = Object.freeze({
+  aimLine: 'Surround their home to win.',
+  pointsLine: 'A tile is one point. When the Draw pile runs out, most points wins.',
+  learnedOne: 'DRAW, GROW, THROW',
+  learnedTwo: 'BLOOM AND BOMB',
+  learnedThree: 'THE WHOLE GAME',
+  complete: (level: number): string => `Level ${level} Complete`,
+});
+
+/** Modes open as you play (web/src/logic/unlocks.ts): one line in PLAY, one on the win that opened it. */
+const MODE_NAMES = Object.freeze({ practice: 'Practice', online: 'Play online', planet: 'The Planet', 'face-down': 'Face Down' });
+type ModeName = keyof typeof MODE_NAMES;
+export const UNLOCKS = Object.freeze({
+  next: (mode: ModeName, level: number): string => `${mode === 'practice' ? 'Practice and Play online open' : `${MODE_NAMES[mode]} opens`} after Level ${level}.`,
+  opened: (modes: readonly ModeName[]): string =>
+    modes.length ? `${modes.map((m) => MODE_NAMES[m]).join(' and ')} ${modes.length > 1 ? 'are' : 'is'} open.` : '',
+});
+
 /** Match chat: stable phrase IDs are stored, labels are translated at render time.
  * A localisation integration can replace this copy object; never persist translated phrases. */
 export const MATCH_CHAT = {

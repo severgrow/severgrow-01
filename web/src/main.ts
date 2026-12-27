@@ -216,6 +216,7 @@ import { mountDeskSettings } from './app/desk-settings.js';
 import { mountDeskWindow, type DeskPaneMount } from './app/desk-window.js';
 import type { DeskPaneId } from './logic/desk-window-plan.js';
 import { mountFaceDown } from './face-down/index.js';
+import { mountUnlocks } from './menu/unlocks.js';
 // ONE SPACE (0.75): the stars are on screen before anything else mounts (no plain background).
 if (FEATURES.space) mountSpaceBackdrop();
 // THE GATE BEHIND THE GLASS: while a veil is up, nothing behind it animates (measured win; see
@@ -536,12 +537,15 @@ const sheetReturns: { to: string; focus: HTMLElement | null }[] = [];
 
 let sheetExit = 0;
 let closingSheet: HTMLElement | null = null;
+// Which modes this player has opened (menu/unlocks.ts, /test only; everything is open elsewhere).
+const unlocks = mountUnlocks({ storage: store, completed: () => campaignProgress.completed, account: () => accountClears, offers: (mode) => mode !== 'face-down' || !!faceDown, search: location.search });
 // ---------- screens and the menu: arriving screens, the Play menu, showScreen, sheets, the level grid (app/screens.ts) ----------
 const {
   TRAINING_REWARD_TICKET_KEY, closePlayMenu, openPlayMenu, syncMenuResume, layoutMenu, showScreen,
   syncResignMenu, syncTutorialChrome, syncVeil, sheet, closeAllSheets, writeDifficultyStep,
   refillTicketShelf, warmTicketShelfAtBoot, renderLevelGrid, syncBrandMark,
 } = mountScreens({
+  unlocks,
   board, branding, drainInstallInvite: () => drainInstallInvite(), fillMenuStatus: () => fillMenuStatus(), PLATE_SCALE, saveSettings, sheetReturns, sound,
   startGame: (...a) => startGame(...a), syncTurnRim, syncTutorialGate: () => syncTutorialGate(),
   campaignResume: () => campaignResume(),
@@ -1589,6 +1593,7 @@ const {
   hideGameOver, prefetchFinishBalance, renderGameOver, rememberBalance, paintGoSeeds, setGoExtrasOpen,
   openFinishResult, closeFinishResult, openReplayForFinish, openPastReplay,
 } = mountFinish({
+  unlocks,
   faceDown,
   animLog, board, busy, caption, currentMatchLabel, fastForward, flourish, lessonActive, look,
   sceneUp: () => winScene.up(),
@@ -1731,6 +1736,7 @@ const { requestRestart, restartCurrentMatch } = mountRestart({
 });
 
 const { clearLessonSaveNotice, tearDownOnlineDuel, onlineEntryIntent } = mountMenuKeys({
+  unlocks,
   faceDown,
   applyLab, bind, blocking, board, campaignResume, cancelSel, closePlayMenu, continueCampaignMatch,
   continueGame, enterCampaign, exitTutorial, fastForward, hideGameOver, humanPlay, layoutMenu, lessonActive,

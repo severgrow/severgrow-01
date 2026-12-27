@@ -4,6 +4,7 @@
 // modes and the duel lobby behind PLAY rather than duplicating them. These assertions pin the
 // structure so a later edit cannot quietly drop an entry, a doorway, or the LEVEL <n> progress
 // label — and so the carry-over's tier table (difficulty.test.ts) and this menu cannot drift apart.
+import { teachingLessons } from '../src/lessons/lessons.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -154,12 +155,15 @@ describe('the campaign read-out lives in PLAY, under LEVEL <n>, and nowhere else
     // from real campaign progress, never from a duplicate number.
     // Owner direction (2026-10-23): it reads "n of 10 lessons completed" and RETIRES once the ten
     // lessons are won. "Lessons" is only true of levels 1-10, so the line is gated on the entry
-    // still opening a lesson (lessonFor) rather than on a campaign chapter - chapter II would
-    // otherwise advertise "0 of 10 lessons" for levels that are not lessons.
-    expect(mainSource).toMatch(/const lessonsDone = LESSONS\.filter/);
-    expect(mainSource).toMatch(/const stillTeaching = !!target && lessonsDone < lessonsTotal && lessonFor\(target\.number\) !== null/);
-    expect(mainSource).toMatch(/readout\.textContent = stillTeaching \? CAMPAIGN\.lessonsCompleted\(lessonsDone, lessonsTotal\) : ''/);
-    expect(mainSource).toMatch(/readout\.hidden = !stillTeaching/);
+    // still opening a lesson rather than on a campaign chapter - chapter II would
+    // otherwise advertise "0 of 10 lessons" for levels that are not lessons. On /test the lessons are
+    // the short course's three (owner, 2026-12-27), and past them the line names the next mode a level
+    // opens (menu/unlocks.ts), which is empty everywhere else.
+    expect(mainSource).toMatch(/const lessons = teachingLessons\(\);\s*const lessonsDone = lessons\.filter/);
+    expect(teachingLessons(false)).toHaveLength(10);
+    expect(mainSource).toMatch(/const stillTeaching = !!target && lessonsDone < lessonsTotal && lessons\.some\(\(l\) => l\.level === target\.number\)/);
+    expect(mainSource).toMatch(/readout\.textContent = stillTeaching \? CAMPAIGN\.lessonsCompleted\(lessonsDone, lessonsTotal\) : app\.unlocks\.caption\(\)/);
+    expect(mainSource).toMatch(/readout\.hidden = readout\.textContent === ''/);
     expect(mainSource).not.toMatch(/readoutValue\.textContent = MENU\.level/);
   });
 });

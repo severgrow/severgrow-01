@@ -11,7 +11,7 @@ import type { BlitzPractice } from '../blitz/practice.js';
 import { FEATURES, IS_FUTA04, IS_TEST } from '../channel.js';
 import { paintBetaLine } from '../feedback/beta-line.js';
 import { paintBuildTag } from '../feedback/build-tag.js';
-import { lessonFor, LESSONS } from '../lessons/lessons.js';
+import { teachingLessons } from '../lessons/lessons.js';
 import type { Lesson } from '../lessons/lessons.js';
 import { campaignEntry, LAST_MODE_KEY, parseLastMode } from '../logic/campaign.js';
 import { defaultDifficultyForLevel, DIFFICULTIES, DIFFICULTY_STEP_KEY, opponentFor, parseDifficultyStep, stepLevelFor } from '../logic/difficulty.js';
@@ -25,6 +25,7 @@ import type { TipId as FirstTip } from '../logic/tips.js';
 import { sayHtml } from '../logic/mouse-words.js';
 import { paintPracticeStreakKeys } from '../menu/practice-streak-keys.js';
 import { installMenuSuggestion } from '../menu/suggestion.js';
+import type { Unlocks } from '../menu/unlocks.js';
 import { onlineBuildEnabled } from '../online/config.js';
 import { isOnlineDuel } from '../online/duel-runtime.js';
 import { hideLobbySurfaces } from '../online/lobby-exit.js';
@@ -46,6 +47,7 @@ import { $, store } from './shared.js';
 import type { CoachProgress, DrawUi } from './shared.js';
 
 export type ScreensHooks = {
+  readonly unlocks: Unlocks;
   readonly accountClears: readonly number[] | null;
   readonly blitz: BlitzPractice | null;
   readonly board: BoardView;
@@ -274,7 +276,7 @@ export function mountScreens(app: ScreensHooks) {
     }
     // The world map is a TOP-LEVEL entry of this menu, never one of PLAY's children. It appears
     // only when the build has an online endpoint to read the map from.
-    $('menu-world').hidden = !(FEATURES.campaign && online);
+    $('menu-world').hidden = !(FEATURES.campaign && online && app.unlocks.open('planet'));
     if (FEATURES.campaign) {
       setLead($('menu-play'), true);
       setLead($('menu-continue'), false);
@@ -301,11 +303,13 @@ export function mountScreens(app: ScreensHooks) {
       // lesson, so the line retires itself rather than sitting there as permanent "10 of 10"
       // furniture describing a word that no longer applies.
       const readout = $('play-readout');
-      const lessonsDone = LESSONS.filter((l) => app.campaignProgress.completed.includes(`c1-${String(l.level).padStart(2, '0')}`)).length;
-      const lessonsTotal = LESSONS.length;
-      const stillTeaching = !!target && lessonsDone < lessonsTotal && lessonFor(target.number) !== null;
-      readout.textContent = stillTeaching ? CAMPAIGN.lessonsCompleted(lessonsDone, lessonsTotal) : '';
-      readout.hidden = !stillTeaching;
+      const lessons = teachingLessons();
+      const lessonsDone = lessons.filter((l) => app.campaignProgress.completed.includes(`c1-${String(l.level).padStart(2, '0')}`)).length;
+      const lessonsTotal = lessons.length;
+      const stillTeaching = !!target && lessonsDone < lessonsTotal && lessons.some((l) => l.level === target.number);
+      // Past the lessons the line names the next mode a level opens, while there is one.
+      readout.textContent = stillTeaching ? CAMPAIGN.lessonsCompleted(lessonsDone, lessonsTotal) : app.unlocks.caption();
+      readout.hidden = readout.textContent === '';
       // THE CAMPAIGN'S SUGGESTION (owner, 2026-11-02): the slight cream halo on PLAY and on the LEVEL
       // key, painted from the SAME record this pass already reads, unioned with any ACCOUNT answer
       // already on the device. One pure read and two class toggles; it retires itself the moment c1-10
@@ -319,7 +323,16 @@ export function mountScreens(app: ScreensHooks) {
         cmp.textContent = MENU.level(current);
         cmp.setAttribute('aria-label', MENU.levelAria(current));
       }
-      $('menu-online').hidden = !online;
+      $('menu-online').hidden = !online || !app.unlocks.open('online');
+      $('menu-new').hidden = !app.unlocks.open('practice');
+      // Modes open as you play (menu/unlocks.ts): a mode that is not open yet is not there at all.
+      const faceDown = document.getElementById('menu-face-down');
+      if (faceDown) {
+        faceDown.hidden = !app.unlocks.open('face-down');
+        faceDown.classList.toggle('suggest', app.unlocks.freshFaceDown());
+      }
+      const experimental = document.getElementById('menu-experimental');
+      if (experimental) experimental.hidden = !app.unlocks.open('face-down');
       // LEVEL <n> carries the cream fill inside PLAY (owner, 2026-10-22: "highlight 'level n'
       // instead" of Play online); Play online is a quiet ghost key like Practice match.
       setLead($('menu-online'), false);

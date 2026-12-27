@@ -37,9 +37,10 @@ describe('the product menu shows a way to play with the first paint', () => {
     // `function showScreen(` that directly follows it, which only finds its end at main.ts's top level)
     const body = functionSource('layoutMenu');
     // The gating is unchanged: PLAY is product-only, the world map needs a product build WITH an
-    // online endpoint (a build-time flag — no network). Both are pure DOM writes.
+    // online endpoint (a build-time flag — no network), and on /test a player who has opened it
+    // (menu/unlocks.ts, owner 2026-12-27: modes open as you play). Both are pure DOM writes.
     expect(body).toMatch(/\$\('menu-play'\)\.hidden = !FEATURES\.campaign/);
-    expect(body).toMatch(/\$\('menu-world'\)\.hidden = !\(FEATURES\.campaign && online\)/);
+    expect(body).toMatch(/\$\('menu-world'\)\.hidden = !\(FEATURES\.campaign && online && app\.unlocks\.open\('planet'\)\)/);
     expect(body, 'the menu layout must never touch the network').not.toMatch(/\bawait\b|fetch\(|probeGoogle/);
   });
 

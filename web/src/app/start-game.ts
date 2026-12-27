@@ -13,7 +13,7 @@ import type { Action, Player, RulesConfig, State } from '../../../src/engine/ind
 import { CAMPAIGN, OPP } from '../../../src/strings.js';
 import type { BlitzPractice } from '../blitz/practice.js';
 import { FEATURES, IS_FUTA04, IS_TEST } from '../channel.js';
-import { lessonFor, lessonOpening } from '../lessons/lessons.js';
+import { lessonFor, lessonOpening, tutorialLessonFor } from '../lessons/lessons.js';
 import type { Lesson } from '../lessons/lessons.js';
 import type { ActivityName } from '../logic/activity-queue.js';
 import { blitzTimeoutAction } from '../logic/blitz.js';
@@ -356,7 +356,8 @@ export function mountStartGame(app: StartGameHooks) {
     app.tutorialReplay = !!campaign && tutorial;
     // Read the place BEFORE the match can change it (see `campaignReplay`).
     app.campaignReplay = !!campaign && isReplay(app.campaignProgress, campaign);
-    app.lessonNow = campaign ? lessonFor(campaign.number) : null;
+    // (Settings → Tutorial always opens one of the ten lessons, whichever way levels 1-10 teach.)
+    app.lessonNow = campaign ? (tutorial ? tutorialLessonFor(campaign.number) : lessonFor(campaign.number)) : null;
     app.lessonSeen = new Set();
     resetLessonRepeat();
     app.lessonAnswerText = '';
@@ -386,7 +387,7 @@ export function mountStartGame(app: StartGameHooks) {
     // 1-8 keep their authored openings and skip it. The board/session is prepared BEFORE the ritual so
     // the player sees the real match behind it and the first legal tap is available the instant it
     // leaves.
-    const playRitual = playsStarterRitual(IS_FUTA04, campaign?.number ?? null);
+    const playRitual = playsStarterRitual(IS_FUTA04, campaign?.number ?? null) || (IS_FUTA04 && !!app.lessonNow?.real);
     // A campaign match always keeps its opening as the replay base: the save must replay under the
     // LEVEL's config (its authored board), never under the default config. A Blitz match does the same
     // for its campaign board, so a reload replays the map, not a regenerated default one.

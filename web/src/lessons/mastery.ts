@@ -22,6 +22,10 @@ export type ActionKind =
 export type LessonTier = 'silent' | 'whisper' | 'guide' | 'spotlight';
 export type PowerKind = 'bloom' | 'bomb' | 'blast';
 
+/** The short course's first-time sentences (lessons.ts `firstsBeat`): what each one is about. */
+export type FirstId = 'bloom' | 'bomb' | 'blast' | 'pile-gold' | 'strengthen' | 'undo';
+export const FIRST_IDS: readonly FirstId[] = Object.freeze(['bloom', 'bomb', 'blast', 'pile-gold', 'strengthen', 'undo']);
+
 export type Mastery = {
   version: number;
   counts: Partial<Record<ActionKind, number>>;
@@ -29,6 +33,8 @@ export type Mastery = {
   spotlights: Partial<Record<number, ActionKind>>;
   /** Bloom / Bomb / Blast hellos already shown. Never shown twice on this device. */
   hellos: PowerKind[];
+  /** The first-time sentences already said on this device (the short course only). */
+  firsts?: FirstId[];
 };
 
 export const freshMastery = (version: number = LESSON_VERSION): Mastery => ({
@@ -63,6 +69,10 @@ export const decodeMastery = (raw: string | null, version: number = LESSON_VERSI
       }
     }
     if (Array.isArray(v.hellos)) out.hellos = [...new Set(v.hellos.filter((p): p is PowerKind => POWERS.includes(p as PowerKind)))];
+    if (Array.isArray(v.firsts)) {
+      const firsts = [...new Set(v.firsts.filter((f): f is FirstId => FIRST_IDS.includes(f as FirstId)))];
+      if (firsts.length) out.firsts = firsts;
+    }
     return out;
   } catch {
     return freshMastery(version);
@@ -154,6 +164,20 @@ export const recordAction = (
 export const helloSeen = (m: Mastery, power: PowerKind): boolean => m.hellos.includes(power);
 export const recordHello = (m: Mastery, power: PowerKind): Mastery =>
   (helloSeen(m, power) ? m : { ...m, hellos: [...m.hellos, power] });
+
+/** The sentence a beat's id carries (`first:blast@4`), or null when it is not a first-time one. */
+export const firstOf = (beatId: string): FirstId | null => {
+  const id = /^first:([a-z-]+)@/.exec(beatId)?.[1] as FirstId | undefined;
+  return id && FIRST_IDS.includes(id) ? id : null;
+};
+export const recordFirst = (m: Mastery, id: FirstId): Mastery =>
+  (m.firsts?.includes(id) ? m : { ...m, firsts: [...(m.firsts ?? []), id] });
+
+/** What needs no first-time sentence: already said, or already done by this player. */
+export const firstsKnown = (m: Mastery): ReadonlySet<FirstId> => new Set<FirstId>([
+  ...(m.firsts ?? []),
+  ...(['bloom', 'bomb', 'blast', 'strengthen'] as const).filter((k) => (m.counts[k] ?? 0) > 0),
+]);
 
 /** The power an action plays, if it is one of the three extra powers. */
 export const powerOf = (a: Action): PowerKind | null =>

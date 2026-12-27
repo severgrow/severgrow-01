@@ -35,6 +35,8 @@ export type PositionSpec = {
    * until level 2 explains it; every other lesson leaves it out, so its rules are the defaults.
    */
   rules?: Partial<RulesConfig>;
+  /** The board's size: the small map (2) unless the position says the full board (3). The homes keep their places. */
+  radius?: 2 | 3;
 };
 
 /** Your home and theirs on the small map (the engine's own ring2 roots). */
@@ -44,8 +46,8 @@ export const SMALL_HOMES: readonly [string, string] = Object.freeze([
 ]);
 
 /** The small map's board spec with this position's terrain. */
-export const smallBoard = (rock: readonly string[] = [], gold: readonly string[] = []): BoardSpec => ({
-  cells: allCoords(SMALL_BOARD_RADIUS).map(coordKey),
+export const smallBoard = (rock: readonly string[] = [], gold: readonly string[] = [], radius: number = SMALL_BOARD_RADIUS): BoardSpec => ({
+  cells: allCoords(radius).map(coordKey),
   rock: [...rock],
   gold: [...gold],
   homes: [SMALL_HOMES[0], SMALL_HOMES[1]],
@@ -53,11 +55,11 @@ export const smallBoard = (rock: readonly string[] = [], gold: readonly string[]
 
 /** The rules overrides a position plays under: the small map and its terrain, plus any rule the
  *  lesson withholds on purpose. The board always wins over `rules`, so a lesson cannot replace it. */
-export const positionConfig = (p: Pick<PositionSpec, 'rock' | 'gold' | 'rules'>): Partial<RulesConfig> => ({
+export const positionConfig = (p: Pick<PositionSpec, 'rock' | 'gold' | 'rules' | 'radius'>): Partial<RulesConfig> => ({
   ...(p.rules ?? {}),
-  boardRadius: SMALL_BOARD_RADIUS,
+  boardRadius: p.radius ?? SMALL_BOARD_RADIUS,
   rootStyle: 'ring2',
-  board: smallBoard(p.rock, p.gold),
+  board: smallBoard(p.rock, p.gold, p.radius),
 });
 
 /** Takes named cards out of a pool, one physical card each. Throws on a card the deck does not have. */

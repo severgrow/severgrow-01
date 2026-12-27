@@ -2,6 +2,8 @@
 // replacing the former screen-wide edge effect — once per hand-off, never in lessons or the
 // tutorial, and with reduced motion the display word alone. The display also names a held move
 // (GROW 1 / BLOOM 3 / BOMB) instead of CANCEL.
+import { COURSE } from '../src/lessons/course.js';
+import { LESSONS, isTeaching } from '../src/lessons/lessons.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -31,7 +33,10 @@ describe('the turn hand-off cue', () => {
     expect(render).toContain(`syncFreePlayBulbNudge();\n${body}cueTurnHandOff(v);`);
   });
   it('stays out of lessons and the tutorial, and reduced motion keeps only the display word', () => {
-    expect(fn).toMatch(/lessonActive\(\) \|\| (?:app\.)?coach\.tutorial\) return;/);
+    expect(fn).toMatch(/isTeaching\(lessonActive\(\)\) \|\| (?:app\.)?coach\.tutorial\) return;/);
+    // Every one of the ten lessons teaches; from game 3 of the short course on it is the player's own match.
+    expect(LESSONS.every(isTeaching)).toBe(true);
+    expect(COURSE.map(isTeaching)).toEqual([true, true, ...Array(8).fill(false)]);
     expect(fn).toContain("message: 'YOUR TURN'");
     expect(fn).toContain('pulse: true');
     expect(fn).not.toContain("createElement");

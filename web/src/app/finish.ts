@@ -13,6 +13,8 @@ import { FEATURES, IS_FUTA04 } from '../channel.js';
 import { FINAL_LESSON } from '../lessons/final.js';
 import { COUNT_TICK, countTicker } from '../juice-plus/count-ticks.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
+import type { Unlocks } from '../menu/unlocks.js';
+import { graduates, isTeaching } from '../lessons/lessons.js';
 import type { Lesson } from '../lessons/lessons.js';
 import type { ActivityName } from '../logic/activity-queue.js';
 import type { AnimQueue, Step } from '../logic/anim.js';
@@ -63,6 +65,7 @@ import type { FaceDown } from '../face-down/index.js';
 const MOTION_SINK = 6;
 
 export type FinishHooks = {
+  readonly unlocks: Unlocks;
   /** Face Down (/test only, web/src/face-down/): null everywhere else. */
   readonly faceDown: FaceDown | null;
   /** The result card as it first appears: a win takes the card too (moments/card.ts; test-only). */
@@ -1007,14 +1010,14 @@ export function mountFinish(app: FinishHooks) {
     // A WON lesson says the lesson was learned: `Lesson 3` over `Learned`, the same two-line lockup
     // a campaign win uses (paintGoTitle splits on the last space). Level 10 keeps its one send-off
     // line. A LOSS never reaches here: it keeps the honest resultTitle painted above.
-    if (taught && won) paintGoTitle(taught.finish.title, taught.level !== FINAL_LESSON.level);
+    if (taught && won) paintGoTitle(taught.finish.title, !graduates(taught));
     const learned = taught
-      ? (won ? `${LESSON.learned}: ${taught.finish.learned}` : '')
+      ? (won && taught.finish.learned ? `${LESSON.learned}: ${taught.finish.learned}` : '')
       : campaign && won ? ONBOARD.recap(campaign.number) : '';
     const learnedEl = document.getElementById('go-learned');
     if (learnedEl) {
       learnedEl.textContent = learned;
-      learnedEl.dataset.icon = taught?.finish.icon ?? '';
+      learnedEl.dataset.icon = learned ? taught?.finish.icon ?? '' : '';
       learnedEl.hidden = learned === '';
     }
     // The owner's rule (2026-10-16): after a WON campaign level the first button is "Next level" — the
@@ -1071,12 +1074,20 @@ export function mountFinish(app: FinishHooks) {
     // own log in memory. There is no stored list offline (owner's decision, 2026-10-25).
     setReplayAvailable(!!app.session && app.session.log.length > 0 && !app.blitzMatch, !!taughtEarly && !planetCard);
     $('go-share').textContent = RESULT.share;
-    $('go-reason').textContent = taught ? '' : resultReason(r, HUMAN);
-    const tip = taught ? null : (lossTip({ result: r, viewer: HUMAN, history: st.history ?? [], board: st.board, terrain: st.terrain })?.text ?? null);
+    // A real game of the course says how it ended and keeps its one tip, like every other match.
+    const teaching = isTeaching(taught);
+    $('go-reason').textContent = teaching ? '' : resultReason(r, HUMAN);
+    const tip = teaching ? null : (lossTip({ result: r, viewer: HUMAN, history: st.history ?? [], board: st.board, terrain: st.terrain })?.text ?? null);
     paintTip($('go-tip'), tip);
     // The Blitz TEMPO line was removed (owner, 2026-11-13: remove "TEMPO 19.8 s left a turn · fastest
     // 3.9 s" from Blitz). The tempo is still measured (logic/blitz.ts) but never shown.
     if (taught) $('go-sub').hidden = true;
+    // The win that opened a mode says so, in one line (menu/unlocks.ts).
+    const opened = campaign && won && !replay && !tutorial ? app.unlocks.opened(campaign.number) : '';
+    if (opened) {
+      $('go-sub').textContent = opened;
+      $('go-sub').hidden = false;
+    }
     // THE DOUBLE HARVEST (surprise, 2026-10-29): this match's final position, stamped as one small
     // figure. (The one-line summary that sat beside it was removed, owner 2026-10-30.)
     paintVerdict(offlineVerdict(st));
@@ -1093,7 +1104,7 @@ export function mountFinish(app: FinishHooks) {
     // and `go-board` are already settled above, in the header block.
     go.dataset.anatomy = planetCard ? 'planet' : 'classic';
     $('go-result').hidden = !planetCard;
-    const reason = taught ? '' : resultReason(r, HUMAN);
+    const reason = teaching ? '' : resultReason(r, HUMAN);
     finishResult = {
       outcome: $('go-title').textContent ?? '',
       score: [r.scores[HUMAN], r.scores[BOT]],

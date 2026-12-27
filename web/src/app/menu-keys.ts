@@ -15,6 +15,7 @@ import { experimentalVisible, mountExperimental } from '../experimental/mount.js
 import type { ExperimentalHandle } from '../experimental/mount.js';
 import { juicePlusOn } from '../juice-plus/switch.js';
 import { touchKind } from '../juice-plus/touch-sound.js';
+import type { Unlocks } from '../menu/unlocks.js';
 import type { Lesson } from '../lessons/lessons.js';
 import { readAccountIdentity } from '../logic/account-progress.js';
 import { isCloseKey } from '../logic/close-key.js';
@@ -48,6 +49,7 @@ import type { CoachProgress } from './shared.js';
 import type { FaceDown } from '../face-down/index.js';
 
 export type MenuKeysHooks = {
+  readonly unlocks: Unlocks;
   /** Face Down (/test only, web/src/face-down/): null everywhere else. */
   readonly faceDown: FaceDown | null;
   activeMatchChat: ReturnType<typeof mountMatchChat> | null;
@@ -168,7 +170,8 @@ export function mountMenuKeys(app: MenuKeysHooks) {
     // test links open a mode directly: ?experimental=poker or ?experimental=spores
     if (/[?&]experimental=(poker|spores)/.test(location.search)) queueMicrotask(openExperimental);
   }
-  bind('menu-play', openPlayMenu);
+  // With only the levels open there is nothing to choose: PLAY starts the level itself (menu/unlocks.ts).
+  bind('menu-play', () => (app.unlocks.straightIn() ? enterCampaign() : openPlayMenu()));
   bind('play-back', () => {
     // The submenu keeps the menu underneath (see openPlayMenu), so returning repaints its own state
     // explicitly rather than relying on showScreen's "the screen changed" branch. `showScreen` owns

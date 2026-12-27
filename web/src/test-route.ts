@@ -1,7 +1,7 @@
 // THE /TEST ROUTE, the one switch for features kept off live (owner, 2026-11-23: experimental modes
 // stay on /test so a promote never brings them to futasaku.com). Live and /test are the same build,
 // published at two paths; only the path tells them apart.
-export const onTestRoute = (path: string = typeof location === 'undefined' ? '/' : location.pathname): boolean =>
+export const onTestRoute = (path: string = (globalThis as { location?: { pathname: string } }).location?.pathname ?? '/'): boolean =>
   /^\/test(\/|$)/.test(path);
 
 // SKINS ARE LIVE (owner, 2026-12-08, the 0.9 release: "promote /test (including skins but NOT the
@@ -49,3 +49,13 @@ export const faceDownOnRoute = (path?: string): boolean => FACE_DOWN_LIVE || onT
 // (app/hand-window.ts). Test path only.
 export const HAND_WINDOW_LIVE = false;
 export const handWindowOnRoute = (path?: string): boolean => HAND_WINDOW_LIVE || onTestRoute(path);
+
+// THREE GAMES INSTEAD OF TEN LESSONS (owner, 2026-12-27: "see if lessons from 1-10 levels could be contained in
+// 3 games instead ... the tutorial feels long"): lessons/course.ts. Test path only.
+export const SHORT_COURSE_LIVE = false;
+export const shortCourseOnRoute = (path?: string): boolean => SHORT_COURSE_LIVE || onTestRoute(path);
+
+// MODES OPEN AS YOU PLAY (owner, 2026-12-27: "plan how face down and ranked would be unlocked gradually ...
+// Game should look very simple to start with"): logic/unlocks.ts. Test path only.
+export const GRADUAL_MODES_LIVE = false;
+export const gradualModesOnRoute = (path?: string): boolean => GRADUAL_MODES_LIVE || onTestRoute(path);
