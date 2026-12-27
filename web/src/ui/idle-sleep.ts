@@ -153,9 +153,14 @@ const msToNextBeat = (rest: Extract<Rest, { kind: 'beat' }>, now: number): numbe
   return Math.max(0, rest.delay + beat * rest.duration - local);
 };
 
+let resumed: (() => void) | null = null;
+/** Told whenever a rested loop goes on: the shared beat (decor-beat.ts) puts it back on its grid. */
+export const onLoopResumed = (fn: (() => void) | null): void => { resumed = fn; };
+
 /** Give the loop its endless timing back, from the exact time it holds (no jump). */
 const resume = (a: SleepyAnimation, rest: Rest): void => {
   if (a.playState === 'idle' || !a.effect) return;
+  resumed?.();
   if (rest.kind === 'paused') { if (a.playState === 'paused') a.play(); return; }
   const held = time(a.currentTime);
   a.effect.updateTiming({ iterations: Infinity, fill: rest.fill });

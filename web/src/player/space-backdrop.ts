@@ -23,6 +23,7 @@ import { spacePath } from './space-path.js';
 // The sky's own colour is the page background beneath (html.space-backdrop), and the film grain is the
 // app's one grain above everything. Reduce motion = still stars. A hidden tab pauses the slide.
 import { interfaceMotionAllowed } from '../ui/interface-motion.js';
+import { alignToBeat, slideSteps, steppedShare } from '../ui/decor-beat.js';
 import { backdropHeld, onBackdropChange } from '../ui/render-gate.js';
 import { DRIFT_PX_PER_MS, DRIFT_Y_SHARE, onSpaceClaim, onSpaceFree, spaceDrift, SpaceRenderer } from '../sphere/space.js';
 
@@ -129,8 +130,7 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
   /** Where the stars are right now (the offset a planet taking over must start from). */
   const now = () => {
     if (!anims.length || !started) return base;
-    const t = Math.min(1, ((anims[0]?.currentTime as number | null) ?? 0) / SLIDE_MS);
-    const p = spacePath(t);
+    const p = spacePath(steppedShare(SLIDE_MS, (anims[0]?.currentTime as number | null) ?? 0));
     return { x: base.x + mx * p.x, y: base.y + my * p.y };
   };
   const game = document.getElementById('game');
@@ -156,6 +156,9 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
     anims = []; started = 0;
     if (pendingDraw) { window.clearTimeout(pendingDraw); pendingDraw = 0; }
   };
+  // THE SLIDE GOES IN STEPS, ten a second, on the beat the other decoration keeps (ui/decor-beat.ts, 2026-12-27): half
+  // a pixel a step, and the phone rests in between.
+  const onGrid = () => { for (const a of anims) a.ready.then(() => alignToBeat(a), () => undefined); };
   const slideOnce = () => {
     for (const a of anims) a.cancel();
     anims = [];
@@ -167,9 +170,9 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
     const layers = ([[far, FAR], [near, 1]] as const).filter(([canvas]) => !canvas.hidden);
     anims = layers.map(([canvas, share]) => (canvas as HTMLCanvasElement).animate(
       [0,.25,.5,.75,1].map(t => { const p = spacePath(t); return { offset: t, translate: `${-mx * (share as number) * p.x}px ${my * (share as number) * p.y}px` }; }),
-      { duration: SLIDE_MS, easing: 'linear', fill: 'forwards' }));
+      { duration: SLIDE_MS, easing: slideSteps(SLIDE_MS), fill: 'forwards' }));
     started = performance.now();
-    if (still()) for (const a of anims) a.pause();
+    if (still()) for (const a of anims) a.pause(); else onGrid();
     const last = anims.at(-1);
     if (!last) { started = 0; return; }
     last.onfinish = () => {
@@ -213,6 +216,7 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
     }
     if (!anims.length) slideOnce();
     else for (const a of anims) { if (still()) a.pause(); else if (a.playState === 'paused') a.play(); }
+    if (!still()) onGrid();
   };
   // The planet takes the sky from where the backdrop's stars are now; when it lets go, the backdrop
   // carries on from where the planet left them.
@@ -228,6 +232,7 @@ export const mountSpaceBackdrop = (): SpaceBackdrop | null => {
     for (const animation of anims) {
       if (still()) animation.pause(); else if (animation.playState === 'paused') animation.play();
     }
+    if (!still()) onGrid();
   };
   wake();
   const watch = new MutationObserver(wake);

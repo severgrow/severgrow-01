@@ -3971,3 +3971,30 @@ CI on 6d0ba958 (published branch) was red twice, green on the work branch with t
 a66dedfa: published; CI green on the published branch. On the work branch `wander` seed 3 was red (160897696879): the walk had pressed
 FACE DOWN and read a hidden number (0, by design) as a broken tile. It judges such a tile with a number now, and only a face-down tile
 of theirs; `FACE=1` opens every /test/ walk in a Face Down match. Seeds 1-6 pass here, and six walks inside Face Down.
+
+## 2026-12-27: one beat for the decoration (battery and heat, measured)
+
+Owner: "lightweight pass, battery performance, so it doesn't drain battery, make it hot". Sleeping and hidden screens
+already cost nothing, so this is about the AWAKE screen while a player thinks. All browser processes together, processor
+seconds per minute, 390x844, the same Grow step, builds turn about:
+
+| Waiting Grow step | before | after |
+| --- | --- | --- |
+| Chromium, 2x | 42-47 | 17-22 |
+| WebKit, 1x (at 2x this machine cannot keep up, so nothing can be read) | 133-135, 30 frames/s | 90-91, 46-52 frames/s |
+| Menu, Chromium 2x | 81-86 | 69-71 |
+
+**Cause.** The price is per FRAME, not per moving thing. The star slide alone (5 px a second) cost 35 of the 45: one thing
+gliding asks for the whole screen 60 times a second. Switching off any group of loops while another still glided saved
+nothing.
+
+**Fix.** `web/src/ui/decor-beat.ts`: every endless decorative loop and the star slide move in steps on one common grid,
+20 a second for what moves, 10 for slow drifts. Lengths, curves and staggers stay (a card's breath: 1 to 1.055 before and
+after). Nothing ticks: one pass 400 ms after loops begin or wake. Loops that carry information (the display's scroll, the
+Blitz clock, waiting dots) are not touched. Idle sleep still rests everything at 20 s (0 running) and wakes it on the grid.
+
+**Tried, not kept.** The menu globe's drift at 15 frames a second instead of 20: no gain on this machine, and a test guards
+its smoothness. Stepping only the board's loops in WebKit: worse (154), the hand still asked for every frame. An earlier
+rest than 20 s: it is tied to the hints at 6, 12 and 20 s.
+
+**Not measured:** a real phone's battery or temperature.

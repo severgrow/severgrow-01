@@ -19,6 +19,8 @@
  * Pure helpers plus one start function; the board (ui/board.ts) owns the elements.
  */
 
+import { beatSoon } from './decor-beat.js';
+
 export type Point = { x: number; y: number };
 
 /** The light's name for idle sleep (ui/idle-sleep.ts RESTING_LOOPS). */
@@ -103,6 +105,7 @@ export const startTerritoryLight = (light: SVGElement, route: readonly Point[], 
   try {
     const animation = light.animate(lightKeyframes(route), { duration: durationMs, iterations: Infinity, delay: -lightLeadMs(clockMs, durationMs, owner) });
     animation.id = TERRITORY_LIGHT_ID;
+    beatSoon();
     return animation;
   } catch {
     return null;

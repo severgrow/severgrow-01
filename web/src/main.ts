@@ -46,6 +46,7 @@ import { installPress } from './logic/press.js';
 import { attachSchedulerPause } from './logic/scheduler.js';
 import { mountHiddenPause } from './ui/hidden-pause.js';
 import { mountIdleSleep } from './ui/idle-sleep.js';
+import { mountDecorBeat } from './ui/decor-beat.js';
 import { mountViewportGuard } from './ui/viewport-guard.js';
 import { mountSheetHeadGlass } from './ui/sheet-head-glass.js';
 import { motionAllowed } from './logic/motion.js';
@@ -1863,6 +1864,8 @@ attachSchedulerPause($('game'), $('board-wrap'));
 mountHiddenPause();
 // Nobody has touched it for 20 s: the endless decoration finishes its beat and rests (idle-sleep.ts).
 mountIdleSleep({ onRest: restStars });
+// Until then it moves on one shared beat, so the phone draws only when a step is due (decor-beat.ts).
+mountDecorBeat();
 // iOS can leave the page shifted after its keyboard closes: put it back (viewport-guard.ts).
 mountViewportGuard();
 mountSheetHeadGlass();
