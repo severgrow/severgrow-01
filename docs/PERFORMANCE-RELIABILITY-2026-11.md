@@ -3998,3 +3998,8 @@ its smoothness. Stepping only the board's loops in WebKit: worse (154), the hand
 rest than 20 s: it is tied to the hints at 6, 12 and 20 s.
 
 **Not measured:** a real phone's battery or temperature.
+
+**Protected measurements, the build before against this one:** `performance-lifecycle` at 390 (`/test/`): settled Planet and
+resting board 0 frames in every window, both builds. `motion-cost` (`/test/`, turn about, two runs each, CPU x4), its five
+moves in order: p95 50/33/33/17/33 -> 33/33/33/17/33 ms; main-thread work 1383-1644 / 1529-1605 / 1734-1897 / 810-817 /
+3959-3979 -> 1366-1420 / 1413-1542 / 1760-1874 / 755-819 / 3565-4018 ms: level.
