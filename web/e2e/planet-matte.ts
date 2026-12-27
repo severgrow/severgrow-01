@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
 import {chromium} from 'playwright-core';
 import {productFixture} from './helpers/product-fixture.js';
+import { playedBefore } from './helpers/played-before.js';
 import {WORLD_VERSION,seenWorld} from '../../server/src/world.js';
 import {type Quat} from '../src/sphere/rotation.js';
 
@@ -30,6 +31,7 @@ try{
    reads++;await new Promise(r=>setTimeout(r,600));
    await route.fulfill({status:200,headers:{'content-type':'application/json','access-control-allow-origin':'*'},body:JSON.stringify({messages:longHistory?Array.from({length:30},(_,i)=>({id:'message-'+i,sequence:i,text:'A quiet message '+i+' / '+reads,name:'Maple',tag:'MAPLE',mine:false,createdAt:1,requestId:String(i)})):[{id:'message-1',sequence:1,text:'A quiet world, already here.',name:'Maple',tag:'MAPLE',mine:false,createdAt:1,requestId:'1'}]})});
   });
+  await playedBefore(p);
   await p.addInitScript(`window.__name=f=>f;window.__startup=[];window.addEventListener('futasaku:startup-visible',()=>{window.__startup.push({ready:!!window.__severgrow?.ready?.(),frames:window.__severgrow?.planet?.()?.frames??0,fonts:document.fonts.status,animations:document.body.getAnimations().filter(a=>a.id==='startup-reveal').map(a=>a.effect.getTiming().duration)});});localStorage.setItem('futa05-test:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,reduceMotion:false}));localStorage.setItem('futa05-test:severgrow.duel.identity.v1',${JSON.stringify(JSON.stringify({token:'local-planet-token',playerId,displayName:'Cedar',kind:'guest'}))});localStorage.setItem('futa05-test:futasaku.world.last.v1',${JSON.stringify(JSON.stringify(world))});localStorage.setItem('futa05-test:severgrow.world-style.v1',JSON.stringify('forest'));`);
   await p.goto(fixture.origin+'/test/');
   await p.waitForFunction(()=>(window as any).__startup.length>0);
@@ -306,6 +308,7 @@ try{
   await p.close();
  }
  const reduced=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await playedBefore(reduced);
  await reduced.addInitScript(`window.__name=f=>f;localStorage.setItem('futa05-test:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,reduceMotion:true}));`);
  await reduced.goto(fixture.origin+'/test/');
  await reduced.waitForFunction(()=>!!(window as any).__severgrow?.ready?.()&&!document.documentElement.dataset.startup);
@@ -313,12 +316,13 @@ try{
  assert(await reduced.locator('#menu-play').isVisible());await reduced.close();
  console.log('PASS reduced-motion first reveal');
  const slowFonts=await browser.newPage({viewport:{width:390,height:844}});
+ await playedBefore(slowFonts);
  await slowFonts.addInitScript(`window.__name=f=>f;window.__reveals=0;window.addEventListener('futasaku:startup-visible',()=>window.__reveals++);Object.defineProperty(document.fonts,'ready',{get:()=>new Promise(()=>{})});`);
  await slowFonts.goto(fixture.origin+'/test/');
  await slowFonts.waitForFunction(()=>!!(window as any).__severgrow?.ready?.()&&!document.documentElement.dataset.startup,undefined,{timeout:6000});
  assert.equal(await slowFonts.evaluate(()=>(window as any).__reveals),1,'slow-font fallback announces once');
  await slowFonts.close();console.log('PASS slow-font fail-open without duplicate reveal');
- const unavailable=await browser.newPage({viewport:{width:390,height:844}});
+ const unavailable=await browser.newPage({viewport:{width:390,height:844}});await playedBefore(unavailable);
  await unavailable.route('**/*.js',route=>route.abort());
  await unavailable.goto(fixture.origin+'/test/');
  await unavailable.waitForFunction(()=>!document.documentElement.dataset.startup,undefined,{timeout:6000});

@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { newGame, type State } from '../../src/engine/index.js';
 import { productFixture } from './helpers/product-fixture.js';
+import { playedBefore } from './helpers/played-before.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
 import { answerOwnedSkins } from './helpers/owned-skins.js';
 import { positionSave } from './position.js';
@@ -44,6 +45,7 @@ const open = async (route: string, save: unknown, o: { still?: boolean; width?: 
   const errors: string[] = [];
   page.on('pageerror', (e) => { if (!/due to access control checks/.test(String(e))) errors.push(String(e)); });
   await answerOwnedSkins(page, ['forest', 'ash'] as never);
+  await playedBefore(page);
   await page.addInitScript(({ s, still }) => {
     (window as unknown as Record<string, unknown>).__name = (fn: unknown) => fn;
     for (const x of ['', 'futa05-test:', 'futa05:', 'main2:']) {

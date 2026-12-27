@@ -114,7 +114,7 @@ const TELLS: Readonly<Record<number, readonly TellId[]>> = Object.freeze({
   1: ['grew', 'pile-low', 'first-grow', 'first-throw'], 2: ['strengthen', 'take'], 4: ['cut', 'withered'],
   5: ['bloomed'], 8: ['free-grow'], 9: ['optional', 'undo'],
 });
-const tells = (lesson: Lesson, id: TellId): boolean => (lesson.tells ?? TELLS[lesson.level] ?? []).includes(id);
+const tells = (lesson: Lesson, id: TellId): boolean => (lesson.tells ?? (lesson.course ? [] : TELLS[lesson.level]) ?? []).includes(id);
 /** Level 10 of the ten, and every game of the course from the third on: the player's own game. */
 const isRealGame = (lesson: Pick<Lesson, 'level' | 'course' | 'real'>): boolean =>
   lesson.course ? !!lesson.real : lesson.level === 10;

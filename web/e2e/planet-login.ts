@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
+import { playedBefore } from './helpers/played-before.js';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
 import { ONLINE } from '../../src/strings.js';
 const cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'apikey,authorization,content-type,x-futasaku-client-version,x-futasaku-rules-version'};
@@ -21,6 +22,7 @@ try{
    await route.fulfill({status:body?200:503,headers:cors,contentType:'application/json',body:JSON.stringify(body??{error:'test service unavailable'})});
   });
   await p.route('**/auth/v1/settings',r=>r.fulfill({status:200,headers:cors,contentType:'application/json',body:JSON.stringify({external:{email:true,google:false}})}));
+  await playedBefore(p);
   await p.addInitScript(({world})=>{
    (window as any).__name=(f:unknown)=>f;
    localStorage.setItem('futa05-test:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,reduceMotion:false}));

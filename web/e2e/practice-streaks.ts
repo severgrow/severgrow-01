@@ -26,6 +26,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium, webkit } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
+import { playedBefore } from './helpers/played-before.js';
 import { legalActions, viewFor } from '../../src/engine/index.js';
 import type { Action, State } from '../../src/engine/index.js';
 import { applyGame, isStreakTier } from '../../server/src/streaks/rules.js';
@@ -79,6 +80,7 @@ const prepare = async (p: Page, signedIn: boolean, completed = 3) => {
     await route.fulfill({ status: body ? 200 : 503, headers: cors, contentType: 'application/json', body: JSON.stringify(body ?? { error: 'stub' }) });
   });
   await p.route('**/auth/v1/settings', (r) => r.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ external: { email: true, google: false } }) }));
+  await playedBefore(p);
   await p.addInitScript(({ prefix, player, save, signedIn }) => {
     (window as any).__name = (f: unknown) => f;
     localStorage.setItem(`${prefix}severgrow.settings.v1`, JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: true, speed: 'skip' }));

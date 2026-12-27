@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { chromium } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
+import { playedBefore } from './helpers/played-before.js';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
 
 const fixture = await productFixture({ offlineApiPort: 65530 });
@@ -44,6 +45,7 @@ try {
     await route.fulfill({ status: (body as { ok: boolean }).ok ? 200 : 503, headers: cors,
       contentType: 'application/json', body: JSON.stringify(body) });
   });
+  await playedBefore(page);
   await page.addInitScript(storedWorld => {
     (window as any).__name = (f: unknown) => f;
     localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: false }));
@@ -95,6 +97,7 @@ try {
     await route.fulfill({ status: (body as { ok: boolean }).ok ? 200 : 503, headers: cors,
       contentType: 'application/json', body: JSON.stringify(body) });
   });
+  await playedBefore(chatPage);
   await chatPage.addInitScript(storedWorld => {
     (window as any).__name = (f: unknown) => f;
     localStorage.setItem('futa05-test:severgrow.settings.v1', JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: false }));

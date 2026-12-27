@@ -23,6 +23,7 @@ import { newGame } from '../../src/engine/index.js';
 import { positionSave } from './position.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
 import { productFixture } from './helpers/product-fixture.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const SHOTS = process.env.SHOTS ?? 'docs/screens/desktop-input';
 mkdirSync(SHOTS, { recursive: true });
@@ -74,6 +75,7 @@ const open = async (p: Page) => {
 // ---------------------------------------------------------------- desktop, 1920x1080, a mouse
 const W = 1920, H = 1080;
 const p = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+await playedBefore(p);
 await open(p);
 const shadow = (sel: string) => p.evaluate((s) => getComputedStyle(document.querySelector(s)!).boxShadow, sel);
 const visibleId = (sel: string) => p.evaluate((s) => {
@@ -427,6 +429,7 @@ await p.screenshot({ path: `${SHOTS}/desk-window.png` });
 {
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const q = await c.newPage();
+  await playedBefore(q);
   q.on('pageerror', (e) => { if (!/due to access control checks/.test(String(e))) errors.push(String(e)); });
   const start = newGame(11);
   const card = (id: number, suit: number, rank: number) => ({ id, suit, rank });
@@ -601,6 +604,7 @@ await p.close();
 
 // ---------------------------------------------------------------- a 2560 x 1440 monitor: the header at full size
 const big = await browser.newPage({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 1 });
+await playedBefore(big);
 await open(big);
 await leaveFor(big, `${fixture.origin}/?seed=219682080`);
 await big.waitForFunction(() => document.querySelector('#hand [data-card]'), null, { timeout: 30000 });
@@ -625,6 +629,7 @@ await big.close();
 
 // ---------------------------------------------------------------- a phone: nothing changed
 const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+await playedBefore(phone);
 await open(phone);
 check('phone: text selection is as before', await selectable(phone) !== 'none');
 const phoneRest = await phone.evaluate(() => getComputedStyle(document.querySelector('#menu-play')!).boxShadow);

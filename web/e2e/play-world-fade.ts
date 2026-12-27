@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
+import { playedBefore } from './helpers/played-before.js';
 import { WORLD_VERSION,seenWorld } from '../../server/src/world.js';
 const fixture=await productFixture({offlineApiPort:65530});
 const browser=await chromium.launch({...(process.env.PW_CHROMIUM?{executablePath:process.env.PW_CHROMIUM}:{}),args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const world={version:WORLD_VERSION,revision:1,cost:100,challengeStake:0,cells:seenWorld(['0,0']),claims:[{cellId:'0,0',ownerId:'local',ownerName:'Cedar',ownerLevel:3,ownerTag:'',colour:'hsl(150 32% 52%)',claimedAt:1}],disputes:[]};
 try{
  const early=await browser.newPage({viewport:{width:390,height:844}});
+ await playedBefore(early);
  await early.route('**/assets/smart-cockpit-*.js',async r=>{await new Promise(r=>setTimeout(r,800));await r.continue();});
  await early.goto(fixture.origin+'/test/');await early.locator('#menu-play:not([hidden])').click();
  await early.waitForFunction(()=>!!(window as any).__severgrow?.ready?.());
@@ -15,6 +17,7 @@ try{
  for(const reduce of [false,true]){
   const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   const errors:string[]=[];p.on('pageerror',e=>errors.push(e.message));
+  await playedBefore(p);
   await p.addInitScript(`window.__name=f=>f;localStorage.setItem('futa05-test:futasaku.world.last.v1',${JSON.stringify(JSON.stringify(world))});localStorage.setItem('futa05-test:severgrow.settings.v1',JSON.stringify({sound: false, soundOn: false, soundChosenAt: 4102444800000,music:false,reduceMotion:${reduce}}));window.__worldBeats=[];const animate=Element.prototype.animate;Element.prototype.animate=function(frames,options){if(this.id==='online-world-screen')window.__worldBeats.push({frames,duration:options?.duration});return animate.call(this,frames,options);};`);
   await p.goto(fixture.origin+'/test/');await p.waitForFunction(()=>!!(window as any).__severgrow?.ready?.()&&document.querySelector<HTMLElement>('.planet-canvas')?.dataset.planetReady==='true');
   await p.evaluate(()=>(window as any).__oldPlanet=document.querySelector('.planet-canvas'));

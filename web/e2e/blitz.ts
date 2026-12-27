@@ -14,6 +14,7 @@
 // OWNER CHANGED THE RULE (2026-11-06/07: "it's still a mode in PRACTICE MATCH ... promote to both live
 // and test"; "cant see blitz mode in practice"): the same futa05 build at the live ROOT now HAS the tier.
 import assert from 'node:assert/strict';
+import { playedBefore } from './helpers/played-before.js';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -58,6 +59,7 @@ const open = async (url: string): Promise<Page> => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   (page as Page & { __blitzErrors?: string[] }).__blitzErrors = errors;
+  await playedBefore(page);
   await page.addInitScript(() => { (window as any).__name = (f: unknown) => f; });
   await page.goto(url);
   await page.waitForFunction(() => !!(window as any).__severgrow, undefined, { timeout: 30000 });
@@ -303,6 +305,7 @@ try {
       const errs: string[] = [];
       p.on('pageerror', (e) => errs.push(e.message));
       (p as Page & { __blitzErrors?: string[] }).__blitzErrors = errs;
+      await playedBefore(p);
       await p.addInitScript(() => { (window as any).__name = (f: unknown) => f; });
       // The thumb layout's hand side; seeded before the app boots, on the /test/ channel's prefix.
       await p.addInitScript((s) => localStorage.setItem('futa05-test:severgrow-thumb', JSON.stringify({ side: s })), side);
@@ -406,6 +409,7 @@ try {
     const errs: string[] = [];
     p.on('pageerror', (e) => errs.push(e.message));
     (p as Page & { __blitzErrors?: string[] }).__blitzErrors = errs;
+    await playedBefore(p);
     await p.addInitScript(() => { (window as any).__name = (f: unknown) => f; });
     await p.addInitScript(([saved, lad]) => {
       if (sessionStorage.getItem('seeded')) return;

@@ -12,6 +12,7 @@ import { newGame, type State } from '../../src/engine/index.js';
 import { answerOwnedSkins } from './helpers/owned-skins.js';
 import { resumeSavedGame } from './helpers/menu-nav.js';
 import { productFixture } from './helpers/product-fixture.js';
+import { playedBefore } from './helpers/played-before.js';
 import { positionSave } from './position.js';
 
 const WEBKIT = process.env.PW_ENGINE === 'webkit', SHOTS = process.env.SHOTS, ONLY = process.env.ONLY?.split(',');
@@ -170,6 +171,7 @@ const open = async (s: Screen, size: Size, go = s.go) => {
   p.on('pageerror', (e) => { if (!/access control checks/.test(String(e))) errors.push(`${s.name}: ${String(e)}`); });
   await p.route(/\/v1\/world(\?|$)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: true, world }) }));
   await answerOwnedSkins(p);
+  await playedBefore(p);
   await p.addInitScript(({ me, world, save, guest }) => {
     (window as unknown as Record<string, unknown>).__name = (fn: unknown) => fn;
     (window as unknown as Record<string, unknown>).__told = `${innerWidth}x${innerHeight}`;

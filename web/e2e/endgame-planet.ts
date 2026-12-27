@@ -24,6 +24,7 @@
 //     npm run web:build
 //   npx tsx web/e2e/endgame-planet.ts
 import { mkdirSync } from 'node:fs';
+import { playedBefore } from './helpers/played-before.js';
 import { chromium } from 'playwright-core';
 import type { Page } from 'playwright-core';
 import { resolve } from 'node:path';
@@ -301,6 +302,7 @@ const playToCard = async (vp: { width: number; height: number }, scenario: Scena
     viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: vp.width < 800, isMobile: vp.width < 800,
   });
   const page = await context.newPage();
+  await playedBefore(page);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await seedSettings(page, { sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, coach: false, speed: 'skip', reduceMotion: at.reduceMotion ?? true, autoSkip: false, confirmPolicy: 'always' });

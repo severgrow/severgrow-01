@@ -1,5 +1,7 @@
 # Lesson scripts — levels 1-10 (the tutorial)
 
+On `/test/` a new player gets three games instead (`docs/SHORT-COURSE.md`); these ten stay in Settings → Tutorial.
+
 This file is the script of what the game shows in levels 1-10. It must match the code:
 
 - data and beats: `web/src/lessons/lessons.ts`

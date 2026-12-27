@@ -179,6 +179,12 @@ describe('first-time sentences', () => {
     const all = follow(game(4), new Set(['bloom', 'bomb', 'blast', 'pile-gold', 'strengthen', 'undo'] as const));
     expect(all.told).toEqual([]);
   });
+  it('are the only sentences in levels 4-10: someone who knows them all reads nothing there', { timeout: 60_000 }, () => {
+    const all = new Set<FirstId>(['blast', 'pile-gold', 'strengthen', 'undo', 'bloom', 'bomb']);
+    for (const lesson of COURSE.slice(COURSE_GAMES)) {
+      expect(follow(lesson, all).told.map((t) => t.id).filter((id) => !/pile-low/.test(id)), `level ${lesson.level}`).toEqual([]);
+    }
+  });
   it('are remembered with the rest of what the device knows', () => {
     const m = recordFirst(recordAction(freshMastery(), 'bomb', { level: 2, newActions: [] }), 'undo');
     const back = decodeMastery(JSON.stringify(m));

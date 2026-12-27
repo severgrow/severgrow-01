@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright-core';
 import { productFixture } from './helpers/product-fixture.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const fixture = await productFixture();
 const browser = process.env.PW_ENGINE === 'webkit'
@@ -38,6 +39,7 @@ try {
     const page = await context.newPage();
     // The local build's server is not there; WebKit reports each refused request on this channel.
     page.on('pageerror', (e) => { if (!/due to access control checks/.test(e.message)) failures.push(`page error: ${e.message}`); });
+    await playedBefore(page);
     await page.addInitScript(() => {
       (window as unknown as { __name: unknown }).__name = (fn: unknown) => fn;
       for (const ns of ['', 'futa05-test:', 'futa05:', 'futa04:'])

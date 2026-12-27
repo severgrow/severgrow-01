@@ -45,6 +45,7 @@ const init = async (page: import('playwright-core').Page) => {
   await answerOwnedSkins(page);
   await seed(page, {
     'severgrow.settings.v1': JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: false }),
+    'severgrow.unlocks.v1': 'all', // a device that had played before: every mode is on its menu
     'severgrow.duel.identity.v1': JSON.stringify({
       token: 'picker-token', playerId: '11111111-1111-4111-8111-111111111111', displayName: 'Cedar', kind: 'account',
     }),
@@ -160,6 +161,7 @@ try {
   const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   guest.on('pageerror', (e) => errors.push(`guest: ${e.message}`));
   await seed(guest, {
+    'severgrow.unlocks.v1': 'all',
     'severgrow.settings.v1': JSON.stringify({ sound: false, soundOn: false, soundChosenAt: 4102444800000, music: false, reduceMotion: false }),
     'futasaku.world.last.v1': JSON.stringify(world),
   });

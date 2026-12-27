@@ -4,6 +4,7 @@ import {mkdirSync} from 'node:fs';
 import {chromium,webkit} from 'playwright-core';
 import {WORLD_VERSION,seenWorld} from '../../server/src/world.js';
 import {productFixture} from './helpers/product-fixture.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const f=await productFixture({offlineApiPort:65530});
 const ios=process.env.SPHERE_WEBKIT==='1';
@@ -14,6 +15,7 @@ try{
  for(const path of ['/','/test/']){
   const p=await b.newPage({viewport:{width:393,height:852},deviceScaleFactor:3,isMobile:true,hasTouch:true});
   const errors:string[]=[];p.on('pageerror',e=>errors.push(e.message));
+  await playedBefore(p);
   await p.addInitScript(init);
   let release!:()=>void;const blocked=new Promise<void>(r=>{release=r;});
   await p.route(/\/v1\/world(?:\?|$)/,async route=>{await blocked;await route.abort().catch(()=>{});});

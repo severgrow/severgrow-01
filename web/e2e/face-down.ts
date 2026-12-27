@@ -24,6 +24,7 @@ import { applyFace, shownTo, viewFace, type FaceState } from '../../src/facedown
 import { fightLine } from '../src/face-down/words.js';
 import { findMove, nearTheEnd, saveOf } from './helpers/face-down-positions.js';
 import { productFixture } from './helpers/product-fixture.js';
+import { playedBefore } from './helpers/played-before.js';
 
 const WEBKIT = process.env.PW_ENGINE === 'webkit', SHOTS = process.env.SHOTS, ONLY = process.env.ONLY?.split(','), AT = 'futa05-test:';
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -44,6 +45,7 @@ const visit = async (o: Visit = {}): Promise<Page> => {
   const store: Record<string, string> = { 'severgrow.settings.v1': JSON.stringify({ sound: false, music: false, reduceMotion: !!o.reduce }) };
   if (o.save) store['severgrow.save.v7'] = o.save;
   if (o.read) store['severgrow.facedown.read.v1'] = '1';
+  await playedBefore(ctx);
   await ctx.addInitScript(`(() => {
     window.__name = (f) => f; // what the test runner's compiler leaves in a function it sends to the page
     if (!sessionStorage.getItem('face-down-set')) for (const [k, v] of Object.entries(${JSON.stringify(store)})) localStorage.setItem('${AT}' + k, v);
