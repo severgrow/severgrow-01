@@ -12,6 +12,7 @@
  * Prints, per run: guest created, Planet painted, chat messages, achievements shown (seconds after
  * the Planet opened), every API request that failed or never answered, and page errors.
  */
+import { playedBefore } from './helpers/played-before.js';
 import { chromium, webkit, devices } from 'playwright-core';
 import type { Page } from 'playwright-core';
 
@@ -86,6 +87,7 @@ for (const engine of ENGINES) {
   });
   for (let run = 1; run <= RUNS; run++) {
     const context = await browser.newContext(engine === 'webkit' ? { ...devices['iPhone 13'] } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await playedBefore(context); // a new phone has no Planet key yet (docs/SHORT-COURSE.md)
     // Mark the one guest this visit creates as test traffic. The request is made from here with the
   // header and its answer handed to the page: WebKit drops headers added by route.continue (found
   // 2026-11-23: every WebKit guest of this script was stored as a real player).

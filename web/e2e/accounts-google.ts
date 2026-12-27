@@ -5,6 +5,7 @@
 //
 //   PW_CHROMIUM=/opt/pw-browsers/chromium-1194/chrome-linux/chrome npx tsx web/e2e/accounts-google.ts
 //   SHOTS=1 ... also writes docs/screens/accounts/*.png
+import { playedBefore } from './helpers/played-before.js';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -159,6 +160,7 @@ const identity = async (page: Page): Promise<Identity | null> =>
 
 const device = async (b: Browser, w = 390, h = 844) => {
   const context = await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 700, isMobile: w < 700 });
+  await playedBefore(context);
   const page = await context.newPage();
   await page.goto(`${origin}/`);
   await waitMenuEntry(page, 'menu-online', { timeout: 40_000 });

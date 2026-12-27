@@ -11,6 +11,7 @@
 //   phone's clock jumps back and forth by days.
 //   FACE=1: every walk on /test/ opens in a Face Down match.
 //   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [SEEDS=1,2,3] [STEPS=60] [LANES=3] [TROUBLE=full|blocked|clock] [SHOTS=dir] node --import tsx web/e2e/wander.ts
+import { playedBefore } from './helpers/played-before.js';
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
@@ -90,6 +91,7 @@ const walk = async (seed: number) => {
     await r.fulfill({ status: isWorld ? 200 : 500, contentType: 'application/json', headers, body: JSON.stringify(isWorld ? { ok: true, world } : { error: 'unwell' }) }).catch(() => undefined);
   });
   if (day === 'well') await answerOwnedSkins(p);
+  await playedBefore(p);
   await p.addInitScript(({ me, world, guest }) => {
     (window as unknown as Record<string, unknown>).__name = (fn: unknown) => fn;
     if (!location.protocol.startsWith('http') || sessionStorage.getItem('walking')) return;

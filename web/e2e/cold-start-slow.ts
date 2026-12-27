@@ -19,6 +19,7 @@
  *   - no loading line ("Reading the map", "Connecting…", "Reading your progress…") stays on screen
  *     for more than LOADING_MAX_MS in a row: it becomes content or a quiet message that recovers.
  */
+import { playedBefore } from './helpers/played-before.js';
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { chromium, webkit, devices } from 'playwright-core';
@@ -102,6 +103,7 @@ const visit = async (name: string, menuWaitMs: number, limit: Record<Part, numbe
   seen.clear(); worldAnswered = false; log.length = 0;
   const context = await browser.newContext(ios ? { ...devices['iPhone 13'] } : { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
+  await playedBefore(page);
   if (!ios) await page.route('http://127.0.0.1:65530/**', async (route) => {
     const req = route.request();
     const headers = cors(await req.headerValue('origin') ?? undefined, await req.headerValue('access-control-request-headers') ?? undefined);

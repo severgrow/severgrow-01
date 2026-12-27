@@ -57,3 +57,6 @@ Rules: `web/src/logic/unlocks.ts` (pure). The menu's side: `web/src/menu/unlocks
 
 `web/tests/course.test.ts`, `web/tests/unlocks.test.ts`, and `web/e2e/short-course.ts` (an empty phone, real
 taps on what is lit, both engines).
+
+A browser suite about anything else starts with `playedBefore()` (`web/e2e/helpers/played-before.ts`): a new
+device on /test has no Practice, Planet or Face Down key.

@@ -9,7 +9,9 @@
   /* The column's gap separates entries; the negative step tucks the caption to the key above, so
      the pair reads as ONE entry while the next entry keeps the column's full rhythm. */
   margin: -3px 0 0;
-  padding: 0 20px;
+  /* One line on the smallest phone too ("The Planet opens after Level 10."); longer words break evenly. */
+  padding: 0 4px;
+  text-wrap: balance;
   /* On the key's own centre line: the key's label is centred, so its caption is too (2026-10-31). */
   text-align: center;
   /* Readable at arm's length (2026-10-27): it was 0.56rem in the muted grey with 0.2em tracking —

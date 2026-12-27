@@ -1,4 +1,5 @@
 // Comparative probe, not a hardware/battery benchmark. Run serially, with identical CPU/DPR.
+import { playedBefore } from './helpers/played-before.js';
 import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
@@ -40,6 +41,7 @@ try{
  for(const {viewport,dpr,mouse} of sizes){
   heavy=false;
   const context=await browser.newContext({viewport,deviceScaleFactor:dpr,hasTouch:!mouse,isMobile:!mouse&&viewport.width<900});
+  await playedBefore(context);
   await context.addInitScript({content:ACTIVITY_PROBE});
   await context.addInitScript(({playerId,cached,ns})=>{
    localStorage.setItem(ns+'severgrow.settings.v1',JSON.stringify({soundOn:false,soundChosenAt:4102444800000,music:false,reduceMotion:false}));
