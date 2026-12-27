@@ -3961,4 +3961,4 @@ two runs each of `performance-lifecycle` (/test/, 390, CPU x4): the menu's turni
 3,000 tiles, the sleeping menu, the hidden page and the resting board ask for no frame in either. The first download grows by 5.5 kB
 packed (592.5 to 598.0 kB: the rules and the key); the fights, the rules window and the back of the stone (11 kB) come with the first
 Face Down match. One fight at CPU x4: median frame 17 ms, 95th 50 ms, longest 105 ms; nothing asks for a frame afterwards, in either
-engine. The opponent answers in 110 ms at the median and 456 ms at most (Node, 2,000 answers), in the bot's own worker.
+engine. The opponent answers in 110 ms at the median and 456 ms at most (in Node), in the bot's own worker.
