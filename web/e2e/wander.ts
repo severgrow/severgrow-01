@@ -9,12 +9,14 @@
 //   - nothing scrolls sideways; never two windows that both want the player.
 //   TROUBLE=full: the browser's storage is full; blocked: cookies are forbidden, storage throws; clock: the
 //   phone's clock jumps back and forth by days.
+//   FACE=1: every walk on /test/ opens in a Face Down match.
 //   FUTA_DIST=<futa05 build> [PW_ENGINE=webkit] [SEEDS=1,2,3] [STEPS=60] [LANES=3] [TROUBLE=full|blocked|clock] [SHOTS=dir] node --import tsx web/e2e/wander.ts
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit, type Page } from 'playwright-core';
 import { WORLD_VERSION, seenWorld } from '../../server/src/world.js';
 import { createCards, mulberry32, type State } from '../../src/engine/index.js';
 import { checkState } from '../../src/sim/invariants.js';
+import { isFaceDown } from '../../src/facedown/index.js';
 import { answerOwnedSkins } from './helpers/owned-skins.js';
 import { productFixture } from './helpers/product-fixture.js';
 
@@ -54,7 +56,10 @@ const read = (p: Page): Promise<Now | null> => p.evaluate(() => {
   return { ready: h.ready(), state: h.state() as never, busy: h.busy(), spots, hexes, windows, menu: !document.getElementById('menu')!.hidden,
     wide: (document.scrollingElement ?? document.documentElement).scrollWidth - innerWidth, tiles: game.hidden ? -1 : document.querySelectorAll('.l-tiles .tile').length };
 }).catch(() => null);
-const broken = (s: State): string | null => {
+/** Face Down: the page is never told the number under a face-down tile of theirs, and says 0. Only such a tile may, so only it gets a number to be judged with. */
+const numbered = (s: State): State => (isFaceDown(s) ? { ...s, board: Object.fromEntries(Object.entries(s.board).map(([k, t]) => [k, t && !t.root && t.owner === 1 && (t as { down?: number }).down && t.strength === 0 ? { ...t, strength: 1 } : t])) } : s);
+const broken = (page: State): string | null => {
+  const s = numbered(page);
   const seen = new Set([...s.hands[0], ...s.hands[1], ...s.deck, ...s.discard].map((c) => c.id));
   try { checkState(s, new Set(createCards(s.config).map((c) => c.id).filter((id) => !seen.has(id))), undefined, 10_000); return null; } catch (e) { return (e as Error).message; }
 };
@@ -113,6 +118,7 @@ const walk = async (seed: number) => {
     window.dispatchEvent(new Event(h ? 'blur' : 'focus'));
   }, yes).catch(() => undefined);
   let last = 0, games = 0, wasOver = false, side = false, moves = 0;
+  if (process.env.FACE && await p.locator('#menu-play').isVisible()) { log.push('Face Down'); await p.click('#menu-play'); await p.waitForTimeout(700); const k = p.locator('#menu-face-down'); if (await k.count()) { await k.click(); await p.locator('#face-down-rules .btn').click(); await p.waitForTimeout(2500); } }
   for (let step = 0; step < STEPS && trouble.length < 4; step++) {
     const from = Date.now();
     let n = await read(p);

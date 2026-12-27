@@ -3968,3 +3968,6 @@ CI on 6d0ba958 (published branch) was red twice, green on the work branch with t
   with about a tenth of a second to spare, a slow phone never would. A fight's line now keeps its place (`DisplayEvent.keep`), and "+2" follows it.
 - `rotation-ios`, "390x844 card: reached" (160886112817): WebKit's own page process died with a card window open. The second such loss
   (the first: `rotation-tablet-ios`, 159593338933); 1 of 1 passes here, 1 of 2 on GitHub. Still open, cause not known.
+a66dedfa: published; CI green on the published branch. On the work branch `wander` seed 3 was red (160897696879): the walk had pressed
+FACE DOWN and read a hidden number (0, by design) as a broken tile. It judges such a tile with a number now, and only a face-down tile
+of theirs; `FACE=1` opens every /test/ walk in a Face Down match. Seeds 1-6 pass here, and six walks inside Face Down.
