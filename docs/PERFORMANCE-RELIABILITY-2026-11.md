@@ -4060,3 +4060,11 @@ Here, the same page code, three whole `offline-finish-ios` runs side by side: 60
 wins on `/test/` (2 of 78), never at the root address (0 of 90) or on the live build (0 of 90), so a test-only look is the likely trigger.
 **None of those looks goes live, and into the iPhone app, before wins on a real iPhone have been watched**: there it would
 show as the game reloading by itself around a win. Nothing was loosened or re-run.
+
+**Hunted again on 2026-12-28** (`ONLY=win`, `/test/`, four lanes; two wins a run). 2c6bde3d's page: 1 death in 28 runs. With
+`WEBKIT_SKIA_GPU_PAINTING_THREADS=0`: that page 0 of 8 runs, without the winning scene 0 of 7, without depth 0 of 7, without moments 1 of 7.
+So **moments is cleared** (it died without them); depth and the winning scene are neither named nor cleared, and the setting does not raise the rate.
+Both deaths are `trap invalid opcode` in WPEWebProcess, at 56c8169 and 56c79c9 of libWPEWebKit 1.7.0 (webkit-2215). The first is an `ud2` in a
+routine that takes an entry out of an array and compares bytes with a budget: it reads like Skia's GPU resource cache, as the 2026-12-22
+entry says (the library has no names to prove it). Safari on iPhone does not draw with Skia. The owner's iPhone on `/test/`, asked about
+reloads on 2026-12-28: "it's loading all good". Release gate: many wins on Apple's own WebKit on a Mac runner, which has no Skia either.
