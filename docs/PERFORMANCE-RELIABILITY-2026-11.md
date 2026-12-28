@@ -4028,3 +4028,20 @@ then writes all (`decor-beat.test.ts`).
   2. **Neither cause is known.** On GitHub's own build here: face-down-ios 8 of 8, descent 8 of 8, half of them with the machine
   overloaded; the "end" part alone 7 of 7 on the build before and 7 of 7 on this one. The machines that failed were not slower.
   Nothing was loosened and nothing is retried: both checks now write down what the page was doing when they fail.
+
+### Ranked, 2026-12-27 (docs/RANKED.md)
+
+**What ticks.** Only an open Ranked window that is looking: one request every 3 seconds, no socket. Closing the window, Stop,
+hiding the page or finding a game ends it (`ranked-search.test.ts`; `web/e2e/ranked.ts` counts the requests: 2 in 7 s
+while looking, 0 after). Find Opponent, its table, its lock and its sockets are unchanged.
+
+**Measured, the build before against this one** (`performance-lifecycle`, 390 at `/test/`, CPU x4, one run each): 0 frames in every
+window of the settled Planet, the resting board, the sleeping menu and the hidden page, both builds. Menu drift 60 -> 60-61
+frames in 4 s. Main-thread work at rest, ms/s: Planet 6.0/4.4/7.0 -> 6.5/4.2/7.7; board 8.3/2.3/6.8 -> 35.6/2.1/7.1 (the first
+idle-board window varies like this by itself, see the entry on it); ten Planet cycles 16.5 -> 16.3 s.
+
+**Online soak.** A short run (3 matches, 4 turns): 34 checks pass on both builds, and on both the page-element slope fails (305
+-> 277 a match): three matches only show the first building of things. GitHub's run is 15 matches.
+
+**By-hand suites that stop, before and after alike:** `online-find-opponent-states` (43 pass, then line 212) and
+`online-finish-parity` (15 pass, then the desktop finish). They expect older screens and are in no automatic list.
